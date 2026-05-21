@@ -39,3 +39,19 @@ async def test_cancel_analyses_no_show_includes_cancel_date(
     payload = service._writer.append.call_args[1]["payload"]
     assert payload["cancel_date"] == "2026-06-15"
     assert payload["reason_code"] == "no_show"
+
+
+async def test_complete_treatment_writes_event(
+    service: AnalysisService,
+) -> None:
+    eid = await service.complete_treatment(
+        contact_id=1,
+        telegram_id=99,
+        completion_date=date(2026, 7, 1),
+    )
+    assert eid == 10
+    call_kw = service._writer.append.call_args[1]
+    assert call_kw["event_type"].value == "action_cancelled"
+    payload = call_kw["payload"]
+    assert payload["reason_code"] == "treatment_completed"
+    assert payload["completion_date"] == "2026-07-01"

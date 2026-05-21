@@ -272,6 +272,17 @@ class AnalysesNoShowCanceller(Protocol):
 
 
 @runtime_checkable
+class TreatmentCompleter(Protocol):
+    async def complete_treatment(
+        self,
+        *,
+        contact_id: int,
+        telegram_id: int,
+        completion_date: date,
+    ) -> int: ...
+
+
+@runtime_checkable
 class AnalysisVerdictRecorder(Protocol):
     """Three verdict methods on one Protocol -- trainee's verdict screen has
     three coupled buttons ([✅ Всё ок], [🤒 Лечение], [🔴 Не подходит]);

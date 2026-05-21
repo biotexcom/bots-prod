@@ -219,6 +219,31 @@ class AnalysisService:
         )
         return eid
 
+    async def complete_treatment(
+        self,
+        *,
+        contact_id: int,
+        telegram_id: int,
+        completion_date: date,
+    ) -> int:
+        eid = await self._writer.append(
+            contact_id=contact_id,
+            event_type=EventType.ACTION_CANCELLED,
+            payload={
+                "reason_code": "treatment_completed",
+                "completion_date": completion_date.isoformat(),
+            },
+            created_by=telegram_id,
+        )
+        logger.info(
+            "treatment_completed",
+            contact_id=contact_id,
+            telegram_id=telegram_id,
+            event_id=eid,
+            completion_date=completion_date.isoformat(),
+        )
+        return eid
+
     async def record_verdict_ok(
         self,
         *,

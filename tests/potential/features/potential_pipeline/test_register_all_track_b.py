@@ -21,7 +21,7 @@ def test_register_all_includes_all_track_b_routers() -> None:
         "verdict_ok",
         "analyses_picker",
         "analyses_reschedule_flow",
-        "treatment_retake_picker",
+        "treatment_done",
         "analyses_cancel_flow",
         "verdict_treatment_flow",
         "verdict_rejected_flow",

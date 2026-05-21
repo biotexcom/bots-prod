@@ -99,10 +99,12 @@ def compute_treatment(
             elif rc == _TREATMENT_COMPLETED:
                 chain_ids = set()
                 treatment_event_id = None
+                raw_completion = p.get("completion_date")
+                closed_at = parse_iso_date(str(raw_completion)) if raw_completion else ev.created_at.date()
                 state = TreatmentState(
                     kind=TrackBStageKind.CLOSED_SUCCESS,
                     treatment_end_date=state.treatment_end_date,
-                    closed_at=ev.created_at.date(),
+                    closed_at=closed_at,
                     short_ru=state.short_ru,
                     short_uz=state.short_uz,
                     full_ru=state.full_ru,

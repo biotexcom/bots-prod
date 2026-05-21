@@ -72,7 +72,7 @@ def build_sub_treatment_keyboard(*, contact_id: int) -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(
         inline_keyboard=[
             [
-                _btn(t.btn_done(), A.TREATMENT_RETAKE, contact_id=cid),
+                _btn(t.btn_done(), A.TREATMENT_DONE, contact_id=cid),
                 _btn(t.btn_prolong(), A.TREATMENT_PROLONG, contact_id=cid),
             ],
             [

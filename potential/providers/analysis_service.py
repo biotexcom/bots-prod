@@ -23,6 +23,7 @@ from potential.services.protocols import (
     GlobalStopExecutor,
     ProgramTypeSetter,
     TreatmentCanceller,
+    TreatmentCompleter,
     TreatmentProlonger,
     TreatmentRescheduler,
 )
@@ -43,6 +44,7 @@ class AnalysisServiceProvider(Provider):
         AnalysisSubmissionMarker,
         AnalysesNoShowCanceller,
         AnalysisVerdictRecorder,
+        TreatmentCompleter,
         TreatmentProlonger,
         TreatmentRescheduler,
         TreatmentCanceller,

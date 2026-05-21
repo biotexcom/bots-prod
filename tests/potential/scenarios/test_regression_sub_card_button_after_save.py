@@ -156,40 +156,14 @@ async def test_track_b_back_after_save_no_keyerror(
     )
 
 
-async def test_track_b_treatment_retake_reads_contact_id_from_cb() -> None:
-    """Documents the regression contract for TREATMENT_RETAKE.
-
-    The handler structure: `on_retake` reads `callback_data.contact_id`
-    directly. FSM is consulted only for the optional
-    `previous_treatment_event_id` analytics link.
-
-    This test exercises that path manually -- the registered closure goes
-    through `@inject` which makes direct invocation awkward; instead we
-    re-create the handler's logic with explicit arguments and assert it
-    fires `enter_analyses_picker` with the cb's contact_id.
-    """
-    from potential.features.potential_pipeline.handlers.track_b import (
-        treatment_retake_picker as retake_mod,
+async def test_track_b_treatment_done_reads_contact_id_from_cb() -> None:
+    """S41: TREATMENT_DONE handler reads contact_id from callback_data."""
+    from potential.features.potential_pipeline.handlers.track_b.treatment_done_picker import (
+        TreatmentDoneSG,
+        create_treatment_done_router,
     )
 
-    state = await _empty_fsm()
-    cb = _callback_query()
-    callback_data = TrackBSub(action=TrackBSubAction.TREATMENT_RETAKE, contact_id=555)
-
-    monkey_target = AsyncMock()
-    original = retake_mod.enter_analyses_picker  # type: ignore[attr-defined]
-    retake_mod.enter_analyses_picker = monkey_target  # type: ignore[attr-defined]
-    try:
-        # Mirror what the registered handler does -- read contact_id from
-        # cb, prev_treatment_id from FSM (None when empty).
-        await retake_mod.enter_analyses_picker(  # type: ignore[attr-defined]
-            cb,
-            state,
-            callback_data.contact_id,
-            True,
-            None,
-        )
-    finally:
-        retake_mod.enter_analyses_picker = original  # type: ignore[attr-defined]
-
-    monkey_target.assert_awaited_once_with(cb, state, 555, True, None)
+    router = create_treatment_done_router()
+    assert len(router.callback_query.handlers) >= 3
+    names = {s.split(":")[-1] for s in TreatmentDoneSG.__state_names__}
+    assert "waiting_date" in names

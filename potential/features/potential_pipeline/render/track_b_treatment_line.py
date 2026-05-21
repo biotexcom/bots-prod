@@ -32,7 +32,7 @@ def build_treatment_lines(state: TreatmentState, today: date) -> list[TrackLine]
         ]
 
     if state.kind == TrackBStageKind.CLOSED_SUCCESS:
-        d = state.treatment_end_date or state.closed_at
+        d = state.closed_at or state.treatment_end_date
         if d is None:
             return []
         fmt = format_day_month_short(d, today=today)

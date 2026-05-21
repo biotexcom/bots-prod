@@ -128,8 +128,8 @@ from potential.features.potential_pipeline.handlers.track_b.treatment_prolong_fl
     TreatmentProlongSG,
     create_treatment_prolong_flow_router,
 )
-from potential.features.potential_pipeline.handlers.track_b.treatment_retake_picker import (  # noqa: E501
-    create_treatment_retake_router,
+from potential.features.potential_pipeline.handlers.track_b.treatment_done_picker import (  # noqa: E501
+    create_treatment_done_router,
 )
 from potential.features.potential_pipeline.handlers.track_b.verdict_ok import (
     create_verdict_ok_router,
@@ -313,7 +313,7 @@ def register_all(
     parent.include_router(create_analyses_picker_router())
     parent.include_router(create_analyses_reschedule_router())
     parent.include_router(create_analyses_result_reschedule_router())
-    parent.include_router(create_treatment_retake_router())
+    parent.include_router(create_treatment_done_router())
     parent.include_router(create_analyses_cancel_flow_router())
     parent.include_router(create_verdict_treatment_flow_router())
     parent.include_router(create_verdict_rejected_flow_router())

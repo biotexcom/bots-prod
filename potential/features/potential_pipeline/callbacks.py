@@ -218,6 +218,7 @@ class TrackBSubAction(StrEnum):
     RESULT_BACK = "result_back"  # [◀ Назад]
 
     # Sub-treatment card:
+    TREATMENT_DONE = "treatment_done"  # [🟢 Готова] → calendar → CLOSED_SUCCESS
     TREATMENT_RETAKE = "treatment_retake"  # [🧪 Пересдача]
     TREATMENT_PROLONG = "treatment_prolong"  # [📅 Продлить]
     TREATMENT_RESCHEDULE = "treatment_reschedule"  # [📅 Перенести] — S14 Task 10.4
