@@ -14,11 +14,10 @@ from libs.i18n import _lang_var
 from potential.features.potential_pipeline.render.main_card import (
     build_main_card_keyboard,
 )
-from potential.models.card_data import PotentialCardData
 from potential.models.analyses_state import AnalysesState
+from potential.models.card_data import PotentialCardData
 from potential.models.doctor_1st_state import Doctor1stState
 from potential.models.enums import CardMode, TrackBStageKind, TrackStateKind
-from potential.models.treatment_state import TreatmentState
 from potential.models.finale import FinalePreconditions
 from potential.models.period_enums import CokeKind, PeriodKind
 from potential.models.track_state import (
@@ -28,6 +27,7 @@ from potential.models.track_state import (
     OtherTrackState,
     PeriodState,
 )
+from potential.models.treatment_state import TreatmentState
 
 
 @pytest.fixture(autouse=True)

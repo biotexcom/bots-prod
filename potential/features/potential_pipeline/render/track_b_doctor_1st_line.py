@@ -5,6 +5,7 @@ Doctor line visibility rule: 🥼 line hides ONLY when ALL THREE conditions are 
 2. treatment.kind == ACTIVE
 3. doctor verdict was treatment_needed (not ok)
 """
+
 from __future__ import annotations
 
 from datetime import date

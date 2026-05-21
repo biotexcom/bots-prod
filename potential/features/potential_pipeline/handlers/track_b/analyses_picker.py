@@ -47,10 +47,10 @@ from potential.features.potential_pipeline.render.main_card import (
 from potential.features.potential_pipeline.render.sub_track_b_menu import (
     fire_and_forget_sub_track_b_menu_render,
 )
-from potential.models.card_data import PotentialCardData
 from potential.features.potential_pipeline.templates.analysis_templates import (
     SubAnalysesWaitingTemplates,
 )
+from potential.models.card_data import PotentialCardData
 from potential.services.protocols import AnalysesAppointmentSaver, CardFetcher
 
 logger = structlog.get_logger(__name__)

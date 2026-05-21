@@ -4,6 +4,7 @@ Phase S39 — converted from single-step to compound flow. Stage 1 writes ZERO
 DB events (partial-flow safety). Stage 2 calls global_stop_on_doctor_rejection
 which writes ANALYSIS_RESULT(rejected) + CONTACT_REJECTED atomically.
 """
+
 from __future__ import annotations
 
 import structlog

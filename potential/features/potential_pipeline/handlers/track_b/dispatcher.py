@@ -47,7 +47,7 @@ logger = structlog.get_logger(__name__)
 
 # Function type for the picker entry -- imported lazily from analyses_picker
 # to avoid a circular import.
-EnterAnalysesPicker = Callable[[CallbackQuery, FSMContext, int, bool], Awaitable[None]]
+EnterAnalysesPicker = Callable[..., Awaitable[None]]
 EnterProgramChoice = Callable[..., Awaitable[None]]
 
 
@@ -108,7 +108,8 @@ async def handle_analyses_entry(
     if track_b.kind in _PRE_PICKER_KINDS:
         contact = card.contact
         missing = get_missing_anketa_fields(
-            contact, has_phones=bool(card.phones),
+            contact,
+            has_phones=bool(card.phones),
         )
         if missing:
             logger.info(
@@ -128,7 +129,9 @@ async def handle_analyses_entry(
                 age=contact.age,
             )
             await enter_program_choice(
-                callback, state, contact_id,
+                callback,
+                state,
+                contact_id,
                 card_fetcher=card_fetcher,
                 program_type=contact.program_type,
                 settings=settings,

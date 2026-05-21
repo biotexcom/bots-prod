@@ -2,6 +2,7 @@
 
 4 buttons: 🟢 Подходит │ 🤒 Лечение │ ◀ Назад │ 🔴 Не подходит — all BLUE.
 """
+
 from __future__ import annotations
 
 import asyncio
@@ -50,7 +51,10 @@ def build_sub_doctor_1st_text(
 
 
 def _btn(
-    text: str, action: TrackBSubAction, *, contact_id: int,
+    text: str,
+    action: TrackBSubAction,
+    *,
+    contact_id: int,
 ) -> InlineKeyboardButton:
     return styled_button(
         text,

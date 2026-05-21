@@ -1,4 +1,5 @@
-"""Drift-lock: every Track B flow MUST pass track_context to make_flow_screen_builder."""
+"""Drift-lock: every Track B flow MUST pass track_context
+to make_flow_screen_builder."""
 
 from __future__ import annotations
 
@@ -7,9 +8,7 @@ from pathlib import Path
 
 import pytest
 
-_TRACK_B_DIR = Path(
-    "potential/features/potential_pipeline/handlers/track_b"
-)
+_TRACK_B_DIR = Path("potential/features/potential_pipeline/handlers/track_b")
 
 _EXPECTED_CONTEXTS: dict[str, str] = {
     "analyses_picker.py": "analyses",

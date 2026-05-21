@@ -110,12 +110,17 @@ def _mk_card(
     period, coke = _map_track_a_kind(track_a_kind)
     card.period = period
     card.coke = coke
-    track_b_kwargs: dict[str, object] = {"kind": track_b_kind}
+    analyses_kind = TrackBStageKind.EMPTY
+    treatment_kind = TrackBStageKind.EMPTY
     if track_b_kind == TrackStateKind.ANALYSIS_ACTIVE:
-        track_b_kwargs["analyses_kind"] = TrackBStageKind.ACTIVE
+        analyses_kind = TrackBStageKind.ACTIVE
     elif track_b_kind == TrackStateKind.TREATMENT_ACTIVE:
-        track_b_kwargs["treatment_kind"] = TrackBStageKind.ACTIVE
-    card.track_b = AnalysisTrackState(**track_b_kwargs)
+        treatment_kind = TrackBStageKind.ACTIVE
+    card.track_b = AnalysisTrackState(
+        kind=track_b_kind,
+        analyses_kind=analyses_kind,
+        treatment_kind=treatment_kind,
+    )
     card.track_c = OtherTrackState(kind=track_c_kind)
     card.track_d = track_d or DifTrackState()
     card.events = []

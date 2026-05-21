@@ -41,8 +41,7 @@ from potential.features.potential_pipeline.render.sub_track_b_menu import (
 from potential.features.potential_pipeline.templates.analysis_templates import (
     ProgramChoiceTemplates,
 )
-from potential.models.enums import TrackBStageKind
-from potential.models.enums import ProgramType
+from potential.models.enums import ProgramType, TrackBStageKind
 from potential.services.protocols import CardFetcher, ProgramTypeSetter
 
 logger = structlog.get_logger(__name__)
@@ -278,7 +277,9 @@ def create_program_choice_router() -> Router:
         card_fetcher: FromDishka[CardFetcher],
     ) -> None:
         await handle_program_choice_other(
-            callback, state, card_fetcher=card_fetcher,
+            callback,
+            state,
+            card_fetcher=card_fetcher,
         )
 
     @parent.callback_query(

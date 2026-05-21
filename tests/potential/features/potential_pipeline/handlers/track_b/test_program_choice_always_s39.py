@@ -1,4 +1,5 @@
 """Phase S39 — enter_program_choice with header + handle_program_choice_other."""
+
 from __future__ import annotations
 
 from unittest.mock import AsyncMock, MagicMock, patch
@@ -32,7 +33,9 @@ async def test_enter_program_choice_renders_header(_callback):
         return_value="HEADER",
     ):
         await enter_program_choice(
-            _callback, state, contact_id=100,
+            _callback,
+            state,
+            contact_id=100,
             card_fetcher=card_fetcher,
             program_type="surrogate",
             edit_message=edit_msg,
@@ -55,7 +58,9 @@ async def test_enter_program_choice_passes_program_type_to_keyboard(_callback):
         return_value="H",
     ):
         await enter_program_choice(
-            _callback, state, contact_id=100,
+            _callback,
+            state,
+            contact_id=100,
             card_fetcher=card_fetcher,
             program_type="surrogate",
             edit_message=edit_msg,
@@ -80,7 +85,9 @@ async def test_handle_other_enters_picker_empty_not_retake():
         new_callable=AsyncMock,
     ) as mock_picker:
         await handle_program_choice_other(
-            callback, state, card_fetcher=card_fetcher,
+            callback,
+            state,
+            card_fetcher=card_fetcher,
         )
         mock_picker.assert_called_once_with(callback, state, 100, False)
 
@@ -99,6 +106,8 @@ async def test_handle_other_enters_picker_closed_is_retake():
         new_callable=AsyncMock,
     ) as mock_picker:
         await handle_program_choice_other(
-            callback, state, card_fetcher=card_fetcher,
+            callback,
+            state,
+            card_fetcher=card_fetcher,
         )
         mock_picker.assert_called_once_with(callback, state, 100, True)

@@ -88,7 +88,10 @@ class TestIsAnyTrackActive:
 
     def test_track_b_active(self) -> None:
         card = _card(
-            track_b=AnalysisTrackState(kind=TrackStateKind.ANALYSIS_ACTIVE, analyses_kind=TrackBStageKind.ACTIVE),
+            track_b=AnalysisTrackState(
+                kind=TrackStateKind.ANALYSIS_ACTIVE,
+                analyses_kind=TrackBStageKind.ACTIVE,
+            ),
         )
         assert is_any_track_active(card) is True
 
@@ -158,7 +161,12 @@ class TestArchiveCallbackButtonColor:
 
     def test_track_b_active_buttons_danger(self) -> None:
         kb = build_main_card_keyboard(
-            _card(track_b=AnalysisTrackState(kind=TrackStateKind.ANALYSIS_ACTIVE, analyses_kind=TrackBStageKind.ACTIVE)),
+            _card(
+                track_b=AnalysisTrackState(
+                    kind=TrackStateKind.ANALYSIS_ACTIVE,
+                    analyses_kind=TrackBStageKind.ACTIVE,
+                ),
+            ),
         )
         btn = _find_button(kb, "🗑")
         assert btn is not None

@@ -3,6 +3,7 @@
 Activates on ACTION_SCHEDULED(kind=doctor_1st). Closes on ANALYSIS_RESULT.
 ACTION_SCHEDULED(kind=analysis) resets the whole cycle to EMPTY.
 """
+
 from __future__ import annotations
 
 from collections.abc import Iterable

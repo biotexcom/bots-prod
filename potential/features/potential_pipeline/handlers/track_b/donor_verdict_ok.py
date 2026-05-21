@@ -38,7 +38,6 @@ from potential.features.potential_pipeline.render.flow_screen import (
     build_flow_screen_text,
     make_flow_screen_builder,
 )
-from potential.models.card_data import PotentialCardData
 from potential.features.potential_pipeline.render.main_card import (
     fire_and_forget_card_render as _fire_card_render_default,
 )
@@ -48,6 +47,7 @@ from potential.features.potential_pipeline.render.sub_donor_verdict import (
 from potential.features.potential_pipeline.templates.analysis_templates import (
     DonorVerdictOkTemplates,
 )
+from potential.models.card_data import PotentialCardData
 from potential.services.protocols import CardFetcher, DonorVerdictRecorder
 
 logger = structlog.get_logger(__name__)

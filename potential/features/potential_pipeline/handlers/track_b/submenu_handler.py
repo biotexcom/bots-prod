@@ -155,7 +155,9 @@ def create_analyses_menu_router() -> Router:
                 )
 
                 await enter_program_choice(
-                    cb, state, contact_id,
+                    cb,
+                    state,
+                    contact_id,
                     card_fetcher=card_fetcher,
                     program_type=contact.program_type,
                     settings=settings,
@@ -240,7 +242,6 @@ def create_analyses_menu_router() -> Router:
         )
         if card is None:
             return
-        track_b = card.track_b
         msg_id = cb.message.message_id
 
         if card.doctor_1st.kind in _ENTRY_KINDS:
@@ -249,7 +250,10 @@ def create_analyses_menu_router() -> Router:
             )
 
             await enter_doctor_1st_picker(
-                cb, state, contact_id, card_fetcher=card_fetcher,
+                cb,
+                state,
+                contact_id,
+                card_fetcher=card_fetcher,
             )
             logger.info(
                 "submenu_doctor_1st_picker",
@@ -406,7 +410,10 @@ def create_analyses_menu_router() -> Router:
             )
 
             await enter_doctor_2nd_picker(
-                cb, state, contact_id, card_fetcher=card_fetcher,
+                cb,
+                state,
+                contact_id,
+                card_fetcher=card_fetcher,
             )
             logger.info(
                 "submenu_doctor_2nd_picker",
