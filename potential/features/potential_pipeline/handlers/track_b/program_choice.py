@@ -41,6 +41,7 @@ from potential.features.potential_pipeline.render.sub_track_b_menu import (
 from potential.features.potential_pipeline.templates.analysis_templates import (
     ProgramChoiceTemplates,
 )
+from potential.models.card_data import PotentialCardData
 from potential.models.enums import ProgramType, TrackBStageKind
 from potential.services.protocols import CardFetcher, ProgramTypeSetter
 
@@ -124,12 +125,15 @@ async def _default_enter_picker(
     state: FSMContext,
     contact_id: int,
     is_retake: bool,
+    card: PotentialCardData | None = None,
 ) -> None:
     from potential.features.potential_pipeline.handlers.track_b.analyses_picker import (
         enter_analyses_picker,
     )
 
-    await enter_analyses_picker(callback, state, contact_id, is_retake)
+    await enter_analyses_picker(
+        callback, state, contact_id, is_retake, card=card,
+    )
 
 
 _ACTION_TO_PROGRAM: dict[ProgramChoiceAction, str] = {
@@ -189,10 +193,15 @@ async def handle_program_choice_other(
         )
         return
     telegram_id = callback.from_user.id
-    card = await card_fetcher.fetch_card(
+    from potential.services.safe_fetch import safe_fetch_card
+
+    card = await safe_fetch_card(
+        card_fetcher,
         contact_id=int(contact_id),
         telegram_id=telegram_id,
     )
+    if card is None:
+        return
     is_retake = card.analyses.kind in (
         TrackBStageKind.CLOSED_SUCCESS,
         TrackBStageKind.CLOSED_NEGATIVE,
@@ -203,7 +212,9 @@ async def handle_program_choice_other(
         contact_id=contact_id,
         is_retake=is_retake,
     )
-    await _default_enter_picker(callback, state, int(contact_id), is_retake)
+    await _default_enter_picker(
+        callback, state, int(contact_id), is_retake, card=card,
+    )
 
 
 async def handle_program_choice_back(
@@ -212,7 +223,6 @@ async def handle_program_choice_back(
     *,
     card_fetcher: CardFetcher,
     bot: Bot,
-    settings: Settings | None = None,
 ) -> None:
     assert callback.from_user is not None
     assert callback.message is not None

@@ -12,6 +12,7 @@ _TRACK_B_DIR = Path("potential/features/potential_pipeline/handlers/track_b")
 
 _EXPECTED_CONTEXTS: dict[str, str] = {
     "analyses_picker.py": "analyses",
+    "analyses_submit.py": "analyses",
     "analyses_reschedule_flow.py": "analyses",
     "analyses_result_reschedule_flow.py": "analyses",
     "analyses_cancel_flow.py": "analyses",

@@ -79,17 +79,24 @@ async def test_handle_other_enters_picker_empty_not_retake():
     card = MagicMock()
     card.analyses.kind = TrackBStageKind.EMPTY
     card_fetcher = AsyncMock()
-    card_fetcher.fetch_card.return_value = card
-    with patch(
-        "potential.features.potential_pipeline.handlers.track_b.program_choice._default_enter_picker",
-        new_callable=AsyncMock,
-    ) as mock_picker:
+    with (
+        patch(
+            "potential.services.safe_fetch.safe_fetch_card",
+            new_callable=AsyncMock,
+            return_value=card,
+        ),
+        patch(
+            "potential.features.potential_pipeline.handlers.track_b"
+            ".program_choice._default_enter_picker",
+            new_callable=AsyncMock,
+        ) as mock_picker,
+    ):
         await handle_program_choice_other(
-            callback,
-            state,
-            card_fetcher=card_fetcher,
+            callback, state, card_fetcher=card_fetcher,
         )
-        mock_picker.assert_called_once_with(callback, state, 100, False)
+        mock_picker.assert_called_once_with(
+            callback, state, 100, False, card=card,
+        )
 
 
 async def test_handle_other_enters_picker_closed_is_retake():
@@ -100,14 +107,21 @@ async def test_handle_other_enters_picker_closed_is_retake():
     card = MagicMock()
     card.analyses.kind = TrackBStageKind.CLOSED_SUCCESS
     card_fetcher = AsyncMock()
-    card_fetcher.fetch_card.return_value = card
-    with patch(
-        "potential.features.potential_pipeline.handlers.track_b.program_choice._default_enter_picker",
-        new_callable=AsyncMock,
-    ) as mock_picker:
+    with (
+        patch(
+            "potential.services.safe_fetch.safe_fetch_card",
+            new_callable=AsyncMock,
+            return_value=card,
+        ),
+        patch(
+            "potential.features.potential_pipeline.handlers.track_b"
+            ".program_choice._default_enter_picker",
+            new_callable=AsyncMock,
+        ) as mock_picker,
+    ):
         await handle_program_choice_other(
-            callback,
-            state,
-            card_fetcher=card_fetcher,
+            callback, state, card_fetcher=card_fetcher,
         )
-        mock_picker.assert_called_once_with(callback, state, 100, True)
+        mock_picker.assert_called_once_with(
+            callback, state, 100, True, card=card,
+        )

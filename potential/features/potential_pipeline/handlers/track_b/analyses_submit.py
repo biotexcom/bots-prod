@@ -191,19 +191,31 @@ def create_analyses_submit_router() -> Router:
         assert cb.from_user is not None
         data = await state.get_data()
         telegram_id = cb.from_user.id
-        contact_id = int(data.get("contact_id", 0))
-        entry_msg_id = int(data.get("entry_msg_id", 0))
+        contact_id = data.get("contact_id")
+        entry_msg_id = data.get("entry_msg_id")
+        if contact_id is None or entry_msg_id is None:
+            logger.warning(
+                "analyses_submit_cancel_missing_fsm",
+                telegram_id=telegram_id,
+            )
+            await state.clear()
+            return
         await state.set_state(None)
-        card = await card_fetcher.fetch_card(
-            contact_id=contact_id,
+        from potential.services.safe_fetch import safe_fetch_card
+
+        card = await safe_fetch_card(
+            card_fetcher,
+            contact_id=int(contact_id),
             telegram_id=telegram_id,
         )
+        if card is None:
+            return
         fire_and_forget_sub_analyses_waiting_render(
             bot,
             telegram_id,
             card=card,
             state=card.track_b,
-            msg_id=entry_msg_id,
+            msg_id=int(entry_msg_id),
         )
 
     return parent

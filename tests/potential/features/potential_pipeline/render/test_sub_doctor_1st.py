@@ -2,10 +2,16 @@
 
 from __future__ import annotations
 
+from datetime import date
+from unittest.mock import MagicMock
+
 from libs.i18n import _lang_var
 from potential.features.potential_pipeline.render.sub_doctor_1st import (
     build_sub_doctor_1st_keyboard,
+    build_sub_doctor_1st_text,
 )
+from potential.models.doctor_1st_state import Doctor1stState
+from potential.models.enums import TrackBStageKind
 
 
 class TestBuildSubDoctor1stKeyboard:
@@ -47,3 +53,51 @@ class TestBuildSubDoctor1stKeyboard:
             assert ru_labels != uz_labels
         finally:
             _lang_var.set("ru")
+
+
+def _mock_card(
+    *,
+    scheduled_date: date | None = date(2026, 6, 1),
+) -> MagicMock:
+    card = MagicMock()
+    card.contact.name = "Тест"
+    card.contact.age = 25
+    card.contact.city = None
+    card.contact.program_type = None
+    card.doctor_1st = Doctor1stState(
+        kind=TrackBStageKind.ACTIVE,
+        scheduled_date=scheduled_date,
+    )
+    card.events = []
+    return card
+
+
+class TestBuildSubDoctor1stText:
+    def test_includes_header_and_date(self) -> None:
+        text = build_sub_doctor_1st_text(
+            card=_mock_card(), now=date(2026, 5, 20),
+        )
+        assert "🥼" in text
+        assert "Тест" in text
+
+    def test_overdue_has_warning(self) -> None:
+        text = build_sub_doctor_1st_text(
+            card=_mock_card(scheduled_date=date(2026, 5, 10)),
+            now=date(2026, 5, 20),
+        )
+        assert "⚠️" in text
+
+    def test_none_date_fallback(self) -> None:
+        text = build_sub_doctor_1st_text(
+            card=_mock_card(scheduled_date=None),
+            now=date(2026, 5, 20),
+        )
+        assert "🥼" in text
+
+    def test_error_banner_appended(self) -> None:
+        text = build_sub_doctor_1st_text(
+            card=_mock_card(),
+            now=date(2026, 5, 20),
+            error_banner="\n🔴 Ошибка",
+        )
+        assert "🔴 Ошибка" in text
