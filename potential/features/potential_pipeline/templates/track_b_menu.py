@@ -30,6 +30,6 @@ class TrackBMenuTemplates:
     @staticmethod
     def popup_treatment_not_active() -> str:
         return _t(
-            ru="Лечение назначает только врач",
-            uz="Davolashni faqat shifor belgilaydi",
+            ru="⚠️ Лечение назначает только врач",
+            uz="⚠️ Davolashni faqat shifor belgilaydi",
         )

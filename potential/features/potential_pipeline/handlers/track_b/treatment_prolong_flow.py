@@ -23,9 +23,9 @@ from libs.flows.text_input_llm import (
     create_text_input_llm_router,
     normalize_text_input,
 )
-from libs.i18n import _lang_var
+from libs.i18n import _lang_var, _t
 from libs.telegram.calendar import CalendarCallback
-from libs.templates.flows import FlowPrompts, flow_prompt_text_input
+from libs.templates.flows import FlowPrompts
 from potential.features.potential_pipeline.callbacks import (
     TrackBSub,
     TrackBSubAction,
@@ -52,6 +52,13 @@ from potential.services.protocols import (
 logger = structlog.get_logger(__name__)
 
 
+async def _prolong_prompt(_tid: int, _eid: int, _lang: str) -> str:
+    return _t(
+        ru="<b>«⛔ Лечение будет перезаписано»</b>",
+        uz="<b>«⛔ Davolash qayta yoziladi»</b>",
+    )
+
+
 class TreatmentProlongSG(StatesGroup):
     waiting_input = State()
     waiting_end_date = State()
@@ -61,7 +68,7 @@ def create_treatment_prolong_flow_router() -> Router:
     config = TextInputLLMConfig(
         states=TreatmentProlongSG,
         entry_filter=TrackBSub.filter(F.action == TrackBSubAction.TREATMENT_PROLONG),
-        prompt_text=flow_prompt_text_input,
+        prompt_text=_prolong_prompt,
         btn_cancel_label=FlowPrompts.flow_cancel_label(),
         screen_builder=make_flow_screen_builder(track_context="treatment"),
     )
