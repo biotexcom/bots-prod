@@ -230,6 +230,12 @@ When the trainee taps `[🧪 Анализы]` from the main card AND `track_b.ki
 
 `[↩️ В обзвон]` and `[🗑 В архив]` styled `danger` (red) when any track is active.
 
+**S42 doctor-rejection override:** when `doctor_1st.kind == CLOSED_NEGATIVE`:
+- `[↩️ В обзвон]` = `danger` (blocked, shows `popup_doctor_rejected`)
+- `[🗑 В архив]` = `primary` (blue, actionable — manager expected to archive)
+- Check order: `_is_doctor_rejected` → `is_any_track_active` → default.
+- `return_to_queue` handler: doctor-rejected guard BEFORE `is_any_track_active`.
+
 ---
 
 ## 3. Саб-карты

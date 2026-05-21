@@ -89,3 +89,9 @@ LLM объединяет оба текста в ОДНО описание (пр�
 
 - ◀ Назад → подменю 🧪🥼🤒
 - Переносы/продления неограниченны
+
+## S42 updates
+- **⚠️ popup**: блокирующий popup "Лечение назначает только врач" теперь с префиксом ⚠️.
+- **⛔ destructive prompt**: продление (📅 Продлить) показывает `«⛔ Лечение будет перезаписано»` вместо generic `«Введите текст...»`.
+- **treatment_completed в compute_track_b**: `ACTION_CANCELLED(treatment_completed)` корректно устанавливает `_treatment_kind = CLOSED_SUCCESS` и очищает цепочки.
+- **dynamic_prompt**: verdict_treatment_flow использует `dynamic_prompt` — если лечение уже активно, prompt `«⚠️ Дополни текущее лечение»`; иначе generic.

@@ -88,3 +88,9 @@
 
 - ◀ Назад → подменю 🧪🥼🤒
 - Переносы неограниченны
+
+## S42 updates
+- **track_context=doctor_1st**: все verdict flow'ы (ok, rejected, treatment) используют `track_context="doctor_1st"` для показа track line 🥼 на flow screen.
+- **Stage 2 calendar с track line**: compound flow'ы (verdict_treatment, verdict_rejected) передают `track_context="doctor_1st"` + `full_ru_override` + `full_uz_override` в `show_stage2_calendar`, чтобы календарь показывал track line с введённым текстом.
+- **dynamic_prompt для дополнения лечения**: если лечение уже существует, prompt меняется на `«⚠️ Дополни текущее лечение»`.
+- **⛔ destructive prompt для продления**: `treatment_prolong_flow` показывает `«⛔ Лечение будет перезаписано»` вместо generic prompt.

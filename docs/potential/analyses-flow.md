@@ -88,3 +88,12 @@
 - ◀ Назад на суб-карточке → подменю 🧪🥼🤒
 - ◀ Отмена на календаре/LLM → подменю 🧪🥼🤒
 - Переносы неограниченны
+
+## S42 updates
+- **Program choice deferred write**: при выборе программы (Сурмама / Сурмама+донор) program_type пишется в FSM (`pending_program_type`), а НЕ в DB. Запись в DB происходит только при SAVE календаря. Отмена → DB не тронута.
+- **Calendar header with card**: после выбора программы календарь показывает полный header карточки с program_type, а не минимальный заголовок.
+- **compute_track_b: doctor_1st/doctor_2nd tracking**: события `doctor_1st` и `doctor_2nd` добавляются в `analysis_chain_ids`, позволяя `ANALYSIS_RESULT` с `previous_event_id` на doctor event корректно обрабатываться.
+- **treatment_completed handler**: `ACTION_CANCELLED(treatment_completed)` теперь обрабатывается: `_treatment_kind = CLOSED_SUCCESS`, цепочки очищаются.
+- **appointment_event_id preservation**: поле сохраняется через TREATMENT_ACTIVE state.
+- **Expandable text preservation**: `full_ru`/`full_uz` из ACTION_EXTENDED сохраняются через ANALYSIS_SUBMITTED и отображаются на main card track line `doctor_1st_waiting`.
+- **Program_type on all sub-cards**: все 8 суб-карточек передают `compute_effective_program` → `build_subcard_header`.
