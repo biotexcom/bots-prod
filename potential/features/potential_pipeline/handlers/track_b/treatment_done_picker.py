@@ -1,4 +1,4 @@
-"""[🟢 Готова] → calendar → treatment CLOSED_SUCCESS → main card (S41 Bug 12)."""
+"""[🟢 Готова] → calendar → treatment CLOSED_SUCCESS → main card."""
 
 from __future__ import annotations
 
@@ -137,9 +137,18 @@ def create_treatment_done_router() -> Router:
             return
         assert chosen_dt is not None
         data = await state.get_data()
-        contact_id = int(data["contact_id"])
         telegram_id = cb.from_user.id
-        entry_msg_id = int(data["entry_msg_id"])
+        raw_contact = data.get("contact_id")
+        raw_msg = data.get("entry_msg_id")
+        if raw_contact is None or raw_msg is None:
+            logger.warning(
+                "treatment_done_calendar_missing_fsm",
+                telegram_id=telegram_id,
+            )
+            await state.clear()
+            return
+        contact_id = int(raw_contact)
+        entry_msg_id = int(raw_msg)
         await state.clear()
         await completer.complete_treatment(
             contact_id=contact_id,

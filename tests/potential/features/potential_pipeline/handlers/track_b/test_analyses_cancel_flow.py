@@ -1,4 +1,4 @@
-"""S41 Bug 8 — analyses_cancel_flow compound 2-stage (LLM → calendar)."""
+"""analyses_cancel_flow — compound 2-stage (LLM → calendar)."""
 
 from __future__ import annotations
 

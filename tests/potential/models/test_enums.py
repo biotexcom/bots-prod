@@ -50,6 +50,7 @@ def test_reason_code_has_track_a_b_c_codes() -> None:
         "stopped_coke",
         "no_show",
         "not_treated",
+        "treatment_completed",
         "doctor_reject",
         "done",
         "other_cancelled",

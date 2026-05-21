@@ -1,4 +1,4 @@
-"""S41 Bug 11 — donor_verdict_rejected_flow compound 2-stage (LLM → calendar)."""
+"""donor_verdict_rejected_flow — compound 2-stage (LLM → calendar)."""
 
 from __future__ import annotations
 

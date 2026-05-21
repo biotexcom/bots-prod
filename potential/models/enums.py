@@ -129,6 +129,7 @@ class ReasonCode(StrEnum):
     # S5 -- Track B (analyses + treatment + doctor verdict):
     NO_SHOW = "no_show"
     NOT_TREATED = "not_treated"
+    TREATMENT_COMPLETED = "treatment_completed"
     DOCTOR_REJECT = "doctor_reject"
     # S6 -- Track C (other):
     DONE = "done"

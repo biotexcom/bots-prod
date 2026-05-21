@@ -238,7 +238,7 @@ class AnalysisService:
             contact_id=contact_id,
             event_type=EventType.ACTION_CANCELLED,
             payload={
-                "reason_code": "treatment_completed",
+                "reason_code": ReasonCode.TREATMENT_COMPLETED.value,
                 "completion_date": completion_date.isoformat(),
             },
             created_by=telegram_id,
@@ -674,7 +674,7 @@ class AnalysisService:
                 _evt(
                     EventType.ACTION_CANCELLED.value,
                     {
-                        "reason_code": "treatment_completed",
+                        "reason_code": ReasonCode.TREATMENT_COMPLETED.value,
                         "completion_date": rd,
                     },
                 )

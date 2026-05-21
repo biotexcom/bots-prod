@@ -1,4 +1,4 @@
-"""S41 — AnalysisService method tests for Bugs 8, 12, 13."""
+"""AnalysisService — cancel_date, complete_treatment, GLOBAL STOP force-close."""
 
 from __future__ import annotations
 

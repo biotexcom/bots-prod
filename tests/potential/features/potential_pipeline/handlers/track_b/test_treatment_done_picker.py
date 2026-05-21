@@ -1,4 +1,4 @@
-"""S41 Bug 12 — treatment_done_picker router structure."""
+"""treatment_done_picker — calendar picker router structure."""
 
 from __future__ import annotations
 

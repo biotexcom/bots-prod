@@ -1,4 +1,4 @@
-"""S41 Bug 21 — DonorVerdictOkTemplates.btn_cancel label."""
+"""DonorVerdictOkTemplates.btn_cancel bilingual label."""
 
 from __future__ import annotations
 

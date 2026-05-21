@@ -14,6 +14,7 @@ import structlog
 from aiogram import Bot
 from aiogram.types import InlineKeyboardMarkup
 
+from call_bot.errors import ContactNotFoundError
 from libs.common.time import business_today
 from libs.flows.text_input_llm import FlowStepAction, FlowStepCb, SaveContext
 from libs.telegram.colored_button import styled_button
@@ -174,7 +175,7 @@ def make_flow_screen_builder(
                 contact_id=entity_id,
                 telegram_id=telegram_id,
             )
-        except Exception:
+        except (ContactNotFoundError, OSError):
             logger.warning(
                 "flow_screen_builder_fetch_failed",
                 telegram_id=telegram_id,

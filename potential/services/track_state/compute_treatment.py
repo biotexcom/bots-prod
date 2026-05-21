@@ -18,7 +18,7 @@ from potential.services.track_state.analysis import parse_iso_date
 
 logger = structlog.get_logger(__name__)
 
-_TREATMENT_COMPLETED: str = "treatment_completed"
+_TREATMENT_COMPLETED: str = ReasonCode.TREATMENT_COMPLETED.value
 
 
 def compute_treatment(
