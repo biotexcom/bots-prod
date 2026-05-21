@@ -224,3 +224,102 @@ class TestBug14ScheduledEventId:
         state = compute_doctor_1st(events, now=_NOW)
         assert state.kind == TrackBStageKind.ACTIVE
         assert state.scheduled_event_id == 30
+
+
+class TestMutationGuards:
+    def test_duplicate_result_on_closed_event_ignored(self):
+        """Guard: active_event_id=None after close prevents double-close."""
+        events = [
+            _ev(
+                EventType.ACTION_SCHEDULED,
+                {"kind": "doctor_1st", "scheduled_date": "2026-06-01"},
+                ev_id=10,
+            ),
+            _ev(
+                EventType.ANALYSIS_RESULT,
+                {"previous_event_id": 10, "verdict": "ok"},
+                ev_id=20,
+                created_at=datetime(2026, 6, 5, tzinfo=UTC),
+            ),
+            _ev(
+                EventType.ANALYSIS_RESULT,
+                {"previous_event_id": 10, "verdict": "rejected"},
+                ev_id=30,
+                created_at=datetime(2026, 6, 6, tzinfo=UTC),
+            ),
+        ]
+        state = compute_doctor_1st(events, now=_NOW)
+        assert state.kind == TrackBStageKind.CLOSED_SUCCESS
+        assert state.verdict == "ok"
+
+    def test_mismatched_previous_event_id_ignored(self):
+        """Guard: ANALYSIS_RESULT with wrong previous_event_id is skipped."""
+        events = [
+            _ev(
+                EventType.ACTION_SCHEDULED,
+                {"kind": "doctor_1st", "scheduled_date": "2026-06-01"},
+                ev_id=10,
+            ),
+            _ev(
+                EventType.ANALYSIS_RESULT,
+                {"previous_event_id": 999, "verdict": "ok"},
+                ev_id=20,
+            ),
+        ]
+        state = compute_doctor_1st(events, now=_NOW)
+        assert state.kind == TrackBStageKind.ACTIVE
+        assert state.scheduled_event_id == 10
+
+    def test_unknown_verdict_stays_active(self):
+        """Guard: unknown verdict string leaves state ACTIVE."""
+        events = [
+            _ev(
+                EventType.ACTION_SCHEDULED,
+                {"kind": "doctor_1st", "scheduled_date": "2026-06-01"},
+                ev_id=10,
+            ),
+            _ev(
+                EventType.ANALYSIS_RESULT,
+                {"previous_event_id": 10, "verdict": "unknown_value"},
+                ev_id=20,
+            ),
+        ]
+        state = compute_doctor_1st(events, now=_NOW)
+        assert state.kind == TrackBStageKind.ACTIVE
+
+    def test_analysis_reset_clears_scheduled_event_id(self):
+        """Guard: analysis reset zeroes scheduled_event_id."""
+        events = [
+            _ev(
+                EventType.ACTION_SCHEDULED,
+                {"kind": "doctor_1st", "scheduled_date": "2026-06-01"},
+                ev_id=10,
+            ),
+            _ev(
+                EventType.ACTION_SCHEDULED,
+                {"kind": "analysis", "appointment_date": "2026-07-01"},
+                ev_id=20,
+            ),
+        ]
+        state = compute_doctor_1st(events, now=_NOW)
+        assert state.kind == TrackBStageKind.EMPTY
+        assert state.scheduled_event_id is None
+
+    def test_closed_preserves_scheduled_date(self):
+        """Guard: closing sets closed_at but keeps scheduled_date."""
+        events = [
+            _ev(
+                EventType.ACTION_SCHEDULED,
+                {"kind": "doctor_1st", "scheduled_date": "2026-06-01"},
+                ev_id=10,
+            ),
+            _ev(
+                EventType.ANALYSIS_RESULT,
+                {"previous_event_id": 10, "verdict": "rejected", "full_ru": "X"},
+                ev_id=20,
+                created_at=datetime(2026, 6, 5, tzinfo=UTC),
+            ),
+        ]
+        state = compute_doctor_1st(events, now=_NOW)
+        assert state.scheduled_date == date(2026, 6, 1)
+        assert state.closed_at == date(2026, 6, 5)
