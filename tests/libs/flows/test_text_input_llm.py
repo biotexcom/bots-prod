@@ -245,3 +245,22 @@ def test_config_accepts_llm_method_short(
         llm_method="short",
     )
     assert cfg.llm_method == "short"
+
+
+def test_config_accepts_dynamic_prompt(
+    flow_states: type[StatesGroup],
+    callbacks: FlowTextCallbacks,
+) -> None:
+    """Bug 6: TextInputLLMConfig must accept optional dynamic_prompt."""
+
+    async def _fake_dynamic(tid: int, eid: int, container: object) -> str:
+        return "dynamic"
+
+    config = TextInputLLMConfig(
+        states=flow_states,
+        entry_filter=_EntryFilter(),
+        prompt_text=callbacks.prompt_text,
+        btn_cancel_label="Cancel",
+        dynamic_prompt=_fake_dynamic,
+    )
+    assert config.dynamic_prompt is not None

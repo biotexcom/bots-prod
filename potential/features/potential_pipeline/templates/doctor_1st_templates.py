@@ -24,3 +24,10 @@ class SubDoctor1stTemplates:
     @staticmethod
     def btn_rejected() -> str:
         return _t(ru="🔴 Не подходит", uz="🔴 Mos emas")
+
+    @staticmethod
+    def prompt_treatment_supplement() -> str:
+        return _t(
+            ru="<b>«⚠️ Дополни текущее лечение»</b>",
+            uz="<b>«⚠️ Joriy davolashni to'ldiring»</b>",
+        )

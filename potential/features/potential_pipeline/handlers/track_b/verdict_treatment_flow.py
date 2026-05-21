@@ -52,6 +52,9 @@ from potential.features.potential_pipeline.render.sub_doctor_1st import (
     fire_and_forget_sub_doctor_1st_render,
 )
 from potential.models.enums import TrackBStageKind
+from potential.features.potential_pipeline.templates.doctor_1st_templates import (
+    SubDoctor1stTemplates,
+)
 from potential.services.protocols import (
     AnalysisVerdictRecorder,
     CardFetcher,
@@ -59,6 +62,18 @@ from potential.services.protocols import (
 )
 
 logger = structlog.get_logger(__name__)
+
+
+async def _treatment_dynamic_prompt(
+    telegram_id: int, entity_id: int, container: object,
+) -> str:
+    fetcher: CardFetcher = await container.get(CardFetcher)  # type: ignore[union-attr]
+    card = await fetcher.fetch_card(
+        contact_id=entity_id, telegram_id=telegram_id,
+    )
+    if card.treatment.kind == TrackBStageKind.ACTIVE:
+        return SubDoctor1stTemplates.prompt_treatment_supplement()
+    return await flow_prompt_text_input(telegram_id, entity_id, _lang_var.get())
 
 
 class VerdictTreatmentSG(StatesGroup):
@@ -72,7 +87,8 @@ def create_verdict_treatment_flow_router() -> Router:
         entry_filter=TrackBSub.filter(F.action == TrackBSubAction.VERDICT_TREATMENT),
         prompt_text=flow_prompt_text_input,
         btn_cancel_label=FlowPrompts.flow_cancel_label(),
-        screen_builder=make_flow_screen_builder(track_context="analyses"),
+        screen_builder=make_flow_screen_builder(track_context="doctor_1st"),
+        dynamic_prompt=_treatment_dynamic_prompt,
     )
     parent = Router(name="verdict_treatment_flow")
     parent.include_router(create_text_input_llm_router(config))
@@ -138,6 +154,9 @@ def create_verdict_treatment_flow_router() -> Router:
             cancel_label=FlowPrompts.calendar_cancel_label(),
             card_fetcher=card_fetcher,
             lang=_lang_var.get(),
+            track_context="doctor_1st",
+            full_ru_override=ctx.full_ru,
+            full_uz_override=ctx.full_uz,
         )
 
     # ===== Stage 1: CANCEL on text-input → restore sub-result =====

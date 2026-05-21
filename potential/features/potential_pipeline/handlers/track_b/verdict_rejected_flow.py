@@ -65,7 +65,7 @@ def create_verdict_rejected_flow_router() -> Router:
         entry_filter=TrackBSub.filter(F.action == TrackBSubAction.VERDICT_REJECTED),
         prompt_text=flow_prompt_text_input,
         btn_cancel_label=FlowPrompts.flow_cancel_label(),
-        screen_builder=make_flow_screen_builder(track_context="analyses"),
+        screen_builder=make_flow_screen_builder(track_context="doctor_1st"),
     )
     parent = Router(name="verdict_rejected_flow")
     parent.include_router(create_text_input_llm_router(config))
@@ -126,6 +126,9 @@ def create_verdict_rejected_flow_router() -> Router:
             cancel_label=FlowPrompts.calendar_cancel_label(),
             card_fetcher=card_fetcher,
             lang=_lang_var.get(),
+            track_context="doctor_1st",
+            full_ru_override=ctx.full_ru,
+            full_uz_override=ctx.full_uz,
         )
         logger.info(
             "verdict_rejected_stage1_to_calendar",

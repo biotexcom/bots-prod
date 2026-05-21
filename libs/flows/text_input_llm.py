@@ -136,6 +136,7 @@ class TextInputLLMConfig:
     entity_id_key: str = "contact_id"
     llm_method: Literal["bilingual", "short"] = "bilingual"
     screen_builder: AsyncScreenBuilder | None = None
+    dynamic_prompt: AsyncScreenBuilder | None = None
 
     def __post_init__(self) -> None:
         names = {s.split(":")[-1] for s in self.states.__state_names__}
@@ -328,7 +329,12 @@ def create_text_input_llm_router(config: TextInputLLMConfig) -> Router:
         data = await state.get_data()
         entity_id = int(data[config.entity_id_key])
         lang = _lang_var.get()
-        prompt = await config.prompt_text(cb.from_user.id, entity_id, lang)
+        if config.dynamic_prompt and dishka_container:
+            prompt = await config.dynamic_prompt(
+                cb.from_user.id, entity_id, dishka_container,
+            )
+        else:
+            prompt = await config.prompt_text(cb.from_user.id, entity_id, lang)
         text = await _prepend_screen_header(
             prompt,
             screen_builder=config.screen_builder,

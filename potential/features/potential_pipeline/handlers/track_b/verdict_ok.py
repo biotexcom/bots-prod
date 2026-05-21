@@ -91,7 +91,7 @@ def create_verdict_ok_router() -> Router:
             previous_event_id=prev,
         )
         await state.set_state(VerdictOkSG.waiting_date)
-        header = build_flow_screen_text(card=card)
+        header = build_flow_screen_text(card=card, track_context="doctor_1st")
         await edit_message(
             cb.bot,
             chat_id=telegram_id,
