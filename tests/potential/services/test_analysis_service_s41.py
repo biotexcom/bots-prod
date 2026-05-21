@@ -3,10 +3,11 @@
 from __future__ import annotations
 
 from datetime import date
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
+from potential.models.enums import TrackBStageKind, TrackStateKind
 from potential.services.analysis_service import AnalysisService
 
 
@@ -55,3 +56,103 @@ async def test_complete_treatment_writes_event(
     payload = call_kw["payload"]
     assert payload["reason_code"] == "treatment_completed"
     assert payload["completion_date"] == "2026-07-01"
+
+
+def _mock_card(
+    *,
+    period_waiting: bool = False,
+    coke_active: bool = False,
+    treatment_active: bool = False,
+    other_active: bool = False,
+    dif_rescheduled: bool = False,
+    flight_rescheduled: bool = False,
+) -> MagicMock:
+    card = MagicMock()
+    card.period.kind = "waiting" if period_waiting else "empty"
+    card.period.full_ru = "Период full ru"
+    card.period.full_uz = "Davr full uz"
+    card.coke.kind = "active" if coke_active else "empty"
+    card.coke.full_ru = "Кока full ru"
+    card.coke.full_uz = "Koka full uz"
+    card.treatment.kind = TrackBStageKind.ACTIVE if treatment_active else TrackBStageKind.EMPTY
+    card.track_c.kind = TrackStateKind.OTHER_ACTIVE if other_active else TrackStateKind.EMPTY
+    card.track_c.full_ru = "Другое full ru"
+    card.track_c.full_uz = "Boshqa full uz"
+    card.track_d.dif_phase = "rescheduled" if dif_rescheduled else "empty"
+    card.track_d.dif_full_ru = "ДИФ full ru"
+    card.track_d.dif_full_uz = "DIF full uz"
+    card.track_d.flight_phase = "rescheduled" if flight_rescheduled else "empty"
+    card.track_d.flight_full_ru = "Рейс full ru"
+    card.track_d.flight_full_uz = "Reys full uz"
+    return card
+
+
+async def test_global_stop_no_active_tracks_writes_2_events(
+    service: AnalysisService,
+) -> None:
+    service._bulk.append_many = AsyncMock(return_value=[30, 31])
+    card = _mock_card()
+    await service.global_stop_on_doctor_rejection(
+        contact_id=100,
+        telegram_id=1,
+        rejection_date=date(2026, 6, 10),
+        short_ru="ИМТ",
+        short_uz="BMI",
+        full_ru="ИМТ 36",
+        full_uz="BMI 36",
+        doctor_event_id=5,
+        card=card,
+    )
+    events = service._bulk.append_many.call_args[0][0]
+    assert len(events) == 2
+    assert events[0]["event_type"] == "analysis_result"
+    assert events[1]["event_type"] == "contact_rejected"
+
+
+async def test_global_stop_all_tracks_active_writes_8_events(
+    service: AnalysisService,
+) -> None:
+    service._bulk.append_many = AsyncMock(return_value=list(range(30, 38)))
+    card = _mock_card(
+        period_waiting=True,
+        coke_active=True,
+        treatment_active=True,
+        other_active=True,
+        dif_rescheduled=True,
+        flight_rescheduled=True,
+    )
+    await service.global_stop_on_doctor_rejection(
+        contact_id=100,
+        telegram_id=1,
+        rejection_date=date(2026, 6, 10),
+        short_ru="ИМТ",
+        short_uz="BMI",
+        full_ru="ИМТ 36",
+        full_uz="BMI 36",
+        doctor_event_id=5,
+        card=card,
+    )
+    events = service._bulk.append_many.call_args[0][0]
+    assert len(events) == 8
+
+
+async def test_global_stop_preserves_expandable_text(
+    service: AnalysisService,
+) -> None:
+    service._bulk.append_many = AsyncMock(return_value=[30, 31, 32])
+    card = _mock_card(period_waiting=True)
+    await service.global_stop_on_doctor_rejection(
+        contact_id=100,
+        telegram_id=1,
+        rejection_date=date(2026, 6, 10),
+        short_ru="ИМТ",
+        short_uz="BMI",
+        full_ru="ИМТ 36",
+        full_uz="BMI 36",
+        doctor_event_id=5,
+        card=card,
+    )
+    events = service._bulk.append_many.call_args[0][0]
+    period_event = events[2]
+    assert period_event["payload"]["full_ru"] == "Период full ru"
+    assert period_event["payload"]["full_uz"] == "Davr full uz"

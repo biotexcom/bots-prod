@@ -205,6 +205,10 @@ def create_verdict_rejected_flow_router() -> Router:
         full_ru = str(data.get("full_ru", short_ru))
         full_uz = str(data.get("full_uz", short_uz))
         await state.clear()
+        card = await card_fetcher.fetch_card(
+            contact_id=entity_id,
+            telegram_id=telegram_id,
+        )
         await executor.global_stop_on_doctor_rejection(
             contact_id=entity_id,
             telegram_id=telegram_id,
@@ -214,11 +218,13 @@ def create_verdict_rejected_flow_router() -> Router:
             full_ru=full_ru,
             full_uz=full_uz,
             doctor_event_id=doctor_event_id,
+            card=card,
         )
         logger.info(
             "verdict_rejected_global_stop_executed",
             telegram_id=telegram_id,
             contact_id=entity_id,
+            force_closed_tracks=True,
         )
         card = await card_fetcher.fetch_card(
             contact_id=entity_id,

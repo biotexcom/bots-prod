@@ -449,9 +449,10 @@ class Doctor2ndScheduler(Protocol):
 
 @runtime_checkable
 class GlobalStopExecutor(Protocol):
-    """Atomic doctor-rejection stop — writes ANALYSIS_RESULT + CONTACT_REJECTED.
+    """Atomic doctor-rejection stop — writes ANALYSIS_RESULT + CONTACT_REJECTED
+    + force-close events for all active tracks.
 
-    Returns [result_event_id, rejection_event_id] in order.
+    Returns list of all written event IDs.
     """
 
     async def global_stop_on_doctor_rejection(
@@ -465,6 +466,7 @@ class GlobalStopExecutor(Protocol):
         full_ru: str,
         full_uz: str,
         doctor_event_id: int,
+        card: PotentialCardData,
     ) -> list[int]: ...
 
 

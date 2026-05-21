@@ -31,7 +31,9 @@ from typing import Any, Literal
 
 import structlog
 
-from potential.models.enums import EventType, ProgramType, ReasonCode
+from potential.models.card_data import PotentialCardData
+from potential.models.enums import EventType, ProgramType, ReasonCode, TrackBStageKind, TrackStateKind
+from potential.models.period_enums import CokeKind, PeriodKind
 from potential.repositories.protocols import (
     EventBulkWriter,
     EventWriter,
@@ -598,44 +600,113 @@ class AnalysisService:
         full_ru: str,
         full_uz: str,
         doctor_event_id: int,
+        card: PotentialCardData,
     ) -> list[int]:
-        ids = await self._bulk.append_many(
-            [
-                {
-                    "contact_id": contact_id,
-                    "event_type": EventType.ANALYSIS_RESULT.value,
-                    "payload": {
-                        "previous_event_id": doctor_event_id,
-                        "verdict": "rejected",
-                        "rejection_date": rejection_date.isoformat(),
-                        "short_ru": short_ru,
-                        "short_uz": short_uz,
-                        "full_ru": full_ru or short_ru,
-                        "full_uz": full_uz or short_uz,
-                    },
-                    "created_by": telegram_id,
+        events: list[dict[str, Any]] = [
+            {
+                "contact_id": contact_id,
+                "event_type": EventType.ANALYSIS_RESULT.value,
+                "payload": {
+                    "previous_event_id": doctor_event_id,
+                    "verdict": "rejected",
+                    "rejection_date": rejection_date.isoformat(),
+                    "short_ru": short_ru,
+                    "short_uz": short_uz,
+                    "full_ru": full_ru or short_ru,
+                    "full_uz": full_uz or short_uz,
                 },
-                {
-                    "contact_id": contact_id,
-                    "event_type": EventType.CONTACT_REJECTED.value,
-                    "payload": {
-                        "reason_code": ReasonCode.DOCTOR_REJECT.value,
-                        "rejection_date": rejection_date.isoformat(),
-                        "short_ru": short_ru,
-                        "short_uz": short_uz,
-                        "full_ru": full_ru or short_ru,
-                        "full_uz": full_uz or short_uz,
-                    },
-                    "created_by": telegram_id,
+                "created_by": telegram_id,
+            },
+            {
+                "contact_id": contact_id,
+                "event_type": EventType.CONTACT_REJECTED.value,
+                "payload": {
+                    "reason_code": ReasonCode.DOCTOR_REJECT.value,
+                    "rejection_date": rejection_date.isoformat(),
+                    "short_ru": short_ru,
+                    "short_uz": short_uz,
+                    "full_ru": full_ru or short_ru,
+                    "full_uz": full_uz or short_uz,
                 },
-            ],
-        )
+                "created_by": telegram_id,
+            },
+        ]
+        rd = rejection_date.isoformat()
+        if card.period.kind == PeriodKind.WAITING:
+            events.append({
+                "contact_id": contact_id,
+                "event_type": EventType.ACTION_CANCELLED.value,
+                "payload": {
+                    "reason_code": ReasonCode.PERIOD_CANCELLED.value,
+                    "cancel_date": rd,
+                    "full_ru": card.period.full_ru,
+                    "full_uz": card.period.full_uz,
+                },
+                "created_by": telegram_id,
+            })
+        if card.coke.kind == CokeKind.ACTIVE:
+            events.append({
+                "contact_id": contact_id,
+                "event_type": EventType.ACTION_CANCELLED.value,
+                "payload": {
+                    "reason_code": ReasonCode.STOPPED_COKE.value,
+                    "stop_date": rd,
+                    "full_ru": card.coke.full_ru,
+                    "full_uz": card.coke.full_uz,
+                },
+                "created_by": telegram_id,
+            })
+        if card.treatment.kind == TrackBStageKind.ACTIVE:
+            events.append({
+                "contact_id": contact_id,
+                "event_type": EventType.ACTION_CANCELLED.value,
+                "payload": {
+                    "reason_code": "treatment_completed",
+                    "completion_date": rd,
+                },
+                "created_by": telegram_id,
+            })
+        if card.track_c.kind == TrackStateKind.OTHER_ACTIVE:
+            events.append({
+                "contact_id": contact_id,
+                "event_type": EventType.ACTION_CANCELLED.value,
+                "payload": {
+                    "reason_code": ReasonCode.OTHER_CANCELLED.value,
+                    "cancel_date": rd,
+                    "full_ru": card.track_c.full_ru,
+                    "full_uz": card.track_c.full_uz,
+                },
+                "created_by": telegram_id,
+            })
+        if card.track_d.dif_phase == "rescheduled":
+            events.append({
+                "contact_id": contact_id,
+                "event_type": EventType.DIF_SKIPPED.value,
+                "payload": {
+                    "skip_date": rd,
+                    "full_ru": card.track_d.dif_full_ru,
+                    "full_uz": card.track_d.dif_full_uz,
+                },
+                "created_by": telegram_id,
+            })
+        if card.track_d.flight_phase == "rescheduled":
+            events.append({
+                "contact_id": contact_id,
+                "event_type": EventType.NOT_FLOWN.value,
+                "payload": {
+                    "not_flown_date": rd,
+                    "full_ru": card.track_d.flight_full_ru,
+                    "full_uz": card.track_d.flight_full_uz,
+                },
+                "created_by": telegram_id,
+            })
+        ids = await self._bulk.append_many(events)
         logger.info(
             "global_stop_on_doctor_rejection",
             contact_id=contact_id,
             telegram_id=telegram_id,
-            result_id=ids[0],
-            rejection_id=ids[1],
+            total_events=len(ids),
+            force_closed_tracks=len(ids) - 2,
         )
         return ids
 

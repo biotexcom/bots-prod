@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from datetime import date
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
@@ -47,6 +47,13 @@ async def test_save_doctor_2nd_appointment(service: AnalysisService):
 
 async def test_global_stop_writes_closure_events(service: AnalysisService):
     service._bulk.append_many = AsyncMock(return_value=[30, 31])
+    card = MagicMock()
+    card.period.kind = "empty"
+    card.coke.kind = "empty"
+    card.treatment.kind = "empty"
+    card.track_c.kind = "empty"
+    card.track_d.dif_phase = "empty"
+    card.track_d.flight_phase = "empty"
     await service.global_stop_on_doctor_rejection(
         contact_id=100,
         telegram_id=1,
@@ -56,6 +63,7 @@ async def test_global_stop_writes_closure_events(service: AnalysisService):
         full_ru="ИМТ 36",
         full_uz="BMI 36",
         doctor_event_id=5,
+        card=card,
     )
     service._bulk.append_many.assert_called_once()
     events = service._bulk.append_many.call_args[0][0]
