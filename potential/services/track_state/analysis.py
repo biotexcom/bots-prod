@@ -72,7 +72,11 @@ _TRACK_B_SCHEDULED_KINDS: Final[frozenset[str]] = frozenset(
     {"analysis", "treatment", "doctor_1st", "doctor_2nd"},
 )
 _TRACK_B_CANCEL_REASONS: Final[frozenset[str]] = frozenset(
-    {ReasonCode.NO_SHOW.value, ReasonCode.NOT_TREATED.value},
+    {
+        ReasonCode.NO_SHOW.value,
+        ReasonCode.NOT_TREATED.value,
+        ReasonCode.TREATMENT_COMPLETED.value,
+    },
 )
 
 
@@ -165,6 +169,10 @@ def compute_track_b(
                     is_retake=is_retake,
                     extension_count=0,
                 )
+            elif kind == "doctor_1st":
+                analysis_chain_ids.add(ev.id)
+            elif kind == "doctor_2nd":
+                analysis_chain_ids.add(ev.id)
             elif kind == "treatment":
                 # S13 sub-scope F: payload writes only canonical short_*/full_*.
                 treatment_event_id = ev.id
@@ -184,6 +192,7 @@ def compute_track_b(
                 state = AnalysisTrackState(
                     kind=TrackStateKind.TREATMENT_ACTIVE,
                     appointment_date=appointment_date,
+                    appointment_event_id=appointment_event_id,
                     treatment_end_date=treatment_end_date,
                     treatment_event_id=treatment_event_id,
                     treatment_description_ru=treatment_description_ru,
@@ -217,6 +226,8 @@ def compute_track_b(
                     extension_count=extension_count,
                     submitted_at=state.submitted_at,
                     submitted_event_id=submitted_event_id,
+                    full_ru=str(p.get("full_ru", "")),
+                    full_uz=str(p.get("full_uz", "")),
                 )
             elif prev in treatment_chain_ids and treatment_end_date is not None:
                 treatment_extension_count += 1
@@ -290,6 +301,8 @@ def compute_track_b(
                     submitted_at=submitted_at,
                     submitted_event_id=submitted_event_id,
                     result_date=result_date,
+                    full_ru=state.full_ru,
+                    full_uz=state.full_uz,
                 )
 
         elif et == EventType.ANALYSIS_RESULT:
@@ -399,6 +412,10 @@ def compute_track_b(
                     full_ru=cancel_full_ru,
                     full_uz=cancel_full_uz,
                 )
+                treatment_chain_ids = set()
+                treatment_event_id = None
+            elif rc == ReasonCode.TREATMENT_COMPLETED.value and treatment_event_id is not None:
+                _treatment_kind = TrackBStageKind.CLOSED_SUCCESS
                 treatment_chain_ids = set()
                 treatment_event_id = None
 

@@ -43,7 +43,12 @@ def build_track_b_lines(
         if state.substage == "doctor_1st_waiting" and state.submitted_at is not None:
             lines: list[TrackLine] = []
             if state.appointment_date is not None:
-                lines.append(_analyses_done_line(state.appointment_date, today))
+                lines.append(TrackLine(
+                    sort_date=state.appointment_date,
+                    text=f"🟢 🧪 {format_day_month_short(state.appointment_date, today=today)}",
+                    full_ru=state.full_ru,
+                    full_uz=state.full_uz,
+                ))
             circle = status_circle(state.submitted_at, today)
             fmt = format_date_with_relative("🥼", state.submitted_at, today, warn=False)
             lines.append(
