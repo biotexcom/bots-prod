@@ -1,4 +1,4 @@
-> ⚠️ **OUTDATED — pending S14–S18 rewrite (session 2026-05-04).**
+> ⚠️ **OUTDATED — pending S14–S18 rewrite (session 2026-05-04). S40 compliance fixes applied (2026-05-21).**
 >
 > This spec describes pre-S14 behavior and is **NOT a source of truth for the upcoming card/list/flow overhaul**. The authoritative design lives in:
 > - `docs/plans/2026-05-02-phase-s14-design.md` §7.7 — 16 правил (header, track-lines, icons, finalization paths, sub-card layout)
@@ -291,7 +291,13 @@ Trainee **подтверждает** результат перед сохран�
      - Строка 1: `[🟢 Действие]  [📅 Перенести]`
      - Строка 2: `[◀ Назад]     [◀ Отмена]`
    - **Тело саб-карточки — S20 track-line формат**: иконка + дата + относительные дни (`🌙 25 мая через 7 дн.`), без текстовых описаний. `<blockquote expandable>` для full-text если есть.
-   - **Изменённые лейблы (S21a)**: Коки: `✅ Готово` / `❌ Перестала` (без `📅 Продлить`). Анализы-ждём: `✅ Пришла`. Анализы-результат: `✅ Всё ок` / `🔴 Не подходит` (без `📅 Перенести`). Лечение: `✅ Готово` (без `📅 Продлить`). ДИФ: `❌ Отменить`.
+   - **Изменённые лейблы (S21a → S40)**: Коки: `✅ Готово` / `❌ Перестала` (без `📅 Продлить`). Анализы-ждём: `🟢 Сдала` (S40 — was `Пришла`), requires calendar picker. ДИФ: `❌ Отменить`. **Doctor 1st sub-card (S40 Bug 9):** 4 buttons in 2×2: `🟢 Подходит` / `🤒 Лечение` / `◀ Назад` / `🔴 Не подходит` — all blue. **Doctor 2nd:** `🟢 Подходит` (S40 — was `Готова`), `❌ Не подходит` (S40 — was `🔴`).
+   - **program_type upsert (S40 Bug 5)**: re-selecting program overwrites, not set-once. ❓ Другое respects `is_retake` based on analyses state (S40 Bug 19).
+   - **Overdue ⚠️ (S40 Bug 17)**: doctor_1st track line shows `⚠️` when scheduled date is overdue.
+   - **track_context headers (S40 Bug 3)**: all Track B flow screens show track lines in header via `make_flow_screen_builder(track_context=...)`.
+   - **BACK/CANCEL navigation (S40 Bug 4)**: program_choice BACK and analyses_picker CANCEL return to submenu, not main card.
+   - **Verdict event chain (S40 Bug 14)**: verdict handlers use `card.doctor_1st.scheduled_event_id` — fixes doctor_1st never closing.
+   - **treatment_reschedule removed (S40 Bug 18)**: dead code, no button fired it.
 
 8. **Единообразие отмены** — после любой отмены действия или отказа (`[❌ Не пришла]`, `[❌ Не лечилась]`, `[❌ Отменить]` в любом флоу, `[🔴 Не подходит]`) → возврат сразу на **главную карточку девушки**. Нет промежуточных саб-карточек с `[◀ Назад]` после отмены. Состояние отображается на главной в едином формате **двойной иконки**:
    - Закрытое действие с причиной: строка трека показывает `{иконка-трека}{иконка-исхода} {описание}` + вторая строка `Причина: "..."`. Примеры: `🤒❌ Лечилась 21.04–02.05.2026 (12 дней, не прошла)` / `🧪❌ Не пришла на анализы 22.04.2026`. Детали — см. `main-card.md` раздел "Система иконок исходов".
