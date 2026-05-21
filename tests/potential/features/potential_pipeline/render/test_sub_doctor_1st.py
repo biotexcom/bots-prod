@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from libs.i18n import _lang_var
 from potential.features.potential_pipeline.render.sub_doctor_1st import (
     build_sub_doctor_1st_keyboard,
 )
@@ -26,3 +27,23 @@ class TestBuildSubDoctor1stKeyboard:
         assert len(kb.inline_keyboard) == 2
         assert len(kb.inline_keyboard[0]) == 2
         assert len(kb.inline_keyboard[1]) == 2
+
+    def test_uz_labels_differ(self) -> None:
+        _lang_var.set("ru")
+        ru_labels = [
+            b.text
+            for row in build_sub_doctor_1st_keyboard(contact_id=1).inline_keyboard
+            for b in row
+        ]
+        _lang_var.set("uz")
+        try:
+            uz_labels = [
+                b.text
+                for row in build_sub_doctor_1st_keyboard(
+                    contact_id=1,
+                ).inline_keyboard
+                for b in row
+            ]
+            assert ru_labels != uz_labels
+        finally:
+            _lang_var.set("ru")

@@ -25,14 +25,12 @@ from potential.features.potential_pipeline.render.header import (
 from potential.features.potential_pipeline.render.weekday import (
     format_date_with_relative,
 )
+from potential.features.potential_pipeline.templates.doctor_1st_templates import (
+    SubDoctor1stTemplates,
+)
 from potential.models.card_data import PotentialCardData
 
 logger = structlog.get_logger(__name__)
-
-_T_OK = "🟢 Подходит"
-_T_TREATMENT = "🤒 Лечение"
-_T_BACK = "◀ Назад"
-_T_REJECTED = "🔴 Не подходит"
 
 
 def build_sub_doctor_1st_text(
@@ -63,17 +61,18 @@ def _btn(
 
 
 def build_sub_doctor_1st_keyboard(*, contact_id: int) -> InlineKeyboardMarkup:
+    t = SubDoctor1stTemplates
     A = TrackBSubAction
     cid = contact_id
     return InlineKeyboardMarkup(
         inline_keyboard=[
             [
-                _btn(_T_OK, A.VERDICT_OK, contact_id=cid),
-                _btn(_T_TREATMENT, A.VERDICT_TREATMENT, contact_id=cid),
+                _btn(t.btn_ok(), A.VERDICT_OK, contact_id=cid),
+                _btn(t.btn_treatment(), A.VERDICT_TREATMENT, contact_id=cid),
             ],
             [
-                _btn(_T_BACK, A.RESULT_BACK, contact_id=cid),
-                _btn(_T_REJECTED, A.VERDICT_REJECTED, contact_id=cid),
+                _btn(t.btn_back(), A.RESULT_BACK, contact_id=cid),
+                _btn(t.btn_rejected(), A.VERDICT_REJECTED, contact_id=cid),
             ],
         ],
     )
