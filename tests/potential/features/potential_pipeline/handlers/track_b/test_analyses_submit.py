@@ -1,4 +1,4 @@
-"""analyses_submit router structure (S25 Bug 12 — direct save, no DatePicker)."""
+"""analyses_submit router structure (S40 Bug 7 — calendar picker flow)."""
 
 from __future__ import annotations
 
@@ -12,7 +12,7 @@ def test_router_has_name() -> None:
     assert router.name == "analyses_submit"
 
 
-def test_router_has_single_handler() -> None:
-    """S25 Bug 12: single direct-save handler, no DatePicker flow."""
+def test_router_has_three_handlers() -> None:
+    """S40 Bug 7: entry + calendar save + cancel."""
     router = create_analyses_submit_router()
-    assert len(router.callback_query.handlers) == 1
+    assert len(router.callback_query.handlers) == 3

@@ -93,6 +93,7 @@ from potential.features.potential_pipeline.handlers.track_b.analyses_result_resc
     create_analyses_result_reschedule_router,
 )
 from potential.features.potential_pipeline.handlers.track_b.analyses_submit import (
+    AnalysesSubmitSG,
     create_analyses_submit_router,
 )
 from potential.features.potential_pipeline.handlers.track_b.doctor_1st_entry_picker import (  # noqa: E501
@@ -274,6 +275,7 @@ def _register_text_states(content_mw: ContentFilterMiddleware) -> None:
     content_mw.register(_state_key(Doctor1stEntryPickerSG.waiting_date), calendar_rule)
     content_mw.register(_state_key(Doctor2ndEntryPickerSG.waiting_date), calendar_rule)
     content_mw.register(_state_key(VerdictRejectedSG.waiting_date), calendar_rule)
+    content_mw.register(_state_key(AnalysesSubmitSG.waiting_date), calendar_rule)
 
 
 def register_all(
