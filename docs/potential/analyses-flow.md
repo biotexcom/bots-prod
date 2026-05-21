@@ -46,7 +46,7 @@
 | Назначить дату | `ACTION_SCHEDULED` | `kind=analysis, appointment_date, is_retake` |
 | 🟢 Пришла | `ANALYSIS_SUBMITTED` | `previous_event_id, submitted_at` |
 | 📅 Перенести | LLM текст → `ACTION_EXTENDED` | `previous_event_id, new_appointment_date, short_ru/uz, full_ru/uz` |
-| ❌ Не пришла | LLM текст → `ACTION_CANCELLED` | `reason_code=no_show, short_ru/uz, full_ru/uz` |
+| ❌ Не пришла | LLM текст → календарь → `ACTION_CANCELLED` | `reason_code=no_show, cancel_date, short_ru/uz, full_ru/uz` |
 
 ## Flow 1: Назначение → 🟢 Пришла
 

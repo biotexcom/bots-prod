@@ -48,7 +48,11 @@ from potential.features.potential_pipeline.templates.analysis_templates import (
     DonorVerdictOkTemplates,
 )
 from potential.models.card_data import PotentialCardData
-from potential.services.protocols import CardFetcher, DonorVerdictRecorder, ProgramTypeSetter
+from potential.services.protocols import (
+    CardFetcher,
+    DonorVerdictRecorder,
+    ProgramTypeSetter,
+)
 
 logger = structlog.get_logger(__name__)
 

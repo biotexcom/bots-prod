@@ -70,7 +70,7 @@
 - Срабатывает **ТОЛЬКО** от 🥼 1-го врача
 - 🥼🥼 отказ → НЕ doctor_rejected, контакт продолжает как Сурмама
 - При doctor_rejected: все кнопки danger, ↩️ В обзвон danger, 🗑 В архив primary (архив ожидаем)
-- **GLOBAL STOP (S39):** `global_stop_on_doctor_rejection()` закрывает ВСЕ активные треки в одной транзакции
+- **GLOBAL STOP (S41):** `global_stop_on_doctor_rejection(card=)` закрывает ВСЕ активные треки в одной транзакции: period(waiting), coke(active), treatment(active), other(active), DIF(rescheduled), flight(rescheduled). Expandable описания сохраняются из текущего card state.
 
 ## Flow 4: 📅 Перенести → 🟢 Готова
 

@@ -32,7 +32,7 @@
 | Действие | Event | Payload |
 |---|---|---|
 | Назначить (из 🥼 или вручную) | `ACTION_SCHEDULED` | `kind=treatment, end_date, short_ru/uz, full_ru/uz` |
-| 🟢 Готова | `ACTION_COMPLETED` | `kind=treatment` (через retake picker, исторически) |
+| 🟢 Готова | Календарь → `ACTION_CANCELLED` | `reason_code=treatment_completed, completion_date` |
 | 📅 Продлить | LLM текст → `ACTION_EXTENDED` | `previous_event_id, new_end_date, short_ru/uz, full_ru/uz` |
 | ❌ Не лечится | LLM текст → `ACTION_CANCELLED` | `reason_code=not_treated, short_ru/uz, full_ru/uz` |
 

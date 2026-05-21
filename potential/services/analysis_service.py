@@ -32,7 +32,13 @@ from typing import Any, Literal
 import structlog
 
 from potential.models.card_data import PotentialCardData
-from potential.models.enums import EventType, ProgramType, ReasonCode, TrackBStageKind, TrackStateKind
+from potential.models.enums import (
+    EventType,
+    ProgramType,
+    ReasonCode,
+    TrackBStageKind,
+    TrackStateKind,
+)
 from potential.models.period_enums import CokeKind, PeriodKind
 from potential.repositories.protocols import (
     EventBulkWriter,
@@ -633,73 +639,85 @@ class AnalysisService:
         ]
         rd = rejection_date.isoformat()
         if card.period.kind == PeriodKind.WAITING:
-            events.append({
-                "contact_id": contact_id,
-                "event_type": EventType.ACTION_CANCELLED.value,
-                "payload": {
-                    "reason_code": ReasonCode.PERIOD_CANCELLED.value,
-                    "cancel_date": rd,
-                    "full_ru": card.period.full_ru,
-                    "full_uz": card.period.full_uz,
-                },
-                "created_by": telegram_id,
-            })
+            events.append(
+                {
+                    "contact_id": contact_id,
+                    "event_type": EventType.ACTION_CANCELLED.value,
+                    "payload": {
+                        "reason_code": ReasonCode.PERIOD_CANCELLED.value,
+                        "cancel_date": rd,
+                        "full_ru": card.period.full_ru,
+                        "full_uz": card.period.full_uz,
+                    },
+                    "created_by": telegram_id,
+                }
+            )
         if card.coke.kind == CokeKind.ACTIVE:
-            events.append({
-                "contact_id": contact_id,
-                "event_type": EventType.ACTION_CANCELLED.value,
-                "payload": {
-                    "reason_code": ReasonCode.STOPPED_COKE.value,
-                    "stop_date": rd,
-                    "full_ru": card.coke.full_ru,
-                    "full_uz": card.coke.full_uz,
-                },
-                "created_by": telegram_id,
-            })
+            events.append(
+                {
+                    "contact_id": contact_id,
+                    "event_type": EventType.ACTION_CANCELLED.value,
+                    "payload": {
+                        "reason_code": ReasonCode.STOPPED_COKE.value,
+                        "stop_date": rd,
+                        "full_ru": card.coke.full_ru,
+                        "full_uz": card.coke.full_uz,
+                    },
+                    "created_by": telegram_id,
+                }
+            )
         if card.treatment.kind == TrackBStageKind.ACTIVE:
-            events.append({
-                "contact_id": contact_id,
-                "event_type": EventType.ACTION_CANCELLED.value,
-                "payload": {
-                    "reason_code": "treatment_completed",
-                    "completion_date": rd,
-                },
-                "created_by": telegram_id,
-            })
+            events.append(
+                {
+                    "contact_id": contact_id,
+                    "event_type": EventType.ACTION_CANCELLED.value,
+                    "payload": {
+                        "reason_code": "treatment_completed",
+                        "completion_date": rd,
+                    },
+                    "created_by": telegram_id,
+                }
+            )
         if card.track_c.kind == TrackStateKind.OTHER_ACTIVE:
-            events.append({
-                "contact_id": contact_id,
-                "event_type": EventType.ACTION_CANCELLED.value,
-                "payload": {
-                    "reason_code": ReasonCode.OTHER_CANCELLED.value,
-                    "cancel_date": rd,
-                    "full_ru": card.track_c.full_ru,
-                    "full_uz": card.track_c.full_uz,
-                },
-                "created_by": telegram_id,
-            })
+            events.append(
+                {
+                    "contact_id": contact_id,
+                    "event_type": EventType.ACTION_CANCELLED.value,
+                    "payload": {
+                        "reason_code": ReasonCode.OTHER_CANCELLED.value,
+                        "cancel_date": rd,
+                        "full_ru": card.track_c.full_ru,
+                        "full_uz": card.track_c.full_uz,
+                    },
+                    "created_by": telegram_id,
+                }
+            )
         if card.track_d.dif_phase == "rescheduled":
-            events.append({
-                "contact_id": contact_id,
-                "event_type": EventType.DIF_SKIPPED.value,
-                "payload": {
-                    "skip_date": rd,
-                    "full_ru": card.track_d.dif_full_ru,
-                    "full_uz": card.track_d.dif_full_uz,
-                },
-                "created_by": telegram_id,
-            })
+            events.append(
+                {
+                    "contact_id": contact_id,
+                    "event_type": EventType.DIF_SKIPPED.value,
+                    "payload": {
+                        "skip_date": rd,
+                        "full_ru": card.track_d.dif_full_ru,
+                        "full_uz": card.track_d.dif_full_uz,
+                    },
+                    "created_by": telegram_id,
+                }
+            )
         if card.track_d.flight_phase == "rescheduled":
-            events.append({
-                "contact_id": contact_id,
-                "event_type": EventType.NOT_FLOWN.value,
-                "payload": {
-                    "not_flown_date": rd,
-                    "full_ru": card.track_d.flight_full_ru,
-                    "full_uz": card.track_d.flight_full_uz,
-                },
-                "created_by": telegram_id,
-            })
+            events.append(
+                {
+                    "contact_id": contact_id,
+                    "event_type": EventType.NOT_FLOWN.value,
+                    "payload": {
+                        "not_flown_date": rd,
+                        "full_ru": card.track_d.flight_full_ru,
+                        "full_uz": card.track_d.flight_full_uz,
+                    },
+                    "created_by": telegram_id,
+                }
+            )
         ids = await self._bulk.append_many(events)
         logger.info(
             "global_stop_on_doctor_rejection",

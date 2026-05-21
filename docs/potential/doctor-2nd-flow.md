@@ -31,8 +31,8 @@
 | Действие | Event | Payload |
 |---|---|---|
 | Назначить дату | `ACTION_SCHEDULED` | `kind=donor_2nd, appointment_date` |
-| 🟢 Готова | `ANALYSIS_DONOR_RESULT` | `previous_event_id, verdict=ok` |
-| 🔴 Не подходит | `ANALYSIS_DONOR_RESULT` | `previous_event_id, verdict=rejected, short_ru/uz, full_ru/uz` |
+| 🟢 Готова | Календарь → `ANALYSIS_DONOR_RESULT` + `set_program_type(surrogate_donor)` | `previous_event_id, verdict=ok, donor_expected_at` |
+| 🔴 Не подходит | LLM текст → календарь → `ANALYSIS_DONOR_RESULT` | `previous_event_id, verdict=rejected, donor_expected_at, short_ru/uz, full_ru/uz` |
 | 📅 Перенести | `ACTION_EXTENDED` | `previous_event_id, new_appointment_date, short_ru/uz, full_ru/uz` |
 
 ## Динамика программы
