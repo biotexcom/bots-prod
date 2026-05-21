@@ -84,6 +84,9 @@ async def _drain_all_renders() -> None:
     from potential.features.potential_pipeline.render.sub_track_b_menu import (
         drain_pending_sub_track_b_menu_renders,
     )
+    from potential.features.potential_pipeline.render.sub_doctor_1st import (
+        drain_pending_sub_doctor_1st_renders,
+    )
     from potential.features.potential_pipeline.render.sub_treatment import (
         drain_pending_sub_treatment_renders,
     )
@@ -99,6 +102,7 @@ async def _drain_all_renders() -> None:
     await drain_pending_sub_analyses_waiting_renders()
     await drain_pending_sub_analyses_result_renders()
     await drain_pending_sub_treatment_renders()
+    await drain_pending_sub_doctor_1st_renders()
     await drain_pending_sub_donor_verdict_renders()
     await drain_pending_sub_other_renders()
     await drain_pending_sub_finale_renders()

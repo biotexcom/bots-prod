@@ -259,11 +259,14 @@ def create_analyses_menu_router() -> Router:
             return
 
         if card.doctor_1st.kind == TrackBStageKind.ACTIVE:
-            fire_and_forget_sub_analyses_result_render(
+            from potential.features.potential_pipeline.render.sub_doctor_1st import (
+                fire_and_forget_sub_doctor_1st_render,
+            )
+
+            fire_and_forget_sub_doctor_1st_render(
                 cb.bot,
                 telegram_id,
                 card=card,
-                state=track_b,
                 msg_id=msg_id,
             )
             logger.info(

@@ -16,7 +16,7 @@ from potential.features.potential_pipeline.callbacks import CardAction, PotCard
 from potential.features.potential_pipeline.handlers.card import (
     handle_pot_card_action,
 )
-from potential.models.enums import CardMode, TrackStateKind
+from potential.models.enums import CardMode, TrackBStageKind, TrackStateKind
 from potential.models.period_enums import CokeKind, PeriodKind
 from potential.models.track_state import (
     AnalysisTrackState,
@@ -71,8 +71,12 @@ def _mk_card(
     card.track_d = DifTrackState()
     card.events = []
     card.phones = [AsyncMock()]
+    card.contact.id = 42
+    card.contact.name = "Test"
     card.contact.age = 35
+    card.contact.city = "Москва"
     card.contact.program_type = "surrogate"
+    card.analyses.kind = TrackBStageKind.EMPTY
     card.finale_preconditions = AsyncMock()
     card.finale_preconditions.met = True
     return card

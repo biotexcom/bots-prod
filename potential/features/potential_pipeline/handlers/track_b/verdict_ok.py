@@ -29,8 +29,8 @@ from potential.features.potential_pipeline.render.flow_screen import (
 from potential.features.potential_pipeline.render.main_card import (
     fire_and_forget_card_render,
 )
-from potential.features.potential_pipeline.render.sub_analyses_result import (
-    fire_and_forget_sub_analyses_result_render,
+from potential.features.potential_pipeline.render.sub_doctor_1st import (
+    fire_and_forget_sub_doctor_1st_render,
 )
 from potential.services.protocols import AnalysisVerdictRecorder, CardFetcher
 
@@ -180,11 +180,10 @@ def create_verdict_ok_router() -> Router:
             contact_id=contact_id,
             telegram_id=telegram_id,
         )
-        fire_and_forget_sub_analyses_result_render(
+        fire_and_forget_sub_doctor_1st_render(
             bot,
             telegram_id,
             card=card,
-            state=card.track_b,
             msg_id=entry_msg_id,
         )
 

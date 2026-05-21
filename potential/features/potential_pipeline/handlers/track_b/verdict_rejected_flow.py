@@ -41,8 +41,8 @@ from potential.features.potential_pipeline.render.llm_error_banner import (
 from potential.features.potential_pipeline.render.main_card import (
     fire_and_forget_card_render,
 )
-from potential.features.potential_pipeline.render.sub_analyses_result import (
-    fire_and_forget_sub_analyses_result_render,
+from potential.features.potential_pipeline.render.sub_doctor_1st import (
+    fire_and_forget_sub_doctor_1st_render,
 )
 from potential.services.protocols import (
     CardFetcher,
@@ -93,22 +93,20 @@ def create_verdict_rejected_flow_router() -> Router:
                 contact_id=ctx.entity_id,
             )
             await state.clear()
-            fire_and_forget_sub_analyses_result_render(
+            fire_and_forget_sub_doctor_1st_render(
                 bot,
                 ctx.telegram_id,
                 card=card,
-                state=card.track_b,
                 msg_id=ctx.entry_msg_id,
             )
             return
         if ctx.llm_failed:
             await state.clear()
             banner = format_llm_error_banner(ctx.error_category or "transient")
-            fire_and_forget_sub_analyses_result_render(
+            fire_and_forget_sub_doctor_1st_render(
                 bot,
                 ctx.telegram_id,
                 card=card,
-                state=card.track_b,
                 msg_id=ctx.entry_msg_id,
                 error_banner=banner,
             )
@@ -157,11 +155,10 @@ def create_verdict_rejected_flow_router() -> Router:
             contact_id=entity_id,
             telegram_id=telegram_id,
         )
-        fire_and_forget_sub_analyses_result_render(
+        fire_and_forget_sub_doctor_1st_render(
             bot,
             telegram_id,
             card=card,
-            state=card.track_b,
             msg_id=entry_msg_id,
         )
 
@@ -257,11 +254,10 @@ def create_verdict_rejected_flow_router() -> Router:
             contact_id=entity_id,
             telegram_id=telegram_id,
         )
-        fire_and_forget_sub_analyses_result_render(
+        fire_and_forget_sub_doctor_1st_render(
             bot,
             telegram_id,
             card=card,
-            state=card.track_b,
             msg_id=entry_msg_id,
         )
 
