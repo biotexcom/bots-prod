@@ -384,6 +384,14 @@ async def handle_pot_card_action(
         if card is None:
             callback_answer.text = MainCardTemplates.popup_contact_not_found()
             return
+        if _is_doctor_rejected(card):
+            callback_answer.text = MainCardTemplates.popup_doctor_rejected()
+            logger.info(
+                "return_blocked_doctor_rejected",
+                telegram_id=telegram_id,
+                contact_id=contact_id,
+            )
+            return
         if is_any_track_active(card):
             callback_answer.text = MainCardTemplates.popup_active_tracks_block_action()
             logger.info(

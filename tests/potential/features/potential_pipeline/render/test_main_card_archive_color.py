@@ -17,6 +17,7 @@ from potential.features.potential_pipeline.render.main_card import (
 from potential.models.card_data import PotentialCardData
 from potential.models.enums import TrackBStageKind, TrackStateKind
 from potential.models.period_enums import CokeKind, PeriodKind
+from potential.models.doctor_1st_state import Doctor1stState
 from potential.models.track_state import (
     AnalysisTrackState,
     CokeState,
@@ -51,6 +52,7 @@ def _card(
     track_b: AnalysisTrackState | None = None,
     track_c: OtherTrackState | None = None,
     track_d: DifTrackState | None = None,
+    doctor_1st: Doctor1stState | None = None,
 ) -> PotentialCardData:
     return PotentialCardData(
         contact=_contact(),
@@ -61,6 +63,7 @@ def _card(
         track_b=track_b or AnalysisTrackState(kind=TrackStateKind.EMPTY),
         track_c=track_c or OtherTrackState(kind=TrackStateKind.EMPTY),
         track_d=track_d or DifTrackState(),
+        doctor_1st=doctor_1st or Doctor1stState(),
     )
 
 
@@ -192,6 +195,26 @@ class TestArchiveCallbackButtonColor:
         btn = _find_button(kb, "🗑")
         assert btn is not None
         assert btn.style == "danger"
+
+    def test_doctor_rejected_archive_primary_return_danger(self) -> None:
+        """Bug 10: after doctor rejection, archive=primary, return=danger."""
+        kb = build_main_card_keyboard(
+            _card(
+                track_b=AnalysisTrackState(
+                    kind=TrackStateKind.CLOSED_NEGATIVE,
+                    doctor_1st_kind=TrackBStageKind.CLOSED_NEGATIVE,
+                ),
+                doctor_1st=Doctor1stState(
+                    kind=TrackBStageKind.CLOSED_NEGATIVE,
+                ),
+            ),
+        )
+        archive_btn = _find_button(kb, "🗑")
+        return_btn = _find_button(kb, "↩️")
+        assert archive_btn is not None
+        assert return_btn is not None
+        assert getattr(archive_btn, "style", None) != "danger"
+        assert return_btn.style == "danger"
 
     def test_all_closed_buttons_default(self) -> None:
         kb = build_main_card_keyboard(

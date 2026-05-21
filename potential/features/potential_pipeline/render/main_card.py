@@ -248,6 +248,15 @@ def _archive_callback_buttons(
     card: PotentialCardData,
 ) -> tuple[InlineKeyboardButton, InlineKeyboardButton]:
     """S17a §1 — archive/callback buttons danger when any track active."""
+    if _is_doctor_rejected(card):
+        return (
+            styled_button(
+                MainCardTemplates.btn_return_to_queue(),
+                PotCard(action=CardAction.RETURN_TO_QUEUE).pack(),
+                style="danger",
+            ),
+            _btn(MainCardTemplates.btn_archive(), CardAction.ARCHIVE),
+        )
     if is_any_track_active(card):
         return (
             styled_button(
