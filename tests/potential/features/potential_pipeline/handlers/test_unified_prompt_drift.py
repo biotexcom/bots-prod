@@ -1,6 +1,6 @@
 """DL-S13-6 — every consumer flow uses `flow_prompt_text_input`.
 
-Source-grep walk over the 12 flow files. After this lands, adding a new
+Source-grep walk over the consumer flow files. After this lands, adding a new
 flow that defines its own `_prompt(...)` will fail this test.
 
 The two PreconfirmTextInputFlow consumers (archive_flow, return_flow) keep

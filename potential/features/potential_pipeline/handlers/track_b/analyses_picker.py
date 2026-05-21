@@ -7,7 +7,7 @@ Serves BOTH:
   button (Task 16).
 
 Entry: NOT a CallbackData filter -- callers explicitly call
-`enter_analyses_picker(callback, state, contact_id, is_retake)`.
+`enter_analyses_picker(callback, state, contact_id, is_retake, ...)`.
 The parent router owns day-select + CANCEL via @inject (S4b contract).
 """
 

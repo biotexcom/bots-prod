@@ -1274,6 +1274,7 @@ def test_treatment_completed_closes_treatment_kind() -> None:
         now=date(2026, 6, 2),
     )
     assert state.treatment_kind == TrackBStageKind.CLOSED_SUCCESS
+    assert state.kind == TrackStateKind.TREATMENT_ACTIVE
 
 
 def test_treatment_completed_then_retake_has_correct_kinds() -> None:

@@ -69,11 +69,21 @@ async def _treatment_dynamic_prompt(
     entity_id: int,
     container: Any,
 ) -> str:
-    fetcher: CardFetcher = await container.get(CardFetcher)
-    card = await fetcher.fetch_card(
-        contact_id=entity_id,
-        telegram_id=telegram_id,
-    )
+    try:
+        fetcher: CardFetcher = await container.get(CardFetcher)
+        card = await fetcher.fetch_card(
+            contact_id=entity_id,
+            telegram_id=telegram_id,
+        )
+    except Exception:
+        logger.warning(
+            "treatment_dynamic_prompt_fetch_failed",
+            telegram_id=telegram_id,
+            contact_id=entity_id,
+        )
+        return await flow_prompt_text_input(
+            telegram_id, entity_id, _lang_var.get(),
+        )
     if card.treatment.kind == TrackBStageKind.ACTIVE:
         return SubDoctor1stTemplates.prompt_treatment_supplement()
     return await flow_prompt_text_input(telegram_id, entity_id, _lang_var.get())
