@@ -63,7 +63,6 @@ def test_verdict_treatment_stage2_save_renders_main_card_not_sub_result() -> Non
     assert "fire_and_forget_sub_analyses_result_render" not in stage2_save, (
         "S13 §5: stage2 SAVE must NOT render sub-analyses-result"
     )
-    # CANCEL still renders sub-analyses-result.
-    assert "fire_and_forget_sub_analyses_result_render" in src[stage2_save_end:], (
-        "S13 §5: stage2 CANCEL must render sub-analyses-result"
+    assert "fire_and_forget_sub_doctor_1st_render" in src[stage2_save_end:], (
+        "S40: stage2 CANCEL must render sub-doctor-1st"
     )

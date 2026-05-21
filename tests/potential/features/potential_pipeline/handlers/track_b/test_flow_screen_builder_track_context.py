@@ -18,7 +18,6 @@ _EXPECTED_CONTEXTS: dict[str, str] = {
     "analyses_cancel_flow.py": "analyses",
     "treatment_prolong_flow.py": "treatment",
     "treatment_cancel_flow.py": "treatment",
-    "treatment_reschedule_flow.py": "treatment",
     "verdict_treatment_flow.py": "analyses",
     "verdict_rejected_flow.py": "analyses",
     "donor_verdict_rejected_flow.py": "doctor_2nd",

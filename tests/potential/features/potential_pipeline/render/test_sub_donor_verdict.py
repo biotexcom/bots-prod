@@ -130,7 +130,7 @@ def test_keyboard_layout_2_plus_1_ru(ru_lang: None) -> None:
     ok_btn, rej_btn = kb.inline_keyboard[0]
     (back_btn,) = kb.inline_keyboard[1]
     assert "🟢" in ok_btn.text
-    assert "🔴" in rej_btn.text
+    assert "❌" in rej_btn.text
     assert "Назад" in back_btn.text
 
 
@@ -158,6 +158,6 @@ def test_keyboard_uz_button_labels(uz_lang: None) -> None:
     kb = build_sub_donor_verdict_keyboard(contact_id=42)
     ok_btn, rej_btn = kb.inline_keyboard[0]
     (back_btn,) = kb.inline_keyboard[1]
-    assert "Tayyor" in ok_btn.text
+    assert "Mos keladi" in ok_btn.text
     assert "Mos emas" in rej_btn.text
     assert "Orqaga" in back_btn.text

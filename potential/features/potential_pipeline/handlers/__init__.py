@@ -128,10 +128,6 @@ from potential.features.potential_pipeline.handlers.track_b.treatment_prolong_fl
     TreatmentProlongSG,
     create_treatment_prolong_flow_router,
 )
-from potential.features.potential_pipeline.handlers.track_b.treatment_reschedule_flow import (  # noqa: E501
-    TreatmentRescheduleSG,
-    create_treatment_reschedule_router,
-)
 from potential.features.potential_pipeline.handlers.track_b.treatment_retake_picker import (  # noqa: E501
     create_treatment_retake_router,
 )
@@ -223,7 +219,6 @@ _TEXT_INPUT_GROUPS: tuple[type[StatesGroup], ...] = (
     VerdictTreatmentSG,
     VerdictRejectedSG,
     TreatmentProlongSG,
-    TreatmentRescheduleSG,
     TreatmentCancelSG,
     DonorVerdictRejectedSG,
     FinaleNotJoinedSG,
@@ -327,7 +322,6 @@ def register_all(
     # been deleted; the prolong_flow_router catches `TrackBSub.TREATMENT_PROLONG`
     # directly via its TextInputLLMConfig.entry_filter.
     parent.include_router(create_treatment_prolong_flow_router())
-    parent.include_router(create_treatment_reschedule_router())
     parent.include_router(create_treatment_cancel_flow_router())
     parent.include_router(create_doctor_1st_entry_picker_router())
     parent.include_router(create_doctor_2nd_entry_picker_router())

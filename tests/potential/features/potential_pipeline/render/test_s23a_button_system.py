@@ -90,7 +90,7 @@ class TestCountActiveActions:
         assert count_active_actions(card) == 1
 
     def test_track_b_analysis_active_counts(self) -> None:
-        card = _card(track_b=AnalysisTrackState(kind=TrackStateKind.ANALYSIS_ACTIVE))
+        card = _card(track_b=AnalysisTrackState(kind=TrackStateKind.ANALYSIS_ACTIVE, analyses_kind=TrackBStageKind.ACTIVE))
         assert count_active_actions(card) == 1
 
     def test_dif_rescheduled_counts(self) -> None:
@@ -122,7 +122,7 @@ class TestCountActiveActions:
         card = _card(
             period=PeriodState(kind=PeriodKind.WAITING, expected=date(2026, 6, 1)),
             coke=CokeState(),
-            track_b=AnalysisTrackState(kind=TrackStateKind.ANALYSIS_ACTIVE),
+            track_b=AnalysisTrackState(kind=TrackStateKind.ANALYSIS_ACTIVE, analyses_kind=TrackBStageKind.ACTIVE),
             track_d=DifTrackState(
                 dif_phase="rescheduled",
                 dif_date=date(2026, 6, 1),
@@ -286,7 +286,7 @@ class TestKeyboardButtonStyles:
         card = _card(
             period=PeriodState(kind=PeriodKind.WAITING, expected=date(2026, 6, 1)),
             coke=CokeState(),
-            track_b=AnalysisTrackState(kind=TrackStateKind.ANALYSIS_ACTIVE),
+            track_b=AnalysisTrackState(kind=TrackStateKind.ANALYSIS_ACTIVE, analyses_kind=TrackBStageKind.ACTIVE),
         )
         kb = build_main_card_keyboard(card)
         dif = _find_button(kb, "💉")
