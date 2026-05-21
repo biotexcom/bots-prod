@@ -160,3 +160,90 @@ async def test_global_stop_preserves_expandable_text(
     period_event = events[2]
     assert period_event["payload"]["full_ru"] == "Период full ru"
     assert period_event["payload"]["full_uz"] == "Davr full uz"
+
+
+async def _call_global_stop(
+    service: AnalysisService, card: MagicMock,
+) -> list[dict[str, object]]:
+    service._bulk.append_many = AsyncMock(return_value=list(range(30, 40)))
+    await service.global_stop_on_doctor_rejection(
+        contact_id=100,
+        telegram_id=1,
+        rejection_date=date(2026, 6, 10),
+        short_ru="ИМТ",
+        short_uz="BMI",
+        full_ru="ИМТ 36",
+        full_uz="BMI 36",
+        doctor_event_id=5,
+        card=card,
+    )
+    return service._bulk.append_many.call_args[0][0]
+
+
+async def test_global_stop_period_event(
+    service: AnalysisService,
+) -> None:
+    events = await _call_global_stop(service, _mock_card(period_waiting=True))
+    ev = events[2]
+    assert ev["event_type"] == "action_cancelled"
+    assert ev["payload"]["reason_code"] == "period_cancelled"
+    assert ev["payload"]["cancel_date"] == "2026-06-10"
+    assert ev["payload"]["full_ru"] == "Период full ru"
+
+
+async def test_global_stop_coke_event(
+    service: AnalysisService,
+) -> None:
+    events = await _call_global_stop(service, _mock_card(coke_active=True))
+    ev = events[2]
+    assert ev["event_type"] == "action_cancelled"
+    assert ev["payload"]["reason_code"] == "stopped_coke"
+    assert ev["payload"]["stop_date"] == "2026-06-10"
+    assert ev["payload"]["full_ru"] == "Кока full ru"
+
+
+async def test_global_stop_treatment_event(
+    service: AnalysisService,
+) -> None:
+    events = await _call_global_stop(
+        service, _mock_card(treatment_active=True),
+    )
+    ev = events[2]
+    assert ev["event_type"] == "action_cancelled"
+    assert ev["payload"]["reason_code"] == "treatment_completed"
+    assert ev["payload"]["completion_date"] == "2026-06-10"
+    assert "full_ru" not in ev["payload"]
+
+
+async def test_global_stop_other_event(
+    service: AnalysisService,
+) -> None:
+    events = await _call_global_stop(service, _mock_card(other_active=True))
+    ev = events[2]
+    assert ev["event_type"] == "action_cancelled"
+    assert ev["payload"]["reason_code"] == "other_cancelled"
+    assert ev["payload"]["full_ru"] == "Другое full ru"
+
+
+async def test_global_stop_dif_event(
+    service: AnalysisService,
+) -> None:
+    events = await _call_global_stop(
+        service, _mock_card(dif_rescheduled=True),
+    )
+    ev = events[2]
+    assert ev["event_type"] == "dif_skipped"
+    assert ev["payload"]["skip_date"] == "2026-06-10"
+    assert ev["payload"]["full_ru"] == "ДИФ full ru"
+
+
+async def test_global_stop_flight_event(
+    service: AnalysisService,
+) -> None:
+    events = await _call_global_stop(
+        service, _mock_card(flight_rescheduled=True),
+    )
+    ev = events[2]
+    assert ev["event_type"] == "not_flown"
+    assert ev["payload"]["not_flown_date"] == "2026-06-10"
+    assert ev["payload"]["full_ru"] == "Рейс full ru"

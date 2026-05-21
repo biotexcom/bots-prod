@@ -123,7 +123,35 @@ def test_treatment_completed():
     ]
     result = compute_treatment(events, now=_NOW)
     assert result.kind == TrackBStageKind.CLOSED_SUCCESS
+    assert result.closed_at == date(2026, 6, 24)
     assert result.full_ru == "Антибиотики 2 недели"
+
+
+def test_treatment_completed_with_completion_date():
+    events = [
+        _ev(
+            EventType.ACTION_SCHEDULED,
+            {
+                "kind": "treatment",
+                "end_date": "2026-06-24",
+                "short_ru": "Антибиотики",
+                "full_ru": "Антибиотики 2 недели",
+            },
+            ev_id=1,
+        ),
+        _ev(
+            EventType.ACTION_CANCELLED,
+            {
+                "reason_code": "treatment_completed",
+                "completion_date": "2026-07-01",
+            },
+            ev_id=2,
+            created_at=datetime(2026, 6, 24, tzinfo=UTC),
+        ),
+    ]
+    result = compute_treatment(events, now=_NOW)
+    assert result.kind == TrackBStageKind.CLOSED_SUCCESS
+    assert result.closed_at == date(2026, 7, 1)
 
 
 def test_ignores_non_treatment_events():

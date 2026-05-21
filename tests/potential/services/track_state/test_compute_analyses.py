@@ -139,6 +139,30 @@ def test_cancel_no_show():
     assert result.full_ru == "Не пришла"
 
 
+def test_cancel_no_show_with_cancel_date():
+    events = [
+        _ev(
+            EventType.ACTION_SCHEDULED,
+            {"kind": "analysis", "appointment_date": "2026-05-25"},
+            ev_id=1,
+        ),
+        _ev(
+            EventType.ACTION_CANCELLED,
+            {
+                "reason_code": "no_show",
+                "cancel_date": "2026-06-15",
+                "full_ru": "Не пришла",
+                "full_uz": "Kelmadi",
+            },
+            ev_id=2,
+            created_at=datetime(2026, 6, 1, tzinfo=UTC),
+        ),
+    ]
+    result = compute_analyses(events, now=_NOW)
+    assert result.kind == TrackBStageKind.CLOSED_NEGATIVE
+    assert result.closed_at == date(2026, 6, 15)
+
+
 def test_cycle_reset_after_closed():
     events = [
         _ev(
