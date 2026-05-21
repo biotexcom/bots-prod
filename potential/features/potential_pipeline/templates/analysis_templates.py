@@ -742,7 +742,7 @@ class DonorVerdictOkTemplates:
 
     @staticmethod
     def btn_cancel() -> str:
-        return _t(ru="◀ Назад", uz="◀ Orqaga")
+        return _t(ru="◀ Отмена", uz="◀ Bekor qilish")
 
 
 @dataclass(frozen=True, slots=True)
