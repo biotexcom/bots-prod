@@ -99,6 +99,7 @@ async def test_analyses_cycle_no_show(
         contact_id=contact.id,
         telegram_id=99,
         previous_event_id=appt_id,
+        cancel_date=date(2026, 4, 25),
         short_ru="не отвечает",
         short_uz="javob bermayapti",
         original_lang="ru",

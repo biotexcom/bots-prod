@@ -187,6 +187,7 @@ class AnalysisService:
         contact_id: int,
         telegram_id: int,
         previous_event_id: int,
+        cancel_date: date,
         short_ru: str,
         short_uz: str,
         original_lang: str,
@@ -200,6 +201,7 @@ class AnalysisService:
             payload={
                 "previous_event_id": previous_event_id,
                 "reason_code": ReasonCode.NO_SHOW.value,
+                "cancel_date": cancel_date.isoformat(),
                 "short_ru": short_ru,
                 "short_uz": short_uz,
                 "full_ru": full_ru or short_ru,

@@ -1,6 +1,7 @@
-"""[❌ Не пришла] TextInputWithLLMFlow from sub-analyses-waiting (no_show).
+"""[❌ Не пришла] compound 2-stage flow: LLM → calendar → CLOSED_NEGATIVE.
 
-Phase S12 — one-step save.
+Stage 1 writes ZERO DB events (partial-flow safety). Stage 2 calls
+cancel_analyses_no_show with the chosen cancel_date.
 """
 
 from __future__ import annotations
@@ -15,6 +16,7 @@ from dishka import FromDishka
 from dishka.integrations.aiogram import inject
 
 from libs.config import Settings
+from libs.flows.date_picker import build_calendar
 from libs.flows.text_input_llm import (
     FlowStepAction,
     FlowStepCb,
@@ -22,6 +24,8 @@ from libs.flows.text_input_llm import (
     create_text_input_llm_router,
     normalize_text_input,
 )
+from libs.i18n import _lang_var
+from libs.telegram.calendar import CalendarCallback
 from libs.templates.flows import FlowPrompts, flow_prompt_text_input
 from potential.features.potential_pipeline.callbacks import (
     TrackBSub,
@@ -29,6 +33,7 @@ from potential.features.potential_pipeline.callbacks import (
 )
 from potential.features.potential_pipeline.render.flow_screen import (
     make_flow_screen_builder,
+    show_stage2_calendar,
 )
 from potential.features.potential_pipeline.render.llm_error_banner import (
     format_llm_error_banner,
@@ -50,6 +55,7 @@ logger = structlog.get_logger(__name__)
 
 class AnalysesCancelSG(StatesGroup):
     waiting_input = State()
+    waiting_date = State()
 
 
 def create_analyses_cancel_flow_router() -> Router:
@@ -63,16 +69,16 @@ def create_analyses_cancel_flow_router() -> Router:
     parent = Router(name="analyses_cancel_flow")
     parent.include_router(create_text_input_llm_router(config))
 
+    # ===== Stage 1: LLM text → stash in FSM → show calendar =====
+
     @parent.message(AnalysesCancelSG.waiting_input, F.text)
     @inject
-    async def on_input_save(
+    async def on_input_stage1(
         msg: Message,
         state: FSMContext,
         llm: FromDishka[LLMNormalizer],
-        canceller: FromDishka[AnalysesNoShowCanceller],
         card_fetcher: FromDishka[CardFetcher],
         bot: FromDishka[Bot],
-        settings: FromDishka[Settings],
     ) -> None:
         ctx = await normalize_text_input(msg, state, llm)
         card = await card_fetcher.fetch_card(
@@ -88,7 +94,6 @@ def create_analyses_cancel_flow_router() -> Router:
             )
             await state.clear()
             return
-        # S13 sub-scope D: LLM failure → render sub-analyses-waiting with banner.
         if ctx.llm_failed:
             await state.clear()
             banner = format_llm_error_banner(ctx.error_category or "transient")
@@ -101,36 +106,38 @@ def create_analyses_cancel_flow_router() -> Router:
                 error_banner=banner,
             )
             return
-        await state.clear()
-        await canceller.cancel_analyses_no_show(
-            contact_id=ctx.entity_id,
-            telegram_id=ctx.telegram_id,
-            previous_event_id=prev,
+        await state.update_data(
             short_ru=ctx.short_ru,
             short_uz=ctx.short_uz,
-            original_lang=ctx.original_lang,  # type: ignore[arg-type]
-            normalized_by_llm=ctx.normalized_by_llm,
             full_ru=ctx.full_ru,
             full_uz=ctx.full_uz,
+            previous_event_id=prev,
+            original_lang=ctx.original_lang,
+            normalized_by_llm=ctx.normalized_by_llm,
         )
-        card2 = await card_fetcher.fetch_card(
-            contact_id=ctx.entity_id,
+        await state.set_state(AnalysesCancelSG.waiting_date)
+        await show_stage2_calendar(
+            bot=bot,
+            ctx=ctx,
+            cancel_label=FlowPrompts.calendar_cancel_label(),
+            card_fetcher=card_fetcher,
+            lang=_lang_var.get(),
+            track_context="analyses",
+        )
+        logger.info(
+            "analyses_cancel_stage1_to_calendar",
             telegram_id=ctx.telegram_id,
+            contact_id=ctx.entity_id,
         )
-        fire_and_forget_card_render(
-            bot,
-            ctx.telegram_id,
-            card2,
-            msg_id=ctx.entry_msg_id,
-            webapp_url=settings.call.webapp_url,
-        )
+
+    # ===== Stage 1 CANCEL: text-input → restore sub-analyses-waiting =====
 
     @parent.callback_query(
         StateFilter(AnalysesCancelSG.waiting_input),
         FlowStepCb.filter(F.step == FlowStepAction.CANCEL),
     )
     @inject
-    async def on_cancel(
+    async def stage1_cancel(
         cb: CallbackQuery,
         state: FSMContext,
         card_fetcher: FromDishka[CardFetcher],
@@ -138,9 +145,114 @@ def create_analyses_cancel_flow_router() -> Router:
     ) -> None:
         assert cb.from_user is not None
         data = await state.get_data()
+        telegram_id = cb.from_user.id
         entity_id = int(data.get("contact_id", 0))
         entry_msg_id = int(data.get("entry_msg_id", 0))
+        await state.set_state(None)
+        card = await card_fetcher.fetch_card(
+            contact_id=entity_id,
+            telegram_id=telegram_id,
+        )
+        fire_and_forget_sub_analyses_waiting_render(
+            bot,
+            telegram_id,
+            card=card,
+            state=card.track_b,
+            msg_id=entry_msg_id,
+        )
+
+    # ===== Stage 2: calendar → save cancel_date → render main card =====
+
+    @parent.callback_query(
+        StateFilter(AnalysesCancelSG.waiting_date),
+        CalendarCallback.filter(),
+    )
+    @inject
+    async def stage2_calendar_step(
+        cb: CallbackQuery,
+        callback_data: CalendarCallback,
+        state: FSMContext,
+        canceller: FromDishka[AnalysesNoShowCanceller],
+        card_fetcher: FromDishka[CardFetcher],
+        bot: FromDishka[Bot],
+        settings: FromDishka[Settings],
+    ) -> None:
+        lang = _lang_var.get()
+        calendar = build_calendar(lang)
+        selected, chosen = await calendar.process_selection(cb, callback_data)
+        if not selected:
+            return
+        assert chosen is not None
+        assert cb.from_user is not None
         telegram_id = cb.from_user.id
+        data = await state.get_data()
+        entity_id = int(data.get("contact_id", 0))
+        entry_msg_id = int(data.get("entry_msg_id", 0))
+        previous_event_id = int(data.get("previous_event_id", 0))
+        if not entity_id or not previous_event_id:
+            logger.warning(
+                "analyses_cancel_stage2_missing_fsm_data",
+                telegram_id=telegram_id,
+                contact_id=entity_id,
+                previous_event_id=previous_event_id,
+            )
+            await state.clear()
+            return
+        short_ru = str(data.get("short_ru", ""))
+        short_uz = str(data.get("short_uz", ""))
+        full_ru = str(data.get("full_ru", short_ru))
+        full_uz = str(data.get("full_uz", short_uz))
+        original_lang = str(data.get("original_lang", "ru"))
+        normalized_by_llm = bool(data.get("normalized_by_llm", False))
+        await state.clear()
+        await canceller.cancel_analyses_no_show(
+            contact_id=entity_id,
+            telegram_id=telegram_id,
+            previous_event_id=previous_event_id,
+            cancel_date=chosen.date(),
+            short_ru=short_ru,
+            short_uz=short_uz,
+            original_lang=original_lang,
+            normalized_by_llm=normalized_by_llm,
+            full_ru=full_ru,
+            full_uz=full_uz,
+        )
+        logger.info(
+            "analyses_cancel_saved_via_calendar",
+            telegram_id=telegram_id,
+            contact_id=entity_id,
+            cancel_date=chosen.date().isoformat(),
+        )
+        card = await card_fetcher.fetch_card(
+            contact_id=entity_id,
+            telegram_id=telegram_id,
+        )
+        fire_and_forget_card_render(
+            bot,
+            telegram_id,
+            card,
+            msg_id=entry_msg_id,
+            webapp_url=settings.call.webapp_url or "",
+        )
+
+    # ===== Stage 2 CANCEL: calendar → restore sub-analyses-waiting =====
+
+    @parent.callback_query(
+        StateFilter(AnalysesCancelSG.waiting_date),
+        FlowStepCb.filter(F.step == FlowStepAction.CANCEL),
+    )
+    @inject
+    async def stage2_cancel(
+        cb: CallbackQuery,
+        state: FSMContext,
+        card_fetcher: FromDishka[CardFetcher],
+        bot: FromDishka[Bot],
+    ) -> None:
+        assert cb.from_user is not None
+        data = await state.get_data()
+        telegram_id = cb.from_user.id
+        entity_id = int(data.get("contact_id", 0))
+        entry_msg_id = int(data.get("entry_msg_id", 0))
         await state.set_state(None)
         card = await card_fetcher.fetch_card(
             contact_id=entity_id,

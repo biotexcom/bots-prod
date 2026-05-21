@@ -84,11 +84,13 @@ def compute_analyses(
                 continue
             chain_ids = set()
             appointment_event_id = None
+            raw_cancel = p.get("cancel_date")
+            closed_at = parse_iso_date(str(raw_cancel)) if raw_cancel else ev.created_at.date()
             state = AnalysesState(
                 kind=TrackBStageKind.CLOSED_NEGATIVE,
                 appointment_date=state.appointment_date,
                 is_retake=state.is_retake,
-                closed_at=ev.created_at.date(),
+                closed_at=closed_at,
                 closed_reason_code=rc,
                 full_ru=str(p.get("full_ru", "")),
                 full_uz=str(p.get("full_uz", "")),

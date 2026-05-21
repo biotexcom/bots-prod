@@ -261,6 +261,7 @@ class AnalysesNoShowCanceller(Protocol):
         contact_id: int,
         telegram_id: int,
         previous_event_id: int,
+        cancel_date: date,
         short_ru: str,
         short_uz: str,
         original_lang: Literal["ru", "uz"],
