@@ -91,6 +91,8 @@ async def test_day_select_records_verdict_and_renders_main_card() -> None:
 
     recorder = AsyncMock()
     recorder.record_donor_verdict = AsyncMock(return_value=50)
+    setter = AsyncMock()
+    setter.set_program_type = AsyncMock()
     card_fetcher = AsyncMock()
     card2 = _card()
     card_fetcher.fetch_card = AsyncMock(return_value=card2)
@@ -102,6 +104,7 @@ async def test_day_select_records_verdict_and_renders_main_card() -> None:
         state=state,
         chosen_date=chosen_date,
         recorder=recorder,
+        setter=setter,
         card_fetcher=card_fetcher,
         bot=MagicMock(),
         fire_and_forget_card_render=fire_render,
@@ -117,6 +120,43 @@ async def test_day_select_records_verdict_and_renders_main_card() -> None:
     )
     fire_render.assert_called_once()
     assert (await state.get_state()) is None
+
+
+async def test_day_select_sets_program_type_surrogate_donor() -> None:
+    state = await _fsm()
+    await state.set_state(DonorVerdictOkSG.waiting_date)
+    await state.update_data(
+        contact_id=42,
+        previous_event_id=3,
+        entry_msg_id=555,
+    )
+
+    recorder = AsyncMock()
+    recorder.record_donor_verdict = AsyncMock(return_value=50)
+    setter = AsyncMock()
+    setter.set_program_type = AsyncMock()
+    card_fetcher = AsyncMock()
+    card_fetcher.fetch_card = AsyncMock(return_value=_card())
+    fire_render = MagicMock()
+
+    chosen_date = date(2026, 5, 22)
+    await handle_donor_verdict_ok_save(
+        telegram_id=99,
+        state=state,
+        chosen_date=chosen_date,
+        recorder=recorder,
+        setter=setter,
+        card_fetcher=card_fetcher,
+        bot=MagicMock(),
+        fire_and_forget_card_render=fire_render,
+        settings=MagicMock(call=MagicMock(webapp_url="https://example.com")),
+    )
+
+    setter.set_program_type.assert_awaited_once_with(
+        contact_id=42,
+        telegram_id=99,
+        program_type="surrogate_donor",
+    )
 
 
 async def test_cancel_renders_sub_donor_verdict() -> None:

@@ -48,7 +48,7 @@ from potential.features.potential_pipeline.templates.analysis_templates import (
     DonorVerdictOkTemplates,
 )
 from potential.models.card_data import PotentialCardData
-from potential.services.protocols import CardFetcher, DonorVerdictRecorder
+from potential.services.protocols import CardFetcher, DonorVerdictRecorder, ProgramTypeSetter
 
 logger = structlog.get_logger(__name__)
 
@@ -122,6 +122,7 @@ async def handle_donor_verdict_ok_save(
     chosen_date: date,
     *,
     recorder: DonorVerdictRecorder,
+    setter: ProgramTypeSetter,
     card_fetcher: CardFetcher,
     bot: Bot,
     fire_and_forget_card_render: Callable[..., None] = _fire_card_render_default,
@@ -138,6 +139,11 @@ async def handle_donor_verdict_ok_save(
         previous_event_id=previous_event_id,
         verdict="ok",
         donor_expected_at=chosen_date,
+    )
+    await setter.set_program_type(
+        contact_id=entity_id,
+        telegram_id=telegram_id,
+        program_type="surrogate_donor",
     )
     card = await card_fetcher.fetch_card(
         contact_id=entity_id,
@@ -222,6 +228,7 @@ def create_donor_verdict_ok_router() -> Router:
         callback_data: CalendarCallback,
         state: FSMContext,
         recorder: FromDishka[DonorVerdictRecorder],
+        setter: FromDishka[ProgramTypeSetter],
         card_fetcher: FromDishka[CardFetcher],
         bot: FromDishka[Bot],
         settings: FromDishka[Settings],
@@ -238,6 +245,7 @@ def create_donor_verdict_ok_router() -> Router:
             state,
             chosen.date(),
             recorder=recorder,
+            setter=setter,
             card_fetcher=card_fetcher,
             bot=bot,
             settings=settings,
