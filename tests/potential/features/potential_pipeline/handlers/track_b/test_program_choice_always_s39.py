@@ -9,6 +9,7 @@ from potential.features.potential_pipeline.handlers.track_b.program_choice impor
     enter_program_choice,
     handle_program_choice_other,
 )
+from potential.models.enums import TrackBStageKind
 
 
 @pytest.fixture()
@@ -65,14 +66,39 @@ async def test_enter_program_choice_passes_program_type_to_keyboard(_callback):
     assert any("❓" in t for t in all_texts)
 
 
-async def test_handle_other_enters_picker():
+async def test_handle_other_enters_picker_empty_not_retake():
     callback = MagicMock()
     callback.from_user = MagicMock(id=1)
     state = AsyncMock()
     state.get_data.return_value = {"contact_id": 100}
+    card = MagicMock()
+    card.analyses.kind = TrackBStageKind.EMPTY
+    card_fetcher = AsyncMock()
+    card_fetcher.fetch_card.return_value = card
     with patch(
         "potential.features.potential_pipeline.handlers.track_b.program_choice._default_enter_picker",
         new_callable=AsyncMock,
     ) as mock_picker:
-        await handle_program_choice_other(callback, state)
+        await handle_program_choice_other(
+            callback, state, card_fetcher=card_fetcher,
+        )
+        mock_picker.assert_called_once_with(callback, state, 100, False)
+
+
+async def test_handle_other_enters_picker_closed_is_retake():
+    callback = MagicMock()
+    callback.from_user = MagicMock(id=1)
+    state = AsyncMock()
+    state.get_data.return_value = {"contact_id": 100}
+    card = MagicMock()
+    card.analyses.kind = TrackBStageKind.CLOSED_SUCCESS
+    card_fetcher = AsyncMock()
+    card_fetcher.fetch_card.return_value = card
+    with patch(
+        "potential.features.potential_pipeline.handlers.track_b.program_choice._default_enter_picker",
+        new_callable=AsyncMock,
+    ) as mock_picker:
+        await handle_program_choice_other(
+            callback, state, card_fetcher=card_fetcher,
+        )
         mock_picker.assert_called_once_with(callback, state, 100, True)

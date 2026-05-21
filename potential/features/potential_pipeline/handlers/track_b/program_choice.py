@@ -41,6 +41,7 @@ from potential.features.potential_pipeline.render.sub_track_b_menu import (
 from potential.features.potential_pipeline.templates.analysis_templates import (
     ProgramChoiceTemplates,
 )
+from potential.models.enums import TrackBStageKind
 from potential.models.enums import ProgramType
 from potential.services.protocols import CardFetcher, ProgramTypeSetter
 
@@ -177,6 +178,8 @@ async def handle_program_choice_pick(
 async def handle_program_choice_other(
     callback: CallbackQuery,
     state: FSMContext,
+    *,
+    card_fetcher: CardFetcher,
 ) -> None:
     assert callback.from_user is not None
     data = await state.get_data()
@@ -186,10 +189,22 @@ async def handle_program_choice_other(
             "program_choice_other_no_contact_id", telegram_id=callback.from_user.id
         )
         return
-    logger.info(
-        "program_choice_other", telegram_id=callback.from_user.id, contact_id=contact_id
+    telegram_id = callback.from_user.id
+    card = await card_fetcher.fetch_card(
+        contact_id=int(contact_id),
+        telegram_id=telegram_id,
     )
-    await _default_enter_picker(callback, state, int(contact_id), True)
+    is_retake = card.analyses.kind in (
+        TrackBStageKind.CLOSED_SUCCESS,
+        TrackBStageKind.CLOSED_NEGATIVE,
+    )
+    logger.info(
+        "program_choice_other",
+        telegram_id=telegram_id,
+        contact_id=contact_id,
+        is_retake=is_retake,
+    )
+    await _default_enter_picker(callback, state, int(contact_id), is_retake)
 
 
 async def handle_program_choice_back(
@@ -256,8 +271,15 @@ def create_program_choice_router() -> Router:
     @parent.callback_query(
         ProgramChoice.filter(F.action == ProgramChoiceAction.OTHER),
     )
-    async def on_other(callback: CallbackQuery, state: FSMContext) -> None:
-        await handle_program_choice_other(callback, state)
+    @inject
+    async def on_other(
+        callback: CallbackQuery,
+        state: FSMContext,
+        card_fetcher: FromDishka[CardFetcher],
+    ) -> None:
+        await handle_program_choice_other(
+            callback, state, card_fetcher=card_fetcher,
+        )
 
     @parent.callback_query(
         ProgramChoice.filter(F.action == ProgramChoiceAction.BACK),

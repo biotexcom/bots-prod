@@ -118,10 +118,9 @@ class ContactActiveIdsReader(Protocol):
 
 @runtime_checkable
 class ProgramTypeWriter(Protocol):
-    """Set contacts.program_type once via the call_bot.set_program_type RPC.
+    """Upsert contacts.program_type via the call_bot.set_program_type RPC.
 
-    Returns True if the row was updated (was NULL), False if program_type was
-    already set. The DB function enforces NULL→value-only — DL-S15-2.
+    Returns True if the value changed, False if already the same.
     """
 
     async def set_program_type(

@@ -394,8 +394,8 @@ class DonorVerdictRecorder(Protocol):
 
 @runtime_checkable
 class ProgramTypeSetter(Protocol):
-    """Service surface for the program-choice handler. Set-once semantics —
-    second call returns False without overwriting."""
+    """Service surface for the program-choice handler. Upsert semantics —
+    overwrites with new value, returns False if already the same."""
 
     async def set_program_type(
         self,
