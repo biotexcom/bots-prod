@@ -86,7 +86,7 @@ def create_analyses_submit_router() -> Router:
             contact_id=contact_id,
             telegram_id=telegram_id,
         )
-        prev = card.track_b.appointment_event_id
+        prev = card.analyses.appointment_event_id
         if prev is None:
             logger.warning(
                 "analyses_submit_no_active_appointment",

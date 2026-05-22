@@ -31,6 +31,7 @@ def test_action_scheduled_analysis():
         _ev(
             EventType.ACTION_SCHEDULED,
             {"kind": "analysis", "appointment_date": "2026-05-25"},
+            ev_id=42,
         )
     ]
     result = compute_analyses(events, now=_NOW)
@@ -38,6 +39,26 @@ def test_action_scheduled_analysis():
     assert result.appointment_date == date(2026, 5, 25)
     assert result.is_retake is False
     assert result.extension_count == 0
+    assert result.appointment_event_id == 42
+
+
+def test_appointment_event_id_cleared_on_close():
+    events = [
+        _ev(
+            EventType.ACTION_SCHEDULED,
+            {"kind": "analysis", "appointment_date": "2026-05-25"},
+            ev_id=1,
+        ),
+        _ev(
+            EventType.ANALYSIS_SUBMITTED,
+            {"previous_event_id": 1, "submitted_at": "2026-05-25"},
+            ev_id=2,
+            created_at=datetime(2026, 5, 25, tzinfo=UTC),
+        ),
+    ]
+    result = compute_analyses(events, now=_NOW)
+    assert result.kind == TrackBStageKind.CLOSED_SUCCESS
+    assert result.appointment_event_id is None
 
 
 def test_reschedule_overwrites_full_text():

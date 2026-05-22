@@ -44,6 +44,7 @@ def compute_analyses(
             state = AnalysesState(
                 kind=TrackBStageKind.ACTIVE,
                 appointment_date=parse_iso_date(str(p["appointment_date"])),
+                appointment_event_id=ev.id,
                 is_retake=bool(p.get("is_retake", False)),
             )
             logger.debug("analyses_scheduled", event_id=ev.id, contact_id=ev.contact_id)

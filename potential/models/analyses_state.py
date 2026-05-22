@@ -11,6 +11,7 @@ from potential.models.enums import TrackBStageKind
 class AnalysesState:
     kind: TrackBStageKind = TrackBStageKind.EMPTY
     appointment_date: date | None = None
+    appointment_event_id: int | None = None
     extension_count: int = 0
     is_retake: bool = False
     submitted_at: date | None = None
