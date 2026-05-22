@@ -128,19 +128,19 @@ def test_row_bold_name_html_escapes_user_input() -> None:
 
 def test_row_no_name_fallback_is_bold() -> None:
     _lang_var.set("ru")
-    line = ListTemplates.row(index=3, name=None, state_lines=["🆕"])
+    line = ListTemplates.row(index=3, name=None, is_new=True)
     assert "<b>без имени</b>" in line
 
 
 def test_row_no_name_fallback_is_bold_uz() -> None:
     _lang_var.set("uz")
-    line = ListTemplates.row(index=3, name=None, state_lines=["🆕"])
+    line = ListTemplates.row(index=3, name=None, is_new=True)
     assert "<b>ismsiz</b>" in line
 
 
 def test_row_new_format_with_bold() -> None:
     _lang_var.set("ru")
-    line = ListTemplates.row(index=1, name="Зарина", state_lines=["🆕"])
+    line = ListTemplates.row(index=1, name="Зарина", is_new=True)
     assert line == "1. <b>Зарина</b> 🆕"
 
 

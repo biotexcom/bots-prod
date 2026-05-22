@@ -30,8 +30,10 @@ from potential.features.potential_pipeline.callbacks import (
     PotSearchMeta,
 )
 from potential.features.potential_pipeline.render.formatting import (
-    format_candidate_state_lines,
+    format_candidate_view,
 )
+from potential.features.potential_pipeline.render.idle_line import build_idle_line
+from potential.models.enums import PriorityGroup
 from potential.features.potential_pipeline.render.keyboard_parts import (
     build_card_selection_row,
     build_pagination_row,
@@ -80,15 +82,19 @@ def build_list_text(data: ListPageData, *, today: date | None = None) -> str:
     lines: list[str] = []
     offset = (data.page - 1) * PAGE_SIZE
     for i, row in enumerate(data.rows, start=offset + 1):
-        state_lines = format_candidate_state_lines(
-            row,
-            today=today,
-            filter_=data.filter,
-        )
         display_name = format_list_name(row.name)
-        lines.append(
-            ListTemplates.row(index=i, name=display_name, state_lines=state_lines),
-        )
+        group = row.priority_group
+        if group == PriorityGroup.NEW:
+            lines.append(ListTemplates.row(index=i, name=display_name, is_new=True))
+        elif group == PriorityGroup.IDLE:
+            idle_line, idle_full = build_idle_line(row, today)
+            sl = [idle_line]
+            if idle_full:
+                sl.append(idle_full)
+            lines.append(ListTemplates.row(index=i, name=display_name, state_lines=sl))
+        else:
+            view = format_candidate_view(row, today, filter_=data.filter)
+            lines.append(ListTemplates.row(index=i, name=display_name, view=view))
     return header + "\n\n" + "\n\n".join(lines)
 
 

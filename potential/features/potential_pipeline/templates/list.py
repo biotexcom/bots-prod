@@ -15,10 +15,13 @@ S11 changes (spec §1):
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Final
+from typing import TYPE_CHECKING, Final
 
 from libs.i18n import _t
 from potential.models.enums import FilterCategory
+
+if TYPE_CHECKING:
+    from potential.features.potential_pipeline.render.formatting import CandidateListView
 
 _SEPARATOR: Final[str] = "┈" * 12
 
@@ -100,22 +103,51 @@ class ListTemplates:
         )
 
     @staticmethod
-    def row(*, index: int, name: str | None, state_lines: list[str]) -> str:
-        from html import escape
+    def row(
+        *,
+        index: int,
+        name: str | None,
+        view: CandidateListView | None = None,
+        state_lines: list[str] | None = None,
+        is_new: bool = False,
+    ) -> str:
+        import html as _html
+
+        from libs.i18n import _lang_var
 
         display_name = name or _t(ru="без имени", uz="ismsiz")
-        head = f"{index}. <b>{escape(display_name)}</b>"
-        if not state_lines:
-            return head
-        if state_lines == ["🆕"]:
-            return f"{head} 🆕"
-        parts: list[str] = []
-        for s in state_lines:
-            if s.startswith("<b>«"):
-                parts.append(f"      {s}")
-            else:
-                parts.append(f"   ↳ {s}")
-        return f"{head}\n" + "\n".join(parts)
+        escaped = _html.escape(display_name)
+        if is_new:
+            return f"{index}. <b>{escaped}</b> 🆕"
+        if view is not None:
+            prefix = "⚠️ " if view.is_overdue else ""
+            head = f"{index}. {prefix}<b>{escaped}</b>"
+            parts = [f"   ↳ {view.main_line}"]
+            for exp in view.expandables:
+                lang = _lang_var.get()
+                raw = exp.full_uz if lang == "uz" else exp.full_ru
+                if not raw:
+                    raw = exp.full_ru if lang == "uz" else exp.full_uz
+                if raw:
+                    icon_prefix = f"{exp.icon} " if exp.icon else ""
+                    parts.append(
+                        f"<blockquote expandable>{icon_prefix}{_html.escape(raw)}</blockquote>"
+                    )
+            return head + "\n" + "\n".join(parts)
+        if state_lines is not None:
+            head = f"{index}. <b>{escaped}</b>"
+            if not state_lines:
+                return head
+            formatted = []
+            for s in state_lines:
+                if s.startswith("<blockquote"):
+                    formatted.append(s)
+                elif s.startswith("<b>«"):
+                    formatted.append(f"      {s}")
+                else:
+                    formatted.append(f"   ↳ {s}")
+            return head + "\n" + "\n".join(formatted)
+        return f"{index}. <b>{escaped}</b>"
 
     @staticmethod
     def btn_first() -> str:
