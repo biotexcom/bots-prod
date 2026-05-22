@@ -36,11 +36,7 @@ def compute_treatment(
 
         if et == EventType.ACTION_SCHEDULED:
             kind = p.get("kind")
-            if kind == "analysis":
-                state = TreatmentState()
-                chain_ids = set()
-                treatment_event_id = None
-            elif kind == "treatment":
+            if kind == "treatment":
                 treatment_event_id = ev.id
                 chain_ids = {ev.id}
                 state = TreatmentState(

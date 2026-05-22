@@ -121,8 +121,8 @@ def test_verdict_rejected():
     assert result.full_ru == "ИМТ высокий"
 
 
-def test_cycle_reset():
-    """New ACTION_SCHEDULED(kind=analysis) resets the whole track_b cycle."""
+def test_new_analysis_cycle_preserves_doctor_1st():
+    """S44: new analysis cycle does NOT reset active doctor_1st (S36 independence)."""
     events = [
         _ev(
             EventType.ACTION_SCHEDULED,
@@ -130,17 +130,14 @@ def test_cycle_reset():
             ev_id=1,
         ),
         _ev(
-            EventType.ANALYSIS_RESULT,
-            {"previous_event_id": 1, "verdict": "ok"},
-            ev_id=2,
-        ),
-        _ev(
             EventType.ACTION_SCHEDULED,
             {"kind": "analysis", "appointment_date": "2026-07-01"},
-            ev_id=3,
+            ev_id=2,
         ),
     ]
-    assert compute_doctor_1st(events, now=_NOW).kind == TrackBStageKind.EMPTY
+    state = compute_doctor_1st(events, now=_NOW)
+    assert state.kind == TrackBStageKind.ACTIVE
+    assert state.scheduled_date == date(2026, 6, 10)
 
 
 def test_re_entry_after_closed():
@@ -287,8 +284,8 @@ class TestMutationGuards:
         state = compute_doctor_1st(events, now=_NOW)
         assert state.kind == TrackBStageKind.ACTIVE
 
-    def test_analysis_reset_clears_scheduled_event_id(self):
-        """Guard: analysis reset zeroes scheduled_event_id."""
+    def test_analysis_cycle_preserves_scheduled_event_id(self):
+        """S44: analysis cycle does NOT clear doctor_1st scheduled_event_id."""
         events = [
             _ev(
                 EventType.ACTION_SCHEDULED,
@@ -302,8 +299,8 @@ class TestMutationGuards:
             ),
         ]
         state = compute_doctor_1st(events, now=_NOW)
-        assert state.kind == TrackBStageKind.EMPTY
-        assert state.scheduled_event_id is None
+        assert state.kind == TrackBStageKind.ACTIVE
+        assert state.scheduled_event_id == 10
 
     def test_closed_preserves_scheduled_date(self):
         """Guard: closing sets closed_at but keeps scheduled_date."""

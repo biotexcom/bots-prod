@@ -97,7 +97,8 @@ def test_donor_verdict_rejected():
     assert result.donor_full_ru == "Не подходит"
 
 
-def test_cycle_reset():
+def test_new_analysis_cycle_preserves_doctor_2nd():
+    """S44: new analysis cycle does NOT reset active doctor_2nd (S36 independence)."""
     events = [
         _ev(
             EventType.ACTION_SCHEDULED,
@@ -110,7 +111,6 @@ def test_cycle_reset():
             ev_id=2,
         ),
     ]
-    assert (
-        compute_doctor_2nd(events, now=_NOW, program_type="surrogate_donor").kind
-        == TrackBStageKind.EMPTY
-    )
+    state = compute_doctor_2nd(events, now=_NOW, program_type="surrogate_donor")
+    assert state.kind == TrackBStageKind.ACTIVE
+    assert state.scheduled_date == date(2026, 7, 20)

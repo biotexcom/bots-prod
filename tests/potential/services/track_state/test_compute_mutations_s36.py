@@ -262,8 +262,9 @@ def test_analyses_ignores_not_treated_cancel():
     assert result.kind == TrackBStageKind.ACTIVE
 
 
-# -- compute_treatment: reset while ACTIVE --
-def test_treatment_reset_while_active():
+# -- compute_treatment: S44 — analysis cycle preserves treatment --
+def test_treatment_preserved_across_analysis_cycle():
+    """S44: new analysis cycle does NOT reset active treatment (S36 independence)."""
     events = [
         _ev(
             EventType.ACTION_SCHEDULED,
@@ -277,7 +278,7 @@ def test_treatment_reset_while_active():
         ),
     ]
     result = compute_treatment(events, now=_NOW)
-    assert result.kind == TrackBStageKind.EMPTY
+    assert result.kind == TrackBStageKind.ACTIVE
 
 
 # -- compute_doctor_2nd: program_type=None --

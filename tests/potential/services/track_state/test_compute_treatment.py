@@ -164,8 +164,8 @@ def test_ignores_non_treatment_events():
     assert compute_treatment(events, now=_NOW).kind == TrackBStageKind.EMPTY
 
 
-def test_cycle_reset_after_closed():
-    """New ACTION_SCHEDULED(kind=analysis) resets the whole track_b cycle."""
+def test_new_analysis_cycle_preserves_treatment():
+    """S44: new analysis cycle does NOT reset active treatment (S36 independence)."""
     events = [
         _ev(
             EventType.ACTION_SCHEDULED,
@@ -173,13 +173,11 @@ def test_cycle_reset_after_closed():
             ev_id=1,
         ),
         _ev(
-            EventType.ACTION_CANCELLED, {"reason_code": "treatment_completed"}, ev_id=2
-        ),
-        _ev(
             EventType.ACTION_SCHEDULED,
             {"kind": "analysis", "appointment_date": "2026-07-01"},
-            ev_id=3,
+            ev_id=2,
         ),
     ]
     result = compute_treatment(events, now=_NOW)
-    assert result.kind == TrackBStageKind.EMPTY
+    assert result.kind == TrackBStageKind.ACTIVE
+    assert result.treatment_end_date == date(2026, 6, 24)

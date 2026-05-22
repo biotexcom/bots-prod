@@ -33,10 +33,7 @@ def compute_doctor_1st(
 
         if et == EventType.ACTION_SCHEDULED:
             kind = p.get("kind")
-            if kind == "analysis":
-                state = Doctor1stState()
-                active_event_id = None
-            elif kind == "doctor_1st":
+            if kind == "doctor_1st":
                 active_event_id = ev.id
                 state = Doctor1stState(
                     kind=TrackBStageKind.ACTIVE,
