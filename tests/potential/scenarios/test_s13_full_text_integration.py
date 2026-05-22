@@ -191,8 +191,7 @@ async def test_payload_uses_only_canonical_keys_after_s13(
     assert found_legacy == set(), (
         f"S13 sub-scope F: payload still contains legacy keys: {found_legacy}"
     )
-    # Canonical keys are present.
-    assert "short_ru" in treatment_payload
+    # Canonical keys are present (short_ru removed in S47).
     assert "full_ru" in treatment_payload
 
 

@@ -62,6 +62,8 @@ class TestArchiveCommit:
             criteria_matched=["age_out_of_range"],
             original_lang="ru",
             normalized_by_llm=False,
+            full_ru="Возраст 17",
+            full_uz="Yosh 17",
         )
         assert event_id > 0
 

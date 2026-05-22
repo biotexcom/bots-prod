@@ -102,6 +102,8 @@ async def test_stage2_save_writes_event_with_correct_args(
     state = await _fsm_with_data(
         contact_id=42,
         entry_msg_id=555,
+        full_ru="Кредит",
+        full_uz="Kredit",
         description_lang="ru",
         description_normalized=True,
     )
@@ -181,6 +183,8 @@ async def test_stage2_stale_card_guard_pops_and_does_not_save(
     state = await _fsm_with_data(
         contact_id=42,
         entry_msg_id=555,
+        full_ru="text",
+        full_uz="text",
         description_lang="ru",
         description_normalized=False,
     )

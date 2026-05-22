@@ -69,6 +69,8 @@ async def test_successful_append_returns_event_id(
         telegram_id=99,
         original_lang="uz",
         normalized_by_llm=True,
+        full_ru="муж запретил",
+        full_uz="eri ruxsat bermadi",
     )
     assert eid == 777
     events.append.assert_awaited_once()

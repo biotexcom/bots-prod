@@ -179,6 +179,8 @@ def test_idle_negative_treatment_has_short() -> None:
             kind=TrackStateKind.CLOSED_NEGATIVE,
             closed_at=date(2026, 4, 8),
             treatment_end_date=date(2026, 4, 8),
+            full_ru="не лечилась",
+            full_uz="davolanmadi",
         )
     )
     line, short = build_idle_line(row, TODAY)
@@ -229,6 +231,8 @@ def test_idle_negative_dif_has_short() -> None:
         track_d=DifTrackState(
             dif_phase="skipped",
             dif_date=date(2026, 4, 22),
+            dif_full_ru="Ташкент-Москва",
+            dif_full_uz="Toshkent-Moskva",
         )
     )
     line, short = build_idle_line(row, TODAY)

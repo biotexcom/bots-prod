@@ -123,8 +123,8 @@ def test_period_cancelled_sets_cancelled_state() -> None:
     assert state.kind == PeriodKind.CANCELLED
     assert state.closed_at == date(2026, 5, 11)
     assert state.closed_reason_code == "period_cancelled"
-    assert state.closed_reason_ru == "Отменили"
-    assert state.closed_reason_uz == "Bekor qilindi"
+    assert state.closed_reason_ru == "Полное описание"
+    assert state.closed_reason_uz == "To'liq tavsif"
     assert state.full_ru == "Полное описание"
     assert state.full_uz == "To'liq tavsif"
 

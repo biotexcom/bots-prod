@@ -124,6 +124,8 @@ async def test_cancel_waiting_period(
         previous_event_id=7,
         original_lang="ru",
         normalized_by_llm=True,
+        full_ru="ошибка",
+        full_uz="xato",
     )
     kw = writer.append.await_args.kwargs
     assert kw["event_type"] == EventType.ACTION_CANCELLED
@@ -167,6 +169,8 @@ async def test_stop_coke(
         telegram_id=99,
         previous_event_id=9,
         stop_date=date(2026, 5, 10),
+        full_ru="побочки",
+        full_uz="yon ta'sirlar",
     )
     kw = writer.append.await_args.kwargs
     assert kw["contact_id"] == 42

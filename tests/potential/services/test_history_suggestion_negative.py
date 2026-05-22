@@ -56,8 +56,8 @@ class TestBuildNegativeEventSuggestion:
         )
         result = build_negative_event_suggestion([ev])
         assert result is not None
-        assert result.reason_ru == "Низкий АМГ"
-        assert result.reason_uz == "Past AMG"
+        assert result.reason_ru == "АМГ ниже нормы"
+        assert result.reason_uz == "AMG normadan past"
 
     def test_finds_analysis_donor_result_rejected(self) -> None:
         ev = _ev(
@@ -70,7 +70,7 @@ class TestBuildNegativeEventSuggestion:
         )
         result = build_negative_event_suggestion([ev])
         assert result is not None
-        assert result.reason_ru == "Донор не подошёл"
+        assert result.reason_ru == "Донор не подошёл по показателям"
 
     def test_finds_dif_skipped(self) -> None:
         ev = _ev(
@@ -94,7 +94,7 @@ class TestBuildNegativeEventSuggestion:
         )
         result = build_negative_event_suggestion([ev])
         assert result is not None
-        assert result.reason_ru == "Нет визы"
+        assert result.reason_ru == "Виза не получена"
 
     def test_finds_treatment_not_treated(self) -> None:
         ev = _ev(
@@ -107,7 +107,7 @@ class TestBuildNegativeEventSuggestion:
         )
         result = build_negative_event_suggestion([ev])
         assert result is not None
-        assert result.reason_ru == "Не лечилась"
+        assert result.reason_ru == "Не пошла на лечение"
 
     def test_ignores_analysis_result_ok(self) -> None:
         ev = _ev(

@@ -31,6 +31,8 @@ async def test_save_waiting_other(service: OtherService, writer: AsyncMock) -> N
         original_lang="ru",
         normalized_by_llm=True,
         end_date=date(2026, 5, 1),
+        full_ru="отвезти к врачу",
+        full_uz="shifokorga olib bormoq",
     )
     assert eid == 42
     writer.append.assert_awaited_once()
@@ -109,6 +111,8 @@ async def test_cancel_other(service: OtherService, writer: AsyncMock) -> None:
         previous_event_id=7,
         original_lang="ru",
         normalized_by_llm=True,
+        full_ru="передумала",
+        full_uz="fikrim o'zgardi",
     )
     assert eid == 42
     kwargs = writer.append.await_args.kwargs
@@ -135,6 +139,8 @@ async def test_cancel_other_preserves_uz_source(
         previous_event_id=99,
         original_lang="uz",
         normalized_by_llm=False,
+        full_ru="заболела",
+        full_uz="kasal bo'ldi",
     )
     payload = writer.append.await_args.kwargs["payload"]
     assert payload["full_ru"] == "заболела"

@@ -1201,7 +1201,7 @@ def test_doctor_1st_rejected_closes_negative() -> None:
     assert state.kind == TrackStateKind.CLOSED_NEGATIVE
     assert state.verdict == "rejected"
     assert state.doctor_1st_kind == TrackBStageKind.CLOSED_NEGATIVE
-    assert state.closed_reason_ru == "Камни"
+    assert state.closed_reason_ru == "Камни в почках"
     assert state.full_ru == "Камни в почках"
 
 

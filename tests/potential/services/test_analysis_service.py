@@ -164,6 +164,8 @@ async def test_cancel_analyses_no_show(
         cancel_date=date(2026, 6, 15),
         original_lang="uz",
         normalized_by_llm=True,
+        full_ru="не отвечает",
+        full_uz="javob bermayapti",
     )
     assert eid == 42
     writer.append.assert_awaited_once_with(
@@ -245,6 +247,8 @@ async def test_record_verdict_treatment_writes_two_events_in_order(
         original_lang="ru",
         normalized_by_llm=True,
         treatment_end_date=date(2026, 5, 2),
+        full_ru="гонорея",
+        full_uz="gonoreya",
     )
     assert ids == (42, 43)
     bulk.append_many.assert_awaited_once_with(
@@ -290,6 +294,8 @@ async def test_record_verdict_rejected_writes_two_events_in_order(
         previous_event_id=8,
         original_lang="ru",
         normalized_by_llm=True,
+        full_ru="бесплодие 2 степени",
+        full_uz="bepushtlik 2-darajasi",
     )
     assert ids == (42, 43)
     bulk.append_many.assert_awaited_once_with(
@@ -334,6 +340,8 @@ async def test_prolong_treatment(
         original_lang="uz",
         normalized_by_llm=True,
         new_end_date=date(2026, 5, 15),
+        full_ru="ещё неделя",
+        full_uz="yana 1 hafta",
     )
     assert eid == 42
     writer.append.assert_awaited_once_with(
@@ -361,6 +369,8 @@ async def test_cancel_treatment_not_treated(
         previous_event_id=10,
         original_lang="ru",
         normalized_by_llm=False,
+        full_ru="не пошла в аптеку",
+        full_uz="dorixonaga bormagan",
     )
     assert eid == 42
     writer.append.assert_awaited_once_with(

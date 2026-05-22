@@ -302,6 +302,8 @@ async def test_no_available_from_in_event_payload(
         original_lang="ru",
         normalized_by_llm=True,
         previous_event_id=None,
+        full_ru="х",
+        full_uz="y",
     )
     # The 3rd positional arg of conn.fetchrow is the payload dict.
     call = conn.fetchrow.await_args

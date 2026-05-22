@@ -963,8 +963,8 @@ def test_period_full_carries_through_period_started() -> None:
     state = compute_track_a(events, now=date(2026, 5, 17))
     assert state.period_kind == PeriodKind.STARTED
     assert state.coke_kind == CokeKind.EMPTY
-    assert state.period_full_ru == "муж в командировке"
-    assert state.period_full_uz == "eri safarda"
+    assert state.period_full_ru == "командировка"
+    assert state.period_full_uz == "safar"
 
 
 def test_coke_full_carries_through_coke_finished() -> None:
@@ -1006,8 +1006,8 @@ def test_coke_full_carries_through_coke_finished() -> None:
     ]
     state = compute_track_a(events, now=date(2026, 6, 17))
     assert state.coke_kind == CokeKind.FINISHED
-    assert state.coke_full_ru == "врач назначил ещё месяц"
-    assert state.coke_full_uz == "shifokor yana bir oy tayinladi"
+    assert state.coke_full_ru == "ещё месяц"
+    assert state.coke_full_uz == "yana bir oy"
 
 
 def test_period_cancelled_reads_cancel_date_from_payload() -> None:

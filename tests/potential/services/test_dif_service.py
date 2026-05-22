@@ -89,11 +89,11 @@ async def test_mark_dif_skipped(service: DifService, events_repo: AsyncMock) -> 
     events_repo.append.assert_called_once()
     call_kw = events_repo.append.call_args.kwargs
     assert call_kw["event_type"] == EventType.DIF_SKIPPED
-    assert call_kw["payload"]["full_ru"] == "передумала"
     assert call_kw["payload"]["full_ru"] == "полная причина"
+    assert call_kw["payload"]["full_uz"] == "to'liq sabab"
 
 
-async def test_mark_dif_skipped_fallback_full_to_short(
+async def test_mark_dif_skipped_empty_defaults(
     service: DifService,
     events_repo: AsyncMock,
 ) -> None:
@@ -104,8 +104,8 @@ async def test_mark_dif_skipped_fallback_full_to_short(
         normalized_by_llm=True,
     )
     call_kw = events_repo.append.call_args.kwargs
-    assert call_kw["payload"]["full_ru"] == "передумала"
-    assert call_kw["payload"]["full_uz"] == "fikrdan qaytdi"
+    assert call_kw["payload"]["full_ru"] == ""
+    assert call_kw["payload"]["full_uz"] == ""
 
 
 # --- reschedule_dif ---
@@ -137,8 +137,8 @@ async def test_reschedule_dif_with_llm(
     )
     assert eid == 100
     call_kw = events_repo.append.call_args.kwargs
-    assert call_kw["payload"]["full_ru"] == "ждём"
     assert call_kw["payload"]["full_ru"] == "врач просил подождать"
+    assert call_kw["payload"]["full_uz"] == "shifokor kutishni so'radi"
 
 
 # --- mark_not_flown ---
@@ -160,7 +160,7 @@ async def test_mark_not_flown(service: DifService, events_repo: AsyncMock) -> No
     assert call_kw["payload"]["full_uz"] == "viza bilan muammo"
 
 
-async def test_mark_not_flown_fallback_full_to_short(
+async def test_mark_not_flown_empty_defaults(
     service: DifService,
     events_repo: AsyncMock,
 ) -> None:
@@ -171,8 +171,8 @@ async def test_mark_not_flown_fallback_full_to_short(
         normalized_by_llm=True,
     )
     call_kw = events_repo.append.call_args.kwargs
-    assert call_kw["payload"]["full_ru"] == "не улетела"
-    assert call_kw["payload"]["full_uz"] == "uchib ketmadi"
+    assert call_kw["payload"]["full_ru"] == ""
+    assert call_kw["payload"]["full_uz"] == ""
 
 
 # --- reschedule_flight ---

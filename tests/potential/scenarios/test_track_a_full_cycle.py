@@ -113,6 +113,8 @@ async def test_cancel_waiting_persists_bilingual_reason(
         previous_event_id=waiting_id,
         original_lang="ru",
         normalized_by_llm=True,
+        full_ru="ошибка цикла",
+        full_uz="siklda xato",
     )
     events = await repo.get_for_contact(contact.id)
     state = compute_track_a(events, now=date(2026, 4, 27))

@@ -102,6 +102,8 @@ async def test_analyses_cycle_no_show(
         cancel_date=date(2026, 4, 25),
         original_lang="ru",
         normalized_by_llm=True,
+        full_ru="не отвечает на звонки",
+        full_uz="qo'ng'iroqlarga javob bermayapti",
     )
     events = await repo.get_for_contact(contact.id)
     state = compute_track_b(events, now=date(2026, 4, 25))
