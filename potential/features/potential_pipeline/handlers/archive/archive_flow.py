@@ -178,9 +178,10 @@ def build_preconfirm_keyboard(
                 _btn(ArchiveReason.CESAREAN, t.label_cesarean()),
             ],
             [
-                InlineKeyboardButton(
-                    text=t.btn_cancel(),
-                    callback_data=ArchiveReasonCb(reason=ArchiveReason.BACK).pack(),
+                styled_button(
+                    t.btn_cancel(),
+                    ArchiveReasonCb(reason=ArchiveReason.BACK).pack(),
+                    style="primary",
                 ),
                 _btn(ArchiveReason.NO_CHILDREN, t.label_no_children()),
             ],
@@ -349,7 +350,7 @@ def _build_confirmation_keyboard() -> InlineKeyboardMarkup:
                     ArchiveConfirmCb(
                         action=ArchiveConfirmAction.NO,
                     ).pack(),
-                    style="danger",
+                    style="primary",
                 ),
             ],
         ],
@@ -399,7 +400,8 @@ async def _show_confirmation(
                 telegram_id=telegram_id,
                 contact_id=contact_id,
             )
-    parts.append(f"<blockquote expandable>{escaped}</blockquote>")
+    else:
+        parts.append(f"<blockquote expandable>{escaped}</blockquote>")
     parts.append(prompt)
     text = "\n\n".join(parts)
 

@@ -143,9 +143,10 @@ def build_return_preconfirm_keyboard(
         ReturnReasonCb(reason=ReturnReason.CUSTOM).pack(),
         style="primary",
     )
-    back_btn = InlineKeyboardButton(
-        text=t.btn_cancel_label(),
-        callback_data=ReturnReasonCb(reason=ReturnReason.BACK).pack(),
+    back_btn = styled_button(
+        t.btn_cancel_label(),
+        ReturnReasonCb(reason=ReturnReason.BACK).pack(),
+        style="primary",
     )
     return InlineKeyboardMarkup(
         inline_keyboard=[
@@ -259,7 +260,7 @@ def _build_confirmation_keyboard() -> InlineKeyboardMarkup:
                     ReturnConfirmCb(
                         action=ReturnConfirmAction.NO,
                     ).pack(),
-                    style="danger",
+                    style="primary",
                 ),
             ],
         ],
@@ -307,7 +308,8 @@ async def _show_confirmation(
                 telegram_id=telegram_id,
                 contact_id=contact_id,
             )
-    parts.append(f"<blockquote expandable>{escaped}</blockquote>")
+    else:
+        parts.append(f"<blockquote expandable>{escaped}</blockquote>")
     parts.append(prompt)
     text = "\n\n".join(parts)
 

@@ -22,6 +22,7 @@ import structlog
 from aiogram import Bot
 from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
 
+from libs.telegram.colored_button import styled_button
 from libs.telegram.edit_message import edit_message
 from potential.features.potential_pipeline.callbacks import CardAction, PotCard
 from potential.features.potential_pipeline.render.formatting import (
@@ -68,9 +69,10 @@ def build_archive_confirm_keyboard(*, contact_id: int) -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(
         inline_keyboard=[
             [
-                InlineKeyboardButton(
-                    text=ArchiveFlowTemplates.btn_back_to_list(),
-                    callback_data=PotCard(action=CardAction.BACK_TO_LIST).pack(),
+                styled_button(
+                    ArchiveFlowTemplates.btn_back_to_list(),
+                    PotCard(action=CardAction.BACK_TO_LIST).pack(),
+                    style="primary",
                 ),
             ],
         ],
