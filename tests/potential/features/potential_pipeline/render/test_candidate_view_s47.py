@@ -167,6 +167,33 @@ class TestAnyTrackOverdue:
         )
         assert _any_track_overdue(row, TODAY) is True
 
+    def test_track_c_overdue(self) -> None:
+        row = _row(
+            track_c=OtherTrackState(
+                kind=TrackStateKind.OTHER_ACTIVE,
+                overdue_days=2,
+            ),
+        )
+        assert _any_track_overdue(row, TODAY) is True
+
+    def test_track_d_flight_overdue(self) -> None:
+        row = _row(
+            track_d=DifTrackState(
+                flight_phase="rescheduled",
+                flight_date=TODAY - timedelta(days=1),
+            ),
+        )
+        assert _any_track_overdue(row, TODAY) is True
+
+    def test_track_d_dif_overdue(self) -> None:
+        row = _row(
+            track_d=DifTrackState(
+                dif_phase="rescheduled",
+                dif_date=TODAY - timedelta(days=1),
+            ),
+        )
+        assert _any_track_overdue(row, TODAY) is True
+
     def test_nothing_overdue(self) -> None:
         row = _row(
             track_b=AnalysisTrackState(

@@ -256,3 +256,58 @@ def test_idle_uz_short() -> None:
         assert short == "<blockquote expandable>eri qarshi</blockquote>"
     finally:
         _lang_var.reset(token)
+
+
+class TestIdleLineDoctorIcons:
+    """S47: idle_line distinguishes doctor substages with correct icons."""
+
+    def test_doctor_1st_rejection_shows_red_circle(self) -> None:
+        row = _row(
+            track_b=AnalysisTrackState(
+                kind=TrackStateKind.CLOSED_NEGATIVE,
+                substage="doctor_1st",
+                closed_at=date(2026, 4, 1),
+                full_ru="не подходит",
+            ),
+        )
+        line, full_text = build_idle_line(row, TODAY)
+        assert "🔴" in line
+        assert "🥼" in line
+        assert full_text != ""
+
+    def test_doctor_2nd_rejection_shows_double_coat(self) -> None:
+        row = _row(
+            track_b=AnalysisTrackState(
+                kind=TrackStateKind.CLOSED_NEGATIVE,
+                substage="doctor_2nd",
+                closed_at=date(2026, 4, 1),
+                full_ru="донор не подходит",
+            ),
+        )
+        line, full_text = build_idle_line(row, TODAY)
+        assert "🔴" in line
+        assert "🥼🥼" in line
+
+    def test_treatment_closed_shows_sick_icon(self) -> None:
+        row = _row(
+            track_b=AnalysisTrackState(
+                kind=TrackStateKind.CLOSED_NEGATIVE,
+                closed_at=date(2026, 4, 1),
+                treatment_end_date=date(2026, 3, 20),
+                full_ru="не лечилась",
+            ),
+        )
+        line, _ = build_idle_line(row, TODAY)
+        assert "🤒" in line
+        assert "❌" in line
+
+    def test_analyses_closed_shows_test_tube(self) -> None:
+        row = _row(
+            track_b=AnalysisTrackState(
+                kind=TrackStateKind.CLOSED_NEGATIVE,
+                closed_at=date(2026, 4, 1),
+                full_ru="пропустила",
+            ),
+        )
+        line, _ = build_idle_line(row, TODAY)
+        assert "🧪" in line
