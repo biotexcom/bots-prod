@@ -24,7 +24,6 @@ from potential.features.potential_pipeline.handlers.card import (
 from potential.models.analyses_state import AnalysesState
 from potential.models.doctor_1st_state import Doctor1stState
 from potential.models.doctor_2nd_state import Doctor2ndState
-from potential.models.treatment_state import TreatmentState
 from potential.models.enums import CardMode, TrackBStageKind, TrackStateKind
 from potential.models.track_state import (
     AnalysisTrackState,
@@ -33,6 +32,7 @@ from potential.models.track_state import (
     OtherTrackState,
     PeriodState,
 )
+from potential.models.treatment_state import TreatmentState
 from potential.repositories.redis_potential_session import RedisPotentialSession
 
 

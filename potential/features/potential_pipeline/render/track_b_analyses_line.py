@@ -1,4 +1,5 @@
 """Render lines for 🧪 Analyses entity (Phase S36)."""
+
 from __future__ import annotations
 
 from datetime import date
@@ -36,7 +37,14 @@ def build_analyses_lines(state: AnalysesState, today: date) -> list[TrackLine]:
         if d is None:
             return []
         fmt = format_day_month_short(d, today=today)
-        return [TrackLine(sort_date=d, text=f"🟢 🧪 {fmt}", full_ru=state.full_ru, full_uz=state.full_uz)]
+        return [
+            TrackLine(
+                sort_date=d,
+                text=f"🟢 🧪 {fmt}",
+                full_ru=state.full_ru,
+                full_uz=state.full_uz,
+            )
+        ]
 
     if state.kind == TrackBStageKind.CLOSED_NEGATIVE:
         d = state.appointment_date or state.closed_at

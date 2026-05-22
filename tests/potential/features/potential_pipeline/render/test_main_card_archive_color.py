@@ -144,7 +144,7 @@ class TestIsAnyTrackActive:
         assert is_any_track_active(card) is False
 
     def test_monolith_stale_treatment_does_not_activate(self) -> None:
-        """S44: monolith treatment_kind=ACTIVE but per-stage treatment=EMPTY → not active."""
+        """S44: monolith treatment_kind=ACTIVE, per-stage EMPTY → not active."""
         card = _card(
             track_b=AnalysisTrackState(
                 kind=TrackStateKind.ANALYSIS_ACTIVE,

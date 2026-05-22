@@ -247,7 +247,7 @@ def is_any_track_active(card: PotentialCardData) -> bool:
 def _archive_callback_buttons(
     card: PotentialCardData,
 ) -> tuple[InlineKeyboardButton, InlineKeyboardButton]:
-    """S17a §1 + S42 — doctor_rejected: return=danger archive=primary; active: both danger."""
+    """S17a §1 + S42 — rejected: return=danger, archive=primary."""
     if _is_doctor_rejected(card):
         return (
             styled_button(

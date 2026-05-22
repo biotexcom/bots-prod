@@ -30,7 +30,12 @@ from potential.models.track_state import (
 
 def _card(**overrides: object) -> PotentialCardData:
     contact = Contact.model_validate(
-        {"id": 1, "name": "Тест", "created_at": datetime(2026, 5, 1), "updated_at": datetime(2026, 5, 1)},
+        {
+            "id": 1,
+            "name": "Тест",
+            "created_at": datetime(2026, 5, 1),
+            "updated_at": datetime(2026, 5, 1),
+        }
     )
     defaults: dict = {
         "contact": contact,
@@ -55,7 +60,10 @@ class TestSubCardCircle:
         ids=["future_yellow", "overdue_orange"],
     )
     def test_analyses_waiting_has_circle(
-        self, appointment: date, today: date, expected_circle: str,
+        self,
+        appointment: date,
+        today: date,
+        expected_circle: str,
     ) -> None:
         state = AnalysisTrackState(
             kind=TrackStateKind.ANALYSIS_ACTIVE,
@@ -63,7 +71,9 @@ class TestSubCardCircle:
             analyses_kind=TrackBStageKind.ACTIVE,
         )
         text = build_sub_analyses_waiting_text(
-            card=_card(track_b=state), state=state, now=today,
+            card=_card(track_b=state),
+            state=state,
+            now=today,
         )
         assert expected_circle in text
 
@@ -76,12 +86,16 @@ class TestSubCardCircle:
         ids=["future_yellow", "overdue_orange"],
     )
     def test_doctor_1st_has_circle(
-        self, appointment: date, today: date, expected_circle: str,
+        self,
+        appointment: date,
+        today: date,
+        expected_circle: str,
     ) -> None:
         text = build_sub_doctor_1st_text(
             card=_card(
                 doctor_1st=Doctor1stState(
-                    kind=TrackBStageKind.ACTIVE, scheduled_date=appointment,
+                    kind=TrackBStageKind.ACTIVE,
+                    scheduled_date=appointment,
                 ),
             ),
             now=today,
@@ -97,7 +111,10 @@ class TestSubCardCircle:
         ids=["future_yellow", "overdue_orange"],
     )
     def test_treatment_has_circle(
-        self, end_date: date, today: date, expected_circle: str,
+        self,
+        end_date: date,
+        today: date,
+        expected_circle: str,
     ) -> None:
         state = AnalysisTrackState(
             kind=TrackStateKind.TREATMENT_ACTIVE,
@@ -105,6 +122,8 @@ class TestSubCardCircle:
             treatment_end_date=end_date,
         )
         text = build_sub_treatment_text(
-            card=_card(track_b=state), state=state, now=today,
+            card=_card(track_b=state),
+            state=state,
+            now=today,
         )
         assert expected_circle in text

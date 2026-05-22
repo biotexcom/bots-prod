@@ -37,15 +37,15 @@ from libs.i18n import _lang_var
 from libs.telegram.calendar import CalendarCallback
 from libs.telegram.edit_message import edit_message
 from libs.templates.flows import FlowPrompts
+from potential.features.potential_pipeline.handlers.track_b.program_choice import (
+    enter_program_choice,
+)
 from potential.features.potential_pipeline.render.flow_screen import (
     build_flow_screen_text,
     make_flow_screen_builder,
 )
 from potential.features.potential_pipeline.render.main_card import (
     fire_and_forget_card_render,
-)
-from potential.features.potential_pipeline.handlers.track_b.program_choice import (
-    enter_program_choice,
 )
 from potential.features.potential_pipeline.templates.analysis_templates import (
     SubAnalysesWaitingTemplates,
