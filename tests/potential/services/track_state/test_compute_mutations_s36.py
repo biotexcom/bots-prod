@@ -282,7 +282,7 @@ def test_treatment_preserved_across_analysis_cycle():
 
 
 # -- compute_doctor_2nd: program_type=None --
-def test_doctor_2nd_none_program_type_returns_empty():
+def test_doctor_2nd_none_program_type_still_shows_history():
     events = [
         _ev(
             EventType.ACTION_SCHEDULED,
@@ -290,4 +290,4 @@ def test_doctor_2nd_none_program_type_returns_empty():
         ),
     ]
     result = compute_doctor_2nd(events, now=_NOW, program_type=None)
-    assert result.kind == TrackBStageKind.EMPTY
+    assert result.kind == TrackBStageKind.ACTIVE

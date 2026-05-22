@@ -25,9 +25,6 @@ def compute_doctor_2nd(
     now: date,
     program_type: str | None = None,
 ) -> Doctor2ndState:
-    if program_type != "surrogate_donor":
-        return Doctor2ndState()
-
     state = Doctor2ndState()
     active_event_id: int | None = None
 

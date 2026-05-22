@@ -29,17 +29,16 @@ def test_no_events_empty():
     )
 
 
-def test_non_donor_program_always_empty():
+def test_non_donor_program_still_shows_history():
     events = [
         _ev(
             EventType.ACTION_SCHEDULED,
             {"kind": "doctor_2nd", "scheduled_date": "2026-07-20"},
         )
     ]
-    assert (
-        compute_doctor_2nd(events, now=_NOW, program_type="surrogate").kind
-        == TrackBStageKind.EMPTY
-    )
+    result = compute_doctor_2nd(events, now=_NOW, program_type="surrogate")
+    assert result.kind == TrackBStageKind.ACTIVE
+    assert result.scheduled_date == date(2026, 7, 20)
 
 
 def test_doctor_2nd_scheduled_activates():
