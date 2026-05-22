@@ -218,6 +218,119 @@ def test_closed_success_preserves_full_text():
     assert result.full_uz == "Mashina topmadi — keyin keladi"
 
 
+def test_contact_rejected_closes_active():
+    events = [
+        _ev(
+            EventType.ACTION_SCHEDULED,
+            {"kind": "analysis", "appointment_date": "2026-05-25"},
+            ev_id=1,
+        ),
+        _ev(
+            EventType.CONTACT_REJECTED,
+            {},
+            ev_id=2,
+            created_at=datetime(2026, 5, 22, tzinfo=UTC),
+        ),
+    ]
+    result = compute_analyses(events, now=_NOW)
+    assert result.kind == TrackBStageKind.CLOSED_SUCCESS
+    assert result.closed_at == date(2026, 5, 22)
+    assert result.appointment_date == date(2026, 5, 25)
+
+
+def test_contact_rejected_skips_already_closed():
+    events = [
+        _ev(
+            EventType.ACTION_SCHEDULED,
+            {"kind": "analysis", "appointment_date": "2026-05-25"},
+            ev_id=1,
+        ),
+        _ev(
+            EventType.ANALYSIS_SUBMITTED,
+            {"previous_event_id": 1, "submitted_at": "2026-05-25"},
+            ev_id=2,
+            created_at=datetime(2026, 5, 25, tzinfo=UTC),
+        ),
+        _ev(
+            EventType.CONTACT_REJECTED,
+            {},
+            ev_id=3,
+            created_at=datetime(2026, 5, 26, tzinfo=UTC),
+        ),
+    ]
+    result = compute_analyses(events, now=_NOW)
+    assert result.kind == TrackBStageKind.CLOSED_SUCCESS
+    assert result.closed_at == date(2026, 5, 25)
+
+
+def test_contact_rejected_skips_empty():
+    events = [
+        _ev(
+            EventType.CONTACT_REJECTED,
+            {},
+            ev_id=1,
+            created_at=datetime(2026, 5, 22, tzinfo=UTC),
+        ),
+    ]
+    result = compute_analyses(events, now=_NOW)
+    assert result.kind == TrackBStageKind.EMPTY
+
+
+def test_contact_rejected_preserves_full_text():
+    events = [
+        _ev(
+            EventType.ACTION_SCHEDULED,
+            {"kind": "analysis", "appointment_date": "2026-05-25"},
+            ev_id=1,
+        ),
+        _ev(
+            EventType.ACTION_EXTENDED,
+            {
+                "previous_event_id": 1,
+                "new_appointment_date": "2026-06-01",
+                "full_ru": "Перенос",
+                "full_uz": "Kochirish",
+            },
+            ev_id=2,
+        ),
+        _ev(
+            EventType.CONTACT_REJECTED,
+            {},
+            ev_id=3,
+            created_at=datetime(2026, 5, 26, tzinfo=UTC),
+        ),
+    ]
+    result = compute_analyses(events, now=_NOW)
+    assert result.kind == TrackBStageKind.CLOSED_SUCCESS
+    assert result.full_ru == "Перенос"
+    assert result.full_uz == "Kochirish"
+
+
+def test_stale_submit_after_rejection_ignored():
+    events = [
+        _ev(
+            EventType.ACTION_SCHEDULED,
+            {"kind": "analysis", "appointment_date": "2026-05-25"},
+            ev_id=1,
+        ),
+        _ev(
+            EventType.CONTACT_REJECTED,
+            {},
+            ev_id=2,
+            created_at=datetime(2026, 5, 22, tzinfo=UTC),
+        ),
+        _ev(
+            EventType.ANALYSIS_SUBMITTED,
+            {"previous_event_id": 1, "submitted_at": "2026-05-25"},
+            ev_id=3,
+            created_at=datetime(2026, 5, 25, tzinfo=UTC),
+        ),
+    ]
+    result = compute_analyses(events, now=_NOW)
+    assert result.kind == TrackBStageKind.CLOSED_SUCCESS
+    assert result.closed_at == date(2026, 5, 22)
+
+
 def test_ignores_non_analysis_events():
     events = [
         _ev(

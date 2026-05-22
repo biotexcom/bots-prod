@@ -88,7 +88,7 @@ def create_donor_verdict_rejected_flow_router() -> Router:
             contact_id=ctx.entity_id,
             telegram_id=ctx.telegram_id,
         )
-        prev = card.track_b.analysis_result_event_id
+        prev = card.doctor_2nd.scheduled_event_id
         if prev is None:
             logger.warning(
                 "donor_verdict_rejected_no_analysis_result",

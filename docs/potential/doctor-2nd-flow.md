@@ -76,3 +76,7 @@
 
 - ◀ Назад → подменю 🧪🥼🤒
 - Переносы неограниченны
+
+## S45 updates
+- **`scheduled_event_id`**: verdict buttons (🟢 Готова / 🔴 Не подходит) use `doctor_2nd.scheduled_event_id` as `previous_event_id` — not monolith `track_b.analysis_result_event_id`. Event chain: `ACTION_SCHEDULED(kind=doctor_2nd)` → `scheduled_event_id` stored → handler reads it → writes `ANALYSIS_DONOR_RESULT(previous_event_id=scheduled_event_id)`.
+- **CONTACT_REJECTED**: closes ACTIVE doctor_2nd as `CLOSED_SUCCESS` via per-stage compute. If already closed (verdict given), rejection is ignored.

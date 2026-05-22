@@ -97,6 +97,122 @@ def test_donor_verdict_rejected():
     assert result.donor_full_ru == "Не подходит"
 
 
+def test_scheduled_event_id_stored():
+    events = [
+        _ev(
+            EventType.ACTION_SCHEDULED,
+            {"kind": "doctor_2nd", "scheduled_date": "2026-07-20"},
+            ev_id=42,
+        )
+    ]
+    result = compute_doctor_2nd(events, now=_NOW, program_type="surrogate_donor")
+    assert result.kind == TrackBStageKind.ACTIVE
+    assert result.scheduled_event_id == 42
+
+
+def test_scheduled_event_id_cleared_on_ok():
+    events = [
+        _ev(
+            EventType.ACTION_SCHEDULED,
+            {"kind": "doctor_2nd", "scheduled_date": "2026-07-20"},
+            ev_id=1,
+        ),
+        _ev(
+            EventType.ANALYSIS_DONOR_RESULT,
+            {"previous_event_id": 1, "verdict": "ok"},
+            ev_id=2,
+            created_at=datetime(2026, 7, 20, tzinfo=UTC),
+        ),
+    ]
+    result = compute_doctor_2nd(events, now=_NOW, program_type="surrogate_donor")
+    assert result.kind == TrackBStageKind.CLOSED_SUCCESS
+    assert result.scheduled_event_id is None
+
+
+def test_contact_rejected_closes_active():
+    events = [
+        _ev(
+            EventType.ACTION_SCHEDULED,
+            {"kind": "doctor_2nd", "scheduled_date": "2026-07-20"},
+            ev_id=1,
+        ),
+        _ev(
+            EventType.CONTACT_REJECTED,
+            {},
+            ev_id=2,
+            created_at=datetime(2026, 7, 18, tzinfo=UTC),
+        ),
+    ]
+    result = compute_doctor_2nd(events, now=_NOW, program_type="surrogate_donor")
+    assert result.kind == TrackBStageKind.CLOSED_SUCCESS
+    assert result.closed_at == date(2026, 7, 18)
+    assert result.scheduled_date == date(2026, 7, 20)
+    assert result.scheduled_event_id is None
+
+
+def test_contact_rejected_skips_already_closed():
+    events = [
+        _ev(
+            EventType.ACTION_SCHEDULED,
+            {"kind": "doctor_2nd", "scheduled_date": "2026-07-20"},
+            ev_id=1,
+        ),
+        _ev(
+            EventType.ANALYSIS_DONOR_RESULT,
+            {"previous_event_id": 1, "verdict": "ok"},
+            ev_id=2,
+            created_at=datetime(2026, 7, 20, tzinfo=UTC),
+        ),
+        _ev(
+            EventType.CONTACT_REJECTED,
+            {},
+            ev_id=3,
+            created_at=datetime(2026, 7, 21, tzinfo=UTC),
+        ),
+    ]
+    result = compute_doctor_2nd(events, now=_NOW, program_type="surrogate_donor")
+    assert result.kind == TrackBStageKind.CLOSED_SUCCESS
+    assert result.closed_at == date(2026, 7, 20)
+
+
+def test_contact_rejected_skips_empty():
+    events = [
+        _ev(
+            EventType.CONTACT_REJECTED,
+            {},
+            ev_id=1,
+            created_at=datetime(2026, 7, 18, tzinfo=UTC),
+        ),
+    ]
+    result = compute_doctor_2nd(events, now=_NOW, program_type="surrogate_donor")
+    assert result.kind == TrackBStageKind.EMPTY
+
+
+def test_stale_verdict_after_rejection_ignored():
+    events = [
+        _ev(
+            EventType.ACTION_SCHEDULED,
+            {"kind": "doctor_2nd", "scheduled_date": "2026-07-20"},
+            ev_id=1,
+        ),
+        _ev(
+            EventType.CONTACT_REJECTED,
+            {},
+            ev_id=2,
+            created_at=datetime(2026, 7, 18, tzinfo=UTC),
+        ),
+        _ev(
+            EventType.ANALYSIS_DONOR_RESULT,
+            {"previous_event_id": 1, "verdict": "ok"},
+            ev_id=3,
+            created_at=datetime(2026, 7, 20, tzinfo=UTC),
+        ),
+    ]
+    result = compute_doctor_2nd(events, now=_NOW, program_type="surrogate_donor")
+    assert result.kind == TrackBStageKind.CLOSED_SUCCESS
+    assert result.closed_at == date(2026, 7, 18)
+
+
 def test_new_analysis_cycle_preserves_doctor_2nd():
     """S44: new analysis cycle does NOT reset active doctor_2nd (S36 independence)."""
     events = [

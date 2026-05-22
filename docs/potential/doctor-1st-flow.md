@@ -71,6 +71,7 @@
 - 🥼🥼 отказ → НЕ doctor_rejected, контакт продолжает как Сурмама
 - При doctor_rejected: все кнопки danger, ↩️ В обзвон danger, 🗑 В архив primary (архив ожидаем)
 - **GLOBAL STOP (S41):** `global_stop_on_doctor_rejection(card=)` закрывает ВСЕ активные треки в одной транзакции: period(waiting), coke(active), treatment(active), other(active), DIF(rescheduled), flight(rescheduled). Expandable описания сохраняются из текущего card state.
+- **S45:** `CONTACT_REJECTED` event also closes 🧪 analyses and 🥼🥼 doctor_2nd (both as `CLOSED_SUCCESS` via per-stage compute). No extra events needed — compute functions process the existing `CONTACT_REJECTED`.
 
 ## Flow 4: 📅 Перенести → 🟢 Готова
 

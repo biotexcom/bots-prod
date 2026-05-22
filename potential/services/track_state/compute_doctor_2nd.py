@@ -3,6 +3,7 @@
 Only for surrogate_donor program. Activates on ACTION_SCHEDULED(kind=doctor_2nd).
 Closes on ANALYSIS_DONOR_RESULT. ACTION_SCHEDULED(kind=analysis) is ignored — S44.
 """
+
 from __future__ import annotations
 
 from collections.abc import Iterable
@@ -43,6 +44,7 @@ def compute_doctor_2nd(
                     scheduled_date=parse_iso_date(
                         str(p["scheduled_date"]),
                     ),
+                    scheduled_event_id=ev.id,
                 )
                 logger.debug(
                     "doctor_2nd_scheduled",
@@ -97,6 +99,20 @@ def compute_doctor_2nd(
                     event_id=ev.id,
                     contact_id=ev.contact_id,
                     verdict=verdict,
+                )
+
+        elif et == EventType.CONTACT_REJECTED:
+            if state.kind == TrackBStageKind.ACTIVE:
+                active_event_id = None
+                state = Doctor2ndState(
+                    kind=TrackBStageKind.CLOSED_SUCCESS,
+                    scheduled_date=state.scheduled_date,
+                    closed_at=ev.created_at.date(),
+                )
+                logger.debug(
+                    "doctor_2nd_closed_by_rejection",
+                    event_id=ev.id,
+                    contact_id=ev.contact_id,
                 )
 
     return state

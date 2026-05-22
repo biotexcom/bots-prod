@@ -9,6 +9,7 @@ Key differences from the monolithic compute_track_b:
 - Reschedule: full_ru/full_uz OVERWRITTEN each time (not accumulated).
 - Ignores treatment, verdict, and donor events entirely.
 """
+
 from __future__ import annotations
 
 from collections.abc import Iterable
@@ -100,5 +101,24 @@ def compute_analyses(
                 full_uz=str(p.get("full_uz", "")),
             )
             logger.debug("analyses_cancelled", event_id=ev.id, contact_id=ev.contact_id)
+
+        elif et == EventType.CONTACT_REJECTED:
+            if state.kind == TrackBStageKind.ACTIVE:
+                chain_ids = set()
+                appointment_event_id = None
+                state = AnalysesState(
+                    kind=TrackBStageKind.CLOSED_SUCCESS,
+                    appointment_date=state.appointment_date,
+                    is_retake=state.is_retake,
+                    closed_at=ev.created_at.date(),
+                    submitted_at=state.submitted_at,
+                    full_ru=state.full_ru,
+                    full_uz=state.full_uz,
+                )
+                logger.debug(
+                    "analyses_closed_by_rejection",
+                    event_id=ev.id,
+                    contact_id=ev.contact_id,
+                )
 
     return state

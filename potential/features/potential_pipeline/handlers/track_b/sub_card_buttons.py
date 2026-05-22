@@ -156,7 +156,7 @@ def create_sub_card_buttons_track_b_router() -> Router:
             contact_id=contact_id,
             telegram_id=telegram_id,
         )
-        prev = card.track_b.analysis_result_event_id
+        prev = card.doctor_2nd.scheduled_event_id
         if prev is None:
             logger.warning(
                 "donor_ok_entry_no_analysis_result",

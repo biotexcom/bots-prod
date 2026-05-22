@@ -118,6 +118,9 @@ def create_treatment_prolong_flow_router() -> Router:
             cancel_label=FlowPrompts.calendar_cancel_label(),
             card_fetcher=card_fetcher,
             lang=_lang_var.get(),
+            track_context="treatment",
+            full_ru_override=ctx.full_ru,
+            full_uz_override=ctx.full_uz,
             date_prompt=FlowPrompts.date_picker_treatment(),
         )
 
