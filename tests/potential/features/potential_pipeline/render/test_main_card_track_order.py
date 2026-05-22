@@ -116,8 +116,6 @@ def test_main_card_donor_rejection_blockquote_uses_donor_full(
         closed_at=date(2026, 5, 22),
         verdict="rejected",
         donor_verdict_at=date(2026, 5, 18),
-        donor_short_ru="Низкий АМГ",
-        donor_short_uz="Past AMG",
         donor_full_ru="ПОЛНАЯ ПРИЧИНА",
         donor_full_uz="TO'LIQ SABAB",
         full_ru="",

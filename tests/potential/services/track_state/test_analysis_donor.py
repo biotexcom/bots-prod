@@ -85,8 +85,6 @@ def _donor_result(
     }
     if verdict == "rejected":
         payload.update(
-            short_ru=short_ru,
-            short_uz=short_uz,
             full_ru=full_ru,
             full_uz=full_uz,
             original_lang="ru",
@@ -164,8 +162,6 @@ def test_donor_verdict_rejected_becomes_closed_success_downgrade() -> None:
         _verdict_ok(),
         _donor_result(
             verdict="rejected",
-            short_ru="Низкий АМГ",
-            short_uz="Past AMG",
             full_ru="АМГ ниже нормы для донорства",
             full_uz="AMG donorlik uchun normadan past",
         ),
@@ -178,8 +174,6 @@ def test_donor_verdict_rejected_becomes_closed_success_downgrade() -> None:
     assert state.kind is TrackStateKind.CLOSED_SUCCESS
     assert state.substage == "doctor_2nd"
     assert state.verdict == "rejected"
-    assert state.donor_short_ru == "Низкий АМГ"
-    assert state.donor_short_uz == "Past AMG"
     assert state.donor_full_ru == "АМГ ниже нормы для донорства"
     assert state.donor_full_uz == "AMG donorlik uchun normadan past"
 
@@ -202,8 +196,6 @@ def test_treatment_retake_then_donor_verdict() -> None:
             EventType.ACTION_SCHEDULED,
             {
                 "kind": "treatment",
-                "short_ru": "Лечение",
-                "short_uz": "Davolanish",
                 "full_ru": "Лечение",
                 "full_uz": "Davolanish",
                 "end_date": "2026-04-30",
@@ -286,8 +278,6 @@ def test_donor_event_ignored_for_surrogate_only() -> None:
 def test_donor_verdict_rejected_closed_at() -> None:
     donor = _donor_result(
         verdict="rejected",
-        short_ru="Не подошла",
-        short_uz="Mos kelmadi",
     )
     events = [_appointment(), _submitted(), _verdict_ok(), donor]
     state = compute_track_b(
@@ -386,8 +376,6 @@ def test_rejected_first_verdict_no_donor_state() -> None:
             {
                 "previous_event_id": 2,
                 "verdict": "rejected",
-                "short_ru": "Не подходит",
-                "short_uz": "Mos kelmaydi",
                 "full_ru": "Не подходит",
                 "full_uz": "Mos kelmaydi",
             },

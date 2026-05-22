@@ -34,8 +34,8 @@ class TestExtendedNegativeEventDetection:
             event_type=EventType.ACTION_CANCELLED,
             payload={
                 "reason_code": "stopped_coke",
-                "short_ru": "бросила коки",
-                "short_uz": "kokni tashladi",
+                "full_ru": "бросила коки",
+                "full_uz": "kokni tashladi",
             },
         )
         result = build_negative_event_suggestion([ev])
@@ -47,8 +47,8 @@ class TestExtendedNegativeEventDetection:
             event_type=EventType.ACTION_CANCELLED,
             payload={
                 "reason_code": "period_cancelled",
-                "short_ru": "совет с мамой",
-                "short_uz": "onasi bilan maslahat",
+                "full_ru": "совет с мамой",
+                "full_uz": "onasi bilan maslahat",
             },
         )
         result = build_negative_event_suggestion([ev])
@@ -60,8 +60,8 @@ class TestExtendedNegativeEventDetection:
             event_type=EventType.ACTION_CANCELLED,
             payload={
                 "reason_code": "no_show",
-                "short_ru": "ребёнок болеет",
-                "short_uz": "bola kasal",
+                "full_ru": "ребёнок болеет",
+                "full_uz": "bola kasal",
             },
         )
         result = build_negative_event_suggestion([ev])
@@ -72,8 +72,8 @@ class TestExtendedNegativeEventDetection:
             event_type=EventType.ACTION_CANCELLED,
             payload={
                 "reason_code": "other_cancelled",
-                "short_ru": "передумала",
-                "short_uz": "fikrini o'zgartirdi",
+                "full_ru": "передумала",
+                "full_uz": "fikrini o'zgartirdi",
             },
         )
         result = build_negative_event_suggestion([ev])
@@ -84,8 +84,8 @@ class TestExtendedNegativeEventDetection:
             event_type=EventType.CONTACT_REJECTED,
             payload={
                 "reason_code": "doctor_reject",
-                "short_ru": "ИМТ 36",
-                "short_uz": "TVI 36",
+                "full_ru": "ИМТ 36",
+                "full_uz": "TVI 36",
             },
         )
         result = build_negative_event_suggestion([ev])
@@ -109,7 +109,7 @@ class TestExtendedNegativeEventDetection:
     def test_analysis_donor_rejected_is_negative(self) -> None:
         ev = _make_event(
             event_type=EventType.ANALYSIS_DONOR_RESULT,
-            payload={"verdict": "rejected", "short_ru": "донор", "short_uz": "donor"},
+            payload={"verdict": "rejected", "full_ru": "донор", "full_uz": "donor"},
         )
         result = build_negative_event_suggestion([ev])
         assert result is not None
@@ -128,8 +128,8 @@ class TestFindLastNegativeEvent:
             event_type=EventType.ACTION_CANCELLED,
             payload={
                 "reason_code": "stopped_coke",
-                "short_ru": "бросила",
-                "short_uz": "tashladi",
+                "full_ru": "бросила",
+                "full_uz": "tashladi",
             },
         )
         result = find_last_negative_event([ok, neg])
@@ -148,12 +148,12 @@ class TestFindLastNegativeEvent:
         neg1 = _make_event(
             id_=1,
             event_type=EventType.ACTION_CANCELLED,
-            payload={"reason_code": "no_show", "short_ru": "a", "short_uz": "a"},
+            payload={"reason_code": "no_show", "full_ru": "a", "full_uz": "a"},
         )
         neg2 = _make_event(
             id_=2,
             event_type=EventType.ACTION_CANCELLED,
-            payload={"reason_code": "stopped_coke", "short_ru": "b", "short_uz": "b"},
+            payload={"reason_code": "stopped_coke", "full_ru": "b", "full_uz": "b"},
         )
         result = find_last_negative_event([neg1, neg2])
         assert result is not None
@@ -163,12 +163,12 @@ class TestFindLastNegativeEvent:
         rejected = _make_event(
             id_=1,
             event_type=EventType.CONTACT_REJECTED,
-            payload={"short_ru": "Камни в почках"},
+            payload={"full_ru": "Камни в почках"},
         )
         cancelled = _make_event(
             id_=2,
             event_type=EventType.ACTION_CANCELLED,
-            payload={"reason_code": "period_cancelled", "short_ru": "Месячные"},
+            payload={"reason_code": "period_cancelled", "full_ru": "Месячные"},
         )
         result = find_last_negative_event([rejected, cancelled])
         assert result is not None

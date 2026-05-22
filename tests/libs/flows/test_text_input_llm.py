@@ -102,8 +102,8 @@ async def test_build_save_context_reads_fsm_data(dp: Dispatcher) -> None:
         contact_id=7,
         entry_thread_id=3,
         entry_msg_id=100,
-        normalized_ru="привет",
-        normalized_uz="salom",
+        full_ru="привет",
+        full_uz="salom",
         source_lang="ru",
         normalized_by_llm=True,
     )
@@ -120,8 +120,6 @@ async def test_build_save_context_reads_fsm_data(dp: Dispatcher) -> None:
         entity_id=7,
         thread_id=3,
         entry_msg_id=100,
-        short_ru="привет",
-        short_uz="salom",
         full_ru="привет",
         full_uz="salom",
         original_lang="ru",
@@ -156,8 +154,8 @@ async def test_build_save_context_propagates_error_category_from_fsm(
         contact_id=7,
         entry_thread_id=3,
         entry_msg_id=100,
-        normalized_ru="x",
-        normalized_uz="x",
+        full_ru="x",
+        full_uz="x",
         source_lang="ru",
         normalized_by_llm=False,
         llm_failed=True,
@@ -184,8 +182,8 @@ async def test_build_save_context_error_category_defaults_none_on_success(
         contact_id=7,
         entry_thread_id=3,
         entry_msg_id=100,
-        normalized_ru="x",
-        normalized_uz="x",
+        full_ru="x",
+        full_uz="x",
         source_lang="ru",
         normalized_by_llm=True,
     )
@@ -207,8 +205,8 @@ async def test_build_save_context_custom_entity_id_key(dp: Dispatcher) -> None:
         girl_id=99,
         entry_thread_id=3,
         entry_msg_id=100,
-        normalized_ru="x",
-        normalized_uz="x",
+        full_ru="x",
+        full_uz="x",
         source_lang="ru",
         normalized_by_llm=False,
     )
@@ -220,31 +218,6 @@ async def test_build_save_context_custom_entity_id_key(dp: Dispatcher) -> None:
     )
     ctx = await build_save_context(cb, state, entity_id_key="girl_id")
     assert ctx.entity_id == 99
-
-
-# --- Phase S11: llm_method strategy + manual-edit clamp -------------------
-
-
-def test_config_default_llm_method_is_bilingual(
-    flow_states: type[FlowStates],
-    callbacks: FlowTextCallbacks,
-) -> None:
-    cfg = _build_config(flow_states, callbacks)
-    assert cfg.llm_method == "bilingual"
-
-
-def test_config_accepts_llm_method_short(
-    flow_states: type[FlowStates],
-    callbacks: FlowTextCallbacks,
-) -> None:
-    cfg = TextInputLLMConfig(
-        states=flow_states,
-        entry_filter=_EntryFilter(),
-        prompt_text=callbacks.prompt_text,
-        btn_cancel_label="",
-        llm_method="short",
-    )
-    assert cfg.llm_method == "short"
 
 
 def test_config_accepts_dynamic_prompt(

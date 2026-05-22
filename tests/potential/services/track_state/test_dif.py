@@ -66,8 +66,6 @@ def test_dif_rescheduled_with_llm() -> None:
         EventType.DIF_RESCHEDULED,
         {
             "new_date": "2026-05-15",
-            "short_ru": "ждём анализы",
-            "short_uz": "tahlillar kutamiz",
             "full_ru": "врач попросил пересдать",
             "full_uz": "shifokor qayta topshirishni so'radi",
         },
@@ -76,8 +74,6 @@ def test_dif_rescheduled_with_llm() -> None:
     state = compute_track_d([e])
     assert state.dif_phase == "rescheduled"
     assert state.dif_date == date(2026, 5, 15)
-    assert state.dif_short_ru == "ждём анализы"
-    assert state.dif_short_uz == "tahlillar kutamiz"
     assert state.dif_full_ru == "врач попросил пересдать"
     assert state.dif_full_uz == "shifokor qayta topshirishni so'radi"
 
@@ -92,8 +88,6 @@ def test_dif_injected() -> None:
     state = compute_track_d([e])
     assert state.dif_phase == "injected"
     assert state.dif_date == date(2026, 5, 6)
-    assert state.dif_short_ru == ""
-    assert state.dif_short_uz == ""
     assert state.dif_full_ru == ""
     assert state.dif_full_uz == ""
 
@@ -103,8 +97,6 @@ def test_dif_skipped() -> None:
         30,
         EventType.DIF_SKIPPED,
         {
-            "short_ru": "передумала",
-            "short_uz": "fikrdan qaytdi",
             "full_ru": "боится побочных эффектов",
             "full_uz": "yon ta'sirlardan qo'rqadi",
             "original_lang": "ru",
@@ -115,7 +107,6 @@ def test_dif_skipped() -> None:
     state = compute_track_d([e])
     assert state.dif_phase == "skipped"
     assert state.dif_date == date(2026, 5, 6)
-    assert state.dif_short_ru == "передумала"
     assert state.dif_full_ru == "боится побочных эффектов"
 
 
@@ -138,8 +129,6 @@ def test_flight_rescheduled_with_llm() -> None:
         EventType.FLIGHT_RESCHEDULED,
         {
             "new_date": "2026-05-20",
-            "short_ru": "перенос рейса",
-            "short_uz": "reys ko'chirildi",
             "full_ru": "билеты дорогие",
             "full_uz": "chiptalar qimmat",
         },
@@ -147,7 +136,6 @@ def test_flight_rescheduled_with_llm() -> None:
     )
     state = compute_track_d([e])
     assert state.flight_phase == "rescheduled"
-    assert state.flight_short_ru == "перенос рейса"
     assert state.flight_full_ru == "билеты дорогие"
 
 
@@ -156,8 +144,6 @@ def test_not_flown() -> None:
         50,
         EventType.NOT_FLOWN,
         {
-            "short_ru": "отменили",
-            "short_uz": "bekor qilindi",
             "full_ru": "проблемы с документами",
             "full_uz": "hujjatlar bilan muammo",
             "original_lang": "ru",
@@ -168,7 +154,6 @@ def test_not_flown() -> None:
     state = compute_track_d([e])
     assert state.flight_phase == "not_flown"
     assert state.flight_date == date(2026, 5, 15)
-    assert state.flight_short_ru == "отменили"
     assert state.flight_full_ru == "проблемы с документами"
 
 
@@ -225,8 +210,6 @@ def test_dif_injected_carries_forward_full_text() -> None:
         EventType.DIF_RESCHEDULED,
         {
             "new_date": "2026-05-20",
-            "short_ru": "перенесли",
-            "short_uz": "ko'chirildi",
             "full_ru": "перенесли на следующую неделю",
             "full_uz": "keyingi haftaga ko'chirildi",
         },
@@ -251,8 +234,6 @@ def test_dif_skipped_reads_skip_date_from_payload() -> None:
         10,
         EventType.DIF_SKIPPED,
         {
-            "short_ru": "отказалась",
-            "short_uz": "rad etdi",
             "full_ru": "отказалась от укола",
             "full_uz": "ukoldan rad etdi",
             "skip_date": "2026-05-12",
@@ -270,8 +251,6 @@ def test_dif_skipped_fallback_to_created_at_when_no_skip_date() -> None:
         10,
         EventType.DIF_SKIPPED,
         {
-            "short_ru": "отказалась",
-            "short_uz": "rad etdi",
             "full_ru": "отказалась от укола",
             "full_uz": "ukoldan rad etdi",
         },
@@ -287,8 +266,6 @@ def test_dif_skipped_then_retry_then_injected() -> None:
             10,
             EventType.DIF_SKIPPED,
             {
-                "short_ru": "x",
-                "short_uz": "x",
                 "full_ru": "x",
                 "full_uz": "x",
                 "original_lang": "ru",
@@ -312,7 +289,6 @@ def test_dif_skipped_then_retry_then_injected() -> None:
     state = compute_track_d(events)
     assert state.dif_phase == "injected"
     assert state.dif_date == date(2026, 5, 15)
-    assert state.dif_short_ru == ""
     assert state.dif_full_ru == ""
     assert state.dif_full_uz == ""
 
@@ -323,8 +299,6 @@ def test_not_flown_then_retry() -> None:
             10,
             EventType.NOT_FLOWN,
             {
-                "short_ru": "x",
-                "short_uz": "x",
                 "full_ru": "x",
                 "full_uz": "x",
                 "original_lang": "ru",
@@ -342,7 +316,6 @@ def test_not_flown_then_retry() -> None:
     state = compute_track_d(events)
     assert state.flight_phase == "rescheduled"
     assert state.flight_date == date(2026, 6, 1)
-    assert state.flight_short_ru == ""
 
 
 def test_multiple_reschedules_last_wins() -> None:
@@ -356,14 +329,13 @@ def test_multiple_reschedules_last_wins() -> None:
         _ev(
             20,
             EventType.DIF_RESCHEDULED,
-            {"new_date": "2026-05-20", "short_ru": "final", "short_uz": "oxirgi"},
+            {"new_date": "2026-05-20", "full_ru": "final", "full_uz": "oxirgi"},
             datetime(2026, 5, 8, 10, tzinfo=UTC),
         ),
     ]
     state = compute_track_d(events)
     assert state.dif_phase == "rescheduled"
     assert state.dif_date == date(2026, 5, 20)
-    assert state.dif_short_ru == "final"
 
 
 def test_flown_sets_flight_phase() -> None:
@@ -394,8 +366,6 @@ def test_not_joined_folds_as_flight_not_flown() -> None:
             1,
             EventType.CONTACT_NOT_JOINED_PROGRAM,
             {
-                "short_ru": "муж запретил",
-                "short_uz": "eri taqiqladi",
                 "full_ru": "муж запретил в последний момент",
                 "full_uz": "eri oxirgi daqiqada taqiqladi",
             },
@@ -414,8 +384,6 @@ def test_not_flown_reads_date_from_payload() -> None:
             1,
             EventType.NOT_FLOWN,
             {
-                "short_ru": "муж запретил",
-                "short_uz": "eri taqiqladi",
                 "not_flown_date": "2026-06-08",
                 "full_ru": "муж запретил",
                 "full_uz": "eri taqiqladi",
@@ -436,8 +404,6 @@ def test_not_flown_fallback_to_created_at() -> None:
             1,
             EventType.NOT_FLOWN,
             {
-                "short_ru": "отказ",
-                "short_uz": "rad",
                 "full_ru": "отказ",
                 "full_uz": "rad",
                 "original_lang": "ru",

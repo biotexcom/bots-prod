@@ -88,14 +88,12 @@ def test_flow_step_action_only_has_cancel() -> None:
 # ---------------------------------------------------------------------------
 
 
-def test_normalized_result_has_4_canonical_fields() -> None:
-    """`short_ru/short_uz/full_ru/full_uz` are the canonical S12 fields.
-    `reason_ru/reason_uz` are now `@property` aliases (S13 cleanup).
-    """
+def test_normalized_result_has_2_canonical_fields() -> None:
+    """`full_ru/full_uz` are the canonical text fields (S47: short removed)."""
     fields = NormalizedResult.model_fields.keys()
-    assert {"short_ru", "short_uz", "full_ru", "full_uz"}.issubset(fields)
+    assert {"full_ru", "full_uz"}.issubset(fields)
+    assert "short_ru" not in fields
     assert "reason_ru" not in fields
-    assert "reason_uz" not in fields
 
 
 # ---------------------------------------------------------------------------
@@ -126,7 +124,7 @@ def test_llm_services_write_4_canonical_payload_keys() -> None:
         # we OR-match on whether ANY bilingual write exists in the file.)
         bilingual_methods = sum(
             text.count(f'"{k}": ')
-            for k in ("short_ru", "short_uz", "full_ru", "full_uz")
+            for k in ("full_ru", "full_uz")
         )
         # Files with no bilingual payload writes (period_service stub case)
         # are still allowed if they use no bilingual fields at all.
@@ -246,8 +244,6 @@ def test_main_card_body_wraps_tracks_in_blockquote() -> None:
         coke=CokeState(),
         track_b=AnalysisTrackState(
             kind=TrackStateKind.TREATMENT_ACTIVE,
-            short_ru="y",
-            short_uz="y",
             full_ru="beta",
             full_uz="beta",
             treatment_end_date=date(2026, 6, 14),
@@ -255,8 +251,6 @@ def test_main_card_body_wraps_tracks_in_blockquote() -> None:
         treatment=TreatmentState(
             kind=TrackBStageKind.ACTIVE,
             treatment_end_date=date(2026, 6, 14),
-            short_ru="y",
-            short_uz="y",
             full_ru="beta",
             full_uz="beta",
         ),

@@ -170,8 +170,6 @@ async def test_status_resolution_from_last_added_to_pipeline(
         contact_id=42,
         telegram_id=7,
         reason_code="manager_custom",
-        short_ru="x",
-        short_uz="y",
         original_lang="ru",
         normalized_by_llm=True,
         previous_event_id=None,
@@ -208,8 +206,6 @@ async def test_disposition_to_status_mapping(
         contact_id=42,
         telegram_id=7,
         reason_code="manager_custom",
-        short_ru="x",
-        short_uz="y",
         original_lang="ru",
         normalized_by_llm=False,
         previous_event_id=None,
@@ -229,8 +225,6 @@ async def test_no_added_to_pipeline_falls_back_to_hot(
         contact_id=42,
         telegram_id=7,
         reason_code="manager_custom",
-        short_ru="x",
-        short_uz="y",
         original_lang="ru",
         normalized_by_llm=False,
         previous_event_id=None,
@@ -255,8 +249,6 @@ async def test_unknown_disposition_falls_back_to_hot(
         contact_id=42,
         telegram_id=7,
         reason_code="manager_custom",
-        short_ru="x",
-        short_uz="y",
         original_lang="ru",
         normalized_by_llm=False,
         previous_event_id=None,
@@ -281,8 +273,6 @@ async def test_available_from_is_business_today_plus_30d(
         contact_id=42,
         telegram_id=7,
         reason_code="manager_custom",
-        short_ru="x",
-        short_uz="y",
         original_lang="ru",
         normalized_by_llm=False,
         previous_event_id=None,
@@ -309,8 +299,6 @@ async def test_no_available_from_in_event_payload(
         contact_id=42,
         telegram_id=7,
         reason_code="manager_custom",
-        short_ru="х",
-        short_uz="y",
         original_lang="ru",
         normalized_by_llm=True,
         previous_event_id=None,
@@ -321,8 +309,8 @@ async def test_no_available_from_in_event_payload(
     payload = call.args[3]
     assert "available_from" not in payload
     assert payload["reason_code"] == "manager_custom"
-    assert payload["short_ru"] == "х"
-    assert payload["short_uz"] == "y"
+    assert payload["full_ru"] == "х"
+    assert payload["full_uz"] == "y"
     assert payload["original_lang"] == "ru"
     assert payload["normalized_by_llm"] is True
 
@@ -340,8 +328,6 @@ async def test_previous_event_id_included_when_provided(
         contact_id=42,
         telegram_id=7,
         reason_code="history_last",
-        short_ru="побочки",
-        short_uz="yon ta'sirlar",
         original_lang="ru",
         normalized_by_llm=False,
         previous_event_id=88,
@@ -365,8 +351,6 @@ async def test_previous_event_id_omitted_when_none(
         contact_id=42,
         telegram_id=7,
         reason_code="manager_custom",
-        short_ru="x",
-        short_uz="y",
         original_lang="ru",
         normalized_by_llm=False,
         previous_event_id=None,
@@ -400,8 +384,6 @@ async def test_postgres_error_wrapped_in_callback_queue_write_error(
             contact_id=42,
             telegram_id=7,
             reason_code="manager_custom",
-            short_ru="x",
-            short_uz="y",
             original_lang="ru",
             normalized_by_llm=False,
             previous_event_id=None,
@@ -428,8 +410,6 @@ async def test_interface_error_wrapped_in_callback_queue_write_error(
             contact_id=42,
             telegram_id=7,
             reason_code="manager_custom",
-            short_ru="x",
-            short_uz="y",
             original_lang="ru",
             normalized_by_llm=False,
             previous_event_id=None,
@@ -465,8 +445,6 @@ async def test_unique_violation_translated_to_already_returned(
             contact_id=42,
             telegram_id=7,
             reason_code="manager_custom",
-            short_ru="x",
-            short_uz="y",
             original_lang="ru",
             normalized_by_llm=False,
             previous_event_id=None,
@@ -497,8 +475,6 @@ async def test_repository_called_with_correct_kwargs(
         contact_id=42,
         telegram_id=7,
         reason_code="manager_custom",
-        short_ru="x",
-        short_uz="y",
         original_lang="ru",
         normalized_by_llm=False,
         previous_event_id=None,

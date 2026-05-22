@@ -113,11 +113,11 @@ async def test_archive_writes_event_and_flips_status(
         contact_id=42,
         telegram_id=7,
         reason_code=reason_code,
-        short_ru="ru reason",
-        short_uz="uz reason",
         criteria_matched=criteria_matched,
         original_lang="ru",
         normalized_by_llm=True,
+        full_ru="ru reason",
+        full_uz="uz reason",
     )
     assert eid == 777
     events.append_on_conn.assert_awaited_once()
@@ -130,8 +130,8 @@ async def test_archive_writes_event_and_flips_status(
     assert kw["created_by"] == 7
     payload: dict[str, Any] = kw["payload"]
     assert payload["reason_code"] == reason_code
-    assert payload["short_ru"] == "ru reason"
-    assert payload["short_uz"] == "uz reason"
+    assert payload["full_ru"] == "ru reason"
+    assert payload["full_uz"] == "uz reason"
     assert payload["criteria_matched"] == criteria_matched
     assert payload["original_lang"] == "ru"
     assert payload["normalized_by_llm"] is True
@@ -155,8 +155,6 @@ async def test_criteria_matched_is_materialized_to_list(
         contact_id=42,
         telegram_id=7,
         reason_code="auto_criteria",
-        short_ru="x",
-        short_uz="y",
         criteria_matched=crits,
         original_lang="ru",
         normalized_by_llm=False,
@@ -182,8 +180,6 @@ async def test_unique_violation_wrapped_in_archive_write_error(
             contact_id=42,
             telegram_id=7,
             reason_code="manager_custom",
-            short_ru="x",
-            short_uz="y",
             criteria_matched=[],
             original_lang="ru",
             normalized_by_llm=False,
@@ -205,8 +201,6 @@ async def test_postgres_error_wrapped_in_archive_write_error(
             contact_id=42,
             telegram_id=7,
             reason_code="manager_custom",
-            short_ru="x",
-            short_uz="y",
             criteria_matched=[],
             original_lang="ru",
             normalized_by_llm=False,
@@ -225,8 +219,6 @@ async def test_interface_error_wrapped_in_archive_write_error(
             contact_id=42,
             telegram_id=7,
             reason_code="manager_custom",
-            short_ru="x",
-            short_uz="y",
             criteria_matched=[],
             original_lang="ru",
             normalized_by_llm=False,
@@ -252,8 +244,6 @@ async def test_rollback_when_move_to_trash_fails(
             contact_id=42,
             telegram_id=7,
             reason_code="auto_criteria",
-            short_ru="x",
-            short_uz="y",
             criteria_matched=["age_out_of_range"],
             original_lang="ru",
             normalized_by_llm=False,

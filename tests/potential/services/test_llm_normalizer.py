@@ -26,8 +26,6 @@ from potential.services.protocols import LLMNormalizer
 
 def _make_response(
     *,
-    short_ru: str = "x",
-    short_uz: str = "x",
     full_ru: str = "xx",
     full_uz: str = "xx",
     stop_reason: str | None = "end_turn",
@@ -37,8 +35,6 @@ def _make_response(
     resp = MagicMock()
     resp.stop_reason = stop_reason
     resp.parsed_output = NormalizedResult(
-        short_ru=short_ru,
-        short_uz=short_uz,
         full_ru=full_ru,
         full_uz=full_uz,
         original_lang="ru",
@@ -106,8 +102,6 @@ class TestSuccessPath:
     async def test_returns_4_fields_post_clamp(self) -> None:
         parse = AsyncMock(
             return_value=_make_response(
-                short_ru="плохо",
-                short_uz="yomon",
                 full_ru="чувствует себя плохо",
                 full_uz="o'zini yomon his qilmoqda",
             )
@@ -115,9 +109,6 @@ class TestSuccessPath:
         n = _make_normalizer(parse)
 
         result = await n.normalize_bilingual("input", source_lang="ru")
-
-        assert result.short_ru == "плохо"
-        assert result.short_uz == "yomon"
         assert result.full_ru == "чувствует себя плохо"
         assert result.full_uz == "o'zini yomon his qilmoqda"
         assert result.original_lang == "ru"
@@ -139,22 +130,18 @@ class TestSuccessPath:
         # Here we assert the success-path invariant: any returned short is ≤35.
         parse = AsyncMock(
             return_value=_make_response(
-                short_ru="x" * 35,
-                short_uz="y" * 35,
                 full_ru="полное описание",
                 full_uz="to'liq tavsif",
             )
         )
         n = _make_normalizer(parse)
         result = await n.normalize_bilingual("x", source_lang="ru")
-        assert len(result.short_ru) <= 35
-        assert len(result.short_uz) <= 35
+        assert len(result.full_ru) <= 35
+        assert len(result.full_uz) <= 35
 
     async def test_full_clamped_to_500(self) -> None:
         parse = AsyncMock(
             return_value=_make_response(
-                short_ru="x",
-                short_uz="x",
                 full_ru="a" * 600,
                 full_uz="b" * 600,
             )
@@ -167,8 +154,6 @@ class TestSuccessPath:
     async def test_full_uz_falls_back_to_full_ru_when_empty(self) -> None:
         parse = AsyncMock(
             return_value=_make_response(
-                short_ru="x",
-                short_uz="x",
                 full_ru="полное описание",
                 full_uz="",
             )
@@ -293,7 +278,6 @@ class TestGracefulDegradation:
         result = await n.normalize_bilingual("original text", source_lang="ru")
         assert result.llm_failed is True
         assert result.normalized_by_llm is False
-        assert result.short_ru == result.short_uz == "original text"[:20].rstrip()
         assert result.full_ru == result.full_uz == "original text"[:500].rstrip()
 
     @pytest.mark.parametrize(
@@ -365,7 +349,6 @@ class TestEdgeCases:
         parse = AsyncMock()
         n = _make_normalizer(parse)
         result = await n.normalize_bilingual("", source_lang="ru")
-        assert result.short_ru == result.short_uz == ""
         assert result.full_ru == result.full_uz == ""
         assert result.normalized_by_llm is False
         assert result.llm_failed is False
@@ -455,12 +438,11 @@ async def test_property_llm_failed_always_equalizes_ru_uz(
     source_lang: str,
     text: str,
 ) -> None:
-    """For any input, degraded NormalizedResult has short_ru == short_uz."""
+    """For any input, degraded NormalizedResult has full_ru == full_uz."""
     parse = AsyncMock(side_effect=_make_sdk_error(anthropic.APIConnectionError))
     n = _make_normalizer(parse)
     result = await n.normalize_bilingual(text, source_lang=source_lang)  # type: ignore[arg-type]
     if result.llm_failed:
-        assert result.short_ru == result.short_uz
         assert result.full_ru == result.full_uz
         assert result.normalized_by_llm is False
 
@@ -541,55 +523,6 @@ class TestLogging:
 
 
 # ---------------------------------------------------------------------------
-# normalize_short — Phase S11 contract still works post-S12 migration
-# ---------------------------------------------------------------------------
-
-
-class TestNormalizeShort:
-    async def test_returns_invariant_35_chars(self) -> None:
-        # S14 §1.5 — short cap is 35 chars enforced by Pydantic `Field`.
-        # Same invariant story as TestSuccessPath.test_short_invariant_35_chars:
-        # over-cap emits raise ValidationError inside the SDK and route to
-        # `_failure_fallback`; this asserts the success-path invariant.
-        parse = AsyncMock(
-            return_value=_make_response(
-                short_ru="массаж по понедельникам",  # 23 chars — within cap
-                short_uz="dushanba massaj qilish",  # 22 chars — within cap
-                full_ru="ходит на массаж",
-                full_uz="massajga qatnaydi",
-            )
-        )
-        n = _make_normalizer(parse)
-        result = await n.normalize_short("ходит на массаж", source_lang="ru")
-        assert len(result.short_ru) <= 35
-        assert len(result.short_uz) <= 35
-        assert not result.short_ru.endswith(" ")
-        assert not result.short_uz.endswith(" ")
-        assert result.normalized_by_llm is True
-        assert result.original_lang == "ru"
-
-    async def test_failure_falls_back_to_clamped_original(self) -> None:
-        # S14 §1.5 — fallback clamp is now 25 chars (was 20).
-        parse = AsyncMock(side_effect=_make_sdk_error(anthropic.APIConnectionError))
-        n = _make_normalizer(parse)
-        long_input = "очень длинная фраза описывающая ситуацию пациента"
-        result = await n.normalize_short(long_input, source_lang="ru")
-        assert result.llm_failed is True
-        assert result.short_ru == long_input[:35].rstrip()
-        assert result.short_uz == long_input[:35].rstrip()
-        assert len(result.short_ru) <= 35
-
-    async def test_empty_short_circuits(self) -> None:
-        parse = AsyncMock()
-        n = _make_normalizer(parse)
-        result = await n.normalize_short("   ", source_lang="ru")
-        assert result.short_ru == result.short_uz == ""
-        assert result.llm_failed is False
-        assert result.normalized_by_llm is False
-        parse.assert_not_awaited()
-
-
-# ---------------------------------------------------------------------------
 # SDK shape adapter (PM-S12-12)
 # ---------------------------------------------------------------------------
 
@@ -597,11 +530,9 @@ class TestNormalizeShort:
 class TestSdkShape:
     async def test_response_parsed_output_attribute_used(self) -> None:
         """We read `response.parsed_output` (NEW SDK shape ≥ 0.40.0)."""
-        parse = AsyncMock(return_value=_make_response(short_ru="ok", short_uz="ok"))
+        parse = AsyncMock(return_value=_make_response(full_ru="ok", full_uz="ok"))
         n = _make_normalizer(parse)
         result = await n.normalize_bilingual("x", source_lang="ru")
-        assert result.short_ru == "ok"
-        assert result.short_uz == "ok"
 
     def test_anthropic_version_pinned_in_pyproject(self) -> None:
         from pathlib import Path

@@ -157,8 +157,8 @@ def test_doctor_rejected_card_renders_track_b_line_with_expandable() -> None:
 
 def test_max_length_main_card_under_4096() -> None:
     """DL-S13-5 (PM-S13-1): worst-case body fits Telegram's 4096-char limit."""
-    long_short_ru = "Х" * 20
-    long_short_uz = "X" * 20
+    long_reason_ru = "Х" * 20
+    long_reason_uz = "X" * 20
     long_full_ru = "Я" * 500
     long_full_uz = "Y" * 500
     card = PotentialCardData(
@@ -175,16 +175,14 @@ def test_max_length_main_card_under_4096() -> None:
             expected=date(2026, 4, 15),
             closed_at=date(2026, 4, 18),
             closed_reason_code="period_cancelled",
-            closed_reason_ru=long_short_ru,
-            closed_reason_uz=long_short_uz,
+            closed_reason_ru=long_reason_ru,
+            closed_reason_uz=long_reason_uz,
             full_ru=long_full_ru,
             full_uz=long_full_uz,
         ),
         coke=CokeState(),
         track_b=AnalysisTrackState(
             kind=TrackStateKind.TREATMENT_ACTIVE,
-            short_ru=long_short_ru,
-            short_uz=long_short_uz,
             full_ru=long_full_ru,
             full_uz=long_full_uz,
             treatment_end_date=date(2026, 6, 14),

@@ -64,7 +64,6 @@ class TestTrackDLines:
         state = DifTrackState(
             dif_phase="rescheduled",
             dif_date=date(2026, 5, 14),
-            dif_short_ru="Перенос",
         )
         lines = build_track_d_lines(state, TODAY)
         assert "«" not in lines[0].text

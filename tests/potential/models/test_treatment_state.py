@@ -13,7 +13,6 @@ def test_default_empty():
     assert s.kind == TrackBStageKind.EMPTY
     assert s.treatment_end_date is None
     assert s.extension_count == 0
-    assert s.short_ru == ""
     assert s.full_ru == ""
 
 
@@ -30,10 +29,7 @@ def test_active_with_description():
     s = TreatmentState(
         kind=TrackBStageKind.ACTIVE,
         treatment_end_date=date(2026, 6, 24),
-        short_ru="Антибиотики",
-        short_uz="Antibiotiklar",
         full_ru="Антибиотики 2 недели от инфекции",
         full_uz="Infektsiyaga qarshi 2 hafta antibiotiklar",
     )
     assert s.treatment_end_date == date(2026, 6, 24)
-    assert s.short_ru == "Антибиотики"

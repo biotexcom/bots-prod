@@ -50,8 +50,6 @@ class TestBuildNegativeEventSuggestion:
             event_type=EventType.ANALYSIS_RESULT,
             payload={
                 "verdict": "rejected",
-                "short_ru": "Низкий АМГ",
-                "short_uz": "Past AMG",
                 "full_ru": "АМГ ниже нормы",
                 "full_uz": "AMG normadan past",
             },
@@ -66,8 +64,6 @@ class TestBuildNegativeEventSuggestion:
             event_type=EventType.ANALYSIS_DONOR_RESULT,
             payload={
                 "verdict": "rejected",
-                "short_ru": "Донор не подошёл",
-                "short_uz": "Donor mos kelmadi",
                 "full_ru": "Донор не подошёл по показателям",
                 "full_uz": "Donor ko'rsatkichlar bo'yicha mos kelmadi",
             },
@@ -80,8 +76,6 @@ class TestBuildNegativeEventSuggestion:
         ev = _ev(
             event_type=EventType.DIF_SKIPPED,
             payload={
-                "short_ru": "Передумала",
-                "short_uz": "Boshqa fikrga keldi",
                 "full_ru": "Передумала колоть",
                 "full_uz": "Boshqa fikrga keldi",
             },
@@ -94,8 +88,6 @@ class TestBuildNegativeEventSuggestion:
         ev = _ev(
             event_type=EventType.NOT_FLOWN,
             payload={
-                "short_ru": "Нет визы",
-                "short_uz": "Viza yo'q",
                 "full_ru": "Виза не получена",
                 "full_uz": "Viza olinmadi",
             },
@@ -109,8 +101,6 @@ class TestBuildNegativeEventSuggestion:
             event_type=EventType.ACTION_CANCELLED,
             payload={
                 "reason_code": "not_treated",
-                "short_ru": "Не лечилась",
-                "short_uz": "Davolanmadi",
                 "full_ru": "Не пошла на лечение",
                 "full_uz": "Davolanishga bormadi",
             },
@@ -124,8 +114,8 @@ class TestBuildNegativeEventSuggestion:
             event_type=EventType.ANALYSIS_RESULT,
             payload={
                 "verdict": "ok",
-                "short_ru": "Всё ок",
-                "short_uz": "Hammasi yaxshi",
+                "full_ru": "Всё ок",
+                "full_uz": "Hammasi yaxshi",
             },
         )
         assert build_negative_event_suggestion([ev]) is None
@@ -135,8 +125,8 @@ class TestBuildNegativeEventSuggestion:
             event_type=EventType.ACTION_CANCELLED,
             payload={
                 "reason_code": "some_unknown_code",
-                "short_ru": "Отменила",
-                "short_uz": "Bekor qildi",
+                "full_ru": "Отменила",
+                "full_uz": "Bekor qildi",
             },
         )
         assert build_negative_event_suggestion([ev]) is None
@@ -145,13 +135,13 @@ class TestBuildNegativeEventSuggestion:
         old = _ev(
             id_=1,
             event_type=EventType.DIF_SKIPPED,
-            payload={"short_ru": "Старая", "short_uz": "Eski"},
+            payload={"full_ru": "Старая", "full_uz": "Eski"},
             created_at=datetime(2026, 4, 1, tzinfo=UTC),
         )
         new = _ev(
             id_=2,
             event_type=EventType.NOT_FLOWN,
-            payload={"short_ru": "Новая", "short_uz": "Yangi"},
+            payload={"full_ru": "Новая", "full_uz": "Yangi"},
             created_at=datetime(2026, 5, 1, tzinfo=UTC),
         )
         result = build_negative_event_suggestion([old, new])
@@ -161,7 +151,7 @@ class TestBuildNegativeEventSuggestion:
     def test_empty_short_fields_still_returns_suggestion(self) -> None:
         ev = _ev(
             event_type=EventType.DIF_SKIPPED,
-            payload={"short_ru": "", "short_uz": ""},
+            payload={"full_ru": "", "full_uz": ""},
         )
         result = build_negative_event_suggestion([ev])
         assert result is not None
@@ -171,12 +161,12 @@ class TestBuildNegativeEventSuggestion:
         rejected = _ev(
             id_=1,
             event_type=EventType.CONTACT_REJECTED,
-            payload={"short_ru": "Камни в почках", "short_uz": "Buyrakda tosh"},
+            payload={"full_ru": "Камни в почках", "full_uz": "Buyrakda tosh"},
         )
         cancelled = _ev(
             id_=2,
             event_type=EventType.ACTION_CANCELLED,
-            payload={"reason_code": "period_cancelled", "short_ru": "Месячные"},
+            payload={"reason_code": "period_cancelled", "full_ru": "Месячные"},
         )
         result = build_negative_event_suggestion([rejected, cancelled])
         assert result is not None

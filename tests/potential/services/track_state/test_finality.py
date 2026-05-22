@@ -73,7 +73,7 @@ def test_reason_extracted_when_present() -> None:
         _ev(
             EventType.CONTACT_ARCHIVED,
             datetime(2026, 4, 10),
-            payload={"short_ru": "не ответила", "short_uz": "javob bermadi"},
+            payload={"full_ru": "не ответила", "full_uz": "javob bermadi"},
         ),
     ]
     final = compute_finality(events)
@@ -95,8 +95,6 @@ def test_not_flown_does_not_finalize() -> None:
         EventType.NOT_FLOWN,
         datetime(2026, 5, 20),
         payload={
-            "short_ru": "x",
-            "short_uz": "x",
             "full_ru": "x",
             "full_uz": "x",
             "original_lang": "ru",
@@ -123,8 +121,6 @@ def test_dif_events_do_not_finalize() -> None:
             EventType.DIF_SKIPPED,
             datetime(2026, 5, 16),
             payload={
-                "short_ru": "x",
-                "short_uz": "x",
                 "full_ru": "x",
                 "full_uz": "x",
                 "original_lang": "ru",

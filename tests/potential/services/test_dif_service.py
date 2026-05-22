@@ -80,8 +80,6 @@ async def test_mark_dif_skipped(service: DifService, events_repo: AsyncMock) -> 
     eid = await service.mark_dif_skipped(
         contact_id=1,
         telegram_id=999,
-        short_ru="передумала",
-        short_uz="fikrdan qaytdi",
         original_lang="ru",
         normalized_by_llm=True,
         full_ru="полная причина",
@@ -91,7 +89,7 @@ async def test_mark_dif_skipped(service: DifService, events_repo: AsyncMock) -> 
     events_repo.append.assert_called_once()
     call_kw = events_repo.append.call_args.kwargs
     assert call_kw["event_type"] == EventType.DIF_SKIPPED
-    assert call_kw["payload"]["short_ru"] == "передумала"
+    assert call_kw["payload"]["full_ru"] == "передумала"
     assert call_kw["payload"]["full_ru"] == "полная причина"
 
 
@@ -102,8 +100,6 @@ async def test_mark_dif_skipped_fallback_full_to_short(
     await service.mark_dif_skipped(
         contact_id=1,
         telegram_id=999,
-        short_ru="передумала",
-        short_uz="fikrdan qaytdi",
         original_lang="ru",
         normalized_by_llm=True,
     )
@@ -125,7 +121,7 @@ async def test_reschedule_dif(service: DifService, events_repo: AsyncMock) -> No
     call_kw = events_repo.append.call_args.kwargs
     assert call_kw["event_type"] == EventType.DIF_RESCHEDULED
     assert call_kw["payload"]["new_date"] == "2026-05-15"
-    assert "short_ru" not in call_kw["payload"]
+    assert "full_ru" not in call_kw["payload"]
 
 
 async def test_reschedule_dif_with_llm(
@@ -136,14 +132,12 @@ async def test_reschedule_dif_with_llm(
         contact_id=1,
         telegram_id=999,
         new_date=date(2026, 5, 15),
-        short_ru="ждём",
-        short_uz="kutamiz",
         full_ru="врач просил подождать",
         full_uz="shifokor kutishni so'radi",
     )
     assert eid == 100
     call_kw = events_repo.append.call_args.kwargs
-    assert call_kw["payload"]["short_ru"] == "ждём"
+    assert call_kw["payload"]["full_ru"] == "ждём"
     assert call_kw["payload"]["full_ru"] == "врач просил подождать"
 
 
@@ -154,8 +148,6 @@ async def test_mark_not_flown(service: DifService, events_repo: AsyncMock) -> No
     eid = await service.mark_not_flown(
         contact_id=1,
         telegram_id=999,
-        short_ru="не улетела",
-        short_uz="uchib ketmadi",
         original_lang="ru",
         normalized_by_llm=True,
         full_ru="проблемы с визой",
@@ -175,8 +167,6 @@ async def test_mark_not_flown_fallback_full_to_short(
     await service.mark_not_flown(
         contact_id=1,
         telegram_id=999,
-        short_ru="не улетела",
-        short_uz="uchib ketmadi",
         original_lang="ru",
         normalized_by_llm=True,
     )
@@ -198,7 +188,7 @@ async def test_reschedule_flight(service: DifService, events_repo: AsyncMock) ->
     call_kw = events_repo.append.call_args.kwargs
     assert call_kw["event_type"] == EventType.FLIGHT_RESCHEDULED
     assert call_kw["payload"]["new_date"] == "2026-05-25"
-    assert "short_ru" not in call_kw["payload"]
+    assert "full_ru" not in call_kw["payload"]
 
 
 # --- mark_dif_injected (transactional) ---

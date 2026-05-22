@@ -115,8 +115,6 @@ def test_period_cancelled_sets_cancelled_state() -> None:
         {
             "reason_code": "period_cancelled",
             "cancel_date": "2026-05-11",
-            "short_ru": "Отменили",
-            "short_uz": "Bekor qilindi",
             "full_ru": "Полное описание",
             "full_uz": "To'liq tavsif",
         },

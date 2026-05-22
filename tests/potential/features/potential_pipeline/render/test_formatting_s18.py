@@ -212,7 +212,7 @@ def test_idle_negative_appends_short_line() -> None:
     lines = format_candidate_state_lines(row, today=TODAY)
     assert len(lines) == 2
     assert "💤" in lines[0]
-    assert lines[1] == "<b>«муж против»</b>"
+    assert lines[1] == "<blockquote expandable>муж против</blockquote>"
 
 
 def test_idle_success_no_short_line() -> None:

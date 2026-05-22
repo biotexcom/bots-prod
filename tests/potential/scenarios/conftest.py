@@ -146,15 +146,12 @@ class _S8TestProvider(Provider):
 def _make_llm_mock() -> AsyncMock:
     mock = AsyncMock(spec=GeminiLLMNormalizer)
     canned = NormalizedResult(
-        short_ru="канонич. ответ",
-        short_uz="kanonik javob",
         full_ru="канонический ответ",
         full_uz="kanonik javob",
         original_lang="ru",
         normalized_by_llm=True,
     )
     mock.normalize_bilingual.return_value = canned
-    mock.normalize_short.return_value = canned
     return mock
 
 

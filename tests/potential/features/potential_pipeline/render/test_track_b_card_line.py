@@ -174,7 +174,6 @@ class TestTrackBLines:
             kind=TrackStateKind.TREATMENT_ACTIVE,
             appointment_date=date(2026, 4, 20),
             treatment_end_date=date(2026, 5, 12),
-            short_ru="Антибиотики",
         )
         lines = build_track_b_lines(state, TODAY)
         for line in lines:

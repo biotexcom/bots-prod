@@ -169,24 +169,6 @@ def test_pm_s11_1_all_track_state_kinds_have_list_handling() -> None:
             )
 
 
-# ---------- PM-S11-19: Track C ENTRY flow uses llm_method='short' ----------
-
-
-def test_pm_s11_19_track_c_entry_uses_short_normalizer() -> None:
-    """The ENTRY flow for [💭 Другое] MUST set llm_method='short' so list
-    summaries are ≤20 chars. Source-grep tolerates either quote style."""
-    repo_root = Path(__file__).resolve().parents[4]
-    src = (
-        repo_root
-        / "potential/features/potential_pipeline/handlers/track_c/other_text_flow.py"
-    )
-    text = src.read_text(encoding="utf-8")
-    pattern = re.compile(r"""llm_method\s*=\s*["']short["']""")
-    assert pattern.search(text), (
-        'Track C ENTRY flow missing `llm_method="short"` in TextInputLLMConfig'
-    )
-
-
 # ---------- Bilingual popups (architecture §0 — UZ ≠ RU) ------------------
 
 

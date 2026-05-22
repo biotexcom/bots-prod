@@ -74,8 +74,8 @@ class TestComputeCoke:
                 {
                     "reason_code": "stopped_coke",
                     "stop_date": "2026-05-07",
-                    "short_ru": "горькие",
-                    "short_uz": "achchiq",
+                    "full_ru": "горькие",
+                    "full_uz": "achchiq",
                 },
                 days_offset=6,
             ),
@@ -241,8 +241,6 @@ class TestComputeCoke:
                 {
                     "reason_code": "stopped_coke",
                     "stop_date": "2026-05-07",
-                    "short_ru": "побочка",
-                    "short_uz": "yon ta'sir",
                     "full_ru": "Полное объяснение",
                     "full_uz": "To'liq tushuntirish",
                 },
@@ -252,4 +250,4 @@ class TestComputeCoke:
         result = compute_coke(events, now=date(2026, 5, 17))
         assert result.full_ru == "Полное объяснение"
         assert result.full_uz == "To'liq tushuntirish"
-        assert result.closed_reason_ru == "побочка"
+        assert result.closed_reason_ru == "Полное объяснение"

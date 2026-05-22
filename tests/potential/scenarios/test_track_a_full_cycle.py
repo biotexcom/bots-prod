@@ -111,8 +111,6 @@ async def test_cancel_waiting_persists_bilingual_reason(
         contact_id=contact.id,
         telegram_id=99,
         previous_event_id=waiting_id,
-        short_ru="ошибка цикла",
-        short_uz="siklda xato",
         original_lang="ru",
         normalized_by_llm=True,
     )
@@ -155,8 +153,8 @@ async def test_stop_coke_persists_days_and_reason(
         telegram_id=99,
         previous_event_id=coke_id,
         stop_date=date(2026, 4, 30),
-        short_ru="побочки, тошнота",
-        short_uz="yon ta'sirlar",
+        full_ru="побочки, тошнота",
+        full_uz="yon ta'sirlar",
     )
     events = await repo.get_for_contact(contact.id)
     state = compute_track_a(events, now=date(2026, 4, 30))

@@ -86,8 +86,6 @@ def create_not_flown_router() -> Router:
         await state.update_data(
             nf_full_ru=ctx.full_ru,
             nf_full_uz=ctx.full_uz,
-            nf_full_ru=ctx.full_ru,
-            nf_full_uz=ctx.full_uz,
         )
         await state.set_state(NotFlownSG.waiting_not_flown_date)
         await show_stage2_calendar(

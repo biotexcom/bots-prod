@@ -143,8 +143,6 @@ def test_sub_treatment_starts_with_universal_header() -> None:
         track_b=AnalysisTrackState(
             kind=TrackStateKind.TREATMENT_ACTIVE,
             treatment_end_date=date(2026, 5, 20),
-            short_ru="Лечение",
-            short_uz="Davolanish",
             full_ru="Назначен курс лечения",
             full_uz="Davolash kursi",
         ),

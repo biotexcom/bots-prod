@@ -179,13 +179,11 @@ def test_idle_negative_treatment_has_short() -> None:
             kind=TrackStateKind.CLOSED_NEGATIVE,
             closed_at=date(2026, 4, 8),
             treatment_end_date=date(2026, 4, 8),
-            short_ru="не лечилась",
-            short_uz="davolanmadi",
         )
     )
     line, short = build_idle_line(row, TODAY)
     assert line == "💤 ❌ 🤒 8 апр."
-    assert short == "<b>«не лечилась»</b>"
+    assert short == "<blockquote expandable>не лечилась</blockquote>"
 
 
 def test_idle_negative_treatment_no_short() -> None:
@@ -212,7 +210,7 @@ def test_idle_negative_other_has_short() -> None:
     )
     line, short = build_idle_line(row, TODAY)
     assert line == "💤 ❌ 🔖 30 мар."
-    assert short == "<b>«муж против»</b>"
+    assert short == "<blockquote expandable>муж против</blockquote>"
 
 
 def test_idle_success_no_short() -> None:
@@ -231,13 +229,11 @@ def test_idle_negative_dif_has_short() -> None:
         track_d=DifTrackState(
             dif_phase="skipped",
             dif_date=date(2026, 4, 22),
-            dif_short_ru="Ташкент-Москва",
-            dif_short_uz="Toshkent-Moskva",
         )
     )
     line, short = build_idle_line(row, TODAY)
     assert line == "💤 ❌ 💉 22 апр."
-    assert short == "<b>«Ташкент-Москва»</b>"
+    assert short == "<blockquote expandable>Ташкент-Москва</blockquote>"
 
 
 def test_idle_uz_short() -> None:
@@ -253,6 +249,6 @@ def test_idle_uz_short() -> None:
         )
         line, short = build_idle_line(row, TODAY)
         assert line == "💤 ❌ 🔖 30 mar."
-        assert short == "<b>«eri qarshi»</b>"
+        assert short == "<blockquote expandable>eri qarshi</blockquote>"
     finally:
         _lang_var.reset(token)

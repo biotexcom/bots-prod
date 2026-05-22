@@ -33,8 +33,8 @@ def _neg_event(
     *,
     eid: int = 1,
     event_type: EventType = EventType.DIF_SKIPPED,
-    short_ru: str = "Передумала в последний момент",
-    short_uz: str = "Oxirgi daqiqada fikr o'zgardi",
+    full_ru: str = "Передумала в последний момент",
+    full_uz: str = "Oxirgi daqiqada fikr o'zgardi",
 ) -> CandidateEvent:
     return CandidateEvent.model_validate(
         {
@@ -42,10 +42,8 @@ def _neg_event(
             "contact_id": _CID,
             "event_type": event_type,
             "payload": {
-                "short_ru": short_ru,
-                "short_uz": short_uz,
-                "full_ru": short_ru,
-                "full_uz": short_uz,
+                "full_ru": full_ru,
+                "full_uz": full_uz,
             },
             "created_at": datetime(2026, 5, 1, 10, 0, 0),
             "created_by": _TG_ID,
@@ -100,7 +98,7 @@ class TestReturnFlowPreconfirmNegEventLine:
         callback: MagicMock,
         state: AsyncMock,
     ) -> None:
-        ev = _neg_event(short_ru="Передумала", short_uz="Boshqa fikr")
+        ev = _neg_event(full_ru="Передумала", full_uz="Boshqa fikr")
         captured: list[str] = []
 
         async def _fake_edit(
@@ -200,7 +198,7 @@ class TestArchiveFlowPreconfirmNegEventLine:
         callback: MagicMock,
         state: AsyncMock,
     ) -> None:
-        ev = _neg_event(short_ru="Отменила укол", short_uz="Ukol bekor qilindi")
+        ev = _neg_event(full_ru="Отменила укол", full_uz="Ukol bekor qilindi")
         captured: list[str] = []
 
         async def _fake_edit(
@@ -301,8 +299,6 @@ class TestConfirmationBlockquote:
                 telegram_id=_TG_ID,
                 entry_msg_id=_MSG_ID,
                 reason_code="negative_event",
-                short_ru="Передумала",
-                short_uz="Boshqa fikr",
                 full_ru="Передумала в последний момент",
                 full_uz="Oxirgi daqiqada fikr o'zgardi",
                 normalized_by_llm=False,
@@ -322,7 +318,7 @@ class TestConfirmationBlockquote:
         state.update_data = AsyncMock()
         state.set_state = AsyncMock()
         bot = MagicMock()
-        ev = _neg_event(short_ru="Передумала")
+        ev = _neg_event(full_ru="Передумала")
         card_mock = _card_mock([ev])
         card_fetcher = AsyncMock()
         card_fetcher.fetch_card = AsyncMock(return_value=card_mock)
@@ -353,8 +349,6 @@ class TestConfirmationBlockquote:
                 telegram_id=_TG_ID,
                 entry_msg_id=_MSG_ID,
                 reason_code="negative_event",
-                short_ru="Передумала",
-                short_uz="Boshqa fikr",
                 full_ru="Передумала в последний момент",
                 full_uz="Oxirgi daqiqada fikr o'zgardi",
                 normalized_by_llm=False,
@@ -373,7 +367,7 @@ class TestConfirmationBlockquote:
         state.update_data = AsyncMock()
         state.set_state = AsyncMock()
         bot = MagicMock()
-        ev = _neg_event(short_ru="Передумала")
+        ev = _neg_event(full_ru="Передумала")
         card_mock = _card_mock([ev])
         card_fetcher = AsyncMock()
         card_fetcher.fetch_card = AsyncMock(return_value=card_mock)
@@ -404,8 +398,6 @@ class TestConfirmationBlockquote:
                 telegram_id=_TG_ID,
                 entry_msg_id=_MSG_ID,
                 reason_code="manager_custom",
-                short_ru="Свой текст",
-                short_uz="O'z matni",
                 full_ru="Свой полный текст",
                 full_uz="O'z to'liq matni",
                 normalized_by_llm=True,
@@ -425,7 +417,7 @@ class TestConfirmationBlockquote:
         state.update_data = AsyncMock()
         state.set_state = AsyncMock()
         bot = MagicMock()
-        ev = _neg_event(short_ru="Отменила укол")
+        ev = _neg_event(full_ru="Отменила укол")
         card_mock = _card_mock([ev])
         card_fetcher = AsyncMock()
         card_fetcher.fetch_card = AsyncMock(return_value=card_mock)
@@ -456,8 +448,6 @@ class TestConfirmationBlockquote:
                 telegram_id=_TG_ID,
                 entry_msg_id=_MSG_ID,
                 reason_code="negative_event",
-                short_ru="Отменила укол",
-                short_uz="Ukol bekor",
                 full_ru="Отменила укол в последний момент",
                 full_uz="Ukol oxirgi daqiqada bekor qilindi",
                 criteria_matched=[],

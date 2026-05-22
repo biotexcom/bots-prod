@@ -86,8 +86,6 @@ def create_dif_skip_router() -> Router:
         await state.update_data(
             skip_full_ru=ctx.full_ru,
             skip_full_uz=ctx.full_uz,
-            skip_full_ru=ctx.full_ru,
-            skip_full_uz=ctx.full_uz,
         )
         await state.set_state(DifSkipSG.waiting_skip_date)
         await show_stage2_calendar(

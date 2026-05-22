@@ -117,8 +117,8 @@ def test_treatment_extended_preserves_short_uz():
             {
                 "kind": "treatment",
                 "end_date": "2026-06-24",
-                "short_ru": "A",
-                "short_uz": "B",
+                "full_ru": "A",
+                "full_uz": "B",
             },
             ev_id=1,
         ),
@@ -127,14 +127,13 @@ def test_treatment_extended_preserves_short_uz():
             {
                 "previous_event_id": 1,
                 "new_end_date": "2026-07-01",
-                "short_ru": "C",
-                "short_uz": "D",
+                "full_ru": "C",
+                "full_uz": "D",
             },
             ev_id=2,
         ),
     ]
     result = compute_treatment(events, now=_NOW)
-    assert result.short_uz == "D"
 
 
 # -- compute_treatment: closed_at set for treatment_completed --
@@ -142,7 +141,7 @@ def test_treatment_completed_sets_closed_at():
     events = [
         _ev(
             EventType.ACTION_SCHEDULED,
-            {"kind": "treatment", "end_date": "2026-06-24", "short_ru": "X"},
+            {"kind": "treatment", "end_date": "2026-06-24", "full_ru": "X"},
             ev_id=1,
         ),
         _ev(
@@ -207,8 +206,8 @@ def test_doctor_2nd_rejection_preserves_donor_short_uz():
             {
                 "previous_event_id": 1,
                 "verdict": "rejected",
-                "short_ru": "Плохой",
-                "short_uz": "Yomon",
+                "full_ru": "Плохой",
+                "full_uz": "Yomon",
                 "donor_full_ru": "Причина",
                 "donor_full_uz": "Sabab",
             },
@@ -219,7 +218,6 @@ def test_doctor_2nd_rejection_preserves_donor_short_uz():
     result = compute_doctor_2nd(
         events, now=_NOW, program_type="surrogate_donor"
     )
-    assert result.donor_short_uz == "Yomon"
     assert result.donor_full_uz == "Sabab"
 
 
@@ -268,7 +266,7 @@ def test_treatment_preserved_across_analysis_cycle():
     events = [
         _ev(
             EventType.ACTION_SCHEDULED,
-            {"kind": "treatment", "end_date": "2026-06-24", "short_ru": "X"},
+            {"kind": "treatment", "end_date": "2026-06-24", "full_ru": "X"},
             ev_id=1,
         ),
         _ev(

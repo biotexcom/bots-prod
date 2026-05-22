@@ -33,8 +33,6 @@ def test_treatment_scheduled():
             {
                 "kind": "treatment",
                 "end_date": "2026-06-24",
-                "short_ru": "Антибиотики",
-                "short_uz": "Antibiotiklar",
                 "full_ru": "Антибиотики 2 недели",
                 "full_uz": "2 hafta antibiotiklar",
             },
@@ -43,7 +41,6 @@ def test_treatment_scheduled():
     result = compute_treatment(events, now=_NOW)
     assert result.kind == TrackBStageKind.ACTIVE
     assert result.treatment_end_date == date(2026, 6, 24)
-    assert result.short_ru == "Антибиотики"
     assert result.full_ru == "Антибиотики 2 недели"
 
 
@@ -54,7 +51,6 @@ def test_treatment_extended_overwrites():
             {
                 "kind": "treatment",
                 "end_date": "2026-06-24",
-                "short_ru": "Антибиотики",
                 "full_ru": "Антибиотики 2 недели",
             },
             ev_id=1,
@@ -64,7 +60,6 @@ def test_treatment_extended_overwrites():
             {
                 "previous_event_id": 1,
                 "new_end_date": "2026-09-20",
-                "short_ru": "Кальций",
                 "full_ru": "Кальций 3 месяца",
             },
             ev_id=2,
@@ -72,7 +67,6 @@ def test_treatment_extended_overwrites():
     ]
     result = compute_treatment(events, now=_NOW)
     assert result.treatment_end_date == date(2026, 9, 20)
-    assert result.short_ru == "Кальций"
     assert result.full_ru == "Кальций 3 месяца"
     assert result.extension_count == 1
 
@@ -81,7 +75,7 @@ def test_treatment_cancelled():
     events = [
         _ev(
             EventType.ACTION_SCHEDULED,
-            {"kind": "treatment", "end_date": "2026-06-24", "short_ru": "X"},
+            {"kind": "treatment", "end_date": "2026-06-24", "full_ru": "X"},
             ev_id=1,
         ),
         _ev(
@@ -109,7 +103,6 @@ def test_treatment_completed():
             {
                 "kind": "treatment",
                 "end_date": "2026-06-24",
-                "short_ru": "Антибиотики",
                 "full_ru": "Антибиотики 2 недели",
             },
             ev_id=1,
@@ -134,7 +127,6 @@ def test_treatment_completed_with_completion_date():
             {
                 "kind": "treatment",
                 "end_date": "2026-06-24",
-                "short_ru": "Антибиотики",
                 "full_ru": "Антибиотики 2 недели",
             },
             ev_id=1,
@@ -169,7 +161,7 @@ def test_new_analysis_cycle_preserves_treatment():
     events = [
         _ev(
             EventType.ACTION_SCHEDULED,
-            {"kind": "treatment", "end_date": "2026-06-24", "short_ru": "X"},
+            {"kind": "treatment", "end_date": "2026-06-24", "full_ru": "X"},
             ev_id=1,
         ),
         _ev(

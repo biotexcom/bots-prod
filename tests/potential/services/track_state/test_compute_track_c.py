@@ -55,8 +55,8 @@ def test_scheduled_other_opens_active() -> None:
         EventType.ACTION_SCHEDULED,
         {
             "kind": "other",
-            "short_ru": "кредит закрыть до конца месяца",
-            "short_uz": "oy oxirigacha kreditni yopish",
+            "full_ru": "кредит закрыть до конца месяца",
+            "full_uz": "oy oxirigacha kreditni yopish",
             "end_date": "2026-04-30",
             "lang": "ru",
             "normalized_by_llm": True,
@@ -80,8 +80,8 @@ def test_scheduled_other_overdue_today_zero() -> None:
         EventType.ACTION_SCHEDULED,
         {
             "kind": "other",
-            "short_ru": "x",
-            "short_uz": "x",
+            "full_ru": "x",
+            "full_uz": "x",
             "end_date": "2026-04-30",
         },
         datetime(2026, 4, 20, 11, tzinfo=UTC),
@@ -97,8 +97,8 @@ def test_scheduled_other_overdue_one_day_late() -> None:
         EventType.ACTION_SCHEDULED,
         {
             "kind": "other",
-            "short_ru": "x",
-            "short_uz": "x",
+            "full_ru": "x",
+            "full_uz": "x",
             "end_date": "2026-04-30",
         },
         datetime(2026, 4, 20, 11, tzinfo=UTC),
@@ -115,8 +115,8 @@ def test_extended_bumps_count_and_end_date() -> None:
             EventType.ACTION_SCHEDULED,
             {
                 "kind": "other",
-                "short_ru": "x",
-                "short_uz": "x",
+                "full_ru": "x",
+                "full_uz": "x",
                 "end_date": "2026-04-30",
             },
             datetime(2026, 4, 20, 11, tzinfo=UTC),
@@ -150,8 +150,8 @@ def test_extended_unrelated_chain_ignored() -> None:
             EventType.ACTION_SCHEDULED,
             {
                 "kind": "other",
-                "short_ru": "x",
-                "short_uz": "x",
+                "full_ru": "x",
+                "full_uz": "x",
                 "end_date": "2026-04-30",
             },
             datetime(2026, 4, 20, 11, tzinfo=UTC),
@@ -177,8 +177,8 @@ def test_completed_done_closes_success() -> None:
             EventType.ACTION_SCHEDULED,
             {
                 "kind": "other",
-                "short_ru": "x",
-                "short_uz": "x",
+                "full_ru": "x",
+                "full_uz": "x",
                 "end_date": "2026-04-30",
             },
             datetime(2026, 4, 20, 11, tzinfo=UTC),
@@ -205,8 +205,8 @@ def test_cancelled_other_cancelled_closes_negative() -> None:
             EventType.ACTION_SCHEDULED,
             {
                 "kind": "other",
-                "short_ru": "кредит",
-                "short_uz": "kredit",
+                "full_ru": "кредит",
+                "full_uz": "kredit",
                 "end_date": "2026-04-30",
             },
             datetime(2026, 4, 20, 11, tzinfo=UTC),
@@ -217,8 +217,8 @@ def test_cancelled_other_cancelled_closes_negative() -> None:
             {
                 "previous_event_id": 15,
                 "reason_code": "other_cancelled",
-                "short_ru": "передумала",
-                "short_uz": "fikrini o'zgartirdi",
+                "full_ru": "передумала",
+                "full_uz": "fikrini o'zgartirdi",
                 "lang": "ru",
                 "normalized_by_llm": True,
             },
@@ -242,8 +242,6 @@ def test_compute_track_c_carries_full_text_from_other_active() -> None:
         EventType.ACTION_SCHEDULED,
         {
             "kind": "other",
-            "short_ru": "Кредит закрыть",
-            "short_uz": "Kreditni yopish",
             "full_ru": "Закрыть автокредит до 30 апреля.",
             "full_uz": "30-aprelgacha avtokreditni yopish.",
             "end_date": "2026-04-30",
@@ -264,8 +262,8 @@ def test_compute_track_c_carries_full_text_from_other_cancelled() -> None:
             EventType.ACTION_SCHEDULED,
             {
                 "kind": "other",
-                "short_ru": "Кредит",
-                "short_uz": "Kredit",
+                "full_ru": "Кредит",
+                "full_uz": "Kredit",
                 "end_date": "2026-04-30",
             },
             datetime(2026, 4, 20, 11, tzinfo=UTC),
@@ -276,8 +274,6 @@ def test_compute_track_c_carries_full_text_from_other_cancelled() -> None:
             {
                 "previous_event_id": 85,
                 "reason_code": "other_cancelled",
-                "short_ru": "не нужно",
-                "short_uz": "kerak emas",
                 "full_ru": "Решила пока не закрывать кредит.",
                 "full_uz": "Hozircha kreditni yopmaslikni qaror qildi.",
             },
@@ -297,8 +293,6 @@ def test_action_extended_preserves_original_when_no_full_text() -> None:
         EventType.ACTION_SCHEDULED,
         {
             "kind": "other",
-            "short_ru": "пьёт витамины",
-            "short_uz": "vitamin ichmoqda",
             "full_ru": "оригинальный полный текст",
             "full_uz": "asl to'liq matn",
             "end_date": "2026-05-18",
@@ -326,8 +320,6 @@ def test_action_extended_carries_full_text() -> None:
         EventType.ACTION_SCHEDULED,
         {
             "kind": "other",
-            "short_ru": "пьёт витамины",
-            "short_uz": "vitamin ichmoqda",
             "full_ru": "пьёт витамины",
             "full_uz": "vitamin ichmoqda",
             "end_date": "2026-05-18",
@@ -340,8 +332,6 @@ def test_action_extended_carries_full_text() -> None:
         {
             "previous_event_id": 10,
             "new_end_date": "2026-05-25",
-            "short_ru": "ещё не закончила курс",
-            "short_uz": "hali kursni tugatmadi",
             "full_ru": "ещё не закончила курс",
             "full_uz": "hali kursni tugatmadi",
         },
@@ -359,8 +349,8 @@ def test_action_completed_uses_completion_date_from_payload() -> None:
         EventType.ACTION_SCHEDULED,
         {
             "kind": "other",
-            "short_ru": "пьёт витамины",
-            "short_uz": "vitamin ichmoqda",
+            "full_ru": "пьёт витамины",
+            "full_uz": "vitamin ichmoqda",
             "end_date": "2026-05-18",
         },
         datetime(2026, 5, 10, tzinfo=UTC),
@@ -387,8 +377,6 @@ def test_action_completed_carries_full_text() -> None:
         EventType.ACTION_SCHEDULED,
         {
             "kind": "other",
-            "short_ru": "пьёт витамины",
-            "short_uz": "vitamin ichmoqda",
             "full_ru": "пьёт витамины полный текст",
             "full_uz": "vitamin ichmoqda to'liq matn",
             "end_date": "2026-05-18",
@@ -417,8 +405,6 @@ def test_completed_after_extension_preserves_extended_full_text() -> None:
         EventType.ACTION_SCHEDULED,
         {
             "kind": "other",
-            "short_ru": "original",
-            "short_uz": "original_uz",
             "full_ru": "original full",
             "full_uz": "original full uz",
             "end_date": "2026-05-18",
@@ -460,8 +446,8 @@ def test_action_cancelled_reads_cancel_date_from_payload() -> None:
         EventType.ACTION_SCHEDULED,
         {
             "kind": "other",
-            "short_ru": "пьёт витамины",
-            "short_uz": "vitamin ichmoqda",
+            "full_ru": "пьёт витамины",
+            "full_uz": "vitamin ichmoqda",
             "end_date": "2026-05-18",
         },
         datetime(2026, 5, 10, tzinfo=UTC),
@@ -472,8 +458,6 @@ def test_action_cancelled_reads_cancel_date_from_payload() -> None:
         {
             "previous_event_id": 10,
             "reason_code": "other_cancelled",
-            "short_ru": "передумала",
-            "short_uz": "fikrdan qaytdi",
             "full_ru": "передумала",
             "full_uz": "fikrdan qaytdi",
             "cancel_date": "2026-05-12",
@@ -493,8 +477,8 @@ def test_reopen_after_close() -> None:
             EventType.ACTION_SCHEDULED,
             {
                 "kind": "other",
-                "short_ru": "первое",
-                "short_uz": "birinchi",
+                "full_ru": "первое",
+                "full_uz": "birinchi",
                 "end_date": "2026-04-30",
             },
             datetime(2026, 4, 20, 11, tzinfo=UTC),
@@ -505,8 +489,8 @@ def test_reopen_after_close() -> None:
             {
                 "previous_event_id": 15,
                 "reason_code": "other_cancelled",
-                "short_ru": "передумала",
-                "short_uz": "fikrini o'zgartirdi",
+                "full_ru": "передумала",
+                "full_uz": "fikrini o'zgartirdi",
             },
             datetime(2026, 4, 22, 10, tzinfo=UTC),
         ),
@@ -515,8 +499,8 @@ def test_reopen_after_close() -> None:
             EventType.ACTION_SCHEDULED,
             {
                 "kind": "other",
-                "short_ru": "второе действие",
-                "short_uz": "ikkinchi harakat",
+                "full_ru": "второе действие",
+                "full_uz": "ikkinchi harakat",
                 "end_date": "2026-05-30",
             },
             datetime(2026, 5, 1, 10, tzinfo=UTC),
@@ -594,8 +578,8 @@ def _scheduled_other_event(draw: st.DrawFn) -> CandidateEvent:
     )
     payload: dict[str, Any] = {
         "kind": "other",
-        "short_ru": "x",
-        "short_uz": "x",
+        "full_ru": "x",
+        "full_uz": "x",
         "end_date": payload_date.isoformat(),
     }
     when = draw(

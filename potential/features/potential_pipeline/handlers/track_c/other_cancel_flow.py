@@ -98,8 +98,6 @@ def create_other_cancel_flow_router() -> Router:
         await state.update_data(
             cancel_full_ru=ctx.full_ru,
             cancel_full_uz=ctx.full_uz,
-            cancel_full_ru=ctx.full_ru,
-            cancel_full_uz=ctx.full_uz,
         )
         await state.set_state(OtherCancelSG.waiting_cancel_date)
         await show_stage2_calendar(

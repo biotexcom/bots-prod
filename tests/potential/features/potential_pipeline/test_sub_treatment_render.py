@@ -98,8 +98,6 @@ def test_sub_treatment_renders_expandable_when_full_text_present(ru: None) -> No
         treatment_event_id=11,
         treatment_description_ru="Хламидиоз",
         treatment_description_uz="Xlamidioz",
-        short_ru="Хламидиоз",
-        short_uz="Xlamidioz",
         full_ru="Антибиотики азитромицин + доксициклин 14 дней.",
         full_uz="Antibiotik 14 kun.",
     )

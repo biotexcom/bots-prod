@@ -122,8 +122,6 @@ async def test_reschedule_analyses(
         payload={
             "previous_event_id": 7,
             "new_appointment_date": "2026-04-25",
-            "short_ru": "",
-            "short_uz": "",
             "full_ru": "",
             "full_uz": "",
         },
@@ -164,8 +162,6 @@ async def test_cancel_analyses_no_show(
         telegram_id=100,
         previous_event_id=7,
         cancel_date=date(2026, 6, 15),
-        short_ru="не отвечает",
-        short_uz="javob bermayapti",
         original_lang="uz",
         normalized_by_llm=True,
     )
@@ -177,8 +173,6 @@ async def test_cancel_analyses_no_show(
             "previous_event_id": 7,
             "reason_code": ReasonCode.NO_SHOW.value,
             "cancel_date": "2026-06-15",
-            "short_ru": "не отвечает",
-            "short_uz": "javob bermayapti",
             "full_ru": "не отвечает",
             "full_uz": "javob bermayapti",
             "original_lang": "uz",
@@ -248,8 +242,6 @@ async def test_record_verdict_treatment_writes_two_events_in_order(
         contact_id=1,
         telegram_id=100,
         previous_analysis_event_id=8,
-        short_ru="гонорея",
-        short_uz="gonoreya",
         original_lang="ru",
         normalized_by_llm=True,
         treatment_end_date=date(2026, 5, 2),
@@ -263,8 +255,6 @@ async def test_record_verdict_treatment_writes_two_events_in_order(
                 "payload": {
                     "previous_event_id": 8,
                     "verdict": "treatment_needed",
-                    "short_ru": "гонорея",
-                    "short_uz": "gonoreya",
                     "full_ru": "гонорея",
                     "full_uz": "gonoreya",
                     "original_lang": "ru",
@@ -277,8 +267,6 @@ async def test_record_verdict_treatment_writes_two_events_in_order(
                 "event_type": EventType.ACTION_SCHEDULED.value,
                 "payload": {
                     "kind": "treatment",
-                    "short_ru": "гонорея",
-                    "short_uz": "gonoreya",
                     "full_ru": "гонорея",
                     "full_uz": "gonoreya",
                     "end_date": "2026-05-02",
@@ -300,8 +288,6 @@ async def test_record_verdict_rejected_writes_two_events_in_order(
         contact_id=1,
         telegram_id=100,
         previous_event_id=8,
-        short_ru="бесплодие 2 степени",
-        short_uz="bepushtlik 2-darajasi",
         original_lang="ru",
         normalized_by_llm=True,
     )
@@ -314,8 +300,6 @@ async def test_record_verdict_rejected_writes_two_events_in_order(
                 "payload": {
                     "previous_event_id": 8,
                     "verdict": "rejected",
-                    "short_ru": "бесплодие 2 степени",
-                    "short_uz": "bepushtlik 2-darajasi",
                     "full_ru": "бесплодие 2 степени",
                     "full_uz": "bepushtlik 2-darajasi",
                     "original_lang": "ru",
@@ -328,8 +312,6 @@ async def test_record_verdict_rejected_writes_two_events_in_order(
                 "event_type": EventType.CONTACT_REJECTED.value,
                 "payload": {
                     "reason_code": ReasonCode.DOCTOR_REJECT.value,
-                    "short_ru": "бесплодие 2 степени",
-                    "short_uz": "bepushtlik 2-darajasi",
                     "full_ru": "бесплодие 2 степени",
                     "full_uz": "bepushtlik 2-darajasi",
                     "original_lang": "ru",
@@ -349,8 +331,6 @@ async def test_prolong_treatment(
         contact_id=1,
         telegram_id=100,
         previous_event_id=10,
-        short_ru="ещё неделя",
-        short_uz="yana 1 hafta",
         original_lang="uz",
         normalized_by_llm=True,
         new_end_date=date(2026, 5, 15),
@@ -362,8 +342,6 @@ async def test_prolong_treatment(
         payload={
             "previous_event_id": 10,
             "new_end_date": "2026-05-15",
-            "short_ru": "ещё неделя",
-            "short_uz": "yana 1 hafta",
             "full_ru": "ещё неделя",
             "full_uz": "yana 1 hafta",
             "original_lang": "uz",
@@ -381,8 +359,6 @@ async def test_cancel_treatment_not_treated(
         contact_id=1,
         telegram_id=100,
         previous_event_id=10,
-        short_ru="не пошла в аптеку",
-        short_uz="dorixonaga bormagan",
         original_lang="ru",
         normalized_by_llm=False,
     )
@@ -393,8 +369,6 @@ async def test_cancel_treatment_not_treated(
         payload={
             "previous_event_id": 10,
             "reason_code": ReasonCode.NOT_TREATED.value,
-            "short_ru": "не пошла в аптеку",
-            "short_uz": "dorixonaga bormagan",
             "full_ru": "не пошла в аптеку",
             "full_uz": "dorixonaga bormagan",
             "original_lang": "ru",

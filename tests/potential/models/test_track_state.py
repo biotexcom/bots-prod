@@ -123,12 +123,8 @@ def test_dif_track_state_defaults() -> None:
     assert state.flight_phase is None
     assert state.dif_date is None
     assert state.flight_date is None
-    assert state.dif_short_ru == ""
-    assert state.dif_short_uz == ""
     assert state.dif_full_ru == ""
     assert state.dif_full_uz == ""
-    assert state.flight_short_ru == ""
-    assert state.flight_short_uz == ""
     assert state.flight_full_ru == ""
     assert state.flight_full_uz == ""
 
@@ -145,9 +141,6 @@ def test_dif_track_state_with_both_phases() -> None:
         dif_date=date(2026, 5, 1),
         flight_phase="rescheduled",
         flight_date=date(2026, 5, 15),
-        flight_short_ru="ждём билеты",
-        flight_short_uz="chipta kutamiz",
     )
     assert state.dif_phase == "injected"
     assert state.flight_phase == "rescheduled"
-    assert state.flight_short_ru == "ждём билеты"

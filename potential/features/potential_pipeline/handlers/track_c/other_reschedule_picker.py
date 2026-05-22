@@ -93,8 +93,6 @@ def create_other_reschedule_router() -> Router:
         await state.update_data(
             reason_full_ru=ctx.full_ru,
             reason_full_uz=ctx.full_uz,
-            reason_full_ru=ctx.full_ru,
-            reason_full_uz=ctx.full_uz,
         )
         await state.set_state(OtherRescheduleSG.waiting_new_date)
         await show_stage2_calendar(

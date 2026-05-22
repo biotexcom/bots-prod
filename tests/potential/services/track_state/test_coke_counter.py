@@ -65,8 +65,6 @@ def _coke_stopped(event_id: int, created_at: datetime) -> CandidateEvent:
         EventType.ACTION_CANCELLED,
         {
             "reason_code": ReasonCode.STOPPED_COKE.value,
-            "short_ru": "побочки",
-            "short_uz": "yon ta'sir",
             "full_ru": "...",
             "full_uz": "...",
         },

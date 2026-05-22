@@ -133,8 +133,6 @@ async def test_surrogate_donor_rejection_downgrade(
         previous_event_id=ok_event_id,
         verdict="rejected",
         donor_expected_at=date(2026, 5, 22),
-        short_ru="Низкий АМГ",
-        short_uz="Past AMG",
         original_lang="ru",
         normalized_by_llm=True,
         full_ru="АМГ ниже нормы для донорства",
@@ -150,8 +148,6 @@ async def test_surrogate_donor_rejection_downgrade(
     assert state2.kind is TrackStateKind.CLOSED_SUCCESS
     assert state2.substage == "doctor_2nd"
     assert state2.verdict == "rejected"
-    assert state2.donor_short_ru == "Низкий АМГ"
-    assert state2.donor_short_uz == "Past AMG"
     assert state2.donor_full_ru == "АМГ ниже нормы для донорства"
     assert state2.donor_full_uz == "AMG donorlik uchun normadan past"
 
@@ -188,8 +184,6 @@ async def test_treatment_then_donor_verdict_full_path(
         contact_id=contact.id,
         telegram_id=99,
         previous_analysis_event_id=submit_id,
-        short_ru="Лечение",
-        short_uz="Davolanish",
         original_lang="ru",
         normalized_by_llm=False,
         treatment_end_date=date(2026, 4, 30),

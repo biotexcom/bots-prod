@@ -58,8 +58,6 @@ async def test_global_stop_writes_closure_events(service: AnalysisService):
         contact_id=100,
         telegram_id=1,
         rejection_date=date(2026, 6, 10),
-        short_ru="ИМТ",
-        short_uz="BMI",
         full_ru="ИМТ 36",
         full_uz="BMI 36",
         doctor_event_id=5,

@@ -40,8 +40,6 @@ def test_analyses_and_treatment_active_simultaneously():
             {
                 "kind": "treatment",
                 "end_date": "2026-06-10",
-                "short_ru": "доксициклин",
-                "short_uz": "doksitsiklin",
                 "full_ru": "Хламидиоз.",
                 "full_uz": "Xlamidioz.",
             },
@@ -163,8 +161,6 @@ def test_doctor_1st_rejected():
             {
                 "previous_event_id": 2,
                 "verdict": "rejected",
-                "short_ru": "ИМТ",
-                "short_uz": "IMT",
                 "full_ru": "Поликистоз.",
                 "full_uz": "Polikistoz.",
             },
@@ -208,8 +204,6 @@ def test_treatment_activated_by_verdict_treatment_needed():
             {
                 "kind": "treatment",
                 "end_date": "2026-06-10",
-                "short_ru": "лечение",
-                "short_uz": "davolash",
                 "full_ru": "Хламидиоз.",
                 "full_uz": "Xlamidioz.",
             },
@@ -228,8 +222,6 @@ def test_treatment_closed_not_treated():
             {
                 "kind": "treatment",
                 "end_date": "2026-06-10",
-                "short_ru": "лечение",
-                "short_uz": "davolash",
                 "full_ru": "Хламидиоз.",
                 "full_uz": "Xlamidioz.",
             },
@@ -239,8 +231,6 @@ def test_treatment_closed_not_treated():
             EventType.ACTION_CANCELLED,
             {
                 "reason_code": "not_treated",
-                "short_ru": "бросила",
-                "short_uz": "tashladi",
                 "full_ru": "Бросила.",
                 "full_uz": "Tashladi.",
             },
@@ -362,8 +352,6 @@ def test_donor_2nd_closed_rejected():
             {
                 "previous_event_id": 3,
                 "verdict": "rejected",
-                "short_ru": "гормоны",
-                "short_uz": "gormonlar",
                 "full_ru": "Не прошла.",
                 "full_uz": "O'tmadi.",
             },
@@ -425,8 +413,6 @@ def test_analyses_no_show_closes_negative():
             EventType.ACTION_CANCELLED,
             {
                 "reason_code": "no_show",
-                "short_ru": "не пришла",
-                "short_uz": "kelmadi",
                 "full_ru": "Не пришла.",
                 "full_uz": "Kelmadi.",
             },
@@ -446,8 +432,6 @@ def test_new_analysis_does_not_reset_treatment():
             {
                 "kind": "treatment",
                 "end_date": "2026-06-10",
-                "short_ru": "лечение",
-                "short_uz": "davolash",
                 "full_ru": "Хламидиоз.",
                 "full_uz": "Xlamidioz.",
             },

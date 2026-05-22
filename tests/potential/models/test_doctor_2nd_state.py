@@ -30,7 +30,6 @@ def test_closed_negative_with_donor_rejection():
         kind=TrackBStageKind.CLOSED_NEGATIVE,
         closed_at=date(2026, 7, 20),
         verdict="rejected",
-        donor_short_ru="Донор не подходит",
         donor_full_ru="Донорский материал не подходит",
         donor_full_uz="Donor materiali mos emas",
     )

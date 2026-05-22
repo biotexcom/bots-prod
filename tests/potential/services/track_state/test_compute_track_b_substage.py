@@ -159,8 +159,6 @@ def test_analysis_result_treatment_transitions_to_treatment_active_no_substage()
         {
             "kind": "treatment",
             "end_date": "2026-06-14",
-            "short_ru": "Хламидиоз",
-            "short_uz": "Xlamidioz",
             "full_ru": "Антибиотики 14 дней.",
             "full_uz": "Antibiotik 14 kun.",
         },
@@ -231,8 +229,8 @@ def test_retake_after_treatment_closed_success_substage_doctor_1st() -> None:
         {
             "kind": "treatment",
             "end_date": "2026-05-02",
-            "short_ru": "Лечится",
-            "short_uz": "Davolanmoqda",
+            "full_ru": "Лечится",
+            "full_uz": "Davolanmoqda",
         },
         datetime(2026, 4, 22, 10, 1, tzinfo=UTC),
     )
@@ -276,8 +274,8 @@ def test_no_show_closed_negative_substage_appointment() -> None:
         EventType.ACTION_CANCELLED,
         {
             "reason_code": ReasonCode.NO_SHOW.value,
-            "short_ru": "Не пришла",
-            "short_uz": "Kelmadi",
+            "full_ru": "Не пришла",
+            "full_uz": "Kelmadi",
         },
         datetime(2026, 4, 23, 14, tzinfo=UTC),
     )
@@ -311,8 +309,6 @@ def test_analysis_result_rejected_closed_negative_substage_doctor_1st() -> None:
         {
             "previous_event_id": 8,
             "verdict": "rejected",
-            "short_ru": "Бесплодие",
-            "short_uz": "Bepushtlik",
             "full_ru": "Доктор сказал бесплодие 2 степени.",
             "full_uz": "Shifokor 2-darajali bepushtlik dedi.",
         },
@@ -354,8 +350,8 @@ def test_treatment_cancelled_closed_negative_substage_treatment() -> None:
         {
             "kind": "treatment",
             "end_date": "2026-05-02",
-            "short_ru": "Лечится",
-            "short_uz": "Davolanmoqda",
+            "full_ru": "Лечится",
+            "full_uz": "Davolanmoqda",
         },
         datetime(2026, 4, 22, 10, 1, tzinfo=UTC),
     )
@@ -364,8 +360,8 @@ def test_treatment_cancelled_closed_negative_substage_treatment() -> None:
         EventType.ACTION_CANCELLED,
         {
             "reason_code": ReasonCode.NOT_TREATED.value,
-            "short_ru": "Бросила",
-            "short_uz": "Tashladi",
+            "full_ru": "Бросила",
+            "full_uz": "Tashladi",
         },
         datetime(2026, 4, 25, 14, tzinfo=UTC),
     )
@@ -393,7 +389,7 @@ def test_new_analysis_cycle_after_closed_resets_substage() -> None:
     c = _ev(
         8,
         EventType.ACTION_CANCELLED,
-        {"reason_code": ReasonCode.NO_SHOW.value, "short_ru": "x", "short_uz": "x"},
+        {"reason_code": ReasonCode.NO_SHOW.value, "full_ru": "x", "full_uz": "x"},
         datetime(2026, 4, 23, 14, tzinfo=UTC),
     )
     a2 = _ev(

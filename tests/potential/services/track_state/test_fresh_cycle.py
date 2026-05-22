@@ -75,7 +75,7 @@ def test_fresh_again_after_return_and_readd() -> None:
         _ev(
             3,
             EventType.CONTACT_RETURNED_TO_QUEUE,
-            {"reason_code": "returned", "short_ru": "вернулась", "short_uz": "qaytdi"},
+            {"reason_code": "returned", "full_ru": "вернулась", "full_uz": "qaytdi"},
             datetime(2026, 5, 10, 10, tzinfo=UTC),
         ),
         _ev(

@@ -101,8 +101,6 @@ def create_period_cancel_router() -> Router:
         await state.update_data(
             cancel_full_ru=ctx.full_ru,
             cancel_full_uz=ctx.full_uz,
-            cancel_full_ru=ctx.full_ru,
-            cancel_full_uz=ctx.full_uz,
         )
         await state.set_state(PeriodCancelSG.waiting_cancel_date)
         await show_stage2_calendar(
