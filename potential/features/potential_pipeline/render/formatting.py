@@ -104,12 +104,10 @@ def format_candidate_state_lines(
             visible, key=lambda letter: int(group_for_track(row, letter))
         )
 
-    def _a_line() -> str:
-        tl = build_track_a_list_line(row.period, row.coke, today)
-        return tl.text if tl else ""
+    from potential.features.potential_pipeline.render.track_line import TrackLine
 
     builders = {
-        "A": _a_line,
+        "A": lambda: build_track_a_list_line(row.period, row.coke, today),
         "B": lambda: build_track_b_list_line(row.track_b, today),
         "C": lambda: build_track_c_list_line(row.track_c, today),
         "D": lambda: build_track_d_list_line(row.track_d, today),
@@ -117,7 +115,10 @@ def format_candidate_state_lines(
 
     lines: list[str] = []
     for letter in sorted_visible:
-        line = builders[letter]()
+        result = builders[letter]()
+        if result is None:
+            continue
+        line = result.text if isinstance(result, TrackLine) else result
         if line:
             lines.append(line)
             short = _get_short_text(row, letter)
