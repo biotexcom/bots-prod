@@ -84,7 +84,8 @@ def test_flow_has_no_local_prompt_def(path: str) -> None:
 
 # ===== Date prompts: no per-track variants anywhere =====
 
-_ALL_HANDLER_FILES: list[str] = _LLM_FLOW_FILES + [
+_ALL_HANDLER_FILES: list[str] = [
+    *_LLM_FLOW_FILES,
     # Compound flows with show_stage2_calendar
     f"{_BASE}/track_b/treatment_prolong_flow.py",
     # Standalone date pickers

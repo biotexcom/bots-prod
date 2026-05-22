@@ -16,7 +16,7 @@ def _make_event(
     *,
     id_: int = 1,
     event_type: EventType,
-    payload: dict | None = None,
+    payload: dict[str, object] | None = None,
 ) -> CandidateEvent:
     return CandidateEvent(
         id=id_,

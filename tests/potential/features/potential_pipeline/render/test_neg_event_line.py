@@ -14,7 +14,7 @@ from potential.models.enums import EventType
 def _ev(
     *,
     event_type: EventType,
-    payload: dict,
+    payload: dict[str, object],
     created_at: datetime | None = None,
 ) -> CandidateEvent:
     return CandidateEvent(
