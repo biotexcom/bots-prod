@@ -90,7 +90,7 @@ def test_dl_s18_5_list_visible_tracks_exclusivity() -> None:
         defaults.update(kw)
         return CandidateRow(**defaults)
 
-    assert list_visible_tracks(
+    result = list_visible_tracks(
         _r(
             period=PeriodState(kind=PeriodKind.STARTED),
             coke=CokeState(
@@ -100,7 +100,8 @@ def test_dl_s18_5_list_visible_tracks_exclusivity() -> None:
                 kind=TrackStateKind.OTHER_ACTIVE, end_date=today + timedelta(days=10)
             ),
         )
-    ) == ["C"]
+    )
+    assert set(result) == {"A", "C"}
 
     result = list_visible_tracks(
         _r(

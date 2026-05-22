@@ -164,10 +164,11 @@ class PriorityGroup(IntEnum):
     NEW = 0
     FINAL = 1
     DIF = 2
-    WAITING_DONOR_VERDICT = 3
-    ANALYSES = 4
-    TREATMENT = 5
-    WAITING_PERIOD = 6
+    TREATMENT = 3
+    DOCTOR_1ST = 4
+    DOCTOR_2ND = 5
+    ANALYSES = 6
     COKE = 7
-    OTHER = 8
-    IDLE = 9
+    WAITING_PERIOD = 8
+    OTHER = 9
+    IDLE = 10

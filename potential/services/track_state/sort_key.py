@@ -77,13 +77,13 @@ def _track_a_date(row: CandidateRow, today: date) -> int:
 
 def _track_b_sub_group(row: CandidateRow) -> int:
     b = row.track_b
-    if b.kind == TrackStateKind.WAITING_DONOR_VERDICT:
+    if b.kind == TrackStateKind.TREATMENT_ACTIVE:
         return 0
     if b.kind == TrackStateKind.ANALYSIS_ACTIVE and b.substage == "doctor_1st_waiting":
-        return 0
-    if b.kind == TrackStateKind.TREATMENT_ACTIVE:
         return 1
-    return 2
+    if b.kind == TrackStateKind.WAITING_DONOR_VERDICT:
+        return 2
+    return 3
 
 
 def _track_b_date(row: CandidateRow, today: date) -> int:

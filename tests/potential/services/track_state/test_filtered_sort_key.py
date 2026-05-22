@@ -152,22 +152,22 @@ class TestTrackAFilter:
 
 
 class TestTrackBFilter:
-    """TRACK_B [🥼🤒🧪]: doctor → treatment → analyses."""
+    """TRACK_B [🤒🥼🥼🥼🧪]: treatment → doctor_1st → verdict → analyses."""
 
-    def test_doctor_before_treatment_before_analyses(self) -> None:
-        doctor = _row(
+    def test_treatment_before_doctor_before_analyses(self) -> None:
+        treatment = _row(
             1,
+            track_b=AnalysisTrackState(
+                kind=TrackStateKind.TREATMENT_ACTIVE,
+                treatment_end_date=TODAY + timedelta(days=5),
+            ),
+        )
+        verdict = _row(
+            2,
             track_b=AnalysisTrackState(
                 kind=TrackStateKind.WAITING_DONOR_VERDICT,
                 substage="donor_2nd_waiting",
                 donor_verdict_at=TODAY + timedelta(days=10),
-            ),
-        )
-        treatment = _row(
-            2,
-            track_b=AnalysisTrackState(
-                kind=TrackStateKind.TREATMENT_ACTIVE,
-                treatment_end_date=TODAY + timedelta(days=5),
             ),
         )
         analyses = _row(
@@ -178,7 +178,7 @@ class TestTrackBFilter:
             ),
         )
         rows = sorted(
-            [analyses, treatment, doctor],
+            [analyses, verdict, treatment],
             key=lambda r: compute_filtered_sort_key(r, FilterCategory.TRACK_B, TODAY),
         )
         assert [r.id for r in rows] == [1, 2, 3]
@@ -206,12 +206,12 @@ class TestTrackBFilter:
         )
         assert [r.id for r in rows] == [1, 2]
 
-    def test_doctor_1st_waiting_same_group_as_verdict(self) -> None:
-        verdict = _row(
+    def test_doctor_1st_before_verdict_after_treatment(self) -> None:
+        treatment = _row(
             1,
             track_b=AnalysisTrackState(
-                kind=TrackStateKind.WAITING_DONOR_VERDICT,
-                donor_verdict_at=TODAY + timedelta(days=10),
+                kind=TrackStateKind.TREATMENT_ACTIVE,
+                treatment_end_date=TODAY + timedelta(days=3),
             ),
         )
         doctor_1st = _row(
@@ -222,20 +222,18 @@ class TestTrackBFilter:
                 result_date=TODAY + timedelta(days=5),
             ),
         )
-        treatment = _row(
+        verdict = _row(
             3,
             track_b=AnalysisTrackState(
-                kind=TrackStateKind.TREATMENT_ACTIVE,
-                treatment_end_date=TODAY + timedelta(days=3),
+                kind=TrackStateKind.WAITING_DONOR_VERDICT,
+                donor_verdict_at=TODAY + timedelta(days=10),
             ),
         )
         rows = sorted(
-            [treatment, verdict, doctor_1st],
+            [verdict, doctor_1st, treatment],
             key=lambda r: compute_filtered_sort_key(r, FilterCategory.TRACK_B, TODAY),
         )
-        assert rows[0].id in (1, 2)
-        assert rows[1].id in (1, 2)
-        assert rows[2].id == 3
+        assert [r.id for r in rows] == [1, 2, 3]
 
     def test_within_treatment_overdue_before_future(self) -> None:
         overdue = _row(

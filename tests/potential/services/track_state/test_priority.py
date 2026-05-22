@@ -58,7 +58,7 @@ def _row(
 
 
 class TestListVisibleTracks:
-    def test_c_active_hides_all_others(self) -> None:
+    def test_c_active_parallel_with_all(self) -> None:
         row = _row(
             period=PeriodState(kind=PeriodKind.STARTED),
             coke=CokeState(
@@ -73,7 +73,7 @@ class TestListVisibleTracks:
             ),
         )
         visible = list_visible_tracks(row)
-        assert visible == ["C"]
+        assert set(visible) == {"A", "B", "C"}
 
     def test_d_dif_plus_a_coke_both_visible(self) -> None:
         row = _row(
@@ -86,7 +86,8 @@ class TestListVisibleTracks:
             ),
         )
         visible = list_visible_tracks(row)
-        assert set(visible) == {"A", "D"}
+        assert "A" in visible
+        assert "D" in visible
 
     def test_d_dif_alone(self) -> None:
         row = _row(
@@ -166,7 +167,7 @@ class TestListVisibleTracks:
         visible = list_visible_tracks(row)
         assert visible == []
 
-    def test_d_dif_with_b_active_d_dominates(self) -> None:
+    def test_d_dif_with_b_active_both_visible(self) -> None:
         row = _row(
             track_b=AnalysisTrackState(
                 kind=TrackStateKind.ANALYSIS_ACTIVE,
@@ -177,9 +178,9 @@ class TestListVisibleTracks:
             ),
         )
         visible = list_visible_tracks(row)
-        assert visible == ["D"]
+        assert set(visible) == {"B", "D"}
 
-    def test_d_flight_plus_a_coke_no_parallel(self) -> None:
+    def test_d_flight_plus_a_coke_both_visible(self) -> None:
         row = _row(
             period=PeriodState(kind=PeriodKind.STARTED),
             coke=CokeState(
@@ -193,7 +194,7 @@ class TestListVisibleTracks:
             ),
         )
         visible = list_visible_tracks(row)
-        assert visible == ["D"]
+        assert set(visible) == {"A", "D"}
 
     def test_waiting_donor_verdict_alone(self) -> None:
         row = _row(
@@ -269,7 +270,7 @@ class TestComputePriorityGroup:
                 donor_verdict_at=TODAY + timedelta(days=5),
             )
         )
-        assert compute_priority_group(row) == PriorityGroup.WAITING_DONOR_VERDICT
+        assert compute_priority_group(row) == PriorityGroup.DOCTOR_2ND
 
     def test_started_empty_is_idle(self) -> None:
         """S31: period started but coke not yet → IDLE (not active)."""
@@ -320,7 +321,7 @@ class TestComputePriorityGroup:
         )
         assert compute_priority_group(row) == PriorityGroup.TREATMENT
 
-    def test_c_active_groups_to_other(self) -> None:
+    def test_c_active_with_coke_groups_to_coke(self) -> None:
         row = _row(
             period=PeriodState(kind=PeriodKind.STARTED),
             coke=CokeState(
@@ -331,7 +332,7 @@ class TestComputePriorityGroup:
             ),
             mode=CardMode.OTHER_ACTIVE,
         )
-        assert compute_priority_group(row) == PriorityGroup.OTHER
+        assert compute_priority_group(row) == PriorityGroup.COKE
 
     def test_rejected_mode_no_special_group(self) -> None:
         row = _row(
@@ -369,12 +370,13 @@ class TestComputePriorityGroup:
 def test_priority_group_ordering() -> None:
     assert PriorityGroup.NEW < PriorityGroup.FINAL
     assert PriorityGroup.FINAL < PriorityGroup.DIF
-    assert PriorityGroup.DIF < PriorityGroup.WAITING_DONOR_VERDICT
-    assert PriorityGroup.WAITING_DONOR_VERDICT < PriorityGroup.ANALYSES
-    assert PriorityGroup.ANALYSES < PriorityGroup.TREATMENT
-    assert PriorityGroup.TREATMENT < PriorityGroup.WAITING_PERIOD
-    assert PriorityGroup.WAITING_PERIOD < PriorityGroup.COKE
-    assert PriorityGroup.COKE < PriorityGroup.OTHER
+    assert PriorityGroup.DIF < PriorityGroup.TREATMENT
+    assert PriorityGroup.TREATMENT < PriorityGroup.DOCTOR_1ST
+    assert PriorityGroup.DOCTOR_1ST < PriorityGroup.DOCTOR_2ND
+    assert PriorityGroup.DOCTOR_2ND < PriorityGroup.ANALYSES
+    assert PriorityGroup.ANALYSES < PriorityGroup.COKE
+    assert PriorityGroup.COKE < PriorityGroup.WAITING_PERIOD
+    assert PriorityGroup.WAITING_PERIOD < PriorityGroup.OTHER
     assert PriorityGroup.OTHER < PriorityGroup.IDLE
 
 

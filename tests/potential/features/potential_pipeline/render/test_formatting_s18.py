@@ -75,7 +75,7 @@ def test_idle_returns_idle_line() -> None:
     assert "💤" in lines[0]
 
 
-def test_c_active_hides_a_and_b() -> None:
+def test_c_active_parallel_with_a_and_b() -> None:
     row = _row(
         period=PeriodState(kind=PeriodKind.STARTED),
         coke=CokeState(
@@ -92,10 +92,10 @@ def test_c_active_hides_a_and_b() -> None:
         group=PriorityGroup.OTHER,
     )
     lines = format_candidate_state_lines(row, today=TODAY)
-    assert len(lines) == 1
-    assert "🔖" in lines[0]
-    assert "💊" not in lines[0]
-    assert "🧪" not in lines[0]
+    assert len(lines) >= 3
+    assert any("🧪" in l for l in lines)
+    assert any("💊" in l for l in lines)
+    assert any("🔖" in l for l in lines)
 
 
 def test_a_and_b_parallel_two_lines() -> None:
@@ -260,7 +260,7 @@ def test_donor_verdict_appends_short_line() -> None:
             donor_short_ru="донор ок",
             donor_short_uz="donor ok",
         ),
-        group=PriorityGroup.WAITING_DONOR_VERDICT,
+        group=PriorityGroup.DOCTOR_2ND,
     )
     lines = format_candidate_state_lines(row, today=TODAY)
     assert len(lines) == 2

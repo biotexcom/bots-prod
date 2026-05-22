@@ -25,14 +25,15 @@ DEAD_END_POPUP: Final[dict[int, Callable[[], str]]] = {
 }
 
 _GROUP_ICON: Final[dict[PriorityGroup, str]] = {
+    PriorityGroup.NEW: "🆕",
     PriorityGroup.FINAL: "✈️",
     PriorityGroup.DIF: "💉",
-    PriorityGroup.NEW: "🆕",
-    PriorityGroup.WAITING_DONOR_VERDICT: "🥼🥼",
-    PriorityGroup.ANALYSES: "🧪",
     PriorityGroup.TREATMENT: "🤒",
-    PriorityGroup.WAITING_PERIOD: "🌙",
+    PriorityGroup.DOCTOR_1ST: "🥼",
+    PriorityGroup.DOCTOR_2ND: "🥼🥼",
+    PriorityGroup.ANALYSES: "🧪",
     PriorityGroup.COKE: "💊",
+    PriorityGroup.WAITING_PERIOD: "🌙",
     PriorityGroup.OTHER: "🔖",
     PriorityGroup.IDLE: "💤",
 }

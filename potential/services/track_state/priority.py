@@ -33,19 +33,15 @@ def is_d_flight(td: DifTrackState) -> bool:
 
 
 def list_visible_tracks(row: CandidateRow) -> list[str]:
-    if row.track_c.kind == TrackStateKind.OTHER_ACTIVE:
-        return ["C"]
-    if is_d_active(row.track_d):
-        visible: list[str] = []
-        if row.coke.kind == CokeKind.ACTIVE and not is_d_flight(row.track_d):
-            visible.append("A")
-        visible.append("D")
-        return visible
-    visible = []
+    visible: list[str] = []
     if is_a_active(row.period, row.coke):
         visible.append("A")
     if row.track_b.kind in ACTIVE_B:
         visible.append("B")
+    if row.track_c.kind == TrackStateKind.OTHER_ACTIVE:
+        visible.append("C")
+    if is_d_active(row.track_d):
+        visible.append("D")
     return visible
 
 
@@ -60,14 +56,20 @@ def group_for_track(row: CandidateRow, track_letter: str) -> PriorityGroup:
         if row.period.kind == PeriodKind.WAITING:
             return PriorityGroup.WAITING_PERIOD
         return PriorityGroup.IDLE
-    kind = row.track_b.kind if track_letter == "B" else row.track_c.kind
+    if track_letter == "B":
+        if row.track_b.kind == TrackStateKind.ANALYSIS_ACTIVE:
+            if row.track_b.substage == "doctor_1st_waiting":
+                return PriorityGroup.DOCTOR_1ST
+            return PriorityGroup.ANALYSES
+        if row.track_b.kind == TrackStateKind.TREATMENT_ACTIVE:
+            return PriorityGroup.TREATMENT
+        if row.track_b.kind == TrackStateKind.WAITING_DONOR_VERDICT:
+            return PriorityGroup.DOCTOR_2ND
+        return PriorityGroup.IDLE
     mapping: dict[TrackStateKind, PriorityGroup] = {
-        TrackStateKind.ANALYSIS_ACTIVE: PriorityGroup.ANALYSES,
-        TrackStateKind.TREATMENT_ACTIVE: PriorityGroup.TREATMENT,
-        TrackStateKind.WAITING_DONOR_VERDICT: PriorityGroup.WAITING_DONOR_VERDICT,
         TrackStateKind.OTHER_ACTIVE: PriorityGroup.OTHER,
     }
-    return mapping.get(kind, PriorityGroup.IDLE)
+    return mapping.get(row.track_c.kind, PriorityGroup.IDLE)
 
 
 def compute_priority_group(row: CandidateRow) -> PriorityGroup:
