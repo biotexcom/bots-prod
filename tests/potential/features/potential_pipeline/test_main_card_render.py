@@ -209,7 +209,7 @@ def test_in_program_mode_renders_no_banner_post_s14_task_5_3() -> None:
 
 
 def test_rejected_card_no_banner_track_b_carries_the_reason() -> None:
-    """S14 Rule 1 — banner gone; the reason lives in Track B's «short» line."""
+    """S14 Rule 1 — banner gone; the reason lives in Track B's line + expandable."""
     card = PotentialCardData(
         contact=Contact(
             id=1,

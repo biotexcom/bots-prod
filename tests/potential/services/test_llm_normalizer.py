@@ -94,7 +94,7 @@ def test_constructor_rejects_empty_api_key() -> None:
 
 
 # ---------------------------------------------------------------------------
-# Success path — 4-field happy case
+# Success path — 2-field happy case
 # ---------------------------------------------------------------------------
 
 
@@ -121,7 +121,7 @@ class TestSuccessPath:
         result = await n.normalize_bilingual("kasal", source_lang="uz")
         assert result.original_lang == "uz"
 
-    async def test_short_invariant_35_chars(self) -> None:
+    async def test_full_invariant_500_chars(self) -> None:
         # S14 §1.5 — short cap is 35 chars enforced by `Field(max_length=35)`
         # on `NormalizedResult.short_*`. The Anthropic SDK's `messages.parse`
         # validates against this Field; an over-cap LLM emit raises

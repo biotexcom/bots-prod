@@ -41,7 +41,7 @@ class FinalState:
 def compute_finality(events: list[CandidateEvent]) -> FinalState | None:
     """Return the most recent finalization event, or None if still active.
 
-    S13 sub-scope F: services write only canonical short_*/full_* keys.
+    
     """
     for ev in reversed(events):
         status = _FINALIZATION_MAP.get(ev.event_type)

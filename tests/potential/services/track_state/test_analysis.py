@@ -396,7 +396,7 @@ def test_compute_track_b_carries_full_text_from_verdict_rejected() -> None:
     assert state.full_uz == "Tuxumdon polikistozi va BMI 36."
 
 
-def test_compute_track_b_short_ru_replaces_on_treatment_extended() -> None:
+def test_compute_track_b_full_ru_accumulates_on_treatment_extended() -> None:
     """S13: state.full_ru holds LATEST event's short_ru (replace, not concat).
 
     Mutation guard — `treatment_short_ru = added_short_ru` (line 221 in
@@ -427,8 +427,8 @@ def test_compute_track_b_short_ru_replaces_on_treatment_extended() -> None:
     )
     state = compute_track_b([t, e1], now=date(2026, 5, 10))
     assert state.kind is TrackStateKind.TREATMENT_ACTIVE
-    # Latest event wins for short_*; NOT concatenated.
-    # full_* is concatenated though (different from short_*).
+    # full_* is concatenated across extensions.
+    
     assert "База" in state.full_ru
     assert "+ Добавили витамин" in state.full_ru
 

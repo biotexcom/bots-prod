@@ -441,7 +441,7 @@ class ClaudeSonnet46LLMNormalizer:
         source_lang: Literal["ru", "uz"],
         event_context: str = "",
     ) -> NormalizedResult:
-        """4-field bilingual normalization (full prompt with worked examples)."""
+        """Bilingual normalization (full prompt with worked examples)."""
         return await self._normalize(
             text,
             source_lang=source_lang,
@@ -609,7 +609,7 @@ def _clamp(value: str, max_len: int) -> str:
     only strips trailing whitespace and clamps by character count. The
     system prompt's rule #2 instructs the LLM to summarize so any cut
     happens cleanly at a word boundary or preserves both pieces of
-    information at the 35-char limit (S14 §1.5 — was 20 in S11–S13).
+    information at the 500-char limit.
     """
     return value.rstrip()[:max_len].rstrip()
 

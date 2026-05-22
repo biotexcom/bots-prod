@@ -1,7 +1,7 @@
 """Phase S13 integration scenarios — full-text render + compound nav.
 
 Exercises the full S13 sub-scope A integration: trainee submits a verdict_treatment
-compound flow, the service writes the canonical short_*/full_* payload, the
+compound flow, the service writes the canonical full_* payload, the
 fold reads it back, and the main card renders both the «short» quote in the
 track-line AND the <blockquote expandable> accordion below.
 
@@ -76,7 +76,7 @@ async def test_verdict_treatment_renders_short_quote_and_full_blockquote(
     test_pool: asyncpg.Pool,
     cleanup_pg: None,
 ) -> None:
-    """S13 integration: after verdict_treatment writes via short_*/full_*, the
+    """S13 integration: after verdict_treatment writes via full_*, the
     main card renders «short_ru» in the track-line + <blockquote expandable>
     {full_ru}</blockquote> below it.
     """

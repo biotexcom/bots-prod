@@ -109,8 +109,8 @@ def test_analyses_cancel_sets_closed_reason_code():
     assert result.closed_reason_code == "no_show"
 
 
-# -- compute_treatment: short_uz through extension --
-def test_treatment_extended_preserves_short_uz():
+# -- compute_treatment: full_uz through extension --
+def test_treatment_extended_preserves_full_uz():
     events = [
         _ev(
             EventType.ACTION_SCHEDULED,
@@ -133,7 +133,8 @@ def test_treatment_extended_preserves_short_uz():
             ev_id=2,
         ),
     ]
-    compute_treatment(events, now=_NOW)
+    result = compute_treatment(events, now=_NOW)
+    assert result.full_uz == "D"
 
 
 # -- compute_treatment: closed_at set for treatment_completed --
@@ -193,8 +194,8 @@ def test_doctor_1st_treatment_needed_sets_closed_at():
     assert result.closed_at == date(2026, 6, 10)
 
 
-# -- compute_doctor_2nd: donor_short_uz in rejection --
-def test_doctor_2nd_rejection_preserves_donor_short_uz():
+# -- compute_doctor_2nd: donor_full_uz in rejection --
+def test_doctor_2nd_rejection_preserves_donor_full_uz():
     events = [
         _ev(
             EventType.ACTION_SCHEDULED,

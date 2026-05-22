@@ -84,7 +84,7 @@ def test_flow_step_action_only_has_cancel() -> None:
 
 
 # ---------------------------------------------------------------------------
-# T2 — NormalizedResult is Pydantic + has the 4 canonical fields
+# T2 — NormalizedResult is Pydantic + has the 2 canonical fields
 # ---------------------------------------------------------------------------
 
 
@@ -97,13 +97,13 @@ def test_normalized_result_has_2_canonical_fields() -> None:
 
 
 # ---------------------------------------------------------------------------
-# T25 — every LLM event payload write carries the 4 keys
+# T25 — every LLM event payload write carries the 2 keys
 # ---------------------------------------------------------------------------
 
 
-def test_llm_services_write_4_canonical_payload_keys() -> None:
+def test_llm_services_write_2_canonical_payload_keys() -> None:
     """Source-grep: every service file that writes a bilingual payload
-    includes the 4 new keys.
+    includes the 2 canonical keys.
     """
     import potential.services as services_pkg
 
@@ -132,7 +132,7 @@ def test_llm_services_write_4_canonical_payload_keys() -> None:
         if any(k in text for k in legacy_keys):
             assert bilingual_methods >= 4, (
                 f"{fname} writes legacy bilingual keys but is missing "
-                f"`short_*`/`full_*`. Found {bilingual_methods} canonical keys."
+                f"`full_*` keys. Found {bilingual_methods} canonical keys."
             )
 
 

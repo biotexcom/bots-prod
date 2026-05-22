@@ -143,7 +143,7 @@ def test_rejected_mode_shows_normal_tracks() -> None:
     assert "💤" in lines[0]
 
 
-# --- S19b §12: «short» text appended after track lines ---
+# --- S19b §12: expandable text appended after track lines ---
 
 
 def test_treatment_active_one_line(self=None) -> None:

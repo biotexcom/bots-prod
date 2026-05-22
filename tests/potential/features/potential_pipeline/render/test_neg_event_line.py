@@ -165,7 +165,7 @@ class TestRenderNegEventLine:
         line = render_neg_event_line(ev, lang="ru")
         assert "<blockquote expandable>" not in line
 
-    def test_fallback_to_full_ru_when_short_ru_empty(self) -> None:
+    def test_full_ru_renders_in_blockquote(self) -> None:
         ev = _ev(
             event_type=EventType.ACTION_CANCELLED,
             payload={
@@ -176,7 +176,7 @@ class TestRenderNegEventLine:
         line = render_neg_event_line(ev, lang="ru")
         assert "<blockquote expandable>До 15 мая</blockquote>" in line
 
-    def test_fallback_to_full_uz_when_short_uz_empty(self) -> None:
+    def test_full_uz_renders_in_blockquote(self) -> None:
         ev = _ev(
             event_type=EventType.ACTION_CANCELLED,
             payload={

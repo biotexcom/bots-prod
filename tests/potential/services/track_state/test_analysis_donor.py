@@ -73,8 +73,6 @@ def _donor_result(
     verdict: str = "ok",
     *,
     donor_expected_at: str = "2026-05-22",
-    short_ru: str = "",
-    short_uz: str = "",
     full_ru: str = "",
     full_uz: str = "",
 ) -> CandidateEvent:
