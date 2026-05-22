@@ -186,3 +186,15 @@ class TestRenderNegEventLine:
         )
         line = render_neg_event_line(ev, lang="uz")
         assert "«15-maygacha»" in line
+
+    def test_ru_falls_back_to_full_ru_not_full_uz(self) -> None:
+        ev = _ev(
+            event_type=EventType.ACTION_CANCELLED,
+            payload={
+                "reason_code": "period_cancelled",
+                "full_ru": "До 15 мая",
+                "full_uz": "15-maygacha",
+            },
+        )
+        line = render_neg_event_line(ev, lang="ru")
+        assert "«До 15 мая»" in line
