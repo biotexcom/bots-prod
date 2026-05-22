@@ -22,8 +22,6 @@ from libs.flows.text_input_llm import (
 )
 from libs.i18n import _lang_var
 from libs.telegram.calendar import CalendarCallback
-from libs.telegram.colored_button import styled_button
-from libs.telegram.edit_message import edit_message
 from libs.templates.flows import FlowPrompts, flow_prompt_analyses
 from potential.features.potential_pipeline.callbacks import (
     TrackBSub,
@@ -31,6 +29,7 @@ from potential.features.potential_pipeline.callbacks import (
 )
 from potential.features.potential_pipeline.render.flow_screen import (
     make_flow_screen_builder,
+    show_stage2_calendar,
 )
 from potential.features.potential_pipeline.render.llm_error_banner import (
     format_llm_error_banner,
@@ -40,9 +39,6 @@ from potential.features.potential_pipeline.render.main_card import (
 )
 from potential.features.potential_pipeline.render.sub_analyses_waiting import (
     fire_and_forget_sub_analyses_waiting_render,
-)
-from potential.features.potential_pipeline.templates.analysis_templates import (
-    SubAnalysesWaitingTemplates,
 )
 from potential.services.protocols import AnalysesRescheduler, CardFetcher, LLMNormalizer
 
@@ -98,27 +94,15 @@ def create_analyses_reschedule_router() -> Router:
             reason_full_uz=ctx.full_uz,
         )
         await state.set_state(AnalysesRescheduleSG.waiting_new_date)
-        lang = _lang_var.get()
-        calendar = build_calendar(lang)
-        kb = await calendar.start_calendar()
-        kb.inline_keyboard.append(
-            [
-                styled_button(
-                    SubAnalysesWaitingTemplates.btn_cancel_step(),
-                    FlowStepCb(step=FlowStepAction.CANCEL).pack(),
-                    style="primary",
-                ),
-            ],
-        )
-        preview = ctx.short_uz if lang == "uz" else ctx.short_ru
-        await edit_message(
-            bot,
-            chat_id=ctx.telegram_id,
-            message_id=ctx.entry_msg_id,
-            text=SubAnalysesWaitingTemplates.picker_title_reschedule_with_preview(
-                preview
-            ),
-            reply_markup=kb,
+        await show_stage2_calendar(
+            bot=bot,
+            ctx=ctx,
+            cancel_label=FlowPrompts.calendar_cancel_label(),
+            card_fetcher=card_fetcher,
+            lang=_lang_var.get(),
+            track_context="analyses",
+            full_ru_override=ctx.full_ru,
+            full_uz_override=ctx.full_uz,
         )
 
     @parent.callback_query(
