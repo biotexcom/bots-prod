@@ -50,8 +50,12 @@ def compute_finality(events: list[CandidateEvent]) -> FinalState | None:
         return FinalState(
             status=status,
             at=ev.created_at.date(),
-            reason_ru=str(ev.payload.get("full_ru", "") or ev.payload.get("short_ru", "")),
-            reason_uz=str(ev.payload.get("full_uz", "") or ev.payload.get("short_uz", "")),
+            reason_ru=str(
+                ev.payload.get("full_ru", "") or ev.payload.get("short_ru", ""),
+            ),
+            reason_uz=str(
+                ev.payload.get("full_uz", "") or ev.payload.get("short_uz", ""),
+            ),
             full_ru=str(ev.payload.get("full_ru", "")),
             full_uz=str(ev.payload.get("full_uz", "")),
         )

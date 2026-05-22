@@ -133,7 +133,7 @@ def test_treatment_extended_preserves_short_uz():
             ev_id=2,
         ),
     ]
-    result = compute_treatment(events, now=_NOW)
+    compute_treatment(events, now=_NOW)
 
 
 # -- compute_treatment: closed_at set for treatment_completed --

@@ -172,8 +172,12 @@ def compute_track_b(
                 treatment_event_id = ev.id
                 treatment_chain_ids = {ev.id}
                 treatment_end_date = parse_iso_date(str(p["end_date"]))
-                treatment_description_ru = str(p.get("full_ru", "") or p.get("short_ru", ""))
-                treatment_description_uz = str(p.get("full_uz", "") or p.get("short_uz", ""))
+                treatment_description_ru = str(
+                    p.get("full_ru", "") or p.get("short_ru", ""),
+                )
+                treatment_description_uz = str(
+                    p.get("full_uz", "") or p.get("short_uz", ""),
+                )
                 treatment_full_ru = str(p.get("full_ru", ""))
                 treatment_full_uz = str(p.get("full_uz", ""))
                 treatment_extension_count = 0

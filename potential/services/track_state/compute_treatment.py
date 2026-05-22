@@ -64,8 +64,14 @@ def compute_treatment(
                     str(p["new_end_date"]),
                 ),
                 extension_count=state.extension_count + 1,
-                full_ru=str(p.get("full_ru", "") or p.get("short_ru", "")) or state.full_ru,
-                full_uz=str(p.get("full_uz", "") or p.get("short_uz", "")) or state.full_uz,
+                full_ru=(
+                    str(p.get("full_ru", "") or p.get("short_ru", ""))
+                    or state.full_ru
+                ),
+                full_uz=(
+                    str(p.get("full_uz", "") or p.get("short_uz", ""))
+                    or state.full_uz
+                ),
             )
 
         elif et == EventType.ACTION_CANCELLED:

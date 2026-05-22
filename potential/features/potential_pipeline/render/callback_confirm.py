@@ -27,7 +27,7 @@ from typing import Final
 
 import structlog
 from aiogram import Bot
-from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
+from aiogram.types import InlineKeyboardMarkup
 
 from libs.i18n import _lang_var
 from libs.telegram.colored_button import styled_button

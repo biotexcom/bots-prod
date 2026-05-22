@@ -20,7 +20,7 @@ import asyncio
 
 import structlog
 from aiogram import Bot
-from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
+from aiogram.types import InlineKeyboardMarkup
 
 from libs.telegram.colored_button import styled_button
 from libs.telegram.edit_message import edit_message

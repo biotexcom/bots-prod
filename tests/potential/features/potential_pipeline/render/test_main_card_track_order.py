@@ -128,8 +128,14 @@ def test_main_card_donor_rejection_blockquote_uses_donor_full(
         period=PeriodState(),
         coke=CokeState(),
         track_b=track_b,
-        analyses=AnalysesState(kind=TrackBStageKind.CLOSED_SUCCESS, closed_at=date(2026, 5, 10)),
-        doctor_1st=Doctor1stState(kind=TrackBStageKind.CLOSED_SUCCESS, closed_at=date(2026, 5, 18), verdict="ok"),
+        analyses=AnalysesState(
+            kind=TrackBStageKind.CLOSED_SUCCESS, closed_at=date(2026, 5, 10)
+        ),
+        doctor_1st=Doctor1stState(
+            kind=TrackBStageKind.CLOSED_SUCCESS,
+            closed_at=date(2026, 5, 18),
+            verdict="ok",
+        ),
         doctor_2nd=Doctor2ndState(
             kind=TrackBStageKind.CLOSED_NEGATIVE,
             closed_at=date(2026, 5, 22),
@@ -180,7 +186,9 @@ def test_main_card_doctor_1st_uses_full_not_donor_full(ru_lang: None) -> None:
         period=PeriodState(),
         coke=CokeState(),
         track_b=track_b,
-        analyses=AnalysesState(kind=TrackBStageKind.CLOSED_SUCCESS, closed_at=date(2026, 5, 10)),
+        analyses=AnalysesState(
+            kind=TrackBStageKind.CLOSED_SUCCESS, closed_at=date(2026, 5, 10)
+        ),
         doctor_1st=Doctor1stState(
             kind=TrackBStageKind.CLOSED_NEGATIVE,
             closed_at=date(2026, 5, 18),

@@ -532,7 +532,7 @@ class TestSdkShape:
         """We read `response.parsed_output` (NEW SDK shape ≥ 0.40.0)."""
         parse = AsyncMock(return_value=_make_response(full_ru="ok", full_uz="ok"))
         n = _make_normalizer(parse)
-        result = await n.normalize_bilingual("x", source_lang="ru")
+        await n.normalize_bilingual("x", source_lang="ru")
 
     def test_anthropic_version_pinned_in_pyproject(self) -> None:
         from pathlib import Path

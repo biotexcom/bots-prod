@@ -38,7 +38,8 @@ def render_neg_event_line(ev: CandidateEvent, *, lang: str = "ru") -> str:
 
     full_text = _resolve_full_text(ev, lang=lang)
     if full_text:
-        return f"{header}\n<blockquote expandable>{_html.escape(full_text)}</blockquote>"
+        escaped = _html.escape(full_text)
+        return f"{header}\n<blockquote expandable>{escaped}</blockquote>"
     return header
 
 

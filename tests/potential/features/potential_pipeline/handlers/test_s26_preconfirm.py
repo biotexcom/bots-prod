@@ -261,9 +261,10 @@ class TestArchiveFlowPreconfirmNegEventLine:
 
 class TestConfirmationBlockquote:
     async def test_return_confirmation_uses_blockquote_not_quotes(self) -> None:
-        from potential.features.potential_pipeline.handlers.callback.return_flow import (
-            _show_confirmation,
+        from potential.features.potential_pipeline.handlers.callback import (
+            return_flow,
         )
+        _show_confirmation = return_flow._show_confirmation
 
         state = AsyncMock()
         state.update_data = AsyncMock()
@@ -310,9 +311,10 @@ class TestConfirmationBlockquote:
         assert '"Передумала' not in text
 
     async def test_return_confirmation_negative_event_includes_neg_line(self) -> None:
-        from potential.features.potential_pipeline.handlers.callback.return_flow import (
-            _show_confirmation,
+        from potential.features.potential_pipeline.handlers.callback import (
+            return_flow,
         )
+        _show_confirmation = return_flow._show_confirmation
 
         state = AsyncMock()
         state.update_data = AsyncMock()
@@ -359,9 +361,10 @@ class TestConfirmationBlockquote:
         assert "💉" in text
 
     async def test_return_confirmation_manager_custom_no_neg_line(self) -> None:
-        from potential.features.potential_pipeline.handlers.callback.return_flow import (
-            _show_confirmation,
+        from potential.features.potential_pipeline.handlers.callback import (
+            return_flow,
         )
+        _show_confirmation = return_flow._show_confirmation
 
         state = AsyncMock()
         state.update_data = AsyncMock()
@@ -409,9 +412,10 @@ class TestConfirmationBlockquote:
         assert "💉" not in text
 
     async def test_archive_confirmation_uses_blockquote_not_quotes(self) -> None:
-        from potential.features.potential_pipeline.handlers.archive.archive_flow import (
-            _show_confirmation,
+        from potential.features.potential_pipeline.handlers.archive import (
+            archive_flow,
         )
+        _show_confirmation = archive_flow._show_confirmation
 
         state = AsyncMock()
         state.update_data = AsyncMock()
