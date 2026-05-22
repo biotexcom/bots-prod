@@ -14,8 +14,10 @@ from potential.features.potential_pipeline.render.main_card import (
     build_main_card_keyboard,
     is_any_track_active,
 )
+from potential.models.analyses_state import AnalysesState
 from potential.models.card_data import PotentialCardData
 from potential.models.doctor_1st_state import Doctor1stState
+from potential.models.doctor_2nd_state import Doctor2ndState
 from potential.models.enums import TrackBStageKind, TrackStateKind
 from potential.models.period_enums import CokeKind, PeriodKind
 from potential.models.track_state import (
@@ -25,6 +27,7 @@ from potential.models.track_state import (
     OtherTrackState,
     PeriodState,
 )
+from potential.models.treatment_state import TreatmentState
 
 
 @pytest.fixture(autouse=True)
@@ -53,6 +56,9 @@ def _card(
     track_c: OtherTrackState | None = None,
     track_d: DifTrackState | None = None,
     doctor_1st: Doctor1stState | None = None,
+    analyses: AnalysesState | None = None,
+    treatment: TreatmentState | None = None,
+    doctor_2nd: Doctor2ndState | None = None,
 ) -> PotentialCardData:
     return PotentialCardData(
         contact=_contact(),
@@ -64,6 +70,9 @@ def _card(
         track_c=track_c or OtherTrackState(kind=TrackStateKind.EMPTY),
         track_d=track_d or DifTrackState(),
         doctor_1st=doctor_1st or Doctor1stState(),
+        analyses=analyses or AnalysesState(),
+        treatment=treatment or TreatmentState(),
+        doctor_2nd=doctor_2nd or Doctor2ndState(),
     )
 
 
@@ -91,10 +100,7 @@ class TestIsAnyTrackActive:
 
     def test_track_b_active(self) -> None:
         card = _card(
-            track_b=AnalysisTrackState(
-                kind=TrackStateKind.ANALYSIS_ACTIVE,
-                analyses_kind=TrackBStageKind.ACTIVE,
-            ),
+            analyses=AnalysesState(kind=TrackBStageKind.ACTIVE),
         )
         assert is_any_track_active(card) is True
 
@@ -137,6 +143,23 @@ class TestIsAnyTrackActive:
         card = _card(track_d=DifTrackState(dif_phase="skipped"))
         assert is_any_track_active(card) is False
 
+    def test_monolith_stale_treatment_does_not_activate(self) -> None:
+        """S44: monolith treatment_kind=ACTIVE but per-stage treatment=EMPTY → not active."""
+        card = _card(
+            track_b=AnalysisTrackState(
+                kind=TrackStateKind.ANALYSIS_ACTIVE,
+                treatment_kind=TrackBStageKind.ACTIVE,
+            ),
+        )
+        assert is_any_track_active(card) is False
+
+    def test_per_stage_analyses_active(self) -> None:
+        """S44: per-stage analyses.kind=ACTIVE → active."""
+        card = _card(
+            analyses=AnalysesState(kind=TrackBStageKind.ACTIVE),
+        )
+        assert is_any_track_active(card) is True
+
 
 class TestArchiveCallbackButtonColor:
     def test_all_empty_buttons_default(self) -> None:
@@ -165,10 +188,7 @@ class TestArchiveCallbackButtonColor:
     def test_track_b_active_buttons_danger(self) -> None:
         kb = build_main_card_keyboard(
             _card(
-                track_b=AnalysisTrackState(
-                    kind=TrackStateKind.ANALYSIS_ACTIVE,
-                    analyses_kind=TrackBStageKind.ACTIVE,
-                ),
+                analyses=AnalysesState(kind=TrackBStageKind.ACTIVE),
             ),
         )
         btn = _find_button(kb, "🗑")

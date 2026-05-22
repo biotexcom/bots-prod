@@ -171,7 +171,7 @@ def count_active_actions(card: PotentialCardData) -> int:
         count += 1
     if card.coke.kind == CokeKind.ACTIVE:
         count += 1
-    if _is_track_b_any_stage_active(card.track_b):
+    if _is_track_b_any_stage_active(card):
         count += 1
     if card.track_d.dif_phase == "rescheduled":
         count += 1
@@ -207,18 +207,18 @@ def _compute_other_style(
     return "primary"
 
 
-def _is_track_b_any_stage_active(track_b: AnalysisTrackState) -> bool:
+def _is_track_b_any_stage_active(card: PotentialCardData) -> bool:
     return TrackBStageKind.ACTIVE in (
-        track_b.analyses_kind,
-        track_b.doctor_1st_kind,
-        track_b.treatment_kind,
-        track_b.doctor_2nd_kind,
+        card.analyses.kind,
+        card.doctor_1st.kind,
+        card.treatment.kind,
+        card.doctor_2nd.kind,
     )
 
 
 def compute_track_b_btn_style(
     *,
-    track_b: AnalysisTrackState,
+    card: PotentialCardData,
     track_c: OtherTrackState,
     is_doctor_rejected: bool,
     anketa_incomplete: bool,
@@ -228,7 +228,7 @@ def compute_track_b_btn_style(
         return "danger"
     if track_c.kind == TrackStateKind.OTHER_ACTIVE:
         return "danger"
-    if _is_track_b_any_stage_active(track_b):
+    if _is_track_b_any_stage_active(card):
         return "success"
     if anketa_incomplete:
         return "danger"
@@ -238,7 +238,7 @@ def compute_track_b_btn_style(
 def is_any_track_active(card: PotentialCardData) -> bool:
     return (
         _is_track_a_active(card)
-        or _is_track_b_any_stage_active(card.track_b)
+        or _is_track_b_any_stage_active(card)
         or _is_track_bc_active(card.track_c)
         or is_track_d_active(card)
     )
@@ -301,7 +301,7 @@ def build_main_card_keyboard(
         get_missing_anketa_fields(card.contact, has_phones=bool(card.phones))
     )
     style_b = compute_track_b_btn_style(
-        track_b=card.track_b,
+        card=card,
         track_c=card.track_c,
         is_doctor_rejected=_is_doctor_rejected(card),
         anketa_incomplete=anketa_incomplete,
