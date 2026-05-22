@@ -28,6 +28,7 @@ from potential.features.potential_pipeline.render.header import build_subcard_he
 from potential.features.potential_pipeline.render.program_line import (
     compute_effective_program,
 )
+from potential.features.potential_pipeline.render.track_line import status_circle
 from potential.features.potential_pipeline.render.weekday import (
     format_date_with_relative,
 )
@@ -48,7 +49,8 @@ def build_sub_treatment_text(
     error_banner: str = "",
 ) -> str:
     assert state.treatment_end_date is not None
-    body = format_date_with_relative("🤒", state.treatment_end_date, now)
+    circle = status_circle(state.treatment_end_date, now)
+    body = f"{circle} {format_date_with_relative('🤒', state.treatment_end_date, now)}"
     full_block = format_full_text_block(
         full_ru=state.full_ru,
         full_uz=state.full_uz,

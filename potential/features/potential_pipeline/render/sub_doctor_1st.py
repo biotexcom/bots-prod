@@ -25,6 +25,7 @@ from potential.features.potential_pipeline.render.header import (
 from potential.features.potential_pipeline.render.program_line import (
     compute_effective_program,
 )
+from potential.features.potential_pipeline.render.track_line import status_circle
 from potential.features.potential_pipeline.render.weekday import (
     format_date_with_relative,
 )
@@ -46,7 +47,8 @@ def build_sub_doctor_1st_text(
     header = build_subcard_header(card, program_type=program_type)
     d = card.doctor_1st.scheduled_date
     if d is not None:
-        body = format_date_with_relative("🥼", d, now, warn=True)
+        circle = status_circle(d, now)
+        body = f"{circle} {format_date_with_relative('🥼', d, now, warn=True)}"
     else:
         body = "🥼"
     return f"{header}\n\n{body}{error_banner}"
