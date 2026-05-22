@@ -166,3 +166,32 @@ class TestBuildNegativeEventSuggestion:
         result = build_negative_event_suggestion([ev])
         assert result is not None
         assert result.reason_ru == ""
+
+    def test_contact_rejected_suggestion_wins_over_later_cancelled(self) -> None:
+        rejected = _ev(
+            id_=1,
+            event_type=EventType.CONTACT_REJECTED,
+            payload={"short_ru": "Камни в почках", "short_uz": "Buyrakda tosh"},
+        )
+        cancelled = _ev(
+            id_=2,
+            event_type=EventType.ACTION_CANCELLED,
+            payload={"reason_code": "period_cancelled", "short_ru": "Месячные"},
+        )
+        result = build_negative_event_suggestion([rejected, cancelled])
+        assert result is not None
+        assert result.reason_ru == "Камни в почках"
+
+    def test_suggestion_falls_back_to_full_fields(self) -> None:
+        ev = _ev(
+            event_type=EventType.ACTION_CANCELLED,
+            payload={
+                "reason_code": "period_cancelled",
+                "full_ru": "До 15 мая",
+                "full_uz": "15-maygacha",
+            },
+        )
+        result = build_negative_event_suggestion([ev])
+        assert result is not None
+        assert result.reason_ru == "До 15 мая"
+        assert result.reason_uz == "15-maygacha"

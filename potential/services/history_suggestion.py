@@ -149,19 +149,21 @@ def build_negative_event_suggestion(
 ) -> Suggestion | None:
     """Find the LATEST negative event and wrap as a Suggestion.
 
-    Events expected ascending by (created_at, id) per repo contract.
-    Iterates in reverse. Returns None when no negative event exists.
+    Delegates to find_last_negative_event for priority logic.
     """
-    events_list = list(events)
-    for ev in reversed(events_list):
-        if _is_negative_event(ev):
-            return _negative_suggestion_from_payload(ev.payload)
-    return None
+    ev = find_last_negative_event(events)
+    if ev is None:
+        return None
+    return _negative_suggestion_from_payload(ev.payload)
 
 
 def _negative_suggestion_from_payload(payload: dict[str, Any]) -> Suggestion:
-    short_ru = _coalesce_str(payload.get("short_ru"))
-    short_uz = _coalesce_str(payload.get("short_uz"))
+    short_ru = _coalesce_str(payload.get("short_ru")) or _coalesce_str(
+        payload.get("full_ru"),
+    )
+    short_uz = _coalesce_str(payload.get("short_uz")) or _coalesce_str(
+        payload.get("full_uz"),
+    )
     lang = _lang_var.get()
     label_text = short_uz if lang == "uz" else short_ru
     return Suggestion(
@@ -175,13 +177,20 @@ def _negative_suggestion_from_payload(payload: dict[str, Any]) -> Suggestion:
 def find_last_negative_event(
     events: Iterable[CandidateEvent],
 ) -> CandidateEvent | None:
-    """Find the LATEST negative event (full CandidateEvent object).
+    """Find the LATEST negative event, with CONTACT_REJECTED priority.
 
-    Used by S26 preconfirm/confirmation screens to render the track line.
-    Events expected ascending by (created_at, id) per repo contract.
+    CONTACT_REJECTED always wins over ACTION_CANCELLED because it's the
+    root cause — cancellations are consequences of the rejection.
     """
     events_list = list(events)
+    rejection: CandidateEvent | None = None
+    last_neg: CandidateEvent | None = None
     for ev in reversed(events_list):
-        if _is_negative_event(ev):
-            return ev
-    return None
+        if not _is_negative_event(ev):
+            continue
+        if last_neg is None:
+            last_neg = ev
+        if ev.event_type == EventType.CONTACT_REJECTED:
+            rejection = ev
+            break
+    return rejection or last_neg

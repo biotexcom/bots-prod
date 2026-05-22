@@ -158,3 +158,18 @@ class TestFindLastNegativeEvent:
         result = find_last_negative_event([neg1, neg2])
         assert result is not None
         assert result.id == 2
+
+    def test_contact_rejected_wins_over_later_action_cancelled(self) -> None:
+        rejected = _make_event(
+            id_=1,
+            event_type=EventType.CONTACT_REJECTED,
+            payload={"short_ru": "Камни в почках"},
+        )
+        cancelled = _make_event(
+            id_=2,
+            event_type=EventType.ACTION_CANCELLED,
+            payload={"reason_code": "period_cancelled", "short_ru": "Месячные"},
+        )
+        result = find_last_negative_event([rejected, cancelled])
+        assert result is not None
+        assert result.event_type == EventType.CONTACT_REJECTED

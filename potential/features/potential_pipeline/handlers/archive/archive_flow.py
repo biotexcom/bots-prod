@@ -160,10 +160,10 @@ def build_preconfirm_keyboard(
 
     def _btn(reason: ArchiveReason, label: str) -> InlineKeyboardButton:
         cond_key = _REASON_CONDITIONS.get(reason)
-        is_blue = cond_key is None or conditions.get(cond_key, False)
+        is_active = cond_key is None or conditions.get(cond_key, False)
         cb_data = ArchiveReasonCb(reason=reason).pack()
-        if is_blue:
-            return InlineKeyboardButton(text=label, callback_data=cb_data)
+        if is_active:
+            return styled_button(label, cb_data, style="primary")
         return styled_button(label, cb_data, style="danger")
 
     t = ArchiveFlowTemplates
@@ -350,17 +350,19 @@ def _build_confirmation_keyboard() -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(
         inline_keyboard=[
             [
-                InlineKeyboardButton(
-                    text=t.btn_confirm_yes(),
-                    callback_data=ArchiveConfirmCb(
+                styled_button(
+                    t.btn_confirm_yes(),
+                    ArchiveConfirmCb(
                         action=ArchiveConfirmAction.YES,
                     ).pack(),
+                    style="primary",
                 ),
-                InlineKeyboardButton(
-                    text=t.btn_confirm_no(),
-                    callback_data=ArchiveConfirmCb(
+                styled_button(
+                    t.btn_confirm_no(),
+                    ArchiveConfirmCb(
                         action=ArchiveConfirmAction.NO,
                     ).pack(),
+                    style="danger",
                 ),
             ],
         ],

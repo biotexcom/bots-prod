@@ -135,12 +135,13 @@ def build_return_preconfirm_keyboard(
     ready_cb = ReturnReasonCb(reason=ReturnReason.READY).pack()
     label = t.label_ready_reason()
     if has_negative_event:
-        ready_btn = InlineKeyboardButton(text=label, callback_data=ready_cb)
+        ready_btn = styled_button(label, ready_cb, style="primary")
     else:
         ready_btn = styled_button(label, ready_cb, style="danger")
-    custom_btn = InlineKeyboardButton(
-        text=t.label_custom_reason(),
-        callback_data=ReturnReasonCb(reason=ReturnReason.CUSTOM).pack(),
+    custom_btn = styled_button(
+        t.label_custom_reason(),
+        ReturnReasonCb(reason=ReturnReason.CUSTOM).pack(),
+        style="primary",
     )
     back_btn = InlineKeyboardButton(
         text=t.btn_cancel_label(),
@@ -246,17 +247,19 @@ def _build_confirmation_keyboard() -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(
         inline_keyboard=[
             [
-                InlineKeyboardButton(
-                    text=t.btn_confirm_yes(),
-                    callback_data=ReturnConfirmCb(
+                styled_button(
+                    t.btn_confirm_yes(),
+                    ReturnConfirmCb(
                         action=ReturnConfirmAction.YES,
                     ).pack(),
+                    style="primary",
                 ),
-                InlineKeyboardButton(
-                    text=t.btn_confirm_no(),
-                    callback_data=ReturnConfirmCb(
+                styled_button(
+                    t.btn_confirm_no(),
+                    ReturnConfirmCb(
                         action=ReturnConfirmAction.NO,
                     ).pack(),
+                    style="danger",
                 ),
             ],
         ],

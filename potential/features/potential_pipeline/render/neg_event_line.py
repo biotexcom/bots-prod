@@ -73,5 +73,15 @@ def _resolve_detail(ev: CandidateEvent) -> str:
 def _resolve_short_text(ev: CandidateEvent, *, lang: str) -> str:
     p = ev.payload
     if lang == "uz":
-        return str(p.get("short_uz", "")) or str(p.get("short_ru", ""))
-    return str(p.get("short_ru", "")) or str(p.get("short_uz", ""))
+        return (
+            str(p.get("short_uz", ""))
+            or str(p.get("short_ru", ""))
+            or str(p.get("full_uz", ""))
+            or str(p.get("full_ru", ""))
+        )
+    return (
+        str(p.get("short_ru", ""))
+        or str(p.get("short_uz", ""))
+        or str(p.get("full_ru", ""))
+        or str(p.get("full_uz", ""))
+    )

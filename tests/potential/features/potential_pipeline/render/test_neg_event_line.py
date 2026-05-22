@@ -164,3 +164,25 @@ class TestRenderNegEventLine:
         )
         line = render_neg_event_line(ev, lang="ru")
         assert "«" not in line
+
+    def test_fallback_to_full_ru_when_short_ru_empty(self) -> None:
+        ev = _ev(
+            event_type=EventType.ACTION_CANCELLED,
+            payload={
+                "reason_code": "period_cancelled",
+                "full_ru": "До 15 мая",
+            },
+        )
+        line = render_neg_event_line(ev, lang="ru")
+        assert "«До 15 мая»" in line
+
+    def test_fallback_to_full_uz_when_short_uz_empty(self) -> None:
+        ev = _ev(
+            event_type=EventType.ACTION_CANCELLED,
+            payload={
+                "reason_code": "period_cancelled",
+                "full_uz": "15-maygacha",
+            },
+        )
+        line = render_neg_event_line(ev, lang="uz")
+        assert "«15-maygacha»" in line
