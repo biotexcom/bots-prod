@@ -22,7 +22,7 @@ from libs.flows.text_input_llm import (
 )
 from libs.i18n import _lang_var
 from libs.telegram.calendar import CalendarCallback
-from libs.templates.flows import FlowPrompts, flow_prompt_period
+from libs.templates.flows import FlowPrompts, flow_prompt_text_input
 from potential.features.potential_pipeline.callbacks import (
     PeriodSub,
     PeriodSubAction,
@@ -54,7 +54,7 @@ def create_period_reschedule_router() -> Router:
     config = TextInputLLMConfig(
         states=PeriodRescheduleSG,
         entry_filter=PeriodSub.filter(F.action == PeriodSubAction.WAITING_RESCHEDULE),
-        prompt_text=flow_prompt_period,
+        prompt_text=flow_prompt_text_input,
         btn_cancel_label=FlowPrompts.flow_cancel_label(),
         screen_builder=make_flow_screen_builder(track_context="period"),
     )
@@ -103,7 +103,6 @@ def create_period_reschedule_router() -> Router:
             track_context="period",
             full_ru_override=ctx.full_ru,
             full_uz_override=ctx.full_uz,
-            date_prompt=FlowPrompts.date_picker_period(),
         )
 
     @parent.callback_query(

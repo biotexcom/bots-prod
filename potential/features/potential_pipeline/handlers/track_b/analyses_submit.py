@@ -52,7 +52,7 @@ class _NeverEntry(Filter):
 
 async def _title_text(telegram_id: int, entity_id: int, lang: str) -> str:
     _ = telegram_id, entity_id, lang
-    return FlowPrompts.date_picker_analyses()
+    return FlowPrompts.date_picker()
 
 
 def create_analyses_submit_router() -> Router:
@@ -117,7 +117,7 @@ def create_analyses_submit_router() -> Router:
             cb.bot,
             chat_id=telegram_id,
             message_id=cb.message.message_id,
-            text=f"{header}\n\n{FlowPrompts.date_picker_analyses()}",
+            text=f"{header}\n\n{FlowPrompts.date_picker()}",
             reply_markup=kb,
         )
         logger.info(

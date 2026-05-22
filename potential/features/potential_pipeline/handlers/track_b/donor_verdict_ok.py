@@ -101,7 +101,7 @@ async def enter_donor_verdict_picker(
     if card is not None:
         title = (
             f"{build_flow_screen_text(card=card, track_context='doctor_2nd')}"
-            f"\n\n{FlowPrompts.date_picker_doctor_2nd()}"
+            f"\n\n{FlowPrompts.date_picker()}"
         )
     else:
         title = DonorVerdictOkTemplates.picker_title()

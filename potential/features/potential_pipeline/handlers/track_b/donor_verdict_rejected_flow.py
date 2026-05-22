@@ -27,7 +27,7 @@ from libs.flows.text_input_llm import (
 )
 from libs.i18n import _lang_var
 from libs.telegram.calendar import CalendarCallback
-from libs.templates.flows import FlowPrompts, flow_prompt_doctor_rejected
+from libs.templates.flows import FlowPrompts, flow_prompt_text_input
 from potential.features.potential_pipeline.callbacks import (
     TrackBSub,
     TrackBSubAction,
@@ -65,7 +65,7 @@ def create_donor_verdict_rejected_flow_router() -> Router:
         entry_filter=TrackBSub.filter(
             F.action == TrackBSubAction.DONOR_REJECTED,
         ),
-        prompt_text=flow_prompt_doctor_rejected,
+        prompt_text=flow_prompt_text_input,
         btn_cancel_label=FlowPrompts.flow_cancel_label(),
         screen_builder=make_flow_screen_builder(track_context="doctor_2nd"),
     )
@@ -133,7 +133,6 @@ def create_donor_verdict_rejected_flow_router() -> Router:
             card_fetcher=card_fetcher,
             lang=_lang_var.get(),
             track_context="doctor_2nd",
-            date_prompt=FlowPrompts.date_picker_doctor_rejected(),
         )
         logger.info(
             "donor_verdict_rejected_stage1_to_calendar",

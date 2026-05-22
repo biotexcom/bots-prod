@@ -25,7 +25,7 @@ from libs.flows.text_input_llm import (
 )
 from libs.i18n import _lang_var
 from libs.telegram.calendar import CalendarCallback
-from libs.templates.flows import FlowPrompts, flow_prompt_other
+from libs.templates.flows import FlowPrompts, flow_prompt_text_input
 from potential.features.potential_pipeline.callbacks import (
     TrackCSub,
     TrackCSubAction,
@@ -57,7 +57,7 @@ def create_other_reschedule_router() -> Router:
     config = TextInputLLMConfig(
         states=OtherRescheduleSG,
         entry_filter=TrackCSub.filter(F.action == TrackCSubAction.OTHER_RESCHEDULE),
-        prompt_text=flow_prompt_other,
+        prompt_text=flow_prompt_text_input,
         btn_cancel_label=FlowPrompts.flow_cancel_label(),
         screen_builder=make_flow_screen_builder(track_context="other"),
     )
@@ -106,7 +106,6 @@ def create_other_reschedule_router() -> Router:
             track_context="other",
             full_ru_override=ctx.full_ru,
             full_uz_override=ctx.full_uz,
-            date_prompt=FlowPrompts.date_picker_other(),
         )
 
     @parent.callback_query(

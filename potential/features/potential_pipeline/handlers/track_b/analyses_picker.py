@@ -124,7 +124,7 @@ async def enter_analyses_picker(
             track_context="analyses",
             program_type=program_type,
         )
-        title = f"{header}\n\n{FlowPrompts.date_picker_analyses()}"
+        title = f"{header}\n\n{FlowPrompts.date_picker()}"
     else:
         title = (
             SubAnalysesWaitingTemplates.picker_title_retake()

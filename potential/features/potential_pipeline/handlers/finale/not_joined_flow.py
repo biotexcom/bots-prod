@@ -22,7 +22,7 @@ from libs.flows.text_input_llm import (
     create_text_input_llm_router,
     normalize_text_input,
 )
-from libs.templates.flows import FlowPrompts, flow_prompt_flight
+from libs.templates.flows import FlowPrompts, flow_prompt_text_input
 from potential.errors import FinalePreconditionsNotMet, FinaleWriteError
 from potential.features.potential_pipeline.callbacks import (
     FinalSub,
@@ -61,7 +61,7 @@ def create_finale_not_joined_router() -> Router:
     config = TextInputLLMConfig(
         states=FinaleNotJoinedSG,
         entry_filter=FinalSub.filter(F.action == FinalSubAction.NOT_JOINED),
-        prompt_text=flow_prompt_flight,
+        prompt_text=flow_prompt_text_input,
         btn_cancel_label=FlowPrompts.flow_cancel_label(),
         screen_builder=make_flow_screen_builder(),
     )

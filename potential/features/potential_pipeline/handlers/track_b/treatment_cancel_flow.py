@@ -22,7 +22,7 @@ from libs.flows.text_input_llm import (
     create_text_input_llm_router,
     normalize_text_input,
 )
-from libs.templates.flows import FlowPrompts, flow_prompt_treatment
+from libs.templates.flows import FlowPrompts, flow_prompt_text_input
 from potential.features.potential_pipeline.callbacks import (
     TrackBSub,
     TrackBSubAction,
@@ -56,7 +56,7 @@ def create_treatment_cancel_flow_router() -> Router:
     config = TextInputLLMConfig(
         states=TreatmentCancelSG,
         entry_filter=TrackBSub.filter(F.action == TrackBSubAction.TREATMENT_CANCEL),
-        prompt_text=flow_prompt_treatment,
+        prompt_text=flow_prompt_text_input,
         btn_cancel_label=FlowPrompts.flow_cancel_label(),
         screen_builder=make_flow_screen_builder(track_context="treatment"),
     )

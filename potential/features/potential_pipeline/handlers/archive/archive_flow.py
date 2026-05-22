@@ -55,7 +55,7 @@ from libs.flows.text_input_llm import (
 from libs.i18n import _lang_var
 from libs.telegram.colored_button import styled_button
 from libs.telegram.edit_message import edit_message
-from libs.templates.flows import FlowPrompts, flow_prompt_archive
+from libs.templates.flows import FlowPrompts, flow_prompt_text_input
 from potential.errors import ArchiveWriteError
 from potential.features.potential_pipeline.handlers.archive.auto_criteria import (
     is_age_out_of_range,
@@ -504,7 +504,7 @@ def create_archive_flow_router() -> Router:
     text_config = TextInputLLMConfig(
         states=ArchiveFlowSG,
         entry_filter=_NeverEntry(),
-        prompt_text=flow_prompt_archive,
+        prompt_text=flow_prompt_text_input,
         btn_cancel_label=FlowPrompts.flow_cancel_label(),
     )
     parent = Router(name="archive_flow")

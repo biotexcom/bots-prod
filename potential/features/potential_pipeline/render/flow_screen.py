@@ -126,7 +126,6 @@ async def show_stage2_calendar(
     track_context: str | None = None,
     full_ru_override: str = "",
     full_uz_override: str = "",
-    date_prompt: str | None = None,
 ) -> None:
     from libs.flows.date_picker import build_calendar
 
@@ -151,7 +150,7 @@ async def show_stage2_calendar(
         full_ru_override=full_ru_override,
         full_uz_override=full_uz_override,
     )
-    text = f"{header_block}\n\n{date_prompt or FlowPrompts.date_picker()}"
+    text = f"{header_block}\n\n{FlowPrompts.date_picker()}"
     await edit_message(
         bot,
         chat_id=ctx.telegram_id,

@@ -95,7 +95,7 @@ async def enter_period_picker(
             telegram_id=callback.from_user.id,
         )
         header_block = build_flow_screen_text(card=card, track_context="period")
-        text = f"{header_block}\n\n{FlowPrompts.date_picker_period()}"
+        text = f"{header_block}\n\n{FlowPrompts.date_picker()}"
     else:
         text = PeriodWaitingTemplates.picker_title()
     await state.set_state(PeriodWaitingPickerSG.waiting_date)

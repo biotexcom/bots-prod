@@ -164,7 +164,7 @@ async def enter_fly_ok_picker(
     header_block = build_flow_screen_text(
         card=card,
     )
-    text = f"{header_block}\n\n{FlowPrompts.date_picker_flight()}"
+    text = f"{header_block}\n\n{FlowPrompts.date_picker()}"
     await edit_message(
         cb.bot,
         chat_id=telegram_id,

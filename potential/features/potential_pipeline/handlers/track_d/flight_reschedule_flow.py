@@ -21,7 +21,7 @@ from libs.flows.text_input_llm import (
 )
 from libs.i18n import _lang_var
 from libs.telegram.calendar import CalendarCallback
-from libs.templates.flows import FlowPrompts, flow_prompt_flight
+from libs.templates.flows import FlowPrompts, flow_prompt_text_input
 from potential.features.potential_pipeline.callbacks import (
     TrackDSub,
     TrackDSubAction,
@@ -51,7 +51,7 @@ def create_flight_reschedule_router() -> Router:
     config = TextInputLLMConfig(
         states=FlightRescheduleSG,
         entry_filter=TrackDSub.filter(F.action == TrackDSubAction.FLY_RESC),
-        prompt_text=flow_prompt_flight,
+        prompt_text=flow_prompt_text_input,
         btn_cancel_label=FlowPrompts.flow_cancel_label(),
         screen_builder=make_flow_screen_builder(),
     )
@@ -101,7 +101,6 @@ def create_flight_reschedule_router() -> Router:
             cancel_label=FlowPrompts.calendar_cancel_label(),
             card_fetcher=card_fetcher,
             lang=_lang_var.get(),
-            date_prompt=FlowPrompts.date_picker_flight(),
         )
 
     @parent.callback_query(
