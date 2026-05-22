@@ -131,13 +131,6 @@ class AnalysisTrackState:
     treatment_end_date: date | None = None
     treatment_event_id: int | None = None
     treatment_extension_count: int = 0
-    # S13: latest treatment event's `short_*` (≤20 char) for the «»-quoted
-    # token in the active-treatment line. Distinct from
-    # treatment_description_* which concatenates extensions with "\n+ " and
-    # would render unreadable inside «».
-    short_ru: str = ""
-    short_uz: str = ""
-
     # CLOSED_* fields (success or negative):
     closed_at: date | None = None
     closed_reason_code: str | None = None
@@ -151,8 +144,6 @@ class AnalysisTrackState:
     # S15a: donor-verdict fields (sur+donor program only).
     analysis_result_event_id: int | None = None
     donor_verdict_at: date | None = None
-    donor_short_ru: str = ""
-    donor_short_uz: str = ""
     donor_full_ru: str = ""
     donor_full_uz: str = ""
 
@@ -190,13 +181,9 @@ class OtherTrackState:
 class DifTrackState:
     dif_phase: DifPhase | None = None
     dif_date: date | None = None
-    dif_short_ru: str = ""
-    dif_short_uz: str = ""
     dif_full_ru: str = ""
     dif_full_uz: str = ""
     flight_phase: FlightPhase | None = None
     flight_date: date | None = None
-    flight_short_ru: str = ""
-    flight_short_uz: str = ""
     flight_full_ru: str = ""
     flight_full_uz: str = ""

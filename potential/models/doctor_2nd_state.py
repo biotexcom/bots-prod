@@ -16,7 +16,5 @@ class Doctor2ndState:
     closed_at: date | None = None
     verdict: str | None = None  # "ok" | "rejected"
     donor_verdict_at: date | None = None
-    donor_short_ru: str = ""
-    donor_short_uz: str = ""
     donor_full_ru: str = ""
     donor_full_uz: str = ""

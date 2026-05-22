@@ -12,8 +12,6 @@ class TreatmentState:
     kind: TrackBStageKind = TrackBStageKind.EMPTY
     treatment_end_date: date | None = None
     extension_count: int = 0
-    short_ru: str = ""
-    short_uz: str = ""
     full_ru: str = ""
     full_uz: str = ""
     closed_at: date | None = None
