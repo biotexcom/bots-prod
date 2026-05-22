@@ -44,8 +44,8 @@ from potential.features.potential_pipeline.render.flow_screen import (
 from potential.features.potential_pipeline.render.main_card import (
     fire_and_forget_card_render,
 )
-from potential.features.potential_pipeline.render.sub_track_b_menu import (
-    fire_and_forget_sub_track_b_menu_render,
+from potential.features.potential_pipeline.handlers.track_b.program_choice import (
+    enter_program_choice,
 )
 from potential.features.potential_pipeline.templates.analysis_templates import (
     SubAnalysesWaitingTemplates,
@@ -227,19 +227,21 @@ def create_analyses_picker_router() -> Router:
         cb: CallbackQuery,
         state: FSMContext,
         card_fetcher: FromDishka[CardFetcher],
-        bot: FromDishka[Bot],
+        settings: FromDishka[Settings],
     ) -> None:
-        telegram_id, entity_id, entry_msg_id = await build_date_context(cb, state)
+        telegram_id, entity_id, _msg_id = await build_date_context(cb, state)
         await state.set_state(None)
         card = await card_fetcher.fetch_card(
             contact_id=entity_id,
             telegram_id=telegram_id,
         )
-        fire_and_forget_sub_track_b_menu_render(
-            bot,
-            telegram_id,
-            card=card,
-            msg_id=entry_msg_id,
+        await enter_program_choice(
+            cb,
+            state,
+            entity_id,
+            card_fetcher=card_fetcher,
+            program_type=card.contact.program_type,
+            settings=settings,
         )
 
     return parent
