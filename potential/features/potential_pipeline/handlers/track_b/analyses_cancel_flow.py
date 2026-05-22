@@ -26,7 +26,7 @@ from libs.flows.text_input_llm import (
 )
 from libs.i18n import _lang_var
 from libs.telegram.calendar import CalendarCallback
-from libs.templates.flows import FlowPrompts, flow_prompt_text_input
+from libs.templates.flows import FlowPrompts, flow_prompt_analyses
 from potential.features.potential_pipeline.callbacks import (
     TrackBSub,
     TrackBSubAction,
@@ -62,7 +62,7 @@ def create_analyses_cancel_flow_router() -> Router:
     config = TextInputLLMConfig(
         states=AnalysesCancelSG,
         entry_filter=TrackBSub.filter(F.action == TrackBSubAction.WAITING_NO_SHOW),
-        prompt_text=flow_prompt_text_input,
+        prompt_text=flow_prompt_analyses,
         btn_cancel_label=FlowPrompts.flow_cancel_label(),
         screen_builder=make_flow_screen_builder(track_context="analyses"),
     )
@@ -130,6 +130,7 @@ def create_analyses_cancel_flow_router() -> Router:
             card_fetcher=card_fetcher,
             lang=_lang_var.get(),
             track_context="analyses",
+            date_prompt=FlowPrompts.date_picker_analyses(),
         )
         logger.info(
             "analyses_cancel_stage1_to_calendar",

@@ -33,7 +33,7 @@ from libs.flows.text_input_llm import (
 )
 from libs.i18n import _lang_var
 from libs.telegram.calendar import CalendarCallback
-from libs.templates.flows import FlowPrompts, flow_prompt_text_input
+from libs.templates.flows import FlowPrompts, flow_prompt_treatment
 from potential.features.potential_pipeline.callbacks import (
     TrackBSub,
     TrackBSubAction,
@@ -81,12 +81,14 @@ async def _treatment_dynamic_prompt(
             telegram_id=telegram_id,
             contact_id=entity_id,
         )
-        return await flow_prompt_text_input(
-            telegram_id, entity_id, _lang_var.get(),
+        return await flow_prompt_treatment(
+            telegram_id,
+            entity_id,
+            _lang_var.get(),
         )
     if card.treatment.kind == TrackBStageKind.ACTIVE:
         return SubDoctor1stTemplates.prompt_treatment_supplement()
-    return await flow_prompt_text_input(telegram_id, entity_id, _lang_var.get())
+    return await flow_prompt_treatment(telegram_id, entity_id, _lang_var.get())
 
 
 class VerdictTreatmentSG(StatesGroup):
@@ -98,7 +100,7 @@ def create_verdict_treatment_flow_router() -> Router:
     config = TextInputLLMConfig(
         states=VerdictTreatmentSG,
         entry_filter=TrackBSub.filter(F.action == TrackBSubAction.VERDICT_TREATMENT),
-        prompt_text=flow_prompt_text_input,
+        prompt_text=flow_prompt_treatment,
         btn_cancel_label=FlowPrompts.flow_cancel_label(),
         screen_builder=make_flow_screen_builder(track_context="doctor_1st"),
         dynamic_prompt=_treatment_dynamic_prompt,
@@ -170,6 +172,7 @@ def create_verdict_treatment_flow_router() -> Router:
             track_context="doctor_1st",
             full_ru_override=ctx.full_ru,
             full_uz_override=ctx.full_uz,
+            date_prompt=FlowPrompts.date_picker_treatment(),
         )
 
     # ===== Stage 1: CANCEL on text-input → restore sub-result =====

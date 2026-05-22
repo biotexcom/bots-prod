@@ -93,7 +93,7 @@ def create_coke_finish_picker_router() -> Router:
             bot,
             chat_id=telegram_id,
             message_id=cb.message.message_id,
-            text=f"{header}\n\n{FlowPrompts.date_picker()}",
+            text=f"{header}\n\n{FlowPrompts.date_picker_coke()}",
             reply_markup=kb,
         )
         logger.info(

@@ -85,7 +85,7 @@ async def enter_doctor_2nd_picker(
     )
     await state.set_state(Doctor2ndEntryPickerSG.waiting_date)
     header = build_flow_screen_text(card=card, track_context="doctor_2nd")
-    text = f"{header}\n\n{FlowPrompts.date_picker()}"
+    text = f"{header}\n\n{FlowPrompts.date_picker_doctor_2nd()}"
     await edit_message(
         callback.bot,
         chat_id=callback.from_user.id,
@@ -102,7 +102,7 @@ async def enter_doctor_2nd_picker(
 
 async def _title_text(telegram_id: int, entity_id: int, lang: str) -> str:
     _ = telegram_id, entity_id, lang
-    return FlowPrompts.date_picker()
+    return FlowPrompts.date_picker_doctor_2nd()
 
 
 def create_doctor_2nd_entry_picker_router() -> Router:

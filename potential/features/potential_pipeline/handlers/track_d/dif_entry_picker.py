@@ -61,7 +61,7 @@ async def enter_dif_entry_picker(
         telegram_id=telegram_id,
     )
     header_block = build_flow_screen_text(card=card, track_context="dif")
-    text = f"{header_block}\n\n{FlowPrompts.date_picker()}"
+    text = f"{header_block}\n\n{FlowPrompts.date_picker_dif()}"
     await edit_message(
         cb.bot,
         chat_id=telegram_id,

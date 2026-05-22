@@ -28,7 +28,7 @@ from libs.flows.text_input_llm import (
 from libs.i18n import _lang_var
 from libs.telegram.colored_button import styled_button
 from libs.telegram.edit_message import edit_message
-from libs.templates.flows import FlowPrompts, flow_prompt_text_input
+from libs.templates.flows import FlowPrompts, flow_prompt_coke
 from potential.features.potential_pipeline.callbacks import (
     PeriodSub,
     PeriodSubAction,
@@ -62,7 +62,7 @@ def create_coke_extend_router() -> Router:
     config = TextInputLLMConfig(
         states=CokeExtendSG,
         entry_filter=PeriodSub.filter(F.action == PeriodSubAction.COKE_EXTEND),
-        prompt_text=flow_prompt_text_input,
+        prompt_text=flow_prompt_coke,
         btn_cancel_label=FlowPrompts.flow_cancel_label(),
         screen_builder=make_flow_screen_builder(track_context="coke"),
     )
@@ -97,7 +97,7 @@ def create_coke_extend_router() -> Router:
             )
             return
         lang = _lang_var.get()
-        prompt = await flow_prompt_text_input(telegram_id, contact_id, lang)
+        prompt = await flow_prompt_coke(telegram_id, contact_id, lang)
         header = build_flow_screen_text(card=card, track_context="coke")
         text = f"{header}\n\n{prompt}" if header else prompt
         await state.update_data(

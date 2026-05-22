@@ -324,3 +324,19 @@ Trainee **подтверждает** результат перед сохран�
      - Arrows: 🔵 blue (`primary`)
      - Other weekday headers, empty cells: no color (ignore callback)
    - Bilingual month/weekday names via hardcoded dicts, resolved by `lang` parameter. No system locale dependency.
+11. **Emoji context indicators on flow prompts (S43)** — every text-input (`«Введите текст…»`) and date-picker (`«Выбери дату»`) prompt shows a track-specific emoji so the manager always knows which track context the flow screen belongs to. Emojis are static — no conditions, no DB queries.
+   | Track | Emoji | Example LLM prompt | Example date prompt |
+   |---|---|---|---|
+   | Analyses | 🧪 | «🧪 Введите текст…» | «🧪 Выбери дату» |
+   | Doctor 1st | 🥼 | — | «🥼 Выбери дату» |
+   | Doctor 2nd | 🥼🥼 | — | «🥼🥼 Выбери дату» |
+   | Doctor rejected | 🔴 🥼 | «🔴 🥼 Введите текст…» | «🔴 🥼 Выбери дату» |
+   | Treatment | 🤒 | «🤒 Введите текст…» | «🤒 Выбери дату» |
+   | Period | 🌙 | «🌙 Введите текст…» | «🌙 Выбери дату» |
+   | Coke | 💊 | «💊 Введите текст…» | «💊 Выбери дату» |
+   | Other | 📋 | «📋 Введите текст…» | «📋 Выбери дату» |
+   | DIF | 💉 | «💉 Введите текст…» | «💉 Выбери дату» |
+   | Flight / Finale | ✈️ | «✈️ Введите текст…» | «✈️ Выбери дату» |
+   | Archive | 📦 | «📦 Введите текст…» | — |
+   | Return to queue | ↩️ | «↩️ Введите текст…» | — |
+   - Special case: treatment prolong shows «🤒 ⛔ Лечение будет перезаписано» — the ⛔ warning is preserved, 🤒 track emoji prepended.

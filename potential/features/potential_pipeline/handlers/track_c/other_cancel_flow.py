@@ -23,7 +23,7 @@ from libs.flows.text_input_llm import (
 )
 from libs.i18n import _lang_var
 from libs.telegram.calendar import CalendarCallback
-from libs.templates.flows import FlowPrompts, flow_prompt_text_input
+from libs.templates.flows import FlowPrompts, flow_prompt_other
 from potential.features.potential_pipeline.callbacks import (
     TrackCSub,
     TrackCSubAction,
@@ -53,7 +53,7 @@ def create_other_cancel_flow_router() -> Router:
     config = TextInputLLMConfig(
         states=OtherCancelSG,
         entry_filter=TrackCSub.filter(F.action == TrackCSubAction.OTHER_CANCEL),
-        prompt_text=flow_prompt_text_input,
+        prompt_text=flow_prompt_other,
         btn_cancel_label=FlowPrompts.flow_cancel_label(),
         screen_builder=make_flow_screen_builder(track_context="other"),
     )
@@ -111,6 +111,7 @@ def create_other_cancel_flow_router() -> Router:
             track_context="other",
             full_ru_override=ctx.full_ru,
             full_uz_override=ctx.full_uz,
+            date_prompt=FlowPrompts.date_picker_other(),
         )
 
     @parent.callback_query(
@@ -186,9 +187,7 @@ def create_other_cancel_flow_router() -> Router:
             await state.clear()
             return
         await state.clear()
-        narrowed_lang: Literal["ru", "uz"] = (
-            "uz" if _lang_var.get() == "uz" else "ru"
-        )
+        narrowed_lang: Literal["ru", "uz"] = "uz" if _lang_var.get() == "uz" else "ru"
         await canceller.cancel_other(
             contact_id=entity_id,
             telegram_id=telegram_id,

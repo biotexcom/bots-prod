@@ -24,7 +24,7 @@ from libs.flows.text_input_llm import (
 from libs.i18n import _lang_var
 from libs.telegram.colored_button import styled_button
 from libs.telegram.edit_message import edit_message
-from libs.templates.flows import FlowPrompts, flow_prompt_text_input
+from libs.templates.flows import FlowPrompts, flow_prompt_other
 from potential.features.potential_pipeline.handlers.track_c.states import (
     OtherFlowSG,
 )
@@ -113,7 +113,7 @@ def create_other_text_flow_router() -> Router:
     config = TextInputLLMConfig(
         states=OtherFlowSG,
         entry_filter=_NeverEntry(),
-        prompt_text=flow_prompt_text_input,
+        prompt_text=flow_prompt_other,
         btn_cancel_label=FlowPrompts.flow_cancel_label(),
         llm_method="short",
         screen_builder=make_flow_screen_builder(),
@@ -167,6 +167,7 @@ def create_other_text_flow_router() -> Router:
             cancel_label=FlowPrompts.calendar_cancel_label(),
             card_fetcher=card_fetcher,
             lang=_lang_var.get(),
+            date_prompt=FlowPrompts.date_picker_other(),
         )
 
     @parent.callback_query(

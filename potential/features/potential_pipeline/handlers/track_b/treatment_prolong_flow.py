@@ -54,8 +54,8 @@ logger = structlog.get_logger(__name__)
 
 async def _prolong_prompt(_tid: int, _eid: int, _lang: str) -> str:
     return _t(
-        ru="<b>«⛔ Лечение будет перезаписано»</b>",
-        uz="<b>«⛔ Davolash qayta yoziladi»</b>",
+        ru="<b>«🤒 ⛔ Лечение будет перезаписано»</b>",
+        uz="<b>«🤒 ⛔ Davolash qayta yoziladi»</b>",
     )
 
 
@@ -118,6 +118,7 @@ def create_treatment_prolong_flow_router() -> Router:
             cancel_label=FlowPrompts.calendar_cancel_label(),
             card_fetcher=card_fetcher,
             lang=_lang_var.get(),
+            date_prompt=FlowPrompts.date_picker_treatment(),
         )
 
     @parent.callback_query(

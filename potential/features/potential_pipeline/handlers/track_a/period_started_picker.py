@@ -101,7 +101,7 @@ def create_period_started_picker_router() -> Router:
             bot,
             chat_id=telegram_id,
             message_id=cb.message.message_id,
-            text=f"{header}\n\n{FlowPrompts.date_picker()}",
+            text=f"{header}\n\n{FlowPrompts.date_picker_period()}",
             reply_markup=kb,
         )
         logger.info(

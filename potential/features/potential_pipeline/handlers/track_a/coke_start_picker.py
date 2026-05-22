@@ -92,7 +92,7 @@ async def enter_coke_picker(
             telegram_id=callback.from_user.id,
         )
         header_block = build_flow_screen_text(card=card, track_context="coke")
-        text = f"{header_block}\n\n{FlowPrompts.date_picker()}"
+        text = f"{header_block}\n\n{FlowPrompts.date_picker_coke()}"
     else:
         text = CokeActiveTemplates.picker_title()
     await state.set_state(CokeStartPickerSG.waiting_date)

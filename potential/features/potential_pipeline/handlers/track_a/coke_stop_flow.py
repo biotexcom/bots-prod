@@ -25,7 +25,7 @@ from libs.flows.text_input_llm import (
 )
 from libs.i18n import _lang_var
 from libs.telegram.calendar import CalendarCallback
-from libs.templates.flows import FlowPrompts, flow_prompt_text_input
+from libs.templates.flows import FlowPrompts, flow_prompt_coke
 from potential.features.potential_pipeline.callbacks import (
     PeriodSub,
     PeriodSubAction,
@@ -57,7 +57,7 @@ def create_coke_stop_router() -> Router:
     config = TextInputLLMConfig(
         states=CokeStopSG,
         entry_filter=PeriodSub.filter(F.action == PeriodSubAction.COKE_STOP),
-        prompt_text=flow_prompt_text_input,
+        prompt_text=flow_prompt_coke,
         btn_cancel_label=FlowPrompts.flow_cancel_label(),
         screen_builder=make_flow_screen_builder(track_context="coke"),
     )
@@ -106,6 +106,7 @@ def create_coke_stop_router() -> Router:
             track_context="coke",
             full_ru_override=ctx.full_ru,
             full_uz_override=ctx.full_uz,
+            date_prompt=FlowPrompts.date_picker_coke(),
         )
 
     @parent.callback_query(

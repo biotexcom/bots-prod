@@ -23,7 +23,7 @@ from libs.flows.text_input_llm import (
 )
 from libs.i18n import _lang_var
 from libs.telegram.calendar import CalendarCallback
-from libs.templates.flows import FlowPrompts, flow_prompt_text_input
+from libs.templates.flows import FlowPrompts, flow_prompt_flight
 from potential.features.potential_pipeline.callbacks import (
     TrackDSub,
     TrackDSubAction,
@@ -51,7 +51,7 @@ def create_not_flown_router() -> Router:
     config = TextInputLLMConfig(
         states=NotFlownSG,
         entry_filter=TrackDSub.filter(F.action == TrackDSubAction.FLY_SKIP),
-        prompt_text=flow_prompt_text_input,
+        prompt_text=flow_prompt_flight,
         btn_cancel_label=FlowPrompts.flow_cancel_label(),
         screen_builder=make_flow_screen_builder(track_context="flight"),
     )
@@ -99,6 +99,7 @@ def create_not_flown_router() -> Router:
             track_context="flight",
             full_ru_override=ctx.full_ru,
             full_uz_override=ctx.full_uz,
+            date_prompt=FlowPrompts.date_picker_flight(),
         )
 
     @parent.callback_query(

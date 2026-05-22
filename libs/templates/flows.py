@@ -38,6 +38,46 @@ class FlowPrompts:
         )
 
     @staticmethod
+    def date_picker_analyses() -> str:
+        return _t(ru="<b>«🧪 Выбери дату»</b>", uz="<b>«🧪 Sanani tanlang»</b>")
+
+    @staticmethod
+    def date_picker_doctor() -> str:
+        return _t(ru="<b>«🥼 Выбери дату»</b>", uz="<b>«🥼 Sanani tanlang»</b>")
+
+    @staticmethod
+    def date_picker_doctor_2nd() -> str:
+        return _t(ru="<b>«🥼🥼 Выбери дату»</b>", uz="<b>«🥼🥼 Sanani tanlang»</b>")
+
+    @staticmethod
+    def date_picker_doctor_rejected() -> str:
+        return _t(ru="<b>«🔴 🥼 Выбери дату»</b>", uz="<b>«🔴 🥼 Sanani tanlang»</b>")
+
+    @staticmethod
+    def date_picker_treatment() -> str:
+        return _t(ru="<b>«🤒 Выбери дату»</b>", uz="<b>«🤒 Sanani tanlang»</b>")
+
+    @staticmethod
+    def date_picker_period() -> str:
+        return _t(ru="<b>«🌙 Выбери дату»</b>", uz="<b>«🌙 Sanani tanlang»</b>")
+
+    @staticmethod
+    def date_picker_coke() -> str:
+        return _t(ru="<b>«💊 Выбери дату»</b>", uz="<b>«💊 Sanani tanlang»</b>")
+
+    @staticmethod
+    def date_picker_other() -> str:
+        return _t(ru="<b>«📋 Выбери дату»</b>", uz="<b>«📋 Sanani tanlang»</b>")
+
+    @staticmethod
+    def date_picker_dif() -> str:
+        return _t(ru="<b>«💉 Выбери дату»</b>", uz="<b>«💉 Sanani tanlang»</b>")
+
+    @staticmethod
+    def date_picker_flight() -> str:
+        return _t(ru="<b>«✈️ Выбери дату»</b>", uz="<b>«✈️ Sanani tanlang»</b>")
+
+    @staticmethod
     def flow_cancel_label() -> str:
         return _t(
             ru="◀ Отмена",
@@ -71,4 +111,127 @@ async def flow_prompt_text_input(
     return FlowPrompts.text_input()
 
 
-__all__ = ["FlowPrompts", "flow_prompt_text_input"]
+async def flow_prompt_analyses(
+    _telegram_id: int,
+    _entity_id: int,
+    _lang: str,
+) -> str:
+    return _t(
+        ru="<b>«🧪 Введите текст…»</b>",
+        uz="<b>«🧪 Matn kiriting…»</b>",
+    )
+
+
+async def flow_prompt_doctor_rejected(
+    _telegram_id: int,
+    _entity_id: int,
+    _lang: str,
+) -> str:
+    return _t(
+        ru="<b>«🔴 🥼 Введите текст…»</b>",
+        uz="<b>«🔴 🥼 Matn kiriting…»</b>",
+    )
+
+
+async def flow_prompt_treatment(
+    _telegram_id: int,
+    _entity_id: int,
+    _lang: str,
+) -> str:
+    return _t(
+        ru="<b>«🤒 Введите текст…»</b>",
+        uz="<b>«🤒 Matn kiriting…»</b>",
+    )
+
+
+async def flow_prompt_period(
+    _telegram_id: int,
+    _entity_id: int,
+    _lang: str,
+) -> str:
+    return _t(
+        ru="<b>«🌙 Введите текст…»</b>",
+        uz="<b>«🌙 Matn kiriting…»</b>",
+    )
+
+
+async def flow_prompt_coke(
+    _telegram_id: int,
+    _entity_id: int,
+    _lang: str,
+) -> str:
+    return _t(
+        ru="<b>«💊 Введите текст…»</b>",
+        uz="<b>«💊 Matn kiriting…»</b>",
+    )
+
+
+async def flow_prompt_other(
+    _telegram_id: int,
+    _entity_id: int,
+    _lang: str,
+) -> str:
+    return _t(
+        ru="<b>«📋 Введите текст…»</b>",
+        uz="<b>«📋 Matn kiriting…»</b>",
+    )
+
+
+async def flow_prompt_dif(
+    _telegram_id: int,
+    _entity_id: int,
+    _lang: str,
+) -> str:
+    return _t(
+        ru="<b>«💉 Введите текст…»</b>",
+        uz="<b>«💉 Matn kiriting…»</b>",
+    )
+
+
+async def flow_prompt_flight(
+    _telegram_id: int,
+    _entity_id: int,
+    _lang: str,
+) -> str:
+    return _t(
+        ru="<b>«✈️ Введите текст…»</b>",
+        uz="<b>«✈️ Matn kiriting…»</b>",
+    )
+
+
+async def flow_prompt_archive(
+    _telegram_id: int,
+    _entity_id: int,
+    _lang: str,
+) -> str:
+    return _t(
+        ru="<b>«📦 Введите текст…»</b>",
+        uz="<b>«📦 Matn kiriting…»</b>",
+    )
+
+
+async def flow_prompt_return_queue(
+    _telegram_id: int,
+    _entity_id: int,
+    _lang: str,
+) -> str:
+    return _t(
+        ru="<b>«↩️ Введите текст…»</b>",
+        uz="<b>«↩️ Matn kiriting…»</b>",
+    )
+
+
+__all__ = [
+    "FlowPrompts",
+    "flow_prompt_analyses",
+    "flow_prompt_archive",
+    "flow_prompt_coke",
+    "flow_prompt_dif",
+    "flow_prompt_doctor_rejected",
+    "flow_prompt_flight",
+    "flow_prompt_other",
+    "flow_prompt_period",
+    "flow_prompt_return_queue",
+    "flow_prompt_text_input",
+    "flow_prompt_treatment",
+]
