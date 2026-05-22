@@ -160,6 +160,20 @@ class TestIsAnyTrackActive:
         )
         assert is_any_track_active(card) is True
 
+    def test_per_stage_treatment_active(self) -> None:
+        """S44: per-stage treatment.kind=ACTIVE → active."""
+        card = _card(
+            treatment=TreatmentState(kind=TrackBStageKind.ACTIVE),
+        )
+        assert is_any_track_active(card) is True
+
+    def test_per_stage_doctor_2nd_active(self) -> None:
+        """S44: per-stage doctor_2nd.kind=ACTIVE → active."""
+        card = _card(
+            doctor_2nd=Doctor2ndState(kind=TrackBStageKind.ACTIVE),
+        )
+        assert is_any_track_active(card) is True
+
 
 class TestArchiveCallbackButtonColor:
     def test_all_empty_buttons_default(self) -> None:
