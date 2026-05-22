@@ -275,18 +275,14 @@ async def _show_confirmation(
     telegram_id: int,
     entry_msg_id: int,
     reason_code: str,
-    short_ru: str,
-    short_uz: str,
     full_ru: str,
     full_uz: str,
     normalized_by_llm: bool,
 ) -> None:
     await state.update_data(
         confirm_reason_code=reason_code,
-        confirm_short_ru=short_ru,
-        confirm_short_uz=short_uz,
-        confirm_full_ru=full_ru or short_ru,
-        confirm_full_uz=full_uz or short_uz,
+        confirm_full_ru=full_ru,
+        confirm_full_uz=full_uz,
         confirm_normalized_by_llm=normalized_by_llm,
     )
     await state.set_state(CallbackFlowSG.confirming)
@@ -297,9 +293,7 @@ async def _show_confirmation(
     )
     header = _build_header(card)
     display_lang = _lang_var.get()
-    reason_display = (
-        (full_uz or short_uz) if display_lang == "uz" else (full_ru or short_ru)
-    )
+    reason_display = full_uz if display_lang == "uz" else full_ru
     prompt = CallbackFlowTemplates.confirmation_prompt()
     escaped = _html.escape(reason_display)
     parts = [header]
@@ -429,8 +423,8 @@ def create_callback_flow_router() -> Router:
             callback_answer.text = popup
             return
 
-        short_ru = data.get("neg_reason_ru", "")
-        short_uz = data.get("neg_reason_uz", "")
+        full_ru = str(data.get("neg_reason_ru", ""))
+        full_uz = str(data.get("neg_reason_uz", ""))
         await _show_confirmation(
             state,
             bot,
@@ -439,10 +433,8 @@ def create_callback_flow_router() -> Router:
             telegram_id=cb.from_user.id,
             entry_msg_id=int(data["entry_msg_id"]),
             reason_code="negative_event",
-            short_ru=short_ru,
-            short_uz=short_uz,
-            full_ru=short_ru,
-            full_uz=short_uz,
+            full_ru=full_ru,
+            full_uz=full_uz,
             normalized_by_llm=False,
         )
 
@@ -483,8 +475,6 @@ def create_callback_flow_router() -> Router:
             telegram_id=ctx.telegram_id,
             entry_msg_id=ctx.entry_msg_id,
             reason_code="manager_custom",
-            short_ru=ctx.short_ru,
-            short_uz=ctx.short_uz,
             full_ru=ctx.full_ru,
             full_uz=ctx.full_uz,
             normalized_by_llm=ctx.normalized_by_llm,
@@ -522,8 +512,6 @@ def create_callback_flow_router() -> Router:
             contact_id=int(data["contact_id"]),
             entry_msg_id=int(data["entry_msg_id"]),
             reason_code=str(data["confirm_reason_code"]),
-            short_ru=str(data["confirm_short_ru"]),
-            short_uz=str(data["confirm_short_uz"]),
             original_lang="uz" if data.get("source_lang") == "uz" else "ru",
             normalized_by_llm=bool(data.get("confirm_normalized_by_llm", False)),
             previous_event_id=None,
@@ -706,8 +694,6 @@ async def _return_and_render(
     contact_id: int,
     entry_msg_id: int,
     reason_code: str,
-    short_ru: str,
-    short_uz: str,
     original_lang: Literal["ru", "uz"],
     normalized_by_llm: bool,
     previous_event_id: int | None,
@@ -719,13 +705,11 @@ async def _return_and_render(
             contact_id=contact_id,
             telegram_id=telegram_id,
             reason_code=reason_code,
-            short_ru=short_ru,
-            short_uz=short_uz,
             original_lang=original_lang,
             normalized_by_llm=normalized_by_llm,
             previous_event_id=previous_event_id,
-            full_ru=full_ru or short_ru,
-            full_uz=full_uz or short_uz,
+            full_ru=full_ru,
+            full_uz=full_uz,
         )
     except CallbackAlreadyReturned:
         logger.info(

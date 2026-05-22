@@ -84,8 +84,8 @@ def create_dif_reschedule_router() -> Router:
             )
             return
         await state.update_data(
-            reason_short_ru=ctx.short_ru,
-            reason_short_uz=ctx.short_uz,
+            reason_full_ru=ctx.full_ru,
+            reason_full_uz=ctx.full_uz,
             reason_full_ru=ctx.full_ru,
             reason_full_uz=ctx.full_uz,
         )
@@ -164,8 +164,6 @@ def create_dif_reschedule_router() -> Router:
         contact_id = int(data.get("contact_id", 0))
         entry_msg_id = int(data.get("entry_msg_id", 0))
         telegram_id = cb.from_user.id
-        short_ru = str(data.get("reason_short_ru", ""))
-        short_uz = str(data.get("reason_short_uz", ""))
         full_ru = str(data.get("reason_full_ru", ""))
         full_uz = str(data.get("reason_full_uz", ""))
         await state.clear()
@@ -173,8 +171,6 @@ def create_dif_reschedule_router() -> Router:
             contact_id=contact_id,
             telegram_id=telegram_id,
             new_date=chosen.date(),
-            short_ru=short_ru,
-            short_uz=short_uz,
             full_ru=full_ru,
             full_uz=full_uz,
         )

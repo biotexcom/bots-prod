@@ -8,8 +8,7 @@ field the renderer or the next handler needs.
 Rules (other-flow.md):
 - Track C events:
     * ACTION_SCHEDULED with payload.kind == "other" -> opens an OTHER_ACTIVE
-      cycle. Reads short_ru / short_uz / full_ru / full_uz / end_date from
-      the canonical payload schema (S13 sub-scope F).
+      cycle. Reads full_ru / full_uz / end_date from the payload.
     * ACTION_EXTENDED referencing a Track C event -> bumps end_date +
       extension_count.
     * ACTION_COMPLETED with reason_code == "done" -> closes as CLOSED_SUCCESS.
@@ -89,9 +88,8 @@ def compute_track_c(
             chain_ids = {ev.id}
             extension_count = 0
             end_date = date.fromisoformat(str(p["end_date"]))
-            # S13 sub-scope F: payload writes only canonical short_*/full_*.
-            description_ru = str(p.get("short_ru", ""))
-            description_uz = str(p.get("short_uz", ""))
+            description_ru = str(p.get("full_ru", "") or p.get("short_ru", ""))
+            description_uz = str(p.get("full_uz", "") or p.get("short_uz", ""))
             full_ru = str(p.get("full_ru", ""))
             full_uz = str(p.get("full_uz", ""))
             state = OtherTrackState(
@@ -153,9 +151,8 @@ def compute_track_c(
         elif et == EventType.ACTION_CANCELLED:
             rc = p.get("reason_code")
             if rc == ReasonCode.OTHER_CANCELLED.value and other_event_id is not None:
-                # S13 sub-scope F: action_cancelled writes only short_*/full_*.
-                reason_ru = str(p.get("short_ru", ""))
-                reason_uz = str(p.get("short_uz", ""))
+                reason_ru = str(p.get("full_ru", "") or p.get("short_ru", ""))
+                reason_uz = str(p.get("full_uz", "") or p.get("short_uz", ""))
                 cancel_full_ru = str(p.get("full_ru", ""))
                 cancel_full_uz = str(p.get("full_uz", ""))
                 cancel_date_raw = p.get("cancel_date")

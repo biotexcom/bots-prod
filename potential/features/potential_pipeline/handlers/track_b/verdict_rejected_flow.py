@@ -113,8 +113,6 @@ def create_verdict_rejected_flow_router() -> Router:
             )
             return
         await state.update_data(
-            short_ru=ctx.short_ru,
-            short_uz=ctx.short_uz,
             full_ru=ctx.full_ru,
             full_uz=ctx.full_uz,
             doctor_event_id=prev,
@@ -210,10 +208,8 @@ def create_verdict_rejected_flow_router() -> Router:
             )
             await state.clear()
             return
-        short_ru = str(data.get("short_ru", ""))
-        short_uz = str(data.get("short_uz", ""))
-        full_ru = str(data.get("full_ru", short_ru))
-        full_uz = str(data.get("full_uz", short_uz))
+        full_ru = str(data.get("full_ru", ""))
+        full_uz = str(data.get("full_uz", ""))
         await state.clear()
         card = await card_fetcher.fetch_card(
             contact_id=entity_id,
@@ -223,8 +219,6 @@ def create_verdict_rejected_flow_router() -> Router:
             contact_id=entity_id,
             telegram_id=telegram_id,
             rejection_date=chosen.date(),
-            short_ru=short_ru,
-            short_uz=short_uz,
             full_ru=full_ru,
             full_uz=full_uz,
             doctor_event_id=doctor_event_id,

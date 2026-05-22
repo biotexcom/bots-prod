@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import html as _html
 from typing import Final
 
 from potential.features.potential_pipeline.render.weekday import format_day_month_short
@@ -35,9 +36,9 @@ def render_neg_event_line(ev: CandidateEvent, *, lang: str = "ru") -> str:
     if detail:
         header = f"{header} {detail}"
 
-    short_text = _resolve_short_text(ev, lang=lang)
-    if short_text:
-        return f"{header}\n  «{short_text}»"
+    full_text = _resolve_full_text(ev, lang=lang)
+    if full_text:
+        return f"{header}\n<blockquote expandable>{_html.escape(full_text)}</blockquote>"
     return header
 
 
@@ -70,18 +71,8 @@ def _resolve_detail(ev: CandidateEvent) -> str:
     return ""
 
 
-def _resolve_short_text(ev: CandidateEvent, *, lang: str) -> str:
+def _resolve_full_text(ev: CandidateEvent, *, lang: str) -> str:
     p = ev.payload
     if lang == "uz":
-        return (
-            str(p.get("short_uz", ""))
-            or str(p.get("short_ru", ""))
-            or str(p.get("full_uz", ""))
-            or str(p.get("full_ru", ""))
-        )
-    return (
-        str(p.get("short_ru", ""))
-        or str(p.get("short_uz", ""))
-        or str(p.get("full_ru", ""))
-        or str(p.get("full_uz", ""))
-    )
+        return str(p.get("full_uz", "")) or str(p.get("full_ru", ""))
+    return str(p.get("full_ru", "")) or str(p.get("full_uz", ""))

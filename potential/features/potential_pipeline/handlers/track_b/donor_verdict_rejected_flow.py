@@ -117,8 +117,6 @@ def create_donor_verdict_rejected_flow_router() -> Router:
             )
             return
         await state.update_data(
-            short_ru=ctx.short_ru,
-            short_uz=ctx.short_uz,
             full_ru=ctx.full_ru,
             full_uz=ctx.full_uz,
             previous_event_id=prev,
@@ -215,10 +213,8 @@ def create_donor_verdict_rejected_flow_router() -> Router:
             )
             await state.clear()
             return
-        short_ru = str(data.get("short_ru", ""))
-        short_uz = str(data.get("short_uz", ""))
-        full_ru = str(data.get("full_ru", short_ru))
-        full_uz = str(data.get("full_uz", short_uz))
+        full_ru = str(data.get("full_ru", ""))
+        full_uz = str(data.get("full_uz", ""))
         original_lang = str(data.get("original_lang", "ru"))
         normalized_by_llm = bool(data.get("normalized_by_llm", False))
         await state.clear()
@@ -228,8 +224,6 @@ def create_donor_verdict_rejected_flow_router() -> Router:
             previous_event_id=previous_event_id,
             verdict="rejected",
             donor_expected_at=chosen.date(),
-            short_ru=short_ru,
-            short_uz=short_uz,
             original_lang=original_lang,
             normalized_by_llm=normalized_by_llm,
             full_ru=full_ru,

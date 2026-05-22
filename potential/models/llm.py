@@ -1,12 +1,8 @@
 """LLMNormalizer models — structured-output schema + domain result.
 
-Phase S12 — `NormalizedResult` migrated to Pydantic BaseModel with 4 fields
-(`short_ru`/`short_uz` ≤20-char list summary, `full_ru`/`full_uz` ≤500-char
-expandable body) so it can be passed directly to
+`NormalizedResult` is a Pydantic BaseModel with 2 fields (`full_ru`/`full_uz`
+≤500-char body) passed directly to
 `anthropic.AsyncAnthropic.messages.parse(output_format=NormalizedResult)`.
-
-Phase S13 sub-scope F: dropped the `@deprecated` `reason_ru`/`reason_uz`
-property shims — every consumer migrated to canonical `short_*`/`full_*`.
 """
 
 from __future__ import annotations

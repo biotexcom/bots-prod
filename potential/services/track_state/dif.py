@@ -32,15 +32,11 @@ _TRACK_D_TYPES = frozenset(
 def compute_track_d(events: Iterable[CandidateEvent]) -> DifTrackState:
     dif_phase: DifPhase | None = None
     dif_date: date | None = None
-    dif_short_ru = ""
-    dif_short_uz = ""
     dif_full_ru = ""
     dif_full_uz = ""
 
     flight_phase: FlightPhase | None = None
     flight_date: date | None = None
-    flight_short_ru = ""
-    flight_short_uz = ""
     flight_full_ru = ""
     flight_full_uz = ""
 
@@ -52,10 +48,8 @@ def compute_track_d(events: Iterable[CandidateEvent]) -> DifTrackState:
         if ev.event_type == EventType.DIF_RESCHEDULED:
             dif_phase = "rescheduled"
             dif_date = date.fromisoformat(str(p["new_date"]))
-            dif_short_ru = str(p.get("short_ru", ""))
-            dif_short_uz = str(p.get("short_uz", ""))
-            dif_full_ru = str(p.get("full_ru", ""))
-            dif_full_uz = str(p.get("full_uz", ""))
+            dif_full_ru = str(p.get("full_ru", "") or p.get("short_ru", ""))
+            dif_full_uz = str(p.get("full_uz", "") or p.get("short_uz", ""))
 
         elif ev.event_type == EventType.DIF_INJECTED:
             dif_phase = "injected"
@@ -69,18 +63,14 @@ def compute_track_d(events: Iterable[CandidateEvent]) -> DifTrackState:
                 if skip_date_raw
                 else ev.created_at.date()
             )
-            dif_short_ru = str(p.get("short_ru", ""))
-            dif_short_uz = str(p.get("short_uz", ""))
-            dif_full_ru = str(p.get("full_ru", ""))
-            dif_full_uz = str(p.get("full_uz", ""))
+            dif_full_ru = str(p.get("full_ru", "") or p.get("short_ru", ""))
+            dif_full_uz = str(p.get("full_uz", "") or p.get("short_uz", ""))
 
         elif ev.event_type == EventType.FLIGHT_RESCHEDULED:
             flight_phase = "rescheduled"
             flight_date = date.fromisoformat(str(p["new_date"]))
-            flight_short_ru = str(p.get("short_ru", ""))
-            flight_short_uz = str(p.get("short_uz", ""))
-            flight_full_ru = str(p.get("full_ru", ""))
-            flight_full_uz = str(p.get("full_uz", ""))
+            flight_full_ru = str(p.get("full_ru", "") or p.get("short_ru", ""))
+            flight_full_uz = str(p.get("full_uz", "") or p.get("short_uz", ""))
 
         elif ev.event_type == EventType.NOT_FLOWN:
             flight_phase = "not_flown"
@@ -90,10 +80,8 @@ def compute_track_d(events: Iterable[CandidateEvent]) -> DifTrackState:
                 if raw_nf_date
                 else ev.created_at.date()
             )
-            flight_short_ru = str(p.get("short_ru", ""))
-            flight_short_uz = str(p.get("short_uz", ""))
-            flight_full_ru = str(p.get("full_ru", ""))
-            flight_full_uz = str(p.get("full_uz", ""))
+            flight_full_ru = str(p.get("full_ru", "") or p.get("short_ru", ""))
+            flight_full_uz = str(p.get("full_uz", "") or p.get("short_uz", ""))
 
         elif ev.event_type == EventType.FLOWN:
             flight_phase = "flown"
@@ -102,22 +90,16 @@ def compute_track_d(events: Iterable[CandidateEvent]) -> DifTrackState:
         elif ev.event_type == EventType.CONTACT_NOT_JOINED_PROGRAM:
             flight_phase = "not_flown"
             flight_date = ev.created_at.date()
-            flight_short_ru = str(p.get("short_ru", ""))
-            flight_short_uz = str(p.get("short_uz", ""))
-            flight_full_ru = str(p.get("full_ru", ""))
-            flight_full_uz = str(p.get("full_uz", ""))
+            flight_full_ru = str(p.get("full_ru", "") or p.get("short_ru", ""))
+            flight_full_uz = str(p.get("full_uz", "") or p.get("short_uz", ""))
 
     return DifTrackState(
         dif_phase=dif_phase,
         dif_date=dif_date,
-        dif_short_ru=dif_short_ru,
-        dif_short_uz=dif_short_uz,
         dif_full_ru=dif_full_ru,
         dif_full_uz=dif_full_uz,
         flight_phase=flight_phase,
         flight_date=flight_date,
-        flight_short_ru=flight_short_ru,
-        flight_short_uz=flight_short_uz,
         flight_full_ru=flight_full_ru,
         flight_full_uz=flight_full_uz,
     )

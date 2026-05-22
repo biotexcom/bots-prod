@@ -76,8 +76,6 @@ def compute_doctor_2nd(
                     closed_at=closed_at,
                     verdict="rejected",
                     donor_verdict_at=closed_at,
-                    donor_short_ru=str(p.get("short_ru", "")),
-                    donor_short_uz=str(p.get("short_uz", "")),
                     donor_full_ru=str(
                         p.get("donor_full_ru", p.get("full_ru", "")),
                     ),

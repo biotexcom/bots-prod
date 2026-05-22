@@ -44,10 +44,8 @@ def compute_treatment(
                     treatment_end_date=parse_iso_date(
                         str(p["end_date"]),
                     ),
-                    short_ru=str(p.get("short_ru", "")),
-                    short_uz=str(p.get("short_uz", "")),
-                    full_ru=str(p.get("full_ru", "")),
-                    full_uz=str(p.get("full_uz", "")),
+                    full_ru=str(p.get("full_ru", "") or p.get("short_ru", "")),
+                    full_uz=str(p.get("full_uz", "") or p.get("short_uz", "")),
                 )
                 logger.debug(
                     "treatment_scheduled",
@@ -66,10 +64,8 @@ def compute_treatment(
                     str(p["new_end_date"]),
                 ),
                 extension_count=state.extension_count + 1,
-                short_ru=str(p.get("short_ru", "")) or state.short_ru,
-                short_uz=str(p.get("short_uz", "")) or state.short_uz,
-                full_ru=str(p.get("full_ru", "")) or state.full_ru,
-                full_uz=str(p.get("full_uz", "")) or state.full_uz,
+                full_ru=str(p.get("full_ru", "") or p.get("short_ru", "")) or state.full_ru,
+                full_uz=str(p.get("full_uz", "") or p.get("short_uz", "")) or state.full_uz,
             )
 
         elif et == EventType.ACTION_CANCELLED:
@@ -105,8 +101,6 @@ def compute_treatment(
                     kind=TrackBStageKind.CLOSED_SUCCESS,
                     treatment_end_date=state.treatment_end_date,
                     closed_at=closed_at,
-                    short_ru=state.short_ru,
-                    short_uz=state.short_uz,
                     full_ru=state.full_ru,
                     full_uz=state.full_uz,
                 )

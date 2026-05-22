@@ -298,30 +298,17 @@ def _red_button_popup(reason: ArchiveReason, data: dict[str, Any]) -> str | None
 def _reason_texts(
     reason: ArchiveReason,
     data: dict[str, Any],
-) -> tuple[str, str, str, str]:
-    """Return (short_ru, short_uz, full_ru, full_uz) for the given reason."""
+) -> tuple[str, str]:
+    """Return (full_ru, full_uz) for the given reason."""
     t = ArchiveFlowTemplates
     if reason == ArchiveReason.READY:
-        short_ru = data.get("neg_reason_ru", "")
-        short_uz = data.get("neg_reason_uz", "")
-        return short_ru, short_uz, short_ru, short_uz
+        return str(data.get("neg_reason_ru", "")), str(data.get("neg_reason_uz", ""))
     if reason == ArchiveReason.AGE:
-        age_ru, age_uz = t.reason_age_ru(), t.reason_age_uz()
-        return age_ru, age_uz, age_ru, age_uz
+        return t.reason_age_ru(), t.reason_age_uz()
     if reason == ArchiveReason.CESAREAN:
-        return (
-            t.reason_cesarean_ru(),
-            t.reason_cesarean_uz(),
-            t.reason_cesarean_ru(),
-            t.reason_cesarean_uz(),
-        )
+        return t.reason_cesarean_ru(), t.reason_cesarean_uz()
     if reason == ArchiveReason.NO_CHILDREN:
-        return (
-            t.reason_no_children_ru(),
-            t.reason_no_children_uz(),
-            t.reason_no_children_ru(),
-            t.reason_no_children_uz(),
-        )
+        return t.reason_no_children_ru(), t.reason_no_children_uz()
     msg = f"Unexpected archive reason: {reason}"
     raise ValueError(msg)
 
@@ -378,8 +365,6 @@ async def _show_confirmation(
     telegram_id: int,
     entry_msg_id: int,
     reason_code: str,
-    short_ru: str,
-    short_uz: str,
     full_ru: str,
     full_uz: str,
     criteria_matched: list[str],
@@ -387,10 +372,8 @@ async def _show_confirmation(
 ) -> None:
     await state.update_data(
         confirm_reason_code=reason_code,
-        confirm_short_ru=short_ru,
-        confirm_short_uz=short_uz,
-        confirm_full_ru=full_ru or short_ru,
-        confirm_full_uz=full_uz or short_uz,
+        confirm_full_ru=full_ru,
+        confirm_full_uz=full_uz,
         confirm_criteria=criteria_matched,
         confirm_normalized_by_llm=normalized_by_llm,
     )
@@ -402,9 +385,7 @@ async def _show_confirmation(
     )
     header = _build_header(card)
     display_lang = _lang_var.get()
-    reason_display = (
-        (full_uz or short_uz) if display_lang == "uz" else (full_ru or short_ru)
-    )
+    reason_display = full_uz if display_lang == "uz" else full_ru
     prompt = ArchiveFlowTemplates.confirmation_prompt()
     escaped = _html.escape(reason_display)
     parts = [header]
@@ -546,7 +527,7 @@ def create_archive_flow_router() -> Router:
             callback_answer.text = popup
             return
 
-        short_ru, short_uz, full_ru, full_uz = _reason_texts(reason, data)
+        full_ru, full_uz = _reason_texts(reason, data)
         await _show_confirmation(
             state,
             bot,
@@ -555,8 +536,6 @@ def create_archive_flow_router() -> Router:
             telegram_id=cb.from_user.id,
             entry_msg_id=int(data["entry_msg_id"]),
             reason_code=_reason_code(reason),
-            short_ru=short_ru,
-            short_uz=short_uz,
             full_ru=full_ru,
             full_uz=full_uz,
             criteria_matched=_criteria_list(reason),
@@ -600,8 +579,6 @@ def create_archive_flow_router() -> Router:
             telegram_id=ctx.telegram_id,
             entry_msg_id=ctx.entry_msg_id,
             reason_code="manager_custom",
-            short_ru=ctx.short_ru,
-            short_uz=ctx.short_uz,
             full_ru=ctx.full_ru,
             full_uz=ctx.full_uz,
             criteria_matched=[],
@@ -642,8 +619,6 @@ def create_archive_flow_router() -> Router:
             contact_id=int(data["contact_id"]),
             entry_msg_id=int(data["entry_msg_id"]),
             reason_code=str(data["confirm_reason_code"]),
-            short_ru=str(data["confirm_short_ru"]),
-            short_uz=str(data["confirm_short_uz"]),
             criteria_matched=list(data.get("confirm_criteria", [])),
             original_lang=str(data.get("source_lang", "ru")),
             normalized_by_llm=bool(data.get("confirm_normalized_by_llm", False)),
@@ -828,8 +803,6 @@ async def _archive_and_render(
     contact_id: int,
     entry_msg_id: int,
     reason_code: str,
-    short_ru: str,
-    short_uz: str,
     criteria_matched: list[str],
     original_lang: str,
     normalized_by_llm: bool,
@@ -841,13 +814,11 @@ async def _archive_and_render(
             contact_id=contact_id,
             telegram_id=telegram_id,
             reason_code=reason_code,
-            short_ru=short_ru,
-            short_uz=short_uz,
             criteria_matched=criteria_matched,
             original_lang="uz" if original_lang == "uz" else "ru",
             normalized_by_llm=normalized_by_llm,
-            full_ru=full_ru or short_ru,
-            full_uz=full_uz or short_uz,
+            full_ru=full_ru,
+            full_uz=full_uz,
         )
     except ArchiveWriteError:
         logger.exception(

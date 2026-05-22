@@ -96,8 +96,8 @@ def create_other_cancel_flow_router() -> Router:
             )
             return
         await state.update_data(
-            cancel_short_ru=ctx.short_ru,
-            cancel_short_uz=ctx.short_uz,
+            cancel_full_ru=ctx.full_ru,
+            cancel_full_uz=ctx.full_uz,
             cancel_full_ru=ctx.full_ru,
             cancel_full_uz=ctx.full_uz,
         )
@@ -167,8 +167,6 @@ def create_other_cancel_flow_router() -> Router:
         data = await state.get_data()
         entity_id = int(data.get("contact_id", 0))
         entry_msg_id = int(data.get("entry_msg_id", 0))
-        short_ru = str(data.get("cancel_short_ru", ""))
-        short_uz = str(data.get("cancel_short_uz", ""))
         full_ru = str(data.get("cancel_full_ru", ""))
         full_uz = str(data.get("cancel_full_uz", ""))
 
@@ -191,8 +189,6 @@ def create_other_cancel_flow_router() -> Router:
             contact_id=entity_id,
             telegram_id=telegram_id,
             previous_event_id=prev,
-            short_ru=short_ru,
-            short_uz=short_uz,
             original_lang=narrowed_lang,
             normalized_by_llm=True,
             cancel_date=chosen.date(),

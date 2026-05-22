@@ -16,7 +16,7 @@ from collections.abc import Iterable
 from typing import Any, Final
 
 from libs.flows.preconfirm import Suggestion
-from libs.i18n import _lang_var
+from libs.i18n import _lang_var, _t
 from potential.models.candidate_event import CandidateEvent
 from potential.models.enums import EventType
 
@@ -155,15 +155,13 @@ def build_negative_event_suggestion(
 
 
 def _negative_suggestion_from_payload(payload: dict[str, Any]) -> Suggestion:
-    short_ru = _coalesce_str(payload.get("short_ru"), payload.get("full_ru"))
-    short_uz = _coalesce_str(payload.get("short_uz"), payload.get("full_uz"))
-    lang = _lang_var.get()
-    label_text = short_uz if lang == "uz" else short_ru
+    reason_ru = _coalesce_str(payload.get("full_ru"))
+    reason_uz = _coalesce_str(payload.get("full_uz"))
     return Suggestion(
         code=_NEGATIVE_SUGGESTION_CODE,
-        label=label_text,
-        reason_ru=short_ru,
-        reason_uz=short_uz,
+        label=_t(ru="📋 Готовая", uz="📋 Tayyor"),
+        reason_ru=reason_ru,
+        reason_uz=reason_uz,
     )
 
 

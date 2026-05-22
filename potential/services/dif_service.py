@@ -39,8 +39,6 @@ class DifService:
         *,
         contact_id: int,
         telegram_id: int,
-        short_ru: str,
-        short_uz: str,
         original_lang: str,
         normalized_by_llm: bool,
         skip_date: date | None = None,
@@ -48,10 +46,8 @@ class DifService:
         full_uz: str = "",
     ) -> int:
         payload: dict[str, object] = {
-            "short_ru": short_ru,
-            "short_uz": short_uz,
-            "full_ru": full_ru or short_ru,
-            "full_uz": full_uz or short_uz,
+            "full_ru": full_ru,
+            "full_uz": full_uz,
             "original_lang": original_lang,
             "normalized_by_llm": normalized_by_llm,
         }
@@ -77,17 +73,13 @@ class DifService:
         contact_id: int,
         telegram_id: int,
         new_date: date,
-        short_ru: str = "",
-        short_uz: str = "",
         full_ru: str = "",
         full_uz: str = "",
     ) -> int:
         payload: dict[str, Any] = {"new_date": new_date.isoformat()}
-        if short_ru:
-            payload["short_ru"] = short_ru
-            payload["short_uz"] = short_uz
-            payload["full_ru"] = full_ru or short_ru
-            payload["full_uz"] = full_uz or short_uz
+        if full_ru:
+            payload["full_ru"] = full_ru
+            payload["full_uz"] = full_uz
         eid = await self._events.append(
             contact_id=contact_id,
             event_type=EventType.DIF_RESCHEDULED,
@@ -108,8 +100,6 @@ class DifService:
         *,
         contact_id: int,
         telegram_id: int,
-        short_ru: str,
-        short_uz: str,
         original_lang: str,
         normalized_by_llm: bool,
         not_flown_date: date | None = None,
@@ -117,10 +107,8 @@ class DifService:
         full_uz: str = "",
     ) -> int:
         payload: dict[str, object] = {
-            "short_ru": short_ru,
-            "short_uz": short_uz,
-            "full_ru": full_ru or short_ru,
-            "full_uz": full_uz or short_uz,
+            "full_ru": full_ru,
+            "full_uz": full_uz,
             "original_lang": original_lang,
             "normalized_by_llm": normalized_by_llm,
         }
@@ -146,17 +134,13 @@ class DifService:
         contact_id: int,
         telegram_id: int,
         new_date: date,
-        short_ru: str = "",
-        short_uz: str = "",
         full_ru: str = "",
         full_uz: str = "",
     ) -> int:
         payload: dict[str, Any] = {"new_date": new_date.isoformat()}
-        if short_ru:
-            payload["short_ru"] = short_ru
-            payload["short_uz"] = short_uz
-            payload["full_ru"] = full_ru or short_ru
-            payload["full_uz"] = full_uz or short_uz
+        if full_ru:
+            payload["full_ru"] = full_ru
+            payload["full_uz"] = full_uz
         eid = await self._events.append(
             contact_id=contact_id,
             event_type=EventType.FLIGHT_RESCHEDULED,

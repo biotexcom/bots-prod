@@ -119,8 +119,6 @@ class PeriodService:
         telegram_id: int,
         previous_event_id: int,
         new_expected_date: date,
-        short_ru: str = "",
-        short_uz: str = "",
         full_ru: str = "",
         full_uz: str = "",
     ) -> int:
@@ -130,8 +128,6 @@ class PeriodService:
             payload={
                 "previous_event_id": previous_event_id,
                 "new_expected_date": new_expected_date.isoformat(),
-                "short_ru": short_ru,
-                "short_uz": short_uz,
                 "full_ru": full_ru,
                 "full_uz": full_uz,
             },
@@ -151,8 +147,6 @@ class PeriodService:
         contact_id: int,
         telegram_id: int,
         previous_event_id: int,
-        short_ru: str,
-        short_uz: str,
         original_lang: str,
         normalized_by_llm: bool,
         cancel_date: date | None = None,
@@ -162,10 +156,8 @@ class PeriodService:
         payload: dict[str, object] = {
             "previous_event_id": previous_event_id,
             "reason_code": ReasonCode.PERIOD_CANCELLED.value,
-            "short_ru": short_ru,
-            "short_uz": short_uz,
-            "full_ru": full_ru or short_ru,
-            "full_uz": full_uz or short_uz,
+            "full_ru": full_ru,
+            "full_uz": full_uz,
             "original_lang": original_lang,
             "normalized_by_llm": normalized_by_llm,
         }
@@ -219,8 +211,6 @@ class PeriodService:
         telegram_id: int,
         previous_event_id: int,
         stop_date: date,
-        short_ru: str,
-        short_uz: str,
         full_ru: str = "",
         full_uz: str = "",
     ) -> int:
@@ -231,10 +221,8 @@ class PeriodService:
                 "previous_event_id": previous_event_id,
                 "reason_code": ReasonCode.STOPPED_COKE.value,
                 "stop_date": stop_date.isoformat(),
-                "short_ru": short_ru,
-                "short_uz": short_uz,
-                "full_ru": full_ru or short_ru,
-                "full_uz": full_uz or short_uz,
+                "full_ru": full_ru,
+                "full_uz": full_uz,
             },
             created_by=telegram_id,
         )
@@ -253,8 +241,6 @@ class PeriodService:
         telegram_id: int,
         previous_event_id: int,
         new_start_date: date,
-        short_ru: str = "",
-        short_uz: str = "",
         full_ru: str = "",
         full_uz: str = "",
     ) -> int:
@@ -264,8 +250,6 @@ class PeriodService:
             payload={
                 "previous_event_id": previous_event_id,
                 "start_date": new_start_date.isoformat(),
-                "short_ru": short_ru,
-                "short_uz": short_uz,
                 "full_ru": full_ru,
                 "full_uz": full_uz,
             },

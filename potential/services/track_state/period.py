@@ -220,8 +220,8 @@ def compute_track_a(
 
         elif et == EventType.ACTION_CANCELLED:
             rc = p.get("reason_code")
-            reason_ru = str(p.get("short_ru", ""))
-            reason_uz = str(p.get("short_uz", ""))
+            reason_ru = str(p.get("full_ru", "") or p.get("short_ru", ""))
+            reason_uz = str(p.get("full_uz", "") or p.get("short_uz", ""))
             payload_full_ru = str(p.get("full_ru", ""))
             payload_full_uz = str(p.get("full_uz", ""))
             if (
@@ -383,8 +383,8 @@ def compute_period(
                     expected=expected,
                     closed_at=closed_at,
                     closed_reason_code=p.get("reason_code"),
-                    closed_reason_ru=str(p.get("short_ru", "")),
-                    closed_reason_uz=str(p.get("short_uz", "")),
+                    closed_reason_ru=str(p.get("full_ru", "") or p.get("short_ru", "")),
+                    closed_reason_uz=str(p.get("full_uz", "") or p.get("short_uz", "")),
                     full_ru=full_ru,
                     full_uz=full_uz,
                 )
@@ -497,8 +497,8 @@ def compute_coke(
                     closed_at=closed_at,
                     coke_total_days=total_days,
                     closed_reason_code=p.get("reason_code"),
-                    closed_reason_ru=str(p.get("short_ru", "")),
-                    closed_reason_uz=str(p.get("short_uz", "")),
+                    closed_reason_ru=str(p.get("full_ru", "") or p.get("short_ru", "")),
+                    closed_reason_uz=str(p.get("full_uz", "") or p.get("short_uz", "")),
                     extension_count=extension_count,
                     full_ru=full_ru,
                     full_uz=full_uz,

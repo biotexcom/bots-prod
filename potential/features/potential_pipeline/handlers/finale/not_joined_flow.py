@@ -102,8 +102,6 @@ def create_finale_not_joined_router() -> Router:
             await service.mark_not_joined_program(
                 contact_id=ctx.entity_id,
                 telegram_id=ctx.telegram_id,
-                short_ru=ctx.short_ru,
-                short_uz=ctx.short_uz,
                 original_lang=narrowed_lang,
                 normalized_by_llm=ctx.normalized_by_llm,
                 full_ru=ctx.full_ru,

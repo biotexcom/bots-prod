@@ -152,8 +152,6 @@ def create_other_text_flow_router() -> Router:
             return
         # Stage 1 stash → stage 2 reads via FSM keys.
         await state.update_data(
-            short_ru=ctx.short_ru,
-            short_uz=ctx.short_uz,
             full_ru=ctx.full_ru,
             full_uz=ctx.full_uz,
             description_lang=ctx.original_lang,

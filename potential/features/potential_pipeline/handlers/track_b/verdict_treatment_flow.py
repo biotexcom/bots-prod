@@ -155,8 +155,6 @@ def create_verdict_treatment_flow_router() -> Router:
             )
             return
         await state.update_data(
-            short_ru=ctx.short_ru,
-            short_uz=ctx.short_uz,
             full_ru=ctx.full_ru,
             full_uz=ctx.full_uz,
             description_lang=ctx.original_lang,
@@ -231,10 +229,8 @@ def create_verdict_treatment_flow_router() -> Router:
         data = await state.get_data()
         entity_id = int(data.get("contact_id", 0))
         entry_msg_id = int(data.get("entry_msg_id", 0))
-        short_ru = str(data.get("short_ru", ""))
-        short_uz = str(data.get("short_uz", ""))
-        full_ru = str(data.get("full_ru", short_ru))
-        full_uz = str(data.get("full_uz", short_uz))
+        full_ru = str(data.get("full_ru", ""))
+        full_uz = str(data.get("full_uz", ""))
         description_lang_raw = str(data.get("description_lang", "ru"))
         description_lang: Literal["ru", "uz"] = (
             "uz" if description_lang_raw == "uz" else "ru"
@@ -259,8 +255,6 @@ def create_verdict_treatment_flow_router() -> Router:
             contact_id=entity_id,
             telegram_id=telegram_id,
             previous_analysis_event_id=prev,
-            short_ru=short_ru,
-            short_uz=short_uz,
             original_lang=description_lang,
             normalized_by_llm=description_normalized,
             treatment_end_date=chosen.date(),

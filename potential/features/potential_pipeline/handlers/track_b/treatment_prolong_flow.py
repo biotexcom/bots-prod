@@ -104,8 +104,8 @@ def create_treatment_prolong_flow_router() -> Router:
             )
             return
         await state.update_data(
-            addition_ru=ctx.short_ru,
-            addition_uz=ctx.short_uz,
+            addition_ru=ctx.full_ru,
+            addition_uz=ctx.full_uz,
             addition_full_ru=ctx.full_ru,
             addition_full_uz=ctx.full_uz,
             addition_lang=ctx.original_lang,
@@ -202,8 +202,6 @@ def create_treatment_prolong_flow_router() -> Router:
             contact_id=entity_id,
             telegram_id=telegram_id,
             previous_event_id=prev,
-            short_ru=addition_ru,
-            short_uz=addition_uz,
             original_lang=addition_lang,  # type: ignore[arg-type]
             normalized_by_llm=addition_normalized,
             new_end_date=chosen.date(),

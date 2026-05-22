@@ -74,18 +74,16 @@ async def handle_stage2_calendar_step(
     data = await state.get_data()
     contact_id_raw = data.get("contact_id")
     entry_msg_id_raw = data.get("entry_msg_id")
-    short_ru_raw = data.get("short_ru")
-    short_uz_raw = data.get("short_uz")
+    full_ru_raw = data.get("full_ru")
+    full_uz_raw = data.get("full_uz")
     source_lang = data.get("description_lang")
     normalized_raw = data.get("description_normalized")
 
-    # FSM payload validation (redis C2): if any required key missing ->
-    # session-expired toast.
     if (
         contact_id_raw is None
         or entry_msg_id_raw is None
-        or short_ru_raw is None
-        or short_uz_raw is None
+        or full_ru_raw is None
+        or full_uz_raw is None
         or source_lang is None
     ):
         callback_answer.text = MainCardTemplates.popup_session_expired()
@@ -125,13 +123,11 @@ async def handle_stage2_calendar_step(
 
     # PM-S3-4: clear FSM BEFORE business logic (idempotent retries).
     await state.clear()
-    full_ru = str(data.get("full_ru", str(short_ru_raw)))
-    full_uz = str(data.get("full_uz", str(short_uz_raw)))
+    full_ru = str(full_ru_raw)
+    full_uz = str(full_uz_raw)
     await saver.save_waiting_other(
         contact_id=contact_id,
         telegram_id=telegram_id,
-        short_ru=str(short_ru_raw),
-        short_uz=str(short_uz_raw),
         original_lang="uz" if str(source_lang) == "uz" else "ru",
         normalized_by_llm=bool(normalized_raw),
         end_date=chosen.date(),

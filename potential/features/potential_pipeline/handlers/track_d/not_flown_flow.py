@@ -84,8 +84,8 @@ def create_not_flown_router() -> Router:
             )
             return
         await state.update_data(
-            nf_short_ru=ctx.short_ru,
-            nf_short_uz=ctx.short_uz,
+            nf_full_ru=ctx.full_ru,
+            nf_full_uz=ctx.full_uz,
             nf_full_ru=ctx.full_ru,
             nf_full_uz=ctx.full_uz,
         )
@@ -154,8 +154,6 @@ def create_not_flown_router() -> Router:
         contact_id = int(data.get("contact_id", 0))
         entry_msg_id = int(data.get("entry_msg_id", 0))
         telegram_id = cb.from_user.id
-        short_ru = str(data.get("nf_short_ru", ""))
-        short_uz = str(data.get("nf_short_uz", ""))
         full_ru = str(data.get("nf_full_ru", ""))
         full_uz = str(data.get("nf_full_uz", ""))
         await state.clear()
@@ -163,8 +161,6 @@ def create_not_flown_router() -> Router:
         await not_flown_marker.mark_not_flown(
             contact_id=contact_id,
             telegram_id=telegram_id,
-            short_ru=short_ru,
-            short_uz=short_uz,
             original_lang=narrowed_lang,
             normalized_by_llm=True,
             not_flown_date=chosen.date(),

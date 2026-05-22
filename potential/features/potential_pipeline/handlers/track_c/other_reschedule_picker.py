@@ -91,8 +91,8 @@ def create_other_reschedule_router() -> Router:
             )
             return
         await state.update_data(
-            reason_short_ru=ctx.short_ru,
-            reason_short_uz=ctx.short_uz,
+            reason_full_ru=ctx.full_ru,
+            reason_full_uz=ctx.full_uz,
             reason_full_ru=ctx.full_ru,
             reason_full_uz=ctx.full_uz,
         )
@@ -162,8 +162,6 @@ def create_other_reschedule_router() -> Router:
         data = await state.get_data()
         entity_id = int(data.get("contact_id", 0))
         entry_msg_id = int(data.get("entry_msg_id", 0))
-        short_ru = str(data.get("reason_short_ru", ""))
-        short_uz = str(data.get("reason_short_uz", ""))
         full_ru = str(data.get("reason_full_ru", ""))
         full_uz = str(data.get("reason_full_uz", ""))
 
@@ -186,8 +184,6 @@ def create_other_reschedule_router() -> Router:
             telegram_id=telegram_id,
             previous_event_id=prev,
             new_end_date=chosen.date(),
-            short_ru=short_ru,
-            short_uz=short_uz,
             full_ru=full_ru,
             full_uz=full_uz,
         )

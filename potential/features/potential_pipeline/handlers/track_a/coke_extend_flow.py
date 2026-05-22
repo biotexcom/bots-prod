@@ -174,8 +174,6 @@ def create_coke_extend_router() -> Router:
             telegram_id=ctx.telegram_id,
             previous_event_id=prev,
             new_start_date=business_today(),
-            short_ru=ctx.short_ru,
-            short_uz=ctx.short_uz,
             full_ru=ctx.full_ru,
             full_uz=ctx.full_uz,
         )

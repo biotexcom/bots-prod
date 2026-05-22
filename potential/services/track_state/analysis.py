@@ -126,9 +126,6 @@ def compute_track_b(
     # S13: bilingual full-text body, accumulates "\n+ ..." across extensions.
     treatment_full_ru = ""
     treatment_full_uz = ""
-    # S13: latest treatment event's `short_*` (≤20 char) for «»-token render.
-    treatment_short_ru = ""
-    treatment_short_uz = ""
     treatment_extension_count = 0
 
     analysis_result_ok_event_id: int | None = None
@@ -172,16 +169,13 @@ def compute_track_b(
             elif kind == "doctor_1st" or kind == "doctor_2nd":
                 analysis_chain_ids.add(ev.id)
             elif kind == "treatment":
-                # S13 sub-scope F: payload writes only canonical short_*/full_*.
                 treatment_event_id = ev.id
                 treatment_chain_ids = {ev.id}
                 treatment_end_date = parse_iso_date(str(p["end_date"]))
-                treatment_description_ru = str(p.get("short_ru", ""))
-                treatment_description_uz = str(p.get("short_uz", ""))
+                treatment_description_ru = str(p.get("full_ru", "") or p.get("short_ru", ""))
+                treatment_description_uz = str(p.get("full_uz", "") or p.get("short_uz", ""))
                 treatment_full_ru = str(p.get("full_ru", ""))
                 treatment_full_uz = str(p.get("full_uz", ""))
-                treatment_short_ru = str(p.get("short_ru", ""))
-                treatment_short_uz = str(p.get("short_uz", ""))
                 treatment_extension_count = 0
                 _treatment_kind = TrackBStageKind.ACTIVE
                 # S32: treatment_needed verdict closes doctor_1st with success.
@@ -198,8 +192,6 @@ def compute_track_b(
                     treatment_extension_count=0,
                     full_ru=treatment_full_ru,
                     full_uz=treatment_full_uz,
-                    short_ru=treatment_short_ru,
-                    short_uz=treatment_short_uz,
                     substage=None,
                 )
 
@@ -231,18 +223,15 @@ def compute_track_b(
                 treatment_extension_count += 1
                 treatment_chain_ids.add(ev.id)
                 treatment_end_date = parse_iso_date(str(p["new_end_date"]))
-                # S13 sub-scope F: action_extended writes only short_*/full_*.
-                added_ru = str(p.get("short_ru", ""))
-                added_uz = str(p.get("short_uz", ""))
-                added_full_ru = str(p.get("full_ru", ""))
-                added_full_uz = str(p.get("full_uz", ""))
-                if added_ru:
+                added_full_ru = str(p.get("full_ru", "") or p.get("short_ru", ""))
+                added_full_uz = str(p.get("full_uz", "") or p.get("short_uz", ""))
+                if added_full_ru:
                     treatment_description_ru = (
-                        f"{treatment_description_ru}\n+ {added_ru}"
+                        f"{treatment_description_ru}\n+ {added_full_ru}"
                     )
-                if added_uz:
+                if added_full_uz:
                     treatment_description_uz = (
-                        f"{treatment_description_uz}\n+ {added_uz}"
+                        f"{treatment_description_uz}\n+ {added_full_uz}"
                     )
                 if added_full_ru:
                     treatment_full_ru = (
@@ -256,11 +245,6 @@ def compute_track_b(
                         if treatment_full_uz
                         else added_full_uz
                     )
-                # `short_*` is the LATEST extension's summary — replace, do not concat.
-                if added_ru:
-                    treatment_short_ru = added_ru
-                if added_uz:
-                    treatment_short_uz = added_uz
                 state = AnalysisTrackState(
                     kind=TrackStateKind.TREATMENT_ACTIVE,
                     substage=None,
@@ -272,8 +256,6 @@ def compute_track_b(
                     treatment_extension_count=treatment_extension_count,
                     full_ru=treatment_full_ru,
                     full_uz=treatment_full_uz,
-                    short_ru=treatment_short_ru,
-                    short_uz=treatment_short_uz,
                 )
             # ACTION_EXTENDED outside both chains -> silently ignored (Track A event).
 
@@ -309,9 +291,8 @@ def compute_track_b(
                 continue
             verdict = p.get("verdict")
             closed_at = ev.created_at.date()
-            # S13 sub-scope F: analysis_result writes only short_*/full_*.
-            doctor_ru = str(p.get("short_ru", ""))
-            doctor_uz = str(p.get("short_uz", ""))
+            doctor_ru = str(p.get("full_ru", "") or p.get("short_ru", ""))
+            doctor_uz = str(p.get("full_uz", "") or p.get("short_uz", ""))
             doctor_full_ru = str(p.get("full_ru", ""))
             doctor_full_uz = str(p.get("full_uz", ""))
             if verdict == "ok":
@@ -370,10 +351,9 @@ def compute_track_b(
                 state = replace(state, verdict="treatment_needed")
 
         elif et == EventType.ACTION_CANCELLED:
-            # S13 sub-scope F: action_cancelled writes only short_*/full_*.
             rc = p.get("reason_code")
-            reason_ru = str(p.get("short_ru", ""))
-            reason_uz = str(p.get("short_uz", ""))
+            reason_ru = str(p.get("full_ru", "") or p.get("short_ru", ""))
+            reason_uz = str(p.get("full_uz", "") or p.get("short_uz", ""))
             cancel_full_ru = str(p.get("full_ru", ""))
             cancel_full_uz = str(p.get("full_uz", ""))
             if rc == ReasonCode.NO_SHOW.value and appointment_event_id is not None:
@@ -447,8 +427,6 @@ def compute_track_b(
                     verdict="rejected",
                     submitted_at=analysis_submitted_at,
                     donor_verdict_at=analysis_result_ok_date,
-                    donor_short_ru=str(p.get("short_ru", "")),
-                    donor_short_uz=str(p.get("short_uz", "")),
                     donor_full_ru=str(p.get("full_ru", "")),
                     donor_full_uz=str(p.get("full_uz", "")),
                 )
