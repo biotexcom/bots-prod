@@ -86,8 +86,16 @@
 ## Навигация
 
 - ◀ Назад на суб-карточке → подменю 🧪🥼🤒
-- ◀ Отмена на календаре/LLM → подменю 🧪🥼🤒
+- ◀ Отмена на календаре назначения → экран выбора программы (а не подменю)
 - Переносы неограниченны
+
+## S44 updates
+- **Per-stage compute reads**: `_is_track_b_any_stage_active` reads `card.analyses.kind` / `card.doctor_1st.kind` / `card.treatment.kind` / `card.doctor_2nd.kind` instead of monolith `card.track_b.*_kind`. Fixes stale green button after analyses close.
+- **Calendar cancel → program choice**: ◀ Отмена on the analyses date-picker calendar returns to the program choice screen, not the Track B submenu.
+- **Reschedule calendar full header**: analyses reschedule compound flow stage 2 (calendar) uses `show_stage2_calendar` — renders full card header instead of plain-text title.
+- **Sub-card status circles**: all three ACTIVE sub-cards (🧪 analyses waiting, 🥼 doctor 1st, 🤒 treatment) now render `status_circle()` (🟡 on-time / 🟠 overdue) prefix on their track line.
+- **Accordion preservation on CLOSED_SUCCESS**: `compute_analyses` preserves `full_ru`/`full_uz` through `ANALYSIS_SUBMITTED` → `CLOSED_SUCCESS` transition. `build_analyses_lines` passes these to `TrackLine`.
+- **S36 independence for analysis cycles**: new `ACTION_SCHEDULED(kind=analysis)` no longer resets doctor_1st / treatment / doctor_2nd per-stage state. Each stage persists until its own re-scheduling event.
 
 ## S42 updates
 - **Program choice deferred write**: при выборе программы (Сурмама / Сурмама+донор) program_type пишется в FSM (`pending_program_type`), а НЕ в DB. Запись в DB происходит только при SAVE календаря. Отмена → DB не тронута.
