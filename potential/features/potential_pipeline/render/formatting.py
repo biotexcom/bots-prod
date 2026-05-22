@@ -104,8 +104,12 @@ def format_candidate_state_lines(
             visible, key=lambda letter: int(group_for_track(row, letter))
         )
 
+    def _a_line() -> str:
+        tl = build_track_a_list_line(row.period, row.coke, today)
+        return tl.text if tl else ""
+
     builders = {
-        "A": lambda: build_track_a_list_line(row.period, row.coke, today),
+        "A": _a_line,
         "B": lambda: build_track_b_list_line(row.track_b, today),
         "C": lambda: build_track_c_list_line(row.track_c, today),
         "D": lambda: build_track_d_list_line(row.track_d, today),

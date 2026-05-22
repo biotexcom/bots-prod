@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from datetime import date, timedelta
 
+from potential.features.potential_pipeline.render.track_line import TrackLine
 from potential.features.potential_pipeline.render.weekday import (
     format_date_with_relative,
     format_day_month_short,
@@ -15,9 +16,9 @@ from potential.models.track_state import CokeState, PeriodState
 _COKE_TOTAL: int = 21
 
 
-def build_track_a_list_line(period: PeriodState, coke: CokeState, today: date) -> str:
-    if period.kind == PeriodKind.WAITING and period.expected is not None:
-        return format_date_with_relative("🌙", period.expected, today)
+def build_track_a_list_line(
+    period: PeriodState, coke: CokeState, today: date
+) -> TrackLine | None:
     if coke.kind == CokeKind.ACTIVE and coke.coke_start is not None:
         end_day = coke.coke_start + timedelta(days=20)
         date_str = format_day_month_short(end_day, today=today)
@@ -26,6 +27,18 @@ def build_track_a_list_line(period: PeriodState, coke: CokeState, today: date) -
         if coke.coke_day > _COKE_TOTAL:
             overdue = coke.coke_day - _COKE_TOTAL
             overdue_suffix = format_relative_suffix(-overdue)
-            return f"💊 {date_str} {counter} {overdue_suffix}"
-        return f"💊 {date_str} {counter}"
-    return ""
+            text = f"💊 {date_str} {counter} {overdue_suffix}"
+        else:
+            text = f"💊 {date_str} {counter}"
+        return TrackLine(
+            sort_date=end_day, text=text, full_ru=coke.full_ru, full_uz=coke.full_uz
+        )
+    if period.kind == PeriodKind.WAITING and period.expected is not None:
+        text = format_date_with_relative("🌙", period.expected, today)
+        return TrackLine(
+            sort_date=period.expected,
+            text=text,
+            full_ru=period.full_ru,
+            full_uz=period.full_uz,
+        )
+    return None
