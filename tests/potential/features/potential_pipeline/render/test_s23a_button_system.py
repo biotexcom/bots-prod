@@ -14,8 +14,10 @@ from potential.features.potential_pipeline.render.main_card import (
     build_main_card_keyboard,
     count_active_actions,
 )
+from potential.models.analyses_state import AnalysesState
 from potential.models.card_data import PotentialCardData
 from potential.models.doctor_1st_state import Doctor1stState
+from potential.models.doctor_2nd_state import Doctor2ndState
 from potential.models.enums import CardMode, TrackBStageKind, TrackStateKind
 from potential.models.period_enums import CokeKind, PeriodKind
 from potential.models.track_state import (
@@ -25,6 +27,7 @@ from potential.models.track_state import (
     OtherTrackState,
     PeriodState,
 )
+from potential.models.treatment_state import TreatmentState
 
 
 @pytest.fixture(autouse=True)
@@ -53,6 +56,9 @@ def _card(
     track_c: OtherTrackState | None = None,
     track_d: DifTrackState | None = None,
     doctor_1st: Doctor1stState | None = None,
+    analyses: AnalysesState | None = None,
+    treatment: TreatmentState | None = None,
+    doctor_2nd: Doctor2ndState | None = None,
     mode: CardMode = CardMode.NORMAL,
 ) -> PotentialCardData:
     return PotentialCardData(
@@ -65,6 +71,9 @@ def _card(
         track_c=track_c or OtherTrackState(kind=TrackStateKind.EMPTY),
         track_d=track_d or DifTrackState(),
         doctor_1st=doctor_1st or Doctor1stState(),
+        analyses=analyses or AnalysesState(),
+        treatment=treatment or TreatmentState(),
+        doctor_2nd=doctor_2nd or Doctor2ndState(),
         mode=mode,
     )
 
@@ -91,10 +100,7 @@ class TestCountActiveActions:
 
     def test_track_b_analysis_active_counts(self) -> None:
         card = _card(
-            track_b=AnalysisTrackState(
-                kind=TrackStateKind.ANALYSIS_ACTIVE,
-                analyses_kind=TrackBStageKind.ACTIVE,
-            ),
+            analyses=AnalysesState(kind=TrackBStageKind.ACTIVE),
         )
         assert count_active_actions(card) == 1
 
@@ -127,10 +133,7 @@ class TestCountActiveActions:
         card = _card(
             period=PeriodState(kind=PeriodKind.WAITING, expected=date(2026, 6, 1)),
             coke=CokeState(),
-            track_b=AnalysisTrackState(
-                kind=TrackStateKind.ANALYSIS_ACTIVE,
-                analyses_kind=TrackBStageKind.ACTIVE,
-            ),
+            analyses=AnalysesState(kind=TrackBStageKind.ACTIVE),
             track_d=DifTrackState(
                 dif_phase="rescheduled",
                 dif_date=date(2026, 6, 1),
@@ -294,10 +297,7 @@ class TestKeyboardButtonStyles:
         card = _card(
             period=PeriodState(kind=PeriodKind.WAITING, expected=date(2026, 6, 1)),
             coke=CokeState(),
-            track_b=AnalysisTrackState(
-                kind=TrackStateKind.ANALYSIS_ACTIVE,
-                analyses_kind=TrackBStageKind.ACTIVE,
-            ),
+            analyses=AnalysesState(kind=TrackBStageKind.ACTIVE),
         )
         kb = build_main_card_keyboard(card)
         dif = _find_button(kb, "💉")

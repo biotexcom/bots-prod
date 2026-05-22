@@ -21,6 +21,10 @@ from potential.features.potential_pipeline.callbacks import CardAction, PotCard
 from potential.features.potential_pipeline.handlers.card import (
     handle_pot_card_action,
 )
+from potential.models.analyses_state import AnalysesState
+from potential.models.doctor_1st_state import Doctor1stState
+from potential.models.doctor_2nd_state import Doctor2ndState
+from potential.models.treatment_state import TreatmentState
 from potential.models.enums import CardMode, TrackBStageKind, TrackStateKind
 from potential.models.track_state import (
     AnalysisTrackState,
@@ -121,6 +125,10 @@ def _mk_card(
         analyses_kind=analyses_kind,
         treatment_kind=treatment_kind,
     )
+    card.analyses = AnalysesState(kind=analyses_kind)
+    card.treatment = TreatmentState(kind=treatment_kind)
+    card.doctor_1st = Doctor1stState()
+    card.doctor_2nd = Doctor2ndState()
     card.track_c = OtherTrackState(kind=track_c_kind)
     card.track_d = track_d or DifTrackState()
     card.events = []

@@ -13,8 +13,10 @@ from libs.i18n import _lang_var
 from potential.features.potential_pipeline.render.main_card import (
     build_main_card_keyboard,
 )
+from potential.models.analyses_state import AnalysesState
 from potential.models.card_data import PotentialCardData
 from potential.models.doctor_1st_state import Doctor1stState
+from potential.models.doctor_2nd_state import Doctor2ndState
 from potential.models.enums import CardMode, TrackBStageKind, TrackStateKind
 from potential.models.track_state import (
     AnalysisTrackState,
@@ -22,6 +24,7 @@ from potential.models.track_state import (
     OtherTrackState,
     PeriodState,
 )
+from potential.models.treatment_state import TreatmentState
 
 
 @pytest.fixture(autouse=True)
@@ -36,6 +39,9 @@ def _mk_card(
     track_b: AnalysisTrackState | None = None,
     track_c: OtherTrackState | None = None,
     doctor_1st: Doctor1stState | None = None,
+    analyses: AnalysesState | None = None,
+    treatment: TreatmentState | None = None,
+    doctor_2nd: Doctor2ndState | None = None,
     anketa_complete: bool = True,
 ) -> PotentialCardData:
     contact = Contact(
@@ -63,6 +69,9 @@ def _mk_card(
         if track_c is not None
         else OtherTrackState(kind=TrackStateKind.EMPTY),
         doctor_1st=doctor_1st if doctor_1st is not None else Doctor1stState(),
+        analyses=analyses if analyses is not None else AnalysesState(),
+        treatment=treatment if treatment is not None else TreatmentState(),
+        doctor_2nd=doctor_2nd if doctor_2nd is not None else Doctor2ndState(),
         final=None,
         mode=CardMode.NORMAL,
     )
@@ -111,9 +120,7 @@ class TestAnketaIncompleteStyle:
 class TestS32ColorRules:
     def test_green_when_any_stage_active(self) -> None:
         card = _mk_card(
-            track_b=AnalysisTrackState(
-                analyses_kind=TrackBStageKind.ACTIVE,
-            )
+            analyses=AnalysesState(kind=TrackBStageKind.ACTIVE),
         )
         btn = _track_b_btn(card)
         assert btn.style == "success"
@@ -144,9 +151,7 @@ class TestS32ColorRules:
 
     def test_green_beats_anketa_incomplete(self) -> None:
         card = _mk_card(
-            track_b=AnalysisTrackState(
-                analyses_kind=TrackBStageKind.ACTIVE,
-            ),
+            analyses=AnalysesState(kind=TrackBStageKind.ACTIVE),
             anketa_complete=False,
         )
         btn = _track_b_btn(card)
@@ -157,10 +162,10 @@ class TestS32ColorRules:
             track_b=AnalysisTrackState(
                 kind=TrackStateKind.CLOSED_NEGATIVE,
                 substage="doctor_1st",
-                analyses_kind=TrackBStageKind.ACTIVE,
                 doctor_1st_kind=TrackBStageKind.CLOSED_NEGATIVE,
             ),
             doctor_1st=Doctor1stState(kind=TrackBStageKind.CLOSED_NEGATIVE),
+            analyses=AnalysesState(kind=TrackBStageKind.ACTIVE),
         )
         btn = _track_b_btn(card)
         assert btn.style == "danger"
