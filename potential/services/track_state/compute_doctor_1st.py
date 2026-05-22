@@ -1,7 +1,7 @@
 """compute_doctor_1st — 🥼 Doctor 1st event-sourcing fold (S36).
 
 Activates on ACTION_SCHEDULED(kind=doctor_1st). Closes on ANALYSIS_RESULT.
-ACTION_SCHEDULED(kind=analysis) resets the whole cycle to EMPTY.
+ACTION_SCHEDULED(kind=analysis) is ignored — S44 per-stage independence.
 """
 
 from __future__ import annotations

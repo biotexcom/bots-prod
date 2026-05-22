@@ -160,6 +160,13 @@ class TestIsAnyTrackActive:
         )
         assert is_any_track_active(card) is True
 
+    def test_per_stage_doctor_1st_active(self) -> None:
+        """S44: per-stage doctor_1st.kind=ACTIVE → active."""
+        card = _card(
+            doctor_1st=Doctor1stState(kind=TrackBStageKind.ACTIVE),
+        )
+        assert is_any_track_active(card) is True
+
     def test_per_stage_treatment_active(self) -> None:
         """S44: per-stage treatment.kind=ACTIVE → active."""
         card = _card(

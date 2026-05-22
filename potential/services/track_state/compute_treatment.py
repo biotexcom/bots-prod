@@ -2,7 +2,7 @@
 
 ACTION_EXTENDED OVERWRITES full_ru/full_uz (not accumulates).
 ACTION_CANCELLED(treatment_completed) → CLOSED_SUCCESS.
-ACTION_SCHEDULED(kind=analysis) resets the whole cycle to EMPTY.
+ACTION_SCHEDULED(kind=analysis) is ignored — S44 per-stage independence.
 """
 from __future__ import annotations
 

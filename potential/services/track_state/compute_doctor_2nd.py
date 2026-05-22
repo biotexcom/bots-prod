@@ -1,7 +1,7 @@
 """compute_doctor_2nd — 🥼🥼 Doctor 2nd event-sourcing fold (S36).
 
 Only for surrogate_donor program. Activates on ACTION_SCHEDULED(kind=doctor_2nd).
-Closes on ANALYSIS_DONOR_RESULT. Cycle reset on ACTION_SCHEDULED(kind=analysis).
+Closes on ANALYSIS_DONOR_RESULT. ACTION_SCHEDULED(kind=analysis) is ignored — S44.
 """
 from __future__ import annotations
 
