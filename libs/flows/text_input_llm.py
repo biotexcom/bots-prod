@@ -24,7 +24,7 @@ import contextlib
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from enum import StrEnum
-from typing import Any, Final, Literal
+from typing import Any, Literal
 
 import structlog
 from aiogram import Router
@@ -50,10 +50,6 @@ from potential.models.llm import NormalizedResult
 from potential.services.protocols import LLMNormalizer
 
 logger = structlog.get_logger(__name__)
-
-# Phase S11 PM-S11-2: matches `_SHORT_MAX` in `potential.services.llm_normalizer`.
-_MANUAL_SHORT_MAX: Final[int] = 35
-
 
 def _extract_contact_id(callback_data: CallbackData | None) -> int | None:
     """Read `contact_id` from the unpacked callback_data, if present."""
@@ -84,16 +80,12 @@ class SaveContext:
     Consumers route to a banner based on this; the trainee re-enters via the
     same flow once LLM is back.
 
-    Phase S13 sub-scope F: dropped `reason_ru`/`reason_uz` property aliases —
-    consumers migrated to canonical `short_*`/`full_*`.
     """
 
     telegram_id: int
     entity_id: int
     thread_id: int
     entry_msg_id: int
-    short_ru: str
-    short_uz: str
     full_ru: str
     full_uz: str
     original_lang: str
@@ -134,7 +126,6 @@ class TextInputLLMConfig:
     prompt_text: AsyncStrGetter
     btn_cancel_label: str
     entity_id_key: str = "contact_id"
-    llm_method: Literal["bilingual", "short"] = "bilingual"
     screen_builder: AsyncScreenBuilder | None = None
     dynamic_prompt: AsyncScreenBuilder | None = None
 
@@ -157,7 +148,6 @@ async def normalize_text_input(
     state: FSMContext,
     llm: LLMNormalizer,
     *,
-    llm_method: Literal["bilingual", "short"] = "bilingual",
     entity_id_key: str = "contact_id",
 ) -> SaveContext:
     """Public helper — consumer invokes from their `@router.message(SG.waiting_input)`
@@ -187,32 +177,18 @@ async def normalize_text_input(
     lang = _lang_var.get()
     text_raw = msg.text or ""
 
-    if llm_method == "short":
-        result: NormalizedResult = await llm.normalize_short(
-            text_raw,
-            source_lang=lang,  # type: ignore[arg-type]
-        )
-    else:
-        result = await llm.normalize_bilingual(
-            text_raw,
-            source_lang=lang,  # type: ignore[arg-type]
-        )
+    result: NormalizedResult = await llm.normalize_bilingual(
+        text_raw,
+        source_lang=lang,  # type: ignore[arg-type]
+    )
 
     if toast:
         with contextlib.suppress(*_tg_errors):
             await toast.delete()
 
-    short_ru = result.short_ru
-    short_uz = result.short_uz
-    if llm_method == "short":
-        short_ru = short_ru[:_MANUAL_SHORT_MAX].rstrip()
-        short_uz = short_uz[:_MANUAL_SHORT_MAX].rstrip()
-
     await state.update_data(
         original_text=text_raw,
         source_lang=lang,
-        normalized_ru=short_ru,
-        normalized_uz=short_uz,
         full_ru=result.full_ru,
         full_uz=result.full_uz,
         normalized_by_llm=result.normalized_by_llm,
@@ -242,8 +218,6 @@ async def normalize_text_input(
         entity_id=int(data[entity_id_key]),
         thread_id=int(data["entry_thread_id"]),
         entry_msg_id=int(data["entry_msg_id"]),
-        short_ru=short_ru,
-        short_uz=short_uz,
         full_ru=result.full_ru,
         full_uz=result.full_uz,
         original_lang=lang,
@@ -263,10 +237,8 @@ async def build_save_context(
     """
     assert cb.from_user is not None
     data = await state.get_data()
-    short_ru = str(data["normalized_ru"])
-    short_uz = str(data["normalized_uz"])
-    full_ru = str(data.get("full_ru", short_ru))
-    full_uz = str(data.get("full_uz", short_uz))
+    full_ru = str(data.get("full_ru", ""))
+    full_uz = str(data.get("full_uz", ""))
     raw_category = data.get("error_category")
     error_category: Literal["transient", "system", "content"] | None
     if raw_category in ("transient", "system", "content"):
@@ -278,8 +250,6 @@ async def build_save_context(
         entity_id=int(data[entity_id_key]),
         thread_id=int(data["entry_thread_id"]),
         entry_msg_id=int(data["entry_msg_id"]),
-        short_ru=short_ru,
-        short_uz=short_uz,
         full_ru=full_ru,
         full_uz=full_uz,
         original_lang=str(data["source_lang"]),

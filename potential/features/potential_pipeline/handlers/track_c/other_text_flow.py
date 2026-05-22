@@ -115,7 +115,6 @@ def create_other_text_flow_router() -> Router:
         entry_filter=_NeverEntry(),
         prompt_text=flow_prompt_text_input,
         btn_cancel_label=FlowPrompts.flow_cancel_label(),
-        llm_method="short",
         screen_builder=make_flow_screen_builder(),
     )
     parent = Router(name="other_text_flow")
@@ -131,7 +130,7 @@ def create_other_text_flow_router() -> Router:
         bot: FromDishka[Bot],
         settings: FromDishka[Settings],
     ) -> None:
-        ctx = await normalize_text_input(msg, state, llm, llm_method="short")
+        ctx = await normalize_text_input(msg, state, llm)
         # S13 sub-scope D: LLM failure → render main card with banner; abort
         # the stage 2 calendar transition. (Track C entry source surface = main
         # card per other-flow.md exception.)
