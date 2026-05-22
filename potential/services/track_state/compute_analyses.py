@@ -75,6 +75,8 @@ def compute_analyses(
                 is_retake=state.is_retake,
                 submitted_at=submitted_at,
                 closed_at=submitted_at,
+                full_ru=state.full_ru,
+                full_uz=state.full_uz,
             )
             logger.debug("analyses_submitted", event_id=ev.id, contact_id=ev.contact_id)
 

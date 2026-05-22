@@ -188,6 +188,36 @@ def test_cycle_reset_after_closed():
     assert result.full_ru == ""
 
 
+def test_closed_success_preserves_full_text():
+    """S44: ANALYSIS_SUBMITTED preserves full_ru/full_uz from prior reschedule."""
+    events = [
+        _ev(
+            EventType.ACTION_SCHEDULED,
+            {"kind": "analysis", "appointment_date": "2026-05-25"},
+            ev_id=1,
+        ),
+        _ev(
+            EventType.ACTION_EXTENDED,
+            {
+                "previous_event_id": 1,
+                "new_appointment_date": "2026-05-28",
+                "full_ru": "Не нашла машину — приедет позже",
+                "full_uz": "Mashina topmadi — keyin keladi",
+            },
+            ev_id=2,
+        ),
+        _ev(
+            EventType.ANALYSIS_SUBMITTED,
+            {"previous_event_id": 2, "submitted_at": "2026-05-28"},
+            ev_id=3,
+        ),
+    ]
+    result = compute_analyses(events, now=_NOW)
+    assert result.kind == TrackBStageKind.CLOSED_SUCCESS
+    assert result.full_ru == "Не нашла машину — приедет позже"
+    assert result.full_uz == "Mashina topmadi — keyin keladi"
+
+
 def test_ignores_non_analysis_events():
     events = [
         _ev(

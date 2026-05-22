@@ -30,6 +30,20 @@ class TestBug6YellowCircle:
         assert len(lines) == 1
         assert "🟠" in lines[0].text
 
+    def test_closed_success_renders_accordion(self) -> None:
+        """S44: CLOSED_SUCCESS with full_ru/full_uz renders accordion."""
+        state = AnalysesState(
+            kind=TrackBStageKind.CLOSED_SUCCESS,
+            appointment_date=date(2026, 5, 28),
+            closed_at=date(2026, 5, 28),
+            full_ru="Не нашла машину — приедет позже",
+            full_uz="Mashina topmadi — keyin keladi",
+        )
+        lines = build_analyses_lines(state, today=date(2026, 5, 29))
+        assert len(lines) == 1
+        assert lines[0].full_ru == "Не нашла машину — приедет позже"
+        assert lines[0].full_uz == "Mashina topmadi — keyin keladi"
+
     def test_empty_returns_no_lines(self) -> None:
         state = AnalysesState(kind=TrackBStageKind.EMPTY)
         lines = build_analyses_lines(state, today=date(2026, 5, 20))
