@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
+from dataclasses import dataclass
 from datetime import date
 
 from call_bot.models.contact import Contact
@@ -10,6 +12,7 @@ from libs.common.time import business_today
 from libs.i18n import _blood_type_display, _city_display, _lang_var, _t
 from potential.features.potential_pipeline.render.idle_line import build_idle_line
 from potential.features.potential_pipeline.render.track_a_list_line import (
+    _COKE_TOTAL,
     build_track_a_list_line,
 )
 from potential.features.potential_pipeline.render.track_b_list_line import (
@@ -21,12 +24,29 @@ from potential.features.potential_pipeline.render.track_c_list_line import (
 from potential.features.potential_pipeline.render.track_d_list_line import (
     build_track_d_list_line,
 )
+from potential.features.potential_pipeline.render.track_line import TrackLine
 from potential.models.enums import FilterCategory, PriorityGroup, TrackStateKind
 from potential.models.list_page import CandidateRow
+from potential.models.period_enums import CokeKind, PeriodKind
 from potential.services.track_state.priority import (
     group_for_track,
     list_visible_tracks,
 )
+
+
+@dataclass(frozen=True, slots=True)
+class ListExpandable:
+    icon: str
+    full_ru: str
+    full_uz: str
+
+
+@dataclass(frozen=True, slots=True)
+class CandidateListView:
+    main_line: str
+    is_overdue: bool
+    expandables: list[ListExpandable]
+
 
 _FILTER_TO_TRACK: dict[FilterCategory, str] = {
     FilterCategory.TRACK_A: "A",
@@ -36,31 +56,77 @@ _FILTER_TO_TRACK: dict[FilterCategory, str] = {
 }
 
 
-def _wrap_short(ru: str, uz: str) -> str:
-    import html as _html
+def _any_track_overdue(row: CandidateRow, today: date) -> bool:
+    if row.period.kind == PeriodKind.WAITING and row.period.expected and row.period.expected < today:
+        return True
+    if row.coke.kind == CokeKind.ACTIVE and row.coke.coke_day > _COKE_TOTAL:
+        return True
+    if row.track_b.overdue_days > 0:
+        return True
+    if row.track_c.kind == TrackStateKind.OTHER_ACTIVE and row.track_c.overdue_days > 0:
+        return True
+    td = row.track_d
+    if td.flight_phase == "rescheduled" and td.flight_date and td.flight_date < today:
+        return True
+    if td.dif_phase == "rescheduled" and td.dif_date and td.dif_date < today:
+        return True
+    return False
 
-    raw = uz if _lang_var.get() == "uz" else ru
-    return f"<b>«{_html.escape(raw)}»</b>" if raw else ""
 
+def format_candidate_view(
+    row: CandidateRow,
+    today: date | None = None,
+    *,
+    filter_: FilterCategory | None = None,
+) -> CandidateListView | None:
+    if today is None:
+        today = business_today()
 
-def _get_short_text(row: CandidateRow, letter: str) -> str:
-    if letter == "B":
-        state = row.track_b
-        if state.kind == TrackStateKind.TREATMENT_ACTIVE:
-            return _wrap_short(state.short_ru, state.short_uz)
-        if state.kind == TrackStateKind.WAITING_DONOR_VERDICT:
-            return _wrap_short(state.donor_short_ru, state.donor_short_uz)
-        return ""
-    if letter == "C":
-        state_c = row.track_c
-        return _wrap_short(state_c.description_ru, state_c.description_uz)
-    if letter == "D":
-        state_d = row.track_d
-        if state_d.flight_phase == "rescheduled":
-            return _wrap_short(state_d.flight_short_ru, state_d.flight_short_uz)
-        if state_d.dif_phase == "rescheduled":
-            return _wrap_short(state_d.dif_short_ru, state_d.dif_short_uz)
-    return ""
+    visible = list_visible_tracks(row)
+    if not visible:
+        return None
+
+    builders: dict[str, Callable[[], TrackLine | None]] = {
+        "A": lambda: build_track_a_list_line(row.period, row.coke, today),
+        "B": lambda: build_track_b_list_line(row.track_b, today),
+        "C": lambda: build_track_c_list_line(row.track_c, today),
+        "D": lambda: build_track_d_list_line(row.track_d, today),
+    }
+
+    track_lines: list[tuple[str, TrackLine]] = []
+    for letter in visible:
+        tl = builders[letter]()
+        if tl is not None:
+            track_lines.append((letter, tl))
+
+    if not track_lines:
+        return None
+
+    track_lines.sort(key=lambda pair: int(group_for_track(row, pair[0])))
+
+    matched = _FILTER_TO_TRACK.get(filter_) if filter_ is not None else None
+    if matched:
+        for i, (letter, _) in enumerate(track_lines):
+            if letter == matched:
+                track_lines.insert(0, track_lines.pop(i))
+                break
+
+    main_letter, main_tl = track_lines[0]
+    expandables: list[ListExpandable] = []
+
+    if main_tl.full_ru or main_tl.full_uz:
+        expandables.append(ListExpandable(icon="", full_ru=main_tl.full_ru, full_uz=main_tl.full_uz))
+
+    for letter, tl in track_lines[1:]:
+        if tl.full_ru or tl.full_uz:
+            icon = tl.text.split()[0] if tl.text else ""
+            expandables.append(ListExpandable(icon=icon, full_ru=tl.full_ru, full_uz=tl.full_uz))
+
+    return CandidateListView(
+        main_line=main_tl.text,
+        is_overdue=_any_track_overdue(row, today),
+        expandables=expandables,
+    )
 
 
 def format_candidate_state_lines(
@@ -84,47 +150,15 @@ def format_candidate_state_lines(
             result.append(short)
         return result
 
-    visible = list_visible_tracks(row)
-    if not visible:
+    view = format_candidate_view(row, today, filter_=filter_)
+    if view is None:
         line, short = build_idle_line(row, today)
         result = [line]
         if short:
             result.append(short)
         return result
 
-    matched = _FILTER_TO_TRACK.get(filter_) if filter_ is not None else None
-    if matched and matched in visible:
-        rest = sorted(
-            [v for v in visible if v != matched],
-            key=lambda letter: int(group_for_track(row, letter)),
-        )
-        sorted_visible = [matched, *rest]
-    else:
-        sorted_visible = sorted(
-            visible, key=lambda letter: int(group_for_track(row, letter))
-        )
-
-    from potential.features.potential_pipeline.render.track_line import TrackLine
-
-    builders = {
-        "A": lambda: build_track_a_list_line(row.period, row.coke, today),
-        "B": lambda: build_track_b_list_line(row.track_b, today),
-        "C": lambda: build_track_c_list_line(row.track_c, today),
-        "D": lambda: build_track_d_list_line(row.track_d, today),
-    }
-
-    lines: list[str] = []
-    for letter in sorted_visible:
-        result = builders[letter]()
-        if result is None:
-            continue
-        line = result.text if isinstance(result, TrackLine) else result
-        if line:
-            lines.append(line)
-            short = _get_short_text(row, letter)
-            if short:
-                lines.append(short)
-    return lines if lines else ["🆕"]
+    return [view.main_line]
 
 
 def _bmi_icon(bmi: float) -> str:

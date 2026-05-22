@@ -66,7 +66,7 @@ class TestFilterPromotesMatchedTrack:
     """§9/§12: filter active → matched track ↳ line first."""
 
     def test_track_a_filter_promotes_coke_over_treatment(self) -> None:
-        """A+B active, filter TRACK_A → coke line first, treatment second."""
+        """A+B active, filter TRACK_A → coke line is main."""
         row = _row(
             period=PeriodState(kind=PeriodKind.STARTED),
             coke=CokeState(
@@ -83,11 +83,11 @@ class TestFilterPromotesMatchedTrack:
             today=TODAY,
             filter_=FilterCategory.TRACK_A,
         )
+        assert len(lines) == 1
         assert "💊" in lines[0]
-        assert "🤒" in lines[1] or "🤒" in lines[-1]
 
     def test_track_b_filter_promotes_treatment_over_coke(self) -> None:
-        """A+B active, filter TRACK_B → treatment line first, coke second."""
+        """A+B active, filter TRACK_B → treatment line is main."""
         row = _row(
             period=PeriodState(kind=PeriodKind.STARTED),
             coke=CokeState(
@@ -104,11 +104,11 @@ class TestFilterPromotesMatchedTrack:
             today=TODAY,
             filter_=FilterCategory.TRACK_B,
         )
+        assert len(lines) == 1
         assert "🤒" in lines[0]
-        assert "💊" in lines[1] or "💊" in lines[-1]
 
     def test_no_filter_uses_base_priority_order(self) -> None:
-        """Regression: no filter → treatment (priority 5) before coke (priority 7)."""
+        """Regression: no filter → treatment (priority 3) is main line."""
         row = _row(
             period=PeriodState(kind=PeriodKind.STARTED),
             coke=CokeState(
@@ -121,8 +121,8 @@ class TestFilterPromotesMatchedTrack:
             group=PriorityGroup.TREATMENT,
         )
         lines = format_candidate_state_lines(row, today=TODAY)
+        assert len(lines) == 1
         assert "🤒" in lines[0]
-        assert "💊" in lines[1] or "💊" in lines[-1]
 
     def test_filter_none_same_as_no_filter(self) -> None:
         """filter_=None is equivalent to omitting the parameter."""
