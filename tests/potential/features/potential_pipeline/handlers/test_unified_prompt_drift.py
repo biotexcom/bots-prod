@@ -1,4 +1,4 @@
-"""S12 — every consumer flow uses the unified generic prompt.
+"""S46 — every consumer flow uses the unified generic prompt.
 
 Source-grep walk verifying each LLM flow uses flow_prompt_text_input
 from libs.templates.flows and each compound flow / standalone picker uses
@@ -25,6 +25,7 @@ _LLM_FLOW_FILES: list[str] = [
     # Track B
     f"{_BASE}/track_b/analyses_cancel_flow.py",
     f"{_BASE}/track_b/analyses_reschedule_flow.py",
+    f"{_BASE}/track_b/analyses_result_reschedule_flow.py",
     f"{_BASE}/track_b/verdict_rejected_flow.py",
     f"{_BASE}/track_b/donor_verdict_rejected_flow.py",
     f"{_BASE}/track_b/treatment_cancel_flow.py",

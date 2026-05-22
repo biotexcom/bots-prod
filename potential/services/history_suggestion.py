@@ -147,10 +147,7 @@ def _is_negative_event(ev: CandidateEvent) -> bool:
 def build_negative_event_suggestion(
     events: Iterable[CandidateEvent],
 ) -> Suggestion | None:
-    """Find the LATEST negative event and wrap as a Suggestion.
-
-    Delegates to find_last_negative_event for priority logic.
-    """
+    """Find the LATEST negative event and wrap as a Suggestion."""
     ev = find_last_negative_event(events)
     if ev is None:
         return None
@@ -158,12 +155,8 @@ def build_negative_event_suggestion(
 
 
 def _negative_suggestion_from_payload(payload: dict[str, Any]) -> Suggestion:
-    short_ru = _coalesce_str(payload.get("short_ru")) or _coalesce_str(
-        payload.get("full_ru"),
-    )
-    short_uz = _coalesce_str(payload.get("short_uz")) or _coalesce_str(
-        payload.get("full_uz"),
-    )
+    short_ru = _coalesce_str(payload.get("short_ru"), payload.get("full_ru"))
+    short_uz = _coalesce_str(payload.get("short_uz"), payload.get("full_uz"))
     lang = _lang_var.get()
     label_text = short_uz if lang == "uz" else short_ru
     return Suggestion(
@@ -179,8 +172,8 @@ def find_last_negative_event(
 ) -> CandidateEvent | None:
     """Find the LATEST negative event, with CONTACT_REJECTED priority.
 
-    CONTACT_REJECTED always wins over ACTION_CANCELLED because it's the
-    root cause — cancellations are consequences of the rejection.
+    CONTACT_REJECTED always wins over other negative event types because
+    it's the root cause — other cancellations are consequences of the rejection.
     """
     events_list = list(events)
     rejection: CandidateEvent | None = None

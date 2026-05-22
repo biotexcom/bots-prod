@@ -1,9 +1,8 @@
-"""Universal prompts for `libs/flows/` consumers (Phase S12 T11).
+"""Universal prompts for `libs/flows/` consumers.
 
-Replaces 12 per-flow prompt overrides with a single source of truth so the
-UX stays consistent across every text-input + date-picker flow. Bilingual
-via `libs.i18n._t(ru, uz)` resolved at call time per the user's
-`_lang_var`.
+Single source of truth for text-input + date-picker flow strings.
+Bilingual via `libs.i18n._t(ru, uz)` resolved at call time per the
+user's `_lang_var`.
 """
 
 from __future__ import annotations
@@ -18,7 +17,7 @@ class FlowPrompts:
     """Bilingual prompt strings for text-input + date-picker flows.
 
     `text_input()` — used by every `TextInputLLMConfig.prompt_text` consumer.
-    `date_picker()` — used directly by compound-flow stage-2 handlers.
+    `date_picker()` — used by all date-picker flows (standalone and compound-flow stage-2).
     """
 
     @staticmethod
