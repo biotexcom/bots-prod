@@ -18,6 +18,7 @@ Consumed by both ListPageService and filter-menu handlers.
 
 from __future__ import annotations
 
+from copy import replace
 from datetime import date, datetime
 
 import structlog
@@ -44,6 +45,9 @@ from potential.services.track_state.priority import compute_priority_group
 
 logger = structlog.get_logger(__name__)
 
+_EPOCH = datetime(2000, 1, 1)
+_DUMMY_SORT: tuple[int, int, float, int] = (0, 0, 0.0, 0)
+
 
 class FilterCountsService:
     __slots__ = ("_events", "_reader")
@@ -69,8 +73,6 @@ class FilterCountsService:
         now: date = business_today()
         counts: dict[FilterCategory, int] = dict.fromkeys(FilterCategory, 0)
 
-        _epoch = datetime(2000, 1, 1)
-        _dummy_sort: tuple[int, int, float, int] = (0, 0, 0.0, 0)
         for cid in ids:
             events = events_by_id.get(cid, [])
             period = compute_period(events, now=now)
@@ -81,10 +83,10 @@ class FilterCountsService:
             final = compute_finality(events)
             mode = compute_card_mode(events, (period, coke, track_b, track_c), final)
             is_fresh = compute_is_fresh_cycle(events)
-            row = CandidateRow(
+            base = CandidateRow(
                 id=cid,
                 name=None,
-                pipeline_added_at=_epoch,
+                pipeline_added_at=_EPOCH,
                 period=period,
                 coke=coke,
                 track_b=track_b,
@@ -93,24 +95,10 @@ class FilterCountsService:
                 final=final,
                 card_mode=mode,
                 priority_group=PriorityGroup.IDLE,
-                sort_key=_dummy_sort,
+                sort_key=_DUMMY_SORT,
                 is_fresh_cycle=is_fresh,
             )
-            row = CandidateRow(
-                id=row.id,
-                name=row.name,
-                pipeline_added_at=row.pipeline_added_at,
-                period=row.period,
-                coke=row.coke,
-                track_b=row.track_b,
-                track_c=row.track_c,
-                track_d=row.track_d,
-                final=row.final,
-                card_mode=row.card_mode,
-                priority_group=compute_priority_group(row),
-                sort_key=row.sort_key,
-                is_fresh_cycle=row.is_fresh_cycle,
-            )
+            row = replace(base, priority_group=compute_priority_group(base))
             for cat in FilterCategory:
                 if matches_filter(cat, row):
                     counts[cat] += 1
