@@ -1,304 +1,132 @@
-"""Phase S18b — 6-category track-based filter predicates."""
+"""Phase S51 — priority-based filter predicates (replaces S18b)."""
 
 from __future__ import annotations
 
-from datetime import date
+from datetime import datetime
 
+import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from potential.models.enums import CardMode, FilterCategory, TrackStateKind
+from potential.models.enums import (
+    CardMode,
+    FilterCategory,
+    PriorityGroup,
+)
+from potential.models.list_page import CandidateRow
 from potential.models.period_enums import CokeKind, PeriodKind
 from potential.models.track_state import (
     AnalysisTrackState,
     CokeState,
-    DifPhase,
     DifTrackState,
-    FlightPhase,
     OtherTrackState,
     PeriodState,
 )
 from potential.services.track_state.filter_predicates import matches_filter
 
-NOW = date(2026, 5, 6)
+_TS = datetime(2026, 5, 1)
 
 
-def _empty_period() -> PeriodState:
-    return PeriodState()
-
-
-def _empty_coke() -> CokeState:
-    return CokeState()
-
-
-def _empty_b() -> AnalysisTrackState:
-    return AnalysisTrackState(kind=TrackStateKind.EMPTY)
-
-
-def _empty_c() -> OtherTrackState:
-    return OtherTrackState(kind=TrackStateKind.EMPTY)
-
-
-def _empty_d() -> DifTrackState:
-    return DifTrackState()
-
-
-def _kw(
+def _row(
     *,
-    period: PeriodState | None = None,
-    coke: CokeState | None = None,
-    b: AnalysisTrackState | None = None,
-    c: OtherTrackState | None = None,
-    d: DifTrackState | None = None,
-    mode: CardMode = CardMode.NORMAL,
+    priority_group: PriorityGroup = PriorityGroup.IDLE,
+    card_mode: CardMode = CardMode.NORMAL,
     is_fresh_cycle: bool = False,
-) -> dict:
-    return {
-        "period": period or _empty_period(),
-        "coke": coke or _empty_coke(),
-        "track_b": b or _empty_b(),
-        "track_c": c or _empty_c(),
-        "track_d": d or _empty_d(),
-        "final": None,
-        "mode": mode,
-        "is_fresh_cycle": is_fresh_cycle,
-    }
-
-
-# --- NEW ---
-
-
-def test_new_matches_fresh_cycle() -> None:
-    assert matches_filter(FilterCategory.NEW, **_kw(is_fresh_cycle=True))
-
-
-def test_new_rejects_not_fresh() -> None:
-    assert not matches_filter(FilterCategory.NEW, **_kw(is_fresh_cycle=False))
-
-
-def test_new_matches_fresh_even_with_old_tracks() -> None:
-    period = PeriodState(kind=PeriodKind.CANCELLED, closed_at=date(2026, 5, 1))
-    d = DifTrackState(dif_phase="skipped")
-    assert matches_filter(
-        FilterCategory.NEW,
-        **_kw(period=period, d=d, is_fresh_cycle=True),
+) -> CandidateRow:
+    return CandidateRow(
+        id=1,
+        name="Test",
+        pipeline_added_at=_TS,
+        period=PeriodState(),
+        coke=CokeState(),
+        track_b=AnalysisTrackState(),
+        track_c=OtherTrackState(),
+        track_d=DifTrackState(),
+        final=None,
+        card_mode=card_mode,
+        priority_group=priority_group,
+        sort_key=(0, 0, 0.0, 1),
+        is_fresh_cycle=is_fresh_cycle,
     )
 
 
-# --- TRACK_A ---
+class TestMatchesFilter:
+    def test_new_matches_new_group(self) -> None:
+        assert matches_filter(FilterCategory.NEW, _row(priority_group=PriorityGroup.NEW))
+
+    def test_new_rejects_coke(self) -> None:
+        assert not matches_filter(FilterCategory.NEW, _row(priority_group=PriorityGroup.COKE))
+
+    def test_track_a_matches_coke(self) -> None:
+        assert matches_filter(FilterCategory.TRACK_A, _row(priority_group=PriorityGroup.COKE))
+
+    def test_track_a_matches_waiting_period(self) -> None:
+        assert matches_filter(FilterCategory.TRACK_A, _row(priority_group=PriorityGroup.WAITING_PERIOD))
+
+    def test_track_a_rejects_treatment(self) -> None:
+        assert not matches_filter(FilterCategory.TRACK_A, _row(priority_group=PriorityGroup.TREATMENT))
+
+    def test_track_b_matches_treatment(self) -> None:
+        assert matches_filter(FilterCategory.TRACK_B, _row(priority_group=PriorityGroup.TREATMENT))
+
+    def test_track_b_matches_doctor_1st(self) -> None:
+        assert matches_filter(FilterCategory.TRACK_B, _row(priority_group=PriorityGroup.DOCTOR_1ST))
+
+    def test_track_b_matches_analyses(self) -> None:
+        assert matches_filter(FilterCategory.TRACK_B, _row(priority_group=PriorityGroup.ANALYSES))
+
+    def test_track_b_matches_doctor_2nd(self) -> None:
+        assert matches_filter(FilterCategory.TRACK_B, _row(priority_group=PriorityGroup.DOCTOR_2ND))
+
+    def test_track_c_matches_other(self) -> None:
+        assert matches_filter(FilterCategory.TRACK_C, _row(priority_group=PriorityGroup.OTHER))
+
+    def test_track_d_matches_final(self) -> None:
+        assert matches_filter(FilterCategory.TRACK_D, _row(priority_group=PriorityGroup.FINAL))
+
+    def test_track_d_matches_dif(self) -> None:
+        assert matches_filter(FilterCategory.TRACK_D, _row(priority_group=PriorityGroup.DIF))
+
+    def test_idle_matches_idle(self) -> None:
+        assert matches_filter(FilterCategory.IDLE, _row(priority_group=PriorityGroup.IDLE))
+
+    def test_idle_rejects_coke(self) -> None:
+        assert not matches_filter(FilterCategory.IDLE, _row(priority_group=PriorityGroup.COKE))
+
+    def test_in_program_never_matches(self) -> None:
+        for cat in FilterCategory:
+            assert not matches_filter(cat, _row(card_mode=CardMode.IN_PROGRAM))
 
 
-def test_track_a_matches_waiting_period() -> None:
-    period = PeriodState(kind=PeriodKind.WAITING, expected=date(2026, 5, 12))
-    assert matches_filter(FilterCategory.TRACK_A, **_kw(period=period))
+class TestMultiTrackExclusivity:
+    """S51 Bug 2: contact with multiple active tracks appears in ONE filter."""
+
+    def test_coke_plus_treatment_plus_flight_only_track_d(self) -> None:
+        row = _row(priority_group=PriorityGroup.FINAL)
+        assert matches_filter(FilterCategory.TRACK_D, row)
+        assert not matches_filter(FilterCategory.TRACK_A, row)
+        assert not matches_filter(FilterCategory.TRACK_B, row)
+
+    def test_coke_plus_treatment_only_track_b(self) -> None:
+        row = _row(priority_group=PriorityGroup.TREATMENT)
+        assert matches_filter(FilterCategory.TRACK_B, row)
+        assert not matches_filter(FilterCategory.TRACK_A, row)
+
+    def test_coke_plus_period_only_track_a_coke(self) -> None:
+        row = _row(priority_group=PriorityGroup.COKE)
+        assert matches_filter(FilterCategory.TRACK_A, row)
 
 
-def test_track_a_matches_coke_active() -> None:
-    period = PeriodState(kind=PeriodKind.STARTED)
-    coke = CokeState(kind=CokeKind.ACTIVE, coke_day=10)
-    assert matches_filter(FilterCategory.TRACK_A, **_kw(period=period, coke=coke))
+class TestHypothesisPartition:
+    @given(pg=st.sampled_from(list(PriorityGroup)))
+    @settings(max_examples=50)
+    def test_each_priority_matches_exactly_one_filter(self, pg: PriorityGroup) -> None:
+        row = _row(priority_group=pg)
+        matched = [cat for cat in FilterCategory if matches_filter(cat, row)]
+        assert len(matched) == 1, f"PriorityGroup.{pg.name} matched {matched}"
 
-
-def test_track_a_rejects_empty() -> None:
-    assert not matches_filter(FilterCategory.TRACK_A, **_kw())
-
-
-def test_track_a_matches_even_if_rejected() -> None:
-    period = PeriodState(kind=PeriodKind.STARTED)
-    coke = CokeState(kind=CokeKind.ACTIVE, coke_day=5)
-    assert matches_filter(
-        FilterCategory.TRACK_A, **_kw(period=period, coke=coke, mode=CardMode.REJECTED)
-    )
-
-
-# --- TRACK_B ---
-
-
-def test_track_b_matches_analysis_active() -> None:
-    b = AnalysisTrackState(
-        kind=TrackStateKind.ANALYSIS_ACTIVE, appointment_date=date(2026, 5, 14)
-    )
-    assert matches_filter(FilterCategory.TRACK_B, **_kw(b=b))
-
-
-def test_track_b_matches_treatment_active() -> None:
-    b = AnalysisTrackState(
-        kind=TrackStateKind.TREATMENT_ACTIVE, treatment_end_date=date(2026, 5, 30)
-    )
-    assert matches_filter(FilterCategory.TRACK_B, **_kw(b=b))
-
-
-def test_track_b_matches_waiting_donor_verdict() -> None:
-    b = AnalysisTrackState(kind=TrackStateKind.WAITING_DONOR_VERDICT)
-    assert matches_filter(FilterCategory.TRACK_B, **_kw(b=b))
-
-
-def test_track_b_rejects_closed() -> None:
-    b = AnalysisTrackState(kind=TrackStateKind.CLOSED_SUCCESS)
-    assert not matches_filter(FilterCategory.TRACK_B, **_kw(b=b))
-
-
-# --- TRACK_C ---
-
-
-def test_track_c_matches_other_active() -> None:
-    c = OtherTrackState(kind=TrackStateKind.OTHER_ACTIVE, end_date=date(2026, 5, 20))
-    assert matches_filter(FilterCategory.TRACK_C, **_kw(c=c))
-
-
-def test_track_c_rejects_empty() -> None:
-    assert not matches_filter(FilterCategory.TRACK_C, **_kw())
-
-
-# --- TRACK_D ---
-
-
-def test_track_d_matches_dif_rescheduled() -> None:
-    d = DifTrackState(dif_phase="rescheduled", dif_date=date(2026, 5, 28))
-    assert matches_filter(FilterCategory.TRACK_D, **_kw(d=d))
-
-
-def test_track_d_matches_flight_rescheduled() -> None:
-    d = DifTrackState(flight_phase="rescheduled", flight_date=date(2026, 6, 5))
-    assert matches_filter(FilterCategory.TRACK_D, **_kw(d=d))
-
-
-def test_track_d_rejects_no_active_d() -> None:
-    assert not matches_filter(FilterCategory.TRACK_D, **_kw())
-
-
-def test_track_d_rejects_dif_injected() -> None:
-    d = DifTrackState(dif_phase="injected", dif_date=date(2026, 5, 28))
-    assert not matches_filter(FilterCategory.TRACK_D, **_kw(d=d))
-
-
-# --- IDLE ---
-
-
-def test_idle_matches_all_closed() -> None:
-    period = PeriodState(kind=PeriodKind.CANCELLED)
-    assert matches_filter(FilterCategory.IDLE, **_kw(period=period))
-
-
-def test_idle_rejects_fresh_cycle() -> None:
-    assert not matches_filter(FilterCategory.IDLE, **_kw(is_fresh_cycle=True))
-
-
-def test_idle_rejects_active_track() -> None:
-    period = PeriodState(kind=PeriodKind.STARTED)
-    coke = CokeState(kind=CokeKind.ACTIVE, coke_day=5)
-    assert not matches_filter(FilterCategory.IDLE, **_kw(period=period, coke=coke))
-
-
-# --- IN_PROGRAM never matches ---
-
-
-def test_in_program_never_matches_any() -> None:
-    for cat in FilterCategory:
-        assert not matches_filter(cat, **_kw(mode=CardMode.IN_PROGRAM))
-
-
-# --- Edge: idle with D injected (no active D phase) ---
-
-
-def test_idle_with_dif_injected() -> None:
-    period = PeriodState(kind=PeriodKind.CANCELLED)
-    d = DifTrackState(dif_phase="injected", dif_date=date(2026, 5, 1))
-    assert matches_filter(FilterCategory.IDLE, **_kw(period=period, d=d))
-
-
-def test_idle_with_dif_skipped() -> None:
-    period = PeriodState(kind=PeriodKind.CANCELLED)
-    d = DifTrackState(dif_phase="skipped", dif_date=date(2026, 5, 1))
-    assert matches_filter(FilterCategory.IDLE, **_kw(period=period, d=d))
-
-
-# --- Hypothesis: partition invariant ---
-
-
-def _make_period_coke_from_kind(kind: TrackStateKind) -> tuple[PeriodState, CokeState]:
-    mapping: dict[TrackStateKind, tuple[PeriodState, CokeState]] = {
-        TrackStateKind.EMPTY: (PeriodState(), CokeState()),
-        TrackStateKind.WAITING_PERIOD: (
-            PeriodState(kind=PeriodKind.WAITING, expected=date(2026, 5, 20)),
-            CokeState(),
-        ),
-        TrackStateKind.COKE_ACTIVE: (
-            PeriodState(kind=PeriodKind.STARTED),
-            CokeState(kind=CokeKind.ACTIVE, coke_start=date(2026, 5, 1), coke_day=5),
-        ),
-        TrackStateKind.WAITING_COKE: (
-            PeriodState(kind=PeriodKind.STARTED),
-            CokeState(),
-        ),
-        TrackStateKind.CLOSED_SUCCESS: (
-            PeriodState(kind=PeriodKind.STARTED),
-            CokeState(kind=CokeKind.FINISHED, closed_at=date(2026, 5, 20)),
-        ),
-        TrackStateKind.CLOSED_NEGATIVE: (
-            PeriodState(kind=PeriodKind.CANCELLED, closed_at=date(2026, 5, 20)),
-            CokeState(),
-        ),
-    }
-    return mapping.get(kind, (PeriodState(), CokeState()))
-
-
-_a_kinds = st.sampled_from(list(TrackStateKind))
-_dif_phases: st.SearchStrategy[DifPhase | None] = st.sampled_from(
-    [None, "rescheduled", "injected", "skipped"]
-)
-_flight_phases: st.SearchStrategy[FlightPhase | None] = st.sampled_from(
-    [None, "rescheduled", "not_flown"]
-)
-_opt_date = st.just(date(2026, 5, 15)) | st.none()
-_modes = st.sampled_from([CardMode.NORMAL, CardMode.REJECTED])
-
-
-@given(
-    a_kind=_a_kinds,
-    b_kind=_a_kinds,
-    c_kind=_a_kinds,
-    dif_phase=_dif_phases,
-    dif_date=_opt_date,
-    flight_phase=_flight_phases,
-    flight_date=_opt_date,
-    mode=_modes,
-    is_fresh=st.booleans(),
-)
-@settings(max_examples=500)
-def test_partition_exactly_one_category_matches(
-    a_kind: TrackStateKind,
-    b_kind: TrackStateKind,
-    c_kind: TrackStateKind,
-    dif_phase: DifPhase | None,
-    dif_date: date | None,
-    flight_phase: FlightPhase | None,
-    flight_date: date | None,
-    mode: CardMode,
-    is_fresh: bool,
-) -> None:
-    """Every non-IN_PROGRAM contact matches exactly one filter category."""
-    period, coke = _make_period_coke_from_kind(a_kind)
-    kw = _kw(
-        period=period,
-        coke=coke,
-        b=AnalysisTrackState(kind=b_kind),
-        c=OtherTrackState(kind=c_kind),
-        d=DifTrackState(
-            dif_phase=dif_phase,
-            dif_date=dif_date,
-            flight_phase=flight_phase,
-            flight_date=flight_date,
-        ),
-        mode=mode,
-        is_fresh_cycle=is_fresh,
-    )
-    matched = [cat for cat in FilterCategory if matches_filter(cat, **kw)]
-    assert len(matched) >= 1, f"No category matches: {kw}"
-
-
-@given(mode=st.just(CardMode.IN_PROGRAM))
-def test_in_program_matches_nothing(mode: CardMode) -> None:
-    kw = _kw(mode=mode)
-    matched = [cat for cat in FilterCategory if matches_filter(cat, **kw)]
-    assert matched == []
+    @given(pg=st.sampled_from(list(PriorityGroup)))
+    def test_in_program_matches_nothing(self, pg: PriorityGroup) -> None:
+        row = _row(priority_group=pg, card_mode=CardMode.IN_PROGRAM)
+        matched = [cat for cat in FilterCategory if matches_filter(cat, row)]
+        assert matched == []

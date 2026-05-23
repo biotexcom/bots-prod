@@ -2,112 +2,40 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable
 from typing import Final
 
 from potential.models.enums import (
     CardMode,
     FilterCategory,
+    PriorityGroup,
     SubFilterKind,
     TrackStateKind,
 )
 from potential.models.list_page import CandidateRow
 from potential.models.period_enums import CokeKind, PeriodKind
-from potential.models.track_state import (
-    AnalysisTrackState,
-    CokeState,
-    DifTrackState,
-    OtherTrackState,
-    PeriodState,
-)
-from potential.services.track_state.finality import FinalState
-from potential.services.track_state.priority import (
-    ACTIVE_B,
-    is_a_active,
-    is_d_active,
-    is_d_flight,
-)
+from potential.services.track_state.priority import is_d_active, is_d_flight
 
-
-def _new(
-    *,
-    is_fresh_cycle: bool = False,
-    **_: object,
-) -> bool:
-    return is_fresh_cycle
-
-
-def _track_a(*, period: PeriodState, coke: CokeState, **_: object) -> bool:
-    return is_a_active(period, coke)
-
-
-def _track_b(*, track_b: AnalysisTrackState, **_: object) -> bool:
-    return track_b.kind in ACTIVE_B
-
-
-def _track_c(*, track_c: OtherTrackState, **_: object) -> bool:
-    return track_c.kind == TrackStateKind.OTHER_ACTIVE
-
-
-def _track_d(*, track_d: DifTrackState, **_: object) -> bool:
-    return is_d_active(track_d)
-
-
-def _idle(
-    *,
-    period: PeriodState,
-    coke: CokeState,
-    track_b: AnalysisTrackState,
-    track_c: OtherTrackState,
-    track_d: DifTrackState,
-    is_fresh_cycle: bool = False,
-    **_: object,
-) -> bool:
-    if _new(is_fresh_cycle=is_fresh_cycle):
-        return False
-    if is_a_active(period, coke):
-        return False
-    if track_b.kind in ACTIVE_B:
-        return False
-    if track_c.kind == TrackStateKind.OTHER_ACTIVE:
-        return False
-    return not is_d_active(track_d)
-
-
-_PREDICATES: Final[dict[FilterCategory, Callable[..., bool]]] = {
-    FilterCategory.NEW: _new,
-    FilterCategory.TRACK_A: _track_a,
-    FilterCategory.TRACK_B: _track_b,
-    FilterCategory.TRACK_C: _track_c,
-    FilterCategory.TRACK_D: _track_d,
-    FilterCategory.IDLE: _idle,
+_GROUP_TO_CATEGORY: Final[dict[PriorityGroup, FilterCategory]] = {
+    PriorityGroup.FINAL: FilterCategory.TRACK_D,
+    PriorityGroup.DIF: FilterCategory.TRACK_D,
+    PriorityGroup.TREATMENT: FilterCategory.TRACK_B,
+    PriorityGroup.DOCTOR_1ST: FilterCategory.TRACK_B,
+    PriorityGroup.DOCTOR_2ND: FilterCategory.TRACK_B,
+    PriorityGroup.ANALYSES: FilterCategory.TRACK_B,
+    PriorityGroup.COKE: FilterCategory.TRACK_A,
+    PriorityGroup.WAITING_PERIOD: FilterCategory.TRACK_A,
+    PriorityGroup.OTHER: FilterCategory.TRACK_C,
 }
 
 
-def matches_filter(
-    category: FilterCategory,
-    *,
-    period: PeriodState,
-    coke: CokeState,
-    track_b: AnalysisTrackState,
-    track_c: OtherTrackState,
-    track_d: DifTrackState,
-    final: FinalState | None,
-    mode: CardMode,
-    is_fresh_cycle: bool = False,
-) -> bool:
-    if mode == CardMode.IN_PROGRAM:
+def matches_filter(category: FilterCategory, row: CandidateRow) -> bool:
+    if row.card_mode == CardMode.IN_PROGRAM:
         return False
-    return _PREDICATES[category](
-        period=period,
-        coke=coke,
-        track_b=track_b,
-        track_c=track_c,
-        track_d=track_d,
-        final=final,
-        mode=mode,
-        is_fresh_cycle=is_fresh_cycle,
-    )
+    if category == FilterCategory.NEW:
+        return row.priority_group == PriorityGroup.NEW
+    if category == FilterCategory.IDLE:
+        return row.priority_group == PriorityGroup.IDLE
+    return _GROUP_TO_CATEGORY.get(row.priority_group) == category
 
 
 CATEGORY_SUBS: Final[dict[FilterCategory, tuple[SubFilterKind, ...]]] = {
@@ -126,7 +54,7 @@ def matches_sub_filter(sub: SubFilterKind, row: CandidateRow) -> bool:
     if sub == SubFilterKind.COKE:
         return row.coke.kind == CokeKind.ACTIVE
     if sub == SubFilterKind.PERIOD:
-        return row.period.kind == PeriodKind.WAITING
+        return row.period.kind == PeriodKind.WAITING and row.coke.kind != CokeKind.ACTIVE
     if sub == SubFilterKind.DOCTOR:
         b = row.track_b
         if b.kind == TrackStateKind.WAITING_DONOR_VERDICT:

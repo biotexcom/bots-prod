@@ -213,3 +213,15 @@ class TestComputeSubCounts:
         rows = [_row()]
         counts = compute_sub_counts(rows, FilterCategory.NEW)
         assert counts == {}
+
+
+class TestPeriodExcludesActiveCoke:
+    """S51 Bug 2: period sub-filter must exclude contacts with active coke."""
+
+    def test_period_sub_filter_excludes_active_coke(self) -> None:
+        row = _row(
+            period=PeriodState(kind=PeriodKind.WAITING, expected=date(2026, 6, 1)),
+            coke=CokeState(kind=CokeKind.ACTIVE, coke_start=date(2026, 5, 1)),
+        )
+        assert not matches_sub_filter(SubFilterKind.PERIOD, row)
+        assert matches_sub_filter(SubFilterKind.COKE, row)

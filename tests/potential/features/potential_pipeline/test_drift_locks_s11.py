@@ -17,7 +17,7 @@ from potential.features.potential_pipeline.templates.filter_menu import (
 )
 from potential.features.potential_pipeline.templates.list import ListTemplates
 from potential.models.enums import FilterCategory, PriorityGroup, TrackStateKind
-from potential.services.track_state.filter_predicates import _PREDICATES
+from potential.services.track_state.filter_predicates import _GROUP_TO_CATEGORY
 
 # ---------- PM-S11-25: every PriorityGroup has a renderer icon ----------
 
@@ -38,10 +38,14 @@ def test_pm_s11_6_filter_category_has_empty_state_text() -> None:
             assert text, f"empty_state_for({cat}) returned empty for lang={lang}"
 
 
-def test_pm_s11_6_filter_category_in_predicates_dispatch() -> None:
-    """Predicate dispatch must cover every FilterCategory enum value."""
-    missing = [c for c in FilterCategory if c not in _PREDICATES]
-    assert not missing, f"FilterCategory members missing in _PREDICATES: {missing}"
+def test_pm_s11_6_filter_category_in_priority_group_dispatch() -> None:
+    """Every non-NEW/non-IDLE FilterCategory has at least one PriorityGroup mapped."""
+    covered = set(_GROUP_TO_CATEGORY.values())
+    missing = [
+        c for c in FilterCategory
+        if c not in (FilterCategory.NEW, FilterCategory.IDLE) and c not in covered
+    ]
+    assert not missing, f"FilterCategory members missing in _GROUP_TO_CATEGORY: {missing}"
 
 
 def test_pm_s11_6_filter_category_has_header_label() -> None:

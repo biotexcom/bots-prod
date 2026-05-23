@@ -145,21 +145,7 @@ class ListPageService:
 
         # 4. Apply filter predicate post-fold.
         if filter_ is not None:
-            filtered = [
-                r
-                for r in all_rows
-                if matches_filter(
-                    filter_,
-                    period=r.period,
-                    coke=r.coke,
-                    track_b=r.track_b,
-                    track_c=r.track_c,
-                    track_d=r.track_d,
-                    final=r.final,
-                    mode=r.card_mode,
-                    is_fresh_cycle=r.is_fresh_cycle,
-                )
-            ]
+            filtered = [r for r in all_rows if matches_filter(filter_, r)]
             filtered.sort(
                 key=lambda r: compute_filtered_sort_key(r, filter_, now),
             )
