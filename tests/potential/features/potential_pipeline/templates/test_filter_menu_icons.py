@@ -1,6 +1,6 @@
 """S22a §7 + §10 — pin every multi-icon filter button label exactly.
 
-Sort priority L→R: flight > DIF, doctor > treatment > analyses, coke > period.
+Sort priority L→R: flight > DIF, treatment > doctor > analyses, coke > period.
 """
 
 from __future__ import annotations
@@ -18,7 +18,7 @@ from potential.models.enums import FilterCategory
     [
         (FilterCategory.NEW, "🆕"),
         (FilterCategory.TRACK_A, "💊🌙"),
-        (FilterCategory.TRACK_B, "🥼🤒🧪"),
+        (FilterCategory.TRACK_B, "🤒🥼🧪"),
         (FilterCategory.TRACK_C, "🔖"),
         (FilterCategory.TRACK_D, "✈️💉"),
         (FilterCategory.IDLE, "💤"),
@@ -38,9 +38,9 @@ def test_track_a_coke_before_period() -> None:
     assert label.index("💊") < label.index("🌙")
 
 
-def test_track_b_doctor_first_treatment_second_analyses_third() -> None:
+def test_track_b_treatment_first_doctor_second_analyses_third() -> None:
     label = FilterMenuTemplates.icon_label(FilterCategory.TRACK_B)
-    pos_doctor = label.index("🥼")
     pos_treatment = label.index("🤒")
+    pos_doctor = label.index("🥼")
     pos_analyses = label.index("🧪")
-    assert pos_doctor < pos_treatment < pos_analyses
+    assert pos_treatment < pos_doctor < pos_analyses

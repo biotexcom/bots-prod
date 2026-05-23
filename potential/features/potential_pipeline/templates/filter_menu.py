@@ -21,7 +21,7 @@ _SUB_ICON: dict[SubFilterKind, str] = {
 _ICON: dict[FilterCategory, str] = {
     FilterCategory.NEW: "🆕",
     FilterCategory.TRACK_A: "💊🌙",
-    FilterCategory.TRACK_B: "🥼🤒🧪",
+    FilterCategory.TRACK_B: "🤒🥼🧪",
     FilterCategory.TRACK_C: "🔖",
     FilterCategory.TRACK_D: "✈️💉",
     FilterCategory.IDLE: "💤",

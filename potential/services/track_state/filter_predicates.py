@@ -113,8 +113,8 @@ def matches_filter(
 CATEGORY_SUBS: Final[dict[FilterCategory, tuple[SubFilterKind, ...]]] = {
     FilterCategory.TRACK_A: (SubFilterKind.COKE, SubFilterKind.PERIOD),
     FilterCategory.TRACK_B: (
-        SubFilterKind.DOCTOR,
         SubFilterKind.TREATMENT,
+        SubFilterKind.DOCTOR,
         SubFilterKind.ANALYSES,
         SubFilterKind.DONOR,
     ),
