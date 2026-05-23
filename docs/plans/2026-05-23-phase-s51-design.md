@@ -261,6 +261,33 @@ if current_sub is not None:
 
 ---
 
+## Bug 5: Analyses shows 🟢 instead of ❌ when doctor rejects
+
+**Current behavior:** when doctor rejects (`analysis_result(verdict=rejected)`), the analyses stage on the card shows `🟢 🧪` (CLOSED_SUCCESS) because the lab submission was technically successful.
+
+**Expected behavior:** `❌ 🧪` — the analyses stage should show ❌ because the action's purpose wasn't achieved (doctor rejected based on these results).
+
+**Rule:** only actions closed **at the same time** as the rejection get ❌. Actions closed earlier (e.g. DIF injected weeks before) keep their original circle (🟢).
+
+### File: `potential/features/potential_pipeline/render/track_b_analyses_line.py` (lines 35-43)
+
+**BEFORE:**
+```python
+if state.kind == TrackBStageKind.CLOSED_SUCCESS:
+    # ... renders 🟢 🧪
+```
+
+**AFTER:** check if Track B overall ended in rejection — if so, analyses stage gets ❌ instead of 🟢.
+
+The exact implementation depends on whether the analyses stage state model already carries the overall Track B outcome. If not, the renderer needs access to the doctor verdict (e.g. via a new field `track_b_rejected: bool` on the stage state, or by passing the overall `track_b.kind` to the analyses line builder).
+
+### Tests
+
+- Test: analyses CLOSED_SUCCESS + doctor rejected → card shows `❌ 🧪`
+- Test: analyses CLOSED_SUCCESS + doctor ok → card shows `🟢 🧪` (unchanged)
+
+---
+
 ## NOT affected
 
 - List view (`formatting.py`, track line builders) — no circles in list
