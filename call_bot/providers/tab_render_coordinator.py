@@ -7,7 +7,7 @@ from dishka import Provider, Scope, provide
 from call_bot.repositories.redis_call_state import RedisCallState
 from call_bot.repositories.redis_session import RedisTraineeSession
 from call_bot.services.main_message_service import MainMessageService
-from call_bot.services.protocols import CardDataFetcher
+from call_bot.services.protocols import CardDataFetcher, QATabHandler
 from call_bot.services.tab_render_coordinator import TabRenderCoordinator
 from libs.config import Settings
 from potential.repositories.redis_potential_session import RedisPotentialSession
@@ -15,7 +15,7 @@ from potential.services.protocols import ListPageFetcher
 
 
 class TabRenderCoordinatorProvider(Provider):
-    """REQUEST scope: TabRenderCoordinator with 7 deps (Facade — see S5c plan)."""
+    """REQUEST scope: TabRenderCoordinator with deps (Facade — see S5c plan)."""
 
     @provide(scope=Scope.REQUEST)
     def coordinator(
@@ -27,6 +27,7 @@ class TabRenderCoordinatorProvider(Provider):
         pot_session: RedisPotentialSession,
         call_state: RedisCallState,
         settings: Settings,
+        qa: QATabHandler,
     ) -> TabRenderCoordinator:
         return TabRenderCoordinator(
             card_fetcher=card_fetcher,
@@ -36,4 +37,5 @@ class TabRenderCoordinatorProvider(Provider):
             pot_session=pot_session,
             call_state=call_state,
             settings=settings,
+            qa=qa,
         )

@@ -17,7 +17,7 @@ require 7 DI deps on the handler — exceeds the project's 5-deps cap
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
 import structlog
@@ -50,6 +50,7 @@ from potential.services.track_state.filter_migration import parse_filter_or_defa
 
 if TYPE_CHECKING:
     from call_bot.models.card_data import CardData
+    from call_bot.services.protocols import QATabHandler
 
 logger = structlog.get_logger(__name__)
 
@@ -60,6 +61,9 @@ class SwitchResult:
 
     already_active: bool
     popup_text: str | None  # set when switch is blocked (toast only, no edits)
+    entering_qa: bool = False
+    leaving_qa: bool = False
+    cleanup_msg_ids: list[int] = field(default_factory=list)
 
 
 class TabRenderCoordinator:
@@ -69,6 +73,7 @@ class TabRenderCoordinator:
         "_list_fetcher",
         "_main_msg",
         "_pot_session",
+        "_qa",
         "_session",
         "_settings",
     )
@@ -83,6 +88,7 @@ class TabRenderCoordinator:
         pot_session: RedisPotentialSession,
         call_state: RedisCallState,
         settings: Settings,
+        qa: QATabHandler | None = None,
     ) -> None:
         self._card_fetcher = card_fetcher
         self._list_fetcher = list_fetcher
@@ -91,6 +97,7 @@ class TabRenderCoordinator:
         self._pot_session = pot_session
         self._call_state = call_state
         self._settings = settings
+        self._qa = qa
 
     async def switch_tab(
         self,
@@ -113,6 +120,11 @@ class TabRenderCoordinator:
                     popup_text=tab_blocked_from_card_popup(),
                 )
 
+        cleanup_msg_ids: list[int] = []
+        leaving_qa = current == "qa"
+        if leaving_qa and self._qa:
+            cleanup_msg_ids = await self._qa.cleanup(telegram_id)
+
         main_msg_id = await self._session.get_main_msg_id(telegram_id)
         if main_msg_id is None:
             logger.warning(
@@ -122,25 +134,58 @@ class TabRenderCoordinator:
             )
             return SwitchResult(already_active=False, popup_text=None)
 
-        if target == "obzvon":
+        if target == "qa":
+            if not self._qa:
+                return SwitchResult(
+                    already_active=False,
+                    popup_text="⚠️ Q&A недоступен",
+                )
+            try:
+                qa_text = await self._qa.enter(telegram_id)
+            except FileNotFoundError:
+                return SwitchResult(
+                    already_active=False,
+                    popup_text="⚠️ Q&A недоступен",
+                )
+            await self._main_msg.render_main(
+                telegram_id,
+                active_tab=target,
+                main_msg_id=main_msg_id,
+                content_text=qa_text,
+                content_kb=None,
+            )
+        elif target == "obzvon":
             text, kb = await self._render_obzvon(telegram_id)
+            await self._main_msg.render_main(
+                telegram_id,
+                active_tab=target,
+                main_msg_id=main_msg_id,
+                content_text=text,
+                content_kb=kb,
+            )
         else:
             text, kb = await self._render_potential(telegram_id)
+            await self._main_msg.render_main(
+                telegram_id,
+                active_tab=target,
+                main_msg_id=main_msg_id,
+                content_text=text,
+                content_kb=kb,
+            )
 
-        await self._main_msg.render_main(
-            telegram_id,
-            active_tab=target,
-            main_msg_id=main_msg_id,
-            content_text=text,
-            content_kb=kb,
-        )
         logger.info(
             "tab_switched",
             telegram_id=telegram_id,
             from_tab=current,
             to_tab=target,
         )
-        return SwitchResult(already_active=False, popup_text=None)
+        return SwitchResult(
+            already_active=False,
+            popup_text=None,
+            entering_qa=target == "qa",
+            leaving_qa=leaving_qa,
+            cleanup_msg_ids=cleanup_msg_ids,
+        )
 
     async def _render_obzvon(
         self,

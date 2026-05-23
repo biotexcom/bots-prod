@@ -11,6 +11,7 @@ from call_bot.repositories.redis_call_state import RedisCallState
 from call_bot.repositories.redis_session import RedisTraineeSession
 from call_bot.services.main_message_service import MainMessageService
 from call_bot.services.protocols import CardDataFetcher
+from call_bot.services.protocols import QATabHandler
 from call_bot.services.tab_render_coordinator import (
     SwitchResult,
     TabRenderCoordinator,
@@ -90,6 +91,11 @@ def main_msg_mock() -> AsyncMock:
 
 
 @pytest.fixture
+def qa_mock() -> AsyncMock:
+    return AsyncMock(spec=QATabHandler)
+
+
+@pytest.fixture
 def coord(
     session_mock: AsyncMock,
     pot_session_mock: AsyncMock,
@@ -97,6 +103,7 @@ def coord(
     card_fetcher_mock: AsyncMock,
     list_fetcher_mock: AsyncMock,
     main_msg_mock: AsyncMock,
+    qa_mock: AsyncMock,
 ) -> TabRenderCoordinator:
     return TabRenderCoordinator(
         card_fetcher=card_fetcher_mock,
@@ -106,6 +113,7 @@ def coord(
         pot_session=pot_session_mock,
         call_state=call_state_mock,
         settings=_settings(),
+        qa=qa_mock,
     )
 
 
@@ -336,3 +344,65 @@ async def test_switch_to_obzvon_first_ever_tab_proceeds_to_render(
 
     assert result == SwitchResult(already_active=False, popup_text=None)
     main_msg_mock.render_main.assert_awaited_once()
+
+
+# ---------- QA tab paths ----------
+
+
+async def test_switch_to_qa_enters_and_renders(
+    coord: TabRenderCoordinator,
+    session_mock: AsyncMock,
+    qa_mock: AsyncMock,
+    main_msg_mock: AsyncMock,
+) -> None:
+    session_mock.get_active_tab = AsyncMock(return_value="obzvon")
+    qa_mock.enter.return_value = "prompt text"
+
+    result = await coord.switch_tab(TID, target="qa")
+
+    assert not result.already_active
+    assert result.entering_qa
+    qa_mock.enter.assert_awaited_once_with(TID)
+    main_msg_mock.render_main.assert_awaited_once()
+
+
+async def test_switch_from_qa_cleans_up(
+    coord: TabRenderCoordinator,
+    session_mock: AsyncMock,
+    qa_mock: AsyncMock,
+    main_msg_mock: AsyncMock,
+) -> None:
+    session_mock.get_active_tab = AsyncMock(return_value="qa")
+    session_mock.get_current_contact_id = AsyncMock(return_value=None)
+    session_mock.get_batch = AsyncMock(return_value=[])
+    qa_mock.cleanup.return_value = [10, 20, 30]
+
+    result = await coord.switch_tab(TID, target="obzvon")
+
+    assert result.leaving_qa
+    assert result.cleanup_msg_ids == [10, 20, 30]
+    qa_mock.cleanup.assert_awaited_once_with(TID)
+
+
+async def test_switch_to_qa_already_active(
+    coord: TabRenderCoordinator,
+    session_mock: AsyncMock,
+) -> None:
+    session_mock.get_active_tab = AsyncMock(return_value="qa")
+
+    result = await coord.switch_tab(TID, target="qa")
+    assert result.already_active
+
+
+async def test_switch_to_qa_file_not_found(
+    coord: TabRenderCoordinator,
+    session_mock: AsyncMock,
+    qa_mock: AsyncMock,
+) -> None:
+    session_mock.get_active_tab = AsyncMock(return_value="obzvon")
+    qa_mock.enter.side_effect = FileNotFoundError("claude not found")
+
+    result = await coord.switch_tab(TID, target="qa")
+
+    assert result.popup_text is not None
+    assert "⚠️" in result.popup_text
