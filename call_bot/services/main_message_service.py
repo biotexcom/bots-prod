@@ -193,8 +193,10 @@ class MainMessageService:
         blocked_tab: ActiveTab | None,
     ) -> None:
         active = await self._session.get_active_tab(telegram_id)
+        if active is None:
+            return
         await self.update_anchor_tab(
             telegram_id,
-            active_tab=active or "potential",
+            active_tab=active,
             blocked_tab=blocked_tab,
         )
