@@ -251,9 +251,32 @@ async def handle_pot_filter_back_to_list(
         )
         return
 
+    if active is not None:
+        await session.save_ui_state(
+            tid,
+            page=1,
+            filter_key=None,
+            opened_contact_id=ui["opened_contact_id"],
+            search_query=None,
+            sub_filter=None,
+        )
+        counts = await counts_reader.compute_counts(tid)
+        page_data = await list_fetcher.fetch_page(tid, filter_=None, page=1)
+        fire_and_forget_filter_with_list(
+            bot=callback.bot,
+            chat_id=tid,
+            message_id=msg_id,
+            list_text=build_list_text(page_data),
+            active=None,
+            counts=counts,
+            data=page_data,
+        )
+        logger.info("pot_filter_back_to_categories", telegram_id=tid)
+        return
+
     page_data = await list_fetcher.fetch_page(
         tid,
-        filter_=active,
+        filter_=None,
         page=ui["page"] or 1,
         search_query=ui["search_query"],
     )
