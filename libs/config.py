@@ -64,6 +64,9 @@ class Settings(BaseSettings):
     # Anthropic Claude (consumed by potential LLM normalizer post-S12)
     anthropic_api_key: str = ""
 
+    # Q&A assistant — Claude Code project path
+    qa_project_path: str = ""
+
     # Error topic for error alerts → Telegram
     error_topic_group_id: int = 0
     error_topic_id: int = 0
