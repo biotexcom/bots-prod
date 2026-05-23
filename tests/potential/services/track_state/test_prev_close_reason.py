@@ -86,6 +86,37 @@ class TestPeriodPrevClose:
         state = compute_period(events, now=NOW)
         assert state.prev_close_reason == "period_cancelled"
 
+    def test_double_reopen_carries_second_close_reason(self) -> None:
+        events = [
+            _ev(
+                EventType.ACTION_SCHEDULED,
+                {"kind": "period_waiting", "expected_date": "2026-04-01"},
+                ev_id=100,
+            ),
+            _ev(
+                EventType.ACTION_COMPLETED,
+                {"reason_code": ReasonCode.PERIOD_STARTED.value},
+                ev_id=101,
+            ),
+            _ev(
+                EventType.ACTION_SCHEDULED,
+                {"kind": "period_waiting", "expected_date": "2026-05-01"},
+                ev_id=102,
+            ),
+            _ev(
+                EventType.ACTION_CANCELLED,
+                {"reason_code": ReasonCode.PERIOD_CANCELLED.value},
+                ev_id=103,
+            ),
+            _ev(
+                EventType.ACTION_SCHEDULED,
+                {"kind": "period_waiting", "expected_date": "2026-06-10"},
+                ev_id=104,
+            ),
+        ]
+        state = compute_period(events, now=NOW)
+        assert state.prev_close_reason == "period_cancelled"
+
 
 class TestCokePrevClose:
     def test_first_coke_no_prev_close(self) -> None:
