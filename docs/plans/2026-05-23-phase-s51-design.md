@@ -1,12 +1,23 @@
-# Phase S51 — Status circles on all sub-cards
+# Phase S51 — Status circles on sub-cards + filter priority fix
 
-## Summary
+Two independent bugs in one phase.
+
+## Bug 1: Status circles missing/incomplete on sub-cards
 
 Add colored status circles (🟡/🟠/🟢/❌) to every sub-card that has a date. Currently only 3 sub-cards show circles (🧪 analyses waiting, 🥼 doctor 1st, 🤒 treatment). 5 sub-cards with dates are missing them. Additionally, the existing 3 sub-cards only support 🟡/🟠 — they need 🟢/❌ for repeat cycles.
 
+## Bug 2: Filter shows contact in all matching filters instead of one
+
+**Current behavior:** a contact with multiple active tracks (e.g. coke + treatment + flight) appears in ALL matching filters (Track A, Track B, Track D). `matches_filter` checks "is any track of this category active?"
+
+**Expected behavior:** contact appears in exactly ONE filter — the one matching its highest-priority active track. Гавхар with flight(FINAL=1) + treatment(3) + coke(7) should appear only in Track D filter, not in Track A or Track B.
+
+Same rule for sub-filters: within Track A, if both coke and period are active, contact appears only in the coke sub-filter (COKE=7 > WAITING_PERIOD=8). Within Track D, already correct (flight excludes DIF).
+
 ## Scope
 
-**Sub-cards only.** List view, main card, filter menus, and LLM/calendar flow screens are NOT affected.
+**Bug 1:** Sub-cards only. List view, main card, filter menus, LLM/calendar flow screens are NOT affected.
+**Bug 2:** `matches_filter` + `matches_sub_filter` in `filter_predicates.py` + call site in `list_service.py`.
 
 ## Circle colors
 
@@ -95,10 +106,89 @@ def status_circle(
 
 - Update sub-card specs in `docs/potential/` to document circle behavior
 
+---
+
+## Bug 2 — Files affected
+
+### `potential/services/track_state/filter_predicates.py`
+
+**DELETE** individual predicates `_track_a`, `_track_b`, `_track_c`, `_track_d`, `_idle`, `_new`, `_PREDICATES` dict.
+
+**ADD** priority-based mapping and rewrite `matches_filter`:
+
+```python
+_GROUP_TO_CATEGORY: dict[PriorityGroup, FilterCategory] = {
+    PriorityGroup.FINAL: FilterCategory.TRACK_D,
+    PriorityGroup.DIF: FilterCategory.TRACK_D,
+    PriorityGroup.TREATMENT: FilterCategory.TRACK_B,
+    PriorityGroup.DOCTOR_1ST: FilterCategory.TRACK_B,
+    PriorityGroup.DOCTOR_2ND: FilterCategory.TRACK_B,
+    PriorityGroup.ANALYSES: FilterCategory.TRACK_B,
+    PriorityGroup.COKE: FilterCategory.TRACK_A,
+    PriorityGroup.WAITING_PERIOD: FilterCategory.TRACK_A,
+    PriorityGroup.OTHER: FilterCategory.TRACK_C,
+}
+
+def matches_filter(category: FilterCategory, row: CandidateRow) -> bool:
+    if row.card_mode == CardMode.IN_PROGRAM:
+        return False
+    if category == FilterCategory.NEW:
+        return row.priority_group == PriorityGroup.NEW
+    if category == FilterCategory.IDLE:
+        return row.priority_group == PriorityGroup.IDLE
+    return _GROUP_TO_CATEGORY.get(row.priority_group) == category
+```
+
+Signature changes: old `(category, *, period, coke, track_b, ...)` → new `(category, row)`.
+
+**FIX** `matches_sub_filter` for Track A — period sub-filter excludes contacts with active coke:
+
+```python
+# BEFORE
+if sub == SubFilterKind.PERIOD:
+    return row.period.kind == PeriodKind.WAITING
+
+# AFTER
+if sub == SubFilterKind.PERIOD:
+    return row.period.kind == PeriodKind.WAITING and row.coke.kind != CokeKind.ACTIVE
+```
+
+Track B and Track D sub-filters already correct (Track B is single state machine, Track D already excludes DIF when flight active).
+
+### `potential/services/list_service.py` (line 148-162)
+
+**BEFORE:**
+```python
+filtered = [
+    r for r in all_rows
+    if matches_filter(
+        filter_,
+        period=r.period, coke=r.coke, track_b=r.track_b,
+        track_c=r.track_c, track_d=r.track_d,
+        final=r.final, mode=r.card_mode,
+        is_fresh_cycle=r.is_fresh_cycle,
+    )
+]
+```
+
+**AFTER:**
+```python
+filtered = [r for r in all_rows if matches_filter(filter_, r)]
+```
+
+### Tests
+
+- Update existing `matches_filter` tests: contact with multiple active tracks → appears in ONE filter only
+- Add test: Гавхар scenario (coke+treatment+flight → only Track D)
+- Add test: period sub-filter excludes contacts with active coke
+- Update `compute_sub_counts` tests for new counts
+
+---
+
 ## NOT affected
 
 - List view (`formatting.py`, track line builders) — no circles in list
 - Main card (`build_all_track_lines`) — no circles on main card
-- Filter menus — no circles
 - LLM/calendar flow screens — no circles
 - Card rendering on main card body — no circles
+- Filter promotion in `format_candidate_view` — becomes a no-op (contact already in its priority filter) but kept for safety
