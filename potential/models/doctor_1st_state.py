@@ -17,3 +17,4 @@ class Doctor1stState:
     verdict: str | None = None  # "ok" | "treatment_needed" | "rejected"
     full_ru: str = ""
     full_uz: str = ""
+    prev_close_reason: str | None = None

@@ -78,6 +78,7 @@ def compute_track_c(
     chain_ids: set[int] = set()
     extension_count = 0
     end_date: date | None = None
+    prev_close_reason: str | None = None
 
     for ev in track_events:
         et = ev.event_type
@@ -102,6 +103,7 @@ def compute_track_c(
                 other_event_id=other_event_id,
                 full_ru=full_ru,
                 full_uz=full_uz,
+                prev_close_reason=prev_close_reason,
             )
 
         elif et == EventType.ACTION_EXTENDED:
@@ -125,6 +127,7 @@ def compute_track_c(
         elif et == EventType.ACTION_COMPLETED:
             rc = p.get("reason_code")
             if rc == ReasonCode.DONE.value and other_event_id is not None:
+                prev_close_reason = ReasonCode.DONE.value
                 comp_date_raw = p.get("completion_date")
                 closed_at = (
                     date.fromisoformat(str(comp_date_raw))
@@ -151,6 +154,7 @@ def compute_track_c(
         elif et == EventType.ACTION_CANCELLED:
             rc = p.get("reason_code")
             if rc == ReasonCode.OTHER_CANCELLED.value and other_event_id is not None:
+                prev_close_reason = ReasonCode.OTHER_CANCELLED.value
                 reason_ru = str(p.get("full_ru", "") or p.get("short_ru", ""))
                 reason_uz = str(p.get("full_uz", "") or p.get("short_uz", ""))
                 cancel_full_ru = str(p.get("full_ru", ""))

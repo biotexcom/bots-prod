@@ -127,6 +127,7 @@ def compute_track_b(
     treatment_full_ru = ""
     treatment_full_uz = ""
     treatment_extension_count = 0
+    treatment_prev_close: str | None = None
 
     analysis_result_ok_event_id: int | None = None
     analysis_result_ok_date: date | None = None
@@ -165,6 +166,7 @@ def compute_track_b(
                     appointment_event_id=appointment_event_id,
                     is_retake=is_retake,
                     extension_count=0,
+                    prev_close_reason="retake" if is_retake else None,
                 )
             elif kind == "doctor_1st" or kind == "doctor_2nd":
                 analysis_chain_ids.add(ev.id)
@@ -197,6 +199,7 @@ def compute_track_b(
                     full_ru=treatment_full_ru,
                     full_uz=treatment_full_uz,
                     substage=None,
+                    prev_close_reason=treatment_prev_close,
                 )
 
         elif et == EventType.ACTION_EXTENDED:
@@ -379,6 +382,7 @@ def compute_track_b(
                 submitted_event_id = None
                 extension_count = 0
             elif rc == ReasonCode.NOT_TREATED.value and treatment_event_id is not None:
+                treatment_prev_close = ReasonCode.NOT_TREATED.value
                 _treatment_kind = TrackBStageKind.CLOSED_NEGATIVE
                 state = AnalysisTrackState(
                     kind=TrackStateKind.CLOSED_NEGATIVE,
@@ -400,6 +404,7 @@ def compute_track_b(
                 rc == ReasonCode.TREATMENT_COMPLETED.value
                 and treatment_event_id is not None
             ):
+                treatment_prev_close = ReasonCode.TREATMENT_COMPLETED.value
                 _treatment_kind = TrackBStageKind.CLOSED_SUCCESS
                 treatment_chain_ids = set()
                 treatment_event_id = None

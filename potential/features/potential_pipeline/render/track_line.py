@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import date
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Final
 
 if TYPE_CHECKING:
     from potential.models.card_data import PotentialCardData
@@ -16,7 +16,22 @@ class TrackLine:
     full_uz: str = ""
 
 
-def status_circle(expected: date, today: date) -> str:
+_SUCCESS_REASONS: Final[frozenset[str]] = frozenset({
+    "period_started",
+    "coke_course_finished",
+    "retake",
+    "treatment_completed",
+    "done",
+    "injected",
+    "flown",
+})
+
+
+def status_circle(
+    expected: date, today: date, prev_close: str | None = None,
+) -> str:
+    if prev_close is not None:
+        return "🟢" if prev_close in _SUCCESS_REASONS else "❌"
     return "🟡" if expected >= today else "🟠"
 
 

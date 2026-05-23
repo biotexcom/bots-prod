@@ -310,6 +310,7 @@ def compute_period(
     period_date: date | None = None
     full_ru = ""
     full_uz = ""
+    prev_close_reason: str | None = None
     state = PeriodState()
 
     for ev in events:
@@ -328,6 +329,7 @@ def compute_period(
                 kind=PeriodKind.WAITING,
                 expected=expected,
                 waiting_event_id=waiting_event_id,
+                prev_close_reason=prev_close_reason,
             )
 
         elif et == EventType.ACTION_EXTENDED:
@@ -345,6 +347,7 @@ def compute_period(
                     waiting_event_id=waiting_event_id,
                     full_ru=full_ru,
                     full_uz=full_uz,
+                    prev_close_reason=prev_close_reason,
                 )
 
         elif (
@@ -352,6 +355,7 @@ def compute_period(
             and p.get("reason_code") == ReasonCode.PERIOD_STARTED.value
         ):
             if waiting_event_id is not None:
+                prev_close_reason = ReasonCode.PERIOD_STARTED.value
                 raw_pd = p.get("period_date")
                 period_date = date.fromisoformat(str(raw_pd)) if raw_pd else expected
                 waiting_event_id = None
@@ -370,6 +374,7 @@ def compute_period(
             and p.get("reason_code") == ReasonCode.PERIOD_CANCELLED.value
         ):
             if waiting_event_id is not None:
+                prev_close_reason = ReasonCode.PERIOD_CANCELLED.value
                 raw_cancel = p.get("cancel_date")
                 closed_at = (
                     date.fromisoformat(str(raw_cancel))
@@ -417,6 +422,7 @@ def compute_coke(
     extension_count = 0
     full_ru = ""
     full_uz = ""
+    prev_close_reason: str | None = None
     state = CokeState()
 
     for ev in events:
@@ -433,6 +439,7 @@ def compute_coke(
                 kind=CokeKind.ACTIVE,
                 coke_start=coke_start,
                 coke_event_id=coke_event_id,
+                prev_close_reason=prev_close_reason,
             )
 
         elif et == EventType.COKE_EXTENDED:
@@ -458,6 +465,7 @@ def compute_coke(
             and p.get("reason_code") == ReasonCode.COKE_COURSE_FINISHED.value
         ):
             if coke_event_id is not None and coke_start is not None:
+                prev_close_reason = ReasonCode.COKE_COURSE_FINISHED.value
                 raw_end = p.get("end_date")
                 closed_at = (
                     date.fromisoformat(str(raw_end))
@@ -482,6 +490,7 @@ def compute_coke(
             and p.get("reason_code") == ReasonCode.STOPPED_COKE.value
         ):
             if coke_event_id is not None and coke_start is not None:
+                prev_close_reason = ReasonCode.STOPPED_COKE.value
                 raw_stop = p.get("stop_date")
                 closed_at = (
                     date.fromisoformat(str(raw_stop))

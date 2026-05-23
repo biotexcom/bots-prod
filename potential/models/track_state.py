@@ -78,6 +78,7 @@ class PeriodState:
     closed_reason_uz: str = ""
     full_ru: str = ""
     full_uz: str = ""
+    prev_close_reason: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -94,6 +95,7 @@ class CokeState:
     extension_count: int = 0
     full_ru: str = ""
     full_uz: str = ""
+    prev_close_reason: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -152,6 +154,7 @@ class AnalysisTrackState:
     doctor_1st_kind: TrackBStageKind = TrackBStageKind.EMPTY
     treatment_kind: TrackBStageKind = TrackBStageKind.EMPTY
     doctor_2nd_kind: TrackBStageKind = TrackBStageKind.EMPTY
+    prev_close_reason: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -175,6 +178,7 @@ class OtherTrackState:
     # S13: bilingual full-text body for the active/closed-state expandable accordion.
     full_ru: str = ""
     full_uz: str = ""
+    prev_close_reason: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -187,3 +191,5 @@ class DifTrackState:
     flight_date: date | None = None
     flight_full_ru: str = ""
     flight_full_uz: str = ""
+    dif_prev_close: str | None = None
+    flight_prev_close: str | None = None
