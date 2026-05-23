@@ -110,7 +110,7 @@ def test_a_and_b_parallel_one_main_line() -> None:
     )
     lines = format_candidate_state_lines(row, today=TODAY)
     assert len(lines) == 1
-    assert "🤒" in lines[0]
+    assert "💊" in lines[0]
 
 
 def test_determining_track_first_in_main_line() -> None:
@@ -127,7 +127,7 @@ def test_determining_track_first_in_main_line() -> None:
     )
     lines = format_candidate_state_lines(row, today=TODAY)
     assert len(lines) == 1
-    assert "🤒" in lines[0]
+    assert "💊" in lines[0]
 
 
 def test_rejected_mode_shows_normal_tracks() -> None:
@@ -146,7 +146,7 @@ def test_rejected_mode_shows_normal_tracks() -> None:
 # --- S19b §12: expandable text appended after track lines ---
 
 
-def test_treatment_active_one_line(self=None) -> None:
+def test_treatment_active_one_line(self: object = None) -> None:
     row = _row(
         track_b=AnalysisTrackState(
             kind=TrackStateKind.TREATMENT_ACTIVE,

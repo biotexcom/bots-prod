@@ -86,8 +86,8 @@ class TestFilterPromotesMatchedTrack:
         assert len(lines) == 1
         assert "💊" in lines[0]
 
-    def test_track_b_filter_promotes_treatment_over_coke(self) -> None:
-        """A+B active, filter TRACK_B → treatment line is main."""
+    def test_track_b_filter_treatment_still_demotes(self) -> None:
+        """A+B active, filter TRACK_B → treatment demotes (S50), coke is main."""
         row = _row(
             period=PeriodState(kind=PeriodKind.STARTED),
             coke=CokeState(
@@ -105,10 +105,10 @@ class TestFilterPromotesMatchedTrack:
             filter_=FilterCategory.TRACK_B,
         )
         assert len(lines) == 1
-        assert "🤒" in lines[0]
+        assert "💊" in lines[0]
 
-    def test_no_filter_uses_base_priority_order(self) -> None:
-        """Regression: no filter → treatment (priority 3) is main line."""
+    def test_no_filter_treatment_demotes(self) -> None:
+        """S50: no filter → treatment demotes, coke becomes main."""
         row = _row(
             period=PeriodState(kind=PeriodKind.STARTED),
             coke=CokeState(
@@ -122,7 +122,7 @@ class TestFilterPromotesMatchedTrack:
         )
         lines = format_candidate_state_lines(row, today=TODAY)
         assert len(lines) == 1
-        assert "🤒" in lines[0]
+        assert "💊" in lines[0]
 
     def test_filter_none_same_as_no_filter(self) -> None:
         """filter_=None is equivalent to omitting the parameter."""

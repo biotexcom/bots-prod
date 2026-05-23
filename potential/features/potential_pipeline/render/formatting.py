@@ -9,7 +9,7 @@ from datetime import date
 from call_bot.models.contact import Contact
 from call_bot.models.contact_phone import ContactPhone
 from libs.common.time import business_today
-from libs.i18n import _blood_type_display, _city_display, _lang_var, _t
+from libs.i18n import _blood_type_display, _city_display, _t
 from potential.features.potential_pipeline.render.idle_line import build_idle_line
 from potential.features.potential_pipeline.render.track_a_list_line import (
     _COKE_TOTAL,
@@ -57,7 +57,11 @@ _FILTER_TO_TRACK: dict[FilterCategory, str] = {
 
 
 def _any_track_overdue(row: CandidateRow, today: date) -> bool:
-    if row.period.kind == PeriodKind.WAITING and row.period.expected and row.period.expected < today:
+    if (
+        row.period.kind == PeriodKind.WAITING
+        and row.period.expected
+        and row.period.expected < today
+    ):
         return True
     if row.coke.kind == CokeKind.ACTIVE and row.coke.coke_day > _COKE_TOTAL:
         return True
@@ -68,9 +72,11 @@ def _any_track_overdue(row: CandidateRow, today: date) -> bool:
     td = row.track_d
     if td.flight_phase == "rescheduled" and td.flight_date and td.flight_date < today:
         return True
-    if td.dif_phase == "rescheduled" and td.dif_date and td.dif_date < today:
-        return True
-    return False
+    return (
+        td.dif_phase == "rescheduled"
+        and td.dif_date is not None
+        and td.dif_date < today
+    )
 
 
 def format_candidate_view(
@@ -104,6 +110,13 @@ def format_candidate_view(
 
     track_lines.sort(key=lambda pair: int(group_for_track(row, pair[0])))
 
+    treatment_tl: TrackLine | None = None
+    if len(track_lines) > 1:
+        for i, (letter, _) in enumerate(track_lines):
+            if letter == "B" and row.track_b.kind == TrackStateKind.TREATMENT_ACTIVE:
+                treatment_tl = track_lines.pop(i)[1]
+                break
+
     matched = _FILTER_TO_TRACK.get(filter_) if filter_ is not None else None
     if matched:
         for i, (letter, _) in enumerate(track_lines):
@@ -111,16 +124,22 @@ def format_candidate_view(
                 track_lines.insert(0, track_lines.pop(i))
                 break
 
-    main_letter, main_tl = track_lines[0]
+    _, main_tl = track_lines[0]
     expandables: list[ListExpandable] = []
 
     if main_tl.full_ru or main_tl.full_uz:
-        expandables.append(ListExpandable(icon="", full_ru=main_tl.full_ru, full_uz=main_tl.full_uz))
+        expandables.append(
+            ListExpandable(icon="", full_ru=main_tl.full_ru, full_uz=main_tl.full_uz)
+        )
 
-    for letter, tl in track_lines[1:]:
-        if tl.full_ru or tl.full_uz:
-            icon = tl.text.split()[0] if tl.text else ""
-            expandables.append(ListExpandable(icon=icon, full_ru=tl.full_ru, full_uz=tl.full_uz))
+    if treatment_tl and (treatment_tl.full_ru or treatment_tl.full_uz):
+        expandables.append(
+            ListExpandable(
+                icon="🤒",
+                full_ru=treatment_tl.full_ru,
+                full_uz=treatment_tl.full_uz,
+            )
+        )
 
     return CandidateListView(
         main_line=main_tl.text,

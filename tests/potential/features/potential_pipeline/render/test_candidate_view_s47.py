@@ -9,12 +9,15 @@ import pytest
 
 from libs.i18n import _lang_var
 from potential.features.potential_pipeline.render.formatting import (
-    CandidateListView,
-    ListExpandable,
     _any_track_overdue,
     format_candidate_view,
 )
-from potential.models.enums import CardMode, FilterCategory, PriorityGroup, TrackStateKind
+from potential.models.enums import (
+    CardMode,
+    FilterCategory,
+    PriorityGroup,
+    TrackStateKind,
+)
 from potential.models.list_page import CandidateRow
 from potential.models.period_enums import CokeKind, PeriodKind
 from potential.models.track_state import (
@@ -75,19 +78,24 @@ class TestFormatCandidateViewOneLine:
         assert "🧪" in view.main_line
         assert view.expandables == []
 
-    def test_two_tracks_highest_priority_wins(self) -> None:
+    def test_two_tracks_treatment_demotes(self) -> None:
         row = _row(
             track_b=AnalysisTrackState(
                 kind=TrackStateKind.TREATMENT_ACTIVE,
                 treatment_end_date=TODAY + timedelta(days=5),
                 full_ru="лечение",
             ),
-            period=PeriodState(kind=PeriodKind.WAITING, expected=TODAY + timedelta(days=10)),
+            period=PeriodState(
+                kind=PeriodKind.WAITING, expected=TODAY + timedelta(days=10)
+            ),
             group=PriorityGroup.TREATMENT,
         )
         view = format_candidate_view(row, TODAY)
         assert view is not None
-        assert "🤒" in view.main_line
+        assert "🌙" in view.main_line
+        assert len(view.expandables) == 1
+        assert view.expandables[0].icon == "🤒"
+        assert view.expandables[0].full_ru == "лечение"
 
     def test_returns_none_when_no_visible_tracks(self) -> None:
         row = _row()
@@ -110,7 +118,7 @@ class TestExpandables:
         assert view.expandables[0].icon == ""
         assert view.expandables[0].full_ru == "антибиотики"
 
-    def test_secondary_track_full_text_has_icon(self) -> None:
+    def test_secondary_non_treatment_no_expandable(self) -> None:
         row = _row(
             track_b=AnalysisTrackState(
                 kind=TrackStateKind.ANALYSIS_ACTIVE,
@@ -125,14 +133,15 @@ class TestExpandables:
         )
         view = format_candidate_view(row, TODAY)
         assert view is not None
-        exps_with_icon = [e for e in view.expandables if e.icon]
-        assert len(exps_with_icon) >= 1
+        assert view.expandables == []
 
 
 class TestFilterPromotion:
     def test_filtered_track_becomes_main(self) -> None:
         row = _row(
-            period=PeriodState(kind=PeriodKind.WAITING, expected=TODAY + timedelta(days=10)),
+            period=PeriodState(
+                kind=PeriodKind.WAITING, expected=TODAY + timedelta(days=10)
+            ),
             track_b=AnalysisTrackState(
                 kind=TrackStateKind.ANALYSIS_ACTIVE,
                 substage="appointment",
@@ -148,7 +157,9 @@ class TestFilterPromotion:
 class TestAnyTrackOverdue:
     def test_period_overdue(self) -> None:
         row = _row(
-            period=PeriodState(kind=PeriodKind.WAITING, expected=TODAY - timedelta(days=1)),
+            period=PeriodState(
+                kind=PeriodKind.WAITING, expected=TODAY - timedelta(days=1)
+            ),
         )
         assert _any_track_overdue(row, TODAY) is True
 
@@ -203,3 +214,116 @@ class TestAnyTrackOverdue:
             ),
         )
         assert _any_track_overdue(row, TODAY) is False
+
+
+class TestTreatmentDemotion:
+    def test_treatment_alone_stays_main(self) -> None:
+        row = _row(
+            track_b=AnalysisTrackState(
+                kind=TrackStateKind.TREATMENT_ACTIVE,
+                treatment_end_date=TODAY + timedelta(days=5),
+                full_ru="антибиотики",
+                full_uz="antibiotiklar",
+            ),
+        )
+        view = format_candidate_view(row, TODAY)
+        assert view is not None
+        assert "🤒" in view.main_line
+        assert len(view.expandables) == 1
+        assert view.expandables[0].icon == ""
+        assert view.expandables[0].full_ru == "антибиотики"
+
+    def test_treatment_plus_coke_coke_becomes_main(self) -> None:
+        row = _row(
+            track_b=AnalysisTrackState(
+                kind=TrackStateKind.TREATMENT_ACTIVE,
+                treatment_end_date=TODAY + timedelta(days=5),
+                full_ru="антибиотики",
+            ),
+            coke=CokeState(kind=CokeKind.ACTIVE, coke_day=5, coke_start=TODAY),
+            group=PriorityGroup.TREATMENT,
+        )
+        view = format_candidate_view(row, TODAY)
+        assert view is not None
+        assert "💊" in view.main_line
+        assert "🤒" not in view.main_line
+        assert len(view.expandables) == 1
+        assert view.expandables[0].icon == "🤒"
+        assert view.expandables[0].full_ru == "антибиотики"
+
+    def test_treatment_plus_coke_both_have_full_text(self) -> None:
+        row = _row(
+            track_b=AnalysisTrackState(
+                kind=TrackStateKind.TREATMENT_ACTIVE,
+                treatment_end_date=TODAY + timedelta(days=5),
+                full_ru="антибиотики",
+                full_uz="antibiotiklar",
+            ),
+            coke=CokeState(
+                kind=CokeKind.ACTIVE,
+                coke_day=5,
+                coke_start=TODAY,
+                full_ru="начала со 2го дня",
+                full_uz="2-kundan boshladi",
+            ),
+            group=PriorityGroup.TREATMENT,
+        )
+        view = format_candidate_view(row, TODAY)
+        assert view is not None
+        assert "💊" in view.main_line
+        assert len(view.expandables) == 2
+        assert view.expandables[0].icon == ""
+        assert view.expandables[0].full_ru == "начала со 2го дня"
+        assert view.expandables[1].icon == "🤒"
+        assert view.expandables[1].full_ru == "антибиотики"
+
+    def test_treatment_no_full_text_plus_coke_no_blockquote(self) -> None:
+        row = _row(
+            track_b=AnalysisTrackState(
+                kind=TrackStateKind.TREATMENT_ACTIVE,
+                treatment_end_date=TODAY + timedelta(days=5),
+            ),
+            coke=CokeState(kind=CokeKind.ACTIVE, coke_day=5, coke_start=TODAY),
+            group=PriorityGroup.TREATMENT,
+        )
+        view = format_candidate_view(row, TODAY)
+        assert view is not None
+        assert "💊" in view.main_line
+        assert view.expandables == []
+
+    def test_treatment_demotes_even_in_track_b_filter(self) -> None:
+        row = _row(
+            track_b=AnalysisTrackState(
+                kind=TrackStateKind.TREATMENT_ACTIVE,
+                treatment_end_date=TODAY + timedelta(days=5),
+                full_ru="антибиотики",
+            ),
+            coke=CokeState(kind=CokeKind.ACTIVE, coke_day=5, coke_start=TODAY),
+            group=PriorityGroup.TREATMENT,
+        )
+        view = format_candidate_view(row, TODAY, filter_=FilterCategory.TRACK_B)
+        assert view is not None
+        assert "💊" in view.main_line
+        assert len(view.expandables) == 1
+        assert view.expandables[0].icon == "🤒"
+
+    def test_three_tracks_treatment_plus_coke_plus_flight(self) -> None:
+        row = _row(
+            track_b=AnalysisTrackState(
+                kind=TrackStateKind.TREATMENT_ACTIVE,
+                treatment_end_date=TODAY + timedelta(days=5),
+                full_ru="воспаление",
+            ),
+            coke=CokeState(kind=CokeKind.ACTIVE, coke_day=5, coke_start=TODAY),
+            track_d=DifTrackState(
+                flight_phase="rescheduled",
+                flight_date=TODAY + timedelta(days=20),
+            ),
+            group=PriorityGroup.FINAL,
+        )
+        view = format_candidate_view(row, TODAY)
+        assert view is not None
+        assert "✈️" in view.main_line
+        assert len(view.expandables) == 1
+        assert view.expandables[0].icon == "🤒"
+        assert view.expandables[0].full_ru == "воспаление"
