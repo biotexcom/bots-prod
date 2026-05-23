@@ -47,12 +47,16 @@ Track lines: 🔖 Другое FIRST, then A → B → D (not sorted by date). E
 <blockquote expandable>{full_text}</blockquote>
 ```
 
-**Active tracks (S25 Feature 9):** circle prefix + icon + date + relative days. Circle colors (S51):
-- 🟡 = on time (expected ≥ today), first cycle
-- 🟠 = overdue (expected < today), first cycle
-- 🟢 = repeat cycle after successful completion (prev_close in: period_started, coke_course_finished, retake, treatment_completed, done, injected, flown)
-- ❌ = repeat cycle after cancellation (all other prev_close values)
-When 🟢/❌ applies, date-based 🟡/🟠 is overridden. Circles appear on all sub-cards with dates; main card track lines keep 🟡/🟠 only (no prev_close threading).
+**Status circles on tracks (S25 Feature 9 + S51):** every track line starts with a colored circle. Four colors:
+| Circle | Meaning | When |
+|---|---|---|
+| 🟡 | On time | First cycle, deadline not passed yet |
+| 🟠 | Overdue, needs attention | First cycle, deadline already passed |
+| 🟢 | Repeat cycle after success | Contact already completed this step before — previous cycle ended well (period started, coke finished, analyses retaken, treatment completed, DIF injected, flight departed) |
+| ❌ | Repeat cycle after failure | Contact already completed this step before — previous cycle ended badly (period cancelled, coke stopped, not treated, DIF skipped, not flown, doctor rejected) |
+
+**Where 🟢/❌ appear:** sub-cards only (when trainee opens a specific track). Main card and list view show 🟡/🟠 only.
+**Logic:** when a contact enters a track for the second+ time, the circle shows the outcome of the PREVIOUS cycle. First-time tracks show deadline status (on time vs overdue).
 | State | Format |
 |---|---|
 | Period future | `🟡 🌙 12 мая через 5 дн.` |
@@ -101,12 +105,12 @@ When 🟢/❌ applies, date-based 🟡/🟠 is overridden. Circles appear on all
 
 | Icon | Meaning |
 |---|---|
-| `🟡` | Active / waiting, on time (expected ≥ today) |
-| `🟠` | Active / waiting, overdue (expected < today) |
-| `🟢` | Closed success |
-| `❌` | Closed negative (cancelled / failed) |
-| `🔴` | Doctor rejection ONLY |
-| `⚠️` | Overdue suffix (active track) |
+| `🟡` | Active / waiting, on time (deadline not passed). Main card + sub-cards |
+| `🟠` | Active / waiting, overdue (deadline passed). Main card + sub-cards |
+| `🟢` | On main card: closed success. On sub-card (S51): repeat cycle after previous success |
+| `❌` | On main card: closed negative. On sub-card (S51): repeat cycle after previous failure |
+| `🔴` | Doctor rejection ONLY (1st or 2nd doctor) |
+| `⚠️` | Overdue suffix on active tracks (e.g. `⚠️ 3 дн. назад`) |
 
 ### 1.4 Track B — Donor verdict (S15c1)
 
@@ -260,6 +264,34 @@ On LLM failure: source surface re-rendered with one of three category-scoped ban
 - 🔴 Transient error (retry after 1 min)
 - 🚫 System error (try later)
 - ⚠️ Content error (rephrase input)
+
+### 3.3 Sub-card status circles (S51)
+
+Every sub-card with a date shows a status circle before the track line. The circle tells the trainee at a glance whether this is a first attempt or a retry, and if retry — whether the previous attempt succeeded or failed.
+
+**Sub-cards WITH circles (8 total):**
+| Sub-card | Icon | What the circle is based on |
+|---|---|---|
+| 🌙 Месячные (period waiting) | 🌙 | Previous period: started → 🟢, cancelled → ❌ |
+| 💊 Коки (coke active) | 💊 | Previous coke: finished → 🟢, stopped → ❌ |
+| 🧪 Анализы (analyses waiting) | 🧪 | Retake flag: is_retake=true → 🟢 |
+| 🥼 1-й врач (doctor 1st) | 🥼 | Previous doctor visit (if rescheduled after close) |
+| 🤒 Лечение (treatment active) | 🤒 | Previous treatment: completed → 🟢, not treated → ❌ |
+| 🔖 Другое (other active) | 🔖 | Previous other: done → 🟢, cancelled → ❌ |
+| 💉 ДИФ (dif rescheduled) | 💉 | Previous DIF: injected → 🟢, skipped → ❌ |
+| ✈️ Вылет (flight rescheduled) | ✈️ | Previous flight: flown → 🟢, not flown → ❌ |
+
+**Sub-cards WITHOUT circles:** analyses result (🧪 after submit), donor verdict (🥼🥼), finale (🏁) — these have no date to display.
+
+**Examples of what the trainee sees on a sub-card:**
+```
+🟡 🌙 28 мая через 5 дн.          ← first period, on time
+🟠 💊 8 мая 21/21 ⚠️ 4 дн. назад  ← first coke cycle, overdue
+🟢 🌙 10 июн. через 18 дн.        ← second period after first one started successfully
+🟢 💉 14 июн. через 22 дн.        ← second DIF after first was injected
+❌ 🔖 30 мая через 7 дн.           ← second Другое after first was cancelled
+❌ 🤒 15 июн. через 23 дн.        ← second treatment after first was not treated
+```
 
 ---
 
@@ -482,8 +514,8 @@ Main card has a single `🌙💊` button (replaces the switching `🌙 Меся�
 ### 27.5 Sub-filter `🥼🥼` DONOR
 Новый подфильтр `🥼🥼` (2-й врач) в категории TRACK_B. Итого 4 подфильтра: `🥼` doctor, `🤒` treatment, `🧪` analyses, `🥼🥼` donor.
 
-### 27.6 Sub-filter back-navigation
-`◀ Назад` из подфильтра (Level 2) возвращает на filter overlay (Level 1), а НЕ на полный список. Подфильтр очищается из Redis session.
+### 27.6 Sub-filter back-navigation (updated S51)
+`◀ Назад` from a sub-filter (Level 2, e.g. 💊 within 💊🌙) goes back to the main 6-category overlay — NOT to the category sub-filter screen. Both filter and sub-filter are cleared. This matches user expectation: pressing Back should exit the filter entirely, not navigate up one level within the filter hierarchy.
 
 ### 27.7 PeriodTrackState → PeriodState + CokeState (архитектурный split)
 

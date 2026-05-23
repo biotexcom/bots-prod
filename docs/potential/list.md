@@ -183,11 +183,13 @@ Contact with no active tracks (all EMPTY/CLOSED, not NEW):
 - No extensions: `16/21` (stopped on day 16 of 21).
 - With 1 extension: `30/42` (took 30 days out of 42).
 
-**Blockquote** — shown whenever `full_ru`/`full_uz` is non-empty, regardless of close outcome (S51). Positive (✅) also shows accordion if text exists.
+**Expandable text (accordion ▶) (S51):** shown for ALL close outcomes — both ✅ success and ❌ failure — whenever the trainee wrote a reason during the flow. Previously hidden for ✅; now visible so the trainee can review what happened even on successful closes. If no text was entered, no accordion appears.
 
 Examples:
 ```
-↳ 💤 ✅ 🧪 20 апр.                        ← analyses ok, no text
+↳ 💤 ✅ 🧪 20 апр.                        ← analyses ok, no reason text entered → no accordion
+↳ 💤 ✅ 💊 15 мая 21/21                   ← coke finished with reason text
+   <blockquote expandable>Экзамены.</blockquote>
 ↳ 💤 ❌ 🌙 12 апр.                        ← period cancelled
    <blockquote expandable>не хочет ждать</blockquote>
 ↳ 💤 🔴 🥼 25 апр.                        ← 1st doctor rejected (global stop)
@@ -344,16 +346,33 @@ Pressing `[🎯 Фильтр]` changes **only the keyboard** (list text stays):
 [◀ Назад] [🗑 Сбросить]
 ```
 
-| Button | Category | What it shows |
+| Button | Category | Who appears here |
 |---|---|---|
-| `🆕` | NEW | `priority_group == NEW` |
-| `💊🌙` | TRACK_A | `priority_group` in {COKE, WAITING_PERIOD} |
-| `🤒🥼🧪` | TRACK_B | `priority_group` in {TREATMENT, DOCTOR_1ST, DOCTOR_2ND, ANALYSES} |
-| `🔖` | TRACK_C | `priority_group == OTHER` |
-| `✈️💉` | TRACK_D | `priority_group` in {FINAL, DIF} |
-| `💤` | IDLE | `priority_group == IDLE` |
+| `🆕` | NEW | Contacts just added to the pipeline (fresh cycle, no actions yet) |
+| `💊🌙` | TRACK_A | Contacts whose highest-priority active track is period or coke |
+| `🤒🥼🧪` | TRACK_B | Contacts whose highest-priority active track is analyses, doctor, or treatment |
+| `🔖` | TRACK_C | Contacts whose highest-priority active track is Другое |
+| `✈️💉` | TRACK_D | Contacts whose highest-priority active track is DIF or flight |
+| `💤` | IDLE | No active tracks, not new |
 
-**S51 priority-based assignment:** each contact appears in exactly ONE filter — the one matching its highest-priority active track. Priority order: FINAL(1) > DIF(2) > TREATMENT(3) > DOCTOR_1ST(4) > DOCTOR_2ND(5) > ANALYSES(6) > COKE(7) > WAITING_PERIOD(8) > OTHER(9). Contact with flight + treatment + coke → Track D only (FINAL=1 wins). Sub-filters within Track A: period excludes contacts with active coke (coke takes priority).
+**One contact = one filter (S51).** A contact with multiple active tracks appears in exactly ONE filter — the one matching the most urgent track. This prevents duplicates across filters.
+
+Priority from highest to lowest:
+| Priority | Track | Filter |
+|---|---|---|
+| 1 | ✈️ Flight (in program) | `✈️💉` Track D |
+| 2 | 💉 DIF | `✈️💉` Track D |
+| 3 | 🤒 Treatment | `🤒🥼🧪` Track B |
+| 4 | 🥼 1st doctor | `🤒🥼🧪` Track B |
+| 5 | 🥼🥼 2nd doctor | `🤒🥼🧪` Track B |
+| 6 | 🧪 Analyses | `🤒🥼🧪` Track B |
+| 7 | 💊 Coke | `💊🌙` Track A |
+| 8 | 🌙 Period | `💊🌙` Track A |
+| 9 | 🔖 Другое | `🔖` Track C |
+
+**Example:** contact has flight + treatment + coke active simultaneously → appears ONLY in `✈️💉` (flight has priority 1). She does NOT appear in `🤒🥼🧪` or `💊🌙`.
+
+**Sub-filter exclusion in Track A:** when both coke and period are active, the 🌙 sub-filter excludes that contact (shows in 💊 sub-filter only, because coke has higher priority).
 
 ### 3.2. Filter button colors
 
@@ -395,11 +414,11 @@ Single-icon categories (`🆕`, `🔖`, `💤`) have no sub-filters.
 
 ### 3.5. Back navigation — 3 levels
 
-| From | `[◀ Назад]` does |
-|---|---|
-| Level 2 (sub-filter active) | Clear filter + sub-filter → show 6-category overlay (S51) |
-| Level 1 (filter active, no sub-filter) | Clear filter → show 6-category overlay |
-| No filter | Show main list |
+| From | What `[◀ Назад]` does | What trainee sees |
+|---|---|---|
+| Level 2 (sub-filter active, e.g. 💊 within 💊🌙) | Clears both filter and sub-filter (S51) | 6-category overlay (🆕 / 💊🌙 / 🤒🥼🧪 / 🔖 / ✈️💉 / 💤) with full unfiltered list |
+| Level 1 (filter active, no sub-filter, e.g. 💊🌙) | Clears filter | Same 6-category overlay with full unfiltered list |
+| No filter | Hides overlay | Main list without filter buttons |
 
 `[🗑 Сбросить]` at any level: remove everything → main list.
 
