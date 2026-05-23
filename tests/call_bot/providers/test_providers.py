@@ -22,6 +22,7 @@ from libs.repositories.protocols import (
     ManagerRoleReader,
 )
 from potential.providers import get_all_providers as get_selection_providers
+from qa.providers import get_all_providers as get_qa_providers
 
 
 def _all_providers() -> tuple[Provider, ...]:
@@ -32,6 +33,7 @@ def _all_providers() -> tuple[Provider, ...]:
         *get_libs_providers(),
         *get_all_providers(),
         *get_selection_providers(),
+        *get_qa_providers(),
     )
 
 

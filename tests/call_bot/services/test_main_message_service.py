@@ -123,7 +123,7 @@ async def test_install_main_anchor_uses_inline_keyboard(
     markup = anchor_kwargs["reply_markup"]
     assert isinstance(markup, InlineKeyboardMarkup)
     assert len(markup.inline_keyboard) == 1
-    assert len(markup.inline_keyboard[0]) == 2
+    assert len(markup.inline_keyboard[0]) == 3
 
 
 # ---------- update_anchor_tab ----------
@@ -144,7 +144,7 @@ async def test_update_anchor_tab_calls_edit_reply_markup(
     markup = kwargs["reply_markup"]
     assert isinstance(markup, InlineKeyboardMarkup)
     assert len(markup.inline_keyboard) == 1
-    assert len(markup.inline_keyboard[0]) == 2
+    assert len(markup.inline_keyboard[0]) == 3
 
 
 async def test_update_anchor_tab_persists_active_tab(

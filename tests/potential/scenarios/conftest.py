@@ -46,6 +46,7 @@ from main import create_dp
 from potential.features import auto_discover as auto_discover_potential
 from potential.models.llm import NormalizedResult
 from potential.providers import get_all_providers as get_potential_providers
+from qa.providers import get_all_providers as get_qa_providers
 from potential.services.llm_normalizer import GeminiLLMNormalizer
 from potential.services.protocols import LLMNormalizer
 from tests.conftest import create_test_contact_pg, create_test_manager_pg
@@ -196,6 +197,7 @@ async def e2e_bot(
             *_filter_providers(get_libs_providers()),
             *_filter_providers(get_call_bot_providers()),
             *_filter_providers(get_potential_providers()),
+            *_filter_providers(get_qa_providers()),
             provider,
         )
         try:
