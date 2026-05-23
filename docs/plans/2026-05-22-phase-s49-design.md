@@ -14,31 +14,35 @@ Q&A — **отдельный top-level пакет `qa/`** на уровне `cal
 4. Следует тому же паттерну: `qa/features/`, `qa/services/`, `qa/repositories/`, `qa/providers/`
 
 ## UX Flow
+Q&A — **третий таб** в главном меню, рядом с Обзвоном и Потенциальными.
 ```
-1. Менеджер на списке Потенциальных
-2. Нажимает кнопку "❓ Помощь" (inline, отдельной строкой под списком)
-3. Бот:
+Anchor message (tab bar):
+  [📞 Обзвон] [💎 Потенциальные] [❓]
+
+1. Менеджер нажимает таб [❓]
+2. Бот:
    a) Запускает Claude Code subprocess для этого менеджера
-   b) FSM → QASg.waiting_question (менеджер СРАЗУ может писать текст)
-   c) Сохраняет msg_id в Redis
-4. Менеджер пишет вопрос текстом
-5. Бот:
+   b) FSM → QASg.waiting_question
+   c) Anchor: [❓] подсвечен зелёным (active), остальные синие
+   d) Main message → Q&A prompt ("Задайте вопрос...")
+3. Менеджер пишет вопрос текстом
+4. Бот:
    a) send_chat_action("typing") — мгновенно
    b) Пишет вопрос в stdin Claude Code процесса (stream-json format)
    c) Читает stdout (stream-json):
       - thinking events → sendMessageDraft с 🤔 и parse_mode HTML
       - text_delta events → sendMessageDraft с накопленным текстом и parse_mode HTML
-   d) sendMessage — финализирует draft в постоянное сообщение с кнопками
-   e) Под ответом — кнопка: [💎 Потенциальные]
-   f) Сохраняет msg_ids (вопрос + ответ) в Redis
-6. FSM остаётся в QASg.waiting_question — менеджер может писать следующий вопрос
-7. При выходе (кнопка [💎 Потенциальные] или переход на обзвон/другой флоу):
+   d) sendMessage — финализирует draft в постоянное сообщение
+   e) Сохраняет msg_ids (вопрос + ответ) в Redis
+5. FSM остаётся в QASg.waiting_question — менеджер может писать следующий вопрос
+6. Выход — менеджер нажимает [📞 Обзвон] или [💎 Потенциальные]:
    - Убить Claude Code subprocess
    - Удалить все Q&A сообщения из чата (по msg_ids из Redis)
    - Очистить Redis (msg_ids)
    - FSM → clear
-   - Вернуть на список потенциальных (edit main message)
+   - Переключить таб (main message → обзвон или потенциальные)
 ```
+Кнопка "Назад" не нужна — навигация через табы.
 
 ## Verified (2026-05-23)
 Все критические компоненты протестированы в dev:
@@ -186,15 +190,12 @@ class QASg(StatesGroup):
 ```
 
 ### 2. Callbacks
-```python
-class QAAction(CallbackData, prefix="qa"):
-    action: Literal["enter", "back"]
-```
+Не нужны — вход через `TabSwitch(to="qa")`, выход через `TabSwitch(to="obzvon"|"potential")`.
 
 ### 3. Handler
-- `on_enter` — QAAction(enter) → запустить subprocess, FSM → waiting_question
+- `on_tab_qa` — `TabSwitch(to="qa")` → запустить subprocess, FSM → waiting_question, edit main message
 - `on_question` — StateFilter(waiting_question) + Message(F.text) → stream Q&A
-- `on_back` — QAAction(back) → убить процесс, удалить сообщения, FSM clear
+- Tab switch away from Q&A → интегрируется в существующий tab switch handler
 
 ### 4. ClaudeProcessManager
 ```python
@@ -227,10 +228,16 @@ class RedisQASession:
 ```python
 class QATemplates:
     @staticmethod
-    def back_button_label() -> str:
-        return _t(ru="◀ Назад", uz="◀ Orqaga")
+    def enter_prompt() -> str:
+        return _t(
+            ru="❓ <b>Помощник</b>\n\nЗадайте вопрос — я отвечу.",
+            uz="❓ <b>Yordamchi</b>\n\nSavol bering — javob beraman.",
+        )
+
+    @staticmethod
+    def thinking_prefix() -> str:
+        return "🤔 "
 ```
-Back button — generic "Назад", не привязан к конкретному модулю. Хендлер `on_back` определяет куда вернуть (потенциальные / обзвон) по текущему контексту (из какого таба пришёл менеджер).
 
 ### 8. Provider
 - `ClaudeProcessManager` — APP scope (singleton, in-memory dict процессов)
@@ -239,10 +246,11 @@ Back button — generic "Назад", не привязан к конкретн�
 ### 9. ContentFilterMiddleware
 `content_mw.register(QASg.waiting_question.state, ContentRule(allowed={ContentType.TEXT}))` — только текст. Регистрация в `qa/features/qa_assistant/__init__.py::setup()`.
 
-### 10. Entry points (prototype: только потенциальные)
-- Кнопка `QAAction(action="enter")` в `build_list_keyboard()` — отдельный ряд
-- `ListTemplates.btn_qa_help()` — билингвальный текст в `potential/` templates
-- Позже: аналогичная кнопка в `call_bot/` trainee view
+### 10. Entry point — третий таб
+- `ActiveTab` расширяется: `Literal["obzvon", "potential", "qa"]`
+- `build_tab_row` добавляет третью кнопку `[❓]`
+- `TabSwitch(to="qa")` обрабатывается в `qa/` хендлере
+- Tab switch handler (существующий в `libs/`) вызывает Q&A cleanup при уходе с таба
 
 ## Tradeoffs
 | Решение | Почему |
@@ -277,9 +285,8 @@ Back button — generic "Назад", не привязан к конкретн�
 | `qa/providers/__init__.py` | NEW — `get_all_providers()` |
 | `qa/providers/qa_provider.py` | NEW — DI provider |
 | `libs/config.py` | MODIFY — add `qa_project_path` setting |
+| `libs/templates/main_keyboard.py` | MODIFY — `ActiveTab` += "qa", `build_tab_row` += третья кнопка |
 | `main.py` | MODIFY — import + register qa providers + qa routers |
-| `potential/features/potential_pipeline/render/list_view.py` | MODIFY — кнопка "❓ Помощь" |
-| `potential/features/potential_pipeline/templates/list.py` | MODIFY — `btn_qa_help()` |
 | `.gitignore` | MODIFY — add `qa-assistant/` |
 | `qa-assistant/CLAUDE.md` | NEW (gitignored) — system prompt |
 | `qa-assistant/docs/potential/` | NEW (gitignored) — symlinks to potential specs |
@@ -289,6 +296,4 @@ Back button — generic "Назад", не привязан к конкретн�
 ## Not in scope (prototype)
 - Логирование вопросов в БД
 - Rate limiting
-- Q&A из карточки (только из списка)
-- Q&A из обзвона (кнопка в trainee view)
 - Настройка thinking visibility
