@@ -183,7 +183,7 @@ Contact with no active tracks (all EMPTY/CLOSED, not NEW):
 - No extensions: `16/21` (stopped on day 16 of 21).
 - With 1 extension: `30/42` (took 30 days out of 42).
 
-**Blockquote** — only for negative outcomes (❌ and 🔴). Positive (✅) without accordion.
+**Blockquote** — shown whenever `full_ru`/`full_uz` is non-empty, regardless of close outcome (S51). Positive (✅) also shows accordion if text exists.
 
 Examples:
 ```
@@ -346,12 +346,14 @@ Pressing `[🎯 Фильтр]` changes **only the keyboard** (list text stays):
 
 | Button | Category | What it shows |
 |---|---|---|
-| `🆕` | NEW | `is_fresh_cycle` = True |
-| `💊🌙` | TRACK_A | period WAITING or coke ACTIVE |
-| `🤒🥼🧪` | TRACK_B | analyses/doctor/treatment/donor active |
-| `🔖` | TRACK_C | OTHER_ACTIVE |
-| `✈️💉` | TRACK_D | dif or flight rescheduled |
-| `💤` | IDLE | all tracks not active, not new |
+| `🆕` | NEW | `priority_group == NEW` |
+| `💊🌙` | TRACK_A | `priority_group` in {COKE, WAITING_PERIOD} |
+| `🤒🥼🧪` | TRACK_B | `priority_group` in {TREATMENT, DOCTOR_1ST, DOCTOR_2ND, ANALYSES} |
+| `🔖` | TRACK_C | `priority_group == OTHER` |
+| `✈️💉` | TRACK_D | `priority_group` in {FINAL, DIF} |
+| `💤` | IDLE | `priority_group == IDLE` |
+
+**S51 priority-based assignment:** each contact appears in exactly ONE filter — the one matching its highest-priority active track. Priority order: FINAL(1) > DIF(2) > TREATMENT(3) > DOCTOR_1ST(4) > DOCTOR_2ND(5) > ANALYSES(6) > COKE(7) > WAITING_PERIOD(8) > OTHER(9). Contact with flight + treatment + coke → Track D only (FINAL=1 wins). Sub-filters within Track A: period excludes contacts with active coke (coke takes priority).
 
 ### 3.2. Filter button colors
 
@@ -395,7 +397,7 @@ Single-icon categories (`🆕`, `🔖`, `💤`) have no sub-filters.
 
 | From | `[◀ Назад]` does |
 |---|---|
-| Level 2 (sub-filter active) | Clear sub-filter → show Level 1 (sub-filter buttons + list with current filter) |
+| Level 2 (sub-filter active) | Clear filter + sub-filter → show 6-category overlay (S51) |
 | Level 1 (filter active, no sub-filter) | Clear filter → show 6-category overlay |
 | No filter | Show main list |
 

@@ -47,7 +47,12 @@ Track lines: 🔖 Другое FIRST, then A → B → D (not sorted by date). E
 <blockquote expandable>{full_text}</blockquote>
 ```
 
-**Active tracks (S25 Feature 9):** circle prefix + icon + date + relative days. 🟡 = on time/future, 🟠 = overdue.
+**Active tracks (S25 Feature 9):** circle prefix + icon + date + relative days. Circle colors (S51):
+- 🟡 = on time (expected ≥ today), first cycle
+- 🟠 = overdue (expected < today), first cycle
+- 🟢 = repeat cycle after successful completion (prev_close in: period_started, coke_course_finished, retake, treatment_completed, done, injected, flown)
+- ❌ = repeat cycle after cancellation (all other prev_close values)
+When 🟢/❌ applies, date-based 🟡/🟠 is overridden. Circles appear on all sub-cards with dates; main card track lines keep 🟡/🟠 only (no prev_close threading).
 | State | Format |
 |---|---|
 | Period future | `🟡 🌙 12 мая через 5 дн.` |
