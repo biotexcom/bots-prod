@@ -29,7 +29,9 @@ def _period_success_line(
     )
 
 
-def build_coke_track_line(coke: CokeState, today: date) -> TrackLine | None:
+def build_coke_track_line(
+    coke: CokeState, today: date, *, prev_close: str | None = None,
+) -> TrackLine | None:
     if coke.coke_start is None:
         return None
     total = _COKE_TOTAL * (1 + coke.extension_count)
@@ -37,7 +39,7 @@ def build_coke_track_line(coke: CokeState, today: date) -> TrackLine | None:
     date_str = format_day_month_short(end_day, today=today)
     display_day = min(coke.coke_day, total)
     counter = f"{display_day}/{total}"
-    circle = status_circle(end_day, today)
+    circle = status_circle(end_day, today, prev_close)
     if coke.coke_day > total:
         overdue = coke.coke_day - total
         suffix = format_relative_suffix(-overdue)

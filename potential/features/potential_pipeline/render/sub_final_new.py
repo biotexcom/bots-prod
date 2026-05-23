@@ -25,6 +25,7 @@ from potential.features.potential_pipeline.render.header import (
 from potential.features.potential_pipeline.render.program_line import (
     compute_effective_program,
 )
+from potential.features.potential_pipeline.render.track_line import status_circle
 from potential.features.potential_pipeline.render.weekday import (
     format_date_with_relative,
 )
@@ -48,7 +49,8 @@ def build_sub_final_new_text(
     header = build_subcard_header(card, program_type=program_type)
     d = card.track_d
     if d.flight_date is not None:
-        body = format_date_with_relative("✈️", d.flight_date, now)
+        circle = status_circle(d.flight_date, now, d.flight_prev_close)
+        body = f"{circle} {format_date_with_relative('✈️', d.flight_date, now)}"
         full_block = format_full_text_block(
             full_ru=d.flight_full_ru,
             full_uz=d.flight_full_uz,

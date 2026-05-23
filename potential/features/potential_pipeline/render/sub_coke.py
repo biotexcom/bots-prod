@@ -42,7 +42,7 @@ def build_sub_coke_text(
     now: date,
     error_banner: str = "",
 ) -> str:
-    coke_line = build_coke_track_line(state, now)
+    coke_line = build_coke_track_line(state, now, prev_close=state.prev_close_reason)
     body = coke_line.text if coke_line else ""
     full_block = format_full_text_block(full_ru=state.full_ru, full_uz=state.full_uz)
     program_type = compute_effective_program(card.contact, card.events)

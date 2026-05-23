@@ -48,7 +48,7 @@ def build_sub_analyses_waiting_text(
     error_banner: str = "",
 ) -> str:
     assert state.appointment_date is not None
-    circle = status_circle(state.appointment_date, now)
+    circle = status_circle(state.appointment_date, now, state.prev_close_reason)
     body = f"{circle} {format_date_with_relative('🧪', state.appointment_date, now)}"
     full_block = format_full_text_block(full_ru=state.full_ru, full_uz=state.full_uz)
     program_type = compute_effective_program(card.contact, card.events)

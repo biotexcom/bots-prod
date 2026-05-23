@@ -47,7 +47,7 @@ def build_sub_doctor_1st_text(
     header = build_subcard_header(card, program_type=program_type)
     d = card.doctor_1st.scheduled_date
     if d is not None:
-        circle = status_circle(d, now)
+        circle = status_circle(d, now, card.doctor_1st.prev_close_reason)
         body = f"{circle} {format_date_with_relative('🥼', d, now, warn=True)}"
     else:
         body = "🥼"
