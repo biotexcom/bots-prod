@@ -11,12 +11,10 @@ aiogram ≥ 3.25 for the `style` field on InlineKeyboardButton.
 
 from __future__ import annotations
 
-from typing import Final, Literal
+from typing import TYPE_CHECKING, Final, Literal
 
 from aiogram.filters.callback_data import CallbackData
 from aiogram.types import InlineKeyboardButton
-
-from typing import TYPE_CHECKING
 
 from libs.i18n import _t
 from libs.telegram.colored_button import styled_button

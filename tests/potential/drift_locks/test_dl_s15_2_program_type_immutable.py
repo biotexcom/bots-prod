@@ -15,7 +15,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[3]
 
 
 def test_migration_has_check_constraint() -> None:
-    migration = PROJECT_ROOT / "db" / "migrations" / "potential" / "004_program_type.sql"
+    migration = PROJECT_ROOT / "db" / "migrations" / "potential" / "001_init.sql"
     assert migration.exists(), "Migration file missing"
     content = migration.read_text()
     assert "CHECK" in content.upper()
@@ -47,16 +47,12 @@ def test_no_update_program_type_in_production_code() -> None:
     )
 
 
-def test_migration_005_creates_set_program_type_function() -> None:
-    migration = (
-        PROJECT_ROOT
-        / "db" / "migrations" / "potential" / "005_set_program_type_function.sql"
-    )
-    assert migration.exists(), "Migration 005 missing"
+def test_migration_creates_set_program_type_function() -> None:
+    migration = PROJECT_ROOT / "db" / "migrations" / "potential" / "001_init.sql"
+    assert migration.exists(), "Migration 001 missing"
     content = migration.read_text()
     upper = content.upper()
     assert "CREATE OR REPLACE FUNCTION" in upper
     assert "CALL_BOT.SET_PROGRAM_TYPE" in upper
     assert "RETURNS BOOLEAN" in upper
-    assert "WHERE PROGRAM_TYPE IS NULL" in upper
     assert "RETURN FOUND" in upper

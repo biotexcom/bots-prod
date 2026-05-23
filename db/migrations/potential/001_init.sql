@@ -66,25 +66,32 @@ BEGIN
     RETURN FOUND;
 END; $$;
 
--- 5. Backfill pipeline_added_at from existing added_to_pipeline events
-UPDATE call_bot.contacts c
-   SET pipeline_added_at = sub.created_at
-  FROM (
-      SELECT contact_id, MIN(created_at) AS created_at
-        FROM call_bot.candidate_events
-       WHERE event_type = 'added_to_pipeline'
-       GROUP BY contact_id
-  ) sub
- WHERE c.id = sub.contact_id
-   AND c.pipeline_added_at IS NULL;
+-- 5. Data migration: existing wants_program / thinking / manually_added
+--    contacts get an added_to_pipeline event so they appear in Потенциальные.
+INSERT INTO call_bot.candidate_events
+    (contact_id, event_type, payload, created_at, created_by)
+SELECT
+    c.id,
+    'added_to_pipeline',
+    jsonb_build_object(
+        'disposition', c.disposition,
+        'migrated_from_sheets', true
+    ),
+    coalesce(c.disposition_at, now()),
+    c.assigned_to
+FROM call_bot.contacts c
+WHERE c.disposition IN ('wants_program', 'thinking', 'manually_added')
+  AND c.assigned_to IS NOT NULL
+  AND c.status NOT IN ('archived', 'in_program')
+  AND NOT EXISTS (
+      SELECT 1 FROM call_bot.candidate_events e
+      WHERE e.contact_id = c.id AND e.event_type = 'added_to_pipeline'
+  );
 
--- 6. Seed added_to_pipeline events for contacts that have pipeline_added_at but no event
-INSERT INTO call_bot.candidate_events (contact_id, event_type, payload, created_at, created_by)
-SELECT c.id, 'added_to_pipeline', '{"disposition": "wants_program"}'::jsonb,
-       c.pipeline_added_at, c.assigned_to
-  FROM call_bot.contacts c
- WHERE c.pipeline_added_at IS NOT NULL
-   AND NOT EXISTS (
-       SELECT 1 FROM call_bot.candidate_events ce
-        WHERE ce.contact_id = c.id AND ce.event_type = 'added_to_pipeline'
-   );
+-- 6. Backfill contacts.pipeline_added_at for the same population.
+UPDATE call_bot.contacts c
+SET pipeline_added_at = coalesce(c.disposition_at, now())
+WHERE c.disposition IN ('wants_program', 'thinking', 'manually_added')
+  AND c.assigned_to IS NOT NULL
+  AND c.status NOT IN ('archived', 'in_program')
+  AND c.pipeline_added_at IS NULL;
