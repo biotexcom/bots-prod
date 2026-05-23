@@ -39,6 +39,8 @@ from libs.providers import get_libs_providers
 from libs.templates.bot_description import BotDescriptionTemplates as t
 from potential.features import auto_discover as discover_potential_features
 from potential.providers import get_all_providers as get_potential_providers
+from qa.features import auto_discover as discover_qa_features
+from qa.providers import get_all_providers as get_qa_providers
 
 logger = structlog.get_logger(__name__)
 
@@ -134,12 +136,14 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         content_mw = dp["content_filter_mw"]
         call_routers = await discover_call_features(container, content_mw)
         potential_routers = await discover_potential_features(container, content_mw)
+        qa_routers = await discover_qa_features(container, content_mw)
         logger.info(
             "features_discovered",
             call=len(call_routers),
             potential=len(potential_routers),
+            qa=len(qa_routers),
         )
-        for r in chain(call_routers, potential_routers):
+        for r in chain(call_routers, potential_routers, qa_routers):
             dp.include_router(r)
 
         app.state.dp = dp
@@ -244,6 +248,7 @@ def create_app() -> FastAPI:
         *get_libs_providers(),
         *get_call_providers(),
         *get_potential_providers(),
+        *get_qa_providers(),
         FastapiProvider(),
     )
     setup_dishka(container, app)

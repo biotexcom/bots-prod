@@ -1,0 +1,30 @@
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
+
+from aiogram import Router
+
+from qa.features.qa_assistant.handlers.handler import router as qa_router
+
+if TYPE_CHECKING:
+    from libs.middleware import ContentFilterMiddleware
+
+
+def register_all(
+    parent: Router,
+    content_mw: ContentFilterMiddleware | None = None,
+) -> None:
+    if content_mw is not None:
+        from libs.middleware.dialog.content_filter import ContentRule
+        from libs.templates.content_filter import ContentFilterTemplates
+        from qa.features.qa_assistant.states import QASg
+
+        content_mw.register(
+            QASg.waiting_question.state,
+            ContentRule(
+                allowed=frozenset({"text"}),
+                error_msg=ContentFilterTemplates.send_text(),
+            ),
+        )
+
+    parent.include_router(qa_router)
