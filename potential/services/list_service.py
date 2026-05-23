@@ -87,32 +87,43 @@ class ListPageService:
         page: int,
         search_query: str | None = None,
         sub_filter: SubFilterKind | None = None,
+        counts: dict[FilterCategory, int] | None = None,
     ) -> ListPageData:
         if sub_filter and search_query:
             raise ValueError("sub_filter and search_query are mutually exclusive")
-        # 1. Parallel: full unfiltered rows + per-category counts + total.
-        async with asyncio.TaskGroup() as tg:
-            rows_task = tg.create_task(
+        # 1. Parallel: full unfiltered rows + (optional) per-category counts + total.
+        if counts is not None:
+            all_contact_rows, total_unfiltered = await asyncio.gather(
                 self._reader.get_page(
                     telegram_id,
                     filter_=None,
                     offset=0,
                     limit=_UNFILTERED_LIMIT,
                 ),
-                name=f"pot-list-rows-{telegram_id}",
-            )
-            counts_task = tg.create_task(
-                self._counts_reader.compute_counts(telegram_id),
-                name=f"pot-list-counts-{telegram_id}",
-            )
-            total_task = tg.create_task(
                 self._reader.count_active(telegram_id),
-                name=f"pot-list-total-{telegram_id}",
             )
-
-        all_contact_rows: list[ContactRow] = rows_task.result()
-        counts = counts_task.result()
-        total_unfiltered = total_task.result()
+        else:
+            async with asyncio.TaskGroup() as tg:
+                rows_task = tg.create_task(
+                    self._reader.get_page(
+                        telegram_id,
+                        filter_=None,
+                        offset=0,
+                        limit=_UNFILTERED_LIMIT,
+                    ),
+                    name=f"pot-list-rows-{telegram_id}",
+                )
+                counts_task = tg.create_task(
+                    self._counts_reader.compute_counts(telegram_id),
+                    name=f"pot-list-counts-{telegram_id}",
+                )
+                total_task = tg.create_task(
+                    self._reader.count_active(telegram_id),
+                    name=f"pot-list-total-{telegram_id}",
+                )
+            all_contact_rows = rows_task.result()
+            counts = counts_task.result()
+            total_unfiltered = total_task.result()
 
         # 2. Bulk-fetch events once (post-fold filter needs them all).
         events_by_id: dict[int, list[CandidateEvent]] = {}

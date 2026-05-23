@@ -24,6 +24,7 @@ class ListPageFetcher(Protocol):
         page: int,
         search_query: str | None = None,
         sub_filter: SubFilterKind | None = None,
+        counts: dict[FilterCategory, int] | None = None,
     ) -> ListPageData: ...
 
 

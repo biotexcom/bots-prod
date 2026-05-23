@@ -84,6 +84,7 @@ async def handle_open_filter_menu(
         filter_=active,
         page=ui["page"] or 1,
         sub_filter=current_sub,
+        counts=counts,
     )
     fire_and_forget_filter_keyboard(
         bot=callback.bot,
@@ -121,6 +122,7 @@ async def handle_pot_filter_pick(
             filter_=active,
             page=ui["page"] or 1,
             sub_filter=current_sub,
+            counts=counts,
         )
         if not page_data.rows:
             callback_answer.text = FilterMenuTemplates.popup_empty_in_category()
@@ -154,7 +156,7 @@ async def handle_pot_filter_pick(
         search_query=None,
         sub_filter=None,
     )
-    page_data = await list_fetcher.fetch_page(tid, filter_=chosen, page=1)
+    page_data = await list_fetcher.fetch_page(tid, filter_=chosen, page=1, counts=counts)
     list_text = build_list_text(page_data)
     fire_and_forget_filter_with_list(
         bot=callback.bot,
@@ -236,6 +238,7 @@ async def handle_pot_filter_back_to_list(
             tid,
             filter_=active,
             page=ui["page"] or 1,
+            counts=counts,
         )
         fire_and_forget_filter_with_list(
             bot=callback.bot,
@@ -264,7 +267,7 @@ async def handle_pot_filter_back_to_list(
             sub_filter=None,
         )
         counts = await counts_reader.compute_counts(tid)
-        page_data = await list_fetcher.fetch_page(tid, filter_=None, page=1)
+        page_data = await list_fetcher.fetch_page(tid, filter_=None, page=1, counts=counts)
         fire_and_forget_filter_with_list(
             bot=callback.bot,
             chat_id=tid,
