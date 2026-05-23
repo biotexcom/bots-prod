@@ -6,8 +6,6 @@ encoded in TabSwitch.to. Handler is thin: parse → coordinator → toast.
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
-
 import structlog
 from aiogram import Bot, Router, flags
 from aiogram.exceptions import TelegramBadRequest, TelegramNotFound
@@ -19,9 +17,6 @@ from dishka.integrations.aiogram import FromDishka, inject
 from call_bot.services.tab_render_coordinator import TabRenderCoordinator
 from libs.templates.main_keyboard import TabSwitch
 from qa.features.qa_assistant.states import QASg
-
-if TYPE_CHECKING:
-    pass
 
 logger = structlog.get_logger(__name__)
 
