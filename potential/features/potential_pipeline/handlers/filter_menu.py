@@ -122,6 +122,9 @@ async def handle_pot_filter_pick(
             page=ui["page"] or 1,
             sub_filter=current_sub,
         )
+        if not page_data.rows:
+            callback_answer.text = FilterMenuTemplates.popup_empty_in_category()
+            return
         fire_and_forget_filter_keyboard(
             bot=callback.bot,
             chat_id=tid,
@@ -385,6 +388,9 @@ async def handle_pot_filter_page(
         page=callback_data.page,
         sub_filter=current_sub,
     )
+    if not page_data.rows:
+        callback_answer.text = FilterMenuTemplates.popup_empty_in_category()
+        return
     await session.save_ui_state(
         tid,
         page=page_data.page,

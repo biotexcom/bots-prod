@@ -127,7 +127,15 @@ async def test_pick_already_active_reenters_filter_menu(
         **dict.fromkeys(FilterCategory, 0),
         FilterCategory.TRACK_A: 5,
     }
-    fetcher = _list_fetcher()
+    fetcher = AsyncMock()
+    fetcher.fetch_page.return_value = ListPageData(
+        rows=(MagicMock(),),
+        page=1,
+        total_pages=1,
+        total=1,
+        filter=FilterCategory.TRACK_A,
+        counts=dict.fromkeys(FilterCategory, 0),
+    )
 
     await handle_pot_filter_pick(
         _cb(),
