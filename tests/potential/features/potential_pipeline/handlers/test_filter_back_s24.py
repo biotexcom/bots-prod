@@ -172,12 +172,13 @@ class TestSubFilterBackOnClick:
 
 
 class TestNoSubFilterBackFireAndForget:
-    async def test_no_sub_back_uses_fire_and_forget(
+    async def test_no_sub_back_with_filter_uses_filter_overlay(
         self,
         session: AsyncMock,
         list_fetcher: AsyncMock,
         counts_reader: AsyncMock,
     ) -> None:
+        """S48 Fix 2: filter active + no sub → overlay, not list render."""
         session.get_handler_state.return_value = (
             999,
             {
@@ -188,18 +189,23 @@ class TestNoSubFilterBackFireAndForget:
                 "sub_filter": None,
             },
         )
-        list_fetcher.fetch_page.return_value = _page_data(
-            filter_=FilterCategory.TRACK_D,
-        )
+        list_fetcher.fetch_page.return_value = _page_data(filter_=None)
 
-        with patch(
-            "potential.features.potential_pipeline.handlers.filter_menu"
-            ".fire_and_forget_list_render",
-        ) as mock_ff_list:
+        with (
+            patch(
+                "potential.features.potential_pipeline.handlers.filter_menu"
+                ".fire_and_forget_filter_with_list",
+            ) as mock_ff_filter,
+            patch(
+                "potential.features.potential_pipeline.handlers.filter_menu"
+                ".fire_and_forget_list_render",
+            ) as mock_ff_list,
+        ):
             await handle_pot_filter_back_to_list(
                 _make_callback(),
                 session=session,
                 list_fetcher=list_fetcher,
                 counts_reader=counts_reader,
             )
-            mock_ff_list.assert_called_once()
+            mock_ff_filter.assert_called_once()
+            mock_ff_list.assert_not_called()

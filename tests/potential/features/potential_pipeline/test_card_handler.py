@@ -18,6 +18,7 @@ from potential.features.potential_pipeline.callbacks import (
 )
 from potential.features.potential_pipeline.handlers.card import (
     handle_pot_card_action,
+    handle_pot_card_back_to_list,
 )
 from potential.features.potential_pipeline.render.list_view import (
     drain_pending_list_renders,
@@ -216,16 +217,12 @@ async def test_back_to_list_renders_list(
         counts={},
     )
 
-    await handle_pot_card_action(
+    await handle_pot_card_back_to_list(
         _mk_cq(CardAction.BACK_TO_LIST, fake_bot),
-        PotCard(action=CardAction.BACK_TO_LIST),
-        AsyncMock(),
         fsm,
         session=session,
         list_fetcher=list_fetcher,
-        card_fetcher=AsyncMock(),
-        program_type_setter=AsyncMock(),
-        settings=_settings(),
+        main_msg=AsyncMock(),
     )
     list_fetcher.fetch_page.assert_awaited_once_with(
         1,
@@ -249,16 +246,12 @@ async def test_back_to_list_no_msg_id_returns_early(
     fake_bot = AsyncMock()
     list_fetcher = AsyncMock()
 
-    await handle_pot_card_action(
+    await handle_pot_card_back_to_list(
         _mk_cq(CardAction.BACK_TO_LIST, fake_bot),
-        PotCard(action=CardAction.BACK_TO_LIST),
-        AsyncMock(),
         fsm,
         session=session,
         list_fetcher=list_fetcher,
-        card_fetcher=AsyncMock(),
-        program_type_setter=AsyncMock(),
-        settings=_settings(),
+        main_msg=AsyncMock(),
     )
     assert await fsm.get_state() is None
     list_fetcher.fetch_page.assert_not_awaited()

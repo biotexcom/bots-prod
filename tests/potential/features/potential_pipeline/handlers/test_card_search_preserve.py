@@ -6,7 +6,7 @@ from unittest.mock import AsyncMock, MagicMock
 
 from potential.features.potential_pipeline.callbacks import CardAction, PotCard
 from potential.features.potential_pipeline.handlers.card import (
-    handle_pot_card_action,
+    handle_pot_card_back_to_list,
 )
 
 
@@ -49,16 +49,12 @@ class TestBackToListPreservesSearch:
         state = AsyncMock()
         callback_answer = MagicMock()
 
-        await handle_pot_card_action(
+        await handle_pot_card_back_to_list(
             callback,
-            callback_data,
-            callback_answer,
             state,
             session=session,
             list_fetcher=list_fetcher,
-            card_fetcher=AsyncMock(),
-            program_type_setter=AsyncMock(),
-            settings=_settings(),
+            main_msg=AsyncMock(),
         )
 
         list_fetcher.fetch_page.assert_called_once()
@@ -99,16 +95,12 @@ class TestBackToListPreservesSearch:
         state = AsyncMock()
         callback_answer = MagicMock()
 
-        await handle_pot_card_action(
+        await handle_pot_card_back_to_list(
             callback,
-            callback_data,
-            callback_answer,
             state,
             session=session,
             list_fetcher=list_fetcher,
-            card_fetcher=AsyncMock(),
-            program_type_setter=AsyncMock(),
-            settings=_settings(),
+            main_msg=AsyncMock(),
         )
 
         session.save_ui_state.assert_called_once()

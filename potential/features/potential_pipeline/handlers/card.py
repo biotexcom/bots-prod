@@ -3,12 +3,13 @@
 from __future__ import annotations
 
 import structlog
-from aiogram import Router, flags
+from aiogram import F, Router, flags
 from aiogram.fsm.context import FSMContext
 from aiogram.types import CallbackQuery
 from aiogram.utils.callback_answer import CallbackAnswer
 from dishka.integrations.aiogram import FromDishka, inject
 
+from call_bot.services.main_message_service import MainMessageService
 from libs.config import Settings
 from potential.features.potential_pipeline.callbacks import (
     CardAction,
@@ -71,6 +72,50 @@ def _blocking_popup(card: PotentialCardData, action: CardAction) -> str | None:
     return None
 
 
+async def handle_pot_card_back_to_list(
+    callback: CallbackQuery,
+    state: FSMContext,
+    *,
+    session: RedisPotentialSession,
+    list_fetcher: ListPageFetcher,
+    main_msg: MainMessageService,
+) -> None:
+    assert callback.from_user is not None
+    assert callback.bot is not None
+    telegram_id = callback.from_user.id
+    msg_id, ui = await session.get_handler_state(telegram_id)
+    page = ui["page"] or 1
+    filter_key = ui["filter"]
+    search_query = ui["search_query"]
+    active_filter = parse_filter_or_default(filter_key)
+    await state.clear()
+    if msg_id is None:
+        logger.warning("pot_back_no_msg_id", telegram_id=telegram_id)
+        return
+    page_data = await list_fetcher.fetch_page(
+        telegram_id,
+        filter_=active_filter,
+        page=page,
+        search_query=search_query,
+    )
+    await session.save_ui_state(
+        telegram_id,
+        page=page_data.page,
+        filter_key=filter_key,
+        opened_contact_id=None,
+        search_query=search_query,
+        sub_filter=None,
+    )
+    fire_and_forget_list_render(
+        callback.bot,
+        telegram_id,
+        page_data,
+        msg_id=msg_id,
+    )
+    await main_msg.set_anchor_block(telegram_id, blocked_tab=None)
+    logger.info("pot_card_back_to_list", telegram_id=telegram_id)
+
+
 async def handle_pot_card_action(
     callback: CallbackQuery,
     callback_data: PotCard,
@@ -87,38 +132,6 @@ async def handle_pot_card_action(
     assert callback.bot is not None
     telegram_id = callback.from_user.id
     action = callback_data.action
-
-    if action == CardAction.BACK_TO_LIST:
-        msg_id, ui = await session.get_handler_state(telegram_id)
-        page = ui["page"] or 1
-        filter_key = ui["filter"]
-        search_query = ui["search_query"]
-        active_filter = parse_filter_or_default(filter_key)
-        await state.clear()
-        if msg_id is None:
-            logger.warning("pot_back_no_msg_id", telegram_id=telegram_id)
-            return
-        page_data = await list_fetcher.fetch_page(
-            telegram_id,
-            filter_=active_filter,
-            page=page,
-            search_query=search_query,
-        )
-        await session.save_ui_state(
-            telegram_id,
-            page=page_data.page,
-            filter_key=filter_key,
-            opened_contact_id=None,
-            search_query=search_query,
-            sub_filter=None,
-        )
-        fire_and_forget_list_render(
-            callback.bot,
-            telegram_id,
-            page_data,
-            msg_id=msg_id,
-        )
-        return
 
     # S10: every non-BACK_TO_LIST action needs the contact the trainee is
     # viewing. Sourced from RedisPotentialSession (set on PotListOpen,
@@ -419,6 +432,23 @@ async def handle_pot_card_action(
 
 def create_card_router() -> Router:
     router = Router(name="potential_pipeline_card")
+
+    @router.callback_query(PotCard.filter(F.action == CardAction.BACK_TO_LIST))
+    @inject
+    async def on_back_to_list(
+        callback: CallbackQuery,
+        state: FSMContext,
+        session: FromDishka[RedisPotentialSession],
+        list_fetcher: FromDishka[ListPageFetcher],
+        main_msg: FromDishka[MainMessageService],
+    ) -> None:
+        await handle_pot_card_back_to_list(
+            callback,
+            state,
+            session=session,
+            list_fetcher=list_fetcher,
+            main_msg=main_msg,
+        )
 
     @router.callback_query(PotCard.filter())
     @flags.callback_answer(pre=False)

@@ -237,6 +237,7 @@ async def test_pot_list_open_stores_contact_id_in_fsm(
         trainee_session=trainee_session,
         card_fetcher=card_fetcher,
         settings=MagicMock(),
+        main_msg=AsyncMock(),
     )
     await drain_pending_card_renders()
 
@@ -267,6 +268,7 @@ async def test_pot_list_open_no_msg_id_returns_early(
         trainee_session=trainee_session,
         card_fetcher=card_fetcher,
         settings=MagicMock(),
+        main_msg=AsyncMock(),
     )
     card_fetcher.fetch_card.assert_not_awaited()
     assert await fsm.get_state() is None
@@ -304,6 +306,7 @@ async def test_pot_list_open_contact_not_found_shows_popup(
         trainee_session=trainee_session,
         card_fetcher=card_fetcher,
         settings=MagicMock(),
+        main_msg=AsyncMock(),
     )
 
     assert ca.text is not None

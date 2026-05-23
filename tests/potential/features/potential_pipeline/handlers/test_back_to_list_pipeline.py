@@ -13,7 +13,7 @@ from fakeredis.aioredis import FakeRedis
 
 from potential.features.potential_pipeline.callbacks import CardAction, PotCard
 from potential.features.potential_pipeline.handlers.card import (
-    handle_pot_card_action,
+    handle_pot_card_back_to_list,
 )
 from potential.repositories.redis_potential_session import RedisPotentialSession
 
@@ -72,16 +72,12 @@ async def test_back_to_list_uses_pipeline() -> None:
     )
 
     with patch.object(RedisPotentialSession, "get_handler_state", mock_handler_state):
-        await handle_pot_card_action(
+        await handle_pot_card_back_to_list(
             cb,
-            PotCard(action=CardAction.BACK_TO_LIST),
-            callback_answer,
             fsm,
             session=session,
             list_fetcher=list_fetcher,
-            card_fetcher=AsyncMock(),
-            program_type_setter=AsyncMock(),
-            settings=_settings(),
+            main_msg=AsyncMock(),
         )
 
     mock_handler_state.assert_awaited_once_with(99)
