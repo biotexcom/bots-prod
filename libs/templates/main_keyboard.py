@@ -16,8 +16,13 @@ from typing import Final, Literal
 from aiogram.filters.callback_data import CallbackData
 from aiogram.types import InlineKeyboardButton
 
+from typing import TYPE_CHECKING
+
 from libs.i18n import _t
 from libs.telegram.colored_button import styled_button
+
+if TYPE_CHECKING:
+    from libs.telegram.colored_button import ButtonStyle
 
 type ActiveTab = Literal["obzvon", "potential"]
 
@@ -42,25 +47,34 @@ class TabSwitch(CallbackData, prefix="tab"):
     to: ActiveTab
 
 
-def build_tab_row(*, active_tab: ActiveTab) -> list[InlineKeyboardButton]:
+def build_tab_row(
+    *,
+    active_tab: ActiveTab,
+    blocked_tab: ActiveTab | None = None,
+) -> list[InlineKeyboardButton]:
     """Two coloured buttons: [📞 Обзвон] [💎 Потенциальные].
 
     Active tab → style="success" (green); inactive → style="primary" (blue).
-    Callback data carries the TARGET tab the user is requesting.
-    Labels are bilingual via `_t`.
+    blocked_tab → style="danger" (red) — overrides active/inactive.
     """
+
+    def _style(tab: ActiveTab) -> ButtonStyle:
+        if tab == blocked_tab:
+            return "danger"
+        return "success" if active_tab == tab else "primary"
+
     obzvon_label = _t(ru=_OBZVON_RU, uz=_OBZVON_UZ)
     potential_label = _t(ru=_POTENTIAL_RU, uz=_POTENTIAL_UZ)
     return [
         styled_button(
             text=obzvon_label,
             callback_data=TabSwitch(to="obzvon").pack(),
-            style="success" if active_tab == "obzvon" else "primary",
+            style=_style("obzvon"),
         ),
         styled_button(
             text=potential_label,
             callback_data=TabSwitch(to="potential").pack(),
-            style="success" if active_tab == "potential" else "primary",
+            style=_style("potential"),
         ),
     ]
 

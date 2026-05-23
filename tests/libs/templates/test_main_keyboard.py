@@ -87,6 +87,27 @@ def test_build_tab_row_labels_in_label_sets() -> None:
     assert row[1].text in POTENTIAL_LABELS
 
 
+# ---------- blocked_tab (S48 Fix 6) ----------
+
+
+def test_build_tab_row_blocked_tab_danger_style() -> None:
+    row = build_tab_row(active_tab="potential", blocked_tab="obzvon")
+    obzvon_btn = row[0]
+    assert obzvon_btn.style == "danger"
+
+
+def test_build_tab_row_blocked_tab_other_stays_success() -> None:
+    row = build_tab_row(active_tab="potential", blocked_tab="obzvon")
+    potential_btn = row[1]
+    assert potential_btn.style == "success"
+
+
+def test_build_tab_row_no_blocked_tab_no_danger() -> None:
+    row = build_tab_row(active_tab="potential")
+    obzvon_btn = row[0]
+    assert obzvon_btn.style == "primary"
+
+
 # ---------- tab_already_active_popup ----------
 
 
