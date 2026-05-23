@@ -69,7 +69,6 @@ class LLMNormalizer(Protocol):
     ) -> NormalizedResult: ...
 
 
-
 # ---- Phase S4 Track A service Protocols (one per use-case, ISP) ----
 
 

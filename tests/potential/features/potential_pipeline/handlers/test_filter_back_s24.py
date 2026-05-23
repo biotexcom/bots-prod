@@ -1,4 +1,4 @@
-"""S24/S26 — sub-filter back = return to filter overlay; no-sub back = fire-and-forget list."""
+"""S24/S26 — sub-filter back → overlay; no-sub back → fire-and-forget list."""
 
 from __future__ import annotations
 

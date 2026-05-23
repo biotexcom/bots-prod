@@ -83,7 +83,10 @@ async def test_back_to_list_clears_anchor_block(
     main_msg = AsyncMock(spec=MainMessageService)
     list_fetcher = AsyncMock()
     list_fetcher.fetch_page.return_value = MagicMock(
-        rows=(), page=1, filter=None, counts={},
+        rows=(),
+        page=1,
+        filter=None,
+        counts={},
     )
     state = AsyncMock()
 

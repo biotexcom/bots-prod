@@ -4,16 +4,9 @@ from __future__ import annotations
 
 from unittest.mock import AsyncMock, MagicMock
 
-from potential.features.potential_pipeline.callbacks import CardAction, PotCard
 from potential.features.potential_pipeline.handlers.card import (
     handle_pot_card_back_to_list,
 )
-
-
-def _settings() -> MagicMock:
-    s = MagicMock()
-    s.call.webapp_url = "https://example.test"
-    return s
 
 
 class TestBackToListPreservesSearch:
@@ -21,7 +14,6 @@ class TestBackToListPreservesSearch:
         callback = AsyncMock()
         callback.from_user.id = 123
         callback.bot = MagicMock()
-        callback_data = PotCard(action=CardAction.BACK_TO_LIST)
 
         session = AsyncMock()
         session.get_handler_state.return_value = (
@@ -47,7 +39,6 @@ class TestBackToListPreservesSearch:
         )
 
         state = AsyncMock()
-        callback_answer = MagicMock()
 
         await handle_pot_card_back_to_list(
             callback,
@@ -67,7 +58,6 @@ class TestBackToListPreservesSearch:
         callback = AsyncMock()
         callback.from_user.id = 123
         callback.bot = MagicMock()
-        callback_data = PotCard(action=CardAction.BACK_TO_LIST)
 
         session = AsyncMock()
         session.get_handler_state.return_value = (
@@ -93,7 +83,6 @@ class TestBackToListPreservesSearch:
         )
 
         state = AsyncMock()
-        callback_answer = MagicMock()
 
         await handle_pot_card_back_to_list(
             callback,

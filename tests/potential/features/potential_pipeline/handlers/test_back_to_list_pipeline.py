@@ -8,7 +8,6 @@ from aiogram.fsm.context import FSMContext
 from aiogram.fsm.storage.base import StorageKey
 from aiogram.fsm.storage.memory import MemoryStorage
 from aiogram.types import CallbackQuery, Chat, Message, User
-from aiogram.utils.callback_answer import CallbackAnswer
 from fakeredis.aioredis import FakeRedis
 
 from potential.features.potential_pipeline.callbacks import CardAction, PotCard
@@ -52,7 +51,6 @@ async def test_back_to_list_uses_pipeline() -> None:
 
     bot = AsyncMock()
     cb = _mk_cq(bot)
-    callback_answer = CallbackAnswer(answered=False)
 
     list_fetcher = AsyncMock()
     page_data = MagicMock(page=1)

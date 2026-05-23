@@ -56,7 +56,12 @@ async def test_filter_page_empty_result_shows_popup(
     redis: FakeRedis,
 ) -> None:
     await _set_msg_id(redis, 42, 999)
-    await session.save_ui_state(42, page=1, filter_key="track_b", opened_contact_id=None)
+    await session.save_ui_state(
+        42,
+        page=1,
+        filter_key="track_b",
+        opened_contact_id=None,
+    )
     fetcher = AsyncMock()
     fetcher.fetch_page.return_value = _empty_page(FilterCategory.TRACK_B)
     ca = AsyncMock()
@@ -79,7 +84,12 @@ async def test_filter_pick_reentry_empty_result_shows_popup(
     redis: FakeRedis,
 ) -> None:
     await _set_msg_id(redis, 42, 999)
-    await session.save_ui_state(42, page=1, filter_key="track_a", opened_contact_id=None)
+    await session.save_ui_state(
+        42,
+        page=1,
+        filter_key="track_a",
+        opened_contact_id=None,
+    )
     counts = AsyncMock()
     counts.compute_counts.return_value = {
         **dict.fromkeys(FilterCategory, 0),

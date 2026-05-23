@@ -66,12 +66,26 @@ async def test_switch_to_obzvon_allowed_when_on_list(
     tid = 42
     await trainee_session.save_active_tab(tid, "potential")
     await trainee_session.save_main_msg_id(tid, 999)
-    await pot_session.save_ui_state(tid, page=1, filter_key=None, opened_contact_id=None)
+    await pot_session.save_ui_state(
+        tid,
+        page=1,
+        filter_key=None,
+        opened_contact_id=None,
+    )
     coord = _coord(trainee_session=trainee_session, pot_session=pot_session)
     coord._list_fetcher.fetch_page.return_value = AsyncMock(
-        rows=(), page=1, total_pages=0, total=0, filter=None,
-        counts={}, total_unfiltered=None, prev_neighbour_row=None,
-        next_neighbour_row=None, search_query=None, sub_filter=None, sub_counts=None,
+        rows=(),
+        page=1,
+        total_pages=0,
+        total=0,
+        filter=None,
+        counts={},
+        total_unfiltered=None,
+        prev_neighbour_row=None,
+        next_neighbour_row=None,
+        search_query=None,
+        sub_filter=None,
+        sub_counts=None,
     )
 
     result = await coord.switch_tab(tid, target="obzvon")
