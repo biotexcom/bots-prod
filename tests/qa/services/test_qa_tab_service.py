@@ -1,0 +1,61 @@
+from __future__ import annotations
+
+from unittest.mock import AsyncMock
+
+from qa.repositories.redis_qa_session import RedisQASession
+from qa.services.qa_process_manager import ClaudeProcessManager
+from qa.services.qa_tab_service import QATabService
+
+
+async def test_enter_starts_process() -> None:
+    pm = AsyncMock(spec=ClaudeProcessManager)
+    sess = AsyncMock(spec=RedisQASession)
+    svc = QATabService(process_manager=pm, qa_session=sess)
+
+    text = await svc.enter(42)
+
+    pm.start.assert_awaited_once_with(42)
+    assert "Помощник" in text or "Yordamchi" in text
+
+
+async def test_cleanup_stops_and_clears() -> None:
+    pm = AsyncMock(spec=ClaudeProcessManager)
+    sess = AsyncMock(spec=RedisQASession)
+    sess.get_msg_ids.return_value = [10, 20, 30]
+    svc = QATabService(process_manager=pm, qa_session=sess)
+
+    msg_ids = await svc.cleanup(42)
+
+    pm.stop.assert_awaited_once_with(42)
+    sess.get_msg_ids.assert_awaited_once_with(42)
+    sess.clear.assert_awaited_once_with(42)
+    assert msg_ids == [10, 20, 30]
+
+
+async def test_cleanup_empty_msg_ids() -> None:
+    pm = AsyncMock(spec=ClaudeProcessManager)
+    sess = AsyncMock(spec=RedisQASession)
+    sess.get_msg_ids.return_value = []
+    svc = QATabService(process_manager=pm, qa_session=sess)
+
+    msg_ids = await svc.cleanup(42)
+    assert msg_ids == []
+
+
+async def test_stop_all() -> None:
+    pm = AsyncMock(spec=ClaudeProcessManager)
+    sess = AsyncMock(spec=RedisQASession)
+    svc = QATabService(process_manager=pm, qa_session=sess)
+
+    await svc.stop_all()
+    pm.stop_all.assert_awaited_once()
+
+
+async def test_satisfies_protocol() -> None:
+    from call_bot.services.protocols import QATabHandler
+
+    svc = QATabService(
+        process_manager=AsyncMock(spec=ClaudeProcessManager),
+        qa_session=AsyncMock(spec=RedisQASession),
+    )
+    assert isinstance(svc, QATabHandler)

@@ -166,3 +166,14 @@ class ContactCreator(Protocol):
         blood_type: BloodType | None = None,
         phones: list[PhoneUpdate],
     ) -> int: ...
+
+
+@runtime_checkable
+class QATabHandler(Protocol):
+    """Tab coordinator delegates Q&A enter/exit to this Protocol."""
+
+    async def enter(self, telegram_id: int) -> str: ...
+
+    async def cleanup(self, telegram_id: int) -> list[int]: ...
+
+    async def stop_all(self) -> None: ...
