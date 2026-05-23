@@ -30,7 +30,7 @@ async def handle_tab_switch(
         telegram_id,
         target=callback_data.to,
     )
-    if result.already_active and result.popup_text is not None:
+    if result.popup_text is not None:
         callback_answer.text = result.popup_text
     logger.info(
         "tab_switch_callback",

@@ -33,7 +33,7 @@ from call_bot.repositories.redis_session import RedisTraineeSession
 from call_bot.services.main_message_service import MainMessageService
 from call_bot.services.protocols import CardDataFetcher
 from libs.config import Settings
-from libs.i18n import _lang_var
+from libs.i18n import _lang_var, _t
 from libs.templates.main_keyboard import ActiveTab, tab_already_active_popup
 from potential.features.potential_pipeline.render.list_view import (
     build_list_keyboard,
@@ -99,6 +99,17 @@ class TabRenderCoordinator:
                 already_active=True,
                 popup_text=tab_already_active_popup(),
             )
+
+        if target == "obzvon" and current == "potential":
+            ui = await self._pot_session.get_ui_state(telegram_id)
+            if ui["opened_contact_id"] is not None:
+                return SwitchResult(
+                    already_active=False,
+                    popup_text=_t(
+                        ru="Сначала вернитесь на список",
+                        uz="Avval ro'yxatga qayting",
+                    ),
+                )
 
         main_msg_id = await self._session.get_main_msg_id(telegram_id)
         if main_msg_id is None:
