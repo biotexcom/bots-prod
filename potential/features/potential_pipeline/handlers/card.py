@@ -133,11 +133,10 @@ async def handle_pot_card_action(
     telegram_id = callback.from_user.id
     action = callback_data.action
 
-    # S10: every non-BACK_TO_LIST action needs the contact the trainee is
-    # viewing. Sourced from RedisPotentialSession (set on PotListOpen,
-    # cleared on BACK_TO_LIST) instead of FSM, which compound flows wipe
-    # via `state.clear()` at every SAVE/CANCEL boundary. Two-store split
-    # is locked in by `tests/.../handlers/test_card_no_fsm_read.py`.
+    # Every action here needs the opened contact. BACK_TO_LIST is handled
+    # by a separate higher-priority router handler (on_back_to_list).
+    # Contact sourced from RedisPotentialSession, not FSM (compound flows
+    # wipe FSM via state.clear()). Drift-locked by test_card_no_fsm_read.py.
     ui_state = await session.get_ui_state(telegram_id)
     contact_id = ui_state["opened_contact_id"]
     if contact_id is None:

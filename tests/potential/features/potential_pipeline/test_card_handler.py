@@ -17,6 +17,7 @@ from potential.features.potential_pipeline.callbacks import (
     PotCard,
 )
 from potential.features.potential_pipeline.handlers.card import (
+    create_card_router,
     handle_pot_card_action,
     handle_pot_card_back_to_list,
 )
@@ -255,3 +256,12 @@ async def test_back_to_list_no_msg_id_returns_early(
     )
     assert await fsm.get_state() is None
     list_fetcher.fetch_page.assert_not_awaited()
+
+
+def test_card_router_back_to_list_registered_before_generic() -> None:
+    """S48: BACK_TO_LIST must be first — aiogram first-match-wins routing."""
+    router = create_card_router()
+    handlers = router.callback_query.handlers
+    assert len(handlers) >= 2
+    first_handler_name = handlers[0].callback.__name__
+    assert first_handler_name == "on_back_to_list"

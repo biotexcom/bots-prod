@@ -218,6 +218,13 @@ async def handle_pot_list_open(
     except* ContactNotFoundError:
         missing = True
     if missing:
+        await session.save_ui_state(
+            telegram_id,
+            page=ui_state["page"] or 1,
+            filter_key=ui_state["filter"],
+            opened_contact_id=None,
+            search_query=ui_state["search_query"],
+        )
         callback_answer.text = MainCardTemplates.popup_contact_not_found()
         logger.warning(
             "pot_open_contact_missing",

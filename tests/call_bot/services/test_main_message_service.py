@@ -295,3 +295,44 @@ async def test_render_main_network_error_does_not_flip_anchor_or_persist_tab(
 
     bot_mock.edit_message_reply_markup.assert_not_awaited()
     session_mock.save_active_tab.assert_not_awaited()
+
+
+# ---------- set_anchor_block (S48) ----------
+
+
+async def test_set_anchor_block_delegates_to_update(
+    session_mock: AsyncMock,
+    bot_mock: AsyncMock,
+) -> None:
+    session_mock.get_active_tab.return_value = "potential"
+    session_mock.get_anchor_msg_id.return_value = 555
+    svc = MainMessageService(session_mock, bot_mock)
+
+    await svc.set_anchor_block(42, blocked_tab="obzvon")
+
+    bot_mock.edit_message_reply_markup.assert_awaited_once()
+
+
+async def test_set_anchor_block_skips_when_no_active_tab(
+    session_mock: AsyncMock,
+    bot_mock: AsyncMock,
+) -> None:
+    session_mock.get_active_tab.return_value = None
+    svc = MainMessageService(session_mock, bot_mock)
+
+    await svc.set_anchor_block(42, blocked_tab="obzvon")
+
+    bot_mock.edit_message_reply_markup.assert_not_awaited()
+
+
+async def test_set_anchor_block_clear_blocked(
+    session_mock: AsyncMock,
+    bot_mock: AsyncMock,
+) -> None:
+    session_mock.get_active_tab.return_value = "potential"
+    session_mock.get_anchor_msg_id.return_value = 555
+    svc = MainMessageService(session_mock, bot_mock)
+
+    await svc.set_anchor_block(42, blocked_tab=None)
+
+    bot_mock.edit_message_reply_markup.assert_awaited_once()

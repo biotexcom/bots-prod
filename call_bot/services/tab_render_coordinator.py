@@ -3,6 +3,7 @@
 The inline-tab callback delivers a single TabSwitch CallbackData with
 target="obzvon"|"potential". This coordinator decides:
 - already-active → return SwitchResult with popup text, no edits
+- different tab + obzvon, but potential card open → popup, no edits
 - different tab + obzvon → fetch card OR fetch batch (depends on
   current_contact_id) and tell MainMessageService to edit main + flip anchor
 - different tab + potential → fetch candidate list and edit main + flip anchor
@@ -33,8 +34,12 @@ from call_bot.repositories.redis_session import RedisTraineeSession
 from call_bot.services.main_message_service import MainMessageService
 from call_bot.services.protocols import CardDataFetcher
 from libs.config import Settings
-from libs.i18n import _lang_var, _t
-from libs.templates.main_keyboard import ActiveTab, tab_already_active_popup
+from libs.i18n import _lang_var
+from libs.templates.main_keyboard import (
+    ActiveTab,
+    tab_already_active_popup,
+    tab_blocked_from_card_popup,
+)
 from potential.features.potential_pipeline.render.list_view import (
     build_list_keyboard,
     build_list_text,
@@ -54,7 +59,7 @@ class SwitchResult:
     """Outcome of a tab-switch click."""
 
     already_active: bool
-    popup_text: str | None  # set iff already_active OR no main_msg
+    popup_text: str | None  # set when switch is blocked (toast only, no edits)
 
 
 class TabRenderCoordinator:
@@ -105,10 +110,7 @@ class TabRenderCoordinator:
             if ui["opened_contact_id"] is not None:
                 return SwitchResult(
                     already_active=False,
-                    popup_text=_t(
-                        ru="Сначала вернитесь на список",
-                        uz="Avval ro'yxatga qayting",
-                    ),
+                    popup_text=tab_blocked_from_card_popup(),
                 )
 
         main_msg_id = await self._session.get_main_msg_id(telegram_id)

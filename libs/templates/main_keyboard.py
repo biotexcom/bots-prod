@@ -5,7 +5,7 @@ on a dedicated 'anchor' message above the main message. Tap on an inactive
 button → coordinator edits anchor + main; tap on the already-active button →
 toast popup via `tab_already_active_popup()`.
 
-Bot API ≥ 9.4 (Apr 2026) for `style="success"` / `style="primary"`.
+Bot API ≥ 9.4 (Apr 2026) for `style="success"` / `style="primary"` / `style="danger"`.
 aiogram ≥ 3.25 for the `style` field on InlineKeyboardButton.
 """
 
@@ -78,5 +78,8 @@ def build_tab_row(
 
 
 def tab_already_active_popup() -> str:
-    """Bilingual toast text for the already-active tab tap."""
     return _t(ru="Эта вкладка уже активна", uz="Bu tab allaqachon faol")
+
+
+def tab_blocked_from_card_popup() -> str:
+    return _t(ru="Сначала вернитесь на список", uz="Avval ro'yxatga qayting")

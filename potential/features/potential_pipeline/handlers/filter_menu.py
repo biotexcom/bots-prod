@@ -1,9 +1,8 @@
 """Filter menu handlers — overlay-style: open/pick/reset/back/paginate.
 
 Open = keyboard-only swap (clears search if active). Pick/reset = re-render
-full list with list keyboard. Back = fire-and-forget re-render of list
-(text + keyboard) preserving active filter/sub-filter.
-Mutual exclusion with search: opening filter clears search_query.
+full list with list keyboard. Back = 3-level: sub→overlay, filter→categories,
+none→list. Mutual exclusion with search: opening filter clears search_query.
 """
 
 from __future__ import annotations
@@ -302,6 +301,7 @@ async def handle_pot_filter_back_to_list(
         page_data,
         msg_id=msg_id,
     )
+    logger.info("pot_filter_back_to_list", telegram_id=tid)
 
 
 async def handle_pot_sub_filter_pick(

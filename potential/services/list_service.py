@@ -2,7 +2,7 @@
 
 Phase S7+S22: filter is applied AFTER folding tracks (not in SQL —
 predicates are event-fold derived, not column-comparable). Pipeline:
-  1. fetch ALL active rows + counts + total (parallel).
+  1. fetch ALL active rows + total (parallel); counts precomputed or fetched.
   2. bulk-fetch events, fold tracks for every row.
   3. base sort by group-then-priority.
   4. apply filter predicate post-fold.

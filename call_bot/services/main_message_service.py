@@ -194,6 +194,10 @@ class MainMessageService:
     ) -> None:
         active = await self._session.get_active_tab(telegram_id)
         if active is None:
+            logger.warning(
+                "set_anchor_block_no_active_tab",
+                telegram_id=telegram_id,
+            )
             return
         await self.update_anchor_tab(
             telegram_id,
