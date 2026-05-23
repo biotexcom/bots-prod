@@ -185,6 +185,35 @@ filtered = [r for r in all_rows if matches_filter(filter_, r)]
 
 ---
 
+## Bug 3: Idle row expandable hidden for positive closes
+
+**Current behavior:** `build_idle_line` in `idle_line.py` (line 122) only renders `full_text` when `kind not in _POSITIVE`. Contacts closed with ✅ (success) never show expandable text in the list, even when `full_ru`/`full_uz` exists (e.g. "Экзамены.").
+
+**Expected behavior:** expandable shown whenever `full_ru`/`full_uz` is non-empty, regardless of close outcome.
+
+### File: `potential/features/potential_pipeline/render/idle_line.py`
+
+**BEFORE (lines 121-123):**
+```python
+full_text = ""
+if kind not in _POSITIVE:
+    full_text = format_full_text_block(full_ru=full_ru, full_uz=full_uz)
+```
+
+**AFTER:**
+```python
+full_text = format_full_text_block(full_ru=full_ru, full_uz=full_uz)
+```
+
+`format_full_text_block` already returns `""` when both `full_ru` and `full_uz` are empty — no guard needed.
+
+### Tests
+
+- Add test: idle row with CLOSED_SUCCESS and non-empty `full_ru` → expandable present
+- Update any existing test that asserts empty expandable for positive closes
+
+---
+
 ## NOT affected
 
 - List view (`formatting.py`, track line builders) — no circles in list
