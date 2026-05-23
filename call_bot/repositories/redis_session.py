@@ -35,7 +35,7 @@ logger = structlog.get_logger(__name__)
 _KEY_PREFIX: Final[str] = "call:session"
 
 # Locked against ActiveTab Literal by test_active_tab_source_of_truth_drift_lock.
-_VALID_ACTIVE_TABS: Final[frozenset[str]] = frozenset({"obzvon", "potential"})
+_VALID_ACTIVE_TABS: Final[frozenset[str]] = frozenset({"obzvon", "potential", "qa"})
 
 # S5c field constants — using Final[str] makes the field-name contract explicit.
 _ANCHOR_FIELD: Final[str] = "anchor_msg_id"

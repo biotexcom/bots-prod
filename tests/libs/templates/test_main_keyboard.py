@@ -12,6 +12,7 @@ from libs.templates.main_keyboard import (
     ALL_TAB_LABELS,
     OBZVON_LABELS,
     POTENTIAL_LABELS,
+    QA_LABELS,
     TabSwitch,
     build_tab_row,
     tab_already_active_popup,
@@ -26,7 +27,7 @@ def _reset_lang() -> None:
 # ---------- TabSwitch CallbackData ----------
 
 
-@pytest.mark.parametrize("target", ["obzvon", "potential"])
+@pytest.mark.parametrize("target", ["obzvon", "potential", "qa"])
 def test_tab_switch_round_trip(target: str) -> None:
     raw = TabSwitch(to=target).pack()  # type: ignore[arg-type]
     parsed = TabSwitch.unpack(raw)
@@ -42,9 +43,9 @@ def test_tab_switch_under_64_bytes() -> None:
 # ---------- build_tab_row ----------
 
 
-def test_build_tab_row_returns_two_buttons() -> None:
+def test_build_tab_row_returns_three_buttons() -> None:
     row = build_tab_row(active_tab="obzvon")
-    assert len(row) == 2
+    assert len(row) == 3
     assert all(isinstance(b, InlineKeyboardButton) for b in row)
 
 
@@ -52,20 +53,31 @@ def test_build_tab_row_active_obzvon_styles() -> None:
     row = build_tab_row(active_tab="obzvon")
     assert row[0].style == "success"
     assert row[1].style == "primary"
+    assert row[2].style == "primary"
 
 
 def test_build_tab_row_active_potential_styles() -> None:
     row = build_tab_row(active_tab="potential")
     assert row[0].style == "primary"
     assert row[1].style == "success"
+    assert row[2].style == "primary"
+
+
+def test_build_tab_row_active_qa_styles() -> None:
+    row = build_tab_row(active_tab="qa")
+    assert row[0].style == "primary"
+    assert row[1].style == "primary"
+    assert row[2].style == "success"
 
 
 def test_build_tab_row_callback_data_round_trip() -> None:
     row = build_tab_row(active_tab="obzvon")
     assert row[0].callback_data is not None
     assert row[1].callback_data is not None
+    assert row[2].callback_data is not None
     assert TabSwitch.unpack(row[0].callback_data).to == "obzvon"
     assert TabSwitch.unpack(row[1].callback_data).to == "potential"
+    assert TabSwitch.unpack(row[2].callback_data).to == "qa"
 
 
 def test_build_tab_row_labels_match_constants_ru() -> None:
@@ -132,7 +144,8 @@ def test_label_sets_are_frozen() -> None:
 def test_label_sets_cover_both_languages() -> None:
     assert frozenset({"📞 Обзвон", "📞 Qo'ng'iroqlar"}) == OBZVON_LABELS
     assert frozenset({"💎 Потенциальные", "💎 Potensial"}) == POTENTIAL_LABELS
-    assert ALL_TAB_LABELS == OBZVON_LABELS | POTENTIAL_LABELS
+    assert frozenset({"❓"}) == QA_LABELS
+    assert ALL_TAB_LABELS == OBZVON_LABELS | POTENTIAL_LABELS | QA_LABELS
 
 
 def test_label_sets_disjoint() -> None:
@@ -164,22 +177,22 @@ def test_legacy_helpers_removed() -> None:
 # ---------- property-based ----------
 
 
-@given(active_tab=st.sampled_from(["obzvon", "potential"]))
+@given(active_tab=st.sampled_from(["obzvon", "potential", "qa"]))
 @settings(max_examples=50)
-def test_build_tab_row_exactly_one_success_one_primary(
+def test_build_tab_row_exactly_one_success_rest_primary(
     active_tab: str,
 ) -> None:
-    """For any valid tab, exactly one button is success and one is primary."""
+    """For any valid tab, exactly one button is success and rest are primary."""
     _lang_var.set("ru")
     row = build_tab_row(active_tab=active_tab)  # type: ignore[arg-type]
     styles = [b.style for b in row]
     assert styles.count("success") == 1
-    assert styles.count("primary") == 1
+    assert styles.count("primary") == 2
 
 
 @given(
-    active_tab=st.sampled_from(["obzvon", "potential"]),
-    blocked_tab=st.sampled_from(["obzvon", "potential"]),
+    active_tab=st.sampled_from(["obzvon", "potential", "qa"]),
+    blocked_tab=st.sampled_from(["obzvon", "potential", "qa"]),
 )
 @settings(max_examples=50)
 def test_build_tab_row_blocked_tab_is_danger_property(
@@ -194,7 +207,7 @@ def test_build_tab_row_blocked_tab_is_danger_property(
     assert styles[blocked_key] == "danger"
 
 
-@given(target=st.sampled_from(["obzvon", "potential"]))
+@given(target=st.sampled_from(["obzvon", "potential", "qa"]))
 @settings(max_examples=50)
 def test_tab_switch_round_trip_property(target: str) -> None:
     raw = TabSwitch(to=target).pack()  # type: ignore[arg-type]
