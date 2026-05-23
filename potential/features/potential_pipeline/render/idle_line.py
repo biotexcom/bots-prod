@@ -19,9 +19,6 @@ _CLOSED: Final[frozenset[TrackStateKind]] = frozenset(
     {TrackStateKind.CLOSED_SUCCESS, TrackStateKind.CLOSED_NEGATIVE}
 )
 
-_POSITIVE: Final[frozenset[TrackStateKind]] = frozenset({TrackStateKind.CLOSED_SUCCESS})
-
-
 def build_idle_line(row: CandidateRow, today: date) -> tuple[str, str]:
     candidates: list[tuple[date, TrackStateKind, str, str, str]] = []
     ck = row.coke
@@ -107,7 +104,7 @@ def build_idle_line(row: CandidateRow, today: date) -> tuple[str, str]:
         return _t(ru="💤", uz="💤"), ""
     candidates.sort(key=lambda c: c[0], reverse=True)
     close_date, kind, domain_icon, full_ru, full_uz = candidates[0]
-    if kind in _POSITIVE:
+    if kind == TrackStateKind.CLOSED_SUCCESS:
         status_icon = "✅"
     elif domain_icon in ("🥼", "🥼🥼"):
         status_icon = "🔴"
@@ -118,7 +115,5 @@ def build_idle_line(row: CandidateRow, today: date) -> tuple[str, str]:
     if domain_icon == "💊" and row.coke.coke_total_days > 0:
         _coke_total = _COKE_TOTAL * (1 + row.coke.extension_count)
         line = f"{line} {row.coke.coke_total_days}/{_coke_total}"
-    full_text = ""
-    if kind not in _POSITIVE:
-        full_text = format_full_text_block(full_ru=full_ru, full_uz=full_uz)
+    full_text = format_full_text_block(full_ru=full_ru, full_uz=full_uz)
     return line, full_text

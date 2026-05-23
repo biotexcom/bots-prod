@@ -107,3 +107,34 @@ class TestIdleLineTrackA:
         line, short_text = build_idle_line(row, TODAY)
         assert "🌙" in line
         assert "не отвечала" in short_text
+
+
+class TestIdleLineExpandable:
+    def test_positive_close_shows_expandable(self) -> None:
+        """S51 Bug 3: expandable shown for positive closes with full_ru text."""
+        row = _mk_row(
+            PeriodState(kind=PeriodKind.CANCELLED, closed_at=date(2026, 5, 10)),
+            coke=CokeState(
+                kind=CokeKind.FINISHED,
+                closed_at=date(2026, 5, 10),
+                closed_reason_code=ReasonCode.COKE_COURSE_FINISHED.value,
+                closed_reason_ru="Экзамены.",
+                coke_total_days=21,
+            ),
+        )
+        _, full_text = build_idle_line(row, TODAY)
+        assert "Экзамены" in full_text
+
+    def test_positive_close_empty_full_text_no_expandable(self) -> None:
+        """Positive close with empty full_ru/uz → no expandable."""
+        row = _mk_row(
+            PeriodState(kind=PeriodKind.CANCELLED, closed_at=date(2026, 5, 10)),
+            coke=CokeState(
+                kind=CokeKind.FINISHED,
+                closed_at=date(2026, 5, 10),
+                closed_reason_code=ReasonCode.COKE_COURSE_FINISHED.value,
+                coke_total_days=21,
+            ),
+        )
+        _, full_text = build_idle_line(row, TODAY)
+        assert full_text == ""
