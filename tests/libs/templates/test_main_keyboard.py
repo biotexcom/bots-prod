@@ -177,6 +177,23 @@ def test_build_tab_row_exactly_one_success_one_primary(
     assert styles.count("primary") == 1
 
 
+@given(
+    active_tab=st.sampled_from(["obzvon", "potential"]),
+    blocked_tab=st.sampled_from(["obzvon", "potential"]),
+)
+@settings(max_examples=50)
+def test_build_tab_row_blocked_tab_is_danger_property(
+    active_tab: str,
+    blocked_tab: str,
+) -> None:
+    """blocked_tab always gets danger style, regardless of active_tab."""
+    _lang_var.set("ru")
+    row = build_tab_row(active_tab=active_tab, blocked_tab=blocked_tab)  # type: ignore[arg-type]
+    styles = {b.callback_data: b.style for b in row if b.callback_data}
+    blocked_key = TabSwitch(to=blocked_tab).pack()  # type: ignore[arg-type]
+    assert styles[blocked_key] == "danger"
+
+
 @given(target=st.sampled_from(["obzvon", "potential"]))
 @settings(max_examples=50)
 def test_tab_switch_round_trip_property(target: str) -> None:
