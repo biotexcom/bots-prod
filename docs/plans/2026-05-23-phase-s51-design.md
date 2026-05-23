@@ -214,6 +214,53 @@ full_text = format_full_text_block(full_ru=full_ru, full_uz=full_uz)
 
 ---
 
+## Bug 4: Sub-filter "Назад" resets filter instead of returning to main overlay
+
+**Current behavior:** pressing "Назад" from a sub-filter (e.g. ✈️ within Track D) clears `sub_filter` from session and shows the Track D overlay with sub-filter options. User expects to return to the main category overlay (NEW/💊🌙/🤒🥼🧪/💉✈️/💤).
+
+**Expected behavior:** "Назад" from sub-filter → main category overlay. `sub_filter` preserved in session so re-entering the category shows the previously selected sub-filter.
+
+Affects ALL sub-filters: 💊/🌙 (Track A), 🤒/🥼/🧪/🥼🥼 (Track B), 💉/✈️ (Track D). One fix point.
+
+### File: `potential/features/potential_pipeline/handlers/filter_menu.py` (lines 231-262)
+
+**BEFORE:**
+```python
+if current_sub is not None:
+    await session.save_ui_state(
+        tid, page=ui["page"] or 1,
+        filter_key=ui["filter"],
+        opened_contact_id=ui["opened_contact_id"],
+        search_query=None,
+        sub_filter=None,           # ← resets sub_filter
+    )
+    # ... renders overlay with active=active (category sub-filter options)
+```
+
+**AFTER:**
+```python
+if current_sub is not None:
+    # sub_filter preserved in session — NOT cleared
+    counts = await counts_reader.compute_counts(tid)
+    page_data = await list_fetcher.fetch_page(
+        tid, filter_=None, page=ui["page"] or 1, counts=counts,
+    )
+    fire_and_forget_filter_with_list(
+        bot=callback.bot, chat_id=tid, message_id=msg_id,
+        list_text=build_list_text(page_data),
+        active=None,              # ← main category overlay, not sub-filter overlay
+        counts=counts, data=page_data,
+    )
+    return
+```
+
+### Tests
+
+- Test: sub-filter active → Назад → renders main category overlay (active=None)
+- Test: session retains sub_filter after Назад
+
+---
+
 ## NOT affected
 
 - List view (`formatting.py`, track line builders) — no circles in list
