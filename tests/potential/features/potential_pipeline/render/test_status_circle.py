@@ -22,23 +22,39 @@ class TestStatusCircle:
         assert status_circle(date(2026, 5, 20), TODAY) == "🟠"
 
     def test_success_prev_close_overrides_to_green(self) -> None:
-        assert status_circle(date(2026, 5, 20), TODAY, prev_close="period_started") == "🟢"
+        assert (
+            status_circle(date(2026, 5, 20), TODAY, prev_close="period_started") == "🟢"
+        )
 
     def test_success_prev_close_future_still_green(self) -> None:
-        assert status_circle(date(2026, 6, 1), TODAY, prev_close="coke_course_finished") == "🟢"
+        assert (
+            status_circle(date(2026, 6, 1), TODAY, prev_close="coke_course_finished")
+            == "🟢"
+        )
 
     def test_cancel_prev_close_overrides_to_red_x(self) -> None:
         assert status_circle(date(2026, 6, 1), TODAY, prev_close="stopped_coke") == "❌"
 
     def test_cancel_prev_close_overdue_still_red_x(self) -> None:
-        assert status_circle(date(2026, 5, 20), TODAY, prev_close="period_cancelled") == "❌"
+        assert (
+            status_circle(date(2026, 5, 20), TODAY, prev_close="period_cancelled")
+            == "❌"
+        )
 
     def test_none_prev_close_falls_through(self) -> None:
         assert status_circle(date(2026, 5, 30), TODAY, prev_close=None) == "🟡"
 
     @pytest.mark.parametrize(
         "reason",
-        ["period_started", "coke_course_finished", "retake", "treatment_completed", "done", "injected", "flown"],
+        [
+            "period_started",
+            "coke_course_finished",
+            "retake",
+            "treatment_completed",
+            "done",
+            "injected",
+            "flown",
+        ],
         ids=lambda r: r,
     )
     def test_all_success_reasons(self, reason: str) -> None:
@@ -46,7 +62,15 @@ class TestStatusCircle:
 
     @pytest.mark.parametrize(
         "reason",
-        ["period_cancelled", "stopped_coke", "not_treated", "other_cancelled", "skipped", "not_flown", "doctor_reject"],
+        [
+            "period_cancelled",
+            "stopped_coke",
+            "not_treated",
+            "other_cancelled",
+            "skipped",
+            "not_flown",
+            "doctor_reject",
+        ],
         ids=lambda r: r,
     )
     def test_all_cancel_reasons(self, reason: str) -> None:

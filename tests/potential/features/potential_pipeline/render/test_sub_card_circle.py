@@ -157,7 +157,9 @@ class TestSubCardCircleGreenRed:
             is_retake=True,
             prev_close_reason="retake",
         )
-        text = build_sub_analyses_waiting_text(card=_card(track_b=state), state=state, now=date(2026, 5, 22))
+        text = build_sub_analyses_waiting_text(
+            card=_card(track_b=state), state=state, now=date(2026, 5, 22)
+        )
         assert "🟢" in text
 
     def test_treatment_after_completed_shows_green(self) -> None:
@@ -167,7 +169,9 @@ class TestSubCardCircleGreenRed:
             treatment_end_date=date(2026, 6, 10),
             prev_close_reason="treatment_completed",
         )
-        text = build_sub_treatment_text(card=_card(track_b=state), state=state, now=date(2026, 5, 22))
+        text = build_sub_treatment_text(
+            card=_card(track_b=state), state=state, now=date(2026, 5, 22)
+        )
         assert "🟢" in text
 
     def test_treatment_after_not_treated_shows_red_x(self) -> None:
@@ -177,7 +181,9 @@ class TestSubCardCircleGreenRed:
             treatment_end_date=date(2026, 6, 10),
             prev_close_reason="not_treated",
         )
-        text = build_sub_treatment_text(card=_card(track_b=state), state=state, now=date(2026, 5, 22))
+        text = build_sub_treatment_text(
+            card=_card(track_b=state), state=state, now=date(2026, 5, 22)
+        )
         assert "❌" in text
 
 
@@ -195,7 +201,11 @@ class TestNewSubCardCircles:
         assert "🟠" in text
 
     def test_period_reopen_green(self) -> None:
-        state = PeriodState(kind=PeriodKind.WAITING, expected=date(2026, 6, 1), prev_close_reason="period_started")
+        state = PeriodState(
+            kind=PeriodKind.WAITING,
+            expected=date(2026, 6, 1),
+            prev_close_reason="period_started",
+        )
         text = build_sub_period_text(card=_card(), state=state, now=date(2026, 5, 22))
         assert "🟢" in text
 
@@ -205,18 +215,32 @@ class TestNewSubCardCircles:
         assert "🟡" in text
 
     def test_coke_reopen_green(self) -> None:
-        state = CokeState(kind=CokeKind.ACTIVE, coke_start=date(2026, 5, 1), prev_close_reason="coke_course_finished")
+        state = CokeState(
+            kind=CokeKind.ACTIVE,
+            coke_start=date(2026, 5, 1),
+            prev_close_reason="coke_course_finished",
+        )
         text = build_sub_coke_text(card=_card(), state=state, now=date(2026, 5, 10))
         assert "🟢" in text
 
     def test_other_on_time(self) -> None:
-        state = OtherTrackState(kind=TrackStateKind.OTHER_ACTIVE, end_date=date(2026, 6, 1))
-        text = build_sub_other_text(card=_card(track_c=state), state=state, now=date(2026, 5, 22))
+        state = OtherTrackState(
+            kind=TrackStateKind.OTHER_ACTIVE, end_date=date(2026, 6, 1)
+        )
+        text = build_sub_other_text(
+            card=_card(track_c=state), state=state, now=date(2026, 5, 22)
+        )
         assert "🟡" in text
 
     def test_other_reopen_red_x(self) -> None:
-        state = OtherTrackState(kind=TrackStateKind.OTHER_ACTIVE, end_date=date(2026, 6, 1), prev_close_reason="other_cancelled")
-        text = build_sub_other_text(card=_card(track_c=state), state=state, now=date(2026, 5, 22))
+        state = OtherTrackState(
+            kind=TrackStateKind.OTHER_ACTIVE,
+            end_date=date(2026, 6, 1),
+            prev_close_reason="other_cancelled",
+        )
+        text = build_sub_other_text(
+            card=_card(track_c=state), state=state, now=date(2026, 5, 22)
+        )
         assert "❌" in text
 
     def test_dif_on_time(self) -> None:
@@ -225,7 +249,11 @@ class TestNewSubCardCircles:
         assert "🟡" in text
 
     def test_dif_reopen_green(self) -> None:
-        td = DifTrackState(dif_phase="rescheduled", dif_date=date(2026, 6, 1), dif_prev_close="injected")
+        td = DifTrackState(
+            dif_phase="rescheduled",
+            dif_date=date(2026, 6, 1),
+            dif_prev_close="injected",
+        )
         text = build_sub_dif_text(card=_card(track_d=td), now=date(2026, 5, 22))
         assert "🟢" in text
 
@@ -235,6 +263,10 @@ class TestNewSubCardCircles:
         assert "🟡" in text
 
     def test_flight_reopen_red_x(self) -> None:
-        td = DifTrackState(flight_phase="rescheduled", flight_date=date(2026, 6, 1), flight_prev_close="not_flown")
+        td = DifTrackState(
+            flight_phase="rescheduled",
+            flight_date=date(2026, 6, 1),
+            flight_prev_close="not_flown",
+        )
         text = build_sub_final_new_text(card=_card(track_d=td), now=date(2026, 5, 22))
         assert "❌" in text

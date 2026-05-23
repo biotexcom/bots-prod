@@ -54,7 +54,9 @@ def matches_sub_filter(sub: SubFilterKind, row: CandidateRow) -> bool:
     if sub == SubFilterKind.COKE:
         return row.coke.kind == CokeKind.ACTIVE
     if sub == SubFilterKind.PERIOD:
-        return row.period.kind == PeriodKind.WAITING and row.coke.kind != CokeKind.ACTIVE
+        return (
+            row.period.kind == PeriodKind.WAITING and row.coke.kind != CokeKind.ACTIVE
+        )
     if sub == SubFilterKind.DOCTOR:
         b = row.track_b
         if b.kind == TrackStateKind.WAITING_DONOR_VERDICT:

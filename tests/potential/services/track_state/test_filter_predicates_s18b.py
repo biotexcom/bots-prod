@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from datetime import datetime
 
-import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
@@ -14,7 +13,6 @@ from potential.models.enums import (
     PriorityGroup,
 )
 from potential.models.list_page import CandidateRow
-from potential.models.period_enums import CokeKind, PeriodKind
 from potential.models.track_state import (
     AnalysisTrackState,
     CokeState,
@@ -52,46 +50,74 @@ def _row(
 
 class TestMatchesFilter:
     def test_new_matches_new_group(self) -> None:
-        assert matches_filter(FilterCategory.NEW, _row(priority_group=PriorityGroup.NEW))
+        assert matches_filter(
+            FilterCategory.NEW, _row(priority_group=PriorityGroup.NEW)
+        )
 
     def test_new_rejects_coke(self) -> None:
-        assert not matches_filter(FilterCategory.NEW, _row(priority_group=PriorityGroup.COKE))
+        assert not matches_filter(
+            FilterCategory.NEW, _row(priority_group=PriorityGroup.COKE)
+        )
 
     def test_track_a_matches_coke(self) -> None:
-        assert matches_filter(FilterCategory.TRACK_A, _row(priority_group=PriorityGroup.COKE))
+        assert matches_filter(
+            FilterCategory.TRACK_A, _row(priority_group=PriorityGroup.COKE)
+        )
 
     def test_track_a_matches_waiting_period(self) -> None:
-        assert matches_filter(FilterCategory.TRACK_A, _row(priority_group=PriorityGroup.WAITING_PERIOD))
+        assert matches_filter(
+            FilterCategory.TRACK_A, _row(priority_group=PriorityGroup.WAITING_PERIOD)
+        )
 
     def test_track_a_rejects_treatment(self) -> None:
-        assert not matches_filter(FilterCategory.TRACK_A, _row(priority_group=PriorityGroup.TREATMENT))
+        assert not matches_filter(
+            FilterCategory.TRACK_A, _row(priority_group=PriorityGroup.TREATMENT)
+        )
 
     def test_track_b_matches_treatment(self) -> None:
-        assert matches_filter(FilterCategory.TRACK_B, _row(priority_group=PriorityGroup.TREATMENT))
+        assert matches_filter(
+            FilterCategory.TRACK_B, _row(priority_group=PriorityGroup.TREATMENT)
+        )
 
     def test_track_b_matches_doctor_1st(self) -> None:
-        assert matches_filter(FilterCategory.TRACK_B, _row(priority_group=PriorityGroup.DOCTOR_1ST))
+        assert matches_filter(
+            FilterCategory.TRACK_B, _row(priority_group=PriorityGroup.DOCTOR_1ST)
+        )
 
     def test_track_b_matches_analyses(self) -> None:
-        assert matches_filter(FilterCategory.TRACK_B, _row(priority_group=PriorityGroup.ANALYSES))
+        assert matches_filter(
+            FilterCategory.TRACK_B, _row(priority_group=PriorityGroup.ANALYSES)
+        )
 
     def test_track_b_matches_doctor_2nd(self) -> None:
-        assert matches_filter(FilterCategory.TRACK_B, _row(priority_group=PriorityGroup.DOCTOR_2ND))
+        assert matches_filter(
+            FilterCategory.TRACK_B, _row(priority_group=PriorityGroup.DOCTOR_2ND)
+        )
 
     def test_track_c_matches_other(self) -> None:
-        assert matches_filter(FilterCategory.TRACK_C, _row(priority_group=PriorityGroup.OTHER))
+        assert matches_filter(
+            FilterCategory.TRACK_C, _row(priority_group=PriorityGroup.OTHER)
+        )
 
     def test_track_d_matches_final(self) -> None:
-        assert matches_filter(FilterCategory.TRACK_D, _row(priority_group=PriorityGroup.FINAL))
+        assert matches_filter(
+            FilterCategory.TRACK_D, _row(priority_group=PriorityGroup.FINAL)
+        )
 
     def test_track_d_matches_dif(self) -> None:
-        assert matches_filter(FilterCategory.TRACK_D, _row(priority_group=PriorityGroup.DIF))
+        assert matches_filter(
+            FilterCategory.TRACK_D, _row(priority_group=PriorityGroup.DIF)
+        )
 
     def test_idle_matches_idle(self) -> None:
-        assert matches_filter(FilterCategory.IDLE, _row(priority_group=PriorityGroup.IDLE))
+        assert matches_filter(
+            FilterCategory.IDLE, _row(priority_group=PriorityGroup.IDLE)
+        )
 
     def test_idle_rejects_coke(self) -> None:
-        assert not matches_filter(FilterCategory.IDLE, _row(priority_group=PriorityGroup.COKE))
+        assert not matches_filter(
+            FilterCategory.IDLE, _row(priority_group=PriorityGroup.COKE)
+        )
 
     def test_in_program_never_matches(self) -> None:
         for cat in FilterCategory:

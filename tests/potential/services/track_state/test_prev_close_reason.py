@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import date, datetime, timezone
+from datetime import UTC, date, datetime
 
 from potential.models.candidate_event import CandidateEvent
 from potential.models.enums import EventType, ReasonCode
@@ -11,7 +11,7 @@ from potential.services.track_state.other import compute_track_c
 from potential.services.track_state.period import compute_coke, compute_period
 
 NOW = date(2026, 5, 23)
-_TS = datetime(2026, 5, 1, tzinfo=timezone.utc)
+_TS = datetime(2026, 5, 1, tzinfo=UTC)
 _ID = 0
 
 
@@ -21,7 +21,7 @@ def _ev(
     *,
     ev_id: int | None = None,
 ) -> CandidateEvent:
-    global _ID  # noqa: PLW0603
+    global _ID
     _ID += 1
     return CandidateEvent(
         id=ev_id or _ID,
@@ -36,25 +36,52 @@ def _ev(
 class TestPeriodPrevClose:
     def test_first_cycle_no_prev_close(self) -> None:
         events = [
-            _ev(EventType.ACTION_SCHEDULED, {"kind": "period_waiting", "expected_date": "2026-05-28"}),
+            _ev(
+                EventType.ACTION_SCHEDULED,
+                {"kind": "period_waiting", "expected_date": "2026-05-28"},
+            ),
         ]
         state = compute_period(events, now=NOW)
         assert state.prev_close_reason is None
 
     def test_reopen_after_period_started(self) -> None:
         events = [
-            _ev(EventType.ACTION_SCHEDULED, {"kind": "period_waiting", "expected_date": "2026-05-10"}, ev_id=1),
-            _ev(EventType.ACTION_COMPLETED, {"reason_code": ReasonCode.PERIOD_STARTED.value}, ev_id=2),
-            _ev(EventType.ACTION_SCHEDULED, {"kind": "period_waiting", "expected_date": "2026-06-10"}, ev_id=3),
+            _ev(
+                EventType.ACTION_SCHEDULED,
+                {"kind": "period_waiting", "expected_date": "2026-05-10"},
+                ev_id=1,
+            ),
+            _ev(
+                EventType.ACTION_COMPLETED,
+                {"reason_code": ReasonCode.PERIOD_STARTED.value},
+                ev_id=2,
+            ),
+            _ev(
+                EventType.ACTION_SCHEDULED,
+                {"kind": "period_waiting", "expected_date": "2026-06-10"},
+                ev_id=3,
+            ),
         ]
         state = compute_period(events, now=NOW)
         assert state.prev_close_reason == "period_started"
 
     def test_reopen_after_period_cancelled(self) -> None:
         events = [
-            _ev(EventType.ACTION_SCHEDULED, {"kind": "period_waiting", "expected_date": "2026-05-10"}, ev_id=10),
-            _ev(EventType.ACTION_CANCELLED, {"reason_code": ReasonCode.PERIOD_CANCELLED.value}, ev_id=11),
-            _ev(EventType.ACTION_SCHEDULED, {"kind": "period_waiting", "expected_date": "2026-06-10"}, ev_id=12),
+            _ev(
+                EventType.ACTION_SCHEDULED,
+                {"kind": "period_waiting", "expected_date": "2026-05-10"},
+                ev_id=10,
+            ),
+            _ev(
+                EventType.ACTION_CANCELLED,
+                {"reason_code": ReasonCode.PERIOD_CANCELLED.value},
+                ev_id=11,
+            ),
+            _ev(
+                EventType.ACTION_SCHEDULED,
+                {"kind": "period_waiting", "expected_date": "2026-06-10"},
+                ev_id=12,
+            ),
         ]
         state = compute_period(events, now=NOW)
         assert state.prev_close_reason == "period_cancelled"
@@ -63,25 +90,58 @@ class TestPeriodPrevClose:
 class TestCokePrevClose:
     def test_first_coke_no_prev_close(self) -> None:
         events = [
-            _ev(EventType.ACTION_SCHEDULED, {"kind": "coke_course", "start_date": "2026-05-01"}),
+            _ev(
+                EventType.ACTION_SCHEDULED,
+                {"kind": "coke_course", "start_date": "2026-05-01"},
+            ),
         ]
         state = compute_coke(events, now=NOW)
         assert state.prev_close_reason is None
 
     def test_reopen_after_coke_finished(self) -> None:
         events = [
-            _ev(EventType.ACTION_SCHEDULED, {"kind": "coke_course", "start_date": "2026-04-01"}, ev_id=20),
-            _ev(EventType.ACTION_COMPLETED, {"reason_code": ReasonCode.COKE_COURSE_FINISHED.value, "end_date": "2026-04-21"}, ev_id=21),
-            _ev(EventType.ACTION_SCHEDULED, {"kind": "coke_course", "start_date": "2026-05-10"}, ev_id=22),
+            _ev(
+                EventType.ACTION_SCHEDULED,
+                {"kind": "coke_course", "start_date": "2026-04-01"},
+                ev_id=20,
+            ),
+            _ev(
+                EventType.ACTION_COMPLETED,
+                {
+                    "reason_code": ReasonCode.COKE_COURSE_FINISHED.value,
+                    "end_date": "2026-04-21",
+                },
+                ev_id=21,
+            ),
+            _ev(
+                EventType.ACTION_SCHEDULED,
+                {"kind": "coke_course", "start_date": "2026-05-10"},
+                ev_id=22,
+            ),
         ]
         state = compute_coke(events, now=NOW)
         assert state.prev_close_reason == "coke_course_finished"
 
     def test_reopen_after_coke_stopped(self) -> None:
         events = [
-            _ev(EventType.ACTION_SCHEDULED, {"kind": "coke_course", "start_date": "2026-04-01"}, ev_id=30),
-            _ev(EventType.ACTION_CANCELLED, {"reason_code": ReasonCode.STOPPED_COKE.value, "stop_date": "2026-04-10"}, ev_id=31),
-            _ev(EventType.ACTION_SCHEDULED, {"kind": "coke_course", "start_date": "2026-05-10"}, ev_id=32),
+            _ev(
+                EventType.ACTION_SCHEDULED,
+                {"kind": "coke_course", "start_date": "2026-04-01"},
+                ev_id=30,
+            ),
+            _ev(
+                EventType.ACTION_CANCELLED,
+                {
+                    "reason_code": ReasonCode.STOPPED_COKE.value,
+                    "stop_date": "2026-04-10",
+                },
+                ev_id=31,
+            ),
+            _ev(
+                EventType.ACTION_SCHEDULED,
+                {"kind": "coke_course", "start_date": "2026-05-10"},
+                ev_id=32,
+            ),
         ]
         state = compute_coke(events, now=NOW)
         assert state.prev_close_reason == "stopped_coke"
@@ -90,25 +150,52 @@ class TestCokePrevClose:
 class TestTrackCPrevClose:
     def test_first_other_no_prev_close(self) -> None:
         events = [
-            _ev(EventType.ACTION_SCHEDULED, {"kind": "other", "end_date": "2026-05-30", "short_ru": "x"}),
+            _ev(
+                EventType.ACTION_SCHEDULED,
+                {"kind": "other", "end_date": "2026-05-30", "short_ru": "x"},
+            ),
         ]
         state = compute_track_c(events, now=NOW)
         assert state.prev_close_reason is None
 
     def test_reopen_after_done(self) -> None:
         events = [
-            _ev(EventType.ACTION_SCHEDULED, {"kind": "other", "end_date": "2026-05-10", "short_ru": "x"}, ev_id=40),
-            _ev(EventType.ACTION_COMPLETED, {"reason_code": ReasonCode.DONE.value}, ev_id=41),
-            _ev(EventType.ACTION_SCHEDULED, {"kind": "other", "end_date": "2026-06-10", "short_ru": "y"}, ev_id=42),
+            _ev(
+                EventType.ACTION_SCHEDULED,
+                {"kind": "other", "end_date": "2026-05-10", "short_ru": "x"},
+                ev_id=40,
+            ),
+            _ev(
+                EventType.ACTION_COMPLETED,
+                {"reason_code": ReasonCode.DONE.value},
+                ev_id=41,
+            ),
+            _ev(
+                EventType.ACTION_SCHEDULED,
+                {"kind": "other", "end_date": "2026-06-10", "short_ru": "y"},
+                ev_id=42,
+            ),
         ]
         state = compute_track_c(events, now=NOW)
         assert state.prev_close_reason == "done"
 
     def test_reopen_after_cancelled(self) -> None:
         events = [
-            _ev(EventType.ACTION_SCHEDULED, {"kind": "other", "end_date": "2026-05-10", "short_ru": "x"}, ev_id=50),
-            _ev(EventType.ACTION_CANCELLED, {"reason_code": ReasonCode.OTHER_CANCELLED.value}, ev_id=51),
-            _ev(EventType.ACTION_SCHEDULED, {"kind": "other", "end_date": "2026-06-10", "short_ru": "y"}, ev_id=52),
+            _ev(
+                EventType.ACTION_SCHEDULED,
+                {"kind": "other", "end_date": "2026-05-10", "short_ru": "x"},
+                ev_id=50,
+            ),
+            _ev(
+                EventType.ACTION_CANCELLED,
+                {"reason_code": ReasonCode.OTHER_CANCELLED.value},
+                ev_id=51,
+            ),
+            _ev(
+                EventType.ACTION_SCHEDULED,
+                {"kind": "other", "end_date": "2026-06-10", "short_ru": "y"},
+                ev_id=52,
+            ),
         ]
         state = compute_track_c(events, now=NOW)
         assert state.prev_close_reason == "other_cancelled"

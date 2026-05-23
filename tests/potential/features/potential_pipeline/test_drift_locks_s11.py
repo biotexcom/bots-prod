@@ -42,10 +42,13 @@ def test_pm_s11_6_filter_category_in_priority_group_dispatch() -> None:
     """Every non-NEW/non-IDLE FilterCategory has at least one PriorityGroup mapped."""
     covered = set(_GROUP_TO_CATEGORY.values())
     missing = [
-        c for c in FilterCategory
+        c
+        for c in FilterCategory
         if c not in (FilterCategory.NEW, FilterCategory.IDLE) and c not in covered
     ]
-    assert not missing, f"FilterCategory members missing in _GROUP_TO_CATEGORY: {missing}"
+    assert not missing, (
+        f"FilterCategory members missing in _GROUP_TO_CATEGORY: {missing}"
+    )
 
 
 def test_pm_s11_6_filter_category_has_header_label() -> None:
