@@ -94,13 +94,13 @@ def counts_reader() -> AsyncMock:
 
 
 class TestSubFilterBackOnClick:
-    async def test_sub_filter_back_renders_filter_overlay(
+    async def test_sub_filter_back_renders_main_overlay(
         self,
         session: AsyncMock,
         list_fetcher: AsyncMock,
         counts_reader: AsyncMock,
     ) -> None:
-        """S26: back from sub-filter returns to filter overlay, not full list."""
+        """S51: back from sub-filter returns to main category overlay."""
         session.get_handler_state.return_value = (
             999,
             {
@@ -111,9 +111,7 @@ class TestSubFilterBackOnClick:
                 "sub_filter": "flight",
             },
         )
-        list_fetcher.fetch_page.return_value = _page_data(
-            filter_=FilterCategory.TRACK_D,
-        )
+        list_fetcher.fetch_page.return_value = _page_data()
 
         with (
             patch(
@@ -132,15 +130,16 @@ class TestSubFilterBackOnClick:
                 counts_reader=counts_reader,
             )
             mock_ff_filter.assert_called_once()
+            assert mock_ff_filter.call_args.kwargs["active"] is None
             mock_ff_list.assert_not_called()
 
-    async def test_sub_filter_back_clears_sub_filter_in_redis(
+    async def test_sub_filter_back_clears_filter_and_sub_filter(
         self,
         session: AsyncMock,
         list_fetcher: AsyncMock,
         counts_reader: AsyncMock,
     ) -> None:
-        """S26: back from sub-filter clears sub_filter in session."""
+        """S51: back from sub-filter clears both filter_key and sub_filter."""
         session.get_handler_state.return_value = (
             999,
             {
@@ -151,9 +150,7 @@ class TestSubFilterBackOnClick:
                 "sub_filter": "flight",
             },
         )
-        list_fetcher.fetch_page.return_value = _page_data(
-            filter_=FilterCategory.TRACK_D,
-        )
+        list_fetcher.fetch_page.return_value = _page_data()
 
         with patch(
             "potential.features.potential_pipeline.handlers.filter_menu"
@@ -168,6 +165,7 @@ class TestSubFilterBackOnClick:
 
         session.save_ui_state.assert_called_once()
         call_kwargs = session.save_ui_state.call_args
+        assert call_kwargs.kwargs.get("filter_key") is None
         assert call_kwargs.kwargs.get("sub_filter") is None
 
 

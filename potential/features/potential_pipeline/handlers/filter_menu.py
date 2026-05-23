@@ -232,7 +232,7 @@ async def handle_pot_filter_back_to_list(
         await session.save_ui_state(
             tid,
             page=ui["page"] or 1,
-            filter_key=ui["filter"],
+            filter_key=None,
             opened_contact_id=ui["opened_contact_id"],
             search_query=None,
             sub_filter=None,
@@ -240,7 +240,7 @@ async def handle_pot_filter_back_to_list(
         counts = await counts_reader.compute_counts(tid)
         page_data = await list_fetcher.fetch_page(
             tid,
-            filter_=active,
+            filter_=None,
             page=ui["page"] or 1,
             counts=counts,
         )
@@ -249,15 +249,15 @@ async def handle_pot_filter_back_to_list(
             chat_id=tid,
             message_id=msg_id,
             list_text=build_list_text(page_data),
-            active=active,
+            active=None,
             counts=counts,
             data=page_data,
-            sub_counts=page_data.sub_counts,
         )
         logger.info(
-            "pot_filter_back_to_overlay",
+            "pot_filter_back_sub_to_main",
             telegram_id=tid,
-            filter=active.value if active else None,
+            previous_filter=active.value if active else None,
+            previous_sub=current_sub.value,
         )
         return
 
