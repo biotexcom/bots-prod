@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from potential.models.doctor_1st_state import Doctor1stState
 from potential.models.track_state import (
     AnalysisTrackState,
     CokeState,
@@ -39,7 +38,3 @@ class TestPrevCloseFields:
     def test_dif_state_has_flight_prev_close(self) -> None:
         s = DifTrackState(flight_prev_close="flown")
         assert s.flight_prev_close == "flown"
-
-    def test_doctor_1st_state_has_prev_close_reason(self) -> None:
-        s = Doctor1stState(prev_close_reason=None)
-        assert s.prev_close_reason is None

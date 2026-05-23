@@ -225,6 +225,7 @@ def compute_track_b(
                     submitted_event_id=submitted_event_id,
                     full_ru=str(p.get("full_ru", "")),
                     full_uz=str(p.get("full_uz", "")),
+                    prev_close_reason=state.prev_close_reason,
                 )
             elif prev in treatment_chain_ids and treatment_end_date is not None:
                 treatment_extension_count += 1
@@ -263,6 +264,7 @@ def compute_track_b(
                     treatment_extension_count=treatment_extension_count,
                     full_ru=treatment_full_ru,
                     full_uz=treatment_full_uz,
+                    prev_close_reason=treatment_prev_close,
                 )
             # ACTION_EXTENDED outside both chains -> silently ignored (Track A event).
 
@@ -290,6 +292,7 @@ def compute_track_b(
                     result_date=result_date,
                     full_ru=state.full_ru,
                     full_uz=state.full_uz,
+                    prev_close_reason=state.prev_close_reason,
                 )
 
         elif et == EventType.ANALYSIS_RESULT:

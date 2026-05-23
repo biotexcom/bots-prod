@@ -6,6 +6,7 @@ from datetime import UTC, date, datetime
 
 from potential.models.candidate_event import CandidateEvent
 from potential.models.enums import EventType, ReasonCode
+from potential.services.track_state.analysis import compute_track_b
 from potential.services.track_state.dif import compute_track_d
 from potential.services.track_state.other import compute_track_c
 from potential.services.track_state.period import compute_coke, compute_period
@@ -273,3 +274,155 @@ class TestTrackDPrevClose:
         ]
         state = compute_track_d(events)
         assert state.flight_prev_close == "not_flown"
+
+
+class TestTrackBAnalysesPrevClose:
+    def test_first_analysis_no_prev_close(self) -> None:
+        events = [
+            _ev(
+                EventType.ACTION_SCHEDULED,
+                {"kind": "analysis", "appointment_date": "2026-05-28"},
+                ev_id=200,
+            ),
+        ]
+        state = compute_track_b(events, now=NOW)
+        assert state.prev_close_reason is None
+
+    def test_retake_sets_prev_close(self) -> None:
+        events = [
+            _ev(
+                EventType.ACTION_SCHEDULED,
+                {
+                    "kind": "analysis",
+                    "appointment_date": "2026-05-10",
+                    "is_retake": True,
+                },
+                ev_id=210,
+            ),
+        ]
+        state = compute_track_b(events, now=NOW)
+        assert state.prev_close_reason == "retake"
+
+    def test_retake_preserved_through_extension(self) -> None:
+        events = [
+            _ev(
+                EventType.ACTION_SCHEDULED,
+                {
+                    "kind": "analysis",
+                    "appointment_date": "2026-05-10",
+                    "is_retake": True,
+                },
+                ev_id=220,
+            ),
+            _ev(
+                EventType.ACTION_EXTENDED,
+                {
+                    "previous_event_id": 220,
+                    "new_appointment_date": "2026-05-20",
+                },
+                ev_id=221,
+            ),
+        ]
+        state = compute_track_b(events, now=NOW)
+        assert state.prev_close_reason == "retake"
+
+    def test_retake_preserved_through_submitted(self) -> None:
+        events = [
+            _ev(
+                EventType.ACTION_SCHEDULED,
+                {
+                    "kind": "analysis",
+                    "appointment_date": "2026-05-10",
+                    "is_retake": True,
+                },
+                ev_id=230,
+            ),
+            _ev(
+                EventType.ANALYSIS_SUBMITTED,
+                {"previous_event_id": 230, "submitted_at": "2026-05-10"},
+                ev_id=231,
+            ),
+        ]
+        state = compute_track_b(events, now=NOW)
+        assert state.prev_close_reason == "retake"
+
+
+class TestTrackBTreatmentPrevClose:
+    def test_first_treatment_no_prev_close(self) -> None:
+        events = [
+            _ev(
+                EventType.ACTION_SCHEDULED,
+                {"kind": "treatment", "end_date": "2026-06-10", "short_ru": "x"},
+                ev_id=300,
+            ),
+        ]
+        state = compute_track_b(events, now=NOW)
+        assert state.prev_close_reason is None
+
+    def test_reopen_after_treatment_completed(self) -> None:
+        events = [
+            _ev(
+                EventType.ACTION_SCHEDULED,
+                {"kind": "treatment", "end_date": "2026-05-10", "short_ru": "x"},
+                ev_id=310,
+            ),
+            _ev(
+                EventType.ACTION_CANCELLED,
+                {"reason_code": ReasonCode.TREATMENT_COMPLETED.value},
+                ev_id=311,
+            ),
+            _ev(
+                EventType.ACTION_SCHEDULED,
+                {"kind": "treatment", "end_date": "2026-06-10", "short_ru": "y"},
+                ev_id=312,
+            ),
+        ]
+        state = compute_track_b(events, now=NOW)
+        assert state.prev_close_reason == "treatment_completed"
+
+    def test_reopen_after_not_treated(self) -> None:
+        events = [
+            _ev(
+                EventType.ACTION_SCHEDULED,
+                {"kind": "treatment", "end_date": "2026-05-10", "short_ru": "x"},
+                ev_id=320,
+            ),
+            _ev(
+                EventType.ACTION_CANCELLED,
+                {"reason_code": ReasonCode.NOT_TREATED.value},
+                ev_id=321,
+            ),
+            _ev(
+                EventType.ACTION_SCHEDULED,
+                {"kind": "treatment", "end_date": "2026-06-10", "short_ru": "y"},
+                ev_id=322,
+            ),
+        ]
+        state = compute_track_b(events, now=NOW)
+        assert state.prev_close_reason == "not_treated"
+
+    def test_treatment_prev_close_preserved_through_extension(self) -> None:
+        events = [
+            _ev(
+                EventType.ACTION_SCHEDULED,
+                {"kind": "treatment", "end_date": "2026-05-01", "short_ru": "x"},
+                ev_id=330,
+            ),
+            _ev(
+                EventType.ACTION_CANCELLED,
+                {"reason_code": ReasonCode.TREATMENT_COMPLETED.value},
+                ev_id=331,
+            ),
+            _ev(
+                EventType.ACTION_SCHEDULED,
+                {"kind": "treatment", "end_date": "2026-06-01", "short_ru": "y"},
+                ev_id=332,
+            ),
+            _ev(
+                EventType.ACTION_EXTENDED,
+                {"previous_event_id": 332, "new_end_date": "2026-06-15"},
+                ev_id=333,
+            ),
+        ]
+        state = compute_track_b(events, now=NOW)
+        assert state.prev_close_reason == "treatment_completed"
