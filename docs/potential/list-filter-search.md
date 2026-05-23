@@ -37,7 +37,7 @@
 |---|---|---|
 | Новые | `🆕` | по `pipeline_added_at` desc (S30: `is_fresh_cycle=True`) |
 | Track A | `💊🌙` | коки → месячные |
-| Track B | `🥼🤒🧪` | доктор → лечение → анализы |
+| Track B | `🤒🥼🧪` | лечение → доктор → анализы |
 | Track C | `🔖` | по дате track-C |
 | Track D | `✈️💉` | вылет → ДИФ |
 | Idle | `💤` | по `pipeline_added_at` desc |
@@ -51,7 +51,7 @@
 | Фильтр | Подгруппы (top→bottom) | Сортировка внутри |
 |---|---|---|
 | `💊🌙` | 💊 коки → 🌙 месячные | по дате (просрочено → сегодня → будущее) |
-| `🥼🤒🧪` | 🥼 доктор → 🤒 лечение → 🧪 анализы | по дате |
+| `🤒🥼🧪` | 🤒 лечение → 🥼 доктор → 🧪 анализы | по дате |
 | `✈️💉` | ✈️ вылет → 💉 ДИФ | по дате |
 | `🆕` | одна группа | по `pipeline_added_at` desc |
 | `🔖` | одна группа | по дате track-C |
@@ -72,7 +72,7 @@ FINAL(1) → DIF(2) → DONOR_VERDICT(3) → ANALYSES(4) → TREATMENT(5) → WA
    ↳ 💊 23 мая 6/21             ← совпал (coke) — ПЕРВЫЙ
    ↳ 🤒 12 мая через 5 дн.     ← по базовому приоритету
 
-Фильтр [🥼🤒🧪] + контакт с B+A:
+Фильтр [🤒🥼🧪] + контакт с B+A:
    ↳ 🧪 10 мая через 2 дн.     ← совпал (анализы) — ПЕРВЫЙ
    ↳ 💊 23 мая 6/21             ← по базовому приоритету
 ```
@@ -105,7 +105,7 @@ Overlay-рендеры (`fire_and_forget_filter_keyboard`, `fire_and_forget_sear
 ```
 [1] [2] [3] [4] [5]           ← выбор карточки
 [⏮] [◀]  1/4  [▶] [⏭]       ← пагинация (fp: callback)
-[🆕] [💊🌙] [🥼🤒🧪]         ← кнопки фильтра
+[🆕] [💊🌙] [🤒🥼🧪]         ← кнопки фильтра
 [🔖] [✈️💉] [💤]
 [◀ Назад] [🗑 Сбросить]
 ```
@@ -161,7 +161,7 @@ Overlay-рендеры (`fire_and_forget_filter_keyboard`, `fire_and_forget_sear
 | Категория | Подфильтры | Callback prefix |
 |---|---|---|
 | `💊🌙` (TRACK_A) | `💊` coke, `🌙` period | `sf:` (PotSubFilterPick) |
-| `🥼🤒🧪` (TRACK_B) | `🥼` doctor, `🤒` treatment, `🧪` analyses, `🥼🥼` donor | `sf:` |
+| `🤒🥼🧪` (TRACK_B) | `🤒` treatment, `🥼` doctor, `🧪` analyses, `🥼🥼` donor | `sf:` |
 | `✈️💉` (TRACK_D) | `✈️` flight, `💉` dif | `sf:` |
 
 Одноиконочные (`🆕`, `🔖`, `💤`) не имеют подфильтров.
@@ -195,7 +195,7 @@ Overlay-рендеры (`fire_and_forget_filter_keyboard`, `fire_and_forget_sear
 | `handle_open_filter_menu` | `fire_and_forget_filter_keyboard` |
 | `handle_pot_filter_pick` | `fire_and_forget_filter_with_list` |
 | `handle_pot_filter_reset` | `fire_and_forget_list_render` |
-| `handle_pot_filter_back_to_list` | S26: если sub_filter → `fire_and_forget_filter_with_list` (назад к overlay); иначе → `fire_and_forget_list_render` |
+| `handle_pot_filter_back_to_list` | S48: 3 уровня — sub_filter → overlay (fire_and_forget_filter_with_list); filter active → categories overlay (fire_and_forget_filter_with_list); no filter → main list (fire_and_forget_list_render) |
 | `handle_pot_sub_filter_pick` | `fire_and_forget_filter_with_list` |
 | `handle_pot_filter_page` | `fire_and_forget_filter_with_list` |
 | `handle_open_search` | `fire_and_forget_search_keyboard` |
@@ -203,6 +203,23 @@ Overlay-рендеры (`fire_and_forget_filter_keyboard`, `fire_and_forget_sear
 | `handle_search_reset` | `fire_and_forget_search_with_list` |
 | `handle_search_back` | `fire_and_forget_list_render` |
 | `handle_pot_search_page` | `fire_and_forget_search_with_list` |
+
+## Навигация кнопки «Назад» при фильтре (S48)
+
+3 уровня (от вложенного к верхнему):
+1. Если выбран подфильтр → очистить подфильтр, показать кнопки подфильтров + список с текущим фильтром
+2. Если фильтр активен, подфильтр нет → очистить фильтр, показать 6-категорийный оверлей
+3. Если ни фильтр, ни подфильтр → показать основной список
+
+## Пустой фильтр (S48)
+
+Если при пагинации или повторном входе в фильтр данные изменились и категория стала пустой → popup «Нет кандидаток в этой категории» вместо пустого списка.
+
+## Блокировка переключения вкладок с карточки (S48)
+
+- На списке / фильтре / поиске → кнопка 📞 Обзвон синяя (primary), переключение работает
+- На карточке / подкарточке / flow → кнопка 📞 Обзвон красная (danger), клик → popup «Сначала вернитесь на список»
+- Определение: `opened_contact_id is not None` в `RedisPotentialSession`
 
 ## Redis pipeline (S22d §19)
 `RedisPotentialSession.get_handler_state(tid)` читает `main_msg_id` + `pot:session:{tid}` за один pipeline round-trip (~10ms вместо ~20ms).
