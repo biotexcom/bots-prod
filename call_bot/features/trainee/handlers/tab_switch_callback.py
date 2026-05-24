@@ -6,6 +6,8 @@ encoded in TabSwitch.to. Handler is thin: parse → coordinator → toast.
 
 from __future__ import annotations
 
+import asyncio
+
 import structlog
 from aiogram import Bot, Router, flags
 from aiogram.exceptions import TelegramBadRequest, TelegramNotFound
@@ -19,6 +21,26 @@ from libs.templates.main_keyboard import TabSwitch
 from qa.features.qa_assistant.states import QASg
 
 logger = structlog.get_logger(__name__)
+
+_pending_qa_deletes: set[asyncio.Task[None]] = set()
+
+
+async def _delete_qa_messages(bot: Bot, telegram_id: int, msg_ids: list[int]) -> None:
+    for i in range(0, len(msg_ids), 100):
+        batch = msg_ids[i : i + 100]
+        try:
+            await bot.delete_messages(chat_id=telegram_id, message_ids=batch)
+        except (TelegramBadRequest, TelegramNotFound):
+            logger.debug("qa_cleanup_delete_failed", tid=telegram_id, batch_size=len(batch))
+
+
+def _fire_and_forget_qa_delete(bot: Bot, telegram_id: int, msg_ids: list[int]) -> None:
+    task = asyncio.create_task(
+        _delete_qa_messages(bot, telegram_id, msg_ids),
+        name=f"qa-delete-{telegram_id}",
+    )
+    _pending_qa_deletes.add(task)
+    task.add_done_callback(_pending_qa_deletes.discard)
 
 
 async def handle_tab_switch(
@@ -44,12 +66,7 @@ async def handle_tab_switch(
     if result.leaving_qa:
         await state.clear()
         if result.cleanup_msg_ids:
-            for i in range(0, len(result.cleanup_msg_ids), 100):
-                batch = result.cleanup_msg_ids[i : i + 100]
-                try:
-                    await bot.delete_messages(chat_id=telegram_id, message_ids=batch)
-                except (TelegramBadRequest, TelegramNotFound):
-                    logger.debug("qa_cleanup_delete_failed", tid=telegram_id, batch_size=len(batch))
+            _fire_and_forget_qa_delete(bot, telegram_id, result.cleanup_msg_ids)
 
     logger.info(
         "tab_switch_callback",

@@ -22,7 +22,7 @@ class QATabService:
         return QATemplates.enter_prompt()
 
     async def cleanup(self, telegram_id: int) -> list[int]:
-        await self._process_manager.stop(telegram_id)
+        self._process_manager.stop_background(telegram_id)
         msg_ids = await self._qa_session.get_msg_ids(telegram_id)
         await self._qa_session.clear(telegram_id)
         return msg_ids

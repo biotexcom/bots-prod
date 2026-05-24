@@ -74,11 +74,12 @@ def parse_stream_line(line: str) -> StreamEvent | None:
 
 
 class ClaudeProcessManager:
-    __slots__ = ("_cwd", "_processes")
+    __slots__ = ("_cwd", "_pending_stops", "_processes")
 
     def __init__(self, cwd: str) -> None:
         self._cwd = cwd
         self._processes: dict[int, asyncio.subprocess.Process] = {}
+        self._pending_stops: set[asyncio.Task[None]] = set()
 
     async def start(self, telegram_id: int) -> None:
         await self.stop(telegram_id)
@@ -118,6 +119,14 @@ class ClaudeProcessManager:
     def is_alive(self, telegram_id: int) -> bool:
         proc = self._processes.get(telegram_id)
         return proc is not None and proc.returncode is None
+
+    def stop_background(self, telegram_id: int) -> None:
+        task = asyncio.create_task(
+            self.stop(telegram_id),
+            name=f"qa-stop-{telegram_id}",
+        )
+        self._pending_stops.add(task)
+        task.add_done_callback(self._pending_stops.discard)
 
     async def stop_all(self) -> None:
         tids = list(self._processes.keys())

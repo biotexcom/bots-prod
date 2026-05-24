@@ -26,7 +26,7 @@ async def test_cleanup_stops_and_clears() -> None:
 
     msg_ids = await svc.cleanup(42)
 
-    pm.stop.assert_awaited_once_with(42)
+    pm.stop_background.assert_called_once_with(42)
     sess.get_msg_ids.assert_awaited_once_with(42)
     sess.clear.assert_awaited_once_with(42)
     assert msg_ids == [10, 20, 30]
