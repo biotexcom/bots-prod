@@ -42,6 +42,7 @@ def _make_bot() -> MagicMock:
     bot.delete_message = AsyncMock()
     bot.delete_messages = AsyncMock()
     bot.edit_message_text = AsyncMock()
+    bot.pin_chat_message = AsyncMock()
     return bot
 
 

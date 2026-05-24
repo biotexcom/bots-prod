@@ -50,6 +50,7 @@ def _make_bot_for_install_only() -> MagicMock:
     bot.delete_message = AsyncMock()
     bot.delete_messages = AsyncMock()
     bot.edit_message_text = AsyncMock()
+    bot.pin_chat_message = AsyncMock()
     return bot
 
 
@@ -66,6 +67,7 @@ def _make_bot_with_legacy_wipe(wipe_id: int = 777) -> MagicMock:
     bot.delete_message = AsyncMock()
     bot.delete_messages = AsyncMock()
     bot.edit_message_text = AsyncMock()
+    bot.pin_chat_message = AsyncMock()
     return bot
 
 

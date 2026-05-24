@@ -194,6 +194,21 @@ class TestClaudeProcessManagerLifecycle:
         assert not mgr.is_alive(1)
         assert not mgr.is_alive(2)
 
+    @patch("qa.services.qa_process_manager.asyncio.create_subprocess_exec")
+    async def test_stop_background_creates_task(self, mock_exec: AsyncMock) -> None:
+        import asyncio
+
+        proc = make_mock_process()
+        mock_exec.return_value = proc
+        mgr = ClaudeProcessManager(cwd="/tmp/qa")
+        await mgr.start(42)
+        mgr.stop_background(42)
+        assert len(mgr._pending_stops) == 1
+        await asyncio.sleep(0)
+        await asyncio.sleep(0)
+        assert len(mgr._pending_stops) == 0
+        assert not mgr.is_alive(42)
+
 
 class TestClaudeProcessManagerSend:
     @patch("qa.services.qa_process_manager.asyncio.create_subprocess_exec")
