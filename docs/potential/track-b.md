@@ -25,10 +25,11 @@ Main card button `[🧪🥼🤒]` → validates anketa → shows submenu:
 Full header + ALL track lines. Only stage buttons + `[◀ Назад]`.
 
 **Submenu button colors:**
-- 🧪, 🥼, 🥼🥼: ACTIVE → green, not active → blue
+- 🧪, 🥼: ACTIVE → green, not active → blue
 - 🤒 Treatment: ACTIVE → green, **not active → red (danger)** — visual warning that treatment can only be started by doctor
+- 🥼🥼 Doctor 2nd: ACTIVE → green, not active + **age > 31 → red (danger)**, not active + age ≤ 31 → blue
 
-Only 🤒 can be red in the submenu. Other three are always blue or green.
+🤒 is always red when not active. 🥼🥼 is red when not active AND contact is over 31 (donor not possible). If the trainee presses red 🥼🥼 → popup: `⚠️ Девушка старше 31, не может быть донором`.
 
 ### 1.1. Anketa gate (8 required fields)
 
@@ -36,9 +37,9 @@ Before opening the submenu, the bot checks 8 fields: name, age, city, phone, hei
 
 Missing fields → popup: `⚠️ Заполните: <list>` / `⚠️ To'ldiring: <list>`. Button `[🧪🥼🤒]` on main card styled `danger` (red) when anketa incomplete.
 
-### 1.2. Program choice (age ≤ 31)
+### 1.2. Program choice (all contacts with known age)
 
-When entering 🧪 from EMPTY/CLOSED AND age ≤ 31:
+When entering 🧪 from EMPTY/CLOSED AND age is known → program choice screen is always shown.
 
 **First time (program not yet chosen) — 3 buttons:**
 ```
@@ -68,7 +69,7 @@ When entering 🧪 from EMPTY/CLOSED AND age ≤ 31:
 ```
 `[❓ Другое]` — keeps current program unchanged, goes straight to analyses calendar as retake (`is_retake=True`). Use when trainee wants retake without changing program.
 
-Age > 31 → auto `surrogate`, no choice screen.
+**Age > 31 — donor blocked:** `[🥚 Сурмама + донор]` styled `danger` (red). If pressed → popup: `⚠️ Девушка старше 31, не может быть донором` / `⚠️ Qiz 31 yoshdan katta, donor bo'la olmaydi`. Only `[👶 Сурмама]` can be selected.
 
 Program is written to DB only when the calendar date is saved (not on program choice click). Cancel → DB unchanged.
 

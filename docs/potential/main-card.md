@@ -204,10 +204,11 @@ Clicking `🧪🥼🤒` on main card → validates anketa (8 fields) → shows s
 
 **** кнопки `✏️ Изменить`, `↩️ В обзвон`, `🗑 В архив` УБРАНЫ из подменю. Только кнопки действий + `◀ Назад`.
 
-**Submenu button colors:** only own active state matters.
+**Submenu button colors:** own active state + exceptions.
 - ACTIVE → green (success)
 - NOT ACTIVE → blue (primary)
-- **No red buttons inside submenu**
+- 🤒 Treatment NOT ACTIVE → red (danger) — can only be started by doctor
+- 🥼🥼 Doctor 2nd NOT ACTIVE + age > 31 → red (danger) — donor blocked by age
 
 All 4 stages are independent. Trainee can activate any stage in any order. No limits on parallel actions.
 
@@ -231,9 +232,9 @@ Below 18: `📏 165/47 (ИМТ 17.3 ❗⬆️2кг)`. Above 33: `📏 165/100 (�
 When the trainee taps `[🧪 Анализы]` from the main card AND `track_b.kind ∈ {EMPTY, closed successfully, closed with negative outcome}`:
 1. **Anketa validation.** All 5 fields MUST be non-NULL: `age`, `height`, `weight`, `children_count`, `cesarean_count`. If any is NULL → popup `⚠️ Заполни анкету полностью`. **** Button `🧪 Анализы` also styled `danger` (red) when anketa incomplete — visual warning before popup.
 2. **Age branching** (only when validation passes):
-   - `age ≤ 31` AND `program_type IS NULL` → 2-button program-choice screen.
-   - `age > 31` → set `program_type='surrogate'` once, proceed to picker.
-   - `program_type` already set → straight to picker.
+   - `age IS NOT NULL` → program-choice screen (regardless of age or program_type).
+   - `age > 31` → donor button `[🥚 Сурмама + донор]` styled red; pressing it → popup block.
+   - `age IS NULL` → should not reach here (caught by anketa gate).
 
 ### 2.1.2 S17a — Archive/callback button color
 
@@ -454,7 +455,24 @@ Completion action buttons use 🟢 instead of ✅: `🟢 Готово`, `🟢 Н
 
 ---
 
-## 25. One-action-per-click 
+## 25. Tab buttons + pinned anchor
+
+Tab buttons show icon only (no text): `📞` `💎` `❓`. Full names are in the anchor message body above the buttons:
+```
+☰
+📞 Обзвон
+💎 Потенциальные анкеты
+❓ Помощник
+
+[📞] [💎] [❓]
+```
+Anchor message body is bilingual (`_t(ru, uz)`).
+
+The anchor message is pinned (`pin_chat_message(disable_notification=True)`) so tab buttons remain visible when the trainee scrolls up. Pin failure is suppressed silently (bot may lack pin permission in some chats).
+
+---
+
+## 26. One-action-per-click 
 
 `coke_start_picker` only completes period waiting (trainee starts coke separately). `analyses_submit` saves arrival directly without opening a result-date picker.
 
