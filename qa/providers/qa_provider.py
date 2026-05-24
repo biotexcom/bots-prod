@@ -6,7 +6,7 @@ from dishka import AnyOf, Provider, Scope, provide
 from call_bot.services.protocols import QATabHandler
 from libs.config import Settings
 from qa.repositories.redis_qa_session import RedisQASession
-from qa.services.qa_process_manager import ClaudeProcessManager
+from libs.services.claude_process_manager import ClaudeProcessManager
 from qa.services.qa_tab_service import QATabService
 
 

@@ -4,7 +4,7 @@ import json
 
 import pytest
 
-from qa.services.qa_process_manager import StreamEvent, parse_stream_line
+from libs.services.claude_process_manager import StreamEvent, parse_stream_line
 
 
 class TestStreamEvent:
@@ -138,7 +138,8 @@ class TestParseStreamLine:
                 },
             }
         )
-        assert parse_stream_line(line) is None
+        result = parse_stream_line(line)
+        assert result == StreamEvent(kind="text", text="hi")
 
     def test_content_block_start_skipped(self) -> None:
         line = json.dumps(
@@ -162,12 +163,12 @@ class TestParseStreamLine:
 
 from unittest.mock import AsyncMock, patch
 
-from qa.services.qa_process_manager import ClaudeProcessManager
+from libs.services.claude_process_manager import ClaudeProcessManager
 from tests.qa.conftest import make_mock_process
 
 
 class TestClaudeProcessManagerLifecycle:
-    @patch("qa.services.qa_process_manager.asyncio.create_subprocess_exec")
+    @patch("libs.services.claude_process_manager.asyncio.create_subprocess_exec")
     async def test_start_creates_process(self, mock_exec: AsyncMock) -> None:
         proc = make_mock_process()
         mock_exec.return_value = proc
@@ -176,7 +177,7 @@ class TestClaudeProcessManagerLifecycle:
         assert mgr.is_alive(42)
         mock_exec.assert_awaited_once()
 
-    @patch("qa.services.qa_process_manager.asyncio.create_subprocess_exec")
+    @patch("libs.services.claude_process_manager.asyncio.create_subprocess_exec")
     async def test_stop_terminates_process(self, mock_exec: AsyncMock) -> None:
         proc = make_mock_process()
         mock_exec.return_value = proc
@@ -194,7 +195,7 @@ class TestClaudeProcessManagerLifecycle:
         mgr = ClaudeProcessManager(cwd="/tmp/qa")
         assert not mgr.is_alive(42)
 
-    @patch("qa.services.qa_process_manager.asyncio.create_subprocess_exec")
+    @patch("libs.services.claude_process_manager.asyncio.create_subprocess_exec")
     async def test_is_alive_false_after_crash(self, mock_exec: AsyncMock) -> None:
         proc = make_mock_process(returncode=1)
         mock_exec.return_value = proc
@@ -202,7 +203,7 @@ class TestClaudeProcessManagerLifecycle:
         await mgr.start(42)
         assert not mgr.is_alive(42)
 
-    @patch("qa.services.qa_process_manager.asyncio.create_subprocess_exec")
+    @patch("libs.services.claude_process_manager.asyncio.create_subprocess_exec")
     async def test_stop_all(self, mock_exec: AsyncMock) -> None:
         proc1 = make_mock_process()
         proc2 = make_mock_process()
@@ -214,7 +215,7 @@ class TestClaudeProcessManagerLifecycle:
         assert not mgr.is_alive(1)
         assert not mgr.is_alive(2)
 
-    @patch("qa.services.qa_process_manager.asyncio.create_subprocess_exec")
+    @patch("libs.services.claude_process_manager.asyncio.create_subprocess_exec")
     async def test_stop_background_creates_task(self, mock_exec: AsyncMock) -> None:
         import asyncio
 
@@ -231,7 +232,7 @@ class TestClaudeProcessManagerLifecycle:
 
 
 class TestClaudeProcessManagerSend:
-    @patch("qa.services.qa_process_manager.asyncio.create_subprocess_exec")
+    @patch("libs.services.claude_process_manager.asyncio.create_subprocess_exec")
     async def test_send_normal_answer(self, mock_exec: AsyncMock) -> None:
         proc = make_mock_process(
             [
@@ -280,7 +281,7 @@ class TestClaudeProcessManagerSend:
         end_event = next(e for e in events if e.kind == "end")
         assert end_event.text == "Hello world"
 
-    @patch("qa.services.qa_process_manager.asyncio.create_subprocess_exec")
+    @patch("libs.services.claude_process_manager.asyncio.create_subprocess_exec")
     async def test_send_accumulates_text(self, mock_exec: AsyncMock) -> None:
         proc = make_mock_process(
             [
@@ -316,7 +317,7 @@ class TestClaudeProcessManagerSend:
         assert text_events[0].text == "A"
         assert text_events[1].text == "AB"
 
-    @patch("qa.services.qa_process_manager.asyncio.create_subprocess_exec")
+    @patch("libs.services.claude_process_manager.asyncio.create_subprocess_exec")
     async def test_send_error_result(self, mock_exec: AsyncMock) -> None:
         proc = make_mock_process(
             [
@@ -336,7 +337,7 @@ class TestClaudeProcessManagerSend:
         assert events[-1].kind == "error"
         assert "session limit" in events[-1].text
 
-    @patch("qa.services.qa_process_manager.asyncio.create_subprocess_exec")
+    @patch("libs.services.claude_process_manager.asyncio.create_subprocess_exec")
     async def test_send_retry_events(self, mock_exec: AsyncMock) -> None:
         proc = make_mock_process(
             [
@@ -363,7 +364,7 @@ class TestClaudeProcessManagerSend:
         assert len(retry_events) == 1
         assert retry_events[0].text == "1/10"
 
-    @patch("qa.services.qa_process_manager.asyncio.create_subprocess_exec")
+    @patch("libs.services.claude_process_manager.asyncio.create_subprocess_exec")
     async def test_send_compacting_event(self, mock_exec: AsyncMock) -> None:
         proc = make_mock_process(
             [
@@ -388,7 +389,7 @@ class TestClaudeProcessManagerSend:
         events = [ev async for ev in mgr.send(42, "q")]
         assert any(e.kind == "compacting" for e in events)
 
-    @patch("qa.services.qa_process_manager.asyncio.create_subprocess_exec")
+    @patch("libs.services.claude_process_manager.asyncio.create_subprocess_exec")
     async def test_send_auto_restarts_dead_process(self, mock_exec: AsyncMock) -> None:
         dead_proc = make_mock_process(returncode=1)
         alive_proc = make_mock_process(
@@ -409,7 +410,7 @@ class TestClaudeProcessManagerSend:
         assert any(e.kind == "end" for e in events)
         assert mock_exec.await_count == 2
 
-    @patch("qa.services.qa_process_manager.asyncio.create_subprocess_exec")
+    @patch("libs.services.claude_process_manager.asyncio.create_subprocess_exec")
     async def test_send_stdout_closes_early(self, mock_exec: AsyncMock) -> None:
         proc = make_mock_process([])
         mock_exec.return_value = proc

@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from libs.i18n import _lang_var
-from qa.features.qa_assistant.waiting_phrases import _PHRASES, get_random_phrase
+from libs.templates.waiting_phrases import _PHRASES, get_random_phrase
 
 
 def test_get_random_phrase_returns_nonempty_string() -> None:

@@ -4,7 +4,7 @@ from collections.abc import AsyncIterator
 from unittest.mock import AsyncMock, MagicMock
 
 from qa.features.qa_assistant.handlers.handler import on_question_logic
-from qa.services.qa_process_manager import StreamEvent
+from libs.services.claude_process_manager import StreamEvent
 
 
 async def test_normal_answer() -> None:

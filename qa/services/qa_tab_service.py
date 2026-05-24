@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from qa.features.qa_assistant.templates import QATemplates
 from qa.repositories.redis_qa_session import RedisQASession
-from qa.services.qa_process_manager import ClaudeProcessManager
+from libs.services.claude_process_manager import ClaudeProcessManager
 
 
 class QATabService:
