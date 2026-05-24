@@ -1,8 +1,9 @@
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import random
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 import structlog
 from aiogram import F, Router
@@ -46,14 +47,12 @@ async def _waiting_animation(bot: Bot, chat_id: int, draft_id: int) -> None:
     while True:
         phrase = get_random_phrase()
         for dot in dots:
-            try:
+            with contextlib.suppress(TelegramBadRequest, TelegramRetryAfter):
                 await bot.send_message_draft(
                     chat_id=chat_id,
                     draft_id=draft_id,
                     text=f"{phrase}{dot}",
                 )
-            except (TelegramBadRequest, TelegramRetryAfter):
-                pass
             await asyncio.sleep(0.5)
 
 
@@ -127,7 +126,12 @@ async def on_question_logic(
         if not animation_stopped:
             waiting_task.cancel()
 
-    logger.info("qa_stream_done", tid=telegram_id, draft_count=draft_count, answer_len=len(accumulated))
+    logger.info(
+        "qa_stream_done",
+        tid=telegram_id,
+        draft_count=draft_count,
+        answer_len=len(accumulated),
+    )
 
     if error_text is not None:
         if "timeout" in error_text:
@@ -182,7 +186,7 @@ async def on_question(
 
 
 @router.shutdown()
-async def on_shutdown(**kwargs: object) -> None:
+async def on_shutdown(**kwargs: Any) -> None:
     container = kwargs["dispatcher"]["dishka_container"]
     pm: ClaudeProcessManager = await container.get(ClaudeProcessManager)
     await pm.stop_all()

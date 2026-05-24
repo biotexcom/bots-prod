@@ -23,8 +23,11 @@ async def test_normal_answer() -> None:
     bot.send_message.return_value = sent_msg
 
     await on_question_logic(
-        telegram_id=42, question="How?",
-        bot=bot, process_manager=pm, qa_session=qa_session,
+        telegram_id=42,
+        question="How?",
+        bot=bot,
+        process_manager=pm,
+        qa_session=qa_session,
     )
 
     bot.send_chat_action.assert_awaited()
@@ -47,8 +50,11 @@ async def test_error_result_shows_error_message() -> None:
     bot.send_message.return_value = sent_msg
 
     await on_question_logic(
-        telegram_id=42, question="Q",
-        bot=bot, process_manager=pm, qa_session=qa_session,
+        telegram_id=42,
+        question="Q",
+        bot=bot,
+        process_manager=pm,
+        qa_session=qa_session,
     )
 
     bot.send_message.assert_awaited_once()
@@ -72,8 +78,11 @@ async def test_truncates_long_answer() -> None:
     bot.send_message.return_value = sent_msg
 
     await on_question_logic(
-        telegram_id=42, question="Q",
-        bot=bot, process_manager=pm, qa_session=qa_session,
+        telegram_id=42,
+        question="Q",
+        bot=bot,
+        process_manager=pm,
+        qa_session=qa_session,
     )
 
     call_kwargs = bot.send_message.call_args.kwargs
@@ -94,8 +103,11 @@ async def test_timeout_error() -> None:
     bot.send_message.return_value = sent_msg
 
     await on_question_logic(
-        telegram_id=42, question="Q",
-        bot=bot, process_manager=pm, qa_session=qa_session,
+        telegram_id=42,
+        question="Q",
+        bot=bot,
+        process_manager=pm,
+        qa_session=qa_session,
     )
 
     call_kwargs = bot.send_message.call_args.kwargs

@@ -11,7 +11,6 @@ from qa.services.qa_tab_service import QATabService
 
 
 class QAProvider(Provider):
-
     @provide(scope=Scope.APP)
     def process_manager(self, settings: Settings) -> ClaudeProcessManager:
         return ClaudeProcessManager(cwd=settings.qa_project_path)

@@ -389,7 +389,7 @@ def create_analyses_menu_router() -> Router:
         if card is None:
             return
         if card.contact.age is not None and card.contact.age > 31:
-            from potential.features.potential_pipeline.templates.analysis_templates import (
+            from potential.features.potential_pipeline.templates.analysis_templates import (  # noqa: E501
                 ProgramChoiceTemplates,
             )
 

@@ -26,7 +26,8 @@ class RedisQASession:
         raw = await self._redis.get(key)
         if not raw:
             return []
-        return json.loads(raw)
+        result: list[int] = json.loads(raw)
+        return result
 
     async def clear(self, telegram_id: int) -> None:
         key = f"{_KEY_PREFIX}:{telegram_id}:msg_ids"

@@ -31,7 +31,9 @@ async def _delete_qa_messages(bot: Bot, telegram_id: int, msg_ids: list[int]) ->
         try:
             await bot.delete_messages(chat_id=telegram_id, message_ids=batch)
         except (TelegramBadRequest, TelegramNotFound):
-            logger.debug("qa_cleanup_delete_failed", tid=telegram_id, batch_size=len(batch))
+            logger.debug(
+                "qa_cleanup_delete_failed", tid=telegram_id, batch_size=len(batch)
+            )
 
 
 def _fire_and_forget_qa_delete(bot: Bot, telegram_id: int, msg_ids: list[int]) -> None:

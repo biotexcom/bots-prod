@@ -10,7 +10,9 @@ import structlog
 
 logger = structlog.get_logger(__name__)
 
-type _RawKind = Literal["thinking_delta", "text_delta", "retry", "compacting", "error", "end"]
+type _RawKind = Literal[
+    "thinking_delta", "text_delta", "retry", "compacting", "error", "end"
+]
 type _PublicKind = Literal["thinking", "text", "retry", "compacting", "error", "end"]
 
 _STREAM_TIMEOUT: int = 60
@@ -48,7 +50,9 @@ def parse_stream_line(line: str) -> StreamEvent | None:
             delta = event.get("delta", {})
             delta_type = delta.get("type")
             if delta_type == "thinking_delta":
-                return StreamEvent(kind="thinking_delta", text=delta.get("thinking", ""))
+                return StreamEvent(
+                    kind="thinking_delta", text=delta.get("thinking", "")
+                )
             if delta_type == "text_delta":
                 return StreamEvent(kind="text_delta", text=delta.get("text", ""))
         return None
@@ -86,13 +90,18 @@ class ClaudeProcessManager:
         proc = await asyncio.create_subprocess_exec(
             "claude",
             "-p",
-            "--input-format", "stream-json",
-            "--output-format", "stream-json",
+            "--input-format",
+            "stream-json",
+            "--output-format",
+            "stream-json",
             "--include-partial-messages",
             "--verbose",
-            "--model", "sonnet",
-            "--max-turns", "1",
-            "--tools", "",
+            "--model",
+            "sonnet",
+            "--max-turns",
+            "1",
+            "--tools",
+            "",
             stdin=asyncio.subprocess.PIPE,
             stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.PIPE,
@@ -142,7 +151,9 @@ class ClaudeProcessManager:
         assert proc.stdin is not None
         assert proc.stdout is not None
 
-        msg = json.dumps({"type": "user", "message": {"role": "user", "content": question}})
+        msg = json.dumps(
+            {"type": "user", "message": {"role": "user", "content": question}}
+        )
         proc.stdin.write((msg + "\n").encode())
         await proc.stdin.drain()
         logger.info("qa_question_sent_to_stdin", tid=telegram_id, question=question)
@@ -169,11 +180,17 @@ class ClaudeProcessManager:
                     elif raw.kind in ("thinking", "text"):
                         continue
                     elif raw.kind == "end":
-                        logger.info("qa_stream_end", tid=telegram_id, answer_len=len(raw.text or answer))
+                        logger.info(
+                            "qa_stream_end",
+                            tid=telegram_id,
+                            answer_len=len(raw.text or answer),
+                        )
                         yield StreamEvent(kind="end", text=raw.text or answer)
                         return
                     elif raw.kind == "error":
-                        logger.warning("qa_stream_error", tid=telegram_id, error=raw.text)
+                        logger.warning(
+                            "qa_stream_error", tid=telegram_id, error=raw.text
+                        )
                         yield StreamEvent(kind="error", text=raw.text)
                         return
                     else:
@@ -190,5 +207,10 @@ class ClaudeProcessManager:
                 stderr_text = stderr_data.decode(errors="replace")
             except (TimeoutError, Exception):
                 pass
-        logger.warning("qa_stdout_closed_no_result", tid=telegram_id, answer_len=len(answer), stderr=stderr_text[:500])
+        logger.warning(
+            "qa_stdout_closed_no_result",
+            tid=telegram_id,
+            answer_len=len(answer),
+            stderr=stderr_text[:500],
+        )
         yield StreamEvent(kind="end", text=answer)

@@ -19,8 +19,10 @@ def register_all(
         from libs.templates.content_filter import ContentFilterTemplates
         from qa.features.qa_assistant.states import QASg
 
+        state_str = QASg.waiting_question.state
+        assert state_str is not None
         content_mw.register(
-            QASg.waiting_question.state,
+            state_str,
             ContentRule(
                 allowed=frozenset({"text"}),
                 error_msg=ContentFilterTemplates.send_text(),

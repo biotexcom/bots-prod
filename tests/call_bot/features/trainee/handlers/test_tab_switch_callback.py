@@ -30,7 +30,9 @@ def _make_state() -> FSMContext:
     storage = MemoryStorage()
     return FSMContext(
         storage=storage,
-        key=StorageKey(bot_id=1, chat_id=42, user_id=42, thread_id=None, destiny="default"),
+        key=StorageKey(
+            bot_id=1, chat_id=42, user_id=42, thread_id=None, destiny="default"
+        ),
     )
 
 
@@ -120,7 +122,9 @@ async def test_blocked_from_card_context_shows_popup() -> None:
 async def test_entering_qa_sets_fsm_state() -> None:
     coord = AsyncMock(spec=TabRenderCoordinator)
     coord.switch_tab.return_value = SwitchResult(
-        already_active=False, popup_text=None, entering_qa=True,
+        already_active=False,
+        popup_text=None,
+        entering_qa=True,
     )
     state = _make_state()
 
@@ -140,8 +144,10 @@ async def test_entering_qa_sets_fsm_state() -> None:
 async def test_leaving_qa_clears_fsm_and_deletes_msgs() -> None:
     coord = AsyncMock(spec=TabRenderCoordinator)
     coord.switch_tab.return_value = SwitchResult(
-        already_active=False, popup_text=None,
-        leaving_qa=True, cleanup_msg_ids=[10, 20, 30],
+        already_active=False,
+        popup_text=None,
+        leaving_qa=True,
+        cleanup_msg_ids=[10, 20, 30],
     )
     state = _make_state()
     await state.set_state(QASg.waiting_question)
@@ -165,8 +171,10 @@ async def test_leaving_qa_clears_fsm_and_deletes_msgs() -> None:
 async def test_leaving_qa_no_msgs_skips_delete() -> None:
     coord = AsyncMock(spec=TabRenderCoordinator)
     coord.switch_tab.return_value = SwitchResult(
-        already_active=False, popup_text=None,
-        leaving_qa=True, cleanup_msg_ids=[],
+        already_active=False,
+        popup_text=None,
+        leaving_qa=True,
+        cleanup_msg_ids=[],
     )
     state = _make_state()
     bot = AsyncMock()

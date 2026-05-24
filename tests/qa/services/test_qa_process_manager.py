@@ -20,91 +20,105 @@ class TestStreamEvent:
 
 class TestParseStreamLine:
     def test_thinking_delta(self) -> None:
-        line = json.dumps({
-            "type": "stream_event",
-            "event": {
-                "type": "content_block_delta",
-                "index": 0,
-                "delta": {"type": "thinking_delta", "thinking": "Let me think"},
-            },
-        })
+        line = json.dumps(
+            {
+                "type": "stream_event",
+                "event": {
+                    "type": "content_block_delta",
+                    "index": 0,
+                    "delta": {"type": "thinking_delta", "thinking": "Let me think"},
+                },
+            }
+        )
         result = parse_stream_line(line)
         assert result is not None
         assert result.kind == "thinking_delta"
         assert result.text == "Let me think"
 
     def test_text_delta(self) -> None:
-        line = json.dumps({
-            "type": "stream_event",
-            "event": {
-                "type": "content_block_delta",
-                "index": 1,
-                "delta": {"type": "text_delta", "text": "Here is the answer"},
-            },
-        })
+        line = json.dumps(
+            {
+                "type": "stream_event",
+                "event": {
+                    "type": "content_block_delta",
+                    "index": 1,
+                    "delta": {"type": "text_delta", "text": "Here is the answer"},
+                },
+            }
+        )
         result = parse_stream_line(line)
         assert result is not None
         assert result.kind == "text_delta"
         assert result.text == "Here is the answer"
 
     def test_api_retry(self) -> None:
-        line = json.dumps({
-            "type": "system",
-            "subtype": "api_retry",
-            "attempt": 3,
-            "max_retries": 10,
-            "retry_delay_ms": 4000,
-            "error_status": 429,
-            "error": "rate_limit",
-        })
+        line = json.dumps(
+            {
+                "type": "system",
+                "subtype": "api_retry",
+                "attempt": 3,
+                "max_retries": 10,
+                "retry_delay_ms": 4000,
+                "error_status": 429,
+                "error": "rate_limit",
+            }
+        )
         result = parse_stream_line(line)
         assert result is not None
         assert result.kind == "retry"
         assert result.text == "3/10"
 
     def test_compact_boundary(self) -> None:
-        line = json.dumps({
-            "type": "system",
-            "subtype": "compact_boundary",
-            "trigger": "auto",
-            "pre_tokens": 180000,
-        })
+        line = json.dumps(
+            {
+                "type": "system",
+                "subtype": "compact_boundary",
+                "trigger": "auto",
+                "pre_tokens": 180000,
+            }
+        )
         result = parse_stream_line(line)
         assert result is not None
         assert result.kind == "compacting"
 
     def test_result_success(self) -> None:
-        line = json.dumps({
-            "type": "result",
-            "subtype": "success",
-            "is_error": False,
-            "result": "Full answer text here",
-            "duration_ms": 5200,
-        })
+        line = json.dumps(
+            {
+                "type": "result",
+                "subtype": "success",
+                "is_error": False,
+                "result": "Full answer text here",
+                "duration_ms": 5200,
+            }
+        )
         result = parse_stream_line(line)
         assert result is not None
         assert result.kind == "end"
         assert result.text == "Full answer text here"
 
     def test_result_error(self) -> None:
-        line = json.dumps({
-            "type": "result",
-            "subtype": "error",
-            "is_error": True,
-            "error": "You've hit your session limit",
-        })
+        line = json.dumps(
+            {
+                "type": "result",
+                "subtype": "error",
+                "is_error": True,
+                "error": "You've hit your session limit",
+            }
+        )
         result = parse_stream_line(line)
         assert result is not None
         assert result.kind == "error"
         assert "session limit" in result.text
 
     def test_result_max_turns(self) -> None:
-        line = json.dumps({
-            "type": "result",
-            "subtype": "max_turns",
-            "is_error": False,
-            "result": "Partial answer",
-        })
+        line = json.dumps(
+            {
+                "type": "result",
+                "subtype": "max_turns",
+                "is_error": False,
+                "result": "Partial answer",
+            }
+        )
         result = parse_stream_line(line)
         assert result is not None
         assert result.kind == "end"
@@ -115,21 +129,28 @@ class TestParseStreamLine:
         assert parse_stream_line(line) is None
 
     def test_assistant_message_skipped(self) -> None:
-        line = json.dumps({
-            "type": "assistant",
-            "message": {"role": "assistant", "content": [{"type": "text", "text": "hi"}]},
-        })
+        line = json.dumps(
+            {
+                "type": "assistant",
+                "message": {
+                    "role": "assistant",
+                    "content": [{"type": "text", "text": "hi"}],
+                },
+            }
+        )
         assert parse_stream_line(line) is None
 
     def test_content_block_start_skipped(self) -> None:
-        line = json.dumps({
-            "type": "stream_event",
-            "event": {
-                "type": "content_block_start",
-                "index": 0,
-                "content_block": {"type": "thinking", "thinking": ""},
-            },
-        })
+        line = json.dumps(
+            {
+                "type": "stream_event",
+                "event": {
+                    "type": "content_block_start",
+                    "index": 0,
+                    "content_block": {"type": "thinking", "thinking": ""},
+                },
+            }
+        )
         assert parse_stream_line(line) is None
 
     def test_malformed_json_returns_none(self) -> None:
@@ -141,9 +162,8 @@ class TestParseStreamLine:
 
 from unittest.mock import AsyncMock, patch
 
-from tests.qa.conftest import make_mock_process
-
 from qa.services.qa_process_manager import ClaudeProcessManager
+from tests.qa.conftest import make_mock_process
 
 
 class TestClaudeProcessManagerLifecycle:
@@ -213,34 +233,41 @@ class TestClaudeProcessManagerLifecycle:
 class TestClaudeProcessManagerSend:
     @patch("qa.services.qa_process_manager.asyncio.create_subprocess_exec")
     async def test_send_normal_answer(self, mock_exec: AsyncMock) -> None:
-        proc = make_mock_process([
-            {"type": "system", "subtype": "init", "session_id": "s1"},
-            {
-                "type": "stream_event",
-                "event": {
-                    "type": "content_block_delta",
-                    "index": 0,
-                    "delta": {"type": "thinking_delta", "thinking": "Hmm"},
+        proc = make_mock_process(
+            [
+                {"type": "system", "subtype": "init", "session_id": "s1"},
+                {
+                    "type": "stream_event",
+                    "event": {
+                        "type": "content_block_delta",
+                        "index": 0,
+                        "delta": {"type": "thinking_delta", "thinking": "Hmm"},
+                    },
                 },
-            },
-            {
-                "type": "stream_event",
-                "event": {
-                    "type": "content_block_delta",
-                    "index": 1,
-                    "delta": {"type": "text_delta", "text": "Hello "},
+                {
+                    "type": "stream_event",
+                    "event": {
+                        "type": "content_block_delta",
+                        "index": 1,
+                        "delta": {"type": "text_delta", "text": "Hello "},
+                    },
                 },
-            },
-            {
-                "type": "stream_event",
-                "event": {
-                    "type": "content_block_delta",
-                    "index": 1,
-                    "delta": {"type": "text_delta", "text": "world"},
+                {
+                    "type": "stream_event",
+                    "event": {
+                        "type": "content_block_delta",
+                        "index": 1,
+                        "delta": {"type": "text_delta", "text": "world"},
+                    },
                 },
-            },
-            {"type": "result", "subtype": "success", "is_error": False, "result": "Hello world"},
-        ])
+                {
+                    "type": "result",
+                    "subtype": "success",
+                    "is_error": False,
+                    "result": "Hello world",
+                },
+            ]
+        )
         mock_exec.return_value = proc
         mgr = ClaudeProcessManager(cwd="/tmp/qa")
         await mgr.start(42)
@@ -255,25 +282,32 @@ class TestClaudeProcessManagerSend:
 
     @patch("qa.services.qa_process_manager.asyncio.create_subprocess_exec")
     async def test_send_accumulates_text(self, mock_exec: AsyncMock) -> None:
-        proc = make_mock_process([
-            {
-                "type": "stream_event",
-                "event": {
-                    "type": "content_block_delta",
-                    "index": 1,
-                    "delta": {"type": "text_delta", "text": "A"},
+        proc = make_mock_process(
+            [
+                {
+                    "type": "stream_event",
+                    "event": {
+                        "type": "content_block_delta",
+                        "index": 1,
+                        "delta": {"type": "text_delta", "text": "A"},
+                    },
                 },
-            },
-            {
-                "type": "stream_event",
-                "event": {
-                    "type": "content_block_delta",
-                    "index": 1,
-                    "delta": {"type": "text_delta", "text": "B"},
+                {
+                    "type": "stream_event",
+                    "event": {
+                        "type": "content_block_delta",
+                        "index": 1,
+                        "delta": {"type": "text_delta", "text": "B"},
+                    },
                 },
-            },
-            {"type": "result", "subtype": "success", "is_error": False, "result": "AB"},
-        ])
+                {
+                    "type": "result",
+                    "subtype": "success",
+                    "is_error": False,
+                    "result": "AB",
+                },
+            ]
+        )
         mock_exec.return_value = proc
         mgr = ClaudeProcessManager(cwd="/tmp/qa")
         await mgr.start(42)
@@ -284,9 +318,16 @@ class TestClaudeProcessManagerSend:
 
     @patch("qa.services.qa_process_manager.asyncio.create_subprocess_exec")
     async def test_send_error_result(self, mock_exec: AsyncMock) -> None:
-        proc = make_mock_process([
-            {"type": "result", "subtype": "error", "is_error": True, "error": "session limit"},
-        ])
+        proc = make_mock_process(
+            [
+                {
+                    "type": "result",
+                    "subtype": "error",
+                    "is_error": True,
+                    "error": "session limit",
+                },
+            ]
+        )
         mock_exec.return_value = proc
         mgr = ClaudeProcessManager(cwd="/tmp/qa")
         await mgr.start(42)
@@ -297,10 +338,22 @@ class TestClaudeProcessManagerSend:
 
     @patch("qa.services.qa_process_manager.asyncio.create_subprocess_exec")
     async def test_send_retry_events(self, mock_exec: AsyncMock) -> None:
-        proc = make_mock_process([
-            {"type": "system", "subtype": "api_retry", "attempt": 1, "max_retries": 10},
-            {"type": "result", "subtype": "success", "is_error": False, "result": "ok"},
-        ])
+        proc = make_mock_process(
+            [
+                {
+                    "type": "system",
+                    "subtype": "api_retry",
+                    "attempt": 1,
+                    "max_retries": 10,
+                },
+                {
+                    "type": "result",
+                    "subtype": "success",
+                    "is_error": False,
+                    "result": "ok",
+                },
+            ]
+        )
         mock_exec.return_value = proc
         mgr = ClaudeProcessManager(cwd="/tmp/qa")
         await mgr.start(42)
@@ -312,10 +365,22 @@ class TestClaudeProcessManagerSend:
 
     @patch("qa.services.qa_process_manager.asyncio.create_subprocess_exec")
     async def test_send_compacting_event(self, mock_exec: AsyncMock) -> None:
-        proc = make_mock_process([
-            {"type": "system", "subtype": "compact_boundary", "trigger": "auto", "pre_tokens": 180000},
-            {"type": "result", "subtype": "success", "is_error": False, "result": "ok"},
-        ])
+        proc = make_mock_process(
+            [
+                {
+                    "type": "system",
+                    "subtype": "compact_boundary",
+                    "trigger": "auto",
+                    "pre_tokens": 180000,
+                },
+                {
+                    "type": "result",
+                    "subtype": "success",
+                    "is_error": False,
+                    "result": "ok",
+                },
+            ]
+        )
         mock_exec.return_value = proc
         mgr = ClaudeProcessManager(cwd="/tmp/qa")
         await mgr.start(42)
@@ -326,9 +391,16 @@ class TestClaudeProcessManagerSend:
     @patch("qa.services.qa_process_manager.asyncio.create_subprocess_exec")
     async def test_send_auto_restarts_dead_process(self, mock_exec: AsyncMock) -> None:
         dead_proc = make_mock_process(returncode=1)
-        alive_proc = make_mock_process([
-            {"type": "result", "subtype": "success", "is_error": False, "result": "restarted"},
-        ])
+        alive_proc = make_mock_process(
+            [
+                {
+                    "type": "result",
+                    "subtype": "success",
+                    "is_error": False,
+                    "result": "restarted",
+                },
+            ]
+        )
         mock_exec.side_effect = [dead_proc, alive_proc]
         mgr = ClaudeProcessManager(cwd="/tmp/qa")
         await mgr.start(42)

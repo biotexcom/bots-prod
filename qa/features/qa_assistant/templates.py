@@ -7,7 +7,6 @@ from libs.i18n import _t
 
 @dataclass(frozen=True, slots=True)
 class QATemplates:
-
     @staticmethod
     def enter_prompt() -> str:
         return _t(
@@ -27,7 +26,8 @@ class QATemplates:
             uz=(
                 "❓ <b>Yordamchi</b>\n\n"
                 "<b>Potensial anketalar</b> — qizlarni birinchi kontaktdan "
-                "uchishgacha olib boramiz: hayz → KOK → tahlillar → shifokor → DIF → parvoz.\n\n"
+                "uchishgacha olib boramiz: hayz → KOK → tahlillar"
+                " → shifokor → DIF → parvoz.\n\n"
                 "Agar siz bu yerda birinchi marta bo'lsangiz — so'rang:\n"
                 "«Potensial anketalar bilan qanday ishlash kerak?»\n\n"
                 "Yoki savol bering:\n"
@@ -60,8 +60,14 @@ class QATemplates:
     @staticmethod
     def error_server() -> str:
         return _t(
-            ru="⚠️ Сервер временно недоступен.\nПопробуйте задать вопрос через пару минут.",
-            uz="⚠️ Server vaqtincha ishlamayapti.\nBir necha daqiqadan keyin savolingizni bering.",
+            ru=(
+                "⚠️ Сервер временно недоступен.\n"
+                "Попробуйте задать вопрос через пару минут."
+            ),
+            uz=(
+                "⚠️ Server vaqtincha ishlamayapti.\n"
+                "Bir necha daqiqadan keyin savolingizni bering."
+            ),
         )
 
     @staticmethod

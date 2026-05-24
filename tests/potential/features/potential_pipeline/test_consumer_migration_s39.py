@@ -1,4 +1,5 @@
 """Phase S39 — consumer migration test: sub_track_b_menu reads 4 new fields."""
+
 from __future__ import annotations
 
 from datetime import date
@@ -87,7 +88,8 @@ def test_submenu_empty_stages_show_default_styles():
         b for b in buttons if "Лечение" in b.text or "Davolash" in b.text
     )
     doctor_1st_btn = next(
-        b for b in buttons
+        b
+        for b in buttons
         if ("1" in b.text and "врач" in b.text.lower())
         or "1-shifokor" in b.text.lower()
     )

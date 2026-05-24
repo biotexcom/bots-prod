@@ -43,7 +43,9 @@ def _stage_btn_style(kind: TrackBStageKind) -> ButtonStyle:
     return "primary"
 
 
-def _doctor_2nd_btn_style(kind: TrackBStageKind, contact_age: int | None) -> ButtonStyle:
+def _doctor_2nd_btn_style(
+    kind: TrackBStageKind, contact_age: int | None
+) -> ButtonStyle:
     if contact_age is not None and contact_age > 31:
         return "danger"
     return _stage_btn_style(kind)

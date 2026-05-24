@@ -55,7 +55,9 @@ class ProgramChoiceSG(StatesGroup):
     picking = State()
 
 
-def _build_keyboard(program_type: str | None = None, *, donor_blocked: bool = False) -> InlineKeyboardMarkup:
+def _build_keyboard(
+    program_type: str | None = None, *, donor_blocked: bool = False
+) -> InlineKeyboardMarkup:
     donor_style: ButtonStyle = "danger" if donor_blocked else "primary"
     row1 = [
         styled_button(
