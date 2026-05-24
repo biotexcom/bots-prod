@@ -1,24 +1,19 @@
 # Terminal flows — 🗑 Archive + ↩️ Callback + 🏁 Final
 
-> **Audience.** The reader is a manager (trainee) who works in a Telegram bot. She presses buttons, sees cards, popups and lists. She does NOT know about code, databases, Redis or FSM. When the AI bot answers questions based on this document:
-> - Explain through what trainee SEES: buttons, screens, icons, texts.
-> - Technical details in this file are for answer accuracy — trainee should never see them.
-> - **Answer language = question language.** The manager may write in Russian, Uzbek, Kazakh, Ukrainian or any other language. The AI bot responds in the same language as the question.
-
 Three flows that end the candidate's time in the pipeline. Each has its own button on the main card.
 
 ---
 
 ## 1. 🗑 Archive
 
-Moves contact from active pipeline to archive (`contacts_trash`). Permanent — no undo from the bot.
+Moves contact from active pipeline to archive (archive). Permanent — no undo from the bot.
 
 ### 1.1. Button on main card
 
 `[🗑 В архив]` — always visible.
 - Blue when all tracks closed/empty — archive available.
 - Red when any track active → popup: `⚠️ Завершите активные действия` / `⚠️ Avval faol harakatlarni yakunlang`.
-- **Doctor rejected (REJECTED mode):** button is **blue** (expected action — manager should archive).
+- **Doctor rejected (doctor rejected mode (all buttons red except archive)):** button is **blue** (expected action — manager should archive).
 
 ### 1.2. Preconfirm — 6-button grid
 
@@ -29,7 +24,7 @@ Moves contact from active pipeline to archive (`contacts_trash`). Permanent — 
 🎯 Сурмама
 
 ❌ 💊 14 мая 7/21
-<blockquote expandable>таблетки горькие</blockquote>
+▶ expandable block: таблетки горькие
 
 🗑 Архив
 
@@ -77,7 +72,7 @@ Last negative event shown as track line (if exists). No `Выбери причи
 🎯 Сурмама
 
 ❌ 💊 14 мая 7/21
-<blockquote expandable>таблетки горькие</blockquote>
+▶ expandable block: таблетки горькие
 
 🗑 Архивировать?
 
@@ -91,21 +86,9 @@ Track line shown only for `[📋 Готовая]`. Auto-criteria and `[✏️ С
 
 ### 1.5. What happens after archive
 
-Contact moves to `contacts_trash`. Disappears from the list permanently. History in `candidate_events` preserved.
+Contact moves to archive. Disappears from the list permanently. History in event history preserved.
 
 ### 1.6. Archive event
-
-```json
-{
-  "event_type": "contact_archived",
-  "payload": {
-    "reason_code": "negative_event" | "auto_criteria" | "manager_custom",
-    "short_ru": "...", "short_uz": "...",
-    "full_ru": "...", "full_uz": "...",
-    "normalized_by_llm": false
-  }
-}
-```
 
 ---
 
@@ -118,7 +101,7 @@ Contact returns to the call queue for re-contact in 30 days. Stays in `contacts`
 `[↩️ В обзвон]` — always visible.
 - Blue when all tracks closed/empty.
 - Red when any track active → popup: `⚠️ Завершите активные действия`.
-- **Doctor rejected (REJECTED mode):** button is **red** (blocked) → popup: `⚠️ Нельзя вернуть — врач запретил, только в архив` / `⚠️ Qaytarib bo'lmaydi — shifokor taqiqlagan, faqat arxivga`.
+- **Doctor rejected (doctor rejected mode (all buttons red except archive)):** button is **red** (blocked) → popup: `⚠️ Нельзя вернуть — врач запретил, только в архив` / `⚠️ Qaytarib bo'lmaydi — shifokor taqiqlagan, faqat arxivga`.
 
 ### 2.2. Preconfirm — 3-button grid
 
@@ -129,7 +112,7 @@ Contact returns to the call queue for re-contact in 30 days. Stays in `contacts`
 🎯 Сурмама
 
 ❌ 💊 14 мая 7/21
-<blockquote expandable>таблетки горькие</blockquote>
+▶ expandable block: таблетки горькие
 
 ↩️ В обзвон
 
@@ -149,7 +132,7 @@ Same negative events as archive. Same `[📋 Готовая]` and `[✏️ Св�
 
 ↩️ Вернуть в обзвон?
 
-<blockquote expandable>таблетки горькие</blockquote>
+▶ expandable block: таблетки горькие
 
 [✅ Да]    [❌ Нет]
 ```
@@ -159,24 +142,11 @@ Same negative events as archive. Same `[📋 Готовая]` and `[✏️ Св�
 
 ### 2.4. What happens after return
 
-Contact stays in `contacts`. `assigned_to` cleared. `available_from` set to today + 30 days. Contact disappears from trainee's list. After 30 days appears in the call queue for any trainee.
+Contact stays in `contacts`. assigned trainee cleared. `available_from` set to today + 30 days. Contact disappears from trainee's list. After 30 days appears in the call queue for any trainee.
 
 If re-called and trainee presses `🟢` or `💬` again → contact re-enters the pipeline as 🆕 NEW. Old history preserved.
 
 ### 2.5. Return event
-
-```json
-{
-  "event_type": "contact_returned_to_queue",
-  "payload": {
-    "reason_code": "negative_event" | "manager_custom",
-    "short_ru": "...", "short_uz": "...",
-    "full_ru": "...", "full_uz": "...",
-    "normalized_by_llm": true,
-    "available_from": "2026-06-22"
-  }
-}
-```
 
 ---
 
@@ -211,7 +181,7 @@ All buttons blue.
 
 ### 3.3. Enrolled — `[🟢 Попала в программу]`
 
-Calendar opens → pick enrollment date → event `contact_joined_program` → **main card** in IN_PROGRAM mode:
+Calendar opens → pick enrollment date → **main card** in in the program (all tracks removed, only [✏️ Изменить] and [◀ К списку] remain) mode:
 
 ```
 👩 Камила
@@ -229,7 +199,7 @@ Only `[✏️ Изменить]` (WebApp) and `[◀ К списку]` visible. A
 
 ### 3.4. Not enrolled — `[🏁❌ Не попала в программу]`
 
-LLM text input flow: trainee types reason → LLM → confirm/edit → event `contact_not_joined_program` → **main card** in NORMAL mode with all 9 buttons.
+LLM text input flow: trainee types reason → LLM → confirm/edit → **main card** in normal card with all 9 buttons with all 9 buttons.
 
 Card stays in the list. Trainee can start a new cycle (new DIF, new period, etc.).
 
@@ -240,7 +210,7 @@ Card stays in the list. Trainee can start a new cycle (new DIF, new period, etc.
 🎯 Сурмама
 
 ❌ ✈️ 12 мая
-<blockquote expandable>муж запретил в последний момент</blockquote>
+▶ expandable block: муж запретил в последний момент
 
 [🌙💊]         [🧪🥼🤒]
 [🔖 Другое]    [💉 ДИФ]
@@ -252,27 +222,11 @@ Card stays in the list. Trainee can start a new cycle (new DIF, new period, etc.
 ### 3.5. Final events
 
 **`contact_joined_program`** (enrolled):
-```json
-{
-  "payload": {
-    "reason_code": "joined",
-    "previous_coke_event_id": 30,
-    "previous_analysis_event_id": 25
-  }
-}
-```
+
 Triggers `status = in_program`. Contact leaves the list.
 
 **`contact_not_joined_program`** (not enrolled):
-```json
-{
-  "payload": {
-    "reason_code": "not_joined",
-    "full_ru": "...", "full_uz": "...",
-    "normalized_by_llm": true
-  }
-}
-```
+
 Contact stays in list with all buttons. Not a terminal state — trainee can continue.
 
 ---
@@ -295,7 +249,7 @@ Contact stays in list with all buttons. Not a terminal state — trainee can con
 
 ## 5. Doctor rejected — special rules
 
-When 1st doctor rejected the candidate (`contact_rejected`), the card enters REJECTED mode. This affects terminal buttons:
+When 1st doctor rejected the candidate (`contact_rejected`), the card enters doctor rejected mode (all buttons red except archive). This affects terminal buttons:
 
 | Button | Color | Behavior |
 |---|---|---|

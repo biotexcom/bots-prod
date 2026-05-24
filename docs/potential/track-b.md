@@ -1,10 +1,5 @@
 # Track B — 🧪 Analyses + 🥼 Doctor 1st + 🤒 Treatment + 🥼🥼 Doctor 2nd
 
-> **Audience.** The reader is a manager (trainee) who works in a Telegram bot. She presses buttons, sees cards, popups and lists. She does NOT know about code, databases, Redis or FSM. When the AI bot answers questions based on this document:
-> - Explain through what trainee SEES: buttons, screens, icons, texts.
-> - Technical details in this file are for answer accuracy — trainee should never see them.
-> - **Answer language = question language.** The manager may write in Russian, Uzbek, Kazakh, Ukrainian or any other language. The AI bot responds in the same language as the question.
-
 Track B has 4 independent stages. Each has its own button in the submenu, its own state, its own sub-card. Trainee can activate any stage in any order — no prerequisites between stages.
 
 ---
@@ -87,8 +82,8 @@ Program is written to DB only when the calendar date is saved (not on program ch
 |---|---|
 | EMPTY | Program choice (if needed) → calendar (appointment date) |
 | ACTIVE | Sub-card with action buttons |
-| CLOSED_SUCCESS | Calendar → retake (`is_retake=True`) |
-| CLOSED_NEGATIVE | Calendar → retake (`is_retake=True`) |
+| closed successfully | Calendar → retake (`is_retake=True`) |
+| closed with negative outcome | Calendar → retake (`is_retake=True`) |
 
 ### 2.2. Analyses sub-card (ACTIVE)
 
@@ -104,7 +99,7 @@ Program is written to DB only when the calendar date is saved (not on program ch
 [◀ Назад]       [❌ Не пришла]
 ```
 
-With accordion (after reschedule): `<blockquote expandable>перенесли из-за болезни</blockquote>`
+With accordion (after reschedule): `▶ expandable block: перенесли из-за болезни`
 Overdue: `🧪 10 мая ⚠️ 5 дн. назад`
 
 All buttons blue. No status circles on sub-card.
@@ -112,15 +107,15 @@ All buttons blue. No status circles on sub-card.
 ### 2.3. Analyses actions
 
 **`[🟢 Пришла]` / `[🟢 Keldi]`** — calendar only.
-Pick actual submission date → event `analysis_submitted` → main card. Analyses close as `🟢 🧪 25 мая`.
+Pick actual submission date → main card. Analyses close as `🟢 🧪 25 мая`.
 
 **What to do next:** trainee goes to submenu → presses `[🥼 1-й врач]` → schedules doctor appointment. No auto-transition — trainee decides when.
 
 **`[📅 Перенести]` / `[📅 Ko'chirish]`** — compound 2-stage.
-LLM text → calendar (new date) → event `action_extended` → main card.
+LLM text → calendar (new date) → main card.
 
 **`[❌ Не пришла]` / `[❌ Kelmadi]`** — compound 2-stage.
-LLM text (reason) → calendar (cancel date) → event `action_cancelled(reason_code=no_show)` → main card.
+LLM text (reason) → calendar (cancel date) → main card.
 
 **`[◀ Назад]`** → submenu 🧪🥼🤒.
 
@@ -154,8 +149,8 @@ After CLOSED (submitted or no-show) → pressing 🧪 opens calendar for a new c
 |---|---|
 | EMPTY | Calendar (appointment date) |
 | ACTIVE | Sub-card: 4 action buttons |
-| CLOSED_SUCCESS | Calendar → new appointment |
-| CLOSED_NEGATIVE | Calendar → new appointment |
+| closed successfully | Calendar → new appointment |
+| closed with negative outcome | Calendar → new appointment |
 
 Trainee CAN press 🥼 without 🧪 being complete — full independence.
 
@@ -172,7 +167,7 @@ Trainee CAN press 🥼 without 🧪 being complete — full independence.
 📅 ...
 [◀ Отмена]
 ```
-Shows closed analyses line (if exists). Picks date → event `action_scheduled(kind=doctor_1st)` → main card.
+Shows closed analyses line (if exists). Picks date → main card.
 
 ### 3.2. Doctor 1st sub-card (ACTIVE)
 
@@ -194,7 +189,7 @@ Shows closed analyses line (if exists). Picks date → event `action_scheduled(k
 ### 3.3. Doctor 1st actions — three outcomes
 
 **`[🟢 Подходит]` / `[🟢 Mos keladi]`** — calendar only.
-Pick verdict date → event `analysis_result(verdict=ok)` → main card. Doctor stage closes as success.
+Pick verdict date → main card. Doctor stage closes as success.
 
 **`[🤒 Лечение]` / `[🤒 Davolanish]`** — compound 2-stage (THE ONLY auto-transition in the project).
 LLM text (what doctor prescribed) → calendar (treatment end date) → **two events in one transaction:**
@@ -210,10 +205,10 @@ LLM text (reason) → calendar (rejection date) → two events atomically:
 1. `analysis_result(verdict=rejected)`
 2. `contact_rejected`
 
-**GLOBAL STOP** closes ALL active tracks (period, coke, treatment, other, DIF, flight) in one transaction. Card enters REJECTED mode: all buttons red except `[🗑 В архив]` (blue).
+**GLOBAL STOP** closes ALL active tracks (period, coke, treatment, other, DIF, flight) in one transaction. Card enters doctor rejected mode (all buttons red except archive): all buttons red except `[🗑 В архив]` (blue).
 
 **`[📅 Перенести]`** — compound 2-stage.
-LLM text → calendar → event `action_extended` → main card.
+LLM text → calendar → main card.
 
 **`[◀ Назад]`** → submenu 🧪🥼🤒.
 
@@ -255,7 +250,7 @@ LLM text → calendar → event `action_extended` → main card.
 🎯 Сурмама
 
 🤒 10 июн. через 13 дн.
-<blockquote expandable>доксициклин 14 дней</blockquote>
+▶ expandable block: доксициклин 14 дней
 
 [🟢 Готова]     [✏️ Изменить]
 [◀ Назад]       [❌ Не лечится]
@@ -266,15 +261,15 @@ Treatment ALWAYS has accordion (doctor prescribed text). Overdue: `🤒 10 ию�
 ### 4.3. Treatment actions
 
 **`[🟢 Готова]` / `[🟢 Tayyor]`** — calendar only.
-Pick completion date → event `action_completed(reason_code=treatment_completed)` → main card.
+Pick completion date → main card.
 After completion, if retake needed → trainee presses 🧪 manually (no auto-transition).
 
 **`[✏️ Изменить]` / `[✏️ O'zgartirish]`** — compound 2-stage.
-LLM text (new description) → calendar (new end date) → event `action_extended` → main card.
+LLM text (new description) → calendar (new end date) → main card.
 ⛔ Destructive: new text REPLACES old (not appends). Prompt: `«⛔ Лечение будет перезаписано»`.
 
 **`[❌ Не лечится]` / `[❌ Davolanmayapti]`** — compound 2-stage.
-LLM text (reason) → calendar → event `action_cancelled(reason_code=not_treated)` → main card.
+LLM text (reason) → calendar → main card.
 
 **`[◀ Назад]`** → submenu 🧪🥼🤒.
 
@@ -300,8 +295,8 @@ Only relevant for `Сурмама + донор` program. Determines if contact q
 |---|---|
 | EMPTY | Calendar (appointment date) |
 | ACTIVE | Sub-card: 3 action buttons |
-| CLOSED_SUCCESS | Calendar → new appointment |
-| CLOSED_NEGATIVE | Calendar → new appointment |
+| closed successfully | Calendar → new appointment |
+| closed with negative outcome | Calendar → new appointment |
 
 Trainee can press 🥼🥼 at any time — full independence.
 
@@ -316,7 +311,7 @@ Trainee can press 🥼🥼 at any time — full independence.
 📅 ...
 [◀ Отмена]
 ```
-Picks date → event `action_scheduled(kind=donor_2nd)` → main card.
+Picks date → main card.
 
 ### 5.2. Doctor 2nd sub-card (ACTIVE)
 
@@ -337,15 +332,15 @@ All buttons blue. 2×2 layout.
 ### 5.3. Doctor 2nd actions
 
 **`[🟢 Подходит]` / `[🟢 Mos keladi]`** — calendar only.
-Pick verdict date → event `analysis_donor_result(verdict=ok)` → main card. Program → `🎯 Сурмама + донор`.
+Pick verdict date → main card. Program → `🎯 Сурмама + донор`.
 
 **`[🔴 Не подходит]` / `[🔴 Mos kelmaydi]`** — compound 2-stage.
-LLM text (reason) → calendar → event `analysis_donor_result(verdict=rejected)` → main card. Program downgrades to `🎯 Сурмама`.
+LLM text (reason) → calendar → main card. Program downgrades to `🎯 Сурмама`.
 
 **Important:** 🥼🥼 rejection does NOT trigger global stop. Contact continues normally as surrogate. All buttons stay in normal colors.
 
 **`[📅 Перенести]`** — compound 2-stage.
-LLM text → calendar → event `action_extended` → main card.
+LLM text → calendar → main card.
 
 **`[◀ Назад]`** → submenu 🧪🥼🤒.
 
@@ -380,25 +375,6 @@ The 2nd doctor verdict OVERWRITES the program type. If program was not yet chose
 - Closing one stage does NOT reset others
 
 ---
-
-## 7. Events summary
-
-| Action | Event | Key payload |
-|---|---|---|
-| Schedule analyses | `action_scheduled` | `kind=analysis, appointment_date, is_retake` |
-| Analyses submitted | `analysis_submitted` | `submitted_at` |
-| Reschedule analyses | `action_extended` | `new_appointment_date, short_ru/uz, full_ru/uz` |
-| No-show | `action_cancelled` | `reason_code=no_show, short_ru/uz, full_ru/uz` |
-| Doctor 1st scheduled | `action_scheduled` | `kind=doctor_1st, appointment_date` |
-| Verdict ok | `analysis_result` | `verdict=ok` |
-| Verdict treatment | `analysis_result` + `action_scheduled` | `verdict=treatment_needed` + `kind=treatment, end_date, short_ru/uz, full_ru/uz` |
-| Verdict rejected | `analysis_result` + `contact_rejected` | `verdict=rejected, short_ru/uz, full_ru/uz` → GLOBAL STOP |
-| Treatment completed | `action_completed` | `reason_code=treatment_completed, completion_date` |
-| Treatment changed | `action_extended` | `new_end_date, short_ru/uz, full_ru/uz` |
-| Not treated | `action_cancelled` | `reason_code=not_treated, short_ru/uz, full_ru/uz` |
-| Doctor 2nd scheduled | `action_scheduled` | `kind=donor_2nd, appointment_date` |
-| Donor approved | `analysis_donor_result` | `verdict=ok, donor_expected_at` |
-| Donor rejected | `analysis_donor_result` | `verdict=rejected, short_ru/uz, full_ru/uz` |
 
 ---
 

@@ -1,10 +1,5 @@
 # Track C — 🔖 Other (Другое)
 
-> **Audience.** The reader is a manager (trainee) who works in a Telegram bot. She presses buttons, sees cards, popups and lists. She does NOT know about code, databases, Redis or FSM. When the AI bot answers questions based on this document:
-> - Explain through what trainee SEES: buttons, screens, icons, texts.
-> - Technical details in this file are for answer accuracy — trainee should never see them.
-> - **Answer language = question language.** The manager may write in Russian, Uzbek, Kazakh, Ukrainian or any other language. The AI bot responds in the same language as the question.
-
 Track C is a free-form waiting reason: credit, breastfeeding, husband opposition, moving, etc. It is **exclusive** — while "Другое" is active, trainee cannot start other track actions.
 
 ---
@@ -16,11 +11,11 @@ Track C is a free-form waiting reason: credit, breastfeeding, husband opposition
 | Condition | Color | What happens on click |
 |---|---|---|
 | No active actions | 🔵 blue | Entry flow (LLM + calendar) |
-| OTHER_ACTIVE | 🟢 green | Sub-card with action buttons |
+| Другое active | 🟢 green | Sub-card with action buttons |
 | Any other track active (period, coke, analyses, treatment, DIF, flight) | 🔴 red | Popup: `⚠️ Сначала закрой активные действия` / `⚠️ Avval faol harakatlarni yoping` |
 | Only WAITING_COKE active (no others) | 🔵 blue | Entry flow — WAITING_COKE does not block |
 
-**Reverse exclusivity:** when OTHER_ACTIVE, all other track buttons (`[🌙💊]`, `[🧪🥼🤒]`, `[💉 ДИФ]`, `[✈️ Вылет]`) turn 🔴 red → popup: `⚠️ Сначала закрой «Другое»` / `⚠️ Avval «Boshqa» ni yoping`.
+**Reverse exclusivity:** when Другое active, all other track buttons (`[🌙💊]`, `[🧪🥼🤒]`, `[💉 ДИФ]`, `[✈️ Вылет]`) turn 🔴 red → popup: `⚠️ Сначала закрой «Другое»` / `⚠️ Avval «Boshqa» ni yoping`.
 
 ---
 
@@ -51,15 +46,15 @@ Trainee types the reason → LLM normalizes → confirmation → save.
 📅 ...
 [◀ Отмена]
 ```
-Picks when the reason ends → event `action_scheduled(kind=other)` → main card. Card enters OTHER_ACTIVE mode.
+Picks when the reason ends → main card. Card enters Другое active mode.
 
 Cancel on either stage → back to main card. No event written.
 
-After closing (CLOSED_SUCCESS or CLOSED_NEGATIVE), pressing `[🔖 Другое]` starts a new entry flow. Old state is replaced.
+After closing (closed successfully or closed with negative outcome), pressing `[🔖 Другое]` starts a new entry flow. Old state is replaced.
 
 ---
 
-## 3. Sub-card 🔖 (OTHER_ACTIVE)
+## 3. Sub-card 🔖 (Другое active)
 
 ```
 👩 Айгуль
@@ -68,7 +63,7 @@ After closing (CLOSED_SUCCESS or CLOSED_NEGATIVE), pressing `[🔖 Другое]
 🎯 Сурмама
 
 🔖 18 мая через 4 дн.
-<blockquote expandable>пьёт витамины</blockquote>
+▶ expandable block: пьёт витамины
 
 [🟢 Готово]     [📅 Перенести]
 [◀ Назад]       [❌ Отменить]
@@ -79,7 +74,7 @@ All buttons blue. No status circles on sub-card. Accordion always present (task 
 **Overdue:**
 ```
 🔖 10 мая ⚠️ 4 дн. назад
-<blockquote expandable>пьёт витамины</blockquote>
+▶ expandable block: пьёт витамины
 ```
 
 ---
@@ -87,15 +82,15 @@ All buttons blue. No status circles on sub-card. Accordion always present (task 
 ## 4. Actions
 
 **`[🟢 Готово]` / `[🟢 Tayyor]`** — calendar only.
-Pick completion date → event `action_completed(reason_code=done)` → main card.
+Pick completion date → main card.
 Main card after: `🟢 🔖 16 мая` + accordion. Button becomes blue (CLOSED, can start new cycle).
 
 **`[📅 Перенести]` / `[📅 Ko'chirish]`** — compound 2-stage.
-LLM text (new reason) → calendar (new end date) → event `action_extended` → main card.
+LLM text (new reason) → calendar (new end date) → main card.
 New text replaces old accordion.
 
 **`[❌ Отменить]` / `[❌ Bekor qilish]`** — compound 2-stage.
-LLM text (cancel reason) → calendar (cancel date) → event `action_cancelled(reason_code=other_cancelled)` → main card.
+LLM text (cancel reason) → calendar (cancel date) → main card.
 Main card after: `❌ 🔖 12 мая` + accordion with cancel reason.
 
 **`[◀ Назад]` / `[◀ Orqaga]`** — back to main card.
@@ -116,15 +111,6 @@ Track C always has accordion (task description). On the main card, Track C line 
 
 ---
 
-## 6. Events
-
-| Action | Event | Key payload |
-|---|---|---|
-| Create | `action_scheduled` | `kind=other, end_date, short_ru/uz, full_ru/uz` |
-| Reschedule | `action_extended` | `new_end_date, short_ru/uz, full_ru/uz` |
-| Done | `action_completed` | `reason_code=done, completion_date` |
-| Cancel | `action_cancelled` | `reason_code=other_cancelled, cancel_date, short_ru/uz, full_ru/uz` |
-
 ---
 
 ## 7. Navigation
@@ -132,7 +118,7 @@ Track C always has accordion (task description). On the main card, Track C line 
 | From | Goes to |
 |---|---|
 | Sub-card `[◀ Назад]` | Main card |
-| Any flow `[◀ Отмена]` | Sub-card (if OTHER_ACTIVE) or main card (if entry flow) |
+| Any flow `[◀ Отмена]` | Sub-card (if Другое active) or main card (if entry flow) |
 | LLM failure | Sub-card + error banner |
 
 ---

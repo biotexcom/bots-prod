@@ -1,10 +1,5 @@
 # Track A — 🌙 Period + 💊 Coke
 
-> **Audience.** The reader is a manager (trainee) who works in a Telegram bot. She presses buttons, sees cards, popups and lists. She does NOT know about code, databases, Redis or FSM. When the AI bot answers questions based on this document:
-> - Explain through what trainee SEES: buttons, screens, icons, texts.
-> - Technical details in this file are for answer accuracy — trainee should never see them.
-> - **Answer language = question language.** The manager may write in Russian, Uzbek, Kazakh, Ukrainian or any other language. The AI bot responds in the same language as the question.
-
 Track A manages two independent sub-tracks: menstrual cycle waiting (🌙) and hormone course (💊 coke, 21 days). Trainee assigns everything manually — nothing chains automatically.
 
 ---
@@ -76,7 +71,7 @@ Full header + ALL track lines (from all tracks, not just A). Only action buttons
 [◀ Отмена]
 ```
 
-Picks expected period date → event `action_scheduled(kind=period_waiting)` → main card.
+Picks expected period date → main card.
 
 ### 2.3. Period sub-card (WAITING)
 
@@ -101,7 +96,7 @@ Picks expected period date → event `action_scheduled(kind=period_waiting)` →
 🎯 Сурмама
 
 🌙 1 июн. через 12 дн.
-<blockquote expandable>задержка, перенесли</blockquote>
+▶ expandable block: задержка, перенесли
 
 [🟢 Начались]   [📅 Перенести]
 [◀ Назад]       [❌ Отказ]
@@ -117,14 +112,14 @@ All buttons blue. Sub-cards do NOT show status circles (🟡/🟠).
 ### 2.4. Period actions
 
 **`[🟢 Начались]` / `[🟢 Boshlandi]`** — calendar only.
-Pick actual start date → event `action_completed(reason_code=period_started)` → main card.
+Pick actual start date → main card.
 
 **`[📅 Перенести]` / `[📅 Ko'chirish]`** — compound 2-stage flow.
-LLM text → calendar (new expected date) → event `action_extended` → main card.
+LLM text → calendar (new expected date) → main card.
 Cancel → back to period sub-card.
 
 **`[❌ Отказ]` / `[❌ Rad etish]`** — compound 2-stage flow.
-LLM text (reason) → calendar (cancel date) → event `action_cancelled(reason_code=period_cancelled)` → main card.
+LLM text (reason) → calendar (cancel date) → main card.
 Cancel → back to period sub-card.
 
 **`[◀ Назад]` / `[◀ Orqaga]`** — back to submenu 🌙💊 (NOT main card).
@@ -163,7 +158,7 @@ Cancel → back to period sub-card.
 [◀ Отмена]
 ```
 
-Picks coke start date → event `action_scheduled(kind=coke_course)` → main card.
+Picks coke start date → main card.
 
 ### 3.3. Coke sub-card (ACTIVE)
 
@@ -184,7 +179,7 @@ Counter format: `{day}/{total}` where total = 21 × (1 + extensions).
 **With extension text:**
 ```
 💊 8 июн. 5/42
-<blockquote expandable>продлили из-за пропуска</blockquote>
+▶ expandable block: продлили из-за пропуска
 ```
 
 **Overdue (day > total):**
@@ -197,14 +192,14 @@ All buttons blue. Sub-cards do NOT show status circles.
 ### 3.4. Coke actions
 
 **`[🟢 Готово]` / `[🟢 Tayyor]`** — calendar only.
-Pick end date → event `action_completed(reason_code=coke_course_finished)` → main card.
+Pick end date → main card.
 
 **`[📅 Продлить]` / `[📅 Uzaytirish]`** — LLM text input (no calendar).
-LLM text (reason) → event `coke_extended` → main card. Counter denominator increases: 21 → 42 → 63.
+LLM text (reason) → main card. Counter denominator increases: 21 → 42 → 63.
 Max 1 extension. After 1 extension, button `[📅 Продлить]` is styled `danger` (red) → popup: `⚠️ Продлить можно только 1 раз` / `⚠️ Faqat 1 marta uzaytirish mumkin`.
 
 **`[❌ Перестала]` / `[❌ To'xtatdi]`** — compound 2-stage flow.
-LLM text (reason) → calendar (stop date) → event `action_cancelled(reason_code=stopped_coke)` → main card.
+LLM text (reason) → calendar (stop date) → main card.
 Cancel → back to coke sub-card.
 
 **`[◀ Назад]` / `[◀ Orqaga]`** — back to submenu 🌙💊 (NOT main card).
@@ -246,19 +241,6 @@ Period and coke are fully independent:
 - Any combination of 4 × 4 states is valid
 
 ---
-
-## 6. Events
-
-| Action | Event | Key payload fields |
-|---|---|---|
-| Assign period | `action_scheduled` | `kind=period_waiting`, `expected_date` |
-| Reschedule period | `action_extended` | `previous_event_id`, `new_expected_date`, `short_ru/uz`, `full_ru/uz` |
-| Period started | `action_completed` | `reason_code=period_started`, `period_date` |
-| Cancel period | `action_cancelled` | `reason_code=period_cancelled`, `short_ru/uz`, `full_ru/uz` |
-| Start coke | `action_scheduled` | `kind=coke_course`, `start_date` |
-| Extend coke | `coke_extended` | `previous_event_id`, `start_date`, `short_ru/uz`, `full_ru/uz` |
-| Finish coke | `action_completed` | `reason_code=coke_course_finished`, `end_date` |
-| Stop coke | `action_cancelled` | `reason_code=stopped_coke`, `stop_date`, `short_ru/uz`, `full_ru/uz` |
 
 ---
 

@@ -1,27 +1,22 @@
 # Candidate list — trainee UI
 
-> **Audience.** The reader is a manager (trainee) who works in a Telegram bot. She presses buttons, sees cards, popups and lists. She does NOT know about code, databases, Redis or FSM. When the AI bot answers questions based on this document:
-> - Explain through what trainee SEES: buttons, screens, icons, texts.
-> - Technical details in this file are for answer accuracy — trainee should never see them.
-> - **Answer language = question language.** The manager may write in Russian, Uzbek, Kazakh, Ukrainian or any other language. The AI bot responds in the same language as the question.
-
 Trainee sees the candidate list in the `💎 Потенциальные` tab. The screen always shows one message that is redrawn on every action (page change, filter, opening a card). Tabs at the top: `[📞 Обзвон] [· 💎 Потенциальные ·]`.
 
 A contact is visible in the list when **all three** conditions are met:
-1. `assigned_to = telegram_id trainee` — assigned to this trainee
-2. `status IN ('hot', 'warm')` — active status
-3. `pipeline_added_at IS NOT NULL` — was added to the pipeline
+1. Assigned to this trainee
+2. active status — active status
+3. Was added to the pipeline
 
 **How a contact enters the list (3 ways):**
 - Trainee presses `🟢 Хочет в программу` after a call → status = `hot`, assigned_to = trainee
 - Trainee presses `💬 Думает` after a call → status = `warm`, assigned_to = trainee
 - Trainee adds a contact manually via Mini App (➕) → status = `assigned`, assigned_to = trainee
 
-In all cases the bot writes an `added_to_pipeline` event and sets `pipeline_added_at`. The contact appears as 🆕.
+In all cases the bot writes an `added_to_pipeline` event and sets date added to pipeline. The contact appears as 🆕.
 
 **How a contact leaves the list (4 ways):**
 - `🟢 Попала в программу` → status = `in_program` (not hot/warm → disappears)
-- `🗑 В архив` → contact moved to `contacts_trash` (physically removed from table)
+- `🗑 В архив` → contact moved to archive (physically removed from table)
 - `↩️ В обзвон` → assigned_to = NULL (condition 1 not met → disappears)
 - Reassignment to another trainee (owner via SQL) → assigned_to ≠ trainee
 
@@ -39,7 +34,7 @@ In all cases the bot writes an `added_to_pipeline` event and sets `pipeline_adde
 2. <b>Зарема</b> 🆕
 3. ⚠️ <b>Шахноза Х.</b>
    ↳ 🌙 12 мая через 5 дн.
-   <blockquote expandable>перенесли из-за болезни</blockquote>
+   ▶ expandable block: перенесли из-за болезни
 4. <b>Гульнара К.</b>
    ↳ 💊 22 мая 5/21
 5. <b>Камила И.</b>
@@ -68,7 +63,7 @@ Weekdays — RU: пн/вт/ср/чт/пт/сб/вс. UZ: dush/sesh/chor/pay/juma
 - Name in bold (`<b>`), HTML-escaped. No name: `<b>без имени</b>` / `<b>ismsiz</b>`.
 - `⚠️` before name if any track is overdue.
 - **One `↳` line** — the highest-priority track (§2.1), with treatment demotion (§2.4). No second `↳` line.
-- **Blockquotes** — `<blockquote expandable>` for full text (`full_ru`/`full_uz`), HTML-escaped:
+- **Blockquotes** — `▶ expandable block: ` for full text (`full_ru`/`full_uz`), HTML-escaped:
   - Main track text → no icon prefix.
   - Treatment (🤒), if demoted (§2.4) → with icon `🤒`.
   - Other secondary tracks (not treatment) → NOT shown in blockquote.
@@ -78,8 +73,8 @@ Weekdays — RU: пн/вт/ср/чт/пт/сб/вс. UZ: dush/sesh/chor/pay/juma
 ```
 3. <b>Камила И.</b>
    ↳ ✈️ 25 мая через 18 дн.
-   <blockquote expandable>перенесли на следующую неделю</blockquote>
-   <blockquote expandable>🤒 антибиотики 2 недели</blockquote>
+   ▶ expandable block: перенесли на следующую неделю
+   ▶ expandable block: 🤒 антибиотики 2 недели
 ```
 ✈️ FINAL (priority 1) > 🤒 TREATMENT (priority 3) → flight in `↳`, treatment only in blockquote.
 
@@ -136,23 +131,23 @@ Blockquote: if `full_ru`/`full_uz` exists.
 
 **Track A priority in list:** coke ACTIVE is shown before period WAITING (if both active).
 
-**🧪 Analyses (ANALYSIS_ACTIVE, substage != doctor_1st_waiting):**
+**🧪 Analyses (analyses active, substage != doctor_1st_waiting):**
 `🧪 20 мая через 2 дн.` / `🧪 сегодня` / `🧪 20 мая ⚠️ 3 дн. назад`
 Blockquote: only if `extension_count > 0` (was rescheduled).
 
-**🥼 Doctor 1st (ANALYSIS_ACTIVE, substage == doctor_1st_waiting):**
+**🥼 Doctor 1st (analyses active, substage == doctor_1st_waiting):**
 `🥼 15 мая 3 дн. назад`
 No blockquote.
 
-**🤒 Treatment (TREATMENT_ACTIVE):**
+**🤒 Treatment (treatment active):**
 `🤒 12 мая через 5 дн.` / `🤒 сегодня` / `🤒 12 мая ⚠️ 2 дн. назад`
 Blockquote: if `full_ru`/`full_uz` exists.
 
-**🥼🥼 Donor verdict (WAITING_DONOR_VERDICT):**
+**🥼🥼 Donor verdict (waiting for 2nd doctor):**
 `🥼🥼 28 мая через 10 дн.`
 Blockquote: if `donor_full_ru`/`donor_full_uz` exists.
 
-**🔖 Other (OTHER_ACTIVE):**
+**🔖 Other (Другое active):**
 `🔖 30 мая через 23 дн.` / `🔖 сегодня` / `🔖 30 мая ⚠️ 5 дн. назад`
 Blockquote: always (task description).
 
@@ -173,7 +168,7 @@ Contact with no active tracks (all EMPTY/CLOSED, not NEW):
 **status_icon** — outcome of the last closed track:
 | Outcome | Icon | When |
 |---|---|---|
-| CLOSED_SUCCESS | ✅ | Successful completion (analyses ok, coke finished, treatment done) |
+| closed successfully | ✅ | Successful completion (analyses ok, coke finished, treatment done) |
 | Doctor (🥼/🥼🥼) negative | 🔴 | Doctor rejection — 1st or 2nd doctor. Not the same as ❌ |
 | All other negative | ❌ | Trainee cancellation: no-show, stopped coke, cancelled other |
 
@@ -183,34 +178,34 @@ Contact with no active tracks (all EMPTY/CLOSED, not NEW):
 - No extensions: `16/21` (stopped on day 16 of 21).
 - With 1 extension: `30/42` (took 30 days out of 42).
 
-**Expandable text (accordion ▶) (S51):** shown for ALL close outcomes — both ✅ success and ❌ failure — whenever the trainee wrote a reason during the flow. Previously hidden for ✅; now visible so the trainee can review what happened even on successful closes. If no text was entered, no accordion appears.
+**Expandable text (accordion ▶) :** shown for ALL close outcomes — both ✅ success and ❌ failure — whenever the trainee wrote a reason during the flow. Previously hidden for ✅; now visible so the trainee can review what happened even on successful closes. If no text was entered, no accordion appears.
 
 Examples:
 ```
 ↳ 💤 ✅ 🧪 20 апр.                        ← analyses ok, no reason text entered → no accordion
 ↳ 💤 ✅ 💊 15 мая 21/21                   ← coke finished with reason text
-   <blockquote expandable>Экзамены.</blockquote>
+   ▶ expandable block: Экзамены.
 ↳ 💤 ❌ 🌙 12 апр.                        ← period cancelled
-   <blockquote expandable>не хочет ждать</blockquote>
+   ▶ expandable block: не хочет ждать
 ↳ 💤 🔴 🥼 25 апр.                        ← 1st doctor rejected (global stop)
-   <blockquote expandable>не подходит по весу</blockquote>
+   ▶ expandable block: не подходит по весу
 ↳ 💤 🔴 🥼🥼 28 апр.                      ← 2nd doctor rejected (program → Сурмама)
-   <blockquote expandable>не подходит по гормонам</blockquote>
+   ▶ expandable block: не подходит по гормонам
 ↳ 💤 ❌ 💊 5 мая 16/21                    ← stopped coke on day 16
-   <blockquote expandable>тошнота</blockquote>
+   ▶ expandable block: тошнота
 ↳ 💤 ❌ 💊 5 мая 30/42                    ← stopped after extension (30 of 42)
-   <blockquote expandable>головокружение</blockquote>
+   ▶ expandable block: головокружение
 ```
 
 ### 1.8. Track visibility in list
 
 All active tracks are visible simultaneously:
 - **A**: period WAITING or coke ACTIVE
-- **B**: ANALYSIS_ACTIVE, TREATMENT_ACTIVE, WAITING_DONOR_VERDICT
-- **C**: OTHER_ACTIVE
+- **B**: analyses active, treatment active, waiting for 2nd doctor
+- **C**: Другое active
 - **D**: dif rescheduled or flight rescheduled
 
-If 2+ active — one in `↳` line (highest priority, with treatment demotion §2.4). Treatment (🤒) when other tracks exist is shown only in `<blockquote expandable>` with icon. Other secondary tracks (not treatment) are not shown. Track C exclusivity (blocks starting others) is enforced at the card button level (see `main-card.md`), not at the list level.
+If 2+ active — one in `↳` line (highest priority, with treatment demotion §2.4). Treatment (🤒) when other tracks exist is shown only in `▶ expandable block: ` with icon. Other secondary tracks (not treatment) are not shown. Track C exclusivity (blocks starting others) is enforced at the card button level (see `main-card.md`), not at the list level.
 
 ### 1.9. When ⚠️ appears before the name
 
@@ -236,13 +231,13 @@ If 2+ active — one in `↳` line (highest priority, with treatment demotion §
 | 0 | NEW | 🆕 | Contact added to pipeline but trainee hasn't assigned anything yet (no period, no analyses, no other). First assignment removes 🆕. Re-adding (after return to queue) makes her 🆕 again. |
 | 1 | FINAL | ✈️ | flight_phase == rescheduled |
 | 2 | DIF | 💉 | dif_phase == rescheduled |
-| 3 | TREATMENT | 🤒 | track_b.kind == TREATMENT_ACTIVE |
+| 3 | Treatment | 🤒 | Treatment is active |
 | 4 | DOCTOR_1ST | 🥼 | track_b.substage == doctor_1st_waiting |
-| 5 | DOCTOR_2ND | 🥼🥼 | track_b.kind == WAITING_DONOR_VERDICT |
-| 6 | ANALYSES | 🧪 | track_b.kind == ANALYSIS_ACTIVE (not doctor) |
-| 7 | COKE | 💊 | coke.kind == ACTIVE |
-| 8 | WAITING_PERIOD | 🌙 | period.kind == WAITING |
-| 9 | OTHER | 🔖 | track_c.kind == OTHER_ACTIVE |
+| 5 | Doctor 2nd | 🥼🥼 | Waiting for 2nd doctor verdict |
+| 6 | Analyses | 🧪 | Analyses scheduled, not at doctor stage |
+| 7 | Coke | 💊 | Coke course is active |
+| 8 | period waiting | 🌙 | Period is being waited for |
+| 9 | Other | 🔖 | Другое is active |
 | 10 | IDLE | 💤 | all tracks EMPTY/CLOSED |
 
 One contact = one group (highest-priority active track). No group headers — category is identified by the icon in the row.
@@ -250,9 +245,9 @@ One contact = one group (highest-priority active track). No group headers — ca
 ### 2.2. Within-group sorting
 
 - **Active tracks** (TREATMENT, DOCTOR, ANALYSES, COKE, PERIOD, OTHER, DIF, FINAL): by date of the main track event. Overdue first (oldest on top), then upcoming (today → tomorrow → in N days).
-- **NEW**: by `pipeline_added_at` desc (newest additions first).
-- **IDLE**: by `pipeline_added_at` desc. Track close date does **not** affect position — whoever entered the pipeline more recently is higher.
-- Tie-breaker for all: `-pipeline_added_at`, `-id`.
+- **NEW**: by date added to pipeline desc (newest additions first).
+- **IDLE**: by date added to pipeline desc. Track close date does **not** affect position — whoever entered the pipeline more recently is higher.
+- Tie-breaker for all: `most recently added first.
 
 ### 2.3. Track promotion with filter
 
@@ -260,18 +255,18 @@ Without filter — main track determined by base priority (§2.1) with treatment
 ```
 Filter [💊🌙] + contact with 💊 coke + 🤒 treatment:
    ↳ 💊 23 мая 6/21                              ← coke main (treatment demoted §2.4)
-   <blockquote expandable>🤒 антибиотики</blockquote>  ← treatment in blockquote
+   ▶ expandable block: 🤒 антибиотики  ← treatment in blockquote
 
 Same contact without filter:
    ↳ 💊 23 мая 6/21                              ← coke main (treatment demoted)
-   <blockquote expandable>🤒 антибиотики</blockquote>
+   ▶ expandable block: 🤒 антибиотики
 ```
 
-### 2.4. Treatment demotion (S50)
+### 2.4. Treatment demotion 
 
 Treatment (🤒) has special behavior in the list:
 - **Only** active track → main line `↳ 🤒` as usual, blockquote with `full_ru` (no icon).
-- **Other** active tracks present → treatment drops out of main line priority, next track becomes main. Treatment shown as `<blockquote expandable>🤒 {full_ru}</blockquote>` after main track's blockquote (only if `full_ru`/`full_uz` non-empty).
+- **Other** active tracks present → treatment drops out of main line priority, next track becomes main. Treatment shown as `▶ expandable block: 🤒 {full_ru}` after main track's blockquote (only if `full_ru`/`full_uz` non-empty).
 - Other secondary tracks (not treatment) are **not shown** in blockquote.
 - Rule applies on all list screens (no filter, any filter, including `🤒🥼🧪`).
 - Card, filter sort, and `⚠️` are not affected.
@@ -280,14 +275,14 @@ Treatment (🤒) has special behavior in the list:
 ```
 1. <b>Саида</b>
    ↳ 🤒 3 июн. через 11 дн.
-   <blockquote expandable>антибиотики 2 недели</blockquote>
+   ▶ expandable block: антибиотики 2 недели
 ```
 
 **Treatment + coke (coke has no text):**
 ```
 2. <b>Камила</b>
    ↳ 💊 8 июн. 5/21
-   <blockquote expandable>🤒 антибиотики 2 недели</blockquote>
+   ▶ expandable block: 🤒 антибиотики 2 недели
 ```
 Coke becomes main. Treatment in blockquote with 🤒 icon.
 
@@ -295,8 +290,8 @@ Coke becomes main. Treatment in blockquote with 🤒 icon.
 ```
 3. <b>Камила</b>
    ↳ 💊 8 июн. 5/21
-   <blockquote expandable>начала со 2го дня</blockquote>
-   <blockquote expandable>🤒 антибиотики 2 недели</blockquote>
+   ▶ expandable block: начала со 2го дня
+   ▶ expandable block: 🤒 антибиотики 2 недели
 ```
 Two blockquotes: coke's text (no icon), then treatment's text (🤒 icon).
 
@@ -304,7 +299,7 @@ Two blockquotes: coke's text (no icon), then treatment's text (🤒 icon).
 ```
 4. <b>Гавхар</b>
    ↳ ✈️ 15 июн. через 23 дн.
-   <blockquote expandable>🤒 антибиотики 2 недели</blockquote>
+   ▶ expandable block: 🤒 антибиотики 2 недели
 ```
 FINAL(1) > TREATMENT(3). Coke (if active) is invisible — not treatment, not shown.
 
@@ -326,7 +321,7 @@ Period is not treatment → not shown in blockquote. Only main track visible.
 ```
 7. ⚠️ <b>Матлюба</b>
    ↳ 💊 8 июн. 5/21
-   <blockquote expandable>🤒 воспаление</blockquote>
+   ▶ expandable block: 🤒 воспаление
 ```
 ⚠️ because treatment is overdue. Treatment in blockquote (demoted).
 
@@ -355,7 +350,7 @@ Pressing `[🎯 Фильтр]` changes **only the keyboard** (list text stays):
 | `✈️💉` | TRACK_D | Contacts whose highest-priority active track is DIF or flight |
 | `💤` | IDLE | No active tracks, not new |
 
-**One contact = one filter (S51).** A contact with multiple active tracks appears in exactly ONE filter — the one matching the most urgent track. This prevents duplicates across filters.
+**One contact = one filter .** A contact with multiple active tracks appears in exactly ONE filter — the one matching the most urgent track. This prevents duplicates across filters.
 
 Priority from highest to lowest:
 | Priority | Track | Filter |
@@ -416,7 +411,7 @@ Single-icon categories (`🆕`, `🔖`, `💤`) have no sub-filters.
 
 | From | What `[◀ Назад]` does | What trainee sees |
 |---|---|---|
-| Level 2 (sub-filter active, e.g. 💊 within 💊🌙) | Clears both filter and sub-filter (S51) | 6-category overlay (🆕 / 💊🌙 / 🤒🥼🧪 / 🔖 / ✈️💉 / 💤) with full unfiltered list |
+| Level 2 (sub-filter active, e.g. 💊 within 💊🌙) | Clears both filter and sub-filter  | 6-category overlay (🆕 / 💊🌙 / 🤒🥼🧪 / 🔖 / ✈️💉 / 💤) with full unfiltered list |
 | Level 1 (filter active, no sub-filter, e.g. 💊🌙) | Clears filter | Same 6-category overlay with full unfiltered list |
 | No filter | Hides overlay | Main list without filter buttons |
 
@@ -441,7 +436,7 @@ With filter — sorting by subgroups. Icon order on the button (L→R) = subgrou
 | `✈️💉` | ✈️ flight → 💉 DIF |
 | `🆕` / `🔖` / `💤` | single group |
 
-Tie-breaker: `-pipeline_added_at`, `-id`.
+Tie-breaker: `most recently added first.
 
 ---
 
@@ -578,8 +573,6 @@ To switch — first press `[◀ К списку]` or `[◀ Назад]`, return 
 **If tab already active** (pressing 💎 when already on 💎) → popup:
 - RU: `Эта вкладка уже активна`
 - UZ: `Bu tab allaqachon faol`
-
-Technical detail: blocking is determined by `opened_contact_id is not None` in the session.
 
 ---
 

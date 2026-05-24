@@ -1,10 +1,10 @@
-# Главная карточка кандидатки — Phase S23a + S23b + S23c applied
+# Главная карточка кандидатки —  + S23b + S23c applied
 
 Главная карточка — корневой UI для работы с кандидаткой в потенциальных. Показывает контактные данные + состояние треков + действия.
 
 Связанные документы:
 - `docs/potential/llm-normalization.md` — что и как сжимает LLM
-- `docs/potential/potential-list-ui.md` — список (Phase S11)
+- `docs/potential/potential-list-ui.md` — список 
 
 ---
 
@@ -38,13 +38,13 @@ NN лет  📍 Город
 
 Empty fields are hidden — e.g. no age/city → no line 2. Blank lines only appear between sections when both sections are present.
 
-### 1.2 Тело — фиксированный порядок (S32)
+### 1.2 Тело — фиксированный порядок 
 
 Track lines: 🔖 Другое FIRST, then A → B → D (not sorted by date). Each track substage renders as one line:
 
 ```
 {status?} {icon} {date} {suffix?}
-<blockquote expandable>{full_text}</blockquote>
+▶ expandable block: {full_text}
 ```
 
 **Status circles on tracks (S25 Feature 9 + S51):** every track line starts with a colored circle. Four colors:
@@ -72,7 +72,7 @@ Track lines: 🔖 Другое FIRST, then A → B → D (not sorted by date). E
 | DIF future | `🟡 💉 14 мая через 7 дн.` |
 | Flight future | `🟡 ✈️ 25 мая через 18 дн.` |
 
-**Closed tracks (S25 Feature 9):** 🟢 replaces ✅, date only (no relative days)
+**Closed tracks :** 🟢 replaces ✅, date only (no relative days)
 | State | Format |
 |---|---|
 | Period success | `🟢 🌙 12 апр.` |
@@ -93,22 +93,22 @@ Track lines: 🔖 Другое FIRST, then A → B → D (not sorted by date). E
 | DIF cancelled | `❌ 💉 1 мая` |
 | Flight cancelled | `❌ ✈️ 25 мая` |
 
-**Coke stopped with counter (S28):** `❌ 💊 5 мая 16/21` — shows actual days taken out of total.
+**Coke stopped with counter :** `❌ 💊 5 мая 16/21` — shows actual days taken out of total.
 **Coke stopped zero days:** `❌ 💊 5 мая` — no counter when `coke_total_days == 0`.
 **No text labels** — icon communicates the track type.
-**Full text** — `<blockquote expandable>` for `full_ru`/`full_uz` (S47: `short_*` removed).
+**Full text** — `▶ expandable block: ` for `full_ru`/`full_uz` ( `short_*` removed).
 **Multi-line tracks (S35 — independent):** Track A renders 🌙 and 💊 independently — `build_period_lines(period, today)` + `build_coke_lines(coke, today)`. All 16 Period × Coke combinations work (4 PeriodKind × 4 CokeKind). `build_track_a_lines` is a thin wrapper: `period_lines + coke_lines`. Track B shows 🧪 + 🤒/🥼 when multi-step.
-**Flow screen track context (S35):** `track_context="period"` shows only 🌙 lines; `track_context="coke"` shows only 💊 lines (all CokeKind states, not just ACTIVE).
-**Calendar header (S35):** Initial period/coke picker screens receive `card_fetcher` and show the subcard header (name, city, program) instead of the fallback plain title.
+**Flow screen track context :** `track_context="period"` shows only 🌙 lines; `track_context="coke"` shows only 💊 lines (all CokeKind states, not just ACTIVE).
+**Calendar header :** Initial period/coke picker screens receive `card_fetcher` and show the subcard header (name, city, program) instead of the fallback plain title.
 
-### 1.3 Icon system (S25 Feature 9)
+### 1.3 Icon system 
 
 | Icon | Meaning |
 |---|---|
 | `🟡` | Active / waiting, on time (deadline not passed). Main card + sub-cards |
 | `🟠` | Active / waiting, overdue (deadline passed). Main card + sub-cards |
-| `🟢` | On main card: closed success. On sub-card (S51): repeat cycle after previous success |
-| `❌` | On main card: closed negative. On sub-card (S51): repeat cycle after previous failure |
+| `🟢` | On main card: closed success. On sub-card : repeat cycle after previous success |
+| `❌` | On main card: closed negative. On sub-card : repeat cycle after previous failure |
 | `🔴` | Doctor rejection ONLY (1st or 2nd doctor) |
 | `⚠️` | Overdue suffix on active tracks (e.g. `⚠️ 3 дн. назад`) |
 
@@ -116,7 +116,7 @@ Track lines: 🔖 Другое FIRST, then A → B → D (not sorted by date). E
 
 Active for `Contact.program_type = 'surrogate_donor'`. The first verdict
 (`analysis_result.verdict='ok'`) routes the contact into a *waiting* state
-for the donor doctor (2nd verdict) instead of CLOSED_SUCCESS.
+for the donor doctor (2nd verdict) instead of closed successfully.
 
 **Effective program (header line):** `🎯 <b>Сурмама + донор</b>` while donor verdict is open;
 donor rejection downgrades it to `🎯 <b>Сурмама</b>` without mutating `Contact.program_type`.
@@ -125,7 +125,7 @@ donor rejection downgrades it to `🎯 <b>Сурмама</b>` without mutating `
 
 ## 2. Кнопки
 
-### 2.1 Standard keyboard — NORMAL mode (S32)
+### 2.1 Standard keyboard — normal card with all 9 buttons 
 
 ```
 [🌙💊]         [🧪🥼🤒]
@@ -135,20 +135,20 @@ donor rejection downgrades it to `🎯 <b>Сурмама</b>` without mutating `
 [◀ К списку]
 ```
 
-**S31:** Track A button is fixed `🌙💊` → opens Track A submenu (🌙 Месячные / 💊 Коки).
-**S32:** Track B button is fixed `🧪🥼🤒` → opens Track B submenu (🧪/🥼/🤒/🥼🥼 independent stages).
+**** Track A button is fixed `🌙💊` → opens Track A submenu (🌙 Месячные / 💊 Коки).
+**** Track B button is fixed `🧪🥼🤒` → opens Track B submenu (🧪/🥼/🤒/🥼🥼 independent stages).
 DIF and Flight are always separate buttons.
 
-### 2.1.0a Mode-based visibility (S23a §8)
+### 2.1.0a Mode-based visibility 
 
 | Mode | Visible buttons |
 |---|---|
 | NORMAL | All 9 buttons (5 track + edit + return + archive + back) |
-| IN_PROGRAM | `[✏️ Изменить]` `[◀ К списку]` |
+| in the program (all tracks removed, only [✏️ Изменить] and [◀ К списку] remain) | `[✏️ Изменить]` `[◀ К списку]` |
 
-**S30:** `NOT_JOINED` mode removed. After "Не попала в программу" the card stays NORMAL with all 9 buttons — trainee can start a new cycle.
+**** `NOT_JOINED` mode removed. After "Не попала в программу" the card stays NORMAL with all 9 buttons — trainee can start a new cycle.
 
-### 2.1.0b Three-color button system (S23a §1)
+### 2.1.0b Three-color button system 
 
 | Style | Color | When |
 |---|---|---|
@@ -156,7 +156,7 @@ DIF and Flight are always separate buttons.
 | `success` (green) | Active | Track is in an active/in-progress state |
 | `danger` (red) | Blocked | Track action is blocked by rules below |
 
-**Green buttons:** Track A (WAITING_PERIOD, COKE_ACTIVE), Track B (ANALYSIS_ACTIVE, TREATMENT_ACTIVE, WAITING_DONOR_VERDICT), Track C (OTHER_ACTIVE), DIF (rescheduled), Flight (rescheduled).
+**Green buttons:** Track A (period waiting, coke active), Track B (analyses active, treatment active, waiting for 2nd doctor), Track C (Другое active), DIF (rescheduled), Flight (rescheduled).
 
 ### 2.1.0c Color rules (S32 — replaces max-2 rule)
 
@@ -178,10 +178,10 @@ Archive button: СИНЯЯ when doctor_rejected (archive expected), else danger 
 **S30 rules:**
 - **Коки + Другое active:** `💊 Коки` button is `danger` (red), not `primary`. Without Другое: `primary` (blue).
 - **Coke extend limit:** `📅 Продлить` button styled `danger` after 1 extension. Popup: `⚠️ Продлить можно только 1 раз`. Max 1 extension.
-- **Track A accordion carry-forward:** `full_ru`/`full_uz` survives PERIOD_STARTED → WAITING_COKE and COKE_COURSE_FINISHED → CLOSED_SUCCESS transitions.
+- **Track A accordion carry-forward:** `full_ru`/`full_uz` survives PERIOD_STARTED → WAITING_COKE and COKE_COURSE_FINISHED → closed successfully transitions.
 - **Period cancel button renamed:** `❌ Не начались` → `❌ Отказ` / `❌ Rad etish`.
 
-### 2.1.0d Button blocking popups (S32)
+### 2.1.0d Button blocking popups 
 
 | Condition | Popup |
 |---|---|
@@ -192,7 +192,7 @@ Archive button: СИНЯЯ when doctor_rejected (archive expected), else danger 
 
 **No max-2 rule** — trainee has full freedom (S32 design §Бизнес-контекст).
 
-### 2.1.0e Track B submenu 🧪🥼🤒 (S32)
+### 2.1.0e Track B submenu 🧪🥼🤒 
 
 Clicking `🧪🥼🤒` on main card → validates anketa (8 fields) → shows submenu:
 
@@ -202,7 +202,7 @@ Clicking `🧪🥼🤒` on main card → validates anketa (8 fields) → shows s
 [◀ Назад]
 ```
 
-**S26:** кнопки `✏️ Изменить`, `↩️ В обзвон`, `🗑 В архив` УБРАНЫ из подменю. Только кнопки действий + `◀ Назад`.
+**** кнопки `✏️ Изменить`, `↩️ В обзвон`, `🗑 В архив` УБРАНЫ из подменю. Только кнопки действий + `◀ Назад`.
 
 **Submenu button colors:** only own active state matters.
 - ACTIVE → green (success)
@@ -221,15 +221,15 @@ Each stage button dispatches by its own state:
 
 Submenu shows full header + ALL track lines from ALL tracks (same as main card).
 
-### 2.1.0f BMI formatting (S32)
+### 2.1.0f BMI formatting 
 
 Thresholds: 18 / 33. Normal range shows integer: `📏 165/58 (ИМТ 21)`.
 Below 18: `📏 165/47 (ИМТ 17.3 ❗⬆️2кг)`. Above 33: `📏 165/100 (ИМТ 36.7 ❗⬇️10кг)`.
 
 ### 2.1.1 S15b — Pre-analyses gate (validation + program choice)
 
-When the trainee taps `[🧪 Анализы]` from the main card AND `track_b.kind ∈ {EMPTY, CLOSED_SUCCESS, CLOSED_NEGATIVE}`:
-1. **Anketa validation.** All 5 fields MUST be non-NULL: `age`, `height`, `weight`, `children_count`, `cesarean_count`. If any is NULL → popup `⚠️ Заполни анкету полностью`. **S30:** Button `🧪 Анализы` also styled `danger` (red) when anketa incomplete — visual warning before popup.
+When the trainee taps `[🧪 Анализы]` from the main card AND `track_b.kind ∈ {EMPTY, closed successfully, closed with negative outcome}`:
+1. **Anketa validation.** All 5 fields MUST be non-NULL: `age`, `height`, `weight`, `children_count`, `cesarean_count`. If any is NULL → popup `⚠️ Заполни анкету полностью`. **** Button `🧪 Анализы` also styled `danger` (red) when anketa incomplete — visual warning before popup.
 2. **Age branching** (only when validation passes):
    - `age ≤ 31` AND `program_type IS NULL` → 2-button program-choice screen.
    - `age > 31` → set `program_type='surrogate'` once, proceed to picker.
@@ -239,7 +239,7 @@ When the trainee taps `[🧪 Анализы]` from the main card AND `track_b.ki
 
 `[↩️ В обзвон]` and `[🗑 В архив]` styled `danger` (red) when any track is active.
 
-**S42 doctor-rejection override:** when `doctor_1st.kind == CLOSED_NEGATIVE`:
+**S42 doctor-rejection override:** when the 1st doctor rejected the candidate:
 - `[↩️ В обзвон]` = `danger` (blocked, shows `popup_doctor_rejected`)
 - `[🗑 В архив]` = `primary` (blue, actionable — manager expected to archive)
 - Check order: `_is_doctor_rejected` → `is_any_track_active` → default.
@@ -249,7 +249,7 @@ When the trainee taps `[🧪 Анализы]` from the main card AND `track_b.ki
 
 ## 3. Саб-карты
 
-### 3.1 Universal sub-card header (S23a §18)
+### 3.1 Universal sub-card header 
 ```
 <b>👩 Имя</b>
 NN лет  📍 Город
@@ -257,7 +257,7 @@ NN лет  📍 Город
 🎯 <b>Программа</b>
 ```
 
-Sub-cards show a slim header (no BMI, no phones, no blood). Program label is **bold** and separated by a blank line from demographics (S23a §18).
+Sub-cards show a slim header (no BMI, no phones, no blood). Program label is **bold** and separated by a blank line from demographics .
 
 ### 3.2 LLM failure surface
 On LLM failure: source surface re-rendered with one of three category-scoped banners:
@@ -265,7 +265,7 @@ On LLM failure: source surface re-rendered with one of three category-scoped ban
 - 🚫 System error (try later)
 - ⚠️ Content error (rephrase input)
 
-### 3.3 Sub-card status circles (S51)
+### 3.3 Sub-card status circles 
 
 Every sub-card with a date shows a status circle before the track line. The circle tells the trainee at a glance whether this is a first attempt or a retry, and if retry — whether the previous attempt succeeded or failed.
 
@@ -307,11 +307,10 @@ Every sub-card with a date shows a status circle before the track line. The circ
 ## 5. Compound flows (S14 + S13)
 
 All `[📅 Перенести]` / `[📅 Продлить]` buttons use compound LLM+DatePicker flow:
-1. Stage 1: text input → LLM normalization → store in FSM (no DB write).
+1. Stage 1: text input → LLM normalization → stored temporarily (not saved yet).
 2. Stage 2: DatePicker for new date → transactional service write → main card render.
 - CANCEL on either stage → source sub-card (no event written).
-- Every CANCEL handler has `StateFilter` (drift-lock enforces).
-**S30 additions:**
+- Every CANCEL handler has `StateFilter` (**S30 additions:**
 - `[❌ Отказ]` (period cancel) → compound 2-stage (LLM → calendar for cancel_date).
 - `[❌ Не улетела]` (not_flown) → compound 2-stage (LLM → calendar for not_flown_date).
 - `[💉 ДИФ]` entry (no DIF assigned) → direct calendar → `DIF_RESCHEDULED` (not `DIF_INJECTED`).
@@ -349,7 +348,7 @@ All `[📅 Перенести]` / `[📅 Продлить]` buttons use compound
 
 ---
 
-## 8. Calendar navigation (S23b §11)
+## 8. Calendar navigation 
 
 - `start_calendar()` accepts `extra_rows` — consumer appends a cancel row; navigation preserves it.
 - `_update_calendar()` detects trailing non-calendar rows from the current keyboard and re-appends them.
@@ -358,113 +357,110 @@ All `[📅 Перенести]` / `[📅 Продлить]` buttons use compound
 
 ---
 
-## 9. Cancel labels (S25 Bug 3)
+## 9. Cancel labels 
 
 All flows use `◀ Отмена` / `◀ Bekor qilish`. Two methods for drift-lock separation:
 - **Text-input flows:** `FlowPrompts.flow_cancel_label()` → `◀ Отмена`.
 - **Calendar pickers:** `FlowPrompts.calendar_cancel_label()` → `◀ Отмена`.
-Drift-locked by `test_cancel_label_drift.py`: scans all handler files for `btn_cancel_label=` and `cancel_label=`.
+py`: scans all handler files for `btn_cancel_label=` and `cancel_label=`.
 
 ---
 
 ## 10. Compound flow entry_thread_id (S23b §14, updated S23c §13)
 
 DIF and Flight reschedule flows now use `create_text_input_llm_router` which sets `entry_thread_id` in its library-level `_on_entry` handler. No manual `entry_thread_id` in flow files.
-Drift-locked by `test_entry_thread_id.py` (verifies flows use the library router).
+py` (verifies flows use the library router).
 
 ---
 
-## 11. Coke Готово → calendar picker (S23b §17)
+## 11. Coke Готово → calendar picker 
 
-`COKE_FINISH` button opens a calendar picker (`CokeFinishSG.waiting_date`) instead of auto-dating with `business_today()`. Trainee picks the actual end date. `CokeFinisher.finish_coke` now requires `end_date: date` — stored as `end_date` ISO string in event payload. Registered in `handlers/__init__.py` Track A section. Content filter registers `CokeFinishSG.waiting_date` with `allowed=frozenset()` (calendar-only, no text).
+When trainee presses `[🟢 Готово]` on coke — a calendar opens to pick the actual end date.
 
 ---
 
-## 12. Back/cancel button position (S23b §19)
+## 12. Back/cancel button position 
 
 Back/cancel button is always the **leftmost** button in its keyboard row. Archive preconfirm: `[◀ Назад] [👶 Без детей]` (cancel left, action right).
 
 ---
 
-## 13. Sub-card blockquotes (S23b §20)
+## 13. Sub-card blockquotes 
 
-All sub-cards with LLM-derived events show `full_ru`/`full_uz` in `<blockquote expandable>` via `format_full_text_block()`. Now applies to: sub_period, sub_coke, sub_analyses_waiting, sub_donor_verdict (in addition to the already-covered sub_treatment, sub_other, sub_dif, sub_final_new).
-
----
-
-## 14. Archive/return blockquotes (S23b §21)
-
-Archive confirmation card (`ArchiveFlowTemplates.confirm_card`) and return confirmation card (`CallbackFlowTemplates.confirm_card_text`) show the reason in `<blockquote expandable>` with HTML-escaping. No `Причина:` or `Перезвонят после:` text labels — dates shown directly with 📅 prefix.
+All sub-cards with LLM-derived events show `full_ru`/`full_uz` in `▶ expandable block: ` via `format_full_text_block()`. Now applies to: sub_period, sub_coke, sub_analyses_waiting, sub_donor_verdict (in addition to the already-covered sub_treatment, sub_other, sub_dif, sub_final_new).
 
 ---
 
-## 15. DIF/Flight reschedule — compound 2-stage (S23c §13)
+## 14. Archive/return blockquotes 
+
+Archive confirmation card (`ArchiveFlowTemplates.confirm_card`) and return confirmation card (`CallbackFlowTemplates.confirm_card_text`) show the reason in `▶ expandable block: ` with HTML-escaping. No `Причина:` or `Перезвонят после:` text labels — dates shown directly with 📅 prefix.
+
+---
+
+## 15. DIF/Flight reschedule — compound 2-stage 
 
 DIF and Flight reschedule flows converted from 3-stage (choice → LLM/date → date) to compound 2-stage (LLM text input → calendar). The "📅 Только дата / 📝 Уточнить" choice screen is removed. `DifRescheduleSG.waiting_choice` and `FlightRescheduleSG.waiting_choice` states deleted. Flows now use `create_text_input_llm_router` + consumer handlers matching the `treatment_reschedule_flow` pattern.
 
 ---
 
-## 16. DIF/Flight no-date → calendar dispatch (S23c §15)
+## 16. DIF/Flight no-date → calendar dispatch 
 
 DIF and Flight buttons on the main card dispatch to calendar picker (`enter_dif_ok_picker` / `enter_fly_ok_picker`) when no date is assigned (`dif_phase != "rescheduled"` / `flight_phase != "rescheduled"`). Sub-card is shown only when a date exists.
 
 ---
 
-## 17. Fire-and-forget dispatcher renders (S23c §22)
+## 17. Fire-and-forget dispatcher renders 
 
 Track A/B/C dispatchers use `fire_and_forget_sub_*_render()` instead of `await render_sub_*()`. Handler returns immediately; render completes asynchronously via strong-ref task set. Improves UI responsiveness for sub-card navigation.
 
 ---
 
-## 18. BACK_TO_LIST Redis pipeline (S23c §22)
-
-`BACK_TO_LIST` uses `session.get_handler_state(tid)` — a single Redis pipeline that reads `main_msg_id` and UI state in one round-trip. `trainee_session` dependency removed from `handle_pot_card_action`.
 
 ---
 
-## 19. All buttons primary-styled (S25 Bug 2)
+## 19. All buttons primary-styled 
 
 Every clickable button uses `styled_button(..., style=...)`. No unstyled `InlineKeyboardButton` for action buttons — `_btn()` and `_styled_track_btn()` always pass `style="primary"` minimum.
 
 ---
 
-## 20. WebApp button always visible (S25 Bug 1)
+## 20. WebApp button always visible 
 
-`webapp_url=settings.call.webapp_url` passed to every `fire_and_forget_card_render` call. Drift-locked by `test_webapp_url_drift.py`.
-
----
-
-## 21. Flow screen layout (S25 Bug 4)
-
-Flow screens (text input + calendar) show header + prompt only. No `<blockquote expandable>` context between header and prompt. `context_ru`/`context_uz` params removed from `build_flow_screen_text` and `make_flow_screen_builder`. Drift-locked by `test_no_context_drift.py`.
+`webapp_url=settings.call.webapp_url` passed to every `fire_and_forget_card_render` call. py`.
 
 ---
 
-## 22. LLM processing toast (S25 Bug 11)
+## 21. Flow screen layout 
+
+Flow screens (text input + calendar) show header + prompt only. No `▶ expandable block: ` context between header and prompt. `context_ru`/`context_uz` params removed from `build_flow_screen_text` and `make_flow_screen_builder`. py`.
+
+---
+
+## 22. LLM processing toast 
 
 When trainee sends text to an LLM flow, a toast message `⏳ Подождите, обрабатываю...` / `⏳ Kuting, qayta ishlanmoqda...` is sent and auto-deleted after LLM completes.
 
 ---
 
-## 23. Sub-card completion buttons (S25 Feature 9)
+## 23. Sub-card completion buttons 
 
 Completion action buttons use 🟢 instead of ✅: `🟢 Готово`, `🟢 Начались`, `🟢 Пришла`, `🟢 Уколола`, `🟢 Улетела`, `🟢 Подходит`, `🟢 Всё ок`, `🟢 Попала в программу`.
 
 ---
 
-## 24. Date picker on positive actions (S25 Bug 7)
+## 24. Date picker on positive actions 
 
 `verdict_ok` and `other_complete` open a calendar picker instead of saving immediately. Trainee picks the date, then the event is saved with that date.
 
 ---
 
-## 25. One-action-per-click (S25 Bug 12)
+## 25. One-action-per-click 
 
 `coke_start_picker` only completes period waiting (trainee starts coke separately). `analyses_submit` saves arrival directly without opening a result-date picker.
 
 ---
 
-## 26. Phase S31: Track A split + submenu
+## 26. : Track A split + submenu
 
 ### 26.1 Accordion isolation (Bug 1)
 `PeriodTrackState` stores accordion text in separate fields per subtrack:
@@ -477,7 +473,7 @@ Main card has a single `🌙💊` button (replaces the switching `🌙 Меся�
 - `🌙 Месячные` — green when period_kind == WAITING, blue otherwise
 - `💊 Коки` — green when coke_kind == ACTIVE, blue otherwise
 - `◀ Назад` — возврат на main card
-**S26:** кнопки `✏️ Изменить`, `↩️ В обзвон`, `🗑 В архив` убраны из подменю. Только кнопки действий + `◀ Назад`.
+**** кнопки `✏️ Изменить`, `↩️ В обзвон`, `🗑 В архив` убраны из подменю. Только кнопки действий + `◀ Назад`.
 
 ### 26.3 Independent kinds
 `PeriodTrackState.period_kind: PeriodKind` (EMPTY / WAITING / STARTED / CANCELLED) and `.coke_kind: CokeKind` (EMPTY / ACTIVE / FINISHED / STOPPED) are independent. Any combination is valid.
@@ -490,7 +486,7 @@ Main card has a single `🌙💊` button (replaces the switching `🌙 Меся�
 
 ---
 
-## 27. Phase S26: Popups + UX improvements
+## 27. : Popups + UX improvements
 
 ### 27.1 Success popup-toasts
 После успешного действия — popup-toast ~3 секунды:
@@ -508,7 +504,7 @@ Main card has a single `🌙💊` button (replaces the switching `🌙 Меся�
 - Полный список негативных event types — см. `callback-flow.md` и `archive-flow.md`
 
 ### 27.4 Confirmation UX
-- Причина в `<blockquote expandable>` (accordion, значок ▶) вместо кавычек `"причина"`
+- Причина в `▶ expandable block: ` (accordion, значок ▶) вместо кавычек `"причина"`
 - Track line neg event показывается на confirmation только для `📋 Готовая`
 
 ### 27.5 Sub-filter `🥼🥼` DONOR
@@ -519,9 +515,9 @@ Main card has a single `🌙💊` button (replaces the switching `🌙 Меся�
 
 ### 27.7 PeriodTrackState → PeriodState + CokeState (архитектурный split)
 
-**Проблема (до S26):** `PeriodTrackState` — один state machine с двумя перемешанными подсистемами (`period_kind` и `coke_kind`). В `compute_track_a()` существовали cross-зависимости: начало коков принудительно ставило `period_kind=STARTED`, новый период обнулял `coke_event_id`. Это противоречит реальной бизнес-логике — месячные и коки это два **независимых** процесса.
+**Проблема (до S26):** `PeriodTrackState` — один state machine с двумя перемешанными подсистемами (`period_kind` и `coke_kind`). В the bot calculates существовали cross-зависимости: начало коков принудительно ставило `period_kind=STARTED`, новый период обнулял `coke_event_id`. Это противоречит реальной бизнес-логике — месячные и коки это два **независимых** процесса.
 
-**Решение (S26):** два полностью независимых frozen dataclass:
+**Решение :** два полностью независимых frozen dataclass:
 
 ```
 PeriodState (период/месячные):
@@ -535,7 +531,7 @@ CokeState (коки/препараты):
   closed_at, coke_total_days, closed_reason_*, full_*
 ```
 
-Функции `compute_period(events, now)` и `compute_coke(events, now)` обрабатывают ТОЛЬКО свои event types. Никаких cross-зависимостей.
+Функции the bot calculates и the bot calculates обрабатывают ТОЛЬКО свои event types. Никаких cross-зависимостей.
 
 **Что использует эти state:**
 - `PotentialCardData` — `period: PeriodState` + `coke: CokeState` (заменили `track_a: PeriodTrackState`)
@@ -547,7 +543,7 @@ CokeState (коки/препараты):
 
 ### 27.8 Негативные events — полный список
 
-Track line на preconfirm/confirmation показывает ПОСЛЕДНИЙ негативный event. Формат: `{status} {icon} {date} {detail}\n<blockquote expandable>{full_text}</blockquote>`.
+Track line на preconfirm/confirmation показывает ПОСЛЕДНИЙ негативный event. Формат: `{status} {icon} {date} {detail}\n▶ expandable block: {full_text}`.
 
 | Event | Icon | Status | Detail |
 |---|---|---|---|
