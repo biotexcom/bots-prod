@@ -360,9 +360,11 @@ def create_analyses_menu_router() -> Router:
     @router.callback_query(
         AnalysesMenuSub.filter(F.action == AnalysesMenuAction.DOCTOR_2ND),
     )
+    @flags.callback_answer(pre=False)
     @inject
     async def on_doctor_2nd_stage(
         cb: CallbackQuery,
+        callback_answer: CallbackAnswer,
         state: FSMContext,
         card_fetcher: FromDishka[CardFetcher],
         session: FromDishka[RedisPotentialSession],
@@ -385,6 +387,13 @@ def create_analyses_menu_router() -> Router:
             telegram_id=telegram_id,
         )
         if card is None:
+            return
+        if card.contact.age is not None and card.contact.age > 31:
+            from potential.features.potential_pipeline.templates.analysis_templates import (
+                ProgramChoiceTemplates,
+            )
+
+            callback_answer.text = ProgramChoiceTemplates.popup_donor_age_limit()
             return
         track_b = card.track_b
         msg_id = cb.message.message_id

@@ -43,6 +43,12 @@ def _stage_btn_style(kind: TrackBStageKind) -> ButtonStyle:
     return "primary"
 
 
+def _doctor_2nd_btn_style(kind: TrackBStageKind, contact_age: int | None) -> ButtonStyle:
+    if contact_age is not None and contact_age > 31:
+        return "danger"
+    return _stage_btn_style(kind)
+
+
 def _treatment_btn_style(kind: TrackBStageKind) -> ButtonStyle:
     if kind == TrackBStageKind.ACTIVE:
         return "success"
@@ -93,7 +99,7 @@ def build_sub_track_b_menu_keyboard(
     doctor_2nd_btn = styled_button(
         TrackBMenuTemplates.btn_doctor_2nd(),
         AnalysesMenuSub(action=AnalysesMenuAction.DOCTOR_2ND).pack(),
-        style=_stage_btn_style(card.doctor_2nd.kind),
+        style=_doctor_2nd_btn_style(card.doctor_2nd.kind, card.contact.age),
     )
     back_btn = styled_button(
         TrackBMenuTemplates.btn_back(),
