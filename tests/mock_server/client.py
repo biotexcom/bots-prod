@@ -72,9 +72,6 @@ async def _drain_all_renders() -> None:
     from potential.features.potential_pipeline.render.sub_final_new import (
         drain_pending_sub_final_new_renders,
     )
-    from potential.features.potential_pipeline.render.sub_finale import (
-        drain_pending_sub_finale_renders,
-    )
     from potential.features.potential_pipeline.render.sub_other import (
         drain_pending_sub_other_renders,
     )
@@ -105,7 +102,6 @@ async def _drain_all_renders() -> None:
     await drain_pending_sub_doctor_1st_renders()
     await drain_pending_sub_donor_verdict_renders()
     await drain_pending_sub_other_renders()
-    await drain_pending_sub_finale_renders()
     await drain_pending_sub_dif_renders()
     await drain_pending_sub_final_new_renders()
     await drain_pending_archive_confirm_renders()

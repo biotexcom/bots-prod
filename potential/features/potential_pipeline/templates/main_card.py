@@ -194,37 +194,11 @@ class MainCardTemplates:
             uz="⚠️ Avval 'Boshqa'-ni yoping",
         )
 
-    # --- Phase S6 Phase 6 finale popups (Ветка A — joined-program branch) ---
-
-    @staticmethod
-    def popup_finale_preconditions_not_met() -> str:
-        """Shown when [🏁 Финал] tapped before coke + analyses(ok) preconditions.
-
-        Both branches strictly bilingual; ≤200 chars per Telegram callback toast
-        limit (Bot API §answerCallbackQuery).
-        """
-        return _t(
-            ru="⚠️ Доступно после курса коки + успешных анализов",
-            uz="⚠️ Koks kursi + muvaffaqiyatli tahlillardan keyin",
-        )
-
     @staticmethod
     def popup_coke_day_not_reached() -> str:
         return _t(
             ru="⚠️ Жди до 17-го дня коков",
             uz="⚠️ Koklarning 17-kunigacha kuting",
-        )
-
-    @staticmethod
-    def popup_finale_already_done() -> str:
-        """Shown when the finale-write race trips DB unique index.
-
-        Indicates a stale-keyboard double-tap or cross-device race. Telegram
-        callback-answer limit is 200 chars; both branches well under.
-        """
-        return _t(
-            ru="⚠️ Уже зафиксировано — обнови карточку",
-            uz="⚠️ Allaqachon yozildi — kartani yangila",
         )
 
     @staticmethod
@@ -234,33 +208,6 @@ class MainCardTemplates:
             ru="⚠️ Сохранение не удалось, повтори",
             uz="⚠️ Saqlash bo'lmadi, qayta urin",
         )
-
-    # --- Phase S6 Phase 6 finale sub-card text + button labels ---
-
-    @staticmethod
-    def sub_finale_prompt() -> str:
-        return _t(
-            ru="🏁 Финал — Чем закончилось?",
-            uz="🏁 Yakun — Nima bilan tugadi?",
-        )
-
-    @staticmethod
-    def btn_finale_joined() -> str:
-        return _t(
-            ru="🟢 Попала в программу",
-            uz="🟢 Dasturga tushdi",
-        )
-
-    @staticmethod
-    def btn_finale_not_joined() -> str:
-        return _t(
-            ru="🏁 Не попала в программу",
-            uz="🏁 Dasturga tushmagan",
-        )
-
-    @staticmethod
-    def btn_finale_back() -> str:
-        return _t(ru="◀ Назад", uz="◀ Orqaga")
 
     # --- Phase S6 Phase 3 stale-guard popups (Track C compound flow) ---
 

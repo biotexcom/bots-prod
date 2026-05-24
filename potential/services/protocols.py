@@ -538,31 +538,6 @@ class QueueReturner(Protocol):
     ) -> int: ...
 
 
-# ---- Phase S6 Phase 7 finale (not-joined branch) ----
-
-
-@runtime_checkable
-class NotJoinedMarker(Protocol):
-    """FinaleService.mark_not_joined_program — single-event write.
-
-    `contacts.status` is NOT modified (per `final-flow.md` Ветка B): only the
-    `CONTACT_NOT_JOINED_PROGRAM` event is appended. Card stays NORMAL —
-    trainee can start a new cycle. Event folds as `flight_phase="not_flown"`
-    in Track D.
-    """
-
-    async def mark_not_joined_program(
-        self,
-        *,
-        contact_id: int,
-        telegram_id: int,
-        original_lang: Literal["ru", "uz"],
-        normalized_by_llm: bool,
-        full_ru: str = "",
-        full_uz: str = "",
-    ) -> int: ...
-
-
 # ---- Phase S6 Phase 8 archive flow ----
 
 

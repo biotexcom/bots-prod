@@ -31,9 +31,6 @@ from potential.features.potential_pipeline.render.sub_analyses_waiting import (
     build_sub_analyses_waiting_text,
 )
 from potential.features.potential_pipeline.render.sub_coke import build_sub_coke_text
-from potential.features.potential_pipeline.render.sub_finale import (
-    build_sub_finale_text,
-)
 from potential.features.potential_pipeline.render.sub_other import build_sub_other_text
 from potential.features.potential_pipeline.render.sub_period import (
     build_sub_period_text,
@@ -203,12 +200,6 @@ def test_sub_analyses_result_starts_with_universal_header() -> None:
         state=card.track_b,
         now=date(2026, 5, 5),
     )
-    _assert_starts_with_universal_header(text)
-
-
-def test_sub_finale_starts_with_universal_header() -> None:
-    card = _mk_card()
-    text = build_sub_finale_text(card)
     _assert_starts_with_universal_header(text)
 
 

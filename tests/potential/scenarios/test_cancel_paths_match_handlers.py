@@ -49,7 +49,8 @@ _PATTERN = re.compile(r"FlowStepCb\.filter\(F\.step\s*==\s*FlowStepAction\.CANCE
 # S39: doctor_1st/2nd_picker(+2) + verdict_rejected stage2(+1) → 54.
 # S40: treatment_reschedule removed(-2), analyses_submit cancel added(+1) → 53.
 # S41: +3 (analyses_cancel, donor_verdict_rejected, treatment_done) → 56.
-EXPECTED_CANCEL_COUNT = 56
+# S50: -2 (finale handlers deleted — dead code).
+EXPECTED_CANCEL_COUNT = 54
 
 
 def _count_cancel_registrations() -> int:

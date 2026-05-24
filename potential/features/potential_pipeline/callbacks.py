@@ -18,8 +18,6 @@ __all__ = [
     "AnalysesMenuSub",
     "CardAction",
     "FilterCategory",
-    "FinalSub",
-    "FinalSubAction",
     "FlowStep",
     "PeriodSub",
     "PeriodSubAction",
@@ -244,32 +242,6 @@ class TrackBSub(CallbackData, prefix="trkb"):
     """
 
     action: TrackBSubAction
-    contact_id: int
-
-
-class FinalSubAction(StrEnum):
-    """Sub-card actions for the Финал branch (Phase S6 Phase 6/7).
-
-    Values persisted only in callback_data (no DB implication); safe to rename.
-    Worst-case packed length: `fin:not_joined:9223372036854775807` = 35 bytes,
-    well under the 64-byte Telegram limit.
-    """
-
-    JOINED = "joined"  # [✅ Попала в программу] (Phase 6)
-    NOT_JOINED = "not_joined"  # [🏁❌ Не попала в программу] (Phase 7)
-    BACK = "back"  # [◀ Назад]
-
-
-class FinalSub(CallbackData, prefix="fin"):
-    """Click on a Финал sub-card button.
-
-    Phase S6-0b: `contact_id` is encoded directly in the callback_data so that
-    sub-card buttons reached after a SAVE flow that called `state.clear()` do
-    not depend on FSM data. Field order is `action` first, `contact_id` last
-    per the PM-1 stability convention (new fields appended).
-    """
-
-    action: FinalSubAction
     contact_id: int
 
 

@@ -131,7 +131,6 @@ async def test_archive_action_with_no_session_contact_id_pops_session_expired(
         CardAction.PERIOD,
         CardAction.ANALYSES,
         CardAction.OTHER,
-        CardAction.FINAL,
     ],
 )
 async def test_mode_guard_blocks_doctor_rejected_track_actions(

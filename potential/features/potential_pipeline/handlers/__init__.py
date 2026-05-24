@@ -30,16 +30,6 @@ from potential.features.potential_pipeline.handlers.card import create_card_rout
 from potential.features.potential_pipeline.handlers.filter_menu import (
     create_filter_menu_router,
 )
-from potential.features.potential_pipeline.handlers.finale.dispatcher import (
-    create_finale_back_router,
-)
-from potential.features.potential_pipeline.handlers.finale.joined_handler import (
-    create_finale_joined_router,
-)
-from potential.features.potential_pipeline.handlers.finale.not_joined_flow import (
-    FinaleNotJoinedSG,
-    create_finale_not_joined_router,
-)
 from potential.features.potential_pipeline.handlers.list import create_list_router
 from potential.features.potential_pipeline.handlers.search import (
     create_search_router,
@@ -221,7 +211,6 @@ _TEXT_INPUT_GROUPS: tuple[type[StatesGroup], ...] = (
     TreatmentProlongSG,
     TreatmentCancelSG,
     DonorVerdictRejectedSG,
-    FinaleNotJoinedSG,
     ArchiveFlowSG,
     CallbackFlowSG,
     OtherFlowSG,
@@ -325,11 +314,6 @@ def register_all(
     parent.include_router(create_treatment_cancel_flow_router())
     parent.include_router(create_doctor_1st_entry_picker_router())
     parent.include_router(create_doctor_2nd_entry_picker_router())
-
-    # Finale
-    parent.include_router(create_finale_joined_router())
-    parent.include_router(create_finale_back_router())
-    parent.include_router(create_finale_not_joined_router())
 
     # Archive
     parent.include_router(create_archive_flow_router())

@@ -42,7 +42,6 @@ _LLM_FLOW_FILES: list[str] = [
     # Non-track
     f"{_BASE}/archive/archive_flow.py",
     f"{_BASE}/callback/return_flow.py",
-    f"{_BASE}/finale/not_joined_flow.py",
 ]
 
 
@@ -106,7 +105,6 @@ _ALL_HANDLER_FILES: list[str] = [
     f"{_BASE}/track_d/dif_ok_picker.py",
     f"{_BASE}/track_d/flight_entry_picker.py",
     f"{_BASE}/track_d/fly_ok_picker.py",
-    f"{_BASE}/finale/joined_handler.py",
 ]
 
 

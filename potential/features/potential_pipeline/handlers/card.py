@@ -53,7 +53,6 @@ _TRACK_ACTIONS: frozenset[CardAction] = frozenset(
         CardAction.ANALYSES,
         CardAction.ANALYSES_MENU,
         CardAction.OTHER,
-        CardAction.FINAL,
         CardAction.FLIGHT,
         CardAction.DIF,
     }
@@ -198,7 +197,7 @@ async def handle_pot_card_action(
             )
             return
 
-        if action in (CardAction.FINAL, CardAction.FLIGHT):
+        if action == CardAction.FLIGHT:
             msg_id = callback.message.message_id if callback.message else None
             if msg_id is None:
                 logger.warning(

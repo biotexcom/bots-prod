@@ -194,17 +194,11 @@ async def test_unrelated_error_is_not_caught(
         )
 
 
-def test_method_signature_matches_protocol() -> None:
-    """Structural check: NotJoinedMarker isinstance via @runtime_checkable.
-
-    Validates the Protocol contract is honoured -- a refactor that drops or
-    renames the method silently breaks the DI binding, this catches it early.
-    """
-    from potential.services.protocols import NotJoinedMarker
-
+def test_mark_not_joined_method_exists() -> None:
+    """Structural check: FinaleService still has mark_not_joined_program."""
     instance = FinaleService(
         pool=MagicMock(),
         events=MagicMock(),
         contacts=MagicMock(),
     )
-    assert isinstance(instance, NotJoinedMarker)
+    assert hasattr(instance, "mark_not_joined_program")
