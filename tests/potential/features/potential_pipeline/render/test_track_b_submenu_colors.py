@@ -3,7 +3,10 @@
 from __future__ import annotations
 
 from libs.i18n import _lang_var
+import pytest
+
 from potential.features.potential_pipeline.render.sub_track_b_menu import (
+    _doctor_2nd_btn_style,
     _treatment_btn_style,
 )
 from potential.features.potential_pipeline.templates.track_b_menu import (
@@ -40,3 +43,24 @@ def test_popup_treatment_not_active_uz():
         assert "shifor" in text.lower() or "belgilaydi" in text.lower()
     finally:
         _lang_var.set("ru")
+
+
+# ---------- S49-deploy: doctor_2nd age-based button color ----------
+
+
+@pytest.mark.parametrize(
+    ("age", "expected"),
+    [(31, "primary"), (32, "danger"), (45, "danger"), (None, "primary")],
+)
+def test_doctor_2nd_btn_style_age_boundary(
+    age: int | None, expected: str
+) -> None:
+    assert _doctor_2nd_btn_style(TrackBStageKind.EMPTY, age) == expected
+
+
+def test_doctor_2nd_btn_style_active_young_is_success() -> None:
+    assert _doctor_2nd_btn_style(TrackBStageKind.ACTIVE, 25) == "success"
+
+
+def test_doctor_2nd_btn_style_active_old_still_danger() -> None:
+    assert _doctor_2nd_btn_style(TrackBStageKind.ACTIVE, 45) == "danger"

@@ -16,6 +16,7 @@ from potential.features.potential_pipeline.callbacks import (
 )
 from potential.features.potential_pipeline.handlers.track_b.program_choice import (
     ProgramChoiceSG,
+    _build_keyboard,
     enter_program_choice,
     handle_program_choice_back,
     handle_program_choice_pick,
@@ -171,3 +172,82 @@ async def test_back_re_renders_submenu_and_clears_fsm(
 
     assert (await state.get_state()) is None
     mock_render.assert_called_once()
+
+
+# ---------- S49-deploy: donor age blocking ----------
+
+
+def test_build_keyboard_donor_blocked_shows_danger() -> None:
+    kb = _build_keyboard(donor_blocked=True)
+    donor_btn = kb.inline_keyboard[0][1]
+    assert donor_btn.style == "danger"
+
+
+def test_build_keyboard_donor_not_blocked_shows_primary() -> None:
+    kb = _build_keyboard(donor_blocked=False)
+    donor_btn = kb.inline_keyboard[0][1]
+    assert donor_btn.style == "primary"
+
+
+@pytest.mark.parametrize(
+    ("age", "should_block"),
+    [(31, False), (32, True), (45, True)],
+)
+async def test_pick_surrogate_donor_age_boundary(
+    age: int,
+    should_block: bool,
+) -> None:
+    cb = _callback()
+    state = await _fsm()
+    await state.set_state(ProgramChoiceSG.picking)
+    await state.update_data(contact_id=42)
+
+    card_mock = MagicMock()
+    card_mock.contact.age = age
+    card_fetcher = AsyncMock()
+    card_fetcher.fetch_card.return_value = card_mock
+    enter_picker = AsyncMock()
+    answer = CallbackAnswer(answered=False)
+
+    await handle_program_choice_pick(
+        cb,
+        ProgramChoice(action=ProgramChoiceAction.SURROGATE_DONOR),
+        state,
+        card_fetcher=card_fetcher,
+        callback_answer=answer,
+        enter_analyses_picker=enter_picker,
+    )
+
+    if should_block:
+        assert answer.text is not None
+        assert "31" in answer.text
+        enter_picker.assert_not_awaited()
+    else:
+        assert answer.text is None
+        enter_picker.assert_awaited_once()
+
+
+async def test_pick_surrogate_not_blocked_by_age() -> None:
+    cb = _callback()
+    state = await _fsm()
+    await state.set_state(ProgramChoiceSG.picking)
+    await state.update_data(contact_id=42)
+
+    card_mock = MagicMock()
+    card_mock.contact.age = 45
+    card_fetcher = AsyncMock()
+    card_fetcher.fetch_card.return_value = card_mock
+    enter_picker = AsyncMock()
+    answer = CallbackAnswer(answered=False)
+
+    await handle_program_choice_pick(
+        cb,
+        ProgramChoice(action=ProgramChoiceAction.SURROGATE),
+        state,
+        card_fetcher=card_fetcher,
+        callback_answer=answer,
+        enter_analyses_picker=enter_picker,
+    )
+
+    assert answer.text is None
+    enter_picker.assert_awaited_once()
