@@ -7,7 +7,8 @@ from qa.features.qa_assistant.templates import QATemplates
 def test_enter_prompt_ru() -> None:
     text = QATemplates.enter_prompt()
     assert "Помощник" in text
-    assert "Задайте вопрос" in text
+    assert "Потенциальные анкеты" in text
+    assert "Напишите вопрос" in text
 
 
 def test_enter_prompt_uz() -> None:
@@ -15,7 +16,8 @@ def test_enter_prompt_uz() -> None:
     try:
         text = QATemplates.enter_prompt()
         assert "Yordamchi" in text
-        assert "Savol bering" in text
+        assert "Potensial anketalar" in text
+        assert "Savolingizni yozing" in text
     finally:
         _lang_var.reset(token)
 
