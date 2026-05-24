@@ -8,6 +8,7 @@ import pytest
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.storage.base import StorageKey
 from aiogram.fsm.storage.memory import MemoryStorage
+from aiogram.utils.callback_answer import CallbackAnswer
 
 from potential.features.potential_pipeline.callbacks import (
     ProgramChoice,
@@ -99,11 +100,16 @@ async def test_pick_writes_program_type_and_enters_picker(
     card_fetcher.fetch_card = AsyncMock(return_value=MagicMock())
     enter_picker = AsyncMock()
 
+    card_mock = MagicMock()
+    card_mock.contact.age = 25
+    card_fetcher.fetch_card.return_value = card_mock
+
     await handle_program_choice_pick(
         cb,
         ProgramChoice(action=action),
         state,
         card_fetcher=card_fetcher,
+        callback_answer=CallbackAnswer(answered=False),
         enter_analyses_picker=enter_picker,
     )
 
@@ -133,6 +139,7 @@ async def test_pick_idempotent_when_program_type_already_set() -> None:
         ProgramChoice(action=ProgramChoiceAction.SURROGATE),
         state,
         card_fetcher=card_fetcher,
+        callback_answer=CallbackAnswer(answered=False),
         enter_analyses_picker=enter_picker,
     )
 

@@ -723,6 +723,13 @@ class ProgramChoiceTemplates:
     def btn_back() -> str:
         return _t(ru="◀ Назад", uz="◀ Orqaga")
 
+    @staticmethod
+    def popup_donor_age_limit() -> str:
+        return _t(
+            ru="⚠️ Девушка старше 31, не может быть донором",
+            uz="⚠️ Qiz 31 yoshdan katta, donor bo'la olmaydi",
+        )
+
 
 # -----------------------------------------------------------------------------
 # Phase S15c2 — donor verdict handler templates

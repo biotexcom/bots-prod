@@ -82,9 +82,9 @@ _FF = "potential.features.potential_pipeline.handlers.track_b.dispatcher"
 @pytest.mark.parametrize(
     ("kind", "submitted_at", "target"),
     [
-        (TrackStateKind.EMPTY, None, "enter_picker"),
-        (TrackStateKind.CLOSED_SUCCESS, None, "enter_picker"),
-        (TrackStateKind.CLOSED_NEGATIVE, None, "enter_picker"),
+        (TrackStateKind.EMPTY, None, "enter_program_choice"),
+        (TrackStateKind.CLOSED_SUCCESS, None, "enter_program_choice"),
+        (TrackStateKind.CLOSED_NEGATIVE, None, "enter_program_choice"),
         (TrackStateKind.ANALYSIS_ACTIVE, None, "ff_waiting"),
         (TrackStateKind.ANALYSIS_ACTIVE, date(2026, 4, 18), "ff_result"),
         (TrackStateKind.TREATMENT_ACTIVE, None, "ff_treatment"),
@@ -142,7 +142,10 @@ async def test_dispatch_by_track_b_kind_and_submit_state(
             settings=_settings(),
         )
 
-        if target == "enter_picker":
+        if target == "enter_program_choice":
+            enter_program_choice.assert_awaited_once()
+            enter_picker.assert_not_awaited()
+        elif target == "enter_picker":
             enter_picker.assert_awaited_once()
             args = enter_picker.await_args
             assert args is not None
@@ -243,17 +246,11 @@ async def test_validation_popup_for_missing_field(missing_field: str) -> None:
 
 
 @pytest.mark.parametrize(
-    ("age", "expects_choice"),
-    [
-        (18, True),
-        (31, True),
-        (32, False),
-        (45, False),
-    ],
+    "age",
+    [18, 31, 32, 45],
 )
-async def test_age_branch_at_donor_boundary(
+async def test_age_branch_always_shows_program_choice(
     age: int,
-    expects_choice: bool,
 ) -> None:
     cb = _callback()
     state = await _fsm()
@@ -279,21 +276,13 @@ async def test_age_branch_at_donor_boundary(
         settings=_settings(),
     )
 
-    if expects_choice:
-        enter_program_choice.assert_awaited_once()
-        args = enter_program_choice.await_args
-        assert args is not None
-        assert args.args == (cb, state, 42)
-        enter_picker.assert_not_awaited()
-        setter.set_program_type.assert_not_awaited()
-    else:
-        enter_program_choice.assert_not_awaited()
-        enter_picker.assert_awaited_once()
-        setter.set_program_type.assert_awaited_once_with(
-            contact_id=42,
-            telegram_id=99,
-            program_type="surrogate",
-        )
+    enter_program_choice.assert_awaited_once()
+    args = enter_program_choice.await_args
+    assert args is not None
+    assert args.args == (cb, state, 42)
+    assert args.kwargs["contact_age"] == age
+    enter_picker.assert_not_awaited()
+    setter.set_program_type.assert_not_awaited()
 
 
 async def test_age_le_31_with_program_type_already_set_shows_choice() -> None:

@@ -44,7 +44,6 @@ from potential.services.protocols import CardFetcher, ProgramTypeSetter
 
 logger = structlog.get_logger(__name__)
 
-_DONOR_AGE_MAX_INCLUSIVE: int = 31
 _ENTRY_KINDS: frozenset[TrackBStageKind] = frozenset(
     {
         TrackBStageKind.EMPTY,
@@ -149,7 +148,7 @@ def create_analyses_menu_router() -> Router:
                     missing
                 )
                 return
-            if contact.age is not None and contact.age <= _DONOR_AGE_MAX_INCLUSIVE:
+            if contact.age is not None:
                 from potential.features.potential_pipeline.handlers.track_b.program_choice import (  # noqa: E501
                     enter_program_choice,
                 )
@@ -160,6 +159,7 @@ def create_analyses_menu_router() -> Router:
                     contact_id,
                     card_fetcher=card_fetcher,
                     program_type=contact.program_type,
+                    contact_age=contact.age,
                     settings=settings,
                 )
                 return

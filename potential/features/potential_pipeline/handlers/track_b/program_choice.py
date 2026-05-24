@@ -14,7 +14,7 @@ from __future__ import annotations
 from collections.abc import Awaitable, Callable
 
 import structlog
-from aiogram import Bot, F, Router
+from aiogram import Bot, F, Router, flags
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
 from aiogram.types import (
@@ -22,11 +22,12 @@ from aiogram.types import (
     InlineKeyboardButton,
     InlineKeyboardMarkup,
 )
+from aiogram.utils.callback_answer import CallbackAnswer
 from dishka import FromDishka
 from dishka.integrations.aiogram import inject
 
 from libs.config import Settings
-from libs.telegram.colored_button import styled_button
+from libs.telegram.colored_button import ButtonStyle, styled_button
 from libs.telegram.edit_message import edit_message as _edit_message_default
 from potential.features.potential_pipeline.callbacks import (
     ProgramChoice,
@@ -47,12 +48,15 @@ from potential.services.protocols import CardFetcher
 
 logger = structlog.get_logger(__name__)
 
+_DONOR_AGE_MAX_INCLUSIVE: int = 31
+
 
 class ProgramChoiceSG(StatesGroup):
     picking = State()
 
 
-def _build_keyboard(program_type: str | None = None) -> InlineKeyboardMarkup:
+def _build_keyboard(program_type: str | None = None, *, donor_blocked: bool = False) -> InlineKeyboardMarkup:
+    donor_style: ButtonStyle = "danger" if donor_blocked else "primary"
     row1 = [
         styled_button(
             ProgramChoiceTemplates.btn_surrogate(),
@@ -62,7 +66,7 @@ def _build_keyboard(program_type: str | None = None) -> InlineKeyboardMarkup:
         styled_button(
             ProgramChoiceTemplates.btn_surrogate_donor(),
             ProgramChoice(action=ProgramChoiceAction.SURROGATE_DONOR).pack(),
-            style="primary",
+            style=donor_style,
         ),
     ]
     row2: list[InlineKeyboardButton] = [
@@ -90,6 +94,7 @@ async def enter_program_choice(
     *,
     card_fetcher: CardFetcher,
     program_type: str | None = None,
+    contact_age: int | None = None,
     edit_message: Callable[..., Awaitable[None]] = _edit_message_default,
     settings: FromDishka[Settings],
 ) -> None:
@@ -102,6 +107,7 @@ async def enter_program_choice(
     )
     header = build_flow_screen_text(card=card)
     text = f"{header}\n\n{ProgramChoiceTemplates.screen_title()}"
+    donor_blocked = contact_age is not None and contact_age > _DONOR_AGE_MAX_INCLUSIVE
     await state.update_data(contact_id=contact_id)
     await state.set_state(ProgramChoiceSG.picking)
     await edit_message(
@@ -109,7 +115,7 @@ async def enter_program_choice(
         chat_id=callback.from_user.id,
         message_id=callback.message.message_id,
         text=text,
-        reply_markup=_build_keyboard(program_type),
+        reply_markup=_build_keyboard(program_type, donor_blocked=donor_blocked),
     )
     logger.info(
         "program_choice_entered",
@@ -154,6 +160,7 @@ async def handle_program_choice_pick(
     state: FSMContext,
     *,
     card_fetcher: CardFetcher,
+    callback_answer: CallbackAnswer,
     enter_analyses_picker: Callable[..., Awaitable[None]] = _default_enter_picker,
 ) -> None:
     assert callback.from_user is not None
@@ -166,6 +173,14 @@ async def handle_program_choice_pick(
             telegram_id=telegram_id,
         )
         return
+    if callback_data.action == ProgramChoiceAction.SURROGATE_DONOR:
+        card = await card_fetcher.fetch_card(
+            contact_id=int(contact_id),
+            telegram_id=telegram_id,
+        )
+        if card.contact.age is not None and card.contact.age > _DONOR_AGE_MAX_INCLUSIVE:
+            callback_answer.text = ProgramChoiceTemplates.popup_donor_age_limit()
+            return
     program_type = _ACTION_TO_PROGRAM[callback_data.action]
     await state.update_data(pending_program_type=program_type)
     card = await card_fetcher.fetch_card(
@@ -277,10 +292,12 @@ def create_program_choice_router() -> Router:
             ),
         ),
     )
+    @flags.callback_answer(pre=False)
     @inject
     async def on_pick(
         callback: CallbackQuery,
         callback_data: ProgramChoice,
+        callback_answer: CallbackAnswer,
         state: FSMContext,
         card_fetcher: FromDishka[CardFetcher],
     ) -> None:
@@ -289,6 +306,7 @@ def create_program_choice_router() -> Router:
             callback_data,
             state,
             card_fetcher=card_fetcher,
+            callback_answer=callback_answer,
         )
 
     @parent.callback_query(

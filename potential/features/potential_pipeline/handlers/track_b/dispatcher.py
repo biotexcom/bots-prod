@@ -51,7 +51,6 @@ EnterAnalysesPicker = Callable[..., Awaitable[None]]
 EnterProgramChoice = Callable[..., Awaitable[None]]
 
 
-_DONOR_AGE_MAX_INCLUSIVE: int = 31
 # Track-B states for which validation + program-choice gating applies.
 _PRE_PICKER_KINDS: frozenset[TrackStateKind] = frozenset(
     {
@@ -121,7 +120,7 @@ async def handle_analyses_entry(
             callback_answer.text = MainCardTemplates.popup_validation_required(missing)
             return
 
-        if contact.age is not None and contact.age <= _DONOR_AGE_MAX_INCLUSIVE:
+        if contact.age is not None:
             logger.info(
                 "track_b_dispatch_program_choice",
                 telegram_id=telegram_id,
@@ -134,6 +133,7 @@ async def handle_analyses_entry(
                 contact_id,
                 card_fetcher=card_fetcher,
                 program_type=contact.program_type,
+                contact_age=contact.age,
                 settings=settings,
             )
             return
