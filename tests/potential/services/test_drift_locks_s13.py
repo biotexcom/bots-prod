@@ -73,14 +73,6 @@ def test_no_legacy_kwargs_to_services_in_handlers(path: str) -> None:
     )
 
 
-def test_normalized_result_has_no_reason_aliases() -> None:
-    """DL-S13-3: NormalizedResult lost @deprecated reason_ru/uz properties."""
-    from potential.models.llm import NormalizedResult
-
-    assert not hasattr(NormalizedResult, "reason_ru")
-    assert not hasattr(NormalizedResult, "reason_uz")
-
-
 def test_save_context_has_no_reason_aliases() -> None:
     """DL-S13-4: SaveContext lost reason_ru/uz @property aliases.
 

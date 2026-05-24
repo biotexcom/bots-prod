@@ -17,27 +17,8 @@ from aiogram.fsm.strategy import FSMStrategy
 from fakeredis import FakeServer
 from fakeredis.aioredis import FakeRedis
 
-from potential.models.llm import NormalizedResult
-from potential.services.llm_normalizer import GeminiLLMNormalizer
-
-
 class FlowStates(StatesGroup):
     waiting_input = State()
-
-
-@pytest.fixture
-def llm() -> AsyncMock:
-    # spec=GeminiLLMNormalizer so isinstance(mock, LLMNormalizer) passes via
-    # @runtime_checkable Protocol structural check.
-    mock = AsyncMock(spec=GeminiLLMNormalizer)
-    canned = NormalizedResult(
-        full_ru="исправленный текст",
-        full_uz="tuzatilgan matn",
-        original_lang="ru",
-        normalized_by_llm=True,
-    )
-    mock.normalize_bilingual.return_value = canned
-    return mock
 
 
 @pytest.fixture

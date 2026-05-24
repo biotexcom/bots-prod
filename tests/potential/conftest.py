@@ -17,7 +17,6 @@ from potential.repositories.protocols import (
 )
 from potential.repositories.redis_potential_session import RedisPotentialSession
 from potential.services.analysis_service import AnalysisService
-from potential.services.llm_normalizer import GeminiLLMNormalizer
 from potential.services.period_service import PeriodService
 from potential.services.protocols import (
     AnalysesAppointmentSaver,
@@ -28,29 +27,12 @@ from potential.services.protocols import (
     CokeFinisher,
     CokeStarter,
     CokeStopper,
-    LLMNormalizer,
     PeriodCanceller,
     PeriodReschedule,
     PeriodWaitingSaver,
     TreatmentCanceller,
     TreatmentProlonger,
 )
-
-
-def _spec_llm_mock() -> AsyncMock:
-    from potential.models.llm import NormalizedResult
-
-    default = NormalizedResult(
-        full_ru="x",
-        full_uz="x",
-        original_lang="ru",
-        normalized_by_llm=False,
-        llm_failed=False,
-    )
-
-    mock = AsyncMock(spec=GeminiLLMNormalizer)
-    mock.normalize_bilingual.return_value = default
-    return mock
 
 
 def _spec_period_service_mock() -> AsyncMock:
@@ -71,7 +53,6 @@ class PotentialMockHolder:
     event_bulk_writer: AsyncMock = field(default_factory=AsyncMock)
     contact_potential: AsyncMock = field(default_factory=AsyncMock)
     potential_session: AsyncMock = field(default_factory=AsyncMock)
-    llm_normalizer: AsyncMock = field(default_factory=_spec_llm_mock)
     period_service: AsyncMock = field(default_factory=_spec_period_service_mock)
     analysis_service: AsyncMock = field(default_factory=_spec_analysis_service_mock)
 
@@ -106,10 +87,6 @@ class PotentialTestProvider(Provider):
     @provide(scope=Scope.APP)
     def session(self) -> RedisPotentialSession:
         return self._holder.potential_session
-
-    @provide(scope=Scope.APP)
-    def llm_normalizer(self) -> AnyOf[LLMNormalizer, GeminiLLMNormalizer]:
-        return self._holder.llm_normalizer
 
     @provide(scope=Scope.REQUEST)
     def period_service(

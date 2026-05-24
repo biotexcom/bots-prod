@@ -44,11 +44,8 @@ from libs.config import Settings, get_settings
 from libs.providers import get_libs_providers
 from main import create_dp
 from potential.features import auto_discover as auto_discover_potential
-from potential.models.llm import NormalizedResult
 from potential.providers import get_all_providers as get_potential_providers
 from qa.providers import get_all_providers as get_qa_providers
-from potential.services.llm_normalizer import GeminiLLMNormalizer
-from potential.services.protocols import LLMNormalizer
 from tests.conftest import create_test_contact_pg, create_test_manager_pg
 from tests.mock_server import MockTelegramBot
 
@@ -59,7 +56,7 @@ _OVERRIDDEN_PROVIDER_CLASSES = frozenset(
         "InfraProvider",  # Settings, Pool, Bot, Redis
         "StorageProvider",  # RedisStorage / BaseStorage
         "UnitalkProvider",  # httpx.AsyncClient, UnitalkService
-        "LLMNormalizerProvider",  # LLMNormalizer / GeminiLLMNormalizer
+        "LLMNormalizerProvider",
     }
 )
 
@@ -88,7 +85,6 @@ class _S8TestProvider(Provider):
         bot: Bot,
         redis: FakeRedis,
         settings: Settings,
-        llm_mock: AsyncMock,
         unitalk_mock: AsyncMock,
     ) -> None:
         super().__init__()
@@ -96,7 +92,6 @@ class _S8TestProvider(Provider):
         self._bot = bot
         self._redis = redis
         self._settings = settings
-        self._llm_mock = llm_mock
         self._unitalk_mock = unitalk_mock
 
     @provide(scope=Scope.APP)
@@ -139,23 +134,6 @@ class _S8TestProvider(Provider):
         # Stand-alone mock — bypasses the real UnitalkService entirely.
         return self._unitalk_mock
 
-    @provide(scope=Scope.APP)
-    def llm_normalizer(self) -> AnyOf[LLMNormalizer, GeminiLLMNormalizer]:
-        return self._llm_mock
-
-
-def _make_llm_mock() -> AsyncMock:
-    mock = AsyncMock(spec=GeminiLLMNormalizer)
-    canned = NormalizedResult(
-        full_ru="канонический ответ",
-        full_uz="kanonik javob",
-        original_lang="ru",
-        normalized_by_llm=True,
-    )
-    mock.normalize_bilingual.return_value = canned
-    return mock
-
-
 def _make_unitalk_mock() -> AsyncMock:
     mock = AsyncMock(spec=UnitalkService)
     mock.direct_call.return_value = None  # success no-op
@@ -180,7 +158,6 @@ async def e2e_bot(
     from fakeredis import FakeServer
 
     redis: FakeRedis = FakeRedis(server=FakeServer(), decode_responses=True)
-    llm_mock = _make_llm_mock()
     unitalk_mock = _make_unitalk_mock()
 
     async with MockTelegramBot(None, user_id=70_007) as mock_bot:  # type: ignore[arg-type]
@@ -190,7 +167,6 @@ async def e2e_bot(
             bot=mock_bot.bot,
             redis=redis,
             settings=settings,
-            llm_mock=llm_mock,
             unitalk_mock=unitalk_mock,
         )
         container = make_async_container(
@@ -217,7 +193,6 @@ async def e2e_bot(
             setup_dishka_aiogram(container=container, router=dp, auto_inject=True)
 
             # Stash mocks on the bot for scenarios to tweak per test:
-            mock_bot._llm_mock = llm_mock  # type: ignore[attr-defined]
             mock_bot._unitalk_mock = unitalk_mock  # type: ignore[attr-defined]
             mock_bot._redis = redis  # type: ignore[attr-defined]
 

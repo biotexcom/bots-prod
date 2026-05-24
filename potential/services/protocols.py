@@ -11,7 +11,6 @@ if TYPE_CHECKING:
     from potential.models.card_data import PotentialCardData
     from potential.models.enums import FilterCategory, SubFilterKind
     from potential.models.list_page import ListPageData
-    from potential.models.llm import NormalizedResult
 
 
 @runtime_checkable
@@ -52,21 +51,10 @@ class FilterCountsReader(Protocol):
     ) -> dict[FilterCategory, int]: ...
 
 
-@runtime_checkable
 class LLMNormalizer(Protocol):
-    """Bilingual phrase normalizer -- structural interface per architecture §14.4.
+    """Stub — removed in S50 (CLI normalization). Kept for import compat until flow migration."""
 
-    Implementations: `ClaudeSonnet46LLMNormalizer` (default). Alternative
-    concretes (`OpusNormalizer`, `HaikuNormalizer`) swap in via
-    `LLMNormalizerProvider` without touching consumers.
-    """
-
-    async def normalize_bilingual(
-        self,
-        text: str,
-        *,
-        source_lang: Literal["ru", "uz"],
-    ) -> NormalizedResult: ...
+    ...
 
 
 # ---- Phase S4 Track A service Protocols (one per use-case, ISP) ----

@@ -61,9 +61,6 @@ class Settings(BaseSettings):
     # switched to Anthropic in S12).
     gemini_api_key: str = ""
 
-    # Anthropic Claude (consumed by potential LLM normalizer post-S12)
-    anthropic_api_key: str = ""
-
     # Q&A assistant — Claude Code project path
     qa_project_path: str = ""
 
@@ -82,7 +79,6 @@ class Settings(BaseSettings):
             "redis_url": self.redis_url,
             "domain": self.domain,
             "telegram_webhook_secret": self.telegram_webhook_secret,
-            "anthropic_api_key": self.anthropic_api_key,
             "call.unitalk_api_token": self.call.unitalk_api_token,
             "call.unitalk_webhook_secret": self.call.unitalk_webhook_secret,
         }

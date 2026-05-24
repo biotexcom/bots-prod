@@ -20,7 +20,6 @@ writes can corrupt the flow — see PM-S3-1.
 
 from __future__ import annotations
 
-import contextlib
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from enum import StrEnum
@@ -28,11 +27,6 @@ from typing import Any, Literal
 
 import structlog
 from aiogram import Router
-from aiogram.exceptions import (
-    TelegramBadRequest,
-    TelegramForbiddenError,
-    TelegramNotFound,
-)
 from aiogram.filters import Filter
 from aiogram.filters.callback_data import CallbackData
 from aiogram.fsm.context import FSMContext
@@ -46,8 +40,6 @@ from aiogram.types import (
 from libs.i18n import _lang_var
 from libs.telegram.colored_button import styled_button
 from libs.telegram.edit_message import edit_message
-from potential.models.llm import NormalizedResult
-from potential.services.protocols import LLMNormalizer
 
 logger = structlog.get_logger(__name__)
 
@@ -143,120 +135,12 @@ class TextInputLLMConfig:
         return resolved
 
 
-async def normalize_text_input(
-    msg: Message,
-    state: FSMContext,
-    llm: LLMNormalizer,
-    *,
-    entity_id_key: str = "contact_id",
-) -> SaveContext:
-    """Public helper — consumer invokes from their `@router.message(SG.waiting_input)`
-    `@inject` handler. Does LLM normalization, populates FSM data, returns ctx.
-    """
-    assert msg.from_user is not None
-    assert msg.bot is not None
-
-    await msg.bot.send_chat_action(msg.chat.id, "typing")
-
-    try:
-        await msg.delete()
-    except (TelegramBadRequest, TelegramNotFound, TelegramForbiddenError) as e:
-        logger.debug(
-            "flow_input_delete_failed",
-            telegram_id=msg.from_user.id,
-            error=type(e).__name__,
-        )
-
-    from libs.templates.flows import FlowPrompts
-
-    _tg_errors = (TelegramBadRequest, TelegramNotFound, TelegramForbiddenError)
-    toast: Message | None = None
-    with contextlib.suppress(*_tg_errors):
-        toast = await msg.answer(FlowPrompts.llm_processing_toast())
-
-    lang = _lang_var.get()
-    text_raw = msg.text or ""
-
-    result: NormalizedResult = await llm.normalize_bilingual(
-        text_raw,
-        source_lang=lang,  # type: ignore[arg-type]
-    )
-
-    if toast:
-        with contextlib.suppress(*_tg_errors):
-            await toast.delete()
-
-    await state.update_data(
-        original_text=text_raw,
-        source_lang=lang,
-        full_ru=result.full_ru,
-        full_uz=result.full_uz,
-        normalized_by_llm=result.normalized_by_llm,
-        llm_failed=result.llm_failed,
-        error_category=result.error_category,
-    )
-
-    data = await state.get_data()
-    log_method = logger.warning if result.llm_failed else logger.info
-    # Review-pr F3 + F4 — when LLM degrades, the bilingual fields are both
-    # the raw trainee text (UZ user sees RU, vice-versa). Log at WARNING so
-    # the data-quality issue is visible in TelegramErrorHandler aggregates.
-    # Consumer SAVE proceeds (graceful degradation per architecture §3.12);
-    # render layer should treat `normalized_by_llm=False` as an untranslated
-    # fallback (S13 follow-up). PII-safe: only contact_id + length logged.
-    log_method(
-        "pipeline_flow_one_step_save",
-        contact_id=int(data[entity_id_key]),
-        telegram_id=msg.from_user.id,
-        normalized_by_llm=result.normalized_by_llm,
-        llm_failed=result.llm_failed,
-        text_length=len(text_raw),
-    )
-
-    return SaveContext(
-        telegram_id=msg.from_user.id,
-        entity_id=int(data[entity_id_key]),
-        thread_id=int(data["entry_thread_id"]),
-        entry_msg_id=int(data["entry_msg_id"]),
-        full_ru=result.full_ru,
-        full_uz=result.full_uz,
-        original_lang=lang,
-        normalized_by_llm=result.normalized_by_llm,
-        llm_failed=result.llm_failed,
-        error_category=result.error_category,
-    )
+async def normalize_text_input(*args: Any, **kwargs: Any) -> SaveContext:
+    raise RuntimeError("Removed in S50 — use CLI normalization via text_input_cli.py")
 
 
-async def build_save_context(
-    cb: CallbackQuery,
-    state: FSMContext,
-    entity_id_key: str = "contact_id",
-) -> SaveContext:
-    """Backward-compat helper — preconfirm flow's manual-confirm SAVE button
-    still uses this. Direct consumers use `normalize_text_input` instead.
-    """
-    assert cb.from_user is not None
-    data = await state.get_data()
-    full_ru = str(data.get("full_ru", ""))
-    full_uz = str(data.get("full_uz", ""))
-    raw_category = data.get("error_category")
-    error_category: Literal["transient", "system", "content"] | None
-    if raw_category in ("transient", "system", "content"):
-        error_category = raw_category
-    else:
-        error_category = None
-    return SaveContext(
-        telegram_id=cb.from_user.id,
-        entity_id=int(data[entity_id_key]),
-        thread_id=int(data["entry_thread_id"]),
-        entry_msg_id=int(data["entry_msg_id"]),
-        full_ru=full_ru,
-        full_uz=full_uz,
-        original_lang=str(data["source_lang"]),
-        normalized_by_llm=bool(data["normalized_by_llm"]),
-        llm_failed=bool(data.get("llm_failed", False)),
-        error_category=error_category,
-    )
+async def build_save_context(*args: Any, **kwargs: Any) -> SaveContext:
+    raise RuntimeError("Removed in S50 — use CLI normalization via text_input_cli.py")
 
 
 def _kb_cancel_only(cancel_label: str) -> InlineKeyboardMarkup:

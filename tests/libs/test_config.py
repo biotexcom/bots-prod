@@ -53,7 +53,6 @@ class TestSettings:
             REDIS_URL="redis://localhost",
             DOMAIN="x",
             TELEGRAM_WEBHOOK_SECRET="s",
-            ANTHROPIC_API_KEY="sk-ant-x",
             CALL__UNITALK_API_TOKEN="tok",
             CALL__UNITALK_WEBHOOK_SECRET="sec",
         )
@@ -150,20 +149,6 @@ class TestSettings:
         s = Settings(_env_file=None)  # type: ignore[call-arg]
         assert s.gemini_api_key == ""
 
-    def test_anthropic_api_key_default_empty(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        _env_vars(monkeypatch)
-        monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
-        s = Settings(_env_file=None)  # type: ignore[call-arg]
-        assert s.anthropic_api_key == ""
-
-    def test_anthropic_api_key_from_env(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        _env_vars(monkeypatch, ANTHROPIC_API_KEY="sk-ant-xxx")
-        s = Settings(_env_file=None)  # type: ignore[call-arg]
-        assert s.anthropic_api_key == "sk-ant-xxx"
-
-
 class TestProdConfigValidation:
     def test_prod_rejects_empty_redis_url(
         self, monkeypatch: pytest.MonkeyPatch
@@ -173,7 +158,6 @@ class TestProdConfigValidation:
             DEBUG="false",
             DOMAIN="x",
             TELEGRAM_WEBHOOK_SECRET="s",
-            ANTHROPIC_API_KEY="sk-ant-x",
             CALL__UNITALK_API_TOKEN="tok",
             CALL__UNITALK_WEBHOOK_SECRET="sec",
         )
@@ -190,7 +174,6 @@ class TestProdConfigValidation:
             REDIS_URL="redis://localhost",
             DOMAIN="x",
             TELEGRAM_WEBHOOK_SECRET="s",
-            ANTHROPIC_API_KEY="sk-ant-x",
         )
         monkeypatch.delenv("CALL__UNITALK_API_TOKEN", raising=False)
         with pytest.raises(ValidationError, match="unitalk_api_token"):
@@ -205,7 +188,6 @@ class TestProdConfigValidation:
             REDIS_URL="redis://localhost",
             DOMAIN="x",
             TELEGRAM_WEBHOOK_SECRET="s",
-            ANTHROPIC_API_KEY="sk-ant-x",
             CALL__UNITALK_API_TOKEN="tok",
         )
         monkeypatch.delenv("CALL__UNITALK_WEBHOOK_SECRET", raising=False)
@@ -225,7 +207,6 @@ class TestProdConfigValidation:
             REDIS_URL="redis://localhost",
             DOMAIN="bots.example.org",
             TELEGRAM_WEBHOOK_SECRET="tg-secret",
-            ANTHROPIC_API_KEY="sk-ant-x",
             CALL__UNITALK_API_TOKEN="tok",
             CALL__UNITALK_WEBHOOK_SECRET="sec",
         )
@@ -238,7 +219,6 @@ class TestProdConfigValidation:
             DEBUG="false",
             REDIS_URL="redis://localhost",
             TELEGRAM_WEBHOOK_SECRET="s",
-            ANTHROPIC_API_KEY="sk-ant-x",
             CALL__UNITALK_API_TOKEN="tok",
             CALL__UNITALK_WEBHOOK_SECRET="sec",
         )
@@ -256,24 +236,8 @@ class TestProdConfigValidation:
             CALL__UNITALK_API_TOKEN="tok",
             CALL__UNITALK_WEBHOOK_SECRET="sec",
             DOMAIN="bots.example.org",
-            ANTHROPIC_API_KEY="sk-ant-x",
         )
         monkeypatch.delenv("TELEGRAM_WEBHOOK_SECRET", raising=False)
         with pytest.raises(ValidationError, match="telegram_webhook_secret"):
             Settings(_env_file=None)  # type: ignore[call-arg]
 
-    def test_prod_rejects_empty_anthropic_api_key(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        _env_vars(
-            monkeypatch,
-            DEBUG="false",
-            REDIS_URL="redis://localhost",
-            DOMAIN="x",
-            TELEGRAM_WEBHOOK_SECRET="s",
-            CALL__UNITALK_API_TOKEN="tok",
-            CALL__UNITALK_WEBHOOK_SECRET="sec",
-        )
-        monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
-        with pytest.raises(ValidationError, match="anthropic_api_key"):
-            Settings(_env_file=None)  # type: ignore[call-arg]

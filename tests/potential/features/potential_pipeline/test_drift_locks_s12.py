@@ -12,7 +12,6 @@ from pathlib import Path
 import potential.features.potential_pipeline.handlers as handlers_pkg
 import potential.features.potential_pipeline.templates as templates_pkg
 from libs.flows.text_input_llm import FlowStepAction
-from potential.models.llm import NormalizedResult
 
 # ---------------------------------------------------------------------------
 # T28 — no `[✏️ Редактировать]` button anywhere
@@ -81,19 +80,6 @@ def test_flow_step_action_only_has_cancel() -> None:
     assert members == {"cancel"}, (
         f"Phase S12 dropped SAVE/EDIT from FlowStepAction; current: {members}"
     )
-
-
-# ---------------------------------------------------------------------------
-# T2 — NormalizedResult is Pydantic + has the 2 canonical fields
-# ---------------------------------------------------------------------------
-
-
-def test_normalized_result_has_2_canonical_fields() -> None:
-    """`full_ru/full_uz` are the canonical text fields (S47: short removed)."""
-    fields = NormalizedResult.model_fields.keys()
-    assert {"full_ru", "full_uz"}.issubset(fields)
-    assert "short_ru" not in fields
-    assert "reason_ru" not in fields
 
 
 # ---------------------------------------------------------------------------
