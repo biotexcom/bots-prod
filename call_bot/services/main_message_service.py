@@ -77,6 +77,14 @@ class MainMessageService:
             text=_anchor_text(),
             reply_markup=_tab_markup(active_tab),
         )
+        try:
+            await self._bot.pin_chat_message(
+                chat_id=telegram_id,
+                message_id=anchor.message_id,
+                disable_notification=True,
+            )
+        except (TelegramBadRequest, TelegramNotFound):
+            logger.debug("anchor_pin_failed", telegram_id=telegram_id)
         await self._session.save_anchor_msg_id(telegram_id, anchor.message_id)
         await self._session.track_cleanup_msg_id(telegram_id, anchor.message_id)
 
