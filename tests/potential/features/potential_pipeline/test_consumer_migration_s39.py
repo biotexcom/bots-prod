@@ -24,7 +24,7 @@ from potential.models.treatment_state import TreatmentState
 
 def _card(**kw):
     defaults = {
-        "contact": MagicMock(id=1),
+        "contact": MagicMock(id=1, age=25),
         "phones": [],
         "events": [],
         "period": PeriodState(),
