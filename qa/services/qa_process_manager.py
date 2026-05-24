@@ -205,7 +205,7 @@ class ClaudeProcessManager:
             try:
                 stderr_data = await asyncio.wait_for(proc.stderr.read(4096), timeout=2)
                 stderr_text = stderr_data.decode(errors="replace")
-            except (TimeoutError, Exception):
+            except (TimeoutError, OSError):
                 pass
         logger.warning(
             "qa_stdout_closed_no_result",
