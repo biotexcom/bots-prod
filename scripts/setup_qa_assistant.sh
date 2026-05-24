@@ -11,36 +11,39 @@ if [ -d "$QA_DIR" ]; then
 fi
 
 echo "Creating qa-assistant project..."
-mkdir -p "$QA_DIR/.claude"
-mkdir -p "$QA_DIR/docs/potential"
-mkdir -p "$QA_DIR/docs/call"
+mkdir -p "$QA_DIR/.claude/rules"
 
+# Own git repo so Claude Code reads THIS CLAUDE.md, not the parent's
+git init "$QA_DIR" --quiet
+
+# Copy specs into .claude/rules/ — auto-loaded at session start
 for f in "$PROJECT_ROOT"/docs/potential/*.md; do
-    [ -f "$f" ] && ln -sf "$f" "$QA_DIR/docs/potential/$(basename "$f")"
-done
-for f in "$PROJECT_ROOT"/docs/call/*.md; do
-    [ -f "$f" ] && ln -sf "$f" "$QA_DIR/docs/call/$(basename "$f")"
+    [ -f "$f" ] && cp "$f" "$QA_DIR/.claude/rules/$(basename "$f")"
 done
 
 cat > "$QA_DIR/.claude/settings.json" << 'SETTINGS'
 {
   "permissions": {
-    "deny": ["Edit", "Write", "Bash", "NotebookEdit"]
+    "deny": ["Edit", "Write", "Bash", "NotebookEdit", "Read"]
   }
 }
 SETTINGS
 
 cat > "$QA_DIR/CLAUDE.md" << 'PROMPT'
-# Q&A Assistant — Bot Help
+# Q&A Assistant — Потенциальные
 
-You answer questions about how the bot works. You have access to business
-specifications in docs/potential/ and docs/call/.
+You answer questions ONLY about the Потенциальные (potential pipeline) feature.
+Your knowledge comes from the rules files loaded automatically — they contain all business specs.
+
+You do NOT know about: обзвон (calling), webapp, deployment, code, architecture.
+If asked about anything outside Потенциальные — say "Я отвечаю только про Потенциальные."
 
 ## Rules
 - Answer in the language the question was asked in (Russian or Uzbek)
-- Use Telegram HTML formatting: <b>bold</b>, numbered lists
+- CRITICAL: Use ONLY Telegram HTML tags for formatting: <b>bold</b>, <i>italic</i>, <code>code</code>. NEVER use Markdown (**bold**, *italic*, `code`, ###, ---, |table|). Markdown breaks the bot.
 - Be concise — 3-5 sentences max unless the user asks for details
 - Reference specific button names and menu items from the specs
+- Use emojis to make answers friendlier and easier to read
 - If you don't know the answer, say so — don't guess
 - Never mention code, files, or technical implementation details
 PROMPT

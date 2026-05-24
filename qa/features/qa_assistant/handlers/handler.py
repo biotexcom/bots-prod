@@ -7,13 +7,14 @@ from typing import TYPE_CHECKING
 import structlog
 from aiogram import F, Router
 from aiogram.enums import ChatAction, ParseMode
-from aiogram.exceptions import TelegramBadRequest
+from aiogram.exceptions import TelegramBadRequest, TelegramRetryAfter
 from aiogram.filters import StateFilter
 from aiogram.types import Message
 from dishka.integrations.aiogram import FromDishka, inject
 
 from qa.features.qa_assistant.states import QASg
 from qa.features.qa_assistant.templates import QATemplates
+from qa.features.qa_assistant.waiting_phrases import get_random_phrase
 from qa.repositories.redis_qa_session import RedisQASession
 from qa.services.qa_process_manager import ClaudeProcessManager
 
@@ -22,12 +23,38 @@ if TYPE_CHECKING:
 
 logger = structlog.get_logger(__name__)
 
-_DRAFT_INTERVAL: float = 0.5
-_DRAFT_MIN_CHARS: int = 30
-_THINKING_TAIL: int = 300
+_DRAFT_INTERVAL: float = 0.25
+_DRAFT_MIN_CHARS: int = 10
 _MAX_MESSAGE_LEN: int = 4096
 
 router = Router(name="qa_handler")
+
+
+async def _typing_loop(bot: Bot, chat_id: int) -> None:
+    try:
+        while True:
+            await asyncio.sleep(2)
+            await bot.send_chat_action(chat_id=chat_id, action=ChatAction.TYPING)
+    except asyncio.CancelledError:
+        pass
+    except Exception:
+        pass
+
+
+async def _waiting_animation(bot: Bot, chat_id: int, draft_id: int) -> None:
+    dots = [".", "..", "..."]
+    while True:
+        phrase = get_random_phrase()
+        for dot in dots:
+            try:
+                await bot.send_message_draft(
+                    chat_id=chat_id,
+                    draft_id=draft_id,
+                    text=f"{phrase}{dot}",
+                )
+            except (TelegramBadRequest, TelegramRetryAfter):
+                pass
+            await asyncio.sleep(0.5)
 
 
 async def on_question_logic(
@@ -38,60 +65,69 @@ async def on_question_logic(
     process_manager: ClaudeProcessManager,
     qa_session: RedisQASession,
 ) -> None:
-    await bot.send_chat_action(chat_id=telegram_id, action=ChatAction.TYPING)
-
     draft_id = random.randint(1, 2**31 - 1)
     accumulated = ""
     last_draft_len = 0
     last_draft_time = 0.0
     error_text: str | None = None
+    draft_count = 0
+    animation_stopped = False
     loop = asyncio.get_event_loop()
 
-    async for event in process_manager.send(telegram_id, question):
-        if event.kind == "end":
-            accumulated = event.text or accumulated
-            break
+    waiting_task = asyncio.create_task(_waiting_animation(bot, telegram_id, draft_id))
 
-        if event.kind == "error":
-            error_text = event.text
-            break
+    try:
+        async for event in process_manager.send(telegram_id, question):
+            if event.kind == "end":
+                accumulated = event.text or accumulated
+                break
 
-        now = loop.time()
+            if event.kind == "error":
+                error_text = event.text
+                break
 
-        if event.kind == "thinking":
-            tail = event.text[-_THINKING_TAIL:]
-            draft_text = f"{QATemplates.thinking_prefix()}{tail}"
-        elif event.kind == "text":
-            draft_text = event.text
-            accumulated = event.text
-        elif event.kind == "retry":
-            draft_text = QATemplates.retry_message(event.text)
-        elif event.kind == "compacting":
-            draft_text = QATemplates.compacting_message()
-        else:
-            continue
+            if not animation_stopped and event.kind in ("text", "thinking"):
+                waiting_task.cancel()
+                animation_stopped = True
 
-        since_last = now - last_draft_time
-        chars_since = len(draft_text) - last_draft_len
-        if since_last < _DRAFT_INTERVAL or chars_since < _DRAFT_MIN_CHARS:
-            continue
+            now = loop.time()
 
-        try:
-            await bot.send_message_draft(
-                chat_id=telegram_id,
-                draft_id=draft_id,
-                text=draft_text,
-                parse_mode=ParseMode.HTML,
-            )
-        except TelegramBadRequest:
-            await bot.send_message_draft(
-                chat_id=telegram_id,
-                draft_id=draft_id,
-                text=draft_text,
-            )
+            if event.kind == "thinking":
+                draft_text = f"{QATemplates.thinking_prefix()}{event.text}"
+            elif event.kind == "text":
+                draft_text = event.text
+                accumulated = event.text
+            elif event.kind == "retry":
+                draft_text = QATemplates.retry_message(event.text)
+            elif event.kind == "compacting":
+                draft_text = QATemplates.compacting_message()
+            else:
+                continue
 
-        last_draft_time = now
-        last_draft_len = len(draft_text)
+            since_last = now - last_draft_time
+            chars_since = len(draft_text) - last_draft_len
+            if since_last < _DRAFT_INTERVAL and chars_since < _DRAFT_MIN_CHARS:
+                continue
+
+            draft_count += 1
+            try:
+                await bot.send_message_draft(
+                    chat_id=telegram_id,
+                    draft_id=draft_id,
+                    text=draft_text,
+                )
+            except TelegramBadRequest:
+                pass
+            except TelegramRetryAfter as e:
+                await asyncio.sleep(e.retry_after)
+
+            last_draft_time = now
+            last_draft_len = len(draft_text)
+    finally:
+        if not animation_stopped:
+            waiting_task.cancel()
+
+    logger.info("qa_stream_done", tid=telegram_id, draft_count=draft_count, answer_len=len(accumulated))
 
     if error_text is not None:
         if "timeout" in error_text:

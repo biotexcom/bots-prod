@@ -11,8 +11,22 @@ class QATemplates:
     @staticmethod
     def enter_prompt() -> str:
         return _t(
-            ru="❓ <b>Помощник</b>\n\nЗадайте вопрос — я отвечу.",
-            uz="❓ <b>Yordamchi</b>\n\nSavol bering — javob beraman.",
+            ru=(
+                "❓ <b>Помощник</b>\n\n"
+                "Спрашивайте о работе с Потенциальными:\n"
+                "• Что значит кнопка или статус?\n"
+                "• Как назначить лечение / анализы?\n"
+                "• Что делать если просрочено?\n\n"
+                "Напишите вопрос 👇"
+            ),
+            uz=(
+                "❓ <b>Yordamchi</b>\n\n"
+                "Potensial haqida savol bering:\n"
+                "• Tugma yoki holat nimani anglatadi?\n"
+                "• Davolanish / tahlillarni qanday belgilash?\n"
+                "• Muddati o'tgan bo'lsa nima qilish kerak?\n\n"
+                "Savolingizni yozing 👇"
+            ),
         )
 
     @staticmethod

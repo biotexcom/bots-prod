@@ -53,9 +53,21 @@ def parse_stream_line(line: str) -> StreamEvent | None:
                 return StreamEvent(kind="text_delta", text=delta.get("text", ""))
         return None
 
+    if event_type == "assistant":
+        message = data.get("message", {})
+        content = message.get("content", [])
+        for block in content:
+            block_type = block.get("type")
+            if block_type == "thinking":
+                return StreamEvent(kind="thinking", text=block.get("thinking", ""))
+            if block_type == "text":
+                return StreamEvent(kind="text", text=block.get("text", ""))
+        return None
+
     if event_type == "result":
         if data.get("is_error"):
-            return StreamEvent(kind="error", text=data.get("error", "Unknown error"))
+            error_text = data.get("error") or data.get("subtype", "Unknown error")
+            return StreamEvent(kind="error", text=error_text)
         return StreamEvent(kind="end", text=data.get("result", ""))
 
     return None
@@ -75,12 +87,15 @@ class ClaudeProcessManager:
             "-p",
             "--input-format", "stream-json",
             "--output-format", "stream-json",
+            "--include-partial-messages",
             "--verbose",
             "--model", "sonnet",
-            "--cwd", self._cwd,
+            "--max-turns", "1",
+            "--tools", "",
             stdin=asyncio.subprocess.PIPE,
             stdout=asyncio.subprocess.PIPE,
-            stderr=asyncio.subprocess.DEVNULL,
+            stderr=asyncio.subprocess.PIPE,
+            cwd=self._cwd,
         )
         self._processes[telegram_id] = proc
         logger.info("qa_process_started", tid=telegram_id, pid=proc.pid)
@@ -89,7 +104,11 @@ class ClaudeProcessManager:
         proc = self._processes.pop(telegram_id, None)
         if proc is None:
             return
-        proc.terminate()
+        try:
+            proc.terminate()
+        except ProcessLookupError:
+            logger.debug("qa_process_already_dead", tid=telegram_id)
+            return
         try:
             await asyncio.wait_for(proc.wait(), timeout=5)
         except TimeoutError:
@@ -107,6 +126,7 @@ class ClaudeProcessManager:
 
     async def send(self, telegram_id: int, question: str) -> AsyncIterator[StreamEvent]:
         if not self.is_alive(telegram_id):
+            logger.info("qa_send_starting_process", tid=telegram_id)
             await self.start(telegram_id)
 
         proc = self._processes[telegram_id]
@@ -116,6 +136,7 @@ class ClaudeProcessManager:
         msg = json.dumps({"type": "user", "message": {"role": "user", "content": question}})
         proc.stdin.write((msg + "\n").encode())
         await proc.stdin.drain()
+        logger.info("qa_question_sent_to_stdin", tid=telegram_id, question=question)
 
         thinking = ""
         answer = ""
@@ -126,6 +147,7 @@ class ClaudeProcessManager:
                     line = raw_line.decode().strip()
                     if not line:
                         continue
+                    logger.info("qa_raw_line", tid=telegram_id, line=line[:300])
                     raw = parse_stream_line(line)
                     if raw is None:
                         continue
@@ -135,10 +157,14 @@ class ClaudeProcessManager:
                     elif raw.kind == "text_delta":
                         answer += raw.text
                         yield StreamEvent(kind="text", text=answer)
+                    elif raw.kind in ("thinking", "text"):
+                        continue
                     elif raw.kind == "end":
+                        logger.info("qa_stream_end", tid=telegram_id, answer_len=len(raw.text or answer))
                         yield StreamEvent(kind="end", text=raw.text or answer)
                         return
                     elif raw.kind == "error":
+                        logger.warning("qa_stream_error", tid=telegram_id, error=raw.text)
                         yield StreamEvent(kind="error", text=raw.text)
                         return
                     else:
@@ -148,4 +174,12 @@ class ClaudeProcessManager:
             yield StreamEvent(kind="error", text="timeout")
             return
 
+        stderr_text = ""
+        if proc.stderr:
+            try:
+                stderr_data = await asyncio.wait_for(proc.stderr.read(4096), timeout=2)
+                stderr_text = stderr_data.decode(errors="replace")
+            except (TimeoutError, Exception):
+                pass
+        logger.warning("qa_stdout_closed_no_result", tid=telegram_id, answer_len=len(answer), stderr=stderr_text[:500])
         yield StreamEvent(kind="end", text=answer)
