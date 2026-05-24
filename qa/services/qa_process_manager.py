@@ -147,7 +147,7 @@ class ClaudeProcessManager:
                     line = raw_line.decode().strip()
                     if not line:
                         continue
-                    logger.info("qa_raw_line", tid=telegram_id, line=line[:300])
+                    logger.debug("qa_raw_line", tid=telegram_id, line=line[:300])
                     raw = parse_stream_line(line)
                     if raw is None:
                         continue

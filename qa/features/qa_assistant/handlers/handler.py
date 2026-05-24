@@ -156,7 +156,7 @@ async def on_question_logic(
         )
 
     await qa_session.add_msg_id(telegram_id, final_msg.message_id)
-    logger.info("qa_answer_sent", tid=telegram_id, length=len(final_text))
+    logger.info("qa_answer_sent", tid=telegram_id, question=question, answer=final_text)
 
 
 @router.message(StateFilter(QASg.waiting_question), F.text)
