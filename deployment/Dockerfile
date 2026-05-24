@@ -44,12 +44,18 @@ ENV PYTHONUNBUFFERED=1
 # English labels even when the trainee's UI language is ru/uz).
 RUN <<EOF
 apt-get update
-apt-get install -y --no-install-recommends libjpeg62-turbo libwebp7 procps locales
+apt-get install -y --no-install-recommends libjpeg62-turbo libwebp7 procps locales curl git
 sed -i 's/^# *\(ru_RU.UTF-8 UTF-8\)/\1/' /etc/locale.gen
 sed -i 's/^# *\(uz_UZ.UTF-8 UTF-8\)/\1/' /etc/locale.gen
 locale-gen
 rm -rf /var/lib/apt/lists/*
 EOF
+
+# Node.js 22 + Claude CLI (required by qa-assistant)
+RUN curl -fsSL https://deb.nodesource.com/setup_22.x | bash - && \
+    apt-get install -y --no-install-recommends nodejs && \
+    npm install -g @anthropic-ai/claude-code && \
+    rm -rf /var/lib/apt/lists/*
 
 # Non-root user
 RUN groupadd -g 1001 app && \
@@ -64,5 +70,6 @@ USER app
 
 # Smoke test — catch broken imports at build time
 RUN python -V && python -Ic "import call_bot"
+RUN bash scripts/setup_qa_assistant.sh
 
 CMD ["uvicorn", "main:create_app", "--factory", "--host", "0.0.0.0", "--port", "8080", "--loop", "uvloop", "--timeout-graceful-shutdown", "25"]
