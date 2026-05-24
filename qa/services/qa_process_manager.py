@@ -129,13 +129,21 @@ class ClaudeProcessManager:
         proc = self._processes.get(telegram_id)
         return proc is not None and proc.returncode is None
 
+    def _on_stop_done(self, task: asyncio.Task[None]) -> None:
+        self._pending_stops.discard(task)
+        if not task.cancelled() and task.exception() is not None:
+            logger.exception(
+                "qa_stop_background_error",
+                exc_info=task.exception(),
+            )
+
     def stop_background(self, telegram_id: int) -> None:
         task = asyncio.create_task(
             self.stop(telegram_id),
             name=f"qa-stop-{telegram_id}",
         )
         self._pending_stops.add(task)
-        task.add_done_callback(self._pending_stops.discard)
+        task.add_done_callback(self._on_stop_done)
 
     async def stop_all(self) -> None:
         tids = list(self._processes.keys())

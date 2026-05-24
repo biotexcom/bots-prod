@@ -1,6 +1,6 @@
 """Inline-tab anchor keyboard for the single-chat tab UX (Phase S5c).
 
-Replaces S5b's `ReplyKeyboardMarkup` with two coloured `InlineKeyboardButton`s
+Replaces S5b's `ReplyKeyboardMarkup` with three coloured `InlineKeyboardButton`s
 on a dedicated 'anchor' message above the main message. Tap on an inactive
 button → coordinator edits anchor + main; tap on the already-active button →
 toast popup via `tab_already_active_popup()`.
@@ -39,7 +39,7 @@ ALL_TAB_LABELS: Final[frozenset[str]] = OBZVON_LABELS | POTENTIAL_LABELS | QA_LA
 
 
 class TabSwitch(CallbackData, prefix="tab"):
-    """Inline-tab switch callback (S5c). Payload: tab:obzvon or tab:potential.
+    """Inline-tab switch callback (S5c). Payload: tab:obzvon, tab:potential, or tab:qa.
 
     Lives here (not in `call_bot/`) because the only producer is `build_tab_row`
     in this same module. Co-locating producer + payload preserves layering:
@@ -54,7 +54,7 @@ def build_tab_row(
     active_tab: ActiveTab,
     blocked_tab: ActiveTab | None = None,
 ) -> list[InlineKeyboardButton]:
-    """Two coloured buttons: [📞 Обзвон] [💎 Потенциальные].
+    """Three coloured buttons: [📞] [💎] [❓].
 
     Active tab → style="success" (green); inactive → style="primary" (blue).
     blocked_tab → style="danger" (red) — overrides active/inactive.

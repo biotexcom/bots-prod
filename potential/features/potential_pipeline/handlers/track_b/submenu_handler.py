@@ -15,6 +15,7 @@ from dishka import FromDishka
 from dishka.integrations.aiogram import inject
 
 from libs.config import Settings
+from potential.common.constants import DONOR_AGE_MAX_INCLUSIVE
 from potential.features.potential_pipeline.callbacks import (
     AnalysesMenuAction,
     AnalysesMenuSub,
@@ -388,12 +389,18 @@ def create_analyses_menu_router() -> Router:
         )
         if card is None:
             return
-        if card.contact.age is not None and card.contact.age > 31:
+        if card.contact.age is not None and card.contact.age > DONOR_AGE_MAX_INCLUSIVE:
             from potential.features.potential_pipeline.templates.analysis_templates import (  # noqa: E501
                 ProgramChoiceTemplates,
             )
 
             callback_answer.text = ProgramChoiceTemplates.popup_donor_age_limit()
+            logger.info(
+                "doctor_2nd_donor_age_blocked",
+                telegram_id=telegram_id,
+                contact_id=contact_id,
+                age=card.contact.age,
+            )
             return
         track_b = card.track_b
         msg_id = cb.message.message_id

@@ -1,10 +1,9 @@
 """Program-choice screen — SURROGATE / SURROGATE_DONOR / OTHER / BACK.
 
-Shown between [🧪 Анализы] tap and the analyses date picker when the contact
-is ≤ 31 years old. Always displayed regardless of current program_type.
-When program_type is already set, an OTHER button appears allowing the
-trainee to skip re-selection and proceed directly to the analyses picker.
-BACK re-renders the main card.
+Shown between [🧪 Анализы] tap and the analyses date picker for all contacts
+with a known age. For contacts over 31, the donor button is styled 'danger'
+and blocked by a popup. When program_type is already set, an OTHER button
+appears allowing the trainee to skip re-selection. BACK re-renders the main card.
 
 Source-of-truth for `contact_id`: FSM data (set on entry).
 """
@@ -29,6 +28,7 @@ from dishka.integrations.aiogram import inject
 from libs.config import Settings
 from libs.telegram.colored_button import ButtonStyle, styled_button
 from libs.telegram.edit_message import edit_message as _edit_message_default
+from potential.common.constants import DONOR_AGE_MAX_INCLUSIVE
 from potential.features.potential_pipeline.callbacks import (
     ProgramChoice,
     ProgramChoiceAction,
@@ -47,8 +47,6 @@ from potential.models.enums import ProgramType, TrackBStageKind
 from potential.services.protocols import CardFetcher
 
 logger = structlog.get_logger(__name__)
-
-_DONOR_AGE_MAX_INCLUSIVE: int = 31
 
 
 class ProgramChoiceSG(StatesGroup):
@@ -109,7 +107,7 @@ async def enter_program_choice(
     )
     header = build_flow_screen_text(card=card)
     text = f"{header}\n\n{ProgramChoiceTemplates.screen_title()}"
-    donor_blocked = contact_age is not None and contact_age > _DONOR_AGE_MAX_INCLUSIVE
+    donor_blocked = contact_age is not None and contact_age > DONOR_AGE_MAX_INCLUSIVE
     await state.update_data(contact_id=contact_id)
     await state.set_state(ProgramChoiceSG.picking)
     await edit_message(
@@ -175,20 +173,25 @@ async def handle_program_choice_pick(
             telegram_id=telegram_id,
         )
         return
-    if callback_data.action == ProgramChoiceAction.SURROGATE_DONOR:
-        card = await card_fetcher.fetch_card(
-            contact_id=int(contact_id),
-            telegram_id=telegram_id,
-        )
-        if card.contact.age is not None and card.contact.age > _DONOR_AGE_MAX_INCLUSIVE:
-            callback_answer.text = ProgramChoiceTemplates.popup_donor_age_limit()
-            return
-    program_type = _ACTION_TO_PROGRAM[callback_data.action]
-    await state.update_data(pending_program_type=program_type)
     card = await card_fetcher.fetch_card(
         contact_id=int(contact_id),
         telegram_id=telegram_id,
     )
+    if (
+        callback_data.action == ProgramChoiceAction.SURROGATE_DONOR
+        and card.contact.age is not None
+        and card.contact.age > DONOR_AGE_MAX_INCLUSIVE
+    ):
+        callback_answer.text = ProgramChoiceTemplates.popup_donor_age_limit()
+        logger.info(
+            "program_choice_donor_age_blocked",
+            telegram_id=telegram_id,
+            contact_id=contact_id,
+            age=card.contact.age,
+        )
+        return
+    program_type = _ACTION_TO_PROGRAM[callback_data.action]
+    await state.update_data(pending_program_type=program_type)
     logger.info(
         "program_choice_picked",
         telegram_id=telegram_id,

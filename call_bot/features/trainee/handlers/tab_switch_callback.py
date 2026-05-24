@@ -1,12 +1,13 @@
 """Inline-tab switch callback handler (Phase S5c).
 
-Fires for both [📞 Обзвон] and [💎 Потенциальные] taps; the target tab is
+Fires for all tab taps ([📞], [💎], [❓]); the target tab is
 encoded in TabSwitch.to. Handler is thin: parse → coordinator → toast.
 """
 
 from __future__ import annotations
 
 import asyncio
+from itertools import batched
 
 import structlog
 from aiogram import Bot, Router, flags
@@ -24,16 +25,27 @@ logger = structlog.get_logger(__name__)
 
 _pending_qa_deletes: set[asyncio.Task[None]] = set()
 
+# Bot API deleteMessages cap (same as start.py::_CLEANUP_CHUNK).
+_DELETE_CHUNK = 100
+
 
 async def _delete_qa_messages(bot: Bot, telegram_id: int, msg_ids: list[int]) -> None:
-    for i in range(0, len(msg_ids), 100):
-        batch = msg_ids[i : i + 100]
+    for chunk in batched(msg_ids, _DELETE_CHUNK, strict=False):
         try:
-            await bot.delete_messages(chat_id=telegram_id, message_ids=batch)
+            await bot.delete_messages(chat_id=telegram_id, message_ids=list(chunk))
         except (TelegramBadRequest, TelegramNotFound):
             logger.debug(
-                "qa_cleanup_delete_failed", tid=telegram_id, batch_size=len(batch)
+                "qa_cleanup_delete_failed", tid=telegram_id, batch_size=len(chunk)
             )
+
+
+def _on_delete_done(task: asyncio.Task[None]) -> None:
+    _pending_qa_deletes.discard(task)
+    if not task.cancelled() and task.exception() is not None:
+        logger.exception(
+            "qa_delete_fire_and_forget_error",
+            exc_info=task.exception(),
+        )
 
 
 def _fire_and_forget_qa_delete(bot: Bot, telegram_id: int, msg_ids: list[int]) -> None:
@@ -42,7 +54,7 @@ def _fire_and_forget_qa_delete(bot: Bot, telegram_id: int, msg_ids: list[int]) -
         name=f"qa-delete-{telegram_id}",
     )
     _pending_qa_deletes.add(task)
-    task.add_done_callback(_pending_qa_deletes.discard)
+    task.add_done_callback(_on_delete_done)
 
 
 async def handle_tab_switch(

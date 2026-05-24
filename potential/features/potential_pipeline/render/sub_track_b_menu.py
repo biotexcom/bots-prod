@@ -12,6 +12,7 @@ from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
 from libs.common.time import business_today
 from libs.telegram.colored_button import ButtonStyle, styled_button
 from libs.telegram.edit_message import edit_message
+from potential.common.constants import DONOR_AGE_MAX_INCLUSIVE
 from potential.features.potential_pipeline.callbacks import (
     AnalysesMenuAction,
     AnalysesMenuSub,
@@ -46,7 +47,7 @@ def _stage_btn_style(kind: TrackBStageKind) -> ButtonStyle:
 def _doctor_2nd_btn_style(
     kind: TrackBStageKind, contact_age: int | None
 ) -> ButtonStyle:
-    if contact_age is not None and contact_age > 31:
+    if contact_age is not None and contact_age > DONOR_AGE_MAX_INCLUSIVE:
         return "danger"
     return _stage_btn_style(kind)
 
