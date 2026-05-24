@@ -24,10 +24,10 @@ if TYPE_CHECKING:
 
 type ActiveTab = Literal["obzvon", "potential", "qa"]
 
-_OBZVON_RU: Final[str] = "📞 Обзвон"
-_OBZVON_UZ: Final[str] = "📞 Qo'ng'iroqlar"
-_POTENTIAL_RU: Final[str] = "💎 Потенциальные"
-_POTENTIAL_UZ: Final[str] = "💎 Potensial"
+_OBZVON_RU: Final[str] = "📞"
+_OBZVON_UZ: Final[str] = "📞"
+_POTENTIAL_RU: Final[str] = "💎"
+_POTENTIAL_UZ: Final[str] = "💎"
 
 _QA_RU: Final[str] = "❓"
 _QA_UZ: Final[str] = "❓"

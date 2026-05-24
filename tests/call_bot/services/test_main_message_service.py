@@ -15,8 +15,8 @@ from aiogram.types import InlineKeyboardMarkup
 
 from call_bot.repositories.redis_session import RedisTraineeSession
 from call_bot.services.main_message_service import (
-    _ANCHOR_TEXT,
     MainMessageService,
+    _anchor_text,
 )
 
 
@@ -65,7 +65,7 @@ async def test_install_main_sends_anchor_then_main(
     assert bot_mock.send_message.await_count == 2
     # anchor first, with the anchor text
     first_call = bot_mock.send_message.await_args_list[0]
-    assert first_call.kwargs["text"] == _ANCHOR_TEXT
+    assert first_call.kwargs["text"] == _anchor_text()
     # main second, with content text
     second_call = bot_mock.send_message.await_args_list[1]
     assert second_call.kwargs["text"] == "HELLO"

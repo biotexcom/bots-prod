@@ -82,15 +82,15 @@ def test_build_tab_row_callback_data_round_trip() -> None:
 
 def test_build_tab_row_labels_match_constants_ru() -> None:
     row = build_tab_row(active_tab="obzvon")
-    assert row[0].text == "📞 Обзвон"
-    assert row[1].text == "💎 Потенциальные"
+    assert row[0].text == "📞"
+    assert row[1].text == "💎"
 
 
 def test_build_tab_row_labels_match_constants_uz() -> None:
     _lang_var.set("uz")
     row = build_tab_row(active_tab="obzvon")
-    assert row[0].text == "📞 Qo'ng'iroqlar"
-    assert row[1].text == "💎 Potensial"
+    assert row[0].text == "📞"
+    assert row[1].text == "💎"
 
 
 def test_build_tab_row_labels_in_label_sets() -> None:
@@ -142,8 +142,8 @@ def test_label_sets_are_frozen() -> None:
 
 
 def test_label_sets_cover_both_languages() -> None:
-    assert frozenset({"📞 Обзвон", "📞 Qo'ng'iroqlar"}) == OBZVON_LABELS
-    assert frozenset({"💎 Потенциальные", "💎 Potensial"}) == POTENTIAL_LABELS
+    assert frozenset({"📞"}) == OBZVON_LABELS
+    assert frozenset({"💎"}) == POTENTIAL_LABELS
     assert frozenset({"❓"}) == QA_LABELS
     assert ALL_TAB_LABELS == OBZVON_LABELS | POTENTIAL_LABELS | QA_LABELS
 

@@ -26,13 +26,19 @@ from aiogram.exceptions import (
 from aiogram.types import InlineKeyboardMarkup
 
 from call_bot.repositories.redis_session import RedisTraineeSession
+from libs.i18n import _t
 from libs.telegram.edit_message import edit_message
 from libs.templates.main_keyboard import ActiveTab, build_tab_row
 
 logger = structlog.get_logger(__name__)
 
-# Hamburger marker — Telegram requires non-empty text on sendMessage.
-_ANCHOR_TEXT: Final[str] = "☰"
+
+def _anchor_text() -> str:
+    return _t(
+        ru="☰\n📞 Обзвон\n💎 Потенциальные анкеты\n❓ Помощник",
+        uz="☰\n📞 Qo'ng'iroqlar\n💎 Potensial anketalar\n❓ Yordamchi",
+    )
+
 
 # Substring used by Telegram for "edit produced no change" — routine no-op.
 _NOT_MODIFIED: Final[str] = "message is not modified"
@@ -68,7 +74,7 @@ class MainMessageService:
         """
         anchor = await self._bot.send_message(
             chat_id=telegram_id,
-            text=_ANCHOR_TEXT,
+            text=_anchor_text(),
             reply_markup=_tab_markup(active_tab),
         )
         await self._session.save_anchor_msg_id(telegram_id, anchor.message_id)
