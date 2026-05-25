@@ -27,3 +27,10 @@ class ContentFilterTemplates:
             ru="✍️ Отправь текстом, пожалуйста",
             uz="✍️ Iltimos, matn yuboring",
         )
+
+    @staticmethod
+    def translation_in_progress() -> str:
+        return _t(
+            ru="⏳ Подождите, идёт обработка",
+            uz="⏳ Kuting, qayta ishlanmoqda",
+        )

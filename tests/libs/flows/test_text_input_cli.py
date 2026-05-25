@@ -31,6 +31,9 @@ class TestIsConfirmation:
             "Yes",
             "YES",
             "  да  ",
+            "да подходит",
+            "ок да",
+            "yes ok",
         ],
     )
     def test_positive(self, text: str) -> None:
@@ -48,6 +51,8 @@ class TestIsConfirmation:
             "",
             "дай",
             "подтверждение",
+            "да переделай",
+            "ок но убери",
         ],
     )
     def test_negative(self, text: str) -> None:
@@ -96,7 +101,8 @@ class TestIsConfirmationProperty:
     @given(text=st.text(min_size=1, max_size=100))
     @settings(max_examples=100)
     def test_non_confirm_word_never_confirms(self, text: str) -> None:
-        if text.strip().lower() not in _CONFIRM_WORDS:
+        words = text.strip().lower().split()
+        if not words or not all(w in _CONFIRM_WORDS for w in words):
             assert is_confirmation(text) is False
 
 

@@ -259,6 +259,17 @@ def _register_text_states(content_mw: ContentFilterMiddleware) -> None:
     content_mw.register(_state_key(VerdictRejectedSG.waiting_date), calendar_rule)
     content_mw.register(_state_key(AnalysesSubmitSG.waiting_date), calendar_rule)
 
+    from libs.flows.text_input_cli import NormalizerLockSG
+
+    translation_rule = ContentRule(
+        allowed=frozenset(),
+        error_msg=ContentFilterTemplates.translation_in_progress(),
+    )
+    content_mw.register(
+        _state_key(NormalizerLockSG.waiting_translation),
+        translation_rule,
+    )
+
 
 def register_all(
     parent: Router, content_mw: ContentFilterMiddleware | None = None

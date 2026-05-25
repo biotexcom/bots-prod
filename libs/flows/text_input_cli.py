@@ -15,12 +15,17 @@ import structlog
 from aiogram import Bot
 from aiogram.exceptions import TelegramBadRequest, TelegramRetryAfter
 from aiogram.fsm.context import FSMContext
+from aiogram.fsm.state import State, StatesGroup
 from aiogram.types import Message
 
 from libs.services.claude_process_manager import ClaudeProcessManager
 from libs.templates.waiting_phrases import get_random_phrase
 
 logger = structlog.get_logger(__name__)
+
+class NormalizerLockSG(StatesGroup):
+    waiting_translation = State()
+
 
 _CONFIRM_WORDS: frozenset[str] = frozenset(
     {"да", "подтверждаю", "подходит", "ок", "ok", "ha", "yes"}
@@ -31,7 +36,8 @@ _DRAFT_MIN_CHARS: int = 10
 
 
 def is_confirmation(text: str) -> bool:
-    return text.strip().lower() in _CONFIRM_WORDS
+    words = text.strip().lower().split()
+    return bool(words) and all(w in _CONFIRM_WORDS for w in words)
 
 
 @dataclass(frozen=True, slots=True)
@@ -217,6 +223,7 @@ async def handle_llm_review(
     cli_msg_ids.append(msg.message_id)
 
     if is_confirmation(text):
+        await state.set_state(NormalizerLockSG.waiting_translation)
         last_text = str(data.get("last_normalized_text", ""))
         final_ru = _strip_confirmation_prompt(last_text)
 
