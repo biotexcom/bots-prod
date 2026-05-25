@@ -297,7 +297,7 @@ class TestBuildBatchKeyboard:
         assert len(kb.inline_keyboard) == 3  # 5 + 5 + 1
 
     def test_add_contact_button_with_webapp_url(self) -> None:
-        """Batch keyboard includes WebAppInfo button when webapp_url set."""
+        """Batch keyboard includes add_contact callback button when webapp_url set."""
         kb = build_batch_keyboard(
             [1, 2],
             {},
@@ -305,9 +305,8 @@ class TestBuildBatchKeyboard:
             webapp_url="https://example.com/webapp",
         )
         buttons = [btn for row in kb.inline_keyboard for btn in row]
-        add_btn = [b for b in buttons if b.web_app is not None]
+        add_btn = [b for b in buttons if b.callback_data and "add_contact" in b.callback_data]
         assert len(add_btn) == 1
-        assert add_btn[0].web_app.url == "https://example.com/webapp"
 
     def test_no_add_button_without_webapp_url(self) -> None:
         """No add-contact button when webapp_url is empty."""
