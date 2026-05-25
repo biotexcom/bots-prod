@@ -99,7 +99,7 @@ class ClaudeProcessManager:
             "--model",
             "sonnet",
             "--max-turns",
-            "1",
+            "3",
             "--tools",
             "",
             stdin=asyncio.subprocess.PIPE,
