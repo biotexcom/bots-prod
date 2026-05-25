@@ -198,8 +198,8 @@ if TYPE_CHECKING:
     from libs.middleware import ContentFilterMiddleware
 
 
-# 21 text-input StatesGroups — each contributes waiting_input +
-# waiting_llm_review registrations. Total: 42.
+# 21 text-input SGs (waiting_input + waiting_llm_review each).
+# Also: SearchSG, 12 calendar pickers, NormalizerLockSG.
 _TEXT_INPUT_GROUPS: tuple[type[StatesGroup], ...] = (
     PeriodCancelSG,
     PeriodRescheduleSG,

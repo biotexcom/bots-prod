@@ -145,15 +145,17 @@ def create_add_contact_router() -> Router:
         tid = callback.from_user.id
         await state.clear()
         batch = await session.get_batch(tid)
-        if batch is not None:
-            states = await call_state.get_batch_states(tid, batch)
-            fire_and_forget_batch_render(
-                callback.bot,
-                tid,
-                batch,
-                states,
-                callback.message.message_id,
-                webapp_url=settings.call.webapp_url,
-            )
+        if batch is None:
+            logger.warning("cancel_add_no_batch", tid=tid)
+            return
+        states = await call_state.get_batch_states(tid, batch)
+        fire_and_forget_batch_render(
+            callback.bot,
+            tid,
+            batch,
+            states,
+            callback.message.message_id,
+            webapp_url=settings.call.webapp_url,
+        )
 
     return router

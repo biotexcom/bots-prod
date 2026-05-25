@@ -128,11 +128,22 @@ def create_transfer_router() -> Router:
             )
             return
 
-        manager_name = await reassigner.reassign(
-            contact_id=contact_id,
-            from_manager_id=tid,
-            to_manager_id=callback_data.manager_id,
-        )
+        try:
+            manager_name = await reassigner.reassign(
+                contact_id=contact_id,
+                from_manager_id=tid,
+                to_manager_id=callback_data.manager_id,
+            )
+        except Exception:
+            logger.exception(
+                "transfer_failed",
+                contact_id=contact_id,
+                to_manager_id=callback_data.manager_id,
+            )
+            await callback.answer(
+                TransferTemplates.no_managers(), show_alert=True,
+            )
+            return
 
         page = ui["page"] or 1
         filter_key = ui["filter"]
