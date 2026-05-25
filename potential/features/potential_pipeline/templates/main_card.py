@@ -71,6 +71,10 @@ class MainCardTemplates:
         return _t(ru="◀ К списку", uz="◀ Ro'yxatga qaytish")
 
     @staticmethod
+    def btn_transfer() -> str:
+        return _t(ru="🔄 Передать", uz="🔄 Topshirish")
+
+    @staticmethod
     def btn_coke() -> str:
         return _t(ru="💊 Коки", uz="💊 Koklar")
 

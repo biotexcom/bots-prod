@@ -42,6 +42,7 @@ __all__ = [
     "TrackCSubAction",
     "TrackDSub",
     "TrackDSubAction",
+    "TransferCb",
 ]
 
 
@@ -140,11 +141,16 @@ class CardAction(StrEnum):
     DIF = "dif"
     RETURN_TO_QUEUE = "return_to_queue"
     ARCHIVE = "archive"
+    TRANSFER = "transfer"
     BACK_TO_LIST = "back_to_list"
 
 
 class PotCard(CallbackData, prefix="c"):
     action: CardAction
+
+
+class TransferCb(CallbackData, prefix="xfr"):
+    manager_id: int
 
 
 class FlowStep(StrEnum):

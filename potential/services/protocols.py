@@ -630,3 +630,14 @@ class FlightRescheduler(Protocol):
         full_ru: str = "",
         full_uz: str = "",
     ) -> int: ...
+
+
+@runtime_checkable
+class ContactReassigner(Protocol):
+    async def reassign(
+        self,
+        *,
+        contact_id: int,
+        from_manager_id: int,
+        to_manager_id: int,
+    ) -> str: ...
