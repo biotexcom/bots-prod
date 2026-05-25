@@ -81,7 +81,7 @@ class MainMessageService:
             await self._bot.pin_chat_message(
                 chat_id=telegram_id,
                 message_id=anchor.message_id,
-                disable_notification=True,
+                disable_notification=False,
             )
         except (TelegramBadRequest, TelegramNotFound):
             logger.debug("anchor_pin_failed", telegram_id=telegram_id)
