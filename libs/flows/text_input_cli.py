@@ -5,13 +5,15 @@ Manager writes → Claude normalizes + streams → manager confirms/corrects →
 
 from __future__ import annotations
 
+import asyncio
 import contextlib
+import random
 import time
 from dataclasses import dataclass
 
 import structlog
 from aiogram import Bot
-from aiogram.exceptions import TelegramBadRequest, TelegramNotFound
+from aiogram.exceptions import TelegramBadRequest, TelegramRetryAfter
 from aiogram.fsm.context import FSMContext
 from aiogram.types import Message
 
@@ -24,7 +26,8 @@ _CONFIRM_WORDS: frozenset[str] = frozenset(
     {"да", "подтверждаю", "подходит", "ок", "ok", "ha", "yes"}
 )
 
-_TG_ERRORS = (TelegramBadRequest, TelegramNotFound)
+_DRAFT_INTERVAL: float = 0.25
+_DRAFT_MIN_CHARS: int = 10
 
 
 def is_confirmation(text: str) -> bool:
@@ -41,6 +44,79 @@ class CliSaveContext:
     cli_msg_ids: list[int]
     correction_count: int
     duration_sec: float
+
+
+async def _waiting_animation(bot: Bot, chat_id: int, draft_id: int) -> None:
+    dots = [".", "..", "..."]
+    while True:
+        phrase = get_random_phrase()
+        for dot in dots:
+            with contextlib.suppress(TelegramBadRequest, TelegramRetryAfter):
+                await bot.send_message_draft(
+                    chat_id=chat_id,
+                    draft_id=draft_id,
+                    text=f"{phrase}{dot}",
+                )
+            await asyncio.sleep(0.5)
+
+
+async def _stream_to_draft(
+    bot: Bot,
+    tid: int,
+    draft_id: int,
+    process_manager: ClaudeProcessManager,
+    prompt: str,
+    waiting_task: asyncio.Task[None],
+) -> tuple[str, str | None]:
+    """Stream Claude response via send_message_draft. Returns (final_text, error)."""
+    accumulated = ""
+    last_draft_len = 0
+    last_draft_time = 0.0
+    animation_stopped = False
+    loop = asyncio.get_event_loop()
+    error_text: str | None = None
+
+    async for event in process_manager.send(tid, prompt):
+        if event.kind == "end":
+            accumulated = event.text or accumulated
+            break
+
+        if event.kind == "error":
+            error_text = event.text
+            break
+
+        if not animation_stopped and event.kind == "text":
+            waiting_task.cancel()
+            animation_stopped = True
+
+        if event.kind != "text":
+            continue
+
+        accumulated = event.text
+        now = loop.time()
+        since_last = now - last_draft_time
+        chars_since = len(accumulated) - last_draft_len
+        if since_last < _DRAFT_INTERVAL and chars_since < _DRAFT_MIN_CHARS:
+            continue
+
+        try:
+            await bot.send_message_draft(
+                chat_id=tid,
+                draft_id=draft_id,
+                text=accumulated,
+            )
+        except TelegramBadRequest:
+            pass
+        except TelegramRetryAfter as e:
+            await asyncio.sleep(e.retry_after)
+
+        last_draft_time = now
+        last_draft_len = len(accumulated)
+
+    if not animation_stopped:
+        waiting_task.cancel()
+
+    return accumulated, error_text
 
 
 async def start_cli_normalization(
@@ -68,8 +144,10 @@ async def start_cli_normalization(
 
     cli_msg_ids: list[int] = [msg.message_id]
 
-    draft_msg = await bot.send_message(tid, f"✍️ {get_random_phrase()}")
-    cli_msg_ids.append(draft_msg.message_id)
+    draft_id = random.randint(1, 2**31 - 1)
+    waiting_task = asyncio.create_task(
+        _waiting_animation(bot, tid, draft_id),
+    )
 
     if existing_text:
         prompt = (
@@ -78,42 +156,25 @@ async def start_cli_normalization(
             f"НОВЫЙ ВВОД: {raw_text}"
         )
     else:
-        prompt = raw_text
+        prompt = f"КОНТЕКСТ: {event_context}\nВВОД: {raw_text}"
 
-    final_text = ""
+    final_text, error_text = await _stream_to_draft(
+        bot, tid, draft_id, process_manager, prompt, waiting_task,
+    )
 
-    async for event in process_manager.send(tid, prompt):
-        if event.kind == "text":
-            final_text = event.text
-            with contextlib.suppress(*_TG_ERRORS):
-                await bot.edit_message_text(
-                    text=final_text,
-                    chat_id=tid,
-                    message_id=draft_msg.message_id,
-                )
-        elif event.kind == "end":
-            final_text = event.text or final_text
-            break
-        elif event.kind == "error":
-            logger.warning("normalizer_claude_error", tid=tid, error=event.text)
-            with contextlib.suppress(*_TG_ERRORS):
-                await bot.delete_message(tid, draft_msg.message_id)
-            cli_msg_ids.remove(draft_msg.message_id)
-            return
-
-    if not final_text:
-        with contextlib.suppress(*_TG_ERRORS):
-            await bot.delete_message(tid, draft_msg.message_id)
-        cli_msg_ids.remove(draft_msg.message_id)
+    if error_text:
+        logger.warning("normalizer_claude_error", tid=tid, error=error_text)
         return
 
-    with contextlib.suppress(*_TG_ERRORS):
-        await bot.edit_message_text(
-            text=final_text,
-            chat_id=tid,
-            message_id=draft_msg.message_id,
-            parse_mode="HTML",
-        )
+    if not final_text:
+        return
+
+    final_msg = await bot.send_message(
+        chat_id=tid,
+        text=final_text,
+        parse_mode="HTML",
+    )
+    cli_msg_ids.append(final_msg.message_id)
 
     is_clarification = "<b>" not in final_text
     logger.info(
@@ -200,40 +261,38 @@ async def handle_llm_review(
         correction_text=text,
     )
 
-    draft_msg = await bot.send_message(tid, f"✍️ {get_random_phrase()}")
-    cli_msg_ids.append(draft_msg.message_id)
+    draft_id = random.randint(1, 2**31 - 1)
+    waiting_task = asyncio.create_task(
+        _waiting_animation(bot, tid, draft_id),
+    )
 
     if not process_manager.is_alive(tid):
         last_text = str(data.get("last_normalized_text", ""))
-        prompt = f"Предыдущий текст: {_strip_confirmation_prompt(last_text)}. Менеджер просит: {text}"
+        event_context = str(data.get("event_context", ""))
+        prompt = (
+            f"КОНТЕКСТ: {event_context}\n"
+            f"Предыдущий текст: {_strip_confirmation_prompt(last_text)}.\n"
+            f"Менеджер просит: {text}"
+        )
     else:
         prompt = text
 
-    final_text = ""
-    async for event in process_manager.send(tid, prompt):
-        if event.kind == "text":
-            final_text = event.text
-            with contextlib.suppress(*_TG_ERRORS):
-                await bot.edit_message_text(
-                    text=final_text,
-                    chat_id=tid,
-                    message_id=draft_msg.message_id,
-                )
-        elif event.kind == "end":
-            final_text = event.text or final_text
-            break
-        elif event.kind == "error":
-            logger.warning("normalizer_correction_error", tid=tid, error=event.text)
-            break
+    final_text, error_text = await _stream_to_draft(
+        bot, tid, draft_id, process_manager, prompt, waiting_task,
+    )
+
+    if error_text:
+        logger.warning(
+            "normalizer_correction_error", tid=tid, error=error_text,
+        )
 
     if final_text:
-        with contextlib.suppress(*_TG_ERRORS):
-            await bot.edit_message_text(
-                text=final_text,
-                chat_id=tid,
-                message_id=draft_msg.message_id,
-                parse_mode="HTML",
-            )
+        final_msg = await bot.send_message(
+            chat_id=tid,
+            text=final_text,
+            parse_mode="HTML",
+        )
+        cli_msg_ids.append(final_msg.message_id)
 
         is_clarification = "<b>" not in final_text
         logger.info(
@@ -254,7 +313,7 @@ async def handle_llm_review(
 
 def _strip_confirmation_prompt(text: str) -> str:
     lines = text.strip().split("\n")
-    while lines and lines[-1].strip().startswith("<b>") and lines[-1].strip().endswith("</b>"):
+    while lines and lines[-1].strip().startswith("<b>") and lines[-1].strip().endswith("</b>"):  # noqa: E501
         lines.pop()
     while lines and not lines[-1].strip():
         lines.pop()
