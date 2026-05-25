@@ -132,7 +132,7 @@ donor rejection downgrades it to `🎯 <b>Сурмама</b>` without mutating `
 [🔖 Другое]    [💉 ДИФ]
 [✈️ Вылет]     [✏️ Изменить]
 [↩️ В обзвон]  [🗑 В архив]
-[◀ К списку]
+[◀ К списку]   [🔄 Передать]
 ```
 
 **** Track A button is fixed `🌙💊` → opens Track A submenu (🌙 Месячные / 💊 Коки).
@@ -143,8 +143,8 @@ DIF and Flight are always separate buttons.
 
 | Mode | Visible buttons |
 |---|---|
-| NORMAL | All 9 buttons (5 track + edit + return + archive + back) |
-| in the program (all tracks removed, only [✏️ Изменить] and [◀ К списку] remain) | `[✏️ Изменить]` `[◀ К списку]` |
+| NORMAL | All 10 buttons (5 track + edit + return + archive + back + transfer) |
+| in the program (all tracks removed) | `[✏️ Изменить]` `[◀ К списку]` `[🔄 Передать]` |
 
 **** `NOT_JOINED` mode removed. After "Не попала в программу" the card stays NORMAL with all 9 buttons — trainee can start a new cycle.
 
