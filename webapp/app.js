@@ -74,6 +74,7 @@ const _swipe = enableEdgeSwipe(navContainer, () => nav.pop());
 const params = new URLSearchParams(globalThis.location?.search ?? "");
 const contactId = Number(params.get("contact_id")) || 0;
 const mode = params.get("mode");
+const prefillPhone = params.get("phone") || "";
 
 // 6. Boot — create mode, embedded data, or API fetch
 const embeddedEl = document.getElementById("__DATA__");
@@ -88,8 +89,21 @@ if (embeddedEl) {
 }
 
 if (mode === "create" || (!contactId && !IS_DEV)) {
-  // No contact_id → create mode (opened from ➕ button or ?mode=create)
-  mountForm({ tg, nav, navContainer, contactId: 0, mode: "create" }, EMPTY_FORM);
+  const formData = prefillPhone
+    ? {
+        ...EMPTY_FORM,
+        phones: [{
+          id: -1,
+          phone: prefillPhone,
+          country_code: "UZ",
+          is_primary: true,
+          has_telegram: false,
+          telegram_username: null,
+          has_whatsapp: false,
+        }],
+      }
+    : EMPTY_FORM;
+  mountForm({ tg, nav, navContainer, contactId: 0, mode: "create" }, formData);
 } else if (embeddedData && contactId) {
   mountForm({ tg, nav, navContainer, contactId, mode: "edit" }, embeddedData);
 } else if (contactId) {

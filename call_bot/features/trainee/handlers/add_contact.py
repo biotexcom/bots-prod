@@ -1,0 +1,150 @@
+"""Add contact — phone check before webapp."""
+
+from __future__ import annotations
+
+import contextlib
+
+import structlog
+from aiogram import Bot, F, Router
+from aiogram.exceptions import TelegramBadRequest, TelegramNotFound
+from aiogram.filters import StateFilter
+from aiogram.fsm.context import FSMContext
+from aiogram.types import (
+    CallbackQuery,
+    InlineKeyboardButton,
+    InlineKeyboardMarkup,
+    Message,
+    WebAppInfo,
+)
+from dishka.integrations.aiogram import FromDishka, inject
+
+from call_bot.features.trainee.callbacks import TraineeAction
+from call_bot.features.trainee.render_batch import fire_and_forget_batch_render
+from call_bot.features.trainee.states import AddContactSG
+from call_bot.features.trainee.templates import BatchListTemplates
+from call_bot.repositories.contact_phone_repo import ContactPhoneRepository
+from call_bot.repositories.redis_call_state import RedisCallState
+from call_bot.repositories.redis_session import RedisTraineeSession
+from libs.config import Settings
+from libs.telegram.colored_button import styled_button
+from libs.telegram.edit_message import edit_message
+
+logger = structlog.get_logger(__name__)
+
+
+def _cancel_btn() -> InlineKeyboardButton:
+    return styled_button(
+        BatchListTemplates.btn_cancel(),
+        TraineeAction(action="cancel_add").pack(),
+        style="primary",
+    )
+
+
+def create_add_contact_router() -> Router:
+    router = Router(name="add_contact_flow")
+
+    @router.callback_query(TraineeAction.filter(F.action == "add_contact"))
+    @inject
+    async def on_add_contact(
+        callback: CallbackQuery,
+        state: FSMContext,
+    ) -> None:
+        assert callback.from_user is not None
+        assert callback.bot is not None
+        assert callback.message is not None
+        await state.set_state(AddContactSG.waiting_phone)
+        await edit_message(
+            callback.bot,
+            chat_id=callback.from_user.id,
+            message_id=callback.message.message_id,
+            text=BatchListTemplates.phone_prompt(),
+            reply_markup=InlineKeyboardMarkup(
+                inline_keyboard=[[_cancel_btn()]],
+            ),
+        )
+
+    @router.message(StateFilter(AddContactSG.waiting_phone), F.text)
+    @inject
+    async def on_phone_input(
+        msg: Message,
+        state: FSMContext,
+        phone_repo: FromDishka[ContactPhoneRepository],
+        session: FromDishka[RedisTraineeSession],
+        settings: FromDishka[Settings],
+        bot: FromDishka[Bot],
+    ) -> None:
+        assert msg.from_user is not None
+        assert msg.text is not None
+        tid = msg.from_user.id
+        phone = (
+            msg.text.strip()
+            .replace("+", "")
+            .replace(" ", "")
+            .replace("-", "")
+        )
+
+        with contextlib.suppress(TelegramBadRequest, TelegramNotFound):
+            await bot.delete_message(tid, msg.message_id)
+
+        main_msg_id = await session.get_main_msg_id(tid)
+        if main_msg_id is None:
+            return
+
+        owner = await phone_repo.find_owner_by_phone(phone)
+        await state.clear()
+
+        if owner is not None:
+            await edit_message(
+                bot,
+                chat_id=tid,
+                message_id=main_msg_id,
+                text=BatchListTemplates.phone_taken(owner),
+                reply_markup=InlineKeyboardMarkup(
+                    inline_keyboard=[[_cancel_btn()]],
+                ),
+            )
+            return
+
+        create_btn = InlineKeyboardButton(
+            text=BatchListTemplates.btn_create_contact(),
+            web_app=WebAppInfo(
+                url=f"{settings.call.webapp_url}/?phone={phone}",
+            ),
+        )
+        await edit_message(
+            bot,
+            chat_id=tid,
+            message_id=main_msg_id,
+            text=BatchListTemplates.phone_free(),
+            reply_markup=InlineKeyboardMarkup(
+                inline_keyboard=[[_cancel_btn(), create_btn]],
+            ),
+        )
+
+    @router.callback_query(TraineeAction.filter(F.action == "cancel_add"))
+    @inject
+    async def on_cancel_add(
+        callback: CallbackQuery,
+        state: FSMContext,
+        session: FromDishka[RedisTraineeSession],
+        call_state: FromDishka[RedisCallState],
+        settings: FromDishka[Settings],
+    ) -> None:
+        assert callback.from_user is not None
+        assert callback.bot is not None
+        assert callback.message is not None
+        tid = callback.from_user.id
+        await state.clear()
+        batch = await session.get_batch(tid)
+        if batch is not None:
+            states = await call_state.get_batch_states(tid, batch)
+            fire_and_forget_batch_render(
+                callback.bot,
+                tid,
+                batch,
+                states,
+                callback.message.message_id,
+                webapp_url=settings.call.webapp_url,
+            )
+
+    return router

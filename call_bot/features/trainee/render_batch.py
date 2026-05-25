@@ -4,11 +4,12 @@ import asyncio
 
 import structlog
 from aiogram import Bot
-from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup, WebAppInfo
+from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
 
 from call_bot.features.trainee.callbacks import TraineeAction
 from call_bot.features.trainee.render_card import _edit_message
 from call_bot.features.trainee.templates import BatchListTemplates
+from libs.telegram.colored_button import styled_button
 from call_bot.models.call_state import ContactState
 from call_bot.models.enums import SYSTEM_ERRORS, CallError, CallResult
 from call_bot.models.render_flags import BatchFlags
@@ -79,13 +80,13 @@ def build_batch_keyboard(
     """
     rows: list[list[InlineKeyboardButton]] = []
 
-    # Add contact button — above the contact list
     if webapp_url:
         rows.append(
             [
-                InlineKeyboardButton(
-                    text=BatchListTemplates.btn_add_contact(),
-                    web_app=WebAppInfo(url=webapp_url),
+                styled_button(
+                    BatchListTemplates.btn_add_contact(),
+                    TraineeAction(action="add_contact").pack(),
+                    style="primary",
                 )
             ]
         )
