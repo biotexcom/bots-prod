@@ -286,8 +286,14 @@ def build_main_card_keyboard(
     back_btn = _btn(MainCardTemplates.btn_back_to_list(), CardAction.BACK_TO_LIST)
 
     if mode == CardMode.IN_PROGRAM:
+        transfer_btn = _btn(
+            MainCardTemplates.btn_transfer(), CardAction.TRANSFER,
+        )
         return InlineKeyboardMarkup(
-            inline_keyboard=[_row(edit_btn, back_btn)],
+            inline_keyboard=[
+                _row(edit_btn),
+                _row(back_btn, transfer_btn),
+            ],
         )
 
     return_btn, archive_btn = _archive_callback_buttons(card)
@@ -332,7 +338,10 @@ def build_main_card_keyboard(
             edit_btn,
         ),
         _row(return_btn, archive_btn),
-        [back_btn],
+        _row(
+            back_btn,
+            _btn(MainCardTemplates.btn_transfer(), CardAction.TRANSFER),
+        ),
     ]
     return InlineKeyboardMarkup(inline_keyboard=[r for r in rows if r])
 

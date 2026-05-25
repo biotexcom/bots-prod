@@ -26,6 +26,9 @@ from potential.features.potential_pipeline.handlers.callback.return_flow import 
     create_callback_flow_router,
 )
 from potential.features.potential_pipeline.handlers.card import create_card_router
+from potential.features.potential_pipeline.handlers.transfer_flow import (
+    create_transfer_router,
+)
 from potential.features.potential_pipeline.handlers.filter_menu import (
     create_filter_menu_router,
 )
@@ -285,6 +288,7 @@ def register_all(
         _register_text_states(content_mw)
 
     parent.include_router(create_list_router())
+    parent.include_router(create_transfer_router())
     parent.include_router(create_card_router())
     parent.include_router(create_filter_menu_router())
     parent.include_router(create_search_router())
