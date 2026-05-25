@@ -1,0 +1,48 @@
+"""Tests for ReassignService."""
+
+from __future__ import annotations
+
+from contextlib import asynccontextmanager
+from unittest.mock import AsyncMock, MagicMock
+
+import pytest
+
+from potential.services.reassign_service import ReassignService
+
+
+@pytest.mark.asyncio
+async def test_reassign_updates_db_and_writes_event() -> None:
+    mock_conn = AsyncMock()
+
+    @asynccontextmanager
+    async def fake_acquire():
+        yield mock_conn
+
+    @asynccontextmanager
+    async def fake_transaction():
+        yield
+
+    mock_conn.transaction = fake_transaction
+
+    mock_pool = MagicMock()
+    mock_pool.acquire = fake_acquire
+
+    mock_manager_repo = AsyncMock()
+    manager = MagicMock()
+    manager.pseudonym = "Мавлуда"
+    mock_manager_repo.get_by_telegram_id.return_value = manager
+
+    svc = ReassignService(mock_pool, mock_manager_repo)
+    name = await svc.reassign(
+        contact_id=100, from_manager_id=1, to_manager_id=2,
+    )
+
+    assert name == "Мавлуда"
+    assert mock_conn.execute.call_count == 2
+    update_call = mock_conn.execute.call_args_list[0]
+    assert "UPDATE call_bot.contacts" in update_call.args[0]
+    assert update_call.args[1] == 2
+    assert update_call.args[2] == 100
+    insert_call = mock_conn.execute.call_args_list[1]
+    assert "candidate_events" in insert_call.args[0]
+    assert "contact_reassigned" in insert_call.args[0]
