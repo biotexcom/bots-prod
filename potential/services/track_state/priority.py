@@ -79,6 +79,9 @@ def compute_priority_group(row: CandidateRow) -> PriorityGroup:
     visible = list_visible_tracks(row)
     if visible:
         groups = [group_for_track(row, t) for t in visible]
+        non_treatment = [g for g in groups if g != PriorityGroup.TREATMENT]
+        if non_treatment:
+            return min(non_treatment)
         return min(groups)
     if row.is_fresh_cycle:
         return PriorityGroup.NEW

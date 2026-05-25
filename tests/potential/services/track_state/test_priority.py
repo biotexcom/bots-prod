@@ -308,7 +308,7 @@ class TestComputePriorityGroup:
         )
         assert compute_priority_group(row) == PriorityGroup.FINAL
 
-    def test_multi_track_highest_hierarchy_wins(self) -> None:
+    def test_multi_track_treatment_demoted_to_coke(self) -> None:
         row = _row(
             period=PeriodState(kind=PeriodKind.STARTED),
             coke=CokeState(
@@ -319,7 +319,7 @@ class TestComputePriorityGroup:
                 treatment_end_date=TODAY + timedelta(days=5),
             ),
         )
-        assert compute_priority_group(row) == PriorityGroup.TREATMENT
+        assert compute_priority_group(row) == PriorityGroup.COKE
 
     def test_c_active_with_coke_groups_to_coke(self) -> None:
         row = _row(

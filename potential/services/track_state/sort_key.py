@@ -18,7 +18,12 @@ def _determining_track_date(row: CandidateRow, visible: list[str], today: date) 
     """Days-to-event for the highest-hierarchy visible track."""
     if not visible:
         return 0
-    by_hierarchy = sorted(visible, key=lambda t: int(group_for_track(row, t)))
+    def _sort_key(t: str) -> int:
+        g = int(group_for_track(row, t))
+        if g == int(PriorityGroup.TREATMENT) and len(visible) > 1:
+            return 999
+        return g
+    by_hierarchy = sorted(visible, key=_sort_key)
     for v in by_hierarchy:
         if v == "D":
             td = row.track_d
