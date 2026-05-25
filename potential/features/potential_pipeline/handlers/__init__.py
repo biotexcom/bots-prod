@@ -1,11 +1,10 @@
 """Potential pipeline handlers — register all sub-routers + content rules.
 
 The global ContentFilterMiddleware (constructed in main.py::create_dp) is
-passed to register_all and gets one ContentRule({"text"}, send_text)
-registration per <text-input SG, waiting_input> pair. After the S12 one-step
-save FSM collapse there's just `waiting_input` per consumer (no
-`waiting_manual` / `waiting_manual_confirm`). Total: 23 SGs * 1 state = 23
-registrations. PM-S9-1 (drift) is mitigated by
+passed to register_all and gets ContentRule({"text"}, send_text)
+registrations per <text-input SG> pair for both `waiting_input` and
+`waiting_llm_review` states. 21 SGs * 2 states = 42 registrations.
+PM-S9-1 (drift) is mitigated by
 tests/libs/middleware/test_content_filter_drift.py.
 """
 
@@ -196,8 +195,8 @@ if TYPE_CHECKING:
     from libs.middleware import ContentFilterMiddleware
 
 
-# 23 text-input StatesGroups -- each contributes 1 registration
-# (waiting_input only after S12 one-step collapse). Total: 23.
+# 21 text-input StatesGroups — each contributes waiting_input +
+# waiting_llm_review registrations. Total: 42.
 _TEXT_INPUT_GROUPS: tuple[type[StatesGroup], ...] = (
     PeriodCancelSG,
     PeriodRescheduleSG,
@@ -232,17 +231,16 @@ def _state_key(state_obj: object) -> str:
 
 
 def _register_text_states(content_mw: ContentFilterMiddleware) -> None:
-    """Register one ContentRule({"text"}, send_text) per `waiting_input` state.
-
-    Idempotent on re-register (test reuse). Raises ValueError on conflict.
-    Total: 23 registrations (19 original + 4 Track D from S16c).
-    """
+    """Register ContentRule({"text"}) for waiting_input + waiting_llm_review."""
     text_rule = ContentRule(
         allowed=frozenset({"text"}),
         error_msg=ContentFilterTemplates.send_text(),
     )
     for sg in _TEXT_INPUT_GROUPS:
         content_mw.register(_state_key(sg.waiting_input), text_rule)  # type: ignore[attr-defined]
+        review_state = getattr(sg, "waiting_llm_review", None)
+        if review_state is not None:
+            content_mw.register(_state_key(review_state), text_rule)
     content_mw.register(_state_key(SearchSG.waiting_query), text_rule)
     calendar_rule = ContentRule(
         allowed=frozenset(),

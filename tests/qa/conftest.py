@@ -32,6 +32,9 @@ def make_mock_process(
     proc.stdin.write = MagicMock()
     proc.stdin.drain = AsyncMock()
     proc.stdout = FakeStdout(stdout_lines or [])
+    stderr_mock = AsyncMock()
+    stderr_mock.read = AsyncMock(return_value=b"")
+    proc.stderr = stderr_mock
     proc.terminate = MagicMock()
     proc.kill = MagicMock()
     proc.wait = AsyncMock()

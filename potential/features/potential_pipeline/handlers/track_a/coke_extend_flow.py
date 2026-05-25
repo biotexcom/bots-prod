@@ -1,13 +1,15 @@
-"""[📅 Продлить] coke text-only flow.
+"""[📅 Продлить] coke text-only flow (direct save after CLI confirmation).
 
-S27: simplified from 2-stage (text+calendar) to single-stage text-only.
-After LLM normalization, date is automatic (business_today()).
+Phase S50 — interactive CLI normalization, then direct save (no calendar).
 """
 
 from __future__ import annotations
 
+import contextlib
+
 import structlog
 from aiogram import Bot, F, Router, flags
+from aiogram.exceptions import TelegramBadRequest, TelegramNotFound
 from aiogram.filters import StateFilter
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
@@ -18,12 +20,12 @@ from dishka.integrations.aiogram import inject
 
 from libs.common.time import business_today
 from libs.config import Settings
+from libs.flows.text_input_cli import handle_llm_review, start_cli_normalization
 from libs.flows.text_input_llm import (
     FlowStepAction,
     FlowStepCb,
     TextInputLLMConfig,
     create_text_input_llm_router,
-    normalize_text_input,
 )
 from libs.i18n import _lang_var
 from libs.telegram.colored_button import styled_button
@@ -37,9 +39,6 @@ from potential.features.potential_pipeline.render.flow_screen import (
     build_flow_screen_text,
     make_flow_screen_builder,
 )
-from potential.features.potential_pipeline.render.llm_error_banner import (
-    format_llm_error_banner,
-)
 from potential.features.potential_pipeline.render.main_card import (
     fire_and_forget_card_render,
 )
@@ -49,13 +48,17 @@ from potential.features.potential_pipeline.render.sub_coke import (
 from potential.features.potential_pipeline.templates.period_templates import (
     CokeActiveTemplates,
 )
-from potential.services.protocols import CardFetcher, CokeExtender, LLMNormalizer
+from potential.providers.normalizer import NormalizerProcessManager
+from potential.services.protocols import CardFetcher, CokeExtender
 
 logger = structlog.get_logger(__name__)
+
+_TG_ERRORS = (TelegramBadRequest, TelegramNotFound)
 
 
 class CokeExtendSG(StatesGroup):
     waiting_input = State()
+    waiting_llm_review = State()
 
 
 def create_coke_extend_router() -> Router:
@@ -125,29 +128,29 @@ def create_coke_extend_router() -> Router:
     async def stage1_input(
         msg: Message,
         state: FSMContext,
-        llm: FromDishka[LLMNormalizer],
+        process_manager: FromDishka[NormalizerProcessManager],
+        bot: FromDishka[Bot],
+    ) -> None:
+        await start_cli_normalization(
+            msg, state, bot, process_manager,
+            event_context="причина продления коков",
+        )
+
+    @parent.message(CokeExtendSG.waiting_llm_review, F.text)
+    @inject
+    async def stage1_confirm(
+        msg: Message,
+        state: FSMContext,
+        process_manager: FromDishka[NormalizerProcessManager],
         card_fetcher: FromDishka[CardFetcher],
         extender: FromDishka[CokeExtender],
         bot: FromDishka[Bot],
         settings: FromDishka[Settings],
     ) -> None:
-        ctx = await normalize_text_input(msg, state, llm)
-        if ctx.llm_failed:
-            await state.clear()
-            card = await card_fetcher.fetch_card(
-                contact_id=ctx.entity_id,
-                telegram_id=ctx.telegram_id,
-            )
-            banner = format_llm_error_banner(ctx.error_category or "transient")
-            fire_and_forget_sub_coke_render(
-                bot,
-                ctx.telegram_id,
-                card=card,
-                state=card.coke,
-                msg_id=ctx.entry_msg_id,
-                error_banner=banner,
-            )
+        ctx = await handle_llm_review(msg, state, bot, process_manager)
+        if ctx is None:
             return
+        assert msg.from_user is not None
         card = await card_fetcher.fetch_card(
             contact_id=ctx.entity_id,
             telegram_id=ctx.telegram_id,
@@ -168,6 +171,8 @@ def create_coke_extend_router() -> Router:
                 webapp_url=settings.call.webapp_url,
             )
             return
+        cli_msg_ids = ctx.cli_msg_ids
+        entry_msg_id = ctx.entry_msg_id
         await state.clear()
         await extender.extend_coke(
             contact_id=ctx.entity_id,
@@ -177,6 +182,9 @@ def create_coke_extend_router() -> Router:
             full_ru=ctx.full_ru,
             full_uz=ctx.full_uz,
         )
+        if cli_msg_ids:
+            with contextlib.suppress(*_TG_ERRORS):
+                await bot.delete_messages(ctx.telegram_id, cli_msg_ids)
         card2 = await card_fetcher.fetch_card(
             contact_id=ctx.entity_id,
             telegram_id=ctx.telegram_id,
@@ -185,12 +193,15 @@ def create_coke_extend_router() -> Router:
             bot,
             ctx.telegram_id,
             card2,
-            msg_id=ctx.entry_msg_id,
+            msg_id=entry_msg_id,
             webapp_url=settings.call.webapp_url,
         )
 
     @parent.callback_query(
-        StateFilter(CokeExtendSG.waiting_input),
+        StateFilter(
+            CokeExtendSG.waiting_input,
+            CokeExtendSG.waiting_llm_review,
+        ),
         FlowStepCb.filter(F.step == FlowStepAction.CANCEL),
     )
     @inject
@@ -205,7 +216,17 @@ def create_coke_extend_router() -> Router:
         telegram_id = cb.from_user.id
         entity_id = int(data.get("contact_id", 0))
         entry_msg_id = int(data.get("entry_msg_id", 0))
+        cli_msg_ids: list[int] = list(data.get("cli_msg_ids", []))
+        logger.info(
+            "normalizer_cancelled",
+            tid=telegram_id,
+            contact_id=entity_id,
+            correction_count=int(data.get("correction_count", 0)),
+        )
         await state.set_state(None)
+        if cli_msg_ids:
+            with contextlib.suppress(*_TG_ERRORS):
+                await bot.delete_messages(telegram_id, cli_msg_ids)
         card = await card_fetcher.fetch_card(
             contact_id=entity_id,
             telegram_id=telegram_id,

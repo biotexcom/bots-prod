@@ -10,14 +10,14 @@ class DifOkSG(StatesGroup):
 
 
 class DifSkipSG(StatesGroup):
-    """Compound 2-stage flow for [❌ Не уколола]: text + LLM → calendar."""
-
     waiting_input = State()
+    waiting_llm_review = State()
     waiting_skip_date = State()
 
 
 class DifRescheduleSG(StatesGroup):
     waiting_input = State()
+    waiting_llm_review = State()
     waiting_date = State()
 
 
@@ -31,11 +31,13 @@ class FlyOkSG(StatesGroup):
 
 class NotFlownSG(StatesGroup):
     waiting_input = State()
+    waiting_llm_review = State()
     waiting_not_flown_date = State()
 
 
 class FlightRescheduleSG(StatesGroup):
     waiting_input = State()
+    waiting_llm_review = State()
     waiting_date = State()
 
 

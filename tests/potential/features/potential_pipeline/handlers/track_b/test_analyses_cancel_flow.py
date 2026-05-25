@@ -10,7 +10,7 @@ from potential.features.potential_pipeline.handlers.track_b.analyses_cancel_flow
 
 def test_states_group_two_stages() -> None:
     names = {s.split(":")[-1] for s in AnalysesCancelSG.__state_names__}
-    assert names == {"waiting_input", "waiting_date"}
+    assert names == {"waiting_input", "waiting_llm_review", "waiting_date"}
 
 
 def test_router_has_stage1_and_stage2_handlers() -> None:

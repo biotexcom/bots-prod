@@ -1,21 +1,14 @@
-"""TextInputWithLLMFlow — one-step save FSM (Phase S12).
-
-Phase S12 design (per `docs/plans/2026-04-30-phase-s12.md` T8):
-  - 1 FSM state per flow: `waiting_input` (was: 4 states).
-  - Closed events are immutable — no edit / manual fallback / confirm screen.
-  - One-step save: trainee text → LLM → SaveContext → consumer SAVE inline.
+"""TextInputWithLLMFlow — entry transition + FSM setup (Phase S12/S50).
 
 The constructor returns a Router that registers ONLY the entry transition
-(callback → `waiting_input`). The trainee-message handler
-(`@router.message(SG.waiting_input, F.text)`) is registered by the CONSUMER on
-the parent router with `@inject` so it can pull `FromDishka[LLMNormalizer]`
-plus their service/card_fetcher/bot deps in one place. The consumer calls
-`normalize_text_input(...)` and then runs the SAVE.
+(callback → `waiting_input`). The consumer registers message handlers for
+`waiting_input` and `waiting_llm_review` on the parent router with `@inject`
+using CLI normalization from `libs/flows/text_input_cli.py`.
 
 Safety: the flow relies on `Dispatcher(events_isolation=...)` serializing
 concurrent clicks per FSM key (main.py enables this since S1b). If a future
-refactor disables isolation for throughput, parallel LLM calls + double FSM
-writes can corrupt the flow — see PM-S3-1.
+refactor disables isolation for throughput, parallel CLI sessions + double
+FSM writes can corrupt the flow — see PM-S3-1.
 """
 
 from __future__ import annotations
@@ -134,13 +127,6 @@ class TextInputLLMConfig:
             raise TypeError(msg)
         return resolved
 
-
-async def normalize_text_input(*args: Any, **kwargs: Any) -> SaveContext:
-    raise RuntimeError("Removed in S50 — use CLI normalization via text_input_cli.py")
-
-
-async def build_save_context(*args: Any, **kwargs: Any) -> SaveContext:
-    raise RuntimeError("Removed in S50 — use CLI normalization via text_input_cli.py")
 
 
 def _kb_cancel_only(cancel_label: str) -> InlineKeyboardMarkup:

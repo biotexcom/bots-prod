@@ -10,7 +10,7 @@ Architecture per Skill #2/#3 diff in the Phase S8 plan:
   ThrottleMiddleware, all global outer-middleware) wired against a
   MockTelegramBot (FakeTelegramServer + tracker + chat state).
 - `_S8TestProvider` overrides ONLY external boundaries (Pool, Bot, Redis,
-  Storage, Settings, LLMNormalizer, httpx.AsyncClient for Unitalk).
+  Storage, Settings, NormalizerProcessManager, httpx.AsyncClient for Unitalk).
   Internal services + repos stay real.
 - function scope (PM-S8-19): per-test fresh AsyncMock so call counts
   don't leak across tests.
@@ -45,6 +45,7 @@ from libs.providers import get_libs_providers
 from main import create_dp
 from potential.features import auto_discover as auto_discover_potential
 from potential.providers import get_all_providers as get_potential_providers
+from potential.providers.normalizer import NormalizerProcessManager
 from qa.providers import get_all_providers as get_qa_providers
 from tests.conftest import create_test_contact_pg, create_test_manager_pg
 from tests.mock_server import MockTelegramBot
@@ -56,7 +57,7 @@ _OVERRIDDEN_PROVIDER_CLASSES = frozenset(
         "InfraProvider",  # Settings, Pool, Bot, Redis
         "StorageProvider",  # RedisStorage / BaseStorage
         "UnitalkProvider",  # httpx.AsyncClient, UnitalkService
-        "LLMNormalizerProvider",
+        "NormalizerProvider",
     }
 )
 
@@ -110,7 +111,7 @@ class _S8TestProvider(Provider):
     def redis(self) -> Redis:
         # Yield omitted: lifecycle managed by the e2e_bot fixture's `finally`.
         # Per `redis-patterns` SKILL §"Dishka Test Override".
-        return self._redis  # type: ignore[return-value]
+        return self._redis
 
     @provide(scope=Scope.APP)
     def storage(self) -> AnyOf[RedisStorage, BaseStorage]:
@@ -131,8 +132,11 @@ class _S8TestProvider(Provider):
     def unitalk_service(
         self,
     ) -> AnyOf[UnitalkService, CallInitiator, CallHistoryReader]:
-        # Stand-alone mock — bypasses the real UnitalkService entirely.
         return self._unitalk_mock
+
+    @provide(scope=Scope.APP)
+    def normalizer_pm(self) -> NormalizerProcessManager:
+        return AsyncMock(spec=NormalizerProcessManager)
 
 def _make_unitalk_mock() -> AsyncMock:
     mock = AsyncMock(spec=UnitalkService)

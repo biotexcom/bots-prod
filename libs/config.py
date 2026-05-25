@@ -64,6 +64,9 @@ class Settings(BaseSettings):
     # Q&A assistant — Claude Code project path
     qa_project_path: str = ""
 
+    # Potential normalizer — Claude Code project path
+    potential_normalizer_project_path: str = ""
+
     # Error topic for error alerts → Telegram
     error_topic_group_id: int = 0
     error_topic_id: int = 0

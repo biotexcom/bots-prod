@@ -6,8 +6,12 @@ cancel_analyses_no_show with the chosen cancel_date.
 
 from __future__ import annotations
 
+import contextlib
+from typing import Literal
+
 import structlog
 from aiogram import Bot, F, Router
+from aiogram.exceptions import TelegramBadRequest, TelegramNotFound
 from aiogram.filters import StateFilter
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
@@ -17,12 +21,12 @@ from dishka.integrations.aiogram import inject
 
 from libs.config import Settings
 from libs.flows.date_picker import build_calendar
+from libs.flows.text_input_cli import handle_llm_review, start_cli_normalization
 from libs.flows.text_input_llm import (
     FlowStepAction,
     FlowStepCb,
     TextInputLLMConfig,
     create_text_input_llm_router,
-    normalize_text_input,
 )
 from libs.i18n import _lang_var
 from libs.telegram.calendar import CalendarCallback
@@ -35,26 +39,26 @@ from potential.features.potential_pipeline.render.flow_screen import (
     make_flow_screen_builder,
     show_stage2_calendar,
 )
-from potential.features.potential_pipeline.render.llm_error_banner import (
-    format_llm_error_banner,
-)
 from potential.features.potential_pipeline.render.main_card import (
     fire_and_forget_card_render,
 )
 from potential.features.potential_pipeline.render.sub_analyses_waiting import (
     fire_and_forget_sub_analyses_waiting_render,
 )
+from potential.providers.normalizer import NormalizerProcessManager
 from potential.services.protocols import (
     AnalysesNoShowCanceller,
     CardFetcher,
-    LLMNormalizer,
 )
 
 logger = structlog.get_logger(__name__)
 
+_TG_ERRORS = (TelegramBadRequest, TelegramNotFound)
+
 
 class AnalysesCancelSG(StatesGroup):
     waiting_input = State()
+    waiting_llm_review = State()
     waiting_date = State()
 
 
@@ -76,11 +80,28 @@ def create_analyses_cancel_flow_router() -> Router:
     async def on_input_stage1(
         msg: Message,
         state: FSMContext,
-        llm: FromDishka[LLMNormalizer],
+        process_manager: FromDishka[NormalizerProcessManager],
         card_fetcher: FromDishka[CardFetcher],
         bot: FromDishka[Bot],
     ) -> None:
-        ctx = await normalize_text_input(msg, state, llm)
+        await start_cli_normalization(
+            msg, state, bot, process_manager,
+            event_context="причина неявки на анализы",
+        )
+
+
+    @parent.message(AnalysesCancelSG.waiting_llm_review, F.text)
+    @inject
+    async def stage1_confirm(
+        msg: Message,
+        state: FSMContext,
+        process_manager: FromDishka[NormalizerProcessManager],
+        card_fetcher: FromDishka[CardFetcher],
+        bot: FromDishka[Bot],
+    ) -> None:
+        ctx = await handle_llm_review(msg, state, bot, process_manager)
+        if ctx is None:
+            return
         card = await card_fetcher.fetch_card(
             contact_id=ctx.entity_id,
             telegram_id=ctx.telegram_id,
@@ -88,57 +109,38 @@ def create_analyses_cancel_flow_router() -> Router:
         prev = card.track_b.appointment_event_id
         if prev is None:
             logger.warning(
-                "analyses_cancel_no_active_appointment",
+                "analyses_cancel_no_active_appointment_stage1",
                 telegram_id=ctx.telegram_id,
                 contact_id=ctx.entity_id,
             )
             await state.clear()
-            fire_and_forget_sub_analyses_waiting_render(
-                bot,
-                ctx.telegram_id,
-                card=card,
-                state=card.track_b,
-                msg_id=ctx.entry_msg_id,
-            )
-            return
-        if ctx.llm_failed:
-            await state.clear()
-            banner = format_llm_error_banner(ctx.error_category or "transient")
-            fire_and_forget_sub_analyses_waiting_render(
-                bot,
-                ctx.telegram_id,
-                card=card,
-                state=card.track_b,
-                msg_id=ctx.entry_msg_id,
-                error_banner=banner,
-            )
             return
         await state.update_data(
             full_ru=ctx.full_ru,
             full_uz=ctx.full_uz,
             previous_event_id=prev,
-            original_lang=ctx.original_lang,
-            normalized_by_llm=ctx.normalized_by_llm,
         )
         await state.set_state(AnalysesCancelSG.waiting_date)
-        await show_stage2_calendar(
+        calendar_msg = await show_stage2_calendar(
             bot=bot,
-            ctx=ctx,
             cancel_label=FlowPrompts.calendar_cancel_label(),
             card_fetcher=card_fetcher,
             lang=_lang_var.get(),
             track_context="analyses",
-        )
-        logger.info(
-            "analyses_cancel_stage1_to_calendar",
+            full_ru_override=ctx.full_ru,
+            full_uz_override=ctx.full_uz,
             telegram_id=ctx.telegram_id,
-            contact_id=ctx.entity_id,
+            entity_id=ctx.entity_id,
+            send_new=True,
         )
-
-    # ===== Stage 1 CANCEL: text-input → restore sub-analyses-waiting =====
+        if calendar_msg:
+            await state.update_data(calendar_msg_id=calendar_msg.message_id)
 
     @parent.callback_query(
-        StateFilter(AnalysesCancelSG.waiting_input),
+        StateFilter(
+            AnalysesCancelSG.waiting_input,
+            AnalysesCancelSG.waiting_llm_review,
+        ),
         FlowStepCb.filter(F.step == FlowStepAction.CANCEL),
     )
     @inject
@@ -200,6 +202,8 @@ def create_analyses_cancel_flow_router() -> Router:
         data = await state.get_data()
         entity_id = int(data.get("contact_id", 0))
         entry_msg_id = int(data.get("entry_msg_id", 0))
+        calendar_msg_id = int(data.get("calendar_msg_id", 0))
+        cli_msg_ids: list[int] = list(data.get("cli_msg_ids", []))
         previous_event_id = int(data.get("previous_event_id", 0))
         if not entity_id or not previous_event_id:
             logger.warning(
@@ -212,16 +216,17 @@ def create_analyses_cancel_flow_router() -> Router:
             return
         full_ru = str(data.get("full_ru", ""))
         full_uz = str(data.get("full_uz", ""))
-        original_lang = str(data.get("original_lang", "ru"))
-        normalized_by_llm = bool(data.get("normalized_by_llm", False))
         await state.clear()
+        narrowed_lang: Literal["ru", "uz"] = (
+            "uz" if _lang_var.get() == "uz" else "ru"
+        )
         await canceller.cancel_analyses_no_show(
             contact_id=entity_id,
             telegram_id=telegram_id,
             previous_event_id=previous_event_id,
             cancel_date=chosen.date(),
-            original_lang=original_lang,  # type: ignore[arg-type]
-            normalized_by_llm=normalized_by_llm,
+            original_lang=narrowed_lang,
+            normalized_by_llm=True,
             full_ru=full_ru,
             full_uz=full_uz,
         )
@@ -235,11 +240,16 @@ def create_analyses_cancel_flow_router() -> Router:
             contact_id=entity_id,
             telegram_id=telegram_id,
         )
+        delete_ids = [i for i in [entry_msg_id, *cli_msg_ids] if i]
+        if delete_ids:
+            with contextlib.suppress(*_TG_ERRORS):
+                await bot.delete_messages(telegram_id, delete_ids)
+        render_msg_id = calendar_msg_id or entry_msg_id
         fire_and_forget_card_render(
             bot,
             telegram_id,
             card,
-            msg_id=entry_msg_id,
+            msg_id=render_msg_id,
             webapp_url=settings.call.webapp_url or "",
         )
 
@@ -261,6 +271,8 @@ def create_analyses_cancel_flow_router() -> Router:
         telegram_id = cb.from_user.id
         contact_id = data.get("contact_id")
         entry_msg_id = data.get("entry_msg_id")
+        calendar_msg_id = int(data.get("calendar_msg_id", 0))
+        cli_msg_ids: list[int] = list(data.get("cli_msg_ids", []))
         if contact_id is None or entry_msg_id is None:
             logger.warning(
                 "analyses_cancel_stage2_cancel_missing_fsm",
@@ -273,12 +285,17 @@ def create_analyses_cancel_flow_router() -> Router:
             contact_id=int(contact_id),
             telegram_id=telegram_id,
         )
+        delete_ids = [i for i in [entry_msg_id, *cli_msg_ids] if i]
+        if delete_ids:
+            with contextlib.suppress(*_TG_ERRORS):
+                await bot.delete_messages(telegram_id, delete_ids)
+        render_msg_id = calendar_msg_id or int(entry_msg_id)
         fire_and_forget_sub_analyses_waiting_render(
             bot,
             telegram_id,
             card=card,
             state=card.track_b,
-            msg_id=int(entry_msg_id),
+            msg_id=render_msg_id,
         )
 
     return parent

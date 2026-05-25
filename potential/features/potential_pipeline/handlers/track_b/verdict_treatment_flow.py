@@ -1,20 +1,17 @@
-"""[🤒 Лечение] compound 2-stage flow: text description → end_date picker.
+"""[🤒 Лечение] compound 2-stage flow: CLI text normalization → end_date picker.
 
-Phase S12 — one-step semantics for stage 1: trainee text → LLM → store
-description fields in FSM → transition to waiting_end_date → calendar.
-Stage 2 calendar pick writes the 2-event txn (ANALYSIS_RESULT +
-ACTION_SCHEDULED treatment).
-
-Partial-flow safety: stage 1 writes ZERO DB events. If the trainee closes
-Telegram between stages or hits CANCEL, no orphan event remains.
+Phase S50 — interactive CLI normalization: manager writes → Claude normalizes
++ streams → manager confirms/corrects → calendar → save.
 """
 
 from __future__ import annotations
 
+import contextlib
 from typing import Any, Literal
 
 import structlog
 from aiogram import Bot, F, Router
+from aiogram.exceptions import TelegramBadRequest, TelegramNotFound
 from aiogram.filters import StateFilter
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
@@ -24,12 +21,12 @@ from dishka.integrations.aiogram import inject
 
 from libs.config import Settings
 from libs.flows.date_picker import build_calendar
+from libs.flows.text_input_cli import handle_llm_review, start_cli_normalization
 from libs.flows.text_input_llm import (
     FlowStepAction,
     FlowStepCb,
     TextInputLLMConfig,
     create_text_input_llm_router,
-    normalize_text_input,
 )
 from libs.i18n import _lang_var
 from libs.telegram.calendar import CalendarCallback
@@ -42,9 +39,6 @@ from potential.features.potential_pipeline.render.flow_screen import (
     make_flow_screen_builder,
     show_stage2_calendar,
 )
-from potential.features.potential_pipeline.render.llm_error_banner import (
-    format_llm_error_banner,
-)
 from potential.features.potential_pipeline.render.main_card import (
     fire_and_forget_card_render,
 )
@@ -55,13 +49,15 @@ from potential.features.potential_pipeline.templates.doctor_1st_templates import
     SubDoctor1stTemplates,
 )
 from potential.models.enums import TrackBStageKind
+from potential.providers.normalizer import NormalizerProcessManager
 from potential.services.protocols import (
     AnalysisVerdictRecorder,
     CardFetcher,
-    LLMNormalizer,
 )
 
 logger = structlog.get_logger(__name__)
+
+_TG_ERRORS = (TelegramBadRequest, TelegramNotFound)
 
 
 async def _treatment_dynamic_prompt(
@@ -93,6 +89,7 @@ async def _treatment_dynamic_prompt(
 
 class VerdictTreatmentSG(StatesGroup):
     waiting_input = State()
+    waiting_llm_review = State()
     waiting_end_date = State()
 
 
@@ -108,14 +105,12 @@ def create_verdict_treatment_flow_router() -> Router:
     parent = Router(name="verdict_treatment_flow")
     parent.include_router(create_text_input_llm_router(config))
 
-    # ===== Stage 1: input → store description, transition to waiting_end_date =====
-
     @parent.message(VerdictTreatmentSG.waiting_input, F.text)
     @inject
     async def stage1_input(
         msg: Message,
         state: FSMContext,
-        llm: FromDishka[LLMNormalizer],
+        process_manager: FromDishka[NormalizerProcessManager],
         card_fetcher: FromDishka[CardFetcher],
         bot: FromDishka[Bot],
     ) -> None:
@@ -126,56 +121,66 @@ def create_verdict_treatment_flow_router() -> Router:
             contact_id=entity_id,
             telegram_id=msg.from_user.id,
         )
+        existing_text: str | None = None
         if (
             merge_card.treatment.kind == TrackBStageKind.ACTIVE
             and merge_card.treatment.full_ru
         ):
-            raw = msg.text or ""
-            merged = f"---EXISTING---\n{merge_card.treatment.full_ru}\n---NEW---\n{raw}"
-            msg = msg.model_copy(update={"text": merged})
+            existing_text = merge_card.treatment.full_ru
             logger.info(
                 "verdict_treatment_merge_mode",
                 telegram_id=msg.from_user.id,
                 contact_id=entity_id,
             )
-        ctx = await normalize_text_input(msg, state, llm)
-        if ctx.llm_failed:
-            await state.clear()
-            card = await card_fetcher.fetch_card(
-                contact_id=ctx.entity_id,
-                telegram_id=ctx.telegram_id,
-            )
-            banner = format_llm_error_banner(ctx.error_category or "transient")
-            fire_and_forget_sub_doctor_1st_render(
-                bot,
-                ctx.telegram_id,
-                card=card,
-                msg_id=ctx.entry_msg_id,
-                error_banner=banner,
-            )
+        await start_cli_normalization(
+            msg,
+            state,
+            bot,
+            process_manager,
+            event_context="лечение по результатам анализов",
+            existing_text=existing_text,
+        )
+
+    @parent.message(VerdictTreatmentSG.waiting_llm_review, F.text)
+    @inject
+    async def stage1_confirm(
+        msg: Message,
+        state: FSMContext,
+        process_manager: FromDishka[NormalizerProcessManager],
+        card_fetcher: FromDishka[CardFetcher],
+        bot: FromDishka[Bot],
+    ) -> None:
+        ctx = await handle_llm_review(msg, state, bot, process_manager)
+        if ctx is None:
             return
+        assert msg.from_user is not None
         await state.update_data(
             full_ru=ctx.full_ru,
             full_uz=ctx.full_uz,
-            description_lang=ctx.original_lang,
-            description_normalized=ctx.normalized_by_llm,
+            description_lang="ru",
+            description_normalized=True,
         )
         await state.set_state(VerdictTreatmentSG.waiting_end_date)
-        await show_stage2_calendar(
+        calendar_msg = await show_stage2_calendar(
             bot=bot,
-            ctx=ctx,
             cancel_label=FlowPrompts.calendar_cancel_label(),
             card_fetcher=card_fetcher,
             lang=_lang_var.get(),
             track_context="doctor_1st",
             full_ru_override=ctx.full_ru,
             full_uz_override=ctx.full_uz,
+            telegram_id=ctx.telegram_id,
+            entity_id=ctx.entity_id,
+            send_new=True,
         )
-
-    # ===== Stage 1: CANCEL on text-input → restore sub-result =====
+        if calendar_msg:
+            await state.update_data(calendar_msg_id=calendar_msg.message_id)
 
     @parent.callback_query(
-        StateFilter(VerdictTreatmentSG.waiting_input),
+        StateFilter(
+            VerdictTreatmentSG.waiting_input,
+            VerdictTreatmentSG.waiting_llm_review,
+        ),
         FlowStepCb.filter(F.step == FlowStepAction.CANCEL),
     )
     @inject
@@ -190,7 +195,19 @@ def create_verdict_treatment_flow_router() -> Router:
         telegram_id = cb.from_user.id
         entity_id = int(data.get("contact_id", 0))
         entry_msg_id = int(data.get("entry_msg_id", 0))
+        cli_msg_ids: list[int] = list(data.get("cli_msg_ids", []))
+
+        logger.info(
+            "normalizer_cancelled",
+            tid=telegram_id,
+            contact_id=entity_id,
+            correction_count=int(data.get("correction_count", 0)),
+        )
+
         await state.set_state(None)
+        if cli_msg_ids:
+            with contextlib.suppress(*_TG_ERRORS):
+                await bot.delete_messages(telegram_id, cli_msg_ids)
         card = await card_fetcher.fetch_card(
             contact_id=entity_id,
             telegram_id=telegram_id,
@@ -201,8 +218,6 @@ def create_verdict_treatment_flow_router() -> Router:
             card=card,
             msg_id=entry_msg_id,
         )
-
-    # ===== Stage 2: calendar select → 2-event txn → render main card =====
 
     @parent.callback_query(
         StateFilter(VerdictTreatmentSG.waiting_end_date),
@@ -229,6 +244,8 @@ def create_verdict_treatment_flow_router() -> Router:
         data = await state.get_data()
         entity_id = int(data.get("contact_id", 0))
         entry_msg_id = int(data.get("entry_msg_id", 0))
+        calendar_msg_id = int(data.get("calendar_msg_id", 0))
+        cli_msg_ids: list[int] = list(data.get("cli_msg_ids", []))
         full_ru = str(data.get("full_ru", ""))
         full_uz = str(data.get("full_uz", ""))
         description_lang_raw = str(data.get("description_lang", "ru"))
@@ -261,19 +278,22 @@ def create_verdict_treatment_flow_router() -> Router:
             full_ru=full_ru,
             full_uz=full_uz,
         )
+        delete_ids = [i for i in [entry_msg_id, *cli_msg_ids] if i]
+        if delete_ids:
+            with contextlib.suppress(*_TG_ERRORS):
+                await bot.delete_messages(telegram_id, delete_ids)
         card2 = await card_fetcher.fetch_card(
             contact_id=entity_id,
             telegram_id=telegram_id,
         )
+        render_msg_id = calendar_msg_id or entry_msg_id
         fire_and_forget_card_render(
             bot,
             telegram_id,
             card2,
-            msg_id=entry_msg_id,
+            msg_id=render_msg_id,
             webapp_url=settings.call.webapp_url or "",
         )
-
-    # ===== Stage 2: CANCEL on waiting_end_date → restore sub-result =====
 
     @parent.callback_query(
         StateFilter(VerdictTreatmentSG.waiting_end_date),
@@ -291,16 +311,23 @@ def create_verdict_treatment_flow_router() -> Router:
         telegram_id = cb.from_user.id
         entity_id = int(data.get("contact_id", 0))
         entry_msg_id = int(data.get("entry_msg_id", 0))
+        calendar_msg_id = int(data.get("calendar_msg_id", 0))
+        cli_msg_ids: list[int] = list(data.get("cli_msg_ids", []))
         await state.set_state(None)
+        delete_ids = [i for i in [entry_msg_id, *cli_msg_ids] if i]
+        if delete_ids:
+            with contextlib.suppress(*_TG_ERRORS):
+                await bot.delete_messages(telegram_id, delete_ids)
         card = await card_fetcher.fetch_card(
             contact_id=entity_id,
             telegram_id=telegram_id,
         )
+        render_msg_id = calendar_msg_id or entry_msg_id
         fire_and_forget_sub_doctor_1st_render(
             bot,
             telegram_id,
             card=card,
-            msg_id=entry_msg_id,
+            msg_id=render_msg_id,
         )
 
     return parent

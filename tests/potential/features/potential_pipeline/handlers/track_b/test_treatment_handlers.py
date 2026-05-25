@@ -27,7 +27,7 @@ def test_treatment_prolong_flow_has_3_callback_handlers() -> None:
 
 def test_treatment_prolong_states_group_one_step() -> None:
     names = {s.split(":")[-1] for s in TreatmentProlongSG.__state_names__}
-    assert names == {"waiting_input", "waiting_end_date"}
+    assert names == {"waiting_input", "waiting_llm_review", "waiting_end_date"}
 
 
 def test_treatment_cancel_flow_has_cancel_callback_handler() -> None:
@@ -35,9 +35,9 @@ def test_treatment_cancel_flow_has_cancel_callback_handler() -> None:
     assert len(parent.callback_query.handlers) == 1
 
 
-def test_treatment_cancel_states_group_one_step() -> None:
+def test_treatment_cancel_states_group() -> None:
     names = {s.split(":")[-1] for s in TreatmentCancelSG.__state_names__}
-    assert names == {"waiting_input"}
+    assert names == {"waiting_input", "waiting_llm_review"}
 
 
 def test_treatment_prolong_stage2_save_renders_main_card_not_sub_treatment() -> None:

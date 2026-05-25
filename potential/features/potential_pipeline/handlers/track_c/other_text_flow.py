@@ -5,8 +5,11 @@ Phase S12 — one-step semantics for stage 1.
 
 from __future__ import annotations
 
+import contextlib
+
 import structlog
 from aiogram import Bot, F, Router
+from aiogram.exceptions import TelegramBadRequest, TelegramNotFound
 from aiogram.filters import Filter, StateFilter
 from aiogram.fsm.context import FSMContext
 from aiogram.types import CallbackQuery, InlineKeyboardButton, Message
@@ -14,12 +17,12 @@ from dishka import FromDishka
 from dishka.integrations.aiogram import inject
 
 from libs.config import Settings
+from libs.flows.text_input_cli import handle_llm_review, start_cli_normalization
 from libs.flows.text_input_llm import (
     FlowStepAction,
     FlowStepCb,
     TextInputLLMConfig,
     create_text_input_llm_router,
-    normalize_text_input,
 )
 from libs.i18n import _lang_var
 from libs.telegram.colored_button import styled_button
@@ -33,18 +36,18 @@ from potential.features.potential_pipeline.render.flow_screen import (
     make_flow_screen_builder,
     show_stage2_calendar,
 )
-from potential.features.potential_pipeline.render.llm_error_banner import (
-    format_llm_error_banner,
-)
 from potential.features.potential_pipeline.render.main_card import (
     fire_and_forget_card_render,
 )
 from potential.features.potential_pipeline.templates.track_c import (
     OtherFlowTemplates,
 )
-from potential.services.protocols import CardFetcher, LLMNormalizer
+from potential.providers.normalizer import NormalizerProcessManager
+from potential.services.protocols import CardFetcher
 
 logger = structlog.get_logger(__name__)
+
+_TG_ERRORS = (TelegramBadRequest, TelegramNotFound)
 
 
 class _NeverEntry(Filter):
@@ -125,49 +128,52 @@ def create_other_text_flow_router() -> Router:
     async def stage1_input(
         msg: Message,
         state: FSMContext,
-        llm: FromDishka[LLMNormalizer],
+        process_manager: FromDishka[NormalizerProcessManager],
         card_fetcher: FromDishka[CardFetcher],
         bot: FromDishka[Bot],
         settings: FromDishka[Settings],
     ) -> None:
-        ctx = await normalize_text_input(msg, state, llm)
-        # S13 sub-scope D: LLM failure → render main card with banner; abort
-        # the stage 2 calendar transition. (Track C entry source surface = main
-        # card per other-flow.md exception.)
-        if ctx.llm_failed:
-            await state.clear()
-            card = await card_fetcher.fetch_card(
-                contact_id=ctx.entity_id,
-                telegram_id=ctx.telegram_id,
-            )
-            banner = format_llm_error_banner(ctx.error_category or "transient")
-            fire_and_forget_card_render(
-                bot,
-                ctx.telegram_id,
-                card,
-                msg_id=ctx.entry_msg_id,
-                error_banner=banner,
-                webapp_url=settings.call.webapp_url,
-            )
+        await start_cli_normalization(
+            msg, state, bot, process_manager,
+            event_context="что мешает пройти программу",
+        )
+
+    @parent.message(OtherFlowSG.waiting_llm_review, F.text)
+    @inject
+    async def stage1_confirm(
+        msg: Message,
+        state: FSMContext,
+        process_manager: FromDishka[NormalizerProcessManager],
+        card_fetcher: FromDishka[CardFetcher],
+        bot: FromDishka[Bot],
+    ) -> None:
+        ctx = await handle_llm_review(msg, state, bot, process_manager)
+        if ctx is None:
             return
-        # Stage 1 stash → stage 2 reads via FSM keys.
         await state.update_data(
             full_ru=ctx.full_ru,
             full_uz=ctx.full_uz,
-            description_lang=ctx.original_lang,
-            description_normalized=ctx.normalized_by_llm,
         )
         await state.set_state(OtherFlowSG.waiting_end_date)
-        await show_stage2_calendar(
+        calendar_msg = await show_stage2_calendar(
             bot=bot,
-            ctx=ctx,
             cancel_label=FlowPrompts.calendar_cancel_label(),
             card_fetcher=card_fetcher,
             lang=_lang_var.get(),
+            full_ru_override=ctx.full_ru,
+            full_uz_override=ctx.full_uz,
+            telegram_id=ctx.telegram_id,
+            entity_id=ctx.entity_id,
+            send_new=True,
         )
+        if calendar_msg:
+            await state.update_data(calendar_msg_id=calendar_msg.message_id)
 
     @parent.callback_query(
-        StateFilter(OtherFlowSG.waiting_input),
+        StateFilter(
+            OtherFlowSG.waiting_input,
+            OtherFlowSG.waiting_llm_review,
+        ),
         FlowStepCb.filter(F.step == FlowStepAction.CANCEL),
     )
     @inject
@@ -181,17 +187,27 @@ def create_other_text_flow_router() -> Router:
         assert cb.from_user is not None
         data = await state.get_data()
         telegram_id = cb.from_user.id
-        entity_id = int(data.get("contact_id", 0))
+        contact_id = int(data.get("contact_id", 0))
         entry_msg_id = int(data.get("entry_msg_id", 0))
+        cli_msg_ids: list[int] = list(data.get("cli_msg_ids", []))
+        logger.info(
+            "normalizer_cancelled",
+            tid=telegram_id,
+            contact_id=contact_id,
+            correction_count=int(data.get("correction_count", 0)),
+        )
         await state.set_state(None)
-        if entity_id == 0 or entry_msg_id == 0:
+        if cli_msg_ids:
+            with contextlib.suppress(*_TG_ERRORS):
+                await bot.delete_messages(telegram_id, cli_msg_ids)
+        if contact_id == 0 or entry_msg_id == 0:
             logger.warning(
                 "other_flow_stage1_cancel_missing_fsm",
                 telegram_id=telegram_id,
             )
             return
         card = await card_fetcher.fetch_card(
-            contact_id=entity_id,
+            contact_id=contact_id,
             telegram_id=telegram_id,
         )
         fire_and_forget_card_render(

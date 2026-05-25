@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+import contextlib
 from typing import Literal
 
 import structlog
 from aiogram import Bot, F, Router
+from aiogram.exceptions import TelegramBadRequest, TelegramNotFound
 from aiogram.filters import StateFilter
 from aiogram.fsm.context import FSMContext
 from aiogram.types import CallbackQuery, Message
@@ -14,12 +16,12 @@ from dishka.integrations.aiogram import inject
 
 from libs.config import Settings
 from libs.flows.date_picker import build_calendar
+from libs.flows.text_input_cli import handle_llm_review, start_cli_normalization
 from libs.flows.text_input_llm import (
     FlowStepAction,
     FlowStepCb,
     TextInputLLMConfig,
     create_text_input_llm_router,
-    normalize_text_input,
 )
 from libs.i18n import _lang_var
 from libs.telegram.calendar import CalendarCallback
@@ -33,18 +35,18 @@ from potential.features.potential_pipeline.render.flow_screen import (
     make_flow_screen_builder,
     show_stage2_calendar,
 )
-from potential.features.potential_pipeline.render.llm_error_banner import (
-    format_llm_error_banner,
-)
 from potential.features.potential_pipeline.render.main_card import (
     fire_and_forget_card_render,
 )
 from potential.features.potential_pipeline.render.sub_final_new import (
     fire_and_forget_sub_final_new_render,
 )
-from potential.services.protocols import CardFetcher, LLMNormalizer, NotFlownMarker
+from potential.providers.normalizer import NormalizerProcessManager
+from potential.services.protocols import CardFetcher, NotFlownMarker
 
 logger = structlog.get_logger(__name__)
+
+_TG_ERRORS = (TelegramBadRequest, TelegramNotFound)
 
 
 def create_not_flown_router() -> Router:
@@ -63,44 +65,52 @@ def create_not_flown_router() -> Router:
     async def stage1_input(
         msg: Message,
         state: FSMContext,
-        llm: FromDishka[LLMNormalizer],
+        process_manager: FromDishka[NormalizerProcessManager],
         card_fetcher: FromDishka[CardFetcher],
         bot: FromDishka[Bot],
     ) -> None:
-        ctx = await normalize_text_input(msg, state, llm)
-        if ctx.llm_failed:
-            await state.clear()
-            card = await card_fetcher.fetch_card(
-                contact_id=ctx.entity_id,
-                telegram_id=ctx.telegram_id,
-            )
-            banner = format_llm_error_banner(ctx.error_category or "transient")
-            fire_and_forget_sub_final_new_render(
-                bot,
-                ctx.telegram_id,
-                card=card,
-                msg_id=ctx.entry_msg_id,
-                error_banner=banner,
-            )
+        await start_cli_normalization(
+            msg, state, bot, process_manager,
+            event_context="причина отмены вылета",
+        )
+
+    @parent.message(NotFlownSG.waiting_llm_review, F.text)
+    @inject
+    async def stage1_confirm(
+        msg: Message,
+        state: FSMContext,
+        process_manager: FromDishka[NormalizerProcessManager],
+        card_fetcher: FromDishka[CardFetcher],
+        bot: FromDishka[Bot],
+    ) -> None:
+        ctx = await handle_llm_review(msg, state, bot, process_manager)
+        if ctx is None:
             return
         await state.update_data(
             nf_full_ru=ctx.full_ru,
             nf_full_uz=ctx.full_uz,
         )
         await state.set_state(NotFlownSG.waiting_not_flown_date)
-        await show_stage2_calendar(
+        calendar_msg = await show_stage2_calendar(
             bot=bot,
-            ctx=ctx,
             cancel_label=FlowPrompts.calendar_cancel_label(),
             card_fetcher=card_fetcher,
             lang=_lang_var.get(),
             track_context="flight",
             full_ru_override=ctx.full_ru,
             full_uz_override=ctx.full_uz,
+            telegram_id=ctx.telegram_id,
+            entity_id=ctx.entity_id,
+            send_new=True,
         )
+        if calendar_msg:
+            await state.update_data(calendar_msg_id=calendar_msg.message_id)
 
     @parent.callback_query(
-        StateFilter(NotFlownSG.waiting_input),
+        StateFilter(
+            NotFlownSG.waiting_input,
+            NotFlownSG.waiting_llm_review,
+        ),
         FlowStepCb.filter(F.step == FlowStepAction.CANCEL),
     )
     @inject
@@ -113,11 +123,21 @@ def create_not_flown_router() -> Router:
         assert cb.from_user is not None
         data = await state.get_data()
         telegram_id = cb.from_user.id
-        entity_id = int(data.get("contact_id", 0))
+        contact_id = int(data.get("contact_id", 0))
         entry_msg_id = int(data.get("entry_msg_id", 0))
+        cli_msg_ids: list[int] = list(data.get("cli_msg_ids", []))
+        logger.info(
+            "normalizer_cancelled",
+            tid=telegram_id,
+            contact_id=contact_id,
+            correction_count=int(data.get("correction_count", 0)),
+        )
         await state.set_state(None)
+        if cli_msg_ids:
+            with contextlib.suppress(*_TG_ERRORS):
+                await bot.delete_messages(telegram_id, cli_msg_ids)
         card = await card_fetcher.fetch_card(
-            contact_id=entity_id,
+            contact_id=contact_id,
             telegram_id=telegram_id,
         )
         fire_and_forget_sub_final_new_render(
@@ -151,6 +171,8 @@ def create_not_flown_router() -> Router:
         data = await state.get_data()
         contact_id = int(data.get("contact_id", 0))
         entry_msg_id = int(data.get("entry_msg_id", 0))
+        calendar_msg_id = int(data.get("calendar_msg_id", 0))
+        cli_msg_ids: list[int] = list(data.get("cli_msg_ids", []))
         telegram_id = cb.from_user.id
         full_ru = str(data.get("nf_full_ru", ""))
         full_uz = str(data.get("nf_full_uz", ""))
@@ -169,11 +191,16 @@ def create_not_flown_router() -> Router:
             contact_id=contact_id,
             telegram_id=telegram_id,
         )
+        delete_ids = [i for i in [entry_msg_id, *cli_msg_ids] if i]
+        if delete_ids:
+            with contextlib.suppress(*_TG_ERRORS):
+                await bot.delete_messages(telegram_id, delete_ids)
+        render_msg_id = calendar_msg_id or entry_msg_id
         fire_and_forget_card_render(
             bot,
             telegram_id,
             card2,
-            msg_id=entry_msg_id,
+            msg_id=render_msg_id,
             webapp_url=settings.call.webapp_url,
         )
         logger.info(
@@ -199,16 +226,23 @@ def create_not_flown_router() -> Router:
         telegram_id = cb.from_user.id
         entity_id = int(data.get("contact_id", 0))
         entry_msg_id = int(data.get("entry_msg_id", 0))
+        calendar_msg_id = int(data.get("calendar_msg_id", 0))
+        cli_msg_ids: list[int] = list(data.get("cli_msg_ids", []))
         await state.set_state(None)
         card = await card_fetcher.fetch_card(
             contact_id=entity_id,
             telegram_id=telegram_id,
         )
+        delete_ids = [i for i in [entry_msg_id, *cli_msg_ids] if i]
+        if delete_ids:
+            with contextlib.suppress(*_TG_ERRORS):
+                await bot.delete_messages(telegram_id, delete_ids)
+        render_msg_id = calendar_msg_id or entry_msg_id
         fire_and_forget_sub_final_new_render(
             bot,
             telegram_id,
             card=card,
-            msg_id=entry_msg_id,
+            msg_id=render_msg_id,
         )
 
     return parent

@@ -147,7 +147,7 @@ services:
     deploy:
       resources:
         limits:
-          memory: 768M
+          memory: 1024M
         reservations:
           memory: 128M
     logging:

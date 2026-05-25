@@ -1,40 +1,36 @@
-"""Phase S39 — merge format test for treatment verdict flow.
+"""Phase S39/S50 — merge format test for treatment verdict flow.
 
-Verifies the actual handler code constructs merge format when treatment is ACTIVE.
+Verifies the handler checks treatment active + full_ru and passes existing_text
+to CLI normalization, and that text_input_cli builds the merge prompt.
 """
 from __future__ import annotations
 
 from pathlib import Path
 
 
-def test_merge_guard_checks_treatment_active_and_full_ru():
+def test_merge_guard_checks_treatment_active_and_full_ru() -> None:
     """Handler must check BOTH treatment.kind==ACTIVE AND treatment.full_ru."""
     src = Path(
         "potential/features/potential_pipeline/handlers/track_b/verdict_treatment_flow.py",
     ).read_text()
     stage1 = src[src.index("async def stage1_input(") :]
-    stage1 = stage1[: stage1.index("ctx = await normalize_text_input")]
+    stage1 = stage1[: stage1.index("await start_cli_normalization")]
     assert "TrackBStageKind.ACTIVE" in stage1
     assert "merge_card.treatment.full_ru" in stage1
 
 
-def test_merge_uses_model_copy_not_direct_assignment():
-    """Handler must use model_copy, not direct msg.text assignment (frozen model)."""
+def test_merge_passes_existing_text_to_cli() -> None:
+    """Handler must pass existing_text to start_cli_normalization."""
     src = Path(
         "potential/features/potential_pipeline/handlers/track_b/verdict_treatment_flow.py",
     ).read_text()
     stage1 = src[src.index("async def stage1_input(") :]
-    stage1 = stage1[: stage1.index("ctx = await normalize_text_input")]
-    assert "model_copy" in stage1
-    assert "msg.text =" not in stage1.replace("msg.text or", "")
+    assert "existing_text=existing_text" in stage1
 
 
-def test_merge_format_contains_markers():
-    """Merge string must contain ---EXISTING--- and ---NEW--- markers."""
-    src = Path(
-        "potential/features/potential_pipeline/handlers/track_b/verdict_treatment_flow.py",
-    ).read_text()
-    stage1 = src[src.index("async def stage1_input(") :]
-    stage1 = stage1[: stage1.index("ctx = await normalize_text_input")]
-    assert "---EXISTING---" in stage1
-    assert "---NEW---" in stage1
+def test_cli_module_contains_merge_prompt_format() -> None:
+    """text_input_cli must build merge prompt with action/existing/new markers."""
+    src = Path("libs/flows/text_input_cli.py").read_text()
+    assert "ДЕЙСТВИЕ: дополнение лечения" in src
+    assert "ТЕКУЩЕЕ ЛЕЧЕНИЕ:" in src
+    assert "НОВЫЙ ВВОД:" in src

@@ -1,12 +1,15 @@
 """[❌ Не лечилась] TextInputWithLLMFlow from sub-treatment (not_treated).
 
-Phase S12 — one-step save.
+Phase S50 — interactive CLI normalization, direct save after confirmation.
 """
 
 from __future__ import annotations
 
+import contextlib
+
 import structlog
 from aiogram import Bot, F, Router
+from aiogram.exceptions import TelegramBadRequest, TelegramNotFound
 from aiogram.filters import StateFilter
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
@@ -15,12 +18,12 @@ from dishka import FromDishka
 from dishka.integrations.aiogram import inject
 
 from libs.config import Settings
+from libs.flows.text_input_cli import handle_llm_review, start_cli_normalization
 from libs.flows.text_input_llm import (
     FlowStepAction,
     FlowStepCb,
     TextInputLLMConfig,
     create_text_input_llm_router,
-    normalize_text_input,
 )
 from libs.templates.flows import FlowPrompts, flow_prompt_text_input
 from potential.features.potential_pipeline.callbacks import (
@@ -30,26 +33,26 @@ from potential.features.potential_pipeline.callbacks import (
 from potential.features.potential_pipeline.render.flow_screen import (
     make_flow_screen_builder,
 )
-from potential.features.potential_pipeline.render.llm_error_banner import (
-    format_llm_error_banner,
-)
 from potential.features.potential_pipeline.render.main_card import (
     fire_and_forget_card_render,
 )
 from potential.features.potential_pipeline.render.sub_treatment import (
     fire_and_forget_sub_treatment_render,
 )
+from potential.providers.normalizer import NormalizerProcessManager
 from potential.services.protocols import (
     CardFetcher,
-    LLMNormalizer,
     TreatmentCanceller,
 )
 
 logger = structlog.get_logger(__name__)
 
+_TG_ERRORS = (TelegramBadRequest, TelegramNotFound)
+
 
 class TreatmentCancelSG(StatesGroup):
     waiting_input = State()
+    waiting_llm_review = State()
 
 
 def create_treatment_cancel_flow_router() -> Router:
@@ -65,16 +68,31 @@ def create_treatment_cancel_flow_router() -> Router:
 
     @parent.message(TreatmentCancelSG.waiting_input, F.text)
     @inject
-    async def on_input_save(
+    async def stage1_input(
         msg: Message,
         state: FSMContext,
-        llm: FromDishka[LLMNormalizer],
+        process_manager: FromDishka[NormalizerProcessManager],
+        bot: FromDishka[Bot],
+    ) -> None:
+        await start_cli_normalization(
+            msg, state, bot, process_manager,
+            event_context="причина отмены лечения",
+        )
+
+    @parent.message(TreatmentCancelSG.waiting_llm_review, F.text)
+    @inject
+    async def stage1_confirm(
+        msg: Message,
+        state: FSMContext,
+        process_manager: FromDishka[NormalizerProcessManager],
         canceller: FromDishka[TreatmentCanceller],
         card_fetcher: FromDishka[CardFetcher],
         bot: FromDishka[Bot],
         settings: FromDishka[Settings],
     ) -> None:
-        ctx = await normalize_text_input(msg, state, llm)
+        ctx = await handle_llm_review(msg, state, bot, process_manager)
+        if ctx is None:
+            return
         card = await card_fetcher.fetch_card(
             contact_id=ctx.entity_id,
             telegram_id=ctx.telegram_id,
@@ -88,29 +106,22 @@ def create_treatment_cancel_flow_router() -> Router:
             )
             await state.clear()
             return
-        # S13 sub-scope D: LLM failure → render sub-treatment with banner.
-        if ctx.llm_failed:
-            await state.clear()
-            banner = format_llm_error_banner(ctx.error_category or "transient")
-            fire_and_forget_sub_treatment_render(
-                bot,
-                ctx.telegram_id,
-                card=card,
-                state=card.track_b,
-                msg_id=ctx.entry_msg_id,
-                error_banner=banner,
-            )
-            return
+        cli_msg_ids = ctx.cli_msg_ids
+        entry_msg_id = ctx.entry_msg_id
         await state.clear()
         await canceller.cancel_treatment_not_treated(
             contact_id=ctx.entity_id,
             telegram_id=ctx.telegram_id,
             previous_event_id=prev,
-            original_lang=ctx.original_lang,  # type: ignore[arg-type]
-            normalized_by_llm=ctx.normalized_by_llm,
+            original_lang="ru",
+            normalized_by_llm=True,
             full_ru=ctx.full_ru,
             full_uz=ctx.full_uz,
         )
+        delete_ids = [i for i in [entry_msg_id, *cli_msg_ids] if i]
+        if delete_ids:
+            with contextlib.suppress(*_TG_ERRORS):
+                await bot.delete_messages(ctx.telegram_id, delete_ids)
         card2 = await card_fetcher.fetch_card(
             contact_id=ctx.entity_id,
             telegram_id=ctx.telegram_id,
@@ -119,12 +130,15 @@ def create_treatment_cancel_flow_router() -> Router:
             bot,
             ctx.telegram_id,
             card2,
-            msg_id=ctx.entry_msg_id,
+            msg_id=entry_msg_id,
             webapp_url=settings.call.webapp_url or "",
         )
 
     @parent.callback_query(
-        StateFilter(TreatmentCancelSG.waiting_input),
+        StateFilter(
+            TreatmentCancelSG.waiting_input,
+            TreatmentCancelSG.waiting_llm_review,
+        ),
         FlowStepCb.filter(F.step == FlowStepAction.CANCEL),
     )
     @inject
@@ -139,7 +153,17 @@ def create_treatment_cancel_flow_router() -> Router:
         telegram_id = cb.from_user.id
         entity_id = int(data.get("contact_id", 0))
         entry_msg_id = int(data.get("entry_msg_id", 0))
+        cli_msg_ids: list[int] = list(data.get("cli_msg_ids", []))
+        logger.info(
+            "normalizer_cancelled",
+            tid=telegram_id,
+            contact_id=entity_id,
+            correction_count=int(data.get("correction_count", 0)),
+        )
         await state.set_state(None)
+        if cli_msg_ids:
+            with contextlib.suppress(*_TG_ERRORS):
+                await bot.delete_messages(telegram_id, cli_msg_ids)
         card = await card_fetcher.fetch_card(
             contact_id=entity_id,
             telegram_id=telegram_id,

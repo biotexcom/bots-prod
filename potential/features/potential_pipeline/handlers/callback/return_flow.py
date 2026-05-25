@@ -26,6 +26,7 @@ from typing import Any, Literal
 
 import structlog
 from aiogram import Bot, F, Router, flags
+from aiogram.exceptions import TelegramBadRequest, TelegramNotFound
 from aiogram.filters import Filter, StateFilter
 from aiogram.filters.callback_data import CallbackData
 from aiogram.fsm.context import FSMContext
@@ -42,12 +43,12 @@ from redis.asyncio import Redis
 
 from call_bot.errors import ContactNotFoundError
 from libs.config import Settings
+from libs.flows.text_input_cli import handle_llm_review, start_cli_normalization
 from libs.flows.text_input_llm import (
     FlowStepAction,
     FlowStepCb,
     TextInputLLMConfig,
     create_text_input_llm_router,
-    normalize_text_input,
 )
 from libs.i18n import _lang_var
 from libs.telegram.colored_button import styled_button
@@ -59,9 +60,6 @@ from potential.features.potential_pipeline.render.flow_screen import (
 )
 from potential.features.potential_pipeline.render.list_view import (
     fire_and_forget_list_render,
-)
-from potential.features.potential_pipeline.render.llm_error_banner import (
-    format_llm_error_banner,
 )
 from potential.features.potential_pipeline.render.main_card import (
     fire_and_forget_card_render,
@@ -76,6 +74,7 @@ from potential.features.potential_pipeline.templates.main_card import (
     MainCardTemplates,
 )
 from potential.models.card_data import PotentialCardData
+from potential.providers.normalizer import NormalizerProcessManager
 from potential.repositories.redis_potential_session import RedisPotentialSession
 from potential.services.batch_cleanup import remove_contact_from_all_batches
 from potential.services.history_suggestion import (
@@ -85,17 +84,19 @@ from potential.services.history_suggestion import (
 from potential.services.protocols import (
     CardFetcher,
     ListPageFetcher,
-    LLMNormalizer,
     QueueReturner,
 )
 from potential.services.track_state.filter_migration import parse_filter_or_default
 
 logger = structlog.get_logger(__name__)
 
+_TG_ERRORS = (TelegramBadRequest, TelegramNotFound)
+
 
 class CallbackFlowSG(StatesGroup):
     step0_suggestions = State()
     waiting_input = State()
+    waiting_llm_review = State()
     confirming = State()
 
 
@@ -278,6 +279,7 @@ async def _show_confirmation(
     full_ru: str,
     full_uz: str,
     normalized_by_llm: bool,
+    cli_msg_ids: list[int] | None = None,
 ) -> None:
     await state.update_data(
         confirm_reason_code=reason_code,
@@ -285,6 +287,8 @@ async def _show_confirmation(
         confirm_full_uz=full_uz,
         confirm_normalized_by_llm=normalized_by_llm,
     )
+    if cli_msg_ids is not None:
+        await state.update_data(cli_msg_ids=cli_msg_ids)
     await state.set_state(CallbackFlowSG.confirming)
 
     card = await card_fetcher.fetch_card(
@@ -446,27 +450,25 @@ def create_callback_flow_router() -> Router:
     async def on_input_save(
         msg: Message,
         state: FSMContext,
-        llm: FromDishka[LLMNormalizer],
+        process_manager: FromDishka[NormalizerProcessManager],
+        bot: FromDishka[Bot],
+    ) -> None:
+        await start_cli_normalization(
+            msg, state, bot, process_manager,
+            event_context="причина возврата в обзвон",
+        )
+
+    @parent.message(CallbackFlowSG.waiting_llm_review, F.text)
+    @inject
+    async def on_input_confirm(
+        msg: Message,
+        state: FSMContext,
+        process_manager: FromDishka[NormalizerProcessManager],
         card_fetcher: FromDishka[CardFetcher],
         bot: FromDishka[Bot],
-        settings: FromDishka[Settings],
     ) -> None:
-        ctx = await normalize_text_input(msg, state, llm)
-        if ctx.llm_failed:
-            await state.set_state(None)
-            card_failed = await card_fetcher.fetch_card(
-                contact_id=ctx.entity_id,
-                telegram_id=ctx.telegram_id,
-            )
-            banner = format_llm_error_banner(ctx.error_category or "transient")
-            fire_and_forget_card_render(
-                bot,
-                ctx.telegram_id,
-                card_failed,
-                msg_id=ctx.entry_msg_id,
-                error_banner=banner,
-                webapp_url=settings.call.webapp_url,
-            )
+        ctx = await handle_llm_review(msg, state, bot, process_manager)
+        if ctx is None:
             return
         await _show_confirmation(
             state,
@@ -478,7 +480,8 @@ def create_callback_flow_router() -> Router:
             reason_code="manager_custom",
             full_ru=ctx.full_ru,
             full_uz=ctx.full_uz,
-            normalized_by_llm=ctx.normalized_by_llm,
+            normalized_by_llm=True,
+            cli_msg_ids=ctx.cli_msg_ids,
         )
 
     # ---- Confirmation [✅ Да] ----
@@ -560,7 +563,10 @@ def create_callback_flow_router() -> Router:
     # ---- CANCEL on waiting_input → back to preconfirm ----
 
     @parent.callback_query(
-        StateFilter(CallbackFlowSG.waiting_input),
+        StateFilter(
+            CallbackFlowSG.waiting_input,
+            CallbackFlowSG.waiting_llm_review,
+        ),
         FlowStepCb.filter(F.step == FlowStepAction.CANCEL),
     )
     @inject

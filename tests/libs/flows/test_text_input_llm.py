@@ -10,17 +10,12 @@ Full FSM cycle is tested via the Track A consumer tests in
 from __future__ import annotations
 
 import pytest
-from aiogram import Dispatcher
 from aiogram.filters import Filter
-from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
-from aiogram.fsm.storage.base import StorageKey
-from aiogram.types import CallbackQuery, User
+from aiogram.types import CallbackQuery
 
 from libs.flows import (
-    SaveContext,
     TextInputLLMConfig,
-    build_save_context,
     create_text_input_llm_router,
 )
 from tests.libs.flows.conftest import FlowStates, FlowTextCallbacks

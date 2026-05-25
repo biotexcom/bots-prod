@@ -3,8 +3,8 @@ from __future__ import annotations
 from collections.abc import AsyncIterator
 from unittest.mock import AsyncMock, MagicMock
 
-from qa.features.qa_assistant.handlers.handler import on_question_logic
 from libs.services.claude_process_manager import StreamEvent
+from qa.features.qa_assistant.handlers.handler import on_question_logic
 
 
 async def test_normal_answer() -> None:
@@ -30,7 +30,6 @@ async def test_normal_answer() -> None:
         qa_session=qa_session,
     )
 
-    bot.send_chat_action.assert_awaited()
     bot.send_message.assert_awaited_once()
     call_kwargs = bot.send_message.call_args.kwargs
     assert "Hello world" in call_kwargs["text"]

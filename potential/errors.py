@@ -11,17 +11,12 @@ __all__ = [
     "FinalePreconditionsNotMet",
     "FinaleWriteError",
     "FinalizationError",
-    "LLMApiError",
     "PotentialError",
 ]
 
 
 class PotentialError(BaseAppError):
     """Root for potential domain errors."""
-
-
-class LLMApiError(InfraError):
-    """Gemini API failed after retries — raised by LLMNormalizer (lands in S3)."""
 
 
 class EventNotFoundError(PotentialError):

@@ -12,7 +12,7 @@ from typing import Any
 
 import structlog
 from aiogram import Bot
-from aiogram.types import InlineKeyboardMarkup
+from aiogram.types import InlineKeyboardMarkup, Message
 
 from call_bot.errors import ContactNotFoundError
 from libs.common.time import business_today
@@ -119,15 +119,22 @@ def build_flow_screen_text(
 async def show_stage2_calendar(
     *,
     bot: Bot,
-    ctx: SaveContext,
+    ctx: SaveContext | None = None,
     cancel_label: str,
     card_fetcher: CardFetcher,
     lang: str,
     track_context: str | None = None,
     full_ru_override: str = "",
     full_uz_override: str = "",
-) -> None:
+    telegram_id: int = 0,
+    entity_id: int = 0,
+    send_new: bool = False,
+) -> Message | None:
     from libs.flows.date_picker import build_calendar
+
+    tid = telegram_id or (ctx.telegram_id if ctx else 0)
+    eid = entity_id or (ctx.entity_id if ctx else 0)
+    mid = ctx.entry_msg_id if ctx else 0
 
     calendar = build_calendar(lang)
     kb: InlineKeyboardMarkup = await calendar.start_calendar()
@@ -141,8 +148,8 @@ async def show_stage2_calendar(
         ],
     )
     card = await card_fetcher.fetch_card(
-        contact_id=ctx.entity_id,
-        telegram_id=ctx.telegram_id,
+        contact_id=eid,
+        telegram_id=tid,
     )
     header_block = build_flow_screen_text(
         card=card,
@@ -151,13 +158,18 @@ async def show_stage2_calendar(
         full_uz_override=full_uz_override,
     )
     text = f"{header_block}\n\n{FlowPrompts.date_picker()}"
+    if send_new:
+        return await bot.send_message(
+            tid, text, reply_markup=kb, parse_mode="HTML",
+        )
     await edit_message(
         bot,
-        chat_id=ctx.telegram_id,
-        message_id=ctx.entry_msg_id,
+        chat_id=tid,
+        message_id=mid,
         text=text,
         reply_markup=kb,
     )
+    return None
 
 
 def make_flow_screen_builder(

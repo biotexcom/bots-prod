@@ -37,7 +37,7 @@ from potential.features import auto_discover as discover_potential_features
 pytestmark = [pytest.mark.timeout(30)]
 
 
-EXPECTED_WAITING_STATE_COUNT = 21
+EXPECTED_WAITING_STATE_COUNT = 42
 
 
 def _iter_states_groups(package: ModuleType) -> list[type[StatesGroup]]:
@@ -60,14 +60,14 @@ def _iter_states_groups(package: ModuleType) -> list[type[StatesGroup]]:
 
 
 def test_source_grep_count_of_waiting_states_matches_expected() -> None:
-    """Source-grep count of waiting_input State declarations."""
+    """Source-grep count of waiting_input + waiting_llm_review State declarations."""
     handlers_root = Path(handlers_pkg.__file__).parent
-    pattern = re.compile(r"waiting_input\s*=\s*State\(\)")
+    pattern = re.compile(r"waiting_(input|llm_review)\s*=\s*State\(\)")
     count = 0
     for path in handlers_root.rglob("*.py"):
         count += len(pattern.findall(path.read_text(encoding="utf-8")))
     assert count == EXPECTED_WAITING_STATE_COUNT, (
-        f"Expected {EXPECTED_WAITING_STATE_COUNT} waiting_(input|manual) State "
+        f"Expected {EXPECTED_WAITING_STATE_COUNT} waiting_(input|llm_review) State "
         f"definitions in {handlers_root}, found {count}. If a new text-input "
         f"flow was added, update _TEXT_INPUT_GROUPS in handlers/__init__.py "
         f"AND bump EXPECTED_WAITING_STATE_COUNT here."
@@ -94,7 +94,7 @@ async def test_every_waiting_state_is_registered_in_global_content_filter() -> N
     # Assert
     missing: list[str] = []
     for sg in _iter_states_groups(handlers_pkg):
-        for attr_name in ("waiting_input",):
+        for attr_name in ("waiting_input", "waiting_llm_review"):
             state = getattr(sg, attr_name, None)
             if (
                 isinstance(state, State)

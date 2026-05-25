@@ -71,5 +71,6 @@ USER app
 # Smoke test — catch broken imports at build time
 RUN python -V && python -Ic "import call_bot"
 RUN bash scripts/setup_qa_assistant.sh
+RUN bash scripts/setup_potential_normalizer.sh
 
 CMD ["uvicorn", "main:create_app", "--factory", "--host", "0.0.0.0", "--port", "8080", "--loop", "uvloop", "--timeout-graceful-shutdown", "25"]

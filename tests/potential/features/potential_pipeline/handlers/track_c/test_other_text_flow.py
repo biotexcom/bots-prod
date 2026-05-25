@@ -47,10 +47,9 @@ def test_router_has_expected_handlers() -> None:
     assert len(sub_handlers) == 1
 
 
-def test_other_flow_states_group_two_states() -> None:
-    """Stage 1 (waiting_input) + stage 2 (waiting_end_date) = 2 total."""
+def test_other_flow_states_group_three_states() -> None:
     names = {s.split(":")[-1] for s in OtherFlowSG.__state_names__}
-    assert names == {"waiting_input", "waiting_end_date"}
+    assert names == {"waiting_input", "waiting_llm_review", "waiting_end_date"}
 
 
 async def test_enter_other_flow_writes_fsm_data(

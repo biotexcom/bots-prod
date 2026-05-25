@@ -12,7 +12,7 @@
 #   ERROR_TOPIC_GROUP_ID, ERROR_TOPIC_ID — error topic notifications
 #   UNITALK_API_URL, UNITALK_API_TOKEN  — telephony
 #   UNITALK_WEBHOOK_SECRET              — telephony
-#   GEMINI_API_KEY                      — potential LLM normalizer
+#   GEMINI_API_KEY                      — Google Gemini (legacy, OCR)
 #   DOMAIN, DUCKDNS_API_TOKEN           — SSL / DNS
 #   TELEGRAM_WEBHOOK_SECRET             — webhook endpoint auth token
 
@@ -128,6 +128,7 @@ jobs:
             TELEGRAM_WEBHOOK_SECRET=${{ secrets.TELEGRAM_WEBHOOK_SECRET }}
             CALL__WEBAPP_URL=https://${{ secrets.DOMAIN }}/webapp
             QA_PROJECT_PATH=/app/qa-assistant
+            POTENTIAL_NORMALIZER_PROJECT_PATH=/app/potential-normalizer
             DUCKDNS_API_TOKEN=${{ secrets.DUCKDNS_API_TOKEN }}
             ENVEOF
 

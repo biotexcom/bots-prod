@@ -7,8 +7,11 @@ Doctor_2nd rejection does NOT trigger GLOBAL STOP (S36 line 3041).
 
 from __future__ import annotations
 
+import contextlib
+
 import structlog
 from aiogram import Bot, F, Router
+from aiogram.exceptions import TelegramBadRequest, TelegramNotFound
 from aiogram.filters import StateFilter
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
@@ -18,12 +21,12 @@ from dishka.integrations.aiogram import inject
 
 from libs.config import Settings
 from libs.flows.date_picker import build_calendar
+from libs.flows.text_input_cli import handle_llm_review, start_cli_normalization
 from libs.flows.text_input_llm import (
     FlowStepAction,
     FlowStepCb,
     TextInputLLMConfig,
     create_text_input_llm_router,
-    normalize_text_input,
 )
 from libs.i18n import _lang_var
 from libs.telegram.calendar import CalendarCallback
@@ -36,26 +39,26 @@ from potential.features.potential_pipeline.render.flow_screen import (
     make_flow_screen_builder,
     show_stage2_calendar,
 )
-from potential.features.potential_pipeline.render.llm_error_banner import (
-    format_llm_error_banner,
-)
 from potential.features.potential_pipeline.render.main_card import (
     fire_and_forget_card_render,
 )
 from potential.features.potential_pipeline.render.sub_donor_verdict import (
     fire_and_forget_sub_donor_verdict_render,
 )
+from potential.providers.normalizer import NormalizerProcessManager
 from potential.services.protocols import (
     CardFetcher,
     DonorVerdictRecorder,
-    LLMNormalizer,
 )
 
 logger = structlog.get_logger(__name__)
 
+_TG_ERRORS = (TelegramBadRequest, TelegramNotFound)
+
 
 class DonorVerdictRejectedSG(StatesGroup):
     waiting_input = State()
+    waiting_llm_review = State()
     waiting_date = State()
 
 
@@ -79,11 +82,28 @@ def create_donor_verdict_rejected_flow_router() -> Router:
     async def on_input_stage1(
         msg: Message,
         state: FSMContext,
-        llm: FromDishka[LLMNormalizer],
+        process_manager: FromDishka[NormalizerProcessManager],
         card_fetcher: FromDishka[CardFetcher],
         bot: FromDishka[Bot],
     ) -> None:
-        ctx = await normalize_text_input(msg, state, llm)
+        await start_cli_normalization(
+            msg, state, bot, process_manager,
+            event_context="причина отказа 2-го врача",
+        )
+
+
+    @parent.message(DonorVerdictRejectedSG.waiting_llm_review, F.text)
+    @inject
+    async def stage1_confirm(
+        msg: Message,
+        state: FSMContext,
+        process_manager: FromDishka[NormalizerProcessManager],
+        card_fetcher: FromDishka[CardFetcher],
+        bot: FromDishka[Bot],
+    ) -> None:
+        ctx = await handle_llm_review(msg, state, bot, process_manager)
+        if ctx is None:
+            return
         card = await card_fetcher.fetch_card(
             contact_id=ctx.entity_id,
             telegram_id=ctx.telegram_id,
@@ -91,57 +111,38 @@ def create_donor_verdict_rejected_flow_router() -> Router:
         prev = card.doctor_2nd.scheduled_event_id
         if prev is None:
             logger.warning(
-                "donor_verdict_rejected_no_analysis_result",
+                "donor_verdict_rejected_no_scheduled_stage1",
                 telegram_id=ctx.telegram_id,
                 contact_id=ctx.entity_id,
             )
             await state.clear()
-            fire_and_forget_sub_donor_verdict_render(
-                bot,
-                ctx.telegram_id,
-                card=card,
-                state=card.track_b,
-                msg_id=ctx.entry_msg_id,
-            )
-            return
-        if ctx.llm_failed:
-            await state.clear()
-            banner = format_llm_error_banner(ctx.error_category or "transient")
-            fire_and_forget_sub_donor_verdict_render(
-                bot,
-                ctx.telegram_id,
-                card=card,
-                state=card.track_b,
-                msg_id=ctx.entry_msg_id,
-                error_banner=banner,
-            )
             return
         await state.update_data(
             full_ru=ctx.full_ru,
             full_uz=ctx.full_uz,
             previous_event_id=prev,
-            original_lang=ctx.original_lang,
-            normalized_by_llm=ctx.normalized_by_llm,
         )
         await state.set_state(DonorVerdictRejectedSG.waiting_date)
-        await show_stage2_calendar(
+        calendar_msg = await show_stage2_calendar(
             bot=bot,
-            ctx=ctx,
             cancel_label=FlowPrompts.calendar_cancel_label(),
             card_fetcher=card_fetcher,
             lang=_lang_var.get(),
             track_context="doctor_2nd",
-        )
-        logger.info(
-            "donor_verdict_rejected_stage1_to_calendar",
+            full_ru_override=ctx.full_ru,
+            full_uz_override=ctx.full_uz,
             telegram_id=ctx.telegram_id,
-            contact_id=ctx.entity_id,
+            entity_id=ctx.entity_id,
+            send_new=True,
         )
-
-    # ===== Stage 1 CANCEL: text-input → restore sub-donor-verdict =====
+        if calendar_msg:
+            await state.update_data(calendar_msg_id=calendar_msg.message_id)
 
     @parent.callback_query(
-        StateFilter(DonorVerdictRejectedSG.waiting_input),
+        StateFilter(
+            DonorVerdictRejectedSG.waiting_input,
+            DonorVerdictRejectedSG.waiting_llm_review,
+        ),
         FlowStepCb.filter(F.step == FlowStepAction.CANCEL),
     )
     @inject
@@ -203,6 +204,8 @@ def create_donor_verdict_rejected_flow_router() -> Router:
         data = await state.get_data()
         entity_id = int(data.get("contact_id", 0))
         entry_msg_id = int(data.get("entry_msg_id", 0))
+        calendar_msg_id = int(data.get("calendar_msg_id", 0))
+        cli_msg_ids: list[int] = list(data.get("cli_msg_ids", []))
         previous_event_id = int(data.get("previous_event_id", 0))
         if not entity_id or not previous_event_id:
             logger.warning(
@@ -239,11 +242,16 @@ def create_donor_verdict_rejected_flow_router() -> Router:
             contact_id=entity_id,
             telegram_id=telegram_id,
         )
+        delete_ids = [i for i in [entry_msg_id, *cli_msg_ids] if i]
+        if delete_ids:
+            with contextlib.suppress(*_TG_ERRORS):
+                await bot.delete_messages(telegram_id, delete_ids)
+        render_msg_id = calendar_msg_id or entry_msg_id
         fire_and_forget_card_render(
             bot,
             telegram_id,
             card,
-            msg_id=entry_msg_id,
+            msg_id=render_msg_id,
             webapp_url=settings.call.webapp_url or "",
         )
 
@@ -265,6 +273,8 @@ def create_donor_verdict_rejected_flow_router() -> Router:
         telegram_id = cb.from_user.id
         contact_id = data.get("contact_id")
         entry_msg_id = data.get("entry_msg_id")
+        calendar_msg_id = int(data.get("calendar_msg_id", 0))
+        cli_msg_ids: list[int] = list(data.get("cli_msg_ids", []))
         if contact_id is None or entry_msg_id is None:
             logger.warning(
                 "donor_verdict_rejected_stage2_cancel_missing_fsm",
@@ -277,12 +287,17 @@ def create_donor_verdict_rejected_flow_router() -> Router:
             contact_id=int(contact_id),
             telegram_id=telegram_id,
         )
+        delete_ids = [i for i in [entry_msg_id, *cli_msg_ids] if i]
+        if delete_ids:
+            with contextlib.suppress(*_TG_ERRORS):
+                await bot.delete_messages(telegram_id, delete_ids)
+        render_msg_id = calendar_msg_id or int(entry_msg_id)
         fire_and_forget_sub_donor_verdict_render(
             bot,
             telegram_id,
             card=card,
             state=card.track_b,
-            msg_id=int(entry_msg_id),
+            msg_id=render_msg_id,
         )
 
     return parent

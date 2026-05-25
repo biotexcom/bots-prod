@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from potential.features.potential_pipeline.handlers.track_a.period_reschedule_flow import (
+from potential.features.potential_pipeline.handlers.track_a.period_reschedule_flow import (  # noqa: E501
     PeriodRescheduleSG,
     create_period_reschedule_router,
 )
@@ -19,9 +19,9 @@ def test_sg_defines_required_states() -> None:
 
 
 def test_router_registers_handlers() -> None:
-    """Parent owns: stage1_input (message) + stage1_cancel + stage2_calendar + stage2_cancel."""
+    """Parent: stage1_input + stage1_cancel + stage2_calendar + stage2_cancel."""
     router = create_period_reschedule_router()
-    assert len(router.message.handlers) == 1
+    assert len(router.message.handlers) == 2
     # 3 callback handlers: stage1_cancel + stage2_calendar + stage2_cancel.
     # Entry lives in the included text_input_llm sub-router.
     assert len(router.callback_query.handlers) == 3

@@ -5,8 +5,12 @@ Phase S12 — one-step semantics for stage 1.
 
 from __future__ import annotations
 
+import contextlib
+from typing import Literal
+
 import structlog
 from aiogram import Bot, F, Router
+from aiogram.exceptions import TelegramBadRequest, TelegramNotFound
 from aiogram.filters import StateFilter
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
@@ -16,12 +20,12 @@ from dishka.integrations.aiogram import inject
 
 from libs.config import Settings
 from libs.flows.date_picker import build_calendar
+from libs.flows.text_input_cli import handle_llm_review, start_cli_normalization
 from libs.flows.text_input_llm import (
     FlowStepAction,
     FlowStepCb,
     TextInputLLMConfig,
     create_text_input_llm_router,
-    normalize_text_input,
 )
 from libs.i18n import _lang_var, _t
 from libs.telegram.calendar import CalendarCallback
@@ -34,22 +38,21 @@ from potential.features.potential_pipeline.render.flow_screen import (
     make_flow_screen_builder,
     show_stage2_calendar,
 )
-from potential.features.potential_pipeline.render.llm_error_banner import (
-    format_llm_error_banner,
-)
 from potential.features.potential_pipeline.render.main_card import (
     fire_and_forget_card_render,
 )
 from potential.features.potential_pipeline.render.sub_treatment import (
     fire_and_forget_sub_treatment_render,
 )
+from potential.providers.normalizer import NormalizerProcessManager
 from potential.services.protocols import (
     CardFetcher,
-    LLMNormalizer,
     TreatmentProlonger,
 )
 
 logger = structlog.get_logger(__name__)
+
+_TG_ERRORS = (TelegramBadRequest, TelegramNotFound)
 
 
 async def _prolong_prompt(_tid: int, _eid: int, _lang: str) -> str:
@@ -61,6 +64,7 @@ async def _prolong_prompt(_tid: int, _eid: int, _lang: str) -> str:
 
 class TreatmentProlongSG(StatesGroup):
     waiting_input = State()
+    waiting_llm_review = State()
     waiting_end_date = State()
 
 
@@ -80,51 +84,53 @@ def create_treatment_prolong_flow_router() -> Router:
     async def stage1_input(
         msg: Message,
         state: FSMContext,
-        llm: FromDishka[LLMNormalizer],
+        process_manager: FromDishka[NormalizerProcessManager],
         card_fetcher: FromDishka[CardFetcher],
         bot: FromDishka[Bot],
     ) -> None:
-        ctx = await normalize_text_input(msg, state, llm)
-        # S13 sub-scope D: LLM failure → render sub-treatment with banner; abort
-        # the stage 2 calendar transition.
-        if ctx.llm_failed:
-            await state.clear()
-            card = await card_fetcher.fetch_card(
-                contact_id=ctx.entity_id,
-                telegram_id=ctx.telegram_id,
-            )
-            banner = format_llm_error_banner(ctx.error_category or "transient")
-            fire_and_forget_sub_treatment_render(
-                bot,
-                ctx.telegram_id,
-                card=card,
-                state=card.track_b,
-                msg_id=ctx.entry_msg_id,
-                error_banner=banner,
-            )
+        await start_cli_normalization(
+            msg, state, bot, process_manager,
+            event_context="изменение лечения",
+        )
+
+
+    @parent.message(TreatmentProlongSG.waiting_llm_review, F.text)
+    @inject
+    async def stage1_confirm(
+        msg: Message,
+        state: FSMContext,
+        process_manager: FromDishka[NormalizerProcessManager],
+        card_fetcher: FromDishka[CardFetcher],
+        bot: FromDishka[Bot],
+    ) -> None:
+        ctx = await handle_llm_review(msg, state, bot, process_manager)
+        if ctx is None:
             return
         await state.update_data(
-            addition_ru=ctx.full_ru,
-            addition_uz=ctx.full_uz,
             addition_full_ru=ctx.full_ru,
             addition_full_uz=ctx.full_uz,
-            addition_lang=ctx.original_lang,
-            addition_normalized=ctx.normalized_by_llm,
         )
         await state.set_state(TreatmentProlongSG.waiting_end_date)
-        await show_stage2_calendar(
+        calendar_msg = await show_stage2_calendar(
             bot=bot,
-            ctx=ctx,
             cancel_label=FlowPrompts.calendar_cancel_label(),
             card_fetcher=card_fetcher,
             lang=_lang_var.get(),
             track_context="treatment",
             full_ru_override=ctx.full_ru,
             full_uz_override=ctx.full_uz,
+            telegram_id=ctx.telegram_id,
+            entity_id=ctx.entity_id,
+            send_new=True,
         )
+        if calendar_msg:
+            await state.update_data(calendar_msg_id=calendar_msg.message_id)
 
     @parent.callback_query(
-        StateFilter(TreatmentProlongSG.waiting_input),
+        StateFilter(
+            TreatmentProlongSG.waiting_input,
+            TreatmentProlongSG.waiting_llm_review,
+        ),
         FlowStepCb.filter(F.step == FlowStepAction.CANCEL),
     )
     @inject
@@ -139,7 +145,17 @@ def create_treatment_prolong_flow_router() -> Router:
         telegram_id = cb.from_user.id
         entity_id = int(data.get("contact_id", 0))
         entry_msg_id = int(data.get("entry_msg_id", 0))
+        cli_msg_ids: list[int] = list(data.get("cli_msg_ids", []))
+        logger.info(
+            "normalizer_cancelled",
+            tid=telegram_id,
+            contact_id=entity_id,
+            correction_count=int(data.get("correction_count", 0)),
+        )
         await state.set_state(None)
+        if cli_msg_ids:
+            with contextlib.suppress(*_TG_ERRORS):
+                await bot.delete_messages(telegram_id, cli_msg_ids)
         card = await card_fetcher.fetch_card(
             contact_id=entity_id,
             telegram_id=telegram_id,
@@ -177,12 +193,16 @@ def create_treatment_prolong_flow_router() -> Router:
         data = await state.get_data()
         entity_id = int(data.get("contact_id", 0))
         entry_msg_id = int(data.get("entry_msg_id", 0))
+        calendar_msg_id = int(data.get("calendar_msg_id", 0))
+        cli_msg_ids: list[int] = list(data.get("cli_msg_ids", []))
         addition_ru = str(data.get("addition_ru", ""))
         addition_uz = str(data.get("addition_uz", ""))
         addition_full_ru = str(data.get("addition_full_ru", addition_ru))
         addition_full_uz = str(data.get("addition_full_uz", addition_uz))
-        addition_lang = str(data.get("addition_lang", "ru"))
-        addition_normalized = bool(data.get("addition_normalized", False))
+        addition_lang: Literal["ru", "uz"] = (
+            "uz" if _lang_var.get() == "uz" else "ru"
+        )
+        addition_normalized = True
 
         card = await card_fetcher.fetch_card(
             contact_id=entity_id,
@@ -215,11 +235,16 @@ def create_treatment_prolong_flow_router() -> Router:
         # S13 sub-scope B: SAVE → main card, not source sub-treatment.
         # See PM-S13-4: tiny race window with concurrent CALL_END webhook is
         # acceptable since trainee in `potential` tab is not in `obzvon` tab.
+        delete_ids = [i for i in [entry_msg_id, *cli_msg_ids] if i]
+        if delete_ids:
+            with contextlib.suppress(*_TG_ERRORS):
+                await bot.delete_messages(telegram_id, delete_ids)
+        render_msg_id = calendar_msg_id or entry_msg_id
         fire_and_forget_card_render(
             bot,
             telegram_id,
             card2,
-            msg_id=entry_msg_id,
+            msg_id=render_msg_id,
             webapp_url=settings.call.webapp_url,
         )
 
@@ -239,17 +264,24 @@ def create_treatment_prolong_flow_router() -> Router:
         telegram_id = cb.from_user.id
         entity_id = int(data.get("contact_id", 0))
         entry_msg_id = int(data.get("entry_msg_id", 0))
+        calendar_msg_id = int(data.get("calendar_msg_id", 0))
+        cli_msg_ids: list[int] = list(data.get("cli_msg_ids", []))
         await state.set_state(None)
         card = await card_fetcher.fetch_card(
             contact_id=entity_id,
             telegram_id=telegram_id,
         )
+        delete_ids = [i for i in [entry_msg_id, *cli_msg_ids] if i]
+        if delete_ids:
+            with contextlib.suppress(*_TG_ERRORS):
+                await bot.delete_messages(telegram_id, delete_ids)
+        render_msg_id = calendar_msg_id or entry_msg_id
         fire_and_forget_sub_treatment_render(
             bot,
             telegram_id,
             card=card,
             state=card.track_b,
-            msg_id=entry_msg_id,
+            msg_id=render_msg_id,
         )
 
     return parent

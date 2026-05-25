@@ -51,12 +51,6 @@ class FilterCountsReader(Protocol):
     ) -> dict[FilterCategory, int]: ...
 
 
-class LLMNormalizer(Protocol):
-    """Stub — removed in S50 (CLI normalization). Kept for import compat until flow migration."""
-
-    ...
-
-
 # ---- Phase S4 Track A service Protocols (one per use-case, ISP) ----
 
 
