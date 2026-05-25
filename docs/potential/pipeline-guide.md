@@ -9,8 +9,8 @@ The potential pipeline manages girls who want to join the surrogacy program (or 
 1. **Start** — girl wants to join. Either learn her period dates immediately, or she has "другое" first (consult husband, ask mother, attend wedding, etc.) — wait, then learn period dates.
 2. **Period** — schedule the start day.
 3. **COCs (КОКи)** — girl takes birth control pills for 21 days. Rarely (1 in 20) the doctor extends by one more pack (e.g., a cyst that may resolve with additional pills).
-4. **Analyses** — girl submits blood tests around tablet 10, while still taking COCs.
-5. **DIF injections** — can start around tablet 18 if the doctor approves ("подходит, колите ДИФ"). COC course does not always complete full 21 days before DIF begins.
+4. **Analyses** — girl submits blood tests around COC (Regulon) tablet 10, while still taking COCs.
+5. **DIF injections** — can start around COC (Regulon) tablet 18 if the doctor approves ("подходит, колите ДИФ"). COC course does not always complete full 21 days before DIF begins.
 6. **Doctor 1** — reviews analyses:
    - Pass → proceed to DIF (if surrogate) → flight.
    - Light treatment (1–2 months) → treat → resubmit analyses.
