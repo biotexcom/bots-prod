@@ -65,10 +65,11 @@ class FilterCountsService:
         self,
         telegram_id: int,
     ) -> dict[FilterCategory, int]:
-        ids = await self._reader.get_active_ids(telegram_id)
-        if not ids:
+        id_to_program = await self._reader.get_active_ids(telegram_id)
+        if not id_to_program:
             return dict.fromkeys(FilterCategory, 0)
 
+        ids = list(id_to_program)
         events_by_id = await self._events.get_batch_for_contacts(ids)
         now: date = business_today()
         counts: dict[FilterCategory, int] = dict.fromkeys(FilterCategory, 0)
@@ -77,7 +78,7 @@ class FilterCountsService:
             events = events_by_id.get(cid, [])
             period = compute_period(events, now=now)
             coke = compute_coke(events, now=now)
-            track_b = compute_track_b(events, now=now)
+            track_b = compute_track_b(events, now=now, program_type=id_to_program[cid])
             track_c = compute_track_c(events, now=now)
             track_d = compute_track_d(events)
             final = compute_finality(events)

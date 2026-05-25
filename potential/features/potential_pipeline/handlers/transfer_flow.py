@@ -3,12 +3,13 @@
 from __future__ import annotations
 
 import structlog
-from aiogram import Router
+from aiogram import Router, flags
 from aiogram.types import (
     CallbackQuery,
     InlineKeyboardButton,
     InlineKeyboardMarkup,
 )
+from aiogram.utils.callback_answer import CallbackAnswer
 from dishka.integrations.aiogram import FromDishka, inject
 
 from call_bot.repositories.manager_repo import ManagerRepository
@@ -89,10 +90,12 @@ def create_transfer_router() -> Router:
     router = Router(name="transfer_flow")
 
     @router.callback_query(TransferCb.filter())
+    @flags.callback_answer(pre=False)
     @inject
     async def on_transfer_cb(
         callback: CallbackQuery,
         callback_data: TransferCb,
+        callback_answer: CallbackAnswer,
         session: FromDishka[RedisPotentialSession],
         card_fetcher: FromDishka[CardFetcher],
         reassigner: FromDishka[ContactReassigner],
@@ -109,9 +112,7 @@ def create_transfer_router() -> Router:
         contact_id = ui["opened_contact_id"]
         if contact_id is None:
             logger.warning("pot_transfer_no_opened_contact", telegram_id=tid)
-            await callback.answer(
-                TransferTemplates.no_managers(), show_alert=True,
-            )
+            callback_answer.text = TransferTemplates.no_managers()
             return
 
         if callback_data.manager_id == 0:
@@ -140,9 +141,7 @@ def create_transfer_router() -> Router:
                 contact_id=contact_id,
                 to_manager_id=callback_data.manager_id,
             )
-            await callback.answer(
-                TransferTemplates.no_managers(), show_alert=True,
-            )
+            callback_answer.text = TransferTemplates.no_managers()
             return
 
         page = ui["page"] or 1
@@ -172,9 +171,7 @@ def create_transfer_router() -> Router:
             tid,
             blocked_tabs=frozenset(),
         )
-        await callback.answer(
-            TransferTemplates.success(manager_name),
-        )
+        callback_answer.text = TransferTemplates.success(manager_name)
         logger.info(
             "contact_transferred",
             contact_id=contact_id,

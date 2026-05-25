@@ -18,6 +18,8 @@ from libs.common.schedule_delete import schedule_delete
 
 logger = structlog.get_logger(__name__)
 
+_SERVICE_TYPES = frozenset({"pinned_message", "delete_chat_photo", "new_chat_photo"})
+
 
 @dataclass(frozen=True, slots=True)
 class ContentRule:
@@ -78,6 +80,9 @@ class ContentFilterMiddleware(BaseMiddleware):
         # how users initiate or reset interaction; they're handler-routed by
         # aiogram's Command filter regardless of FSM state. Blocking them here
         # would break /start onboarding and any future /command surface.
+        if event.content_type in _SERVICE_TYPES:
+            return await handler(event, data)
+
         text = event.text or event.caption or ""
         if text.startswith("/"):
             return await handler(event, data)

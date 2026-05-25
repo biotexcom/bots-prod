@@ -134,6 +134,10 @@ class ManagerAccessMiddleware(BaseMiddleware):
         if not isinstance(event, Message):
             return await handler(event, data)
 
+        _svc = ("pinned_message", "delete_chat_photo", "new_chat_photo")
+        if event.content_type in _svc:
+            return await handler(event, data)
+
         if event.chat.type != ChatType.PRIVATE:
             return await handler(event, data)
 

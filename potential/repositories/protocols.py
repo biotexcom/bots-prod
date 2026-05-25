@@ -113,7 +113,7 @@ class ContactActiveIdsReader(Protocol):
     in-process for every active contact to count per filter category.
     """
 
-    async def get_active_ids(self, telegram_id: int) -> list[int]: ...
+    async def get_active_ids(self, telegram_id: int) -> dict[int, str | None]: ...
 
 
 @runtime_checkable

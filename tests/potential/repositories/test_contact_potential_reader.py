@@ -246,7 +246,7 @@ class TestGetActiveIds:
     ) -> None:
         await run_migrations(test_pool)
         repo = ContactPotentialRepository(test_pool)
-        assert await repo.get_active_ids(77770) == []
+        assert await repo.get_active_ids(77770) == {}
 
     async def test_returns_only_assigned_hot_warm(
         self,
@@ -265,9 +265,9 @@ class TestGetActiveIds:
         await _set_hot_and_assigned(test_pool, c_other.id, 88888)
 
         repo = ContactPotentialRepository(test_pool)
-        ids = await repo.get_active_ids(tid)
-        assert sorted(ids) == sorted(seeded)
-        assert all(isinstance(i, int) for i in ids)
+        result = await repo.get_active_ids(tid)
+        assert sorted(result) == sorted(seeded)
+        assert all(isinstance(i, int) for i in result)
 
 
 class TestGetFilterCounts:

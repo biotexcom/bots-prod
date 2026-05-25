@@ -28,6 +28,7 @@ class ContactRow:
     id: int
     name: str | None
     pipeline_added_at: datetime
+    program_type: str | None = None
 
 
 @dataclass(frozen=True, slots=True)

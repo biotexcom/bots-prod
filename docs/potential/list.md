@@ -209,7 +209,9 @@ If 2+ active — one in `↳` line (highest priority, with treatment demotion §
 
 ### 1.9. When ⚠️ appears before the name
 
-`⚠️` before name (`⚠️ <b>Name</b>`) if **at least one** track is overdue:
+`⚠️` before name (`⚠️ <b>Name</b>`) if there are **hidden** overdue tracks — meaning overdue tracks that are NOT shown in the `↳` main line. If the only overdue track is already visible in `↳` with its own `⚠️` suffix (e.g. `🧪 28 апр. ⚠️ 27 дн. назад`), the name does NOT get a duplicate `⚠️`.
+
+Overdue conditions per track:
 
 | Track | Overdue condition |
 |---|---|
@@ -232,7 +234,7 @@ If 2+ active — one in `↳` line (highest priority, with treatment demotion §
 | 1 | FINAL | ✈️ | flight_phase == rescheduled |
 | 2 | DIF | 💉 | dif_phase == rescheduled |
 | 3 | Treatment | 🤒 | Treatment is active |
-| 4 | DOCTOR_1ST | 🥼 | track_b.substage == doctor_1st_waiting |
+| 4 | DOCTOR_1ST | 🥼 | Doctor 1st is scheduled (either substage == doctor_1st_waiting, or doctor scheduled before analyses submission) |
 | 5 | Doctor 2nd | 🥼🥼 | Waiting for 2nd doctor verdict |
 | 6 | Analyses | 🧪 | Analyses scheduled, not at doctor stage |
 | 7 | Coke | 💊 | Coke course is active |
@@ -240,7 +242,7 @@ If 2+ active — one in `↳` line (highest priority, with treatment demotion §
 | 9 | Other | 🔖 | Другое is active |
 | 10 | IDLE | 💤 | all tracks EMPTY/CLOSED |
 
-One contact = one group (highest-priority active track). No group headers — category is identified by the icon in the row.
+One contact = one group (highest-priority active track, with treatment demotion §2.4). No group headers — category is identified by the icon in the row.
 
 ### 2.2. Within-group sorting
 
@@ -264,12 +266,19 @@ Same contact without filter:
 
 ### 2.4. Treatment demotion 
 
-Treatment (🤒) has special behavior in the list:
+Treatment (🤒) has special behavior in the list — both for **rendering** and **position**:
+
+**Rendering:**
 - **Only** active track → main line `↳ 🤒` as usual, blockquote with `full_ru` (no icon).
-- **Other** active tracks present → treatment drops out of main line priority, next track becomes main. Treatment shown as `▶ expandable block: 🤒 {full_ru}` after main track's blockquote (only if `full_ru`/`full_uz` non-empty).
+- **Other** active tracks present → treatment drops out of main line, next track becomes main. Treatment shown as `▶ expandable block: 🤒 {full_ru}` after main track's blockquote (only if `full_ru`/`full_uz` non-empty).
 - Other secondary tracks (not treatment) are **not shown** in blockquote.
+
+**Position (sorting):**
+- **Only** active track → contact positioned in TREATMENT group (3).
+- **Other** active tracks present → treatment is ignored for group assignment. The next highest-priority track determines the group. Example: treatment + coke → positioned in COKE group (7), not TREATMENT (3).
+
 - Rule applies on all list screens (no filter, any filter, including `🤒🥼🧪`).
-- Card, filter sort, and `⚠️` are not affected.
+- Card and `⚠️` are not affected.
 
 **Treatment alone — main line (no demotion):**
 ```

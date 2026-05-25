@@ -49,6 +49,8 @@ def _determining_track_date(row: CandidateRow, visible: list[str], today: date) 
                 return (row.track_b.donor_verdict_at - today).days
             if row.track_b.treatment_end_date is not None:
                 return (row.track_b.treatment_end_date - today).days
+            if row.track_b.doctor_1st_date is not None:
+                return (row.track_b.doctor_1st_date - today).days
             if row.track_b.result_date is not None:
                 return (row.track_b.result_date - today).days
             if row.track_b.appointment_date is not None:
@@ -114,9 +116,9 @@ def _track_b_date(row: CandidateRow, today: date) -> int:
             b.substage == "doctor_1st_waiting"
             or b.doctor_1st_kind == TrackBStageKind.ACTIVE
         )
-        and b.result_date is not None
+        and b.doctor_1st_date is not None
     ):
-        return (b.result_date - today).days
+        return (b.doctor_1st_date - today).days
     if b.kind == TrackStateKind.TREATMENT_ACTIVE and b.treatment_end_date is not None:
         return (b.treatment_end_date - today).days
     if b.kind == TrackStateKind.ANALYSIS_ACTIVE and b.appointment_date is not None:

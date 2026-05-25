@@ -16,9 +16,13 @@ from aiogram import Bot
 from aiogram.exceptions import TelegramBadRequest, TelegramRetryAfter
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
-from aiogram.types import Message
+from aiogram.types import InlineKeyboardMarkup, Message
 
+from libs.flows.text_input_llm import FlowStepAction, FlowStepCb
 from libs.services.claude_process_manager import ClaudeProcessManager
+from libs.telegram.colored_button import styled_button
+from libs.templates.claude_streaming import ClaudeStreamingTemplates
+from libs.templates.flows import FlowPrompts
 from libs.templates.waiting_phrases import get_random_phrase
 
 logger = structlog.get_logger(__name__)
@@ -92,17 +96,27 @@ async def _stream_to_draft(
             error_text = event.text
             break
 
-        if not animation_stopped and event.kind == "text":
+        if not animation_stopped and event.kind in ("text", "thinking"):
             waiting_task.cancel()
             animation_stopped = True
 
-        if event.kind != "text":
+        if event.kind == "thinking":
+            draft_text = (
+                f"{ClaudeStreamingTemplates.thinking_prefix()}{event.text}"
+            )
+        elif event.kind == "text":
+            draft_text = event.text
+            accumulated = event.text
+        elif event.kind == "retry":
+            draft_text = ClaudeStreamingTemplates.retry_message(event.text)
+        elif event.kind == "compacting":
+            draft_text = ClaudeStreamingTemplates.compacting_message()
+        else:
             continue
 
-        accumulated = event.text
         now = loop.time()
         since_last = now - last_draft_time
-        chars_since = len(accumulated) - last_draft_len
+        chars_since = len(draft_text) - last_draft_len
         if since_last < _DRAFT_INTERVAL and chars_since < _DRAFT_MIN_CHARS:
             continue
 
@@ -110,7 +124,7 @@ async def _stream_to_draft(
             await bot.send_message_draft(
                 chat_id=tid,
                 draft_id=draft_id,
-                text=accumulated,
+                text=draft_text,
             )
         except TelegramBadRequest:
             pass
@@ -118,7 +132,7 @@ async def _stream_to_draft(
             await asyncio.sleep(e.retry_after)
 
         last_draft_time = now
-        last_draft_len = len(accumulated)
+        last_draft_len = len(draft_text)
 
     if not animation_stopped:
         waiting_task.cancel()
@@ -174,11 +188,27 @@ async def start_cli_normalization(
         waiting_task,
     )
 
-    if error_text:
-        logger.warning("normalizer_claude_error", tid=tid, error=error_text)
-        return
-
-    if not final_text:
+    if error_text or not final_text:
+        logger.warning(
+            "normalizer_claude_error",
+            tid=tid,
+            error=error_text or "empty_response",
+        )
+        with contextlib.suppress(TelegramBadRequest):
+            await bot.delete_message(tid, msg.message_id)
+        cancel_btn = styled_button(
+            FlowPrompts.flow_cancel_label(),
+            FlowStepCb(step=FlowStepAction.CANCEL).pack(),
+            style="primary",
+        )
+        err_msg = await bot.send_message(
+            chat_id=tid,
+            text=ClaudeStreamingTemplates.classify_error(error_text or ""),
+            reply_markup=InlineKeyboardMarkup(
+                inline_keyboard=[[cancel_btn]],
+            ),
+        )
+        await state.update_data(cli_msg_ids=[err_msg.message_id])
         return
 
     final_msg = await bot.send_message(
@@ -262,7 +292,23 @@ async def handle_llm_review(
             translate_wait.cancel()
 
         if translate_error:
-            await state.set_state(None)
+            cli_msg_ids = list(data.get("cli_msg_ids", []))
+            with contextlib.suppress(TelegramBadRequest):
+                if cli_msg_ids:
+                    await bot.delete_messages(tid, cli_msg_ids)
+            cancel_btn = styled_button(
+                FlowPrompts.flow_cancel_label(),
+                FlowStepCb(step=FlowStepAction.CANCEL).pack(),
+                style="primary",
+            )
+            err_msg = await bot.send_message(
+                chat_id=tid,
+                text=ClaudeStreamingTemplates.classify_error(""),
+                reply_markup=InlineKeyboardMarkup(
+                    inline_keyboard=[[cancel_btn]],
+                ),
+            )
+            await state.update_data(cli_msg_ids=[err_msg.message_id])
             return None
 
         duration = time.time() - start_time

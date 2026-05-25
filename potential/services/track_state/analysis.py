@@ -137,6 +137,7 @@ def compute_track_b(
     # S32: per-stage independent kinds (tracked alongside legacy `state.kind`).
     _analyses_kind = TrackBStageKind.EMPTY
     _doctor_1st_kind = TrackBStageKind.EMPTY
+    _doctor_1st_date: date | None = None
     _treatment_kind = TrackBStageKind.EMPTY
     _doctor_2nd_kind = TrackBStageKind.EMPTY
 
@@ -170,6 +171,9 @@ def compute_track_b(
                 )
             elif kind == "doctor_1st" or kind == "doctor_2nd":
                 analysis_chain_ids.add(ev.id)
+                if kind == "doctor_1st":
+                    raw = p.get("scheduled_date")
+                    _doctor_1st_date = parse_iso_date(str(raw)) if raw else None
             elif kind == "treatment":
                 treatment_event_id = ev.id
                 treatment_chain_ids = {ev.id}
@@ -475,6 +479,7 @@ def compute_track_b(
         state,
         analyses_kind=_analyses_kind,
         doctor_1st_kind=_doctor_1st_kind,
+        doctor_1st_date=_doctor_1st_date,
         treatment_kind=_treatment_kind,
         doctor_2nd_kind=_doctor_2nd_kind,
     )

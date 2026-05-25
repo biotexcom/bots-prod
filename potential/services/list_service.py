@@ -226,7 +226,7 @@ class ListPageService:
         # CandidateRow(...) call (PM-S11-24).
         period = compute_period(events, now=now)
         coke = compute_coke(events, now=now)
-        track_b = compute_track_b(events, now=now)
+        track_b = compute_track_b(events, now=now, program_type=contact.program_type)
         track_c = compute_track_c(events, now=now)
         track_d = compute_track_d(events)
         final = compute_finality(events)

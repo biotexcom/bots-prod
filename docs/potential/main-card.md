@@ -3,7 +3,7 @@
 Главная карточка — корневой UI для работы с кандидаткой в потенциальных. Показывает контактные данные + состояние треков + действия.
 
 Связанные документы:
-- `docs/potential/llm-normalization.md` — что и как сжимает LLM
+- `docs/potential/llm-normalization.md` — text normalization flow (writing notes)
 - `docs/potential/potential-list-ui.md` — список 
 
 ---
@@ -125,7 +125,7 @@ donor rejection downgrades it to `🎯 <b>Сурмама</b>` without mutating `
 
 ## 2. Кнопки
 
-### 2.1 Standard keyboard — normal card with all 9 buttons 
+### 2.1 Standard keyboard — normal card with all 10 buttons 
 
 ```
 [🌙💊]         [🧪🥼🤒]
@@ -138,6 +138,7 @@ donor rejection downgrades it to `🎯 <b>Сурмама</b>` without mutating `
 **** Track A button is fixed `🌙💊` → opens Track A submenu (🌙 Месячные / 💊 Коки).
 **** Track B button is fixed `🧪🥼🤒` → opens Track B submenu (🧪/🥼/🤒/🥼🥼 independent stages).
 DIF and Flight are always separate buttons.
+`[🔄 Передать]` / `[🔄 Topshirish]` — transfer contact to another manager. Always blue. See `transfer.md`.
 
 ### 2.1.0a Mode-based visibility 
 
@@ -146,7 +147,7 @@ DIF and Flight are always separate buttons.
 | NORMAL | All 10 buttons (5 track + edit + return + archive + back + transfer) |
 | in the program (all tracks removed) | `[✏️ Изменить]` `[◀ К списку]` `[🔄 Передать]` |
 
-**** `NOT_JOINED` mode removed. After "Не попала в программу" the card stays NORMAL with all 9 buttons — trainee can start a new cycle.
+**** `NOT_JOINED` mode removed. After "Не попала в программу" the card stays NORMAL with all 10 buttons — trainee can start a new cycle.
 
 ### 2.1.0b Three-color button system 
 

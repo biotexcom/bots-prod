@@ -27,9 +27,9 @@ def build_track_b_list_line(state: AnalysisTrackState, today: date) -> TrackLine
         if (
             state.substage == "doctor_1st_waiting"
             or state.doctor_1st_kind == TrackBStageKind.ACTIVE
-        ) and state.result_date is not None:
-            text = format_date_with_relative("🥼", state.result_date, today)
-            return TrackLine(sort_date=state.result_date, text=text)
+        ) and state.doctor_1st_date is not None:
+            text = format_date_with_relative("🥼", state.doctor_1st_date, today)
+            return TrackLine(sort_date=state.doctor_1st_date, text=text)
         if state.appointment_date is not None:
             text = format_date_with_relative("🧪", state.appointment_date, today)
             full_ru = state.full_ru if state.extension_count > 0 else ""

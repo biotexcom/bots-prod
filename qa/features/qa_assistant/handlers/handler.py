@@ -13,11 +13,11 @@ from aiogram.filters import StateFilter
 from aiogram.types import Message
 from dishka.integrations.aiogram import FromDishka, inject
 
-from qa.features.qa_assistant.states import QASg
-from qa.features.qa_assistant.templates import QATemplates
-from libs.templates.waiting_phrases import get_random_phrase
-from qa.repositories.redis_qa_session import RedisQASession
 from libs.services.claude_process_manager import ClaudeProcessManager
+from libs.templates.claude_streaming import ClaudeStreamingTemplates
+from libs.templates.waiting_phrases import get_random_phrase
+from qa.features.qa_assistant.states import QASg
+from qa.repositories.redis_qa_session import RedisQASession
 
 if TYPE_CHECKING:
     from aiogram import Bot
@@ -92,14 +92,14 @@ async def on_question_logic(
             now = loop.time()
 
             if event.kind == "thinking":
-                draft_text = f"{QATemplates.thinking_prefix()}{event.text}"
+                draft_text = f"{ClaudeStreamingTemplates.thinking_prefix()}{event.text}"
             elif event.kind == "text":
                 draft_text = event.text
                 accumulated = event.text
             elif event.kind == "retry":
-                draft_text = QATemplates.retry_message(event.text)
+                draft_text = ClaudeStreamingTemplates.retry_message(event.text)
             elif event.kind == "compacting":
-                draft_text = QATemplates.compacting_message()
+                draft_text = ClaudeStreamingTemplates.compacting_message()
             else:
                 continue
 
@@ -134,17 +134,12 @@ async def on_question_logic(
     )
 
     if error_text is not None:
-        if "timeout" in error_text:
-            final_text = QATemplates.error_timeout()
-        elif "limit" in error_text.lower():
-            final_text = QATemplates.error_limit()
-        else:
-            final_text = QATemplates.error_server()
+        final_text = ClaudeStreamingTemplates.classify_error(error_text)
     else:
         final_text = accumulated or "..."
 
     if len(final_text) > _MAX_MESSAGE_LEN:
-        suffix = QATemplates.truncated_suffix()
+        suffix = ClaudeStreamingTemplates.truncated_suffix()
         final_text = final_text[: _MAX_MESSAGE_LEN - len(suffix)] + suffix
 
     try:

@@ -152,6 +152,7 @@ class AnalysisTrackState:
     # S32: per-stage independent state (submenu button colors + dispatch).
     analyses_kind: TrackBStageKind = TrackBStageKind.EMPTY
     doctor_1st_kind: TrackBStageKind = TrackBStageKind.EMPTY
+    doctor_1st_date: date | None = None
     treatment_kind: TrackBStageKind = TrackBStageKind.EMPTY
     doctor_2nd_kind: TrackBStageKind = TrackBStageKind.EMPTY
     prev_close_reason: str | None = None

@@ -168,6 +168,7 @@ def test_track_b_analysis_active_doctor_1st_waiting() -> None:
         substage="doctor_1st_waiting",
         submitted_at=date(2026, 5, 1),
         result_date=date(2026, 5, 18),
+        doctor_1st_date=date(2026, 5, 18),
         days_since_submit=5,
     )
     result = build_track_b_list_line(state, TODAY)

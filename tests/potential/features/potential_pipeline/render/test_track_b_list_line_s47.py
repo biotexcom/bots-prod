@@ -31,7 +31,7 @@ def test_doctor_1st_returns_trackline() -> None:
     state = AnalysisTrackState(
         kind=TrackStateKind.ANALYSIS_ACTIVE,
         substage="doctor_1st_waiting",
-        result_date=date(2026, 6, 1),
+        doctor_1st_date=date(2026, 6, 1),
     )
     result = build_track_b_list_line(state, TODAY)
     assert isinstance(result, TrackLine)
