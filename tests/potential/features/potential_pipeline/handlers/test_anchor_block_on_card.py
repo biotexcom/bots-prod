@@ -70,7 +70,9 @@ async def test_card_open_sets_anchor_block(
             main_msg=main_msg,
         )
 
-    main_msg.set_anchor_block.assert_awaited_once_with(tid, blocked_tabs=frozenset({"obzvon", "qa"}))
+    main_msg.set_anchor_block.assert_awaited_once_with(
+        tid, blocked_tabs=frozenset({"obzvon", "qa"})
+    )
 
 
 async def test_back_to_list_clears_anchor_block(

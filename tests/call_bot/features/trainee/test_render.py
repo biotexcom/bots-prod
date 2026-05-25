@@ -305,7 +305,9 @@ class TestBuildBatchKeyboard:
             webapp_url="https://example.com/webapp",
         )
         buttons = [btn for row in kb.inline_keyboard for btn in row]
-        add_btn = [b for b in buttons if b.callback_data and "add_contact" in b.callback_data]
+        add_btn = [
+            b for b in buttons if b.callback_data and "add_contact" in b.callback_data
+        ]
         assert len(add_btn) == 1
 
     def test_no_add_button_without_webapp_url(self) -> None:

@@ -85,10 +85,12 @@ def create_analyses_cancel_flow_router() -> Router:
         bot: FromDishka[Bot],
     ) -> None:
         await start_cli_normalization(
-            msg, state, bot, process_manager,
+            msg,
+            state,
+            bot,
+            process_manager,
             event_context="причина неявки на анализы",
         )
-
 
     @parent.message(AnalysesCancelSG.waiting_llm_review, F.text)
     @inject
@@ -220,9 +222,7 @@ def create_analyses_cancel_flow_router() -> Router:
         full_ru = str(data.get("full_ru", ""))
         full_uz = str(data.get("full_uz", ""))
         await state.clear()
-        narrowed_lang: Literal["ru", "uz"] = (
-            "uz" if _lang_var.get() == "uz" else "ru"
-        )
+        narrowed_lang: Literal["ru", "uz"] = "uz" if _lang_var.get() == "uz" else "ru"
         await canceller.cancel_analyses_no_show(
             contact_id=entity_id,
             telegram_id=telegram_id,

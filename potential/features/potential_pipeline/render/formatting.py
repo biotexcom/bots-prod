@@ -68,17 +68,10 @@ def _count_overdue_tracks(row: CandidateRow, today: date) -> int:
         count += 1
     if row.track_b.overdue_days > 0:
         count += 1
-    if (
-        row.track_c.kind == TrackStateKind.OTHER_ACTIVE
-        and row.track_c.overdue_days > 0
-    ):
+    if row.track_c.kind == TrackStateKind.OTHER_ACTIVE and row.track_c.overdue_days > 0:
         count += 1
     td = row.track_d
-    if (
-        td.flight_phase == "rescheduled"
-        and td.flight_date
-        and td.flight_date < today
-    ):
+    if td.flight_phase == "rescheduled" and td.flight_date and td.flight_date < today:
         count += 1
     if (
         td.dif_phase == "rescheduled"

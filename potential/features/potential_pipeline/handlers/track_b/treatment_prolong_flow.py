@@ -86,10 +86,12 @@ def create_treatment_prolong_flow_router() -> Router:
         bot: FromDishka[Bot],
     ) -> None:
         await start_cli_normalization(
-            msg, state, bot, process_manager,
+            msg,
+            state,
+            bot,
+            process_manager,
             event_context="изменение лечения",
         )
-
 
     @parent.message(TreatmentProlongSG.waiting_llm_review, F.text)
     @inject
@@ -196,9 +198,7 @@ def create_treatment_prolong_flow_router() -> Router:
         addition_uz = str(data.get("addition_uz", ""))
         addition_full_ru = str(data.get("addition_full_ru", addition_ru))
         addition_full_uz = str(data.get("addition_full_uz", addition_uz))
-        addition_lang: Literal["ru", "uz"] = (
-            "uz" if _lang_var.get() == "uz" else "ru"
-        )
+        addition_lang: Literal["ru", "uz"] = "uz" if _lang_var.get() == "uz" else "ru"
         addition_normalized = True
 
         card = await card_fetcher.fetch_card(
@@ -219,7 +219,7 @@ def create_treatment_prolong_flow_router() -> Router:
             contact_id=entity_id,
             telegram_id=telegram_id,
             previous_event_id=prev,
-            original_lang=addition_lang,  # type: ignore[arg-type]
+            original_lang=addition_lang,
             normalized_by_llm=addition_normalized,
             new_end_date=chosen.date(),
             full_ru=addition_full_ru,

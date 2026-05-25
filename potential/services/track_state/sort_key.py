@@ -4,7 +4,12 @@ from __future__ import annotations
 
 from datetime import date, timedelta
 
-from potential.models.enums import FilterCategory, PriorityGroup, TrackBStageKind, TrackStateKind
+from potential.models.enums import (
+    FilterCategory,
+    PriorityGroup,
+    TrackBStageKind,
+    TrackStateKind,
+)
 from potential.models.list_page import CandidateRow
 from potential.models.period_enums import CokeKind, PeriodKind
 from potential.services.track_state.priority import (
@@ -15,14 +20,16 @@ from potential.services.track_state.priority import (
 
 
 def _determining_track_date(row: CandidateRow, visible: list[str], today: date) -> int:
-    """Days-to-event for the highest-hierarchy visible track."""
+    """Days-to-event for the determining track."""
     if not visible:
         return 0
+
     def _sort_key(t: str) -> int:
         g = int(group_for_track(row, t))
         if g == int(PriorityGroup.TREATMENT) and len(visible) > 1:
             return 999
         return g
+
     by_hierarchy = sorted(visible, key=_sort_key)
     for v in by_hierarchy:
         if v == "D":

@@ -254,6 +254,26 @@ class TestComputePriorityGroup:
         )
         assert compute_priority_group(row) == PriorityGroup.ANALYSES
 
+    def test_doctor_1st_via_substage(self) -> None:
+        row = _row(
+            track_b=AnalysisTrackState(
+                kind=TrackStateKind.ANALYSIS_ACTIVE,
+                substage="doctor_1st_waiting",
+            )
+        )
+        assert compute_priority_group(row) == PriorityGroup.DOCTOR_1ST
+
+    def test_doctor_1st_via_kind(self) -> None:
+        from potential.models.enums import TrackBStageKind
+
+        row = _row(
+            track_b=AnalysisTrackState(
+                kind=TrackStateKind.ANALYSIS_ACTIVE,
+                doctor_1st_kind=TrackBStageKind.ACTIVE,
+            )
+        )
+        assert compute_priority_group(row) == PriorityGroup.DOCTOR_1ST
+
     def test_treatment_active(self) -> None:
         row = _row(
             track_b=AnalysisTrackState(

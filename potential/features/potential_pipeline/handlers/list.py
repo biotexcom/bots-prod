@@ -240,7 +240,9 @@ async def handle_pot_list_open(
         msg_id=msg_id,
         webapp_url=settings.call.webapp_url,
     )
-    await main_msg.set_anchor_block(telegram_id, blocked_tabs=frozenset({"obzvon", "qa"}))
+    await main_msg.set_anchor_block(
+        telegram_id, blocked_tabs=frozenset({"obzvon", "qa"})
+    )
     logger.info(
         "pot_card_opened",
         telegram_id=telegram_id,

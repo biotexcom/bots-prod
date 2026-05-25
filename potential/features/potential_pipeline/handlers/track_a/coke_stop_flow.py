@@ -78,10 +78,12 @@ def create_coke_stop_router() -> Router:
         bot: FromDishka[Bot],
     ) -> None:
         await start_cli_normalization(
-            msg, state, bot, process_manager,
+            msg,
+            state,
+            bot,
+            process_manager,
             event_context="причина прекращения курса коков",
         )
-
 
     @parent.message(CokeStopSG.waiting_llm_review, F.text)
     @inject

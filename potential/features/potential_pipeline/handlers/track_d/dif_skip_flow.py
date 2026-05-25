@@ -70,7 +70,10 @@ def create_dif_skip_router() -> Router:
         bot: FromDishka[Bot],
     ) -> None:
         await start_cli_normalization(
-            msg, state, bot, process_manager,
+            msg,
+            state,
+            bot,
+            process_manager,
             event_context="причина отмены ДИФ",
         )
 

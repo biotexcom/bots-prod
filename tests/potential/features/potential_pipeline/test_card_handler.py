@@ -258,7 +258,7 @@ async def test_back_to_list_no_msg_id_returns_early(
 
 
 def test_card_router_narrow_handlers_before_generic() -> None:
-    """Narrow card action handlers (transfer, back_to_list) must precede the generic PotCard handler."""
+    """Narrow card action handlers must precede the generic PotCard handler."""
     router = create_card_router()
     handlers = router.callback_query.handlers
     assert len(handlers) >= 3

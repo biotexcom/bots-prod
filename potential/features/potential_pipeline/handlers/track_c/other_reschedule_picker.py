@@ -78,10 +78,12 @@ def create_other_reschedule_router() -> Router:
         bot: FromDishka[Bot],
     ) -> None:
         await start_cli_normalization(
-            msg, state, bot, process_manager,
+            msg,
+            state,
+            bot,
+            process_manager,
             event_context="причина переноса Другое",
         )
-
 
     @parent.message(OtherRescheduleSG.waiting_llm_review, F.text)
     @inject

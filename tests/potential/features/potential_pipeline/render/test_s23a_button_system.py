@@ -246,7 +246,7 @@ class TestKeyboardLayout:
         dif = _find_button(kb, "💉")
         flight = _find_button(kb, "✈️")
         assert dif is not None and flight is not None
-        assert dif.callback_data != flight.callback_data  # type: ignore[union-attr]
+        assert dif.callback_data != flight.callback_data  # type: ignore[attr-defined]
 
     def test_edit_button_always_present_with_webapp_url(self) -> None:
         kb = build_main_card_keyboard(_card(), webapp_url="https://test.com")
@@ -291,7 +291,7 @@ class TestKeyboardButtonStyles:
         kb = build_main_card_keyboard(card)
         period = _find_button(kb, "🌙")
         assert period is not None
-        assert period.style == "success"  # type: ignore[union-attr]
+        assert period.style == "success"  # type: ignore[attr-defined]
 
     def test_two_active_rest_primary(self) -> None:
         """S36: max-2 active limit removed — inactive buttons stay primary."""
@@ -303,13 +303,13 @@ class TestKeyboardButtonStyles:
         kb = build_main_card_keyboard(card)
         dif = _find_button(kb, "💉")
         flight = _find_button(kb, "✈️")
-        assert dif is not None and dif.style == "primary"  # type: ignore[union-attr]
-        assert flight is not None and flight.style == "primary"  # type: ignore[union-attr]
+        assert dif is not None and dif.style == "primary"  # type: ignore[attr-defined]
+        assert flight is not None and flight.style == "primary"  # type: ignore[attr-defined]
 
     def test_other_active_all_actions_red(self) -> None:
         card = _card(track_c=OtherTrackState(kind=TrackStateKind.OTHER_ACTIVE))
         kb = build_main_card_keyboard(card)
         period = _find_button(kb, "🌙")
         dif = _find_button(kb, "💉")
-        assert period is not None and period.style == "danger"  # type: ignore[union-attr]
-        assert dif is not None and dif.style == "danger"  # type: ignore[union-attr]
+        assert period is not None and period.style == "danger"  # type: ignore[attr-defined]
+        assert dif is not None and dif.style == "danger"  # type: ignore[attr-defined]

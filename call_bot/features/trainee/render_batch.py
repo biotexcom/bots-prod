@@ -9,10 +9,10 @@ from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
 from call_bot.features.trainee.callbacks import TraineeAction
 from call_bot.features.trainee.render_card import _edit_message
 from call_bot.features.trainee.templates import BatchListTemplates
-from libs.telegram.colored_button import styled_button
 from call_bot.models.call_state import ContactState
 from call_bot.models.enums import SYSTEM_ERRORS, CallError, CallResult
 from call_bot.models.render_flags import BatchFlags
+from libs.telegram.colored_button import styled_button
 
 _DEFAULT_STATE = ContactState()  # shared immutable instance
 

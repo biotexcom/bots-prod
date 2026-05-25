@@ -13,7 +13,7 @@ logger = structlog.get_logger(__name__)
 
 
 class ReassignService:
-    __slots__ = ("_pool", "_manager_repo")
+    __slots__ = ("_manager_repo", "_pool")
 
     def __init__(
         self,
@@ -33,20 +33,27 @@ class ReassignService:
         manager = await self._manager_repo.get_by_telegram_id(
             to_manager_id,
         )
-        name = manager.pseudonym if manager else "?"
+        if manager is None:
+            logger.warning(
+                "reassign_target_not_found",
+                to_manager_id=to_manager_id,
+                contact_id=contact_id,
+            )
+            raise ValueError(f"Target manager {to_manager_id} not found")
+        name = manager.pseudonym
 
         async with self._pool.acquire() as conn, conn.transaction():
             await conn.execute(
-                "UPDATE call_bot.contacts"
-                " SET assigned_to = $1"
-                " WHERE id = $2",
+                "UPDATE call_bot.contacts SET assigned_to = $1 WHERE id = $2",
                 to_manager_id,
                 contact_id,
             )
-            payload = json.dumps({
-                "to_manager_id": to_manager_id,
-                "to_manager_name": name,
-            })
+            payload = json.dumps(
+                {
+                    "to_manager_id": to_manager_id,
+                    "to_manager_name": name,
+                }
+            )
             await conn.execute(
                 "INSERT INTO call_bot.candidate_events"
                 " (contact_id, event_type, payload, created_by)"

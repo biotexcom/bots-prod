@@ -121,7 +121,9 @@ def test_build_tab_row_no_blocked_tabs_no_danger() -> None:
 
 
 def test_build_tab_row_blocked_tabs_frozenset_multi() -> None:
-    row = build_tab_row(active_tab="potential", blocked_tabs=frozenset({"obzvon", "qa"}))
+    row = build_tab_row(
+        active_tab="potential", blocked_tabs=frozenset({"obzvon", "qa"})
+    )
     obzvon_btn = row[0]
     assert obzvon_btn.style == "danger"
     qa_btn = row[2]

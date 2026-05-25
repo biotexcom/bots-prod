@@ -287,7 +287,8 @@ def build_main_card_keyboard(
 
     if mode == CardMode.IN_PROGRAM:
         transfer_btn = _btn(
-            MainCardTemplates.btn_transfer(), CardAction.TRANSFER,
+            MainCardTemplates.btn_transfer(),
+            CardAction.TRANSFER,
         )
         return InlineKeyboardMarkup(
             inline_keyboard=[

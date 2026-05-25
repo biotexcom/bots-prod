@@ -113,7 +113,9 @@ class TestStripConfirmationPromptProperty:
         assert _strip_confirmation_prompt(body) == body.strip()
 
     @given(
-        body=st.text(min_size=1, max_size=100).filter(lambda t: "\n" not in t and "<b>" not in t),
+        body=st.text(min_size=1, max_size=100).filter(
+            lambda t: "\n" not in t and "<b>" not in t
+        ),
         prompt=st.text(min_size=1, max_size=50).filter(lambda t: "<" not in t),
     )
     @settings(max_examples=50)

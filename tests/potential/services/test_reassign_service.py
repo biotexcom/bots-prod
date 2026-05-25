@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from unittest.mock import AsyncMock, MagicMock
 
@@ -15,11 +16,11 @@ async def test_reassign_updates_db_and_writes_event() -> None:
     mock_conn = AsyncMock()
 
     @asynccontextmanager
-    async def fake_acquire():
+    async def fake_acquire() -> AsyncIterator[AsyncMock]:
         yield mock_conn
 
     @asynccontextmanager
-    async def fake_transaction():
+    async def fake_transaction() -> AsyncIterator[None]:
         yield
 
     mock_conn.transaction = fake_transaction
@@ -34,7 +35,9 @@ async def test_reassign_updates_db_and_writes_event() -> None:
 
     svc = ReassignService(mock_pool, mock_manager_repo)
     name = await svc.reassign(
-        contact_id=100, from_manager_id=1, to_manager_id=2,
+        contact_id=100,
+        from_manager_id=1,
+        to_manager_id=2,
     )
 
     assert name == "Мавлуда"
@@ -46,3 +49,18 @@ async def test_reassign_updates_db_and_writes_event() -> None:
     insert_call = mock_conn.execute.call_args_list[1]
     assert "candidate_events" in insert_call.args[0]
     assert "contact_reassigned" in insert_call.args[0]
+
+
+@pytest.mark.asyncio
+async def test_reassign_unknown_manager_raises() -> None:
+    mock_pool = MagicMock()
+    mock_manager_repo = AsyncMock()
+    mock_manager_repo.get_by_telegram_id.return_value = None
+
+    svc = ReassignService(mock_pool, mock_manager_repo)
+    with pytest.raises(ValueError, match="not found"):
+        await svc.reassign(
+            contact_id=100,
+            from_manager_id=1,
+            to_manager_id=999,
+        )

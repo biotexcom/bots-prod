@@ -9,7 +9,6 @@ from aiogram.types import CallbackQuery
 from aiogram.utils.callback_answer import CallbackAnswer
 from dishka.integrations.aiogram import FromDishka, inject
 
-from aiogram import Bot
 from call_bot.repositories.manager_repo import ManagerRepository
 from call_bot.services.main_message_service import MainMessageService
 from libs.config import Settings
@@ -440,7 +439,6 @@ def create_card_router() -> Router:
         session: FromDishka[RedisPotentialSession],
         card_fetcher: FromDishka[CardFetcher],
         manager_repo: FromDishka[ManagerRepository],
-        bot: FromDishka[Bot],
     ) -> None:
         from potential.features.potential_pipeline.handlers.transfer_flow import (
             show_transfer_screen,
@@ -451,9 +449,14 @@ def create_card_router() -> Router:
         ui = await session.get_ui_state(tid)
         contact_id = ui["opened_contact_id"]
         if contact_id is None:
+            logger.warning("pot_transfer_no_opened_contact", telegram_id=tid)
+            await callback.answer(
+                MainCardTemplates.popup_session_expired(), show_alert=True,
+            )
             return
         card = await card_fetcher.fetch_card(
-            contact_id=contact_id, telegram_id=tid,
+            contact_id=contact_id,
+            telegram_id=tid,
         )
         await show_transfer_screen(callback, card, manager_repo, tid)
 

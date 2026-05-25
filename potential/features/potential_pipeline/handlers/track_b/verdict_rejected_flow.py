@@ -85,10 +85,12 @@ def create_verdict_rejected_flow_router() -> Router:
         bot: FromDishka[Bot],
     ) -> None:
         await start_cli_normalization(
-            msg, state, bot, process_manager,
+            msg,
+            state,
+            bot,
+            process_manager,
             event_context="причина отказа врача",
         )
-
 
     @parent.message(VerdictRejectedSG.waiting_llm_review, F.text)
     @inject

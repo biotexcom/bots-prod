@@ -49,7 +49,9 @@ def _tab_markup(
     blocked_tabs: frozenset[ActiveTab] = frozenset(),
 ) -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(
-        inline_keyboard=[build_tab_row(active_tab=active_tab, blocked_tabs=blocked_tabs)]
+        inline_keyboard=[
+            build_tab_row(active_tab=active_tab, blocked_tabs=blocked_tabs)
+        ]
     )
 
 

@@ -75,10 +75,12 @@ def create_analyses_reschedule_router() -> Router:
         bot: FromDishka[Bot],
     ) -> None:
         await start_cli_normalization(
-            msg, state, bot, process_manager,
+            msg,
+            state,
+            bot,
+            process_manager,
             event_context="причина переноса анализов",
         )
-
 
     @parent.message(AnalysesRescheduleSG.waiting_llm_review, F.text)
     @inject

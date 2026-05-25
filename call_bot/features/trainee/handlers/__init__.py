@@ -42,8 +42,10 @@ def register_all(
     if content_mw is not None:
         from libs.middleware import ContentRule
 
+        state_key = AddContactSG.waiting_phone.state
+        assert state_key is not None
         content_mw.register(
-            AddContactSG.waiting_phone.state,
+            state_key,
             ContentRule(
                 allowed=frozenset({"text"}),
                 error_msg=ContentFilterTemplates.send_text(),

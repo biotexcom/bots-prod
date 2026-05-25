@@ -108,14 +108,21 @@ def create_transfer_router() -> Router:
         ui = await session.get_ui_state(tid)
         contact_id = ui["opened_contact_id"]
         if contact_id is None:
+            logger.warning("pot_transfer_no_opened_contact", telegram_id=tid)
+            await callback.answer(
+                TransferTemplates.no_managers(), show_alert=True,
+            )
             return
 
         if callback_data.manager_id == 0:
             card = await card_fetcher.fetch_card(
-                contact_id=contact_id, telegram_id=tid,
+                contact_id=contact_id,
+                telegram_id=tid,
             )
             fire_and_forget_card_render(
-                callback.bot, tid, card,
+                callback.bot,
+                tid,
+                card,
                 msg_id=msg_id,
                 webapp_url=settings.call.webapp_url,
             )
@@ -145,10 +152,14 @@ def create_transfer_router() -> Router:
             search_query=search_query,
         )
         fire_and_forget_list_render(
-            callback.bot, tid, page_data, msg_id=msg_id,
+            callback.bot,
+            tid,
+            page_data,
+            msg_id=msg_id,
         )
         await main_msg.set_anchor_block(
-            tid, blocked_tabs=frozenset(),
+            tid,
+            blocked_tabs=frozenset(),
         )
         await callback.answer(
             TransferTemplates.success(manager_name),

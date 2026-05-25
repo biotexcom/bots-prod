@@ -26,9 +26,6 @@ from potential.features.potential_pipeline.handlers.callback.return_flow import 
     create_callback_flow_router,
 )
 from potential.features.potential_pipeline.handlers.card import create_card_router
-from potential.features.potential_pipeline.handlers.transfer_flow import (
-    create_transfer_router,
-)
 from potential.features.potential_pipeline.handlers.filter_menu import (
     create_filter_menu_router,
 )
@@ -191,6 +188,9 @@ from potential.features.potential_pipeline.handlers.track_d.states import (
 )
 from potential.features.potential_pipeline.handlers.track_d.sub_card_buttons import (
     create_track_d_sub_card_router,
+)
+from potential.features.potential_pipeline.handlers.transfer_flow import (
+    create_transfer_router,
 )
 from potential.features.potential_pipeline.states import SearchSG
 

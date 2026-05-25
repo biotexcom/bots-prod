@@ -76,18 +76,27 @@ def create_add_contact_router() -> Router:
         assert msg.from_user is not None
         assert msg.text is not None
         tid = msg.from_user.id
-        phone = (
-            msg.text.strip()
-            .replace("+", "")
-            .replace(" ", "")
-            .replace("-", "")
-        )
+        phone = msg.text.strip().replace("+", "").replace(" ", "").replace("-", "")
 
         with contextlib.suppress(TelegramBadRequest, TelegramNotFound):
             await bot.delete_message(tid, msg.message_id)
 
         main_msg_id = await session.get_main_msg_id(tid)
         if main_msg_id is None:
+            logger.warning("add_contact_no_main_msg", tid=tid)
+            await state.clear()
+            return
+
+        if not phone.isdigit() or len(phone) < 7 or len(phone) > 15:
+            await edit_message(
+                bot,
+                chat_id=tid,
+                message_id=main_msg_id,
+                text=BatchListTemplates.phone_prompt(),
+                reply_markup=InlineKeyboardMarkup(
+                    inline_keyboard=[[_cancel_btn()]],
+                ),
+            )
             return
 
         owner = await phone_repo.find_owner_by_phone(phone)

@@ -23,6 +23,7 @@ from libs.templates.waiting_phrases import get_random_phrase
 
 logger = structlog.get_logger(__name__)
 
+
 class NormalizerLockSG(StatesGroup):
     waiting_translation = State()
 
@@ -165,7 +166,12 @@ async def start_cli_normalization(
         prompt = f"КОНТЕКСТ: {event_context}\nВВОД: {raw_text}"
 
     final_text, error_text = await _stream_to_draft(
-        bot, tid, draft_id, process_manager, prompt, waiting_task,
+        bot,
+        tid,
+        draft_id,
+        process_manager,
+        prompt,
+        waiting_task,
     )
 
     if error_text:
@@ -232,11 +238,10 @@ async def handle_llm_review(
             _waiting_animation(bot, tid, draft_id),
         )
         translate_prompt = (
-            "TRANSLATE TO UZBEK LATIN."
-            " Output ONLY the translation:\n"
-            + final_ru
+            "TRANSLATE TO UZBEK LATIN. Output ONLY the translation:\n" + final_ru
         )
         final_uz = ""
+        translate_error = False
         try:
             async for event in process_manager.send(tid, translate_prompt):
                 if event.kind == "text":
@@ -244,8 +249,21 @@ async def handle_llm_review(
                 elif event.kind == "end":
                     final_uz = event.text or final_uz
                     break
+                elif event.kind == "error":
+                    logger.warning(
+                        "normalizer_translation_error",
+                        tid=tid,
+                        contact_id=entity_id,
+                        error=event.text,
+                    )
+                    translate_error = True
+                    break
         finally:
             translate_wait.cancel()
+
+        if translate_error:
+            await state.set_state(None)
+            return None
 
         duration = time.time() - start_time
         logger.info(
@@ -296,12 +314,19 @@ async def handle_llm_review(
         prompt = text
 
     final_text, error_text = await _stream_to_draft(
-        bot, tid, draft_id, process_manager, prompt, waiting_task,
+        bot,
+        tid,
+        draft_id,
+        process_manager,
+        prompt,
+        waiting_task,
     )
 
     if error_text:
         logger.warning(
-            "normalizer_correction_error", tid=tid, error=error_text,
+            "normalizer_correction_error",
+            tid=tid,
+            error=error_text,
         )
 
     if final_text:
@@ -331,7 +356,11 @@ async def handle_llm_review(
 
 def _strip_confirmation_prompt(text: str) -> str:
     lines = text.strip().split("\n")
-    while lines and lines[-1].strip().startswith("<b>") and lines[-1].strip().endswith("</b>"):  # noqa: E501
+    while (
+        lines
+        and lines[-1].strip().startswith("<b>")
+        and lines[-1].strip().endswith("</b>")
+    ):
         lines.pop()
     while lines and not lines[-1].strip():
         lines.pop()
