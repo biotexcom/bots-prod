@@ -257,10 +257,12 @@ async def test_back_to_list_no_msg_id_returns_early(
     list_fetcher.fetch_page.assert_not_awaited()
 
 
-def test_card_router_back_to_list_registered_before_generic() -> None:
-    """S48: BACK_TO_LIST must be first — aiogram first-match-wins routing."""
+def test_card_router_narrow_handlers_before_generic() -> None:
+    """Narrow card action handlers (transfer, back_to_list) must precede the generic PotCard handler."""
     router = create_card_router()
     handlers = router.callback_query.handlers
-    assert len(handlers) >= 2
-    first_handler_name = handlers[0].callback.__name__
-    assert first_handler_name == "on_back_to_list"
+    assert len(handlers) >= 3
+    names = [h.callback.__name__ for h in handlers]
+    generic_idx = names.index("on_card_action")
+    assert names.index("on_transfer_screen") < generic_idx
+    assert names.index("on_back_to_list") < generic_idx

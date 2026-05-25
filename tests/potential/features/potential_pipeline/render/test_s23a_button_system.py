@@ -252,11 +252,12 @@ class TestKeyboardLayout:
         kb = build_main_card_keyboard(_card(), webapp_url="https://test.com")
         assert _find_button(kb, "✏️") is not None
 
-    def test_back_button_alone_on_last_row(self) -> None:
+    def test_back_and_transfer_on_last_row(self) -> None:
         kb = build_main_card_keyboard(_card())
         last_row = kb.inline_keyboard[-1]
-        assert len(last_row) == 1
+        assert len(last_row) == 2
         assert last_row[0].text.startswith("◀")
+        assert "🔄" in last_row[1].text
 
 
 class TestKeyboardModeVisibility:

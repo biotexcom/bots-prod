@@ -56,27 +56,37 @@ _FILTER_TO_TRACK: dict[FilterCategory, str] = {
 }
 
 
-def _any_track_overdue(row: CandidateRow, today: date) -> bool:
+def _count_overdue_tracks(row: CandidateRow, today: date) -> int:
+    count = 0
     if (
         row.period.kind == PeriodKind.WAITING
         and row.period.expected
         and row.period.expected < today
     ):
-        return True
+        count += 1
     if row.coke.kind == CokeKind.ACTIVE and row.coke.coke_day > _COKE_TOTAL:
-        return True
+        count += 1
     if row.track_b.overdue_days > 0:
-        return True
-    if row.track_c.kind == TrackStateKind.OTHER_ACTIVE and row.track_c.overdue_days > 0:
-        return True
+        count += 1
+    if (
+        row.track_c.kind == TrackStateKind.OTHER_ACTIVE
+        and row.track_c.overdue_days > 0
+    ):
+        count += 1
     td = row.track_d
-    if td.flight_phase == "rescheduled" and td.flight_date and td.flight_date < today:
-        return True
-    return (
+    if (
+        td.flight_phase == "rescheduled"
+        and td.flight_date
+        and td.flight_date < today
+    ):
+        count += 1
+    if (
         td.dif_phase == "rescheduled"
         and td.dif_date is not None
         and td.dif_date < today
-    )
+    ):
+        count += 1
+    return count
 
 
 def format_candidate_view(
@@ -141,9 +151,13 @@ def format_candidate_view(
             )
         )
 
+    total_overdue = _count_overdue_tracks(row, today)
+    main_shows_overdue = "⚠️" in main_tl.text
+    hidden_overdue = total_overdue - (1 if main_shows_overdue else 0)
+
     return CandidateListView(
         main_line=main_tl.text,
-        is_overdue=_any_track_overdue(row, today),
+        is_overdue=hidden_overdue > 0,
         expandables=expandables,
     )
 
