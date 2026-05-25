@@ -6,7 +6,7 @@ Wires the `[↩️ В обзвон]` flow:
              `[📋 Готовая]`, `[✏️ Своя]`, `[◀ Назад]`.
   Step 1  -- confirmation card: `[✅ Да]` → return, `[❌ Нет]` → back to
              preconfirm.
-  Custom  -- `[✏️ Своя]` → LLM text input → confirmation card.
+  Custom  -- `[✏️ Своя]` → CLI text normalization → confirmation card.
 
 Routing: dispatched from `card.py::handle_pot_card_action` via the
 `enter_return_flow` function.

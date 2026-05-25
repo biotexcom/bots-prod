@@ -1,4 +1,4 @@
-"""[❌ Не подходит] compound 2-stage flow: LLM → calendar → donor rejected.
+"""[❌ Не подходит] 2-stage flow: CLI normalization → calendar → donor rejected.
 
 Stage 1 writes ZERO DB events (partial-flow safety). Stage 2 calls
 record_donor_verdict with the chosen donor_expected_at date.
@@ -75,7 +75,7 @@ def create_donor_verdict_rejected_flow_router() -> Router:
     parent = Router(name="donor_verdict_rejected_flow")
     parent.include_router(create_text_input_llm_router(config))
 
-    # ===== Stage 1: LLM text → stash in FSM → show calendar =====
+    # ===== Stage 1: CLI normalization → stash in FSM → show calendar =====
 
     @parent.message(DonorVerdictRejectedSG.waiting_input, F.text)
     @inject
@@ -155,18 +155,23 @@ def create_donor_verdict_rejected_flow_router() -> Router:
         assert cb.from_user is not None
         data = await state.get_data()
         telegram_id = cb.from_user.id
-        contact_id = data.get("contact_id")
-        entry_msg_id = data.get("entry_msg_id")
-        if contact_id is None or entry_msg_id is None:
-            logger.warning(
-                "donor_verdict_rejected_stage1_cancel_missing_fsm",
-                telegram_id=telegram_id,
-            )
-            await state.clear()
-            return
+        contact_id = int(data.get("contact_id", 0))
+        entry_msg_id = int(data.get("entry_msg_id", 0))
+        cli_msg_ids: list[int] = list(data.get("cli_msg_ids", []))
+        logger.info(
+            "normalizer_cancelled",
+            tid=telegram_id,
+            contact_id=contact_id,
+            correction_count=int(data.get("correction_count", 0)),
+        )
         await state.set_state(None)
+        if cli_msg_ids:
+            with contextlib.suppress(*_TG_ERRORS):
+                await bot.delete_messages(telegram_id, cli_msg_ids)
+        if not contact_id or not entry_msg_id:
+            return
         card = await card_fetcher.fetch_card(
-            contact_id=int(contact_id),
+            contact_id=contact_id,
             telegram_id=telegram_id,
         )
         fire_and_forget_sub_donor_verdict_render(
@@ -174,7 +179,7 @@ def create_donor_verdict_rejected_flow_router() -> Router:
             telegram_id,
             card=card,
             state=card.track_b,
-            msg_id=int(entry_msg_id),
+            msg_id=entry_msg_id,
         )
 
     # ===== Stage 2: calendar → save donor_expected_at → render main card =====

@@ -1,7 +1,4 @@
-"""[📅 Продлить] compound 2-stage flow: addition text → new end_date.
-
-Phase S12 — one-step semantics for stage 1.
-"""
+"""[📅 Продлить] compound 2-stage flow: CLI normalization → new end_date."""
 
 from __future__ import annotations
 

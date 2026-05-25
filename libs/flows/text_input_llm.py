@@ -58,14 +58,7 @@ class FlowStepCb(CallbackData, prefix="fls"):
 
 @dataclass(frozen=True, slots=True)
 class SaveContext:
-    """Data passed to the consumer's SAVE handler on final save.
-
-    Phase S13 sub-scope D: `error_category` is `None` on success and one of
-    "transient"/"system"/"content" on LLM failure (mirrors NormalizedResult).
-    Consumers route to a banner based on this; the trainee re-enters via the
-    same flow once LLM is back.
-
-    """
+    """Data passed to preconfirm SAVE handler (archive/return flows)."""
 
     telegram_id: int
     entity_id: int

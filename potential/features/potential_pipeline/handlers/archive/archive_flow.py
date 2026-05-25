@@ -7,7 +7,7 @@ Wires the `[🗑 В архив]` flow:
              `[👶 Без детей]`, `[◀ Назад]`.
   Step 1  -- confirmation card: `[✅ Да]` → archive, `[❌ Нет]` → back to
              preconfirm.
-  Custom  -- `[✏️ Своя]` → LLM text input → confirmation card.
+  Custom  -- `[✏️ Своя]` → CLI text normalization → confirmation card.
 
 Routing: dispatched from `card.py::handle_pot_card_action` via the
 `enter_archive_flow` function.
