@@ -64,3 +64,29 @@ class BatchListTemplates:
     @staticmethod
     def btn_add_contact() -> str:
         return _t(ru="➕ Добавить анкету", uz="➕ Anketa qo'shish")
+
+    @staticmethod
+    def phone_prompt() -> str:
+        return _t(
+            ru="📱 Введите номер телефона",
+            uz="📱 Telefon raqamini kiriting",
+        )
+
+    @staticmethod
+    def phone_taken(manager_name: str) -> str:
+        return _t(
+            ru=f"⚠️ Закреплён за {manager_name}",
+            uz=f"⚠️ {manager_name} ga biriktirilgan",
+        )
+
+    @staticmethod
+    def phone_free() -> str:
+        return _t(ru="✅ Номер свободен", uz="✅ Raqam bo'sh")
+
+    @staticmethod
+    def btn_cancel() -> str:
+        return _t(ru="◀ Отмена", uz="◀ Bekor qilish")
+
+    @staticmethod
+    def btn_create_contact() -> str:
+        return _t(ru="➕ Создать анкету", uz="➕ Anketa yaratish")

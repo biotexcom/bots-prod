@@ -43,6 +43,19 @@ class ContactPhoneRepository:
         logger.info("phones_replaced", contact_id=contact_id, count=len(rows))
         return [ContactPhone.model_validate(dict(r)) for r in rows]
 
+    async def find_owner_by_phone(self, phone: str) -> str | None:
+        row = await self._pool.fetchrow(
+            "SELECT m.pseudonym"
+            " FROM call_bot.contact_phones cp"
+            " JOIN call_bot.contacts c ON c.id = cp.contact_id"
+            " JOIN call_bot.managers m"
+            "   ON m.telegram_id = c.assigned_to"
+            " WHERE cp.phone = $1"
+            " LIMIT 1",
+            phone,
+        )
+        return row["pseudonym"] if row else None
+
     async def get_existing_phones(self, phones: list[str]) -> set[str]:
         if not phones:
             return set()
