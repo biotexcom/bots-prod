@@ -220,14 +220,25 @@ async def handle_llm_review(
         last_text = str(data.get("last_normalized_text", ""))
         final_ru = _strip_confirmation_prompt(last_text)
 
-        translate_prompt = f"Переведи на узбекский (Latin): {final_ru}"
+        draft_id = random.randint(1, 2**31 - 1)
+        translate_wait = asyncio.create_task(
+            _waiting_animation(bot, tid, draft_id),
+        )
+        translate_prompt = (
+            "TRANSLATE TO UZBEK LATIN."
+            " Output ONLY the translation:\n"
+            + final_ru
+        )
         final_uz = ""
-        async for event in process_manager.send(tid, translate_prompt):
-            if event.kind == "text":
-                final_uz = event.text
-            elif event.kind == "end":
-                final_uz = event.text or final_uz
-                break
+        try:
+            async for event in process_manager.send(tid, translate_prompt):
+                if event.kind == "text":
+                    final_uz = event.text
+                elif event.kind == "end":
+                    final_uz = event.text or final_uz
+                    break
+        finally:
+            translate_wait.cancel()
 
         duration = time.time() - start_time
         logger.info(
