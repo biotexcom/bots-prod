@@ -278,7 +278,7 @@ def create_verdict_treatment_flow_router() -> Router:
             full_ru=full_ru,
             full_uz=full_uz,
         )
-        delete_ids = [i for i in [entry_msg_id, *cli_msg_ids] if i]
+        delete_ids = [i for i in [calendar_msg_id, *cli_msg_ids] if i]
         if delete_ids:
             with contextlib.suppress(*_TG_ERRORS):
                 await bot.delete_messages(telegram_id, delete_ids)
@@ -286,12 +286,11 @@ def create_verdict_treatment_flow_router() -> Router:
             contact_id=entity_id,
             telegram_id=telegram_id,
         )
-        render_msg_id = calendar_msg_id or entry_msg_id
         fire_and_forget_card_render(
             bot,
             telegram_id,
             card2,
-            msg_id=render_msg_id,
+            msg_id=entry_msg_id,
             webapp_url=settings.call.webapp_url or "",
         )
 
@@ -314,7 +313,7 @@ def create_verdict_treatment_flow_router() -> Router:
         calendar_msg_id = int(data.get("calendar_msg_id", 0))
         cli_msg_ids: list[int] = list(data.get("cli_msg_ids", []))
         await state.set_state(None)
-        delete_ids = [i for i in [entry_msg_id, *cli_msg_ids] if i]
+        delete_ids = [i for i in [calendar_msg_id, *cli_msg_ids] if i]
         if delete_ids:
             with contextlib.suppress(*_TG_ERRORS):
                 await bot.delete_messages(telegram_id, delete_ids)
@@ -322,12 +321,11 @@ def create_verdict_treatment_flow_router() -> Router:
             contact_id=entity_id,
             telegram_id=telegram_id,
         )
-        render_msg_id = calendar_msg_id or entry_msg_id
         fire_and_forget_sub_doctor_1st_render(
             bot,
             telegram_id,
             card=card,
-            msg_id=render_msg_id,
+            msg_id=entry_msg_id,
         )
 
     return parent

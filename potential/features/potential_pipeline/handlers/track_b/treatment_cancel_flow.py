@@ -118,7 +118,7 @@ def create_treatment_cancel_flow_router() -> Router:
             full_ru=ctx.full_ru,
             full_uz=ctx.full_uz,
         )
-        delete_ids = [i for i in [entry_msg_id, *cli_msg_ids] if i]
+        delete_ids = [i for i in [calendar_msg_id, *cli_msg_ids] if i]
         if delete_ids:
             with contextlib.suppress(*_TG_ERRORS):
                 await bot.delete_messages(ctx.telegram_id, delete_ids)

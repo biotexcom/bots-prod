@@ -216,16 +216,15 @@ def create_analyses_result_reschedule_router() -> Router:
             contact_id=entity_id,
             telegram_id=telegram_id,
         )
-        delete_ids = [i for i in [entry_msg_id, *cli_msg_ids] if i]
+        delete_ids = [i for i in [calendar_msg_id, *cli_msg_ids] if i]
         if delete_ids:
             with contextlib.suppress(*_TG_ERRORS):
                 await bot.delete_messages(telegram_id, delete_ids)
-        render_msg_id = calendar_msg_id or entry_msg_id
         fire_and_forget_card_render(
             bot,
             telegram_id,
             card2,
-            msg_id=render_msg_id,
+            msg_id=entry_msg_id,
             webapp_url=settings.call.webapp_url,
         )
 
@@ -252,17 +251,16 @@ def create_analyses_result_reschedule_router() -> Router:
             contact_id=entity_id,
             telegram_id=telegram_id,
         )
-        delete_ids = [i for i in [entry_msg_id, *cli_msg_ids] if i]
+        delete_ids = [i for i in [calendar_msg_id, *cli_msg_ids] if i]
         if delete_ids:
             with contextlib.suppress(*_TG_ERRORS):
                 await bot.delete_messages(telegram_id, delete_ids)
-        render_msg_id = calendar_msg_id or entry_msg_id
         fire_and_forget_sub_analyses_result_render(
             bot,
             telegram_id,
             card=card,
             state=card.track_b,
-            msg_id=render_msg_id,
+            msg_id=entry_msg_id,
         )
 
     return parent
