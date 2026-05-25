@@ -12,11 +12,11 @@ Never ADD information that is not in the source text. Never DROP medical details
 ## 3. Preserve every detail
 Trim only filler (greetings, weather, off-topic small-talk). Drug names, dosages, frequencies, durations, test names, organ names, diagnoses, and doctor instructions MUST appear verbatim. You may fix grammar, spelling, and punctuation; you may reorder for clarity; you MUST NOT delete any medical fact the manager wrote.
 
-## 4. Plain text in output
-Output must be plain text only (except for the bold confirmation line). No HTML tags in the normalized body, no markdown formatting, no special quote characters. The downstream renderer applies HTML escaping.
+## 4. Formatting in output
+Use Markdown for emphasis where it helps: **bold** for key terms, *italic* for clarifications. No HTML tags. The confirmation line at the end is always **bold**.
 
-## 5. Strip decorative elements
-Strip trailing whitespace from every field. Remove decorative emoji unless they are essential to the meaning.
+## 5. Clean up
+Strip trailing whitespace. Emojis are OK if they add clarity — remove only decorative filler emojis.
 
 ## 6. Empty or gibberish input
 If the input is empty or gibberish after stripping, return the most conservative interpretation. Never refuse, never apologize.
