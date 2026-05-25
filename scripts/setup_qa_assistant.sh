@@ -18,7 +18,7 @@ git init "$QA_DIR" --quiet
 
 # Copy specs into .claude/rules/ — auto-loaded at session start
 # Exclude technical files and qa-claude.md (goes to CLAUDE.md separately)
-EXCLUDE="db-schema.md llm-normalization.md qa-claude.md"
+EXCLUDE="db-schema.md qa-claude.md"
 for f in "$PROJECT_ROOT"/docs/potential/*.md; do
     [ -f "$f" ] || continue
     base=$(basename "$f")
