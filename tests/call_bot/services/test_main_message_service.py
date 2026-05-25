@@ -309,7 +309,7 @@ async def test_set_anchor_block_delegates_to_update(
     session_mock.get_anchor_msg_id.return_value = 555
     svc = MainMessageService(session_mock, bot_mock)
 
-    await svc.set_anchor_block(42, blocked_tab="obzvon")
+    await svc.set_anchor_block(42, blocked_tabs=frozenset({"obzvon"}))
 
     bot_mock.edit_message_reply_markup.assert_awaited_once()
 
@@ -321,7 +321,7 @@ async def test_set_anchor_block_skips_when_no_active_tab(
     session_mock.get_active_tab.return_value = None
     svc = MainMessageService(session_mock, bot_mock)
 
-    await svc.set_anchor_block(42, blocked_tab="obzvon")
+    await svc.set_anchor_block(42, blocked_tabs=frozenset({"obzvon"}))
 
     bot_mock.edit_message_reply_markup.assert_not_awaited()
 
@@ -334,6 +334,6 @@ async def test_set_anchor_block_clear_blocked(
     session_mock.get_anchor_msg_id.return_value = 555
     svc = MainMessageService(session_mock, bot_mock)
 
-    await svc.set_anchor_block(42, blocked_tab=None)
+    await svc.set_anchor_block(42, blocked_tabs=frozenset())
 
     bot_mock.edit_message_reply_markup.assert_awaited_once()

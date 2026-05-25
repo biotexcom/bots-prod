@@ -46,10 +46,10 @@ _NOT_MODIFIED: Final[str] = "message is not modified"
 
 def _tab_markup(
     active_tab: ActiveTab,
-    blocked_tab: ActiveTab | None = None,
+    blocked_tabs: frozenset[ActiveTab] = frozenset(),
 ) -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(
-        inline_keyboard=[build_tab_row(active_tab=active_tab, blocked_tab=blocked_tab)]
+        inline_keyboard=[build_tab_row(active_tab=active_tab, blocked_tabs=blocked_tabs)]
     )
 
 
@@ -110,7 +110,7 @@ class MainMessageService:
         telegram_id: int,
         *,
         active_tab: ActiveTab,
-        blocked_tab: ActiveTab | None = None,
+        blocked_tabs: frozenset[ActiveTab] = frozenset(),
     ) -> None:
         """Swap colours on the anchor inline-tab row (text unchanged).
 
@@ -129,7 +129,7 @@ class MainMessageService:
             await self._bot.edit_message_reply_markup(
                 chat_id=telegram_id,
                 message_id=anchor_id,
-                reply_markup=_tab_markup(active_tab, blocked_tab),
+                reply_markup=_tab_markup(active_tab, blocked_tabs),
             )
         except TelegramBadRequest as e:
             if _NOT_MODIFIED in str(e):
@@ -204,7 +204,7 @@ class MainMessageService:
         self,
         telegram_id: int,
         *,
-        blocked_tab: ActiveTab | None,
+        blocked_tabs: frozenset[ActiveTab] = frozenset(),
     ) -> None:
         active = await self._session.get_active_tab(telegram_id)
         if active is None:
@@ -216,5 +216,5 @@ class MainMessageService:
         await self.update_anchor_tab(
             telegram_id,
             active_tab=active,
-            blocked_tab=blocked_tab,
+            blocked_tabs=blocked_tabs,
         )

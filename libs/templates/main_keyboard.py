@@ -52,16 +52,16 @@ class TabSwitch(CallbackData, prefix="tab"):
 def build_tab_row(
     *,
     active_tab: ActiveTab,
-    blocked_tab: ActiveTab | None = None,
+    blocked_tabs: frozenset[ActiveTab] = frozenset(),
 ) -> list[InlineKeyboardButton]:
     """Three coloured buttons: [📞] [💎] [❓].
 
     Active tab → style="success" (green); inactive → style="primary" (blue).
-    blocked_tab → style="danger" (red) — overrides active/inactive.
+    blocked_tabs → style="danger" (red) — overrides active/inactive.
     """
 
     def _style(tab: ActiveTab) -> ButtonStyle:
-        if tab == blocked_tab:
+        if tab in blocked_tabs:
             return "danger"
         return "success" if active_tab == tab else "primary"
 

@@ -111,7 +111,7 @@ async def handle_pot_card_back_to_list(
         page_data,
         msg_id=msg_id,
     )
-    await main_msg.set_anchor_block(telegram_id, blocked_tab=None)
+    await main_msg.set_anchor_block(telegram_id, blocked_tabs=frozenset())
     logger.info("pot_card_back_to_list", telegram_id=telegram_id)
 
 

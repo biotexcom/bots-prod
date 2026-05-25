@@ -99,25 +99,33 @@ def test_build_tab_row_labels_in_label_sets() -> None:
     assert row[1].text in POTENTIAL_LABELS
 
 
-# ---------- blocked_tab (S48 Fix 6) ----------
+# ---------- blocked_tabs (S48 Fix 6 / S52 Fix 7) ----------
 
 
-def test_build_tab_row_blocked_tab_danger_style() -> None:
-    row = build_tab_row(active_tab="potential", blocked_tab="obzvon")
+def test_build_tab_row_blocked_tabs_danger_style() -> None:
+    row = build_tab_row(active_tab="potential", blocked_tabs=frozenset({"obzvon"}))
     obzvon_btn = row[0]
     assert obzvon_btn.style == "danger"
 
 
-def test_build_tab_row_blocked_tab_other_stays_success() -> None:
-    row = build_tab_row(active_tab="potential", blocked_tab="obzvon")
+def test_build_tab_row_blocked_tabs_other_stays_success() -> None:
+    row = build_tab_row(active_tab="potential", blocked_tabs=frozenset({"obzvon"}))
     potential_btn = row[1]
     assert potential_btn.style == "success"
 
 
-def test_build_tab_row_no_blocked_tab_no_danger() -> None:
+def test_build_tab_row_no_blocked_tabs_no_danger() -> None:
     row = build_tab_row(active_tab="potential")
     obzvon_btn = row[0]
     assert obzvon_btn.style == "primary"
+
+
+def test_build_tab_row_blocked_tabs_frozenset_multi() -> None:
+    row = build_tab_row(active_tab="potential", blocked_tabs=frozenset({"obzvon", "qa"}))
+    obzvon_btn = row[0]
+    assert obzvon_btn.style == "danger"
+    qa_btn = row[2]
+    assert qa_btn.style == "danger"
 
 
 # ---------- tab_already_active_popup ----------
@@ -195,13 +203,13 @@ def test_build_tab_row_exactly_one_success_rest_primary(
     blocked_tab=st.sampled_from(["obzvon", "potential", "qa"]),
 )
 @settings(max_examples=50)
-def test_build_tab_row_blocked_tab_is_danger_property(
+def test_build_tab_row_blocked_tabs_is_danger_property(
     active_tab: str,
     blocked_tab: str,
 ) -> None:
-    """blocked_tab always gets danger style, regardless of active_tab."""
+    """blocked_tabs always gets danger style, regardless of active_tab."""
     _lang_var.set("ru")
-    row = build_tab_row(active_tab=active_tab, blocked_tab=blocked_tab)  # type: ignore[arg-type]
+    row = build_tab_row(active_tab=active_tab, blocked_tabs=frozenset({blocked_tab}))  # type: ignore[arg-type]
     styles = {b.callback_data: b.style for b in row if b.callback_data}
     blocked_key = TabSwitch(to=blocked_tab).pack()  # type: ignore[arg-type]
     assert styles[blocked_key] == "danger"

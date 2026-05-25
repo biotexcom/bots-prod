@@ -112,7 +112,7 @@ class TabRenderCoordinator:
                 popup_text=tab_already_active_popup(),
             )
 
-        if target == "obzvon" and current == "potential":
+        if current == "potential" and target in ("obzvon", "qa"):
             ui = await self._pot_session.get_ui_state(telegram_id)
             if ui["opened_contact_id"] is not None:
                 return SwitchResult(
