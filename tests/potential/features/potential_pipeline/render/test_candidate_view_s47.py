@@ -9,7 +9,7 @@ import pytest
 
 from libs.i18n import _lang_var
 from potential.features.potential_pipeline.render.formatting import (
-    _any_track_overdue,
+    _count_overdue_tracks,
     format_candidate_view,
 )
 from potential.models.enums import (
@@ -161,13 +161,13 @@ class TestAnyTrackOverdue:
                 kind=PeriodKind.WAITING, expected=TODAY - timedelta(days=1)
             ),
         )
-        assert _any_track_overdue(row, TODAY) is True
+        assert _count_overdue_tracks(row, TODAY) > 0
 
     def test_coke_overdue(self) -> None:
         row = _row(
             coke=CokeState(kind=CokeKind.ACTIVE, coke_day=22),
         )
-        assert _any_track_overdue(row, TODAY) is True
+        assert _count_overdue_tracks(row, TODAY) > 0
 
     def test_track_b_overdue(self) -> None:
         row = _row(
@@ -176,7 +176,7 @@ class TestAnyTrackOverdue:
                 overdue_days=1,
             ),
         )
-        assert _any_track_overdue(row, TODAY) is True
+        assert _count_overdue_tracks(row, TODAY) > 0
 
     def test_track_c_overdue(self) -> None:
         row = _row(
@@ -185,7 +185,7 @@ class TestAnyTrackOverdue:
                 overdue_days=2,
             ),
         )
-        assert _any_track_overdue(row, TODAY) is True
+        assert _count_overdue_tracks(row, TODAY) > 0
 
     def test_track_d_flight_overdue(self) -> None:
         row = _row(
@@ -194,7 +194,7 @@ class TestAnyTrackOverdue:
                 flight_date=TODAY - timedelta(days=1),
             ),
         )
-        assert _any_track_overdue(row, TODAY) is True
+        assert _count_overdue_tracks(row, TODAY) > 0
 
     def test_track_d_dif_overdue(self) -> None:
         row = _row(
@@ -203,7 +203,7 @@ class TestAnyTrackOverdue:
                 dif_date=TODAY - timedelta(days=1),
             ),
         )
-        assert _any_track_overdue(row, TODAY) is True
+        assert _count_overdue_tracks(row, TODAY) > 0
 
     def test_nothing_overdue(self) -> None:
         row = _row(
@@ -213,7 +213,7 @@ class TestAnyTrackOverdue:
                 appointment_date=TODAY + timedelta(days=3),
             ),
         )
-        assert _any_track_overdue(row, TODAY) is False
+        assert _count_overdue_tracks(row, TODAY) == 0
 
 
 class TestTreatmentDemotion:

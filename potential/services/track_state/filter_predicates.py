@@ -9,6 +9,7 @@ from potential.models.enums import (
     FilterCategory,
     PriorityGroup,
     SubFilterKind,
+    TrackBStageKind,
     TrackStateKind,
 )
 from potential.models.list_page import CandidateRow
@@ -61,9 +62,9 @@ def matches_sub_filter(sub: SubFilterKind, row: CandidateRow) -> bool:
         b = row.track_b
         if b.kind == TrackStateKind.WAITING_DONOR_VERDICT:
             return True
-        return (
-            b.kind == TrackStateKind.ANALYSIS_ACTIVE
-            and b.substage == "doctor_1st_waiting"
+        return b.kind == TrackStateKind.ANALYSIS_ACTIVE and (
+            b.substage == "doctor_1st_waiting"
+            or b.doctor_1st_kind == TrackBStageKind.ACTIVE
         )
     if sub == SubFilterKind.TREATMENT:
         return row.track_b.kind == TrackStateKind.TREATMENT_ACTIVE
@@ -72,6 +73,7 @@ def matches_sub_filter(sub: SubFilterKind, row: CandidateRow) -> bool:
         return (
             b.kind == TrackStateKind.ANALYSIS_ACTIVE
             and b.substage != "doctor_1st_waiting"
+            and b.doctor_1st_kind != TrackBStageKind.ACTIVE
         )
     if sub == SubFilterKind.FLIGHT:
         return is_d_flight(row.track_d)

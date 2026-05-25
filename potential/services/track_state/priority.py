@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Final
 
-from potential.models.enums import PriorityGroup, TrackStateKind
+from potential.models.enums import PriorityGroup, TrackBStageKind, TrackStateKind
 from potential.models.list_page import CandidateRow
 from potential.models.period_enums import CokeKind, PeriodKind
 from potential.models.track_state import CokeState, DifTrackState, PeriodState
@@ -58,7 +58,10 @@ def group_for_track(row: CandidateRow, track_letter: str) -> PriorityGroup:
         return PriorityGroup.IDLE
     if track_letter == "B":
         if row.track_b.kind == TrackStateKind.ANALYSIS_ACTIVE:
-            if row.track_b.substage == "doctor_1st_waiting":
+            if (
+                row.track_b.substage == "doctor_1st_waiting"
+                or row.track_b.doctor_1st_kind == TrackBStageKind.ACTIVE
+            ):
                 return PriorityGroup.DOCTOR_1ST
             return PriorityGroup.ANALYSES
         if row.track_b.kind == TrackStateKind.TREATMENT_ACTIVE:

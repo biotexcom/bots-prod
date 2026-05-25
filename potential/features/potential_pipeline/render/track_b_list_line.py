@@ -5,6 +5,7 @@ from __future__ import annotations
 from datetime import date
 
 from potential.features.potential_pipeline.render.track_line import TrackLine
+from potential.models.enums import TrackBStageKind
 from potential.features.potential_pipeline.render.weekday import (
     format_date_with_relative,
 )
@@ -25,6 +26,12 @@ def build_track_b_list_line(state: AnalysisTrackState, today: date) -> TrackLine
         return None
     if state.kind == TrackStateKind.ANALYSIS_ACTIVE:
         if state.substage == "doctor_1st_waiting" and state.result_date is not None:
+            text = format_date_with_relative("🥼", state.result_date, today)
+            return TrackLine(sort_date=state.result_date, text=text)
+        if (
+            state.doctor_1st_kind == TrackBStageKind.ACTIVE
+            and state.result_date is not None
+        ):
             text = format_date_with_relative("🥼", state.result_date, today)
             return TrackLine(sort_date=state.result_date, text=text)
         if state.appointment_date is not None:

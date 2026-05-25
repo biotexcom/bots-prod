@@ -275,20 +275,20 @@ def test_keyboard_normal_has_8_buttons_in_4_rows() -> None:
         webapp_url="https://example.test",
     )
     assert len(kb.inline_keyboard) == 5
-    for row in kb.inline_keyboard[:4]:
+    for row in kb.inline_keyboard:
         assert len(row) == 2
-    assert len(kb.inline_keyboard[4]) == 1
 
 
 def test_keyboard_normal_without_webapp_url_drops_edit_button() -> None:
     """S23a — without webapp_url, [✏️ Изменить] is omitted from row 3.
-    Total 5 rows, last row is [◀ К списку] alone.
+    Total 5 rows, last row is [◀ К списку] + [🔄 Передать].
     """
     kb = build_main_card_keyboard(_mk_card(CardMode.NORMAL), webapp_url="")
     assert len(kb.inline_keyboard) == 5
     last_row = kb.inline_keyboard[4]
-    assert len(last_row) == 1
+    assert len(last_row) == 2
     assert "К списку" in last_row[0].text
+    assert "🔄" in last_row[1].text
 
 
 def test_normal_mode_keyboard_has_back_to_list() -> None:

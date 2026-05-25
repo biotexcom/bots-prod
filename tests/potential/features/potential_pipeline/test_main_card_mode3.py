@@ -118,7 +118,7 @@ def test_doctor_rejected_card_keyboard_has_8_buttons_with_danger_track_buttons()
     )
     kb = build_main_card_keyboard(card, webapp_url="https://example/webapp")
     flat = [b for row in kb.inline_keyboard for b in row]
-    assert len(flat) == 9
+    assert len(flat) == 10
     by_text = {b.text: b for b in flat}
     track_labels = [
         "🌙💊",

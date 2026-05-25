@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from datetime import date, timedelta
 
-from potential.models.enums import FilterCategory, PriorityGroup, TrackStateKind
+from potential.models.enums import FilterCategory, PriorityGroup, TrackBStageKind, TrackStateKind
 from potential.models.list_page import CandidateRow
 from potential.models.period_enums import CokeKind, PeriodKind
 from potential.services.track_state.priority import (
@@ -79,7 +79,10 @@ def _track_b_sub_group(row: CandidateRow) -> int:
     b = row.track_b
     if b.kind == TrackStateKind.TREATMENT_ACTIVE:
         return 0
-    if b.kind == TrackStateKind.ANALYSIS_ACTIVE and b.substage == "doctor_1st_waiting":
+    if b.kind == TrackStateKind.ANALYSIS_ACTIVE and (
+        b.substage == "doctor_1st_waiting"
+        or b.doctor_1st_kind == TrackBStageKind.ACTIVE
+    ):
         return 1
     if b.kind == TrackStateKind.WAITING_DONOR_VERDICT:
         return 2
@@ -95,7 +98,10 @@ def _track_b_date(row: CandidateRow, today: date) -> int:
         return (b.donor_verdict_at - today).days
     if (
         b.kind == TrackStateKind.ANALYSIS_ACTIVE
-        and b.substage == "doctor_1st_waiting"
+        and (
+            b.substage == "doctor_1st_waiting"
+            or b.doctor_1st_kind == TrackBStageKind.ACTIVE
+        )
         and b.result_date is not None
     ):
         return (b.result_date - today).days
