@@ -1,26 +1,29 @@
 # Candidate list — trainee UI
 
+> **!! STRICT RULE !!**
+> This document describes ONLY what the trainee sees in Telegram — buttons, messages, emojis, popups.
+> NO code, NO variable names, NO database columns, NO programming terms.
+> Every rule must be understandable by a non-technical person looking at the Telegram screen.
+
 Trainee sees the candidate list in the `💎 Потенциальные` tab. The screen always shows one message that is redrawn on every action (page change, filter, opening a card). Tabs at the top: `[📞 Обзвон] [· 💎 Потенциальные ·]`.
 
 A contact is visible in the list when **all three** conditions are met:
 1. Assigned to this trainee
-2. active status — active status
+2. Has an active status
 3. Was added to the pipeline
 
 **How a contact enters the list (3 ways):**
-- Trainee presses `🟢 Хочет в программу` after a call → status = `hot`, assigned_to = trainee
-- Trainee presses `💬 Думает` after a call → status = `warm`, assigned_to = trainee
-- Trainee adds a contact manually via Mini App (➕) → status = `assigned`, assigned_to = trainee
-
-In all cases the bot writes an `added_to_pipeline` event and sets date added to pipeline. The contact appears as 🆕.
+- Trainee presses `🟢 Хочет в программу` after a call → candidate appears as 🆕
+- Trainee presses `💬 Думает` after a call → candidate appears as 🆕
+- Trainee adds a contact manually via Mini App (➕) → candidate appears as 🆕
 
 **How a contact leaves the list (4 ways):**
-- `🟢 Попала в программу` → status = `in_program` (not hot/warm → disappears)
-- `🗑 В архив` → contact moved to archive (physically removed from table)
-- `↩️ В обзвон` → assigned_to = NULL (condition 1 not met → disappears)
-- Reassignment to another trainee (owner via SQL) → assigned_to ≠ trainee
+- `🟢 Попала в программу` → joined the program, disappears from list
+- `🗑 В архив` → moved to archive, disappears
+- `↩️ В обзвон` → returned to call queue, disappears
+- Reassignment to another trainee → disappears for this trainee
 
-**How to open the list:** switch to `[💎 Потенциальные]` tab from Обзвон, or `/start` (recreates anchor + main message).
+**How to open the list:** switch to `[💎 Потенциальные]` tab from Обзвон, or `/start` (recreates the main message).
 
 ---
 
@@ -49,45 +52,45 @@ In all cases the bot writes an `added_to_pipeline` event and sets date added to 
 ### 1.1. Header
 
 `<b>🗓 {weekday}, {day} {month}</b>  <b>{shown}/{total}</b>` + separator `┈` × 12.
-- No filter/search: `shown = total` (all contacts).
-- With filter: `shown = filtered_count`, `total = total_unfiltered`.
-- With search: `shown = matched_count`, `total = total_unfiltered`.
+- No filter/search: shown = total (all contacts).
+- With filter: shown = filtered count, total = all contacts.
+- With search: shown = matched count, total = all contacts.
 
 Weekdays — RU: пн/вт/ср/чт/пт/сб/вс. UZ: dush/sesh/chor/pay/juma/shan/yak.
 
 ### 1.2. Row format
 
 **New (🆕):** `{N}. <b>{Name}</b> 🆕`
-**With track:** `{N}. <b>{Name}</b>` + `   ↳ {track_line}` + blockquotes.
-**Idle (💤):** `{N}. <b>{Name}</b>` + `   ↳ 💤 {status} {icon} {date}`.
-- Name in bold (`<b>`), HTML-escaped. No name: `<b>без имени</b>` / `<b>ismsiz</b>`.
-- `⚠️` before name if any track is overdue.
-- **One `↳` line** — the highest-priority track (§2.1), with treatment demotion (§2.4). No second `↳` line.
-- **Blockquotes** — `▶ expandable block: ` for full text (`full_ru`/`full_uz`), HTML-escaped:
-  - Main track text → no icon prefix.
-  - Treatment (🤒), if demoted (§2.4) → with icon `🤒`.
-  - Other secondary tracks (not treatment) → NOT shown in blockquote.
-  - If a track has no `full_ru`/`full_uz` → no blockquote.
+**With active action:** `{N}. <b>{Name}</b>` + `   ↳ {action line}` + blockquotes.
+**Idle (💤):** `{N}. <b>{Name}</b>` + `   ↳ 💤 {✅/❌/🔴} {action icon} {date}`.
+- Name in bold. No name: `без имени` / `ismsiz`.
+- `⚠️` before name if any action is overdue (§1.9).
+- **One `↳` line** — the highest-priority action (§2.1), with treatment yielding (§2.4). No second `↳` line.
+- **Blockquotes** — `▶ expandable block:` for text entered by trainee:
+  - Main action text → no icon prefix.
+  - Treatment (🤒), if it yielded (§2.4) → with icon `🤒`.
+  - Other secondary actions (not treatment) → NOT shown in blockquote.
+  - If no text was entered → no blockquote.
 
-**Example — two active tracks (flight + treatment, flight rescheduled):**
+**Example — two active actions (✈️ flight + 🤒 treatment):**
 ```
 3. <b>Камила И.</b>
    ↳ ✈️ 25 мая через 18 дн.
    ▶ expandable block: перенесли на следующую неделю
    ▶ expandable block: 🤒 антибиотики 2 недели
 ```
-✈️ FINAL (priority 1) > 🤒 TREATMENT (priority 3) → flight in `↳`, treatment only in blockquote.
+✈️ flight (priority 1) > 🤒 treatment (priority 3) → flight in `↳`, treatment only in blockquote.
 
-**Example — one track without text:**
+**Example — one action without text:**
 ```
 4. <b>Гульнара К.</b>
    ↳ 💊 22 мая 5/21
 ```
-No `full_ru` → no blockquote.
+No text entered → no blockquote.
 
 ### 1.3. Name abbreviation
 
-| In DB | In list |
+| Full name | In list |
 |---|---|
 | `Дилнора` | `Дилнора` |
 | `Гульнара Каримова` | `Гульнара К.` |
@@ -108,7 +111,7 @@ Only in `↳` lines of the list. Header and card use full month names.
 
 ### 1.5. Relative date format
 
-All active track `↳` lines use a single format:
+All active `↳` lines use a single format:
 
 | Condition | RU | UZ |
 |---|---|---|
@@ -116,111 +119,137 @@ All active track `↳` lines use a single format:
 | target == today | `{icon} сегодня` | `{icon} bugun` |
 | target < today | `{icon} {date} ⚠️ {N} дн. назад` | `{icon} {date} ⚠️ {N} k. oldin` |
 
-Closed tracks do not appear in list `↳` — they are only visible in idle rows (§1.7) and on the card (see `main-card.md`).
+Closed actions do not appear in list `↳` — they are only visible in idle rows (§1.7) and on the card (see `main-card.md`).
 
-### 1.6. Track line format catalog
+### 1.6. Action line format catalog
 
-**🌙 Period (WAITING):**
+**🌙 Period — waiting for period to come:**
 `🌙 12 мая через 5 дн.` / `🌙 сегодня` / `🌙 5 мая ⚠️ 2 дн. назад`
-Blockquote: if `full_ru`/`full_uz` exists (after rescheduling).
+Blockquote: if trainee entered text (after rescheduling).
 
-**💊 Coke (ACTIVE):**
-`💊 22 мая 5/21` — course day / 21. Overdue: `💊 22 мая 21/21 ⚠️ 4 дн. назад`.
-Counter: `min(coke_day, 21) / 21`. In the list the denominator is **always 21** (even with extensions). In idle (§1.7) the denominator accounts for extensions: `21 × (1 + extension_count)`.
-Blockquote: if `full_ru`/`full_uz` exists.
+**💊 Coke — course is active:**
+`💊 22 мая 5/21` — current day / 21. Overdue: `💊 22 мая 21/21 ⚠️ 4 дн. назад`.
+Counter: current day / 21. In the list the denominator is **always 21** (even with extensions). In idle (§1.7) the denominator accounts for extensions: 21 × number of courses.
+Blockquote: if trainee entered text (after extension).
 
-**Track A priority in list:** coke ACTIVE is shown before period WAITING (if both active).
+**💊🌙 priority in list:** 💊 coke is shown before 🌙 period (if both active).
 
-**🧪 Analyses (analyses active, substage != doctor_1st_waiting):**
+**🧪 Analyses — scheduled, not at doctor stage:**
 `🧪 20 мая через 2 дн.` / `🧪 сегодня` / `🧪 20 мая ⚠️ 3 дн. назад`
-Blockquote: only if `extension_count > 0` (was rescheduled).
+Blockquote: only if was rescheduled.
 
-**🥼 Doctor 1st (analyses active, substage == doctor_1st_waiting):**
+**🥼 Doctor 1st — doctor appointment pending:**
 `🥼 15 мая 3 дн. назад`
 No blockquote.
 
-**🤒 Treatment (treatment active):**
+**🤒 Treatment — ongoing:**
 `🤒 12 мая через 5 дн.` / `🤒 сегодня` / `🤒 12 мая ⚠️ 2 дн. назад`
-Blockquote: if `full_ru`/`full_uz` exists.
+Blockquote: if trainee entered text.
 
-**🥼🥼 Donor verdict (waiting for 2nd doctor):**
+**🥼🥼 Doctor 2nd — waiting for 2nd doctor verdict:**
 `🥼🥼 28 мая через 10 дн.`
-Blockquote: if `donor_full_ru`/`donor_full_uz` exists.
+Blockquote: if donor text exists.
 
-**🔖 Other (Другое active):**
+**🔖 Other (Другое) — active:**
 `🔖 30 мая через 23 дн.` / `🔖 сегодня` / `🔖 30 мая ⚠️ 5 дн. назад`
 Blockquote: always (task description).
 
-**💉 DIF (dif_phase == rescheduled):**
+**💉 DIF — scheduled:**
 `💉 14 мая через 7 дн.`
-Blockquote: if `dif_full_ru`/`dif_full_uz` exists (after rescheduling).
+Blockquote: if trainee entered text (after rescheduling).
 
-**✈️ Flight (flight_phase == rescheduled):**
+**✈️ Flight — scheduled:**
 `✈️ 25 мая через 18 дн.`
-Blockquote: if `flight_full_ru`/`flight_full_uz` exists (after rescheduling).
+Blockquote: if trainee entered text (after rescheduling).
 
 ### 1.7. Idle row (💤)
 
-Contact with no active tracks (all EMPTY/CLOSED, not NEW):
+Contact with no active actions (all completed or not started, not 🆕):
 
 `💤 {status_icon} {domain_icon} {date}` + optional blockquote + optional coke counter.
 
-**status_icon** — outcome of the last closed track:
+**status_icon** — outcome of the last closed action:
 | Outcome | Icon | When |
 |---|---|---|
-| closed successfully | ✅ | Successful completion (analyses ok, coke finished, treatment done) |
-| Doctor (🥼/🥼🥼) negative | 🔴 | Doctor rejection — 1st or 2nd doctor. Not the same as ❌ |
-| All other negative | ❌ | Trainee cancellation: no-show, stopped coke, cancelled other |
+| Closed successfully | ✅ | Period came, coke finished, analyses came, treatment done, other done, DIF done, doctor approved |
+| Doctor (🥼/🥼🥼) rejected | 🔴 | 1st or 2nd doctor rejected the candidate. Not the same as ❌ |
+| All other negative | ❌ | No-show, stopped coke, cancelled period/other, skipped DIF, didn't fly |
 
-**domain_icon** — icon of the most recently closed track (by `closed_at` desc): 🌙/💊/🧪/🤒/🥼/🥼🥼/🔖/💉/✈️.
+**domain_icon** — icon of the most recently closed action (by close date desc). Same-date tiebreak by business priority: ✈️ > 💉 > 🤒 > 🥼 > 🥼🥼 > 🧪 > 💊 > 🌙 > 🔖.
 
-**Coke counter** — if domain_icon == 💊 and `coke_total_days > 0`: appended `{coke_total_days}/{21 × (1 + extension_count)}`.
+**Coke counter** — if icon is 💊 and coke was taken: appended `{days taken}/{21 × number of courses}`.
 - No extensions: `16/21` (stopped on day 16 of 21).
 - With 1 extension: `30/42` (took 30 days out of 42).
 
-**Expandable text (accordion ▶) :** shown for ALL close outcomes — both ✅ success and ❌ failure — whenever the trainee wrote a reason during the flow. Previously hidden for ✅; now visible so the trainee can review what happened even on successful closes. If no text was entered, no accordion appears.
+**Expandable text (accordion ▶):** shown for ALL close outcomes — ✅ success, ❌ failure, 🔴 rejection. Text source: the last text entered for that action (close reason, extension note, reschedule note). For 🌙 period came and 💊 coke finished: if no close text exists, falls back to the most recent reschedule/extension text. For 🥼🥼 rejection: uses the donor rejection text. If no text at all — no accordion.
 
-Examples:
+Examples (all 17 possible variants):
 ```
-↳ 💤 ✅ 🧪 20 апр.                        ← analyses ok, no reason text entered → no accordion
-↳ 💤 ✅ 💊 15 мая 21/21                   ← coke finished with reason text
-   ▶ expandable block: Экзамены.
-↳ 💤 ❌ 🌙 12 апр.                        ← period cancelled
+↳ 💤 ✅ 🌙 4 июн.                             ← period came
+   ▶ expandable block: перенесли из-за командировки
+↳ 💤 ❌ 🌙 12 апр.                             ← period cancelled
    ▶ expandable block: не хочет ждать
-↳ 💤 🔴 🥼 25 апр.                        ← 1st doctor rejected (global stop)
-   ▶ expandable block: не подходит по весу
-↳ 💤 🔴 🥼🥼 28 апр.                      ← 2nd doctor rejected (program → Сурмама)
-   ▶ expandable block: не подходит по гормонам
-↳ 💤 ❌ 💊 5 мая 16/21                    ← stopped coke on day 16
+↳ 💤 ✅ 💊 15 мая 21/21                        ← coke finished, no extension → no accordion
+↳ 💤 ✅ 💊 15 мая 28/42                        ← coke finished after extension
+   ▶ expandable block: продлили на 7 дней
+↳ 💤 ❌ 💊 5 мая 16/21                         ← coke stopped
    ▶ expandable block: тошнота
-↳ 💤 ❌ 💊 5 мая 30/42                    ← stopped after extension (30 of 42)
-   ▶ expandable block: головокружение
+↳ 💤 ✅ 🧪 20 апр.                             ← analyses — candidate came → no accordion
+↳ 💤 ❌ 🧪 20 апр.                             ← analyses — candidate no-show
+   ▶ expandable block: не пришла на приём
+↳ 💤 ✅ 🥼 25 апр.                             ← 1st doctor approved → no accordion
+↳ 💤 🔴 🥼 25 апр.                             ← 1st doctor rejected
+   ▶ expandable block: не подходит по весу
+↳ 💤 ✅ 🤒 27 мая                              ← treatment completed
+   ▶ expandable block: назначен приём препаратов
+↳ 💤 ❌ 🤒 27 мая                              ← not treated
+   ▶ expandable block: отказалась лечиться
+↳ 💤 ✅ 🥼🥼 28 апр.                           ← 2nd doctor approved → no accordion
+↳ 💤 🔴 🥼🥼 28 апр.                           ← 2nd doctor rejected
+   ▶ expandable block: малый фолликулярный резерв
+↳ 💤 ✅ 🔖 10 мая                              ← other done
+   ▶ expandable block: массаж головы
+↳ 💤 ❌ 🔖 10 мая                              ← other cancelled
+   ▶ expandable block: массаж головы
+↳ 💤 ✅ 💉 27 мая                              ← DIF done
+   ▶ expandable block: пограничники не пропустили
+↳ 💤 ❌ 💉 27 мая                              ← DIF skipped
+   ▶ expandable block: аллергия на препарат
+↳ 💤 ❌ ✈️ 27 мая                              ← didn't fly
+   ▶ expandable block: отказалась лететь
 ```
 
-### 1.8. Track visibility in list
+### 1.8. Visibility in list
 
-All active tracks are visible simultaneously:
-- **A**: period WAITING or coke ACTIVE
-- **B**: analyses active, treatment active, waiting for 2nd doctor
-- **C**: Другое active
-- **D**: dif rescheduled or flight rescheduled
+A candidate stays in the active list as long as **any** action is active:
+- **🌙💊**: period is being waited for OR coke course is active
+- **🧪🥼🤒🥼🥼**: any of these actions is active — analyses scheduled, doctor 1st pending, treatment ongoing, or doctor 2nd pending. One action closing does NOT hide the candidate while another action remains active.
+- **🔖**: Другое is active
+- **✈️💉**: DIF scheduled or flight scheduled
 
-If 2+ active — one in `↳` line (highest priority, with treatment demotion §2.4). Treatment (🤒) when other tracks exist is shown only in `▶ expandable block: ` with icon. Other secondary tracks (not treatment) are not shown. Track C exclusivity (blocks starting others) is enforced at the card button level (see `main-card.md`), not at the list level.
+If 2+ actions active — one in `↳` line (highest priority, with treatment yielding §2.4). Treatment (🤒) when other actions exist is shown only in `▶ expandable block:` with icon. Other secondary actions (not treatment) are not shown.
 
 ### 1.9. When ⚠️ appears before the name
 
-`⚠️` before name (`⚠️ <b>Name</b>`) if there are **hidden** overdue tracks — meaning overdue tracks that are NOT shown in the `↳` main line. If the only overdue track is already visible in `↳` with its own `⚠️` suffix (e.g. `🧪 28 апр. ⚠️ 27 дн. назад`), the name does NOT get a duplicate `⚠️`.
+`⚠️` before name if there are **hidden** overdue actions — meaning overdue actions that are NOT shown in the `↳` main line. If the only overdue action is already visible in `↳` with its own `⚠️` suffix (e.g. `🧪 28 апр. ⚠️ 27 дн. назад`), the name does NOT get a duplicate `⚠️`.
 
-Overdue conditions per track:
+Overdue conditions:
 
-| Track | Overdue condition |
+| Action | Overdue when |
 |---|---|
-| 🌙 Period | `expected < today` |
-| 💊 Coke | `coke_day > 21` |
-| Track B | `overdue_days > 0` |
-| 🔖 Other | `overdue_days > 0` |
-| ✈️ Flight | `flight_date < today` |
-| 💉 DIF | `dif_date < today` |
+| 🌙 Period | expected date in the past |
+| 💊 Coke | course day > 21 |
+| 🧪 Analyses | appointment date in the past |
+| 🥼 Doctor 1st | doctor appointment date in the past (when doctor stage is active) |
+| 🤒 Treatment | treatment end date in the past |
+| 🥼🥼 Doctor 2nd | donor verdict date in the past (when donor stage is active) |
+| 🔖 Other | end date in the past |
+| ✈️ Flight | flight date in the past |
+| 💉 DIF | DIF date in the past |
+
+### 1.10. Returning from card to list
+
+Pressing «◀ Назад» or «◀ К списку» from the card always returns to page 1 with no filter and no search. Any previously active filter or search is cleared. The trainee sees the full unfiltered list with fresh data.
 
 ---
 
@@ -230,57 +259,63 @@ Overdue conditions per track:
 
 | # | Group | Icon | Condition |
 |---|---|---|---|
-| 0 | NEW | 🆕 | Contact added to pipeline but trainee hasn't assigned anything yet (no period, no analyses, no other). First assignment removes 🆕. Re-adding (after return to queue) makes her 🆕 again. |
-| 1 | FINAL | ✈️ | flight_phase == rescheduled |
-| 2 | DIF | 💉 | dif_phase == rescheduled |
-| 3 | Treatment | 🤒 | Treatment is active |
-| 4 | DOCTOR_1ST | 🥼 | Doctor 1st is scheduled (either substage == doctor_1st_waiting, or doctor scheduled before analyses submission) |
+| 0 | New | 🆕 | Contact added to pipeline but trainee hasn't assigned anything yet (no period, no analyses, no other). First assignment removes 🆕. Re-adding (after return to queue) makes her 🆕 again. |
+| 1 | Flight | ✈️ | Flight is scheduled |
+| 2 | DIF | 💉 | DIF is scheduled |
+| 3 | Treatment | 🤒 | Treatment is ongoing |
+| 4 | Doctor 1st | 🥼 | Doctor 1st appointment is pending |
 | 5 | Doctor 2nd | 🥼🥼 | Waiting for 2nd doctor verdict |
 | 6 | Analyses | 🧪 | Analyses scheduled, not at doctor stage |
 | 7 | Coke | 💊 | Coke course is active |
-| 8 | period waiting | 🌙 | Period is being waited for |
+| 8 | Period | 🌙 | Waiting for period to come |
 | 9 | Other | 🔖 | Другое is active |
-| 10 | IDLE | 💤 | all tracks EMPTY/CLOSED |
+| 10 | Idle | 💤 | All actions completed or not started |
 
-One contact = one group (highest-priority active track, with treatment demotion §2.4). No group headers — category is identified by the icon in the row.
+One contact = one group (highest-priority active action, with treatment yielding §2.4). No group headers — the group is identified by the icon in the row.
 
 ### 2.2. Within-group sorting
 
-- **Active tracks** (TREATMENT, DOCTOR, ANALYSES, COKE, PERIOD, OTHER, DIF, FINAL): by date of the main track event. Overdue first (oldest on top), then upcoming (today → tomorrow → in N days).
-- **NEW**: by date added to pipeline desc (newest additions first).
-- **IDLE**: by date added to pipeline desc. Track close date does **not** affect position — whoever entered the pipeline more recently is higher.
-- Tie-breaker for all: `most recently added first.
+- **Active actions** (🤒, 🥼, 🧪, 💊, 🌙, 🔖, 💉, ✈️): by date of the main action. Overdue first (oldest on top), then upcoming (today → tomorrow → in N days).
+- **🆕 New**: by date added to pipeline desc (newest additions first).
+- **💤 Idle**: by date added to pipeline desc. Close date does **not** affect position — whoever entered the pipeline more recently is higher.
+- Tie-breaker for all: most recently added first.
 
-### 2.3. Track promotion with filter
+### 2.3. Promotion with filter
 
-Without filter — main track determined by base priority (§2.1) with treatment demotion (§2.4). With filter — the matched track becomes main (goes into `↳`), but treatment still demotes even when filter matches Track B:
+Without filter — main action determined by base priority (§2.1) with treatment yielding (§2.4). With filter — the matched action becomes main (goes into `↳`), but treatment still yields even when filter matches 🤒🥼🧪:
 ```
 Filter [💊🌙] + contact with 💊 coke + 🤒 treatment:
-   ↳ 💊 23 мая 6/21                              ← coke main (treatment demoted §2.4)
+   ↳ 💊 23 мая 6/21                              ← coke main (treatment yields §2.4)
    ▶ expandable block: 🤒 антибиотики  ← treatment in blockquote
 
 Same contact without filter:
-   ↳ 💊 23 мая 6/21                              ← coke main (treatment demoted)
+   ↳ 💊 23 мая 6/21                              ← coke main (treatment yields)
    ▶ expandable block: 🤒 антибиотики
 ```
 
-### 2.4. Treatment demotion 
+### 2.4. Treatment yielding
 
 Treatment (🤒) has special behavior in the list — both for **rendering** and **position**:
 
+**When treatment yields:** any other active action is present — **except** 🔖 Other. 🔖 is a background task and does not trigger treatment yielding. If 🤒 treatment + 🔖 other are the only active actions, treatment stays as main line.
+
+This applies to actions from any group (🌙, 💊, 🧪, 🥼, 🥼🥼, ✈️, 💉) AND to actions alongside treatment within the same medical track (e.g. analyses retake + treatment = analyses becomes main).
+
 **Rendering:**
-- **Only** active track → main line `↳ 🤒` as usual, blockquote with `full_ru` (no icon).
-- **Other** active tracks present → treatment drops out of main line, next track becomes main. Treatment shown as `▶ expandable block: 🤒 {full_ru}` after main track's blockquote (only if `full_ru`/`full_uz` non-empty).
-- Other secondary tracks (not treatment) are **not shown** in blockquote.
+- **Only** active action (or only + 🔖) → main line `↳ 🤒` as usual, blockquote with text (no icon).
+- **Any** other active action present (not 🔖) → treatment drops out of main line, next highest-priority action becomes main. Treatment shown as `▶ expandable block: 🤒 {text}` after main action's blockquote (only if text exists).
+- Other secondary actions (not treatment) are **not shown** in blockquote.
 
 **Position (sorting):**
-- **Only** active track → contact positioned in TREATMENT group (3).
-- **Other** active tracks present → treatment is ignored for group assignment. The next highest-priority track determines the group. Example: treatment + coke → positioned in COKE group (7), not TREATMENT (3).
+- **Only** active action (or only + 🔖) → contact positioned in Treatment group (3).
+- **Any** other active action present (not 🔖) → treatment is ignored for group assignment. The next highest-priority action determines the group. Example: treatment + coke → positioned in Coke group (7), not Treatment (3).
 
-- Rule applies on all list screens (no filter, any filter, including `🤒🥼🧪`).
-- Card and `⚠️` are not affected.
+**Sub-filter:** when treatment yields, the candidate appears in the winning action's sub-filter (e.g. 🧪), NOT in 🤒 sub-filter.
 
-**Treatment alone — main line (no demotion):**
+- Rule applies on all list screens (no filter, any filter, including 🤒🥼🧪).
+- Card and ⚠️ are not affected.
+
+**Treatment alone — main line (no yielding):**
 ```
 1. <b>Саида</b>
    ↳ 🤒 3 июн. через 11 дн.
@@ -304,15 +339,15 @@ Coke becomes main. Treatment in blockquote with 🤒 icon.
 ```
 Two blockquotes: coke's text (no icon), then treatment's text (🤒 icon).
 
-**Treatment + flight (flight wins, coke invisible):**
+**Treatment + flight (flight wins):**
 ```
 4. <b>Гавхар</b>
    ↳ ✈️ 15 июн. через 23 дн.
    ▶ expandable block: 🤒 антибиотики 2 недели
 ```
-FINAL(1) > TREATMENT(3). Coke (if active) is invisible — not treatment, not shown.
+✈️ (priority 1) > 🤒 (priority 3). Coke (if active) is invisible — not treatment, not shown.
 
-**Treatment without full_ru + coke — treatment invisible:**
+**Treatment without text + coke — treatment invisible:**
 ```
 5. <b>Матлюба</b>
    ↳ 💊 8 июн. 5/21
@@ -324,7 +359,7 @@ Treatment has no text → no blockquote. Only coke visible.
 6. <b>Рано</b>
    ↳ 💊 8 июн. 5/21
 ```
-Period is not treatment → not shown in blockquote. Only main track visible.
+Period is not treatment → not shown in blockquote. Only main action visible.
 
 **Treatment overdue + coke — ⚠️ still works:**
 ```
@@ -332,7 +367,23 @@ Period is not treatment → not shown in blockquote. Only main track visible.
    ↳ 💊 8 июн. 5/21
    ▶ expandable block: 🤒 воспаление
 ```
-⚠️ because treatment is overdue. Treatment in blockquote (demoted).
+⚠️ because treatment is overdue. Treatment in blockquote (yielded).
+
+**Treatment + analyses retake (both medical actions):**
+```
+8. <b>Наргиза</b>
+   ↳ 🧪 22 мая ⚠️ 4 дн. назад
+   ▶ expandable block: 🤒 препараты железа 30 дней
+```
+Analyses retake becomes main (priority 6). Treatment yields — same rule, even though both are medical actions in the same area.
+
+**Treatment + 🔖 Other (no yielding):**
+```
+9. <b>Дилноза</b>
+   ↳ 🤒 3 июн. через 11 дн.
+   ▶ expandable block: антибиотики 2 недели
+```
+🔖 does not trigger treatment yielding. Treatment stays as main line.
 
 ---
 
@@ -350,33 +401,35 @@ Pressing `[🎯 Фильтр]` changes **only the keyboard** (list text stays):
 [◀ Назад] [🗑 Сбросить]
 ```
 
-| Button | Category | Who appears here |
-|---|---|---|
-| `🆕` | NEW | Contacts just added to the pipeline (fresh cycle, no actions yet) |
-| `💊🌙` | TRACK_A | Contacts whose highest-priority active track is period or coke |
-| `🤒🥼🧪` | TRACK_B | Contacts whose highest-priority active track is analyses, doctor, or treatment |
-| `🔖` | TRACK_C | Contacts whose highest-priority active track is Другое |
-| `✈️💉` | TRACK_D | Contacts whose highest-priority active track is DIF or flight |
-| `💤` | IDLE | No active tracks, not new |
+| Button | Who appears here |
+|---|---|
+| `🆕` | Contacts just added to the pipeline (fresh cycle, no actions yet) |
+| `💊🌙` | Contacts whose highest-priority active action is 🌙 period or 💊 coke |
+| `🤒🥼🧪` | Contacts whose highest-priority active action is 🧪 analyses, 🥼 doctor, 🤒 treatment, or 🥼🥼 donor |
+| `🔖` | Contacts whose highest-priority active action is 🔖 Другое |
+| `✈️💉` | Contacts whose highest-priority active action is 💉 DIF or ✈️ flight |
+| `💤` | No active actions, not new |
 
-**One contact = one filter .** A contact with multiple active tracks appears in exactly ONE filter — the one matching the most urgent track. This prevents duplicates across filters.
+**One contact = one filter.** A contact with multiple active actions appears in exactly ONE filter — the one matching the most urgent action. This prevents duplicates across filters.
 
 Priority from highest to lowest:
-| Priority | Track | Filter |
+| Priority | Action | Filter button |
 |---|---|---|
-| 1 | ✈️ Flight (in program) | `✈️💉` Track D |
-| 2 | 💉 DIF | `✈️💉` Track D |
-| 3 | 🤒 Treatment | `🤒🥼🧪` Track B |
-| 4 | 🥼 1st doctor | `🤒🥼🧪` Track B |
-| 5 | 🥼🥼 2nd doctor | `🤒🥼🧪` Track B |
-| 6 | 🧪 Analyses | `🤒🥼🧪` Track B |
-| 7 | 💊 Coke | `💊🌙` Track A |
-| 8 | 🌙 Period | `💊🌙` Track A |
-| 9 | 🔖 Другое | `🔖` Track C |
+| 1 | ✈️ Flight | `✈️💉` |
+| 2 | 💉 DIF | `✈️💉` |
+| 3 | 🤒 Treatment | `🤒🥼🧪` |
+| 4 | 🥼 Doctor 1st | `🤒🥼🧪` |
+| 5 | 🥼🥼 Doctor 2nd | `🤒🥼🧪` |
+| 6 | 🧪 Analyses | `🤒🥼🧪` |
+| 7 | 💊 Coke | `💊🌙` |
+| 8 | 🌙 Period | `💊🌙` |
+| 9 | 🔖 Другое | `🔖` |
 
-**Example:** contact has flight + treatment + coke active simultaneously → appears ONLY in `✈️💉` (flight has priority 1). She does NOT appear in `🤒🥼🧪` or `💊🌙`.
+**Example:** contact has ✈️ flight + 🤒 treatment + 💊 coke active simultaneously → appears ONLY in `✈️💉` (flight has priority 1). She does NOT appear in `🤒🥼🧪` or `💊🌙`.
 
-**Sub-filter exclusion in Track A:** when both coke and period are active, the 🌙 sub-filter excludes that contact (shows in 💊 sub-filter only, because coke has higher priority).
+**Sub-filter exclusion for 💊🌙:** when both 💊 coke and 🌙 period are active, the 🌙 sub-filter excludes that contact (shows in 💊 sub-filter only, because coke has higher priority).
+
+**Treatment yielding in sub-filter:** when 🤒 treatment + another action like 🧪 analyses are both active, the candidate appears in the other action's sub-filter (🧪), NOT in 🤒. Treatment yielding applies to sub-filters the same way it applies to the main list.
 
 ### 3.2. Filter button colors
 
@@ -402,11 +455,11 @@ Multi-icon categories have sub-filters. Tap on category → Level 1 (both subgro
 
 | Category | Sub-filters |
 |---|---|
-| `💊🌙` TRACK_A | `💊` coke (ACTIVE), `🌙` period (WAITING) |
-| `🤒🥼🧪` TRACK_B | `🤒` treatment, `🥼` doctor (1st waiting or donor verdict), `🧪` analyses, `🥼🥼` donor |
-| `✈️💉` TRACK_D | `✈️` flight (rescheduled), `💉` dif (rescheduled) |
+| `💊🌙` | `💊` coke, `🌙` period |
+| `🤒🥼🧪` | `🤒` treatment, `🥼` doctor (1st or donor verdict), `🧪` analyses, `🥼🥼` donor |
+| `✈️💉` | `✈️` flight, `💉` DIF |
 
-Level 2 keyboard (example: TRACK_A, coke selected):
+Level 2 keyboard (example: 💊🌙, coke selected):
 ```
 [1][2][3]
 [⏮][◀] 1/2 [▶][⏭]
@@ -420,7 +473,7 @@ Single-icon categories (`🆕`, `🔖`, `💤`) have no sub-filters.
 
 | From | What `[◀ Назад]` does | What trainee sees |
 |---|---|---|
-| Level 2 (sub-filter active, e.g. 💊 within 💊🌙) | Clears both filter and sub-filter  | 6-category overlay (🆕 / 💊🌙 / 🤒🥼🧪 / 🔖 / ✈️💉 / 💤) with full unfiltered list |
+| Level 2 (sub-filter active, e.g. 💊 within 💊🌙) | Clears both filter and sub-filter | 6-category overlay (🆕 / 💊🌙 / 🤒🥼🧪 / 🔖 / ✈️💉 / 💤) with full unfiltered list |
 | Level 1 (filter active, no sub-filter, e.g. 💊🌙) | Clears filter | Same 6-category overlay with full unfiltered list |
 | No filter | Hides overlay | Main list without filter buttons |
 
@@ -445,7 +498,7 @@ With filter — sorting by subgroups. Icon order on the button (L→R) = subgrou
 | `✈️💉` | ✈️ flight → 💉 DIF |
 | `🆕` / `🔖` / `💤` | single group |
 
-Tie-breaker: `most recently added first.
+Tie-breaker: most recently added first.
 
 ---
 
@@ -520,10 +573,8 @@ Opening search → resets filter. Opening filter → resets search. `[🔄 Об�
 [1][2][3][4][5]
 ```
 
-Blue (`primary`). Pressing → main message redrawn as contact card (see `main-card.md`).
+Blue (primary). Pressing → main message redrawn as contact card (see `main-card.md`).
 Card selection + pagination are visible on ALL screens (list, filter overlay, search overlay) — always when there are records. Empty list hides both rows.
-
-Each screen uses its own callback prefix: `lp:` (list), `fp:` (filter), `sp:` (search).
 
 ---
 
@@ -533,12 +584,12 @@ Each screen uses its own callback prefix: `lp:` (list), `fp:` (filter), `sp:` (s
 
 | Category | RU | UZ |
 |---|---|---|
-| NEW | `🆕 Новых нет` | `🆕 Yangilari yo'q` |
-| TRACK_A | `🌙 Нет активных циклов` | `🌙 Faol sikllar yo'q` |
-| TRACK_B | `🧪 Нет активных анализов или лечения` | `🧪 Faol tahlillar yoki davolanish yo'q` |
-| TRACK_C | `🔖 Никто не в «Другое»` | `🔖 Hech kim «Boshqa» da emas` |
-| TRACK_D | `💉 Нет активных ДИФ или финалов` | `💉 Faol DIF yoki finallar yo'q` |
-| IDLE | `💤 Никто не простаивает` | `💤 Hech kim bo'sh turmagan` |
+| 🆕 | `🆕 Новых нет` | `🆕 Yangilari yo'q` |
+| 💊🌙 | `🌙 Нет активных циклов` | `🌙 Faol sikllar yo'q` |
+| 🤒🥼🧪 | `🧪 Нет активных анализов или лечения` | `🧪 Faol tahlillar yoki davolanish yo'q` |
+| 🔖 | `🔖 Никто не в «Другое»` | `🔖 Hech kim «Boshqa» da emas` |
+| ✈️💉 | `💉 Нет активных ДИФ или финалов` | `💉 Faol DIF yoki finallar yo'q` |
+| 💤 | `💤 Никто не простаивает` | `💤 Hech kim bo'sh turmagan` |
 
 ### 6.2. Pipeline completely empty
 
@@ -559,11 +610,11 @@ Each screen uses its own callback prefix: `lp:` (list), `fp:` (filter), `sp:` (s
 
 ### 7.1. Refresh
 
-`[🔄 Обновить]` / `[🔄 Yangilash]` — 🔵 primary. Redraws with fresh data from DB. **Resets filter, search and page** (returns to full list, page 1). Popup: `✅ Обновлено {HH:MM}` / `✅ Yangilandi {HH:MM}`.
+`[🔄 Обновить]` / `[🔄 Yangilash]` — 🔵 primary. Redraws with fresh data. **Resets filter, search and page** (returns to full list, page 1). Popup: `✅ Обновлено {HH:MM}` / `✅ Yangilandi {HH:MM}`.
 
 ### 7.2. Return from card
 
-`[◀ К списку]` → list with saved filter/search/page from session. Page-clamp: `page = min(page, total_pages)`.
+`[◀ К списку]` → full unfiltered list, page 1, fresh data. Filter and search are cleared (see §1.10).
 
 ---
 
@@ -587,4 +638,4 @@ To switch — first press `[◀ К списку]` or `[◀ Назад]`, return 
 
 ## 9. What is saved between screens
 
-Filter, search query and page number are saved when trainee opens a card and comes back. `/start` resets everything. The `[🔄 Обновить]` button also resets filter, search and page.
+Filter, search query and page number are **NOT** saved when trainee opens a card and comes back — everything resets to page 1, no filter, no search (§1.10). `/start` also resets everything. The `[🔄 Обновить]` button resets filter, search and page.
