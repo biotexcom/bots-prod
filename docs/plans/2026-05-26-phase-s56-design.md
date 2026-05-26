@@ -1,8 +1,11 @@
 # Phase S56 — Other text flow + misc bugfixes
 
 ## Execution order
-Apply bugfixes in order **1 → 2 → 3 → 4 → 5 → 6**. Bugfix 5 is the most complex (restructures `text_input_cli.py`); apply last so earlier fixes land cleanly.
+Apply bugfixes in order **1 → 2 → 3 → 4 → 5 → 6 → 7**. Bugfix 5 is the most complex (restructures `text_input_cli.py`); apply before 6-7 so earlier fixes land cleanly.
 Bugfixes 2 and 5 both modify `text_input_cli.py` but **different functions** — no collision. Bugfix 2 = `handle_confirm_callback` (translation). Bugfix 5 = `start_cli_normalization` (normalization).
+
+## STRICT: Do NOT modify business specs during implementation — NO EXCEPTIONS
+`docs/potential/`, `docs/call/`, `docs/webapp/` — **ABSOLUTELY DO NOT TOUCH during plan/execute steps. NOT A SINGLE FILE. NOT A SINGLE LINE.** Spec sync already done in design phase below.
 
 ## Spec sync — DONE
 `docs/potential/llm-normalization.md` updated: §2.7 (spam blocking text) + §2.8 (archive/return confirmation as new message). No other spec files affected — bugfixes 1/2/3 fix code to match existing specs.
@@ -824,5 +827,113 @@ Insert:
         return _t(
             ru="❗Дождитесь ответа модели",
             uz="❗Model javobini kuting",
+        )
+```
+
+---
+
+## Bugfix 7: "Закреплён за собой" → "Она уже в твоём списке"
+
+**Problem:** When a trainee enters a phone number in the add-contact flow and that number belongs to a contact already in **this same trainee's** pipeline list, the bot shows `⚠️ Закреплён за Марина` — as if another person owns it. Should show `✅ Она уже в твоём списке` / `✅ U allaqachon sizning ro'yxatingizda` — because the contact is already hers.
+
+**Current code:** `find_owner_by_phone` returns only `manager.pseudonym` (string). The handler can't tell if the owner is the current trainee or someone else — it always shows "Закреплён за {name}".
+
+### File 1: `call_bot/repositories/contact_phone_repo.py` — return telegram_id too
+
+**`find_owner_by_phone` line 46-57:**
+
+Delete:
+```python
+    async def find_owner_by_phone(self, phone: str) -> str | None:
+        row = await self._pool.fetchrow(
+            "SELECT m.pseudonym"
+            " FROM call_bot.contact_phones cp"
+            " JOIN call_bot.contacts c ON c.id = cp.contact_id"
+            " JOIN call_bot.managers m"
+            "   ON m.telegram_id = c.assigned_to"
+            " WHERE REPLACE(cp.phone, '+', '') = $1"
+            " LIMIT 1",
+            phone,
+        )
+        return row["pseudonym"] if row else None
+```
+
+Insert:
+```python
+    async def find_owner_by_phone(
+        self, phone: str,
+    ) -> tuple[int, str] | None:
+        row = await self._pool.fetchrow(
+            "SELECT c.assigned_to, m.pseudonym"
+            " FROM call_bot.contact_phones cp"
+            " JOIN call_bot.contacts c ON c.id = cp.contact_id"
+            " JOIN call_bot.managers m"
+            "   ON m.telegram_id = c.assigned_to"
+            " WHERE REPLACE(cp.phone, '+', '') = $1"
+            " LIMIT 1",
+            phone,
+        )
+        if row is None:
+            return None
+        return int(row["assigned_to"]), row["pseudonym"]
+```
+
+Returns `(telegram_id, pseudonym)` or `None`.
+
+### File 2: `call_bot/features/trainee/handlers/add_contact.py` — compare owner
+
+**Lines 102-115:**
+
+Delete:
+```python
+        owner = await phone_repo.find_owner_by_phone(phone)
+        await state.clear()
+
+        if owner is not None:
+            await edit_message(
+                bot,
+                chat_id=tid,
+                message_id=main_msg_id,
+                text=BatchListTemplates.phone_taken(owner),
+                reply_markup=InlineKeyboardMarkup(
+                    inline_keyboard=[[_cancel_btn()]],
+                ),
+            )
+            return
+```
+
+Insert:
+```python
+        owner = await phone_repo.find_owner_by_phone(phone)
+        await state.clear()
+
+        if owner is not None:
+            owner_tid, owner_name = owner
+            if owner_tid == tid:
+                text = BatchListTemplates.phone_own()
+            else:
+                text = BatchListTemplates.phone_taken(owner_name)
+            await edit_message(
+                bot,
+                chat_id=tid,
+                message_id=main_msg_id,
+                text=text,
+                reply_markup=InlineKeyboardMarkup(
+                    inline_keyboard=[[_cancel_btn()]],
+                ),
+            )
+            return
+```
+
+### File 3: `call_bot/features/trainee/templates/batch_list.py` — add template
+
+After `phone_taken` (line 80), add:
+
+```python
+    @staticmethod
+    def phone_own() -> str:
+        return _t(
+            ru="✅ Она уже в твоём списке",
+            uz="✅ U allaqachon sizning ro'yxatingizda",
         )
 ```
