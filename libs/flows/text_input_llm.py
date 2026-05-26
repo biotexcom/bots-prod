@@ -47,9 +47,9 @@ def _extract_contact_id(callback_data: CallbackData | None) -> int | None:
 
 
 class FlowStepAction(StrEnum):
-    """Phase S12 — only CANCEL remains (SAVE/EDIT removed with confirm screen)."""
-
     CANCEL = "cancel"
+    CONFIRM = "confirm"
+    EDIT = "edit"
 
 
 class FlowStepCb(CallbackData, prefix="fls"):

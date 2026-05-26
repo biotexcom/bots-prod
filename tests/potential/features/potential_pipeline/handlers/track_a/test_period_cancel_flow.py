@@ -18,7 +18,7 @@ def test_router_registers_compound_callback_handlers() -> None:
     stage1_cancel, stage2_calendar_step, stage2_cancel.
     """
     router = create_period_cancel_router()
-    assert len(router.callback_query.handlers) == 3
+    assert len(router.callback_query.handlers) == 4
 
 
 def test_sg_has_waiting_input_and_cancel_date() -> None:

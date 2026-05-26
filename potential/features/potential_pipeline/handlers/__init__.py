@@ -12,9 +12,13 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from aiogram import Router
+from aiogram import F, Router
+from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
+from aiogram.types import CallbackQuery
 
+from libs.flows.text_input_cli import handle_edit_callback
+from libs.flows.text_input_llm import FlowStepAction, FlowStepCb
 from libs.middleware.dialog.content_filter import ContentRule
 from libs.templates.content_filter import ContentFilterTemplates
 from potential.features.potential_pipeline.handlers.archive.archive_flow import (
@@ -234,16 +238,20 @@ def _state_key(state_obj: object) -> str:
 
 
 def _register_text_states(content_mw: ContentFilterMiddleware) -> None:
-    """Register ContentRule({"text"}) for waiting_input + waiting_llm_review."""
+    """Register ContentRules for waiting_input + waiting_llm_review."""
     text_rule = ContentRule(
         allowed=frozenset({"text"}),
         error_msg=ContentFilterTemplates.send_text(),
+    )
+    block_rule = ContentRule(
+        allowed=frozenset(),
+        error_msg=ContentFilterTemplates.translation_in_progress(),
     )
     for sg in _TEXT_INPUT_GROUPS:
         content_mw.register(_state_key(sg.waiting_input), text_rule)  # type: ignore[attr-defined]
         review_state = getattr(sg, "waiting_llm_review", None)
         if review_state is not None:
-            content_mw.register(_state_key(review_state), text_rule)
+            content_mw.register(_state_key(review_state), block_rule)
     content_mw.register(_state_key(SearchSG.waiting_query), text_rule)
     calendar_rule = ContentRule(
         allowed=frozenset(),
@@ -286,6 +294,10 @@ def register_all(
     """
     if content_mw is not None:
         _register_text_states(content_mw)
+
+    @parent.callback_query(FlowStepCb.filter(F.step == FlowStepAction.EDIT))
+    async def on_edit(cb: CallbackQuery, state: FSMContext) -> None:
+        await handle_edit_callback(cb, state)
 
     parent.include_router(create_list_router())
     parent.include_router(create_transfer_router())

@@ -34,13 +34,10 @@ def _callback() -> MagicMock:
 
 
 def test_router_has_expected_handlers() -> None:
-    """Phase S12: stage1_cancel = 1 callback. stage1_input is now
-    `@parent.message`. Sub-router (libs/flows.text_input_llm) only has
-    its 1 entry handler (no edit/manual handlers anymore).
-    """
+    """S53: stage1_confirm + stage1_cancel = 2 callback handlers."""
     parent = create_other_text_flow_router()
     own = parent.callback_query.handlers
-    assert len(own) == 1
+    assert len(own) == 2
     sub_routers = parent.sub_routers
     assert len(sub_routers) == 1
     sub_handlers = sub_routers[0].callback_query.handlers

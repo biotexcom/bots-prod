@@ -10,6 +10,7 @@ from aiogram import F, Router
 from aiogram.enums import ChatAction, ParseMode
 from aiogram.exceptions import TelegramBadRequest, TelegramRetryAfter
 from aiogram.filters import StateFilter
+from aiogram.fsm.context import FSMContext
 from aiogram.types import Message
 from dishka.integrations.aiogram import FromDishka, inject
 
@@ -63,6 +64,7 @@ async def on_question_logic(
     bot: Bot,
     process_manager: ClaudeProcessManager,
     qa_session: RedisQASession,
+    state: FSMContext,
 ) -> None:
     draft_id = random.randint(1, 2**31 - 1)
     accumulated = ""
@@ -101,6 +103,9 @@ async def on_question_logic(
             elif event.kind == "compacting":
                 draft_text = ClaudeStreamingTemplates.compacting_message()
             else:
+                continue
+
+            if not draft_text.strip():
                 continue
 
             since_last = now - last_draft_time
@@ -142,6 +147,10 @@ async def on_question_logic(
         suffix = ClaudeStreamingTemplates.truncated_suffix()
         final_text = final_text[: _MAX_MESSAGE_LEN - len(suffix)] + suffix
 
+    current = await state.get_state()
+    if current != QASg.waiting_response.state:
+        return
+
     try:
         final_msg = await bot.send_message(
             chat_id=telegram_id,
@@ -155,13 +164,24 @@ async def on_question_logic(
         )
 
     await qa_session.add_msg_id(telegram_id, final_msg.message_id)
+    await state.set_state(QASg.waiting_question)
     logger.info("qa_answer_sent", tid=telegram_id, question=question, answer=final_text)
+
+
+_pending_qa: set[asyncio.Task[None]] = set()
+
+
+def _on_qa_done(task: asyncio.Task[None]) -> None:
+    _pending_qa.discard(task)
+    if not task.cancelled() and task.exception():
+        logger.exception("qa_stream_error", task_name=task.get_name())
 
 
 @router.message(StateFilter(QASg.waiting_question), F.text)
 @inject
 async def on_question(
     message: Message,
+    state: FSMContext,
     qa_process_manager: FromDishka[ClaudeProcessManager],
     qa_session: FromDishka[RedisQASession],
 ) -> None:
@@ -170,14 +190,21 @@ async def on_question(
     tid = message.from_user.id  # type: ignore[union-attr]
 
     await qa_session.add_msg_id(tid, message.message_id)
+    await state.set_state(QASg.waiting_response)
 
-    await on_question_logic(
-        telegram_id=tid,
-        question=message.text,
-        bot=message.bot,
-        process_manager=qa_process_manager,
-        qa_session=qa_session,
+    task = asyncio.create_task(
+        on_question_logic(
+            telegram_id=tid,
+            question=message.text,
+            bot=message.bot,
+            process_manager=qa_process_manager,
+            qa_session=qa_session,
+            state=state,
+        ),
+        name=f"qa-stream-{tid}",
     )
+    _pending_qa.add(task)
+    task.add_done_callback(_on_qa_done)
 
 
 @router.shutdown()

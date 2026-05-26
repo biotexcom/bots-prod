@@ -28,5 +28,14 @@ def register_all(
                 error_msg=ContentFilterTemplates.send_text(),
             ),
         )
+        response_state = QASg.waiting_response.state
+        assert response_state is not None
+        content_mw.register(
+            response_state,
+            ContentRule(
+                allowed=frozenset(),
+                error_msg=ContentFilterTemplates.translation_in_progress(),
+            ),
+        )
 
     parent.include_router(qa_router)

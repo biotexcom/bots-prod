@@ -21,12 +21,10 @@ def test_verdict_ok_has_three_handlers() -> None:
     assert len(router.callback_query.handlers) == 3
 
 
-def test_verdict_treatment_flow_has_3_callback_handlers() -> None:
-    """Phase S12: stage1_cancel + stage2_calendar_step + stage2_cancel = 3
-    callback handlers; stage1 input is now `@parent.message`.
-    """
+def test_verdict_treatment_flow_has_4_callback_handlers() -> None:
+    """S53: stage1_confirm + stage1_cancel + stage2_calendar_step + stage2_cancel = 4."""
     parent = create_verdict_treatment_flow_router()
-    assert len(parent.callback_query.handlers) == 3
+    assert len(parent.callback_query.handlers) == 4
 
 
 def test_verdict_treatment_states_group_three_states() -> None:
@@ -35,10 +33,10 @@ def test_verdict_treatment_states_group_three_states() -> None:
     assert names == {"waiting_input", "waiting_llm_review", "waiting_end_date"}
 
 
-def test_verdict_rejected_flow_has_3_callback_handlers() -> None:
-    """S39: stage1_cancel + stage2_calendar_step + stage2_cancel = 3."""
+def test_verdict_rejected_flow_has_4_callback_handlers() -> None:
+    """S53: stage1_confirm + stage1_cancel + stage2_calendar_step + stage2_cancel = 4."""
     parent = create_verdict_rejected_flow_router()
-    assert len(parent.callback_query.handlers) == 3
+    assert len(parent.callback_query.handlers) == 4
 
 
 def test_verdict_rejected_states_group_two_states() -> None:

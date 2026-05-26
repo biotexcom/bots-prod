@@ -20,9 +20,9 @@ def test_treatment_done_has_handlers() -> None:
     assert len(router.callback_query.handlers) >= 3
 
 
-def test_treatment_prolong_flow_has_3_callback_handlers() -> None:
+def test_treatment_prolong_flow_has_4_callback_handlers() -> None:
     parent = create_treatment_prolong_flow_router()
-    assert len(parent.callback_query.handlers) == 3
+    assert len(parent.callback_query.handlers) == 4
 
 
 def test_treatment_prolong_states_group_one_step() -> None:
@@ -32,7 +32,7 @@ def test_treatment_prolong_states_group_one_step() -> None:
 
 def test_treatment_cancel_flow_has_cancel_callback_handler() -> None:
     parent = create_treatment_cancel_flow_router()
-    assert len(parent.callback_query.handlers) == 1
+    assert len(parent.callback_query.handlers) == 2
 
 
 def test_treatment_cancel_states_group() -> None:

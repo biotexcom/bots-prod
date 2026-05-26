@@ -19,7 +19,7 @@ from dishka.integrations.aiogram import inject
 
 from libs.config import Settings
 from libs.flows.date_picker import build_calendar
-from libs.flows.text_input_cli import handle_llm_review, start_cli_normalization
+from libs.flows.text_input_cli import handle_confirm_callback, start_cli_normalization
 from libs.flows.text_input_llm import (
     FlowStepAction,
     FlowStepCb,
@@ -85,16 +85,19 @@ def create_coke_stop_router() -> Router:
             event_context="причина прекращения курса коков",
         )
 
-    @parent.message(CokeStopSG.waiting_llm_review, F.text)
+    @parent.callback_query(
+        FlowStepCb.filter(F.step == FlowStepAction.CONFIRM),
+        StateFilter(CokeStopSG.waiting_llm_review),
+    )
     @inject
     async def stage1_confirm(
-        msg: Message,
+        cb: CallbackQuery,
         state: FSMContext,
         process_manager: FromDishka[NormalizerProcessManager],
         card_fetcher: FromDishka[CardFetcher],
         bot: FromDishka[Bot],
     ) -> None:
-        ctx = await handle_llm_review(msg, state, bot, process_manager)
+        ctx = await handle_confirm_callback(cb, state, bot, process_manager)
         if ctx is None:
             return
         await state.update_data(

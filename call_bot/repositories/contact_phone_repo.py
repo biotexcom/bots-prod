@@ -50,7 +50,7 @@ class ContactPhoneRepository:
             " JOIN call_bot.contacts c ON c.id = cp.contact_id"
             " JOIN call_bot.managers m"
             "   ON m.telegram_id = c.assigned_to"
-            " WHERE cp.phone = $1"
+            " WHERE REPLACE(cp.phone, '+', '') = $1"
             " LIMIT 1",
             phone,
         )

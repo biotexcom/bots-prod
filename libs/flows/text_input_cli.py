@@ -16,7 +16,7 @@ from aiogram import Bot
 from aiogram.exceptions import TelegramBadRequest, TelegramRetryAfter
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
-from aiogram.types import InlineKeyboardMarkup, Message
+from aiogram.types import CallbackQuery, InlineKeyboardMarkup, Message
 
 from libs.flows.text_input_llm import FlowStepAction, FlowStepCb
 from libs.services.claude_process_manager import ClaudeProcessManager
@@ -32,17 +32,8 @@ class NormalizerLockSG(StatesGroup):
     waiting_translation = State()
 
 
-_CONFIRM_WORDS: frozenset[str] = frozenset(
-    {"да", "подтверждаю", "подходит", "ок", "ok", "ha", "yes"}
-)
-
 _DRAFT_INTERVAL: float = 0.25
 _DRAFT_MIN_CHARS: int = 10
-
-
-def is_confirmation(text: str) -> bool:
-    words = text.strip().lower().split()
-    return bool(words) and all(w in _CONFIRM_WORDS for w in words)
 
 
 @dataclass(frozen=True, slots=True)
@@ -114,6 +105,9 @@ async def _stream_to_draft(
         else:
             continue
 
+        if not draft_text.strip():
+            continue
+
         now = loop.time()
         since_last = now - last_draft_time
         chars_since = len(draft_text) - last_draft_len
@@ -155,22 +149,53 @@ async def start_cli_normalization(
     data = await state.get_data()
     entity_id = int(data.get("contact_id", 0))
 
+    last_normalized = str(data.get("last_normalized_text", ""))
+    correction_count = int(data.get("correction_count", 0))
+
     logger.info(
         "normalizer_input_received",
         tid=tid,
         contact_id=entity_id,
         event_context=event_context,
         raw_text=raw_text,
+        is_correction=bool(last_normalized),
     )
 
-    cli_msg_ids: list[int] = [msg.message_id]
+    cli_msg_ids: list[int] = list(data.get("cli_msg_ids", []))
+    cli_msg_ids.append(msg.message_id)
+
+    entry_msg_id = int(data.get("entry_msg_id", 0))
+    if entry_msg_id:
+        with contextlib.suppress(TelegramBadRequest):
+            await bot.edit_message_reply_markup(
+                chat_id=tid,
+                message_id=entry_msg_id,
+                reply_markup=None,
+            )
+    for mid in cli_msg_ids[:-1]:
+        with contextlib.suppress(TelegramBadRequest):
+            await bot.edit_message_reply_markup(
+                chat_id=tid,
+                message_id=mid,
+                reply_markup=None,
+            )
 
     draft_id = random.randint(1, 2**31 - 1)
     waiting_task = asyncio.create_task(
         _waiting_animation(bot, tid, draft_id),
     )
 
-    if existing_text:
+    if last_normalized:
+        correction_count += 1
+        if not process_manager.is_alive(tid):
+            prompt = (
+                f"КОНТЕКСТ: {event_context}\n"
+                f"Предыдущий текст: {last_normalized}.\n"
+                f"Менеджер просит: {raw_text}"
+            )
+        else:
+            prompt = raw_text
+    elif existing_text:
         prompt = (
             f"ДЕЙСТВИЕ: дополнение лечения\n"
             f"ТЕКУЩЕЕ ЛЕЧЕНИЕ: {existing_text}\n"
@@ -211,14 +236,40 @@ async def start_cli_normalization(
         await state.update_data(cli_msg_ids=[err_msg.message_id])
         return
 
+    is_clarification = final_text.lstrip().startswith("❓")
+    cancel_btn = styled_button(
+        FlowPrompts.flow_cancel_label(),
+        FlowStepCb(step=FlowStepAction.CANCEL).pack(),
+        style="primary",
+    )
+
+    if is_clarification:
+        reply_markup = InlineKeyboardMarkup(
+            inline_keyboard=[[cancel_btn]],
+        )
+    else:
+        confirm_btn = styled_button(
+            FlowPrompts.confirm_label(),
+            FlowStepCb(step=FlowStepAction.CONFIRM).pack(),
+            style="primary",
+        )
+        edit_btn = styled_button(
+            FlowPrompts.edit_label(),
+            FlowStepCb(step=FlowStepAction.EDIT).pack(),
+            style="primary",
+        )
+        reply_markup = InlineKeyboardMarkup(
+            inline_keyboard=[[confirm_btn, edit_btn], [cancel_btn]],
+        )
+
     final_msg = await bot.send_message(
         chat_id=tid,
         text=final_text,
         parse_mode="HTML",
+        reply_markup=reply_markup,
     )
     cli_msg_ids.append(final_msg.message_id)
 
-    is_clarification = "<b>" not in final_text
     logger.info(
         "normalizer_claude_response",
         tid=tid,
@@ -227,187 +278,128 @@ async def start_cli_normalization(
         is_clarification=is_clarification,
     )
 
-    current_state = await state.get_state()
-    assert current_state is not None
-    review_state = current_state.replace("waiting_input", "waiting_llm_review")
-    await state.set_state(review_state)
+    if not is_clarification:
+        current_state = await state.get_state()
+        assert current_state is not None
+        review_state = current_state.replace("waiting_input", "waiting_llm_review")
+        await state.set_state(review_state)
+
     await state.update_data(
         cli_msg_ids=cli_msg_ids,
         last_normalized_text=final_text,
         original_text=raw_text,
         event_context=event_context,
-        correction_count=0,
-        cli_start_time=time.time(),
+        correction_count=correction_count,
+        cli_start_time=data.get("cli_start_time") or time.time(),
     )
 
 
-async def handle_llm_review(
-    msg: Message,
+async def handle_edit_callback(
+    cb: CallbackQuery,
+    state: FSMContext,
+) -> None:
+    assert cb.message is not None
+    await cb.message.edit_reply_markup(reply_markup=None)
+    current = await state.get_state()
+    assert current is not None
+    input_state = current.replace("waiting_llm_review", "waiting_input")
+    await state.set_state(input_state)
+
+
+async def handle_confirm_callback(
+    cb: CallbackQuery,
     state: FSMContext,
     bot: Bot,
     process_manager: ClaudeProcessManager,
 ) -> CliSaveContext | None:
-    assert msg.from_user is not None
-    tid = msg.from_user.id
-    text = msg.text or ""
+    assert cb.from_user is not None
+    assert cb.message is not None
+    tid = cb.from_user.id
+
+    with contextlib.suppress(TelegramBadRequest):
+        await cb.message.edit_reply_markup(reply_markup=None)
+
     data = await state.get_data()
     entity_id = int(data.get("contact_id", 0))
     cli_msg_ids: list[int] = list(data.get("cli_msg_ids", []))
-    correction_count = int(data.get("correction_count", 0))
+    last_text = str(data.get("last_normalized_text", ""))
     start_time = float(data.get("cli_start_time", time.time()))
+    correction_count = int(data.get("correction_count", 0))
 
-    cli_msg_ids.append(msg.message_id)
-
-    if is_confirmation(text):
-        await state.set_state(NormalizerLockSG.waiting_translation)
-        last_text = str(data.get("last_normalized_text", ""))
-        final_ru = _strip_confirmation_prompt(last_text)
-
-        draft_id = random.randint(1, 2**31 - 1)
-        translate_wait = asyncio.create_task(
-            _waiting_animation(bot, tid, draft_id),
-        )
-        translate_prompt = (
-            "TRANSLATE TO UZBEK LATIN. Output ONLY the translation:\n" + final_ru
-        )
-        final_uz = ""
-        translate_error = False
-        try:
-            async for event in process_manager.send(tid, translate_prompt):
-                if event.kind == "text":
-                    final_uz = event.text
-                elif event.kind == "end":
-                    final_uz = event.text or final_uz
-                    break
-                elif event.kind == "error":
-                    logger.warning(
-                        "normalizer_translation_error",
-                        tid=tid,
-                        contact_id=entity_id,
-                        error=event.text,
-                    )
-                    translate_error = True
-                    break
-        finally:
-            translate_wait.cancel()
-
-        if translate_error:
-            cli_msg_ids = list(data.get("cli_msg_ids", []))
-            with contextlib.suppress(TelegramBadRequest):
-                if cli_msg_ids:
-                    await bot.delete_messages(tid, cli_msg_ids)
-            cancel_btn = styled_button(
-                FlowPrompts.flow_cancel_label(),
-                FlowStepCb(step=FlowStepAction.CANCEL).pack(),
-                style="primary",
-            )
-            err_msg = await bot.send_message(
-                chat_id=tid,
-                text=ClaudeStreamingTemplates.classify_error(""),
-                reply_markup=InlineKeyboardMarkup(
-                    inline_keyboard=[[cancel_btn]],
-                ),
-            )
-            await state.update_data(cli_msg_ids=[err_msg.message_id])
-            return None
-
-        duration = time.time() - start_time
-        logger.info(
-            "normalizer_confirmed",
-            tid=tid,
-            contact_id=entity_id,
-            final_ru=final_ru,
-            final_uz=final_uz,
-            correction_count=correction_count,
-            duration_sec=round(duration, 1),
-        )
-
-        await state.update_data(cli_msg_ids=cli_msg_ids)
-
-        return CliSaveContext(
-            telegram_id=tid,
-            entity_id=entity_id,
-            entry_msg_id=int(data.get("entry_msg_id", 0)),
-            full_ru=final_ru,
-            full_uz=final_uz,
-            cli_msg_ids=cli_msg_ids,
-            correction_count=correction_count,
-            duration_sec=round(duration, 1),
-        )
-
-    correction_count += 1
-    logger.info(
-        "normalizer_correction",
-        tid=tid,
-        contact_id=entity_id,
-        correction_text=text,
-    )
+    final_ru = last_text
+    await state.set_state(NormalizerLockSG.waiting_translation)
 
     draft_id = random.randint(1, 2**31 - 1)
-    waiting_task = asyncio.create_task(
+    translate_wait = asyncio.create_task(
         _waiting_animation(bot, tid, draft_id),
     )
-
-    if not process_manager.is_alive(tid):
-        last_text = str(data.get("last_normalized_text", ""))
-        event_context = str(data.get("event_context", ""))
-        prompt = (
-            f"КОНТЕКСТ: {event_context}\n"
-            f"Предыдущий текст: {_strip_confirmation_prompt(last_text)}.\n"
-            f"Менеджер просит: {text}"
-        )
-    else:
-        prompt = text
-
-    final_text, error_text = await _stream_to_draft(
-        bot,
-        tid,
-        draft_id,
-        process_manager,
-        prompt,
-        waiting_task,
+    translate_prompt = (
+        "TRANSLATE TO UZBEK LATIN. Output ONLY the translation:\n"
+        + final_ru
     )
+    final_uz = ""
+    translate_error = False
+    try:
+        async for event in process_manager.send(tid, translate_prompt):
+            if event.kind == "text":
+                final_uz = event.text
+            elif event.kind == "end":
+                final_uz = event.text or final_uz
+                break
+            elif event.kind == "error":
+                logger.warning(
+                    "normalizer_translation_error",
+                    tid=tid,
+                    contact_id=entity_id,
+                    error=event.text,
+                )
+                translate_error = True
+                break
+    finally:
+        translate_wait.cancel()
 
-    if error_text:
-        logger.warning(
-            "normalizer_correction_error",
-            tid=tid,
-            error=error_text,
+    if translate_error:
+        with contextlib.suppress(TelegramBadRequest):
+            if cli_msg_ids:
+                await bot.delete_messages(tid, cli_msg_ids)
+        cancel_btn = styled_button(
+            FlowPrompts.flow_cancel_label(),
+            FlowStepCb(step=FlowStepAction.CANCEL).pack(),
+            style="primary",
         )
-
-    if final_text:
-        final_msg = await bot.send_message(
+        err_msg = await bot.send_message(
             chat_id=tid,
-            text=final_text,
-            parse_mode="HTML",
+            text=ClaudeStreamingTemplates.classify_error(""),
+            reply_markup=InlineKeyboardMarkup(
+                inline_keyboard=[[cancel_btn]],
+            ),
         )
-        cli_msg_ids.append(final_msg.message_id)
+        await state.update_data(cli_msg_ids=[err_msg.message_id])
+        return None
 
-        is_clarification = "<b>" not in final_text
-        logger.info(
-            "normalizer_claude_response",
-            tid=tid,
-            contact_id=entity_id,
-            response_text=final_text,
-            is_clarification=is_clarification,
-        )
-
-    await state.update_data(
-        cli_msg_ids=cli_msg_ids,
-        last_normalized_text=final_text or data.get("last_normalized_text", ""),
+    duration = time.time() - start_time
+    logger.info(
+        "normalizer_confirmed",
+        tid=tid,
+        contact_id=entity_id,
+        final_ru=final_ru,
+        final_uz=final_uz,
         correction_count=correction_count,
+        duration_sec=round(duration, 1),
     )
-    return None
+
+    await state.update_data(cli_msg_ids=cli_msg_ids)
+
+    entry_msg_id = int(data.get("entry_msg_id", 0))
+    return CliSaveContext(
+        telegram_id=tid,
+        entity_id=entity_id,
+        entry_msg_id=entry_msg_id,
+        full_ru=final_ru,
+        full_uz=final_uz,
+        cli_msg_ids=cli_msg_ids,
+        correction_count=correction_count,
+        duration_sec=round(duration, 1),
+    )
 
 
-def _strip_confirmation_prompt(text: str) -> str:
-    lines = text.strip().split("\n")
-    while (
-        lines
-        and lines[-1].strip().startswith("<b>")
-        and lines[-1].strip().endswith("</b>")
-    ):
-        lines.pop()
-    while lines and not lines[-1].strip():
-        lines.pop()
-    return "\n".join(lines).strip()

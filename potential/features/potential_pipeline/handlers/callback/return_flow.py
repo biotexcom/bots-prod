@@ -20,6 +20,7 @@ NO PII in logs: only event_id / contact_id / telegram_id / reason_code.
 
 from __future__ import annotations
 
+import contextlib
 import html as _html
 from enum import StrEnum
 from typing import Any, Literal
@@ -43,7 +44,7 @@ from redis.asyncio import Redis
 
 from call_bot.errors import ContactNotFoundError
 from libs.config import Settings
-from libs.flows.text_input_cli import handle_llm_review, start_cli_normalization
+from libs.flows.text_input_cli import handle_confirm_callback, start_cli_normalization
 from libs.flows.text_input_llm import (
     FlowStepAction,
     FlowStepCb,
@@ -316,6 +317,10 @@ async def _show_confirmation(
     parts.append(prompt)
     text = "\n\n".join(parts)
 
+    if cli_msg_ids:
+        with contextlib.suppress(*_TG_ERRORS):
+            await bot.delete_messages(telegram_id, cli_msg_ids)
+        await state.update_data(cli_msg_ids=[])
     await edit_message(
         bot,
         chat_id=telegram_id,
@@ -458,16 +463,19 @@ def create_callback_flow_router() -> Router:
             event_context="причина возврата в обзвон",
         )
 
-    @parent.message(CallbackFlowSG.waiting_llm_review, F.text)
+    @parent.callback_query(
+        FlowStepCb.filter(F.step == FlowStepAction.CONFIRM),
+        StateFilter(CallbackFlowSG.waiting_llm_review),
+    )
     @inject
     async def on_input_confirm(
-        msg: Message,
+        cb: CallbackQuery,
         state: FSMContext,
         process_manager: FromDishka[NormalizerProcessManager],
         card_fetcher: FromDishka[CardFetcher],
         bot: FromDishka[Bot],
     ) -> None:
-        ctx = await handle_llm_review(msg, state, bot, process_manager)
+        ctx = await handle_confirm_callback(cb, state, bot, process_manager)
         if ctx is None:
             return
         await _show_confirmation(
@@ -505,6 +513,10 @@ def create_callback_flow_router() -> Router:
         assert cb.from_user is not None
         data = await state.get_data()
         await state.clear()
+        cli_msg_ids = list(data.get("cli_msg_ids", []))
+        if cli_msg_ids:
+            with contextlib.suppress(*_TG_ERRORS):
+                await bot.delete_messages(cb.from_user.id, cli_msg_ids)
         await _return_and_render(
             bot=bot,
             redis=redis,
@@ -534,9 +546,14 @@ def create_callback_flow_router() -> Router:
         cb: CallbackQuery,
         state: FSMContext,
         card_fetcher: FromDishka[CardFetcher],
+        bot: FromDishka[Bot],
     ) -> None:
         assert cb.from_user is not None
         data = await state.get_data()
+        cli_msg_ids = list(data.get("cli_msg_ids", []))
+        if cli_msg_ids:
+            with contextlib.suppress(*_TG_ERRORS):
+                await bot.delete_messages(cb.from_user.id, cli_msg_ids)
         contact_id = int(data["contact_id"])
         contact_missing = False
         try:

@@ -35,11 +35,11 @@ def test_other_complete_router_has_three_handlers() -> None:
     assert len(router.callback_query.handlers) == 3
 
 
-def test_other_reschedule_picker_has_3_own_handlers() -> None:
+def test_other_reschedule_picker_has_4_own_handlers() -> None:
     parent = create_other_reschedule_router()
     own = parent.callback_query.handlers
-    # parent: stage1_cancel + stage2_calendar_step + stage2_cancel = 3.
-    assert len(own) == 3
+    # parent: stage1_confirm + stage1_cancel + stage2_calendar_step + stage2_cancel = 4.
+    assert len(own) == 4
     sub_routers = parent.sub_routers
     assert len(sub_routers) == 1
     sub_handlers = sub_routers[0].callback_query.handlers
@@ -47,10 +47,10 @@ def test_other_reschedule_picker_has_3_own_handlers() -> None:
 
 
 def test_other_cancel_flow_has_compound_handlers() -> None:
-    """S29: compound 2-stage flow — stage1 cancel + stage2 calendar + stage2 cancel."""
+    """S53: stage1_confirm + stage1 cancel + stage2 calendar + stage2 cancel."""
     parent = create_other_cancel_flow_router()
     own = parent.callback_query.handlers
-    assert len(own) == 3
+    assert len(own) == 4
 
 
 def test_back_button_callback_data_carries_contact_id() -> None:

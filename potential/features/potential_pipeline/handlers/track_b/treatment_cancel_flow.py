@@ -18,7 +18,7 @@ from dishka import FromDishka
 from dishka.integrations.aiogram import inject
 
 from libs.config import Settings
-from libs.flows.text_input_cli import handle_llm_review, start_cli_normalization
+from libs.flows.text_input_cli import handle_confirm_callback, start_cli_normalization
 from libs.flows.text_input_llm import (
     FlowStepAction,
     FlowStepCb,
@@ -82,10 +82,13 @@ def create_treatment_cancel_flow_router() -> Router:
             event_context="причина отмены лечения",
         )
 
-    @parent.message(TreatmentCancelSG.waiting_llm_review, F.text)
+    @parent.callback_query(
+        FlowStepCb.filter(F.step == FlowStepAction.CONFIRM),
+        StateFilter(TreatmentCancelSG.waiting_llm_review),
+    )
     @inject
     async def stage1_confirm(
-        msg: Message,
+        cb: CallbackQuery,
         state: FSMContext,
         process_manager: FromDishka[NormalizerProcessManager],
         canceller: FromDishka[TreatmentCanceller],
@@ -93,7 +96,7 @@ def create_treatment_cancel_flow_router() -> Router:
         bot: FromDishka[Bot],
         settings: FromDishka[Settings],
     ) -> None:
-        ctx = await handle_llm_review(msg, state, bot, process_manager)
+        ctx = await handle_confirm_callback(cb, state, bot, process_manager)
         if ctx is None:
             return
         card = await card_fetcher.fetch_card(

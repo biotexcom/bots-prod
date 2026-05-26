@@ -75,10 +75,10 @@ def test_no_double_emojis_in_potential_templates() -> None:
 # ---------------------------------------------------------------------------
 
 
-def test_flow_step_action_only_has_cancel() -> None:
+def test_flow_step_action_has_expected_values() -> None:
     members = {a.value for a in FlowStepAction}
-    assert members == {"cancel"}, (
-        f"Phase S12 dropped SAVE/EDIT from FlowStepAction; current: {members}"
+    assert members == {"cancel", "confirm", "edit"}, (
+        f"FlowStepAction expected cancel+confirm+edit; current: {members}"
     )
 
 

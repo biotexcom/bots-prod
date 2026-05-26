@@ -15,7 +15,7 @@ def test_router_has_name() -> None:
 
 def test_router_registers_callback_handlers() -> None:
     router = create_coke_stop_router()
-    assert len(router.callback_query.handlers) == 3
+    assert len(router.callback_query.handlers) == 4
 
 
 def test_sg_has_two_states() -> None:

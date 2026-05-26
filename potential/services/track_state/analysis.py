@@ -174,6 +174,18 @@ def compute_track_b(
                 if kind == "doctor_1st":
                     raw = p.get("scheduled_date")
                     _doctor_1st_date = parse_iso_date(str(raw)) if raw else None
+                    _doctor_1st_kind = TrackBStageKind.ACTIVE
+                    if state.kind not in (
+                        TrackStateKind.ANALYSIS_ACTIVE,
+                        TrackStateKind.TREATMENT_ACTIVE,
+                        TrackStateKind.WAITING_DONOR_VERDICT,
+                    ):
+                        state = AnalysisTrackState(
+                            kind=TrackStateKind.ANALYSIS_ACTIVE,
+                            substage="doctor_1st_waiting",
+                            doctor_1st_date=_doctor_1st_date,
+                            prev_close_reason=state.prev_close_reason,
+                        )
             elif kind == "treatment":
                 treatment_event_id = ev.id
                 treatment_chain_ids = {ev.id}

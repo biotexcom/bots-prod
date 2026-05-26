@@ -31,6 +31,6 @@ class ContentFilterTemplates:
     @staticmethod
     def translation_in_progress() -> str:
         return _t(
-            ru="⏳ Подождите, идёт обработка",
-            uz="⏳ Kuting, qayta ishlanmoqda",
+            ru="❗Дождитесь ответа!",
+            uz="❗Javobni kuting!",
         )

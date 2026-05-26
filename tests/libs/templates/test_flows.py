@@ -36,3 +36,21 @@ def test_date_picker_ru() -> None:
 def test_date_picker_uz(uz_lang: None) -> None:
     _ = uz_lang
     assert FlowPrompts.date_picker() == "<b>«Sanani tanlang»</b>"
+
+
+class TestFlowPromptsConfirmEdit:
+    def test_confirm_label_ru(self) -> None:
+        _lang_var.set("ru")
+        assert "Подтверждаю" in FlowPrompts.confirm_label()
+
+    def test_confirm_label_uz(self, uz_lang: None) -> None:
+        _ = uz_lang
+        assert "Tasdiqlayman" in FlowPrompts.confirm_label()
+
+    def test_edit_label_ru(self) -> None:
+        _lang_var.set("ru")
+        assert "Исправить" in FlowPrompts.edit_label()
+
+    def test_edit_label_uz(self, uz_lang: None) -> None:
+        _ = uz_lang
+        assert "Tuzatish" in FlowPrompts.edit_label()

@@ -43,7 +43,8 @@ The bot sends a clean version of what the manager wrote:
 ```
 В анализах выявлен хламидиоз. Назначен доксициклин 100 мг 2 раза в день, курс 14 дней.
 
-**Подтверждаешь?** / **Tasdiqlaysizmi?**
+[✅ Подтверждаю] [✏️ Исправить]
+[◀ Отмена]
 ```
 
 Rules:
@@ -52,20 +53,47 @@ Rules:
 - Format: numbered list for 3+ items, prose for 1-2 items
 - Language: matches the manager's input language
 
-### 2.4. Manager confirms or corrects
+### 2.4. Manager confirms, corrects, or cancels
 
-**To confirm** — type any of these words (or combinations):
-- `да`, `подтверждаю`, `подходит`, `ок`, `ok`, `ha`, `yes`
-- Combinations work too: `да подходит`, `ок да`, `yes ok`
+**`[✅ Подтверждаю]`** — confirm the text. Bot translates and saves (see §2.5).
 
-**To correct** — type what to change:
-- `убери дозировку` → bot rewrites the entire text without the dosage
-- `добавь ещё фолиевую` → bot adds folic acid to the text
-- The cycle repeats until the manager confirms
+**`[✏️ Исправить]`** — request a correction:
+1. Buttons disappear. The normalized text stays visible as plain text (no buttons).
+2. Manager types what to change (e.g. `убери дозировку`, `добавь ещё фолиевую`).
+3. Bot processes the correction → shows a new normalized version with `[✅ Подтверждаю] [✏️ Исправить] [◀ Отмена]` again.
+4. The cycle repeats until the manager confirms.
 
-Important: while the bot is translating, no other messages can be sent — the bot shows `⏳ Подождите, идёт обработка` / `⏳ Kuting, qayta ishlanmoqda`.
+**`[◀ Отмена]`** — cancel the entire flow and return to the card. Nothing is saved.
 
-### 2.5. After confirmation
+### 2.5. Clarification
+
+Sometimes the bot doesn't understand the input and asks a clarifying question (starts with ❓):
+
+```
+❓ Уточните: доксициклин сколько дней?
+
+[◀ Отмена]
+```
+
+Only `[◀ Отмена]` is shown (no `[✅]` or `[✏️]`). Manager answers with text → bot processes → shows the normalized result with all three buttons.
+
+### 2.6. Error
+
+If the bot fails to process (timeout, overload, etc.), an error message appears:
+
+```
+⚠️ Claude временно недоступен. Попробуйте через минуту.
+
+[◀ Отмена]
+```
+
+Only `[◀ Отмена]`. Nothing is saved. Manager can cancel and re-enter the flow.
+
+### 2.7. Spam blocking
+
+While the bot is processing (streaming or translating), any text messages from the manager are blocked. The bot shows `⏳ Подождите, идёт обработка` / `⏳ Kuting, qayta ishlanmoqda` and deletes the spam after 3 seconds.
+
+### 2.8. After confirmation
 
 The text is automatically translated and saved. Depending on the action:
 - **Calendar actions (18):** a date picker appears below for scheduling
@@ -76,9 +104,7 @@ All bot messages from the conversation are cleaned up after saving.
 
 ## 3. Treatment merge
 
-When adding to an **existing treatment** (e.g. doctor prescribed another drug), the bot combines the new input with the existing treatment text into one coherent description. The confirmation line changes to:
-
-`**Добавил к лечению. Подтверждаешь?**`
+When adding to an **existing treatment** (e.g. doctor prescribed another drug), the bot combines the new input with the existing treatment text into one coherent description. The same `[✅ Подтверждаю] [✏️ Исправить] [◀ Отмена]` buttons appear.
 
 ## 4. Cancel
 

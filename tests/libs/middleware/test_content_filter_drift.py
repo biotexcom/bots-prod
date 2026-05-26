@@ -111,6 +111,25 @@ async def test_every_waiting_state_is_registered_in_global_content_filter() -> N
 
 
 @pytest.mark.asyncio(loop_scope="session")
+async def test_waiting_llm_review_states_block_all_content() -> None:
+    """waiting_llm_review states must block ALL content (buttons only)."""
+    dp = create_dp(storage=MemoryStorage())
+    content_mw = dp["content_filter_mw"]
+    assert isinstance(content_mw, ContentFilterMiddleware)
+    await discover_call_features(content_mw=content_mw)
+    await discover_potential_features(content_mw=content_mw)
+
+    for sg in _iter_states_groups(handlers_pkg):
+        review_state = getattr(sg, "waiting_llm_review", None)
+        if isinstance(review_state, State) and review_state.state is not None:
+            rule = content_mw._rules.get(review_state.state)
+            assert rule is not None, f"Missing rule for {review_state.state}"
+            assert rule.allowed == frozenset(), (
+                f"{review_state.state} should block all content but allows {rule.allowed}"
+            )
+
+
+@pytest.mark.asyncio(loop_scope="session")
 async def test_total_registration_count_matches_source_grep() -> None:
     """Cross-check the live-container count against the source-grep count.
 

@@ -48,6 +48,14 @@ class FlowPrompts:
         return FlowPrompts.flow_cancel_label()
 
     @staticmethod
+    def confirm_label() -> str:
+        return _t(ru="✅ Подтверждаю", uz="✅ Tasdiqlayman")
+
+    @staticmethod
+    def edit_label() -> str:
+        return _t(ru="✏️ Исправить", uz="✏️ Tuzatish")
+
+    @staticmethod
     def llm_processing_toast() -> str:
         return _t(
             ru="⏳ Подождите, обрабатываю...",

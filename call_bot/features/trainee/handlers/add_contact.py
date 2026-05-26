@@ -119,6 +119,7 @@ def create_add_contact_router() -> Router:
             web_app=WebAppInfo(
                 url=f"{settings.call.webapp_url}/?phone={phone}",
             ),
+            style="primary",
         )
         await edit_message(
             bot,

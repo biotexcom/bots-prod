@@ -33,5 +33,5 @@ def test_direct_entry_no_choice_screen() -> None:
 def test_parent_registers_stage_handlers() -> None:
     """Parent: stage1_input (msg) + stage1_cancel + stage2_calendar + stage2_cancel."""
     router = create_treatment_prolong_flow_router()
-    assert len(router.message.handlers) == 2
-    assert len(router.callback_query.handlers) == 3
+    assert len(router.message.handlers) == 1
+    assert len(router.callback_query.handlers) == 4

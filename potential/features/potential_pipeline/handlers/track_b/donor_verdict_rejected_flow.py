@@ -21,7 +21,7 @@ from dishka.integrations.aiogram import inject
 
 from libs.config import Settings
 from libs.flows.date_picker import build_calendar
-from libs.flows.text_input_cli import handle_llm_review, start_cli_normalization
+from libs.flows.text_input_cli import handle_confirm_callback, start_cli_normalization
 from libs.flows.text_input_llm import (
     FlowStepAction,
     FlowStepCb,
@@ -94,16 +94,19 @@ def create_donor_verdict_rejected_flow_router() -> Router:
             event_context="причина отказа 2-го врача",
         )
 
-    @parent.message(DonorVerdictRejectedSG.waiting_llm_review, F.text)
+    @parent.callback_query(
+        FlowStepCb.filter(F.step == FlowStepAction.CONFIRM),
+        StateFilter(DonorVerdictRejectedSG.waiting_llm_review),
+    )
     @inject
     async def stage1_confirm(
-        msg: Message,
+        cb: CallbackQuery,
         state: FSMContext,
         process_manager: FromDishka[NormalizerProcessManager],
         card_fetcher: FromDishka[CardFetcher],
         bot: FromDishka[Bot],
     ) -> None:
-        ctx = await handle_llm_review(msg, state, bot, process_manager)
+        ctx = await handle_confirm_callback(cb, state, bot, process_manager)
         if ctx is None:
             return
         card = await card_fetcher.fetch_card(
