@@ -175,7 +175,7 @@ Contact with no active actions (all completed or not started, not 🆕):
 | Doctor (🥼/🥼🥼) rejected | 🔴 | 1st or 2nd doctor rejected the candidate. Not the same as ❌ |
 | All other negative | ❌ | No-show, stopped coke, cancelled period/other, skipped DIF, didn't fly |
 
-**domain_icon** — icon of the most recently closed action (by close date desc). Same-date tiebreak by business priority: ✈️ > 💉 > 🤒 > 🥼 > 🥼🥼 > 🧪 > 💊 > 🌙 > 🔖.
+**domain_icon** — icon of the most recently closed action (by close date desc). Same-date tiebreak: the action that the trainee closed **last** wins (most recent click).
 
 **Coke counter** — if icon is 💊 and coke was taken: appended `{days taken}/{21 × number of courses}`.
 - No extensions: `16/21` (stopped on day 16 of 21).

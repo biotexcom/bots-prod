@@ -6,7 +6,7 @@
 ## Execution order
 Apply bugfixes **in order 1 → 2 → 3 → 4 → 5 → 6**. Bugfix 5 depends on bugfix 4 (`build_non_treatment_b_line`). Line numbers reference the ORIGINAL file — after each bugfix, line numbers in the same file shift.
 
-Files touched (summary): `idle_line.py` (bugfix 1, 5, 6), `card.py` (bugfix 2), `formatting.py` (bugfix 3, 4), `track_b_list_line.py` (bugfix 4, 5), `filter_predicates.py` (bugfix 4), `priority.py` (bugfix 5), `analysis.py` (bugfix 5), `archive_confirm.py` + `callback_confirm.py` (bugfix 2 comments).
+Files touched (summary): `idle_line.py` (bugfix 1, 5, 6), `card.py` (bugfix 2), `formatting.py` (bugfix 3, 4), `track_b_list_line.py` (bugfix 4, 5), `filter_predicates.py` (bugfix 4), `priority.py` (bugfix 5), `analysis.py` (bugfix 5), `track_state.py` (bugfix 5), `period.py` (bugfix 5), `other.py` (bugfix 5), `dif.py` (bugfix 5), `archive_confirm.py` + `callback_confirm.py` (bugfix 2 comments).
 
 ## Bugfix 1: Period STARTED not shown in idle line
 
@@ -489,6 +489,7 @@ Insert:
                     treatment_description_uz=treatment_description_uz,
                     full_ru=cancel_full_ru,
                     full_uz=cancel_full_uz,
+                    closed_event_id=ev.id,
                 )
                 treatment_chain_ids = set()
                 treatment_event_id = None
@@ -578,27 +579,90 @@ Insert:
 
 When `kind=CLOSED_SUCCESS` but `analyses_kind=ACTIVE`, this builds the 🧪 line. When all per-stage closed, returns None (same as before).
 
-### File 4: `potential/features/potential_pipeline/render/idle_line.py`
+### File 4: `potential/models/track_state.py`
 
-**Add after `_CLOSED` (after line 20):**
+**Add `closed_event_id: int = 0` to 5 dataclasses (after `prev_close_reason` in each):**
+- PeriodState (after line 81)
+- CokeState (after line 98)
+- AnalysisTrackState (after line 158)
+- OtherTrackState (after line 182)
 
+**DifTrackState — add 2 fields (after `flight_prev_close`):**
 ```python
-_CLOSE_PRIORITY: Final[dict[str, int]] = {
-    "✈️": 9, "💉": 8, "🤒": 7, "🥼": 6, "🥼🥼": 5,
-    "🧪": 4, "💊": 3, "🌙": 2, "🔖": 1,
-}
+    dif_event_id: int = 0
+    flight_event_id: int = 0
 ```
 
-**Replace the `candidates.sort(...)` line:**
+### File 5: `potential/services/track_state/period.py`
 
-Delete:
+**Add `closed_event_id=ev.id` to 4 constructors:**
+- PeriodState STARTED (line 365)
+- PeriodState CANCELLED (line 386)
+- CokeState FINISHED (line 476)
+- CokeState STOPPED (line 503)
+
+### File 6: `potential/services/track_state/analysis.py`
+
+**Add `closed_event_id=ev.id` to every `AnalysisTrackState(kind=CLOSED_*)` constructor (except TREATMENT_COMPLETED which already has it from File 1):**
+- NO_SHOW (line 387)
+- DOCTOR_1ST OK (line 342)
+- DOCTOR_1ST REJECTED (line 357)
+- NOT_TREATED (line 406)
+- DONOR OK (line 439)
+- DONOR REJECTED (line 450)
+
+### File 7: `potential/services/track_state/other.py`
+
+**Add `closed_event_id=ev.id` to 2 constructors:**
+- DONE (line 137)
+- CANCELLED (line 168)
+
+### File 8: `potential/services/track_state/dif.py`
+
+**Add local variables at top of fold (after line 43):**
 ```python
-    candidates.sort(key=lambda c: c[0], reverse=True)
+    dif_event_id: int = 0
+    flight_event_id: int = 0
 ```
 
-Insert:
+**Set event ID in 5 places:**
+- DIF_INJECTED (line 56): `dif_event_id = ev.id`
+- DIF_SKIPPED (line 62): `dif_event_id = ev.id`
+- NOT_FLOWN (line 79): `flight_event_id = ev.id`
+- FLOWN (line 91): `flight_event_id = ev.id`
+- NOT_JOINED (line 96): `flight_event_id = ev.id`
+
+**Add to return (line 103):**
 ```python
-    candidates.sort(key=lambda c: (c[0], _CLOSE_PRIORITY.get(c[2], 0)), reverse=True)
+    return DifTrackState(
+        ...
+        dif_event_id=dif_event_id,
+        flight_event_id=flight_event_id,
+    )
+```
+
+### File 9: `potential/features/potential_pipeline/render/idle_line.py`
+
+**Tiebreak by last closed event (replaces priority dict).**
+
+**DO NOT add `_CLOSE_PRIORITY` dict.** Instead, include `closed_event_id` as 2nd element in every candidates tuple:
+
+Each `candidates.append((date, kind, icon, ru, uz))` becomes `candidates.append((date, event_id, kind, icon, ru, uz))` where event_id is:
+- 🌙: `pk.closed_event_id`
+- 💊: `ck.closed_event_id`
+- 🧪/🥼/🤒/🥼🥼: `tb.closed_event_id`
+- 🔖: `row.track_c.closed_event_id`
+- 💉: `td.dif_event_id`
+- ✈️: `td.flight_event_id`
+
+**Sort line:**
+```python
+    candidates.sort(key=lambda c: (c[0], c[1]), reverse=True)
+```
+
+**Unpack line:**
+```python
+    close_date, _eid, kind, domain_icon, full_ru, full_uz = candidates[0]
 ```
 
 ### Tests
