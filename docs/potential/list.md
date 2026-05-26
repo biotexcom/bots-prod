@@ -128,8 +128,8 @@ Closed actions do not appear in list `↳` — they are only visible in idle row
 Blockquote: if trainee entered text (after rescheduling).
 
 **💊 Coke — course is active:**
-`💊 22 мая 5/21` — current day / 21. Overdue: `💊 22 мая 21/21 ⚠️ 4 дн. назад`.
-Counter: current day / 21. In the list the denominator is **always 21** (even with extensions). In idle (§1.7) the denominator accounts for extensions: 21 × number of courses.
+`💊 22 мая 5/21` — current day / total course. With extension: `💊 22 мая 5/42`. Overdue: `💊 22 мая 21/21 ⚠️ 4 дн. назад`.
+Counter: current day / total course length. Standard course = 21 days. With extension = 42 days. Same rule in list, card, and idle.
 Blockquote: if trainee entered text (after extension).
 
 **💊🌙 priority in list:** 💊 coke is shown before 🌙 period (if both active).
@@ -177,9 +177,10 @@ Contact with no active actions (all completed or not started, not 🆕):
 
 **domain_icon** — icon of the most recently closed action (by close date desc). Same-date tiebreak: the action that the trainee closed **last** wins (most recent click).
 
-**Coke counter** — if icon is 💊 and coke was taken: appended `{days taken}/{21 × number of courses}`.
-- No extensions: `16/21` (stopped on day 16 of 21).
+**Coke counter** — always shown when icon is 💊: `{days taken}/{total course}`.
+- Standard course: `16/21` (took 16 days out of 21).
 - With 1 extension: `30/42` (took 30 days out of 42).
+- Stopped before start: `0/21` (course was scheduled but not started).
 
 **Expandable text (accordion ▶):** shown for ALL close outcomes — ✅ success, ❌ failure, 🔴 rejection. Text source: the last text entered for that action (close reason, extension note, reschedule note). For 🌙 period came and 💊 coke finished: if no close text exists, falls back to the most recent reschedule/extension text. For 🥼🥼 rejection: uses the donor rejection text. If no text at all — no accordion.
 
@@ -194,6 +195,7 @@ Examples (all 17 possible variants):
    ▶ expandable block: продлили на 7 дней
 ↳ 💤 ❌ 💊 5 мая 16/21                         ← coke stopped
    ▶ expandable block: тошнота
+↳ 💤 ❌ 💊 5 мая 0/21                          ← coke stopped before start (0 days taken)
 ↳ 💤 ✅ 🧪 20 апр.                             ← analyses — candidate came → no accordion
 ↳ 💤 ❌ 🧪 20 апр.                             ← analyses — candidate no-show
    ▶ expandable block: не пришла на приём
@@ -219,13 +221,18 @@ Examples (all 17 possible variants):
    ▶ expandable block: отказалась лететь
 ```
 
-### 1.8. Visibility in list
+### 1.8. Visibility in list — active vs idle
+
+**Core rule: no active action = idle (💤).** A candidate moves to 💤 when ALL her actions are closed or not started. No exceptions — regardless of program type, number of closed actions, or how they closed (success, failure, rejection).
 
 A candidate stays in the active list as long as **any** action is active:
 - **🌙💊**: period is being waited for OR coke course is active
-- **🧪🥼🤒🥼🥼**: any of these actions is active — analyses scheduled, doctor 1st pending, treatment ongoing, or doctor 2nd pending. One action closing does NOT hide the candidate while another action remains active.
+- **🧪🥼🤒**: any of these is active — analyses scheduled, doctor 1st pending, treatment ongoing. One action closing does NOT hide the candidate while another remains active.
+- **🥼🥼**: doctor 2nd pending — only when the 2nd doctor appointment is **scheduled** (not just because the 1st doctor approved). Surrogacy+donor program: after 1st doctor approves, the candidate is idle until the trainee schedules the 2nd doctor.
 - **🔖**: Другое is active
 - **✈️💉**: DIF scheduled or flight scheduled
+
+**Doctor rejection (global stop):** when the 1st doctor rejects, ALL active actions are closed at once. The candidate immediately becomes 💤. Treatment closed by rejection shows ❌ (not 🟢). Expandable texts are preserved — if an action had text before the rejection (reschedule note, extension note, treatment description), it stays visible in the closed state.
 
 If 2+ actions active — one in `↳` line (highest priority, with treatment yielding §2.4). Treatment (🤒) when other actions exist is shown only in `▶ expandable block:` with icon. Other secondary actions (not treatment) are not shown.
 
@@ -238,7 +245,7 @@ Overdue conditions:
 | Action | Overdue when |
 |---|---|
 | 🌙 Period | expected date in the past |
-| 💊 Coke | course day > 21 |
+| 💊 Coke | course day > total course (21 without extension, 42 with extension) |
 | 🧪 Analyses | appointment date in the past |
 | 🥼 Doctor 1st | doctor appointment date in the past (when doctor stage is active) |
 | 🤒 Treatment | treatment end date in the past |
@@ -264,7 +271,7 @@ Pressing «◀ Назад» or «◀ К списку» from the card always retu
 | 2 | DIF | 💉 | DIF is scheduled |
 | 3 | Treatment | 🤒 | Treatment is ongoing |
 | 4 | Doctor 1st | 🥼 | Doctor 1st appointment is pending |
-| 5 | Doctor 2nd | 🥼🥼 | Waiting for 2nd doctor verdict |
+| 5 | Doctor 2nd | 🥼🥼 | 2nd doctor appointment is scheduled (surrogacy+donor program only). Candidate is NOT in this group just because 1st doctor approved — only when the trainee actually schedules the 2nd doctor. |
 | 6 | Analyses | 🧪 | Analyses scheduled, not at doctor stage |
 | 7 | Coke | 💊 | Coke course is active |
 | 8 | Period | 🌙 | Waiting for period to come |
@@ -471,13 +478,15 @@ Single-icon categories (`🆕`, `🔖`, `💤`) have no sub-filters.
 
 ### 3.5. Back navigation — 3 levels
 
+`[◀ Назад]` goes back one level. **Never resets the filter.** All active filters stay green.
+
 | From | What `[◀ Назад]` does | What trainee sees |
 |---|---|---|
-| Level 2 (sub-filter active, e.g. 💊 within 💊🌙) | Clears both filter and sub-filter | 6-category overlay (🆕 / 💊🌙 / 🤒🥼🧪 / 🔖 / ✈️💉 / 💤) with full unfiltered list |
-| Level 1 (filter active, no sub-filter, e.g. 💊🌙) | Clears filter | Same 6-category overlay with full unfiltered list |
+| Level 2 (sub-filter screen) | Goes back to Level 1 | 6-category overlay. Active category button green. List stays filtered (by sub-filter if one was selected, or by category if not). |
+| Level 1 (category screen) | Goes back to the list | Main list with filter still active. `🎯` button green. |
 | No filter | Hides overlay | Main list without filter buttons |
 
-`[🗑 Сбросить]` at any level: remove everything → main list.
+`[🗑 Сбросить]` — the **only** way to clear a filter. At any level: removes all filters → main unfiltered list.
 
 ### 3.6. Filter button on the main list
 

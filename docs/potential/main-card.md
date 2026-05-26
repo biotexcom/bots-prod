@@ -77,8 +77,8 @@ Track lines: 🔖 Другое FIRST, then A → B → D (not sorted by date). E
 |---|---|
 | Period success | `🟢 🌙 12 апр.` |
 | Period cancelled | `❌ 🌙 12 апр.` |
-| Coke success | `🟢 💊 15 апр. 14/21` (actual days, not hardcoded 21) |
-| Coke stopped | `❌ 💊 15 апр.` |
+| Coke success | `🟢 💊 15 апр. 14/21` |
+| Coke stopped | `❌ 💊 15 апр. 16/21` |
 | Analyses done | `🟢 🧪 20 апр.` |
 | Analyses no-show | `❌ 🧪 20 апр.` |
 | Treatment done | `🟢 🤒 10 мая` |
@@ -93,11 +93,17 @@ Track lines: 🔖 Другое FIRST, then A → B → D (not sorted by date). E
 | DIF cancelled | `❌ 💉 1 мая` |
 | Flight cancelled | `❌ ✈️ 25 мая` |
 
-**Coke stopped with counter :** `❌ 💊 5 мая 16/21` — shows actual days taken out of total.
-**Coke stopped zero days:** `❌ 💊 5 мая` — no counter when `coke_total_days == 0`.
+**Coke counter — always shown for closed coke:**
+- `🟢 💊 15 апр. 21/21` — finished standard course (21 days)
+- `🟢 💊 15 апр. 42/42` — finished after extension (42 days)
+- `❌ 💊 5 мая 16/21` — stopped on day 16 of 21
+- `❌ 💊 5 мая 0/21` — stopped before course started (0 days taken)
+- `❌ 💊 5 мая 0/42` — stopped before start, had extension
+Counter format: `{days taken}/{total course}`. Total course = 21 × number of courses (1 course = 21, with extension = 42).
 **No text labels** — icon communicates the track type.
-**Full text** — `▶ expandable block: ` for `full_ru`/`full_uz` ( `short_*` removed).
-**Multi-line tracks (S35 — independent):** Track A renders 🌙 and 💊 independently — `build_period_lines(period, today)` + `build_coke_lines(coke, today)`. All 16 Period × Coke combinations work (4 PeriodKind × 4 CokeKind). `build_track_a_lines` is a thin wrapper: `period_lines + coke_lines`. Track B shows 🧪 + 🤒/🥼 when multi-step.
+**Expandable text (▶):** if trainee entered text for this action (reason, note, extension note), it appears as an expandable block below the line.
+**Track A — 🌙 and 💊 shown independently:** period and coke are separate lines on the card. All combinations possible (both active, one active one closed, both closed, etc.).
+**Track B — multi-step:** shows 🧪 + 🤒/🥼 when multiple stages active.
 **Flow screen track context :** `track_context="period"` shows only 🌙 lines; `track_context="coke"` shows only 💊 lines (all CokeKind states, not just ACTIVE).
 **Calendar header :** Initial period/coke picker screens receive `card_fetcher` and show the subcard header (name, city, program) instead of the fallback plain title.
 
