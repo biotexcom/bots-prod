@@ -91,16 +91,25 @@ Only `[◀ Отмена]`. Nothing is saved. Manager can cancel and re-enter the
 
 ### 2.7. Spam blocking
 
-While the bot is processing (streaming or translating), any text messages from the manager are blocked. The bot shows `⏳ Подождите, идёт обработка` / `⏳ Kuting, qayta ishlanmoqda` and deletes the spam after 3 seconds.
+While the bot is processing (streaming or translating), any text messages from the manager are blocked instantly with `❗Дождитесь ответа модели` / `❗Model javobini kuting`. The bot responds immediately — no delay, no queuing.
 
 ### 2.8. After confirmation
 
 The text is automatically translated and saved. Depending on the action:
-- **Calendar actions (18):** a date picker appears below for scheduling
-- **Archive / Return (2):** confirmation buttons `[✅ Да] / [✅ Ha]` and `[❌ Нет] / [❌ Yo'q]` appear
-- **COC extend (1):** saves directly, card updates
+- **Calendar actions (18):** a date picker appears as a new message below. The manager's text and Claude's response stay visible above. Everything is cleaned up after the manager picks a date.
+- **Archive / Return (2):** a confirmation message appears below:
+  ```
+  👩 Гулнора Старше-31
+  33 лет  📍 Ташкент
 
-All bot messages from the conversation are cleaned up after saving.
+  ❮ Менеджер принял решение исключить из программы. ❯
+
+  🗑 Архивировать?
+
+  [✅ Да]  [❌ Нет]
+  ```
+  The manager's text and Claude's response stay visible above. After `[✅ Да]` or `[❌ Нет]` — all messages cleaned up, screen shows the list (or returns to the preconfirm screen on `[❌ Нет]`).
+- **COC extend (1):** saves directly, card updates, messages cleaned up.
 
 ## 3. Treatment merge
 

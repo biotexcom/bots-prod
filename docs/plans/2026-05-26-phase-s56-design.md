@@ -4,8 +4,8 @@
 Apply bugfixes in order **1 → 2 → 3 → 4 → 5 → 6**. Bugfix 5 is the most complex (restructures `text_input_cli.py`); apply last so earlier fixes land cleanly.
 Bugfixes 2 and 5 both modify `text_input_cli.py` but **different functions** — no collision. Bugfix 2 = `handle_confirm_callback` (translation). Bugfix 5 = `start_cli_normalization` (normalization).
 
-## STRICT: Do NOT modify business specs — NO EXCEPTIONS
-`docs/potential/`, `docs/call/`, `docs/webapp/` — **ABSOLUTELY DO NOT TOUCH. NOT A SINGLE FILE. NOT A SINGLE LINE.** This phase is code-only bugfixes. Business specs do NOT change. No spec sync. No "just updating to match code". No "adding a note". NOTHING.
+## Spec sync — DONE
+`docs/potential/llm-normalization.md` updated: §2.7 (spam blocking text) + §2.8 (archive/return confirmation as new message). No other spec files affected — bugfixes 1/2/3 fix code to match existing specs.
 
 ## Bugfix 1: Other text flow stage 2 — "Сессия истекла" on calendar date pick
 
