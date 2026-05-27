@@ -357,6 +357,8 @@ async def handle_confirm_callback(
                 break
     finally:
         translate_wait.cancel()
+        with contextlib.suppress(TelegramBadRequest):
+            await bot.send_message_draft(chat_id=tid, draft_id=draft_id, text="​")
 
     if translate_error:
         with contextlib.suppress(TelegramBadRequest):

@@ -81,3 +81,35 @@ class TestHandleConfirmCallback:
         assert result is None
         bot.send_message.assert_awaited_once()
         state.update_data.assert_awaited_once_with(cli_msg_ids=[999])
+
+    async def test_handle_confirm_clears_draft_after_translation(self) -> None:
+        """After translation, draft is cleared with zero-width space."""
+
+        async def fake_send(tid: int, prompt: str):
+            yield StreamEvent(kind="text", text="Uzbek translation")
+            yield StreamEvent(kind="end", text="Uzbek translation")
+
+        cb = AsyncMock()
+        cb.from_user = MagicMock()
+        cb.from_user.id = 42
+        state = AsyncMock()
+        state.get_data.return_value = {
+            "contact_id": 100,
+            "cli_msg_ids": [1, 2],
+            "last_normalized_text": "Текст",
+            "cli_start_time": 1000.0,
+            "correction_count": 0,
+            "entry_msg_id": 50,
+        }
+        bot = AsyncMock()
+        pm = AsyncMock()
+        pm.send = fake_send
+
+        await handle_confirm_callback(cb, state, bot, pm)
+
+        clear_calls = [
+            c
+            for c in bot.send_message_draft.call_args_list
+            if c.kwargs.get("text") == "​"
+        ]
+        assert len(clear_calls) >= 1
