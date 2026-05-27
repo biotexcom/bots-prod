@@ -9,7 +9,7 @@ import pytest
 
 from libs.i18n import _lang_var
 from potential.features.potential_pipeline.render.idle_line import build_idle_line
-from potential.models.enums import CardMode, PriorityGroup, TrackStateKind
+from potential.models.enums import CardMode, PriorityGroup, TrackBStageKind, TrackStateKind
 from potential.models.list_page import CandidateRow
 from potential.models.period_enums import CokeKind, PeriodKind
 from potential.models.track_state import (
@@ -108,3 +108,72 @@ class TestBugfix1PeriodStarted:
         line, _ = build_idle_line(row, TODAY)
         assert "💊" in line
         assert "❌" in line
+
+
+class TestBugfix6DonorVerdictIdle:
+    def test_donor_rejected_shows_rejection_text(self) -> None:
+        row = _mk_row(
+            track_b=AnalysisTrackState(
+                kind=TrackStateKind.CLOSED_SUCCESS,
+                substage="doctor_2nd",
+                closed_at=date(2026, 5, 20),
+                donor_full_ru="не прошла тесты",
+                donor_full_uz="testlardan o'tmadi",
+                doctor_2nd_kind=TrackBStageKind.CLOSED_NEGATIVE,
+                closed_event_id=10,
+            ),
+        )
+        _, full = build_idle_line(row, TODAY)
+        assert "не прошла тесты" in full
+
+    def test_donor_rejected_shows_red_circle(self) -> None:
+        row = _mk_row(
+            track_b=AnalysisTrackState(
+                kind=TrackStateKind.CLOSED_SUCCESS,
+                substage="doctor_2nd",
+                closed_at=date(2026, 5, 20),
+                doctor_2nd_kind=TrackBStageKind.CLOSED_NEGATIVE,
+                closed_event_id=10,
+            ),
+        )
+        line, _ = build_idle_line(row, TODAY)
+        assert "🔴" in line
+        assert "✅" not in line
+
+    def test_donor_approved_shows_checkmark(self) -> None:
+        row = _mk_row(
+            track_b=AnalysisTrackState(
+                kind=TrackStateKind.CLOSED_SUCCESS,
+                substage="doctor_2nd",
+                closed_at=date(2026, 5, 20),
+                doctor_2nd_kind=TrackBStageKind.CLOSED_SUCCESS,
+                closed_event_id=10,
+            ),
+        )
+        line, _ = build_idle_line(row, TODAY)
+        assert "✅" in line
+
+    def test_period_started_expandable_uses_full_ru(self) -> None:
+        row = _mk_row(
+            period=PeriodState(
+                kind=PeriodKind.STARTED,
+                period_date=date(2026, 5, 20),
+                full_ru="пришли на 3-й день",
+                closed_event_id=5,
+            ),
+        )
+        _, full = build_idle_line(row, TODAY)
+        assert "пришли на 3-й день" in full
+
+    def test_coke_finished_expandable_uses_full_ru(self) -> None:
+        row = _mk_row(
+            coke=CokeState(
+                kind=CokeKind.FINISHED,
+                closed_at=date(2026, 5, 20),
+                coke_total_days=21,
+                full_ru="продлевали +7",
+                closed_event_id=5,
+            ),
+        )
+        _, full = build_idle_line(row, TODAY)
+        assert "продлевали +7" in full

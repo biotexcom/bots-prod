@@ -11,7 +11,7 @@ from potential.features.potential_pipeline.render.full_text_block import (
 )
 from potential.features.potential_pipeline.render.track_a_line import _COKE_TOTAL
 from potential.features.potential_pipeline.render.weekday import format_day_month_short
-from potential.models.enums import TrackStateKind
+from potential.models.enums import TrackBStageKind, TrackStateKind
 from potential.models.list_page import CandidateRow
 from potential.models.period_enums import CokeKind, PeriodKind
 
@@ -68,14 +68,27 @@ def build_idle_line(row: CandidateRow, today: date) -> tuple[str, str]:
             icon_b = "🤒"
         else:
             icon_b = "🧪"
+        tb = row.track_b
+        if icon_b == "🥼🥼":
+            text_ru = tb.donor_full_ru or tb.full_ru
+            text_uz = tb.donor_full_uz or tb.full_uz
+            b_kind = (
+                TrackStateKind.CLOSED_SUCCESS
+                if tb.doctor_2nd_kind == TrackBStageKind.CLOSED_SUCCESS
+                else TrackStateKind.CLOSED_NEGATIVE
+            )
+        else:
+            text_ru = tb.full_ru
+            text_uz = tb.full_uz
+            b_kind = tb.kind
         candidates.append(
             (
-                row.track_b.closed_at,
-                row.track_b.closed_event_id,
-                row.track_b.kind,
+                tb.closed_at,
+                tb.closed_event_id,
+                b_kind,
                 icon_b,
-                row.track_b.full_ru,
-                row.track_b.full_uz,
+                text_ru,
+                text_uz,
             )
         )
     if row.track_c.kind in _CLOSED and row.track_c.closed_at is not None:
