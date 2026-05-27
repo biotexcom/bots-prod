@@ -322,17 +322,22 @@ async def _show_confirmation(
     text = "\n\n".join(parts)
 
     if cli_msg_ids:
-        with contextlib.suppress(*_TG_ERRORS):
-            await bot.delete_messages(telegram_id, cli_msg_ids)
-        await state.update_data(cli_msg_ids=[])
-    await edit_message(
-        bot,
-        chat_id=telegram_id,
-        message_id=entry_msg_id,
-        text=text,
-        reply_markup=_build_confirmation_keyboard(),
-        parse_mode="HTML",
-    )
+        confirm_msg = await bot.send_message(
+            chat_id=telegram_id,
+            text=text,
+            reply_markup=_build_confirmation_keyboard(),
+            parse_mode="HTML",
+        )
+        await state.update_data(confirmation_msg_id=confirm_msg.message_id)
+    else:
+        await edit_message(
+            bot,
+            chat_id=telegram_id,
+            message_id=entry_msg_id,
+            text=text,
+            reply_markup=_build_confirmation_keyboard(),
+            parse_mode="HTML",
+        )
     logger.info(
         "callback_confirmation_shown",
         telegram_id=telegram_id,
@@ -523,9 +528,11 @@ def create_callback_flow_router() -> Router:
         data = await state.get_data()
         await state.clear()
         cli_msg_ids = list(data.get("cli_msg_ids", []))
-        if cli_msg_ids:
+        confirmation_msg_id = int(data.get("confirmation_msg_id", 0))
+        delete_ids = [i for i in [confirmation_msg_id, *cli_msg_ids] if i]
+        if delete_ids:
             with contextlib.suppress(*_TG_ERRORS):
-                await bot.delete_messages(cb.from_user.id, cli_msg_ids)
+                await bot.delete_messages(cb.from_user.id, delete_ids)
         await _return_and_render(
             bot=bot,
             redis=redis,
@@ -560,9 +567,11 @@ def create_callback_flow_router() -> Router:
         assert cb.from_user is not None
         data = await state.get_data()
         cli_msg_ids = list(data.get("cli_msg_ids", []))
-        if cli_msg_ids:
+        confirmation_msg_id = int(data.get("confirmation_msg_id", 0))
+        delete_ids = [i for i in [confirmation_msg_id, *cli_msg_ids] if i]
+        if delete_ids:
             with contextlib.suppress(*_TG_ERRORS):
-                await bot.delete_messages(cb.from_user.id, cli_msg_ids)
+                await bot.delete_messages(cb.from_user.id, delete_ids)
         contact_id = int(data["contact_id"])
         contact_missing = False
         try:
