@@ -43,9 +43,11 @@ class ContactPhoneRepository:
         logger.info("phones_replaced", contact_id=contact_id, count=len(rows))
         return [ContactPhone.model_validate(dict(r)) for r in rows]
 
-    async def find_owner_by_phone(self, phone: str) -> str | None:
+    async def find_owner_by_phone(
+        self, phone: str,
+    ) -> tuple[int, str] | None:
         row = await self._pool.fetchrow(
-            "SELECT m.pseudonym"
+            "SELECT c.assigned_to, m.pseudonym"
             " FROM call_bot.contact_phones cp"
             " JOIN call_bot.contacts c ON c.id = cp.contact_id"
             " JOIN call_bot.managers m"
@@ -54,7 +56,9 @@ class ContactPhoneRepository:
             " LIMIT 1",
             phone,
         )
-        return row["pseudonym"] if row else None
+        if row is None:
+            return None
+        return int(row["assigned_to"]), row["pseudonym"]
 
     async def get_existing_phones(self, phones: list[str]) -> set[str]:
         if not phones:

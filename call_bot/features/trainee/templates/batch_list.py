@@ -80,6 +80,13 @@ class BatchListTemplates:
         )
 
     @staticmethod
+    def phone_own() -> str:
+        return _t(
+            ru="✅ Она уже в твоём списке",
+            uz="✅ U allaqachon sizning ro'yxatingizda",
+        )
+
+    @staticmethod
     def phone_free() -> str:
         return _t(ru="✅ Номер свободен", uz="✅ Raqam bo'sh")
 

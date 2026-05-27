@@ -103,11 +103,16 @@ def create_add_contact_router() -> Router:
         await state.clear()
 
         if owner is not None:
+            owner_tid, owner_name = owner
+            if owner_tid == tid:
+                text = BatchListTemplates.phone_own()
+            else:
+                text = BatchListTemplates.phone_taken(owner_name)
             await edit_message(
                 bot,
                 chat_id=tid,
                 message_id=main_msg_id,
-                text=BatchListTemplates.phone_taken(owner),
+                text=text,
                 reply_markup=InlineKeyboardMarkup(
                     inline_keyboard=[[_cancel_btn()]],
                 ),

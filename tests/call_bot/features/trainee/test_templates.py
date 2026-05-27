@@ -31,6 +31,19 @@ class TestBatchListTemplates:
         assert len(result) > 0
 
 
+    @pytest.mark.parametrize("lang", ["ru", "uz"])
+    def test_phone_own(self, lang: str) -> None:
+        token = _lang_var.set(lang)
+        try:
+            result = BatchListTemplates.phone_own()
+        finally:
+            _lang_var.reset(token)
+        if lang == "ru":
+            assert "уже в твоём" in result
+        else:
+            assert "allaqachon" in result
+
+
 class TestContactCardTemplates:
     @pytest.mark.parametrize("lang", ["ru", "uz"])
     def test_contact_card_minimal(self, lang: str) -> None:
