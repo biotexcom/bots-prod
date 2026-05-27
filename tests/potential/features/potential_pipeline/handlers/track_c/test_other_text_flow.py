@@ -34,14 +34,28 @@ def _callback() -> MagicMock:
 
 
 def test_router_has_expected_handlers() -> None:
-    """S53: stage1_confirm + stage1_cancel = 2 callback handlers."""
+    """S56: stage1_confirm + stage1_cancel + stage2_calendar_step + stage2_cancel = 4."""
     parent = create_other_text_flow_router()
     own = parent.callback_query.handlers
-    assert len(own) == 2
+    assert len(own) == 4
     sub_routers = parent.sub_routers
     assert len(sub_routers) == 1
     sub_handlers = sub_routers[0].callback_query.handlers
     assert len(sub_handlers) == 1
+
+
+def test_stage2_calendar_handler_registered() -> None:
+    """Stage 2 calendar save handler is registered on parent router."""
+    parent = create_other_text_flow_router()
+    names = [h.callback.__name__ for h in parent.callback_query.handlers]
+    assert "stage2_calendar_step" in names
+
+
+def test_stage2_cancel_handler_registered() -> None:
+    """Stage 2 cancel handler is registered on parent router."""
+    parent = create_other_text_flow_router()
+    names = [h.callback.__name__ for h in parent.callback_query.handlers]
+    assert "stage2_cancel" in names
 
 
 def test_other_flow_states_group_three_states() -> None:

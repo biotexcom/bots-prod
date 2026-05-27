@@ -14,6 +14,7 @@ from dishka import FromDishka
 from dishka.integrations.aiogram import inject
 
 from libs.config import Settings
+from libs.flows.date_picker import build_calendar
 from libs.flows.text_input_cli import handle_confirm_callback, start_cli_normalization
 from libs.flows.text_input_llm import (
     FlowStepAction,
@@ -22,6 +23,7 @@ from libs.flows.text_input_llm import (
     create_text_input_llm_router,
 )
 from libs.i18n import _lang_var
+from libs.telegram.calendar import CalendarCallback
 from libs.telegram.colored_button import styled_button
 from libs.telegram.edit_message import edit_message
 from libs.templates.flows import FlowPrompts, flow_prompt_text_input
@@ -40,7 +42,7 @@ from potential.features.potential_pipeline.templates.track_c import (
     OtherFlowTemplates,
 )
 from potential.providers.normalizer import NormalizerProcessManager
-from potential.services.protocols import CardFetcher
+from potential.services.protocols import CardFetcher, OtherSaver
 
 logger = structlog.get_logger(__name__)
 
@@ -208,6 +210,99 @@ def create_other_text_flow_router() -> Router:
             return
         card = await card_fetcher.fetch_card(
             contact_id=contact_id,
+            telegram_id=telegram_id,
+        )
+        fire_and_forget_card_render(
+            bot,
+            telegram_id,
+            card,
+            msg_id=entry_msg_id,
+            webapp_url=settings.call.webapp_url,
+        )
+
+    @parent.callback_query(
+        StateFilter(OtherFlowSG.waiting_end_date),
+        CalendarCallback.filter(),
+    )
+    @inject
+    async def stage2_calendar_step(
+        cb: CallbackQuery,
+        callback_data: CalendarCallback,
+        state: FSMContext,
+        saver: FromDishka[OtherSaver],
+        card_fetcher: FromDishka[CardFetcher],
+        bot: FromDishka[Bot],
+        settings: FromDishka[Settings],
+    ) -> None:
+        lang = _lang_var.get()
+        calendar = build_calendar(lang)
+        selected, chosen = await calendar.process_selection(cb, callback_data)
+        if not selected:
+            return
+        assert chosen is not None
+        assert cb.from_user is not None
+        telegram_id = cb.from_user.id
+        data = await state.get_data()
+        entity_id = int(data.get("contact_id", 0))
+        entry_msg_id = int(data.get("entry_msg_id", 0))
+        calendar_msg_id = int(data.get("calendar_msg_id", 0))
+        cli_msg_ids: list[int] = list(data.get("cli_msg_ids", []))
+        full_ru = str(data.get("full_ru", ""))
+        full_uz = str(data.get("full_uz", ""))
+        await state.clear()
+        await saver.save_waiting_other(
+            contact_id=entity_id,
+            telegram_id=telegram_id,
+            original_lang="uz" if lang == "uz" else "ru",
+            normalized_by_llm=True,
+            end_date=chosen.date(),
+            full_ru=full_ru,
+            full_uz=full_uz,
+        )
+        card = await card_fetcher.fetch_card(
+            contact_id=entity_id,
+            telegram_id=telegram_id,
+        )
+        delete_ids = [i for i in [calendar_msg_id, *cli_msg_ids] if i]
+        if delete_ids:
+            with contextlib.suppress(*_TG_ERRORS):
+                await bot.delete_messages(telegram_id, delete_ids)
+        fire_and_forget_card_render(
+            bot,
+            telegram_id,
+            card,
+            msg_id=entry_msg_id,
+            webapp_url=settings.call.webapp_url,
+        )
+
+    @parent.callback_query(
+        StateFilter(OtherFlowSG.waiting_end_date),
+        FlowStepCb.filter(F.step == FlowStepAction.CANCEL),
+    )
+    @inject
+    async def stage2_cancel(
+        cb: CallbackQuery,
+        state: FSMContext,
+        card_fetcher: FromDishka[CardFetcher],
+        bot: FromDishka[Bot],
+        settings: FromDishka[Settings],
+    ) -> None:
+        assert cb.from_user is not None
+        data = await state.get_data()
+        telegram_id = cb.from_user.id
+        entity_id = int(data.get("contact_id", 0))
+        entry_msg_id = int(data.get("entry_msg_id", 0))
+        calendar_msg_id = int(data.get("calendar_msg_id", 0))
+        cli_msg_ids: list[int] = list(data.get("cli_msg_ids", []))
+        await state.set_state(None)
+        delete_ids = [i for i in [calendar_msg_id, *cli_msg_ids] if i]
+        if delete_ids:
+            with contextlib.suppress(*_TG_ERRORS):
+                await bot.delete_messages(telegram_id, delete_ids)
+        if entity_id == 0 or entry_msg_id == 0:
+            return
+        card = await card_fetcher.fetch_card(
+            contact_id=entity_id,
             telegram_id=telegram_id,
         )
         fire_and_forget_card_render(

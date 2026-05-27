@@ -141,9 +141,6 @@ from potential.features.potential_pipeline.handlers.track_c.other_cancel_flow im
 from potential.features.potential_pipeline.handlers.track_c.other_complete import (
     create_other_complete_router,
 )
-from potential.features.potential_pipeline.handlers.track_c.other_end_date_picker import (  # noqa: E501
-    create_other_end_date_picker_router,
-)
 from potential.features.potential_pipeline.handlers.track_c.other_reschedule_picker import (  # noqa: E501
     OtherRescheduleSG,
     create_other_reschedule_router,
@@ -350,7 +347,6 @@ def register_all(
     parent.include_router(create_sub_card_buttons_track_c_router())
     parent.include_router(create_other_complete_router())
     parent.include_router(create_other_reschedule_router())
-    parent.include_router(create_other_end_date_picker_router())
     parent.include_router(create_other_text_flow_router())
     parent.include_router(create_other_cancel_flow_router())
 
