@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import contextlib
 
+import phonenumbers
 import structlog
 from aiogram import Bot, F, Router
 from aiogram.exceptions import TelegramBadRequest, TelegramNotFound
@@ -25,6 +26,7 @@ from call_bot.features.trainee.templates import BatchListTemplates
 from call_bot.repositories.contact_phone_repo import ContactPhoneRepository
 from call_bot.repositories.redis_call_state import RedisCallState
 from call_bot.repositories.redis_session import RedisTraineeSession
+from libs.common.schedule_delete import schedule_delete
 from libs.config import Settings
 from libs.telegram.colored_button import styled_button
 from libs.telegram.edit_message import edit_message
@@ -38,6 +40,24 @@ def _cancel_btn() -> InlineKeyboardButton:
         TraineeAction(action="cancel_add").pack(),
         style="primary",
     )
+
+
+def _validate_phone(raw: str) -> str | None:
+    t = BatchListTemplates
+    if not raw.startswith("+"):
+        return t.phone_no_plus()
+    digits = raw[1:]
+    if not digits.isdigit():
+        return t.phone_not_digits()
+    if len(digits) < 10 or len(digits) > 15:
+        return t.phone_wrong_length()
+    try:
+        parsed = phonenumbers.parse(raw)
+        if not phonenumbers.is_valid_number(parsed):
+            return t.phone_invalid_country()
+    except phonenumbers.NumberParseException:
+        return t.phone_invalid_country()
+    return None
 
 
 def create_add_contact_router() -> Router:
@@ -76,10 +96,7 @@ def create_add_contact_router() -> Router:
         assert msg.from_user is not None
         assert msg.text is not None
         tid = msg.from_user.id
-        phone = msg.text.strip().replace("+", "").replace(" ", "").replace("-", "")
-
-        with contextlib.suppress(TelegramBadRequest, TelegramNotFound):
-            await bot.delete_message(tid, msg.message_id)
+        raw = msg.text.strip()
 
         main_msg_id = await session.get_main_msg_id(tid)
         if main_msg_id is None:
@@ -87,17 +104,16 @@ def create_add_contact_router() -> Router:
             await state.clear()
             return
 
-        if not phone.isdigit() or len(phone) < 7 or len(phone) > 15:
-            await edit_message(
-                bot,
-                chat_id=tid,
-                message_id=main_msg_id,
-                text=BatchListTemplates.phone_prompt(),
-                reply_markup=InlineKeyboardMarkup(
-                    inline_keyboard=[[_cancel_btn()]],
-                ),
-            )
+        error = _validate_phone(raw)
+        if error is not None:
+            reply = await msg.answer(error)
+            schedule_delete(bot, tid, [msg.message_id, reply.message_id])
             return
+
+        phone = raw.lstrip("+").replace(" ", "").replace("-", "")
+
+        with contextlib.suppress(TelegramBadRequest, TelegramNotFound):
+            await bot.delete_message(tid, msg.message_id)
 
         owner = await phone_repo.find_owner_by_phone(phone)
         await state.clear()

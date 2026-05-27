@@ -91,6 +91,25 @@ class BatchListTemplates:
         return _t(ru="✅ Номер свободен", uz="✅ Raqam bo'sh")
 
     @staticmethod
+    def phone_no_plus() -> str:
+        return _t(ru="⚠️ Номер должен начинаться с +", uz="⚠️ Raqam + bilan boshlanishi kerak")
+
+    @staticmethod
+    def phone_not_digits() -> str:
+        return _t(ru="⚠️ После + только цифры", uz="⚠️ + dan keyin faqat raqamlar")
+
+    @staticmethod
+    def phone_wrong_length() -> str:
+        return _t(ru="⚠️ Номер от 10 до 15 цифр", uz="⚠️ Raqam 10 dan 15 gacha raqam")
+
+    @staticmethod
+    def phone_invalid_country() -> str:
+        return _t(
+            ru="⚠️ Номер не существует для этой страны",
+            uz="⚠️ Bu mamlakat uchun raqam mavjud emas",
+        )
+
+    @staticmethod
     def btn_cancel() -> str:
         return _t(ru="◀ Отмена", uz="◀ Bekor qilish")
 
