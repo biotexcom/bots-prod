@@ -1,0 +1,73 @@
+"""Tests for libs.services.claude_streaming — shared streaming utilities."""
+
+from __future__ import annotations
+
+import asyncio
+from typing import AsyncIterator
+from unittest.mock import AsyncMock, MagicMock
+
+from libs.services.claude_process_manager import StreamEvent
+from libs.services.claude_streaming import (
+    drain_pending_streams,
+    fire_and_forget_stream,
+    stream_to_draft,
+)
+
+
+async def _aiter_from(items: list[StreamEvent]) -> AsyncIterator[StreamEvent]:
+    for item in items:
+        yield item
+
+
+class TestFireAndForgetStream:
+    async def test_task_tracked_and_completes(self) -> None:
+        done = asyncio.Event()
+
+        async def quick_coro() -> None:
+            done.set()
+
+        fire_and_forget_stream(quick_coro(), name="test-task")
+        await drain_pending_streams()
+        assert done.is_set()
+
+    async def test_error_logged_not_raised(self) -> None:
+        async def failing_coro() -> None:
+            raise ValueError("boom")
+
+        fire_and_forget_stream(failing_coro(), name="test-fail")
+        await drain_pending_streams()
+
+
+class TestStreamToDraft:
+    async def test_returns_final_text_on_success(self) -> None:
+        end_event = StreamEvent(kind="end", text="Final answer")
+        bot = AsyncMock()
+        pm = MagicMock()
+        pm.send = MagicMock(return_value=_aiter_from([end_event]))
+
+        text, error = await stream_to_draft(bot, 123, pm, "prompt")
+        assert text == "Final answer"
+        assert error is None
+
+    async def test_returns_error_text_on_error(self) -> None:
+        error_event = StreamEvent(kind="error", text="Claude unavailable")
+        bot = AsyncMock()
+        pm = MagicMock()
+        pm.send = MagicMock(return_value=_aiter_from([error_event]))
+
+        text, error = await stream_to_draft(bot, 123, pm, "prompt")
+        assert error == "Claude unavailable"
+
+    async def test_clears_draft_on_completion(self) -> None:
+        end_event = StreamEvent(kind="end", text="Done")
+        bot = AsyncMock()
+        pm = MagicMock()
+        pm.send = MagicMock(return_value=_aiter_from([end_event]))
+
+        await stream_to_draft(bot, 123, pm, "prompt")
+        clear_calls = [
+            c
+            for c in bot.send_message_draft.call_args_list
+            if c.kwargs.get("text") == "​"
+        ]
+        assert len(clear_calls) >= 1
