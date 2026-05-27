@@ -23,29 +23,38 @@ def build_idle_line(row: CandidateRow, today: date) -> tuple[str, str]:
     candidates: list[tuple[date, TrackStateKind, str, str, str]] = []
     ck = row.coke
     pk = row.period
-    ta_closed = (
-        ck.kind in (CokeKind.FINISHED, CokeKind.STOPPED)
-        or pk.kind == PeriodKind.CANCELLED
-    )
-    closed_at = ck.closed_at or pk.closed_at
-    if ta_closed and closed_at is not None:
-        icon_a = "💊" if ck.coke_total_days > 0 else "🌙"
-        ta_positive = ck.kind == CokeKind.FINISHED
-        ta_track_kind = (
-            TrackStateKind.CLOSED_SUCCESS
-            if ta_positive
-            else TrackStateKind.CLOSED_NEGATIVE
-        )
-        reason_src = ck if ck.closed_reason_code else pk
-        candidates.append(
-            (
-                closed_at,
-                ta_track_kind,
-                icon_a,
-                reason_src.closed_reason_ru,
-                reason_src.closed_reason_uz,
-            )
-        )
+    if ck.kind == CokeKind.FINISHED and ck.closed_at is not None:
+        candidates.append((
+            ck.closed_at,
+            TrackStateKind.CLOSED_SUCCESS,
+            "💊",
+            ck.closed_reason_ru or ck.full_ru,
+            ck.closed_reason_uz or ck.full_uz,
+        ))
+    elif ck.kind == CokeKind.STOPPED and ck.closed_at is not None:
+        candidates.append((
+            ck.closed_at,
+            TrackStateKind.CLOSED_NEGATIVE,
+            "💊",
+            ck.closed_reason_ru or ck.full_ru,
+            ck.closed_reason_uz or ck.full_uz,
+        ))
+    if pk.kind == PeriodKind.STARTED and pk.period_date is not None:
+        candidates.append((
+            pk.period_date,
+            TrackStateKind.CLOSED_SUCCESS,
+            "🌙",
+            pk.closed_reason_ru or pk.full_ru,
+            pk.closed_reason_uz or pk.full_uz,
+        ))
+    elif pk.kind == PeriodKind.CANCELLED and pk.closed_at is not None:
+        candidates.append((
+            pk.closed_at,
+            TrackStateKind.CLOSED_NEGATIVE,
+            "🌙",
+            pk.closed_reason_ru or pk.full_ru,
+            pk.closed_reason_uz or pk.full_uz,
+        ))
     if row.track_b.kind in _CLOSED and row.track_b.closed_at is not None:
         if row.track_b.substage in ("doctor_1st_waiting", "doctor_1st"):
             icon_b = "🥼"
