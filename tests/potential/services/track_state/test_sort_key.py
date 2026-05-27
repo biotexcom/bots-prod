@@ -8,7 +8,7 @@ from datetime import date, datetime, timedelta
 from hypothesis import given
 from hypothesis import strategies as st
 
-from potential.models.enums import CardMode, PriorityGroup, TrackStateKind
+from potential.models.enums import CardMode, PriorityGroup, TrackBStageKind, TrackStateKind
 from potential.models.list_page import CandidateRow
 from potential.models.period_enums import CokeKind, PeriodKind
 from potential.models.track_state import (
@@ -126,6 +126,7 @@ def test_treatment_before_coke_in_hierarchy() -> None:
         track_b=AnalysisTrackState(
             kind=TrackStateKind.TREATMENT_ACTIVE,
             treatment_end_date=TODAY + timedelta(days=5),
+            treatment_kind=TrackBStageKind.ACTIVE,
         ),
     )
     coke = _row(
