@@ -251,11 +251,11 @@ async def test_reset_clears_filter(
 # ---- back to list ---------------------------------------------------------
 
 
-async def test_back_to_list_from_active_filter_clears_to_categories(
+async def test_back_to_list_from_active_filter_preserves_filter(
     session: RedisPotentialSession,
     redis: FakeRedis,
 ) -> None:
-    """S48 Fix 2: filter active + no sub → clear filter, show overlay."""
+    """S55: level 1 back with active filter → list with filter preserved."""
     await _set_msg_id(redis, 42, 999)
     await session.save_ui_state(
         42,
@@ -269,32 +269,27 @@ async def test_back_to_list_from_active_filter_clears_to_categories(
         page=1,
         total_pages=0,
         total=0,
-        filter=None,
+        filter=FilterCategory.NEW,
         counts=dict.fromkeys(FilterCategory, 0),
         total_unfiltered=10,
     )
-
-    counts_reader = AsyncMock()
-    counts_reader.compute_counts.return_value = dict.fromkeys(FilterCategory, 0)
 
     await handle_pot_filter_back_to_list(
         _cb(),
         session=session,
         list_fetcher=list_fetcher,
-        counts_reader=counts_reader,
     )
     list_fetcher.fetch_page.assert_awaited_once()
     kwargs = list_fetcher.fetch_page.await_args.kwargs
-    assert kwargs["filter_"] is None
-    assert kwargs["page"] == 1
-    counts_reader.compute_counts.assert_awaited_once_with(42)
+    assert kwargs["filter_"] == FilterCategory.NEW
+    assert kwargs["page"] == 2
 
 
-async def test_back_from_filter_without_sub_returns_to_categories(
+async def test_back_from_filter_without_sub_preserves_filter(
     session: RedisPotentialSession,
     redis: FakeRedis,
 ) -> None:
-    """S48 Fix 2: Назад with filter active but no sub → show 6-category overlay."""
+    """S55: level 1 back with filter active → returns filtered list."""
     await _set_msg_id(redis, 42, 999)
     await session.save_ui_state(
         42,
@@ -303,25 +298,17 @@ async def test_back_from_filter_without_sub_returns_to_categories(
         opened_contact_id=None,
         sub_filter=None,
     )
-    counts_reader = AsyncMock()
-    counts_reader.compute_counts.return_value = {
-        **dict.fromkeys(FilterCategory, 0),
-        FilterCategory.TRACK_B: 3,
-    }
     list_fetcher = _list_fetcher()
 
     await handle_pot_filter_back_to_list(
         _cb(),
         session=session,
         list_fetcher=list_fetcher,
-        counts_reader=counts_reader,
     )
 
-    ui = await session.get_ui_state(42)
-    assert ui["filter"] is None, "filter must be cleared when going back to categories"
-    assert ui["page"] == 1
-    assert ui["search_query"] is None
-    counts_reader.compute_counts.assert_awaited_once_with(42)
+    list_fetcher.fetch_page.assert_awaited_once()
+    kwargs = list_fetcher.fetch_page.await_args.kwargs
+    assert kwargs["filter_"] == FilterCategory.TRACK_B
 
 
 # ---- router smoke ---------------------------------------------------------

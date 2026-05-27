@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import date
+from typing import Any
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
@@ -35,7 +36,7 @@ async def test_cancel_analyses_no_show_includes_cancel_date(
         full_uz="Qabulga kelmadi",
     )
     assert eid == 10
-    payload = service._writer.append.call_args[1]["payload"]
+    payload = service._writer.append.call_args[1]["payload"]  # type: ignore[attr-defined]
     assert payload["cancel_date"] == "2026-06-15"
     assert payload["reason_code"] == "no_show"
 
@@ -49,7 +50,7 @@ async def test_complete_treatment_writes_event(
         completion_date=date(2026, 7, 1),
     )
     assert eid == 10
-    call_kw = service._writer.append.call_args[1]
+    call_kw = service._writer.append.call_args[1]  # type: ignore[attr-defined]
     assert call_kw["event_type"].value == "action_cancelled"
     payload = call_kw["payload"]
     assert payload["reason_code"] == "treatment_completed"
@@ -75,6 +76,8 @@ def _mock_card(
     card.treatment.kind = (
         TrackBStageKind.ACTIVE if treatment_active else TrackBStageKind.EMPTY
     )
+    card.treatment.full_ru = "Лечение full ru"
+    card.treatment.full_uz = "Davolanish full uz"
     card.track_c.kind = (
         TrackStateKind.OTHER_ACTIVE if other_active else TrackStateKind.EMPTY
     )
@@ -92,7 +95,7 @@ def _mock_card(
 async def test_global_stop_no_active_tracks_writes_2_events(
     service: AnalysisService,
 ) -> None:
-    service._bulk.append_many = AsyncMock(return_value=[30, 31])
+    service._bulk.append_many = AsyncMock(return_value=[30, 31])  # type: ignore[method-assign]
     card = _mock_card()
     await service.global_stop_on_doctor_rejection(
         contact_id=100,
@@ -112,7 +115,7 @@ async def test_global_stop_no_active_tracks_writes_2_events(
 async def test_global_stop_all_tracks_active_writes_8_events(
     service: AnalysisService,
 ) -> None:
-    service._bulk.append_many = AsyncMock(return_value=list(range(30, 38)))
+    service._bulk.append_many = AsyncMock(return_value=list(range(30, 38)))  # type: ignore[method-assign]
     card = _mock_card(
         period_waiting=True,
         coke_active=True,
@@ -137,7 +140,7 @@ async def test_global_stop_all_tracks_active_writes_8_events(
 async def test_global_stop_preserves_expandable_text(
     service: AnalysisService,
 ) -> None:
-    service._bulk.append_many = AsyncMock(return_value=[30, 31, 32])
+    service._bulk.append_many = AsyncMock(return_value=[30, 31, 32])  # type: ignore[method-assign]
     card = _mock_card(period_waiting=True)
     await service.global_stop_on_doctor_rejection(
         contact_id=100,
@@ -155,9 +158,10 @@ async def test_global_stop_preserves_expandable_text(
 
 
 async def _call_global_stop(
-    service: AnalysisService, card: MagicMock,
-) -> list[dict[str, object]]:
-    service._bulk.append_many = AsyncMock(return_value=list(range(30, 40)))
+    service: AnalysisService,
+    card: MagicMock,
+) -> list[dict[str, Any]]:
+    service._bulk.append_many = AsyncMock(return_value=list(range(30, 40)))  # type: ignore[method-assign]
     await service.global_stop_on_doctor_rejection(
         contact_id=100,
         telegram_id=1,
@@ -167,7 +171,7 @@ async def _call_global_stop(
         doctor_event_id=5,
         card=card,
     )
-    return service._bulk.append_many.call_args[0][0]
+    return service._bulk.append_many.call_args[0][0]  # type: ignore[no-any-return]
 
 
 async def test_global_stop_period_event(
@@ -196,13 +200,15 @@ async def test_global_stop_treatment_event(
     service: AnalysisService,
 ) -> None:
     events = await _call_global_stop(
-        service, _mock_card(treatment_active=True),
+        service,
+        _mock_card(treatment_active=True),
     )
     ev = events[2]
     assert ev["event_type"] == "action_cancelled"
-    assert ev["payload"]["reason_code"] == "treatment_completed"
-    assert ev["payload"]["completion_date"] == "2026-06-10"
-    assert "full_ru" not in ev["payload"]
+    assert ev["payload"]["reason_code"] == "not_treated"
+    assert ev["payload"]["cancel_date"] == "2026-06-10"
+    assert ev["payload"]["full_ru"] == "Лечение full ru"
+    assert ev["payload"]["full_uz"] == "Davolanish full uz"
 
 
 async def test_global_stop_other_event(
@@ -219,7 +225,8 @@ async def test_global_stop_dif_event(
     service: AnalysisService,
 ) -> None:
     events = await _call_global_stop(
-        service, _mock_card(dif_rescheduled=True),
+        service,
+        _mock_card(dif_rescheduled=True),
     )
     ev = events[2]
     assert ev["event_type"] == "dif_skipped"
@@ -231,7 +238,8 @@ async def test_global_stop_flight_event(
     service: AnalysisService,
 ) -> None:
     events = await _call_global_stop(
-        service, _mock_card(flight_rescheduled=True),
+        service,
+        _mock_card(flight_rescheduled=True),
     )
     ev = events[2]
     assert ev["event_type"] == "not_flown"

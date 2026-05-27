@@ -5,9 +5,11 @@ from __future__ import annotations
 import html as _html
 from typing import Final
 
+from potential.features.potential_pipeline.render.track_a_line import _COKE_TOTAL
 from potential.features.potential_pipeline.render.weekday import format_day_month_short
 from potential.models.candidate_event import CandidateEvent
 from potential.models.enums import EventType
+from potential.models.track_state import CokeState
 
 _STATUS_RED: Final[str] = "🔴"
 _STATUS_CROSS: Final[str] = "❌"
@@ -26,15 +28,20 @@ _EVENT_TYPE_ICON: Final[dict[str, str]] = {
 }
 
 
-def render_neg_event_line(ev: CandidateEvent, *, lang: str = "ru") -> str:
+def render_neg_event_line(
+    ev: CandidateEvent,
+    *,
+    lang: str = "ru",
+    coke: CokeState | None = None,
+) -> str:
     status = _resolve_status(ev)
     icon = _resolve_icon(ev)
     date_str = format_day_month_short(ev.created_at.date())
-    detail = _resolve_detail(ev)
 
     header = f"{status} {icon} {date_str}"
-    if detail:
-        header = f"{header} {detail}"
+    if coke is not None and ev.payload.get("reason_code") == "stopped_coke":
+        total = _COKE_TOTAL * (1 + coke.extension_count)
+        header = f"{header} {coke.coke_total_days}/{total}"
 
     full_text = _resolve_full_text(ev, lang=lang)
     if full_text:
@@ -60,16 +67,6 @@ def _resolve_icon(ev: CandidateEvent) -> str:
         return "🧪"
     reason_code = ev.payload.get("reason_code", "")
     return _ICON_MAP.get(reason_code, "❓")
-
-
-def _resolve_detail(ev: CandidateEvent) -> str:
-    p = ev.payload
-    if p.get("reason_code") == "stopped_coke":
-        day = p.get("coke_day")
-        total = p.get("coke_total_days")
-        if day is not None and total is not None:
-            return f"{day}/{total}"
-    return ""
 
 
 def _resolve_full_text(ev: CandidateEvent, *, lang: str) -> str:

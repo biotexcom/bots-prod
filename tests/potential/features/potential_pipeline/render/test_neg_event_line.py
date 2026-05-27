@@ -9,6 +9,8 @@ from potential.features.potential_pipeline.render.neg_event_line import (
 )
 from potential.models.candidate_event import CandidateEvent
 from potential.models.enums import EventType
+from potential.models.period_enums import CokeKind
+from potential.models.track_state import CokeState
 
 
 def _ev(
@@ -35,16 +37,24 @@ class TestRenderNegEventLine:
                 "reason_code": "stopped_coke",
                 "full_ru": "таблетки горькие",
                 "full_uz": "tabletkalar achchiq",
-                "coke_day": 7,
-                "coke_total_days": 21,
             },
         )
-        line = render_neg_event_line(ev, lang="ru")
+        coke = CokeState(kind=CokeKind.STOPPED, coke_total_days=7, extension_count=0)
+        line = render_neg_event_line(ev, lang="ru", coke=coke)
         assert "❌" in line
         assert "💊" in line
         assert "14 мая" in line
         assert "7/21" in line
         assert "<blockquote expandable>таблетки горькие</blockquote>" in line
+
+    def test_stopped_coke_with_extension(self) -> None:
+        ev = _ev(
+            event_type=EventType.ACTION_CANCELLED,
+            payload={"reason_code": "stopped_coke"},
+        )
+        coke = CokeState(kind=CokeKind.STOPPED, coke_total_days=7, extension_count=1)
+        line = render_neg_event_line(ev, coke=coke)
+        assert "7/42" in line
 
     def test_period_cancelled(self) -> None:
         ev = _ev(
@@ -150,11 +160,10 @@ class TestRenderNegEventLine:
                 "reason_code": "stopped_coke",
                 "full_ru": "бросила",
                 "full_uz": "tashladi",
-                "coke_day": 7,
-                "coke_total_days": 21,
             },
         )
-        line = render_neg_event_line(ev, lang="uz")
+        coke = CokeState(kind=CokeKind.STOPPED, coke_total_days=7, extension_count=0)
+        line = render_neg_event_line(ev, lang="uz", coke=coke)
         assert "<blockquote expandable>tashladi</blockquote>" in line
 
     def test_no_short_text_no_quotes(self) -> None:

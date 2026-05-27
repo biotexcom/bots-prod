@@ -65,6 +65,20 @@ async def test_surrogate_donor_full_path_ok(
         previous_event_id=submit_id,
     )
 
+    events_mid = await repo.get_for_contact(contact.id)
+    state_mid = compute_track_b(
+        events_mid,
+        now=date(2026, 5, 17),
+        program_type="surrogate_donor",
+    )
+    assert state_mid.kind is TrackStateKind.CLOSED_SUCCESS
+
+    await service.save_doctor_2nd_appointment(
+        contact_id=contact.id,
+        telegram_id=99,
+        scheduled_date=date(2026, 5, 20),
+    )
+
     events = await repo.get_for_contact(contact.id)
     state = compute_track_b(
         events,
@@ -209,6 +223,20 @@ async def test_treatment_then_donor_verdict_full_path(
         contact_id=contact.id,
         telegram_id=99,
         previous_event_id=submit2_id,
+    )
+
+    events_mid2 = await repo.get_for_contact(contact.id)
+    state_mid2 = compute_track_b(
+        events_mid2,
+        now=date(2026, 5, 12),
+        program_type="surrogate_donor",
+    )
+    assert state_mid2.kind is TrackStateKind.CLOSED_SUCCESS
+
+    await service.save_doctor_2nd_appointment(
+        contact_id=contact.id,
+        telegram_id=99,
+        scheduled_date=date(2026, 5, 18),
     )
 
     events = await repo.get_for_contact(contact.id)

@@ -239,6 +239,16 @@ class TestBuildCokeLines:
         lines = build_coke_lines(coke, TODAY)
         assert "21/21" in lines[0].text
 
+    def test_finished_end_before_start_clamps_to_zero(self) -> None:
+        """S55: max(0, ...) prevents negative counter when end < start."""
+        coke = CokeState(
+            kind=CokeKind.FINISHED,
+            coke_start=date(2026, 5, 10),
+            closed_at=date(2026, 5, 8),
+        )
+        lines = build_coke_lines(coke, TODAY)
+        assert "0/21" in lines[0].text
+
     def test_finished_with_accordion(self) -> None:
         coke = CokeState(
             kind=CokeKind.FINISHED,
@@ -277,14 +287,15 @@ class TestBuildCokeLines:
         lines = build_coke_lines(coke, TODAY)
         assert "27/42" in lines[0].text
 
-    def test_stopped_zero_total_days_no_counter(self) -> None:
+    def test_stopped_zero_total_days_shows_counter(self) -> None:
+        """S55: counter always shown for STOPPED coke, even when coke_total_days=0."""
         coke = CokeState(
             kind=CokeKind.STOPPED,
             closed_at=date(2026, 5, 5),
             coke_total_days=0,
         )
         lines = build_coke_lines(coke, TODAY)
-        assert lines[0].text == "❌ 💊 5 мая"
+        assert lines[0].text == "❌ 💊 5 мая 0/21"
 
     def test_stopped_with_accordion(self) -> None:
         coke = CokeState(

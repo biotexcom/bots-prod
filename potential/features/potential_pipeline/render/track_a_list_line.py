@@ -1,4 +1,4 @@
-"""Track A list-mode line with relative suffix + coke N/21."""
+"""Track A list-mode line with relative suffix + coke counter."""
 
 from __future__ import annotations
 
@@ -20,12 +20,13 @@ def build_track_a_list_line(
     period: PeriodState, coke: CokeState, today: date
 ) -> TrackLine | None:
     if coke.kind == CokeKind.ACTIVE and coke.coke_start is not None:
-        end_day = coke.coke_start + timedelta(days=20)
+        total = _COKE_TOTAL * (1 + coke.extension_count)
+        end_day = coke.coke_start + timedelta(days=total - 1)
         date_str = format_day_month_short(end_day, today=today)
-        display_day = min(coke.coke_day, _COKE_TOTAL)
-        counter = f"{display_day}/{_COKE_TOTAL}"
-        if coke.coke_day > _COKE_TOTAL:
-            overdue = coke.coke_day - _COKE_TOTAL
+        display_day = min(coke.coke_day, total)
+        counter = f"{display_day}/{total}"
+        if coke.coke_day > total:
+            overdue = coke.coke_day - total
             overdue_suffix = format_relative_suffix(-overdue)
             text = f"💊 {date_str} {counter} {overdue_suffix}"
         else:

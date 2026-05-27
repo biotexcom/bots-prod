@@ -396,13 +396,8 @@ def test_compute_track_b_carries_full_text_from_verdict_rejected() -> None:
     assert state.full_uz == "Tuxumdon polikistozi va BMI 36."
 
 
-def test_compute_track_b_full_ru_accumulates_on_treatment_extended() -> None:
-    """S13: state.full_ru holds LATEST event's short_ru (replace, not concat).
-
-    Mutation guard — `treatment_short_ru = added_short_ru` (line 221 in
-    analysis.py) ensures the «»-token shows the most recent extension's
-    summary. A mutator that changes this to concat would fail this test.
-    """
+def test_compute_track_b_full_ru_overwrites_on_treatment_extended() -> None:
+    """S55: action_extended overwrites full_ru/uz — latest extension wins."""
     t = _ev(
         80,
         EventType.ACTION_SCHEDULED,
@@ -427,14 +422,12 @@ def test_compute_track_b_full_ru_accumulates_on_treatment_extended() -> None:
     )
     state = compute_track_b([t, e1], now=date(2026, 5, 10))
     assert state.kind is TrackStateKind.TREATMENT_ACTIVE
-    # full_* is concatenated across extensions.
-
-    assert "База" in state.full_ru
-    assert "+ Добавили витамин" in state.full_ru
+    assert state.full_ru == "Добавили витамин"
+    assert "База" not in state.full_ru
 
 
-def test_compute_track_b_appends_full_text_on_treatment_extended() -> None:
-    """S13: action_extended concatenates full_ru/uz via "\\n+ " separator."""
+def test_compute_track_b_overwrites_full_text_on_treatment_extended() -> None:
+    """S55: action_extended overwrites full_ru/uz — no concatenation."""
     t = _ev(
         70,
         EventType.ACTION_SCHEDULED,
@@ -459,10 +452,9 @@ def test_compute_track_b_appends_full_text_on_treatment_extended() -> None:
     )
     state = compute_track_b([t, e1], now=date(2026, 5, 10))
     assert state.kind is TrackStateKind.TREATMENT_ACTIVE
-    assert "Базовый курс" in state.full_ru
-    assert "+ Врач добавил витамин Д" in state.full_ru
-    assert "Asosiy 10 kunlik kurs" in state.full_uz
-    assert "+ Shifokor yana bir haftaga vitamin D" in state.full_uz
+    assert state.full_ru == "Врач добавил витамин Д ещё на неделю."
+    assert state.full_uz == "Shifokor yana bir haftaga vitamin D qo'shdi."
+    assert "Базовый курс" not in state.full_ru
 
 
 def test_treatment_cancel_not_treated_closes_negative() -> None:
@@ -1046,9 +1038,15 @@ def test_waiting_donor_verdict_carries_appointment_date() -> None:
             {"previous_event_id": 2, "verdict": "ok"},
             datetime(2026, 4, 28, tzinfo=UTC),
         ),
+        _ev(
+            4,
+            EventType.ACTION_SCHEDULED,
+            {"kind": "doctor_2nd", "scheduled_date": "2026-05-10"},
+            datetime(2026, 4, 29, tzinfo=UTC),
+        ),
     ]
     state = compute_track_b(
-        events, now=date(2026, 4, 28), program_type="surrogate_donor"
+        events, now=date(2026, 4, 30), program_type="surrogate_donor"
     )
     assert state.kind == TrackStateKind.WAITING_DONOR_VERDICT
     assert state.appointment_date == appt

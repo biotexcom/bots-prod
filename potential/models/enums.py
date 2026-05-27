@@ -93,7 +93,8 @@ class PotFilterAction(StrEnum):
 
     OPEN = "open"  # [🎯 Фильтр] on list footer — opens the menu
     RESET = "reset"  # [🗑 Сбросить] inside menu — clears active filter
-    BACK_TO_LIST = "back_to_list"  # [◀ Назад] inside menu — re-renders list
+    BACK_TO_LIST = "back_to_list"  # [◀ Назад] level 1 — back to list
+    BACK_FROM_SUB = "back_sub"  # [◀ Назад] level 2 — back to level 1 categories
 
 
 class PotSearchAction(StrEnum):

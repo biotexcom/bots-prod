@@ -81,7 +81,7 @@ def test_fold_ignores_donor_event_without_matching_analysis_ok() -> None:
         now=date(2026, 5, 22),
         program_type="surrogate_donor",
     )
-    assert state.kind is TrackStateKind.WAITING_DONOR_VERDICT
+    assert state.kind is TrackStateKind.CLOSED_SUCCESS
 
 
 def test_service_signature_requires_previous_event_id() -> None:

@@ -123,7 +123,7 @@ def compute_track_b(
     treatment_end_date: date | None = None
     treatment_description_ru = ""
     treatment_description_uz = ""
-    # S13: bilingual full-text body, accumulates "\n+ ..." across extensions.
+    # S13: bilingual full-text body, overwritten by latest extension.
     treatment_full_ru = ""
     treatment_full_uz = ""
     treatment_extension_count = 0
@@ -186,6 +186,20 @@ def compute_track_b(
                             doctor_1st_date=_doctor_1st_date,
                             prev_close_reason=state.prev_close_reason,
                         )
+                elif kind == "doctor_2nd":
+                    raw_d2 = p.get("scheduled_date")
+                    _doctor_2nd_kind = TrackBStageKind.ACTIVE
+                    state = AnalysisTrackState(
+                        kind=TrackStateKind.WAITING_DONOR_VERDICT,
+                        substage="donor_2nd_waiting",
+                        appointment_date=analysis_appointment_date or appointment_date,
+                        donor_verdict_at=parse_iso_date(str(raw_d2))
+                        if raw_d2
+                        else None,
+                        verdict="ok",
+                        submitted_at=analysis_submitted_at,
+                        analysis_result_event_id=analysis_result_ok_event_id,
+                    )
             elif kind == "treatment":
                 treatment_event_id = ev.id
                 treatment_chain_ids = {ev.id}
@@ -250,25 +264,11 @@ def compute_track_b(
                 added_full_ru = str(p.get("full_ru", "") or p.get("short_ru", ""))
                 added_full_uz = str(p.get("full_uz", "") or p.get("short_uz", ""))
                 if added_full_ru:
-                    treatment_description_ru = (
-                        f"{treatment_description_ru}\n+ {added_full_ru}"
-                    )
+                    treatment_description_ru = added_full_ru
+                    treatment_full_ru = added_full_ru
                 if added_full_uz:
-                    treatment_description_uz = (
-                        f"{treatment_description_uz}\n+ {added_full_uz}"
-                    )
-                if added_full_ru:
-                    treatment_full_ru = (
-                        f"{treatment_full_ru}\n+ {added_full_ru}"
-                        if treatment_full_ru
-                        else added_full_ru
-                    )
-                if added_full_uz:
-                    treatment_full_uz = (
-                        f"{treatment_full_uz}\n+ {added_full_uz}"
-                        if treatment_full_uz
-                        else added_full_uz
-                    )
+                    treatment_description_uz = added_full_uz
+                    treatment_full_uz = added_full_uz
                 state = AnalysisTrackState(
                     kind=TrackStateKind.TREATMENT_ACTIVE,
                     substage=None,
@@ -324,19 +324,18 @@ def compute_track_b(
             if verdict == "ok":
                 _doctor_1st_kind = TrackBStageKind.CLOSED_SUCCESS
                 if program_type == "surrogate_donor":
-                    _doctor_2nd_kind = TrackBStageKind.ACTIVE
                     analysis_result_ok_event_id = ev.id
                     analysis_result_ok_date = closed_at
                     analysis_submitted_at = state.submitted_at
                     analysis_appointment_date = appointment_date
                     state = AnalysisTrackState(
-                        kind=TrackStateKind.WAITING_DONOR_VERDICT,
-                        substage="donor_2nd_waiting",
+                        kind=TrackStateKind.CLOSED_SUCCESS,
+                        substage="doctor_1st",
                         appointment_date=appointment_date,
-                        donor_verdict_at=closed_at,
+                        closed_at=closed_at,
                         verdict="ok",
                         submitted_at=state.submitted_at,
-                        analysis_result_event_id=analysis_result_ok_event_id,
+                        analysis_result_event_id=ev.id,
                     )
                 else:
                     state = AnalysisTrackState(

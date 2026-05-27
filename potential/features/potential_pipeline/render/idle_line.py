@@ -162,7 +162,7 @@ def build_idle_line(row: CandidateRow, today: date) -> tuple[str, str]:
         status_icon = "❌"
     day_month = format_day_month_short(winner.close_date, today=today)
     line = f"💤 {status_icon} {winner.domain_icon} {day_month}"
-    if winner.domain_icon == "💊" and row.coke.coke_total_days > 0:
+    if winner.domain_icon == "💊":
         _coke_total = _COKE_TOTAL * (1 + row.coke.extension_count)
         line = f"{line} {row.coke.coke_total_days}/{_coke_total}"
     full_text = format_full_text_block(full_ru=winner.full_ru, full_uz=winner.full_uz)

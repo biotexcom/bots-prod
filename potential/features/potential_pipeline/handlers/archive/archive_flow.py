@@ -246,7 +246,9 @@ async def enter_archive_flow(
 
     neg_event = find_last_negative_event(card.events)
     neg_line = (
-        render_neg_event_line(neg_event, lang=_lang_var.get()) if neg_event else ""
+        render_neg_event_line(neg_event, lang=_lang_var.get(), coke=card.coke)
+        if neg_event
+        else ""
     )
     parts = [header]
     if neg_line:
@@ -398,7 +400,9 @@ async def _show_confirmation(
     if reason_code == "negative_event":
         neg_event = find_last_negative_event(card.events)
         if neg_event:
-            parts.append(render_neg_event_line(neg_event, lang=display_lang))
+            parts.append(
+                render_neg_event_line(neg_event, lang=display_lang, coke=card.coke)
+            )
         else:
             logger.warning(
                 "neg_event_missing_at_confirmation",
@@ -463,7 +467,9 @@ async def _rerender_preconfirm(
 
     neg_event = find_last_negative_event(card.events)
     neg_line = (
-        render_neg_event_line(neg_event, lang=_lang_var.get()) if neg_event else ""
+        render_neg_event_line(neg_event, lang=_lang_var.get(), coke=card.coke)
+        if neg_event
+        else ""
     )
     parts = [header]
     if neg_line:
@@ -564,7 +570,10 @@ def create_archive_flow_router() -> Router:
         bot: FromDishka[Bot],
     ) -> None:
         await start_cli_normalization(
-            msg, state, bot, process_manager,
+            msg,
+            state,
+            bot,
+            process_manager,
             event_context="причина архивации",
         )
 

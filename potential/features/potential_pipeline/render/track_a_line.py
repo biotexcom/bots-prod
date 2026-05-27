@@ -30,7 +30,10 @@ def _period_success_line(
 
 
 def build_coke_track_line(
-    coke: CokeState, today: date, *, prev_close: str | None = None,
+    coke: CokeState,
+    today: date,
+    *,
+    prev_close: str | None = None,
 ) -> TrackLine | None:
     if coke.coke_start is None:
         return None
@@ -67,7 +70,9 @@ def build_coke_lines(coke: CokeState, today: date) -> list[TrackLine]:
             return []
         total = _COKE_TOTAL * (1 + coke.extension_count)
         actual_days = (
-            (coke.closed_at - coke.coke_start).days + 1 if coke.coke_start else total
+            max(0, (coke.closed_at - coke.coke_start).days + 1)
+            if coke.coke_start
+            else total
         )
         counter = f"{min(actual_days, total)}/{total}"
         date_str = format_day_month_short(coke.closed_at, today=today)
@@ -84,9 +89,7 @@ def build_coke_lines(coke: CokeState, today: date) -> list[TrackLine]:
         if coke.closed_at is None:
             return []
         total = _COKE_TOTAL * (1 + coke.extension_count)
-        counter_str = (
-            f" {coke.coke_total_days}/{total}" if coke.coke_total_days > 0 else ""
-        )
+        counter_str = f" {coke.coke_total_days}/{total}"
         day_str = format_day_month_short(coke.closed_at, today=today)
         return [
             TrackLine(

@@ -31,7 +31,7 @@ def _ev(
     )
 
 
-def test_analyses_and_treatment_active_simultaneously():
+def test_analyses_and_treatment_active_simultaneously() -> None:
     """S32: stages are independent — 🧪 active + 🤒 active at the same time."""
     events = [
         _ev(
@@ -58,7 +58,7 @@ def test_analyses_and_treatment_active_simultaneously():
     assert state.treatment_kind == TrackBStageKind.ACTIVE
 
 
-def test_analyses_closed_success_after_submit():
+def test_analyses_closed_success_after_submit() -> None:
     events = [
         _ev(
             1,
@@ -81,7 +81,7 @@ def test_analyses_closed_success_after_submit():
     assert state.analyses_kind == TrackBStageKind.CLOSED_SUCCESS
 
 
-def test_doctor_1st_active_after_submit():
+def test_doctor_1st_active_after_submit() -> None:
     events = [
         _ev(
             1,
@@ -105,7 +105,7 @@ def test_doctor_1st_active_after_submit():
     assert state.doctor_1st_kind == TrackBStageKind.ACTIVE
 
 
-def test_doctor_1st_closed_ok():
+def test_doctor_1st_closed_ok() -> None:
     events = [
         _ev(
             1,
@@ -137,7 +137,7 @@ def test_doctor_1st_closed_ok():
     assert state.doctor_1st_kind == TrackBStageKind.CLOSED_SUCCESS
 
 
-def test_doctor_1st_rejected():
+def test_doctor_1st_rejected() -> None:
     events = [
         _ev(
             1,
@@ -171,7 +171,7 @@ def test_doctor_1st_rejected():
     assert state.doctor_1st_kind == TrackBStageKind.CLOSED_NEGATIVE
 
 
-def test_treatment_activated_by_verdict_treatment_needed():
+def test_treatment_activated_by_verdict_treatment_needed() -> None:
     events = [
         _ev(
             1,
@@ -214,7 +214,7 @@ def test_treatment_activated_by_verdict_treatment_needed():
     assert state.treatment_kind == TrackBStageKind.ACTIVE
 
 
-def test_treatment_closed_not_treated():
+def test_treatment_closed_not_treated() -> None:
     events = [
         _ev(
             1,
@@ -241,7 +241,8 @@ def test_treatment_closed_not_treated():
     assert state.treatment_kind == TrackBStageKind.CLOSED_NEGATIVE
 
 
-def test_donor_2nd_active_after_ok_verdict_surrogate_donor():
+def test_donor_2nd_active_after_ok_verdict_surrogate_donor() -> None:
+    """S55: doctor_2nd_kind is ACTIVE only when doctor_2nd is explicitly scheduled."""
     events = [
         _ev(
             1,
@@ -268,15 +269,24 @@ def test_donor_2nd_active_after_ok_verdict_surrogate_donor():
             },
             when=datetime(2026, 5, 15, 10, tzinfo=UTC),
         ),
+        _ev(
+            4,
+            EventType.ACTION_SCHEDULED,
+            {
+                "kind": "doctor_2nd",
+                "scheduled_date": "2026-05-25",
+            },
+            when=datetime(2026, 5, 16, 10, tzinfo=UTC),
+        ),
     ]
     state = compute_track_b(
-        events, now=date(2026, 5, 15), program_type="surrogate_donor"
+        events, now=date(2026, 5, 17), program_type="surrogate_donor"
     )
     assert state.doctor_1st_kind == TrackBStageKind.CLOSED_SUCCESS
     assert state.doctor_2nd_kind == TrackBStageKind.ACTIVE
 
 
-def test_donor_2nd_closed_ok():
+def test_donor_2nd_closed_ok() -> None:
     events = [
         _ev(
             1,
@@ -319,7 +329,7 @@ def test_donor_2nd_closed_ok():
     assert state.doctor_2nd_kind == TrackBStageKind.CLOSED_SUCCESS
 
 
-def test_donor_2nd_closed_rejected():
+def test_donor_2nd_closed_rejected() -> None:
     events = [
         _ev(
             1,
@@ -364,7 +374,7 @@ def test_donor_2nd_closed_rejected():
     assert state.doctor_2nd_kind == TrackBStageKind.CLOSED_NEGATIVE
 
 
-def test_analyses_reentry_after_closed():
+def test_analyses_reentry_after_closed() -> None:
     """CLOSED → new ACTION_SCHEDULED(kind=analysis) → ACTIVE again (re-entry)."""
     events = [
         _ev(
@@ -398,7 +408,7 @@ def test_analyses_reentry_after_closed():
     assert state.is_retake is True
 
 
-def test_analyses_no_show_closes_negative():
+def test_analyses_no_show_closes_negative() -> None:
     events = [
         _ev(
             1,
@@ -423,7 +433,7 @@ def test_analyses_no_show_closes_negative():
     assert state.analyses_kind == TrackBStageKind.CLOSED_NEGATIVE
 
 
-def test_new_analysis_does_not_reset_treatment():
+def test_new_analysis_does_not_reset_treatment() -> None:
     """Bug 2: new analysis cycle must NOT clear active treatment."""
     events = [
         _ev(
@@ -450,7 +460,7 @@ def test_new_analysis_does_not_reset_treatment():
     assert state.analyses_kind == TrackBStageKind.ACTIVE
 
 
-def test_empty_events_all_stages_empty():
+def test_empty_events_all_stages_empty() -> None:
     state = compute_track_b([], now=date(2026, 5, 15))
     assert state.analyses_kind == TrackBStageKind.EMPTY
     assert state.doctor_1st_kind == TrackBStageKind.EMPTY

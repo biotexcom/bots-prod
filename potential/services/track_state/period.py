@@ -201,7 +201,7 @@ def compute_track_a(
                     if raw_end
                     else ev.created_at.date()
                 )
-                total_days = (closed_at - coke_start).days + 1
+                total_days = max(0, (closed_at - coke_start).days + 1)
                 state = PeriodTrackState(
                     period_kind=PeriodKind.STARTED,
                     coke_kind=CokeKind.FINISHED,
@@ -235,7 +235,7 @@ def compute_track_a(
                     if raw_stop
                     else ev.created_at.date()
                 )
-                total_days = (closed_at - coke_start).days + 1
+                total_days = max(0, (closed_at - coke_start).days + 1)
                 coke_full_ru = payload_full_ru
                 coke_full_uz = payload_full_uz
                 state = PeriodTrackState(
@@ -474,7 +474,7 @@ def compute_coke(
                     if raw_end
                     else ev.created_at.date()
                 )
-                total_days = (closed_at - coke_start).days + 1
+                total_days = max(0, (closed_at - coke_start).days + 1)
                 state = CokeState(
                     kind=CokeKind.FINISHED,
                     coke_start=coke_start,
@@ -500,7 +500,7 @@ def compute_coke(
                     if raw_stop
                     else ev.created_at.date()
                 )
-                total_days = (closed_at - coke_start).days + 1
+                total_days = max(0, (closed_at - coke_start).days + 1)
                 full_ru = str(p.get("full_ru", ""))
                 full_uz = str(p.get("full_uz", ""))
                 state = CokeState(

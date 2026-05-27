@@ -628,8 +628,10 @@ class AnalysisService:
                 _evt(
                     EventType.ACTION_CANCELLED.value,
                     {
-                        "reason_code": ReasonCode.TREATMENT_COMPLETED.value,
-                        "completion_date": rd,
+                        "reason_code": ReasonCode.NOT_TREATED.value,
+                        "cancel_date": rd,
+                        "full_ru": card.treatment.full_ru,
+                        "full_uz": card.treatment.full_uz,
                     },
                 )
             )

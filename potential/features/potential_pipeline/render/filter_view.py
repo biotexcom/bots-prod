@@ -115,12 +115,16 @@ def build_filter_keyboard(
                 )
             rows.append(row)
 
+    is_sub_level = subs is not None and sub_counts is not None
+    back_action = (
+        PotFilterAction.BACK_FROM_SUB if is_sub_level else PotFilterAction.BACK_TO_LIST
+    )
     reset_style: ButtonStyle = "danger" if active is None else "primary"
     rows.append(
         [
             styled_button(
                 text=FilterMenuTemplates.btn_back(),
-                callback_data=PotFilterMeta(action=PotFilterAction.BACK_TO_LIST).pack(),
+                callback_data=PotFilterMeta(action=back_action).pack(),
                 style="primary",
             ),
             styled_button(

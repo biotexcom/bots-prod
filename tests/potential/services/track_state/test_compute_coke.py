@@ -251,3 +251,41 @@ class TestComputeCoke:
         assert result.full_ru == "Полное объяснение"
         assert result.full_uz == "To'liq tushuntirish"
         assert result.closed_reason_ru == "Полное объяснение"
+
+    def test_coke_finished_end_before_start_clamps_to_zero(self) -> None:
+        """S55: max(0, ...) prevents negative total_days when end < start."""
+        events = [
+            _ev(
+                1,
+                EventType.ACTION_SCHEDULED,
+                {"kind": "coke_course", "start_date": "2026-05-10"},
+            ),
+            _ev(
+                2,
+                EventType.ACTION_COMPLETED,
+                {"reason_code": "coke_course_finished", "end_date": "2026-05-08"},
+                days_offset=1,
+            ),
+        ]
+        result = compute_coke(events, now=date(2026, 5, 17))
+        assert result.kind == CokeKind.FINISHED
+        assert result.coke_total_days == 0
+
+    def test_coke_stopped_end_before_start_clamps_to_zero(self) -> None:
+        """S55: max(0, ...) prevents negative total_days when stop < start."""
+        events = [
+            _ev(
+                1,
+                EventType.ACTION_SCHEDULED,
+                {"kind": "coke_course", "start_date": "2026-05-10"},
+            ),
+            _ev(
+                2,
+                EventType.ACTION_CANCELLED,
+                {"reason_code": "stopped_coke", "stop_date": "2026-05-08"},
+                days_offset=1,
+            ),
+        ]
+        result = compute_coke(events, now=date(2026, 5, 17))
+        assert result.kind == CokeKind.STOPPED
+        assert result.coke_total_days == 0

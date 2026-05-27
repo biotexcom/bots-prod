@@ -1,7 +1,7 @@
-"""compute_track_b donor-verdict branches (Phase S15a).
+"""compute_track_b donor-verdict branches (Phase S15a/S55).
 
-Tests the fold for the WAITING_DONOR_VERDICT state (1st doctor approved,
-waiting for 2nd) and donor-rejection 2-state (1st ok + 2nd rejected).
+Tests the surrogate-donor fold: 1st ok → CLOSED_SUCCESS,
+doctor_2nd scheduling → WAITING_DONOR_VERDICT, and donor verdict resolution.
 """
 
 from __future__ import annotations
@@ -96,11 +96,34 @@ def _donor_result(
     )
 
 
-# ── 1. WAITING_DONOR_VERDICT: 1st ok, no donor event yet ────────────────
+# ── 1. Surrogate donor: 1st ok → CLOSED_SUCCESS, then doctor_2nd → WAITING ──
 
 
-def test_first_ok_surrogate_donor_becomes_waiting_donor_verdict() -> None:
+def _doctor_2nd(eid: int = 20, scheduled_date: str = "2026-05-20") -> CandidateEvent:
+    return _ev(
+        eid,
+        EventType.ACTION_SCHEDULED,
+        {"kind": "doctor_2nd", "scheduled_date": scheduled_date},
+        datetime(2026, 5, 16, 10, tzinfo=UTC),
+    )
+
+
+def test_first_ok_surrogate_donor_no_doctor_2nd_is_closed_success() -> None:
+    """S55: analysis_result ok WITHOUT doctor_2nd → CLOSED_SUCCESS, not WAITING."""
     events = [_appointment(), _submitted(), _verdict_ok()]
+    state = compute_track_b(
+        events,
+        now=date(2026, 5, 17),
+        program_type="surrogate_donor",
+    )
+    assert state.kind is TrackStateKind.CLOSED_SUCCESS
+    assert state.substage == "doctor_1st"
+    assert state.verdict == "ok"
+
+
+def test_first_ok_surrogate_donor_with_doctor_2nd_becomes_waiting() -> None:
+    """S55: analysis_result ok WITH doctor_2nd → WAITING_DONOR_VERDICT."""
+    events = [_appointment(), _submitted(), _verdict_ok(), _doctor_2nd()]
     state = compute_track_b(
         events,
         now=date(2026, 5, 17),
@@ -108,7 +131,6 @@ def test_first_ok_surrogate_donor_becomes_waiting_donor_verdict() -> None:
     )
     assert state.kind is TrackStateKind.WAITING_DONOR_VERDICT
     assert state.substage == "donor_2nd_waiting"
-    assert state.donor_verdict_at == date(2026, 5, 15)
     assert state.verdict == "ok"
 
 
@@ -241,6 +263,7 @@ def test_donor_event_wrong_chain_ignored() -> None:
         _appointment(),
         _submitted(),
         _verdict_ok(eid=3),
+        _doctor_2nd(),
         _donor_result(eid=4, prev_analysis_result_id=999),
     ]
     state = compute_track_b(
@@ -289,20 +312,26 @@ def test_donor_verdict_rejected_closed_at() -> None:
 # ── 8. WAITING_DONOR_VERDICT carries donor_verdict_at ────────────────────
 
 
-def test_waiting_donor_verdict_at_from_analysis_result() -> None:
+def test_waiting_donor_verdict_at_from_doctor_2nd() -> None:
     ok_event = _ev(
         3,
         EventType.ANALYSIS_RESULT,
         {"previous_event_id": 2, "verdict": "ok"},
         datetime(2026, 5, 15, 14, 30, tzinfo=UTC),
     )
-    events = [_appointment(), _submitted(), ok_event]
+    events = [
+        _appointment(),
+        _submitted(),
+        ok_event,
+        _doctor_2nd(scheduled_date="2026-05-20"),
+    ]
     state = compute_track_b(
         events,
         now=date(2026, 5, 17),
         program_type="surrogate_donor",
     )
-    assert state.donor_verdict_at == date(2026, 5, 15)
+    assert state.kind is TrackStateKind.WAITING_DONOR_VERDICT
+    assert state.donor_verdict_at == date(2026, 5, 20)
 
 
 # ── 9. New analysis cycle resets donor state ─────────────────────────────
@@ -351,7 +380,7 @@ def test_donor_verdict_preserves_submitted_at() -> None:
 
 
 def test_donor_expected_at_stored_on_waiting_state() -> None:
-    events = [_appointment(), _submitted(), _verdict_ok()]
+    events = [_appointment(), _submitted(), _verdict_ok(), _doctor_2nd()]
     state = compute_track_b(
         events,
         now=date(2026, 5, 17),
