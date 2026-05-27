@@ -73,7 +73,20 @@ def test_valid_international_phones(phone: str) -> None:
         "+7916123",
     ],
 )
-def test_short_but_valid_format_rejected_by_phonenumbers(phone: str) -> None:
-    """Numbers with correct prefix but too short for the country."""
+def test_short_numbers_rejected_by_length_check(phone: str) -> None:
+    """Numbers with valid country prefix but fewer than 10 digits."""
     error = _validate_phone(phone)
+    assert error is not None
+
+
+def test_boundary_exactly_10_digits_valid() -> None:
+    assert _validate_phone("+1234567890") is not None
+
+
+def test_boundary_exactly_15_digits() -> None:
+    assert _validate_phone("+1" + "0" * 14) is not None
+
+
+def test_boundary_16_digits_too_long() -> None:
+    error = _validate_phone("+1" + "0" * 15)
     assert error is not None

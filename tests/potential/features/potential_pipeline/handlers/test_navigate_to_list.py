@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from typing import Any
 from unittest.mock import AsyncMock
 
 import pytest
@@ -30,7 +31,7 @@ def session(redis: FakeRedis) -> RedisPotentialSession:
 
 def _make_page_data(
     *,
-    rows: tuple = (),
+    rows: tuple[Any, ...] = (),
     page: int = 1,
     total: int = 0,
     filter_: FilterCategory | None = None,
@@ -67,7 +68,10 @@ async def test_preserves_filter_and_page(
 ) -> None:
     fetcher = AsyncMock()
     fetcher.fetch_page.return_value = _make_page_data(
-        rows=(object(),), page=3, total=5, filter_=FilterCategory.TRACK_B,
+        rows=(object(),),
+        page=3,
+        total=5,
+        filter_=FilterCategory.TRACK_B,
     )
     ui = _ui(page=3, filter_key=FilterCategory.TRACK_B.value)
 
@@ -98,7 +102,9 @@ async def test_preserves_sub_filter(
 ) -> None:
     fetcher = AsyncMock()
     fetcher.fetch_page.return_value = _make_page_data(
-        rows=(object(),), total=1, filter_=FilterCategory.TRACK_B,
+        rows=(object(),),
+        total=1,
+        filter_=FilterCategory.TRACK_B,
     )
     ui = _ui(
         filter_key=FilterCategory.TRACK_B.value,
@@ -118,7 +124,9 @@ async def test_filter_with_search_uses_filter_not_search(
     """Filter + search mutual exclusion: filter wins, search_query=None."""
     fetcher = AsyncMock()
     fetcher.fetch_page.return_value = _make_page_data(
-        rows=(object(),), total=1, filter_=FilterCategory.TRACK_A,
+        rows=(object(),),
+        total=1,
+        filter_=FilterCategory.TRACK_A,
     )
     ui = _ui(
         filter_key=FilterCategory.TRACK_A.value,
@@ -140,14 +148,23 @@ async def test_fallback_on_empty_with_filter(
         _make_page_data(rows=(), total=0, filter_=FilterCategory.TRACK_B),
         _make_page_data(rows=(object(),), total=1),
     ]
-    ui = _ui(page=5, filter_key=FilterCategory.TRACK_B.value)
+    ui = _ui(
+        page=5,
+        filter_key=FilterCategory.TRACK_B.value,
+        sub_filter=SubFilterKind.ANALYSES.value,
+    )
 
-    result = await fetch_list_preserving_ui(session, fetcher, 42, ui)
+    await fetch_list_preserving_ui(session, fetcher, 42, ui)
 
     assert fetcher.fetch_page.call_count == 2
     second_call = fetcher.fetch_page.call_args_list[1]
     assert second_call.kwargs.get("filter_") is None
     assert second_call.kwargs.get("page") == 1
+
+    saved = await session.get_ui_state(42)
+    assert saved["filter"] is None
+    assert saved["sub_filter"] is None
+    assert saved["search_query"] is None
 
 
 async def test_no_fallback_on_empty_without_filter(
@@ -171,7 +188,10 @@ async def test_saves_ui_state_with_cleared_contact(
     """After fetching, saves UI state with opened_contact_id=None."""
     fetcher = AsyncMock()
     fetcher.fetch_page.return_value = _make_page_data(
-        rows=(object(),), page=2, total=3, filter_=FilterCategory.IDLE,
+        rows=(object(),),
+        page=2,
+        total=3,
+        filter_=FilterCategory.IDLE,
     )
     ui = _ui(page=2, filter_key=FilterCategory.IDLE.value)
 
@@ -181,6 +201,25 @@ async def test_saves_ui_state_with_cleared_contact(
     assert saved["opened_contact_id"] is None
     assert saved["page"] == 2
     assert saved["filter"] == FilterCategory.IDLE.value
+
+
+async def test_fallback_on_empty_with_search_query(
+    session: RedisPotentialSession,
+) -> None:
+    """Empty results with search_query only → fallback to page 1 unfiltered."""
+    fetcher = AsyncMock()
+    fetcher.fetch_page.side_effect = [
+        _make_page_data(rows=(), total=0),
+        _make_page_data(rows=(object(),), total=1),
+    ]
+    ui = _ui(search_query="Мадина")
+
+    await fetch_list_preserving_ui(session, fetcher, 42, ui)
+
+    assert fetcher.fetch_page.call_count == 2
+    second_call = fetcher.fetch_page.call_args_list[1]
+    assert second_call.kwargs.get("filter_") is None
+    assert second_call.kwargs.get("page") == 1
 
 
 async def test_none_page_defaults_to_1(

@@ -27,12 +27,12 @@ from potential.features.potential_pipeline.callbacks import (
     TrackDSub,
     TrackDSubAction,
 )
+from potential.features.potential_pipeline.handlers.navigate_to_list import (
+    fetch_list_preserving_ui,
+)
 from potential.features.potential_pipeline.handlers.track_d.states import FlyOkSG
 from potential.features.potential_pipeline.render.flow_screen import (
     build_flow_screen_text,
-)
-from potential.features.potential_pipeline.handlers.navigate_to_list import (
-    fetch_list_preserving_ui,
 )
 from potential.features.potential_pipeline.render.list_view import (
     render_list,

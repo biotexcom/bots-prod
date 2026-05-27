@@ -77,7 +77,9 @@ def test_treatment_path_donor_result_rejected_closes_doctor_2nd() -> None:
             datetime(2026, 5, 20, 10, tzinfo=UTC),
         ),
     ]
-    state = compute_track_b(events, now=date(2026, 5, 25), program_type="surrogate_donor")
+    state = compute_track_b(
+        events, now=date(2026, 5, 25), program_type="surrogate_donor"
+    )
     assert state.doctor_2nd_kind == TrackBStageKind.CLOSED_NEGATIVE
 
 
@@ -125,7 +127,9 @@ def test_treatment_path_donor_result_ok_closes_doctor_2nd() -> None:
             datetime(2026, 5, 20, 10, tzinfo=UTC),
         ),
     ]
-    state = compute_track_b(events, now=date(2026, 5, 25), program_type="surrogate_donor")
+    state = compute_track_b(
+        events, now=date(2026, 5, 25), program_type="surrogate_donor"
+    )
     assert state.doctor_2nd_kind == TrackBStageKind.CLOSED_SUCCESS
 
 
@@ -167,7 +171,9 @@ def test_normal_path_still_works_after_fix() -> None:
             datetime(2026, 5, 1, 10, tzinfo=UTC),
         ),
     ]
-    state = compute_track_b(events, now=date(2026, 5, 5), program_type="surrogate_donor")
+    state = compute_track_b(
+        events, now=date(2026, 5, 5), program_type="surrogate_donor"
+    )
     assert state.doctor_2nd_kind == TrackBStageKind.CLOSED_SUCCESS
 
 
@@ -249,5 +255,7 @@ def test_doctor_2nd_event_id_reset_after_processing() -> None:
             datetime(2026, 4, 20, 10, tzinfo=UTC),
         ),
     ]
-    state = compute_track_b(events, now=date(2026, 4, 25), program_type="surrogate_donor")
+    state = compute_track_b(
+        events, now=date(2026, 4, 25), program_type="surrogate_donor"
+    )
     assert state.doctor_2nd_kind == TrackBStageKind.CLOSED_SUCCESS

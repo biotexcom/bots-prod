@@ -91,7 +91,10 @@ async def handle_pot_card_back_to_list(
         logger.warning("pot_back_no_msg_id", telegram_id=telegram_id)
         return
     page_data = await fetch_list_preserving_ui(
-        session, list_fetcher, telegram_id, ui,
+        session,
+        list_fetcher,
+        telegram_id,
+        ui,
     )
     fire_and_forget_list_render(
         callback.bot,

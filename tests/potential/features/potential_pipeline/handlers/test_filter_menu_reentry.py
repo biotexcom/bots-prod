@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from typing import Any
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
@@ -44,7 +45,7 @@ def _callback_answer() -> MagicMock:
 
 def _list_fetcher(
     *,
-    rows: tuple = (MagicMock(),),
+    rows: tuple[Any, ...] = (MagicMock(),),
     sub_counts: dict[SubFilterKind, int] | None = None,
 ) -> AsyncMock:
     fetcher = AsyncMock()

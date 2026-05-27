@@ -256,7 +256,18 @@ Overdue conditions:
 
 ### 1.10. Returning from card to list
 
-Pressing «◀ Назад» or «◀ К списку» from the card always returns to page 1 with no filter and no search. Any previously active filter or search is cleared. The trainee sees the full unfiltered list with fresh data.
+Pressing «◀ Назад» or «◀ К списку» from the card returns the trainee to the **same list state** she left — same filter, same search, same sub-filter, same page. The trainee picks up exactly where she was before opening the card.
+
+**Empty list fallback:** if the list would be empty with the saved filter or search (e.g. the archived contact was the last one in that filter) → the bot automatically clears filter/search and shows page 1 of the full list. The trainee sees a fresh full list instead of a blank screen.
+
+**Same rule for all exits from card:**
+- `[◀ К списку]` / `[◀ Назад]` — preserves filter/search/page
+- `[🗑 В архив]` → `[✅ Да]` — preserves filter/search/page
+- `[↩️ В обзвон]` → `[✅ Да]` — preserves filter/search/page
+- `[🟢 Улетела]` → date pick — preserves filter/search/page
+- Tab switch (обзвон → потенциальные, помощник → потенциальные) — preserves filter/search/page
+
+**What still resets everything:** `/start` and `[🔄 Обновить]` always return to page 1, no filter, no search.
 
 ---
 
@@ -623,7 +634,7 @@ Card selection + pagination are visible on ALL screens (list, filter overlay, se
 
 ### 7.2. Return from card
 
-`[◀ К списку]` → full unfiltered list, page 1, fresh data. Filter and search are cleared (see §1.10).
+`[◀ К списку]` → list with the same filter, search, and page that were active before the card was opened (see §1.10). If the list is empty with those settings — full list, page 1.
 
 ---
 
@@ -647,4 +658,8 @@ To switch — first press `[◀ К списку]` or `[◀ Назад]`, return 
 
 ## 9. What is saved between screens
 
-Filter, search query and page number are **NOT** saved when trainee opens a card and comes back — everything resets to page 1, no filter, no search (§1.10). `/start` also resets everything. The `[🔄 Обновить]` button resets filter, search and page.
+Filter, search query, sub-filter, and page number **are saved** when the trainee opens a card and comes back — she returns to the same list state (see §1.10). This works for all ways of leaving the card: `[◀ К списку]`, archive, return to queue, fly to program, and tab switch back to потенциальные.
+
+If the saved filter/search produces an empty list (e.g. the last contact in that filter was archived) — the bot clears everything and shows page 1 of the full list.
+
+**What resets everything:** `/start` and `[🔄 Обновить]` always clear filter, search, sub-filter, and return to page 1.

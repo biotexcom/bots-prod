@@ -19,8 +19,12 @@ async def test_fly_ok_save_calls_mark_flown() -> None:
     card_fetcher.fetch_card.return_value = card
     session = AsyncMock()
     session.get_ui_state.return_value = {
-        "page": 1, "filter": None, "opened_contact_id": None,
-        "search_query": None, "sub_filter": None, "current_screen": None,
+        "page": 1,
+        "filter": None,
+        "opened_contact_id": None,
+        "search_query": None,
+        "sub_filter": None,
+        "current_screen": None,
     }
     list_fetcher = AsyncMock()
     page_data = MagicMock()

@@ -18,7 +18,22 @@ Pressing `[➕ Добавить анкету]` → edit main message:
 [◀ Отмена]
 ```
 
-Manager types a phone number. The manager's message is deleted.
+Manager types a phone number in the chat.
+
+### 2.1. Phone validation
+
+Before checking ownership, the bot validates the format. If invalid — bot replies with ⚠️ error. Both messages (manager's input + error reply) disappear after 3 seconds. The main message with prompt stays — manager can try again.
+
+| What's wrong | Message RU | Message UZ |
+|---|---|---|
+| No `+` at start | `⚠️ Номер должен начинаться с +` | `⚠️ Raqam + bilan boshlanishi kerak` |
+| Non-digits after `+` | `⚠️ После + только цифры` | `⚠️ + dan keyin faqat raqamlar` |
+| Too short or too long (not 10-15 digits) | `⚠️ Номер от 10 до 15 цифр` | `⚠️ Raqam 10 dan 15 gacha raqam` |
+| Number doesn't exist for the country | `⚠️ Номер не существует для этой страны` | `⚠️ Bu mamlakat uchun raqam mavjud emas` |
+
+Valid format example: `+998901234567`. Invalid: `998901234567` (no +), `+998 90 123` (spaces), `+998` (too short).
+
+If the number passes validation — the manager's message is deleted and the bot proceeds to ownership check (§3).
 
 ## 3. Phone check
 

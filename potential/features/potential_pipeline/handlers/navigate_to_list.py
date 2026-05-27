@@ -1,6 +1,8 @@
-"""Shared helper: restore UI state and navigate to list after card action."""
+"""Shared helper: fetch list page preserving current UI state."""
 
 from __future__ import annotations
+
+import structlog
 
 from potential.models.list_page import ListPageData
 from potential.repositories.redis_potential_session import (
@@ -35,6 +37,14 @@ async def fetch_list_preserving_ui(
     )
 
     if not page_data.rows and (active_filter is not None or search_query):
+        structlog.get_logger().info(
+            "list_filter_fallback_empty_results",
+            telegram_id=telegram_id,
+            filter=active_filter.value if active_filter else None,
+            search_query=search_query,
+            sub_filter=sub_filter.value if sub_filter else None,
+            page=page,
+        )
         active_filter = None
         filter_key = None
         search_query = None

@@ -92,7 +92,9 @@ class BatchListTemplates:
 
     @staticmethod
     def phone_no_plus() -> str:
-        return _t(ru="⚠️ Номер должен начинаться с +", uz="⚠️ Raqam + bilan boshlanishi kerak")
+        return _t(
+            ru="⚠️ Номер должен начинаться с +", uz="⚠️ Raqam + bilan boshlanishi kerak"
+        )
 
     @staticmethod
     def phone_not_digits() -> str:

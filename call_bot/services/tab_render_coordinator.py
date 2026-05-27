@@ -40,15 +40,15 @@ from libs.templates.main_keyboard import (
     tab_already_active_popup,
     tab_blocked_from_card_popup,
 )
+from potential.features.potential_pipeline.handlers.navigate_to_list import (
+    fetch_list_preserving_ui,
+)
 from potential.features.potential_pipeline.render.list_view import (
     build_list_keyboard,
     build_list_text,
 )
 from potential.repositories.redis_potential_session import RedisPotentialSession
 from potential.services.protocols import ListPageFetcher
-from potential.features.potential_pipeline.handlers.navigate_to_list import (
-    fetch_list_preserving_ui,
-)
 
 if TYPE_CHECKING:
     from call_bot.models.card_data import CardData
@@ -249,6 +249,9 @@ class TabRenderCoordinator:
     ) -> tuple[str, InlineKeyboardMarkup]:
         ui = await self._pot_session.get_ui_state(telegram_id)
         page_data = await fetch_list_preserving_ui(
-            self._pot_session, self._list_fetcher, telegram_id, ui,
+            self._pot_session,
+            self._list_fetcher,
+            telegram_id,
+            ui,
         )
         return build_list_text(page_data), build_list_keyboard(page_data)

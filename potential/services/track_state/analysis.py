@@ -164,6 +164,7 @@ def compute_track_b(
                 # S32: only reset analyses-chain state, NOT treatment/donor.
                 analysis_result_ok_event_id = None
                 analysis_result_ok_date = None
+                doctor_2nd_event_id = None
                 analysis_submitted_at = None
                 _analyses_kind = TrackBStageKind.ACTIVE
                 _doctor_1st_kind = TrackBStageKind.EMPTY

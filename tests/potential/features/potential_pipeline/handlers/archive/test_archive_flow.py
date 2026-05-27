@@ -304,10 +304,16 @@ def _mock_list_fetcher() -> AsyncMock:
 
 def _mock_session() -> AsyncMock:
     s = AsyncMock()
-    s.get_ui_state = AsyncMock(return_value={
-        "page": 1, "filter": None, "opened_contact_id": None,
-        "search_query": None, "sub_filter": None, "current_screen": None,
-    })
+    s.get_ui_state = AsyncMock(
+        return_value={
+            "page": 1,
+            "filter": None,
+            "opened_contact_id": None,
+            "search_query": None,
+            "sub_filter": None,
+            "current_screen": None,
+        }
+    )
     s.save_ui_state = AsyncMock()
     return s
 

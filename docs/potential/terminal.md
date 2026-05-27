@@ -81,7 +81,7 @@ Last negative event shown as track line (if exists). No `Выбери причи
 
 Track line shown only for `[📋 Готовая]`. Auto-criteria and `[✏️ Своя]` show reason in accordion without track line.
 
-- `[✅ Да]` → archive → **list screen** + popup `🗑 Перемещена в архив` / `🗑 Arxivga ko'chirildi`
+- `[✅ Да]` → archive → **list screen** + popup `🗑 Перемещена в архив` / `🗑 Arxivga ko'chirildi`. List shows the same filter/search/page that was active before the card was opened. If the list is empty with those settings — full list, page 1.
 - `[❌ Нет]` → back to preconfirm (6-button grid)
 
 ### 1.5. What happens after archive
@@ -137,7 +137,7 @@ Same negative events as archive. Same `[📋 Готовая]` and `[✏️ Св�
 [✅ Да]    [❌ Нет]
 ```
 
-- `[✅ Да]` → return → **list screen** + popup `↩️ Возвращена в обзвон` / `↩️ Qo'ng'iroqqa qaytarildi`
+- `[✅ Да]` → return → **list screen** + popup `↩️ Возвращена в обзвон` / `↩️ Qo'ng'iroqqa qaytarildi`. List shows the same filter/search/page that was active before the card was opened. If the list is empty with those settings — full list, page 1.
 - `[❌ Нет]` → back to preconfirm
 
 ### 2.4. What happens after return

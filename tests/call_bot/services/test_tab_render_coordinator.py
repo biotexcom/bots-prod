@@ -10,8 +10,7 @@ from call_bot.errors import ContactNotFoundError
 from call_bot.repositories.redis_call_state import RedisCallState
 from call_bot.repositories.redis_session import RedisTraineeSession
 from call_bot.services.main_message_service import MainMessageService
-from call_bot.services.protocols import CardDataFetcher
-from call_bot.services.protocols import QATabHandler
+from call_bot.services.protocols import CardDataFetcher, QATabHandler
 from call_bot.services.tab_render_coordinator import (
     SwitchResult,
     TabRenderCoordinator,

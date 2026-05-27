@@ -118,7 +118,7 @@ No `🎯` line — program not yet chosen.
 
 ### Sub-card buttons
 
-`[🟢 Улетела]` — calendar → pick date → popup `✈️ Улетела на программу` / `✈️ Dasturga uchib ketdi` → screen switches to **list**. Candidate disappears from list — she is now in the program.
+`[🟢 Улетела]` — calendar → pick date → popup `✈️ Улетела на программу` / `✈️ Dasturga uchib ketdi` → screen switches to **list** with the same filter/search/page that was active before the card. If the list is empty — full list, page 1. Candidate disappears from list — she is now in the program.
 
 `[📅 Перенести]` — type reason → pick new date → line updates with expandable block.
 

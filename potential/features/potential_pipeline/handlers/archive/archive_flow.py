@@ -65,11 +65,11 @@ from potential.features.potential_pipeline.handlers.archive.auto_criteria import
     is_cesarean_too_many,
     is_no_children,
 )
-from potential.features.potential_pipeline.render.flow_screen import (
-    build_flow_screen_text,
-)
 from potential.features.potential_pipeline.handlers.navigate_to_list import (
     fetch_list_preserving_ui,
+)
+from potential.features.potential_pipeline.render.flow_screen import (
+    build_flow_screen_text,
 )
 from potential.features.potential_pipeline.render.list_view import (
     render_list,

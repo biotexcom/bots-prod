@@ -57,11 +57,11 @@ from libs.telegram.colored_button import styled_button
 from libs.telegram.edit_message import edit_message
 from libs.templates.flows import FlowPrompts, flow_prompt_text_input
 from potential.errors import CallbackAlreadyReturned, CallbackQueueWriteError
-from potential.features.potential_pipeline.render.flow_screen import (
-    build_flow_screen_text,
-)
 from potential.features.potential_pipeline.handlers.navigate_to_list import (
     fetch_list_preserving_ui,
+)
+from potential.features.potential_pipeline.render.flow_screen import (
+    build_flow_screen_text,
 )
 from potential.features.potential_pipeline.render.list_view import (
     render_list,
