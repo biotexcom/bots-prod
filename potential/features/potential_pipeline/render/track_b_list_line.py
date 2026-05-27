@@ -54,18 +54,29 @@ def build_track_b_list_line(state: AnalysisTrackState, today: date) -> TrackLine
     return build_non_treatment_b_line(state, today)
 
 
-def build_non_treatment_b_line(state: AnalysisTrackState, today: date) -> TrackLine | None:
-    if state.doctor_1st_kind == TrackBStageKind.ACTIVE and state.doctor_1st_date is not None:
+def build_non_treatment_b_line(
+    state: AnalysisTrackState, today: date
+) -> TrackLine | None:
+    if (
+        state.doctor_1st_kind == TrackBStageKind.ACTIVE
+        and state.doctor_1st_date is not None
+    ):
         return TrackLine(
             sort_date=state.doctor_1st_date,
             text=format_date_with_relative("🥼", state.doctor_1st_date, today),
         )
-    if state.doctor_2nd_kind == TrackBStageKind.ACTIVE and state.donor_verdict_at is not None:
+    if (
+        state.doctor_2nd_kind == TrackBStageKind.ACTIVE
+        and state.donor_verdict_at is not None
+    ):
         return TrackLine(
             sort_date=state.donor_verdict_at,
             text=format_date_with_relative("🥼🥼", state.donor_verdict_at, today),
         )
-    if state.analyses_kind == TrackBStageKind.ACTIVE and state.appointment_date is not None:
+    if (
+        state.analyses_kind == TrackBStageKind.ACTIVE
+        and state.appointment_date is not None
+    ):
         return TrackLine(
             sort_date=state.appointment_date,
             text=format_date_with_relative("🧪", state.appointment_date, today),

@@ -428,7 +428,7 @@ def test_compute_track_b_full_ru_accumulates_on_treatment_extended() -> None:
     state = compute_track_b([t, e1], now=date(2026, 5, 10))
     assert state.kind is TrackStateKind.TREATMENT_ACTIVE
     # full_* is concatenated across extensions.
-    
+
     assert "База" in state.full_ru
     assert "+ Добавили витамин" in state.full_ru
 

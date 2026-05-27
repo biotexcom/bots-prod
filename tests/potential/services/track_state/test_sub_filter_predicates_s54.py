@@ -84,3 +84,12 @@ class TestTreatmentDemotionSubFilter:
             track_b=AnalysisTrackState(kind=TrackStateKind.TREATMENT_ACTIVE),
         )
         assert matches_sub_filter(SubFilterKind.TREATMENT, row)
+
+    def test_treatment_without_active_doctor_excludes_from_doctor_filter(self) -> None:
+        row = _row(
+            track_b=AnalysisTrackState(
+                kind=TrackStateKind.TREATMENT_ACTIVE,
+                doctor_1st_kind=TrackBStageKind.CLOSED_SUCCESS,
+            ),
+        )
+        assert not matches_sub_filter(SubFilterKind.DOCTOR, row)

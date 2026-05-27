@@ -26,7 +26,12 @@ from potential.features.potential_pipeline.render.track_d_list_line import (
     build_track_d_list_line,
 )
 from potential.features.potential_pipeline.render.track_line import TrackLine
-from potential.models.enums import FilterCategory, PriorityGroup, TrackBStageKind, TrackStateKind
+from potential.models.enums import (
+    FilterCategory,
+    PriorityGroup,
+    TrackBStageKind,
+    TrackStateKind,
+)
 from potential.models.list_page import CandidateRow
 from potential.models.period_enums import CokeKind, PeriodKind
 from potential.services.track_state.priority import (
@@ -130,17 +135,16 @@ def format_candidate_view(
     treatment_tl: TrackLine | None = None
     if row.track_b.kind == TrackStateKind.TREATMENT_ACTIVE:
         non_t = build_non_treatment_b_line(row.track_b, today)
-        if non_t is not None:
-            for i, (letter, _) in enumerate(track_lines):
-                if letter == "B":
-                    treatment_tl = track_lines[i][1]
-                    track_lines[i] = ("B", non_t)
-                    break
-        elif len(track_lines) > 1:
-            for i, (letter, _) in enumerate(track_lines):
-                if letter == "B":
-                    treatment_tl = track_lines.pop(i)[1]
-                    break
+        b_idx = next(
+            (i for i, (letter, _) in enumerate(track_lines) if letter == "B"),
+            None,
+        )
+        if b_idx is not None:
+            if non_t is not None:
+                treatment_tl = track_lines[b_idx][1]
+                track_lines[b_idx] = ("B", non_t)
+            elif len(track_lines) > 1:
+                treatment_tl = track_lines.pop(b_idx)[1]
 
     matched = _FILTER_TO_TRACK.get(filter_) if filter_ is not None else None
     if matched:

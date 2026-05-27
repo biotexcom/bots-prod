@@ -19,7 +19,6 @@ from potential.models.enums import (
     TrackStateKind,
 )
 from potential.models.list_page import CandidateRow
-from potential.models.period_enums import CokeKind, PeriodKind
 from potential.models.track_state import (
     AnalysisTrackState,
     CokeState,
@@ -96,6 +95,29 @@ class TestBugfix3DoctorOverdue:
                 doctor_1st_kind=TrackBStageKind.ACTIVE,
                 doctor_1st_date=TODAY + timedelta(days=1),
                 appointment_date=date(2026, 5, 1),
+            ),
+        )
+        assert _count_overdue_tracks(row, TODAY) == 0
+
+    def test_doctor_1st_today_not_overdue(self) -> None:
+        row = _row(
+            track_b=AnalysisTrackState(
+                kind=TrackStateKind.ANALYSIS_ACTIVE,
+                substage="doctor_1st_waiting",
+                doctor_1st_kind=TrackBStageKind.ACTIVE,
+                doctor_1st_date=TODAY,
+                appointment_date=date(2026, 5, 1),
+            ),
+        )
+        assert _count_overdue_tracks(row, TODAY) == 0
+
+    def test_donor_verdict_today_not_overdue(self) -> None:
+        row = _row(
+            track_b=AnalysisTrackState(
+                kind=TrackStateKind.WAITING_DONOR_VERDICT,
+                substage="donor_2nd_waiting",
+                doctor_2nd_kind=TrackBStageKind.ACTIVE,
+                donor_verdict_at=TODAY,
             ),
         )
         assert _count_overdue_tracks(row, TODAY) == 0

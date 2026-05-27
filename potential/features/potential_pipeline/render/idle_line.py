@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from datetime import date
-from typing import Final
+from typing import Final, NamedTuple
 
 from libs.i18n import _t
 from potential.features.potential_pipeline.render.full_text_block import (
@@ -19,46 +19,64 @@ _CLOSED: Final[frozenset[TrackStateKind]] = frozenset(
     {TrackStateKind.CLOSED_SUCCESS, TrackStateKind.CLOSED_NEGATIVE}
 )
 
+
+class _IdleCandidate(NamedTuple):
+    close_date: date
+    event_id: int
+    kind: TrackStateKind
+    domain_icon: str
+    full_ru: str
+    full_uz: str
+
+
 def build_idle_line(row: CandidateRow, today: date) -> tuple[str, str]:
-    candidates: list[tuple[date, int, TrackStateKind, str, str, str]] = []
+    candidates: list[_IdleCandidate] = []
     ck = row.coke
     pk = row.period
     if ck.kind == CokeKind.FINISHED and ck.closed_at is not None:
-        candidates.append((
-            ck.closed_at,
-            ck.closed_event_id,
-            TrackStateKind.CLOSED_SUCCESS,
-            "💊",
-            ck.closed_reason_ru or ck.full_ru,
-            ck.closed_reason_uz or ck.full_uz,
-        ))
+        candidates.append(
+            _IdleCandidate(
+                ck.closed_at,
+                ck.closed_event_id,
+                TrackStateKind.CLOSED_SUCCESS,
+                "💊",
+                ck.closed_reason_ru or ck.full_ru,
+                ck.closed_reason_uz or ck.full_uz,
+            )
+        )
     elif ck.kind == CokeKind.STOPPED and ck.closed_at is not None:
-        candidates.append((
-            ck.closed_at,
-            ck.closed_event_id,
-            TrackStateKind.CLOSED_NEGATIVE,
-            "💊",
-            ck.closed_reason_ru or ck.full_ru,
-            ck.closed_reason_uz or ck.full_uz,
-        ))
+        candidates.append(
+            _IdleCandidate(
+                ck.closed_at,
+                ck.closed_event_id,
+                TrackStateKind.CLOSED_NEGATIVE,
+                "💊",
+                ck.closed_reason_ru or ck.full_ru,
+                ck.closed_reason_uz or ck.full_uz,
+            )
+        )
     if pk.kind == PeriodKind.STARTED and pk.period_date is not None:
-        candidates.append((
-            pk.period_date,
-            pk.closed_event_id,
-            TrackStateKind.CLOSED_SUCCESS,
-            "🌙",
-            pk.closed_reason_ru or pk.full_ru,
-            pk.closed_reason_uz or pk.full_uz,
-        ))
+        candidates.append(
+            _IdleCandidate(
+                pk.period_date,
+                pk.closed_event_id,
+                TrackStateKind.CLOSED_SUCCESS,
+                "🌙",
+                pk.closed_reason_ru or pk.full_ru,
+                pk.closed_reason_uz or pk.full_uz,
+            )
+        )
     elif pk.kind == PeriodKind.CANCELLED and pk.closed_at is not None:
-        candidates.append((
-            pk.closed_at,
-            pk.closed_event_id,
-            TrackStateKind.CLOSED_NEGATIVE,
-            "🌙",
-            pk.closed_reason_ru or pk.full_ru,
-            pk.closed_reason_uz or pk.full_uz,
-        ))
+        candidates.append(
+            _IdleCandidate(
+                pk.closed_at,
+                pk.closed_event_id,
+                TrackStateKind.CLOSED_NEGATIVE,
+                "🌙",
+                pk.closed_reason_ru or pk.full_ru,
+                pk.closed_reason_uz or pk.full_uz,
+            )
+        )
     if row.track_b.kind in _CLOSED and row.track_b.closed_at is not None:
         if row.track_b.substage in ("doctor_1st_waiting", "doctor_1st"):
             icon_b = "🥼"
@@ -81,9 +99,11 @@ def build_idle_line(row: CandidateRow, today: date) -> tuple[str, str]:
             text_ru = tb.full_ru
             text_uz = tb.full_uz
             b_kind = tb.kind
+        closed_at = row.track_b.closed_at
+        assert closed_at is not None
         candidates.append(
-            (
-                tb.closed_at,
+            _IdleCandidate(
+                closed_at,
                 tb.closed_event_id,
                 b_kind,
                 icon_b,
@@ -93,7 +113,7 @@ def build_idle_line(row: CandidateRow, today: date) -> tuple[str, str]:
         )
     if row.track_c.kind in _CLOSED and row.track_c.closed_at is not None:
         candidates.append(
-            (
+            _IdleCandidate(
                 row.track_c.closed_at,
                 row.track_c.closed_event_id,
                 row.track_c.kind,
@@ -110,7 +130,7 @@ def build_idle_line(row: CandidateRow, today: date) -> tuple[str, str]:
             else TrackStateKind.CLOSED_NEGATIVE
         )
         candidates.append(
-            (
+            _IdleCandidate(
                 td.dif_date,
                 td.dif_event_id,
                 dif_kind,
@@ -121,7 +141,7 @@ def build_idle_line(row: CandidateRow, today: date) -> tuple[str, str]:
         )
     if td.flight_phase == "not_flown" and td.flight_date is not None:
         candidates.append(
-            (
+            _IdleCandidate(
                 td.flight_date,
                 td.flight_event_id,
                 TrackStateKind.CLOSED_NEGATIVE,
@@ -132,18 +152,18 @@ def build_idle_line(row: CandidateRow, today: date) -> tuple[str, str]:
         )
     if not candidates:
         return _t(ru="💤", uz="💤"), ""
-    candidates.sort(key=lambda c: (c[0], c[1]), reverse=True)
-    close_date, _eid, kind, domain_icon, full_ru, full_uz = candidates[0]
-    if kind == TrackStateKind.CLOSED_SUCCESS:
+    candidates.sort(key=lambda c: (c.close_date, c.event_id), reverse=True)
+    winner = candidates[0]
+    if winner.kind == TrackStateKind.CLOSED_SUCCESS:
         status_icon = "✅"
-    elif domain_icon in ("🥼", "🥼🥼"):
+    elif winner.domain_icon in ("🥼", "🥼🥼"):
         status_icon = "🔴"
     else:
         status_icon = "❌"
-    day_month = format_day_month_short(close_date, today=today)
-    line = f"💤 {status_icon} {domain_icon} {day_month}"
-    if domain_icon == "💊" and row.coke.coke_total_days > 0:
+    day_month = format_day_month_short(winner.close_date, today=today)
+    line = f"💤 {status_icon} {winner.domain_icon} {day_month}"
+    if winner.domain_icon == "💊" and row.coke.coke_total_days > 0:
         _coke_total = _COKE_TOTAL * (1 + row.coke.extension_count)
         line = f"{line} {row.coke.coke_total_days}/{_coke_total}"
-    full_text = format_full_text_block(full_ru=full_ru, full_uz=full_uz)
+    full_text = format_full_text_block(full_ru=winner.full_ru, full_uz=winner.full_uz)
     return line, full_text

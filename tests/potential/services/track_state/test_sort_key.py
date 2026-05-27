@@ -8,7 +8,12 @@ from datetime import date, datetime, timedelta
 from hypothesis import given
 from hypothesis import strategies as st
 
-from potential.models.enums import CardMode, PriorityGroup, TrackBStageKind, TrackStateKind
+from potential.models.enums import (
+    CardMode,
+    PriorityGroup,
+    TrackBStageKind,
+    TrackStateKind,
+)
 from potential.models.list_page import CandidateRow
 from potential.models.period_enums import CokeKind, PeriodKind
 from potential.models.track_state import (

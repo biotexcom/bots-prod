@@ -445,7 +445,8 @@ def create_card_router() -> Router:
         if contact_id is None:
             logger.warning("pot_transfer_no_opened_contact", telegram_id=tid)
             await callback.answer(
-                MainCardTemplates.popup_session_expired(), show_alert=True,
+                MainCardTemplates.popup_session_expired(),
+                show_alert=True,
             )
             return
         card = await card_fetcher.fetch_card(

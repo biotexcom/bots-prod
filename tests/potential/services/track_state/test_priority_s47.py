@@ -4,9 +4,12 @@ from __future__ import annotations
 
 from datetime import date, datetime
 
-import pytest
-
-from potential.models.enums import CardMode, PriorityGroup, TrackBStageKind, TrackStateKind
+from potential.models.enums import (
+    CardMode,
+    PriorityGroup,
+    TrackBStageKind,
+    TrackStateKind,
+)
 from potential.models.list_page import CandidateRow
 from potential.models.period_enums import CokeKind, PeriodKind
 from potential.models.track_state import (
@@ -70,10 +73,12 @@ class TestNewPriorityGroupValues:
 
 class TestGroupForTrackB:
     def test_treatment_active_returns_treatment(self) -> None:
-        row = _row(track_b=AnalysisTrackState(
-            kind=TrackStateKind.TREATMENT_ACTIVE,
-            treatment_kind=TrackBStageKind.ACTIVE,
-        ))
+        row = _row(
+            track_b=AnalysisTrackState(
+                kind=TrackStateKind.TREATMENT_ACTIVE,
+                treatment_kind=TrackBStageKind.ACTIVE,
+            )
+        )
         assert group_for_track(row, "B") == PriorityGroup.TREATMENT
 
     def test_analysis_active_doctor_1st_returns_doctor_1st(self) -> None:

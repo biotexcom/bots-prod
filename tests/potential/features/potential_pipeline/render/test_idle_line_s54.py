@@ -1,4 +1,4 @@
-"""S54 — idle line bugfixes: STARTED period, split coke/period, expandable fallback, tiebreak."""
+"""S54 — idle line bugfixes: period, coke/period split, expandable, tiebreak."""
 
 from __future__ import annotations
 
@@ -9,7 +9,15 @@ import pytest
 
 from libs.i18n import _lang_var
 from potential.features.potential_pipeline.render.idle_line import build_idle_line
-from potential.models.enums import CardMode, PriorityGroup, TrackBStageKind, TrackStateKind
+from potential.features.potential_pipeline.render.track_b_list_line import (
+    build_non_treatment_b_line,
+)
+from potential.models.enums import (
+    CardMode,
+    PriorityGroup,
+    TrackBStageKind,
+    TrackStateKind,
+)
 from potential.models.list_page import CandidateRow
 from potential.models.period_enums import CokeKind, PeriodKind
 from potential.models.track_state import (
@@ -78,7 +86,7 @@ class TestBugfix1PeriodStarted:
                 full_ru="причина отмены",
             ),
         )
-        line, full = build_idle_line(row, TODAY)
+        line, _full = build_idle_line(row, TODAY)
         assert "❌" in line
         assert "🌙" in line
 
@@ -177,3 +185,89 @@ class TestBugfix6DonorVerdictIdle:
         )
         _, full = build_idle_line(row, TODAY)
         assert "продлевали +7" in full
+
+
+class TestTiebreakMultipleCandidates:
+    def test_latest_closed_date_wins(self) -> None:
+        row = _mk_row(
+            period=PeriodState(
+                kind=PeriodKind.CANCELLED,
+                closed_at=date(2026, 5, 10),
+                closed_event_id=1,
+            ),
+            coke=CokeState(
+                kind=CokeKind.FINISHED,
+                closed_at=date(2026, 5, 20),
+                coke_total_days=21,
+                closed_event_id=2,
+            ),
+        )
+        line, _ = build_idle_line(row, TODAY)
+        assert "💊" in line
+        assert "🌙" not in line
+
+    def test_same_date_higher_event_id_wins(self) -> None:
+        row = _mk_row(
+            period=PeriodState(
+                kind=PeriodKind.CANCELLED,
+                closed_at=date(2026, 5, 20),
+                closed_event_id=5,
+                closed_reason_ru="отмена периода",
+            ),
+            coke=CokeState(
+                kind=CokeKind.FINISHED,
+                closed_at=date(2026, 5, 20),
+                coke_total_days=21,
+                closed_event_id=10,
+                closed_reason_ru="коке завершён",
+            ),
+        )
+        _, full = build_idle_line(row, TODAY)
+        assert "коке завершён" in full
+
+
+class TestBuildNonTreatmentBLinePriority:
+    def test_doctor_1st_wins_over_analyses(self) -> None:
+        state = AnalysisTrackState(
+            kind=TrackStateKind.CLOSED_SUCCESS,
+            doctor_1st_kind=TrackBStageKind.ACTIVE,
+            doctor_1st_date=date(2026, 6, 1),
+            analyses_kind=TrackBStageKind.ACTIVE,
+            appointment_date=date(2026, 5, 28),
+        )
+        result = build_non_treatment_b_line(state, TODAY)
+        assert result is not None
+        assert "🥼" in result.text
+        assert "🧪" not in result.text
+
+    def test_doctor_2nd_wins_over_analyses(self) -> None:
+        state = AnalysisTrackState(
+            kind=TrackStateKind.CLOSED_SUCCESS,
+            doctor_2nd_kind=TrackBStageKind.ACTIVE,
+            donor_verdict_at=date(2026, 6, 1),
+            analyses_kind=TrackBStageKind.ACTIVE,
+            appointment_date=date(2026, 5, 28),
+        )
+        result = build_non_treatment_b_line(state, TODAY)
+        assert result is not None
+        assert "🥼🥼" in result.text
+        assert "🧪" not in result.text
+
+    def test_analyses_only(self) -> None:
+        state = AnalysisTrackState(
+            kind=TrackStateKind.CLOSED_SUCCESS,
+            analyses_kind=TrackBStageKind.ACTIVE,
+            appointment_date=date(2026, 5, 28),
+        )
+        result = build_non_treatment_b_line(state, TODAY)
+        assert result is not None
+        assert "🧪" in result.text
+
+    def test_all_stages_closed_returns_none(self) -> None:
+        state = AnalysisTrackState(
+            kind=TrackStateKind.CLOSED_SUCCESS,
+            analyses_kind=TrackBStageKind.CLOSED_SUCCESS,
+            doctor_1st_kind=TrackBStageKind.CLOSED_SUCCESS,
+            doctor_2nd_kind=TrackBStageKind.CLOSED_SUCCESS,
+        )
+        assert build_non_treatment_b_line(state, TODAY) is None

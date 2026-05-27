@@ -83,10 +83,9 @@ def group_for_track(row: CandidateRow, track_letter: str) -> PriorityGroup:
         if b.treatment_kind == TrackBStageKind.ACTIVE:
             return PriorityGroup.TREATMENT
         return PriorityGroup.IDLE
-    mapping: dict[TrackStateKind, PriorityGroup] = {
-        TrackStateKind.OTHER_ACTIVE: PriorityGroup.OTHER,
-    }
-    return mapping.get(row.track_c.kind, PriorityGroup.IDLE)
+    if row.track_c.kind == TrackStateKind.OTHER_ACTIVE:
+        return PriorityGroup.OTHER
+    return PriorityGroup.IDLE
 
 
 def compute_priority_group(row: CandidateRow) -> PriorityGroup:
