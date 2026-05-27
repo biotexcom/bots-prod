@@ -227,8 +227,7 @@ async def test_back_to_list_renders_list(
     list_fetcher.fetch_page.assert_awaited_once_with(
         1,
         filter_=None,
-        page=2,
-        search_query=None,
+        page=1,
     )
     await drain_pending_list_renders()
 

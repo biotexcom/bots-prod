@@ -42,7 +42,6 @@ from potential.services.protocols import (
     ProgramTypeSetter,
 )
 from potential.services.safe_fetch import safe_fetch_card
-from potential.services.track_state.filter_migration import parse_filter_or_default
 
 logger = structlog.get_logger(__name__)
 
@@ -83,27 +82,22 @@ async def handle_pot_card_back_to_list(
     assert callback.from_user is not None
     assert callback.bot is not None
     telegram_id = callback.from_user.id
-    msg_id, ui = await session.get_handler_state(telegram_id)
-    page = ui["page"] or 1
-    filter_key = ui["filter"]
-    search_query = ui["search_query"]
-    active_filter = parse_filter_or_default(filter_key)
+    msg_id, _ = await session.get_handler_state(telegram_id)
     await state.clear()
     if msg_id is None:
         logger.warning("pot_back_no_msg_id", telegram_id=telegram_id)
         return
     page_data = await list_fetcher.fetch_page(
         telegram_id,
-        filter_=active_filter,
-        page=page,
-        search_query=search_query,
+        filter_=None,
+        page=1,
     )
     await session.save_ui_state(
         telegram_id,
-        page=page_data.page,
-        filter_key=filter_key,
+        page=1,
+        filter_key=None,
         opened_contact_id=None,
-        search_query=search_query,
+        search_query=None,
         sub_filter=None,
     )
     fire_and_forget_list_render(

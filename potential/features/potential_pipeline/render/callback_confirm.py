@@ -2,7 +2,7 @@
 
 Renders the post-return-to-queue "↩️ Вернули в обзвон" main-message body + a
 single `[◀ К списку]` button. Reuses the existing `PotCard.BACK_TO_LIST`
-callback so the trainee returns to the saved list page/filter (the contact is
+callback so the trainee returns to a fresh unfiltered list (the contact is
 no longer in the list — she went back into the obzvon queue).
 
 Per `docs/potential/callback-flow.md` §"Финал — карточка 'В обзвоне'":
@@ -100,8 +100,8 @@ def build_callback_confirm_keyboard(*, contact_id: int) -> InlineKeyboardMarkup:
     """Single `[◀ К списку]` row using the existing BACK_TO_LIST callback.
 
     `contact_id` is unused at the keyboard level (PotCard doesn't currently
-    encode it — BACK_TO_LIST reads `RedisPotentialSession.get_ui_state` for
-    page/filter restoration), but accepted in the signature so call sites stay
+    encode it — BACK_TO_LIST resets to page 1 with no filter), but accepted
+    in the signature so call sites stay
     uniform with other sub-card renderers.
     """
     _ = contact_id

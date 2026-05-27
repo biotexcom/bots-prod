@@ -2,7 +2,7 @@
 
 Renders the post-archive "В архиве" main-message body + a single
 `[◀ К списку]` button. Reuses the existing `PotCard.BACK_TO_LIST` callback so
-the trainee returns straight to the saved list page/filter.
+the trainee returns to a fresh unfiltered list.
 
 Per `docs/potential/archive-flow.md` §"Финал — карточка 'В архиве'":
   * Header is the candidate name (already inside the parent card structure).
@@ -59,8 +59,8 @@ def build_archive_confirm_keyboard(*, contact_id: int) -> InlineKeyboardMarkup:
     """Single `[◀ К списку]` row using the existing BACK_TO_LIST callback.
 
     `contact_id` is unused at the keyboard level (PotCard does not currently
-    encode it; BACK_TO_LIST reads `RedisPotentialSession.get_ui_state` for
-    page/filter restoration), but we accept it in the signature so callers
+    encode it; BACK_TO_LIST resets to page 1 with no filter), but we accept
+    it in the signature so callers
     pass card.contact.id explicitly — keeps the call sites uniform with
     other sub-card renderers and ready for a future contact_id-on-card-back
     refactor.
