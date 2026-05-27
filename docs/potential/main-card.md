@@ -273,9 +273,6 @@ On LLM failure: source surface re-rendered with one of three category-scoped ban
 - 🚫 System error (try later)
 - ⚠️ Content error (rephrase input)
 
-### 3.2a LLM clarification cancel
-On ❓ clarification question from the AI: pressing `[◀ Отмена]` deletes the clarification message and the trainee's text message, then re-renders the source surface (preconfirm screen for archive/return, sub-card for all other flows).
-
 ### 3.3 Sub-card status circles 
 
 Every sub-card with a date shows a status circle before the track line. The circle tells the trainee at a glance whether this is a first attempt or a retry, and if retry — whether the previous attempt succeeded or failed.
@@ -537,6 +534,9 @@ Main card has a single `🌙💊` button (replaces the switching `🌙 Меся�
 
 ### 27.5 Sub-filter `🥼🥼` DONOR
 Новый подфильтр `🥼🥼` (2-й врач) в категории TRACK_B. Итого 4 подфильтра: `🥼` doctor, `🤒` treatment, `🧪` analyses, `🥼🥼` donor.
+
+### 27.6 Sub-filter back-navigation (updated S51)
+`◀ Назад` from a sub-filter (Level 2, e.g. 💊 within 💊🌙) goes back to the main 6-category overlay — NOT to the category sub-filter screen. Both filter and sub-filter are cleared. This matches user expectation: pressing Back should exit the filter entirely, not navigate up one level within the filter hierarchy.
 
 ### 27.7 PeriodTrackState → PeriodState + CokeState (архитектурный split)
 
