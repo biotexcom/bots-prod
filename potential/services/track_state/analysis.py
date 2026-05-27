@@ -146,6 +146,7 @@ def compute_track_b(
     _doctor_1st_date: date | None = None
     _treatment_kind = TrackBStageKind.EMPTY
     _doctor_2nd_kind = TrackBStageKind.EMPTY
+    doctor_2nd_event_id: int | None = None
 
     for ev in track_events:
         et = ev.event_type
@@ -196,6 +197,7 @@ def compute_track_b(
                 elif kind == "doctor_2nd":
                     raw_d2 = p.get("scheduled_date")
                     _doctor_2nd_kind = TrackBStageKind.ACTIVE
+                    doctor_2nd_event_id = ev.id
                     if state.kind != TrackStateKind.TREATMENT_ACTIVE:
                         state = AnalysisTrackState(
                             kind=TrackStateKind.WAITING_DONOR_VERDICT,
@@ -458,7 +460,7 @@ def compute_track_b(
 
         elif et == EventType.ANALYSIS_DONOR_RESULT:
             prev = p.get("previous_event_id")
-            if prev != analysis_result_ok_event_id:
+            if prev != analysis_result_ok_event_id and prev != doctor_2nd_event_id:
                 continue
             donor_verdict = p.get("verdict")
             donor_closed_at = ev.created_at.date()
@@ -499,6 +501,7 @@ def compute_track_b(
                 continue
             analysis_result_ok_event_id = None
             analysis_result_ok_date = None
+            doctor_2nd_event_id = None
 
     # Post-fold: fill overdue_days / days_since_submit for active kinds.
     if state.kind == TrackStateKind.ANALYSIS_ACTIVE:
