@@ -46,6 +46,7 @@ from dishka import FromDishka
 from dishka.integrations.aiogram import inject
 
 from call_bot.errors import ContactNotFoundError
+from call_bot.services.main_message_service import MainMessageService
 from libs.config import Settings
 from libs.flows.text_input_cli import handle_confirm_callback, start_cli_normalization
 from libs.flows.text_input_llm import (
@@ -67,8 +68,11 @@ from potential.features.potential_pipeline.handlers.archive.auto_criteria import
 from potential.features.potential_pipeline.render.flow_screen import (
     build_flow_screen_text,
 )
+from potential.features.potential_pipeline.handlers.navigate_to_list import (
+    fetch_list_preserving_ui,
+)
 from potential.features.potential_pipeline.render.list_view import (
-    fire_and_forget_list_render,
+    render_list,
 )
 from potential.features.potential_pipeline.render.main_card import (
     fire_and_forget_card_render,
@@ -94,7 +98,6 @@ from potential.services.protocols import (
     ContactArchiver,
     ListPageFetcher,
 )
-from potential.services.track_state.filter_migration import parse_filter_or_default
 
 logger = structlog.get_logger(__name__)
 
@@ -630,6 +633,7 @@ def create_archive_flow_router() -> Router:
         settings: FromDishka[Settings],
         session: FromDishka[RedisPotentialSession],
         list_fetcher: FromDishka[ListPageFetcher],
+        main_msg: FromDishka[MainMessageService],
     ) -> None:
         assert cb.from_user is not None
         data = await state.get_data()
@@ -648,6 +652,7 @@ def create_archive_flow_router() -> Router:
             settings=settings,
             session=session,
             list_fetcher=list_fetcher,
+            main_msg=main_msg,
             telegram_id=cb.from_user.id,
             contact_id=int(data["contact_id"]),
             entry_msg_id=int(data["entry_msg_id"]),
@@ -842,6 +847,7 @@ async def _archive_and_render(
     settings: Settings,
     session: RedisPotentialSession,
     list_fetcher: ListPageFetcher,
+    main_msg: MainMessageService,
     telegram_id: int,
     contact_id: int,
     entry_msg_id: int,
@@ -891,22 +897,10 @@ async def _archive_and_render(
         return
 
     ui = await session.get_ui_state(telegram_id)
-    page = ui["page"] or 1
-    filter_key = ui["filter"]
-    active_filter = parse_filter_or_default(filter_key)
-    page_data = await list_fetcher.fetch_page(
-        telegram_id,
-        filter_=active_filter,
-        page=page,
-    )
-    await session.save_ui_state(
-        telegram_id,
-        page=page_data.page,
-        filter_key=filter_key,
-        opened_contact_id=None,
-    )
-    fire_and_forget_list_render(bot, telegram_id, page_data, msg_id=entry_msg_id)
+    page_data = await fetch_list_preserving_ui(session, list_fetcher, telegram_id, ui)
+    await render_list(bot, telegram_id, page_data, msg_id=entry_msg_id)
     callback_answer.text = MainCardTemplates.popup_archived()
+    await main_msg.set_anchor_block(telegram_id, blocked_tabs=frozenset())
     logger.info(
         "archive_navigated_to_list",
         telegram_id=telegram_id,

@@ -18,6 +18,9 @@ from potential.features.potential_pipeline.callbacks import (
     PeriodMenuSub,
     PotCard,
 )
+from potential.features.potential_pipeline.handlers.navigate_to_list import (
+    fetch_list_preserving_ui,
+)
 from potential.features.potential_pipeline.render.list_view import (
     fire_and_forget_list_render,
 )
@@ -82,23 +85,13 @@ async def handle_pot_card_back_to_list(
     assert callback.from_user is not None
     assert callback.bot is not None
     telegram_id = callback.from_user.id
-    msg_id, _ = await session.get_handler_state(telegram_id)
+    msg_id, ui = await session.get_handler_state(telegram_id)
     await state.clear()
     if msg_id is None:
         logger.warning("pot_back_no_msg_id", telegram_id=telegram_id)
         return
-    page_data = await list_fetcher.fetch_page(
-        telegram_id,
-        filter_=None,
-        page=1,
-    )
-    await session.save_ui_state(
-        telegram_id,
-        page=1,
-        filter_key=None,
-        opened_contact_id=None,
-        search_query=None,
-        sub_filter=None,
+    page_data = await fetch_list_preserving_ui(
+        session, list_fetcher, telegram_id, ui,
     )
     fire_and_forget_list_render(
         callback.bot,

@@ -13,6 +13,7 @@ from aiogram.utils.callback_answer import CallbackAnswer
 from dishka import FromDishka
 from dishka.integrations.aiogram import inject
 
+from call_bot.services.main_message_service import MainMessageService
 from libs.config import Settings
 from libs.flows.date_picker import build_calendar
 from libs.flows.text_input_llm import FlowStepAction, FlowStepCb
@@ -30,8 +31,11 @@ from potential.features.potential_pipeline.handlers.track_d.states import FlyOkS
 from potential.features.potential_pipeline.render.flow_screen import (
     build_flow_screen_text,
 )
+from potential.features.potential_pipeline.handlers.navigate_to_list import (
+    fetch_list_preserving_ui,
+)
 from potential.features.potential_pipeline.render.list_view import (
-    fire_and_forget_list_render,
+    render_list,
 )
 from potential.features.potential_pipeline.render.main_card import (
     fire_and_forget_card_render,
@@ -44,7 +48,6 @@ from potential.features.potential_pipeline.templates.main_card import (
 )
 from potential.repositories.redis_potential_session import RedisPotentialSession
 from potential.services.protocols import CardFetcher, FlownMarker, ListPageFetcher
-from potential.services.track_state.filter_migration import parse_filter_or_default
 
 logger = structlog.get_logger(__name__)
 
@@ -61,6 +64,7 @@ async def handle_fly_ok_save(
     session: RedisPotentialSession,
     list_fetcher: ListPageFetcher,
     settings: Settings,
+    main_msg: MainMessageService,
     callback_answer: CallbackAnswer | None = None,
 ) -> None:
     card = await card_fetcher.fetch_card(
@@ -96,28 +100,11 @@ async def handle_fly_ok_save(
         )
         return
     ui = await session.get_ui_state(telegram_id)
-    page = ui["page"] or 1
-    filter_key = ui["filter"]
-    active_filter = parse_filter_or_default(filter_key)
-    page_data = await list_fetcher.fetch_page(
-        telegram_id,
-        filter_=active_filter,
-        page=page,
-    )
-    await session.save_ui_state(
-        telegram_id,
-        page=page_data.page,
-        filter_key=filter_key,
-        opened_contact_id=None,
-    )
-    fire_and_forget_list_render(
-        bot,
-        telegram_id,
-        page_data,
-        msg_id=entry_msg_id,
-    )
+    page_data = await fetch_list_preserving_ui(session, list_fetcher, telegram_id, ui)
+    await render_list(bot, telegram_id, page_data, msg_id=entry_msg_id)
     if callback_answer is not None:
         callback_answer.text = MainCardTemplates.popup_flown()
+    await main_msg.set_anchor_block(telegram_id, blocked_tabs=frozenset())
     logger.info(
         "fly_ok_navigated_to_list",
         telegram_id=telegram_id,
@@ -214,6 +201,7 @@ def create_fly_ok_router() -> Router:
         session: FromDishka[RedisPotentialSession],
         list_fetcher: FromDishka[ListPageFetcher],
         settings: FromDishka[Settings],
+        main_msg: FromDishka[MainMessageService],
     ) -> None:
         lang = _lang_var.get()
         calendar = build_calendar(lang)
@@ -238,6 +226,7 @@ def create_fly_ok_router() -> Router:
             session=session,
             list_fetcher=list_fetcher,
             settings=settings,
+            main_msg=main_msg,
             callback_answer=callback_answer,
         )
 

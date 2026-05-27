@@ -203,6 +203,8 @@ async def test_switch_to_potential_renders_list_and_clears_opened(
             "filter": None,
             "opened_contact_id": 777,
             "search_query": None,
+            "sub_filter": None,
+            "current_screen": None,
         }
     )
 
@@ -212,12 +214,16 @@ async def test_switch_to_potential_renders_list_and_clears_opened(
         TID,
         filter_=None,
         page=1,
+        search_query=None,
+        sub_filter=None,
     )
     pot_session_mock.save_ui_state.assert_awaited_with(
         TID,
         page=1,
         filter_key=None,
         opened_contact_id=None,
+        search_query=None,
+        sub_filter=None,
     )
 
 
@@ -237,10 +243,12 @@ async def test_switch_to_potential_applies_session_filter(
             "filter": "track_a",
             "opened_contact_id": None,
             "search_query": None,
+            "sub_filter": None,
+            "current_screen": None,
         }
     )
     list_fetcher_mock.fetch_page.return_value = ListPageData(
-        rows=(),
+        rows=(MagicMock(),),
         page=2,
         total_pages=2,
         total=15,
@@ -255,12 +263,16 @@ async def test_switch_to_potential_applies_session_filter(
         TID,
         filter_=FilterCategory.TRACK_A,
         page=2,
+        search_query=None,
+        sub_filter=None,
     )
     pot_session_mock.save_ui_state.assert_awaited_with(
         TID,
         page=2,
         filter_key="track_a",
         opened_contact_id=None,
+        search_query=None,
+        sub_filter=None,
     )
 
 

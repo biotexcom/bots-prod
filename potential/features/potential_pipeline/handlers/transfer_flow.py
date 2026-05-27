@@ -19,8 +19,11 @@ from libs.models.enums import ManagerRole
 from libs.telegram.colored_button import styled_button
 from libs.telegram.edit_message import edit_message
 from potential.features.potential_pipeline.callbacks import TransferCb
+from potential.features.potential_pipeline.handlers.navigate_to_list import (
+    fetch_list_preserving_ui,
+)
 from potential.features.potential_pipeline.render.list_view import (
-    fire_and_forget_list_render,
+    render_list,
 )
 from potential.features.potential_pipeline.render.main_card import (
     build_main_card_text,
@@ -32,7 +35,6 @@ from potential.features.potential_pipeline.templates.transfer import (
 from potential.models.card_data import PotentialCardData
 from potential.repositories.redis_potential_session import RedisPotentialSession
 from potential.services.protocols import CardFetcher, ContactReassigner, ListPageFetcher
-from potential.services.track_state.filter_migration import parse_filter_or_default
 
 logger = structlog.get_logger(__name__)
 
@@ -144,33 +146,9 @@ def create_transfer_router() -> Router:
             callback_answer.text = TransferTemplates.no_managers()
             return
 
-        page = ui["page"] or 1
-        filter_key = ui["filter"]
-        search_query = ui["search_query"]
-        await session.save_ui_state(
-            tid,
-            page=page,
-            filter_key=filter_key,
-            opened_contact_id=None,
-            search_query=search_query,
-            sub_filter=None,
-        )
-        page_data = await list_fetcher.fetch_page(
-            tid,
-            filter_=parse_filter_or_default(filter_key),
-            page=page,
-            search_query=search_query,
-        )
-        fire_and_forget_list_render(
-            callback.bot,
-            tid,
-            page_data,
-            msg_id=msg_id,
-        )
-        await main_msg.set_anchor_block(
-            tid,
-            blocked_tabs=frozenset(),
-        )
+        page_data = await fetch_list_preserving_ui(session, list_fetcher, tid, ui)
+        await render_list(callback.bot, tid, page_data, msg_id=msg_id)
+        await main_msg.set_anchor_block(tid, blocked_tabs=frozenset())
         callback_answer.text = TransferTemplates.success(manager_name)
         logger.info(
             "contact_transferred",

@@ -18,18 +18,22 @@ async def test_fly_ok_save_calls_mark_flown() -> None:
     card.coke.coke_event_id = 50
     card_fetcher.fetch_card.return_value = card
     session = AsyncMock()
-    session.get_ui_state.return_value = {"page": 1, "filter": None}
+    session.get_ui_state.return_value = {
+        "page": 1, "filter": None, "opened_contact_id": None,
+        "search_query": None, "sub_filter": None, "current_screen": None,
+    }
     list_fetcher = AsyncMock()
     page_data = MagicMock()
     page_data.page = 1
+    page_data.rows = (MagicMock(),)
     list_fetcher.fetch_page.return_value = page_data
     callback_answer = MagicMock()
 
     with pytest.MonkeyPatch.context() as mp:
-        mock_render = MagicMock()
+        mock_render = AsyncMock()
         mp.setattr(
             "potential.features.potential_pipeline.handlers.track_d"
-            ".fly_ok_picker.fire_and_forget_list_render",
+            ".fly_ok_picker.render_list",
             mock_render,
         )
         settings = MagicMock()
@@ -45,6 +49,7 @@ async def test_fly_ok_save_calls_mark_flown() -> None:
             session=session,
             list_fetcher=list_fetcher,
             settings=settings,
+            main_msg=AsyncMock(),
             callback_answer=callback_answer,
         )
     marker.mark_flown.assert_called_once_with(

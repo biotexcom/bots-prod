@@ -46,7 +46,9 @@ from potential.features.potential_pipeline.render.list_view import (
 )
 from potential.repositories.redis_potential_session import RedisPotentialSession
 from potential.services.protocols import ListPageFetcher
-from potential.services.track_state.filter_migration import parse_filter_or_default
+from potential.features.potential_pipeline.handlers.navigate_to_list import (
+    fetch_list_preserving_ui,
+)
 
 if TYPE_CHECKING:
     from call_bot.models.card_data import CardData
@@ -246,20 +248,7 @@ class TabRenderCoordinator:
         telegram_id: int,
     ) -> tuple[str, InlineKeyboardMarkup]:
         ui = await self._pot_session.get_ui_state(telegram_id)
-        page = max(ui["page"], 1)
-        filter_key = ui["filter"]
-        active = parse_filter_or_default(filter_key) if filter_key else None
-        filter_key = active.value if active else None
-        page_data = await self._list_fetcher.fetch_page(
-            telegram_id,
-            filter_=active,
-            page=page,
-        )
-        # Tab switch always shows LIST — clear opened_contact_id.
-        await self._pot_session.save_ui_state(
-            telegram_id,
-            page=page_data.page,
-            filter_key=filter_key,
-            opened_contact_id=None,
+        page_data = await fetch_list_preserving_ui(
+            self._pot_session, self._list_fetcher, telegram_id, ui,
         )
         return build_list_text(page_data), build_list_keyboard(page_data)

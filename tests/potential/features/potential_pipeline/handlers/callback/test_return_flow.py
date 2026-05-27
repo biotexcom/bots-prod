@@ -41,13 +41,17 @@ def _mock_list_fetcher() -> AsyncMock:
     page = MagicMock()
     page.page = 1
     page.total_pages = 1
+    page.rows = (MagicMock(),)
     f.fetch_page = AsyncMock(return_value=page)
     return f
 
 
 def _mock_session() -> AsyncMock:
     s = AsyncMock()
-    s.get_ui_state = AsyncMock(return_value={"page": 1, "filter": None})
+    s.get_ui_state = AsyncMock(return_value={
+        "page": 1, "filter": None, "opened_contact_id": None,
+        "search_query": None, "sub_filter": None, "current_screen": None,
+    })
     s.save_ui_state = AsyncMock()
     return s
 
@@ -240,7 +244,7 @@ class TestReturnAndRender:
             ) as cleanup,
             patch(
                 "potential.features.potential_pipeline.handlers.callback."
-                "return_flow.fire_and_forget_list_render",
+                "return_flow.render_list",
             ) as fnf,
         ):
             await _return_and_render(
@@ -250,6 +254,7 @@ class TestReturnAndRender:
                 queue_returner=queue_returner,
                 session=_mock_session(),
                 list_fetcher=_mock_list_fetcher(),
+                main_msg=AsyncMock(),
                 telegram_id=_TG_ID,
                 contact_id=_CID,
                 entry_msg_id=_MSG_ID,
@@ -278,7 +283,7 @@ class TestReturnAndRender:
             ) as cleanup,
             patch(
                 "potential.features.potential_pipeline.handlers.callback."
-                "return_flow.fire_and_forget_list_render",
+                "return_flow.render_list",
             ) as fnf,
         ):
             await _return_and_render(
@@ -288,6 +293,7 @@ class TestReturnAndRender:
                 queue_returner=queue_returner,
                 session=_mock_session(),
                 list_fetcher=_mock_list_fetcher(),
+                main_msg=AsyncMock(),
                 telegram_id=_TG_ID,
                 contact_id=_CID,
                 entry_msg_id=_MSG_ID,
@@ -326,7 +332,7 @@ class TestReturnAndRender:
             ),
             patch(
                 "potential.features.potential_pipeline.handlers.callback."
-                "return_flow.fire_and_forget_list_render",
+                "return_flow.render_list",
             ),
         ):
             await _return_and_render(
@@ -336,6 +342,7 @@ class TestReturnAndRender:
                 queue_returner=queue_returner,
                 session=_mock_session(),
                 list_fetcher=_mock_list_fetcher(),
+                main_msg=AsyncMock(),
                 telegram_id=_TG_ID,
                 contact_id=_CID,
                 entry_msg_id=_MSG_ID,

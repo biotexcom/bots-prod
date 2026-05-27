@@ -297,13 +297,17 @@ def _mock_list_fetcher() -> AsyncMock:
     page = MagicMock()
     page.page = 1
     page.total_pages = 1
+    page.rows = (MagicMock(),)
     f.fetch_page = AsyncMock(return_value=page)
     return f
 
 
 def _mock_session() -> AsyncMock:
     s = AsyncMock()
-    s.get_ui_state = AsyncMock(return_value={"page": 1, "filter": None})
+    s.get_ui_state = AsyncMock(return_value={
+        "page": 1, "filter": None, "opened_contact_id": None,
+        "search_query": None, "sub_filter": None, "current_screen": None,
+    })
     s.save_ui_state = AsyncMock()
     return s
 
@@ -331,6 +335,7 @@ async def test_archive_and_render_writes_then_renders_list() -> None:
         settings=settings,
         session=session,
         list_fetcher=_mock_list_fetcher(),
+        main_msg=AsyncMock(),
         telegram_id=_TG_ID,
         contact_id=_CID,
         entry_msg_id=_MSG_ID,
@@ -369,6 +374,7 @@ async def test_archive_and_render_on_write_error_reverts() -> None:
         settings=settings,
         session=AsyncMock(),
         list_fetcher=AsyncMock(),
+        main_msg=AsyncMock(),
         telegram_id=_TG_ID,
         contact_id=_CID,
         entry_msg_id=_MSG_ID,
@@ -410,6 +416,7 @@ async def test_archive_and_render_post_commit_navigates_to_list() -> None:
         settings=settings,
         session=session,
         list_fetcher=lf,
+        main_msg=AsyncMock(),
         telegram_id=_TG_ID,
         contact_id=_CID,
         entry_msg_id=_MSG_ID,
