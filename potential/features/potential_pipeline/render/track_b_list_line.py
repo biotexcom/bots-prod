@@ -51,7 +51,7 @@ def build_track_b_list_line(state: AnalysisTrackState, today: date) -> TrackLine
                 full_uz=state.donor_full_uz,
             )
         return None
-    return None
+    return build_non_treatment_b_line(state, today)
 
 
 def build_non_treatment_b_line(state: AnalysisTrackState, today: date) -> TrackLine | None:

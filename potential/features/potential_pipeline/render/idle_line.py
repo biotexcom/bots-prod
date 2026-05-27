@@ -20,12 +20,13 @@ _CLOSED: Final[frozenset[TrackStateKind]] = frozenset(
 )
 
 def build_idle_line(row: CandidateRow, today: date) -> tuple[str, str]:
-    candidates: list[tuple[date, TrackStateKind, str, str, str]] = []
+    candidates: list[tuple[date, int, TrackStateKind, str, str, str]] = []
     ck = row.coke
     pk = row.period
     if ck.kind == CokeKind.FINISHED and ck.closed_at is not None:
         candidates.append((
             ck.closed_at,
+            ck.closed_event_id,
             TrackStateKind.CLOSED_SUCCESS,
             "💊",
             ck.closed_reason_ru or ck.full_ru,
@@ -34,6 +35,7 @@ def build_idle_line(row: CandidateRow, today: date) -> tuple[str, str]:
     elif ck.kind == CokeKind.STOPPED and ck.closed_at is not None:
         candidates.append((
             ck.closed_at,
+            ck.closed_event_id,
             TrackStateKind.CLOSED_NEGATIVE,
             "💊",
             ck.closed_reason_ru or ck.full_ru,
@@ -42,6 +44,7 @@ def build_idle_line(row: CandidateRow, today: date) -> tuple[str, str]:
     if pk.kind == PeriodKind.STARTED and pk.period_date is not None:
         candidates.append((
             pk.period_date,
+            pk.closed_event_id,
             TrackStateKind.CLOSED_SUCCESS,
             "🌙",
             pk.closed_reason_ru or pk.full_ru,
@@ -50,6 +53,7 @@ def build_idle_line(row: CandidateRow, today: date) -> tuple[str, str]:
     elif pk.kind == PeriodKind.CANCELLED and pk.closed_at is not None:
         candidates.append((
             pk.closed_at,
+            pk.closed_event_id,
             TrackStateKind.CLOSED_NEGATIVE,
             "🌙",
             pk.closed_reason_ru or pk.full_ru,
@@ -67,6 +71,7 @@ def build_idle_line(row: CandidateRow, today: date) -> tuple[str, str]:
         candidates.append(
             (
                 row.track_b.closed_at,
+                row.track_b.closed_event_id,
                 row.track_b.kind,
                 icon_b,
                 row.track_b.full_ru,
@@ -77,6 +82,7 @@ def build_idle_line(row: CandidateRow, today: date) -> tuple[str, str]:
         candidates.append(
             (
                 row.track_c.closed_at,
+                row.track_c.closed_event_id,
                 row.track_c.kind,
                 "🔖",
                 row.track_c.description_ru,
@@ -93,6 +99,7 @@ def build_idle_line(row: CandidateRow, today: date) -> tuple[str, str]:
         candidates.append(
             (
                 td.dif_date,
+                td.dif_event_id,
                 dif_kind,
                 "💉",
                 td.dif_full_ru,
@@ -103,6 +110,7 @@ def build_idle_line(row: CandidateRow, today: date) -> tuple[str, str]:
         candidates.append(
             (
                 td.flight_date,
+                td.flight_event_id,
                 TrackStateKind.CLOSED_NEGATIVE,
                 "✈️",
                 td.flight_full_ru,
@@ -111,8 +119,8 @@ def build_idle_line(row: CandidateRow, today: date) -> tuple[str, str]:
         )
     if not candidates:
         return _t(ru="💤", uz="💤"), ""
-    candidates.sort(key=lambda c: c[0], reverse=True)
-    close_date, kind, domain_icon, full_ru, full_uz = candidates[0]
+    candidates.sort(key=lambda c: (c[0], c[1]), reverse=True)
+    close_date, _eid, kind, domain_icon, full_ru, full_uz = candidates[0]
     if kind == TrackStateKind.CLOSED_SUCCESS:
         status_icon = "✅"
     elif domain_icon in ("🥼", "🥼🥼"):

@@ -346,6 +346,7 @@ def compute_track_b(
                         closed_at=closed_at,
                         verdict="ok",
                         submitted_at=state.submitted_at,
+                        closed_event_id=ev.id,
                     )
                 analysis_chain_ids = set()
                 appointment_event_id = None
@@ -365,6 +366,7 @@ def compute_track_b(
                     closed_reason_uz=doctor_uz,
                     full_ru=doctor_full_ru,
                     full_uz=doctor_full_uz,
+                    closed_event_id=ev.id,
                 )
                 analysis_chain_ids = set()
                 appointment_event_id = None
@@ -395,6 +397,7 @@ def compute_track_b(
                     is_retake=is_retake,
                     full_ru=cancel_full_ru,
                     full_uz=cancel_full_uz,
+                    closed_event_id=ev.id,
                 )
                 analysis_chain_ids = set()
                 appointment_event_id = None
@@ -416,6 +419,7 @@ def compute_track_b(
                     treatment_description_uz=treatment_description_uz,
                     full_ru=cancel_full_ru,
                     full_uz=cancel_full_uz,
+                    closed_event_id=ev.id,
                 )
                 treatment_chain_ids = set()
                 treatment_event_id = None
@@ -425,6 +429,18 @@ def compute_track_b(
             ):
                 treatment_prev_close = ReasonCode.TREATMENT_COMPLETED.value
                 _treatment_kind = TrackBStageKind.CLOSED_SUCCESS
+                state = AnalysisTrackState(
+                    kind=TrackStateKind.CLOSED_SUCCESS,
+                    substage="treatment_closed",
+                    appointment_date=appointment_date,
+                    closed_at=ev.created_at.date(),
+                    treatment_end_date=treatment_end_date,
+                    treatment_description_ru=treatment_description_ru,
+                    treatment_description_uz=treatment_description_uz,
+                    full_ru=cancel_full_ru,
+                    full_uz=cancel_full_uz,
+                    closed_event_id=ev.id,
+                )
                 treatment_chain_ids = set()
                 treatment_event_id = None
 
@@ -444,6 +460,7 @@ def compute_track_b(
                     verdict="ok",
                     submitted_at=analysis_submitted_at,
                     donor_verdict_at=analysis_result_ok_date,
+                    closed_event_id=ev.id,
                 )
             elif donor_verdict == "rejected":
                 _doctor_2nd_kind = TrackBStageKind.CLOSED_NEGATIVE
@@ -457,6 +474,7 @@ def compute_track_b(
                     donor_verdict_at=analysis_result_ok_date,
                     donor_full_ru=str(p.get("full_ru", "")),
                     donor_full_uz=str(p.get("full_uz", "")),
+                    closed_event_id=ev.id,
                 )
             else:
                 logger.warning(

@@ -7,7 +7,7 @@ from datetime import date, datetime, timedelta
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from potential.models.enums import CardMode, PriorityGroup, TrackStateKind
+from potential.models.enums import CardMode, PriorityGroup, TrackBStageKind, TrackStateKind
 from potential.models.list_page import CandidateRow
 from potential.models.period_enums import CokeKind, PeriodKind
 from potential.models.track_state import (
@@ -279,6 +279,7 @@ class TestComputePriorityGroup:
             track_b=AnalysisTrackState(
                 kind=TrackStateKind.TREATMENT_ACTIVE,
                 treatment_end_date=TODAY + timedelta(days=5),
+                treatment_kind=TrackBStageKind.ACTIVE,
             )
         )
         assert compute_priority_group(row) == PriorityGroup.TREATMENT

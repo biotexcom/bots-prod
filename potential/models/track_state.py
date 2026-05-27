@@ -79,6 +79,7 @@ class PeriodState:
     full_ru: str = ""
     full_uz: str = ""
     prev_close_reason: str | None = None
+    closed_event_id: int = 0
 
 
 @dataclass(frozen=True, slots=True)
@@ -96,6 +97,7 @@ class CokeState:
     full_ru: str = ""
     full_uz: str = ""
     prev_close_reason: str | None = None
+    closed_event_id: int = 0
 
 
 @dataclass(frozen=True, slots=True)
@@ -156,6 +158,7 @@ class AnalysisTrackState:
     treatment_kind: TrackBStageKind = TrackBStageKind.EMPTY
     doctor_2nd_kind: TrackBStageKind = TrackBStageKind.EMPTY
     prev_close_reason: str | None = None
+    closed_event_id: int = 0
 
 
 @dataclass(frozen=True, slots=True)
@@ -180,6 +183,7 @@ class OtherTrackState:
     full_ru: str = ""
     full_uz: str = ""
     prev_close_reason: str | None = None
+    closed_event_id: int = 0
 
 
 @dataclass(frozen=True, slots=True)
@@ -194,3 +198,5 @@ class DifTrackState:
     flight_full_uz: str = ""
     dif_prev_close: str | None = None
     flight_prev_close: str | None = None
+    dif_event_id: int = 0
+    flight_event_id: int = 0

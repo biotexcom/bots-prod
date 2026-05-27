@@ -145,6 +145,7 @@ def compute_track_c(
                     closed_reason_code=rc,
                     full_ru=state.full_ru,
                     full_uz=state.full_uz,
+                    closed_event_id=ev.id,
                 )
                 other_event_id = None
                 chain_ids = set()
@@ -178,6 +179,7 @@ def compute_track_c(
                     closed_reason_uz=reason_uz,
                     full_ru=cancel_full_ru,
                     full_uz=cancel_full_uz,
+                    closed_event_id=ev.id,
                 )
                 other_event_id = None
                 chain_ids = set()

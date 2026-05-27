@@ -367,6 +367,7 @@ def compute_period(
                     period_date=period_date,
                     full_ru=full_ru,
                     full_uz=full_uz,
+                    closed_event_id=ev.id,
                 )
 
         elif (
@@ -392,6 +393,7 @@ def compute_period(
                     closed_reason_uz=str(p.get("full_uz", "") or p.get("short_uz", "")),
                     full_ru=full_ru,
                     full_uz=full_uz,
+                    closed_event_id=ev.id,
                 )
                 waiting_event_id = None
                 waiting_chain_ids = set()
@@ -482,6 +484,7 @@ def compute_coke(
                     extension_count=extension_count,
                     full_ru=full_ru,
                     full_uz=full_uz,
+                    closed_event_id=ev.id,
                 )
                 coke_event_id = None
 
@@ -511,6 +514,7 @@ def compute_coke(
                     extension_count=extension_count,
                     full_ru=full_ru,
                     full_uz=full_uz,
+                    closed_event_id=ev.id,
                 )
                 coke_event_id = None
 

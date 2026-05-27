@@ -41,6 +41,8 @@ def compute_track_d(events: Iterable[CandidateEvent]) -> DifTrackState:
     flight_full_uz = ""
     dif_prev_close: str | None = None
     flight_prev_close: str | None = None
+    dif_event_id: int = 0
+    flight_event_id: int = 0
 
     for ev in events:
         if ev.event_type not in _TRACK_D_TYPES:
@@ -57,10 +59,12 @@ def compute_track_d(events: Iterable[CandidateEvent]) -> DifTrackState:
             dif_prev_close = "injected"
             dif_phase = "injected"
             dif_date = date.fromisoformat(str(p["date"]))
+            dif_event_id = ev.id
 
         elif ev.event_type == EventType.DIF_SKIPPED:
             dif_prev_close = "skipped"
             dif_phase = "skipped"
+            dif_event_id = ev.id
             skip_date_raw = p.get("skip_date")
             dif_date = (
                 date.fromisoformat(str(skip_date_raw))
@@ -79,6 +83,7 @@ def compute_track_d(events: Iterable[CandidateEvent]) -> DifTrackState:
         elif ev.event_type == EventType.NOT_FLOWN:
             flight_prev_close = "not_flown"
             flight_phase = "not_flown"
+            flight_event_id = ev.id
             raw_nf_date = p.get("not_flown_date")
             flight_date = (
                 date.fromisoformat(str(raw_nf_date))
@@ -92,11 +97,13 @@ def compute_track_d(events: Iterable[CandidateEvent]) -> DifTrackState:
             flight_prev_close = "flown"
             flight_phase = "flown"
             flight_date = ev.created_at.date()
+            flight_event_id = ev.id
 
         elif ev.event_type == EventType.CONTACT_NOT_JOINED_PROGRAM:
             flight_prev_close = "not_flown"
             flight_phase = "not_flown"
             flight_date = ev.created_at.date()
+            flight_event_id = ev.id
             flight_full_ru = str(p.get("full_ru", "") or p.get("short_ru", ""))
             flight_full_uz = str(p.get("full_uz", "") or p.get("short_uz", ""))
 
@@ -111,4 +118,6 @@ def compute_track_d(events: Iterable[CandidateEvent]) -> DifTrackState:
         flight_full_uz=flight_full_uz,
         dif_prev_close=dif_prev_close,
         flight_prev_close=flight_prev_close,
+        dif_event_id=dif_event_id,
+        flight_event_id=flight_event_id,
     )
