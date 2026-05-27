@@ -11,7 +11,12 @@ from libs.i18n import _lang_var
 from potential.features.potential_pipeline.render.formatting import (
     format_candidate_state_lines,
 )
-from potential.models.enums import CardMode, PriorityGroup, TrackStateKind
+from potential.models.enums import (
+    CardMode,
+    PriorityGroup,
+    TrackBStageKind,
+    TrackStateKind,
+)
 from potential.models.list_page import CandidateRow
 from potential.models.period_enums import CokeKind, PeriodKind
 from potential.models.track_state import (
@@ -83,6 +88,7 @@ def test_c_active_parallel_main_line_is_highest_priority() -> None:
         ),
         track_b=AnalysisTrackState(
             kind=TrackStateKind.ANALYSIS_ACTIVE,
+            analyses_kind=TrackBStageKind.ACTIVE,
             appointment_date=TODAY + timedelta(days=5),
         ),
         track_c=OtherTrackState(
@@ -104,6 +110,7 @@ def test_a_and_b_parallel_one_main_line() -> None:
         ),
         track_b=AnalysisTrackState(
             kind=TrackStateKind.TREATMENT_ACTIVE,
+            treatment_kind=TrackBStageKind.ACTIVE,
             treatment_end_date=TODAY + timedelta(days=5),
         ),
         group=PriorityGroup.TREATMENT,
@@ -121,6 +128,7 @@ def test_determining_track_first_in_main_line() -> None:
         ),
         track_b=AnalysisTrackState(
             kind=TrackStateKind.TREATMENT_ACTIVE,
+            treatment_kind=TrackBStageKind.ACTIVE,
             treatment_end_date=TODAY + timedelta(days=5),
         ),
         group=PriorityGroup.TREATMENT,
@@ -150,6 +158,7 @@ def test_treatment_active_one_line(self: object = None) -> None:
     row = _row(
         track_b=AnalysisTrackState(
             kind=TrackStateKind.TREATMENT_ACTIVE,
+            treatment_kind=TrackBStageKind.ACTIVE,
             treatment_end_date=TODAY + timedelta(days=5),
         ),
         group=PriorityGroup.TREATMENT,
@@ -163,6 +172,7 @@ def test_treatment_active_no_short_no_extra_line() -> None:
     row = _row(
         track_b=AnalysisTrackState(
             kind=TrackStateKind.TREATMENT_ACTIVE,
+            treatment_kind=TrackBStageKind.ACTIVE,
             treatment_end_date=TODAY + timedelta(days=5),
         ),
         group=PriorityGroup.TREATMENT,
@@ -232,6 +242,7 @@ def test_analysis_active_no_short_line() -> None:
     row = _row(
         track_b=AnalysisTrackState(
             kind=TrackStateKind.ANALYSIS_ACTIVE,
+            analyses_kind=TrackBStageKind.ACTIVE,
             appointment_date=TODAY + timedelta(days=5),
         ),
         group=PriorityGroup.ANALYSES,
@@ -245,6 +256,7 @@ def test_donor_verdict_one_line() -> None:
     row = _row(
         track_b=AnalysisTrackState(
             kind=TrackStateKind.WAITING_DONOR_VERDICT,
+            doctor_2nd_kind=TrackBStageKind.ACTIVE,
             substage="donor_2nd_waiting",
             donor_verdict_at=TODAY + timedelta(days=15),
         ),

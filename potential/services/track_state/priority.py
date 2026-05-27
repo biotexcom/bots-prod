@@ -2,20 +2,10 @@
 
 from __future__ import annotations
 
-from typing import Final
-
 from potential.models.enums import PriorityGroup, TrackBStageKind, TrackStateKind
 from potential.models.list_page import CandidateRow
 from potential.models.period_enums import CokeKind, PeriodKind
 from potential.models.track_state import CokeState, DifTrackState, PeriodState
-
-ACTIVE_B: Final[frozenset[TrackStateKind]] = frozenset(
-    {
-        TrackStateKind.ANALYSIS_ACTIVE,
-        TrackStateKind.TREATMENT_ACTIVE,
-        TrackStateKind.WAITING_DONOR_VERDICT,
-    }
-)
 
 
 def is_a_active(period: PeriodState, coke: CokeState) -> bool:
@@ -37,12 +27,11 @@ def list_visible_tracks(row: CandidateRow) -> list[str]:
     if is_a_active(row.period, row.coke):
         visible.append("A")
     b = row.track_b
-    if (
-        b.kind in ACTIVE_B
-        or b.analyses_kind == TrackBStageKind.ACTIVE
-        or b.doctor_1st_kind == TrackBStageKind.ACTIVE
-        or b.treatment_kind == TrackBStageKind.ACTIVE
-        or b.doctor_2nd_kind == TrackBStageKind.ACTIVE
+    if TrackBStageKind.ACTIVE in (
+        b.analyses_kind,
+        b.doctor_1st_kind,
+        b.treatment_kind,
+        b.doctor_2nd_kind,
     ):
         visible.append("B")
     if row.track_c.kind == TrackStateKind.OTHER_ACTIVE:
@@ -64,15 +53,6 @@ def group_for_track(row: CandidateRow, track_letter: str) -> PriorityGroup:
             return PriorityGroup.WAITING_PERIOD
         return PriorityGroup.IDLE
     if track_letter == "B":
-        if row.track_b.kind == TrackStateKind.ANALYSIS_ACTIVE:
-            if (
-                row.track_b.substage == "doctor_1st_waiting"
-                or row.track_b.doctor_1st_kind == TrackBStageKind.ACTIVE
-            ):
-                return PriorityGroup.DOCTOR_1ST
-            return PriorityGroup.ANALYSES
-        if row.track_b.kind == TrackStateKind.WAITING_DONOR_VERDICT:
-            return PriorityGroup.DOCTOR_2ND
         b = row.track_b
         if b.doctor_1st_kind == TrackBStageKind.ACTIVE:
             return PriorityGroup.DOCTOR_1ST

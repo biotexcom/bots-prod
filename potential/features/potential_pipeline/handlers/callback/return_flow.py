@@ -45,7 +45,11 @@ from redis.asyncio import Redis
 from call_bot.errors import ContactNotFoundError
 from call_bot.services.main_message_service import MainMessageService
 from libs.config import Settings
-from libs.flows.text_input_cli import handle_confirm_callback, start_cli_normalization
+from libs.flows.text_input_cli import (
+    delete_cli_messages,
+    handle_confirm_callback,
+    start_cli_normalization,
+)
 from libs.flows.text_input_llm import (
     FlowStepAction,
     FlowStepCb,
@@ -616,8 +620,11 @@ def create_callback_flow_router() -> Router:
         card_fetcher: FromDishka[CardFetcher],
     ) -> None:
         assert cb.from_user is not None
+        assert cb.bot is not None
         data = await state.get_data()
         contact_id = int(data["contact_id"])
+        cli_msg_ids: list[int] = list(data.get("cli_msg_ids", []))
+        await delete_cli_messages(cb.bot, cb.from_user.id, cli_msg_ids)
         contact_missing = False
         try:
             card = await card_fetcher.fetch_card(
