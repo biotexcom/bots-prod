@@ -126,13 +126,16 @@ async def handle_pot_filter_pick(
         if not page_data.rows:
             callback_answer.text = FilterMenuTemplates.popup_empty_in_category()
             return
-        fire_and_forget_filter_keyboard(
+        list_text = build_list_text(page_data)
+        fire_and_forget_filter_with_list(
             bot=callback.bot,
             chat_id=tid,
             message_id=msg_id,
+            list_text=list_text,
             active=active,
             counts=counts,
             data=page_data,
+            sub_counts=page_data.sub_counts,
         )
         logger.info(
             "pot_filter_reentry",
