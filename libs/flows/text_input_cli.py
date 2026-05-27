@@ -21,7 +21,7 @@ from aiogram.types import CallbackQuery, InlineKeyboardMarkup, Message
 from libs.flows.text_input_llm import FlowStepAction, FlowStepCb
 from libs.services.claude_process_manager import ClaudeProcessManager
 from libs.services.claude_streaming import (
-    _waiting_animation,
+    waiting_animation,
     fire_and_forget_stream,
     stream_to_draft,
 )
@@ -127,7 +127,10 @@ async def start_cli_normalization(
 
     fire_and_forget_stream(
         _normalization_task(
-            tid, bot, process_manager, state,
+            tid,
+            bot,
+            process_manager,
+            state,
             prompt=prompt,
             entity_id=entity_id,
             cli_msg_ids=cli_msg_ids,
@@ -230,9 +233,11 @@ async def handle_edit_callback(
     state: FSMContext,
 ) -> None:
     assert cb.message is not None
-    await cb.message.edit_reply_markup(reply_markup=None)
+    with contextlib.suppress(TelegramBadRequest):
+        await cb.message.edit_reply_markup(reply_markup=None)  # type: ignore[union-attr]
     current = await state.get_state()
-    assert current is not None
+    if current is None or "waiting_llm_review" not in current:
+        return
     input_state = current.replace("waiting_llm_review", "waiting_input")
     await state.set_state(input_state)
 
@@ -248,7 +253,7 @@ async def handle_confirm_callback(
     tid = cb.from_user.id
 
     with contextlib.suppress(TelegramBadRequest):
-        await cb.message.edit_reply_markup(reply_markup=None)
+        await cb.message.edit_reply_markup(reply_markup=None)  # type: ignore[union-attr]
 
     data = await state.get_data()
     entity_id = int(data.get("contact_id", 0))
@@ -262,11 +267,10 @@ async def handle_confirm_callback(
 
     draft_id = random.randint(1, 2**31 - 1)
     translate_wait = asyncio.create_task(
-        _waiting_animation(bot, tid, draft_id),
+        waiting_animation(bot, tid, draft_id),
     )
     translate_prompt = (
-        "TRANSLATE TO UZBEK LATIN. Output ONLY the translation:\n"
-        + final_ru
+        "TRANSLATE TO UZBEK LATIN. Output ONLY the translation:\n" + final_ru
     )
     final_uz = ""
     translate_error = False
@@ -334,5 +338,3 @@ async def handle_confirm_callback(
         correction_count=correction_count,
         duration_sec=round(duration, 1),
     )
-
-

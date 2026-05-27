@@ -17,7 +17,7 @@ class FlowPrompts:
     """Bilingual prompt strings for text-input + date-picker flows.
 
     `text_input()` — used by every `TextInputLLMConfig.prompt_text` consumer.
-    `date_picker()` — used by all date-picker flows (standalone and compound-flow stage-2).
+    `date_picker()` — used by all date-picker flows (standalone and compound stage-2).
     """
 
     @staticmethod

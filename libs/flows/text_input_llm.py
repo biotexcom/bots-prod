@@ -36,6 +36,7 @@ from libs.telegram.edit_message import edit_message
 
 logger = structlog.get_logger(__name__)
 
+
 def _extract_contact_id(callback_data: CallbackData | None) -> int | None:
     """Read `contact_id` from the unpacked callback_data, if present."""
     if callback_data is None:
@@ -119,7 +120,6 @@ class TextInputLLMConfig:
             msg = f"States group attribute {name!r} is not a State"
             raise TypeError(msg)
         return resolved
-
 
 
 def _kb_cancel_only(cancel_label: str) -> InlineKeyboardMarkup:

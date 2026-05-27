@@ -132,7 +132,10 @@ def create_coke_extend_router() -> Router:
         bot: FromDishka[Bot],
     ) -> None:
         await start_cli_normalization(
-            msg, state, bot, process_manager,
+            msg,
+            state,
+            bot,
+            process_manager,
             event_context="причина продления коков",
         )
 

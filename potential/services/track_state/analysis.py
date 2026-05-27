@@ -7,20 +7,27 @@ and keeps only Track B events.
 Rules (analyses-flow.md + main-card.md):
 - Track B events:
     * ACTION_SCHEDULED with payload.kind == "analysis" -> opens a fresh analysis
-      cycle (clears prior chain/closed/treatment state). is_retake flag preserved.
+      cycle (resets analysis chain); preserves active treatment state unless
+      is_retake. is_retake flag preserved.
     * ACTION_SCHEDULED with payload.kind == "treatment" -> opens TREATMENT_ACTIVE.
+    * ACTION_SCHEDULED with payload.kind in {"doctor_1st", "doctor_2nd"} ->
+      sets stage kind; doctor_2nd enters WAITING_DONOR_VERDICT.
     * ACTION_EXTENDED referencing a Track B analysis event -> extension_count++.
     * ACTION_EXTENDED referencing a Track B treatment event ->
-      treatment_extension_count++; added_description_ru/uz appended to
-      treatment_description_ru/uz via "+".
+      treatment_extension_count++; treatment_description_ru/uz overwritten
+      by latest extension.
     * ANALYSIS_SUBMITTED referencing the active appointment -> moves to submitted-
       awaiting-result phase.
     * ANALYSIS_RESULT (verdict in {ok, treatment_needed, rejected}):
-        ok -> CLOSED_SUCCESS.
+        ok -> CLOSED_SUCCESS (surrogate_donor deferred to doctor_2nd scheduling).
         treatment_needed -> stays ANALYSIS_ACTIVE; the next ACTION_SCHEDULED
           (kind=treatment) installs TREATMENT_ACTIVE.
         rejected -> CLOSED_NEGATIVE, closed_reason_code='doctor_reject'.
     * ACTION_CANCELLED with reason_code in {no_show, not_treated} -> CLOSED_NEGATIVE.
+    * ACTION_CANCELLED with reason_code=treatment_completed -> CLOSED_SUCCESS.
+    * ANALYSIS_DONOR_RESULT -> resolves donor verdict (ok/rejected).
+- During TREATMENT_ACTIVE, non-treatment events update per-stage kinds but
+  do NOT overwrite the main state (preserves treatment context).
 - Closed states stay until a new ACTION_SCHEDULED(kind=analysis) resets the cycle.
 
 Event ordering: ANALYSIS_RESULT(treatment_needed) MUST arrive BEFORE
@@ -28,8 +35,8 @@ ACTION_SCHEDULED(kind=treatment) in the event stream (append_many preserves
 list order; created_at ties broken by id, monotonic). The fold reads result
 first, then opens TREATMENT_ACTIVE on the follow-up scheduled event.
 
-Cycle reset: every fresh ACTION_SCHEDULED(kind=analysis) clears chain/counters/
-treatment description so the renderer never shows stale prior-cycle data.
+Cycle reset: every fresh ACTION_SCHEDULED(kind=analysis) resets analysis
+chain/counters but preserves active treatment state.
 
 Timezone: caller MUST pass `business_today()` as `now` for the time-of-render
 fields (overdue_days, days_since_submit). The fold blindly diff'es dates from
@@ -123,7 +130,6 @@ def compute_track_b(
     treatment_end_date: date | None = None
     treatment_description_ru = ""
     treatment_description_uz = ""
-    # S13: bilingual full-text body, overwritten by latest extension.
     treatment_full_ru = ""
     treatment_full_uz = ""
     treatment_extension_count = 0
@@ -194,7 +200,8 @@ def compute_track_b(
                         state = AnalysisTrackState(
                             kind=TrackStateKind.WAITING_DONOR_VERDICT,
                             substage="donor_2nd_waiting",
-                            appointment_date=analysis_appointment_date or appointment_date,
+                            appointment_date=analysis_appointment_date
+                            or appointment_date,
                             donor_verdict_at=parse_iso_date(str(raw_d2))
                             if raw_d2
                             else None,

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import UTC, date, datetime
+from typing import cast
 from unittest.mock import AsyncMock
 
 import pytest
@@ -29,7 +30,13 @@ _NOW = datetime(2026, 5, 27, tzinfo=UTC)
 
 def _make_card(treatment: TreatmentState) -> PotentialCardData:
     return PotentialCardData(
-        contact=Contact(id=1, name="Test", status=ContactStatus.HOT, created_at=_NOW, updated_at=_NOW),
+        contact=Contact(
+            id=1,
+            name="Test",
+            status=ContactStatus.HOT,
+            created_at=_NOW,
+            updated_at=_NOW,
+        ),
         phones=[],
         events=[],
         period=PeriodState(),
@@ -50,13 +57,16 @@ class TestDoctorRejectionTreatment:
         )
 
     async def test_rejection_uses_not_treated(self, service: AnalysisService) -> None:
-        card = _make_card(TreatmentState(
-            kind=TrackBStageKind.ACTIVE,
-            treatment_end_date=date(2026, 6, 1),
-            full_ru="Антибиотики 7 дней",
-            full_uz="Antibiotik 7 kun",
-        ))
-        service._bulk.append_many.return_value = [1, 2, 3]
+        card = _make_card(
+            TreatmentState(
+                kind=TrackBStageKind.ACTIVE,
+                treatment_end_date=date(2026, 6, 1),
+                full_ru="Антибиотики 7 дней",
+                full_uz="Antibiotik 7 kun",
+            )
+        )
+        bulk_mock = cast(AsyncMock, service._bulk)
+        bulk_mock.append_many.return_value = [1, 2, 3]
 
         await service.global_stop_on_doctor_rejection(
             contact_id=1,
@@ -68,18 +78,23 @@ class TestDoctorRejectionTreatment:
             card=card,
         )
 
-        events = service._bulk.append_many.call_args[0][0]
+        events = bulk_mock.append_many.call_args[0][0]
         treatment_event = next(
-            e for e in events
-            if e.get("payload", {}).get("reason_code") in ("not_treated", "treatment_completed")
+            e
+            for e in events
+            if e.get("payload", {}).get("reason_code")
+            in ("not_treated", "treatment_completed")
         )
         assert treatment_event["payload"]["reason_code"] == ReasonCode.NOT_TREATED.value
         assert treatment_event["payload"]["full_ru"] == "Антибиотики 7 дней"
         assert treatment_event["payload"]["full_uz"] == "Antibiotik 7 kun"
 
-    async def test_rejection_no_treatment_no_treatment_event(self, service: AnalysisService) -> None:
+    async def test_rejection_no_treatment_no_treatment_event(
+        self, service: AnalysisService
+    ) -> None:
         card = _make_card(TreatmentState(kind=TrackBStageKind.EMPTY))
-        service._bulk.append_many.return_value = [1, 2]
+        bulk_mock = cast(AsyncMock, service._bulk)
+        bulk_mock.append_many.return_value = [1, 2]
 
         await service.global_stop_on_doctor_rejection(
             contact_id=1,
@@ -91,7 +106,7 @@ class TestDoctorRejectionTreatment:
             card=card,
         )
 
-        events = service._bulk.append_many.call_args[0][0]
+        events = bulk_mock.append_many.call_args[0][0]
         reason_codes = [e["payload"].get("reason_code") for e in events]
         assert "not_treated" not in reason_codes
         assert "treatment_completed" not in reason_codes

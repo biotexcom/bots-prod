@@ -85,7 +85,7 @@ def _track_a_sub_group(row: CandidateRow) -> int:
 
 def _track_a_date(row: CandidateRow, today: date) -> int:
     if row.coke.kind == CokeKind.ACTIVE and row.coke.coke_start is not None:
-        _total = 21 * (1 + row.coke.extension_count)
+        _total = _CYCLE_LENGTH * (1 + row.coke.extension_count)
         return (row.coke.coke_start + timedelta(days=_total - 1) - today).days
     if row.period.kind == PeriodKind.WAITING and row.period.expected is not None:
         return (row.period.expected - today).days

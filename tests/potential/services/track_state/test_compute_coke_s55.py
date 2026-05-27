@@ -11,7 +11,7 @@ from potential.services.track_state.period import compute_coke
 
 
 def _ev(
-    id_: int, event_type: EventType, payload: dict, days_offset: int = 0
+    id_: int, event_type: EventType, payload: dict[str, object], days_offset: int = 0
 ) -> CandidateEvent:
     return CandidateEvent.model_validate(
         {
@@ -29,12 +29,23 @@ class TestNegativeCokeTotalDays:
     def test_stopped_before_start_gives_zero(self) -> None:
         """stop_date < coke_start → coke_total_days == 0, not negative."""
         events = [
-            _ev(1, EventType.ACTION_SCHEDULED, {
-                "kind": "coke_course", "start_date": "2026-06-05",
-            }),
-            _ev(2, EventType.ACTION_CANCELLED, {
-                "reason_code": "stopped_coke", "stop_date": "2026-05-27",
-            }, days_offset=26),
+            _ev(
+                1,
+                EventType.ACTION_SCHEDULED,
+                {
+                    "kind": "coke_course",
+                    "start_date": "2026-06-05",
+                },
+            ),
+            _ev(
+                2,
+                EventType.ACTION_CANCELLED,
+                {
+                    "reason_code": "stopped_coke",
+                    "stop_date": "2026-05-27",
+                },
+                days_offset=26,
+            ),
         ]
         result = compute_coke(events, now=date(2026, 5, 28))
         assert result.kind == CokeKind.STOPPED
@@ -43,12 +54,23 @@ class TestNegativeCokeTotalDays:
     def test_stopped_on_start_gives_one(self) -> None:
         """stop_date == coke_start → coke_total_days == 1."""
         events = [
-            _ev(1, EventType.ACTION_SCHEDULED, {
-                "kind": "coke_course", "start_date": "2026-05-01",
-            }),
-            _ev(2, EventType.ACTION_CANCELLED, {
-                "reason_code": "stopped_coke", "stop_date": "2026-05-01",
-            }, days_offset=0),
+            _ev(
+                1,
+                EventType.ACTION_SCHEDULED,
+                {
+                    "kind": "coke_course",
+                    "start_date": "2026-05-01",
+                },
+            ),
+            _ev(
+                2,
+                EventType.ACTION_CANCELLED,
+                {
+                    "reason_code": "stopped_coke",
+                    "stop_date": "2026-05-01",
+                },
+                days_offset=0,
+            ),
         ]
         result = compute_coke(events, now=date(2026, 5, 2))
         assert result.kind == CokeKind.STOPPED
@@ -57,12 +79,23 @@ class TestNegativeCokeTotalDays:
     def test_finished_before_start_gives_zero(self) -> None:
         """Finished with closed_at < coke_start → coke_total_days == 0."""
         events = [
-            _ev(1, EventType.ACTION_SCHEDULED, {
-                "kind": "coke_course", "start_date": "2026-06-05",
-            }),
-            _ev(2, EventType.ACTION_COMPLETED, {
-                "reason_code": "coke_course_finished", "end_date": "2026-05-27",
-            }, days_offset=26),
+            _ev(
+                1,
+                EventType.ACTION_SCHEDULED,
+                {
+                    "kind": "coke_course",
+                    "start_date": "2026-06-05",
+                },
+            ),
+            _ev(
+                2,
+                EventType.ACTION_COMPLETED,
+                {
+                    "reason_code": "coke_course_finished",
+                    "end_date": "2026-05-27",
+                },
+                days_offset=26,
+            ),
         ]
         result = compute_coke(events, now=date(2026, 5, 28))
         assert result.kind == CokeKind.FINISHED

@@ -1443,13 +1443,23 @@ def _treatment_active_baseline() -> list[CandidateEvent]:
     r = _ev(
         3,
         EventType.ANALYSIS_RESULT,
-        {"previous_event_id": 2, "verdict": "treatment_needed", "full_ru": "g", "full_uz": "g"},
+        {
+            "previous_event_id": 2,
+            "verdict": "treatment_needed",
+            "full_ru": "g",
+            "full_uz": "g",
+        },
         datetime(2026, 4, 12, 10, tzinfo=UTC),
     )
     t = _ev(
         4,
         EventType.ACTION_SCHEDULED,
-        {"kind": "treatment", "end_date": "2026-06-01", "full_ru": "Лечение", "full_uz": "Davolanish"},
+        {
+            "kind": "treatment",
+            "end_date": "2026-06-01",
+            "full_ru": "Лечение",
+            "full_uz": "Davolanish",
+        },
         datetime(2026, 4, 12, 10, 1, tzinfo=UTC),
     )
     return [a, s, r, t]
@@ -1529,7 +1539,12 @@ def test_treatment_preserved_after_analysis_result_rejected() -> None:
     result_rej = _ev(
         12,
         EventType.ANALYSIS_RESULT,
-        {"previous_event_id": 11, "verdict": "rejected", "full_ru": "r", "full_uz": "r"},
+        {
+            "previous_event_id": 11,
+            "verdict": "rejected",
+            "full_ru": "r",
+            "full_uz": "r",
+        },
         datetime(2026, 5, 17, 10, tzinfo=UTC),
     )
     state = compute_track_b([*base, new_a, sub, result_rej], now=date(2026, 5, 18))
@@ -1567,7 +1582,11 @@ def test_treatment_preserved_after_analysis_extended() -> None:
     ext = _ev(
         11,
         EventType.ACTION_EXTENDED,
-        {"kind": "analysis", "previous_event_id": 10, "new_appointment_date": "2026-05-20"},
+        {
+            "kind": "analysis",
+            "previous_event_id": 10,
+            "new_appointment_date": "2026-05-20",
+        },
         datetime(2026, 5, 10, 10, tzinfo=UTC),
     )
     state = compute_track_b([*base, new_a, ext], now=date(2026, 5, 11))
@@ -1590,7 +1609,9 @@ def test_treatment_preserved_after_donor_result_ok() -> None:
         datetime(2026, 5, 20, 10, tzinfo=UTC),
     )
     state = compute_track_b(
-        [*base, d2, donor_ok], now=date(2026, 5, 21), program_type="surrogate_donor",
+        [*base, d2, donor_ok],
+        now=date(2026, 5, 21),
+        program_type="surrogate_donor",
     )
     assert state.kind is TrackStateKind.TREATMENT_ACTIVE
     assert state.treatment_end_date == date(2026, 6, 1)
@@ -1607,11 +1628,18 @@ def test_treatment_preserved_after_donor_result_rejected() -> None:
     donor_rej = _ev(
         11,
         EventType.ANALYSIS_DONOR_RESULT,
-        {"previous_event_id": 10, "donor_verdict": "rejected", "full_ru": "r", "full_uz": "r"},
+        {
+            "previous_event_id": 10,
+            "donor_verdict": "rejected",
+            "full_ru": "r",
+            "full_uz": "r",
+        },
         datetime(2026, 5, 20, 10, tzinfo=UTC),
     )
     state = compute_track_b(
-        [*base, d2, donor_rej], now=date(2026, 5, 21), program_type="surrogate_donor",
+        [*base, d2, donor_rej],
+        now=date(2026, 5, 21),
+        program_type="surrogate_donor",
     )
     assert state.kind is TrackStateKind.TREATMENT_ACTIVE
     assert state.treatment_end_date == date(2026, 6, 1)

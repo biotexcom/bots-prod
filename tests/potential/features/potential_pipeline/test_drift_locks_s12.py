@@ -71,7 +71,7 @@ def test_no_double_emojis_in_potential_templates() -> None:
 
 
 # ---------------------------------------------------------------------------
-# T8 — FlowStepAction collapsed to CANCEL only (S12 one-step contract)
+# T8 — FlowStepAction expected members (cancel + confirm + edit)
 # ---------------------------------------------------------------------------
 
 
@@ -108,10 +108,7 @@ def test_llm_services_write_2_canonical_payload_keys() -> None:
         # least once. (period.finish_coke + other.complete_other write
         # non-bilingual payloads — those are no-op for this drift-lock since
         # we OR-match on whether ANY bilingual write exists in the file.)
-        bilingual_methods = sum(
-            text.count(f'"{k}": ')
-            for k in ("full_ru", "full_uz")
-        )
+        bilingual_methods = sum(text.count(f'"{k}": ') for k in ("full_ru", "full_uz"))
         # Files with no bilingual payload writes (period_service stub case)
         # are still allowed if they use no bilingual fields at all.
         legacy_keys = ('"reason_ru"', '"description_ru"', '"doctor_note_ru"')

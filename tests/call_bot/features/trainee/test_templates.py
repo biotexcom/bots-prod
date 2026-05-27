@@ -30,7 +30,6 @@ class TestBatchListTemplates:
         assert isinstance(result, str)
         assert len(result) > 0
 
-
     @pytest.mark.parametrize("lang", ["ru", "uz"])
     def test_phone_own(self, lang: str) -> None:
         token = _lang_var.set(lang)

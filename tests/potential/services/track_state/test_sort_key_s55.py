@@ -43,21 +43,36 @@ def _row(coke: CokeState) -> CandidateRow:
 
 class TestSortKeyExtensionCount:
     def test_extended_coke_sort_differs_from_no_extension(self) -> None:
-        """Extended coke (41 day range) must sort differently from non-extended (20 day range)."""
-        row_ext = _row(CokeState(
-            kind=CokeKind.ACTIVE, coke_start=TODAY, coke_day=1, extension_count=1,
-        ))
-        row_no_ext = _row(CokeState(
-            kind=CokeKind.ACTIVE, coke_start=TODAY, coke_day=1, extension_count=0,
-        ))
+        """Extended coke (41d range) sorts differently from non-extended (20d)."""
+        row_ext = _row(
+            CokeState(
+                kind=CokeKind.ACTIVE,
+                coke_start=TODAY,
+                coke_day=1,
+                extension_count=1,
+            )
+        )
+        row_no_ext = _row(
+            CokeState(
+                kind=CokeKind.ACTIVE,
+                coke_start=TODAY,
+                coke_day=1,
+                extension_count=0,
+            )
+        )
         key_ext = compute_sort_key(row_ext, TODAY)
         key_no_ext = compute_sort_key(row_no_ext, TODAY)
         assert key_ext[1] == 41
         assert key_no_ext[1] == 20
 
     def test_no_extension_sort_uses_20_day_offset(self) -> None:
-        row = _row(CokeState(
-            kind=CokeKind.ACTIVE, coke_start=TODAY, coke_day=1, extension_count=0,
-        ))
+        row = _row(
+            CokeState(
+                kind=CokeKind.ACTIVE,
+                coke_start=TODAY,
+                coke_day=1,
+                extension_count=0,
+            )
+        )
         key = compute_sort_key(row, TODAY)
         assert key[1] == 20

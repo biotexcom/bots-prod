@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import asyncio
-from typing import AsyncIterator
+from collections.abc import AsyncIterator
 from unittest.mock import AsyncMock, MagicMock
 
 from libs.services.claude_process_manager import StreamEvent
@@ -55,7 +55,7 @@ class TestStreamToDraft:
         pm = MagicMock()
         pm.send = MagicMock(return_value=_aiter_from([error_event]))
 
-        text, error = await stream_to_draft(bot, 123, pm, "prompt")
+        _text, error = await stream_to_draft(bot, 123, pm, "prompt")
         assert error == "Claude unavailable"
 
     async def test_clears_draft_on_completion(self) -> None:

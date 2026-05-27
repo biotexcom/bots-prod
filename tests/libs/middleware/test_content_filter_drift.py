@@ -125,7 +125,8 @@ async def test_waiting_llm_review_states_block_all_content() -> None:
             rule = content_mw._rules.get(review_state.state)
             assert rule is not None, f"Missing rule for {review_state.state}"
             assert rule.allowed == frozenset(), (
-                f"{review_state.state} should block all content but allows {rule.allowed}"
+                f"{review_state.state} blocks all content"
+                f" but allows {rule.allowed}"
             )
 
 

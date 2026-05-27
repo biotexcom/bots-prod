@@ -22,7 +22,7 @@ def test_verdict_ok_has_three_handlers() -> None:
 
 
 def test_verdict_treatment_flow_has_4_callback_handlers() -> None:
-    """S53: stage1_confirm + stage1_cancel + stage2_calendar_step + stage2_cancel = 4."""
+    """S53: confirm + cancel + calendar_step + stage2_cancel = 4."""
     parent = create_verdict_treatment_flow_router()
     assert len(parent.callback_query.handlers) == 4
 
@@ -34,7 +34,7 @@ def test_verdict_treatment_states_group_three_states() -> None:
 
 
 def test_verdict_rejected_flow_has_4_callback_handlers() -> None:
-    """S53: stage1_confirm + stage1_cancel + stage2_calendar_step + stage2_cancel = 4."""
+    """S53: confirm + cancel + calendar_step + stage2_cancel = 4."""
     parent = create_verdict_rejected_flow_router()
     assert len(parent.callback_query.handlers) == 4
 

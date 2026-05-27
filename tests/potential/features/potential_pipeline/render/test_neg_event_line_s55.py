@@ -13,7 +13,7 @@ from potential.models.period_enums import CokeKind
 from potential.models.track_state import CokeState
 
 
-def _ev(payload: dict) -> CandidateEvent:
+def _ev(payload: dict[str, object]) -> CandidateEvent:
     return CandidateEvent(
         id=1,
         contact_id=100,

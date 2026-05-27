@@ -34,7 +34,7 @@ def _callback() -> MagicMock:
 
 
 def test_router_has_expected_handlers() -> None:
-    """S56: stage1_confirm + stage1_cancel + stage2_calendar_step + stage2_cancel = 4."""
+    """S56: confirm + cancel + calendar_step + stage2_cancel = 4."""
     parent = create_other_text_flow_router()
     own = parent.callback_query.handlers
     assert len(own) == 4

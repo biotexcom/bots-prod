@@ -44,17 +44,20 @@ class ContactPhoneRepository:
         return [ContactPhone.model_validate(dict(r)) for r in rows]
 
     async def find_owner_by_phone(
-        self, phone: str,
+        self,
+        phone: str,
     ) -> tuple[int, str] | None:
+        normalized = phone.lstrip("+")
         row = await self._pool.fetchrow(
             "SELECT c.assigned_to, m.pseudonym"
             " FROM call_bot.contact_phones cp"
             " JOIN call_bot.contacts c ON c.id = cp.contact_id"
             " JOIN call_bot.managers m"
             "   ON m.telegram_id = c.assigned_to"
-            " WHERE REPLACE(cp.phone, '+', '') = $1"
+            " WHERE cp.phone = $1 OR cp.phone = $2"
             " LIMIT 1",
-            phone,
+            normalized,
+            "+" + normalized,
         )
         if row is None:
             return None

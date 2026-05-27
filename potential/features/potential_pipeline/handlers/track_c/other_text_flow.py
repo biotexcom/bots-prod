@@ -133,7 +133,10 @@ def create_other_text_flow_router() -> Router:
         settings: FromDishka[Settings],
     ) -> None:
         await start_cli_normalization(
-            msg, state, bot, process_manager,
+            msg,
+            state,
+            bot,
+            process_manager,
             event_context="что мешает пройти программу",
         )
 

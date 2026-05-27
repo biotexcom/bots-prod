@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import random
+from collections.abc import Coroutine
 from typing import Any
 
 import structlog
@@ -24,18 +25,20 @@ _pending: set[asyncio.Task[None]] = set()
 
 def _on_done(task: asyncio.Task[None]) -> None:
     _pending.discard(task)
-    if not task.cancelled() and task.exception():
-        logger.exception("claude_stream_error", task_name=task.get_name())
+    if not task.cancelled() and (exc := task.exception()) is not None:
+        logger.error("claude_stream_error", task_name=task.get_name(), exc_info=exc)
 
 
-async def _waiting_animation(bot: Bot, chat_id: int, draft_id: int) -> None:
+async def waiting_animation(bot: Bot, chat_id: int, draft_id: int) -> None:
     dots = [".", "..", "..."]
     while True:
         phrase = get_random_phrase()
         for dot in dots:
             with contextlib.suppress(TelegramBadRequest, TelegramRetryAfter):
                 await bot.send_message_draft(
-                    chat_id=chat_id, draft_id=draft_id, text=f"{phrase}{dot}",
+                    chat_id=chat_id,
+                    draft_id=draft_id,
+                    text=f"{phrase}{dot}",
                 )
             await asyncio.sleep(0.5)
 
@@ -48,12 +51,12 @@ async def stream_to_draft(
 ) -> tuple[str, str | None]:
     """Stream Claude response with waiting animation. Returns (final_text, error)."""
     draft_id = random.randint(1, 2**31 - 1)
-    waiting_task = asyncio.create_task(_waiting_animation(bot, chat_id, draft_id))
+    waiting_task = asyncio.create_task(waiting_animation(bot, chat_id, draft_id))
     accumulated = ""
     last_draft_len = 0
     last_draft_time = 0.0
     animation_stopped = False
-    loop = asyncio.get_event_loop()
+    loop = asyncio.get_running_loop()
     error_text: str | None = None
 
     try:
@@ -87,7 +90,9 @@ async def stream_to_draft(
                 continue
             try:
                 await bot.send_message_draft(
-                    chat_id=chat_id, draft_id=draft_id, text=draft_text,
+                    chat_id=chat_id,
+                    draft_id=draft_id,
+                    text=draft_text,
                 )
             except TelegramBadRequest:
                 pass
@@ -100,13 +105,15 @@ async def stream_to_draft(
             waiting_task.cancel()
         with contextlib.suppress(TelegramBadRequest):
             await bot.send_message_draft(
-                chat_id=chat_id, draft_id=draft_id, text="​",
+                chat_id=chat_id,
+                draft_id=draft_id,
+                text="​",
             )
 
     return accumulated, error_text
 
 
-def fire_and_forget_stream(coro: Any, *, name: str) -> None:
+def fire_and_forget_stream(coro: Coroutine[Any, Any, None], *, name: str) -> None:
     task = asyncio.create_task(coro, name=name)
     _pending.add(task)
     task.add_done_callback(_on_done)

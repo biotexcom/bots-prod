@@ -37,7 +37,10 @@ async def on_question_logic(
     state: FSMContext,
 ) -> None:
     final_text, error_text = await stream_to_draft(
-        bot, telegram_id, process_manager, question,
+        bot,
+        telegram_id,
+        process_manager,
+        question,
     )
 
     if error_text is not None:
@@ -59,7 +62,10 @@ async def on_question_logic(
             text=final_text,
             parse_mode=ParseMode.HTML,
         )
-    except TelegramBadRequest:
+    except TelegramBadRequest as e:
+        if "can't parse entities" not in str(e):
+            raise
+        logger.info("qa_html_parse_fallback", tid=telegram_id, error=str(e))
         final_msg = await bot.send_message(
             chat_id=telegram_id,
             text=final_text,

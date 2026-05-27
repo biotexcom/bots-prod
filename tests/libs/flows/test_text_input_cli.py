@@ -2,9 +2,15 @@
 
 from __future__ import annotations
 
+from collections.abc import AsyncIterator
 from unittest.mock import AsyncMock, MagicMock
 
-from libs.flows.text_input_cli import handle_edit_callback
+from libs.flows.text_input_cli import (
+    CliSaveContext,
+    handle_confirm_callback,
+    handle_edit_callback,
+)
+from libs.services.claude_process_manager import StreamEvent
 
 
 class TestHandleEditCallback:
@@ -18,13 +24,9 @@ class TestHandleEditCallback:
         state.set_state.assert_awaited_once_with("SomeSG:waiting_input")
 
 
-from libs.flows.text_input_cli import CliSaveContext, handle_confirm_callback
-from libs.services.claude_process_manager import StreamEvent
-
-
 class TestHandleConfirmCallback:
     async def test_translates_and_returns_context(self) -> None:
-        async def fake_send(tid: int, prompt: str):
+        async def fake_send(tid: int, prompt: str) -> AsyncIterator[StreamEvent]:
             yield StreamEvent(kind="text", text="Uzbek translation")
             yield StreamEvent(kind="end", text="Uzbek translation")
 
@@ -54,7 +56,7 @@ class TestHandleConfirmCallback:
         assert result.entry_msg_id == 50
 
     async def test_translation_error_shows_error_message(self) -> None:
-        async def fake_send(tid: int, prompt: str):
+        async def fake_send(tid: int, prompt: str) -> AsyncIterator[StreamEvent]:
             yield StreamEvent(kind="error", text="timeout")
 
         cb = AsyncMock()
@@ -85,7 +87,7 @@ class TestHandleConfirmCallback:
     async def test_handle_confirm_clears_draft_after_translation(self) -> None:
         """After translation, draft is cleared with zero-width space."""
 
-        async def fake_send(tid: int, prompt: str):
+        async def fake_send(tid: int, prompt: str) -> AsyncIterator[StreamEvent]:
             yield StreamEvent(kind="text", text="Uzbek translation")
             yield StreamEvent(kind="end", text="Uzbek translation")
 

@@ -25,6 +25,7 @@ class TestFilterKeyboardBackAction:
         )
         back_row = kb.inline_keyboard[-1]
         back_btn = back_row[0]
+        assert back_btn.callback_data is not None
         assert PotFilterAction.BACK_TO_LIST.value in back_btn.callback_data
 
     def test_level_2_uses_back_from_sub(self) -> None:
@@ -36,4 +37,5 @@ class TestFilterKeyboardBackAction:
         )
         back_row = kb.inline_keyboard[-1]
         back_btn = back_row[0]
+        assert back_btn.callback_data is not None
         assert PotFilterAction.BACK_FROM_SUB.value in back_btn.callback_data

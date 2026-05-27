@@ -12,7 +12,7 @@ from potential.services.track_state.period import compute_coke
 
 
 def _ev(
-    id_: int, event_type: EventType, payload: dict, days_offset: int = 0
+    id_: int, event_type: EventType, payload: dict[str, object], days_offset: int = 0
 ) -> CandidateEvent:
     return CandidateEvent.model_validate(
         {
