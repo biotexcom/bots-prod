@@ -25,7 +25,7 @@ from potential.features.potential_pipeline.render.track_d_list_line import (
     build_track_d_list_line,
 )
 from potential.features.potential_pipeline.render.track_line import TrackLine
-from potential.models.enums import FilterCategory, PriorityGroup, TrackStateKind
+from potential.models.enums import FilterCategory, PriorityGroup, TrackBStageKind, TrackStateKind
 from potential.models.list_page import CandidateRow
 from potential.models.period_enums import CokeKind, PeriodKind
 from potential.services.track_state.priority import (
@@ -66,7 +66,20 @@ def _count_overdue_tracks(row: CandidateRow, today: date) -> int:
         count += 1
     if row.coke.kind == CokeKind.ACTIVE and row.coke.coke_day > _COKE_TOTAL:
         count += 1
-    if row.track_b.overdue_days > 0:
+    b = row.track_b
+    if b.overdue_days > 0:
+        count += 1
+    if (
+        b.doctor_1st_kind == TrackBStageKind.ACTIVE
+        and b.doctor_1st_date is not None
+        and b.doctor_1st_date < today
+    ):
+        count += 1
+    if (
+        b.doctor_2nd_kind == TrackBStageKind.ACTIVE
+        and b.donor_verdict_at is not None
+        and b.donor_verdict_at < today
+    ):
         count += 1
     if row.track_c.kind == TrackStateKind.OTHER_ACTIVE and row.track_c.overdue_days > 0:
         count += 1
