@@ -160,15 +160,16 @@ def compute_track_b(
                 analysis_submitted_at = None
                 _analyses_kind = TrackBStageKind.ACTIVE
                 _doctor_1st_kind = TrackBStageKind.EMPTY
-                state = AnalysisTrackState(
-                    kind=TrackStateKind.ANALYSIS_ACTIVE,
-                    substage="appointment",
-                    appointment_date=appointment_date,
-                    appointment_event_id=appointment_event_id,
-                    is_retake=is_retake,
-                    extension_count=0,
-                    prev_close_reason="retake" if is_retake else None,
-                )
+                if state.kind != TrackStateKind.TREATMENT_ACTIVE or is_retake:
+                    state = AnalysisTrackState(
+                        kind=TrackStateKind.ANALYSIS_ACTIVE,
+                        substage="appointment",
+                        appointment_date=appointment_date,
+                        appointment_event_id=appointment_event_id,
+                        is_retake=is_retake,
+                        extension_count=0,
+                        prev_close_reason="retake" if is_retake else None,
+                    )
             elif kind == "doctor_1st" or kind == "doctor_2nd":
                 analysis_chain_ids.add(ev.id)
                 if kind == "doctor_1st":
@@ -189,17 +190,18 @@ def compute_track_b(
                 elif kind == "doctor_2nd":
                     raw_d2 = p.get("scheduled_date")
                     _doctor_2nd_kind = TrackBStageKind.ACTIVE
-                    state = AnalysisTrackState(
-                        kind=TrackStateKind.WAITING_DONOR_VERDICT,
-                        substage="donor_2nd_waiting",
-                        appointment_date=analysis_appointment_date or appointment_date,
-                        donor_verdict_at=parse_iso_date(str(raw_d2))
-                        if raw_d2
-                        else None,
-                        verdict="ok",
-                        submitted_at=analysis_submitted_at,
-                        analysis_result_event_id=analysis_result_ok_event_id,
-                    )
+                    if state.kind != TrackStateKind.TREATMENT_ACTIVE:
+                        state = AnalysisTrackState(
+                            kind=TrackStateKind.WAITING_DONOR_VERDICT,
+                            substage="donor_2nd_waiting",
+                            appointment_date=analysis_appointment_date or appointment_date,
+                            donor_verdict_at=parse_iso_date(str(raw_d2))
+                            if raw_d2
+                            else None,
+                            verdict="ok",
+                            submitted_at=analysis_submitted_at,
+                            analysis_result_event_id=analysis_result_ok_event_id,
+                        )
             elif kind == "treatment":
                 treatment_event_id = ev.id
                 treatment_chain_ids = {ev.id}
@@ -238,25 +240,24 @@ def compute_track_b(
                 extension_count += 1
                 analysis_chain_ids.add(ev.id)
                 appointment_date = parse_iso_date(str(p["new_appointment_date"]))
-                # Reschedule keeps the prior substage: pre-submit stays
-                # `appointment`, post-submit stays `doctor_1st_waiting`.
-                state = AnalysisTrackState(
-                    kind=TrackStateKind.ANALYSIS_ACTIVE,
-                    substage=(
-                        "doctor_1st_waiting"
-                        if state.submitted_at is not None
-                        else "appointment"
-                    ),
-                    appointment_date=appointment_date,
-                    appointment_event_id=appointment_event_id,
-                    is_retake=is_retake,
-                    extension_count=extension_count,
-                    submitted_at=state.submitted_at,
-                    submitted_event_id=submitted_event_id,
-                    full_ru=str(p.get("full_ru", "")),
-                    full_uz=str(p.get("full_uz", "")),
-                    prev_close_reason=state.prev_close_reason,
-                )
+                if state.kind != TrackStateKind.TREATMENT_ACTIVE:
+                    state = AnalysisTrackState(
+                        kind=TrackStateKind.ANALYSIS_ACTIVE,
+                        substage=(
+                            "doctor_1st_waiting"
+                            if state.submitted_at is not None
+                            else "appointment"
+                        ),
+                        appointment_date=appointment_date,
+                        appointment_event_id=appointment_event_id,
+                        is_retake=is_retake,
+                        extension_count=extension_count,
+                        submitted_at=state.submitted_at,
+                        submitted_event_id=submitted_event_id,
+                        full_ru=str(p.get("full_ru", "")),
+                        full_uz=str(p.get("full_uz", "")),
+                        prev_close_reason=state.prev_close_reason,
+                    )
             elif prev in treatment_chain_ids and treatment_end_date is not None:
                 treatment_extension_count += 1
                 treatment_chain_ids.add(ev.id)
@@ -296,20 +297,21 @@ def compute_track_b(
                 )
                 _analyses_kind = TrackBStageKind.CLOSED_SUCCESS
                 _doctor_1st_kind = TrackBStageKind.ACTIVE
-                state = AnalysisTrackState(
-                    kind=TrackStateKind.ANALYSIS_ACTIVE,
-                    substage="doctor_1st_waiting",
-                    appointment_date=appointment_date,
-                    appointment_event_id=appointment_event_id,
-                    is_retake=is_retake,
-                    extension_count=extension_count,
-                    submitted_at=submitted_at,
-                    submitted_event_id=submitted_event_id,
-                    result_date=result_date,
-                    full_ru=state.full_ru,
-                    full_uz=state.full_uz,
-                    prev_close_reason=state.prev_close_reason,
-                )
+                if state.kind != TrackStateKind.TREATMENT_ACTIVE:
+                    state = AnalysisTrackState(
+                        kind=TrackStateKind.ANALYSIS_ACTIVE,
+                        substage="doctor_1st_waiting",
+                        appointment_date=appointment_date,
+                        appointment_event_id=appointment_event_id,
+                        is_retake=is_retake,
+                        extension_count=extension_count,
+                        submitted_at=submitted_at,
+                        submitted_event_id=submitted_event_id,
+                        result_date=result_date,
+                        full_ru=state.full_ru,
+                        full_uz=state.full_uz,
+                        prev_close_reason=state.prev_close_reason,
+                    )
 
         elif et == EventType.ANALYSIS_RESULT:
             prev = p.get("previous_event_id")
@@ -323,7 +325,9 @@ def compute_track_b(
             doctor_full_uz = str(p.get("full_uz", ""))
             if verdict == "ok":
                 _doctor_1st_kind = TrackBStageKind.CLOSED_SUCCESS
-                if program_type == "surrogate_donor":
+                if state.kind == TrackStateKind.TREATMENT_ACTIVE:
+                    pass
+                elif program_type == "surrogate_donor":
                     analysis_result_ok_event_id = ev.id
                     analysis_result_ok_date = closed_at
                     analysis_submitted_at = state.submitted_at
@@ -354,19 +358,20 @@ def compute_track_b(
                 extension_count = 0
             elif verdict == "rejected":
                 _doctor_1st_kind = TrackBStageKind.CLOSED_NEGATIVE
-                state = AnalysisTrackState(
-                    kind=TrackStateKind.CLOSED_NEGATIVE,
-                    substage="doctor_1st",
-                    appointment_date=appointment_date,
-                    closed_at=closed_at,
-                    verdict="rejected",
-                    closed_reason_code=ReasonCode.DOCTOR_REJECT.value,
-                    closed_reason_ru=doctor_ru,
-                    closed_reason_uz=doctor_uz,
-                    full_ru=doctor_full_ru,
-                    full_uz=doctor_full_uz,
-                    closed_event_id=ev.id,
-                )
+                if state.kind != TrackStateKind.TREATMENT_ACTIVE:
+                    state = AnalysisTrackState(
+                        kind=TrackStateKind.CLOSED_NEGATIVE,
+                        substage="doctor_1st",
+                        appointment_date=appointment_date,
+                        closed_at=closed_at,
+                        verdict="rejected",
+                        closed_reason_code=ReasonCode.DOCTOR_REJECT.value,
+                        closed_reason_ru=doctor_ru,
+                        closed_reason_uz=doctor_uz,
+                        full_ru=doctor_full_ru,
+                        full_uz=doctor_full_uz,
+                        closed_event_id=ev.id,
+                    )
                 analysis_chain_ids = set()
                 appointment_event_id = None
                 submitted_event_id = None
@@ -385,19 +390,20 @@ def compute_track_b(
             cancel_full_uz = str(p.get("full_uz", ""))
             if rc == ReasonCode.NO_SHOW.value and appointment_event_id is not None:
                 _analyses_kind = TrackBStageKind.CLOSED_NEGATIVE
-                state = AnalysisTrackState(
-                    kind=TrackStateKind.CLOSED_NEGATIVE,
-                    substage="appointment",
-                    closed_at=ev.created_at.date(),
-                    closed_reason_code=rc,
-                    closed_reason_ru=reason_ru,
-                    closed_reason_uz=reason_uz,
-                    appointment_date=appointment_date,
-                    is_retake=is_retake,
-                    full_ru=cancel_full_ru,
-                    full_uz=cancel_full_uz,
-                    closed_event_id=ev.id,
-                )
+                if state.kind != TrackStateKind.TREATMENT_ACTIVE:
+                    state = AnalysisTrackState(
+                        kind=TrackStateKind.CLOSED_NEGATIVE,
+                        substage="appointment",
+                        closed_at=ev.created_at.date(),
+                        closed_reason_code=rc,
+                        closed_reason_ru=reason_ru,
+                        closed_reason_uz=reason_uz,
+                        appointment_date=appointment_date,
+                        is_retake=is_retake,
+                        full_ru=cancel_full_ru,
+                        full_uz=cancel_full_uz,
+                        closed_event_id=ev.id,
+                    )
                 analysis_chain_ids = set()
                 appointment_event_id = None
                 submitted_event_id = None
@@ -451,30 +457,32 @@ def compute_track_b(
             donor_closed_at = ev.created_at.date()
             if donor_verdict == "ok":
                 _doctor_2nd_kind = TrackBStageKind.CLOSED_SUCCESS
-                state = AnalysisTrackState(
-                    kind=TrackStateKind.CLOSED_SUCCESS,
-                    substage="doctor_2nd",
-                    appointment_date=analysis_appointment_date,
-                    closed_at=donor_closed_at,
-                    verdict="ok",
-                    submitted_at=analysis_submitted_at,
-                    donor_verdict_at=analysis_result_ok_date,
-                    closed_event_id=ev.id,
-                )
+                if state.kind != TrackStateKind.TREATMENT_ACTIVE:
+                    state = AnalysisTrackState(
+                        kind=TrackStateKind.CLOSED_SUCCESS,
+                        substage="doctor_2nd",
+                        appointment_date=analysis_appointment_date,
+                        closed_at=donor_closed_at,
+                        verdict="ok",
+                        submitted_at=analysis_submitted_at,
+                        donor_verdict_at=analysis_result_ok_date,
+                        closed_event_id=ev.id,
+                    )
             elif donor_verdict == "rejected":
                 _doctor_2nd_kind = TrackBStageKind.CLOSED_NEGATIVE
-                state = AnalysisTrackState(
-                    kind=TrackStateKind.CLOSED_SUCCESS,
-                    substage="doctor_2nd",
-                    appointment_date=analysis_appointment_date,
-                    closed_at=donor_closed_at,
-                    verdict="rejected",
-                    submitted_at=analysis_submitted_at,
-                    donor_verdict_at=analysis_result_ok_date,
-                    donor_full_ru=str(p.get("full_ru", "")),
-                    donor_full_uz=str(p.get("full_uz", "")),
-                    closed_event_id=ev.id,
-                )
+                if state.kind != TrackStateKind.TREATMENT_ACTIVE:
+                    state = AnalysisTrackState(
+                        kind=TrackStateKind.CLOSED_SUCCESS,
+                        substage="doctor_2nd",
+                        appointment_date=analysis_appointment_date,
+                        closed_at=donor_closed_at,
+                        verdict="rejected",
+                        submitted_at=analysis_submitted_at,
+                        donor_verdict_at=analysis_result_ok_date,
+                        donor_full_ru=str(p.get("full_ru", "")),
+                        donor_full_uz=str(p.get("full_uz", "")),
+                        closed_event_id=ev.id,
+                    )
             else:
                 logger.warning(
                     "unknown_donor_verdict_ignored",

@@ -1421,3 +1421,224 @@ def test_analysis_extension_text_preserved_through_submission() -> None:
     assert state.substage == "doctor_1st_waiting"
     assert state.full_ru == "Перенос: болезнь"
     assert state.full_uz == "Ko'chirish: kasallik"
+
+
+# ===== Bugfix 3: treatment preserved during non-treatment events =====
+
+
+def _treatment_active_baseline() -> list[CandidateEvent]:
+    """Build the minimal event chain: analysis → submitted → doctor ok → treatment."""
+    a = _ev(
+        1,
+        EventType.ACTION_SCHEDULED,
+        {"kind": "analysis", "appointment_date": "2026-04-10", "is_retake": False},
+        datetime(2026, 4, 5, 10, tzinfo=UTC),
+    )
+    s = _ev(
+        2,
+        EventType.ANALYSIS_SUBMITTED,
+        {"previous_event_id": 1, "submitted_at": "2026-04-10"},
+        datetime(2026, 4, 10, 14, tzinfo=UTC),
+    )
+    r = _ev(
+        3,
+        EventType.ANALYSIS_RESULT,
+        {"previous_event_id": 2, "verdict": "treatment_needed", "full_ru": "g", "full_uz": "g"},
+        datetime(2026, 4, 12, 10, tzinfo=UTC),
+    )
+    t = _ev(
+        4,
+        EventType.ACTION_SCHEDULED,
+        {"kind": "treatment", "end_date": "2026-06-01", "full_ru": "Лечение", "full_uz": "Davolanish"},
+        datetime(2026, 4, 12, 10, 1, tzinfo=UTC),
+    )
+    return [a, s, r, t]
+
+
+def test_treatment_preserved_after_new_analysis_scheduled() -> None:
+    base = _treatment_active_baseline()
+    new_analysis = _ev(
+        10,
+        EventType.ACTION_SCHEDULED,
+        {"kind": "analysis", "appointment_date": "2026-05-15", "is_retake": False},
+        datetime(2026, 4, 20, 10, tzinfo=UTC),
+    )
+    state = compute_track_b([*base, new_analysis], now=date(2026, 4, 25))
+    assert state.kind is TrackStateKind.TREATMENT_ACTIVE
+    assert state.treatment_end_date == date(2026, 6, 1)
+
+
+def test_treatment_preserved_after_analysis_submitted() -> None:
+    base = _treatment_active_baseline()
+    new_analysis = _ev(
+        10,
+        EventType.ACTION_SCHEDULED,
+        {"kind": "analysis", "appointment_date": "2026-05-15", "is_retake": False},
+        datetime(2026, 4, 20, 10, tzinfo=UTC),
+    )
+    submitted = _ev(
+        11,
+        EventType.ANALYSIS_SUBMITTED,
+        {"previous_event_id": 10, "submitted_at": "2026-05-15"},
+        datetime(2026, 5, 15, 14, tzinfo=UTC),
+    )
+    state = compute_track_b([*base, new_analysis, submitted], now=date(2026, 5, 16))
+    assert state.kind is TrackStateKind.TREATMENT_ACTIVE
+    assert state.treatment_end_date == date(2026, 6, 1)
+
+
+def test_treatment_preserved_after_analysis_result_ok() -> None:
+    base = _treatment_active_baseline()
+    new_a = _ev(
+        10,
+        EventType.ACTION_SCHEDULED,
+        {"kind": "analysis", "appointment_date": "2026-05-15", "is_retake": False},
+        datetime(2026, 4, 20, 10, tzinfo=UTC),
+    )
+    sub = _ev(
+        11,
+        EventType.ANALYSIS_SUBMITTED,
+        {"previous_event_id": 10, "submitted_at": "2026-05-15"},
+        datetime(2026, 5, 15, 14, tzinfo=UTC),
+    )
+    result_ok = _ev(
+        12,
+        EventType.ANALYSIS_RESULT,
+        {"previous_event_id": 11, "verdict": "ok"},
+        datetime(2026, 5, 17, 10, tzinfo=UTC),
+    )
+    state = compute_track_b([*base, new_a, sub, result_ok], now=date(2026, 5, 18))
+    assert state.kind is TrackStateKind.TREATMENT_ACTIVE
+    assert state.treatment_end_date == date(2026, 6, 1)
+
+
+def test_treatment_preserved_after_analysis_result_rejected() -> None:
+    base = _treatment_active_baseline()
+    new_a = _ev(
+        10,
+        EventType.ACTION_SCHEDULED,
+        {"kind": "analysis", "appointment_date": "2026-05-15", "is_retake": False},
+        datetime(2026, 4, 20, 10, tzinfo=UTC),
+    )
+    sub = _ev(
+        11,
+        EventType.ANALYSIS_SUBMITTED,
+        {"previous_event_id": 10, "submitted_at": "2026-05-15"},
+        datetime(2026, 5, 15, 14, tzinfo=UTC),
+    )
+    result_rej = _ev(
+        12,
+        EventType.ANALYSIS_RESULT,
+        {"previous_event_id": 11, "verdict": "rejected", "full_ru": "r", "full_uz": "r"},
+        datetime(2026, 5, 17, 10, tzinfo=UTC),
+    )
+    state = compute_track_b([*base, new_a, sub, result_rej], now=date(2026, 5, 18))
+    assert state.kind is TrackStateKind.TREATMENT_ACTIVE
+    assert state.treatment_end_date == date(2026, 6, 1)
+
+
+def test_treatment_preserved_after_no_show() -> None:
+    base = _treatment_active_baseline()
+    new_a = _ev(
+        10,
+        EventType.ACTION_SCHEDULED,
+        {"kind": "analysis", "appointment_date": "2026-05-15", "is_retake": False},
+        datetime(2026, 4, 20, 10, tzinfo=UTC),
+    )
+    no_show = _ev(
+        11,
+        EventType.ACTION_CANCELLED,
+        {"reason_code": ReasonCode.NO_SHOW.value, "previous_event_id": 10},
+        datetime(2026, 5, 16, 10, tzinfo=UTC),
+    )
+    state = compute_track_b([*base, new_a, no_show], now=date(2026, 5, 17))
+    assert state.kind is TrackStateKind.TREATMENT_ACTIVE
+    assert state.treatment_end_date == date(2026, 6, 1)
+
+
+def test_treatment_preserved_after_analysis_extended() -> None:
+    base = _treatment_active_baseline()
+    new_a = _ev(
+        10,
+        EventType.ACTION_SCHEDULED,
+        {"kind": "analysis", "appointment_date": "2026-05-10", "is_retake": False},
+        datetime(2026, 4, 20, 10, tzinfo=UTC),
+    )
+    ext = _ev(
+        11,
+        EventType.ACTION_EXTENDED,
+        {"kind": "analysis", "previous_event_id": 10, "new_appointment_date": "2026-05-20"},
+        datetime(2026, 5, 10, 10, tzinfo=UTC),
+    )
+    state = compute_track_b([*base, new_a, ext], now=date(2026, 5, 11))
+    assert state.kind is TrackStateKind.TREATMENT_ACTIVE
+    assert state.treatment_end_date == date(2026, 6, 1)
+
+
+def test_treatment_preserved_after_donor_result_ok() -> None:
+    base = _treatment_active_baseline()
+    d2 = _ev(
+        10,
+        EventType.ACTION_SCHEDULED,
+        {"kind": "doctor_2nd", "scheduled_date": "2026-05-20"},
+        datetime(2026, 5, 1, 10, tzinfo=UTC),
+    )
+    donor_ok = _ev(
+        11,
+        EventType.ANALYSIS_DONOR_RESULT,
+        {"previous_event_id": 10, "donor_verdict": "ok"},
+        datetime(2026, 5, 20, 10, tzinfo=UTC),
+    )
+    state = compute_track_b(
+        [*base, d2, donor_ok], now=date(2026, 5, 21), program_type="surrogate_donor",
+    )
+    assert state.kind is TrackStateKind.TREATMENT_ACTIVE
+    assert state.treatment_end_date == date(2026, 6, 1)
+
+
+def test_treatment_preserved_after_donor_result_rejected() -> None:
+    base = _treatment_active_baseline()
+    d2 = _ev(
+        10,
+        EventType.ACTION_SCHEDULED,
+        {"kind": "doctor_2nd", "scheduled_date": "2026-05-20"},
+        datetime(2026, 5, 1, 10, tzinfo=UTC),
+    )
+    donor_rej = _ev(
+        11,
+        EventType.ANALYSIS_DONOR_RESULT,
+        {"previous_event_id": 10, "donor_verdict": "rejected", "full_ru": "r", "full_uz": "r"},
+        datetime(2026, 5, 20, 10, tzinfo=UTC),
+    )
+    state = compute_track_b(
+        [*base, d2, donor_rej], now=date(2026, 5, 21), program_type="surrogate_donor",
+    )
+    assert state.kind is TrackStateKind.TREATMENT_ACTIVE
+    assert state.treatment_end_date == date(2026, 6, 1)
+
+
+def test_per_stage_kinds_update_during_treatment() -> None:
+    """Per-stage _kind variables update even when state.kind is preserved."""
+    base = _treatment_active_baseline()
+    new_a = _ev(
+        10,
+        EventType.ACTION_SCHEDULED,
+        {"kind": "analysis", "appointment_date": "2026-05-15", "is_retake": False},
+        datetime(2026, 4, 20, 10, tzinfo=UTC),
+    )
+    sub = _ev(
+        11,
+        EventType.ANALYSIS_SUBMITTED,
+        {"previous_event_id": 10, "submitted_at": "2026-05-15"},
+        datetime(2026, 5, 15, 14, tzinfo=UTC),
+    )
+    result_ok = _ev(
+        12,
+        EventType.ANALYSIS_RESULT,
+        {"previous_event_id": 11, "verdict": "ok"},
+        datetime(2026, 5, 17, 10, tzinfo=UTC),
+    )
+    state = compute_track_b([*base, new_a, sub, result_ok], now=date(2026, 5, 18))
+    assert state.kind is TrackStateKind.TREATMENT_ACTIVE
+    assert state.doctor_1st_kind == TrackBStageKind.CLOSED_SUCCESS
+    assert state.analyses_kind == TrackBStageKind.CLOSED_SUCCESS
