@@ -111,6 +111,10 @@ async def _drain_all_renders() -> None:
 
     await drain_pending_calendar_edits()
 
+    from libs.services.claude_streaming import drain_pending_streams
+
+    await drain_pending_streams()
+
 
 logger = logging.getLogger("mock_server.client")
 
