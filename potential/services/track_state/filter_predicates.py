@@ -62,25 +62,44 @@ def matches_sub_filter(sub: SubFilterKind, row: CandidateRow) -> bool:
         b = row.track_b
         if b.kind == TrackStateKind.WAITING_DONOR_VERDICT:
             return True
-        return b.kind == TrackStateKind.ANALYSIS_ACTIVE and (
+        if b.kind == TrackStateKind.ANALYSIS_ACTIVE and (
             b.substage == "doctor_1st_waiting"
             or b.doctor_1st_kind == TrackBStageKind.ACTIVE
-        )
+        ):
+            return True
+        if b.kind == TrackStateKind.TREATMENT_ACTIVE:
+            return b.doctor_1st_kind == TrackBStageKind.ACTIVE
+        return False
     if sub == SubFilterKind.TREATMENT:
-        return row.track_b.kind == TrackStateKind.TREATMENT_ACTIVE
+        b = row.track_b
+        if b.kind != TrackStateKind.TREATMENT_ACTIVE:
+            return False
+        return (
+            b.doctor_1st_kind != TrackBStageKind.ACTIVE
+            and b.doctor_2nd_kind != TrackBStageKind.ACTIVE
+            and b.analyses_kind != TrackBStageKind.ACTIVE
+        )
     if sub == SubFilterKind.ANALYSES:
         b = row.track_b
-        return (
-            b.kind == TrackStateKind.ANALYSIS_ACTIVE
-            and b.substage != "doctor_1st_waiting"
-            and b.doctor_1st_kind != TrackBStageKind.ACTIVE
-        )
+        if b.kind == TrackStateKind.ANALYSIS_ACTIVE:
+            return (
+                b.substage != "doctor_1st_waiting"
+                and b.doctor_1st_kind != TrackBStageKind.ACTIVE
+            )
+        if b.kind == TrackStateKind.TREATMENT_ACTIVE:
+            return b.analyses_kind == TrackBStageKind.ACTIVE
+        return False
     if sub == SubFilterKind.FLIGHT:
         return is_d_flight(row.track_d)
     if sub == SubFilterKind.DIF:
         return is_d_active(row.track_d) and not is_d_flight(row.track_d)
     if sub == SubFilterKind.DONOR:
-        return row.track_b.substage in ("donor_2nd_waiting", "doctor_2nd")
+        b = row.track_b
+        if b.substage in ("donor_2nd_waiting", "doctor_2nd"):
+            return True
+        if b.kind == TrackStateKind.TREATMENT_ACTIVE:
+            return b.doctor_2nd_kind == TrackBStageKind.ACTIVE
+        return False
     return False
 
 

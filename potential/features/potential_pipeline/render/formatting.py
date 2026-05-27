@@ -16,6 +16,7 @@ from potential.features.potential_pipeline.render.track_a_list_line import (
     build_track_a_list_line,
 )
 from potential.features.potential_pipeline.render.track_b_list_line import (
+    build_non_treatment_b_line,
     build_track_b_list_line,
 )
 from potential.features.potential_pipeline.render.track_c_list_line import (
@@ -127,11 +128,19 @@ def format_candidate_view(
     track_lines.sort(key=lambda pair: int(group_for_track(row, pair[0])))
 
     treatment_tl: TrackLine | None = None
-    if len(track_lines) > 1:
-        for i, (letter, _) in enumerate(track_lines):
-            if letter == "B" and row.track_b.kind == TrackStateKind.TREATMENT_ACTIVE:
-                treatment_tl = track_lines.pop(i)[1]
-                break
+    if row.track_b.kind == TrackStateKind.TREATMENT_ACTIVE:
+        non_t = build_non_treatment_b_line(row.track_b, today)
+        if non_t is not None:
+            for i, (letter, _) in enumerate(track_lines):
+                if letter == "B":
+                    treatment_tl = track_lines[i][1]
+                    track_lines[i] = ("B", non_t)
+                    break
+        elif len(track_lines) > 1:
+            for i, (letter, _) in enumerate(track_lines):
+                if letter == "B":
+                    treatment_tl = track_lines.pop(i)[1]
+                    break
 
     matched = _FILTER_TO_TRACK.get(filter_) if filter_ is not None else None
     if matched:

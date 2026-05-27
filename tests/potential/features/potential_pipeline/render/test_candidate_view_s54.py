@@ -99,3 +99,37 @@ class TestBugfix3DoctorOverdue:
             ),
         )
         assert _count_overdue_tracks(row, TODAY) == 0
+
+
+class TestBugfix4TreatmentDemotionInTrackB:
+    def test_treatment_plus_analyses_shows_analyses(self) -> None:
+        row = _row(
+            track_b=AnalysisTrackState(
+                kind=TrackStateKind.TREATMENT_ACTIVE,
+                treatment_end_date=TODAY + timedelta(days=5),
+                full_ru="антибиотики",
+                analyses_kind=TrackBStageKind.ACTIVE,
+                appointment_date=TODAY + timedelta(days=3),
+            ),
+            group=PriorityGroup.ANALYSES,
+        )
+        view = format_candidate_view(row, TODAY)
+        assert view is not None
+        assert "🧪" in view.main_line
+        assert any(e.icon == "🤒" for e in view.expandables)
+
+    def test_treatment_plus_doctor_1st_shows_doctor(self) -> None:
+        row = _row(
+            track_b=AnalysisTrackState(
+                kind=TrackStateKind.TREATMENT_ACTIVE,
+                treatment_end_date=TODAY + timedelta(days=5),
+                full_ru="терапия",
+                doctor_1st_kind=TrackBStageKind.ACTIVE,
+                doctor_1st_date=TODAY + timedelta(days=2),
+            ),
+            group=PriorityGroup.DOCTOR_1ST,
+        )
+        view = format_candidate_view(row, TODAY)
+        assert view is not None
+        assert "🥼" in view.main_line
+        assert any(e.icon == "🤒" for e in view.expandables)
