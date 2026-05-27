@@ -53,22 +53,22 @@ def _row(
 
 class TestNewPriorityGroupValues:
     def test_treatment_is_3(self) -> None:
-        assert PriorityGroup.TREATMENT.value == 3
+        assert PriorityGroup.TREATMENT == 3
 
     def test_doctor_1st_is_4(self) -> None:
-        assert PriorityGroup.DOCTOR_1ST.value == 4
+        assert PriorityGroup.DOCTOR_1ST == 4
 
     def test_doctor_2nd_is_5(self) -> None:
-        assert PriorityGroup.DOCTOR_2ND.value == 5
+        assert PriorityGroup.DOCTOR_2ND == 5
 
     def test_analyses_is_6(self) -> None:
-        assert PriorityGroup.ANALYSES.value == 6
+        assert PriorityGroup.ANALYSES == 6
 
     def test_coke_is_7(self) -> None:
-        assert PriorityGroup.COKE.value == 7
+        assert PriorityGroup.COKE == 7
 
     def test_idle_is_10(self) -> None:
-        assert PriorityGroup.IDLE.value == 10
+        assert PriorityGroup.IDLE == 10
 
 
 class TestGroupForTrackB:
@@ -85,7 +85,6 @@ class TestGroupForTrackB:
         row = _row(
             track_b=AnalysisTrackState(
                 kind=TrackStateKind.ANALYSIS_ACTIVE,
-                doctor_1st_kind=TrackBStageKind.ACTIVE,
                 substage="doctor_1st_waiting",
             ),
         )
@@ -95,7 +94,6 @@ class TestGroupForTrackB:
         row = _row(
             track_b=AnalysisTrackState(
                 kind=TrackStateKind.ANALYSIS_ACTIVE,
-                analyses_kind=TrackBStageKind.ACTIVE,
                 substage="appointment",
             ),
         )
@@ -103,10 +101,7 @@ class TestGroupForTrackB:
 
     def test_donor_verdict_returns_doctor_2nd(self) -> None:
         row = _row(
-            track_b=AnalysisTrackState(
-                kind=TrackStateKind.WAITING_DONOR_VERDICT,
-                doctor_2nd_kind=TrackBStageKind.ACTIVE,
-            ),
+            track_b=AnalysisTrackState(kind=TrackStateKind.WAITING_DONOR_VERDICT),
         )
         assert group_for_track(row, "B") == PriorityGroup.DOCTOR_2ND
 
@@ -137,10 +132,7 @@ class TestListVisibleTracksNoExclusivity:
     def test_all_four_tracks_visible(self) -> None:
         row = _row(
             period=PeriodState(kind=PeriodKind.WAITING, expected=date(2026, 6, 1)),
-            track_b=AnalysisTrackState(
-                kind=TrackStateKind.ANALYSIS_ACTIVE,
-                analyses_kind=TrackBStageKind.ACTIVE,
-            ),
+            track_b=AnalysisTrackState(kind=TrackStateKind.ANALYSIS_ACTIVE),
             track_c=OtherTrackState(kind=TrackStateKind.OTHER_ACTIVE),
             track_d=DifTrackState(
                 flight_phase="rescheduled", flight_date=date(2026, 6, 1)

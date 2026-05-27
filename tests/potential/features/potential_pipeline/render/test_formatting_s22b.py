@@ -15,7 +15,6 @@ from potential.models.enums import (
     CardMode,
     FilterCategory,
     PriorityGroup,
-    TrackBStageKind,
     TrackStateKind,
 )
 from potential.models.list_page import CandidateRow
@@ -75,7 +74,6 @@ class TestFilterPromotesMatchedTrack:
             ),
             track_b=AnalysisTrackState(
                 kind=TrackStateKind.TREATMENT_ACTIVE,
-                treatment_kind=TrackBStageKind.ACTIVE,
                 treatment_end_date=TODAY + timedelta(days=5),
             ),
             group=PriorityGroup.TREATMENT,
@@ -97,7 +95,6 @@ class TestFilterPromotesMatchedTrack:
             ),
             track_b=AnalysisTrackState(
                 kind=TrackStateKind.TREATMENT_ACTIVE,
-                treatment_kind=TrackBStageKind.ACTIVE,
                 treatment_end_date=TODAY + timedelta(days=5),
             ),
             group=PriorityGroup.TREATMENT,
@@ -119,7 +116,6 @@ class TestFilterPromotesMatchedTrack:
             ),
             track_b=AnalysisTrackState(
                 kind=TrackStateKind.TREATMENT_ACTIVE,
-                treatment_kind=TrackBStageKind.ACTIVE,
                 treatment_end_date=TODAY + timedelta(days=5),
             ),
             group=PriorityGroup.TREATMENT,
@@ -137,7 +133,6 @@ class TestFilterPromotesMatchedTrack:
             ),
             track_b=AnalysisTrackState(
                 kind=TrackStateKind.TREATMENT_ACTIVE,
-                treatment_kind=TrackBStageKind.ACTIVE,
                 treatment_end_date=TODAY + timedelta(days=5),
             ),
             group=PriorityGroup.TREATMENT,
@@ -181,7 +176,6 @@ class TestFilterPromotesMatchedTrack:
         row = _row(
             track_b=AnalysisTrackState(
                 kind=TrackStateKind.ANALYSIS_ACTIVE,
-                analyses_kind=TrackBStageKind.ACTIVE,
                 appointment_date=TODAY + timedelta(days=5),
             ),
             group=PriorityGroup.ANALYSES,

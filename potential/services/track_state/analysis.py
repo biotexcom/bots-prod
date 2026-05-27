@@ -9,10 +9,9 @@ Rules (analyses-flow.md + main-card.md):
     * ACTION_SCHEDULED with payload.kind == "analysis" -> opens a fresh analysis
       cycle (resets analysis chain); preserves active treatment state unless
       is_retake. is_retake flag preserved.
-    * ACTION_SCHEDULED with payload.kind == "treatment" -> sets treatment
-      stage kind to ACTIVE (final state.kind derived post-fold).
+    * ACTION_SCHEDULED with payload.kind == "treatment" -> opens TREATMENT_ACTIVE.
     * ACTION_SCHEDULED with payload.kind in {"doctor_1st", "doctor_2nd"} ->
-      sets per-stage kind to ACTIVE (state.kind derived post-fold).
+      sets stage kind; doctor_2nd enters WAITING_DONOR_VERDICT.
     * ACTION_EXTENDED referencing a Track B analysis event -> extension_count++.
     * ACTION_EXTENDED referencing a Track B treatment event ->
       treatment_extension_count++; treatment_description_ru/uz overwritten
@@ -21,8 +20,8 @@ Rules (analyses-flow.md + main-card.md):
       awaiting-result phase.
     * ANALYSIS_RESULT (verdict in {ok, treatment_needed, rejected}):
         ok -> CLOSED_SUCCESS (surrogate_donor deferred to doctor_2nd scheduling).
-        treatment_needed -> sets verdict; the next ACTION_SCHEDULED
-          (kind=treatment) sets treatment stage kind to ACTIVE.
+        treatment_needed -> stays ANALYSIS_ACTIVE; the next ACTION_SCHEDULED
+          (kind=treatment) installs TREATMENT_ACTIVE.
         rejected -> CLOSED_NEGATIVE, closed_reason_code='doctor_reject'.
     * ACTION_CANCELLED with reason_code in {no_show, not_treated} -> CLOSED_NEGATIVE.
     * ACTION_CANCELLED with reason_code=treatment_completed -> CLOSED_SUCCESS.
@@ -141,7 +140,7 @@ def compute_track_b(
     analysis_submitted_at: date | None = None
     analysis_appointment_date: date | None = None
 
-    # Per-stage kinds: authoritative source for final state.kind (derived post-fold).
+    # S32: per-stage independent kinds (tracked alongside legacy `state.kind`).
     _analyses_kind = TrackBStageKind.EMPTY
     _doctor_1st_kind = TrackBStageKind.EMPTY
     _doctor_1st_date: date | None = None
@@ -169,10 +168,9 @@ def compute_track_b(
                 analysis_submitted_at = None
                 _analyses_kind = TrackBStageKind.ACTIVE
                 _doctor_1st_kind = TrackBStageKind.EMPTY
-                if _treatment_kind != TrackBStageKind.ACTIVE or is_retake:
-                    if is_retake and _treatment_kind == TrackBStageKind.ACTIVE:
-                        _treatment_kind = TrackBStageKind.EMPTY
+                if state.kind != TrackStateKind.TREATMENT_ACTIVE or is_retake:
                     state = AnalysisTrackState(
+                        kind=TrackStateKind.ANALYSIS_ACTIVE,
                         substage="appointment",
                         appointment_date=appointment_date,
                         appointment_event_id=appointment_event_id,
@@ -185,15 +183,14 @@ def compute_track_b(
                 if kind == "doctor_1st":
                     raw = p.get("scheduled_date")
                     _doctor_1st_date = parse_iso_date(str(raw)) if raw else None
-                    _no_active_before = TrackBStageKind.ACTIVE not in (
-                        _analyses_kind,
-                        _doctor_1st_kind,
-                        _treatment_kind,
-                        _doctor_2nd_kind,
-                    )
                     _doctor_1st_kind = TrackBStageKind.ACTIVE
-                    if _no_active_before:
+                    if state.kind not in (
+                        TrackStateKind.ANALYSIS_ACTIVE,
+                        TrackStateKind.TREATMENT_ACTIVE,
+                        TrackStateKind.WAITING_DONOR_VERDICT,
+                    ):
                         state = AnalysisTrackState(
+                            kind=TrackStateKind.ANALYSIS_ACTIVE,
                             substage="doctor_1st_waiting",
                             doctor_1st_date=_doctor_1st_date,
                             prev_close_reason=state.prev_close_reason,
@@ -202,8 +199,9 @@ def compute_track_b(
                     raw_d2 = p.get("scheduled_date")
                     _doctor_2nd_kind = TrackBStageKind.ACTIVE
                     doctor_2nd_event_id = ev.id
-                    if _treatment_kind != TrackBStageKind.ACTIVE:
+                    if state.kind != TrackStateKind.TREATMENT_ACTIVE:
                         state = AnalysisTrackState(
+                            kind=TrackStateKind.WAITING_DONOR_VERDICT,
                             substage="donor_2nd_waiting",
                             appointment_date=analysis_appointment_date
                             or appointment_date,
@@ -232,6 +230,7 @@ def compute_track_b(
                 if state.verdict == "treatment_needed":
                     _doctor_1st_kind = TrackBStageKind.CLOSED_SUCCESS
                 state = AnalysisTrackState(
+                    kind=TrackStateKind.TREATMENT_ACTIVE,
                     appointment_date=appointment_date,
                     appointment_event_id=appointment_event_id,
                     treatment_end_date=treatment_end_date,
@@ -251,8 +250,9 @@ def compute_track_b(
                 extension_count += 1
                 analysis_chain_ids.add(ev.id)
                 appointment_date = parse_iso_date(str(p["new_appointment_date"]))
-                if _treatment_kind != TrackBStageKind.ACTIVE:
+                if state.kind != TrackStateKind.TREATMENT_ACTIVE:
                     state = AnalysisTrackState(
+                        kind=TrackStateKind.ANALYSIS_ACTIVE,
                         substage=(
                             "doctor_1st_waiting"
                             if state.submitted_at is not None
@@ -281,6 +281,7 @@ def compute_track_b(
                     treatment_description_uz = added_full_uz
                     treatment_full_uz = added_full_uz
                 state = AnalysisTrackState(
+                    kind=TrackStateKind.TREATMENT_ACTIVE,
                     substage=None,
                     appointment_date=appointment_date,
                     treatment_end_date=treatment_end_date,
@@ -306,8 +307,9 @@ def compute_track_b(
                 )
                 _analyses_kind = TrackBStageKind.CLOSED_SUCCESS
                 _doctor_1st_kind = TrackBStageKind.ACTIVE
-                if _treatment_kind != TrackBStageKind.ACTIVE:
+                if state.kind != TrackStateKind.TREATMENT_ACTIVE:
                     state = AnalysisTrackState(
+                        kind=TrackStateKind.ANALYSIS_ACTIVE,
                         substage="doctor_1st_waiting",
                         appointment_date=appointment_date,
                         appointment_event_id=appointment_event_id,
@@ -333,7 +335,7 @@ def compute_track_b(
             doctor_full_uz = str(p.get("full_uz", ""))
             if verdict == "ok":
                 _doctor_1st_kind = TrackBStageKind.CLOSED_SUCCESS
-                if _treatment_kind == TrackBStageKind.ACTIVE:
+                if state.kind == TrackStateKind.TREATMENT_ACTIVE:
                     pass
                 elif program_type == "surrogate_donor":
                     analysis_result_ok_event_id = ev.id
@@ -366,7 +368,7 @@ def compute_track_b(
                 extension_count = 0
             elif verdict == "rejected":
                 _doctor_1st_kind = TrackBStageKind.CLOSED_NEGATIVE
-                if _treatment_kind != TrackBStageKind.ACTIVE:
+                if state.kind != TrackStateKind.TREATMENT_ACTIVE:
                     state = AnalysisTrackState(
                         kind=TrackStateKind.CLOSED_NEGATIVE,
                         substage="doctor_1st",
@@ -398,7 +400,7 @@ def compute_track_b(
             cancel_full_uz = str(p.get("full_uz", ""))
             if rc == ReasonCode.NO_SHOW.value and appointment_event_id is not None:
                 _analyses_kind = TrackBStageKind.CLOSED_NEGATIVE
-                if _treatment_kind != TrackBStageKind.ACTIVE:
+                if state.kind != TrackStateKind.TREATMENT_ACTIVE:
                     state = AnalysisTrackState(
                         kind=TrackStateKind.CLOSED_NEGATIVE,
                         substage="appointment",
@@ -465,7 +467,7 @@ def compute_track_b(
             donor_closed_at = ev.created_at.date()
             if donor_verdict == "ok":
                 _doctor_2nd_kind = TrackBStageKind.CLOSED_SUCCESS
-                if _treatment_kind != TrackBStageKind.ACTIVE:
+                if state.kind != TrackStateKind.TREATMENT_ACTIVE:
                     state = AnalysisTrackState(
                         kind=TrackStateKind.CLOSED_SUCCESS,
                         substage="doctor_2nd",
@@ -478,7 +480,7 @@ def compute_track_b(
                     )
             elif donor_verdict == "rejected":
                 _doctor_2nd_kind = TrackBStageKind.CLOSED_NEGATIVE
-                if _treatment_kind != TrackBStageKind.ACTIVE:
+                if state.kind != TrackStateKind.TREATMENT_ACTIVE:
                     state = AnalysisTrackState(
                         kind=TrackStateKind.CLOSED_SUCCESS,
                         substage="doctor_2nd",
@@ -503,17 +505,7 @@ def compute_track_b(
             doctor_2nd_event_id = None
 
     # Post-fold: fill overdue_days / days_since_submit for active kinds.
-    if (
-        _treatment_kind == TrackBStageKind.ACTIVE
-        and state.treatment_end_date is not None
-    ):
-        overdue = max(0, (now - state.treatment_end_date).days)
-        if overdue != state.overdue_days:
-            state = replace(state, overdue_days=overdue)
-    elif (
-        _analyses_kind == TrackBStageKind.ACTIVE
-        or _doctor_1st_kind == TrackBStageKind.ACTIVE
-    ):
+    if state.kind == TrackStateKind.ANALYSIS_ACTIVE:
         if state.submitted_at is not None:
             days = max(0, (now - state.submitted_at).days)
             if days != state.days_since_submit:
@@ -522,22 +514,17 @@ def compute_track_b(
             overdue = max(0, (now - state.appointment_date).days)
             if overdue != state.overdue_days:
                 state = replace(state, overdue_days=overdue)
-
-    if _treatment_kind == TrackBStageKind.ACTIVE:
-        _derived_kind = TrackStateKind.TREATMENT_ACTIVE
-    elif _doctor_2nd_kind == TrackBStageKind.ACTIVE:
-        _derived_kind = TrackStateKind.WAITING_DONOR_VERDICT
     elif (
-        _analyses_kind == TrackBStageKind.ACTIVE
-        or _doctor_1st_kind == TrackBStageKind.ACTIVE
+        state.kind == TrackStateKind.TREATMENT_ACTIVE
+        and state.treatment_end_date is not None
     ):
-        _derived_kind = TrackStateKind.ANALYSIS_ACTIVE
-    else:
-        _derived_kind = state.kind
+        overdue = max(0, (now - state.treatment_end_date).days)
+        if overdue != state.overdue_days:
+            state = replace(state, overdue_days=overdue)
 
+    # S32: inject per-stage kinds into the final state.
     state = replace(
         state,
-        kind=_derived_kind,
         analyses_kind=_analyses_kind,
         doctor_1st_kind=_doctor_1st_kind,
         doctor_1st_date=_doctor_1st_date,

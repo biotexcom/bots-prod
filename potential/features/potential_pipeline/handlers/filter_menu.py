@@ -260,7 +260,6 @@ async def handle_pot_filter_back_from_sub(
     tid = callback.from_user.id
     msg_id, ui = await session.get_handler_state(tid)
     active = parse_filter_or_default(ui["filter"])
-    current_sub = parse_sub_filter_or_default(ui["sub_filter"])
 
     if msg_id is None:
         logger.warning("pot_filter_back_from_sub_no_msg_id", telegram_id=tid)
@@ -275,14 +274,13 @@ async def handle_pot_filter_back_from_sub(
         filter_key=active.value,
         opened_contact_id=ui["opened_contact_id"],
         search_query=None,
-        sub_filter=current_sub.value if current_sub else None,
+        sub_filter=None,
     )
     counts = await counts_reader.compute_counts(tid)
     page_data = await list_fetcher.fetch_page(
         tid,
         filter_=active,
         page=ui["page"] or 1,
-        sub_filter=current_sub,
         counts=counts,
     )
     fire_and_forget_filter_with_list(
@@ -294,11 +292,7 @@ async def handle_pot_filter_back_from_sub(
         counts=counts,
         data=page_data,
     )
-    logger.info(
-        "pot_filter_back_from_sub",
-        telegram_id=tid,
-        sub_filter=current_sub.value if current_sub else None,
-    )
+    logger.info("pot_filter_back_from_sub", telegram_id=tid)
 
 
 async def handle_pot_sub_filter_pick(

@@ -71,7 +71,6 @@ class TestListVisibleTracks:
             ),
             track_b=AnalysisTrackState(
                 kind=TrackStateKind.ANALYSIS_ACTIVE,
-                analyses_kind=TrackBStageKind.ACTIVE,
                 appointment_date=TODAY + timedelta(days=5),
             ),
             track_c=OtherTrackState(
@@ -124,7 +123,6 @@ class TestListVisibleTracks:
             coke=CokeState(),
             track_b=AnalysisTrackState(
                 kind=TrackStateKind.ANALYSIS_ACTIVE,
-                analyses_kind=TrackBStageKind.ACTIVE,
                 appointment_date=TODAY + timedelta(days=5),
             ),
         )
@@ -145,7 +143,6 @@ class TestListVisibleTracks:
         row = _row(
             track_b=AnalysisTrackState(
                 kind=TrackStateKind.TREATMENT_ACTIVE,
-                treatment_kind=TrackBStageKind.ACTIVE,
                 treatment_end_date=TODAY + timedelta(days=5),
             ),
         )
@@ -179,7 +176,6 @@ class TestListVisibleTracks:
         row = _row(
             track_b=AnalysisTrackState(
                 kind=TrackStateKind.ANALYSIS_ACTIVE,
-                analyses_kind=TrackBStageKind.ACTIVE,
                 appointment_date=TODAY + timedelta(days=5),
             ),
             track_d=DifTrackState(
@@ -209,7 +205,6 @@ class TestListVisibleTracks:
         row = _row(
             track_b=AnalysisTrackState(
                 kind=TrackStateKind.WAITING_DONOR_VERDICT,
-                doctor_2nd_kind=TrackBStageKind.ACTIVE,
                 donor_verdict_at=TODAY + timedelta(days=5),
             ),
         )
@@ -259,7 +254,6 @@ class TestComputePriorityGroup:
         row = _row(
             track_b=AnalysisTrackState(
                 kind=TrackStateKind.ANALYSIS_ACTIVE,
-                analyses_kind=TrackBStageKind.ACTIVE,
                 appointment_date=TODAY + timedelta(days=2),
             )
         )
@@ -269,7 +263,6 @@ class TestComputePriorityGroup:
         row = _row(
             track_b=AnalysisTrackState(
                 kind=TrackStateKind.ANALYSIS_ACTIVE,
-                doctor_1st_kind=TrackBStageKind.ACTIVE,
                 substage="doctor_1st_waiting",
             )
         )
@@ -300,7 +293,6 @@ class TestComputePriorityGroup:
         row = _row(
             track_b=AnalysisTrackState(
                 kind=TrackStateKind.WAITING_DONOR_VERDICT,
-                doctor_2nd_kind=TrackBStageKind.ACTIVE,
                 donor_verdict_at=TODAY + timedelta(days=5),
             )
         )
@@ -350,7 +342,6 @@ class TestComputePriorityGroup:
             ),
             track_b=AnalysisTrackState(
                 kind=TrackStateKind.TREATMENT_ACTIVE,
-                treatment_kind=TrackBStageKind.ACTIVE,
                 treatment_end_date=TODAY + timedelta(days=5),
             ),
         )

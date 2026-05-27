@@ -4,16 +4,10 @@ from __future__ import annotations
 
 from datetime import date, datetime, timedelta
 from pathlib import Path
-from typing import Any
 
 from potential.common.constants import PAGE_SIZE
 from potential.features.potential_pipeline.render.name_format import format_list_name
-from potential.models.enums import (
-    CardMode,
-    PriorityGroup,
-    TrackBStageKind,
-    TrackStateKind,
-)
+from potential.models.enums import CardMode, PriorityGroup, TrackStateKind
 from potential.models.list_page import CandidateRow
 from potential.models.period_enums import CokeKind, PeriodKind
 from potential.models.track_state import (
@@ -79,7 +73,7 @@ def test_dl_s18_5_list_visible_tracks_exclusivity() -> None:
     today = date(2026, 5, 6)
 
     def _r(**kw: object) -> CandidateRow:
-        defaults: dict[str, Any] = {
+        defaults: dict = {
             "id": 1,
             "name": "X",
             "pipeline_added_at": datetime(2026, 4, 1),
@@ -138,7 +132,6 @@ def test_dl_s18_5_list_visible_tracks_exclusivity() -> None:
             coke=CokeState(),
             track_b=AnalysisTrackState(
                 kind=TrackStateKind.ANALYSIS_ACTIVE,
-                analyses_kind=TrackBStageKind.ACTIVE,
                 appointment_date=today + timedelta(days=5),
             ),
         )
