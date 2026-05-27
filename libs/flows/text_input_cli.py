@@ -13,27 +13,27 @@ from dataclasses import dataclass
 
 import structlog
 from aiogram import Bot
-from aiogram.exceptions import TelegramBadRequest, TelegramRetryAfter
+from aiogram.exceptions import TelegramBadRequest
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
 from aiogram.types import CallbackQuery, InlineKeyboardMarkup, Message
 
 from libs.flows.text_input_llm import FlowStepAction, FlowStepCb
 from libs.services.claude_process_manager import ClaudeProcessManager
+from libs.services.claude_streaming import (
+    _waiting_animation,
+    fire_and_forget_stream,
+    stream_to_draft,
+)
 from libs.telegram.colored_button import styled_button
 from libs.templates.claude_streaming import ClaudeStreamingTemplates
 from libs.templates.flows import FlowPrompts
-from libs.templates.waiting_phrases import get_random_phrase
 
 logger = structlog.get_logger(__name__)
 
 
 class NormalizerLockSG(StatesGroup):
     waiting_translation = State()
-
-
-_DRAFT_INTERVAL: float = 0.25
-_DRAFT_MIN_CHARS: int = 10
 
 
 @dataclass(frozen=True, slots=True)
@@ -46,92 +46,6 @@ class CliSaveContext:
     cli_msg_ids: list[int]
     correction_count: int
     duration_sec: float
-
-
-async def _waiting_animation(bot: Bot, chat_id: int, draft_id: int) -> None:
-    dots = [".", "..", "..."]
-    while True:
-        phrase = get_random_phrase()
-        for dot in dots:
-            with contextlib.suppress(TelegramBadRequest, TelegramRetryAfter):
-                await bot.send_message_draft(
-                    chat_id=chat_id,
-                    draft_id=draft_id,
-                    text=f"{phrase}{dot}",
-                )
-            await asyncio.sleep(0.5)
-
-
-async def _stream_to_draft(
-    bot: Bot,
-    tid: int,
-    draft_id: int,
-    process_manager: ClaudeProcessManager,
-    prompt: str,
-    waiting_task: asyncio.Task[None],
-) -> tuple[str, str | None]:
-    """Stream Claude response via send_message_draft. Returns (final_text, error)."""
-    accumulated = ""
-    last_draft_len = 0
-    last_draft_time = 0.0
-    animation_stopped = False
-    loop = asyncio.get_event_loop()
-    error_text: str | None = None
-
-    async for event in process_manager.send(tid, prompt):
-        if event.kind == "end":
-            accumulated = event.text or accumulated
-            break
-
-        if event.kind == "error":
-            error_text = event.text
-            break
-
-        if not animation_stopped and event.kind in ("text", "thinking"):
-            waiting_task.cancel()
-            animation_stopped = True
-
-        if event.kind == "thinking":
-            draft_text = (
-                f"{ClaudeStreamingTemplates.thinking_prefix()}{event.text}"
-            )
-        elif event.kind == "text":
-            draft_text = event.text
-            accumulated = event.text
-        elif event.kind == "retry":
-            draft_text = ClaudeStreamingTemplates.retry_message(event.text)
-        elif event.kind == "compacting":
-            draft_text = ClaudeStreamingTemplates.compacting_message()
-        else:
-            continue
-
-        if not draft_text.strip():
-            continue
-
-        now = loop.time()
-        since_last = now - last_draft_time
-        chars_since = len(draft_text) - last_draft_len
-        if since_last < _DRAFT_INTERVAL and chars_since < _DRAFT_MIN_CHARS:
-            continue
-
-        try:
-            await bot.send_message_draft(
-                chat_id=tid,
-                draft_id=draft_id,
-                text=draft_text,
-            )
-        except TelegramBadRequest:
-            pass
-        except TelegramRetryAfter as e:
-            await asyncio.sleep(e.retry_after)
-
-        last_draft_time = now
-        last_draft_len = len(draft_text)
-
-    if not animation_stopped:
-        waiting_task.cancel()
-
-    return accumulated, error_text
 
 
 async def start_cli_normalization(
@@ -180,11 +94,6 @@ async def start_cli_normalization(
                 reply_markup=None,
             )
 
-    draft_id = random.randint(1, 2**31 - 1)
-    waiting_task = asyncio.create_task(
-        _waiting_animation(bot, tid, draft_id),
-    )
-
     if last_normalized:
         correction_count += 1
         if not process_manager.is_alive(tid):
@@ -204,14 +113,44 @@ async def start_cli_normalization(
     else:
         prompt = f"КОНТЕКСТ: {event_context}\nВВОД: {raw_text}"
 
-    final_text, error_text = await _stream_to_draft(
-        bot,
-        tid,
-        draft_id,
-        process_manager,
-        prompt,
-        waiting_task,
+    current_state = await state.get_state()
+    assert current_state is not None
+    review_state = current_state.replace("waiting_input", "waiting_llm_review")
+    await state.set_state(review_state)
+    await state.update_data(
+        cli_msg_ids=cli_msg_ids,
+        original_text=raw_text,
+        event_context=event_context,
+        correction_count=correction_count,
+        cli_start_time=data.get("cli_start_time") or time.time(),
     )
+
+    fire_and_forget_stream(
+        _normalization_task(
+            tid, bot, process_manager, state,
+            prompt=prompt,
+            entity_id=entity_id,
+            cli_msg_ids=cli_msg_ids,
+        ),
+        name=f"normalizer-{tid}",
+    )
+
+
+async def _normalization_task(
+    tid: int,
+    bot: Bot,
+    process_manager: ClaudeProcessManager,
+    state: FSMContext,
+    *,
+    prompt: str,
+    entity_id: int,
+    cli_msg_ids: list[int],
+) -> None:
+    final_text, error_text = await stream_to_draft(bot, tid, process_manager, prompt)
+
+    current = await state.get_state()
+    if current is None or "waiting_llm_review" not in current:
+        return
 
     if error_text or not final_text:
         logger.warning(
@@ -219,8 +158,6 @@ async def start_cli_normalization(
             tid=tid,
             error=error_text or "empty_response",
         )
-        with contextlib.suppress(TelegramBadRequest):
-            await bot.delete_message(tid, msg.message_id)
         cancel_btn = styled_button(
             FlowPrompts.flow_cancel_label(),
             FlowStepCb(step=FlowStepAction.CANCEL).pack(),
@@ -278,19 +215,13 @@ async def start_cli_normalization(
         is_clarification=is_clarification,
     )
 
-    if not is_clarification:
-        current_state = await state.get_state()
-        assert current_state is not None
-        review_state = current_state.replace("waiting_input", "waiting_llm_review")
-        await state.set_state(review_state)
+    if is_clarification:
+        input_state = current.replace("waiting_llm_review", "waiting_input")
+        await state.set_state(input_state)
 
     await state.update_data(
         cli_msg_ids=cli_msg_ids,
         last_normalized_text=final_text,
-        original_text=raw_text,
-        event_context=event_context,
-        correction_count=correction_count,
-        cli_start_time=data.get("cli_start_time") or time.time(),
     )
 
 
