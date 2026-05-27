@@ -16,6 +16,7 @@ from potential.models.enums import (
     CardMode,
     FilterCategory,
     PriorityGroup,
+    TrackBStageKind,
     TrackStateKind,
 )
 from potential.models.list_page import CandidateRow
@@ -69,6 +70,7 @@ class TestFormatCandidateViewOneLine:
         row = _row(
             track_b=AnalysisTrackState(
                 kind=TrackStateKind.ANALYSIS_ACTIVE,
+                analyses_kind=TrackBStageKind.ACTIVE,
                 substage="appointment",
                 appointment_date=TODAY + timedelta(days=3),
             ),
@@ -82,6 +84,7 @@ class TestFormatCandidateViewOneLine:
         row = _row(
             track_b=AnalysisTrackState(
                 kind=TrackStateKind.TREATMENT_ACTIVE,
+                treatment_kind=TrackBStageKind.ACTIVE,
                 treatment_end_date=TODAY + timedelta(days=5),
                 full_ru="лечение",
             ),
@@ -107,6 +110,7 @@ class TestExpandables:
         row = _row(
             track_b=AnalysisTrackState(
                 kind=TrackStateKind.TREATMENT_ACTIVE,
+                treatment_kind=TrackBStageKind.ACTIVE,
                 treatment_end_date=TODAY + timedelta(days=5),
                 full_ru="антибиотики",
                 full_uz="antibiotiklar",
@@ -122,6 +126,7 @@ class TestExpandables:
         row = _row(
             track_b=AnalysisTrackState(
                 kind=TrackStateKind.ANALYSIS_ACTIVE,
+                analyses_kind=TrackBStageKind.ACTIVE,
                 substage="appointment",
                 appointment_date=TODAY + timedelta(days=3),
             ),
@@ -144,6 +149,7 @@ class TestFilterPromotion:
             ),
             track_b=AnalysisTrackState(
                 kind=TrackStateKind.ANALYSIS_ACTIVE,
+                analyses_kind=TrackBStageKind.ACTIVE,
                 substage="appointment",
                 appointment_date=TODAY + timedelta(days=3),
             ),
@@ -173,6 +179,7 @@ class TestAnyTrackOverdue:
         row = _row(
             track_b=AnalysisTrackState(
                 kind=TrackStateKind.ANALYSIS_ACTIVE,
+                analyses_kind=TrackBStageKind.ACTIVE,
                 overdue_days=1,
             ),
         )
@@ -209,6 +216,7 @@ class TestAnyTrackOverdue:
         row = _row(
             track_b=AnalysisTrackState(
                 kind=TrackStateKind.ANALYSIS_ACTIVE,
+                analyses_kind=TrackBStageKind.ACTIVE,
                 substage="appointment",
                 appointment_date=TODAY + timedelta(days=3),
             ),
@@ -221,6 +229,7 @@ class TestTreatmentDemotion:
         row = _row(
             track_b=AnalysisTrackState(
                 kind=TrackStateKind.TREATMENT_ACTIVE,
+                treatment_kind=TrackBStageKind.ACTIVE,
                 treatment_end_date=TODAY + timedelta(days=5),
                 full_ru="антибиотики",
                 full_uz="antibiotiklar",
@@ -237,6 +246,7 @@ class TestTreatmentDemotion:
         row = _row(
             track_b=AnalysisTrackState(
                 kind=TrackStateKind.TREATMENT_ACTIVE,
+                treatment_kind=TrackBStageKind.ACTIVE,
                 treatment_end_date=TODAY + timedelta(days=5),
                 full_ru="антибиотики",
             ),
@@ -255,6 +265,7 @@ class TestTreatmentDemotion:
         row = _row(
             track_b=AnalysisTrackState(
                 kind=TrackStateKind.TREATMENT_ACTIVE,
+                treatment_kind=TrackBStageKind.ACTIVE,
                 treatment_end_date=TODAY + timedelta(days=5),
                 full_ru="антибиотики",
                 full_uz="antibiotiklar",
@@ -281,6 +292,7 @@ class TestTreatmentDemotion:
         row = _row(
             track_b=AnalysisTrackState(
                 kind=TrackStateKind.TREATMENT_ACTIVE,
+                treatment_kind=TrackBStageKind.ACTIVE,
                 treatment_end_date=TODAY + timedelta(days=5),
             ),
             coke=CokeState(kind=CokeKind.ACTIVE, coke_day=5, coke_start=TODAY),
@@ -295,6 +307,7 @@ class TestTreatmentDemotion:
         row = _row(
             track_b=AnalysisTrackState(
                 kind=TrackStateKind.TREATMENT_ACTIVE,
+                treatment_kind=TrackBStageKind.ACTIVE,
                 treatment_end_date=TODAY + timedelta(days=5),
                 full_ru="антибиотики",
             ),
@@ -311,6 +324,7 @@ class TestTreatmentDemotion:
         row = _row(
             track_b=AnalysisTrackState(
                 kind=TrackStateKind.TREATMENT_ACTIVE,
+                treatment_kind=TrackBStageKind.ACTIVE,
                 treatment_end_date=TODAY + timedelta(days=5),
                 full_ru="воспаление",
             ),

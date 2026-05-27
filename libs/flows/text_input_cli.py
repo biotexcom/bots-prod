@@ -13,7 +13,7 @@ from dataclasses import dataclass
 
 import structlog
 from aiogram import Bot
-from aiogram.exceptions import TelegramBadRequest
+from aiogram.exceptions import TelegramBadRequest, TelegramNotFound
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
 from aiogram.types import CallbackQuery, InlineKeyboardMarkup, Message
@@ -21,9 +21,9 @@ from aiogram.types import CallbackQuery, InlineKeyboardMarkup, Message
 from libs.flows.text_input_llm import FlowStepAction, FlowStepCb
 from libs.services.claude_process_manager import ClaudeProcessManager
 from libs.services.claude_streaming import (
-    waiting_animation,
     fire_and_forget_stream,
     stream_to_draft,
+    waiting_animation,
 )
 from libs.telegram.colored_button import styled_button
 from libs.templates.claude_streaming import ClaudeStreamingTemplates
@@ -338,3 +338,19 @@ async def handle_confirm_callback(
         correction_count=correction_count,
         duration_sec=round(duration, 1),
     )
+
+
+async def delete_cli_messages(
+    bot: Bot,
+    chat_id: int,
+    cli_msg_ids: list[int],
+) -> None:
+    if cli_msg_ids:
+        try:
+            await bot.delete_messages(chat_id, cli_msg_ids)
+        except (TelegramBadRequest, TelegramNotFound):
+            logger.debug(
+                "delete_cli_messages_failed",
+                chat_id=chat_id,
+                count=len(cli_msg_ids),
+            )
