@@ -127,7 +127,6 @@ services:
       - /tmp:mode=1777,size=64m
     env_file: .env
     volumes:
-      - ./service_account.json:/app/service_account.json:ro
       - claude-auth:/app/.claude
     dns:
       - 8.8.8.8

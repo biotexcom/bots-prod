@@ -10,9 +10,8 @@
 #   BOT_TOKEN                           — Telegram bot
 #   POSTGRES_PASSWORD                   — local Postgres password
 #   ERROR_TOPIC_GROUP_ID, ERROR_TOPIC_ID — error topic notifications
-#   UNITALK_API_URL, UNITALK_API_TOKEN  — telephony
-#   UNITALK_WEBHOOK_SECRET              — telephony
-#   GEMINI_API_KEY                      — Google Gemini (legacy, OCR)
+#   UNITALK_API_URL, UNITALK_API_TOKEN  — telephony API
+#   UNITALK_WEBHOOK_SECRET              — telephony webhook auth
 #   DOMAIN, DUCKDNS_API_TOKEN           — SSL / DNS
 #   TELEGRAM_WEBHOOK_SECRET             — webhook endpoint auth token
 
@@ -119,7 +118,6 @@ jobs:
             REDIS_URL=redis://redis:6379/0
             ERROR_TOPIC_GROUP_ID=${{ secrets.ERROR_TOPIC_GROUP_ID }}
             ERROR_TOPIC_ID=${{ secrets.ERROR_TOPIC_ID }}
-            GEMINI_API_KEY=${{ secrets.GEMINI_API_KEY }}
             CALL__UNITALK_API_URL=${{ secrets.UNITALK_API_URL }}
             CALL__UNITALK_API_TOKEN=${{ secrets.UNITALK_API_TOKEN }}
             CALL__UNITALK_WEBHOOK_SECRET=${{ secrets.UNITALK_WEBHOOK_SECRET }}

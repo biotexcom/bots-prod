@@ -85,7 +85,6 @@ class _StubInfra(Provider):
             debug=True,
             bot_token="x",
             database_url="postgresql://bots:password@localhost:5432/bots_dev",
-            gemini_api_key="fake-key",
         )
 
 

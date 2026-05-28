@@ -141,14 +141,6 @@ class TestSettings:
         cfg = CallBotConfig(webapp_url="https://example.com/webapp")
         assert cfg.webapp_url == "https://example.com/webapp"
 
-    def test_gemini_api_key_default_empty(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        _env_vars(monkeypatch)
-        monkeypatch.delenv("GEMINI_API_KEY", raising=False)
-        s = Settings(_env_file=None)  # type: ignore[call-arg]
-        assert s.gemini_api_key == ""
-
 class TestProdConfigValidation:
     def test_prod_rejects_empty_redis_url(
         self, monkeypatch: pytest.MonkeyPatch

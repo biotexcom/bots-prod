@@ -57,10 +57,6 @@ class Settings(BaseSettings):
     domain: str = ""
     telegram_webhook_secret: str = ""
 
-    # Google Gemini (legacy — kept until libs/ocr migration; potential LLM
-    # switched to Anthropic in S12).
-    gemini_api_key: str = ""
-
     # Q&A assistant — Claude Code project path
     qa_project_path: str = ""
 
