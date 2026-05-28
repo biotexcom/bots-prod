@@ -77,6 +77,9 @@ Strict order. No skip. No reorder. No parallel. The whole post-work runs in a fr
 |---|---|---|---|
 | S33 — pipeline analytics: manager action tracking + order compliance | symbolic | — | — |
 | S34 — Claude Code normalization service (Channels + CLAUDE.md rules) | symbolic | `docs/plans/2026-05-17-phase-s34-design.md` | — |
+| S60 — Block tab switching from 📞 Обзвон when not on list | designed | `docs/plans/2026-05-27-phase-s60-design.md` | — |
+| S61 — Move shared code to libs + potential card re-render after webapp form save | designed | `docs/plans/2026-05-27-phase-s61-design.md` | — |
+| S62 — 4 bugfixes: draft retry, donor button color, draft bubble lingering, priority reorder | designed | `docs/plans/2026-05-28-phase-s62-design.md` | — |
 
 ## Persistent project rules (apply to every phase)
 - **Bilingual UI** — every trainee-facing string via `libs.i18n._t(ru, uz)`. Hardcoded Russian forbidden except for persisted enum values, log event names, exception messages, code comments. See `.claude/rules/templates.md`.

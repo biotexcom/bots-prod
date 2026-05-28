@@ -280,9 +280,9 @@ Pressing «◀ Назад» or «◀ К списку» from the card returns the
 | 0 | New | 🆕 | Contact added to pipeline but trainee hasn't assigned anything yet (no period, no analyses, no other). First assignment removes 🆕. Re-adding (after return to queue) makes her 🆕 again. |
 | 1 | Flight | ✈️ | Flight is scheduled |
 | 2 | DIF | 💉 | DIF is scheduled |
-| 3 | Treatment | 🤒 | Treatment is ongoing |
+| 3 | Doctor 2nd | 🥼🥼 | 2nd doctor appointment is scheduled (surrogacy+donor program only). Candidate is NOT in this group just because 1st doctor approved — only when the trainee actually schedules the 2nd doctor. |
 | 4 | Doctor 1st | 🥼 | Doctor 1st appointment is pending |
-| 5 | Doctor 2nd | 🥼🥼 | 2nd doctor appointment is scheduled (surrogacy+donor program only). Candidate is NOT in this group just because 1st doctor approved — only when the trainee actually schedules the 2nd doctor. |
+| 5 | Treatment | 🤒 | Treatment is ongoing |
 | 6 | Analyses | 🧪 | Analyses scheduled, not at doctor stage |
 | 7 | Coke | 💊 | Coke course is active |
 | 8 | Period | 🌙 | Waiting for period to come |
@@ -435,9 +435,9 @@ Priority from highest to lowest:
 |---|---|---|
 | 1 | ✈️ Flight | `✈️💉` |
 | 2 | 💉 DIF | `✈️💉` |
-| 3 | 🤒 Treatment | `🤒🥼🧪` |
+| 3 | 🥼🥼 Doctor 2nd | `🤒🥼🧪` |
 | 4 | 🥼 Doctor 1st | `🤒🥼🧪` |
-| 5 | 🥼🥼 Doctor 2nd | `🤒🥼🧪` |
+| 5 | 🤒 Treatment | `🤒🥼🧪` |
 | 6 | 🧪 Analyses | `🤒🥼🧪` |
 | 7 | 💊 Coke | `💊🌙` |
 | 8 | 🌙 Period | `💊🌙` |
@@ -514,7 +514,7 @@ With filter — sorting by subgroups. Icon order on the button (L→R) = subgrou
 | Filter | Subgroups (top→bottom) |
 |---|---|
 | `💊🌙` | 💊 coke → 🌙 period |
-| `🤒🥼🧪` | 🤒 treatment → 🥼 doctor 1st → 🥼🥼 donor → 🧪 analyses |
+| `🤒🥼🧪` | 🥼🥼 donor → 🥼 doctor 1st → 🤒 treatment → 🧪 analyses |
 | `✈️💉` | ✈️ flight → 💉 DIF |
 | `🆕` / `🔖` / `💤` | single group |
 
