@@ -35,7 +35,7 @@ class ContentFilterMiddleware(BaseMiddleware):
     Logic:
       - state is None  -> block with `default_msg`
       - state is set, rule found -> check `event.content_type in rule.allowed`
-      - state is set, no rule    -> pass through (let dispatcher route normally)
+      - state is set, no rule    -> block with `default_msg` (same as state=None)
 
     Features register their <state, rule> pairs via `register()` during startup.
     """
@@ -96,7 +96,8 @@ class ContentFilterMiddleware(BaseMiddleware):
 
         rule = self._rules.get(current_state)
         if rule is None:
-            return await handler(event, data)
+            await self._block(event, self._default_msg)
+            return None
 
         if event.content_type in rule.allowed:
             return await handler(event, data)

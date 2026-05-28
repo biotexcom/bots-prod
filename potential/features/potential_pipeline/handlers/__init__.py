@@ -42,7 +42,6 @@ from potential.features.potential_pipeline.handlers.track_a.coke_extend_flow imp
     create_coke_extend_router,
 )
 from potential.features.potential_pipeline.handlers.track_a.coke_finish_picker import (
-    CokeFinishSG,
     create_coke_finish_picker_router,
 )
 from potential.features.potential_pipeline.handlers.track_a.coke_start_picker import (
@@ -61,7 +60,6 @@ from potential.features.potential_pipeline.handlers.track_a.period_reschedule_fl
     create_period_reschedule_router,
 )
 from potential.features.potential_pipeline.handlers.track_a.period_started_picker import (  # noqa: E501
-    PeriodStartedPickerSG,
     create_period_started_picker_router,
 )
 from potential.features.potential_pipeline.handlers.track_a.period_waiting_picker import (  # noqa: E501
@@ -86,15 +84,12 @@ from potential.features.potential_pipeline.handlers.track_b.analyses_result_resc
     create_analyses_result_reschedule_router,
 )
 from potential.features.potential_pipeline.handlers.track_b.analyses_submit import (
-    AnalysesSubmitSG,
     create_analyses_submit_router,
 )
 from potential.features.potential_pipeline.handlers.track_b.doctor_1st_entry_picker import (  # noqa: E501
-    Doctor1stEntryPickerSG,
     create_doctor_1st_entry_picker_router,
 )
 from potential.features.potential_pipeline.handlers.track_b.doctor_2nd_entry_picker import (  # noqa: E501
-    Doctor2ndEntryPickerSG,
     create_doctor_2nd_entry_picker_router,
 )
 from potential.features.potential_pipeline.handlers.track_b.donor_verdict_ok import (
@@ -180,10 +175,8 @@ from potential.features.potential_pipeline.handlers.track_d.not_flown_flow impor
     create_not_flown_router,
 )
 from potential.features.potential_pipeline.handlers.track_d.states import (
-    DifEntrySG,
     DifRescheduleSG,
     DifSkipSG,
-    FlightEntrySG,
     FlightRescheduleSG,
     NotFlownSG,
 )
@@ -250,22 +243,6 @@ def _register_text_states(content_mw: ContentFilterMiddleware) -> None:
         if review_state is not None:
             content_mw.register(_state_key(review_state), block_rule)
     content_mw.register(_state_key(SearchSG.waiting_query), text_rule)
-    calendar_rule = ContentRule(
-        allowed=frozenset(),
-        error_msg=ContentFilterTemplates.use_menu_buttons(),
-    )
-    content_mw.register(_state_key(CokeFinishSG.waiting_date), calendar_rule)
-    content_mw.register(_state_key(PeriodStartedPickerSG.waiting_date), calendar_rule)
-    content_mw.register(_state_key(OtherCancelSG.waiting_cancel_date), calendar_rule)
-    content_mw.register(_state_key(DifSkipSG.waiting_skip_date), calendar_rule)
-    content_mw.register(_state_key(PeriodCancelSG.waiting_cancel_date), calendar_rule)
-    content_mw.register(_state_key(DifEntrySG.waiting_date), calendar_rule)
-    content_mw.register(_state_key(FlightEntrySG.waiting_date), calendar_rule)
-    content_mw.register(_state_key(NotFlownSG.waiting_not_flown_date), calendar_rule)
-    content_mw.register(_state_key(Doctor1stEntryPickerSG.waiting_date), calendar_rule)
-    content_mw.register(_state_key(Doctor2ndEntryPickerSG.waiting_date), calendar_rule)
-    content_mw.register(_state_key(VerdictRejectedSG.waiting_date), calendar_rule)
-    content_mw.register(_state_key(AnalysesSubmitSG.waiting_date), calendar_rule)
 
     from libs.flows.text_input_cli import NormalizerLockSG
 
@@ -284,7 +261,7 @@ def register_all(
 ) -> None:
     """Include all sub-routers on the parent `potential_pipeline` router.
 
-    When content_mw is provided, register all text + calendar
+    When content_mw is provided, register all text-input
     ContentRule pairs. Sub-routers themselves carry no
     middleware -- the global instance handles content filtering for every
     Message event regardless of which router would have matched it.

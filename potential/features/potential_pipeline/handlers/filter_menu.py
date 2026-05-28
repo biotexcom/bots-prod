@@ -136,6 +136,7 @@ async def handle_pot_filter_pick(
             counts=counts,
             data=page_data,
             sub_counts=page_data.sub_counts,
+            sub_filter=current_sub,
         )
         logger.info(
             "pot_filter_reentry",

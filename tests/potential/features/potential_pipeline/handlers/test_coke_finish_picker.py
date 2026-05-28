@@ -31,7 +31,6 @@ class TestCokeFinishRouterRegistered:
             "potential/features/potential_pipeline/handlers/__init__.py"
         ).read_text()
         assert "create_coke_finish_picker_router" in source
-        assert "CokeFinishSG" in source
 
 
 class TestCokeFinisherEndDateRequired:

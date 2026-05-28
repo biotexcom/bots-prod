@@ -138,6 +138,7 @@ class _S8TestProvider(Provider):
     def normalizer_pm(self) -> NormalizerProcessManager:
         return AsyncMock(spec=NormalizerProcessManager)
 
+
 def _make_unitalk_mock() -> AsyncMock:
     mock = AsyncMock(spec=UnitalkService)
     mock.direct_call.return_value = None  # success no-op
@@ -190,9 +191,13 @@ async def e2e_bot(
             dp["dishka_container"] = container
             mock_bot.dispatcher = dp
 
-            for r in await auto_discover_call_bot(container):
+            for r in await auto_discover_call_bot(
+                container, content_mw=dp.get("content_filter_mw")
+            ):
                 dp.include_router(r)
-            for r in await auto_discover_potential(container):
+            for r in await auto_discover_potential(
+                container, content_mw=dp.get("content_filter_mw")
+            ):
                 dp.include_router(r)
             setup_dishka_aiogram(container=container, router=dp, auto_inject=True)
 

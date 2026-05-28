@@ -104,11 +104,13 @@ def test_analysis_appointment_extended_keeps_substage_appointment() -> None:
 
 
 # ─────────────────────────────────────────────────────────────────────────
-# ANALYSIS_ACTIVE: doctor_1st_waiting substage (post-submit, pre-verdict)
+# CLOSED_SUCCESS: appointment substage (post-submit, no doctor scheduled)
 # ─────────────────────────────────────────────────────────────────────────
 
 
-def test_analysis_submitted_transitions_substage_to_doctor_1st_waiting() -> None:
+def test_analysis_submitted_transitions_substage_to_appointment() -> None:
+    """S59 Bugfix 1+2: ANALYSIS_SUBMITTED without treatment → CLOSED_SUCCESS
+    with substage='appointment' (not ANALYSIS_ACTIVE/doctor_1st_waiting)."""
     a = _ev(
         7,
         EventType.ACTION_SCHEDULED,
@@ -122,8 +124,8 @@ def test_analysis_submitted_transitions_substage_to_doctor_1st_waiting() -> None
         datetime(2026, 5, 10, 14, tzinfo=UTC),
     )
     state = compute_track_b([a, s], now=date(2026, 5, 12))
-    assert state.kind is TrackStateKind.ANALYSIS_ACTIVE
-    assert state.substage == "doctor_1st_waiting"
+    assert state.kind is TrackStateKind.CLOSED_SUCCESS
+    assert state.substage == "appointment"
     assert state.submitted_at == date(2026, 5, 10)
 
 

@@ -105,7 +105,7 @@ class TestTrackBLines:
         assert "🟢 🧪" in lines[0].text
         assert "🟢 🥼" in lines[1].text
         assert "🥼🥼" in lines[2].text
-        assert "⚠️" not in lines[2].text
+        assert "⚠️" in lines[2].text
 
     def test_closed_doctor_2nd_ok(self) -> None:
         state = AnalysisTrackState(

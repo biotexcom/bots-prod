@@ -130,10 +130,12 @@ def test_analysis_submitted_wait_result() -> None:
         datetime(2026, 4, 18, 14, tzinfo=UTC),
     )
     state = compute_track_b([a, s], now=date(2026, 4, 19))
-    assert state.kind is TrackStateKind.ANALYSIS_ACTIVE
+    assert state.kind is TrackStateKind.CLOSED_SUCCESS
+    assert state.substage == "appointment"
     assert state.submitted_at == date(2026, 4, 18)
     assert state.submitted_event_id == 8
-    assert state.days_since_submit == 1
+    assert state.closed_at == date(2026, 4, 18)
+    assert state.closed_event_id == 8
 
 
 def test_analysis_submitted_overdue_result() -> None:
@@ -150,8 +152,8 @@ def test_analysis_submitted_overdue_result() -> None:
         datetime(2026, 4, 18, 14, tzinfo=UTC),
     )
     state = compute_track_b([a, s], now=date(2026, 4, 25))
-    assert state.kind is TrackStateKind.ANALYSIS_ACTIVE
-    assert state.days_since_submit == 7
+    assert state.kind is TrackStateKind.CLOSED_SUCCESS
+    assert state.substage == "appointment"
 
 
 def test_analysis_no_show_closes_negative() -> None:
@@ -1418,7 +1420,7 @@ def test_analysis_extension_text_preserved_through_submission() -> None:
         datetime(2026, 5, 10, 14, tzinfo=UTC),
     )
     state = compute_track_b([a, ext, sub], now=date(2026, 5, 11))
-    assert state.substage == "doctor_1st_waiting"
+    assert state.substage == "appointment"
     assert state.full_ru == "Перенос: болезнь"
     assert state.full_uz == "Ko'chirish: kasallik"
 

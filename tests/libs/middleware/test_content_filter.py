@@ -49,19 +49,22 @@ class TestFsmRulesMode:
         handler.assert_not_awaited()
         msg.answer.assert_awaited_once_with("use buttons")
 
-    async def test_state_with_no_rule_passes_through(self) -> None:
+    async def test_state_with_no_rule_blocks_with_default(self) -> None:
         # Arrange
         mw = ContentFilterMiddleware(default_msg="use buttons")
         mw.register("SomeState:step", ContentRule(frozenset({"text"}), "wrong"))
-        handler = AsyncMock(return_value="ok")
+        handler = AsyncMock()
         msg = _make_message()
         state = _make_state("OtherState:step")
 
         # Act
-        result = await mw(handler, msg, {"state": state})
+        with patch("libs.middleware.dialog.content_filter.schedule_delete"):
+            result = await mw(handler, msg, {"state": state})
 
         # Assert
-        assert result == "ok"
+        assert result is None
+        handler.assert_not_awaited()
+        msg.answer.assert_awaited_once_with("use buttons")
 
     async def test_allowed_content_type_passes(self) -> None:
         # Arrange

@@ -6,7 +6,7 @@ from datetime import UTC, date, datetime
 from typing import Any
 
 from potential.models.candidate_event import CandidateEvent
-from potential.models.enums import EventType, TrackBStageKind
+from potential.models.enums import EventType, TrackBStageKind, TrackStateKind
 from potential.services.track_state.analysis import compute_track_b
 
 
@@ -81,7 +81,8 @@ def test_analyses_closed_success_after_submit() -> None:
     assert state.analyses_kind == TrackBStageKind.CLOSED_SUCCESS
 
 
-def test_doctor_1st_active_after_submit() -> None:
+def test_doctor_1st_stays_empty_after_submit() -> None:
+    """S59 Bugfix 1: ANALYSIS_SUBMITTED must NOT auto-activate doctor_1st."""
     events = [
         _ev(
             1,
@@ -102,7 +103,7 @@ def test_doctor_1st_active_after_submit() -> None:
     ]
     state = compute_track_b(events, now=date(2026, 5, 15))
     assert state.analyses_kind == TrackBStageKind.CLOSED_SUCCESS
-    assert state.doctor_1st_kind == TrackBStageKind.ACTIVE
+    assert state.doctor_1st_kind == TrackBStageKind.EMPTY
 
 
 def test_doctor_1st_closed_ok() -> None:
@@ -458,6 +459,103 @@ def test_new_analysis_does_not_reset_treatment() -> None:
     state = compute_track_b(events, now=date(2026, 5, 15))
     assert state.treatment_kind == TrackBStageKind.ACTIVE
     assert state.analyses_kind == TrackBStageKind.ACTIVE
+
+
+def test_submitted_state_has_closed_success_for_idle() -> None:
+    """S59 Bugfix 2: ANALYSIS_SUBMITTED without treatment sets kind=CLOSED_SUCCESS,
+    substage='appointment', closed_at, closed_event_id for idle_line rendering."""
+    events = [
+        _ev(
+            1,
+            EventType.ACTION_SCHEDULED,
+            {
+                "kind": "analysis",
+                "appointment_date": "2026-05-10",
+            },
+        ),
+        _ev(
+            2,
+            EventType.ANALYSIS_SUBMITTED,
+            {
+                "previous_event_id": 1,
+                "submitted_at": "2026-05-10",
+            },
+        ),
+    ]
+    state = compute_track_b(events, now=date(2026, 5, 15))
+    assert state.kind == TrackStateKind.CLOSED_SUCCESS
+    assert state.substage == "appointment"
+    assert state.closed_at == date(2026, 5, 10)
+    assert state.closed_event_id == 2
+
+
+def test_submitted_with_active_treatment_keeps_treatment_state() -> None:
+    """S59 Bugfix 2 regression: when treatment is active, ANALYSIS_SUBMITTED
+    must NOT overwrite the state constructor (treatment-yielding path)."""
+    events = [
+        _ev(
+            1,
+            EventType.ACTION_SCHEDULED,
+            {
+                "kind": "treatment",
+                "end_date": "2026-06-10",
+                "full_ru": "Хламидиоз.",
+                "full_uz": "Xlamidioz.",
+            },
+        ),
+        _ev(
+            2,
+            EventType.ACTION_SCHEDULED,
+            {
+                "kind": "analysis",
+                "appointment_date": "2026-05-10",
+            },
+        ),
+        _ev(
+            3,
+            EventType.ANALYSIS_SUBMITTED,
+            {
+                "previous_event_id": 2,
+                "submitted_at": "2026-05-10",
+            },
+        ),
+    ]
+    state = compute_track_b(events, now=date(2026, 5, 15))
+    assert state.kind == TrackStateKind.TREATMENT_ACTIVE
+    assert state.treatment_kind == TrackBStageKind.ACTIVE
+
+
+def test_doctor_1st_active_when_explicitly_scheduled() -> None:
+    """S59 Bugfix 1: explicit ACTION_SCHEDULED(kind=doctor_1st) still activates."""
+    events = [
+        _ev(
+            1,
+            EventType.ACTION_SCHEDULED,
+            {
+                "kind": "analysis",
+                "appointment_date": "2026-05-10",
+            },
+        ),
+        _ev(
+            2,
+            EventType.ANALYSIS_SUBMITTED,
+            {
+                "previous_event_id": 1,
+                "submitted_at": "2026-05-10",
+            },
+        ),
+        _ev(
+            3,
+            EventType.ACTION_SCHEDULED,
+            {
+                "kind": "doctor_1st",
+                "scheduled_date": "2026-05-20",
+            },
+        ),
+    ]
+    state = compute_track_b(events, now=date(2026, 5, 15))
+    assert state.analyses_kind == TrackBStageKind.CLOSED_SUCCESS
+    assert state.doctor_1st_kind == TrackBStageKind.ACTIVE
 
 
 def test_empty_events_all_stages_empty() -> None:

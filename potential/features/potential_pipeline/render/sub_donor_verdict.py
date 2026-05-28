@@ -60,7 +60,7 @@ def build_sub_donor_verdict_text(
             substage=state.substage,
         )
         return f"{header}{error_banner}"
-    body = format_date_with_relative("🥼🥼", state.donor_verdict_at, now, warn=False)
+    body = format_date_with_relative("🥼🥼", state.donor_verdict_at, now, warn=True)
     full_block = format_full_text_block(full_ru=state.full_ru, full_uz=state.full_uz)
     return f"{header}\n\n{body}{full_block}{error_banner}"
 

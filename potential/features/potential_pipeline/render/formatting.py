@@ -70,7 +70,8 @@ def _count_overdue_tracks(row: CandidateRow, today: date) -> int:
         and row.period.expected < today
     ):
         count += 1
-    if row.coke.kind == CokeKind.ACTIVE and row.coke.coke_day > _COKE_TOTAL:
+    coke_limit = _COKE_TOTAL * (1 + row.coke.extension_count)
+    if row.coke.kind == CokeKind.ACTIVE and row.coke.coke_day > coke_limit:
         count += 1
     b = row.track_b
     if b.overdue_days > 0:

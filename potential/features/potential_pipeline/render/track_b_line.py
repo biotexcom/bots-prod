@@ -99,7 +99,7 @@ def build_track_b_lines(
             )
             circle = status_circle(state.donor_verdict_at, today)
             fmt = format_date_with_relative(
-                "🥼🥼", state.donor_verdict_at, today, warn=False
+                "🥼🥼", state.donor_verdict_at, today, warn=True
             )
             lines.append(
                 TrackLine(

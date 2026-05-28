@@ -94,22 +94,24 @@ class TestGlobalContentFilterBehaviour:
         handler.assert_not_awaited()
         msg.answer.assert_awaited_once_with("send text")
 
-    async def test_state_without_rule_passes_through(self) -> None:
-        """When a state is set but no rule is registered, the dispatcher decides."""
+    async def test_state_without_rule_blocks_with_default(self) -> None:
+        """When a state is set but no rule is registered, block with default_msg."""
         # Arrange
         mw = ContentFilterMiddleware(default_msg="use buttons")
         rule = ContentRule(frozenset({"text"}), "send text")
         mw.register("FlowSG:waiting_input", rule)
-        handler = AsyncMock(return_value="dispatched")
+        handler = AsyncMock()
         msg = _make_message("text", text="random text")
         state = _make_state("UnregisteredSG:somewhere")
 
         # Act
-        result = await mw(handler, msg, {"state": state})
+        with patch("libs.middleware.dialog.content_filter.schedule_delete"):
+            result = await mw(handler, msg, {"state": state})
 
         # Assert
-        assert result == "dispatched"
-        handler.assert_awaited_once()
+        assert result is None
+        handler.assert_not_awaited()
+        msg.answer.assert_awaited_once_with("use buttons")
 
 
 @pytest.mark.asyncio(loop_scope="session")

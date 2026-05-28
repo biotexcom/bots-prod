@@ -305,10 +305,10 @@ def compute_track_b(
                     parse_iso_date(str(raw_result_date)) if raw_result_date else None
                 )
                 _analyses_kind = TrackBStageKind.CLOSED_SUCCESS
-                _doctor_1st_kind = TrackBStageKind.ACTIVE
                 if _treatment_kind != TrackBStageKind.ACTIVE:
                     state = AnalysisTrackState(
-                        substage="doctor_1st_waiting",
+                        kind=TrackStateKind.CLOSED_SUCCESS,
+                        substage="appointment",
                         appointment_date=appointment_date,
                         appointment_event_id=appointment_event_id,
                         is_retake=is_retake,
@@ -319,6 +319,8 @@ def compute_track_b(
                         full_ru=state.full_ru,
                         full_uz=state.full_uz,
                         prev_close_reason=state.prev_close_reason,
+                        closed_at=submitted_at,
+                        closed_event_id=ev.id,
                     )
 
         elif et == EventType.ANALYSIS_RESULT:

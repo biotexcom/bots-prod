@@ -1,4 +1,5 @@
 """Render lines for 🥼🥼 Doctor 2nd entity (Phase S36)."""
+
 from __future__ import annotations
 
 from datetime import date
@@ -21,7 +22,7 @@ def build_doctor_2nd_lines(state: Doctor2ndState, today: date) -> list[TrackLine
 
     if state.kind == TrackBStageKind.ACTIVE and state.scheduled_date is not None:
         circle = status_circle(state.scheduled_date, today)
-        fmt = format_date_with_relative("🥼🥼", state.scheduled_date, today, warn=False)
+        fmt = format_date_with_relative("🥼🥼", state.scheduled_date, today, warn=True)
         return [TrackLine(sort_date=state.scheduled_date, text=f"{circle} {fmt}")]
 
     if state.kind == TrackBStageKind.CLOSED_SUCCESS:

@@ -36,6 +36,7 @@ Full header + ALL track lines. Only stage buttons + `[◀ Назад]`.
 Before opening the submenu, the bot checks 8 fields: name, age, city, phone, height, weight, cesarean count, children count. Blood type NOT required.
 
 Missing fields → popup: `⚠️ Заполните: <list>` / `⚠️ To'ldiring: <list>`. Button `[🧪🥼🤒]` on main card styled `danger` (red) when anketa incomplete.
+When trainee fills missing fields via webapp (✏️) and saves the form → card re-renders automatically → button `[🧪🥼🤒]` becomes blue (primary) if all 8 fields are now filled.
 
 ### 1.2. Program choice (all contacts with known age)
 
