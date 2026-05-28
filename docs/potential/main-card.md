@@ -584,3 +584,78 @@ Track line на preconfirm/confirmation показывает ПОСЛЕДНИЙ 
 | `CONTACT_REJECTED` | 🥼 | 🔴 | — |
 
 Renderer: `potential/features/potential_pipeline/render/neg_event_line.py::render_neg_event_line(ev, lang=)`.
+
+---
+
+## 28. WebApp form save → automatic card re-render (S61)
+
+Trainee sees `🧪🥼🤒` button in **red** — anketa is incomplete (missing height, weight, cesarean, etc., per §2.1.0c row 3). She taps `✏️ Изменить` → WebApp form opens (Mini App inside Telegram). She fills in the missing fields and taps Save. Previously the potential card did NOT update — the button stayed red until manual re-open. Now the card re-renders automatically.
+
+### Before save (anketa incomplete)
+```
+<b>👩 Мария</b>
+28 лет  📍 Ташкент
+
+📞 +998901234567 ⭐️
+
+🎯 <b>Сурмама</b>
+
+[🌙💊]          [🧪🥼🤒]  ← RED (anketa incomplete)
+[🔖 Другое]     [💉 ДИФ]
+[✈️ Вылет]      [✏️ Изменить]
+[↩️ В обзвон]   [🗑 В архив]
+[◀ К списку]    [🔄 Передать]
+```
+
+Height, weight, cesarean, children are missing → no BMI line, no 🩸/✂️/👶 line in the header. `🧪🥼🤒` is red per §2.1.0c row 3.
+
+### After save (automatic, no action from trainee)
+```
+<b>👩 Мария</b>
+28 лет  📍 Ташкент
+📏 168/55 (ИМТ 19)
+🩸 II(+)  ✂️ 1  👶 2
+
+📞 +998901234567 ⭐️
+
+🎯 <b>Сурмама</b>
+
+[🌙💊]          [🧪🥼🤒]  ← BLUE (anketa complete)
+[🔖 Другое]     [💉 ДИФ]
+[✈️ Вылет]      [✏️ Изменить]
+[↩️ В обзвон]   [🗑 В архив]
+[◀ К списку]    [🔄 Передать]
+```
+
+Header updated — BMI line and 🩸/✂️/👶 line appeared. `🧪🥼🤒` turned blue (anketa complete, §2.1.0c row 3 no longer applies).
+
+### Flow
+
+```
+1. Trainee is on a potential card, sees 🧪🥼🤒 in red
+2. Taps [✏️ Изменить]
+3. WebApp form opens (Mini App inside Telegram)
+4. Fills in height, weight, children, cesarean (and/or other fields)
+5. Taps "Save" in the WebApp
+6. Card in the chat updates automatically — no re-open needed
+```
+
+### Re-render conditions
+
+| Condition | Result |
+|---|---|
+| Form saved + this contact's card is currently open | Card re-renders with updated data |
+| Form saved + card is NOT open (trainee is on list or elsewhere) | No re-render (skipped) |
+| Form saved + a DIFFERENT contact's card is open | No re-render (skipped) |
+| Re-render fails (network, timeout) | Silently skipped, form save still succeeds |
+
+Re-render is best-effort: if it fails, the trainee still sees the updated data on next card open.
+
+### What changes on the card
+
+| Element | Before save | After save |
+|---|---|---|
+| BMI line (`📏 170/55 (ИМТ 19)`) | Hidden (no height/weight) | Shown |
+| Blood/cesarean/children line (`🩸/✂️/👶`) | Hidden | Shown |
+| `🧪🥼🤒` button color | Red (anketa incomplete) | Blue (anketa complete) |
+| Tapping `🧪🥼🤒` | Popup `⚠️ Заполните: рост, вес, ...` | Opens Track B submenu (§2.1.0e) |
