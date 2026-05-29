@@ -173,7 +173,17 @@ class CandidateEventsRepository:
             """,
             contact_id,
         )
-        return [CandidateEvent.model_validate(dict(r)) for r in rows]
+        return [
+            CandidateEvent(
+                id=r["id"],
+                contact_id=r["contact_id"],
+                event_type=EventType(r["event_type"]),
+                payload=r["payload"],
+                created_at=r["created_at"],
+                created_by=r["created_by"],
+            )
+            for r in rows
+        ]
 
     async def get_batch_for_contacts(
         self,
@@ -193,7 +203,14 @@ class CandidateEventsRepository:
         result: dict[int, list[CandidateEvent]] = {cid: [] for cid in contact_ids}
         for r in rows:
             result[r["contact_id"]].append(
-                CandidateEvent.model_validate(dict(r)),
+                CandidateEvent(
+                    id=r["id"],
+                    contact_id=r["contact_id"],
+                    event_type=EventType(r["event_type"]),
+                    payload=r["payload"],
+                    created_at=r["created_at"],
+                    created_by=r["created_by"],
+                ),
             )
         return result
 

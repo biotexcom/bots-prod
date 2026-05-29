@@ -1,20 +1,22 @@
 """CandidateEvent — single row in call_bot.candidate_events."""
 
+from __future__ import annotations
+
+from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
-
-from pydantic import BaseModel, ConfigDict
 
 from potential.models.enums import EventType
 
 
-class CandidateEvent(BaseModel):
+@dataclass(frozen=True, slots=True)
+class CandidateEvent:
     """Immutable projection of one event row.
 
-    asyncpg Record → `model_validate(dict(row))`.
+    Built at the repo boundary via the direct constructor with
+    `EventType(r["event_type"])` coercion (asyncpg returns event_type as text).
+    Internal-only record — no Pydantic validation/serialization is used.
     """
-
-    model_config = ConfigDict(frozen=True)
 
     id: int
     contact_id: int

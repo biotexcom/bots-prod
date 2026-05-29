@@ -334,3 +334,31 @@ class TestRepository:
         )
         # Also verify the insertion order was preserved despite reverse-semantic names.
         assert ids == [third, second, first]
+
+    async def test_unknown_event_type_in_db_raises_value_error(
+        self,
+        test_pool: asyncpg.Pool,
+        cleanup_pg: None,
+    ) -> None:
+        """event_type validation now lives at the read boundary, not the model.
+
+        A row with an event_type outside the EventType enum (only reachable by
+        a raw insert / future-code drift) must fail loudly on read, not silently
+        produce a half-built object.
+        """
+        await run_migrations(test_pool)
+        contact = await create_test_contact_pg(test_pool)
+        await test_pool.execute(
+            """
+            INSERT INTO call_bot.candidate_events
+                (contact_id, event_type, payload, created_by)
+            VALUES ($1, $2, $3::jsonb, $4)
+            """,
+            contact.id,
+            "__bogus_event__",
+            {},
+            777,
+        )
+        repo = CandidateEventsRepository(test_pool)
+        with pytest.raises(ValueError):
+            await repo.get_for_contact(contact.id)
