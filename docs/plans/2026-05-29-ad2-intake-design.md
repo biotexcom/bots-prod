@@ -14,9 +14,8 @@ New PUBLIC project `ad_telegram/` (SAME bot, SAME process): unknown women from T
 ad_telegram/
 ├── features/intake/
 │   ├── __init__.py        # setup(content_mw) -> Router: NotManager filter + register steps + content rules
-│   ├── states.py          # AdIntakeSG: waiting_name → waiting_age → waiting_phone
-│   │                      #            → waiting_callable → waiting_alt_phone → waiting_confirm
-│   ├── callbacks.py        # CallbackData: start / callable(yes|other) / submit / edit(name|age|phone) / back / cancel
+│   ├── states.py          # AdIntakeSG: waiting_name → waiting_age → waiting_phone → waiting_confirm
+│   ├── callbacks.py        # CallbackData: start / submit / edit(name|age|phone) / back / cancel
 │   ├── handlers.py        # entry, button steps (callable/confirm/edit/cancel), submit; text steps via AD1
 │   ├── filters.py          # NotManagerFilter (libs ManagerAuthChecker + TTLCache)
 │   └── templates.py        # all texts _t(ru,uz) + UZ-branch test
@@ -45,8 +44,7 @@ Deactivated/known person (in `managers`) → False → handled by call_bot (not 
 ## UX model — two messages
 - **Msg #1 (greeting)** — STAYS forever; its button is removed on tap, restored on Cancel.
 - **Msg #2 (anchor)** — living message re-rendered each step (AD1 `text_step` edits it). User input messages are deleted. Errors are 3s self-deleting replies (`reply_and_autodelete`), anchor unchanged.
-- Phone step needs a reply-keyboard for «Поделиться контактом» (request_contact is reply-keyboard only) → a temporary message, removed after capture; then anchor continues.
-- ALL inline buttons blue (`styled_button(style="primary")`); native «Поделиться контактом» reply button uncolored.
+- ALL inline buttons blue (`styled_button(style="primary")`). (NO `request_contact` share button — the phone is typed manually; see Phone step.)
 - Text formatting (`parse_mode="HTML"`): use `<b>`/`<i>` generously for emphasis; phone numbers and key tokens in `<code>` (monospace — renders as a distinct blue-ish accent AND is tap-to-copy; this is the "blue" look, non-clickable). Telegram has NO arbitrary text colour — blue is only links/mentions/custom-emoji/buttons/`<code>`. HTML-escape user-provided fields (name) at the embedding boundary.
 
 ### Storyboard (RU draft; uz via _t)
@@ -73,24 +71,20 @@ Deactivated/known person (in `managers`) → False → handled by call_bot (not 
 👩 Гулнора → (deleted) → anchor re-renders:
 🤖 [Msg#2] Сколько вам лет? Напишите цифрами, например 27.     [🔵 ✖️ Отмена]
 👩 27 → anchor re-renders:
-🤖 [Msg#2] Оставьте номер телефона 📱
-   Нажмите кнопку «Поделиться контактом» внизу — это быстро 👇
-   [📱 Поделиться контактом]   (reply keyboard, temporary)
-👩 (taps share) → temp msg + contact removed → anchor re-renders:
-🤖 [Msg#2] Используете этот номер для обычных звонков?
-   (менеджер позвонит по телефону, не через Telegram)
-      [🔵 ✅ Да]
-      [🔵 📲 Указать другой номер]
-✅ Да → confirm.  📲 другой → ask alt number (text, parse_uz_phone) → confirm.
+🤖 [Msg#2] 📞 Ваш номер телефона
+   Менеджер позвонит вам по нему (обычный звонок, не Telegram).
+   Например: 998 90 123 45 67          [🔵 ✖️ Отмена]
+👩 998 90 123 45 67 → (deleted) → anchor re-renders to summary.
+   (not UZ / garbage → SEPARATE 3s error «Нужен узбекский номер 🇺🇿 / Например: 998 90 123 45 67»
+    — a plain reply WITHOUT buttons; both it and her message auto-delete in 3s; the anchor question stays.)
 🤖 [Msg#2] Проверьте, всё ли верно 👇
    👤 Имя: Гулнора
-   📱 Телефон: +998 90 123 45 67
-   (📞 Для звонка: +998 99 765 43 21  ← only if alt given)
+   📞 Телефон: 998 90 123 45 67
    🎂 Возраст: 27
       [🔵 ✅ Отправить]
       [🔵 ✏️ Исправить]
 ✏️ Исправить → anchor re-renders to edit menu:
-      [🔵 ✏️ Имя] [🔵 ✏️ Возраст] ([🔵 ✏️ Номер для звонка] if self-typed) [🔵 ⬅️ Назад]
+      [🔵 ✏️ Имя] [🔵 ✏️ Возраст] [🔵 ✏️ Номер] [🔵 ⬅️ Назад]
    tap a field → re-ask that field (AD1 step, next_state=confirm) → back to summary.
 ✅ Отправить → final:
 🤖 [Msg#2] Спасибо, Гулнора! 🌸 Ваша заявка принята ✅
@@ -111,18 +105,14 @@ Cancel (any step) → delete Msg#2 + restore [📝 Оставить заявку
 |---|---|---|---|
 | Имя | text | `send_text_formal` 3s | letters (Cyrillic OR Latin) + space/`-`/`'`, 2–60 |
 | Возраст | text | `send_text_formal` 3s | digits only; 18–38 INCLUSIVE; out-of-range → soft end (below); non-numeric → re-prompt |
-| Телефон | text + contact | `send_text_formal` 3s | `parse_uz_phone` (accepts with/without `+`, region UZ); share-button gives it directly. Examples shown to user in full form `+998 90 123 45 67` (in `<code>`) |
-| Звонить можно? | (buttons only) | `use_menu_buttons` 3s | — |
-| Запасной номер | text + contact | `send_text_formal` 3s | `parse_uz_phone` |
+| Телефон | text only (manual entry) | `send_text_formal` 3s | `parse_uz_phone` — **UZ ONLY** (country 998); not UZ/garbage → SEPARATE 3s error «Нужен узбекский номер 🇺🇿 / Например: 998 90 123 45 67» (plain reply, NO buttons), anchor unchanged |
 | Подтверждение | (buttons only) | `use_menu_buttons` 3s | — |
 
 Age out-of-range (soft end, NO contact created, log `ad_lead_rejected_age`):
 > «Спасибо, что обратились! 🌸 К сожалению, по условиям программы мы не можем вас принять. Желаем вам всего доброго 💛»
 
 ## Contact creation (on Submit)
-Phones stored in existing `contact_phones`:
-- callable=Да → one phone: `is_primary=true`, `has_telegram=true`.
-- callable=Нет → alt (call) number `is_primary=true`, `has_telegram=false`; Telegram number `is_primary=false`, `has_telegram=true`.
+Phones stored in existing `contact_phones`: **ONE phone**, `is_primary=true`, **`has_telegram` NOT set** (no share-contact button anymore — number is typed). The one typed UZ number is the call number.
 Contact: `name`, `age`, `status='assigned'`, `assigned_to=<round-robin manager>`, `source='telegram_ad'`, **`disposition` NULL** (not `manually_added` — she wasn't hand-added and hasn't been called; `source` marks origin). Card 📞 dials `is_primary` (existing behaviour). City/blood/etc NULL.
 
 ## Round-robin (AD2) — ALWAYS assign + ALWAYS name
