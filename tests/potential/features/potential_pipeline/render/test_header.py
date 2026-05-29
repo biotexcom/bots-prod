@@ -278,15 +278,13 @@ def test_main_card_program_line_downgrades_after_donor_rejection() -> None:
         created_at=datetime(2026, 5, 1, tzinfo=UTC),
         updated_at=datetime(2026, 5, 1, tzinfo=UTC),
     )
-    rejected = CandidateEvent.model_validate(
-        {
-            "id": 5,
-            "contact_id": 1,
-            "event_type": EventType.ANALYSIS_DONOR_RESULT.value,
-            "payload": {"verdict": "rejected"},
-            "created_at": datetime(2026, 5, 22, tzinfo=UTC),
-            "created_by": 8600100901,
-        },
+    rejected = CandidateEvent(
+        id=5,
+        contact_id=1,
+        event_type=EventType.ANALYSIS_DONOR_RESULT,
+        payload={"verdict": "rejected"},
+        created_at=datetime(2026, 5, 22, tzinfo=UTC),
+        created_by=8600100901,
     )
     card = PotentialCardData(
         contact=contact,

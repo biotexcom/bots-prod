@@ -14,15 +14,13 @@ from potential.services.track_state.period import compute_coke
 def _ev(
     id_: int, event_type: EventType, payload: dict[str, object], days_offset: int = 0
 ) -> CandidateEvent:
-    return CandidateEvent.model_validate(
-        {
-            "id": id_,
-            "contact_id": 1,
-            "event_type": event_type.value,
-            "payload": payload,
-            "created_at": datetime(2026, 5, 1 + days_offset, tzinfo=UTC),
-            "created_by": 42,
-        }
+    return CandidateEvent(
+        id=id_,
+        contact_id=1,
+        event_type=event_type,
+        payload=payload,
+        created_at=datetime(2026, 5, 1 + days_offset, tzinfo=UTC),
+        created_by=42,
     )
 
 

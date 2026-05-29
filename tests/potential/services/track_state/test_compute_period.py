@@ -21,15 +21,13 @@ def _ev(
     when: datetime | None = None,
     contact_id: int = 1,
 ) -> CandidateEvent:
-    return CandidateEvent.model_validate(
-        {
-            "id": event_id,
-            "contact_id": contact_id,
-            "event_type": event_type.value,
-            "payload": payload,
-            "created_at": when or datetime(2026, 5, 1, 12, 0, 0, tzinfo=UTC),
-            "created_by": 100,
-        },
+    return CandidateEvent(
+        id=event_id,
+        contact_id=contact_id,
+        event_type=event_type,
+        payload=payload,
+        created_at=when or datetime(2026, 5, 1, 12, 0, 0, tzinfo=UTC),
+        created_by=100,
     )
 
 

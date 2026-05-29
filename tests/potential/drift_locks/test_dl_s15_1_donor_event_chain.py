@@ -29,15 +29,13 @@ def _ev(
     payload: dict[str, Any],
     when: datetime,
 ) -> CandidateEvent:
-    return CandidateEvent.model_validate(
-        {
-            "id": event_id,
-            "contact_id": 1,
-            "event_type": event_type.value,
-            "payload": payload,
-            "created_at": when,
-            "created_by": 8600100901,
-        },
+    return CandidateEvent(
+        id=event_id,
+        contact_id=1,
+        event_type=event_type,
+        payload=payload,
+        created_at=when,
+        created_by=8600100901,
     )
 
 

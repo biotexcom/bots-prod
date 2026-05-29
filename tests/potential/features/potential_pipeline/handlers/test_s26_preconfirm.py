@@ -36,18 +36,16 @@ def _neg_event(
     full_ru: str = "Передумала в последний момент",
     full_uz: str = "Oxirgi daqiqada fikr o'zgardi",
 ) -> CandidateEvent:
-    return CandidateEvent.model_validate(
-        {
-            "id": eid,
-            "contact_id": _CID,
-            "event_type": event_type,
-            "payload": {
-                "full_ru": full_ru,
-                "full_uz": full_uz,
-            },
-            "created_at": datetime(2026, 5, 1, 10, 0, 0),
-            "created_by": _TG_ID,
-        }
+    return CandidateEvent(
+        id=eid,
+        contact_id=_CID,
+        event_type=event_type,
+        payload={
+            "full_ru": full_ru,
+            "full_uz": full_uz,
+        },
+        created_at=datetime(2026, 5, 1, 10, 0, 0),
+        created_by=_TG_ID,
     )
 
 

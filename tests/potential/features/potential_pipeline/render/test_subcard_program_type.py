@@ -42,15 +42,13 @@ def _card_with_program_type(program_type: str = "surrogate") -> PotentialCardDat
             "program_type": program_type,
         }
     )
-    event = CandidateEvent.model_validate(
-        {
-            "id": 1,
-            "contact_id": 1,
-            "event_type": EventType.ADDED_TO_PIPELINE.value,
-            "payload": {"program_type": program_type},
-            "created_at": datetime(2026, 5, 1),
-            "created_by": 99,
-        }
+    event = CandidateEvent(
+        id=1,
+        contact_id=1,
+        event_type=EventType.ADDED_TO_PIPELINE,
+        payload={"program_type": program_type},
+        created_at=datetime(2026, 5, 1),
+        created_by=99,
     )
     return PotentialCardData(
         contact=contact,

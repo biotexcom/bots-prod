@@ -13,15 +13,13 @@ from potential.services.list_service import ListPageService
 
 
 def _pipeline_event(contact_id: int) -> CandidateEvent:
-    return CandidateEvent.model_validate(
-        {
-            "id": contact_id * 1000,
-            "contact_id": contact_id,
-            "event_type": EventType.ADDED_TO_PIPELINE.value,
-            "payload": {"disposition": "wants_program"},
-            "created_at": datetime(2026, 4, 1, tzinfo=UTC),
-            "created_by": 8600100901,
-        }
+    return CandidateEvent(
+        id=contact_id * 1000,
+        contact_id=contact_id,
+        event_type=EventType.ADDED_TO_PIPELINE,
+        payload={"disposition": "wants_program"},
+        created_at=datetime(2026, 4, 1, tzinfo=UTC),
+        created_by=8600100901,
     )
 
 

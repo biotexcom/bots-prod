@@ -57,15 +57,13 @@ def _event(
     payload: dict[str, Any] | None = None,
     created_at: datetime | None = None,
 ) -> CandidateEvent:
-    return CandidateEvent.model_validate(
-        {
-            "id": eid,
-            "contact_id": _CID,
-            "event_type": event_type,
-            "payload": payload or {},
-            "created_at": created_at or datetime(2026, 4, 21, 12, 30, 0),
-            "created_by": _TG_ID,
-        }
+    return CandidateEvent(
+        id=eid,
+        contact_id=_CID,
+        event_type=event_type,
+        payload=payload or {},
+        created_at=created_at or datetime(2026, 4, 21, 12, 30, 0),
+        created_by=_TG_ID,
     )
 
 
