@@ -47,6 +47,7 @@ Deactivated/known person (in `managers`) → False → handled by call_bot (not 
 - **Msg #2 (anchor)** — living message re-rendered each step (AD1 `text_step` edits it). User input messages are deleted. Errors are 3s self-deleting replies (`reply_and_autodelete`), anchor unchanged.
 - Phone step needs a reply-keyboard for «Поделиться контактом» (request_contact is reply-keyboard only) → a temporary message, removed after capture; then anchor continues.
 - ALL inline buttons blue (`styled_button(style="primary")`); native «Поделиться контактом» reply button uncolored.
+- Text formatting (`parse_mode="HTML"`): use `<b>`/`<i>` generously for emphasis; phone numbers and key tokens in `<code>` (monospace — renders as a distinct blue-ish accent AND is tap-to-copy; this is the "blue" look, non-clickable). Telegram has NO arbitrary text colour — blue is only links/mentions/custom-emoji/buttons/`<code>`. HTML-escape user-provided fields (name) at the embedding boundary.
 
 ### Storyboard (RU draft; uz via _t)
 ```
@@ -55,12 +56,17 @@ Deactivated/known person (in `managers`) → False → handled by call_bot (not 
    Здравствуйте! 🌸 Спасибо, что заинтересовались нашей программой.
    Анкета займёт 1 минуту — менеджер сам вам перезвонит. 📞
    Кого мы приглашаем:
-   👶 Суррогатное материнство — женщины 18–38 лет, у которых есть хотя бы один
-      свой здоровый ребёнок, сама здорова и не более одного кесарева сечения.
-   💚 Донор — женщины до 31 года.
+   👶 Суррогатное материнство — женщины 18–38 лет:
+      • есть хотя бы один свой здоровый ребёнок
+      • сама здорова
+      • не более одного кесарева сечения
+   💚 Донор — женщины до 31 года включительно
    🔒 Все данные строго конфиденциальны. Никто, кроме менеджера, не увидит.
+   Чтобы начать заново — нажмите 👉 /start    (auto blue+clickable command)
    Нажмите кнопку ниже 👇
       [🔵 📝 Оставить заявку]
+   (NB: inline buttons always render at the very bottom — the /start hint must be in the
+    TEXT body, ABOVE the button line.)
 
 [🔵 📝 Оставить заявку] → Msg#1 button removed; Msg#2 appears:
 🤖 [Msg#2] Как вас зовут? 😊 Напишите, пожалуйста, ваше имя.   [🔵 ✖️ Отмена]
@@ -71,9 +77,9 @@ Deactivated/known person (in `managers`) → False → handled by call_bot (not 
    Нажмите кнопку «Поделиться контактом» внизу — это быстро 👇
    [📱 Поделиться контактом]   (reply keyboard, temporary)
 👩 (taps share) → temp msg + contact removed → anchor re-renders:
-🤖 [Msg#2] Удобно ли принимать обычные звонки на этот номер? 📞
+🤖 [Msg#2] Используете этот номер для обычных звонков?
    (менеджер позвонит по телефону, не через Telegram)
-      [🔵 ✅ Да, удобно]
+      [🔵 ✅ Да]
       [🔵 📲 Указать другой номер]
 ✅ Да → confirm.  📲 другой → ask alt number (text, parse_uz_phone) → confirm.
 🤖 [Msg#2] Проверьте, всё ли верно 👇
@@ -93,12 +99,19 @@ Deactivated/known person (in `managers`) → False → handled by call_bot (not 
 ```
 Cancel (any step) → delete Msg#2 + restore [📝 Оставить заявку] button on Msg#1 (back to initial state, FSM cleared, nothing saved).
 
+### Returns & restart (mid-flow abandonment)
+- **Resume by continuing**: didn't delete chat, returns within FSM TTL (project default 7 days), and just TYPES the answer to the pending question → flow continues from that step (FSM in Redis holds the bookmark + entered fields).
+- **Restart by button / command**: tapping [📝 Оставить заявку] OR sending `/start` → CLEAR the FSM (state.clear) and start fresh from name. So any explicit (re)entry = clean start; only continuing-to-type resumes.
+- Deleted chat → old messages gone → she presses Start → fresh start (same as restart).
+- Age-reject / abandonment do NOT set the «submitted» flag — so a typo/abandon never blocks a real re-application.
+- FSM TTL: keep the project default (clearing on entry makes the exact number irrelevant to behaviour).
+
 ## Validation (handler/AD1 level) + content type (middleware)
 | Step | Allowed type (middleware) | Wrong type | Value validation (handler) |
 |---|---|---|---|
 | Имя | text | `send_text_formal` 3s | letters (Cyrillic OR Latin) + space/`-`/`'`, 2–60 |
 | Возраст | text | `send_text_formal` 3s | digits only; 18–38 INCLUSIVE; out-of-range → soft end (below); non-numeric → re-prompt |
-| Телефон | text + contact | `send_text_formal` 3s | `parse_uz_phone` (no `+`, region UZ); share-button gives it directly |
+| Телефон | text + contact | `send_text_formal` 3s | `parse_uz_phone` (accepts with/without `+`, region UZ); share-button gives it directly. Examples shown to user in full form `+998 90 123 45 67` (in `<code>`) |
 | Звонить можно? | (buttons only) | `use_menu_buttons` 3s | — |
 | Запасной номер | text + contact | `send_text_formal` 3s | `parse_uz_phone` |
 | Подтверждение | (buttons only) | `use_menu_buttons` 3s | — |
@@ -112,16 +125,22 @@ Phones stored in existing `contact_phones`:
 - callable=Нет → alt (call) number `is_primary=true`, `has_telegram=false`; Telegram number `is_primary=false`, `has_telegram=true`.
 Contact: `name`, `age`, `status='assigned'`, `assigned_to=<round-robin manager>`, `source='telegram_ad'`, **`disposition` NULL** (not `manually_added` — she wasn't hand-added and hasn't been called; `source` marks origin). Card 📞 dials `is_primary` (existing behaviour). City/blood/etc NULL.
 
-## Round-robin (AD2)
-Pool = `managers WHERE is_active AND receives_ad_leads`. Pick least-recently-assigned (LEFT JOIN max assigned_at of `source='telegram_ad'` contacts, `ORDER BY last NULLS FIRST LIMIT 1`) — stateless rotation. Runs in the same txn as the INSERT. After first call → recycle → general pool (NOT restricted to ad-receivers). Empty pool → `status='new'`, `assigned_to=NULL` → general pool.
+## Round-robin (AD2) — ALWAYS assign + ALWAYS name
+A manager is ALWAYS assigned, so the final message ALWAYS shows a name:
+- Pool A = `managers WHERE is_active AND receives_ad_leads=true` → round-robin among them.
+- If pool A is empty (nobody flagged) → Pool B = `managers WHERE is_active` (ALL active) → round-robin among them.
+- All pool members are active. Only if ZERO active managers exist at all (non-realistic) → `assigned_to=NULL`, generic final without a name.
+Round-robin = least-recently-assigned (LEFT JOIN max assigned_at of `source='telegram_ad'` contacts, `ORDER BY last NULLS FIRST LIMIT 1`), in the same txn as the INSERT. After first call → recycle → general pool (NOT restricted to ad-receivers). The earlier «empty pool → no-name» plan is REPLACED by this always-name fallback.
 
 ## Dedup (3 cases) + anti-abuse
-Anti-abuse: **one submission per Telegram user** — Redis flag `ad:submitted:{tg_id}` set on submit; tapping «Оставить заявку» when set → blocked immediately «Вы уже оставили заявку, менеджер свяжется» (FSM not started).
+Anti-abuse — TWO layers (keep both):
+- **Layer 1 (fast, early): Redis flag** `ad:submitted:{tg_id}` set on successful submit, TTL ~7 days. Tapping «Оставить заявку» when set → blocked immediately «Вы уже оставили заявку, менеджер свяжется» (FSM not started) — she doesn't re-fill.
+- **Layer 2 (permanent): phone-in-DB check** at submit (below). Even after the Redis flag expires, an existing contact with that phone prevents a duplicate. The PERMANENT no-dup guarantee lives in the DB; Redis only auto-expires (no overflow).
 Phone dedup at submit (lookup by phone, ignoring `assigned_to` — NOT `find_owner_by_phone`, which INNER-JOINs managers and misses `assigned_to=NULL`):
 1. **No live contact** → create new (above).
-2. **Live contact, обзвон-stage** (`new`/`called`/`blocked`/archived-live) → no duplicate; set `source='telegram_ad'`; re-surface at TOP of the ad-receiver batch (AD3 — in AD2 it just becomes assigned and reaches обзвон normally).
+2. **Live contact, обзвон-stage** (`new`/`called`/`blocked`/archived-live) → TREAT AS FRESH: NO duplicate — UPDATE the existing row (set `source='telegram_ad'`), **reset `noanswer_streak → 0`** (renewed interest → full priority again), re-assign round-robin (always a name). Girl sees the NORMAL success final WITH manager name (NOT «вы уже у нас»). Re-surface at TOP (AD3 / streak now 0).
 3. **Live contact, in pipeline (`hot`/`warm`) or `in_program`** → DO NOT disrupt; set `source`; tell girl «Вы уже у нас 🙌 С вами работает менеджер {pseudonym}. Она скоро свяжется с вами.»; emit log `ad_lead_reapplied_assigned` (contact, manager, date) — owner spots poor handling via logs (no card mark, no notification).
-Trashed contact → phone is in `contact_phones_trash` (gone from `contact_phones`) → lookup returns none → create NEW (case 1).
+Trashed contact → phone is in `contact_phones_trash` (gone from `contact_phones`) → live lookup returns none → create NEW (normal final WITH name). PLUS the обзвон card shows the «🗂 Ранее была в архиве» history block (reasons matched by phone in trash tables) so the manager sees why she was archived and decides — see AD3. Manager decides (option A); bot never auto-skips even for hard reasons (мужчина/заблокирован).
 
 ## Logging (per logging.md, INFO, module=ad_telegram via logger name)
 `ad_lead_started`, `ad_lead_name_captured`, `ad_lead_age_captured`, `ad_lead_phone_captured`, `ad_lead_rejected_age`, `ad_lead_created`, `round_robin_assigned`, `ad_lead_reapplied_assigned`, `ad_lead_duplicate_resurfaced`, plus AD1 `flow_step_input`. `flow_run_id` bound at entry; `telegram_id` always; `manager_id` on assignment. No secrets; PII (name/phone) logged in full per logging.md exception.

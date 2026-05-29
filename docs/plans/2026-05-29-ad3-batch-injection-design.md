@@ -39,8 +39,12 @@ Under a **per-manager Redis lock** (or one atomic Lua script) covering the whole
 6. Overflow: if no displaceable slot was free (all 10 active/ad), leave `contact_id` assigned but NOT in the visible batch — it enters on the next build/displacement as a slot frees. Log it (no silent cap).
 7. Trigger render (below).
 
-## Build-time priority
-When a batch is (re)built (`resume_batch`/list render ordering), `source='telegram_ad'` contacts sort to the TOP; cap at 10 (ad first), the rest stay assigned and surface as slots free. This is where overflow ad leads eventually enter.
+## Build-time priority — LIMITED to first 2 call attempts
+Priority over regular `new` applies ONLY while the ad lead is still in обзвон and has been called fewer than 2 times. Condition: `source='telegram_ad' AND noanswer_streak < 2` (and it's a callable обзвон contact — once she becomes hot/warm/thinking she leaves to the pipeline, so the condition is naturally moot). `noanswer_streak` is a permanent column on `contacts` (Postgres), incremented on not-reached.
+- attempt 1 (fresh, streak 0) → priority; attempt 2 (recall after 3-day recycle, streak 1) → priority; attempt 3+ (streak ≥ 2) → NORMAL queue, no priority.
+- Rationale: without this cap, ad leads would jump the queue forever and regular `new` contacts would never be reached.
+- Implementation (keeps keyset-paginated `assign_batch` intact): TWO-step in the batch service — (1) a small query first picks eligible priority ad leads (`source='telegram_ad' AND noanswer_streak<2`, same call-eligibility as assign_batch, assigned to NULL or this manager), prepended to the top; (2) normal `assign_batch` fills the rest to 10. Do NOT bolt priority onto assign_batch's ORDER BY (would break its id-keyset cursor). Cap 10 (ad first); overflow ad leads stay assigned, surface as slots free.
+- Applies to BOTH the assigned-manager case and the empty-pool/general case; the 1st-touch instant injection also gates on the same `streak<2`.
 
 ## Render rule (live)
 - Redis is ALWAYS updated immediately (above).
@@ -48,6 +52,16 @@ When a batch is (re)built (`resume_batch`/list render ordering), `source='telegr
 
 ## Badge
 In `render_batch`, a contact with `source='telegram_ad'` gets `custom_emoji_tag(TELEGRAM_EMOJI_ID, "📱")` (reuse existing libs constant — no new emoji). The badge is INDEPENDENT of button colour: contact-selection buttons keep the EXISTING `contact_button_style(state)` colouring — 🔵 primary (not called / calling / system error NOMONEY|BUSYOUT), 🟢 success (reached/ANSWER), 🔴 danger (not reached or WRONG_PHONE). A fresh ad lead is not-called → blue, then green/red per call result, like any contact. Buttons keyed by `contact_id` (NOT position) so live reorder/re-render never misfires a tap (verify current keying; fix if positional).
+
+## Archive-history block in the обзвон card (re-applied-after-archive)
+When a contact's phone matches one or more ARCHIVED records, the обзвон card shows at the BOTTOM of the card text a collapsible block:
+- short header line: `🗂 Ранее была в архиве` + `(N раз)` when N>1;
+- `<blockquote expandable>` with one line per archive: `▍ {date} — {short reason}`, NEWEST first.
+- Reason = SHORT human label mapped from the archive reason (`contacts_trash.trash_reason` / disposition): `мужчина` (wrong_gender), `не дозвонились`, `отказ` (rejected), `заблокирован` (blocked), etc. (finalize the label map in the plan).
+- Lookup BY PHONE (normalized, with/without `+`/spaces — reuse the `find_owner_by_phone` normalization) against `contact_phones_trash` → `contacts_trash` (multiple rows → list all). Only if ≥1 archive record; else NO block.
+- `parse_mode="HTML"` (card already HTML); HTML-escape the reason. Matches the project «short» + `<blockquote expandable>` accordion (templates.md §13).
+- **Policy (option A — manager decides):** even for "hard" reasons (мужчина / заблокирован / неверный номер) the contact IS still created and shown; the MANAGER reads the reason and decides to call or re-archive. The bot NEVER auto-skips (project rule: bot decides nothing). The block is the safeguard.
+- Cross-project: `contacts_trash`/`contact_phones_trash` are call_bot tables → the обзвон card (call_bot) reads them directly (no boundary issue). General trigger (any re-created contact whose phone was trashed); ad case 3 is the main entry. Cheapest impl: lookup at card render (or attach at case-3 creation) — finalize in plan.
 
 ## Edge cases & weak spots (the audit — must be covered by tests)
 - **A. Redis-batch races** — injection (background, different FSM key → events_isolation does NOT cover it) vs `CALL_END` webhook vs «Новый список» vs two simultaneous leads → per-manager Redis LOCK / atomic Lua around ALL batch mutations (injection AND existing batch writes that need it).
