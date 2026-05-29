@@ -86,6 +86,11 @@ Strict order. No skip. No reorder. No parallel. The whole post-work runs in a fr
 | AD2 — ad_telegram public intake → contact (flow, migrations source/receives_ad_leads, round-robin, dedup, anti-abuse) | designed | `docs/plans/2026-05-29-ad2-intake-design.md` | — |
 | AD3 — instant priority batch injection + 📱 badge + live render (edge cases A–I) | designed | `docs/plans/2026-05-29-ad3-batch-injection-design.md` | — |
 
+### infra
+| Phase | Status | Design | Plan |
+|---|---|---|---|
+| migration-ordering-fix — fresh-DB deploy crashes (call_bot/005 needs candidate_events from potential/001; runner applies call_bot before potential). Guard 005 with to_regclass. Current prod NOT affected | designed | `docs/plans/2026-05-29-migration-ordering-fix-design.md` | — |
+
 ## Persistent project rules (apply to every phase)
 - **Bilingual UI** — every trainee-facing string via `libs.i18n._t(ru, uz)`. Hardcoded Russian forbidden except for persisted enum values, log event names, exception messages, code comments. See `.claude/rules/templates.md`.
 - **State persistence** — every per-user / per-session state lives in Redis. Bot restart MUST NOT lose any in-progress trainee flow. Only truly process-local state (asyncio.Task strong-reference sets, TTLCaches with acceptable post-restart cache miss) is allowed in memory.
