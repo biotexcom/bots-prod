@@ -23,7 +23,7 @@ Sends `message.answer(text)`, then `schedule_delete(bot, chat.id, [message.messa
 ```python
 def parse_uz_phone(raw: str) -> str | None
 ```
-Uses `phonenumbers` (already a dep, used in add_contact). Parse with region `"UZ"`, accept input WITHOUT `+` (`"90 123 45 67"`, `"998901234567"`), validate `is_valid_number` **AND require Uzbekistan** (`country_code == 998`) **AND require MOBILE** (`phonenumbers.number_type(parsed) == MOBILE`) → a foreign number (`+7…`) OR a UZ landline (e.g. Tashkent `71…`) returns `None`. Returns normalized E.164 (`"+998901234567"`) or `None` if invalid / non-UZ / non-mobile. Pure — NO templates; the consumer maps `None` to its own bilingual error («Нужен узбекский номер 🇺🇿»). add_contact's hand-rolled `_validate_phone` can later delegate here (separate phase).
+Uses `phonenumbers` (already a dep, used in add_contact). Parse with region `"UZ"`, accept input WITHOUT `+` (`"90 123 45 67"`, `"998901234567"`), validate `is_valid_number` **AND require Uzbekistan** (`country_code == 998`) **AND require mobile** — accept `number_type(parsed) ∈ {MOBILE, FIXED_LINE_OR_MOBILE}` (phonenumbers classifies some UZ mobile prefixes as the ambiguous `FIXED_LINE_OR_MOBILE`, so requiring strictly `MOBILE` would wrongly reject valid mobiles). A foreign number (`+7…`) OR a pure UZ landline (Tashkent `71…`) returns `None`. **Wrap `phonenumbers.parse` in try/except `NumberParseException` → `None`** (empty/garbage must not crash). Returns normalized E.164 (`"+998901234567"`) or `None`. Pure — NO templates; the consumer maps `None` to its own bilingual error («Нужен узбекский номер 🇺🇿»). add_contact's hand-rolled `_validate_phone` can later delegate here (separate phase).
 
 ## 3. `text_step` engine
 One validated text-input step rendered on the anchor (the consumer's single living message). The consumer owns the anchor msg id (FSM data / its session) and SAVE/CANCEL business (per `handlers.md` §36); the engine only handles the linear «valid → advance» transition.
@@ -66,8 +66,18 @@ Engine carries NO strings except consumer-supplied `prompt`/`validate` (which us
 ## Logging
 `register_text_step` emits at INFO: `flow_step_input` (state name, content_type, ok bool) — behavioural capture per `logging.md`. `flow_run_id` is bound by the consumer at flow entry; engine inherits contextvars.
 
+## Edge cases & weak spots (AD1 audit)
+- **P4. number_type** — accept `{MOBILE, FIXED_LINE_OR_MOBILE}` (some UZ mobile prefixes are the ambiguous type); strict `== MOBILE` would reject valid mobiles.
+- **P2. NumberParseException** — empty/garbage input → `parse` raises → catch → `None` (no crash).
+- **48h delete limit** — bots can delete messages only ≤48h old; resumed-after-2-days input delete may fail → suppress (`schedule_delete` already suppresses).
+- **Missing anchor** — `edit_message` logs+returns if msg gone; consumer owns anchor existence (recovery via `/start`).
+- **`reply_and_autodelete`** — if `answer()` fails (bot blocked), suppress (no reply id to delete).
+- **Handler order** — `/start` and Cancel registered ABOVE the text-step message handler (commands bypass content-filter).
+- **Validator bug** (not a user error) — do NOT swallow; let it propagate to `TelegramErrorMiddleware` → error topic.
+- **keep `phonenumbers` updated** — new UZ mobile prefixes need current metadata, else a valid number is rejected.
+
 ## Tests
-- `parse_uz_phone`: valid with/without `+`/spaces, invalid, non-UZ, hypothesis over digit strings.
+- `parse_uz_phone`: valid with/without `+`/spaces, FIXED_LINE_OR_MOBILE accepted, landline rejected, foreign rejected, empty/garbage → None (no exception), hypothesis over digit strings.
 - `reply_and_autodelete`: replies + schedules delete of BOTH ids (mock `schedule_delete`).
 - `text_step` via `MockTelegramBot`: valid → advances, edits anchor, deletes input; invalid → autodelete reply, anchor unchanged, stays in state; `next_state=None` → `on_done(data)`; edit-field (`next_state=confirm`) returns to summary.
 
