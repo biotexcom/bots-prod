@@ -56,7 +56,7 @@ In `render_batch`, a contact with `source='telegram_ad'` gets `custom_emoji_tag(
 ## Archive-history block in the обзвон card (re-applied-after-archive)
 When a contact's phone matches one or more ARCHIVED records, the обзвон card shows at the BOTTOM of the card text a collapsible block:
 - short header line: `🗂 Ранее была в архиве` + `(N раз)` when N>1;
-- `<blockquote expandable>` with one line per archive: `▍ {date} — {short reason}`, NEWEST first.
+- `<blockquote expandable>` with one line per archive: `▍ {date} — {short reason}`, NEWEST first. Show at most the **5 newest** (no «…ещё N» tail); the header `(N раз)` shows the TRUE total count.
 - Reason = SHORT human label mapped from the archive reason (`contacts_trash.trash_reason` / disposition): `мужчина` (wrong_gender), `не дозвонились`, `отказ` (rejected), `заблокирован` (blocked), etc. (finalize the label map in the plan).
 - Lookup BY PHONE (normalized, with/without `+`/spaces — reuse the `find_owner_by_phone` normalization) against `contact_phones_trash` → `contacts_trash` (multiple rows → list all). Only if ≥1 archive record; else NO block.
 - `parse_mode="HTML"` (card already HTML); HTML-escape the reason. Matches the project «short» + `<blockquote expandable>` accordion (templates.md §13).
@@ -72,6 +72,12 @@ When a contact's phone matches one or more ARCHIVED records, the обзвон ca
 - **H. Manager deactivated after assignment** → lead recycles to general pool eventually; injection to an inactive manager is harmless (no active batch).
 - **I. Restart between DB and Redis writes** → order DB (assign/release) → Redis (batch) so a crash leaves the contact assigned (recoverable at next build); reconcile on startup.
 - **Re-surface (dedup case 2)** uses the same `inject` (displaces a called slot, top).
+- **J. Priority-query race** — the two-step build's priority query (pick ad leads with `source='telegram_ad' AND noanswer_streak<2`) MUST use `FOR UPDATE SKIP LOCKED` (like `assign_batch`), else two trainees building batches concurrently both grab the same ad lead → double-assign/double-call.
+- **K. Lock hang** — the per-manager batch lock MUST have a TTL / auto-release; if a process crashes holding it, the lock auto-expires (seconds) so the manager's batch isn't frozen forever.
+- **P. Archive-history lookup = at card render (DECIDED)** — query `contact_phones_trash`→`contacts_trash` by normalized phone on each card open (no new column, always fresh; card opens are infrequent + indexed lookup = cheap). NOT attached at creation.
+- **O. Render burst → flicker** — several ad leads arriving within seconds re-render the list repeatedly; coalesce/debounce the list re-render (~1s) — Redis still updated per lead, only the screen render is batched.
+- **Q. Unknown archive reason** — `trash_reason` is a CODE (e.g. `wrong_gender`/`rejected`/`blocked`/`dead_number`); map to short RU labels REUSING `DispositionTemplates` (append-only map, NEVER drop old codes → old trash rows always translate, per DB backward-read rule). Unmapped code → fallback label «архив» (never blank, never crash).
+- **R. Many archive rows** — show only the 5 newest in the blockquote (no «…ещё»); header `(N раз)` = true total.
 
 ## Logging (INFO)
 `ad_lead_injected` (manager, contact, displaced_id, displaced_kind=called|uncalled|none), `ad_lead_injection_overflow`, `batch_displaced_released`. No silent caps (log overflow). Per logging.md.
