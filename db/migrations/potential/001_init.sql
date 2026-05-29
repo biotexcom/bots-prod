@@ -49,6 +49,17 @@ CREATE INDEX IF NOT EXISTS idx_contacts_program_type
     ON call_bot.contacts (program_type)
     WHERE program_type IS NOT NULL;
 
+-- Finalization lookup for assign_batch's NOT EXISTS (mirrors call_bot/005,
+-- which skips this on a fresh DB because candidate_events does not exist yet
+-- when it runs). Idempotent: no-op on any DB where 005 already created it.
+CREATE INDEX IF NOT EXISTS idx_events_finalized
+    ON call_bot.candidate_events (contact_id)
+    WHERE event_type IN (
+        'contact_archived',
+        'contact_joined_program',
+        'contact_not_joined_program'
+    );
+
 -- 4. Function: set_program_type (upsert version from 008)
 CREATE OR REPLACE FUNCTION call_bot.set_program_type(
     p_contact_id bigint,

@@ -31,6 +31,15 @@ DO $$
 DECLARE
     v_constraint_name text;
 BEGIN
+    -- Fresh-DB guard: on an empty database this migration runs BEFORE
+    -- potential/001 creates candidate_events. Skip silently — potential/001
+    -- now creates the table without the cascade FK, so there is nothing to
+    -- drop. On any DB where the table already exists (prod, legacy dev) the
+    -- drop runs as before. to_regclass() returns NULL (no error) when absent.
+    IF to_regclass('call_bot.candidate_events') IS NULL THEN
+        RETURN;
+    END IF;
+
     SELECT conname INTO v_constraint_name
     FROM pg_constraint
     WHERE conrelid = 'call_bot.candidate_events'::regclass
@@ -182,10 +191,21 @@ $$;
 --   (b) the lock is brief — only a handful of finalization events exist;
 --   (c) idempotent for re-runs.
 
-CREATE INDEX IF NOT EXISTS idx_events_finalized
-    ON call_bot.candidate_events (contact_id)
-    WHERE event_type IN (
-        'contact_archived',
-        'contact_joined_program',
-        'contact_not_joined_program'
-    );
+-- Fresh-DB guard: on an empty database candidate_events does not exist yet
+-- when this migration runs. potential/001 creates this same index on a fresh
+-- DB. On any DB where the table already exists, create it here (idempotent).
+DO $$
+BEGIN
+    IF to_regclass('call_bot.candidate_events') IS NOT NULL THEN
+        EXECUTE $idx$
+            CREATE INDEX IF NOT EXISTS idx_events_finalized
+                ON call_bot.candidate_events (contact_id)
+                WHERE event_type IN (
+                    'contact_archived',
+                    'contact_joined_program',
+                    'contact_not_joined_program'
+                )
+        $idx$;
+    END IF;
+END
+$$;
