@@ -78,8 +78,6 @@ Strict order. No skip. No reorder. No parallel. The whole post-work runs in a fr
 | S33 — pipeline analytics: manager action tracking + order compliance | symbolic | — | — |
 | S34 — Claude Code normalization service (Channels + CLAUDE.md rules) | symbolic | `docs/plans/2026-05-17-phase-s34-design.md` | — |
 | S60 — Block tab switching from 📞 Обзвон when not on list | designed | `docs/plans/2026-05-27-phase-s60-design.md` | — |
-| S64 — Deploy prep: dead code cleanup + module log tagging | designed | `docs/plans/2026-05-28-phase-s64-design.md` | — |
-
 ## Persistent project rules (apply to every phase)
 - **Bilingual UI** — every trainee-facing string via `libs.i18n._t(ru, uz)`. Hardcoded Russian forbidden except for persisted enum values, log event names, exception messages, code comments. See `.claude/rules/templates.md`.
 - **State persistence** — every per-user / per-session state lives in Redis. Bot restart MUST NOT lose any in-progress trainee flow. Only truly process-local state (asyncio.Task strong-reference sets, TTLCaches with acceptable post-restart cache miss) is allowed in memory.
