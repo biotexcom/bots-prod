@@ -148,15 +148,14 @@ class DockerSocketConnection:
                     alert = format_alert(event)
                     if alert:
                         attrs = event.get("Actor", {}).get("Attributes", {})
-                        log.info("alert_sending container=%s", attrs.get("name"))
-                        send_telegram(alert)
+                        # Telegram alerts disabled — log only, no Telegram send.
+                        log.info("container_event container=%s", attrs.get("name"))
         finally:
             sock.close()
 
 
 def main() -> None:
     log.info("watchdog_starting containers=%s", list(WATCH_CONTAINERS))
-    send_telegram("🟢 <b>Watchdog started</b>\nMonitoring containers.")
     DockerSocketConnection().stream_events()
 
 
