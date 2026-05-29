@@ -103,3 +103,35 @@ async def test_fresh_db_has_finalized_index(fresh_db_pool: asyncpg.Pool) -> None
         "WHERE schemaname = 'call_bot' AND indexname = 'idx_events_finalized')"
     )
     assert exists is True
+
+
+async def test_fresh_db_event_survives_contact_delete(
+    fresh_db_pool: asyncpg.Pool,
+) -> None:
+    """Deleting a contact must NOT cascade-delete its candidate_events.
+
+    On a fresh DB potential/001 creates candidate_events; call_bot/005's
+    FK-drop ran earlier (table absent) and was skipped. If potential/001 kept
+    the ON DELETE CASCADE FK, move_to_trash (which DELETEs from contacts) would
+    wipe the event log — the exact failure 005 exists to prevent.
+    """
+    await run_migrations(fresh_db_pool)
+
+    contact_id = await fresh_db_pool.fetchval(
+        "INSERT INTO call_bot.contacts (name) VALUES ('Fresh') RETURNING id"
+    )
+    await fresh_db_pool.execute(
+        "INSERT INTO call_bot.candidate_events (contact_id, event_type) "
+        "VALUES ($1, 'added_to_pipeline')",
+        contact_id,
+    )
+
+    await fresh_db_pool.execute(
+        "DELETE FROM call_bot.contacts WHERE id = $1", contact_id
+    )
+
+    surviving = await fresh_db_pool.fetchval(
+        "SELECT count(*) FROM call_bot.candidate_events WHERE contact_id = $1",
+        contact_id,
+    )
+    assert surviving == 1
