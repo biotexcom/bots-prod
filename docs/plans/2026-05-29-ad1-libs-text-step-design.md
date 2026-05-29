@@ -1,0 +1,78 @@
+# Phase AD1 — libs validated text-step engine
+
+## Goal
+Reusable, project-agnostic building blocks in `libs/` for the pattern «ask text → validate → on bad input self-deleting reply → on success store & advance», rendered on ONE living anchor message edited in place. Consumed first by AD2 (`ad_telegram`), later by `call_bot` add_contact. Pure infrastructure — zero ad/telegram-feature logic.
+
+## Why its own phase
+The engine is shared infra (add_contact + ad_telegram + future flows). Designing it in isolation keeps the API general, not shaped to one caller. Small, independently testable, no feature deps. Matches the monorepo DRY + libs-boundary rules.
+
+## File map
+- `libs/common/autodelete.py` — NEW. `reply_and_autodelete(...)`.
+- `libs/common/phone.py` — NEW. `parse_uz_phone(...)`.
+- `libs/flows/text_step.py` — NEW. `TextStep` + `register_text_step(...)`.
+- `libs/templates/content_filter.py` — EDIT. add `send_text_formal()` (polite вы-form).
+- tests under `tests/libs/common/`, `tests/libs/flows/`.
+
+## 1. `reply_and_autodelete`
+```python
+def reply_and_autodelete(message: Message, text: str, *, delay: float = 3.0) -> None
+```
+Sends `message.answer(text)`, then `schedule_delete(bot, chat.id, [message.message_id, reply.message_id], delay)`. Fire-and-forget (schedule_delete already is). Unifies the «wrong-value» handler reply with the «wrong-type» middleware block so both look identical (per `middleware.md` §11): user message + bot reply vanish after 3s, the persistent prompt stays. `ContentFilterMiddleware._block` MAY be refactored to use it (low-risk, optional — keep behaviour identical).
+
+## 2. `parse_uz_phone`
+```python
+def parse_uz_phone(raw: str) -> str | None
+```
+Uses `phonenumbers` (already a dep, used in add_contact). Parse with region `"UZ"`, accept input WITHOUT `+` (`"90 123 45 67"`, `"998901234567"`), validate `is_valid_number`, return normalized E.164 (`"+998901234567"`) or `None` if invalid. Pure — NO templates; the consumer maps `None` to its own bilingual error. add_contact's hand-rolled `_validate_phone` can later delegate here (separate phase).
+
+## 3. `text_step` engine
+One validated text-input step rendered on the anchor (the consumer's single living message). The consumer owns the anchor msg id (FSM data / its session) and SAVE/CANCEL business (per `handlers.md` §36); the engine only handles the linear «valid → advance» transition.
+
+API sketch (finalised at Plan):
+```python
+@dataclass(frozen=True, slots=True)
+class StepValue:
+    ok: bool
+    value: str        # parsed value when ok, else bilingual error text
+
+@dataclass(frozen=True, slots=True)
+class TextStep:
+    state: State
+    prompt: Callable[[], str]                 # bilingual via _t
+    validate: Callable[[str], StepValue]
+    store_key: str                            # FSM data key for the parsed value
+    next_state: State | None                  # None → call on_done
+    allowed: frozenset[str] = frozenset({"text"})
+    keyboard: Callable[[], InlineKeyboardMarkup] | None = None   # e.g. Cancel row
+
+def register_text_step(
+    router: Router,
+    step: TextStep,
+    *,
+    anchor: Callable[[int], Awaitable[int | None]],   # telegram_id → anchor msg_id
+    on_done: Callable[[int, dict], Awaitable[None]],  # telegram_id, collected FSM data
+) -> None: ...
+```
+Handler behaviour on an inbound message in `step.state`:
+- `step.validate(raw)` →
+  - **error** → `reply_and_autodelete(msg, result.value)`; delete user msg; `return` (anchor prompt unchanged);
+  - **ok** → delete user msg; `state.update_data({step.store_key: result.value})`; if `next_state` → `set_state(next_state)` + edit anchor to the next step's prompt+keyboard (via `libs.telegram.edit_message.edit_message`); else → `await on_done(telegram_id, data)`.
+- Content-TYPE enforcement is NOT re-done here — the global `ContentFilterMiddleware` blocks non-`text` before the handler. The consumer registers `content_mw.register(step.state, ContentRule(step.allowed, ContentFilterTemplates.send_text_formal))` for each step (drift-locked by existing content-filter test).
+- **Edit-a-field reuse** (AD2 «Исправить»): a step with `next_state = <confirm state>` returns to the summary instead of the next field — same engine.
+
+## Bilingual
+Engine carries NO strings except consumer-supplied `prompt`/`validate` (which use `_t`). One shared template added: `ContentFilterTemplates.send_text_formal()` → RU «✍️ Отправьте, пожалуйста, текстом» / UZ equiv — polite вы-form for public text steps (`use_menu_buttons()` stays for button-only steps). UZ-branch test required.
+
+## Logging
+`register_text_step` emits at INFO: `flow_step_input` (state name, content_type, ok bool) — behavioural capture per `logging.md`. `flow_run_id` is bound by the consumer at flow entry; engine inherits contextvars.
+
+## Tests
+- `parse_uz_phone`: valid with/without `+`/spaces, invalid, non-UZ, hypothesis over digit strings.
+- `reply_and_autodelete`: replies + schedules delete of BOTH ids (mock `schedule_delete`).
+- `text_step` via `MockTelegramBot`: valid → advances, edits anchor, deletes input; invalid → autodelete reply, anchor unchanged, stays in state; `next_state=None` → `on_done(data)`; edit-field (`next_state=confirm`) returns to summary.
+
+## Spec-sync
+Pure infra, no trainee/manager-facing business surface → NO `docs/<project>/` business spec. Documented here + code docstrings only.
+
+## Dependencies
+None. Foundation for AD2 → AD3.

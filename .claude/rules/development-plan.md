@@ -78,6 +78,14 @@ Strict order. No skip. No reorder. No parallel. The whole post-work runs in a fr
 | S33 — pipeline analytics: manager action tracking + order compliance | symbolic | — | — |
 | S34 — Claude Code normalization service (Channels + CLAUDE.md rules) | symbolic | `docs/plans/2026-05-17-phase-s34-design.md` | — |
 | S60 — Block tab switching from 📞 Обзвон when not on list | designed | `docs/plans/2026-05-27-phase-s60-design.md` | — |
+
+### ad_telegram (public lead capture — 3 phases, AD1→AD2→AD3)
+| Phase | Status | Design | Plan |
+|---|---|---|---|
+| AD1 — libs validated text-step engine (text_step + autodelete + parse_uz_phone) | designed | `docs/plans/2026-05-29-ad1-libs-text-step-design.md` | — |
+| AD2 — ad_telegram public intake → contact (flow, migrations source/receives_ad_leads, round-robin, dedup, anti-abuse) | designed | `docs/plans/2026-05-29-ad2-intake-design.md` | — |
+| AD3 — instant priority batch injection + 📱 badge + live render (edge cases A–I) | designed | `docs/plans/2026-05-29-ad3-batch-injection-design.md` | — |
+
 ## Persistent project rules (apply to every phase)
 - **Bilingual UI** — every trainee-facing string via `libs.i18n._t(ru, uz)`. Hardcoded Russian forbidden except for persisted enum values, log event names, exception messages, code comments. See `.claude/rules/templates.md`.
 - **State persistence** — every per-user / per-session state lives in Redis. Bot restart MUST NOT lose any in-progress trainee flow. Only truly process-local state (asyncio.Task strong-reference sets, TTLCaches with acceptable post-restart cache miss) is allowed in memory.
