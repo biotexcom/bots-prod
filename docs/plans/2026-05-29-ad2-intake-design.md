@@ -1,20 +1,21 @@
 # Phase AD2 — ad_telegram public intake → contact
 
 ## Goal
-New PUBLIC project `ad_telegram/` (SAME bot, SAME process): unknown women from Telegram-channel ads fill a short form; each becomes a normal `call_bot.contacts` row marked `source='telegram_ad'`, assigned round-robin to an ad-receiving manager, and reaches the обзвон via the EXISTING assignment path (lazily). Instant priority injection + 📱 badge are AD3 — after AD2 the feature already works end-to-end.
+New PUBLIC project `ad_telegram/` (SAME bot, SAME process): unknown women from Telegram-channel ads fill a short form; each becomes a normal `call_bot.contacts` row marked `source='telegram_ad'`, assigned round-robin to an ad-receiving manager, and reaches the обзвон via the EXISTING assignment path (lazily — surfaces at the assigned manager's NEXT batch build / `/start`). AD3 adds top-of-batch priority on build + 📱 badge + archive-history block — **NO background injection / locks / live re-render** (that whole risky piece was dropped after design review). After AD2 the feature already works end-to-end.
 
 ## Architecture (locked stack: modular monolith, layered, in-process)
 - New top-level project `ad_telegram/` (sibling of `call_bot`/`potential`/`qa`). **NO cross-project imports.** Shared types/contracts come from `libs/`.
 - ad_telegram reaches DB at the **DB level** (its own repo runs SQL on `call_bot.contacts` / `contact_phones` / reads `managers`) — same established pattern as `potential` reading `call_bot.contacts`. This is NOT a Python import, so the monorepo boundary holds. Domain models `Contact`/`ContactPhone` are already in `libs/models` (shared).
 - `ManagerAuthChecker` (libs) used by the NotManager filter.
 - Built on AD1 (`text_step`, `reply_and_autodelete`, `parse_uz_phone`).
+- **Ad-source registry (extensible, lives in `libs/`)** — a single `AD_SOURCES: frozenset[str]` (initially `{"telegram_ad"}`) is the ONE place that lists every ad origin. "Is this an ad lead?" is ALWAYS `source in AD_SOURCES`, never a hard-coded `== 'telegram_ad'` scattered across the codebase. A future ad channel = add one string to `AD_SOURCES`, zero other edits. The badge/priority logic (AD3) keys off `AD_SOURCES`, so it generalises to every future ad source for free. `source` itself stays a free-text column (the raw origin label); `AD_SOURCES` is the curated set of values that count as "ad".
 
 ## File map
 ```
 ad_telegram/
 ├── features/intake/
 │   ├── __init__.py        # setup(content_mw) -> Router: NotManager filter + register steps + content rules
-│   ├── states.py          # AdIntakeSG: waiting_name → waiting_age → waiting_phone → waiting_confirm
+│   ├── states.py          # AdIntakeSG: waiting_name → waiting_age → waiting_phone → waiting_confirm → done (terminal: post-final messages silently ignored, no ContentRule)
 │   ├── callbacks.py        # CallbackData: start / submit / edit(name|age|phone) / back / cancel
 │   ├── handlers.py        # entry, button steps (confirm/edit/cancel), submit; text steps via AD1
 │   ├── filters.py          # NotManagerFilter (libs ManagerAuthChecker + TTLCache)
@@ -29,8 +30,9 @@ ad_telegram/
 └── providers/ad_intake.py  # Dishka REQUEST-scope wiring
 ```
 Migrations (in `call_bot` namespace — no new ad_telegram DB namespace, no `migrate.py` change):
-- `db/migrations/call_bot/007_ad_source.sql` — `ALTER TABLE contacts ADD COLUMN source text`; `ALTER TABLE contacts_trash ADD COLUMN source text`; `CREATE OR REPLACE FUNCTION move_to_trash` to copy `source`.
-- `db/migrations/call_bot/008_managers_receives_ad_leads.sql` — `ALTER TABLE managers ADD COLUMN receives_ad_leads boolean NOT NULL DEFAULT false`.
+- `db/migrations/call_bot/007_ad_source.sql` — `ALTER TABLE contacts ADD COLUMN source text`; `ALTER TABLE contacts_trash ADD COLUMN source text`; `ALTER TABLE contacts ADD COLUMN ad_first_called_at timestamptz`; `ALTER TABLE contacts_trash ADD COLUMN ad_first_called_at timestamptz`; `CREATE OR REPLACE FUNCTION move_to_trash` to copy BOTH `source` AND `ad_first_called_at`. (All nullable, default NULL → backward-read safe per `database.md §19`: adding a nullable column never breaks the still-deployed reader.)
+- `db/migrations/call_bot/008_managers_receives_ad_leads.sql` — `ALTER TABLE managers ADD COLUMN receives_ad_leads boolean NOT NULL DEFAULT false`. **KEPT** — round-robin assigns fresh ad leads ONLY among managers with this flag (Pool A). Not every trainee handles ad surrogate-mother leads; the owner flags the designated seats. Empty pool → fallback to all active (see Round-robin).
+- `ad_first_called_at` is set ONCE, on the FIRST real call, inside `mark_called` / `mark_called_batch` (see AD3 §"ad_first_called_at lifecycle"). This migration only ADDS the column; the write is wired in AD3.
 Wiring:
 - `main.py` — `discover_ad_features(...)` included FIRST (before call_bot) so the public NotManager router pre-empts manager `/start`.
 - `libs/templates/content_filter.py` — `send_text_formal()` (added in AD1; used by text steps here).
@@ -60,7 +62,7 @@ Deactivated/known person (in `managers`) → False → handled by call_bot (not 
       • не более одного кесарева сечения
    💚 Донор — женщины до 31 года включительно
    🔒 Все данные строго конфиденциальны. Никто, кроме менеджера, не увидит.
-   Чтобы начать заново — нажмите 👉 /start    (auto blue+clickable command)
+   <b>Чтобы начать заново — нажмите</b> 👉 /start    (text in <b>bold</b>; 👉 plain; /start OUTSIDE <b> → auto blue+clickable command)
    Нажмите кнопку ниже 👇
       [🔵 📝 Оставить заявку]
    (NB: inline buttons always render at the very bottom — the /start hint must be in the
@@ -93,12 +95,19 @@ Deactivated/known person (in `managers`) → False → handled by call_bot (not 
 ```
 Cancel (any step) → delete Msg#2 + restore [📝 Оставить заявку] button on Msg#1 (back to initial state, FSM cleared, nothing saved).
 
-### Returns & restart (mid-flow abandonment)
-- **Resume by continuing**: didn't delete chat, returns within FSM TTL (project default 7 days), and just TYPES the answer to the pending question → flow continues from that step (FSM in Redis holds the bookmark + entered fields).
-- **Restart by button / command**: tapping [📝 Оставить заявку] OR sending `/start` → CLEAR the FSM (state.clear) and start fresh from name. So any explicit (re)entry = clean start; only continuing-to-type resumes.
-- Deleted chat → old messages gone → she presses Start → fresh start (same as restart).
-- Age-reject / abandonment do NOT set the «submitted» flag — so a typo/abandon never blocks a real re-application.
-- FSM TTL: keep the project default (clearing on entry makes the exact number irrelevant to behaviour).
+### Returns, restart & recovery (strictly 24h, button-driven)
+- **Liveness source = `ad:flow:{tg_id}` Redis key, TTL 24h** — holds current step + entered fields + anchor msg_id. The shared aiogram FSM may technically persist longer (7-day global storage, can't change — trainees need it), but it is NEVER the source of truth: the anchor is resolved from THIS key, so **key gone → `anchor()` returns None → AD1 `on_anchor_lost` → clear FSM + show greeting**. The flow is therefore STRICTLY 24h regardless of FSM TTL. The key is DELETED on successful submit.
+- **`/start`** → FIRST checks the `ad:submitted` flag: **if set** → reply «Вы уже оставили заявку 🙌 менеджер скоро свяжется с вами» and park in `done` (NO form, NO apply-greeting — she is not shown the flow again). **If NOT set** → best-effort delete previous bot messages (greeting + anchor) and show a FRESH greeting Msg#1 (with [📝 Оставить заявку] + bold /start). `/start` never auto-starts the form (the button does).
+- **Anti-abuse `ad:submitted:{tg_id}`, TTL 24h — checked on BOTH `/start` AND tapping [📝 Оставить заявку]:** if set → «Вы уже оставили заявку 🙌 менеджер скоро свяжется с вами», form NOT started, parked in `done`. The PERMANENT no-duplicate guarantee is the phone-dedup in DB (Layer 2); this flag is only the fast 24h block.
+- **Anti-flood: NO message throttle.** A per-user message throttle was considered and REJECTED — a blanket one would drop a fast applicant's legitimate inputs (name → age → phone typed within 1–2s), breaking the form. The flood risk is already covered: after the terminal message the bot is SILENT (no amplification), and Telegram itself rate-limits abusive senders. The only uncovered case (spamming text on the greeting before tapping the button) is rare and self-limited. If real spam ever appears, add a step-aware throttle later (one that skips active `waiting_*` steps).
+- **Stray free text — two cases:**
+  - **Before submit, idle on the greeting (no active flow)** → GLOBAL `ContentFilterMiddleware` default → «используйте кнопки 👇» (`use_menu_buttons`), funnelling her to the button.
+  - **After the terminal "manager will contact you" message** (successful submit, OR the «вы уже у нас» pipeline reply) → she is parked in a terminal FSM state `AdIntakeSG.done` for which NO ContentRule is registered → ContentFilter PASSES THROUGH → an ad-router catch-all handler for `done` **silently returns (no reply at all)**, plus one `logger.info("ad_post_submit_message_ignored", telegram_id=…)` for observability. This is NOT a silent FAILURE (she already got her clear final), and it doubles as anti-flood — the bot never amplifies. She re-enters only via `/start` (which clears `done` + shows a fresh greeting). Tapping [📝 Оставить заявку] while submitted → «уже оставили» (24h flag).
+- **Resume within 24h by typing** (during an active text step, key alive) → continues from the stored step (anchor edited in place).
+- **Key expired (>24h) + she types** → anchor resolves to None → `on_anchor_lost` → clear FSM + show greeting (bold /start). Never silent.
+- **Deleted bot/chat** → everything client-side gone → she opens the bot → `/start` → fresh greeting (same as restart).
+- **Message accumulation** — `/start` can delete old bot messages only ≤48h (Telegram limit); after 48h the delete fails → old greeting/anchor remain in her chat. ACCEPTED ("её проблема") — no special handling.
+- Age-reject / abandonment do NOT set the submitted flag → a typo/abandon never blocks a real application.
 
 ## Validation (handler/AD1 level) + content type (middleware)
 | Step | Allowed type (middleware) | Wrong type | Value validation (handler) |
@@ -113,24 +122,30 @@ Age out-of-range (soft end, NO contact created, log `ad_lead_rejected_age`):
 
 ## Contact creation (on Submit)
 Phones stored in existing `contact_phones`: **ONE phone**, `is_primary=true`, **`has_telegram` NOT set** (no share-contact button anymore — number is typed). The one typed UZ number is the call number.
-Contact: `name`, `age`, `status='assigned'`, `assigned_to=<round-robin manager>`, `source='telegram_ad'`, **`disposition` NULL** (not `manually_added` — she wasn't hand-added and hasn't been called; `source` marks origin). Card 📞 dials `is_primary` (existing behaviour). City/blood/etc NULL.
+Contact: `name`, `age`, `status='assigned'`, `assigned_to=<round-robin manager>`, `source='telegram_ad'`, **`disposition` NULL** (not `manually_added` — she wasn't hand-added and hasn't been called; `source` marks origin), **`ad_first_called_at` NULL** (never called yet → this is the marker that drives the 📱 badge + top-of-batch priority in AD3). Card 📞 dials `is_primary` (existing behaviour). City/blood/etc NULL.
 
 ## Round-robin (AD2) — ALWAYS assign + ALWAYS name
 A manager is ALWAYS assigned, so the final message ALWAYS shows a name:
 - Pool A = `managers WHERE is_active AND receives_ad_leads=true` → round-robin among them.
 - If pool A is empty (nobody flagged) → Pool B = `managers WHERE is_active` (ALL active) → round-robin among them.
 - All pool members are active. Only if ZERO active managers exist at all (non-realistic) → `assigned_to=NULL`, generic final without a name.
-Round-robin = least-recently-assigned (LEFT JOIN max assigned_at of `source='telegram_ad'` contacts, `ORDER BY last NULLS FIRST LIMIT 1`), in the same txn as the INSERT. After first call → recycle → general pool (NOT restricted to ad-receivers). The earlier «empty pool → no-name» plan is REPLACED by this always-name fallback.
+Round-robin = least-recently-assigned (LEFT JOIN max `assigned_at` of `source IN AD_SOURCES` contacts per manager, `ORDER BY last NULLS FIRST LIMIT 1`), in the same txn as the INSERT. `assigned_at` already exists on `contacts`. The earlier «empty pool → no-name» plan is REPLACED by this always-name fallback.
+After the first call she is a NORMAL contact again (no ad-specific assignment): if not reached she recycles via the EXISTING 3-day rule into the GENERAL pool (any trainee, NOT restricted to ad-receivers), and `ad_first_called_at` (now set) keeps her OUT of the 📱/priority lane forever. The "named manager X" promise in the final message therefore applies to the FIRST call only — fully acceptable.
 
 ## Dedup (3 cases) + anti-abuse
 Anti-abuse — TWO layers (keep both):
-- **Layer 1 (fast, early): Redis flag** `ad:submitted:{tg_id}` set on successful submit, TTL ~7 days. Tapping «Оставить заявку» when set → blocked immediately «Вы уже оставили заявку, менеджер свяжется» (FSM not started) — she doesn't re-fill.
+- **Layer 1 (fast, early): Redis flag** `ad:submitted:{tg_id}` set on successful submit, **TTL 24h** (everything ad-side is 24h). Checked when she taps [📝 Оставить заявку]: if set → «Вы уже оставили заявку 🙌 менеджер скоро свяжется с вами» (form NOT started). Stray free text is NOT checked here — it is funnelled to «используйте кнопки» by the global ContentFilterMiddleware (see Returns & recovery). After the flag expires (>24h) a real re-application is allowed and handled by the dedup table (refresh / «вы уже у нас»).
 - **Layer 2 (permanent): phone-in-DB check** at submit (below). Even after the Redis flag expires, an existing contact with that phone prevents a duplicate. The PERMANENT no-dup guarantee lives in the DB; Redis only auto-expires (no overflow).
-Phone dedup at submit (lookup by phone, ignoring `assigned_to` — NOT `find_owner_by_phone`, which INNER-JOINs managers and misses `assigned_to=NULL`):
-1. **No live contact** → create new (above).
-2. **Live contact, обзвон-stage** (`new`/`called`/`blocked`/archived-live) → TREAT AS FRESH: NO duplicate — UPDATE the existing row (set `source='telegram_ad'`), **reset `noanswer_streak → 0`** (renewed interest → full priority again), re-assign round-robin (always a name). Girl sees the NORMAL success final WITH manager name (NOT «вы уже у нас»). Re-surface at TOP (AD3 / streak now 0).
-3. **Live contact, in pipeline (`hot`/`warm`) or `in_program`** → DO NOT disrupt; set `source`; tell girl «Вы уже у нас 🙌 С вами работает менеджер {pseudonym}. Она скоро свяжется с вами.»; emit log `ad_lead_reapplied_assigned` (contact, manager, date) — owner spots poor handling via logs (no card mark, no notification).
-Trashed contact → phone is in `contact_phones_trash` (gone from `contact_phones`) → live lookup returns none → create NEW (normal final WITH name). PLUS the обзвон card shows the «🗂 Ранее была в архиве» history block (reasons matched by phone in trash tables) so the manager sees why she was archived and decides — see AD3. Manager decides (option A); bot never auto-skips even for hard reasons (мужчина/заблокирован).
+Phone dedup at submit (lookup by phone, ignoring `assigned_to` — NOT `find_owner_by_phone`, which INNER-JOINs managers and misses `assigned_to=NULL`). The current contact status decides the branch:
+
+| Current state of the matched contact | Action on repeat application |
+|---|---|
+| **No live contact** | create NEW (as above) |
+| **Обзвон-stage: `new` / `called` / `blocked`** | **REFRESH the SAME row** (no duplicate): `source='telegram_ad'`, **`ad_first_called_at → NULL`** (regains 📱 + top-of-batch), `status → 'assigned'`, **re-run round-robin → new `assigned_to`** (may be a different ad-manager than before), clear `disposition` / `disposition_at` / `last_call_status` / `noanswer_streak=0`. She sees the NORMAL success final WITH the (new) manager name — NOT «вы уже у нас». History row is preserved (same `id`); she is simply reset to a fresh ad lead. |
+| **In work: `hot` / `warm` / `in_program`** | **DO NOT disrupt**; set `source` only; reply «Вы уже у нас 🙌 С вами работает менеджер {pseudonym}. Она скоро свяжется с вами.»; log `ad_lead_reapplied_assigned`. No card mark, no `ad_first_called_at` change, no reassignment. |
+| **Archived (in trash)** | phone is in `contact_phones_trash` (gone from `contact_phones`) → live lookup finds nothing → create NEW (normal final WITH name). PLUS the обзвон card shows the «🗂 Ранее была в архиве» history block — see AD3. Manager decides (option A); bot never auto-skips even for hard reasons (мужчина / заблокирован). |
+
+**`ad_first_called_at → NULL` on repeat application is the ONE and ONLY place this field is reset.** A normal 3-day recycle NEVER touches it. So "renewed interest" (a real re-submission) re-grants the 📱/priority exactly once again; an automatic recycle does not.
 
 ## Edge cases & weak spots (AD2 audit)
 - **A. No `from_user`** (anonymous / channel-as-sender) → `NotManagerFilter` returns `False` (don't enter intake, don't crash on `None`).
@@ -153,5 +168,11 @@ Trashed contact → phone is in `contact_phones_trash` (gone from `contact_phone
 ## Spec-sync (final task)
 `docs/ad_telegram/ad-intake.md` — STRICT-RULE business spec (non-technical, manager/owner-readable, RU/UZ, screen mock-ups), structured like `docs/call/add-contact.md`: greeting+criteria, each step (name/age/phone) + error tables, summary+edit, submit+final, cancel, dedup-replies (3 cases), two-message behaviour.
 
+## Confirmed product decisions (2026-05-30)
+- **Program NOT asked.** The form does NOT ask surrogacy vs donor — the manager clarifies on the call. The greeting still lists both criteria for self-selection.
+- **`has_telegram` NOT set** on ad contacts (even though she arrived via Telegram) — owner's decision. (Matches Contact-creation §.)
+- **Final-message working hours «Пн–Пт, 13:00–20:00 (Ташкент)» are REAL** — keep verbatim in the final message.
+- **`receives_ad_leads`: ONE manager at launch, GROWING to 2+ later.** At launch Pool A is a single seat → every fresh ad lead goes to him (round-robin degenerates to "always him"). The owner WILL flag 2+ seats later — at that point round-robin (least-recently-assigned) starts balancing for real. The flag + round-robin are built for this from day one (no rework when seats are added). Pool B (all active) only kicks in if Pool A is entirely inactive. The single-seat first-call latency at launch is ACCEPTED ("менеджер придёт и перезвонит").
+
 ## Dependencies
-Needs AD1. Enables AD3 (instant injection + badge).
+Needs AD1. Enables AD3 (build-time top-of-batch priority + 📱 badge + archive-history block — no injection).

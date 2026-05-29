@@ -15,9 +15,10 @@ The engine is shared infra (add_contact + ad_telegram + future flows). Designing
 
 ## 1. `reply_and_autodelete`
 ```python
-def reply_and_autodelete(message: Message, text: str, *, delay: float = 3.0) -> None
+async def reply_and_autodelete(message: Message, text: str, *, delay: float = 3.0) -> None
 ```
-Sends `message.answer(text)`, then `schedule_delete(bot, chat.id, [message.message_id, reply.message_id], delay)`. Fire-and-forget (schedule_delete already is). Unifies the «wrong-value» handler reply with the «wrong-type» middleware block so both look identical (per `middleware.md` §11): user message + bot reply vanish after 3s, the persistent prompt stays. `ContentFilterMiddleware._block` MAY be refactored to use it (low-risk, optional — keep behaviour identical).
+Sends `message.answer(text)` (awaited — the error reply is a direct UX response to the user's input, not background work), then `schedule_delete(bot, chat.id, [message.message_id, reply.message_id], delay)` for the auto-delete (that part stays fire-and-forget — `schedule_delete` already is). If `answer()` fails (bot blocked) → suppress (no reply id to delete).
+> **AD1-1 (implementation detail — NOT a product decision).** The function MUST be `async def` and be `await`ed by the caller, not a sync `def` that internally fires the `answer()` coroutine (that would leak an un-awaited coroutine / lose exceptions). Pure code-correctness; zero effect on observable behaviour. Decided at implementation; nothing for the product owner to choose. Unifies the «wrong-value» handler reply with the «wrong-type» middleware block so both look identical (per `middleware.md` §11): user message + bot reply vanish after 3s, the persistent prompt stays. `ContentFilterMiddleware._block` MAY be refactored to use it (low-risk, optional — keep behaviour identical).
 
 ## 2. `parse_uz_phone`
 ```python
@@ -55,8 +56,9 @@ def register_text_step(
 ```
 Handler behaviour on an inbound message in `step.state`:
 - `step.validate(raw)` →
-  - **error** → `reply_and_autodelete(msg, result.value)`; delete user msg; `return` (anchor prompt unchanged);
+  - **error** → `await reply_and_autodelete(msg, result.value)`; delete user msg; `return` (anchor prompt unchanged);
   - **ok** → delete user msg; `state.update_data({step.store_key: result.value})`; if `next_state` → `set_state(next_state)` + edit anchor to the next step's prompt+keyboard (via `libs.telegram.edit_message.edit_message`); else → `await on_done(telegram_id, data)`.
+  - **anchor edit fails (anchor gone)** → MUST NOT silently dead-end (no-silent-failure, `logging.md §5`). The engine surfaces it: if the consumer supplied an `on_anchor_lost(telegram_id)` recovery callback, call it; else log at ERROR. ad_telegram's `on_anchor_lost` re-shows the persistent greeting (which carries the bold `/start` restart hint) — see AD2 recovery model. Never just `return` into silence after deleting the user's message.
 - Content-TYPE enforcement is NOT re-done here — the global `ContentFilterMiddleware` blocks non-`text` before the handler. The consumer registers `content_mw.register(step.state, ContentRule(step.allowed, ContentFilterTemplates.send_text_formal))` for each step (drift-locked by existing content-filter test).
 - **Edit-a-field reuse** (AD2 «Исправить»): a step with `next_state = <confirm state>` returns to the summary instead of the next field — same engine.
 
@@ -70,7 +72,7 @@ Engine carries NO strings except consumer-supplied `prompt`/`validate` (which us
 - **P4. number_type** — accept `{MOBILE, FIXED_LINE_OR_MOBILE}` (some UZ mobile prefixes are the ambiguous type); strict `== MOBILE` would reject valid mobiles.
 - **P2. NumberParseException** — empty/garbage input → `parse` raises → catch → `None` (no crash).
 - **48h delete limit** — bots can delete messages only ≤48h old; resumed-after-2-days input delete may fail → suppress (`schedule_delete` already suppresses).
-- **Missing anchor** — `edit_message` logs+returns if msg gone; consumer owns anchor existence (recovery via `/start`).
+- **Missing anchor (AD1-2 — no silent dead-end)** — if the anchor is gone (deleted / >48h), `edit_message` fails; the engine MUST NOT silently swallow it after deleting the user's input. It calls the consumer's `on_anchor_lost` recovery (ad_telegram → re-show greeting with bold `/start`), else logs ERROR. Recovery is ALWAYS funnelled through `/start` (consumer policy), so the engine itself only needs to surface the loss — it never leaves the person staring at an empty chat.
 - **`reply_and_autodelete`** — if `answer()` fails (bot blocked), suppress (no reply id to delete).
 - **Handler order** — `/start` and Cancel registered ABOVE the text-step message handler (commands bypass content-filter).
 - **Validator bug** (not a user error) — do NOT swallow; let it propagate to `TelegramErrorMiddleware` → error topic.

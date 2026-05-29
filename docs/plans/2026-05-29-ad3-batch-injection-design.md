@@ -1,95 +1,125 @@
-# Phase AD3 — instant priority batch injection + Telegram badge
+# Phase AD3 — top-of-batch priority + 📱 badge + archive-history block
+
+> **REWRITTEN 2026-05-30 after design review.** The original AD3 (background injection into the live Redis batch, per-manager lock, live re-render, slot displacement, `noanswer_streak < 2` cap) is **DROPPED ENTIRELY** — it was the riskiest piece and proved unnecessary. The ad lead surfaces at the manager's NEXT batch build, which is fast enough. What remains is small, safe, and has no background batch mutation.
 
 ## Goal
-Make a fresh ad lead appear in the assigned manager's обзвон **instantly and on top**, by injecting it into the current Redis batch (displacing already-called slots first), instead of waiting for the next batch build. Add the 📱 Telegram badge for `source='telegram_ad'` contacts, and live-render the list when the manager is looking at it. This is the riskiest piece (background mutation of an in-use batch) — isolated here.
+A fresh ad lead appears **at the TOP of the assigned manager's обзвон batch** with a **📱 Telegram badge**, the FIRST time she is shown. After her first call she is an ordinary contact (number, normal position). Plus the обзвон card shows an **archive-history block** when her phone matches archived records. No instant injection, no locks, no live re-render.
 
-## Why last / isolated
-After AD2 the feature works end-to-end (lead → contact assigned → reaches обзвон via the normal assignment path, lazily). AD3 is pure UX upgrade: instant + priority + badge. Concentrating the concurrency-sensitive code in one small phase keeps planning, execution and post-work review focused.
+## Why this is now small
+After AD2 the lead is already `status='assigned'`, `assigned_to=X`, `source='telegram_ad'`, `ad_first_called_at=NULL`. She is therefore already an assigned contact and surfaces in X's list at his next `/start` (`resume_batch` reads assigned-from-DB) or next «Новые 10» (release + rebuild). AD3 only makes her appear ON TOP and adds the badge — both driven by ONE marker, `ad_first_called_at IS NULL`. No new moving parts at runtime.
 
-## Background fact (verified)
-`batch_service`: a NEW batch loads only when the current is done («Новый список» / exhausted); `resume_batch` tops up only when assigned < 10. So a lead assigned in AD2 would otherwise surface only after the manager finishes the current 10. Instant value requires mutating the CURRENT batch — by reusing an already-called slot.
+## The single marker — `ad_first_called_at`
+A `timestamptz NULL` column on `contacts` (added by AD2 migration 007).
+- **NULL** → never called → ad lead is FRESH → 📱 badge + top-of-batch priority.
+- **set** → already called at least once → ordinary contact → number, normal position, never 📱/priority again.
+- Set ONCE, on the first real call; never overwritten; recycle never touches it; only a repeat ad application resets it to NULL (AD2 dedup case 2).
+Because the marker survives recycles and new batches, the "📱 + priority exactly once" guarantee is rock-solid — unlike `last_call_status` / `noanswer_streak`, which the recycle (`assign_batch`) wipes to NULL/0.
 
-## Cross-project boundary
-Injection mutates `call_bot`'s Redis batch (`RedisTraineeSession`) — that is `call_bot` territory. ad_telegram must not import call_bot. Contract via `libs/`:
-- NEW `libs` Protocol `BatchInjector` with `inject(manager_telegram_id: int, contact_id: int) -> None`, implemented in `call_bot`.
-- ad_telegram's `intake_service`, after creating+assigning the contact (AD2), calls `BatchInjector.inject(...)` (injected via Dishka as the libs Protocol). For the dedup case 2 (re-surface existing) it calls the same.
+### `ad_first_called_at` lifecycle (the linchpin — set in the existing single chokepoint)
+The existing system records "this contact was really called" in exactly ONE place: **`mark_called` / `mark_called_batch`** (SQL). BOTH call paths converge there:
+- live `CALL_END` webhook (`call_bot/api/routes/call_end.py`) → `call_marker.mark_called(...)`;
+- `reconcile` on `/start` (catches results that arrived while the bot/ trainee was away) → `mark_called_batch(...)`.
+That chokepoint **already excludes system errors**: `call_end.py` only calls `mark_called` when `state not in {"NOMONEY","BUSYOUT"}`, and `reconcile` skips `SYSTEM_ERRORS`. So a not-her-fault system error never burns the first touch.
+**Implementation:** add to the `mark_called` UPDATE and the `mark_called_batch` SQL function:
+```sql
+ad_first_called_at = COALESCE(ad_first_called_at, now())
+```
+`COALESCE` → written once (first call), never overwritten on later calls. Idempotent against duplicate webhooks. No extra code path, no leak — it rides the same single point that already governs the whole обзвон.
 
 ## File map
 ```
-libs/repositories/protocols.py        # + BatchInjector protocol
-call_bot/services/batch_injector.py    # NEW: BatchInjector impl (lock + displace + render trigger)
-call_bot/repositories/redis_session.py # + atomic batch-mutation op (Lua/transaction) under per-manager lock
-call_bot/features/trainee/render_batch.py        # + 📱 badge by source; + render_if_on_list (live)
-call_bot/repositories/contact_repo.py  # + release_displaced (set assigned_to=NULL for displaced)
-call_bot/providers/...                  # wire BatchInjector
+libs/<...>/ad_sources.py               # NEW: AD_SOURCES: frozenset[str] = {"telegram_ad"} (extensible registry)
+db/migrations/call_bot/009_ad_first_called_at_on_mark.sql
+                                        # CREATE OR REPLACE mark_called + mark_called_batch
+                                        # to set ad_first_called_at = COALESCE(ad_first_called_at, now())
+                                        # (column itself added in AD2 migration 007)
+db/migrations/call_bot/010_assign_batch_ad_priority.sql
+                                        # CREATE OR REPLACE assign_batch (or a companion priority fn)
+                                        # for the two-step priority build (below)
+db/migrations/call_bot/011_trash_phone_index.sql
+                                        # index on contact_phones_trash(phone) for the archive lookup
+call_bot/services/batch_service.py      # two-step build: ad-priority first, then normal fill
+call_bot/repositories/contact_repo.py   # priority-pick query; pass source/ad_first_called_at through
+call_bot/features/trainee/render_batch.py
+                                        # 📱 badge (icon_custom_emoji_id), no number, for fresh ad leads
+call_bot/features/trainee/render_card.py + a trash-history reader
+                                        # archive-history block at card render
 tests/...
 ```
-(ad_telegram side: only swaps the no-op for a real `BatchInjector` call — already wired in AD2 via the Protocol, so AD2 can ship with a no-op default and AD3 provides the real impl.)
+(ad_telegram side: nothing — AD3 is entirely inside `call_bot` + the shared `AD_SOURCES` constant.)
 
-## Injection algorithm (`BatchInjector.inject(manager, contact_id)`)
-Under a **per-manager Redis lock** (or one atomic Lua script) covering the whole read-modify-write:
-1. Load the manager's Redis batch (list of contact_ids) + their call states + `current_contact_id`.
-2. If no batch exists (manager not active today) → no-op (the contact is already assigned; lazy pickup at next build). 
-3. Build the candidate slot to free, in order:
-   a. a **called** slot (status/Redis state = called) — preferred (it's done);
-   b. else an **uncalled** slot that is NOT `current_contact_id` (the active/open contact is never displaced);
-   c. if every slot is the active contact / batch < 10 → just prepend (no displacement) keeping cap (see below).
-4. Displace the chosen slot: remove from the Redis batch; **release in DB**: a *called* contact → keep `status='called'` (recycles later) but `assigned_to=NULL`; an *uncalled* contact → `status='new'`, `assigned_to=NULL` (back to pool, not lost). (Releasing is mandatory so `resume_batch` won't re-pull it.)
-5. Prepend `contact_id` to the batch (top = priority). Cap the batch at 10 (`BATCH_SIZE`); if already 10 after displacement, fine.
-6. Overflow: if no displaceable slot was free (all 10 active/ad), leave `contact_id` assigned but NOT in the visible batch — it enters on the next build/displacement as a slot frees. Log it (no silent cap).
-7. Trigger render (below).
+## 1. Top-of-batch priority (two-step build)
+When a batch is BUILT (new «Новые 10», or first load), fill it in two steps so ad leads sit on top WITHOUT breaking the keyset cursor:
+- **Step 1 — priority pick:** select fresh ad leads — `source IN AD_SOURCES AND ad_first_called_at IS NULL`, assigned to NULL **or to this manager**, AND meeting the SAME call-eligibility as `assign_batch` — newest-interest first, `FOR UPDATE SKIP LOCKED`. Prepend them (top = priority). Order among them: freshest first (so a just-arrived lead is above an older still-uncalled one).
+- **Step 2 — normal fill:** existing `assign_batch` keyset fills the remainder up to `BATCH_SIZE` (10), **excluding the ids already picked in step 1** (so no contact is added twice).
+- Do NOT bolt priority onto `assign_batch`'s `ORDER BY` — it would corrupt the `id > p_after_id` keyset cursor.
+- **Cursor rule (edge):** the saved `last_contact_id` MUST be the max id of the **step-2 (normal) portion only**, NEVER of the prepended ad leads (which carry the highest ids). Otherwise the cursor leaps to the end of the table and the NEXT batch skips everyone in between. The prepended ad leads do not advance the cursor.
+- Latency: a fresh lead surfaces at the assigned manager's next build / `/start`, bounded by his current batch — acceptable (no instant injection).
+- After the first call she has `ad_first_called_at` set → step 1 no longer picks her → she flows through step 2 / normal recycle like any contact.
 
-## Build-time priority — LIMITED to first 2 call attempts
-Priority over regular `new` applies ONLY while the ad lead is still in обзвон and has been called fewer than 2 times. Condition: `source='telegram_ad' AND noanswer_streak < 2` (and she's still an active обзвон contact — once she becomes hot/warm/thinking she leaves to the pipeline, so the condition is naturally moot). `noanswer_streak` is a permanent column on `contacts` (Postgres), incremented on not-reached.
-- attempt 1 (fresh, streak 0) → priority; attempt 2 (recall after 3-day recycle, streak 1) → priority; attempt 3+ (streak ≥ 2) → NORMAL queue, no priority.
-- Rationale: without this cap, ad leads would jump the queue forever and regular `new` contacts would never be reached.
-- Implementation (keeps keyset-paginated `assign_batch` intact): TWO-step in the batch service — (1) a small query first picks eligible priority ad leads (`source='telegram_ad' AND noanswer_streak<2`, same call-eligibility as assign_batch, assigned to NULL or this manager), prepended to the top; (2) normal `assign_batch` fills the rest to 10. Do NOT bolt priority onto assign_batch's ORDER BY (would break its id-keyset cursor). Cap 10 (ad first); overflow ad leads stay assigned, surface as slots free.
-- Applies to BOTH the assigned-manager case and the empty-pool/general case; the 1st-touch instant injection also gates on the same `streak<2`.
+### `resume_batch` (on `/start`) also floats fresh ad leads to the top
+`resume_batch` returns `get_assigned_contacts` (her still-`assigned`, i.e. UN-processed contacts — the processed ones have already moved to `called`/`hot`/`warm`/… and correctly drop out) PLUS a top-up to 10 via `assign_batch`. A fresh ad lead assigned in AD2 is among the un-processed `assigned` rows, so she IS included — but `get_assigned_contacts` orders by `id ASC`, and her id is the highest (newest), so without a change she lands at the BOTTOM. **Change:** `resume_batch` sorts the existing assigned so that fresh ad leads (`source IN AD_SOURCES AND ad_first_called_at IS NULL`) come FIRST, then the rest by id. So on `/start` she appears on TOP with 📱, consistent with the «Новые 10» path. (Top-up still appends after.) The cursor `last_contact_id` is still derived from the normal portion, not the floated ad leads.
 
-## Render rule (live)
-- Redis is ALWAYS updated immediately (above).
-- Live re-render of the обзвон list ONLY when the manager is currently ON the list: `active_tab == obzvon` AND `current_contact_id is None`. In a card → do not re-render. On another tab → do not re-render. Precedent: `WebhookCardRenderer.render_if_active` — add an analogous `render_list_if_active`. fire-and-forget, errors suppressed/logged.
+## 2. 📱 badge on the button
+Today each batch button is `text=str(j)` (the number 1–10), coloured by call-state. New rule:
+- **Fresh ad lead** (`source IN AD_SOURCES AND ad_first_called_at IS NULL AND no call-result yet this session`) → button shows the **premium custom emoji** via `icon_custom_emoji_id = TELEGRAM_EMOJI_ID` (📱), **no number**.
+- **Everyone else** (ordinary contacts, AND ad leads after the first call) → **number** `1,2,3…` exactly as today.
+- Button COLOUR is unchanged — still `contact_button_style(state)` (blue / green / red by call-state). The 📱 is independent of colour.
+- **Premium dependency (accepted):** `icon_custom_emoji_id` on a button requires the bot owner's Telegram Premium. Owner confirms Premium is ALWAYS active, so no fallback is built. (If it ever lapses, Telegram would reject the whole keyboard — out of scope by owner's guarantee.)
+- aiogram 3.27 supports both `icon_custom_emoji_id` and `style` on `InlineKeyboardButton` (Bot API 9.4). Extend `styled_button` (or build the button directly) to pass `icon_custom_emoji_id`.
+- **Numbering:** fresh ad leads are unnumbered (📱) and on top; all other contacts are numbered `1,2,3…` in their own sequence below.
 
-## Badge
-In `render_batch`, a contact with `source='telegram_ad'` gets `custom_emoji_tag(TELEGRAM_EMOJI_ID, "📱")` (reuse existing libs constant — no new emoji). The badge is INDEPENDENT of button colour: contact-selection buttons keep the EXISTING `contact_button_style(state)` colouring — 🔵 primary (not called / calling / system error NOMONEY|BUSYOUT), 🟢 success (reached/ANSWER), 🔴 danger (not reached or WRONG_PHONE). A fresh ad lead is not-called → blue, then green/red per call result, like any contact. Buttons keyed by `contact_id` (NOT position) so live reorder/re-render never misfires a tap (verify current keying; fix if positional).
+### Badge data must reach EVERY render path (edge)
+`render_batch` currently receives only `batch` (ids) + `states` (Redis call-state) — it does NOT know `source` / `ad_first_called_at`. `on_back`, tab-switch and webhook re-renders rebuild from Redis WITHOUT re-fetching contacts. So:
+- At batch BUILD, compute the set of fresh-ad ids (`source IN AD_SOURCES AND ad_first_called_at IS NULL`) and **persist it in the Redis session** (e.g. a `batch_ad_fresh` field alongside `batch`).
+- On EVERY render, show 📱 for `id ∈ batch_ad_fresh` **AND** no call-result-yet in the session call-state (once called this session → number, even before the next rebuild). The persisted set + live call-state together give the correct badge on every render path.
+- On the next rebuild the set is recomputed (a now-called lead has `ad_first_called_at` set → drops out of the set → number).
+- Mock-server validators must accept `icon_custom_emoji_id` — run `/mock-sync`.
 
-## Archive-history block in the обзвон card (re-applied-after-archive)
-When a contact's phone matches one or more ARCHIVED records, the обзвон card shows at the BOTTOM of the card text a collapsible block:
-- short header line: `🗂 Ранее была в архиве` + `(N раз)` when N>1;
-- `<blockquote expandable>` with one line per archive: `▍ {date} — {short reason}`, NEWEST first. Show at most the **5 newest** (no «…ещё N» tail); the header `(N раз)` shows the TRUE total count.
-- Reason = SHORT human label mapped from the archive reason (`contacts_trash.trash_reason` / disposition): `мужчина` (wrong_gender), `не дозвонились`, `отказ` (rejected), `заблокирован` (blocked), etc. (finalize the label map in the plan).
-- Lookup BY PHONE (normalized, with/without `+`/spaces — reuse the `find_owner_by_phone` normalization) against `contact_phones_trash` → `contacts_trash` (multiple rows → list all). Only if ≥1 archive record; else NO block.
-- `parse_mode="HTML"` (card already HTML); HTML-escape the reason. Matches the project «short» + `<blockquote expandable>` accordion (templates.md §13).
-- **Policy (option A — manager decides):** even for "hard" reasons (мужчина / заблокирован / неверный номер) the contact IS still created and shown; the MANAGER reads the reason and decides to call or re-archive. The bot NEVER auto-skips (project rule: bot decides nothing). The block is the safeguard.
-- Cross-project: `contacts_trash`/`contact_phones_trash` are call_bot tables → the обзвон card (call_bot) reads them directly (no boundary issue). General trigger (any re-created contact whose phone was trashed); ad case 3 is the main entry. Cheapest impl: lookup at card render (or attach at case-3 creation) — finalize in plan.
+## 3. Archive-history block in the обзвон card
+When a contact's phone matches one or more ARCHIVED records, the card shows at the BOTTOM a collapsible block:
+- header line `🗂 Ранее была в архиве` + `(N раз)` when N>1;
+- `<blockquote expandable>` with one line per archive `▍ {date} — {short reason}`, NEWEST first, at most the **5 newest** (no «…ещё» tail); the header `(N раз)` shows the TRUE total count.
+- Reason = SHORT human label mapped from `contacts_trash.trash_reason` / disposition, **reusing `DispositionTemplates`** (append-only map — never drop old codes, per DB backward-read rule). Unmapped code → fallback label «архив» (never blank, never crash). RU/UZ via `_t`.
+- Lookup BY PHONE (normalized, reuse `find_owner_by_phone` normalization) against `contact_phones_trash` → `contacts_trash`. Only if ≥1 archive record; else no block.
+- **Done at card render** (not at creation): fresh, no new column. Needs the index on `contact_phones_trash(phone)` (migration 011) so it stays cheap. This is a GENERAL change (any re-created contact whose phone was trashed shows it), the ad case-3-trash being the main entry point.
+- `parse_mode="HTML"` (card already HTML); HTML-escape the reason. Matches `templates.md §13` accordion.
+- **Policy (option A — manager decides):** even hard reasons (мужчина / заблокирован / неверный номер) — the contact IS created and shown; the MANAGER reads the reason and decides to call or re-archive. The bot NEVER auto-skips.
 
-## Edge cases & weak spots (the audit — must be covered by tests)
-- **A. Redis-batch races** — injection (background, different FSM key → events_isolation does NOT cover it) vs `CALL_END` webhook vs «Новый список» vs two simultaneous leads → per-manager Redis LOCK / atomic Lua around ALL batch mutations (injection AND existing batch writes that need it).
-- **C. Release on displace** — always `assigned_to=NULL` for the displaced (called→stays called+recycle; uncalled→new) else `resume_batch` re-pulls it.
-- **D. Cap at 10** at build (ad first); overflow waits assigned.
-- **E. Buttons by contact_id**, not position.
-- **F. No batch yet** → injection no-op; lazy pickup at first build.
-- **H. Manager deactivated after assignment** → lead recycles to general pool eventually; injection to an inactive manager is harmless (no active batch).
-- **I. Restart between DB and Redis writes** → order DB (assign/release) → Redis (batch) so a crash leaves the contact assigned (recoverable at next build); reconcile on startup.
-- **Re-surface (dedup case 2)** uses the same `inject` (displaces a called slot, top).
-- **J. Priority-query race** — the two-step build's priority query (pick ad leads with `source='telegram_ad' AND noanswer_streak<2`) MUST use `FOR UPDATE SKIP LOCKED` (like `assign_batch`), else two trainees building batches concurrently both grab the same ad lead → double-assign/double-call.
-- **K. Lock hang** — the per-manager batch lock MUST have a TTL / auto-release; if a process crashes holding it, the lock auto-expires (seconds) so the manager's batch isn't frozen forever.
-- **P. Archive-history lookup = at card render (DECIDED)** — query `contact_phones_trash`→`contacts_trash` by normalized phone on each card open (no new column, always fresh; card opens are infrequent + indexed lookup = cheap). NOT attached at creation.
-- **O. Render burst → flicker** — several ad leads arriving within seconds re-render the list repeatedly; coalesce/debounce the list re-render (~1s) — Redis still updated per lead, only the screen render is batched.
-- **Q. Unknown archive reason** — `trash_reason` is a CODE (e.g. `wrong_gender`/`rejected`/`blocked`/`dead_number`); map to short RU labels REUSING `DispositionTemplates` (append-only map, NEVER drop old codes → old trash rows always translate, per DB backward-read rule). Unmapped code → fallback label «архив» (never blank, never crash).
-- **R. Many archive rows** — show only the 5 newest in the blockquote (no «…ещё»); header `(N раз)` = true total.
+## Lifecycle of an ad lead (end to end)
+| Stage | DB state | Button |
+|---|---|---|
+| Submitted (AD2) | `assigned`, `source=telegram_ad`, `ad_first_called_at=NULL` | **📱**, top of batch |
+| First call (any real result) | `mark_called` sets `ad_first_called_at=now()`; status → `called` (or `hot`/`warm`/`blocked` via disposition) | number |
+| Reached → hot/warm | leaves обзвон → pipeline | (in pipeline) |
+| Not reached | ordinary `called`/`no_answer`; recycles via the EXISTING 3-day rule into the general pool; `ad_first_called_at` stays set | number, never 📱/priority again |
+| Repeat application while still обзвон-stage | AD2 dedup resets `ad_first_called_at=NULL` + round-robin | **📱** again, top, once more |
 
-## Logging (INFO)
-`ad_lead_injected` (manager, contact, displaced_id, displaced_kind=called|uncalled|none), `ad_lead_injection_overflow`, `batch_displaced_released`. No silent caps (log overflow). Per logging.md.
+## Edge cases & weak spots (the real ones — must be covered)
+- **`ad_first_called_at` set in BOTH call paths** — `mark_called` AND `mark_called_batch` (live webhook + `/start` reconcile). Both via `COALESCE` so it is written once and never overwritten. System errors (NOMONEY/BUSYOUT) are already excluded upstream → never burn the first touch. **Covered by the single-chokepoint design above.**
+- **Keyset cursor** — `last_contact_id` taken from the step-2 (normal) portion only, never from the prepended high-id ad leads, or the next batch skips contacts.
+- **No double-add** — step 2 excludes step-1 ids.
+- **Priority-query race** — step 1 uses `FOR UPDATE SKIP LOCKED` (like `assign_batch`) so two trainees building concurrently never grab the same ad lead.
+- **Badge on every render** — persist the fresh-ad id set in Redis at build; combine with live call-state on each render (`on_back`, tab-switch, webhook), else 📱 flickers/disappears between renders.
+- **Repeat application resets `ad_first_called_at=NULL`** (AD2) — the ONLY reset path; recycle never resets it.
+- **`move_to_trash` copies `source` + `ad_first_called_at`** (AD2 migration 007) so trashed rows keep origin.
+- **Premium** — `icon_custom_emoji_id` needs the owner's Telegram Premium; owner guarantees it is always on → no fallback built.
+- **Multiple fresh ad leads** — several 📱 buttons (no number) can look alike; the trainee distinguishes by clicking (same as today's unnumbered → name in card). Minor, accepted.
+- **Single `receives_ad_leads` manager** — all fresh ad leads pile on him until first call; acceptable (owner staffs enough ad seats); a slow seat only delays the FIRST call (manager will return and call — accepted by owner).
+
+## Logging (INFO, per logging.md)
+`ad_first_call_recorded` (contact_id, telegram_id — emitted when `ad_first_called_at` flips from NULL), `ad_priority_picked` (contact_id, manager, position at build), plus existing batch events. No new secrets; PII in full per logging.md exception.
 
 ## Tests
-- Unit: displacement algorithm — called-first; uncalled only when no called; never the active contact; release sets assigned_to NULL with correct status; overflow path; no-batch no-op.
-- Concurrency: two simultaneous injects + a CALL_END under the lock → batch stays ≤10, no lost write (fakeredis + lock).
-- Integration (`MockTelegramBot`): inject while on list → live re-render shows 📱 on top; inject while in card → no re-render, visible on return; tap a button after reorder opens the right contact.
-- E2E: AD2 submit → contact injected at top of the round-robin manager's batch with 📱; displaced called released; displaced uncalled back in pool.
+- Unit: two-step build — ad leads on top, normal fill excludes step-1 ids, cursor = last normal id (not ad-lead id), empty ad pool → plain batch; badge rule (fresh ad → 📱 no number; called ad → number; non-ad → number).
+- `ad_first_called_at`: set once via `mark_called`; NOT overwritten on 2nd call; NOT set on NOMONEY/BUSYOUT; set via `reconcile` path too; recycle does NOT reset it; repeat application DOES reset it.
+- Integration (`MockTelegramBot`): fresh ad lead renders 📱 on top; after a call re-renders as a number; `on_back`/tab-switch keep the badge correct (persisted set + call-state).
+- Archive-history: phone in trash → block with reasons, ≤5 newest, true `(N раз)`; unmapped reason → «архив»; no trash → no block.
+- Repo/Postgres (`xdist_group("call_bot_db")`): priority query + `SKIP LOCKED`; `mark_called` COALESCE.
+- E2E (`e2e_bot`): AD2 submit → on the assigned manager's next batch build the lead is on top with 📱 → after a call it becomes a number → recycle keeps it a number (no 📱).
 
 ## Spec-sync (final task)
-Update `docs/ad_telegram/ad-intake.md` (or add a manager-facing section) describing — non-technically — that ad leads jump to the top of the обзвон with a Telegram mark, push out already-called ones first, and never drop not-yet-called ones (they return for later). RU/UZ, STRICT-RULE style.
+Update `docs/ad_telegram/ad-intake.md` (or add a manager-facing section) describing — non-technically, RU/UZ, STRICT-RULE style — that a fresh ad applicant shows up at the TOP of the обзвон with a Telegram mark the first time, becomes an ordinary entry after the first call, and that the card shows a «была в архиве» note with reasons when relevant.
 
 ## Dependencies
-Needs AD2 (contacts with `source`, assignment, the no-op BatchInjector seam). Final phase of the feature.
+Needs AD2 (the `contacts.source` + `ad_first_called_at` columns, `receives_ad_leads`, the assigned ad lead, `AD_SOURCES`). Final phase of the feature.
