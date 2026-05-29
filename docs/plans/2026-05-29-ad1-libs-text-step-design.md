@@ -23,7 +23,7 @@ Sends `message.answer(text)`, then `schedule_delete(bot, chat.id, [message.messa
 ```python
 def parse_uz_phone(raw: str) -> str | None
 ```
-Uses `phonenumbers` (already a dep, used in add_contact). Parse with region `"UZ"`, accept input WITHOUT `+` (`"90 123 45 67"`, `"998901234567"`), validate `is_valid_number` **AND require Uzbekistan** (`parsed.country_code == 998` / region `UZ`) → a valid FOREIGN number (e.g. `+7…`) returns `None`. Returns normalized E.164 (`"+998901234567"`) or `None` if invalid/non-UZ. Pure — NO templates; the consumer maps `None` to its own bilingual error («Нужен узбекский номер 🇺🇿»). add_contact's hand-rolled `_validate_phone` can later delegate here (separate phase).
+Uses `phonenumbers` (already a dep, used in add_contact). Parse with region `"UZ"`, accept input WITHOUT `+` (`"90 123 45 67"`, `"998901234567"`), validate `is_valid_number` **AND require Uzbekistan** (`country_code == 998`) **AND require MOBILE** (`phonenumbers.number_type(parsed) == MOBILE`) → a foreign number (`+7…`) OR a UZ landline (e.g. Tashkent `71…`) returns `None`. Returns normalized E.164 (`"+998901234567"`) or `None` if invalid / non-UZ / non-mobile. Pure — NO templates; the consumer maps `None` to its own bilingual error («Нужен узбекский номер 🇺🇿»). add_contact's hand-rolled `_validate_phone` can later delegate here (separate phase).
 
 ## 3. `text_step` engine
 One validated text-input step rendered on the anchor (the consumer's single living message). The consumer owns the anchor msg id (FSM data / its session) and SAVE/CANCEL business (per `handlers.md` §36); the engine only handles the linear «valid → advance» transition.

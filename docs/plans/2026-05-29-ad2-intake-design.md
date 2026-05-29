@@ -75,7 +75,7 @@ Deactivated/known person (in `managers`) → False → handled by call_bot (not 
    Менеджер позвонит вам по нему (обычный звонок, не Telegram).
    Например: 998 90 123 45 67          [🔵 ✖️ Отмена]
 👩 998 90 123 45 67 → (deleted) → anchor re-renders to summary.
-   (not UZ / garbage → SEPARATE 3s error «Нужен узбекский номер 🇺🇿 / Например: 998 90 123 45 67»
+   (not UZ-mobile / garbage → SEPARATE 3s error «Нужен узбекский мобильный номер 🇺🇿 / Например: 998 90 123 45 67»
     — a plain reply WITHOUT buttons; both it and her message auto-delete in 3s; the anchor question stays.)
 🤖 [Msg#2] Проверьте, всё ли верно 👇
    👤 Имя: Гулнора
@@ -105,7 +105,7 @@ Cancel (any step) → delete Msg#2 + restore [📝 Оставить заявку
 |---|---|---|---|
 | Имя | text | `send_text_formal` 3s | letters (Cyrillic OR Latin) + space/`-`/`'`, 2–60 |
 | Возраст | text | `send_text_formal` 3s | digits only; 18–38 INCLUSIVE; out-of-range → soft end (below); non-numeric → re-prompt |
-| Телефон | text only (manual entry) | `send_text_formal` 3s | `parse_uz_phone` — **UZ ONLY** (country 998); not UZ/garbage → SEPARATE 3s error «Нужен узбекский номер 🇺🇿 / Например: 998 90 123 45 67» (plain reply, NO buttons), anchor unchanged |
+| Телефон | text only (manual entry) | `send_text_formal` 3s | `parse_uz_phone` — **UZ MOBILE only** (country 998 + mobile; landline/foreign/garbage rejected) → SEPARATE 3s error «Нужен узбекский мобильный номер 🇺🇿 / Например: 998 90 123 45 67» (plain reply, NO buttons), anchor unchanged |
 | Подтверждение | (buttons only) | `use_menu_buttons` 3s | — |
 
 Age out-of-range (soft end, NO contact created, log `ad_lead_rejected_age`):
@@ -131,6 +131,16 @@ Phone dedup at submit (lookup by phone, ignoring `assigned_to` — NOT `find_own
 2. **Live contact, обзвон-stage** (`new`/`called`/`blocked`/archived-live) → TREAT AS FRESH: NO duplicate — UPDATE the existing row (set `source='telegram_ad'`), **reset `noanswer_streak → 0`** (renewed interest → full priority again), re-assign round-robin (always a name). Girl sees the NORMAL success final WITH manager name (NOT «вы уже у нас»). Re-surface at TOP (AD3 / streak now 0).
 3. **Live contact, in pipeline (`hot`/`warm`) or `in_program`** → DO NOT disrupt; set `source`; tell girl «Вы уже у нас 🙌 С вами работает менеджер {pseudonym}. Она скоро свяжется с вами.»; emit log `ad_lead_reapplied_assigned` (contact, manager, date) — owner spots poor handling via logs (no card mark, no notification).
 Trashed contact → phone is in `contact_phones_trash` (gone from `contact_phones`) → live lookup returns none → create NEW (normal final WITH name). PLUS the обзвон card shows the «🗂 Ранее была в архиве» history block (reasons matched by phone in trash tables) so the manager sees why she was archived and decides — see AD3. Manager decides (option A); bot never auto-skips even for hard reasons (мужчина/заблокирован).
+
+## Edge cases & weak spots (AD2 audit)
+- **A. No `from_user`** (anonymous / channel-as-sender) → `NotManagerFilter` returns `False` (don't enter intake, don't crash on `None`).
+- **B. Phone storage format = same as existing contacts.** `parse_uz_phone` returns E.164 `+998…`, but `contact_phones` stores digits WITHOUT `+` (as `add_contact` does). Store in the SAME format (strip `+`) so dedup / by-phone queries match existing rows. Phone dedup lookup normalizes both forms anyway.
+- **C. Submit is ONE transaction.** INSERT contact + `replace_contact_phones` + round-robin `assigned_to` are atomic (all-or-nothing) — no «contact without phone» / «without manager» on partial failure.
+- **Anti-abuse flag ordering**: create contact (DB) FIRST, then set Redis `ad:submitted` flag. Create fails → no flag (she can retry); flag-write fails but contact exists → phone-dedup still catches a repeat.
+- **NotManager cache** (TTLCache ~60s like ManagerAccessMiddleware): a just-added manager may briefly (≤60s) get the public intake. Acceptable; same mechanism as today.
+- **ContentRule per `waiting_*`** registered (drift-locked test): name/age/phone → text (`send_text_formal`); confirm/edit-menu → buttons (`use_menu_buttons`).
+- **Name**: stored `.title()` (as `add_contact`); validator = letters рус/лат + space/`-`/`'`, 2–60.
+- **Round-robin race**: two simultaneous leads may pick the same manager (minor imbalance) — acceptable; lock optional.
 
 ## Logging (per logging.md, INFO, module=ad_telegram via logger name)
 `ad_lead_started`, `ad_lead_name_captured`, `ad_lead_age_captured`, `ad_lead_phone_captured`, `ad_lead_rejected_age`, `ad_lead_created`, `round_robin_assigned`, `ad_lead_reapplied_assigned`, `ad_lead_duplicate_resurfaced`, plus AD1 `flow_step_input`. `flow_run_id` bound at entry; `telegram_id` always; `manager_id` on assignment. No secrets; PII (name/phone) logged in full per logging.md exception.
