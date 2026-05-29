@@ -15,6 +15,7 @@ from potential.models.candidate_event import CandidateEvent
 from potential.models.enums import CardMode, EventType, FilterCategory
 from potential.models.list_page import ContactRow
 from potential.models.period_enums import PeriodKind
+from potential.services.filter_counts_service import FilterCountsService
 from potential.services.list_service import ListPageService
 
 
@@ -29,6 +30,22 @@ def _pipeline_event(contact_id: int) -> CandidateEvent:
         event_type=EventType.ADDED_TO_PIPELINE,
         payload={"disposition": "wants_program"},
         created_at=datetime(2026, 4, 1, tzinfo=UTC),
+        created_by=8600100901,
+    )
+
+
+def _analysis_event(contact_id: int) -> CandidateEvent:
+    """A scheduled analysis — lands the contact on a non-NEW track."""
+    return CandidateEvent(
+        id=contact_id * 1000 + 1,
+        contact_id=contact_id,
+        event_type=EventType.ACTION_SCHEDULED,
+        payload={
+            "kind": "analysis",
+            "appointment_date": "2026-04-25",
+            "is_retake": False,
+        },
+        created_at=datetime(2026, 4, 20, tzinfo=UTC),
         created_by=8600100901,
     )
 
@@ -144,6 +161,50 @@ async def test_counts_computed_inline_from_rows_when_not_preloaded(
 
     assert set(page_data.counts) == set(FilterCategory)  # every category keyed
     assert all(isinstance(v, int) for v in page_data.counts.values())
+    # Concrete values lock the loop body (matches_filter + increment): a
+    # freshly-added pipeline row is NEW only, not on any track. Without this
+    # `+=1`→`+=2`, predicate inversion, or a dropped increment would survive.
+    assert page_data.counts[FilterCategory.NEW] == 1
+    assert page_data.counts[FilterCategory.TRACK_A] == 0
+    # Total across categories is exactly 1 — catches a predicate that wrongly
+    # matched the row into a second category.
+    assert sum(page_data.counts.values()) == 1
+
+
+async def test_inline_counts_match_filter_counts_service(
+    fake_reader: AsyncMock,
+    fake_events: AsyncMock,
+) -> None:
+    """S63 drift-lock: ListPageService._compute_counts MUST produce the same
+    per-category dict as FilterCountsService.compute_counts for identical
+    events. The two fold rows differently (real vs dummy name/sort_key) yet
+    must agree because matches_filter reads only track-state fields. If one
+    fold path drifts, list badges and the filter menu silently diverge.
+    """
+    rows = [_contact_row(1), _contact_row(2), _contact_row(3)]
+    events = {
+        1: [_pipeline_event(1)],  # NEW
+        2: [_analysis_event(2)],  # on a track
+        3: [],  # empty
+    }
+
+    fake_reader.get_page.return_value = rows
+    fake_events.get_batch_for_contacts.return_value = events
+    list_page = await ListPageService(
+        reader=fake_reader, events=fake_events
+    ).fetch_page(1, filter_=None, page=1)
+
+    fc_reader = AsyncMock()
+    fc_reader.get_active_ids.return_value = {r.id: None for r in rows}
+    fc_events = AsyncMock()
+    fc_events.get_batch_for_contacts.return_value = events
+    fc_counts = await FilterCountsService(
+        reader=fc_reader, events=fc_events
+    ).compute_counts(1)
+
+    assert list_page.counts == fc_counts
+    # Guard the lock is meaningful: the fixture must populate >1 category.
+    assert sum(1 for v in list_page.counts.values() if v) >= 2
 
 
 async def test_preloaded_counts_passed_through(

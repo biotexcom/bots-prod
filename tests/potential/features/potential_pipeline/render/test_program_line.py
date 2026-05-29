@@ -51,8 +51,7 @@ def test_program_type_null_returns_none() -> None:
 
 def test_surrogate_program_passthrough() -> None:
     assert (
-        compute_effective_program(_contact(program_type="surrogate"), [])
-        == "surrogate"
+        compute_effective_program(_contact(program_type="surrogate"), []) == "surrogate"
     )
 
 

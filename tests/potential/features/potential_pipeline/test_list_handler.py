@@ -31,7 +31,12 @@ from potential.features.potential_pipeline.render.main_card import (
 )
 from potential.features.potential_pipeline.states import CardSG
 from potential.models.card_data import PotentialCardData
-from potential.models.enums import CardMode, PriorityGroup, TrackStateKind
+from potential.models.enums import (
+    CardMode,
+    FilterCategory,
+    PriorityGroup,
+    TrackStateKind,
+)
 from potential.models.list_page import CandidateRow, ListPageData
 from potential.models.track_state import (
     AnalysisTrackState,
@@ -174,6 +179,16 @@ async def test_pot_list_page_happy_path_fires_render(
     fake_bot: AsyncMock,
 ) -> None:
     await trainee_session.save_main_msg_id(1, 123)
+    # Seed the persisted filter + search so we can assert they flow through the
+    # single get_handler_state pipeline read into fetch_page (S63). Without this
+    # a mutation passing filter_=None/search_query=None would survive.
+    await session.save_ui_state(
+        1,
+        page=1,
+        filter_key="track_a",
+        opened_contact_id=None,
+        search_query="masha",
+    )
     list_fetcher = AsyncMock()
     list_fetcher.fetch_page.return_value = _page_with_one()
 
@@ -190,6 +205,12 @@ async def test_pot_list_page_happy_path_fires_render(
     )
     await drain_pending_list_renders()
     fake_bot.edit_message_text.assert_awaited()
+    list_fetcher.fetch_page.assert_awaited_once_with(
+        1,
+        filter_=FilterCategory.TRACK_A,
+        page=1,
+        search_query="masha",
+    )
 
 
 async def test_pot_list_page_no_msg_id_returns_early(

@@ -14,8 +14,12 @@ class FakeReader:
         self._rows = rows
 
     async def get_page(
-        self, tid: int, *, filter_: FilterCategory | None,
-        offset: int, limit: int,
+        self,
+        tid: int,
+        *,
+        filter_: FilterCategory | None,
+        offset: int,
+        limit: int,
     ) -> list[ContactRow]:
         return self._rows
 
@@ -25,7 +29,8 @@ class FakeReader:
 
 class FakeEvents:
     async def get_batch_for_contacts(
-        self, contact_ids: list[int],
+        self,
+        contact_ids: list[int],
     ) -> dict[int, list[object]]:
         return {}
 

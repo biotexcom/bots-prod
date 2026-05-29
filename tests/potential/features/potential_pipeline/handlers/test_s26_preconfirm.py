@@ -262,6 +262,7 @@ class TestConfirmationBlockquote:
         from potential.features.potential_pipeline.handlers.callback import (
             return_flow,
         )
+
         _show_confirmation = return_flow._show_confirmation
 
         state = AsyncMock()
@@ -312,6 +313,7 @@ class TestConfirmationBlockquote:
         from potential.features.potential_pipeline.handlers.callback import (
             return_flow,
         )
+
         _show_confirmation = return_flow._show_confirmation
 
         state = AsyncMock()
@@ -362,6 +364,7 @@ class TestConfirmationBlockquote:
         from potential.features.potential_pipeline.handlers.callback import (
             return_flow,
         )
+
         _show_confirmation = return_flow._show_confirmation
 
         state = AsyncMock()
@@ -413,6 +416,7 @@ class TestConfirmationBlockquote:
         from potential.features.potential_pipeline.handlers.archive import (
             archive_flow,
         )
+
         _show_confirmation = archive_flow._show_confirmation
 
         state = AsyncMock()

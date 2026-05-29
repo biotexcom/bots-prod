@@ -17,8 +17,12 @@ class FakeReader:
         self._rows = rows
 
     async def get_page(
-        self, tid: int, *, filter_: FilterCategory | None,
-        offset: int, limit: int,
+        self,
+        tid: int,
+        *,
+        filter_: FilterCategory | None,
+        offset: int,
+        limit: int,
     ) -> list[ContactRow]:
         return self._rows
 
@@ -28,7 +32,8 @@ class FakeReader:
 
 class FakeEvents:
     async def get_batch_for_contacts(
-        self, contact_ids: list[int],
+        self,
+        contact_ids: list[int],
     ) -> dict[int, list[object]]:
         return {}
 
@@ -48,7 +53,9 @@ class TestSubCounts:
     async def test_multi_icon_filter_returns_sub_counts(self) -> None:
         svc = _make_service(5)
         result = await svc.fetch_page(
-            1, filter_=FilterCategory.TRACK_A, page=1,
+            1,
+            filter_=FilterCategory.TRACK_A,
+            page=1,
         )
         assert result.sub_counts is not None
         assert SubFilterKind.COKE in result.sub_counts
@@ -57,7 +64,9 @@ class TestSubCounts:
     async def test_single_icon_filter_no_sub_counts(self) -> None:
         svc = _make_service(5)
         result = await svc.fetch_page(
-            1, filter_=FilterCategory.NEW, page=1,
+            1,
+            filter_=FilterCategory.NEW,
+            page=1,
         )
         assert result.sub_counts is None
 
@@ -71,7 +80,9 @@ class TestSubFilterNarrowing:
     async def test_sub_filter_passed_through_to_result(self) -> None:
         svc = _make_service(5)
         result = await svc.fetch_page(
-            1, filter_=FilterCategory.TRACK_A, page=1,
+            1,
+            filter_=FilterCategory.TRACK_A,
+            page=1,
             sub_filter=SubFilterKind.COKE,
         )
         assert result.sub_filter == SubFilterKind.COKE
@@ -79,6 +90,8 @@ class TestSubFilterNarrowing:
     async def test_sub_filter_none_by_default(self) -> None:
         svc = _make_service(5)
         result = await svc.fetch_page(
-            1, filter_=FilterCategory.TRACK_A, page=1,
+            1,
+            filter_=FilterCategory.TRACK_A,
+            page=1,
         )
         assert result.sub_filter is None

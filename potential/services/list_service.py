@@ -2,10 +2,11 @@
 
 Phase S7+S22: filter is applied AFTER folding tracks (not in SQL —
 predicates are event-fold derived, not column-comparable). Pipeline:
-  1. fetch ALL active rows (single SQL); total = len(rows); counts computed
-     inline unless the caller preloads them.
-  2. bulk-fetch events, fold tracks for every row.
-  3. base sort by group-then-priority.
+  1. fetch ALL active rows (single SQL); total = len(rows).
+  2. bulk-fetch events once for all rows.
+  3. fold tracks for every row.
+  3a. compute per-category counts inline unless the caller preloads them.
+  3b. base sort by group-then-priority.
   4. apply filter predicate post-fold.
   4a. filter-aware re-sort by sub-group + date (§8/§11).
   4b. compute sub-filter counts for multi-icon categories (§14).
@@ -112,39 +113,36 @@ class ListPageService:
             for cr in all_contact_rows
         ]
 
-        # 4. Compute per-category counts inline from the folded rows (only when
-        #    the caller did not preload them). Same numbers FilterCountsService
-        #    would produce — both run matches_filter over the unfiltered set.
+        # 3a. Compute per-category counts inline from the folded rows (only when
+        #     the caller did not preload them). Same numbers FilterCountsService
+        #     would produce — both run matches_filter over the unfiltered set.
         if counts is None:
-            counts = dict.fromkeys(FilterCategory, 0)
-            for row in all_rows:
-                for cat in FilterCategory:
-                    if matches_filter(cat, row):
-                        counts[cat] += 1
+            counts = self._compute_counts(all_rows)
 
-        # PM-S11-5 + spec §1.6: stable group-then-priority sort as base order.
-        # When filter is active, §8/§11 re-sort by sub-group + date below.
+        # 3b. PM-S11-5 + spec §1.6: stable group-then-priority sort as base order.
+        #     When filter is active, §8/§11 re-sort by sub-group + date below.
         all_rows.sort(key=lambda r: r.sort_key)
 
         # 4. Apply filter predicate post-fold.
         if filter_ is not None:
             filtered = [r for r in all_rows if matches_filter(filter_, r)]
+            # 4a. Filter-aware re-sort by sub-group + date (§8/§11).
             filtered.sort(
                 key=lambda r: compute_filtered_sort_key(r, filter_, now),
             )
         else:
             filtered = all_rows
 
-        # 4a. Compute sub-filter counts for multi-icon categories (S22d §14).
+        # 4b. Compute sub-filter counts for multi-icon categories (S22d §14).
         sub_counts: dict[SubFilterKind, int] | None = None
         if filter_ is not None and filter_ in CATEGORY_SUBS:
             sub_counts = compute_sub_counts(filtered, filter_)
 
-        # 4b. Apply sub_filter narrowing (S22d §14).
+        # 4c. Apply sub_filter narrowing (S22d §14).
         if sub_filter is not None:
             filtered = [r for r in filtered if matches_sub_filter(sub_filter, r)]
 
-        # 4c. Apply search_query post-fold (mutually exclusive with filter).
+        # 4d. Apply search_query post-fold (mutually exclusive with filter).
         if search_query:
             q = search_query.lower()
             filtered = [r for r in filtered if q in (r.name or "").lower()]
@@ -196,6 +194,20 @@ class ListPageService:
             sub_filter=sub_filter,
             sub_counts=sub_counts,
         )
+
+    @staticmethod
+    def _compute_counts(rows: list[CandidateRow]) -> dict[FilterCategory, int]:
+        """Per-category match counts over the unfiltered folded rows.
+
+        Mirrors FilterCountsService.compute_counts — both run matches_filter
+        across every category. Kept inline so the service folds events once.
+        """
+        counts = dict.fromkeys(FilterCategory, 0)
+        for row in rows:
+            for cat in FilterCategory:
+                if matches_filter(cat, row):
+                    counts[cat] += 1
+        return counts
 
     @staticmethod
     def _build_candidate_row(

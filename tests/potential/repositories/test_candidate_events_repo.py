@@ -362,3 +362,29 @@ class TestRepository:
         repo = CandidateEventsRepository(test_pool)
         with pytest.raises(ValueError):
             await repo.get_for_contact(contact.id)
+
+    async def test_unknown_event_type_in_db_raises_in_batch_read(
+        self,
+        test_pool: asyncpg.Pool,
+        cleanup_pg: None,
+    ) -> None:
+        """get_batch_for_contacts is the hot path the list service reads, and
+        applies the same EventType(...) coercion as get_for_contact. Lock it
+        independently so dropping the coercion there fails loudly too.
+        """
+        await run_migrations(test_pool)
+        contact = await create_test_contact_pg(test_pool)
+        await test_pool.execute(
+            """
+            INSERT INTO call_bot.candidate_events
+                (contact_id, event_type, payload, created_by)
+            VALUES ($1, $2, $3::jsonb, $4)
+            """,
+            contact.id,
+            "__bogus_event__",
+            {},
+            777,
+        )
+        repo = CandidateEventsRepository(test_pool)
+        with pytest.raises(ValueError):
+            await repo.get_batch_for_contacts([contact.id])
