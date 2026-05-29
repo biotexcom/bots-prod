@@ -11,7 +11,12 @@ ALTER TABLE call_bot.contacts
 -- 2. Candidate events table
 CREATE TABLE IF NOT EXISTS call_bot.candidate_events (
     id         bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    contact_id bigint NOT NULL REFERENCES call_bot.contacts(id) ON DELETE CASCADE,
+    -- No FK by design (mirrors call_bot/005 decision #2): the trash flow
+    -- preserves contact ids and candidate_events is an append-only log that
+    -- outlives its contact, so a cascade FK would wipe history on move_to_trash.
+    -- On prod this CREATE TABLE is a no-op (table already exists, FK already
+    -- dropped by 005); this only fixes the fresh-DB path.
+    contact_id bigint NOT NULL,
     event_type text   NOT NULL,
     payload    jsonb  NOT NULL DEFAULT '{}',
     created_at timestamptz NOT NULL DEFAULT now(),
