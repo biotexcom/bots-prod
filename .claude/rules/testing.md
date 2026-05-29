@@ -17,7 +17,7 @@
 13. **Parametrize edge cases** — `@pytest.mark.parametrize` for validation boundaries, error conditions.
 14. **No sleep in tests** — use `asyncio.wait_for()` or direct `await`; sleeping makes tests slow and flaky.
 15. **conftest layering** — root (shared infra) → `call_bot/` or `libs/` conftest → per-dir conftest (repos: `_with_clean_db` autouse).
-16. **freezegun for time** — `frozen_now` fixture via `patch("services.module.get_now")`; never `time.sleep()` or real clock.
+16. **freezegun for time** — `frozen_now` fixture patches the clock where it's used (e.g. `patch("<module>.business_today")`); never `time.sleep()` or real clock. Business code MUST use the shared clock in `libs/common/`: `now_tashkent()` / `now_kyiv()` (tz-aware `datetime` — `libs/common/timezone.py`) and `business_today()` (today's `date` in Tashkent — `libs/common/time.py`); NEVER `datetime.now()` / `date.today()` directly (correct TZ + `frozen_now` testability).
 17. **Test directory mirrors source** — `tests/call_bot/` for `call_bot/`, `tests/libs/` for `libs/`. Shared infra at root: `conftest.py`, `strategies.py`, `mock_server/`.
 ## E2E scenarios via mock_server
 18. **`e2e_bot` fixture** boots the production `create_dp(storage)` against `MockTelegramBot` so real outer middleware (FSM, lang, throttle, content-filter) runs. `_TestProvider` overrides ONLY external boundaries (`asyncpg.Pool`, `Bot`, `Redis`, `RedisStorage`, `Settings`, `LLMNormalizer`, `httpx.AsyncClient`). Internal services + repos stay real.

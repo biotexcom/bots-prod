@@ -27,6 +27,8 @@ Every `except` in a handler must follow this matrix:
 - `TelegramErrorMiddleware` catches unhandled exceptions → `logger.exception()` → forwards to topic.
 - Webhook errors → `logger.exception()` → forwards.
 - Card handler infra errors (SIP_NOT_FOUND, API_DOWN) → `logger.error()` → forwards.
+- **Prod-reachable errors MUST surface in the topic** — any error path possible in production MUST emit `logger.error` / `logger.exception` (never swallow silently) so `TelegramErrorHandler` forwards it to the error topic (`settings.error_topic_group_id` / `error_topic_id`). If a developer can't see it in the topic, it is NOT handled.
+- **No silent bot failure toward the user** — when a flow error would leave the user with no bot response, reply with a bilingual fallback ("что-то пошло не так, попробуйте позже / менеджер уведомлён") AND `logger.exception`. Dead silence on the user is a rejected change. See `logging.md` §5.
 ## 4. Retry with backoff for ALL external I/O (CRITICAL)
 Every call that leaves the process MUST have retry. No exceptions. Three categories:
 - **asyncpg (call_bot + potential repos)** — no `@stamina.retry` (Pool handles reconnection). Webhook handlers keep explicit `except (asyncpg.PostgresError, asyncpg.InterfaceError)` at HTTP boundary for 500 response.

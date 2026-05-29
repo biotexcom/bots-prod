@@ -53,3 +53,15 @@ Features register `@router.startup()` / `@router.shutdown()` in `setup()` for in
 38. **LLM-failure surface.** LLM-failure surface is the SOURCE surface (sub-card or main card) with a category-scoped banner appended (🔴 transient / 🚫 system / ⚠️ content via `format_llm_error_banner(category)`). No event written; trainee re-enters via the same flow.
 39. **Unified text-input prompt.** Every consumer flow uses `flow_prompt_text_input` from `libs.templates.flows`; per-flow `_prompt` / `_text_prompt` definitions are forbidden (drift-locked by `test_unified_prompt_drift.py`).
 40. **Canonical payload keys.** Protocol parameters and service-write payloads use ONLY `short_ru` / `short_uz` / `full_ru` / `full_uz`. Compound-flow FSM stash keys also use these names.
+## New feature package checklist (MANDATORY)
+A new top-level feature package (`<project>/features/<name>/`) is complete ONLY with ALL of:
+- `setup() -> Router` discovered by `auto_discover()` (§6); priority registered if order matters.
+- Access layer — `ManagerAccessMiddleware` on the parent for internal/private surfaces, OR an inverse `NotManager` filter at HIGHEST priority for PUBLIC surfaces (see `middleware.md`).
+- `PrivateChatFilter` on the parent (message + callback) for DM surfaces.
+- `templates.py` — every user-facing string via `_t(ru, uz)` + a UZ-branch test; no strings in handlers.
+- `content_mw.register(state, ContentRule(...))` for every `waiting_*` state (drift-locked).
+- DI provider in its OWN file under `<project>/providers/` — zero edits elsewhere.
+- Structured logging per `.claude/rules/logging.md` (`module` tag, `flow_run_id`, `*_started`/`*_completed`, behavioural capture at INFO).
+- Tests mirroring source under `tests/<project>/features/<name>/`: unit + handler-integration via `MockTelegramBot` + one E2E happy-path & one failure-path.
+- Business spec `docs/<project>/<name>.md` (phase's final task).
+- No cross-project imports — shared code in `libs/`.

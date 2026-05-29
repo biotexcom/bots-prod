@@ -32,7 +32,7 @@ Watch out for: <gotchas>.
 
 ## Phase rules — MANDATORY
 - **EDITING RULES AND `CLAUDE.md` IS FORBIDDEN**: YOU **MUST NOT** EDIT `CLAUDE.md`, `.claude/rules/*.md`, `.claude/settings.json`, `.claude/hooks/*`, `.claude/commands/*`. **NO EXCEPTIONS.** The ONLY allowed touch on `.claude/rules/development-plan.md` is removing a finished phase's row at completion (per §"Phase completion") — nothing else.
-- **SPEC SYNC — MANDATORY**: every phase plan's FINAL task MUST update or create files under `docs/<project>/` ONLY (`docs/call/`, `docs/potential/`, `docs/visa/`, `docs/webapp/`) so business specs match implementation. **Spec sync touches `docs/<project>/` exclusively — NEVER `CLAUDE.md`, NEVER `.claude/rules/*.md`.** A phase is NOT complete until business specs reflect the code.
+- **SPEC SYNC — MANDATORY**: every phase plan's FINAL task MUST update or create files under `docs/<project>/` ONLY (`docs/call/`, `docs/potential/`, `docs/visa/`, `docs/webapp/`) so business specs match implementation. **Spec sync touches `docs/<project>/` exclusively — NEVER `CLAUDE.md`, NEVER `.claude/rules/*.md`.** A phase is NOT complete until business specs reflect the code. **The spec MUST describe 100% of the implemented business logic in plain language (mostly no code), readable standalone — so someone who forgot the code can reconstruct the feature's behaviour from the spec alone.**
 - **PHASE COMPLETION — MANDATORY**: WHEN A PHASE IS DONE, YOU **MUST** DELETE ITS ROW FROM THE BACKLOG TABLE IN `.claude/rules/development-plan.md`. NO EXCEPTIONS. The backlog tracks ONLY pending work — completed phases live in `git log` + `docs/plans/`. Skipping this step is FORBIDDEN.
 - **READ BEFORE EVERY STEP — MANDATORY**: BEFORE STARTING ANY STEP (Design / Plan / Execute / Post-work), YOU **MUST** FULLY READ `.claude/rules/development-plan.md` END TO END AND FOLLOW IT EXACTLY. NO SKIMMING. NO ASSUMPTIONS FROM PRIOR SESSIONS.
 
@@ -46,7 +46,10 @@ Before `git merge master → main`, run code-quality audits via the project's sl
 - **Database** — read `postgres-patterns` BEFORE writing SQL or query code.
 - **Async** — parallelize via `asyncio.gather` / `TaskGroup`. Heavy work in background via `fire_and_forget_*`. Trainee MUST NOT wait more than 500ms for any UI response.
 - **Bilingual UI** — every trainee-facing string via `libs.i18n._t(ru, uz)`. Hardcoded Russian forbidden except for persisted enum values, log event names, exception messages, and code comments.
-- **Structured logging** — every new or changed code path MUST emit `structlog` events. No logs = code rejected.
+- **Structured logging** — every new or changed code path MUST emit `structlog` events. No logs = code rejected. Full rules in `.claude/rules/logging.md`: per-project `module` tag, full (untruncated) logs, manager attribution, 100% behavioural capture at INFO (every input/reply/button), no silent bot failure, dev=console / prod=JSON + log rotation.
+- **Monorepo boundaries** — direct imports between feature projects (`call_bot` ↔ `potential` ↔ `qa` ↔ `visa`) are FORBIDDEN. Code used by 2+ projects MUST move to `libs/`. A cross-project import is a rejected change — drift-lock test greps for it.
+- **DRY / no duplication** — duplicated logic is extracted into a shared function/module: within a project → a common file (`common/`); across projects → `libs/`. Rule of three (extract on the third copy). Copy-pasted logic is a rejected change.
+- **Architecture up front** — every new design MUST pick scalable architecture/patterns from the start (read `python-layered-architecture` + `python-design-patterns`) for the known growth path, so code is not rewritten later. No speculative abstraction (YAGNI). Project stack is LOCKED: modular monolith, layered modules (handlers→services→repositories via Dishka), in-process calls — NO microservices / message broker / CQRS without explicit sign-off. The pattern catalogue lives in the skill, not here.
 
 ## Git workflow
 - `master` — dev branch. All work happens here.
@@ -59,6 +62,7 @@ Before `git merge master → main`, run code-quality audits via the project's sl
 - Phase backlog: `.claude/rules/development-plan.md`
 - Per-phase design + plan: `docs/plans/`
 - Business specs: `docs/call/`, `docs/potential/`, `docs/visa/`, `docs/webapp/`
+- Logging rules: `.claude/rules/logging.md`
 - Project rules (auto-loaded every session): `.claude/rules/*.md`
 
 ## Markdown style
