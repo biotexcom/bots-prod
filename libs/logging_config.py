@@ -3,6 +3,7 @@
 import logging
 import logging.config
 import sys
+from typing import Literal
 
 import structlog
 
@@ -12,6 +13,28 @@ _DEFAULT_NOISY: tuple[str, ...] = ("httpx", "aiogram.event", "hpack")
 # network errors (Connection reset by peer). aiogram reconnects automatically,
 # so these are noise. CRITICAL suppresses both ERROR and WARNING from it.
 _SILENCED: tuple[str, ...] = ("aiogram.dispatcher",)
+
+
+type _ModuleTag = Literal["obzvon", "potential", "assistant"]
+
+
+def _module_for(name: str) -> _ModuleTag | None:
+    """Map a logger's dotted name to its business-facing surface, or ``None``.
+
+    ``call_bot`` / ``potential`` / ``qa`` match on the top-level package
+    prefix; ``claude`` matches as a *substring* so the shared
+    ``libs.*.claude_*`` services (process manager, streaming) also tag as
+    ``assistant``. A name matching nothing (plain ``libs.*``, third-party)
+    returns ``None`` → no ``module`` field. New top-level project = add a
+    branch here (see ``.claude/rules/logging.md`` §1).
+    """
+    if name.startswith("call_bot"):
+        return "obzvon"
+    if name.startswith("potential"):
+        return "potential"
+    if name.startswith("qa") or "claude" in name:
+        return "assistant"
+    return None
 
 
 def _add_module(
@@ -24,18 +47,15 @@ def _add_module(
     Reads the stdlib ``LogRecord`` name, which is present only after
     ``wrap_for_formatter`` bridges structlog → stdlib — i.e. only inside
     ``ProcessorFormatter.processors`` (the ``_record`` field is absent in
-    ``shared_processors``). Maps the top-level package to a business-facing
-    surface name. Loggers matching no surface (``libs.*``, third-party) get
-    no ``module`` field.
+    ``shared_processors``). A record-less event (the processor reused outside
+    ``ProcessorFormatter``) is returned untouched.
     """
     record = event_dict.get("_record")
-    name: str = record.name if record is not None else ""
-    if name.startswith("call_bot"):
-        event_dict["module"] = "obzvon"
-    elif name.startswith("potential"):
-        event_dict["module"] = "potential"
-    elif name.startswith("qa") or "claude" in name:
-        event_dict["module"] = "assistant"
+    if record is None:
+        return event_dict
+    module = _module_for(record.name)
+    if module is not None:
+        event_dict["module"] = module
     return event_dict
 
 

@@ -102,7 +102,9 @@ class TestSetupLogging:
         assert event_dict["module"] == "potential"
 
     def test_add_module_tags_qa_prefix_as_assistant(self) -> None:
-        record = logging.makeLogRecord({"name": "qa.features.qa_assistant.handlers.handler"})
+        record = logging.makeLogRecord(
+            {"name": "qa.features.qa_assistant.handlers.handler"}
+        )
         event_dict = _add_module(None, "", {"_record": record})
         assert event_dict["module"] == "assistant"
 
@@ -115,6 +117,27 @@ class TestSetupLogging:
         record = logging.makeLogRecord({"name": "libs.middleware.dispatcher"})
         event_dict = _add_module(None, "", {"_record": record})
         assert "module" not in event_dict
+
+    def test_add_module_missing_record_leaves_module_absent(self) -> None:
+        event_dict = _add_module(None, "", {"_record": None})
+        assert "module" not in event_dict
+
+    def test_json_output_includes_module(self) -> None:
+        setup_logging(json_logs=True)
+        root = logging.getLogger()
+        handler = next(h for h in root.handlers if isinstance(h, logging.StreamHandler))
+        formatter = handler.formatter
+        assert formatter is not None
+        record = logging.makeLogRecord(
+            {
+                "name": "call_bot.features.trainee",
+                "msg": "ping",
+                "levelno": logging.INFO,
+                "levelname": "INFO",
+            }
+        )
+        output = formatter.format(record)
+        assert '"module": "obzvon"' in output
 
     def test_add_module_is_first_formatter_processor(self) -> None:
         setup_logging(json_logs=False)
