@@ -14,6 +14,31 @@ _DEFAULT_NOISY: tuple[str, ...] = ("httpx", "aiogram.event", "hpack")
 _SILENCED: tuple[str, ...] = ("aiogram.dispatcher",)
 
 
+def _add_module(
+    logger: object,
+    method_name: str,
+    event_dict: structlog.types.EventDict,
+) -> structlog.types.EventDict:
+    """Tag each log line with the project it originated from (`module` field).
+
+    Reads the stdlib ``LogRecord`` name, which is present only after
+    ``wrap_for_formatter`` bridges structlog → stdlib — i.e. only inside
+    ``ProcessorFormatter.processors`` (the ``_record`` field is absent in
+    ``shared_processors``). Maps the top-level package to a business-facing
+    surface name. Loggers matching no surface (``libs.*``, third-party) get
+    no ``module`` field.
+    """
+    record = event_dict.get("_record")
+    name: str = record.name if record is not None else ""
+    if name.startswith("call_bot"):
+        event_dict["module"] = "obzvon"
+    elif name.startswith("potential"):
+        event_dict["module"] = "potential"
+    elif name.startswith("qa") or "claude" in name:
+        event_dict["module"] = "assistant"
+    return event_dict
+
+
 def setup_logging(
     *,
     json_logs: bool,

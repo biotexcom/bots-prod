@@ -5,7 +5,7 @@ import sys
 
 import structlog
 
-from libs.logging_config import setup_logging
+from libs.logging_config import _add_module, setup_logging
 
 
 class TestSetupLogging:
@@ -90,3 +90,28 @@ class TestSetupLogging:
     def test_root_level_is_info(self) -> None:
         setup_logging(json_logs=False)
         assert logging.getLogger().level == logging.INFO
+
+    def test_add_module_tags_call_bot_as_obzvon(self) -> None:
+        record = logging.makeLogRecord({"name": "call_bot.features.trainee"})
+        event_dict = _add_module(None, "", {"_record": record})
+        assert event_dict["module"] == "obzvon"
+
+    def test_add_module_tags_potential_as_potential(self) -> None:
+        record = logging.makeLogRecord({"name": "potential.services.card"})
+        event_dict = _add_module(None, "", {"_record": record})
+        assert event_dict["module"] == "potential"
+
+    def test_add_module_tags_qa_prefix_as_assistant(self) -> None:
+        record = logging.makeLogRecord({"name": "qa.features.qa_assistant.handlers.handler"})
+        event_dict = _add_module(None, "", {"_record": record})
+        assert event_dict["module"] == "assistant"
+
+    def test_add_module_tags_claude_substring_as_assistant(self) -> None:
+        record = logging.makeLogRecord({"name": "libs.services.claude_process_manager"})
+        event_dict = _add_module(None, "", {"_record": record})
+        assert event_dict["module"] == "assistant"
+
+    def test_add_module_leaves_plain_libs_untagged(self) -> None:
+        record = logging.makeLogRecord({"name": "libs.middleware.dispatcher"})
+        event_dict = _add_module(None, "", {"_record": record})
+        assert "module" not in event_dict
