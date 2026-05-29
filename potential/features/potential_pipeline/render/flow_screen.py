@@ -14,8 +14,8 @@ import structlog
 from aiogram import Bot
 from aiogram.types import InlineKeyboardMarkup, Message
 
-from call_bot.errors import ContactNotFoundError
 from libs.common.time import business_today
+from libs.errors import ContactNotFoundError
 from libs.flows.text_input_llm import FlowStepAction, FlowStepCb, SaveContext
 from libs.telegram.colored_button import styled_button
 from libs.telegram.edit_message import edit_message
@@ -160,7 +160,10 @@ async def show_stage2_calendar(
     text = f"{header_block}\n\n{FlowPrompts.date_picker()}"
     if send_new:
         return await bot.send_message(
-            tid, text, reply_markup=kb, parse_mode="HTML",
+            tid,
+            text,
+            reply_markup=kb,
+            parse_mode="HTML",
         )
     await edit_message(
         bot,

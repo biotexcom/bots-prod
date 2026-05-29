@@ -12,7 +12,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Final
 
 if TYPE_CHECKING:
-    from call_bot.models.contact import Contact
+    from libs.models.contact import Contact
 
 _AGE_MIN: Final[int] = 18
 _AGE_MAX: Final[int] = 38

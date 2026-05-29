@@ -11,7 +11,15 @@ from call_bot.errors import (
     UnitalkError,
     WrongPhoneError,
 )
-from libs.errors import BaseAppError, InfraError, UserError
+from libs.errors import (
+    AccessDeniedError,
+    BaseAppError,
+    InfraError,
+    UserError,
+)
+from libs.errors import (
+    ContactNotFoundError as LibsContactNotFoundError,
+)
 
 
 class TestBaseAppError:
@@ -105,3 +113,30 @@ class TestUnitalkErrorHierarchy:
         assert isinstance(err, UserError)
         assert err.phone == "+998901234567"
         assert "Wrong phone format" in err.message
+
+
+class TestContactNotFoundErrorInLibs:
+    def test_stores_contact_id(self) -> None:
+        err = LibsContactNotFoundError(contact_id=42)
+        assert err.contact_id == 42
+        assert "42" in str(err)
+
+    def test_is_base_app_error(self) -> None:
+        assert issubclass(LibsContactNotFoundError, BaseAppError)
+
+    def test_same_class_as_call_bot(self) -> None:
+        assert LibsContactNotFoundError is ContactNotFoundError
+
+
+class TestAccessDeniedErrorInLibs:
+    def test_stores_contact_id(self) -> None:
+        err = AccessDeniedError(contact_id=99)
+        assert err.contact_id == 99
+
+    def test_is_base_app_error(self) -> None:
+        assert issubclass(AccessDeniedError, BaseAppError)
+
+    def test_same_class_as_call_bot(self) -> None:
+        from call_bot.errors import AccessDeniedError as CbAccessDenied
+
+        assert AccessDeniedError is CbAccessDenied

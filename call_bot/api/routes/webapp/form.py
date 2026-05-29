@@ -22,10 +22,14 @@ from call_bot.errors import (
     PhoneValidationError,
 )
 from call_bot.features.trainee.render_card import render_card
+from call_bot.models.form_data import FormData
 from call_bot.services.contact_form_service import PhoneUpdate
 from call_bot.services.protocols import CardDataFetcher, FormReader, FormWriter
 from libs.config import Settings
 from libs.i18n import _lang_var
+from potential.repositories.redis_potential_session import RedisPotentialSession
+from potential.services.protocols import CardFetcher as PotCardFetcher
+from potential.services.webapp_card_rerender import try_rerender_potential_card
 
 logger = structlog.get_logger(__name__)
 
@@ -39,7 +43,7 @@ async def get_form(
     contact_id: int,
     user: TelegramUser = _get_user,
     form_reader: FromDishka[FormReader] = ...,  # type: ignore[assignment]
-):
+) -> FormData:
     """Return contact form data for editing."""
     try:
         return await form_reader.get_form(contact_id, telegram_id=user.id)
@@ -58,8 +62,10 @@ async def update_form(
     card_fetcher: FromDishka[CardDataFetcher] = ...,  # type: ignore[assignment]
     bot: FromDishka[Bot] = ...,  # type: ignore[assignment]
     settings: FromDishka[Settings] = ...,  # type: ignore[assignment]
+    pot_card_fetcher: FromDishka[PotCardFetcher] = ...,  # type: ignore[assignment]
+    pot_session: FromDishka[RedisPotentialSession] = ...,  # type: ignore[assignment]
 ) -> dict[str, bool]:
-    """Update contact form data and re-render card."""
+    """Update contact form data and re-render active cards (call + potential)."""
     phone_updates = [
         PhoneUpdate(
             phone=p.phone,
@@ -94,13 +100,21 @@ async def update_form(
 
     logger.info("form_saved", contact_id=contact_id, user_id=user.id)
 
-    # Re-render card with updated data (best-effort)
     await _try_rerender_card(
         user.id,
         contact_id,
         card_fetcher,
         bot,
         settings,
+    )
+
+    await try_rerender_potential_card(
+        user.id,
+        contact_id,
+        pot_card_fetcher,
+        pot_session,
+        bot,
+        settings.call.webapp_url,
     )
 
     return {"ok": True}

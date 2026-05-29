@@ -8,7 +8,7 @@ does NOT match. Use `safe_fetch_card` to get a graceful `None` instead.
 
 from __future__ import annotations
 
-from call_bot.errors import ContactNotFoundError
+from libs.errors import ContactNotFoundError
 from potential.models.card_data import PotentialCardData
 from potential.services.protocols import CardFetcher
 

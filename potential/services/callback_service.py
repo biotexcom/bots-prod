@@ -42,7 +42,7 @@ from potential.models.enums import EventType
 from potential.repositories.protocols import EventReader
 
 if TYPE_CHECKING:
-    from call_bot.repositories.protocols import ContactReturnToQueueWriter
+    from libs.repositories.protocols import ContactReturnToQueueWriter
     from potential.models.candidate_event import CandidateEvent
 
 logger = structlog.get_logger(__name__)

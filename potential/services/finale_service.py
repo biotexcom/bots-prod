@@ -45,7 +45,7 @@ from potential.services.track_state.finale_preconditions import (
 )
 
 if TYPE_CHECKING:
-    from call_bot.repositories.protocols import ContactInProgramWriter
+    from libs.repositories.protocols import ContactInProgramWriter
     from potential.repositories.candidate_events_repo import (
         CandidateEventsRepository,
     )

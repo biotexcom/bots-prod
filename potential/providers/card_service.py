@@ -2,7 +2,7 @@
 
 from dishka import AnyOf, Provider, Scope, provide
 
-from call_bot.repositories.protocols import ContactByIdReader, ContactPhoneReader
+from libs.repositories.protocols import ContactByIdReader, ContactPhoneReader
 from potential.repositories.protocols import EventReader
 from potential.services.card_service import TraineeCardService
 from potential.services.protocols import CardFetcher

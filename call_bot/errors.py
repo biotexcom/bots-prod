@@ -1,6 +1,12 @@
 """Exception hierarchy for call-bot project."""
 
-from libs.errors import BaseAppError, InfraError, UserError
+from libs.errors import (
+    AccessDeniedError,
+    BaseAppError,
+    ContactNotFoundError,
+    InfraError,
+    UserError,
+)
 
 # Backward-compat alias — existing code uses CallBotError as base
 CallBotError = BaseAppError
@@ -20,14 +26,6 @@ __all__ = [
     "UserError",
     "WrongPhoneError",
 ]
-
-
-class ContactNotFoundError(CallBotError):
-    """Contact not found in database."""
-
-    def __init__(self, *, contact_id: int) -> None:
-        self.contact_id = contact_id
-        super().__init__(f"Contact not found: {contact_id}")
 
 
 class BatchExhaustedError(UserError):
@@ -63,14 +61,6 @@ class WrongPhoneError(UserError):
     def __init__(self, *, phone: str) -> None:
         self.phone = phone
         super().__init__("Wrong phone format")
-
-
-class AccessDeniedError(CallBotError):
-    """Trainee tried to access a contact not assigned to them."""
-
-    def __init__(self, *, contact_id: int) -> None:
-        super().__init__(f"Access denied to contact {contact_id}")
-        self.contact_id = contact_id
 
 
 class PhoneValidationError(CallBotError):

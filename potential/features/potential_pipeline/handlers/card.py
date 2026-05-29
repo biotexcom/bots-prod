@@ -9,9 +9,9 @@ from aiogram.types import CallbackQuery
 from aiogram.utils.callback_answer import CallbackAnswer
 from dishka.integrations.aiogram import FromDishka, inject
 
-from call_bot.repositories.manager_repo import ManagerRepository
 from call_bot.services.main_message_service import MainMessageService
 from libs.config import Settings
+from libs.repositories.protocols import ManagerRoleReader
 from potential.features.potential_pipeline.callbacks import (
     CardAction,
     PeriodMenuAction,
@@ -428,7 +428,7 @@ def create_card_router() -> Router:
         callback: CallbackQuery,
         session: FromDishka[RedisPotentialSession],
         card_fetcher: FromDishka[CardFetcher],
-        manager_repo: FromDishka[ManagerRepository],
+        manager_repo: FromDishka[ManagerRoleReader],
     ) -> None:
         from potential.features.potential_pipeline.handlers.transfer_flow import (
             show_transfer_screen,

@@ -12,7 +12,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 
-from call_bot.models.contact import Contact
+from libs.models.contact import Contact
 from potential.models.candidate_event import CandidateEvent
 from potential.models.enums import EventType
 

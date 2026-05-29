@@ -235,7 +235,7 @@ Contact can have multiple phone numbers. Displayed below the main fields.
 6. **Success** — green ✓ overlay + "Сохранено" / "Saqlandi" for 0.5s → Mini App closes (`Telegram.WebApp.close()`)
 
 ## Bot integration
-- After save: bot receives `web_app_data` message → re-renders card with updated data
+- After save: `PUT /api/webapp/form/{contact_id}` re-renders both the call_bot card AND the potential card (if the trainee has the potential card open for that contact). See `docs/potential/main-card.md` §28 for the potential card re-render spec.
 - If CALL_END arrives during editing → bot stores result, shows disposition buttons after Mini App closes
 
 ## Edit button availability

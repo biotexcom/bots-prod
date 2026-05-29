@@ -41,7 +41,7 @@ from potential.errors import ArchiveWriteError
 from potential.models.enums import EventType
 
 if TYPE_CHECKING:
-    from call_bot.repositories.protocols import ContactArchiveWriter
+    from libs.repositories.protocols import ContactArchiveWriter
     from potential.repositories.candidate_events_repo import (
         CandidateEventsRepository,
     )

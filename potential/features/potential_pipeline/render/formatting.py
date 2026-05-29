@@ -6,10 +6,10 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import date
 
-from call_bot.models.contact import Contact
-from call_bot.models.contact_phone import ContactPhone
 from libs.common.time import business_today
 from libs.i18n import _blood_type_display, _city_display, _t
+from libs.models.contact import Contact
+from libs.models.contact_phone import ContactPhone
 from potential.features.potential_pipeline.render.idle_line import build_idle_line
 from potential.features.potential_pipeline.render.track_a_list_line import (
     _COKE_TOTAL,

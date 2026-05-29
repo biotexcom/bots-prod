@@ -6,8 +6,8 @@ import asyncio
 
 import structlog
 
-from call_bot.repositories.protocols import ContactByIdReader, ContactPhoneReader
 from libs.common.time import business_today
+from libs.repositories.protocols import ContactByIdReader, ContactPhoneReader
 from potential.models.card_data import PotentialCardData
 from potential.repositories.protocols import EventReader
 from potential.services.track_state import (
@@ -77,7 +77,9 @@ class TraineeCardService:
         treatment = compute_treatment(events, now=now)
         doctor_1st = compute_doctor_1st(events, now=now)
         doctor_2nd = compute_doctor_2nd(
-            events, now=now, program_type=contact.program_type,
+            events,
+            now=now,
+            program_type=contact.program_type,
         )
         track_c = compute_track_c(events, now=now)
         track_d = compute_track_d(events)

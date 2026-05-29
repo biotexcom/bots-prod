@@ -5,8 +5,8 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Final
 
-from call_bot.models.contact import Contact
-from call_bot.models.contact_phone import ContactPhone
+from libs.models.contact import Contact
+from libs.models.contact_phone import ContactPhone
 from potential.models.analyses_state import AnalysesState
 from potential.models.candidate_event import CandidateEvent
 from potential.models.doctor_1st_state import Doctor1stState

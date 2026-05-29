@@ -12,10 +12,10 @@ from aiogram.types import (
 from aiogram.utils.callback_answer import CallbackAnswer
 from dishka.integrations.aiogram import FromDishka, inject
 
-from call_bot.repositories.manager_repo import ManagerRepository
 from call_bot.services.main_message_service import MainMessageService
 from libs.config import Settings
 from libs.models.enums import ManagerRole
+from libs.repositories.protocols import ManagerRoleReader
 from libs.telegram.colored_button import styled_button
 from libs.telegram.edit_message import edit_message
 from potential.features.potential_pipeline.callbacks import TransferCb
@@ -42,7 +42,7 @@ logger = structlog.get_logger(__name__)
 async def show_transfer_screen(
     callback: CallbackQuery,
     card: PotentialCardData,
-    manager_repo: ManagerRepository,
+    manager_repo: ManagerRoleReader,
     tid: int,
 ) -> None:
     assert callback.bot is not None

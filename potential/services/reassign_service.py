@@ -7,7 +7,7 @@ import json
 import asyncpg
 import structlog
 
-from call_bot.repositories.manager_repo import ManagerRepository
+from libs.repositories.protocols import ManagerAuthChecker
 
 logger = structlog.get_logger(__name__)
 
@@ -18,7 +18,7 @@ class ReassignService:
     def __init__(
         self,
         pool: asyncpg.Pool,
-        manager_repo: ManagerRepository,
+        manager_repo: ManagerAuthChecker,
     ) -> None:
         self._pool = pool
         self._manager_repo = manager_repo

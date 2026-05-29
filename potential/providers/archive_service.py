@@ -14,7 +14,7 @@ from __future__ import annotations
 import asyncpg
 from dishka import AnyOf, Provider, Scope, provide
 
-from call_bot.repositories.protocols import ContactArchiveWriter
+from libs.repositories.protocols import ContactArchiveWriter
 from potential.repositories.candidate_events_repo import CandidateEventsRepository
 from potential.services.archive_service import ArchiveService
 from potential.services.protocols import ContactArchiver

@@ -5,7 +5,7 @@ from __future__ import annotations
 import asyncpg
 from dishka import AnyOf, Provider, Scope, provide
 
-from call_bot.repositories.protocols import ContactInProgramWriter
+from libs.repositories.protocols import ContactInProgramWriter
 from potential.repositories.candidate_events_repo import CandidateEventsRepository
 from potential.services.dif_service import DifService
 from potential.services.protocols import (

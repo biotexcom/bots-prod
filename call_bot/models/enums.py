@@ -2,6 +2,8 @@
 
 from enum import IntEnum, StrEnum
 
+from libs.models.enums import BloodType, City, ContactStatus, Disposition
+
 __all__ = [
     "ANSWER_DISPOSITIONS",
     "HOT_DISPOSITIONS",
@@ -20,39 +22,6 @@ __all__ = [
     "SipCause",
     "TrashReason",
 ]
-
-
-class BloodType(StrEnum):
-    """Blood type values stored in contacts."""
-
-    I_POS = "I+"
-    I_NEG = "I-"
-    II_POS = "II+"
-    II_NEG = "II-"
-    III_POS = "III+"
-    III_NEG = "III-"
-    IV_POS = "IV+"
-    IV_NEG = "IV-"
-    UNKNOWN = "Не знаю"
-
-
-class City(StrEnum):
-    """Uzbekistan regions stored in contacts. DB stores Russian values."""
-
-    TASHKENT = "Ташкент"
-    ANDIJAN = "Андижанская"
-    BUKHARA = "Бухарская"
-    JIZZAKH = "Джизакская"
-    KASHKADARYA = "Кашкадарьинская"
-    NAVOI = "Навоийская"
-    NAMANGAN = "Наманганская"
-    SAMARKAND = "Самаркандская"
-    SURKHANDARYA = "Сурхандарьинская"
-    SYRDARYA = "Сырдарьинская"
-    TASHKENT_REGION = "Ташкентская"
-    FERGANA = "Ферганская"
-    KHOREZM = "Хорезмская"
-    KARAKALPAKSTAN = "Каракалпакстан"
 
 
 class SipCause(IntEnum):
@@ -101,41 +70,6 @@ SYSTEM_ERRORS: frozenset[CallResult] = frozenset(
         CallResult.BUSYOUT,
     }
 )
-
-
-class ContactStatus(StrEnum):
-    """Contact distribution status."""
-
-    NEW = "new"
-    ASSIGNED = "assigned"
-    CALLED = "called"
-    WARM = "warm"
-    HOT = "hot"
-    ARCHIVED = "archived"
-    BLOCKED = "blocked"
-    IN_PROGRAM = "in_program"
-
-
-class Disposition(StrEnum):
-    """Disposition after a call — trainee's assessment of the contact."""
-
-    # After ANSWER
-    WANTS_PROGRAM = "wants_program"
-    THINKING = "thinking"
-    REJECTED = "rejected"
-    WRONG_GENDER = "wrong_gender"
-    NOT_TALKED = "not_talked"
-    NO_AUDIO = "no_audio"
-    # After not-ANSWER
-    NO_ANSWER = "no_answer"
-    BUSY = "busy"
-    PHONE_OFF = "phone_off"
-    UNAVAILABLE = "unavailable"
-    BLOCKED = "blocked"
-    NOT_EXISTS = "not_exists"
-    WRONG_NUMBER = "wrong_number"
-    # Non-call disposition (added via Mini App)
-    MANUALLY_ADDED = "manually_added"
 
 
 class TrashReason(StrEnum):

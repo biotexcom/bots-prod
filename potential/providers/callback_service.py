@@ -5,7 +5,7 @@ from __future__ import annotations
 import asyncpg
 from dishka import AnyOf, Provider, Scope, provide
 
-from call_bot.repositories.protocols import ContactReturnToQueueWriter
+from libs.repositories.protocols import ContactReturnToQueueWriter
 from potential.repositories.protocols import EventReader
 from potential.services.callback_service import ReturnToQueueService
 from potential.services.protocols import QueueReturner

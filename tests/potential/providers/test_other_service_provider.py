@@ -11,16 +11,17 @@ from aiogram import Bot
 from dishka import AsyncContainer, Provider, Scope, make_async_container, provide
 from redis.asyncio import Redis
 
-from call_bot.repositories.manager_repo import ManagerRepository
-from call_bot.repositories.protocols import (
+from libs.config import Settings
+from libs.repositories.protocols import (
     ContactArchiveWriter,
     ContactByIdReader,
     ContactInProgramWriter,
     ContactPhoneReader,
     ContactReturnToQueueWriter,
+    ManagerAuthChecker,
+    ManagerListReader,
+    ManagerRoleReader,
 )
-from libs.config import Settings
-from libs.repositories.protocols import ManagerListReader
 from potential.providers import get_all_providers
 from potential.services.other_service import OtherService
 from potential.services.protocols import (
@@ -73,8 +74,12 @@ class _StubInfra(Provider):
         return AsyncMock(spec=ManagerListReader)
 
     @provide(scope=Scope.REQUEST)
-    def manager_repo(self) -> ManagerRepository:
-        return AsyncMock(spec=ManagerRepository)
+    def manager_auth_checker(self) -> ManagerAuthChecker:
+        return AsyncMock(spec=ManagerAuthChecker)
+
+    @provide(scope=Scope.REQUEST)
+    def manager_role_reader(self) -> ManagerRoleReader:
+        return AsyncMock(spec=ManagerRoleReader)
 
     @provide(scope=Scope.APP)
     def settings(self) -> Settings:

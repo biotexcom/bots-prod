@@ -12,7 +12,7 @@ from potential.errors import DifWriteError
 from potential.models.enums import EventType, ReasonCode
 
 if TYPE_CHECKING:
-    from call_bot.repositories.protocols import ContactInProgramWriter
+    from libs.repositories.protocols import ContactInProgramWriter
     from potential.repositories.candidate_events_repo import (
         CandidateEventsRepository,
     )

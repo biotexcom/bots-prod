@@ -22,9 +22,12 @@ from call_bot.errors import (
 )
 from call_bot.services.protocols import CardDataFetcher, FormReader, FormWriter
 from libs.config import Settings
+from potential.repositories.redis_potential_session import RedisPotentialSession
+from potential.services.protocols import CardFetcher as PotCardFetcher
 
 BOT_TOKEN = "123456:ABC-DEF1234ghIkl-zyx57W2v1u123ew11"
 _RERENDER = "call_bot.api.routes.webapp.form._try_rerender_card"
+_POT_RERENDER = "call_bot.api.routes.webapp.form.try_rerender_potential_card"
 
 
 def _make_init_data(user_id: int = 111222) -> str:
@@ -62,19 +65,27 @@ class _MockFormProvider(Provider):
 
     @provide
     def form_reader(self) -> FormReader:
-        return self._reader  # type: ignore[return-value]
+        return self._reader
 
     @provide
     def form_writer(self) -> FormWriter:
-        return self._writer  # type: ignore[return-value]
+        return self._writer
 
     @provide(scope=Scope.APP)
     def bot(self) -> Bot:
-        return MagicMock(spec=Bot)  # type: ignore[return-value]
+        return MagicMock(spec=Bot)
 
     @provide
     def card_fetcher(self) -> CardDataFetcher:
-        return AsyncMock(spec=CardDataFetcher)  # type: ignore[return-value]
+        return AsyncMock(spec=CardDataFetcher)
+
+    @provide
+    def pot_card_fetcher(self) -> PotCardFetcher:
+        return AsyncMock(spec=PotCardFetcher)
+
+    @provide(scope=Scope.APP)
+    def pot_session(self) -> RedisPotentialSession:
+        return AsyncMock(spec=RedisPotentialSession)
 
 
 def _make_app(
@@ -170,6 +181,7 @@ class TestUpdateForm:
         with (
             TestClient(app, raise_server_exceptions=False) as client,
             patch(_RERENDER, new_callable=AsyncMock),
+            patch(_POT_RERENDER, new_callable=AsyncMock),
         ):
             resp = client.put(
                 "/api/webapp/form/42",
@@ -189,6 +201,7 @@ class TestUpdateForm:
         with (
             TestClient(app, raise_server_exceptions=False) as client,
             patch(_RERENDER, new_callable=AsyncMock),
+            patch(_POT_RERENDER, new_callable=AsyncMock),
         ):
             resp = client.put(
                 "/api/webapp/form/42",
@@ -210,6 +223,7 @@ class TestUpdateForm:
         with (
             TestClient(app, raise_server_exceptions=False) as client,
             patch(_RERENDER, new_callable=AsyncMock),
+            patch(_POT_RERENDER, new_callable=AsyncMock),
         ):
             resp = client.put(
                 "/api/webapp/form/42",
@@ -224,6 +238,7 @@ class TestUpdateForm:
         with (
             TestClient(app, raise_server_exceptions=False) as client,
             patch(_RERENDER, new_callable=AsyncMock),
+            patch(_POT_RERENDER, new_callable=AsyncMock),
         ):
             resp = client.put("/api/webapp/form/42", json=body)
         assert resp.status_code == 401
@@ -236,6 +251,7 @@ class TestUpdateForm:
         with (
             TestClient(app, raise_server_exceptions=False) as client,
             patch(_RERENDER, new_callable=AsyncMock) as mock_rerender,
+            patch(_POT_RERENDER, new_callable=AsyncMock),
         ):
             resp = client.put(
                 "/api/webapp/form/42",
@@ -253,6 +269,7 @@ class TestUpdateForm:
         with (
             TestClient(app, raise_server_exceptions=False) as client,
             patch(_RERENDER, new_callable=AsyncMock) as mock_rerender,
+            patch(_POT_RERENDER, new_callable=AsyncMock),
         ):
             resp = client.put(
                 "/api/webapp/form/42",
@@ -276,6 +293,7 @@ class TestFormUpdateRerender:
         with (
             TestClient(app, raise_server_exceptions=False) as client,
             patch(_RERENDER, new_callable=AsyncMock) as mock_rerender,
+            patch(_POT_RERENDER, new_callable=AsyncMock),
         ):
             resp = client.put(
                 "/api/webapp/form/42",
@@ -284,16 +302,11 @@ class TestFormUpdateRerender:
             )
         assert resp.status_code == 200
         mock_rerender.assert_awaited_once()
-        # Check telegram_id and contact_id positional args
         args = mock_rerender.call_args
         assert args[0][0] == 111222  # telegram_id from _auth_header
         assert args[0][1] == 42  # contact_id from URL
 
     def test_rerender_error_does_not_affect_response(self) -> None:
-        """If _try_rerender_card is patched to raise, we verify the real function
-        swallows all errors — tested via the except* blocks directly."""
-        # The real _try_rerender_card catches all exceptions via except*.
-        # This test just confirms the endpoint itself completes regardless.
         writer = AsyncMock()
         app = _make_app(writer=writer)
         body = {
@@ -304,6 +317,7 @@ class TestFormUpdateRerender:
         with (
             TestClient(app, raise_server_exceptions=False) as client,
             patch(_RERENDER, new_callable=AsyncMock),
+            patch(_POT_RERENDER, new_callable=AsyncMock),
         ):
             resp = client.put(
                 "/api/webapp/form/42",
@@ -314,7 +328,6 @@ class TestFormUpdateRerender:
         assert resp.json() == {"ok": True}
 
     def test_no_rerender_on_save_failure(self) -> None:
-        """If save fails (404), no re-render attempt."""
         writer = AsyncMock()
         writer.update_form.side_effect = ContactNotFoundError(contact_id=42)
         app = _make_app(writer=writer)
@@ -322,6 +335,7 @@ class TestFormUpdateRerender:
         with (
             TestClient(app, raise_server_exceptions=False) as client,
             patch(_RERENDER, new_callable=AsyncMock) as mock_rerender,
+            patch(_POT_RERENDER, new_callable=AsyncMock),
         ):
             resp = client.put(
                 "/api/webapp/form/42",
@@ -330,3 +344,47 @@ class TestFormUpdateRerender:
             )
         assert resp.status_code == 404
         mock_rerender.assert_not_awaited()
+
+
+class TestFormUpdatePotentialRerender:
+    def test_calls_potential_rerender_after_save(self) -> None:
+        writer = AsyncMock()
+        app = _make_app(writer=writer)
+        body = {
+            "name": "Новое Имя",
+            "age": 30,
+            "phones": [{"phone": "+998901234567", "is_primary": True}],
+        }
+        with (
+            TestClient(app, raise_server_exceptions=False) as client,
+            patch(_RERENDER, new_callable=AsyncMock),
+            patch(_POT_RERENDER, new_callable=AsyncMock) as mock_pot_rerender,
+        ):
+            resp = client.put(
+                "/api/webapp/form/42",
+                json=body,
+                headers=_auth_header(),
+            )
+        assert resp.status_code == 200
+        mock_pot_rerender.assert_awaited_once()
+        args = mock_pot_rerender.call_args
+        assert args[0][0] == 111222  # telegram_id
+        assert args[0][1] == 42  # contact_id
+
+    def test_no_potential_rerender_on_save_failure(self) -> None:
+        writer = AsyncMock()
+        writer.update_form.side_effect = ContactNotFoundError(contact_id=42)
+        app = _make_app(writer=writer)
+        body = {"phones": [{"phone": "+998901234567", "is_primary": True}]}
+        with (
+            TestClient(app, raise_server_exceptions=False) as client,
+            patch(_RERENDER, new_callable=AsyncMock),
+            patch(_POT_RERENDER, new_callable=AsyncMock) as mock_pot_rerender,
+        ):
+            resp = client.put(
+                "/api/webapp/form/42",
+                json=body,
+                headers=_auth_header(),
+            )
+        assert resp.status_code == 404
+        mock_pot_rerender.assert_not_awaited()

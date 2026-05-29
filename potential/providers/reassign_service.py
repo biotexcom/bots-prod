@@ -5,7 +5,7 @@ from __future__ import annotations
 import asyncpg
 from dishka import AnyOf, Provider, Scope, provide
 
-from call_bot.repositories.manager_repo import ManagerRepository
+from libs.repositories.protocols import ManagerAuthChecker
 from potential.services.protocols import ContactReassigner
 from potential.services.reassign_service import ReassignService
 
@@ -17,6 +17,6 @@ class ReassignServiceProvider(Provider):
     def reassign_service(
         self,
         pool: asyncpg.Pool,
-        manager_repo: ManagerRepository,
+        manager_repo: ManagerAuthChecker,
     ) -> AnyOf[ReassignService, ContactReassigner]:
         return ReassignService(pool, manager_repo)

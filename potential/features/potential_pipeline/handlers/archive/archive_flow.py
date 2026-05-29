@@ -45,9 +45,9 @@ from aiogram.utils.callback_answer import CallbackAnswer
 from dishka import FromDishka
 from dishka.integrations.aiogram import inject
 
-from call_bot.errors import ContactNotFoundError
 from call_bot.services.main_message_service import MainMessageService
 from libs.config import Settings
+from libs.errors import ContactNotFoundError
 from libs.flows.text_input_cli import (
     delete_cli_messages,
     handle_confirm_callback,

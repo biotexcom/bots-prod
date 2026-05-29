@@ -14,10 +14,10 @@ from aiogram.types import CallbackQuery
 from aiogram.utils.callback_answer import CallbackAnswer
 from dishka.integrations.aiogram import FromDishka, inject
 
-from call_bot.errors import ContactNotFoundError
 from call_bot.repositories.redis_session import RedisTraineeSession
 from call_bot.services.main_message_service import MainMessageService
 from libs.config import Settings
+from libs.errors import ContactNotFoundError
 from potential.features.potential_pipeline.callbacks import (
     PotListOpen,
     PotListPage,
