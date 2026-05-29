@@ -97,13 +97,18 @@ def _mk_card(contact_id: int = 42) -> PotentialCardData:
 
 
 @pytest.fixture
-async def session() -> RedisPotentialSession:
-    return RedisPotentialSession(FakeRedis(decode_responses=True))
+def redis() -> FakeRedis:
+    return FakeRedis(decode_responses=True)
 
 
 @pytest.fixture
-async def trainee_session() -> RedisTraineeSession:
-    return RedisTraineeSession(FakeRedis(decode_responses=True))
+def session(redis: FakeRedis) -> RedisPotentialSession:
+    return RedisPotentialSession(redis)
+
+
+@pytest.fixture
+def trainee_session(redis: FakeRedis) -> RedisTraineeSession:
+    return RedisTraineeSession(redis)
 
 
 @pytest.fixture
@@ -156,7 +161,6 @@ async def test_pot_list_page_dead_end_sentinel_pops_alert(
         PotListPage(page=0),
         ca,
         session=session,
-        trainee_session=trainee_session,
         list_fetcher=list_fetcher,
     )
 
@@ -182,7 +186,6 @@ async def test_pot_list_page_happy_path_fires_render(
         PotListPage(page=1),
         AsyncMock(),
         session=session,
-        trainee_session=trainee_session,
         list_fetcher=list_fetcher,
     )
     await drain_pending_list_renders()
@@ -191,7 +194,6 @@ async def test_pot_list_page_happy_path_fires_render(
 
 async def test_pot_list_page_no_msg_id_returns_early(
     session: RedisPotentialSession,
-    trainee_session: RedisTraineeSession,
     fake_bot: AsyncMock,
 ) -> None:
     # No save_main_msg_id call -> None.
@@ -205,7 +207,6 @@ async def test_pot_list_page_no_msg_id_returns_early(
         PotListPage(page=1),
         AsyncMock(),
         session=session,
-        trainee_session=trainee_session,
         list_fetcher=list_fetcher,
     )
     list_fetcher.fetch_page.assert_not_awaited()
@@ -348,7 +349,6 @@ async def test_each_dead_end_sentinel_pops_distinct_text(
         PotListPage(page=sentinel),
         ca,
         session=session,
-        trainee_session=trainee_session,
         list_fetcher=list_fetcher,
     )
 
@@ -362,7 +362,6 @@ async def test_each_dead_end_sentinel_pops_distinct_text(
 
 async def test_pot_refresh_no_msg_id_pops_session_expired(
     session: RedisPotentialSession,
-    trainee_session: RedisTraineeSession,
     fake_bot: AsyncMock,
 ) -> None:
     """Silent-failure fix: missing main_msg_id surfaces popup, not silent."""
@@ -375,7 +374,6 @@ async def test_pot_refresh_no_msg_id_pops_session_expired(
         ca,
         AsyncMock(),
         session=session,
-        trainee_session=trainee_session,
         list_fetcher=list_fetcher,
     )
 
@@ -400,7 +398,6 @@ async def test_pot_refresh_persists_clamped_page_from_service(
         AsyncMock(),
         AsyncMock(),
         session=session,
-        trainee_session=trainee_session,
         list_fetcher=list_fetcher,
     )
     await drain_pending_list_renders()
@@ -430,7 +427,6 @@ async def test_pot_refresh_legacy_filter_canonicalised(
         AsyncMock(),
         AsyncMock(),
         session=session,
-        trainee_session=trainee_session,
         list_fetcher=list_fetcher,
     )
     await drain_pending_list_renders()

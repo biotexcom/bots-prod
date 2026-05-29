@@ -72,7 +72,6 @@ async def handle_pot_list_page(
     callback_answer: CallbackAnswer,
     *,
     session: RedisPotentialSession,
-    trainee_session: RedisTraineeSession,
     list_fetcher: ListPageFetcher,
 ) -> None:
     """Page navigation + dead-end sentinel popups (PM-S11-3 / spec §2.2).
@@ -92,13 +91,12 @@ async def handle_pot_list_page(
         callback_answer.text = _DEAD_END_POPUP[callback_data.page]()
         return
 
-    msg_id = await trainee_session.get_main_msg_id(telegram_id)
+    msg_id, ui_state = await session.get_handler_state(telegram_id)
     if msg_id is None:
         logger.warning("pot_list_page_no_msg_id", telegram_id=telegram_id)
         callback_answer.text = MainCardTemplates.popup_session_expired()
         return
 
-    ui_state = await session.get_ui_state(telegram_id)
     active, canonical_filter_key = _resolve_active_filter(ui_state["filter"])
     page_data = await list_fetcher.fetch_page(
         telegram_id,
@@ -127,7 +125,6 @@ async def handle_pot_refresh(
     state: FSMContext,
     *,
     session: RedisPotentialSession,
-    trainee_session: RedisTraineeSession,
     list_fetcher: ListPageFetcher,
 ) -> None:
     """Phase S18b §4.5: reset filter + search, page → 1, popup with time."""
@@ -135,13 +132,12 @@ async def handle_pot_refresh(
     assert callback.bot is not None
     telegram_id = callback.from_user.id
 
-    msg_id = await trainee_session.get_main_msg_id(telegram_id)
+    msg_id, ui = await session.get_handler_state(telegram_id)
     if msg_id is None:
         logger.warning("pot_refresh_no_msg_id", telegram_id=telegram_id)
         callback_answer.text = MainCardTemplates.popup_session_expired()
         return
 
-    ui = await session.get_ui_state(telegram_id)
     await session.save_ui_state(
         telegram_id,
         page=1,
@@ -261,7 +257,6 @@ def create_list_router() -> Router:
         callback_data: PotListPage,
         callback_answer: CallbackAnswer,
         session: FromDishka[RedisPotentialSession],
-        trainee_session: FromDishka[RedisTraineeSession],
         list_fetcher: FromDishka[ListPageFetcher],
     ) -> None:
         await handle_pot_list_page(
@@ -269,7 +264,6 @@ def create_list_router() -> Router:
             callback_data,
             callback_answer,
             session=session,
-            trainee_session=trainee_session,
             list_fetcher=list_fetcher,
         )
 
@@ -281,7 +275,6 @@ def create_list_router() -> Router:
         callback_answer: CallbackAnswer,
         state: FSMContext,
         session: FromDishka[RedisPotentialSession],
-        trainee_session: FromDishka[RedisTraineeSession],
         list_fetcher: FromDishka[ListPageFetcher],
     ) -> None:
         await handle_pot_refresh(
@@ -289,7 +282,6 @@ def create_list_router() -> Router:
             callback_answer,
             state,
             session=session,
-            trainee_session=trainee_session,
             list_fetcher=list_fetcher,
         )
 
