@@ -40,7 +40,7 @@ Under a **per-manager Redis lock** (or one atomic Lua script) covering the whole
 7. Trigger render (below).
 
 ## Build-time priority — LIMITED to first 2 call attempts
-Priority over regular `new` applies ONLY while the ad lead is still in обзвон and has been called fewer than 2 times. Condition: `source='telegram_ad' AND noanswer_streak < 2` (and it's a callable обзвон contact — once she becomes hot/warm/thinking she leaves to the pipeline, so the condition is naturally moot). `noanswer_streak` is a permanent column on `contacts` (Postgres), incremented on not-reached.
+Priority over regular `new` applies ONLY while the ad lead is still in обзвон and has been called fewer than 2 times. Condition: `source='telegram_ad' AND noanswer_streak < 2` (and she's still an active обзвон contact — once she becomes hot/warm/thinking she leaves to the pipeline, so the condition is naturally moot). `noanswer_streak` is a permanent column on `contacts` (Postgres), incremented on not-reached.
 - attempt 1 (fresh, streak 0) → priority; attempt 2 (recall after 3-day recycle, streak 1) → priority; attempt 3+ (streak ≥ 2) → NORMAL queue, no priority.
 - Rationale: without this cap, ad leads would jump the queue forever and regular `new` contacts would never be reached.
 - Implementation (keeps keyset-paginated `assign_batch` intact): TWO-step in the batch service — (1) a small query first picks eligible priority ad leads (`source='telegram_ad' AND noanswer_streak<2`, same call-eligibility as assign_batch, assigned to NULL or this manager), prepended to the top; (2) normal `assign_batch` fills the rest to 10. Do NOT bolt priority onto assign_batch's ORDER BY (would break its id-keyset cursor). Cap 10 (ad first); overflow ad leads stay assigned, surface as slots free.

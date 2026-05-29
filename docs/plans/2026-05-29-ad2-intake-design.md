@@ -16,7 +16,7 @@ ad_telegram/
 │   ├── __init__.py        # setup(content_mw) -> Router: NotManager filter + register steps + content rules
 │   ├── states.py          # AdIntakeSG: waiting_name → waiting_age → waiting_phone → waiting_confirm
 │   ├── callbacks.py        # CallbackData: start / submit / edit(name|age|phone) / back / cancel
-│   ├── handlers.py        # entry, button steps (callable/confirm/edit/cancel), submit; text steps via AD1
+│   ├── handlers.py        # entry, button steps (confirm/edit/cancel), submit; text steps via AD1
 │   ├── filters.py          # NotManagerFilter (libs ManagerAuthChecker + TTLCache)
 │   └── templates.py        # all texts _t(ru,uz) + UZ-branch test
 ├── services/
@@ -137,11 +137,11 @@ Trashed contact → phone is in `contact_phones_trash` (gone from `contact_phone
 
 ## Tests
 - Unit: round-robin (incl. empty pool), name/age/phone validators, dedup branch selection, one-submission-per-user.
-- Integration: `ad_intake_repo` vs real Postgres (`xdist_group("call_bot_db")`); FSM steps via `MockTelegramBot` (share-contact + manual, edit-field, cancel, out-of-range age, repeat-submission, content-type blocks).
-- E2E (`e2e_bot`): full happy path → contact exists with `source`, phone flags, assigned to a round-robin ad-receiver; out-of-range → no contact + log; repeat submission blocked.
+- Integration: `ad_intake_repo` vs real Postgres (`xdist_group("call_bot_db")`); FSM steps via `MockTelegramBot` (manual phone entry incl. non-UZ rejection, edit-field, cancel, out-of-range age, repeat-submission, content-type blocks).
+- E2E (`e2e_bot`): full happy path → contact exists with `source='telegram_ad'`, ONE phone `is_primary=true`, assigned to a round-robin ad-receiver; out-of-range age → no contact + log; non-UZ phone → error, no contact; repeat submission blocked.
 
 ## Spec-sync (final task)
-`docs/ad_telegram/ad-intake.md` — STRICT-RULE business spec (non-technical, manager/owner-readable, RU/UZ, screen mock-ups), structured like `docs/call/add-contact.md`: greeting+criteria, each step + error tables, callable branch, summary+edit, submit+final, cancel, dedup-replies, two-message behaviour.
+`docs/ad_telegram/ad-intake.md` — STRICT-RULE business spec (non-technical, manager/owner-readable, RU/UZ, screen mock-ups), structured like `docs/call/add-contact.md`: greeting+criteria, each step (name/age/phone) + error tables, summary+edit, submit+final, cancel, dedup-replies (3 cases), two-message behaviour.
 
 ## Dependencies
 Needs AD1. Enables AD3 (instant injection + badge).
