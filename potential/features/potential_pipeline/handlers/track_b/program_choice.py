@@ -94,7 +94,6 @@ async def enter_program_choice(
     *,
     card_fetcher: CardFetcher,
     program_type: str | None = None,
-    contact_age: int | None = None,
     edit_message: Callable[..., Awaitable[None]] = _edit_message_default,
     settings: FromDishka[Settings],
 ) -> None:
@@ -107,7 +106,8 @@ async def enter_program_choice(
     )
     header = build_flow_screen_text(card=card)
     text = f"{header}\n\n{ProgramChoiceTemplates.screen_title()}"
-    donor_blocked = contact_age is not None and contact_age > DONOR_AGE_MAX_INCLUSIVE
+    age = card.contact.age
+    donor_blocked = age is not None and age > DONOR_AGE_MAX_INCLUSIVE
     await state.update_data(contact_id=contact_id)
     await state.set_state(ProgramChoiceSG.picking)
     await edit_message(

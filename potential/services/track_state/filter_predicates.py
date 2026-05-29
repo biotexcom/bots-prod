@@ -42,10 +42,10 @@ def matches_filter(category: FilterCategory, row: CandidateRow) -> bool:
 CATEGORY_SUBS: Final[dict[FilterCategory, tuple[SubFilterKind, ...]]] = {
     FilterCategory.TRACK_A: (SubFilterKind.COKE, SubFilterKind.PERIOD),
     FilterCategory.TRACK_B: (
-        SubFilterKind.TREATMENT,
-        SubFilterKind.DOCTOR,
-        SubFilterKind.ANALYSES,
         SubFilterKind.DONOR,
+        SubFilterKind.DOCTOR,
+        SubFilterKind.TREATMENT,
+        SubFilterKind.ANALYSES,
     ),
     FilterCategory.TRACK_D: (SubFilterKind.FLIGHT, SubFilterKind.DIF),
 }

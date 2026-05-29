@@ -103,12 +103,22 @@ async def stream_to_draft(
     finally:
         if not animation_stopped:
             waiting_task.cancel()
-        with contextlib.suppress(TelegramBadRequest):
+        try:
             await bot.send_message_draft(
                 chat_id=chat_id,
                 draft_id=draft_id,
                 text="​",
             )
+        except TelegramBadRequest:
+            pass
+        except TelegramRetryAfter as e:
+            await asyncio.sleep(e.retry_after)
+            with contextlib.suppress(TelegramBadRequest, TelegramRetryAfter):
+                await bot.send_message_draft(
+                    chat_id=chat_id,
+                    draft_id=draft_id,
+                    text="​",
+                )
 
     return accumulated, error_text
 

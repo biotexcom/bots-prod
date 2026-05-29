@@ -280,7 +280,6 @@ async def test_age_branch_always_shows_program_choice(
     args = enter_program_choice.await_args
     assert args is not None
     assert args.args == (cb, state, 42)
-    assert args.kwargs["contact_age"] == age
     enter_picker.assert_not_awaited()
     setter.set_program_type.assert_not_awaited()
 

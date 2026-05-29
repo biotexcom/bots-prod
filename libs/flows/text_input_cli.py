@@ -13,7 +13,7 @@ from dataclasses import dataclass
 
 import structlog
 from aiogram import Bot
-from aiogram.exceptions import TelegramBadRequest, TelegramNotFound
+from aiogram.exceptions import TelegramBadRequest, TelegramNotFound, TelegramRetryAfter
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
 from aiogram.types import CallbackQuery, InlineKeyboardMarkup, Message
@@ -292,8 +292,16 @@ async def handle_confirm_callback(
                 break
     finally:
         translate_wait.cancel()
-        with contextlib.suppress(TelegramBadRequest):
-            await bot.send_message_draft(chat_id=tid, draft_id=draft_id, text="​")
+        try:
+            tmp = await bot.send_message(chat_id=tid, text="​")
+            cli_msg_ids.append(tmp.message_id)
+        except TelegramBadRequest:
+            pass
+        except TelegramRetryAfter as e:
+            await asyncio.sleep(e.retry_after)
+            with contextlib.suppress(TelegramBadRequest, TelegramRetryAfter):
+                tmp = await bot.send_message(chat_id=tid, text="​")
+                cli_msg_ids.append(tmp.message_id)
 
     if translate_error:
         with contextlib.suppress(TelegramBadRequest):

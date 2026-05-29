@@ -14,7 +14,7 @@ from potential.models.enums import TrackBStageKind
 
 
 @pytest.fixture()
-def _callback():
+def _callback() -> MagicMock:
     cb = MagicMock()
     cb.from_user = MagicMock(id=1)
     cb.bot = MagicMock()
@@ -22,11 +22,13 @@ def _callback():
     return cb
 
 
-async def test_enter_program_choice_renders_header(_callback):
+async def test_enter_program_choice_renders_header(_callback: MagicMock) -> None:
     state = AsyncMock()
     edit_msg = AsyncMock()
+    card_mock = MagicMock()
+    card_mock.contact.age = None
     card_fetcher = AsyncMock()
-    card_fetcher.fetch_card.return_value = MagicMock()
+    card_fetcher.fetch_card.return_value = card_mock
     settings = MagicMock()
     with patch(
         "potential.features.potential_pipeline.handlers.track_b.program_choice.build_flow_screen_text",
@@ -47,11 +49,13 @@ async def test_enter_program_choice_renders_header(_callback):
     assert "HEADER" in text
 
 
-async def test_enter_program_choice_passes_program_type_to_keyboard(_callback):
+async def test_enter_program_choice_passes_program_type_to_keyboard(_callback: MagicMock) -> None:
     state = AsyncMock()
     edit_msg = AsyncMock()
+    card_mock = MagicMock()
+    card_mock.contact.age = None
     card_fetcher = AsyncMock()
-    card_fetcher.fetch_card.return_value = MagicMock()
+    card_fetcher.fetch_card.return_value = card_mock
     settings = MagicMock()
     with patch(
         "potential.features.potential_pipeline.handlers.track_b.program_choice.build_flow_screen_text",
@@ -67,11 +71,12 @@ async def test_enter_program_choice_passes_program_type_to_keyboard(_callback):
             settings=settings,
         )
     kb = edit_msg.call_args.kwargs.get("reply_markup")
+    assert kb is not None
     all_texts = [b.text for row in kb.inline_keyboard for b in row]
     assert any("❓" in t for t in all_texts)
 
 
-async def test_handle_other_enters_picker_empty_not_retake():
+async def test_handle_other_enters_picker_empty_not_retake() -> None:
     callback = MagicMock()
     callback.from_user = MagicMock(id=1)
     state = AsyncMock()
@@ -92,14 +97,20 @@ async def test_handle_other_enters_picker_empty_not_retake():
         ) as mock_picker,
     ):
         await handle_program_choice_other(
-            callback, state, card_fetcher=card_fetcher,
+            callback,
+            state,
+            card_fetcher=card_fetcher,
         )
         mock_picker.assert_called_once_with(
-            callback, state, 100, False, card=card,
+            callback,
+            state,
+            100,
+            False,
+            card=card,
         )
 
 
-async def test_handle_other_enters_picker_closed_is_retake():
+async def test_handle_other_enters_picker_closed_is_retake() -> None:
     callback = MagicMock()
     callback.from_user = MagicMock(id=1)
     state = AsyncMock()
@@ -120,8 +131,14 @@ async def test_handle_other_enters_picker_closed_is_retake():
         ) as mock_picker,
     ):
         await handle_program_choice_other(
-            callback, state, card_fetcher=card_fetcher,
+            callback,
+            state,
+            card_fetcher=card_fetcher,
         )
         mock_picker.assert_called_once_with(
-            callback, state, 100, True, card=card,
+            callback,
+            state,
+            100,
+            True,
+            card=card,
         )

@@ -160,7 +160,6 @@ def create_analyses_menu_router() -> Router:
                     contact_id,
                     card_fetcher=card_fetcher,
                     program_type=contact.program_type,
-                    contact_age=contact.age,
                     settings=settings,
                 )
                 return

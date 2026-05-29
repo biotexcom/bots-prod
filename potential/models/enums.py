@@ -165,9 +165,9 @@ class PriorityGroup(IntEnum):
     NEW = 0
     FINAL = 1
     DIF = 2
-    TREATMENT = 3
+    DOCTOR_2ND = 3
     DOCTOR_1ST = 4
-    DOCTOR_2ND = 5
+    TREATMENT = 5
     ANALYSES = 6
     COKE = 7
     WAITING_PERIOD = 8

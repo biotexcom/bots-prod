@@ -405,10 +405,10 @@ class TestComputePriorityGroup:
 def test_priority_group_ordering() -> None:
     assert PriorityGroup.NEW < PriorityGroup.FINAL
     assert PriorityGroup.FINAL < PriorityGroup.DIF
-    assert PriorityGroup.DIF < PriorityGroup.TREATMENT
-    assert PriorityGroup.TREATMENT < PriorityGroup.DOCTOR_1ST
-    assert PriorityGroup.DOCTOR_1ST < PriorityGroup.DOCTOR_2ND
-    assert PriorityGroup.DOCTOR_2ND < PriorityGroup.ANALYSES
+    assert PriorityGroup.DIF < PriorityGroup.DOCTOR_2ND
+    assert PriorityGroup.DOCTOR_2ND < PriorityGroup.DOCTOR_1ST
+    assert PriorityGroup.DOCTOR_1ST < PriorityGroup.TREATMENT
+    assert PriorityGroup.TREATMENT < PriorityGroup.ANALYSES
     assert PriorityGroup.ANALYSES < PriorityGroup.COKE
     assert PriorityGroup.COKE < PriorityGroup.WAITING_PERIOD
     assert PriorityGroup.WAITING_PERIOD < PriorityGroup.OTHER

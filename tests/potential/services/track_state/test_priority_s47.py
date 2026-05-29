@@ -52,14 +52,14 @@ def _row(
 
 
 class TestNewPriorityGroupValues:
-    def test_treatment_is_3(self) -> None:
-        assert PriorityGroup.TREATMENT.value == 3
+    def test_doctor_2nd_is_3(self) -> None:
+        assert PriorityGroup.DOCTOR_2ND.value == 3
 
     def test_doctor_1st_is_4(self) -> None:
         assert PriorityGroup.DOCTOR_1ST.value == 4
 
-    def test_doctor_2nd_is_5(self) -> None:
-        assert PriorityGroup.DOCTOR_2ND.value == 5
+    def test_treatment_is_5(self) -> None:
+        assert PriorityGroup.TREATMENT.value == 5
 
     def test_analyses_is_6(self) -> None:
         assert PriorityGroup.ANALYSES.value == 6

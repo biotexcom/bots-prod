@@ -50,8 +50,10 @@ async def test_enter_program_choice_sets_state_and_edits_message() -> None:
     cb = _callback()
     state = await _fsm()
     edit_message = AsyncMock()
+    card_mock = MagicMock()
+    card_mock.contact.age = None
     card_fetcher = AsyncMock()
-    card_fetcher.fetch_card.return_value = MagicMock()
+    card_fetcher.fetch_card.return_value = card_mock
 
     with patch(
         "potential.features.potential_pipeline.handlers.track_b.program_choice.build_flow_screen_text",

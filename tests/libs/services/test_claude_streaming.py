@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import AsyncIterator
-from unittest.mock import AsyncMock, MagicMock
+from unittest.mock import AsyncMock, MagicMock, patch
+
+from aiogram.exceptions import TelegramRetryAfter
 
 from libs.services.claude_process_manager import StreamEvent
 from libs.services.claude_streaming import (
@@ -71,3 +73,26 @@ class TestStreamToDraft:
             if c.kwargs.get("text") == "​"
         ]
         assert len(clear_calls) >= 1
+
+    async def test_finally_retries_on_telegram_retry_after(self) -> None:
+        end_event = StreamEvent(kind="end", text="Done")
+        bot = AsyncMock()
+        bot.send_message_draft = AsyncMock(
+            side_effect=[
+                TelegramRetryAfter(method=MagicMock(), message="retry", retry_after=1),
+                None,
+            ],
+        )
+        pm = MagicMock()
+        pm.send = MagicMock(return_value=_aiter_from([end_event]))
+
+        with patch(
+            "libs.services.claude_streaming.asyncio.sleep",
+            new_callable=AsyncMock,
+        ) as mock_sleep:
+            text, error = await stream_to_draft(bot, 123, pm, "prompt")
+
+        assert text == "Done"
+        assert error is None
+        mock_sleep.assert_awaited_once_with(1)
+        assert bot.send_message_draft.call_count == 2
