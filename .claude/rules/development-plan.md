@@ -89,7 +89,6 @@ Strict order. No skip. No reorder. No parallel. The whole post-work runs in a fr
 ### infra
 | Phase | Status | Design | Plan |
 |---|---|---|---|
-| migration-ordering-fix — fresh-DB deploy crashes (call_bot/005 needs candidate_events from potential/001; runner applies call_bot before potential). Guard 005 with to_regclass. Current prod NOT affected | designed | `docs/plans/2026-05-29-migration-ordering-fix-design.md` | — |
 
 ## Persistent project rules (apply to every phase)
 - **Bilingual UI** — every trainee-facing string via `libs.i18n._t(ru, uz)`. Hardcoded Russian forbidden except for persisted enum values, log event names, exception messages, code comments. See `.claude/rules/templates.md`.

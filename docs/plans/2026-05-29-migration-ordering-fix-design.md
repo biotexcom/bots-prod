@@ -1,6 +1,6 @@
 # Migration ordering fix — design
 
-**Status:** designed (not implemented)
+**Status:** implemented (2026-05-29)
 **Date:** 2026-05-29
 **Severity:** latent bug — only fires on a *fresh/empty* database (new server, recreated DB). The current production DB is already fixed by hand and is NOT affected.
 
