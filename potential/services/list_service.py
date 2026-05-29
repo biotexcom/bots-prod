@@ -2,7 +2,8 @@
 
 Phase S7+S22: filter is applied AFTER folding tracks (not in SQL —
 predicates are event-fold derived, not column-comparable). Pipeline:
-  1. fetch ALL active rows + total (parallel); counts precomputed or fetched.
+  1. fetch ALL active rows (single SQL); total = len(rows); counts computed
+     inline unless the caller preloads them.
   2. bulk-fetch events, fold tracks for every row.
   3. base sort by group-then-priority.
   4. apply filter predicate post-fold.
@@ -18,7 +19,6 @@ shrinks the set, clamp to the last available page and log INFO.
 
 from __future__ import annotations
 
-import asyncio
 import copy
 import math
 from datetime import date
@@ -34,7 +34,6 @@ from potential.repositories.protocols import (
     ContactPotentialReader,
     EventBulkReader,
 )
-from potential.services.protocols import FilterCountsReader
 from potential.services.track_state import (
     compute_card_mode,
     compute_coke,
@@ -66,18 +65,16 @@ _UNFILTERED_LIMIT = 10_000
 
 
 class ListPageService:
-    __slots__ = ("_counts_reader", "_events", "_reader")
+    __slots__ = ("_events", "_reader")
 
     def __init__(
         self,
         *,
         reader: ContactPotentialReader,
         events: EventBulkReader,
-        counts_reader: FilterCountsReader,
     ) -> None:
         self._reader = reader
         self._events = events
-        self._counts_reader = counts_reader
 
     async def fetch_page(
         self,
@@ -91,53 +88,39 @@ class ListPageService:
     ) -> ListPageData:
         if sub_filter and search_query:
             raise ValueError("sub_filter and search_query are mutually exclusive")
-        # 1. Parallel: full unfiltered rows + (optional) per-category counts + total.
-        if counts is not None:
-            all_contact_rows, total_unfiltered = await asyncio.gather(
-                self._reader.get_page(
-                    telegram_id,
-                    filter_=None,
-                    offset=0,
-                    limit=_UNFILTERED_LIMIT,
-                ),
-                self._reader.count_active(telegram_id),
-            )
-        else:
-            async with asyncio.TaskGroup() as tg:
-                rows_task = tg.create_task(
-                    self._reader.get_page(
-                        telegram_id,
-                        filter_=None,
-                        offset=0,
-                        limit=_UNFILTERED_LIMIT,
-                    ),
-                    name=f"pot-list-rows-{telegram_id}",
-                )
-                counts_task = tg.create_task(
-                    self._counts_reader.compute_counts(telegram_id),
-                    name=f"pot-list-counts-{telegram_id}",
-                )
-                total_task = tg.create_task(
-                    self._reader.count_active(telegram_id),
-                    name=f"pot-list-total-{telegram_id}",
-                )
-            all_contact_rows = rows_task.result()
-            counts = counts_task.result()
-            total_unfiltered = total_task.result()
 
-        # 2. Bulk-fetch events once (post-fold filter needs them all).
+        # 1. Single SQL: fetch all active rows. total = len (no separate COUNT).
+        all_contact_rows = await self._reader.get_page(
+            telegram_id,
+            filter_=None,
+            offset=0,
+            limit=_UNFILTERED_LIMIT,
+        )
+        total_unfiltered = len(all_contact_rows)
+
+        # 2. Single SQL: bulk-fetch events once (post-fold filter needs them all).
         events_by_id: dict[int, list[CandidateEvent]] = {}
         if all_contact_rows:
             events_by_id = await self._events.get_batch_for_contacts(
                 [r.id for r in all_contact_rows],
             )
 
-        # 3. Fold every row.
+        # 3. Fold every row once.
         now: date = business_today()
         all_rows: list[CandidateRow] = [
             self._build_candidate_row(cr, events_by_id.get(cr.id, []), now=now)
             for cr in all_contact_rows
         ]
+
+        # 4. Compute per-category counts inline from the folded rows (only when
+        #    the caller did not preload them). Same numbers FilterCountsService
+        #    would produce — both run matches_filter over the unfiltered set.
+        if counts is None:
+            counts = dict.fromkeys(FilterCategory, 0)
+            for row in all_rows:
+                for cat in FilterCategory:
+                    if matches_filter(cat, row):
+                        counts[cat] += 1
 
         # PM-S11-5 + spec §1.6: stable group-then-priority sort as base order.
         # When filter is active, §8/§11 re-sort by sub-group + date below.

@@ -30,11 +30,6 @@ class FakeEvents:
         return {}
 
 
-class FakeCounts:
-    async def compute_counts(self, tid: int) -> dict[FilterCategory, int]:
-        return dict.fromkeys(FilterCategory, 0)
-
-
 def _make_service(n: int = 10) -> ListPageService:
     rows = [
         ContactRow(id=i, name=f"name-{i}", pipeline_added_at=datetime(2026, 4, 1))
@@ -43,7 +38,6 @@ def _make_service(n: int = 10) -> ListPageService:
     return ListPageService(
         reader=FakeReader(rows),  # type: ignore[arg-type]
         events=FakeEvents(),  # type: ignore[arg-type]
-        counts_reader=FakeCounts(),
     )
 
 

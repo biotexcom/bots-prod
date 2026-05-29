@@ -24,7 +24,6 @@ from potential.repositories.candidate_events_repo import CandidateEventsReposito
 from potential.repositories.contact_potential_repo import ContactPotentialRepository
 from potential.repositories.redis_potential_session import RedisPotentialSession
 from potential.services.card_service import TraineeCardService
-from potential.services.filter_counts_service import FilterCountsService
 from potential.services.list_service import ListPageService
 from tests.conftest import create_test_contact_pg
 
@@ -67,14 +66,9 @@ async def test_single_candidate_end_to_end(
     pot_session = RedisPotentialSession(FakeRedis(decode_responses=True))
     trainee_session = RedisTraineeSession(FakeRedis(decode_responses=True))
     contact_reader = ContactPotentialRepository(test_pool)
-    counts_service = FilterCountsService(
-        reader=contact_reader,
-        events=events_repo,
-    )
     list_service = ListPageService(
         reader=contact_reader,
         events=events_repo,
-        counts_reader=counts_service,
     )
     card_service = TraineeCardService(
         contacts=ContactRepository(test_pool),
