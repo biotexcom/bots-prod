@@ -71,6 +71,7 @@ def setup_logging(
     # Configure stdlib logging with ProcessorFormatter
     formatter = structlog.stdlib.ProcessorFormatter(
         processors=[
+            _add_module,
             structlog.stdlib.ProcessorFormatter.remove_processors_meta,
             renderer,
         ],

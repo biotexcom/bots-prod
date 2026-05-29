@@ -115,3 +115,15 @@ class TestSetupLogging:
         record = logging.makeLogRecord({"name": "libs.middleware.dispatcher"})
         event_dict = _add_module(None, "", {"_record": record})
         assert "module" not in event_dict
+
+    def test_add_module_is_first_formatter_processor(self) -> None:
+        setup_logging(json_logs=False)
+        root = logging.getLogger()
+        formatters = [
+            h.formatter
+            for h in root.handlers
+            if isinstance(h, logging.StreamHandler)
+            and isinstance(h.formatter, structlog.stdlib.ProcessorFormatter)
+        ]
+        assert formatters, "no ProcessorFormatter handler installed"
+        assert formatters[0].processors[0] is _add_module
