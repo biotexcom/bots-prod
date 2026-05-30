@@ -15,7 +15,12 @@ from aiohttp.test_utils import TestServer
 
 from call_bot.features.trainee.render_batch import drain_pending_batch_renders
 from call_bot.features.trainee.render_card import drain_pending_renders
-from tests.mock_server.chat_state import ChatState, ForumTopic, StoredMessage
+from tests.mock_server.chat_state import (
+    ChatState,
+    ForumTopic,
+    MessageDraft,
+    StoredMessage,
+)
 from tests.mock_server.server import FakeTelegramServer
 from tests.mock_server.tracker import RequestTracker, TrackedRequest
 from tests.mock_server.updates import UpdateBuilder
@@ -512,6 +517,14 @@ class MockTelegramBot:
     def get_forum_topics(self, chat_id: int) -> list[ForumTopic]:
         """Get all forum topics for a chat."""
         return self.chat_state.get_forum_topics(chat_id)
+
+    def get_draft(self, draft_id: int) -> MessageDraft | None:
+        """Get the current streaming draft frame for a draft_id in this chat."""
+        return self.chat_state.get_draft(self.chat_id, draft_id)
+
+    def get_drafts(self) -> list[MessageDraft]:
+        """Get all streaming drafts in this chat, ordered oldest-updated first."""
+        return self.chat_state.get_drafts(self.chat_id)
 
     # =========================================================================
     # Legacy Response Inspection (Tracker-based)

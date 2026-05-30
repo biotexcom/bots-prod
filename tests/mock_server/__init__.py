@@ -26,7 +26,12 @@ Usage:
             assert topic.message_thread_id > 0
 """
 
-from tests.mock_server.chat_state import ChatState, ForumTopic, StoredMessage
+from tests.mock_server.chat_state import (
+    ChatState,
+    ForumTopic,
+    MessageDraft,
+    StoredMessage,
+)
 from tests.mock_server.client import (
     ButtonNotFoundError,
     MockBot,
@@ -67,6 +72,7 @@ __all__ = [
     "ChatState",
     "FakeTelegramServer",
     "ForumTopic",
+    "MessageDraft",
     "MockBot",
     "MockTelegramBot",
     "NoMessagesError",

@@ -37,6 +37,7 @@ from tests.mock_server.methods import (
     handle_send_document,
     handle_send_media_group,
     handle_send_message,
+    handle_send_message_draft,
     handle_send_photo,
     handle_send_video,
     handle_send_video_note,
@@ -147,6 +148,7 @@ class FakeTelegramServer:
         # Methods that use ChatState
         stateful_handlers: dict[str, Any] = {
             "sendMessage": lambda d: handle_send_message(d, chat_state),
+            "sendMessageDraft": lambda d: handle_send_message_draft(d, chat_state),
             "deleteMessage": lambda d: handle_delete_message(d, chat_state),
             "deleteMessages": lambda d: handle_delete_messages(d, chat_state),
             "editMessageText": lambda d: handle_edit_message_text(d, chat_state),
@@ -187,6 +189,7 @@ class FakeTelegramServer:
             "getMe": self._handle_get_me,
             "setMyCommands": self._handle_set_my_commands,
             "deleteMyCommands": self._handle_delete_my_commands,
+            "setWebhook": self._handle_set_webhook,
             "deleteWebhook": self._handle_delete_webhook,
             "getUpdates": self._handle_get_updates,
             "sendChatAction": handle_send_chat_action,
@@ -202,6 +205,7 @@ class FakeTelegramServer:
                 "getMe",
                 "setMyCommands",
                 "deleteMyCommands",
+                "setWebhook",
                 "deleteWebhook",
                 "getUpdates",
             ):
@@ -226,7 +230,7 @@ class FakeTelegramServer:
             validate_text_length,
         )
 
-        text_methods = {"sendMessage", "editMessageText"}
+        text_methods = {"sendMessage", "editMessageText", "sendMessageDraft"}
         caption_methods = {
             "sendPhoto",
             "sendVideo",
@@ -288,6 +292,11 @@ class FakeTelegramServer:
     @staticmethod
     def _handle_delete_my_commands() -> dict[str, Any]:
         """Handle deleteMyCommands API call."""
+        return {"ok": True, "result": True}
+
+    @staticmethod
+    def _handle_set_webhook() -> dict[str, Any]:
+        """Handle setWebhook API call (used by main.py lifespan)."""
         return {"ok": True, "result": True}
 
     @staticmethod

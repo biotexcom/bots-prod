@@ -81,6 +81,26 @@ class ForumTopic:
     is_closed: bool = False
 
 
+@dataclass
+class MessageDraft:
+    """Streaming message draft sent via sendMessageDraft (Bot API 9.5+).
+
+    A draft is a transient preview keyed by ``(chat_id, draft_id)`` — NOT a
+    real message: it never enters the conversation history. Repeated sends with
+    the same ``draft_id`` overwrite the visible frame (Telegram animates the
+    change). Tracked so tests can assert the latest visible frame — e.g. that a
+    waiting animation was blanked with a zero-width frame instead of being left
+    to linger until the draft's server-side TTL.
+    """
+
+    draft_id: int
+    chat_id: int
+    text: str | None = None
+    message_thread_id: int | None = None
+    update_count: int = 0
+    updated_at: float = field(default_factory=time.time)
+
+
 class ChatState:
     """
     Maintains conversation state like real Telegram.
@@ -94,6 +114,8 @@ class ChatState:
         self._chats: dict[int, dict[int, StoredMessage]] = {}
         # chat_id -> message_thread_id -> ForumTopic
         self._forum_topics: dict[int, dict[int, ForumTopic]] = {}
+        # chat_id -> draft_id -> MessageDraft (sendMessageDraft streaming previews)
+        self._drafts: dict[int, dict[int, MessageDraft]] = {}
         # Use random base to avoid collisions in parallel tests
         self._message_id_counter: int = random.randint(100000, 900000000)
         self._thread_id_counter: int = random.randint(1000, 9000)
@@ -275,6 +297,59 @@ class ChatState:
         return True
 
     # =========================================================================
+    # Message Drafts (sendMessageDraft — Bot API 9.5+)
+    # =========================================================================
+
+    def set_draft(
+        self,
+        chat_id: int,
+        draft_id: int,
+        text: str | None = None,
+        message_thread_id: int | None = None,
+    ) -> MessageDraft:
+        """Upsert a streaming draft frame keyed by ``(chat_id, draft_id)``.
+
+        First send creates the slot; repeated sends overwrite the visible frame
+        and bump ``update_count`` so tests can distinguish a single frame from a
+        full animation followed by a blank.
+        """
+        chat_drafts = self._drafts.setdefault(chat_id, {})
+        draft = chat_drafts.get(draft_id)
+        if draft is None:
+            draft = MessageDraft(
+                draft_id=draft_id,
+                chat_id=chat_id,
+                message_thread_id=message_thread_id,
+            )
+            chat_drafts[draft_id] = draft
+
+        draft.text = text
+        if message_thread_id is not None:
+            draft.message_thread_id = message_thread_id
+        draft.update_count += 1
+        draft.updated_at = time.time()
+
+        logger.debug(
+            "Draft %d in chat %d -> %s (update #%d)",
+            draft_id,
+            chat_id,
+            text[:50] if text else "(no text)",
+            draft.update_count,
+        )
+        return draft
+
+    def get_draft(self, chat_id: int, draft_id: int) -> MessageDraft | None:
+        """Get the current draft frame for ``(chat_id, draft_id)``."""
+        return self._drafts.get(chat_id, {}).get(draft_id)
+
+    def get_drafts(self, chat_id: int) -> list[MessageDraft]:
+        """Get all drafts in a chat, ordered oldest-updated first."""
+        drafts = self._drafts.get(chat_id)
+        if not drafts:
+            return []
+        return sorted(drafts.values(), key=lambda d: d.updated_at)
+
+    # =========================================================================
     # Forum Topics
     # =========================================================================
 
@@ -454,10 +529,13 @@ class ChatState:
                 self._chats[chat_id].clear()
             if chat_id in self._forum_topics:
                 self._forum_topics[chat_id].clear()
+            if chat_id in self._drafts:
+                self._drafts[chat_id].clear()
             logger.debug("Cleared chat %d", chat_id)
         else:
             self._chats.clear()
             self._forum_topics.clear()
+            self._drafts.clear()
             self._message_id_counter = random.randint(100000, 900000000)
             self._thread_id_counter = random.randint(1000, 9000)
             logger.debug("Cleared all chats")

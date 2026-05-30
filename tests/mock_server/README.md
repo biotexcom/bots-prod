@@ -4,11 +4,12 @@ Stateful fake Telegram Bot API server for fast, deterministic integration testin
 
 ## Version compatibility
 
-Mock supports the **Bot API 9.4 surface** used by aiogram 3.25–3.27.
+Mock supports the **Bot API 9.5 surface** used by aiogram 3.25–3.27.
 
 | Method group | State | Validation |
 |---|---|---|
 | `sendMessage` / `editMessageText` | Stateful | text ≤ 4096, parse_mode HTML allowlist, callback_data ≤ 64 bytes |
+| `sendMessageDraft` (9.5+ text streaming) | Stateful (per `draft_id`, not a real message) | text ≤ 4096, parse_mode HTML allowlist |
 | `editMessageReplyMarkup` | Stateful | callback_data ≤ 64 bytes |
 | `sendPhoto` / `sendVideo` / `sendVideoNote` / `sendDocument` / `sendMediaGroup` | Stateful | caption ≤ 1024, parse_mode HTML allowlist, callback_data ≤ 64 bytes |
 | `editMessageCaption` / `editMessageMedia` | Stateful | (same caption rules) |
@@ -17,11 +18,10 @@ Mock supports the **Bot API 9.4 surface** used by aiogram 3.25–3.27.
 | `pinChatMessage` | Stateful | — |
 | `setMyName` / `setMyDescription` / `setMyShortDescription` | Stateful (per-language) | — |
 | `getMyName` / `getMyDescription` / `getMyShortDescription` | Stateful (reads BotProfile) | — |
-| `answerCallbackQuery` / `getFile` / `getMe` / `setMyCommands` / `deleteMyCommands` / `deleteWebhook` / `getUpdates` / `sendChatAction` | Stateless | — |
+| `answerCallbackQuery` / `getFile` / `getMe` / `setMyCommands` / `deleteMyCommands` / `setWebhook` / `deleteWebhook` / `getUpdates` / `sendChatAction` | Stateless | — |
 
 ## Out of scope
 
-- Bot API 9.5 `sendMessageDraft` (text streaming)
 - Bot API 9.6 managed-bots
 - Sticker / animation / voice / audio / location / venue / contact / poll
 - `forwardMessage` / `copyMessage`

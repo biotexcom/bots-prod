@@ -29,6 +29,7 @@ from tests.mock_server.methods.messages import (
     handle_edit_message_reply_markup,
     handle_edit_message_text,
     handle_send_message,
+    handle_send_message_draft,
 )
 from tests.mock_server.methods.profile import (
     handle_get_my_description,
@@ -60,6 +61,7 @@ __all__ = [
     "handle_send_document",
     "handle_send_media_group",
     "handle_send_message",
+    "handle_send_message_draft",
     "handle_send_photo",
     "handle_send_video",
     "handle_send_video_note",

@@ -69,6 +69,45 @@ def handle_send_message(
     return make_ok_response(message)
 
 
+def handle_send_message_draft(
+    data: dict[str, Any],
+    chat_state: ChatState,
+) -> dict[str, Any]:
+    """Handle sendMessageDraft API call (Bot API 9.5+, streaming preview).
+
+    Returns ``True`` like real Telegram and tracks the latest draft frame in
+    ChatState. A draft is NOT a real message — it never appears in the
+    conversation history; it only updates the ``(chat_id, draft_id)`` slot.
+    """
+    chat_id = _safe_int(data.get("chat_id"))
+    draft_id = _safe_int(data.get("draft_id"))
+    text = data.get("text")
+    message_thread_id = _safe_int(data.get("message_thread_id"))
+
+    if chat_id is None:
+        return make_error_response("Bad Request: chat_id is required")
+    if draft_id is None or draft_id == 0:
+        return make_error_response(
+            "Bad Request: draft_id must be a non-zero identifier"
+        )
+
+    chat_state.set_draft(
+        chat_id=chat_id,
+        draft_id=draft_id,
+        text=text,
+        message_thread_id=message_thread_id,
+    )
+
+    logger.debug(
+        "sendMessageDraft to chat %d (draft %d): text=%s",
+        chat_id,
+        draft_id,
+        text[:50] if text else "(no text)",
+    )
+
+    return make_true_response()
+
+
 def handle_delete_message(
     data: dict[str, Any],
     chat_state: ChatState,
