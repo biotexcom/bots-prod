@@ -147,11 +147,9 @@ async def handle_cmd_start(
         logger.info("trainee_started_empty", telegram_id=telegram_id)
         return
 
-    contacts = result.contacts
-    batch = [c.id for c in contacts]
-    fresh = BatchService.fresh_ad_ids(contacts)
-    await trainee_session.save_batch(telegram_id, batch, result.cursor)
-    await trainee_session.save_batch_ad_fresh(telegram_id, fresh)
+    batch, fresh_ids = await BatchService.persist_batch_result(
+        trainee_session, telegram_id, result
+    )
     states = await call_state.get_batch_states(telegram_id, batch)
     text, flags_ = format_batch_text(batch, states)
     kb = build_batch_keyboard(
@@ -159,7 +157,7 @@ async def handle_cmd_start(
         states,
         flags_.all_processed,
         webapp_url=settings.call.webapp_url,
-        fresh_ad_ids=frozenset(fresh),
+        fresh_ad_ids=fresh_ids,
     )
     anchor_id, main_id = await main_msg.install_main(
         telegram_id,

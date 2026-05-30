@@ -119,11 +119,9 @@ def create_batch_router() -> Router:
             return
 
         await call_state.reset(telegram_id)
-        contacts = result.contacts
-        batch = [c.id for c in contacts]
-        fresh = BatchService.fresh_ad_ids(contacts)
-        await trainee_session.save_batch(telegram_id, batch, result.cursor)
-        await trainee_session.save_batch_ad_fresh(telegram_id, fresh)
+        batch, fresh_ids = await BatchService.persist_batch_result(
+            trainee_session, telegram_id, result
+        )
         logger.info(
             "new_batch_loaded",
             telegram_id=telegram_id,
@@ -141,7 +139,7 @@ def create_batch_router() -> Router:
                 states,
                 main_msg_id,
                 webapp_url=settings.call.webapp_url,
-                fresh_ad_ids=frozenset(fresh),
+                fresh_ad_ids=fresh_ids,
             )
 
     @router.callback_query(TraineeAction.filter(F.action == "refresh_batch"))
@@ -166,11 +164,9 @@ def create_batch_router() -> Router:
             callback_answer.text = BatchListTemplates.batch_empty()
             return
 
-        contacts = result.contacts
-        batch = [c.id for c in contacts]
-        fresh = BatchService.fresh_ad_ids(contacts)
-        await trainee_session.save_batch(telegram_id, batch, result.cursor)
-        await trainee_session.save_batch_ad_fresh(telegram_id, fresh)
+        batch, fresh_ids = await BatchService.persist_batch_result(
+            trainee_session, telegram_id, result
+        )
 
         main_msg_id = await trainee_session.get_main_msg_id(telegram_id)
         if main_msg_id is not None:
@@ -182,7 +178,7 @@ def create_batch_router() -> Router:
                 states,
                 main_msg_id,
                 webapp_url=settings.call.webapp_url,
-                fresh_ad_ids=frozenset(fresh),
+                fresh_ad_ids=fresh_ids,
             )
 
     return router

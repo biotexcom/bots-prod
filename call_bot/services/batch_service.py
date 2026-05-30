@@ -17,6 +17,7 @@ from call_bot.repositories.protocols import (
     ContactCallMarker,
 )
 from call_bot.repositories.redis_call_state import RedisCallState
+from call_bot.repositories.redis_session import RedisTraineeSession
 from libs.common.ad_sources import is_ad_source
 from libs.models.enums import ManagerRole
 from libs.repositories.protocols import ManagerRoleReader
@@ -62,6 +63,24 @@ class BatchService:
             for c in contacts
             if is_ad_source(c.source) and c.ad_first_called_at is None
         ]
+
+    @staticmethod
+    async def persist_batch_result(
+        session: RedisTraineeSession,
+        telegram_id: int,
+        result: BatchResult,
+    ) -> tuple[list[int], frozenset[int]]:
+        """Persist a built batch and its fresh-ad set together, return both.
+
+        The batch and its fresh-ad set MUST be saved as a unit (a stale fresh-ad
+        set would mis-badge the next batch). Returns (batch ids, fresh-ad id set)
+        for the caller's render.
+        """
+        batch = [c.id for c in result.contacts]
+        fresh = BatchService.fresh_ad_ids(result.contacts)
+        await session.save_batch(telegram_id, batch, result.cursor)
+        await session.save_batch_ad_fresh(telegram_id, fresh)
+        return batch, frozenset(fresh)
 
     async def build_priority_batch(
         self,
