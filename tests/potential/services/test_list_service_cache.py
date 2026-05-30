@@ -67,7 +67,7 @@ async def test_invalidate_forces_refetch(
     list_service: ListPageService, reader_mock: AsyncMock
 ) -> None:
     await list_service.fetch_page(1, filter_=None, page=1)
-    list_service.invalidate(1)
+    await list_service.invalidate(1)
     await list_service.fetch_page(1, filter_=None, page=1)
     assert reader_mock.get_page.await_count == 2
 

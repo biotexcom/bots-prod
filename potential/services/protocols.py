@@ -26,8 +26,12 @@ class ListPageFetcher(Protocol):
         counts: dict[FilterCategory, int] | None = None,
     ) -> ListPageData: ...
 
-    def invalidate(self, telegram_id: int) -> None:
-        """Drop this trainee's cached folded rows (force a fresh fold)."""
+    async def invalidate(self, telegram_id: int) -> None:
+        """Drop this trainee's cached folded rows (force a fresh fold).
+
+        Async for interface uniformity with `fetch_page` and forward-compat with
+        an out-of-process (Redis) cache backend.
+        """
         ...
 
 

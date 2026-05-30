@@ -107,8 +107,12 @@ class ListPageService:
         logger.debug("list_cache_miss", telegram_id=telegram_id, rows=len(rows))
         return rows
 
-    def invalidate(self, telegram_id: int) -> None:
-        """Drop this trainee's cached rows — forces a fresh fold + `now` refresh."""
+    async def invalidate(self, telegram_id: int) -> None:
+        """Drop this trainee's cached rows — forces a fresh fold + `now` refresh.
+
+        Async for interface uniformity with `fetch_page` and forward-compat with
+        an out-of-process (Redis) cache backend.
+        """
         self._cache.invalidate(telegram_id)
 
     async def fetch_page(
