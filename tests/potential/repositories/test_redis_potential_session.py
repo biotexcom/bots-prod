@@ -161,6 +161,34 @@ async def test_opened_contact_id_per_trainee_isolation(
     assert s2["opened_contact_id"] == 20
 
 
+# ---- Bug #1: write THE shared call:session main_msg_id + cleanup list --------
+
+
+async def test_save_main_msg_id_writes_trainee_key(
+    session: RedisPotentialSession,
+) -> None:
+    await session.save_main_msg_id(42, 9001)
+    raw = await session._redis.hget("call:session:42", "main_msg_id")  # type: ignore[misc]
+    assert raw == "9001"
+
+
+async def test_save_main_msg_id_is_read_by_get_handler_state(
+    session: RedisPotentialSession,
+) -> None:
+    await session.save_main_msg_id(42, 9001)
+    msg_id, _ = await session.get_handler_state(42)
+    assert msg_id == 9001
+
+
+async def test_track_cleanup_msg_id_appends(
+    session: RedisPotentialSession,
+) -> None:
+    await session.track_cleanup_msg_id(42, 9001)
+    await session.track_cleanup_msg_id(42, 9002)
+    raw = await session._redis.lrange("call:session:42:cleanup", 0, -1)  # type: ignore[misc]
+    assert raw == ["9001", "9002"]
+
+
 def test_opened_contact_id_ttl_constant_is_30_days() -> None:
     """S10 PM-S10-2: TTL constant is 30 days -- well above the 7-day
     minimum required by the State persistence rule (CLAUDE.md / S9

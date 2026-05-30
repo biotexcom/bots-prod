@@ -98,6 +98,25 @@ class RedisPotentialSession:
         msg_id = int(msg_raw) if msg_raw else None
         return msg_id, self._parse_raw(raw)
 
+    async def save_main_msg_id(self, tid: int, msg_id: int) -> None:
+        """Write THE main message id into the trainee key shared by both tabs.
+
+        Mirrors `RedisTraineeSession.save_main_msg_id` (call_bot). Written here —
+        not imported — to keep the potential→call_bot boundary intact; the key is
+        the very same one `get_handler_state` already reads.
+        """
+        await self._redis.hset(  # type: ignore[misc]
+            f"{self._TRAINEE_PREFIX}:{tid}", "main_msg_id", str(msg_id)
+        )
+
+    async def track_cleanup_msg_id(self, tid: int, msg_id: int) -> None:
+        """Append a bot-sent message id to the /start batch-delete cleanup list.
+
+        Mirrors `RedisTraineeSession.track_cleanup_msg_id` — same
+        `call:session:{tid}:cleanup` LIST drained on /start.
+        """
+        await self._redis.rpush(f"{self._TRAINEE_PREFIX}:{tid}:cleanup", msg_id)  # type: ignore[misc]
+
     async def set_current_screen(self, tid: int, screen: str | None) -> None:
         await self._redis.hset(_key(tid), "current_screen", screen or "")  # type: ignore[misc]
 
