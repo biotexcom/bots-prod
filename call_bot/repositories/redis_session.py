@@ -41,6 +41,7 @@ _VALID_ACTIVE_TABS: Final[frozenset[str]] = frozenset({"obzvon", "potential", "q
 _ANCHOR_FIELD: Final[str] = "anchor_msg_id"
 _LEGACY_ANCHOR_FIELD: Final[str] = "keyboard_anchor_msg_id"  # one-shot drain
 _LAST_START_FIELD: Final[str] = "last_start_msg_id"  # /start user-message id
+_ADDING_CONTACT_FIELD: Final[str] = "adding_contact"  # "1" while add-contact flow is active
 
 
 def _parse_tab(raw: str | None, telegram_id: int) -> ActiveTab | None:
@@ -145,6 +146,29 @@ class RedisTraineeSession:
             self._key(telegram_id), "current_contact_id"
         )  # type: ignore[misc]
         return int(raw) if raw is not None else None
+
+    async def save_adding_contact(self, telegram_id: int, active: bool) -> None:
+        """Set (active=True) or clear (active=False) the add-contact-flow flag.
+
+        Stored as the string "1" when active; the field is deleted when cleared,
+        so `get_adding_contact` returns False for both "never set" and "cleared".
+        """
+        key = self._key(telegram_id)
+        if active:
+            await self._redis.hset(key, _ADDING_CONTACT_FIELD, "1")  # type: ignore[misc]
+        else:
+            await self._redis.hdel(key, _ADDING_CONTACT_FIELD)  # type: ignore[misc]
+        logger.debug(
+            "adding_contact_saved",
+            telegram_id=telegram_id,
+            active=active,
+        )
+
+    async def get_adding_contact(self, telegram_id: int) -> bool:
+        raw: str | None = await self._redis.hget(
+            self._key(telegram_id), _ADDING_CONTACT_FIELD
+        )  # type: ignore[misc]
+        return raw == "1"
 
     async def save_anchor_msg_id(self, telegram_id: int, msg_id: int) -> None:
         """Track the inline-tab anchor message id (S5c)."""

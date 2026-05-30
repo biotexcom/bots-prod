@@ -276,6 +276,30 @@ class TestDrainLegacyKeyboardAnchor:
         assert seen["transaction"] is True
 
 
+class TestAddingContact:
+    async def test_defaults_to_false(self, session: RedisTraineeSession) -> None:
+        assert await session.get_adding_contact(TELEGRAM_ID) is False
+
+    async def test_save_true_then_get_true(self, session: RedisTraineeSession) -> None:
+        await session.save_adding_contact(TELEGRAM_ID, True)
+        assert await session.get_adding_contact(TELEGRAM_ID) is True
+
+    async def test_save_false_clears_flag(self, session: RedisTraineeSession) -> None:
+        await session.save_adding_contact(TELEGRAM_ID, True)
+        await session.save_adding_contact(TELEGRAM_ID, False)
+        assert await session.get_adding_contact(TELEGRAM_ID) is False
+
+    async def test_reset_clears_flag(self, session: RedisTraineeSession) -> None:
+        await session.save_adding_contact(TELEGRAM_ID, True)
+        await session.reset(TELEGRAM_ID)
+        assert await session.get_adding_contact(TELEGRAM_ID) is False
+
+    async def test_users_isolated(self, session: RedisTraineeSession) -> None:
+        await session.save_adding_contact(111, True)
+        assert await session.get_adding_contact(111) is True
+        assert await session.get_adding_contact(222) is False
+
+
 class TestGetActiveTabAndCurrentContactBatched:
     async def test_both_set(self, session: RedisTraineeSession) -> None:
         await session.save_active_tab(TELEGRAM_ID, "obzvon")
