@@ -325,6 +325,8 @@ async def test_archive_and_render_writes_then_renders_list() -> None:
 
     bot = MagicMock()
     bot.edit_message_text = AsyncMock()
+    bot.delete_messages = AsyncMock()
+    bot.send_message = AsyncMock(return_value=MagicMock(message_id=54321))
     archiver = AsyncMock()
     archiver.archive_contact = AsyncMock(return_value=999)
     card_fetcher = AsyncMock()
@@ -406,6 +408,8 @@ async def test_archive_and_render_post_commit_navigates_to_list() -> None:
 
     bot = MagicMock()
     bot.edit_message_text = AsyncMock()
+    bot.delete_messages = AsyncMock()
+    bot.send_message = AsyncMock(return_value=MagicMock(message_id=54321))
     archiver = AsyncMock()
     archiver.archive_contact = AsyncMock(return_value=999)
     card_fetcher = AsyncMock()

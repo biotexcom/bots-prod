@@ -248,7 +248,7 @@ class TestReturnAndRender:
             ) as cleanup,
             patch(
                 "potential.features.potential_pipeline.handlers.callback."
-                "return_flow.render_list",
+                "return_flow.repost_list_fresh",
             ) as fnf,
         ):
             await _return_and_render(
@@ -287,7 +287,7 @@ class TestReturnAndRender:
             ) as cleanup,
             patch(
                 "potential.features.potential_pipeline.handlers.callback."
-                "return_flow.render_list",
+                "return_flow.repost_list_fresh",
             ) as fnf,
         ):
             await _return_and_render(
@@ -336,7 +336,7 @@ class TestReturnAndRender:
             ),
             patch(
                 "potential.features.potential_pipeline.handlers.callback."
-                "return_flow.render_list",
+                "return_flow.repost_list_fresh",
             ),
         ):
             await _return_and_render(

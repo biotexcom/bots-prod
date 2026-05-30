@@ -76,13 +76,17 @@ from potential.features.potential_pipeline.render.flow_screen import (
     build_flow_screen_text,
 )
 from potential.features.potential_pipeline.render.list_view import (
-    render_list,
+    build_list_keyboard,
+    build_list_text,
 )
 from potential.features.potential_pipeline.render.main_card import (
     fire_and_forget_card_render,
 )
 from potential.features.potential_pipeline.render.neg_event_line import (
     render_neg_event_line,
+)
+from potential.features.potential_pipeline.render.repost import (
+    repost_list_fresh,
 )
 from potential.features.potential_pipeline.templates.archive_flow import (
     ArchiveFlowTemplates,
@@ -905,7 +909,18 @@ async def _archive_and_render(
 
     ui = await session.get_ui_state(telegram_id)
     page_data = await fetch_list_preserving_ui(session, list_fetcher, telegram_id, ui)
-    await render_list(bot, telegram_id, page_data, msg_id=entry_msg_id)
+    # Bug #1: re-post the list fresh at the bottom so it never sinks under a
+    # leftover blanked CLI draft. The caller already deleted the confirmation +
+    # CLI messages; this drops the old card message and posts the list anew.
+    await repost_list_fresh(
+        bot,
+        session,
+        telegram_id=telegram_id,
+        old_msg_id=entry_msg_id,
+        clutter_msg_ids=[],
+        text=build_list_text(page_data),
+        kb=build_list_keyboard(page_data),
+    )
     callback_answer.text = MainCardTemplates.popup_archived()
     await main_msg.set_anchor_block(telegram_id, blocked_tabs=frozenset())
     logger.info(

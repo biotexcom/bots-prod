@@ -65,7 +65,7 @@ class TestReturnSuccessPopup:
             ),
             patch(
                 "potential.features.potential_pipeline.handlers.callback."
-                "return_flow.render_list",
+                "return_flow.repost_list_fresh",
             ),
         ):
             await _return_and_render(
@@ -108,7 +108,7 @@ class TestReturnSuccessPopup:
             ),
             patch(
                 "potential.features.potential_pipeline.handlers.callback."
-                "return_flow.render_list",
+                "return_flow.repost_list_fresh",
             ),
         ):
             await _return_and_render(
@@ -145,7 +145,7 @@ class TestArchiveSuccessPopup:
         with (
             patch(
                 "potential.features.potential_pipeline.handlers.archive."
-                "archive_flow.render_list",
+                "archive_flow.repost_list_fresh",
             ),
         ):
             await _archive_and_render(
