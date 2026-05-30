@@ -153,7 +153,11 @@ class TestCallServiceRefresh:
         )
         result = await service.refresh(telegram_id=123, contact_id=456)
         assert result == RefreshResult(state_changed=True)
+        # Re-render only: the result is already persisted — no History API call
+        # and no re-write of the result / mark_called.
         mock_deps.call_history.get_call_history.assert_not_awaited()
+        mock_deps.call_state.set_result.assert_not_awaited()
+        mock_deps.call_marker.mark_called.assert_not_awaited()
 
     async def test_too_early(self, service, mock_deps):
         mock_deps.call_state.get_state.return_value = ContactState(

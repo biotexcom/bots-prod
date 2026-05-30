@@ -139,6 +139,11 @@ class CallService:
             # Webhook already stored the result but its card render failed
             # (transient network error). Re-render so the stale "call in
             # progress" card shows the real result. History API is NOT called.
+            logger.info(
+                "refresh_rerender_stored_result",
+                contact_id=contact_id,
+                result=state.result,
+            )
             return RefreshResult(state_changed=True)
 
         now = time.time()
