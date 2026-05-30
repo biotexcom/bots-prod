@@ -129,6 +129,13 @@ async def test_coke_extend_confirm_reposts_card(
     ]
     assert delete_calls, "re-post must delete the old card + clutter"
 
-    # The new bottom message is tracked in the /start cleanup list.
+    # The new bottom message is tracked in the /start cleanup list (checklist
+    # #2: the id is durable in Redis — survives a bot restart, so the next
+    # action edits the right message).
     cleanup = await redis.lrange(f"call:session:{_TID}:cleanup", 0, -1)
     assert str(new_main_id) in cleanup
+
+    # Checklist #5: the re-post does NOT re-pin the anchor — no growing stream of
+    # "X закрепил(а) …" service messages. Only /start pins (once, at the start).
+    pin_calls = [r for r in e2e_bot.get_all_requests() if r.method == "pinChatMessage"]
+    assert len(pin_calls) <= 1, "re-post must not re-pin the anchor"
