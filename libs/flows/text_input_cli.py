@@ -292,16 +292,14 @@ async def handle_confirm_callback(
                 break
     finally:
         translate_wait.cancel()
-        try:
-            tmp = await bot.send_message(chat_id=tid, text="​")
-            cli_msg_ids.append(tmp.message_id)
-        except TelegramBadRequest:
-            pass
-        except TelegramRetryAfter as e:
-            await asyncio.sleep(e.retry_after)
-            with contextlib.suppress(TelegramBadRequest, TelegramRetryAfter):
-                tmp = await bot.send_message(chat_id=tid, text="​")
-                cli_msg_ids.append(tmp.message_id)
+        # Blank the translation waiting-animation draft immediately so its last
+        # visible frame ("Настраиваю ответ.") does not linger until the draft's
+        # server-side TTL (~10s) under the freshly re-rendered card. Writing the
+        # zero-width frame to the SAME draft_id is what hides it — mirrors
+        # stream_to_draft's finally. A plain send_message would only create an
+        # unrelated bubble and leave the draft visible.
+        with contextlib.suppress(TelegramBadRequest, TelegramRetryAfter):
+            await bot.send_message_draft(chat_id=tid, draft_id=draft_id, text="​")
 
     if translate_error:
         with contextlib.suppress(TelegramBadRequest):
