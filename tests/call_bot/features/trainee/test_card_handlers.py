@@ -134,6 +134,7 @@ class TestOnContactHandler:
 
         from call_bot.features.trainee.handlers.card import handle_on_contact
         from call_bot.repositories.redis_session import RedisTraineeSession
+        from call_bot.services.main_message_service import MainMessageService
         from call_bot.services.protocols import CardDataFetcher
         from libs.config import CallBotConfig, Settings
 
@@ -146,6 +147,7 @@ class TestOnContactHandler:
         card_fetcher = AsyncMock(spec=CardDataFetcher)
         card_fetcher.get_card_data.return_value = _make_card_data()
         trainee_session = AsyncMock(spec=RedisTraineeSession)
+        main_msg = AsyncMock(spec=MainMessageService)
         callback_answer = MagicMock()
         bot = MagicMock()
 
@@ -156,6 +158,7 @@ class TestOnContactHandler:
             callback_answer=callback_answer,
             card_fetcher=card_fetcher,
             trainee_session=trainee_session,
+            main_msg=main_msg,
             settings=settings,
         )
         trainee_session.save_current_contact_id.assert_awaited_once_with(100, 42)
@@ -166,6 +169,7 @@ class TestOnContactHandler:
 
         from call_bot.features.trainee.handlers.card import handle_on_contact
         from call_bot.repositories.redis_session import RedisTraineeSession
+        from call_bot.services.main_message_service import MainMessageService
         from call_bot.services.protocols import CardDataFetcher
         from libs.config import CallBotConfig, Settings
 
@@ -182,6 +186,7 @@ class TestOnContactHandler:
 
         card_fetcher.get_card_data.side_effect = _raise
         trainee_session = AsyncMock(spec=RedisTraineeSession)
+        main_msg = AsyncMock(spec=MainMessageService)
         callback_answer = MagicMock()
         callback_answer.text = None
         bot = MagicMock()
@@ -193,12 +198,78 @@ class TestOnContactHandler:
             callback_answer=callback_answer,
             card_fetcher=card_fetcher,
             trainee_session=trainee_session,
+            main_msg=main_msg,
             settings=settings,
         )
         trainee_session.save_current_contact_id.assert_not_awaited()
         assert callback_answer.text is not None
         text_lower = callback_answer.text
         assert "не найден" in text_lower or "topilmadi" in text_lower
+
+    async def test_paints_tabs_red_on_card_open(self) -> None:
+        """S60: opening a card blocks the 💎/❓ tabs (red) via set_anchor_block."""
+        from unittest.mock import MagicMock
+
+        from call_bot.features.trainee.handlers.card import handle_on_contact
+        from call_bot.repositories.redis_session import RedisTraineeSession
+        from call_bot.services.main_message_service import MainMessageService
+        from call_bot.services.protocols import CardDataFetcher
+        from libs.config import CallBotConfig, Settings
+
+        settings = Settings(
+            bot_token="x", database_url="postgresql://x", debug=True,
+            call=CallBotConfig(webapp_url=""),
+        )  # type: ignore[call-arg]
+        card_fetcher = AsyncMock(spec=CardDataFetcher)
+        card_fetcher.get_card_data.return_value = _make_card_data()
+        trainee_session = AsyncMock(spec=RedisTraineeSession)
+        main_msg = AsyncMock(spec=MainMessageService)
+        callback_answer = MagicMock()
+        bot = MagicMock()
+
+        await handle_on_contact(
+            bot=bot, telegram_id=100, contact_id=42,
+            callback_answer=callback_answer, card_fetcher=card_fetcher,
+            trainee_session=trainee_session, main_msg=main_msg, settings=settings,
+        )
+
+        main_msg.set_anchor_block.assert_awaited_once_with(
+            100, blocked_tabs=frozenset({"potential", "qa"})
+        )
+
+    async def test_no_block_on_not_found(self) -> None:
+        """S60: a vanished card does NOT block the tabs."""
+        from unittest.mock import MagicMock
+
+        from call_bot.features.trainee.handlers.card import handle_on_contact
+        from call_bot.repositories.redis_session import RedisTraineeSession
+        from call_bot.services.main_message_service import MainMessageService
+        from call_bot.services.protocols import CardDataFetcher
+        from libs.config import CallBotConfig, Settings
+
+        settings = Settings(
+            bot_token="x", database_url="postgresql://x", debug=True,
+            call=CallBotConfig(webapp_url=""),
+        )  # type: ignore[call-arg]
+        card_fetcher = AsyncMock(spec=CardDataFetcher)
+
+        async def _raise(*_a: object, **_kw: object) -> None:
+            raise ExceptionGroup("g", [ContactNotFoundError(contact_id=42)])
+
+        card_fetcher.get_card_data.side_effect = _raise
+        trainee_session = AsyncMock(spec=RedisTraineeSession)
+        main_msg = AsyncMock(spec=MainMessageService)
+        callback_answer = MagicMock()
+        callback_answer.text = None
+        bot = MagicMock()
+
+        await handle_on_contact(
+            bot=bot, telegram_id=100, contact_id=42,
+            callback_answer=callback_answer, card_fetcher=card_fetcher,
+            trainee_session=trainee_session, main_msg=main_msg, settings=settings,
+        )
+
+        main_msg.set_anchor_block.assert_not_awaited()
 
 
 class TestOnCallMarkCalled:

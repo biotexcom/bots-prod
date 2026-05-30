@@ -2,6 +2,7 @@
 
 from copy import replace
 
+import structlog
 from aiogram import Bot, F, Router, flags
 from aiogram.types import CallbackQuery
 from aiogram.utils.callback_answer import CallbackAnswer
@@ -13,6 +14,7 @@ from call_bot.features.trainee.render_card import fire_and_forget_render
 from call_bot.features.trainee.templates import ContactCardTemplates
 from call_bot.models.contact_phone import primary_phone
 from call_bot.repositories.redis_session import RedisTraineeSession
+from call_bot.services.main_message_service import MainMessageService
 from call_bot.services.protocols import (
     CallHistoryRefresher,
     CardDataFetcher,
@@ -20,6 +22,8 @@ from call_bot.services.protocols import (
 )
 from libs.config import Settings
 from libs.i18n import _lang_var
+
+logger = structlog.get_logger(__name__)
 
 
 async def handle_on_contact(
@@ -30,9 +34,11 @@ async def handle_on_contact(
     callback_answer: CallbackAnswer,
     card_fetcher: CardDataFetcher,
     trainee_session: RedisTraineeSession,
+    main_msg: MainMessageService,
     settings: Settings,
 ) -> None:
-    """Extracted for direct test invocation. Tracks current_contact_id on success."""
+    """Extracted for direct test invocation. Tracks current_contact_id +
+    paints the 💎/❓ tabs red (S60) on success."""
     data = None
     try:
         data = await card_fetcher.get_card_data(telegram_id, contact_id)
@@ -44,6 +50,12 @@ async def handle_on_contact(
 
     await trainee_session.save_current_contact_id(telegram_id, contact_id)
     fire_and_forget_render(bot, telegram_id, data, webapp_url=settings.call.webapp_url)
+    await main_msg.set_anchor_block(
+        telegram_id, blocked_tabs=frozenset({"potential", "qa"})
+    )
+    logger.info(
+        "obzvon_card_opened_blocked", telegram_id=telegram_id, contact_id=contact_id
+    )
 
 
 def create_card_router() -> Router:
@@ -59,6 +71,7 @@ def create_card_router() -> Router:
         callback_answer: CallbackAnswer,
         card_fetcher: FromDishka[CardDataFetcher],
         trainee_session: FromDishka[RedisTraineeSession],
+        main_msg: FromDishka[MainMessageService],
         settings: FromDishka[Settings],
     ) -> None:
         """Show contact card."""
@@ -71,6 +84,7 @@ def create_card_router() -> Router:
             callback_answer=callback_answer,
             card_fetcher=card_fetcher,
             trainee_session=trainee_session,
+            main_msg=main_msg,
             settings=settings,
         )
 
