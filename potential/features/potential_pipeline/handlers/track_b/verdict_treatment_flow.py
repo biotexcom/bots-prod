@@ -39,8 +39,8 @@ from potential.features.potential_pipeline.render.flow_screen import (
     make_flow_screen_builder,
     show_stage2_calendar,
 )
-from potential.features.potential_pipeline.render.main_card import (
-    fire_and_forget_card_render,
+from potential.features.potential_pipeline.render.repost import (
+    repost_main_card_fresh,
 )
 from potential.features.potential_pipeline.render.sub_doctor_1st import (
     fire_and_forget_sub_doctor_1st_render,
@@ -50,6 +50,7 @@ from potential.features.potential_pipeline.templates.doctor_1st_templates import
 )
 from potential.models.enums import TrackBStageKind
 from potential.providers.normalizer import NormalizerProcessManager
+from potential.repositories.redis_potential_session import RedisPotentialSession
 from potential.services.protocols import (
     AnalysisVerdictRecorder,
     CardFetcher,
@@ -232,6 +233,7 @@ def create_verdict_treatment_flow_router() -> Router:
         state: FSMContext,
         recorder: FromDishka[AnalysisVerdictRecorder],
         card_fetcher: FromDishka[CardFetcher],
+        pot_session: FromDishka[RedisPotentialSession],
         bot: FromDishka[Bot],
         settings: FromDishka[Settings],
     ) -> None:
@@ -280,20 +282,19 @@ def create_verdict_treatment_flow_router() -> Router:
             full_ru=full_ru,
             full_uz=full_uz,
         )
-        delete_ids = [i for i in [calendar_msg_id, *cli_msg_ids] if i]
-        if delete_ids:
-            with contextlib.suppress(*_TG_ERRORS):
-                await bot.delete_messages(telegram_id, delete_ids)
         card2 = await card_fetcher.fetch_card(
             contact_id=entity_id,
             telegram_id=telegram_id,
         )
-        fire_and_forget_card_render(
+        # Bug #1: re-post the card fresh (deletes old card + calendar + CLI).
+        await repost_main_card_fresh(
             bot,
-            telegram_id,
-            card2,
-            msg_id=entry_msg_id,
-            webapp_url=settings.call.webapp_url or "",
+            pot_session,
+            telegram_id=telegram_id,
+            card=card2,
+            old_msg_id=entry_msg_id,
+            clutter_msg_ids=[i for i in [calendar_msg_id, *cli_msg_ids] if i],
+            webapp_url=settings.call.webapp_url,
         )
 
     @parent.callback_query(

@@ -49,7 +49,8 @@ def test_treatment_prolong_stage2_save_renders_main_card_not_sub_treatment() -> 
     stage2_save_start = src.index("async def stage2_calendar_step(")
     stage2_save_end = src.index("async def stage2_cancel(", stage2_save_start)
     stage2_save = src[stage2_save_start:stage2_save_end]
-    assert "fire_and_forget_card_render" in stage2_save
+    # Bug #1: SAVE re-posts the main card fresh (not an in-place sub render).
+    assert "repost_main_card_fresh" in stage2_save
     assert "fire_and_forget_sub_treatment_render" not in stage2_save
     stage2_cancel_start = stage2_save_end
     stage2_cancel = src[stage2_cancel_start:]

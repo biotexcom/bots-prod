@@ -33,7 +33,8 @@ def test_stage2_renders_main_card_not_sub_result() -> None:
     stage2_start = src.index("async def stage2_calendar_step(")
     stage2_end = src.index("async def stage2_cancel(", stage2_start)
     stage2 = src[stage2_start:stage2_end]
-    assert "fire_and_forget_card_render" in stage2
+    # Bug #1: SAVE re-posts the main card fresh (not an in-place sub render).
+    assert "repost_main_card_fresh" in stage2
     assert "fire_and_forget_sub_analyses_result_render" not in stage2
 
 

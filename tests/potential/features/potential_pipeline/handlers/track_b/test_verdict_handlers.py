@@ -55,8 +55,9 @@ def test_verdict_treatment_stage2_save_renders_main_card_not_sub_result() -> Non
     stage2_save_start = src.index("async def stage2_calendar_step(")
     stage2_save_end = src.index("async def stage2_cancel(", stage2_save_start)
     stage2_save = src[stage2_save_start:stage2_save_end]
-    assert "fire_and_forget_card_render" in stage2_save, (
-        "S13 §5: stage2 SAVE must render main card"
+    # Bug #1: SAVE re-posts the main card fresh (not an in-place sub render).
+    assert "repost_main_card_fresh" in stage2_save, (
+        "S13 §5 + Bug #1: stage2 SAVE must re-post the main card fresh"
     )
     assert "fire_and_forget_sub_analyses_result_render" not in stage2_save, (
         "S13 §5: stage2 SAVE must NOT render sub-analyses-result"
