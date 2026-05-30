@@ -30,3 +30,5 @@ class Contact(BaseModel):
     disposition_by: int | None = None
     noanswer_streak: int = 0
     program_type: str | None = None
+    source: str | None = None
+    ad_first_called_at: datetime | None = None
