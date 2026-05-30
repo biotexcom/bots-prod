@@ -26,6 +26,7 @@ from call_bot.features.trainee.templates import BatchListTemplates
 from call_bot.repositories.contact_phone_repo import ContactPhoneRepository
 from call_bot.repositories.redis_call_state import RedisCallState
 from call_bot.repositories.redis_session import RedisTraineeSession
+from call_bot.services.main_message_service import MainMessageService
 from libs.common.schedule_delete import schedule_delete
 from libs.config import Settings
 from libs.telegram.colored_button import styled_button
@@ -60,6 +61,32 @@ def _validate_phone(raw: str) -> str | None:
     return None
 
 
+async def handle_on_add_contact(
+    *,
+    bot: Bot,
+    telegram_id: int,
+    message_id: int,
+    state: FSMContext,
+    session: RedisTraineeSession,
+    main_msg: MainMessageService,
+) -> None:
+    """Enter the add-contact flow: set the flag, prompt for a phone, block tabs
+    (S60). Extracted for direct test invocation."""
+    await state.set_state(AddContactSG.waiting_phone)
+    await session.save_adding_contact(telegram_id, True)
+    await edit_message(
+        bot,
+        chat_id=telegram_id,
+        message_id=message_id,
+        text=BatchListTemplates.phone_prompt(),
+        reply_markup=InlineKeyboardMarkup(inline_keyboard=[[_cancel_btn()]]),
+    )
+    await main_msg.set_anchor_block(
+        telegram_id, blocked_tabs=frozenset({"potential", "qa"})
+    )
+    logger.info("add_contact_entered_blocked", telegram_id=telegram_id)
+
+
 def create_add_contact_router() -> Router:
     router = Router(name="add_contact_flow")
 
@@ -68,19 +95,19 @@ def create_add_contact_router() -> Router:
     async def on_add_contact(
         callback: CallbackQuery,
         state: FSMContext,
+        session: FromDishka[RedisTraineeSession],
+        main_msg: FromDishka[MainMessageService],
     ) -> None:
         assert callback.from_user is not None
         assert callback.bot is not None
         assert callback.message is not None
-        await state.set_state(AddContactSG.waiting_phone)
-        await edit_message(
-            callback.bot,
-            chat_id=callback.from_user.id,
+        await handle_on_add_contact(
+            bot=callback.bot,
+            telegram_id=callback.from_user.id,
             message_id=callback.message.message_id,
-            text=BatchListTemplates.phone_prompt(),
-            reply_markup=InlineKeyboardMarkup(
-                inline_keyboard=[[_cancel_btn()]],
-            ),
+            state=state,
+            session=session,
+            main_msg=main_msg,
         )
 
     @router.message(StateFilter(AddContactSG.waiting_phone), F.text)
