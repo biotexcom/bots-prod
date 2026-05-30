@@ -43,6 +43,7 @@ def _make_service(
 class TestGetBatch:
     async def test_assigns_contacts(self) -> None:
         reader = AsyncMock()
+        reader.assign_priority_batch.return_value = []
         reader.assign_batch.return_value = [
             _fake_contact(11),
             _fake_contact(12),
@@ -51,12 +52,14 @@ class TestGetBatch:
 
         result = await service.get_batch(telegram_id=777, last_contact_id=10)
 
-        assert len(result) == 2
-        assert result[0].id == 11
+        assert len(result.contacts) == 2
+        assert result.contacts[0].id == 11
+        assert result.cursor == 12
         reader.assign_batch.assert_awaited_once_with(777, 10, 10)
 
     async def test_starts_from_zero_when_no_cursor(self) -> None:
         reader = AsyncMock()
+        reader.assign_priority_batch.return_value = []
         reader.assign_batch.return_value = [_fake_contact(1)]
         service = _make_service(reader=reader)
 
@@ -66,6 +69,7 @@ class TestGetBatch:
 
     async def test_wraps_around(self) -> None:
         reader = AsyncMock()
+        reader.assign_priority_batch.return_value = []
         reader.assign_batch.side_effect = [
             [],  # cursor at end
             [_fake_contact(1)],  # wrap to beginning
@@ -74,12 +78,13 @@ class TestGetBatch:
 
         result = await service.get_batch(telegram_id=777, last_contact_id=99999)
 
-        assert len(result) == 1
-        assert result[0].id == 1
+        assert len(result.contacts) == 1
+        assert result.contacts[0].id == 1
         assert reader.assign_batch.await_count == 2
 
     async def test_raises_exhausted_when_empty(self) -> None:
         reader = AsyncMock()
+        reader.assign_priority_batch.return_value = []
         reader.assign_batch.return_value = []
         service = _make_service(reader=reader)
 
@@ -88,6 +93,7 @@ class TestGetBatch:
 
     async def test_raises_exhausted_on_wrap_when_still_empty(self) -> None:
         reader = AsyncMock()
+        reader.assign_priority_batch.return_value = []
         reader.assign_batch.return_value = []
         service = _make_service(reader=reader)
 
@@ -97,6 +103,7 @@ class TestGetBatch:
     async def test_no_wrap_when_cursor_is_zero(self) -> None:
         """last_contact_id=0: already from beginning, no wrap."""
         reader = AsyncMock()
+        reader.assign_priority_batch.return_value = []
         reader.assign_batch.return_value = []
         service = _make_service(reader=reader)
 
@@ -109,6 +116,7 @@ class TestGetBatch:
     async def test_wrap_around_calls_with_zero(self) -> None:
         """Wrap-around explicitly passes after_id=0 to start from beginning."""
         reader = AsyncMock()
+        reader.assign_priority_batch.return_value = []
         reader.assign_batch.side_effect = [
             [],  # first call at cursor
             [_fake_contact(5)],  # wrap to beginning
@@ -429,9 +437,9 @@ class TestResumeBatch:
         result = await service.resume_batch(telegram_id=777)
 
         assert result is not None
-        assert len(result) == 10
-        assert result[0].id == 1
-        assert result[3].id == 11
+        assert len(result.contacts) == 10
+        assert result.contacts[0].id == 1
+        assert result.contacts[3].id == 11
 
     async def test_returns_none_when_no_assigned(self) -> None:
         assignment_fetcher = AsyncMock()
@@ -453,7 +461,7 @@ class TestResumeBatch:
         result = await service.resume_batch(telegram_id=777)
 
         assert result is not None
-        assert len(result) == 10
+        assert len(result.contacts) == 10
         reader.assign_batch.assert_not_awaited()
 
     async def test_topup_wraps_around(self) -> None:
@@ -466,7 +474,7 @@ class TestResumeBatch:
         result = await service.resume_batch(telegram_id=777)
 
         assert result is not None
-        assert len(result) == 3
+        assert len(result.contacts) == 3
 
 
 class TestReleaseAndGetBatch:
@@ -482,6 +490,7 @@ class TestReleaseAndGetBatch:
         assignment_releaser.release_assigned.side_effect = mock_release
 
         reader = AsyncMock()
+        reader.assign_priority_batch.return_value = []
 
         async def mock_assign(tid: int, count: int, after: int) -> list[Contact]:
             call_order.append("assign")
@@ -497,7 +506,7 @@ class TestReleaseAndGetBatch:
         )
 
         assert call_order == ["release", "assign"]
-        assert len(result) == 1
+        assert len(result.contacts) == 1
 
 
 def _fake_manager(telegram_id: int, manager_id: int) -> Manager:
@@ -528,14 +537,15 @@ class TestLoadBatch:
 
         result = await service.load_batch(telegram_id=777, last_contact_id=50)
 
-        assert len(result) == 2
-        assert result[0].id == 1
+        assert len(result.contacts) == 2
+        assert result.contacts[0].id == 1
 
     async def test_gets_new_when_no_assigned(self) -> None:
         """resume_batch returns None, last_contact_id=50 -> calls get_batch(50)."""
         assignment_fetcher = AsyncMock()
         assignment_fetcher.get_assigned_contacts.return_value = []
         reader = AsyncMock()
+        reader.assign_priority_batch.return_value = []
         reader.assign_batch.return_value = [_fake_contact(51), _fake_contact(52)]
 
         service = _make_service(
@@ -545,7 +555,7 @@ class TestLoadBatch:
 
         result = await service.load_batch(telegram_id=777, last_contact_id=50)
 
-        assert len(result) == 2
+        assert len(result.contacts) == 2
         reader.assign_batch.assert_awaited_once_with(777, 10, 50)
 
     async def test_computes_start_position_for_new_trainee(self) -> None:
@@ -555,6 +565,7 @@ class TestLoadBatch:
         reader = AsyncMock()
         reader.count_all.return_value = 100
         reader.get_id_at_offset.return_value = 1
+        reader.assign_priority_batch.return_value = []
         reader.assign_batch.return_value = [_fake_contact(1)]
         manager_reader = AsyncMock()
         manager_reader.get_active_by_role.return_value = [
@@ -569,7 +580,7 @@ class TestLoadBatch:
 
         result = await service.load_batch(telegram_id=777, last_contact_id=None)
 
-        assert len(result) == 1
+        assert len(result.contacts) == 1
         manager_reader.get_active_by_role.assert_awaited_once_with(
             ManagerRole.TRAINEE,
         )
@@ -579,6 +590,7 @@ class TestLoadBatch:
         assignment_fetcher = AsyncMock()
         assignment_fetcher.get_assigned_contacts.return_value = []
         reader = AsyncMock()
+        reader.assign_priority_batch.return_value = []
         reader.assign_batch.return_value = []
 
         service = _make_service(

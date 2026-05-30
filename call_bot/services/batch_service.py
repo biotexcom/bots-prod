@@ -17,6 +17,7 @@ from call_bot.repositories.protocols import (
     ContactCallMarker,
 )
 from call_bot.repositories.redis_call_state import RedisCallState
+from libs.common.ad_sources import is_ad_source
 from libs.models.enums import ManagerRole
 from libs.repositories.protocols import ManagerRoleReader
 
@@ -184,31 +185,43 @@ class BatchService:
         )
         return len(updates)
 
-    async def resume_batch(self, telegram_id: int) -> list[Contact] | None:
-        """Get existing assigned contacts for a returning trainee.
+    async def resume_batch(self, telegram_id: int) -> BatchResult | None:
+        """Resume a returning trainee's assigned batch.
 
-        Returns None if no assigned contacts. Tops up to BATCH_SIZE with new.
+        Fresh ad leads (source in AD_SOURCES, not yet called) float to the top;
+        the rest keep id order. Tops up to BATCH_SIZE. cursor is the max id of
+        the NORMAL portion (existing non-fresh-ad assigned + top-up), never a
+        floated fresh ad lead.
         """
         existing = await self._assignment_fetcher.get_assigned_contacts(telegram_id)
         if not existing:
             return None
 
-        need = BATCH_SIZE - len(existing)
+        def _is_fresh_ad(c: Contact) -> bool:
+            return is_ad_source(c.source) and c.ad_first_called_at is None
+
+        fresh_ad = [c for c in existing if _is_fresh_ad(c)]
+        rest = [c for c in existing if not _is_fresh_ad(c)]
+        ordered = fresh_ad + rest
+
+        need = BATCH_SIZE - len(ordered)
         added: list[Contact] = []
         if need > 0:
-            last_id = max(c.id for c in existing)
+            last_id = max((c.id for c in rest), default=0)
             added = await self._reader.assign_batch(telegram_id, need, last_id)
-            if not added:
+            if not added and last_id:
                 added = await self._reader.assign_batch(telegram_id, need, 0)
 
-        contacts = existing + added
+        normal_ids = [c.id for c in rest] + [c.id for c in added]
+        cursor = max(normal_ids, default=0)
         logger.info(
             "batch_resumed",
             telegram_id=telegram_id,
             existing=len(existing),
             added=len(added),
+            fresh_ad=len(fresh_ad),
         )
-        return contacts
+        return BatchResult(contacts=ordered + added, cursor=cursor)
 
     async def release_and_get_batch(
         self,
