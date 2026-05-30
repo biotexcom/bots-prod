@@ -42,6 +42,9 @@ from potential.features.potential_pipeline.render.flow_screen import (
 from potential.features.potential_pipeline.render.main_card import (
     fire_and_forget_card_render,
 )
+from potential.features.potential_pipeline.render.repost import (
+    repost_main_card_fresh,
+)
 from potential.features.potential_pipeline.render.sub_coke import (
     fire_and_forget_sub_coke_render,
 )
@@ -49,6 +52,7 @@ from potential.features.potential_pipeline.templates.period_templates import (
     CokeActiveTemplates,
 )
 from potential.providers.normalizer import NormalizerProcessManager
+from potential.repositories.redis_potential_session import RedisPotentialSession
 from potential.services.protocols import CardFetcher, CokeExtender
 
 logger = structlog.get_logger(__name__)
@@ -150,6 +154,7 @@ def create_coke_extend_router() -> Router:
         process_manager: FromDishka[NormalizerProcessManager],
         card_fetcher: FromDishka[CardFetcher],
         extender: FromDishka[CokeExtender],
+        pot_session: FromDishka[RedisPotentialSession],
         bot: FromDishka[Bot],
         settings: FromDishka[Settings],
     ) -> None:
@@ -187,18 +192,20 @@ def create_coke_extend_router() -> Router:
             full_ru=ctx.full_ru,
             full_uz=ctx.full_uz,
         )
-        if cli_msg_ids:
-            with contextlib.suppress(*_TG_ERRORS):
-                await bot.delete_messages(ctx.telegram_id, cli_msg_ids)
         card2 = await card_fetcher.fetch_card(
             contact_id=ctx.entity_id,
             telegram_id=ctx.telegram_id,
         )
-        fire_and_forget_card_render(
+        # Bug #1: re-post the card as a fresh bottom message. The helper deletes
+        # the old card (entry_msg_id) + the CLI clutter itself, sends the card
+        # anew, and persists the new main_msg_id for all later navigation.
+        await repost_main_card_fresh(
             bot,
-            ctx.telegram_id,
-            card2,
-            msg_id=entry_msg_id,
+            pot_session,
+            telegram_id=ctx.telegram_id,
+            card=card2,
+            old_msg_id=entry_msg_id,
+            clutter_msg_ids=cli_msg_ids,
             webapp_url=settings.call.webapp_url,
         )
 
