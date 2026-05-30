@@ -21,6 +21,11 @@ from libs.templates.content_filter import ContentFilterTemplates
             "✍️ Отправь текстом, пожалуйста",
             "✍️ Iltimos, matn yuboring",
         ),
+        (
+            "send_text_formal",
+            "✍️ Отправьте, пожалуйста, текстом",
+            "✍️ Iltimos, matn ko'rinishida yuboring",
+        ),
     ],
 )
 def test_content_filter_templates_bilingual(

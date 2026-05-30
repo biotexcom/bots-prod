@@ -29,6 +29,14 @@ class ContentFilterTemplates:
         )
 
     @staticmethod
+    def send_text_formal() -> str:
+        """Polite вы-form variant for PUBLIC text steps (ad intake)."""
+        return _t(
+            ru="✍️ Отправьте, пожалуйста, текстом",
+            uz="✍️ Iltimos, matn ko'rinishida yuboring",
+        )
+
+    @staticmethod
     def translation_in_progress() -> str:
         return _t(
             ru="❗Дождитесь ответа модели",
