@@ -170,13 +170,6 @@ def test_popup_in_program_ru_uz() -> None:
     assert "dasturda" in MainCardTemplates.popup_in_program()
 
 
-def test_popup_not_joined_ru_uz() -> None:
-    _lang_var.set("ru")
-    assert "не попала" in MainCardTemplates.popup_not_joined()
-    _lang_var.set("uz")
-    assert "tushmagan" in MainCardTemplates.popup_not_joined()
-
-
 def test_popup_other_active_blocks_ab_ru_uz() -> None:
     _lang_var.set("ru")
     assert '"Другое"' in MainCardTemplates.popup_other_active_blocks_ab()

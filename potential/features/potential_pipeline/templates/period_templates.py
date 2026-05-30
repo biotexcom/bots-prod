@@ -178,16 +178,6 @@ class PeriodCancelTemplates:
         )
 
     @staticmethod
-    def manual_prompt() -> str:
-        return _t(
-            ru='❌ Отменить "ждём месячные"\n\nНапиши своими словами как правильно',
-            uz=(
-                '❌ "Oylik kutilmoqda" ni bekor qilish\n\n'
-                "O'z so'zlaringiz bilan to'g'ri yozing"
-            ),
-        )
-
-    @staticmethod
     def btn_save() -> str:
         return _t(ru="✅ Сохранить", uz="✅ Saqlash")
 
@@ -242,13 +232,6 @@ class CokeStopTemplates:
                 f'Matningiz: "{original}"\n\n'
                 "⚠️ Avtomatik qayta ishlab bo'lmadi — tekshiring va tasdiqlang."
             ),
-        )
-
-    @staticmethod
-    def manual_prompt() -> str:
-        return _t(
-            ru="❌ Перестала пить коки\n\nНапиши своими словами как правильно",
-            uz="❌ Kokini ichishni to'xtatdi\n\nO'z so'zlaringiz bilan to'g'ri yozing",
         )
 
     @staticmethod

@@ -162,13 +162,6 @@ class MainCardTemplates:
         )
 
     @staticmethod
-    def popup_not_joined() -> str:
-        return _t(
-            ru="⚠️ Девушка не попала в программу — треки недоступны",
-            uz="⚠️ Qiz dasturga tushmagan — treklar mavjud emas",
-        )
-
-    @staticmethod
     def popup_other_active_blocks_ab() -> str:
         return _t(
             ru='⚠️ Сначала закрой "Другое"',
