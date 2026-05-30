@@ -63,3 +63,75 @@ class TextStep:
         if self.next_state is not None and self.next_screen is None:
             msg = "next_screen is required when next_state is set"
             raise ValueError(msg)
+
+
+def register_text_step(
+    router: Router,
+    step: TextStep,
+    *,
+    anchor: Callable[[int], Awaitable[int | None]],
+    on_done: Callable[[int, dict[str, Any]], Awaitable[None]] | None = None,
+    on_anchor_lost: Callable[[int], Awaitable[None]] | None = None,
+) -> None:
+    """Register the message handler for one `TextStep` on `router`.
+
+    `anchor(telegram_id)` resolves the living anchor msg-id (None → the
+    consumer's flow key expired → recovery). On valid input: store the value,
+    delete the user's message, then advance (`next_state` + edit anchor via
+    `next_screen`) or finish (`on_done`). On invalid input: a 3s self-deleting
+    reply; the anchor prompt is untouched. Content-TYPE is enforced by the
+    global ContentFilterMiddleware — the consumer registers a ContentRule per
+    step state; this handler only matches `F.text`.
+    """
+
+    @router.message(StateFilter(step.state), F.text)
+    async def _on_text(message: Message, state: FSMContext) -> None:
+        assert message.from_user is not None
+        assert message.bot is not None
+        assert message.text is not None
+        tid = message.from_user.id
+        raw = message.text.strip()
+
+        result = step.validate(raw)
+        logger.info(
+            "flow_step_input",
+            state=step.state.state,
+            content_type="text",
+            ok=result.ok,
+            telegram_id=tid,
+        )
+
+        if not result.ok:
+            await reply_and_autodelete(message, result.value)
+            return
+
+        anchor_msg_id = await anchor(tid)
+        if anchor_msg_id is None:
+            # No silent dead-end (AD1-2 / logging.md §5).
+            if on_anchor_lost is not None:
+                await on_anchor_lost(tid)
+            else:
+                logger.error("flow_anchor_lost", state=step.state.state, telegram_id=tid)
+            return
+
+        with contextlib.suppress(TelegramBadRequest, TelegramNotFound):
+            await message.bot.delete_message(tid, message.message_id)
+
+        await state.update_data({step.store_key: result.value})
+        data = await state.get_data()
+
+        if step.next_state is None:
+            if on_done is not None:
+                await on_done(tid, data)
+            return
+
+        await state.set_state(step.next_state)
+        assert step.next_screen is not None  # guaranteed by __post_init__
+        text, keyboard = step.next_screen(data)
+        await edit_message(
+            message.bot,
+            chat_id=tid,
+            message_id=anchor_msg_id,
+            text=text,
+            reply_markup=keyboard,
+        )
