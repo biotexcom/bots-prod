@@ -11,6 +11,7 @@ from aiogram import Bot
 from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup, WebAppInfo
 
 from call_bot.features.trainee.callbacks import TraineeAction
+from call_bot.features.trainee.render_card_trash import render_trash_block
 from call_bot.features.trainee.templates import (
     ContactCardTemplates,
     DispositionTemplates,
@@ -279,6 +280,9 @@ def build_card_content(
         parts.append(flags.result_text)
     if flags.selected_disposition:
         parts.append(flags.selected_disposition)
+    archive_block = render_trash_block(data.archive)
+    if archive_block:
+        parts.append(archive_block)
     return (
         "\n\n".join(parts),
         build_card_keyboard(data.contact.id, flags, webapp_url=webapp_url),

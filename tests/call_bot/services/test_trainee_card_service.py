@@ -51,11 +51,14 @@ class TestGetCardData:
         phones = [_make_phone()]
         phone_reader.get_by_contact_id.return_value = phones
 
+        archive_reader = AsyncMock()
+        archive_reader.get_archive_history_by_contact.return_value = None
         service = TraineeCardService(
             session=session,
             call_state=call_state,
             reader=reader,
             phone_reader=phone_reader,
+            archive_reader=archive_reader,
         )
         result = await service.get_card_data(telegram_id=100, contact_id=42)
 
@@ -75,11 +78,14 @@ class TestGetCardData:
         phone_reader = AsyncMock()
         phone_reader.get_by_contact_id.return_value = []
 
+        archive_reader = AsyncMock()
+        archive_reader.get_archive_history_by_contact.return_value = None
         service = TraineeCardService(
             session=session,
             call_state=call_state,
             reader=reader,
             phone_reader=phone_reader,
+            archive_reader=archive_reader,
         )
         await service.get_card_data(telegram_id=200, contact_id=55)
 
@@ -98,11 +104,14 @@ class TestGetCardData:
         phone_reader = AsyncMock()
         phone_reader.get_by_contact_id.return_value = []
 
+        archive_reader = AsyncMock()
+        archive_reader.get_archive_history_by_contact.return_value = None
         service = TraineeCardService(
             session=session,
             call_state=call_state,
             reader=reader,
             phone_reader=phone_reader,
+            archive_reader=archive_reader,
         )
         result = await service.get_card_data(telegram_id=100, contact_id=42)
 
@@ -123,11 +132,14 @@ class TestGetCardData:
         ]
         phone_reader.get_by_contact_id.return_value = phones
 
+        archive_reader = AsyncMock()
+        archive_reader.get_archive_history_by_contact.return_value = None
         service = TraineeCardService(
             session=session,
             call_state=call_state,
             reader=reader,
             phone_reader=phone_reader,
+            archive_reader=archive_reader,
         )
         result = await service.get_card_data(telegram_id=100, contact_id=42)
 

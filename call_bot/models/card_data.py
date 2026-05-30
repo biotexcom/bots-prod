@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass, field
 
+from call_bot.models.archive_history import ArchiveHistory
 from call_bot.models.call_state import ContactState
 from call_bot.models.contact import Contact
 from call_bot.models.contact_phone import ContactPhone
@@ -22,3 +23,4 @@ class CardData:
     call_state: ContactState
     msg_id: int | None
     phones: list[ContactPhone] = field(default_factory=list)
+    archive: ArchiveHistory | None = None

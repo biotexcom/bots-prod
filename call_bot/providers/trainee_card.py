@@ -2,7 +2,11 @@
 
 from dishka import AnyOf, Provider, Scope, provide
 
-from call_bot.repositories.protocols import ContactByIdReader, ContactPhoneReader
+from call_bot.repositories.protocols import (
+    ContactArchiveHistoryReader,
+    ContactByIdReader,
+    ContactPhoneReader,
+)
 from call_bot.repositories.redis_call_state import RedisCallState
 from call_bot.repositories.redis_session import RedisTraineeSession
 from call_bot.services.protocols import CardDataFetcher
@@ -19,10 +23,12 @@ class TraineeCardProvider(Provider):
         call_state: RedisCallState,
         reader: ContactByIdReader,
         phone_reader: ContactPhoneReader,
+        archive_reader: ContactArchiveHistoryReader,
     ) -> AnyOf[TraineeCardService, CardDataFetcher]:
         return TraineeCardService(
             session=session,
             call_state=call_state,
             reader=reader,
             phone_reader=phone_reader,
+            archive_reader=archive_reader,
         )
