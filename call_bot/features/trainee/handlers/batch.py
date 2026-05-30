@@ -6,7 +6,7 @@ batch keyboard attached.
 """
 
 import structlog
-from aiogram import F, Router, flags
+from aiogram import Bot, F, Router, flags
 from aiogram.types import CallbackQuery
 from aiogram.utils.callback_answer import CallbackAnswer
 from dishka.integrations.aiogram import FromDishka, inject
@@ -22,10 +22,40 @@ from call_bot.features.trainee.render_batch import (
 from call_bot.features.trainee.templates import BatchListTemplates
 from call_bot.repositories.redis_call_state import RedisCallState
 from call_bot.repositories.redis_session import RedisTraineeSession
+from call_bot.services.main_message_service import MainMessageService
 from call_bot.services.protocols import BatchFetcher
 from libs.config import Settings
 
 logger = structlog.get_logger(__name__)
+
+
+async def handle_on_back(
+    *,
+    bot: Bot,
+    telegram_id: int,
+    trainee_session: RedisTraineeSession,
+    call_state: RedisCallState,
+    main_msg: MainMessageService,
+    settings: Settings,
+) -> None:
+    """Return to the batch list from a card. Clears the card pointer and
+    resets the tab block to blue (S60). Extracted for direct test invocation."""
+    await trainee_session.save_current_contact_id(telegram_id, None)
+    await main_msg.set_anchor_block(telegram_id, blocked_tabs=frozenset())
+
+    batch = await trainee_session.get_batch(telegram_id)
+    main_msg_id = await trainee_session.get_main_msg_id(telegram_id)
+    if batch is not None and main_msg_id is not None:
+        states = await call_state.get_batch_states(telegram_id, batch)
+        fire_and_forget_batch_render(
+            bot,
+            telegram_id,
+            batch,
+            states,
+            main_msg_id,
+            webapp_url=settings.call.webapp_url,
+        )
+    logger.info("obzvon_back_to_list_unblocked", telegram_id=telegram_id)
 
 
 def create_batch_router() -> Router:
@@ -38,27 +68,19 @@ def create_batch_router() -> Router:
         callback: CallbackQuery,
         trainee_session: FromDishka[RedisTraineeSession],
         call_state: FromDishka[RedisCallState],
+        main_msg: FromDishka[MainMessageService],
         settings: FromDishka[Settings],
     ) -> None:
         """Return to batch list from contact card."""
         assert callback.bot is not None
-        telegram_id = callback.from_user.id
-
-        # Clear current contact — trainee is back on the list.
-        await trainee_session.save_current_contact_id(telegram_id, None)
-
-        batch = await trainee_session.get_batch(telegram_id)
-        main_msg_id = await trainee_session.get_main_msg_id(telegram_id)
-        if batch is not None and main_msg_id is not None:
-            states = await call_state.get_batch_states(telegram_id, batch)
-            fire_and_forget_batch_render(
-                callback.bot,
-                telegram_id,
-                batch,
-                states,
-                main_msg_id,
-                webapp_url=settings.call.webapp_url,
-            )
+        await handle_on_back(
+            bot=callback.bot,
+            telegram_id=callback.from_user.id,
+            trainee_session=trainee_session,
+            call_state=call_state,
+            main_msg=main_msg,
+            settings=settings,
+        )
 
     @router.callback_query(TraineeAction.filter(F.action == "new_batch"))
     @flags.callback_answer(pre=False)

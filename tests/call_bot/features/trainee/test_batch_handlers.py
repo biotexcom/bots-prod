@@ -10,36 +10,64 @@ from call_bot.models.enums import CallResult
 
 
 class TestOnBack:
-    """Test on_back handler logic — return to batch list."""
+    """handle_on_back clears the card pointer and resets the tab block (S60)."""
 
-    async def test_renders_batch_when_data_exists(self) -> None:
+    async def test_clears_contact_and_resets_block(self) -> None:
+        from unittest.mock import MagicMock
 
-        session = AsyncMock()
-        session.get_batch.return_value = [1, 2, 3]
-        session.get_msg_id.return_value = 999
-        call_state = AsyncMock()
-        call_state.get_batch_states.return_value = {
-            1: ContactState(),
-            2: ContactState(),
-            3: ContactState(),
-        }
+        from call_bot.features.trainee.handlers.batch import handle_on_back
+        from call_bot.models.call_state import ContactState
+        from call_bot.repositories.redis_call_state import RedisCallState
+        from call_bot.repositories.redis_session import RedisTraineeSession
+        from call_bot.services.main_message_service import MainMessageService
+        from libs.config import CallBotConfig, Settings
 
-        # Simulate the handler logic directly
-        telegram_id = 100
-        batch = await session.get_batch(telegram_id)
-        msg_id = await session.get_msg_id(telegram_id)
-        assert batch is not None
-        assert msg_id is not None
-        states = await call_state.get_batch_states(telegram_id, batch)
-        assert len(states) == 3
+        settings = Settings(
+            bot_token="x", database_url="postgresql://x", debug=True,
+            call=CallBotConfig(webapp_url=""),
+        )  # type: ignore[call-arg]
+        trainee_session = AsyncMock(spec=RedisTraineeSession)
+        trainee_session.get_batch.return_value = [1, 2, 3]
+        trainee_session.get_main_msg_id.return_value = 999
+        call_state = AsyncMock(spec=RedisCallState)
+        call_state.get_batch_states.return_value = {1: ContactState()}
+        main_msg = AsyncMock(spec=MainMessageService)
+        bot = MagicMock()
 
-    async def test_no_render_when_no_batch(self) -> None:
-        session = AsyncMock()
-        session.get_batch.return_value = None
-        session.get_msg_id.return_value = 999
+        await handle_on_back(
+            bot=bot, telegram_id=100, trainee_session=trainee_session,
+            call_state=call_state, main_msg=main_msg, settings=settings,
+        )
 
-        batch = await session.get_batch(100)
-        assert batch is None  # should not render
+        trainee_session.save_current_contact_id.assert_awaited_once_with(100, None)
+        main_msg.set_anchor_block.assert_awaited_once_with(100, blocked_tabs=frozenset())
+
+    async def test_resets_block_even_when_no_batch(self) -> None:
+        from unittest.mock import MagicMock
+
+        from call_bot.features.trainee.handlers.batch import handle_on_back
+        from call_bot.repositories.redis_call_state import RedisCallState
+        from call_bot.repositories.redis_session import RedisTraineeSession
+        from call_bot.services.main_message_service import MainMessageService
+        from libs.config import CallBotConfig, Settings
+
+        settings = Settings(
+            bot_token="x", database_url="postgresql://x", debug=True,
+            call=CallBotConfig(webapp_url=""),
+        )  # type: ignore[call-arg]
+        trainee_session = AsyncMock(spec=RedisTraineeSession)
+        trainee_session.get_batch.return_value = None
+        trainee_session.get_main_msg_id.return_value = None
+        call_state = AsyncMock(spec=RedisCallState)
+        main_msg = AsyncMock(spec=MainMessageService)
+        bot = MagicMock()
+
+        await handle_on_back(
+            bot=bot, telegram_id=100, trainee_session=trainee_session,
+            call_state=call_state, main_msg=main_msg, settings=settings,
+        )
+
+        main_msg.set_anchor_block.assert_awaited_once_with(100, blocked_tabs=frozenset())
 
 
 class TestOnNewBatch:
