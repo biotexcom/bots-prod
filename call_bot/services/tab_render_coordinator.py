@@ -72,11 +72,9 @@ def _on_potential_tab_render_done(task: asyncio.Task[int]) -> None:
 
 
 async def drain_pending_potential_tab_renders() -> None:
-    """Await all in-flight потенциальные tab renders (tests + graceful shutdown)."""
+    """Await all in-flight потенциальные tab renders. For tests only."""
     if _pending_potential_tab_renders:
-        await asyncio.gather(
-            *_pending_potential_tab_renders, return_exceptions=True
-        )
+        await asyncio.gather(*_pending_potential_tab_renders, return_exceptions=True)
 
 
 @dataclass(frozen=True, slots=True)
@@ -187,6 +185,12 @@ class TabRenderCoordinator:
             )
         else:
             text, kb = await self._render_potential(telegram_id)
+            # Persist the active tab SYNCHRONOUSLY before firing the background
+            # repost: the repost (delete + send + anchor-colour flip) is slow and
+            # also writes active_tab, but state coherency must not wait for it —
+            # a rapid follow-up tab tap reads get_active_tab and would otherwise
+            # see the stale tab (wrong "already active" toast + anchor mismatch).
+            await self._session.save_active_tab(telegram_id, target)
             # Bug #1 + #4: re-post the list as a fresh bottom message (so it
             # never sinks under leftover clutter), fire-and-forget (the spinner
             # is already stopped by CallbackAnswer pre=True).

@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
+import asyncio
 from typing import cast
 from unittest.mock import AsyncMock
 
 import pytest
+from aiogram.exceptions import TelegramBadRequest
 from fakeredis.aioredis import FakeRedis
+from structlog.testing import capture_logs
 
 from call_bot.repositories.redis_session import RedisTraineeSession
 from call_bot.services.tab_render_coordinator import (
@@ -178,12 +181,58 @@ async def test_switch_into_potential_is_fire_and_forget(
     # it is scheduled as a background task (fire-and-forget).
     assert result.already_active is False
     main_msg.repost_main.assert_not_awaited()
+    # active_tab is persisted SYNCHRONOUSLY (before the background repost runs),
+    # so a rapid follow-up tap reads the new tab — guards the deferred-write race.
+    assert await trainee_session.get_active_tab(tid) == "potential"
 
     await drain_pending_potential_tab_renders()
     # Re-entry re-posts (NOT edit-in-place render_main) so the list lands fresh
     # at the bottom of the chat.
     main_msg.repost_main.assert_awaited_once()
     main_msg.render_main.assert_not_awaited()
+
+
+async def test_potential_tab_render_failure_is_logged(
+    trainee_session: RedisTraineeSession,
+    pot_session: RedisPotentialSession,
+) -> None:
+    # logging.md §5 / error-handling.md §3: a backgrounded repost that raises
+    # MUST surface via logger.error so TelegramErrorHandler forwards it to the
+    # topic — never fail silently with the trainee stuck on a stale list.
+    tid = 7
+    await trainee_session.save_active_tab(tid, "obzvon")
+    await trainee_session.save_main_msg_id(tid, 999)
+    await pot_session.save_ui_state(
+        tid, page=1, filter_key=None, opened_contact_id=None
+    )
+    coord = _coord(trainee_session=trainee_session, pot_session=pot_session)
+    cast(AsyncMock, coord._list_fetcher).fetch_page.return_value = AsyncMock(
+        rows=(),
+        page=1,
+        total_pages=0,
+        total=0,
+        filter=None,
+        counts={},
+        total_unfiltered=None,
+        prev_neighbour_row=None,
+        next_neighbour_row=None,
+        search_query=None,
+        sub_filter=None,
+        sub_counts=None,
+    )
+    main_msg = cast(AsyncMock, coord._main_msg)
+    main_msg.repost_main.side_effect = TelegramBadRequest(
+        method=AsyncMock(), message="boom"
+    )
+
+    with capture_logs() as logs:
+        await coord.switch_tab(tid, target="potential")
+        await drain_pending_potential_tab_renders()
+        await asyncio.sleep(0)  # flush the task's done-callback
+
+    failures = [e for e in logs if e["event"] == "potential_tab_render_failed"]
+    assert len(failures) == 1
+    assert failures[0]["log_level"] == "error"
 
 
 async def test_switch_to_potential_allowed_when_on_obzvon_list(
