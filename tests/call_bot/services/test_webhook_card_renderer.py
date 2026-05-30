@@ -5,13 +5,27 @@ from __future__ import annotations
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
+import stamina
 from aiogram import Bot
+from aiogram.exceptions import TelegramBadRequest, TelegramNetworkError
+from aiogram.methods import GetMe
+from structlog.testing import capture_logs
 
 from call_bot.errors import ContactNotFoundError
 from call_bot.repositories.redis_session import RedisTraineeSession
 from call_bot.services.protocols import CardDataFetcher
 from call_bot.services.webhook_card_renderer import WebhookCardRenderer
 from libs.config import CallBotConfig, Settings
+
+
+def _net_error() -> TelegramNetworkError:
+    """Transient TCP-level error (connection reset / timeout)."""
+    return TelegramNetworkError(method=GetMe(), message="connection reset")
+
+
+def _bad_request() -> TelegramBadRequest:
+    """Permanent 400 — must NOT be retried."""
+    return TelegramBadRequest(method=GetMe(), message="message is not modified")
 
 
 def _make_settings() -> Settings:
@@ -123,3 +137,72 @@ async def test_contact_not_found_logged_and_swallowed(
     svc = WebhookCardRenderer(card_fetcher_mock, bot_mock, session_mock, settings_obj)
     # Should not raise
     await svc.render_if_active(111, 42)
+
+
+async def test_render_retries_once_on_network_error(
+    session_mock: AsyncMock,
+    card_fetcher_mock: AsyncMock,
+    bot_mock: MagicMock,
+    settings_obj: Settings,
+) -> None:
+    fake_data = MagicMock()
+    fake_data.call_state.lang = "ru"
+    card_fetcher_mock.get_card_data = AsyncMock(return_value=fake_data)
+    svc = WebhookCardRenderer(card_fetcher_mock, bot_mock, session_mock, settings_obj)
+
+    render = AsyncMock(side_effect=[_net_error(), None])
+    with (
+        patch("call_bot.services.webhook_card_renderer.render_card", new=render),
+        stamina.set_testing(True, attempts=2),  # conftest caps to 1 — override
+        capture_logs() as logs,
+    ):
+        await svc.render_if_active(111, 42)
+
+    assert render.await_count == 2
+    assert not any(e["event"] == "webhook_render_failed" for e in logs)
+
+
+async def test_render_logs_failed_after_retry_exhausted(
+    session_mock: AsyncMock,
+    card_fetcher_mock: AsyncMock,
+    bot_mock: MagicMock,
+    settings_obj: Settings,
+) -> None:
+    fake_data = MagicMock()
+    fake_data.call_state.lang = "ru"
+    card_fetcher_mock.get_card_data = AsyncMock(return_value=fake_data)
+    svc = WebhookCardRenderer(card_fetcher_mock, bot_mock, session_mock, settings_obj)
+
+    render = AsyncMock(side_effect=[_net_error(), _net_error()])
+    with (
+        patch("call_bot.services.webhook_card_renderer.render_card", new=render),
+        stamina.set_testing(True, attempts=2),
+        capture_logs() as logs,
+    ):
+        await svc.render_if_active(111, 42)
+
+    assert render.await_count == 2
+    assert any(e["event"] == "webhook_render_failed" for e in logs)
+
+
+async def test_render_no_retry_on_bad_request(
+    session_mock: AsyncMock,
+    card_fetcher_mock: AsyncMock,
+    bot_mock: MagicMock,
+    settings_obj: Settings,
+) -> None:
+    fake_data = MagicMock()
+    fake_data.call_state.lang = "ru"
+    card_fetcher_mock.get_card_data = AsyncMock(return_value=fake_data)
+    svc = WebhookCardRenderer(card_fetcher_mock, bot_mock, session_mock, settings_obj)
+
+    render = AsyncMock(side_effect=_bad_request())
+    with (
+        patch("call_bot.services.webhook_card_renderer.render_card", new=render),
+        stamina.set_testing(True, attempts=2),  # still 1 call — BadRequest not in on=
+        capture_logs() as logs,
+    ):
+        await svc.render_if_active(111, 42)
+
+    assert render.await_count == 1
+    assert any(e["event"] == "webhook_render_failed" for e in logs)

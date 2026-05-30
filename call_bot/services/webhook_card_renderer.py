@@ -12,9 +12,10 @@ import asyncio
 
 import asyncpg
 import httpx
+import stamina
 import structlog
 from aiogram import Bot
-from aiogram.exceptions import TelegramAPIError
+from aiogram.exceptions import TelegramAPIError, TelegramNetworkError
 from redis.exceptions import RedisError
 
 from call_bot.errors import ContactNotFoundError
@@ -105,16 +106,26 @@ class WebhookCardRenderer:
             return
 
         _lang_var.set(data.call_state.lang)
-        # Render is best-effort: webhook state is already persisted, so we
-        # don't want a transient Telegram error to trigger a retry storm.
-        # Programmer bugs propagate.
+        # Render is best-effort: webhook state is already persisted. Retry ONCE
+        # on a transient TelegramNetworkError (TCP blip — connection reset /
+        # timeout) via stamina; permanent errors (TelegramBadRequest, etc.) are
+        # not retried. Exhausted network errors fall into the except below
+        # (TelegramNetworkError is a TelegramAPIError). Programmer bugs propagate.
         try:
-            await render_card(
-                self._bot,
-                telegram_id,
-                data,
-                webapp_url=self._settings.call.webapp_url,
-            )
+            async for attempt in stamina.retry_context(
+                on=TelegramNetworkError,
+                attempts=2,
+                wait_initial=1.0,
+                wait_max=1.0,
+                wait_jitter=0.0,
+            ):
+                with attempt:
+                    await render_card(
+                        self._bot,
+                        telegram_id,
+                        data,
+                        webapp_url=self._settings.call.webapp_url,
+                    )
         except (TelegramAPIError, httpx.HTTPError, RedisError):
             logger.exception(
                 "webhook_render_failed",
