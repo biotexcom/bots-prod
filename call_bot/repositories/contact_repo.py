@@ -9,6 +9,7 @@ import structlog
 
 from call_bot.errors import ContactNotFoundError
 from call_bot.models.contact import Contact
+from libs.common.ad_sources import is_ad_source
 
 logger = structlog.get_logger(__name__)
 
@@ -130,14 +131,20 @@ class ContactRepository:
         *,
         cause: int | None = None,
     ) -> None:
-        await self._pool.execute(
-            """UPDATE call_bot.contacts
-               SET status = 'called', last_call_status = $1, last_call_cause = $2
-               WHERE id = $3""",
+        row = await self._pool.fetchrow(
+            """UPDATE call_bot.contacts AS c
+               SET status = 'called',
+                   last_call_status = $1,
+                   last_call_cause = $2,
+                   ad_first_called_at = COALESCE(c.ad_first_called_at, now())
+               WHERE c.id = $3
+               RETURNING (c.ad_first_called_at = now()) AS first_touch, c.source""",
             last_call_status,
             cause,
             contact_id,
         )
+        if row is not None and row["first_touch"] and is_ad_source(row["source"]):
+            logger.info("ad_first_call_recorded", contact_id=contact_id)
         logger.debug(
             "contact_marked_called",
             contact_id=contact_id,
