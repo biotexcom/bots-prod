@@ -9,7 +9,7 @@ import structlog
 
 from call_bot.errors import ContactNotFoundError
 from call_bot.models.contact import Contact
-from libs.common.ad_sources import is_ad_source
+from libs.common.ad_sources import AD_SOURCES, is_ad_source
 
 logger = structlog.get_logger(__name__)
 
@@ -121,6 +121,24 @@ class ContactRepository:
             telegram_id=telegram_id,
             count=len(rows),
             after_id=after_id,
+        )
+        return [Contact.model_validate(dict(r)) for r in rows]
+
+    async def assign_priority_batch(
+        self,
+        telegram_id: int,
+        count: int,
+    ) -> list[Contact]:
+        rows = await self._pool.fetch(
+            "SELECT * FROM call_bot.assign_priority_batch($1, $2, $3::text[])",
+            telegram_id,
+            count,
+            list(AD_SOURCES),
+        )
+        logger.info(
+            "ad_priority_picked",
+            telegram_id=telegram_id,
+            count=len(rows),
         )
         return [Contact.model_validate(dict(r)) for r in rows]
 
