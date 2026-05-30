@@ -14,12 +14,12 @@ New PUBLIC project `ad_telegram/` (SAME bot, SAME process): unknown women from T
 ```
 ad_telegram/
 ├── features/intake/
-│   ├── __init__.py        # setup(content_mw) -> Router: NotManager filter + register steps + content rules
+│   ├── __init__.py        # setup(content_mw) -> Router: NotManagerFilter (from libs) + register steps + content rules
 │   ├── states.py          # AdIntakeSG: waiting_name → waiting_age → waiting_phone → waiting_confirm → done (terminal: post-final messages silently ignored, no ContentRule)
 │   ├── callbacks.py        # CallbackData: start / submit / edit(name|age|phone) / back / cancel
 │   ├── handlers.py        # entry, button steps (confirm/edit/cancel), submit; text steps via AD1
-│   ├── filters.py          # NotManagerFilter (libs ManagerAuthChecker + TTLCache)
 │   └── templates.py        # all texts _t(ru,uz) + UZ-branch test
+│   # NOTE: NO per-feature filters.py — NotManagerFilter lives in libs/telegram/filters.py (see "Shared NotManagerFilter" below)
 ├── services/
 │   ├── protocols.py
 │   ├── intake_service.py   # dedup → create/reuse contact → round-robin assign (one txn)
@@ -36,9 +36,15 @@ Migrations (in `call_bot` namespace — no new ad_telegram DB namespace, no `mig
 Wiring:
 - `main.py` — `discover_ad_features(...)` included FIRST (before call_bot) so the public NotManager router pre-empts manager `/start`.
 - `libs/templates/content_filter.py` — `send_text_formal()` (added in AD1; used by text steps here).
+- `libs/telegram/filters.py` — `NotManagerFilter` added HERE (NOT in ad_telegram). Shared, generic — see below.
+
+## Shared `NotManagerFilter` (DRY — libs, not per-feature)
+**Placement:** `libs/telegram/filters.py`, right next to `PrivateChatFilter` (that file is literally "Generic aiogram filters shared across features"). It is NOT an ad_telegram-specific filter — `middleware.md` mandates an inverse `NotManager` gate at HIGHEST priority for EVERY public surface, so the first such surface (ad_telegram) must put it where the next one (future public projects) reuses it for free. It bases off the existing libs protocol `libs/repositories/protocols.py::ManagerAuthChecker` (`get_by_telegram_id`), so no new auth contract.
+**Cache reuse (do NOT re-implement):** the «is this telegram_id a manager? (cached)» check with a positive/negative `TTLCache` ALREADY exists inside `ManagerAccessMiddleware` (`libs/middleware/feature/manager_access.py:57-61` — `_allowed` 60s / `_denied` 24h, `_check_access`). `NotManagerFilter` MUST NOT copy-paste a second `TTLCache` + auth lookup. Extract the cached lookup into a tiny shared helper (e.g. `CachedManagerLookup` in `libs/`) that BOTH `ManagerAccessMiddleware` and `NotManagerFilter` use, OR have `NotManagerFilter` call the same lookup object. One cached membership check, two consumers (gate-in for managers, gate-out for the public). Cache-staleness window (~60s, a just-added manager may briefly reach intake) is the SAME accepted tradeoff already documented in §"Edge cases · NotManager cache".
+**Behaviour:** `from_user is None` (anonymous/channel sender) → `False` (don't enter intake, don't crash — AD2 edge A). UZ-branch / unit test for the filter lives under `tests/libs/telegram/`.
 
 ## Routing in the same bot
-Public parent router carries `NotManagerFilter` (message + callback) at HIGHEST priority:
+Public parent router carries `NotManagerFilter` (message + callback, from `libs/telegram/filters.py`) at HIGHEST priority:
 - unknown user (not in `managers`) → intake;
 - known manager/trainee → filter False → router skipped → existing gated routers handle as today (no «нет доступа»).
 Deactivated/known person (in `managers`) → False → handled by call_bot (not the public flow).
@@ -149,10 +155,10 @@ Phone dedup at submit (lookup by phone, ignoring `assigned_to` — NOT `find_own
 
 ## Edge cases & weak spots (AD2 audit)
 - **A. No `from_user`** (anonymous / channel-as-sender) → `NotManagerFilter` returns `False` (don't enter intake, don't crash on `None`).
-- **B. Phone storage format = same as existing contacts.** `parse_uz_phone` returns E.164 `+998…`, but `contact_phones` stores digits WITHOUT `+` (as `add_contact` does). Store in the SAME format (strip `+`) so dedup / by-phone queries match existing rows. Phone dedup lookup normalizes both forms anyway.
+- **B. Phone storage format = same as existing contacts, via the SHARED `normalize_phone`.** `parse_uz_phone` returns E.164 `+998…`, but `contact_phones` stores digits WITHOUT `+` (as `add_contact` does). Convert with the SHARED `normalize_phone` helper from `libs/common/phone.py` (AD1 §2a) — **do NOT re-inline `lstrip("+").replace(...)`** (that string is already copy-pasted in 3 call-sites; AD2 must not add a 4th). So storage = `normalize_phone(parse_uz_phone(raw))` and the dedup lookup runs the same `normalize_phone` on both sides, matching existing rows.
 - **C. Submit is ONE transaction.** INSERT contact + `replace_contact_phones` + round-robin `assigned_to` are atomic (all-or-nothing) — no «contact without phone» / «without manager» on partial failure.
 - **Anti-abuse flag ordering**: create contact (DB) FIRST, then set Redis `ad:submitted` flag. Create fails → no flag (she can retry); flag-write fails but contact exists → phone-dedup still catches a repeat.
-- **NotManager cache** (TTLCache ~60s like ManagerAccessMiddleware): a just-added manager may briefly (≤60s) get the public intake. Acceptable; same mechanism as today.
+- **NotManager cache** (the SHARED cached lookup reused from `ManagerAccessMiddleware`, ~60s positive TTL — NOT a second copy): a just-added manager may briefly (≤60s) get the public intake. Acceptable; same mechanism and same window as today.
 - **ContentRule per `waiting_*`** registered (drift-locked test): name/age/phone → text (`send_text_formal`); confirm/edit-menu → buttons (`use_menu_buttons`).
 - **Name**: stored `.title()` (as `add_contact`); validator = letters рус/лат + space/`-`/`'`, 2–60.
 - **Round-robin race**: two simultaneous leads may pick the same manager (minor imbalance) — acceptable; lock optional.
