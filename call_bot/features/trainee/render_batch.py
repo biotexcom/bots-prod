@@ -13,6 +13,7 @@ from call_bot.models.call_state import ContactState
 from call_bot.models.enums import SYSTEM_ERRORS, CallError, CallResult
 from call_bot.models.render_flags import BatchFlags
 from libs.telegram.colored_button import styled_button
+from libs.telegram.custom_emoji import TELEGRAM_EMOJI_ID
 
 _DEFAULT_STATE = ContactState()  # shared immutable instance
 
@@ -72,11 +73,13 @@ def build_batch_keyboard(
     all_processed: bool,
     *,
     webapp_url: str = "",
+    fresh_ad_ids: frozenset[int] = frozenset(),
 ) -> InlineKeyboardMarkup:
     """Build inline keyboard for batch list with colored buttons.
 
-    Button text is just the number (1-10), no emoji icons.
-    Colors: primary (blue), success (green), danger (red).
+    Fresh ad leads (id in fresh_ad_ids AND not yet processed this session) show
+    a 📱 custom-emoji icon and NO number; all others are numbered 1,2,3… in
+    their own sequence. Colour is unchanged (contact_button_style).
     """
     rows: list[list[InlineKeyboardButton]] = []
 
@@ -91,17 +94,32 @@ def build_batch_keyboard(
             ]
         )
 
-    # Contact buttons in rows of 5
-    for i in range(0, len(batch), 5):
-        row = [
-            InlineKeyboardButton(
-                text=str(j),
-                callback_data=TraineeAction(action="contact", contact_id=cid).pack(),
-                style=contact_button_style(states.get(cid, _DEFAULT_STATE)),
+    buttons: list[InlineKeyboardButton] = []
+    number = 0
+    for cid in batch:
+        state = states.get(cid, _DEFAULT_STATE)
+        cd = TraineeAction(action="contact", contact_id=cid).pack()
+        if cid in fresh_ad_ids and not _is_processed(state):
+            buttons.append(
+                InlineKeyboardButton(
+                    text="📱",  # required fallback shown if Premium ever lapses
+                    callback_data=cd,
+                    style=contact_button_style(state),
+                    icon_custom_emoji_id=TELEGRAM_EMOJI_ID,
+                )
             )
-            for j, cid in enumerate(batch[i : i + 5], i + 1)
-        ]
-        rows.append(row)
+        else:
+            number += 1
+            buttons.append(
+                InlineKeyboardButton(
+                    text=str(number),
+                    callback_data=cd,
+                    style=contact_button_style(state),
+                )
+            )
+
+    for i in range(0, len(buttons), 5):
+        rows.append(buttons[i : i + 5])
 
     if all_processed:
         rows.append(
@@ -141,12 +159,19 @@ def build_batch_content(
     states: dict[int, ContactState],
     *,
     webapp_url: str = "",
+    fresh_ad_ids: frozenset[int] = frozenset(),
 ) -> tuple[str, InlineKeyboardMarkup]:
     """Pure: assemble (text, inline_kb) for the batch list. Reused everywhere."""
     if not batch:
         return empty_batch_content()
     text, flags = format_batch_text(batch, states)
-    kb = build_batch_keyboard(batch, states, flags.all_processed, webapp_url=webapp_url)
+    kb = build_batch_keyboard(
+        batch,
+        states,
+        flags.all_processed,
+        webapp_url=webapp_url,
+        fresh_ad_ids=fresh_ad_ids,
+    )
     return text, kb
 
 
@@ -158,9 +183,12 @@ async def render_batch_list(
     msg_id: int,
     *,
     webapp_url: str = "",
+    fresh_ad_ids: frozenset[int] = frozenset(),
 ) -> None:
     """Render batch list. Requires pre-fetched data."""
-    text, kb = build_batch_content(batch, states, webapp_url=webapp_url)
+    text, kb = build_batch_content(
+        batch, states, webapp_url=webapp_url, fresh_ad_ids=fresh_ad_ids
+    )
     await _edit_message(bot, telegram_id, msg_id, text, kb)
 
 
@@ -188,6 +216,7 @@ def fire_and_forget_batch_render(
     msg_id: int,
     *,
     webapp_url: str = "",
+    fresh_ad_ids: frozenset[int] = frozenset(),
 ) -> None:
     """Fire render_batch_list as a background task. Safe for fire-and-forget."""
     task = asyncio.create_task(
@@ -198,6 +227,7 @@ def fire_and_forget_batch_render(
             states,
             msg_id,
             webapp_url=webapp_url,
+            fresh_ad_ids=fresh_ad_ids,
         ),
         name=f"batch-render-{telegram_id}",
     )
