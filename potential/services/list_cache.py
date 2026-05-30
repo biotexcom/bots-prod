@@ -13,6 +13,8 @@ changed since populate), on 🔄 Обновить, on reassignment, and by the s
 
 from __future__ import annotations
 
+from collections.abc import Callable
+
 from cachetools import TTLCache
 
 from potential.models.list_page import CandidateRow
@@ -29,15 +31,26 @@ class ListRowCache:
         *,
         maxsize: int = _DEFAULT_MAXSIZE,
         ttl: int = _DEFAULT_TTL_SECONDS,
+        timer: Callable[[], float] | None = None,
     ) -> None:
-        self._cache: TTLCache[int, list[CandidateRow]] = TTLCache(
-            maxsize=maxsize, ttl=ttl
+        # `timer` overrides the default monotonic clock — only tests pass it, to
+        # drive TTL expiry deterministically without sleeping.
+        self._cache: TTLCache[int, list[CandidateRow]] = (
+            TTLCache(maxsize=maxsize, ttl=ttl, timer=timer)
+            if timer is not None
+            else TTLCache(maxsize=maxsize, ttl=ttl)
         )
 
     def get(self, telegram_id: int) -> list[CandidateRow] | None:
+        # The stored list is returned by reference (not copied). Callers that
+        # sort / mutate it MUST copy first (`list(...)`) — an in-place mutation
+        # would corrupt the cached order for the rest of the TTL window. Element
+        # mutation is safe (CandidateRow is frozen); only list-order is shared.
         return self._cache.get(telegram_id)
 
     def set(self, telegram_id: int, rows: list[CandidateRow]) -> None:
+        # Stored by reference — see `get`: the caller keeps ownership and must
+        # not mutate `rows` in place after handing it off.
         self._cache[telegram_id] = rows
 
     def invalidate(self, telegram_id: int) -> None:

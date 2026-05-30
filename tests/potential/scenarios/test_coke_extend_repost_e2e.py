@@ -58,9 +58,9 @@ async def _main_msg_id(redis: object) -> int | None:
     return int(raw) if raw else None
 
 
-async def test_coke_extend_confirm_reposts_card(
-    e2e_bot,  # type: ignore[no-untyped-def]
-    seeded_trainee,  # type: ignore[no-untyped-def]
+async def test_coke_extend_confirm_reposts_card(  # type: ignore[no-untyped-def]
+    e2e_bot,
+    seeded_trainee,
     test_pool: asyncpg.Pool,
 ) -> None:
     del seeded_trainee

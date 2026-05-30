@@ -1,4 +1,5 @@
 """Phase S39/S50 — compound verdict_rejected_flow behavioral tests."""
+
 from __future__ import annotations
 
 from pathlib import Path

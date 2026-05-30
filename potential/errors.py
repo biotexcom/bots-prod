@@ -32,8 +32,7 @@ class CallbackQueueWriteError(FinalizationError):
 
 
 class FinaleWriteError(FinalizationError):
-    """Failed to write contact_joined_program / contact_not_joined_program +
-    UPDATE contacts (Phase 6/7)."""
+    """Failed to write contact_joined_program + UPDATE contacts (Phase 6)."""
 
 
 class ArchiveWriteError(FinalizationError):

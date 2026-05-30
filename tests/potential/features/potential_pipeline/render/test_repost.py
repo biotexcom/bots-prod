@@ -6,6 +6,12 @@ from datetime import UTC, datetime
 from unittest.mock import AsyncMock
 
 import pytest
+from aiogram.exceptions import (
+    TelegramAPIError,
+    TelegramBadRequest,
+    TelegramForbiddenError,
+    TelegramNotFound,
+)
 
 from call_bot.models.contact import Contact
 from potential.features.potential_pipeline.render.repost import (
@@ -64,12 +70,16 @@ async def test_repost_deletes_old_and_clutter_then_sends_and_persists(
     session.track_cleanup_msg_id.assert_awaited_once_with(42, 5000)
 
 
-async def test_repost_survives_delete_failure(bot: AsyncMock) -> None:
-    from aiogram.exceptions import TelegramBadRequest
-
-    bot.delete_messages.side_effect = TelegramBadRequest(
-        method=AsyncMock(), message="gone"
-    )
+@pytest.mark.parametrize(
+    "exc_cls",
+    [TelegramBadRequest, TelegramNotFound, TelegramForbiddenError],
+)
+async def test_repost_survives_delete_failure(
+    bot: AsyncMock, exc_cls: type[TelegramAPIError]
+) -> None:
+    # Every suppressed delete error (incl. bot-blocked TelegramForbiddenError)
+    # must NOT abort the repost — the new card still posts and persists.
+    bot.delete_messages.side_effect = exc_cls(method=AsyncMock(), message="gone")
     session = AsyncMock()
     new_id = await repost_main_card_fresh(
         bot,
@@ -97,3 +107,20 @@ async def test_repost_with_no_old_msg_id_skips_delete(bot: AsyncMock) -> None:
     )
     assert new_id == 5000
     bot.delete_messages.assert_not_awaited()
+
+
+async def test_repost_with_no_old_msg_id_still_clears_clutter(bot: AsyncMock) -> None:
+    # No old card to delete, but intermediate clutter MUST still be cleaned —
+    # the delete list falls back to the clutter ids alone, not to empty.
+    session = AsyncMock()
+    new_id = await repost_main_card_fresh(
+        bot,
+        session,
+        telegram_id=42,
+        card=_card(),
+        old_msg_id=0,
+        clutter_msg_ids=[7001, 7002],
+        webapp_url="",
+    )
+    assert new_id == 5000
+    bot.delete_messages.assert_awaited_once_with(42, [7001, 7002])

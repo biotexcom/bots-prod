@@ -13,7 +13,14 @@ from datetime import UTC, date, datetime
 import pytest
 
 from potential.models.candidate_event import CandidateEvent
-from potential.models.enums import EventType
+from potential.models.enums import CardMode, EventType
+from potential.models.track_state import (
+    AnalysisTrackState,
+    CokeState,
+    DifTrackState,
+    OtherTrackState,
+    PeriodState,
+)
 from potential.services.track_state import (
     compute_card_mode,
     compute_coke,
@@ -23,6 +30,7 @@ from potential.services.track_state import (
     compute_track_c,
     compute_track_d,
 )
+from potential.services.track_state.finality import FinalState
 from potential.services.track_state.fold import fold_card_states
 
 
@@ -44,7 +52,15 @@ def _ev(
 
 def _legacy_fold(
     events: list[CandidateEvent], *, now: date, program_type: str | None
-):
+) -> tuple[
+    PeriodState,
+    CokeState,
+    AnalysisTrackState,
+    OtherTrackState,
+    DifTrackState,
+    FinalState | None,
+    CardMode,
+]:
     period = compute_period(events, now=now)
     coke = compute_coke(events, now=now)
     track_b = compute_track_b(events, now=now, program_type=program_type)
@@ -85,6 +101,20 @@ _CASES = [
             ),
         ],
         id="period_plus_coke",
+    ),
+    pytest.param(
+        [
+            _ev(
+                1,
+                EventType.ACTION_SCHEDULED,
+                {
+                    "kind": "analysis",
+                    "appointment_date": "2026-06-10",
+                    "is_retake": False,
+                },
+            ),
+        ],
+        id="analyses_active",
     ),
 ]
 
