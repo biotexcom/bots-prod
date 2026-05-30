@@ -74,7 +74,6 @@ Strict order. No skip. No reorder. No parallel. The whole post-work runs in a fr
 
 | Phase | Status | Design | Plan |
 |---|---|---|---|
-| Potential bugfixes (card re-post fresh + dead finale cleanup + list/card perf cache) | designed | `docs/plans/2026-05-30-potential-bugfixes-design.md` | — |
 
 ### ad_telegram (public lead capture — 3 phases, AD1→AD2→AD3)
 | Phase | Status | Design | Plan |
