@@ -659,3 +659,26 @@ Re-render is best-effort: if it fails, the trainee still sees the updated data o
 | Blood/cesarean/children line (`🩸/✂️/👶`) | Hidden | Shown |
 | `🧪🥼🤒` button color | Red (anketa incomplete) | Blue (anketa complete) |
 | Tapping `🧪🥼🤒` | Popup `⚠️ Заполните: рост, вес, ...` | Opens Track B submenu (§2.1.0e) |
+
+---
+
+## 29. Card always at the bottom of the chat
+
+After the trainee finishes any action that involves **typing a reason or picking a date**
+(for example: продлить/перенести/отменить коки, лечение, анализы, вердикт, ДИФ, вылет),
+the card **reappears as a NEW message at the very bottom of the chat** — the old card and the
+service messages that piled up during the action (the "подбираю слова" waiting animation,
+the calendar, the "X закрепил(а) …" lines) disappear. The trainee never has to scroll up to
+find the card again.
+
+The card keeps everything it had — the same texts, the same buttons, the same colors. Only
+its **position** changes: it moves to the bottom. The tab bar at the top (`📞 Обзвон`,
+`💎 Потенциальные`, `❓ Помощник`) stays reachable and is NOT re-pinned (no growing stream of
+"закрепил(а)" service messages).
+
+Plain taps that only **open a sub-menu or switch a sub-card** (and do not produce any waiting
+animation or calendar) keep the card in place — no flicker.
+
+When a flow ends on the **list** instead of the card (`🗑 В архив`, `↩️ В обзвон`), the list
+is likewise brought to the bottom as a fresh message so it never ends up buried under leftover
+messages.

@@ -269,6 +269,11 @@ Pressing «◀ Назад» or «◀ К списку» from the card returns the
 
 **What still resets everything:** `/start` and `[🔄 Обновить]` always return to page 1, no filter, no search.
 
+**Switching back to 💎 Потенциальные from another tab** brings the list to the **bottom of the
+chat** as a fresh message (so it never ends up buried under leftover messages), and shows the
+**latest data** — while keeping the same page/filter/search she left. Only `/start` and
+`[🔄 Обновить]` reset to page 1.
+
 ---
 
 ## 2. Sorting and grouping
