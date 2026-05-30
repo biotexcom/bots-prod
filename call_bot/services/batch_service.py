@@ -6,6 +6,7 @@ import structlog
 
 from call_bot.common.constants import BATCH_SIZE
 from call_bot.errors import BatchExhaustedError
+from call_bot.models.batch_result import BatchResult
 from call_bot.models.call_state import ContactState
 from call_bot.models.contact import Contact
 from call_bot.models.enums import SYSTEM_ERRORS, CallError
@@ -52,40 +53,58 @@ class BatchService:
         self._call_state = call_state
         self._manager_reader = manager_reader
 
+    async def build_priority_batch(
+        self,
+        tg: int,
+        after_id: int,
+    ) -> BatchResult:
+        """Two-step build: prepend fresh ad leads, keyset-fill the rest.
+
+        cursor = max id of the NORMAL portion only (never a prepended ad lead).
+        With no normal fill, the prior cursor (after_id) is preserved.
+        """
+        priority = await self._reader.assign_priority_batch(tg, BATCH_SIZE)
+        remaining = BATCH_SIZE - len(priority)
+        normal: list[Contact] = []
+        if remaining > 0:
+            normal = await self._reader.assign_batch(tg, remaining, after_id)
+        cursor = max((c.id for c in normal), default=after_id)
+        return BatchResult(contacts=priority + normal, cursor=cursor)
+
     async def get_batch(
         self,
         telegram_id: int,
         last_contact_id: int | None,
-    ) -> list[Contact]:
-        """Atomically assign BATCH_SIZE free contacts after cursor.
+    ) -> BatchResult:
+        """Atomically assign a batch (ad-priority first). Wraps around at end.
 
-        Wraps around at end of table. Raises BatchExhaustedError if no contacts.
+        Raises BatchExhaustedError if no contacts.
         """
         after_id = 0 if last_contact_id is None else last_contact_id
-        contacts = await self._reader.assign_batch(telegram_id, BATCH_SIZE, after_id)
+        result = await self.build_priority_batch(telegram_id, after_id)
         # Wrap around: cursor reached the end -> start from beginning
-        if not contacts and last_contact_id:
-            contacts = await self._reader.assign_batch(telegram_id, BATCH_SIZE, 0)
-        if not contacts:
+        if not result.contacts and last_contact_id:
+            result = await self.build_priority_batch(telegram_id, 0)
+        if not result.contacts:
             logger.warning("batch_exhausted", telegram_id=telegram_id)
             raise BatchExhaustedError
         logger.info(
             "batch_delivered",
             telegram_id=telegram_id,
-            count=len(contacts),
+            count=len(result.contacts),
             after_id=after_id,
         )
-        return contacts
+        return result
 
     async def load_batch(
         self,
         telegram_id: int,
         last_contact_id: int | None,
-    ) -> list[Contact]:
+    ) -> BatchResult:
         """Load batch: resume existing or fetch new. Raises BatchExhaustedError."""
-        contacts = await self.resume_batch(telegram_id)
-        if contacts is not None:
-            return contacts
+        resumed = await self.resume_batch(telegram_id)
+        if resumed is not None:
+            return resumed
 
         if last_contact_id is None:
             managers = await self._manager_reader.get_active_by_role(
@@ -195,7 +214,7 @@ class BatchService:
         self,
         telegram_id: int,
         last_contact_id: int | None,
-    ) -> list[Contact]:
+    ) -> BatchResult:
         """Release old assigned contacts, then assign new batch.
 
         Used by 'Новый список' button — trainee is done with current batch.
