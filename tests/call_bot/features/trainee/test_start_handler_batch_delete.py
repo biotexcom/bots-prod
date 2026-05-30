@@ -14,6 +14,7 @@ from hypothesis import strategies as st
 
 from call_bot.errors import BatchExhaustedError
 from call_bot.features.trainee.handlers.start import handle_cmd_start
+from call_bot.models.batch_result import BatchResult
 from call_bot.models.contact import Contact
 from call_bot.repositories.redis_call_state import RedisCallState
 from call_bot.repositories.redis_session import RedisTraineeSession
@@ -101,7 +102,11 @@ async def _run(
     if contacts is BatchExhaustedError:
         bs.load_batch = AsyncMock(side_effect=BatchExhaustedError())
     else:
-        bs.load_batch = AsyncMock(return_value=contacts or [_make_contact(1)])
+        contact_list = contacts if isinstance(contacts, list) else [_make_contact(1)]
+        cursor = contact_list[-1].id if contact_list else 0
+        bs.load_batch = AsyncMock(
+            return_value=BatchResult(contacts=contact_list, cursor=cursor)
+        )
     main_msg = _service(session, bot)
     await handle_cmd_start(
         bot=bot,

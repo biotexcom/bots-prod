@@ -22,6 +22,7 @@ from call_bot.features.trainee.render_batch import (
 from call_bot.features.trainee.templates import BatchListTemplates
 from call_bot.repositories.redis_call_state import RedisCallState
 from call_bot.repositories.redis_session import RedisTraineeSession
+from call_bot.services.batch_service import BatchService
 from call_bot.services.main_message_service import MainMessageService
 from call_bot.services.protocols import BatchFetcher
 from libs.config import Settings
@@ -47,6 +48,7 @@ async def handle_on_back(
     main_msg_id = await trainee_session.get_main_msg_id(telegram_id)
     if batch is not None and main_msg_id is not None:
         states = await call_state.get_batch_states(telegram_id, batch)
+        fresh = await trainee_session.get_batch_ad_fresh(telegram_id)
         fire_and_forget_batch_render(
             bot,
             telegram_id,
@@ -54,6 +56,7 @@ async def handle_on_back(
             states,
             main_msg_id,
             webapp_url=settings.call.webapp_url,
+            fresh_ad_ids=frozenset(fresh),
         )
     logger.info("obzvon_back_to_list_unblocked", telegram_id=telegram_id)
 
@@ -107,7 +110,7 @@ def create_batch_router() -> Router:
 
         last_id = await trainee_session.get_last_contact_id(telegram_id)
         try:
-            contacts = await batch_service.release_and_get_batch(
+            result = await batch_service.release_and_get_batch(
                 telegram_id=telegram_id,
                 last_contact_id=last_id,
             )
@@ -116,14 +119,16 @@ def create_batch_router() -> Router:
             return
 
         await call_state.reset(telegram_id)
+        contacts = result.contacts
         batch = [c.id for c in contacts]
-        last_contact_id = contacts[-1].id
-        await trainee_session.save_batch(telegram_id, batch, last_contact_id)
+        fresh = BatchService.fresh_ad_ids(contacts)
+        await trainee_session.save_batch(telegram_id, batch, result.cursor)
+        await trainee_session.save_batch_ad_fresh(telegram_id, fresh)
         logger.info(
             "new_batch_loaded",
             telegram_id=telegram_id,
             batch_size=len(batch),
-            last_contact_id=last_contact_id,
+            last_contact_id=result.cursor,
         )
 
         main_msg_id = await trainee_session.get_main_msg_id(telegram_id)
@@ -136,6 +141,7 @@ def create_batch_router() -> Router:
                 states,
                 main_msg_id,
                 webapp_url=settings.call.webapp_url,
+                fresh_ad_ids=frozenset(fresh),
             )
 
     @router.callback_query(TraineeAction.filter(F.action == "refresh_batch"))
@@ -155,14 +161,16 @@ def create_batch_router() -> Router:
 
         last_id = await trainee_session.get_last_contact_id(telegram_id)
         try:
-            contacts = await batch_service.load_batch(telegram_id, last_id)
+            result = await batch_service.load_batch(telegram_id, last_id)
         except BatchExhaustedError:
             callback_answer.text = BatchListTemplates.batch_empty()
             return
 
+        contacts = result.contacts
         batch = [c.id for c in contacts]
-        last_contact_id = contacts[-1].id
-        await trainee_session.save_batch(telegram_id, batch, last_contact_id)
+        fresh = BatchService.fresh_ad_ids(contacts)
+        await trainee_session.save_batch(telegram_id, batch, result.cursor)
+        await trainee_session.save_batch_ad_fresh(telegram_id, fresh)
 
         main_msg_id = await trainee_session.get_main_msg_id(telegram_id)
         if main_msg_id is not None:
@@ -174,6 +182,7 @@ def create_batch_router() -> Router:
                 states,
                 main_msg_id,
                 webapp_url=settings.call.webapp_url,
+                fresh_ad_ids=frozenset(fresh),
             )
 
     return router

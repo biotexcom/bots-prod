@@ -54,6 +54,15 @@ class BatchService:
         self._call_state = call_state
         self._manager_reader = manager_reader
 
+    @staticmethod
+    def fresh_ad_ids(contacts: list[Contact]) -> list[int]:
+        """ids of contacts that are fresh ad leads (ad source, not yet called)."""
+        return [
+            c.id
+            for c in contacts
+            if is_ad_source(c.source) and c.ad_first_called_at is None
+        ]
+
     async def build_priority_batch(
         self,
         tg: int,

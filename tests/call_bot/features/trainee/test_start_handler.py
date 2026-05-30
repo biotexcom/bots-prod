@@ -10,6 +10,7 @@ from fakeredis.aioredis import FakeRedis
 
 from call_bot.errors import BatchExhaustedError
 from call_bot.features.trainee.handlers.start import handle_cmd_start
+from call_bot.models.batch_result import BatchResult
 from call_bot.models.contact import Contact
 from call_bot.repositories.redis_call_state import RedisCallState
 from call_bot.repositories.redis_session import RedisTraineeSession
@@ -64,7 +65,9 @@ async def test_start_happy_path_installs_main_message(
     batch_service = AsyncMock(spec=BatchFetcher)
     batch_service.reconcile = AsyncMock(return_value=0)
     batch_service.load_batch = AsyncMock(
-        return_value=[_make_contact(1), _make_contact(2)]
+        return_value=BatchResult(
+            contacts=[_make_contact(1), _make_contact(2)], cursor=2
+        )
     )
     main_msg = MainMessageService(session, bot)
 
@@ -127,7 +130,9 @@ async def test_start_clears_current_contact_id(
     bot = _make_bot()
     batch_service = AsyncMock(spec=BatchFetcher)
     batch_service.reconcile = AsyncMock(return_value=0)
-    batch_service.load_batch = AsyncMock(return_value=[_make_contact(1)])
+    batch_service.load_batch = AsyncMock(
+        return_value=BatchResult(contacts=[_make_contact(1)], cursor=1)
+    )
     main_msg = MainMessageService(session, bot)
 
     await handle_cmd_start(
@@ -153,7 +158,9 @@ async def test_start_deletes_previous_start_user_message(
     bot = _make_bot()
     batch_service = AsyncMock(spec=BatchFetcher)
     batch_service.reconcile = AsyncMock(return_value=0)
-    batch_service.load_batch = AsyncMock(return_value=[_make_contact(1)])
+    batch_service.load_batch = AsyncMock(
+        return_value=BatchResult(contacts=[_make_contact(1)], cursor=1)
+    )
     main_msg = MainMessageService(session, bot)
 
     await handle_cmd_start(
@@ -180,7 +187,9 @@ async def test_start_first_ever_no_previous_start_to_delete(
     bot = _make_bot()
     batch_service = AsyncMock(spec=BatchFetcher)
     batch_service.reconcile = AsyncMock(return_value=0)
-    batch_service.load_batch = AsyncMock(return_value=[_make_contact(1)])
+    batch_service.load_batch = AsyncMock(
+        return_value=BatchResult(contacts=[_make_contact(1)], cursor=1)
+    )
     main_msg = MainMessageService(session, bot)
 
     await handle_cmd_start(
@@ -213,7 +222,9 @@ async def test_start_suppresses_telegram_error_on_old_start_delete(
     )
     batch_service = AsyncMock(spec=BatchFetcher)
     batch_service.reconcile = AsyncMock(return_value=0)
-    batch_service.load_batch = AsyncMock(return_value=[_make_contact(1)])
+    batch_service.load_batch = AsyncMock(
+        return_value=BatchResult(contacts=[_make_contact(1)], cursor=1)
+    )
     main_msg = MainMessageService(session, bot)
 
     # Must NOT raise.
@@ -239,7 +250,9 @@ async def test_start_preserves_last_contact_id_cursor(
     bot = _make_bot()
     batch_service = AsyncMock(spec=BatchFetcher)
     batch_service.reconcile = AsyncMock(return_value=0)
-    batch_service.load_batch = AsyncMock(return_value=[_make_contact(1)])
+    batch_service.load_batch = AsyncMock(
+        return_value=BatchResult(contacts=[_make_contact(1)], cursor=1)
+    )
     main_msg = MainMessageService(session, bot)
 
     await handle_cmd_start(

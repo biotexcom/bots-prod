@@ -7,6 +7,12 @@ from hypothesis import strategies as st
 
 from call_bot.repositories.redis_session import RedisTraineeSession
 
+# Lives in the repositories dir, so the autouse `_with_clean_db` (cleanup_pg)
+# wipes the shared Postgres pool for every test here. Without this group mark
+# the module runs on a separate xdist worker and its cleanup races real DB
+# tests (testing.md §1). Fakeredis-only otherwise.
+pytestmark = pytest.mark.xdist_group("call_bot_db")
+
 
 @pytest.fixture
 def redis() -> FakeRedis:

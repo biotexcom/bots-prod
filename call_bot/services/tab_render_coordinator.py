@@ -310,10 +310,12 @@ class TabRenderCoordinator:
             # BatchExhaustedError — trainee always has a way to retry.
             return empty_batch_content()
         states = await self._call_state.get_batch_states(telegram_id, batch)
+        fresh = await self._session.get_batch_ad_fresh(telegram_id)
         return build_batch_content(
             batch,
             states,
             webapp_url=self._settings.call.webapp_url,
+            fresh_ad_ids=frozenset(fresh),
         )
 
     async def _render_potential(

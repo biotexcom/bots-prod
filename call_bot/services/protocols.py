@@ -5,9 +5,9 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Protocol, runtime_checkable
 
 if TYPE_CHECKING:
+    from call_bot.models.batch_result import BatchResult
     from call_bot.models.call_state import ContactState
     from call_bot.models.card_data import CardData
-    from call_bot.models.contact import Contact
     from call_bot.models.enums import BloodType, City
     from call_bot.models.form_data import FormData
     from call_bot.models.refresh_result import RefreshResult
@@ -43,15 +43,15 @@ class BatchFetcher(Protocol):
         self,
         telegram_id: int,
         last_contact_id: int | None,
-    ) -> list[Contact]: ...
+    ) -> BatchResult: ...
 
-    async def resume_batch(self, telegram_id: int) -> list[Contact] | None: ...
+    async def resume_batch(self, telegram_id: int) -> BatchResult | None: ...
 
     async def release_and_get_batch(
         self,
         telegram_id: int,
         last_contact_id: int | None,
-    ) -> list[Contact]: ...
+    ) -> BatchResult: ...
 
     async def reconcile(self, telegram_id: int) -> int: ...
 
@@ -59,7 +59,7 @@ class BatchFetcher(Protocol):
         self,
         telegram_id: int,
         last_contact_id: int | None,
-    ) -> list[Contact]: ...
+    ) -> BatchResult: ...
 
     async def calc_start_position(
         self,

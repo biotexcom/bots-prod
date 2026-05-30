@@ -37,6 +37,7 @@ from call_bot.features.trainee.render_batch import (
 )
 from call_bot.repositories.redis_call_state import RedisCallState
 from call_bot.repositories.redis_session import RedisTraineeSession
+from call_bot.services.batch_service import BatchService
 from call_bot.services.main_message_service import MainMessageService
 from call_bot.services.protocols import BatchFetcher
 from libs.config import Settings
@@ -135,7 +136,7 @@ async def handle_cmd_start(
 
     last_id = await trainee_session.get_last_contact_id(telegram_id)
     try:
-        contacts = await batch_service.load_batch(telegram_id, last_id)
+        result = await batch_service.load_batch(telegram_id, last_id)
     except BatchExhaustedError:
         text, kb = empty_batch_content()
         await main_msg.install_main(
@@ -146,9 +147,11 @@ async def handle_cmd_start(
         logger.info("trainee_started_empty", telegram_id=telegram_id)
         return
 
+    contacts = result.contacts
     batch = [c.id for c in contacts]
-    last_contact_id = contacts[-1].id
-    await trainee_session.save_batch(telegram_id, batch, last_contact_id)
+    fresh = BatchService.fresh_ad_ids(contacts)
+    await trainee_session.save_batch(telegram_id, batch, result.cursor)
+    await trainee_session.save_batch_ad_fresh(telegram_id, fresh)
     states = await call_state.get_batch_states(telegram_id, batch)
     text, flags_ = format_batch_text(batch, states)
     kb = build_batch_keyboard(
@@ -156,6 +159,7 @@ async def handle_cmd_start(
         states,
         flags_.all_processed,
         webapp_url=settings.call.webapp_url,
+        fresh_ad_ids=frozenset(fresh),
     )
     anchor_id, main_id = await main_msg.install_main(
         telegram_id,
