@@ -18,7 +18,8 @@ _AD_RECEIVER_TG = 5_500_001
 
 async def _seed_ad_receiver(pool: asyncpg.Pool) -> None:
     await pool.execute(
-        "INSERT INTO call_bot.managers (telegram_id, pseudonym, role, is_active, receives_ad_leads)"
+        "INSERT INTO call_bot.managers"
+        " (telegram_id, pseudonym, role, is_active, receives_ad_leads)"
         " VALUES ($1, 'Дилноза', 'trainee', true, true)"
         " ON CONFLICT (telegram_id) DO UPDATE SET receives_ad_leads = true",
         _AD_RECEIVER_TG,
@@ -50,8 +51,8 @@ async def test_full_happy_path_creates_assigned_ad_contact(
     assert row["ad_first_called_at"] is None
     phones = await test_pool.fetch(
         "SELECT phone, is_primary, has_telegram FROM call_bot.contact_phones"
-        " WHERE contact_id = (SELECT id FROM call_bot.contacts WHERE source='telegram_ad'"
-        " ORDER BY id DESC LIMIT 1)"
+        " WHERE contact_id = (SELECT id FROM call_bot.contacts"
+        " WHERE source='telegram_ad' ORDER BY id DESC LIMIT 1)"
     )
     assert len(phones) == 1
     assert phones[0]["phone"] == "998901234567"
@@ -80,7 +81,9 @@ async def test_non_uz_phone_creates_no_contact(
     await ad_e2e_bot.click_button_by_text("📝 Оставить заявку")
     await ad_e2e_bot.send_message("Гулнора")
     await ad_e2e_bot.send_message("27")
-    await ad_e2e_bot.send_message("+79161234567")  # foreign → rejected, stays in phone step
+    await ad_e2e_bot.send_message(
+        "+79161234567"
+    )  # foreign → rejected, stays in phone step
     after = await test_pool.fetchval("SELECT count(*) FROM call_bot.contacts")
     assert after == before
 

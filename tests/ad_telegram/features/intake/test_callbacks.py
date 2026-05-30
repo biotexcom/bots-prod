@@ -11,7 +11,12 @@ from ad_telegram.features.intake.callbacks import (
 
 
 def test_prefixes_unique() -> None:
-    prefixes = {AdStart.__prefix__, AdSubmit.__prefix__, AdEdit.__prefix__, AdCancel.__prefix__}
+    prefixes = {
+        AdStart.__prefix__,
+        AdSubmit.__prefix__,
+        AdEdit.__prefix__,
+        AdCancel.__prefix__,
+    }
     assert len(prefixes) == 4
 
 

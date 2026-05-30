@@ -2,11 +2,11 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from ad_telegram.models.intake import ManagerSeat
 
-_NEVER = datetime.min.replace(tzinfo=timezone.utc)
+_NEVER = datetime.min.replace(tzinfo=UTC)
 
 
 def pick_least_recently_assigned(seats: list[ManagerSeat]) -> ManagerSeat | None:

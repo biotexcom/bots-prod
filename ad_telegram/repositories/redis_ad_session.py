@@ -41,7 +41,7 @@ class RedisAdSession:
         await self._redis.set(self._submitted_key(telegram_id), "1", ex=_TTL)
 
     async def is_submitted(self, telegram_id: int) -> bool:
-        return await self._redis.exists(self._submitted_key(telegram_id)) == 1
+        return bool(await self._redis.exists(self._submitted_key(telegram_id)))
 
     @staticmethod
     def _flow_key(tid: int) -> str:

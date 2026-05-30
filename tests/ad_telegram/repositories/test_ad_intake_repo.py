@@ -19,9 +19,13 @@ async def _mk_manager(
     pool: asyncpg.Pool, tg: int, *, receives: bool, active: bool = True
 ) -> None:
     await pool.execute(
-        "INSERT INTO call_bot.managers (telegram_id, pseudonym, role, is_active, receives_ad_leads)"
+        "INSERT INTO call_bot.managers"
+        " (telegram_id, pseudonym, role, is_active, receives_ad_leads)"
         " VALUES ($1, $2, 'trainee', $3, $4)",
-        tg, f"RR{tg}", active, receives,
+        tg,
+        f"RR{tg}",
+        active,
+        receives,
     )
 
 
@@ -52,7 +56,8 @@ async def test_create_assigns_source_status_and_phone(
     assert row["disposition"] is None
     assert row["ad_first_called_at"] is None
     phones = await test_pool.fetch(
-        "SELECT phone, is_primary, has_telegram FROM call_bot.contact_phones WHERE contact_id=$1",
+        "SELECT phone, is_primary, has_telegram FROM call_bot.contact_phones"
+        " WHERE contact_id=$1",
         cid,
     )
     assert len(phones) == 1
@@ -76,7 +81,8 @@ async def test_find_live_contact_by_phone_ignores_assigned_to_null(
     await test_pool.execute(
         "INSERT INTO call_bot.contact_phones (contact_id, phone, is_primary)"
         " VALUES ($1, $2, true)",
-        cid, phone,
+        cid,
+        phone,
     )
     async with test_pool.acquire() as conn:
         match = await repo.find_live_contact_by_phone_on_conn(conn, phone)
@@ -117,12 +123,16 @@ async def test_refresh_resets_first_called_and_reassigns(
     await run_migrations(test_pool)
     repo = AdIntakeRepository(test_pool)
     cid = await test_pool.fetchval(
-        """INSERT INTO call_bot.contacts
-           (name, status, source, assigned_to, disposition, noanswer_streak, ad_first_called_at)
-           VALUES ('Y','called','telegram_ad',8201,'no_answer',2, now()) RETURNING id"""
+        "INSERT INTO call_bot.contacts"
+        " (name, status, source, assigned_to, disposition, noanswer_streak,"
+        " ad_first_called_at)"
+        " VALUES ('Y','called','telegram_ad',8201,'no_answer',2, now())"
+        " RETURNING id"
     )
     async with test_pool.acquire() as conn, conn.transaction():
-        await repo.refresh_ad_contact_on_conn(conn, cid, source="telegram_ad", assigned_to=8202)
+        await repo.refresh_ad_contact_on_conn(
+            conn, cid, source="telegram_ad", assigned_to=8202
+        )
     row = await test_pool.fetchrow(
         "SELECT status, assigned_to, disposition, noanswer_streak, ad_first_called_at"
         " FROM call_bot.contacts WHERE id=$1",
@@ -141,7 +151,8 @@ async def test_set_source_only(test_pool: asyncpg.Pool, cleanup_pg: None) -> Non
     await run_migrations(test_pool)
     repo = AdIntakeRepository(test_pool)
     cid = await test_pool.fetchval(
-        "INSERT INTO call_bot.contacts (name, status, assigned_to) VALUES ('Z','hot',8301) RETURNING id"
+        "INSERT INTO call_bot.contacts (name, status, assigned_to)"
+        " VALUES ('Z','hot',8301) RETURNING id"
     )
     async with test_pool.acquire() as conn, conn.transaction():
         await repo.set_source_on_conn(conn, cid, source="telegram_ad")

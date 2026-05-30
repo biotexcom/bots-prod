@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from hypothesis import given
 from hypothesis import strategies as st
@@ -20,15 +20,15 @@ def test_empty_pool_returns_none() -> None:
 
 
 def test_never_assigned_wins_over_assigned() -> None:
-    now = datetime(2026, 5, 30, tzinfo=timezone.utc)
+    now = datetime(2026, 5, 30, tzinfo=UTC)
     chosen = pick_least_recently_assigned([_seat(1, now), _seat(2, None)])
     assert chosen is not None
     assert chosen.telegram_id == 2
 
 
 def test_oldest_assignment_wins() -> None:
-    old = datetime(2026, 5, 1, tzinfo=timezone.utc)
-    new = datetime(2026, 5, 30, tzinfo=timezone.utc)
+    old = datetime(2026, 5, 1, tzinfo=UTC)
+    new = datetime(2026, 5, 30, tzinfo=UTC)
     chosen = pick_least_recently_assigned([_seat(1, new), _seat(2, old)])
     assert chosen is not None
     assert chosen.telegram_id == 2
@@ -44,7 +44,7 @@ def test_tie_breaks_on_telegram_id() -> None:
     st.lists(
         st.tuples(
             st.integers(min_value=1, max_value=10_000),
-            st.one_of(st.none(), st.datetimes(timezones=st.just(timezone.utc))),
+            st.one_of(st.none(), st.datetimes(timezones=st.just(UTC))),
         ),
         min_size=1,
         max_size=8,
@@ -56,7 +56,9 @@ def test_pick_is_a_member_and_minimal(raw: list[tuple[int, datetime | None]]) ->
     chosen = pick_least_recently_assigned(seats)
     assert chosen in seats
     # No seat is "more eligible": none-before-assigned, then older-before-newer.
-    sentinel = datetime.min.replace(tzinfo=timezone.utc)
+    sentinel = datetime.min.replace(tzinfo=UTC)
     assert chosen is not None
     chosen_key = (chosen.last_assigned_at or sentinel, chosen.telegram_id)
-    assert all((s.last_assigned_at or sentinel, s.telegram_id) >= chosen_key for s in seats)
+    assert all(
+        (s.last_assigned_at or sentinel, s.telegram_id) >= chosen_key for s in seats
+    )

@@ -54,8 +54,12 @@ async def test_every_text_state_registered_done_absent() -> None:
         await bot.session.close()
 
     text_states = [
-        AdIntakeSG.waiting_name, AdIntakeSG.waiting_age, AdIntakeSG.waiting_phone,
-        AdIntakeSG.editing_name, AdIntakeSG.editing_age, AdIntakeSG.editing_phone,
+        AdIntakeSG.waiting_name,
+        AdIntakeSG.waiting_age,
+        AdIntakeSG.waiting_phone,
+        AdIntakeSG.editing_name,
+        AdIntakeSG.editing_age,
+        AdIntakeSG.editing_phone,
     ]
     for st in text_states:
         assert st.state in content_mw._rules

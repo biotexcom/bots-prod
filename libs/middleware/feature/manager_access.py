@@ -5,8 +5,8 @@
 - Wrong role      -> reply once (TTLCache 24h), then silent
 - Active manager  -> data[data_key], pass to handler
 
-Message: denied cache -> allowed cache -> DB check -> deny/allow.
-CallbackQuery: denied cache only (no DB) -> pass through if not denied.
+Both Message and CallbackQuery share one path: denied cache -> CachedManagerLookup
+(shared 60s positive+negative cache, DB on miss) -> active/role checks -> deny/allow.
 Deactivation handler adds user to _denied directly via deny_user().
 """
 

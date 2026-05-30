@@ -63,9 +63,12 @@ class AdIntakeRepository:
     async def _seats(
         self, conn: asyncpg.Connection, *, ad_receivers_only: bool
     ) -> list[ManagerSeat]:
-        predicate = "AND m.receives_ad_leads" if ad_receivers_only else ""
+        # No string interpolation: the receivers-only filter is a bound boolean.
+        # When ad_receivers_only is False, ``NOT $2`` is true and the OR short-
+        # circuits, so every active manager qualifies (receives_ad_leads is
+        # NOT NULL DEFAULT false — no NULL edge case).
         rows = await conn.fetch(
-            f"""SELECT m.telegram_id, m.pseudonym, last.last_at AS last_assigned_at
+            """SELECT m.telegram_id, m.pseudonym, last.last_at AS last_assigned_at
                 FROM call_bot.managers m
                 LEFT JOIN (
                     SELECT assigned_to, max(assigned_at) AS last_at
@@ -73,8 +76,9 @@ class AdIntakeRepository:
                     WHERE source = ANY($1::text[]) AND assigned_to IS NOT NULL
                     GROUP BY assigned_to
                 ) last ON last.assigned_to = m.telegram_id
-                WHERE m.is_active {predicate}""",  # noqa: S608 — predicate is a fixed literal
+                WHERE m.is_active AND (NOT $2::boolean OR m.receives_ad_leads)""",
             _AD_SOURCE_LIST,
+            ad_receivers_only,
         )
         return [
             ManagerSeat(
@@ -147,9 +151,7 @@ class AdIntakeRepository:
             source,
             assigned_to,
         )
-        logger.info(
-            "ad_lead_refreshed", contact_id=contact_id, assigned_to=assigned_to
-        )
+        logger.info("ad_lead_refreshed", contact_id=contact_id, assigned_to=assigned_to)
 
     async def set_source_on_conn(
         self, conn: asyncpg.Connection, contact_id: int, *, source: str

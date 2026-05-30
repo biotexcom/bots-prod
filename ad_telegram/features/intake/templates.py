@@ -51,13 +51,17 @@ class AdIntakeTemplates:
 
     @staticmethod
     def ask_name() -> str:
-        return _t(ru="Как вас зовут? 😊 Напишите, пожалуйста, ваше имя.",
-                  uz="Ismingiz nima? 😊 Iltimos, ismingizni yozing.")
+        return _t(
+            ru="Как вас зовут? 😊 Напишите, пожалуйста, ваше имя.",
+            uz="Ismingiz nima? 😊 Iltimos, ismingizni yozing.",
+        )
 
     @staticmethod
     def ask_age() -> str:
-        return _t(ru="Сколько вам лет? Напишите цифрами, например 27.",
-                  uz="Yoshingiz nechada? Raqam bilan yozing, masalan 27.")
+        return _t(
+            ru="Сколько вам лет? Напишите цифрами, например 27.",
+            uz="Yoshingiz nechada? Raqam bilan yozing, masalan 27.",
+        )
 
     @staticmethod
     def ask_phone() -> str:
@@ -141,42 +145,65 @@ class AdIntakeTemplates:
     @staticmethod
     def already_in_work(*, pseudonym: str) -> str:
         return _t(
-            ru=f"Вы уже у нас 🙌 С вами работает менеджер <b>{pseudonym}</b>. Она скоро свяжется с вами.",
-            uz=f"Siz allaqachon bizdasiz 🙌 Siz bilan menejer <b>{pseudonym}</b> ishlayapti. U tez orada bog'lanadi.",
+            ru=(
+                f"Вы уже у нас 🙌 С вами работает менеджер <b>{pseudonym}</b>. "
+                "Она скоро свяжется с вами."
+            ),
+            uz=(
+                f"Siz allaqachon bizdasiz 🙌 Siz bilan menejer <b>{pseudonym}</b> "
+                "ishlayapti. U tez orada bog'lanadi."
+            ),
         )
 
     @staticmethod
     def already_submitted() -> str:
-        return _t(ru="Вы уже оставили заявку 🙌 менеджер скоро свяжется с вами.",
-                  uz="Siz allaqachon ariza qoldirgansiz 🙌 menejer tez orada bog'lanadi.")
+        return _t(
+            ru="Вы уже оставили заявку 🙌 менеджер скоро свяжется с вами.",
+            uz="Siz allaqachon ariza qoldirgansiz 🙌 menejer tez orada bog'lanadi.",
+        )
 
     @staticmethod
     def age_rejected() -> str:
         return _t(
-            ru="Спасибо, что обратились! 🌸 К сожалению, по условиям программы мы не можем вас принять. Желаем вам всего доброго 💛",
-            uz="Murojaatingiz uchun rahmat! 🌸 Afsuski, dastur shartlariga ko'ra sizni qabul qila olmaymiz. Sizga ezgu tilaklar 💛",
+            ru=(
+                "Спасибо, что обратились! 🌸 К сожалению, по условиям программы "
+                "мы не можем вас принять. Желаем вам всего доброго 💛"
+            ),
+            uz=(
+                "Murojaatingiz uchun rahmat! 🌸 Afsuski, dastur shartlariga ko'ra "
+                "sizni qabul qila olmaymiz. Sizga ezgu tilaklar 💛"
+            ),
         )
 
     @staticmethod
     def err_name() -> str:
-        return _t(ru="Имя — только буквами, от 2 до 60 символов 🙏",
-                  uz="Ism — faqat harflar bilan, 2 dan 60 belgigacha 🙏")
+        return _t(
+            ru="Имя — только буквами, от 2 до 60 символов 🙏",
+            uz="Ism — faqat harflar bilan, 2 dan 60 belgigacha 🙏",
+        )
 
     @staticmethod
     def err_age_not_number() -> str:
-        return _t(ru="Возраст напишите цифрами, например 27.",
-                  uz="Yoshni raqam bilan yozing, masalan 27.")
+        return _t(
+            ru="Возраст напишите цифрами, например 27.",
+            uz="Yoshni raqam bilan yozing, masalan 27.",
+        )
 
     @staticmethod
     def err_phone() -> str:
-        return _t(ru="Нужен узбекский мобильный номер 🇺🇿\nНапример: 998 90 123 45 67",
-                  uz="O'zbek mobil raqami kerak 🇺🇿\nMasalan: 998 90 123 45 67")
+        return _t(
+            ru="Нужен узбекский мобильный номер 🇺🇿\nНапример: 998 90 123 45 67",
+            uz="O'zbek mobil raqami kerak 🇺🇿\nMasalan: 998 90 123 45 67",
+        )
 
     @staticmethod
     def submit_failed() -> str:
         return _t(
             ru="Что-то пошло не так, попробуйте позже. Менеджер уведомлён 🙏",
-            uz="Nimadir xato ketdi, keyinroq urinib ko'ring. Menejer xabardor qilindi 🙏",
+            uz=(
+                "Nimadir xato ketdi, keyinroq urinib ko'ring. "
+                "Menejer xabardor qilindi 🙏"
+            ),
         )
 
     @staticmethod

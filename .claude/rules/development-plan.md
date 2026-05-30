@@ -78,7 +78,6 @@ Strict order. No skip. No reorder. No parallel. The whole post-work runs in a fr
 ### ad_telegram (public lead capture — 3 phases, AD1→AD2→AD3)
 | Phase | Status | Design | Plan |
 |---|---|---|---|
-| AD2 — ad_telegram public intake → contact (flow, migrations source/receives_ad_leads, round-robin, dedup, anti-abuse) | designed | `docs/plans/2026-05-29-ad2-intake-design.md` | — |
 | AD3 — instant priority batch injection (limited to first 2 calls) + 📱 badge + live render + archive-history card block | designed | `docs/plans/2026-05-29-ad3-batch-injection-design.md` | — |
 
 ### infra

@@ -25,9 +25,7 @@ class CachedManagerLookup:
     __slots__ = ("_cache",)
 
     def __init__(self, *, ttl: float = 60.0, maxsize: int = 1_000) -> None:
-        self._cache: TTLCache[int, Manager | None] = TTLCache(
-            maxsize=maxsize, ttl=ttl
-        )
+        self._cache: TTLCache[int, Manager | None] = TTLCache(maxsize=maxsize, ttl=ttl)
 
     async def get(self, telegram_id: int, container: Any) -> Manager | None:
         """Return the manager (or None) for ``telegram_id``; cache the result."""
@@ -36,6 +34,6 @@ class CachedManagerLookup:
         request_container: AsyncContainer
         async with container() as request_container:
             reader = await request_container.get(ManagerAuthChecker)
-            manager = await reader.get_by_telegram_id(telegram_id)
+            manager: Manager | None = await reader.get_by_telegram_id(telegram_id)
         self._cache[telegram_id] = manager
         return manager

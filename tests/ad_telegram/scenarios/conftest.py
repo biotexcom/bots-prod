@@ -88,9 +88,7 @@ async def ad_e2e_bot(
     settings = get_settings()
     redis: FakeRedis = FakeRedis(server=FakeServer(), decode_responses=True)
     async with MockTelegramBot(None, user_id=4_242_777) as bot:  # type: ignore[arg-type]
-        infra = _AdInfra(
-            pool=test_pool, bot=bot.bot, redis=redis, settings=settings
-        )
+        infra = _AdInfra(pool=test_pool, bot=bot.bot, redis=redis, settings=settings)
         # ManagerProvider alone supplies ManagerAuthChecker for NotManagerFilter;
         # the rest of the call_bot providers pull in Unitalk/Normalizer deps the
         # ad flow never touches, so we include only what the gate needs.

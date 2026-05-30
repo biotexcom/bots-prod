@@ -112,6 +112,22 @@ async def test_submit_creates_and_shows_final(harness: MockTelegramBot) -> None:
     assert last is not None and "Дилноза" in last.text
 
 
+async def test_submit_failure_replies_and_logs_no_silent_failure(
+    harness: MockTelegramBot,
+) -> None:
+    # error-handling.md §3 / logging.md §5: a submit error must NOT leave the
+    # user in silence — reply with the bilingual fallback, log for the topic,
+    # and keep the summary keyboard so she can retry.
+    harness._intake.submit.side_effect = RuntimeError("db down")  # type: ignore[attr-defined]
+    await _advance_to_summary(harness)
+    with capture_logs() as logs:
+        await harness.click_button_by_text("✅ Отправить")
+    assert any(e["event"] == "ad_lead_submit_failed" for e in logs)
+    last = harness.get_last_bot_message()
+    assert last is not None and "Что-то пошло не так" in last.text
+    harness.assert_last_bot_message_has_button("✅ Отправить")  # retry still offered
+
+
 async def test_non_uz_phone_rejected_anchor_unchanged(harness: MockTelegramBot) -> None:
     await harness.send_message("/start")
     await harness.click_button_by_text("📝 Оставить заявку")
@@ -123,16 +139,42 @@ async def test_non_uz_phone_rejected_anchor_unchanged(harness: MockTelegramBot) 
     )
 
 
-async def test_out_of_range_age_soft_ends(harness: MockTelegramBot) -> None:
+@pytest.mark.parametrize("age", ["17", "39", "45"])  # just-below, just-above, far
+async def test_out_of_range_age_soft_ends(harness: MockTelegramBot, age: str) -> None:
     await harness.send_message("/start")
     await harness.click_button_by_text("📝 Оставить заявку")
     await harness.send_message("Гулнора")
     with capture_logs() as logs:
-        await harness.send_message("45")  # out of 18..38
+        await harness.send_message(age)  # outside 18..38
     assert any(e["event"] == "ad_lead_rejected_age" for e in logs)
     harness._intake.submit.assert_not_awaited()  # type: ignore[attr-defined]
     last = harness.get_last_bot_message()
     assert last is not None and "не можем вас принять" in last.text
+
+
+@pytest.mark.parametrize("age", ["18", "38"])  # inclusive boundaries are accepted
+async def test_boundary_age_advances_to_phone(
+    harness: MockTelegramBot, age: str
+) -> None:
+    await harness.send_message("/start")
+    await harness.click_button_by_text("📝 Оставить заявку")
+    await harness.send_message("Гулнора")
+    with capture_logs() as logs:
+        await harness.send_message(age)
+    assert not any(e["event"] == "ad_lead_rejected_age" for e in logs)
+    last = harness.get_last_bot_message()
+    assert last is not None and "Ваш номер телефона" in last.text
+
+
+async def test_non_numeric_age_reprompts(harness: MockTelegramBot) -> None:
+    await harness.send_message("/start")
+    await harness.click_button_by_text("📝 Оставить заявку")
+    await harness.send_message("Гулнора")
+    with capture_logs() as logs:
+        await harness.send_message("двадцать")  # not digits
+    assert any(e["event"] == "ad_lead_age_invalid" for e in logs)
+    assert not any(e["event"] == "ad_lead_rejected_age" for e in logs)
+    harness._intake.submit.assert_not_awaited()  # type: ignore[attr-defined]
 
 
 async def test_cancel_restores_greeting_button(harness: MockTelegramBot) -> None:

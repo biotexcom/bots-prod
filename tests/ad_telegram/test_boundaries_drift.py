@@ -7,7 +7,9 @@ from pathlib import Path
 
 import ad_telegram
 
-_FORBIDDEN = re.compile(r"^\s*(?:from|import)\s+(call_bot|potential|qa)\b", re.MULTILINE)
+_FORBIDDEN = re.compile(
+    r"^\s*(?:from|import)\s+(call_bot|potential|qa)\b", re.MULTILINE
+)
 
 
 def test_ad_telegram_has_no_cross_project_imports() -> None:

@@ -74,15 +74,22 @@ def _edit_menu_kb() -> InlineKeyboardMarkup:
 
 
 # ---- screens ---------------------------------------------------------------
-def _summary_screen(data: dict[str, object]) -> Screen:
+def _escaped_fields(data: dict[str, object]) -> tuple[str, int, str]:
+    """HTML-escaped (name, age, phone) shared by summary + edit-menu screens.
+
+    One place to escape — both screens render with parse_mode=HTML, so a missed
+    escape here would be an injection hole.
+    """
     return (
-        T.summary(
-            name=html.escape(str(data["name"])),
-            age=int(data["age"]),  # type: ignore[call-overload]
-            phone=html.escape(str(data["phone"])),
-        ),
-        _summary_kb(),
+        html.escape(str(data["name"])),
+        int(data["age"]),  # type: ignore[call-overload]
+        html.escape(str(data["phone"])),
     )
+
+
+def _summary_screen(data: dict[str, object]) -> Screen:
+    name, age, phone = _escaped_fields(data)
+    return (T.summary(name=name, age=age, phone=phone), _summary_kb())
 
 
 def _age_prompt_screen(_data: dict[str, object]) -> Screen:
@@ -127,6 +134,23 @@ async def _clear_fsm(storage: BaseStorage, bot: Bot, tid: int) -> None:
     await ctx.set_state(None)
 
 
+async def _resolve_anchor(
+    session: RedisAdSession,
+    on_anchor_lost: Callable[[int], Awaitable[None]],
+    tid: int,
+) -> int | None:
+    """Live anchor msg id, or trigger recovery (re-greet) and return None.
+
+    Shared by every handler that edits the anchor (age / edit-nav / submit):
+    if the 24h anchor key expired mid-flow, recover instead of editing a
+    vanished message.
+    """
+    anchor_id = await session.get_anchor(tid)
+    if anchor_id is None:
+        await on_anchor_lost(tid)
+    return anchor_id
+
+
 # ---- bespoke age handler (3 outcomes) --------------------------------------
 async def _handle_age(
     message: Message,
@@ -149,9 +173,7 @@ async def _handle_age(
         return
 
     age = int(raw)
-    anchor_id = await session.get_anchor(tid)
-    if anchor_id is None:
-        await on_anchor_lost(tid)
+    if (anchor_id := await _resolve_anchor(session, on_anchor_lost, tid)) is None:
         return
 
     with contextlib.suppress(TelegramBadRequest, TelegramNotFound):
@@ -222,7 +244,8 @@ def register_all(
             await message.answer(T.already_submitted())
             await state.set_state(AdIntakeSG.done)
             return
-        # best-effort: drop the previous greeting + anchor (<=48h)
+        # best-effort: drop the previous greeting + anchor (Telegram only lets a
+        # bot delete its own messages within ~48h; unrelated to the 24h key TTL)
         for old in (
             await session_dep.get_greeting(tid),
             await session_dep.get_anchor(tid),
@@ -326,7 +349,9 @@ def register_all(
         session_dep: FromDishka[RedisAdSession],
     ) -> None:
         await _handle_age(
-            message, state, session_dep,
+            message,
+            state,
+            session_dep,
             next_state=AdIntakeSG.waiting_phone,
             next_screen=_phone_prompt_screen,
             on_anchor_lost=on_anchor_lost,
@@ -340,7 +365,9 @@ def register_all(
         session_dep: FromDishka[RedisAdSession],
     ) -> None:
         await _handle_age(
-            message, state, session_dep,
+            message,
+            state,
+            session_dep,
             next_state=AdIntakeSG.waiting_confirm,
             next_screen=_summary_screen,
             on_anchor_lost=on_anchor_lost,
@@ -358,27 +385,30 @@ def register_all(
         assert callback.from_user is not None
         assert callback.bot is not None
         tid = callback.from_user.id
-        anchor_id = await session_dep.get_anchor(tid)
-        if anchor_id is None:
-            await on_anchor_lost(tid)
+        if (
+            anchor_id := await _resolve_anchor(session_dep, on_anchor_lost, tid)
+        ) is None:
             return
         data = await state.get_data()
         field = callback_data.field
         if field == "menu":
+            name, age, phone = _escaped_fields(data)
             await edit_message(
-                callback.bot, chat_id=tid, message_id=anchor_id,
-                text=T.edit_menu(
-                    name=html.escape(str(data["name"])),
-                    age=int(data["age"]),
-                    phone=html.escape(str(data["phone"])),
-                ),
+                callback.bot,
+                chat_id=tid,
+                message_id=anchor_id,
+                text=T.edit_menu(name=name, age=age, phone=phone),
                 reply_markup=_edit_menu_kb(),
             )
             return
         if field == "back":
             text, kb = _summary_screen(data)
             await edit_message(
-                callback.bot, chat_id=tid, message_id=anchor_id, text=text, reply_markup=kb
+                callback.bot,
+                chat_id=tid,
+                message_id=anchor_id,
+                text=text,
+                reply_markup=kb,
             )
             return
         _EDIT = {
@@ -389,7 +419,10 @@ def register_all(
         target_state, prompt = _EDIT[field]
         await state.set_state(target_state)
         await edit_message(
-            callback.bot, chat_id=tid, message_id=anchor_id, text=prompt,
+            callback.bot,
+            chat_id=tid,
+            message_id=anchor_id,
+            text=prompt,
             reply_markup=_cancel_kb(),
         )
 
@@ -405,9 +438,9 @@ def register_all(
         assert callback.from_user is not None
         assert callback.bot is not None
         tid = callback.from_user.id
-        anchor_id = await session_dep.get_anchor(tid)
-        if anchor_id is None:
-            await on_anchor_lost(tid)
+        if (
+            anchor_id := await _resolve_anchor(session_dep, on_anchor_lost, tid)
+        ) is None:
             return
         data = await state.get_data()
         name = str(data["name"])
@@ -422,8 +455,11 @@ def register_all(
             # No silent failure: tell her, log for the error topic, let her retry.
             logger.exception("ad_lead_submit_failed", telegram_id=tid)
             await edit_message(
-                callback.bot, chat_id=tid, message_id=anchor_id,
-                text=T.submit_failed(), reply_markup=_summary_kb(),
+                callback.bot,
+                chat_id=tid,
+                message_id=anchor_id,
+                text=T.submit_failed(),
+                reply_markup=_summary_kb(),
             )
             return
 
@@ -439,7 +475,10 @@ def register_all(
         else:
             final = T.final_generic(name=esc_name)
         await edit_message(
-            callback.bot, chat_id=tid, message_id=anchor_id, text=final,
+            callback.bot,
+            chat_id=tid,
+            message_id=anchor_id,
+            text=final,
             reply_markup=None,
         )
         await session_dep.set_submitted(tid)

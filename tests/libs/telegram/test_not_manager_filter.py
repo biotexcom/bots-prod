@@ -14,8 +14,12 @@ from libs.telegram.filters import NotManagerFilter
 
 def _manager() -> Manager:
     return Manager(
-        id=1, telegram_id=1, pseudonym="M", role=ManagerRole.TRAINEE,
-        is_active=True, created_at=datetime(2025, 1, 1),
+        id=1,
+        telegram_id=1,
+        pseudonym="M",
+        role=ManagerRole.TRAINEE,
+        is_active=True,
+        created_at=datetime(2025, 1, 1),
     )
 
 

@@ -12,8 +12,16 @@ from libs.common.phone import normalize_phone
 
 logger = structlog.get_logger(__name__)
 
-_OBZVON_STAGE = frozenset({"new", "called", "blocked"})
+# Statuses where a manager is actively working the contact in the potential
+# pipeline — a re-application must NOT disrupt them (set source only).
 _IN_WORK = frozenset({"hot", "warm", "in_program"})
+# Obzvon-stage statuses → REFRESH the same row (no duplicate). 'assigned' is
+# included because it is the status a freshly-created OR just-refreshed ad
+# contact carries, so a second re-application must refresh again rather than
+# fall through to a duplicate INSERT. 'archived' is deliberately NOT here: per
+# the business spec a re-applying archived lead gets a brand-new заявка (the
+# old archived row stays closed). No match at all also creates a new заявка.
+_OBZVON_STAGE = frozenset({"new", "assigned", "called", "blocked"})
 
 
 class IntakeService:
@@ -82,9 +90,9 @@ class IntakeService:
             )
 
     async def _pick_seat(self, conn: object) -> ManagerSeat | None:
-        pool_a = await self._repo.get_ad_receiver_seats_on_conn(conn)  # type: ignore[arg-type]
+        pool_a = await self._repo.get_ad_receiver_seats_on_conn(conn)
         seat = pick_least_recently_assigned(pool_a)
         if seat is not None:
             return seat
-        pool_b = await self._repo.get_active_seats_on_conn(conn)  # type: ignore[arg-type]
+        pool_b = await self._repo.get_active_seats_on_conn(conn)
         return pick_least_recently_assigned(pool_b)

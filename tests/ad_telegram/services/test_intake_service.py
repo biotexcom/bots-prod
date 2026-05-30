@@ -11,8 +11,12 @@ from ad_telegram.models.intake import AdDedupMatch, ManagerSeat
 from ad_telegram.services.intake_service import IntakeService
 
 
-def _make_repo(*, dedup: AdDedupMatch | None, pool_a: list[ManagerSeat],
-               pool_b: list[ManagerSeat] | None = None) -> AsyncMock:
+def _make_repo(
+    *,
+    dedup: AdDedupMatch | None,
+    pool_a: list[ManagerSeat],
+    pool_b: list[ManagerSeat] | None = None,
+) -> AsyncMock:
     repo = AsyncMock()
     conn = AsyncMock()
 
@@ -40,7 +44,9 @@ def _seat(tg: int) -> ManagerSeat:
 async def test_new_contact_created_and_named() -> None:
     repo = _make_repo(dedup=None, pool_a=[_seat(8001)])
     svc = IntakeService(repo)
-    out = await svc.submit(telegram_id=1, name="Гулнора", age=27, phone_e164="+998901112233")
+    out = await svc.submit(
+        telegram_id=1, name="Гулнора", age=27, phone_e164="+998901112233"
+    )
     assert out.kind == "created"
     assert out.contact_id == 555
     assert out.manager_pseudonym == "P8001"
@@ -68,8 +74,11 @@ async def test_zero_managers_creates_unassigned_generic() -> None:
     assert kwargs["assigned_to"] is None
 
 
-@pytest.mark.parametrize("status", ["new", "called", "blocked"])
-async def test_obzvon_stage_refreshes_same_row(status: str) -> None:
+# Obzvon-stage statuses refresh the same row (no duplicate INSERT). 'assigned'
+# is the regression guard: it is the status a freshly-created/refreshed ad
+# contact carries, and it previously fell through to a duplicate create.
+@pytest.mark.parametrize("status", ["new", "assigned", "called", "blocked"])
+async def test_obzvon_stage_match_refreshes_same_row(status: str) -> None:
     repo = _make_repo(
         dedup=AdDedupMatch(contact_id=42, status=status, assigned_pseudonym=None),
         pool_a=[_seat(8001)],
@@ -81,6 +90,21 @@ async def test_obzvon_stage_refreshes_same_row(status: str) -> None:
     assert out.manager_pseudonym == "P8001"
     repo.refresh_ad_contact_on_conn.assert_awaited_once()
     repo.create_ad_contact_on_conn.assert_not_awaited()
+
+
+async def test_archived_match_creates_new_per_spec() -> None:
+    # Business spec §6: a re-applying archived lead gets a brand-new заявка;
+    # the closed archived row is left untouched (NOT refreshed).
+    repo = _make_repo(
+        dedup=AdDedupMatch(contact_id=42, status="archived", assigned_pseudonym=None),
+        pool_a=[_seat(8001)],
+    )
+    svc = IntakeService(repo)
+    out = await svc.submit(telegram_id=1, name="A", age=20, phone_e164="+998901112233")
+    assert out.kind == "created"
+    assert out.contact_id == 555
+    repo.create_ad_contact_on_conn.assert_awaited_once()
+    repo.refresh_ad_contact_on_conn.assert_not_awaited()
 
 
 @pytest.mark.parametrize("status", ["hot", "warm", "in_program"])
