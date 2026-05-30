@@ -1,0 +1,53 @@
+"""Repository Protocol — defined where it is consumed (the service layer)."""
+
+from __future__ import annotations
+
+from typing import Protocol, runtime_checkable
+
+import asyncpg
+
+from ad_telegram.models.intake import AdDedupMatch, ManagerSeat
+
+
+@runtime_checkable
+class AdIntakeRepo(Protocol):
+    async def find_live_contact_by_phone_on_conn(
+        self, conn: asyncpg.Connection, phone: str
+    ) -> AdDedupMatch | None: ...
+
+    async def get_ad_receiver_seats_on_conn(
+        self, conn: asyncpg.Connection
+    ) -> list[ManagerSeat]: ...
+
+    async def get_active_seats_on_conn(
+        self, conn: asyncpg.Connection
+    ) -> list[ManagerSeat]: ...
+
+    async def create_ad_contact_on_conn(
+        self,
+        conn: asyncpg.Connection,
+        *,
+        name: str,
+        age: int,
+        source: str,
+        assigned_to: int | None,
+    ) -> int: ...
+
+    async def replace_primary_phone_on_conn(
+        self, conn: asyncpg.Connection, contact_id: int, *, phone: str
+    ) -> None: ...
+
+    async def refresh_ad_contact_on_conn(
+        self,
+        conn: asyncpg.Connection,
+        contact_id: int,
+        *,
+        source: str,
+        assigned_to: int | None,
+    ) -> None: ...
+
+    async def set_source_on_conn(
+        self, conn: asyncpg.Connection, contact_id: int, *, source: str
+    ) -> None: ...
+
+    def acquire(self) -> asyncpg.pool.PoolAcquireContext: ...
