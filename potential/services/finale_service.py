@@ -26,8 +26,6 @@ Errors:
     at the OUTER boundary as `FinaleWriteError` (handler shows retry toast).
   - We deliberately do NOT catch inside the `conn.transaction()` body — that
     would suppress the rollback (try-except finding H3, anti-patterns NO-list).
-
-`mark_not_joined_program` is NOT in this phase — Phase 7 adds it.
 """
 
 from __future__ import annotations
@@ -160,66 +158,6 @@ class FinaleService:
 
         logger.info(
             "contact_joined_program_txn_committed",
-            contact_id=contact_id,
-            telegram_id=telegram_id,
-            event_id=eid,
-        )
-        return eid
-
-    async def mark_not_joined_program(
-        self,
-        *,
-        contact_id: int,
-        telegram_id: int,
-        original_lang: str,
-        normalized_by_llm: bool,
-        full_ru: str = "",
-        full_uz: str = "",
-    ) -> int:
-        """Atomically persist the `[🏁❌ Не попала в программу]` finalization.
-
-        Phase S6 Phase 7. Per `docs/potential/final-flow.md` Ветка B:
-        `contacts.status` is NOT modified — only the
-        `CONTACT_NOT_JOINED_PROGRAM` event is written. Card stays NORMAL —
-        trainee can start a new cycle. Event folds as `flight_phase="not_flown"`
-        in Track D. Single-event write — no transaction needed.
-
-        Returns the new event id. Raises `FinaleWriteError` for any DB failure
-        (caller shows retry toast + logs exception).
-        """
-        try:
-            eid = await self._events.append(
-                contact_id=contact_id,
-                event_type=EventType.CONTACT_NOT_JOINED_PROGRAM,
-                payload={
-                    "reason_code": "not_joined",
-                    "full_ru": full_ru,
-                    "full_uz": full_uz,
-                    "original_lang": original_lang,
-                    "normalized_by_llm": normalized_by_llm,
-                },
-                created_by=telegram_id,
-            )
-        except asyncpg.UniqueViolationError as e:
-            # Partial UNIQUE index trip: another tap already wrote the
-            # terminal event. Treat as user-error (stale keyboard) — handler
-            # surfaces "already done" toast, no retry. Mirrors
-            # mark_joined_program's UniqueViolation handling.
-            logger.info(
-                "contact_not_joined_program_already_finalized",
-                contact_id=contact_id,
-                telegram_id=telegram_id,
-            )
-            raise FinalePreconditionsNotMet(
-                f"contact_id={contact_id} already not_joined_program",
-            ) from e
-        except (asyncpg.PostgresError, asyncpg.InterfaceError) as e:
-            raise FinaleWriteError(
-                f"contact_not_joined_program write failed: {e!s}",
-            ) from e
-
-        logger.info(
-            "contact_not_joined_program_txn_committed",
             contact_id=contact_id,
             telegram_id=telegram_id,
             event_id=eid,
