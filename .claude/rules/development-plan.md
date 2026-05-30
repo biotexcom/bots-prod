@@ -74,7 +74,6 @@ Strict order. No skip. No reorder. No parallel. The whole post-work runs in a fr
 
 | Phase | Status | Design | Plan |
 |---|---|---|---|
-| S60 — Block tab switching from 📞 Обзвон when not on list | designed | `docs/plans/2026-05-27-phase-s60-design.md` | — |
 
 ### ad_telegram (public lead capture — 3 phases, AD1→AD2→AD3)
 | Phase | Status | Design | Plan |
