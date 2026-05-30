@@ -268,3 +268,11 @@ async def test_flow_step_input_logged_for_valid_and_invalid() -> None:
     events = [e for e in logs if e["event"] == "flow_step_input"]
     assert {e["ok"] for e in events} == {True, False}
     assert all(e["content_type"] == "text" for e in events)
+
+
+def test_text_step_symbols_exported_from_libs_flows() -> None:
+    import libs.flows as flows
+
+    assert flows.TextStep is TextStep
+    assert flows.StepValue is StepValue
+    assert flows.register_text_step is register_text_step

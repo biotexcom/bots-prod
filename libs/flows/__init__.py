@@ -33,6 +33,11 @@ from libs.flows.text_input_llm import (
     TextInputLLMConfig,
     create_text_input_llm_router,
 )
+from libs.flows.text_step import (
+    StepValue,
+    TextStep,
+    register_text_step,
+)
 
 __all__ = [
     "AsyncScreenBuilder",
@@ -41,13 +46,16 @@ __all__ = [
     "FlowStepCb",
     "PreconfirmConfig",
     "SaveContext",
+    "StepValue",
     "SugCb",
     "Suggestion",
     "TextInputLLMConfig",
+    "TextStep",
     "build_calendar",
     "build_date_context",
     "build_suggestion_context",
     "create_date_picker_router",
     "create_preconfirm_router",
     "create_text_input_llm_router",
+    "register_text_step",
 ]
