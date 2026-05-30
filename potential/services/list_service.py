@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import copy
 import math
+import time
 from datetime import date
 
 import structlog
@@ -90,6 +91,7 @@ class ListPageService:
         if sub_filter and search_query:
             raise ValueError("sub_filter and search_query are mutually exclusive")
 
+        _t0 = time.perf_counter()
         # 1. Single SQL: fetch all active rows. total = len (no separate COUNT).
         all_contact_rows = await self._reader.get_page(
             telegram_id,
@@ -112,6 +114,7 @@ class ListPageService:
             self._build_candidate_row(cr, events_by_id.get(cr.id, []), now=now)
             for cr in all_contact_rows
         ]
+        _fold_ms = (time.perf_counter() - _t0) * 1000
 
         # 3a. Compute per-category counts inline from the folded rows (only when
         #     the caller did not preload them). Same numbers FilterCountsService
@@ -176,6 +179,15 @@ class ListPageService:
             total_filtered=total_filtered,
             total_unfiltered=total_unfiltered,
             rows_count=len(page_rows),
+        )
+        logger.info(
+            "list_fetch_timing",
+            telegram_id=telegram_id,
+            rows=total_unfiltered,
+            fold_ms=round(_fold_ms, 1),
+            total_ms=round((time.perf_counter() - _t0) * 1000, 1),
+            filter=filter_.value if filter_ else None,
+            page=clamped_page,
         )
 
         return ListPageData(

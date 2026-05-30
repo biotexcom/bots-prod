@@ -17,6 +17,7 @@ require 7 DI deps on the handler — exceeds the project's 5-deps cap
 
 from __future__ import annotations
 
+import time
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
@@ -286,6 +287,7 @@ class TabRenderCoordinator:
         self,
         telegram_id: int,
     ) -> tuple[str, InlineKeyboardMarkup]:
+        _t0 = time.perf_counter()
         ui = await self._pot_session.get_ui_state(telegram_id)
         page_data = await fetch_list_preserving_ui(
             self._pot_session,
@@ -293,4 +295,10 @@ class TabRenderCoordinator:
             telegram_id,
             ui,
         )
-        return build_list_text(page_data), build_list_keyboard(page_data)
+        result = build_list_text(page_data), build_list_keyboard(page_data)
+        logger.info(
+            "potential_render_timing",
+            telegram_id=telegram_id,
+            build_ms=round((time.perf_counter() - _t0) * 1000, 1),
+        )
+        return result
