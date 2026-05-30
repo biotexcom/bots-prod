@@ -141,7 +141,7 @@ class ContactFormService:
         logger.info("form_fields_updated", contact_id=contact_id)
 
         # Replace phones atomically
-        phone_dicts = [
+        phone_dicts: list[dict[str, object]] = [
             {
                 "phone": p.phone,
                 "country_code": p.country_code,
@@ -188,7 +188,7 @@ class ContactFormService:
         )
         logger.info("contact_created_via_form", contact_id=contact_id)
 
-        phone_dicts = [
+        phone_dicts: list[dict[str, object]] = [
             {
                 "phone": p.phone,
                 "country_code": p.country_code,

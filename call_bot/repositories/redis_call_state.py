@@ -200,9 +200,10 @@ class RedisCallState:
         if not contact_ids:
             return {}
         key = self._call_key(telegram_id)
-        raw_values: list[str | None] = await self._redis.hmget(
-            key, *[str(cid) for cid in contact_ids]
-        )  # type: ignore[misc]
+        fields = [str(cid) for cid in contact_ids]
+        raw_values: list[str | None] = await self._redis.hmget(  # type: ignore[misc]
+            key, fields
+        )
         result: dict[int, ContactState] = {}
         for cid, raw in zip(contact_ids, raw_values, strict=True):
             if raw is None:

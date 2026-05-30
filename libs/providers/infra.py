@@ -74,7 +74,7 @@ class InfraProvider(Provider):
             socket_keepalive=True,
             health_check_interval=30,
         )
-        await client.ping()
+        await client.ping()  # type: ignore[misc]
         logger.info("redis_client_created")
         yield client
         await client.aclose()
