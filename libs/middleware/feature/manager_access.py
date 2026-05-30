@@ -18,11 +18,10 @@ from aiogram import BaseMiddleware
 from aiogram.enums import ChatType
 from aiogram.types import CallbackQuery, Message, TelegramObject
 from cachetools import TTLCache
-from dishka import AsyncContainer
 from dishka.integrations.aiogram import CONTAINER_NAME
 
 from libs.models.enums import ManagerRole
-from libs.repositories.protocols import ManagerAuthChecker
+from libs.telegram.manager_lookup import CachedManagerLookup
 
 logger = structlog.get_logger(__name__)
 
@@ -35,11 +34,11 @@ class ManagerAccessMiddleware(BaseMiddleware):
     """Private chat access guard with one-time denial reply."""
 
     __slots__ = (
-        "_allowed",
         "_allowed_roles",
         "_data_key",
         "_deactivated_text",
         "_denied",
+        "_lookup",
         "_no_access_text",
     )
 
@@ -58,7 +57,7 @@ class ManagerAccessMiddleware(BaseMiddleware):
             maxsize=10_000,
             ttl=_DAY_SECONDS,
         )
-        self._allowed: TTLCache[int, Any] = TTLCache(maxsize=1_000, ttl=60)
+        self._lookup = CachedManagerLookup()
 
     async def _deny(
         self, user_id: int, event: Message | CallbackQuery, text: str, reason: str
@@ -92,14 +91,11 @@ class ManagerAccessMiddleware(BaseMiddleware):
             await self._deny(user_id, event, self._no_access_text(), "cached_denial")
             return False
 
-        if user_id in self._allowed:
-            data[self._data_key] = self._allowed[user_id]
-            return True
-
-        container: AsyncContainer = data[CONTAINER_NAME]
-        async with container() as request_container:
-            reader = await request_container.get(ManagerAuthChecker)
-            manager = await reader.get_by_telegram_id(user_id)
+        # `data.get` (not subscript): on a cache hit the lookup never touches
+        # the container, so a cached user resolves even when CONTAINER_NAME is
+        # absent (preserves the old `_allowed` fast-path).
+        container = data.get(CONTAINER_NAME)
+        manager = await self._lookup.get(user_id, container)
 
         if manager is None:
             await self._deny(user_id, event, self._no_access_text(), "not_found")
@@ -113,7 +109,6 @@ class ManagerAccessMiddleware(BaseMiddleware):
             await self._deny(user_id, event, self._no_access_text(), "wrong_role")
             return False
 
-        self._allowed[user_id] = manager
         data[self._data_key] = manager
         return True
 
