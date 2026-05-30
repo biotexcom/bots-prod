@@ -1,0 +1,175 @@
+"""Integration tests for the ad-intake flow via MockTelegramBot."""
+
+from __future__ import annotations
+
+from unittest.mock import AsyncMock
+
+import pytest
+import pytest_asyncio
+from aiogram import Bot, Dispatcher
+from aiogram.fsm.storage.base import BaseStorage
+from aiogram.fsm.storage.memory import MemoryStorage
+from aiogram.fsm.strategy import FSMStrategy
+from dishka import Provider, Scope, make_async_container, provide
+from dishka.integrations.aiogram import setup_dishka
+from fakeredis import FakeServer
+from fakeredis.aioredis import FakeRedis
+from structlog.testing import capture_logs
+
+from ad_telegram.features.intake import setup
+from ad_telegram.models.intake import IntakeOutcome
+from ad_telegram.repositories.redis_ad_session import RedisAdSession
+from ad_telegram.services.intake_service import IntakeService
+from libs.middleware import ContentFilterMiddleware
+from libs.repositories.protocols import ManagerAuthChecker
+from tests.mock_server import MockTelegramBot
+
+pytestmark = [pytest.mark.asyncio(loop_scope="function")]
+
+
+class _Provider(Provider):
+    scope = Scope.APP
+
+    def __init__(self, *, bot: Bot, redis: FakeRedis, intake: AsyncMock) -> None:
+        super().__init__()
+        self._bot = bot
+        self._redis = redis
+        self._intake = intake
+
+    @provide
+    def bot(self) -> Bot:
+        return self._bot
+
+    @provide
+    def storage(self) -> BaseStorage:
+        return MemoryStorage()
+
+    @provide
+    def session(self) -> RedisAdSession:
+        return RedisAdSession(self._redis)
+
+    @provide
+    def intake(self) -> IntakeService:
+        return self._intake
+
+    @provide(scope=Scope.REQUEST)
+    def auth(self) -> ManagerAuthChecker:
+        m = AsyncMock(spec=ManagerAuthChecker)
+        m.get_by_telegram_id.return_value = None  # test user is NOT a manager
+        return m
+
+
+@pytest_asyncio.fixture
+async def harness():
+    redis = FakeRedis(server=FakeServer(), decode_responses=True)
+    intake = AsyncMock(spec=IntakeService)
+    intake.submit.return_value = IntakeOutcome(
+        kind="created", contact_id=555, manager_pseudonym="Дилноза"
+    )
+    async with MockTelegramBot(None, user_id=4242) as bot:  # type: ignore[arg-type]
+        provider = _Provider(bot=bot.bot, redis=redis, intake=intake)
+        container = make_async_container(provider)
+        content_mw = ContentFilterMiddleware(default_msg="x")
+        dp = Dispatcher(
+            storage=await container.get(BaseStorage),
+            fsm_strategy=FSMStrategy.USER_IN_TOPIC,
+        )
+        dp.message.outer_middleware(content_mw)
+        dp["dishka_container"] = container
+        dp.include_router(await setup(container, content_mw))
+        setup_dishka(container=container, router=dp, auto_inject=True)
+        bot.dispatcher = dp
+        bot._intake = intake  # type: ignore[attr-defined]
+        try:
+            yield bot
+        finally:
+            await container.close()
+            await redis.aclose()
+
+
+async def _advance_to_summary(bot: MockTelegramBot) -> None:
+    await bot.send_message("/start")
+    await bot.click_button_by_text("📝 Оставить заявку")
+    await bot.send_message("Гулнора")
+    await bot.send_message("27")
+    await bot.send_message("998 90 123 45 67")
+
+
+async def test_happy_path_reaches_summary(harness: MockTelegramBot) -> None:
+    await _advance_to_summary(harness)
+    last = harness.get_last_bot_message()
+    assert last is not None
+    assert "Гулнора" in last.text
+    assert "27" in last.text
+    harness.assert_last_bot_message_has_button("✅ Отправить")
+
+
+async def test_submit_creates_and_shows_final(harness: MockTelegramBot) -> None:
+    await _advance_to_summary(harness)
+    await harness.click_button_by_text("✅ Отправить")
+    harness._intake.submit.assert_awaited_once()  # type: ignore[attr-defined]
+    last = harness.get_last_bot_message()
+    assert last is not None and "Дилноза" in last.text
+
+
+async def test_non_uz_phone_rejected_anchor_unchanged(harness: MockTelegramBot) -> None:
+    await harness.send_message("/start")
+    await harness.click_button_by_text("📝 Оставить заявку")
+    await harness.send_message("Гулнора")
+    await harness.send_message("27")
+    await harness.send_message("+79161234567")  # foreign → rejected
+    assert any(
+        "узбекский мобильный" in (m.text or "") for m in harness.get_bot_messages()
+    )
+
+
+async def test_out_of_range_age_soft_ends(harness: MockTelegramBot) -> None:
+    await harness.send_message("/start")
+    await harness.click_button_by_text("📝 Оставить заявку")
+    await harness.send_message("Гулнора")
+    with capture_logs() as logs:
+        await harness.send_message("45")  # out of 18..38
+    assert any(e["event"] == "ad_lead_rejected_age" for e in logs)
+    harness._intake.submit.assert_not_awaited()  # type: ignore[attr-defined]
+    last = harness.get_last_bot_message()
+    assert last is not None and "не можем вас принять" in last.text
+
+
+async def test_cancel_restores_greeting_button(harness: MockTelegramBot) -> None:
+    await harness.send_message("/start")
+    await harness.click_button_by_text("📝 Оставить заявку")
+    await harness.click_button_by_text("✖️ Отмена")
+    assert any(
+        m.get_button_callback_data("📝 Оставить заявку")
+        for m in harness.get_bot_messages()
+        if m.has_inline_keyboard()
+    )
+
+
+async def test_edit_name_returns_to_summary(harness: MockTelegramBot) -> None:
+    await _advance_to_summary(harness)
+    await harness.click_button_by_text("✏️ Исправить")
+    await harness.click_button_by_text("✏️ Имя")
+    await harness.send_message("Сабина")
+    last = harness.get_last_bot_message()
+    assert last is not None and "Сабина" in last.text
+    harness.assert_last_bot_message_has_button("✅ Отправить")
+
+
+async def test_repeat_submission_blocked(harness: MockTelegramBot) -> None:
+    await _advance_to_summary(harness)
+    await harness.click_button_by_text("✅ Отправить")
+    await harness.send_message("/start")
+    last = harness.get_last_bot_message()
+    assert last is not None and "уже оставили" in last.text
+
+
+async def test_post_final_message_silently_ignored(harness: MockTelegramBot) -> None:
+    await _advance_to_summary(harness)
+    await harness.click_button_by_text("✅ Отправить")
+    count_before = harness.get_message_count()
+    with capture_logs() as logs:
+        await harness.send_message("привет?")
+    assert any(e["event"] == "ad_post_submit_message_ignored" for e in logs)
+    # bot did not amplify (only the user's message was added)
+    assert harness.get_message_count() == count_before + 1
