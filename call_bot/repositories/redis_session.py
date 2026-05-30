@@ -102,6 +102,22 @@ class RedisTraineeSession:
             return None
         return json.loads(raw)  # type: ignore[no-any-return]
 
+    async def save_batch_ad_fresh(
+        self, telegram_id: int, fresh_ids: list[int]
+    ) -> None:
+        """Persist the set of fresh-ad contact ids in the current batch (AD3)."""
+        await self._redis.hset(  # type: ignore[misc]
+            self._key(telegram_id), "batch_ad_fresh", json.dumps(fresh_ids)
+        )
+
+    async def get_batch_ad_fresh(self, telegram_id: int) -> set[int]:
+        raw: str | None = await self._redis.hget(  # type: ignore[misc]
+            self._key(telegram_id), "batch_ad_fresh"
+        )
+        if raw is None:
+            return set()
+        return set(json.loads(raw))
+
     async def get_last_contact_id(self, telegram_id: int) -> int | None:
         """Get last_contact_id for next batch pagination."""
         raw: str | None = await self._redis.hget(
@@ -242,7 +258,7 @@ class RedisTraineeSession:
 
     async def clear_batch(self, telegram_id: int) -> None:
         """Clear the `batch` field only. All other session fields are preserved."""
-        await self._redis.hdel(self._key(telegram_id), "batch")  # type: ignore[misc]
+        await self._redis.hdel(self._key(telegram_id), "batch", "batch_ad_fresh")  # type: ignore[misc]
         logger.info("batch_cleared", telegram_id=telegram_id)
 
     async def reset(self, telegram_id: int) -> None:
