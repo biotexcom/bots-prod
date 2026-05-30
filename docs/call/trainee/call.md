@@ -157,6 +157,8 @@ unitalk.py:handle_call_end()
   → state == "BUSYOUT" → logger.warning("unitalk_busyout") — НЕ mark_called
   → (state, cause) in {(FAIL,1),(FAIL,41)} → logger.error("dead_number_detected")
   → card_fetcher.get_card_data() → render_card() → DONE
+  → render_card при обрыве сети (TelegramNetworkError) повторяется 1 раз через ~1 сек;
+    если повтор тоже не удался — кнопка 🔄 перерисует карточку при нажатии (см. call-refresh.md, Флоу Е)
 ```
 
 ### Webhook CALL_ANSWER пришёл
@@ -185,6 +187,7 @@ call_answer.py:handle_call_answer()
 ```
 card.py:on_refresh()
   → call_state.get_state() — проверить CALLING + не result
+  → result уже записан (вебхук не дорисовал карточку) → перерисовать карточку, History API не вызывается
   → < 5 сек → тост "Подождите"
   → get_call_history(phone, ±5min Kyiv time)
   → фильтр по phone.lstrip("+") in entry.to
