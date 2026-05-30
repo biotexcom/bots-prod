@@ -15,9 +15,10 @@ def normalize_phone(raw: str) -> str:
 
     Canonical home for the digit-only normalization already copy-pasted in
     three call-sites (``contact_phone_repo``, ``add_contact``,
-    ``call_service``). Those are migration targets for a SEPARATE phase —
-    behaviour is identical for every real phone input (a leading ``+`` with
-    spaces/dashes between digits). Spaces and dashes are removed BEFORE the
+    ``call_service``). Those are migration targets for a SEPARATE phase: two of
+    them currently only ``lstrip("+")`` because their inputs are already
+    space/dash-free, so delegating here is safe but adds defensive stripping —
+    verify each site at migration. Spaces and dashes are removed BEFORE the
     leading ``+`` so the output never starts with ``+`` even on pathological
     input like ``"-+"`` (a dash hiding a ``+``); the literal
     ``lstrip("+")``-first order would leak that ``+`` through.

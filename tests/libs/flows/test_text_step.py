@@ -151,6 +151,28 @@ async def test_valid_input_advances_and_edits_anchor() -> None:
         assert "name=Гулнора" in anchor_msg.text  # .title() stored
 
 
+async def test_valid_input_deletes_user_message() -> None:
+    """Valid input removes the user's typed message (clean-screen UX).
+
+    Closes a mutation gap: without asserting deletion, dropping the
+    ``message.bot.delete_message`` call would survive the suite.
+    """
+    step = TextStep(
+        state=_Steps.name,
+        validate=_name_validator,
+        store_key="name",
+        next_state=_Steps.age,
+        next_screen=lambda data: ("Q2: age?", None),
+    )
+    dp, _holder = _build_dp(step=step)
+
+    async with MockTelegramBot(dp) as bot:
+        await bot.send_message("/enter")
+        user_msg_id = await bot.send_message("гулнора")
+
+        assert bot.get_message(user_msg_id) is None  # user message deleted
+
+
 async def test_terminal_step_calls_on_done() -> None:
     step = TextStep(
         state=_Steps.name,
@@ -217,9 +239,7 @@ async def test_anchor_lost_without_callback_logs_error() -> None:
         next_state=_Steps.age,
         next_screen=lambda data: ("Q2: age?", None),
     )
-    dp, _holder = _build_dp(
-        step=step, anchor_returns_none=True, with_anchor_lost=False
-    )
+    dp, _holder = _build_dp(step=step, anchor_returns_none=True, with_anchor_lost=False)
 
     with capture_logs() as logs:
         async with MockTelegramBot(dp) as bot:
@@ -262,7 +282,7 @@ async def test_flow_step_input_logged_for_valid_and_invalid() -> None:
     with capture_logs() as logs:
         async with MockTelegramBot(dp) as bot:
             await bot.send_message("/enter")
-            await bot.send_message("я")        # invalid
+            await bot.send_message("я")  # invalid
             await bot.send_message("гулнора")  # valid
 
     events = [e for e in logs if e["event"] == "flow_step_input"]

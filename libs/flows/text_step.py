@@ -1,7 +1,7 @@
 """Generic single-step validated text-input engine (AD1 §3).
 
 One validated text step rendered on the consumer's single living anchor
-message. The consumer owns the anchor msg-id (its 24h flow key / FSM data)
+message. The consumer owns the anchor msg-id (its own flow key / FSM data)
 and the terminal SAVE/CANCEL business; this engine only handles the linear
 «valid → store → advance» transition and surfaces anchor loss.
 
@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import contextlib
 from collections.abc import Awaitable, Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import Any
 
 import structlog
@@ -57,7 +57,7 @@ class TextStep:
     store_key: str
     next_state: State | None
     next_screen: NextScreen | None = None
-    allowed: frozenset[str] = field(default_factory=lambda: frozenset({"text"}))
+    allowed: frozenset[str] = frozenset({"text"})
 
     def __post_init__(self) -> None:
         if self.next_state is not None and self.next_screen is None:
@@ -82,6 +82,12 @@ def register_text_step(
     reply; the anchor prompt is untouched. Content-TYPE is enforced by the
     global ContentFilterMiddleware — the consumer registers a ContentRule per
     step state; this handler only matches `F.text`.
+
+    Anchor loss (`anchor` → None): when `on_anchor_lost` is supplied the
+    consumer owns the user-facing recovery (e.g. re-show the entry prompt);
+    the no-callback path only logs ERROR (→ Telegram error topic) as a
+    developer-visibility safety net, so a real consumer MUST pass
+    `on_anchor_lost` to avoid a user-silent dead-end (logging.md §5).
     """
 
     @router.message(StateFilter(step.state), F.text)
@@ -111,7 +117,9 @@ def register_text_step(
             if on_anchor_lost is not None:
                 await on_anchor_lost(tid)
             else:
-                logger.error("flow_anchor_lost", state=step.state.state, telegram_id=tid)
+                logger.error(
+                    "flow_anchor_lost", state=step.state.state, telegram_id=tid
+                )
             return
 
         with contextlib.suppress(TelegramBadRequest, TelegramNotFound):
