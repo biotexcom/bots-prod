@@ -87,6 +87,38 @@ async def handle_on_add_contact(
     logger.info("add_contact_entered_blocked", telegram_id=telegram_id)
 
 
+async def handle_on_cancel_add(
+    *,
+    bot: Bot,
+    telegram_id: int,
+    message_id: int,
+    state: FSMContext,
+    session: RedisTraineeSession,
+    call_state: RedisCallState,
+    main_msg: MainMessageService,
+    settings: Settings,
+) -> None:
+    """Cancel the add-contact flow: clear FSM + the flag, reset the tab block to
+    blue, re-render the list (S60). Extracted for direct test invocation."""
+    await state.clear()
+    await session.save_adding_contact(telegram_id, False)
+    await main_msg.set_anchor_block(telegram_id, blocked_tabs=frozenset())
+    batch = await session.get_batch(telegram_id)
+    if batch is None:
+        logger.warning("cancel_add_no_batch", tid=telegram_id)
+        return
+    states = await call_state.get_batch_states(telegram_id, batch)
+    fire_and_forget_batch_render(
+        bot,
+        telegram_id,
+        batch,
+        states,
+        message_id,
+        webapp_url=settings.call.webapp_url,
+    )
+    logger.info("add_contact_cancelled_unblocked", telegram_id=telegram_id)
+
+
 def create_add_contact_router() -> Router:
     router = Router(name="add_contact_flow")
 
@@ -186,25 +218,21 @@ def create_add_contact_router() -> Router:
         state: FSMContext,
         session: FromDishka[RedisTraineeSession],
         call_state: FromDishka[RedisCallState],
+        main_msg: FromDishka[MainMessageService],
         settings: FromDishka[Settings],
     ) -> None:
         assert callback.from_user is not None
         assert callback.bot is not None
         assert callback.message is not None
-        tid = callback.from_user.id
-        await state.clear()
-        batch = await session.get_batch(tid)
-        if batch is None:
-            logger.warning("cancel_add_no_batch", tid=tid)
-            return
-        states = await call_state.get_batch_states(tid, batch)
-        fire_and_forget_batch_render(
-            callback.bot,
-            tid,
-            batch,
-            states,
-            callback.message.message_id,
-            webapp_url=settings.call.webapp_url,
+        await handle_on_cancel_add(
+            bot=callback.bot,
+            telegram_id=callback.from_user.id,
+            message_id=callback.message.message_id,
+            state=state,
+            session=session,
+            call_state=call_state,
+            main_msg=main_msg,
+            settings=settings,
         )
 
     return router

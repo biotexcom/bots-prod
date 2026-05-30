@@ -4,10 +4,23 @@ from __future__ import annotations
 
 from unittest.mock import AsyncMock, MagicMock
 
-from call_bot.features.trainee.handlers.add_contact import handle_on_add_contact
+from call_bot.features.trainee.handlers.add_contact import (
+    handle_on_add_contact,
+    handle_on_cancel_add,
+)
 from call_bot.features.trainee.states import AddContactSG
+from call_bot.models.call_state import ContactState
+from call_bot.repositories.redis_call_state import RedisCallState
 from call_bot.repositories.redis_session import RedisTraineeSession
 from call_bot.services.main_message_service import MainMessageService
+from libs.config import CallBotConfig, Settings
+
+
+def _settings() -> Settings:
+    return Settings(
+        bot_token="x", database_url="postgresql://x", debug=True,
+        call=CallBotConfig(webapp_url=""),
+    )  # type: ignore[call-arg]
 
 
 async def test_entry_sets_flag_and_blocks_tabs() -> None:
@@ -26,3 +39,39 @@ async def test_entry_sets_flag_and_blocks_tabs() -> None:
     main_msg.set_anchor_block.assert_awaited_once_with(
         100, blocked_tabs=frozenset({"potential", "qa"})
     )
+
+
+async def test_cancel_clears_flag_and_resets_block() -> None:
+    state = AsyncMock()
+    session = AsyncMock(spec=RedisTraineeSession)
+    session.get_batch.return_value = [1, 2]
+    call_state = AsyncMock(spec=RedisCallState)
+    call_state.get_batch_states.return_value = {1: ContactState()}
+    main_msg = AsyncMock(spec=MainMessageService)
+    bot = MagicMock()
+
+    await handle_on_cancel_add(
+        bot=bot, telegram_id=100, message_id=999, state=state,
+        session=session, call_state=call_state, main_msg=main_msg, settings=_settings(),
+    )
+
+    state.clear.assert_awaited_once()
+    session.save_adding_contact.assert_awaited_once_with(100, False)
+    main_msg.set_anchor_block.assert_awaited_once_with(100, blocked_tabs=frozenset())
+
+
+async def test_cancel_resets_block_even_when_no_batch() -> None:
+    state = AsyncMock()
+    session = AsyncMock(spec=RedisTraineeSession)
+    session.get_batch.return_value = None
+    call_state = AsyncMock(spec=RedisCallState)
+    main_msg = AsyncMock(spec=MainMessageService)
+    bot = MagicMock()
+
+    await handle_on_cancel_add(
+        bot=bot, telegram_id=100, message_id=999, state=state,
+        session=session, call_state=call_state, main_msg=main_msg, settings=_settings(),
+    )
+
+    session.save_adding_contact.assert_awaited_once_with(100, False)
+    main_msg.set_anchor_block.assert_awaited_once_with(100, blocked_tabs=frozenset())
