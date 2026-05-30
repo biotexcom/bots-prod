@@ -122,6 +122,21 @@ class TabRenderCoordinator:
                     popup_text=tab_blocked_from_card_popup(),
                 )
 
+        if current == "obzvon" and target in ("potential", "qa"):
+            contact_open = await self._session.get_current_contact_id(telegram_id)
+            adding = await self._session.get_adding_contact(telegram_id)
+            if contact_open is not None or adding:
+                logger.info(
+                    "obzvon_tab_switch_blocked",
+                    telegram_id=telegram_id,
+                    target=target,
+                    reason="card_open" if contact_open is not None else "adding_contact",
+                )
+                return SwitchResult(
+                    already_active=False,
+                    popup_text=tab_blocked_from_card_popup(),
+                )
+
         cleanup_msg_ids: list[int] = []
         leaving_qa = current == "qa"
         if leaving_qa and self._qa:
