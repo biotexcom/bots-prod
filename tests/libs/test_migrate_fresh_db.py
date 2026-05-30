@@ -76,7 +76,7 @@ async def test_fresh_db_migrations_complete(fresh_db_pool: asyncpg.Pool) -> None
     applied = await fresh_db_pool.fetchval(
         "SELECT count(*) FROM call_bot.applied_migrations"
     )
-    assert applied == 7  # 6 call_bot + 1 potential
+    assert applied == 9  # 8 call_bot + 1 potential
 
     for table in (
         "contacts",

@@ -21,6 +21,8 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
+from ad_telegram.features import auto_discover as discover_ad_features
+from ad_telegram.providers import get_all_providers as get_ad_providers
 from call_bot.api.routes import router as unitalk_router
 from call_bot.api.routes.webapp import router as webapp_router
 from call_bot.api.routes.webapp.page import router as webapp_page_router
@@ -134,16 +136,20 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         # Phase S9: pass the global ContentFilterMiddleware so features can
         # register their <state, ContentRule> pairs during startup.
         content_mw = dp["content_filter_mw"]
+        # ad_telegram is the PUBLIC surface — discovered + included FIRST so its
+        # NotManagerFilter gate pre-empts the manager `/start` for unknown users.
+        ad_routers = await discover_ad_features(container, content_mw)
         call_routers = await discover_call_features(container, content_mw)
         potential_routers = await discover_potential_features(container, content_mw)
         qa_routers = await discover_qa_features(container, content_mw)
         logger.info(
             "features_discovered",
+            ad=len(ad_routers),
             call=len(call_routers),
             potential=len(potential_routers),
             qa=len(qa_routers),
         )
-        for r in chain(call_routers, potential_routers, qa_routers):
+        for r in chain(ad_routers, call_routers, potential_routers, qa_routers):
             dp.include_router(r)
 
         app.state.dp = dp
@@ -246,6 +252,7 @@ def create_app() -> FastAPI:
     # Full Dishka container — all providers (including potential S1b+)
     container = make_async_container(
         *get_libs_providers(),
+        *get_ad_providers(),
         *get_call_providers(),
         *get_potential_providers(),
         *get_qa_providers(),
