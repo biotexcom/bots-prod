@@ -36,6 +36,7 @@ from potential.repositories.protocols import (
     ContactPotentialReader,
     EventBulkReader,
 )
+from potential.services.list_cache import ListRowCache
 from potential.services.track_state.filter_predicates import (
     CATEGORY_SUBS,
     compute_sub_counts,
@@ -59,16 +60,56 @@ _UNFILTERED_LIMIT = 10_000
 
 
 class ListPageService:
-    __slots__ = ("_events", "_reader")
+    __slots__ = ("_cache", "_events", "_reader")
 
     def __init__(
         self,
         *,
         reader: ContactPotentialReader,
         events: EventBulkReader,
+        cache: ListRowCache | None = None,
     ) -> None:
         self._reader = reader
         self._events = events
+        # DI passes the shared APP-scope cache; tests that omit it get a
+        # private instance (transparent — one fold per fetch_page call).
+        self._cache = cache if cache is not None else ListRowCache()
+
+    async def _load_folded_rows(self, telegram_id: int) -> list[CandidateRow]:
+        """Cached unfiltered folded rows. Miss → fetch + fold + populate.
+
+        The cache is busted on every list-return / tab-return (`invalidate`),
+        on 🔄 Обновить, on reassignment, and by the TTL — so a hit is only ever
+        served for rapid in-list navigation (pagination / filter / search).
+        """
+        cached = self._cache.get(telegram_id)
+        if cached is not None:
+            logger.debug("list_cache_hit", telegram_id=telegram_id, rows=len(cached))
+            return cached
+
+        all_contact_rows = await self._reader.get_page(
+            telegram_id,
+            filter_=None,
+            offset=0,
+            limit=_UNFILTERED_LIMIT,
+        )
+        events_by_id: dict[int, list[CandidateEvent]] = {}
+        if all_contact_rows:
+            events_by_id = await self._events.get_batch_for_contacts(
+                [r.id for r in all_contact_rows],
+            )
+        now: date = business_today()
+        rows = [
+            self._build_candidate_row(cr, events_by_id.get(cr.id, []), now=now)
+            for cr in all_contact_rows
+        ]
+        self._cache.set(telegram_id, rows)
+        logger.debug("list_cache_miss", telegram_id=telegram_id, rows=len(rows))
+        return rows
+
+    def invalidate(self, telegram_id: int) -> None:
+        """Drop this trainee's cached rows — forces a fresh fold + `now` refresh."""
+        self._cache.invalidate(telegram_id)
 
     async def fetch_page(
         self,
@@ -84,28 +125,11 @@ class ListPageService:
             raise ValueError("sub_filter and search_query are mutually exclusive")
 
         _t0 = time.perf_counter()
-        # 1. Single SQL: fetch all active rows. total = len (no separate COUNT).
-        all_contact_rows = await self._reader.get_page(
-            telegram_id,
-            filter_=None,
-            offset=0,
-            limit=_UNFILTERED_LIMIT,
-        )
-        total_unfiltered = len(all_contact_rows)
-
-        # 2. Single SQL: bulk-fetch events once (post-fold filter needs them all).
-        events_by_id: dict[int, list[CandidateEvent]] = {}
-        if all_contact_rows:
-            events_by_id = await self._events.get_batch_for_contacts(
-                [r.id for r in all_contact_rows],
-            )
-
-        # 3. Fold every row once.
+        # 1-3. Cached unfiltered folded rows (one fold per cache miss). `list(...)`
+        #      copies so the in-place sort below never mutates the cached order.
         now: date = business_today()
-        all_rows: list[CandidateRow] = [
-            self._build_candidate_row(cr, events_by_id.get(cr.id, []), now=now)
-            for cr in all_contact_rows
-        ]
+        all_rows: list[CandidateRow] = list(await self._load_folded_rows(telegram_id))
+        total_unfiltered = len(all_rows)
         _fold_ms = (time.perf_counter() - _t0) * 1000
 
         # 3a. Compute per-category counts inline from the folded rows (only when

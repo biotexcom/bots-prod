@@ -26,6 +26,10 @@ class ListPageFetcher(Protocol):
         counts: dict[FilterCategory, int] | None = None,
     ) -> ListPageData: ...
 
+    def invalidate(self, telegram_id: int) -> None:
+        """Drop this trainee's cached folded rows (force a fresh fold)."""
+        ...
+
 
 @runtime_checkable
 class CardFetcher(Protocol):

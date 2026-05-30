@@ -8,20 +8,23 @@ import asyncpg
 import structlog
 
 from libs.repositories.protocols import ManagerAuthChecker
+from potential.services.list_cache import ListRowCache
 
 logger = structlog.get_logger(__name__)
 
 
 class ReassignService:
-    __slots__ = ("_manager_repo", "_pool")
+    __slots__ = ("_cache", "_manager_repo", "_pool")
 
     def __init__(
         self,
         pool: asyncpg.Pool,
         manager_repo: ManagerAuthChecker,
+        cache: ListRowCache,
     ) -> None:
         self._pool = pool
         self._manager_repo = manager_repo
+        self._cache = cache
 
     async def reassign(
         self,
@@ -63,6 +66,11 @@ class ReassignService:
                 payload,
                 from_manager_id,
             )
+
+        # The contact left from_manager's list and joined to_manager's — both
+        # cached row sets are now stale.
+        self._cache.invalidate(from_manager_id)
+        self._cache.invalidate(to_manager_id)
 
         logger.info(
             "contact_reassigned",

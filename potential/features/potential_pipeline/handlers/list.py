@@ -147,6 +147,8 @@ async def handle_pot_refresh(
     )
     await state.set_state(None)
 
+    # 🔄 Обновить = explicit "give me fresh data" → bust the cache before fetch.
+    list_fetcher.invalidate(telegram_id)
     page_data = await list_fetcher.fetch_page(
         telegram_id,
         filter_=None,

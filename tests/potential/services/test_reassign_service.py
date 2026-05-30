@@ -8,6 +8,7 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
+from potential.services.list_cache import ListRowCache
 from potential.services.reassign_service import ReassignService
 
 
@@ -33,7 +34,7 @@ async def test_reassign_updates_db_and_writes_event() -> None:
     manager.pseudonym = "Мавлуда"
     mock_manager_repo.get_by_telegram_id.return_value = manager
 
-    svc = ReassignService(mock_pool, mock_manager_repo)
+    svc = ReassignService(mock_pool, mock_manager_repo, ListRowCache())
     name = await svc.reassign(
         contact_id=100,
         from_manager_id=1,
@@ -52,12 +53,44 @@ async def test_reassign_updates_db_and_writes_event() -> None:
 
 
 @pytest.mark.asyncio
+async def test_reassign_busts_both_trainee_caches() -> None:
+    mock_conn = AsyncMock()
+
+    @asynccontextmanager
+    async def fake_acquire() -> AsyncIterator[AsyncMock]:
+        yield mock_conn
+
+    @asynccontextmanager
+    async def fake_transaction() -> AsyncIterator[None]:
+        yield
+
+    mock_conn.transaction = fake_transaction
+    mock_pool = MagicMock()
+    mock_pool.acquire = fake_acquire
+
+    mock_manager_repo = AsyncMock()
+    manager = MagicMock()
+    manager.pseudonym = "Мавлуда"
+    mock_manager_repo.get_by_telegram_id.return_value = manager
+
+    cache = ListRowCache()
+    cache.set(1, [])  # from_manager stale entry
+    cache.set(2, [])  # to_manager stale entry
+    svc = ReassignService(mock_pool, mock_manager_repo, cache)
+
+    await svc.reassign(contact_id=100, from_manager_id=1, to_manager_id=2)
+
+    assert cache.get(1) is None
+    assert cache.get(2) is None
+
+
+@pytest.mark.asyncio
 async def test_reassign_unknown_manager_raises() -> None:
     mock_pool = MagicMock()
     mock_manager_repo = AsyncMock()
     mock_manager_repo.get_by_telegram_id.return_value = None
 
-    svc = ReassignService(mock_pool, mock_manager_repo)
+    svc = ReassignService(mock_pool, mock_manager_repo, ListRowCache())
     with pytest.raises(ValueError, match="not found"):
         await svc.reassign(
             contact_id=100,

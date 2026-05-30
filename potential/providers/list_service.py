@@ -6,6 +6,7 @@ from potential.repositories.protocols import (
     ContactPotentialReader,
     EventBulkReader,
 )
+from potential.services.list_cache import ListRowCache
 from potential.services.list_service import ListPageService
 from potential.services.protocols import ListPageFetcher
 
@@ -16,8 +17,10 @@ class ListServiceProvider(Provider):
         self,
         reader: ContactPotentialReader,
         events: EventBulkReader,
+        cache: ListRowCache,
     ) -> AnyOf[ListPageService, ListPageFetcher]:
         return ListPageService(
             reader=reader,
             events=events,
+            cache=cache,
         )

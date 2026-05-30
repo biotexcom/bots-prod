@@ -22,6 +22,10 @@ async def fetch_list_preserving_ui(
     telegram_id: int,
     ui: PotentialUIState,
 ) -> ListPageData:
+    # Every list-return / tab-return boundary may follow a write since the cache
+    # was populated → force a fresh fold + `now` refresh. Rapid in-list reads
+    # (pagination/filter/search) hit fetch_page directly and stay cached.
+    list_fetcher.invalidate(telegram_id)
     page = ui["page"] or 1
     filter_key = ui["filter"]
     active_filter = parse_filter_or_default(filter_key)
