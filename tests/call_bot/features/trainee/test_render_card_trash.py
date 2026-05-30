@@ -33,6 +33,11 @@ def test_unmapped_reason_falls_back() -> None:
     assert "архив" in block.lower()
 
 
+def test_dead_number_reason_mapped() -> None:
+    block = render_trash_block(_hist("dead_number", count=1))
+    assert "мёртвый номер" in block
+
+
 def test_uz_branch() -> None:
     token = _lang_var.set("uz")
     try:

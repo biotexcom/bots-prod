@@ -55,3 +55,21 @@ async def test_mark_called_batch_sets_ad_first_called_at(
         "SELECT ad_first_called_at FROM call_bot.contacts WHERE id = $1", contact_id
     )
     assert val is not None
+
+
+async def test_mark_called_batch_does_not_overwrite_ad_first_called_at(
+    test_pool: asyncpg.Pool,
+) -> None:
+    repo = ContactRepository(test_pool)
+    contact_id = await _new_ad_contact(test_pool)
+
+    await repo.mark_called_batch([(contact_id, "NOANSWER", 16)])
+    first = await test_pool.fetchval(
+        "SELECT ad_first_called_at FROM call_bot.contacts WHERE id = $1", contact_id
+    )
+
+    await repo.mark_called_batch([(contact_id, "ANSWER", 16)])
+    second = await test_pool.fetchval(
+        "SELECT ad_first_called_at FROM call_bot.contacts WHERE id = $1", contact_id
+    )
+    assert second == first  # COALESCE in the batch SQL: written once, never overwritten

@@ -102,9 +102,7 @@ class RedisTraineeSession:
             return None
         return json.loads(raw)  # type: ignore[no-any-return]
 
-    async def save_batch_ad_fresh(
-        self, telegram_id: int, fresh_ids: list[int]
-    ) -> None:
+    async def save_batch_ad_fresh(self, telegram_id: int, fresh_ids: list[int]) -> None:
         """Persist the set of fresh-ad contact ids in the current batch (AD3)."""
         await self._redis.hset(  # type: ignore[misc]
             self._key(telegram_id), "batch_ad_fresh", json.dumps(fresh_ids)

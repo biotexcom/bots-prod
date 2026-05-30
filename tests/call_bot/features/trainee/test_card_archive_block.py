@@ -33,8 +33,6 @@ def test_archive_block_appended() -> None:
 
 
 def test_no_archive_no_block() -> None:
-    data = CardData(
-        contact=_contact(), call_state=ContactState(), msg_id=10, phones=[]
-    )
+    data = CardData(contact=_contact(), call_state=ContactState(), msg_id=10, phones=[])
     text, _kb = build_card_content(data)
     assert "архиве" not in text
