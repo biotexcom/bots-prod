@@ -150,38 +150,26 @@ If re-called and trainee presses `🟢` or `💬` again → contact re-enters th
 
 ---
 
-## 3. 🏁 Final — enrolled or not
+## 3. 🏁 Final — the flight (✈️ Вылет) decides enrollment
 
-Two possible endpoints: contact enrolled in the program, or didn't make it.
+There is **no separate "🏁 Финал" screen**. The flight step on the card IS the
+enrollment finale. The full flight flow (the `[✈️ Вылет]` button, its sub-card, the
+calendar) is described in the DIF/flight spec; this section only covers the two
+end-of-pipeline outcomes.
 
-### 3.1. Preconditions
+- `🟢 Улетела` → the candidate is enrolled in the program.
+- `❌ Не улетела` → she did not fly; the card stays active and a new attempt is possible.
 
-Both must be true:
-- Coke course finished (`action_completed` with `reason_code=coke_course_finished`)
-- Analyses verdict ok (`analysis_result` with `verdict=ok`)
+### 3.1. Enrolled — `[🟢 Улетела]`
 
-If not met → popup: `⚠️ Доступно после курса коки + успешных анализов` / `⚠️ Koki kursi + muvaffaqiyatli tahlillardan keyin mavjud`.
+On the ✈️ Вылет sub-card the trainee presses `[🟢 Улетела]` → calendar → picks the flight
+date → popup `✈️ Улетела на программу` / `✈️ Dasturga uchib ketdi`. The screen switches to
+the **list** (same filter/search/page that was active before the card was opened; if empty
+with those settings — full list, page 1). The candidate disappears from the list — she is
+now in the program.
 
-### 3.2. Final sub-card
-
-```
-👩 Камила
-25 лет  📍 Ташкентская
-
-🎯 Сурмама
-
-🏁 Финал
-
-[🟢 Попала в программу]
-[🏁❌ Не попала в программу]
-[◀ Назад]
-```
-
-All buttons blue.
-
-### 3.3. Enrolled — `[🟢 Попала в программу]`
-
-Calendar opens → pick enrollment date → **main card** in in the program (all tracks removed, only [✏️ Изменить] and [◀ К списку] remain) mode:
+If her card is opened later (for example after being returned to the queue and re-entering
+the pipeline), the in-program card shows only three buttons:
 
 ```
 👩 Камила
@@ -192,16 +180,18 @@ Calendar opens → pick enrollment date → **main card** in in the program (all
 💉 В программе с 25 октября
 
 [✏️ Изменить]
-[◀ К списку]
+[◀ К списку]   [🔄 Передать]
 ```
 
-Only `[✏️ Изменить]` (WebApp) and `[◀ К списку]` visible. All track buttons gone.
+All track buttons are gone — only `[✏️ Изменить]` (WebApp), `[◀ К списку]`, and
+`[🔄 Передать]` remain.
 
-### 3.4. Not enrolled — `[🏁❌ Не попала в программу]`
+### 3.2. Not enrolled — `[❌ Не улетела]`
 
-LLM text input flow: trainee types reason → LLM → confirm/edit → **main card** in normal card with all 9 buttons with all 9 buttons.
-
-Card stays in the list. Trainee can start a new cycle (new DIF, new period, etc.).
+On the ✈️ Вылет sub-card the trainee presses `[❌ Не улетела]` → types the reason → it is
+auto-corrected → confirm/edit → calendar → picks the date. The card stays in the list with
+all buttons; the trainee can start a new cycle. The card shows `❌ ✈️ 25 мая` with an
+expandable block holding the reason.
 
 ```
 👩 Камила
@@ -219,15 +209,13 @@ Card stays in the list. Trainee can start a new cycle (new DIF, new period, etc.
 [◀ К списку]
 ```
 
-### 3.5. Final events
+### 3.3. Final events
 
-**`contact_joined_program`** (enrolled):
+**Enrolled (`🟢 Улетела`):** the candidate's status becomes "in the program" and her card
+leaves the list.
 
-Triggers `status = in_program`. Contact leaves the list.
-
-**`contact_not_joined_program`** (not enrolled):
-
-Contact stays in list with all buttons. Not a terminal state — trainee can continue.
+**Did not fly (`❌ Не улетела`):** the card stays active — this is NOT a terminal state, the
+trainee can continue with a new cycle.
 
 ---
 
@@ -241,8 +229,6 @@ Contact stays in list with all buttons. Not a terminal state — trainee can con
 | Callback preconfirm | Main card |
 | Callback confirmation | Callback preconfirm |
 | Callback text input `[◀ Отмена]` | Callback preconfirm |
-| Final sub-card | Main card |
-| Final text input `[◀ Отмена]` | Final sub-card |
 | LLM failure (any flow) | Main card + error banner |
 
 ---
