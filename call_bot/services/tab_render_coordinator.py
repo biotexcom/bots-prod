@@ -114,28 +114,11 @@ class TabRenderCoordinator:
                 popup_text=tab_already_active_popup(),
             )
 
-        if current == "potential" and target in ("obzvon", "qa"):
-            ui = await self._pot_session.get_ui_state(telegram_id)
-            if ui["opened_contact_id"] is not None:
-                return SwitchResult(
-                    already_active=False,
-                    popup_text=tab_blocked_from_card_popup(),
-                )
-
-        if current == "obzvon" and target in ("potential", "qa"):
-            contact_open = await self._session.get_current_contact_id(telegram_id)
-            adding = await self._session.get_adding_contact(telegram_id)
-            if contact_open is not None or adding:
-                logger.info(
-                    "obzvon_tab_switch_blocked",
-                    telegram_id=telegram_id,
-                    target=target,
-                    reason="card_open" if contact_open is not None else "adding_contact",
-                )
-                return SwitchResult(
-                    already_active=False,
-                    popup_text=tab_blocked_from_card_popup(),
-                )
+        blocked = await self._card_open_block(
+            telegram_id, current=current, target=target
+        )
+        if blocked is not None:
+            return blocked
 
         cleanup_msg_ids: list[int] = []
         leaving_qa = current == "qa"
@@ -203,6 +186,47 @@ class TabRenderCoordinator:
             leaving_qa=leaving_qa,
             cleanup_msg_ids=cleanup_msg_ids,
         )
+
+    async def _card_open_block(
+        self,
+        telegram_id: int,
+        *,
+        current: ActiveTab | None,
+        target: ActiveTab,
+    ) -> SwitchResult | None:
+        """Block a tab switch while a card / add-contact flow is open on the source.
+
+        Leaving потенциальные with an open contact card, or leaving обзвон with an
+        open contact card or an in-progress add-contact flow, is blocked — the
+        trainee must return to the list first. Returns the block result, or None
+        when the switch is allowed to proceed.
+        """
+        if current == "potential" and target in ("obzvon", "qa"):
+            ui = await self._pot_session.get_ui_state(telegram_id)
+            if ui["opened_contact_id"] is not None:
+                return SwitchResult(
+                    already_active=False,
+                    popup_text=tab_blocked_from_card_popup(),
+                )
+
+        if current == "obzvon" and target in ("potential", "qa"):
+            contact_open = await self._session.get_current_contact_id(telegram_id)
+            adding = await self._session.get_adding_contact(telegram_id)
+            if contact_open is not None or adding:
+                logger.info(
+                    "obzvon_tab_switch_blocked",
+                    telegram_id=telegram_id,
+                    target=target,
+                    reason="card_open"
+                    if contact_open is not None
+                    else "adding_contact",
+                )
+                return SwitchResult(
+                    already_active=False,
+                    popup_text=tab_blocked_from_card_popup(),
+                )
+
+        return None
 
     async def _render_obzvon(
         self,
