@@ -75,14 +75,11 @@ Strict order. No skip. No reorder. No parallel. The whole post-work runs in a fr
 
 | Phase | Status | Design | Plan |
 |---|---|---|---|
-| S33 — pipeline analytics: manager action tracking + order compliance | symbolic | — | — |
-| S34 — Claude Code normalization service (Channels + CLAUDE.md rules) | symbolic | `docs/plans/2026-05-17-phase-s34-design.md` | — |
 | S60 — Block tab switching from 📞 Обзвон when not on list | designed | `docs/plans/2026-05-27-phase-s60-design.md` | — |
 
 ### ad_telegram (public lead capture — 3 phases, AD1→AD2→AD3)
 | Phase | Status | Design | Plan |
 |---|---|---|---|
-| AD1 — libs validated text-step engine (text_step + autodelete + parse_uz_phone) | designed | `docs/plans/2026-05-29-ad1-libs-text-step-design.md` | — |
 | AD2 — ad_telegram public intake → contact (flow, migrations source/receives_ad_leads, round-robin, dedup, anti-abuse) | designed | `docs/plans/2026-05-29-ad2-intake-design.md` | — |
 | AD3 — instant priority batch injection (limited to first 2 calls) + 📱 badge + live render + archive-history card block | designed | `docs/plans/2026-05-29-ad3-batch-injection-design.md` | — |
 

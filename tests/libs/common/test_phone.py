@@ -29,7 +29,9 @@ def test_normalize_phone_is_idempotent() -> None:
 
 
 @given(st.text(alphabet="+0123456789 -", max_size=30))
-def test_normalize_phone_never_keeps_plus_space_dash_and_is_idempotent(raw: str) -> None:
+def test_normalize_phone_never_keeps_plus_space_dash_and_is_idempotent(
+    raw: str,
+) -> None:
     out = normalize_phone(raw)
     assert " " not in out
     assert "-" not in out
@@ -37,7 +39,6 @@ def test_normalize_phone_never_keeps_plus_space_dash_and_is_idempotent(raw: str)
     assert normalize_phone(out) == out
 
 
-import phonenumbers
 from phonenumbers import PhoneNumberType
 
 from libs.common.phone import parse_uz_phone
@@ -64,14 +65,14 @@ def test_parse_uz_phone_accepts_uz_mobiles(raw: str, expected: str) -> None:
 @pytest.mark.parametrize(
     "raw",
     [
-        "712345678",       # Tashkent landline (FIXED_LINE)
-        "+998712007007",   # Tashkent landline
-        "+79161234567",    # foreign (country_code 7)
-        "79161234567",     # invalid as UZ
-        "12345",           # too short
-        "",                # empty
-        "garbage",         # non-numeric
-        "   ",             # whitespace only
+        "712345678",  # Tashkent landline (FIXED_LINE)
+        "+998712007007",  # Tashkent landline
+        "+79161234567",  # foreign (country_code 7)
+        "79161234567",  # invalid as UZ
+        "12345",  # too short
+        "",  # empty
+        "garbage",  # non-numeric
+        "   ",  # whitespace only
     ],
 )
 def test_parse_uz_phone_rejects_non_uz_mobile(raw: str) -> None:

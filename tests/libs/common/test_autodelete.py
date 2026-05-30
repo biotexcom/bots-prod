@@ -10,7 +10,9 @@ import libs.common.autodelete as autodelete_mod
 from libs.common.autodelete import reply_and_autodelete
 
 
-def _make_message(*, text_msg_id: int = 10, reply_msg_id: int = 11, chat_id: int = 123) -> MagicMock:
+def _make_message(
+    *, text_msg_id: int = 10, reply_msg_id: int = 11, chat_id: int = 123
+) -> MagicMock:
     message = MagicMock()
     message.message_id = text_msg_id
     message.chat.id = chat_id
@@ -24,7 +26,7 @@ def _make_message(*, text_msg_id: int = 10, reply_msg_id: int = 11, chat_id: int
 async def test_replies_and_schedules_delete_of_both_ids(monkeypatch) -> None:
     captured: dict[str, object] = {}
 
-    def fake_schedule_delete(bot, chat_id, message_ids, delay=3.0):  # noqa: ANN001
+    def fake_schedule_delete(bot, chat_id, message_ids, delay=3.0):
         captured.update(bot=bot, chat_id=chat_id, message_ids=message_ids, delay=delay)
 
     monkeypatch.setattr(autodelete_mod, "schedule_delete", fake_schedule_delete)
@@ -49,7 +51,9 @@ async def test_bot_blocked_suppresses_and_does_not_schedule(monkeypatch) -> None
     monkeypatch.setattr(autodelete_mod, "schedule_delete", fake_schedule_delete)
     message = _make_message()
     message.answer = AsyncMock(
-        side_effect=TelegramForbiddenError(method=MagicMock(), message="bot was blocked"),
+        side_effect=TelegramForbiddenError(
+            method=MagicMock(), message="bot was blocked"
+        ),
     )
 
     await reply_and_autodelete(message, "wrong value")  # must NOT raise

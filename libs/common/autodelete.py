@@ -17,7 +17,9 @@ from libs.common.schedule_delete import schedule_delete
 logger = structlog.get_logger(__name__)
 
 
-async def reply_and_autodelete(message: Message, text: str, *, delay: float = 3.0) -> None:
+async def reply_and_autodelete(
+    message: Message, text: str, *, delay: float = 3.0
+) -> None:
     """Reply with `text`, then schedule deletion of BOTH the reply and the
     user's message after `delay` seconds.
 
