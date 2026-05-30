@@ -1,0 +1,98 @@
+"""Unit tests for IntakeService (mocked repo + conn)."""
+
+from __future__ import annotations
+
+from contextlib import asynccontextmanager
+from unittest.mock import AsyncMock, MagicMock
+
+import pytest
+
+from ad_telegram.models.intake import AdDedupMatch, ManagerSeat
+from ad_telegram.services.intake_service import IntakeService
+
+
+def _make_repo(*, dedup: AdDedupMatch | None, pool_a: list[ManagerSeat],
+               pool_b: list[ManagerSeat] | None = None) -> AsyncMock:
+    repo = AsyncMock()
+    conn = AsyncMock()
+
+    @asynccontextmanager
+    async def _acquire():
+        yield conn
+
+    # conn.transaction() is an async context manager
+    tx = MagicMock()
+    tx.__aenter__ = AsyncMock(return_value=None)
+    tx.__aexit__ = AsyncMock(return_value=False)
+    conn.transaction = MagicMock(return_value=tx)
+    repo.acquire = MagicMock(side_effect=_acquire)
+    repo.find_live_contact_by_phone_on_conn.return_value = dedup
+    repo.get_ad_receiver_seats_on_conn.return_value = pool_a
+    repo.get_active_seats_on_conn.return_value = pool_b or []
+    repo.create_ad_contact_on_conn.return_value = 555
+    return repo
+
+
+def _seat(tg: int) -> ManagerSeat:
+    return ManagerSeat(telegram_id=tg, pseudonym=f"P{tg}", last_assigned_at=None)
+
+
+async def test_new_contact_created_and_named() -> None:
+    repo = _make_repo(dedup=None, pool_a=[_seat(8001)])
+    svc = IntakeService(repo)
+    out = await svc.submit(telegram_id=1, name="Гулнора", age=27, phone_e164="+998901112233")
+    assert out.kind == "created"
+    assert out.contact_id == 555
+    assert out.manager_pseudonym == "P8001"
+    repo.create_ad_contact_on_conn.assert_awaited_once()
+    repo.replace_primary_phone_on_conn.assert_awaited_once()
+    # phone stored as digits without '+'
+    _, kwargs = repo.replace_primary_phone_on_conn.await_args
+    assert kwargs["phone"] == "998901112233"
+
+
+async def test_empty_pool_a_falls_back_to_pool_b() -> None:
+    repo = _make_repo(dedup=None, pool_a=[], pool_b=[_seat(9002)])
+    svc = IntakeService(repo)
+    out = await svc.submit(telegram_id=1, name="A", age=20, phone_e164="+998901112233")
+    assert out.manager_pseudonym == "P9002"
+
+
+async def test_zero_managers_creates_unassigned_generic() -> None:
+    repo = _make_repo(dedup=None, pool_a=[], pool_b=[])
+    svc = IntakeService(repo)
+    out = await svc.submit(telegram_id=1, name="A", age=20, phone_e164="+998901112233")
+    assert out.kind == "created"
+    assert out.manager_pseudonym is None
+    _, kwargs = repo.create_ad_contact_on_conn.await_args
+    assert kwargs["assigned_to"] is None
+
+
+@pytest.mark.parametrize("status", ["new", "called", "blocked"])
+async def test_obzvon_stage_refreshes_same_row(status: str) -> None:
+    repo = _make_repo(
+        dedup=AdDedupMatch(contact_id=42, status=status, assigned_pseudonym=None),
+        pool_a=[_seat(8001)],
+    )
+    svc = IntakeService(repo)
+    out = await svc.submit(telegram_id=1, name="A", age=20, phone_e164="+998901112233")
+    assert out.kind == "refreshed"
+    assert out.contact_id == 42
+    assert out.manager_pseudonym == "P8001"
+    repo.refresh_ad_contact_on_conn.assert_awaited_once()
+    repo.create_ad_contact_on_conn.assert_not_awaited()
+
+
+@pytest.mark.parametrize("status", ["hot", "warm", "in_program"])
+async def test_in_work_sets_source_only(status: str) -> None:
+    repo = _make_repo(
+        dedup=AdDedupMatch(contact_id=42, status=status, assigned_pseudonym="Дилноза"),
+        pool_a=[_seat(8001)],
+    )
+    svc = IntakeService(repo)
+    out = await svc.submit(telegram_id=1, name="A", age=20, phone_e164="+998901112233")
+    assert out.kind == "already_assigned"
+    assert out.manager_pseudonym == "Дилноза"
+    repo.set_source_on_conn.assert_awaited_once()
+    repo.refresh_ad_contact_on_conn.assert_not_awaited()
+    repo.create_ad_contact_on_conn.assert_not_awaited()
