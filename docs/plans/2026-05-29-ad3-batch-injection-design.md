@@ -77,12 +77,17 @@ Today each batch button is `text=str(j)` (the number 1–10), coloured by call-s
 - Mock-server validators must accept `icon_custom_emoji_id` — run `/mock-sync`.
 
 ## 3. Archive-history block in the обзвон card
-When a contact's phone matches one or more ARCHIVED records, the card shows at the BOTTOM a collapsible block:
-- header line `🗂 Ранее была в архиве` + `(N раз)` when N>1;
-- `<blockquote expandable>` with one line per archive `▍ {date} — {short reason}`, NEWEST first, at most the **5 newest** (no «…ещё» tail); the header `(N раз)` shows the TRUE total count.
+When a contact's phone matches one or more ARCHIVED records, the card shows at the BOTTOM a small block — **the LATEST archive reason only**, plus the total count:
+```
+🗂 Ранее была в архиве (3 раза)
+▍ 28.05.2026 — поведение
+```
+- header line `🗂 Ранее была в архиве` + `(N раз)` when N>1 (the TRUE total count of archive records);
+- **exactly ONE line** — the NEWEST archive: `▍ {date} — {short reason}`. NO `<blockquote expandable>`, no 5-line history (decided 2026-05-30 — the last reason is the operative one; the count alone signals "repeatedly problematic", so the older reason texts add clutter without decision value).
 - Reason = SHORT human label mapped from `contacts_trash.trash_reason` / disposition, **reusing `DispositionTemplates`** (append-only map — never drop old codes, per DB backward-read rule). Unmapped code → fallback label «архив» (never blank, never crash). RU/UZ via `_t`.
 - Lookup BY PHONE (normalized, reuse `find_owner_by_phone` normalization) against `contact_phones_trash` → `contacts_trash`. Only if ≥1 archive record; else no block.
 - **Done at card render** (not at creation): fresh, no new column. Needs the index on `contact_phones_trash(phone)` (migration 011) so it stays cheap. This is a GENERAL change (any re-created contact whose phone was trashed shows it), the ad case-3-trash being the main entry point.
+- **PERFORMANCE — MANDATORY: the archive lookup runs CONCURRENTLY, never sequentially.** Card data is already fetched via `asyncio.TaskGroup` in `trainee_card_service.get_card_data` (contact + call-state + msg_id + phones in parallel). The trash lookup MUST be added as ONE MORE task in that SAME TaskGroup, so card wall-clock = `max(...)`, not `sum(...)` — added latency ≈ 0. It is ONE indexed query returning a SINGLE row (`ORDER BY archived_at DESC LIMIT 1` + total `COUNT(*)`, e.g. via a window function), even cheaper than the dropped 5-row version. Do NOT add it as a sequential `await` and do NOT render it via a second fire-and-forget edit (that would flicker — card appears, then the block pops in). One concurrent fetch, one render.
 - `parse_mode="HTML"` (card already HTML); HTML-escape the reason. Matches `templates.md §13` accordion.
 - **Policy (option A — manager decides):** even hard reasons (мужчина / заблокирован / неверный номер) — the contact IS created and shown; the MANAGER reads the reason and decides to call or re-archive. The bot NEVER auto-skips.
 
@@ -114,7 +119,7 @@ When a contact's phone matches one or more ARCHIVED records, the card shows at t
 - Unit: two-step build — ad leads on top, normal fill excludes step-1 ids, cursor = last normal id (not ad-lead id), empty ad pool → plain batch; badge rule (fresh ad → 📱 no number; called ad → number; non-ad → number).
 - `ad_first_called_at`: set once via `mark_called`; NOT overwritten on 2nd call; NOT set on NOMONEY/BUSYOUT; set via `reconcile` path too; recycle does NOT reset it; repeat application DOES reset it.
 - Integration (`MockTelegramBot`): fresh ad lead renders 📱 on top; after a call re-renders as a number; `on_back`/tab-switch keep the badge correct (persisted set + call-state).
-- Archive-history: phone in trash → block with reasons, ≤5 newest, true `(N раз)`; unmapped reason → «архив»; no trash → no block.
+- Archive-history: phone in trash → block with the SINGLE newest reason + true `(N раз)`; two archives → only the latest reason line, count = 2; unmapped reason → «архив»; no trash → no block.
 - Repo/Postgres (`xdist_group("call_bot_db")`): priority query + `SKIP LOCKED`; `mark_called` COALESCE.
 - E2E (`e2e_bot`): AD2 submit → on the assigned manager's next batch build the lead is on top with 📱 → after a call it becomes a number → recycle keeps it a number (no 📱).
 
