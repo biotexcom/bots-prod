@@ -2,6 +2,7 @@
 
 from typing import Protocol, runtime_checkable
 
+from call_bot.models.archive_history import ArchiveHistory
 from call_bot.models.contact import Contact
 from call_bot.models.contact_phone import ContactPhone
 from libs.repositories.protocols import (
@@ -13,6 +14,7 @@ from libs.repositories.protocols import (
 )
 
 __all__ = [
+    "ContactArchiveHistoryReader",
     "ContactArchiveWriter",
     "ContactAssignmentFetcher",
     "ContactAssignmentReleaser",
@@ -29,6 +31,15 @@ __all__ = [
     "ContactPhoneWriter",
     "ContactReturnToQueueWriter",
 ]
+
+
+@runtime_checkable
+class ContactArchiveHistoryReader(Protocol):
+    """Trainee card — newest archive record matching a contact's phone(s)."""
+
+    async def get_archive_history_by_contact(
+        self, contact_id: int
+    ) -> ArchiveHistory | None: ...
 
 
 @runtime_checkable
