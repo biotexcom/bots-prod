@@ -141,7 +141,10 @@ class TestCallServiceRefresh:
         result = await service.refresh(telegram_id=123, contact_id=456)
         assert result == RefreshResult()
 
-    async def test_already_has_result_returns_empty(self, service, mock_deps):
+    async def test_already_has_result_rerenders(self, service, mock_deps):
+        """Webhook stored result but its render failed: the card is stale.
+        refresh() must signal a re-render (state_changed=True) WITHOUT calling
+        the History API."""
         from call_bot.models.enums import CallResult
 
         mock_deps.call_state.get_state.return_value = ContactState(
@@ -149,7 +152,8 @@ class TestCallServiceRefresh:
             result=CallResult.ANSWER,
         )
         result = await service.refresh(telegram_id=123, contact_id=456)
-        assert result == RefreshResult()
+        assert result == RefreshResult(state_changed=True)
+        mock_deps.call_history.get_call_history.assert_not_awaited()
 
     async def test_too_early(self, service, mock_deps):
         mock_deps.call_state.get_state.return_value = ContactState(

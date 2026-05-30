@@ -133,8 +133,13 @@ class CallService:
         """Check call result via History API. Returns RefreshResult."""
         state = await self._call_state.get_state(telegram_id, contact_id)
 
-        if state.started_at is None or state.result is not None:
+        if state.started_at is None:
             return RefreshResult()
+        if state.result is not None:
+            # Webhook already stored the result but its card render failed
+            # (transient network error). Re-render so the stale "call in
+            # progress" card shows the real result. History API is NOT called.
+            return RefreshResult(state_changed=True)
 
         now = time.time()
         if now - state.started_at < 5:
