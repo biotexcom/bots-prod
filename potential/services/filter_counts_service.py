@@ -30,16 +30,8 @@ from potential.repositories.protocols import (
     ContactActiveIdsReader,
     EventBulkReader,
 )
-from potential.services.track_state import (
-    compute_card_mode,
-    compute_coke,
-    compute_finality,
-    compute_period,
-    compute_track_b,
-    compute_track_c,
-    compute_track_d,
-)
 from potential.services.track_state.filter_predicates import matches_filter
+from potential.services.track_state.fold import fold_card_states
 from potential.services.track_state.fresh_cycle import compute_is_fresh_cycle
 from potential.services.track_state.priority import compute_priority_group
 
@@ -76,25 +68,19 @@ class FilterCountsService:
 
         for cid in ids:
             events = events_by_id.get(cid, [])
-            period = compute_period(events, now=now)
-            coke = compute_coke(events, now=now)
-            track_b = compute_track_b(events, now=now, program_type=id_to_program[cid])
-            track_c = compute_track_c(events, now=now)
-            track_d = compute_track_d(events)
-            final = compute_finality(events)
-            mode = compute_card_mode(events, (period, coke, track_b, track_c), final)
+            f = fold_card_states(events, now=now, program_type=id_to_program[cid])
             is_fresh = compute_is_fresh_cycle(events)
             base = CandidateRow(
                 id=cid,
                 name=None,
                 pipeline_added_at=_EPOCH,
-                period=period,
-                coke=coke,
-                track_b=track_b,
-                track_c=track_c,
-                track_d=track_d,
-                final=final,
-                card_mode=mode,
+                period=f.period,
+                coke=f.coke,
+                track_b=f.track_b,
+                track_c=f.track_c,
+                track_d=f.track_d,
+                final=f.final,
+                card_mode=f.mode,
                 priority_group=PriorityGroup.IDLE,
                 sort_key=_DUMMY_SORT,
                 is_fresh_cycle=is_fresh,
