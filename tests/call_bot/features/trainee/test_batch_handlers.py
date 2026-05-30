@@ -23,7 +23,9 @@ class TestOnBack:
         from libs.config import CallBotConfig, Settings
 
         settings = Settings(
-            bot_token="x", database_url="postgresql://x", debug=True,
+            bot_token="x",
+            database_url="postgresql://x",
+            debug=True,
             call=CallBotConfig(webapp_url=""),
         )  # type: ignore[call-arg]
         trainee_session = AsyncMock(spec=RedisTraineeSession)
@@ -35,12 +37,18 @@ class TestOnBack:
         bot = MagicMock()
 
         await handle_on_back(
-            bot=bot, telegram_id=100, trainee_session=trainee_session,
-            call_state=call_state, main_msg=main_msg, settings=settings,
+            bot=bot,
+            telegram_id=100,
+            trainee_session=trainee_session,
+            call_state=call_state,
+            main_msg=main_msg,
+            settings=settings,
         )
 
         trainee_session.save_current_contact_id.assert_awaited_once_with(100, None)
-        main_msg.set_anchor_block.assert_awaited_once_with(100, blocked_tabs=frozenset())
+        main_msg.set_anchor_block.assert_awaited_once_with(
+            100, blocked_tabs=frozenset()
+        )
 
     async def test_resets_block_even_when_no_batch(self) -> None:
         from unittest.mock import MagicMock
@@ -52,7 +60,9 @@ class TestOnBack:
         from libs.config import CallBotConfig, Settings
 
         settings = Settings(
-            bot_token="x", database_url="postgresql://x", debug=True,
+            bot_token="x",
+            database_url="postgresql://x",
+            debug=True,
             call=CallBotConfig(webapp_url=""),
         )  # type: ignore[call-arg]
         trainee_session = AsyncMock(spec=RedisTraineeSession)
@@ -63,11 +73,17 @@ class TestOnBack:
         bot = MagicMock()
 
         await handle_on_back(
-            bot=bot, telegram_id=100, trainee_session=trainee_session,
-            call_state=call_state, main_msg=main_msg, settings=settings,
+            bot=bot,
+            telegram_id=100,
+            trainee_session=trainee_session,
+            call_state=call_state,
+            main_msg=main_msg,
+            settings=settings,
         )
 
-        main_msg.set_anchor_block.assert_awaited_once_with(100, blocked_tabs=frozenset())
+        main_msg.set_anchor_block.assert_awaited_once_with(
+            100, blocked_tabs=frozenset()
+        )
 
 
 class TestOnNewBatch:

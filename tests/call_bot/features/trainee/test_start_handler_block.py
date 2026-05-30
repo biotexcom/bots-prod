@@ -15,7 +15,9 @@ from libs.config import CallBotConfig, Settings
 
 async def test_start_clears_adding_contact_flag() -> None:
     settings = Settings(
-        bot_token="x", database_url="postgresql://x", debug=True,
+        bot_token="x",
+        database_url="postgresql://x",
+        debug=True,
         call=CallBotConfig(webapp_url=""),
     )  # type: ignore[call-arg]
     trainee_session = AsyncMock(spec=RedisTraineeSession)
@@ -31,9 +33,14 @@ async def test_start_clears_adding_contact_flag() -> None:
     bot = MagicMock()
 
     await handle_cmd_start(
-        bot=bot, telegram_id=100, start_msg_id=5,
-        trainee_session=trainee_session, call_state=call_state,
-        batch_service=batch_service, main_msg=main_msg, settings=settings,
+        bot=bot,
+        telegram_id=100,
+        start_msg_id=5,
+        trainee_session=trainee_session,
+        call_state=call_state,
+        batch_service=batch_service,
+        main_msg=main_msg,
+        settings=settings,
     )
 
     trainee_session.save_adding_contact.assert_awaited_once_with(100, False)

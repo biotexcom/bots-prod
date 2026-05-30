@@ -217,7 +217,9 @@ class TestOnContactHandler:
         from libs.config import CallBotConfig, Settings
 
         settings = Settings(
-            bot_token="x", database_url="postgresql://x", debug=True,
+            bot_token="x",
+            database_url="postgresql://x",
+            debug=True,
             call=CallBotConfig(webapp_url=""),
         )  # type: ignore[call-arg]
         card_fetcher = AsyncMock(spec=CardDataFetcher)
@@ -228,9 +230,14 @@ class TestOnContactHandler:
         bot = MagicMock()
 
         await handle_on_contact(
-            bot=bot, telegram_id=100, contact_id=42,
-            callback_answer=callback_answer, card_fetcher=card_fetcher,
-            trainee_session=trainee_session, main_msg=main_msg, settings=settings,
+            bot=bot,
+            telegram_id=100,
+            contact_id=42,
+            callback_answer=callback_answer,
+            card_fetcher=card_fetcher,
+            trainee_session=trainee_session,
+            main_msg=main_msg,
+            settings=settings,
         )
 
         main_msg.set_anchor_block.assert_awaited_once_with(
@@ -248,7 +255,9 @@ class TestOnContactHandler:
         from libs.config import CallBotConfig, Settings
 
         settings = Settings(
-            bot_token="x", database_url="postgresql://x", debug=True,
+            bot_token="x",
+            database_url="postgresql://x",
+            debug=True,
             call=CallBotConfig(webapp_url=""),
         )  # type: ignore[call-arg]
         card_fetcher = AsyncMock(spec=CardDataFetcher)
@@ -264,9 +273,14 @@ class TestOnContactHandler:
         bot = MagicMock()
 
         await handle_on_contact(
-            bot=bot, telegram_id=100, contact_id=42,
-            callback_answer=callback_answer, card_fetcher=card_fetcher,
-            trainee_session=trainee_session, main_msg=main_msg, settings=settings,
+            bot=bot,
+            telegram_id=100,
+            contact_id=42,
+            callback_answer=callback_answer,
+            card_fetcher=card_fetcher,
+            trainee_session=trainee_session,
+            main_msg=main_msg,
+            settings=settings,
         )
 
         main_msg.set_anchor_block.assert_not_awaited()

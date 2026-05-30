@@ -41,7 +41,9 @@ _VALID_ACTIVE_TABS: Final[frozenset[str]] = frozenset({"obzvon", "potential", "q
 _ANCHOR_FIELD: Final[str] = "anchor_msg_id"
 _LEGACY_ANCHOR_FIELD: Final[str] = "keyboard_anchor_msg_id"  # one-shot drain
 _LAST_START_FIELD: Final[str] = "last_start_msg_id"  # /start user-message id
-_ADDING_CONTACT_FIELD: Final[str] = "adding_contact"  # "1" while add-contact flow is active
+_ADDING_CONTACT_FIELD: Final[str] = (
+    "adding_contact"  # "1" while add-contact flow is active
+)
 
 
 def _parse_tab(raw: str | None, telegram_id: int) -> ActiveTab | None:

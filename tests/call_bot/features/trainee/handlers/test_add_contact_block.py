@@ -18,7 +18,9 @@ from libs.config import CallBotConfig, Settings
 
 def _settings() -> Settings:
     return Settings(
-        bot_token="x", database_url="postgresql://x", debug=True,
+        bot_token="x",
+        database_url="postgresql://x",
+        debug=True,
         call=CallBotConfig(webapp_url=""),
     )  # type: ignore[call-arg]
 
@@ -30,8 +32,12 @@ async def test_entry_sets_flag_and_blocks_tabs() -> None:
     bot = AsyncMock()
 
     await handle_on_add_contact(
-        bot=bot, telegram_id=100, message_id=999,
-        state=state, session=session, main_msg=main_msg,
+        bot=bot,
+        telegram_id=100,
+        message_id=999,
+        state=state,
+        session=session,
+        main_msg=main_msg,
     )
 
     state.set_state.assert_awaited_once_with(AddContactSG.waiting_phone)
@@ -51,8 +57,14 @@ async def test_cancel_clears_flag_and_resets_block() -> None:
     bot = MagicMock()
 
     await handle_on_cancel_add(
-        bot=bot, telegram_id=100, message_id=999, state=state,
-        session=session, call_state=call_state, main_msg=main_msg, settings=_settings(),
+        bot=bot,
+        telegram_id=100,
+        message_id=999,
+        state=state,
+        session=session,
+        call_state=call_state,
+        main_msg=main_msg,
+        settings=_settings(),
     )
 
     state.clear.assert_awaited_once()
@@ -69,8 +81,14 @@ async def test_cancel_resets_block_even_when_no_batch() -> None:
     bot = MagicMock()
 
     await handle_on_cancel_add(
-        bot=bot, telegram_id=100, message_id=999, state=state,
-        session=session, call_state=call_state, main_msg=main_msg, settings=_settings(),
+        bot=bot,
+        telegram_id=100,
+        message_id=999,
+        state=state,
+        session=session,
+        call_state=call_state,
+        main_msg=main_msg,
+        settings=_settings(),
     )
 
     session.save_adding_contact.assert_awaited_once_with(100, False)
