@@ -131,6 +131,7 @@ async def handle_cmd_start(
     await batch_service.reconcile(telegram_id)
     await trainee_session.clear_batch(telegram_id)
     await trainee_session.save_current_contact_id(telegram_id, None)
+    await trainee_session.save_adding_contact(telegram_id, False)
 
     last_id = await trainee_session.get_last_contact_id(telegram_id)
     try:

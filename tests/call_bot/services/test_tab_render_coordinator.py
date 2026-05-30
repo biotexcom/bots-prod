@@ -48,6 +48,7 @@ def session_mock() -> AsyncMock:
     s.get_active_tab = AsyncMock(return_value="obzvon")
     s.get_main_msg_id = AsyncMock(return_value=1002)
     s.get_current_contact_id = AsyncMock(return_value=None)
+    s.get_adding_contact = AsyncMock(return_value=False)
     s.get_batch = AsyncMock(return_value=[])
     s.save_current_contact_id = AsyncMock()
     return s
