@@ -1,0 +1,177 @@
+"""Shared E2E harness — boots the production Dispatcher against MockTelegramBot.
+
+Both `tests/potential/scenarios/conftest.py` and `tests/call_bot/scenarios/
+conftest.py` build their `e2e_bot` fixture from `build_e2e_bot` here, so the
+real outer middleware (FSM, lang, throttle, content-filter) runs and only the
+external boundaries (Pool, Bot, Redis, Storage, Settings, Normalizer,
+httpx/Unitalk) are overridden. Internal services + repos stay real.
+
+Lives under `tests/mock_server/` per testing.md §17 (shared test infra at root
+/ mock_server, not duplicated per feature dir).
+"""
+
+from __future__ import annotations
+
+from collections.abc import AsyncIterator
+from datetime import timedelta
+from unittest.mock import AsyncMock
+
+import asyncpg
+import httpx
+from aiogram import Bot
+from aiogram.fsm.storage.base import BaseStorage, DefaultKeyBuilder
+from aiogram.fsm.storage.redis import RedisStorage
+from dishka import AnyOf, Provider, Scope, make_async_container, provide
+from dishka.integrations.aiogram import setup_dishka as setup_dishka_aiogram
+from fakeredis import FakeServer
+from fakeredis.aioredis import FakeRedis
+from redis.asyncio import Redis
+
+from call_bot.features import auto_discover as auto_discover_call_bot
+from call_bot.providers import get_all_providers as get_call_bot_providers
+from call_bot.services.protocols import CallHistoryReader, CallInitiator
+from call_bot.services.unitalk_service import UnitalkService
+from libs.config import Settings
+from libs.providers import get_libs_providers
+from main import create_dp
+from potential.features import auto_discover as auto_discover_potential
+from potential.providers import get_all_providers as get_potential_providers
+from potential.providers.normalizer import NormalizerProcessManager
+from qa.providers import get_all_providers as get_qa_providers
+from tests.mock_server import MockTelegramBot
+
+# Provider classes whose @provide methods the harness overrides.
+_OVERRIDDEN_PROVIDER_CLASSES = frozenset(
+    {
+        "InfraProvider",  # Settings, Pool, Bot, Redis
+        "StorageProvider",  # RedisStorage / BaseStorage
+        "UnitalkProvider",  # httpx.AsyncClient, UnitalkService
+        "NormalizerProvider",
+    }
+)
+
+
+def _filter_providers(providers: list[Provider]) -> list[Provider]:
+    """Drop providers the harness overrides in the test container."""
+    return [
+        p for p in providers if type(p).__name__ not in _OVERRIDDEN_PROVIDER_CLASSES
+    ]
+
+
+class E2ETestProvider(Provider):
+    """Override ONLY external services — keep all internal services real."""
+
+    scope = Scope.APP
+
+    def __init__(
+        self,
+        *,
+        pool: asyncpg.Pool,
+        bot: Bot,
+        redis: FakeRedis,
+        settings: Settings,
+        unitalk_mock: AsyncMock,
+    ) -> None:
+        super().__init__()
+        self._pool = pool
+        self._bot = bot
+        self._redis = redis
+        self._settings = settings
+        self._unitalk_mock = unitalk_mock
+
+    @provide(scope=Scope.APP)
+    def settings(self) -> Settings:
+        return self._settings
+
+    @provide(scope=Scope.APP)
+    def pool(self) -> asyncpg.Pool:
+        return self._pool
+
+    @provide(scope=Scope.APP)
+    def bot(self) -> Bot:
+        return self._bot
+
+    @provide(scope=Scope.APP)
+    def redis(self) -> Redis:
+        return self._redis
+
+    @provide(scope=Scope.APP)
+    def storage(self) -> AnyOf[RedisStorage, BaseStorage]:
+        return RedisStorage(
+            redis=self._redis,
+            key_builder=DefaultKeyBuilder(with_destiny=True, with_bot_id=True),
+            state_ttl=timedelta(days=7),
+            data_ttl=timedelta(days=7),
+        )
+
+    @provide(scope=Scope.APP)
+    def httpx_client(self) -> httpx.AsyncClient:
+        return self._unitalk_mock
+
+    @provide(scope=Scope.APP)
+    def unitalk_service(
+        self,
+    ) -> AnyOf[UnitalkService, CallInitiator, CallHistoryReader]:
+        return self._unitalk_mock
+
+    @provide(scope=Scope.APP)
+    def normalizer_pm(self) -> NormalizerProcessManager:
+        return AsyncMock(spec=NormalizerProcessManager)
+
+
+def make_unitalk_mock() -> AsyncMock:
+    mock = AsyncMock(spec=UnitalkService)
+    mock.direct_call.return_value = None  # success no-op
+    mock.get_call_history.return_value = []
+    return mock
+
+
+async def build_e2e_bot(
+    test_pool: asyncpg.Pool, settings: Settings
+) -> AsyncIterator[MockTelegramBot]:
+    """Boot a real Dispatcher + Dishka container against MockTelegramBot.
+
+    Caller owns DB migrations + cleanup. Function-scoped — DO NOT promote to
+    session (AsyncMock state would leak across tests).
+    """
+    redis: FakeRedis = FakeRedis(server=FakeServer(), decode_responses=True)
+    unitalk_mock = make_unitalk_mock()
+
+    async with MockTelegramBot(None, user_id=70_007) as mock_bot:  # type: ignore[arg-type]
+        provider = E2ETestProvider(
+            pool=test_pool,
+            bot=mock_bot.bot,
+            redis=redis,
+            settings=settings,
+            unitalk_mock=unitalk_mock,
+        )
+        container = make_async_container(
+            *_filter_providers(get_libs_providers()),
+            *_filter_providers(get_call_bot_providers()),
+            *_filter_providers(get_potential_providers()),
+            *_filter_providers(get_qa_providers()),
+            provider,
+        )
+        try:
+            storage: BaseStorage = await container.get(BaseStorage)
+            dp = create_dp(storage=storage)
+            dp["dishka_container"] = container
+            mock_bot.dispatcher = dp
+
+            for r in await auto_discover_call_bot(
+                container, content_mw=dp.get("content_filter_mw")
+            ):
+                dp.include_router(r)
+            for r in await auto_discover_potential(
+                container, content_mw=dp.get("content_filter_mw")
+            ):
+                dp.include_router(r)
+            setup_dishka_aiogram(container=container, router=dp, auto_inject=True)
+
+            mock_bot._unitalk_mock = unitalk_mock  # type: ignore[attr-defined]
+            mock_bot._redis = redis  # type: ignore[attr-defined]
+
+            yield mock_bot
+        finally:
+            await container.close()
+            await redis.aclose()
