@@ -15,6 +15,9 @@ from aiohttp.test_utils import TestServer
 
 from call_bot.features.trainee.render_batch import drain_pending_batch_renders
 from call_bot.features.trainee.render_card import drain_pending_renders
+from call_bot.services.tab_render_coordinator import (
+    drain_pending_potential_tab_renders,
+)
 from tests.mock_server.chat_state import (
     ChatState,
     ForumTopic,
@@ -35,6 +38,7 @@ async def _drain_all_renders() -> None:
     """
     await drain_pending_renders()
     await drain_pending_batch_renders()
+    await drain_pending_potential_tab_renders()
 
     # potential/ renders — import lazily so test suites that don't load
     # potential (call_bot-only) don't pull these modules.
