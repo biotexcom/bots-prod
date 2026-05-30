@@ -14,6 +14,7 @@ anchor colours.
 
 from __future__ import annotations
 
+import contextlib
 from typing import Final
 
 import structlog
@@ -201,6 +202,45 @@ class MainMessageService:
             from_tab=prev_tab,
             to_tab=active_tab,
         )
+
+    async def repost_main(
+        self,
+        telegram_id: int,
+        *,
+        active_tab: ActiveTab,
+        old_main_msg_id: int,
+        content_text: str,
+        content_kb: InlineKeyboardMarkup | None,
+    ) -> int:
+        """Delete the old main message, send a fresh one at the bottom (Bug #1).
+
+        Used when re-entering Потенциальные: the list is re-posted as a NEW
+        bottom message so it never sinks under leftover clutter. The anchor is
+        NOT re-pinned (no new "X закрепил(а)" service line); only the tab colours
+        flip on the existing anchor. The new id is persisted + tracked for the
+        next /start cleanup. Returns the new main message id.
+        """
+        with contextlib.suppress(TelegramBadRequest, TelegramNotFound):
+            await self._bot.delete_message(
+                chat_id=telegram_id, message_id=old_main_msg_id
+            )
+        sent = await self._bot.send_message(
+            chat_id=telegram_id,
+            text=content_text,
+            reply_markup=content_kb,
+            parse_mode="HTML",
+        )
+        await self._session.save_main_msg_id(telegram_id, sent.message_id)
+        await self._session.track_cleanup_msg_id(telegram_id, sent.message_id)
+        await self.update_anchor_tab(telegram_id, active_tab=active_tab)
+        logger.info(
+            "main_reposted",
+            telegram_id=telegram_id,
+            old_main_msg_id=old_main_msg_id,
+            new_main_msg_id=sent.message_id,
+            active_tab=active_tab,
+        )
+        return sent.message_id
 
     async def set_anchor_block(
         self,

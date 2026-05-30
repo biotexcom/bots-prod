@@ -174,13 +174,16 @@ async def test_switch_into_potential_is_fire_and_forget(
 
     result = await coord.switch_tab(tid, target="potential")
 
-    # render_main must NOT be awaited synchronously inside switch_tab —
-    # the edit is scheduled as a background task.
+    # repost_main must NOT be awaited synchronously inside switch_tab —
+    # it is scheduled as a background task (fire-and-forget).
     assert result.already_active is False
-    main_msg.render_main.assert_not_awaited()
+    main_msg.repost_main.assert_not_awaited()
 
     await drain_pending_potential_tab_renders()
-    main_msg.render_main.assert_awaited_once()
+    # Re-entry re-posts (NOT edit-in-place render_main) so the list lands fresh
+    # at the bottom of the chat.
+    main_msg.repost_main.assert_awaited_once()
+    main_msg.render_main.assert_not_awaited()
 
 
 async def test_switch_to_potential_allowed_when_on_obzvon_list(

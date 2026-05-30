@@ -62,10 +62,10 @@ logger = structlog.get_logger(__name__)
 # the Telegram edit is ~100-300ms and the spinner is already stopped by
 # CallbackAnswerMiddleware(pre=True), so the handler returns immediately and the
 # edit lands in the background. Mirrors fire_and_forget_card_render.
-_pending_potential_tab_renders: set[asyncio.Task[None]] = set()
+_pending_potential_tab_renders: set[asyncio.Task[int]] = set()
 
 
-def _on_potential_tab_render_done(task: asyncio.Task[None]) -> None:
+def _on_potential_tab_render_done(task: asyncio.Task[int]) -> None:
     _pending_potential_tab_renders.discard(task)
     if not task.cancelled() and task.exception() is not None:
         logger.error("potential_tab_render_failed", exc_info=task.exception())
@@ -187,17 +187,18 @@ class TabRenderCoordinator:
             )
         else:
             text, kb = await self._render_potential(telegram_id)
-            # Fire-and-forget: the spinner is already stopped (CallbackAnswer
-            # pre=True), so return before the ~100-300ms Telegram edit lands.
+            # Bug #1 + #4: re-post the list as a fresh bottom message (so it
+            # never sinks under leftover clutter), fire-and-forget (the spinner
+            # is already stopped by CallbackAnswer pre=True).
             task = asyncio.create_task(
-                self._main_msg.render_main(
+                self._main_msg.repost_main(
                     telegram_id,
                     active_tab=target,
-                    main_msg_id=main_msg_id,
+                    old_main_msg_id=main_msg_id,
                     content_text=text,
                     content_kb=kb,
                 ),
-                name=f"potential-tab-render-{telegram_id}",
+                name=f"potential-tab-repost-{telegram_id}",
             )
             _pending_potential_tab_renders.add(task)
             task.add_done_callback(_on_potential_tab_render_done)
