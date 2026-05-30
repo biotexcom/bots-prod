@@ -4,16 +4,21 @@ import hashlib
 import hmac
 import json
 import time
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, patch
 from urllib.parse import quote
 
+from aiogram import Bot
 from dishka import Provider, Scope, make_async_container, provide
 from dishka.integrations.fastapi import setup_dishka
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
+from redis.exceptions import RedisError
 
 from call_bot.api.routes.webapp import router as webapp_router
 from call_bot.errors import PhoneValidationError
+from call_bot.repositories.redis_call_state import RedisCallState
+from call_bot.repositories.redis_session import RedisTraineeSession
+from call_bot.services.main_message_service import MainMessageService
 from call_bot.services.protocols import (
     ContactCreator,
     FormReader,
@@ -49,10 +54,18 @@ class _MockContactProvider(Provider):
         self,
         creator: AsyncMock,
         settings: Settings,
+        session: AsyncMock,
+        main_msg: AsyncMock,
+        call_state: AsyncMock,
+        bot: AsyncMock,
     ) -> None:
         super().__init__()
         self._creator = creator
         self._settings = settings
+        self._session = session
+        self._main_msg = main_msg
+        self._call_state = call_state
+        self._bot = bot
 
     @provide(scope=Scope.APP)
     def settings(self) -> Settings:
@@ -70,21 +83,47 @@ class _MockContactProvider(Provider):
     def form_writer(self) -> FormWriter:
         return AsyncMock()  # type: ignore[return-value]
 
+    @provide
+    def trainee_session(self) -> RedisTraineeSession:
+        return self._session  # type: ignore[return-value]
+
+    @provide
+    def main_message_service(self) -> MainMessageService:
+        return self._main_msg  # type: ignore[return-value]
+
+    @provide
+    def call_state(self) -> RedisCallState:
+        return self._call_state  # type: ignore[return-value]
+
+    @provide(scope=Scope.APP)
+    def bot(self) -> Bot:
+        return self._bot  # type: ignore[return-value]
+
 
 def _make_app(
     creator: AsyncMock | None = None,
+    session: AsyncMock | None = None,
+    main_msg: AsyncMock | None = None,
+    call_state: AsyncMock | None = None,
 ) -> FastAPI:
     settings = Settings(
         bot_token=BOT_TOKEN,
         database_url="postgresql://localhost/test",
         debug=True,
     )  # type: ignore[call-arg]
+    if session is None:
+        session = AsyncMock()
+        session.get_batch.return_value = None  # default: skip background render
     app = FastAPI()
     app.include_router(webapp_router)
     container = make_async_container(
         _MockContactProvider(
             creator=creator or AsyncMock(),
             settings=settings,
+            session=session,
+            main_msg=main_msg or AsyncMock(),
+            call_state=call_state or AsyncMock(),
+            bot=AsyncMock(),
         ),
     )
     setup_dishka(container, app)
@@ -111,6 +150,76 @@ class TestCreateContact:
         assert resp.status_code == 200
         assert resp.json() == {"contact_id": 42}
         creator.create_contact.assert_awaited_once()
+
+    def test_create_clears_block_and_resets_tabs(self) -> None:
+        creator = AsyncMock()
+        creator.create_contact.return_value = 42
+        session = AsyncMock()
+        session.get_batch.return_value = None  # no batch → skip list re-render
+        main_msg = AsyncMock()
+        app = _make_app(creator=creator, session=session, main_msg=main_msg)
+        body = {
+            "name": "Мария Тест",
+            "phones": [{"phone": "+998901234567", "is_primary": True}],
+        }
+        with TestClient(app, raise_server_exceptions=False) as client:
+            resp = client.post(
+                "/api/webapp/contact",
+                json=body,
+                headers=_auth_header(),
+            )
+        assert resp.status_code == 200
+        session.save_adding_contact.assert_awaited_once_with(111222, False)
+        main_msg.set_anchor_block.assert_awaited_once_with(
+            111222, blocked_tabs=frozenset()
+        )
+
+    def test_create_rerenders_batch_list_when_batch_present(self) -> None:
+        creator = AsyncMock()
+        creator.create_contact.return_value = 42
+        session = AsyncMock()
+        session.get_batch.return_value = [1, 2, 3]
+        session.get_main_msg_id.return_value = 555
+        call_state = AsyncMock()
+        call_state.get_batch_states.return_value = {}
+        app = _make_app(creator=creator, session=session, call_state=call_state)
+        body = {
+            "name": "Мария Тест",
+            "phones": [{"phone": "+998901234567", "is_primary": True}],
+        }
+        with (
+            patch(
+                "call_bot.api.routes.webapp.contact.fire_and_forget_batch_render"
+            ) as render,
+            TestClient(app, raise_server_exceptions=False) as client,
+        ):
+            resp = client.post(
+                "/api/webapp/contact",
+                json=body,
+                headers=_auth_header(),
+            )
+        assert resp.status_code == 200
+        call_state.get_batch_states.assert_awaited_once_with(111222, [1, 2, 3])
+        render.assert_called_once()
+
+    def test_create_returns_200_even_if_block_close_fails(self) -> None:
+        creator = AsyncMock()
+        creator.create_contact.return_value = 42
+        session = AsyncMock()
+        session.save_adding_contact.side_effect = RedisError("redis down")
+        app = _make_app(creator=creator, session=session)
+        body = {
+            "name": "Мария Тест",
+            "phones": [{"phone": "+998901234567", "is_primary": True}],
+        }
+        with TestClient(app, raise_server_exceptions=False) as client:
+            resp = client.post(
+                "/api/webapp/contact",
+                json=body,
+                headers=_auth_header(),
+            )
+        assert resp.status_code == 200
+        assert resp.json() == {"contact_id": 42}
 
     def test_401_without_auth(self) -> None:
         app = _make_app()

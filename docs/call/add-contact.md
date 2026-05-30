@@ -61,7 +61,9 @@ Both buttons blue, one row. `[➕ Создать анкету]` opens webapp wit
 
 ## 4. After webapp
 
-Webapp closes → main message edits back to batch list. New contact appears in the list.
+On save the webapp window closes. The bot then returns the обзвон surface to normal: the main message edits back to the batch list (when the trainee has an active batch), and the 💎 / ❓ tabs turn back blue — the trainee can open потенциальные / Q&A again. The new contact is saved, but it does not appear in this batch list — it is added outside the trainee's current call batch.
+
+If the batch is already empty, the «номер свободен» screen stays until the trainee presses `[◀ Отмена]` or `/start`; the tabs still return to blue.
 
 ## 5. Cancel
 

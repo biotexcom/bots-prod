@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import structlog
+from aiogram import Bot
 from dishka.integrations.fastapi import DishkaRoute, FromDishka
 from fastapi import APIRouter, Depends, HTTPException
+from redis.exceptions import RedisError
 
 from call_bot.api.routes.webapp.auth import get_telegram_user
 from call_bot.api.routes.webapp.schemas import (
@@ -12,8 +14,13 @@ from call_bot.api.routes.webapp.schemas import (
     TelegramUser,
 )
 from call_bot.errors import PhoneValidationError
+from call_bot.features.trainee.render_batch import fire_and_forget_batch_render
+from call_bot.repositories.redis_call_state import RedisCallState
+from call_bot.repositories.redis_session import RedisTraineeSession
 from call_bot.services.contact_form_service import PhoneUpdate
+from call_bot.services.main_message_service import MainMessageService
 from call_bot.services.protocols import ContactCreator
+from libs.config import Settings
 
 logger = structlog.get_logger(__name__)
 
@@ -27,6 +34,11 @@ async def create_contact(
     body: ContactCreateRequest,
     user: TelegramUser = _get_user,
     contact_creator: FromDishka[ContactCreator] = ...,  # type: ignore[assignment]
+    session: FromDishka[RedisTraineeSession] = ...,  # type: ignore[assignment]
+    call_state: FromDishka[RedisCallState] = ...,  # type: ignore[assignment]
+    main_msg: FromDishka[MainMessageService] = ...,  # type: ignore[assignment]
+    bot: FromDishka[Bot] = ...,  # type: ignore[assignment]
+    settings: FromDishka[Settings] = ...,  # type: ignore[assignment]
 ) -> dict[str, int]:
     """Create a new contact assigned to the authenticated trainee."""
     phone_updates = [
@@ -57,4 +69,52 @@ async def create_contact(
         raise HTTPException(status_code=422, detail=e.message) from None
 
     logger.info("contact_created", contact_id=contact_id, user_id=user.id)
+
+    await _close_add_contact_block(
+        user.id,
+        session=session,
+        call_state=call_state,
+        main_msg=main_msg,
+        bot=bot,
+        settings=settings,
+    )
     return {"contact_id": contact_id}
+
+
+async def _close_add_contact_block(
+    telegram_id: int,
+    *,
+    session: RedisTraineeSession,
+    call_state: RedisCallState,
+    main_msg: MainMessageService,
+    bot: Bot,
+    settings: Settings,
+) -> None:
+    """Close the add-contact block lifecycle after a successful Mini App create (S60).
+
+    Clears the add-contact flag, resets the обзвон tab block to blue, and
+    re-renders the batch list so the main message leaves the «номер свободен»
+    screen. Best-effort: the contact is already persisted, so a Redis failure
+    here must not fail the request — it is logged (reaches the error topic) and
+    `/start` fully recovers.
+    """
+    try:
+        await session.save_adding_contact(telegram_id, False)
+        await main_msg.set_anchor_block(telegram_id, blocked_tabs=frozenset())
+        batch = await session.get_batch(telegram_id)
+        main_msg_id = await session.get_main_msg_id(telegram_id)
+        if batch is not None and main_msg_id is not None:
+            states = await call_state.get_batch_states(telegram_id, batch)
+            fire_and_forget_batch_render(
+                bot,
+                telegram_id,
+                batch,
+                states,
+                main_msg_id,
+                webapp_url=settings.call.webapp_url,
+            )
+    except RedisError:
+        logger.exception(
+            "add_contact_block_close_failed",
+            telegram_id=telegram_id,
+        )
