@@ -256,10 +256,31 @@ async def test_cancel_edit_returns_to_summary(harness: MockTelegramBot) -> None:
     harness.assert_last_bot_message_has_button("✏️ Исправить")
 
 
-async def test_repeat_submission_blocked(harness: MockTelegramBot) -> None:
+async def test_start_always_shows_greeting_even_after_submit(
+    harness: MockTelegramBot,
+) -> None:
+    # /start ALWAYS renders the main greeting + button. The 24h "already
+    # submitted" guard no longer lives on /start — so a fresh /start is never a
+    # dead end, it just re-shows the entry screen.
     await _advance_to_summary(harness)
     await harness.click_button_by_text("✅ Отправить")
     await harness.send_message("/start")
+    last = harness.get_last_bot_message()
+    assert last is not None
+    assert "Спасибо, что заинтересовались" in last.text  # greeting body
+    assert "уже оставили" not in last.text  # NOT the submitted guard
+    assert _has_start_button(harness)
+
+
+async def test_repeat_submission_blocked_on_button_not_start(
+    harness: MockTelegramBot,
+) -> None:
+    # The repeat guard moved to the «Оставить заявку» tap: /start shows the
+    # greeting, and only tapping the button surfaces "уже оставили".
+    await _advance_to_summary(harness)
+    await harness.click_button_by_text("✅ Отправить")
+    await harness.send_message("/start")
+    await harness.click_button_by_text("📝 Оставить заявку")
     last = harness.get_last_bot_message()
     assert last is not None and "уже оставили" in last.text
 

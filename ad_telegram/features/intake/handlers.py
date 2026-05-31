@@ -240,10 +240,9 @@ def register_all(
         assert message.bot is not None
         tid = message.from_user.id
         logger.info("ad_lead_started", telegram_id=tid)
-        if await session_dep.is_submitted(tid):
-            await message.answer(T.already_submitted())
-            await state.set_state(AdIntakeSG.done)
-            return
+        # /start ALWAYS shows the main greeting. The "already submitted" guard
+        # lives on the «Оставить заявку» tap (on_begin), not here — so a fresh
+        # /start is never a dead end.
         # best-effort: drop the previous greeting + anchor (Telegram only lets a
         # bot delete its own messages within ~48h; unrelated to the 24h key TTL)
         for old in (
