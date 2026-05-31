@@ -28,6 +28,7 @@ from libs.i18n import _lang_var
         "err_phone",
         "age_rejected",
         "already_submitted",
+        "post_submit_hint",
         "submit_failed",
     ],
 )

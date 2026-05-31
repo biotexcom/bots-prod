@@ -292,12 +292,13 @@ async def test_repeat_submission_blocked_on_button_not_start(
     assert not _has_start_button(harness)
 
 
-async def test_post_final_message_silently_ignored(harness: MockTelegramBot) -> None:
+async def test_post_final_message_nudges_to_start(harness: MockTelegramBot) -> None:
+    # A post-submit text now gets a short hint (pointing to /start) instead of
+    # dead silence; the hint + the user's message auto-delete after 3s.
     await _advance_to_summary(harness)
     await harness.click_button_by_text("✅ Отправить")
-    count_before = harness.get_message_count()
     with capture_logs() as logs:
         await harness.send_message("привет?")
-    assert any(e["event"] == "ad_post_submit_message_ignored" for e in logs)
-    # bot did not amplify (only the user's message was added)
-    assert harness.get_message_count() == count_before + 1
+    assert any(e["event"] == "ad_post_submit_message_nudged" for e in logs)
+    last = harness.get_last_bot_message()
+    assert last is not None and "/start" in last.text

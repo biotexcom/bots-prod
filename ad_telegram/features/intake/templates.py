@@ -75,7 +75,7 @@ class AdIntakeTemplates:
             uz=textwrap.dedent(
                 """\
                 <b>📞 Telefon raqamingiz</b>
-                Menejer sizga mobil aloqa orqali qo'ng'iroq qiladi (oddiy qo'ng'iroq, Telegram emas).
+                Menejer sizga oddiy qo'ng'iroq qiladi (Telegram emas, mobil aloqa).
                 Masalan: <code>998 90 123 45 67</code>"""
             ),
         )
@@ -160,6 +160,13 @@ class AdIntakeTemplates:
         return _t(
             ru="Вы уже оставили заявку 🙌 менеджер скоро свяжется с вами.",
             uz="Siz allaqachon ariza qoldirgansiz 🙌 menejer tez orada bog'lanadi.",
+        )
+
+    @staticmethod
+    def post_submit_hint() -> str:
+        return _t(
+            ru="Анкета уже отправлена 🙌 Чтобы начать заново — нажмите /start",
+            uz="Ariza allaqachon yuborilgan 🙌 Qaytadan boshlash uchun /start bosing",
         )
 
     @staticmethod

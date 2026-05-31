@@ -560,9 +560,12 @@ def register_all(
         await session_dep.clear_flow(tid)
         logger.info("ad_lead_cancelled", telegram_id=tid)
 
-    # --- terminal catch-all: silently ignore post-final messages ---
+    # --- terminal catch-all: nudge + auto-clean post-final messages ---
     @router.message(StateFilter(AdIntakeSG.done))
     async def on_done_message(message: Message) -> None:
         assert message.from_user is not None
-        logger.info("ad_post_submit_message_ignored", telegram_id=message.from_user.id)
-        return
+        # Reply with a short hint, then delete BOTH the hint and the user's
+        # message after 3s — keeps the screen clean while still pointing the
+        # user to /start instead of dead silence.
+        await reply_and_autodelete(message, T.post_submit_hint())
+        logger.info("ad_post_submit_message_nudged", telegram_id=message.from_user.id)
