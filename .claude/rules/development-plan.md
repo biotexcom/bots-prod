@@ -69,7 +69,6 @@ Strict order. No skip. No reorder. No parallel. The whole post-work runs in a fr
 | Phase | Status | Design | Plan |
 |---|---|---|---|
 | 83 — SIP cause codes (FAIL/18, FAIL/31, FAIL/65) + retry card + auto-trash | scoped | `docs/plans/2026-05-05-phase-83-design.md` | — |
-| archive-reason card (expandable reason from candidate_events) + badge two-icon fix | designed | `docs/plans/2026-05-31-archive-reason-card-design.md` | — |
 
 ### potential
 
