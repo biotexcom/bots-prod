@@ -102,7 +102,7 @@ def build_batch_keyboard(
         if cid in fresh_ad_ids and not _is_processed(state):
             buttons.append(
                 InlineKeyboardButton(
-                    text="📱",  # required fallback shown if Premium ever lapses
+                    text=" ",  # non-empty placeholder; only the custom emoji shows
                     callback_data=cd,
                     style=contact_button_style(state),
                     icon_custom_emoji_id=TELEGRAM_EMOJI_ID,

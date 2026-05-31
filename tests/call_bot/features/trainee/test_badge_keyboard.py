@@ -19,6 +19,8 @@ def test_fresh_ad_gets_custom_emoji_no_number() -> None:
     plain_btn = next(b for b in contacts if "102" in b.callback_data)
 
     assert ad_btn.icon_custom_emoji_id == TELEGRAM_EMOJI_ID
+    assert ad_btn.text == " "  # only the custom-emoji icon shows; no text glyph
+    assert "📱" not in ad_btn.text
     assert plain_btn.text == "1"  # numbering counts non-ad only
 
 
