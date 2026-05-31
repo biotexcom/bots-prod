@@ -361,22 +361,29 @@ numbers)
 ### 11.3 "Previously archived" note on her card
 
 - If her phone matches one or more **previously archived** records, a small note
-  appears at the bottom of her calling card:
+  appears at the bottom of her calling card. The reason line is a **tappable
+  expandable quote** — collapsed by default, tap to read the full reason:
 
 ```
-🗂 Ранее была в архиве (3 раза)
-▍ 28.05.2026 — Не интересно
+🗑 Ранее была в архиве (3 раза)
+▎ 21.05.2026 — камни в почках   ⌄
 ```
 
-- The note's header shows the total number of archived records: "(N раз)" is
-  shown only when there is more than one.
-- Below it is **one** line: the date and a short reason for the **most recent**
-  archive (older reasons are not shown).
-- If the woman was archived from the calling stage, the reason is the trainee's
-  short label (e.g. "Не интересно", "Номер не существует", "мёртвый номер"). If
-  she was archived by a manager from the selection stage, or the reason cannot be
-  recognised, it currently shows simply "архив" (Uzbek "arxiv"). It is never
-  empty and never an error.
+- The header shows the total number of archived records: "(N раз)" appears only
+  when there is more than one.
+- Below it is **one** expandable quote line for the **most recent** archive: the
+  date and the reason. Older archives are not shown.
+- The reason inside the quote is chosen as follows:
+  - If she was archived **from the selection stage** with a written reason
+    (the manager's or doctor's note, e.g. "камни в почках"), that exact text is
+    shown — in her language when available.
+  - If she was archived from the selection stage **without** a written note, a
+    short label is shown instead: "не подходит по критериям", "отказ врача", or
+    "решение менеджера".
+  - If she was archived **from the calling stage**, the reason is the trainee's
+    short label (e.g. "Не интересно", "Номер не существует", "мёртвый номер").
+  - If the reason cannot be recognised, it shows simply "архив" (Uzbek "arxiv").
+    It is never empty and never an error.
 - The bot **never** skips such a woman automatically — the trainee reads the note
   and decides whether to call her or archive her again.
 
@@ -384,9 +391,12 @@ numbers)
 
 | Surface | Russian | Uzbek |
 |---|---|---|
-| Button mark | 📱 (icon) | 📱 (icon) |
-| Archive header (once) | 🗂 Ранее была в архиве | 🗂 Avval arxivda bo'lgan |
-| Archive header (N times) | 🗂 Ранее была в архиве (N раз) | 🗂 Avval arxivda bo'lgan (N marta) |
+| Button mark | (icon only) | (icon only) |
+| Archive header (once) | 🗑 Ранее была в архиве | 🗑 Avval arxivda bo‘lgan |
+| Archive header (N times) | 🗑 Ранее была в архиве (N раз) | 🗑 Avval arxivda bo‘lgan (N marta) |
+| Reason — by criteria | не подходит по критериям | mezonlarga mos kelmaydi |
+| Reason — doctor's refusal | отказ врача | shifokor rad etdi |
+| Reason — manager's decision | решение менеджера | menejer qarori |
 | Reason fallback | архив | arxiv |
 | Reason "dead number" | мёртвый номер | ishlamaydigan raqam |
 
