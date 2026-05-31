@@ -28,7 +28,7 @@ class AdIntakeTemplates:
                 🔒 Все данные строго конфиденциальны. Никто, кроме менеджера, не увидит.
 
                 <b>Чтобы начать заново — нажмите</b> 👉 /start
-                Нажмите кнопку ниже 👇"""
+                Чтобы продолжить, нажмите кнопку ниже 👇"""
             ),
             uz=textwrap.dedent(
                 """\
@@ -45,7 +45,7 @@ class AdIntakeTemplates:
                 🔒 Barcha ma'lumotlar maxfiy. Menejerdan boshqa hech kim ko'rmaydi.
 
                 <b>Qaytadan boshlash uchun</b> 👉 /start
-                Quyidagi tugmani bosing 👇"""
+                Davom etish uchun quyidagi tugmani bosing 👇"""
             ),
         )
 
