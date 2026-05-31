@@ -491,6 +491,43 @@ def register_all(
             kind=outcome.kind,
         )
 
+    # --- cancel WHILE editing a single field → back to the summary card ---
+    # Registered BEFORE the generic on_cancel so aiogram's first-match-wins
+    # routing reaches it for the editing_* states. Without this, cancelling a
+    # field edit falls through to on_cancel and aborts the whole form.
+    @router.callback_query(
+        AdCancel.filter(),
+        StateFilter(
+            AdIntakeSG.editing_name,
+            AdIntakeSG.editing_age,
+            AdIntakeSG.editing_phone,
+        ),
+    )
+    @inject
+    async def on_cancel_edit(
+        callback: CallbackQuery,
+        state: FSMContext,
+        session_dep: FromDishka[RedisAdSession],
+    ) -> None:
+        assert callback.from_user is not None
+        assert callback.bot is not None
+        tid = callback.from_user.id
+        if (
+            anchor_id := await _resolve_anchor(session_dep, on_anchor_lost, tid)
+        ) is None:
+            return
+        await state.set_state(AdIntakeSG.waiting_confirm)
+        data = await state.get_data()
+        text, kb = _summary_screen(data)
+        await edit_message(
+            callback.bot,
+            chat_id=tid,
+            message_id=anchor_id,
+            text=text,
+            reply_markup=kb,
+        )
+        logger.info("ad_lead_edit_cancelled", telegram_id=tid)
+
     # --- cancel (any active step) ---
     @router.callback_query(AdCancel.filter())
     @inject

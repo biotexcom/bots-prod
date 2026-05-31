@@ -198,6 +198,22 @@ async def test_edit_name_returns_to_summary(harness: MockTelegramBot) -> None:
     harness.assert_last_bot_message_has_button("✅ Отправить")
 
 
+async def test_cancel_edit_returns_to_summary(harness: MockTelegramBot) -> None:
+    # Cancelling a single-field edit must return to the ready summary card
+    # (✅ Отправить / ✏️ Исправить), NOT abort the whole form to the greeting.
+    await _advance_to_summary(harness)
+    await harness.click_button_by_text("✏️ Исправить")
+    await harness.click_button_by_text("✏️ Номер")
+    with capture_logs() as logs:
+        await harness.click_button_by_text("✖️ Отмена")
+    assert any(e["event"] == "ad_lead_edit_cancelled" for e in logs)
+    assert not any(e["event"] == "ad_lead_cancelled" for e in logs)
+    last = harness.get_last_bot_message()
+    assert last is not None and "Гулнора" in last.text  # summary, fields intact
+    harness.assert_last_bot_message_has_button("✅ Отправить")
+    harness.assert_last_bot_message_has_button("✏️ Исправить")
+
+
 async def test_repeat_submission_blocked(harness: MockTelegramBot) -> None:
     await _advance_to_summary(harness)
     await harness.click_button_by_text("✅ Отправить")
