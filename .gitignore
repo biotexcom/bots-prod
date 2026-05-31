@@ -25,3 +25,5 @@ mutants/
 scripts/data/
 qa-assistant/
 potential-normalizer/
+
+.claude/scheduled_tasks.lock
