@@ -1,9 +1,8 @@
-"""Drift-lock: every AdIntakeSG text state has a text ContentRule; confirm blocks all.
+"""Drift-lock: text states allow text; confirm + done block all content types.
 
-`done` is registered with a `text`-allowed rule (NOT absent): the global
-ContentFilterMiddleware blocks any state that has no rule, so a permissive text
-rule is what lets a post-submit text message reach the silent `on_done_message`
-catch-all (no reply, no amplification).
+`done` blocks EVERY content type (allowed == frozenset()): the global
+ContentFilterMiddleware replies with the post-submit hint and auto-deletes both
+messages. No terminal handler — the middleware owns post-submit responses.
 """
 
 from __future__ import annotations
@@ -68,8 +67,9 @@ async def test_every_text_state_registered_done_absent() -> None:
     assert AdIntakeSG.waiting_confirm.state and (
         content_mw._rules[AdIntakeSG.waiting_confirm.state].allowed == frozenset()
     )
-    # done allows text → silent catch-all runs; non-text gets the default reply.
+    # done blocks ALL content types → middleware replies with the post-submit
+    # hint for any post-submit message (text, photo, video, …).
     assert AdIntakeSG.done.state in content_mw._rules
     assert AdIntakeSG.done.state and (
-        content_mw._rules[AdIntakeSG.done.state].allowed == frozenset({"text"})
+        content_mw._rules[AdIntakeSG.done.state].allowed == frozenset()
     )

@@ -62,19 +62,18 @@ async def setup(
                 error_msg=ContentFilterTemplates.use_menu_buttons(),
             ),
         )
-        # AdIntakeSG.done: allow `text` so a post-submit text message reaches the
-        # `on_done_message` catch-all, which silently returns (no reply, no
-        # amplification — the design's anti-flood goal). The global
-        # ContentFilterMiddleware BLOCKS a state with no rule (it does NOT pass
-        # through), so a permissive text rule is the mechanism that lets the
-        # silent catch-all run. Rare non-text spam in `done` gets the
-        # auto-deleting default reply.
+        # AdIntakeSG.done: block EVERY content type (text, photo, video, …) and
+        # reply with the post-submit hint. The global ContentFilterMiddleware
+        # already auto-deletes both the reply and the user's message after 3s,
+        # so a single rule covers all post-submit spam — no handler needed.
+        from ad_telegram.features.intake.templates import AdIntakeTemplates
+
         assert AdIntakeSG.done.state is not None
         content_mw.register(
             AdIntakeSG.done.state,
             ContentRule(
-                allowed=frozenset({"text"}),
-                error_msg=ContentFilterTemplates.use_menu_buttons(),
+                allowed=frozenset(),
+                error_msg=AdIntakeTemplates.post_submit_hint(),
             ),
         )
 

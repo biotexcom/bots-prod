@@ -293,12 +293,12 @@ async def test_repeat_submission_blocked_on_button_not_start(
 
 
 async def test_post_final_message_nudges_to_start(harness: MockTelegramBot) -> None:
-    # A post-submit text now gets a short hint (pointing to /start) instead of
-    # dead silence; the hint + the user's message auto-delete after 3s.
+    # A post-submit message is handled by the global content filter: it replies
+    # with the post-submit hint (pointing to /start) for ANY content type and
+    # auto-deletes both messages after 3s. No terminal handler involved.
     await _advance_to_summary(harness)
     await harness.click_button_by_text("✅ Отправить")
-    with capture_logs() as logs:
-        await harness.send_message("привет?")
-    assert any(e["event"] == "ad_post_submit_message_nudged" for e in logs)
+    await harness.send_message("привет?")
     last = harness.get_last_bot_message()
     assert last is not None and "/start" in last.text
+    assert "24 часа" in last.text

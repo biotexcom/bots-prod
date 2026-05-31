@@ -165,8 +165,14 @@ class AdIntakeTemplates:
     @staticmethod
     def post_submit_hint() -> str:
         return _t(
-            ru="Анкета уже отправлена 🙌 Чтобы начать заново — нажмите /start",
-            uz="Ariza allaqachon yuborilgan 🙌 Qaytadan boshlash uchun /start bosing",
+            ru=(
+                "Анкета уже отправлена ⏳ Дождитесь ответа менеджера.\n"
+                "Повторно отправить можно через 24 часа — нажмите /start"
+            ),
+            uz=(
+                "Ariza allaqachon yuborilgan ⏳ Menejer javobini kuting.\n"
+                "Qayta yuborish 24 soatdan keyin — /start bosing"
+            ),
         )
 
     @staticmethod
