@@ -52,15 +52,15 @@ class AdIntakeTemplates:
     @staticmethod
     def ask_name() -> str:
         return _t(
-            ru="Как вас зовут? 😊 Напишите, пожалуйста, ваше имя.",
-            uz="Ismingiz nima? 😊 Iltimos, ismingizni yozing.",
+            ru="<b>Как вас зовут? 😊 Напишите, пожалуйста, ваше имя.</b>",
+            uz="<b>Ismingiz nima? 😊 Iltimos, ismingizni yozing.</b>",
         )
 
     @staticmethod
     def ask_age() -> str:
         return _t(
-            ru="Сколько вам лет? Напишите цифрами, например 27.",
-            uz="Yoshingiz nechada? Raqam bilan yozing, masalan 27.",
+            ru="<b>Сколько вам полных лет?</b>",
+            uz="<b>Necha yoshga to'ldingiz?</b>",
         )
 
     @staticmethod
@@ -68,14 +68,14 @@ class AdIntakeTemplates:
         return _t(
             ru=textwrap.dedent(
                 """\
-                📞 Ваш номер телефона
-                Менеджер позвонит вам по нему (обычный звонок, не Telegram).
+                <b>📞 Ваш номер телефона</b>
+                Менеджер наберёт вас по мобильной связи (обычный звонок, не Telegram).
                 Например: <code>998 90 123 45 67</code>"""
             ),
             uz=textwrap.dedent(
                 """\
-                📞 Telefon raqamingiz
-                Menejer shu raqamga qo'ng'iroq qiladi (oddiy qo'ng'iroq, Telegram emas).
+                <b>📞 Telefon raqamingiz</b>
+                Menejer sizga mobil aloqa orqali qo'ng'iroq qiladi (oddiy qo'ng'iroq, Telegram emas).
                 Masalan: <code>998 90 123 45 67</code>"""
             ),
         )
