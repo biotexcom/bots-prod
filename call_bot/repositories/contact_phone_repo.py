@@ -37,34 +37,42 @@ class ContactPhoneRepository:
         """Newest archive record matching this contact's phone(s) + total count.
 
         Self-contained by contact_id so it runs concurrently in the card
-        TaskGroup. One query: COUNT(*) OVER() gives the true total; LIMIT 1 the
-        newest trash row. A LEFT JOIN LATERAL pulls the latest `contact_archived`
-        event for that row (keyed by the preserved trash id == old contact id),
+        TaskGroup. The `matched` CTE de-duplicates trash records FIRST (SELECT
+        DISTINCT ct.id) — a contact can share several phones with one past
+        archive, and without the de-dup `count(*) OVER ()` would count once per
+        shared phone. Postgres forbids `count(DISTINCT …) OVER ()`, hence the CTE.
+        Over the deduped set: count(*) OVER() is the true archive total, LIMIT 1
+        the newest record. A LEFT JOIN LATERAL pulls the latest `contact_archived`
+        event for that record (keyed by the preserved trash id == old contact id),
         so Потенциальные free text surfaces; obzvon-archived rows have no event
         (reason_code stays NULL → render uses the trash_reason fallback).
         """
         row = await self._pool.fetchrow(
-            """SELECT ct.trash_reason,
-                      ct.trashed_at,
+            """WITH matched AS (
+                   SELECT DISTINCT ct.id, ct.trash_reason, ct.trashed_at
+                   FROM call_bot.contact_phones cp
+                   JOIN call_bot.contact_phones_trash cpt ON cpt.phone = cp.phone
+                   JOIN call_bot.contacts_trash ct ON ct.id = cpt.contact_trash_id
+                   WHERE cp.contact_id = $1
+               )
+               SELECT m.trash_reason,
+                      m.trashed_at,
                       ce.reason_code,
                       ce.full_ru,
                       ce.full_uz,
                       count(*) OVER () AS total
-               FROM call_bot.contact_phones cp
-               JOIN call_bot.contact_phones_trash cpt ON cpt.phone = cp.phone
-               JOIN call_bot.contacts_trash ct ON ct.id = cpt.contact_trash_id
+               FROM matched m
                LEFT JOIN LATERAL (
                    SELECT e.payload->>'reason_code' AS reason_code,
                           e.payload->>'full_ru'     AS full_ru,
                           e.payload->>'full_uz'     AS full_uz
                    FROM call_bot.candidate_events e
-                   WHERE e.contact_id = ct.id
+                   WHERE e.contact_id = m.id
                      AND e.event_type = 'contact_archived'
                    ORDER BY e.created_at DESC
                    LIMIT 1
                ) ce ON true
-               WHERE cp.contact_id = $1
-               ORDER BY ct.trashed_at DESC
+               ORDER BY m.trashed_at DESC
                LIMIT 1""",
             contact_id,
         )
