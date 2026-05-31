@@ -374,17 +374,21 @@ numbers)
   раза)", "(5 раз)" — and Uzbek "(N marta)".
 - Below it is **one** expandable quote line for the **most recent** archive: the
   date and the reason. Older archives are not shown.
-- The reason inside the quote is chosen as follows:
-  - If she was archived **from the selection stage** with a written reason
-    (the manager's or doctor's note, e.g. "камни в почках"), that exact text is
-    shown — in her language when available.
-  - If she was archived from the selection stage **without** a written note, a
-    short label is shown instead: "не подходит по критериям", "отказ врача", or
-    "решение менеджера".
+- The reason inside the quote is the exact reason that was recorded when she was
+  archived. It is chosen as follows:
+  - If she was archived **from the selection stage** ("Потенциальные"), the
+    recorded reason text is shown — in her language when available:
+    - archived by an automatic criterion → "Возраст", "Кесарево" or "Без детей";
+    - archived as "Готовая" because a negative event happened (e.g. a doctor's
+      refusal) → the text of that event;
+    - archived with the manager's own written reason → that exact text (e.g.
+      "камни в почках").
   - If she was archived **from the calling stage**, the reason is the trainee's
-    short label (e.g. "Не интересно", "Номер не существует", "мёртвый номер").
-  - If the reason cannot be recognised, it shows simply "архив" (Uzbek "arxiv").
-    It is never empty and never an error.
+    short label: "Не интересно", "Номер не существует", "Неправильно набранный
+    номер", "Мужчина", or "мёртвый номер".
+  - Only in the rare case the recorded reason has no text (or cannot be
+    recognised) does it show simply "архив" (Uzbek "arxiv"). It is never empty
+    and never an error.
 - The bot **never** skips such a woman automatically — the trainee reads the note
   and decides whether to call her or archive her again.
 
@@ -395,11 +399,16 @@ numbers)
 | Button mark | (icon only) | (icon only) |
 | Archive header (once) | 🗑 Ранее была в архиве | 🗑 Avval arxivda bo‘lgan |
 | Archive header (N times) | 🗑 Ранее была в архиве (N раз/раза) | 🗑 Avval arxivda bo‘lgan (N marta) |
-| Reason — by criteria | не подходит по критериям | mezonlarga mos kelmaydi |
-| Reason — doctor's refusal | отказ врача | shifokor rad etdi |
-| Reason — manager's decision | решение менеджера | menejer qarori |
-| Reason fallback | архив | arxiv |
-| Reason "dead number" | мёртвый номер | ishlamaydigan raqam |
+| Reason — criterion: age | Возраст | Yosh |
+| Reason — criterion: cesarean | Кесарево | Kesarcha |
+| Reason — criterion: no children | Без детей | Bolalar yo‘q |
+| Reason — negative event / manager | (the text recorded at archiving) | (the text recorded at archiving) |
+| Reason — calling: not interested | 👎 Не интересно | 👎 Qiziq emas |
+| Reason — calling: number doesn't exist | 🚫 Номер не существует | 🚫 Raqam mavjud emas |
+| Reason — calling: wrong number | ❌ Неправильно набранный номер | ❌ Noto‘g‘ri raqam |
+| Reason — calling: man | 👨 Мужчина | 👨 Erkak |
+| Reason — calling: dead number | мёртвый номер | ishlamaydigan raqam |
+| Reason fallback (rare, no text) | архив | arxiv |
 
 ---
 
