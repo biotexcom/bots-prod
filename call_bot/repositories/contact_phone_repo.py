@@ -37,16 +37,32 @@ class ContactPhoneRepository:
         """Newest archive record matching this contact's phone(s) + total count.
 
         Self-contained by contact_id so it runs concurrently in the card
-        TaskGroup (no dependency on the separately-fetched phones). One indexed
-        query: COUNT(*) OVER() gives the true total; LIMIT 1 the newest row.
+        TaskGroup. One query: COUNT(*) OVER() gives the true total; LIMIT 1 the
+        newest trash row. A LEFT JOIN LATERAL pulls the latest `contact_archived`
+        event for that row (keyed by the preserved trash id == old contact id),
+        so Потенциальные free text surfaces; obzvon-archived rows have no event
+        (reason_code stays NULL → render uses the trash_reason fallback).
         """
         row = await self._pool.fetchrow(
             """SELECT ct.trash_reason,
                       ct.trashed_at,
+                      ce.reason_code,
+                      ce.full_ru,
+                      ce.full_uz,
                       count(*) OVER () AS total
                FROM call_bot.contact_phones cp
                JOIN call_bot.contact_phones_trash cpt ON cpt.phone = cp.phone
                JOIN call_bot.contacts_trash ct ON ct.id = cpt.contact_trash_id
+               LEFT JOIN LATERAL (
+                   SELECT e.payload->>'reason_code' AS reason_code,
+                          e.payload->>'full_ru'     AS full_ru,
+                          e.payload->>'full_uz'     AS full_uz
+                   FROM call_bot.candidate_events e
+                   WHERE e.contact_id = ct.id
+                     AND e.event_type = 'contact_archived'
+                   ORDER BY e.created_at DESC
+                   LIMIT 1
+               ) ce ON true
                WHERE cp.contact_id = $1
                ORDER BY ct.trashed_at DESC
                LIMIT 1""",
@@ -58,6 +74,9 @@ class ContactPhoneRepository:
             reason=row["trash_reason"] or "",
             archived_at=row["trashed_at"],
             count=int(row["total"]),
+            reason_code=row["reason_code"],
+            full_ru=row["full_ru"] or "",
+            full_uz=row["full_uz"] or "",
         )
 
     async def replace_phones(
