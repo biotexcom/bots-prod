@@ -269,13 +269,15 @@ def register_all(
         assert callback.message is not None
         tid = callback.from_user.id
         if await session_dep.is_submitted(tid):
-            await edit_message(
-                callback.bot,
-                chat_id=tid,
-                message_id=callback.message.message_id,
-                text=T.already_submitted(),
-                reply_markup=None,
-            )
+            # Keep the greeting text intact — only drop its button — and send the
+            # "already submitted" notice as a SEPARATE message below it.
+            with contextlib.suppress(TelegramBadRequest, TelegramNotFound):
+                await callback.bot.edit_message_reply_markup(
+                    chat_id=tid,
+                    message_id=callback.message.message_id,
+                    reply_markup=None,
+                )
+            await callback.bot.send_message(tid, T.already_submitted())
             await state.set_state(AdIntakeSG.done)
             return
         # remove the greeting button, open the anchor

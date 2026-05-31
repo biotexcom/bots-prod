@@ -275,14 +275,21 @@ async def test_start_always_shows_greeting_even_after_submit(
 async def test_repeat_submission_blocked_on_button_not_start(
     harness: MockTelegramBot,
 ) -> None:
-    # The repeat guard moved to the «Оставить заявку» tap: /start shows the
-    # greeting, and only tapping the button surfaces "уже оставили".
+    # The repeat guard moved to the «Оставить заявку» tap. Tapping it keeps the
+    # greeting text intact (only its button is dropped) and sends "уже оставили"
+    # as a SEPARATE message below.
     await _advance_to_summary(harness)
     await harness.click_button_by_text("✅ Отправить")
     await harness.send_message("/start")
     await harness.click_button_by_text("📝 Оставить заявку")
     last = harness.get_last_bot_message()
     assert last is not None and "уже оставили" in last.text
+    # greeting body still present; its button is gone
+    assert any(
+        "Спасибо, что заинтересовались" in (m.text or "")
+        for m in harness.get_bot_messages()
+    )
+    assert not _has_start_button(harness)
 
 
 async def test_post_final_message_silently_ignored(harness: MockTelegramBot) -> None:
