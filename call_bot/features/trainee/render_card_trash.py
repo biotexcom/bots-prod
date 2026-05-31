@@ -1,4 +1,4 @@
-"""Archive-history card block — maps raw trash_reason to a short label (AD3)."""
+"""Archive-history card block — resolves a description, emits expandable HTML."""
 
 from __future__ import annotations
 
@@ -8,20 +8,17 @@ from call_bot.features.trainee.templates import DispositionTemplates
 from call_bot.features.trainee.templates.archive import ArchiveHistoryTemplates
 from call_bot.models.archive_history import ArchiveHistory
 from call_bot.models.enums import TRASH_DISPOSITIONS
-from libs.i18n import _t
+from libs.i18n import _lang_var, _t
 
-# trash_reason is stored as the raw disposition VALUE string
-# (disposition_service: trash_reason=disposition) — one of TRASH_DISPOSITIONS
-# (wrong_number, not_exists, wrong_gender, rejected) — or the literal
-# "dead_number" (call_service). DispositionTemplates.selected_text(value) maps a
-# disposition value to its short bilingual label (returns the input unchanged
-# for unknown values), so we gate on the known set and fall back to «архив».
-# Append-only: never drop a key (database.md backward-read rule).
+# trash_reason is the raw disposition VALUE (one of TRASH_DISPOSITIONS) or the
+# literal "dead_number" (call_service). DispositionTemplates.selected_text maps
+# a known disposition to its short bilingual label; gate on the known set and
+# fall back to «архив». Append-only: never drop a key (database.md).
 _KNOWN_REASONS = {d.value for d in TRASH_DISPOSITIONS}
 
 
-def _reason_label(raw_reason: str) -> str:
-    """Map a stored trash_reason to a short bilingual label; «архив» fallback."""
+def _disposition_label(raw_reason: str) -> str:
+    """obzvon fallback: stored trash_reason → short bilingual label; «архив»."""
     if raw_reason in _KNOWN_REASONS:
         return DispositionTemplates.selected_text(raw_reason)
     if raw_reason == "dead_number":
@@ -29,13 +26,31 @@ def _reason_label(raw_reason: str) -> str:
     return _t(ru="архив", uz="arxiv")
 
 
+def _resolve_description(archive: ArchiveHistory) -> str:
+    """Latest-archive description by priority.
+
+    1. Потенциальные event present + free text → that text (lang pick + fallback).
+    2. event present but no free text → short reason_code label.
+    3. no event (archived from обзвон) → disposition label / dead_number / архив.
+    """
+    if archive.reason_code is not None:
+        lang = _lang_var.get()
+        picked = archive.full_uz if lang == "uz" else archive.full_ru
+        if not picked:
+            picked = archive.full_ru if lang == "uz" else archive.full_uz
+        if picked:
+            return picked
+        return ArchiveHistoryTemplates.reason_code_label(archive.reason_code)
+    return _disposition_label(archive.reason)
+
+
 def render_trash_block(archive: ArchiveHistory | None) -> str:
     """Render the archive-history block, or '' when there is no archive record."""
     if archive is None:
         return ""
-    label = escape(_reason_label(archive.reason))
+    description = escape(_resolve_description(archive))
     return ArchiveHistoryTemplates.archive_block(
-        reason=label,
+        description=description,
         archived_at=archive.archived_at,
         count=archive.count,
     )
