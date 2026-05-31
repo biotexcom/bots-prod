@@ -106,11 +106,18 @@ only moved up by a fresh ad click (`referral`), and ad attribution is also logge
     `ad_telegram/repositories/ad_intake_repo.py` + `services/protocols.py`).
   - `channel.py` — **new** `Channel` descriptor (see §5).
 - **`ad_telegram/`** — becomes a thin adapter: bot + form FSM call the libs core
-  with the Telegram `Channel`. Its provider (`AdIntakeProvider`) imports the
-  service/repo from `libs.ad_intake` instead of local modules. Two call-site
-  changes only: (1) update import paths; (2) pass `has_ad=True` to `submit()`
-  (a form submit is always a deliberate signal → today's refresh/new-заявка
-  behaviour is preserved exactly). Its tests stay green.
+  with the Telegram `Channel`. Two call-site changes only: (1) update import
+  paths; (2) pass `has_ad=True` to `submit()` (a form submit is always a
+  deliberate signal → today's refresh/new-заявка behaviour preserved). Its tests
+  stay green.
+- **DI — provide the libs core ONCE (CRITICAL).** Today
+  `ad_telegram/providers/ad_intake.py` provides `IntakeService` + `AdIntakeRepo`.
+  Two adapters must NOT both provide the same type (Dishka = duplicate-provider
+  error). Move that provider to **`libs/providers/ad_intake.py`**, registered once
+  via `get_libs_providers()`. `ad_telegram` and `ad_whatsapp` only INJECT
+  `IntakeService` (the `Channel` is a call-site arg, so one shared instance serves
+  both). `ad_whatsapp`'s own provider supplies only its extras (idempotency repo,
+  chakra client, checkpoint, poller).
 - **`ad_whatsapp/`** — new top-level project, webhook-only (no bot, no UI):
   - `api/routes/whatsapp.py` — `POST /webhook/whatsapp` (HMAC + gate + idempotency
     → libs core).
@@ -141,8 +148,9 @@ only moved up by a fresh ad click (`referral`), and ad attribution is also logge
   then `UPDATE call_bot.managers SET receives_telegram_ad_leads = receives_ad_leads;`
   (backfill). **Keep** `receives_ad_leads` for now (backward-read safe per
   `database.md` §19); a later cleanup migration drops it once code no longer reads it.
-- **New status `parked`** — extend `contacts_status_check` (and
-  `contacts_trash` if it has the same constraint) to allow `'parked'`. Foreign
+- **New status `parked`** — extend `contacts_status_check` to allow `'parked'`.
+  (`contacts_trash` has NO status column/CHECK — verified — so nothing to change
+  there.) Foreign
   (non-UZ) WhatsApp numbers are stored with `status='parked'`; the batch
   functions (`assign_batch`/`assign_priority_batch`) pick only `'new'` +
   recycled dispositions, so `parked` is automatically excluded from обзвон — no
@@ -187,8 +195,12 @@ refresh/new заявка as today); WhatsApp passes `has_ad` from the message's
     **this channel's source only** (`source = $whatsapp`), so Telegram
     assignments don't skew the WhatsApp queue and vice-versa. (Today it scans all
     `AD_SOURCES`; per-channel scan is the change.)
-- Telegram `Channel` = `(telegram_ad, receives_telegram_ad_leads, TELEGRAM_EMOJI_ID)`.
-- WhatsApp `Channel` = `(whatsapp, receives_whatsapp_ad_leads, WHATSAPP_EMOJI_ID)`.
+- Telegram `Channel` pool column: **`receives_ad_leads` in W1** (the column that
+  exists today — W1 ships no migration), **flipped to `receives_telegram_ad_leads`
+  in W2** (when migration 011 adds + backfills it). Do NOT reference
+  `receives_telegram_ad_leads` in W1 — it does not exist yet (ordering bug).
+- WhatsApp `Channel` = `(whatsapp, receives_whatsapp_ad_leads, WHATSAPP_EMOJI_ID)`
+  — exists only from W2.
 
 ## 6. Webhook flow (`ad_whatsapp/api/routes/whatsapp.py`)
 
@@ -535,3 +547,57 @@ post-work, deploy.
 
 Dependency graph: **W1 → W2 → W3**; **W4 independent**. Recommended order:
 W1, W2, W3, then W4 (or slot W4 whenever convenient).
+
+## 15. Edge cases (each phase plan MUST cover these)
+
+**Ordering / architecture (the two real bugs found in review):**
+- **E1 — column ordering.** W1 Telegram `Channel` uses `receives_ad_leads`
+  (existing); the rename to `receives_telegram_ad_leads` + the WhatsApp column +
+  `parked` arrive in **W2's** migration 011, and W2 flips the Telegram channel to
+  the new column. Never reference the new columns in W1.
+- **E2 — single Dishka provider.** Provide the libs `IntakeService`/`AdIntakeRepo`
+  ONCE from `libs/providers/ad_intake.py` (W1). `ad_whatsapp` injects, never
+  re-provides (else duplicate-provider error). §3.
+
+**Routing / dedup:**
+- **E3 — `referral.source_type == "post"`** (organic FB post click, not a paid
+  ad): treat as NOT an ad signal (`has_ad=False`) by default → no raise of an
+  existing contact. **Confirm with owner** whether "post" should count as "ad".
+- **E4 — archived-in-`contacts` vs trashed-in-`contacts_trash`.** `find_live_
+  contact_by_phone` joins live `contact_phones`, so it finds `status='archived'`
+  rows (still in `contacts`, from the potential pipeline) → §2.6 archived branch
+  applies (new заявка iff `has_ad`). A **trashed** contact (moved to
+  `contacts_trash`, deleted from `contacts`) is NOT found → treated as a NEW phone
+  → create. Both are correct; the plan must not confuse the two stores.
+- **E5 — malformed payload** (no `wa_id`, or no `messageId`): reply **200** + log
+  (`wa_lead_malformed`), do NOT 500 (not retryable, not our bug). Missing
+  `messageId` → skip idempotency for that one (process once).
+- **E6 — foreign phone storage form**: store `normalize_phone(wa_id)` (digits, no
+  `+`) for the `parked` contact too (same as UZ), so re-dedup by phone matches.
+- **E7 — multiple rows for one phone** (e.g. old archived + newer): the dedup
+  `ORDER BY id DESC LIMIT 1` picks the newest — keep that behaviour.
+
+**Concurrency:**
+- **E8 — webhook ↔ poller create race.** No UNIQUE constraint on phone, so a
+  webhook and a poll cycle could both create the same new contact in the same
+  instant. Guard with a Postgres **advisory lock on the normalized phone**
+  (`pg_advisory_xact_lock(hashtext(phone))`) around the find-or-create, OR accept
+  the rare dup (poller runs ~2×/day; overlap window is tiny). Plan picks one;
+  advisory lock preferred.
+
+**Poller specifics (W3):**
+- **E9 — first-run bootstrap window**: no checkpoint → start from `now − N`
+  (default e.g. 48h), with a page cap so the first run can't walk the entire
+  history (full backfill is out of scope, §13).
+- **E10 — `updatedAt` scale/timezone**: the checkpoint stores chakra's own
+  `updatedAt` value verbatim (their epoch/format) and compares in chakra's terms —
+  never mix with `business_today`/`now_tashkent`. Confirm the field's unit on the
+  token test.
+- **E11 — chat whose latest message is OUTBOUND**: the poller still takes the
+  phone and dedups by existence; direction does not gate (an earlier inbound from
+  a new phone must still be caught).
+
+**Cards (W4):**
+- **E12 — `telegram_username` leading `@`**: strip before `t.me/{username}`
+  (reuse `phone_format.py`'s `lstrip("@")`). HTML-escape username + number inside
+  `<a href>`.

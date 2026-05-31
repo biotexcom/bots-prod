@@ -50,6 +50,13 @@ surface, handled in W2/§7). No webapp changes (flags + re-render already exist)
 - Manual/ра E2E: toggle flag in webapp → card re-renders with the link (reuse the
   existing form-save re-render path).
 
+## 4a. Edge cases (umbrella §15)
+
+Must cover: **E12** (strip leading `@` from `telegram_username` before
+`t.me/{username}`; HTML-escape username + number inside `<a href>`). Also: a
+phone with no flags → plain number only (no icon); `parked`/foreign contacts have
+no обзвон card surface, so links there are moot.
+
 ## 5. Spec sync (final task)
 
 Update `docs/call/trainee/*` (card) and `docs/selection|potential/*` (card) specs:

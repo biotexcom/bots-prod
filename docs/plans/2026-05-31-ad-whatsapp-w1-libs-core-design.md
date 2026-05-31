@@ -34,9 +34,19 @@ must be **identical** after the move (Telegram passes `has_ad=True`).
     new phone → create regardless; in-work → set source only.
 - Round-robin seat query parameterised by **pool flag column** (whitelist, no
   string interpolation) and **per-source recency** (umbrella §5).
-- `ad_telegram/` becomes a thin adapter: update imports to `libs.ad_intake`;
-  `AdIntakeProvider` provides the libs service/repo; the Telegram call-site passes
-  `channel=TELEGRAM`, `has_ad=True`, `name=...`, `age=...`.
+  - **E1 (ordering):** Telegram `Channel` pool column = **`receives_ad_leads`**
+    (the column that exists today — W1 ships NO migration). The rename to
+    `receives_telegram_ad_leads` is W2. Do NOT reference the new column here.
+  - Per-source recency over `source = telegram_ad` is behaviour-neutral while
+    `AD_SOURCES` still contains only `telegram_ad` (W2 adds `whatsapp`).
+- **DI (E2):** move the provider for `IntakeService` + `AdIntakeRepo` to
+  **`libs/providers/ad_intake.py`** (registered once via `get_libs_providers()`).
+  `ad_telegram/providers/ad_intake.py` stops providing them and just relies on the
+  libs provider; this avoids a duplicate-provider error when `ad_whatsapp` (W2)
+  also needs `IntakeService`.
+- `ad_telegram/` becomes a thin adapter: update imports to `libs.ad_intake`; the
+  Telegram call-site passes `channel=TELEGRAM`, `has_ad=True`, `name=...`,
+  `age=...`.
 
 **Out:** migration, `ad_whatsapp`, webhook, poller, UI/links, `AD_SOURCES` change
 (all in later phases). No new `Channel` instance for WhatsApp yet (W2 adds it).
@@ -75,7 +85,12 @@ No business-facing behaviour changes, so no `docs/<project>/` user spec is neede
 Add/refresh a short architecture note ONLY if an existing `docs/ad_telegram/`
 section references the moved modules. (Spec touches `docs/<project>/` only.)
 
-## 7. Open items
+## 7. Edge cases (umbrella §15)
+
+Relevant here: **E1** (column ordering — use `receives_ad_leads`), **E2** (single
+libs Dishka provider). Both addressed in §2 above — must be honoured.
+
+## 8. Open items
 
 - Confirm `ad_telegram`'s existing tests' import surface (re-home vs re-point).
 - Decide repo shape for the parameterised pool query (bound boolean per column vs

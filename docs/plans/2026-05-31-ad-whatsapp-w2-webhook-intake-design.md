@@ -19,7 +19,12 @@ chakrahq inbound webhook. No reply is sent to the woman.
   - `managers += receives_telegram_ad_leads bool NOT NULL DEFAULT false`,
     backfill from `receives_ad_leads`; **keep** old column (backward-read safe,
     `database.md` §19).
-  - extend `contacts_status_check` (+ trash) to allow `'parked'`.
+  - extend **`contacts_status_check`** to allow `'parked'`. (E-note: `contacts_
+    trash` has NO status column/CHECK — verified — nothing to change there.)
+  - **then flip the Telegram `Channel` pool column** from `receives_ad_leads`
+    (set in W1) to the new `receives_telegram_ad_leads` (E1). This is the seam: W1
+    left Telegram on the old column precisely so W2's migration can introduce the
+    new one without a dangling reference.
 - `libs/common/ad_sources.py` — add `WHATSAPP = "whatsapp"` to `AD_SOURCES`
   (umbrella §4) → auto-enrols WhatsApp обзвон leads in priority/recycle/badge/
   archive-history.
@@ -33,7 +38,10 @@ chakrahq inbound webhook. No reply is sent to the woman.
     create `parked` if absent) → 200/500.
   - `models/webhook.py` — lenient Pydantic chakrahq payload (`extra="allow"`).
   - `repositories/redis_idempotency.py` — webhook `messageId` set (TTL ~48h).
-  - `providers/` — own Dishka provider.
+  - `providers/` — own Dishka provider for `ad_whatsapp`'s OWN deps only
+    (webhook service, idempotency repo). **Does NOT provide `IntakeService`/
+    `AdIntakeRepo`** — those come from the shared `libs/providers/ad_intake.py`
+    (W1, E2). Just inject them.
   - WhatsApp `Channel` = `(whatsapp, receives_whatsapp_ad_leads, WHATSAPP_EMOJI_ID)`.
   - register router + (no poller yet) in `main.py`; `module` tag `ad_whatsapp` in
     `libs/logging_config.py`.
@@ -81,6 +89,17 @@ pile-up). Silent ingestion (umbrella §2.7).
   (`/mock-sync` + WhatsApp emoji assertion).
 - Route integration; E2E happy (ad webhook → обзвон, WA badge) + no-op (chat
   webhook on existing) + failure (500 on DB down). `ad_telegram` stays green.
+
+## 6a. Edge cases (umbrella §15)
+
+Must cover: **E1** (flip Telegram column in the migration), **E2** (don't
+re-provide IntakeService), **E3** (`source_type=="post"` → not ad by default;
+confirm with owner), **E4** (archived-in-`contacts` → §2.6 archived branch;
+trashed → treated as new — don't confuse the stores), **E5** (malformed payload
+→ 200 + log, never 500; missing `messageId` → skip idempotency), **E6** (store
+`normalize_phone(wa_id)` for parked too), **E7** (multiple rows per phone → newest
+wins), **E8** (webhook↔future-poller create race → advisory lock on normalized
+phone around find-or-create; preferred even though the poller is W3).
 
 ## 7. Spec sync (final task)
 

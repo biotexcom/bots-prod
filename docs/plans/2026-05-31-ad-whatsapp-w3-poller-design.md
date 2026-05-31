@@ -22,9 +22,10 @@ deduped so it never doubles a webhook-created contact.
 - `services/reconciliation.py` — the poller (umbrella §6b):
   1. read checkpoint (first run = now − bootstrap window);
   2. page chats until `updatedAt < checkpoint`;
-  3. for each INBOUND chat: phone (`primaryContactHandle`) + name
-     (`primaryContact`) → route via libs core; **dedup by phone-existence** (only
-     creates phones not already in DB); **default `has_ad=False`**;
+  3. for each chat updated since the checkpoint: phone (`primaryContactHandle`) +
+     name (`primaryContact`) → route via libs core; **dedup by phone-existence**
+     (only creates phones not already in DB); **default `has_ad=False`**.
+     Direction does not gate (E11).
   4. advance checkpoint.
 - Supervised lifespan background task (strong-ref set + `add_done_callback`),
   startup run + interval **~couple times/day (every 6–8h, configurable)**; clean
@@ -67,6 +68,16 @@ the API lacks `referral` (see §3).
   UZ→обзвон vs foreign→parked, `has_ad=False` ⇒ existing→no-op (and, if the
   token test enables it, the `has_ad=True` raise path).
 - Background task lifecycle (starts on lifespan, cancels on shutdown).
+
+## 6a. Edge cases (umbrella §15)
+
+Must cover: **E8** (webhook↔poller create race → advisory lock on normalized
+phone around find-or-create, OR accept rare dup), **E9** (first-run bootstrap
+window `now − 48h` + page cap so it can't walk all history), **E10** (checkpoint
+stores chakra's `updatedAt` verbatim, compared in chakra's terms — never mix with
+`now_tashkent`/`business_today`; confirm the field's unit), **E11** (chat with
+OUTBOUND latest message still processed — dedup by phone-existence, direction does
+not gate). Confirm `updatedAt` unit on the §12.4 token test.
 
 ## 7. Spec sync (final task)
 
