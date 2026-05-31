@@ -284,6 +284,11 @@ def register_all(
             await callback.bot.edit_message_reply_markup(
                 chat_id=tid, message_id=callback.message.message_id, reply_markup=None
             )
+        # Re-persist THIS greeting message id: a prior cancel calls clear_flow,
+        # which wipes the stored greeting id. Without re-saving here, a second
+        # cancel would have no greeting to restore the «Оставить заявку» button
+        # onto, leaving the user with no way back except a manual /start.
+        await session_dep.save_greeting(tid, callback.message.message_id)
         sent = await callback.bot.send_message(
             tid, T.ask_name(), reply_markup=_cancel_kb()
         )

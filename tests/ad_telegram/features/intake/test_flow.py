@@ -188,6 +188,48 @@ async def test_cancel_restores_greeting_button(harness: MockTelegramBot) -> None
     )
 
 
+def _has_start_button(harness: MockTelegramBot) -> bool:
+    return any(
+        m.get_button_callback_data("📝 Оставить заявку")
+        for m in harness.get_bot_messages()
+        if m.has_inline_keyboard()
+    )
+
+
+async def test_cancel_twice_still_restores_greeting_button(
+    harness: MockTelegramBot,
+) -> None:
+    # Regression: a prior cancel calls clear_flow (wipes the stored greeting id);
+    # on_begin must re-persist it so a SECOND cancel can still restore the
+    # «Оставить заявку» button instead of dead-ending the user.
+    await harness.send_message("/start")
+    for _ in range(2):
+        await harness.click_button_by_text("📝 Оставить заявку")
+        await harness.send_message("Гулнора")
+        await harness.send_message("27")  # now on the phone step
+        await harness.click_button_by_text("✖️ Отмена")
+    assert _has_start_button(harness)
+
+
+@pytest.mark.parametrize(
+    ("steps", "label"),
+    [
+        ([], "name"),  # cancel on the name step
+        (["Гулнора"], "age"),  # cancel on the age step
+        (["Гулнора", "27"], "phone"),  # cancel on the phone step
+    ],
+)
+async def test_cancel_on_any_step_restores_greeting_button(
+    harness: MockTelegramBot, steps: list[str], label: str
+) -> None:
+    await harness.send_message("/start")
+    await harness.click_button_by_text("📝 Оставить заявку")
+    for text in steps:
+        await harness.send_message(text)
+    await harness.click_button_by_text("✖️ Отмена")
+    assert _has_start_button(harness), f"button missing after cancel on {label}"
+
+
 async def test_edit_name_returns_to_summary(harness: MockTelegramBot) -> None:
     await _advance_to_summary(harness)
     await harness.click_button_by_text("✏️ Исправить")
