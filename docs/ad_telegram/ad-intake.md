@@ -369,8 +369,9 @@ numbers)
 ▎ 21.05.2026 — камни в почках   ⌄
 ```
 
-- The header shows the total number of archived records: "(N раз)" appears only
-  when there is more than one.
+- The header shows the total number of archived records: the count appears only
+  when there is more than one, with correct Russian grammar — "(2 раза)", "(3
+  раза)", "(5 раз)" — and Uzbek "(N marta)".
 - Below it is **one** expandable quote line for the **most recent** archive: the
   date and the reason. Older archives are not shown.
 - The reason inside the quote is chosen as follows:
@@ -393,7 +394,7 @@ numbers)
 |---|---|---|
 | Button mark | (icon only) | (icon only) |
 | Archive header (once) | 🗑 Ранее была в архиве | 🗑 Avval arxivda bo‘lgan |
-| Archive header (N times) | 🗑 Ранее была в архиве (N раз) | 🗑 Avval arxivda bo‘lgan (N marta) |
+| Archive header (N times) | 🗑 Ранее была в архиве (N раз/раза) | 🗑 Avval arxivda bo‘lgan (N marta) |
 | Reason — by criteria | не подходит по критериям | mezonlarga mos kelmaydi |
 | Reason — doctor's refusal | отказ врача | shifokor rad etdi |
 | Reason — manager's decision | решение менеджера | menejer qarori |

@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from datetime import datetime
 
-from libs.i18n import _t
+from libs.i18n import _plural_ru, _t
 
 
 class ArchiveHistoryTemplates:
@@ -21,8 +21,9 @@ class ArchiveHistoryTemplates:
         """
         date_str = archived_at.strftime("%d.%m.%Y")
         if count > 1:
+            times_ru = _plural_ru(count, "раз", "раза", "раз")
             header = _t(
-                ru=f"🗑 Ранее была в архиве ({count} раз)",
+                ru=f"🗑 Ранее была в архиве ({count} {times_ru})",
                 uz=f"🗑 Avval arxivda bo‘lgan ({count} marta)",
             )
         else:
@@ -37,8 +38,12 @@ class ArchiveHistoryTemplates:
     def reason_code_label(reason_code: str) -> str:
         """Short bilingual label for a Потенциальные `reason_code`.
 
-        Used only when the event carries no free text (e.g. auto_criteria).
-        Append-only: never drop a key (database.md backward-read rule).
+        Defensive fallback: reached ONLY if an archive event somehow carries no
+        free text. In normal operation every pipeline archive writes full_ru/uz
+        (criteria → «Возраст»/«Кесарево»/«Без детей», negative_event → the event
+        text, manager_custom → the manager's note), so this path rarely fires;
+        unknown/text-less codes degrade to «архив». Append-only: never drop a key
+        (database.md backward-read rule).
         """
         fn = _REASON_CODE_LABELS.get(reason_code)
         return fn() if fn else _t(ru="архив", uz="arxiv")
