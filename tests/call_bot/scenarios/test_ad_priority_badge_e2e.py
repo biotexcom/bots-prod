@@ -62,7 +62,7 @@ async def test_fresh_ad_lead_on_top_then_number(  # type: ignore[no-untyped-def]
     ad_btn = _find_button(e2e_bot, ad_id)
     assert ad_btn is not None, "ad lead button not rendered"
     assert ad_btn.get("icon_custom_emoji_id") == TELEGRAM_EMOJI_ID
-    assert ad_btn.get("text") == "📱"
+    assert ad_btn.get("text") == " "
 
     # Simulate the first real call: mark_called sets ad_first_called_at. The
     # COALESCE behaviour itself is unit-tested; here we drive the RENDER
