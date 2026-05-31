@@ -76,9 +76,9 @@ Davom etish uchun quyidagi tugmani bosing 👇
 [ 📝 Ariza qoldirish ]
 ```
 
-The phrases "Кого мы приглашаем" / "Biz kimni taklif qilamiz", "Чтобы начать
-заново — нажмите" / "Qaytadan boshlash uchun", and the welcome's first line are
-shown in **bold** in the chat.
+Two phrases are shown in **bold** in the chat: "Кого мы приглашаем" / "Biz kimni
+taklif qilamiz" and "Чтобы начать заново — нажмите" / "Qaytadan boshlash uchun".
+The rest of the welcome, including the first line, is normal text.
 
 ---
 
@@ -115,7 +115,9 @@ each step). Under every question there is one button:
 | **Как вас зовут? 😊 Напишите, пожалуйста, ваше имя.** | **Ismingiz nima? 😊 Iltimos, ismingizni yozing.** |
 
 The whole line is shown in bold. The name must be letters only (Russian or
-Latin, spaces, "-" and "'" allowed), 2–60 characters. If it is wrong:
+Latin, spaces, "-" and "'" allowed), 2–60 characters. Each word is shown with a
+capital first letter (e.g. "гулнора" is saved and shown as "Гулнора"). If it is
+wrong:
 
 | RU | UZ |
 |---|---|
@@ -178,7 +180,7 @@ buttons:
 
 👤 Имя: Гулнора
 🎂 Возраст: 27
-📞 Телефон: 998901234567
+📞 Телефон: +998901234567
 
 [ ✅ Отправить ]
 [ ✏️ Исправить ]
@@ -210,7 +212,7 @@ Tapping «✏️ Исправить» / «✏️ To'g'rilash» opens the correct
 
 👤 Имя: Гулнора
 🎂 Возраст: 27
-📞 Телефон: 998901234567
+📞 Телефон: +998901234567
 
 [ ✏️ Имя ]   [ ✏️ Возраст ]
 [ ✏️ Номер ]
@@ -307,8 +309,13 @@ BOTH her message and the hint after 3 seconds, keeping the chat clean:
 |---|---|
 | Анкета уже отправлена ⏳ Дождитесь ответа менеджера.<br>Повторно отправить можно через 24 часа — нажмите /start | Ariza allaqachon yuborilgan ⏳ Menejer javobini kuting.<br>Qayta yuborish 24 soatdan keyin — /start bosing |
 
-She can start over at any time by sending «/start» (section 2), but a NEW
-application can only be sent again 24 hours after her last one.
+She can start over at any time by sending «/start» (section 2). The 24-hour
+limit only applies after an application was actually **accepted** (8.1–8.4):
+then «📝 Оставить заявку» shows the "you already applied" notice (section 3) for
+24 hours. A woman who was **declined by age** is NOT held for 24 hours — she may
+start a fresh form again immediately via «/start» (for example if she mistyped
+her age), even though, until she does, the hint above still appears if she keeps
+writing.
 
 If she leaves the chat in the middle of the form and comes back much later (after
 a long time), the bot simply shows the welcome screen again so she can start
