@@ -148,6 +148,43 @@ def _fake_record(name: str) -> _FakeRecord:
 
 ## Part 3: Deploy checklist (manual steps after commit)
 
+### Pre-deploy blockers (MUST resolve first)
+1. **Finish S64** — implement Part 2 (`module` log tag) + run post-work. Phase is not done yet; do not deploy mid-phase.
+2. **MANUAL: upgrade server host** — from t3.micro (1 GB / ~8 GB disk) to **t3.medium (2 vCPU, 4 GB RAM) + 30 GB gp3 SSD**. This is the "won't fall over" target — peak RAM (OS ~350M + postgres ~350M + redis ~300M + caddy/watchdog ~80M + api ~400M + 1–2 Claude CLI Node subprocesses 300–1000M ≈ 1.8–2.5 GB) fits with ~1.5 GB headroom. Cheaper fallback: t3.small (2 GB) + 2 GB swap — works but borderline, risks OOM at 2 concurrent Claude processes.
+   - **Disk 30 GB rationale:** OS+Docker ~3–4 GB; image (Python + Node 22 + Claude CLI + locales + deps) ~2 GB, ×2 during deploy ~4 GB; pgdata (append-only `candidate_events`) grows; daily `pg_dump` backups accumulate; journald logs large (100% behavioural capture). 8 GB is too tight; min acceptable ~20 GB.
+   - **`api` memory limit:** with 4 GB host, leave compose limits as-is (peak fits). If you ever drop/raise `api.deploy.resources.limits.memory`, KEEP postgres/redis limits so host-level OOM kills `api` (auto-restarts), never the DB. Never remove ALL limits on a small box.
+3. **Add GitHub Secret `ERROR_TOPIC_GROUP_ID`** — `deploy.yml:119` + watchdog read it, but it is MISSING from GitHub Secrets (only `ERROR_TOPIC_ID` exists). Empty value breaks error alerts (and may crash boot — typed `int`). Value = same group id currently in `OWNER_GROUP_ID`.
+4. **MANUAL: log in to Claude after deploy (REMINDER)** — Step 3 below. Without it normalization + qa-assistant are dead. Verify subcommand: design's `claude auth login` may now be `claude login` / `claude setup-token`. Run via `docker compose exec -it api ...` (needs TTY for interactive OAuth). Confirm token landed in volume `claude-auth`.
+
+### Server sizing — what to buy (full breakdown)
+
+**RAM — peak estimate (all at once, heavy moment):**
+| Component | Peak |
+|---|---|
+| OS + Docker daemon | ~350 MB |
+| Postgres 17 | ~350 MB |
+| Redis (maxmemory 256) | ~300 MB |
+| Caddy + watchdog | ~80 MB |
+| api (Python FastAPI+aiogram) | ~400 MB |
+| Claude CLI: 1–2 Node processes | 300–1000 MB |
+| **Peak total** | **~1.8–2.5 GB** |
+
+- **t3.small (2 GB)** — tight. Single user / light load survives, but 2 concurrent Claude processes hit the edge → possible OOM. Only with swap.
+- **t3.medium (2 vCPU, 4 GB)** — ✅ "won't fall over". ~1.5 GB headroom above peak, no limit-tuning needed.
+
+**Recommendation: t3.medium (4 GB).** Budget fallback: t3.small + 2 GB swap — borderline, not "relaxed".
+
+**Disk (EBS / SSD):** current default ~8 GB is too small. Consumers:
+- OS + Docker: ~3–4 GB
+- image (Python + Node 22 + Claude CLI + locales + deps) ~2 GB, ×2 during deploy → ~4 GB
+- pgdata (contacts + append-only `candidate_events`) — grows over time
+- daily `pg_dump` backups in `~/backups` (cron) — accumulate
+- journald logs — large (100% behavioural capture)
+
+**Recommendation: 30 GB gp3** (min acceptable ~20 GB). gp3 is cheaper AND faster than gp2.
+
+**Verdict — buy: t3.medium (4 GB RAM) + 30 GB gp3 SSD.** At these resources the compose memory limits can stay untouched — peak fits with headroom.
+
 ### Step 0. DB Backup
 ```bash
 ssh bots-prod
