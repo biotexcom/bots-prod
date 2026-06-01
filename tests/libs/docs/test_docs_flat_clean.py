@@ -99,6 +99,50 @@ def test_known_dirty_baseline_only_shrinks() -> None:
         assert _hits(matches[0]), f"{key} is now clean — remove it from _KNOWN_DIRTY"
 
 
+# One probe per _FORBIDDEN clause, each crafted to hit ONLY its own clause
+# (verified isolated). The real specs are clean, so the no-technical-content test
+# never exercises a single clause; the _KNOWN_DIRTY anchor only proves SOME clause
+# still fires. These probes are the per-clause positive lock: silently dropping
+# any one clause from _FORBIDDEN turns this test RED.
+_CLAUSE_PROBES = {
+    "fenced code block": "```python\n",
+    "snake_case": "foo_bar",
+    "function call": "render(",
+    "CamelCase": "CamelCase",
+    "dotted ident": "obj.attr",
+    "file path": "x/Y.Z",
+    "SCREAMING_SNAKE": "WAITING_COKE",
+    "tech keyword": "Redis",
+    "Файлы heading": "## Файлы",
+}
+
+# Legitimate manager-spec idioms that MUST stay allowed. Locks against the inverse
+# regression: a clause turning greedy, or _ALLOW silently becoming a no-op (which
+# would let WhatsApp/WebApp trip the CamelCase clause).
+_ALLOWED_IDIOMS = (
+    "```",  # bare mock-up fence (no language)
+    "[🔄 Передать]",  # inline button label
+    "СТРОГО",  # single-word ALL-CAPS RU header
+    "HTML",  # single-word ALL-CAPS
+    "WhatsApp wa.me t.me WebApp",  # stripped product tokens
+)
+
+
+def test_forbidden_regex_catches_each_technical_category() -> None:
+    for label, probe in _CLAUSE_PROBES.items():
+        assert _FORBIDDEN.findall(probe), (
+            f"{label}: {probe!r} no longer flagged — a _FORBIDDEN clause was lost"
+        )
+
+
+def test_forbidden_regex_allows_manager_idioms() -> None:
+    for idiom in _ALLOWED_IDIOMS:
+        cleaned = _ALLOW.sub(" ", idiom)
+        assert not _FORBIDDEN.findall(cleaned), (
+            f"manager idiom wrongly flagged: {idiom!r}"
+        )
+
+
 def test_call_flat_specs_have_skill_frontmatter() -> None:
     call_dir = _DOCS / "call"
     if not call_dir.is_dir():
@@ -115,3 +159,8 @@ def test_call_flat_specs_have_skill_frontmatter() -> None:
         )
         desc = re.search(r"^description:\s*(.+\S)\s*$", fm, re.MULTILINE)
         assert desc, f"{f.name}: frontmatter missing a non-empty 'description'"
+        # setup_qa_assistant.sh builds the specs-index title from the first
+        # '# ' heading under `set -euo pipefail`; a spec with no H1 makes that
+        # grep fail and aborts the whole deploy build. Lock the invariant here
+        # so the gap surfaces at PR time, not as a cryptic deploy failure.
+        assert re.search(r"(?m)^# \S", text), f"{f.name}: missing a '# ' H1 heading"

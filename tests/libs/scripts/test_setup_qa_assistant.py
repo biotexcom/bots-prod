@@ -8,6 +8,7 @@ a subprocess, no asyncio involved.
 """
 
 import json
+import re
 import shutil
 import subprocess
 from pathlib import Path
@@ -19,14 +20,22 @@ _ROOT = Path(__file__).resolve().parents[3]  # tests/libs/scripts/ -> repo root
 _EXPECTED_DENY = {"Edit", "Write", "Bash", "NotebookEdit", "Read"}
 
 
-def _run_in_sandbox(tmp_path: Path) -> Path:
+def _copy_sandbox(tmp_path: Path) -> None:
     shutil.copytree(_ROOT / "scripts", tmp_path / "scripts")
     shutil.copytree(_ROOT / "docs", tmp_path / "docs")
-    result = subprocess.run(
+
+
+def _run_script(tmp_path: Path) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
         ["bash", str(tmp_path / "scripts" / "setup_qa_assistant.sh")],
         capture_output=True,
         text=True,
     )
+
+
+def _run_in_sandbox(tmp_path: Path) -> Path:
+    _copy_sandbox(tmp_path)
+    result = _run_script(tmp_path)
     assert result.returncode == 0, (
         f"script failed:\nSTDOUT:\n{result.stdout}\nSTDERR:\n{result.stderr}"
     )
@@ -113,7 +122,12 @@ def test_specs_index_lists_every_call_skill(tmp_path: Path) -> None:
     body = index.read_text(encoding="utf-8")
     assert body.startswith("---\nname: specs-index\n"), "specs-index needs frontmatter"
     for stem in _flat_call_specs(tmp_path):
-        assert f"call-{stem}" in body, f"specs-index does not list call-{stem}"
+        # Require a full entry line WITH a non-empty title — a substring check
+        # would pass on a titleless "- **call-x** — " (broken H1 extraction),
+        # which is a real navigation regression for the read-only assistant.
+        assert re.search(rf"(?m)^- \*\*call-{re.escape(stem)}\*\* — \S", body), (
+            f"specs-index has no titled entry for call-{stem}"
+        )
 
 
 def test_no_system_file_leaks_into_rules(tmp_path: Path) -> None:
@@ -127,6 +141,31 @@ def test_no_system_file_leaks_into_rules(tmp_path: Path) -> None:
     for forbidden in ("db-schema.md", "logging-events.md", "qa-claude.md"):
         assert forbidden not in rules
     assert not any(n.startswith("potential-normalizer-") for n in rules)
+
+
+def test_no_rule_content_matches_a_system_file(tmp_path: Path) -> None:
+    # The name-based leak guards above are blind to colliding basenames: a flat
+    # potential/transfer.md and a potential/system/transfer.md share a name, so
+    # `system_only = system - flat` exempts it and a recursive rules glob could
+    # ship system content under a flat name undetected. Lock by CONTENT instead —
+    # no copied rule may be byte-identical to any docs/**/system/** file.
+    qa = _run_in_sandbox(tmp_path)
+    system_files = (tmp_path / "docs").glob("**/system/**/*.md")
+    system_bytes = {p.read_bytes() for p in system_files}
+    for rule in (qa / ".claude" / "rules").glob("*.md"):
+        assert rule.read_bytes() not in system_bytes, (
+            f"a system/ file leaked into assistant rules as {rule.name}"
+        )
+
+
+def test_script_fails_when_no_call_specs(tmp_path: Path) -> None:
+    # Locks the fail-loud guard: a checkout that lost docs/call/*.md must abort
+    # (exit != 0), not silently ship an assistant with an empty specs-index.
+    _copy_sandbox(tmp_path)
+    shutil.rmtree(tmp_path / "docs" / "call")
+    result = _run_script(tmp_path)
+    assert result.returncode != 0, "script must fail when no call specs exist"
+    assert "no manager specs" in result.stderr.lower(), result.stderr
 
 
 def test_settings_deny_list_locks_assistant_read_only(tmp_path: Path) -> None:
@@ -159,17 +198,13 @@ def test_rerun_is_idempotent(tmp_path: Path) -> None:
     first_index = (qa / ".claude" / "skills" / "specs-index" / "SKILL.md").read_text(
         encoding="utf-8"
     )
-    rerun = subprocess.run(
-        ["bash", str(tmp_path / "scripts" / "setup_qa_assistant.sh")],
-        capture_output=True,
-        text=True,
-    )
+    rerun = _run_script(tmp_path)
     assert rerun.returncode == 0, (
         f"re-run failed:\nSTDOUT:\n{rerun.stdout}\nSTDERR:\n{rerun.stderr}"
     )
     assert (qa / "CLAUDE.md").read_text(encoding="utf-8") == first_claude
     assert {p.name for p in (qa / ".claude" / "rules").glob("*.md")} == first_rules
     assert _skill_dirs(qa) == first_skills
-    assert (
-        qa / ".claude" / "skills" / "specs-index" / "SKILL.md"
-    ).read_text(encoding="utf-8") == first_index
+    assert (qa / ".claude" / "skills" / "specs-index" / "SKILL.md").read_text(
+        encoding="utf-8"
+    ) == first_index

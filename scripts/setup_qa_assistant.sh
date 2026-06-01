@@ -52,6 +52,7 @@ mkdir -p "$INDEX_DIR"
     echo
 } > "$INDEX_DIR/SKILL.md"
 
+skill_count=0
 for proj in "${SKILL_PROJECTS[@]}"; do
     for f in "$PROJECT_ROOT"/docs/"$proj"/*.md; do
         [ -f "$f" ] || continue
@@ -62,8 +63,17 @@ for proj in "${SKILL_PROJECTS[@]}"; do
         cp "$f" "$skill_dir/SKILL.md"
         title="$(grep -m1 '^# ' "$f" | sed 's/^# //')"
         echo "- **$skill** — $title" >> "$INDEX_DIR/SKILL.md"
+        skill_count=$((skill_count + 1))
     done
 done
+
+# Fail loud, not silent: a deploy checkout that lost docs/<proj>/*.md would
+# otherwise exit 0 and ship an assistant with an empty specs-index (a mute Q&A
+# surface) while CI stays green. Zero skills is always a build error.
+if [ "$skill_count" -eq 0 ]; then
+    echo "ERROR: no manager specs found for SKILL_PROJECTS=(${SKILL_PROJECTS[*]}) — refusing to ship an empty assistant." >&2
+    exit 1
+fi
 
 # CLAUDE.md is the assistant's system prompt — the qa feature's brain, not a
 # manager spec. It lives under docs/qa/system/, which the NON-RECURSIVE rules
