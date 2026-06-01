@@ -102,6 +102,7 @@ Track lines: 🔖 Другое FIRST, then A → B → D (not sorted by date). E
 Counter format: `{days taken}/{total course}`. Total course = 21 × number of courses (1 course = 21, with extension = 42).
 **No text labels** — icon communicates the track type.
 **Expandable text (▶):** if trainee entered text for this action (reason, note, extension note), it appears as an expandable block below the line.
+**Formatting inside the ▶ block:** bold, *italic*, and `button-name`/code styling now render as real styled text inside the expandable block — managers no longer see raw `*` or `` ` `` characters.
 **Track A — 🌙 and 💊 shown independently:** period and coke are separate lines on the card. All combinations possible (both active, one active one closed, both closed, etc.).
 **Track B — multi-step:** shows 🧪 + 🤒/🥼 when multiple stages active.
 **Flow screen track context :** `track_context="period"` shows only 🌙 lines; `track_context="coke"` shows only 💊 lines (all CokeKind states, not just ACTIVE).

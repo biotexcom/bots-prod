@@ -58,6 +58,8 @@ Rules:
 - Language: matches the manager's input language
 - The question `Подтверждаешь?` / `Tasdiqlaysizmi?` is only a prompt on screen. It is NOT part of the saved text and never appears in the card history or in the Uzbek copy — only the clean note is stored.
 - The answer is always shown, even when the note contains special characters such as `<`, `>`, `&` — the manager never sees an empty screen.
+- **Formatting shows.** When the bot marks something important, it appears as **bold** or *italic* text — the manager no longer sees raw `*` or `` ` `` symbols.
+- **Long notes are never cut.** A very long normalized note is delivered in full as several consecutive messages, each complete — the manager always sees the whole text, never a "…(trimmed)" ending.
 
 ### 2.4. Manager confirms, corrects, or cancels
 
