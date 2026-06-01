@@ -115,8 +115,8 @@ def test_primary_sorted_first_continuation_has_no_phone_emoji() -> None:
     ]
     out = format_phone_block(phones)
     lines = out.split("\n")
-    assert lines[0] == "📞998900000002⭐"
-    assert lines[1] == "   998900000001"
+    assert lines[0] == "📞+998900000002⭐"
+    assert lines[1] == "   +998900000001"
     assert "📞" not in lines[1]
 
 
@@ -124,8 +124,8 @@ def test_no_primary_first_phone_is_anchor() -> None:
     phones = [_phone(pid=1, phone="998900000001"), _phone(pid=2, phone="998900000002")]
     out = format_phone_block(phones)
     lines = out.split("\n")
-    assert lines[0] == "📞998900000001"
-    assert lines[1] == "   998900000002"
+    assert lines[0] == "📞+998900000001"
+    assert lines[1] == "   +998900000002"
     assert "⭐" not in out
 
 
@@ -145,9 +145,9 @@ def test_continuation_phone_keeps_markers_and_username_line() -> None:
     ]
     out = format_phone_block(phones)
     lines = out.split("\n")
-    assert lines[0] == "📞998900000001⭐"
+    assert lines[0] == "📞+998900000001⭐"
     assert lines[1] == (
-        "   998900000002"
+        "   +998900000002"
         '<a href="https://wa.me/998900000002">💬</a>'
         '<a href="https://t.me/bob">📱</a>'
     )
@@ -164,7 +164,7 @@ def test_both_messengers_no_username_single_line_no_at_line() -> None:
     lines = out.split("\n")
     assert len(lines) == 1
     assert lines[0] == (
-        "📞998901234567"
+        "📞+998901234567"
         '<a href="https://wa.me/998901234567">💬</a>'
         '<a href="https://t.me/+998901234567">📱</a>'
     )
@@ -199,8 +199,24 @@ def test_html_escapes_username_and_phone() -> None:
     assert "&lt;i&gt;x&lt;/i&gt;" in out
 
 
-def test_format_agnostic_displays_phone_as_is() -> None:
-    # Stored WITHOUT leading '+' → displayed without '+', link still digits-only.
+def test_bare_phone_gets_plus_for_display() -> None:
+    # Stored WITHOUT leading '+' → displayed WITH '+' (so Telegram auto-links it);
+    # link href stays digits-only. This is the obzvon-vs-potential parity fix.
     out = format_phone_block([_phone(phone="998901234567", has_whatsapp=True)])
-    assert "📞998901234567" in out
+    assert "📞+998901234567" in out
     assert "wa.me/998901234567" in out
+    assert "wa.me/+" not in out
+
+
+def test_stored_plus_not_doubled() -> None:
+    # Already-'+998…' rows pass through unchanged — no '++'.
+    out = format_phone_block([_phone(phone="+998901234567", is_primary=True)])
+    assert out == "📞+998901234567⭐"
+    assert "++" not in out
+
+
+def test_non_uz_plus_phone_preserved() -> None:
+    # A rare non-UZ '+7…' row keeps its digits — '+' is prepended only when
+    # absent, never by stripping-and-rebuilding, so foreign numbers survive.
+    out = format_phone_block([_phone(phone="+79001234567")])
+    assert "📞+79001234567" in out

@@ -1,9 +1,14 @@
 """Shared phone-block formatter for contact cards (Обзвон + Потенциальные).
 
 One multi-line block. Format-agnostic on the stored phone string (some rows
-hold "+998…", some "998…"; CSV imports may lack the "+"). Display text is the
-phone AS-IS (HTML-escaped); link hrefs are built from digits-only (except the
-username-based t.me link, which uses the username).
+hold "+998…", some "998…"; CSV imports may lack the "+"). Display text always
+carries a leading "+" (E.164): the stored string is shown HTML-escaped with a
+"+" prepended only when absent, so Telegram auto-links the number (Copy phone /
+Add contact) identically on both cards regardless of how the row was stored.
+Storage stays digit-only by contract (see libs/common/phone.normalize_phone) —
+this is a DISPLAY-only normalization and never touches the digit-only lookup /
+dedup paths. Link hrefs are built from digits-only (except the username-based
+t.me link, which uses the username).
 
 Per-line shape:
     📞{phone}{markers}        ← anchor line (primary first, else the first phone)
@@ -36,6 +41,16 @@ def _digits(phone: str) -> str:
     return _NON_DIGIT.sub("", phone)
 
 
+def _display(phone: str) -> str:
+    """The phone as shown: guarantee a leading '+' (E.164) for Telegram linking.
+
+    Prepends '+' only when absent — never strips digits — so already-'+998…'
+    rows and rare non-UZ '+7…' rows pass through unchanged while bare '998…'
+    rows gain the '+' that makes Telegram render the Copy-phone menu.
+    """
+    return phone if phone.startswith("+") else f"+{phone}"
+
+
 def _username(phone: ContactPhone) -> str:
     """The phone's Telegram username, leading '@' stripped, or "" when absent."""
     if not phone.has_telegram:
@@ -64,7 +79,7 @@ def _markers(phone: ContactPhone) -> str:
 
 def _phone_lines(phone: ContactPhone, *, anchor: bool) -> list[str]:
     prefix = "📞" if anchor else "   "
-    lines = [f"{prefix}{_html.escape(phone.phone)}{_markers(phone)}"]
+    lines = [f"{prefix}{_html.escape(_display(phone.phone))}{_markers(phone)}"]
     username = _username(phone)
     if username:
         safe = _html.escape(username)
