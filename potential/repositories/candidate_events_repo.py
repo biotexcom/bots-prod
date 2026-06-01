@@ -103,11 +103,16 @@ class CandidateEventsRepository:
     ) -> int:
         """Write `added_to_pipeline` inside the caller's transaction.
 
-        Owns the potential-domain specifics so call_bot stays decoupled:
-        the EventType value, the payload shape, and the optional link to the
-        single `contact_returned_to_queue` event (multi-cycle re-entry). The
-        lookup runs on the SAME `conn` (one indexed query, no extra pool
-        acquire). No dedup: `added_to_pipeline` has no UNIQUE index by design.
+        Owns the potential-domain specifics so call_bot stays decoupled: the
+        EventType value, the payload shape, and the optional link to a prior
+        `contact_returned_to_queue` event. A partial UNIQUE index
+        (`idx_unique_contact_returned_to_queue`) guarantees at most ONE such
+        event per contact, so the lookup resolves the single prior return if
+        the woman was sent back to обзвон before; the `ORDER BY ... LIMIT 1` is
+        belt-and-suspenders, not disambiguation. The lookup runs on the SAME
+        `conn` (one indexed query, no extra pool acquire). `added_to_pipeline`
+        itself has NO unique index: a contact may re-enter the pipeline across
+        cycles, so repeated inserts are allowed by design (no dedup).
         """
         prev_id = await conn.fetchval(
             """

@@ -18,12 +18,13 @@ _TG = 70_007  # matches e2e_bot user_id + seeded_trainee
 
 
 async def _seed_contact(pool: asyncpg.Pool, *, status: str = "called") -> int:
-    return await pool.fetchval(
+    contact_id: int = await pool.fetchval(
         """INSERT INTO call_bot.contacts (name, status, assigned_to, noanswer_streak)
            VALUES ('Кандидатка', $1, $2, 0) RETURNING id""",
         status,
         _TG,
     )
+    return contact_id
 
 
 async def _in_potential_list(

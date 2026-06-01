@@ -9,6 +9,7 @@ import phonenumbers
 import structlog
 
 from call_bot.errors import AccessDeniedError, PhoneValidationError
+from call_bot.models.enums import Disposition
 from call_bot.models.form_data import FormData, PhoneData
 from call_bot.repositories.protocols import (
     ContactByIdReader,
@@ -150,17 +151,7 @@ class ContactFormService:
         logger.info("form_fields_updated", contact_id=contact_id)
 
         # Replace phones atomically
-        phone_dicts: list[dict[str, object]] = [
-            {
-                "phone": p.phone,
-                "country_code": p.country_code,
-                "is_primary": p.is_primary,
-                "has_telegram": p.has_telegram,
-                "telegram_username": p.telegram_username,
-                "has_whatsapp": p.has_whatsapp,
-            }
-            for p in phones
-        ]
+        phone_dicts = [_phone_to_dict(p) for p in phones]
         await self._phone_writer.replace_phones(contact_id, phone_dicts)
         logger.info("form_phones_replaced", contact_id=contact_id, count=len(phones))
 
@@ -185,17 +176,7 @@ class ContactFormService:
             raise RuntimeError(msg)
         _validate_phones(phones)  # fail fast, before the transaction
 
-        phone_dicts: list[dict[str, object]] = [
-            {
-                "phone": p.phone,
-                "country_code": p.country_code,
-                "is_primary": p.is_primary,
-                "has_telegram": p.has_telegram,
-                "telegram_username": p.telegram_username,
-                "has_whatsapp": p.has_whatsapp,
-            }
-            for p in phones
-        ]
+        phone_dicts = [_phone_to_dict(p) for p in phones]
 
         async with self._pool.acquire() as conn, conn.transaction():
             contact_id = await self._contact_creator.create_contact_on_conn(
@@ -216,8 +197,9 @@ class ContactFormService:
             await self._pipeline_entry.record_on_conn(
                 conn,
                 contact_id=contact_id,
-                disposition="manually_added",
+                disposition=Disposition.MANUALLY_ADDED.value,
                 telegram_id=telegram_id,
+                source="webapp",
             )
 
         logger.info(
@@ -254,3 +236,19 @@ def _phone_to_data(phone: ContactPhone) -> PhoneData:
         telegram_username=phone.telegram_username,
         has_whatsapp=phone.has_whatsapp,
     )
+
+
+def _phone_to_dict(phone: PhoneUpdate) -> dict[str, object]:
+    """Flatten a validated PhoneUpdate to the RPC's jsonb row shape.
+
+    Single source for the phone-row keys, shared by update_form and
+    create_contact so the key list lives in one place.
+    """
+    return {
+        "phone": phone.phone,
+        "country_code": phone.country_code,
+        "is_primary": phone.is_primary,
+        "has_telegram": phone.has_telegram,
+        "telegram_username": phone.telegram_username,
+        "has_whatsapp": phone.has_whatsapp,
+    }

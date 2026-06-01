@@ -40,18 +40,21 @@ class PipelineEntryService:
         contact_id: int,
         disposition: str,
         telegram_id: int,
+        source: str,
     ) -> int:
         """Write the pipeline event + marker on the caller's connection.
 
         Caller owns the transaction lifecycle. Errors propagate so the
         enclosing `conn.transaction()` rolls back BOTH writes. Returns the
-        event id.
+        event id. `source` (`disposition` | `webapp`) tags which entry point
+        triggered the write so the two paths are distinguishable in analytics.
         """
         logger.info(
             "pipeline_entry_started",
             contact_id=contact_id,
             disposition=disposition,
             telegram_id=telegram_id,
+            source=source,
         )
         event_id = await self._pipeline_writer.add_to_pipeline_on_conn(
             conn, contact_id=contact_id, disposition=disposition, created_by=telegram_id
@@ -62,5 +65,6 @@ class PipelineEntryService:
             contact_id=contact_id,
             disposition=disposition,
             event_id=event_id,
+            source=source,
         )
         return event_id

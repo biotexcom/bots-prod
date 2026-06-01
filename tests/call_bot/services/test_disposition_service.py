@@ -7,7 +7,11 @@ import asyncpg
 import pytest
 
 from call_bot.errors import PipelineEntryWriteError
-from call_bot.services.disposition_service import DispositionService
+from call_bot.services.disposition_service import (
+    _DISPOSITION_TO_STATUS,
+    _PIPELINE_DISPOSITIONS,
+    DispositionService,
+)
 
 
 @pytest.fixture
@@ -79,6 +83,7 @@ class TestPipelineDispositions:
         prec = mock_pipeline.record_on_conn.call_args
         assert prec.kwargs["disposition"] == "wants_program"
         assert prec.kwargs["contact_id"] == 1
+        assert prec.kwargs["source"] == "disposition"
 
     async def test_thinking_sets_warm(
         self,
@@ -94,9 +99,7 @@ class TestPipelineDispositions:
             seconds_talk=10,
             cause=16,
         )
-        assert (
-            mock_repo.apply_disposition_on_conn.call_args.kwargs["status"] == "warm"
-        )
+        assert mock_repo.apply_disposition_on_conn.call_args.kwargs["status"] == "warm"
         mock_pipeline.record_on_conn.assert_awaited_once()
 
     async def test_non_pipeline_disposition_uses_plain_path(
@@ -134,12 +137,23 @@ class TestPipelineDispositions:
         mock_repo.move_to_trash.assert_awaited_once()
         mock_pipeline.record_on_conn.assert_not_called()
 
+    @pytest.mark.parametrize(
+        "db_error",
+        [
+            asyncpg.PostgresError("boom"),  # query-level failure
+            asyncpg.InterfaceError("connection lost"),  # connection-level failure
+        ],
+    )
     async def test_pipeline_write_failure_raises_domain_error(
         self,
         service: DispositionService,
         mock_pipeline: AsyncMock,
+        db_error: Exception,
     ) -> None:
-        mock_pipeline.record_on_conn.side_effect = asyncpg.PostgresError("boom")
+        # Both query- AND connection-level failures inside the txn must wrap to
+        # PipelineEntryWriteError, so the handler can surface a toast (no silent
+        # failure toward the trainee).
+        mock_pipeline.record_on_conn.side_effect = db_error
         with pytest.raises(PipelineEntryWriteError):
             await service.apply_disposition(
                 contact_id=1,
@@ -149,6 +163,17 @@ class TestPipelineDispositions:
                 seconds_talk=42,
                 cause=16,
             )
+
+
+class TestPipelineDispositionMappingDriftLock:
+    def test_every_pipeline_disposition_has_a_status_mapping(self) -> None:
+        # `_apply_pipeline_disposition` indexes `_DISPOSITION_TO_STATUS[disp]`
+        # directly for every disp that passes the `_PIPELINE_DISPOSITIONS` gate.
+        # If a future phase adds a hot/warm disposition to the gate frozensets
+        # without a mapping entry, that index raises KeyError at runtime. This
+        # lock fails loudly the moment the two encodings drift apart.
+        missing = _PIPELINE_DISPOSITIONS - _DISPOSITION_TO_STATUS.keys()
+        assert not missing, f"pipeline dispositions without a status mapping: {missing}"
 
 
 class TestApplyDisposition:

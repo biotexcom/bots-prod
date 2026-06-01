@@ -125,6 +125,7 @@ class DispositionService:
                     contact_id=contact_id,
                     disposition=disposition,
                     telegram_id=telegram_id,
+                    source="disposition",
                 )
         except (asyncpg.PostgresError, asyncpg.InterfaceError) as e:
             raise PipelineEntryWriteError(

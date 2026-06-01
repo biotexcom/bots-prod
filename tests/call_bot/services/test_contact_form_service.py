@@ -342,10 +342,9 @@ class TestCreateContact:
         assert mock_creator.create_contact_on_conn.call_args.args[0] is conn
         mock_phone_writer.replace_phones_on_conn.assert_awaited_once()
         mock_pipeline.record_on_conn.assert_awaited_once()
-        assert (
-            mock_pipeline.record_on_conn.call_args.kwargs["disposition"]
-            == "manually_added"
-        )
+        prec = mock_pipeline.record_on_conn.call_args.kwargs
+        assert prec["disposition"] == "manually_added"
+        assert prec["source"] == "webapp"
 
     async def test_applies_title_case_to_name(
         self,
@@ -379,7 +378,9 @@ class TestCreateContact:
         )
         with pytest.raises(PhoneValidationError):
             await service.create_contact(
-                telegram_id=100, name="x", phones=[]  # 0 primary
+                telegram_id=100,
+                name="x",
+                phones=[],  # 0 primary
             )
         mock_creator.create_contact_on_conn.assert_not_called()
 

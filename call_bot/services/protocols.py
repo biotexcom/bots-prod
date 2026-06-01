@@ -103,6 +103,7 @@ class PipelineRecorder(Protocol):
         contact_id: int,
         disposition: str,
         telegram_id: int,
+        source: str,
     ) -> int: ...
 
 

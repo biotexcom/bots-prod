@@ -33,7 +33,11 @@ class TestRecordOnConn:
     ) -> None:
         conn = AsyncMock()
         event_id = await service.record_on_conn(
-            conn, contact_id=7, disposition="wants_program", telegram_id=100
+            conn,
+            contact_id=7,
+            disposition="wants_program",
+            telegram_id=100,
+            source="disposition",
         )
 
         assert event_id == 4242
@@ -42,14 +46,21 @@ class TestRecordOnConn:
         )
         marker.set_pipeline_added_at_on_conn.assert_awaited_once_with(conn, 7)
 
-    async def test_emits_started_and_added_events(
+    async def test_emits_started_and_added_events_with_source(
         self, service: PipelineEntryService
     ) -> None:
         conn = AsyncMock()
         with capture_logs() as logs:
             await service.record_on_conn(
-                conn, contact_id=7, disposition="thinking", telegram_id=100
+                conn,
+                contact_id=7,
+                disposition="manually_added",
+                telegram_id=100,
+                source="webapp",
             )
-        names = {e["event"] for e in logs}
-        assert "pipeline_entry_started" in names
-        assert "pipeline_entry_added" in names
+        by_name = {e["event"]: e for e in logs}
+        assert "pipeline_entry_started" in by_name
+        assert "pipeline_entry_added" in by_name
+        # `source` distinguishes the two entry points in analytics (design §7).
+        assert by_name["pipeline_entry_started"]["source"] == "webapp"
+        assert by_name["pipeline_entry_added"]["source"] == "webapp"

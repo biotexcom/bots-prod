@@ -17,17 +17,16 @@ pytestmark = [
 
 
 async def _make_contact(pool: asyncpg.Pool, *, telegram_id: int = 555) -> int:
-    return await pool.fetchval(
+    contact_id: int = await pool.fetchval(
         """INSERT INTO call_bot.contacts (name, status, assigned_to)
            VALUES ('Pipeline Test', 'called', $1) RETURNING id""",
         telegram_id,
     )
+    return contact_id
 
 
 class TestAddToPipelineOnConn:
-    async def test_is_runtime_checkable_writer(
-        self, test_pool: asyncpg.Pool
-    ) -> None:
+    async def test_is_runtime_checkable_writer(self, test_pool: asyncpg.Pool) -> None:
         repo = CandidateEventsRepository(test_pool)
         assert isinstance(repo, PipelineEntryWriter)
 

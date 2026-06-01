@@ -5,10 +5,10 @@ from __future__ import annotations
 import asyncpg
 import pytest
 
-from db.migrate import run_migrations
 from call_bot.repositories.contact_phone_repo import ContactPhoneRepository
 from call_bot.repositories.contact_repo import ContactRepository
 from call_bot.repositories.protocols import ContactPipelineMarker
+from db.migrate import run_migrations
 
 pytestmark = [
     pytest.mark.xdist_group("call_bot_db"),
@@ -19,12 +19,13 @@ pytestmark = [
 async def _make_contact(
     pool: asyncpg.Pool, *, status: str = "called", telegram_id: int = 777
 ) -> int:
-    return await pool.fetchval(
+    contact_id: int = await pool.fetchval(
         """INSERT INTO call_bot.contacts (name, status, assigned_to, noanswer_streak)
            VALUES ('Conn Test', $1, $2, 0) RETURNING id""",
         status,
         telegram_id,
     )
+    return contact_id
 
 
 class TestApplyDispositionOnConn:
@@ -47,7 +48,8 @@ class TestApplyDispositionOnConn:
 
         assert streak == 0
         row = await test_pool.fetchrow(
-            "SELECT status, disposition FROM call_bot.contacts WHERE id = $1", contact_id
+            "SELECT status, disposition FROM call_bot.contacts WHERE id = $1",
+            contact_id,
         )
         assert row["status"] == "hot"
         assert row["disposition"] == "wants_program"
