@@ -87,8 +87,9 @@ async def _send_one(
         )
     except TelegramBadRequest as e:
         if "can't parse entities" not in str(e):
-            # "too long" cannot happen (chunks are ≤4096); "chat not found"
-            # and the rest must propagate.
+            # "too long" cannot happen — each chunk's CONVERTED html is ≤4096
+            # and the raw fallback body is never longer than its html (escaping
+            # only expands); "chat not found" and the rest must propagate.
             raise
         logger.info("llm_html_parse_fallback", chat_id=chat_id, error=str(e))
         return await bot.send_message(

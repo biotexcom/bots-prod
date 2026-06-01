@@ -1,4 +1,4 @@
-"""Shared Claude streaming templates — errors, status, truncation."""
+"""Shared Claude streaming templates — errors and status."""
 
 from dataclasses import dataclass
 
