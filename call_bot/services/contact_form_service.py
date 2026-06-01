@@ -10,7 +10,6 @@ import structlog
 
 from call_bot.errors import AccessDeniedError, PhoneValidationError
 from call_bot.models.enums import Disposition
-from libs.common.phone import parse_uz_phone
 from call_bot.models.form_data import FormData, PhoneData
 from call_bot.repositories.protocols import (
     ContactByIdReader,
@@ -21,6 +20,7 @@ from call_bot.repositories.protocols import (
 from call_bot.repositories.protocols import (
     ContactCreator as RepoContactCreator,
 )
+from libs.common.phone import parse_uz_phone
 
 if TYPE_CHECKING:
     import asyncpg

@@ -38,7 +38,8 @@ class ContentRule:
 class ContentFilterMiddleware(BaseMiddleware):
     """Block message-events whose content type is not allowed for the current FSM state.
 
-    Logic:
+    Service messages and `/`-prefixed commands bypass before any state check.
+    Then:
       - state is None  -> block with `default_msg`
       - state is set, rule found -> check `event.content_type in rule.allowed`
       - state is set, no rule    -> block with `default_msg` (same as state=None)
@@ -82,13 +83,15 @@ class ContentFilterMiddleware(BaseMiddleware):
         if not isinstance(event, Message):
             return await handler(event, data)
 
+        # Telegram service messages (pinned message, chat-photo changes) are not
+        # user content — let them through untouched.
+        if event.content_type in _SERVICE_TYPES:
+            return await handler(event, data)
+
         # Commands bypass FSM-state content filtering. /start, /help etc. are
         # how users initiate or reset interaction; they're handler-routed by
         # aiogram's Command filter regardless of FSM state. Blocking them here
         # would break /start onboarding and any future /command surface.
-        if event.content_type in _SERVICE_TYPES:
-            return await handler(event, data)
-
         text = event.text or event.caption or ""
         if text.startswith("/"):
             return await handler(event, data)
@@ -113,9 +116,11 @@ class ContentFilterMiddleware(BaseMiddleware):
 
     @staticmethod
     async def _block(event: Message, msg_factory: Callable[[], str]) -> None:
-        """Resolve `msg_factory()` in-request (honors _lang_var), reply, schedule_delete."""
+        """Resolve msg_factory() in-request (per _lang_var), reply, schedule_delete."""
         user_id = event.from_user.id if event.from_user else None
-        logger.debug(
+        # INFO: a content-block is a user-visible validation rejection and must
+        # be reconstructable on prod (logging.md §4 — 100% behavioural capture).
+        logger.info(
             "content_blocked",
             user_id=user_id,
             content_type=event.content_type,

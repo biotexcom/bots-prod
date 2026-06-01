@@ -129,12 +129,64 @@ def test_no_primary_first_phone_is_anchor() -> None:
     assert "⭐" not in out
 
 
-def test_strips_leading_at_from_username() -> None:
-    out = format_phone_block(
-        [_phone(has_telegram=True, telegram_username="@masha")]
+def test_continuation_phone_keeps_markers_and_username_line() -> None:
+    # A SECONDARY (continuation) phone must still render its markers on the
+    # number line and its @username on the line below — the anchor flag only
+    # swaps the 📞 prefix, never gates markers/username.
+    phones = [
+        _phone(pid=1, phone="998900000001", is_primary=True),
+        _phone(
+            pid=2,
+            phone="998900000002",
+            has_whatsapp=True,
+            has_telegram=True,
+            telegram_username="bob",
+        ),
+    ]
+    out = format_phone_block(phones)
+    lines = out.split("\n")
+    assert lines[0] == "📞998900000001⭐"
+    assert lines[1] == (
+        "   998900000002"
+        '<a href="https://wa.me/998900000002">💬</a>'
+        '<a href="https://t.me/bob">📱</a>'
     )
+    assert lines[2] == '   <a href="https://t.me/bob">@bob</a>'
+    assert "📞" not in lines[1]
+
+
+def test_both_messengers_no_username_single_line_no_at_line() -> None:
+    # WhatsApp + Telegram but NO username: one number line with 💬 + 📱(digits
+    # href), and NO @username line.
+    out = format_phone_block(
+        [_phone(phone="998901234567", has_whatsapp=True, has_telegram=True)]
+    )
+    lines = out.split("\n")
+    assert len(lines) == 1
+    assert lines[0] == (
+        "📞998901234567"
+        '<a href="https://wa.me/998901234567">💬</a>'
+        '<a href="https://t.me/+998901234567">📱</a>'
+    )
+    assert "@" not in out
+
+
+def test_strips_leading_at_from_username() -> None:
+    out = format_phone_block([_phone(has_telegram=True, telegram_username="@masha")])
     assert "@@" not in out
     assert '<a href="https://t.me/masha">@masha</a>' in out
+
+
+def test_username_gated_on_has_telegram_not_on_username_presence() -> None:
+    # has_telegram=False with a stored username is a contradictory data state:
+    # the 📱 marker and the @username line are BOTH gated on has_telegram, never
+    # on the username string. So nothing Telegram-related renders.
+    out = format_phone_block(
+        [_phone(is_primary=True, has_telegram=False, telegram_username="masha")]
+    )
+    assert out == "📞+998901234567⭐"
+    assert "masha" not in out
+    assert "t.me" not in out
 
 
 def test_html_escapes_username_and_phone() -> None:

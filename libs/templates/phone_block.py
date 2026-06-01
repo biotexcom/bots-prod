@@ -2,7 +2,8 @@
 
 One multi-line block. Format-agnostic on the stored phone string (some rows
 hold "+998…", some "998…"; CSV imports may lack the "+"). Display text is the
-phone AS-IS (HTML-escaped); link hrefs are built from digits-only.
+phone AS-IS (HTML-escaped); link hrefs are built from digits-only (except the
+username-based t.me link, which uses the username).
 
 Per-line shape:
     📞{phone}{markers}        ← anchor line (primary first, else the first phone)

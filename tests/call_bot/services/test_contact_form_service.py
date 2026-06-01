@@ -440,6 +440,18 @@ class TestValidatePhonesPrimaryUZ:
         ]
         _validate_phones(phones)  # must NOT raise
 
+    def test_validate_phones_rejects_invalid_secondary_after_valid_uz_primary(
+        self,
+    ) -> None:
+        # Primary passes the UZ gate; a garbage secondary must still be caught by
+        # the per-phone validity loop (proves the loop runs past the primary check).
+        phones = [
+            self._pu(phone="+998901234567", country_code="UZ", is_primary=True),
+            self._pu(phone="+000", country_code="RU", is_primary=False),
+        ]
+        with pytest.raises(PhoneValidationError, match="invalid_phone"):
+            _validate_phones(phones)
+
     def test_validate_phones_rejects_foreign_number_with_lying_uz_label(self) -> None:
         # Security: the gate must validate the actual digits, not the client
         # label. A tampered client could send a foreign number tagged "UZ".

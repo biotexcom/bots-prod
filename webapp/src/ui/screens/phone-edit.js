@@ -265,6 +265,16 @@ export function pushPhoneEdit(nav, options) {
       const digits =
         phoneInput.input.value.replace(/\D/g, "") ||
         stripDialCode(/** @type {string} */ (phone?.phone), currentCountry);
+      // Same digit/length guard as onDone — surface the inline error before the
+      // round-trip instead of letting the server 400 fall back to a generic toast.
+      const phoneError = validatePhoneNumber(digits, currentCountry);
+      if (phoneError) {
+        phoneSection.showError(PHONE_ERRORS[phoneError]?.[lang] ?? phoneError);
+        phoneInput.input.focus();
+        tg?.HapticFeedback?.notificationOccurred("error");
+        return;
+      }
+      phoneSection.clearError();
       const fullPhone = assemblePhone(currentCountry, digits);
       options.onSave({
         id: phone?.id,

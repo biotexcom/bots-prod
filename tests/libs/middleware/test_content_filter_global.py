@@ -131,7 +131,9 @@ class TestPositiveLockOnSharedRule:
             PeriodCancelSG,
         )
 
-        mw = ContentFilterMiddleware(default_msg=ContentFilterTemplates.use_menu_buttons)
+        mw = ContentFilterMiddleware(
+            default_msg=ContentFilterTemplates.use_menu_buttons
+        )
         text_rule = ContentRule(
             allowed=frozenset({"text"}),
             error_msg=ContentFilterTemplates.send_text,

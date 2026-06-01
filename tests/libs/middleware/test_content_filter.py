@@ -141,7 +141,9 @@ class TestLanguageResolvedAtSendTime:
 
     async def test_block_sends_uzbek_when_lang_uz(self) -> None:
         # Arrange
-        mw = ContentFilterMiddleware(default_msg=ContentFilterTemplates.use_menu_buttons)
+        mw = ContentFilterMiddleware(
+            default_msg=ContentFilterTemplates.use_menu_buttons
+        )
         mw.register(
             "SomeState:step",
             ContentRule(frozenset({"text"}), ContentFilterTemplates.send_text),
@@ -160,7 +162,9 @@ class TestLanguageResolvedAtSendTime:
 
     async def test_block_sends_russian_when_lang_ru(self) -> None:
         # Arrange
-        mw = ContentFilterMiddleware(default_msg=ContentFilterTemplates.use_menu_buttons)
+        mw = ContentFilterMiddleware(
+            default_msg=ContentFilterTemplates.use_menu_buttons
+        )
         mw.register(
             "SomeState:step",
             ContentRule(frozenset({"text"}), ContentFilterTemplates.send_text),
@@ -179,7 +183,9 @@ class TestLanguageResolvedAtSendTime:
 
     async def test_reregister_same_method_reference_is_idempotent(self) -> None:
         # Arrange — same bound staticmethod reference → equal ContentRule → no raise.
-        mw = ContentFilterMiddleware(default_msg=ContentFilterTemplates.use_menu_buttons)
+        mw = ContentFilterMiddleware(
+            default_msg=ContentFilterTemplates.use_menu_buttons
+        )
         rule = ContentRule(frozenset({"text"}), ContentFilterTemplates.send_text)
 
         # Act + Assert

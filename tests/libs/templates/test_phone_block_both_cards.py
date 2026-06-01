@@ -14,7 +14,10 @@ from call_bot.models.enums import ContactStatus
 from libs.i18n import _lang_var
 from libs.models.contact_phone import ContactPhone
 from libs.templates.phone_block import format_phone_block
-from potential.features.potential_pipeline.render.header import build_main_card_header
+from potential.features.potential_pipeline.render.header import (
+    build_main_card_header,
+    build_subcard_header,
+)
 from potential.models.card_data import PotentialCardData
 from potential.models.enums import CardMode, TrackStateKind
 from potential.models.track_state import (
@@ -101,3 +104,16 @@ def test_both_cards_embed_identical_block() -> None:
 
     assert block in obzvon
     assert block in potential
+
+
+def test_subcard_omits_phone_block() -> None:
+    # Subcards intentionally do NOT render the phone block — lock that design
+    # intent so the byte-identical guarantee can't silently break via a second
+    # formatter sneaking phones into a subcard.
+    _lang_var.set("ru")
+    phones = _phones()
+    block = format_phone_block(phones)
+    subcard = build_subcard_header(_card(phones))
+    assert block not in subcard
+    assert "wa.me" not in subcard
+    assert "📞" not in subcard
