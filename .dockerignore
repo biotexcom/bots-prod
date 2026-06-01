@@ -61,4 +61,5 @@ scripts
 scripts/data
 !docs/potential
 !docs/call
+!docs/qa
 
