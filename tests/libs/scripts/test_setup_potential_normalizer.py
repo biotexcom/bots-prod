@@ -1,0 +1,41 @@
+"""Lock setup_potential_normalizer.sh output (Phase: docs-system-foundation)."""
+import shutil
+import subprocess
+from pathlib import Path
+
+_ROOT = Path(__file__).resolve().parents[3]
+
+
+def _run_in_sandbox(tmp_path: Path) -> Path:
+    shutil.copytree(_ROOT / "scripts", tmp_path / "scripts")
+    shutil.copytree(_ROOT / "docs", tmp_path / "docs")
+    result = subprocess.run(
+        ["bash", str(tmp_path / "scripts" / "setup_potential_normalizer.sh")],
+        capture_output=True,
+        text=True,
+    )
+    assert result.returncode == 0, (
+        f"script failed:\nSTDOUT:\n{result.stdout}\nSTDERR:\n{result.stderr}"
+    )
+    return tmp_path / "potential-normalizer"
+
+
+def test_claude_md_built_from_system_normalizer_source(tmp_path):
+    norm = _run_in_sandbox(tmp_path)
+    built = (norm / "CLAUDE.md").read_text(encoding="utf-8")
+    source = (
+        tmp_path / "docs" / "potential" / "system" / "normalizer"
+        / "potential-normalizer-claude.md"
+    ).read_text(encoding="utf-8")
+    assert built == source
+
+
+def test_four_rule_files_present(tmp_path):
+    norm = _run_in_sandbox(tmp_path)
+    rules = {p.name for p in (norm / ".claude" / "rules").glob("*.md")}
+    assert rules == {
+        "potential-normalizer-formatting.md",
+        "potential-normalizer-glossary.md",
+        "potential-normalizer-examples.md",
+        "potential-normalizer-tracks.md",
+    }

@@ -16,11 +16,11 @@ mkdir -p "$NORM_DIR/.claude"
 rm -rf "$NORM_DIR/.claude/rules"
 mkdir -p "$NORM_DIR/.claude/rules"
 
-cp "$PROJECT_ROOT/docs/potential/potential-normalizer-claude.md" "$NORM_DIR/CLAUDE.md"
-cp "$PROJECT_ROOT/docs/potential/potential-normalizer-formatting.md" "$NORM_DIR/.claude/rules/"
-cp "$PROJECT_ROOT/docs/potential/potential-normalizer-glossary.md" "$NORM_DIR/.claude/rules/"
-cp "$PROJECT_ROOT/docs/potential/potential-normalizer-examples.md" "$NORM_DIR/.claude/rules/"
-cp "$PROJECT_ROOT/docs/potential/potential-normalizer-tracks.md" "$NORM_DIR/.claude/rules/"
+cp "$PROJECT_ROOT/docs/potential/system/normalizer/potential-normalizer-claude.md" "$NORM_DIR/CLAUDE.md"
+cp "$PROJECT_ROOT/docs/potential/system/normalizer/potential-normalizer-formatting.md" "$NORM_DIR/.claude/rules/"
+cp "$PROJECT_ROOT/docs/potential/system/normalizer/potential-normalizer-glossary.md" "$NORM_DIR/.claude/rules/"
+cp "$PROJECT_ROOT/docs/potential/system/normalizer/potential-normalizer-examples.md" "$NORM_DIR/.claude/rules/"
+cp "$PROJECT_ROOT/docs/potential/system/normalizer/potential-normalizer-tracks.md" "$NORM_DIR/.claude/rules/"
 
 cat > "$NORM_DIR/.claude/settings.json" << 'SETTINGS'
 {

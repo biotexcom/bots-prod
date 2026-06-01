@@ -17,20 +17,18 @@ mkdir -p "$QA_DIR/.claude"
 rm -rf "$QA_DIR/.claude/rules"
 mkdir -p "$QA_DIR/.claude/rules"
 
-# Copy specs into .claude/rules/ — auto-loaded at session start
-# Exclude technical files and qa-claude.md (goes to CLAUDE.md separately).
-# logging-events.md is a technical log registry — the QA assistant must never
-# surface log/event/DB details, so it stays out of its knowledge base.
-EXCLUDE="db-schema.md qa-claude.md logging-events.md"
+# Copy the manager specs into .claude/rules/ — auto-loaded at session start.
+# The glob is NON-RECURSIVE, so docs/potential/system/** (db-schema, logging
+# events, the LLM-normalizer prompt) stays invisible to the assistant — no
+# name blacklist needed.
 for f in "$PROJECT_ROOT"/docs/potential/*.md; do
     [ -f "$f" ] || continue
-    base=$(basename "$f")
-    echo "$EXCLUDE" | grep -qw "$base" && continue
-    cp "$f" "$QA_DIR/.claude/rules/$base"
+    cp "$f" "$QA_DIR/.claude/rules/$(basename "$f")"
 done
 
-# Copy CLAUDE.md from tracked source
-cp "$PROJECT_ROOT/docs/potential/qa-claude.md" "$QA_DIR/CLAUDE.md"
+# CLAUDE.md is the assistant's system prompt. It lives at the docs/ root,
+# OUTSIDE every docs/<project>/*.md glob, so it is never copied as a rule.
+cp "$PROJECT_ROOT/docs/assistant-claude.md" "$QA_DIR/CLAUDE.md"
 
 cat > "$QA_DIR/.claude/settings.json" << 'SETTINGS'
 {
