@@ -16,7 +16,8 @@ NN лет  📍 Город
 📏 170/60 (ИМТ 21)
 🩸 II(+)  ✂️ 2  👶 1
 
-📞+998901234567⭐💬@username
+📞+998901234567⭐💬📱
+   @username
    +998900000002💬
 
 🎯 <b>Сурмама</b>
@@ -32,7 +33,7 @@ NN лет  📍 Город
 - **Line 3:** BMI with delta and zone icon
 - **Line 4:** Blood type + cesarean + children
 - **(blank line)**
-- **Line 5+:** Phones with **clickable** markers via the shared block in `libs/templates/phone_block.py` (identical on the Обзвон card). Each line: `📞{number}` (anchor) or 3-space-indented continuation (no 📞), then markers in this order: `⭐` (primary), `💬` (tap → opens WhatsApp chat `wa.me/<digits>`), Telegram part (tap → opens chat): `@username` inline when set, else `📱` (`t.me/+<digits>`). Markers are independent and combine on one line (e.g. a primary WhatsApp number → `📞{number}⭐💬`). The number itself is plain copyable text. Plain emoji are used inside the links (custom `<tg-emoji>` cannot nest in a link); the list-row badges still use custom emoji. Primary phone is sorted first; `@username` is read per-phone.
+- **Line 5+:** Phones with **clickable** markers via the shared block in `libs/templates/phone_block.py` (identical on the Обзвон card). The number row is `📞{number}{markers}` for the first phone (3-space-indented, no 📞, for the rest). Markers are concatenated with NO spaces, in this order: `⭐` (primary), `💬` (tap → WhatsApp chat `wa.me/<digits>`), `📱` (tap → Telegram chat: `t.me/<username>` when the phone has a username, else `t.me/+<digits>`). Markers are independent and combine (e.g. primary + Telegram + WhatsApp → `📞{number}⭐💬📱`). When the phone has a Telegram username, the clickable `@username` is shown on its OWN indented line directly below that number (the 📱 icon stays on the number row; both link to the same Telegram). The number itself is plain copyable text. Plain emoji are used inside the links (custom `<tg-emoji>` cannot nest in a link); the list-row badges still use custom emoji. Primary phone is sorted first; the `@username` line is rendered per-phone.
 - **(blank line)**
 - **Line N:** `🎯 <b>Программа</b>` — program type only, no coke counter.
 
