@@ -42,7 +42,7 @@ docs/<project>/
 
 - Источник знаний обзвона для помощника — **новые чистые спеки** (не скармливать технические как есть).
 - Существующие спеки приводим «как у potential»: **плоско**, чистые файлы; техническое — в `system/`.
-- Системный промпт помощника (`qa-claude.md`) — **не технический файл**, выносится в корень `docs/assistant-claude.md` (вне всех глобов проектов), оттуда `cp` в `CLAUDE.md` помощника.
+- Системный промпт помощника (`qa-claude.md`) — **мозг отдельного Claude-проекта `qa/`** (не менеджер-спека), живёт в `docs/qa/system/assistant-claude.md` (нерекурсивный глоб туда не достаёт — ровно как промпт нормализатора в `docs/potential/system/normalizer/`), оттуда `cp` в `CLAUDE.md` помощника. (Решение уточнено при исполнении: `system/` так же безопасен от глоба, как корень, но консистентен с законом «всё не-менеджерское → `system/`» и с переездом нормализатора.)
 - Промпт LLM-нормализатора (5 файлов) — **мозг отдельного Claude-проекта**, не «реализация фичи»; живёт в `docs/potential/system/normalizer/` (вложено в `system/`, помощнику не видно).
 - Менеджер-описание нормализации **сохраняется** для помощника — это `llm-normalization.md` (остаётся плоско). Уходит только внутренний промпт. Это чинит текущую утечку.
 - `ad_telegram` (публичные лиды) — включаем в знание помощника **позже** (файл `ad-intake.md` уже чистый). WhatsApp (W2/W3) **не включаем** — не реализовано, помощник не должен описывать несуществующее.
@@ -54,7 +54,11 @@ docs/<project>/
 - **Остаются плоско (менеджер):** `list`, `main-card`, `pipeline-guide`, `terminal`, `track-a`, `track-b`, `track-c`, `track-d`, `transfer`, `llm-normalization`.
 - **→ `system/`:** `db-schema`, `logging-events`.
 - **→ `system/normalizer/`:** `potential-normalizer-claude`, `-formatting`, `-glossary`, `-examples`, `-tracks`.
-- **→ корень `docs/`:** `qa-claude.md` → `assistant-claude.md`.
+- **→ `docs/qa/system/`:** `qa-claude.md` → `assistant-claude.md` (системный промпт помощника — мозг проекта `qa/`).
+
+### `docs/qa/`
+- **Остаётся плоско (менеджер):** `assistant.md` (описание таба «❓» для менеджера).
+- **→ `system/`:** `assistant-claude.md` (системный промпт), `claude-code-errors-and-compaction.md` (тех. спек S49 про stream-json).
 
 ### `docs/call/`
 - **→ `system/`:** `rules.md` (мета — «как писать спеки», не фича).
@@ -103,7 +107,8 @@ docs/<project>/
 
 | Файл / папка | Действие |
 |---|---|
-| `docs/assistant-claude.md` | NEW (перемещение из `docs/potential/qa-claude.md`) |
+| `docs/qa/system/assistant-claude.md` | MOVE из `docs/potential/qa-claude.md` (системный промпт помощника) |
+| `docs/qa/system/claude-code-errors-and-compaction.md` | MOVE из `docs/qa/` (тех. спек S49) |
 | `docs/potential/qa-claude.md` | DELETE (перемещён) |
 | `docs/potential/system/db-schema.md` | MOVE из `docs/potential/db-schema.md` |
 | `docs/potential/system/logging-events.md` | MOVE из `docs/potential/logging-events.md` |

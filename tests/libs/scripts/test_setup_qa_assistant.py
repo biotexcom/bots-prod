@@ -27,7 +27,9 @@ def _run_in_sandbox(tmp_path: Path) -> Path:
 def test_claude_md_built_from_assistant_prompt(tmp_path):
     qa = _run_in_sandbox(tmp_path)
     built = (qa / "CLAUDE.md").read_text(encoding="utf-8")
-    source = (tmp_path / "docs" / "assistant-claude.md").read_text(encoding="utf-8")
+    source = (
+        tmp_path / "docs" / "qa" / "system" / "assistant-claude.md"
+    ).read_text(encoding="utf-8")
     assert built == source
 
 

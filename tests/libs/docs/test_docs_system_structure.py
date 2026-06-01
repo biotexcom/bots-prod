@@ -13,9 +13,18 @@ def test_repo_root_resolved():
     assert (_DOCS).is_dir(), f"docs/ not found from {_ROOT}"
 
 
-def test_assistant_prompt_moved_to_docs_root():
-    assert (_DOCS / "assistant-claude.md").is_file()
+def test_assistant_prompt_in_qa_system():
+    # The assistant's system prompt is the qa feature's brain, not a manager
+    # spec — it lives under docs/qa/system/ (invisible to the non-recursive
+    # glob), never at the old docs/potential/ home nor at the docs/ root.
+    assert (_DOCS / "qa" / "system" / "assistant-claude.md").is_file()
+    assert not (_DOCS / "assistant-claude.md").exists()
     assert not (_DOCS / "potential" / "qa-claude.md").exists()
+
+
+def test_qa_s49_spec_in_qa_system():
+    assert (_DOCS / "qa" / "system" / "claude-code-errors-and-compaction.md").is_file()
+    assert not (_DOCS / "qa" / "claude-code-errors-and-compaction.md").exists()
 
 
 def test_potential_system_files_relocated():

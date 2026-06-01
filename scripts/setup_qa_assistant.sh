@@ -26,9 +26,11 @@ for f in "$PROJECT_ROOT"/docs/potential/*.md; do
     cp "$f" "$QA_DIR/.claude/rules/$(basename "$f")"
 done
 
-# CLAUDE.md is the assistant's system prompt. It lives at the docs/ root,
-# OUTSIDE every docs/<project>/*.md glob, so it is never copied as a rule.
-cp "$PROJECT_ROOT/docs/assistant-claude.md" "$QA_DIR/CLAUDE.md"
+# CLAUDE.md is the assistant's system prompt — the qa feature's brain, not a
+# manager spec. It lives under docs/qa/system/, which the NON-RECURSIVE glob
+# never reaches, so it is never copied as a rule. (Same placement as the
+# potential-normalizer prompt under docs/potential/system/normalizer/.)
+cp "$PROJECT_ROOT/docs/qa/system/assistant-claude.md" "$QA_DIR/CLAUDE.md"
 
 cat > "$QA_DIR/.claude/settings.json" << 'SETTINGS'
 {

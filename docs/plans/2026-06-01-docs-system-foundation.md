@@ -39,7 +39,8 @@
 **Moves (git mv — preserve history):**
 | From | To |
 |---|---|
-| `docs/potential/qa-claude.md` | `docs/assistant-claude.md` (repo `docs/` root — outside every `docs/<project>/*.md` glob) |
+| `docs/potential/qa-claude.md` | `docs/qa/system/assistant-claude.md` (assistant prompt — outside the non-recursive glob, like the normalizer prompt) |
+| `docs/qa/claude-code-errors-and-compaction.md` | `docs/qa/system/claude-code-errors-and-compaction.md` (technical S49 spec) |
 | `docs/potential/db-schema.md` | `docs/potential/system/db-schema.md` |
 | `docs/potential/logging-events.md` | `docs/potential/system/logging-events.md` |
 | `docs/potential/potential-normalizer-claude.md` | `docs/potential/system/normalizer/potential-normalizer-claude.md` |
@@ -56,7 +57,7 @@
 - `tests/libs/scripts/__init__.py`, `tests/libs/scripts/test_setup_qa_assistant.py`, `tests/libs/scripts/test_setup_potential_normalizer.py`.
 
 **Modified files:**
-- `scripts/setup_qa_assistant.sh` — source `CLAUDE.md` from `docs/assistant-claude.md`; drop `EXCLUDE`; glob stays `docs/potential/*.md` (non-recursive). **No `${proj}-` prefix** (deferred to content phase: it would break the assistant prompt's bare `pipeline-guide.md` reference, and is useless with a single globbed project — YAGNI).
+- `scripts/setup_qa_assistant.sh` — source `CLAUDE.md` from `docs/qa/system/assistant-claude.md`; drop `EXCLUDE`; glob stays `docs/potential/*.md` (non-recursive). **No `${proj}-` prefix** (deferred to content phase: it would break the assistant prompt's bare `pipeline-guide.md` reference, and is useless with a single globbed project — YAGNI).
 - `scripts/setup_potential_normalizer.sh` — 5 source paths → `docs/potential/system/normalizer/`.
 - `docs/potential/transfer.md` — remove technical `## 5. Event` section (moved to `system/transfer.md`); rephrase `edit_message` in §2.
 - `docs/potential/list.md` — rephrase `status_icon`/`domain_icon` placeholders; drop `main-card.md` doc-link filename (3×).
