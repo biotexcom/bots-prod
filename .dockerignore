@@ -55,8 +55,10 @@ scripts
 
 # --- Re-include files needed inside the image (override the excludes above) ---
 # deployment/Dockerfile runs scripts/setup_qa_assistant.sh + setup_potential_normalizer.sh
-# at build time; those scripts copy docs/potential/*.md into the assistant projects.
+# at build time; those scripts read docs/call/*.md (обзвон → Skills) and
+# docs/potential/*.md (Потенциальные → rules) to build the assistant projects.
 !scripts
 scripts/data
 !docs/potential
+!docs/call
 
