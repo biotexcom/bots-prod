@@ -34,7 +34,7 @@ The first two ("Хочет в программу", "Интересно, дума
 
 ## When she keeps not answering
 
-If the same woman gives "Гудки, не берёт", "Занято", "Абонент выключен" or "Абонент недоступен" five times in a row, she is moved to the archive automatically and comes back in about 2 months.
+Even if the same woman gives "Гудки, не берёт", "Занято", "Абонент выключен" or "Абонент недоступен" many times in a row, she keeps coming back to the call list on the usual timer (about 3 days for these results). A run of missed calls does **not** take her out of the rotation for any longer — only "Хочет в программу" / "Интересно, думает" (she moves to Потенциальные) or "Номер не существует" / "Неправильно набранный номер" (she goes to the trash) remove her from the call queue.
 
 ## System errors — no status buttons
 

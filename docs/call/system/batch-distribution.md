@@ -14,17 +14,17 @@ When several trainees work at once, each gets her own contacts with no overlap. 
 | `warm` | pinned (thinking) | no |
 | `hot` | pinned (wants program / manually added) | no |
 | `blocked` | operator-blocked, 30-day wait | no |
-| `archived` | 5× missed in a row, 60-day wait | no |
+| `archived` | set after 5× missed in a row; does NOT actually exclude from recall (known discrepancy) | yes (~3 days) |
 | `in_program` | terminal, manager moved her | no |
 
-Transitions: `new → assigned` (`assign_batch`); `assigned → called` (webhook ANSWER/NOANSWER/BUSY/FAIL or 🔄); `called → warm/hot/blocked/archived` (disposition); `called → DELETE→contacts_trash` (trash dispositions); `assigned` stays `assigned` on `/start` (reconcile); `assigned → new` on «Новый список» (`release_and_get_batch`); `warm/hot/blocked/archived → assigned` via lazy timer return inside `assign_batch`.
+Transitions: `new → assigned` (`assign_batch`); `assigned → called` (webhook ANSWER/NOANSWER/BUSY/FAIL or 🔄); `called → warm/hot/blocked/archived` (disposition); `called → DELETE→contacts_trash` (trash dispositions); `assigned` stays `assigned` on `/start` (reconcile); `assigned → new` on «Новый список» (`release_and_get_batch`); `warm/hot/blocked → assigned` via lazy timer return inside `assign_batch`. `archived → assigned` also happens, but via the missed-call `disposition`+3-day branch (no status branch — see the `system/disposition.md` known discrepancy), not a status-based timer.
 
 **Do NOT transition to `called`:** NOMONEY, BUSYOUT, SIP_NOT_FOUND, SIP_BUSY, API_DOWN (system errors → stay `assigned`). **WRONG_PHONE** → deleted to `contacts_trash` with reason `dead_number`.
 
 ## assign_batch RPC (`db/migrations/call_bot`)
 
 `assign_batch(p_telegram_id, count, after_id)`:
-1. Selects free contacts: `status='new'` OR matured-by-timer (lazy return): `no_answer/busy/phone_off/unavailable` + 3 days; `not_talked/no_audio` + 1 day; `blocked` + 30 days; `archived` + 60 days.
+1. Selects free contacts: `status='new'` OR matured-by-timer (lazy return): `no_answer/busy/phone_off/unavailable` + 3 days; `not_talked/no_audio` + 1 day; `blocked` + 30 days; OR `status IN ('hot','warm') AND assigned_to IS NULL AND available_from` matured. There is NO `archived`+60-day branch (removed in migration 005); a streak-archived contact returns through its `no_answer/busy/...`+3-day `disposition`, since the predicate has no status check.
 2. Atomically sets `status='assigned'`, `assigned_to=p_telegram_id`, and (Phase 77a) resets `disposition=NULL`, `disposition_at=NULL`, `disposition_by=NULL`, `noanswer_streak=0`, `last_call_status=NULL`.
 3. Wraps around with `after_id=0` if nothing follows the cursor.
 4. `last_contact_id` saved in Redis as the next-batch cursor.

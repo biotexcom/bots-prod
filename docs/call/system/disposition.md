@@ -32,7 +32,7 @@ NOTE: the `disposition_mismatch` ERROR log described in the deleted `trainee/con
 | `blocked` | `blocked` | 30 days | no |
 | `manually_added` | `assigned`/`hot`, pinned, never queued | — | — |
 
-`noanswer_streak`: +1 on `no_answer`/`busy`/`phone_off`/`unavailable`; reset on any ANSWER disposition; `>= 5` → `archived` inside `apply_disposition`, lazy return in 60 days. Lazy timer returns happen when `assign_batch` next runs and finds matured `disposition_at` rows (no cron) — see `system/batch-distribution.md`.
+`noanswer_streak`: +1 on `no_answer`/`busy`/`phone_off`/`unavailable`; reset on any ANSWER disposition; `>= 5` → `apply_disposition` sets `status='archived'` in place (stays in `contacts`, keeps its missed-call `disposition`, writes NO `candidate_events` row). **KNOWN DISCREPANCY (flag for the team):** this `archived` status does NOT keep her out of the queue. `assign_batch` (006) and `assign_priority_batch` (010) re-pick on the `disposition IN ('no_answer','busy','phone_off','unavailable') AND disposition_at < now() - interval '3 days'` branch, which has NO status condition, and their `NOT EXISTS` guard only excludes the `contact_archived` *event* — which the streak path never writes. So a streak-archived woman returns in ~3 days like any missed call. The old 60-day archive-recycle branch was deleted in migration 005 (`status='archived'` is unreachable as a recycle source). See `system/batch-distribution.md`.
 
 ## Atomic failure
 

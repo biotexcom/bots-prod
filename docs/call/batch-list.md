@@ -17,11 +17,12 @@ A header line plus up to 10 numbered buttons, 5 per row:
 ```
 📋 Контакты для обзвона (3/10 обработано):
 
+[➕ Добавить анкету]
 [1] [2] [3] [4] [5]
 [6] [7] [8] [9] [10]
 ```
 
-In Uzbek the header reads `📋 Qo'ng'iroq uchun kontaktlar (3/10 qayta ishlangan):`.
+`➕ Добавить анкету` always sits at the **top** of the buttons (see `call-add-contact`). In Uzbek the header reads `📋 Qo'ng'iroq uchun kontaktlar (3/10 qayta ishlangan):`.
 
 ### Fresh advertising leads (Telegram ads) come first
 
@@ -30,11 +31,12 @@ A woman who just left a request through a Telegram advert is a **fresh ad lead**
 ```
 📋 Контакты для обзвона (0/10 обработано):
 
-[🔥] [2] [3] [4] [5]
+[➕ Добавить анкету]
+[📱] [2] [3] [4] [5]
 [6] [7] [8] [9] [10]
 ```
 
-(The `[🔥]` here stands for the custom badge — it has no number.) If several fresh ad leads are present, the newest request is first. Once a fresh ad lead has been called, she stops being "fresh" and behaves like an ordinary contact. The rest of the slots are filled with the usual contacts after the ad leads.
+(The `[📱]` here stands for the custom badge — it has no number.) If several fresh ad leads are present, the newest request is first. Once a fresh ad lead has been called, she stops being "fresh" and behaves like an ordinary contact. The rest of the slots are filled with the usual contacts after the ad leads.
 
 ## 2. Button colours
 
@@ -61,10 +63,10 @@ A woman is counted as **processed** (and her button turns green or red) when the
 ```
 📋 Контакты для обзвона (10/10 обработано):
 
+[➕ Добавить анкету]
 [1] [2] [3] [4] [5]
 [6] [7] [8] [9] [10]
 [🔄 Новый список]
-[➕ Добавить анкету]
 ```
 
 - `🔄 Новый список` / `🔄 Yangi ro'yxat` appears **only** when all 10 are processed (no blue buttons left). Pressing it loads the next 10.
