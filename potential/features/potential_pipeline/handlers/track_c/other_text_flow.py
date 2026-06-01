@@ -121,7 +121,7 @@ def create_other_text_flow_router() -> Router:
         entry_filter=_NeverEntry(),
         prompt_text=flow_prompt_text_input,
         btn_cancel_label=FlowPrompts.flow_cancel_label(),
-        screen_builder=make_flow_screen_builder(),
+        screen_builder=make_flow_screen_builder(track_context="other"),
     )
     parent = Router(name="other_text_flow")
     parent.include_router(create_text_input_llm_router(config))
@@ -169,6 +169,7 @@ def create_other_text_flow_router() -> Router:
             cancel_label=FlowPrompts.calendar_cancel_label(),
             card_fetcher=card_fetcher,
             lang=_lang_var.get(),
+            track_context="other",
             full_ru_override=ctx.full_ru,
             full_uz_override=ctx.full_uz,
             telegram_id=ctx.telegram_id,
