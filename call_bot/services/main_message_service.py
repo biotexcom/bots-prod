@@ -264,17 +264,25 @@ class MainMessageService:
             blocked_tabs=blocked_tabs,
         )
 
+    async def obzvon_blocked_tabs(self, telegram_id: int) -> frozenset[ActiveTab]:
+        """Single source of truth for the Обзвон red-block predicate: the 💎/❓
+        tabs are red (LOCKED_TABS) while a contact card is open OR the add-contact
+        flow is in progress, blue (empty) otherwise. Used by both the anchor sync
+        and the tab-switch coordinator so the rule has one definition.
+        """
+        current = await self._session.get_current_contact_id(telegram_id)
+        adding = await self._session.get_adding_contact(telegram_id)
+        return LOCKED_TABS if (current is not None or adding) else frozenset()
+
     async def sync_obzvon_anchor(self, telegram_id: int) -> None:
         """Bug #1: the 💎/❓ tabs stay red the whole time the Обзвон surface is
         locked (a contact card is open OR the add-contact flow is in progress)
         and flip to blue only when the trainee returns to the list.
 
-        Single source of truth for the Обзвон red-block. Off the Обзвон tab this
-        is a no-op (blocked-tab colours apply only to that surface).
+        Off the Обзвон tab this is a no-op (blocked-tab colours apply only to
+        that surface).
         """
         if await self._session.get_active_tab(telegram_id) != "obzvon":
             return
-        current = await self._session.get_current_contact_id(telegram_id)
-        adding = await self._session.get_adding_contact(telegram_id)
-        blocked = LOCKED_TABS if (current is not None or adding) else frozenset()
+        blocked = await self.obzvon_blocked_tabs(telegram_id)
         await self.set_anchor_block(telegram_id, blocked_tabs=blocked)

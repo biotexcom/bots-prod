@@ -32,7 +32,9 @@ async def send_llm_text(
         )
     except TelegramBadRequest as e:
         if "can't parse entities" not in str(e):
-            raise  # "too long" / "chat not found" / "bot blocked" must propagate
+            # Other BadRequests ("too long", "chat not found") must propagate.
+            # (A blocked bot raises TelegramForbiddenError, which never reaches here.)
+            raise
         logger.info("llm_html_parse_fallback", chat_id=chat_id, error=str(e))
         return await bot.send_message(
             chat_id=chat_id,

@@ -42,7 +42,9 @@ _CONFIRM_RE = re.compile(
 
 def strip_confirm_line(text: str) -> str:
     """Safety net: the normalizer prompt no longer appends a confirmation line,
-    but if the model slips, drop a trailing «Подтверждаешь?»/«Tasdiqlaysizmi?»."""
+    but if the model slips, drop a trailing «Подтверждаешь?» / «Tasdiqlaysizmi?» /
+    «Добавил к лечению. Подтверждаешь?» (the inverse of FlowPrompts.confirm_question;
+    keep _CONFIRM_RE in lockstep if that wording changes)."""
     return _CONFIRM_RE.sub("", text).rstrip()
 
 
@@ -191,7 +193,9 @@ async def _normalization_task(
         return
 
     is_clarification = final_text.lstrip().startswith("❓")
-    # normalized = stored DATA (pure); display_text = what the manager sees.
+    # display_text = what the manager sees. Non-clarification: `normalized` is the
+    # pure stored DATA (confirm line stripped); the clarification «❓…» is stored
+    # verbatim (it is a question, not a normalized note).
     normalized = final_text if is_clarification else strip_confirm_line(final_text)
     cancel_btn = styled_button(
         FlowPrompts.flow_cancel_label(),

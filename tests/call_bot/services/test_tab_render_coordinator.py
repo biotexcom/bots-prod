@@ -426,12 +426,14 @@ async def test_switch_to_obzvon_with_open_card_passes_red_blocked_tabs(
     card_fetcher_mock: AsyncMock,
     main_msg_mock: AsyncMock,
 ) -> None:
-    """Bug #1: switching back to Обзвон while a card is open paints 💎/❓ red."""
+    """Bug #1: switching back to Обзвон forwards the red-block predicate
+    (owned by MainMessageService.obzvon_blocked_tabs) through to render_main."""
     from unittest.mock import patch
 
     session_mock.get_active_tab = AsyncMock(return_value="potential")
-    session_mock.get_current_contact_id = AsyncMock(return_value=555)
-    session_mock.get_adding_contact = AsyncMock(return_value=False)
+    main_msg_mock.obzvon_blocked_tabs = AsyncMock(
+        return_value=frozenset({"potential", "qa"})
+    )
     card_data = MagicMock()
     card_data.call_state = MagicMock(lang="ru")
     card_data.contact = MagicMock(id=555, disposition=None)
@@ -444,6 +446,7 @@ async def test_switch_to_obzvon_with_open_card_passes_red_blocked_tabs(
     ):
         await coord.switch_tab(TID, target="obzvon")
 
+    main_msg_mock.obzvon_blocked_tabs.assert_awaited_once_with(TID)
     kwargs = main_msg_mock.render_main.await_args.kwargs
     assert kwargs["blocked_tabs"] == frozenset({"potential", "qa"})
 
@@ -454,11 +457,11 @@ async def test_switch_to_obzvon_no_card_passes_empty_blocked_tabs(
     main_msg_mock: AsyncMock,
 ) -> None:
     session_mock.get_active_tab = AsyncMock(return_value="potential")
-    session_mock.get_current_contact_id = AsyncMock(return_value=None)
-    session_mock.get_adding_contact = AsyncMock(return_value=False)
+    main_msg_mock.obzvon_blocked_tabs = AsyncMock(return_value=frozenset())
     session_mock.get_batch = AsyncMock(return_value=[])
 
     await coord.switch_tab(TID, target="obzvon")
 
+    main_msg_mock.obzvon_blocked_tabs.assert_awaited_once_with(TID)
     kwargs = main_msg_mock.render_main.await_args.kwargs
     assert kwargs["blocked_tabs"] == frozenset()

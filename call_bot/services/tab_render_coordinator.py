@@ -38,7 +38,6 @@ from call_bot.services.protocols import CardDataFetcher
 from libs.config import Settings
 from libs.i18n import _lang_var
 from libs.templates.main_keyboard import (
-    LOCKED_TABS,
     ActiveTab,
     tab_already_active_popup,
     tab_blocked_from_card_popup,
@@ -177,11 +176,7 @@ class TabRenderCoordinator:
             )
         elif target == "obzvon":
             text, kb = await self._render_obzvon(telegram_id)
-            open_contact_id = await self._session.get_current_contact_id(telegram_id)
-            adding = await self._session.get_adding_contact(telegram_id)
-            blocked_tabs = (
-                LOCKED_TABS if (open_contact_id is not None or adding) else frozenset()
-            )
+            blocked_tabs = await self._main_msg.obzvon_blocked_tabs(telegram_id)
             await self._main_msg.render_main(
                 telegram_id,
                 active_tab=target,

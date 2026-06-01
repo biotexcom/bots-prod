@@ -430,3 +430,42 @@ async def test_render_main_passes_blocked_tabs_to_anchor_on_flip(
     upd.assert_awaited_once_with(
         99, active_tab="potential", blocked_tabs=frozenset({"obzvon"})
     )
+
+
+# ---------- obzvon_blocked_tabs predicate (Bug #1 single source of truth) ----------
+
+
+async def test_obzvon_blocked_tabs_card_open_is_red(
+    session_mock: AsyncMock, bot_mock: MagicMock
+) -> None:
+    from unittest.mock import AsyncMock as AM
+
+    session_mock.get_current_contact_id = AM(return_value=42)
+    session_mock.get_adding_contact = AM(return_value=False)
+    svc = MainMessageService(session_mock, bot_mock)
+
+    assert await svc.obzvon_blocked_tabs(99) == frozenset({"potential", "qa"})
+
+
+async def test_obzvon_blocked_tabs_adding_is_red(
+    session_mock: AsyncMock, bot_mock: MagicMock
+) -> None:
+    from unittest.mock import AsyncMock as AM
+
+    session_mock.get_current_contact_id = AM(return_value=None)
+    session_mock.get_adding_contact = AM(return_value=True)
+    svc = MainMessageService(session_mock, bot_mock)
+
+    assert await svc.obzvon_blocked_tabs(99) == frozenset({"potential", "qa"})
+
+
+async def test_obzvon_blocked_tabs_both_clear_is_blue(
+    session_mock: AsyncMock, bot_mock: MagicMock
+) -> None:
+    from unittest.mock import AsyncMock as AM
+
+    session_mock.get_current_contact_id = AM(return_value=None)
+    session_mock.get_adding_contact = AM(return_value=False)
+    svc = MainMessageService(session_mock, bot_mock)
+
+    assert await svc.obzvon_blocked_tabs(99) == frozenset()
