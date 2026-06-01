@@ -5,6 +5,8 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Protocol, runtime_checkable
 
 if TYPE_CHECKING:
+    import asyncpg
+
     from call_bot.models.batch_result import BatchResult
     from call_bot.models.call_state import ContactState
     from call_bot.models.card_data import CardData
@@ -88,6 +90,20 @@ class DispositionApplier(Protocol):
         seconds_talk: int,
         cause: int | None,
     ) -> None: ...
+
+
+@runtime_checkable
+class PipelineRecorder(Protocol):
+    """Disposition + webapp create — write pipeline event + marker in a txn."""
+
+    async def record_on_conn(
+        self,
+        conn: asyncpg.Connection,
+        *,
+        contact_id: int,
+        disposition: str,
+        telegram_id: int,
+    ) -> int: ...
 
 
 @runtime_checkable
