@@ -5,20 +5,23 @@ SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 PROJECT_ROOT="$(dirname "$SCRIPT_DIR")"
 QA_DIR="$PROJECT_ROOT/qa-assistant"
 
-if [ -d "$QA_DIR" ]; then
-    echo "qa-assistant/ already exists at $QA_DIR"
-    exit 0
-fi
+echo "Setting up qa-assistant project (refreshing specs)..."
+mkdir -p "$QA_DIR/.claude"
 
-echo "Creating qa-assistant project..."
+# Own git repo so Claude Code reads THIS CLAUDE.md, not the parent's.
+# Idempotent: init only when absent so re-runs (every deploy build) are safe.
+[ -d "$QA_DIR/.git" ] || git init "$QA_DIR" --quiet
+
+# Always rebuild rules from the CURRENT specs: wipe first so the copy
+# overwrites stale files AND drops specs that were removed upstream.
+rm -rf "$QA_DIR/.claude/rules"
 mkdir -p "$QA_DIR/.claude/rules"
 
-# Own git repo so Claude Code reads THIS CLAUDE.md, not the parent's
-git init "$QA_DIR" --quiet
-
 # Copy specs into .claude/rules/ — auto-loaded at session start
-# Exclude technical files and qa-claude.md (goes to CLAUDE.md separately)
-EXCLUDE="db-schema.md qa-claude.md"
+# Exclude technical files and qa-claude.md (goes to CLAUDE.md separately).
+# logging-events.md is a technical log registry — the QA assistant must never
+# surface log/event/DB details, so it stays out of its knowledge base.
+EXCLUDE="db-schema.md qa-claude.md logging-events.md"
 for f in "$PROJECT_ROOT"/docs/potential/*.md; do
     [ -f "$f" ] || continue
     base=$(basename "$f")
@@ -37,4 +40,4 @@ cat > "$QA_DIR/.claude/settings.json" << 'SETTINGS'
 }
 SETTINGS
 
-echo "Done. qa-assistant/ created at $QA_DIR"
+echo "Done. qa-assistant/ specs refreshed at $QA_DIR"

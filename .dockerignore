@@ -44,6 +44,12 @@ docker-compose*
 .ruff_cache
 .mypy_cache
 
+# Generated assistant projects — rebuilt fresh inside the image by
+# setup_qa_assistant.sh / setup_potential_normalizer.sh from docs/potential/.
+# Excluded so a local `docker build` cannot carry a stale copy into context.
+qa-assistant
+potential-normalizer
+
 # One-time migration scripts
 scripts
 
