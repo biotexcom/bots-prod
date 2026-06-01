@@ -1,0 +1,75 @@
+---
+name: call-batch-list
+description: Use when the manager asks about the call list itself — the header count, the numbered contact buttons and their colours, what counts as processed, the new-list button, the empty list, the refresh button, and what /start rebuilds.
+---
+
+# The call list — Контакты для обзвона
+
+> **!! STRICT RULE !!**
+> This document describes ONLY what the manager sees in Telegram — buttons, messages, emojis, popups.
+> NO code, NO variable names, NO database columns, NO programming terms.
+> Every rule must be understandable by a non-technical person looking at the Telegram screen.
+
+## 1. The list screen
+
+A header line plus up to 10 numbered buttons, 5 per row:
+
+```
+📋 Контакты для обзвона (3/10 обработано):
+
+[1] [2] [3] [4] [5]
+[6] [7] [8] [9] [10]
+```
+
+In Uzbek the header reads `📋 Qo'ng'iroq uchun kontaktlar (3/10 qayta ishlangan):`.
+
+A fresh advertising lead is shown as a small custom badge with **no number** instead of a numbered button — it stands out so she calls it first.
+
+## 2. Button colours
+
+Each numbered button is coloured by the woman's state:
+
+| Colour | Meaning |
+|---|---|
+| Blue | Not called yet, OR the call is still going, OR a temporary system error (no money, all lines busy) |
+| Green | Got through (she answered) |
+| Red | Not reached (no answer, busy, dropped, dead number, unknown error) or the number was bad |
+
+Which call result paints which colour is covered in `call-calling` and `call-disposition`.
+
+## 3. What "processed" means
+
+A woman is counted as **processed** (and her button turns green or red) when there is a call result — except a "no money" or "all lines busy" error, which leave her blue — OR when the number turned out to be bad. The header count `3/10` counts the processed ones.
+
+## 4. New list and the empty base
+
+```
+📋 Контакты для обзвона (10/10 обработано):
+
+[1] [2] [3] [4] [5]
+[6] [7] [8] [9] [10]
+[🔄 Новый список]
+[➕ Добавить анкету]
+```
+
+- `🔄 Новый список` / `🔄 Yangi ro'yxat` appears **only** when all 10 are processed (no blue buttons left). Pressing it loads the next 10.
+- When the base is exhausted, pressing it shows the toast `✅ Нет контактов для обзвона. Все контакты обработаны!` / `✅ Qo'ng'iroq uchun kontaktlar yo'q. Barcha kontaktlar qayta ishlangan!`.
+- `➕ Добавить анкету` / `➕ Anketa qo'shish` is blue and shown whenever adding is switched on (see `call-add-contact`).
+
+## 5. Empty list
+
+When there are no free women to call (the base is empty or all are assigned to others):
+
+```
+📋 Контакты для обзвона
+
+Свободных контактов нет
+
+[🔄 Обновить]
+```
+
+In Uzbek: `📋 Qo'ng'iroq uchun kontaktlar` / `Bo'sh kontaktlar yo'q` with `[🔄 Yangilash]`. Pressing `🔄 Обновить` tries to load again — if women appeared, the list redraws with buttons; if still none, the same empty screen returns.
+
+## 6. What `/start` does
+
+`/start` deletes the old messages, settles the women already called (they keep their result), keeps the rest still assigned to her, and drops a fresh anchor plus a fresh list at the bottom of the chat. The path is the same for a new and a returning trainee. Both `/start` and `🔄 Обновить` always reset to a clean view.
