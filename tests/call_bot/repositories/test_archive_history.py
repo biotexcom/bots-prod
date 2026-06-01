@@ -101,7 +101,10 @@ async def test_shared_multi_phone_archive_counts_once(
         )
     # One trash record (surrogate trash_id) sharing BOTH phones.
     trash_id = await _trash_record(
-        test_pool, _TRASH_ID_BASE + 20, p1, "rejected",
+        test_pool,
+        _TRASH_ID_BASE + 20,
+        p1,
+        "rejected",
         trashed_at="2026-05-10 10:00+00",
     )
     await test_pool.execute(
@@ -158,7 +161,10 @@ async def test_potential_archive_returns_event_free_text(
     # Potential archive writes generic trash_reason but a rich event.
     await _trash_record(test_pool, contact_number, phone, "archived_by_manager")
     await _archive_event(
-        test_pool, contact_number, reason_code="manager_custom", full_ru="камни в почках"
+        test_pool,
+        contact_number,
+        reason_code="manager_custom",
+        full_ru="камни в почках",
     )
 
     history = await repo.get_archive_history_by_contact(cid)
@@ -215,17 +221,26 @@ async def test_newest_row_event_wins_over_older_obzvon(
     cid = await _live_contact_with_phone(test_pool, phone)
     # Older trash row from обзвон (no event).
     await _trash_record(
-        test_pool, _TRASH_ID_BASE + 12, phone, "rejected",
+        test_pool,
+        _TRASH_ID_BASE + 12,
+        phone,
+        "rejected",
         trashed_at="2026-05-01 10:00+00",
     )
     # Newer trash row from Потенциальные (has event).
     newer_number = _TRASH_ID_BASE + 13
     await _trash_record(
-        test_pool, newer_number, phone, "archived_by_manager",
+        test_pool,
+        newer_number,
+        phone,
+        "archived_by_manager",
         trashed_at="2026-05-20 10:00+00",
     )
     await _archive_event(
-        test_pool, newer_number, reason_code="doctor_reject_reused", full_ru="отказ врача"
+        test_pool,
+        newer_number,
+        reason_code="doctor_reject_reused",
+        full_ru="отказ врача",
     )
 
     history = await repo.get_archive_history_by_contact(cid)
@@ -245,15 +260,24 @@ async def test_same_number_archived_three_times_counts_three(
     cid = await _live_contact_with_phone(test_pool, phone)
     contact_number = _TRASH_ID_BASE + 40
     await _trash_record(
-        test_pool, contact_number, phone, "rejected",
+        test_pool,
+        contact_number,
+        phone,
+        "rejected",
         trashed_at="2026-05-01 10:00+00",
     )
     await _trash_record(
-        test_pool, contact_number, phone, "wrong_gender",
+        test_pool,
+        contact_number,
+        phone,
+        "wrong_gender",
         trashed_at="2026-05-02 10:00+00",
     )
     await _trash_record(
-        test_pool, contact_number, phone, "not_exists",  # newest
+        test_pool,
+        contact_number,
+        phone,
+        "not_exists",  # newest
         trashed_at="2026-05-03 10:00+00",
     )
 

@@ -166,6 +166,7 @@ class TestDirectCall:
         resp_call = mock_logger.info.call_args_list[1]
         assert resp_call.args[0] == "unitalk_response"
         assert resp_call.kwargs["status"] == 200
+        assert resp_call.kwargs["body_status"] == "Success"
 
     @pytest.mark.parametrize(
         ("message", "expected_exception"),
@@ -239,3 +240,47 @@ class TestDirectCall:
 
         with pytest.raises(UnitalkError):
             await service.direct_call(sip="10001", number="+998901234567", meta="c_1")
+
+    async def test_http_4xx_error_body_maps_to_domain_exception(self) -> None:
+        # A 4xx carrying a JSON error body must map to the (non-retryable)
+        # domain exception via body-status handling — NOT raise_for_status,
+        # which would surface httpx.HTTPStatusError and be retried by
+        # @stamina.retry. Pins the server-error guard at ">= 500", not ">= 400":
+        # client errors are business errors, only 5xx are retryable.
+        client = AsyncMock(spec=httpx.AsyncClient)
+        response = httpx.Response(
+            400,
+            json={"status": "Error", "message": "Wrong phone"},
+            request=httpx.Request(
+                "POST", "https://api.unitalk.cloud/api/phones/directCall"
+            ),
+        )
+        client.post.return_value = response
+        service = _make_service(client=client)
+
+        with pytest.raises(WrongPhoneError):
+            await service.direct_call(sip="10001", number="invalid", meta="c_1")
+        client.post.assert_awaited_once()
+
+    async def test_http_200_unknown_status_logs_error_but_proceeds(self) -> None:
+        # API drift: a present-but-unrecognized status (neither "Success" nor
+        # "Error") is fail-safed to success (no raise) but logged at ERROR so it
+        # surfaces in the Telegram error topic instead of silently passing.
+        client = AsyncMock(spec=httpx.AsyncClient)
+        response = httpx.Response(
+            200,
+            json={"status": "Pending", "message": "Queued"},
+            request=httpx.Request(
+                "POST", "https://api.unitalk.cloud/api/phones/directCall"
+            ),
+        )
+        client.post.return_value = response
+        service = _make_service(client=client)
+
+        with patch("call_bot.services.unitalk_service.logger") as mock_logger:
+            # Must NOT raise — fail-safe to success.
+            await service.direct_call(sip="10001", number="+998901234567", meta="c_1")
+
+        client.post.assert_awaited_once()
+        error_events = [c.args[0] for c in mock_logger.error.call_args_list]
+        assert "unitalk_unknown_body_status" in error_events

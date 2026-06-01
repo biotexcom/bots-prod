@@ -77,7 +77,7 @@ class ContactPhoneRepository:
                    ORDER BY e.created_at DESC
                    LIMIT 1
                ) ce ON true
-               ORDER BY m.trashed_at DESC
+               ORDER BY m.trashed_at DESC, m.trash_id DESC
                LIMIT 1""",
             contact_id,
         )

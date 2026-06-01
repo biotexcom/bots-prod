@@ -58,11 +58,16 @@ class ContactRepository:
         """Fetch a contact from `contacts` first, fall back to `contacts_trash`.
 
         Phase S6 Phase 0: ids are preserved across the trash boundary, so a
-        single id resolves a contact in either table. The trash table has
-        fewer columns than `contacts` — missing fields are filled with safe
-        defaults that match the post-archive intent (status='archived',
-        no assignment, no streak, timestamps fall back to `trashed_at`).
-        Returns None when the id exists in neither table.
+        single id resolves a contact in either table. After migration 012
+        `contacts_trash.id` is NON-UNIQUE (the same contact number may have
+        several archival rows — archive is an append-only journal), so the
+        trash fallback deliberately returns the NEWEST archival via
+        `ORDER BY trashed_at DESC, trash_id DESC LIMIT 1` (the surrogate
+        `trash_id` is the deterministic tie-break when timestamps are equal).
+        The trash table has fewer columns than `contacts` — missing fields are
+        filled with safe defaults that match the post-archive intent
+        (status='archived', no assignment, no streak, timestamps fall back to
+        `trashed_at`). Returns None when the id exists in neither table.
         """
         live_row = await self._pool.fetchrow(
             "SELECT * FROM call_bot.contacts WHERE id = $1",
@@ -79,7 +84,7 @@ class ContactRepository:
                    last_call_status, trashed_at
                FROM call_bot.contacts_trash
                WHERE id = $1
-               ORDER BY trashed_at DESC
+               ORDER BY trashed_at DESC, trash_id DESC
                LIMIT 1""",
             contact_id,
         )

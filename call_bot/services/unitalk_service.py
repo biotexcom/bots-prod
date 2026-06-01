@@ -107,7 +107,7 @@ class UnitalkService:
             response.raise_for_status()
 
         try:
-            data = response.json()
+            data: dict[str, Any] = response.json()
         except ValueError as exc:
             # Success body is always JSON in prod (verified live). Guard the
             # rare non-JSON case so JSONDecodeError doesn't escape unhandled
@@ -116,13 +116,28 @@ class UnitalkService:
                 f"Unitalk non-JSON response: {response.status_code}"
             ) from exc
 
-        if response.status_code >= 400 or data.get("status") == "Error":
+        body_status = data.get("status")
+        if response.status_code >= 400 or body_status == "Error":
             _handle_api_error(response, sip=sip, number=number)
+
+        if body_status is not None and body_status != "Success":
+            # directCall is documented to return only "Success"/"Error". A
+            # present-but-unrecognized status is still treated as success
+            # (fail-safe), but logged at ERROR so an API drift surfaces in the
+            # Telegram error topic (logging.md §5 — no silent failure) instead
+            # of the trainee being silently stuck on a "звоним…" card.
+            logger.error(
+                "unitalk_unknown_body_status",
+                body_status=body_status,
+                status=response.status_code,
+                sip=sip,
+                meta=meta,
+            )
 
         logger.info(
             "unitalk_response",
             status=response.status_code,
-            body_status=data.get("status"),
+            body_status=body_status,
             sip=sip,
             meta=meta,
         )

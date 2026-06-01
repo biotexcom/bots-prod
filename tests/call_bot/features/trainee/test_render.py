@@ -12,13 +12,13 @@ from aiogram.exceptions import (
 )
 from aiogram.types import InlineKeyboardMarkup
 
+from call_bot.features.trainee.callbacks import TraineeAction
 from call_bot.features.trainee.render_batch import (
     _is_processed,
     build_batch_keyboard,
     contact_button_style,
     format_batch_text,
 )
-from call_bot.features.trainee.callbacks import TraineeAction
 from call_bot.features.trainee.render_card import (
     _edit_message,
     build_card_keyboard,

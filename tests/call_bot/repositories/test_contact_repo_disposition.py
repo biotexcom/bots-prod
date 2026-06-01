@@ -230,11 +230,14 @@ class TestMoveToTrash:
             old_trash_id,
         )
 
-        await repo.move_to_trash(contact.id, trash_reason="wrong_gender", trashed_by=100)
+        await repo.move_to_trash(
+            contact.id, trash_reason="wrong_gender", trashed_by=100
+        )
 
         # Old record still owns Q; the new record owns P. No mixing.
         old_phones = await test_pool.fetch(
-            "SELECT phone FROM call_bot.contact_phones_trash WHERE contact_trash_id = $1",
+            "SELECT phone FROM call_bot.contact_phones_trash"
+            " WHERE contact_trash_id = $1",
             old_trash_id,
         )
         assert [r["phone"] for r in old_phones] == ["998900000Q01"]
@@ -244,7 +247,8 @@ class TestMoveToTrash:
             contact.id,
         )
         new_phones = await test_pool.fetch(
-            "SELECT phone FROM call_bot.contact_phones_trash WHERE contact_trash_id = $1",
+            "SELECT phone FROM call_bot.contact_phones_trash"
+            " WHERE contact_trash_id = $1",
             new_trash_id,
         )
         assert [r["phone"] for r in new_phones] == ["998900000P01"]
