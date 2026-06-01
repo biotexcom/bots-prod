@@ -8,6 +8,7 @@ from itertools import chain
 import asyncpg
 import structlog
 from aiogram import Bot, Dispatcher
+from aiogram.exceptions import TelegramAPIError
 from aiogram.fsm.storage.base import BaseStorage
 from aiogram.fsm.storage.memory import SimpleEventIsolation
 from aiogram.fsm.storage.redis import RedisStorage
@@ -96,6 +97,65 @@ def create_dp(storage: BaseStorage) -> Dispatcher:
     return dp
 
 
+async def _set_webhook_forever(bot: Bot, url: str, secret: str) -> None:
+    """Register the webhook, retrying with capped backoff until Telegram accepts.
+
+    Telegram rejects setWebhook when it cannot resolve the webhook host (e.g. a
+    transient DuckDNS outage). That must NOT crash startup — the bot comes up and
+    this supervised background task keeps retrying until the webhook sticks. It is
+    cancelled on shutdown. Every 5th failure escalates to ERROR so a *persistent*
+    outage surfaces in the error topic, while a brief blip stays at WARNING.
+    """
+    delay = 5.0
+    attempt = 0
+    while True:
+        try:
+            async with asyncio.timeout(30):
+                await bot.set_webhook(url, secret_token=secret)
+        except asyncio.CancelledError:
+            raise
+        except (TimeoutError, TelegramAPIError, OSError):
+            attempt += 1
+            if attempt % 5 == 0:
+                logger.error("telegram_webhook_still_failing", url=url, attempt=attempt)
+            else:
+                logger.warning(
+                    "telegram_webhook_retry", url=url, attempt=attempt, retry_in=delay
+                )
+            await asyncio.sleep(delay)
+            delay = min(delay * 2, 300.0)
+        else:
+            logger.info("telegram_webhook_set", url=url, attempt=attempt)
+            return
+
+
+def _on_webhook_task_done(task: asyncio.Task[None]) -> None:
+    """Surface an unexpected webhook-task crash (supervised fire-and-forget)."""
+    if not task.cancelled() and (exc := task.exception()) is not None:
+        logger.error("telegram_webhook_task_failed", exc_info=exc)
+
+
+async def _setup_webhook(app: FastAPI, bot: Bot, url: str, secret: str) -> None:
+    """Set the webhook, but never let a transient failure crash startup.
+
+    Normal path: one quick attempt succeeds and the webhook is live before the app
+    serves. Failure path (Telegram can't resolve the host yet, e.g. a DuckDNS
+    outage): log and hand off to a supervised background task, then let startup
+    continue so the app comes up ``healthy`` and self-heals when DNS recovers.
+    """
+    try:
+        async with asyncio.timeout(15):
+            await bot.set_webhook(url, secret_token=secret)
+        logger.info("telegram_webhook_set", url=url, attempt=0)
+    except (TimeoutError, TelegramAPIError, OSError):
+        logger.warning("telegram_webhook_deferred", url=url)
+        task = asyncio.create_task(
+            _set_webhook_forever(bot, url, secret), name="set-webhook-retry"
+        )
+        task.add_done_callback(_on_webhook_task_done)
+        app.state.webhook_task = task
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     """Startup: migrations, bot info, Dispatcher, webhook. Shutdown: cleanup."""
@@ -175,12 +235,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         use_ngrok = settings.debug and settings.call.ngrok_domain
         domain = settings.call.ngrok_domain if use_ngrok else settings.domain
         webhook_url = f"https://{domain}/webhook/telegram"
-        async with asyncio.timeout(30):
-            await bot.set_webhook(
-                webhook_url,
-                secret_token=settings.telegram_webhook_secret,
-            )
-        logger.info("telegram_webhook_set", url=webhook_url)
+        await _setup_webhook(app, bot, webhook_url, settings.telegram_webhook_secret)
 
         await dp.emit_startup(bot=bot, dispatcher=dp)
     except Exception:
@@ -198,6 +253,15 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         await dp.emit_shutdown(bot=bot, dispatcher=dp)
     except Exception:
         logger.exception("shutdown_error", step="emit_shutdown")
+    webhook_task = getattr(app.state, "webhook_task", None)
+    if webhook_task is not None and not webhook_task.done():
+        webhook_task.cancel()
+        try:
+            await webhook_task
+        except asyncio.CancelledError:
+            pass
+        except Exception:
+            logger.exception("shutdown_error", step="webhook_task_cancel")
     try:
         async with asyncio.timeout(10):
             await bot.delete_webhook()
