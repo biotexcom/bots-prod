@@ -27,7 +27,7 @@ The heading is `📋 Карточка контакта` / `📋 Kontakt kartasi`
 
 ## 2. During a call
 
-After she presses 📞 the card shows:
+The instant she presses 📞 a short popup appears at the top — `📞 Звонок начат...` / `📞 Qo'ng'iroq boshlandi...` — then the card switches to:
 
 ```
 📞 Звонок идёт... Ожидайте ответа

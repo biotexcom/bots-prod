@@ -26,6 +26,7 @@ Checked in this order (first match wins):
 
 ## Call flow
 
+- `on_call` sets `callback_answer.text = call_initiated()` (`📞 Звонок начат...` / `📞 Qo'ng'iroq boshlandi...`) — the instant toast (`card.py:120`) before the CALLING render.
 - `on_call` → `manager_reader.get_by_telegram_id` (SIP line) → `card_fetcher.get_card_data` → `on_call_impl` → Unitalk:
   - OK → `call_state.set_calling` → render CALLING.
   - `WRONG_PHONE` → `set_error` + `mark_called("WRONG_PHONE")` + `logger.error("call_error_wrong_phone")` → `move_to_trash` (`dead_number`, `trashed_by=0`) → render ERROR.
