@@ -97,8 +97,14 @@ class ContactCardTemplates:
     @staticmethod
     def call_error_sip_busy() -> str:
         return _t(
-            ru="⚠️ Линия занята, попробуйте через пару минут",
-            uz="⚠️ Liniya band, bir necha daqiqadan so'ng urinib ko'ring",
+            ru=(
+                "🛑 Линия не в сети — проверьте, что в софтфоне выбрана ваша "
+                "линия и стоит статус «В сети»"
+            ),
+            uz=(
+                "🛑 Liniya tarmoqda yo'q — softfonda o'z liniyangiz tanlangani "
+                "va «Tarmoqda» holati turganini tekshiring"
+            ),
         )
 
     @staticmethod

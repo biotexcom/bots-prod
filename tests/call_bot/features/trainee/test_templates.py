@@ -116,6 +116,28 @@ class TestContactCardTemplates:
         assert isinstance(result, str)
         assert len(result) > 0
 
+    def test_call_error_sip_busy_ru(self) -> None:
+        token = _lang_var.set("ru")
+        try:
+            text = ContactCardTemplates.call_error_sip_busy()
+        finally:
+            _lang_var.reset(token)
+        assert text == (
+            "🛑 Линия не в сети — проверьте, что в софтфоне выбрана ваша "
+            "линия и стоит статус «В сети»"
+        )
+
+    def test_call_error_sip_busy_uz(self) -> None:
+        token = _lang_var.set("uz")
+        try:
+            text = ContactCardTemplates.call_error_sip_busy()
+        finally:
+            _lang_var.reset(token)
+        assert text == (
+            "🛑 Liniya tarmoqda yo'q — softfonda o'z liniyangiz tanlangani "
+            "va «Tarmoqda» holati turganini tekshiring"
+        )
+
 
 class TestStatusIcon:
     def test_none_returns_white_square(self) -> None:
