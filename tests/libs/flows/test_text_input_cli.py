@@ -163,3 +163,32 @@ class TestHandleConfirmCallback:
 
         assert result is not None
         assert result.cli_msg_ids == [1, 2]
+
+
+class TestStripConfirmLine:
+    def test_strips_russian_confirm(self) -> None:
+        from libs.flows.text_input_cli import strip_confirm_line
+
+        assert strip_confirm_line("Текст.\n\n**Подтверждаешь?**") == "Текст."
+
+    def test_strips_uzbek_confirm(self) -> None:
+        from libs.flows.text_input_cli import strip_confirm_line
+
+        assert strip_confirm_line("Matn.\n\nTasdiqlaysizmi?") == "Matn."
+
+    def test_strips_merge_confirm(self) -> None:
+        from libs.flows.text_input_cli import strip_confirm_line
+
+        out = strip_confirm_line("Лечение.\n\n**Добавил к лечению. Подтверждаешь?**")
+        assert out == "Лечение."
+
+    def test_preserves_midtext_question(self) -> None:
+        from libs.flows.text_input_cli import strip_confirm_line
+
+        text = "Будет ли продолжать? Пока неясно."
+        assert strip_confirm_line(text) == text
+
+    def test_already_clean_unchanged(self) -> None:
+        from libs.flows.text_input_cli import strip_confirm_line
+
+        assert strip_confirm_line("Доксициклин 14 дней.") == "Доксициклин 14 дней."

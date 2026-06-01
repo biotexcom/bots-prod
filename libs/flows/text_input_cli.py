@@ -8,6 +8,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import random
+import re
 import time
 from dataclasses import dataclass
 
@@ -30,6 +31,16 @@ from libs.templates.claude_streaming import ClaudeStreamingTemplates
 from libs.templates.flows import FlowPrompts
 
 logger = structlog.get_logger(__name__)
+
+_CONFIRM_RE = re.compile(
+    r"\s*\**\s*(Подтверждаешь\?|Tasdiqlaysizmi\?|Добавил к лечению\.\s*Подтверждаешь\?)\s*\**\s*$"
+)
+
+
+def strip_confirm_line(text: str) -> str:
+    """Safety net: the normalizer prompt no longer appends a confirmation line,
+    but if the model slips, drop a trailing «Подтверждаешь?»/«Tasdiqlaysizmi?»."""
+    return _CONFIRM_RE.sub("", text).rstrip()
 
 
 class NormalizerLockSG(StatesGroup):
