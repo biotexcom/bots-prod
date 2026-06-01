@@ -107,7 +107,7 @@ Main card after: `❌ 🔖 12 мая` + accordion with cancel reason.
 | Done | `🟢 🔖 16 мая` + accordion |
 | Cancelled | `❌ 🔖 12 мая` + accordion |
 
-Track C always has accordion (task description). On the main card, Track C line renders FIRST (before A, B, D) — see `main-card.md`.
+Track C always has accordion (task description). On the main card, Track C line renders FIRST (before A, B, D) — see the main card.
 
 ---
 

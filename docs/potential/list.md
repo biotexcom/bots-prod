@@ -99,7 +99,7 @@ No text entered → no blockquote.
 | `Камила Исраилова Болатовна` | `Камила И. Б.` |
 
 One word → full. Two+ words → first in full, rest abbreviated to first letter + dot.
-On the card — full name (see `main-card.md`).
+On the card — full name (see the main card).
 
 ### 1.4. Month abbreviations
 
@@ -121,7 +121,7 @@ All active `↳` lines use a single format:
 | target == today | `{icon} сегодня` | `{icon} bugun` |
 | target < today | `{icon} {date} ⚠️ {N} дн. назад` | `{icon} {date} ⚠️ {N} k. oldin` |
 
-Closed actions do not appear in list `↳` — they are only visible in idle rows (§1.7) and on the card (see `main-card.md`).
+Closed actions do not appear in list `↳` — they are only visible in idle rows (§1.7) and on the card (see the main card).
 
 ### 1.6. Action line format catalog
 
@@ -168,16 +168,16 @@ Blockquote: if trainee entered text (after rescheduling).
 
 Contact with no active actions (all completed or not started, not 🆕):
 
-`💤 {status_icon} {domain_icon} {date}` + optional blockquote + optional coke counter.
+`💤 {outcome} {action} {date}` + optional blockquote + optional coke counter.
 
-**status_icon** — outcome of the last closed action:
+**Outcome icon** — outcome of the last closed action:
 | Outcome | Icon | When |
 |---|---|---|
 | Closed successfully | ✅ | Period came, coke finished, analyses came, treatment done, other done, DIF done, doctor approved |
 | Doctor (🥼/🥼🥼) rejected | 🔴 | 1st or 2nd doctor rejected the candidate. Not the same as ❌ |
 | All other negative | ❌ | No-show, stopped coke, cancelled period/other, skipped DIF, didn't fly |
 
-**domain_icon** — icon of the most recently closed action (by close date desc). Same-date tiebreak: the action that the trainee closed **last** wins (most recent click).
+**Action icon** — icon of the most recently closed action (by close date desc). Same-date tiebreak: the action that the trainee closed **last** wins (most recent click).
 
 **Coke counter** — always shown when icon is 💊: `{days taken}/{total course}`.
 - Standard course: `16/21` (took 16 days out of 21).
@@ -600,7 +600,7 @@ Opening search → resets filter. Opening filter → resets search. `[🔄 Об�
 [1][2][3][4][5]
 ```
 
-Blue (primary). Pressing → main message redrawn as contact card (see `main-card.md`).
+Blue (primary). Pressing → main message redrawn as contact card (see the main card).
 Card selection + pagination are visible on ALL screens (list, filter overlay, search overlay) — always when there are records. Empty list hides both rows.
 
 ---

@@ -71,4 +71,4 @@ If the batch is already empty, the «номер свободен» screen stays 
 
 ## 6. All on one message
 
-Everything happens via edit_message on the main message. No new messages created (except manager's phone input which is immediately deleted).
+Everything happens by editing the main message in place. No new messages created (except manager's phone input which is immediately deleted).

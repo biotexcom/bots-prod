@@ -16,7 +16,7 @@ Visible in all card modes including IN_PROGRAM.
 
 ## 2. Manager selection screen
 
-Pressing `[🔄 Передать]` → edit_message. Card header and track lines stay the same. Buttons replaced with manager list:
+Pressing `[🔄 Передать]` → the screen is edited in place. Card header and track lines stay the same. Buttons replaced with manager list:
 
 ```
 👩 Дилноза Ахмедова
@@ -49,8 +49,4 @@ No confirmation step. One tap = transfer complete.
 
 ## 4. Back
 
-`[◀ Назад]` / `[◀ Orqaga]` → edit → main card (all track buttons). No DB changes.
-
-## 5. Event
-
-`candidate_events`: `event_type = "contact_reassigned"`, `payload = {"to_manager_id": N, "to_manager_name": "..."}`, `created_by = current manager telegram_id`.
+`[◀ Назад]` / `[◀ Orqaga]` → edit → main card (all track buttons). No data changes.
