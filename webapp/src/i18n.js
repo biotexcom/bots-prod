@@ -129,6 +129,10 @@ export const PHONE_ERRORS = {
   username_invalid_chars: { ru: "Только буквы, цифры и _", uz: "Faqat harflar, raqamlar va _" },
   username_too_short: { ru: "Минимум 5 символов", uz: "Kamida 5 belgi" },
   username_too_long: { ru: "Максимум 32 символа", uz: "Ko'pi bilan 32 belgi" },
+  primary_must_be_uz: {
+    ru: "Основной номер — только узбекский (+998)",
+    uz: "Asosiy raqam faqat o'zbek (+998)",
+  },
 };
 
 /** Country codes for phone dropdown. */
