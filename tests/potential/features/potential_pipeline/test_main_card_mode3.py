@@ -72,7 +72,13 @@ def _card(
     card.contact.children_count = 1
     card.contact.cesarean_count = 0
     card.contact.program_type = None
-    card.phones = [MagicMock()]
+    phone = MagicMock()
+    phone.phone = "+998901234567"
+    phone.is_primary = True
+    phone.has_whatsapp = False
+    phone.has_telegram = False
+    phone.telegram_username = None
+    card.phones = [phone]
     return card
 
 
