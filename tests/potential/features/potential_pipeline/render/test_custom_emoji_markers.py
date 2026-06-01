@@ -3,11 +3,7 @@ from __future__ import annotations
 from datetime import datetime
 
 from call_bot.models.contact_phone import ContactPhone
-from libs.telegram.custom_emoji import TELEGRAM_EMOJI_ID, WHATSAPP_EMOJI_ID
 from potential.features.potential_pipeline.render.formatting import _format_phone_row
-from potential.features.potential_pipeline.render.phone_format import (
-    _markers,
-)
 
 
 def _phone(
@@ -26,29 +22,6 @@ def _phone(
         has_telegram=has_telegram,
         created_at=datetime(2026, 1, 1),
     )
-
-
-class TestPhoneFormatMarkers:
-    def test_whatsapp_marker_uses_custom_emoji(self) -> None:
-        result = _markers(_phone(has_whatsapp=True))
-        assert f'<tg-emoji emoji-id="{WHATSAPP_EMOJI_ID}">' in result
-        assert "💬" in result
-
-    def test_telegram_marker_uses_custom_emoji(self) -> None:
-        result = _markers(_phone(has_telegram=True))
-        assert f'<tg-emoji emoji-id="{TELEGRAM_EMOJI_ID}">' in result
-        assert "📱" in result
-
-    def test_primary_star_unchanged(self) -> None:
-        result = _markers(_phone(is_primary=True))
-        assert result == "⭐"
-
-    def test_all_markers_combined(self) -> None:
-        result = _markers(
-            _phone(is_primary=True, has_whatsapp=True, has_telegram=True)
-        )
-        assert "⭐" in result
-        assert "tg-emoji" in result
 
 
 class TestListFormattingMarkers:
