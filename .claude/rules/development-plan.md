@@ -79,13 +79,12 @@ Strict order. No skip. No reorder. No parallel. The whole post-work runs in a fr
 | Phase | Status | Design | Plan |
 |---|---|---|---|
 
-### ad_whatsapp (WhatsApp ad intake — 4 phases, W1→W2→W3, W4 independent)
+### ad_whatsapp (WhatsApp ad intake — 3 phases, W1→W2→W3)
 | Phase | Status | Design | Plan |
 |---|---|---|---|
 | W1 — extract intake core to libs/ad_intake + Channel + has_ad (refactor) | scoped | `docs/plans/2026-05-31-ad-whatsapp-w1-libs-core-design.md` | — |
 | W2 — WhatsApp webhook intake + migration 011 + parked + WA badge | scoped | `docs/plans/2026-05-31-ad-whatsapp-w2-webhook-intake-design.md` | — |
 | W3 — reconciliation poller (chakrahq API safety net) | scoped | `docs/plans/2026-05-31-ad-whatsapp-w3-poller-design.md` | — |
-| W4 — clickable WhatsApp/Telegram links in cards (independent) | scoped | `docs/plans/2026-05-31-ad-whatsapp-w4-card-links-design.md` | — |
 
 ### infra
 | Phase | Status | Design | Plan |
