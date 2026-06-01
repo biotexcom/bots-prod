@@ -29,7 +29,7 @@ from aiogram.types import InlineKeyboardMarkup
 from call_bot.repositories.redis_session import RedisTraineeSession
 from libs.i18n import _t
 from libs.telegram.edit_message import edit_message
-from libs.templates.main_keyboard import ActiveTab, build_tab_row
+from libs.templates.main_keyboard import ActiveTab, LOCKED_TABS, build_tab_row
 
 logger = structlog.get_logger(__name__)
 
@@ -170,6 +170,7 @@ class MainMessageService:
         main_msg_id: int,
         content_text: str,
         content_kb: InlineKeyboardMarkup | None,
+        blocked_tabs: frozenset[ActiveTab] = frozenset(),
     ) -> None:
         """Edit the main message and, on tab flip, also flip anchor colours.
 
@@ -195,7 +196,9 @@ class MainMessageService:
         if prev_tab == active_tab:
             return
         # Tab flipped — also update the anchor (and persist active_tab inside).
-        await self.update_anchor_tab(telegram_id, active_tab=active_tab)
+        await self.update_anchor_tab(
+            telegram_id, active_tab=active_tab, blocked_tabs=blocked_tabs
+        )
         logger.info(
             "active_tab_flipped",
             telegram_id=telegram_id,
@@ -260,3 +263,18 @@ class MainMessageService:
             active_tab=active,
             blocked_tabs=blocked_tabs,
         )
+
+    async def sync_obzvon_anchor(self, telegram_id: int) -> None:
+        """Bug #1: the 💎/❓ tabs stay red the whole time the Обзвон surface is
+        locked (a contact card is open OR the add-contact flow is in progress)
+        and flip to blue only when the trainee returns to the list.
+
+        Single source of truth for the Обзвон red-block. Off the Обзвон tab this
+        is a no-op (blocked-tab colours apply only to that surface).
+        """
+        if await self._session.get_active_tab(telegram_id) != "obzvon":
+            return
+        current = await self._session.get_current_contact_id(telegram_id)
+        adding = await self._session.get_adding_contact(telegram_id)
+        blocked = LOCKED_TABS if (current is not None or adding) else frozenset()
+        await self.set_anchor_block(telegram_id, blocked_tabs=blocked)

@@ -337,3 +337,95 @@ async def test_set_anchor_block_clear_blocked(
     await svc.set_anchor_block(42, blocked_tabs=frozenset())
 
     bot_mock.edit_message_reply_markup.assert_awaited_once()
+
+# ---------- sync_obzvon_anchor (Bug #1) ----------
+
+
+async def test_sync_obzvon_anchor_card_open_blocks_red(
+    session_mock: AsyncMock, bot_mock: MagicMock
+) -> None:
+    from unittest.mock import AsyncMock as AM
+    from unittest.mock import patch
+
+    session_mock.get_active_tab = AM(return_value="obzvon")
+    session_mock.get_current_contact_id = AM(return_value=42)
+    session_mock.get_adding_contact = AM(return_value=False)
+    svc = MainMessageService(session_mock, bot_mock)
+
+    with patch.object(MainMessageService, "set_anchor_block", AM()) as block:
+        await svc.sync_obzvon_anchor(99)
+
+    block.assert_awaited_once_with(99, blocked_tabs=frozenset({"potential", "qa"}))
+
+
+async def test_sync_obzvon_anchor_adding_contact_blocks_red(
+    session_mock: AsyncMock, bot_mock: MagicMock
+) -> None:
+    from unittest.mock import AsyncMock as AM
+    from unittest.mock import patch
+
+    session_mock.get_active_tab = AM(return_value="obzvon")
+    session_mock.get_current_contact_id = AM(return_value=None)
+    session_mock.get_adding_contact = AM(return_value=True)
+    svc = MainMessageService(session_mock, bot_mock)
+
+    with patch.object(MainMessageService, "set_anchor_block", AM()) as block:
+        await svc.sync_obzvon_anchor(99)
+
+    block.assert_awaited_once_with(99, blocked_tabs=frozenset({"potential", "qa"}))
+
+
+async def test_sync_obzvon_anchor_both_clear_goes_blue(
+    session_mock: AsyncMock, bot_mock: MagicMock
+) -> None:
+    from unittest.mock import AsyncMock as AM
+    from unittest.mock import patch
+
+    session_mock.get_active_tab = AM(return_value="obzvon")
+    session_mock.get_current_contact_id = AM(return_value=None)
+    session_mock.get_adding_contact = AM(return_value=False)
+    svc = MainMessageService(session_mock, bot_mock)
+
+    with patch.object(MainMessageService, "set_anchor_block", AM()) as block:
+        await svc.sync_obzvon_anchor(99)
+
+    block.assert_awaited_once_with(99, blocked_tabs=frozenset())
+
+
+async def test_sync_obzvon_anchor_off_tab_is_noop(
+    session_mock: AsyncMock, bot_mock: MagicMock
+) -> None:
+    from unittest.mock import AsyncMock as AM
+    from unittest.mock import patch
+
+    session_mock.get_active_tab = AM(return_value="potential")
+    svc = MainMessageService(session_mock, bot_mock)
+
+    with patch.object(MainMessageService, "set_anchor_block", AM()) as block:
+        await svc.sync_obzvon_anchor(99)
+
+    block.assert_not_awaited()
+
+
+async def test_render_main_passes_blocked_tabs_to_anchor_on_flip(
+    session_mock: AsyncMock, bot_mock: MagicMock
+) -> None:
+    from unittest.mock import AsyncMock as AM
+    from unittest.mock import patch
+
+    session_mock.get_active_tab = AM(return_value="obzvon")
+    svc = MainMessageService(session_mock, bot_mock)
+
+    with patch.object(MainMessageService, "update_anchor_tab", AM()) as upd:
+        await svc.render_main(
+            99,
+            active_tab="potential",
+            main_msg_id=4242,
+            content_text="x",
+            content_kb=None,
+            blocked_tabs=frozenset({"obzvon"}),
+        )
+
+    upd.assert_awaited_once_with(
+        99, active_tab="potential", blocked_tabs=frozenset({"obzvon"})
+    )
