@@ -6,10 +6,8 @@ import html as _html
 from typing import Final
 
 from libs.i18n import _city_display, _lang_var, _t
+from libs.templates.phone_block import format_phone_block
 from potential.features.potential_pipeline.render.bmi import format_bmi
-from potential.features.potential_pipeline.render.phone_format import (
-    format_phones_block,
-)
 from potential.models.card_data import PotentialCardData
 
 # Map stored blood-type enum string ("III+") → display ("III(+)") per design §7.6.
@@ -83,14 +81,6 @@ def _program_line(program_type: str | None, *, bold_label: bool) -> str | None:
     return f"🎯 {label_block}"
 
 
-def _primary_username(card: PotentialCardData) -> str | None:
-    """Lift the telegram_username from the primary phone (if any)."""
-    primary = next((p for p in card.phones if p.is_primary), None)
-    if primary and primary.telegram_username:
-        return primary.telegram_username
-    return None
-
-
 def build_main_card_header(
     card: PotentialCardData,
     *,
@@ -111,7 +101,7 @@ def build_main_card_header(
     )
     if bcc_line:
         lines.append(bcc_line)
-    phones_block = format_phones_block(card.phones, _primary_username(card))
+    phones_block = format_phone_block(card.phones)
     if phones_block:
         lines.append("")
         lines.append(phones_block)
