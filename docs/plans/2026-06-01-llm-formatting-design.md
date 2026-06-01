@@ -1,8 +1,9 @@
 # Design — LLM/assistant rich-text formatting (bold / italic / code) (2026-06-01)
 
-Status: **ready for Plan** (after owner confirms the open questions in §9). This is
-the **Design** step. Next: `superpowers:writing-plans` →
-`docs/plans/2026-06-01-llm-formatting.md` (TDD steps).
+Status: **ready for Plan** — §9 decisions locked by owner (2026-06-01). This is the
+**Design** step. Next: `superpowers:writing-plans` →
+`docs/plans/2026-06-01-llm-formatting.md` (TDD steps). No owner input is pending;
+the plan can proceed straight from the locked decisions in §9.
 
 ## Reading guide for the Plan/Execute session (READ FIRST)
 - Every fact here is grounded in the current code (file:line as of 2026-06-01).
@@ -151,15 +152,20 @@ Decision on the regex subset, ordering, and edge cases is in §6/§9.
 - A regression/visual note: final Telegram **rendering** (does it look bold?) can
   only be confirmed on a real client — list it as a manual post-deploy check.
 
-## 9. OPEN QUESTIONS for the owner (confirm before Plan)
-1. **Subset**: bold + italic + `code` only (recommended), or also `_underscore_`,
-   strikethrough `~~`, links? (More = more mangling risk on medical text.)
-2. **Library vs hand-rolled**: a tiny in-repo regex converter (recommended — zero
-   deps, full control, matches the «we generate the tags» safety story) vs adopting
-   `aiogram.utils.formatting` / `telegramify-markdown` (a dependency decision per
-   CLAUDE.md «stack is LOCKED»).
-3. **Scope of surfaces now**: do both surfaces (normalizer + QA + cards) in one
-   phase (recommended — same helper, same risk), or QA-only / normalizer-only first?
+## 9. DECISIONS (locked by owner — 2026-06-01)
+1. **Subset = `**bold**`, `*italic*`, `` `code` `` ONLY.** No `_underscore_`, no
+   `~~strikethrough~~`, no links — they add mangling risk on medical text and the
+   prompts don't use them. The converter recognises exactly these three.
+2. **Hand-rolled in-repo regex converter** (`libs/telegram/markdown_html.py`). No
+   new dependency — matches CLAUDE.md «stack is LOCKED» and the «we generate the
+   tags» safety story (full control over exactly which tags can appear). Do NOT add
+   `telegramify-markdown` / pull in `aiogram.utils.formatting` as a parser.
+3. **All three surfaces in ONE phase** (normalizer review + QA answer via
+   `send_llm_text`, and card accordions via `format_full_text_block`). Same helper,
+   same risk profile — splitting buys nothing.
+
+These are final; the plan implements them directly. No further owner confirmation
+needed before Plan/Execute.
 
 ## 10. Spec-sync (final task of the phase)
 - `docs/potential/` and the QA assistant spec: state that bold / italic / button
