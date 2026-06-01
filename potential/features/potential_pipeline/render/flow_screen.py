@@ -8,7 +8,7 @@ for TextInputLLMConfig / DatePickerConfig / PreconfirmConfig.
 from __future__ import annotations
 
 from collections.abc import Awaitable, Callable
-from typing import Any
+from typing import Any, Literal
 
 import structlog
 from aiogram import Bot
@@ -44,6 +44,21 @@ from potential.services.protocols import CardFetcher
 
 logger = structlog.get_logger(__name__)
 
+# The closed set of track surfaces build_flow_screen_text knows how to render.
+# A Literal (not a free str) makes a typo/omission a mypy error at the call site
+# instead of a silent header-only render (the failure mode bug #4 was).
+type TrackContext = Literal[
+    "period",
+    "coke",
+    "other",
+    "dif",
+    "flight",
+    "analyses",
+    "treatment",
+    "doctor_1st",
+    "doctor_2nd",
+]
+
 
 def _header_with_override(
     header: str, full_ru_override: str, full_uz_override: str
@@ -62,7 +77,7 @@ def build_flow_screen_text(
     *,
     card: PotentialCardData,
     program_type: str | None = None,
-    track_context: str | None = None,
+    track_context: TrackContext | None = None,
     full_ru_override: str = "",
     full_uz_override: str = "",
 ) -> str:
@@ -138,7 +153,7 @@ async def show_stage2_calendar(
     cancel_label: str,
     card_fetcher: CardFetcher,
     lang: str,
-    track_context: str | None = None,
+    track_context: TrackContext | None = None,
     full_ru_override: str = "",
     full_uz_override: str = "",
     telegram_id: int = 0,
@@ -192,7 +207,7 @@ async def show_stage2_calendar(
 
 def make_flow_screen_builder(
     *,
-    track_context: str | None = None,
+    track_context: TrackContext | None = None,
 ) -> Callable[[int, int, Any], Awaitable[str]]:
     async def _builder(
         telegram_id: int,
