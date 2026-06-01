@@ -78,16 +78,24 @@ def parse_stream_line(line: str) -> StreamEvent | None:
 
 
 class ClaudeProcessManager:
-    __slots__ = ("_cwd", "_pending_stops", "_processes")
+    __slots__ = ("_cwd", "_max_turns", "_pending_stops", "_processes", "_tools")
 
-    def __init__(self, cwd: str) -> None:
+    def __init__(self, cwd: str, *, max_turns: int | None = 3, tools: str = "") -> None:
+        # `tools`: "" disables all tools (the eager-rules normalizer needs none),
+        # "default" enables all, or a name list like "Skill". `max_turns=None`
+        # drops the cap (let the model decide when it is done) — required by the
+        # QA assistant, whose Skills flow is specs-index → topic skill → answer
+        # and so needs several tool-using turns. Defaults preserve the legacy
+        # no-tools, 3-turn behaviour for subclasses that pass nothing.
         self._cwd = cwd
+        self._max_turns = max_turns
+        self._tools = tools
         self._processes: dict[int, asyncio.subprocess.Process] = {}
         self._pending_stops: set[asyncio.Task[None]] = set()
 
     async def start(self, telegram_id: int) -> None:
         await self.stop(telegram_id)
-        proc = await asyncio.create_subprocess_exec(
+        args = [
             "claude",
             "-p",
             "--input-format",
@@ -98,10 +106,13 @@ class ClaudeProcessManager:
             "--verbose",
             "--model",
             "sonnet",
-            "--max-turns",
-            "3",
             "--tools",
-            "",
+            self._tools,
+        ]
+        if self._max_turns is not None:
+            args += ["--max-turns", str(self._max_turns)]
+        proc = await asyncio.create_subprocess_exec(
+            *args,
             stdin=asyncio.subprocess.PIPE,
             stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.PIPE,
@@ -175,7 +186,9 @@ class ClaudeProcessManager:
                     line = raw_line.decode().strip()
                     if not line:
                         continue
-                    logger.debug("claude_process_raw_line", tid=telegram_id, line=line[:300])
+                    logger.debug(
+                        "claude_process_raw_line", tid=telegram_id, line=line[:300]
+                    )
                     raw = parse_stream_line(line)
                     if raw is None:
                         continue
@@ -197,7 +210,9 @@ class ClaudeProcessManager:
                         return
                     elif raw.kind == "error":
                         logger.warning(
-                            "claude_process_stream_error", tid=telegram_id, error=raw.text
+                            "claude_process_stream_error",
+                            tid=telegram_id,
+                            error=raw.text,
                         )
                         yield StreamEvent(kind="error", text=raw.text)
                         return
