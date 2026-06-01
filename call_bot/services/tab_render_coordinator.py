@@ -177,16 +177,18 @@ class TabRenderCoordinator:
             )
         elif target == "obzvon":
             text, kb = await self._render_obzvon(telegram_id)
-            current = await self._session.get_current_contact_id(telegram_id)
+            open_contact_id = await self._session.get_current_contact_id(telegram_id)
             adding = await self._session.get_adding_contact(telegram_id)
-            blocked = LOCKED_TABS if (current is not None or adding) else frozenset()
+            blocked_tabs = (
+                LOCKED_TABS if (open_contact_id is not None or adding) else frozenset()
+            )
             await self._main_msg.render_main(
                 telegram_id,
                 active_tab=target,
                 main_msg_id=main_msg_id,
                 content_text=text,
                 content_kb=kb,
-                blocked_tabs=blocked,
+                blocked_tabs=blocked_tabs,
             )
         else:
             text, kb = await self._render_potential(telegram_id)

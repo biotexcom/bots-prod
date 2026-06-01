@@ -296,9 +296,7 @@ async def test_sync_obzvon_anchor_called_on_successful_render(
     svc = WebhookCardRenderer(
         card_fetcher_mock, bot_mock, session_mock, settings_obj, main_msg_mock
     )
-    with patch(
-        "call_bot.services.webhook_card_renderer.render_card", new=AsyncMock()
-    ):
+    with patch("call_bot.services.webhook_card_renderer.render_card", new=AsyncMock()):
         await svc.render_if_active(111, 42)
     main_msg_mock.sync_obzvon_anchor.assert_awaited_once_with(111)
 

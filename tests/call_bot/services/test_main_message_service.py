@@ -338,6 +338,7 @@ async def test_set_anchor_block_clear_blocked(
 
     bot_mock.edit_message_reply_markup.assert_awaited_once()
 
+
 # ---------- sync_obzvon_anchor (Bug #1) ----------
 
 

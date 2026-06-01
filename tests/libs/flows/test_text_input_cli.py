@@ -262,7 +262,13 @@ class TestNormalizationTaskStoresPureText:
             mod, "stream_to_draft", new=AsyncMock(return_value=("ИМТ < 18.", None))
         ):
             await mod._normalization_task(
-                42, bot, pm, state, prompt="p", entity_id=100, cli_msg_ids=[1],
+                42,
+                bot,
+                pm,
+                state,
+                prompt="p",
+                entity_id=100,
+                cli_msg_ids=[1],
             )
 
         assert bot.send_message.await_count == 2
