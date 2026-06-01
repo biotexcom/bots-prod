@@ -1,9 +1,12 @@
 """Unit tests for DispositionService."""
 
-from unittest.mock import AsyncMock
+from contextlib import asynccontextmanager
+from unittest.mock import AsyncMock, MagicMock
 
+import asyncpg
 import pytest
 
+from call_bot.errors import PipelineEntryWriteError
 from call_bot.services.disposition_service import DispositionService
 
 
@@ -11,12 +14,141 @@ from call_bot.services.disposition_service import DispositionService
 def mock_repo() -> AsyncMock:
     repo = AsyncMock()
     repo.apply_disposition.return_value = 0
+    repo.apply_disposition_on_conn.return_value = 0
     return repo
 
 
 @pytest.fixture
-def service(mock_repo: AsyncMock) -> DispositionService:
-    return DispositionService(repo=mock_repo)
+def mock_pipeline() -> AsyncMock:
+    p = AsyncMock()
+    p.record_on_conn.return_value = 999
+    return p
+
+
+@pytest.fixture
+def fake_pool() -> MagicMock:
+    conn = AsyncMock()
+
+    @asynccontextmanager
+    async def _txn():  # type: ignore[no-untyped-def]
+        yield
+
+    conn.transaction = MagicMock(side_effect=_txn)
+
+    pool = MagicMock()
+
+    @asynccontextmanager
+    async def _acquire():  # type: ignore[no-untyped-def]
+        yield conn
+
+    pool.acquire = MagicMock(side_effect=_acquire)
+    pool._conn = conn  # expose for assertions
+    return pool
+
+
+@pytest.fixture
+def service(
+    mock_repo: AsyncMock, mock_pipeline: AsyncMock, fake_pool: MagicMock
+) -> DispositionService:
+    return DispositionService(
+        repo=mock_repo, pool=fake_pool, pipeline_entry=mock_pipeline
+    )
+
+
+class TestPipelineDispositions:
+    async def test_wants_program_opens_txn_sets_hot_records_pipeline(
+        self,
+        service: DispositionService,
+        mock_repo: AsyncMock,
+        mock_pipeline: AsyncMock,
+    ) -> None:
+        await service.apply_disposition(
+            contact_id=1,
+            disposition="wants_program",
+            telegram_id=100,
+            unitalk_state="ANSWER",
+            seconds_talk=42,
+            cause=16,
+        )
+        kwargs = mock_repo.apply_disposition_on_conn.call_args.kwargs
+        assert kwargs["status"] == "hot"
+        assert kwargs["reset_streak"] is True
+        assert kwargs["increment_streak"] is False
+        mock_repo.apply_disposition.assert_not_called()  # plain path NOT used
+        mock_pipeline.record_on_conn.assert_awaited_once()
+        prec = mock_pipeline.record_on_conn.call_args
+        assert prec.kwargs["disposition"] == "wants_program"
+        assert prec.kwargs["contact_id"] == 1
+
+    async def test_thinking_sets_warm(
+        self,
+        service: DispositionService,
+        mock_repo: AsyncMock,
+        mock_pipeline: AsyncMock,
+    ) -> None:
+        await service.apply_disposition(
+            contact_id=1,
+            disposition="thinking",
+            telegram_id=100,
+            unitalk_state="ANSWER",
+            seconds_talk=10,
+            cause=16,
+        )
+        assert (
+            mock_repo.apply_disposition_on_conn.call_args.kwargs["status"] == "warm"
+        )
+        mock_pipeline.record_on_conn.assert_awaited_once()
+
+    async def test_non_pipeline_disposition_uses_plain_path(
+        self,
+        service: DispositionService,
+        mock_repo: AsyncMock,
+        mock_pipeline: AsyncMock,
+    ) -> None:
+        await service.apply_disposition(
+            contact_id=1,
+            disposition="no_answer",
+            telegram_id=100,
+            unitalk_state="NOANSWER",
+            seconds_talk=0,
+            cause=18,
+        )
+        mock_repo.apply_disposition.assert_awaited_once()
+        mock_repo.apply_disposition_on_conn.assert_not_called()
+        mock_pipeline.record_on_conn.assert_not_called()
+
+    async def test_trash_disposition_skips_pipeline(
+        self,
+        service: DispositionService,
+        mock_repo: AsyncMock,
+        mock_pipeline: AsyncMock,
+    ) -> None:
+        await service.apply_disposition(
+            contact_id=1,
+            disposition="rejected",
+            telegram_id=100,
+            unitalk_state="ANSWER",
+            seconds_talk=5,
+            cause=16,
+        )
+        mock_repo.move_to_trash.assert_awaited_once()
+        mock_pipeline.record_on_conn.assert_not_called()
+
+    async def test_pipeline_write_failure_raises_domain_error(
+        self,
+        service: DispositionService,
+        mock_pipeline: AsyncMock,
+    ) -> None:
+        mock_pipeline.record_on_conn.side_effect = asyncpg.PostgresError("boom")
+        with pytest.raises(PipelineEntryWriteError):
+            await service.apply_disposition(
+                contact_id=1,
+                disposition="wants_program",
+                telegram_id=100,
+                unitalk_state="ANSWER",
+                seconds_talk=42,
+                cause=16,
+            )
 
 
 class TestApplyDisposition:
@@ -37,36 +169,6 @@ class TestApplyDisposition:
             trashed_by=100,
         )
         mock_repo.apply_disposition.assert_not_called()
-
-    async def test_wants_program_sets_hot(
-        self, service: DispositionService, mock_repo: AsyncMock
-    ) -> None:
-        await service.apply_disposition(
-            contact_id=1,
-            disposition="wants_program",
-            telegram_id=100,
-            unitalk_state="ANSWER",
-            seconds_talk=42,
-            cause=16,
-        )
-        mock_repo.apply_disposition.assert_called_once()
-        kwargs = mock_repo.apply_disposition.call_args.kwargs
-        assert kwargs["status"] == "hot"
-        assert kwargs["reset_streak"] is True
-        assert kwargs["increment_streak"] is False
-
-    async def test_thinking_sets_warm(
-        self, service: DispositionService, mock_repo: AsyncMock
-    ) -> None:
-        await service.apply_disposition(
-            contact_id=1,
-            disposition="thinking",
-            telegram_id=100,
-            unitalk_state="ANSWER",
-            seconds_talk=42,
-            cause=16,
-        )
-        assert mock_repo.apply_disposition.call_args.kwargs["status"] == "warm"
 
     async def test_no_answer_increments_streak(
         self, service: DispositionService, mock_repo: AsyncMock

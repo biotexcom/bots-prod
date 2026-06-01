@@ -20,6 +20,7 @@ __all__ = [
     "ContactNotFoundError",
     "InfraError",
     "PhoneValidationError",
+    "PipelineEntryWriteError",
     "SipNotFoundError",
     "SipNotReadyError",
     "UnitalkError",
@@ -65,3 +66,10 @@ class WrongPhoneError(UserError):
 
 class PhoneValidationError(CallBotError):
     """Phone validation failed in webapp form."""
+
+
+class PipelineEntryWriteError(InfraError):
+    """Pipeline-entry transaction failed (status/event/marker rolled back).
+
+    Infra error: reply to the trainee + logger.exception so the topic gets it.
+    """
