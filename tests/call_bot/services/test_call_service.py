@@ -104,6 +104,8 @@ class TestCallServiceCall:
             telegram_id=123, contact_id=456, phone="+998901234567"
         )
         assert result.before_call_error == CallError.SIP_BUSY
+        # No call ever connected -> contact must NOT be marked called.
+        mock_deps.call_marker.mark_called.assert_not_called()
 
     async def test_wrong_phone_moves_to_trash(self, service, mock_deps):
         mock_deps.call_initiator.direct_call.side_effect = WrongPhoneError(phone="+1")
