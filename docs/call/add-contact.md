@@ -1,74 +1,96 @@
-# Add contact — ➕ Добавить анкету
+---
+name: call-add-contact
+description: Use when the manager asks about adding a new woman by hand from the call list — the plus button, typing a phone number, the format checks, the three ownership results (already yours, taken by another, free), and creating her card.
+---
 
-Phone number check before opening the webapp form.
+# Add a contact by hand — ➕ Добавить анкету
+
+> **!! STRICT RULE !!**
+> This document describes ONLY what the manager sees in Telegram — buttons, messages, emojis, popups.
+> NO code, NO variable names, NO database columns, NO programming terms.
+> Every rule must be understandable by a non-technical person looking at the Telegram screen.
+
+The trainee can add a woman by hand — for example a number she got from an acquaintance rather than from the import. She first types the phone, the bot checks who (if anyone) already owns it, and only a free number leads to a creation form.
 
 ---
 
-## 1. Button on batch list
+## 1. Where it starts
 
-`[➕ Добавить анкету]` / `[➕ Anketa qo'shish]` — blue, top of batch list. Replaces the previous direct webapp button.
-
-## 2. Phone input
-
-Pressing `[➕ Добавить анкету]` → edit main message:
+The last row of the call list carries a blue button:
 
 ```
-📱 Введите номер телефона / 📱 Telefon raqamini kiriting
+[➕ Добавить анкету]   /   [➕ Anketa qo'shish]
+```
+
+It is shown whenever adding is switched on. Pressing it edits the working message into the phone prompt and adds a cancel row:
+
+```
+📱 Введите номер телефона   /   📱 Telefon raqamini kiriting
 
 [◀ Отмена]
 ```
 
-Manager types a phone number in the chat.
+At the same moment the 💎 and ❓ tabs on the anchor turn **red** — while she is adding a contact she cannot leave for another tab (see `call-tabs`). They turn blue again on cancel or after the card is saved.
 
-### 2.1. Phone validation
+---
 
-Before checking ownership, the bot validates the format. If invalid — bot replies with ⚠️ error. Both messages (manager's input + error reply) disappear after 3 seconds. The main message with prompt stays — manager can try again.
+## 2. Typing the number
 
-| What's wrong | Message RU | Message UZ |
+The trainee types a phone number straight into the chat. The bot checks the **format first**. If the format is wrong, the bot answers with the matching ⚠️ message; then BOTH her message and the error reply disappear after a few seconds, while the prompt stays in place, so she retries on a clean screen.
+
+| What is wrong | RU | UZ |
 |---|---|---|
-| No `+` at start | `⚠️ Номер должен начинаться с +` | `⚠️ Raqam + bilan boshlanishi kerak` |
-| Non-digits after `+` | `⚠️ После + только цифры` | `⚠️ + dan keyin faqat raqamlar` |
-| Too short or too long (not 10-15 digits) | `⚠️ Номер от 10 до 15 цифр` | `⚠️ Raqam 10 dan 15 gacha raqam` |
-| Number doesn't exist for the country | `⚠️ Номер не существует для этой страны` | `⚠️ Bu mamlakat uchun raqam mavjud emas` |
+| No `+` at the start | `⚠️ Номер должен начинаться с +` | `⚠️ Raqam + bilan boshlanishi kerak` |
+| Something other than digits after the `+` | `⚠️ После + только цифры` | `⚠️ + dan keyin faqat raqamlar` |
+| Not 10 to 15 digits | `⚠️ Номер от 10 до 15 цифр` | `⚠️ Raqam 10 dan 15 gacha raqam` |
+| The number is not real for that country | `⚠️ Номер не существует для этой страны` | `⚠️ Bu mamlakat uchun raqam mavjud emas` |
 
-Valid format example: `+998901234567`. Invalid: `998901234567` (no +), `+998 90 123` (spaces), `+998` (too short).
+Valid example: `+998901234567`. Wrong: `998901234567` (no `+`), `+998 90 123` (spaces), `+998` (too short).
 
-If the number passes validation — the manager's message is deleted and the bot proceeds to ownership check (§3).
+When the format is good, her typed message is removed and the bot moves on to the ownership check.
 
-## 3. Phone check
+---
 
-The bot checks if the phone number is already assigned to any contact in the system.
+## 3. Whose number is it — THREE results
 
-### 3.1. Phone taken
+The bot looks up whether the number already belongs to a woman in the system. There are three possible answers:
+
+| Result | Message RU | Message UZ | Buttons |
+|---|---|---|---|
+| Free | `✅ Номер свободен` | `✅ Raqam bo'sh` | `[◀ Отмена]  [➕ Создать анкету]` |
+| Already in her own list | `✅ Она уже в твоём списке` | `✅ U allaqachon sizning ro'yxatingizda` | `[◀ Отмена]` |
+| Taken by another trainee | `⚠️ Закреплён за {имя}` | `⚠️ {имя} ga biriktirilgan` | `[◀ Отмена]` |
+
+For the two "taken" results she can only press `[◀ Отмена]` and go back; to try a different number she cancels and presses `[➕ Добавить анкету]` again.
+
+For a free number the second button appears:
 
 ```
-⚠️ Закреплён за Мавлудой / ⚠️ Мавлуда ga biriktirilgan
-
-[◀ Отмена]
-```
-
-Manager must press `[◀ Отмена]` to return to batch list. To try another number: cancel → press `[➕ Добавить анкету]` again.
-
-### 3.2. Phone free
-
-```
-✅ Номер свободен / ✅ Raqam bo'sh
+✅ Номер свободен   /   ✅ Raqam bo'sh
 
 [◀ Отмена]  [➕ Создать анкету]
 ```
 
-Both buttons blue, one row. `[➕ Создать анкету]` opens webapp with `?phone=998...` — phone field pre-filled.
+Both blue, in one row. `[➕ Создать анкету]` opens the Mini App with the phone already filled in.
 
-## 4. After webapp
+---
 
-On save the webapp window closes. The bot then returns the обзвон surface to normal: the main message edits back to the batch list (when the trainee has an active batch), and the 💎 / ❓ tabs turn back blue — the trainee can open потенциальные / Q&A again. The new contact is saved, but it does not appear in this batch list — it is added outside the trainee's current call batch.
+## 4. Creating the card in the Mini App
 
-If the batch is already empty, the «номер свободен» screen stays until the trainee presses `[◀ Отмена]` or `/start`; the tabs still return to blue.
+The form needs at least a **name** and **one phone**:
+- **Name** — 3 to 100 letters, Cyrillic OR Latin (not mixed), at most 3 words; it is saved with each word capitalised.
+- **Phones** — 1 to 5 numbers, exactly one marked as the **main** one, and the main number must be Uzbek (starts with `+998`) or saving is refused.
 
-## 5. Cancel
+Note: the "free number" screen in step 3 only checks the *format*, so a non-Uzbek number passes that screen — but if it is set as the main number on the form, saving is refused.
 
-`[◀ Отмена]` on any screen → edit → batch list. No changes.
+---
 
-## 6. All on one message
+## 5. After saving
 
-Everything happens by editing the main message in place. No new messages created (except manager's phone input which is immediately deleted).
+The Mini App window closes, the 💎 and ❓ tabs turn blue again, and the working message redraws back to the call list. The new woman is **not** in the current batch — she appears at the next `🔄 Новый список` and goes straight into Потенциальные (she is never placed back into the call queue).
+
+---
+
+## 6. Cancel and the one-message rule
+
+`[◀ Отмена]` on any screen returns to the list with no changes. Everything happens by editing the one working message in place — the only extra message ever created is the trainee's typed phone, and that one is deleted right after the check.
