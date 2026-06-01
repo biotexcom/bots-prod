@@ -188,6 +188,14 @@ class TestStripConfirmLine:
         text = "Будет ли продолжать? Пока неясно."
         assert strip_confirm_line(text) == text
 
+    def test_strips_only_trailing_trigger_not_leading(self) -> None:
+        # End-anchored: the exact trigger word appearing NOT at the end must be
+        # left intact (kills a regex mutant that drops the `$` end-anchor).
+        from libs.flows.text_input_cli import strip_confirm_line
+
+        text = "Подтверждаешь? Но это в начале фразы. Реальный текст."
+        assert strip_confirm_line(text) == text
+
     def test_already_clean_unchanged(self) -> None:
         from libs.flows.text_input_cli import strip_confirm_line
 

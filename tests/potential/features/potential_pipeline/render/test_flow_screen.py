@@ -282,6 +282,19 @@ class TestFlowScreenStandaloneOverride:
         assert "<blockquote expandable>" in text
         assert "пьёт витамины" in text
 
+    def test_override_single_language_shows_accordion(self) -> None:
+        # RU present, UZ empty (degraded translation): the OR-guard must still
+        # render. Kills a mutant turning `not (ru or uz)` into `not (ru and uz)`,
+        # which would drop the text whenever either side is empty.
+        card = _mk_card_all_tracks()
+        text = build_flow_screen_text(
+            card=card,
+            full_ru_override="перенос по болезни",
+            full_uz_override="",
+        )
+        assert "<blockquote expandable>" in text
+        assert "перенос по болезни" in text
+
     def test_no_override_no_context_header_only(self) -> None:
         card = _mk_card_all_tracks()
         text = build_flow_screen_text(card=card)
