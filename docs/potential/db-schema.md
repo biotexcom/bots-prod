@@ -283,7 +283,7 @@ Trainee нажала `[🟢 Пришла]` — анализы сданы, ждё
 }
 ```
 
-Параллельно: `UPDATE contacts SET status='archived', archived_at=now()` + RPC `move_to_trash(contact_id, trash_reason='archived_by_manager')`.
+Параллельно: `UPDATE contacts SET status='archived'` + RPC `move_to_trash(contact_id, trash_reason='archived_by_manager')` (колонки `archived_at` нет — finalization-timestamps выводятся из `candidate_events`, см. §«Phase S1b»).
 
 ### 10. `contact_returned_to_queue`
 
@@ -426,7 +426,9 @@ Both DIF + Flight sub-track lines can appear simultaneously (e.g. DIF injected +
 
 Существующая таблица архива. При архивации через `[🗑 В архив]` бот вызывает RPC `move_to_trash(contact_id, trash_reason="archived_by_manager")` — RPC копирует запись из `contacts` в `contacts_trash` (и телефоны аналогично `contact_phones_trash`).
 
-**Воронка Потенциальных не меняет структуру `contacts_trash`** — использует существующий механизм архивации.
+**Структура ключа (миграция 012):** у `contacts_trash` суррогатный первичный ключ `trash_id` (`bigint identity`). Колонка `id` хранит **исходный номер контакта** и **больше не уникальна** — один контакт может иметь несколько строк-архиваций (append-only журнал; аналитика группируется по номеру + дате + причине). `contact_phones_trash.contact_trash_id` теперь ссылается на `trash_id`. Rationale: до 012 повторная архивация контакта, чей номер уже лежал в корзине, падала с PK-коллизией (кнопки «в корзину» молчали) — суррогатный ключ убирает краш.
+
+**Воронка Потенциальных не меняет логику архивации** — использует существующий RPC `move_to_trash`.
 
 ---
 

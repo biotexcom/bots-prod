@@ -88,6 +88,8 @@ Track line shown only for `[📋 Готовая]`. Auto-criteria and `[✏️ С
 
 Contact moves to archive. Disappears from the list permanently. History in event history preserved.
 
+A contact can be sent to archive **more than once** — each archiving is a separate record, and previous ones are kept (for reason/date analytics). Nothing is overwritten. The «🗂 Ранее была в архиве (N раз)» note on the call card shows the true number of separate archivings, not just «once». / Kontaktni arxivga **bir necha marta** yuborish mumkin — har bir yuborish alohida yozuv, oldingilari saqlanadi (sabab/sana tahlili uchun). «🗂 Ранее была в архиве (N раз)» belgisi alohida arxivlashlar sonini ko'rsatadi.
+
 ### 1.6. Archive event
 
 ---
