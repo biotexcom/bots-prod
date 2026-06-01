@@ -1,0 +1,46 @@
+# System — batch-distribution (the engine)
+
+Engine-only — the manager never sees distribution on screen, so there is NO manager twin. Source of truth: `call_bot/` code + `db/migrations/call_bot/`.
+
+When several trainees work at once, each gets her own contacts with no overlap. Atomicity is via `FOR UPDATE SKIP LOCKED` inside the `assign_batch` RPC.
+
+## Contact lifecycle (status)
+
+| Status | Meaning | Handed to others? |
+|---|---|---|
+| `new` | free in the pool | yes |
+| `assigned` | handed to a trainee, shown in her list | no |
+| `called` | called, awaiting disposition | no |
+| `warm` | pinned (thinking) | no |
+| `hot` | pinned (wants program / manually added) | no |
+| `blocked` | operator-blocked, 30-day wait | no |
+| `archived` | 5× missed in a row, 60-day wait | no |
+| `in_program` | terminal, manager moved her | no |
+
+Transitions: `new → assigned` (`assign_batch`); `assigned → called` (webhook ANSWER/NOANSWER/BUSY/FAIL or 🔄); `called → warm/hot/blocked/archived` (disposition); `called → DELETE→contacts_trash` (trash dispositions); `assigned` stays `assigned` on `/start` (reconcile); `assigned → new` on «Новый список» (`release_and_get_batch`); `warm/hot/blocked/archived → assigned` via lazy timer return inside `assign_batch`.
+
+**Do NOT transition to `called`:** NOMONEY, BUSYOUT, SIP_NOT_FOUND, SIP_BUSY, API_DOWN (system errors → stay `assigned`). **WRONG_PHONE** → deleted to `contacts_trash` with reason `dead_number`.
+
+## assign_batch RPC (`db/migrations/call_bot`)
+
+`assign_batch(p_telegram_id, count, after_id)`:
+1. Selects free contacts: `status='new'` OR matured-by-timer (lazy return): `no_answer/busy/phone_off/unavailable` + 3 days; `not_talked/no_audio` + 1 day; `blocked` + 30 days; `archived` + 60 days.
+2. Atomically sets `status='assigned'`, `assigned_to=p_telegram_id`, and (Phase 77a) resets `disposition=NULL`, `disposition_at=NULL`, `disposition_by=NULL`, `noanswer_streak=0`, `last_call_status=NULL`.
+3. Wraps around with `after_id=0` if nothing follows the cursor.
+4. `last_contact_id` saved in Redis as the next-batch cursor.
+
+A brand-new trainee: `calc_start_position()` splits the base by the number of active trainees to pick a start id. (`assign_priority_batch` is the ad-priority variant.)
+
+## /start orchestration
+
+`cmd_start` (`handlers/start.py`): drain legacy anchor → batch-delete tracked ids (≤100/call) → `clear_cleanup_msg_ids` → `reconcile(telegram_id)` (TaskGroup: called contacts → `mark_called_batch`, except NOMONEY/BUSYOUT; the rest stay `assigned`) → `clear_batch` (clears `batch` + `batch_ad_fresh`, preserves the `last_contact_id` cursor) → load batch (`resume_batch` for returning, `calc_start_position` + `get_batch` for new) → install anchor + main.
+
+NOTE: the start.py module docstring still calls this step `reset_keep_cursor`; the live method is `clear_batch` (the cursor lives in `last_contact_id`, which `clear_batch` does not touch). The old name is a stale docstring.
+
+## «Новый список» — release_and_get_batch
+
+Shown only when all batch contacts are processed (server-guarded — see `system/batch-list.md`). `release_and_get_batch`: `release_assigned()` (all `assigned → new`) then `get_batch()` for the next 10 after the cursor. Differs from `/start`, which keeps `assigned`.
+
+## contacts columns (distribution-relevant)
+
+`status text`, `assigned_to bigint`, `assigned_at timestamptz`, `last_call_status text`, `last_call_cause integer`, `disposition text`, `disposition_at timestamptz`, `disposition_by bigint`, `noanswer_streak integer`. Full schema → `system/db-schema.md`. Business rules after a call → `system/disposition.md`.

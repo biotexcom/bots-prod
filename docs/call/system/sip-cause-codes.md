@@ -21,8 +21,10 @@
 |--------|----------|-------|-----|-------------|---------|------------|
 | WRONG_PHONE | Unitalk отклонил номер | ⚠️ Номер неверный, обзванивайте следующих | Нет | Красный | **Да** | Да |
 | SIP_NOT_FOUND | SIP линия не найдена | 🛑 Ваш SIP номер не работает | Да | **Синий** | **Нет** | Нет |
-| SIP_BUSY | SIP линия занята | ⚠️ Линия занята, попробуйте через пару минут | Да | **Синий** | **Нет** | Нет |
+| SIP_BUSY | SIP линия не в сети | 🛑 Линия не в сети — проверьте, что в софтфоне выбрана ваша линия и стоит статус «В сети» | Да | **Синий** | **Нет** | Нет |
 | API_DOWN | Unitalk API упал | ⚠️ Проблемы с телефонией, попробуйте через полчаса | Да | **Синий** | **Нет** | Нет |
+
+(`SIP_BUSY` text verified against `templates/contact_card.py::call_error_sip_busy` — the earlier "Линия занята, попробуйте через пару минут" wording was stale.)
 
 ## Определения
 
@@ -38,7 +40,7 @@
 3. **SIP_NOT_FOUND/SIP_BUSY/API_DOWN = системные ошибки** — звонок даже не начался. Контакт остаётся `assigned`, кнопка синяя
 4. **"Новый список"** появляется только когда все 10 контактов `processed`. NOMONEY, BUSYOUT и SIP ошибки НЕ processed → кнопка не появится пока девушка не перезвонит
 5. **BUSYOUT = системная ошибка** — все внешние линии заняты на стороне Unitalk. Как NOMONEY: контакт остаётся assigned, кнопка синяя
-6. **FAIL/41 = звонок оборвался** — временный сбой сети (Temporary Failure). Кнопка 📞 не показывается (пока нет данных — ждём last_call_cause аналитику)
+6. **FAIL/41 = звонок оборвался** — временный сбой сети (Temporary Failure). Кнопка 📞 не показывается (в `_NO_CALL_COMBOS`).
 
 ## Алерты в error topic
 
@@ -90,6 +92,12 @@ cause=16 ("Normal Clearing") — 95% звонков.
 | 41 | Временный сбой | Temporary Failure |
 | 42 | Перегрузка сети | Switching Equipment Congestion |
 | 127 | Неизвестная ошибка шлюза | Interworking, Unspecified |
+
+## Pending — Phase 83 (NOT this phase)
+
+`FAIL/18`, `FAIL/31`, `FAIL/65` are seen in production but are NOT in `_RESULT_BY_COMBO`, so today they fall through to `CallResult.UNKNOWN` → `logger.error("unknown_call_combo")` and the card shows `⚠️ Неизвестная ошибка, попробуйте ещё раз`. Mapping these to proper results (a retry card + auto-trash for dead numbers) is **Phase 83** — bot code, a separate phase. Do not document a mapping here until it ships.
+
+Log levels confirmed against code: `unitalk_busyout` = WARNING, `dead_number_detected` = ERROR, `unitalk_nomoney` = ERROR, `call_error_wrong_phone` = ERROR, `unknown_call_combo` = ERROR.
 
 ---
 

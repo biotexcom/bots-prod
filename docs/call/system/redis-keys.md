@@ -1,30 +1,41 @@
-# Redis Keys — call_bot
+# System — Redis keys (call_bot)
 
-## Session Hash
+Engine-only — no manager twin. Source of truth: `call_bot/repositories/redis_session.py` + `redis_call_state.py`.
 
-| Key | Format | Fields | TTL | Cleanup |
-|-----|--------|--------|-----|---------|
-| `call:session:{telegram_id}` | hash | `batch` (JSON int[]), `last_contact_id` (int), `msg_id` (int), `onboarding_step` (int), `msg_ids` (JSON int[]) | none | `/start` (partial), deactivation (full) |
+## Session hash — `call:session:{telegram_id}`
 
-## Call State Hash
+| Field | Type | Meaning |
+|---|---|---|
+| `batch` | JSON int[] | the current up-to-10 contact ids |
+| `batch_ad_fresh` | JSON int[] | which of the batch are fresh ad leads (badge) |
+| `last_contact_id` | int | cursor for the next batch (keyset pagination) |
+| `active_tab` | `"obzvon"` / `"potential"` / `"qa"` | single source of truth for what the trainee sees (S5b) |
+| `main_msg_id` | int | THE working message the bot keeps editing |
+| `anchor_msg_id` | int | the inline-tab anchor message above the main (S5c) |
+| `current_contact_id` | int | the card currently open (used by the webhook to decide whether to render) |
+| `adding_contact` | `"1"` while the add-contact flow is active | drives the 💎/❓ red tab block |
+| `last_start_msg_id` | int | the trainee's most recent `/start` message, deleted by the NEXT `/start` |
 
-| Key | Format | Fields | TTL | Cleanup |
-|-----|--------|--------|-----|---------|
-| `call:state:{telegram_id}` | hash | `{contact_id}` → JSON: result, seconds_talk, phone, started_at, before_call_error, lang, cause | none | deactivation (full) |
+There is NO `onboarding_step` (onboarding was removed — S5b). The old `msg_id` / `msg_ids` fields are superseded by `main_msg_id` / `anchor_msg_id` + the separate cleanup list. TTL: none (persists across restart).
 
-## Calling Flag
+## Cleanup list — `call:session:{telegram_id}:cleanup`
 
-| Key | Format | Value | TTL | Cleanup |
-|-----|--------|-------|-----|---------|
-| `call:calling:{telegram_id}` | string | `"1"` | 60s | auto-expire, `set_result()`/`set_error()`/`clear_calling()` |
+Append-only list (`rpush`) of every bot-sent message id, drained and batch-deleted on `/start` (`track_cleanup_msg_id` / `get_cleanup_msg_ids` / `clear_cleanup_msg_ids`).
 
-## Menu Message ID
+## Call-state hash — `call:state:{telegram_id}`
 
-| Key | Format | Value | TTL | Cleanup |
-|-----|--------|-------|-----|---------|
-| `menu:{prefix}` | string | message_id | none | bot shutdown (`delete_menu`) |
+Field `{contact_id}` → JSON per contact: `started_at`, `phone`, `result`, `seconds_talk`, `before_call_error`, `lang`, `cause`, **`answered`** (set by the `CALL_ANSWER` webhook → enables ✏️). TTL: none. Set by `set_calling` / `set_result(cause=)` / `set_error`; read by `get_state` / `get_batch_states`.
+
+## Calling flag — `call:calling:{telegram_id}`
+
+String `"1"`, TTL 60s — safety net for a missed webhook. Cleared by `set_result` / `set_error` / `clear_calling` or auto-expire.
+
+## Menu message id — `menu:{prefix}`
+
+String message_id, cleaned on bot shutdown (`delete_menu`).
 
 ## Lifecycle
-- **`/start`**: delete tracked messages → reconcile → `reset_keep_cursor` (clears batch, msg_id, onboarding_step; preserves last_contact_id, msg_ids)
-- **Deactivation**: delete tracked messages → `session.reset()` (full delete) + `call_state.reset()` (full delete)
-- **Calling flag**: auto-expires after 60s (safety net for missed webhooks)
+
+- **`/start`**: drain legacy anchor → batch-delete tracked ids → `clear_cleanup_msg_ids` → reconcile → `clear_batch` (clears `batch` + `batch_ad_fresh`, preserves `last_contact_id` and the rest) → load batch → install anchor + main. (The start.py docstring still calls this `reset_keep_cursor`; the live method is `clear_batch`.)
+- **Deactivation**: delete tracked messages → `session.reset()` (full `unlink`) + `call_state.reset()` (full delete).
+- **Calling flag**: auto-expires after 60s.

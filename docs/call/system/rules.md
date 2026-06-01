@@ -57,7 +57,7 @@
 ### Одно сообщение, много состояний (trainee)
 - Сообщение 2 от `/start` — единственное рабочее сообщение
 - `_edit_message()` — edit; при ошибке (удалено пользователем, бот заблокирован, контент не изменился) лог и return. Новое сообщение не создаётся; восстановление — через `/start`
-- Состояния: onboarding → batch list → contact card → calling → result → batch list
+- Состояния: batch list → contact card → calling → result → batch list (онбординга нет — удалён в S5b)
 - Все переходы через `edit_message_text` одного и того же сообщения
 
 ### Шаблоны (i18n)
@@ -77,31 +77,12 @@
 - `TraineeAction(CallbackData, prefix="trainee")` с полями `action: str`, `contact_id: int | None`
 - Все trainee-действия через единый CallbackData, различаются по `action`
 
-## Обновление инструкции (ОБЯЗАТЕЛЬНО)
+## Документация = ПАРА manager + system (актуальная модель)
 
-После реализации каждой фичи — обновить `OnboardingTemplates.help_instruction()` в `call_bot/features/trainee/templates/onboarding.py`. Текст инструкции — единственное место, где девушка узнаёт о новых возможностях.
+Старый `trainee/`-уровень удалён. Каждая обзвон-фича теперь = ПАРА:
+- `docs/call/<x>.md` — MANAGER-спек (что видит человек; англ. proza + RU/UZ дословно; ноль кода). Это и есть `SKILL.md` помощника (frontmatter `name: call-<x>` + `description`).
+- `docs/call/system/<x>.md` — SYSTEM-спек (файлы, БД, redis, ветки).
 
-Каждый спек должен содержать секцию **"Обновление инструкции"** с точным текстом, который добавляется в инструкцию (ru + uz). Без этой секции спек считается неполным.
+Движок, который менеджер не видит на экране, имеет ТОЛЬКО system-файл (`batch-distribution`, `db-schema`). Полные правила — в `CLAUDE.md` § SPEC SYNC и `.claude/rules/development-plan.md`.
 
-## Порядок написания спеков
-
-### trainee/ (приватный чат)
-1. `onboarding.md` — /start, инструкция, "Понятно"
-2. `batch.md` — список контактов (10 шт), навигация, "Новый список"
-3. `call.md` — звонок через Unitalk, ожидание, результаты
-4. `edit-contact.md` — редактирование полей контакта (✏️, FSM, валидация, кнопки выбора)
-5. `call-refresh.md` — кнопка 🔄 Обновить (fallback при пропущенном webhook, 15 сек таймаут, History API)
-6. `call-status.md` — выбор статуса звонка + deep link + sync при редактировании (ранее `call-status-sheets.md`; интеграция с Google Sheets удалена в Phase S1a)
-7. `telegram-message.md` — автосообщение в Telegram после звонка (Telethon)
-8. `telegram-folders.md` — автоперемещение чата в папку "Biotexcom"
-9. `batch-distribution.md` — распределение контактов между девушками (ЧЕРНОВИК, требует обсуждения)
-10. `contact-funnel.md` — воронка статусов + правила архивации (ЧЕРНОВИК, требует обсуждения)
-
-### topic/ (топик в группе)
-5. `menu.md` — меню с кнопками (provide_menu)
-6. `upload-csv.md` — загрузка CSV контактов
-7. `add-trainee.md` — добавление трейни (5 шагов: ID → паспорт → псевдоним → email → пароль)
-8. `trainee-list.md` — список трейни, карточка, активация/деактивация
-
-### system/
-9. `webhook.md` — Unitalk webhook (CALL_END), FastAPI endpoint
+Удалённые/несуществующие фичи (НЕ документировать): онбординг (удалён S5b), родной редактор полей (✏️ открывает Mini App), Telethon-рассылка и автопапки (никогда не построены), Google Sheets (удалены S1a), таблица `call_log` (никогда не существовала).
