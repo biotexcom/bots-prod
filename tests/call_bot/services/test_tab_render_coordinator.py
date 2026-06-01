@@ -418,3 +418,47 @@ async def test_switch_to_qa_file_not_found(
 
     assert result.popup_text is not None
     assert "⚠️" in result.popup_text
+
+
+async def test_switch_to_obzvon_with_open_card_passes_red_blocked_tabs(
+    coord: TabRenderCoordinator,
+    session_mock: AsyncMock,
+    card_fetcher_mock: AsyncMock,
+    main_msg_mock: AsyncMock,
+) -> None:
+    """Bug #1: switching back to Обзвон while a card is open paints 💎/❓ red."""
+    from unittest.mock import patch
+
+    session_mock.get_active_tab = AsyncMock(return_value="potential")
+    session_mock.get_current_contact_id = AsyncMock(return_value=555)
+    session_mock.get_adding_contact = AsyncMock(return_value=False)
+    card_data = MagicMock()
+    card_data.call_state = MagicMock(lang="ru")
+    card_data.contact = MagicMock(id=555, disposition=None)
+    card_data.phones = []
+    card_fetcher_mock.get_card_data = AsyncMock(return_value=card_data)
+
+    with patch(
+        "call_bot.services.tab_render_coordinator.build_card_content",
+        return_value=("CARD_TEXT", MagicMock()),
+    ):
+        await coord.switch_tab(TID, target="obzvon")
+
+    kwargs = main_msg_mock.render_main.await_args.kwargs
+    assert kwargs["blocked_tabs"] == frozenset({"potential", "qa"})
+
+
+async def test_switch_to_obzvon_no_card_passes_empty_blocked_tabs(
+    coord: TabRenderCoordinator,
+    session_mock: AsyncMock,
+    main_msg_mock: AsyncMock,
+) -> None:
+    session_mock.get_active_tab = AsyncMock(return_value="potential")
+    session_mock.get_current_contact_id = AsyncMock(return_value=None)
+    session_mock.get_adding_contact = AsyncMock(return_value=False)
+    session_mock.get_batch = AsyncMock(return_value=[])
+
+    await coord.switch_tab(TID, target="obzvon")
+
+    kwargs = main_msg_mock.render_main.await_args.kwargs
+    assert kwargs["blocked_tabs"] == frozenset()
