@@ -172,7 +172,9 @@ async def _normalization_task(
         return
 
     if error_text or not final_text:
-        logger.warning(
+        # ERROR (not warning): a Claude-process failure is prod-reachable infra
+        # and MUST reach the Telegram error topic (.claude/rules/error-handling.md §3).
+        logger.error(
             "normalizer_claude_error",
             tid=tid,
             error=error_text or "empty_response",
@@ -299,7 +301,9 @@ async def handle_confirm_callback(
                 final_uz = event.text or final_uz
                 break
             elif event.kind == "error":
-                logger.warning(
+                # ERROR (not warning): prod-reachable Claude failure → error topic
+                # (.claude/rules/error-handling.md §3).
+                logger.error(
                     "normalizer_translation_error",
                     tid=tid,
                     contact_id=entity_id,

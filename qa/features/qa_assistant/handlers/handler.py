@@ -41,6 +41,15 @@ async def on_question_logic(
     )
 
     if error_text is not None:
+        # ERROR: a Claude-process failure is prod-reachable infra and MUST reach
+        # the Telegram error topic (.claude/rules/error-handling.md §3). The user
+        # still gets a classified banner below — this is for operator visibility.
+        logger.error(
+            "qa_claude_error",
+            tid=telegram_id,
+            question=question,
+            error=error_text,
+        )
         final_text = ClaudeStreamingTemplates.classify_error(error_text)
     else:
         final_text = final_text or "..."
