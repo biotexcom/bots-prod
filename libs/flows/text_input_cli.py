@@ -27,6 +27,7 @@ from libs.services.claude_streaming import (
     waiting_animation,
 )
 from libs.telegram.colored_button import styled_button
+from libs.telegram.llm_message import send_llm_text
 from libs.templates.claude_streaming import ClaudeStreamingTemplates
 from libs.templates.flows import FlowPrompts
 
@@ -188,6 +189,8 @@ async def _normalization_task(
         return
 
     is_clarification = final_text.lstrip().startswith("❓")
+    # normalized = stored DATA (pure); display_text = what the manager sees.
+    normalized = final_text if is_clarification else strip_confirm_line(final_text)
     cancel_btn = styled_button(
         FlowPrompts.flow_cancel_label(),
         FlowStepCb(step=FlowStepAction.CANCEL).pack(),
@@ -198,6 +201,7 @@ async def _normalization_task(
         reply_markup = InlineKeyboardMarkup(
             inline_keyboard=[[cancel_btn]],
         )
+        display_text = final_text  # a question — show as-is
     else:
         confirm_btn = styled_button(
             FlowPrompts.confirm_label(),
@@ -212,13 +216,9 @@ async def _normalization_task(
         reply_markup = InlineKeyboardMarkup(
             inline_keyboard=[[confirm_btn, edit_btn], [cancel_btn]],
         )
+        display_text = f"{normalized}\n\n{FlowPrompts.confirm_question()}"
 
-    final_msg = await bot.send_message(
-        chat_id=tid,
-        text=final_text,
-        parse_mode="HTML",
-        reply_markup=reply_markup,
-    )
+    final_msg = await send_llm_text(bot, tid, display_text, reply_markup=reply_markup)
     cli_msg_ids.append(final_msg.message_id)
 
     logger.info(
@@ -235,7 +235,7 @@ async def _normalization_task(
 
     await state.update_data(
         cli_msg_ids=cli_msg_ids,
-        last_normalized_text=final_text,
+        last_normalized_text=normalized,
     )
 
 

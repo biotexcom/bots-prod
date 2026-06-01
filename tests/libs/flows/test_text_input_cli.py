@@ -192,3 +192,78 @@ class TestStripConfirmLine:
         from libs.flows.text_input_cli import strip_confirm_line
 
         assert strip_confirm_line("Доксициклин 14 дней.") == "Доксициклин 14 дней."
+
+
+class TestNormalizationTaskStoresPureText:
+    async def _run(self, final_text: str) -> tuple[AsyncMock, AsyncMock]:
+        from unittest.mock import patch
+
+        import libs.flows.text_input_cli as mod
+
+        state = AsyncMock()
+        state.get_state.return_value = "OtherFlowSG:waiting_llm_review"
+        bot = AsyncMock()
+        sent = MagicMock()
+        sent.message_id = 777
+        bot.send_message.return_value = sent
+        pm = AsyncMock()
+
+        with patch.object(
+            mod, "stream_to_draft", new=AsyncMock(return_value=(final_text, None))
+        ):
+            await mod._normalization_task(
+                42,
+                bot,
+                pm,
+                state,
+                prompt="p",
+                entity_id=100,
+                cli_msg_ids=[1, 2],
+            )
+        return state, bot
+
+    async def test_confirm_suffix_not_stored_but_shown(self) -> None:
+        state, bot = await self._run("Доксициклин 14 дней.\n\n**Подтверждаешь?**")
+
+        stored = state.update_data.await_args.kwargs["last_normalized_text"]
+        assert stored == "Доксициклин 14 дней."
+        shown = bot.send_message.await_args.kwargs["text"]
+        assert "Доксициклин 14 дней." in shown
+        assert "Подтверждаешь?" in shown
+
+    async def test_clarification_stored_verbatim_no_confirm(self) -> None:
+        state, bot = await self._run("❓ Уточните дозировку")
+
+        stored = state.update_data.await_args.kwargs["last_normalized_text"]
+        assert stored == "❓ Уточните дозировку"
+        shown = bot.send_message.await_args.kwargs["text"]
+        assert shown == "❓ Уточните дозировку"
+
+    async def test_review_message_delivered_when_text_has_html_chars(self) -> None:
+        # Bug #2: a normalized note containing "<" must still be delivered.
+        from unittest.mock import patch
+
+        from aiogram.exceptions import TelegramBadRequest
+
+        import libs.flows.text_input_cli as mod
+
+        state = AsyncMock()
+        state.get_state.return_value = "OtherFlowSG:waiting_llm_review"
+        bot = AsyncMock()
+        ok = MagicMock()
+        ok.message_id = 777
+        bot.send_message.side_effect = [
+            TelegramBadRequest(method=MagicMock(), message="can't parse entities"),
+            ok,
+        ]
+        pm = AsyncMock()
+
+        with patch.object(
+            mod, "stream_to_draft", new=AsyncMock(return_value=("ИМТ < 18.", None))
+        ):
+            await mod._normalization_task(
+                42, bot, pm, state, prompt="p", entity_id=100, cli_msg_ids=[1],
+            )
+
+        assert bot.send_message.await_count == 2
+        assert bot.send_message.await_args_list[1].kwargs["parse_mode"] is None
