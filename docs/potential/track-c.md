@@ -13,7 +13,7 @@ Track C is a free-form waiting reason: credit, breastfeeding, husband opposition
 | No active actions | 🔵 blue | Entry flow (LLM + calendar) |
 | Другое active | 🟢 green | Sub-card with action buttons |
 | Any other track active (period, coke, analyses, treatment, DIF, flight) | 🔴 red | Popup: `⚠️ Сначала закрой активные действия` / `⚠️ Avval faol harakatlarni yoping` |
-| Only WAITING_COKE active (no others) | 🔵 blue | Entry flow — WAITING_COKE does not block |
+| Only ожидание Coca-Cola active (no others) | 🔵 blue | Entry flow — ожидание Coca-Cola does not block |
 
 **Reverse exclusivity:** when Другое active, all other track buttons (`[🌙💊]`, `[🧪🥼🤒]`, `[💉 ДИФ]`, `[✈️ Вылет]`) turn 🔴 red → popup: `⚠️ Сначала закрой «Другое»` / `⚠️ Avval «Boshqa» ni yoping`.
 

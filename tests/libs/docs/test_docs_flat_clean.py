@@ -2,16 +2,16 @@
 
 MAXIMALLY STRICT: beyond an explicit keyword list it forbids snake_case
 identifiers, function-call patterns, CamelCase identifiers, dotted code idents,
-file paths, and fenced ```lang code blocks. `_ALLOW` strips the SPECIFIC
-product tokens it lists (WhatsApp/WebApp/wa.me/t.me) before the scan — it is NOT
-a general guarantee: any OTHER CamelCase or dotted brand name must be added to
-`_ALLOW` or it will be flagged.
+file paths, SCREAMING_SNAKE constants, and fenced ```lang code blocks. `_ALLOW`
+strips the SPECIFIC product tokens it lists (WhatsApp/WebApp/wa.me/t.me) before
+the scan — it is NOT a general guarantee: any OTHER CamelCase or dotted brand
+name must be added to `_ALLOW` or it will be flagged.
 
 Deliberately NOT forbidden, because they are legitimate manager-spec idioms:
 bare ``` fences (screen mock-ups), inline-backtick button labels like
-`[🔄 Передать]`, and ALL-CAPS / SCREAMING_SNAKE tokens. The last is a known
-uncovered class: residual enum names (e.g. WAITING_COKE / IN_PROGRAM) survive
-the scan and are rephrased in the potential-cleanup phase (design §9), not here.
+`[🔄 Передать]`, and single-token ALL-CAPS words (RU/UZ/HTML). Only ALL-CAPS
+tokens WITH an underscore (SCREAMING_SNAKE) are treated as code constants —
+single-word capitals stay allowed so RU/UZ table headers never false-positive.
 
 Files are auto-discovered (glob) — new flat files are covered automatically.
 system/ is excluded by the non-recursive glob. `_KNOWN_DIRTY` is a SHRINKING
@@ -50,6 +50,7 @@ _FORBIDDEN = re.compile(
     | \b[A-Z][a-z0-9]+[A-Z][A-Za-z0-9]*\b   # CamelCase identifier
     | \b[a-z_][a-z0-9_]*\.[a-z_][a-z0-9_]+   # dotted code ident  a.b
     | \b[\w-]+/[\w/.-]*\.\w+                 # file path  a/b.ext
+    | \b[A-Z][A-Z0-9]*_[A-Z0-9_]+\b         # SCREAMING_SNAKE constant (WAITING_COKE)
     | \bRedis\b | \bDishka\b | \bjsonb\b | \bRPC\b
     | ^\#\#\s*Файлы                          # "## Файлы" tech heading
     """

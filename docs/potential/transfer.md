@@ -12,7 +12,7 @@ Transfer a contact from the current manager to another active manager.
 [◀ К списку]   [🔄 Передать]
 ```
 
-Visible in all card modes including IN_PROGRAM.
+Visible in all card modes including «в программе».
 
 ## 2. Manager selection screen
 
