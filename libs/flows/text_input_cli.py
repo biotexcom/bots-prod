@@ -34,7 +34,9 @@ from libs.templates.flows import FlowPrompts
 logger = structlog.get_logger(__name__)
 
 _CONFIRM_RE = re.compile(
-    r"\s*\**\s*(Подтверждаешь\?|Tasdiqlaysizmi\?|Добавил к лечению\.\s*Подтверждаешь\?)\s*\**\s*$"
+    r"\s*\**\s*"
+    r"(Подтверждаешь\?|Tasdiqlaysizmi\?|Добавил к лечению\.\s*Подтверждаешь\?)"
+    r"\s*\**\s*$"
 )
 
 

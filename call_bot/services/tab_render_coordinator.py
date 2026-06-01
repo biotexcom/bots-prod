@@ -38,8 +38,8 @@ from call_bot.services.protocols import CardDataFetcher
 from libs.config import Settings
 from libs.i18n import _lang_var
 from libs.templates.main_keyboard import (
-    ActiveTab,
     LOCKED_TABS,
+    ActiveTab,
     tab_already_active_popup,
     tab_blocked_from_card_popup,
 )
