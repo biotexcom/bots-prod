@@ -56,6 +56,11 @@ _FORBIDDEN = re.compile(
     """
 )
 
+# A flat call spec IS a Claude Code SKILL.md, so it MUST carry valid skill
+# frontmatter. Scoped to call only — potential flat specs are eager rules with
+# no frontmatter and migrate to Skills in a later phase.
+_FRONTMATTER = re.compile(r"\A---\n(.*?)\n---\n", re.DOTALL)
+
 
 def _flat_md_files() -> Iterator[Path]:
     for proj in _PROJECTS:
@@ -92,3 +97,21 @@ def test_known_dirty_baseline_only_shrinks() -> None:
         matches = [f for f in _flat_md_files() if _key(f) == key]
         assert len(matches) == 1, f"{key}: expected one flat file, got {matches}"
         assert _hits(matches[0]), f"{key} is now clean — remove it from _KNOWN_DIRTY"
+
+
+def test_call_flat_specs_have_skill_frontmatter() -> None:
+    call_dir = _DOCS / "call"
+    if not call_dir.is_dir():
+        return
+    for f in sorted(call_dir.glob("*.md")):
+        text = f.read_text(encoding="utf-8")
+        m = _FRONTMATTER.match(text)
+        assert m, f"{f.name}: missing YAML frontmatter (a SKILL.md needs it)"
+        fm = m.group(1)
+        name = re.search(r"^name:\s*(\S+)\s*$", fm, re.MULTILINE)
+        assert name, f"{f.name}: frontmatter missing 'name'"
+        assert name.group(1) == f"call-{f.stem}", (
+            f"{f.name}: name must be 'call-{f.stem}', got '{name.group(1)}'"
+        )
+        desc = re.search(r"^description:\s*(.+\S)\s*$", fm, re.MULTILINE)
+        assert desc, f"{f.name}: frontmatter missing a non-empty 'description'"
