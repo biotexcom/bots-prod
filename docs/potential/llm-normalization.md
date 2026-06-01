@@ -97,7 +97,7 @@ Only `[◀ Отмена]`. Nothing is saved. Manager can cancel and re-enter the
 
 ### 2.7. Spam blocking
 
-While the bot is processing (streaming or translating), any text messages from the manager are blocked instantly with `❗Дождитесь ответа модели` / `❗Model javobini kuting`. The bot responds immediately — no delay, no queuing.
+While the bot is processing (streaming or translating), any text messages from the manager are blocked instantly with `❗Дождитесь ответа модели` / `❗Model javobini kuting`. The bot responds immediately — no delay, no queuing. The reply (and every "wrong message type" reply across the bot — e.g. `✍️ Отправь текстом, пожалуйста` / `✍️ Iltimos, matn yuboring`, `👆 Используйте кнопки меню` / `👆 Menyu tugmalaridan foydalaning`) follows the user's language: a Russian user sees the Russian text, an Uzbek user the Uzbek text.
 
 ### 2.8. After confirmation
 
