@@ -45,11 +45,37 @@ def test_whatsapp_link_uses_digits_only() -> None:
     assert "wa.me/+" not in out
 
 
-def test_telegram_username_link_inline() -> None:
+def test_telegram_username_on_own_line_below_number() -> None:
     out = format_phone_block(
-        [_phone(has_telegram=True, telegram_username="masha")]
+        [_phone(is_primary=True, has_telegram=True, telegram_username="masha")]
     )
-    assert '<a href="https://t.me/masha">@masha</a>' in out
+    lines = out.split("\n")
+    # Number line keeps the 📱 icon (clickable); @username sits on its own
+    # indented line below, as before.
+    assert lines[0] == '📞+998901234567⭐<a href="https://t.me/masha">📱</a>'
+    assert lines[1] == '   <a href="https://t.me/masha">@masha</a>'
+
+
+def test_primary_telegram_whatsapp_combined() -> None:
+    # Primary + Telegram(username) + WhatsApp: number row shows ⭐💬📱 (no
+    # spaces), @username on its own line below.
+    out = format_phone_block(
+        [
+            _phone(
+                is_primary=True,
+                has_whatsapp=True,
+                has_telegram=True,
+                telegram_username="masha",
+            )
+        ]
+    )
+    lines = out.split("\n")
+    assert lines[0] == (
+        "📞+998901234567⭐"
+        '<a href="https://wa.me/998901234567">💬</a>'
+        '<a href="https://t.me/masha">📱</a>'
+    )
+    assert lines[1] == '   <a href="https://t.me/masha">@masha</a>'
 
 
 def test_telegram_no_username_uses_tme_plus_digits() -> None:

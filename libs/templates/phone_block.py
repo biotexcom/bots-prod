@@ -4,17 +4,21 @@ One multi-line block. Format-agnostic on the stored phone string (some rows
 hold "+998…", some "998…"; CSV imports may lack the "+"). Display text is the
 phone AS-IS (HTML-escaped); link hrefs are built from digits-only.
 
-Per-line shape (icons inline, in this order):
-    📞{phone}{markers}   ← anchor line (primary first, else the first phone)
-       {phone}{markers}   ← continuation lines (3-space indent, no 📞)
+Per-line shape:
+    📞{phone}{markers}        ← anchor line (primary first, else the first phone)
+       @{username}            ← own line, only when the phone has a Telegram username
+       {phone}{markers}        ← continuation phones (3-space indent, no 📞)
+       @{username}
 
-markers = ⭐(if primary) 💬(wa.me link, if has_whatsapp) Telegram-part(if
-has_telegram): @{username} as a t.me link when telegram_username is set, else
-📱 t.me/+digits link.
+markers (concatenated, NO spaces, in this order):
+    ⭐ (if primary) 💬 (wa.me link, if has_whatsapp) 📱 (t.me link, if has_telegram)
 
-Plain emoji inside <a href> (NOT custom <tg-emoji> — it cannot nest in <a>).
-Both cards render with parse_mode="HTML" (global DefaultBotProperties); the
-phone text and username are HTML-escaped at this boundary.
+The 📱 icon stays on the number line whenever the phone has Telegram. When the
+phone also has a username, the `@username` is shown on its OWN indented line
+below (both the 📱 and the @username link to the same Telegram target). Both
+markers are clickable plain emoji inside <a href> (custom <tg-emoji> cannot nest
+in a link). Both cards render with parse_mode="HTML" (global
+DefaultBotProperties); the phone text and username are HTML-escaped here.
 """
 
 from __future__ import annotations
@@ -31,26 +35,40 @@ def _digits(phone: str) -> str:
     return _NON_DIGIT.sub("", phone)
 
 
+def _username(phone: ContactPhone) -> str:
+    """The phone's Telegram username, leading '@' stripped, or "" when absent."""
+    if not phone.has_telegram:
+        return ""
+    return (phone.telegram_username or "").lstrip("@")
+
+
+def _telegram_href(phone: ContactPhone) -> str:
+    """t.me link for the phone: by username when set, else by digits."""
+    username = _username(phone)
+    if username:
+        return f"https://t.me/{_html.escape(username)}"
+    return f"https://t.me/+{_digits(phone.phone)}"
+
+
 def _markers(phone: ContactPhone) -> str:
     parts: list[str] = []
     if phone.is_primary:
         parts.append("⭐")
-    digits = _digits(phone.phone)
     if phone.has_whatsapp:
-        parts.append(f'<a href="https://wa.me/{digits}">💬</a>')
+        parts.append(f'<a href="https://wa.me/{_digits(phone.phone)}">💬</a>')
     if phone.has_telegram:
-        username = (phone.telegram_username or "").lstrip("@")
-        if username:
-            safe = _html.escape(username)
-            parts.append(f'<a href="https://t.me/{safe}">@{safe}</a>')
-        else:
-            parts.append(f'<a href="https://t.me/+{digits}">📱</a>')
+        parts.append(f'<a href="{_telegram_href(phone)}">📱</a>')
     return "".join(parts)
 
 
-def _line(phone: ContactPhone, *, anchor: bool) -> str:
+def _phone_lines(phone: ContactPhone, *, anchor: bool) -> list[str]:
     prefix = "📞" if anchor else "   "
-    return f"{prefix}{_html.escape(phone.phone)}{_markers(phone)}"
+    lines = [f"{prefix}{_html.escape(phone.phone)}{_markers(phone)}"]
+    username = _username(phone)
+    if username:
+        safe = _html.escape(username)
+        lines.append(f'   <a href="https://t.me/{safe}">@{safe}</a>')
+    return lines
 
 
 def format_phone_block(phones: list[ContactPhone]) -> str:
@@ -62,6 +80,7 @@ def format_phone_block(phones: list[ContactPhone]) -> str:
         ordered = [primary, *(p for p in phones if p is not primary)]
     else:
         ordered = list(phones)
-    return "\n".join(
-        _line(p, anchor=(i == 0)) for i, p in enumerate(ordered)
-    )
+    lines: list[str] = []
+    for i, phone in enumerate(ordered):
+        lines.extend(_phone_lines(phone, anchor=(i == 0)))
+    return "\n".join(lines)
