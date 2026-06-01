@@ -217,6 +217,11 @@ def _validate_phones(phones: list[PhoneUpdate]) -> None:
     if primary_count != 1:
         raise PhoneValidationError("exactly_one_primary")
 
+    # Обзвон dials the primary number; only UZ mobiles are dialable.
+    primary = next(p for p in phones if p.is_primary)
+    if primary.country_code != "UZ":
+        raise PhoneValidationError("primary_must_be_uz")
+
     for p in phones:
         try:
             parsed = phonenumbers.parse(p.phone)

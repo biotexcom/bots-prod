@@ -13,7 +13,11 @@ from call_bot.errors import (
 from call_bot.models.contact import Contact
 from call_bot.models.contact_phone import ContactPhone
 from call_bot.models.form_data import FormData
-from call_bot.services.contact_form_service import ContactFormService, PhoneUpdate
+from call_bot.services.contact_form_service import (
+    ContactFormService,
+    PhoneUpdate,
+    _validate_phones,
+)
 
 
 def _make_contact(
@@ -403,3 +407,35 @@ class TestCreateContact:
                 name="Мария",
                 phones=[self._phone()],
             )
+
+
+class TestValidatePhonesPrimaryUZ:
+    """The primary phone must be Uzbek (Обзвон dials it; only UZ is dialable)."""
+
+    @staticmethod
+    def _pu(
+        *,
+        phone: str = "+998901234567",
+        country_code: str = "UZ",
+        is_primary: bool = False,
+    ) -> PhoneUpdate:
+        return PhoneUpdate(
+            phone=phone,
+            country_code=country_code,
+            is_primary=is_primary,
+            has_telegram=False,
+            telegram_username=None,
+            has_whatsapp=False,
+        )
+
+    def test_validate_phones_rejects_non_uz_primary(self) -> None:
+        phones = [self._pu(phone="+79001234567", country_code="RU", is_primary=True)]
+        with pytest.raises(PhoneValidationError, match="primary_must_be_uz"):
+            _validate_phones(phones)
+
+    def test_validate_phones_accepts_uz_primary_with_foreign_secondary(self) -> None:
+        phones = [
+            self._pu(phone="+998901234567", country_code="UZ", is_primary=True),
+            self._pu(phone="+79001234567", country_code="RU", is_primary=False),
+        ]
+        _validate_phones(phones)  # must NOT raise
