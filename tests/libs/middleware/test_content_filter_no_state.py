@@ -50,7 +50,7 @@ class TestStateNoneBlocksAll:
     )
     async def test_blocks_every_content_type(self, content_type: str) -> None:
         # Arrange
-        mw = ContentFilterMiddleware(default_msg="blocked")
+        mw = ContentFilterMiddleware(default_msg=lambda: "blocked")
         handler = AsyncMock()
         # Plain non-command text (or non-text content) -> blocked
         text_value = "hello" if content_type == ContentType.TEXT else None
@@ -73,7 +73,7 @@ class TestCommandBypass:
 
     async def test_slash_command_passes_through_when_state_none(self) -> None:
         # Arrange
-        mw = ContentFilterMiddleware(default_msg="blocked")
+        mw = ContentFilterMiddleware(default_msg=lambda: "blocked")
         handler = AsyncMock(return_value="dispatched")
         msg = _make_message(ContentType.TEXT, text="/start")
         state = _make_state(None)
@@ -89,7 +89,7 @@ class TestCommandBypass:
     async def test_slash_command_passes_through_with_arbitrary_state(self) -> None:
         """Mid-FSM /commands take priority -- aiogram routes by Command filter."""
         # Arrange
-        mw = ContentFilterMiddleware(default_msg="blocked")
+        mw = ContentFilterMiddleware(default_msg=lambda: "blocked")
         handler = AsyncMock(return_value="dispatched")
         msg = _make_message(ContentType.TEXT, text="/start")
         state = _make_state("SomeFlowSG:waiting_input")
@@ -104,7 +104,7 @@ class TestCommandBypass:
     async def test_caption_with_slash_passes_through(self) -> None:
         """A photo with a caption starting with / is treated as a command."""
         # Arrange
-        mw = ContentFilterMiddleware(default_msg="blocked")
+        mw = ContentFilterMiddleware(default_msg=lambda: "blocked")
         handler = AsyncMock(return_value="dispatched")
         msg = _make_message(ContentType.PHOTO, caption="/upload")
         state = _make_state(None)

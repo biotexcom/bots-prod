@@ -273,7 +273,7 @@ class TestDiscoverRoutersKwargs:
                 return Router(name='feature_a')
             """,
         )
-        content_mw = ContentFilterMiddleware(default_msg="x")
+        content_mw = ContentFilterMiddleware(default_msg=lambda: "x")
 
         # Act
         routers = await discover_routers(
@@ -313,7 +313,7 @@ class TestDiscoverRoutersKwargs:
             pkg_name,
             priority={},
             container=None,
-            content_mw=ContentFilterMiddleware(default_msg="x"),
+            content_mw=ContentFilterMiddleware(default_msg=lambda: "x"),
         )
 
         # Assert
@@ -342,7 +342,7 @@ class TestDiscoverRoutersKwargs:
             """,
         )
         container = AsyncMock()
-        content_mw = ContentFilterMiddleware(default_msg="x")
+        content_mw = ContentFilterMiddleware(default_msg=lambda: "x")
 
         # Act
         await discover_routers(

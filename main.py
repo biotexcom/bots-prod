@@ -83,7 +83,7 @@ def create_dp(storage: BaseStorage) -> Dispatcher:
     )
 
     content_mw = ContentFilterMiddleware(
-        default_msg=ContentFilterTemplates.use_menu_buttons(),
+        default_msg=ContentFilterTemplates.use_menu_buttons,
     )
     dp["content_filter_mw"] = content_mw
 

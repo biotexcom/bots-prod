@@ -48,7 +48,7 @@ def register_all(
             state_key,
             ContentRule(
                 allowed=frozenset({"text"}),
-                error_msg=ContentFilterTemplates.send_text(),
+                error_msg=ContentFilterTemplates.send_text,
             ),
         )
     router.include_router(create_start_router())

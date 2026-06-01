@@ -69,7 +69,7 @@ async def harness():
     async with MockTelegramBot(None, user_id=4242) as bot:  # type: ignore[arg-type]
         provider = _Provider(bot=bot.bot, redis=redis, intake=intake)
         container = make_async_container(provider)
-        content_mw = ContentFilterMiddleware(default_msg="x")
+        content_mw = ContentFilterMiddleware(default_msg=lambda: "x")
         dp = Dispatcher(
             storage=await container.get(BaseStorage),
             fsm_strategy=FSMStrategy.USER_IN_TOPIC,

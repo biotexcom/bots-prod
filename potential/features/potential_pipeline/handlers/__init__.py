@@ -231,11 +231,11 @@ def _register_text_states(content_mw: ContentFilterMiddleware) -> None:
     """Register ContentRules for waiting_input + waiting_llm_review."""
     text_rule = ContentRule(
         allowed=frozenset({"text"}),
-        error_msg=ContentFilterTemplates.send_text(),
+        error_msg=ContentFilterTemplates.send_text,
     )
     block_rule = ContentRule(
         allowed=frozenset(),
-        error_msg=ContentFilterTemplates.translation_in_progress(),
+        error_msg=ContentFilterTemplates.translation_in_progress,
     )
     for sg in _TEXT_INPUT_GROUPS:
         content_mw.register(_state_key(sg.waiting_input), text_rule)  # type: ignore[attr-defined]
@@ -248,7 +248,7 @@ def _register_text_states(content_mw: ContentFilterMiddleware) -> None:
 
     translation_rule = ContentRule(
         allowed=frozenset(),
-        error_msg=ContentFilterTemplates.translation_in_progress(),
+        error_msg=ContentFilterTemplates.translation_in_progress,
     )
     content_mw.register(
         _state_key(NormalizerLockSG.waiting_translation),

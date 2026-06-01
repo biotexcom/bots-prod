@@ -23,10 +23,16 @@ _SERVICE_TYPES = frozenset({"pinned_message", "delete_chat_photo", "new_chat_pho
 
 @dataclass(frozen=True, slots=True)
 class ContentRule:
-    """Rule for an FSM state. `allowed` is checked against `event.content_type`."""
+    """Rule for an FSM state. `allowed` is checked against `event.content_type`.
+
+    `error_msg` is a zero-arg factory resolved at SEND time (inside the request),
+    so the per-user language set by LangMiddleware is honored. Storing a bound
+    `_t(ru, uz)` `@staticmethod` reference keeps the frozen dataclass hashable and
+    equality-comparable by function identity (idempotent re-register still works).
+    """
 
     allowed: frozenset[str]
-    error_msg: str
+    error_msg: Callable[[], str]
 
 
 class ContentFilterMiddleware(BaseMiddleware):
@@ -42,7 +48,7 @@ class ContentFilterMiddleware(BaseMiddleware):
 
     __slots__ = ("_default_msg", "_rules")
 
-    def __init__(self, default_msg: str) -> None:
+    def __init__(self, default_msg: Callable[[], str]) -> None:
         self._default_msg = default_msg
         self._rules: dict[str, ContentRule] = {}
         super().__init__()
@@ -106,15 +112,15 @@ class ContentFilterMiddleware(BaseMiddleware):
         return None
 
     @staticmethod
-    async def _block(event: Message, msg: str) -> None:
-        """Reply with `msg` and schedule_delete both messages."""
+    async def _block(event: Message, msg_factory: Callable[[], str]) -> None:
+        """Resolve `msg_factory()` in-request (honors _lang_var), reply, schedule_delete."""
         user_id = event.from_user.id if event.from_user else None
         logger.debug(
             "content_blocked",
             user_id=user_id,
             content_type=event.content_type,
         )
-        reply = await event.answer(msg)
+        reply = await event.answer(msg_factory())
         assert event.bot is not None
         schedule_delete(
             event.bot,

@@ -51,7 +51,7 @@ async def setup(
                 st.state,
                 ContentRule(
                     allowed=frozenset({"text"}),
-                    error_msg=ContentFilterTemplates.send_text_formal(),
+                    error_msg=ContentFilterTemplates.send_text_formal,
                 ),
             )
         assert AdIntakeSG.waiting_confirm.state is not None
@@ -59,7 +59,7 @@ async def setup(
             AdIntakeSG.waiting_confirm.state,
             ContentRule(
                 allowed=frozenset(),
-                error_msg=ContentFilterTemplates.use_menu_buttons(),
+                error_msg=ContentFilterTemplates.use_menu_buttons,
             ),
         )
         # AdIntakeSG.done: block EVERY content type (text, photo, video, …) and
@@ -73,7 +73,7 @@ async def setup(
             AdIntakeSG.done.state,
             ContentRule(
                 allowed=frozenset(),
-                error_msg=AdIntakeTemplates.post_submit_hint(),
+                error_msg=AdIntakeTemplates.post_submit_hint,
             ),
         )
 

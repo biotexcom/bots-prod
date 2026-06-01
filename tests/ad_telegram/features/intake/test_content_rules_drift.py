@@ -45,7 +45,7 @@ class _Infra(Provider):
 async def test_every_text_state_registered_done_absent() -> None:
     bot = Bot(token="123:abc")
     container = make_async_container(_Infra(bot))
-    content_mw = ContentFilterMiddleware(default_msg="x")
+    content_mw = ContentFilterMiddleware(default_msg=lambda: "x")
     try:
         await setup(container, content_mw)
     finally:

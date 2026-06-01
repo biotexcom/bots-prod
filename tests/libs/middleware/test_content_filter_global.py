@@ -45,8 +45,8 @@ class TestGlobalContentFilterBehaviour:
 
     async def test_state_none_blocks_with_default(self) -> None:
         # Arrange
-        mw = ContentFilterMiddleware(default_msg="use buttons")
-        mw.register("X", ContentRule(frozenset({"text"}), "send text"))
+        mw = ContentFilterMiddleware(default_msg=lambda: "use buttons")
+        mw.register("X", ContentRule(frozenset({"text"}), lambda: "send text"))
         handler = AsyncMock()
         msg = _make_message("photo")
         state = _make_state(None)
@@ -62,8 +62,8 @@ class TestGlobalContentFilterBehaviour:
 
     async def test_state_with_text_rule_passes_text(self) -> None:
         # Arrange
-        mw = ContentFilterMiddleware(default_msg="use buttons")
-        rule = ContentRule(frozenset({"text"}), "send text")
+        mw = ContentFilterMiddleware(default_msg=lambda: "use buttons")
+        rule = ContentRule(frozenset({"text"}), lambda: "send text")
         mw.register("FlowSG:waiting_input", rule)
         handler = AsyncMock(return_value="dispatched")
         msg = _make_message("text", text="some user input")
@@ -78,8 +78,8 @@ class TestGlobalContentFilterBehaviour:
 
     async def test_state_with_text_rule_blocks_photo(self) -> None:
         # Arrange
-        mw = ContentFilterMiddleware(default_msg="use buttons")
-        rule = ContentRule(frozenset({"text"}), "send text")
+        mw = ContentFilterMiddleware(default_msg=lambda: "use buttons")
+        rule = ContentRule(frozenset({"text"}), lambda: "send text")
         mw.register("FlowSG:waiting_input", rule)
         handler = AsyncMock()
         msg = _make_message("photo")
@@ -97,8 +97,8 @@ class TestGlobalContentFilterBehaviour:
     async def test_state_without_rule_blocks_with_default(self) -> None:
         """When a state is set but no rule is registered, block with default_msg."""
         # Arrange
-        mw = ContentFilterMiddleware(default_msg="use buttons")
-        rule = ContentRule(frozenset({"text"}), "send text")
+        mw = ContentFilterMiddleware(default_msg=lambda: "use buttons")
+        rule = ContentRule(frozenset({"text"}), lambda: "send text")
         mw.register("FlowSG:waiting_input", rule)
         handler = AsyncMock()
         msg = _make_message("text", text="random text")
@@ -131,11 +131,10 @@ class TestPositiveLockOnSharedRule:
             PeriodCancelSG,
         )
 
-        default_msg = ContentFilterTemplates.use_menu_buttons()
-        mw = ContentFilterMiddleware(default_msg=default_msg)
+        mw = ContentFilterMiddleware(default_msg=ContentFilterTemplates.use_menu_buttons)
         text_rule = ContentRule(
             allowed=frozenset({"text"}),
-            error_msg=ContentFilterTemplates.send_text(),
+            error_msg=ContentFilterTemplates.send_text,
         )
         state_key = PeriodCancelSG.waiting_input.state
         assert state_key is not None
