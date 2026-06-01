@@ -4,11 +4,15 @@ from __future__ import annotations
 
 from copy import replace
 from datetime import UTC, datetime
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, MagicMock
 
 import pytest
+from aiogram.utils.callback_answer import CallbackAnswer
+from structlog.testing import capture_logs
 
-from call_bot.errors import ContactNotFoundError
+from call_bot.errors import ContactNotFoundError, PipelineEntryWriteError
+from call_bot.features.trainee.callbacks import TraineeAction
+from call_bot.features.trainee.handlers.disposition import _on_disposition
 from call_bot.models.call_state import ContactState
 from call_bot.models.card_data import CardData
 from call_bot.models.contact import Contact
@@ -263,3 +267,54 @@ class TestOnDisposition:
 
         call_args = disposition_service.apply_disposition.call_args
         assert call_args.kwargs["disposition"] == disposition
+
+
+class TestDispositionFailureSurface:
+    """Real handler invocation: pipeline write failure must not go silent."""
+
+    @staticmethod
+    def _callback(telegram_id: int = 100) -> AsyncMock:
+        callback = AsyncMock()
+        callback.bot = AsyncMock()
+        callback.from_user = MagicMock()
+        callback.from_user.id = telegram_id
+        return callback
+
+    @staticmethod
+    def _settings() -> MagicMock:
+        settings = MagicMock()
+        settings.call.webapp_url = "https://example.test/webapp"
+        return settings
+
+    async def test_pipeline_write_error_shows_toast_and_logs(self) -> None:
+        callback = self._callback()
+        callback_data = TraineeAction(
+            action="disposition",
+            contact_id=42,
+            value=Disposition.WANTS_PROGRAM,
+        )
+        callback_answer = CallbackAnswer(answered=False, disabled=False)
+
+        card_fetcher = AsyncMock()
+        card_fetcher.get_card_data.return_value = _make_card_data(contact_id=42)
+
+        disposition_service = AsyncMock()
+        disposition_service.apply_disposition.side_effect = PipelineEntryWriteError(
+            "boom"
+        )
+
+        with capture_logs() as logs:
+            await _on_disposition(
+                callback,
+                callback_data,
+                callback_answer,
+                disposition_service,
+                card_fetcher,
+                self._settings(),
+            )
+
+        assert callback_answer.text  # bilingual fallback, non-empty
+        assert callback_answer.show_alert is True
+        assert any(e["event"] == "pipeline_entry_failed" for e in logs)
+        # No card re-render attempted after a rolled-back write.
+        callback.bot.edit_message_text.assert_not_called()

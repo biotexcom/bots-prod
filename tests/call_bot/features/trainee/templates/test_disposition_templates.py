@@ -4,6 +4,7 @@ import pytest
 
 from call_bot.features.trainee.templates.disposition import DispositionTemplates
 from call_bot.models.enums import Disposition
+from libs.i18n import _lang_var
 
 
 class TestDispositionTemplates:
@@ -50,3 +51,21 @@ class TestDispositionTemplates:
 
     def test_sheets_potential_icon_manually_added(self) -> None:
         assert DispositionTemplates.sheets_potential_icon("manually_added") == "➕"
+
+    def test_pipeline_error_ru(self) -> None:
+        token = _lang_var.set("ru")
+        try:
+            assert DispositionTemplates.pipeline_error() == (
+                "Что-то пошло не так, попробуйте позже. Менеджер уведомлён."
+            )
+        finally:
+            _lang_var.reset(token)
+
+    def test_pipeline_error_uz_branch(self) -> None:
+        token = _lang_var.set("uz")
+        try:
+            assert DispositionTemplates.pipeline_error() == (
+                "Nimadir xato ketdi, keyinroq urinib ko'ring. Menejerga xabar berildi."
+            )
+        finally:
+            _lang_var.reset(token)

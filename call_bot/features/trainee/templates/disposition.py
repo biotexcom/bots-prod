@@ -79,6 +79,14 @@ class DispositionTemplates:
     def sheets_created() -> str:
         return _t(ru="📊 Таблица создана", uz="📊 Jadval yaratildi")
 
+    @staticmethod
+    def pipeline_error() -> str:
+        """Shown when the atomic pipeline-entry transaction fails."""
+        return _t(
+            ru="Что-то пошло не так, попробуйте позже. Менеджер уведомлён.",
+            uz="Nimadir xato ketdi, keyinroq urinib ko'ring. Menejerga xabar berildi.",
+        )
+
     # --- Selected disposition display text ---
 
     @staticmethod
