@@ -14,16 +14,41 @@ The contact card opens when she taps a numbered button on the list. It changes i
 
 ## 1. Before a call
 
+A fully filled card looks like this:
+
 ```
 📋 Карточка контакта
-📞 +998901234567
-👤 Мария Иванова
+📞 +998901234567 ⭐ 💬 📱
+   @dilnoza
+👤 Дилнора Каримова
+🏙 Ташкент
+🎂 Возраст: 27
+📏 Рост: 165 см
+⚖️ Вес: 60 кг
+👶 Детей: 2
+🏥 Кесарево: 1
+🩸 Группа крови: II+
 
 [📞 Позвонить]
 [◀️ К списку]
 ```
 
-The heading is `📋 Карточка контакта` / `📋 Kontakt kartasi`, then the phone block (see `call-phones`), then the woman's details — name, city, age, height, weight, number of children, number of caesareans, blood type — each shown only if it is filled in. The buttons are `[📞 Позвонить]` / `[📞 Qo'ng'iroq qilish]` and `[◀️ К списку]` / `[◀️ Ro'yxatga]`.
+The lines, always in this order, each shown **only if it is filled in**:
+
+| Line | RU | UZ |
+|---|---|---|
+| heading | `📋 Карточка контакта` | `📋 Kontakt kartasi` |
+| phone block | (see `call-phones`) | — |
+| name | `👤 {имя}` | `👤 {имя}` |
+| city | `🏙 {город}` | `🏙 {shahar}` |
+| age | `🎂 Возраст: {N}` | `🎂 Yosh: {N}` |
+| height | `📏 Рост: {N} см` | `📏 Bo'y: {N} sm` |
+| weight | `⚖️ Вес: {N} кг` | `⚖️ Vazn: {N} kg` |
+| children | `👶 Детей: {N}` | `👶 Bolalar: {N}` |
+| caesareans | `🏥 Кесарево: {N}` | `🏥 Kesarevo: {N}` |
+| blood type | `🩸 Группа крови: {…}` | `🩸 Qon guruhi: {…}` |
+
+A field that is empty is simply skipped — a brand-new lead may show only the heading, the phone and the name. The buttons are `[📞 Позвонить]` / `[📞 Qo'ng'iroq qilish]` and `[◀️ К списку]` / `[◀️ Ro'yxatga]`.
 
 ## 2. During a call
 

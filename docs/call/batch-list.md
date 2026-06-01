@@ -23,7 +23,18 @@ A header line plus up to 10 numbered buttons, 5 per row:
 
 In Uzbek the header reads `📋 Qo'ng'iroq uchun kontaktlar (3/10 qayta ishlangan):`.
 
-A fresh advertising lead is shown as a small custom badge with **no number** instead of a numbered button — it stands out so she calls it first.
+### Fresh advertising leads (Telegram ads) come first
+
+A woman who just left a request through a Telegram advert is a **fresh ad lead**. She is shown with a small custom badge instead of a number, and she is placed at the **top** of the list — ahead of the ordinary numbered contacts — so the trainee calls her while the interest is hot:
+
+```
+📋 Контакты для обзвона (0/10 обработано):
+
+[🔥] [2] [3] [4] [5]
+[6] [7] [8] [9] [10]
+```
+
+(The `[🔥]` here stands for the custom badge — it has no number.) If several fresh ad leads are present, the newest request is first. Once a fresh ad lead has been called, she stops being "fresh" and behaves like an ordinary contact. The rest of the slots are filled with the usual contacts after the ad leads.
 
 ## 2. Button colours
 
@@ -74,6 +85,12 @@ When there are no free women to call (the base is empty or all are assigned to o
 
 In Uzbek: `📋 Qo'ng'iroq uchun kontaktlar` / `Bo'sh kontaktlar yo'q` with `[🔄 Yangilash]`. Pressing `🔄 Обновить` tries to load again — if women appeared, the list redraws with buttons; if still none, the same empty screen returns.
 
-## 7. What `/start` does
+## 7. What `/start` does, and `/start` vs `🔄 Обновить`
 
-`/start` deletes the old messages, settles the women already called (they keep their result), keeps the rest still assigned to her, and drops a fresh anchor plus a fresh list at the bottom of the chat. The path is the same for a new and a returning trainee. Both `/start` and `🔄 Обновить` always reset to a clean view.
+`/start` deletes the old messages, settles the women already called (they keep their result), keeps the rest still assigned to her, and drops a fresh anchor plus a fresh list at the bottom of the chat. The path is the same for a new and a returning trainee.
+
+`/start` always wins. It works in **any** situation — even if the screen is stuck, a card is open, or she is in the middle of adding a contact — and it is never blocked by the "use the buttons" rule (see `call-access`). It is the way out of any stuck state.
+
+`🔄 Обновить` is lighter: it just reloads the **current** message in place (re-tries loading on the empty screen, or redraws the list). It does not delete old messages and does not move anything to the bottom of the chat.
+
+What they share: both bring her back to a clean list. The difference: `/start` rebuilds everything fresh at the bottom and always works; `🔄 Обновить` only refreshes what is already on screen.

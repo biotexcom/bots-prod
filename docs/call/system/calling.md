@@ -13,6 +13,10 @@ Checked in this order (first match wins):
 3. **CALLING** — `started_at is not None`: `is_calling=True`, `show_back=False`, `show_edit = call_state.answered`.
 4. **INITIAL** — `CardFlags(show_call=True)`.
 
+## Card body assembly — `ContactCardTemplates.contact_card`
+
+Lines appended in fixed order, each only if its value is not `None`: header `📋 Карточка контакта`; `format_phone_block(phones)` (see `system/contact-phones.md`); `👤 {name}`; `🏙 {_city_display(city)}`; `🎂 Возраст: {age}` / `Yosh`; `📏 Рост: {height} см` / `Bo'y …sm`; `⚖️ Вес: {weight} кг` / `Vazn …kg`; `👶 Детей: {children_count}` / `Bolalar`; `🏥 Кесарево: {cesarean_count}` / `Kesarevo`; `🩸 Группа крови: {_blood_type_display(blood_type)}` / `Qon guruhi`. City/blood UZ display via `libs/i18n.py` helpers.
+
 ## Button matrix constants
 
 - `_NO_CALL_COMBOS = {("ANSWER",16), ("FAIL",1), ("FAIL",41)}` — these results hide 📞.
