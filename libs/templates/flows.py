@@ -56,6 +56,10 @@ class FlowPrompts:
         return _t(ru="✏️ Исправить", uz="✏️ Tuzatish")
 
     @staticmethod
+    def confirm_question() -> str:
+        return _t(ru="Подтверждаешь?", uz="Tasdiqlaysizmi?")
+
+    @staticmethod
     def llm_processing_toast() -> str:
         return _t(
             ru="⏳ Подождите, обрабатываю...",
