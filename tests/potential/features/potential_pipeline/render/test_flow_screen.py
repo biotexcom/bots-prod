@@ -253,3 +253,36 @@ class TestFlowScreenOverride:
         )
         assert "new LLM text" in text
         assert "old text" not in text
+
+
+@pytest.mark.usefixtures("_lang")
+class TestFlowScreenStandaloneOverride:
+    def test_override_without_track_context_shows_accordion(self) -> None:
+        """Bug #4: no track_context but an override present → header + accordion."""
+        card = _mk_card_all_tracks()
+        text = build_flow_screen_text(
+            card=card,
+            full_ru_override="перенос по болезни",
+            full_uz_override="kasallik tufayli",
+        )
+        assert "<blockquote expandable>" in text
+        assert "перенос по болезни" in text
+
+    def test_override_with_empty_track_shows_accordion(self) -> None:
+        """Bug #4: «Другое» entry has an EMPTY track (no lines) → fallback fires."""
+        card = _mk_card_all_tracks(
+            track_c=OtherTrackState(kind=TrackStateKind.EMPTY),
+        )
+        text = build_flow_screen_text(
+            card=card,
+            track_context="other",
+            full_ru_override="пьёт витамины",
+            full_uz_override="vitamin ichmoqda",
+        )
+        assert "<blockquote expandable>" in text
+        assert "пьёт витамины" in text
+
+    def test_no_override_no_context_header_only(self) -> None:
+        card = _mk_card_all_tracks()
+        text = build_flow_screen_text(card=card)
+        assert "<blockquote" not in text

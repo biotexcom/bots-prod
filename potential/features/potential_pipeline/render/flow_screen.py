@@ -56,8 +56,17 @@ def build_flow_screen_text(
     if program_type is None:
         program_type = compute_effective_program(card.contact, card.events)
     header = build_subcard_header(card, program_type=program_type)
+
+    def _with_override() -> str | None:
+        if not (full_ru_override or full_uz_override):
+            return None
+        accordion = format_full_text_block(
+            full_ru=full_ru_override, full_uz=full_uz_override
+        )
+        return f"{header}\n\n{accordion}" if accordion else None
+
     if not track_context:
-        return header
+        return _with_override() or header
 
     today = business_today()
     lines: list[TrackLine] = []
@@ -101,7 +110,7 @@ def build_flow_screen_text(
         lines = build_doctor_2nd_lines(card.doctor_2nd, today)
 
     if not lines:
-        return header
+        return _with_override() or header
 
     parts: list[str] = []
     for tl in lines:
