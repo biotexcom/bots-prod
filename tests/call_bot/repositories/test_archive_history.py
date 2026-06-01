@@ -36,15 +36,26 @@ async def _live_contact_with_phone(pool: asyncpg.Pool, phone: str) -> int:
 
 
 async def _trash_record(
-    pool: asyncpg.Pool, trash_id: int, phone: str, reason: str
-) -> None:
-    # contacts_trash.id has no auto-default (migration 005 preserves the
-    # original contact id), so supply an explicit unique id here.
-    await pool.execute(
-        "INSERT INTO call_bot.contacts_trash (id, name, trash_reason, trashed_by)"
-        " VALUES ($1, 'Old', $2, 1)",
-        trash_id,
+    pool: asyncpg.Pool,
+    contact_number: int,
+    phone: str,
+    reason: str,
+    trashed_at: str | None = None,
+) -> int:
+    """Insert a trash record (surrogate trash_id) + one linked phone.
+
+    `contact_number` is the original contact id stored in the now-non-unique
+    `id` column (matched by the archive-history join via phone, and by the
+    candidate_events LATERAL via e.contact_id = ct.id). Returns trash_id.
+    """
+    trash_id: int = await pool.fetchval(
+        "INSERT INTO call_bot.contacts_trash"
+        " (id, name, trash_reason, trashed_by, trashed_at)"
+        " VALUES ($1, 'Old', $2, 1, COALESCE($3::text::timestamptz, now()))"
+        " RETURNING trash_id",
+        contact_number,
         reason,
+        trashed_at,
     )
     await pool.execute(
         "INSERT INTO call_bot.contact_phones_trash"
@@ -53,6 +64,7 @@ async def _trash_record(
         trash_id,
         phone,
     )
+    return trash_id
 
 
 async def test_returns_newest_reason_and_count(test_pool: asyncpg.Pool) -> None:
@@ -87,21 +99,18 @@ async def test_shared_multi_phone_archive_counts_once(
             cid,
             ph,
         )
-    trash_id = _TRASH_ID_BASE + 20
-    await test_pool.execute(
-        "INSERT INTO call_bot.contacts_trash"
-        " (id, name, trash_reason, trashed_by, trashed_at)"
-        " VALUES ($1, 'Old', 'rejected', 1, '2026-05-10 10:00+00')",
-        trash_id,
+    # One trash record (surrogate trash_id) sharing BOTH phones.
+    trash_id = await _trash_record(
+        test_pool, _TRASH_ID_BASE + 20, p1, "rejected",
+        trashed_at="2026-05-10 10:00+00",
     )
-    for ph in (p1, p2):
-        await test_pool.execute(
-            "INSERT INTO call_bot.contact_phones_trash"
-            " (contact_trash_id, phone, country_code, is_primary)"
-            " VALUES ($1, $2, 'UZ', false)",
-            trash_id,
-            ph,
-        )
+    await test_pool.execute(
+        "INSERT INTO call_bot.contact_phones_trash"
+        " (contact_trash_id, phone, country_code, is_primary)"
+        " VALUES ($1, $2, 'UZ', false)",
+        trash_id,
+        p2,
+    )
 
     history = await repo.get_archive_history_by_contact(cid)
     assert history is not None
@@ -123,9 +132,9 @@ async def _archive_event(
     full_ru: str = "",
     full_uz: str = "",
 ) -> None:
-    # contact_id of a contact_archived event == the OLD contact id == the
-    # preserved contacts_trash.id (migration 005). payload is jsonb; ->> reads
-    # the text values back in the repo query.
+    # contact_id of a contact_archived event == the original contact number ==
+    # contacts_trash.id (the LATERAL join keys e.contact_id = ct.id). payload is
+    # jsonb; ->> reads the text values back in the repo query.
     await pool.execute(
         "INSERT INTO call_bot.candidate_events"
         " (contact_id, event_type, payload, created_by)"
@@ -145,11 +154,11 @@ async def test_potential_archive_returns_event_free_text(
     repo = ContactPhoneRepository(test_pool)
     phone = "998905550001"
     cid = await _live_contact_with_phone(test_pool, phone)
-    trash_id = _TRASH_ID_BASE + 10
+    contact_number = _TRASH_ID_BASE + 10
     # Potential archive writes generic trash_reason but a rich event.
-    await _trash_record(test_pool, trash_id, phone, "archived_by_manager")
+    await _trash_record(test_pool, contact_number, phone, "archived_by_manager")
     await _archive_event(
-        test_pool, trash_id, reason_code="manager_custom", full_ru="камни в почках"
+        test_pool, contact_number, reason_code="manager_custom", full_ru="камни в почках"
     )
 
     history = await repo.get_archive_history_by_contact(cid)
@@ -168,13 +177,13 @@ async def test_event_payload_missing_text_keys_coalesces_to_empty(
     repo = ContactPhoneRepository(test_pool)
     phone = "998905550009"
     cid = await _live_contact_with_phone(test_pool, phone)
-    trash_id = _TRASH_ID_BASE + 30
-    await _trash_record(test_pool, trash_id, phone, "archived_by_manager")
+    contact_number = _TRASH_ID_BASE + 30
+    await _trash_record(test_pool, contact_number, phone, "archived_by_manager")
     await test_pool.execute(
         "INSERT INTO call_bot.candidate_events"
         " (contact_id, event_type, payload, created_by)"
         " VALUES ($1, 'contact_archived', $2::jsonb, 1)",
-        trash_id,
+        contact_number,
         {"reason_code": "manager_custom"},  # no full_ru / full_uz keys at all
     )
 
@@ -205,37 +214,18 @@ async def test_newest_row_event_wins_over_older_obzvon(
     phone = "998905550003"
     cid = await _live_contact_with_phone(test_pool, phone)
     # Older trash row from обзвон (no event).
-    older = _TRASH_ID_BASE + 12
-    await test_pool.execute(
-        "INSERT INTO call_bot.contacts_trash"
-        " (id, name, trash_reason, trashed_by, trashed_at)"
-        " VALUES ($1, 'Old', 'rejected', 1, '2026-05-01 10:00+00')",
-        older,
-    )
-    await test_pool.execute(
-        "INSERT INTO call_bot.contact_phones_trash"
-        " (contact_trash_id, phone, country_code, is_primary)"
-        " VALUES ($1, $2, 'UZ', true)",
-        older,
-        phone,
+    await _trash_record(
+        test_pool, _TRASH_ID_BASE + 12, phone, "rejected",
+        trashed_at="2026-05-01 10:00+00",
     )
     # Newer trash row from Потенциальные (has event).
-    newer = _TRASH_ID_BASE + 13
-    await test_pool.execute(
-        "INSERT INTO call_bot.contacts_trash"
-        " (id, name, trash_reason, trashed_by, trashed_at)"
-        " VALUES ($1, 'New', 'archived_by_manager', 1, '2026-05-20 10:00+00')",
-        newer,
-    )
-    await test_pool.execute(
-        "INSERT INTO call_bot.contact_phones_trash"
-        " (contact_trash_id, phone, country_code, is_primary)"
-        " VALUES ($1, $2, 'UZ', true)",
-        newer,
-        phone,
+    newer_number = _TRASH_ID_BASE + 13
+    await _trash_record(
+        test_pool, newer_number, phone, "archived_by_manager",
+        trashed_at="2026-05-20 10:00+00",
     )
     await _archive_event(
-        test_pool, newer, reason_code="doctor_reject_reused", full_ru="отказ врача"
+        test_pool, newer_number, reason_code="doctor_reject_reused", full_ru="отказ врача"
     )
 
     history = await repo.get_archive_history_by_contact(cid)
@@ -243,3 +233,31 @@ async def test_newest_row_event_wins_over_older_obzvon(
     assert history.count == 2  # both trash rows counted
     assert history.reason_code == "doctor_reject_reused"  # newest row's event
     assert history.full_ru == "отказ врача"
+
+
+async def test_same_number_archived_three_times_counts_three(
+    test_pool: asyncpg.Pool,
+) -> None:
+    # Same contact number archived three times → three distinct archival records
+    # (append-only journal). The count reflects separate archivals, not 1.
+    repo = ContactPhoneRepository(test_pool)
+    phone = "998906660001"
+    cid = await _live_contact_with_phone(test_pool, phone)
+    contact_number = _TRASH_ID_BASE + 40
+    await _trash_record(
+        test_pool, contact_number, phone, "rejected",
+        trashed_at="2026-05-01 10:00+00",
+    )
+    await _trash_record(
+        test_pool, contact_number, phone, "wrong_gender",
+        trashed_at="2026-05-02 10:00+00",
+    )
+    await _trash_record(
+        test_pool, contact_number, phone, "not_exists",  # newest
+        trashed_at="2026-05-03 10:00+00",
+    )
+
+    history = await repo.get_archive_history_by_contact(cid)
+    assert history is not None
+    assert history.count == 3
+    assert history.reason == "not_exists"

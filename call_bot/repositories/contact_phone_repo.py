@@ -37,22 +37,27 @@ class ContactPhoneRepository:
         """Newest archive record matching this contact's phone(s) + total count.
 
         Self-contained by contact_id so it runs concurrently in the card
-        TaskGroup. The `matched` CTE de-duplicates trash records FIRST (SELECT
-        DISTINCT ct.id) — a contact can share several phones with one past
-        archive, and without the de-dup `count(*) OVER ()` would count once per
-        shared phone. Postgres forbids `count(DISTINCT …) OVER ()`, hence the CTE.
-        Over the deduped set: count(*) OVER() is the true archive total, LIMIT 1
-        the newest record. A LEFT JOIN LATERAL pulls the latest `contact_archived`
-        event for that record (keyed by the preserved trash id == old contact id),
-        so Потенциальные free text surfaces; obzvon-archived rows have no event
-        (reason_code stays NULL → render uses the trash_reason fallback).
+        TaskGroup. The `matched` CTE de-duplicates by `DISTINCT ct.trash_id` —
+        each archival is its own record (surrogate key), so this is the true
+        count of separate archivals; a contact sharing several phones with one
+        past archive still collapses to that one trash_id. Postgres forbids
+        `count(DISTINCT …) OVER ()`, hence the CTE. Over the deduped set:
+        count(*) OVER() is the archive total, LIMIT 1 the newest record. A
+        LEFT JOIN LATERAL pulls the latest `contact_archived` event for that
+        record, keyed by the preserved contact number (`ct.id`, which is what
+        `candidate_events.contact_id` stores), so Потенциальные free text
+        surfaces; obzvon-archived rows have no event (reason_code stays NULL →
+        render uses the trash_reason fallback).
         """
         row = await self._pool.fetchrow(
             """WITH matched AS (
-                   SELECT DISTINCT ct.id, ct.trash_reason, ct.trashed_at
+                   SELECT DISTINCT ct.trash_id,
+                          ct.id AS contact_number,
+                          ct.trash_reason,
+                          ct.trashed_at
                    FROM call_bot.contact_phones cp
                    JOIN call_bot.contact_phones_trash cpt ON cpt.phone = cp.phone
-                   JOIN call_bot.contacts_trash ct ON ct.id = cpt.contact_trash_id
+                   JOIN call_bot.contacts_trash ct ON ct.trash_id = cpt.contact_trash_id
                    WHERE cp.contact_id = $1
                )
                SELECT m.trash_reason,
@@ -67,7 +72,7 @@ class ContactPhoneRepository:
                           e.payload->>'full_ru'     AS full_ru,
                           e.payload->>'full_uz'     AS full_uz
                    FROM call_bot.candidate_events e
-                   WHERE e.contact_id = m.id
+                   WHERE e.contact_id = m.contact_number
                      AND e.event_type = 'contact_archived'
                    ORDER BY e.created_at DESC
                    LIMIT 1
