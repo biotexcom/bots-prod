@@ -111,12 +111,17 @@ and the `previous_queue_return_event_id` lookup. So `call_bot` never references 
   potential-domain event.
 
 **`potential/repositories/candidate_events_repo.py`** (implement the protocol)
-- New `add_to_pipeline_on_conn(...)`: looks up the contact's most recent
+- New `add_to_pipeline_on_conn(...)`: looks up the contact's
   `contact_returned_to_queue` event id (→ `previous_queue_return_event_id`,
-  nullable; uses existing `get_for_contact`), builds payload
-  `{disposition, previous_queue_return_event_id?}`, then calls the existing
-  `append_on_conn` with `EventType.ADDED_TO_PIPELINE`. All potential-domain
-  specifics stay here.
+  nullable; uses existing `get_for_contact`, which returns events
+  `ORDER BY created_at, id` — take the last matching one). There is at most ONE
+  such event per contact (partial UNIQUE index
+  `idx_unique_contact_returned_to_queue`), so the lookup yields 0 or 1. Builds
+  payload `{disposition, previous_queue_return_event_id?}`, then calls the
+  existing `append_on_conn` with `EventType.ADDED_TO_PIPELINE`
+  (value `"added_to_pipeline"`). All potential-domain specifics stay here.
+  **No UNIQUE index exists on `added_to_pipeline`** — repeated inserts are
+  allowed by design (multi-cycle re-entry); no dedup logic is needed.
 - `potential/providers/candidate_events.py` — add `PipelineEntryWriter` to the
   `AnyOf[...]` return (one-line wiring).
 
@@ -151,10 +156,18 @@ contacts table — `call_bot` owns this table)
   encapsulated in the service.
 
 **`call_bot/services/contact_form_service.py`** (Mini-App path)
-- `create_contact` (line 158) wraps in a transaction: `create_contact_on_conn`
-  (hot + marker + `manually_added`) → `PipelineEntryService.record_on_conn`
-  (`disposition='manually_added'`, no previous return → nullable resolves to
-  None). The contact lands in «Потенциальные» as 🆕.
+- `create_contact` (line 158) becomes ONE transaction covering **all** writes:
+  `create_contact_on_conn` (hot + marker + `manually_added`) →
+  `replace_phones_on_conn` (phones) → `PipelineEntryService.record_on_conn`
+  (`disposition='manually_added'`, no previous return → None).
+- **Why phones join the txn:** today `create_contact` and
+  `replace_phones` are two separate pool calls (already non-atomic — a crash
+  between them leaves a contact with no phones). Since we are opening a
+  transaction anyway, fold phones in so the woman appears in «Потенциальные»
+  complete (contact + phones + pipeline) or not at all. Needs a conn-aware
+  `replace_phones_on_conn` (the `replace_contact_phones` RPC called on the conn);
+  `_validate_phones` stays a pre-transaction guard (fail fast). The contact lands
+  in «Потенциальные» as 🆕.
 
 ## 5. Data flow (per entry point)
 
@@ -172,9 +185,12 @@ contacts table — `call_bot` owns this table)
 
 ➕ Добавить анкету (Mini App):
   POST /api/webapp/contact → ContactFormService.create_contact
+    _validate_phones(phones)                             # fail fast, before txn
     async with pool.acquire() as conn, conn.transaction():
         create_contact_on_conn(conn)                     # INSERT status=hot, manually_added, marker=now()
+        replace_phones_on_conn(conn)                     # phones (atomic with contact)
         PipelineEntryService.record_on_conn(conn)        # candidate_events INSERT
+    # render / _close_add_contact_block runs AFTER commit (fire-and-forget)
 ```
 
 ## 6. Error handling (`.claude/rules/error-handling.md`)
@@ -226,7 +242,42 @@ implemented behaviour (esp. the Mini-App `assigned → hot` change) and tighten 
 wording. Update `docs/potential/logging-events.md` for the new events. No
 technical terms leak into the business spec.
 
-## 10. Out of scope / follow-ups (not this phase)
+## 10. Edge cases (verified against code 2026-06-01)
+
+1. **Webapp atomicity incl. phones** — see §4/§5: contact + phones + event +
+   marker in one transaction (the one new non-obvious bit; phones today are a
+   separate non-atomic call).
+2. **Multi-cycle re-press** — a contact returned to обзвон once (the return event
+   is UNIQUE per contact) can be re-called and re-dispositioned. Each press writes
+   a NEW `added_to_pipeline` (no unique index) and bumps `pipeline_added_at` to
+   `now()` so it re-sorts to the top. `previous_queue_return_event_id` points at
+   that single return event.
+3. **Double-click on a disposition button** — no unique index ⇒ two clicks could
+   write two events. Mitigated by `ThrottleMiddleware` (1s, keyed by
+   `(user_id, callback_data)`) and `events_isolation` (serialises handlers per FSM
+   key). Acceptable: worst case is a duplicate event + same marker; no crash, no
+   user-visible harm. No extra dedup logic.
+4. **`assigned_to` preserved** — the `apply_disposition` RPC does NOT touch
+   `assigned_to`; the called contact stays assigned to the trainee, so a `hot`/
+   `warm` result shows in THAT trainee's «Потенциальные»
+   (`WHERE assigned_to = $1 AND status IN ('hot','warm')`). Webapp INSERT keeps
+   `assigned_to = telegram_id` too.
+5. **Pipeline dispositions never archive** — `wants_program`/`thinking` are not in
+   `STREAK_DISPOSITIONS`, so the RPC's "5 no-answers ⇒ archived" branch never
+   fires; resulting status is always `hot`/`warm`. Guard the pipeline write on the
+   actual resulting status anyway (defensive).
+6. **No external calls inside the transaction** (`database.md` §10) — only DB
+   writes inside `conn.transaction()`. Telegram render / `_close_add_contact_block`
+   run AFTER commit, fire-and-forget.
+7. **FK on `candidate_events.contact_id`** — `call_bot/005` dropped the CASCADE FK
+   (append-only log), so the event INSERT cannot fail on a stale FK; for our flows
+   the `contact_id` is always fresh anyway.
+8. **Webapp `status: assigned → hot` side effects** — a manually-added contact no
+   longer appears in the обзвон batch (it is `hot`, not `assigned`). This is the
+   intended spec behaviour (`list.md` §18: it belongs in «Потенциальные», not the
+   call queue). `_close_add_contact_block`'s batch re-render simply omits it.
+
+## 11. Out of scope / follow-ups (not this phase)
 
 - One-time restore of contacts marked before deploy (incl. 6833).
 - Investigating the contact re-import that nulled `pipeline_added_at` on 354
