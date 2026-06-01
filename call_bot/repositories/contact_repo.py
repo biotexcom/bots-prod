@@ -78,7 +78,9 @@ class ContactRepository:
                    children_count, cesarean_count, blood_type,
                    last_call_status, trashed_at
                FROM call_bot.contacts_trash
-               WHERE id = $1""",
+               WHERE id = $1
+               ORDER BY trashed_at DESC
+               LIMIT 1""",
             contact_id,
         )
         if trash_row is None:

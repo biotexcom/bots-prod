@@ -79,6 +79,30 @@ class TestGetByIdAny:
 
         assert result is None
 
+    async def test_returns_newest_trash_record_on_duplicate_number(
+        self, repo: ContactRepository, test_pool: asyncpg.Pool
+    ) -> None:
+        """When a contact number has several archive records, return the newest
+        (deterministic, not arbitrary)."""
+        number = 777_001
+        await test_pool.execute(
+            "INSERT INTO call_bot.contacts_trash"
+            " (id, name, trash_reason, trashed_by, trashed_at)"
+            " VALUES ($1, 'Older', 'rejected', 1, '2026-05-01 10:00+00')",
+            number,
+        )
+        await test_pool.execute(
+            "INSERT INTO call_bot.contacts_trash"
+            " (id, name, trash_reason, trashed_by, trashed_at)"
+            " VALUES ($1, 'Newer', 'wrong_gender', 1, '2026-05-20 10:00+00')",
+            number,
+        )
+
+        result = await repo.get_by_id_any(number)
+
+        assert result is not None
+        assert result.name == "Newer"
+
     async def test_events_survive_move_to_trash(
         self, repo: ContactRepository, test_pool: asyncpg.Pool
     ) -> None:
