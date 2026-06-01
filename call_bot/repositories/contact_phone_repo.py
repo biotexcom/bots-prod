@@ -100,6 +100,25 @@ class ContactPhoneRepository:
         logger.info("phones_replaced", contact_id=contact_id, count=len(rows))
         return [ContactPhone.model_validate(dict(r)) for r in rows]
 
+    async def replace_phones_on_conn(
+        self,
+        conn: asyncpg.Connection,
+        contact_id: int,
+        phones: list[dict[str, object]],
+    ) -> None:
+        """`replace_contact_phones` RPC on a caller-supplied connection.
+
+        Folds phones into the contact-create transaction so a manually-added
+        woman appears in «Потенциальные» complete (contact + phones + pipeline)
+        or not at all.
+        """
+        await conn.execute(
+            "SELECT call_bot.replace_contact_phones($1, $2::jsonb)",
+            contact_id,
+            phones,
+        )
+        logger.info("phones_replaced_on_conn", contact_id=contact_id, count=len(phones))
+
     async def find_owner_by_phone(
         self,
         phone: str,

@@ -1,6 +1,8 @@
 """Repository protocols — ISP-split by consumer use-case (Contact only)."""
 
-from typing import Protocol, runtime_checkable
+from __future__ import annotations
+
+from typing import TYPE_CHECKING, Protocol, runtime_checkable
 
 from call_bot.models.archive_history import ArchiveHistory
 from call_bot.models.contact import Contact
@@ -12,6 +14,9 @@ from libs.repositories.protocols import (
     ContactPhoneReader,
     ContactReturnToQueueWriter,
 )
+
+if TYPE_CHECKING:
+    import asyncpg
 
 __all__ = [
     "ContactArchiveHistoryReader",
@@ -29,6 +34,7 @@ __all__ = [
     "ContactPhoneChecker",
     "ContactPhoneReader",
     "ContactPhoneWriter",
+    "ContactPipelineMarker",
     "ContactReturnToQueueWriter",
 ]
 
@@ -112,6 +118,18 @@ class ContactDispositionWriter(Protocol):
         reset_streak: bool = False,
     ) -> int: ...
 
+    async def apply_disposition_on_conn(
+        self,
+        conn: asyncpg.Connection,
+        contact_id: int,
+        *,
+        status: str,
+        disposition: str,
+        disposition_by: int,
+        increment_streak: bool = False,
+        reset_streak: bool = False,
+    ) -> int: ...
+
     async def move_to_trash(
         self,
         contact_id: int,
@@ -138,13 +156,21 @@ class ContactPhoneWriter(Protocol):
         self, contact_id: int, phones: list[dict[str, object]]
     ) -> list[ContactPhone]: ...
 
+    async def replace_phones_on_conn(
+        self,
+        conn: asyncpg.Connection,
+        contact_id: int,
+        phones: list[dict[str, object]],
+    ) -> None: ...
+
 
 @runtime_checkable
 class ContactCreator(Protocol):
-    """Webapp — create a new contact assigned to the trainee."""
+    """Webapp — create a new contact inside a transaction."""
 
-    async def create_contact(
+    async def create_contact_on_conn(
         self,
+        conn: asyncpg.Connection,
         *,
         name: str,
         telegram_id: int,
@@ -156,3 +182,12 @@ class ContactCreator(Protocol):
         cesarean_count: int | None = None,
         blood_type: str | None = None,
     ) -> int: ...
+
+
+@runtime_checkable
+class ContactPipelineMarker(Protocol):
+    """PipelineEntryService — stamp pipeline_added_at inside a transaction."""
+
+    async def set_pipeline_added_at_on_conn(
+        self, conn: asyncpg.Connection, contact_id: int
+    ) -> None: ...

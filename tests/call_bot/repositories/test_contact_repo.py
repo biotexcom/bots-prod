@@ -241,23 +241,28 @@ class TestCreateContact:
     async def test_creates_contact_with_all_fields(
         self,
         repo: ContactRepository,
+        test_pool: asyncpg.Pool,
     ) -> None:
-        contact_id = await repo.create_contact(
-            name="Тестовая",
-            telegram_id=_TRAINEE_TG_ID,
-            city="Ташкент",
-            age=25,
-            height=168,
-            weight=55,
-            children_count=1,
-            cesarean_count=0,
-            blood_type="II+",
-        )
+        async with test_pool.acquire() as conn, conn.transaction():
+            contact_id = await repo.create_contact_on_conn(
+                conn,
+                name="Тестовая",
+                telegram_id=_TRAINEE_TG_ID,
+                city="Ташкент",
+                age=25,
+                height=168,
+                weight=55,
+                children_count=1,
+                cesarean_count=0,
+                blood_type="II+",
+            )
         assert contact_id > 0
         contact = await repo.get_by_id(contact_id)
         assert contact.name == "Тестовая"
         assert contact.assigned_to == _TRAINEE_TG_ID
-        assert contact.status.value == "assigned"
+        # create_contact_on_conn lands the candidate as hot (pipeline), not the
+        # обзвон queue; the pipeline_added_at marker is owned by record_on_conn.
+        assert contact.status.value == "hot"
         assert contact.disposition is not None
         assert contact.disposition.value == "manually_added"
         assert contact.disposition_by == _TRAINEE_TG_ID
@@ -265,11 +270,14 @@ class TestCreateContact:
     async def test_creates_contact_with_minimal_fields(
         self,
         repo: ContactRepository,
+        test_pool: asyncpg.Pool,
     ) -> None:
-        contact_id = await repo.create_contact(
-            name="Мария",
-            telegram_id=_TRAINEE_TG_ID,
-        )
+        async with test_pool.acquire() as conn, conn.transaction():
+            contact_id = await repo.create_contact_on_conn(
+                conn,
+                name="Мария",
+                telegram_id=_TRAINEE_TG_ID,
+            )
         assert contact_id > 0
         contact = await repo.get_by_id(contact_id)
         assert contact.name == "Мария"

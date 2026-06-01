@@ -16,6 +16,7 @@ from call_bot.repositories.protocols import (
     ContactDispositionWriter,
     ContactFieldUpdater,
     ContactInProgramWriter,
+    ContactPipelineMarker,
     ContactReturnToQueueWriter,
 )
 
@@ -38,6 +39,7 @@ class ContactProvider(Provider):
         ContactDispositionWriter,
         ContactFieldUpdater,
         ContactInProgramWriter,
+        ContactPipelineMarker,
         ContactReturnToQueueWriter,
         ContactArchiveWriter,
     ]:

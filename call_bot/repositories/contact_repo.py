@@ -274,6 +274,63 @@ class ContactRepository:
             return 0
         return streak
 
+    async def apply_disposition_on_conn(
+        self,
+        conn: asyncpg.Connection,
+        contact_id: int,
+        *,
+        status: str,
+        disposition: str,
+        disposition_by: int,
+        increment_streak: bool = False,
+        reset_streak: bool = False,
+    ) -> int:
+        """`apply_disposition` RPC on a caller-supplied connection.
+
+        Joins the status/disposition write to the pipeline-entry transaction.
+        Errors propagate so the enclosing `conn.transaction()` rolls back; the
+        service translates at the outer boundary (never caught here).
+        """
+        streak = await conn.fetchval(
+            "SELECT call_bot.apply_disposition($1, $2, $3, $4, $5, $6)",
+            contact_id,
+            status,
+            disposition,
+            disposition_by,
+            increment_streak,
+            reset_streak,
+        )
+        if not isinstance(streak, int):
+            logger.error(
+                "apply_disposition_on_conn_unexpected_return",
+                contact_id=contact_id,
+                streak_type=type(streak).__name__,
+            )
+            return 0
+        logger.debug(
+            "disposition_applied_on_conn",
+            contact_id=contact_id,
+            status=status,
+            disposition=disposition,
+        )
+        return streak
+
+    async def set_pipeline_added_at_on_conn(
+        self,
+        conn: asyncpg.Connection,
+        contact_id: int,
+    ) -> None:
+        """Stamp `pipeline_added_at = now()` inside the caller's transaction.
+
+        The «Потенциальные» list filters on this marker; pairing it with the
+        `added_to_pipeline` event in one txn is the whole point of the phase.
+        """
+        await conn.execute(
+            "UPDATE call_bot.contacts SET pipeline_added_at = now() WHERE id = $1",
+            contact_id,
+        )
+        logger.debug("pipeline_added_at_set", contact_id=contact_id)
+
     async def move_to_trash(
         self,
         contact_id: int,
@@ -433,8 +490,9 @@ class ContactRepository:
             available_from_iso=available_from.isoformat(),
         )
 
-    async def create_contact(
+    async def create_contact_on_conn(
         self,
+        conn: asyncpg.Connection,
         *,
         name: str,
         telegram_id: int,
@@ -446,13 +504,20 @@ class ContactRepository:
         cesarean_count: int | None = None,
         blood_type: str | None = None,
     ) -> int:
-        contact_id: int = await self._pool.fetchval(
+        """Create a manually-added candidate inside the caller's transaction.
+
+        Lands as `hot` / `manually_added` so it belongs to «Потенциальные»,
+        not the обзвон queue. `pipeline_added_at` is left NULL here — the
+        marker is owned solely by `PipelineEntryService.record_on_conn`, which
+        runs in the SAME transaction (single (event + marker) owner).
+        """
+        contact_id: int = await conn.fetchval(
             """INSERT INTO call_bot.contacts
                (name, city, age, height, weight, children_count,
                 cesarean_count, blood_type, status, assigned_to,
                 assigned_at, disposition, disposition_at, disposition_by)
                VALUES ($1, $2, $3, $4, $5, $6, $7, $8,
-                       'assigned', $9, now(), 'manually_added', now(), $9)
+                       'hot', $9, now(), 'manually_added', now(), $9)
                RETURNING id""",
             name,
             city,
@@ -465,8 +530,6 @@ class ContactRepository:
             telegram_id,
         )
         logger.info(
-            "contact_created",
-            contact_id=contact_id,
-            telegram_id=telegram_id,
+            "contact_created_on_conn", contact_id=contact_id, telegram_id=telegram_id
         )
         return contact_id
