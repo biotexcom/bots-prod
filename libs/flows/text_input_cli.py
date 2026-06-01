@@ -33,9 +33,6 @@ from libs.templates.flows import FlowPrompts
 
 logger = structlog.get_logger(__name__)
 
-# Telegram hard limit on a single message body (chars after entity parsing).
-_MAX_MESSAGE_LEN: int = 4096
-
 _CONFIRM_RE = re.compile(
     r"\s*\**\s*"
     r"(Подтверждаешь\?|Tasdiqlaysizmi\?|Добавил к лечению\.\s*Подтверждаешь\?)"
@@ -227,16 +224,8 @@ async def _normalization_task(
         )
         display_text = f"{normalized}\n\n{FlowPrompts.confirm_question()}"
 
-    # Telegram rejects a body > 4096 chars with a "too long" error that
-    # send_llm_text correctly re-raises (it is not a parse error). In a
-    # fire-and-forget task that would leave the trainee with no review message,
-    # so cap the DISPLAYED text. The stored `normalized` stays full (line below).
-    if len(display_text) > _MAX_MESSAGE_LEN:
-        suffix = ClaudeStreamingTemplates.truncated_suffix()
-        display_text = display_text[: _MAX_MESSAGE_LEN - len(suffix)] + suffix
-
-    final_msg = await send_llm_text(bot, tid, display_text, reply_markup=reply_markup)
-    cli_msg_ids.append(final_msg.message_id)
+    final_msgs = await send_llm_text(bot, tid, display_text, reply_markup=reply_markup)
+    cli_msg_ids.extend(msg.message_id for msg in final_msgs)
 
     logger.info(
         "normalizer_claude_response",

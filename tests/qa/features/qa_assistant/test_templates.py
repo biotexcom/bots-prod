@@ -58,18 +58,3 @@ def test_classify_error_timeout() -> None:
 
 def test_classify_error_limit() -> None:
     assert "⚠️" in ClaudeStreamingTemplates.classify_error("rate limit exceeded")
-
-
-def test_truncated_suffix_ru() -> None:
-    text = ClaudeStreamingTemplates.truncated_suffix()
-    assert "⚠️" in text
-    assert "Ответ" in text
-
-
-def test_truncated_suffix_uz() -> None:
-    token = _lang_var.set("uz")
-    try:
-        text = ClaudeStreamingTemplates.truncated_suffix()
-        assert "qisqartirildi" in text.lower()
-    finally:
-        _lang_var.reset(token)

@@ -56,10 +56,3 @@ class ClaudeStreamingTemplates:
             ru="🔄 Контекст сжимается, подождите...",
             uz="🔄 Kontekst siqilmoqda, kuting...",
         )
-
-    @staticmethod
-    def truncated_suffix() -> str:
-        return _t(
-            ru="\n\n⚠️ Ответ обрезан. Задайте более конкретный вопрос.",
-            uz="\n\n⚠️ Javob qisqartirildi. Aniqroq savol bering.",
-        )

@@ -239,16 +239,17 @@ class TestNormalizationTaskStoresPureText:
         assert "Доксициклин 14 дней." in shown
         assert "Подтверждаешь?" in shown
 
-    async def test_overlong_display_truncated_but_stored_full(self) -> None:
-        # A >4096-char normalization must still be delivered (no silent "too
-        # long" failure): the DISPLAYED text is capped, the STORED text stays full.
-        long_note = "А" * 5000
+    async def test_overlong_display_split_not_truncated(self) -> None:
+        # A >4096-char normalization is delivered IN FULL across several
+        # messages (no truncation, no overflow); the stored text stays full.
+        long_note = "\n".join("А" * 200 for _ in range(40))  # > 4096
         state, bot = await self._run(long_note)
 
         stored = state.update_data.await_args.kwargs["last_normalized_text"]
         assert stored == long_note  # stored data is not truncated
-        shown = bot.send_message.await_args.kwargs["text"]
-        assert len(shown) <= 4096
+        assert bot.send_message.await_count >= 2
+        for call in bot.send_message.await_args_list:
+            assert len(call.kwargs["text"]) <= 4096
 
     async def test_clarification_stored_verbatim_no_confirm(self) -> None:
         state, bot = await self._run("❓ Уточните дозировку")

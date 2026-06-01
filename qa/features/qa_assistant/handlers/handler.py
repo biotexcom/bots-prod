@@ -21,8 +21,6 @@ if TYPE_CHECKING:
 
 logger = structlog.get_logger(__name__)
 
-_MAX_MESSAGE_LEN: int = 4096
-
 router = Router(name="qa_handler")
 
 
@@ -47,17 +45,14 @@ async def on_question_logic(
     else:
         final_text = final_text or "..."
 
-    if len(final_text) > _MAX_MESSAGE_LEN:
-        suffix = ClaudeStreamingTemplates.truncated_suffix()
-        final_text = final_text[: _MAX_MESSAGE_LEN - len(suffix)] + suffix
-
     current = await state.get_state()
     if current != QASg.waiting_response.state:
         return
 
-    final_msg = await send_llm_text(bot, telegram_id, final_text)
+    final_msgs = await send_llm_text(bot, telegram_id, final_text)
 
-    await qa_session.add_msg_id(telegram_id, final_msg.message_id)
+    for msg in final_msgs:
+        await qa_session.add_msg_id(telegram_id, msg.message_id)
     await state.set_state(QASg.waiting_question)
     logger.info("qa_answer_sent", tid=telegram_id, question=question, answer=final_text)
 

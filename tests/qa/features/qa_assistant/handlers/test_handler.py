@@ -74,8 +74,8 @@ async def test_error_result_shows_error_message() -> None:
     state.set_state.assert_awaited_once_with(QASg.waiting_question)
 
 
-async def test_truncates_long_answer() -> None:
-    long_text = "x" * 5000
+async def test_splits_long_answer_no_truncation() -> None:
+    long_text = "\n".join("предложение " * 60 for _ in range(50))  # > 4096
 
     async def fake_send(tid: int, question: str) -> AsyncIterator[StreamEvent]:
         yield StreamEvent(kind="text", text=long_text)
@@ -85,9 +85,7 @@ async def test_truncates_long_answer() -> None:
     pm.send = fake_send
     qa_session = AsyncMock()
     bot = AsyncMock()
-    sent_msg = MagicMock()
-    sent_msg.message_id = 997
-    bot.send_message.return_value = sent_msg
+    bot.send_message.side_effect = lambda **kw: MagicMock(message_id=1)
     state = _make_state()
 
     await on_question_logic(
@@ -99,9 +97,11 @@ async def test_truncates_long_answer() -> None:
         state=state,
     )
 
-    call_kwargs = bot.send_message.call_args.kwargs
-    assert len(call_kwargs["text"]) <= 4096
-    assert "⚠️" in call_kwargs["text"]
+    assert bot.send_message.await_count >= 2
+    for call in bot.send_message.await_args_list:
+        assert len(call.kwargs["text"]) <= 4096
+        assert "⚠️" not in call.kwargs["text"]  # no "answer truncated" suffix
+    assert qa_session.add_msg_id.await_count == bot.send_message.await_count
 
 
 async def test_timeout_error() -> None:

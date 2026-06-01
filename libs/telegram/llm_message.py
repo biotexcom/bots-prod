@@ -1,8 +1,10 @@
-"""Send free-form LLM/assistant text safely under a global HTML parse_mode.
+"""Send free-form LLM/assistant text under the global HTML parse_mode.
 
-The bot's default parse_mode is HTML (libs/providers/infra.py), but Claude/LLM
-output is not valid Telegram HTML, so a raw send can 400 "can't parse entities".
-Try HTML (keeps any valid formatting); on a parse error fall back to plain text.
+The model emits Markdown; md_to_telegram_html turns it into valid Telegram
+HTML (escape-first, only our tags). An over-4096 answer is split on line
+boundaries into several messages so the FULL answer is delivered, never
+truncated and never overflowing the 4096 limit. The plain-text fallback
+(parse error) is defence-in-depth — now rarely reachable.
 """
 
 from __future__ import annotations
@@ -13,7 +15,88 @@ from aiogram.enums import ParseMode
 from aiogram.exceptions import TelegramBadRequest
 from aiogram.types import InlineKeyboardMarkup, Message
 
+from libs.telegram.markdown_html import md_to_telegram_html
+
 logger = structlog.get_logger(__name__)
+
+# Telegram hard limit on a single message body (chars after entity parsing).
+_TELEGRAM_MAX_LEN: int = 4096
+
+
+def _hard_split_line(line: str) -> list[str]:
+    """Split a single line whose HTML conversion exceeds the limit into
+    char-prefix pieces that each fit. Last-resort path (a >4096-char line with
+    no newline). Binary-search the largest fitting prefix per piece."""
+    pieces: list[str] = []
+    remaining = line
+    while remaining:
+        lo, hi, best = 1, len(remaining), 1
+        while lo <= hi:
+            mid = (lo + hi) // 2
+            if len(md_to_telegram_html(remaining[:mid])) <= _TELEGRAM_MAX_LEN:
+                best, lo = mid, mid + 1
+            else:
+                hi = mid - 1
+        pieces.append(remaining[:best])
+        remaining = remaining[best:]
+    return pieces
+
+
+def _split_source_for_telegram(text: str) -> list[str]:
+    """Split raw Markdown into chunks whose HTML conversion each fits 4096.
+
+    Splits on newline boundaries only — emphasis spans never cross a newline
+    (the converter forbids it), so a chunk boundary never breaks a tag. A
+    single over-long line is hard-split by characters.
+    """
+    if len(md_to_telegram_html(text)) <= _TELEGRAM_MAX_LEN:
+        return [text]
+
+    chunks: list[str] = []
+    current = ""
+    for line in text.split("\n"):
+        candidate = f"{current}\n{line}" if current else line
+        if len(md_to_telegram_html(candidate)) <= _TELEGRAM_MAX_LEN:
+            current = candidate
+            continue
+        if current:
+            chunks.append(current)
+            current = ""
+        if len(md_to_telegram_html(line)) <= _TELEGRAM_MAX_LEN:
+            current = line
+        else:
+            chunks.extend(_hard_split_line(line))
+    if current:
+        chunks.append(current)
+    return chunks
+
+
+async def _send_one(
+    bot: Bot,
+    chat_id: int,
+    chunk: str,
+    reply_markup: InlineKeyboardMarkup | None,
+) -> Message:
+    html_body = md_to_telegram_html(chunk)
+    try:
+        return await bot.send_message(
+            chat_id=chat_id,
+            text=html_body,
+            parse_mode=ParseMode.HTML,
+            reply_markup=reply_markup,
+        )
+    except TelegramBadRequest as e:
+        if "can't parse entities" not in str(e):
+            # "too long" cannot happen (chunks are ≤4096); "chat not found"
+            # and the rest must propagate.
+            raise
+        logger.info("llm_html_parse_fallback", chat_id=chat_id, error=str(e))
+        return await bot.send_message(
+            chat_id=chat_id,
+            text=chunk,  # raw markdown, readable; override the global HTML default
+            parse_mode=None,
+            reply_markup=reply_markup,
+        )
 
 
 async def send_llm_text(
@@ -22,23 +105,17 @@ async def send_llm_text(
     text: str,
     *,
     reply_markup: InlineKeyboardMarkup | None = None,
-) -> Message:
-    try:
-        return await bot.send_message(
-            chat_id=chat_id,
-            text=text,
-            parse_mode=ParseMode.HTML,
-            reply_markup=reply_markup,
+) -> list[Message]:
+    """Send `text` (LLM Markdown) as one or more HTML messages. Returns every
+    sent Message in order. `reply_markup` is attached to the LAST message only."""
+    chunks = _split_source_for_telegram(text)
+    last_index = len(chunks) - 1
+    return [
+        await _send_one(
+            bot,
+            chat_id,
+            chunk,
+            reply_markup if index == last_index else None,
         )
-    except TelegramBadRequest as e:
-        if "can't parse entities" not in str(e):
-            # Other BadRequests ("too long", "chat not found") must propagate.
-            # (A blocked bot raises TelegramForbiddenError, which never reaches here.)
-            raise
-        logger.info("llm_html_parse_fallback", chat_id=chat_id, error=str(e))
-        return await bot.send_message(
-            chat_id=chat_id,
-            text=text,
-            parse_mode=None,  # override the global HTML default → plain text
-            reply_markup=reply_markup,
-        )
+        for index, chunk in enumerate(chunks)
+    ]
