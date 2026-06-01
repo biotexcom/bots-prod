@@ -131,6 +131,7 @@ def format_card_text(
                 call_state.before_call_error.value,
             ),
             show_call=call_state.before_call_error != CallError.WRONG_PHONE,
+            show_back=True,  # explicit: every before-call error keeps an exit to the list
         )
 
     # CALLING state (started_at set, waiting for result)

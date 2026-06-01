@@ -18,6 +18,7 @@ from call_bot.features.trainee.render_batch import (
     contact_button_style,
     format_batch_text,
 )
+from call_bot.features.trainee.callbacks import TraineeAction
 from call_bot.features.trainee.render_card import (
     _edit_message,
     build_card_keyboard,
@@ -249,6 +250,28 @@ class TestBuildCardKeyboard:
         flags = CardFlags(is_calling=True, show_back=False)
         kb = build_card_keyboard(42, flags)
         assert len(kb.inline_keyboard) == 1
+
+    def test_wrong_phone_error_card_has_back_only(self) -> None:
+        # WRONG_PHONE: no call button, only "◀️ К списку".
+        _, flags = format_card_text(
+            _make_contact(),
+            ContactState(before_call_error=CallError.WRONG_PHONE),
+        )
+        kb = build_card_keyboard(42, flags)
+        buttons = [btn for row in kb.inline_keyboard for btn in row]
+        assert len(buttons) == 1
+        assert buttons[0].callback_data == TraineeAction(action="back").pack()
+
+    def test_sip_error_card_has_call_and_back(self) -> None:
+        # SIP_NOT_FOUND / SIP_BUSY / API_DOWN: call + back.
+        _, flags = format_card_text(
+            _make_contact(),
+            ContactState(before_call_error=CallError.SIP_NOT_FOUND),
+        )
+        kb = build_card_keyboard(42, flags)
+        datas = [btn.callback_data for row in kb.inline_keyboard for btn in row]
+        assert TraineeAction(action="call", contact_id=42).pack() in datas
+        assert TraineeAction(action="back").pack() in datas
 
 
 # --- build_batch_keyboard ---
