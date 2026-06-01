@@ -167,3 +167,84 @@ class TestMoveToTrash:
         assert trash_row["trashed_by"] == 100
         assert trash_row["last_call_status"] == "ANSWER"
         assert trash_row["trashed_at"] is not None
+
+    async def test_move_to_trash_duplicate_contact_id_creates_second_record(
+        self, repo: ContactRepository, test_pool: asyncpg.Pool
+    ) -> None:
+        """A contact whose id already exists in contacts_trash must still
+        archive — archive is an append-only journal (one contact, many rows).
+        Before migration 012 this raised UniqueViolationError (the prod bug)."""
+        contact = await create_test_contact_pg(test_pool, name="Collide")
+        # Pre-seed a trash row that already occupies this contact's id.
+        await test_pool.execute(
+            "INSERT INTO call_bot.contacts_trash (id, name, trash_reason, trashed_by)"
+            " VALUES ($1, 'Old', 'rejected', 1)",
+            contact.id,
+        )
+
+        # Must NOT raise.
+        await repo.move_to_trash(
+            contact.id, trash_reason="wrong_gender", trashed_by=100
+        )
+
+        rows = await test_pool.fetch(
+            "SELECT id, trash_reason FROM call_bot.contacts_trash WHERE id = $1",
+            contact.id,
+        )
+        assert len(rows) == 2  # two archive records sharing the same contact number
+        assert {r["trash_reason"] for r in rows} == {"rejected", "wrong_gender"}
+        # The live contact is deleted.
+        assert (
+            await test_pool.fetchrow(
+                "SELECT id FROM call_bot.contacts WHERE id = $1", contact.id
+            )
+            is None
+        )
+
+    async def test_move_to_trash_links_phones_to_own_surrogate(
+        self, repo: ContactRepository, test_pool: asyncpg.Pool
+    ) -> None:
+        """Two archive records sharing the same contact number keep their phones
+        separated by surrogate trash_id (no cross-linking)."""
+        # Live contact with phone P (contacts.id is GENERATED ALWAYS — we take
+        # whatever id Postgres assigns and reuse it for the pre-seeded record).
+        contact = await create_test_contact_pg(test_pool, name="Dup")
+        await test_pool.execute(
+            "INSERT INTO call_bot.contact_phones"
+            " (contact_id, phone, country_code, is_primary)"
+            " VALUES ($1, '998900000P01', 'UZ', true)",
+            contact.id,
+        )
+
+        # Pre-seed an older trash record sharing the SAME contact number, with
+        # its own surrogate and a DIFFERENT phone Q.
+        old_trash_id = await test_pool.fetchval(
+            "INSERT INTO call_bot.contacts_trash (id, name, trash_reason, trashed_by)"
+            " VALUES ($1, 'Old', 'rejected', 1) RETURNING trash_id",
+            contact.id,
+        )
+        await test_pool.execute(
+            "INSERT INTO call_bot.contact_phones_trash"
+            " (contact_trash_id, phone, country_code, is_primary)"
+            " VALUES ($1, '998900000Q01', 'UZ', true)",
+            old_trash_id,
+        )
+
+        await repo.move_to_trash(contact.id, trash_reason="wrong_gender", trashed_by=100)
+
+        # Old record still owns Q; the new record owns P. No mixing.
+        old_phones = await test_pool.fetch(
+            "SELECT phone FROM call_bot.contact_phones_trash WHERE contact_trash_id = $1",
+            old_trash_id,
+        )
+        assert [r["phone"] for r in old_phones] == ["998900000Q01"]
+        new_trash_id = await test_pool.fetchval(
+            "SELECT trash_id FROM call_bot.contacts_trash"
+            " WHERE id = $1 AND trash_reason = 'wrong_gender'",
+            contact.id,
+        )
+        new_phones = await test_pool.fetch(
+            "SELECT phone FROM call_bot.contact_phones_trash WHERE contact_trash_id = $1",
+            new_trash_id,
+        )
+        assert [r["phone"] for r in new_phones] == ["998900000P01"]
