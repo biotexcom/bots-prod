@@ -21,6 +21,7 @@ from redis.exceptions import RedisError
 from call_bot.errors import ContactNotFoundError
 from call_bot.features.trainee.render_card import render_card
 from call_bot.repositories.redis_session import RedisTraineeSession
+from call_bot.services.main_message_service import MainMessageService
 from call_bot.services.protocols import CardDataFetcher
 from libs.config import Settings
 from libs.i18n import _lang_var
@@ -29,10 +30,11 @@ logger = structlog.get_logger(__name__)
 
 
 class WebhookCardRenderer:
-    __slots__ = ("_bot", "_card_fetcher", "_session", "_settings")
+    __slots__ = ("_bot", "_card_fetcher", "_main_msg", "_session", "_settings")
 
     _bot: Bot
     _card_fetcher: CardDataFetcher
+    _main_msg: MainMessageService
     _session: RedisTraineeSession
     _settings: Settings
 
@@ -42,11 +44,13 @@ class WebhookCardRenderer:
         bot: Bot,
         trainee_session: RedisTraineeSession,
         settings: Settings,
+        main_msg: MainMessageService,
     ) -> None:
         self._card_fetcher = card_fetcher
         self._bot = bot
         self._session = trainee_session
         self._settings = settings
+        self._main_msg = main_msg
 
     async def render_if_active(
         self, telegram_id: int, contact_id: int, *, with_timeout: float | None = None
@@ -126,6 +130,7 @@ class WebhookCardRenderer:
                         data,
                         webapp_url=self._settings.call.webapp_url,
                     )
+            await self._main_msg.sync_obzvon_anchor(telegram_id)
         except (TelegramAPIError, httpx.HTTPError, RedisError):
             logger.exception(
                 "webhook_render_failed",

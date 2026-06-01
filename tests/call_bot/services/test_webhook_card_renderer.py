@@ -13,6 +13,7 @@ from structlog.testing import capture_logs
 
 from call_bot.errors import ContactNotFoundError
 from call_bot.repositories.redis_session import RedisTraineeSession
+from call_bot.services.main_message_service import MainMessageService
 from call_bot.services.protocols import CardDataFetcher
 from call_bot.services.webhook_card_renderer import WebhookCardRenderer
 from libs.config import CallBotConfig, Settings
@@ -62,16 +63,24 @@ def bot_mock() -> MagicMock:
     return MagicMock(spec=Bot)
 
 
+@pytest.fixture
+def main_msg_mock() -> AsyncMock:
+    return AsyncMock(spec=MainMessageService)
+
+
 async def test_render_skipped_when_active_tab_is_potential(
     session_mock: AsyncMock,
     card_fetcher_mock: AsyncMock,
     bot_mock: MagicMock,
     settings_obj: Settings,
+    main_msg_mock: AsyncMock,
 ) -> None:
     session_mock.get_active_tab_and_current_contact = AsyncMock(
         return_value=("potential", 42)
     )
-    svc = WebhookCardRenderer(card_fetcher_mock, bot_mock, session_mock, settings_obj)
+    svc = WebhookCardRenderer(
+        card_fetcher_mock, bot_mock, session_mock, settings_obj, main_msg_mock
+    )
     await svc.render_if_active(111, 42)
     card_fetcher_mock.get_card_data.assert_not_awaited()
 
@@ -81,11 +90,14 @@ async def test_render_skipped_when_current_contact_differs(
     card_fetcher_mock: AsyncMock,
     bot_mock: MagicMock,
     settings_obj: Settings,
+    main_msg_mock: AsyncMock,
 ) -> None:
     session_mock.get_active_tab_and_current_contact = AsyncMock(
         return_value=("obzvon", 99)
     )
-    svc = WebhookCardRenderer(card_fetcher_mock, bot_mock, session_mock, settings_obj)
+    svc = WebhookCardRenderer(
+        card_fetcher_mock, bot_mock, session_mock, settings_obj, main_msg_mock
+    )
     await svc.render_if_active(111, 42)
     card_fetcher_mock.get_card_data.assert_not_awaited()
 
@@ -95,11 +107,14 @@ async def test_render_runs_when_active_tab_obzvon_and_current_matches(
     card_fetcher_mock: AsyncMock,
     bot_mock: MagicMock,
     settings_obj: Settings,
+    main_msg_mock: AsyncMock,
 ) -> None:
     fake_data = MagicMock()
     fake_data.call_state.lang = "ru"
     card_fetcher_mock.get_card_data = AsyncMock(return_value=fake_data)
-    svc = WebhookCardRenderer(card_fetcher_mock, bot_mock, session_mock, settings_obj)
+    svc = WebhookCardRenderer(
+        card_fetcher_mock, bot_mock, session_mock, settings_obj, main_msg_mock
+    )
 
     with patch(
         "call_bot.services.webhook_card_renderer.render_card",
@@ -114,11 +129,14 @@ async def test_render_skipped_logs_inactive_event(
     card_fetcher_mock: AsyncMock,
     bot_mock: MagicMock,
     settings_obj: Settings,
+    main_msg_mock: AsyncMock,
 ) -> None:
     session_mock.get_active_tab_and_current_contact = AsyncMock(
         return_value=("potential", 99)
     )
-    svc = WebhookCardRenderer(card_fetcher_mock, bot_mock, session_mock, settings_obj)
+    svc = WebhookCardRenderer(
+        card_fetcher_mock, bot_mock, session_mock, settings_obj, main_msg_mock
+    )
     # Just assert no exception; structlog event capture covered separately
     await svc.render_if_active(111, 42)
 
@@ -128,13 +146,16 @@ async def test_contact_not_found_logged_and_swallowed(
     card_fetcher_mock: AsyncMock,
     bot_mock: MagicMock,
     settings_obj: Settings,
+    main_msg_mock: AsyncMock,
 ) -> None:
     async def raises_inside_taskgroup(*_args: object, **_kwargs: object) -> None:
         # Wrapped in ExceptionGroup as if a TaskGroup raised it.
         raise ExceptionGroup("g", [ContactNotFoundError(contact_id=99)])
 
     card_fetcher_mock.get_card_data = AsyncMock(side_effect=raises_inside_taskgroup)
-    svc = WebhookCardRenderer(card_fetcher_mock, bot_mock, session_mock, settings_obj)
+    svc = WebhookCardRenderer(
+        card_fetcher_mock, bot_mock, session_mock, settings_obj, main_msg_mock
+    )
     # Should not raise
     await svc.render_if_active(111, 42)
 
@@ -144,11 +165,14 @@ async def test_render_retries_once_on_network_error(
     card_fetcher_mock: AsyncMock,
     bot_mock: MagicMock,
     settings_obj: Settings,
+    main_msg_mock: AsyncMock,
 ) -> None:
     fake_data = MagicMock()
     fake_data.call_state.lang = "ru"
     card_fetcher_mock.get_card_data = AsyncMock(return_value=fake_data)
-    svc = WebhookCardRenderer(card_fetcher_mock, bot_mock, session_mock, settings_obj)
+    svc = WebhookCardRenderer(
+        card_fetcher_mock, bot_mock, session_mock, settings_obj, main_msg_mock
+    )
 
     render = AsyncMock(side_effect=[_net_error(), None])
     with (
@@ -167,11 +191,14 @@ async def test_render_logs_failed_after_retry_exhausted(
     card_fetcher_mock: AsyncMock,
     bot_mock: MagicMock,
     settings_obj: Settings,
+    main_msg_mock: AsyncMock,
 ) -> None:
     fake_data = MagicMock()
     fake_data.call_state.lang = "ru"
     card_fetcher_mock.get_card_data = AsyncMock(return_value=fake_data)
-    svc = WebhookCardRenderer(card_fetcher_mock, bot_mock, session_mock, settings_obj)
+    svc = WebhookCardRenderer(
+        card_fetcher_mock, bot_mock, session_mock, settings_obj, main_msg_mock
+    )
 
     render = AsyncMock(side_effect=[_net_error(), _net_error()])
     with (
@@ -190,11 +217,14 @@ async def test_render_no_retry_on_bad_request(
     card_fetcher_mock: AsyncMock,
     bot_mock: MagicMock,
     settings_obj: Settings,
+    main_msg_mock: AsyncMock,
 ) -> None:
     fake_data = MagicMock()
     fake_data.call_state.lang = "ru"
     card_fetcher_mock.get_card_data = AsyncMock(return_value=fake_data)
-    svc = WebhookCardRenderer(card_fetcher_mock, bot_mock, session_mock, settings_obj)
+    svc = WebhookCardRenderer(
+        card_fetcher_mock, bot_mock, session_mock, settings_obj, main_msg_mock
+    )
 
     render = AsyncMock(side_effect=_bad_request())
     with (
@@ -213,6 +243,7 @@ async def test_render_retry_configured_two_attempts_network_only(
     card_fetcher_mock: AsyncMock,
     bot_mock: MagicMock,
     settings_obj: Settings,
+    main_msg_mock: AsyncMock,
 ) -> None:
     """Pin the production retry contract: render is retried with attempts=2
     (one retry) scoped to TelegramNetworkError. The other tests wrap the call
@@ -223,7 +254,9 @@ async def test_render_retry_configured_two_attempts_network_only(
     fake_data = MagicMock()
     fake_data.call_state.lang = "ru"
     card_fetcher_mock.get_card_data = AsyncMock(return_value=fake_data)
-    svc = WebhookCardRenderer(card_fetcher_mock, bot_mock, session_mock, settings_obj)
+    svc = WebhookCardRenderer(
+        card_fetcher_mock, bot_mock, session_mock, settings_obj, main_msg_mock
+    )
 
     captured: dict[str, object] = {}
     real_retry_context = stamina.retry_context
@@ -248,3 +281,40 @@ async def test_render_retry_configured_two_attempts_network_only(
     assert captured["wait_initial"] == 1.0
     assert captured["wait_max"] == 1.0
     assert captured["wait_jitter"] == 0.0
+
+
+async def test_sync_obzvon_anchor_called_on_successful_render(
+    session_mock: AsyncMock,
+    card_fetcher_mock: AsyncMock,
+    bot_mock: MagicMock,
+    settings_obj: Settings,
+    main_msg_mock: AsyncMock,
+) -> None:
+    fake_data = MagicMock()
+    fake_data.call_state.lang = "ru"
+    card_fetcher_mock.get_card_data = AsyncMock(return_value=fake_data)
+    svc = WebhookCardRenderer(
+        card_fetcher_mock, bot_mock, session_mock, settings_obj, main_msg_mock
+    )
+    with patch(
+        "call_bot.services.webhook_card_renderer.render_card", new=AsyncMock()
+    ):
+        await svc.render_if_active(111, 42)
+    main_msg_mock.sync_obzvon_anchor.assert_awaited_once_with(111)
+
+
+async def test_sync_obzvon_anchor_not_called_when_render_skipped(
+    session_mock: AsyncMock,
+    card_fetcher_mock: AsyncMock,
+    bot_mock: MagicMock,
+    settings_obj: Settings,
+    main_msg_mock: AsyncMock,
+) -> None:
+    session_mock.get_active_tab_and_current_contact = AsyncMock(
+        return_value=("potential", 42)
+    )
+    svc = WebhookCardRenderer(
+        card_fetcher_mock, bot_mock, session_mock, settings_obj, main_msg_mock
+    )
+    await svc.render_if_active(111, 42)
+    main_msg_mock.sync_obzvon_anchor.assert_not_awaited()

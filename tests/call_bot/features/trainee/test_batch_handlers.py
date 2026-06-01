@@ -46,9 +46,7 @@ class TestOnBack:
         )
 
         trainee_session.save_current_contact_id.assert_awaited_once_with(100, None)
-        main_msg.set_anchor_block.assert_awaited_once_with(
-            100, blocked_tabs=frozenset()
-        )
+        main_msg.sync_obzvon_anchor.assert_awaited_once_with(100)
 
     async def test_resets_block_even_when_no_batch(self) -> None:
         from unittest.mock import MagicMock
@@ -81,9 +79,7 @@ class TestOnBack:
             settings=settings,
         )
 
-        main_msg.set_anchor_block.assert_awaited_once_with(
-            100, blocked_tabs=frozenset()
-        )
+        main_msg.sync_obzvon_anchor.assert_awaited_once_with(100)
 
 
 class TestOnNewBatch:
