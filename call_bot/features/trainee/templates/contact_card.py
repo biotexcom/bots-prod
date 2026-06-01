@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from libs.i18n import _blood_type_display, _city_display, _t
+from libs.templates.phone_block import format_phone_block
 
 if TYPE_CHECKING:
     from call_bot.models.contact_phone import ContactPhone
@@ -42,11 +43,9 @@ class ContactCardTemplates:
         header = _t(ru=_CARD_HEADER_RU, uz=_CARD_HEADER_UZ)
         lines: list[str] = [header]
         if phones:
-            primary = next((p for p in phones if p.is_primary), phones[0])
-            lines.append(f"\U0001f4de <code>{primary.phone}</code>")
-            for p in phones:
-                if p is not primary:
-                    lines.append(f"   \U0001f4de <code>{p.phone}</code>")
+            block = format_phone_block(phones)
+            if block:
+                lines.append(block)
         if name is not None:
             lines.append(f"\U0001f464 {name}")
         if city is not None:
