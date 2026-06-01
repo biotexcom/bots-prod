@@ -106,12 +106,23 @@ class UnitalkService:
             )
             response.raise_for_status()
 
-        if response.status_code >= 400:
+        try:
+            data = response.json()
+        except ValueError as exc:
+            # Success body is always JSON in prod (verified live). Guard the
+            # rare non-JSON case so JSONDecodeError doesn't escape unhandled
+            # past CallService.call (error-handling.md §3 — no silent failure).
+            raise UnitalkError(
+                f"Unitalk non-JSON response: {response.status_code}"
+            ) from exc
+
+        if response.status_code >= 400 or data.get("status") == "Error":
             _handle_api_error(response, sip=sip, number=number)
 
         logger.info(
             "unitalk_response",
             status=response.status_code,
+            body_status=data.get("status"),
             sip=sip,
             meta=meta,
         )

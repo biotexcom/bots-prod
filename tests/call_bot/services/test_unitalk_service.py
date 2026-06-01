@@ -5,7 +5,12 @@ from unittest.mock import AsyncMock, patch
 import httpx
 import pytest
 
-from call_bot.errors import SipNotFoundError, SipNotReadyError, WrongPhoneError
+from call_bot.errors import (
+    SipNotFoundError,
+    SipNotReadyError,
+    UnitalkError,
+    WrongPhoneError,
+)
 from call_bot.services.unitalk_service import UnitalkService
 
 
@@ -52,7 +57,7 @@ class TestDirectCall:
     async def test_sip_not_found(self) -> None:
         client = AsyncMock(spec=httpx.AsyncClient)
         response = httpx.Response(
-            400,
+            200,
             json={"status": "Error", "message": "Sip not found"},
             request=httpx.Request(
                 "POST", "https://api.unitalk.cloud/api/phones/directCall"
@@ -69,7 +74,7 @@ class TestDirectCall:
     async def test_sip_not_ready(self) -> None:
         client = AsyncMock(spec=httpx.AsyncClient)
         response = httpx.Response(
-            400,
+            200,
             json={"status": "Error", "message": "Sip not ready"},
             request=httpx.Request(
                 "POST", "https://api.unitalk.cloud/api/phones/directCall"
@@ -84,7 +89,7 @@ class TestDirectCall:
     async def test_wrong_phone(self) -> None:
         client = AsyncMock(spec=httpx.AsyncClient)
         response = httpx.Response(
-            400,
+            200,
             json={"status": "Error", "message": "Wrong phone"},
             request=httpx.Request(
                 "POST", "https://api.unitalk.cloud/api/phones/directCall"
@@ -99,11 +104,9 @@ class TestDirectCall:
         assert exc_info.value.phone == "invalid"
 
     async def test_unknown_error_raises_unitalk_error(self) -> None:
-        from call_bot.errors import UnitalkError
-
         client = AsyncMock(spec=httpx.AsyncClient)
         response = httpx.Response(
-            400,
+            200,
             json={"status": "Error", "message": "Meta info is too big"},
             request=httpx.Request(
                 "POST", "https://api.unitalk.cloud/api/phones/directCall"
@@ -163,3 +166,76 @@ class TestDirectCall:
         resp_call = mock_logger.info.call_args_list[1]
         assert resp_call.args[0] == "unitalk_response"
         assert resp_call.kwargs["status"] == 200
+
+    @pytest.mark.parametrize(
+        ("message", "expected_exception"),
+        [
+            ("Sip not found", SipNotFoundError),
+            ("Sip not ready", SipNotReadyError),
+            ("Wrong phone", WrongPhoneError),
+            ("Meta info is too big", UnitalkError),
+        ],
+    )
+    async def test_http_200_error_body_raises_domain_exception(
+        self, message: str, expected_exception: type[Exception]
+    ) -> None:
+        client = AsyncMock(spec=httpx.AsyncClient)
+        response = httpx.Response(
+            200,
+            json={"status": "Error", "message": message},
+            request=httpx.Request(
+                "POST", "https://api.unitalk.cloud/api/phones/directCall"
+            ),
+        )
+        client.post.return_value = response
+        service = _make_service(client=client)
+
+        with pytest.raises(expected_exception):
+            await service.direct_call(sip="10001", number="+998901234567", meta="c_1")
+
+    async def test_http_200_success_body_does_not_raise(self) -> None:
+        client = AsyncMock(spec=httpx.AsyncClient)
+        response = httpx.Response(
+            200,
+            json={"status": "Success", "message": "Called"},
+            request=httpx.Request(
+                "POST", "https://api.unitalk.cloud/api/phones/directCall"
+            ),
+        )
+        client.post.return_value = response
+        service = _make_service(client=client)
+
+        await service.direct_call(sip="10001", number="+998901234567", meta="c_1")
+        client.post.assert_awaited_once()
+
+    async def test_http_200_no_status_field_does_not_raise(self) -> None:
+        # Fail-safe to success: an unexpected success shape (no "status" key)
+        # must NOT be treated as an error (detect "== Error", never "!= Success").
+        client = AsyncMock(spec=httpx.AsyncClient)
+        response = httpx.Response(
+            200,
+            json={"message": "Called"},
+            request=httpx.Request(
+                "POST", "https://api.unitalk.cloud/api/phones/directCall"
+            ),
+        )
+        client.post.return_value = response
+        service = _make_service(client=client)
+
+        await service.direct_call(sip="10001", number="+998901234567", meta="c_1")
+        client.post.assert_awaited_once()
+
+    async def test_http_200_non_json_body_raises_unitalk_error(self) -> None:
+        client = AsyncMock(spec=httpx.AsyncClient)
+        response = httpx.Response(
+            200,
+            text="<html>gateway</html>",
+            request=httpx.Request(
+                "POST", "https://api.unitalk.cloud/api/phones/directCall"
+            ),
+        )
+        client.post.return_value = response
+        service = _make_service(client=client)
+
+        with pytest.raises(UnitalkError):
+            await service.direct_call(sip="10001", number="+998901234567", meta="c_1")
