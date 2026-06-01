@@ -1,5 +1,6 @@
 """Contact form DI provider — service + protocol aliases."""
 
+import asyncpg
 from dishka import AnyOf, Provider, Scope, provide
 
 from call_bot.repositories.protocols import (
@@ -19,6 +20,7 @@ from call_bot.services.protocols import (
     FormReader,
     FormWriter,
     PageDataReader,
+    PipelineRecorder,
 )
 
 
@@ -33,6 +35,8 @@ class ContactFormProvider(Provider):
         phone_reader: ContactPhoneReader,
         phone_writer: ContactPhoneWriter,
         contact_creator: RepoContactCreator,
+        pool: asyncpg.Pool,
+        pipeline_entry: PipelineRecorder,
     ) -> AnyOf[
         ContactFormService,
         FormReader,
@@ -46,4 +50,6 @@ class ContactFormProvider(Provider):
             phone_reader=phone_reader,
             phone_writer=phone_writer,
             contact_creator=contact_creator,
+            pool=pool,
+            pipeline_entry=pipeline_entry,
         )

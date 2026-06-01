@@ -1,6 +1,7 @@
 """Tests for ContactFormService."""
 
-from unittest.mock import AsyncMock
+from contextlib import asynccontextmanager
+from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
@@ -77,8 +78,31 @@ def _make_service(
         field_updater=field_updater,
         phone_reader=phone_repo,
         phone_writer=phone_repo,
+        pool=_make_fake_pool(),
+        pipeline_entry=AsyncMock(),
     )
     return service, contact_reader, field_updater, phone_repo
+
+
+def _make_fake_pool() -> MagicMock:
+    """A pool whose acquire()/transaction() are async context managers."""
+    conn = AsyncMock()
+
+    @asynccontextmanager
+    async def _txn():  # type: ignore[no-untyped-def]
+        yield
+
+    conn.transaction = MagicMock(side_effect=_txn)
+
+    pool = MagicMock()
+
+    @asynccontextmanager
+    async def _acquire():  # type: ignore[no-untyped-def]
+        yield conn
+
+    pool.acquire = MagicMock(side_effect=_acquire)
+    pool._conn = conn  # expose for assertions
+    return pool
 
 
 class TestGetForm:
@@ -243,6 +267,30 @@ class TestUpdateForm:
         assert fields["city"] == "Ташкент"
 
 
+@pytest.fixture
+def fake_pool() -> MagicMock:
+    return _make_fake_pool()
+
+
+@pytest.fixture
+def mock_creator() -> AsyncMock:
+    creator = AsyncMock()
+    creator.create_contact_on_conn.return_value = 42
+    return creator
+
+
+@pytest.fixture
+def mock_phone_writer() -> AsyncMock:
+    return AsyncMock()
+
+
+@pytest.fixture
+def mock_pipeline() -> AsyncMock:
+    p = AsyncMock()
+    p.record_on_conn.return_value = 999
+    return p
+
+
 class TestCreateContact:
     @staticmethod
     def _phone(phone: str = "+998901234567", **kw: object) -> PhoneUpdate:
@@ -255,57 +303,59 @@ class TestCreateContact:
         }
         return PhoneUpdate(phone=phone, **(defaults | kw))
 
-    async def test_creates_contact_and_inserts_phones(self) -> None:
-        contact_creator = AsyncMock()
-        contact_creator.create_contact.return_value = 42
-        phone_writer = AsyncMock()
-
-        service = ContactFormService(
+    @staticmethod
+    def _service(
+        fake_pool: MagicMock,
+        mock_creator: AsyncMock,
+        mock_phone_writer: AsyncMock,
+        mock_pipeline: AsyncMock,
+    ) -> ContactFormService:
+        return ContactFormService(
             contact_reader=AsyncMock(),
             field_updater=AsyncMock(),
             phone_reader=AsyncMock(),
-            phone_writer=phone_writer,
-            contact_creator=contact_creator,
+            phone_writer=mock_phone_writer,
+            contact_creator=mock_creator,
+            pool=fake_pool,
+            pipeline_entry=mock_pipeline,
         )
 
-        result = await service.create_contact(
-            telegram_id=111222,
-            name="Мария",
-            phones=[self._phone()],
+    async def test_create_runs_one_txn_create_phones_pipeline(
+        self,
+        fake_pool: MagicMock,
+        mock_creator: AsyncMock,
+        mock_phone_writer: AsyncMock,
+        mock_pipeline: AsyncMock,
+    ) -> None:
+        mock_creator.create_contact_on_conn.return_value = 55
+        service = self._service(
+            fake_pool, mock_creator, mock_phone_writer, mock_pipeline
+        )
+        cid = await service.create_contact(
+            telegram_id=100,
+            name="lady",
+            phones=[self._phone("+998901234567")],
+        )
+        assert cid == 55
+        conn = fake_pool._conn
+        mock_creator.create_contact_on_conn.assert_awaited_once()
+        assert mock_creator.create_contact_on_conn.call_args.args[0] is conn
+        mock_phone_writer.replace_phones_on_conn.assert_awaited_once()
+        mock_pipeline.record_on_conn.assert_awaited_once()
+        assert (
+            mock_pipeline.record_on_conn.call_args.kwargs["disposition"]
+            == "manually_added"
         )
 
-        assert result == 42
-        contact_creator.create_contact.assert_awaited_once()
-        phone_writer.replace_phones.assert_awaited_once()
-        phone_dicts = phone_writer.replace_phones.call_args.args[1]
-        assert len(phone_dicts) == 1
-
-    async def test_validates_phones_before_creating(self) -> None:
-        service = ContactFormService(
-            contact_reader=AsyncMock(),
-            field_updater=AsyncMock(),
-            phone_reader=AsyncMock(),
-            phone_writer=AsyncMock(),
-            contact_creator=AsyncMock(),
-        )
-
-        with pytest.raises(PhoneValidationError, match="exactly_one_primary"):
-            await service.create_contact(
-                telegram_id=111222,
-                name="Мария",
-                phones=[self._phone(is_primary=False)],
-            )
-
-    async def test_applies_title_case_to_name(self) -> None:
-        contact_creator = AsyncMock()
-        contact_creator.create_contact.return_value = 42
-
-        service = ContactFormService(
-            contact_reader=AsyncMock(),
-            field_updater=AsyncMock(),
-            phone_reader=AsyncMock(),
-            phone_writer=AsyncMock(),
-            contact_creator=contact_creator,
+    async def test_applies_title_case_to_name(
+        self,
+        fake_pool: MagicMock,
+        mock_creator: AsyncMock,
+        mock_phone_writer: AsyncMock,
+        mock_pipeline: AsyncMock,
+    ) -> None:
+        service = self._service(
+            fake_pool, mock_creator, mock_phone_writer, mock_pipeline
         )
 
         await service.create_contact(
@@ -314,15 +364,35 @@ class TestCreateContact:
             phones=[self._phone()],
         )
 
-        call_kwargs = contact_creator.create_contact.call_args.kwargs
+        call_kwargs = mock_creator.create_contact_on_conn.call_args.kwargs
         assert call_kwargs["name"] == "Мухаббатхон Абдурахманова"
 
-    async def test_raises_without_contact_creator(self) -> None:
+    async def test_invalid_phones_fail_before_txn(
+        self,
+        fake_pool: MagicMock,
+        mock_creator: AsyncMock,
+        mock_phone_writer: AsyncMock,
+        mock_pipeline: AsyncMock,
+    ) -> None:
+        service = self._service(
+            fake_pool, mock_creator, mock_phone_writer, mock_pipeline
+        )
+        with pytest.raises(PhoneValidationError):
+            await service.create_contact(
+                telegram_id=100, name="x", phones=[]  # 0 primary
+            )
+        mock_creator.create_contact_on_conn.assert_not_called()
+
+    async def test_raises_without_contact_creator(
+        self, fake_pool: MagicMock, mock_pipeline: AsyncMock
+    ) -> None:
         service = ContactFormService(
             contact_reader=AsyncMock(),
             field_updater=AsyncMock(),
             phone_reader=AsyncMock(),
             phone_writer=AsyncMock(),
+            pool=fake_pool,
+            pipeline_entry=mock_pipeline,
         )
         with pytest.raises(
             RuntimeError, match="ContactCreator dependency not provided"

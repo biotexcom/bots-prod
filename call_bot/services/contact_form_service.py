@@ -21,8 +21,11 @@ from call_bot.repositories.protocols import (
 )
 
 if TYPE_CHECKING:
+    import asyncpg
+
     from call_bot.models.contact_phone import ContactPhone
     from call_bot.models.enums import BloodType, City
+    from call_bot.services.protocols import PipelineRecorder
 
 logger = structlog.get_logger(__name__)
 
@@ -48,6 +51,8 @@ class ContactFormService:
         "_field_updater",
         "_phone_reader",
         "_phone_writer",
+        "_pipeline_entry",
+        "_pool",
     )
 
     def __init__(
@@ -57,12 +62,16 @@ class ContactFormService:
         field_updater: ContactFieldUpdater,
         phone_reader: ContactPhoneReader,
         phone_writer: ContactPhoneWriter,
+        pool: asyncpg.Pool,
+        pipeline_entry: PipelineRecorder,
         contact_creator: RepoContactCreator | None = None,
     ) -> None:
         self._contact_reader = contact_reader
         self._field_updater = field_updater
         self._phone_reader = phone_reader
         self._phone_writer = phone_writer
+        self._pool = pool
+        self._pipeline_entry = pipeline_entry
         self._contact_creator = contact_creator
 
     async def get_form(self, contact_id: int, *, telegram_id: int) -> FormData:
@@ -169,24 +178,12 @@ class ContactFormService:
         blood_type: BloodType | None = None,
         phones: list[PhoneUpdate],
     ) -> int:
-        """Create a new contact assigned to the trainee. Returns contact_id."""
+        """Create a manually-added candidate atomically: contact + phones +
+        pipeline event + marker. Lands in «Потенциальные» as 🆕 or not at all."""
         if self._contact_creator is None:
             msg = "ContactCreator dependency not provided"
             raise RuntimeError(msg)
-        _validate_phones(phones)
-
-        contact_id = await self._contact_creator.create_contact(
-            name=name.title() if name else name,
-            telegram_id=telegram_id,
-            city=city.value if city else None,
-            age=age,
-            height=height,
-            weight=weight,
-            children_count=children_count,
-            cesarean_count=cesarean_count,
-            blood_type=blood_type.value if blood_type else None,
-        )
-        logger.info("contact_created_via_form", contact_id=contact_id)
+        _validate_phones(phones)  # fail fast, before the transaction
 
         phone_dicts: list[dict[str, object]] = [
             {
@@ -199,13 +196,33 @@ class ContactFormService:
             }
             for p in phones
         ]
-        await self._phone_writer.replace_phones(contact_id, phone_dicts)
-        logger.info(
-            "contact_phones_created",
-            contact_id=contact_id,
-            count=len(phones),
-        )
 
+        async with self._pool.acquire() as conn, conn.transaction():
+            contact_id = await self._contact_creator.create_contact_on_conn(
+                conn,
+                name=name.title() if name else name,
+                telegram_id=telegram_id,
+                city=city.value if city else None,
+                age=age,
+                height=height,
+                weight=weight,
+                children_count=children_count,
+                cesarean_count=cesarean_count,
+                blood_type=blood_type.value if blood_type else None,
+            )
+            await self._phone_writer.replace_phones_on_conn(
+                conn, contact_id, phone_dicts
+            )
+            await self._pipeline_entry.record_on_conn(
+                conn,
+                contact_id=contact_id,
+                disposition="manually_added",
+                telegram_id=telegram_id,
+            )
+
+        logger.info(
+            "contact_created_via_form", contact_id=contact_id, count=len(phones)
+        )
         return contact_id
 
 

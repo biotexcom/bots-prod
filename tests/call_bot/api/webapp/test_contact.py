@@ -7,6 +7,7 @@ import time
 from unittest.mock import AsyncMock, patch
 from urllib.parse import quote
 
+import asyncpg
 from aiogram import Bot
 from dishka import Provider, Scope, make_async_container, provide
 from dishka.integrations.fastapi import setup_dishka
@@ -272,3 +273,21 @@ class TestCreateContact:
                 headers=_auth_header(),
             )
         assert resp.status_code == 422
+
+    def test_500_on_db_failure(self) -> None:
+        # A rolled-back pipeline-entry transaction surfaces as an asyncpg error;
+        # the route must return 500 so nothing is silently lost.
+        creator = AsyncMock()
+        creator.create_contact.side_effect = asyncpg.PostgresError("txn failed")
+        app = _make_app(creator=creator)
+        body = {
+            "name": "Мария Тест",
+            "phones": [{"phone": "+998901234567", "is_primary": True}],
+        }
+        with TestClient(app, raise_server_exceptions=False) as client:
+            resp = client.post(
+                "/api/webapp/contact",
+                json=body,
+                headers=_auth_header(),
+            )
+        assert resp.status_code == 500

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncpg
 import structlog
 from aiogram import Bot
 from dishka.integrations.fastapi import DishkaRoute, FromDishka
@@ -67,6 +68,9 @@ async def create_contact(
         )
     except PhoneValidationError as e:
         raise HTTPException(status_code=422, detail=e.message) from None
+    except (asyncpg.PostgresError, asyncpg.InterfaceError):
+        logger.exception("contact_create_db_failure", user_id=user.id)
+        raise HTTPException(status_code=500, detail="db_error") from None
 
     logger.info("contact_created", contact_id=contact_id, user_id=user.id)
 
