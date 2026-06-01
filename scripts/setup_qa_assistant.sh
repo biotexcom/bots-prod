@@ -18,9 +18,9 @@ rm -rf "$QA_DIR/.claude/rules"
 mkdir -p "$QA_DIR/.claude/rules"
 
 # Copy the manager specs into .claude/rules/ — auto-loaded at session start.
-# The glob is NON-RECURSIVE, so docs/potential/system/** (db-schema, logging
-# events, the LLM-normalizer prompt) stays invisible to the assistant — no
-# name blacklist needed.
+# The glob is NON-RECURSIVE, so anything under docs/potential/system/** (e.g.
+# db-schema, logging-events, the LLM-normalizer prompt) stays invisible to the
+# assistant — no name blacklist needed.
 for f in "$PROJECT_ROOT"/docs/potential/*.md; do
     [ -f "$f" ] || continue
     cp "$f" "$QA_DIR/.claude/rules/$(basename "$f")"

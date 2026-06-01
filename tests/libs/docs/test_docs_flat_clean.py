@@ -2,15 +2,27 @@
 
 MAXIMALLY STRICT: beyond an explicit keyword list it forbids snake_case
 identifiers, function-call patterns, CamelCase identifiers, dotted code idents,
-file paths, and fenced ```lang code blocks. `_ALLOW` strips genuine
-manager-facing product tokens before the scan so they never false-positive.
+file paths, and fenced ```lang code blocks. `_ALLOW` strips the SPECIFIC
+product tokens it lists (WhatsApp/WebApp/wa.me/t.me) before the scan — it is NOT
+a general guarantee: any OTHER CamelCase or dotted brand name must be added to
+`_ALLOW` or it will be flagged.
+
+Deliberately NOT forbidden, because they are legitimate manager-spec idioms:
+bare ``` fences (screen mock-ups), inline-backtick button labels like
+`[🔄 Передать]`, and ALL-CAPS / SCREAMING_SNAKE tokens. The last is a known
+uncovered class: residual enum names (e.g. WAITING_COKE / IN_PROGRAM) survive
+the scan and are rephrased in the potential-cleanup phase (design §9), not here.
 
 Files are auto-discovered (glob) — new flat files are covered automatically.
 system/ is excluded by the non-recursive glob. `_KNOWN_DIRTY` is a SHRINKING
 baseline of files still awaiting a manager/system split (content phase); the
-ratchet test forces each entry out the moment that file becomes clean.
+ratchet test forces each entry out the moment that file becomes clean. Entries
+are keyed by PROJECT-RELATIVE path (`potential/main-card.md`), not bare
+basename, so a same-named flat file in another project is never co-exempted.
 """
+
 import re
+from collections.abc import Iterator
 from pathlib import Path
 
 _ROOT = Path(__file__).resolve().parents[3]
@@ -18,8 +30,14 @@ _DOCS = _ROOT / "docs"
 _PROJECTS = ("potential", "call", "ad_telegram")
 
 # Heavy technical content, to be split into manager/system pairs in the content
-# phase. This set may ONLY shrink (enforced by the ratchet test below).
-_KNOWN_DIRTY = {"main-card.md", "terminal.md", "track-b.md"}
+# phase. PROJECT-RELATIVE keys (not bare basenames) so a future same-named file
+# in another project is not silently co-exempted. This set may ONLY shrink
+# (enforced by the ratchet test below).
+_KNOWN_DIRTY = {
+    "potential/main-card.md",
+    "potential/terminal.md",
+    "potential/track-b.md",
+}
 
 # Genuine manager-facing product tokens — stripped before the strict scan.
 _ALLOW = re.compile(r"\bWhatsApp\b|\bWebApp\b|\bwa\.me\b|\bt\.me\b")
@@ -38,13 +56,12 @@ _FORBIDDEN = re.compile(
 )
 
 
-def _flat_md_files():
+def _flat_md_files() -> Iterator[Path]:
     for proj in _PROJECTS:
         d = _DOCS / proj
         if not d.is_dir():
             continue
-        for f in sorted(d.glob("*.md")):  # non-recursive: system/ excluded
-            yield f
+        yield from sorted(d.glob("*.md"))  # non-recursive: system/ excluded
 
 
 def _hits(path: Path) -> list[str]:
@@ -52,10 +69,15 @@ def _hits(path: Path) -> list[str]:
     return _FORBIDDEN.findall(text)
 
 
-def test_flat_manager_specs_have_no_technical_content():
-    offenders = {}
+def _key(path: Path) -> str:
+    """Project-relative key for a flat manager spec, e.g. 'potential/main-card.md'."""
+    return f"{path.parent.name}/{path.name}"
+
+
+def test_flat_manager_specs_have_no_technical_content() -> None:
+    offenders: dict[str, list[str]] = {}
     for f in _flat_md_files():
-        if f.name in _KNOWN_DIRTY:
+        if _key(f) in _KNOWN_DIRTY:
             continue
         hits = _hits(f)
         if hits:
@@ -63,9 +85,9 @@ def test_flat_manager_specs_have_no_technical_content():
     assert not offenders, f"technical content in manager specs: {offenders}"
 
 
-def test_known_dirty_baseline_only_shrinks():
+def test_known_dirty_baseline_only_shrinks() -> None:
     """Ratchet: a baseline file that is gone OR already clean must be removed."""
-    for name in _KNOWN_DIRTY:
-        matches = [f for f in _flat_md_files() if f.name == name]
-        assert matches, f"{name} in _KNOWN_DIRTY but not a flat file — remove it"
-        assert _hits(matches[0]), f"{name} is now clean — remove it from _KNOWN_DIRTY"
+    for key in _KNOWN_DIRTY:
+        matches = [f for f in _flat_md_files() if _key(f) == key]
+        assert len(matches) == 1, f"{key}: expected one flat file, got {matches}"
+        assert _hits(matches[0]), f"{key} is now clean — remove it from _KNOWN_DIRTY"

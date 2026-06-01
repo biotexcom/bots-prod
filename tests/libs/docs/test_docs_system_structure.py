@@ -3,17 +3,18 @@
 These assert WHERE files live after the move. They go green only once Task 4
 (the atomic relocation + script edits) has run.
 """
+
 from pathlib import Path
 
 _ROOT = Path(__file__).resolve().parents[3]  # tests/libs/docs/ -> repo root
 _DOCS = _ROOT / "docs"
 
 
-def test_repo_root_resolved():
+def test_repo_root_resolved() -> None:
     assert (_DOCS).is_dir(), f"docs/ not found from {_ROOT}"
 
 
-def test_assistant_prompt_in_qa_system():
+def test_assistant_prompt_in_qa_system() -> None:
     # The assistant's system prompt is the qa feature's brain, not a manager
     # spec — it lives under docs/qa/system/ (invisible to the non-recursive
     # glob), never at the old docs/potential/ home nor at the docs/ root.
@@ -22,12 +23,12 @@ def test_assistant_prompt_in_qa_system():
     assert not (_DOCS / "potential" / "qa-claude.md").exists()
 
 
-def test_qa_s49_spec_in_qa_system():
+def test_qa_s49_spec_in_qa_system() -> None:
     assert (_DOCS / "qa" / "system" / "claude-code-errors-and-compaction.md").is_file()
     assert not (_DOCS / "qa" / "claude-code-errors-and-compaction.md").exists()
 
 
-def test_potential_system_files_relocated():
+def test_potential_system_files_relocated() -> None:
     sys_dir = _DOCS / "potential" / "system"
     assert (sys_dir / "db-schema.md").is_file()
     assert (sys_dir / "logging-events.md").is_file()
@@ -35,7 +36,7 @@ def test_potential_system_files_relocated():
     assert not (_DOCS / "potential" / "logging-events.md").exists()
 
 
-def test_normalizer_prompt_files_relocated():
+def test_normalizer_prompt_files_relocated() -> None:
     norm_dir = _DOCS / "potential" / "system" / "normalizer"
     for stem in ("claude", "formatting", "glossary", "examples", "tracks"):
         name = f"potential-normalizer-{stem}.md"
@@ -43,10 +44,10 @@ def test_normalizer_prompt_files_relocated():
         assert not (_DOCS / "potential" / name).exists(), f"{name} still flat"
 
 
-def test_call_rules_relocated():
+def test_call_rules_relocated() -> None:
     assert (_DOCS / "call" / "system" / "rules.md").is_file()
     assert not (_DOCS / "call" / "rules.md").exists()
 
 
-def test_ad_telegram_system_dir_exists():
+def test_ad_telegram_system_dir_exists() -> None:
     assert (_DOCS / "ad_telegram" / "system").is_dir()
