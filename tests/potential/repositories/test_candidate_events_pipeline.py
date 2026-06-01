@@ -74,3 +74,13 @@ class TestAddToPipelineOnConn:
             "disposition": "thinking",
             "previous_queue_return_event_id": return_id,
         }
+
+
+class TestProviderVendsPipelineWriter:
+    async def test_anyof_exposes_pipeline_entry_writer(self) -> None:
+        import inspect
+
+        from potential.providers.candidate_events import CandidateEventsProvider
+
+        src = inspect.getsource(CandidateEventsProvider)
+        assert "PipelineEntryWriter" in src

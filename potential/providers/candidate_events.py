@@ -3,6 +3,7 @@
 import asyncpg
 from dishka import AnyOf, Provider, Scope, provide
 
+from libs.repositories.protocols import PipelineEntryWriter
 from potential.repositories.candidate_events_repo import CandidateEventsRepository
 from potential.repositories.protocols import (
     EventBulkReader,
@@ -25,5 +26,6 @@ class CandidateEventsProvider(Provider):
         EventWriterOnConn,
         EventBulkReader,
         EventBulkWriter,
+        PipelineEntryWriter,
     ]:
         return CandidateEventsRepository(pool)
