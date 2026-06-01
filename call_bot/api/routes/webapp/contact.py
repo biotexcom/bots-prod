@@ -104,7 +104,7 @@ async def _close_add_contact_block(
     """
     try:
         await session.save_adding_contact(telegram_id, False)
-        await main_msg.set_anchor_block(telegram_id, blocked_tabs=frozenset())
+        await main_msg.sync_obzvon_anchor(telegram_id)
         batch = await session.get_batch(telegram_id)
         main_msg_id = await session.get_main_msg_id(telegram_id)
         if batch is not None and main_msg_id is not None:

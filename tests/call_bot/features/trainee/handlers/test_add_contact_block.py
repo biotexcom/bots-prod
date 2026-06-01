@@ -42,9 +42,7 @@ async def test_entry_sets_flag_and_blocks_tabs() -> None:
 
     state.set_state.assert_awaited_once_with(AddContactSG.waiting_phone)
     session.save_adding_contact.assert_awaited_once_with(100, True)
-    main_msg.set_anchor_block.assert_awaited_once_with(
-        100, blocked_tabs=frozenset({"potential", "qa"})
-    )
+    main_msg.sync_obzvon_anchor.assert_awaited_once_with(100)
 
 
 async def test_cancel_clears_flag_and_resets_block() -> None:
@@ -69,7 +67,7 @@ async def test_cancel_clears_flag_and_resets_block() -> None:
 
     state.clear.assert_awaited_once()
     session.save_adding_contact.assert_awaited_once_with(100, False)
-    main_msg.set_anchor_block.assert_awaited_once_with(100, blocked_tabs=frozenset())
+    main_msg.sync_obzvon_anchor.assert_awaited_once_with(100)
 
 
 async def test_cancel_resets_block_even_when_no_batch() -> None:
@@ -92,4 +90,4 @@ async def test_cancel_resets_block_even_when_no_batch() -> None:
     )
 
     session.save_adding_contact.assert_awaited_once_with(100, False)
-    main_msg.set_anchor_block.assert_awaited_once_with(100, blocked_tabs=frozenset())
+    main_msg.sync_obzvon_anchor.assert_awaited_once_with(100)

@@ -42,7 +42,7 @@ async def handle_on_back(
     """Return to the batch list from a card. Clears the card pointer and
     resets the tab block to blue (S60). Extracted for direct test invocation."""
     await trainee_session.save_current_contact_id(telegram_id, None)
-    await main_msg.set_anchor_block(telegram_id, blocked_tabs=frozenset())
+    await main_msg.sync_obzvon_anchor(telegram_id)  # card closed → blue
 
     batch = await trainee_session.get_batch(telegram_id)
     main_msg_id = await trainee_session.get_main_msg_id(telegram_id)

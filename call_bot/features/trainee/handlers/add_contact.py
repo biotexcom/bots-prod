@@ -81,9 +81,7 @@ async def handle_on_add_contact(
         text=BatchListTemplates.phone_prompt(),
         reply_markup=InlineKeyboardMarkup(inline_keyboard=[[_cancel_btn()]]),
     )
-    await main_msg.set_anchor_block(
-        telegram_id, blocked_tabs=frozenset({"potential", "qa"})
-    )
+    await main_msg.sync_obzvon_anchor(telegram_id)
     logger.info("add_contact_entered_blocked", telegram_id=telegram_id)
 
 
@@ -102,7 +100,7 @@ async def handle_on_cancel_add(
     blue, re-render the list (S60). Extracted for direct test invocation."""
     await state.clear()
     await session.save_adding_contact(telegram_id, False)
-    await main_msg.set_anchor_block(telegram_id, blocked_tabs=frozenset())
+    await main_msg.sync_obzvon_anchor(telegram_id)
     batch = await session.get_batch(telegram_id)
     if batch is None:
         logger.warning("cancel_add_no_batch", tid=telegram_id)

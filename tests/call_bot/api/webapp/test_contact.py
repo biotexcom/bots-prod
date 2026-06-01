@@ -171,9 +171,7 @@ class TestCreateContact:
             )
         assert resp.status_code == 200
         session.save_adding_contact.assert_awaited_once_with(111222, False)
-        main_msg.set_anchor_block.assert_awaited_once_with(
-            111222, blocked_tabs=frozenset()
-        )
+        main_msg.sync_obzvon_anchor.assert_awaited_once_with(111222)
 
     def test_create_rerenders_batch_list_when_batch_present(self) -> None:
         creator = AsyncMock()

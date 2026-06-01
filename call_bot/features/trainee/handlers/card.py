@@ -50,9 +50,7 @@ async def handle_on_contact(
 
     await trainee_session.save_current_contact_id(telegram_id, contact_id)
     fire_and_forget_render(bot, telegram_id, data, webapp_url=settings.call.webapp_url)
-    await main_msg.set_anchor_block(
-        telegram_id, blocked_tabs=frozenset({"potential", "qa"})
-    )
+    await main_msg.sync_obzvon_anchor(telegram_id)  # card open → red
     logger.info(
         "obzvon_card_opened_blocked", telegram_id=telegram_id, contact_id=contact_id
     )

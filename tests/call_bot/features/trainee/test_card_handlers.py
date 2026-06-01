@@ -240,9 +240,7 @@ class TestOnContactHandler:
             settings=settings,
         )
 
-        main_msg.set_anchor_block.assert_awaited_once_with(
-            100, blocked_tabs=frozenset({"potential", "qa"})
-        )
+        main_msg.sync_obzvon_anchor.assert_awaited_once_with(100)
 
     async def test_no_block_on_not_found(self) -> None:
         """S60: a vanished card does NOT block the tabs."""
@@ -283,7 +281,7 @@ class TestOnContactHandler:
             settings=settings,
         )
 
-        main_msg.set_anchor_block.assert_not_awaited()
+        main_msg.sync_obzvon_anchor.assert_not_awaited()
 
 
 class TestOnCallMarkCalled:
