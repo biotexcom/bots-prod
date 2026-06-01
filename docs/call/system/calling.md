@@ -1,0 +1,42 @@
+# System — calling (contact card states, buttons, call flow)
+
+Technical twin of `docs/call/calling.md`. Source of truth: `call_bot/` code.
+
+## Card-state precedence — `render_card.py::format_card_text`
+
+Checked in this order (first match wins):
+1. **DONE** — `call_state.result is not None`:
+   - disposition set → sections `section_call_result()` + `section_your_choice()`; `show_back=True`, `show_call = disposition in _CALL_AFTER_DISPOSITIONS`, `show_edit = call_state.answered and disposition not in TRASH_DISPOSITIONS`.
+   - result not in `SYSTEM_ERRORS` and no disposition → `show_disposition=True`, `disposition_type = "answer" if ANSWER else "not_reached"`, `show_back=False`.
+   - system error (`NOMONEY`/`BUSYOUT`) → `show_call=_show_call_after_result(...)`, blue button, not processed.
+2. **ERROR** — `before_call_error is not None`: `show_call = before_call_error != WRONG_PHONE`, `show_back=True`.
+3. **CALLING** — `started_at is not None`: `is_calling=True`, `show_back=False`, `show_edit = call_state.answered`.
+4. **INITIAL** — `CardFlags(show_call=True)`.
+
+## Button matrix constants
+
+- `_NO_CALL_COMBOS = {("ANSWER",16), ("FAIL",1), ("FAIL",41)}` — these results hide 📞.
+- `_CALL_AFTER_DISPOSITIONS = {NOT_TALKED, NO_AUDIO, NO_ANSWER, BUSY}` — only these bring 📞 back after a disposition.
+- `show_edit = call_state.answered and disposition not in TRASH_DISPOSITIONS` (trash → the form would 404).
+- Mini App edit button: `WebAppInfo(url=f"{webapp_url}/?contact_id={id}")` (`build_card_keyboard`, only when `show_edit and webapp_url`).
+
+## Result map — `templates/contact_card.py::_RESULT_BY_COMBO`
+
+`(ANSWER,16)`→reached, `(NOANSWER,16)`→no_answer, `(BUSY,17)`→busy, `(FAIL,41)`→dropped, `(FAIL,1)`→dead_number, `(NOMONEY,16)`→nomoney, `(BUSYOUT,16)`→busyout, else→unknown. Section headers: `section_call_result` = `<b>Результат звонка:</b>`, `section_your_choice` = `<b>Выбранный статус:</b>` (the deleted `trainee/call.md` mockup said `📋 Ваш выбор:` — outdated; code wins).
+
+## Call flow
+
+- `on_call` → `manager_reader.get_by_telegram_id` (SIP line) → `card_fetcher.get_card_data` → `on_call_impl` → Unitalk:
+  - OK → `call_state.set_calling` → render CALLING.
+  - `WRONG_PHONE` → `set_error` + `mark_called("WRONG_PHONE")` + `logger.error("call_error_wrong_phone")` → `move_to_trash` (`dead_number`, `trashed_by=0`) → render ERROR.
+  - SIP errors → `set_error` only (NO `mark_called`) → render ERROR; contact stays `assigned`, blue button.
+- Webhook `CALL_END` (`api/routes/unitalk.py`, `call_end.py`): `set_result(cause=)`; `state not in {NOMONEY,BUSYOUT}` → `mark_called`; `(state,cause)` not known → `logger.error("unknown_call_combo")`; `NOMONEY` → `logger.error("unitalk_nomoney")` (no mark_called); `BUSYOUT` → `logger.warning("unitalk_busyout")` (no mark_called); `(FAIL,1)/(FAIL,41)` → `logger.error("dead_number_detected")`; render DONE (re-render retried once on `TelegramNetworkError`, else 🔄 recovers).
+- Webhook `CALL_ANSWER` (`call_answer.py`): `set_answered` → render CALLING+ANSWERED (✏️).
+
+## Files
+
+`features/trainee/handlers/card.py`, `services/call_service.py`, `features/trainee/render_card.py`, `features/trainee/templates/contact_card.py`, `features/trainee/templates/archive.py`, `repositories/redis_call_state.py`, `repositories/contact_repo.py` (`mark_called`), `api/routes/unitalk.py`, `services/unitalk_service.py`, `models/enums.py`, `models/call_state.py`, `errors.py`.
+
+## Cross-links
+
+`system/sip-cause-codes.md` (result codes + final-status rule), `system/refresh.md` (🔄 recovery), `system/disposition.md` (the status buttons), `system/telephony.md` (before-call errors), `system/contact-phones.md` (phone block).
