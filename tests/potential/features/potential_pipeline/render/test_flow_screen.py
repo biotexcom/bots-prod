@@ -286,3 +286,41 @@ class TestFlowScreenStandaloneOverride:
         card = _mk_card_all_tracks()
         text = build_flow_screen_text(card=card)
         assert "<blockquote" not in text
+
+
+@pytest.mark.usefixtures("_lang")
+class TestShowStage2CalendarShowsReason:
+    async def test_empty_track_other_with_override_renders_reason(self) -> None:
+        from unittest.mock import AsyncMock as AM
+
+        from potential.features.potential_pipeline.render.flow_screen import (
+            show_stage2_calendar,
+        )
+        from potential.services.protocols import CardFetcher
+
+        card = _mk_card_all_tracks(
+            track_c=OtherTrackState(kind=TrackStateKind.EMPTY),
+        )
+        fetcher = AM(spec=CardFetcher)
+        fetcher.fetch_card = AM(return_value=card)
+        bot = AM()
+        sent = MagicMock()
+        sent.message_id = 1
+        bot.send_message = AM(return_value=sent)
+
+        await show_stage2_calendar(
+            bot=bot,
+            cancel_label="◀",
+            card_fetcher=fetcher,
+            lang="ru",
+            track_context="other",
+            full_ru_override="пьёт витамины",
+            full_uz_override="vitamin ichmoqda",
+            telegram_id=100,
+            entity_id=42,
+            send_new=True,
+        )
+
+        text = bot.send_message.await_args.args[1]
+        assert "пьёт витамины" in text
+        assert "<blockquote expandable>" in text
