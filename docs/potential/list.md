@@ -13,9 +13,11 @@ A contact is visible in the list when **all three** conditions are met:
 3. Was added to the pipeline
 
 **How a contact enters the list (3 ways):**
-- Trainee presses `🟢 Хочет в программу` after a call → candidate appears as 🆕
-- Trainee presses `💬 Думает` after a call → candidate appears as 🆕
-- Trainee adds a contact manually via Mini App (➕) → candidate appears as 🆕
+- Trainee presses `🟢 Хочет в программу` after a call → candidate appears as 🆕 (a "горячая" candidate)
+- Trainee presses `💬 Думает` after a call → candidate appears as 🆕 (a "тёплая" candidate)
+- Trainee adds a contact manually via Mini App (➕) → candidate appears as 🆕 (a "горячая" candidate)
+
+In all three cases the candidate appears in the list **immediately** after the press, and **stays** there until she leaves by one of the ways below. A woman added manually through the Mini App goes **straight into `💎 Потенциальные`** — she does **not** appear in the `📞 Обзвон` call list.
 
 **How a contact leaves the list (4 ways):**
 - `🟢 Попала в программу` → joined the program, disappears from list
