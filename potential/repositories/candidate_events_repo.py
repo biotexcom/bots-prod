@@ -93,6 +93,44 @@ class CandidateEventsRepository:
         )
         return event_id
 
+    async def add_to_pipeline_on_conn(
+        self,
+        conn: asyncpg.Connection,
+        *,
+        contact_id: int,
+        disposition: str,
+        created_by: int,
+    ) -> int:
+        """Write `added_to_pipeline` inside the caller's transaction.
+
+        Owns the potential-domain specifics so call_bot stays decoupled:
+        the EventType value, the payload shape, and the optional link to the
+        single `contact_returned_to_queue` event (multi-cycle re-entry). The
+        lookup runs on the SAME `conn` (one indexed query, no extra pool
+        acquire). No dedup: `added_to_pipeline` has no UNIQUE index by design.
+        """
+        prev_id = await conn.fetchval(
+            """
+            SELECT id FROM call_bot.candidate_events
+            WHERE contact_id = $1 AND event_type = $2
+            ORDER BY created_at DESC, id DESC
+            LIMIT 1
+            """,
+            contact_id,
+            EventType.CONTACT_RETURNED_TO_QUEUE.value,
+        )
+        payload: dict[str, Any] = {"disposition": disposition}
+        if prev_id is not None:
+            payload["previous_queue_return_event_id"] = prev_id
+
+        return await self.append_on_conn(
+            conn,
+            contact_id=contact_id,
+            event_type=EventType.ADDED_TO_PIPELINE,
+            payload=payload,
+            created_by=created_by,
+        )
+
     async def append_many(
         self,
         events: Sequence[dict[str, Any]],

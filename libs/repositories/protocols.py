@@ -93,3 +93,23 @@ class ContactReturnToQueueWriter(Protocol):
         status: str,
         available_from: date,
     ) -> None: ...
+
+
+@runtime_checkable
+class PipelineEntryWriter(Protocol):
+    """call_bot pipeline entry — write the potential-domain
+    `added_to_pipeline` event on a caller-supplied connection.
+
+    Hides EventType + payload shape + previous-return lookup inside the
+    potential implementation. call_bot passes only primitives, so it never
+    references a potential symbol (monorepo boundary).
+    """
+
+    async def add_to_pipeline_on_conn(
+        self,
+        conn: asyncpg.Connection,
+        *,
+        contact_id: int,
+        disposition: str,
+        created_by: int,
+    ) -> int: ...
