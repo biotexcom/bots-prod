@@ -88,16 +88,17 @@ async def test_archive_block_on_card(  # type: ignore[no-untyped-def]
     del seeded_trainee
     phone = "998905554433"
 
-    # Trashed record sharing the phone (explicit id — contacts_trash.id has no
-    # auto-default; migration 005 preserves the original contact id).
-    await test_pool.execute(
+    # Trashed record sharing the phone (surrogate trash_id; id keeps the
+    # original contact number, now non-unique → link phones via trash_id).
+    trash_id = await test_pool.fetchval(
         "INSERT INTO call_bot.contacts_trash (id, name, trash_reason, trashed_by) "
-        "VALUES (910001, 'Архивная', 'wrong_gender', 1)"
+        "VALUES (910001, 'Архивная', 'wrong_gender', 1) RETURNING trash_id"
     )
     await test_pool.execute(
         "INSERT INTO call_bot.contact_phones_trash "
         "(contact_trash_id, phone, country_code, is_primary) "
-        "VALUES (910001, $1, 'UZ', true)",
+        "VALUES ($1, $2, 'UZ', true)",
+        trash_id,
         phone,
     )
 

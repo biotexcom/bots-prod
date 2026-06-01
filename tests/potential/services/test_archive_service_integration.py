@@ -140,6 +140,36 @@ class TestArchiveCommit:
         # Original `added_to_pipeline` + new `contact_archived` -> 2.
         assert post_count == 2
 
+    async def test_archive_succeeds_when_contact_id_already_in_trash(
+        self,
+        service: ArchiveService,
+        test_pool: asyncpg.Pool,
+    ) -> None:
+        """Path #3 (Потенциальные): archiving a candidate whose id already
+        exists in contacts_trash must succeed — append-only journal, no PK
+        collision (the surrogate trash_id removes the old crash)."""
+        contact = await create_test_contact_pg(test_pool, name="DupArchive")
+        # Pre-seed a trash row that already occupies this contact's id.
+        await test_pool.execute(
+            "INSERT INTO call_bot.contacts_trash (id, name, trash_reason, trashed_by)"
+            " VALUES ($1, 'Old', 'archived_by_manager', 1)",
+            contact.id,
+        )
+
+        await service.archive_contact(
+            contact_id=contact.id,
+            telegram_id=42,
+            reason_code="manager_custom",
+            criteria_matched=[],
+            original_lang="ru",
+            normalized_by_llm=False,
+        )
+
+        rows = await test_pool.fetch(
+            "SELECT trash_id FROM call_bot.contacts_trash WHERE id = $1", contact.id
+        )
+        assert len(rows) == 2  # journal: pre-seeded + the new archival
+
     async def test_double_archive_raises_archive_write_error(
         self,
         service: ArchiveService,
