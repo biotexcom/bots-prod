@@ -18,6 +18,9 @@ works). It does not touch обзвон, the webapp, or deployment.
 - **Formatting shows.** Important terms appear in **bold** or *italic*, and a
   referenced button name appears as a highlighted chip (e.g. the «синеватый»
   `[🟢 Улетела]`) — the manager never sees raw `*` or `` ` `` symbols.
+- **Headings show as bold.** A section heading (a line the assistant starts with
+  `#`/`##`/`###`) is shown as a **bold heading** with the `#` marks removed — the
+  manager never sees raw `#` characters.
 - **The full answer always arrives.** A long answer is delivered as several
   consecutive messages, each complete — nothing is cut off and the manager is
   never left without a reply.

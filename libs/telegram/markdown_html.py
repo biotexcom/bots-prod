@@ -6,8 +6,9 @@ escapes the text FIRST, then emits ONLY <b>/<i>/<code> tags — so the only
 angle brackets in the result are the ones we generate, and the output is
 always valid Telegram HTML that cannot raise "can't parse entities".
 
-Locked subset (design §9): **bold**, *italic*, `code`. No _underscore_,
-~~strike~~, or links — they add mangling risk on medical text.
+Subset: **bold**, *italic*, `code`, and `#`..`######` headings (rendered as
+bold — Telegram HTML has no heading tag). No _underscore_, ~~strike~~, or
+links — they add mangling risk on medical text.
 """
 
 from __future__ import annotations
@@ -25,6 +26,12 @@ _TOKEN = re.compile(
     r"|\*([^*\n]+?)\*"  # 3: italic
 )
 
+# Markdown ATX heading: 1-6 leading '#' + at least one space + content, on its
+# own line. Telegram HTML has no <h*>, so a heading becomes bold and the '#'
+# markers are dropped. Requires the trailing space, so "#tag" / "#1" / 7+ '#'
+# stay literal. Runs AFTER the inline pass, so escaping already happened.
+_HEADING = re.compile(r"(?m)^#{1,6}[ \t]+(.+?)[ \t]*$")
+
 
 def _replace(match: re.Match[str]) -> str:
     if (code := match.group(1)) is not None:
@@ -35,6 +42,8 @@ def _replace(match: re.Match[str]) -> str:
 
 
 def md_to_telegram_html(text: str) -> str:
-    """Escape `text`, then convert the **bold** / *italic* / `code` subset to
-    Telegram HTML. The only tags in the result are the ones we emit."""
-    return _TOKEN.sub(_replace, _html.escape(text))
+    """Escape `text`, then convert the **bold** / *italic* / `code` subset and
+    `#`-headings (→ bold) to Telegram HTML. The only tags in the result are the
+    ones we emit, so the output is always valid Telegram HTML."""
+    inline = _TOKEN.sub(_replace, _html.escape(text))
+    return _HEADING.sub(r"<b>\1</b>", inline)

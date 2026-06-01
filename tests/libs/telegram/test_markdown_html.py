@@ -44,6 +44,25 @@ from libs.telegram.markdown_html import md_to_telegram_html
         ("*line1\nline2*", "*line1\nline2*"),
         # multiline with per-line emphasis
         ("**a**\n**b**", "<b>a</b>\n<b>b</b>"),
+        # headings (#..###### + space) → bold, hashes stripped (Telegram has no <h>)
+        ("# Заголовок", "<b>Заголовок</b>"),
+        ("## 💎 Список потенциальных", "<b>💎 Список потенциальных</b>"),
+        ("### Основные возможности", "<b>Основные возможности</b>"),
+        ("###### h6", "<b>h6</b>"),
+        # heading line + body: only the heading line is bolded
+        ("## Шапка\nобычный текст", "<b>Шапка</b>\nобычный текст"),
+        ("текст\n### Заголовок\nещё", "текст\n<b>Заголовок</b>\nещё"),
+        # trailing spaces after a heading are trimmed
+        ("## Шапка   ", "<b>Шапка</b>"),
+        # NOT a heading: no space after #, or 7+ hashes, or mid-line #
+        ("#тег", "#тег"),
+        ("#1 место", "#1 место"),
+        ("####### слишком много", "####### слишком много"),
+        ("цена за # товара", "цена за # товара"),
+        # empty heading (hashes + space, nothing else) stays literal
+        ("### ", "### "),
+        # model metachar inside a heading is still escaped
+        ("## вес <5 кг", "<b>вес &lt;5 кг</b>"),
     ],
 )
 def test_converts_subset(raw: str, expected: str) -> None:
