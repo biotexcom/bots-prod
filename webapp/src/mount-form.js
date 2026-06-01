@@ -1,7 +1,8 @@
 // @ts-check
 
+import { ApiError } from "./api/client.js";
 import { createContact, updateForm } from "./api/form.js";
-import { getLang, TEXTS } from "./i18n.js";
+import { getLang, PHONE_ERRORS, TEXTS } from "./i18n.js";
 import { createEditScreen } from "./ui/screens/edit.js";
 
 /**
@@ -142,7 +143,7 @@ export function mountForm(deps, data) {
         const { createSuccessOverlay } = await import("./ui/screens/success-overlay.js");
         activeOverlay = createSuccessOverlay(() => tg?.close());
         document.body.appendChild(activeOverlay.el);
-      } catch {
+      } catch (err) {
         screen.setDisabled(false);
         if (tg) {
           tg.MainButton.hideProgress();
@@ -151,7 +152,13 @@ export function mountForm(deps, data) {
         }
         activeToast?.destroy();
         const { createToast } = await import("./ui/components/ios-toast.js");
-        activeToast = createToast(TEXTS.save_error[lang]);
+        // A 422 carries a phone-validation code in `detail`; surface the
+        // specific bilingual reason instead of the generic "save failed".
+        let message = TEXTS.save_error[lang];
+        if (err instanceof ApiError && err.status === 422) {
+          message = PHONE_ERRORS[err.detail]?.[lang] ?? err.detail ?? message;
+        }
+        activeToast = createToast(message);
       }
     }
 

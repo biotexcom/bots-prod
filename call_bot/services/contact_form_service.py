@@ -16,6 +16,7 @@ from call_bot.repositories.protocols import (
     ContactFieldUpdater,
     ContactPhoneReader,
     ContactPhoneWriter,
+    PhoneRow,
 )
 from call_bot.repositories.protocols import (
     ContactCreator as RepoContactCreator,
@@ -25,6 +26,7 @@ from libs.common.phone import parse_uz_phone
 if TYPE_CHECKING:
     import asyncpg
 
+    from call_bot.models.contact import Contact
     from call_bot.models.contact_phone import ContactPhone
     from call_bot.models.enums import BloodType, City
     from call_bot.services.protocols import PipelineRecorder
@@ -83,35 +85,13 @@ class ContactFormService:
             raise AccessDeniedError(contact_id=contact_id)
 
         phones = await self._phone_reader.get_by_contact_id(contact_id)
-
-        return FormData(
-            name=contact.name,
-            city=contact.city.value if contact.city else None,
-            age=contact.age,
-            height=contact.height,
-            weight=contact.weight,
-            children_count=contact.children_count,
-            cesarean_count=contact.cesarean_count,
-            blood_type=contact.blood_type.value if contact.blood_type else None,
-            phones=[_phone_to_data(p) for p in phones],
-        )
+        return _build_form_data(contact, phones)
 
     async def get_page_data(self, contact_id: int) -> FormData:
         """Load contact + phones for page embedding. No access check."""
         contact = await self._contact_reader.get_by_id(contact_id)
         phones = await self._phone_reader.get_by_contact_id(contact_id)
-
-        return FormData(
-            name=contact.name,
-            city=contact.city.value if contact.city else None,
-            age=contact.age,
-            height=contact.height,
-            weight=contact.weight,
-            children_count=contact.children_count,
-            cesarean_count=contact.cesarean_count,
-            blood_type=contact.blood_type.value if contact.blood_type else None,
-            phones=[_phone_to_data(p) for p in phones],
-        )
+        return _build_form_data(contact, phones)
 
     async def update_form(
         self,
@@ -227,12 +207,30 @@ def _validate_phones(phones: list[PhoneUpdate]) -> None:
         raise PhoneValidationError("primary_must_be_uz")
 
     for p in phones:
+        # PII-free message (no phone number) per error-handling.md §6 — the code
+        # is what the webapp maps to a bilingual error; the number is captured in
+        # behavioural logs, not the exception text.
         try:
             parsed = phonenumbers.parse(p.phone)
         except phonenumbers.NumberParseException as e:
-            raise PhoneValidationError(f"invalid_phone_format: {p.phone}") from e
+            raise PhoneValidationError("invalid_phone_format") from e
         if not phonenumbers.is_valid_number(parsed):
-            raise PhoneValidationError(f"invalid_phone: {p.phone}")
+            raise PhoneValidationError("invalid_phone")
+
+
+def _build_form_data(contact: Contact, phones: list[ContactPhone]) -> FormData:
+    """Map a Contact + its phones to the form DTO (shared by both readers)."""
+    return FormData(
+        name=contact.name,
+        city=contact.city.value if contact.city else None,
+        age=contact.age,
+        height=contact.height,
+        weight=contact.weight,
+        children_count=contact.children_count,
+        cesarean_count=contact.cesarean_count,
+        blood_type=contact.blood_type.value if contact.blood_type else None,
+        phones=[_phone_to_data(p) for p in phones],
+    )
 
 
 def _phone_to_data(phone: ContactPhone) -> PhoneData:
@@ -247,7 +245,7 @@ def _phone_to_data(phone: ContactPhone) -> PhoneData:
     )
 
 
-def _phone_to_dict(phone: PhoneUpdate) -> dict[str, object]:
+def _phone_to_dict(phone: PhoneUpdate) -> PhoneRow:
     """Flatten a validated PhoneUpdate to the RPC's jsonb row shape.
 
     Single source for the phone-row keys, shared by update_form and

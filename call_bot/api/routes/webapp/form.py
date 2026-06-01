@@ -153,8 +153,10 @@ async def _try_rerender_card(
             contact_id=contact_id,
         )
     except* Exception:
+        # Distinct event: a genuine bug in render_card must be visible AS a bug
+        # in the error topic, not masked as a transient infra blip.
         logger.exception(
-            "form_rerender_failed",
+            "form_rerender_unexpected_error",
             telegram_id=telegram_id,
             contact_id=contact_id,
         )

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Protocol, runtime_checkable
+from typing import TYPE_CHECKING, Protocol, TypedDict, runtime_checkable
 
 from call_bot.models.archive_history import ArchiveHistory
 from call_bot.models.contact import Contact
@@ -148,19 +148,31 @@ class ContactFieldUpdater(Protocol):
     ) -> None: ...
 
 
+class PhoneRow(TypedDict):
+    """The jsonb row shape for `replace_contact_phones`. Sole producer is
+    `contact_form_service._phone_to_dict`; the RPC reads the keys in SQL."""
+
+    phone: str
+    country_code: str
+    is_primary: bool
+    has_telegram: bool
+    telegram_username: str | None
+    has_whatsapp: bool
+
+
 @runtime_checkable
 class ContactPhoneWriter(Protocol):
     """Webapp form — replace all phones for a contact (atomic)."""
 
     async def replace_phones(
-        self, contact_id: int, phones: list[dict[str, object]]
+        self, contact_id: int, phones: list[PhoneRow]
     ) -> list[ContactPhone]: ...
 
     async def replace_phones_on_conn(
         self,
         conn: asyncpg.Connection,
         contact_id: int,
-        phones: list[dict[str, object]],
+        phones: list[PhoneRow],
     ) -> None: ...
 
 

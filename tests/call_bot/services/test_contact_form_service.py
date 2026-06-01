@@ -458,3 +458,23 @@ class TestValidatePhonesPrimaryUZ:
         phones = [self._pu(phone="+79001234567", country_code="UZ", is_primary=True)]
         with pytest.raises(PhoneValidationError, match="primary_must_be_uz"):
             _validate_phones(phones)
+
+    def test_invalid_phone_messages_are_pii_free_bare_codes(self) -> None:
+        # error-handling.md §6: no phone number in the exception message — just
+        # the bare code the webapp maps to a bilingual error.
+        unparseable = [
+            self._pu(phone="+998901234567", country_code="UZ", is_primary=True),
+            self._pu(phone="not-a-number", country_code="UZ", is_primary=False),
+        ]
+        with pytest.raises(PhoneValidationError) as ei:
+            _validate_phones(unparseable)
+        assert ei.value.message == "invalid_phone_format"
+
+        # Parses, but is_valid_number is False -> the `invalid_phone` branch.
+        invalid = [
+            self._pu(phone="+998901234567", country_code="UZ", is_primary=True),
+            self._pu(phone="+998000000000", country_code="UZ", is_primary=False),
+        ]
+        with pytest.raises(PhoneValidationError) as ei:
+            _validate_phones(invalid)
+        assert ei.value.message == "invalid_phone"

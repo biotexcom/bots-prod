@@ -133,6 +133,14 @@ export const PHONE_ERRORS = {
     ru: "Основной номер — только узбекский (+998)",
     uz: "Asosiy raqam faqat o'zbek (+998)",
   },
+  // Server-side validation codes (returned as the 422 detail by PUT /form).
+  too_many_phones: { ru: "Не более 5 номеров", uz: "5 tadan ko'p bo'lmasin" },
+  exactly_one_primary: {
+    ru: "Нужен ровно один основной номер",
+    uz: "Aniq bitta asosiy raqam kerak",
+  },
+  invalid_phone_format: { ru: "Неверный формат номера", uz: "Raqam formati noto'g'ri" },
+  invalid_phone: { ru: "Неверный номер", uz: "Raqam noto'g'ri" },
 };
 
 /** Country codes for phone dropdown. */

@@ -9,6 +9,7 @@ import structlog
 
 from call_bot.models.archive_history import ArchiveHistory
 from call_bot.models.contact_phone import ContactPhone
+from call_bot.repositories.protocols import PhoneRow
 
 logger = structlog.get_logger(__name__)
 
@@ -95,7 +96,7 @@ class ContactPhoneRepository:
     async def replace_phones(
         self,
         contact_id: int,
-        phones: list[dict[str, object]],
+        phones: list[PhoneRow],
     ) -> list[ContactPhone]:
         rows = await self._pool.fetch(
             "SELECT * FROM call_bot.replace_contact_phones($1, $2::jsonb)",
@@ -109,7 +110,7 @@ class ContactPhoneRepository:
         self,
         conn: asyncpg.Connection,
         contact_id: int,
-        phones: list[dict[str, object]],
+        phones: list[PhoneRow],
     ) -> None:
         """`replace_contact_phones` RPC on a caller-supplied connection.
 
