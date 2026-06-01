@@ -37,6 +37,10 @@ POTENTIAL_LABELS: Final[frozenset[str]] = frozenset({_POTENTIAL_RU, _POTENTIAL_U
 QA_LABELS: Final[frozenset[str]] = frozenset({_QA_RU, _QA_UZ})
 ALL_TAB_LABELS: Final[frozenset[str]] = OBZVON_LABELS | POTENTIAL_LABELS | QA_LABELS
 
+# Bug #1: the two tabs painted red while the Обзвон surface is locked
+# (a contact card is open OR the add-contact flow is in progress).
+LOCKED_TABS: Final[frozenset[ActiveTab]] = frozenset({"potential", "qa"})
+
 
 class TabSwitch(CallbackData, prefix="tab"):
     """Inline-tab switch callback (S5c). Payload: tab:obzvon, tab:potential, or tab:qa.
