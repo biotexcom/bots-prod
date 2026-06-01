@@ -1,14 +1,14 @@
 """format_full_text_block — pure helper that emits <blockquote expandable>.
 
 Tests RU/UZ language picking, empty input → empty string, HTML escape on
-metachars, ≤500 char input passthrough, concatenation safety with trainee
-text containing newlines, and a Hypothesis property test asserting that
-any unicode input round-trips through html.escape + html.unescape unchanged.
+metachars, Markdown subset conversion (**bold**/*italic*/`code`),
+concatenation safety with trainee text containing newlines, and a Hypothesis
+property asserting the blockquote body never carries a stray angle bracket.
 """
 
 from __future__ import annotations
 
-import html as _html
+import re
 
 import pytest
 from hypothesis import given, settings
@@ -65,6 +65,27 @@ def test_preserves_newlines_inside_blockquote() -> None:
     assert out == f"<blockquote expandable>{text}</blockquote>"
 
 
+def test_converts_markdown_bold_inside_blockquote() -> None:
+    _lang_var.set("ru")
+    out = format_full_text_block(full_ru="**жирный** текст", full_uz="")
+    assert out == "<blockquote expandable><b>жирный</b> текст</blockquote>"
+
+
+def test_converts_code_chip_inside_blockquote() -> None:
+    _lang_var.set("ru")
+    out = format_full_text_block(full_ru="нажми `[🟢 Улетела]`", full_uz="")
+    assert out == "<blockquote expandable>нажми <code>[🟢 Улетела]</code></blockquote>"
+
+
+def test_model_angle_bracket_escaped_inside_blockquote() -> None:
+    _lang_var.set("ru")
+    out = format_full_text_block(full_ru="вес <5 кг", full_uz="")
+    assert out == "<blockquote expandable>вес &lt;5 кг</blockquote>"
+
+
+_OUR_TAGS = re.compile(r"</?(?:b|i|code)>")
+
+
 @given(
     text=st.text(
         alphabet=st.characters(blacklist_categories=["Cs"]),
@@ -73,21 +94,15 @@ def test_preserves_newlines_inside_blockquote() -> None:
     ),
 )
 @settings(max_examples=100, deadline=None)
-def test_hypothesis_format_full_text_block_never_crashes_and_round_trips(
-    text: str,
-) -> None:
-    """Property: any input round-trips back through html.unescape.
-
-    Per test-quality skill — property-based test catches HTML-escape edge
-    cases (control chars, surrogate pairs, mixed metachar sequences) that
-    parametrized examples miss.
-    """
+def test_hypothesis_blockquote_body_has_no_stray_angle_brackets(text: str) -> None:
+    """Property: inside the blockquote the only angle brackets are our own
+    <b>/<i>/<code> tags — a model '<' can never inject or break the parser."""
     _lang_var.set("ru")
     out = format_full_text_block(full_ru=text, full_uz="")
-    if text:
-        assert out.startswith("<blockquote expandable>")
-        assert out.endswith("</blockquote>")
-        body = out.removeprefix("<blockquote expandable>").removesuffix("</blockquote>")
-        assert _html.unescape(body) == text
-    else:
+    if not text:
         assert out == ""
+        return
+    body = out.removeprefix("<blockquote expandable>").removesuffix("</blockquote>")
+    stripped = _OUR_TAGS.sub("", body)
+    assert "<" not in stripped
+    assert ">" not in stripped
