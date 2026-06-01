@@ -1,0 +1,64 @@
+---
+name: call-obzvon-guide
+description: Use for the big picture of обзвон — what it is, the daily cycle of calling assigned women, the two on-screen messages (the pinned tab anchor and the working message), and what /start does. Start here when the question is general rather than about one specific button or screen.
+---
+
+# Обзвон — guide
+
+> **!! STRICT RULE !!**
+> This document describes ONLY what the manager sees in Telegram — buttons, messages, emojis, popups.
+> NO code, NO variable names, NO database columns, NO programming terms.
+> Every rule must be understandable by a non-technical person looking at the Telegram screen.
+
+## What обзвон is
+
+Обзвон ("the calling") is the trainee's daily job of phoning women who are assigned to her. The bot hands her a batch of up to 10 women. For each one she opens the card, presses the call button, listens to what happens, and picks a result. Depending on the result the woman moves on — into Потенциальные, back into the calling queue on a timer, or into the trash.
+
+## Two messages on screen
+
+The обзвон surface is always **two separate messages**:
+
+- A pinned **anchor** message — the three-line menu with the tab row underneath it:
+
+```
+☰
+📞 Обзвон
+💎 Потенциальные анкеты
+❓ Помощник
+
+[📞]  [💎]  [❓]
+```
+
+In Uzbek the same anchor reads:
+
+```
+☰
+📞 Qo'ng'iroqlar
+💎 Potensial anketalar
+❓ Yordamchi
+
+[📞]  [💎]  [❓]
+```
+
+The tabs live on the anchor (see `call-tabs`). The anchor stays put.
+
+- A separate **working** message that shows either the call list or a contact card. It is edited in place — the same message changes its content as she moves around; a new message is not sent for each step.
+
+## The daily cycle
+
+Open the list → press a number → the card opens → press 📞 → wait → read the result → pick a status → back to the list → next woman. When all 10 in the batch are done, `🔄 Новый список` brings the next 10.
+
+## What `/start` does
+
+`/start` cleans up: it removes the old messages, settles the women she already called (they keep their result), keeps the rest still assigned to her, and drops a fresh anchor plus a fresh list at the bottom of the chat. The path is the same for a brand-new trainee and for a returning one. `/start` always returns her to a clean view (see `call-batch-list`).
+
+## Where to read more
+
+- `call-telephony` — how a call physically goes out, the softphone and line, and the line errors.
+- `call-batch-list` — the call list, the numbered buttons, and `/start`.
+- `call-calling` — the contact card across its screens and every call result.
+- `call-refresh` — the refresh button during a call.
+- `call-disposition` — the buttons after a call and what happens to each woman next.
+- `call-add-contact` — adding a woman by hand with the plus button.
+- `call-tabs` — switching tabs and the colour/lock rules.
+- `call-phones` — the phone block on the card.
