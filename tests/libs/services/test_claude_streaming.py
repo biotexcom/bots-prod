@@ -96,3 +96,16 @@ class TestStreamToDraft:
         assert error is None
         mock_sleep.assert_awaited_once_with(1)
         assert bot.send_message_draft.call_count == 2
+
+    async def test_drafts_use_parse_mode_none(self) -> None:
+        text_event = StreamEvent(kind="text", text="a < b & c")
+        end_event = StreamEvent(kind="end", text="a < b & c")
+        bot = AsyncMock()
+        pm = MagicMock()
+        pm.send = MagicMock(return_value=_aiter_from([text_event, end_event]))
+
+        await stream_to_draft(bot, 123, pm, "prompt")
+
+        calls = bot.send_message_draft.call_args_list
+        assert calls  # at least the clearing draft fired
+        assert all(c.kwargs.get("parse_mode", "MISSING") is None for c in calls)

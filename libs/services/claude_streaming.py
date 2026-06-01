@@ -39,6 +39,7 @@ async def waiting_animation(bot: Bot, chat_id: int, draft_id: int) -> None:
                     chat_id=chat_id,
                     draft_id=draft_id,
                     text=f"{phrase}{dot}",
+                    parse_mode=None,
                 )
             await asyncio.sleep(0.5)
 
@@ -93,6 +94,7 @@ async def stream_to_draft(
                     chat_id=chat_id,
                     draft_id=draft_id,
                     text=draft_text,
+                    parse_mode=None,
                 )
             except TelegramBadRequest:
                 pass
@@ -108,6 +110,7 @@ async def stream_to_draft(
                 chat_id=chat_id,
                 draft_id=draft_id,
                 text="​",
+                parse_mode=None,
             )
         except TelegramBadRequest:
             pass
@@ -118,6 +121,7 @@ async def stream_to_draft(
                     chat_id=chat_id,
                     draft_id=draft_id,
                     text="​",
+                    parse_mode=None,
                 )
 
     return accumulated, error_text
