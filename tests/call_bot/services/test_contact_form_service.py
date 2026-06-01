@@ -439,3 +439,10 @@ class TestValidatePhonesPrimaryUZ:
             self._pu(phone="+79001234567", country_code="RU", is_primary=False),
         ]
         _validate_phones(phones)  # must NOT raise
+
+    def test_validate_phones_rejects_foreign_number_with_lying_uz_label(self) -> None:
+        # Security: the gate must validate the actual digits, not the client
+        # label. A tampered client could send a foreign number tagged "UZ".
+        phones = [self._pu(phone="+79001234567", country_code="UZ", is_primary=True)]
+        with pytest.raises(PhoneValidationError, match="primary_must_be_uz"):
+            _validate_phones(phones)

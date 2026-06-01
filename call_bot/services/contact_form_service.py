@@ -10,6 +10,7 @@ import structlog
 
 from call_bot.errors import AccessDeniedError, PhoneValidationError
 from call_bot.models.enums import Disposition
+from libs.common.phone import parse_uz_phone
 from call_bot.models.form_data import FormData, PhoneData
 from call_bot.repositories.protocols import (
     ContactByIdReader,
@@ -217,9 +218,12 @@ def _validate_phones(phones: list[PhoneUpdate]) -> None:
     if primary_count != 1:
         raise PhoneValidationError("exactly_one_primary")
 
-    # Обзвон dials the primary number; only UZ mobiles are dialable.
+    # Обзвон dials the primary number; only UZ mobiles are dialable. Validate
+    # the actual digits (not the client-supplied country_code label, which a
+    # tampered client could desync from the number) via the canonical helper
+    # also used by the intake path.
     primary = next(p for p in phones if p.is_primary)
-    if primary.country_code != "UZ":
+    if parse_uz_phone(primary.phone) is None:
         raise PhoneValidationError("primary_must_be_uz")
 
     for p in phones:
