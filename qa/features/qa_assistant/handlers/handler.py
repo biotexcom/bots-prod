@@ -4,8 +4,6 @@ from typing import TYPE_CHECKING, Any
 
 import structlog
 from aiogram import F, Router
-from aiogram.enums import ParseMode
-from aiogram.exceptions import TelegramBadRequest
 from aiogram.filters import StateFilter
 from aiogram.fsm.context import FSMContext
 from aiogram.types import Message
@@ -13,6 +11,7 @@ from dishka.integrations.aiogram import FromDishka, inject
 
 from libs.services.claude_process_manager import ClaudeProcessManager
 from libs.services.claude_streaming import fire_and_forget_stream, stream_to_draft
+from libs.telegram.llm_message import send_llm_text
 from libs.templates.claude_streaming import ClaudeStreamingTemplates
 from qa.features.qa_assistant.states import QASg
 from qa.repositories.redis_qa_session import RedisQASession
@@ -56,20 +55,7 @@ async def on_question_logic(
     if current != QASg.waiting_response.state:
         return
 
-    try:
-        final_msg = await bot.send_message(
-            chat_id=telegram_id,
-            text=final_text,
-            parse_mode=ParseMode.HTML,
-        )
-    except TelegramBadRequest as e:
-        if "can't parse entities" not in str(e):
-            raise
-        logger.info("qa_html_parse_fallback", tid=telegram_id, error=str(e))
-        final_msg = await bot.send_message(
-            chat_id=telegram_id,
-            text=final_text,
-        )
+    final_msg = await send_llm_text(bot, telegram_id, final_text)
 
     await qa_session.add_msg_id(telegram_id, final_msg.message_id)
     await state.set_state(QASg.waiting_question)

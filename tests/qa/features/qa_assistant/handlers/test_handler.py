@@ -152,3 +152,37 @@ async def test_tab_switch_skips_response() -> None:
     )
 
     bot.send_message.assert_not_awaited()
+
+
+async def test_html_parse_failure_falls_back_to_plain_and_delivers() -> None:
+    from aiogram.exceptions import TelegramBadRequest
+
+    async def fake_send(tid: int, question: str) -> AsyncIterator[StreamEvent]:
+        yield StreamEvent(kind="text", text="a < b & c")
+        yield StreamEvent(kind="end", text="a < b & c")
+
+    pm = AsyncMock()
+    pm.send = fake_send
+    qa_session = AsyncMock()
+    bot = AsyncMock()
+    sent = MagicMock()
+    sent.message_id = 1234
+    bot.send_message.side_effect = [
+        TelegramBadRequest(method=MagicMock(), message="can't parse entities"),
+        sent,
+    ]
+    state = _make_state()
+
+    await on_question_logic(
+        telegram_id=42,
+        question="Q",
+        bot=bot,
+        process_manager=pm,
+        qa_session=qa_session,
+        state=state,
+    )
+
+    assert bot.send_message.await_count == 2
+    assert bot.send_message.await_args_list[1].kwargs["parse_mode"] is None
+    qa_session.add_msg_id.assert_awaited_once_with(42, 1234)
+    state.set_state.assert_awaited_once_with(QASg.waiting_question)
