@@ -45,6 +45,19 @@ from potential.services.protocols import CardFetcher
 logger = structlog.get_logger(__name__)
 
 
+def _header_with_override(
+    header: str, full_ru_override: str, full_uz_override: str
+) -> str | None:
+    """Bug #4 fallback: header + standalone override accordion, or None when
+    there is no override text (or it renders empty) so the caller uses header."""
+    if not (full_ru_override or full_uz_override):
+        return None
+    accordion = format_full_text_block(
+        full_ru=full_ru_override, full_uz=full_uz_override
+    )
+    return f"{header}\n\n{accordion}" if accordion else None
+
+
 def build_flow_screen_text(
     *,
     card: PotentialCardData,
@@ -57,17 +70,8 @@ def build_flow_screen_text(
         program_type = compute_effective_program(card.contact, card.events)
     header = build_subcard_header(card, program_type=program_type)
 
-    def _with_override() -> str | None:
-        if not (full_ru_override or full_uz_override):
-            return None
-        accordion = format_full_text_block(
-            full_ru=full_ru_override, full_uz=full_uz_override
-        )
-        return f"{header}\n\n{accordion}" if accordion else None
-
-    if not track_context:
-        return _with_override() or header
-
+    # A falsy track_context matches none of the branches below → lines stays []
+    # → the single `if not lines` fallback handles it (no separate early return).
     today = business_today()
     lines: list[TrackLine] = []
     if track_context == "period":
@@ -110,7 +114,9 @@ def build_flow_screen_text(
         lines = build_doctor_2nd_lines(card.doctor_2nd, today)
 
     if not lines:
-        return _with_override() or header
+        return (
+            _header_with_override(header, full_ru_override, full_uz_override) or header
+        )
 
     parts: list[str] = []
     for tl in lines:
