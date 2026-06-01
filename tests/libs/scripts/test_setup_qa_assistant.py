@@ -41,10 +41,16 @@ def test_rules_equal_flat_potential_specs(tmp_path):
 def test_no_system_file_leaks_into_rules(tmp_path):
     qa = _run_in_sandbox(tmp_path)
     rules = {p.name for p in (qa / ".claude" / "rules").glob("*.md")}
-    # Every basename under any docs/**/system/** must be absent from rules.
     system_names = {p.name for p in (tmp_path / "docs").glob("**/system/**/*.md")}
-    leaked = rules & system_names
-    assert not leaked, f"system/ files leaked into assistant rules: {leaked}"
+    # Dual-spec pairs (the documentation law) legitimately share a basename
+    # between the flat manager spec and its system/ twin — and the assistant
+    # SHOULD receive the manager twin. A name only LEAKS if it lives under
+    # system/ with NO flat manager counterpart (e.g. db-schema, logging-events,
+    # the normalizer prompt): those must never reach the assistant's rules.
+    flat_potential = {p.name for p in (tmp_path / "docs" / "potential").glob("*.md")}
+    system_only = system_names - flat_potential
+    leaked = rules & system_only
+    assert not leaked, f"system/-only files leaked into assistant rules: {leaked}"
     # Explicit belt-and-braces: the known relocated files must not appear.
     for forbidden in ("db-schema.md", "logging-events.md", "qa-claude.md"):
         assert forbidden not in rules
