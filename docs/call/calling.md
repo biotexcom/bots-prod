@@ -18,7 +18,7 @@ A fully filled card looks like this:
 
 ```
 📋 Карточка контакта
-📞 +998901234567 ⭐ 💬 📱
+📞+998901234567⭐💬📱
    @dilnoza
 👤 Дилнора Каримова
 🏙 Ташкент
@@ -32,6 +32,8 @@ A fully filled card looks like this:
 [📞 Позвонить]
 [◀️ К списку]
 ```
+
+(The phone line has no spaces — 📞 sits right against the number and the icons run on directly after it: `📞+998…⭐💬📱`. See `call-phones`.)
 
 The lines, always in this order, each shown **only if it is filled in**:
 
@@ -91,12 +93,12 @@ The two blue ones (no money / all lines busy) are temporary system problems — 
 
 If the call cannot start at all, the card shows the cause immediately:
 
-| Message RU | 📞 stays? | What it is |
-|---|---|---|
-| `🛑 Ваш SIP номер не работает` | Yes | Her line problem — see `call-telephony` |
-| `🛑 Линия не в сети — проверьте, что в софтфоне выбрана ваша линия и стоит статус «В сети»` | Yes | Softphone not online — see `call-telephony` |
-| `⚠️ Проблемы с телефонией, попробуйте через полчаса` | Yes | The calling system is down — see `call-telephony` |
-| `⚠️ Номер неверный, обзванивайте следующих` | No | The number in the base is bad; only `[◀️ К списку]` is shown and the woman goes to the trash |
+| Message RU | Message UZ | 📞 stays? | What it is |
+|---|---|---|---|
+| `🛑 Ваш SIP номер не работает` | `🛑 Sizning SIP raqamingiz ishlamayapti` | Yes | Her line problem — see `call-telephony` |
+| `🛑 Линия не в сети — проверьте, что в софтфоне выбрана ваша линия и стоит статус «В сети»` | `🛑 Liniya tarmoqda yo'q — softfonda o'z liniyangiz tanlangani va «Tarmoqda» holati turganini tekshiring` | Yes | Softphone not online — see `call-telephony` |
+| `⚠️ Проблемы с телефонией, попробуйте через полчаса` | `⚠️ Telefoniya muammosi, yarim soatdan keyin urinib ko'ring` | Yes | The calling system is down — see `call-telephony` |
+| `⚠️ Номер неверный, обзванивайте следующих` | `⚠️ Raqam noto'g'ri, keyingilarni qo'ng'iroq qiling` | No | The number in the base is bad; only `[◀️ К списку]` is shown and the woman goes to the trash |
 
 For the first three she can press 📞 again once the cause is fixed. For the bad number she cannot — only the back button remains.
 
@@ -105,7 +107,7 @@ For the first three she can press 📞 again once the cause is fixed. For the ba
 Once she picks a status (see `call-disposition`) the card shows two labelled sections:
 
 ```
-📞 +998901234567
+📞+998901234567
 👤 Мария Иванова
 
 Результат звонка:
@@ -116,6 +118,8 @@ Once she picks a status (see `call-disposition`) the card shows two labelled sec
 
 [◀️ К списку]
 ```
+
+(This mock-up is shown in Russian only as an illustration; the Uzbek versions of every result and status line are in `call-disposition`.)
 
 The headers are `Результат звонка:` / `Qo'ng'iroq natijasi:` and `Выбранный статус:` / `Tanlangan holat:`. After choosing a status the 📞 button comes back only for "Не поговорили", "Ничего не слышно", "Гудки, не берёт" and "Занято" — for every other status only `[◀️ К списку]` stays. The `✏️ Изменить` button is shown when the woman answered, except for the statuses that send her to the trash.
 

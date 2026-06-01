@@ -13,9 +13,9 @@ description: Use when the manager asks about the phone block on a card — the o
 A woman's numbers are shown as one block at the top of the card — exactly the same block as on the Потенциальные card. It looks like this:
 
 ```
-📞 +998901234567 ⭐ 💬 📱
+📞+998901234567⭐💬📱
    @dilnoza
-   +79161234567 💬
+   +79161234567💬
 ```
 
 ## Order
