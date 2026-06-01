@@ -74,7 +74,9 @@ def test_skill_dirs_are_exactly_call_specs_plus_index(tmp_path: Path) -> None:
     # non-spec skill.
     qa = _run_in_sandbox(tmp_path)
     expected = {f"call-{stem}" for stem in _flat_call_specs(tmp_path)} | {"specs-index"}
-    assert _skill_dirs(qa) == expected, f"skill dirs drifted: {_skill_dirs(qa) ^ expected}"
+    assert _skill_dirs(qa) == expected, (
+        f"skill dirs drifted: {_skill_dirs(qa) ^ expected}"
+    )
 
 
 def test_no_system_file_leaks_into_skills(tmp_path: Path) -> None:
@@ -129,7 +131,8 @@ def test_no_system_file_leaks_into_rules(tmp_path: Path) -> None:
 
 def test_settings_deny_list_locks_assistant_read_only(tmp_path: Path) -> None:
     qa = _run_in_sandbox(tmp_path)
-    settings = json.loads((qa / ".claude" / "settings.json").read_text(encoding="utf-8"))
+    raw = (qa / ".claude" / "settings.json").read_text(encoding="utf-8")
+    settings = json.loads(raw)
     assert set(settings["permissions"]["deny"]) == _EXPECTED_DENY, (
         f"assistant sandbox deny-list drifted: {settings['permissions']['deny']}"
     )
@@ -139,7 +142,8 @@ def test_settings_allows_only_the_skill_tool(tmp_path: Path) -> None:
     # Skills are useless if the assistant cannot invoke them; an over-broad allow
     # would breach the read-only sandbox. Lock the allow-list to exactly Skill.
     qa = _run_in_sandbox(tmp_path)
-    settings = json.loads((qa / ".claude" / "settings.json").read_text(encoding="utf-8"))
+    raw = (qa / ".claude" / "settings.json").read_text(encoding="utf-8")
+    settings = json.loads(raw)
     assert settings["permissions"]["allow"] == ["Skill"], (
         f"assistant allow-list drifted: {settings['permissions'].get('allow')}"
     )
