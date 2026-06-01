@@ -1,97 +1,97 @@
-# SIP Cause Codes — бизнес-логика результатов звонка
+# SIP cause codes — call-result behaviour
 
-> Этот файл описывает **бизнес-логику**, не код. Что показывать девушке, какой цвет кнопки, считать ли контакт обработанным. Код реализации: `render.py`, `contact_card.py`, `unitalk.py`.
+> Business logic, not code: what to show the trainee, the button colour, whether the contact counts as processed. Implementation: `render_card.py`, `contact_card.py`, `api/routes/unitalk.py`.
 
-## Результаты звонка (state + cause → поведение)
+## Call results (state + cause → behaviour)
 
-| # | state | cause | Текст RU | Текст UZ | 📞 | Цвет кнопки | called? | processed? |
-|---|-------|-------|----------|----------|-----|-------------|---------|------------|
-| 1 | ANSWER | 16 | ✅ Дозвонилась ({sec} сек) | ✅ Javob berdi ({sec} sek) | Нет | Зелёный | Да | Да |
-| 2 | NOANSWER | 16 | 📵 Не берёт трубку или недоступен | 📵 Telefon ko'tarmayapti yoki mavjud emas | Да | Красный | Да | Да |
-| 3 | BUSY | 17 | ☎️ Занято | ☎️ Band | Да | Красный | Да | Да |
-| 4 | FAIL | 41 | 💔 Звонок оборвался | 💔 Qo'ng'iroq uzildi | Нет | Красный | Да | Да |
-| 5 | FAIL | 1 | ❌ Номер не существует или не обслуживается | ❌ Raqam mavjud emas yoki xizmat ko'rsatilmaydi | Нет | Красный | Да | Да |
-| 6 | NOMONEY | 16 | 🛑 Деньги закончились, пополните баланс | 🛑 Pul tugadi, balansni to'ldiring | Да | **Синий** | **Нет** | **Нет** |
-| 7 | BUSYOUT | 16 | ⚠️ Все линии заняты, попробуйте позже | ⚠️ Barcha liniyalar band, keyinroq urinib ko'ring | Да | **Синий** | **Нет** | **Нет** |
-| 8 | * | * | ⚠️ Неизвестная ошибка, попробуйте ещё раз | ⚠️ Noma'lum xato, qaytadan urinib ko'ring | Да | Красный | Да | Да |
+| # | state | cause | Text RU | Text UZ | 📞 | Button colour | called? | processed? |
+|---|-------|-------|---------|---------|-----|---------------|---------|------------|
+| 1 | ANSWER | 16 | ✅ Дозвонилась ({sec} сек) | ✅ Javob berdi ({sec} sek) | No | Green | Yes | Yes |
+| 2 | NOANSWER | 16 | 📵 Не берёт трубку или недоступен | 📵 Telefon ko'tarmayapti yoki mavjud emas | Yes | Red | Yes | Yes |
+| 3 | BUSY | 17 | ☎️ Занято | ☎️ Band | Yes | Red | Yes | Yes |
+| 4 | FAIL | 41 | 💔 Звонок оборвался | 💔 Qo'ng'iroq uzildi | No | Red | Yes | Yes |
+| 5 | FAIL | 1 | ❌ Номер не существует или не обслуживается | ❌ Raqam mavjud emas yoki xizmat ko'rsatilmaydi | No | Red | Yes | Yes |
+| 6 | NOMONEY | 16 | 🛑 Деньги закончились, пополните баланс | 🛑 Pul tugadi, balansni to'ldiring | Yes | **Blue** | **No** | **No** |
+| 7 | BUSYOUT | 16 | ⚠️ Все линии заняты, попробуйте позже | ⚠️ Barcha liniyalar band, keyinroq urinib ko'ring | Yes | **Blue** | **No** | **No** |
+| 8 | * | * | ⚠️ Неизвестная ошибка, попробуйте ещё раз | ⚠️ Noma'lum xato, qaytadan urinib ko'ring | Yes | Red | Yes | Yes |
 
-## Ошибки до звонка (before_call_error)
+## Before-call errors (before_call_error)
 
-| Ошибка | Источник | Текст | 📞 | Цвет кнопки | called? | processed? |
-|--------|----------|-------|-----|-------------|---------|------------|
-| WRONG_PHONE | Unitalk отклонил номер | ⚠️ Номер неверный, обзванивайте следующих | Нет | Красный | **Да** | Да |
-| SIP_NOT_FOUND | SIP линия не найдена | 🛑 Ваш SIP номер не работает | Да | **Синий** | **Нет** | Нет |
-| SIP_BUSY | SIP линия не в сети | 🛑 Линия не в сети — проверьте, что в софтфоне выбрана ваша линия и стоит статус «В сети» | Да | **Синий** | **Нет** | Нет |
-| API_DOWN | Unitalk API упал | ⚠️ Проблемы с телефонией, попробуйте через полчаса | Да | **Синий** | **Нет** | Нет |
+| Error | Source | Text RU | 📞 | Button colour | called? | processed? |
+|-------|--------|---------|-----|---------------|---------|------------|
+| WRONG_PHONE | Unitalk rejected the number | ⚠️ Номер неверный, обзванивайте следующих | No | Red | **Yes** | Yes |
+| SIP_NOT_FOUND | SIP line not found | 🛑 Ваш SIP номер не работает | Yes | **Blue** | **No** | No |
+| SIP_BUSY | SIP line offline | 🛑 Линия не в сети — проверьте, что в софтфоне выбрана ваша линия и стоит статус «В сети» | Yes | **Blue** | **No** | No |
+| API_DOWN | Unitalk API down | ⚠️ Проблемы с телефонией, попробуйте через полчаса | Yes | **Blue** | **No** | No |
 
 (`SIP_BUSY` text verified against `templates/contact_card.py::call_error_sip_busy` — the earlier "Линия занята, попробуйте через пару минут" wording was stale.)
 
-## Определения
+## Definitions
 
-- **📞** — кнопка "Позвонить" видна в карточке контакта
-- **Цвет кнопки** — цвет номерной кнопки (1-10) в списке batch: Синий (не обработан), Зелёный (дозвонилась), Красный (не дозвонилась/ошибка контакта)
-- **called?** — контакт помечается `status=called` в БД → больше не выдаётся другим девушкам
-- **processed?** — контакт считается обработанным для кнопки "Новый список" (все 10 processed → можно запросить новый batch)
+- **📞** — the "Позвонить" button is visible on the contact card.
+- **Button colour** — the colour of the numbered button (1–10) in the batch list: blue (not processed), green (got through), red (not reached / contact error).
+- **called?** — the contact is marked `status=called` in the database → no longer handed to other trainees.
+- **processed?** — the contact counts toward the «Новый список» button (all 10 processed → a new batch can be requested).
 
-## Ключевые правила
+## Key rules
 
-1. **NOMONEY = системная ошибка** — деньги закончились на аккаунте Unitalk, звонок не состоялся по нашей вине. Контакт остаётся `assigned`, кнопка синяя, девушка перезвонит когда баланс пополнят
-2. **WRONG_PHONE = ошибка контакта** — номер битый в базе. Контакт `called`, кнопка красная, выдавать другим бессмысленно
-3. **SIP_NOT_FOUND/SIP_BUSY/API_DOWN = системные ошибки** — звонок даже не начался. Контакт остаётся `assigned`, кнопка синяя
-4. **"Новый список"** появляется только когда все 10 контактов `processed`. NOMONEY, BUSYOUT и SIP ошибки НЕ processed → кнопка не появится пока девушка не перезвонит
-5. **BUSYOUT = системная ошибка** — все внешние линии заняты на стороне Unitalk. Как NOMONEY: контакт остаётся assigned, кнопка синяя
-6. **FAIL/41 = звонок оборвался** — временный сбой сети (Temporary Failure). Кнопка 📞 не показывается (в `_NO_CALL_COMBOS`).
+1. **NOMONEY = system error** — the Unitalk account ran out of money, the call did not happen through our fault. The contact stays `assigned`, the button is blue, the trainee calls again once the balance is topped up.
+2. **WRONG_PHONE = contact error** — the number in the base is bad. The contact is `called`, the button is red, handing it to others is pointless.
+3. **SIP_NOT_FOUND / SIP_BUSY / API_DOWN = system errors** — the call did not even start. The contact stays `assigned`, the button is blue.
+4. **«Новый список»** appears only when all 10 contacts are `processed`. NOMONEY, BUSYOUT and SIP errors are NOT processed → the button will not appear until the trainee calls again.
+5. **BUSYOUT = system error** — all external lines are busy on Unitalk's side. Like NOMONEY: the contact stays `assigned`, the button is blue.
+6. **FAIL/41 = call dropped** — temporary network failure (Temporary Failure). The 📞 button is not shown (it is in `_NO_CALL_COMBOS`).
 
-## Алерты в error topic
+## Alerts in the error topic
 
-| Событие | Уровень | Когда | Что значит |
-|---------|---------|-------|------------|
-| `unitalk_nomoney` | ERROR | Webhook: NOMONEY | Баланс Unitalk пуст, пополнить |
-| `unitalk_busyout` | WARNING | Webhook: BUSYOUT | Линии заняты, само пройдёт |
-| `dead_number_detected` | ERROR | Webhook: FAIL/1 или FAIL/41 | Битый номер в базе |
-| `call_error_wrong_phone` | ERROR | on_call: Unitalk отклонил | Битый номер в базе |
-| `unknown_call_combo` | ERROR | Webhook: неизвестный (state,cause) | Новый статус Unitalk |
+| Event | Level | When | Meaning |
+|-------|-------|------|---------|
+| `unitalk_nomoney` | ERROR | Webhook: NOMONEY | Unitalk balance empty, top up |
+| `unitalk_busyout` | WARNING | Webhook: BUSYOUT | Lines busy, resolves on its own |
+| `dead_number_detected` | ERROR | Webhook: FAIL/1 or FAIL/41 | Bad number in the base |
+| `call_error_wrong_phone` | ERROR | on_call: Unitalk rejected | Bad number in the base |
+| `unknown_call_combo` | ERROR | Webhook: unknown (state, cause) | New Unitalk status |
 
-## Реальные данные (март 2026, 866 исходящих звонков)
+## Real data (March 2026, 866 outbound calls)
 
-| state | cause | count | % | Что это |
-|-------|-------|-------|---|---------|
-| NOANSWER | 16 | 565 | 65% | Не взяли трубку |
-| ANSWER | 16 | 254 | 29% | Дозвонились |
-| BUSY | 17 | 22 | 2.5% | Занято |
-| FAIL | 41 | 14 | 1.6% | Мёртвый номер / сеть недоступна |
-| FAIL | 1 | 5 | 0.6% | Номер не существует |
-| NOMONEY | 16 | 3 | 0.3% | Нет денег |
-| BUSYOUT | 16 | 3 | 0.3% | Все внешние линии заняты (подтв. доками Unitalk) |
+| state | cause | count | % | What it is |
+|-------|-------|-------|---|------------|
+| NOANSWER | 16 | 565 | 65% | Did not pick up |
+| ANSWER | 16 | 254 | 29% | Got through |
+| BUSY | 17 | 22 | 2.5% | Busy |
+| FAIL | 41 | 14 | 1.6% | Dead number / network unavailable |
+| FAIL | 1 | 5 | 0.6% | Number does not exist |
+| NOMONEY | 16 | 3 | 0.3% | No money |
+| BUSYOUT | 16 | 3 | 0.3% | All external lines busy (confirmed by Unitalk docs) |
 
-cause=16 ("Normal Clearing") — 95% звонков.
+cause=16 ("Normal Clearing") — 95% of calls.
 
-## SIP cause codes — справочник Q.850
+## SIP cause codes — Q.850 reference
 
-### Номер рабочий — результат звонка
-| Код | Значение | Q.850 |
-|-----|----------|-------|
-| 16 | Нормальное завершение | Normal Clearing |
-| 17 | Занято | User Busy |
-| 18 | Не отвечает (гудки) | No User Responding |
-| 19 | Не отвечает (нет реакции) | No Answer From User |
-| 21 | Вызов отклонён | Call Rejected |
+### Working number — call result
+| Code | Meaning | Q.850 |
+|------|---------|-------|
+| 16 | Normal completion | Normal Clearing |
+| 17 | Busy | User Busy |
+| 18 | No response (ringing) | No User Responding |
+| 19 | No answer (no reaction) | No Answer From User |
+| 21 | Call rejected | Call Rejected |
 
-### Проблемы с номером
-| Код | Значение | Q.850 |
-|-----|----------|-------|
-| 1 | Номер не существует | Unallocated Number |
-| 27 | Не обслуживается / вне зоны | Destination Out Of Order |
-| 28 | Неверный формат номера | Invalid Number Format |
+### Number problems
+| Code | Meaning | Q.850 |
+|------|---------|-------|
+| 1 | Number does not exist | Unallocated Number |
+| 27 | Out of service / out of range | Destination Out Of Order |
+| 28 | Invalid number format | Invalid Number Format |
 
-### Проблемы сети/оператора
-| Код | Значение | Q.850 |
-|-----|----------|-------|
-| 34 | Нет свободных каналов | No Circuit/Channel Available |
-| 38 | Сеть не работает | Network Out Of Order |
-| 41 | Временный сбой | Temporary Failure |
-| 42 | Перегрузка сети | Switching Equipment Congestion |
-| 127 | Неизвестная ошибка шлюза | Interworking, Unspecified |
+### Network / carrier problems
+| Code | Meaning | Q.850 |
+|------|---------|-------|
+| 34 | No free channels | No Circuit/Channel Available |
+| 38 | Network out of order | Network Out Of Order |
+| 41 | Temporary failure | Temporary Failure |
+| 42 | Network congestion | Switching Equipment Congestion |
+| 127 | Unknown gateway error | Interworking, Unspecified |
 
 ## Pending — Phase 83 (NOT this phase)
 
@@ -101,29 +101,21 @@ Log levels confirmed against code: `unitalk_busyout` = WARNING, `dead_number_det
 
 ---
 
-## ⚠️ Ответ Unitalk про надёжность cause codes (2026-04-03)
+## ⚠️ Unitalk answer on cause-code reliability (2026-04-03)
 
-> Подтверждено разработчиками Unitalk. Это влияет на всю бизнес-логику классификации звонков.
+> Confirmed by the Unitalk developers. This affects the whole call-classification logic.
 
-### Что сказал Unitalk
+### What Unitalk said
 
-1. **Cause codes передаются как есть от оператора связи** — Unitalk не нормализует и не агрегирует. Что прислал узбекский оператор — то и в API.
+1. **Cause codes are passed through as-is from the carrier** — Unitalk does not normalise or aggregate. Whatever the Uzbek carrier sent is what lands in the API.
+2. **cause=16 is unreliable for classification.** When the trainee hears "the subscriber is unavailable" and hangs up herself, cause=16 (Normal Clearing) arrives — the exact same code as when nobody picked up. The carrier does not distinguish these cases.
+3. **Q.850 codes are NOT uniform across carriers.** Uzbek carriers may: use one cause for different situations; substitute causes by internal routing rules; interpret the standard their own way.
+4. **It is impossible to tell a "dead number" from "did not answer" programmatically** for NOANSWER/cause=16 (65% of calls). Only the trainee can tell from the carrier voice prompt → the disposition buttons.
+5. **FAIL/1 and FAIL/41 are also not 100% reliable.** The carrier may misclassify.
+6. **There are no hidden API fields** — everything available is already in the JSON.
 
-2. **cause=16 ненадёжен для классификации.** Когда девушка слышит "абонент недоступен" и сама кладёт трубку — приходит cause=16 (Normal Clearing). Точно такой же код как если просто не взяли трубку. Оператор связи не различает эти ситуации.
+### What this means for the bot
 
-3. **Q.850 коды НЕ унифицированы между операторами.** Узбекские операторы могут:
-   - Использовать один cause для разных ситуаций
-   - Подменять причины по внутренним правилам маршрутизации
-   - Интерпретировать стандарт по-своему
-
-4. **Программно отличить "мёртвый номер" от "не ответили" — невозможно** для NOANSWER/cause=16 (65% звонков). Только девушка определяет по голосовой подсказке оператора → disposition кнопки.
-
-5. **FAIL/1 и FAIL/41 — тоже не 100% надёжны.** Оператор может ошибочно классифицировать.
-
-6. **Скрытых полей в API нет** — всё что есть, уже в JSON.
-
-### Что это значит для бота
-
-- **Disposition кнопки — единственный надёжный способ** классификации. Девушка на слух определяет: "не берёт", "выключен", "не существует"
-- **`last_call_cause` в БД** — полезен для статистики (какие cause коды приходят), но не для автоматической классификации
-- **Не строить логику на cause codes** — только на `state` (ANSWER/NOANSWER/BUSY/FAIL) + disposition от девушки
+- **The disposition buttons are the only reliable way** to classify. The trainee decides by ear: "no answer", "switched off", "does not exist".
+- **`last_call_cause` in the database** is useful for statistics (which cause codes arrive) but not for automatic classification.
+- **Do not build logic on cause codes** — only on `state` (ANSWER/NOANSWER/BUSY/FAIL) + the trainee's disposition.

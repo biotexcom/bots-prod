@@ -44,9 +44,12 @@ def test_normalizer_prompt_files_relocated() -> None:
         assert not (_DOCS / "potential" / name).exists(), f"{name} still flat"
 
 
-def test_call_rules_relocated() -> None:
-    assert (_DOCS / "call" / "system" / "rules.md").is_file()
+def test_call_rules_removed() -> None:
+    # docs/call/system/rules.md was a meta "how to write a spec" doc that merely
+    # duplicated CLAUDE.md + .claude/rules/development-plan.md. Deleted in the
+    # call-skills-rewrite phase. It must not reappear at the flat OR system level.
     assert not (_DOCS / "call" / "rules.md").exists()
+    assert not (_DOCS / "call" / "system" / "rules.md").exists()
 
 
 def test_ad_telegram_system_dir_exists() -> None:
