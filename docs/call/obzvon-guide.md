@@ -62,3 +62,4 @@ Open the list → press a number → the card opens → press 📞 → wait → 
 - `call-add-contact` — adding a woman by hand with the plus button.
 - `call-tabs` — switching tabs and the colour/lock rules.
 - `call-phones` — the phone block on the card.
+- `call-access` — why the bot tells her to use the buttons, when she may type, and what no-access looks like.

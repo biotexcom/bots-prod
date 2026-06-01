@@ -33,6 +33,10 @@ Technical twin of `docs/call/batch-list.md`. Source of truth: `call_bot/` code.
 
 `cmd_start` (`handlers/start.py`): drain legacy anchor → batch-delete tracked message ids in chunks of 100 (suppress `TelegramBadRequest`/`TelegramNotFound`; `TelegramForbiddenError` propagates) → `reconcile` (called contacts marked, the rest stay assigned) → `reset_keep_cursor` → load batch (`resume_batch` for returning, `calc_start_position` + `get_batch` for new) → install fresh anchor + main, save both ids in Redis and track for the next `/start`. Detail engine → `system/batch-distribution.md`.
 
+## Tapping a trashed contact
+
+A batch button whose contact was trashed stays in the Redis batch list until the next batch. Tapping it → `ContactCardTemplates.contact_not_found()` popup (`Контакт удалён или не найден` / `Kontakt o'chirilgan yoki topilmadi`); the card fetch finds nothing in `contacts`. See `system/access.md`.
+
 ## Cross-links
 
 - Colour/processed rules per result → `system/sip-cause-codes.md`.

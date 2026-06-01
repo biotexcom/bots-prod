@@ -37,11 +37,15 @@ Each numbered button is coloured by the woman's state:
 
 Which call result paints which colour is covered in `call-calling` and `call-disposition`.
 
-## 3. What "processed" means
+## 3. Tapping a contact that already left
+
+If she taps a numbered button for a woman who is no longer in the system (for example one she just sent to the trash, whose button still sits in the list until the next batch), the bot shows a popup `Контакт удалён или не найден` / `Kontakt o'chirilgan yoki topilmadi` and nothing opens. The woman is gone with the next `🔄 Новый список` (see `call-access`).
+
+## 4. What "processed" means
 
 A woman is counted as **processed** (and her button turns green or red) when there is a call result — except a "no money" or "all lines busy" error, which leave her blue — OR when the number turned out to be bad. The header count `3/10` counts the processed ones.
 
-## 4. New list and the empty base
+## 5. New list and the empty base
 
 ```
 📋 Контакты для обзвона (10/10 обработано):
@@ -56,7 +60,7 @@ A woman is counted as **processed** (and her button turns green or red) when the
 - When the base is exhausted, pressing it shows the toast `✅ Нет контактов для обзвона. Все контакты обработаны!` / `✅ Qo'ng'iroq uchun kontaktlar yo'q. Barcha kontaktlar qayta ishlangan!`.
 - `➕ Добавить анкету` / `➕ Anketa qo'shish` is blue and shown whenever adding is switched on (see `call-add-contact`).
 
-## 5. Empty list
+## 6. Empty list
 
 When there are no free women to call (the base is empty or all are assigned to others):
 
@@ -70,6 +74,6 @@ When there are no free women to call (the base is empty or all are assigned to o
 
 In Uzbek: `📋 Qo'ng'iroq uchun kontaktlar` / `Bo'sh kontaktlar yo'q` with `[🔄 Yangilash]`. Pressing `🔄 Обновить` tries to load again — if women appeared, the list redraws with buttons; if still none, the same empty screen returns.
 
-## 6. What `/start` does
+## 7. What `/start` does
 
 `/start` deletes the old messages, settles the women already called (they keep their result), keeps the rest still assigned to her, and drops a fresh anchor plus a fresh list at the bottom of the chat. The path is the same for a new and a returning trainee. Both `/start` and `🔄 Обновить` always reset to a clean view.
