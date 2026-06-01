@@ -38,20 +38,26 @@ While the bot is working, an animated status appears: rotating phrases with dots
 
 ### 2.3. Bot shows normalized result
 
-The bot sends a clean version of what the manager wrote:
+The bot sends a clean version of what the manager wrote, followed by a short question on its own line:
 
 ```
 В анализах выявлен хламидиоз. Назначен доксициклин 100 мг 2 раза в день, курс 14 дней.
 
+Подтверждаешь?
+
 [✅ Подтверждаю] [✏️ Исправить]
 [◀ Отмена]
 ```
+
+В узбекской версии вопрос — `Tasdiqlaysizmi?`.
 
 Rules:
 - Every medical detail from the input is preserved — drug names, dosages, frequencies, durations, test names
 - Grammar and spelling are corrected
 - Format: numbered list for 3+ items, prose for 1-2 items
 - Language: matches the manager's input language
+- The question `Подтверждаешь?` / `Tasdiqlaysizmi?` is only a prompt on screen. It is NOT part of the saved text and never appears in the card history or in the Uzbek copy — only the clean note is stored.
+- The answer is always shown, even when the note contains special characters such as `<`, `>`, `&` — the manager never sees an empty screen.
 
 ### 2.4. Manager confirms, corrects, or cancels
 
@@ -96,7 +102,7 @@ While the bot is processing (streaming or translating), any text messages from t
 ### 2.8. After confirmation
 
 The text is automatically translated and saved. Depending on the action:
-- **Calendar actions (18):** a date picker appears as a new message below. The manager's text and Claude's response stay visible above. Everything is cleaned up after the manager picks a date.
+- **Calendar actions (18):** a date picker appears as a new message below. The manager's text and Claude's response stay visible above the picker until a date is chosen. This includes «🔖 Другое» (where the reason is a brand-new entry) and the flight reschedule — there too the entered/normalized reason stays on screen above the calendar. Everything is cleaned up after the manager picks a date.
 - **Archive / Return (2):** a confirmation message appears below:
   ```
   👩 Гулнора Старше-31

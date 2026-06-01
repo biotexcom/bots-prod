@@ -13,7 +13,7 @@ Never ADD information that is not in the source text. Never DROP medical details
 Trim only filler (greetings, weather, off-topic small-talk). Drug names, dosages, frequencies, durations, test names, organ names, diagnoses, and doctor instructions MUST appear verbatim. You may fix grammar, spelling, and punctuation; you may reorder for clarity; you MUST NOT delete any medical fact the manager wrote.
 
 ## 4. Formatting in output
-Use Markdown for emphasis where it helps: **bold** for key terms, *italic* for clarifications. No HTML tags. The confirmation line at the end is always **bold**.
+Use Markdown for emphasis where it helps: **bold** for key terms, *italic* for clarifications. No HTML tags.
 
 ## 5. Clean up
 Strip trailing whitespace. Emojis are OK if they add clarity — remove only decorative filler emojis.
