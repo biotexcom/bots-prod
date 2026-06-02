@@ -100,6 +100,65 @@ script. (`setup_potential_normalizer.sh` is a different build — see Out of sco
   "rules (already loaded)" to "open the matching skill" (same instruction as
   обзвон), and update the index wording.
 
+## Authoring the `system/` specs — accuracy method (read this first)
+
+The goal is a `system/` twin that matches the **current, live** code 100% — never
+old, intended-but-broken, or dead code. Method for the fresh session:
+
+1. **Code is the source of truth, not the old docs.** The existing manager prose
+   is a hint only. Where prose and code disagree, the **code wins** — document
+   what the code does and note the correction. Do NOT copy old prose into a
+   system spec.
+2. **Trace from the live entry point.** Start at `auto_discover` → the registered
+   router → registered callbacks/FSM states → services → repositories →
+   renderers. Document ONLY what is reachable from a registered handler, webhook,
+   or startup hook. Unreachable code is not behaviour.
+3. **"Used" = referenced outside its own definition and outside tests.** Before
+   documenting any function/branch/field, grep its usages. If it is only defined
+   (or only hit by tests), it is **dead** — do NOT describe it as behaviour;
+   instead list it under a "dead code found" note for a later cleanup. (Reality
+   check: the call pass found `status_icon`, `sheets_created`, `no_email_alert`
+   defined-but-unused.)
+4. **Every claim is checkable.** Each system twin opens with a screen ↔ file ↔
+   function map citing real paths. Each documented `candidate_events` type,
+   payload key, and DB column must be both defined AND written/read on a live
+   path — cross-check against `system/db-schema.md` and `system/logging-events.md`.
+5. **Prefer tests as ground truth** where they exist — a passing test shows the
+   real wired behaviour.
+
+## Manager skill quality bar (better than today)
+
+Each manager skill must let a non-technical manager understand 100% of HOW and
+WHY, and let the QA assistant answer any "что / почему / зачем" without guessing:
+
+- **100% coverage** — every screen, every button, every popup, every outcome and
+  branch, plus empty states and error states. Nothing implied or omitted.
+- **Plain manager language** — no code/file/DB terms. All real Telegram strings
+  as `RU` / `UZ` pairs; card mock-ups RU-only + a `RU/UZ` label table (like call).
+- **Rich rationale on every non-trivial rule** — first WHAT happens, then WHY it
+  is needed and WHY this way and not otherwise. Go deeper than the call pass:
+  small details, edge reasons, consequences. A manager should never be left
+  asking "but why".
+- **Screen mock-ups** in fences for each screen; **cross-links** between skills.
+- **Acceptance:** read end-to-end, a manager could operate the feature blind; the
+  assistant could answer follow-up "почему" questions from the text alone.
+
+## Known drift to verify against code (do NOT document old/fictional behaviour)
+
+Memory flagged these in potential — the fresh session MUST confirm each against
+the live code and document the REAL behaviour, not the legacy/intended one:
+
+- Archive reason `doctor_reject_reused` was **fictional**; the real archive
+  reason is the `negative_event` free text. Verify; do not document a code path
+  that isn't there.
+- "5 misses → archived 2 months" is a **no-op** in code (the recall predicate has
+  no such status check). Document the ACTUAL recall behaviour, not the broken
+  intent.
+- The `reason_code` label map is a near-dead fallback — describe it accurately as
+  rarely reached, not as the main path.
+- Pipeline entry points (the atomic entries that move a contact into Потенциальные)
+  — confirm the current wired set.
+
 ## Out of scope
 
 - Any production code change (this is docs + script only).
@@ -122,6 +181,18 @@ script. (`setup_potential_normalizer.sh` is a different build — see Out of sco
 Both specs of every touched feature are FINALISED as the last task of Execute so
 they match shipped behaviour 100%: the flat manager spec (clean, English,
 RU/UZ UI strings) AND its `system/` twin (English technical reference).
+
+## For the fresh session — how to handle unknowns (do not re-ask settled things)
+
+- All decisions in this doc are **final**. Do not reopen D1–D5, the bilingual
+  policy, English-everywhere, the rich-`system/` direction, the script changes,
+  or the guardrails.
+- The two "Left for Plan" items (exact split of `list`/`main-card`, final
+  `system/` file list) are resolved by **reading the code**, NOT by asking the
+  user. Decide them yourself from what the code shows.
+- Only pause to ask the user if the code reveals a genuine **product** decision
+  that is in neither the code nor any spec (a behaviour gap needing a human
+  choice). Everything else: derive it from the code and this design.
 
 ## Next step
 
