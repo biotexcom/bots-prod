@@ -101,3 +101,38 @@ def test_potential_cross_cutting_system_files_exist() -> None:
     sys = _DOCS / "potential" / "system"
     for stem in ("redis-keys", "card-modes", "events-catalog"):
         assert (sys / f"{stem}.md").is_file(), f"missing system/{stem}.md"
+
+
+# Every potential system twin authored/refreshed in the potential-skills phase.
+# The phase's premise is "all technical detail lives in system/ ONLY", so an empty
+# or truncated twin is silent data loss that the is_file() locks above cannot see.
+# Hold a content floor: a real twin has an H1 and a substantive body.
+_POTENTIAL_SYSTEM_TWINS = (
+    "list",
+    "main-card",
+    "track-a",
+    "track-b",
+    "track-c",
+    "track-d",
+    "terminal",
+    "llm-normalization",
+    "pipeline-overview",
+    "transfer",
+    "redis-keys",
+    "card-modes",
+    "events-catalog",
+    "db-schema",
+    "logging-events",
+)
+
+
+def test_potential_system_twins_are_non_empty() -> None:
+    sys = _DOCS / "potential" / "system"
+    for stem in _POTENTIAL_SYSTEM_TWINS:
+        f = sys / f"{stem}.md"
+        assert f.is_file(), f"missing system/{stem}.md"
+        lines = [ln for ln in f.read_text(encoding="utf-8").splitlines() if ln.strip()]
+        assert len(lines) >= 10, (
+            f"system/{stem}.md is a stub ({len(lines)} non-blank lines) — twin lost"
+        )
+        assert any(ln.startswith("# ") for ln in lines), f"system/{stem}.md has no H1"

@@ -14,11 +14,11 @@ tokens WITH an underscore (SCREAMING_SNAKE) are treated as code constants —
 single-word capitals stay allowed so RU/UZ table headers never false-positive.
 
 Files are auto-discovered (glob) — new flat files are covered automatically.
-system/ is excluded by the non-recursive glob. `_KNOWN_DIRTY` is a SHRINKING
-baseline of files still awaiting a manager/system split (content phase); the
-ratchet test forces each entry out the moment that file becomes clean. Entries
-are keyed by PROJECT-RELATIVE path (`potential/main-card.md`), not bare
-basename, so a same-named flat file in another project is never co-exempted.
+system/ is excluded by the non-recursive glob. There is NO exemption set: a
+SHRINKING `_KNOWN_DIRTY` baseline + ratchet existed only while the manager/system
+split was in progress, and was removed once every flat spec became clean (the
+potential-skills phase). Every flat spec is now held clean unconditionally; the
+per-clause probes below are the positive lock that no `_FORBIDDEN` clause was lost.
 """
 
 import re
@@ -66,6 +66,16 @@ def _hits(path: Path) -> list[str]:
     return _FORBIDDEN.findall(text)
 
 
+def test_skill_projects_ship_flat_specs() -> None:
+    # Drift-lock floor: every glob-driven test here iterates files, so an emptied
+    # or renamed docs/<proj>/ would silently iterate ZERO files and pass green.
+    # Assert each skill project actually ships flat specs so emptiness fails loud.
+    for proj in _SKILL_PROJECTS:
+        d = _DOCS / proj
+        assert d.is_dir(), f"docs/{proj}/ is missing"
+        assert list(d.glob("*.md")), f"docs/{proj}/ ships no flat specs"
+
+
 def test_flat_manager_specs_have_no_technical_content() -> None:
     # Every flat manager spec is now clean (the migration ratchet emptied out in
     # the potential-skills phase); there is no exemption set any more.
@@ -87,14 +97,17 @@ def test_skill_specs_under_500_lines() -> None:
             continue
         for f in sorted(d.glob("*.md")):
             n = len(f.read_text(encoding="utf-8").splitlines())
-            assert n <= 500, f"{proj}/{f.name}: {n} lines > 500 (skill limit) — split it"
+            assert n <= 500, (
+                f"{proj}/{f.name}: {n} lines > 500 (skill limit) — split it"
+            )
 
 
 # One probe per _FORBIDDEN clause, each crafted to hit ONLY its own clause
 # (verified isolated). The real specs are clean, so the no-technical-content test
-# never exercises a single clause; the _KNOWN_DIRTY anchor only proves SOME clause
-# still fires. These probes are the per-clause positive lock: silently dropping
-# any one clause from _FORBIDDEN turns this test RED.
+# never exercises a single clause. These probes are the per-clause positive lock:
+# silently dropping any one clause from _FORBIDDEN turns this test RED. The four
+# tech-keyword literals get one probe each so losing any single literal (not just
+# the whole clause) is also caught.
 _CLAUSE_PROBES = {
     "fenced code block": "```python\n",
     "snake_case": "foo_bar",
@@ -103,7 +116,10 @@ _CLAUSE_PROBES = {
     "dotted ident": "obj.attr",
     "file path": "x/Y.Z",
     "SCREAMING_SNAKE": "WAITING_COKE",
-    "tech keyword": "Redis",
+    "tech keyword Redis": "Redis",
+    "tech keyword Dishka": "Dishka",
+    "tech keyword jsonb": "jsonb",
+    "tech keyword RPC": "RPC",
     "Файлы heading": "## Файлы",
 }
 
@@ -147,10 +163,15 @@ def test_flat_specs_have_skill_frontmatter() -> None:
             name = re.search(r"^name:\s*(\S+)\s*$", fm, re.MULTILINE)
             assert name, f"{proj}/{f.name}: frontmatter missing 'name'"
             assert name.group(1) == f"{proj}-{f.stem}", (
-                f"{proj}/{f.name}: name must be '{proj}-{f.stem}', got '{name.group(1)}'"
+                f"{proj}/{f.name}: name must be '{proj}-{f.stem}', "
+                f"got '{name.group(1)}'"
             )
             desc = re.search(r"^description:\s*(.+\S)\s*$", fm, re.MULTILINE)
-            assert desc, f"{proj}/{f.name}: frontmatter missing a non-empty 'description'"
+            assert desc, (
+                f"{proj}/{f.name}: frontmatter missing a non-empty 'description'"
+            )
             # setup_qa_assistant.sh builds the specs-index title from the first
             # '# ' heading under `set -euo pipefail`; no H1 aborts the deploy build.
-            assert re.search(r"(?m)^# \S", text), f"{proj}/{f.name}: missing a '# ' H1 heading"
+            assert re.search(r"(?m)^# \S", text), (
+                f"{proj}/{f.name}: missing a '# ' H1 heading"
+            )

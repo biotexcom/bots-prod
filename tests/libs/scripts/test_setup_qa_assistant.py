@@ -90,13 +90,21 @@ def test_skill_dirs_are_exactly_specs_plus_index(tmp_path: Path) -> None:
     # non-spec skill.
     qa = _run_in_sandbox(tmp_path)
     expected = _all_skill_stems(tmp_path) | {"specs-index"}
-    assert _skill_dirs(qa) == expected, f"skill dirs drifted: {_skill_dirs(qa) ^ expected}"
+    assert _skill_dirs(qa) == expected, (
+        f"skill dirs drifted: {_skill_dirs(qa) ^ expected}"
+    )
 
 
 def test_no_system_file_leaks_into_skills(tmp_path: Path) -> None:
+    # Catches system/-ONLY stems shipped as skills. A system file SHARING a stem
+    # with a flat spec (list, track-b, …) is excluded from `system_only`, so a
+    # wrong-source copy of THOSE is caught instead by the byte-equality check in
+    # test_flat_specs_become_skills_verbatim, not here.
     qa = _run_in_sandbox(tmp_path)
     skills = _skill_dirs(qa)
-    flat_stems = {stem for proj in _SKILL_PROJECTS for stem in _flat_specs(tmp_path, proj)}
+    flat_stems = {
+        stem for proj in _SKILL_PROJECTS for stem in _flat_specs(tmp_path, proj)
+    }
     system_only = {
         p.stem
         for p in (tmp_path / "docs").glob("**/system/**/*.md")

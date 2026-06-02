@@ -85,8 +85,9 @@ if [ "$skill_count" -eq 0 ]; then
 fi
 
 # CLAUDE.md is the assistant's system prompt — the qa feature's brain, not a
-# manager spec. It lives under docs/qa/system/, which the NON-RECURSIVE rules
-# glob never reaches, so it is never copied as a rule.
+# manager spec. It lives under docs/qa/system/, and `qa` is not in SKILL_PROJECTS,
+# so the skills glob never scans it; it is auto-shipped as no skill. It is copied
+# explicitly here, once, as the assistant's CLAUDE.md.
 cp "$PROJECT_ROOT/docs/qa/system/assistant-claude.md" "$QA_DIR/CLAUDE.md"
 
 # Read-only Q&A sandbox: deny everything that reads or mutates the filesystem,
