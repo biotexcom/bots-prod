@@ -162,6 +162,10 @@ If a candidate flew (🟢), then was returned to queue, then re-entered pipeline
 - Both can be active simultaneously — both lines visible on card
 - DIF does NOT auto-schedule flight — everything is manual
 
+**Why DIF and flight are separate manual steps:** the injection and the flight happen at different times and can each succeed, slip, or fail on their own — a flight may be booked before the injection is done, or the injection done while the flight is still being arranged. Keeping them independent (and never auto-chaining one into the other) lets the trainee record exactly what is true for each, instead of the bot assuming the flight follows the injection.
+
+**Why the flight is the finale:** flying out is the last step before she is enrolled, so `🟢 Улетела` is what removes her from the list into the program — there is no separate "финал" screen. `❌ Не улетела` is NOT terminal: the attempt failed, the card stays active, and a new flight can be scheduled (see potential-terminal).
+
 ---
 
 ## 4. Text input errors

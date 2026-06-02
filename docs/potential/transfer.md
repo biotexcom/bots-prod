@@ -52,6 +52,10 @@ Pressing a manager name:
 
 No confirmation step. One tap = transfer complete.
 
+**Why no confirmation step:** transferring is low-risk and fully reversible — the receiving manager can hand her back the same way, and nothing about the candidate's data or history changes. Adding a "are you sure?" would slow down a routine hand-off; the instant toast already confirms who received her.
+
+**Why a candidate can be transferred at all:** sometimes a girl simply works better with a different manager — it is a normal hand-off, not a failure (see potential-pipeline-guide). Transfer lets the manager move her instead of holding a candidate she cannot progress.
+
 ## 4. Back
 
 `[◀ Назад]` / `[◀ Orqaga]` → edit → main card (all track buttons). No data changes.

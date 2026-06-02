@@ -1,0 +1,45 @@
+# System — text normalization (reason notes)
+
+Technical twin of `potential-llm-normalization`. Source of truth: `potential/` +
+`libs/` code. The actual normalizer prompts/glossary live under
+`docs/potential/system/normalizer/**` — **OUT OF SCOPE** for this phase, fed to a
+SEPARATE build (`scripts/setup_potential_normalizer.sh` → `potential-normalizer/`).
+Cross-link only; never edit them here.
+
+## Screens ↔ files
+
+| Surface | File · symbol |
+|---|---|
+| Text-input CLI flow | `libs/flows/text_input_cli.py` (`start_cli_normalization`, `handle_confirm_callback`, `delete_cli_messages`) |
+| Library text-input LLM router | `libs/flows/text_input_llm.py` (`create_text_input_llm_router`, `TextInputLLMConfig`, `FlowStepCb`/`FlowStepAction`) |
+| CLI process manager | `libs/services/claude_process_manager.py::ClaudeProcessManager` (`MODEL_OPUS`) |
+| Normalizer providers | `potential/providers/normalizer.py` (`NormalizerProcessManager` Sonnet, `TreatmentNormalizerProcessManager` Opus) |
+| Error banner | `render/llm_error_banner.py::format_llm_error_banner`, `templates/llm_error_banner.py::LLMErrorBannerTemplates` |
+| Flow screen | `render/flow_screen.py::build_flow_screen_text` |
+| Spam guard during processing | `libs/middleware/dialog/normalizer_kill.py` (+ content-filter) |
+| Unified prompt | `libs/templates/flows.py::flow_prompt_text_input` / `FlowPrompts` |
+
+## Two normalizers (model split)
+
+Both run the same CLI, cwd = `settings.potential_normalizer_project_path`, same rules/prompt; only the model differs:
+- `NormalizerProcessManager` — **Sonnet**, every flow except the two treatment flows.
+- `TreatmentNormalizerProcessManager` — **Opus** (`MODEL_OPUS`), ONLY `verdict_treatment` + `treatment_prolong` (Opus abstains-when-uncertain → safer for a doctor's treatment text). Both APP-scope, `stop_all()` on shutdown.
+
+## Flow (confirm-before-save)
+
+1. Action button → `waiting_input` (the flow screen shows the slim header + the unified `flow_prompt_text_input`).
+2. Trainee text → `start_cli_normalization` streams the CLI result → `waiting_llm_review` with `[✅ Подтверждаю] [✏️ Исправить] [◀ Отмена]`.
+3. `[✏️ Исправить]` → re-prompt, re-normalize (loop). `[◀ Отмена]` → source surface, nothing written. `[✅ Подтверждаю]` (`handle_confirm_callback`) → the consumer's SAVE path (date picker for the 18 calendar flows, confirmation card for archive/return, direct save for coke-extend).
+4. Clarification (`❓`) → only `[◀ Отмена]` shown; the answer re-enters normalization.
+
+Nothing is written to `candidate_events` until the consumer's SAVE — the normalizer only produces `full_ru/full_uz` text. See each track twin for which event the SAVE writes.
+
+## Error categories
+
+`format_llm_error_banner(category)` → `\n\n{banner}` appended to the SOURCE surface (sub-card or main card), three categories (`Literal["transient","system","content"]`): 🔴 transient (retry in a minute), 🚫 system (try later), ⚠️ content (rephrase). No event written; the trainee re-enters via the same button. The banner strings are static (no HTML-escape needed).
+
+## Notes
+
+- Treatment merge: when a treatment is already active and the trainee adds text from the doctor verdict, the CLI is asked to MERGE existing + new into one description (see `system/track-b.md`).
+- Spam during processing: incoming text while the model streams is blocked instantly with `❗Дождитесь ответа модели` / `❗Model javobini kuting` (bilingual via `_lang_var`).
+- The `event_context` string passed to `start_cli_normalization` (e.g. `"причина архивации"`) only tags the flow for the CLI; it is not stored.

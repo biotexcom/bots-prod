@@ -203,6 +203,8 @@ Pick end date → main card.
 LLM text (reason) → main card. Counter denominator increases: 21 → 42 → 63.
 Max 1 extension. After 1 extension, button `[📅 Продлить]` is styled `danger` (red) → popup: `⚠️ Продлить можно только 1 раз` / `⚠️ Faqat 1 marta uzaytirish mumkin`.
 
+**Why coke can be extended only once:** the course is normally 21 days; a doctor may add one more pack (42 days) for a medical reason, but a third pack is not a normal case. Capping at one extension keeps the counter meaningful and signals that anything longer should be a doctor decision, not a routine reschedule.
+
 **`[❌ Перестала]` / `[❌ To'xtatdi]`** — compound 2-stage flow.
 LLM text (reason) → calendar (stop date) → main card.
 Cancel → back to coke sub-card.

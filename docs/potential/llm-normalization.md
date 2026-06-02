@@ -78,6 +78,8 @@ Rules:
 
 **`[◀ Отмена]`** — cancel the entire flow and return to the card. Nothing is saved.
 
+**Why the manager confirms before anything is saved:** the bot rewrites the manager's wording (fixes grammar, expands a shorthand, translates), and a rewrite can occasionally change meaning. Showing the clean version with `[✅ Подтверждаю]` / `[✏️ Исправить]` first lets the manager catch that before it lands on the card — so the saved note is always one she approved, not a guess.
+
 ### 2.5. Clarification
 
 Sometimes the bot doesn't understand the input and asks a clarifying question (starts with ❓):

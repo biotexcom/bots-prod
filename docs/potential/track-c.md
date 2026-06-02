@@ -22,6 +22,8 @@ Track C is a free-form waiting reason: credit, breastfeeding, husband opposition
 
 **Reverse exclusivity:** when Другое active, all other track buttons (`[🌙💊]`, `[🧪🥼🤒]`, `[💉 ДИФ]`, `[✈️ Вылет]`) turn 🔴 red → popup: `⚠️ Сначала закрой «Другое»` / `⚠️ Avval «Boshqa» ni yoping`.
 
+**Why Другое is exclusive:** «Другое» means the girl is on hold for an outside reason — a loan to settle, breastfeeding, a husband's objection, a move. While that is true there is nothing medical to progress, so starting analyses or a flight would be meaningless. Making it block everything (and be blocked by everything) keeps "she is paused" and "she is progressing" from being true at the same time. The one exception is an already-awaited coke course, which may keep running underneath.
+
 ---
 
 ## 2. Entry flow (compound: LLM text + calendar)

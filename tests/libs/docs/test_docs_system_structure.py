@@ -82,3 +82,16 @@ def test_potential_main_card_split_files_exist() -> None:
 
 def test_potential_system_main_card_exists() -> None:
     assert (_DOCS / "potential" / "system" / "main-card.md").is_file()
+
+
+def test_potential_per_feature_system_twins_exist() -> None:
+    sys = _DOCS / "potential" / "system"
+    for stem in (
+        "track-a",
+        "track-c",
+        "track-d",
+        "llm-normalization",
+        "pipeline-overview",
+        "transfer",
+    ):
+        assert (sys / f"{stem}.md").is_file(), f"missing system/{stem}.md"
