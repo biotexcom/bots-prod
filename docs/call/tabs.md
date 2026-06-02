@@ -43,4 +43,4 @@ The colour is restored on every redraw, so the tabs always show the true state. 
 
 ## A note on the helper tab
 
-When the helper is temporarily unavailable, the popup currently shows only in Russian: `⚠️ Q&A недоступен`.
+When the helper is temporarily unavailable, tapping `❓` shows the popup `⚠️ Q&A недоступен` / `⚠️ Q&A mavjud emas`.

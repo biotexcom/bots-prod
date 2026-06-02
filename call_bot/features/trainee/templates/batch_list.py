@@ -30,20 +30,6 @@ class BatchListTemplates:
         )
 
     @staticmethod
-    def status_icon(unitalk_state: str | None) -> str:
-        """Map unitalk_state to status emoji.
-
-        ⬜ — not called yet (unitalk_state is None)
-        ✅ — reached (ANSWER)
-        📵 — not reached (NOANSWER/BUSY/FAIL/WRONG_PHONE/unknown)
-        """
-        if unitalk_state is None:
-            return "\u2b1c"
-        if unitalk_state == "ANSWER":
-            return "\u2705"
-        return "\U0001f4f5"
-
-    @staticmethod
     def batch_no_free_contacts() -> str:
         return _t(
             ru="📋 Контакты для обзвона\n\nСвободных контактов нет",

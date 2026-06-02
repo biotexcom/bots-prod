@@ -15,7 +15,7 @@ Technical twin of `docs/call/tabs.md`. Source of truth: `call_bot/` code.
 
 - already-active: `tab_already_active_popup()` = `Эта вкладка уже активна` / `Bu tab allaqachon faol`.
 - blocked: `Сначала вернитесь на список` / `Avval ro'yxatga qayting`.
-- helper unavailable: `tab_render_coordinator.py` (lines ~161, ~168) → `popup_text="⚠️ Q&A недоступен"` — **RU-only, a known i18n bug**. The string is hardcoded Russian with no Uzbek branch. Fix it in a later phase; do NOT fix here (this phase is docs-only).
+- helper unavailable: `qa_unavailable_popup()` = `⚠️ Q&A недоступен` / `⚠️ Q&A mavjud emas`. Used in `tab_render_coordinator.py` for both branches (`self._qa` falsy and `enter()` raising `FileNotFoundError`).
 
 ## Double guard
 
@@ -24,4 +24,4 @@ Technical twin of `docs/call/tabs.md`. Source of truth: `call_bot/` code.
 
 ## Files
 
-`libs/templates/main_keyboard.py` (`build_tab_row`, `TabSwitch`, `LOCKED_TABS`, `tab_already_active_popup`, `styled_button`), `call_bot/services/tab_render_coordinator.py` (`switch_tab`, the RU-only popup), `call_bot/services/main_message_service.py` (the red-block predicate), the tab-switch handler in `features/trainee/handlers/`.
+`libs/templates/main_keyboard.py` (`build_tab_row`, `TabSwitch`, `LOCKED_TABS`, `tab_already_active_popup`, `qa_unavailable_popup`, `styled_button`), `call_bot/services/tab_render_coordinator.py` (`switch_tab`, the helper-unavailable popup), `call_bot/services/main_message_service.py` (the red-block predicate), the tab-switch handler in `features/trainee/handlers/`.

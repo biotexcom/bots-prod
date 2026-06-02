@@ -39,6 +39,7 @@ from libs.config import Settings
 from libs.i18n import _lang_var
 from libs.templates.main_keyboard import (
     ActiveTab,
+    qa_unavailable_popup,
     tab_already_active_popup,
     tab_blocked_from_card_popup,
 )
@@ -158,14 +159,14 @@ class TabRenderCoordinator:
             if not self._qa:
                 return SwitchResult(
                     already_active=False,
-                    popup_text="⚠️ Q&A недоступен",
+                    popup_text=qa_unavailable_popup(),
                 )
             try:
                 qa_text = await self._qa.enter(telegram_id)
             except FileNotFoundError:
                 return SwitchResult(
                     already_active=False,
-                    popup_text="⚠️ Q&A недоступен",
+                    popup_text=qa_unavailable_popup(),
                 )
             await self._main_msg.render_main(
                 telegram_id,

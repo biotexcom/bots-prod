@@ -97,3 +97,7 @@ def tab_already_active_popup() -> str:
 
 def tab_blocked_from_card_popup() -> str:
     return _t(ru="Сначала вернитесь на список", uz="Avval ro'yxatga qayting")
+
+
+def qa_unavailable_popup() -> str:
+    return _t(ru="⚠️ Q&A недоступен", uz="⚠️ Q&A mavjud emas")

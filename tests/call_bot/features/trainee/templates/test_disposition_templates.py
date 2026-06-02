@@ -40,18 +40,6 @@ class TestDispositionTemplates:
     def test_selected_text_unknown_returns_value(self) -> None:
         assert DispositionTemplates.selected_text("unknown_value") == "unknown_value"
 
-    def test_sheets_potential_icon_wants_program(self) -> None:
-        assert DispositionTemplates.sheets_potential_icon("wants_program") == "🟢"
-
-    def test_sheets_potential_icon_thinking(self) -> None:
-        assert DispositionTemplates.sheets_potential_icon("thinking") == "💬"
-
-    def test_sheets_potential_icon_unknown_returns_fallback(self) -> None:
-        assert DispositionTemplates.sheets_potential_icon("rejected") == "❓"
-
-    def test_sheets_potential_icon_manually_added(self) -> None:
-        assert DispositionTemplates.sheets_potential_icon("manually_added") == "➕"
-
     def test_pipeline_error_ru(self) -> None:
         token = _lang_var.set("ru")
         try:

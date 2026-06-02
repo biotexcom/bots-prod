@@ -69,17 +69,6 @@ class DispositionTemplates:
     # --- Alerts ---
 
     @staticmethod
-    def no_email_alert() -> str:
-        return _t(
-            ru="Нет email, обратитесь к менеджеру",
-            uz="Email yo'q, menejerga murojaat qiling",
-        )
-
-    @staticmethod
-    def sheets_created() -> str:
-        return _t(ru="📊 Таблица создана", uz="📊 Jadval yaratildi")
-
-    @staticmethod
     def pipeline_error() -> str:
         """Shown when the atomic pipeline-entry transaction fails."""
         return _t(
@@ -95,17 +84,6 @@ class DispositionTemplates:
         fn = _SELECTED_TEXT.get(disposition)
         return fn() if fn else disposition
 
-    @staticmethod
-    def sheets_potential_icon(disposition: str) -> str:
-        """Emoji-only for Google Sheets 'Потенциальные' Qaror column."""
-        return _SHEETS_POTENTIAL_ICON.get(disposition, "❓")
-
-
-_SHEETS_POTENTIAL_ICON: dict[str, str] = {
-    "wants_program": "🟢",
-    "thinking": "💬",
-    "manually_added": "➕",
-}
 
 _SELECTED_TEXT: dict[str, Callable[[], str]] = {
     "wants_program": DispositionTemplates.btn_wants_program,

@@ -15,6 +15,7 @@ from libs.templates.main_keyboard import (
     QA_LABELS,
     TabSwitch,
     build_tab_row,
+    qa_unavailable_popup,
     tab_already_active_popup,
 )
 
@@ -140,6 +141,18 @@ def test_tab_already_active_popup_ru_default() -> None:
 def test_tab_already_active_popup_uz() -> None:
     _lang_var.set("uz")
     assert tab_already_active_popup() == "Bu tab allaqachon faol"
+
+
+# ---------- qa_unavailable_popup ----------
+
+
+def test_qa_unavailable_popup_ru_default() -> None:
+    assert qa_unavailable_popup() == "⚠️ Q&A недоступен"
+
+
+def test_qa_unavailable_popup_uz() -> None:
+    _lang_var.set("uz")
+    assert qa_unavailable_popup() == "⚠️ Q&A mavjud emas"
 
 
 # ---------- label-set invariants (preserved from S5b) ----------

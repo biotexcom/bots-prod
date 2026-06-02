@@ -139,23 +139,6 @@ class TestContactCardTemplates:
         )
 
 
-class TestStatusIcon:
-    def test_none_returns_white_square(self) -> None:
-        assert BatchListTemplates.status_icon(None) == "\u2b1c"
-
-    def test_answer_returns_check(self) -> None:
-        assert BatchListTemplates.status_icon("ANSWER") == "\u2705"
-
-    def test_busy_returns_phone_off(self) -> None:
-        assert BatchListTemplates.status_icon("BUSY") == "\U0001f4f5"
-
-    def test_noanswer_returns_phone_off(self) -> None:
-        assert BatchListTemplates.status_icon("NOANSWER") == "\U0001f4f5"
-
-    def test_unknown_returns_phone_off(self) -> None:
-        assert BatchListTemplates.status_icon("something_else") == "\U0001f4f5"
-
-
 class TestCallResultTemplates:
     def test_call_result_reached_with_seconds(self) -> None:
         text = ContactCardTemplates.call_result_reached(seconds_talk=9)
