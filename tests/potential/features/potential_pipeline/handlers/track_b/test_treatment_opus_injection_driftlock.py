@@ -1,0 +1,38 @@
+"""Drift-lock: Opus is injected ONLY in the two treatment flows; all other
+flows keep NormalizerProcessManager. Source-grep, not DI introspection."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+_FLOWS_DIR = Path("potential/features/potential_pipeline/handlers")
+_OPUS_TYPE = "TreatmentNormalizerProcessManager"
+_TREATMENT_FILES = {
+    "track_b/verdict_treatment_flow.py",
+    "track_b/treatment_prolong_flow.py",
+}
+
+
+def test_only_treatment_flows_inject_opus_manager() -> None:
+    offenders: list[str] = []
+    for path in _FLOWS_DIR.rglob("*.py"):
+        rel = path.relative_to(_FLOWS_DIR).as_posix()
+        if _OPUS_TYPE in path.read_text() and rel not in _TREATMENT_FILES:
+            offenders.append(rel)
+    assert offenders == [], f"Opus manager leaked into non-treatment flows: {offenders}"
+
+
+def test_both_treatment_flows_inject_opus_manager() -> None:
+    for rel in _TREATMENT_FILES:
+        src = (_FLOWS_DIR / rel).read_text()
+        assert _OPUS_TYPE in src, f"{rel} must inject {_OPUS_TYPE}"
+        # The two CLI entry points both consume the manager.
+        assert src.count(f"FromDishka[{_OPUS_TYPE}]") == 2, (
+            f"{rel} must inject {_OPUS_TYPE} in both stage1_input and stage1_confirm"
+        )
+
+
+def test_treatment_flows_do_not_use_plain_normalizer() -> None:
+    for rel in _TREATMENT_FILES:
+        src = (_FLOWS_DIR / rel).read_text()
+        assert "FromDishka[NormalizerProcessManager]" not in src

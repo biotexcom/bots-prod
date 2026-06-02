@@ -49,7 +49,7 @@ from potential.features.potential_pipeline.templates.doctor_1st_templates import
     SubDoctor1stTemplates,
 )
 from potential.models.enums import TrackBStageKind
-from potential.providers.normalizer import NormalizerProcessManager
+from potential.providers.normalizer import TreatmentNormalizerProcessManager
 from potential.repositories.redis_potential_session import RedisPotentialSession
 from potential.services.protocols import (
     AnalysisVerdictRecorder,
@@ -111,7 +111,7 @@ def create_verdict_treatment_flow_router() -> Router:
     async def stage1_input(
         msg: Message,
         state: FSMContext,
-        process_manager: FromDishka[NormalizerProcessManager],
+        process_manager: FromDishka[TreatmentNormalizerProcessManager],
         card_fetcher: FromDishka[CardFetcher],
         bot: FromDishka[Bot],
     ) -> None:
@@ -150,7 +150,7 @@ def create_verdict_treatment_flow_router() -> Router:
     async def stage1_confirm(
         cb: CallbackQuery,
         state: FSMContext,
-        process_manager: FromDishka[NormalizerProcessManager],
+        process_manager: FromDishka[TreatmentNormalizerProcessManager],
         card_fetcher: FromDishka[CardFetcher],
         bot: FromDishka[Bot],
     ) -> None:

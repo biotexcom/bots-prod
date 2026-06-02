@@ -41,7 +41,7 @@ from potential.features.potential_pipeline.render.repost import (
 from potential.features.potential_pipeline.render.sub_treatment import (
     fire_and_forget_sub_treatment_render,
 )
-from potential.providers.normalizer import NormalizerProcessManager
+from potential.providers.normalizer import TreatmentNormalizerProcessManager
 from potential.repositories.redis_potential_session import RedisPotentialSession
 from potential.services.protocols import (
     CardFetcher,
@@ -82,7 +82,7 @@ def create_treatment_prolong_flow_router() -> Router:
     async def stage1_input(
         msg: Message,
         state: FSMContext,
-        process_manager: FromDishka[NormalizerProcessManager],
+        process_manager: FromDishka[TreatmentNormalizerProcessManager],
         card_fetcher: FromDishka[CardFetcher],
         bot: FromDishka[Bot],
     ) -> None:
@@ -102,7 +102,7 @@ def create_treatment_prolong_flow_router() -> Router:
     async def stage1_confirm(
         cb: CallbackQuery,
         state: FSMContext,
-        process_manager: FromDishka[NormalizerProcessManager],
+        process_manager: FromDishka[TreatmentNormalizerProcessManager],
         card_fetcher: FromDishka[CardFetcher],
         bot: FromDishka[Bot],
     ) -> None:
