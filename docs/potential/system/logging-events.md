@@ -14,9 +14,12 @@
 
 | Event | Level | Emitted by | Keys |
 |---|---|---|---|
+| `claude_process_started` | INFO | `libs.services.claude_process_manager` | `tid`, `pid`, `model` (`sonnet` \| `opus`) |
+| `normalizer_process_killed` | INFO | `libs.services.claude_process_manager` | `tid`, `model` (`sonnet` \| `opus`), `reason` (`fresh_start` \| `confirm` \| `cancel` \| `error`) |
+| `normalizer_cancel_kill` | INFO | `libs.middleware.dialog.normalizer_kill` | `tid` (a `fls:cancel` killed the warm process) |
 | `normalizer_claude_response` | INFO | `libs.flows.text_input_cli` | `tid`, `contact_id`, `response_text`, `is_clarification` |
-| `normalizer_claude_error` | ERROR | `libs.flows.text_input_cli` | `tid`, `error` (Claude failure / empty response — surfaces in the error topic) |
-| `normalizer_translation_error` | ERROR | `libs.flows.text_input_cli` | `tid`, `contact_id`, `error` (Uzbek-translation Claude failure — surfaces in the error topic) |
+| `normalizer_claude_error` | ERROR / WARNING | `libs.flows.text_input_cli` | `tid`, `error`, `category` (#1–#6), `severity` (`transient` \| `serious`) — severity-routed: serious → ERROR (→ topic), transient → WARNING (no topic) |
+| `normalizer_translation_error` | ERROR / WARNING | `libs.flows.text_input_cli` | `tid`, `contact_id`, `error`, `category` (#1–#6), `severity` (`transient` \| `serious`) — same severity routing |
 
 ## Помощник (❓ QA assistant)
 

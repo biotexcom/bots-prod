@@ -123,6 +123,8 @@ The text is automatically translated and saved. Depending on the action:
 
 When adding to an **existing treatment** (e.g. doctor prescribed another drug), the bot combines the new input with the existing treatment text into one coherent description. The same `[✅ Подтверждаю] [✏️ Исправить] [◀ Отмена]` buttons appear.
 
+> Записи о решениях врача по лечению обрабатываются усиленной моделью: выше точность, ответ может приходить чуть дольше. / Shifokorning davolash bo'yicha qarorlari kuchaytirilgan model bilan qayta ishlanadi: aniqligi yuqori, javob biroz uzoqroq kelishi mumkin.
+
 ## 4. Cancel
 
 `[◀ Отмена]` / `[◀ Bekor qilish]` at any point → returns to the card. Nothing is saved.
