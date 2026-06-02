@@ -102,6 +102,13 @@ async def stream_to_draft(
                 await asyncio.sleep(e.retry_after)
             last_draft_time = now
             last_draft_len = len(draft_text)
+    except OSError as e:
+        # Spawning the `claude` subprocess (or its stdio pipes) failed — missing
+        # binary, missing cwd, permissions, broken pipe. Surface it as an error
+        # so the caller renders the standard error banner instead of letting the
+        # task die silently (no-silent-failure rule). classify_error maps an
+        # unrecognised message to #6 unknown → serious → Telegram error topic.
+        error_text = f"process spawn/stream failed: {e}"
     finally:
         if not animation_stopped:
             waiting_task.cancel()

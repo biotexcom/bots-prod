@@ -15,6 +15,7 @@ from libs.flows.text_input_cli import (
     handle_edit_callback,
     start_cli_normalization,
 )
+from libs.flows.text_input_llm import FlowStepAction, FlowStepCb
 from libs.services.claude_process_manager import StreamEvent
 
 
@@ -466,6 +467,42 @@ class TestNormalizationErrorBranch:
         evts = [e for e in cap if e["event"] == "normalizer_claude_error"]
         assert evts[0]["log_level"] == "error"
         assert evts[0]["severity"] == "serious"
+
+    async def test_subprocess_spawn_failure_shows_banner_with_cancel(self) -> None:
+        # Prod incident 2026-06-02: the `claude` cwd was missing → FileNotFoundError
+        # from create_subprocess_exec propagated and the manager saw SILENCE (no
+        # banner). Now the real stream_to_draft catches the OSError → the standard
+        # error banner WITH a Cancel button is shown (serious → topic), and the
+        # process kill fires. Cancel then behaves like every other flow's cancel.
+        import libs.flows.text_input_cli as mod
+
+        async def _spawn_fails(*_a: object, **_k: object) -> AsyncIterator[StreamEvent]:
+            raise FileNotFoundError(2, "No such file or directory")
+            yield  # pragma: no cover — async-generator marker
+
+        state = AsyncMock()
+        state.get_state.return_value = "VerdictTreatmentSG:waiting_llm_review"
+        bot = AsyncMock()
+        bot.send_message.return_value = MagicMock(message_id=999)
+        pm = MagicMock()
+        pm.send = _spawn_fails
+        pm.stop_background = MagicMock()
+
+        with capture_logs() as cap:
+            await mod._normalization_task(
+                42, bot, pm, state, prompt="p", entity_id=100, cli_msg_ids=[1, 2]
+            )
+
+        # Banner sent with exactly one Cancel button (the standard FlowStepCb CANCEL).
+        bot.send_message.assert_awaited_once()
+        markup = bot.send_message.await_args.kwargs["reply_markup"]
+        button = markup.inline_keyboard[0][0]
+        assert button.callback_data == FlowStepCb(step=FlowStepAction.CANCEL).pack()
+        # Serious (#6 unknown) → error topic, and the dead process is killed.
+        evts = [e for e in cap if e["event"] == "normalizer_claude_error"]
+        assert evts[0]["severity"] == "serious"
+        assert evts[0]["log_level"] == "error"
+        assert pm.stop_background.call_args.kwargs.get("reason") == "error"
 
 
 class TestKillOnConfirm:

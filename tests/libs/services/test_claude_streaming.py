@@ -60,6 +60,24 @@ class TestStreamToDraft:
         _text, error = await stream_to_draft(bot, 123, pm, "prompt")
         assert error == "Claude unavailable"
 
+    async def test_spawn_failure_returns_error_not_raises(self) -> None:
+        # The `claude` subprocess failed to spawn (missing binary / cwd / perms)
+        # → FileNotFoundError from create_subprocess_exec. stream_to_draft MUST
+        # convert it to an error_text so the caller renders the standard error
+        # banner, never leaving the manager in silence.
+        async def _raises(*_a: object, **_k: object) -> AsyncIterator[StreamEvent]:
+            raise FileNotFoundError(2, "No such file or directory")
+            yield  # pragma: no cover — makes this an async generator
+
+        bot = AsyncMock()
+        pm = MagicMock()
+        pm.send = _raises
+
+        text, error = await stream_to_draft(bot, 123, pm, "prompt")
+        assert text == ""
+        assert error is not None
+        assert "No such file or directory" in error
+
     async def test_clears_draft_on_completion(self) -> None:
         end_event = StreamEvent(kind="end", text="Done")
         bot = AsyncMock()
