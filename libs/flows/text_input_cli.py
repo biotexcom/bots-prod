@@ -120,14 +120,19 @@ async def start_cli_normalization(
             )
         else:
             prompt = raw_text
-    elif existing_text:
-        prompt = (
-            f"ДЕЙСТВИЕ: дополнение лечения\n"
-            f"ТЕКУЩЕЕ ЛЕЧЕНИЕ: {existing_text}\n"
-            f"НОВЫЙ ВВОД: {raw_text}"
-        )
     else:
-        prompt = f"КОНТЕКСТ: {event_context}\nВВОД: {raw_text}"
+        # First input of this flow → kill any stale warm process so the new
+        # normalization starts from a clean session (no context bleed between
+        # contacts, design §3.2.1). send() inside the task auto-starts fresh.
+        await process_manager.stop(tid, reason="fresh_start")
+        if existing_text:
+            prompt = (
+                f"ДЕЙСТВИЕ: дополнение лечения\n"
+                f"ТЕКУЩЕЕ ЛЕЧЕНИЕ: {existing_text}\n"
+                f"НОВЫЙ ВВОД: {raw_text}"
+            )
+        else:
+            prompt = f"КОНТЕКСТ: {event_context}\nВВОД: {raw_text}"
 
     current_state = await state.get_state()
     assert current_state is not None
@@ -172,13 +177,19 @@ async def _normalization_task(
         return
 
     if error_text or not final_text:
-        # ERROR (not warning): a Claude-process failure is prod-reachable infra
-        # and MUST reach the Telegram error topic (.claude/rules/error-handling.md §3).
-        logger.error(
+        # Classify → route by severity (design §5): serious → logger.error
+        # (→ Telegram error topic); transient → logger.warning (banner only).
+        classified = ClaudeStreamingTemplates.classify_error(error_text or "")
+        log = logger.error if classified.severity == "serious" else logger.warning
+        log(
             "normalizer_claude_error",
             tid=tid,
             error=error_text or "empty_response",
+            category=classified.category,
+            severity=classified.severity,
         )
+        # Kill the failed process so the next attempt starts from a clean session.
+        process_manager.stop_background(tid, reason="error")
         cancel_btn = styled_button(
             FlowPrompts.flow_cancel_label(),
             FlowStepCb(step=FlowStepAction.CANCEL).pack(),
@@ -186,12 +197,15 @@ async def _normalization_task(
         )
         err_msg = await bot.send_message(
             chat_id=tid,
-            text=ClaudeStreamingTemplates.classify_error(error_text or ""),
+            text=classified.text,
             reply_markup=InlineKeyboardMarkup(
                 inline_keyboard=[[cancel_btn]],
             ),
         )
-        await state.update_data(cli_msg_ids=[err_msg.message_id])
+        # Fix :194 — APPEND the banner id (keep the manager's original input ids)
+        # so a later Cancel removes the input too (design §3.4).
+        cli_msg_ids.append(err_msg.message_id)
+        await state.update_data(cli_msg_ids=cli_msg_ids)
         return
 
     is_clarification = final_text.lstrip().startswith("❓")
@@ -292,7 +306,7 @@ async def handle_confirm_callback(
         "TRANSLATE TO UZBEK LATIN. Output ONLY the translation:\n" + final_ru
     )
     final_uz = ""
-    translate_error = False
+    translate_error_text: str | None = None
     try:
         async for event in process_manager.send(tid, translate_prompt):
             if event.kind == "text":
@@ -301,15 +315,7 @@ async def handle_confirm_callback(
                 final_uz = event.text or final_uz
                 break
             elif event.kind == "error":
-                # ERROR (not warning): prod-reachable Claude failure → error topic
-                # (.claude/rules/error-handling.md §3).
-                logger.error(
-                    "normalizer_translation_error",
-                    tid=tid,
-                    contact_id=entity_id,
-                    error=event.text,
-                )
-                translate_error = True
+                translate_error_text = event.text
                 break
     finally:
         translate_wait.cancel()
@@ -322,7 +328,18 @@ async def handle_confirm_callback(
         with contextlib.suppress(TelegramBadRequest, TelegramRetryAfter):
             await bot.send_message_draft(chat_id=tid, draft_id=draft_id, text="​")
 
-    if translate_error:
+    if translate_error_text is not None:
+        classified = ClaudeStreamingTemplates.classify_error(translate_error_text)
+        log = logger.error if classified.severity == "serious" else logger.warning
+        log(
+            "normalizer_translation_error",
+            tid=tid,
+            contact_id=entity_id,
+            error=translate_error_text,
+            category=classified.category,
+            severity=classified.severity,
+        )
+        process_manager.stop_background(tid, reason="error")
         with contextlib.suppress(TelegramBadRequest):
             if cli_msg_ids:
                 await bot.delete_messages(tid, cli_msg_ids)
@@ -333,11 +350,13 @@ async def handle_confirm_callback(
         )
         err_msg = await bot.send_message(
             chat_id=tid,
-            text=ClaudeStreamingTemplates.classify_error(""),
+            text=classified.text,
             reply_markup=InlineKeyboardMarkup(
                 inline_keyboard=[[cancel_btn]],
             ),
         )
+        # Old messages were already deleted above → overwrite is correct here
+        # (design §3.4: the :341 path is NOT changed to append).
         await state.update_data(cli_msg_ids=[err_msg.message_id])
         return None
 
@@ -353,6 +372,11 @@ async def handle_confirm_callback(
     )
 
     await state.update_data(cli_msg_ids=cli_msg_ids)
+
+    # Kill ONLY now — both full_ru (normalization) and full_uz (translation) are
+    # produced and captured in the returned context; the remaining steps
+    # (calendar + DB write) use no LLM (design §3.2.2).
+    process_manager.stop_background(tid, reason="confirm")
 
     entry_msg_id = int(data.get("entry_msg_id", 0))
     return CliSaveContext(

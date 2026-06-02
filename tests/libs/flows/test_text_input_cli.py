@@ -3,14 +3,16 @@
 from __future__ import annotations
 
 from collections.abc import AsyncIterator
-from unittest.mock import AsyncMock, MagicMock
+from unittest.mock import AsyncMock, MagicMock, patch
 
 from aiogram.exceptions import TelegramRetryAfter
+from structlog.testing import capture_logs
 
 from libs.flows.text_input_cli import (
     CliSaveContext,
     handle_confirm_callback,
     handle_edit_callback,
+    start_cli_normalization,
 )
 from libs.services.claude_process_manager import StreamEvent
 
@@ -293,3 +295,112 @@ class TestNormalizationTaskStoresPureText:
 
         assert bot.send_message.await_count == 2
         assert bot.send_message.await_args_list[1].kwargs["parse_mode"] is None
+
+
+class TestKillOnFirstInput:
+    async def test_first_input_kills_stale_process(self) -> None:
+        msg = AsyncMock()
+        msg.from_user = MagicMock(id=42)
+        msg.text = "Доксициклин 14 дней"
+        msg.message_id = 10
+        state = AsyncMock()
+        state.get_data.return_value = {"contact_id": 100}  # no last_normalized_text
+        state.get_state.return_value = "VerdictTreatmentSG:waiting_input"
+        bot = AsyncMock()
+        pm = AsyncMock()
+        with patch("libs.flows.text_input_cli.fire_and_forget_stream"):
+            await start_cli_normalization(msg, state, bot, pm, event_context="ctx")
+        pm.stop.assert_awaited_once()
+        assert pm.stop.await_args.kwargs.get("reason") == "fresh_start"
+
+    async def test_correction_does_not_kill(self) -> None:
+        msg = AsyncMock()
+        msg.from_user = MagicMock(id=42)
+        msg.text = "сделай короче"
+        msg.message_id = 11
+        state = AsyncMock()
+        state.get_data.return_value = {
+            "contact_id": 100,
+            "last_normalized_text": "Доксициклин 14 дней.",
+            "correction_count": 0,
+        }
+        state.get_state.return_value = "VerdictTreatmentSG:waiting_input"
+        bot = AsyncMock()
+        pm = AsyncMock()
+        pm.is_alive.return_value = True
+        with patch("libs.flows.text_input_cli.fire_and_forget_stream"):
+            await start_cli_normalization(msg, state, bot, pm, event_context="ctx")
+        pm.stop.assert_not_awaited()
+
+
+class TestNormalizationErrorBranch:
+    async def _run_error(self, error_text: str) -> tuple[AsyncMock, AsyncMock, list]:
+        import libs.flows.text_input_cli as mod
+
+        state = AsyncMock()
+        state.get_state.return_value = "VerdictTreatmentSG:waiting_llm_review"
+        bot = AsyncMock()
+        err = MagicMock()
+        err.message_id = 999
+        bot.send_message.return_value = err
+        pm = AsyncMock()
+        with (
+            patch.object(
+                mod, "stream_to_draft", new=AsyncMock(return_value=("", error_text))
+            ),
+            capture_logs() as cap,
+        ):
+            await mod._normalization_task(
+                42, bot, pm, state, prompt="p", entity_id=100, cli_msg_ids=[1, 2]
+            )
+        return state, pm, cap
+
+    async def test_error_appends_banner_keeps_input(self) -> None:
+        # Fix :194 — banner id is APPENDED; original input ids survive so Cancel
+        # later removes them too.
+        state, pm, _ = await self._run_error("overloaded")
+        saved = state.update_data.await_args.kwargs["cli_msg_ids"]
+        assert saved == [1, 2, 999]
+
+    async def test_error_kills_process(self) -> None:
+        _, pm, _ = await self._run_error("overloaded")
+        pm.stop_background.assert_called_once()
+        assert pm.stop_background.call_args.kwargs.get("reason") == "error"
+
+    async def test_transient_error_logs_warning_not_error(self) -> None:
+        _, _, cap = await self._run_error("overloaded")  # transient
+        evts = [e for e in cap if e["event"] == "normalizer_claude_error"]
+        assert len(evts) == 1
+        assert evts[0]["log_level"] == "warning"
+        assert evts[0]["severity"] == "transient"
+
+    async def test_serious_error_logs_error(self) -> None:
+        _, _, cap = await self._run_error("timeout")  # serious
+        evts = [e for e in cap if e["event"] == "normalizer_claude_error"]
+        assert evts[0]["log_level"] == "error"
+        assert evts[0]["severity"] == "serious"
+
+
+class TestKillOnConfirm:
+    async def test_confirm_success_kills_process(self) -> None:
+        async def fake_send(tid: int, prompt: str):
+            yield StreamEvent(kind="end", text="Uzbek")
+
+        cb = AsyncMock()
+        cb.from_user = MagicMock(id=42)
+        state = AsyncMock()
+        state.get_data.return_value = {
+            "contact_id": 100,
+            "cli_msg_ids": [1, 2],
+            "last_normalized_text": "Текст.",
+            "cli_start_time": 1000.0,
+            "correction_count": 0,
+            "entry_msg_id": 50,
+        }
+        bot = AsyncMock()
+        pm = AsyncMock()
+        pm.send = fake_send
+        result = await handle_confirm_callback(cb, state, bot, pm)
+        assert result is not None
+        pm.stop_background.assert_called_once()
+        assert pm.stop_background.call_args.kwargs.get("reason") == "confirm"
