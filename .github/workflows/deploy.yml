@@ -127,6 +127,7 @@ jobs:
             CALL__WEBAPP_URL=https://${{ secrets.DOMAIN }}/webapp
             QA_PROJECT_PATH=/app/qa-assistant
             POTENTIAL_NORMALIZER_PROJECT_PATH=/app/potential-normalizer
+            CLAUDE_CONFIG_DIR=/app/.claude
             DUCKDNS_API_TOKEN=${{ secrets.DUCKDNS_API_TOKEN }}
             ENVEOF
 
