@@ -13,7 +13,7 @@ Two independent actions on the main card. Each has its own button. Can do one wi
 
 ### Button on main card
 
-`[💉 ДИФ]` — always visible.
+`[💉 ДИФ]` / `[💉 DIF]` — always visible.
 - 🔵 blue — DIF not assigned or already done/cancelled (can start new cycle)
 - 🟢 green — date assigned, waiting for injection
 - 🔴 red — blocked (doctor rejected or Другое active)
@@ -35,6 +35,7 @@ If date exists → DIF sub-card opens:
 [🟢 Уколола]   [📅 Перенести]
 [◀ Назад]      [❌ Отменить]
 ```
+Text buttons (RU / UZ): `🟢 Уколола` / `🟢 Yuborildi` · `📅 Перенести` / `📅 Ko'chirish` · `◀ Назад` / `◀ Orqaga` · `❌ Отменить` / `❌ Bekor qilish`.
 
 After a reschedule — expandable block ▶ with the reason below the DIF line.
 
@@ -74,7 +75,7 @@ On the sub-card of a repeat cycle, a circle before the icon:
 
 ### Button on main card
 
-`[✈️ Вылет]` — always visible.
+`[✈️ Вылет]` / `[✈️ Parvoz]` — always visible.
 - 🔵 blue — flight not assigned or didn't fly (can start new cycle)
 - 🟢 green — date assigned, waiting for flight
 - 🔴 red — blocked (doctor rejected or Другое active)
@@ -96,6 +97,7 @@ If date exists → flight sub-card opens:
 [🟢 Улетела]   [📅 Перенести]
 [◀ Назад]      [❌ Не улетела]
 ```
+Text buttons (RU / UZ): `🟢 Улетела` / `🟢 Uchib ketdi` · `📅 Перенести` / `📅 Ko'chirish` · `◀ Назад` / `◀ Orqaga` · `❌ Не улетела` / `❌ Uchib ketmadi`.
 
 After a reschedule — expandable block with the reason:
 

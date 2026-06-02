@@ -11,7 +11,7 @@ Track C is a free-form waiting reason: credit, breastfeeding, husband opposition
 
 ## 1. Button on main card
 
-`[🔖 Другое]` — always visible. Color depends on state:
+`[🔖 Другое]` / `[🔖 Boshqa]` — always visible. Color depends on state:
 
 | Condition | Color | What happens on click |
 |---|---|---|
@@ -40,6 +40,7 @@ When Track C is EMPTY or CLOSED — pressing `[🔖 Другое]` starts the en
 «Введите текст…»
 [◀ Отмена]
 ```
+The cancel button (RU / UZ): `◀ Отмена` / `◀ Bekor qilish`. The prompt `«Введите текст…»` shows in the trainee's language (UZ: `«Matn kiriting…»`).
 Trainee types the reason → LLM normalizes → confirmation → save.
 
 **Stage 2 — calendar (pick end date):**
@@ -75,6 +76,7 @@ After closing (closed successfully or closed with negative outcome), pressing `[
 [🟢 Готово]     [📅 Перенести]
 [◀ Назад]       [❌ Отменить]
 ```
+Text buttons (RU / UZ): `🟢 Готово` / `🟢 Tayyor` · `📅 Перенести` / `📅 Ko'chirish` · `◀ Назад` / `◀ Orqaga` · `❌ Отменить` / `❌ Bekor qilish`.
 
 All buttons blue. No status circles on sub-card. Accordion always present (task description from LLM).
 

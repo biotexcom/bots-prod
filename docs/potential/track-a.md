@@ -25,12 +25,13 @@ Main card button `[🌙💊]` opens a submenu with two independent buttons:
 [🌙 Месячные]   [💊 Коки]
 [◀ Назад]
 ```
+Text buttons (RU / UZ): `🌙 Месячные` / `🌙 Hayz` · `💊 Коки` / `💊 Koklar` · `◀ Назад` / `◀ Orqaga`.
 
 Full header + ALL track lines (from all tracks, not just A). Only action buttons + `[◀ Назад]` — no `[✏️ Изменить]`, `[↩️ В обзвон]`, `[🗑 В архив]`.
 
 **Submenu button colors:**
-- `🌙 Месячные` / `🌙 Oylik`: green if period WAITING, blue otherwise
-- `💊 Коки` / `💊 Koki`: green if coke ACTIVE, blue otherwise
+- `🌙 Месячные` / `🌙 Hayz`: green if period WAITING, blue otherwise
+- `💊 Коки` / `💊 Koklar`: green if coke ACTIVE, blue otherwise
 - **No red buttons inside submenu**
 
 **Complete freedom:** trainee can press any button in any order. Coke without period, period without coke — both valid.
@@ -106,6 +107,7 @@ Picks expected period date → main card.
 [🟢 Начались]   [📅 Перенести]
 [◀ Назад]       [❌ Отказ]
 ```
+Text buttons (RU / UZ): `🟢 Начались` / `🟢 Boshlandi` · `📅 Перенести` / `📅 Ko'chirish` · `◀ Назад` / `◀ Orqaga` · `❌ Отказ` / `❌ Rad etish`.
 
 **Overdue:**
 ```
@@ -178,6 +180,7 @@ Picks coke start date → main card.
 [🟢 Готово]     [📅 Продлить]
 [◀ Назад]       [❌ Перестала]
 ```
+Text buttons (RU / UZ): `🟢 Готово` / `🟢 Tayyor` · `📅 Продлить` / `📅 Uzaytirish` · `◀ Назад` / `◀ Orqaga` · `❌ Перестала` / `❌ To'xtatdi`.
 
 Counter format: `{day}/{total}` where total = 21 × (1 + extensions).
 
