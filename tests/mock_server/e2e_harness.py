@@ -36,7 +36,10 @@ from libs.providers import get_libs_providers
 from main import create_dp
 from potential.features import auto_discover as auto_discover_potential
 from potential.providers import get_all_providers as get_potential_providers
-from potential.providers.normalizer import NormalizerProcessManager
+from potential.providers.normalizer import (
+    NormalizerProcessManager,
+    TreatmentNormalizerProcessManager,
+)
 from qa.providers import get_all_providers as get_qa_providers
 from tests.mock_server import MockTelegramBot
 
@@ -47,6 +50,7 @@ _OVERRIDDEN_PROVIDER_CLASSES = frozenset(
         "StorageProvider",  # RedisStorage / BaseStorage
         "UnitalkProvider",  # httpx.AsyncClient, UnitalkService
         "NormalizerProvider",
+        "TreatmentNormalizerProvider",
     }
 )
 
@@ -117,6 +121,10 @@ class E2ETestProvider(Provider):
     @provide(scope=Scope.APP)
     def normalizer_pm(self) -> NormalizerProcessManager:
         return AsyncMock(spec=NormalizerProcessManager)
+
+    @provide(scope=Scope.APP)
+    def treatment_normalizer_pm(self) -> TreatmentNormalizerProcessManager:
+        return AsyncMock(spec=TreatmentNormalizerProcessManager)
 
 
 def make_unitalk_mock() -> AsyncMock:
