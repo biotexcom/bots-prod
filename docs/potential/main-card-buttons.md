@@ -21,6 +21,7 @@ For the card's text and lines see **potential-main-card**; for the sub-cards and
 [↩️ В обзвон]  [🗑 В архив]
 [◀ К списку]   [🔄 Передать]
 ```
+Text buttons (RU / UZ): `🔖 Другое` / `🔖 Boshqa` · `💉 ДИФ` / `💉 DIF` · `✈️ Вылет` / `✈️ Parvoz` · `✏️ Изменить` / `✏️ O'zgartirish` · `↩️ В обзвон` / `↩️ Qo'ng'iroqlar ro'yxatiga` · `🗑 В архив` / `🗑 Arxivga` · `◀ К списку` / `◀ Ro'yxatga qaytish` · `🔄 Передать` / `🔄 Topshirish`. (`🌙💊` and `🧪🥼🤒` are emoji-only.)
 
 - `[🌙💊]` opens the Track A submenu (🌙 Месячные / 💊 Коки) — see §6.
 - `[🧪🥼🤒]` opens the Track B submenu (🧪 / 🥼 / 🤒 / 🥼🥼) — see §5.
@@ -37,6 +38,7 @@ Once she is in the program (she flew), the card drops all action buttons and sho
 [✏️ Изменить]
 [◀ К списку]   [🔄 Передать]
 ```
+Text buttons (RU / UZ): `✏️ Изменить` / `✏️ O'zgartirish` · `◀ К списку` / `◀ Ro'yxatga qaytish` · `🔄 Передать` / `🔄 Topshirish`.
 
 **Why the in-program card is stripped down:** once she has flown she is enrolled — there are no more pipeline steps to assign, so the action buttons would do nothing. Only edit, back, and transfer stay useful. (If she is later returned to the queue and re-enters, her card becomes the full keyboard again.)
 
@@ -91,6 +93,7 @@ Tapping `[🧪🥼🤒]` first checks the anketa is complete (8 fields: name, ag
 [🤒 Лечение]   [🥼🥼 2-й врач]
 [◀ Назад]
 ```
+Text buttons (RU / UZ): `🧪 Анализы` / `🧪 Tahlillar` · `🥼 1-й врач` / `🥼 1-shifor` · `🤒 Лечение` / `🤒 Davolash` · `🥼🥼 2-й врач` / `🥼🥼 2-shifor` · `◀ Назад` / `◀ Orqaga`.
 
 Only the four stage buttons + `[◀ Назад]` — the `✏️ Изменить`, `↩️ В обзвон`, `🗑 В архив` buttons are NOT repeated in the submenu. Submenu colours: an active stage is green; 🤒 Лечение is red when not active (it can only be started by the doctor); 🥼🥼 is red when not active and she is over 31 (donor not possible by age). The submenu shows the full header and all track lines, like the main card. The stages and their sub-cards are described in potential-track-b.
 
@@ -104,6 +107,7 @@ Tapping `[🌙💊]` opens:
 [🌙 Месячные]   [💊 Коки]
 [◀ Назад]
 ```
+Text buttons (RU / UZ): `🌙 Месячные` / `🌙 Hayz` · `💊 Коки` / `💊 Koklar` · `◀ Назад` / `◀ Orqaga`.
 
 `🌙 Месячные` is green while a period is awaited, blue otherwise; `💊 Коки` is green while a coke course is active, blue otherwise. No red buttons inside this submenu. Only the two action buttons + `[◀ Назад]`. The period and coke flows are in potential-track-a.
 

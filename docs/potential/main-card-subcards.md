@@ -50,7 +50,7 @@ A sub-card with a date shows a status circle before its track line. Unlike the m
 Many actions take two steps: first the trainee types a short reason, the bot tidies it up (see potential-llm-normalization), then a calendar opens to pick the date. Examples: reschedule or cancel a period, stop a coke course, reschedule analyses, prescribe or cancel treatment, the Другое entry, reschedule a DIF or flight, "did not fly".
 
 - Cancelling on **either** step returns to the source sub-card and writes nothing — a half-finished action never leaves a stray record on the card.
-- A positive completion (e.g. `🟢 Готово`, `🟢 Начались`, `🟢 Пришла`, `🟢 Уколола`, `🟢 Улетела`) opens a calendar to pick the **actual** date, then saves.
+- A positive completion (e.g. `🟢 Готово` / `🟢 Tayyor`, `🟢 Начались` / `🟢 Boshlandi`, `🟢 Сдала` / `🟢 Topshirdi`, `🟢 Уколола` / `🟢 Yuborildi`, `🟢 Улетела` / `🟢 Uchib ketdi`) opens a calendar to pick the **actual** date, then saves.
 - Extending a coke course is the one reason-only action — it saves straight after the text, no calendar.
 
 **Why type-then-date and not date-then-type:** the reason is what the trainee is thinking about at the moment she acts ("задержка", "таблетки горькие"); capturing it first, while the bot tidies it, keeps the note attached to the right action before the mechanical date pick. Writing nothing on cancel means an abandoned action can never orphan a note on the card.
@@ -61,7 +61,7 @@ When the trainee sends her text, a short message `⏳ Подождите, обр
 
 ## 5. When the bot cannot tidy the text (error surface)
 
-If the bot fails to process the text, the source sub-card (or main card) is shown again with a short banner explaining what happened — a temporary error (try again in a minute), a system error (try later), or a content error (rephrase). Nothing is saved; the trainee re-enters via the same button. The full behaviour is in potential-llm-normalization. If the bot asks a clarifying question and the trainee presses `[◀ Отмена]`, the question and her message are removed and the source screen comes back.
+If the bot fails to process the text, the source sub-card (or main card) is shown again with a short banner explaining what happened — a temporary error (try again in a minute), a system error (try later), or a content error (rephrase). Nothing is saved; the trainee re-enters via the same button. The full behaviour is in potential-llm-normalization. If the bot asks a clarifying question and the trainee presses `[◀ Отмена]` / `[◀ Bekor qilish]`, the question and her message are removed and the source screen comes back.
 
 ## 6. One action per click
 

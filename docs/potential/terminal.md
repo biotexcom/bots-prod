@@ -84,6 +84,7 @@ Last negative event shown as track line (if exists). No `Выбери причи
 
 [✅ Да]    [❌ Нет]
 ```
+Buttons (RU / UZ): `✅ Да` / `✅ Ha` · `❌ Нет` / `❌ Yo'q`.
 
 Track line shown only for `[📋 Готовая]`. Auto-criteria and `[✏️ Своя]` show reason in accordion without track line.
 
@@ -144,6 +145,7 @@ Same negative events as archive. Same `[📋 Готовая]` and `[✏️ Св�
 
 [✅ Да]    [❌ Нет]
 ```
+Buttons (RU / UZ): `✅ Да` / `✅ Ha` · `❌ Нет` / `❌ Yo'q`.
 
 - `[✅ Да]` → return → **list screen** + popup `↩️ Возвращена в обзвон` / `↩️ Qo'ng'iroqqa qaytarildi`. List shows the same filter/search/page that was active before the card was opened. If the list is empty with those settings — full list, page 1.
 - `[❌ Нет]` → back to preconfirm
@@ -163,8 +165,8 @@ enrollment finale. The full flight flow (the `[✈️ Вылет]` button, its s
 calendar) is described in the DIF/flight spec; this section only covers the two
 end-of-pipeline outcomes.
 
-- `🟢 Улетела` → the candidate is enrolled in the program.
-- `❌ Не улетела` → she did not fly; the card stays active and a new attempt is possible.
+- `🟢 Улетела` / `🟢 Uchib ketdi` → the candidate is enrolled in the program.
+- `❌ Не улетела` / `❌ Uchib ketmadi` → she did not fly; the card stays active and a new attempt is possible.
 
 ### 3.1. Enrolled — `[🟢 Улетела]`
 
@@ -188,6 +190,7 @@ the pipeline), the in-program card shows only three buttons:
 [✏️ Изменить]
 [◀ К списку]   [🔄 Передать]
 ```
+Text buttons (RU / UZ): `✏️ Изменить` / `✏️ O'zgartirish` · `◀ К списку` / `◀ Ro'yxatga qaytish` · `🔄 Передать` / `🔄 Topshirish`.
 
 All track buttons are gone — only `[✏️ Изменить]` (WebApp), `[◀ К списку]`, and
 `[🔄 Передать]` remain.
@@ -214,6 +217,7 @@ expandable block holding the reason.
 [↩️ В обзвон]  [🗑 В архив]
 [◀ К списку]
 ```
+Text buttons (RU / UZ): `✈️ Вылет` / `✈️ Parvoz` · `✏️ Изменить` / `✏️ O'zgartirish` · `↩️ В обзвон` / `↩️ Qo'ng'iroqlar ro'yxatiga` · `🗑 В архив` / `🗑 Arxivga` · `◀ К списку` / `◀ Ro'yxatga qaytish`.
 
 ### 3.3. Final events
 
