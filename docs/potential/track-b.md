@@ -1,3 +1,8 @@
+---
+name: potential-track-b
+description: Use when the manager asks about the medical stages — 🧪 analyses, 🥼 first doctor, 🤒 treatment, and 🥼🥼 second doctor — how each is opened, its sub-card, the verdicts, the treatment course, the donor path, and what blocks each one.
+---
+
 # Track B — 🧪 Analyses + 🥼 Doctor 1st + 🤒 Treatment + 🥼🥼 Doctor 2nd
 
 Track B has 4 independent stages. Each has its own button in the submenu, its own state, its own sub-card. Trainee can activate any stage in any order — no prerequisites between stages.

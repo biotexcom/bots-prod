@@ -1,3 +1,8 @@
+---
+name: potential-pipeline-guide
+description: Use for the big picture of the Потенциальные pipeline — what it is, how a woman moves from first contact to her departure flight, and the manager behaviour rules for guiding her through the medical steps.
+---
+
 # Potential Pipeline — Business Guide
 
 ## Purpose

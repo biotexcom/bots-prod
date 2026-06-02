@@ -1,3 +1,8 @@
+---
+name: potential-list
+description: Use when the manager asks how the Потенциальные list reads — the one redrawn message, the row formats (new, active, idle), the action lines and their icons, the expandable note blocks, the overdue ⚠️ mark, and how a woman enters or leaves the list.
+---
+
 # Candidate list — trainee UI
 
 > **!! STRICT RULE !!**

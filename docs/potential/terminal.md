@@ -1,3 +1,8 @@
+---
+name: potential-terminal
+description: Use when the manager asks how a candidate leaves the pipeline — Archive (🗑 В архив), Return to calling (↩️ В обзвон), and the flight finale (🟢 Улетела / ❌ Не улетела) — the preconfirm grids, reasons, confirmation cards, and what happens after.
+---
+
 # Terminal flows — 🗑 Archive + ↩️ Callback + 🏁 Final
 
 Three flows that end the candidate's time in the pipeline. Each has its own button on the main card.

@@ -1,3 +1,8 @@
+---
+name: potential-track-c
+description: Use for the 🔖 Другое waiting reason — the single free-form reason that blocks every other action while it is active, how it is written, changed, and closed, and why it is exclusive.
+---
+
 # Track C — 🔖 Other (Другое)
 
 Track C is a free-form waiting reason: credit, breastfeeding, husband opposition, moving, etc. It is **exclusive** — while "Другое" is active, trainee cannot start other track actions.

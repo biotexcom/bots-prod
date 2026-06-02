@@ -1,3 +1,8 @@
+---
+name: potential-transfer
+description: Use when the manager asks about 🔄 Передать — handing a candidate over to another active manager, who can receive her, the confirmation popup, and what she sees afterwards.
+---
+
 # Transfer contact — 🔄 Передать
 
 Transfer a contact from the current manager to another active manager.

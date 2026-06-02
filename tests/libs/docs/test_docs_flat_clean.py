@@ -56,10 +56,11 @@ _FORBIDDEN = re.compile(
     """
 )
 
-# A flat call spec IS a Claude Code SKILL.md, so it MUST carry valid skill
-# frontmatter. Scoped to call only — potential flat specs are eager rules with
-# no frontmatter and migrate to Skills in a later phase.
+# A flat manager spec IS a Claude Code SKILL.md, so it MUST carry valid skill
+# frontmatter. Covers call + potential — both ship as Skills (potential migrated
+# in the potential-skills phase). New SKILL_PROJECTS add themselves here.
 _FRONTMATTER = re.compile(r"\A---\n(.*?)\n---\n", re.DOTALL)
+_SKILL_PROJECTS = ("call", "potential")
 
 
 def _flat_md_files() -> Iterator[Path]:
@@ -143,24 +144,23 @@ def test_forbidden_regex_allows_manager_idioms() -> None:
         )
 
 
-def test_call_flat_specs_have_skill_frontmatter() -> None:
-    call_dir = _DOCS / "call"
-    if not call_dir.is_dir():
-        return
-    for f in sorted(call_dir.glob("*.md")):
-        text = f.read_text(encoding="utf-8")
-        m = _FRONTMATTER.match(text)
-        assert m, f"{f.name}: missing YAML frontmatter (a SKILL.md needs it)"
-        fm = m.group(1)
-        name = re.search(r"^name:\s*(\S+)\s*$", fm, re.MULTILINE)
-        assert name, f"{f.name}: frontmatter missing 'name'"
-        assert name.group(1) == f"call-{f.stem}", (
-            f"{f.name}: name must be 'call-{f.stem}', got '{name.group(1)}'"
-        )
-        desc = re.search(r"^description:\s*(.+\S)\s*$", fm, re.MULTILINE)
-        assert desc, f"{f.name}: frontmatter missing a non-empty 'description'"
-        # setup_qa_assistant.sh builds the specs-index title from the first
-        # '# ' heading under `set -euo pipefail`; a spec with no H1 makes that
-        # grep fail and aborts the whole deploy build. Lock the invariant here
-        # so the gap surfaces at PR time, not as a cryptic deploy failure.
-        assert re.search(r"(?m)^# \S", text), f"{f.name}: missing a '# ' H1 heading"
+def test_flat_specs_have_skill_frontmatter() -> None:
+    for proj in _SKILL_PROJECTS:
+        proj_dir = _DOCS / proj
+        if not proj_dir.is_dir():
+            continue
+        for f in sorted(proj_dir.glob("*.md")):
+            text = f.read_text(encoding="utf-8")
+            m = _FRONTMATTER.match(text)
+            assert m, f"{proj}/{f.name}: missing YAML frontmatter (a SKILL.md needs it)"
+            fm = m.group(1)
+            name = re.search(r"^name:\s*(\S+)\s*$", fm, re.MULTILINE)
+            assert name, f"{proj}/{f.name}: frontmatter missing 'name'"
+            assert name.group(1) == f"{proj}-{f.stem}", (
+                f"{proj}/{f.name}: name must be '{proj}-{f.stem}', got '{name.group(1)}'"
+            )
+            desc = re.search(r"^description:\s*(.+\S)\s*$", fm, re.MULTILINE)
+            assert desc, f"{proj}/{f.name}: frontmatter missing a non-empty 'description'"
+            # setup_qa_assistant.sh builds the specs-index title from the first
+            # '# ' heading under `set -euo pipefail`; no H1 aborts the deploy build.
+            assert re.search(r"(?m)^# \S", text), f"{proj}/{f.name}: missing a '# ' H1 heading"

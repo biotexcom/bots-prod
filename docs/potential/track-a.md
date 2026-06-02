@@ -1,3 +1,8 @@
+---
+name: potential-track-a
+description: Use when the manager asks about the 🌙 period wait and the 💊 coke course — how each is started, the day counter, the on-time and overdue marks, finishing or cancelling, and why these two run on their own without chaining.
+---
+
 # Track A — 🌙 Period + 💊 Coke
 
 Track A manages two independent sub-tracks: menstrual cycle waiting (🌙) and hormone course (💊 coke, 21 days). Trainee assigns everything manually — nothing chains automatically.

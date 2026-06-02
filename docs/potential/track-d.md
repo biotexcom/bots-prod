@@ -1,3 +1,8 @@
+---
+name: potential-track-d
+description: Use when the manager asks about the 💉 injection step and the ✈️ flight step — how each is recorded, the dates and overdue marks, rescheduling, repeating a cycle, and the flight finale that ends her time in the pipeline.
+---
+
 # Track D — 💉 DIF + ✈️ Flight
 
 Two independent actions on the main card. Each has its own button. Can do one without the other, both at once, or neither.

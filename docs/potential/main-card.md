@@ -1,4 +1,9 @@
-# Главная карточка кандидатки —  + S23b + S23c applied
+---
+name: potential-main-card
+description: Use for questions about the candidate card itself — the header (name, age, city, BMI, blood, caesarean, children, phones, program), the track lines with their colored circles, what each icon and date means, and the closed-track formats.
+---
+
+# The candidate card — main card
 
 Главная карточка — корневой UI для работы с кандидаткой в потенциальных. Показывает контактные данные + состояние треков + действия.
 

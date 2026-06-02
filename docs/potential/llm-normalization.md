@@ -1,3 +1,8 @@
+---
+name: potential-llm-normalization
+description: Use when the manager asks how a reason note is written and tidied up — typing the free text, the cleaned-up version the bot shows, confirming, correcting, or cancelling it, the clarification question, and what the error messages mean.
+---
+
 # Text normalization — writing notes on the card
 
 When a manager needs to record a reason (cancel, reschedule, treatment, archive, etc.), the bot asks for free text. The text is normalized into a clean, grammatically correct version, translated, and saved to the card.
