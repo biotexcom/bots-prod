@@ -18,6 +18,12 @@ mkdir -p "$QA_DIR/.claude"
 # Idempotent: init only when absent so re-runs (every deploy build) are safe.
 [ -d "$QA_DIR/.git" ] || git init "$QA_DIR" --quiet
 
+# Legacy cleanup: Потенциальные used to eager-load via .claude/rules/. It now
+# ships as Skills, so remove any stale rules/ dir a previous build left behind —
+# otherwise a re-run over an existing qa-assistant would double-load (eager rules
+# + skills). A fresh build has no rules/ dir, so this is a no-op there.
+rm -rf "$QA_DIR/.claude/rules"
+
 # --- Skills: each flat manager spec of every SKILL_PROJECTS project becomes a
 # self-contained <proj>-<basename>/SKILL.md (folder prefix avoids cross-project
 # name collisions). The NON-RECURSIVE glob never reaches docs/<proj>/system/**,

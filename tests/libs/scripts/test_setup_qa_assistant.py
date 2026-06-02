@@ -151,8 +151,17 @@ def test_specs_index_has_both_sections_and_lists_every_skill(tmp_path: Path) -> 
 
 def test_no_rules_dir_created(tmp_path: Path) -> None:
     # Potential no longer eager-loads via .claude/rules/ — it ships as Skills.
-    qa = _run_in_sandbox(tmp_path)
-    assert not (qa / ".claude" / "rules").exists(), "legacy rules/ dir must be gone"
+    # A STALE rules/ dir left by a previous (pre-migration) build must be wiped,
+    # else the assistant would double-load (eager rules + skills). Pre-seed one.
+    _copy_sandbox(tmp_path)
+    stale = tmp_path / "qa-assistant" / ".claude" / "rules"
+    stale.mkdir(parents=True)
+    (stale / "list.md").write_text("legacy eager rule", encoding="utf-8")
+    result = _run_script(tmp_path)
+    assert result.returncode == 0, (
+        f"script failed:\nSTDOUT:\n{result.stdout}\nSTDERR:\n{result.stderr}"
+    )
+    assert not stale.exists(), "stale legacy rules/ dir must be removed on re-run"
 
 
 def test_script_fails_when_no_call_specs(tmp_path: Path) -> None:
