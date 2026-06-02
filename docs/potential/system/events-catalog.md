@@ -1,0 +1,86 @@
+# System — candidate_events catalog
+
+The single source for every `candidate_events.event_type` and its payload keys.
+Source of truth: `potential/models/enums.py::EventType`, the write sites
+(`services/analysis_service.py`, `period_service.py`, `other_service.py`,
+`dif_service.py`, `archive_service.py`, `callback_service.py`, `finale_service.py`,
+`reassign_service.py`, `call_bot/services/pipeline_entry.py`), and the folds
+(`services/track_state/*`). Cross-links: `system/db-schema.md` (table + indexes),
+`system/logging-events.md`. Per-track twins reference this file instead of
+re-listing events.
+
+All events are append-only; fold order is `(created_at, id)`. `full_ru`/`full_uz`
+are the LLM-normalized note shown in the expandable block. Read order matters for
+the two-event transactions (the result/close event is written BEFORE the
+follow-up).
+
+## Lifecycle
+
+| `event_type` | Key payload | Fold effect |
+|---|---|---|
+| `added_to_pipeline` | `disposition` (`wants_program`/`thinking`/`manually_added`), `previous_queue_return_event_id?`, `migrated_from_sheets?` | enters pipeline; 🆕 via `compute_is_fresh_cycle`. **No** unique index (re-entry allowed) |
+| `contact_archived` | `reason_code` (`negative_event`/`auto_criteria`/`manager_custom`), `full_*`, `criteria_matched`, `original_lang`, `normalized_by_llm` | → ARCHIVED (unique) |
+| `contact_returned_to_queue` | `reason_code`, `full_*`, `original_lang`, `normalized_by_llm`, `previous_event_id?` | → RETURNED_TO_QUEUE (unique) |
+| `contact_joined_program` | `reason_code=joined`, `previous_coke_event_id`, `previous_analysis_event_id`, `joined_date?` | → IN_PROGRAM (unique) |
+| `contact_not_joined_program` | `full_*` | legacy "did not fly" (unique); folds flight → not_flown |
+| `contact_rejected` | `reason_code=doctor_reject`, `rejection_date?`, `full_*` | → REJECTED mode; force-closes active tracks |
+| `contact_reassigned` | `to_manager_id`, `to_manager_name` | transfer (not a finalization) |
+
+## Track A — period + coke
+
+| `event_type` | Key payload | Effect |
+|---|---|---|
+| `action_scheduled` (kind=`period_waiting`) | `expected_date` | period WAITING |
+| `action_scheduled` (kind=`coke_course`) | `start_date` | coke ACTIVE |
+| `action_extended` (period chain) | `previous_event_id`, `new_expected_date`, `full_*` | reschedule period |
+| `coke_extended` | `start_date?`, `full_*` | extend coke (+1; denominator 21×(1+ext)) |
+| `action_completed` (`period_started`) | `period_date` | period STARTED |
+| `action_completed` (`coke_course_finished`) | `end_date` | coke FINISHED |
+| `action_cancelled` (`period_cancelled`) | `cancel_date`, `full_*` | period CANCELLED |
+| `action_cancelled` (`stopped_coke`) | `stop_date`, `full_*` | coke STOPPED |
+
+## Track B — analyses / doctor 1st / treatment / doctor 2nd
+
+| `event_type` | Key payload | Effect |
+|---|---|---|
+| `action_scheduled` (kind=`analysis`) | `appointment_date`, `is_retake`, `previous_treatment_event_id?` | analyses ACTIVE |
+| `action_extended` (analysis chain) | `previous_event_id`, `new_appointment_date` \| `new_result_date`, `full_*` | reschedule analyses / result |
+| `analysis_submitted` | `previous_event_id`, `submitted_at`, `result_date?` | analyses CLOSED_SUCCESS |
+| `action_cancelled` (`no_show`) | `previous_event_id`, `cancel_date`, `full_*` | analyses CLOSED_NEGATIVE |
+| `action_scheduled` (kind=`doctor_1st`) | `scheduled_date` | doctor 1st ACTIVE |
+| `analysis_result` (`verdict=ok`) | `previous_event_id`, `verdict_date?` | doctor 1st CLOSED_SUCCESS |
+| `analysis_result` (`verdict=treatment_needed`) | `previous_event_id`, `full_*` | doctor 1st success **+** opens treatment (paired with the next row, atomic) |
+| `action_scheduled` (kind=`treatment`) | `end_date`, `full_*` | treatment ACTIVE (written with the `treatment_needed` result) |
+| `analysis_result` (`verdict=rejected`) | `previous_event_id`, `full_*` | doctor 1st CLOSED_NEGATIVE (+ `contact_rejected`, global stop) |
+| `action_extended` (treatment chain) | `previous_event_id`, `new_end_date`, `full_*` | prolong / reschedule treatment |
+| `action_cancelled` (`treatment_completed`) | `completion_date` | treatment CLOSED_SUCCESS |
+| `action_cancelled` (`not_treated`) | `previous_event_id`, `full_*` | treatment CLOSED_NEGATIVE |
+| `action_scheduled` (kind=`doctor_2nd`) | `scheduled_date` | donor verdict ACTIVE (surrogate_donor) |
+| `analysis_donor_result` (`verdict=ok`) | `previous_event_id`, `donor_expected_at` | donor CLOSED_SUCCESS |
+| `analysis_donor_result` (`verdict=rejected`) | `previous_event_id`, `donor_expected_at`, `full_*`/`donor_full_*` | donor CLOSED_NEGATIVE (does NOT global-stop) |
+
+## Track C — Другое
+
+| `event_type` | Key payload | Effect |
+|---|---|---|
+| `action_scheduled` (kind=`other`) | `end_date`, `full_*` | OTHER_ACTIVE (description) |
+| `action_extended` (other chain) | `previous_event_id`, `new_end_date`, `full_*` | reschedule |
+| `action_completed` (`done`) | `completion_date` | CLOSED_SUCCESS |
+| `action_cancelled` (`other_cancelled`) | `cancel_date`, `full_*` | CLOSED_NEGATIVE |
+
+## Track D — DIF + flight
+
+| `event_type` | Key payload | Effect |
+|---|---|---|
+| `dif_rescheduled` | `new_date`, `full_*` | DIF scheduled (also the no-prior-DIF entry) |
+| `dif_injected` | `date` | DIF injected |
+| `dif_skipped` | `skip_date`, `full_*` | DIF skipped |
+| `flight_rescheduled` | `new_date`, `full_*` | flight scheduled (also the no-prior-flight entry) |
+| `flown` | (created_at) | flew → JOINED |
+| `not_flown` | `not_flown_date`, `full_*` | did not fly (not terminal) |
+
+## Notes
+
+- `EventType` values are persistent — renaming requires a data migration. The reason codes (`ReasonCode`) are likewise persisted.
+- `reason_code=doctor_reject` is the real doctor-rejection code; the archive `doctor_reject_reused` reason is fictional (never written) — see `system/terminal.md`.
+- The unique partial indexes on the four terminal events are listed in `system/db-schema.md`; `added_to_pipeline` deliberately has none.

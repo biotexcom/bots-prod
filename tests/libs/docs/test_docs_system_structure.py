@@ -95,3 +95,9 @@ def test_potential_per_feature_system_twins_exist() -> None:
         "transfer",
     ):
         assert (sys / f"{stem}.md").is_file(), f"missing system/{stem}.md"
+
+
+def test_potential_cross_cutting_system_files_exist() -> None:
+    sys = _DOCS / "potential" / "system"
+    for stem in ("redis-keys", "card-modes", "events-catalog"):
+        assert (sys / f"{stem}.md").is_file(), f"missing system/{stem}.md"
