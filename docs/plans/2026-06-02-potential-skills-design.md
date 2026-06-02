@@ -26,10 +26,22 @@ and the QA assistant loads потенциальные knowledge the same way it 
 - **D1 — Language.** ALL manager-flat prose → **English** in every file (UI
   strings stay as `RU` / `UZ` pairs). ALL `system/` files → **English** too
   (including the existing `db-schema.md` / `logging-events.md` Russian titles).
-- **D2 — Bilingual policy = exactly call.** Real buttons and popups are written
-  as `RU` / `UZ` pairs. Card mock-ups with dynamic content (names, cities,
-  months, relative dates) stay RU-only as an illustration, with a `RU/UZ` table
-  for the field labels — identical to the call card style.
+- **D2 — Bilingual policy. REVISED 2026-06-02 (supersedes the original RU-only
+  mock-up rule).** Every UI string the manager actually sees on screen is written
+  as a `RU` / `UZ` pair — not only buttons and popups, but ALSO the text buttons
+  shown inside mock-ups and the format-line examples (`🌙 12 мая через 5 дн.` →
+  `🌙 12 may 5 kundan keyin`). Rationale: the in-bot assistant answers an
+  Uzbek-speaking manager in Uzbek, so a RU-only example would make it quote the
+  Russian string. Carve-outs: (a) **emoji-only** buttons (`[🆕]`, `[1][2][3]`,
+  `[⏮][◀]`) need no pair — identical in both languages; (b) **sample data**
+  (names, cities) stays as a single illustration; (c) **explanation prose** for
+  the assistant (why-blocks, "who appears here", `Blockquote: if…`) is **always
+  English** — the assistant re-expresses it in the manager's language, so a UZ
+  dup is pointless. Uzbek MUST be taken verbatim from the code's `_t(ru, uz)` /
+  `relative_date.py` / `weekday.py`, never invented. **This applies to `call`
+  too** (kept consistent in the same pass). Format: inline `RU / UZ` pairs (a
+  short `Text buttons (RU / UZ): …` line under each mock-up fence; inline `/`
+  pairs for single example lines).
 - **D3 — `system/` twins for every feature** (like call's near 1:1). The flat
   file stays thin manager prose; all technical detail (screen↔file, data,
   flows, every branch, invariants) goes into the twin.
