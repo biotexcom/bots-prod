@@ -1,6 +1,6 @@
 ---
 name: call-tabs
-description: Use when the manager asks about switching between the call, Потенциальные and helper tabs — when the tabs are blue, green or red, why they turn red on a card or while adding a contact, the popups when switching is blocked or the tab is already active, and how they turn blue again.
+description: Use when the manager asks about switching between the call, Потенциальные and helper tabs — when the tabs are blue, green or red, why they turn red on a card or while adding a contact (so an unfinished call or contact is never abandoned half-done), the popups when switching is blocked or the tab is already active, and how they turn blue again.
 ---
 
 # Switching tabs — 📞 💎 ❓
@@ -32,6 +32,8 @@ The `💎` and `❓` tabs turn **red** while she has a contact card open OR whil
 
 - Tapping a red tab shows: `Сначала вернитесь на список` / `Avval ro'yxatga qayting`.
 - Tapping the tab she is already on shows: `Эта вкладка уже активна` / `Bu tab allaqachon faol`.
+
+**Why the tabs lock here.** An open card is unfinished business — a call may be in progress or a result may still be waiting for its status (a card always makes her pick a status before she can leave it, see `call-disposition`). If she could jump to another tab mid-card, that call would be left unsorted. Locking the tabs forces her to close the card cleanly first, so nothing is ever abandoned half-done. The same applies while adding a contact — the half-typed contact must be finished or cancelled first.
 
 ## When they turn blue again
 

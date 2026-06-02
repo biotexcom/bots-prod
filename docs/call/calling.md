@@ -72,6 +72,10 @@ The instant she presses 📞 a short popup appears at the top — `📞 Звон
 
 `✏️ Изменить` / `✏️ O'zgartirish` opens the Mini App to edit her details.
 
+The edit button shows up only once the woman has picked up. The point of editing is to correct or fill in her details from what she says on the line, so it only makes sense while the trainee is actually talking to her — before an answer there is nothing to confirm, so the card stays minimal with just the call and back buttons.
+
+When she saves her changes in the Mini App, the window closes and the card redraws on its own with the new details — she sees the result right away, without pressing anything.
+
 ## 3. After the call — results
 
 When the call finishes the card shows the result. Each result has its own text, whether the 📞 button stays so she can call again, the button colour on the list, and whether she now counts as processed:

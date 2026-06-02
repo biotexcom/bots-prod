@@ -58,6 +58,8 @@ If she taps a numbered button for a woman who is no longer in the system (for ex
 
 A woman is counted as **processed** (and her button turns green or red) when there is a call result — except a "no money" or "all lines busy" error, which leave her blue — OR when the number turned out to be bad. The header count `3/10` counts the processed ones.
 
+**Why ten at a time.** The list is handed out in batches of ten — a manageable portion to work through in one sitting, and it fits neatly on screen as two rows of five buttons. Only when all ten are processed does `🔄 Новый список` / `🔄 Yangi ro'yxat` appear to bring the next ten, so attention stays on finishing the current set before taking on more.
+
 ## 5. New list and the empty base
 
 ```

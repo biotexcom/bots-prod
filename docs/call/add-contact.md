@@ -83,6 +83,8 @@ The form needs at least a **name** and **one phone**:
 
 Note: the "free number" screen in step 3 only checks the *format*, so a non-Uzbek number passes that screen — but if it is set as the main number on the form, saving is refused.
 
+**Why the name has these rules.** They keep names clean and uniform so cards stay readable and searchable. The 3-to-100 range blocks empty or absurdly long entries; one alphabet at a time (Cyrillic OR Latin, not mixed) blocks names accidentally typed in two keyboard layouts; at most 3 words keeps it to a name / surname / patronymic rather than a sentence; and auto-capitalising each word gives every card the same tidy look.
+
 ---
 
 ## 5. After saving
