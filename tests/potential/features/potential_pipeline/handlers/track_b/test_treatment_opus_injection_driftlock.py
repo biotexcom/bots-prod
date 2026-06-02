@@ -14,10 +14,14 @@ _TREATMENT_FILES = {
 
 
 def test_only_treatment_flows_inject_opus_manager() -> None:
+    # Match the INJECTION pattern, not the bare type name: the cancel-kill
+    # middleware in handlers/__init__.py legitimately references the type to
+    # list which managers to stop — that is wiring, not a flow injection.
+    inject = f"FromDishka[{_OPUS_TYPE}]"
     offenders: list[str] = []
     for path in _FLOWS_DIR.rglob("*.py"):
         rel = path.relative_to(_FLOWS_DIR).as_posix()
-        if _OPUS_TYPE in path.read_text() and rel not in _TREATMENT_FILES:
+        if inject in path.read_text() and rel not in _TREATMENT_FILES:
             offenders.append(rel)
     assert offenders == [], f"Opus manager leaked into non-treatment flows: {offenders}"
 
