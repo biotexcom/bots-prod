@@ -206,51 +206,6 @@ services:
     networks:
       - web
 
-  # -----------------------------------------
-  # Watchdog — container crash alerts
-  # -----------------------------------------
-  watchdog:
-    build:
-      context: ./watchdog
-      dockerfile: Dockerfile
-    restart: unless-stopped
-    init: true
-    read_only: true
-    security_opt:
-      - no-new-privileges:true
-    cap_drop:
-      - ALL
-    group_add:
-      - "${DOCKER_GID}"
-    dns:
-      - 8.8.8.8
-      - 8.8.4.4
-    environment:
-      BOT_TOKEN: ${BOT_TOKEN}
-      ERROR_CHAT_ID: ${ERROR_TOPIC_GROUP_ID}
-      ERROR_TOPIC_ID: ${ERROR_TOPIC_ID}
-      WATCH_CONTAINERS: "api,postgres,caddy,redis"
-    volumes:
-      - /var/run/docker.sock:/var/run/docker.sock:ro
-    healthcheck:
-      test: ["CMD", "pgrep", "-f", "watchdog.py"]
-      interval: 30s
-      timeout: 5s
-      retries: 3
-      start_period: 10s
-    deploy:
-      resources:
-        limits:
-          memory: 64M
-        reservations:
-          memory: 16M
-    logging:
-      driver: journald
-      options:
-        tag: "bots-watchdog"
-    networks:
-      - web
-
 volumes:
   claude-auth:
   caddy_data:
