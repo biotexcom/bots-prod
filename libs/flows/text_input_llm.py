@@ -180,6 +180,13 @@ def create_text_input_llm_router(config: TextInputLLMConfig) -> Router:
         await state.update_data(
             entry_thread_id=cb.message.message_thread_id or 0,
             entry_msg_id=cb.message.message_id,
+            # Fresh flow → clear CLI-normalization scratch. After a cancel,
+            # set_state(None) preserves FSM data; without this reset the next
+            # flow's first input is mistaken for a "correction" of stale text
+            # (design §3.3). Harmless for non-CLI flows (they never read these).
+            last_normalized_text="",
+            correction_count=0,
+            cli_msg_ids=[],
         )
         await state.set_state(config.state("waiting_input"))
         await edit_message(

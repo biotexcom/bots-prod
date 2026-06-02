@@ -9,10 +9,12 @@ Full FSM cycle is tested via the Track A consumer tests in
 
 from __future__ import annotations
 
+from unittest.mock import AsyncMock, MagicMock
+
 import pytest
 from aiogram.filters import Filter
 from aiogram.fsm.state import State, StatesGroup
-from aiogram.types import CallbackQuery
+from aiogram.types import CallbackQuery, Message
 
 from libs.flows import (
     TextInputLLMConfig,
@@ -99,3 +101,46 @@ def test_config_accepts_dynamic_prompt(
         dynamic_prompt=_fake_dynamic,
     )
     assert config.dynamic_prompt is not None
+
+
+async def test_on_entry_resets_flow_scratch_keys(
+    flow_states: type[FlowStates],
+    callbacks: FlowTextCallbacks,
+) -> None:
+    """Entry must clear last_normalized_text / correction_count / cli_msg_ids so
+    a prior cancelled flow's scratch (set_state(None) preserves data) cannot leak
+    into the next flow and be mistaken for a 'correction' (design §3.3)."""
+    config = _build_config(flow_states, callbacks)
+    router = create_text_input_llm_router(config)
+    handler = router.callback_query.handlers[0].callback
+
+    state = AsyncMock()
+    # Stale data from a previous, cancelled flow:
+    state.get_data.return_value = {
+        "contact_id": 100,
+        "last_normalized_text": "STALE",
+        "correction_count": 3,
+        "cli_msg_ids": [11, 12],
+    }
+    state.get_state.return_value = None
+
+    cb = AsyncMock()
+    cb.from_user = MagicMock(id=42)
+    cb.bot = AsyncMock()
+    cb.message = MagicMock(spec=Message)
+    cb.message.message_id = 500
+    cb.message.message_thread_id = 0
+
+    await handler(cb, state, callback_data=None, dishka_container=None)
+
+    # Find the update_data call that carries the entry/reset payload.
+    reset_calls = [
+        c
+        for c in state.update_data.await_args_list
+        if "last_normalized_text" in c.kwargs
+    ]
+    assert len(reset_calls) == 1
+    kwargs = reset_calls[0].kwargs
+    assert kwargs["last_normalized_text"] == ""
+    assert kwargs["correction_count"] == 0
+    assert kwargs["cli_msg_ids"] == []
