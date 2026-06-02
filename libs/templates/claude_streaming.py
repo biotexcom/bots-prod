@@ -17,18 +17,36 @@ type ErrorCategory = Literal[
 ]
 type ErrorSeverity = Literal["transient", "serious"]
 
+# Single source of truth for category → routing severity (design §5). Deriving
+# `severity` from this map (not hand-pairing it at each construction site) makes
+# an illegal pairing — e.g. auth → transient, which would hide a serious failure
+# from the error topic — unrepresentable.
+_SEVERITY: dict[ErrorCategory, ErrorSeverity] = {
+    "server_overloaded": "transient",
+    "rate_limit": "transient",
+    "timeout": "serious",
+    "credit_limit": "serious",
+    "auth": "serious",
+    "unknown": "serious",
+}
+
 
 @dataclass(frozen=True, slots=True)
 class ClassifiedError:
     """Result of classifying a Claude-process error.
 
     `severity` drives routing: transient → logger.warning (banner only, NO
-    error topic); serious → logger.error (→ Telegram error topic).
+    error topic); serious → logger.error (→ Telegram error topic). Build via
+    `of()` so severity is always derived from `category` and cannot drift.
     """
 
     text: str
     category: ErrorCategory
     severity: ErrorSeverity
+
+    @classmethod
+    def of(cls, text: str, category: ErrorCategory) -> ClassifiedError:
+        return cls(text=text, category=category, severity=_SEVERITY[category])
 
 
 @dataclass(frozen=True, slots=True)
@@ -77,32 +95,24 @@ class ClaudeStreamingTemplates:
         # usage limit → #1 overloaded → #2 timeout → #3 rate/limit → else #6.
         low = error_text.lower()
         if any(s in low for s in ("auth", "credential", "api key", "oauth")):
-            return ClassifiedError(
-                ClaudeStreamingTemplates.error_auth(), "auth", "serious"
-            )
+            return ClassifiedError.of(ClaudeStreamingTemplates.error_auth(), "auth")
         if "credit" in low or "usage limit" in low:
-            return ClassifiedError(
-                ClaudeStreamingTemplates.error_credit_limit(),
-                "credit_limit",
-                "serious",
+            return ClassifiedError.of(
+                ClaudeStreamingTemplates.error_credit_limit(), "credit_limit"
             )
         if "overloaded" in low or "503" in low or "529" in low:
-            return ClassifiedError(
-                ClaudeStreamingTemplates.error_server(),
-                "server_overloaded",
-                "transient",
+            return ClassifiedError.of(
+                ClaudeStreamingTemplates.error_server(), "server_overloaded"
             )
         if "timeout" in low:
-            return ClassifiedError(
-                ClaudeStreamingTemplates.error_timeout(), "timeout", "serious"
+            return ClassifiedError.of(
+                ClaudeStreamingTemplates.error_timeout(), "timeout"
             )
         if "rate" in low or "limit" in low:
-            return ClassifiedError(
-                ClaudeStreamingTemplates.error_limit(), "rate_limit", "transient"
+            return ClassifiedError.of(
+                ClaudeStreamingTemplates.error_limit(), "rate_limit"
             )
-        return ClassifiedError(
-            ClaudeStreamingTemplates.error_server(), "unknown", "serious"
-        )
+        return ClassifiedError.of(ClaudeStreamingTemplates.error_server(), "unknown")
 
     @staticmethod
     def thinking_prefix() -> str:

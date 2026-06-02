@@ -183,7 +183,9 @@ def create_text_input_llm_router(config: TextInputLLMConfig) -> Router:
             # Fresh flow → clear CLI-normalization scratch. After a cancel,
             # set_state(None) preserves FSM data; without this reset the next
             # flow's first input is mistaken for a "correction" of stale text
-            # (design §3.3). Harmless for non-CLI flows (they never read these).
+            # (design §3.3). Safe for every flow on this router: non-CLI flows
+            # re-populate cli_msg_ids / correction_count during their own input
+            # handling, after this entry reset.
             last_normalized_text="",
             correction_count=0,
             cli_msg_ids=[],

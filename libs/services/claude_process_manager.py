@@ -17,8 +17,11 @@ type _PublicKind = Literal["thinking", "text", "retry", "compacting", "error", "
 
 _STREAM_TIMEOUT: int = 60
 
-MODEL_SONNET: str = "sonnet"
-MODEL_OPUS: str = "opus"
+type ClaudeModel = Literal["sonnet", "opus"]
+type StopReason = Literal["fresh_start", "confirm", "cancel", "error"]
+
+MODEL_SONNET: ClaudeModel = "sonnet"
+MODEL_OPUS: ClaudeModel = "opus"
 
 
 @dataclass(frozen=True, slots=True)
@@ -96,7 +99,7 @@ class ClaudeProcessManager:
         *,
         max_turns: int | None = 3,
         tools: str = "",
-        model: str = MODEL_SONNET,
+        model: ClaudeModel = MODEL_SONNET,
     ) -> None:
         # `tools`: "" disables all tools (the eager-rules normalizer needs none),
         # "default" enables all, or a name list like "Skill". `max_turns=None`
@@ -146,7 +149,7 @@ class ClaudeProcessManager:
             model=self._model,
         )
 
-    async def stop(self, telegram_id: int, *, reason: str | None = None) -> None:
+    async def stop(self, telegram_id: int, *, reason: StopReason | None = None) -> None:
         # `reason` (fresh_start / confirm / cancel / error) tags a deliberate
         # flow-terminal kill and emits `normalizer_process_killed`. Internal
         # callers (start/stop_all) pass nothing → only `claude_process_stopped`.
@@ -183,7 +186,9 @@ class ClaudeProcessManager:
                 exc_info=task.exception(),
             )
 
-    def stop_background(self, telegram_id: int, *, reason: str | None = None) -> None:
+    def stop_background(
+        self, telegram_id: int, *, reason: StopReason | None = None
+    ) -> None:
         task = asyncio.create_task(
             self.stop(telegram_id, reason=reason),
             name=f"claude-stop-{telegram_id}",

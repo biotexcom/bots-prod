@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, MutableMapping
+from typing import Any
 from unittest.mock import AsyncMock, MagicMock, patch
 
 from aiogram.exceptions import TelegramRetryAfter
@@ -90,6 +91,90 @@ class TestHandleConfirmCallback:
         ]
         assert len(error_calls) == 1
         state.update_data.assert_awaited_once_with(cli_msg_ids=[999])
+
+    @staticmethod
+    def _confirm_state() -> AsyncMock:
+        state = AsyncMock()
+        state.get_data.return_value = {
+            "contact_id": 100,
+            "cli_msg_ids": [1, 2],
+            "last_normalized_text": "Доксициклин 14 дней.",
+            "cli_start_time": 1000.0,
+            "correction_count": 0,
+            "entry_msg_id": 50,
+        }
+        return state
+
+    @staticmethod
+    def _confirm_cb() -> AsyncMock:
+        cb = AsyncMock()
+        cb.from_user = MagicMock(id=42)
+        return cb
+
+    async def test_empty_translation_treated_as_serious_error(self) -> None:
+        # C1: an `end` event with empty text (process crash / blank output) must
+        # NOT be saved as a blank Uzbek clinical field. It is a #6 crash →
+        # serious → error topic, mirroring the normalization branch's
+        # `not final_text` guard (design §5 row #6).
+        async def fake_send(tid: int, prompt: str) -> AsyncIterator[StreamEvent]:
+            yield StreamEvent(kind="end", text="")
+
+        bot = AsyncMock()
+        bot.send_message.return_value = MagicMock(message_id=999)
+        pm = AsyncMock()
+        pm.send = fake_send
+        pm.stop_background = MagicMock()
+
+        with capture_logs() as cap:
+            result = await handle_confirm_callback(
+                self._confirm_cb(), self._confirm_state(), bot, pm
+            )
+
+        assert result is None  # NOT saved
+        evts = [e for e in cap if e["event"] == "normalizer_translation_error"]
+        assert len(evts) == 1
+        assert evts[0]["severity"] == "serious"
+        assert evts[0]["category"] == "unknown"
+        assert evts[0]["log_level"] == "error"
+        assert pm.stop_background.call_args.kwargs.get("reason") == "error"
+
+    async def test_translation_transient_error_logs_warning(self) -> None:
+        async def fake_send(tid: int, prompt: str) -> AsyncIterator[StreamEvent]:
+            yield StreamEvent(kind="error", text="overloaded")
+
+        bot = AsyncMock()
+        bot.send_message.return_value = MagicMock(message_id=999)
+        pm = AsyncMock()
+        pm.send = fake_send
+        pm.stop_background = MagicMock()
+
+        with capture_logs() as cap:
+            await handle_confirm_callback(
+                self._confirm_cb(), self._confirm_state(), bot, pm
+            )
+
+        evts = [e for e in cap if e["event"] == "normalizer_translation_error"]
+        assert evts[0]["severity"] == "transient"
+        assert evts[0]["log_level"] == "warning"
+
+    async def test_translation_serious_error_logs_error(self) -> None:
+        async def fake_send(tid: int, prompt: str) -> AsyncIterator[StreamEvent]:
+            yield StreamEvent(kind="error", text="timeout")
+
+        bot = AsyncMock()
+        bot.send_message.return_value = MagicMock(message_id=999)
+        pm = AsyncMock()
+        pm.send = fake_send
+        pm.stop_background = MagicMock()
+
+        with capture_logs() as cap:
+            await handle_confirm_callback(
+                self._confirm_cb(), self._confirm_state(), bot, pm
+            )
+
+        evts = [e for e in cap if e["event"] == "normalizer_translation_error"]
+        assert evts[0]["severity"] == "serious"
+        assert evts[0]["log_level"] == "error"
 
     async def test_handle_confirm_blanks_translation_draft_in_place(self) -> None:
         """After translation, the waiting-animation draft is blanked in place.
@@ -334,7 +419,9 @@ class TestKillOnFirstInput:
 
 
 class TestNormalizationErrorBranch:
-    async def _run_error(self, error_text: str) -> tuple[AsyncMock, AsyncMock, list]:
+    async def _run_error(
+        self, error_text: str
+    ) -> tuple[AsyncMock, AsyncMock, list[MutableMapping[str, Any]]]:
         import libs.flows.text_input_cli as mod
 
         state = AsyncMock()
@@ -358,7 +445,7 @@ class TestNormalizationErrorBranch:
     async def test_error_appends_banner_keeps_input(self) -> None:
         # Fix :194 — banner id is APPENDED; original input ids survive so Cancel
         # later removes them too.
-        state, pm, _ = await self._run_error("overloaded")
+        state, _pm, _ = await self._run_error("overloaded")
         saved = state.update_data.await_args.kwargs["cli_msg_ids"]
         assert saved == [1, 2, 999]
 
@@ -383,7 +470,7 @@ class TestNormalizationErrorBranch:
 
 class TestKillOnConfirm:
     async def test_confirm_success_kills_process(self) -> None:
-        async def fake_send(tid: int, prompt: str):
+        async def fake_send(tid: int, prompt: str) -> AsyncIterator[StreamEvent]:
             yield StreamEvent(kind="end", text="Uzbek")
 
         cb = AsyncMock()

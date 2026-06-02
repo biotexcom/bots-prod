@@ -52,6 +52,25 @@ def test_usage_limit_resolves_to_credit_not_rate() -> None:
     assert result.category == "credit_limit"
 
 
+@pytest.mark.parametrize(
+    "error_text, category, severity",
+    [
+        # Anthropic's 529 payload is {"type":"overloaded_error","message":
+        # "Overloaded"} — capital O. Keyword matching MUST lowercase first or
+        # real overload/timeout/auth errors fall through to "unknown".
+        ("Overloaded", "server_overloaded", "transient"),
+        ("TIMEOUT", "timeout", "serious"),
+        ("Authentication Error", "auth", "serious"),
+    ],
+)
+def test_classify_error_is_case_insensitive(
+    error_text: str, category: str, severity: str
+) -> None:
+    result = ClaudeStreamingTemplates.classify_error(error_text)
+    assert result.category == category
+    assert result.severity == severity
+
+
 def test_classify_error_uz_branch(uz_lang: None) -> None:
     _ = uz_lang
     auth = ClaudeStreamingTemplates.classify_error("auth error")

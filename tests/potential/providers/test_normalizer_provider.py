@@ -18,12 +18,12 @@ from potential.providers.normalizer import (
 def test_treatment_manager_is_subclass_on_opus() -> None:
     mgr = TreatmentNormalizerProcessManager(cwd="/tmp", model=MODEL_OPUS)
     assert isinstance(mgr, ClaudeProcessManager)
-    assert mgr._model == MODEL_OPUS  # noqa: SLF001
+    assert mgr._model == MODEL_OPUS
 
 
 def test_plain_normalizer_stays_on_sonnet() -> None:
     mgr = NormalizerProcessManager(cwd="/tmp")
-    assert mgr._model == MODEL_SONNET  # noqa: SLF001
+    assert mgr._model == MODEL_SONNET
 
 
 def test_provider_constructs_treatment_manager_with_opus() -> None:

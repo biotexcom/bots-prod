@@ -29,39 +29,42 @@ def _capture_argv(monkeypatch: pytest.MonkeyPatch) -> dict[str, tuple[str, ...]]
     return captured
 
 
-def test_parse_stream_line_text_delta():
-    line = '{"type":"stream_event","event":{"type":"content_block_delta","delta":{"type":"text_delta","text":"hello"}}}'
+def test_parse_stream_line_text_delta() -> None:
+    line = (
+        '{"type":"stream_event","event":{"type":"content_block_delta",'
+        '"delta":{"type":"text_delta","text":"hello"}}}'
+    )
     result = parse_stream_line(line)
     assert result == StreamEvent(kind="text_delta", text="hello")
 
 
-def test_parse_stream_line_result_end():
+def test_parse_stream_line_result_end() -> None:
     line = '{"type":"result","is_error":false,"result":"final answer"}'
     result = parse_stream_line(line)
     assert result == StreamEvent(kind="end", text="final answer")
 
 
-def test_parse_stream_line_error():
+def test_parse_stream_line_error() -> None:
     line = '{"type":"result","is_error":true,"error":"rate limited"}'
     result = parse_stream_line(line)
     assert result == StreamEvent(kind="error", text="rate limited")
 
 
-def test_parse_stream_line_empty():
+def test_parse_stream_line_empty() -> None:
     assert parse_stream_line("") is None
 
 
-def test_parse_stream_line_invalid_json():
+def test_parse_stream_line_invalid_json() -> None:
     assert parse_stream_line("not json") is None
 
 
-def test_is_alive_no_process():
+def test_is_alive_no_process() -> None:
     pm = ClaudeProcessManager(cwd="/tmp")
     assert pm.is_alive(123) is False
 
 
 @pytest.mark.asyncio
-async def test_stop_nonexistent():
+async def test_stop_nonexistent() -> None:
     pm = ClaudeProcessManager(cwd="/tmp")
     await pm.stop(999)
 
@@ -121,7 +124,7 @@ async def test_start_injects_opus_model_from_constructor(
 def _inject_live_process(pm: ClaudeProcessManager, tid: int) -> None:
     proc = MagicMock()
     proc.wait = AsyncMock(return_value=0)
-    pm._processes[tid] = proc  # noqa: SLF001 — test injects a fake live process
+    pm._processes[tid] = proc
 
 
 @pytest.mark.asyncio
@@ -152,7 +155,7 @@ async def test_stop_background_forwards_reason() -> None:
     _inject_live_process(pm, 7)
     with capture_logs() as cap:
         pm.stop_background(7, reason="cancel")
-        await asyncio.gather(*pm._pending_stops)  # noqa: SLF001
+        await asyncio.gather(*pm._pending_stops)
     killed = [e for e in cap if e["event"] == "normalizer_process_killed"]
     assert len(killed) == 1
     assert killed[0]["reason"] == "cancel"

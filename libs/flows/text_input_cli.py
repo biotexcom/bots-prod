@@ -328,14 +328,18 @@ async def handle_confirm_callback(
         with contextlib.suppress(TelegramBadRequest, TelegramRetryAfter):
             await bot.send_message_draft(chat_id=tid, draft_id=draft_id, text="​")
 
-    if translate_error_text is not None:
-        classified = ClaudeStreamingTemplates.classify_error(translate_error_text)
+    if translate_error_text is not None or not final_uz:
+        # Empty translation (process crash / blank output) is a #6 crash → serious
+        # → error topic, exactly like the normalization branch's `not final_text`
+        # guard (design §5 row #6). Without this, a blank Uzbek field would be
+        # saved to a clinical record silently. `classify_error("")` → unknown.
+        classified = ClaudeStreamingTemplates.classify_error(translate_error_text or "")
         log = logger.error if classified.severity == "serious" else logger.warning
         log(
             "normalizer_translation_error",
             tid=tid,
             contact_id=entity_id,
-            error=translate_error_text,
+            error=translate_error_text or "empty_translation",
             category=classified.category,
             severity=classified.severity,
         )
@@ -355,8 +359,8 @@ async def handle_confirm_callback(
                 inline_keyboard=[[cancel_btn]],
             ),
         )
-        # Old messages were already deleted above → overwrite is correct here
-        # (design §3.4: the :341 path is NOT changed to append).
+        # Overwrite is correct here — old messages were already deleted above
+        # (unlike the first-input error path, which appends; design §3.4).
         await state.update_data(cli_msg_ids=[err_msg.message_id])
         return None
 

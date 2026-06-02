@@ -5,9 +5,12 @@ Claude process must die so it cannot bleed one contact's context into the next
 flow (design §3.2.4). The middleware is GENERIC: it is constructed with the
 tuple of `ClaudeProcessManager` subtypes to stop and resolves each from
 `data["dishka_container"]` at call time, so any project (qa, future) can reuse
-it with its own manager set. `stop_background` on a non-existent process is a
-no-op, and `events_isolation` guarantees a trainee is in at most one flow, so at
-most one of the given managers is actually alive.
+it with its own manager set. It loops over every given manager and kills any
+live process for this tid; `stop_background` on a non-existent process is a
+no-op, so killing managers that hold no warm process for this trainee is free.
+A trainee may hold a warm process in more than one manager at once (e.g. a
+Sonnet flow abandoned without cancel, then an Opus flow), so we never assume
+only one is alive — every manager in the tuple is stopped.
 """
 
 from __future__ import annotations
@@ -28,9 +31,7 @@ logger = structlog.get_logger(__name__)
 class NormalizerKillMiddleware(BaseMiddleware):
     __slots__ = ("_manager_types",)
 
-    def __init__(
-        self, manager_types: tuple[type[ClaudeProcessManager], ...]
-    ) -> None:
+    def __init__(self, manager_types: tuple[type[ClaudeProcessManager], ...]) -> None:
         self._manager_types = manager_types
         super().__init__()
 

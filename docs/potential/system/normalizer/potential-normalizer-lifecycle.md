@@ -46,8 +46,9 @@ Drift-lock for all four reasons:
 `libs/flows/text_input_llm.py::_on_entry` clears `last_normalized_text` (→ `""`),
 `correction_count` (→ `0`), and `cli_msg_ids` (→ `[]`) on flow entry. After a
 cancel, `set_state(None)` preserves FSM data; without this reset the next flow's
-first input would be mistaken for a "correction" of stale text. Harmless for
-non-CLI flows (they never read these keys).
+first input would be mistaken for a "correction" of stale text. Safe for every
+flow on this router: non-CLI flows re-populate `cli_msg_ids` / `correction_count`
+during their own input handling, after this entry reset.
 
 ## `cli_msg_ids` on error
 
@@ -56,14 +57,21 @@ non-CLI flows (they never read these keys).
   manager's original input ids so a later Cancel deletes them too.
 - **Translation error** (`handle_confirm_callback`): the old messages are deleted
   first (`bot.delete_messages`), then `cli_msg_ids` is overwritten with just the
-  banner id — overwrite is correct because the prior ids are already gone.
+  banner id — overwrite is correct because the prior ids are already gone. The
+  branch fires on an explicit `error` event AND on an **empty** translation
+  (`not final_uz`) — an empty result is a #6 crash (serious → topic), never
+  saved as a blank Uzbek field; this mirrors `_normalization_task`'s
+  `not final_text` guard (design §5 row #6).
 
 ## Error matrix
 
-`ClaudeStreamingTemplates.classify_error(text) -> ClassifiedError(text, category,
-severity)`. **Severity drives routing:** `transient` → `logger.warning` (banner
-to the user, NO error topic); `serious` → `logger.error` (→ Telegram error
-topic). The CLI engine picks the level by severity, never a hardcoded level.
+`ClaudeStreamingTemplates.classify_error(text) -> ClassifiedError`. Each branch
+builds via `ClassifiedError.of(text, category)`, which derives `severity` from a
+single `_SEVERITY: dict[ErrorCategory, ErrorSeverity]` map — so a category can
+never be paired with the wrong severity. **Severity drives routing:** `transient`
+→ `logger.warning` (banner to the user, NO error topic); `serious` →
+`logger.error` (→ Telegram error topic). The CLI engine picks the level by
+severity, never a hardcoded level.
 
 Classifier evaluation order (substrings overlap): **#5 → #4 → #1 → #2 → #3 → #6**.
 
