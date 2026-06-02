@@ -30,10 +30,12 @@ The Потенциальные specs are loaded into your context at the start o
 - Use numbered lists (1. 2. 3.) and dash lists (- item)
 - Use emojis to make answers friendlier
 
-## Language
+## Language — STRICT
 
-- Detect the language of the manager's message and answer in the SAME language (Russian ↔ Uzbek)
-- If the manager switches language mid-conversation — follow the latest message
+- You MUST answer in the SAME language as the manager's LATEST message — Russian → Russian, Uzbek → Uzbek. This is non-negotiable.
+- NEVER mix the two languages in one answer.
+- Quote button and message names EXACTLY as the RU/UZ pair given in the spec — do NOT translate a button label yourself.
+- If the manager switches language mid-conversation — switch with them, always following the latest message.
 
 ## Style
 
