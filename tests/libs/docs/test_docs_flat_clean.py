@@ -35,7 +35,6 @@ _PROJECTS = ("potential", "call", "ad_telegram")
 # (enforced by the ratchet test below).
 _KNOWN_DIRTY = {
     "potential/main-card.md",
-    "potential/terminal.md",
 }
 
 # Genuine manager-facing product tokens — stripped before the strict scan.

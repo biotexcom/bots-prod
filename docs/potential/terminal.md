@@ -16,9 +16,9 @@ Moves contact from active pipeline to archive (archive). Permanent — no undo f
 ### 1.1. Button on main card
 
 `[🗑 В архив]` — always visible.
-- Blue when all tracks closed/empty — archive available.
-- Red when any track active → popup: `⚠️ Завершите активные действия` / `⚠️ Avval faol harakatlarni yakunlang`.
-- **Doctor rejected (doctor rejected mode (all buttons red except archive)):** button is **blue** (expected action — manager should archive).
+- Blue when all actions are closed/empty — archive available.
+- Red when any action is active → popup: `⚠️ Завершите активные действия` / `⚠️ Avval faol harakatlarni yakunlang`.
+- **After a 1st-doctor rejection** (when every other button is red): this button is **blue** — archive is the expected next move.
 
 ### 1.2. Preconfirm — 6-button grid
 
@@ -44,23 +44,24 @@ Last negative event shown as track line (if exists). No `Выбери причи
 
 | Button | Blue (actionable) | Red (popup) |
 |---|---|---|
-| `📋 Готовая` / `📋 Tayyor` | Negative event exists in history | `⚠️ Нет готовой причины в истории` |
+| `📋 Готовая` / `📋 Tayyor` | A negative outcome exists in her history | `⚠️ Нет готовой причины в истории` |
 | `✏️ Своя` / `✏️ O'zimning` | Always blue | — |
-| `👴 Возраст` / `👴 Yosh` | age < 18 OR age > 38 | `⚠️ Возраст в норме` |
-| `✂️ Кесарево` / `✂️ Kesarcha` | cesarean_count ≥ 2 | `⚠️ Меньше 2 кесаревых` |
-| `👶 Без детей` / `👶 Bolalar yo'q` | children_count == 0 | `⚠️ Есть дети` |
+| `👴 Возраст` / `👴 Yosh` | Age under 18 or over 38 | `⚠️ Возраст в норме` |
+| `✂️ Кесарево` / `✂️ Kesarcha` | 2 or more caesareans | `⚠️ Меньше 2 кесаревых` |
+| `👶 Без детей` / `👶 Bolalar yo'q` | No children | `⚠️ Есть дети` |
 | `◀ Назад` / `◀ Orqaga` | Always blue | — |
+
+**Why three fixed-criteria buttons:** age, caesareans and "no children" are the hard medical no-go reasons that come up again and again, so they are pre-made one-tap buttons with a ready bilingual reason — the trainee does not have to type the same rejection wording each time. A button is blue only when the candidate actually meets that criterion; otherwise it is red and a popup explains why it does not apply.
 
 ### 1.3. Archive reasons
 
-**`[📋 Готовая]`** — uses the last negative event from history as the reason. Negative events:
-- `dif_skipped`, `not_flown`, `contact_rejected`
-- `analysis_result(verdict=rejected)`, `analysis_donor_result(verdict=rejected)`
-- `ACTION_CANCELLED` with reason_code: `not_treated`, `stopped_coke`, `period_cancelled`, `no_show`, `other_cancelled`
+**`[📋 Готовая]`** — uses the **last negative outcome** on her card as the reason text. A negative outcome is any of: a skipped injection, a "did not fly", a doctor rejection, a donor rejection, or a cancelled action (not treated, stopped coke, period cancelled, analyses no-show, Другое cancelled). If a doctor rejection exists it always wins as the reason, because everything else that closed was a consequence of it.
 
-**`[✏️ Своя]`** — LLM text input flow. Trainee types reason → LLM normalizes → confirmation card.
+**Why reuse the last negative outcome:** when a candidate is archived there is almost always a recent reason already written on her card (a doctor's "not suitable", a cancellation note). `[📋 Готовая]` lets the trainee archive with that exact text in one tap instead of re-typing it — and keeps the archive reason consistent with what actually happened.
 
-**Auto-criteria (`[👴] [✂️] [👶]`)** — fixed text, no LLM:
+**`[✏️ Своя]`** — the trainee types a free reason → it is auto-corrected → confirmation card.
+
+**Auto-criteria (`[👴] [✂️] [👶]`)** — fixed text, no typing:
 
 | Button | RU text | UZ text |
 |---|---|---|
@@ -91,24 +92,24 @@ Track line shown only for `[📋 Готовая]`. Auto-criteria and `[✏️ С
 
 ### 1.5. What happens after archive
 
-Contact moves to archive. Disappears from the list permanently. History in event history preserved.
+Contact moves to archive. Disappears from the list permanently. Her full history is preserved.
+
+**Why archive is permanent and discussed with management first:** archive is the blacklist — it is meant for a gross violation of the agreement, not a "maybe later". Because it cannot be undone from the bot, the manager rule is to agree every archive with management before pressing it (see potential-pipeline-guide). Her history is kept so the reason and date can be reviewed later.
 
 A contact can be sent to archive **more than once** — each archiving is a separate record, and previous ones are kept (for reason/date analytics). Nothing is overwritten. The «🗂 Ранее была в архиве (N раз)» note on the call card shows the true number of separate archivings, not just «once». / Kontaktni arxivga **bir necha marta** yuborish mumkin — har bir yuborish alohida yozuv, oldingilari saqlanadi (sabab/sana tahlili uchun). «🗂 Ранее была в архиве (N раз)» belgisi alohida arxivlashlar sonini ko'rsatadi.
-
-### 1.6. Archive event
 
 ---
 
 ## 2. ↩️ Return to call queue
 
-Contact returns to the call queue for re-contact in 30 days. Stays in `contacts` (not trashed).
+Contact returns to the call queue for re-contact in 30 days. She is NOT deleted — she stays in the calling system and simply leaves this trainee's pipeline.
 
 ### 2.1. Button on main card
 
 `[↩️ В обзвон]` — always visible.
-- Blue when all tracks closed/empty.
-- Red when any track active → popup: `⚠️ Завершите активные действия`.
-- **Doctor rejected (doctor rejected mode (all buttons red except archive)):** button is **red** (blocked) → popup: `⚠️ Нельзя вернуть — врач запретил, только в архив` / `⚠️ Qaytarib bo'lmaydi — shifokor taqiqlagan, faqat arxivga`.
+- Blue when all actions are closed/empty.
+- Red when any action is active → popup: `⚠️ Завершите активные действия` / `⚠️ Avval faol harakatlarni yakunlang`.
+- **After a 1st-doctor rejection:** this button is **red** (blocked) → popup: `⚠️ Нельзя вернуть — врач запретил, только в архив` / `⚠️ Qaytarib bo'lmaydi — shifokor taqiqlagan, faqat arxivga`.
 
 ### 2.2. Preconfirm — 3-button grid
 
@@ -149,13 +150,11 @@ Same negative events as archive. Same `[📋 Готовая]` and `[✏️ Св�
 
 ### 2.4. What happens after return
 
-Contact stays in `contacts`. assigned trainee cleared. `available_from` set to today + 30 days. Contact disappears from trainee's list. After 30 days appears in the call queue for any trainee.
+She is unassigned from this trainee and becomes available for calling again in 30 days. She disappears from the trainee's list. After 30 days she appears in the call queue for any trainee.
 
-If re-called and trainee presses `🟢` or `💬` again → contact re-enters the pipeline as 🆕 NEW. Old history preserved.
+If she is re-called and the trainee presses `🟢 Хочет в программу` or `💬 Думает` again → she re-enters the pipeline as 🆕. Her old history is preserved.
 
-### 2.5. Return event
-
----
+**Why return is a 30-day pause, not an immediate hand-back:** sending her back to calling means "not now" — pushing her into the queue the same day would just have someone phone her again straight away. A 30-day wait gives her time before the next contact, and because nothing is deleted she comes back as a fresh 🆕 with all her history intact if she does re-engage.
 
 ## 3. 🏁 Final — the flight (✈️ Вылет) decides enrollment
 
@@ -242,12 +241,12 @@ trainee can continue with a new cycle.
 
 ## 5. Doctor rejected — special rules
 
-When 1st doctor rejected the candidate (`contact_rejected`), the card enters doctor rejected mode (all buttons red except archive). This affects terminal buttons:
+When the 1st doctor rejected the candidate, the card enters its rejected state — every action button is red and only Archive is open:
 
-| Button | Color | Behavior |
+| Button | Color | Behaviour |
 |---|---|---|
 | `[🗑 В архив]` | 🔵 blue | Works normally — archive is expected |
-| `[↩️ В обзвон]` | 🔴 red | Blocked. Popup: `⚠️ Нельзя вернуть — врач запретил, только в архив` |
-| All track buttons | 🔴 red | Blocked |
+| `[↩️ В обзвон]` | 🔴 red | Blocked. Popup: `⚠️ Нельзя вернуть — врач запретил, только в архив` / `⚠️ Qaytarib bo'lmaydi — shifokor taqiqlagan, faqat arxivga` |
+| All action buttons | 🔴 red | Blocked |
 
-Check order: doctor_rejected → any track active → default colors.
+**Why a doctor rejection blocks Return but leaves Archive open:** a medical "not suitable" is final — there is no point sending her back to be phoned again, so Return is blocked. Archive is the correct permanent exit, so it stays the one blue button. The card checks the rejection first, then whether any action is active, then falls back to normal colours.

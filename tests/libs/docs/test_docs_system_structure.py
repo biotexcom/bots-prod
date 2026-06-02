@@ -68,3 +68,7 @@ def test_potential_system_list_exists() -> None:
 
 def test_potential_system_track_b_exists() -> None:
     assert (_DOCS / "potential" / "system" / "track-b.md").is_file()
+
+
+def test_potential_system_terminal_exists() -> None:
+    assert (_DOCS / "potential" / "system" / "terminal.md").is_file()
