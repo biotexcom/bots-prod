@@ -53,6 +53,7 @@ The bot sends a clean version of what the manager wrote, followed by a short que
 [✅ Подтверждаю] [✏️ Исправить]
 [◀ Отмена]
 ```
+Buttons (RU / UZ): `✅ Подтверждаю` / `✅ Tasdiqlayman` · `✏️ Исправить` / `✏️ To'g'irlash` · `◀ Отмена` / `◀ Bekor qilish`. The confirm question shows as `Подтверждаешь?` / `Tasdiqlaysizmi?`.
 
 В узбекской версии вопрос — `Tasdiqlaysizmi?`.
 

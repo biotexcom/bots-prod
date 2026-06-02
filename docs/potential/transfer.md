@@ -11,7 +11,7 @@ Transfer a contact from the current manager to another active manager.
 
 ## 1. Button on main card
 
-`[🔄 Передать]` / `[🔄 Topshirish]` — always visible, blue, right of `[◀ К списку]`.
+`[🔄 Передать]` / `[🔄 Topshirish]` — always visible, blue, right of `[◀ К списку]` / `[◀ Ro'yxatga qaytish]`.
 
 ```
 [◀ К списку]   [🔄 Передать]
@@ -35,6 +35,7 @@ Pressing `[🔄 Передать]` → the screen is edited in place. Card heade
 [Нигора]       [Бахтиёр]
 [◀ Назад]      [Зарина]
 ```
+Text button (RU / UZ): `◀ Назад` / `◀ Orqaga`. The manager names (Мавлуда, Ислом, …) are each manager's pseudonym — sample data, shown the same in both languages.
 
 - Managers: all active trainee managers except the current one.
 - Buttons: `pseudonym`, blue (`style="primary"`), 2 per row.

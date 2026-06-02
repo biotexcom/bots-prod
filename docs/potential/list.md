@@ -61,6 +61,7 @@ In all three cases the candidate appears in the list **immediately** after the p
 [🎯 Фильтр] [🔄 Обновить]
 [🔍 Поиск]
 ```
+Text buttons (RU / UZ): `🎯 Фильтр` / `🎯 Filtr` · `🔄 Обновить` / `🔄 Yangilash` · `🔍 Поиск` / `🔍 Qidiruv`. The numbered card buttons `[1]…[5]` and the `[⏮][◀] … [▶][⏭]` pager are emoji/number-only. The row lines (`🌙 12 мая через 5 дн.`, etc.) render in the manager's language using the date format in §1.5 and the month names in §1.4.
 
 ### 1.1. Header
 
