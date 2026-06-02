@@ -9,7 +9,7 @@ QA_DIR="$PROJECT_ROOT/qa-assistant"
 # disclosure: only the skill DESCRIPTIONS load at session start; a spec body
 # loads only when its topic is asked). Add a project here once its flat specs
 # carry skill frontmatter — one word, zero other edits.
-SKILL_PROJECTS=(call)
+SKILL_PROJECTS=(call potential)
 
 echo "Setting up qa-assistant project (refreshing specs)..."
 mkdir -p "$QA_DIR/.claude"
@@ -17,17 +17,6 @@ mkdir -p "$QA_DIR/.claude"
 # Own git repo so Claude Code reads THIS CLAUDE.md, not the parent's.
 # Idempotent: init only when absent so re-runs (every deploy build) are safe.
 [ -d "$QA_DIR/.git" ] || git init "$QA_DIR" --quiet
-
-# --- Rules: potential stays on the legacy eager-load mechanism (a byte-for-byte
-# copy of docs/potential/*.md, auto-loaded at session start). Migrates to Skills
-# in a later phase. Wipe first so removed upstream specs drop out. The glob is
-# NON-RECURSIVE, so docs/potential/system/** never reaches the assistant. ---
-rm -rf "$QA_DIR/.claude/rules"
-mkdir -p "$QA_DIR/.claude/rules"
-for f in "$PROJECT_ROOT"/docs/potential/*.md; do
-    [ -f "$f" ] || continue
-    cp "$f" "$QA_DIR/.claude/rules/$(basename "$f")"
-done
 
 # --- Skills: each flat manager spec of every SKILL_PROJECTS project becomes a
 # self-contained <proj>-<basename>/SKILL.md (folder prefix avoids cross-project
@@ -37,23 +26,37 @@ rm -rf "$QA_DIR/.claude/skills"
 mkdir -p "$QA_DIR/.claude/skills"
 
 # specs-index: a table-of-contents skill the assistant consults FIRST to find
-# which topic skill to open. Auto-assembled from each spec's name + H1 title.
+# which topic skill to open. Auto-assembled from each spec's name + H1 title,
+# grouped into one section per SKILL_PROJECTS project (Обзвон / Потенциальные).
 INDEX_DIR="$QA_DIR/.claude/skills/specs-index"
 mkdir -p "$INDEX_DIR"
 {
     echo "---"
     echo "name: specs-index"
-    echo "description: Start here for any обзвон question. This is the table of contents of all обзвон topics — read it first to find which topic skill to open, then open that skill by name."
+    echo "description: Start here for any Обзвон or Потенциальные question. This is the table of contents of every topic — read it first to find which topic skill to open, then open that skill by name."
     echo "---"
     echo
-    echo "# Обзвон — topic index"
+    echo "# Topic index — Обзвон & Потенциальные"
     echo
     echo "Find the topic below, then open its skill by name and answer strictly from it."
-    echo
 } > "$INDEX_DIR/SKILL.md"
+
+# Russian section header per project (the manager only knows these two names).
+section_title() {
+    case "$1" in
+        call) echo "Обзвон" ;;
+        potential) echo "Потенциальные" ;;
+        *) echo "$1" ;;
+    esac
+}
 
 skill_count=0
 for proj in "${SKILL_PROJECTS[@]}"; do
+    {
+        echo
+        echo "## $(section_title "$proj")"
+        echo
+    } >> "$INDEX_DIR/SKILL.md"
     for f in "$PROJECT_ROOT"/docs/"$proj"/*.md; do
         [ -f "$f" ] || continue
         base="$(basename "$f" .md)"
