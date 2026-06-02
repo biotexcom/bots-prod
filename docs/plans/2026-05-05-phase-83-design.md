@@ -29,8 +29,21 @@ Extracted 2026-05-05 from `docker logs bots-prod-api-1` + `call_bot.contacts*` D
 | 2026-05-05T09:56:25Z   | FAIL  | **18**| 8142       | +998505706055   | Sabina (8542208463)    | `no_answer`          | 🔔 Гудки, не берёт         |
 | 2026-05-05T09:57:11Z   | FAIL  | **18**| 8144       | +998905293929   | Sabina (8542208463)    | `no_answer`          | 🔔 Гудки, не берёт         |
 | 2026-05-05T09:57:52Z   | FAIL  | **18**| 8145       | +998770391732   | Sabina (8542208463)    | `no_answer`          | 🔔 Гудки, не берёт         |
+| 2026-06-02T08:22:20Z   | FAIL  | **27**| 4800       | +998500019151   | Nigora (8600100901)    | `busy`               | ☎️ Занято                   |
 
 \*contact_id=102 / 1778 had their `webhook_call_end` rotated out of the active container log; phones recovered from `contact_phones_trash`.
+
+## FAIL/27 evidence (added 2026-06-02 — NOT yet in scope)
+New cause code seen in production, not covered by the four codes above (18/31/41/65). One incident so far:
+- contact_id=4800, phone=+998500019151, 2026-06-02T08:22:20Z, unitalk_id=1126852644, manager Nigora (telegram_id=8600100901).
+- Q.850 cause 27 = "Destination out of order" — the destination node failed to respond to signalling (carrier-side equipment down / network-level no-response). Semantically closest to FAIL/31/41 (temporary, number may return) → a retry card is the likely right surface, NOT auto-trash. To be decided in the planning step.
+- Because `("FAIL", 27)` is absent from `_KNOWN_COMBOS`, it logged `unknown_call_combo` (ERROR) at `call_end.py:40`, the card showed the generic not-reached disposition buttons, and the manager **manually picked `busy` («☎️ Занято»)** — a guess, since no FAIL/27-specific surface exists yet.
+
+### Dev re-test of +998500019151 (2026-06-02, trainee Trainee 7172139170, SIP 10884)
+Called the SAME number that returned FAIL/27 in prod, to try to reproduce it.
+- Result: **NOANSWER / cause=16, seconds_talk=0** (unitalk_id=1127617305) — FAIL/27 did NOT reproduce; the carrier returned a different code on retry.
+- Operator voice prompt was Uzbek + Russian **«абонент занят»**, yet the code came back **16 (NOANSWER)**, not 17 (BUSY) and not 27. Direct confirmation of the `unitalk-api.md` rule that **cause=16 is unreliable** — the carrier's "занят"/"недоступен" voice does NOT map to a stable cause code.
+- Takeaway: Q.850 codes are not stable per call for the same number (FAIL/27 → NOANSWER/16 across two attempts). Reinforces routing FAIL/27 (like FAIL/31/41) to a **retry card**, never auto-trash — the number is reachable, the code is just volatile.
 
 ## What the table tells us
 - **FAIL/31** dominates (8 of 13 incidents) — managers split between `no_answer`/`wrong_number`/`busy`/`phone_off`, no consensus → confirms the right surface is a generic «⚠️ Ошибка сети, попробуйте позже» retry card, not auto-trash.
