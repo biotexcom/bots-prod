@@ -70,6 +70,7 @@ For a free number the second button appears:
 
 [◀ Отмена]  [➕ Создать анкету]
 ```
+Text buttons (RU / UZ): `◀ Отмена` / `◀ Bekor qilish` · `➕ Создать анкету` / `➕ Anketa yaratish`.
 
 Both blue, in one row. `[➕ Создать анкету]` opens the Mini App with the phone already filled in.
 

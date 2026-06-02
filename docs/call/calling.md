@@ -62,7 +62,7 @@ The instant she presses 📞 a short popup appears at the top — `📞 Звон
 [🔄 Обновить]
 ```
 
-(`📞 Qo'ng'iroq davom etmoqda... Javobni kuting`). Only the refresh button is shown (see `call-refresh`). The moment the woman picks up, an edit button appears next to it:
+(`📞 Qo'ng'iroq davom etmoqda... Javobni kuting`). Only the refresh button `[🔄 Обновить]` / `[🔄 Yangilash]` is shown (see `call-refresh`). The moment the woman picks up, an edit button appears next to it:
 
 ```
 📞 Звонок идёт... Ожидайте ответа
