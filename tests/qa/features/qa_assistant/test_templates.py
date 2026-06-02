@@ -49,12 +49,12 @@ def test_compacting_message_ru() -> None:
 
 
 def test_classify_error_server() -> None:
-    assert "⚠️" in ClaudeStreamingTemplates.classify_error("unknown error")
+    assert "⚠️" in ClaudeStreamingTemplates.classify_error("unknown error").text
 
 
 def test_classify_error_timeout() -> None:
-    assert "⚠️" in ClaudeStreamingTemplates.classify_error("timeout")
+    assert "⚠️" in ClaudeStreamingTemplates.classify_error("timeout").text
 
 
 def test_classify_error_limit() -> None:
-    assert "⚠️" in ClaudeStreamingTemplates.classify_error("rate limit exceeded")
+    assert "⚠️" in ClaudeStreamingTemplates.classify_error("rate limit exceeded").text

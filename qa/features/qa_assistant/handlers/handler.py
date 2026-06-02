@@ -50,7 +50,7 @@ async def on_question_logic(
             question=question,
             error=error_text,
         )
-        final_text = ClaudeStreamingTemplates.classify_error(error_text)
+        final_text = ClaudeStreamingTemplates.classify_error(error_text).text
     else:
         final_text = final_text or "..."
 
