@@ -27,6 +27,7 @@ Pressing `[🎯 Фильтр]` changes **only the keyboard** (list text stays):
 [🔖]    [✈️💉]   [💤]
 [◀ Назад] [🗑 Сбросить]
 ```
+Text buttons (RU / UZ): `◀ Назад` / `◀ Orqaga` · `🗑 Сбросить` / `🗑 Tashlab yuborish`. The category buttons (`🆕`, `💊🌙`, `🤒🥼🧪`, `🔖`, `✈️💉`, `💤`) and the row of numbers / arrows are emoji-only — identical in both languages.
 
 | Button | Who appears here |
 |---|---|
@@ -99,6 +100,7 @@ Level 2 keyboard (example: 💊🌙, coke selected):
 [💊🟢] [🌙🔵]
 [◀ Назад] [🗑 Сбросить]
 ```
+Text buttons (RU / UZ): `◀ Назад` / `◀ Orqaga` · `🗑 Сбросить` / `🗑 Tashlab yuborish`. `[💊🟢] [🌙🔵]` are emoji-only (the colour dot shows which sub-filter is active).
 
 Single-icon categories (`🆕`, `🔖`, `💤`) have no sub-filters.
 
@@ -151,6 +153,7 @@ Button `[🔍 Поиск]` / `[🔍 Qidiruv]` — separate row below filter.
 [🔍 «Камила» 🟢]
 [◀ Назад] [🗑 Сбросить]
 ```
+Text buttons (RU / UZ): `◀ Назад` / `◀ Orqaga` · `🗑 Сбросить` / `🗑 Tashlab yuborish`. `[🔍 «Камила» 🟢]` shows the active query (`«Камила»` is sample text the trainee typed) — the 🔍 and the colour dot are emoji-only.
 
 - Trainee presses `[🔍 Поиск]` → popup hint: `Введи слово в чат для поиска` / `Qidirish uchun chatga so'z yozing`.
 - Trainee types a word in chat → bot deletes her message → filters by name (substring search, case-insensitive).
