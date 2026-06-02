@@ -17,6 +17,9 @@ type _PublicKind = Literal["thinking", "text", "retry", "compacting", "error", "
 
 _STREAM_TIMEOUT: int = 60
 
+MODEL_SONNET: str = "sonnet"
+MODEL_OPUS: str = "opus"
+
 
 @dataclass(frozen=True, slots=True)
 class StreamEvent:
@@ -78,18 +81,35 @@ def parse_stream_line(line: str) -> StreamEvent | None:
 
 
 class ClaudeProcessManager:
-    __slots__ = ("_cwd", "_max_turns", "_pending_stops", "_processes", "_tools")
+    __slots__ = (
+        "_cwd",
+        "_max_turns",
+        "_model",
+        "_pending_stops",
+        "_processes",
+        "_tools",
+    )
 
-    def __init__(self, cwd: str, *, max_turns: int | None = 3, tools: str = "") -> None:
+    def __init__(
+        self,
+        cwd: str,
+        *,
+        max_turns: int | None = 3,
+        tools: str = "",
+        model: str = MODEL_SONNET,
+    ) -> None:
         # `tools`: "" disables all tools (the eager-rules normalizer needs none),
         # "default" enables all, or a name list like "Skill". `max_turns=None`
         # drops the cap (let the model decide when it is done) — required by the
         # QA assistant, whose Skills flow is specs-index → topic skill → answer
-        # and so needs several tool-using turns. Defaults preserve the legacy
-        # no-tools, 3-turn behaviour for subclasses that pass nothing.
+        # and so needs several tool-using turns. `model` selects the Claude model
+        # alias (`sonnet` default; `opus` for the treatment normalizer). Defaults
+        # preserve the legacy no-tools, 3-turn, sonnet behaviour for subclasses
+        # that pass nothing.
         self._cwd = cwd
         self._max_turns = max_turns
         self._tools = tools
+        self._model = model
         self._processes: dict[int, asyncio.subprocess.Process] = {}
         self._pending_stops: set[asyncio.Task[None]] = set()
 
@@ -105,7 +125,7 @@ class ClaudeProcessManager:
             "--include-partial-messages",
             "--verbose",
             "--model",
-            "sonnet",
+            self._model,
             "--tools",
             self._tools,
         ]
@@ -119,9 +139,17 @@ class ClaudeProcessManager:
             cwd=self._cwd,
         )
         self._processes[telegram_id] = proc
-        logger.info("claude_process_started", tid=telegram_id, pid=proc.pid)
+        logger.info(
+            "claude_process_started",
+            tid=telegram_id,
+            pid=proc.pid,
+            model=self._model,
+        )
 
-    async def stop(self, telegram_id: int) -> None:
+    async def stop(self, telegram_id: int, *, reason: str | None = None) -> None:
+        # `reason` (fresh_start / confirm / cancel / error) tags a deliberate
+        # flow-terminal kill and emits `normalizer_process_killed`. Internal
+        # callers (start/stop_all) pass nothing → only `claude_process_stopped`.
         proc = self._processes.pop(telegram_id, None)
         if proc is None:
             return
@@ -135,6 +163,13 @@ class ClaudeProcessManager:
         except TimeoutError:
             proc.kill()
         logger.info("claude_process_stopped", tid=telegram_id)
+        if reason is not None:
+            logger.info(
+                "normalizer_process_killed",
+                tid=telegram_id,
+                model=self._model,
+                reason=reason,
+            )
 
     def is_alive(self, telegram_id: int) -> bool:
         proc = self._processes.get(telegram_id)
@@ -148,9 +183,9 @@ class ClaudeProcessManager:
                 exc_info=task.exception(),
             )
 
-    def stop_background(self, telegram_id: int) -> None:
+    def stop_background(self, telegram_id: int, *, reason: str | None = None) -> None:
         task = asyncio.create_task(
-            self.stop(telegram_id),
+            self.stop(telegram_id, reason=reason),
             name=f"claude-stop-{telegram_id}",
         )
         self._pending_stops.add(task)

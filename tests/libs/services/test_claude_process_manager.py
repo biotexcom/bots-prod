@@ -1,8 +1,12 @@
-from unittest.mock import MagicMock
+import asyncio
+from unittest.mock import AsyncMock, MagicMock
 
 import pytest
+from structlog.testing import capture_logs
 
 from libs.services.claude_process_manager import (
+    MODEL_OPUS,
+    MODEL_SONNET,
     ClaudeProcessManager,
     StreamEvent,
     parse_stream_line,
@@ -90,3 +94,65 @@ async def test_start_defaults_disable_tools_and_cap_turns(
     argv = captured["argv"]
     assert argv[argv.index("--tools") + 1] == ""
     assert argv[argv.index("--max-turns") + 1] == "3"
+
+
+@pytest.mark.asyncio
+async def test_start_defaults_to_sonnet_model(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    captured = _capture_argv(monkeypatch)
+    pm = ClaudeProcessManager(cwd="/tmp")
+    await pm.start(1)
+    argv = captured["argv"]
+    assert argv[argv.index("--model") + 1] == MODEL_SONNET
+
+
+@pytest.mark.asyncio
+async def test_start_injects_opus_model_from_constructor(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    captured = _capture_argv(monkeypatch)
+    pm = ClaudeProcessManager(cwd="/tmp", model=MODEL_OPUS)
+    await pm.start(1)
+    argv = captured["argv"]
+    assert argv[argv.index("--model") + 1] == MODEL_OPUS
+
+
+def _inject_live_process(pm: ClaudeProcessManager, tid: int) -> None:
+    proc = MagicMock()
+    proc.wait = AsyncMock(return_value=0)
+    pm._processes[tid] = proc  # noqa: SLF001 — test injects a fake live process
+
+
+@pytest.mark.asyncio
+async def test_stop_with_reason_emits_killed_event() -> None:
+    pm = ClaudeProcessManager(cwd="/tmp", model=MODEL_OPUS)
+    _inject_live_process(pm, 7)
+    with capture_logs() as cap:
+        await pm.stop(7, reason="fresh_start")
+    killed = [e for e in cap if e["event"] == "normalizer_process_killed"]
+    assert len(killed) == 1
+    assert killed[0]["tid"] == 7
+    assert killed[0]["model"] == MODEL_OPUS
+    assert killed[0]["reason"] == "fresh_start"
+
+
+@pytest.mark.asyncio
+async def test_stop_without_reason_emits_no_killed_event() -> None:
+    pm = ClaudeProcessManager(cwd="/tmp")
+    _inject_live_process(pm, 7)
+    with capture_logs() as cap:
+        await pm.stop(7)
+    assert [e for e in cap if e["event"] == "normalizer_process_killed"] == []
+
+
+@pytest.mark.asyncio
+async def test_stop_background_forwards_reason() -> None:
+    pm = ClaudeProcessManager(cwd="/tmp", model=MODEL_OPUS)
+    _inject_live_process(pm, 7)
+    with capture_logs() as cap:
+        pm.stop_background(7, reason="cancel")
+        await asyncio.gather(*pm._pending_stops)  # noqa: SLF001
+    killed = [e for e in cap if e["event"] == "normalizer_process_killed"]
+    assert len(killed) == 1
+    assert killed[0]["reason"] == "cancel"
