@@ -26,7 +26,7 @@ Main card button `[🧪🥼🤒]` → validates anketa → shows submenu:
 [🤒 Лечение]   [🥼🥼 2-й врач]
 [◀ Назад]
 ```
-Text buttons (RU / UZ): `🧪 Анализы` / `🧪 Tahlillar` · `🥼 1-й врач` / `🥼 1-shifor` · `🤒 Лечение` / `🤒 Davolash` · `🥼🥼 2-й врач` / `🥼🥼 2-shifor` · `◀ Назад` / `◀ Orqaga`.
+Text buttons (RU / UZ): `🧪 Анализы` / `🧪 Tahlillar` · `🥼 1-й врач` / `🥼 1-shifokor` · `🤒 Лечение` / `🤒 Davolash` · `🥼🥼 2-й врач` / `🥼🥼 2-shifokor` · `◀ Назад` / `◀ Orqaga`.
 
 Full header + ALL track lines. Only stage buttons + `[◀ Назад]`.
 

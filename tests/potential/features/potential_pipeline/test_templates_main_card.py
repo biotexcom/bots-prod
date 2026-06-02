@@ -77,7 +77,7 @@ def test_btn_donor_2nd_bilingual() -> None:
     assert MainCardTemplates.btn_donor_2nd() == "🥼🥼 2-й врач"
     _lang_var.reset(token)
     token = _lang_var.set("uz")
-    assert MainCardTemplates.btn_donor_2nd() == "🥼🥼 2-shifor"
+    assert MainCardTemplates.btn_donor_2nd() == "🥼🥼 2-shifokor"
     _lang_var.reset(token)
 
 

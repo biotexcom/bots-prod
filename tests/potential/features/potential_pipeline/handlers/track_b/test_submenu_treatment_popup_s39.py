@@ -12,7 +12,7 @@ from potential.features.potential_pipeline.templates.track_b_menu import (
 
 def test_popup_treatment_not_active():
     text = TrackBMenuTemplates.popup_treatment_not_active()
-    assert "врач" in text.lower() or "shifor" in text.lower()
+    assert "врач" in text.lower() or "shifokor" in text.lower()
 
 
 def test_btn_prolong_renamed_to_edit_ru():

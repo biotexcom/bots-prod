@@ -40,7 +40,7 @@ def test_popup_treatment_not_active_uz():
     _lang_var.set("uz")
     try:
         text = TrackBMenuTemplates.popup_treatment_not_active()
-        assert "shifor" in text.lower() or "belgilaydi" in text.lower()
+        assert "shifokor" in text.lower() or "belgilaydi" in text.lower()
     finally:
         _lang_var.set("ru")
 

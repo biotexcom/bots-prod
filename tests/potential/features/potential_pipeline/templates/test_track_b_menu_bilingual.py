@@ -24,7 +24,7 @@ def test_btn_analyses_uz(uz_lang: None) -> None:
 
 def test_btn_doctor_1st_uz(uz_lang: None) -> None:
     _ = uz_lang
-    assert "1-shifor" in TrackBMenuTemplates.btn_doctor_1st()
+    assert "1-shifokor" in TrackBMenuTemplates.btn_doctor_1st()
 
 
 def test_btn_treatment_uz(uz_lang: None) -> None:
@@ -34,7 +34,7 @@ def test_btn_treatment_uz(uz_lang: None) -> None:
 
 def test_btn_doctor_2nd_uz(uz_lang: None) -> None:
     _ = uz_lang
-    assert "2-shifor" in TrackBMenuTemplates.btn_doctor_2nd()
+    assert "2-shifokor" in TrackBMenuTemplates.btn_doctor_2nd()
 
 
 def test_btn_back_uz(uz_lang: None) -> None:

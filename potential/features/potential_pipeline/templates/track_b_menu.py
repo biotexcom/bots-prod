@@ -13,7 +13,7 @@ class TrackBMenuTemplates:
 
     @staticmethod
     def btn_doctor_1st() -> str:
-        return _t(ru="🥼 1-й врач", uz="🥼 1-shifor")
+        return _t(ru="🥼 1-й врач", uz="🥼 1-shifokor")
 
     @staticmethod
     def btn_treatment() -> str:
@@ -21,7 +21,7 @@ class TrackBMenuTemplates:
 
     @staticmethod
     def btn_doctor_2nd() -> str:
-        return _t(ru="🥼🥼 2-й врач", uz="🥼🥼 2-shifor")
+        return _t(ru="🥼🥼 2-й врач", uz="🥼🥼 2-shifokor")
 
     @staticmethod
     def btn_back() -> str:
@@ -31,5 +31,5 @@ class TrackBMenuTemplates:
     def popup_treatment_not_active() -> str:
         return _t(
             ru="⚠️ Лечение назначает только врач",
-            uz="⚠️ Davolashni faqat shifor belgilaydi",
+            uz="⚠️ Davolashni faqat shifokor belgilaydi",
         )

@@ -36,7 +36,7 @@ class MainCardTemplates:
 
     @staticmethod
     def btn_doctor_1st() -> str:
-        return _t(ru="🥼 1-й врач", uz="🥼 1-shifor")
+        return _t(ru="🥼 1-й врач", uz="🥼 1-shifokor")
 
     @staticmethod
     def btn_treatment() -> str:
@@ -80,7 +80,7 @@ class MainCardTemplates:
 
     @staticmethod
     def btn_donor_2nd() -> str:
-        return _t(ru="🥼🥼 2-й врач", uz="🥼🥼 2-shifor")
+        return _t(ru="🥼🥼 2-й врач", uz="🥼🥼 2-shifokor")
 
     # --- Popups ---
     @staticmethod

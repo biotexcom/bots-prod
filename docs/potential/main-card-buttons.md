@@ -93,7 +93,7 @@ Tapping `[🧪🥼🤒]` first checks the anketa is complete (8 fields: name, ag
 [🤒 Лечение]   [🥼🥼 2-й врач]
 [◀ Назад]
 ```
-Text buttons (RU / UZ): `🧪 Анализы` / `🧪 Tahlillar` · `🥼 1-й врач` / `🥼 1-shifor` · `🤒 Лечение` / `🤒 Davolash` · `🥼🥼 2-й врач` / `🥼🥼 2-shifor` · `◀ Назад` / `◀ Orqaga`.
+Text buttons (RU / UZ): `🧪 Анализы` / `🧪 Tahlillar` · `🥼 1-й врач` / `🥼 1-shifokor` · `🤒 Лечение` / `🤒 Davolash` · `🥼🥼 2-й врач` / `🥼🥼 2-shifokor` · `◀ Назад` / `◀ Orqaga`.
 
 Only the four stage buttons + `[◀ Назад]` — the `✏️ Изменить`, `↩️ В обзвон`, `🗑 В архив` buttons are NOT repeated in the submenu. Submenu colours: an active stage is green; 🤒 Лечение is red when not active (it can only be started by the doctor); 🥼🥼 is red when not active and she is over 31 (donor not possible by age). The submenu shows the full header and all track lines, like the main card. The stages and their sub-cards are described in potential-track-b.
 
