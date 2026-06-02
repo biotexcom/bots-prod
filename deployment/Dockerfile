@@ -63,6 +63,12 @@ RUN groupadd -g 1001 app && \
 
 WORKDIR /app
 ENV PATH="/app/.venv/bin:$PATH"
+# The container runs read-only with HOME=/app; the `claude` CLI (spawned by the
+# normalizer) must write its config/session/onboarding state somewhere writable.
+# Point it at the `claude-auth` volume mounted at /app/.claude (the only writable
+# path besides tmpfs /tmp). Without this the CLI hangs trying to write to the
+# read-only $HOME and every normalization times out.
+ENV CLAUDE_CONFIG_DIR="/app/.claude"
 
 COPY --link --from=build --chown=1001:1001 /app .
 
