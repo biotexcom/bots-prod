@@ -29,14 +29,6 @@ _ROOT = Path(__file__).resolve().parents[3]
 _DOCS = _ROOT / "docs"
 _PROJECTS = ("potential", "call", "ad_telegram")
 
-# Heavy technical content, to be split into manager/system pairs in the content
-# phase. PROJECT-RELATIVE keys (not bare basenames) so a future same-named file
-# in another project is not silently co-exempted. This set may ONLY shrink
-# (enforced by the ratchet test below).
-_KNOWN_DIRTY = {
-    "potential/main-card.md",
-}
-
 # Genuine manager-facing product tokens — stripped before the strict scan.
 _ALLOW = re.compile(r"\bWhatsApp\b|\bWebApp\b|\bwa\.me\b|\bt\.me\b")
 
@@ -74,28 +66,28 @@ def _hits(path: Path) -> list[str]:
     return _FORBIDDEN.findall(text)
 
 
-def _key(path: Path) -> str:
-    """Project-relative key for a flat manager spec, e.g. 'potential/main-card.md'."""
-    return f"{path.parent.name}/{path.name}"
-
-
 def test_flat_manager_specs_have_no_technical_content() -> None:
+    # Every flat manager spec is now clean (the migration ratchet emptied out in
+    # the potential-skills phase); there is no exemption set any more.
     offenders: dict[str, list[str]] = {}
     for f in _flat_md_files():
-        if _key(f) in _KNOWN_DIRTY:
-            continue
         hits = _hits(f)
         if hits:
             offenders[str(f.relative_to(_ROOT))] = sorted(set(hits))
     assert not offenders, f"technical content in manager specs: {offenders}"
 
 
-def test_known_dirty_baseline_only_shrinks() -> None:
-    """Ratchet: a baseline file that is gone OR already clean must be removed."""
-    for key in _KNOWN_DIRTY:
-        matches = [f for f in _flat_md_files() if _key(f) == key]
-        assert len(matches) == 1, f"{key}: expected one flat file, got {matches}"
-        assert _hits(matches[0]), f"{key} is now clean — remove it from _KNOWN_DIRTY"
+def test_skill_specs_under_500_lines() -> None:
+    # A SKILL.md must stay ≤500 lines (no bundled files — the read-only assistant
+    # cannot Read). An oversized spec is split into more manager skills, never
+    # trimmed into system/.
+    for proj in _SKILL_PROJECTS:
+        d = _DOCS / proj
+        if not d.is_dir():
+            continue
+        for f in sorted(d.glob("*.md")):
+            n = len(f.read_text(encoding="utf-8").splitlines())
+            assert n <= 500, f"{proj}/{f.name}: {n} lines > 500 (skill limit) — split it"
 
 
 # One probe per _FORBIDDEN clause, each crafted to hit ONLY its own clause

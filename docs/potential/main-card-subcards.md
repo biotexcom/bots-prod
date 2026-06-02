@@ -1,0 +1,82 @@
+---
+name: potential-main-card-subcards
+description: Use for the sub-cards and flows opened from the candidate card — the slim sub-card header, the status circles on a sub-card, the typing-a-reason then picking-a-date flows, the waiting toast, the green completion buttons, and how the card always returns to the bottom of the chat.
+---
+
+# The candidate card — sub-cards and flows
+
+> **!! STRICT RULE !!**
+> This document describes ONLY what the trainee sees in Telegram — buttons, messages, emojis, popups.
+> NO code, NO variable names, NO database columns, NO programming terms.
+> Every rule must be understandable by a non-technical person looking at the Telegram screen.
+
+For the card's text see **potential-main-card**; for its buttons see **potential-main-card-buttons**. The per-track sub-cards and their action buttons are described in potential-track-a / -b / -c / -d.
+
+## 1. The slim sub-card header
+
+Every sub-card (and every flow screen) shows a slim header — name, age + city, and the program line — but NOT the BMI, phones, or blood line of the main card:
+
+```
+<b>👩 Имя</b>
+NN лет  📍 Город
+
+🎯 <b>Программа</b>
+```
+
+**Why the sub-card header is slimmer:** inside a single action the trainee only needs to know who she is working on; the full anketa block would just push the action buttons down. The program line stays because it changes what some actions mean (for example the donor path).
+
+## 2. The status circle on a sub-card
+
+A sub-card with a date shows a status circle before its track line. Unlike the main card, a sub-card distinguishes a **repeat round** after a previous success from one after a previous failure:
+
+| Circle | On a sub-card means |
+|---|---|
+| 🟡 | First time, on time |
+| 🟠 | First time, overdue |
+| 🟢 | A repeat round after the previous cycle ended **well** |
+| ❌ | A repeat round after the previous cycle ended **badly** |
+
+```
+🟡 🌙 28 мая через 5 дн.          ← first period, on time
+🟠 💊 8 мая 21/21 ⚠️ 4 дн. назад  ← first coke cycle, overdue
+🟢 🌙 10 июн. через 18 дн.        ← second period, the first one started successfully
+❌ 🤒 15 июн. через 23 дн.        ← second treatment, the first was not treated
+```
+
+**Why repeat rounds carry the previous outcome:** when a step happens a second time, the trainee needs to remember how it went last time — a re-take after a clean result is routine, a re-take after a failure needs attention. The 🟢/❌ on the sub-card carries that history without opening anything. Sub-cards for the analyses result, the donor verdict, and the finale have no date, so they show no circle.
+
+## 3. Writing a reason, then picking a date (compound flows)
+
+Many actions take two steps: first the trainee types a short reason, the bot tidies it up (see potential-llm-normalization), then a calendar opens to pick the date. Examples: reschedule or cancel a period, stop a coke course, reschedule analyses, prescribe or cancel treatment, the Другое entry, reschedule a DIF or flight, "did not fly".
+
+- Cancelling on **either** step returns to the source sub-card and writes nothing — a half-finished action never leaves a stray record on the card.
+- A positive completion (e.g. `🟢 Готово`, `🟢 Начались`, `🟢 Пришла`, `🟢 Уколола`, `🟢 Улетела`) opens a calendar to pick the **actual** date, then saves.
+- Extending a coke course is the one reason-only action — it saves straight after the text, no calendar.
+
+**Why type-then-date and not date-then-type:** the reason is what the trainee is thinking about at the moment she acts ("задержка", "таблетки горькие"); capturing it first, while the bot tidies it, keeps the note attached to the right action before the mechanical date pick. Writing nothing on cancel means an abandoned action can never orphan a note on the card.
+
+## 4. The waiting toast and the flow screen
+
+When the trainee sends her text, a short message `⏳ Подождите, обрабатываю...` / `⏳ Kuting, qayta ishlanmoqda...` appears and is removed once the bot is done. The flow screen itself shows only the slim header and the prompt — no extra context block between them.
+
+## 5. When the bot cannot tidy the text (error surface)
+
+If the bot fails to process the text, the source sub-card (or main card) is shown again with a short banner explaining what happened — a temporary error (try again in a minute), a system error (try later), or a content error (rephrase). Nothing is saved; the trainee re-enters via the same button. The full behaviour is in potential-llm-normalization. If the bot asks a clarifying question and the trainee presses `[◀ Отмена]`, the question and her message are removed and the source screen comes back.
+
+## 6. One action per click
+
+Each button does exactly one thing. Finishing a period waiting does NOT also start the coke course — the trainee starts coke separately. Marking analyses as taken does NOT open a result-date picker by itself. The bot never chains one action into another on the trainee's behalf (the single exception — a doctor prescribing treatment — is in potential-track-b).
+
+**Why one action per click:** the manager is in control of every step. Auto-chaining would make the bot guess the next move, which is wrong far more often than it is right in this pipeline — so each action is a separate, deliberate tap.
+
+## 7. The card always returns to the bottom of the chat
+
+After any action that involved **typing a reason or picking a date**, the card reappears as a NEW message at the very bottom of the chat. The old card and the clutter that piled up during the action (the waiting animation, the calendar, the "X закрепил(а)…" service lines) disappear. The trainee never has to scroll up to find the card.
+
+The card keeps everything it had — same text, same buttons, same colours; only its **position** moves to the bottom. The tab bar at the top stays reachable and is not re-pinned. Plain taps that only open a submenu or switch a sub-card (no waiting animation, no calendar) keep the card in place — no flicker. When an action ends on the **list** instead (archive, return to calling), the list is likewise brought fresh to the bottom.
+
+**Why the card jumps to the bottom:** a calendar and the bot's service messages pile up above the card during an action, so leaving the card where it was would bury it mid-chat. Re-posting it at the bottom means the trainee's next tap is always on a clean, current card without scrolling.
+
+## 8. Editing her data mid-flow (the form)
+
+`[✏️ Изменить]` opens the candidate form (the Mini App). When she fills the missing fields and saves, the card **updates by itself** — for example the BMI and blood lines appear, and the 🧪🥼🤒 button turns from red to blue once the anketa is complete. If she is not currently looking at that card, nothing flickers; the update is skipped and she sees the fresh data next time she opens the card.

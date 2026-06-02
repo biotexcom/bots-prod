@@ -1,0 +1,123 @@
+---
+name: potential-main-card-buttons
+description: Use when the manager asks about the buttons on the candidate card — the ten-button keyboard, which buttons are blue, green or red and why, the popups that block an action, the 🌙💊 and 🧪🥼🤒 submenus, the BMI marks, and the buttons shown once she is in the program.
+---
+
+# The candidate card — buttons
+
+> **!! STRICT RULE !!**
+> This document describes ONLY what the trainee sees in Telegram — buttons, messages, emojis, popups.
+> NO code, NO variable names, NO database columns, NO programming terms.
+> Every rule must be understandable by a non-technical person looking at the Telegram screen.
+
+For the card's text and lines see **potential-main-card**; for the sub-cards and flows see **potential-main-card-subcards**.
+
+## 1. The standard keyboard (10 buttons)
+
+```
+[🌙💊]         [🧪🥼🤒]
+[🔖 Другое]    [💉 ДИФ]
+[✈️ Вылет]     [✏️ Изменить]
+[↩️ В обзвон]  [🗑 В архив]
+[◀ К списку]   [🔄 Передать]
+```
+
+- `[🌙💊]` opens the Track A submenu (🌙 Месячные / 💊 Коки) — see §6.
+- `[🧪🥼🤒]` opens the Track B submenu (🧪 / 🥼 / 🤒 / 🥼🥼) — see §5.
+- `[🔖 Другое]`, `[💉 ДИФ]`, `[✈️ Вылет]` are the other action buttons.
+- `[✏️ Изменить]` opens the candidate form (the Mini App) to edit her data.
+- `[↩️ В обзвон]`, `[🗑 В архив]` — leaving the pipeline (see potential-terminal).
+- `[◀ К списку]` — back to the list. `[🔄 Передать]` — hand her to another manager (see potential-transfer), always blue, shown in every mode.
+
+## 2. In-program card (only 3 buttons)
+
+Once she is in the program (she flew), the card drops all action buttons and shows only:
+
+```
+[✏️ Изменить]
+[◀ К списку]   [🔄 Передать]
+```
+
+**Why the in-program card is stripped down:** once she has flown she is enrolled — there are no more pipeline steps to assign, so the action buttons would do nothing. Only edit, back, and transfer stay useful. (If she is later returned to the queue and re-enters, her card becomes the full keyboard again.)
+
+## 3. Button colours — the three-colour system
+
+Every action button is blue, green or red:
+
+| Colour | Meaning |
+|---|---|
+| 🔵 blue | Available, nothing blocking |
+| 🟢 green | This action is currently active / in progress |
+| 🔴 red | This action is blocked right now (a popup explains why) |
+
+The colour is decided by these rules, checked top to bottom — the first that applies wins:
+
+| # | Situation | 🌙💊 | 🧪🥼🤒 | 🔖 Другое | 💉 ДИФ | ✈️ Вылет |
+|---|---|---|---|---|---|---|
+| 1 | 1st doctor rejected her | 🔴 | 🔴 | 🔴 | 🔴 | 🔴 |
+| 2 | 🔖 Другое is active | 🔴 | 🔴 | 🟢 | 🔴 | 🔴 |
+| 3 | The anketa is incomplete | 🔵 | 🔴 | 🔵 | 🔵 | 🔵 |
+| 4 | This very action is active | 🟢 | 🟢 | — | 🟢 | 🟢 |
+| 5 | Some other action is active (not Другое) | 🔵 | 🔵 | 🔴 | 🔵 | 🔵 |
+| 6 | Otherwise | 🔵 | 🔵 | 🔵 | 🔵 | 🔵 |
+
+**Green** means: Track A — a period is awaited or a coke course is active; Track B — any of its four stages is active; 🔖 Другое — Другое is active; 💉 / ✈️ — that step is scheduled.
+
+**Why no limit on parallel actions:** real cases overlap — a girl can take her coke course, wait for a doctor, and have a flight booked at the same time. The bot does not cap how many run at once; the colours just tell the trainee which are live. The two hard blocks are the exceptions: a 1st-doctor rejection stops everything (rule 1), and 🔖 Другое is exclusive (rule 2).
+
+### 3.1. The 🔖 Другое exclusivity
+
+Другое is a "waiting reason" that blocks the rest. While it is active, every other action button is red. While any other action is active, the Другое button is red. (Only an awaited coke course does not block starting Другое.) See potential-track-c.
+
+### 3.2. Archive and Return colours
+
+`[↩️ В обзвон]` and `[🗑 В архив]` are red while any action is active (finish or close actions first). After a 1st-doctor rejection the split is deliberate: `[↩️ В обзвон]` stays red (blocked), but `[🗑 В архив]` turns blue — archive is the expected next move. See potential-terminal.
+
+## 4. Blocking popups
+
+| When | Popup (RU / UZ) |
+|---|---|
+| Tap a red button after a doctor rejection | the doctor-rejected popup for that action |
+| Tap an action while 🔖 Другое is active | `⚠️ Сначала закрой «Другое»` / `⚠️ Avval «Boshqa» ni yoping` |
+| Tap 🔖 Другое while another action is active | `⚠️ Сначала закрой активные действия` / `⚠️ Avval faol harakatlarni yoping` |
+| Tap 🧪🥼🤒 while the anketa is incomplete | `⚠️ Заполните: <список полей>` / `⚠️ To'ldiring: <ro'yxat>` |
+
+## 5. The 🧪🥼🤒 submenu + anketa gate
+
+Tapping `[🧪🥼🤒]` first checks the anketa is complete (8 fields: name, age, city, phone, height, weight, caesareans, children — blood type is NOT required). If anything is missing → the fill-in popup, and the button itself is red as an early warning. When complete, the submenu opens:
+
+```
+[🧪 Анализы]   [🥼 1-й врач]
+[🤒 Лечение]   [🥼🥼 2-й врач]
+[◀ Назад]
+```
+
+Only the four stage buttons + `[◀ Назад]` — the `✏️ Изменить`, `↩️ В обзвон`, `🗑 В архив` buttons are NOT repeated in the submenu. Submenu colours: an active stage is green; 🤒 Лечение is red when not active (it can only be started by the doctor); 🥼🥼 is red when not active and she is over 31 (donor not possible by age). The submenu shows the full header and all track lines, like the main card. The stages and their sub-cards are described in potential-track-b.
+
+**Why the medical track is gated on a complete anketa:** the doctor needs her full data to judge suitability, and the program choice that follows depends on her age — so the bot blocks the whole medical track until the anketa is complete (see potential-track-b).
+
+## 6. The 🌙💊 submenu
+
+Tapping `[🌙💊]` opens:
+
+```
+[🌙 Месячные]   [💊 Коки]
+[◀ Назад]
+```
+
+`🌙 Месячные` is green while a period is awaited, blue otherwise; `💊 Коки` is green while a coke course is active, blue otherwise. No red buttons inside this submenu. Only the two action buttons + `[◀ Назад]`. The period and coke flows are in potential-track-a.
+
+## 7. BMI marks
+
+The BMI line shows a warning mark when weight is out of the healthy range:
+- Normal → `📏 165/58 (ИМТ 21)` (whole number).
+- Under range → `📏 165/47 (ИМТ 17.3 ❗⬆️2кг)` — needs to **gain** ~2 kg.
+- Over range → `📏 165/100 (ИМТ 36.7 ❗⬇️10кг)` — needs to **lose** ~10 kg.
+
+**Why show the kilograms to change:** the trainee is not a doctor, so a bare BMI number means little. The `❗⬆️`/`❗⬇️` mark with the kilograms tells her directly whether weight is a concern and roughly how far off it is.
+
+## 8. After an action — toasts and cleanup
+
+- After archiving → toast `🗑 Перемещена в архив` / `🗑 Arxivga ko'chirildi`. After returning to calling → toast `↩️ Возвращена в обзвон` / `↩️ Qo'ng'iroqqa qaytarildi`.
+- The `[◀ Назад]` / cancel button is always the **leftmost** in its row.
+- The 🌙💊 and 🧪🥼🤒 submenus contain ONLY action buttons + `[◀ Назад]`; edit / return / archive live only on the main card.

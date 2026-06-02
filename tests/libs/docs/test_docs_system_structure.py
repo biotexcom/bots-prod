@@ -72,3 +72,13 @@ def test_potential_system_track_b_exists() -> None:
 
 def test_potential_system_terminal_exists() -> None:
     assert (_DOCS / "potential" / "system" / "terminal.md").is_file()
+
+
+def test_potential_main_card_split_files_exist() -> None:
+    d = _DOCS / "potential"
+    for stem in ("main-card", "main-card-buttons", "main-card-subcards"):
+        assert (d / f"{stem}.md").is_file()
+
+
+def test_potential_system_main_card_exists() -> None:
+    assert (_DOCS / "potential" / "system" / "main-card.md").is_file()
