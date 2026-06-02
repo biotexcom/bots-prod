@@ -1,0 +1,98 @@
+# System — potential candidate list
+
+Technical twin of the `potential-list`, `potential-list-sorting`, and
+`potential-list-filters-search` skills. Source of truth: `potential/` code.
+Cross-links: `system/main-card.md` (what a row opens), `system/card-modes.md`
+(`compute_card_mode`), `system/events-catalog.md` (the event fold that builds a
+row), `system/redis-keys.md` (the persisted UI state).
+
+## Screens ↔ files
+
+| Surface | File · symbol |
+|---|---|
+| List message text | `render/list_view.py::build_list_text` |
+| List keyboard | `render/list_view.py::build_list_keyboard` |
+| Render + fire-and-forget | `render/list_view.py::render_list` / `fire_and_forget_list_render` / `drain_pending_list_renders` |
+| Header date phrase | `render/weekday.py::header_date_phrase` (+ `weekday_short`, `format_day_month_short`, `_MONTH_SHORT_RU/UZ`) |
+| Name (full, no abbreviation) | `render/name_format.py::format_list_name` |
+| Active-row line + treatment-yield render | `render/formatting.py::format_candidate_view` |
+| Idle (💤) line | `render/idle_line.py::build_idle_line` |
+| Per-track active list lines | `render/track_a_list_line.py`, `track_b_list_line.py`, `track_c_list_line.py`, `track_d_list_line.py` |
+| Relative-date phrase | `render/relative_date.py::relative_date_phrase` |
+| Card-selection + pagination rows | `render/keyboard_parts.py::build_card_selection_row` / `build_pagination_row` / `DEAD_END_POPUP` |
+| Filter overlay keyboard | `render/filter_view.py` (`fire_and_forget_filter_keyboard` / `fire_and_forget_filter_with_list`) |
+| Search overlay keyboard | `render/search_view.py` (`fire_and_forget_search_keyboard` / `fire_and_forget_search_with_list`) |
+| Page / refresh / open handlers | `handlers/list.py` (`handle_pot_list_page`, `handle_pot_refresh`, `handle_pot_list_open`; `create_list_router`) |
+| Filter handlers | `handlers/filter_menu.py` (open / pick / reset / back / back-from-sub / sub-pick / paginate) |
+| Search handlers | `handlers/search.py` (open / text / reset / back / paginate) |
+| List/tab-return helper | `handlers/navigate_to_list.py::fetch_list_preserving_ui` |
+| Page assembly + paginate | `services/list_service.py::ListPageService.fetch_page` |
+| Per-category counts | `services/filter_counts_service.py` (+ `ListPageService._compute_counts`, identical numbers) |
+| Folded-row cache | `services/list_cache.py::ListRowCache` |
+| Models | `models/list_page.py` (`ContactRow`, `CandidateRow`, `ListPageData`), `models/enums.py` |
+
+## Callbacks (registered)
+
+`PotListPage`, `PotRefresh`, `PotListOpen` (list router); `PotFilterMeta`
+(`OPEN`/`RESET`/`BACK_TO_LIST`/`BACK_FROM_SUB`), `PotFilterPick`,
+`PotSubFilterPick`, `PotFilterPage` (filter router); `PotSearchMeta`
+(`OPEN`/`RESET`/`BACK`), `PotSearchPage` + a `SearchSG.waiting_query` message
+handler (search router). FSM: `CardSG.viewing` set on open; `SearchSG.waiting_query`
+during search input.
+
+## Row build pipeline (`ListPageService`)
+
+`fetch_page` (post-fold filtering — predicates are event-derived, not SQL-comparable):
+1. `_load_folded_rows(telegram_id)` — cache hit → return; miss → `reader.get_page(filter_=None, offset=0, limit=_UNFILTERED_LIMIT=10_000)` → `events.get_batch_for_contacts([ids])` (one bulk fetch, no N+1) → per row `_build_candidate_row`.
+2. `_build_candidate_row` order is load-bearing (PM-S11-24): `fold_card_states(events, now, program_type)` → `compute_is_fresh_cycle(events)` → build `CandidateRow` → `compute_priority_group(row)` → `copy.replace(priority_group=…)` → `compute_sort_key(row, now)` → `copy.replace(sort_key=…)`.
+3. `counts = _compute_counts(all_rows)` unless caller preloads (filter overlay preloads via `FilterCountsService`).
+4. base sort `all_rows.sort(key=r.sort_key)`.
+5. filter: `[r for r in all_rows if matches_filter(filter_, r)]`, then re-sort `compute_filtered_sort_key(r, filter_, now)`.
+6. sub-filter counts (`compute_sub_counts`) when `filter_ in CATEGORY_SUBS`; sub-filter narrowing `matches_sub_filter`.
+7. search narrowing: `q in (r.name or "").lower()` (substring, case-insensitive). `sub_filter` and `search_query` are mutually exclusive (`ValueError` if both passed).
+8. paginate `PAGE_SIZE` (= `potential/common/constants.py::PAGE_SIZE`, 5). Page clamp to `[1, total_pages]`, log `list_page_clamped` on change. `prev_neighbour_row` / `next_neighbour_row` = the rows straddling the page boundary (icon hint on ◀/▶).
+
+`ListPageData.total_unfiltered` is set only when a filter or search is active (drives the `shown/total` header split).
+
+## Sort & priority
+
+**Priority groups** — `models/enums.py::PriorityGroup` (IntEnum, value = list position):
+`NEW=0, FINAL=1, DIF=2, DOCTOR_2ND=3, DOCTOR_1ST=4, TREATMENT=5, ANALYSES=6, COKE=7, WAITING_PERIOD=8, OTHER=9, IDLE=10`.
+
+`compute_priority_group(row)` (`services/track_state/priority.py`):
+- `list_visible_tracks(row)` → letters from {A,B,C,D} that are active (`is_a_active`, `TrackBStageKind.ACTIVE` in any B stage, `track_c.kind == OTHER_ACTIVE`, `is_d_active`).
+- `group_for_track` maps each visible letter to a `PriorityGroup` (D→FINAL if `is_d_flight` else DIF; A→COKE if coke ACTIVE else WAITING_PERIOD; B→doctor_1st/doctor_2nd/analyses/treatment by ACTIVE stage; C→OTHER).
+- **Treatment yielding**: `non_treatment = [g for g in groups if g != TREATMENT]`; return `min(non_treatment)` if any, else `min(groups)`. So treatment determines the group only when it is the *only* active group (🔖 OTHER is a separate group, not "treatment", so treatment+other → treatment stays — matches the manager rule).
+- no visible tracks → `NEW` if `is_fresh_cycle` else `IDLE`.
+
+**Within-group sort** — `compute_sort_key(row, today)` → `(int(group), within, -pipeline_ts, -id)`. NEW/IDLE use `within=0` (so they order by `pipeline_added_at` desc, newest first). Active groups: `within = _determining_track_date` = days-to-event of the determining track, where treatment is pushed to `999` when >1 track is visible (mirrors the yield). Overdue = negative days sort first.
+
+**Filtered sort** — `compute_filtered_sort_key(row, filter_, today)` → `(sub_group, days_to_event, -pipeline_ts, -id)`. Sub-group order matches the button icon order L→R: TRACK_A coke(0)<period(1); TRACK_B treatment(0)<doctor(1)<donor(2)<other(3) per `_track_b_sub_group`; TRACK_D flight(0)<dif(1); TRACK_C single group.
+
+## Filter predicates (`services/track_state/filter_predicates.py`)
+
+`matches_filter(category, row)`: `IN_PROGRAM` card mode → never matches (enrolled women never appear). `NEW`/`IDLE` match the priority group directly; the four track categories match via `_GROUP_TO_CATEGORY` (FINAL+DIF→TRACK_D, TREATMENT+DOCTOR_1ST+DOCTOR_2ND+ANALYSES→TRACK_B, COKE+WAITING_PERIOD→TRACK_A, OTHER→TRACK_C). Because a row has exactly one `priority_group`, it matches exactly one category — the "one contact = one filter" invariant.
+
+`CATEGORY_SUBS`: TRACK_A→(COKE,PERIOD); TRACK_B→(DONOR,DOCTOR,TREATMENT,ANALYSES); TRACK_D→(FLIGHT,DIF). `matches_sub_filter` encodes the exclusions: PERIOD excludes rows where coke is ACTIVE (coke outranks); the B sub-filters disambiguate by `substage`/per-stage kind so a treatment-active row with an active doctor stage counts as DOCTOR, not TREATMENT.
+
+**Filter migration** — `filter_migration.py::parse_filter_or_default`: current values pass through; legacy values (`period`/`analyses`/`coke`/`new`/`other`/… from the S11 and pre-S11 eras) map via `_LEGACY_TO_NEW` (logs `filter_legacy_value_migrated`); anything unknown → `None` + `filter_legacy_value_normalised` WARN (next `save_ui_state` overwrites the stale string, so the WARN does not repeat). `parse_sub_filter_or_default` parses `SubFilterKind` or WARN→None.
+
+## List cache (`services/list_cache.py`)
+
+`ListRowCache` = per-trainee `TTLCache(maxsize=2000, ttl=15s)` of the UNFILTERED folded `list[CandidateRow]`. Allowed in memory by the project rule (TTLCache with acceptable post-restart miss); single-process/worker + `events_isolation` ⇒ no cross-process/same-tid race. `get` returns the list **by reference** — `fetch_page` copies (`list(...)`) before its in-place sort so the cached order is never corrupted. Busted by: `invalidate(tid)` on every list-/tab-return (`fetch_list_preserving_ui`) and on 🔄 refresh (`handle_pot_refresh`), on reassignment (see `system/transfer.md`), and by the 15s TTL. A hit therefore only ever serves rapid in-list navigation (pagination/filter/search). Cross-link `system/redis-keys.md`.
+
+## Return-to-list state
+
+`handlers/navigate_to_list.py::fetch_list_preserving_ui` is the shared list/tab-return path: `invalidate` → read `PotentialUIState` (page/filter/search/sub_filter) → `fetch_page` preserving them (search nulled when a filter is active) → **empty-filter fallback**: if a filter/search yields zero rows it logs `list_filter_fallback_empty_results`, clears filter+search+sub_filter, and refetches page 1 of the full list → `save_ui_state` with `opened_contact_id=None`. `handle_pot_refresh` and `/start` reset to page 1 / no filter / no search directly. UI-state field semantics + TTL: `system/redis-keys.md`.
+
+## Header / formatting facts
+
+- Header: `ListTemplates.header_today` / `header_with_filter` + `weekday.header_date_phrase`. Weekday maps `_DOW_RU`/`_DOW_UZ`; month short maps `_MONTH_SHORT_RU`/`_MONTH_SHORT_UZ` (manager `list.md` §1.4 table matches these exactly). Avoids `locale.setlocale`.
+- Row dispatch in `build_list_text`: `PriorityGroup.NEW` → `ListTemplates.row(is_new=True)`; `IDLE` → `build_idle_line`; else `format_candidate_view(row, today, filter_)`.
+- `relative_date_phrase`: `0→сегодня/bugun`, `1→завтра/ertaga`, `-1→1 день назад/1 kun oldin`, `>1→через N …`, `<-1→N … назад`. Bilingual via `_lang_var` + `_plural_ru`/`_plural_uz`.
+- Idle winner pick (`build_idle_line`): collect closed candidates across coke/period/track_b/track_c/track_d, `sort((close_date, event_id), reverse=True)`, take first. Status icon: `CLOSED_SUCCESS→✅`, doctor icons (🥼/🥼🥼)→🔴, else ❌. Coke idle appends `coke_total_days/(_COKE_TOTAL × (1+extension_count))`.
+
+## Notes / dead code
+
+- **Name is shown in FULL.** `format_list_name` returns `raw.strip()` (or `без имени`/`ismsiz` when empty) — there is **no** abbreviation. The manager `list.md` §1.3 was corrected to match (older spec described first-name + initials). `name_format.py::shorten_name` is a thin alias of `format_list_name` and is **dead** (no caller outside its own module / tests) — candidate for removal.
+- `ListPageService._compute_counts` deliberately duplicates `FilterCountsService.compute_counts` so the service can fold events once; both run `matches_filter` over the full set and must stay in sync.

@@ -48,12 +48,12 @@ In all three cases the candidate appears in the list **immediately** after the p
 
 1. <b>Дилнора</b> 🆕
 2. <b>Зарема</b> 🆕
-3. ⚠️ <b>Шахноза Х.</b>
+3. ⚠️ <b>Шахноза Хамидова</b>
    ↳ 🌙 12 мая через 5 дн.
    ▶ expandable block: перенесли из-за болезни
-4. <b>Гульнара К.</b>
+4. <b>Гульнара Каримова</b>
    ↳ 💊 22 мая 5/21
-5. <b>Камила И.</b>
+5. <b>Камила Исраилова</b>
    ↳ 🧪 20 мая через 2 дн.
 
 [1][2][3][4][5]
@@ -91,7 +91,7 @@ Weekdays — RU: пн/вт/ср/чт/пт/сб/вс. UZ: dush/sesh/chor/pay/juma
 
 **Example — two active actions (✈️ flight + 🤒 treatment):**
 ```
-3. <b>Камила И.</b>
+3. <b>Камила Исраилова</b>
    ↳ ✈️ 25 мая через 18 дн.
    ▶ expandable block: перенесли на следующую неделю
    ▶ expandable block: 🤒 антибиотики 2 недели
@@ -100,23 +100,18 @@ Weekdays — RU: пн/вт/ср/чт/пт/сб/вс. UZ: dush/sesh/chor/pay/juma
 
 **Example — one action without text:**
 ```
-4. <b>Гульнара К.</b>
+4. <b>Гульнара Каримова</b>
    ↳ 💊 22 мая 5/21
 ```
 No text entered → no blockquote.
 
-### 1.3. Name abbreviation
+### 1.3. Name shown in full
 
-| Full name | In list |
-|---|---|
-| `Дилнора` | `Дилнора` |
-| `Гульнара Каримова` | `Гульнара К.` |
-| `Камила Исраилова Болатовна` | `Камила И. Б.` |
+The list shows the candidate's **full name** exactly as stored, only with surrounding spaces trimmed. There is no abbreviation — `Гульнара Каримова` stays `Гульнара Каримова`, not `Гульнара К.`.
 
-One word → full. Two+ words → first in full, rest abbreviated to first letter + dot.
-On the card — full name (see potential-main-card).
+If the name is empty → `без имени` / `ismsiz`.
 
-**Why abbreviate only in the list:** the list is a dense overview where a long three-part name would push the row width and crowd the icons; the card has room for the full name, so identity is never lost — just compacted where space is tight.
+**Why the full name and not initials:** an earlier version shortened multi-word names to first-name + initials to save row width, but that made two candidates with the same first name almost indistinguishable at a glance. The list now always shows the whole name; the card shows the same full name (see potential-main-card).
 
 ### 1.4. Month abbreviations
 

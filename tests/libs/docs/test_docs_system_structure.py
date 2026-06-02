@@ -60,3 +60,7 @@ def test_potential_list_split_files_exist() -> None:
     d = _DOCS / "potential"
     for stem in ("list", "list-sorting", "list-filters-search"):
         assert (d / f"{stem}.md").is_file(), f"missing flat skill {stem}.md"
+
+
+def test_potential_system_list_exists() -> None:
+    assert (_DOCS / "potential" / "system" / "list.md").is_file()
