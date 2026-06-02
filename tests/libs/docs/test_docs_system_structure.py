@@ -64,3 +64,7 @@ def test_potential_list_split_files_exist() -> None:
 
 def test_potential_system_list_exists() -> None:
     assert (_DOCS / "potential" / "system" / "list.md").is_file()
+
+
+def test_potential_system_track_b_exists() -> None:
+    assert (_DOCS / "potential" / "system" / "track-b.md").is_file()

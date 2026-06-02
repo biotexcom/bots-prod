@@ -36,7 +36,6 @@ _PROJECTS = ("potential", "call", "ad_telegram")
 _KNOWN_DIRTY = {
     "potential/main-card.md",
     "potential/terminal.md",
-    "potential/track-b.md",
 }
 
 # Genuine manager-facing product tokens — stripped before the strict scan.

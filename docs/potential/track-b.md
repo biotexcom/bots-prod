@@ -40,8 +40,10 @@ Full header + ALL track lines. Only stage buttons + `[◀ Назад]`.
 
 Before opening the submenu, the bot checks 8 fields: name, age, city, phone, height, weight, cesarean count, children count. Blood type NOT required.
 
-Missing fields → popup: `⚠️ Заполните: <list>` / `⚠️ To'ldiring: <list>`. Button `[🧪🥼🤒]` on main card styled `danger` (red) when anketa incomplete.
-When trainee fills missing fields via webapp (✏️) and saves the form → card re-renders automatically → button `[🧪🥼🤒]` becomes blue (primary) if all 8 fields are now filled.
+Missing fields → popup: `⚠️ Заполните: <список>` / `⚠️ To'ldiring: <ro'yxat>`. The `[🧪🥼🤒]` button on the main card is red while the anketa is incomplete.
+When the trainee fills the missing fields through the form (✏️) and saves → the card refreshes by itself → `[🧪🥼🤒]` turns blue once all 8 fields are present.
+
+**Why the medical track is gated on a complete anketa:** the doctor needs the girl's full data (age, height, weight, caesareans, children) to judge suitability, and the program choice that follows depends on her age. Letting analyses start with a half-empty card would send the doctor incomplete information, so the bot blocks the whole medical track until the anketa is complete and shows the red button as an early warning before the popup.
 
 ### 1.2. Program choice (all contacts with known age)
 
@@ -73,7 +75,9 @@ When entering 🧪 from EMPTY/CLOSED AND age is known → program choice screen 
 [❓ Другое]
 [◀ Назад]
 ```
-`[❓ Другое]` — keeps current program unchanged, goes straight to analyses calendar as retake (`is_retake=True`). Use when trainee wants retake without changing program.
+`[❓ Другое]` — keeps the current program unchanged and goes straight to the analyses calendar as a repeat round. Use when the trainee wants another round of analyses without changing the program.
+
+**Why a program-choice screen at all:** the very first analyses appointment is also where the program (surrogate, or surrogate + donor) is decided, because the donor path needs a second doctor later. On a repeat round the program is already set, so `[❓ Другое]` lets the trainee skip the question and go straight to the new date.
 
 **Age > 31 — donor blocked:** `[🥚 Сурмама + донор]` styled `danger` (red). If pressed → popup: `⚠️ Девушка старше 31, не может быть донором` / `⚠️ Qiz 31 yoshdan katta, donor bo'la olmaydi`. Only `[👶 Сурмама]` can be selected.
 
@@ -89,8 +93,8 @@ Program is written to DB only when the calendar date is saved (not on program ch
 |---|---|
 | EMPTY | Program choice (if needed) → calendar (appointment date) |
 | ACTIVE | Sub-card with action buttons |
-| closed successfully | Calendar → retake (`is_retake=True`) |
-| closed with negative outcome | Calendar → retake (`is_retake=True`) |
+| Closed successfully | Calendar → a repeat round of analyses |
+| Closed with a negative outcome | Calendar → a repeat round of analyses |
 
 ### 2.2. Analyses sub-card (ACTIVE)
 
@@ -138,7 +142,9 @@ LLM text (reason) → calendar (cancel date) → main card.
 
 ### 2.5. Retake
 
-After CLOSED (submitted or no-show) → pressing 🧪 opens calendar for a new cycle with `is_retake=True`. New cycle does NOT reset other stages (🥼, 🤒, 🥼🥼).
+After the analyses close (submitted or no-show) → pressing 🧪 opens a calendar for a new round. The new round does NOT reset the other stages (🥼, 🤒, 🥼🥼).
+
+**Why a repeat round leaves the other stages alone:** a girl often re-takes analyses while her doctor visit or treatment is still in progress (a bad result, a missing test). Resetting the other stages on every repeat would erase that live work, so each stage closes and reopens on its own.
 
 ### 2.6. Navigation
 
@@ -198,21 +204,21 @@ Shows closed analyses line (if exists). Picks date → main card.
 **`[🟢 Подходит]` / `[🟢 Mos keladi]`** — calendar only.
 Pick verdict date → main card. Doctor stage closes as success.
 
-**`[🤒 Лечение]` / `[🤒 Davolanish]`** — compound 2-stage (THE ONLY auto-transition in the project).
-LLM text (what doctor prescribed) → calendar (treatment end date) → **two events in one transaction:**
-1. `analysis_result(verdict=treatment_needed)` → 🥼 closes ✅
-2. `action_scheduled(kind=treatment)` → 🤒 opens as ACTIVE
+**`[🤒 Лечение]` / `[🤒 Davolanish]`** — compound 2-stage (the ONLY place in the whole pipeline where one action opens another by itself).
+LLM text (what the doctor prescribed) → calendar (treatment end date) → in one step the doctor visit closes as a success AND a treatment opens, active, with the prescribed text.
 
 Main card after: `🟢 🥼 28 мая` + `🟡 🤒 10 июн. через 13 дн.` + accordion.
 
-If 🤒 already ACTIVE when trainee presses `[🤒 Лечение]` from 🥼 → text is MERGED (existing + new combined by LLM into one description).
+If a treatment is already active when the trainee presses `[🤒 Лечение]` from 🥼 → the new text is MERGED with the existing treatment description into one note.
+
+**Why this is the only automatic chain:** elsewhere every step is a separate manual click (the bot never decides the next action for the manager). The one exception is a doctor prescribing treatment: medically, "needs treatment" and "treatment started" are the same moment, so the bot records both at once instead of making the trainee re-open the card to start treatment.
 
 **`[🔴 Не подходит]` / `[🔴 Mos kelmaydi]`** — compound 2-stage → **GLOBAL STOP.**
-LLM text (reason) → calendar (rejection date) → two events atomically:
-1. `analysis_result(verdict=rejected)`
-2. `contact_rejected`
+LLM text (reason) → calendar (rejection date) → the doctor visit closes as a rejection AND the candidate is marked rejected.
 
-**GLOBAL STOP** closes ALL active tracks (period, coke, treatment, other, DIF, flight) in one transaction. Card enters doctor rejected mode (all buttons red except archive): all buttons red except `[🗑 В архив]` (blue).
+**GLOBAL STOP** closes ALL active actions at once — period, coke, treatment, Другое, DIF, flight — in a single step. The card then shows every action button red except `[🗑 В архив]` (blue), and `[↩️ В обзвон]` is blocked.
+
+**Why a 1st-doctor rejection stops everything:** if the doctor says she is not suitable, nothing else in the pipeline makes sense any more — there is no point waiting on her period, her coke course, or a flight. Closing every action in one step prevents a half-stopped candidate with stray active deadlines, and the only sensible next move (archive) is the one button left blue.
 
 **`[📅 Перенести]`** — compound 2-stage.
 LLM text → calendar → main card.
@@ -230,10 +236,12 @@ LLM text → calendar → main card.
 
 ### 3.5. Global stop — key rules
 
-- Triggered ONLY by 🥼 1st doctor rejection. 🥼🥼 rejection does NOT trigger global stop.
-- Closes: period(WAITING), coke(ACTIVE), treatment(ACTIVE), other(ACTIVE), DIF(rescheduled), flight(rescheduled).
-- Card mode → REJECTED. All buttons red except archive (blue).
-- `[↩️ В обзвон]` blocked with popup: `⚠️ Нельзя вернуть — врач запретил, только в архив`.
+- Triggered ONLY by a 🥼 1st doctor rejection. A 🥼🥼 2nd doctor rejection does NOT stop everything (see §5).
+- Closes every action that is still active: an awaited period, an active coke course, an active treatment, an active Другое, a scheduled DIF, a scheduled flight.
+- The card switches to the doctor-rejected state: all action buttons red, only `[🗑 В архив]` blue.
+- `[↩️ В обзвон]` is blocked with popup: `⚠️ Нельзя вернуть — врач запретил, только в архив` / `⚠️ Qaytarib bo'lmaydi — shifokor taqiqlagan, faqat arxivga`.
+
+**Why Return is blocked but Archive stays open:** a doctor's "not suitable" is a medical no — sending her back to the calling queue to be phoned again would waste the next trainee's time. Archive is the correct, permanent exit, so it is the one terminal button kept available.
 
 ---
 
@@ -246,7 +254,9 @@ LLM text → calendar → main card.
 | EMPTY / CLOSED | Popup: `⚠️ Лечение назначает только врач` / `⚠️ Davolanishni faqat shifokor belgilaydi` |
 | ACTIVE | Sub-card with action buttons |
 
-**Treatment can ONLY be started by the doctor** (via `[🤒 Лечение]` on the 🥼 sub-card). Pressing `[🤒 Лечение]` directly from submenu shows popup — blocked.
+**Treatment can ONLY be started by the doctor** (via `[🤒 Лечение]` on the 🥼 sub-card). Pressing `[🤒 Лечение]` directly from the submenu shows the popup — blocked.
+
+**Why treatment cannot be started from the submenu:** treatment is always a doctor's prescription, never the trainee's own decision. Forcing it to begin only from the doctor verdict keeps the card honest — a treatment line always means a real medical instruction, never a note the trainee invented.
 
 ### 4.2. Treatment sub-card (ACTIVE)
 
@@ -344,7 +354,9 @@ Pick verdict date → main card. Program → `🎯 Сурмама + донор`.
 **`[🔴 Не подходит]` / `[🔴 Mos kelmaydi]`** — compound 2-stage.
 LLM text (reason) → calendar → main card. Program downgrades to `🎯 Сурмама`.
 
-**Important:** 🥼🥼 rejection does NOT trigger global stop. Contact continues normally as surrogate. All buttons stay in normal colors.
+**Important:** a 🥼🥼 rejection does NOT trigger a global stop. The candidate continues normally as a surrogate. All buttons stay in their normal colours.
+
+**Why the 2nd doctor is donor-only and age-gated, and why its rejection is harmless:** the 2nd doctor decides one thing only — whether she can also be an egg donor, which is possible only up to a certain age. A "no" there means she simply stays an ordinary surrogate; nothing about her surrogate path changes. That is the opposite of a 1st-doctor rejection (§3.5), which ends everything — so the 2nd verdict never stops the pipeline.
 
 **`[📅 Перенести]`** — compound 2-stage.
 LLM text → calendar → main card.
