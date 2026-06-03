@@ -24,9 +24,6 @@ from potential.features.potential_pipeline.render.main_card import (
     fire_and_forget_card_render,
     get_missing_anketa_fields,
 )
-from potential.features.potential_pipeline.render.sub_analyses_result import (
-    fire_and_forget_sub_analyses_result_render,
-)
 from potential.features.potential_pipeline.render.sub_analyses_waiting import (
     fire_and_forget_sub_analyses_waiting_render,
 )
@@ -182,22 +179,15 @@ def create_analyses_menu_router() -> Router:
             return
 
         if card.analyses.kind == TrackBStageKind.ACTIVE:
-            if track_b.submitted_at is not None:
-                fire_and_forget_sub_analyses_result_render(
-                    cb.bot,
-                    telegram_id,
-                    card=card,
-                    state=track_b,
-                    msg_id=msg_id,
-                )
-            else:
-                fire_and_forget_sub_analyses_waiting_render(
-                    cb.bot,
-                    telegram_id,
-                    card=card,
-                    state=track_b,
-                    msg_id=msg_id,
-                )
+            # Bug 4: the analyses RESULT screen is gone — analyses is ONE
+            # "ждём приёма" waiting screen for the whole active stage.
+            fire_and_forget_sub_analyses_waiting_render(
+                cb.bot,
+                telegram_id,
+                card=card,
+                state=track_b,
+                msg_id=msg_id,
+            )
             logger.info(
                 "submenu_analyses_sub_card",
                 telegram_id=telegram_id,

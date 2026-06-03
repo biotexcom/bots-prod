@@ -328,31 +328,6 @@ async def handle_pot_card_action(
         )
         return
 
-    if action == CardAction.ANALYSES:
-        # Lazy imports avoid loading Track B flow modules unless ANALYSES clicked.
-        from potential.features.potential_pipeline.handlers.track_b.analyses_picker import (  # noqa: E501
-            enter_analyses_picker,
-        )
-        from potential.features.potential_pipeline.handlers.track_b.dispatcher import (
-            handle_analyses_entry,
-        )
-        from potential.features.potential_pipeline.handlers.track_b.program_choice import (  # noqa: E501
-            enter_program_choice,
-        )
-
-        await handle_analyses_entry(
-            callback,
-            state,
-            contact_id=contact_id,
-            callback_answer=callback_answer,
-            card_fetcher=card_fetcher,
-            enter_analyses_picker=enter_analyses_picker,
-            enter_program_choice=enter_program_choice,
-            program_type_setter=program_type_setter,
-            settings=settings,
-        )
-        return
-
     if action == CardAction.ARCHIVE:
         card = await safe_fetch_card(
             card_fetcher,

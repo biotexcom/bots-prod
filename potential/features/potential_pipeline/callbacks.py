@@ -218,7 +218,6 @@ class TrackBSubAction(StrEnum):
     VERDICT_OK = "verdict_ok"  # [✅ Подходит] — S14 relabeled from "Всё ок"
     VERDICT_TREATMENT = "verdict_treatment"  # [🤒 Лечение]
     VERDICT_REJECTED = "verdict_rejected"  # [❌ Не подошла] — S14 relabeled
-    RESULT_RESCHEDULE = "result_reschedule"  # [📅 Перенести] — S14 Task 8.7
     RESULT_BACK = "result_back"  # [◀ Назад]
 
     # Sub-treatment card:

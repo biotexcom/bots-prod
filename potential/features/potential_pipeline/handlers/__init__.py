@@ -80,10 +80,6 @@ from potential.features.potential_pipeline.handlers.track_b.analyses_reschedule_
     AnalysesRescheduleSG,
     create_analyses_reschedule_router,
 )
-from potential.features.potential_pipeline.handlers.track_b.analyses_result_reschedule_flow import (  # noqa: E501
-    AnalysesResultRescheduleSG,
-    create_analyses_result_reschedule_router,
-)
 from potential.features.potential_pipeline.handlers.track_b.analyses_submit import (
     create_analyses_submit_router,
 )
@@ -206,7 +202,6 @@ _TEXT_INPUT_GROUPS: tuple[type[StatesGroup], ...] = (
     CokeStopSG,
     AnalysesCancelSG,
     AnalysesRescheduleSG,
-    AnalysesResultRescheduleSG,
     VerdictTreatmentSG,
     VerdictRejectedSG,
     TreatmentProlongSG,
@@ -311,7 +306,6 @@ def register_all(
     parent.include_router(create_program_choice_router())  # S15b
     parent.include_router(create_analyses_picker_router())
     parent.include_router(create_analyses_reschedule_router())
-    parent.include_router(create_analyses_result_reschedule_router())
     parent.include_router(create_treatment_done_router())
     parent.include_router(create_analyses_cancel_flow_router())
     parent.include_router(create_verdict_treatment_flow_router())

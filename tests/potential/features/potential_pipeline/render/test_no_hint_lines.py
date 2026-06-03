@@ -21,9 +21,6 @@ import pytest
 
 from call_bot.models.contact import Contact
 from libs.i18n import _lang_var
-from potential.features.potential_pipeline.render.sub_analyses_result import (
-    build_sub_analyses_result_text,
-)
 from potential.features.potential_pipeline.render.sub_analyses_waiting import (
     build_sub_analyses_waiting_text,
 )
@@ -303,40 +300,6 @@ def test_sub_analyses_waiting_no_hint_uz(uz: None) -> None:
     _ = uz
     state = _waiting_state()
     text = build_sub_analyses_waiting_text(
-        card=_card(track_b=state),
-        state=state,
-        now=date(2026, 4, 19),
-    )
-    _assert_no_hint_markers(text)
-
-
-# ---- sub_analyses_result -------------------------------------------------
-
-
-def _result_state() -> AnalysisTrackState:
-    return AnalysisTrackState(
-        kind=TrackStateKind.ANALYSIS_ACTIVE,
-        submitted_at=date(2026, 4, 18),
-        submitted_event_id=8,
-    )
-
-
-@pytest.mark.parametrize("days_offset", [1, 5, 8])
-def test_sub_analyses_result_no_hint_ru(ru: None, days_offset: int) -> None:
-    _ = ru
-    state = _result_state()
-    text = build_sub_analyses_result_text(
-        card=_card(track_b=state),
-        state=state,
-        now=date(2026, 4, 18) + (date(2026, 4, 19) - date(2026, 4, 18)) * days_offset,
-    )
-    _assert_no_hint_markers(text)
-
-
-def test_sub_analyses_result_no_hint_uz(uz: None) -> None:
-    _ = uz
-    state = _result_state()
-    text = build_sub_analyses_result_text(
         card=_card(track_b=state),
         state=state,
         now=date(2026, 4, 19),

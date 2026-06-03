@@ -24,9 +24,6 @@ import pytest
 from call_bot.models.contact import Contact
 from call_bot.models.enums import City
 from libs.i18n import _lang_var
-from potential.features.potential_pipeline.render.sub_analyses_result import (
-    build_sub_analyses_result_text,
-)
 from potential.features.potential_pipeline.render.sub_analyses_waiting import (
     build_sub_analyses_waiting_text,
 )
@@ -178,24 +175,6 @@ def test_sub_analyses_waiting_starts_with_universal_header() -> None:
         ),
     )
     text = build_sub_analyses_waiting_text(
-        card=card,
-        state=card.track_b,
-        now=date(2026, 5, 5),
-    )
-    _assert_starts_with_universal_header(text)
-
-
-def test_sub_analyses_result_starts_with_universal_header() -> None:
-    card = _mk_card(
-        track_b=AnalysisTrackState(
-            kind=TrackStateKind.ANALYSIS_ACTIVE,
-            appointment_date=date(2026, 5, 1),
-            appointment_event_id=7,
-            submitted_at=date(2026, 5, 1),
-            submitted_event_id=8,
-        ),
-    )
-    text = build_sub_analyses_result_text(
         card=card,
         state=card.track_b,
         now=date(2026, 5, 5),

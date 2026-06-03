@@ -32,7 +32,6 @@ _REPO_ROOT = Path(__file__).resolve().parents[5]
 _SCOPE: tuple[Path, ...] = (
     _REPO_ROOT / "potential/features/potential_pipeline/handlers/card.py",
     _REPO_ROOT / "potential/features/potential_pipeline/handlers/track_a/dispatcher.py",
-    _REPO_ROOT / "potential/features/potential_pipeline/handlers/track_b/dispatcher.py",
     _REPO_ROOT / "potential/features/potential_pipeline/handlers/track_c/dispatcher.py",
 )
 

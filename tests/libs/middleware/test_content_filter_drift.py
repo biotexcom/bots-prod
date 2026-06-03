@@ -37,7 +37,9 @@ from potential.features import auto_discover as discover_potential_features
 pytestmark = [pytest.mark.timeout(30)]
 
 
-EXPECTED_WAITING_STATE_COUNT = 42
+# Phase A Bug 4: AnalysesResultRescheduleSG deleted (dead screen) → −2
+# (its waiting_input + waiting_llm_review). 20 SGs × 2 states = 40.
+EXPECTED_WAITING_STATE_COUNT = 40
 
 
 def _iter_states_groups(package: ModuleType) -> list[type[StatesGroup]]:

@@ -137,57 +137,6 @@ class SubAnalysesWaitingTemplates:
 
 
 # -----------------------------------------------------------------------------
-# Sub-analyses-result (submitted, awaiting doctor verdict)
-# -----------------------------------------------------------------------------
-
-
-@dataclass(frozen=True, slots=True)
-class SubAnalysesResultTemplates:
-    @staticmethod
-    def header_submitted(*, submitted_iso: str, is_retake: bool) -> str:
-        if is_retake:
-            return _t(
-                ru=f"🧪 Пересдала анализы {submitted_iso}",
-                uz=f"🧪 Qayta topshirgan {submitted_iso}",
-            )
-        return _t(
-            ru=f"🧪 Анализы: сдала {submitted_iso}",
-            uz=f"🧪 Tahlillar: topshirgan {submitted_iso}",
-        )
-
-    @staticmethod
-    def btn_verdict_ok() -> str:
-        return _t(ru="🟢 Готова", uz="🟢 Tayyor")
-
-    @staticmethod
-    def btn_verdict_treatment() -> str:
-        return _t(ru="🤒 Лечение", uz="🤒 Davolash")
-
-    @staticmethod
-    def btn_verdict_rejected() -> str:
-        return _t(ru="🔴 Не подходит", uz="🔴 Mos emas")
-
-    @staticmethod
-    def btn_result_reschedule() -> str:
-        return _t(ru="📅 Перенести", uz="📅 Ko'chirish")
-
-    @staticmethod
-    def btn_cancel_step() -> str:
-        return _t(ru="◀ Отмена", uz="◀ Bekor qilish")
-
-    @staticmethod
-    def picker_title_reschedule_with_preview(preview: str) -> str:
-        return _t(
-            ru=f"🧪 Перенести результат: «{preview}»\nНовая дата:",
-            uz=f"🧪 Natijani ko'chirish: «{preview}»\nYangi sana:",
-        )
-
-    @staticmethod
-    def btn_back() -> str:
-        return _t(ru="◀ Назад", uz="◀ Orqaga")
-
-
-# -----------------------------------------------------------------------------
 # Sub-treatment (treatment cycle active)
 # -----------------------------------------------------------------------------
 
