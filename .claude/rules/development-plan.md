@@ -91,7 +91,7 @@ Strict order. No skip. No reorder. No parallel. The whole post-work runs in a fr
 ### infra
 | Phase | Status | Design | Plan |
 |---|---|---|---|
-| QA assistant stream timeout — idle-timeout (fire only on real hang, not whole-answer) in shared `ClaudeProcessManager` (affects QA + both normalizers) + strengthen brevity rule in `qa-assistant/CLAUDE.md` | scoped | `docs/plans/2026-06-03-qa-assistant-stream-timeout-design.md` | — |
+| QA assistant — speed up answers: keep Sonnet + CLAUDE_CODE_EFFORT_LEVEL=low (QA only via extra_env) + auto-generated topic→skill map in system prompt (source `docs/qa/system/assistant-claude.md` + `setup_qa_assistant.sh`, skip specs-index turn) + broad-vs-specific brevity + max_turns cap + idle-timeout safety net in shared `ClaudeProcessManager` | scoped | `docs/plans/2026-06-03-qa-assistant-stream-timeout-design.md` | — |
 
 ## Persistent project rules (apply to every phase)
 - **Bilingual UI** — every trainee-facing string via `libs.i18n._t(ru, uz)`. Hardcoded Russian forbidden except for persisted enum values, log event names, exception messages, code comments. See `.claude/rules/templates.md`.
