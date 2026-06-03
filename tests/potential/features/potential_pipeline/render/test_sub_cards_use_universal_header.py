@@ -35,8 +35,9 @@ from potential.features.potential_pipeline.render.sub_period import (
 from potential.features.potential_pipeline.render.sub_treatment import (
     build_sub_treatment_text,
 )
+from potential.models.analyses_state import AnalysesState
 from potential.models.card_data import PotentialCardData
-from potential.models.enums import CardMode, TrackStateKind
+from potential.models.enums import CardMode, TrackBStageKind, TrackStateKind
 from potential.models.period_enums import CokeKind, PeriodKind
 from potential.models.track_state import (
     AnalysisTrackState,
@@ -44,6 +45,7 @@ from potential.models.track_state import (
     OtherTrackState,
     PeriodState,
 )
+from potential.models.treatment_state import TreatmentState
 
 
 @pytest.fixture(autouse=True)
@@ -62,6 +64,8 @@ def _mk_card(
     coke: CokeState | None = None,
     track_b: AnalysisTrackState | None = None,
     track_c: OtherTrackState | None = None,
+    analyses: AnalysesState | None = None,
+    treatment: TreatmentState | None = None,
 ) -> PotentialCardData:
     return PotentialCardData(
         contact=Contact(
@@ -77,6 +81,8 @@ def _mk_card(
         period=period or PeriodState(),
         coke=coke or CokeState(),
         track_b=track_b or AnalysisTrackState(kind=TrackStateKind.EMPTY),
+        analyses=analyses or AnalysesState(),
+        treatment=treatment or TreatmentState(),
         track_c=track_c or OtherTrackState(kind=TrackStateKind.EMPTY),
         final=None,
         mode=CardMode.NORMAL,
@@ -134,8 +140,8 @@ def test_sub_coke_starts_with_universal_header() -> None:
 
 def test_sub_treatment_starts_with_universal_header() -> None:
     card = _mk_card(
-        track_b=AnalysisTrackState(
-            kind=TrackStateKind.TREATMENT_ACTIVE,
+        treatment=TreatmentState(
+            kind=TrackBStageKind.ACTIVE,
             treatment_end_date=date(2026, 5, 20),
             full_ru="Назначен курс лечения",
             full_uz="Davolash kursi",
@@ -143,7 +149,6 @@ def test_sub_treatment_starts_with_universal_header() -> None:
     )
     text = build_sub_treatment_text(
         card=card,
-        state=card.track_b,
         now=date(2026, 5, 5),
     )
     _assert_starts_with_universal_header(text)
@@ -168,15 +173,13 @@ def test_sub_other_starts_with_universal_header() -> None:
 
 def test_sub_analyses_waiting_starts_with_universal_header() -> None:
     card = _mk_card(
-        track_b=AnalysisTrackState(
-            kind=TrackStateKind.ANALYSIS_ACTIVE,
+        analyses=AnalysesState(
+            kind=TrackBStageKind.ACTIVE,
             appointment_date=date(2026, 5, 10),
-            appointment_event_id=7,
         ),
     )
     text = build_sub_analyses_waiting_text(
         card=card,
-        state=card.track_b,
         now=date(2026, 5, 5),
     )
     _assert_starts_with_universal_header(text)

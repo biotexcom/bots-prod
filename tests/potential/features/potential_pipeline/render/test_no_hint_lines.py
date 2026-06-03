@@ -37,7 +37,8 @@ from potential.features.potential_pipeline.render.sub_treatment import (
     build_sub_treatment_text,
 )
 from potential.models.card_data import PotentialCardData
-from potential.models.enums import CardMode, TrackStateKind
+from potential.models.analyses_state import AnalysesState
+from potential.models.enums import CardMode, TrackBStageKind, TrackStateKind
 from potential.models.period_enums import CokeKind, PeriodKind
 from potential.models.track_state import (
     AnalysisTrackState,
@@ -45,6 +46,7 @@ from potential.models.track_state import (
     OtherTrackState,
     PeriodState,
 )
+from potential.models.treatment_state import TreatmentState
 
 # Hint phrases that the dynamic hint tables produce. Drawn from
 # WAITING_HINTS_*, COKE_HINTS_*, ANALYSES_*_HINTS_*, TREATMENT_HINTS_*,
@@ -117,6 +119,8 @@ def _card(
     coke: CokeState | None = None,
     track_b: AnalysisTrackState | None = None,
     track_c: OtherTrackState | None = None,
+    analyses: AnalysesState | None = None,
+    treatment: TreatmentState | None = None,
 ) -> PotentialCardData:
     return PotentialCardData(
         contact=Contact(
@@ -130,6 +134,8 @@ def _card(
         period=period or PeriodState(),
         coke=coke or CokeState(),
         track_b=track_b or AnalysisTrackState(kind=TrackStateKind.EMPTY),
+        analyses=analyses or AnalysesState(),
+        treatment=treatment or TreatmentState(),
         track_c=track_c or OtherTrackState(kind=TrackStateKind.EMPTY),
         final=None,
         mode=CardMode.NORMAL,
@@ -219,22 +225,17 @@ def test_sub_coke_no_hint_uz(uz: None) -> None:
 # ---- sub_treatment -------------------------------------------------------
 
 
-def _treatment_state() -> AnalysisTrackState:
-    return AnalysisTrackState(
-        kind=TrackStateKind.TREATMENT_ACTIVE,
+def _treatment_state() -> TreatmentState:
+    return TreatmentState(
+        kind=TrackBStageKind.ACTIVE,
         treatment_end_date=date(2026, 5, 2),
-        treatment_event_id=10,
-        treatment_description_ru="бесплодие, 2 недели антибиотиков",
-        treatment_description_uz="bepushtlik, 2 hafta antibiotik",
     )
 
 
 def test_sub_treatment_no_hint_in_time_ru(ru: None) -> None:
     _ = ru
-    state = _treatment_state()
     text = build_sub_treatment_text(
-        card=_card(track_b=state),
-        state=state,
+        card=_card(treatment=_treatment_state()),
         now=date(2026, 4, 25),
     )
     _assert_no_hint_markers(text)
@@ -242,10 +243,8 @@ def test_sub_treatment_no_hint_in_time_ru(ru: None) -> None:
 
 def test_sub_treatment_no_hint_overdue_ru(ru: None) -> None:
     _ = ru
-    state = _treatment_state()
     text = build_sub_treatment_text(
-        card=_card(track_b=state),
-        state=state,
+        card=_card(treatment=_treatment_state()),
         now=date(2026, 5, 12),  # 10 days past end_date
     )
     _assert_no_hint_markers(text)
@@ -253,10 +252,8 @@ def test_sub_treatment_no_hint_overdue_ru(ru: None) -> None:
 
 def test_sub_treatment_no_hint_in_time_uz(uz: None) -> None:
     _ = uz
-    state = _treatment_state()
     text = build_sub_treatment_text(
-        card=_card(track_b=state),
-        state=state,
+        card=_card(treatment=_treatment_state()),
         now=date(2026, 4, 25),
     )
     _assert_no_hint_markers(text)
@@ -265,21 +262,18 @@ def test_sub_treatment_no_hint_in_time_uz(uz: None) -> None:
 # ---- sub_analyses_waiting ------------------------------------------------
 
 
-def _waiting_state() -> AnalysisTrackState:
-    return AnalysisTrackState(
-        kind=TrackStateKind.ANALYSIS_ACTIVE,
+def _waiting_state() -> AnalysesState:
+    return AnalysesState(
+        kind=TrackBStageKind.ACTIVE,
         appointment_date=date(2026, 4, 22),
-        appointment_event_id=7,
         is_retake=False,
     )
 
 
 def test_sub_analyses_waiting_no_hint_in_time_ru(ru: None) -> None:
     _ = ru
-    state = _waiting_state()
     text = build_sub_analyses_waiting_text(
-        card=_card(track_b=state),
-        state=state,
+        card=_card(analyses=_waiting_state()),
         now=date(2026, 4, 19),
     )
     _assert_no_hint_markers(text)
@@ -287,10 +281,8 @@ def test_sub_analyses_waiting_no_hint_in_time_ru(ru: None) -> None:
 
 def test_sub_analyses_waiting_no_hint_overdue_ru(ru: None) -> None:
     _ = ru
-    state = _waiting_state()
     text = build_sub_analyses_waiting_text(
-        card=_card(track_b=state),
-        state=state,
+        card=_card(analyses=_waiting_state()),
         now=date(2026, 4, 25),
     )
     _assert_no_hint_markers(text)
@@ -298,10 +290,8 @@ def test_sub_analyses_waiting_no_hint_overdue_ru(ru: None) -> None:
 
 def test_sub_analyses_waiting_no_hint_uz(uz: None) -> None:
     _ = uz
-    state = _waiting_state()
     text = build_sub_analyses_waiting_text(
-        card=_card(track_b=state),
-        state=state,
+        card=_card(analyses=_waiting_state()),
         now=date(2026, 4, 19),
     )
     _assert_no_hint_markers(text)

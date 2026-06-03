@@ -184,7 +184,6 @@ def create_donor_verdict_rejected_flow_router() -> Router:
             bot,
             telegram_id,
             card=card,
-            state=card.track_b,
             msg_id=entry_msg_id,
         )
 
@@ -305,7 +304,6 @@ def create_donor_verdict_rejected_flow_router() -> Router:
             bot,
             telegram_id,
             card=card,
-            state=card.track_b,
             msg_id=entry_msg_id,
         )
 

@@ -135,7 +135,6 @@ def create_analyses_menu_router() -> Router:
         )
         if card is None:
             return
-        track_b = card.track_b
         msg_id = cb.message.message_id
 
         if card.analyses.kind in _ENTRY_KINDS:
@@ -185,7 +184,6 @@ def create_analyses_menu_router() -> Router:
                 cb.bot,
                 telegram_id,
                 card=card,
-                state=track_b,
                 msg_id=msg_id,
             )
             logger.info(
@@ -308,7 +306,6 @@ def create_analyses_menu_router() -> Router:
         )
         if card is None:
             return
-        track_b = card.track_b
         msg_id = cb.message.message_id
 
         if card.treatment.kind == TrackBStageKind.ACTIVE:
@@ -316,7 +313,6 @@ def create_analyses_menu_router() -> Router:
                 cb.bot,
                 telegram_id,
                 card=card,
-                state=track_b,
                 msg_id=msg_id,
             )
             logger.info(
@@ -391,7 +387,6 @@ def create_analyses_menu_router() -> Router:
                 age=card.contact.age,
             )
             return
-        track_b = card.track_b
         msg_id = cb.message.message_id
 
         if card.doctor_2nd.kind == TrackBStageKind.ACTIVE:
@@ -399,7 +394,6 @@ def create_analyses_menu_router() -> Router:
                 cb.bot,
                 telegram_id,
                 card=card,
-                state=track_b,
                 msg_id=msg_id,
             )
             logger.info(

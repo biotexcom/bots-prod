@@ -32,8 +32,10 @@ from potential.features.potential_pipeline.render.sub_period import (
 from potential.features.potential_pipeline.render.sub_treatment import (
     build_sub_treatment_text,
 )
+from potential.models.analyses_state import AnalysesState
 from potential.models.card_data import PotentialCardData
 from potential.models.doctor_1st_state import Doctor1stState
+from potential.models.treatment_state import TreatmentState
 from potential.models.enums import TrackBStageKind, TrackStateKind
 from potential.models.period_enums import CokeKind, PeriodKind
 from potential.models.track_state import (
@@ -82,14 +84,13 @@ class TestSubCardCircle:
         today: date,
         expected_circle: str,
     ) -> None:
-        state = AnalysisTrackState(
-            kind=TrackStateKind.ANALYSIS_ACTIVE,
-            appointment_date=appointment,
-            analyses_kind=TrackBStageKind.ACTIVE,
-        )
         text = build_sub_analyses_waiting_text(
-            card=_card(track_b=state),
-            state=state,
+            card=_card(
+                analyses=AnalysesState(
+                    kind=TrackBStageKind.ACTIVE,
+                    appointment_date=appointment,
+                ),
+            ),
             now=today,
         )
         assert expected_circle in text
@@ -133,58 +134,49 @@ class TestSubCardCircle:
         today: date,
         expected_circle: str,
     ) -> None:
-        state = AnalysisTrackState(
-            kind=TrackStateKind.TREATMENT_ACTIVE,
-            treatment_kind=TrackBStageKind.ACTIVE,
-            treatment_end_date=end_date,
-        )
         text = build_sub_treatment_text(
-            card=_card(track_b=state),
-            state=state,
+            card=_card(
+                treatment=TreatmentState(
+                    kind=TrackBStageKind.ACTIVE,
+                    treatment_end_date=end_date,
+                ),
+            ),
             now=today,
         )
         assert expected_circle in text
 
 
-class TestSubCardCircleGreenRed:
-    """S51 Bug 1: 🟢/❌ circles for repeat cycles."""
+class TestSubCardCircleActiveIgnoresCarryover:
+    """Bug 6: an ACTIVE stage colours by date alone (🟡/🟠) — the per-stage
+    fold carries no closing reason, so a repeat cycle never shows 🟢/❌."""
 
-    def test_analyses_retake_shows_green(self) -> None:
-        state = AnalysisTrackState(
-            kind=TrackStateKind.ANALYSIS_ACTIVE,
-            appointment_date=date(2026, 6, 1),
-            analyses_kind=TrackBStageKind.ACTIVE,
-            is_retake=True,
-            prev_close_reason="retake",
-        )
+    def test_analyses_retake_active_is_yellow(self) -> None:
         text = build_sub_analyses_waiting_text(
-            card=_card(track_b=state), state=state, now=date(2026, 5, 22)
+            card=_card(
+                analyses=AnalysesState(
+                    kind=TrackBStageKind.ACTIVE,
+                    appointment_date=date(2026, 6, 1),
+                    is_retake=True,
+                ),
+            ),
+            now=date(2026, 5, 22),
         )
-        assert "🟢" in text
+        assert "🟡" in text
+        assert "🟢" not in text
 
-    def test_treatment_after_completed_shows_green(self) -> None:
-        state = AnalysisTrackState(
-            kind=TrackStateKind.TREATMENT_ACTIVE,
-            treatment_kind=TrackBStageKind.ACTIVE,
-            treatment_end_date=date(2026, 6, 10),
-            prev_close_reason="treatment_completed",
-        )
+    def test_treatment_active_future_is_yellow(self) -> None:
         text = build_sub_treatment_text(
-            card=_card(track_b=state), state=state, now=date(2026, 5, 22)
+            card=_card(
+                treatment=TreatmentState(
+                    kind=TrackBStageKind.ACTIVE,
+                    treatment_end_date=date(2026, 6, 10),
+                ),
+            ),
+            now=date(2026, 5, 22),
         )
-        assert "🟢" in text
-
-    def test_treatment_after_not_treated_shows_red_x(self) -> None:
-        state = AnalysisTrackState(
-            kind=TrackStateKind.TREATMENT_ACTIVE,
-            treatment_kind=TrackBStageKind.ACTIVE,
-            treatment_end_date=date(2026, 6, 10),
-            prev_close_reason="not_treated",
-        )
-        text = build_sub_treatment_text(
-            card=_card(track_b=state), state=state, now=date(2026, 5, 22)
-        )
-        assert "❌" in text
+        assert "🟡" in text
+        assert "🟢" not in text
+        assert "❌" not in text
 
 
 class TestNewSubCardCircles:

@@ -19,7 +19,8 @@ from potential.features.potential_pipeline.render.sub_donor_verdict import (
     build_sub_donor_verdict_text,
 )
 from potential.models.card_data import PotentialCardData
-from potential.models.enums import CardMode, TrackStateKind
+from potential.models.doctor_2nd_state import Doctor2ndState
+from potential.models.enums import CardMode, TrackBStageKind, TrackStateKind
 from potential.models.track_state import (
     AnalysisTrackState,
     CokeState,
@@ -46,16 +47,14 @@ def uz_lang() -> Iterator[None]:
         _lang_var.reset(token)
 
 
-def _state(*, donor_verdict_at: date | None = date(2026, 5, 22)) -> AnalysisTrackState:
-    return AnalysisTrackState(
-        kind=TrackStateKind.WAITING_DONOR_VERDICT,
-        substage="donor_2nd_waiting",
-        donor_verdict_at=donor_verdict_at,
-        verdict="ok",
+def _state(*, scheduled_date: date | None = date(2026, 5, 22)) -> Doctor2ndState:
+    return Doctor2ndState(
+        kind=TrackBStageKind.ACTIVE,
+        scheduled_date=scheduled_date,
     )
 
 
-def _card(state: AnalysisTrackState) -> PotentialCardData:
+def _card(doctor_2nd: Doctor2ndState) -> PotentialCardData:
     contact = Contact(
         id=1,
         name="Маша",
@@ -72,7 +71,8 @@ def _card(state: AnalysisTrackState) -> PotentialCardData:
         events=[],
         period=PeriodState(),
         coke=CokeState(),
-        track_b=state,
+        track_b=AnalysisTrackState(kind=TrackStateKind.EMPTY),
+        doctor_2nd=doctor_2nd,
         track_c=OtherTrackState(kind=TrackStateKind.EMPTY),
         final=None,
         mode=CardMode.NORMAL,
@@ -84,10 +84,8 @@ def _card(state: AnalysisTrackState) -> PotentialCardData:
 
 def test_text_s20_format_ru(ru_lang: None) -> None:
     _ = ru_lang
-    state = _state(donor_verdict_at=date(2026, 5, 22))
     text = build_sub_donor_verdict_text(
-        card=_card(state),
-        state=state,
+        card=_card(_state(scheduled_date=date(2026, 5, 22))),
         now=date(2026, 5, 15),
     )
     assert "<b>👩 Маша</b>" in text
@@ -98,10 +96,8 @@ def test_text_s20_format_ru(ru_lang: None) -> None:
 
 def test_text_s20_format_uz(uz_lang: None) -> None:
     _ = uz_lang
-    state = _state(donor_verdict_at=date(2026, 5, 22))
     text = build_sub_donor_verdict_text(
-        card=_card(state),
-        state=state,
+        card=_card(_state(scheduled_date=date(2026, 5, 22))),
         now=date(2026, 5, 15),
     )
     assert "🥼🥼" in text

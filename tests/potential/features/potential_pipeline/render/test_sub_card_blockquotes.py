@@ -9,8 +9,9 @@ import pytest
 
 from call_bot.models.contact import Contact
 from libs.i18n import _lang_var
+from potential.models.analyses_state import AnalysesState
 from potential.models.card_data import PotentialCardData
-from potential.models.enums import TrackStateKind
+from potential.models.enums import TrackBStageKind, TrackStateKind
 from potential.models.period_enums import CokeKind, PeriodKind
 from potential.models.track_state import (
     AnalysisTrackState,
@@ -107,33 +108,16 @@ class TestSubAnalysesWaitingBlockquote:
             build_sub_analyses_waiting_text,
         )
 
-        state = AnalysisTrackState(
-            kind=TrackStateKind.ANALYSIS_ACTIVE,
-            appointment_date=date(2026, 6, 1),
-            full_ru="Перезаписали в другую клинику",
-            full_uz="Boshqa klinikaga yozildi",
-        )
         text = build_sub_analyses_waiting_text(
-            card=_card(track_b=state), state=state, now=date(2026, 5, 12)
+            card=_card(
+                analyses=AnalysesState(
+                    kind=TrackBStageKind.ACTIVE,
+                    appointment_date=date(2026, 6, 1),
+                    full_ru="Перезаписали в другую клинику",
+                    full_uz="Boshqa klinikaga yozildi",
+                ),
+            ),
+            now=date(2026, 5, 12),
         )
         assert "<blockquote expandable>" in text
         assert "Перезаписали в другую клинику" in text
-
-
-class TestSubDonorVerdictBlockquote:
-    def test_full_text_renders_blockquote(self) -> None:
-        from potential.features.potential_pipeline.render.sub_donor_verdict import (
-            build_sub_donor_verdict_text,
-        )
-
-        state = AnalysisTrackState(
-            kind=TrackStateKind.WAITING_DONOR_VERDICT,
-            donor_verdict_at=date(2026, 6, 1),
-            full_ru="Врач попросил подождать",
-            full_uz="Shifokor kutishni so'radi",
-        )
-        text = build_sub_donor_verdict_text(
-            card=_card(track_b=state), state=state, now=date(2026, 5, 12)
-        )
-        assert "<blockquote expandable>" in text
-        assert "Врач попросил подождать" in text

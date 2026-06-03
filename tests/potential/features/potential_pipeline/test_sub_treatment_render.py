@@ -14,13 +14,14 @@ from potential.features.potential_pipeline.render.sub_treatment import (
     build_sub_treatment_text,
 )
 from potential.models.card_data import PotentialCardData
-from potential.models.enums import CardMode, TrackStateKind
+from potential.models.enums import CardMode, TrackBStageKind, TrackStateKind
 from potential.models.track_state import (
     AnalysisTrackState,
     CokeState,
     OtherTrackState,
     PeriodState,
 )
+from potential.models.treatment_state import TreatmentState
 
 
 @pytest.fixture
@@ -42,7 +43,7 @@ def uz() -> Iterator[None]:
 
 
 def _card(
-    track_b: AnalysisTrackState,
+    treatment: TreatmentState,
     *,
     name: str = "Маша Иванова",
 ) -> PotentialCardData:
@@ -57,30 +58,25 @@ def _card(
         events=[],
         period=PeriodState(),
         coke=CokeState(),
-        track_b=track_b,
+        track_b=AnalysisTrackState(kind=TrackStateKind.EMPTY),
+        treatment=treatment,
         track_c=OtherTrackState(kind=TrackStateKind.EMPTY),
         final=None,
         mode=CardMode.NORMAL,
     )
 
 
-def _state(*, extension_count: int = 0) -> AnalysisTrackState:
-    return AnalysisTrackState(
-        kind=TrackStateKind.TREATMENT_ACTIVE,
+def _state() -> TreatmentState:
+    return TreatmentState(
+        kind=TrackBStageKind.ACTIVE,
         treatment_end_date=date(2026, 5, 2),
-        treatment_event_id=10,
-        treatment_description_ru="бесплодие, 2 недели антибиотиков",
-        treatment_description_uz="bepushtlik, 2 hafta antibiotik",
-        treatment_extension_count=extension_count,
     )
 
 
 def test_text_s20_format_ru(ru: None) -> None:
     _ = ru
-    state = _state()
     text = build_sub_treatment_text(
-        card=_card(state),
-        state=state,
+        card=_card(_state()),
         now=date(2026, 4, 25),
     )
     assert "🤒" in text
@@ -92,18 +88,14 @@ def test_text_s20_format_ru(ru: None) -> None:
 def test_sub_treatment_renders_expandable_when_full_text_present(ru: None) -> None:
     """S13 §4.1: sub-treatment appends `<blockquote expandable>` after header."""
     _ = ru
-    state = AnalysisTrackState(
-        kind=TrackStateKind.TREATMENT_ACTIVE,
+    treatment = TreatmentState(
+        kind=TrackBStageKind.ACTIVE,
         treatment_end_date=date(2026, 6, 14),
-        treatment_event_id=11,
-        treatment_description_ru="Хламидиоз",
-        treatment_description_uz="Xlamidioz",
         full_ru="Антибиотики азитромицин + доксициклин 14 дней.",
         full_uz="Antibiotik 14 kun.",
     )
     text = build_sub_treatment_text(
-        card=_card(state),
-        state=state,
+        card=_card(treatment),
         now=date(2026, 5, 31),
     )
     expected_block = (
@@ -116,10 +108,8 @@ def test_sub_treatment_renders_expandable_when_full_text_present(ru: None) -> No
 
 def test_sub_treatment_escapes_html_in_name(ru: None) -> None:
     _ = ru
-    state = _state()
     text = build_sub_treatment_text(
-        card=_card(state, name="Маша <test> & О'Райли"),
-        state=state,
+        card=_card(_state(), name="Маша <test> & О'Райли"),
         now=date(2026, 4, 25),
     )
     assert "Маша <test>" not in text
@@ -128,12 +118,10 @@ def test_sub_treatment_escapes_html_in_name(ru: None) -> None:
 
 
 def test_sub_treatment_omits_expandable_when_full_text_empty(ru: None) -> None:
-    """No `<blockquote expandable>` when state.full_ru/full_uz are empty."""
+    """No `<blockquote expandable>` when treatment.full_ru/full_uz are empty."""
     _ = ru
-    state = _state()  # full_ru/full_uz default to ""
     text = build_sub_treatment_text(
-        card=_card(state),
-        state=state,
+        card=_card(_state()),  # full_ru/full_uz default to ""
         now=date(2026, 4, 25),
     )
     assert "<blockquote expandable>" not in text

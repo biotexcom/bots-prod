@@ -8,11 +8,12 @@ from datetime import date, datetime
 import pytest
 
 from libs.i18n import _lang_var
+from potential.models.analyses_state import AnalysesState
+from potential.models.enums import TrackBStageKind
 from potential.features.potential_pipeline.render.sub_analyses_waiting import (
     build_sub_analyses_waiting_text,
 )
 from potential.models.card_data import PotentialCardData
-from potential.models.enums import TrackStateKind
 from potential.models.track_state import (
     AnalysisTrackState,
     CokeState,
@@ -57,20 +58,18 @@ def _card_with_program_type(program_type: str = "surrogate") -> PotentialCardDat
         period=PeriodState(),
         coke=CokeState(),
         track_b=AnalysisTrackState(),
+        analyses=AnalysesState(
+            kind=TrackBStageKind.ACTIVE,
+            appointment_date=date(2026, 5, 14),
+        ),
         track_c=OtherTrackState(),
     )
 
 
 def test_sub_analyses_waiting_shows_program_type() -> None:
     card = _card_with_program_type("surrogate")
-    state = AnalysisTrackState(
-        kind=TrackStateKind.ANALYSIS_ACTIVE,
-        substage="appointment",
-        appointment_date=date(2026, 5, 14),
-    )
     text = build_sub_analyses_waiting_text(
         card=card,
-        state=state,
         now=date(2026, 5, 14),
     )
     assert "Сурмама" in text

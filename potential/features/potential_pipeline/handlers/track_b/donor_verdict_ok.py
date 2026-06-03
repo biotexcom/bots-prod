@@ -196,7 +196,6 @@ async def handle_donor_verdict_ok_cancel(
         bot,
         telegram_id,
         card=card,
-        state=card.track_b,
         msg_id=entry_msg_id,
     )
     logger.info(

@@ -214,7 +214,6 @@ def create_analyses_submit_router() -> Router:
             bot,
             telegram_id,
             card=card,
-            state=card.track_b,
             msg_id=int(entry_msg_id),
         )
 

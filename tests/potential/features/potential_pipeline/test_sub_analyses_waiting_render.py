@@ -13,8 +13,9 @@ from potential.features.potential_pipeline.render.sub_analyses_waiting import (
     build_sub_analyses_waiting_keyboard,
     build_sub_analyses_waiting_text,
 )
+from potential.models.analyses_state import AnalysesState
 from potential.models.card_data import PotentialCardData
-from potential.models.enums import CardMode, TrackStateKind
+from potential.models.enums import CardMode, TrackBStageKind, TrackStateKind
 from potential.models.track_state import (
     AnalysisTrackState,
     CokeState,
@@ -41,7 +42,7 @@ def uz() -> Iterator[None]:
         _lang_var.reset(t)
 
 
-def _card(track_b: AnalysisTrackState) -> PotentialCardData:
+def _card(analyses: AnalysesState) -> PotentialCardData:
     return PotentialCardData(
         contact=Contact(
             id=42,
@@ -53,16 +54,17 @@ def _card(track_b: AnalysisTrackState) -> PotentialCardData:
         events=[],
         period=PeriodState(),
         coke=CokeState(),
-        track_b=track_b,
+        track_b=AnalysisTrackState(kind=TrackStateKind.EMPTY),
+        analyses=analyses,
         track_c=OtherTrackState(kind=TrackStateKind.EMPTY),
         final=None,
         mode=CardMode.NORMAL,
     )
 
 
-def _state_in_time() -> AnalysisTrackState:
-    return AnalysisTrackState(
-        kind=TrackStateKind.ANALYSIS_ACTIVE,
+def _state_in_time() -> AnalysesState:
+    return AnalysesState(
+        kind=TrackBStageKind.ACTIVE,
         appointment_date=date(2026, 4, 22),
         appointment_event_id=7,
         is_retake=False,
@@ -71,10 +73,8 @@ def _state_in_time() -> AnalysisTrackState:
 
 def test_text_s20_format_ru(ru: None) -> None:
     _ = ru
-    state = _state_in_time()
     text = build_sub_analyses_waiting_text(
-        card=_card(state),
-        state=state,
+        card=_card(_state_in_time()),
         now=date(2026, 4, 14),
     )
     assert "Маша Иванова" in text
@@ -86,10 +86,8 @@ def test_text_s20_format_ru(ru: None) -> None:
 
 def test_text_s20_format_uz(uz: None) -> None:
     _ = uz
-    state = _state_in_time()
     text = build_sub_analyses_waiting_text(
-        card=_card(state),
-        state=state,
+        card=_card(_state_in_time()),
         now=date(2026, 4, 14),
     )
     assert "🧪" in text

@@ -20,9 +20,6 @@ from potential.features.potential_pipeline.callbacks import (
     TrackBSub,
     TrackBSubAction,
 )
-from potential.features.potential_pipeline.render.full_text_block import (
-    format_full_text_block,
-)
 from potential.features.potential_pipeline.render.header import (
     build_subcard_header,
 )
@@ -36,7 +33,6 @@ from potential.features.potential_pipeline.templates.analysis_templates import (
     SubDonorVerdictTemplates,
 )
 from potential.models.card_data import PotentialCardData
-from potential.models.track_state import AnalysisTrackState
 
 logger = structlog.get_logger(__name__)
 
@@ -44,25 +40,27 @@ logger = structlog.get_logger(__name__)
 def build_sub_donor_verdict_text(
     *,
     card: PotentialCardData,
-    state: AnalysisTrackState,
     now: date | None = None,
     error_banner: str = "",
 ) -> str:
+    # Bug 5: the 2nd-doctor waiting screen shows the EXPECTED verdict date —
+    # card.doctor_2nd.scheduled_date. The old code read donor_verdict_at, which
+    # stays None until close → header-only empty screen (the bug). Body-only
+    # render (no accordion): an ACTIVE Doctor2ndState carries no full text.
     if now is None:
         now = business_today()
     program_type = compute_effective_program(card.contact, card.events)
     header = build_subcard_header(card, program_type=program_type)
-    if state.donor_verdict_at is None:
+    d = card.doctor_2nd.scheduled_date
+    if d is None:
         logger.warning(
             "sub_donor_verdict_no_date",
             contact_id=card.contact.id,
-            kind=state.kind.value,
-            substage=state.substage,
+            kind=card.doctor_2nd.kind.value,
         )
-        return f"{header}{error_banner}"
-    body = format_date_with_relative("🥼🥼", state.donor_verdict_at, now, warn=True)
-    full_block = format_full_text_block(full_ru=state.full_ru, full_uz=state.full_uz)
-    return f"{header}\n\n{body}{full_block}{error_banner}"
+        return f"{header}\n\n🥼🥼{error_banner}"
+    body = format_date_with_relative("🥼🥼", d, now, warn=True)
+    return f"{header}\n\n{body}{error_banner}"
 
 
 def _btn(
@@ -97,15 +95,13 @@ async def render_sub_donor_verdict(
     telegram_id: int,
     *,
     card: PotentialCardData,
-    state: AnalysisTrackState,
     msg_id: int,
     now: date | None = None,
     error_banner: str = "",
 ) -> None:
-    _ = now or business_today()
     text = build_sub_donor_verdict_text(
         card=card,
-        state=state,
+        now=now or business_today(),
         error_banner=error_banner,
     )
     await edit_message(
@@ -136,7 +132,6 @@ def fire_and_forget_sub_donor_verdict_render(
     telegram_id: int,
     *,
     card: PotentialCardData,
-    state: AnalysisTrackState,
     msg_id: int,
     error_banner: str = "",
 ) -> None:
@@ -145,7 +140,6 @@ def fire_and_forget_sub_donor_verdict_render(
             bot,
             telegram_id,
             card=card,
-            state=state,
             msg_id=msg_id,
             error_banner=error_banner,
         ),

@@ -28,7 +28,7 @@ from potential.features.potential_pipeline.render.header import build_subcard_he
 from potential.features.potential_pipeline.render.program_line import (
     compute_effective_program,
 )
-from potential.features.potential_pipeline.render.track_line import status_circle
+from potential.features.potential_pipeline.render.track_line import active_circle
 from potential.features.potential_pipeline.render.weekday import (
     format_date_with_relative,
 )
@@ -36,7 +36,6 @@ from potential.features.potential_pipeline.templates.analysis_templates import (
     SubTreatmentTemplates,
 )
 from potential.models.card_data import PotentialCardData
-from potential.models.track_state import AnalysisTrackState
 
 logger = structlog.get_logger(__name__)
 
@@ -44,21 +43,25 @@ logger = structlog.get_logger(__name__)
 def build_sub_treatment_text(
     *,
     card: PotentialCardData,
-    state: AnalysisTrackState,
     now: date,
     error_banner: str = "",
 ) -> str:
-    assert state.treatment_end_date is not None
-    circle = status_circle(state.treatment_end_date, now, state.prev_close_reason)
-    body = f"{circle} {format_date_with_relative('🤒', state.treatment_end_date, now)}"
-    full_block = format_full_text_block(
-        full_ru=state.full_ru,
-        full_uz=state.full_uz,
-    )
-    if full_block:
-        body = f"{body}\n{full_block}"
+    # Bug 5: render from the per-stage treatment fold, not the Track-B state.
+    t = card.treatment
     program_type = compute_effective_program(card.contact, card.events)
     header = build_subcard_header(card, program_type=program_type)
+    if t.treatment_end_date is None:
+        logger.warning(
+            "sub_treatment_no_date",
+            contact_id=card.contact.id,
+            kind=t.kind.value,
+        )
+        return f"{header}\n\n🤒{error_banner}"
+    circle = active_circle(t.treatment_end_date, now)
+    body = f"{circle} {format_date_with_relative('🤒', t.treatment_end_date, now)}"
+    full_block = format_full_text_block(full_ru=t.full_ru, full_uz=t.full_uz)
+    if full_block:
+        body = f"{body}\n{full_block}"
     return f"{header}\n\n{body}{error_banner}"
 
 
@@ -94,14 +97,12 @@ async def render_sub_treatment(
     telegram_id: int,
     *,
     card: PotentialCardData,
-    state: AnalysisTrackState,
     msg_id: int,
     now: date | None = None,
     error_banner: str = "",
 ) -> None:
     text = build_sub_treatment_text(
         card=card,
-        state=state,
         now=now or business_today(),
         error_banner=error_banner,
     )
@@ -134,7 +135,6 @@ def fire_and_forget_sub_treatment_render(
     telegram_id: int,
     *,
     card: PotentialCardData,
-    state: AnalysisTrackState,
     msg_id: int,
     error_banner: str = "",
 ) -> None:
@@ -143,7 +143,6 @@ def fire_and_forget_sub_treatment_render(
             bot,
             telegram_id,
             card=card,
-            state=state,
             msg_id=msg_id,
             error_banner=error_banner,
         ),

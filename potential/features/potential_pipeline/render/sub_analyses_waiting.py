@@ -27,7 +27,7 @@ from potential.features.potential_pipeline.render.header import build_subcard_he
 from potential.features.potential_pipeline.render.program_line import (
     compute_effective_program,
 )
-from potential.features.potential_pipeline.render.track_line import status_circle
+from potential.features.potential_pipeline.render.track_line import active_circle
 from potential.features.potential_pipeline.render.weekday import (
     format_date_with_relative,
 )
@@ -35,7 +35,6 @@ from potential.features.potential_pipeline.templates.analysis_templates import (
     SubAnalysesWaitingTemplates,
 )
 from potential.models.card_data import PotentialCardData
-from potential.models.track_state import AnalysisTrackState
 
 logger = structlog.get_logger(__name__)
 
@@ -43,16 +42,24 @@ logger = structlog.get_logger(__name__)
 def build_sub_analyses_waiting_text(
     *,
     card: PotentialCardData,
-    state: AnalysisTrackState,
     now: date,
     error_banner: str = "",
 ) -> str:
-    assert state.appointment_date is not None
-    circle = status_circle(state.appointment_date, now, state.prev_close_reason)
-    body = f"{circle} {format_date_with_relative('🧪', state.appointment_date, now)}"
-    full_block = format_full_text_block(full_ru=state.full_ru, full_uz=state.full_uz)
+    # Bug 5: render from the per-stage analyses fold, not the diverged Track-B
+    # state that callers used to thread through `state=`.
+    a = card.analyses
     program_type = compute_effective_program(card.contact, card.events)
     header = build_subcard_header(card, program_type=program_type)
+    if a.appointment_date is None:
+        logger.warning(
+            "sub_analyses_waiting_no_date",
+            contact_id=card.contact.id,
+            kind=a.kind.value,
+        )
+        return f"{header}\n\n🧪{error_banner}"
+    circle = active_circle(a.appointment_date, now)
+    body = f"{circle} {format_date_with_relative('🧪', a.appointment_date, now)}"
+    full_block = format_full_text_block(full_ru=a.full_ru, full_uz=a.full_uz)
     return f"{header}\n\n{body}{full_block}{error_banner}"
 
 
@@ -88,14 +95,12 @@ async def render_sub_analyses_waiting(
     telegram_id: int,
     *,
     card: PotentialCardData,
-    state: AnalysisTrackState,
     msg_id: int,
     now: date | None = None,
     error_banner: str = "",
 ) -> None:
     text = build_sub_analyses_waiting_text(
         card=card,
-        state=state,
         now=now or business_today(),
         error_banner=error_banner,
     )
@@ -127,7 +132,6 @@ def fire_and_forget_sub_analyses_waiting_render(
     telegram_id: int,
     *,
     card: PotentialCardData,
-    state: AnalysisTrackState,
     msg_id: int,
     error_banner: str = "",
 ) -> None:
@@ -136,7 +140,6 @@ def fire_and_forget_sub_analyses_waiting_render(
             bot,
             telegram_id,
             card=card,
-            state=state,
             msg_id=msg_id,
             error_banner=error_banner,
         ),
