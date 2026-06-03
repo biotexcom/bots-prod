@@ -20,6 +20,7 @@ from call_bot.services.protocols import (
     CardDataFetcher,
     ContactCaller,
 )
+from libs.common.phone import parse_uz_phone
 from libs.config import Settings
 from libs.i18n import _lang_var
 
@@ -54,6 +55,40 @@ async def handle_on_contact(
     logger.info(
         "obzvon_card_opened_blocked", telegram_id=telegram_id, contact_id=contact_id
     )
+
+
+async def handle_on_call(
+    *,
+    bot: Bot,
+    telegram_id: int,
+    contact_id: int,
+    callback_answer: CallbackAnswer,
+    contact_caller: ContactCaller,
+    card_fetcher: CardDataFetcher,
+    webapp_url: str,
+) -> None:
+    """Initiate a call — but only if the primary number is Uzbek (dialable).
+
+    Belt-and-braces on top of the assign_batch has_uz_phone filter: a stale
+    open card could still show 📞 for a now-foreign-only contact. Extracted for
+    direct test invocation (mirrors handle_on_contact).
+    """
+    data = await card_fetcher.get_card_data(telegram_id, contact_id)
+    primary = primary_phone(data.phones)
+    if parse_uz_phone(primary) is None:
+        callback_answer.text = ContactCardTemplates.dial_not_uz()
+        callback_answer.show_alert = True
+        logger.info(
+            "dial_blocked_no_uz_phone", telegram_id=telegram_id, contact_id=contact_id
+        )
+        return
+
+    new_state = await contact_caller.call(telegram_id, contact_id, primary)
+    fire_and_forget_render(
+        bot, telegram_id, replace(data, call_state=new_state), webapp_url=webapp_url
+    )
+    if new_state.started_at is not None:
+        callback_answer.text = ContactCardTemplates.call_initiated()
 
 
 def create_card_router() -> Router:
@@ -100,24 +135,15 @@ def create_card_router() -> Router:
         """Initiate call for contact."""
         assert callback.bot is not None
         assert callback_data.contact_id is not None
-        telegram_id = callback.from_user.id
-        contact_id = callback_data.contact_id
-
-        data = await card_fetcher.get_card_data(telegram_id, contact_id)
-        new_state = await contact_caller.call(
-            telegram_id,
-            contact_id,
-            primary_phone(data.phones),
-        )
-
-        fire_and_forget_render(
-            callback.bot,
-            telegram_id,
-            replace(data, call_state=new_state),
+        await handle_on_call(
+            bot=callback.bot,
+            telegram_id=callback.from_user.id,
+            contact_id=callback_data.contact_id,
+            callback_answer=callback_answer,
+            contact_caller=contact_caller,
+            card_fetcher=card_fetcher,
             webapp_url=settings.call.webapp_url,
         )
-        if new_state.started_at is not None:
-            callback_answer.text = ContactCardTemplates.call_initiated()
 
     @router.callback_query(TraineeAction.filter(F.action == "refresh"))
     @flags.callback_answer(pre=False)

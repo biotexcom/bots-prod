@@ -64,6 +64,13 @@ class ContactCardTemplates:
         )
 
     @staticmethod
+    def dial_not_uz() -> str:
+        return _t(
+            ru="⚠️ Звонить можно только на узбекский номер",
+            uz="⚠️ Faqat o'zbek raqamiga qo'ng'iroq qilish mumkin",
+        )
+
+    @staticmethod
     def call_in_progress() -> str:
         return _t(
             ru="📞 Звонок идёт... Ожидайте ответа",
