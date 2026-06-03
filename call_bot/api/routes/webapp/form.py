@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 
+import asyncpg
 import structlog
 from aiogram import Bot
 from dishka.integrations.fastapi import DishkaRoute, FromDishka
@@ -97,6 +98,9 @@ async def update_form(
         raise HTTPException(status_code=403, detail="access_denied") from None
     except PhoneValidationError as e:
         raise HTTPException(status_code=422, detail=e.message) from None
+    except (asyncpg.PostgresError, asyncpg.InterfaceError):
+        logger.exception("form_update_db_failure", user_id=user.id)
+        raise HTTPException(status_code=500, detail="db_error") from None
 
     logger.info("form_saved", contact_id=contact_id, user_id=user.id)
 

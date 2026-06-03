@@ -32,6 +32,12 @@ class ParsedPhone:
     national: str  # local digits without the country code (form's digits field)
     e164: str  # +998901234567
 
+    def __post_init__(self) -> None:
+        # Move the "iso ∈ SUPPORTED_COUNTRIES" invariant from a comment into the
+        # type, so a future second construction site can't smuggle an out-of-set
+        # country past parse_phone_for_form's gate.
+        assert self.iso in SUPPORTED_COUNTRIES, f"unsupported iso: {self.iso!r}"
+
 
 _UZ_MOBILE_TYPES = frozenset(
     {PhoneNumberType.MOBILE, PhoneNumberType.FIXED_LINE_OR_MOBILE},

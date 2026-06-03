@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, replace
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, NamedTuple
 
 import structlog
 
@@ -48,6 +48,18 @@ class PhoneUpdate:
     has_telegram: bool
     telegram_username: str | None
     has_whatsapp: bool
+
+
+class NormalizedPhones(NamedTuple):
+    """Result of normalize_phones: the corrected phone list + dialability flag.
+
+    A NamedTuple so the two outputs are self-documenting (`.phones` /
+    `.has_uz_phone`) while existing `phones, has_uz = normalize_phones(...)`
+    tuple-unpacking call sites keep working.
+    """
+
+    phones: list[PhoneUpdate]
+    has_uz_phone: bool
 
 
 class ContactFormService:
@@ -198,27 +210,33 @@ class ContactFormService:
         return contact_id
 
 
-def normalize_phones(phones: list[PhoneUpdate]) -> tuple[list[PhoneUpdate], bool]:
+def normalize_phones(phones: list[PhoneUpdate]) -> NormalizedPhones:
     """Validate phones, enforce the ⭐-on-Uzbek invariant, compute has_uz_phone.
 
     Per-number parsing AND the 7-country whitelist (the UNSUPPORTED_COUNTRY
     decision) live in libs.common.phone.parse_phone_for_form; this service owns
     only the cross-phone business rules — ⭐-on-Uzbek-mobile placement and the
-    has_uz_phone aggregation. Returns (corrected_phones, has_uz_phone). Raises
-    PhoneValidationError with a code the webapp maps to a bilingual message:
-    too_many_phones / exactly_one_primary / invalid_phone / unsupported_country.
+    has_uz_phone aggregation. Returns NormalizedPhones(phones, has_uz_phone).
+    Raises PhoneValidationError with a code the webapp maps to a bilingual
+    message: too_many_phones / exactly_one_primary / invalid_phone /
+    unsupported_country. Each rejection logs `form_phones_rejected` at INFO so
+    the form path is reconstructable by reason, like the bot's phone_rejected_*.
     """
     if len(phones) > 5:
+        logger.info("form_phones_rejected", reason="too_many_phones", count=len(phones))
         raise PhoneValidationError("too_many_phones")
     if sum(1 for p in phones if p.is_primary) != 1:
+        logger.info("form_phones_rejected", reason="exactly_one_primary")
         raise PhoneValidationError("exactly_one_primary")
 
     parsed: list[ParsedPhone] = []
     for p in phones:
         result = parse_phone_for_form(p.phone)
         if result is PhoneFormError.UNSUPPORTED_COUNTRY:
+            logger.info("form_phones_rejected", reason="unsupported_country")
             raise PhoneValidationError("unsupported_country")
         if result is PhoneFormError.INVALID:
+            logger.info("form_phones_rejected", reason="invalid_phone")
             raise PhoneValidationError("invalid_phone")
         parsed.append(result)
 
@@ -245,7 +263,7 @@ def normalize_phones(phones: list[PhoneUpdate]) -> tuple[list[PhoneUpdate], bool
         has_uz_phone=has_uz,
         star_moved_to_uz=star_moved,
     )
-    return phones, has_uz
+    return NormalizedPhones(phones, has_uz)
 
 
 def _build_form_data(contact: Contact, phones: list[ContactPhone]) -> FormData:

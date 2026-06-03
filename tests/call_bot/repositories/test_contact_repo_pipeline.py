@@ -86,7 +86,7 @@ class TestCreateContactOnConn:
 
         async with test_pool.acquire() as conn, conn.transaction():
             contact_id = await repo.create_contact_on_conn(
-                conn, name="New Lady", telegram_id=777, age=30
+                conn, name="New Lady", telegram_id=777, age=30, has_uz_phone=False
             )
 
         row = await test_pool.fetchrow(
@@ -111,7 +111,7 @@ class TestReplacePhonesOnConn:
 
         async with test_pool.acquire() as conn, conn.transaction():
             contact_id = await contact_repo.create_contact_on_conn(
-                conn, name="Phones", telegram_id=777
+                conn, name="Phones", telegram_id=777, has_uz_phone=False
             )
             await phone_repo.replace_phones_on_conn(
                 conn,

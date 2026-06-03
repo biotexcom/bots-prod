@@ -255,6 +255,7 @@ class TestCreateContact:
                 children_count=1,
                 cesarean_count=0,
                 blood_type="II+",
+                has_uz_phone=False,
             )
         assert contact_id > 0
         contact = await repo.get_by_id(contact_id)
@@ -277,6 +278,7 @@ class TestCreateContact:
                 conn,
                 name="Мария",
                 telegram_id=_TRAINEE_TG_ID,
+                has_uz_phone=False,
             )
         assert contact_id > 0
         contact = await repo.get_by_id(contact_id)

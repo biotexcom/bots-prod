@@ -29,6 +29,10 @@ class Contact(BaseModel):
     disposition_at: datetime | None = None
     disposition_by: int | None = None
     noanswer_streak: int = 0
+    # Denormalized dialability cache (Phase B). Sole writers: the form's
+    # contact_form_service.normalize_phones and ad-intake's has_uz_number, both
+    # recomputed on every phone write. The `= False` default is only for
+    # constructing a Contact without the column; never hand-set it elsewhere.
     has_uz_phone: bool = False
     program_type: str | None = None
     source: str | None = None

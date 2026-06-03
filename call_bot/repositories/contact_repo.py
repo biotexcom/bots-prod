@@ -511,7 +511,7 @@ class ContactRepository:
         children_count: int | None = None,
         cesarean_count: int | None = None,
         blood_type: str | None = None,
-        has_uz_phone: bool = False,
+        has_uz_phone: bool,
     ) -> int:
         """Create a manually-added candidate inside the caller's transaction.
 
