@@ -457,6 +457,7 @@ Each step shows its own bold `«…»` line, not a generic «Enter text…» / �
 | 🤒 Treatment (first) — text | `«Опишите лечение»` | `«Davolashni yozing»` |
 | 🤒 Treatment (add to active) — text | `«🔁 Что добавил врач к текущему лечению?»` | `«🔁 Shifokor joriy davolashga nima qo'shdi?»` |
 | 🤒 Treatment — end date | `«До какой даты лечение?»` | `«Qaysi sanagacha davolanadi?»` |
+| 🟢 Treatment done — date | `«Когда закончила лечение?»` | `«Davolanishni qachon tugatdi?»` |
 | 🔴 Not suitable — reason | `«Укажите причину отказа»` | `«Rad etish sababini yozing»` |
 | 🔴 Not suitable — date | `«Дата отказа»` | `«Rad etish sanasi»` |
 | ✏️ Edit treatment — text | `«⛔️ Опишите изменённое лечение»` | `«⛔️ O'zgartirilgan davolashni yozing»` |
