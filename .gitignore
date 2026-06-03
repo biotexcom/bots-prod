@@ -25,6 +25,10 @@ mutants/
 scripts/data/
 qa-assistant/
 potential-normalizer/
+contacts
 
 .claude/scheduled_tasks.lock
 .idea/
+
+# chakra export — contains PII (phones + names), never commit
+chakra_export/
