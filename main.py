@@ -21,6 +21,7 @@ from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
+from redis.asyncio import Redis
 
 from ad_telegram.features import auto_discover as discover_ad_features
 from ad_telegram.providers import get_all_providers as get_ad_providers
@@ -48,15 +49,17 @@ from qa.providers import get_all_providers as get_qa_providers
 logger = structlog.get_logger(__name__)
 
 
-def _build_open_contact_resolver(storage: BaseStorage) -> ContactResolver | None:
+def _build_open_contact_resolver(redis: Redis | None) -> ContactResolver | None:
     """Build the active-tab → open-contact resolver for BehaviourLogMiddleware.
 
-    Returns None when the storage has no Redis client (e.g. MemoryStorage in
-    unit tests) → no contact_id binding. Reads only existing session fields:
-    obzvon `current_contact_id` / potential `opened_contact_id`, picked by the
-    `active_tab` single-source-of-truth.
+    Takes the application's canonical `Redis` client (`decode_responses=True`,
+    the same one the sessions are written with) — NOT the aiogram `RedisStorage`
+    internal client, which is bytes-mode and would silently fail every session
+    parse (str-keyed dicts / `frozenset[str]` tab validation). `None` (e.g.
+    MemoryStorage unit tests) → no contact_id binding. Reads only existing
+    session fields: obzvon `current_contact_id` / potential `opened_contact_id`,
+    picked by the `active_tab` single-source-of-truth.
     """
-    redis = getattr(storage, "redis", None)
     if redis is None:
         return None
 
@@ -67,9 +70,13 @@ def _build_open_contact_resolver(storage: BaseStorage) -> ContactResolver | None
     potential_session = RedisPotentialSession(redis)
 
     async def resolve(telegram_id: int) -> int | None:
-        tab = await trainee_session.get_active_tab(telegram_id)
+        # One HMGET covers the obzvon case (tab + current_contact_id together).
+        (
+            tab,
+            current_contact_id,
+        ) = await trainee_session.get_active_tab_and_current_contact(telegram_id)
         if tab == "obzvon":
-            return await trainee_session.get_current_contact_id(telegram_id)
+            return current_contact_id
         if tab == "potential":
             state = await potential_session.get_ui_state(telegram_id)
             return state["opened_contact_id"]
@@ -78,8 +85,14 @@ def _build_open_contact_resolver(storage: BaseStorage) -> ContactResolver | None
     return resolve
 
 
-def create_dp(storage: BaseStorage) -> Dispatcher:
+def create_dp(
+    storage: BaseStorage, *, open_contact_redis: Redis | None = None
+) -> Dispatcher:
     """Build Dispatcher with global middleware + content filter (Phase S9).
+
+    `open_contact_redis` is the canonical `decode_responses=True` client used to
+    resolve the open contact for behavioural-capture attribution; `None` (unit
+    tests / MemoryStorage) disables contact_id binding.
 
     `events_isolation` (architecture §7.0): prevents parallel handlers for the same
     FSM key. Critical for S3+ LLM flows and S1b+ multi-step transactions.
@@ -118,7 +131,7 @@ def create_dp(storage: BaseStorage) -> Dispatcher:
     )
     dp["content_filter_mw"] = content_mw
 
-    resolve_open_contact = _build_open_contact_resolver(storage)
+    resolve_open_contact = _build_open_contact_resolver(open_contact_redis)
     for mw in get_global_middleware(resolve_open_contact=resolve_open_contact):
         dp.update.outer_middleware(mw)
     dp.message.outer_middleware(content_mw)
@@ -216,7 +229,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         )
 
         storage = await container.get(RedisStorage)
-        dp = create_dp(storage=storage)
+        open_contact_redis = await container.get(Redis)
+        dp = create_dp(storage=storage, open_contact_redis=open_contact_redis)
         dp["dishka_container"] = container
         setup_dishka_aiogram(container=container, router=dp, auto_inject=True)
 

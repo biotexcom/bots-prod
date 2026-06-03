@@ -58,21 +58,27 @@ class BehaviourLogMiddleware(BaseMiddleware):
         user = data.get("event_from_user")
         user_id: int | None = user.id if user else None
 
-        if user_id is not None and self._resolve_contact is not None:
-            await self._bind_contact_id(user_id)
+        resolve = self._resolve_contact
+        if user_id is not None and resolve is not None:
+            await self._bind_contact_id(resolve, user_id)
 
-        result = await handler(event, data)
-
-        # POST-phase: manager_id is now bound (if the actor is a manager) and
-        # contact_id was bound above — so the raw line is fully attributed.
-        self._emit(event, data)
-        return result
-
-    async def _bind_contact_id(self, user_id: int) -> None:
         try:
-            contact_id = await self._resolve_contact(user_id)  # type: ignore[misc]
-        except (RedisError, OSError):
-            # Capture is a side-channel: a Redis blip must never break the flow.
+            return await handler(event, data)
+        finally:
+            # POST-phase: manager_id is now bound (if the actor is a manager) and
+            # contact_id was bound above — so the raw line is fully attributed.
+            # Runs in `finally` so the triggering button/message is captured even
+            # when the handler raises: the 100% guarantee must hold precisely on
+            # the crash paths a developer most needs to reconstruct.
+            self._emit(event, data)
+
+    @staticmethod
+    async def _bind_contact_id(resolve: ContactResolver, user_id: int) -> None:
+        try:
+            contact_id = await resolve(user_id)
+        except (RedisError, OSError, ValueError):
+            # Capture is a side-channel: a Redis blip — or a corrupt session
+            # value (a non-numeric id → ValueError) — must never break the flow.
             logger.warning("contact_id_resolve_failed", exc_info=True)
             return
         if contact_id is not None:

@@ -10,6 +10,8 @@ import inspect
 from pathlib import Path
 
 from aiogram.fsm.storage.memory import MemoryStorage
+from fakeredis import FakeServer
+from fakeredis.aioredis import FakeRedis
 
 from libs.middleware import get_global_middleware
 from libs.middleware.dispatcher.behaviour_log import BehaviourLogMiddleware
@@ -35,13 +37,11 @@ def test_behaviour_log_attached_to_update_outer_chain() -> None:
 
 
 def test_create_dp_injects_resolver_when_redis_backed() -> None:
-    """With a Redis-backed storage, create_dp builds a live contact resolver."""
-
-    class _FakeRedisStorage(MemoryStorage):
-        redis = object()  # truthy sentinel — _build_open_contact_resolver only
-        # checks `getattr(storage, "redis", None) is None`
-
-    dp = create_dp(storage=_FakeRedisStorage())
+    """Given the canonical Redis client, create_dp builds a live contact resolver."""
+    dp = create_dp(
+        storage=MemoryStorage(),
+        open_contact_redis=FakeRedis(server=FakeServer(), decode_responses=True),
+    )
     behaviour = next(
         mw
         for mw in dp.update.outer_middleware._middlewares
@@ -49,6 +49,18 @@ def test_create_dp_injects_resolver_when_redis_backed() -> None:
     )
     assert isinstance(behaviour, BehaviourLogMiddleware)  # narrow for the type checker
     assert behaviour._resolve_contact is not None
+
+
+def test_create_dp_without_redis_binds_no_resolver() -> None:
+    """No Redis (unit tests / MemoryStorage) → no contact_id binding."""
+    dp = create_dp(storage=MemoryStorage())
+    behaviour = next(
+        mw
+        for mw in dp.update.outer_middleware._middlewares
+        if isinstance(mw, BehaviourLogMiddleware)
+    )
+    assert isinstance(behaviour, BehaviourLogMiddleware)
+    assert behaviour._resolve_contact is None
 
 
 def test_manager_access_binds_manager_id_and_manager() -> None:
@@ -79,4 +91,6 @@ def test_handlers_do_not_raw_log_buttons_or_messages() -> None:
             text = path.read_text()
             if any(ev in text for ev in raw_events):
                 offenders.append(str(path.relative_to(_SRC)))
-    assert not offenders, f"raw capture events emitted outside the central layer: {offenders}"
+    assert not offenders, (
+        f"raw capture events emitted outside the central layer: {offenders}"
+    )

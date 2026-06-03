@@ -11,7 +11,7 @@ surface (обзвон / потенциальные / помощник), never by
 | `button_pressed` | any inline button (POST-phase, above throttle) | `callback_data`, `seq` |
 | `message_received` | any inbound message | `text`, `content_type`, `seq` |
 | `popup_shown` | a `callback.answer` toast with text was shown | `text` |
-| `contact_id_resolve_failed` | the open-contact Redis read failed (WARNING) | `exc_info` |
+| `contact_id_resolve_failed` | the open-contact Redis read failed (WARNING) | _(traceback via `exc_info`)_ |
 
 ## Standard context keys (bound in contextvars, on every event of an update)
 | Key | Bound by | Meaning |
