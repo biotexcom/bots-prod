@@ -3,20 +3,27 @@ from libs.templates.anketa_block import format_anketa_block, format_bmi_line
 
 
 def test_bmi_underweight_shows_gain_no_exclamation() -> None:
-    line = format_bmi_line(170, 45)  # bmi ≈ 15.6 < 18
-    assert line.startswith("📊 ИМТ: ")
-    assert "⬆️ +" in line and "кг" in line
+    line = format_bmi_line(170, 45)  # bmi ≈ 15.6 < 18, needs +7 kg to reach 18
+    assert line == "📊 ИМТ: 15.6 ⬆️ +7 кг"  # exact: pins the gain-delta formula
     assert "!" not in line and "❗" not in line
 
 
 def test_bmi_overweight_shows_lose() -> None:
-    line = format_bmi_line(150, 90)  # bmi = 40 > 33
-    assert "⬇️ −" in line and "!" not in line
+    line = format_bmi_line(150, 90)  # bmi = 40 > 33, needs −16 kg to reach 33
+    assert line == "📊 ИМТ: 40.0 ⬇️ −16 кг"  # exact: pins the loss-delta formula
+    assert "!" not in line
 
 
 def test_bmi_normal_has_no_suffix() -> None:
     line = format_bmi_line(170, 65)  # bmi ≈ 22.5
     assert line == "📊 ИМТ: 22.5"
+
+
+def test_bmi_boundaries_18_and_33_are_normal() -> None:
+    # [18, 33] is the INCLUSIVE normal range: exactly 18 or 33 carries NO suffix.
+    # Guards the strict `< 18` / `> 33` comparisons against `<=` / `>=` mutations.
+    assert format_bmi_line(100, 18) == "📊 ИМТ: 18.0"  # bmi == 18.0 exactly
+    assert format_bmi_line(100, 33) == "📊 ИМТ: 33.0"  # bmi == 33.0 exactly
 
 
 def test_bmi_missing_height_or_weight_is_empty() -> None:
