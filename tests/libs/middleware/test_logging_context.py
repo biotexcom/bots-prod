@@ -109,3 +109,44 @@ class TestLoggingContextMiddleware:
 
         assert captured.get("user_id") is None
         assert captured["update_type"] == "channel_post"
+
+    async def test_binds_flow_run_id(
+        self,
+        middleware: LoggingContextMiddleware,
+    ) -> None:
+        """A per-update flow_run_id (uuid4 string) is bound while the handler runs."""
+        captured: dict[str, object] = {}
+
+        async def capturing_handler(event: object, data: dict[str, object]) -> None:
+            captured.update(structlog.contextvars.get_contextvars())
+
+        user = AsyncMock()
+        user.id = 7
+        event = AsyncMock(spec=Update)
+        event.event_type = "message"
+        data: dict[str, object] = {"event_from_user": user}
+
+        await middleware(capturing_handler, event, data)
+
+        flow_run_id = captured["flow_run_id"]
+        assert isinstance(flow_run_id, str)
+        assert len(flow_run_id) == 36  # uuid4 canonical form
+
+    async def test_flow_run_id_differs_per_update(
+        self,
+        middleware: LoggingContextMiddleware,
+    ) -> None:
+        ids: list[str] = []
+
+        async def capturing_handler(event: object, data: dict[str, object]) -> None:
+            ids.append(structlog.contextvars.get_contextvars()["flow_run_id"])
+
+        user = AsyncMock()
+        user.id = 7
+        event = AsyncMock(spec=Update)
+        event.event_type = "message"
+
+        await middleware(capturing_handler, event, {"event_from_user": user})
+        await middleware(capturing_handler, event, {"event_from_user": user})
+
+        assert ids[0] != ids[1]

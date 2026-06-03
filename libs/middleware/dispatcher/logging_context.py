@@ -1,7 +1,8 @@
-"""Logging context middleware — binds user_id and update_type to structlog."""
+"""Logging context middleware — binds user_id, update_type, flow_run_id."""
 
 from collections.abc import Awaitable, Callable
 from typing import Any
+from uuid import uuid4
 
 import structlog
 from aiogram import BaseMiddleware
@@ -11,7 +12,7 @@ logger = structlog.get_logger(__name__)
 
 
 class LoggingContextMiddleware(BaseMiddleware):
-    """Bind user_id and update_type to structlog contextvars on every update."""
+    """Bind user_id, update_type and a per-update flow_run_id on every update."""
 
     async def __call__(
         self,
@@ -30,6 +31,7 @@ class LoggingContextMiddleware(BaseMiddleware):
         structlog.contextvars.bind_contextvars(
             user_id=user_id,
             update_type=update_type,
+            flow_run_id=str(uuid4()),
         )
         try:
             return await handler(event, data)
