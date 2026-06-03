@@ -29,6 +29,7 @@ class Contact(BaseModel):
     disposition_at: datetime | None = None
     disposition_by: int | None = None
     noanswer_streak: int = 0
+    has_uz_phone: bool = False
     program_type: str | None = None
     source: str | None = None
     ad_first_called_at: datetime | None = None
