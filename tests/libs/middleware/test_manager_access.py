@@ -5,6 +5,7 @@ from typing import Any
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
+import structlog
 from aiogram.enums import ChatType
 from aiogram.types import CallbackQuery, Message
 from dishka.integrations.aiogram import CONTAINER_NAME
@@ -90,6 +91,27 @@ def handler() -> AsyncMock:
 
 
 class TestManagerAccessMiddleware:
+    async def test_grant_binds_manager_attribution(
+        self,
+        reader: AsyncMock,
+    ) -> None:
+        """On grant, manager_id (telegram_id) + manager (pseudonym) hit contextvars."""
+        structlog.contextvars.clear_contextvars()
+        reader.get_by_telegram_id.return_value = _make_manager()  # pseudonym="Test"
+        mw = _make_mw()
+        msg = _make_message(MANAGER_TG_ID)
+        captured: dict[str, object] = {}
+
+        async def capturing_handler(event: object, data: dict[str, object]) -> str:
+            captured.update(structlog.contextvars.get_contextvars())
+            return "ok"
+
+        await mw(capturing_handler, msg, _make_data(reader))
+
+        assert captured["manager_id"] == MANAGER_TG_ID
+        assert captured["manager"] == "Test"
+        structlog.contextvars.clear_contextvars()
+
     async def test_active_manager_passes(
         self,
         handler: AsyncMock,

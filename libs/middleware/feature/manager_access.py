@@ -110,6 +110,13 @@ class ManagerAccessMiddleware(BaseMiddleware):
             return False
 
         data[self._data_key] = manager
+        # 100% behavioural capture: every downstream event of this update is
+        # attributable to the manager. The lookup already happened above — no
+        # extra DB call. Cleared by LoggingContextMiddleware's clear_contextvars.
+        structlog.contextvars.bind_contextvars(
+            manager_id=user_id,
+            manager=manager.pseudonym,
+        )
         return True
 
     async def __call__(
