@@ -1,7 +1,10 @@
 """compute_treatment — 🤒 Treatment event-sourcing fold (S36).
 
 ACTION_EXTENDED OVERWRITES full_ru/full_uz (not accumulates).
-ACTION_CANCELLED(treatment_completed) → CLOSED_SUCCESS.
+ACTION_CANCELLED(not_treated) → CLOSED_NEGATIVE; (treatment_completed) →
+CLOSED_SUCCESS. Both close branches set closed_at from the explicit payload
+date (cancel_date / completion_date), falling back to the event's created_at
+only when the key is absent (Bug 9b — pre-Bug-3 events carry no picked date).
 ACTION_SCHEDULED(kind=analysis) is ignored — S44 per-stage independence.
 """
 from __future__ import annotations

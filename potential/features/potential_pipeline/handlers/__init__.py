@@ -1,10 +1,10 @@
 """Potential pipeline handlers — register all sub-routers + content rules.
 
 The global ContentFilterMiddleware (constructed in main.py::create_dp) is
-passed to register_all and gets ContentRule({"text"}, send_text)
-registrations per <text-input SG> pair for both `waiting_input` and
-`waiting_llm_review` states. 21 SGs * 2 states = 42 registrations.
-PM-S9-1 (drift) is mitigated by
+passed to register_all, which registers a ContentRule per <text-input SG>
+for `waiting_input` (text-only), `waiting_normalizing` (Bug 8 busy window —
+blocks all) and `waiting_llm_review` (confirm card — blocks all).
+20 SGs * 3 states = 60 registrations. PM-S9-1 (drift) is mitigated by
 tests/libs/middleware/test_content_filter_drift.py.
 """
 
@@ -193,7 +193,7 @@ if TYPE_CHECKING:
     from libs.middleware import ContentFilterMiddleware
 
 
-# 21 text-input SGs (waiting_input + waiting_llm_review each).
+# 20 text-input SGs (waiting_input + waiting_normalizing + waiting_llm_review each).
 # Also: SearchSG, 12 calendar pickers, NormalizerLockSG.
 _TEXT_INPUT_GROUPS: tuple[type[StatesGroup], ...] = (
     PeriodCancelSG,
