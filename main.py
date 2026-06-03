@@ -48,6 +48,36 @@ from qa.providers import get_all_providers as get_qa_providers
 logger = structlog.get_logger(__name__)
 
 
+def _build_open_contact_resolver(storage: BaseStorage):
+    """Build the active-tab → open-contact resolver for BehaviourLogMiddleware.
+
+    Returns None when the storage has no Redis client (e.g. MemoryStorage in
+    unit tests) → no contact_id binding. Reads only existing session fields:
+    obzvon `current_contact_id` / potential `opened_contact_id`, picked by the
+    `active_tab` single-source-of-truth.
+    """
+    redis = getattr(storage, "redis", None)
+    if redis is None:
+        return None
+
+    from call_bot.repositories.redis_session import RedisTraineeSession
+    from potential.repositories.redis_potential_session import RedisPotentialSession
+
+    trainee_session = RedisTraineeSession(redis)
+    potential_session = RedisPotentialSession(redis)
+
+    async def resolve(telegram_id: int) -> int | None:
+        tab = await trainee_session.get_active_tab(telegram_id)
+        if tab == "obzvon":
+            return await trainee_session.get_current_contact_id(telegram_id)
+        if tab == "potential":
+            state = await potential_session.get_ui_state(telegram_id)
+            return state["opened_contact_id"]
+        return None
+
+    return resolve
+
+
 def create_dp(storage: BaseStorage) -> Dispatcher:
     """Build Dispatcher with global middleware + content filter (Phase S9).
 
@@ -88,7 +118,8 @@ def create_dp(storage: BaseStorage) -> Dispatcher:
     )
     dp["content_filter_mw"] = content_mw
 
-    for mw in get_global_middleware():
+    resolve_open_contact = _build_open_contact_resolver(storage)
+    for mw in get_global_middleware(resolve_open_contact=resolve_open_contact):
         dp.update.outer_middleware(mw)
     dp.message.outer_middleware(content_mw)
 

@@ -10,7 +10,13 @@ class TestGetGlobalMiddleware:
     def test_returns_list(self) -> None:
         mws = get_global_middleware()
         assert isinstance(mws, list)
-        assert len(mws) == 3
+        assert len(mws) == 4
+
+    def test_behaviour_log_last(self) -> None:
+        from libs.middleware.dispatcher.behaviour_log import BehaviourLogMiddleware
+
+        mws = get_global_middleware()
+        assert isinstance(mws[3], BehaviourLogMiddleware)
 
     def test_error_handler_first(self) -> None:
         mws = get_global_middleware()

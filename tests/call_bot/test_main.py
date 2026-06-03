@@ -27,10 +27,11 @@ class TestCreateDispatcher:
         dp = create_dp(storage=MemoryStorage())
         # Phase S9: dp.update.outer_middleware = 3 aiogram built-ins
         # (ErrorsMiddleware + UserContextMiddleware + FSMContextMiddleware) +
-        # 3 user middlewares (TelegramError + LoggingContext + Lang) = 6 total.
-        # ContentFilter lives on dp.message.outer_middleware so event=Message
-        # and data["state"] are both available.
-        assert len(dp.update.outer_middleware._middlewares) == 6
+        # 4 user middlewares (TelegramError + LoggingContext + Lang +
+        # BehaviourLog) = 7 total. ContentFilter lives on
+        # dp.message.outer_middleware so event=Message and data["state"] are
+        # both available.
+        assert len(dp.update.outer_middleware._middlewares) == 7
         assert not any(
             isinstance(mw, ContentFilterMiddleware)
             for mw in dp.update.outer_middleware._middlewares

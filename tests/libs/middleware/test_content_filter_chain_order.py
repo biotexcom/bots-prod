@@ -15,7 +15,7 @@ from main import create_dp
 
 @pytest.mark.asyncio(loop_scope="session")
 async def test_dp_update_outer_chain_unchanged() -> None:
-    """The 3 user middlewares from get_global_middleware() are preserved on
+    """The 4 user middlewares from get_global_middleware() are preserved on
     dp.update.outer_middleware, AFTER aiogram's 3 built-ins
     (ErrorsMiddleware, UserContextMiddleware, FSMContextMiddleware).
     """
@@ -23,7 +23,7 @@ async def test_dp_update_outer_chain_unchanged() -> None:
     dp = create_dp(storage=MemoryStorage())
     update_chain = list(dp.update.outer_middleware._middlewares)
 
-    # Assert — built-ins first (3) + our user middleware (3) = 6 total.
+    # Assert — built-ins first (3) + our user middleware (4) = 7 total.
     update_types = [type(mw).__name__ for mw in update_chain]
     assert update_types == [
         "ErrorsMiddleware",
@@ -32,6 +32,7 @@ async def test_dp_update_outer_chain_unchanged() -> None:
         "TelegramErrorMiddleware",
         "LoggingContextMiddleware",
         "LangMiddleware",
+        "BehaviourLogMiddleware",
     ], f"unexpected update outer-middleware chain: {update_types}"
     assert all(not isinstance(mw, ContentFilterMiddleware) for mw in update_chain), (
         "ContentFilterMiddleware must NOT be on dp.update "
