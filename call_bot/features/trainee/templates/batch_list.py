@@ -77,24 +77,19 @@ class BatchListTemplates:
         return _t(ru="✅ Номер свободен", uz="✅ Raqam bo'sh")
 
     @staticmethod
-    def phone_no_plus() -> str:
+    def phone_invalid() -> str:
+        return _t(ru="⚠️ Неверный номер", uz="⚠️ Noto'g'ri raqam")
+
+    @staticmethod
+    def phone_unsupported_country() -> str:
+        from libs.common.phone import SUPPORTED_COUNTRY_FLAGS
+
         return _t(
-            ru="⚠️ Номер должен начинаться с +", uz="⚠️ Raqam + bilan boshlanishi kerak"
-        )
-
-    @staticmethod
-    def phone_not_digits() -> str:
-        return _t(ru="⚠️ После + только цифры", uz="⚠️ + dan keyin faqat raqamlar")
-
-    @staticmethod
-    def phone_wrong_length() -> str:
-        return _t(ru="⚠️ Номер от 10 до 15 цифр", uz="⚠️ Raqam 10 dan 15 gacha raqam")
-
-    @staticmethod
-    def phone_invalid_country() -> str:
-        return _t(
-            ru="⚠️ Номер не существует для этой страны",
-            uz="⚠️ Bu mamlakat uchun raqam mavjud emas",
+            ru=f"⚠️ Этот код страны не поддерживается.\nДоступны: {SUPPORTED_COUNTRY_FLAGS}",
+            uz=(
+                f"⚠️ Bu davlat kodi qo'llab-quvvatlanmaydi.\n"
+                f"Mavjud: {SUPPORTED_COUNTRY_FLAGS}"
+            ),
         )
 
     @staticmethod

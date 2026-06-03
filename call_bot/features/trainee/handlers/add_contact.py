@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import contextlib
 
-import phonenumbers
 import structlog
 from aiogram import Bot, F, Router
 from aiogram.exceptions import TelegramBadRequest, TelegramNotFound
@@ -27,6 +26,7 @@ from call_bot.repositories.contact_phone_repo import ContactPhoneRepository
 from call_bot.repositories.redis_call_state import RedisCallState
 from call_bot.repositories.redis_session import RedisTraineeSession
 from call_bot.services.main_message_service import MainMessageService
+from libs.common.phone import ParsedPhone, PhoneFormError, parse_phone_for_form
 from libs.common.schedule_delete import schedule_delete
 from libs.config import Settings
 from libs.telegram.colored_button import styled_button
@@ -43,22 +43,9 @@ def _cancel_btn() -> InlineKeyboardButton:
     )
 
 
-def _validate_phone(raw: str) -> str | None:
-    t = BatchListTemplates
-    if not raw.startswith("+"):
-        return t.phone_no_plus()
-    digits = raw[1:]
-    if not digits.isdigit():
-        return t.phone_not_digits()
-    if len(digits) < 10 or len(digits) > 15:
-        return t.phone_wrong_length()
-    try:
-        parsed = phonenumbers.parse(raw)
-        if not phonenumbers.is_valid_number(parsed):
-            return t.phone_invalid_country()
-    except phonenumbers.NumberParseException:
-        return t.phone_invalid_country()
-    return None
+def classify_phone(raw: str) -> ParsedPhone | PhoneFormError:
+    """Thin wrapper so handler tests can assert parsing without templates."""
+    return parse_phone_for_form(raw)
 
 
 async def handle_on_add_contact(
@@ -161,13 +148,20 @@ def create_add_contact_router() -> Router:
             await state.clear()
             return
 
-        error = _validate_phone(raw)
-        if error is not None:
-            reply = await msg.answer(error)
+        parsed = classify_phone(raw)
+        if isinstance(parsed, PhoneFormError):
+            if parsed is PhoneFormError.UNSUPPORTED_COUNTRY:
+                reply = await msg.answer(BatchListTemplates.phone_unsupported_country())
+                logger.info(
+                    "phone_rejected_unsupported_country", telegram_id=tid, entered=raw
+                )
+            else:
+                reply = await msg.answer(BatchListTemplates.phone_invalid())
+                logger.info("phone_rejected_invalid", telegram_id=tid, entered=raw)
             schedule_delete(bot, tid, [msg.message_id, reply.message_id])
             return
 
-        phone = raw.lstrip("+").replace(" ", "").replace("-", "")
+        phone = parsed.e164.lstrip("+")  # digit-only owner-lookup form
 
         with contextlib.suppress(TelegramBadRequest, TelegramNotFound):
             await bot.delete_message(tid, msg.message_id)
@@ -195,7 +189,10 @@ def create_add_contact_router() -> Router:
         create_btn = InlineKeyboardButton(
             text=BatchListTemplates.btn_create_contact(),
             web_app=WebAppInfo(
-                url=f"{settings.call.webapp_url}/?phone={phone}",
+                url=(
+                    f"{settings.call.webapp_url}/?phone={parsed.national}"
+                    f"&country={parsed.iso}"
+                ),
             ),
             style="primary",
         )
