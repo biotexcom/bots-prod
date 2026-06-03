@@ -93,7 +93,7 @@ class TestReturnSuccessPopup:
             )
 
         cb.answer.assert_awaited_once_with(
-            MainCardTemplates.popup_returned_to_queue(), show_alert=True
+            MainCardTemplates.popup_returned_to_queue(), show_alert=False
         )
         callback_answer.disable.assert_called_once()
 
@@ -183,7 +183,7 @@ class TestArchiveSuccessPopup:
             )
 
         cb.answer.assert_awaited_once_with(
-            MainCardTemplates.popup_archived(), show_alert=True
+            MainCardTemplates.popup_archived(), show_alert=False
         )
         callback_answer.disable.assert_called_once()
 

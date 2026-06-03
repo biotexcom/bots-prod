@@ -919,7 +919,7 @@ async def _archive_and_render(
 
     # Bug 7: answer [✅ Да] WHILE the confirmation card still exists, BEFORE the
     # repost deletes the source — then suppress the deferred auto-answer.
-    await cb.answer(MainCardTemplates.popup_archived(), show_alert=True)
+    await cb.answer(MainCardTemplates.popup_archived(), show_alert=False)
     callback_answer.disable()
 
     if delete_ids:
