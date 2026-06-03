@@ -29,7 +29,7 @@ The list is sorted top to bottom by urgency: the candidate who needs attention s
 | 6 | Analyses | 🧪 | Analyses scheduled, not at doctor stage |
 | 7 | Coke | 💊 | Coke course is active |
 | 8 | Period | 🌙 | Waiting for period to come |
-| 9 | Other | 🔖 | Другое is active |
+| 9 | Other | 🔖 | Other is active |
 | 10 | Idle | 💤 | All actions completed or not started |
 
 One contact = one group (highest-priority active action, with treatment yielding §4). No group headers — the group is identified by the icon in the row.
@@ -52,12 +52,12 @@ One contact = one group (highest-priority active action, with treatment yielding
 Without filter — main action determined by base priority (§1) with treatment yielding (§4). With filter — the matched action becomes main (goes into `↳`), but treatment still yields even when filter matches 🤒🥼🧪:
 ```
 Filter [💊🌙] + contact with 💊 coke + 🤒 treatment:
-   ↳ 💊 23 мая 6/21                              ← coke main (treatment yields §4)
-   ▶ expandable block: 🤒 антибиотики  ← treatment in blockquote
+   ↳ 💊 23 May 6/21                              ← coke main (treatment yields §4)
+   ▶ expandable block: 🤒 <treatment note>  ← treatment in blockquote
 
 Same contact without filter:
-   ↳ 💊 23 мая 6/21                              ← coke main (treatment yields)
-   ▶ expandable block: 🤒 антибиотики
+   ↳ 💊 23 May 6/21                              ← coke main (treatment yields)
+   ▶ expandable block: 🤒 <treatment note>
 ```
 
 **Why the filter promotes the matched action:** when the trainee filters for, say, coke, she is working on coke right now — so the row should lead with the coke line even if another action would normally outrank it. The list adapts the `↳` line to the task she chose, instead of forcing her to read past a higher-priority action she is not focused on.
@@ -84,74 +84,74 @@ This applies to actions from any group (🌙, 💊, 🧪, 🥼, 🥼🥼, ✈️
 - Rule applies on all list screens (no filter, any filter, including 🤒🥼🧪).
 - Card and ⚠️ are not affected.
 
-**Why treatment yields to everything except 🔖:** treatment usually runs in parallel with whatever else the girl is doing — she keeps taking her course while she waits for analyses, a doctor, a flight. The thing the trainee must act on is that *other* action with its own deadline; the treatment is ongoing background. So the row leads with the other action and keeps treatment as a labelled note. 🔖 Другое is the one exception because it is itself a pure "waiting" reason that blocks everything else — there is nothing to yield to.
+**Why treatment yields to everything except 🔖:** treatment usually runs in parallel with whatever else the girl is doing — she keeps taking her course while she waits for analyses, a doctor, a flight. The thing the trainee must act on is that *other* action with its own deadline; the treatment is ongoing background. So the row leads with the other action and keeps treatment as a labelled note. 🔖 Other is the one exception because it is itself a pure "waiting" reason that blocks everything else — there is nothing to yield to.
 
 **Treatment alone — main line (no yielding):**
 ```
-1. <b>Саида</b>
-   ↳ 🤒 3 июн. через 11 дн.
-   ▶ expandable block: антибиотики 2 недели
+1. <b>Saida</b>
+   ↳ 🤒 3 Jun · in 11 days
+   ▶ expandable block: <treatment note>
 ```
 
 **Treatment + coke (coke has no text):**
 ```
-2. <b>Камила</b>
-   ↳ 💊 8 июн. 5/21
-   ▶ expandable block: 🤒 антибиотики 2 недели
+2. <b>Kamila</b>
+   ↳ 💊 8 Jun 5/21
+   ▶ expandable block: 🤒 <treatment note>
 ```
 Coke becomes main. Treatment in blockquote with 🤒 icon.
 
 **Treatment + coke (coke has text after extension):**
 ```
-3. <b>Камила</b>
-   ↳ 💊 8 июн. 5/21
-   ▶ expandable block: начала со 2го дня
-   ▶ expandable block: 🤒 антибиотики 2 недели
+3. <b>Kamila</b>
+   ↳ 💊 8 Jun 5/21
+   ▶ expandable block: <coke note>
+   ▶ expandable block: 🤒 <treatment note>
 ```
 Two blockquotes: coke's text (no icon), then treatment's text (🤒 icon).
 
 **Treatment + flight (flight wins):**
 ```
-4. <b>Гавхар</b>
-   ↳ ✈️ 15 июн. через 23 дн.
-   ▶ expandable block: 🤒 антибиотики 2 недели
+4. <b>Gavhar</b>
+   ↳ ✈️ 15 Jun · in 23 days
+   ▶ expandable block: 🤒 <treatment note>
 ```
 ✈️ (top priority) > 🤒. Coke (if active) is invisible — not treatment, not shown.
 
 **Treatment without text + coke — treatment invisible:**
 ```
-5. <b>Матлюба</b>
-   ↳ 💊 8 июн. 5/21
+5. <b>Matluba</b>
+   ↳ 💊 8 Jun 5/21
 ```
 Treatment has no text → no blockquote. Only coke visible.
 
 **Coke + period (no treatment) — no secondary blockquotes:**
 ```
-6. <b>Рано</b>
-   ↳ 💊 8 июн. 5/21
+6. <b>Rano</b>
+   ↳ 💊 8 Jun 5/21
 ```
 Period is not treatment → not shown in blockquote. Only main action visible.
 
 **Treatment overdue + coke — ⚠️ still works:**
 ```
-7. ⚠️ <b>Матлюба</b>
-   ↳ 💊 8 июн. 5/21
-   ▶ expandable block: 🤒 воспаление
+7. ⚠️ <b>Matluba</b>
+   ↳ 💊 8 Jun 5/21
+   ▶ expandable block: 🤒 <treatment note>
 ```
 ⚠️ because treatment is overdue. Treatment in blockquote (yielded).
 
 **Treatment + analyses retake (both medical actions):**
 ```
-8. <b>Наргиза</b>
-   ↳ 🧪 22 мая ⚠️ 4 дн. назад
-   ▶ expandable block: 🤒 препараты железа 30 дней
+8. <b>Nargiza</b>
+   ↳ 🧪 22 May · ⚠️ 4 days ago
+   ▶ expandable block: 🤒 <treatment note>
 ```
 Analyses retake becomes main. Treatment yields — same rule, even though both are medical actions in the same area.
 
 **Treatment + 🔖 Other (no yielding):**
 ```
-9. <b>Дилноза</b>
-   ↳ 🤒 3 июн. через 11 дн.
-   ▶ expandable block: антибиотики 2 недели
+9. <b>Dilnoza</b>
+   ↳ 🤒 3 Jun · in 11 days
+   ▶ expandable block: <treatment note>
 ```
 🔖 does not trigger treatment yielding. Treatment stays as main line.

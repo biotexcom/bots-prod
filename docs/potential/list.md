@@ -1,6 +1,6 @@
 ---
 name: potential-list
-description: Use when the manager asks how to read the Потенциальные list — the one redrawn message, the header, the row formats (new, active, idle), the action lines and their icons, the expandable note blocks, the overdue ⚠️ mark, and how a woman enters or leaves the list.
+description: Use when the manager asks how to read the 💎 Potential list — the one redrawn message, the header, the row formats (new, active, idle), the action lines and their icons, the expandable note blocks, the overdue ⚠️ mark, and how a woman enters or leaves the list.
 ---
 
 # Candidate list — reading the list
@@ -10,9 +10,9 @@ description: Use when the manager asks how to read the Потенциальны�
 > NO code, NO variable names, NO database columns, NO programming terms.
 > Every rule must be understandable by a non-technical person looking at the Telegram screen.
 
-This skill covers **how a list row reads**. For why a candidate sits where she does (sorting, the priority groups, treatment yielding) see **potential-list-sorting**. For the controls — 🎯 filter, 🔍 search, pagination, empty states, switching to Обзвон — see **potential-list-filters-search**. For what opens when a row is tapped see **potential-main-card**.
+This skill covers **how a list row reads**. For why a candidate sits where she does (sorting, the priority groups, treatment yielding) see **potential-list-sorting**. For the controls — 🎯 filter, 🔍 search, pagination, empty states, switching to 📞 Calling (the call queue) — see **potential-list-filters-search**. For what opens when a row is tapped see **potential-main-card**.
 
-The trainee sees the candidate list in the `💎 Потенциальные` tab. The screen always shows **one message** that is redrawn on every action (page change, filter, opening a card). Tabs at the top: `[📞 Обзвон] [· 💎 Потенциальные ·]`.
+The trainee sees the candidate list in the 💎 Potential tab. The screen always shows **one message** that is redrawn on every action (page change, filter, opening a card). Tabs at the top: `[📞 Calling] [· 💎 Potential ·]` — the call queue and the Potential list.
 
 **Why one redrawn message and not a stream:** the list must always show the freshest state and never leave stale copies the trainee could act on by mistake. A single message that is rewritten in place means there is exactly one source of truth on screen — no scrolling through old lists, no acting on an outdated row.
 
@@ -21,47 +21,47 @@ A contact is visible in the list when **all three** conditions are met:
 2. Has an active status
 3. Was added to the pipeline
 
-All three are required together: a woman assigned but not yet moved into Потенциальные, or one whose status is no longer active, simply does not appear — this keeps each trainee's list to exactly her own live candidates.
+All three are required together: a woman assigned but not yet moved into 💎 Potential, or one whose status is no longer active, simply does not appear — this keeps each trainee's list to exactly her own live candidates.
 
 **How a contact enters the list (3 ways):**
-- Trainee presses `🟢 Хочет в программу` after a call → candidate appears as 🆕 (a "горячая" candidate)
-- Trainee presses `💬 Думает` after a call → candidate appears as 🆕 (a "тёплая" candidate)
-- Trainee adds a contact manually via Mini App (➕) → candidate appears as 🆕 (a "горячая" candidate)
+- Trainee presses 🟢 "wants in the program" after a call → candidate appears as 🆕 (a "hot" candidate)
+- Trainee presses 💬 "thinking" after a call → candidate appears as 🆕 (a "warm" candidate)
+- Trainee adds a contact manually via Mini App (➕) → candidate appears as 🆕 (a "hot" candidate)
 
-In all three cases the candidate appears in the list **immediately** after the press, and **stays** there until she leaves by one of the ways below. A woman added manually through the Mini App goes **straight into `💎 Потенциальные`** — she does **not** appear in the `📞 Обзвон` call list.
+In all three cases the candidate appears in the list **immediately** after the press, and **stays** there until she leaves by one of the ways below. A woman added manually through the Mini App goes **straight into the 💎 Potential list** — she does **not** appear in the 📞 call queue.
 
 **How a contact leaves the list (4 ways):**
-- `🟢 Попала в программу` → joined the program, disappears from list
-- `🗑 В архив` → moved to archive, disappears
-- `↩️ В обзвон` → returned to call queue, disappears
+- 🟢 "joined the program" → joined the program, disappears from list
+- 🗑 archive → moved to archive, disappears
+- ↩️ back to call queue → returned to call queue, disappears
 - Reassignment to another trainee → disappears for this trainee
 
-**How to open the list:** switch to `[💎 Потенциальные]` tab from Обзвон, or `/start` (recreates the main message).
+**How to open the list:** switch to the 💎 Potential tab from the 📞 call queue, or `/start` (recreates the main message).
 
 ---
 
 ## 1. List screen
 
 ```
-<b>🗓 пт, 23 мая</b>  <b>5/28</b>
+<b>🗓 Fri, 23 May</b>  <b>5/28</b>
 ┈┈┈┈┈┈┈┈┈┈┈┈
 
-1. <b>Дилнора</b> 🆕
-2. <b>Зарема</b> 🆕
-3. ⚠️ <b>Шахноза Хамидова</b>
-   ↳ 🌙 12 мая через 5 дн.
-   ▶ expandable block: перенесли из-за болезни
-4. <b>Гульнара Каримова</b>
-   ↳ 💊 22 мая 5/21
-5. <b>Камила Исраилова</b>
-   ↳ 🧪 20 мая через 2 дн.
+1. <b>Dilnora</b> 🆕
+2. <b>Zarema</b> 🆕
+3. ⚠️ <b>Shakhnoza Khamidova</b>
+   ↳ 🌙 12 May · in 5 days
+   ▶ expandable block: rescheduled due to illness
+4. <b>Gulnara Karimova</b>
+   ↳ 💊 22 May 5/21
+5. <b>Kamila Israilova</b>
+   ↳ 🧪 20 May · in 2 days
 
 [1][2][3][4][5]
 [⏮][◀] 1/6 [🧪 ▶][⏭]
-[🎯 Фильтр] [🔄 Обновить]
-[🔍 Поиск]
+[🎯 Filter] [🔄 Refresh]
+[🔍 Search]
 ```
-Text buttons (RU / UZ): `🎯 Фильтр` / `🎯 Filtr` · `🔄 Обновить` / `🔄 Yangilash` · `🔍 Поиск` / `🔍 Qidiruv`. The numbered card buttons `[1]…[5]` and the `[⏮][◀] … [▶][⏭]` pager are emoji/number-only. The row lines (`🌙 12 мая через 5 дн.`, etc.) render in the manager's language using the date format in §1.5 and the month names in §1.4.
+Text buttons (RU / UZ): `🎯 Фильтр` / `🎯 Filtr` · `🔄 Обновить` / `🔄 Yangilash` · `🔍 Поиск` / `🔍 Qidiruv`. The numbered card buttons `[1]…[5]` and the `[⏮][◀] … [▶][⏭]` pager are emoji/number-only. The row lines (`🌙 12 May · in 5 days`, etc.) render in the manager's language using the date format in §1.5 and the month names in §1.4.
 
 ### 1.1. Header
 
@@ -70,7 +70,7 @@ Text buttons (RU / UZ): `🎯 Фильтр` / `🎯 Filtr` · `🔄 Обнови
 - With filter: shown = filtered count, total = all contacts.
 - With search: shown = matched count, total = all contacts.
 
-Weekdays — RU: пн/вт/ср/чт/пт/сб/вс. UZ: dush/sesh/chor/pay/juma/shan/yak.
+Weekdays (RU / UZ) — see the strings table: RU `Пн`/`Вт`/`Ср`/`Чт`/`Пт`/`Сб`/`Вс` · UZ `Dush`/`Sesh`/`Chor`/`Pay`/`Juma`/`Shan`/`Yak`.
 
 **Why two numbers `shown/total`:** when a filter or search is on, the trainee must see both how many match right now AND how many candidates she has in total, so she never thinks a filter "lost" anyone — the total stays in view.
 
@@ -79,7 +79,7 @@ Weekdays — RU: пн/вт/ср/чт/пт/сб/вс. UZ: dush/sesh/chor/pay/juma
 **New (🆕):** `{N}. <b>{Name}</b> 🆕`
 **With active action:** `{N}. <b>{Name}</b>` + `   ↳ {action line}` + blockquotes.
 **Idle (💤):** `{N}. <b>{Name}</b>` + `   ↳ 💤 {✅/❌/🔴} {action icon} {date}`.
-- Name in bold. No name: `без имени` / `ismsiz`.
+- Name in bold. No name: `no name` (RU / UZ: `без имени` / `ismsiz`).
 - `⚠️` before name if any action is overdue (§1.9).
 - **One `↳` line** — the highest-priority action (see potential-list-sorting), with treatment yielding. No second `↳` line.
 - **Blockquotes** — `▶ expandable block:` for text entered by trainee:
@@ -92,25 +92,25 @@ Weekdays — RU: пн/вт/ср/чт/пт/сб/вс. UZ: dush/sesh/chor/pay/juma
 
 **Example — two active actions (✈️ flight + 🤒 treatment):**
 ```
-3. <b>Камила Исраилова</b>
-   ↳ ✈️ 25 мая через 18 дн.
-   ▶ expandable block: перенесли на следующую неделю
-   ▶ expandable block: 🤒 антибиотики 2 недели
+3. <b>Kamila Israilova</b>
+   ↳ ✈️ 25 May · in 18 days
+   ▶ expandable block: rescheduled to next week
+   ▶ expandable block: 🤒 antibiotics for 2 weeks
 ```
 ✈️ flight (top priority) wins the `↳`; treatment shows only in a blockquote with its 🤒 icon.
 
 **Example — one action without text:**
 ```
-4. <b>Гульнара Каримова</b>
-   ↳ 💊 22 мая 5/21
+4. <b>Gulnara Karimova</b>
+   ↳ 💊 22 May 5/21
 ```
 No text entered → no blockquote.
 
 ### 1.3. Name shown in full
 
-The list shows the candidate's **full name** exactly as stored, only with surrounding spaces trimmed. There is no abbreviation — `Гульнара Каримова` stays `Гульнара Каримова`, not `Гульнара К.`.
+The list shows the candidate's **full name** exactly as stored, only with surrounding spaces trimmed. There is no abbreviation — `Gulnara Karimova` stays `Gulnara Karimova`, not `Gulnara K.`.
 
-If the name is empty → `без имени` / `ismsiz`.
+If the name is empty → `no name` (RU / UZ: `без имени` / `ismsiz`).
 
 **Why the full name and not initials:** an earlier version shortened multi-word names to first-name + initials to save row width, but that made two candidates with the same first name almost indistinguishable at a glance. The list now always shows the whole name; the card shows the same full name (see potential-main-card).
 
@@ -136,47 +136,47 @@ All active `↳` lines use a single format:
 
 Closed actions do not appear in list `↳` — they are only visible in idle rows (§1.7) and on the card (see potential-main-card).
 
-**Why both an exact date and a relative count:** the date tells the trainee *when*, the `через N дн.` / `N дн. назад` tells her *how urgent* at a glance. The ⚠️ on a past date makes a missed deadline impossible to overlook while scanning.
+**Why both an exact date and a relative count:** the date tells the trainee *when*, the "in N days" / "N days ago" count tells her *how urgent* at a glance. The ⚠️ on a past date makes a missed deadline impossible to overlook while scanning.
 
 ### 1.6. Action line format catalog
 
 **🌙 Period — waiting for period to come:**
-`🌙 12 мая через 5 дн.` / `🌙 сегодня` / `🌙 5 мая ⚠️ 2 дн. назад`
+`🌙 12 May · in 5 days` / `🌙 today` / `🌙 5 May · ⚠️ 2 days ago`
 Blockquote: if trainee entered text (after rescheduling).
 
 **💊 Coke — course is active:**
-`💊 22 мая 5/21` — current day / total course. With extension: `💊 22 мая 5/42`. Overdue: `💊 22 мая 21/21 ⚠️ 4 дн. назад`.
+`💊 22 May 5/21` — current day / total course. With extension: `💊 22 May 5/42`. Overdue: `💊 22 May 21/21 · ⚠️ 4 days ago`.
 Counter: current day / total course length. Standard course = 21 days. With extension = 42 days. Same rule in list, card, and idle.
 Blockquote: if trainee entered text (after extension).
 
 **💊🌙 priority in list:** 💊 coke is shown before 🌙 period (if both active).
 
 **🧪 Analyses — scheduled, not at doctor stage:**
-`🧪 20 мая через 2 дн.` / `🧪 сегодня` / `🧪 20 мая ⚠️ 3 дн. назад`
+`🧪 20 May · in 2 days` / `🧪 today` / `🧪 20 May · ⚠️ 3 days ago`
 Blockquote: only if was rescheduled.
 
 **🥼 Doctor 1st — doctor appointment pending:**
-`🥼 15 мая 3 дн. назад`
+`🥼 15 May · 3 days ago`
 No blockquote.
 
 **🤒 Treatment — ongoing:**
-`🤒 12 мая через 5 дн.` / `🤒 сегодня` / `🤒 12 мая ⚠️ 2 дн. назад`
+`🤒 12 May · in 5 days` / `🤒 today` / `🤒 12 May · ⚠️ 2 days ago`
 Blockquote: if trainee entered text.
 
 **🥼🥼 Doctor 2nd — waiting for 2nd doctor verdict:**
-`🥼🥼 28 мая через 10 дн.`
+`🥼🥼 28 May · in 10 days`
 Blockquote: if donor text exists.
 
-**🔖 Other (Другое) — active:**
-`🔖 30 мая через 23 дн.` / `🔖 сегодня` / `🔖 30 мая ⚠️ 5 дн. назад`
+**🔖 Other — active:**
+`🔖 30 May · in 23 days` / `🔖 today` / `🔖 30 May · ⚠️ 5 days ago`
 Blockquote: always (task description).
 
 **💉 DIF — scheduled:**
-`💉 14 мая через 7 дн.`
+`💉 14 May · in 7 days`
 Blockquote: if trainee entered text (after rescheduling).
 
 **✈️ Flight — scheduled:**
-`✈️ 25 мая через 18 дн.`
+`✈️ 25 May · in 18 days`
 Blockquote: if trainee entered text (after rescheduling).
 
 ### 1.7. Idle row (💤)
@@ -205,39 +205,39 @@ Contact with no active actions (all completed or not started, not 🆕):
 
 Examples (all 17 possible variants):
 ```
-↳ 💤 ✅ 🌙 4 июн.                             ← period came
-   ▶ expandable block: перенесли из-за командировки
-↳ 💤 ❌ 🌙 12 апр.                             ← period cancelled
-   ▶ expandable block: не хочет ждать
-↳ 💤 ✅ 💊 15 мая 21/21                        ← coke finished, no extension → no accordion
-↳ 💤 ✅ 💊 15 мая 28/42                        ← coke finished after extension
-   ▶ expandable block: продлили на 7 дней
-↳ 💤 ❌ 💊 5 мая 16/21                         ← coke stopped
-   ▶ expandable block: тошнота
-↳ 💤 ❌ 💊 5 мая 0/21                          ← coke stopped before start (0 days taken)
-↳ 💤 ✅ 🧪 20 апр.                             ← analyses — candidate came → no accordion
-↳ 💤 ❌ 🧪 20 апр.                             ← analyses — candidate no-show
-   ▶ expandable block: не пришла на приём
-↳ 💤 ✅ 🥼 25 апр.                             ← 1st doctor approved → no accordion
-↳ 💤 🔴 🥼 25 апр.                             ← 1st doctor rejected
-   ▶ expandable block: не подходит по весу
-↳ 💤 ✅ 🤒 27 мая                              ← treatment completed
-   ▶ expandable block: назначен приём препаратов
-↳ 💤 ❌ 🤒 27 мая                              ← not treated
-   ▶ expandable block: отказалась лечиться
-↳ 💤 ✅ 🥼🥼 28 апр.                           ← 2nd doctor approved → no accordion
-↳ 💤 🔴 🥼🥼 28 апр.                           ← 2nd doctor rejected
-   ▶ expandable block: малый фолликулярный резерв
-↳ 💤 ✅ 🔖 10 мая                              ← other done
-   ▶ expandable block: массаж головы
-↳ 💤 ❌ 🔖 10 мая                              ← other cancelled
-   ▶ expandable block: массаж головы
-↳ 💤 ✅ 💉 27 мая                              ← DIF done
-   ▶ expandable block: пограничники не пропустили
-↳ 💤 ❌ 💉 27 мая                              ← DIF skipped
-   ▶ expandable block: аллергия на препарат
-↳ 💤 ❌ ✈️ 27 мая                              ← didn't fly
-   ▶ expandable block: отказалась лететь
+↳ 💤 ✅ 🌙 4 Jun                              ← period came
+   ▶ expandable block: rescheduled due to a work trip
+↳ 💤 ❌ 🌙 12 Apr                             ← period cancelled
+   ▶ expandable block: does not want to wait
+↳ 💤 ✅ 💊 15 May 21/21                        ← coke finished, no extension → no accordion
+↳ 💤 ✅ 💊 15 May 28/42                        ← coke finished after extension
+   ▶ expandable block: extended by 7 days
+↳ 💤 ❌ 💊 5 May 16/21                         ← coke stopped
+   ▶ expandable block: nausea
+↳ 💤 ❌ 💊 5 May 0/21                          ← coke stopped before start (0 days taken)
+↳ 💤 ✅ 🧪 20 Apr                             ← analyses — candidate came → no accordion
+↳ 💤 ❌ 🧪 20 Apr                             ← analyses — candidate no-show
+   ▶ expandable block: did not show up for the appointment
+↳ 💤 ✅ 🥼 25 Apr                             ← 1st doctor approved → no accordion
+↳ 💤 🔴 🥼 25 Apr                             ← 1st doctor rejected
+   ▶ expandable block: unsuitable by weight
+↳ 💤 ✅ 🤒 27 May                              ← treatment completed
+   ▶ expandable block: medication course prescribed
+↳ 💤 ❌ 🤒 27 May                              ← not treated
+   ▶ expandable block: refused treatment
+↳ 💤 ✅ 🥼🥼 28 Apr                           ← 2nd doctor approved → no accordion
+↳ 💤 🔴 🥼🥼 28 Apr                           ← 2nd doctor rejected
+   ▶ expandable block: low follicular reserve
+↳ 💤 ✅ 🔖 10 May                              ← other done
+   ▶ expandable block: head massage
+↳ 💤 ❌ 🔖 10 May                              ← other cancelled
+   ▶ expandable block: head massage
+↳ 💤 ✅ 💉 27 May                              ← DIF done
+   ▶ expandable block: border guards did not let her through
+↳ 💤 ❌ 💉 27 May                              ← DIF skipped
+   ▶ expandable block: allergy to the medication
+↳ 💤 ❌ ✈️ 27 May                              ← didn't fly
+   ▶ expandable block: refused to fly
 ```
 
 ### 1.8. Visibility in list — active vs idle
@@ -248,7 +248,7 @@ A candidate stays in the active list as long as **any** action is active:
 - **🌙💊**: period is being waited for OR coke course is active
 - **🧪🥼🤒**: any of these is active — analyses scheduled, doctor 1st pending, treatment ongoing. One action closing does NOT hide the candidate while another remains active.
 - **🥼🥼**: doctor 2nd pending — only when the 2nd doctor appointment is **scheduled** (not just because the 1st doctor approved). Surrogacy+donor program: after 1st doctor approves, the candidate is idle until the trainee schedules the 2nd doctor.
-- **🔖**: Другое is active
+- **🔖**: Other is active
 - **✈️💉**: DIF scheduled or flight scheduled
 
 **Why idle is its own state and not "done":** an idle candidate has not left the pipeline — she is simply between steps and waiting for the trainee to assign the next one. Keeping her visible (instead of hiding her like an enrolled or archived woman) is what stops candidates from being forgotten between steps.
@@ -259,7 +259,7 @@ If 2+ actions active — one in `↳` line (highest priority, with treatment yie
 
 ### 1.9. When ⚠️ appears before the name
 
-`⚠️` before name if there are **hidden** overdue actions — meaning overdue actions that are NOT shown in the `↳` main line. If the only overdue action is already visible in `↳` with its own `⚠️` suffix (e.g. `🧪 28 апр. ⚠️ 27 дн. назад`), the name does NOT get a duplicate `⚠️`.
+`⚠️` before name if there are **hidden** overdue actions — meaning overdue actions that are NOT shown in the `↳` main line. If the only overdue action is already visible in `↳` with its own `⚠️` suffix (e.g. `🧪 28 Apr · ⚠️ 27 days ago`), the name does NOT get a duplicate `⚠️`.
 
 **Why only for hidden overdue actions:** the ⚠️ before the name exists to warn about overdue work the trainee can't see in the single `↳` line. If the overdue action is already on screen with its own ⚠️, a second mark by the name would be noise — so it is suppressed to keep the warning meaningful.
 
@@ -279,30 +279,30 @@ Overdue conditions:
 
 ### 1.10. Returning from card to list
 
-Pressing «◀ Назад» or «◀ К списку» from the card returns the trainee to the **same list state** she left — same filter, same search, same sub-filter, same page. The trainee picks up exactly where she was before opening the card.
+Pressing ◀ Back / ◀ To list from the card returns the trainee to the **same list state** she left — same filter, same search, same sub-filter, same page. The trainee picks up exactly where she was before opening the card.
 
 **Why the exact state is restored:** a trainee working through a filtered page of candidates would lose her place if every card return reset the list. Restoring filter, search, sub-filter and page lets her open a card, act, and come straight back to the same row she was on. (Full rules for saved state and what resets it are in potential-list-filters-search.)
 
 **Empty list fallback:** if the list would be empty with the saved filter or search (e.g. the archived contact was the last one in that filter) → the bot automatically clears filter/search and shows page 1 of the full list. The trainee sees a fresh full list instead of a blank screen.
 
 **Same rule for all exits from card:**
-- `[◀ К списку]` / `[◀ Назад]` — preserves filter/search/page
-- `[🗑 В архив]` → `[✅ Да]` — preserves filter/search/page
-- `[↩️ В обзвон]` → `[✅ Да]` — preserves filter/search/page
-- `[🟢 Улетела]` → date pick — preserves filter/search/page
-- Tab switch (обзвон → потенциальные, помощник → потенциальные) — preserves filter/search/page
+- [◀ To list] / [◀ Back] — preserves filter/search/page
+- [🗑 Archive] → [✅ Yes] — preserves filter/search/page
+- [↩️ Back to calls] → [✅ Yes] — preserves filter/search/page
+- [🟢 Flew out] → date pick — preserves filter/search/page
+- Tab switch (📞 calls → 💎 Potential, assistant → 💎 Potential) — preserves filter/search/page
 
-**What still resets everything:** `/start` and `[🔄 Обновить]` always return to page 1, no filter, no search.
+**What still resets everything:** `/start` and [🔄 Refresh] always return to page 1, no filter, no search.
 
-**Switching back to 💎 Потенциальные from another tab** brings the list to the **bottom of the chat** as a fresh message (so it never ends up buried under leftover messages), and shows the **latest data** — while keeping the same page/filter/search she left. Only `/start` and `[🔄 Обновить]` reset to page 1.
+**Switching back to the 💎 Potential tab from another tab** brings the list to the **bottom of the chat** as a fresh message (so it never ends up buried under leftover messages), and shows the **latest data** — while keeping the same page/filter/search she left. Only `/start` and [🔄 Refresh] reset to page 1.
 
 ---
 
 ## Все строки (RU / UZ)
 
-Полный перечень каждой строки, которую этот экран может показать на экране. Узбекский — буква в букву из кода рендера; даты и относительные счётчики — из календаря.
+Complete verbatim reference of every on-screen string this screen can show. Uzbek is taken letter-for-letter from the rendering code; dates and relative counters come from the calendar.
 
-**Header / Заголовок**
+**Header**
 
 | RU | UZ |
 |---|---|
@@ -316,16 +316,16 @@ Pressing «◀ Назад» or «◀ К списку» from the card returns the
 | `📋 Потенциальные ({total})` | `📋 Potensial ({total})` |
 | `📋 Потенциальные ({shown}/{total} • Фильтр: {filter})` | `📋 Potensial ({shown}/{total} • Filtr: {filter})` |
 
-(Полный набор дней недели — RU: `Пн`/`Вт`/`Ср`/`Чт`/`Пт`/`Сб`/`Вс`; UZ: `Dush`/`Sesh`/`Chor`/`Pay`/`Juma`/`Shan`/`Yak`. Полные названия месяцев в заголовке — RU: `января`…`декабря`; UZ: `yanvar`…`dekabr`.)
+(Full weekday set — RU: `Пн`/`Вт`/`Ср`/`Чт`/`Пт`/`Сб`/`Вс`; UZ: `Dush`/`Sesh`/`Chor`/`Pay`/`Juma`/`Shan`/`Yak`. Full month names in the header — RU: `января`…`декабря`; UZ: `yanvar`…`dekabr`.)
 
-**Row labels / Метки строк**
+**Row labels**
 
 | RU | UZ |
 |---|---|
 | `без имени` | `ismsiz` |
 | `💤` | `💤` |
 
-**Relative-date forms / Относительные даты** (в `↳` строках)
+**Relative-date forms** (in `↳` lines)
 
 | RU | UZ |
 |---|---|
@@ -334,9 +334,9 @@ Pressing «◀ Назад» or «◀ К списку» from the card returns the
 | `⚠️ {N} дн. назад` | `⚠️ {N} k. oldin` |
 | `{N} дн. назад` (без ⚠️) | `{N} k. oldin` (без ⚠️) |
 
-CRITICAL: будущее = `{N} k. keyin`, просрочка = `⚠️ {N} k. oldin` — НЕ `kundan keyin`.
+CRITICAL: future = `{N} k. keyin`, overdue = `⚠️ {N} k. oldin` — NOT `kundan keyin`.
 
-**Month abbreviations / Сокращения месяцев** (только в `↳` строках)
+**Month abbreviations** (only in `↳` lines)
 
 | RU | UZ |
 |---|---|
@@ -353,9 +353,9 @@ CRITICAL: будущее = `{N} k. keyin`, просрочка = `⚠️ {N} k. o
 | `ноя.` | `noy.` |
 | `дек.` | `dek.` |
 
-`мая` / `may` — без точки (уже короткое). Год добавляется только если отличается от текущего.
+`мая` / `may` — no dot (already short). Year added only if different from the current year.
 
-**Empty / placeholder / Пустые состояния**
+**Empty / placeholder**
 
 | RU | UZ |
 |---|---|

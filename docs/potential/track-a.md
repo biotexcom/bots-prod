@@ -14,20 +14,20 @@ Track A manages two independent sub-tracks: menstrual cycle waiting (🌙) and h
 Main card button `[🌙💊]` opens a submenu with two independent buttons:
 
 ```
-👩 Камила
-25 лет  📍 Ташкентская
+👩 Kamila
+25 y.o.  📍 Tashkent region
 
-🎯 Сурмама
+🎯 Surrogate
 
-🟡 🌙 25 мая через 5 дн.
-🟡 💊 3 июня 5/21
+🟡 🌙 25 May · in 5 days
+🟡 💊 3 Jun · 5/21
 
-[🌙 Месячные]   [💊 Коки]
-[◀ Назад]
+[🌙 Period]   [💊 Coke]
+[◀ Back]
 ```
-Text buttons (RU / UZ): `🌙 Месячные` / `🌙 Hayz` · `💊 Коки` / `💊 Koklar` · `◀ Назад` / `◀ Orqaga`.
+Button labels (RU / UZ) — see the §8 strings table: `🌙 Месячные` / `🌙 Hayz` · `💊 Коки` / `💊 Koklar` · `◀ Назад` / `◀ Orqaga`.
 
-Full header + ALL track lines (from all tracks, not just A). Only action buttons + `[◀ Назад]` — no `[✏️ Изменить]`, `[↩️ В обзвон]`, `[🗑 В архив]`.
+Full header + ALL track lines (from all tracks, not just A). Only action buttons + `[◀ Back]` — no `[✏️ Edit]`, `[↩️ Return to calling]`, `[🗑 Archive]`.
 
 **Submenu button colors:**
 - 🌙 Period button: green if period WAITING, blue otherwise
@@ -53,28 +53,28 @@ Full header + ALL track lines (from all tracks, not just A). Only action buttons
 
 **First time (no prior period):**
 ```
-👩 Камила
-25 лет  📍 Ташкентская
+👩 Kamila
+25 y.o.  📍 Tashkent region
 
-🎯 Сурмама
+🎯 Surrogate
 
-«Выбери дату»
+«Pick a date»
 📅 ...
-[◀ Отмена]
+[◀ Cancel]
 ```
 
 **Re-entry after period started or cancelled (closed line visible):**
 ```
-👩 Камила
-25 лет  📍 Ташкентская
+👩 Kamila
+25 y.o.  📍 Tashkent region
 
-🎯 Сурмама
+🎯 Surrogate
 
-🟢 🌙 13 мая
+🟢 🌙 13 May
 
-«Выбери дату»
+«Pick a date»
 📅 ...
-[◀ Отмена]
+[◀ Cancel]
 ```
 
 Picks expected period date → main card.
@@ -83,35 +83,35 @@ Picks expected period date → main card.
 
 **Without accordion (first assignment):**
 ```
-👩 Камила
-25 лет  📍 Ташкентская
+👩 Kamila
+25 y.o.  📍 Tashkent region
 
-🎯 Сурмама
+🎯 Surrogate
 
-🌙 25 мая через 5 дн.
+🌙 25 May · in 5 days
 
-[🟢 Начались]   [📅 Перенести]
-[◀ Назад]       [❌ Отказ]
+[🟢 Started]   [📅 Reschedule]
+[◀ Back]       [❌ Decline]
 ```
 
 **With accordion (after reschedule):**
 ```
-👩 Камила
-25 лет  📍 Ташкентская
+👩 Kamila
+25 y.o.  📍 Tashkent region
 
-🎯 Сурмама
+🎯 Surrogate
 
-🌙 1 июн. через 12 дн.
-▶ expandable block: задержка, перенесли
+🌙 1 Jun · in 12 days
+▶ expandable block: <reschedule reason>
 
-[🟢 Начались]   [📅 Перенести]
-[◀ Назад]       [❌ Отказ]
+[🟢 Started]   [📅 Reschedule]
+[◀ Back]       [❌ Decline]
 ```
-Text buttons (RU / UZ): `🟢 Начались` / `🟢 Boshlandi` · `📅 Перенести` / `📅 Ko'chirish` · `◀ Назад` / `◀ Orqaga` · `❌ Отказ` / `❌ Rad etish`.
+Button labels (RU / UZ) — see the §8 strings table: `🟢 Начались` / `🟢 Boshlandi` · `📅 Перенести` / `📅 Ko'chirish` · `◀ Назад` / `◀ Orqaga` · `❌ Отказ` / `❌ Rad etish`.
 
 **Overdue:**
 ```
-🌙 18 мая ⚠️ 5 дн. назад
+🌙 18 May · ⚠️ 5 days ago
 ```
 
 All buttons blue. Sub-cards do NOT show status circles (🟡/🟠).
@@ -150,14 +150,14 @@ All buttons blue. Sub-cards do NOT show status circles (🟡/🟠).
 ### 3.2. Entry calendar (first assignment / new cycle)
 
 ```
-👩 Камила
-25 лет  📍 Ташкентская
+👩 Kamila
+25 y.o.  📍 Tashkent region
 
-🎯 Сурмама
+🎯 Surrogate
 
-«Выбери дату»
+«Pick a date»
 📅 ...
-[◀ Отмена]
+[◀ Cancel]
 ```
 
 Picks coke start date → main card.
@@ -165,29 +165,29 @@ Picks coke start date → main card.
 ### 3.3. Coke sub-card (ACTIVE)
 
 ```
-👩 Камила
-25 лет  📍 Ташкентская
+👩 Kamila
+25 y.o.  📍 Tashkent region
 
-🎯 Сурмама
+🎯 Surrogate
 
-💊 8 июн. 5/21
+💊 8 Jun · 5/21
 
-[🟢 Готово]     [📅 Продлить]
-[◀ Назад]       [❌ Перестала]
+[🟢 Done]     [📅 Extend]
+[◀ Back]       [❌ Stopped]
 ```
-Text buttons (RU / UZ): `🟢 Готово` / `🟢 Tayyor` · `📅 Продлить` / `📅 Uzaytirish` · `◀ Назад` / `◀ Orqaga` · `❌ Перестала` / `❌ To'xtatdi`.
+Button labels (RU / UZ) — see the §8 strings table: `🟢 Готово` / `🟢 Tayyor` · `📅 Продлить` / `📅 Uzaytirish` · `◀ Назад` / `◀ Orqaga` · `❌ Перестала` / `❌ To'xtatdi`.
 
 Counter format: `{day}/{total}` where total = 21 × (1 + extensions).
 
 **With extension text:**
 ```
-💊 8 июн. 5/42
-▶ expandable block: продлили из-за пропуска
+💊 8 Jun · 5/42
+▶ expandable block: <extension reason>
 ```
 
 **Overdue (day > total):**
 ```
-💊 3 мая 21/21 ⚠️ 4 дн. назад
+💊 3 May · 21/21 · ⚠️ 4 days ago
 ```
 
 All buttons blue. Sub-cards do NOT show status circles.
@@ -258,7 +258,7 @@ Period and coke are fully independent:
 
 ## 8. Все строки (RU / UZ)
 
-Complete verbatim reference of every on-screen string this skill can show. Emoji-only buttons (`🌙💊`) carry no language and need no pair. Placeholders (`{date}`, `{preview}`, `{original}`, `{normalized}`, `{count_word}`) are filled at render time.
+Complete verbatim reference of every on-screen string this skill can show. Emoji-only buttons (`🌙💊`) carry no language and need no pair. Placeholders (`{date}`, `{preview}`, `{original}`, `{normalized}`, `{N}`) are filled at render time.
 
 ### Buttons
 
@@ -288,8 +288,9 @@ Complete verbatim reference of every on-screen string this skill can show. Emoji
 
 | RU | UZ |
 |---|---|
+| `«Выбери дату»` (generic calendar title — shown as `«Pick a date»` in the mock-ups) | `«Sanani tanlang»` |
 | `⏳ Ждём месячные до {date}` | `⏳ Oylik kutilmoqda {date} gacha` |
-| `⏳ Ждём месячные до {date} (перенесено {count_word})` | `⏳ Oylik kutilmoqda {date} gacha (ko'chirildi {count_word})` |
+| `⏳ Ждём месячные до {date} (перенесено {N})` | `⏳ Oylik kutilmoqda {date} gacha (ko'chirildi {N})` |
 | `⏳ Ждём месячные` / `Когда должны прийти?` | `⏳ Oylik kutilmoqda` / `Qachon kelishi kerak?` |
 | `⏳ Перенести "ждём месячные"` / `Новая дата:` | `⏳ "Oylik kutilmoqda" ni ko'chirish` / `Yangi sana:` |
 | `⏳ Перенести: «{preview}»` / `Новая дата:` | `⏳ Ko'chirish: «{preview}»` / `Yangi sana:` |
@@ -306,7 +307,7 @@ Complete verbatim reference of every on-screen string this skill can show. Emoji
 
 ### Card-line date formats
 
-These come from `weekday.py`; the `🌙` / `💊` icon and the `{day}/{total}` coke counter are added by the line builder.
+The `🌙` / `💊` icon and the `{day}/{total}` coke counter are added automatically around these date forms.
 
 | RU | UZ |
 |---|---|

@@ -1,0 +1,89 @@
+"""Drift-lock: потенциальные manager skills are English-only outside RU/UZ tables.
+
+The manager skills in `docs/potential/*.md` are written ENTIRELY in English —
+prose AND screen mock-ups — and every Russian/Uzbek on-screen string lives ONLY
+in a per-skill `## Все строки (RU / UZ)` table (+ `| State | RU | UZ |` format
+tables). The in-bot assistant reads the skill and answers in the manager's
+language by pulling the RU **or** UZ form from those tables, so an all-English
+skeleton guarantees Russian can never leak into an Uzbek answer.
+
+This test FAILS if any Cyrillic appears OUTSIDE an allowed zone, so the rule
+(CLAUDE.md § ENGLISH SKILLS + RU/UZ STRINGS TABLE) cannot silently regress.
+
+Allowed Cyrillic zones:
+- markdown table rows (a line containing `|`) — the RU/UZ reference tables;
+- inline RU/UZ pair lines (a line with ` / ` or ` → ` or `RU:` / `UZ:`);
+- the code-literal label `ИМТ` (identical in both languages).
+Everywhere else — prose and mock-up fences — Cyrillic is forbidden.
+
+`docs/potential/system/**` is NOT covered (the technical twins are English by a
+separate rule and are never shipped as skills); the glob is non-recursive.
+"""
+
+from __future__ import annotations
+
+import re
+from pathlib import Path
+
+_CYRILLIC = re.compile(r"[Ѐ-ӿ]")
+_SKILLS_DIR = Path(__file__).resolve().parents[3] / "docs" / "potential"
+# Code-literal labels that are byte-identical in RU and UZ (so they appear in
+# English mock-ups verbatim). Keep this list TINY and justified.
+_ALLOWED_LITERALS = ("ИМТ",)
+
+
+def _strip_allowed_literals(line: str) -> str:
+    for lit in _ALLOWED_LITERALS:
+        line = line.replace(lit, "")
+    return line
+
+
+def _is_pair_or_table_line(line: str) -> bool:
+    """A line where Russian is legitimate reference data, not prose/mock-up.
+
+    English prose carries no Cyrillic, so a Cyrillic-bearing line that also has a
+    RU/UZ pairing marker (`|` table row, `/` or `→` or `↔` separator, or an
+    explicit `RU`/`UZ` tag) is a reference, not stray prose. Mock-up fences are
+    checked separately and stay strict — none of these markers excuse Cyrillic
+    inside a fence.
+    """
+    return (
+        "|" in line  # markdown table row (the RU/UZ tables)
+        or "/" in line  # inline `RU`/`UZ` pair (incl. the «Все строки (RU / UZ)» heading)
+        or "→" in line  # `янв.`→`yan.` month pairs
+        or "↔" in line  # `… (RU)` ↔ `… (UZ)` lists
+        or "RU:" in line
+        or "UZ:" in line
+        or "(RU)" in line
+        or "(UZ)" in line
+    )
+
+
+def test_potential_skills_have_no_russian_outside_ru_uz_tables() -> None:
+    skills = sorted(_SKILLS_DIR.glob("*.md"))
+    assert skills, f"no skill files found in {_SKILLS_DIR}"
+
+    offenders: list[str] = []
+    for md in skills:
+        in_fence = False
+        for lineno, raw in enumerate(md.read_text(encoding="utf-8").splitlines(), 1):
+            if raw.lstrip().startswith("```"):
+                in_fence = not in_fence
+                continue
+            if not _CYRILLIC.search(raw):
+                continue
+            checked = _strip_allowed_literals(raw)
+            if not _CYRILLIC.search(checked):
+                continue  # only the whitelisted literal carried Cyrillic
+            if in_fence:
+                # Mock-up fences must be fully English (bar the ИМТ literal).
+                offenders.append(f"{md.name}:{lineno} (mock-up): {raw.strip()}")
+            elif not _is_pair_or_table_line(checked):
+                offenders.append(f"{md.name}:{lineno} (prose): {raw.strip()}")
+
+    assert not offenders, (
+        "Russian found OUTSIDE RU/UZ tables in potential skills "
+        "(skills must be English; on-screen strings belong in the «Все строки» "
+        "table — see CLAUDE.md § ENGLISH SKILLS + RU/UZ STRINGS TABLE):\n"
+        + "\n".join(offenders)
+    )

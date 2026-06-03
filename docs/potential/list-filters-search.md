@@ -1,6 +1,6 @@
 ---
 name: potential-list-filters-search
-description: Use for the list controls — the 🎯 filter menu and its sub-filters, button colours and popups, 🔍 search, pagination, empty-category messages, 🔄 refresh, switching to Обзвон, and what page/filter/search is kept when returning from a card.
+description: Use for the list controls — the 🎯 filter menu and its sub-filters, button colours and popups, 🔍 search, pagination, empty-category messages, 🔄 refresh, switching to Calling, and what page/filter/search is kept when returning from a card.
 ---
 
 # Candidate list — filter, search, pagination, navigation
@@ -18,14 +18,14 @@ This skill covers the controls around the list. For how a row reads see **potent
 
 ### 1.1. Filter menu (overlay)
 
-Pressing `[🎯 Фильтр]` changes **only the keyboard** (list text stays):
+Pressing `[🎯 Filter]` changes **only the keyboard** (list text stays):
 
 ```
 [1][2][3][4][5]
 [⏮][◀] 1/6 [▶][⏭]
 [🆕]    [💊🌙]   [🤒🥼🧪]
 [🔖]    [✈️💉]   [💤]
-[◀ Назад] [🗑 Сбросить]
+[◀ Back] [🗑 Reset]
 ```
 Text buttons (RU / UZ): `◀ Назад` / `◀ Orqaga` · `🗑 Сбросить` / `🗑 Tashlab yuborish`. The category buttons (`🆕`, `💊🌙`, `🤒🥼🧪`, `🔖`, `✈️💉`, `💤`) and the row of numbers / arrows are emoji-only — identical in both languages.
 
@@ -34,7 +34,7 @@ Text buttons (RU / UZ): `◀ Назад` / `◀ Orqaga` · `🗑 Сбросит�
 | `🆕` | Contacts just added to the pipeline (fresh cycle, no actions yet) |
 | `💊🌙` | Contacts whose highest-priority active action is 🌙 period or 💊 coke |
 | `🤒🥼🧪` | Contacts whose highest-priority active action is 🧪 analyses, 🥼 doctor, 🤒 treatment, or 🥼🥼 donor |
-| `🔖` | Contacts whose highest-priority active action is 🔖 Другое |
+| `🔖` | Contacts whose highest-priority active action is 🔖 Other |
 | `✈️💉` | Contacts whose highest-priority active action is 💉 DIF or ✈️ flight |
 | `💤` | No active actions, not new |
 
@@ -53,7 +53,7 @@ Priority from highest to lowest:
 | 6 | 🧪 Analyses | `🤒🥼🧪` |
 | 7 | 💊 Coke | `💊🌙` |
 | 8 | 🌙 Period | `💊🌙` |
-| 9 | 🔖 Другое | `🔖` |
+| 9 | 🔖 Other | `🔖` |
 
 **Why one contact lands in exactly one filter:** if a woman with three active actions showed up under three categories, the counts would not add up and the trainee could act on the same person twice. Placing her only under her most urgent action keeps each category a clean, non-overlapping worklist.
 
@@ -69,9 +69,9 @@ Priority from highest to lowest:
 |---|---|
 | 🔵 primary | Normal, not active |
 | 🟢 success | Active filter |
-| 🔴 danger | Category with 0 contacts / `🗑 Сбросить` when no filter active |
+| 🔴 danger | Category with 0 contacts / `🗑 Reset` when no filter active |
 
-**Why a category with nobody in it turns red:** the red colour tells the trainee at a glance that tapping it would show an empty screen, so she does not waste a tap. The same red on `🗑 Сбросить` when no filter is set signals there is nothing to reset.
+**Why a category with nobody in it turns red:** the red colour tells the trainee at a glance that tapping it would show an empty screen, so she does not waste a tap. The same red on `🗑 Reset` when no filter is set signals there is nothing to reset.
 
 ### 1.3. Filter popup texts
 
@@ -97,7 +97,7 @@ Level 2 keyboard (example: 💊🌙, coke selected):
 [1][2][3]
 [⏮][◀] 1/2 [▶][⏭]
 [💊🟢] [🌙🔵]
-[◀ Назад] [🗑 Сбросить]
+[◀ Back] [🗑 Reset]
 ```
 Text buttons (RU / UZ): `◀ Назад` / `◀ Orqaga` · `🗑 Сбросить` / `🗑 Tashlab yuborish`. `[💊🟢] [🌙🔵]` are emoji-only (the colour dot shows which sub-filter is active).
 
@@ -105,17 +105,17 @@ Single-icon categories (`🆕`, `🔖`, `💤`) have no sub-filters.
 
 ### 1.5. Back navigation — 3 levels
 
-`[◀ Назад]` goes back one level. **Never resets the filter.** All active filters stay green.
+`[◀ Back]` goes back one level. **Never resets the filter.** All active filters stay green.
 
-| From | What `[◀ Назад]` does | What trainee sees |
+| From | What `[◀ Back]` does | What trainee sees |
 |---|---|---|
 | Level 2 (sub-filter screen) | Goes back to Level 1 | 6-category overlay. Active category button green. List stays filtered (by sub-filter if one was selected, or by category if not). |
 | Level 1 (category screen) | Goes back to the list | Main list with filter still active. `🎯` button green. |
 | No filter | Hides overlay | Main list without filter buttons |
 
-`[🗑 Сбросить]` — the **only** way to clear a filter. At any level: removes all filters → main unfiltered list.
+`[🗑 Reset]` — the **only** way to clear a filter. At any level: removes all filters → main unfiltered list.
 
-**Why only 🗑 Сбросить clears the filter:** `[◀ Назад]` is for stepping back through the menu levels without losing the filter the trainee chose — otherwise every step back would silently widen her list. Clearing is therefore a separate, deliberate button so a filter is never dropped by accident.
+**Why only 🗑 Reset clears the filter:** `[◀ Back]` is for stepping back through the menu levels without losing the filter the trainee chose — otherwise every step back would silently widen her list. Clearing is therefore a separate, deliberate button so a filter is never dropped by accident.
 
 ### 1.6. Filter button on the main list
 
@@ -142,23 +142,23 @@ Tie-breaker: most recently added first.
 
 ## 2. Search
 
-Button `[🔍 Поиск]` / `[🔍 Qidiruv]` — separate row below filter.
+Button `[🔍 Search]` / `[🔍 Qidiruv]` — separate row below filter.
 
 ### 2.1. Search overlay
 
 ```
 [1][2][3]
 [⏮][◀] 1/1 [▶][⏭]
-[🔍 «Камила» 🟢]
-[◀ Назад] [🗑 Сбросить]
+[🔍 «Kamila» 🟢]
+[◀ Back] [🗑 Reset]
 ```
-Text buttons (RU / UZ): `◀ Назад` / `◀ Orqaga` · `🗑 Сбросить` / `🗑 Tashlab yuborish`. `[🔍 «Камила» 🟢]` shows the active query (`«Камила»` is sample text the trainee typed) — the 🔍 and the colour dot are emoji-only.
+Text buttons (RU / UZ): `◀ Назад` / `◀ Orqaga` · `🗑 Сбросить` / `🗑 Tashlab yuborish`. `[🔍 «Kamila» 🟢]` shows the active query (`«Kamila»` is sample text the trainee typed) — the 🔍 and the colour dot are emoji-only.
 
-- Trainee presses `[🔍 Поиск]` → the search overlay opens (no popup hint).
+- Trainee presses `[🔍 Search]` → the search overlay opens (no popup hint).
 - Trainee types a word in chat → bot deletes her message → filters by name (substring search, case-insensitive). Leading/trailing spaces are trimmed; sending only spaces clears the search.
 - Max 20 characters. Popup `⚠️ Поиск максимум 20 символов` / `⚠️ Qidiruv maksimum 20 belgi` if exceeded.
-- `[🗑 Сбросить]` clears query. Popup: `✅ Поиск сброшен` / `✅ Qidiruv tashlab yuborildi`. If no query: `Нечего сбрасывать` / `Tashlab yuborish uchun hech narsa yo'q`.
-- `[◀ Назад]` → main list (query stays active).
+- `[🗑 Reset]` clears query. Popup: `✅ Поиск сброшен` / `✅ Qidiruv tashlab yuborildi`. If no query: `Нечего сбрасывать` / `Tashlab yuborish uchun hech narsa yo'q`.
+- `[◀ Back]` → main list (query stays active).
 
 **Why the bot deletes the typed word:** the search word is a control input, not a chat message — removing it keeps the single list message clean and stops the chat filling with stray search terms.
 
@@ -166,8 +166,8 @@ Text buttons (RU / UZ): `◀ Назад` / `◀ Orqaga` · `🗑 Сбросит�
 
 | State | Color | Label |
 |---|---|---|
-| On list, search NOT open | 🔵 primary | `🔍 Поиск` |
-| Inside search overlay, no query | ⚪ default | `🔍 Поиск` |
+| On list, search NOT open | 🔵 primary | `🔍 Search` |
+| Inside search overlay, no query | ⚪ default | `🔍 Search` |
 | Query entered, >0 results | 🟢 success | `🔍 «{query}»` |
 | Query entered, 0 results | 🔴 danger | `🔍 «{query}»` |
 
@@ -175,7 +175,7 @@ Zero results text: `<b>«Ничего не найдено»</b>` / `<b>«Hech na
 
 ### 2.3. Mutual exclusion
 
-Opening search → resets filter. Opening filter → resets search. `[🔄 Обновить]` resets both.
+Opening search → resets filter. Opening filter → resets search. `[🔄 Refresh]` resets both.
 
 **Why search and filter are mutually exclusive:** combining a category filter with a name search would make the "shown/total" counts confusing and let the trainee end up on an empty screen for non-obvious reasons. Keeping them exclusive means there is always exactly one narrowing in effect, easy to read and easy to clear.
 
@@ -239,10 +239,10 @@ Card selection + pagination are visible on ALL screens (list, filter overlay, se
 ### 4.2. Pipeline completely empty
 
 ```
-📋 Потенциальные
+📋 Potential
 
-Пока нет кандидаток.
-Закончи обзвон — они появятся здесь.
+No candidates yet.
+Finish calling — they will appear here.
 ```
 
 ### 4.3. Search with no results
@@ -255,31 +255,31 @@ Card selection + pagination are visible on ALL screens (list, filter overlay, se
 
 ### 5.1. Refresh
 
-`[🔄 Обновить]` / `[🔄 Yangilash]` — 🔵 primary. Redraws with fresh data. **Resets filter, search and page** (returns to full list, page 1). Popup: `✅ Обновлено {HH:MM}` / `✅ Yangilandi {HH:MM}`.
+`[🔄 Refresh]` / `[🔄 Yangilash]` — 🔵 primary. Redraws with fresh data. **Resets filter, search and page** (returns to full list, page 1). Popup: `✅ Обновлено {HH:MM}` / `✅ Yangilandi {HH:MM}`.
 
-**Why 🔄 Обновить resets everything:** refresh is the trainee's "start clean" button — it pulls the latest data AND drops any narrowing so she sees her whole list from the top, with no leftover filter hiding anyone.
+**Why 🔄 Refresh resets everything:** refresh is the trainee's "start clean" button — it pulls the latest data AND drops any narrowing so she sees her whole list from the top, with no leftover filter hiding anyone.
 
-**Why a just-made change sometimes isn't visible yet:** while the trainee pages or filters quickly, the rows are served from a short-lived cache (a few seconds old) for speed, while the filter-button counts are always live — so for a moment a count and the rows can disagree. `🔄 Обновить` and returning to the list from a card both pull fresh rows, so pressing 🔄 always shows the latest state.
+**Why a just-made change sometimes isn't visible yet:** while the trainee pages or filters quickly, the rows are served from a short-lived cache (a few seconds old) for speed, while the filter-button counts are always live — so for a moment a count and the rows can disagree. `🔄 Refresh` and returning to the list from a card both pull fresh rows, so pressing 🔄 always shows the latest state.
 
 ### 5.2. Return from card
 
-`[◀ К списку]` → list with the same filter, search, and page that were active before the card was opened (see §7). If the list is empty with those settings — full list, page 1.
+`[◀ To list]` → list with the same filter, search, and page that were active before the card was opened (see §7). If the list is empty with those settings — full list, page 1.
 
 ---
 
-## 6. Switching to Обзвон
+## 6. Switching to Calling
 
-Two tabs at the top: `[📞 Обзвон]` and `[💎 Потенциальные]`. Trainee can switch to Обзвон **only when on the list** (not inside a card).
+Two tabs at the top: `[📞 Calling]` and `[💎 Potential]`. Trainee can switch to Calling **only when on the list** (not inside a card).
 
-**When allowed:** trainee sees the list (or filter, or search) → `📞 Обзвон` button is blue → pressing switches to the call screen.
+**When allowed:** trainee sees the list (or filter, or search) → `📞 Calling` button is blue → pressing switches to the call screen.
 
-**When blocked:** trainee opened a contact card (or subcard, or text input flow) → `📞 Обзвон` button is red → pressing shows popup:
+**When blocked:** trainee opened a contact card (or subcard, or text input flow) → `📞 Calling` button is red → pressing shows popup:
 - RU: `Сначала вернитесь на список`
 - UZ: `Avval ro'yxatga qayting`
 
-To switch — first press `[◀ К списку]` or `[◀ Назад]`, return to the list, then switch tab.
+To switch — first press `[◀ To list]` or `[◀ Back]`, return to the list, then switch tab.
 
-**Why switching is blocked inside a card:** a card may be mid-action — a half-entered reason, a calendar waiting for a date. Jumping to Обзвон then would abandon that work silently. Forcing a return to the list first makes the trainee finish or back out cleanly before she leaves the tab.
+**Why switching is blocked inside a card:** a card may be mid-action — a half-entered reason, a calendar waiting for a date. Jumping to Calling then would abandon that work silently. Forcing a return to the list first makes the trainee finish or back out cleanly before she leaves the tab.
 
 **If tab already active** (pressing 💎 when already on 💎) → popup:
 - RU: `Эта вкладка уже активна`
@@ -289,13 +289,13 @@ To switch — first press `[◀ К списку]` or `[◀ Назад]`, return 
 
 ## 7. What is saved between screens
 
-Filter, search query, sub-filter, and page number **are saved** when the trainee opens a card and comes back — she returns to the same list state (see potential-list §1.10). This works for all ways of leaving the card: `[◀ К списку]`, archive, return to queue, fly to program, and tab switch back to потенциальные.
+Filter, search query, sub-filter, and page number **are saved** when the trainee opens a card and comes back — she returns to the same list state (see potential-list §1.10). This works for all ways of leaving the card: `[◀ To list]`, archive, return to queue, fly to program, and tab switch back to Potential.
 
 If the saved filter/search produces an empty list (e.g. the last contact in that filter was archived) — the bot clears everything and shows page 1 of the full list.
 
 **Why the empty-list fallback exists:** acting on the last candidate in a filter (archiving her, say) would otherwise leave the trainee staring at a blank filtered screen and wondering if something broke. Clearing to the full first page instead always lands her on a screen with content.
 
-**What resets everything:** `/start` and `[🔄 Обновить]` always clear filter, search, sub-filter, and return to page 1.
+**What resets everything:** `/start` and `[🔄 Refresh]` always clear filter, search, sub-filter, and return to page 1.
 
 ---
 
@@ -350,7 +350,7 @@ Complete bilingual reference of every on-screen string this skill can show, take
 | RU | UZ |
 |---|---|
 | `📋 Потенциальные ({total})` | `📋 Potensial ({total})` |
-| `📋 Потенциальные ({matched}/{total} • Фильтр: {filter_label})` | `📋 Potensial ({matched}/{total} • Filtr: {filter_label})` |
+| `📋 Потенциальные ({matched}/{total} • Фильтр: {filter})` | `📋 Potensial ({matched}/{total} • Filtr: {filter})` |
 | `без имени` | `ismsiz` |
 
 ### Empty-state texts

@@ -1,81 +1,81 @@
 ---
 name: potential-track-c
-description: Use for the 🔖 Другое waiting reason — the single free-form reason that blocks every other action while it is active, how it is written, changed, and closed, and why it is exclusive.
+description: Use for the 🔖 Other waiting reason — the single free-form reason that blocks every other action while it is active, how it is written, changed, and closed, and why it is exclusive.
 ---
 
-# Track C — 🔖 Other (Другое)
+# Track C — 🔖 Other
 
-Track C is a free-form waiting reason: credit, breastfeeding, husband opposition, moving, etc. It is **exclusive** — while "Другое" is active, trainee cannot start other track actions.
+Track C is a free-form waiting reason: credit, breastfeeding, husband opposition, moving, etc. It is **exclusive** — while "Other" is active, trainee cannot start other track actions.
 
 ---
 
 ## 1. Button on main card
 
-`[🔖 Другое]` / `[🔖 Boshqa]` — always visible. Color depends on state:
+`[🔖 Other]` — always visible. Color depends on state (button label RU / UZ: `🔖 Другое` / `🔖 Boshqa`):
 
 | Condition | Color | What happens on click |
 |---|---|---|
 | No active actions | 🔵 blue | Entry flow (LLM + calendar) |
-| Другое active | 🟢 green | Sub-card with action buttons |
+| Other active | 🟢 green | Sub-card with action buttons |
 | Any other track active (period, coke, analyses, treatment, DIF, flight) | 🔴 red | Popup: `⚠️ Сначала закрой активные действия` / `⚠️ Avval faol harakatlarni yop` |
 | 1st doctor rejected (global stop) | 🔴 red | Popup: `⚠️ Врач отказал — действия заблокированы` / `⚠️ Shifokor rad etdi — harakatlar bloklangan` |
-| Only ожидание Коки active (no others) | 🔵 blue | Entry flow — ожидание Коки does not block |
+| Only coke wait active (no others) | 🔵 blue | Entry flow — the coke wait does not block |
 
-**Reverse exclusivity:** when Другое active, all other track buttons (`[🌙💊]`, `[🧪🥼🤒]`, `[💉 ДИФ]` / `[💉 DIF]`, `[✈️ Вылет]` / `[✈️ Parvoz]`) turn 🔴 red → popup: `⚠️ Сначала закрой «Другое»` / `⚠️ Avval «Boshqa»ni yop`.
+**Reverse exclusivity:** when Other active, all other track buttons (`[🌙💊]`, `[🧪🥼🤒]`, `[💉 DIF]`, `[✈️ Flight]`) turn 🔴 red → popup: `⚠️ Сначала закрой «Другое»` / `⚠️ Avval «Boshqa»ni yop`.
 
-**Why Другое is exclusive:** «Другое» means the girl is on hold for an outside reason — a loan to settle, breastfeeding, a husband's objection, a move. While that is true there is nothing medical to progress, so starting analyses or a flight would be meaningless. Making it block everything (and be blocked by everything) keeps "she is paused" and "she is progressing" from being true at the same time. The one exception is an already-awaited coke course, which may keep running underneath.
+**Why Other is exclusive:** "Other" means the girl is on hold for an outside reason — a loan to settle, breastfeeding, a husband's objection, a move. While that is true there is nothing medical to progress, so starting analyses or a flight would be meaningless. Making it block everything (and be blocked by everything) keeps "she is paused" and "she is progressing" from being true at the same time. The one exception is an already-awaited coke course, which may keep running underneath.
 
 ---
 
 ## 2. Entry flow (compound: LLM text + calendar)
 
-When Track C is EMPTY or CLOSED — pressing `[🔖 Другое]` starts the entry flow.
+When Track C is EMPTY or CLOSED — pressing `[🔖 Other]` starts the entry flow.
 
 **Stage 1 — text input:**
 ```
-👩 Айгуль
-28 лет  📍 Ташкентская
+👩 Aygul
+28 y.o.  📍 Tashkent region
 
-🎯 Сурмама
+🎯 Surrogate
 
-«Введите текст…»
-[◀ Отмена]
+«Enter text…»
+[◀ Cancel]
 ```
-The cancel button (RU / UZ): `◀ Отмена` / `◀ Bekor qilish`. The prompt `«Введите текст…»` shows in the trainee's language (UZ: `«Matn kiriting…»`).
+The cancel button (RU / UZ): `◀ Отмена` / `◀ Bekor qilish`. The prompt `«Enter text…»` shows in the trainee's language (RU: `«Введите текст…»`, UZ: `«Matn kiriting…»`).
 Trainee types the reason → LLM normalizes → confirmation → save.
 
 **Stage 2 — calendar (pick end date):**
 ```
-👩 Айгуль
-28 лет  📍 Ташкентская
+👩 Aygul
+28 y.o.  📍 Tashkent region
 
-🎯 Сурмама
+🎯 Surrogate
 
-«Выбери дату»
+«Pick a date»
 📅 ...
-[◀ Отмена]
+[◀ Cancel]
 ```
-Picks when the reason ends → main card. Card enters Другое active mode.
+Picks when the reason ends → main card. Card enters Other active mode.
 
 Cancel on either stage → back to main card. No event written.
 
-After closing (closed successfully or closed with negative outcome), pressing `[🔖 Другое]` starts a new entry flow. Old state is replaced.
+After closing (closed successfully or closed with negative outcome), pressing `[🔖 Other]` starts a new entry flow. Old state is replaced.
 
 ---
 
-## 3. Sub-card 🔖 (Другое active)
+## 3. Sub-card 🔖 (Other active)
 
 ```
-👩 Айгуль
-28 лет  📍 Ташкентская
+👩 Aygul
+28 y.o.  📍 Tashkent region
 
-🎯 Сурмама
+🎯 Surrogate
 
-🔖 18 мая через 4 дн.
-▶ expandable block: пьёт витамины
+🔖 18 May · in 4 days
+▶ expandable block: <reason>
 
-[🟢 Готово]     [📅 Перенести]
-[◀ Назад]       [❌ Отменить]
+[🟢 Done]     [📅 Reschedule]
+[◀ Back]       [❌ Cancel]
 ```
 Text buttons (RU / UZ): `🟢 Готово` / `🟢 Tayyor` · `📅 Перенести` / `📅 Ko'chirish` · `◀ Назад` / `◀ Orqaga` · `❌ Отменить` / `❌ Bekor qilish`.
 
@@ -83,27 +83,27 @@ All buttons blue. No status circles on sub-card. Accordion always present (task 
 
 **Overdue:**
 ```
-🔖 10 мая ⚠️ 4 дн. назад
-▶ expandable block: пьёт витамины
+🔖 10 May · ⚠️ 4 days ago
+▶ expandable block: <reason>
 ```
 
 ---
 
 ## 4. Actions
 
-**`[🟢 Готово]` / `[🟢 Tayyor]`** — calendar only.
+**🟢 Done** — calendar only.
 Pick completion date → main card.
-Main card after: `🟢 🔖 16 мая` + accordion. Button becomes blue (CLOSED, can start new cycle).
+Main card after: `🟢 🔖 16 May` + accordion. Button becomes blue (CLOSED, can start new cycle).
 
-**`[📅 Перенести]` / `[📅 Ko'chirish]`** — compound 2-stage.
+**📅 Reschedule** — compound 2-stage.
 LLM text (new reason) → calendar (new end date) → main card.
 New text replaces old accordion.
 
-**`[❌ Отменить]` / `[❌ Bekor qilish]`** — compound 2-stage.
+**❌ Cancel** — compound 2-stage.
 LLM text (cancel reason) → calendar (cancel date) → main card.
-Main card after: `❌ 🔖 12 мая` + accordion with cancel reason.
+Main card after: `❌ 🔖 12 May` + accordion with cancel reason.
 
-**`[◀ Назад]` / `[◀ Orqaga]`** — back to main card.
+**◀ Back** — back to main card.
 
 ---
 
@@ -111,11 +111,11 @@ Main card after: `❌ 🔖 12 мая` + accordion with cancel reason.
 
 | State | Format |
 |---|---|
-| Future | `🟡 🔖 18 мая через 4 дн.` + accordion |
-| Today | `🟡 🔖 сегодня` + accordion |
-| Overdue | `🟠 🔖 10 мая ⚠️ 4 дн. назад` + accordion |
-| Done | `🟢 🔖 16 мая` + accordion |
-| Cancelled | `❌ 🔖 12 мая` + accordion |
+| Future | `🟡 🔖 18 May · in 4 days` + accordion |
+| Today | `🟡 🔖 today` + accordion |
+| Overdue | `🟠 🔖 10 May · ⚠️ 4 days ago` + accordion |
+| Done | `🟢 🔖 16 May` + accordion |
+| Cancelled | `❌ 🔖 12 May` + accordion |
 
 Track C always has accordion (task description). On the main card, Track C line renders FIRST (before A, B, D) — see the main card.
 
@@ -127,21 +127,21 @@ Track C always has accordion (task description). On the main card, Track C line 
 
 | From | Goes to |
 |---|---|
-| Sub-card `[◀ Назад]` | Main card |
-| Any flow `[◀ Отмена]` | Sub-card (if Другое active) or main card (if entry flow) |
+| Sub-card `[◀ Back]` | Main card |
+| Any flow `[◀ Cancel]` | Sub-card (if Other active) or main card (if entry flow) |
 | LLM failure | Sub-card + error banner |
 
 ---
 
 ## 8. LLM error handling
 
-If the text step fails, the flow returns to the sub-card with a bilingual error message (e.g. `⚠️ Сервер временно недоступен. Попробуйте через пару минут.` / `⚠️ Server vaqtincha ishlamayapti. Bir necha daqiqadan keyin urinib ko'ring.`). No event is written — the trainee re-enters. The full list of five possible messages and what each means is in the potential-llm-normalization skill.
+If the text step fails, the flow returns to the sub-card with a bilingual error message (one of the three category banners: 🔴 transient / 🚫 system / ⚠️ content). No event is written — the trainee re-enters. The full list of possible messages and what each means is in the potential-llm-normalization skill.
 
 ---
 
 ## Все строки (RU / UZ)
 
-Complete bilingual reference — every on-screen string this skill can show. UZ copied verbatim from code (`templates/track_c.py`, `templates/main_card.py`, `render/weekday.py`). Emoji-only fragments and sample data (names, cities, the illustrative date itself) carry no pair. Multi-line strings show `\n` as line breaks.
+Complete bilingual reference — every on-screen string this skill can show, UZ verbatim from the bot's strings. Emoji-only fragments and sample data (names, cities, the illustrative date itself) carry no pair. Multi-line strings show line breaks between the parts.
 
 ### Buttons
 
@@ -187,13 +187,13 @@ Complete bilingual reference — every on-screen string this skill can show. UZ 
 
 | RU | UZ |
 |---|---|
-| `💭 {description} до {end_iso}` | `💭 {description} {end_iso} gacha` |
-| `💭 {description} до {end_iso} (перенесено {count_word})` | `💭 {description} {end_iso} gacha (ko'chirildi {count_word})` |
+| `💭 {description} до {date}` | `💭 {description} {date} gacha` |
+| `💭 {description} до {date} (перенесено {N})` | `💭 {description} {date} gacha (ko'chirildi {N})` |
 | `{n} раз/раза/раз` (RU plural) | `{n} marta` |
 | `💭 Перенести "Другое"`<br>`Новая дата:` | `💭 "Boshqa" ni ko'chirish`<br>`Yangi sana:` |
 | `🔖 Перенести другое: «{preview}»`<br>`Новая дата:` | `🔖 Boshqani ko'chirish: «{preview}»`<br>`Yangi sana:` |
 
-### Card-line / date formats (from weekday.py)
+### Card-line / date formats
 
 The track line date suffix uses these forms (`{n}` = number of days):
 
@@ -204,6 +204,6 @@ The track line date suffix uses these forms (`{n}` = number of days):
 | `{n} дн. назад` | `{n} k. oldin` |
 | `{emoji} сегодня` | `{emoji} bugun` |
 
-Month-short forms (`_MONTH_SHORT_UZ`, used in `{d.day} {month}`): `янв.`→`yan.`, `фев.`→`fev.`, `мар.`→`mar.`, `апр.`→`apr.`, `мая`→`may`, `июн.`→`iyn.`, `июл.`→`iyl.`, `авг.`→`avg.`, `сен.`→`sen.`, `окт.`→`okt.`, `ноя.`→`noy.`, `дек.`→`dek.`.
+Month-short forms (used in `{day} {month}`): `янв.`→`yan.`, `фев.`→`fev.`, `мар.`→`mar.`, `апр.`→`apr.`, `мая`→`may`, `июн.`→`iyn.`, `июл.`→`iyl.`, `авг.`→`avg.`, `сен.`→`sen.`, `окт.`→`okt.`, `ноя.`→`noy.`, `дек.`→`dek.`.
 
 Example track line (sample date — not a fixed string): `🔖 18 мая через 4 дн.` / `🔖 18 may 4 k. keyin`; overdue `🔖 10 мая ⚠️ 4 дн. назад` / `🔖 10 may ⚠️ 4 k. oldin`; today `🔖 сегодня` / `🔖 bugun`.

@@ -1,9 +1,9 @@
 ---
 name: potential-transfer
-description: Use when the manager asks about 🔄 Передать — handing a candidate over to another active manager, who can receive her, the confirmation popup, and what she sees afterwards.
+description: Use when the manager asks about 🔄 Transfer — handing a candidate over to another active manager, who can receive her, the confirmation popup, and what she sees afterwards.
 ---
 
-# Transfer contact — 🔄 Передать
+# Transfer contact — 🔄 Transfer
 
 Transfer a contact from the current manager to another active manager.
 
@@ -11,42 +11,42 @@ Transfer a contact from the current manager to another active manager.
 
 ## 1. Button on main card
 
-`[🔄 Передать]` / `[🔄 Topshirish]` — always visible, blue, right of `[◀ К списку]` / `[◀ Ro'yxatga qaytish]`.
+`[🔄 Transfer]` — always visible, blue, right of `[◀ Back to list]`.
 
 ```
-[◀ К списку]   [🔄 Передать]
+[◀ Back to list]   [🔄 Transfer]
 ```
 
-Visible in all card modes including «в программе».
+Visible in all card modes including the «in program» mode.
 
 ## 2. Manager selection screen
 
-Pressing `[🔄 Передать]` → the screen is edited in place. Card header and track lines stay the same. Buttons replaced with manager list:
+Pressing `[🔄 Transfer]` → the screen is edited in place. Card header and track lines stay the same. Buttons replaced with manager list:
 
 ```
-👩 Дилноза Ахмедова
-26 лет 📍 Андижанская
-🎯 Сурмама
-🟡 🥼 28 мая через 3 дн.
+👩 Dilnoza Akhmedova
+26 y.o. 📍 Andijan region
+🎯 Surrogate
+🟡 🥼 28 May · in 3 days
 
-Передать кому? / Kimga topshirish?
+Transfer to whom?
 
-[Мавлуда]      [Ислом]
-[Нигора]       [Бахтиёр]
-[◀ Назад]      [Зарина]
+[Mavluda]      [Islom]
+[Nigora]       [Bakhtiyor]
+[◀ Back]       [Zarina]
 ```
-Text button (RU / UZ): `◀ Назад` / `◀ Orqaga`. The manager names (Мавлуда, Ислом, …) are each manager's pseudonym — sample data, shown the same in both languages.
+Text button (RU / UZ): `◀ Назад` / `◀ Orqaga`. The manager names (Mavluda, Islom, …) are each manager's pseudonym — sample data, shown the same in both languages.
 
 - Managers: all active trainee managers except the current one.
-- Buttons: `pseudonym`, blue (`style="primary"`), 2 per row.
-- Odd count: last manager button right of `[◀ Назад]`.
-- Even count: `[◀ Назад]` alone in last row.
-- No managers available: popup `Нет доступных менеджеров` / `Menejerlar yo'q`, no screen change. The same popup also appears if the card session has expired or the transfer otherwise cannot be completed — reopen the candidate from the list and try again.
+- Buttons: pseudonym, blue, 2 per row.
+- Odd count: last manager button right of `[◀ Back]`.
+- Even count: `[◀ Back]` alone in last row.
+- No managers available: a "no managers available" popup (see the §"All strings" table), no screen change. The same popup also appears if the card session has expired or the transfer otherwise cannot be completed — reopen the candidate from the list and try again.
 
 ## 3. Transfer action
 
 Pressing a manager name:
-1. Popup: `✅ Передана → Мавлуда` / `✅ Topshirildi → Мавлуда`
+1. Popup: "transferred → {name}" (see the §"All strings" table)
 2. Contact disappears from current manager's list
 3. Contact appears in target manager's list
 4. Screen → edit → candidate list (contact gone)
@@ -59,7 +59,7 @@ The hand-off is recorded, so who passed her to whom stays traceable. No confirma
 
 ## 4. Back
 
-`[◀ Назад]` / `[◀ Orqaga]` → edit → main card (all track buttons). No data changes.
+`[◀ Back]` → edit → main card (all track buttons). No data changes.
 
 ## Все строки (RU / UZ)
 
