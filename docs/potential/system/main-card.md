@@ -13,8 +13,8 @@ split), `system/track-d.md` (DIF/flight reschedule internals),
 | Card text (header + body + banner) | `render/main_card.py::build_main_card_text` / `_build_card_body` |
 | Card keyboard (per mode + colours) | `render/main_card.py::build_main_card_keyboard` |
 | Render + fire-and-forget | `render/main_card.py::render_main_card` / `fire_and_forget_card_render` / `drain_pending_card_renders` |
-| Header (main + sub-card) | `render/header.py::build_main_card_header` / `build_subcard_header` |
-| BMI line | `render/bmi.py::format_bmi` |
+| Header (main + sub-card) | `render/header.py::build_main_card_header` (delegates to `libs/templates/anketa_block.py::format_anketa_block`) / `build_subcard_header` |
+| Anketa block + BMI line (shared with Call card) | `libs/templates/anketa_block.py::format_anketa_block` / `format_bmi_line` (Bug 9 — moved from the deleted `render/bmi.py`) |
 | Program line / effective program | `render/program_line.py::compute_effective_program`, `header.py::_program_line` |
 | Track lines | `render/track_line.py::build_all_track_lines`, `track_a_line.py`, `track_b_line.py`, `track_c_line.py`, `track_d_line.py` |
 | Expandable block | `render/full_text_block.py::format_full_text_block` |
@@ -43,7 +43,7 @@ First match wins: `final.status == JOINED` → `IN_PROGRAM`; any `CONTACT_REJECT
 
 ## Header assembly (`header.py`)
 
-`build_main_card_header` appends, each only when present: name `<b>👩 …</b>` (HTML-escaped); `age лет/yosh  📍 city` (`_city_display`); `format_bmi`; blood (`_format_blood_type` map `III+`→`III(+)`, UNKNOWN via i18n) + `✂️ cesarean` (>0) + `👶 children` (>0); blank line + `format_phone_block`; blank line + `🎯 <b>program</b>`. `build_subcard_header` omits BMI / blood / phones. BMI thresholds (`bmi.py`): normal 18–33 → integer `(ИМТ NN)`; `<18` → `❗⬆️{gain}кг`; `>33` → `❗⬇️{lose}кг`.
+**Bug 9 — unified anketa block.** `build_main_card_header` now delegates to `libs/templates/anketa_block.py::format_anketa_block` (the SAME block the Call card uses — DRY across two projects, so it lives in `libs/`, never a cross-project import). Title `📋 Анкета` (Call card passes `📋 Карточка контакта`), then phone block on top, then label-per-line `👤 name` / `🏙 city` (`_city_display`) / `🎂 Возраст` / `📏 Рост` / `⚖️ Вес` / standalone `📊 ИМТ` / `👶 Детей` / `🏥 Кесарево` / `🩸 Группа крови` — each rendered only when `value is not None` (so `0` IS shown). Blood now uses `_blood_type_display` → stored short form `III+` (was the local `_format_blood_type` map that produced `III(+)`). Then blank line + `🎯 <b>program</b>` (appended by `build_main_card_header`). `build_subcard_header` is UNCHANGED — it still uses the slim `_name_line` + `_age_city_line` + `_program_line` (no anketa block). BMI (`format_bmi_line`): normal 18–33 → `📊 ИМТ: NN.N`; `<18` → `… ⬆️ +{gain} кг`; `>33` → `… ⬇️ −{lose} кг`; no `!`. The обзвон card GAINED this BMI line (it had none before).
 
 ## Effective program
 
@@ -55,6 +55,7 @@ First match wins: `final.status == JOINED` → `IN_PROGRAM`; any `CONTACT_REJECT
 
 ## Technical-only detail
 
+- **Bug 6 — active circle.** Active-stage sub-cards use `render/track_line.py::active_circle(due, now)` → `🟡 if due >= today else 🟠` (the `prev_close is None` branch of `status_circle`, named so a closing reason can never reach an active circle). Migrated renders: `sub_period`, `sub_other`, `sub_dif`, `sub_final_new`, `sub_analyses_waiting`, `sub_treatment`. `status_circle` (with `prev_close` → 🟢/❌ carryover) stays only on closed LIST lines. Drift-lock: `render/test_subcards_no_track_b_drift.py` asserts these renders use `active_circle(` and never `status_circle(`.
 - **HTML render**: every card/sub-card render uses `parse_mode="HTML"` (it emits `<b>` and `<blockquote expandable>`); user text is HTML-escaped at the embedding boundary (`full_text_block.py`, header name).
 - **`callback_data` budget**: all `PotCard` / submenu `CallbackData` classes stay ≤64 UTF-8 bytes.
 - **Background render**: card edits are fire-and-forget (`fire_and_forget_card_render`) — strong-ref task set `_pending_card_renders` + `add_done_callback` logs `background_card_render_failed`; `drain_pending_card_renders` for test cleanup. The list has the symmetric `fire_and_forget_list_render` (see `system/list.md`).

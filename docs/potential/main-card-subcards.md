@@ -27,23 +27,21 @@ NN y.o.  📍 Region
 
 ## 2. The status circle on a sub-card
 
-A sub-card with a date shows a status circle before its track line. Unlike the main card, a sub-card distinguishes a **repeat round** after a previous success from one after a previous failure:
+A sub-card with a date shows a status circle before its track line. An **active** stage is always one of two states — there is no third or fourth:
 
 | Circle | On a sub-card means |
 |---|---|
-| 🟡 | First time, on time |
-| 🟠 | First time, overdue |
-| 🟢 | A repeat round after the previous cycle ended **well** |
-| ❌ | A repeat round after the previous cycle ended **badly** |
+| 🟡 | The deadline has **not** passed (on time / upcoming / today) |
+| 🟠 | The deadline **has** passed (overdue) |
 
 ```
-🟡 🌙 28 May · in 5 days          ← first period, on time
-🟠 💊 8 May 21/21 ⚠️ 4 days ago    ← first coke cycle, overdue
-🟢 🌙 10 Jun · in 18 days          ← second period, the first one started successfully
-❌ 🤒 15 Jun · in 23 days          ← second treatment, the first was not treated
+🟡 🌙 28 May · in 5 days          ← period waiting, on time
+🟠 💊 8 May 21/21 ⚠️ 4 days ago    ← coke cycle, overdue
 ```
 
-**Why repeat rounds carry the previous outcome:** when a step happens a second time, the trainee needs to remember how it went last time — a re-take after a clean result is routine, a re-take after a failure needs attention. The 🟢/❌ on the sub-card carries that history without opening anything. Sub-cards for the analyses result, the donor verdict, and the finale have no date, so they show no circle.
+An active sub-card **never** shows 🟢 or ❌ — those circles only ever mean a *closed* line, which by definition is not an active stage. Even when this is a repeat round (the previous cycle ended well or badly), the new active stage still shows plain 🟡/🟠: the circle reflects only the **current** deadline, not the previous outcome. The donor verdict and the finale sub-cards have no date, so they show no circle at all.
+
+**Why an active stage is only 🟡/🟠:** a stage that is still open has no closing reason yet, so colouring it green ("done") or ❌ ("failed") would be a lie — those belong to a finished line on the main card. Keeping an active sub-card strictly 🟡 (on time) or 🟠 (overdue) means the circle always answers one honest question: has this deadline passed or not.
 
 ## 3. Writing a reason, then picking a date (compound flows)
 

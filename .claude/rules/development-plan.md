@@ -75,7 +75,6 @@ Strict order. No skip. No reorder. No parallel. The whole post-work runs in a fr
 
 | Phase | Status | Design | Plan |
 |---|---|---|---|
-| Phase A — card+normalizer fixes: per-action prompts (Bug3), delete dead sub_analyses_result (Bug4), per-stage folds crash/empty (Bug5), active_circle colours (Bug6), popup-before-repost (Bug7), waiting_normalizing split (Bug8), unified anketa block in libs/ (Bug9) | planned | `docs/plans/2026-06-02-phaseA-card-normalizer-design.md` | `docs/plans/2026-06-02-phaseA-card-normalizer.md` |
 | Transfer error messages — `no_managers()` is reused for 3 outcomes (`transfer_flow.py:54` no-others ✅, `:117` stale session, `:146` reassign failed); give `:117`/`:146` distinct popups + narrow the broad `except Exception` | scoped | `docs/plans/2026-06-03-transfer-error-messages-design.md` | — |
 
 ### ad_telegram (public lead capture — 3 phases, AD1→AD2→AD3)

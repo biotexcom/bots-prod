@@ -27,8 +27,10 @@ Both run the same CLI, cwd = `settings.potential_normalizer_project_path`, same 
 
 ## Flow (confirm-before-save)
 
-1. Action button → `waiting_input` (the flow screen shows the slim header + the unified `flow_prompt_text_input`).
-2. Trainee text → `start_cli_normalization` streams the CLI result → `waiting_llm_review` with `[✅ Подтверждаю] [✏️ Исправить] [◀ Отмена]`.
+1. Action button → `waiting_input` (the flow screen shows the slim header + the per-action prompt — Bug 3, `ActionPrompts` via `static_prompt`, not the generic `flow_prompt_text_input`).
+2. Trainee text → set `waiting_normalizing` (Bug 8 — the busy window) → `start_cli_normalization` streams the CLI result → on success set `waiting_llm_review` with `[✅ Подтверждаю] [✏️ Исправить] [◀ Отмена]`.
+
+**Bug 8 — busy state split.** `waiting_normalizing` (model streaming, no reply_markup on the draft) and `waiting_llm_review` (the confirm card) are now distinct states with distinct content-filter rules: `waiting_normalizing` → `translation_in_progress` («❗Дождитесь ответа модели»); `waiting_llm_review` → `use_menu_buttons` («👆 Используйте кнопки меню»). Previously the confirm card reused `translation_in_progress`, wrongly telling the manager to "wait for the model" after it had already answered. All 20 text-input `StatesGroup`s carry `waiting_normalizing` between `waiting_input` and `waiting_llm_review`; `_register_text_states` registers all three; the content-filter drift-lock counts 20×3 = 60. The transitions live in `libs/flows/text_input_cli.py` (`replace("waiting_input", "waiting_normalizing")` before streaming; busy→review on success, busy→input on a clarification).
 3. `[✏️ Исправить]` → re-prompt, re-normalize (loop). `[◀ Отмена]` → source surface, nothing written. `[✅ Подтверждаю]` (`handle_confirm_callback`) → the consumer's SAVE path (date picker for the 18 calendar flows, confirmation card for archive/return, direct save for coke-extend).
 4. Clarification (`❓`) → only `[◀ Отмена]` shown; the answer re-enters normalization.
 

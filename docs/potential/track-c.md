@@ -38,11 +38,10 @@ When Track C is EMPTY or CLOSED — pressing `[🔖 Other]` starts the entry flo
 
 🎯 Surrogate
 
-«Enter text…»
+«Describe what we're waiting for»
 [◀ Cancel]
 ```
-The cancel button (RU / UZ): `◀ Отмена` / `◀ Bekor qilish`. The prompt `«Enter text…»` shows in the trainee's language (RU: `«Введите текст…»`, UZ: `«Matn kiriting…»`).
-Trainee types the reason → LLM normalizes → confirmation → save.
+The cancel button (RU / UZ): `◀ Отмена` / `◀ Bekor qilish`. Each action shows its **own** bold prompt (see the per-action prompts table below), not a generic «Enter text…». Trainee types the reason → LLM tidies + streams it → confirmation card (`✅ / ✏️ / ◀`, shared — see the potential-llm-normalization skill) → calendar.
 
 **Stage 2 — calendar (pick end date):**
 ```
@@ -51,11 +50,12 @@ Trainee types the reason → LLM normalizes → confirmation → save.
 
 🎯 Surrogate
 
-«Pick a date»
+▶ expandable block: <reason>
+«Until what date?»
 📅 ...
 [◀ Cancel]
 ```
-Picks when the reason ends → main card. Card enters Other active mode.
+The calendar carries its own bold question (here «Until what date?»). Picks when the reason ends → main card. Card enters Other active mode.
 
 Cancel on either stage → back to main card. No event written.
 
@@ -164,24 +164,19 @@ Complete bilingual reference — every on-screen string this skill can show, UZ 
 | `⚠️ Сначала закрой активные действия` | `⚠️ Avval faol harakatlarni yop` |
 | `⚠️ Врач отказал — действия заблокированы` | `⚠️ Shifokor rad etdi — harakatlar bloklangan` |
 
-### Messages / prompts (entry flow)
+### Per-action prompts (text step + calendar title)
 
-| RU | UZ |
-|---|---|
-| `💭 Другое`<br>`Опиши причину`<br>`(например: кредит, муж, грудное вскармливание)` | `💭 Boshqa`<br>`Sababini yozing`<br>`(masalan: kredit, er, emizish)` |
-| `💭 Другое`<br>`Ты написала: {original}`<br>`Исправил: {normalized}`<br>`Так правильно?` | `💭 Boshqa`<br>`Yozdingiz: {original}`<br>`To'g'irladim: {normalized}`<br>`Shunday to'g'rimi?` |
-| `💭 Другое`<br>`Напиши своими словами как правильно` | `💭 Boshqa`<br>`O'z so'zlaringiz bilan to'g'ri yozing` |
-| `💭 Другое`<br>`Твой текст: "{original}"`<br>`⚠️ Не получилось обработать автоматически — проверь и подтверди.` | `💭 Boshqa`<br>`Matningiz: "{original}"`<br>`⚠️ Avtomatik qayta ishlab bo'lmadi — tekshiring va tasdiqlang.` |
-| `💭 Другое: "{description}"`<br>`До какой даты ждём?` | `💭 Boshqa: "{description}"`<br>`Qaysi sanagacha kutamiz?` |
+Each step shows its own bold `«…»` line. The confirm card itself (✅ Подтверждаю / ✏️ Исправить / ◀ Отмена + «Подтверждаешь?») is shared across all flows — see the potential-llm-normalization skill.
 
-### Messages / prompts (cancel flow)
-
-| RU | UZ |
-|---|---|
-| `❌ Отменить "Другое"`<br>`Напиши причину` | `❌ "Boshqa" ni bekor qilish`<br>`Sababini yozing` |
-| `❌ Отменить "Другое"`<br>`Ты написала: {original}`<br>`Исправил: {normalized}`<br>`Так правильно?` | `❌ "Boshqa" ni bekor qilish`<br>`Yozdingiz: {original}`<br>`To'g'irladim: {normalized}`<br>`Shunday to'g'rimi?` |
-| `❌ Отменить "Другое"`<br>`Напиши своими словами как правильно` | `❌ "Boshqa" ni bekor qilish`<br>`O'z so'zlaringiz bilan to'g'ri yozing` |
-| `❌ Отменить "Другое"`<br>`Твой текст: "{original}"`<br>`⚠️ Не получилось обработать автоматически — проверь и подтверди.` | `❌ "Boshqa" ni bekor qilish`<br>`Matningiz: "{original}"`<br>`⚠️ Avtomatik qayta ishlab bo'lmadi — tekshiring va tasdiqlang.` |
+| Screen | RU | UZ |
+|---|---|---|
+| Entry — reason | `«Опишите, чего ждём»` | `«Nimani kutayotganimizni yozing»` |
+| Entry — date | `«До какой даты ждём?»` | `«Qaysi sanagacha kutamiz?»` |
+| 🟢 Done — date | `«Дата завершения»` | `«Tugatish sanasi»` |
+| ❌ Cancel — reason | `«Укажите причину отмены»` | `«Bekor qilish sababini yozing»` |
+| ❌ Cancel — date | `«Дата отмены»` | `«Bekor qilish sanasi»` |
+| 📅 Reschedule — reason | `«Укажите причину переноса»` | `«Ko'chirish sababini yozing»` |
+| 📅 Reschedule — date | `«До какой даты перенести?»` | `«Qaysi sanagacha ko'chiramiz?»` |
 
 ### Sub-card header & reschedule titles
 

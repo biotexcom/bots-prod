@@ -16,12 +16,12 @@ Every action that requires a written reason uses this flow:
 | Track | Actions |
 |---|---|
 | 🌙💊 Period / COC | Cancel period, reschedule period, stop COC, extend COC |
-| 🧪🥼🤒 Analyses | Treatment verdict, doctor rejected, prolong treatment, cancel treatment, reschedule analyses, cancel analyses, reschedule result, donor rejected |
+| 🧪🥼🤒 Analyses | Treatment verdict, doctor rejected, prolong treatment, cancel treatment, reschedule analyses, cancel analyses, donor rejected |
 | 🔖 Other | Enter reason, cancel, reschedule |
 | 💉✈️ DIF / Flight | Reschedule DIF, skip DIF, reschedule flight, cancel flight |
 | 🗑↩️ Archive / Return | `[✏️ Own]` (RU `✏️ Своя` / UZ `✏️ O'zimning`) — custom reason |
 
-Total: 21 actions.
+Total: 20 actions.
 
 ## 2. Full flow
 
@@ -103,14 +103,19 @@ If the bot fails to process the text, it returns to the card with a bilingual er
 
 While the bot retries it may briefly show a "retrying, please wait" status; while it compacts a long context — a "compacting context, please wait" status. Both verbatim in the §"Status" table below.
 
-### 2.7. Spam blocking
+### 2.7. Stray text — two distinct states
 
-While the bot is processing (streaming or translating), any text messages from the manager are blocked instantly with a "wait for the model's reply" notice (verbatim in the §"Spam-block / wrong-type replies" table below). The bot responds immediately — no delay, no queuing. That reply (and every "wrong message type" reply across the bot — "please send text", "use the menu buttons", also in that table) follows the user's language: a Russian user sees the Russian text, an Uzbek user the Uzbek text.
+Typed text that arrives at the wrong moment is blocked instantly (no delay, no queuing), but the notice depends on **which** screen is showing:
+
+- **While the model is typing** (the animated status, before the result appears) → `❗Дождитесь ответа модели` / `❗Model javobini kuting` ("wait for the model's reply").
+- **On the confirm card** (the result is shown with `[✅ Confirm] [✏️ Edit] [◀ Cancel]`) → `👆 Используйте кнопки меню` / `👆 Menyu tugmalaridan foydalaning` ("use the menu buttons"). The three buttons themselves always work — only *typed* text is rejected here, because the model has already answered and the manager is meant to tap, not type.
+
+Both notices (and every "wrong message type" reply across the bot — "please send text", "use the menu buttons", verbatim in the §"Spam-block / wrong-type replies" table below) follow the user's language: a Russian user sees the Russian text, an Uzbek user the Uzbek text.
 
 ### 2.8. After confirmation
 
 The text is automatically translated and saved. Depending on the action:
-- **Calendar actions (18):** a date picker appears as a new message below. The manager's text and Claude's response stay visible above the picker until a date is chosen. This includes 🔖 Other (where the reason is a brand-new entry) and the flight reschedule — there too the entered/normalized reason stays on screen above the calendar. Everything is cleaned up after the manager picks a date.
+- **Calendar actions (17):** a date picker appears as a new message below. The manager's text and Claude's response stay visible above the picker until a date is chosen. This includes 🔖 Other (where the reason is a brand-new entry) and the flight reschedule — there too the entered/normalized reason stays on screen above the calendar. Everything is cleaned up after the manager picks a date.
 - **Archive / Return (2):** a confirmation message appears below:
   ```
   👩 Gulnora Older-31

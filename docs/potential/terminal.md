@@ -91,7 +91,7 @@ Text buttons (RU / UZ): `✅ Да` / `✅ Ha` · `❌ Нет` / `❌ Yo'q`.
 
 Track line shown only for `[📋 Ready reason]`. Auto-criteria and `[✏️ Custom]` show reason in accordion without track line.
 
-- `[✅ Yes]` → archive → **list screen** + popup (RU / UZ) `🗑 Перемещена в архив` / `🗑 Arxivga ko'chirildi`. List shows the same filter/search/page that was active before the card was opened. If the list is empty with those settings — full list, page 1.
+- `[✅ Yes]` → archive → a confirmation alert pops up (RU / UZ) `🗑 Перемещена в архив` / `🗑 Arxivga ko'chirildi`, then the screen switches to the **list**. (The alert fires while the confirmation card still exists — before the list reposts — so it is always seen.) List shows the same filter/search/page that was active before the card was opened. If the list is empty with those settings — full list, page 1.
 - `[❌ No]` → back to preconfirm (6-button grid)
 
 ### 1.5. What happens after archive
@@ -151,7 +151,7 @@ Same negative events as archive. Same `[📋 Ready reason]` and `[✏️ Custom]
 ```
 Text buttons (RU / UZ): `✅ Да` / `✅ Ha` · `❌ Нет` / `❌ Yo'q`.
 
-- `[✅ Yes]` → return → **list screen** + popup (RU / UZ) `↩️ Возвращена в обзвон` / `↩️ Qo'ng'iroqqa qaytarildi`. List shows the same filter/search/page that was active before the card was opened. If the list is empty with those settings — full list, page 1.
+- `[✅ Yes]` → return → a confirmation alert pops up (RU / UZ) `↩️ Возвращена в обзвон` / `↩️ Qo'ng'iroqqa qaytarildi`, then the screen switches to the **list**. (The alert fires while the confirmation card still exists — before the list reposts — so it is always seen.) List shows the same filter/search/page that was active before the card was opened. If the list is empty with those settings — full list, page 1.
 - `[❌ No]` → back to preconfirm
 
 ### 2.4. What happens after return
@@ -280,8 +280,8 @@ Verbatim from the bot's strings. `{...}` marks runtime-filled values (dates, rea
 | `🗑 Архив` | `🗑 Arxiv` |
 | `✅ Да` | `✅ Ha` |
 | `❌ Нет` | `❌ Yo'q` |
-| `✅ Сохранить` | `✅ Saqlash` |
-| `✏️ Исправить` | `✏️ To'g'irlash` |
+| `✅ Подтверждаю` | `✅ Tasdiqlayman` |
+| `✏️ Исправить` | `✏️ Tuzatish` |
 | `◀ К списку` | `◀ Ro'yxatga qaytish` |
 
 ### Buttons — Callback (return-to-queue) flow
@@ -294,8 +294,8 @@ Verbatim from the bot's strings. `{...}` marks runtime-filled values (dates, rea
 | `↩️ В обзвон` | `↩️ Qo'ng'iroqlarga` |
 | `✅ Да` | `✅ Ha` |
 | `❌ Нет` | `❌ Yo'q` |
-| `✅ Сохранить` | `✅ Saqlash` |
-| `✏️ Исправить` | `✏️ To'g'irlash` |
+| `✅ Подтверждаю` | `✅ Tasdiqlayman` |
+| `✏️ Исправить` | `✏️ Tuzatish` |
 | `◀ К списку` | `◀ Ro'yxatga qaytish` |
 
 ### Buttons — main card (terminal actions)
@@ -313,8 +313,8 @@ Verbatim from the bot's strings. `{...}` marks runtime-filled values (dates, rea
 |---|---|
 | `🗑 Архивировать?` | `🗑 Arxivlanadimi?` |
 | `↩️ Вернуть в обзвон?` | `↩️ Qo'ng'iroqlarga qaytarilsinmi?` |
-| `🗑 В архив\n\nНапиши причину` | `🗑 Arxivga\n\nSababni yozing` |
-| `↩️ В обзвон\n\nНапиши причину` | `↩️ Qo'ng'iroqlarga\n\nSababni yozing` |
+| `«Укажите причину архива»` (custom-reason prompt) | `«Arxivlash sababini yozing»` |
+| `«Укажите причину возврата в обзвон»` (custom-reason prompt) | `«Qo'ng'iroqlarga qaytarish sababini yozing»` |
 | `🗑 В архиве с {date}\n{reason}` | `🗑 {date} dan arxivda\n{reason}` |
 | `↩️ Вернули в обзвон {date}\n📅 {available-date}\n{reason}` | `↩️ {date} sanasida qo'ng'iroqlarga qaytarildi\n📅 {available-date}\n{reason}` |
 

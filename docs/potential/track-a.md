@@ -58,7 +58,7 @@ Full header + ALL track lines (from all tracks, not just A). Only action buttons
 
 🎯 Surrogate
 
-«Pick a date»
+«When should the period come?»
 📅 ...
 [◀ Cancel]
 ```
@@ -72,12 +72,12 @@ Full header + ALL track lines (from all tracks, not just A). Only action buttons
 
 🟢 🌙 13 May
 
-«Pick a date»
+«When should the period come?»
 📅 ...
 [◀ Cancel]
 ```
 
-Picks expected period date → main card.
+Picks expected period date → main card. Every calendar carries its own bold question (see the per-action prompts table), not a generic «Pick a date».
 
 ### 2.3. Period sub-card (WAITING)
 
@@ -155,7 +155,7 @@ All buttons blue. Sub-cards do NOT show status circles (🟡/🟠).
 
 🎯 Surrogate
 
-«Pick a date»
+«What day did she start?»
 📅 ...
 [◀ Cancel]
 ```
@@ -284,26 +284,31 @@ Complete verbatim reference of every on-screen string this skill can show. Emoji
 |---|---|
 | `⚠️ Продлить можно только 1 раз` | `⚠️ Faqat 1 marta uzaytirish mumkin` |
 
-### Prompts and headers
+### Per-action prompts (text step + calendar title)
+
+Each step shows its own bold `«…»` line. The confirm card (✅ Подтверждаю / ✏️ Исправить / ◀ Отмена + «Подтверждаешь?») is shared — see the potential-llm-normalization skill.
+
+| Screen | RU | UZ |
+|---|---|---|
+| 🌙 Waiting — date | `«Когда должны прийти месячные?»` | `«Oylik qachon kelishi kerak?»` |
+| 🟢 Started — date | `«Когда начались месячные?»` | `«Oylik qachon boshlandi?»` |
+| 📅 Reschedule — reason | `«Укажите причину переноса»` | `«Ko'chirish sababini yozing»` |
+| 📅 Reschedule — date | `«На какую дату перенести?»` | `«Qaysi sanaga ko'chiramiz?»` |
+| ❌ Decline — reason | `«Укажите причину отказа»` | `«Rad etish sababini yozing»` |
+| ❌ Decline — date | `«Дата отказа»` | `«Rad etish sanasi»` |
+| 💊 Coke start — date | `«В какой день начала?»` | `«Qaysi kuni boshladi?»` |
+| 🟢 Coke done — date | `«Когда закончила Кок?»` | `«Kokni qachon tugatdi?»` |
+| 📅 Coke extend — reason (text-only, no calendar) | `«Укажите причину продления Кок»` | `«Kokni uzaytirish sababini yozing»` |
+| ❌ Coke stopped — reason | `«Укажите причину, почему перестала пить Кок»` | `«Kokni ichishni nega to'xtatganini yozing»` |
+| ❌ Coke stopped — date | `«Когда перестала пить Кок?»` | `«Kokni qachon to'xtatdi?»` |
+
+### Sub-card headers (live)
 
 | RU | UZ |
 |---|---|
-| `«Выбери дату»` (generic calendar title — shown as `«Pick a date»` in the mock-ups) | `«Sanani tanlang»` |
 | `⏳ Ждём месячные до {date}` | `⏳ Oylik kutilmoqda {date} gacha` |
 | `⏳ Ждём месячные до {date} (перенесено {N})` | `⏳ Oylik kutilmoqda {date} gacha (ko'chirildi {N})` |
-| `⏳ Ждём месячные` / `Когда должны прийти?` | `⏳ Oylik kutilmoqda` / `Qachon kelishi kerak?` |
-| `⏳ Перенести "ждём месячные"` / `Новая дата:` | `⏳ "Oylik kutilmoqda" ni ko'chirish` / `Yangi sana:` |
-| `⏳ Перенести: «{preview}»` / `Новая дата:` | `⏳ Ko'chirish: «{preview}»` / `Yangi sana:` |
 | `💊 Пьёт коки с {date}` | `💊 Kokini ichmoqda {date} dan` |
-| `💊 Начала пить коки` / `В какой день начала?` | `💊 Kokini ichishni boshladi` / `Qaysi kunda boshladi?` |
-| `📅 Продлить коки: «{preview}»` / `Новая дата начала:` | `📅 Kokini uzaytirish: «{preview}»` / `Yangi boshlanish sanasi:` |
-| `❌ Отменить "ждём месячные"` / `Напиши причину` | `❌ "Oylik kutilmoqda" ni bekor qilish` / `Sababini yozing` |
-| `❌ Отменить "ждём месячные"` / `Ты написала: {original}` / `Исправил: {normalized}` / `Так правильно?` | `❌ "Oylik kutilmoqda" ni bekor qilish` / `Yozdingiz: {original}` / `To'g'irladim: {normalized}` / `Shunday to'g'rimi?` |
-| `❌ Отменить "ждём месячные"` / `Твой текст: "{original}"` / `⚠️ Не получилось обработать автоматически — проверь и подтверди.` | `❌ "Oylik kutilmoqda" ni bekor qilish` / `Matningiz: "{original}"` / `⚠️ Avtomatik qayta ishlab bo'lmadi — tekshiring va tasdiqlang.` |
-| `❌ Перестала пить коки` / `Напиши причину` | `❌ Kokini ichishni to'xtatdi` / `Sababini yozing` |
-| `❌ Перестала пить коки` / `Ты написала: {original}` / `Исправил: {normalized}` / `Так правильно?` | `❌ Kokini ichishni to'xtatdi` / `Yozdingiz: {original}` / `To'g'irladim: {normalized}` / `Shunday to'g'rimi?` |
-| `❌ Перестала пить коки` / `Твой текст: "{original}"` / `⚠️ Не получилось обработать автоматически — проверь и подтверди.` | `❌ Kokini ichishni to'xtatdi` / `Matningiz: "{original}"` / `⚠️ Avtomatik qayta ishlab bo'lmadi — tekshiring va tasdiqlang.` |
-| `❌ Перестала пить: «{preview}»` / `Когда прекратила?` | `❌ Ichishni to'xtatdi: «{preview}»` / `Qachon to'xtatdi?` |
 
 ### Card-line date formats
 

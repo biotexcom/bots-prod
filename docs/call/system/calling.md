@@ -15,7 +15,7 @@ Checked in this order (first match wins):
 
 ## Card body assembly — `ContactCardTemplates.contact_card`
 
-Lines appended in fixed order, each only if its value is not `None`: header `📋 Карточка контакта`; `format_phone_block(phones)` (see `system/contact-phones.md`); `👤 {name}`; `🏙 {_city_display(city)}`; `🎂 Возраст: {age}` / `Yosh`; `📏 Рост: {height} см` / `Bo'y …sm`; `⚖️ Вес: {weight} кг` / `Vazn …kg`; `👶 Детей: {children_count}` / `Bolalar`; `🏥 Кесарево: {cesarean_count}` / `Kesarevo`; `🩸 Группа крови: {_blood_type_display(blood_type)}` / `Qon guruhi`. City/blood UZ display via `libs/i18n.py` helpers.
+**Bug 9 — shared anketa block.** `ContactCardTemplates.contact_card` now delegates to `libs/templates/anketa_block.py::format_anketa_block` (the SAME function the potential main card uses — lives in `libs/` so two projects share it without a cross-project import). Lines appended in fixed order, each only if its value is not `None` (`0` IS shown): header `📋 Карточка контакта`; `format_phone_block(phones)` (see `system/contact-phones.md`); `👤 {name}`; `🏙 {_city_display(city)}`; `🎂 Возраст: {age}` / `Yosh`; `📏 Рост: {height} см` / `Bo'y …sm`; `⚖️ Вес: {weight} кг` / `Vazn …kg`; **`📊 ИМТ: {NN}`** (NEW standalone BMI line via `format_bmi_line` — the обзвон card had none before; out-of-range appends `⬆️ +{N} кг` / `⬇️ −{N} кг`, no `!`); `👶 Детей: {children_count}` / `Bolalar`; `🏥 Кесарево: {cesarean_count}` / `Kesarevo`; `🩸 Группа крови: {_blood_type_display(blood_type)}` / `Qon guruhi`. City/blood UZ display via `libs/i18n.py` helpers. `cesarean_count` is now an `int` end-to-end (was `str | None` at the template boundary).
 
 ## Button matrix constants
 

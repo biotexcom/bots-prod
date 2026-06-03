@@ -13,14 +13,19 @@ description: Use for the look of the candidate card — the header (name, age, c
 This skill covers what the card **shows**. For the buttons and their colours see **potential-main-card-buttons**; for the sub-cards and flows opened from the card see **potential-main-card-subcards**. The card opens when a numbered button on the list is tapped (see **potential-list**).
 
 ```
-<b>👩 Imya Familiya</b>
-NN y.o.  📍 City
-📏 170/60 (ИМТ 21)
-🩸 II(+)  ✂️ 2  👶 1
-
+📋 Anketa
 📞+998901234567⭐💬📱
    @username
    +998900000002💬
+👤 Imya Familiya
+🏙 Tashkent region
+🎂 Age: 27
+📏 Height: 170 cm
+⚖️ Weight: 60 kg
+📊 BMI: 20.8
+👶 Children: 1
+🏥 Caesarean: 2
+🩸 Blood: III+
 
 🎯 <b>Surrogate</b>
 
@@ -29,27 +34,40 @@ NN y.o.  📍 City
 🟡 🧪 20 May · in 13 days
 ```
 
-## 1. Header (auto-hiding)
+## 1. Header — the anketa block (auto-hiding)
 
-The header is built top to bottom; **any empty field is skipped**, and blank separator lines appear only between sections that are both present.
+The header is the **same label-per-line anketa block as the Call card** (one shared format — see the call-bot calling skill). It is built top to bottom; **any field whose value is missing is skipped entirely** (a value of `0` for children/caesarean IS shown — only a truly empty field is hidden).
 
-- **Name** — `<b>👩 Name</b>`, bold. No name → see the §"No name" string in the strings table.
-- **Age + city** — `NN y.o.  📍 City` (two-space gap). See the age-suffix string in the strings table.
-- **BMI line** — `📏 height/weight (ИМТ NN)` — the `ИМТ` label is the literal on-screen text, identical in both languages (verbatim from the rendering code). See potential-main-card-buttons for the over/under-weight marks.
-- **Blood + caesarean + children** — `🩸 II(+)  ✂️ 2  👶 1`. Each part shows only when present (caesarean and children only when greater than 0).
-- **(blank line)**
-- **Phones** — the same clickable phone block as on the Call card. The number row is `📞{number}{markers}`; extra phones are indented without 📞. The markers, in order with no spaces: `⭐` primary, `💬` tap → WhatsApp chat, `📱` tap → Telegram chat. When a phone has a Telegram username, a clickable `@username` is shown on its own indented line under that number.
+Order, top to bottom:
+- **Title** — `📋 Anketa` (the literal `📋 Анкета` / `📋 Anketa` line).
+- **Phones** — the clickable phone block, on **top** of the anketa. The number row is `📞{number}{markers}`; extra phones are indented without 📞. Markers, in order with no spaces: `⭐` primary, `💬` tap → WhatsApp chat, `📱` tap → Telegram chat. A Telegram username shows as a clickable `@username` on its own indented line.
+- **Name** — `👤 Name` (no longer bold; was `👩 Name`).
+- **City** — `🏙 City`.
+- **Age** — `🎂 Age: NN`.
+- **Height** — `📏 Height: NN cm`.
+- **Weight** — `⚖️ Weight: NN kg`.
+- **BMI** — its **own** line `📊 BMI: NN` (no longer folded into the height line). When she is under- or over-weight the line carries a delta: `📊 BMI: 15.6 ⬆️ +7 kg` (needs to gain) or `📊 BMI: 40.0 ⬇️ −16 kg` (needs to lose). No `!` mark. In the normal range only `📊 BMI: NN` is shown.
+- **Children** — `👶 Children: N` (shown even when `0`).
+- **Caesarean** — `🏥 Caesarean: N` (shown even when `0`).
+- **Blood** — `🩸 Blood: III+`. The blood type now shows in the **stored short form** (`III+`, `II−`, …), the same as the Call card — previously the potential card showed it as `III(+)`.
 - **(blank line)**
 - **Program** — `🎯 <b>Program</b>` (bold), program type only.
 
-**Why the header auto-hides empty fields:** a candidate's anketa is filled in over time, so early on many fields are blank. Hiding empty lines (instead of showing `—`) keeps the card short and readable, and the blank only when a value exists.
+**Why the header is the shared anketa block:** the Call card and the candidate card describe the same girl, so showing her data two different ways was a needless inconsistency. Unifying them on one label-per-line block (with a standalone BMI line) means a field looks identical wherever the trainee sees it, and a fix to the format lands on both cards at once.
 
 | Field | RU | UZ |
 |---|---|---|
-| Age suffix | `лет` | `yosh` |
+| Title | `📋 Анкета` | `📋 Anketa` |
+| Name label | `👤` | `👤` |
+| City label | `🏙` | `🏙` |
+| Age | `🎂 Возраст: {N}` | `🎂 Yosh: {N}` |
+| Height | `📏 Рост: {N} см` | `📏 Bo'y: {N} sm` |
+| Weight | `⚖️ Вес: {N} кг` | `⚖️ Vazn: {N} kg` |
+| Children | `👶 Детей: {N}` | `👶 Bolalar: {N}` |
+| Caesarean | `🏥 Кесарево: {N}` | `🏥 Kesarevo: {N}` |
+| Blood | `🩸 Группа крови: {value}` | `🩸 Qon guruhi: {value}` |
 | Program (surrogate) | `Сурмама` | `Surma'ma` |
 | Program (surrogate + donor) | `Сурмама + донор` | `Surma'ma + donor` |
-| No name | `без имени` | `ismsiz` |
 
 ## 2. Body — the track lines
 
@@ -151,19 +169,23 @@ Above the card sits the pinned tab bar `[📞] [💎] [❓]` (Call / Potential /
 
 Every on-screen string this card can show, verbatim from the rendering code. Emoji-only markers (🟡 🟠 🟢 ❌ 🔴 ⭐ 💬 📱 ⚠️ 💤 etc.), the program/track emojis, sample data (names, cities, illustrative dates), and pure-numeric tokens (the coke counter `5/21`, BMI numbers) are identical in both languages and need no pair.
 
-**Header / program labels**
+**Header — anketa block labels** (shared with the Call card; label-per-line)
 
 | RU | UZ |
 |---|---|
-| `без имени` (no name) | `ismsiz` |
-| `лет` (age suffix) | `yosh` |
+| `📋 Анкета` (title) | `📋 Anketa` |
+| `🎂 Возраст: {N}` | `🎂 Yosh: {N}` |
+| `📏 Рост: {N} см` | `📏 Bo'y: {N} sm` |
+| `⚖️ Вес: {N} кг` | `⚖️ Vazn: {N} kg` |
+| `👶 Детей: {N}` | `👶 Bolalar: {N}` |
+| `🏥 Кесарево: {N}` | `🏥 Kesarevo: {N}` |
+| `🩸 Группа крови: {value}` | `🩸 Qon guruhi: {value}` |
 | `Сурмама` (program — surrogate) | `Surma'ma` |
 | `Сурмама + донор` (program — surrogate + donor) | `Surma'ma + donor` |
-| `📞 Телефоны:` | `📞 Telefonlar:` |
-| `Дети: {N}` | `Bolalar: {N}` |
-| ` (КС: {N})` (caesarean, appended to children) | ` (KS: {N})` |
 
-**BMI line** — `📏 {height}/{weight} (ИМТ {NN})`. The `ИМТ` label and over/under marks `❗⬆️` / `❗⬇️` are literal (same in both languages); only the weight-unit is a pair. NOTE: a later phase (Bug 9) will reformat this line — strings below are the CURRENT verbatim ones.
+The name line is `👤 {name}` and the city line is `🏙 {city}` — emoji + a runtime value, no language pair. `{value}` for blood is the stored short form (`III+`, `II−`, `Не знаю` / `Bilmayman`).
+
+**BMI line** — its own line `📊 ИМТ: {NN}`. The `ИМТ` label is literal (same in both languages). Out of the normal range it appends a delta with the weight-unit pair below; no `!` mark. Forms: `📊 ИМТ: {NN} ⬆️ +{N} кг` (under-weight, needs to gain) / `📊 ИМТ: {NN} ⬇️ −{N} кг` (over-weight, needs to lose).
 
 | RU | UZ |
 |---|---|

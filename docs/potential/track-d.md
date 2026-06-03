@@ -203,6 +203,25 @@ Verbatim from the bot's strings — Uzbek taken character-for-character, never i
 
 (There is no 💉 "injection recorded" popup — it was removed from the code.)
 
+### Per-action prompts (text step + calendar title)
+
+Each step shows its own bold `«…»` line, not a generic «Enter text…» / «Pick a date». The confirm card (✅ Подтверждаю / ✏️ Исправить / ◀ Отмена + «Подтверждаешь?») is shared — see the potential-llm-normalization skill.
+
+| Screen | RU | UZ |
+|---|---|---|
+| 💉 DIF entry — date | `«Когда укол ДИФ?»` | `«DIF ukoli qachon?»` |
+| 🟢 Injected — date | `«Когда уколола?»` | `«Qachon qildi?»` |
+| 📅 DIF reschedule — reason | `«Укажите причину переноса ДИФ»` | `«DIF ko'chirish sababini yozing»` |
+| 📅 DIF reschedule — date | `«На какую дату перенести?»` | `«Qaysi sanaga ko'chiramiz?»` |
+| ❌ DIF cancel — reason | `«Укажите причину, почему не укололи ДИФ»` | `«DIF nega qilinmaganini yozing»` |
+| ❌ DIF cancel — date | `«Когда не уколола?»` | `«Qaysi kuni qilmadi?»` |
+| ✈️ Flight entry — date | `«Когда вылет?»` | `«Parvoz qachon?»` |
+| 🟢 Flew — date | `«Когда улетела?»` | `«Qachon uchib ketdi?»` |
+| 📅 Flight reschedule — reason | `«Укажите причину переноса вылета»` | `«Parvozni ko'chirish sababini yozing»` |
+| 📅 Flight reschedule — date | `«На какую дату перенести?»` | `«Qaysi sanaga ko'chiramiz?»` |
+| ❌ Didn't fly — reason | `«Укажите причину, почему не улетела»` | `«Nega uchib ketmaganini yozing»` |
+| ❌ Didn't fly — date | `«Когда не улетела?»` | `«Qaysi kuni uchmadi?»` |
+
 ### Card-line date formats
 
 Months use short forms on card lines (`мая`→`may`, `июн.`→`iyn.`, etc.) and full forms in status headers; plus the relative suffix (`through N days` / `N days ago`) and "today".

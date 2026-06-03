@@ -179,11 +179,11 @@ Trainee CAN press 🥼 without 🧪 being complete — full independence.
 
 🟢 🧪 25 May
 
-«Pick a date»
+«When do you expect the doctor's answer?»
 📅 ...
 [◀ Cancel]
 ```
-Shows closed analyses line (if exists). Picks date → main card.
+Shows closed analyses line (if exists). The calendar carries its own bold question (see the per-action prompts table). Picks date → main card.
 
 ### 3.2. Doctor 1st sub-card (ACTIVE)
 
@@ -287,7 +287,7 @@ LLM text (new description) → calendar (new end date) → main card.
 ⛔ Destructive: new text REPLACES old (not appends). The prompt warns that the treatment text will be overwritten.
 
 **❌ Not treating** — compound 2-stage.
-LLM text (reason) → calendar → main card.
+LLM text (why she dropped treatment) → calendar (**«When did she drop treatment?»**) → main card. The treatment line closes as `❌ 🤒` on the **picked** date — the day she actually stopped, not the day the button was pressed.
 
 **◀ Back** → submenu 🧪🥼🤒.
 
@@ -325,7 +325,7 @@ Trainee can press 🥼🥼 at any time — full independence.
 
 🎯 Surrogate + donor
 
-«Pick a date»
+«When do you expect the 2nd doctor's answer?»
 📅 ...
 [◀ Cancel]
 ```
@@ -415,16 +415,16 @@ Complete bilingual reference — every on-screen string Track B can show, verbat
 
 ### Buttons
 
-Each sub-card's button pairs are listed under its mock-up's `Text buttons (RU / UZ):` line: submenu §1, program choice §1.2, analyses §2.2, doctor-1st §3.2, treatment §4.2, donor §5.2. The analyses **result** sub-card (after `🟢 Сдала`, awaiting verdict) uses: `🟢 Готова`/`🟢 Tayyor` · `🤒 Лечение`/`🤒 Davolash` · `🔴 Не подходит`/`🔴 Mos emas` · `📅 Перенести`/`📅 Ko'chirish` · `◀ Назад`/`◀ Orqaga`.
-
-`«⚠️ Дополни текущее лечение»` / `«⚠️ Joriy davolashni to'ldiring»` — shown when 🤒 Treatment merges into an already-active treatment.
+Each sub-card's button pairs are listed under its mock-up's `Text buttons (RU / UZ):` line: submenu §1, program choice §1.2, analyses §2.2, doctor-1st §3.2, treatment §4.2, donor §5.2. (Analyses has ONE live screen «waiting for the appointment»; there is no separate analyses-result screen.)
 
 ### Confirm / flow buttons (text-input + calendar steps)
 
+The confirm card after the LLM tidies the text (shared across every flow):
+
 | RU | UZ |
 |---|---|
-| `✅ Сохранить` | `✅ Saqlash` |
-| `✏️ Исправить` | `✏️ To'g'irlash` |
+| `✅ Подтверждаю` | `✅ Tasdiqlayman` |
+| `✏️ Исправить` | `✏️ Tuzatish` |
 | `◀ Отмена` | `◀ Bekor qilish` |
 
 ### Popups
@@ -440,39 +440,33 @@ Each sub-card's button pairs are listed under its mock-up's `Text buttons (RU / 
 
 Anketa-gate field labels (substituted into `⚠️ Заполните: …`): `телефон`/`telefon` · `имя`/`ism` · `возраст`/`yosh` · `область`/`viloyat` · `рост`/`bo'y` · `вес`/`vazn` · `кесарево`/`kesarevo` · `дети`/`bolalar`.
 
-### Prompts — text steps
+### Per-action prompts (text step + calendar title)
 
-Each text step = its action title + a question. After a `✏️ Исправить` tap the same title repeats with `Напиши своими словами как правильно` / `O'z so'zlaringiz bilan to'g'ri yozing`.
+Each step shows its own bold `«…»` line, not a generic «Enter text…» / «Pick a date». The confirm card (✅ Подтверждаю / ✏️ Исправить / ◀ Отмена + «Подтверждаешь?») is shared across all flows — see the potential-llm-normalization skill.
 
-| RU | UZ |
-|---|---|
-| `🧪 Назначить анализы\nВ какой день она придёт?` | `🧪 Tahlillarni tayinlash\nQaysi kunda keladi?` |
-| `🧪 Пересдача анализов\nВ какой день она придёт?` | `🧪 Tahlillarni qayta topshirish\nQaysi kunda keladi?` |
-| `🧪 Перенести анализы\nВ какой новый день она придёт?` | `🧪 Tahlillarni ko'chirish\nYangi kunda qachon keladi?` |
-| `🧪 Сдала анализы\nКогда ждём результат?` | `🧪 Tahlillar topshirdi\nNatijani qachon kutamiz?` |
-| `❌ Не пришла на анализы\n\nНапиши причину` | `❌ Tahlilga kelmadi\n\nSababini yozing` |
-| `🤒 Лечение\n\nЧто лечим? Напиши что сказал врач` | `🤒 Davolash\n\nNimani davolaymiz? Shifokor aytganini yozing` |
-| `🤒 Продлить лечение\n\nСейчас: "…"\n\nЧто добавляем?` | `🤒 Davolanishni uzaytirish\n\nHozir: "…"\n\nNima qo'shamiz?` |
-| `❌ Не лечилась\n\nНапиши причину` | `❌ Davolanmagan\n\nSababini yozing` |
-| `🔴 Не подходит\n\nЧто сказал врач? Напиши причину` | `🔴 Mos emas\n\nShifokor nima dedi? Sababini yozing` |
-| `Выбери дату ответа 2-го врача:` | `2-shifokor javob beradigan sanani tanlang:` |
-
-### Calendar-step titles (compound flows, with text preview)
-
-| RU | UZ |
-|---|---|
-| `🧪 Перенести анализы: «…»\nНовая дата:` | `🧪 Tahlillarni ko'chirish: «…»\nYangi sana:` |
-| `🧪 Перенести результат: «…»\nНовая дата:` | `🧪 Natijani ko'chirish: «…»\nYangi sana:` |
-| `🤒 Лечение: "…"\n\nДо какой даты лечится?` | `🤒 Davolash: "…"\n\nQaysi kungacha davolanadi?` |
-| `🤒 Перенести лечение: «…»\nНовая дата:` | `🤒 Davolanishni ko'chirish: «…»\nYangi sana:` |
-| `🤒 Продлить лечение\nДополнение: "…"\n\nДо какой новой даты?` | `🤒 Davolanishni uzaytirish\nQo'shimcha: "…"\n\nYangi qaysi kungacha?` |
-
-### Confirm-screen body (LLM "is this correct?")
-
-| RU | UZ |
-|---|---|
-| `Ты написала: …\nИсправил: …\n\nТак правильно?` | `Yozdingiz: …\nTo'g'irladim: …\n\nShunday to'g'rimi?` |
-| `Твой текст: "…"\n\n⚠️ Не получилось обработать автоматически — проверь и подтверди.` | `Matningiz: "…"\n\n⚠️ Avtomatik qayta ishlab bo'lmadi — tekshiring va tasdiqlang.` |
+| Screen | RU | UZ |
+|---|---|---|
+| 🧪 Appointment — date | `«В какой день придёт на анализы?»` | `«Qaysi kuni tahlilga keladi?»` |
+| 🟢 Submitted — date | `«Когда сдала анализы?»` | `«Tahlillarni qachon topshirdi?»` |
+| 📅 Analyses reschedule — reason | `«Укажите причину переноса анализов»` | `«Tahlillarni ko'chirish sababini yozing»` |
+| 📅 Analyses reschedule — date | `«На какую дату перенести?»` | `«Qaysi sanaga ko'chiramiz?»` |
+| ❌ No-show — reason | `«Укажите причину, почему не пришла»` | `«Nega kelmaganini yozing»` |
+| ❌ No-show — date | `«Не пришла в какой день?»` | `«Qaysi kuni kelmadi?»` |
+| 🥼 Doctor 1st — date | `«Когда ждёшь ответ врача?»` | `«Shifokor javobini qachon kutamiz?»` |
+| 🟢 Suitable — date | `«Когда врач одобрил?»` | `«Shifokor qachon tasdiqladi?»` |
+| 🤒 Treatment (first) — text | `«Опишите лечение»` | `«Davolashni yozing»` |
+| 🤒 Treatment (add to active) — text | `«🔁 Что добавил врач к текущему лечению?»` | `«🔁 Shifokor joriy davolashga nima qo'shdi?»` |
+| 🤒 Treatment — end date | `«До какой даты лечение?»` | `«Qaysi sanagacha davolanadi?»` |
+| 🔴 Not suitable — reason | `«Укажите причину отказа»` | `«Rad etish sababini yozing»` |
+| 🔴 Not suitable — date | `«Дата отказа»` | `«Rad etish sanasi»` |
+| ✏️ Edit treatment — text | `«⛔️ Опишите изменённое лечение»` | `«⛔️ O'zgartirilgan davolashni yozing»` |
+| ✏️ Edit treatment — end date | `«До какой даты лечение?»` | `«Qaysi sanagacha davolanadi?»` |
+| ❌ Not treating — reason | `«Почему не лечилась?»` | `«Nega davolanmadi?»` |
+| ❌ Not treating — date | `«Когда бросила лечение?»` | `«Davolanishni qachon tashladi?»` |
+| 🥼🥼 Doctor 2nd — date | `«Когда ждёшь ответ 2-го врача?»` | `«2-shifokor javobini qachon kutamiz?»` |
+| 🟢 Donor suitable — date | `«Когда врач одобрил?»` | `«Shifokor qachon tasdiqladi?»` |
+| ❌ Donor not suitable — reason | `«Укажите причину отказа»` | `«Rad etish sababini yozing»` |
+| ❌ Donor not suitable — date | `«Дата отказа»` | `«Rad etish sanasi»` |
 
 ### Sub-card / status header bodies (active stages)
 

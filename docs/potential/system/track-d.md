@@ -34,6 +34,7 @@ A track is "active/scheduled" only when its phase is `rescheduled` with a non-nu
 - `[🟢 Уколола]` / `[🟢 Улетела]` → calendar only.
 - `[📅 Перенести]` → compound text→calendar. `[❌ Отменить]` (DIF skip) / `[❌ Не улетела]` → compound text→calendar.
 - `🟢 Улетела` is terminal (enrolls → `system/terminal.md`); `❌ Не улетела` is NOT terminal — the card stays active for a new cycle.
+- **Bug 3 — prompts.** Every text/calendar step's prompt comes from `templates/action_prompts.py::ActionPrompts` (terse bold) wired via `static_prompt(...)` into the configs / `show_stage2_calendar(title_text=...)`. The four entry/ok pickers (`dif_entry`, `dif_ok`, `flight_entry`, `fly_ok`) render their per-action calendar title inline.
 
 ## Notes
 

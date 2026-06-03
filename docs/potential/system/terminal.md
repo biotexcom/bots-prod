@@ -53,5 +53,6 @@ Archive: preconfirm `[◀ Назад]` → main card; confirmation `[❌ Нет]
 
 ## Notes
 
+- **Bug 7 — success popup fires before the repost.** `on_confirm_yes` keeps `@flags.callback_answer(pre=False)`; inside `_return_and_render` / `_archive_and_render` the write runs, then `await cb.answer(popup_returned_to_queue()/popup_archived(), show_alert=True)` + `callback_answer.disable()` fire **before** the source confirmation card is deleted and the list reposts. Why: `repost` deletes the message that owns the callback, so a *deferred* answer (the old `callback_answer.text = …` path) was silently dropped — the manager never saw the toast. Answering eagerly while the card still exists guarantees it shows. On write failure: `cb.answer(popup_save_failed_retry(), show_alert=True)` + `disable()` + return (no repost).
 - `[✅ Да]` clears FSM, deletes the CLI/confirmation messages, then writes — idempotent retries. The list is reposted fresh at the chat bottom (`repost_list_fresh`) so it never sinks under a blanked CLI draft.
 - A contact can be archived more than once across cycles — each archive is a separate `CONTACT_ARCHIVED` event; the обзвон card's «🗂 Ранее была в архиве (N раз)» counts them.

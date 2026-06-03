@@ -25,6 +25,7 @@ A fully filled card looks like this:
 🎂 Возраст: 27
 📏 Рост: 165 см
 ⚖️ Вес: 60 кг
+📊 ИМТ: 22.0
 👶 Детей: 2
 🏥 Кесарево: 1
 🩸 Группа крови: II+
@@ -46,6 +47,7 @@ The lines, always in this order, each shown **only if it is filled in**:
 | age | `🎂 Возраст: {N}` | `🎂 Yosh: {N}` |
 | height | `📏 Рост: {N} см` | `📏 Bo'y: {N} sm` |
 | weight | `⚖️ Вес: {N} кг` | `⚖️ Vazn: {N} kg` |
+| BMI | `📊 ИМТ: {NN}` (out of range: `… ⬆️ +{N} кг` / `… ⬇️ −{N} кг`) | `📊 ИМТ: {NN}` (`… ⬆️ +{N} kg` / `… ⬇️ −{N} kg`) |
 | children | `👶 Детей: {N}` | `👶 Bolalar: {N}` |
 | caesareans | `🏥 Кесарево: {N}` | `🏥 Kesarevo: {N}` |
 | blood type | `🩸 Группа крови: {…}` | `🩸 Qon guruhi: {…}` |

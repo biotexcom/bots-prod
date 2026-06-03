@@ -37,3 +37,5 @@ Track C is exclusive — this is a **render/colour + popup** rule, not a fold ru
 ## Flow shapes
 
 Entry = compound text→calendar (LLM-tidied reason, then end date). `[🟢 Готово]` = calendar only. `[📅 Перенести]` / `[❌ Отменить]` = compound text→calendar. Sub-card `[◀ Назад]` → main card (Track C has no submenu).
+
+**Bug 3 — prompts.** Every text/calendar step's prompt comes from `templates/action_prompts.py::ActionPrompts` (terse bold) wired via `static_prompt(...)` into the configs / `show_stage2_calendar(title_text=...)`. The entry flow (`other_text_flow`) renders its stage-1 prompt inline in `enter_other_flow`; `[🟢 Готово]` (`other_complete`) renders its calendar title inline.

@@ -33,6 +33,7 @@ Cross-links: `system/events-catalog.md`, `system/main-card.md`, `system/list.md`
 - `[📅 Перенести]` (period) / `[❌ Отказ]` (period) / `[❌ Перестала]` (coke) — compound text→calendar (LLM-tidied reason, then a date) — see `system/main-card.md` compound-flow notes.
 - `[📅 Продлить]` (coke) — reason-only (LLM text, no calendar), writes `COKE_EXTENDED`.
 - Sub-card `[◀ Назад]` → the 🌙💊 submenu (not the main card); submenu `[◀ Назад]` → main card.
+- **Bug 3 — prompts.** Every text/calendar step's prompt comes from `templates/action_prompts.py::ActionPrompts` (terse bold) wired via `static_prompt(...)` into the configs / `show_stage2_calendar(title_text=...)`. The coke_start / period_waiting pickers render the per-action title inline in their `enter_*` (their `_title_text` is dead — `_NeverEntry`); coke_extend's text prompt renders in its `guard_extend_limit` entry handler.
 
 ## Notes / dead code
 

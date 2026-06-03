@@ -9,14 +9,14 @@ code. Cross-links: `system/events-catalog.md` (event payloads), `system/main-car
 
 | Surface | File · symbol |
 |---|---|
-| `🧪🥼🤒` main-card dispatch (anketa gate + program branch) | `handlers/track_b/dispatcher.py::handle_analyses_entry` (called from `handlers/card.py`, first-match-wins) |
+| `🧪🥼🤒` main-card dispatch (anketa gate + program branch) | `handlers/card.py` → `handlers/track_b/submenu_handler.py` (the dead `dispatcher.py::handle_analyses_entry` + `CardAction.ANALYSES` branch were removed in Phase A Bug 4 — the live path is the S32 submenu only) |
 | Submenu 4-stage dispatch + `◀ Назад` | `handlers/track_b/submenu_handler.py::create_analyses_menu_router` |
 | Program choice screen | `handlers/track_b/program_choice.py` (`enter_program_choice`) |
-| 🧪 entry calendar / submit / reschedule / cancel / result-reschedule | `handlers/track_b/analyses_picker.py`, `analyses_submit.py`, `analyses_reschedule_flow.py`, `analyses_cancel_flow.py`, `analyses_result_reschedule_flow.py` |
+| 🧪 entry calendar / submit / reschedule / cancel | `handlers/track_b/analyses_picker.py`, `analyses_submit.py`, `analyses_reschedule_flow.py`, `analyses_cancel_flow.py` (the dead `analyses_result_reschedule_flow.py` was removed in Bug 4) |
 | 🥼 1st entry + verdict ok / treatment / rejected | `handlers/track_b/doctor_1st_entry_picker.py`, `verdict_ok.py`, `verdict_treatment_flow.py`, `verdict_rejected_flow.py` |
 | 🤒 done / prolong (✏️) / cancel | `handlers/track_b/treatment_done_picker.py`, `treatment_prolong_flow.py`, `treatment_cancel_flow.py` |
 | 🥼🥼 2nd entry + donor verdict ok / rejected | `handlers/track_b/doctor_2nd_entry_picker.py`, `donor_verdict_ok.py`, `donor_verdict_rejected_flow.py` |
-| Sub-card renderers | `render/sub_analyses_waiting.py`, `sub_analyses_result.py`, `sub_doctor_1st.py`, `sub_treatment.py`, `sub_donor_verdict.py`, `sub_track_b_menu.py` |
+| Sub-card renderers | `render/sub_analyses_waiting.py`, `sub_doctor_1st.py`, `sub_treatment.py`, `sub_donor_verdict.py`, `sub_track_b_menu.py` (the dead `sub_analyses_result.py` was removed in Bug 4) |
 | List/card lines | `render/track_b_line.py`, `track_b_list_line.py`, `track_b_analyses_line.py`, `track_b_doctor_1st_line.py`, `track_b_doctor_2nd_line.py`, `track_b_treatment_line.py` |
 | Event-write orchestration | `services/analysis_service.py::AnalysisService` (9 methods) |
 | Per-stage folds | `services/track_state/compute_analyses.py`, `compute_doctor_1st.py`, `compute_doctor_2nd.py`, `compute_treatment.py`, `analysis.py` (`compute_track_b`, `parse_iso_date`) |
@@ -29,7 +29,7 @@ Each stage folds independently from the same event list (S44 per-stage independe
 
 | Stage | EMPTY/CLOSED → | ACTIVE → |
 |---|---|---|
-| 🧪 analyses | anketa gate → program choice (if age known) → `enter_analyses_picker` | sub-card: result render if `submitted_at` set, else waiting render |
+| 🧪 analyses | anketa gate → program choice (if age known) → `enter_analyses_picker` | sub-card: always the waiting render (Bug 4/5 — the dead `submitted_at`→result branch was removed; ACTIVE always implies not-submitted) |
 | 🥼 doctor 1st | `enter_doctor_1st_picker` (calendar) | `sub_doctor_1st` |
 | 🤒 treatment | popup `popup_treatment_not_active` (blocked) | `sub_treatment` |
 | 🥼🥼 doctor 2nd | age > `DONOR_AGE_MAX_INCLUSIVE` → popup `popup_donor_age_limit`; else `enter_doctor_2nd_picker` | `sub_donor_verdict` |
@@ -42,7 +42,7 @@ Anketa gate (`get_missing_anketa_fields`, dispatcher + submenu): 8 fields — na
 
 **Doctor 1st** (`compute_doctor_1st.py`): `ACTION_SCHEDULED(kind=doctor_1st, scheduled_date)` → ACTIVE; closes on `ANALYSIS_RESULT` whose `previous_event_id` == the active schedule: `verdict=rejected` → CLOSED_NEGATIVE; `verdict in {ok, treatment_needed}` → CLOSED_SUCCESS; unknown verdict → WARN + ignored. Sub-card keyboard (`sub_doctor_1st.py:69-84`) = 4 buttons (`VERDICT_OK` / `VERDICT_TREATMENT` / `RESULT_BACK` / `VERDICT_REJECTED`) — there is no reschedule action on the doctor stage.
 
-**Treatment** (`compute_treatment.py`): opened by `ACTION_SCHEDULED(kind=treatment, end_date, full_*)`; `ACTION_EXTENDED(new_end_date)` overwrites text (`extension_count+1`); `ACTION_CANCELLED(reason_code=not_treated)` → CLOSED_NEGATIVE; `ACTION_CANCELLED(reason_code=treatment_completed, completion_date)` → CLOSED_SUCCESS.
+**Treatment** (`compute_treatment.py`): opened by `ACTION_SCHEDULED(kind=treatment, end_date, full_*)`; `ACTION_EXTENDED(new_end_date)` overwrites text (`extension_count+1`); `ACTION_CANCELLED(reason_code=not_treated, cancel_date)` → CLOSED_NEGATIVE (`closed_at` reads payload `cancel_date`, fallback `created_at`); `ACTION_CANCELLED(reason_code=treatment_completed, completion_date)` → CLOSED_SUCCESS.
 
 **Doctor 2nd / donor** (`compute_doctor_2nd.py`, surrogate_donor only): `ACTION_SCHEDULED(kind=doctor_2nd)` → ACTIVE; closes on `ANALYSIS_DONOR_RESULT`: `verdict=ok` → CLOSED_SUCCESS (`donor_verdict_at` set); `verdict=rejected` → CLOSED_NEGATIVE (carries `donor_full_*`). A `CONTACT_REJECTED` while ACTIVE force-closes it to CLOSED_SUCCESS (it was the 1st doctor that rejected, not the donor verdict). Sub-card keyboard (`sub_donor_verdict.py:80-92`) = 3 buttons (`DONOR_OK` / `DONOR_REJECTED` / `DONOR_BACK`); the reject button label is `❌ Не подходит` / `❌ Mos emas` (the closed card line still renders `🔴 🥼🥼`, `track_b_doctor_2nd_line.py:46`) — no reschedule action.
 
@@ -65,7 +65,13 @@ Anketa gate (`get_missing_anketa_fields`, dispatcher + submenu): 8 fields — na
 
 `ProgramTypeSetter.set_program_type` (asyncpg upsert, returns "changed?") is called from the program-choice handler and the dispatcher default. Program is written when the calendar date saves, not on the choice click (cancel → unchanged). The donor "effective program" shown on the header (`🎯 Сурмама + донор` while a donor verdict is open, downgraded on rejection) is derived in the renderer — see `system/main-card.md` / `render/program_line.py` — not by mutating the stored `program_type`.
 
+## Phase A changes (Bug 3 / 4 / 5 / 6 / 9b)
+
+- **Bug 5/6 — sub-cards read their own per-stage fold.** `sub_analyses_waiting` reads `card.analyses`, `sub_treatment` reads `card.treatment`, `sub_donor_verdict` reads `card.doctor_2nd.scheduled_date` (was reading `track_b` — the cause of the silent crash / empty 2nd-doctor screen). The active circle on these comes from `active_circle(due, now)` (`render/track_line.py`) → strictly 🟡 (`due >= today`) / 🟠 (overdue), never a carried 🟢/❌. None of these renders takes a `state=` kwarg any more. **Cost:** each render gains a `None`-date graceful fallback (logs `*_no_date`, returns the header) instead of asserting — no silent fire-and-forget death.
+- **Bug 9b — treatment cancel date.** `cancel_treatment_not_treated` gains `cancel_date: date`, persisted in the `ACTION_CANCELLED(not_treated)` payload (mirrors `cancel_analyses_no_show`). `compute_treatment` reads `payload.cancel_date`, falling back to `created_at` for pre-Bug-3 events. **Cost / why this way:** JSONB key add — no migration, no schema change; the `created_at` fallback is the price of backwards-read compatibility. `treatment_cancel_flow.py` is now a compound 2-stage flow (was text-only) mirroring `analyses_cancel_flow.py`; `TreatmentCancelSG` gains `waiting_date`.
+- **Bug 3 — per-action prompts.** Every text step's prompt and every calendar `title_text` comes from `templates/action_prompts.py::ActionPrompts` (terse bold `<b>«…»</b>`), wired via `libs.templates.flows.static_prompt(...)` into `TextInputLLMConfig.prompt_text` / `DatePickerConfig.title_text`, and via `show_stage2_calendar(title_text=...)` for compound stage-2. The confirm card itself is still the shared CLI normalizer screen.
+
 ## Notes
 
-- `AnalysisService` deliberately groups 9 methods on one domain (event-write orchestration) — documented exception to the patterns 7-method threshold; stateless pool-wrapper, no shared mutable state.
-- `reschedule_analyses` / `reschedule_result_date` / `reschedule_treatment` / `prolong_treatment` all emit `ACTION_EXTENDED` with different payload keys (`new_appointment_date` / `new_result_date` / `new_end_date`); the matching fold keys on the chain `previous_event_id`.
+- `AnalysisService` deliberately groups its methods on one domain (event-write orchestration) — documented exception to the patterns 7-method threshold; stateless pool-wrapper, no shared mutable state.
+- `reschedule_analyses` / `reschedule_treatment` / `prolong_treatment` all emit `ACTION_EXTENDED` with different payload keys (`new_appointment_date` / `new_end_date`); the matching fold keys on the chain `previous_event_id`.
