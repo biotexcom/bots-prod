@@ -10,12 +10,33 @@
 > Status: approved (brainstorming 2026-05-31). Each phase doc cites this umbrella
 > (by §) for shared rationale; the umbrella is the single source of truth.
 
+> ⚠️ **CORRECTIONS — READ FIRST (2026-06-03). These override any stale wording
+> still left in older sections below:**
+> 1. **NO `parked` status.** A foreign number is saved with `has_uz_phone=false`
+>    (Phase B model, already SHIPPED in migration 013) and is simply excluded from
+>    обзвон by the `has_uz_phone` filter. Ignore every "status='parked'" /
+>    "`contacts_status_check += 'parked'`" / `wa_lead_parked_foreign` mention below.
+> 2. **WhatsApp migration is `014`, not `011`.** 011/012/013 are already taken
+>    (trash index / trash surrogate key / has_uz_phone). The W2 migration is SLIM:
+>    pool columns only (`receives_whatsapp_ad_leads` + `receives_telegram_ad_leads`
+>    + flip) — NO parked, NO has_uz_phone (both done in 013).
+> 3. **Webhook field paths (chakra docs):** sender phone = `payload.message.from`
+>    (not `contacts[0].wa_id`); ad attribution = `payload.message.referral`.
+> 4. **`has_ad` = any `referral`** (`source_type` `ad` OR `post` — both count).
+> 5. **Poller raises existing/archived** on a new click since the checkpoint
+>    (referral IS exposed — token test done). The old "poller new-only / accepted
+>    gap" is dead.
+> 6. **Dedup also checks TRASH by phone** (trash+click → new заявка; trash+no-click
+>    → no-op). The canonical current behaviour lives in **W2 §3 + §15 E3/E4** and
+>    **W3 §3**; where this umbrella's older prose disagrees, the phase docs win.
+
 ## 1. Goal (one paragraph)
 
 **Anyone who messages a manager's WhatsApp number** (Meta "Click-to-WhatsApp" ad
 OR organic, e.g. a friend referral) must land in the trainee calling queue
 (обзвон) **identically** to Telegram ad leads — **provided the number is a valid
-Uzbek mobile**; foreign numbers are stored but parked (not called). A fresh lead
+Uzbek mobile**; foreign numbers are stored with `has_uz_phone=false` (not called,
+no `parked` status). A fresh lead
 jumps to the top of the batch with a **WhatsApp icon**, follows the exact same
 lifecycle (priority, 3-day recycle, becomes a plain numbered contact after the
 first real call), and reuses the same trainee card (incl. the "previously
@@ -52,9 +73,9 @@ only moved up by a fresh ad click (`referral`), and ad attribution is also logge
    real signal — she is brand-new OR she clicked the ad again. Plain chatting
    (no `referral`) never moves her.** First, the phone filter:
    - `parse_uz_phone(wa_id) != None` (valid UZ mobile) → eligible for обзвон.
-   - else (foreign — landlines can't occur on WhatsApp) → save with status
-     **`parked`** (in DB, `has_whatsapp=true`), **never** in обзвон; repeat
-     messages from a parked/foreign number → no-op.
+   - else (foreign — landlines can't occur on WhatsApp) → save normally with
+     `has_uz_phone=false` (phone `has_whatsapp=true`), **never** in обзвон (no
+     `parked` status); repeat messages from a foreign number → no-op.
    So both `referral` AND new-vs-existing matter (see §6 for the exact branches).
 6. **Per-state behaviour (the agreed table).** For a UZ-mobile inbound:
    - **New phone (not in DB)** → create + into обзвон (badge, round-robin,
@@ -141,23 +162,24 @@ only moved up by a fresh ad click (`referral`), and ad attribution is also logge
 - **Monorepo boundaries** — `ad_whatsapp` and `ad_telegram` both depend only on
   `libs/`; no cross-project import (drift-lock test stays green).
 
-## 4. Database migration (`db/migrations/call_bot/011_whatsapp_ad_pool.sql`)
+## 4. Database migration (`db/migrations/call_bot/014_whatsapp_ad_pool.sql`)
+
+> Renumbered **014** (011/012/013 taken) and SLIM — pool columns ONLY. The old
+> `parked` status / `contacts_status_check` change is GONE: foreign numbers are
+> excluded from обзвон by the `has_uz_phone=false` filter already shipped in
+> migration 013 (Phase B). See the top CORRECTIONS banner.
 
 - `ALTER TABLE call_bot.managers ADD COLUMN IF NOT EXISTS receives_whatsapp_ad_leads boolean NOT NULL DEFAULT false;`
 - `ALTER TABLE call_bot.managers ADD COLUMN IF NOT EXISTS receives_telegram_ad_leads boolean NOT NULL DEFAULT false;`
   then `UPDATE call_bot.managers SET receives_telegram_ad_leads = receives_ad_leads;`
   (backfill). **Keep** `receives_ad_leads` for now (backward-read safe per
   `database.md` §19); a later cleanup migration drops it once code no longer reads it.
-- **New status `parked`** — extend `contacts_status_check` to allow `'parked'`.
-  (`contacts_trash` has NO status column/CHECK — verified — so nothing to change
-  there.) Foreign
-  (non-UZ) WhatsApp numbers are stored with `status='parked'`; the batch
-  functions (`assign_batch`/`assign_priority_batch`) pick only `'new'` +
-  recycled dispositions, so `parked` is automatically excluded from обзвон — no
-  query change needed beyond the CHECK. (A future manual flow can promote a
-  parked contact; out of scope here.)
-- No new contact columns — `source` + `ad_first_called_at` + `has_whatsapp`
-  already exist (migrations 007/009 + `contact_phones`).
+- **Foreign numbers — NO status change in this migration.** A non-UZ-mobile
+  contact is saved normally with `has_uz_phone=false` (shared `normalize_phones`);
+  both batch functions already filter `has_uz_phone = true` (migration 013), so it
+  never enters обзвон. NO `parked` status, NO `contacts_status_check` edit.
+- No new contact columns — `source` + `ad_first_called_at` + `has_uz_phone` (013)
+  already exist (migrations 007 / 009 / 013 + `contact_phones`).
 - `libs/common/ad_sources.py` — add `WHATSAPP = "whatsapp"` and include it in
   `AD_SOURCES` (one line). (`AD_SOURCES` is really the "priority/badge origins"
   set; the name stays for compat. WhatsApp leads are not all literally ads — ad
@@ -165,10 +187,10 @@ only moved up by a fresh ad click (`referral`), and ad attribution is also logge
   priority + WhatsApp badge.) This auto-enrols WhatsApp обзвон leads into
   `assign_priority_batch` (priority + recycle + numbering), the archive-history
   card (by phone), and `is_ad_source` badge logic — no other lifecycle code.
-  Note: `parked` foreign contacts also carry `source=whatsapp` but never reach
-  the batch (status filter), so the badge set is harmless for them.
-- Who toggles the pool flags is out of scope (same mechanism as today's
-  `receives_ad_leads`; no new UI).
+  Note: a foreign-only `source=whatsapp` contact also carries the badge set but
+  never reaches the batch (`has_uz_phone` filter), so the badge is harmless.
+- Who toggles the pool flags is out of scope: the owner sets them manually in the
+  DB (no UI). Until set, round-robin falls back to all active managers.
 
 ## 5. Channel abstraction (`libs/ad_intake/channel.py`)
 
@@ -197,7 +219,7 @@ refresh/new заявка as today); WhatsApp passes `has_ad` from the message's
     `AD_SOURCES`; per-channel scan is the change.)
 - Telegram `Channel` pool column: **`receives_ad_leads` in W1** (the column that
   exists today — W1 ships no migration), **flipped to `receives_telegram_ad_leads`
-  in W2** (when migration 011 adds + backfills it). Do NOT reference
+  in W2** (when migration 014 adds + backfills it). Do NOT reference
   `receives_telegram_ad_leads` in W1 — it does not exist yet (ordering bug).
 - WhatsApp `Channel` = `(whatsapp, receives_whatsapp_ad_leads, WHATSAPP_EMOJI_ID)`
   — exists only from W2.
@@ -233,10 +255,11 @@ refresh/new заявка as today); WhatsApp passes `has_ad` from the message's
 5. **Submit** — `parsed = parse_uz_phone(wa_id)`:
    - **Not a UZ mobile** (`None`) → **dedup by phone first** (reuse the libs
      `find_live_contact_by_phone` already in the dedup machine): if a contact with
-     this phone already exists (any status) → **no-op** (do not create a second
-     row); only if absent → create one contact `status='parked'`, `source=whatsapp`,
-     `has_whatsapp=true`, **not** in обзвон. So repeated foreign messages never
-     pile up rows. Log `wa_lead_parked_foreign`. Done.
+     this phone already exists → **no-op** (do not create a second row); only if
+     absent → create one contact `source=whatsapp`, `has_uz_phone=false`, phone
+     `has_whatsapp=true`, **not** in обзвон (NO `parked` status — the
+     `has_uz_phone` filter excludes it). So repeated foreign messages never pile
+     up rows. Log `wa_lead_foreign_saved`. Done.
    - **UZ mobile** → `normalize_phone(...)` → libs `IntakeService.submit(
      channel=WHATSAPP, phone=..., name=profile.name|None, has_ad=has_ad)`. The
      dedup machine applies the §2.6 table:
@@ -424,9 +447,10 @@ to every contact, in **both** обзвон and Потенциальные cards.
 - `ad_whatsapp/` project: webhook route, payload models, Redis idempotency repo,
   provider; `main.py` includes the router (one line) — `main.py` is editable
   (only `CLAUDE.md`/`.claude/*` are forbidden).
-- Migration 011 (pool flags + backfill) + `WHATSAPP` in `AD_SOURCES` +
-  `parked` status in the CHECK constraint.
-- UZ-mobile routing (`parse_uz_phone`) + `parked` for foreign numbers.
+- Migration **014** (pool flags + backfill only) + `WHATSAPP` in `AD_SOURCES`.
+  (No `parked` / `has_uz_phone` — already in 013.)
+- UZ-mobile routing (`parse_uz_phone`) + foreign → `has_uz_phone=false` (saved,
+  not in обзвон).
 - `has_ad: bool` arg on `submit()` driving existing/archived branches (Telegram
   always `True`; WhatsApp from `referral`). NOT a per-channel refresh/noop policy.
 - Icon-per-source in the batch render.
@@ -473,7 +497,7 @@ to every contact, in **both** обзвон and Потенциальные cards.
 - **Logging** — `module` tag (new top-level project → add `ad_whatsapp`→ a
   module label in `libs/logging_config.py::_add_module`); `flow_run_id`;
   `wa_lead_received` (with analytics: dest number, ad `source_id`/`ctwa_clid`) /
-  `wa_lead_parked_foreign` / `wa_lead_duplicate_ignored` / `wa_lead_noop_chat`
+  `wa_lead_foreign_saved` / `wa_lead_duplicate_ignored` / `wa_lead_noop_chat`
   (existing contact, no ad) / reuse `ad_lead_created` / `ad_lead_refreshed`;
   full untruncated payload fields;
   `*_started`/`*_completed` drift-lock. Poller: `wa_reconcile_started/completed`
@@ -586,9 +610,9 @@ W1, W2, W3, then W4 (or slot W4 whenever convenient).
 
 **Ordering / architecture (the two real bugs found in review):**
 - **E1 — column ordering.** W1 Telegram `Channel` uses `receives_ad_leads`
-  (existing); the rename to `receives_telegram_ad_leads` + the WhatsApp column +
-  `parked` arrive in **W2's** migration 011, and W2 flips the Telegram channel to
-  the new column. Never reference the new columns in W1.
+  (existing); the rename to `receives_telegram_ad_leads` + the WhatsApp pool column
+  arrive in **W2's migration 014**, and W2 flips the Telegram channel to the new
+  column. Never reference the new columns in W1.
 - **E2 — single Dishka provider.** Provide the libs `IntakeService`/`AdIntakeRepo`
   ONCE from `libs/providers/ad_intake.py` (W1). `ad_whatsapp` injects, never
   re-provides (else duplicate-provider error). §3.
@@ -616,7 +640,8 @@ W1, W2, W3, then W4 (or slot W4 whenever convenient).
   (`wa_lead_malformed`), do NOT 500 (not retryable, not our bug). Missing
   `messageId` → skip idempotency for that one (process once).
 - **E6 — foreign phone storage form**: store `normalize_phone(wa_id)` (digits, no
-  `+`) for the `parked` contact too (same as UZ), so re-dedup by phone matches.
+  `+`) for the foreign (`has_uz_phone=false`) contact too (same as UZ), so re-dedup
+  by phone matches.
 - **E7 — multiple rows for one phone** (e.g. old archived + newer): the dedup
   `ORDER BY id DESC LIMIT 1` picks the newest — keep that behaviour.
 
