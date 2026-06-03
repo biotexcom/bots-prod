@@ -35,6 +35,16 @@ def status_circle(
     return "🟡" if expected >= today else "🟠"
 
 
+def active_circle(due: date, today: date) -> str:
+    """Circle for an ACTIVE stage sub-card: 🟡 upcoming / 🟠 overdue.
+
+    Never 🟢/❌ — an active stage has no closing reason. This is exactly the
+    `prev_close is None` branch of `status_circle`, named so a closing reason
+    can never reach an active circle by construction (Bug 6).
+    """
+    return "🟡" if due >= today else "🟠"
+
+
 def build_all_track_lines(card: PotentialCardData, today: date) -> list[TrackLine]:
     """S32 Bug 1 fix: build ALL track lines from ALL tracks.
 
