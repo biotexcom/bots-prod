@@ -135,12 +135,19 @@ async def create_test_contact_pg(
     children_count: int | None = 1,
     cesarean_count: int | None = 0,
     blood_type: str | None = "II+",
+    has_uz_phone: bool = True,
 ) -> Contact:
-    """Create a test contact via asyncpg. Returns Contact model."""
+    """Create a test contact via asyncpg. Returns Contact model.
+
+    ``has_uz_phone`` defaults True — mirrors the Phase B backfill (every existing
+    contact had a UZ primary, so all are dialable). Pass False to exercise the
+    foreign-only / non-dialable path.
+    """
     row = await pool.fetchrow(
         """INSERT INTO call_bot.contacts
-           (name, city, age, height, weight, children_count, cesarean_count, blood_type)
-           VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+           (name, city, age, height, weight, children_count, cesarean_count,
+            blood_type, has_uz_phone)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
            RETURNING *""",
         name,
         city,
@@ -150,6 +157,7 @@ async def create_test_contact_pg(
         children_count,
         cesarean_count,
         blood_type,
+        has_uz_phone,
     )
     return Contact.model_validate(dict(row))
 
