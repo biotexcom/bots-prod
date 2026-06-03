@@ -38,6 +38,7 @@ class ContactRepository:
             "assigned_at",
             "last_call_status",
             "last_call_cause",
+            "has_uz_phone",
         }
     )
 
@@ -510,6 +511,7 @@ class ContactRepository:
         children_count: int | None = None,
         cesarean_count: int | None = None,
         blood_type: str | None = None,
+        has_uz_phone: bool = False,
     ) -> int:
         """Create a manually-added candidate inside the caller's transaction.
 
@@ -517,14 +519,17 @@ class ContactRepository:
         not the обзвон queue. `pipeline_added_at` is left NULL here — the
         marker is owned solely by `PipelineEntryService.record_on_conn`, which
         runs in the SAME transaction (single (event + marker) owner).
+        `has_uz_phone` is the derived dialability flag (Phase B) — only a
+        contact with an Uzbek number ever enters обзвон.
         """
         contact_id: int = await conn.fetchval(
             """INSERT INTO call_bot.contacts
                (name, city, age, height, weight, children_count,
                 cesarean_count, blood_type, status, assigned_to,
-                assigned_at, disposition, disposition_at, disposition_by)
+                assigned_at, disposition, disposition_at, disposition_by,
+                has_uz_phone)
                VALUES ($1, $2, $3, $4, $5, $6, $7, $8,
-                       'hot', $9, now(), 'manually_added', now(), $9)
+                       'hot', $9, now(), 'manually_added', now(), $9, $10)
                RETURNING id""",
             name,
             city,
@@ -535,6 +540,7 @@ class ContactRepository:
             cesarean_count,
             blood_type,
             telegram_id,
+            has_uz_phone,
         )
         logger.info(
             "contact_created_on_conn", contact_id=contact_id, telegram_id=telegram_id
