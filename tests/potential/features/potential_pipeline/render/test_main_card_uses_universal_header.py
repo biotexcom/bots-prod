@@ -1,14 +1,11 @@
-"""S14 Phase 7 Task 7.2 — `build_main_card_text` uses `build_main_card_header`.
+"""`build_main_card_text` uses the unified `format_anketa_block` header (Bug 9).
 
-The legacy `format_card_header` produced a 2-block layout
-(`👩 Name, age лет` / `🏙 city ...`). The new universal header builder
-produces the bold-name 7-line block from Phase 2 — flat lines, BMI on
-its own line, phones inline, optional program line at the bottom.
-
-This test locks the migration: the rendered main card MUST contain the
-new bold-name marker `<b>👩 Маша</b>` AND MUST NOT contain the legacy
-`👩 Маша, 28 лет` joined form. Track-line and `<blockquote>` bodies are
-out of scope for this test (covered separately in `test_main_card_*`).
+The main card header is the shared обзвон-style anketa block: it starts with
+the «📋 Анкета» title, phones on top, then label-per-line fields (name, city,
+age, …). This test locks that layout: the rendered main card MUST start with
+the «📋 Анкета» title and MUST NOT contain the legacy `👩 Маша, 28 лет` joined
+form. Track-line and `<blockquote>` bodies are out of scope (covered in
+`test_main_card_*`).
 """
 
 from __future__ import annotations
@@ -60,14 +57,15 @@ def _mk_minimal_card(*, name: str = "Маша", age: int = 28) -> PotentialCardD
     )
 
 
-def test_main_card_starts_with_universal_bold_name_header() -> None:
-    """Rule 14 — first line is `<b>👩 {name}</b>` (bold)."""
+def test_main_card_starts_with_anketa_title() -> None:
+    """Bug 9 — first line is the «📋 Анкета» title of the unified block."""
     card = _mk_minimal_card()
     text = build_main_card_text(card)
     first_line = text.split("\n", 1)[0]
-    assert first_line == "<b>👩 Маша</b>", (
-        f"Main card must start with bold-name header per Rule 14; got {first_line!r}"
+    assert first_line == "📋 Анкета", (
+        f"Main card must start with the unified anketa title; got {first_line!r}"
     )
+    assert "👤 Маша" in text
 
 
 def test_main_card_omits_legacy_two_line_header_form() -> None:
@@ -80,12 +78,10 @@ def test_main_card_omits_legacy_two_line_header_form() -> None:
     )
 
 
-def test_main_card_age_on_second_line() -> None:
-    """Universal header puts `{age} лет` on line 2 (with optional city)."""
+def test_main_card_shows_age_label_line() -> None:
+    """Unified block shows age as its own labelled line «🎂 Возраст: {age}»."""
     card = _mk_minimal_card()
     text = build_main_card_text(card)
-    lines = text.split("\n")
-    assert len(lines) >= 2, "Header must produce at least 2 lines"
-    assert "28 лет" in lines[1], (
-        f"Age belongs on the second header line per Rule 14; got {lines[1]!r}"
+    assert "🎂 Возраст: 28" in text, (
+        f"Age belongs on its own labelled line in the unified block; got {text!r}"
     )

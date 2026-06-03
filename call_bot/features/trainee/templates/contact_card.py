@@ -6,8 +6,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
-from libs.i18n import _blood_type_display, _city_display, _t
-from libs.templates.phone_block import format_phone_block
+from libs.i18n import _t
 
 if TYPE_CHECKING:
     from call_bot.models.contact_phone import ContactPhone
@@ -36,39 +35,24 @@ class ContactCardTemplates:
         height: int | None,
         weight: int | None,
         children_count: int | None,
-        cesarean_count: str | None,
+        cesarean_count: int | None,
         blood_type: str | None,
         phones: list[ContactPhone] | None = None,
     ) -> str:
-        header = _t(ru=_CARD_HEADER_RU, uz=_CARD_HEADER_UZ)
-        lines: list[str] = [header]
-        if phones:
-            block = format_phone_block(phones)
-            if block:
-                lines.append(block)
-        if name is not None:
-            lines.append(f"\U0001f464 {name}")
-        if city is not None:
-            lines.append(f"\U0001f3d9 {_city_display(city)}")
-        if age is not None:
-            label = _t(ru="Возраст", uz="Yosh")
-            lines.append(f"\U0001f382 {label}: {age}")
-        if height is not None:
-            label = _t(ru="Рост", uz="Bo'y")
-            lines.append(f"\U0001f4cf {label}: {height} " + _t(ru="см", uz="sm"))
-        if weight is not None:
-            label = _t(ru="Вес", uz="Vazn")
-            lines.append(f"\u2696\ufe0f {label}: {weight} " + _t(ru="кг", uz="kg"))
-        if children_count is not None:
-            label = _t(ru="Детей", uz="Bolalar")
-            lines.append(f"\U0001f476 {label}: {children_count}")
-        if cesarean_count is not None:
-            label = _t(ru="Кесарево", uz="Kesarevo")
-            lines.append(f"\U0001f3e5 {label}: {cesarean_count}")
-        if blood_type is not None:
-            label = _t(ru="Группа крови", uz="Qon guruhi")
-            lines.append(f"\U0001fa78 {label}: {_blood_type_display(blood_type)}")
-        return "\n".join(lines)
+        from libs.templates.anketa_block import format_anketa_block
+
+        return format_anketa_block(
+            title=_t(ru=_CARD_HEADER_RU, uz=_CARD_HEADER_UZ),
+            name=name,
+            city=city,
+            age=age,
+            height=height,
+            weight=weight,
+            children_count=children_count,
+            cesarean_count=cesarean_count,
+            blood_type=blood_type,
+            phones=phones,
+        )
 
     # --- Call status ---
 

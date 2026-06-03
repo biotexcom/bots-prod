@@ -98,12 +98,18 @@ def test_main_card_full_header_all_fields() -> None:
         _card(),
         program_type="surrogate",
     )
-    assert "<b>👩 Маша Иванова</b>" in out
-    assert "28 лет  📍 Ташкент" in out
-    assert "📏 165/60" in out
-    assert "🩸 III(+)" in out
-    assert "✂️ 2" in out
-    assert "👶 1" in out
+    # Bug 9: unified обзвон-style anketa block — title, phones on top,
+    # label-per-line fields, standalone BMI, blood as stored form (III+).
+    assert out.startswith("📋 Анкета")
+    assert "👤 Маша Иванова" in out
+    assert "🏙 Ташкент" in out
+    assert "🎂 Возраст: 28" in out
+    assert "📏 Рост: 165 см" in out
+    assert "⚖️ Вес: 60 кг" in out
+    assert "📊 ИМТ: 22.0" in out
+    assert "👶 Детей: 1" in out
+    assert "🏥 Кесарево: 2" in out
+    assert "🩸 Группа крови: III+" in out
     assert "📞+998901234567" in out
     assert "@masha_ivanova" in out
     assert "🎯 <b>Сурмама</b>" in out
@@ -139,12 +145,13 @@ def test_main_card_hides_empty_optional_fields() -> None:
         phones=[],
     )
     out = build_main_card_header(minimal, program_type=None)
-    # Name still appears.
-    assert "<b>👩 Маша Иванова</b>" in out
-    # Age + city line still has city if city present.
-    assert "📍 Ташкент" in out
-    # No BMI / blood / cesarean / children / phones / program lines.
-    for missing in ["📏", "🩸", "✂️", "👶", "📞", "🎯"]:
+    # Name still appears (plain, no bold — обзвон style).
+    assert "👤 Маша Иванова" in out
+    # City still shown when present.
+    assert "🏙 Ташкент" in out
+    # No age / height / weight / BMI / children / cesarean / blood / phones /
+    # program lines when their values are None.
+    for missing in ["🎂", "📏", "⚖️", "📊", "👶", "🏥", "🩸", "📞", "🎯"]:
         assert missing not in out
 
 
@@ -154,12 +161,13 @@ def test_main_card_uz_branch() -> None:
         _card(),
         program_type="surrogate",
     )
-    # Uzbek name still rendered with the `👩` prefix.
-    assert "<b>👩 Маша Иванова</b>" in out
+    # Name rendered plain (обзвон style) in the unified block.
+    assert "👤 Маша Иванова" in out
     # Uzbek city display via _city_display.
-    assert "📍 Toshkent" in out
-    # Uzbek age suffix is "yosh" not "лет".
-    assert "лет" not in out
+    assert "🏙 Toshkent" in out
+    # Uzbek age label is "Yosh" not "Возраст".
+    assert "Yosh: 28" in out
+    assert "Возраст" not in out
 
 
 def test_main_card_html_escapes_name() -> None:
@@ -211,14 +219,15 @@ def test_sub_card_does_not_emit_bmi_or_phones() -> None:
 # -- Phase S15c1 — program_type wired through build_main_card_text -------
 
 
-def test_blank_line_between_medical_and_phones() -> None:
+def test_phones_render_above_name_in_unified_block() -> None:
+    # Bug 9: phone block sits directly under the «📋 Анкета» title, above the
+    # name line — обзвон-style layout (no blank line between medical and phones).
     _lang_var.set("ru")
     out = build_main_card_header(_card(), program_type="surrogate")
     lines = out.split("\n")
-    blood_idx = next(i for i, ln in enumerate(lines) if "🩸" in ln)
     phone_idx = next(i for i, ln in enumerate(lines) if "📞" in ln)
-    assert lines[blood_idx + 1] == ""
-    assert phone_idx == blood_idx + 2
+    name_idx = next(i for i, ln in enumerate(lines) if "👤" in ln)
+    assert phone_idx < name_idx
 
 
 def test_blank_line_between_phones_and_program() -> None:

@@ -3,34 +3,10 @@
 from __future__ import annotations
 
 import html as _html
-from typing import Final
 
-from libs.i18n import _city_display, _lang_var, _t
-from libs.templates.phone_block import format_phone_block
-from potential.features.potential_pipeline.render.bmi import format_bmi
+from libs.i18n import _city_display, _t
+from libs.templates.anketa_block import format_anketa_block
 from potential.models.card_data import PotentialCardData
-
-# Map stored blood-type enum string ("III+") → display ("III(+)") per design §7.6.
-_BLOOD_DISPLAY: Final[dict[str, str]] = {
-    "I+": "I(+)",
-    "I-": "I(-)",
-    "II+": "II(+)",
-    "II-": "II(-)",
-    "III+": "III(+)",
-    "III-": "III(-)",
-    "IV+": "IV(+)",
-    "IV-": "IV(-)",
-}
-
-
-def _format_blood_type(value: str) -> str:
-    """Translate stored enum to display form. UNKNOWN stays as the localized name."""
-    if value in _BLOOD_DISPLAY:
-        return _BLOOD_DISPLAY[value]
-    # UNKNOWN ("Не знаю") path — let i18n handle the bilingual word.
-    if _lang_var.get() == "uz":
-        return "Bilmayman" if value == "Не знаю" else value
-    return value
 
 
 def _program_label(program_type: str) -> str:
@@ -58,21 +34,6 @@ def _age_city_line(age: int | None, city_value: str | None) -> str | None:
     return "  ".join(parts) if parts else None
 
 
-def _blood_cesarean_children_line(
-    blood_type: str | None,
-    cesarean_count: int | None,
-    children_count: int | None,
-) -> str | None:
-    parts: list[str] = []
-    if blood_type:
-        parts.append(f"🩸 {_format_blood_type(blood_type)}")
-    if cesarean_count is not None and cesarean_count > 0:
-        parts.append(f"✂️ {cesarean_count}")
-    if children_count is not None and children_count > 0:
-        parts.append(f"👶 {children_count}")
-    return "  ".join(parts) if parts else None
-
-
 def _program_line(program_type: str | None, *, bold_label: bool) -> str | None:
     if program_type is None:
         return None
@@ -87,29 +48,22 @@ def build_main_card_header(
     program_type: str | None = None,
 ) -> str:
     contact = card.contact
-    lines: list[str] = [_name_line(contact.name)]
-    age_city = _age_city_line(contact.age, contact.city)
-    if age_city:
-        lines.append(age_city)
-    bmi_line = format_bmi(contact.height, contact.weight)
-    if bmi_line:
-        lines.append(bmi_line)
-    bcc_line = _blood_cesarean_children_line(
-        contact.blood_type,
-        contact.cesarean_count,
-        contact.children_count,
+    block = format_anketa_block(
+        title=_t(ru="📋 Анкета", uz="📋 Anketa"),
+        name=contact.name,
+        city=contact.city,
+        age=contact.age,
+        height=contact.height,
+        weight=contact.weight,
+        children_count=contact.children_count,
+        cesarean_count=contact.cesarean_count,
+        blood_type=contact.blood_type,
+        phones=card.phones,
     )
-    if bcc_line:
-        lines.append(bcc_line)
-    phones_block = format_phone_block(card.phones)
-    if phones_block:
-        lines.append("")
-        lines.append(phones_block)
     prog = _program_line(program_type, bold_label=True)
     if prog:
-        lines.append("")
-        lines.append(prog)
-    return "\n".join(lines)
+        return f"{block}\n\n{prog}"
+    return block
 
 
 def build_subcard_header(
