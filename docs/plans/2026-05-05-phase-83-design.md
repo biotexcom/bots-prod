@@ -30,6 +30,7 @@ Extracted 2026-05-05 from `docker logs bots-prod-api-1` + `call_bot.contacts*` D
 | 2026-05-05T09:57:11Z   | FAIL  | **18**| 8144       | +998905293929   | Sabina (8542208463)    | `no_answer`          | 🔔 Гудки, не берёт         |
 | 2026-05-05T09:57:52Z   | FAIL  | **18**| 8145       | +998770391732   | Sabina (8542208463)    | `no_answer`          | 🔔 Гудки, не берёт         |
 | 2026-06-02T08:22:20Z   | FAIL  | **27**| 4800       | +998500019151   | Nigora (8600100901)    | `busy`               | ☎️ Занято                   |
+| 2026-06-02T10:34:21Z   | FAIL  | **28**| 23         | +998907832373   | Nigora (8600100901)    | `not_exists`         | (generic not-reached — manual) |
 
 \*contact_id=102 / 1778 had their `webhook_call_end` rotated out of the active container log; phones recovered from `contact_phones_trash`.
 
@@ -44,6 +45,17 @@ Called the SAME number that returned FAIL/27 in prod, to try to reproduce it.
 - Result: **NOANSWER / cause=16, seconds_talk=0** (unitalk_id=1127617305) — FAIL/27 did NOT reproduce; the carrier returned a different code on retry.
 - Operator voice prompt was Uzbek + Russian **«абонент занят»**, yet the code came back **16 (NOANSWER)**, not 17 (BUSY) and not 27. Direct confirmation of the `unitalk-api.md` rule that **cause=16 is unreliable** — the carrier's "занят"/"недоступен" voice does NOT map to a stable cause code.
 - Takeaway: Q.850 codes are not stable per call for the same number (FAIL/27 → NOANSWER/16 across two attempts). Reinforces routing FAIL/27 (like FAIL/31/41) to a **retry card**, never auto-trash — the number is reachable, the code is just volatile.
+
+## FAIL/28 evidence (added 2026-06-02 — NOT yet in scope)
+Second new cause code seen the same day as FAIL/27, also uncovered by the four scoped codes (18/31/41/65). One incident so far:
+- contact_id=23, name "Nilufar Maxkamova", phone=+998907832373, 2026-06-02T10:34:21Z, unitalk_id=1130058261, manager Nigora (telegram_id=8600100901, SIP 11365).
+- Q.850 cause 28 = "Invalid number format / address incomplete" — the carrier reports the dialed number as malformed/incomplete. Naively reads as a permanently-dead number (→ auto-trash like FAIL/65).
+- Because `("FAIL", 28)` is absent from `_KNOWN_COMBOS`, it logged `unknown_call_combo` (ERROR) at `call_end.py:40`, the card showed the generic not-reached disposition buttons, and the manager **manually picked `not_exists` («Номер не существует»)** 5 seconds later → the contact was moved to trash (`trash_reason=not_exists`, trash_id=6767). A guess, since no FAIL/28-specific surface exists yet.
+
+### Dev re-test of +998907832373 (2026-06-02, trainee Trainee 7172139170)
+Recovered the phone from `contact_phones_trash` (trash_id=6767) — it is NOT lost on trash — re-inserted as a dev contact and dialed it.
+- Result: the number **RINGS** (живые гудки) — it is a real, reachable subscriber, NOT an invalid/incomplete number.
+- Takeaway: FAIL/28 is yet another **volatile** carrier code, exactly like FAIL/27 (which re-tested as NOANSWER/16). The carrier returned "invalid number format" for a number that demonstrably rings on retry. Routing FAIL/28 to **auto-trash would permanently lose a live lead** (as nearly happened to contact 23). → FAIL/28 belongs on a **retry card with 📞**, never auto-trash.
 
 ## What the table tells us
 - **FAIL/31** dominates (8 of 13 incidents) — managers split between `no_answer`/`wrong_number`/`busy`/`phone_off`, no consensus → confirms the right surface is a generic «⚠️ Ошибка сети, попробуйте позже» retry card, not auto-trash.

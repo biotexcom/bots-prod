@@ -81,7 +81,6 @@ Priority from highest to lowest:
 | Reset without filter | `Нечего сбрасывать` | `Tashlab yuborish uchun hech narsa yo'q` |
 | Sub-filter already active | `Этот подфильтр уже выбран` | `Bu kichik filtr allaqachon tanlangan` |
 | Reset successful | `✅ Фильтр сброшен` | `✅ Filtr tashlab yuborildi` |
-| Pipeline empty | `Список пуст — нечего фильтровать` | `Ro'yxat bo'sh — filtrlash uchun hech narsa yo'q` |
 
 ### 1.4. Sub-filters (Level 2)
 
@@ -90,7 +89,7 @@ Multi-icon categories have sub-filters. Tap on category → Level 1 (both subgro
 | Category | Sub-filters |
 |---|---|
 | `💊🌙` | `💊` coke, `🌙` period |
-| `🤒🥼🧪` | `🤒` treatment, `🥼` doctor (1st or donor verdict), `🧪` analyses, `🥼🥼` donor |
+| `🤒🥼🧪` | `🥼🥼` donor, `🥼` doctor 1st, `🤒` treatment, `🧪` analyses |
 | `✈️💉` | `✈️` flight, `💉` DIF |
 
 Level 2 keyboard (example: 💊🌙, coke selected):
@@ -128,12 +127,12 @@ Single-icon categories (`🆕`, `🔖`, `💤`) have no sub-filters.
 
 ### 1.7. Filter-dependent sorting
 
-With filter — sorting by subgroups. Icon order on the button (L→R) = subgroup order (top→bottom):
+With a filter, the list sorts by subgroups in the top→bottom order below. **Note:** for `🤒🥼🧪` this sort order is NOT the same as the sub-filter button order in §1.4 (the buttons read `🥼🥼 🥼 🤒 🧪`, but the list sorts treatment first).
 
 | Filter | Subgroups (top→bottom) |
 |---|---|
 | `💊🌙` | 💊 coke → 🌙 period |
-| `🤒🥼🧪` | 🥼🥼 donor → 🥼 doctor 1st → 🤒 treatment → 🧪 analyses |
+| `🤒🥼🧪` | 🤒 treatment → 🥼 doctor 1st → 🥼🥼 donor → 🧪 analyses |
 | `✈️💉` | ✈️ flight → 💉 DIF |
 | `🆕` / `🔖` / `💤` | single group |
 
@@ -155,8 +154,8 @@ Button `[🔍 Поиск]` / `[🔍 Qidiruv]` — separate row below filter.
 ```
 Text buttons (RU / UZ): `◀ Назад` / `◀ Orqaga` · `🗑 Сбросить` / `🗑 Tashlab yuborish`. `[🔍 «Камила» 🟢]` shows the active query (`«Камила»` is sample text the trainee typed) — the 🔍 and the colour dot are emoji-only.
 
-- Trainee presses `[🔍 Поиск]` → popup hint: `Введи слово в чат для поиска` / `Qidirish uchun chatga so'z yozing`.
-- Trainee types a word in chat → bot deletes her message → filters by name (substring search, case-insensitive).
+- Trainee presses `[🔍 Поиск]` → the search overlay opens (no popup hint).
+- Trainee types a word in chat → bot deletes her message → filters by name (substring search, case-insensitive). Leading/trailing spaces are trimmed; sending only spaces clears the search.
 - Max 20 characters. Popup `⚠️ Поиск максимум 20 символов` / `⚠️ Qidiruv maksimum 20 belgi` if exceeded.
 - `[🗑 Сбросить]` clears query. Popup: `✅ Поиск сброшен` / `✅ Qidiruv tashlab yuborildi`. If no query: `Нечего сбрасывать` / `Tashlab yuborish uchun hech narsa yo'q`.
 - `[◀ Назад]` → main list (query stays active).
@@ -198,7 +197,7 @@ Opening search → resets filter. Opening filter → resets search. `[🔄 Об�
 |---|---|---|
 | `⏮` | none | 🟢 success / 🔴 danger (first page) |
 | `◀` | icon of the last card on previous page | 🟢 / 🔴 |
-| `N/M` | none | no color (informational). Click → popup `Страница N из M` / `M dan N-sahifa` |
+| `N/M` | none | no color (informational). Tapping it just redraws the current page — no popup |
 | `▶` | icon of the first card on next page | 🟢 / 🔴 |
 | `⏭` | none | 🟢 / 🔴 |
 
@@ -260,6 +259,8 @@ Card selection + pagination are visible on ALL screens (list, filter overlay, se
 
 **Why 🔄 Обновить resets everything:** refresh is the trainee's "start clean" button — it pulls the latest data AND drops any narrowing so she sees her whole list from the top, with no leftover filter hiding anyone.
 
+**Why a just-made change sometimes isn't visible yet:** while the trainee pages or filters quickly, the rows are served from a short-lived cache (a few seconds old) for speed, while the filter-button counts are always live — so for a moment a count and the rows can disagree. `🔄 Обновить` and returning to the list from a card both pull fresh rows, so pressing 🔄 always shows the latest state.
+
 ### 5.2. Return from card
 
 `[◀ К списку]` → list with the same filter, search, and page that were active before the card was opened (see §7). If the list is empty with those settings — full list, page 1.
@@ -295,3 +296,79 @@ If the saved filter/search produces an empty list (e.g. the last contact in that
 **Why the empty-list fallback exists:** acting on the last candidate in a filter (archiving her, say) would otherwise leave the trainee staring at a blank filtered screen and wondering if something broke. Clearing to the full first page instead always lands her on a screen with content.
 
 **What resets everything:** `/start` and `[🔄 Обновить]` always clear filter, search, sub-filter, and return to page 1.
+
+---
+
+## Все строки (RU / UZ)
+
+Complete bilingual reference of every on-screen string this skill can show, taken verbatim from the rendering code. Emoji-only buttons (numbers, arrows, category icons, colour dots) are identical in both languages and need no pair.
+
+### Filter buttons & labels
+
+| RU | UZ |
+|---|---|
+| `🎯 Фильтр` | `🎯 Filtr` |
+| `◀ Назад` | `◀ Orqaga` |
+| `🗑 Сбросить` | `🗑 Tashlab yuborish` |
+
+### Filter popups
+
+| RU | UZ |
+|---|---|
+| `Нет кандидаток в этой категории` | `Bu kategoriyada nomzod yo'q` |
+| `Нечего сбрасывать` | `Tashlab yuborish uchun hech narsa yo'q` |
+| `✅ Фильтр сброшен` | `✅ Filtr tashlab yuborildi` |
+
+### Sub-filter popups
+
+| RU | UZ |
+|---|---|
+| `Этот подфильтр уже выбран` | `Bu kichik filtr allaqachon tanlangan` |
+
+### Search buttons & popups
+
+| RU | UZ |
+|---|---|
+| `🔍 Поиск` | `🔍 Qidiruv` |
+| `🔍 «{query}»` | `🔍 «{query}»` |
+| `✅ Поиск сброшен` | `✅ Qidiruv tashlab yuborildi` |
+| `⚠️ Поиск максимум 20 символов` | `⚠️ Qidiruv maksimum 20 belgi` |
+| `Нечего сбрасывать` | `Tashlab yuborish uchun hech narsa yo'q` |
+| `<b>«Ничего не найдено»</b>` | `<b>«Hech narsa topilmadi»</b>` |
+
+### Pagination popups
+
+| RU | UZ |
+|---|---|
+| `Вы на первой странице` | `Birinchi sahifadasiz` |
+| `Это первая страница` | `Bu birinchi sahifa` |
+| `Это последняя страница` | `Bu oxirgi sahifa` |
+| `Вы на последней странице` | `Oxirgi sahifadasiz` |
+
+### List headers
+
+| RU | UZ |
+|---|---|
+| `📋 Потенциальные ({total})` | `📋 Potensial ({total})` |
+| `📋 Потенциальные ({matched}/{total} • Фильтр: {filter_label})` | `📋 Potensial ({matched}/{total} • Filtr: {filter_label})` |
+| `без имени` | `ismsiz` |
+
+### Empty-state texts
+
+| RU | UZ |
+|---|---|
+| `🆕 Новых нет` | `🆕 Yangilari yo'q` |
+| `🌙 Нет активных циклов` | `🌙 Faol sikllar yo'q` |
+| `🧪 Нет активных анализов или лечения` | `🧪 Faol tahlillar yoki davolanish yo'q` |
+| `🔖 Никто не в «Другое»` | `🔖 Hech kim «Boshqa» da emas` |
+| `💉 Нет активных ДИФ или финалов` | `💉 Faol DIF yoki finallar yo'q` |
+| `💤 Никто не простаивает` | `💤 Hech kim bo'sh turmagan` |
+| `📋 Список пуст` | `📋 Ro'yxat bo'sh` |
+| `📋 Потенциальные\n\nПока нет кандидаток.\nЗакончи обзвон — они появятся здесь.` | `📋 Potensial\n\nHozircha nomzodlar yo'q.\nQo'ng'iroqlarni tugating — ular shu yerda paydo bo'ladi.` |
+
+### Refresh
+
+| RU | UZ |
+|---|---|
+| `🔄 Обновить` | `🔄 Yangilash` |
+| `✅ Обновлено {HH:MM}` | `✅ Yangilandi {HH:MM}` |

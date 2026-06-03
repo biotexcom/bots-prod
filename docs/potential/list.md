@@ -295,3 +295,69 @@ Pressing «◀ Назад» or «◀ К списку» from the card returns the
 **What still resets everything:** `/start` and `[🔄 Обновить]` always return to page 1, no filter, no search.
 
 **Switching back to 💎 Потенциальные from another tab** brings the list to the **bottom of the chat** as a fresh message (so it never ends up buried under leftover messages), and shows the **latest data** — while keeping the same page/filter/search she left. Only `/start` and `[🔄 Обновить]` reset to page 1.
+
+---
+
+## Все строки (RU / UZ)
+
+Полный перечень каждой строки, которую этот экран может показать на экране. Узбекский — буква в букву из кода рендера; даты и относительные счётчики — из календаря.
+
+**Header / Заголовок**
+
+| RU | UZ |
+|---|---|
+| `🗓 Пн, {день} января` | `🗓 Dush, {день} yanvar` |
+| `🗓 Вт, {день} февраля` | `🗓 Sesh, {день} fevral` |
+| `🗓 Ср, {день} марта` | `🗓 Chor, {день} mart` |
+| `🗓 Чт, {день} апреля` | `🗓 Pay, {день} aprel` |
+| `🗓 Пт, {день} мая` | `🗓 Juma, {день} may` |
+| `🗓 Сб, {день} июня` | `🗓 Shan, {день} iyun` |
+| `🗓 Вс, {день} июля` | `🗓 Yak, {день} iyul` |
+| `📋 Потенциальные ({total})` | `📋 Potensial ({total})` |
+| `📋 Потенциальные ({shown}/{total} • Фильтр: {filter})` | `📋 Potensial ({shown}/{total} • Filtr: {filter})` |
+
+(Полный набор дней недели — RU: `Пн`/`Вт`/`Ср`/`Чт`/`Пт`/`Сб`/`Вс`; UZ: `Dush`/`Sesh`/`Chor`/`Pay`/`Juma`/`Shan`/`Yak`. Полные названия месяцев в заголовке — RU: `января`…`декабря`; UZ: `yanvar`…`dekabr`.)
+
+**Row labels / Метки строк**
+
+| RU | UZ |
+|---|---|
+| `без имени` | `ismsiz` |
+| `💤` | `💤` |
+
+**Relative-date forms / Относительные даты** (в `↳` строках)
+
+| RU | UZ |
+|---|---|
+| `{icon} {дата} через {N} дн.` | `{icon} {дата} {N} k. keyin` |
+| `{icon} сегодня` | `{icon} bugun` |
+| `⚠️ {N} дн. назад` | `⚠️ {N} k. oldin` |
+| `{N} дн. назад` (без ⚠️) | `{N} k. oldin` (без ⚠️) |
+
+CRITICAL: будущее = `{N} k. keyin`, просрочка = `⚠️ {N} k. oldin` — НЕ `kundan keyin`.
+
+**Month abbreviations / Сокращения месяцев** (только в `↳` строках)
+
+| RU | UZ |
+|---|---|
+| `янв.` | `yan.` |
+| `фев.` | `fev.` |
+| `мар.` | `mar.` |
+| `апр.` | `apr.` |
+| `мая` | `may` |
+| `июн.` | `iyn.` |
+| `июл.` | `iyl.` |
+| `авг.` | `avg.` |
+| `сен.` | `sen.` |
+| `окт.` | `okt.` |
+| `ноя.` | `noy.` |
+| `дек.` | `dek.` |
+
+`мая` / `may` — без точки (уже короткое). Год добавляется только если отличается от текущего.
+
+**Empty / placeholder / Пустые состояния**
+
+| RU | UZ |
+|---|---|
+| `📋 Потенциальные\n\nПока нет кандидаток.\nЗакончи обзвон — они появятся здесь.` | `📋 Potensial\n\nHozircha nomzodlar yo'q.\nQo'ng'iroqlarni tugating — ular shu yerda paydo bo'ladi.` |
+| `<b>«Ничего не найдено»</b>` | `<b>«Hech narsa topilmadi»</b>` |

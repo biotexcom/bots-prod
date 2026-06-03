@@ -40,11 +40,11 @@ Anketa gate (`get_missing_anketa_fields`, dispatcher + submenu): 8 fields — na
 
 **Analyses** (`compute_analyses.py`): `ACTION_SCHEDULED(kind=analysis, appointment_date, is_retake)` → ACTIVE; `ACTION_EXTENDED(previous_event_id, new_appointment_date)` chained reschedule (full_ru/full_uz **overwritten**, `extension_count+1`); `ANALYSIS_SUBMITTED(submitted_at[, result_date])` → CLOSED_SUCCESS (no auto-jump to doctor); `ACTION_CANCELLED(reason_code=no_show, cancel_date)` → CLOSED_NEGATIVE. A `CONTACT_REJECTED` while ACTIVE force-closes it to CLOSED_SUCCESS.
 
-**Doctor 1st** (`compute_doctor_1st.py`): `ACTION_SCHEDULED(kind=doctor_1st, scheduled_date)` → ACTIVE; closes on `ANALYSIS_RESULT` whose `previous_event_id` == the active schedule: `verdict=rejected` → CLOSED_NEGATIVE; `verdict in {ok, treatment_needed}` → CLOSED_SUCCESS; unknown verdict → WARN + ignored.
+**Doctor 1st** (`compute_doctor_1st.py`): `ACTION_SCHEDULED(kind=doctor_1st, scheduled_date)` → ACTIVE; closes on `ANALYSIS_RESULT` whose `previous_event_id` == the active schedule: `verdict=rejected` → CLOSED_NEGATIVE; `verdict in {ok, treatment_needed}` → CLOSED_SUCCESS; unknown verdict → WARN + ignored. Sub-card keyboard (`sub_doctor_1st.py:69-84`) = 4 buttons (`VERDICT_OK` / `VERDICT_TREATMENT` / `RESULT_BACK` / `VERDICT_REJECTED`) — there is no reschedule action on the doctor stage.
 
 **Treatment** (`compute_treatment.py`): opened by `ACTION_SCHEDULED(kind=treatment, end_date, full_*)`; `ACTION_EXTENDED(new_end_date)` overwrites text (`extension_count+1`); `ACTION_CANCELLED(reason_code=not_treated)` → CLOSED_NEGATIVE; `ACTION_CANCELLED(reason_code=treatment_completed, completion_date)` → CLOSED_SUCCESS.
 
-**Doctor 2nd / donor** (`compute_doctor_2nd.py`, surrogate_donor only): `ACTION_SCHEDULED(kind=doctor_2nd)` → ACTIVE; closes on `ANALYSIS_DONOR_RESULT`: `verdict=ok` → CLOSED_SUCCESS (`donor_verdict_at` set); `verdict=rejected` → CLOSED_NEGATIVE (carries `donor_full_*`). A `CONTACT_REJECTED` while ACTIVE force-closes it to CLOSED_SUCCESS (it was the 1st doctor that rejected, not the donor verdict).
+**Doctor 2nd / donor** (`compute_doctor_2nd.py`, surrogate_donor only): `ACTION_SCHEDULED(kind=doctor_2nd)` → ACTIVE; closes on `ANALYSIS_DONOR_RESULT`: `verdict=ok` → CLOSED_SUCCESS (`donor_verdict_at` set); `verdict=rejected` → CLOSED_NEGATIVE (carries `donor_full_*`). A `CONTACT_REJECTED` while ACTIVE force-closes it to CLOSED_SUCCESS (it was the 1st doctor that rejected, not the donor verdict). Sub-card keyboard (`sub_donor_verdict.py:80-92`) = 3 buttons (`DONOR_OK` / `DONOR_REJECTED` / `DONOR_BACK`); the reject button label is `❌ Не подходит` / `❌ Mos emas` (the closed card line still renders `🔴 🥼🥼`, `track_b_doctor_2nd_line.py:46`) — no reschedule action.
 
 ## The treatment auto-transition (the only auto-chain)
 
@@ -52,6 +52,8 @@ Anketa gate (`get_missing_anketa_fields`, dispatcher + submenu): 8 fields — na
 1. `ANALYSIS_RESULT(verdict=treatment_needed, full_*)` — closes 🥼 as success.
 2. `ACTION_SCHEDULED(kind=treatment, end_date, full_*)` — opens 🤒 ACTIVE.
 `compute_track_b` folds in `(created_at, id)` order, so swapping them would corrupt state. This is the sole place one click opens another action.
+
+**Render invariant (`track_b_doctor_1st_line.py:39-44`):** while treatment is ACTIVE *and* the doctor verdict was `treatment_needed`, the closed `🟢 🥼` doctor line is suppressed (`build_doctor_1st_lines` returns `[]`) — the active `🤒` line stands in for the verdict. The `🟢 🥼` line reappears once treatment closes. A plain `ok` verdict (no treatment) keeps `🟢 🥼` visible at all times.
 
 ## Doctor-1st rejection = GLOBAL STOP
 

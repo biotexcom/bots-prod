@@ -254,3 +254,91 @@ When the 1st doctor rejected the candidate, the card enters its rejected state �
 | All action buttons | 🔴 red | Blocked |
 
 **Why a doctor rejection blocks Return but leaves Archive open:** a medical "not suitable" is final — there is no point sending her back to be phoned again, so Return is blocked. Archive is the correct permanent exit, so it stays the one blue button. The card checks the rejection first, then whether any action is active, then falls back to normal colours.
+
+---
+
+## 6. Все строки (RU / UZ)
+
+Verbatim from `templates/archive_flow.py`, `templates/callback_flow.py`, `templates/main_card.py`. `{...}` marks runtime-filled values (dates, reason text). Sample data (names/cities) and emoji-only buttons carry no pair.
+
+### Buttons — Archive flow
+
+| RU | UZ |
+|---|---|
+| `📋 Готовая` | `📋 Tayyor` |
+| `✏️ Своя` | `✏️ O'zimning` |
+| `👴 Возраст` | `👴 Yosh` |
+| `✂️ Кесарево` | `✂️ Kesarcha` |
+| `👶 Без детей` | `👶 Bolalar yo'q` |
+| `◀ Назад` | `◀ Orqaga` |
+| `🗑 Архив` | `🗑 Arxiv` |
+| `✅ Да` | `✅ Ha` |
+| `❌ Нет` | `❌ Yo'q` |
+| `✅ Сохранить` | `✅ Saqlash` |
+| `✏️ Исправить` | `✏️ To'g'irlash` |
+| `◀ К списку` | `◀ Ro'yxatga qaytish` |
+
+### Buttons — Callback (return-to-queue) flow
+
+| RU | UZ |
+|---|---|
+| `📋 Готовая` | `📋 Tayyor` |
+| `✏️ Своя` | `✏️ O'zimning` |
+| `◀ Назад` | `◀ Orqaga` |
+| `↩️ В обзвон` | `↩️ Qo'ng'iroqlarga` |
+| `✅ Да` | `✅ Ha` |
+| `❌ Нет` | `❌ Yo'q` |
+| `✅ Сохранить` | `✅ Saqlash` |
+| `✏️ Исправить` | `✏️ To'g'irlash` |
+| `◀ К списку` | `◀ Ro'yxatga qaytish` |
+
+### Buttons — main card (terminal actions)
+
+| RU | UZ |
+|---|---|
+| `↩️ В обзвон` | `↩️ Qo'ng'iroqlar ro'yxatiga` |
+| `🗑 В архив` | `🗑 Arxivga` |
+| `🥼 1-й врач` | `🥼 1-shifokor` |
+| `🥼🥼 2-й врач` | `🥼🥼 2-shifokor` |
+
+### Confirm-card text + prompts
+
+| RU | UZ |
+|---|---|
+| `🗑 Архивировать?` | `🗑 Arxivlanadimi?` |
+| `↩️ Вернуть в обзвон?` | `↩️ Qo'ng'iroqlarga qaytarilsinmi?` |
+| `🗑 В архив\n\nНапиши причину` | `🗑 Arxivga\n\nSababni yozing` |
+| `↩️ В обзвон\n\nНапиши причину` | `↩️ Qo'ng'iroqlarga\n\nSababni yozing` |
+| `🗑 В архиве с {archived_iso}\n{reason}` | `🗑 {archived_iso} dan arxivda\n{reason}` |
+| `↩️ Вернули в обзвон {returned_at_iso}\n📅 {available_from_iso}\n{reason}` | `↩️ {returned_at_iso} sanasida qo'ng'iroqlarga qaytarildi\n📅 {available_from_iso}\n{reason}` |
+
+### Popups — Archive flow
+
+| RU | UZ |
+|---|---|
+| `⚠️ Нет готовой причины в истории` | `⚠️ Tarixda tayyor sabab yo'q` |
+| `⚠️ Возраст в норме` | `⚠️ Yosh me'yorda` |
+| `⚠️ Меньше 2 кесаревых` | `⚠️ 2 ta kesarchadan kam` |
+| `⚠️ Есть дети` | `⚠️ Bolalari bor` |
+| `⚠️ Уже в архиве` | `⚠️ Allaqachon arxivda` |
+| `⚠️ Не получилось архивировать — попробуй ещё раз` | `⚠️ Arxivlashning iloji bo'lmadi — qayta urinib ko'ring` |
+
+### Popups — Callback flow
+
+| RU | UZ |
+|---|---|
+| `⚠️ Нет готовой причины в истории` | `⚠️ Tarixda tayyor sabab yo'q` |
+| `⚠️ Нельзя вернуть — врач запретил, только в архив` | `⚠️ Qaytarib bo'lmaydi — shifokor taqiqlagan, faqat arxivga` |
+| `⚠️ Сохранение не удалось, повтори` | `⚠️ Saqlash bo'lmadi, qayta urin` |
+
+### Popups — main card (terminal outcomes)
+
+| RU | UZ |
+|---|---|
+| `🗑 Перемещена в архив` | `🗑 Arxivga ko'chirildi` |
+| `↩️ Возвращена в обзвон` | `↩️ Qo'ng'iroqqa qaytarildi` |
+| `✈️ Улетела на программу` | `✈️ Dasturga uchib ketdi` |
+| `⚠️ Завершите активные действия` | `⚠️ Faol harakatlarni yakunlang` |
+| `⚠️ Врач отказал — действия заблокированы` | `⚠️ Shifokor rad etdi — harakatlar bloklangan` |
+| `⚠️ Сохранение не удалось, повтори` | `⚠️ Saqlash bo'lmadi, qayta urin` |
+| `⚠️ Сессия истекла, начни заново` | `⚠️ Sessiya tugadi, qaytadan boshla` |

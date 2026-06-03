@@ -53,7 +53,7 @@ The bot sends a clean version of what the manager wrote, followed by a short que
 [✅ Подтверждаю] [✏️ Исправить]
 [◀ Отмена]
 ```
-Buttons (RU / UZ): `✅ Подтверждаю` / `✅ Tasdiqlayman` · `✏️ Исправить` / `✏️ To'g'irlash` · `◀ Отмена` / `◀ Bekor qilish`. The confirm question shows as `Подтверждаешь?` / `Tasdiqlaysizmi?`.
+Buttons (RU / UZ): `✅ Подтверждаю` / `✅ Tasdiqlayman` · `✏️ Исправить` / `✏️ Tuzatish` · `◀ Отмена` / `◀ Bekor qilish`. The confirm question shows as `Подтверждаешь?` / `Tasdiqlaysizmi?`.
 
 В узбекской версии вопрос — `Tasdiqlaysizmi?`.
 
@@ -95,15 +95,14 @@ Only `[◀ Отмена]` is shown (no `[✅]` or `[✏️]`). Manager answers w
 
 ### 2.6. Error
 
-If the bot fails to process (timeout, overload, etc.), an error message appears:
+If the bot fails to process the text, it returns to the card with a bilingual error message and only `[◀ Отмена]` / `[◀ Bekor qilish]`. Nothing is saved — the manager can cancel and re-enter. There are five possible messages. The first three are temporary (just retry); the last two say "tell the developer" and are also reported automatically:
+- Server temporarily down / unknown failure — `⚠️ Сервер временно недоступен. Попробуйте через пару минут.` / `⚠️ Server vaqtincha ishlamayapti. Bir necha daqiqadan keyin urinib ko'ring.`
+- The model did not answer (timeout) — `⚠️ Claude не ответил. Попробуйте ещё раз.` / `⚠️ Claude javob bermadi. Qaytadan urinib ko'ring.`
+- Request limit reached — `⚠️ Лимит запросов исчерпан. Попробуйте позже.` / `⚠️ So'rovlar limiti tugadi. Keyinroq urinib ko'ring.`
+- Daily limit reached — `⚠️ Дневной лимит исчерпан. Сообщите разработчику.` / `⚠️ Kunlik limit tugadi. Dasturchiga xabar bering.`
+- Access failure — `⚠️ Сбой доступа. Сообщите разработчику.` / `⚠️ Kirishda xatolik. Dasturchiga xabar bering.`
 
-```
-⚠️ Claude временно недоступен. Попробуйте через минуту.
-
-[◀ Отмена]
-```
-
-Only `[◀ Отмена]`. Nothing is saved. Manager can cancel and re-enter the flow.
+While the bot retries it may briefly show `⏳ Повторная попытка (…), подождите...` / `⏳ Qayta urinish (…), kuting...`; while it compacts a long context — `🔄 Контекст сжимается, подождите...` / `🔄 Kontekst siqilmoqda, kuting...`.
 
 ### 2.7. Spam blocking
 
@@ -147,3 +146,47 @@ After saving, the text appears on the card as an expandable block (tap to expand
 ```
 
 The short line shows the track icon and date. The expandable block shows the full normalized reason or treatment text.
+
+## Все строки (RU / UZ)
+
+Complete reference of every on-screen string this flow can show. Uzbek is verbatim from the rendering code. The error and status messages are stored across two lines in code (a `\n` after the first sentence) — shown here with that break as ` / ` between sentences.
+
+**Prompt**
+
+| RU | UZ |
+|---|---|
+| `«Введите текст…»` | `«Matn kiriting…»` |
+
+**Confirm buttons**
+
+| RU | UZ |
+|---|---|
+| `✅ Подтверждаю` | `✅ Tasdiqlayman` |
+| `✏️ Исправить` | `✏️ Tuzatish` |
+| `◀ Отмена` | `◀ Bekor qilish` |
+| `Подтверждаешь?` | `Tasdiqlaysizmi?` |
+
+**Error messages**
+
+| RU | UZ |
+|---|---|
+| `⚠️ Сервер временно недоступен. Попробуйте через пару минут.` | `⚠️ Server vaqtincha ishlamayapti. Bir necha daqiqadan keyin urinib ko'ring.` |
+| `⚠️ Claude не ответил. Попробуйте ещё раз.` | `⚠️ Claude javob bermadi. Qaytadan urinib ko'ring.` |
+| `⚠️ Лимит запросов исчерпан. Попробуйте позже.` | `⚠️ So'rovlar limiti tugadi. Keyinroq urinib ko'ring.` |
+| `⚠️ Дневной лимит исчерпан. Сообщите разработчику.` | `⚠️ Kunlik limit tugadi. Dasturchiga xabar bering.` |
+| `⚠️ Сбой доступа. Сообщите разработчику.` | `⚠️ Kirishda xatolik. Dasturchiga xabar bering.` |
+
+**Status**
+
+| RU | UZ |
+|---|---|
+| `⏳ Повторная попытка (…), подождите...` | `⏳ Qayta urinish (…), kuting...` |
+| `🔄 Контекст сжимается, подождите...` | `🔄 Kontekst siqilmoqda, kuting...` |
+
+**Spam-block / wrong-type replies**
+
+| RU | UZ |
+|---|---|
+| `❗Дождитесь ответа модели` | `❗Model javobini kuting` |
+| `✍️ Отправь текстом, пожалуйста` | `✍️ Iltimos, matn yuboring` |
+| `👆 Используйте кнопки меню` | `👆 Menyu tugmalaridan foydalaning` |

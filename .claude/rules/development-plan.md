@@ -69,11 +69,13 @@ Strict order. No skip. No reorder. No parallel. The whole post-work runs in a fr
 | Phase | Status | Design | Plan |
 |---|---|---|---|
 | 83 — SIP cause codes (FAIL/18, FAIL/31, FAIL/65) + retry card + auto-trash | scoped | `docs/plans/2026-05-05-phase-83-design.md` | — |
+| Phase B — phones & dialability: accept phone w/o `+` (Bug1), country split→form (Bug2), `has_uz_phone` model + migration + обзвон-queue filter + webapp + W2 supersede | scoped | `docs/plans/2026-06-02-phaseB-phone-dialability-design.md` | — |
 
 ### potential
 
 | Phase | Status | Design | Plan |
 |---|---|---|---|
+| Phase A — card+normalizer fixes: per-action prompts (Bug3), delete dead sub_analyses_result (Bug4), per-stage folds crash/empty (Bug5), active_circle colours (Bug6), popup-before-repost (Bug7), waiting_normalizing split (Bug8), unified anketa block in libs/ (Bug9) | planned | `docs/plans/2026-06-02-phaseA-card-normalizer-design.md` | `docs/plans/2026-06-02-phaseA-card-normalizer.md` |
 
 ### ad_telegram (public lead capture — 3 phases, AD1→AD2→AD3)
 | Phase | Status | Design | Plan |
@@ -89,6 +91,7 @@ Strict order. No skip. No reorder. No parallel. The whole post-work runs in a fr
 ### infra
 | Phase | Status | Design | Plan |
 |---|---|---|---|
+| QA assistant stream timeout — idle-timeout (fire only on real hang, not whole-answer) in shared `ClaudeProcessManager` (affects QA + both normalizers) + strengthen brevity rule in `qa-assistant/CLAUDE.md` | scoped | `docs/plans/2026-06-03-qa-assistant-stream-timeout-design.md` | — |
 
 ## Persistent project rules (apply to every phase)
 - **Bilingual UI** — every trainee-facing string via `libs.i18n._t(ru, uz)`. Hardcoded Russian forbidden except for persisted enum values, log event names, exception messages, code comments. See `.claude/rules/templates.md`.

@@ -41,7 +41,7 @@ Text button (RU / UZ): `◀ Назад` / `◀ Orqaga`. The manager names (Ма�
 - Buttons: `pseudonym`, blue (`style="primary"`), 2 per row.
 - Odd count: last manager button right of `[◀ Назад]`.
 - Even count: `[◀ Назад]` alone in last row.
-- No managers available: popup `Нет доступных менеджеров` / `Menejerlar yo'q`, no screen change.
+- No managers available: popup `Нет доступных менеджеров` / `Menejerlar yo'q`, no screen change. The same popup also appears if the card session has expired or the transfer otherwise cannot be completed — reopen the candidate from the list and try again.
 
 ## 3. Transfer action
 
@@ -51,7 +51,7 @@ Pressing a manager name:
 3. Contact appears in target manager's list
 4. Screen → edit → candidate list (contact gone)
 
-No confirmation step. One tap = transfer complete.
+The hand-off is recorded, so who passed her to whom stays traceable. No confirmation step — one tap = transfer complete.
 
 **Why no confirmation step:** transferring is low-risk and fully reversible — the receiving manager can hand her back the same way, and nothing about the candidate's data or history changes. Adding a "are you sure?" would slow down a routine hand-off; the instant toast already confirms who received her.
 
@@ -60,3 +60,14 @@ No confirmation step. One tap = transfer complete.
 ## 4. Back
 
 `[◀ Назад]` / `[◀ Orqaga]` → edit → main card (all track buttons). No data changes.
+
+## Все строки (RU / UZ)
+
+| RU | UZ |
+|---|---|
+| `🔄 Передать` | `🔄 Topshirish` |
+| `◀ К списку` | `◀ Ro'yxatga qaytish` |
+| `Передать кому?` | `Kimga topshirish?` |
+| `◀ Назад` | `◀ Orqaga` |
+| `Нет доступных менеджеров` | `Menejerlar yo'q` |
+| `✅ Передана → {имя}` | `✅ Topshirildi → {имя}` |

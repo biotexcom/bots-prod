@@ -4,12 +4,24 @@
 > **The heart of the feature** — real-time intake. Depends on: **W1**.
 > Blocks: W3.
 
+> ⚠️ **SUPERSEDED (2026-06-02) — no `parked` status.** The "foreign → `parked`"
+> branch and the migration-011 `contacts_status_check += 'parked'` item below are
+> REPLACED by the project-wide `has_uz_phone` model. WhatsApp phones must be
+> written through the SAME shared `normalize_phones` / `has_uz_phone` path as
+> forms + Telegram ad intake: an Uzbek number → dialable (обзвон), a foreign
+> number → `has_uz_phone=false` → simply not in обзвон (no `parked` status, no new
+> status value). See `docs/plans/2026-06-02-trainee-fixes-design.md`. The rest of
+> W2 (webhook, idempotency, WA badge, pool columns, reconciliation seam) stands.
+> Lines marked **❌ parked** below are dead — kept only as history.
+
 ## 1. Goal
 
 A person who messages a manager's WhatsApp number (ad OR organic) lands in the
 trainee обзвон identically to Telegram ad leads — **if the number is a valid
 Uzbek mobile**; foreign numbers are saved `parked` (not called). Real-time via a
 chakrahq inbound webhook. No reply is sent to the woman.
+> ❌ parked — foreign numbers are NOT a separate status; they save normally with
+> `has_uz_phone=false` and just don't appear in обзвон. See SUPERSEDED banner.
 
 ## 2. Scope
 
@@ -19,8 +31,9 @@ chakrahq inbound webhook. No reply is sent to the woman.
   - `managers += receives_telegram_ad_leads bool NOT NULL DEFAULT false`,
     backfill from `receives_ad_leads`; **keep** old column (backward-read safe,
     `database.md` §19).
-  - extend **`contacts_status_check`** to allow `'parked'`. (E-note: `contacts_
-    trash` has NO status column/CHECK — verified — nothing to change there.)
+  - ❌ parked — ~~extend **`contacts_status_check`** to allow `'parked'`~~ DROPPED:
+    no `parked` status. Instead add `contacts.has_uz_phone bool` (see the trainee-
+    fixes design) and filter обзвон on it. The `contacts_trash` note still holds.
   - **then flip the Telegram `Channel` pool column** from `receives_ad_leads`
     (set in W1) to the new `receives_telegram_ad_leads` (E1). This is the seam: W1
     left Telegram on the old column precisely so W2's migration can introduce the
@@ -35,7 +48,9 @@ chakrahq inbound webhook. No reply is sent to the woman.
     flow umbrella §6: HMAC verify → event filter → `messageId` idempotency →
     `parse_uz_phone` routing (UZ → `IntakeService.submit(channel=WHATSAPP,
     has_ad=referral?ad, name=profile.name|None)`; foreign → dedup-by-phone then
-    create `parked` if absent) → 200/500.
+    create if absent — ❌ parked: NOT a `parked` status, just `has_uz_phone=false`
+    via the shared `normalize_phones`; the contact saves normally and is excluded
+    from обзвон by the `has_uz_phone` filter) → 200/500.
   - `models/webhook.py` — lenient Pydantic chakrahq payload (`extra="allow"`).
   - `repositories/redis_idempotency.py` — webhook `messageId` set (TTL ~48h).
   - `providers/` — own Dishka provider for `ad_whatsapp`'s OWN deps only

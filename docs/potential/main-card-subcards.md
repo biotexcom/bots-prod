@@ -80,3 +80,124 @@ The card keeps everything it had — same text, same buttons, same colours; only
 ## 8. Editing her data mid-flow (the form)
 
 `[✏️ Изменить]` opens the candidate form (the Mini App). When she fills the missing fields and saves, the card **updates by itself** — for example the BMI and blood lines appear, and the 🧪🥼🤒 button turns from red to blue once the anketa is complete. If she is not currently looking at that card, nothing flickers; the update is skipped and she sees the fresh data next time she opens the card.
+
+## 9. Все строки (RU / UZ)
+
+Every on-screen string a sub-card can show, taken verbatim from the rendering code. The body line of a dated sub-card is a status circle + an emoji + a date phrase (see the date forms at the end). Emoji-only marks and sample names/dates carry no language pair.
+
+### Track-A submenu (🌙/💊)
+
+| RU | UZ |
+|---|---|
+| `🌙 Месячные` | `🌙 Hayz` |
+| `💊 Коки` | `💊 Koklar` |
+| `◀ Назад` | `◀ Orqaga` |
+
+### Period sub-card (🌙 ждём месячные)
+
+| RU | UZ |
+|---|---|
+| `🟢 Начались` | `🟢 Boshlandi` |
+| `📅 Перенести` | `📅 Ko'chirish` |
+| `❌ Отказ` | `❌ Rad etish` |
+| `◀ Назад` | `◀ Orqaga` |
+
+### Coke sub-card (💊 пьёт коки)
+
+| RU | UZ |
+|---|---|
+| `🟢 Готово` | `🟢 Tayyor` |
+| `📅 Продлить` | `📅 Uzaytirish` |
+| `❌ Перестала` | `❌ To'xtatdi` |
+| `◀ Назад` | `◀ Orqaga` |
+| `⚠️ Продлить можно только 1 раз` (popup) | `⚠️ Faqat 1 marta uzaytirish mumkin` |
+
+### Track-B submenu (🧪/🥼/🤒/🥼🥼)
+
+| RU | UZ |
+|---|---|
+| `🧪 Анализы` | `🧪 Tahlillar` |
+| `🥼 1-й врач` | `🥼 1-shifokor` |
+| `🤒 Лечение` | `🤒 Davolash` |
+| `🥼🥼 2-й врач` | `🥼🥼 2-shifokor` |
+| `◀ Назад` | `◀ Orqaga` |
+| `⚠️ Лечение назначает только врач` (popup) | `⚠️ Davolashni faqat shifokor belgilaydi` |
+
+### Analyses-waiting sub-card (🧪 придёт на анализы)
+
+| RU | UZ |
+|---|---|
+| `🟢 Сдала` | `🟢 Topshirdi` |
+| `📅 Перенести` | `📅 Ko'chirish` |
+| `❌ Не пришла` | `❌ Kelmadi` |
+| `◀ Назад` | `◀ Orqaga` |
+
+### Doctor-1st sub-card (🥼 1-й врач)
+
+| RU | UZ |
+|---|---|
+| `🟢 Подходит` | `🟢 Mos keladi` |
+| `🤒 Лечение` | `🤒 Davolash` |
+| `🔴 Не подходит` | `🔴 Mos emas` |
+| `◀ Назад` | `◀ Orqaga` |
+
+### Donor verdict sub-card (🥼🥼 2-й врач)
+
+| RU | UZ |
+|---|---|
+| `🥼🥼 <b>2-й врач</b> {дата}` (body) | `🥼🥼 <b>2-shifokor</b> {дата}` |
+| `🟢 Подходит` | `🟢 Mos keladi` |
+| `❌ Не подходит` | `❌ Mos emas` |
+| `📅 Перенести` | `📅 Ko'chirish` |
+| `◀ Назад` | `◀ Orqaga` |
+
+### Treatment sub-card (🤒 лечится)
+
+| RU | UZ |
+|---|---|
+| `🟢 Готова` | `🟢 Tayyor` |
+| `✏️ Изменить` | `✏️ O'zgartirish` |
+| `❌ Не лечится` | `❌ Davolanmayapti` |
+| `◀ Назад` | `◀ Orqaga` |
+
+### Другое sub-card (💭)
+
+| RU | UZ |
+|---|---|
+| `🟢 Готово` | `🟢 Tayyor` |
+| `📅 Перенести` | `📅 Ko'chirish` |
+| `❌ Отменить` | `❌ Bekor qilish` |
+| `◀ Назад` | `◀ Orqaga` |
+
+### DIF sub-card (💉)
+
+| RU | UZ |
+|---|---|
+| `💉 ДИФ` (body) | `💉 DIF` |
+| `🟢 Уколола` | `🟢 Yuborildi` |
+| `❌ Отменить` | `❌ Bekor qilish` |
+| `📅 Перенести` | `📅 Ko'chirish` |
+| `◀ Назад` | `◀ Orqaga` |
+
+### Flight sub-card (✈️ вылет)
+
+| RU | UZ |
+|---|---|
+| `✈️ Вылет` (body) | `✈️ Parvoz` |
+| `🟢 Улетела` | `🟢 Uchib ketdi` |
+| `❌ Не улетела` | `❌ Uchib ketmadi` |
+| `📅 Перенести` | `📅 Ko'chirish` |
+| `◀ Назад` | `◀ Orqaga` |
+
+### Date phrases in the body line (shared)
+
+The dated body line reads `{emoji} {date} {relative}`; the date is the candidate's actual date and carries no language pair, but the relative-day phrase does:
+
+| RU | UZ |
+|---|---|
+| `{emoji} сегодня` | `{emoji} bugun` |
+| `через {N} дн.` | `{N} k. keyin` |
+| `⚠️ {N} дн. назад` | `⚠️ {N} k. oldin` |
+| `{N} дн. назад` | `{N} k. oldin` |
+
+Short month names used inside the date (RU / UZ): `янв.`/`yan.` · `фев.`/`fev.` · `мар.`/`mar.` · `апр.`/`apr.` · `мая`/`may` · `июн.`/`iyn.` · `июл.`/`iyl.` · `авг.`/`avg.` · `сен.`/`sen.` · `окт.`/`okt.` · `ноя.`/`noy.` · `дек.`/`dek.`

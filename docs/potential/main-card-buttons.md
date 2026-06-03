@@ -79,10 +79,13 @@ The colour is decided by these rules, checked top to bottom — the first that a
 
 | When | Popup (RU / UZ) |
 |---|---|
-| Tap a red button after a doctor rejection | the doctor-rejected popup for that action |
-| Tap an action while 🔖 Другое is active | `⚠️ Сначала закрой «Другое»` / `⚠️ Avval «Boshqa» ni yoping` |
-| Tap 🔖 Другое while another action is active | `⚠️ Сначала закрой активные действия` / `⚠️ Avval faol harakatlarni yoping` |
+| Tap a red button after a 1st-doctor rejection | `⚠️ Врач отказал — действия заблокированы` / `⚠️ Shifokor rad etdi — harakatlar bloklangan` |
+| Tap an action while 🔖 Другое is active | `⚠️ Сначала закрой «Другое»` / `⚠️ Avval «Boshqa»ni yop` |
+| Tap 🔖 Другое while another action is active | `⚠️ Сначала закрой активные действия` / `⚠️ Avval faol harakatlarni yop` |
+| Tap ↩️ В обзвон / 🗑 В архив while an action is active | `⚠️ Завершите активные действия` / `⚠️ Faol harakatlarni yakunlang` |
 | Tap 🧪🥼🤒 while the anketa is incomplete | `⚠️ Заполните: <список полей>` / `⚠️ To'ldiring: <ro'yxat>` |
+
+Rare technical popups also exist — if the card session expired, the card was not found, or a save failed, the bot asks the trainee to reopen the candidate from the list and try again.
 
 ## 5. The 🧪🥼🤒 submenu + anketa gate
 
@@ -113,7 +116,7 @@ Text buttons (RU / UZ): `🌙 Месячные` / `🌙 Hayz` · `💊 Коки`
 
 ## 7. BMI marks
 
-The BMI line shows a warning mark when weight is out of the healthy range:
+The BMI line shows a warning mark when weight is out of the healthy range (BMI **18–33**). Below 18 → `❗⬆️` (needs to **gain**); above 33 → `❗⬇️` (needs to **lose**); the kilograms shown are roughly what it takes to reach the nearest edge of that range. The unit follows the language — `кг` / `kg`:
 - Normal → `📏 165/58 (ИМТ 21)` (whole number).
 - Under range → `📏 165/47 (ИМТ 17.3 ❗⬆️2кг)` — needs to **gain** ~2 kg.
 - Over range → `📏 165/100 (ИМТ 36.7 ❗⬇️10кг)` — needs to **lose** ~10 kg.
@@ -125,3 +128,82 @@ The BMI line shows a warning mark when weight is out of the healthy range:
 - After archiving → toast `🗑 Перемещена в архив` / `🗑 Arxivga ko'chirildi`. After returning to calling → toast `↩️ Возвращена в обзвон` / `↩️ Qo'ng'iroqqa qaytarildi`.
 - The `[◀ Назад]` / cancel button is always the **leftmost** in its row.
 - The 🌙💊 and 🧪🥼🤒 submenus contain ONLY action buttons + `[◀ Назад]`; edit / return / archive live only on the main card.
+
+## Все строки (RU / UZ)
+
+Complete reference of every on-screen string this card and its two submenus can show, taken verbatim from the rendering code. (`🌙💊` and `🧪🥼🤒` are emoji-only and need no pair.)
+
+### Main keyboard (10 buttons)
+
+| RU | UZ |
+|---|---|
+| `🔖 Другое` | `🔖 Boshqa` |
+| `💉 ДИФ` | `💉 DIF` |
+| `✈️ Вылет` | `✈️ Parvoz` |
+| `✏️ Изменить` | `✏️ O'zgartirish` |
+| `↩️ В обзвон` | `↩️ Qo'ng'iroqlar ro'yxatiga` |
+| `🗑 В архив` | `🗑 Arxivga` |
+| `◀ К списку` | `◀ Ro'yxatga qaytish` |
+| `🔄 Передать` | `🔄 Topshirish` |
+
+### In-program keyboard (3 buttons)
+
+| RU | UZ |
+|---|---|
+| `✏️ Изменить` | `✏️ O'zgartirish` |
+| `◀ К списку` | `◀ Ro'yxatga qaytish` |
+| `🔄 Передать` | `🔄 Topshirish` |
+
+### 🌙💊 submenu
+
+| RU | UZ |
+|---|---|
+| `🌙 Месячные` | `🌙 Hayz` |
+| `💊 Коки` | `💊 Koklar` |
+| `◀ Назад` | `◀ Orqaga` |
+
+### 🧪🥼🤒 submenu
+
+| RU | UZ |
+|---|---|
+| `🧪 Анализы` | `🧪 Tahlillar` |
+| `🥼 1-й врач` | `🥼 1-shifokor` |
+| `🤒 Лечение` | `🤒 Davolash` |
+| `🥼🥼 2-й врач` | `🥼🥼 2-shifokor` |
+| `◀ Назад` | `◀ Orqaga` |
+
+### Popups
+
+| RU | UZ |
+|---|---|
+| `⚠️ Карточка не найдена — список обновлён` | `⚠️ Karta topilmadi — ro'yxat yangilangan` |
+| `⚠️ Заполни анкету полностью` | `⚠️ Anketani to'liq to'ldir` |
+| `⚠️ Заполните: <список полей>` | `⚠️ To'ldiring: <ro'yxat>` |
+| `⚠️ Сохранение не удалось, повтори` | `⚠️ Saqlash bo'lmadi, qayta urin` |
+| `⚠️ Завершите активные действия` | `⚠️ Faol harakatlarni yakunlang` |
+| `⚠️ Сначала закрой «Другое»` | `⚠️ Avval «Boshqa»ni yop` |
+| `⚠️ Сначала закрой активные действия` | `⚠️ Avval faol harakatlarni yop` |
+| `⚠️ Врач отказал — действия заблокированы` | `⚠️ Shifokor rad etdi — harakatlar bloklangan` |
+| `⚠️ Сессия истекла, начни заново` | `⚠️ Sessiya tugadi, qaytadan boshla` |
+| `⚠️ Лечение назначает только врач` | `⚠️ Davolashni faqat shifokor belgilaydi` |
+
+The field-name fillers used inside `⚠️ Заполните: …` / `⚠️ To'ldiring: …`:
+
+| RU | UZ |
+|---|---|
+| `телефон` | `telefon` |
+| `имя` | `ism` |
+| `возраст` | `yosh` |
+| `область` | `viloyat` |
+| `рост` | `bo'y` |
+| `вес` | `vazn` |
+| `кесарево` | `kesarevo` |
+| `дети` | `bolalar` |
+
+Toasts after a terminal action:
+
+| RU | UZ |
+|---|---|
+| `✈️ Улетела на программу` | `✈️ Dasturga uchib ketdi` |
+| `🗑 Перемещена в архив` | `🗑 Arxivga ko'chirildi` |
+| `↩️ Возвращена в обзвон` | `↩️ Qo'ng'iroqqa qaytarildi` |

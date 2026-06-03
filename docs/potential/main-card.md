@@ -146,3 +146,58 @@ While a 2nd-doctor (donor) verdict is open or approved for a surrogate + donor c
 ## 6. The tab bar above the card
 
 Above the card sits the pinned tab bar `[📞] [💎] [❓]` (Обзвон / Потенциальные / Помощник). While a card is open the Обзвон tab is blocked — the trainee must return to the list first (see potential-list-filters-search). Full tab behaviour is in the `call-tabs` skill.
+
+## Все строки (RU / UZ)
+
+Every on-screen string this card can show, verbatim from the rendering code. Emoji-only markers (🟡 🟠 🟢 ❌ 🔴 ⭐ 💬 📱 ⚠️ 💤 etc.), the program/track emojis, sample data (names, cities, illustrative dates), and pure-numeric tokens (the coke counter `5/21`, BMI numbers) are identical in both languages and need no pair.
+
+**Header / program labels**
+
+| RU | UZ |
+|---|---|
+| `без имени` (no name) | `ismsiz` |
+| `лет` (age suffix) | `yosh` |
+| `Сурмама` (program — surrogate) | `Surma'ma` |
+| `Сурмама + донор` (program — surrogate + donor) | `Surma'ma + donor` |
+| `📞 Телефоны:` | `📞 Telefonlar:` |
+| `Дети: {N}` | `Bolalar: {N}` |
+| ` (КС: {N})` (caesarean, appended to children) | ` (KS: {N})` |
+
+**BMI line** — `📏 {рост}/{вес} (ИМТ {NN})`. The `ИМТ` label and over/under marks `❗⬆️` / `❗⬇️` are literal (same in both languages); only the weight-unit is a pair. NOTE: a later phase (Bug 9) will reformat this line — strings below are the CURRENT verbatim ones.
+
+| RU | UZ |
+|---|---|
+| `кг` (weight unit in the over/under-weight delta) | `kg` |
+
+**Track-line date forms** (built by the shared date renderer; the same forms appear on every track line)
+
+| RU | UZ |
+|---|---|
+| `через {N} дн.` (future relative suffix) | `{N} k. keyin` |
+| `⚠️ {N} дн. назад` (overdue suffix, with warn) | `⚠️ {N} k. oldin` |
+| `{N} дн. назад` (overdue suffix, no warn — waiting doctor) | `{N} k. oldin` |
+| `{emoji} сегодня` (deadline is today) | `{emoji} bugun` |
+
+**Short month names** (used on the card lines, e.g. `12 апр.`)
+
+| RU | UZ |
+|---|---|
+| `янв.` | `yan.` |
+| `фев.` | `fev.` |
+| `мар.` | `mar.` |
+| `апр.` | `apr.` |
+| `мая` | `may` |
+| `июн.` | `iyn.` |
+| `июл.` | `iyl.` |
+| `авг.` | `avg.` |
+| `сен.` | `sen.` |
+| `окт.` | `okt.` |
+| `ноя.` | `noy.` |
+| `дек.` | `dek.` |
+
+**Empty-state track labels** (shown when a track has nothing assigned yet)
+
+| RU | UZ |
+|---|---|
+| `⏳ Цикл/Коки — не назначено` | `⏳ Sikl/Koki — tayinlanmagan` |
+| `🧪 Анализы — не назначено` | `🧪 Tahlillar — tayinlanmagan` |
