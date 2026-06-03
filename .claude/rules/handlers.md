@@ -62,6 +62,7 @@ A new top-level feature package (`<project>/features/<name>/`) is complete ONLY 
 - `content_mw.register(state, ContentRule(...))` for every `waiting_*` state (drift-locked).
 - DI provider in its OWN file under `<project>/providers/` — zero edits elsewhere.
 - Structured logging per `.claude/rules/logging.md` (`module` tag, `flow_run_id`, `*_started`/`*_completed`, behavioural capture at INFO).
+- Behavioural capture is inherited from `BehaviourLogMiddleware` (no manual raw logging in handlers); the feature emits only business events carrying `manager_id` + `contact_id` + `flow_run_id`. Drift-locked.
 - Tests mirroring source under `tests/<project>/features/<name>/`: unit + handler-integration via `MockTelegramBot` + one E2E happy-path & one failure-path.
 - Business spec `docs/<project>/<name>.md` (phase's final task).
 - No cross-project imports — shared code in `libs/`.
