@@ -1,6 +1,6 @@
 ---
 name: call-add-contact
-description: Use when the manager asks about adding a new woman by hand from the call list — the plus button, typing a phone number, the format checks, the three ownership results (already yours, taken by another, free), and creating her card.
+description: Use when the manager asks about adding a new woman by hand from the call list — the plus button, typing a phone number (with or without +), the supported-country check, the two reject messages, the three ownership results (already yours, taken by another, free), and creating her card.
 ---
 
 # Add a contact by hand — ➕ Добавить анкету
@@ -36,18 +36,16 @@ At the same moment the 💎 and ❓ tabs on the anchor turn **red** — while sh
 
 ## 2. Typing the number
 
-The trainee types a phone number straight into the chat. The bot checks the **format first**. If the format is wrong, the bot answers with the matching ⚠️ message; then BOTH her message and the error reply disappear after a few seconds, while the prompt stays in place, so she retries on a clean screen.
+The trainee types a phone number straight into the chat. She may type it **with or without a leading `+`**, and spaces or dashes are fine — `+998901234567`, `998901234567`, `998 90-123-45-67` and even a bare local `901234567` all work (a bare local number is read as Uzbek). The bot recognises the country itself from the number.
+
+Only **seven countries** are supported: 🇺🇿 🇰🇿 🇺🇦 🇲🇩 🇷🇺 🇹🇷 🇰🇬. If the number cannot be used, the bot answers with the matching ⚠️ message; then BOTH her message and the error reply disappear after a few seconds, while the prompt stays in place, so she retries on a clean screen.
 
 | What is wrong | RU | UZ |
 |---|---|---|
-| No `+` at the start | `⚠️ Номер должен начинаться с +` | `⚠️ Raqam + bilan boshlanishi kerak` |
-| Something other than digits after the `+` | `⚠️ После + только цифры` | `⚠️ + dan keyin faqat raqamlar` |
-| Not 10 to 15 digits | `⚠️ Номер от 10 до 15 цифр` | `⚠️ Raqam 10 dan 15 gacha raqam` |
-| The number is not real for that country | `⚠️ Номер не существует для этой страны` | `⚠️ Bu mamlakat uchun raqam mavjud emas` |
+| The number is not a real number | `⚠️ Неверный номер` | `⚠️ Noto'g'ri raqam` |
+| A real number, but its country is not supported | `⚠️ Этот код страны не поддерживается. Доступны: 🇺🇿 🇰🇿 🇺🇦 🇲🇩 🇷🇺 🇹🇷 🇰🇬` | `⚠️ Bu davlat kodi qo'llab-quvvatlanmaydi. Mavjud: 🇺🇿 🇰🇿 🇺🇦 🇲🇩 🇷🇺 🇹🇷 🇰🇬` |
 
-Valid example: `+998901234567`. Wrong: `998901234567` (no `+`), `+998 90 123` (spaces), `+998` (too short).
-
-When the format is good, her typed message is removed and the bot moves on to the ownership check.
+When the number is good, her typed message is removed and the bot moves on to the ownership check. The bot also splits the number into its **country** and its **local part**, so the creation form later opens with the country already chosen and the local digits already filled in.
 
 ---
 
@@ -80,9 +78,8 @@ Both blue, in one row. `[➕ Создать анкету]` opens the Mini App wi
 
 The form needs at least a **name** and **one phone**:
 - **Name** — 3 to 100 letters, Cyrillic OR Latin (not mixed), at most 3 words; it is saved with each word capitalised.
-- **Phones** — 1 to 5 numbers, exactly one marked as the **main** one, and the main number must be Uzbek (starts with `+998`) or saving is refused.
-
-Note: the "free number" screen in step 3 only checks the *format*, so a non-Uzbek number passes that screen — but if it is set as the main number on the form, saving is refused.
+- **Phones** — 1 to 5 numbers, exactly one marked as the **main** one. The manager may mark **any** number main (the form no longer blocks a foreign one). On save the bot guarantees the ⭐ ends up on an Uzbek number whenever the woman has one — calls only ever go to an Uzbek number, so the ⭐ is moved there for her (her own Uzbek choice is respected if she already marked one).
+- A number from one of the seven countries that is not Uzbek can still be added as an extra contact number, and a woman whose numbers are **all** foreign is still saved into Потенциальные — she simply cannot be called and never appears in the call list.
 
 **Why the name has these rules.** They keep names clean and uniform so cards stay readable and searchable. The 3-to-100 range blocks empty or absurdly long entries; one alphabet at a time (Cyrillic OR Latin, not mixed) blocks names accidentally typed in two keyboard layouts; at most 3 words keeps it to a name / surname / patronymic rather than a sentence; and auto-capitalising each word gives every card the same tidy look.
 

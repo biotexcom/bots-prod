@@ -175,7 +175,7 @@ Contact can have multiple phone numbers. Displayed below the main fields.
 - **Telegram** (toggle): optional, default off
 - **Telegram username** (text input): hidden by default, appears when Telegram toggle ON. Fixed `@` prefix (non-editable), user types only the username. 5–32 chars, Latin + digits + underscore only
 - **WhatsApp** (toggle): optional, default off
-- **Primary** (toggle): one phone must be primary — used for Unitalk directCall. The primary number may ONLY be Uzbek (+998), because the call bot dials the primary number and only Uzbek mobiles are dialable.
+- **Primary** (toggle): one phone must be primary — used for Unitalk directCall. The primary may be tapped on a phone of **any** country; the form no longer blocks a foreign primary (Phase B). The server then guarantees the star ends up on an Uzbek number whenever one exists (only Uzbek mobiles are dialable).
 
 ### Phone rules
 - Max 5 phones per contact
@@ -183,13 +183,9 @@ Contact can have multiple phone numbers. Displayed below the main fields.
 - Cannot delete primary phone (must assign another as primary first)
 - Cannot delete the only phone
 - Primary phone = the number Unitalk calls via directCall
-- **Primary must be Uzbek (+998)** — only the primary number is dialed, and only Uzbek mobiles are dialable. Additional (non-primary) numbers may be of any country.
-- If a foreign-country number is made primary (tap «Сделать основным», or tap «Готово» while editing an already-primary number switched to a foreign country) the form shows an inline error and does NOT save:
-  - RU: «Основной номер — только узбекский (+998)»
-  - UZ: «Asosiy raqam faqat o'zbek (+998)»
-  - The error text follows the user's Telegram language. The same rule is enforced again on the server, so an out-of-language client cannot bypass it.
-- Frontend validation: digits only, length check per country code
-- Backend validation: `phonenumbers.parse()` + `is_valid_number()`
+- **Primary may be any country on the client; the server fixes the star on save** (Phase B). The two old client-side blocks (in «Сделать основным» and «Готово») are removed — `phone-edit.js` no longer rejects a foreign primary, and the `primary_must_be_uz` error string is deleted. On save, `normalize_phones` moves the star onto an Uzbek number if the contact has one (respecting a star already on an Uzbek number), and computes `has_uz_phone`. A contact with no Uzbek number keeps its star where it is but is not dialable.
+- Frontend validation: digits only, length check per country code (the only client-side gate that remains)
+- Backend validation: `parse_phone_for_form()` (Variant-A 7-country whitelist) per phone → `unsupported_country` (valid number outside the 7) / `invalid_phone` (unparseable)
 - DB stores full international format: `+998901234567`
 
 ### Phone UX in Mini App
@@ -229,6 +225,11 @@ Contact can have multiple phone numbers. Displayed below the main fields.
 **height:** "От 0 до 250" / "0 dan 250 gacha"
 **weight:** "От 0 до 200" / "0 dan 200 gacha"
 **Non-integer input (age/height/weight):** "Введите число" / "Raqam kiriting"
+**phone (server 422 codes → bilingual text):**
+- `too_many_phones`: "Не более 5 номеров" / "5 tadan ko'p bo'lmasin"
+- `exactly_one_primary`: "Нужен ровно один основной номер" / "Aniq bitta asosiy raqam kerak"
+- `invalid_phone`: "Неверный номер" / "Raqam noto'g'ri"
+- `unsupported_country` (Phase B — valid number outside the 7): "Этот код страны не поддерживается" / "Bu davlat kodi qo'llab-quvvatlanmaydi"
 **Pickers:** no validation errors possible — select from list only
 
 ## Form states

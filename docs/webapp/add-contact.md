@@ -3,18 +3,20 @@
 Mini App form for creating new contacts from the batch list.
 
 ## Entry point
-- Trainee taps "+" button in batch list
-- Button opens Mini App via `WebAppInfo(url="{webapp_url}?mode=create")`
-- No `contact_id` in URL — form opens empty
+- Trainee taps "+" button in batch list → types a phone → the bot validates and splits it
+- Button (on the "free number" screen) opens the Mini App via `WebAppInfo(url="{webapp_url}/?phone={national}&country={iso}")` (Phase B — the bot auto-detects the country and passes the split parts)
+- No `contact_id` in URL — the contact doesn't exist yet; create mode is entered via the `mode=create` flag OR simply the absence of `contact_id`
 
 ## URL params
-- `mode=create` — triggers create mode (no API fetch, empty form)
+- `phone={national}` — the local digits, WITHOUT the country code (Phase B)
+- `country={iso}` — the ISO country detected by the bot (one of UZ/KZ/UA/MD/RU/TR/KG); defaults to UZ if absent
+- `mode=create` — also forces create mode (no API fetch, empty form)
 - No `contact_id` — not needed, contact doesn't exist yet
 
 ## Form behavior
 - Same form layout as edit mode: 3 sections (Personal Info, Details, Phones)
-- All fields start empty (null/no selection)
-- Phone list starts empty — "Добавить телефон" button visible
+- When opened with a `phone`+`country` prefill, the Phones section starts with ONE phone pre-filled: country pre-selected, local digits in the number field, marked primary. `assemblePhone(country, phone)` builds the full international number for that row.
+- All other fields start empty (null/no selection)
 
 ## Titles and buttons
 - Navbar title: "Добавить анкету" / "Anketa qo'shish"

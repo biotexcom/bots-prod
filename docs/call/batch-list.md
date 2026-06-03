@@ -24,6 +24,8 @@ A header line plus up to 10 numbered buttons, 5 per row:
 
 `➕ Добавить анкету` always sits at the **top** of the buttons (see `call-add-contact`). In Uzbek the header reads `📋 Qo'ng'iroq uchun kontaktlar (3/10 qayta ishlangan):`.
 
+Only women the bot can actually call appear here: a woman must have at least one Uzbek number to enter the list. A woman whose numbers are all foreign is never handed out for calling (the bot cannot dial a foreign number) — she stays in Потенциальные instead (see `call-phones`).
+
 ### Fresh advertising leads (Telegram ads) come first
 
 A woman who just left a request through a Telegram advert is a **fresh ad lead**. She is shown with a small custom badge instead of a number, and she is placed at the **top** of the list — ahead of the ordinary numbered contacts — so the trainee calls her while the interest is hot:

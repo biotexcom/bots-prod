@@ -30,7 +30,9 @@ Checked in this order (first match wins):
 
 ## Call flow
 
-- `on_call` sets `callback_answer.text = call_initiated()` (`📞 Звонок начат...` / `📞 Qo'ng'iroq boshlandi...`) — the instant toast (`card.py:120`) before the CALLING render.
+- `on_call` delegates to module-level `handle_on_call` (extracted for direct test invocation, mirrors `handle_on_contact`).
+- **Dial guard (Phase B)** — FIRST, after `card_fetcher.get_card_data`: `primary = primary_phone(data.phones)`; if `parse_uz_phone(primary) is None` → `callback_answer.text = dial_not_uz()` (`⚠️ Звонить можно только на узбекский номер` / `⚠️ Faqat o'zbek raqamiga qo'ng'iroq qilish mumkin`), `show_alert = True`, `logger.info("dial_blocked_no_uz_phone", telegram_id, contact_id)`, and **return without dialing**. Belt-and-braces on top of the `assign_batch`/`assign_priority_batch` `has_uz_phone = true` filter (a stale open card could still show 📞 for a now-foreign-only contact). See `system/contact-phones.md`.
+- On a dialable primary, `handle_on_call` sets `callback_answer.text = call_initiated()` (`📞 Звонок начат...` / `📞 Qo'ng'iroq boshlandi...`) only after `contact_caller.call` returns a started state.
 - `on_call` → `manager_reader.get_by_telegram_id` (SIP line) → `card_fetcher.get_card_data` → `on_call_impl` → Unitalk:
   - OK → `call_state.set_calling` → render CALLING.
   - `WRONG_PHONE` → `set_error` + `mark_called("WRONG_PHONE")` + `logger.error("call_error_wrong_phone")` → `move_to_trash` (`dead_number`, `trashed_by=0`) → render ERROR.

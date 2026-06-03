@@ -27,3 +27,14 @@ surface (обзвон / потенциальные / помощник), never by
 `BehaviourLogMiddleware` reads the trainee's `active_tab` (single source of
 truth): `obzvon` → `current_contact_id`, `potential` → `opened_contact_id`,
 otherwise none. The Unitalk webhook handlers bind `contact_id` from the call meta.
+
+## Phones & dialability (Phase B)
+Business events emitted by handlers/services (behavioural button/message capture
+is inherited from `BehaviourLogMiddleware`, never re-logged here). `entered`
+carries the full typed phone — PII is allowed in log FIELDS per `logging.md` §2.
+| Event | When | Key fields |
+|---|---|---|
+| `phone_rejected_invalid` | add-contact: typed number is unparseable | `telegram_id`, `entered` |
+| `phone_rejected_unsupported_country` | add-contact: valid number outside the 7 supported countries | `telegram_id`, `entered` |
+| `phones_normalized` | form create/update: `normalize_phones` ran | `count`, `has_uz_phone`, `star_moved_to_uz` |
+| `dial_blocked_no_uz_phone` | обзвон card: 📞 pressed on a contact whose primary is not Uzbek | `telegram_id`, `contact_id` |

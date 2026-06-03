@@ -24,12 +24,12 @@ Transitions: `new → assigned` (`assign_batch`); `assigned → called` (webhook
 ## assign_batch RPC (`db/migrations/call_bot`)
 
 `assign_batch(p_telegram_id, count, after_id)`:
-1. Selects free contacts: `status='new'` OR matured-by-timer (lazy return): `no_answer/busy/phone_off/unavailable` + 3 days; `not_talked/no_audio` + 1 day; `blocked` + 30 days; OR `status IN ('hot','warm') AND assigned_to IS NULL AND available_from` matured. There is NO `archived`+60-day branch (removed in migration 005); a streak-archived contact returns through its `no_answer/busy/...`+3-day `disposition`, since the predicate has no status check.
+1. Selects free contacts: `has_uz_phone = true` (Phase B dialability gate, migration 013 — a foreign-only contact is never handed out) AND (`status='new'` OR matured-by-timer (lazy return): `no_answer/busy/phone_off/unavailable` + 3 days; `not_talked/no_audio` + 1 day; `blocked` + 30 days; OR `status IN ('hot','warm') AND assigned_to IS NULL AND available_from` matured). There is NO `archived`+60-day branch (removed in migration 005); a streak-archived contact returns through its `no_answer/busy/...`+3-day `disposition`, since the predicate has no status check.
 2. Atomically sets `status='assigned'`, `assigned_to=p_telegram_id`, and (Phase 77a) resets `disposition=NULL`, `disposition_at=NULL`, `disposition_by=NULL`, `noanswer_streak=0`, `last_call_status=NULL`.
 3. Wraps around with `after_id=0` if nothing follows the cursor.
 4. `last_contact_id` saved in Redis as the next-batch cursor.
 
-A brand-new trainee: `calc_start_position()` splits the base by the number of active trainees to pick a start id. (`assign_priority_batch` is the ad-priority variant.)
+A brand-new trainee: `calc_start_position()` splits the base by the number of active trainees to pick a start id. (`assign_priority_batch` is the ad-priority variant — migration 013 adds the SAME `has_uz_phone = true` gate there, so a foreign ad/WhatsApp lead never surfaces either. See `system/contact-phones.md` for the dialability model.)
 
 ## /start orchestration
 

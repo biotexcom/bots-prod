@@ -1,6 +1,6 @@
 ---
 name: call-phones
-description: Use when the manager asks about the phone block on a card — the order of numbers, the star, the WhatsApp and Telegram icons, the @username line, why the number is plain copyable text, and why only an Uzbek number can be the main one (the bot calls through Uzbek lines and cannot dial a foreign number).
+description: Use when the manager asks about the phone block on a card — the order of numbers, the star, the WhatsApp and Telegram icons, the @username line, why the number is plain copyable text, and why the star always ends up on an Uzbek number (the bot calls through Uzbek lines and cannot dial a foreign number; a woman with no Uzbek number cannot be called).
 ---
 
 # The phone block on a card — phones
@@ -33,7 +33,7 @@ Right after each number come its icons, with no spaces between them, always in t
 | 💬 | открыть чат WhatsApp | WhatsApp chatini ochish |
 | 📱 / @имя | открыть чат Telegram | Telegram chatini ochish |
 
-- `⭐` marks the main number — the one the bot calls. Only an Uzbek number (starts with `+998`) can be the main one.
+- `⭐` marks the main number — the one the bot calls. Whenever the woman has an Uzbek number, the ⭐ always sits on an Uzbek one (the bot moves it there on save). If she has no Uzbek number at all, no ⭐ is shown.
 - `💬` opens the WhatsApp chat with that number (clickable, via wa.me).
 - `📱` opens the Telegram chat with that number (clickable, via t.me).
 
@@ -41,8 +41,12 @@ If a number has a Telegram username, a clickable `@username` is shown on its own
 
 ## The number itself
 
-The number is plain text shown with a leading `+`, so the manager can select and copy it, and Telegram automatically offers "Copy / Add". Only an Uzbek number can be the main one and only the main number is what the bot dials.
+The number is plain text shown with a leading `+`, so the manager can select and copy it, and Telegram automatically offers "Copy / Add". Only the main number is what the bot dials, and the bot only ever dials an Uzbek number.
 
-## Why only an Uzbek number can be the main one
+## Why the star always ends up on an Uzbek number
 
-The bot calls through Uzbek phone lines, and those lines can only ring Uzbek mobile numbers — the bot physically cannot dial a foreign number. Since the bot only ever dials the **main** number (the one marked with ⭐), the main one has to be an Uzbek `+998` number. A foreign number can still live on the card as a contact for WhatsApp or Telegram (💬 / 📱) — it just cannot be the one the bot calls.
+The bot calls through Uzbek phone lines, and those lines can only ring Uzbek mobile numbers — the bot physically cannot dial a foreign number. Since the bot only ever dials the **main** number (the one marked with ⭐), the ⭐ must sit on an Uzbek `+998` number.
+
+On the editing form the manager may mark **any** number as the main one — the form no longer blocks a foreign choice. On save the bot then fixes it for her: if the woman has any Uzbek number, the ⭐ ends up on an Uzbek one (her own Uzbek choice is kept if she marked one). A foreign number can still live on the card as a contact for WhatsApp or Telegram (💬 / 📱) — it just cannot be the one the bot calls.
+
+If **all** her numbers are foreign, the woman is still kept (in Потенциальные), but she cannot be called: no ⭐ is shown, she never appears in the call list, and pressing 📞 on her card answers with a popup (see `call-calling`).

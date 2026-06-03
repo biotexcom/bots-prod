@@ -14,6 +14,8 @@ description: Use for the big picture of обзвон — what it is, the daily c
 
 Обзвон ("the calling") is the trainee's daily job of phoning women who are assigned to her. The bot hands her a batch of up to 10 women. For each one she opens the card, presses the call button, listens to what happens, and picks a result. Depending on the result the woman moves on — into Потенциальные, back into the calling queue on a timer, or into the trash.
 
+Only women who can actually be called are handed out: a woman must have at least one Uzbek number. The bot calls through Uzbek lines and cannot dial a foreign number, so a woman with only foreign numbers never appears in a batch — she lives in Потенциальные instead (see `call-phones`).
+
 ## Two messages on screen
 
 The обзвон surface is always **two separate messages**:

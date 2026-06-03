@@ -141,3 +141,15 @@ It expands to show the date and reason of the earlier archiving.
 ## 7. Popups
 
 Every popup on the card is a small strip across the top of the screen that fades on its own after a few seconds — there is no OK button to press.
+
+## 8. Pressing 📞 on a woman with no Uzbek number
+
+The bot can only ring Uzbek numbers (see `call-phones`). A woman whose numbers are all foreign normally never reaches the call list, but an old card left open on screen can still show the `[📞 Позвонить]` button. If the trainee presses it for such a woman, the bot does **not** dial — it answers with a popup and the card stays as it is:
+
+```
+⚠️ Звонить можно только на узбекский номер
+```
+
+| Popup RU | UZ |
+|---|---|
+| `⚠️ Звонить можно только на узбекский номер` | `⚠️ Faqat o'zbek raqamiga qo'ng'iroq qilish mumkin` |

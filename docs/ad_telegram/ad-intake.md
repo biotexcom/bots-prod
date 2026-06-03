@@ -151,7 +151,8 @@ politely declines and the form ends here (nothing is saved as a lead):
 Only the first line («📞 Ваш номер телефона» / «📞 Telefon raqamingiz») is bold.
 She types the number herself (there is no "share my contact" button). It must be
 a valid Uzbek mobile number — landlines, foreign numbers and junk are rejected.
-If it is not valid:
+Because only an Uzbek number is accepted, every ad lead can be called and lands
+straight in a trainee's call list. If it is not valid:
 
 | RU | UZ |
 |---|---|

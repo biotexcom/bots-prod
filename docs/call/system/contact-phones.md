@@ -33,6 +33,20 @@ The phone block is rendered identically on the обзвон card and the Пот�
 - `telegram_href` = `https://t.me/{username}` when a username is set, else `https://t.me/+{digits}`.
 - When the phone has a Telegram username, the `@username` is rendered on its own indented line below the number (both 📱 and `@username` link to the same target). Leading `@` is stripped before building the link; values are HTML-escaped.
 - The number itself is plain text shown with a leading `+` (full international format) so Telegram auto-links "Copy / Add"; the primary is always the first line and prefixed with 📞.
-- Only an Uzbek number (`+998`) may be primary: enforced at save by `primary_must_be_uz` in `contact_form_service._validate_phones`; обзвон dials the primary (`primary_phone()` helper).
+- ⭐ display on the **Потенциальные** card is gated on dialability: `_format_phone_row(p, i, show_star=contact.has_uz_phone)` in `potential/.../render/formatting.py` — a foreign-only contact (`has_uz_phone=false`) shows no ⭐ (the обзвон card block is unchanged; a non-dialable contact never reaches the обзвон list anyway).
 
-Cross-link: `docs/call/phones.md` (manager view), `docs/potential` card (same block).
+## Dialability — `has_uz_phone` (Phase B)
+`contacts.has_uz_phone boolean NOT NULL DEFAULT false` — a DERIVED flag (migration `013_has_uz_phone.sql`), never a status. A contact is dialable ONLY if it has ≥1 Uzbek mobile.
+
+- **Recomputed on every phone write**, three entry points, all routed through one helper:
+  - form create + update → `contact_form_service.normalize_phones(phones) -> (corrected_phones, has_uz_phone)` (replaced `_validate_phones`); `has_uz_phone` persisted by `create_contact_on_conn(..., has_uz_phone=...)` / the field updater.
+  - ad intake → `intake_service` computes `has_uz_number([phone])` (`libs/common/phone.py`) and passes it to `create_ad_contact_on_conn(..., has_uz_phone=...)`.
+- **Per-number parsing** lives in `libs/common/phone.py::parse_phone_for_form` (single source; `SUPPORTED_COUNTRIES` = the 7); business rules (whitelist, ⭐ placement, dialability) live in the service.
+- **⭐-on-Uzbek invariant** (enforced in `normalize_phones`, replaces the rejected `primary_must_be_uz`): if any phone is Uzbek and the ⭐ is missing or on a foreign number → move ⭐ to the first Uzbek; a ⭐ already on an Uzbek number is respected (manager's choice among several UZ); a foreign-only list keeps its ⭐ untouched (never dialed). The form (`phone-edit.js`) no longer blocks a foreign primary client-side — the server fixes it.
+- **Backfill** (in migration 013): `has_uz_phone = EXISTS (… cp.phone ~ '^\+?998[0-9]{9}$')`. The regex tolerates BOTH storage formats — the form keeps the `+` (`assemblePhone` → `+998…`), ad-intake strips it (`normalize_phone` → `998…`). Existing data all had a UZ primary → all backfill to true → none drop out of обзвон.
+- **Queue filter**: `has_uz_phone = true` is ANDed into BOTH `assign_batch` (recycle path, migration 006) AND `assign_priority_batch` (fresh ad-lead path, migration 010) by migration 013 — a foreign-only contact never enters a обзвон batch.
+- **Dial guard**: `card.handle_on_call` refuses to dial when `parse_uz_phone(primary) is None` → `dial_not_uz()` popup + `logger.info("dial_blocked_no_uz_phone", …)`. Belt-and-braces on top of the assign filter (a stale open card could still show 📞).
+- **No index** on `has_uz_phone`: low-selectivity boolean on a ~1.4k-row table; Postgres would not use a standalone boolean index, and the `assign_*` predicate is already complex. Deliberate skip.
+- **`+7` is RU or KZ** (range-picked by `region_code_for_number`); both are supported, the manager can switch the country on the form.
+
+Cross-link: `docs/call/phones.md` (manager view), `system/calling.md` (dial guard), `system/batch-list.md` / `system/batch-distribution.md` (queue filter), `docs/potential` card (same block).
