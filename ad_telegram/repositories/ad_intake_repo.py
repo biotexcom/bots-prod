@@ -97,17 +97,20 @@ class AdIntakeRepository:
         age: int,
         source: str,
         assigned_to: int | None,
+        has_uz_phone: bool,
     ) -> int:
         contact_id: int = await conn.fetchval(
             """INSERT INTO call_bot.contacts
-                   (name, age, status, assigned_to, assigned_at, source)
+                   (name, age, status, assigned_to, assigned_at, source,
+                    has_uz_phone)
                VALUES ($1, $2, 'assigned', $3::bigint,
-                       CASE WHEN $3::bigint IS NULL THEN NULL ELSE now() END, $4)
+                       CASE WHEN $3::bigint IS NULL THEN NULL ELSE now() END, $4, $5)
                RETURNING id""",
             name,
             age,
             assigned_to,
             source,
+            has_uz_phone,
         )
         logger.info(
             "ad_lead_created",

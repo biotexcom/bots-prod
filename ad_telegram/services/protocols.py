@@ -31,6 +31,7 @@ class AdIntakeRepo(Protocol):
         age: int,
         source: str,
         assigned_to: int | None,
+        has_uz_phone: bool,
     ) -> int: ...
 
     async def replace_primary_phone_on_conn(

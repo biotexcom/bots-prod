@@ -8,7 +8,7 @@ from ad_telegram.models.intake import IntakeOutcome, ManagerSeat
 from ad_telegram.services.protocols import AdIntakeRepo
 from ad_telegram.services.round_robin import pick_least_recently_assigned
 from libs.common.ad_sources import TELEGRAM_AD
-from libs.common.phone import normalize_phone
+from libs.common.phone import has_uz_number, normalize_phone
 
 logger = structlog.get_logger(__name__)
 
@@ -35,6 +35,7 @@ class IntakeService:
     ) -> IntakeOutcome:
         """Create/refresh/keep a contact for this phone in ONE transaction."""
         phone = normalize_phone(phone_e164)  # digits, no '+'
+        dialable = has_uz_number([phone])  # Phase B: only UZ numbers are dialable
         async with self._repo.acquire() as conn, conn.transaction():
             match = await self._repo.find_live_contact_by_phone_on_conn(conn, phone)
 
@@ -74,7 +75,12 @@ class IntakeService:
                 )
 
             contact_id = await self._repo.create_ad_contact_on_conn(
-                conn, name=name, age=age, source=TELEGRAM_AD, assigned_to=assigned_to
+                conn,
+                name=name,
+                age=age,
+                source=TELEGRAM_AD,
+                assigned_to=assigned_to,
+                has_uz_phone=dialable,
             )
             await self._repo.replace_primary_phone_on_conn(
                 conn, contact_id, phone=phone

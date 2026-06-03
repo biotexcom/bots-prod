@@ -40,13 +40,18 @@ async def test_create_assigns_source_status_and_phone(
     phone = normalize_phone(raw)
     async with test_pool.acquire() as conn, conn.transaction():
         cid = await repo.create_ad_contact_on_conn(
-            conn, name="Гулнора", age=27, source="telegram_ad", assigned_to=8001
+            conn,
+            name="Гулнора",
+            age=27,
+            source="telegram_ad",
+            assigned_to=8001,
+            has_uz_phone=True,
         )
         await repo.replace_primary_phone_on_conn(conn, cid, phone=phone)
 
     row = await test_pool.fetchrow(
-        "SELECT status, source, assigned_to, disposition, ad_first_called_at"
-        " FROM call_bot.contacts WHERE id = $1",
+        "SELECT status, source, assigned_to, disposition, ad_first_called_at,"
+        " has_uz_phone FROM call_bot.contacts WHERE id = $1",
         cid,
     )
     assert row is not None
@@ -55,6 +60,7 @@ async def test_create_assigns_source_status_and_phone(
     assert row["assigned_to"] == 8001
     assert row["disposition"] is None
     assert row["ad_first_called_at"] is None
+    assert row["has_uz_phone"] is True
     phones = await test_pool.fetch(
         "SELECT phone, is_primary, has_telegram FROM call_bot.contact_phones"
         " WHERE contact_id=$1",

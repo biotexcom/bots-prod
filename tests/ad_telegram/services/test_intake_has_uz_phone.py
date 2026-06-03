@@ -1,0 +1,49 @@
+"""Phase B: ad intake computes + persists has_uz_phone via the shared helper."""
+
+from __future__ import annotations
+
+from contextlib import asynccontextmanager
+from unittest.mock import AsyncMock, MagicMock
+
+from ad_telegram.models.intake import ManagerSeat
+from ad_telegram.services.intake_service import IntakeService
+
+
+def _make_repo() -> AsyncMock:
+    repo = AsyncMock()
+    conn = AsyncMock()
+
+    @asynccontextmanager
+    async def _acquire():
+        yield conn
+
+    tx = MagicMock()
+    tx.__aenter__ = AsyncMock(return_value=None)
+    tx.__aexit__ = AsyncMock(return_value=False)
+    conn.transaction = MagicMock(return_value=tx)
+    repo.acquire = MagicMock(side_effect=_acquire)
+    repo.find_live_contact_by_phone_on_conn.return_value = None
+    repo.get_ad_receiver_seats_on_conn.return_value = [
+        ManagerSeat(telegram_id=7, pseudonym="A", last_assigned_at=None)
+    ]
+    repo.get_active_seats_on_conn.return_value = []
+    repo.create_ad_contact_on_conn.return_value = 99
+    return repo
+
+
+async def test_create_passes_has_uz_phone_true() -> None:
+    repo = _make_repo()
+    svc = IntakeService(repo)
+    await svc.submit(telegram_id=1, name="T", age=30, phone_e164="+998901234567")
+
+    _, kwargs = repo.create_ad_contact_on_conn.await_args
+    assert kwargs["has_uz_phone"] is True
+
+
+async def test_create_passes_has_uz_phone_false_for_foreign() -> None:
+    repo = _make_repo()
+    svc = IntakeService(repo)
+    await svc.submit(telegram_id=1, name="T", age=30, phone_e164="+79161234567")
+
+    _, kwargs = repo.create_ad_contact_on_conn.await_args
+    assert kwargs["has_uz_phone"] is False
