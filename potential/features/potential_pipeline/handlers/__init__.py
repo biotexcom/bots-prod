@@ -228,31 +228,40 @@ def _state_key(state_obj: object) -> str:
 
 
 def _register_text_states(content_mw: ContentFilterMiddleware) -> None:
-    """Register ContentRules for waiting_input + waiting_llm_review."""
+    """Register ContentRules for waiting_input + waiting_normalizing + waiting_llm_review.
+
+    Bug 8: the busy window (waiting_normalizing, model streaming) blocks all
+    content with «дождитесь ответа модели»; the confirm card (waiting_llm_review,
+    ✅/✏️/◀ buttons) blocks typed text with «используйте кнопки меню».
+    """
     text_rule = ContentRule(
         allowed=frozenset({"text"}),
         error_msg=ContentFilterTemplates.send_text,
     )
-    block_rule = ContentRule(
+    busy_rule = ContentRule(
         allowed=frozenset(),
         error_msg=ContentFilterTemplates.translation_in_progress,
     )
+    review_rule = ContentRule(
+        allowed=frozenset(),
+        error_msg=ContentFilterTemplates.use_menu_buttons,
+    )
     for sg in _TEXT_INPUT_GROUPS:
         content_mw.register(_state_key(sg.waiting_input), text_rule)  # type: ignore[attr-defined]
+        norm_state = getattr(sg, "waiting_normalizing", None)
+        if norm_state is not None:
+            content_mw.register(_state_key(norm_state), busy_rule)
         review_state = getattr(sg, "waiting_llm_review", None)
         if review_state is not None:
-            content_mw.register(_state_key(review_state), block_rule)
+            content_mw.register(_state_key(review_state), review_rule)
     content_mw.register(_state_key(SearchSG.waiting_query), text_rule)
 
     from libs.flows.text_input_cli import NormalizerLockSG
 
-    translation_rule = ContentRule(
-        allowed=frozenset(),
-        error_msg=ContentFilterTemplates.translation_in_progress,
-    )
+    # Post-confirm Uzbek-translation busy window — keeps «дождитесь ответа».
     content_mw.register(
         _state_key(NormalizerLockSG.waiting_translation),
-        translation_rule,
+        busy_rule,
     )
 
 

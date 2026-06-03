@@ -59,6 +59,7 @@ _TG_ERRORS = (TelegramBadRequest, TelegramNotFound)
 
 class PeriodCancelSG(StatesGroup):
     waiting_input = State()
+    waiting_normalizing = State()
     waiting_llm_review = State()
     waiting_cancel_date = State()
 

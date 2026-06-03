@@ -62,6 +62,7 @@ async def _prolong_prompt(_tid: int, _eid: int, _lang: str) -> str:
 
 class TreatmentProlongSG(StatesGroup):
     waiting_input = State()
+    waiting_normalizing = State()
     waiting_llm_review = State()
     waiting_end_date = State()
 

@@ -37,9 +37,10 @@ from potential.features import auto_discover as discover_potential_features
 pytestmark = [pytest.mark.timeout(30)]
 
 
-# Phase A Bug 4: AnalysesResultRescheduleSG deleted (dead screen) → −2
-# (its waiting_input + waiting_llm_review). 20 SGs × 2 states = 40.
-EXPECTED_WAITING_STATE_COUNT = 40
+# Phase A Bug 4: AnalysesResultRescheduleSG deleted (dead screen) → 20 SGs.
+# Phase A Bug 8: each SG gains waiting_normalizing (busy) between waiting_input
+# and waiting_llm_review → 20 SGs × 3 states = 60.
+EXPECTED_WAITING_STATE_COUNT = 60
 
 
 def _iter_states_groups(package: ModuleType) -> list[type[StatesGroup]]:
@@ -64,12 +65,12 @@ def _iter_states_groups(package: ModuleType) -> list[type[StatesGroup]]:
 def test_source_grep_count_of_waiting_states_matches_expected() -> None:
     """Source-grep count of waiting_input + waiting_llm_review State declarations."""
     handlers_root = Path(handlers_pkg.__file__).parent
-    pattern = re.compile(r"waiting_(input|llm_review)\s*=\s*State\(\)")
+    pattern = re.compile(r"waiting_(input|normalizing|llm_review)\s*=\s*State\(\)")
     count = 0
     for path in handlers_root.rglob("*.py"):
         count += len(pattern.findall(path.read_text(encoding="utf-8")))
     assert count == EXPECTED_WAITING_STATE_COUNT, (
-        f"Expected {EXPECTED_WAITING_STATE_COUNT} waiting_(input|llm_review) State "
+        f"Expected {EXPECTED_WAITING_STATE_COUNT} waiting_(input|normalizing|llm_review) State "
         f"definitions in {handlers_root}, found {count}. If a new text-input "
         f"flow was added, update _TEXT_INPUT_GROUPS in handlers/__init__.py "
         f"AND bump EXPECTED_WAITING_STATE_COUNT here."
@@ -96,7 +97,7 @@ async def test_every_waiting_state_is_registered_in_global_content_filter() -> N
     # Assert
     missing: list[str] = []
     for sg in _iter_states_groups(handlers_pkg):
-        for attr_name in ("waiting_input", "waiting_llm_review"):
+        for attr_name in ("waiting_input", "waiting_normalizing", "waiting_llm_review"):
             state = getattr(sg, attr_name, None)
             if (
                 isinstance(state, State)
@@ -130,6 +131,37 @@ async def test_waiting_llm_review_states_block_all_content() -> None:
                 f"{review_state.state} blocks all content"
                 f" but allows {rule.allowed}"
             )
+
+
+@pytest.mark.asyncio(loop_scope="session")
+async def test_normalizing_busy_vs_review_card_error_messages() -> None:
+    """Bug 8: waiting_normalizing (busy) → «дождитесь ответа»; waiting_llm_review
+    (confirm card) → «используйте кнопки меню». Both block all content."""
+    from libs.templates.content_filter import ContentFilterTemplates
+
+    dp = create_dp(storage=MemoryStorage())
+    content_mw = dp["content_filter_mw"]
+    assert isinstance(content_mw, ContentFilterMiddleware)
+    await discover_call_features(content_mw=content_mw)
+    await discover_potential_features(content_mw=content_mw)
+    rules = content_mw._rules
+
+    checked = 0
+    for sg in _iter_states_groups(handlers_pkg):
+        norm = getattr(sg, "waiting_normalizing", None)
+        review = getattr(sg, "waiting_llm_review", None)
+        if not (isinstance(norm, State) and isinstance(review, State)):
+            continue
+        assert norm.state is not None and review.state is not None
+        busy_rule = rules.get(norm.state)
+        review_rule = rules.get(review.state)
+        assert busy_rule is not None and review_rule is not None
+        assert busy_rule.allowed == frozenset()
+        assert review_rule.allowed == frozenset()
+        assert busy_rule.error_msg is ContentFilterTemplates.translation_in_progress
+        assert review_rule.error_msg is ContentFilterTemplates.use_menu_buttons
+        checked += 1
+    assert checked == 20, f"expected 20 SGs with both states, checked {checked}"
 
 
 @pytest.mark.asyncio(loop_scope="session")

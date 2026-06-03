@@ -136,8 +136,12 @@ async def start_cli_normalization(
 
     current_state = await state.get_state()
     assert current_state is not None
-    review_state = current_state.replace("waiting_input", "waiting_llm_review")
-    await state.set_state(review_state)
+    # Bug 8: while the model is streaming, sit in waiting_normalizing (busy) —
+    # NOT waiting_llm_review. The streaming draft carries no reply_markup, so no
+    # confirm/edit/cancel handler can fire; stray text gets «дождитесь ответа».
+    # On success/error we transition to waiting_llm_review (the confirm card).
+    busy_state = current_state.replace("waiting_input", "waiting_normalizing")
+    await state.set_state(busy_state)
     await state.update_data(
         cli_msg_ids=cli_msg_ids,
         original_text=raw_text,
@@ -173,7 +177,7 @@ async def _normalization_task(
     final_text, error_text = await stream_to_draft(bot, tid, process_manager, prompt)
 
     current = await state.get_state()
-    if current is None or "waiting_llm_review" not in current:
+    if current is None or "waiting_normalizing" not in current:
         return
 
     if error_text or not final_text:
@@ -206,6 +210,11 @@ async def _normalization_task(
         # so a later Cancel removes the input too (design §3.4).
         cli_msg_ids.append(err_msg.message_id)
         await state.update_data(cli_msg_ids=cli_msg_ids)
+        # Bug 8: leave the busy window — the error banner carries a Cancel
+        # button, so move to waiting_llm_review where the card content-rule
+        # («используйте кнопки меню») and the flow's CANCEL handler apply.
+        review_state = current.replace("waiting_normalizing", "waiting_llm_review")
+        await state.set_state(review_state)
         return
 
     is_clarification = final_text.lstrip().startswith("❓")
@@ -251,9 +260,15 @@ async def _normalization_task(
         is_clarification=is_clarification,
     )
 
+    # Bug 8: leave the busy window. A clarification «❓…» goes back to
+    # waiting_input (the manager answers); a normalized result goes to
+    # waiting_llm_review (the ✅/✏️/◀ confirm card).
     if is_clarification:
-        input_state = current.replace("waiting_llm_review", "waiting_input")
+        input_state = current.replace("waiting_normalizing", "waiting_input")
         await state.set_state(input_state)
+    else:
+        review_state = current.replace("waiting_normalizing", "waiting_llm_review")
+        await state.set_state(review_state)
 
     await state.update_data(
         cli_msg_ids=cli_msg_ids,

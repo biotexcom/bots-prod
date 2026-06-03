@@ -90,6 +90,7 @@ async def _treatment_dynamic_prompt(
 
 class VerdictTreatmentSG(StatesGroup):
     waiting_input = State()
+    waiting_normalizing = State()
     waiting_llm_review = State()
     waiting_end_date = State()
 

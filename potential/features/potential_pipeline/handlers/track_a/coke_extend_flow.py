@@ -62,6 +62,7 @@ _TG_ERRORS = (TelegramBadRequest, TelegramNotFound)
 
 class CokeExtendSG(StatesGroup):
     waiting_input = State()
+    waiting_normalizing = State()
     waiting_llm_review = State()
 
 

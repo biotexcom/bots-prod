@@ -115,6 +115,7 @@ _TG_ERRORS = (TelegramBadRequest, TelegramNotFound)
 class ArchiveFlowSG(StatesGroup):
     step0_suggestions = State()
     waiting_input = State()
+    waiting_normalizing = State()
     waiting_llm_review = State()
     confirming = State()
 

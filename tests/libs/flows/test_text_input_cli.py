@@ -297,7 +297,7 @@ class TestNormalizationTaskStoresPureText:
         import libs.flows.text_input_cli as mod
 
         state = AsyncMock()
-        state.get_state.return_value = "OtherFlowSG:waiting_llm_review"
+        state.get_state.return_value = "OtherFlowSG:waiting_normalizing"
         bot = AsyncMock()
         sent = MagicMock()
         sent.message_id = 777
@@ -356,7 +356,7 @@ class TestNormalizationTaskStoresPureText:
         import libs.flows.text_input_cli as mod
 
         state = AsyncMock()
-        state.get_state.return_value = "OtherFlowSG:waiting_llm_review"
+        state.get_state.return_value = "OtherFlowSG:waiting_normalizing"
         bot = AsyncMock()
         ok = MagicMock()
         ok.message_id = 777
@@ -426,7 +426,7 @@ class TestNormalizationErrorBranch:
         import libs.flows.text_input_cli as mod
 
         state = AsyncMock()
-        state.get_state.return_value = "VerdictTreatmentSG:waiting_llm_review"
+        state.get_state.return_value = "VerdictTreatmentSG:waiting_normalizing"
         bot = AsyncMock()
         err = MagicMock()
         err.message_id = 999
@@ -481,7 +481,7 @@ class TestNormalizationErrorBranch:
             yield  # pragma: no cover — async-generator marker
 
         state = AsyncMock()
-        state.get_state.return_value = "VerdictTreatmentSG:waiting_llm_review"
+        state.get_state.return_value = "VerdictTreatmentSG:waiting_normalizing"
         bot = AsyncMock()
         bot.send_message.return_value = MagicMock(message_id=999)
         pm = MagicMock()

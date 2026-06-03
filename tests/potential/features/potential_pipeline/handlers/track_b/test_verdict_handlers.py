@@ -30,7 +30,7 @@ def test_verdict_treatment_flow_has_4_callback_handlers() -> None:
 def test_verdict_treatment_states_group_three_states() -> None:
     """waiting_input + waiting_llm_review + waiting_end_date = 3."""
     names = {s.split(":")[-1] for s in VerdictTreatmentSG.__state_names__}
-    assert names == {"waiting_input", "waiting_llm_review", "waiting_end_date"}
+    assert names == {"waiting_input", "waiting_normalizing", "waiting_llm_review", "waiting_end_date"}
 
 
 def test_verdict_rejected_flow_has_4_callback_handlers() -> None:
@@ -42,7 +42,7 @@ def test_verdict_rejected_flow_has_4_callback_handlers() -> None:
 def test_verdict_rejected_states_group_two_states() -> None:
     """S39 compound flow: waiting_input (text) + waiting_date (calendar)."""
     names = {s.split(":")[-1] for s in VerdictRejectedSG.__state_names__}
-    assert names == {"waiting_input", "waiting_llm_review", "waiting_date"}
+    assert names == {"waiting_input", "waiting_normalizing", "waiting_llm_review", "waiting_date"}
 
 
 def test_verdict_treatment_stage2_save_renders_main_card_not_sub_result() -> None:
