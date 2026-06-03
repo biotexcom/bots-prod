@@ -222,8 +222,11 @@ refresh/new заявка as today); WhatsApp passes `has_ad` from the message's
    ad attribution = **`payload.message.referral`** (full WhatsApp message object;
    `source_type=="ad"`, `source_id`, `headline`, `ctwa_clid`).
 3. **Event filter** — process `event=="message"`; else **200** ignore. Compute
-   `has_ad = payload.message.referral?.source_type == "ad"` (raise-existing signal,
-   §2.6); log `source_id`/`ctwa_clid` if present.
+   `has_ad = payload.message.referral is present` — i.e. **`source_type` is `ad`
+   OR `post`** (owner decision 2026-06-03: a paid ad and an organic FB/IG post
+   click count the SAME; both are a deliberate FB/IG click → raise signal §2.6).
+   Effectively: any referral on the message ⇒ `has_ad=True`. Log
+   `source_type`/`source_id`/`ctwa_clid` if present.
 4. **Idempotency** — Redis set key per `messageId`, TTL ~48h. If already present
    → **200** + `wa_lead_duplicate_ignored`. Else add it, continue. (Redis per
    project rule — survives restart; TTL = Meta retry window.)
@@ -591,9 +594,12 @@ W1, W2, W3, then W4 (or slot W4 whenever convenient).
   re-provides (else duplicate-provider error). §3.
 
 **Routing / dedup:**
-- **E3 — `referral.source_type == "post"`** (organic FB post click, not a paid
-  ad): treat as NOT an ad signal (`has_ad=False`) by default → no raise of an
-  existing contact. **Confirm with owner** whether "post" should count as "ad".
+- **E3 — `referral.source_type == "post"`** — ✅ RESOLVED (owner, 2026-06-03):
+  treat `post` the SAME as `ad`. Both are a deliberate FB/IG click and a real
+  WhatsApp message, so `has_ad=True` for either. The rule is simply "is there a
+  `referral` on the message" — a `post` re-engagement raises an existing/archived
+  contact exactly like an `ad` re-click. (Plain chat with NO referral is still the
+  only no-raise case.)
 - **E4 — archived-in-`contacts` vs trashed-in-`contacts_trash`.** Two stores:
   `status='archived'` rows still live in `contacts` (auto-archive after 5
   no-answers) → found by `find_live_contact_by_phone` → §2.6 archived branch (new

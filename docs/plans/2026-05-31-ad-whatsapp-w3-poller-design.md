@@ -47,11 +47,11 @@ a webhook-created contact.
   2. list chats, page until `updatedAt < checkpoint`;
   3. for each chat changed since the checkpoint: fetch its message history; take
      phone (`primaryContactHandle.value`, with `+`) + name (`primaryContact`);
-     compute **`has_ad` = a message with `referral.source_type=="ad"` AND
-     `timestamp > checkpoint`** (i.e. a NEW ad click since the last run — an old
-     click from her original entry does NOT count, else she'd be raised every
-     run); route via the libs core with that `has_ad`. Direction does not gate
-     (E11).
+     compute **`has_ad` = a message with a `referral` (source_type `ad` OR `post`
+     — both count, E3) AND `timestamp > checkpoint`** (i.e. a NEW click since the
+     last run — an old click from her original entry does NOT count, else she'd be
+     raised every run); route via the libs core with that `has_ad`. Direction does
+     not gate (E11).
   4. advance checkpoint to the newest `updatedAt` processed.
 - Supervised lifespan background task (strong-ref set + `add_done_callback`),
   startup run + interval **~couple times/day (every 6–8h, configurable)**; clean
@@ -87,12 +87,23 @@ is DELETED — it was disproved by the token test.
 - Archive reason on a raised contact is shown by the обзвон card automatically
   (by phone), reused — nothing to copy or build (see W2 §3).
 
-## 5. Errors / safety
+## 5. Errors / safety / reliability
 
-- chakra API failures retried (`@stamina.retry`); a failed poll cycle logs and
-  retries next interval — never crashes the bot.
-- Poller submit racing a webhook submit for the same phone is safe (DB
-  transaction + `events_isolation` + phone-existence dedup).
+The poller is **our own supervised code** (a lifespan `asyncio` task), NOT a
+third-party "poller library" — `httpx` (requests) and `stamina` (retry) are just
+building blocks; the loop/checkpoint/raise logic is ours and fully controlled.
+Reliability (the owner's "100%" goal) comes from:
+- **Dual independent paths** — webhook (real-time) + poller (safety net). If one
+  misses, the other catches up. This redundancy is the core guarantee.
+- **Redis checkpoint survives restart** — after a reboot the poller resumes from
+  the exact last-processed point; nothing is lost.
+- **Retries + non-advancing checkpoint** — chakra API failures retried
+  (`@stamina.retry`); a failed cycle logs and retries next interval, and the
+  checkpoint is NOT advanced past unprocessed chats → no silent gaps.
+- **Idempotent re-runs** — safe to run again (checkpoint + live/trash phone dedup
+  + advisory lock E8) → never a duplicate contact.
+- A poller submit racing a webhook submit for the same phone is safe (DB
+  transaction + `events_isolation` + phone dedup + advisory lock).
 - Events: `wa_reconcile_started`/`wa_reconcile_completed` (with counts).
 
 ## 6. Tests

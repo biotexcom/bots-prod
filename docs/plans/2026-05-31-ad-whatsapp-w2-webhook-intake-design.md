@@ -45,8 +45,10 @@ is sent to the woman.
 - New project **`ad_whatsapp/`** (umbrella §3):
   - `api/routes/whatsapp.py` — `POST /webhook/whatsapp` (DishkaRoute) — webhook
     flow umbrella §6: HMAC verify → event filter → `messageId` idempotency →
-    routing via the shared core. UZ mobile → `IntakeService.submit(
-    channel=WHATSAPP, has_ad=referral?ad, name=profile.name|None)`; foreign →
+    routing via the shared core. `has_ad = message.referral is present`
+    (source_type `ad` OR `post` — owner: both count, E3). UZ mobile →
+    `IntakeService.submit(channel=WHATSAPP, has_ad=..., name=profile.name|None)`;
+    foreign →
     same `submit` path, where the shared `normalize_phones` sets
     `has_uz_phone=false` so the contact saves normally and is excluded from обзвон
     by the `has_uz_phone` filter (NO `parked` status) → 200/500.
