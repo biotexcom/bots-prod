@@ -443,8 +443,26 @@ def test_foreign_only_keeps_star_and_not_dialable() -> None:
 
 def test_star_among_several_uz_is_respected() -> None:
     phones = [_ph("+998901234567", primary=False), _ph("+998331234567", primary=True)]
-    out, has_uz = normalize_phones(phones)
+    out, _ = normalize_phones(phones)
     assert out[1].is_primary is True  # manager's UZ choice kept
+
+
+def test_uz_landline_only_is_not_dialable() -> None:
+    # A UZ landline parses as iso=UZ but parse_uz_phone rejects it (mobile-only),
+    # so it must NOT count as dialable — matching the dial guard + ad-intake.
+    phones = [_ph("+998712007007", primary=True), _ph("+79161234567", primary=False)]
+    out, has_uz = normalize_phones(phones)
+    assert has_uz is False
+    assert out[0].is_primary is True  # star untouched — never dialed
+
+
+def test_star_moves_to_uz_mobile_not_landline() -> None:
+    # Landline primary + mobile → star moves to the dialable mobile, not the landline.
+    phones = [_ph("+998712007007", primary=True), _ph("+998901234567", primary=False)]
+    out, has_uz = normalize_phones(phones)
+    assert has_uz is True
+    assert out[1].is_primary is True
+    assert out[0].is_primary is False
 
 
 def test_rejects_unsupported_country() -> None:
@@ -456,3 +474,24 @@ def test_rejects_unsupported_country() -> None:
 def test_rejects_more_than_five() -> None:
     with pytest.raises(PhoneValidationError):
         normalize_phones([_ph("+998901234567", primary=i == 0) for i in range(6)])
+
+
+def test_accepts_exactly_five_phones() -> None:
+    # Boundary: 5 is the max allowed, not rejected (kills `> 5` → `>= 5`).
+    phones = [_ph(f"+99890123456{i}", primary=i == 0) for i in range(5)]
+    out, has_uz = normalize_phones(phones)
+    assert len(out) == 5
+    assert has_uz is True
+
+
+def test_rejects_zero_primary() -> None:
+    # Kills `!= 1` → `> 1` (which would wrongly accept zero primaries).
+    with pytest.raises(PhoneValidationError, match="exactly_one_primary"):
+        normalize_phones([_ph("+998901234567", primary=False)])
+
+
+def test_rejects_two_primaries() -> None:
+    # Kills `!= 1` → `< 1` (which would wrongly accept two primaries).
+    phones = [_ph("+998901234567", primary=True), _ph("+998331234567", primary=True)]
+    with pytest.raises(PhoneValidationError, match="exactly_one_primary"):
+        normalize_phones(phones)

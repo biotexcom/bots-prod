@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from unittest.mock import AsyncMock, MagicMock
 
@@ -14,7 +15,7 @@ def _make_repo() -> AsyncMock:
     conn = AsyncMock()
 
     @asynccontextmanager
-    async def _acquire():
+    async def _acquire() -> AsyncIterator[AsyncMock]:
         yield conn
 
     tx = MagicMock()

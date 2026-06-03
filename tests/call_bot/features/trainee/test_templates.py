@@ -107,6 +107,16 @@ class TestContactCardTemplates:
         assert len(result) > 0
 
     @pytest.mark.parametrize("lang", ["ru", "uz"])
+    def test_dial_not_uz(self, lang: str) -> None:
+        token = _lang_var.set(lang)
+        try:
+            result = ContactCardTemplates.dial_not_uz()
+        finally:
+            _lang_var.reset(token)
+        assert isinstance(result, str)
+        assert len(result) > 0
+
+    @pytest.mark.parametrize("lang", ["ru", "uz"])
     def test_call_error_no_sip(self, lang: str) -> None:
         token = _lang_var.set(lang)
         try:

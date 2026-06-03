@@ -16,11 +16,15 @@ def test_accepts_uz_without_plus() -> None:
 
 
 def test_accepts_bare_uz_local() -> None:
-    assert classify_phone("901234567").iso == "UZ"
+    parsed = classify_phone("901234567")
+    assert isinstance(parsed, ParsedPhone)
+    assert parsed.iso == "UZ"
 
 
 def test_accepts_supported_foreign() -> None:
-    assert classify_phone("+79161234567").iso == "RU"
+    parsed = classify_phone("+79161234567")
+    assert isinstance(parsed, ParsedPhone)
+    assert parsed.iso == "RU"
 
 
 def test_invalid_number() -> None:

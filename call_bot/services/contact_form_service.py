@@ -20,7 +20,12 @@ from call_bot.repositories.protocols import (
 from call_bot.repositories.protocols import (
     ContactCreator as RepoContactCreator,
 )
-from libs.common.phone import ParsedPhone, PhoneFormError, parse_phone_for_form
+from libs.common.phone import (
+    ParsedPhone,
+    PhoneFormError,
+    parse_phone_for_form,
+    parse_uz_phone,
+)
 
 if TYPE_CHECKING:
     import asyncpg
@@ -196,12 +201,12 @@ class ContactFormService:
 def normalize_phones(phones: list[PhoneUpdate]) -> tuple[list[PhoneUpdate], bool]:
     """Validate phones, enforce the ⭐-on-Uzbek invariant, compute has_uz_phone.
 
-    Replaces _validate_phones. Per-number parsing lives in libs.common.phone;
-    the business rules (Variant-A 7-country whitelist, star placement,
-    dialability) live here in the service. Returns (corrected_phones,
-    has_uz_phone). Raises PhoneValidationError with a code the webapp maps to a
-    bilingual message: too_many_phones / exactly_one_primary / invalid_phone /
-    unsupported_country.
+    Per-number parsing AND the 7-country whitelist (the UNSUPPORTED_COUNTRY
+    decision) live in libs.common.phone.parse_phone_for_form; this service owns
+    only the cross-phone business rules — ⭐-on-Uzbek-mobile placement and the
+    has_uz_phone aggregation. Returns (corrected_phones, has_uz_phone). Raises
+    PhoneValidationError with a code the webapp maps to a bilingual message:
+    too_many_phones / exactly_one_primary / invalid_phone / unsupported_country.
     """
     if len(phones) > 5:
         raise PhoneValidationError("too_many_phones")
@@ -217,7 +222,12 @@ def normalize_phones(phones: list[PhoneUpdate]) -> tuple[list[PhoneUpdate], bool
             raise PhoneValidationError("invalid_phone")
         parsed.append(result)
 
-    uz_indices = [i for i, r in enumerate(parsed) if r.iso == "UZ"]
+    # Dialability is UZ-MOBILE, not merely ISO==UZ: a UZ landline parses as
+    # iso="UZ" but parse_uz_phone rejects it (mobile-only), matching the dial
+    # guard (card.handle_on_call) and ad-intake (has_uz_number). Keying on
+    # parse_uz_phone keeps all three paths on one definition — otherwise a
+    # landline-only contact would be queued yet never dialable (spec: ≥1 UZ mobile).
+    uz_indices = [i for i, r in enumerate(parsed) if parse_uz_phone(r.e164) is not None]
     has_uz = bool(uz_indices)
     star_moved = False
     if has_uz:

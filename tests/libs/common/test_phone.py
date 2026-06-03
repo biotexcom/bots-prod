@@ -5,8 +5,17 @@ from __future__ import annotations
 import pytest
 from hypothesis import given
 from hypothesis import strategies as st
+from phonenumbers import PhoneNumberType
 
-from libs.common.phone import normalize_phone
+from libs.common.phone import (
+    SUPPORTED_COUNTRIES,
+    ParsedPhone,
+    PhoneFormError,
+    has_uz_number,
+    normalize_phone,
+    parse_phone_for_form,
+    parse_uz_phone,
+)
 
 
 @pytest.mark.parametrize(
@@ -37,11 +46,6 @@ def test_normalize_phone_never_keeps_plus_space_dash_and_is_idempotent(
     assert "-" not in out
     assert not out.startswith("+")
     assert normalize_phone(out) == out
-
-
-from phonenumbers import PhoneNumberType
-
-from libs.common.phone import parse_uz_phone
 
 
 @pytest.mark.parametrize(
@@ -97,54 +101,50 @@ def test_parse_uz_phone_never_raises(raw: str) -> None:
     assert result is None or result.startswith("+998")
 
 
-from libs.common.phone import (
-    SUPPORTED_COUNTRIES,
-    ParsedPhone,
-    PhoneFormError,
-    has_uz_number,
-    parse_phone_for_form,
-)
-
-
 @pytest.mark.parametrize(
     ("raw", "iso", "national", "e164"),
     [
         ("+998901234567", "UZ", "901234567", "+998901234567"),
-        ("998901234567", "UZ", "901234567", "+998901234567"),   # Bug 1: no '+'
-        ("901234567", "UZ", "901234567", "+998901234567"),       # bare UZ local
+        ("998901234567", "UZ", "901234567", "+998901234567"),  # Bug 1: no '+'
+        ("901234567", "UZ", "901234567", "+998901234567"),  # bare UZ local
         ("998 90-123-45-67", "UZ", "901234567", "+998901234567"),
         ("+79161234567", "RU", "9161234567", "+79161234567"),
-        ("77011234567", "KZ", "7011234567", "+77011234567"),     # KZ via +7 range
+        ("77011234567", "KZ", "7011234567", "+77011234567"),  # KZ via +7 range
         ("+380931234567", "UA", "931234567", "+380931234567"),
+        ("+37360123456", "MD", "60123456", "+37360123456"),  # Moldova
+        ("+905321234567", "TR", "5321234567", "+905321234567"),  # Turkey (+90)
+        ("+996700123456", "KG", "700123456", "+996700123456"),  # Kyrgyzstan
     ],
 )
-def test_parse_phone_for_form_supported(raw, iso, national, e164):
+def test_parse_phone_for_form_supported(
+    raw: str, iso: str, national: str, e164: str
+) -> None:
     result = parse_phone_for_form(raw)
     assert result == ParsedPhone(iso=iso, national=national, e164=e164)
 
 
-def test_parse_phone_for_form_unsupported_country():
+def test_parse_phone_for_form_unsupported_country() -> None:
     # +49 = Germany, a valid number but not one of the 7.
     assert parse_phone_for_form("+4915123456789") is PhoneFormError.UNSUPPORTED_COUNTRY
 
 
 @pytest.mark.parametrize("raw", ["", "garbage", "+999999999999", "12345", "   "])
-def test_parse_phone_for_form_invalid(raw):
+def test_parse_phone_for_form_invalid(raw: str) -> None:
     assert parse_phone_for_form(raw) is PhoneFormError.INVALID
 
 
-def test_has_uz_number():
+def test_has_uz_number() -> None:
     assert has_uz_number(["+998901234567", "+79161234567"]) is True
     assert has_uz_number(["+79161234567", "+380931234567"]) is False
     assert has_uz_number([]) is False
 
 
-def test_supported_countries_is_the_seven():
-    assert SUPPORTED_COUNTRIES == frozenset({"UZ", "KZ", "UA", "MD", "RU", "TR", "KG"})
+def test_supported_countries_is_the_seven() -> None:
+    assert frozenset({"UZ", "KZ", "UA", "MD", "RU", "TR", "KG"}) == SUPPORTED_COUNTRIES
 
 
 @given(st.text(alphabet="+0123456789 -()", max_size=25))
-def test_parse_phone_for_form_never_raises(raw):
+def test_parse_phone_for_form_never_raises(raw: str) -> None:
     result = parse_phone_for_form(raw)
     assert isinstance(result, ParsedPhone) or result in (
         PhoneFormError.INVALID,

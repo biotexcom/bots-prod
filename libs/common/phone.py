@@ -32,6 +32,7 @@ class ParsedPhone:
     national: str  # local digits without the country code (form's digits field)
     e164: str  # +998901234567
 
+
 _UZ_MOBILE_TYPES = frozenset(
     {PhoneNumberType.MOBILE, PhoneNumberType.FIXED_LINE_OR_MOBILE},
 )

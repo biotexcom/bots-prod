@@ -66,7 +66,8 @@ class TestMigration013:
             [with_plus, no_plus, foreign],
         )
         rows = await test_pool.fetch(
-            "SELECT id, has_uz_phone FROM call_bot.contacts WHERE id = ANY($1::bigint[])",
+            "SELECT id, has_uz_phone FROM call_bot.contacts"
+            " WHERE id = ANY($1::bigint[])",
             [with_plus, no_plus, foreign],
         )
         got = {r["id"]: r["has_uz_phone"] for r in rows}
@@ -94,5 +95,37 @@ class TestMigration013:
         )
         rows = await test_pool.fetch(
             "SELECT * FROM call_bot.assign_batch($1, 50, 0)", 555_002
+        )
+        assert any(r["id"] == cid for r in rows)
+
+    async def test_assign_priority_batch_excludes_no_uz(
+        self, test_pool: asyncpg.Pool, _with_clean_db: None
+    ) -> None:
+        # The migration gates BOTH assign functions; the ad-lead priority path
+        # must also drop a foreign-only lead (has_uz_phone defaults false).
+        cid = await test_pool.fetchval(
+            "INSERT INTO call_bot.contacts (name, status, source)"
+            " VALUES ('t', 'new', 'telegram_ad') RETURNING id"
+        )
+        await _phone(test_pool, cid, "79161234567")
+        rows = await test_pool.fetch(
+            "SELECT * FROM call_bot.assign_priority_batch($1, 50, $2)",
+            555_003,
+            ["telegram_ad"],
+        )
+        assert all(r["id"] != cid for r in rows)
+
+    async def test_assign_priority_batch_includes_uz(
+        self, test_pool: asyncpg.Pool, _with_clean_db: None
+    ) -> None:
+        cid = await test_pool.fetchval(
+            "INSERT INTO call_bot.contacts (name, status, source, has_uz_phone)"
+            " VALUES ('t', 'new', 'telegram_ad', true) RETURNING id"
+        )
+        await _phone(test_pool, cid, "+998901234567")
+        rows = await test_pool.fetch(
+            "SELECT * FROM call_bot.assign_priority_batch($1, 50, $2)",
+            555_004,
+            ["telegram_ad"],
         )
         assert any(r["id"] == cid for r in rows)

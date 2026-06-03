@@ -85,7 +85,10 @@ class BatchListTemplates:
         from libs.common.phone import SUPPORTED_COUNTRY_FLAGS
 
         return _t(
-            ru=f"⚠️ Этот код страны не поддерживается.\nДоступны: {SUPPORTED_COUNTRY_FLAGS}",
+            ru=(
+                f"⚠️ Этот код страны не поддерживается.\n"
+                f"Доступны: {SUPPORTED_COUNTRY_FLAGS}"
+            ),
             uz=(
                 f"⚠️ Bu davlat kodi qo'llab-quvvatlanmaydi.\n"
                 f"Mavjud: {SUPPORTED_COUNTRY_FLAGS}"
