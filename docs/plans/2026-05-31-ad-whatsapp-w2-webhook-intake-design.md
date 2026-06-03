@@ -72,8 +72,38 @@ backfill, woman-facing replies, pool-management UI, dropping old column.
 
 UZ-mobile inbound: new phone → обзвон; existing обзвон + `referral` → refresh
 (rise); existing обзвон + no `referral` → no-op; in-work → source only; archived
-+ `referral` → new заявка else no-op. Foreign → `parked` (dedup by phone, no
-pile-up). Silent ingestion (umbrella §2.7).
++ `referral` → new заявка else no-op. Foreign → not dialable (`has_uz_phone=false`,
+not `parked`; dedup by phone, no pile-up). Silent ingestion (umbrella §2.7).
+
+**Dedup MUST also look in the trash, not only live `contacts` (decided
+2026-06-03).** A contact archived by a manager / Потенциальные is MOVED to
+`contacts_trash` and DELETED from `contacts`, so `find_live_contact_by_phone`
+returns None — indistinguishable from a brand-new phone. Without a trash-by-phone
+lookup, a rejected woman who just chats (no `referral`) would be wrongly created
+as a NEW заявка. So: trash match + `referral` → new заявка; trash match + no
+`referral` → **no-op** (do not reopen a declined woman on plain chat). Telegram
+never hits this (a form submit is always a deliberate signal, `has_ad=True`); only
+WhatsApp has the "just chatting" case. The trash lookup lives in the shared libs
+core (W1) and is gated by `has_ad`, so Telegram behaviour is unchanged.
+
+**Archive reason needs NO carry-over.** The обзвон trainee card already surfaces
+the prior archive reason BY PHONE (`contact_phone_repo.get_archive_history`:
+`contact_phones → contact_phones_trash → contacts_trash`), independent of
+`contact_id`. So a fresh заявка with the same phone shows "archived N times,
+reason X" for free — same shared card for form / Telegram / WhatsApp. Do NOT copy
+the reason into the new row (it would go stale on the next archive).
+
+**A foreign-only contact is DORMANT, not surfaced (verified in code 2026-06-03).**
+Intake still creates it (`status='assigned'`, round-robin `assigned_to`,
+`has_uz_phone=false`) for dedup + possible future manual promotion. But BOTH batch
+functions (`assign_batch`, `assign_priority_batch`, migration 013) filter
+`has_uz_phone = true`, so it **never appears in the trainee's обзвон list** — even
+though it is "assigned". A foreign number is shown to a human only: (a) in the
+Потенциальные card if the contact reaches that pipeline (phone rendered WITHOUT
+⭐, gated by `has_uz_phone`), or (b) the stale-open-обзвон-card edge where the dial
+guard (`card.handle_on_call`) pops "not dialable". There is NO "foreign / parked
+list" surface — promoting a dormant foreign contact into обзвон is a manual flow,
+out of scope (§13/umbrella). W2 must NOT invent one.
 
 ## 4. Reuse (umbrella §8/§8a — do NOT rebuild)
 
@@ -109,12 +139,17 @@ pile-up). Silent ingestion (umbrella §2.7).
 
 Must cover: **E1** (flip Telegram column in the migration), **E2** (don't
 re-provide IntakeService), **E3** (`source_type=="post"` → not ad by default;
-confirm with owner), **E4** (archived-in-`contacts` → §2.6 archived branch;
-trashed → treated as new — don't confuse the stores), **E5** (malformed payload
-→ 200 + log, never 500; missing `messageId` → skip idempotency), **E6** (store
-`normalize_phone(wa_id)` for parked too), **E7** (multiple rows per phone → newest
-wins), **E8** (webhook↔future-poller create race → advisory lock on normalized
-phone around find-or-create; preferred even though the poller is W3).
+confirm with owner), **E4** (TWO archive stores — `status='archived'` still in
+`contacts` (auto-archive after 5 no-answers) is found by `find_live_contact_by_
+phone`; a manager/Потенциальные archive is in `contacts_trash` and NOT found.
+The dedup MUST also look up the phone in TRASH: trash + ad → new заявка; trash +
+no ad → **no-op** (don't reopen a declined woman on plain chat). The earlier
+"trashed → treated as new → create" was WRONG for the no-ad case — superseded by
+§3), **E5** (malformed payload → 200 + log, never 500; missing `messageId` → skip
+idempotency), **E6** (store `normalize_phone(wa_id)` for foreign too), **E7**
+(multiple rows per phone → newest wins), **E8** (webhook↔future-poller create race
+→ advisory lock on normalized phone around find-or-create; preferred even though
+the poller is W3).
 
 ## 7. Spec sync (final task)
 

@@ -266,27 +266,35 @@ Safety net so a bot/host outage does not lose leads and needs no manual export.
      minus a bootstrap window).
   2. `POST /v1/ext/chat` ordered by `updatedAt` desc, paginate (≤100/page) and
      stop once `chat.updatedAt < checkpoint`.
-  3. For each candidate INBOUND chat newer than the checkpoint: take phone
-     (`primaryContactHandle`) + name (`primaryContact`) and route via the same
-     libs core. **Default poller policy = `has_ad=False`** (see below).
+  3. For each chat changed since the checkpoint: fetch its message history
+     (`POST /v1/ext/chat/{id}/message`), take phone (`primaryContactHandle.value`,
+     with `+`) + name (`primaryContact`), compute the real `has_ad`, and route via
+     the same libs core.
   4. Advance the checkpoint to the newest `updatedAt` processed.
-- **Poller dedup key = phone-existence, NOT `messageId`.** The webhook uses the
+- **Window = checkpoint-to-checkpoint, never a fixed "today" slice.** The
+  checkpoint is the last `updatedAt` fully processed (Redis, ms epoch). The next
+  run takes everything newer — so a 2-day outage is fully covered, and uneven
+  intervals never drop or double a chat. The poll interval (~2×/day) only sets how
+  often it wakes, not the window.
+- **`has_ad` is REAL (token test done, §12.4 resolved).** The API exposes
+  `referral` in message history, so the poller is behaviourally **identical to the
+  webhook** (same libs core + §2.6 table). `has_ad` = there is a message with
+  `referral.source_type=="ad"` AND `timestamp > checkpoint` (a NEW click since the
+  last run; an old click from her original entry does NOT count — else she'd be
+  raised every run). Result:
+  - new phone → обзвон (ad or organic);
+  - existing in обзвон + new ad click → raise; else no-op;
+  - in-work → source only;
+  - archived/trashed + new ad click → new заявка; else no-op.
+  The old "API may not expose referral ⇒ poller is new-only ⇒ single accepted
+  webhook↔poller gap" is **DELETED** — disproved by the token test. The gap is
+  CLOSED.
+- **Poller dedup = phone (live + trash), NOT `messageId`.** The webhook uses the
   Redis `messageId` set for exact-redelivery dedup; the poller works at chat level
-  and, with `has_ad=False`, only creates contacts for phones **not already in the
-  DB** (the libs `find_live_contact_by_phone` decides). A phone the webhook
-  already created → poller finds it → no-op. So no double-create even though the
-  poller doesn't track `messageId`s. (The `messageId` set stays webhook-only.)
-- **`has_ad` for the poller depends on §12.4 (token test):**
-  - **If the API does NOT expose `referral`** (default assumption) → poller calls
-    `submit(..., has_ad=False)`. Per the §2.6 table that means: **new phone →
-    обзвон; existing/archived → no-op**. So the poller **only catches brand-new
-    leads** the webhook missed; it does NOT raise an existing contact. **This is
-    the single accepted webhook-vs-poller difference** the owner named (a woman
-    already in обзвон who re-clicks the ad is raised by the webhook, not by the
-    poller).
-  - **If the token test shows the API DOES expose `referral`** → the poller reads
-    it per chat and passes the real `has_ad`, so it **also raises existing/archived
-    on ad re-clicks** — webhook and poller become **identical**, closing the gap.
+  and dedups by phone via the libs core (live `find_live_contact_by_phone` + the
+  trash-by-phone lookup, §15 E4). A phone the webhook already created → poller
+  finds it → refresh/no-op per the table, never a double-create. (The `messageId`
+  set stays webhook-only.)
 - **Full history backfill — NOT in this phase** (owner: "выгрузку всех контактов
   пока не реализовывай"). The same API could later page through ALL chats for a
   one-time import, but it is out of scope now. The poller only covers the
@@ -296,8 +304,9 @@ Safety net so a bot/host outage does not lose leads and needs no manual export.
   `events_isolation` / DB transaction so a poller submit racing a webhook submit
   for the same phone is safe.
 - **Tests** — mock the chakra API client (httpx via TestProvider); assert
-  checkpoint advance, pagination stop, idempotency vs a webhook-created contact,
-  UZ→обзвон vs foreign→parked routing.
+  checkpoint advance, pagination stop, dedup vs a webhook-created contact,
+  UZ→обзвон vs foreign→not-dialable, new-ad-click-since-checkpoint → raise,
+  old-click-only / no-referral → no-op.
 
 ## 7. Trainee batch icon-per-source (`call_bot`)
 
@@ -465,13 +474,15 @@ to every contact, in **both** обзвон and Потенциальные cards.
 - **Tests** — unit: `submit(has_ad=…)` branch matrix (new→обзвон always; existing
   обзвон → refresh iff has_ad else no-op; archived → new заявка iff has_ad else
   no-op; in-work → source only), round-robin per pool, channel parameterisation;
-  HMAC verify; UZ-mobile routing (UZ → обзвон, foreign → parked); idempotency;
-  no-op-on-chat (has_ad=False existing); payload parse; icon-per-source badge
-  render; clickable WhatsApp/Telegram links (plain emoji, flag-driven, both
-  cards); route integration; E2E happy (ad webhook → обзвон + wa.me link) +
-  no-op (chat webhook on existing) + failure (500 on DB down); poller tests
-  (mocked chakra API: new→обзвон, existing→no-op when has_ad=False). Keep
-  `ad_telegram` tests green (Telegram passes has_ad=True → behaviour unchanged).
+  HMAC verify; UZ-mobile routing (UZ → обзвон, foreign → not dialable); idempotency;
+  no-op-on-chat (existing, no `referral`); trash-by-phone (trash+ad→new заявка,
+  trash+no-ad→no-op); payload parse; icon-per-source badge render; clickable
+  WhatsApp/Telegram links (plain emoji, flag-driven, both cards); route
+  integration; E2E happy (ad webhook → обзвон + wa.me link) + no-op (chat webhook
+  on existing) + failure (500 on DB down); poller tests (mocked chakra API:
+  new→обзвон, new ad click since checkpoint → raise existing/archived,
+  old-click-only / no-referral → no-op). Keep `ad_telegram` tests green (Telegram
+  passes has_ad=True → behaviour unchanged).
 
 ## 12. Open items to verify during the plan / before code
 
@@ -497,15 +508,19 @@ to every contact, in **both** обзвон and Потенциальные cards.
    it at dev diverts prod during the test (use a test number/workspace if prod
    is live).
 3. **`normalize_phone` on `wa_id`** — `wa_id` is full international digits without
-   `+`; confirm the normaliser keeps it correct for UZ and foreign numbers.
-4. **chakra External API specifics + does it expose `referral`?** — exact auth
-   header (Bearer), base URL (`api.chakrahq.com/v1/ext`), rate limits, `List
-   chats` fields (phone via `primaryContactHandle`, name, `updatedAt`, direction).
-   **Crucially**: does the API surface `referral`/ad attribution per chat/message?
-   If YES → the poller can pass real `has_ad` and raise existing/archived on ad
-   re-clicks (poller = webhook, gap closed). If NO → poller stays "new-only"
-   (existing → no-op), the one accepted difference (§6b). Pull real responses
-   into the plan with a token.
+   `+`; confirm the normaliser keeps it correct for UZ and foreign numbers. NOTE:
+   the External API returns the phone WITH `+` (`primaryContactHandle.value`),
+   while the webhook `wa_id` has none — `normalize_phone` must yield the same
+   result for both forms.
+4. ✅ **RESOLVED (token test, 2026-06-03).** chakra External API: Bearer auth, base
+   `api.chakrahq.com/v1/ext`. `POST /v1/ext/chat` (list, paginate via `page`,
+   `orderBy updatedAt` desc, root `_data`) + `POST /v1/ext/chat/{id}/message`
+   (full history, POST only). `referral` IS exposed (`body.referral`,
+   `source_type=="ad"`, on the FIRST inbound message of an ad click; NOT in
+   `campaign`/`source`). `updatedAt`/`timestamp` = **ms epoch**. So the poller
+   passes real `has_ad` and raises existing/archived on a re-click — poller =
+   webhook, gap closed (§6b). Re-clicks are real & common (full scan: 722/8514
+   chats have 2+ ad referrals). See memory `project_chakra_api_token_test`.
 5. **`profile.name` / destination number presence** in the real chakrahq webhook
    payload — confirm via the webhook.site capture (analytics fields).
 
@@ -514,7 +529,11 @@ to every contact, in **both** обзвон and Потенциальные cards.
 - Sending any WhatsApp message back to the woman.
 - Full historical contact backfill from chakra (owner deferred; easy later add
   on the same API — see §6b).
-- Promoting a `parked` (foreign) contact into обзвон (manual flow — later).
+- Promoting a foreign-only (`has_uz_phone=false`) contact into обзвон. Such a
+  contact is created but DORMANT — saved + assigned for dedup, yet filtered out of
+  both batch functions (migration 013), so it never appears in the обзвон list and
+  has no dedicated "foreign/parked" surface. Surfacing or manually promoting it is
+  a later manual flow (no `parked` status — `has_uz_phone` replaced it).
 - A UI to manage the WhatsApp manager pool (same mechanism as the Telegram pool).
 - Dropping the old `receives_ad_leads` column (separate later cleanup migration).
 
@@ -563,12 +582,18 @@ W1, W2, W3, then W4 (or slot W4 whenever convenient).
 - **E3 — `referral.source_type == "post"`** (organic FB post click, not a paid
   ad): treat as NOT an ad signal (`has_ad=False`) by default → no raise of an
   existing contact. **Confirm with owner** whether "post" should count as "ad".
-- **E4 — archived-in-`contacts` vs trashed-in-`contacts_trash`.** `find_live_
-  contact_by_phone` joins live `contact_phones`, so it finds `status='archived'`
-  rows (still in `contacts`, from the potential pipeline) → §2.6 archived branch
-  applies (new заявка iff `has_ad`). A **trashed** contact (moved to
-  `contacts_trash`, deleted from `contacts`) is NOT found → treated as a NEW phone
-  → create. Both are correct; the plan must not confuse the two stores.
+- **E4 — archived-in-`contacts` vs trashed-in-`contacts_trash`.** Two stores:
+  `status='archived'` rows still live in `contacts` (auto-archive after 5
+  no-answers) → found by `find_live_contact_by_phone` → §2.6 archived branch (new
+  заявка iff `has_ad`). A **trashed** contact (manager / Потенциальные archive →
+  moved to `contacts_trash`, DELETED from `contacts`) is NOT found by the live
+  lookup. The dedup MUST therefore ALSO look up the phone in TRASH: trash +
+  `has_ad` → new заявка; trash + no `has_ad` → **no-op** (don't reopen a declined
+  woman on plain chat). The earlier "trashed → treated as new → create" was WRONG
+  for the no-ad case (it would resurrect a rejected woman from a plain message) —
+  superseded 2026-06-03. The trash lookup lives in the shared libs core (W1),
+  gated by `has_ad`, so Telegram (always `has_ad=True`) is unchanged. Archive
+  reason needs no carry-over — the обзвон card shows it by phone (W2 §3).
 - **E5 — malformed payload** (no `wa_id`, or no `messageId`): reply **200** + log
   (`wa_lead_malformed`), do NOT 500 (not retryable, not our bug). Missing
   `messageId` → skip idempotency for that one (process once).
@@ -590,9 +615,9 @@ W1, W2, W3, then W4 (or slot W4 whenever convenient).
   (default e.g. 48h), with a page cap so the first run can't walk the entire
   history (full backfill is out of scope, §13).
 - **E10 — `updatedAt` scale/timezone**: the checkpoint stores chakra's own
-  `updatedAt` value verbatim (their epoch/format) and compares in chakra's terms —
-  never mix with `business_today`/`now_tashkent`. Confirm the field's unit on the
-  token test.
+  `updatedAt` value verbatim and compares in chakra's terms — never mix with
+  `business_today`/`now_tashkent`. ✅ Unit CONFIRMED = **ms epoch** (token test,
+  13-digit values). The per-message `referral` `timestamp` is also ms.
 - **E11 — chat whose latest message is OUTBOUND**: the poller still takes the
   phone and dedups by existence; direction does not gate (an earlier inbound from
   a new phone must still be caught).

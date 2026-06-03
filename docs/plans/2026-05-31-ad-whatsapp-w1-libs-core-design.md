@@ -32,6 +32,15 @@ must be **identical** after the move (Telegram passes `has_ad=True`).
   - **`has_ad` semantics** (umbrella §2.6): обзвон-stage match → refresh ONLY if
     `has_ad` else no-op; archived → new заявка ONLY if `has_ad` else no-op;
     new phone → create regardless; in-work → set source only.
+  - **Trash-by-phone lookup is part of the shared dedup** (decided 2026-06-03):
+    besides live `find_live_contact_by_phone`, the core also checks
+    `contacts_trash` by phone, gated by `has_ad` — trash + `has_ad` → new заявка;
+    trash + not `has_ad` → no-op. Telegram always passes `has_ad=True`, so its
+    behaviour is **identical** (a re-applying trashed Telegram lead still gets a
+    new заявка, as today); the no-op branch is exercised only by W2 (WhatsApp
+    "just chatting"). One shared mechanism, no per-channel duplication. (W2 §3/E4.)
+  - **Archive reason: no carry-over** — the обзвон card shows it by phone
+    (`get_archive_history`), shared across channels; nothing to copy here.
 - Round-robin seat query parameterised by **pool flag column** (whitelist, no
   string interpolation) and **per-source recency** (umbrella §5).
   - **E1 (ordering):** Telegram `Channel` pool column = **`receives_ad_leads`**

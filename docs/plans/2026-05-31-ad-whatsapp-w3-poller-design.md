@@ -3,55 +3,86 @@
 > Phase 3 of 4. Umbrella: `docs/plans/2026-05-31-ad-whatsapp-intake-design.md`
 > (§6b is the authority). Depends on: **W2**. Blocks: nothing.
 
+> ✅ **TOKEN TEST DONE (2026-06-03).** The chakra External API was live-tested with
+> a real Bearer token. Result resolves the old §12.4 open item and REWROTE §3
+> below. Key facts (see memory `project_chakra_api_token_test`):
+> - `referral` IS exposed — at `latestMessage.body.referral` and per-message
+>   `body.referral`, `source_type=="ad"` (same shape as the webhook). It is NOT in
+>   `campaign`/`source` (always null).
+> - Message-history endpoint EXISTS: `POST /v1/ext/chat/{id}/message` (GET 404s).
+> - Chat list pagination is via `page` (NOT offset/cursor); root key `_data`.
+> - `updatedAt` / message `timestamp` = Unix epoch in **milliseconds**.
+> - Phone (`primaryContactHandle.value`) comes WITH `+`.
+> - Full-base scan (8514 chats): ad re-clicks are REAL and common — 722 chats have
+>   2+ ad-referral messages (333 with a gap > 24 h), each re-click a separate
+>   message with its own timestamp. So the poller CAN raise existing/archived
+>   contacts on a re-click — **the §6b accepted webhook↔poller gap is CLOSED.**
+
 ## 1. Goal
 
 So a bot/host outage never loses leads and no manual CSV is needed: a background
-job periodically pulls recent chats from the chakrahq **External REST API** and
-ingests any NEW lead the webhook missed — via the **same** libs intake core,
-deduped so it never doubles a webhook-created contact.
+job periodically pulls recent chats from the chakrahq **External REST API**,
+reads each changed chat's message history, and ingests via the **same** libs
+intake core — creating brand-new missed leads AND raising an existing/archived
+contact when she re-clicked the ad since the last run, deduped so it never doubles
+a webhook-created contact.
 
 ## 2. Scope
 
 **In (`ad_whatsapp/`):**
-- `services/chakra_api_client.py` — httpx client for `POST /v1/ext/chat`
-  (ordered `updatedAt` desc, paginate ≤100) and (if needed) `List chat messages`;
-  Bearer token from Settings; `@stamina.retry(on=(httpx.HTTPStatusError,
+- `services/chakra_api_client.py` — httpx client for two confirmed endpoints:
+  `POST /v1/ext/chat` (list; paginate via `page`, `orderBy updatedAt` desc) and
+  `POST /v1/ext/chat/{id}/message` (full message history of one chat; POST only,
+  GET 404s). Bearer token from Settings; `@stamina.retry(on=(httpx.HTTPStatusError,
   httpx.ConnectError))` — mirror `UnitalkService` (umbrella §8).
-- `repositories/redis_checkpoint.py` — last-processed `updatedAt` cursor (Redis,
-  survives restart).
+- `repositories/redis_checkpoint.py` — last-processed `updatedAt` cursor in Redis
+  (ms epoch, survives restart). **Checkpoint-to-checkpoint** window — never a
+  fixed "today" slice (covers any downtime length; no gaps/overlaps on uneven
+  intervals).
 - `services/reconciliation.py` — the poller (umbrella §6b):
   1. read checkpoint (first run = now − bootstrap window);
-  2. page chats until `updatedAt < checkpoint`;
-  3. for each chat updated since the checkpoint: phone (`primaryContactHandle`) +
-     name (`primaryContact`) → route via libs core; **dedup by phone-existence**
-     (only creates phones not already in DB); **default `has_ad=False`**.
-     Direction does not gate (E11).
-  4. advance checkpoint.
+  2. list chats, page until `updatedAt < checkpoint`;
+  3. for each chat changed since the checkpoint: fetch its message history; take
+     phone (`primaryContactHandle.value`, with `+`) + name (`primaryContact`);
+     compute **`has_ad` = a message with `referral.source_type=="ad"` AND
+     `timestamp > checkpoint`** (i.e. a NEW ad click since the last run — an old
+     click from her original entry does NOT count, else she'd be raised every
+     run); route via the libs core with that `has_ad`. Direction does not gate
+     (E11).
+  4. advance checkpoint to the newest `updatedAt` processed.
 - Supervised lifespan background task (strong-ref set + `add_done_callback`),
   startup run + interval **~couple times/day (every 6–8h, configurable)**; clean
   shutdown. Reuse ONE `httpx.AsyncClient` (APP scope). (umbrella §6b, §11 Async.)
 - Settings: `CALL__CHAKRA_API_KEY`, base URL (`api.chakrahq.com/v1/ext`),
   poll-interval.
 
-**Out:** full historical backfill (umbrella §13); raising existing contacts when
-the API lacks `referral` (see §3).
+**Out:** full historical backfill (umbrella §13).
 
-## 3. `has_ad` policy — depends on the token test (umbrella §12.4)
+## 3. `has_ad` policy — RESOLVED (token test done, §12.4)
 
-- **API does NOT expose `referral`** (default) → poller calls `submit(has_ad=
-  False)` ⇒ new phone → обзвон; existing/archived → no-op. So the poller catches
-  only brand-new missed leads; it does NOT raise an existing contact. **This is
-  the single accepted webhook-vs-poller difference** (owner-confirmed).
-- **API DOES expose `referral`** → poller reads it per chat → passes real
-  `has_ad` ⇒ also raises existing/archived on ad re-clicks; poller = webhook,
-  gap closed. Verify with a real Bearer token BEFORE sizing this branch.
+The API exposes `referral` in message history, so the poller passes a **real
+`has_ad`** and is behaviourally **identical to the webhook** (same libs core, same
+§2.6 decision table) — only the detection differs (webhook: the live message;
+poller: history + `timestamp > checkpoint`).
+
+- New phone → create (обзвон), ad or organic.
+- Existing in обзвон + new ad click → raise; + no new ad click → no-op.
+- In-work (hot/warm/in_program) → set source only.
+- Archived/trashed + new ad click → new заявка; + no new ad click → no-op (needs
+  the trash-by-phone lookup, same as W2 — see W2 §3/E4).
+
+The old "API may not expose referral ⇒ poller is new-only ⇒ accepted gap" branch
+is DELETED — it was disproved by the token test.
 
 ## 4. Reuse
 
 - Same `IntakeService.submit` + `Channel(WHATSAPP)` from W1/W2 (no new routing).
 - httpx client + retry shape from `UnitalkService`/`unitalk.py`.
 - Redis repo pattern from `redis_call_state.py`.
-- Dedup-by-phone via the libs `find_live_contact_by_phone` (no new dedup).
+- Dedup-by-phone via the libs core (live `find_live_contact_by_phone` + the
+  trash-by-phone lookup added in W2 — both reused, no new dedup).
+- Archive reason on a raised contact is shown by the обзвон card automatically
+  (by phone), reused — nothing to copy or build (see W2 §3).
 
 ## 5. Errors / safety
 
@@ -64,9 +95,10 @@ the API lacks `referral` (see §3).
 ## 6. Tests
 
 - Mock chakra API client (httpx via TestProvider): checkpoint advance, pagination
-  stop at checkpoint, phone-existence dedup vs a webhook-created contact,
-  UZ→обзвон vs foreign→parked, `has_ad=False` ⇒ existing→no-op (and, if the
-  token test enables it, the `has_ad=True` raise path).
+  stop at checkpoint, phone-existence dedup vs a webhook-created contact, UZ→обзвон
+  vs foreign→`has_uz_phone=false` (not called), **new ad click since checkpoint ⇒
+  raise existing/archived**, old-click-only ⇒ no-op, no-referral chat ⇒ no-op,
+  brand-new phone ⇒ create.
 - Background task lifecycle (starts on lifespan, cancels on shutdown).
 
 ## 6a. Edge cases (umbrella §15)
@@ -74,21 +106,23 @@ the API lacks `referral` (see §3).
 Must cover: **E8** (webhook↔poller create race → advisory lock on normalized
 phone around find-or-create, OR accept rare dup), **E9** (first-run bootstrap
 window `now − 48h` + page cap so it can't walk all history), **E10** (checkpoint
-stores chakra's `updatedAt` verbatim, compared in chakra's terms — never mix with
-`now_tashkent`/`business_today`; confirm the field's unit), **E11** (chat with
-OUTBOUND latest message still processed — dedup by phone-existence, direction does
-not gate). Confirm `updatedAt` unit on the §12.4 token test.
+stores chakra's `updatedAt` verbatim — **confirmed unit = ms epoch** — compared in
+chakra's terms; never mix with `now_tashkent`/`business_today`), **E11** (chat with
+OUTBOUND latest message still processed — direction does not gate; we read history
+anyway). Plus the trash-by-phone lookup (W2/E4) so a trashed girl with no new ad
+click is a no-op, not a wrongful new заявка.
 
 ## 7. Spec sync (final task)
 
 Add a short "auto-recovery after downtime" subsection to
 `docs/ad_whatsapp/whatsapp-intake.md` (non-technical: missed leads are picked up
-automatically a couple times a day; an existing contact may not be re-raised by
-the recovery, only by a live message). Touch `docs/<project>/` only.
+automatically a couple times a day; if she clicked the ad again, she rises just
+like a live message — recovery is equivalent to the live path). Touch
+`docs/<project>/` only.
 
 ## 8. Open items
 
-- §12.4 token test result (referral in API?) — gates §3 branch. Run first.
-- Exact `List chats` response fields + rate limits — pull real responses into the
-  plan with a token.
 - Poll interval default (start 6–8h; tune).
+- chakra API rate limits under the per-chat history fetch (N+1 over the changed-
+  chat window) — the full-base scan hit ~10% transient fetch errors at 12-way
+  concurrency, so cap concurrency + retry; size in the plan.
