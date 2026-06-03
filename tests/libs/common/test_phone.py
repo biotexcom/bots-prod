@@ -95,3 +95,58 @@ def test_parse_uz_phone_accepts_fixed_line_or_mobile_type(monkeypatch) -> None:
 def test_parse_uz_phone_never_raises(raw: str) -> None:
     result = parse_uz_phone(raw)
     assert result is None or result.startswith("+998")
+
+
+from libs.common.phone import (
+    SUPPORTED_COUNTRIES,
+    ParsedPhone,
+    PhoneFormError,
+    has_uz_number,
+    parse_phone_for_form,
+)
+
+
+@pytest.mark.parametrize(
+    ("raw", "iso", "national", "e164"),
+    [
+        ("+998901234567", "UZ", "901234567", "+998901234567"),
+        ("998901234567", "UZ", "901234567", "+998901234567"),   # Bug 1: no '+'
+        ("901234567", "UZ", "901234567", "+998901234567"),       # bare UZ local
+        ("998 90-123-45-67", "UZ", "901234567", "+998901234567"),
+        ("+79161234567", "RU", "9161234567", "+79161234567"),
+        ("77011234567", "KZ", "7011234567", "+77011234567"),     # KZ via +7 range
+        ("+380931234567", "UA", "931234567", "+380931234567"),
+    ],
+)
+def test_parse_phone_for_form_supported(raw, iso, national, e164):
+    result = parse_phone_for_form(raw)
+    assert result == ParsedPhone(iso=iso, national=national, e164=e164)
+
+
+def test_parse_phone_for_form_unsupported_country():
+    # +49 = Germany, a valid number but not one of the 7.
+    assert parse_phone_for_form("+4915123456789") is PhoneFormError.UNSUPPORTED_COUNTRY
+
+
+@pytest.mark.parametrize("raw", ["", "garbage", "+999999999999", "12345", "   "])
+def test_parse_phone_for_form_invalid(raw):
+    assert parse_phone_for_form(raw) is PhoneFormError.INVALID
+
+
+def test_has_uz_number():
+    assert has_uz_number(["+998901234567", "+79161234567"]) is True
+    assert has_uz_number(["+79161234567", "+380931234567"]) is False
+    assert has_uz_number([]) is False
+
+
+def test_supported_countries_is_the_seven():
+    assert SUPPORTED_COUNTRIES == frozenset({"UZ", "KZ", "UA", "MD", "RU", "TR", "KG"})
+
+
+@given(st.text(alphabet="+0123456789 -()", max_size=25))
+def test_parse_phone_for_form_never_raises(raw):
+    result = parse_phone_for_form(raw)
+    assert isinstance(result, ParsedPhone) or result in (
+        PhoneFormError.INVALID,
+        PhoneFormError.UNSUPPORTED_COUNTRY,
+    )

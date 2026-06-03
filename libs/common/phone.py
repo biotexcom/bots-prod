@@ -2,8 +2,35 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterable
+from dataclasses import dataclass
+from enum import Enum
+
 import phonenumbers
 from phonenumbers import NumberParseException, PhoneNumberType
+
+SUPPORTED_COUNTRIES: frozenset[str] = frozenset(
+    {"UZ", "KZ", "UA", "MD", "RU", "TR", "KG"},
+)
+# Language-neutral flag run reused verbatim in the bot's unsupported-country
+# message and the manager spec. Order matches webapp COUNTRY_CODES.
+SUPPORTED_COUNTRY_FLAGS = "🇺🇿 🇰🇿 🇺🇦 🇲🇩 🇷🇺 🇹🇷 🇰🇬"
+
+
+class PhoneFormError(Enum):
+    """Why a typed number was refused — maps to a distinct bilingual message."""
+
+    INVALID = "invalid"
+    UNSUPPORTED_COUNTRY = "unsupported_country"
+
+
+@dataclass(frozen=True, slots=True)
+class ParsedPhone:
+    """A valid number in one of the 7 supported countries, split for the form."""
+
+    iso: str  # ISO-3166 alpha-2, one of SUPPORTED_COUNTRIES
+    national: str  # local digits without the country code (form's digits field)
+    e164: str  # +998901234567
 
 _UZ_MOBILE_TYPES = frozenset(
     {PhoneNumberType.MOBILE, PhoneNumberType.FIXED_LINE_OR_MOBILE},
@@ -50,3 +77,42 @@ def parse_uz_phone(raw: str) -> str | None:
     if phonenumbers.number_type(parsed) not in _UZ_MOBILE_TYPES:
         return None
     return phonenumbers.format_number(parsed, phonenumbers.PhoneNumberFormat.E164)
+
+
+def parse_phone_for_form(raw: str) -> ParsedPhone | PhoneFormError:
+    """Parse a manager-typed phone into (country, local digits).
+
+    Accepts input with or without the leading ``+`` (Bug 1) and with spaces /
+    dashes. A bare Uzbek mobile (no country code, e.g. ``901234567``) is read
+    as UZ FIRST, because the обзвон flow is Uzbekistan-centric and prepending
+    ``+`` would otherwise make ``+90…`` (Turkey) hijack a 9-digit local number.
+    Returns ``ParsedPhone`` for a supported country, ``UNSUPPORTED_COUNTRY`` for
+    a valid number outside the 7, ``INVALID`` for anything unparseable. Pure —
+    no templates; the caller maps the error to its own bilingual surface.
+    """
+    uz = parse_uz_phone(raw)
+    if uz is not None:
+        return ParsedPhone(iso="UZ", national=uz.removeprefix("+998"), e164=uz)
+
+    candidate = raw.strip()
+    if not candidate.startswith("+"):
+        candidate = "+" + candidate.lstrip("+")
+    try:
+        parsed = phonenumbers.parse(candidate, None)
+    except NumberParseException:
+        return PhoneFormError.INVALID
+    if not phonenumbers.is_valid_number(parsed):
+        return PhoneFormError.INVALID
+    iso = phonenumbers.region_code_for_number(parsed)
+    if iso is None or iso not in SUPPORTED_COUNTRIES:
+        return PhoneFormError.UNSUPPORTED_COUNTRY
+    return ParsedPhone(
+        iso=iso,
+        national=phonenumbers.national_significant_number(parsed),
+        e164=phonenumbers.format_number(parsed, phonenumbers.PhoneNumberFormat.E164),
+    )
+
+
+def has_uz_number(phones: Iterable[str]) -> bool:
+    """True if any phone in the list is a dialable Uzbek mobile."""
+    return any(parse_uz_phone(p) is not None for p in phones)
