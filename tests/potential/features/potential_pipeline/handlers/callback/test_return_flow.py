@@ -252,6 +252,7 @@ class TestReturnAndRender:
             ) as fnf,
         ):
             await _return_and_render(
+                cb=AsyncMock(),
                 callback_answer=MagicMock(),
                 bot=bot,
                 redis=redis,
@@ -266,6 +267,7 @@ class TestReturnAndRender:
                 original_lang="ru",
                 normalized_by_llm=False,
                 previous_event_id=None,
+                delete_ids=[],
             )
 
         queue_returner.return_to_queue.assert_awaited_once()
@@ -291,6 +293,7 @@ class TestReturnAndRender:
             ) as fnf,
         ):
             await _return_and_render(
+                cb=AsyncMock(),
                 callback_answer=MagicMock(),
                 bot=bot,
                 redis=redis,
@@ -305,6 +308,7 @@ class TestReturnAndRender:
                 original_lang="ru",
                 normalized_by_llm=True,
                 previous_event_id=None,
+                delete_ids=[],
             )
 
         cleanup.assert_not_awaited()
@@ -340,6 +344,7 @@ class TestReturnAndRender:
             ),
         ):
             await _return_and_render(
+                cb=AsyncMock(),
                 callback_answer=MagicMock(),
                 bot=bot,
                 redis=redis,
@@ -354,6 +359,7 @@ class TestReturnAndRender:
                 original_lang="ru",
                 normalized_by_llm=False,
                 previous_event_id=None,
+                delete_ids=[],
             )
 
         assert call_order == ["txn", "cleanup"]

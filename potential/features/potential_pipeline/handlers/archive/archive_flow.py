@@ -649,10 +649,9 @@ def create_archive_flow_router() -> Router:
         cli_msg_ids = list(data.get("cli_msg_ids", []))
         confirmation_msg_id = int(data.get("confirmation_msg_id", 0))
         delete_ids = [i for i in [confirmation_msg_id, *cli_msg_ids] if i]
-        if delete_ids:
-            with contextlib.suppress(*_TG_ERRORS):
-                await bot.delete_messages(cb.from_user.id, delete_ids)
+        # Bug 7: deletion moved INTO the helper, AFTER the answer fires.
         await _archive_and_render(
+            cb=cb,
             bot=bot,
             archiver=archiver,
             card_fetcher=card_fetcher,
@@ -670,6 +669,7 @@ def create_archive_flow_router() -> Router:
             normalized_by_llm=bool(data.get("confirm_normalized_by_llm", False)),
             full_ru=str(data.get("confirm_full_ru", "")),
             full_uz=str(data.get("confirm_full_uz", "")),
+            delete_ids=delete_ids,
         )
 
     # ---- Confirmation [❌ Нет] → back to preconfirm (DL-S17-3) ----
@@ -851,6 +851,7 @@ async def _handle_custom(
 
 async def _archive_and_render(
     *,
+    cb: CallbackQuery,
     bot: Bot,
     archiver: ContactArchiver,
     card_fetcher: CardFetcher,
@@ -868,6 +869,7 @@ async def _archive_and_render(
     normalized_by_llm: bool,
     full_ru: str = "",
     full_uz: str = "",
+    delete_ids: list[int],
 ) -> None:
     try:
         await archiver.archive_contact(
@@ -887,7 +889,11 @@ async def _archive_and_render(
             contact_id=contact_id,
             reason_code=reason_code,
         )
-        callback_answer.text = MainCardTemplates.popup_save_failed_retry()
+        # Bug 7: answer the failure WHILE the confirmation card still exists,
+        # then suppress the deferred duplicate. Keep the card (no delete) so the
+        # trainee can retry.
+        await cb.answer(MainCardTemplates.popup_save_failed_retry(), show_alert=True)
+        callback_answer.disable()
         contact_missing = False
         try:
             card = await card_fetcher.fetch_card(
@@ -907,11 +913,20 @@ async def _archive_and_render(
         )
         return
 
+    # Bug 7: answer [✅ Да] WHILE the confirmation card still exists, BEFORE the
+    # repost deletes the source — then suppress the deferred auto-answer.
+    await cb.answer(MainCardTemplates.popup_archived(), show_alert=True)
+    callback_answer.disable()
+
+    if delete_ids:
+        with contextlib.suppress(*_TG_ERRORS):
+            await bot.delete_messages(telegram_id, delete_ids)
+
     ui = await session.get_ui_state(telegram_id)
     page_data = await fetch_list_preserving_ui(session, list_fetcher, telegram_id, ui)
     # Bug #1: re-post the list fresh at the bottom so it never sinks under a
-    # leftover blanked CLI draft. The caller already deleted the confirmation +
-    # CLI messages; this drops the old card message and posts the list anew.
+    # leftover blanked CLI draft; this drops the old card message and posts the
+    # list anew.
     await repost_list_fresh(
         bot,
         session,
@@ -921,7 +936,6 @@ async def _archive_and_render(
         text=build_list_text(page_data),
         kb=build_list_keyboard(page_data),
     )
-    callback_answer.text = MainCardTemplates.popup_archived()
     await main_msg.set_anchor_block(telegram_id, blocked_tabs=frozenset())
     logger.info(
         "archive_navigated_to_list",

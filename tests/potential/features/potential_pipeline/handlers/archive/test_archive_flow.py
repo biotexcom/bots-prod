@@ -336,6 +336,7 @@ async def test_archive_and_render_writes_then_renders_list() -> None:
     settings.call.webapp_url = "https://example.test"
     session = _mock_session()
     await _archive_and_render(
+        cb=AsyncMock(),
         callback_answer=MagicMock(),
         bot=bot,
         archiver=archiver,
@@ -351,6 +352,7 @@ async def test_archive_and_render_writes_then_renders_list() -> None:
         criteria_matched=["age_out_of_range"],
         original_lang="ru",
         normalized_by_llm=False,
+        delete_ids=[],
     )
 
     archiver.archive_contact.assert_awaited_once()
@@ -375,6 +377,7 @@ async def test_archive_and_render_on_write_error_reverts() -> None:
     settings = MagicMock()
     settings.call.webapp_url = "https://example.test"
     await _archive_and_render(
+        cb=AsyncMock(),
         callback_answer=MagicMock(),
         bot=bot,
         archiver=archiver,
@@ -390,6 +393,7 @@ async def test_archive_and_render_on_write_error_reverts() -> None:
         criteria_matched=[],
         original_lang="ru",
         normalized_by_llm=False,
+        delete_ids=[],
     )
     archiver.archive_contact.assert_awaited_once()
     from potential.features.potential_pipeline.render.main_card import (
@@ -419,6 +423,7 @@ async def test_archive_and_render_post_commit_navigates_to_list() -> None:
     session = _mock_session()
     lf = _mock_list_fetcher()
     await _archive_and_render(
+        cb=AsyncMock(),
         callback_answer=MagicMock(),
         bot=bot,
         archiver=archiver,
@@ -434,6 +439,7 @@ async def test_archive_and_render_post_commit_navigates_to_list() -> None:
         criteria_matched=[],
         original_lang="ru",
         normalized_by_llm=False,
+        delete_ids=[],
     )
     archiver.archive_contact.assert_awaited_once()
     card_fetcher.fetch_card.assert_not_awaited()
