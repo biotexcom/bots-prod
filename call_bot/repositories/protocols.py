@@ -193,6 +193,7 @@ class ContactCreator(Protocol):
         children_count: int | None = None,
         cesarean_count: int | None = None,
         blood_type: str | None = None,
+        has_uz_phone: bool = False,
     ) -> int: ...
 
 

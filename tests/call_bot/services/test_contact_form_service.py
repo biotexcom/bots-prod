@@ -16,7 +16,7 @@ from call_bot.models.form_data import FormData
 from call_bot.services.contact_form_service import (
     ContactFormService,
     PhoneUpdate,
-    _validate_phones,
+    normalize_phones,
 )
 
 
@@ -409,72 +409,50 @@ class TestCreateContact:
             )
 
 
-class TestValidatePhonesPrimaryUZ:
-    """The primary phone must be Uzbek (Обзвон dials it; only UZ is dialable)."""
+def _ph(phone: str, *, primary: bool) -> PhoneUpdate:
+    return PhoneUpdate(
+        phone=phone,
+        country_code="UZ",
+        is_primary=primary,
+        has_telegram=False,
+        telegram_username=None,
+        has_whatsapp=False,
+    )
 
-    @staticmethod
-    def _pu(
-        *,
-        phone: str = "+998901234567",
-        country_code: str = "UZ",
-        is_primary: bool = False,
-    ) -> PhoneUpdate:
-        return PhoneUpdate(
-            phone=phone,
-            country_code=country_code,
-            is_primary=is_primary,
-            has_telegram=False,
-            telegram_username=None,
-            has_whatsapp=False,
-        )
 
-    def test_validate_phones_rejects_non_uz_primary(self) -> None:
-        phones = [self._pu(phone="+79001234567", country_code="RU", is_primary=True)]
-        with pytest.raises(PhoneValidationError, match="primary_must_be_uz"):
-            _validate_phones(phones)
+def test_single_uz_is_dialable_star_stays() -> None:
+    out, has_uz = normalize_phones([_ph("+998901234567", primary=True)])
+    assert has_uz is True
+    assert out[0].is_primary is True
 
-    def test_validate_phones_accepts_uz_primary_with_foreign_secondary(self) -> None:
-        phones = [
-            self._pu(phone="+998901234567", country_code="UZ", is_primary=True),
-            self._pu(phone="+79001234567", country_code="RU", is_primary=False),
-        ]
-        _validate_phones(phones)  # must NOT raise
 
-    def test_validate_phones_rejects_invalid_secondary_after_valid_uz_primary(
-        self,
-    ) -> None:
-        # Primary passes the UZ gate; a garbage secondary must still be caught by
-        # the per-phone validity loop (proves the loop runs past the primary check).
-        phones = [
-            self._pu(phone="+998901234567", country_code="UZ", is_primary=True),
-            self._pu(phone="+000", country_code="RU", is_primary=False),
-        ]
-        with pytest.raises(PhoneValidationError, match="invalid_phone"):
-            _validate_phones(phones)
+def test_star_moves_to_uz_when_primary_is_foreign() -> None:
+    phones = [_ph("+79161234567", primary=True), _ph("+998901234567", primary=False)]
+    out, has_uz = normalize_phones(phones)
+    assert has_uz is True
+    assert out[0].is_primary is False
+    assert out[1].is_primary is True
 
-    def test_validate_phones_rejects_foreign_number_with_lying_uz_label(self) -> None:
-        # Security: the gate must validate the actual digits, not the client
-        # label. A tampered client could send a foreign number tagged "UZ".
-        phones = [self._pu(phone="+79001234567", country_code="UZ", is_primary=True)]
-        with pytest.raises(PhoneValidationError, match="primary_must_be_uz"):
-            _validate_phones(phones)
 
-    def test_invalid_phone_messages_are_pii_free_bare_codes(self) -> None:
-        # error-handling.md §6: no phone number in the exception message — just
-        # the bare code the webapp maps to a bilingual error.
-        unparseable = [
-            self._pu(phone="+998901234567", country_code="UZ", is_primary=True),
-            self._pu(phone="not-a-number", country_code="UZ", is_primary=False),
-        ]
-        with pytest.raises(PhoneValidationError) as ei:
-            _validate_phones(unparseable)
-        assert ei.value.message == "invalid_phone_format"
+def test_foreign_only_keeps_star_and_not_dialable() -> None:
+    phones = [_ph("+79161234567", primary=True), _ph("+380931234567", primary=False)]
+    out, has_uz = normalize_phones(phones)
+    assert has_uz is False
+    assert out[0].is_primary is True  # unchanged — never dialed anyway
 
-        # Parses, but is_valid_number is False -> the `invalid_phone` branch.
-        invalid = [
-            self._pu(phone="+998901234567", country_code="UZ", is_primary=True),
-            self._pu(phone="+998000000000", country_code="UZ", is_primary=False),
-        ]
-        with pytest.raises(PhoneValidationError) as ei:
-            _validate_phones(invalid)
-        assert ei.value.message == "invalid_phone"
+
+def test_star_among_several_uz_is_respected() -> None:
+    phones = [_ph("+998901234567", primary=False), _ph("+998331234567", primary=True)]
+    out, has_uz = normalize_phones(phones)
+    assert out[1].is_primary is True  # manager's UZ choice kept
+
+
+def test_rejects_unsupported_country() -> None:
+    with pytest.raises(PhoneValidationError) as e:
+        normalize_phones([_ph("+4915123456789", primary=True)])
+    assert e.value.message == "unsupported_country"
+
+
+def test_rejects_more_than_five() -> None:
+    with pytest.raises(PhoneValidationError):
+        normalize_phones([_ph("+998901234567", primary=i == 0) for i in range(6)])

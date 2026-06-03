@@ -2,10 +2,9 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING
 
-import phonenumbers
 import structlog
 
 from call_bot.errors import AccessDeniedError, PhoneValidationError
@@ -21,7 +20,7 @@ from call_bot.repositories.protocols import (
 from call_bot.repositories.protocols import (
     ContactCreator as RepoContactCreator,
 )
-from libs.common.phone import parse_uz_phone
+from libs.common.phone import ParsedPhone, PhoneFormError, parse_phone_for_form
 
 if TYPE_CHECKING:
     import asyncpg
@@ -113,10 +112,10 @@ class ContactFormService:
         if contact.assigned_to != telegram_id:
             raise AccessDeniedError(contact_id=contact_id)
 
-        # Validate phones
-        _validate_phones(phones)
+        # Validate + enforce ⭐-on-Uzbek + compute dialability
+        corrected_phones, has_uz_phone = normalize_phones(phones)
 
-        # Build field dict — always full replace (all 8 fields)
+        # Build field dict — always full replace (all 8 fields + dialability)
         fields: dict[str, object] = {
             "name": name.title() if name else name,
             "city": city.value if city else None,
@@ -126,15 +125,18 @@ class ContactFormService:
             "children_count": children_count,
             "cesarean_count": cesarean_count,
             "blood_type": blood_type.value if blood_type else None,
+            "has_uz_phone": has_uz_phone,
         }
 
         await self._field_updater.update_fields(contact_id, fields)
         logger.info("form_fields_updated", contact_id=contact_id)
 
         # Replace phones atomically
-        phone_dicts = [_phone_to_dict(p) for p in phones]
+        phone_dicts = [_phone_to_dict(p) for p in corrected_phones]
         await self._phone_writer.replace_phones(contact_id, phone_dicts)
-        logger.info("form_phones_replaced", contact_id=contact_id, count=len(phones))
+        logger.info(
+            "form_phones_replaced", contact_id=contact_id, count=len(corrected_phones)
+        )
 
     async def create_contact(
         self,
@@ -155,9 +157,10 @@ class ContactFormService:
         if self._contact_creator is None:
             msg = "ContactCreator dependency not provided"
             raise RuntimeError(msg)
-        _validate_phones(phones)  # fail fast, before the transaction
+        # fail fast, before the transaction; also fixes ⭐ + computes dialability
+        corrected_phones, has_uz_phone = normalize_phones(phones)
 
-        phone_dicts = [_phone_to_dict(p) for p in phones]
+        phone_dicts = [_phone_to_dict(p) for p in corrected_phones]
 
         async with self._pool.acquire() as conn, conn.transaction():
             contact_id = await self._contact_creator.create_contact_on_conn(
@@ -171,6 +174,7 @@ class ContactFormService:
                 children_count=children_count,
                 cesarean_count=cesarean_count,
                 blood_type=blood_type.value if blood_type else None,
+                has_uz_phone=has_uz_phone,
             )
             await self._phone_writer.replace_phones_on_conn(
                 conn, contact_id, phone_dicts
@@ -189,33 +193,49 @@ class ContactFormService:
         return contact_id
 
 
-def _validate_phones(phones: list[PhoneUpdate]) -> None:
-    """Validate phone list business rules."""
+def normalize_phones(phones: list[PhoneUpdate]) -> tuple[list[PhoneUpdate], bool]:
+    """Validate phones, enforce the ⭐-on-Uzbek invariant, compute has_uz_phone.
+
+    Replaces _validate_phones. Per-number parsing lives in libs.common.phone;
+    the business rules (Variant-A 7-country whitelist, star placement,
+    dialability) live here in the service. Returns (corrected_phones,
+    has_uz_phone). Raises PhoneValidationError with a code the webapp maps to a
+    bilingual message: too_many_phones / exactly_one_primary / invalid_phone /
+    unsupported_country.
+    """
     if len(phones) > 5:
         raise PhoneValidationError("too_many_phones")
-
-    primary_count = sum(1 for p in phones if p.is_primary)
-    if primary_count != 1:
+    if sum(1 for p in phones if p.is_primary) != 1:
         raise PhoneValidationError("exactly_one_primary")
 
-    # Обзвон dials the primary number; only UZ mobiles are dialable. Validate
-    # the actual digits (not the client-supplied country_code label, which a
-    # tampered client could desync from the number) via the canonical helper
-    # also used by the intake path.
-    primary = next(p for p in phones if p.is_primary)
-    if parse_uz_phone(primary.phone) is None:
-        raise PhoneValidationError("primary_must_be_uz")
-
+    parsed: list[ParsedPhone] = []
     for p in phones:
-        # PII-free message (no phone number) per error-handling.md §6 — the code
-        # is what the webapp maps to a bilingual error; the number is captured in
-        # behavioural logs, not the exception text.
-        try:
-            parsed = phonenumbers.parse(p.phone)
-        except phonenumbers.NumberParseException as e:
-            raise PhoneValidationError("invalid_phone_format") from e
-        if not phonenumbers.is_valid_number(parsed):
+        result = parse_phone_for_form(p.phone)
+        if result is PhoneFormError.UNSUPPORTED_COUNTRY:
+            raise PhoneValidationError("unsupported_country")
+        if result is PhoneFormError.INVALID:
             raise PhoneValidationError("invalid_phone")
+        parsed.append(result)
+
+    uz_indices = [i for i, r in enumerate(parsed) if r.iso == "UZ"]
+    has_uz = bool(uz_indices)
+    star_moved = False
+    if has_uz:
+        current = next(i for i, p in enumerate(phones) if p.is_primary)
+        if current not in uz_indices:
+            target = uz_indices[0]
+            phones = [
+                replace(p, is_primary=(i == target)) for i, p in enumerate(phones)
+            ]
+            star_moved = True
+
+    logger.info(
+        "phones_normalized",
+        count=len(phones),
+        has_uz_phone=has_uz,
+        star_moved_to_uz=star_moved,
+    )
+    return phones, has_uz
 
 
 def _build_form_data(contact: Contact, phones: list[ContactPhone]) -> FormData:
