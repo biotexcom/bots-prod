@@ -129,10 +129,6 @@ export const PHONE_ERRORS = {
   username_invalid_chars: { ru: "Только буквы, цифры и _", uz: "Faqat harflar, raqamlar va _" },
   username_too_short: { ru: "Минимум 5 символов", uz: "Kamida 5 belgi" },
   username_too_long: { ru: "Максимум 32 символа", uz: "Ko'pi bilan 32 belgi" },
-  primary_must_be_uz: {
-    ru: "Основной номер — только узбекский (+998)",
-    uz: "Asosiy raqam faqat o'zbek (+998)",
-  },
   // Server-side validation codes (returned as the 422 detail by PUT /form).
   too_many_phones: { ru: "Не более 5 номеров", uz: "5 tadan ko'p bo'lmasin" },
   exactly_one_primary: {

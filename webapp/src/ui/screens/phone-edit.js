@@ -210,14 +210,8 @@ export function pushPhoneEdit(nav, options) {
       }
       messagingSection.clearError();
 
-      // A primary phone must be Uzbek (Обзвон dials it; only UZ is dialable).
-      const isPrimary = phone?.is_primary ?? false;
-      if (isPrimary && currentCountry !== "UZ") {
-        phoneSection.showError(PHONE_ERRORS.primary_must_be_uz[lang]);
-        tg?.HapticFeedback?.notificationOccurred("error");
-        return;
-      }
-
+      // ⭐ may sit on any country here; the server moves it to an Uzbek number
+      // on save when one exists (only Uzbek numbers are dialable).
       const fullPhone = assemblePhone(currentCountry, digits);
       const payload = {
         id: phone?.id,
@@ -256,12 +250,8 @@ export function pushPhoneEdit(nav, options) {
     }
 
     function onMakePrimary() {
-      // Обзвон dials the primary number; only Uzbek mobiles are dialable.
-      if (currentCountry !== "UZ") {
-        phoneSection.showError(PHONE_ERRORS.primary_must_be_uz[lang]);
-        tg?.HapticFeedback?.notificationOccurred("error");
-        return;
-      }
+      // ⭐ may be tapped on any country; the server moves it to an Uzbek number
+      // on save when one exists (only Uzbek numbers are dialable).
       const digits =
         phoneInput.input.value.replace(/\D/g, "") ||
         stripDialCode(/** @type {string} */ (phone?.phone), currentCountry);

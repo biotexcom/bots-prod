@@ -10,6 +10,7 @@ import { mountForm } from "./src/mount-form.js";
 import { createNavStack } from "./src/nav.js";
 import { enableEdgeSwipe } from "./src/nav-swipe.js";
 import { createSkeleton } from "./src/ui/components/ios-skeleton.js";
+import { assemblePhone } from "./src/utils/phone.js";
 
 // 0. Global error reporting
 window.addEventListener("error", (e) => {
@@ -75,6 +76,7 @@ const params = new URLSearchParams(globalThis.location?.search ?? "");
 const contactId = Number(params.get("contact_id")) || 0;
 const mode = params.get("mode");
 const prefillPhone = params.get("phone") || "";
+const prefillCountry = params.get("country") || "UZ";
 
 // 6. Boot — create mode, embedded data, or API fetch
 const embeddedEl = document.getElementById("__DATA__");
@@ -94,8 +96,8 @@ if (mode === "create" || (!contactId && !IS_DEV)) {
         ...EMPTY_FORM,
         phones: [{
           id: -1,
-          phone: prefillPhone,
-          country_code: "UZ",
+          phone: assemblePhone(prefillCountry, prefillPhone),
+          country_code: prefillCountry,
           is_primary: true,
           has_telegram: false,
           telegram_username: null,
