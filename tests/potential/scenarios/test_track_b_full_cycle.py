@@ -230,6 +230,7 @@ async def test_analyses_cycle_treatment_cancel_not_treated(
         contact_id=contact.id,
         telegram_id=99,
         previous_event_id=treatment_id,
+        cancel_date=date(2026, 5, 1),
         original_lang="ru",
         normalized_by_llm=False,
     )

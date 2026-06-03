@@ -81,10 +81,16 @@ def compute_treatment(
             if rc == ReasonCode.NOT_TREATED.value:
                 chain_ids = set()
                 treatment_event_id = None
+                raw_cancel = p.get("cancel_date")
+                closed_at = (
+                    parse_iso_date(str(raw_cancel))
+                    if raw_cancel
+                    else ev.created_at.date()
+                )
                 state = TreatmentState(
                     kind=TrackBStageKind.CLOSED_NEGATIVE,
                     treatment_end_date=state.treatment_end_date,
-                    closed_at=ev.created_at.date(),
+                    closed_at=closed_at,
                     closed_reason_code=rc,
                     full_ru=str(p.get("full_ru", "")),
                     full_uz=str(p.get("full_uz", "")),

@@ -367,6 +367,7 @@ async def test_cancel_treatment_not_treated(
         contact_id=1,
         telegram_id=100,
         previous_event_id=10,
+        cancel_date=date(2026, 6, 15),
         original_lang="ru",
         normalized_by_llm=False,
         full_ru="не пошла в аптеку",
@@ -379,6 +380,7 @@ async def test_cancel_treatment_not_treated(
         payload={
             "previous_event_id": 10,
             "reason_code": ReasonCode.NOT_TREATED.value,
+            "cancel_date": "2026-06-15",
             "full_ru": "не пошла в аптеку",
             "full_uz": "dorixonaga bormagan",
             "original_lang": "ru",

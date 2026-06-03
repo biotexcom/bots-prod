@@ -1,11 +1,15 @@
-"""[❌ Не лечилась] TextInputWithLLMFlow from sub-treatment (not_treated).
+"""[❌ Не лечилась] compound 2-stage flow: reason text → cancel-date calendar.
 
-Phase S50 — interactive CLI normalization, direct save after confirmation.
+Stage 1 (CLI normalization) writes ZERO DB events (partial-flow safety).
+Stage 2 calls cancel_treatment_not_treated with the chosen cancel_date — the
+date the woman dropped treatment, which drives the CLOSED_NEGATIVE close date
+(Bug 3 / 9b). Mirrors analyses_cancel_flow.py.
 """
 
 from __future__ import annotations
 
 import contextlib
+from typing import Literal
 
 import structlog
 from aiogram import Bot, F, Router
@@ -18,6 +22,7 @@ from dishka import FromDishka
 from dishka.integrations.aiogram import inject
 
 from libs.config import Settings
+from libs.flows.date_picker import build_calendar
 from libs.flows.text_input_cli import handle_confirm_callback, start_cli_normalization
 from libs.flows.text_input_llm import (
     FlowStepAction,
@@ -25,19 +30,25 @@ from libs.flows.text_input_llm import (
     TextInputLLMConfig,
     create_text_input_llm_router,
 )
-from libs.templates.flows import FlowPrompts, flow_prompt_text_input
+from libs.i18n import _lang_var
+from libs.telegram.calendar import CalendarCallback
+from libs.templates.flows import FlowPrompts, static_prompt
 from potential.features.potential_pipeline.callbacks import (
     TrackBSub,
     TrackBSubAction,
 )
 from potential.features.potential_pipeline.render.flow_screen import (
     make_flow_screen_builder,
+    show_stage2_calendar,
 )
 from potential.features.potential_pipeline.render.repost import (
     repost_main_card_fresh,
 )
 from potential.features.potential_pipeline.render.sub_treatment import (
     fire_and_forget_sub_treatment_render,
+)
+from potential.features.potential_pipeline.templates.action_prompts import (
+    ActionPrompts,
 )
 from potential.providers.normalizer import NormalizerProcessManager
 from potential.repositories.redis_potential_session import RedisPotentialSession
@@ -55,18 +66,21 @@ class TreatmentCancelSG(StatesGroup):
     waiting_input = State()
     waiting_normalizing = State()
     waiting_llm_review = State()
+    waiting_date = State()
 
 
 def create_treatment_cancel_flow_router() -> Router:
     config = TextInputLLMConfig(
         states=TreatmentCancelSG,
         entry_filter=TrackBSub.filter(F.action == TrackBSubAction.TREATMENT_CANCEL),
-        prompt_text=flow_prompt_text_input,
+        prompt_text=static_prompt(ActionPrompts.treatment_cancel_text),
         btn_cancel_label=FlowPrompts.flow_cancel_label(),
         screen_builder=make_flow_screen_builder(track_context="treatment"),
     )
     parent = Router(name="treatment_cancel_flow")
     parent.include_router(create_text_input_llm_router(config))
+
+    # ===== Stage 1: CLI normalization → stash in FSM → show calendar =====
 
     @parent.message(TreatmentCancelSG.waiting_input, F.text)
     @inject
@@ -81,7 +95,7 @@ def create_treatment_cancel_flow_router() -> Router:
             state,
             bot,
             process_manager,
-            event_context="причина отмены лечения",
+            event_context="причина, почему не лечилась",
         )
 
     @parent.callback_query(
@@ -93,11 +107,8 @@ def create_treatment_cancel_flow_router() -> Router:
         cb: CallbackQuery,
         state: FSMContext,
         process_manager: FromDishka[NormalizerProcessManager],
-        canceller: FromDishka[TreatmentCanceller],
         card_fetcher: FromDishka[CardFetcher],
-        pot_session: FromDishka[RedisPotentialSession],
         bot: FromDishka[Bot],
-        settings: FromDishka[Settings],
     ) -> None:
         ctx = await handle_confirm_callback(cb, state, bot, process_manager)
         if ctx is None:
@@ -109,38 +120,33 @@ def create_treatment_cancel_flow_router() -> Router:
         prev = card.track_b.treatment_event_id
         if prev is None:
             logger.warning(
-                "treatment_cancel_no_active_treatment",
+                "treatment_cancel_no_active_treatment_stage1",
                 telegram_id=ctx.telegram_id,
                 contact_id=ctx.entity_id,
             )
             await state.clear()
             return
-        cli_msg_ids = ctx.cli_msg_ids
-        entry_msg_id = ctx.entry_msg_id
-        await state.clear()
-        await canceller.cancel_treatment_not_treated(
-            contact_id=ctx.entity_id,
-            telegram_id=ctx.telegram_id,
-            previous_event_id=prev,
-            original_lang="ru",
-            normalized_by_llm=True,
+        await state.update_data(
             full_ru=ctx.full_ru,
             full_uz=ctx.full_uz,
+            previous_event_id=prev,
         )
-        card2 = await card_fetcher.fetch_card(
-            contact_id=ctx.entity_id,
+        await state.set_state(TreatmentCancelSG.waiting_date)
+        calendar_msg = await show_stage2_calendar(
+            bot=bot,
+            cancel_label=FlowPrompts.calendar_cancel_label(),
+            card_fetcher=card_fetcher,
+            lang=_lang_var.get(),
+            track_context="treatment",
+            full_ru_override=ctx.full_ru,
+            full_uz_override=ctx.full_uz,
             telegram_id=ctx.telegram_id,
+            entity_id=ctx.entity_id,
+            send_new=True,
+            title_text=ActionPrompts.treatment_cancel_date(),
         )
-        # Bug #1: re-post the card fresh (deletes old card + CLI clutter).
-        await repost_main_card_fresh(
-            bot,
-            pot_session,
-            telegram_id=ctx.telegram_id,
-            card=card2,
-            old_msg_id=entry_msg_id,
-            clutter_msg_ids=[i for i in cli_msg_ids if i],
-            webapp_url=settings.call.webapp_url,
-        )
+        if calendar_msg:
+            await state.update_data(calendar_msg_id=calendar_msg.message_id)
 
     @parent.callback_query(
         StateFilter(
@@ -150,7 +156,7 @@ def create_treatment_cancel_flow_router() -> Router:
         FlowStepCb.filter(F.step == FlowStepAction.CANCEL),
     )
     @inject
-    async def on_cancel(
+    async def stage1_cancel(
         cb: CallbackQuery,
         state: FSMContext,
         card_fetcher: FromDishka[CardFetcher],
@@ -159,23 +165,143 @@ def create_treatment_cancel_flow_router() -> Router:
         assert cb.from_user is not None
         data = await state.get_data()
         telegram_id = cb.from_user.id
-        entity_id = int(data.get("contact_id", 0))
+        contact_id = int(data.get("contact_id", 0))
         entry_msg_id = int(data.get("entry_msg_id", 0))
         cli_msg_ids: list[int] = list(data.get("cli_msg_ids", []))
         logger.info(
             "normalizer_cancelled",
             tid=telegram_id,
-            contact_id=entity_id,
+            contact_id=contact_id,
             correction_count=int(data.get("correction_count", 0)),
         )
         await state.set_state(None)
         if cli_msg_ids:
             with contextlib.suppress(*_TG_ERRORS):
                 await bot.delete_messages(telegram_id, cli_msg_ids)
+        if not contact_id or not entry_msg_id:
+            return
+        card = await card_fetcher.fetch_card(
+            contact_id=contact_id,
+            telegram_id=telegram_id,
+        )
+        fire_and_forget_sub_treatment_render(
+            bot,
+            telegram_id,
+            card=card,
+            msg_id=entry_msg_id,
+        )
+
+    # ===== Stage 2: calendar pick → cancel_treatment_not_treated → main card =
+
+    @parent.callback_query(
+        StateFilter(TreatmentCancelSG.waiting_date),
+        CalendarCallback.filter(),
+    )
+    @inject
+    async def stage2_calendar_step(
+        cb: CallbackQuery,
+        callback_data: CalendarCallback,
+        state: FSMContext,
+        canceller: FromDishka[TreatmentCanceller],
+        card_fetcher: FromDishka[CardFetcher],
+        pot_session: FromDishka[RedisPotentialSession],
+        bot: FromDishka[Bot],
+        settings: FromDishka[Settings],
+    ) -> None:
+        lang = _lang_var.get()
+        calendar = build_calendar(lang)
+        selected, chosen = await calendar.process_selection(cb, callback_data)
+        if not selected:
+            return
+        assert chosen is not None
+        assert cb.from_user is not None
+        telegram_id = cb.from_user.id
+        data = await state.get_data()
+        entity_id = int(data.get("contact_id", 0))
+        entry_msg_id = int(data.get("entry_msg_id", 0))
+        calendar_msg_id = int(data.get("calendar_msg_id", 0))
+        cli_msg_ids: list[int] = list(data.get("cli_msg_ids", []))
+        previous_event_id = int(data.get("previous_event_id", 0))
+        if not entity_id or not previous_event_id:
+            logger.warning(
+                "treatment_cancel_stage2_missing_fsm_data",
+                telegram_id=telegram_id,
+                contact_id=entity_id,
+                previous_event_id=previous_event_id,
+            )
+            await state.clear()
+            return
+        full_ru = str(data.get("full_ru", ""))
+        full_uz = str(data.get("full_uz", ""))
+        await state.clear()
+        narrowed_lang: Literal["ru", "uz"] = "uz" if _lang_var.get() == "uz" else "ru"
+        await canceller.cancel_treatment_not_treated(
+            contact_id=entity_id,
+            telegram_id=telegram_id,
+            previous_event_id=previous_event_id,
+            cancel_date=chosen.date(),
+            original_lang=narrowed_lang,
+            normalized_by_llm=True,
+            full_ru=full_ru,
+            full_uz=full_uz,
+        )
+        logger.info(
+            "treatment_cancel_saved_via_calendar",
+            telegram_id=telegram_id,
+            contact_id=entity_id,
+            cancel_date=chosen.date().isoformat(),
+        )
         card = await card_fetcher.fetch_card(
             contact_id=entity_id,
             telegram_id=telegram_id,
         )
+        # Bug #1: re-post the card fresh (deletes old card + calendar + CLI).
+        await repost_main_card_fresh(
+            bot,
+            pot_session,
+            telegram_id=telegram_id,
+            card=card,
+            old_msg_id=entry_msg_id,
+            clutter_msg_ids=[i for i in [calendar_msg_id, *cli_msg_ids] if i],
+            webapp_url=settings.call.webapp_url,
+        )
+
+    # ===== Stage 2 CANCEL: calendar → restore sub-treatment sub-card =====
+
+    @parent.callback_query(
+        StateFilter(TreatmentCancelSG.waiting_date),
+        FlowStepCb.filter(F.step == FlowStepAction.CANCEL),
+    )
+    @inject
+    async def stage2_cancel(
+        cb: CallbackQuery,
+        state: FSMContext,
+        card_fetcher: FromDishka[CardFetcher],
+        bot: FromDishka[Bot],
+    ) -> None:
+        assert cb.from_user is not None
+        data = await state.get_data()
+        telegram_id = cb.from_user.id
+        contact_id = data.get("contact_id")
+        entry_msg_id = data.get("entry_msg_id")
+        calendar_msg_id = int(data.get("calendar_msg_id", 0))
+        cli_msg_ids: list[int] = list(data.get("cli_msg_ids", []))
+        if contact_id is None or entry_msg_id is None:
+            logger.warning(
+                "treatment_cancel_stage2_cancel_missing_fsm",
+                telegram_id=telegram_id,
+            )
+            await state.clear()
+            return
+        await state.set_state(None)
+        card = await card_fetcher.fetch_card(
+            contact_id=int(contact_id),
+            telegram_id=telegram_id,
+        )
+        delete_ids = [i for i in [calendar_msg_id, *cli_msg_ids] if i]
+        if delete_ids:
+            with contextlib.suppress(*_TG_ERRORS):
+                await bot.delete_messages(telegram_id, delete_ids)
         fire_and_forget_sub_treatment_render(
             bot,
             telegram_id,

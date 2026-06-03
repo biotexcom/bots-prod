@@ -330,6 +330,7 @@ class TreatmentCanceller(Protocol):
         contact_id: int,
         telegram_id: int,
         previous_event_id: int,
+        cancel_date: date,
         original_lang: Literal["ru", "uz"],
         normalized_by_llm: bool,
         full_ru: str = "",
