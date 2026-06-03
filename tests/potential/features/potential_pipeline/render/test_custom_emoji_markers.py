@@ -27,10 +27,10 @@ def _phone(
 class TestListFormattingMarkers:
     def test_whatsapp_uses_custom_emoji(self) -> None:
         p = _phone(has_whatsapp=True)
-        lines = _format_phone_row(p, 1)
+        lines = _format_phone_row(p, 1, show_star=True)
         assert any("tg-emoji" in line for line in lines)
 
     def test_telegram_uses_custom_emoji(self) -> None:
         p = _phone(has_telegram=True)
-        lines = _format_phone_row(p, 1)
+        lines = _format_phone_row(p, 1, show_star=True)
         assert any("tg-emoji" in line for line in lines)

@@ -222,7 +222,7 @@ def _bmi_icon(bmi: float) -> str:
     return "✅"
 
 
-def _format_phone_row(p: ContactPhone, index: int) -> list[str]:
+def _format_phone_row(p: ContactPhone, index: int, *, show_star: bool) -> list[str]:
     """Phase S12: HTML-escape `telegram_username` (trainee-supplied) — main
     card uses `parse_mode="HTML"`. `phone` is digits-only by Pydantic validator
     so it's safe; we still escape to be defensive (zero cost on digit strings).
@@ -236,7 +236,7 @@ def _format_phone_row(p: ContactPhone, index: int) -> list[str]:
     )
 
     marks: list[str] = []
-    if p.is_primary:
+    if p.is_primary and show_star:
         marks.append("⭐")
     if p.has_telegram:
         marks.append(custom_emoji_tag(TELEGRAM_EMOJI_ID, "📱"))
@@ -285,7 +285,7 @@ def format_card_header(contact: Contact, phones: list[ContactPhone]) -> str:
         lines.append("")
         lines.append(_t(ru="📞 Телефоны:", uz="📞 Telefonlar:"))
         for i, p in enumerate(phones, start=1):
-            lines.extend(_format_phone_row(p, i))
+            lines.extend(_format_phone_row(p, i, show_star=contact.has_uz_phone))
 
     # Blood type + children
     tail: list[str] = []
