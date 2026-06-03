@@ -199,6 +199,13 @@ async def _normalization_task(
             FlowStepCb(step=FlowStepAction.CANCEL).pack(),
             style="primary",
         )
+        # Bug 8 (+ C1): leave the busy window BEFORE sending the banner so a
+        # transient Telegram send failure can never strand the manager in
+        # waiting_normalizing (a hard content block with no buttons). The banner
+        # carries a Cancel button; waiting_llm_review's card content-rule
+        # («используйте кнопки меню») and the flow's CANCEL handler then apply.
+        review_state = current.replace("waiting_normalizing", "waiting_llm_review")
+        await state.set_state(review_state)
         err_msg = await bot.send_message(
             chat_id=tid,
             text=classified.text,
@@ -210,11 +217,6 @@ async def _normalization_task(
         # so a later Cancel removes the input too (design §3.4).
         cli_msg_ids.append(err_msg.message_id)
         await state.update_data(cli_msg_ids=cli_msg_ids)
-        # Bug 8: leave the busy window — the error banner carries a Cancel
-        # button, so move to waiting_llm_review where the card content-rule
-        # («используйте кнопки меню») and the flow's CANCEL handler apply.
-        review_state = current.replace("waiting_normalizing", "waiting_llm_review")
-        await state.set_state(review_state)
         return
 
     is_clarification = final_text.lstrip().startswith("❓")
@@ -249,6 +251,15 @@ async def _normalization_task(
         )
         display_text = f"{normalized}\n\n{FlowPrompts.confirm_question()}"
 
+    # Bug 8 (+ C1): leave the busy window BEFORE sending the card. A
+    # clarification «❓…» returns to waiting_input (the manager answers); a
+    # normalized result goes to waiting_llm_review (the ✅/✏️/◀ confirm card).
+    # Transitioning first guarantees a transient Telegram send failure can never
+    # strand the manager in waiting_normalizing (a hard content block with no
+    # buttons) — they fall back to the soft review/input state instead.
+    target = "waiting_input" if is_clarification else "waiting_llm_review"
+    await state.set_state(current.replace("waiting_normalizing", target))
+
     final_msgs = await send_llm_text(bot, tid, display_text, reply_markup=reply_markup)
     cli_msg_ids.extend(msg.message_id for msg in final_msgs)
 
@@ -259,16 +270,6 @@ async def _normalization_task(
         response_text=final_text,
         is_clarification=is_clarification,
     )
-
-    # Bug 8: leave the busy window. A clarification «❓…» goes back to
-    # waiting_input (the manager answers); a normalized result goes to
-    # waiting_llm_review (the ✅/✏️/◀ confirm card).
-    if is_clarification:
-        input_state = current.replace("waiting_normalizing", "waiting_input")
-        await state.set_state(input_state)
-    else:
-        review_state = current.replace("waiting_normalizing", "waiting_llm_review")
-        await state.set_state(review_state)
 
     await state.update_data(
         cli_msg_ids=cli_msg_ids,

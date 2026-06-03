@@ -6,7 +6,8 @@ from collections.abc import AsyncIterator, MutableMapping
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock, patch
 
-from aiogram.exceptions import TelegramRetryAfter
+import pytest
+from aiogram.exceptions import TelegramBadRequest, TelegramRetryAfter
 from structlog.testing import capture_logs
 
 from libs.flows.text_input_cli import (
@@ -326,6 +327,8 @@ class TestNormalizationTaskStoresPureText:
         shown = bot.send_message.await_args.kwargs["text"]
         assert "Доксициклин 14 дней." in shown
         assert "Подтверждаешь?" in shown
+        # Bug 8: a normalized result leaves the busy window for the confirm card.
+        state.set_state.assert_awaited_once_with("OtherFlowSG:waiting_llm_review")
 
     async def test_overlong_display_split_not_truncated(self) -> None:
         # A >4096-char normalization is delivered IN FULL across several
@@ -346,6 +349,8 @@ class TestNormalizationTaskStoresPureText:
         assert stored == "❓ Уточните дозировку"
         shown = bot.send_message.await_args.kwargs["text"]
         assert shown == "❓ Уточните дозировку"
+        # Bug 8: a clarification «❓…» returns to waiting_input (manager answers).
+        state.set_state.assert_awaited_once_with("OtherFlowSG:waiting_input")
 
     async def test_review_message_delivered_when_text_has_html_chars(self) -> None:
         # Bug #2: a normalized note containing "<" must still be delivered.
@@ -381,6 +386,40 @@ class TestNormalizationTaskStoresPureText:
 
         assert bot.send_message.await_count == 2
         assert bot.send_message.await_args_list[1].kwargs["parse_mode"] is None
+
+    async def test_send_failure_still_leaves_busy_window(self) -> None:
+        # C1: a transient Telegram failure while delivering the confirm card must
+        # NOT strand the manager in waiting_normalizing — a hard content block
+        # with no buttons («дождитесь ответа модели») they could not escape
+        # except via /start. The state leaves the busy window BEFORE the send,
+        # so a send failure drops them into the soft waiting_llm_review instead.
+        from unittest.mock import patch
+
+        import libs.flows.text_input_cli as mod
+
+        state = AsyncMock()
+        state.get_state.return_value = "OtherFlowSG:waiting_normalizing"
+        bot = AsyncMock()
+        # "chat not found" is re-raised by _send_one (not the parse-fallback case).
+        bot.send_message.side_effect = TelegramBadRequest(
+            method=MagicMock(), message="chat not found"
+        )
+        pm = AsyncMock()
+
+        with (
+            patch.object(
+                mod,
+                "stream_to_draft",
+                new=AsyncMock(return_value=("Доксициклин 14 дней.", None)),
+            ),
+            pytest.raises(TelegramBadRequest),
+        ):
+            await mod._normalization_task(
+                42, bot, pm, state, prompt="p", entity_id=100, cli_msg_ids=[1]
+            )
+
+        # Busy window was left before the (failing) send — never stuck in it.
+        state.set_state.assert_awaited_once_with("OtherFlowSG:waiting_llm_review")
 
 
 class TestKillOnFirstInput:
@@ -449,6 +488,12 @@ class TestNormalizationErrorBranch:
         state, _pm, _ = await self._run_error("overloaded")
         saved = state.update_data.await_args.kwargs["cli_msg_ids"]
         assert saved == [1, 2, 999]
+
+    async def test_error_leaves_busy_window(self) -> None:
+        # Bug 8: the error banner carries a Cancel button, so the flow leaves
+        # waiting_normalizing for waiting_llm_review (soft block + CANCEL reachable).
+        state, _pm, _ = await self._run_error("overloaded")
+        state.set_state.assert_awaited_once_with("VerdictTreatmentSG:waiting_llm_review")
 
     async def test_error_kills_process(self) -> None:
         _, pm, _ = await self._run_error("overloaded")
