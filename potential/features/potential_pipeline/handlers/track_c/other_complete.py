@@ -32,6 +32,9 @@ from potential.features.potential_pipeline.render.main_card import (
 from potential.features.potential_pipeline.render.sub_other import (
     fire_and_forget_sub_other_render,
 )
+from potential.features.potential_pipeline.templates.action_prompts import (
+    ActionPrompts,
+)
 from potential.services.protocols import CardFetcher, OtherCompleter
 
 logger = structlog.get_logger(__name__)
@@ -96,7 +99,7 @@ def create_other_complete_router() -> Router:
             cb.bot,
             chat_id=telegram_id,
             message_id=cb.message.message_id,
-            text=f"{header}\n\n{FlowPrompts.date_picker()}",
+            text=f"{header}\n\n{ActionPrompts.other_complete_date()}",
             reply_markup=kb,
         )
         logger.info(

@@ -228,7 +228,7 @@ def _state_key(state_obj: object) -> str:
 
 
 def _register_text_states(content_mw: ContentFilterMiddleware) -> None:
-    """Register ContentRules for waiting_input + waiting_normalizing + waiting_llm_review.
+    """Register ContentRules for the waiting_input/normalizing/llm_review states.
 
     Bug 8: the busy window (waiting_normalizing, model streaming) blocks all
     content with «дождитесь ответа модели»; the confirm card (waiting_llm_review,

@@ -28,7 +28,7 @@ from libs.flows.text_input_llm import (
 )
 from libs.i18n import _lang_var
 from libs.telegram.calendar import CalendarCallback
-from libs.templates.flows import FlowPrompts, flow_prompt_text_input
+from libs.templates.flows import FlowPrompts, static_prompt
 from potential.features.potential_pipeline.callbacks import (
     TrackCSub,
     TrackCSubAction,
@@ -42,6 +42,9 @@ from potential.features.potential_pipeline.render.repost import (
 )
 from potential.features.potential_pipeline.render.sub_other import (
     fire_and_forget_sub_other_render,
+)
+from potential.features.potential_pipeline.templates.action_prompts import (
+    ActionPrompts,
 )
 from potential.providers.normalizer import NormalizerProcessManager
 from potential.repositories.redis_potential_session import RedisPotentialSession
@@ -63,7 +66,7 @@ def create_other_reschedule_router() -> Router:
     config = TextInputLLMConfig(
         states=OtherRescheduleSG,
         entry_filter=TrackCSub.filter(F.action == TrackCSubAction.OTHER_RESCHEDULE),
-        prompt_text=flow_prompt_text_input,
+        prompt_text=static_prompt(ActionPrompts.other_reschedule_text),
         btn_cancel_label=FlowPrompts.flow_cancel_label(),
         screen_builder=make_flow_screen_builder(track_context="other"),
     )
@@ -118,6 +121,7 @@ def create_other_reschedule_router() -> Router:
             telegram_id=ctx.telegram_id,
             entity_id=ctx.entity_id,
             send_new=True,
+            title_text=ActionPrompts.other_reschedule_date(),
         )
         if calendar_msg:
             await state.update_data(calendar_msg_id=calendar_msg.message_id)

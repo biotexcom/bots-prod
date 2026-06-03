@@ -36,6 +36,9 @@ from potential.features.potential_pipeline.render.main_card import (
 from potential.features.potential_pipeline.render.sub_analyses_waiting import (
     fire_and_forget_sub_analyses_waiting_render,
 )
+from potential.features.potential_pipeline.templates.action_prompts import (
+    ActionPrompts,
+)
 from potential.services.protocols import AnalysisSubmissionMarker, CardFetcher
 
 logger = structlog.get_logger(__name__)
@@ -52,7 +55,7 @@ class _NeverEntry(Filter):
 
 async def _title_text(telegram_id: int, entity_id: int, lang: str) -> str:
     _ = telegram_id, entity_id, lang
-    return FlowPrompts.date_picker()
+    return ActionPrompts.analyses_submit_date()
 
 
 def create_analyses_submit_router() -> Router:
@@ -117,7 +120,7 @@ def create_analyses_submit_router() -> Router:
             cb.bot,
             chat_id=telegram_id,
             message_id=cb.message.message_id,
-            text=f"{header}\n\n{FlowPrompts.date_picker()}",
+            text=f"{header}\n\n{ActionPrompts.analyses_submit_date()}",
             reply_markup=kb,
         )
         logger.info(

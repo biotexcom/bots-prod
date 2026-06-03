@@ -44,6 +44,9 @@ from potential.features.potential_pipeline.render.main_card import (
 from potential.features.potential_pipeline.render.sub_donor_verdict import (
     fire_and_forget_sub_donor_verdict_render as _fire_sub_render_default,
 )
+from potential.features.potential_pipeline.templates.action_prompts import (
+    ActionPrompts,
+)
 from potential.features.potential_pipeline.templates.analysis_templates import (
     DonorVerdictOkTemplates,
 )
@@ -101,7 +104,7 @@ async def enter_donor_verdict_picker(
     if card is not None:
         title = (
             f"{build_flow_screen_text(card=card, track_context='doctor_2nd')}"
-            f"\n\n{FlowPrompts.date_picker()}"
+            f"\n\n{ActionPrompts.donor_verdict_ok_date()}"
         )
     else:
         title = DonorVerdictOkTemplates.picker_title()

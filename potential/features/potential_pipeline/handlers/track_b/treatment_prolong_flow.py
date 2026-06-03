@@ -24,7 +24,7 @@ from libs.flows.text_input_llm import (
     TextInputLLMConfig,
     create_text_input_llm_router,
 )
-from libs.i18n import _lang_var, _t
+from libs.i18n import _lang_var
 from libs.telegram.calendar import CalendarCallback
 from libs.templates.flows import FlowPrompts
 from potential.features.potential_pipeline.callbacks import (
@@ -41,6 +41,9 @@ from potential.features.potential_pipeline.render.repost import (
 from potential.features.potential_pipeline.render.sub_treatment import (
     fire_and_forget_sub_treatment_render,
 )
+from potential.features.potential_pipeline.templates.action_prompts import (
+    ActionPrompts,
+)
 from potential.providers.normalizer import TreatmentNormalizerProcessManager
 from potential.repositories.redis_potential_session import RedisPotentialSession
 from potential.services.protocols import (
@@ -54,10 +57,7 @@ _TG_ERRORS = (TelegramBadRequest, TelegramNotFound)
 
 
 async def _prolong_prompt(_tid: int, _eid: int, _lang: str) -> str:
-    return _t(
-        ru="<b>«⛔ Лечение будет перезаписано»</b>",
-        uz="<b>«⛔ Davolash qayta yoziladi»</b>",
-    )
+    return ActionPrompts.treatment_prolong_text()
 
 
 class TreatmentProlongSG(StatesGroup):
@@ -126,6 +126,7 @@ def create_treatment_prolong_flow_router() -> Router:
             telegram_id=ctx.telegram_id,
             entity_id=ctx.entity_id,
             send_new=True,
+            title_text=ActionPrompts.treatment_prolong_date(),
         )
         if calendar_msg:
             await state.update_data(calendar_msg_id=calendar_msg.message_id)

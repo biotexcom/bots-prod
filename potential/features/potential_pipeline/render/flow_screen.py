@@ -159,6 +159,7 @@ async def show_stage2_calendar(
     telegram_id: int = 0,
     entity_id: int = 0,
     send_new: bool = False,
+    title_text: str = "",
 ) -> Message | None:
     from libs.flows.date_picker import build_calendar
 
@@ -187,7 +188,7 @@ async def show_stage2_calendar(
         full_ru_override=full_ru_override,
         full_uz_override=full_uz_override,
     )
-    text = f"{header_block}\n\n{FlowPrompts.date_picker()}"
+    text = f"{header_block}\n\n{title_text or FlowPrompts.date_picker()}"
     if send_new:
         return await bot.send_message(
             tid,

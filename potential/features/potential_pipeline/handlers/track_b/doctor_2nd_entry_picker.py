@@ -34,6 +34,9 @@ from potential.features.potential_pipeline.render.main_card import (
 from potential.features.potential_pipeline.render.sub_track_b_menu import (
     fire_and_forget_sub_track_b_menu_render,
 )
+from potential.features.potential_pipeline.templates.action_prompts import (
+    ActionPrompts,
+)
 from potential.models.enums import TrackBStageKind
 from potential.services.protocols import CardFetcher, Doctor2ndScheduler
 
@@ -85,7 +88,7 @@ async def enter_doctor_2nd_picker(
     )
     await state.set_state(Doctor2ndEntryPickerSG.waiting_date)
     header = build_flow_screen_text(card=card, track_context="doctor_2nd")
-    text = f"{header}\n\n{FlowPrompts.date_picker()}"
+    text = f"{header}\n\n{ActionPrompts.doctor_2nd_date()}"
     await edit_message(
         callback.bot,
         chat_id=callback.from_user.id,
@@ -102,7 +105,7 @@ async def enter_doctor_2nd_picker(
 
 async def _title_text(telegram_id: int, entity_id: int, lang: str) -> str:
     _ = telegram_id, entity_id, lang
-    return FlowPrompts.date_picker()
+    return ActionPrompts.doctor_2nd_date()
 
 
 def create_doctor_2nd_entry_picker_router() -> Router:

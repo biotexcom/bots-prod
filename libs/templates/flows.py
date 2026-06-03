@@ -7,9 +7,15 @@ user's `_lang_var`.
 
 from __future__ import annotations
 
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 
 from libs.i18n import _t
+
+# Mirrors `AsyncStrGetter` / `AsyncTitleGetter` in `libs.flows.*` — declared
+# here (a plain alias, no runtime import) to avoid a libs.templates ↔ libs.flows
+# import cycle.
+AsyncStrGetter = Callable[[int, int, str], Awaitable[str]]
 
 
 @dataclass(frozen=True, slots=True)
@@ -82,4 +88,24 @@ async def flow_prompt_text_input(
     return FlowPrompts.text_input()
 
 
-__all__ = ["FlowPrompts", "flow_prompt_text_input"]
+def static_prompt(getter: Callable[[], str]) -> AsyncStrGetter:
+    """Adapt a sync no-arg bilingual template method to `AsyncStrGetter`.
+
+    Used by `TextInputLLMConfig.prompt_text` / `DatePickerConfig.title_text`
+    consumers that want a fixed per-action prompt (Bug 3). The trainee's
+    context is implicit from the button she tapped, so the (tid, eid, lang)
+    args are intentionally unused — `_t` resolves the language via `_lang_var`.
+    """
+
+    async def _getter(_telegram_id: int, _entity_id: int, _lang: str) -> str:
+        return getter()
+
+    return _getter
+
+
+__all__ = [
+    "AsyncStrGetter",
+    "FlowPrompts",
+    "flow_prompt_text_input",
+    "static_prompt",
+]

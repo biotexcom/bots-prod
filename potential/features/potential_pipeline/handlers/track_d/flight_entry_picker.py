@@ -25,6 +25,9 @@ from potential.features.potential_pipeline.render.flow_screen import (
 from potential.features.potential_pipeline.render.main_card import (
     fire_and_forget_card_render,
 )
+from potential.features.potential_pipeline.templates.action_prompts import (
+    ActionPrompts,
+)
 from potential.services.protocols import CardFetcher, FlightRescheduler
 
 logger = structlog.get_logger(__name__)
@@ -61,7 +64,7 @@ async def enter_flight_entry_picker(
         telegram_id=telegram_id,
     )
     header_block = build_flow_screen_text(card=card, track_context="flight")
-    text = f"{header_block}\n\n{FlowPrompts.date_picker()}"
+    text = f"{header_block}\n\n{ActionPrompts.flight_entry_date()}"
     await edit_message(
         cb.bot,
         chat_id=telegram_id,

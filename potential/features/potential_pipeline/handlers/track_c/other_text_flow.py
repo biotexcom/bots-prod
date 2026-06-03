@@ -26,7 +26,7 @@ from libs.i18n import _lang_var
 from libs.telegram.calendar import CalendarCallback
 from libs.telegram.colored_button import styled_button
 from libs.telegram.edit_message import edit_message
-from libs.templates.flows import FlowPrompts, flow_prompt_text_input
+from libs.templates.flows import FlowPrompts, static_prompt
 from potential.features.potential_pipeline.handlers.track_c.states import (
     OtherFlowSG,
 )
@@ -40,6 +40,9 @@ from potential.features.potential_pipeline.render.main_card import (
 )
 from potential.features.potential_pipeline.render.repost import (
     repost_main_card_fresh,
+)
+from potential.features.potential_pipeline.templates.action_prompts import (
+    ActionPrompts,
 )
 from potential.features.potential_pipeline.templates.track_c import (
     OtherFlowTemplates,
@@ -88,7 +91,7 @@ async def enter_other_flow(
     )
     await state.set_state(OtherFlowSG.waiting_input)
 
-    prompt = FlowPrompts.text_input()
+    prompt = ActionPrompts.other_describe_text()
     if card_fetcher:
         card = await card_fetcher.fetch_card(
             contact_id=contact_id,
@@ -119,7 +122,7 @@ def create_other_text_flow_router() -> Router:
     config = TextInputLLMConfig(
         states=OtherFlowSG,
         entry_filter=_NeverEntry(),
-        prompt_text=flow_prompt_text_input,
+        prompt_text=static_prompt(ActionPrompts.other_describe_text),
         btn_cancel_label=FlowPrompts.flow_cancel_label(),
         screen_builder=make_flow_screen_builder(track_context="other"),
     )
@@ -175,6 +178,7 @@ def create_other_text_flow_router() -> Router:
             telegram_id=ctx.telegram_id,
             entity_id=ctx.entity_id,
             send_new=True,
+            title_text=ActionPrompts.other_until_date(),
         )
         if calendar_msg:
             await state.update_data(calendar_msg_id=calendar_msg.message_id)

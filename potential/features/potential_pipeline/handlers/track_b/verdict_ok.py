@@ -32,6 +32,9 @@ from potential.features.potential_pipeline.render.main_card import (
 from potential.features.potential_pipeline.render.sub_doctor_1st import (
     fire_and_forget_sub_doctor_1st_render,
 )
+from potential.features.potential_pipeline.templates.action_prompts import (
+    ActionPrompts,
+)
 from potential.services.protocols import AnalysisVerdictRecorder, CardFetcher
 
 logger = structlog.get_logger(__name__)
@@ -96,7 +99,7 @@ def create_verdict_ok_router() -> Router:
             cb.bot,
             chat_id=telegram_id,
             message_id=cb.message.message_id,
-            text=f"{header}\n\n{FlowPrompts.date_picker()}",
+            text=f"{header}\n\n{ActionPrompts.verdict_ok_date()}",
             reply_markup=kb,
         )
         logger.info(

@@ -47,6 +47,9 @@ from potential.features.potential_pipeline.render.flow_screen import (
 from potential.features.potential_pipeline.render.main_card import (
     fire_and_forget_card_render,
 )
+from potential.features.potential_pipeline.templates.action_prompts import (
+    ActionPrompts,
+)
 from potential.features.potential_pipeline.templates.analysis_templates import (
     SubAnalysesWaitingTemplates,
 )
@@ -124,7 +127,7 @@ async def enter_analyses_picker(
             track_context="analyses",
             program_type=program_type,
         )
-        title = f"{header}\n\n{FlowPrompts.date_picker()}"
+        title = f"{header}\n\n{ActionPrompts.analyses_appointment_date()}"
     else:
         title = (
             SubAnalysesWaitingTemplates.picker_title_retake()

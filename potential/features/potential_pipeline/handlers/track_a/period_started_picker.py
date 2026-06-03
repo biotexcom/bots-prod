@@ -29,6 +29,9 @@ from potential.features.potential_pipeline.render.main_card import (
 from potential.features.potential_pipeline.render.sub_period import (
     fire_and_forget_sub_period_render,
 )
+from potential.features.potential_pipeline.templates.action_prompts import (
+    ActionPrompts,
+)
 from potential.services.protocols import CardFetcher, PeriodWaitingCompleter
 
 logger = structlog.get_logger(__name__)
@@ -101,7 +104,7 @@ def create_period_started_picker_router() -> Router:
             bot,
             chat_id=telegram_id,
             message_id=cb.message.message_id,
-            text=f"{header}\n\n{FlowPrompts.date_picker()}",
+            text=f"{header}\n\n{ActionPrompts.period_started_date()}",
             reply_markup=kb,
         )
         logger.info(

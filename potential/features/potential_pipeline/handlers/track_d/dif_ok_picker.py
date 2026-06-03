@@ -36,6 +36,9 @@ from potential.features.potential_pipeline.render.main_card import (
 from potential.features.potential_pipeline.render.sub_dif import (
     fire_and_forget_sub_dif_render,
 )
+from potential.features.potential_pipeline.templates.action_prompts import (
+    ActionPrompts,
+)
 from potential.features.potential_pipeline.templates.main_card import (
     MainCardTemplates,
 )
@@ -146,7 +149,7 @@ async def enter_dif_ok_picker(
         card=card,
         track_context="dif",
     )
-    text = f"{header_block}\n\n{FlowPrompts.date_picker()}"
+    text = f"{header_block}\n\n{ActionPrompts.dif_ok_date()}"
     await edit_message(
         cb.bot,
         chat_id=telegram_id,

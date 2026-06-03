@@ -30,7 +30,7 @@ from libs.flows.text_input_llm import (
 )
 from libs.i18n import _lang_var
 from libs.telegram.calendar import CalendarCallback
-from libs.templates.flows import FlowPrompts, flow_prompt_text_input
+from libs.templates.flows import FlowPrompts, static_prompt
 from potential.features.potential_pipeline.callbacks import (
     TrackBSub,
     TrackBSubAction,
@@ -45,8 +45,8 @@ from potential.features.potential_pipeline.render.repost import (
 from potential.features.potential_pipeline.render.sub_doctor_1st import (
     fire_and_forget_sub_doctor_1st_render,
 )
-from potential.features.potential_pipeline.templates.doctor_1st_templates import (
-    SubDoctor1stTemplates,
+from potential.features.potential_pipeline.templates.action_prompts import (
+    ActionPrompts,
 )
 from potential.models.enums import TrackBStageKind
 from potential.providers.normalizer import TreatmentNormalizerProcessManager
@@ -78,14 +78,10 @@ async def _treatment_dynamic_prompt(
             telegram_id=telegram_id,
             contact_id=entity_id,
         )
-        return await flow_prompt_text_input(
-            telegram_id,
-            entity_id,
-            _lang_var.get(),
-        )
+        return ActionPrompts.treatment_describe_text()
     if card.treatment.kind == TrackBStageKind.ACTIVE:
-        return SubDoctor1stTemplates.prompt_treatment_supplement()
-    return await flow_prompt_text_input(telegram_id, entity_id, _lang_var.get())
+        return ActionPrompts.treatment_supplement_text()
+    return ActionPrompts.treatment_describe_text()
 
 
 class VerdictTreatmentSG(StatesGroup):
@@ -99,7 +95,7 @@ def create_verdict_treatment_flow_router() -> Router:
     config = TextInputLLMConfig(
         states=VerdictTreatmentSG,
         entry_filter=TrackBSub.filter(F.action == TrackBSubAction.VERDICT_TREATMENT),
-        prompt_text=flow_prompt_text_input,
+        prompt_text=static_prompt(ActionPrompts.treatment_describe_text),
         btn_cancel_label=FlowPrompts.flow_cancel_label(),
         screen_builder=make_flow_screen_builder(track_context="doctor_1st"),
         dynamic_prompt=_treatment_dynamic_prompt,
@@ -176,6 +172,7 @@ def create_verdict_treatment_flow_router() -> Router:
             telegram_id=ctx.telegram_id,
             entity_id=ctx.entity_id,
             send_new=True,
+            title_text=ActionPrompts.treatment_end_date(),
         )
         if calendar_msg:
             await state.update_data(calendar_msg_id=calendar_msg.message_id)

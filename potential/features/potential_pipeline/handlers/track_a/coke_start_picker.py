@@ -31,6 +31,9 @@ from potential.features.potential_pipeline.render.flow_screen import (
 from potential.features.potential_pipeline.render.main_card import (
     fire_and_forget_card_render,
 )
+from potential.features.potential_pipeline.templates.action_prompts import (
+    ActionPrompts,
+)
 from potential.features.potential_pipeline.templates.period_templates import (
     CokeActiveTemplates,
 )
@@ -92,9 +95,9 @@ async def enter_coke_picker(
             telegram_id=callback.from_user.id,
         )
         header_block = build_flow_screen_text(card=card, track_context="coke")
-        text = f"{header_block}\n\n{FlowPrompts.date_picker()}"
+        text = f"{header_block}\n\n{ActionPrompts.coke_start_date()}"
     else:
-        text = CokeActiveTemplates.picker_title()
+        text = ActionPrompts.coke_start_date()
     await state.set_state(CokeStartPickerSG.waiting_date)
     await edit_message(
         callback.bot,

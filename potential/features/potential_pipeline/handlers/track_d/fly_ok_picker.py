@@ -43,6 +43,9 @@ from potential.features.potential_pipeline.render.main_card import (
 from potential.features.potential_pipeline.render.sub_final_new import (
     fire_and_forget_sub_final_new_render,
 )
+from potential.features.potential_pipeline.templates.action_prompts import (
+    ActionPrompts,
+)
 from potential.features.potential_pipeline.templates.main_card import (
     MainCardTemplates,
 )
@@ -151,7 +154,7 @@ async def enter_fly_ok_picker(
     header_block = build_flow_screen_text(
         card=card,
     )
-    text = f"{header_block}\n\n{FlowPrompts.date_picker()}"
+    text = f"{header_block}\n\n{ActionPrompts.fly_ok_date()}"
     await edit_message(
         cb.bot,
         chat_id=telegram_id,

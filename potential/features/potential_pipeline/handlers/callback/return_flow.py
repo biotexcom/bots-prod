@@ -59,7 +59,7 @@ from libs.flows.text_input_llm import (
 from libs.i18n import _lang_var
 from libs.telegram.colored_button import styled_button
 from libs.telegram.edit_message import edit_message
-from libs.templates.flows import FlowPrompts, flow_prompt_text_input
+from libs.templates.flows import FlowPrompts, static_prompt
 from potential.errors import CallbackAlreadyReturned, CallbackQueueWriteError
 from potential.features.potential_pipeline.handlers.navigate_to_list import (
     fetch_list_preserving_ui,
@@ -79,6 +79,9 @@ from potential.features.potential_pipeline.render.neg_event_line import (
 )
 from potential.features.potential_pipeline.render.repost import (
     repost_list_fresh,
+)
+from potential.features.potential_pipeline.templates.action_prompts import (
+    ActionPrompts,
 )
 from potential.features.potential_pipeline.templates.callback_flow import (
     CallbackFlowTemplates,
@@ -414,7 +417,7 @@ def create_callback_flow_router() -> Router:
     text_config = TextInputLLMConfig(
         states=CallbackFlowSG,
         entry_filter=_NeverEntry(),
-        prompt_text=flow_prompt_text_input,
+        prompt_text=static_prompt(ActionPrompts.return_custom_text),
         btn_cancel_label=FlowPrompts.flow_cancel_label(),
     )
     parent = Router(name="callback_flow")
@@ -716,7 +719,7 @@ async def _handle_custom(
     header_block = build_flow_screen_text(
         card=card,
     )
-    prompt = FlowPrompts.text_input()
+    prompt = ActionPrompts.return_custom_text()
     text = f"{header_block}\n\n{prompt}"
     kb = InlineKeyboardMarkup(
         inline_keyboard=[
