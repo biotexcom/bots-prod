@@ -36,9 +36,12 @@ a webhook-created contact.
   GET 404s). Bearer token from Settings; `@stamina.retry(on=(httpx.HTTPStatusError,
   httpx.ConnectError))` — mirror `UnitalkService` (umbrella §8).
 - `repositories/redis_checkpoint.py` — last-processed `updatedAt` cursor in Redis
-  (ms epoch, survives restart). **Checkpoint-to-checkpoint** window — never a
-  fixed "today" slice (covers any downtime length; no gaps/overlaps on uneven
-  intervals).
+  (ms epoch). **ONE key, OVERWRITTEN each run** (a single scalar — never a list /
+  growing set, so Redis does not accumulate). **Survives bot restart**, so nothing
+  is lost on a reboot; if the key is somehow absent (fresh Redis), the first run
+  falls back to the bootstrap window (E9) — never a crash, never a full-history
+  walk. **Checkpoint-to-checkpoint** window — never a fixed "today" slice (covers
+  any downtime length; no gaps/overlaps on uneven intervals).
 - `services/reconciliation.py` — the poller (umbrella §6b):
   1. read checkpoint (first run = now − bootstrap window);
   2. list chats, page until `updatedAt < checkpoint`;

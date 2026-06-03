@@ -549,10 +549,12 @@ post-work, deploy.
   nothing user-visible but **de-risks W2/W3**. Also lift the **phone-block
   formatter** (§8a #2) and **HMAC verifier** (§8a #3) into libs here, OR fold the
   formatter into W4 — decide in W1's plan. Depends on: nothing.
-- **W2 — WhatsApp webhook intake (the heart).** Migration 011 (pools + `parked`
-  + `WHATSAPP` in `AD_SOURCES`); `ad_whatsapp/` project (route, HMAC verify,
-  `messageId` idempotency, payload models, UZ-mobile routing, `parked` foreign,
-  `submit(has_ad)`); round-robin WhatsApp pool; icon-per-source **badge** (§7);
+- **W2 — WhatsApp webhook intake (the heart).** Migration **014** (pool columns
+  only — `parked`/`has_uz_phone` already shipped in 013) + `WHATSAPP` in
+  `AD_SOURCES`; `ad_whatsapp/` project (route, HMAC verify, `messageId`
+  idempotency, payload models, UZ-mobile routing, foreign → `has_uz_phone=false`
+  (no `parked`), trash-by-phone dedup, `submit(has_ad)`); round-robin WhatsApp
+  pool; icon-per-source **badge** (§7);
   logging; tests; business spec `docs/ad_whatsapp/`. Delivers working real-time
   intake → обзвон. Depends on: **W1**.
 - **W3 — Reconciliation poller.** chakra API client (mirror UnitalkService),

@@ -4,36 +4,35 @@
 > **The heart of the feature** — real-time intake. Depends on: **W1**.
 > Blocks: W3.
 
-> ⚠️ **SUPERSEDED (2026-06-02) — no `parked` status.** The "foreign → `parked`"
-> branch and the migration-011 `contacts_status_check += 'parked'` item below are
-> REPLACED by the project-wide `has_uz_phone` model. WhatsApp phones must be
-> written through the SAME shared `normalize_phones` / `has_uz_phone` path as
-> forms + Telegram ad intake: an Uzbek number → dialable (обзвон), a foreign
-> number → `has_uz_phone=false` → simply not in обзвон (no `parked` status, no new
-> status value). See `docs/plans/2026-06-02-trainee-fixes-design.md`. The rest of
-> W2 (webhook, idempotency, WA badge, pool columns, reconciliation seam) stands.
-> Lines marked **❌ parked** below are dead — kept only as history.
+> ✅ **No `parked` status — `has_uz_phone` model is final and SHIPPED (migration
+> 013, Phase B).** WhatsApp phones go through the SAME shared `normalize_phones` /
+> `has_uz_phone` path as forms + Telegram intake: Uzbek mobile → dialable (обзвон);
+> foreign → `has_uz_phone=false` → simply not in обзвон (no status value). All the
+> old "foreign → `parked`" / `contacts_status_check += 'parked'` text has been
+> removed from this doc. The migration below is **renumbered 014** and slimmed (the
+> `has_uz_phone` column already exists from 013).
 
 ## 1. Goal
 
 A person who messages a manager's WhatsApp number (ad OR organic) lands in the
 trainee обзвон identically to Telegram ad leads — **if the number is a valid
-Uzbek mobile**; foreign numbers are saved `parked` (not called). Real-time via a
-chakrahq inbound webhook. No reply is sent to the woman.
-> ❌ parked — foreign numbers are NOT a separate status; they save normally with
-> `has_uz_phone=false` and just don't appear in обзвон. See SUPERSEDED banner.
+Uzbek mobile**. A foreign number is saved normally with `has_uz_phone=false` and
+just does not appear in обзвон. Real-time via a chakrahq inbound webhook. No reply
+is sent to the woman.
 
 ## 2. Scope
 
 **In:**
-- **Migration `011_whatsapp_ad_pool.sql`** (umbrella §4):
-  - `managers += receives_whatsapp_ad_leads bool NOT NULL DEFAULT false`.
+- **Migration `014_whatsapp_ad_pool.sql`** (umbrella §4) — NOTE: 011/012/013 are
+  already taken (`011_trash_phone_index`, `012_trash_surrogate_key`,
+  `013_has_uz_phone`), so this is **014**, and it is SLIM (no `parked`, no
+  `has_uz_phone` — both already done in 013):
+  - `managers += receives_whatsapp_ad_leads bool NOT NULL DEFAULT false`. The
+    WhatsApp pool is set **manually in the DB by the owner** (no UI — by design);
+    until set, round-robin falls back to all active managers (`_pick_seat`).
   - `managers += receives_telegram_ad_leads bool NOT NULL DEFAULT false`,
     backfill from `receives_ad_leads`; **keep** old column (backward-read safe,
     `database.md` §19).
-  - ❌ parked — ~~extend **`contacts_status_check`** to allow `'parked'`~~ DROPPED:
-    no `parked` status. Instead add `contacts.has_uz_phone bool` (see the trainee-
-    fixes design) and filter обзвон on it. The `contacts_trash` note still holds.
   - **then flip the Telegram `Channel` pool column** from `receives_ad_leads`
     (set in W1) to the new `receives_telegram_ad_leads` (E1). This is the seam: W1
     left Telegram on the old column precisely so W2's migration can introduce the
@@ -46,13 +45,17 @@ chakrahq inbound webhook. No reply is sent to the woman.
 - New project **`ad_whatsapp/`** (umbrella §3):
   - `api/routes/whatsapp.py` — `POST /webhook/whatsapp` (DishkaRoute) — webhook
     flow umbrella §6: HMAC verify → event filter → `messageId` idempotency →
-    `parse_uz_phone` routing (UZ → `IntakeService.submit(channel=WHATSAPP,
-    has_ad=referral?ad, name=profile.name|None)`; foreign → dedup-by-phone then
-    create if absent — ❌ parked: NOT a `parked` status, just `has_uz_phone=false`
-    via the shared `normalize_phones`; the contact saves normally and is excluded
-    from обзвон by the `has_uz_phone` filter) → 200/500.
+    routing via the shared core. UZ mobile → `IntakeService.submit(
+    channel=WHATSAPP, has_ad=referral?ad, name=profile.name|None)`; foreign →
+    same `submit` path, where the shared `normalize_phones` sets
+    `has_uz_phone=false` so the contact saves normally and is excluded from обзвон
+    by the `has_uz_phone` filter (NO `parked` status) → 200/500.
   - `models/webhook.py` — lenient Pydantic chakrahq payload (`extra="allow"`).
-  - `repositories/redis_idempotency.py` — webhook `messageId` set (TTL ~48h).
+  - `repositories/redis_idempotency.py` — webhook `messageId` set. **One key per
+    `messageId` with a TTL (~48h, the Meta retry window); the key SELF-EXPIRES, so
+    Redis never accumulates — no manual cleanup.** Survives bot restart (Redis is
+    the source of truth, not in-memory), so a redelivery after a restart is still
+    deduped.
   - `providers/` — own Dishka provider for `ad_whatsapp`'s OWN deps only
     (webhook service, idempotency repo). **Does NOT provide `IntakeService`/
     `AdIntakeRepo`** — those come from the shared `libs/providers/ad_intake.py`
@@ -121,14 +124,21 @@ out of scope (§13/umbrella). W2 must NOT invent one.
 - HMAC mandatory before processing; secret in `.env`; rate-limit the endpoint;
   parameterised SQL; pool-flag column from whitelist (umbrella §11).
 - 500 on Redis/DB failure (retryable); no silent failure.
+- **Redis resilience (mandatory).** All cross-update state lives in Redis, never
+  in-process — a bot restart loses nothing: a webhook redelivered after a restart
+  is still deduped by the persisted `messageId` key. Idempotency keys are
+  per-`messageId` with a TTL (~48h) so they **self-expire and never accumulate**
+  (no manual purge). No unbounded Redis structure is introduced.
 - Events: `wa_lead_received` (+ analytics: dest number, `source_id`/`ctwa_clid`),
-  `wa_lead_parked_foreign`, `wa_lead_duplicate_ignored`, `wa_lead_noop_chat`,
+  `wa_lead_foreign_saved` (not dialable), `wa_lead_duplicate_ignored`,
+  `wa_lead_noop_chat`, `wa_lead_trash_noop` (trashed + no ad),
   reuse `ad_lead_created`/`ad_lead_refreshed`; `flow_run_id`; full untruncated.
 
 ## 6. Tests
 
 - HMAC verify (valid/invalid/missing). Payload parse (lenient).
-- UZ-mobile routing (UZ→обзвон, foreign→parked + no pile-up on repeat).
+- UZ-mobile routing (UZ→обзвон, foreign→saved `has_uz_phone=false`, not in обзвон
+  + no pile-up on repeat). Trash-by-phone (trash+ad→new заявка; trash+no-ad→no-op).
 - `submit(has_ad=…)` matrix end-to-end via the webhook (new/обзвон±ad/archived±ad
   /in-work). Idempotency (exact redelivery). Icon-per-source badge render
   (`/mock-sync` + WhatsApp emoji assertion).
@@ -145,11 +155,15 @@ phone`; a manager/Потенциальные archive is in `contacts_trash` and 
 The dedup MUST also look up the phone in TRASH: trash + ad → new заявка; trash +
 no ad → **no-op** (don't reopen a declined woman on plain chat). The earlier
 "trashed → treated as new → create" was WRONG for the no-ad case — superseded by
-§3), **E5** (malformed payload → 200 + log, never 500; missing `messageId` → skip
-idempotency), **E6** (store `normalize_phone(wa_id)` for foreign too), **E7**
-(multiple rows per phone → newest wins), **E8** (webhook↔future-poller create race
-→ advisory lock on normalized phone around find-or-create; preferred even though
-the poller is W3).
+§3. **The trash-by-phone lookup MUST use the surrogate `trash_id` (migration 012),
+not the old `contacts_trash.id` PK** — `012_trash_surrogate_key` fixed a PK
+collision; reuse the `get_archive_history` join shape (`contact_phones_trash →
+contacts_trash` by phone) which already keys on `trash_id`), **E5** (malformed
+payload → 200 + log, never 500; missing `messageId` → skip idempotency), **E6**
+(store `normalize_phone(wa_id)` for foreign too), **E7** (multiple rows per phone
+→ newest wins), **E8** (webhook↔poller create race → Postgres advisory lock on the
+normalized phone `pg_advisory_xact_lock(hashtext(phone))` around find-or-create;
+ship it in W2 even though the poller is W3, so W3 inherits the guard).
 
 ## 7. Spec sync (final task)
 
