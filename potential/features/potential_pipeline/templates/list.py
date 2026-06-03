@@ -178,13 +178,6 @@ class ListTemplates:
         return _t(ru="🔄 Обновить", uz="🔄 Yangilash")
 
     @staticmethod
-    def popup_page_counter(*, page: int, total_pages: int) -> str:
-        return _t(
-            ru=f"Страница {page} из {total_pages}",
-            uz=f"{total_pages} dan {page}-sahifa",
-        )
-
-    @staticmethod
     def popup_already_first_page() -> str:
         return _t(ru="Вы на первой странице", uz="Birinchi sahifadasiz")
 
@@ -214,13 +207,6 @@ class ListTemplates:
     @staticmethod
     def btn_search_active(*, query: str) -> str:
         return _t(ru=f"🔍 «{query}»", uz=f"🔍 «{query}»")
-
-    @staticmethod
-    def popup_search_hint() -> str:
-        return _t(
-            ru="Введи слово в чат для поиска",
-            uz="Qidirish uchun chatga so'z yozing",
-        )
 
     @staticmethod
     def popup_search_reset() -> str:

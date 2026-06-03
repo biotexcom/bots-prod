@@ -79,26 +79,3 @@ def test_btn_donor_2nd_bilingual() -> None:
     token = _lang_var.set("uz")
     assert MainCardTemplates.btn_donor_2nd() == "🥼🥼 2-shifokor"
     _lang_var.reset(token)
-
-
-def test_popup_analyses_no_coke_bilingual() -> None:
-    token = _lang_var.set("ru")
-    assert MainCardTemplates.popup_analyses_no_coke() == "⚠️ Сначала начните пить коки"
-    _lang_var.reset(token)
-    token = _lang_var.set("uz")
-    assert (
-        MainCardTemplates.popup_analyses_no_coke() == "⚠️ Avval koklar ichishni boshlang"
-    )
-    _lang_var.reset(token)
-
-
-def test_popup_analyses_coke_too_early_bilingual() -> None:
-    token = _lang_var.set("ru")
-    assert (
-        MainCardTemplates.popup_analyses_coke_too_early()
-        == "⚠️ Коки пить минимум 6 дней"
-    )
-    _lang_var.reset(token)
-    token = _lang_var.set("uz")
-    assert MainCardTemplates.popup_analyses_coke_too_early() == "⚠️ Koklar kamida 6 kun"
-    _lang_var.reset(token)

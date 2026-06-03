@@ -114,110 +114,11 @@ class MainCardTemplates:
         )
 
     @staticmethod
-    def popup_analyses_no_coke() -> str:
-        return _t(
-            ru="⚠️ Сначала начните пить коки",
-            uz="⚠️ Avval koklar ichishni boshlang",
-        )
-
-    @staticmethod
-    def popup_analyses_coke_too_early() -> str:
-        return _t(
-            ru="⚠️ Коки пить минимум 6 дней",
-            uz="⚠️ Koklar kamida 6 kun",
-        )
-
-    # --- Phase S5 mode-guard popups (cached-keyboard race protection) ---
-
-    @staticmethod
-    def popup_joined_program_recorded() -> str:
-        """S14 Task 5.3 — toast shown after `[✅ Попала в программу]` succeeds.
-
-        Replaces the Mode 4 IN_PROGRAM banner re-render. Contact disappears
-        from the active list (status='in_program' filtered out), so the
-        manager sees the list page after this popup fires.
-        """
-        return _t(
-            ru="✅ Записано в программу",
-            uz="✅ Dasturga yozildi",
-        )
-
-    @staticmethod
-    def popup_track_blocked_rejected() -> str:
-        """S14 Rule 1 — track-action button on a doctor-rejected card.
-
-        Replaces the pre-S14 `popup_rejected_no_tracks` toast (which fired
-        when the now-deleted Mode 3 4-button keyboard surfaced in cache).
-        """
-        return _t(
-            ru="⚠️ Контакт получил отказ врача — продолжать действия нельзя",
-            uz="⚠️ Doktor rad etdi — harakatlarni davom ettirib bo'lmaydi",
-        )
-
-    @staticmethod
-    def popup_in_program() -> str:
-        return _t(
-            ru="⚠️ Девушка уже в программе — треки недоступны",
-            uz="⚠️ Qiz dasturda — treklar mavjud emas",
-        )
-
-    @staticmethod
-    def popup_other_active_blocks_ab() -> str:
-        return _t(
-            ru='⚠️ Сначала закрой "Другое"',
-            uz='⚠️ Avval "Boshqa" ni yoping',
-        )
-
-    @staticmethod
-    def popup_ab_active_blocks_other() -> str:
-        return _t(
-            ru="⚠️ Сначала отмени активные действия",
-            uz="⚠️ Avval faol harakatlarni bekor qiling",
-        )
-
-    # --- Phase S6 Phase 2 exclusivity popups (Track C vs A/B) ---
-
-    @staticmethod
-    def popup_other_blocked_by_active_tracks() -> str:
-        return _t(
-            ru="⚠️ Сначала отмени активные действия",
-            uz="⚠️ Avval faol harakatlarni bekor qil",
-        )
-
-    @staticmethod
-    def popup_track_blocked_by_other() -> str:
-        return _t(
-            ru="⚠️ Сначала закрой 'Другое'",
-            uz="⚠️ Avval 'Boshqa'-ni yoping",
-        )
-
-    @staticmethod
-    def popup_coke_day_not_reached() -> str:
-        return _t(
-            ru="⚠️ Жди до 17-го дня коков",
-            uz="⚠️ Koklarning 17-kunigacha kuting",
-        )
-
-    @staticmethod
     def popup_save_failed_retry() -> str:
         """Shown when an infra error (`FinaleWriteError`) blocks the write."""
         return _t(
             ru="⚠️ Сохранение не удалось, повтори",
             uz="⚠️ Saqlash bo'lmadi, qayta urin",
-        )
-
-    # --- Phase S6 Phase 3 stale-guard popups (Track C compound flow) ---
-
-    @staticmethod
-    def popup_state_changed_refresh() -> str:
-        """Card.mode flipped to a final mode while the trainee was mid-flow.
-
-        Shown when stage 2 (calendar pick) detects `card.mode != NORMAL`.
-        Bot API answerCallbackQuery limit: 200 chars.
-        """
-        return _t(
-            ru="⚠️ Статус изменился, начни заново",
-            uz="⚠️ Holat o'zgardi, qaytadan boshla",
         )
 
     @staticmethod
@@ -264,13 +165,6 @@ class MainCardTemplates:
         return _t(
             ru="✈️ Улетела на программу",
             uz="✈️ Dasturga uchib ketdi",
-        )
-
-    @staticmethod
-    def popup_dif_injected() -> str:
-        return _t(
-            ru="💉 Укол записан",
-            uz="💉 Ukol yozildi",
         )
 
     @staticmethod

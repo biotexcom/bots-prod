@@ -99,8 +99,6 @@ async def handle_dif_ok_save(
         msg_id=entry_msg_id,
         webapp_url=settings.call.webapp_url,
     )
-    if callback_answer is not None:
-        callback_answer.text = MainCardTemplates.popup_dif_injected()
     logger.info(
         "dif_injected_saved",
         telegram_id=telegram_id,

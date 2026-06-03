@@ -74,14 +74,6 @@ def test_popup_filter_reset_differs() -> None:
     assert ru != uz
 
 
-def test_popup_pipeline_empty_differs() -> None:
-    _lang_var.set("ru")
-    ru = FilterMenuTemplates.popup_pipeline_empty()
-    _lang_var.set("uz")
-    uz = FilterMenuTemplates.popup_pipeline_empty()
-    assert ru != uz
-
-
 def test_empty_state_for_all_categories_differs() -> None:
     for cat in FilterCategory:
         _lang_var.set("ru")

@@ -72,13 +72,6 @@ class FilterMenuTemplates:
         return _t(ru="✅ Фильтр сброшен", uz="✅ Filtr tashlab yuborildi")
 
     @staticmethod
-    def popup_pipeline_empty() -> str:
-        return _t(
-            ru="Список пуст — нечего фильтровать",
-            uz="Ro'yxat bo'sh — filtrlash uchun hech narsa yo'q",
-        )
-
-    @staticmethod
     def category_label_for_header(category_value: str) -> str:
         try:
             cat = FilterCategory(category_value)

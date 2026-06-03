@@ -7,7 +7,6 @@ from __future__ import annotations
 from datetime import date
 from unittest.mock import MagicMock
 
-from libs.i18n import _lang_var
 from potential.features.potential_pipeline.render.main_card import (
     build_main_card_keyboard,
     build_main_card_text,
@@ -156,40 +155,3 @@ def test_normal_mode_track_buttons_have_no_danger_style() -> None:
     by_text = {b.text: b for b in flat}
     for label in ("🧪🥼🤒", MainCardTemplates.btn_final()):
         assert by_text[label].style != "danger"
-
-
-def test_popup_track_blocked_rejected_ru_uz() -> None:
-    """S14 Rule 1 — popup text fired when a `danger` track button is tapped."""
-    _lang_var.set("ru")
-    ru = MainCardTemplates.popup_track_blocked_rejected()
-    assert "отказ врача" in ru
-    _lang_var.set("uz")
-    uz = MainCardTemplates.popup_track_blocked_rejected()
-    assert "rad etdi" in uz or "rad" in uz
-    _lang_var.set("ru")
-
-
-def test_popup_in_program_ru_uz() -> None:
-    _lang_var.set("ru")
-    assert "программе" in MainCardTemplates.popup_in_program()
-    _lang_var.set("uz")
-    assert "dasturda" in MainCardTemplates.popup_in_program()
-
-
-def test_popup_other_active_blocks_ab_ru_uz() -> None:
-    _lang_var.set("ru")
-    assert '"Другое"' in MainCardTemplates.popup_other_active_blocks_ab()
-    _lang_var.set("uz")
-    assert '"Boshqa"' in MainCardTemplates.popup_other_active_blocks_ab()
-
-
-def test_popup_ab_active_blocks_other_ru_uz() -> None:
-    _lang_var.set("ru")
-    assert "активные действия" in MainCardTemplates.popup_ab_active_blocks_other()
-    _lang_var.set("uz")
-    assert "faol harakatlarni" in MainCardTemplates.popup_ab_active_blocks_other()
-
-
-# S14 Phase 6: `test_popup_history_empty_ru_uz` deleted along with
-# `MainCardTemplates.popup_history_empty()` — the per-card История feature
-# is gone, so the empty-history toast has no caller.
