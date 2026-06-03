@@ -211,13 +211,19 @@ refresh/new заявка as today); WhatsApp passes `has_ad` from the message's
    chakrahq team secret (`.env`, e.g. `CALL__CHAKRA_WEBHOOK_SECRET`); compare to
    header `X-Chakra-Signature-256` (no `sha256=` prefix) via
    `hmac.compare_digest`. Mismatch → **401**, log `wa_webhook_invalid_signature`.
-2. **Parse** — lenient Pydantic model. Read `event`; if `event != "message"` →
-   **200** ack + ignore (status/error events). Extract `payload.messageId`,
-   `payload.contacts[0].wa_id` (sender phone), `payload.message.referral`,
-   and destination metadata (`display_phone_number` / `phone_number_id`).
-3. **Event filter** — process inbound `message` events; `event != "message"` →
-   **200** ignore (status/error). Compute `has_ad = referral?.source_type == "ad"`
-   (used as the raise-existing signal, §2.6); log `source_id`/`ctwa_clid` if present.
+2. **Parse** — lenient Pydantic model. Read `event`; only `event == "message"` is
+   processed (✅ confirmed via chakra docs `apidocs.chakrahq.com/doc-919167`: event
+   ∈ `message | status | message_echo | smb_message_echo`; ignore everything but
+   `message`, esp. the two `*_echo` OUTBOUND echoes). Field paths (chakra docs):
+   sender phone = **`payload.message.from`** (e.g. `"919911223344"`; the earlier
+   `payload.contacts[0].wa_id` is the WhatsApp-Cloud alias — prefer `message.from`
+   per chakra), name = `payload.contacts[0].profile.name`, chakra id =
+   `payload.messageId`, WhatsApp id = `payload.externalId` (= `message.id`),
+   ad attribution = **`payload.message.referral`** (full WhatsApp message object;
+   `source_type=="ad"`, `source_id`, `headline`, `ctwa_clid`).
+3. **Event filter** — process `event=="message"`; else **200** ignore. Compute
+   `has_ad = payload.message.referral?.source_type == "ad"` (raise-existing signal,
+   §2.6); log `source_id`/`ctwa_clid` if present.
 4. **Idempotency** — Redis set key per `messageId`, TTL ~48h. If already present
    → **200** + `wa_lead_duplicate_ignored`. Else add it, continue. (Redis per
    project rule — survives restart; TTL = Meta retry window.)
@@ -486,13 +492,17 @@ to every contact, in **both** обзвон and Потенциальные cards.
 
 ## 12. Open items to verify during the plan / before code
 
-1. **Real chakrahq webhook payload**: point the chakrahq webhook at
-   `https://webhook.site`, click a CTWA ad from a test phone, capture the JSON.
-   Confirm `payload.contacts[0].wa_id` (phone), `profile.name`, the
-   **`referral.source_type=="ad"`** path (this is the raise-existing signal, §2.6,
-   so it DOES matter — but only for existing/archived contacts; a new phone enters
-   regardless, so it is not a hard blocker), plus `source_id`/`ctwa_clid` and
-   `display_phone_number`/`phone_number_id` (analytics). Owner runs it; paste JSON.
+1. **Real chakrahq webhook payload** — 🟡 MOSTLY RESOLVED from chakra's official
+   docs (`apidocs.chakrahq.com/doc-919167`, 2026-06-03): envelope (`event` +
+   `payload`), event types (`message | status | message_echo | smb_message_echo`),
+   HMAC (`X-Chakra-Signature-256`, HMAC-SHA256 of raw body, no `sha256=` prefix),
+   and field paths (`message.from`, `contacts[0].profile.name`, `messageId`,
+   `externalId`, `message.referral`) are all confirmed. The ONLY thing a live
+   capture would add: a real CTWA-ad webhook to eyeball that chakra relays
+   `message.referral` verbatim (the docs' text sample had no ad example, but
+   `message` is the "full whatsapp message object" and the REST API already shows
+   `body.referral`, so this is near-certain). Optional dev capture: point the
+   chakra webhook at `https://{ngrok}/webhook/whatsapp`, click a test ad.
 2. **chakrahq retry behaviour** on non-2xx / unreachable (this decides downtime
    recovery). If chakrahq propagates Meta Cloud API retries (backoff over hours),
    leads that arrive while the bot is **down** are **redelivered automatically**
