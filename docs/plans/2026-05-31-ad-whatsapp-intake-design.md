@@ -5,7 +5,8 @@
 > - W1 — `docs/plans/2026-05-31-ad-whatsapp-w1-libs-core-design.md`
 > - W2 — `docs/plans/2026-05-31-ad-whatsapp-w2-webhook-intake-design.md`
 > - W3 — `docs/plans/2026-05-31-ad-whatsapp-w3-poller-design.md`
-> - W4 — `docs/plans/2026-05-31-ad-whatsapp-w4-card-links-design.md`
+> - W4 — card links (§14) — **design doc not yet written** (independent, ships
+>   last/any time; draft it when W4 is scheduled).
 >
 > Status: approved (brainstorming 2026-05-31). Each phase doc cites this umbrella
 > (by §) for shared rationale; the umbrella is the single source of truth.
