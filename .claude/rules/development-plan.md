@@ -91,6 +91,7 @@ Strict order. No skip. No reorder. No parallel. The whole post-work runs in a fr
 | Phase | Status | Design | Plan |
 |---|---|---|---|
 | QA assistant — speed up answers: keep Sonnet + CLAUDE_CODE_EFFORT_LEVEL=low (QA only via extra_env) + auto-generated topic→skill map in system prompt (source `docs/qa/system/assistant-claude.md` + `setup_qa_assistant.sh`, skip specs-index turn) + broad-vs-specific brevity + max_turns cap + idle-timeout safety net in shared `ClaudeProcessManager` | planned | `docs/plans/2026-06-03-qa-assistant-stream-timeout-design.md` | `docs/plans/2026-06-03-qa-assistant-stream-timeout.md` |
+| Webhook IP-pin — pass optional `telegram_webhook_ip` from settings into `_setup_webhook` + `_set_webhook_forever` so `setWebhook` skips DuckDNS resolution (Telegram → fixed EC2 IP, TLS still by host via SNI); prod-path only (ngrok dev forced `None`); empty = DNS fallback. Fixes recurring `Failed to resolve host` webhook outage | scoped | `docs/plans/2026-06-03-webhook-ip-address-design.md` | — |
 
 ## Persistent project rules (apply to every phase)
 - **Bilingual UI** — every trainee-facing string via `libs.i18n._t(ru, uz)`. Hardcoded Russian forbidden except for persisted enum values, log event names, exception messages, code comments. See `.claude/rules/templates.md`.
