@@ -90,6 +90,14 @@ async def handle_call_end(
         return Response(status_code=200)
     contact_id, telegram_id = ids
 
+    # 100% capture: attribute every downstream webhook event to the manager
+    # (telegram_id from meta) and the girl. No clear() needed — each ASGI
+    # request runs in its own task with a copied contextvars context.
+    structlog.contextvars.bind_contextvars(
+        manager_id=telegram_id,
+        contact_id=contact_id,
+    )
+
     cause = payload.call.cause
 
     logger.info(

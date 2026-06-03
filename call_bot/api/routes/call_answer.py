@@ -31,6 +31,11 @@ async def handle_call_answer(
         return Response(status_code=200)
     contact_id, telegram_id = ids
 
+    structlog.contextvars.bind_contextvars(
+        manager_id=telegram_id,
+        contact_id=contact_id,
+    )
+
     logger.info(
         "webhook_call_answer",
         contact_id=contact_id,
