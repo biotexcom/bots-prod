@@ -141,6 +141,10 @@ export const PHONE_ERRORS = {
   },
   invalid_phone_format: { ru: "Неверный формат номера", uz: "Raqam formati noto'g'ri" },
   invalid_phone: { ru: "Неверный номер", uz: "Raqam noto'g'ri" },
+  unsupported_country: {
+    ru: "Этот код страны не поддерживается",
+    uz: "Bu davlat kodi qo'llab-quvvatlanmaydi",
+  },
 };
 
 /** Country codes for phone dropdown. */
