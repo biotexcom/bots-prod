@@ -49,7 +49,8 @@ def _is_pair_or_table_line(line: str) -> bool:
     """
     return (
         "|" in line  # markdown table row (the RU/UZ tables)
-        or "/" in line  # inline `RU`/`UZ` pair (incl. the «Все строки (RU / UZ)» heading)
+        or "/"
+        in line  # inline `RU`/`UZ` pair (incl. the «Все строки (RU / UZ)» heading)
         or "→" in line  # `янв.`→`yan.` month pairs
         or "↔" in line  # `… (RU)` ↔ `… (UZ)` lists
         or "RU:" in line

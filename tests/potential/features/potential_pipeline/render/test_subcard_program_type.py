@@ -8,12 +8,12 @@ from datetime import date, datetime
 import pytest
 
 from libs.i18n import _lang_var
-from potential.models.analyses_state import AnalysesState
-from potential.models.enums import TrackBStageKind
 from potential.features.potential_pipeline.render.sub_analyses_waiting import (
     build_sub_analyses_waiting_text,
 )
+from potential.models.analyses_state import AnalysesState
 from potential.models.card_data import PotentialCardData
+from potential.models.enums import TrackBStageKind
 from potential.models.track_state import (
     AnalysisTrackState,
     CokeState,

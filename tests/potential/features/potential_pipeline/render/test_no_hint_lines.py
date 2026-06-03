@@ -36,8 +36,8 @@ from potential.features.potential_pipeline.render.sub_period import (
 from potential.features.potential_pipeline.render.sub_treatment import (
     build_sub_treatment_text,
 )
-from potential.models.card_data import PotentialCardData
 from potential.models.analyses_state import AnalysesState
+from potential.models.card_data import PotentialCardData
 from potential.models.enums import CardMode, TrackBStageKind, TrackStateKind
 from potential.models.period_enums import CokeKind, PeriodKind
 from potential.models.track_state import (

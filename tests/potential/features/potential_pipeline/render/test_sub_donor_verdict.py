@@ -135,6 +135,9 @@ def test_keyboard_callbacks_use_donor_actions(ru_lang: None) -> None:
     kb = build_sub_donor_verdict_keyboard(contact_id=42)
     ok_btn, rej_btn = kb.inline_keyboard[0]
     (back_btn,) = kb.inline_keyboard[1]
+    assert ok_btn.callback_data is not None
+    assert rej_btn.callback_data is not None
+    assert back_btn.callback_data is not None
     assert TrackBSub.unpack(ok_btn.callback_data) == TrackBSub(
         action=TrackBSubAction.DONOR_OK,
         contact_id=42,

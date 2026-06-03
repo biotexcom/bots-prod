@@ -70,7 +70,8 @@ def test_source_grep_count_of_waiting_states_matches_expected() -> None:
     for path in handlers_root.rglob("*.py"):
         count += len(pattern.findall(path.read_text(encoding="utf-8")))
     assert count == EXPECTED_WAITING_STATE_COUNT, (
-        f"Expected {EXPECTED_WAITING_STATE_COUNT} waiting_(input|normalizing|llm_review) State "
+        f"Expected {EXPECTED_WAITING_STATE_COUNT} "
+        f"waiting_(input|normalizing|llm_review) State "
         f"definitions in {handlers_root}, found {count}. If a new text-input "
         f"flow was added, update _TEXT_INPUT_GROUPS in handlers/__init__.py "
         f"AND bump EXPECTED_WAITING_STATE_COUNT here."
@@ -128,8 +129,7 @@ async def test_waiting_llm_review_states_block_all_content() -> None:
             rule = content_mw._rules.get(review_state.state)
             assert rule is not None, f"Missing rule for {review_state.state}"
             assert rule.allowed == frozenset(), (
-                f"{review_state.state} blocks all content"
-                f" but allows {rule.allowed}"
+                f"{review_state.state} blocks all content but allows {rule.allowed}"
             )
 
 

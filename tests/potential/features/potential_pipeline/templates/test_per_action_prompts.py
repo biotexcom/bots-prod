@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
+
 import pytest
 
 from libs.i18n import _lang_var
@@ -54,7 +56,7 @@ _RU_CASES = [
 
 
 @pytest.mark.parametrize(("method", "expected"), _RU_CASES)
-def test_ru_wording(method, expected: str) -> None:
+def test_ru_wording(method: Callable[[], str], expected: str) -> None:
     text = method()
     assert expected in text
     assert text.startswith("<b>«") and text.endswith("»</b>")
@@ -73,7 +75,7 @@ _UZ_METHODS = [
 
 
 @pytest.mark.parametrize("method", _UZ_METHODS)
-def test_uz_branch_differs_and_is_bold(method) -> None:
+def test_uz_branch_differs_and_is_bold(method: Callable[[], str]) -> None:
     ru = method()
     _lang_var.set("uz")
     uz = method()

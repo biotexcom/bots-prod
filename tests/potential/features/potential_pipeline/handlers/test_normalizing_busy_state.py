@@ -18,4 +18,7 @@ from potential.features.potential_pipeline.handlers.track_c.states import (
 def test_every_text_input_sg_has_waiting_normalizing() -> None:
     assert isinstance(OtherCancelSG.waiting_normalizing, State)
     # Distinct from the confirm card.
-    assert OtherCancelSG.waiting_normalizing.state != OtherCancelSG.waiting_llm_review.state
+    assert (
+        OtherCancelSG.waiting_normalizing.state
+        != OtherCancelSG.waiting_llm_review.state
+    )

@@ -42,7 +42,13 @@ async def test_cancel_treatment_not_treated_includes_cancel_date(
     assert payload["reason_code"] == "not_treated"
 
 
-def _ev(event_type, payload, *, ev_id=1, created_at=None):  # type: ignore[no-untyped-def]
+def _ev(
+    event_type: EventType,
+    payload: dict[str, object],
+    *,
+    ev_id: int = 1,
+    created_at: datetime | None = None,
+) -> CandidateEvent:
     return CandidateEvent(
         id=ev_id,
         contact_id=100,

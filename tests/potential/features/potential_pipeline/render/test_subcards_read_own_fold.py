@@ -9,6 +9,7 @@ date (🟡/🟠) even when `track_b` is empty, and never crash on a missing date
 from __future__ import annotations
 
 from datetime import date, datetime
+from typing import Any
 from unittest.mock import MagicMock
 
 from call_bot.models.contact import Contact
@@ -47,7 +48,7 @@ def _card(**overrides: object) -> PotentialCardData:
             "updated_at": datetime(2026, 5, 1),
         }
     )
-    defaults: dict = {
+    defaults: dict[str, Any] = {
         "contact": contact,
         "phones": [MagicMock()],
         "events": [],
