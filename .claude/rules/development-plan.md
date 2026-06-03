@@ -69,7 +69,6 @@ Strict order. No skip. No reorder. No parallel. The whole post-work runs in a fr
 | Phase | Status | Design | Plan |
 |---|---|---|---|
 | 83 — SIP cause codes (FAIL/18, FAIL/31, FAIL/65) + retry card + auto-trash | scoped | `docs/plans/2026-05-05-phase-83-design.md` | — |
-| Phase B — phones & dialability: accept phone w/o `+` (Bug1), country split→form (Bug2), `has_uz_phone` model + migration + обзвон-queue filter + webapp + W2 supersede | scoped | `docs/plans/2026-06-02-phaseB-phone-dialability-design.md` | — |
 
 ### potential
 
