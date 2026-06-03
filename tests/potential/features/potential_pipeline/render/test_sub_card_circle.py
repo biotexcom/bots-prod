@@ -200,14 +200,17 @@ class TestNewSubCardCircles:
         text = build_sub_period_text(card=_card(), state=state, now=date(2026, 5, 22))
         assert "🟠" in text
 
-    def test_period_reopen_green(self) -> None:
+    def test_period_reopen_active_ignores_carryover(self) -> None:
+        # Bug 6: a carried close reason must NOT colour an ACTIVE stage — the
+        # circle is by date alone (🟡 upcoming), never the carried 🟢.
         state = PeriodState(
             kind=PeriodKind.WAITING,
             expected=date(2026, 6, 1),
             prev_close_reason="period_started",
         )
         text = build_sub_period_text(card=_card(), state=state, now=date(2026, 5, 22))
-        assert "🟢" in text
+        assert "🟡" in text
+        assert "🟢" not in text
 
     def test_coke_on_time(self) -> None:
         state = CokeState(kind=CokeKind.ACTIVE, coke_start=date(2026, 5, 1))
@@ -232,7 +235,8 @@ class TestNewSubCardCircles:
         )
         assert "🟡" in text
 
-    def test_other_reopen_red_x(self) -> None:
+    def test_other_reopen_active_ignores_carryover(self) -> None:
+        # Bug 6: carried negative reason must NOT force ❌ on an ACTIVE stage.
         state = OtherTrackState(
             kind=TrackStateKind.OTHER_ACTIVE,
             end_date=date(2026, 6, 1),
@@ -241,32 +245,37 @@ class TestNewSubCardCircles:
         text = build_sub_other_text(
             card=_card(track_c=state), state=state, now=date(2026, 5, 22)
         )
-        assert "❌" in text
+        assert "🟡" in text
+        assert "❌" not in text
 
     def test_dif_on_time(self) -> None:
         td = DifTrackState(dif_phase="rescheduled", dif_date=date(2026, 6, 1))
         text = build_sub_dif_text(card=_card(track_d=td), now=date(2026, 5, 22))
         assert "🟡" in text
 
-    def test_dif_reopen_green(self) -> None:
+    def test_dif_reopen_active_ignores_carryover(self) -> None:
+        # Bug 6: carried close reason must NOT colour an ACTIVE дИф stage.
         td = DifTrackState(
             dif_phase="rescheduled",
             dif_date=date(2026, 6, 1),
             dif_prev_close="injected",
         )
         text = build_sub_dif_text(card=_card(track_d=td), now=date(2026, 5, 22))
-        assert "🟢" in text
+        assert "🟡" in text
+        assert "🟢" not in text
 
     def test_flight_on_time(self) -> None:
         td = DifTrackState(flight_phase="rescheduled", flight_date=date(2026, 6, 1))
         text = build_sub_final_new_text(card=_card(track_d=td), now=date(2026, 5, 22))
         assert "🟡" in text
 
-    def test_flight_reopen_red_x(self) -> None:
+    def test_flight_reopen_active_ignores_carryover(self) -> None:
+        # Bug 6: carried negative reason must NOT force ❌ on an ACTIVE flight stage.
         td = DifTrackState(
             flight_phase="rescheduled",
             flight_date=date(2026, 6, 1),
             flight_prev_close="not_flown",
         )
         text = build_sub_final_new_text(card=_card(track_d=td), now=date(2026, 5, 22))
-        assert "❌" in text
+        assert "🟡" in text
+        assert "❌" not in text
