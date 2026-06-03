@@ -8,7 +8,7 @@ exclusivity outcome.
 from __future__ import annotations
 
 from datetime import date
-from unittest.mock import AsyncMock, MagicMock
+from unittest.mock import AsyncMock
 
 import pytest
 from aiogram.fsm.context import FSMContext
@@ -137,12 +137,6 @@ def _mk_card(
     return card
 
 
-def _settings() -> MagicMock:
-    s = MagicMock()
-    s.call.webapp_url = "https://example.test"
-    return s
-
-
 @pytest.mark.parametrize(
     ("track_a_kind", "track_b_kind", "track_c_kind", "click_action", "expected_popup"),
     [
@@ -236,8 +230,6 @@ async def test_card_exclusivity_popup_matrix(
         session=session,
         list_fetcher=AsyncMock(),
         card_fetcher=card_fetcher,
-        program_type_setter=AsyncMock(),
-        settings=_settings(),
     )
 
     if expected_popup == "popup_other_blocked_by_active_tracks":
@@ -280,8 +272,6 @@ async def test_card_fetcher_called_exactly_once_per_action(
         session=session,
         list_fetcher=AsyncMock(),
         card_fetcher=card_fetcher,
-        program_type_setter=AsyncMock(),
-        settings=_settings(),
     )
     assert card_fetcher.fetch_card.await_count == 1
 
@@ -313,8 +303,6 @@ async def test_other_click_with_track_a_coke_active_blocks(
         session=session,
         list_fetcher=AsyncMock(),
         card_fetcher=card_fetcher,
-        program_type_setter=AsyncMock(),
-        settings=_settings(),
     )
     assert ca.text is not None
     assert "закрой активные" in ca.text or "faol harakatlarni" in ca.text
@@ -347,8 +335,6 @@ async def test_other_click_with_track_b_treatment_active_blocks(
         session=session,
         list_fetcher=AsyncMock(),
         card_fetcher=card_fetcher,
-        program_type_setter=AsyncMock(),
-        settings=_settings(),
     )
     assert ca.text is not None
     assert "закрой активные" in ca.text or "faol harakatlarni" in ca.text
@@ -379,8 +365,6 @@ async def test_other_blocked_when_track_d_active(
         session=session,
         list_fetcher=AsyncMock(),
         card_fetcher=card_fetcher,
-        program_type_setter=AsyncMock(),
-        settings=_settings(),
     )
     assert ca.text is not None
     assert "закрой активные" in ca.text or "faol harakatlarni" in ca.text
@@ -410,8 +394,6 @@ async def test_dif_blocked_when_other_active(
         session=session,
         list_fetcher=AsyncMock(),
         card_fetcher=card_fetcher,
-        program_type_setter=AsyncMock(),
-        settings=_settings(),
     )
     assert ca.text is not None
     assert "Другое" in ca.text or "Boshqa" in ca.text

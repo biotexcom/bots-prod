@@ -42,7 +42,6 @@ from potential.repositories.redis_potential_session import RedisPotentialSession
 from potential.services.protocols import (
     CardFetcher,
     ListPageFetcher,
-    ProgramTypeSetter,
 )
 from potential.services.safe_fetch import safe_fetch_card
 
@@ -115,8 +114,6 @@ async def handle_pot_card_action(
     session: RedisPotentialSession,
     list_fetcher: ListPageFetcher,
     card_fetcher: CardFetcher,
-    program_type_setter: ProgramTypeSetter,
-    settings: Settings,
 ) -> None:
     assert callback.from_user is not None
     assert callback.bot is not None
@@ -454,8 +451,6 @@ def create_card_router() -> Router:
         session: FromDishka[RedisPotentialSession],
         list_fetcher: FromDishka[ListPageFetcher],
         card_fetcher: FromDishka[CardFetcher],
-        program_type_setter: FromDishka[ProgramTypeSetter],
-        settings: FromDishka[Settings],
     ) -> None:
         await handle_pot_card_action(
             callback,
@@ -465,8 +460,6 @@ def create_card_router() -> Router:
             session=session,
             list_fetcher=list_fetcher,
             card_fetcher=card_fetcher,
-            program_type_setter=program_type_setter,
-            settings=settings,
         )
 
     @router.callback_query(PeriodMenuSub.filter())

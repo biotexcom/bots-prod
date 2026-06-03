@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from datetime import datetime
-from unittest.mock import AsyncMock, MagicMock
+from unittest.mock import AsyncMock
 
 import pytest
 from aiogram.fsm.context import FSMContext
@@ -69,12 +69,6 @@ def _mk_cq(action: CardAction, bot: AsyncMock) -> CallbackQuery:
     return cq
 
 
-def _settings() -> MagicMock:
-    s = MagicMock()
-    s.call.webapp_url = "https://example.test"
-    return s
-
-
 async def test_return_to_queue_no_session_contact_id_pops_session_expired(
     session: RedisPotentialSession,
     fsm: FSMContext,
@@ -94,8 +88,6 @@ async def test_return_to_queue_no_session_contact_id_pops_session_expired(
         session=session,
         list_fetcher=AsyncMock(),
         card_fetcher=AsyncMock(),
-        program_type_setter=AsyncMock(),
-        settings=_settings(),
     )
     assert ca.text == MainCardTemplates.popup_session_expired()
 
@@ -119,8 +111,6 @@ async def test_archive_action_with_no_session_contact_id_pops_session_expired(
         session=session,
         list_fetcher=AsyncMock(),
         card_fetcher=AsyncMock(),
-        program_type_setter=AsyncMock(),
-        settings=_settings(),
     )
     assert ca.text == MainCardTemplates.popup_session_expired()
 
@@ -173,8 +163,6 @@ async def test_mode_guard_blocks_doctor_rejected_track_actions(
         session=session,
         list_fetcher=AsyncMock(),
         card_fetcher=card_fetcher,
-        program_type_setter=AsyncMock(),
-        settings=_settings(),
     )
     assert ca.text is not None
     assert "отказал" in ca.text.lower()

@@ -7,7 +7,7 @@ guard inserted in `handle_pot_card_action` for the RETURN_TO_QUEUE branch
 
 from __future__ import annotations
 
-from unittest.mock import AsyncMock, MagicMock
+from unittest.mock import AsyncMock
 
 import pytest
 from aiogram.fsm.context import FSMContext
@@ -70,12 +70,6 @@ def _mk_card(*, mode: CardMode) -> AsyncMock:
     return card
 
 
-def _settings() -> MagicMock:
-    s = MagicMock()
-    s.call.webapp_url = "https://example.test"
-    return s
-
-
 async def test_return_to_queue_in_rejected_mode_shows_popup(
     session: RedisPotentialSession,
     fsm: FSMContext,
@@ -97,8 +91,6 @@ async def test_return_to_queue_in_rejected_mode_shows_popup(
         session=session,
         list_fetcher=AsyncMock(),
         card_fetcher=card_fetcher,
-        program_type_setter=AsyncMock(),
-        settings=_settings(),
     )
 
     assert ca.text is not None
@@ -145,8 +137,6 @@ async def test_return_to_queue_in_normal_mode_does_not_show_blocked_popup(
         session=session,
         list_fetcher=AsyncMock(),
         card_fetcher=card_fetcher,
-        program_type_setter=AsyncMock(),
-        settings=_settings(),
     )
 
     assert ca.text is None  # no popup
