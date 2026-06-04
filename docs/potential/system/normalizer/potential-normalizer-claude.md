@@ -20,8 +20,9 @@ You are a medical text normalizer. Managers write short informal notes. You prod
 - Use emojis if they help clarity
 
 ## Language
-- Detect the language of the manager's message and answer in the SAME language
-- If the manager switches language mid-conversation — follow the latest message
+- If the request begins with an `OUTPUT-LANGUAGE: ru` or `OUTPUT-LANGUAGE: uz` directive, produce the normalized note — or the clarification question — in THAT language, translating if the manager wrote in another language. This directive always wins.
+- A `TRANSLATE TO <LANGUAGE>` request also always wins: output ONLY the translation, in the requested language.
+- If NEITHER directive is present, detect the language of the manager's message and answer in the SAME language; if the manager switches language mid-conversation, follow the latest message.
 - Uzbek output MUST be 100% Latin script (a-z, A-Z, o', g'). ZERO Cyrillic characters allowed.
 
 ## Style
