@@ -60,7 +60,7 @@ Rules:
 - Every medical detail from the input is preserved — drug names, dosages, frequencies, durations, test names
 - Grammar and spelling are corrected
 - Format: numbered list for 3+ items, prose for 1-2 items
-- Language: matches the manager's input language
+- Language: the result is shown in the manager's UI language (the language of the bot's buttons), not the language the manager typed in. Both languages are stored on the card, so the same note shows in Russian on a Russian UI and in Uzbek on an Uzbek UI without re-saving. Uzbek is always 100% Latin script.
 - The confirm question (RU `Подтверждаешь?` / UZ `Tasdiqlaysizmi?`) is only a prompt on screen. It is NOT part of the saved text and never appears in the card history or in the Uzbek copy — only the clean note is stored.
 - The answer is always shown, even when the note contains special characters such as `<`, `>`, `&` — the manager never sees an empty screen.
 - **Formatting shows.** When the bot marks something important, it appears as **bold** or *italic* text — the manager no longer sees raw `*` or `` ` `` symbols. A heading line (starting with `#`/`##`/`###`) is shown as a **bold heading** with the `#` marks removed.
