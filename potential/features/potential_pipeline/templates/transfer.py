@@ -21,6 +21,13 @@ class TransferTemplates:
         )
 
     @staticmethod
+    def transfer_failed() -> str:
+        return _t(
+            ru="⚠️ Не получилось. Открой карточку заново и попробуй ещё раз",
+            uz="⚠️ Bo'lmadi. Kartani qaytadan oching va yana urinib ko'ring",
+        )
+
+    @staticmethod
     def success(name: str) -> str:
         return _t(
             ru=f"✅ Передана → {name}",
