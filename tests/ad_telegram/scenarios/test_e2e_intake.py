@@ -101,8 +101,11 @@ async def test_repeat_submission_blocked_no_second_contact(
     count_after_first = await test_pool.fetchval(
         "SELECT count(*) FROM call_bot.contacts WHERE source='telegram_ad'"
     )
-    # /start again → "already submitted", no new form
+    # /start again ALWAYS re-shows the greeting (the repeat guard moved off
+    # /start to the «Оставить заявку» tap); tapping it shows "already submitted"
+    # and opens no new form — so no second contact is ever created.
     await ad_e2e_bot.send_message("/start")
+    await ad_e2e_bot.click_button_by_text("📝 Оставить заявку")
     last = ad_e2e_bot.get_last_bot_message()
     assert last is not None and last.text and "уже оставили" in last.text
     count_after_repeat = await test_pool.fetchval(
