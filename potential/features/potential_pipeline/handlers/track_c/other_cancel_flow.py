@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import contextlib
-from typing import Literal
 
 import structlog
 from aiogram import Bot, F, Router
@@ -23,7 +22,7 @@ from libs.flows.text_input_llm import (
     TextInputLLMConfig,
     create_text_input_llm_router,
 )
-from libs.i18n import _lang_var
+from libs.i18n import _lang_var, current_lang
 from libs.telegram.calendar import CalendarCallback
 from libs.templates.flows import FlowPrompts, static_prompt
 from potential.features.potential_pipeline.callbacks import (
@@ -206,7 +205,7 @@ def create_other_cancel_flow_router() -> Router:
             await state.clear()
             return
         await state.clear()
-        narrowed_lang: Literal["ru", "uz"] = "uz" if _lang_var.get() == "uz" else "ru"
+        narrowed_lang = current_lang()
         await canceller.cancel_other(
             contact_id=entity_id,
             telegram_id=telegram_id,

@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import contextlib
-from typing import Literal
 
 import structlog
 from aiogram import Bot, F, Router
@@ -24,7 +23,7 @@ from libs.flows.text_input_llm import (
     TextInputLLMConfig,
     create_text_input_llm_router,
 )
-from libs.i18n import _lang_var
+from libs.i18n import _lang_var, current_lang
 from libs.telegram.calendar import CalendarCallback
 from libs.templates.flows import FlowPrompts
 from potential.features.potential_pipeline.callbacks import (
@@ -204,7 +203,7 @@ def create_treatment_prolong_flow_router() -> Router:
         addition_uz = str(data.get("addition_uz", ""))
         addition_full_ru = str(data.get("addition_full_ru", addition_ru))
         addition_full_uz = str(data.get("addition_full_uz", addition_uz))
-        addition_lang: Literal["ru", "uz"] = "uz" if _lang_var.get() == "uz" else "ru"
+        addition_lang = current_lang()
         addition_normalized = True
 
         card = await card_fetcher.fetch_card(

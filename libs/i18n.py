@@ -1,14 +1,17 @@
 """Bilingual i18n helpers with per-request language via ContextVar."""
 
 from contextvars import ContextVar
+from typing import Literal
+
+type Lang = Literal["ru", "uz"]
 
 _lang_var: ContextVar[str] = ContextVar("lang", default="ru")
 
-_SUPPORTED_LANGS: frozenset[str] = frozenset({"uz"})
-_DEFAULT_LANG = "ru"
+_SUPPORTED_LANGS: frozenset[Lang] = frozenset({"uz"})
+_DEFAULT_LANG: Lang = "ru"
 
 
-def detect_lang(code: str | None) -> str:
+def detect_lang(code: str | None) -> Lang:
     """Resolve a Telegram ``language_code`` to a supported UI language.
 
     The single rule used at every transport boundary (Telegram middleware,
@@ -20,6 +23,17 @@ def detect_lang(code: str | None) -> str:
         if prefix.startswith(lang):
             return lang
     return _DEFAULT_LANG
+
+
+def current_lang() -> Lang:
+    """The current UI language, narrowed to the supported set ``{ru, uz}``.
+
+    Reads ``_lang_var`` (a plain ``ContextVar[str]``) and collapses any
+    unexpected value to the default. Use this instead of hand-rolling
+    ``"uz" if _lang_var.get() == "uz" else "ru"`` when a caller needs the
+    narrowed ``Lang`` type (e.g. to pass to a ``Literal``-typed parameter).
+    """
+    return "uz" if _lang_var.get() == "uz" else "ru"
 
 
 def _t(ru: str, uz: str | None = None) -> str:

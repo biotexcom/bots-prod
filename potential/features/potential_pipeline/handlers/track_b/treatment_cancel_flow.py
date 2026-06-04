@@ -9,7 +9,6 @@ date the woman dropped treatment, which drives the CLOSED_NEGATIVE close date
 from __future__ import annotations
 
 import contextlib
-from typing import Literal
 
 import structlog
 from aiogram import Bot, F, Router
@@ -30,7 +29,7 @@ from libs.flows.text_input_llm import (
     TextInputLLMConfig,
     create_text_input_llm_router,
 )
-from libs.i18n import _lang_var
+from libs.i18n import _lang_var, current_lang
 from libs.telegram.calendar import CalendarCallback
 from libs.templates.flows import FlowPrompts, static_prompt
 from potential.features.potential_pipeline.callbacks import (
@@ -234,7 +233,7 @@ def create_treatment_cancel_flow_router() -> Router:
         full_ru = str(data.get("full_ru", ""))
         full_uz = str(data.get("full_uz", ""))
         await state.clear()
-        narrowed_lang: Literal["ru", "uz"] = "uz" if _lang_var.get() == "uz" else "ru"
+        narrowed_lang = current_lang()
         await canceller.cancel_treatment_not_treated(
             contact_id=entity_id,
             telegram_id=telegram_id,
