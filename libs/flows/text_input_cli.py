@@ -98,6 +98,7 @@ async def start_cli_normalization(
         event_context=event_context,
         raw_text=raw_text,
         is_correction=bool(last_normalized),
+        ui_lang=current_lang(),
     )
 
     cli_msg_ids: list[int] = list(data.get("cli_msg_ids", []))
@@ -142,6 +143,14 @@ async def start_cli_normalization(
             )
         else:
             prompt = f"КОНТЕКСТ: {event_context}\nВВОД: {raw_text}"
+
+    # Normalizer must emit in the manager's UI language, NOT the typed language
+    # (design 2026-06-04). ONE wrap covers ALL four prompt-build branches above —
+    # dead-process correction, warm-process correction (`prompt = raw_text`),
+    # treatment supplement, plain first input — so no branch can miss it. The
+    # TRANSLATE turn in handle_confirm_callback is deliberately NOT wrapped (it
+    # states its own target).
+    prompt = f"OUTPUT-LANGUAGE: {current_lang()}\n{prompt}"
 
     current_state = await state.get_state()
     assert current_state is not None

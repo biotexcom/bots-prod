@@ -649,3 +649,110 @@ class TestKillOnConfirm:
         assert result is not None
         pm.stop_background.assert_called_once()
         assert pm.stop_background.call_args.kwargs.get("reason") == "confirm"
+
+
+class TestOutputLanguageDirective:
+    """Every normalize prompt branch must be prefixed with
+    `OUTPUT-LANGUAGE: <current_lang()>` so the normalizer emits the note in the
+    manager's UI language, not the typed language (design 2026-06-04). One wrap
+    covers all four branches; these tests pin each branch + the lang value."""
+
+    @staticmethod
+    def _msg() -> AsyncMock:
+        msg = AsyncMock()
+        msg.from_user = MagicMock(id=42)
+        msg.text = "Доксициклин 14 дней"
+        msg.message_id = 10
+        return msg
+
+    async def _capture_prompt(
+        self,
+        *,
+        data: dict[str, object],
+        is_alive: bool,
+        existing_text: str | None,
+        lang: str,
+    ) -> str:
+        import libs.flows.text_input_cli as mod
+
+        state = AsyncMock()
+        state.get_data.return_value = data
+        state.get_state.return_value = "VerdictTreatmentSG:waiting_input"
+        bot = AsyncMock()
+        pm = AsyncMock()
+        # is_alive is a SYNC method in production (not awaited), so it must be a
+        # sync mock — an AsyncMock child would return a truthy coroutine and the
+        # dead-process branch (`if not is_alive`) could never fire.
+        pm.is_alive = MagicMock(return_value=is_alive)
+
+        token = _lang_var.set(lang)
+        try:
+            with (
+                patch.object(mod, "fire_and_forget_stream"),
+                patch.object(mod, "_normalization_task") as task,
+            ):
+                await start_cli_normalization(
+                    self._msg(),
+                    state,
+                    bot,
+                    pm,
+                    event_context="ctx",
+                    existing_text=existing_text,
+                )
+        finally:
+            _lang_var.reset(token)
+        return task.call_args.kwargs["prompt"]
+
+    async def test_first_input_plain_branch_carries_directive(self) -> None:
+        prompt = await self._capture_prompt(
+            data={"contact_id": 100}, is_alive=False, existing_text=None, lang="ru"
+        )
+        assert prompt.startswith("OUTPUT-LANGUAGE: ru\n")
+        assert "ВВОД: Доксициклин 14 дней" in prompt  # plain first-input branch
+
+    async def test_treatment_supplement_branch_carries_directive(self) -> None:
+        prompt = await self._capture_prompt(
+            data={"contact_id": 100},
+            is_alive=False,
+            existing_text="Доксициклин 100 мг",
+            lang="ru",
+        )
+        assert prompt.startswith("OUTPUT-LANGUAGE: ru\n")
+        assert "ДЕЙСТВИЕ: дополнение лечения" in prompt  # supplement branch
+
+    async def test_correction_dead_process_branch_carries_directive(self) -> None:
+        prompt = await self._capture_prompt(
+            data={
+                "contact_id": 100,
+                "last_normalized_text": "Старый текст",
+                "correction_count": 0,
+            },
+            is_alive=False,
+            existing_text=None,
+            lang="ru",
+        )
+        assert prompt.startswith("OUTPUT-LANGUAGE: ru\n")
+        assert "Предыдущий текст" in prompt  # dead-process correction branch
+
+    async def test_correction_warm_process_branch_carries_directive(self) -> None:
+        # The design's named easy-to-forget branch: a warm-process correction is
+        # `prompt = raw_text`. Exact equality proves the wrap reaches even this
+        # bare branch (kills the "wrap moved inside one branch" mutant).
+        prompt = await self._capture_prompt(
+            data={
+                "contact_id": 100,
+                "last_normalized_text": "Старый текст",
+                "correction_count": 0,
+            },
+            is_alive=True,
+            existing_text=None,
+            lang="ru",
+        )
+        assert prompt == "OUTPUT-LANGUAGE: ru\nДоксициклин 14 дней"
+
+    async def test_directive_follows_uzbek_ui_language(self) -> None:
+        # Kills a hardcoded-"ru" mutant: the directive value is current_lang().
+        prompt = await self._capture_prompt(
+            data={"contact_id": 100}, is_alive=False, existing_text=None, lang="uz"
+        )
+        assert prompt.startswith("OUTPUT-LANGUAGE: uz\n")
