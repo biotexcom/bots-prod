@@ -254,3 +254,90 @@ popup; refresh the relevant call spec line if it mentions the «только у�
 - Migration 014 (phone de-dup) deploy — separate, already merged on master.
 - Tightening which UZ codes are "real" (we deliberately defer to telephony).
 - Any change to import or migration-013 backfill (already loose, already correct).
+
+---
+
+# SEPARATE BUGFIX — remove the broken streak-5 auto-archive (girl stays in обзвон) (2026-06-05)
+
+Unrelated to the webhook IP work and to the UZ-phone fix above — a third small,
+self-contained fix bundled here. **INTERNAL bugfix.** No new manager/trainee
+surface; one piece of dead behaviour is REMOVED.
+
+## Problem (evidence)
+
+The system was supposed to do: "5 неответов подряд → девушка уходит в архив на
+2 месяца". In reality this **never worked** — and the side effect is that girls
+who never answer are re-called forever. Prod evidence (2026-06-05):
+
+- `noanswer_streak` maxes out at **1** for the whole base (1172 contacts at
+  streak 1, **zero** at 2/3/4/5) — the counter never climbs to the threshold.
+- `status='archived'` count = **0** — nobody is actually parked.
+- The no-answer family (`phone_off` 546 + `no_answer` 287 + `busy` 226 +
+  `unavailable` 113 = **1172**) recycles back into calling every 3 days endlessly.
+
+## Root cause (two faults — the feature is 100% dead)
+
+1. **Counter resets on every recycle.** `assign_batch` (mig 013) sets
+   `noanswer_streak = 0` whenever it re-offers a contact. So a no-answer contact
+   is re-assigned every 3 days with the streak wiped — it can never accumulate to
+   5. (That is why prod shows every recycling contact stuck at exactly 1.)
+2. **The "archive" status is ignored by the recall predicate even if reached.**
+   `assign_batch` selects by `disposition` (`no_answer`/`busy`/… `AND
+   disposition_at < now()-3d`), not by `status`; `status='archived'` is nowhere
+   excluded. The streak-archive path (`apply_disposition`) sets `status='archived'`
+   but writes **no `contact_archived` event**, so the predicate's
+   `NOT EXISTS(contact_archived)` guard does not protect it either → a parked
+   girl returns in 3 days.
+
+Net: the "5 → archive" branch is unreachable, and even when it briefly fires the
+contact bounces straight back. The intended "stop calling her" never happens.
+
+## Decision (LOCKED by the user 2026-06-05)
+
+**Do NOT pause/archive on misses at all. Remove the auto-archive entirely.** A
+girl who does not answer simply STAYS in the обзвон rotation and keeps recycling
+by disposition as today. No new status, no timer, no pause, no change to the
+streak/recycle behaviour. Simplest possible fix — "не морочить голову".
+
+(Rejected: a real pause status that the recall predicate excludes + a non-reset
+counter. Correct but more code; the user explicitly does not want a pause.)
+
+## File map
+
+| File | Change |
+|---|---|
+| `db/migrations/call_bot/015_remove_streak_archive.sql` (NEW) | `CREATE OR REPLACE FUNCTION call_bot.apply_disposition(...)` — copy of the 001 body with the status `CASE` reduced to `status = p_status` (drop the `WHEN p_increment_streak AND noanswer_streak + 1 >= 5 THEN 'archived'` arm). Everything else (streak increment, disposition fields, `NOT FOUND` guard) UNCHANGED. `apply_disposition` is defined ONLY in 001 (never redefined later), so a single `CREATE OR REPLACE` is the whole change. |
+| Python | **None.** Callers still pass `increment_streak`; `noanswer_streak` simply becomes harmless metadata (never triggers archive). Dropping the column / the `p_increment_streak` param is a separate cleanup — OUT of scope to keep blast radius minimal. |
+| tests | `tests/call_bot/repositories/` — assert `apply_disposition` keeps `status = p_status` even when `noanswer_streak` would cross 5 (proves the auto-archive is gone). Update/remove any existing test that asserted the old "≥5 → archived" behaviour. |
+
+No DI change. No spec change for the потенциальные pipeline. (Refresh the обзвон
+call/disposition spec line if it mentions "5 промахов → архив".)
+
+## Data (prod) — revival
+
+`status='archived'` is currently **0** (verified 2026-06-05) → **nobody to
+revive**; the bug never parked anyone (they all bounced back already, which is
+exactly where the new behaviour wants them). If any rows appear in `archived`
+between now and deploy, a one-off `UPDATE call_bot.contacts SET status='new',
+assigned_to=NULL, … WHERE status='archived' AND NOT EXISTS(contact_archived
+event)` brings them back — currently a no-op, listed only for completeness.
+
+## Edge cases / pre-mortem
+
+1. **Manual archive UNAFFECTED.** The потенциальные "вне программы" archive goes
+   through `move_to_trash` + a `contact_archived` event (lands in `contacts_trash`),
+   a different path. `status='archived'` in the LIVE `contacts` table was ONLY ever
+   the streak path — so removing it does not touch the manual-archive feature.
+2. **"archived from обзвон" read surfaces** (`render_card_trash.py`,
+   `archive_history.py`, `contact_phone_repo.py` read `status='archived'` rows that
+   carry no event) — harmless: no NEW such rows will appear; the readers stay and
+   simply never match. No need to delete them in this fix.
+3. **`noanswer_streak` becomes dead metadata** — acceptable; still readable for
+   future analytics. Removing it is deliberately deferred.
+
+## Out of scope
+
+- Dropping the `noanswer_streak` column / the `p_increment_streak` parameter
+  (separate cleanup, no behavioural value once archive is gone).
+- The потенциальные manual-archive ("вне программы") flow — unchanged.
+- Any "pause then return after N days" behaviour — explicitly rejected by the user.
