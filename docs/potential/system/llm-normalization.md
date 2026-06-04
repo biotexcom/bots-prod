@@ -36,6 +36,8 @@ Both run the same CLI, cwd = `settings.potential_normalizer_project_path`, same 
 
 Nothing is written to `candidate_events` until the consumer's SAVE — the normalizer only produces `full_ru/full_uz` text. See each track twin for which event the SAVE writes.
 
+**Language placement (confirm step).** `handle_confirm_callback` keys the stored fields off the manager's UI language (`current_lang()`): a Russian manager's note → `full_ru`, translated to `full_uz`; an Uzbek manager's note → `full_uz`, translated to `full_ru`. The empty-translation guard checks the translated field. (Before this fix the note was always stored as `full_ru` and always translated RU→UZ, so an Uzbek note landed in `full_ru` and the Russian field was never produced.) The compound flows pass the matching `original_lang` / `description_lang` via `current_lang()`. Known limitation: a manager who types in a language different from their Telegram UI is still placed by UI language (rare, accepted).
+
 ## Error categories
 
 `format_llm_error_banner(category)` → `\n\n{banner}` appended to the SOURCE surface (sub-card or main card), three categories (`Literal["transient","system","content"]`): 🔴 transient (retry in a minute), 🚫 system (try later), ⚠️ content (rephrase). No event written; the trainee re-enters via the same button. The banner strings are static (no HTML-escape needed).

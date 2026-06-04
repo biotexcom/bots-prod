@@ -41,7 +41,8 @@ Text button (RU / UZ): `◀ Назад` / `◀ Orqaga`. The manager names (Mavlu
 - Buttons: pseudonym, blue, 2 per row.
 - Odd count: last manager button right of `[◀ Back]`.
 - Even count: `[◀ Back]` alone in last row.
-- No managers available: a "no managers available" popup (see the §"All strings" table), no screen change. The same popup also appears if the card session has expired or the transfer otherwise cannot be completed — reopen the candidate from the list and try again.
+- No managers available: when there is no OTHER active manager to receive her, a "no managers available" popup (see the §"All strings" table); no screen change.
+- Could not complete: if the open card has gone stale, the chosen manager was just deactivated, or the hand-off otherwise fails to save, a "⚠️ couldn't complete — reopen the card" popup (see the §"All strings" table). The candidate is NOT moved; reopen her from the list and try again.
 
 ## 3. Transfer action
 
@@ -70,4 +71,5 @@ The hand-off is recorded, so who passed her to whom stays traceable. No confirma
 | `Передать кому?` | `Kimga topshirish?` |
 | `◀ Назад` | `◀ Orqaga` |
 | `Нет доступных менеджеров` | `Menejerlar yo'q` |
+| `⚠️ Не получилось. Открой карточку заново и попробуй ещё раз` | `⚠️ Bo'lmadi. Kartani qaytadan oching va yana urinib ko'ring` |
 | `✅ Передана → {имя}` | `✅ Topshirildi → {имя}` |

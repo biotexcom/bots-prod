@@ -34,7 +34,7 @@ reason and emit only `claude_process_stopped`.
 | # | `reason` | Where | Notes |
 |---|---|---|---|
 | 1 | `fresh_start` | `start_cli_normalization`, the non-correction (first-input) branch — `await stop(tid, reason="fresh_start")` before launching the task | Corrections within a flow do NOT kill (process kept warm). `send()` inside the task auto-starts a fresh process. |
-| 2 | `confirm` | end of `handle_confirm_callback`, immediately before returning `CliSaveContext` — `stop_background(tid, reason="confirm")` | Killed ONLY after both `full_ru` (normalization) and `full_uz` (translation) are captured in the returned context. Remaining steps (calendar + DB write) use no LLM. |
+| 2 | `confirm` | end of `handle_confirm_callback`, immediately before returning `CliSaveContext` — `stop_background(tid, reason="confirm")` | Killed ONLY after BOTH fields are captured: the original (in the manager's UI language) and its translation into the other language. Remaining steps (calendar + DB write) use no LLM. |
 | 3 | `error` | both error branches: `_normalization_task` (normalization fail) and `handle_confirm_callback` (translation fail) — `stop_background(tid, reason="error")` | Next attempt starts from a clean session. |
 | 4 | `cancel` | `NormalizerKillMiddleware` (`libs/middleware/dialog/normalizer_kill.py`) on `fls:cancel`, registered on the pipeline parent router via `parent.callback_query.middleware(...)` | Generic over a tuple of manager types; resolves each from `data["dishka_container"]` and calls `stop_background(tid, reason="cancel")`. Kills BOTH potential managers; a no-op on a non-existent process. `events_isolation` ⇒ a trainee is in at most one flow, so at most one is actually alive. |
 
