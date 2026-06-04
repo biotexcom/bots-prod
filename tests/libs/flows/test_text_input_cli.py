@@ -554,8 +554,11 @@ class TestNormalizationErrorBranch:
 
 
 class TestConfirmLanguagePlacement:
+    """Placement keys on the manager's UI language; last_normalized_text is
+    always UI-language (the normalizer now emits in the UI language)."""
+
     @pytest.mark.asyncio
-    async def test_uz_manager_input_to_uz_field_translate_to_russian(self) -> None:
+    async def test_uz_ui_places_note_in_uz_field_translates_to_russian(self) -> None:
         captured: dict[str, str] = {}
 
         async def fake_send(tid: int, prompt: str) -> AsyncIterator[StreamEvent]:
@@ -591,7 +594,7 @@ class TestConfirmLanguagePlacement:
         assert "Doksiklin 14 kun." in captured["prompt"]
 
     @pytest.mark.asyncio
-    async def test_ru_manager_input_to_ru_field_translate_to_uzbek(self) -> None:
+    async def test_ru_ui_places_note_in_ru_field_translates_to_uzbek(self) -> None:
         captured: dict[str, str] = {}
 
         async def fake_send(tid: int, prompt: str) -> AsyncIterator[StreamEvent]:
