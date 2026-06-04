@@ -76,8 +76,11 @@ class CallbackAlreadyReturned(UserError):
 
 
 class ReassignTargetMissingError(UserError):
-    """Transfer target manager is no longer active — deactivated between the
-    transfer screen render and the tap. User-recoverable: reopen the card and
+    """Transfer target manager row no longer exists — deleted (or its telegram_id
+    changed) between the transfer-screen render and the tap. The screen lists only
+    active managers, but the tap-time lookup is by telegram_id with no is_active
+    filter, so a merely *deactivated* target still resolves and the reassign
+    succeeds; only a missing row raises this. User-recoverable: reopen the card and
     pick another manager. (Was a bare ``ValueError`` in ``ReassignService``.)"""
 
 

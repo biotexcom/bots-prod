@@ -150,8 +150,9 @@ async def handle_transfer_cb(
             to_manager_id=callback_data.manager_id,
         )
     except ReassignTargetMissingError:
-        # UserError — the target deactivated between render and tap. Recoverable;
-        # warn (not error topic), show the honest popup, return to a clean card.
+        # UserError — the target manager row vanished (deleted) between render and
+        # tap. Recoverable; warn (not error topic), show the honest popup, return
+        # to a clean card.
         logger.warning(
             "transfer_target_missing",
             contact_id=contact_id,

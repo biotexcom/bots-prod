@@ -49,6 +49,14 @@ def strip_confirm_line(text: str) -> str:
     return _CONFIRM_RE.sub("", text).rstrip()
 
 
+def _translate_prompt(lang: str, text: str) -> str:
+    """Translate the manager's note into the OTHER language: a UZ manager types
+    Uzbek → translate to Russian; everyone else types Russian → translate to Uzbek
+    Latin. (`lang` is the manager's UI language from `current_lang()`.)"""
+    target = "RUSSIAN" if lang == "uz" else "UZBEK LATIN"
+    return f"TRANSLATE TO {target}. Output ONLY the translation:\n{text}"
+
+
 class NormalizerLockSG(StatesGroup):
     waiting_translation = State()
 
@@ -321,14 +329,7 @@ async def handle_confirm_callback(
     translate_wait = asyncio.create_task(
         waiting_animation(bot, tid, draft_id),
     )
-    if lang == "uz":
-        translate_prompt = (
-            "TRANSLATE TO RUSSIAN. Output ONLY the translation:\n" + last_text
-        )
-    else:
-        translate_prompt = (
-            "TRANSLATE TO UZBEK LATIN. Output ONLY the translation:\n" + last_text
-        )
+    translate_prompt = _translate_prompt(lang, last_text)
     translated = ""
     translate_error_text: str | None = None
     try:
@@ -355,8 +356,9 @@ async def handle_confirm_callback(
     if translate_error_text is not None or not translated:
         # Empty translation (process crash / blank output) is a #6 crash → serious
         # → error topic, exactly like the normalization branch's `not final_text`
-        # guard (design §5 row #6). Without this, a blank Uzbek field would be
-        # saved to a clinical record silently. `classify_error("")` → unknown.
+        # guard (design §5 row #6). Without this, a blank translated field (Russian
+        # for a UZ manager, Uzbek for a RU manager) would be saved to a clinical
+        # record silently. `classify_error("")` → unknown.
         classified = ClaudeStreamingTemplates.classify_error(translate_error_text or "")
         log = logger.error if classified.severity == "serious" else logger.warning
         log(
