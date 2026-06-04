@@ -7,23 +7,13 @@ import structlog
 from aiogram import BaseMiddleware
 from aiogram.types import TelegramObject
 
-from libs.i18n import _lang_var
+from libs.i18n import _lang_var, detect_lang
 
 logger = structlog.get_logger(__name__)
 
 
 class LangMiddleware(BaseMiddleware):
     """Set i18n language ContextVar from user's Telegram language_code."""
-
-    __slots__ = ("_default", "_supported")
-
-    def __init__(
-        self,
-        supported: frozenset[str] = frozenset({"uz"}),
-        default: str = "ru",
-    ) -> None:
-        self._supported = supported
-        self._default = default
 
     async def __call__(
         self,
@@ -32,12 +22,8 @@ class LangMiddleware(BaseMiddleware):
         data: dict[str, Any],
     ) -> Any:
         user = data.get("event_from_user")
-        code = getattr(user, "language_code", None) or ""
-        lang = self._default
-        for s in self._supported:
-            if code.startswith(s):
-                lang = s
-                break
+        code = getattr(user, "language_code", None)
+        lang = detect_lang(code)
         user_id = getattr(user, "id", None)
         logger.debug(
             "lang_detected",
