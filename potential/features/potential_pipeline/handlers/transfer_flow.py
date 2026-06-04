@@ -18,6 +18,7 @@ from libs.models.enums import ManagerRole
 from libs.repositories.protocols import ManagerRoleReader
 from libs.telegram.colored_button import styled_button
 from libs.telegram.edit_message import edit_message
+from potential.errors import ReassignTargetMissingError, ReassignWriteError
 from potential.features.potential_pipeline.callbacks import TransferCb
 from potential.features.potential_pipeline.handlers.navigate_to_list import (
     fetch_list_preserving_ui,
@@ -128,7 +129,7 @@ async def handle_transfer_cb(
     contact_id = ui["opened_contact_id"]
     if contact_id is None:
         logger.warning("pot_transfer_no_opened_contact", telegram_id=tid)
-        callback_answer.text = TransferTemplates.no_managers()
+        callback_answer.text = TransferTemplates.transfer_failed()
         return
 
     if callback_data.manager_id == 0:
@@ -148,13 +149,40 @@ async def handle_transfer_cb(
             from_manager_id=tid,
             to_manager_id=callback_data.manager_id,
         )
-    except Exception:
+    except ReassignTargetMissingError:
+        # UserError — the target deactivated between render and tap. Recoverable;
+        # warn (not error topic), show the honest popup, return to a clean card.
+        logger.warning(
+            "transfer_target_missing",
+            contact_id=contact_id,
+            to_manager_id=callback_data.manager_id,
+        )
+        callback_answer.text = TransferTemplates.transfer_failed()
+        await _rerender_main_card(
+            callback.bot,
+            tid=tid,
+            contact_id=contact_id,
+            msg_id=msg_id,
+            card_fetcher=card_fetcher,
+            webapp_url=settings.call.webapp_url,
+        )
+        return
+    except ReassignWriteError:
+        # InfraError — DB/infra write failed. logger.exception → error topic.
         logger.exception(
             "transfer_failed",
             contact_id=contact_id,
             to_manager_id=callback_data.manager_id,
         )
-        callback_answer.text = TransferTemplates.no_managers()
+        callback_answer.text = TransferTemplates.transfer_failed()
+        await _rerender_main_card(
+            callback.bot,
+            tid=tid,
+            contact_id=contact_id,
+            msg_id=msg_id,
+            card_fetcher=card_fetcher,
+            webapp_url=settings.call.webapp_url,
+        )
         return
 
     page_data = await fetch_list_preserving_ui(session, list_fetcher, tid, ui)

@@ -146,3 +146,77 @@ async def test_successful_transfer_sets_success_popup() -> None:
         contact_id=55, from_manager_id=1, to_manager_id=2
     )
     assert ca.text == TransferTemplates.success("Мавлуда")
+
+
+@pytest.mark.asyncio
+async def test_stale_session_shows_honest_popup_no_render() -> None:
+    cb = _cb()
+    ca = MagicMock()
+    session, card_fetcher, reassigner, list_fetcher, main_msg, settings = _deps(None)
+
+    with patch.object(transfer_flow, "fire_and_forget_card_render") as render:
+        await handle_transfer_cb(
+            cb,
+            TransferCb(manager_id=2),
+            ca,
+            session=session,
+            card_fetcher=card_fetcher,
+            reassigner=reassigner,
+            list_fetcher=list_fetcher,
+            main_msg=main_msg,
+            settings=settings,
+        )
+
+    assert ca.text == TransferTemplates.transfer_failed()
+    render.assert_not_called()
+    card_fetcher.fetch_card.assert_not_called()
+    reassigner.reassign.assert_not_called()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "exc", [ReassignTargetMissingError("gone"), ReassignWriteError("db")]
+)
+async def test_reassign_failure_shows_honest_popup_and_rerenders(exc) -> None:
+    cb = _cb()
+    ca = MagicMock()
+    session, card_fetcher, reassigner, list_fetcher, main_msg, settings = _deps(55)
+    reassigner.reassign.side_effect = exc
+
+    with patch.object(transfer_flow, "fire_and_forget_card_render") as render:
+        await handle_transfer_cb(
+            cb,
+            TransferCb(manager_id=2),
+            ca,
+            session=session,
+            card_fetcher=card_fetcher,
+            reassigner=reassigner,
+            list_fetcher=list_fetcher,
+            main_msg=main_msg,
+            settings=settings,
+        )
+
+    assert ca.text == TransferTemplates.transfer_failed()
+    card_fetcher.fetch_card.assert_awaited_once_with(contact_id=55, telegram_id=1)
+    render.assert_called_once()
+
+
+@pytest.mark.asyncio
+async def test_unexpected_error_propagates_not_caught() -> None:
+    cb = _cb()
+    ca = MagicMock()
+    session, card_fetcher, reassigner, list_fetcher, main_msg, settings = _deps(55)
+    reassigner.reassign.side_effect = RuntimeError("bug")
+
+    with pytest.raises(RuntimeError):
+        await handle_transfer_cb(
+            cb,
+            TransferCb(manager_id=2),
+            ca,
+            session=session,
+            card_fetcher=card_fetcher,
+            reassigner=reassigner,
+            list_fetcher=list_fetcher,
+            main_msg=main_msg,
+            settings=settings,
+        )
