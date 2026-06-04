@@ -129,6 +129,31 @@ async def test_obzvon_stage_match_refreshes_same_row(status: str) -> None:
     repo.create_ad_contact_on_conn.assert_not_awaited()
 
 
+async def test_obzvon_refresh_falls_back_to_pool_b() -> None:
+    # The obzvon-refresh path also picks a seat via _pick_seat; when pool A
+    # (ad-receivers) is empty it must fall back to pool B (all active), exactly
+    # like the create path. Asserts the pool-B seat reaches the refresh write.
+    repo = _make_repo(
+        dedup=AdDedupMatch(contact_id=42, status="called", assigned_pseudonym=None),
+        pool_a=[],
+        pool_b=[_seat(9003)],
+    )
+    svc = IntakeService(repo)
+    out = await svc.submit(
+        channel=_TG,
+        telegram_id=1,
+        name="A",
+        age=20,
+        phone_e164="+998901112233",
+        has_ad=True,
+    )
+    assert out.kind == "refreshed"
+    assert out.manager_pseudonym == "P9003"
+    repo.refresh_ad_contact_on_conn.assert_awaited_once_with(
+        ANY, 42, source="telegram_ad", assigned_to=9003
+    )
+
+
 async def test_archived_match_creates_new_per_spec() -> None:
     # Business spec §6: a re-applying archived lead gets a brand-new заявка;
     # the closed archived row is left untouched (NOT refreshed).
