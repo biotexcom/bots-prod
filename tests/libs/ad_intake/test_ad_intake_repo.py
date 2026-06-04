@@ -10,8 +10,8 @@ pytestmark = [
     pytest.mark.asyncio(loop_scope="session"),
 ]
 
-from libs.ad_intake import AdIntakeRepository  # noqa: E402
 from db.migrate import run_migrations  # noqa: E402
+from libs.ad_intake import AdIntakeRepository  # noqa: E402
 from libs.common.phone import normalize_phone, parse_uz_phone  # noqa: E402
 
 
@@ -207,3 +207,30 @@ async def test_set_source_only(test_pool: asyncpg.Pool, cleanup_pg: None) -> Non
     assert row["status"] == "hot"  # untouched
     assert row["source"] == "telegram_ad"
     assert row["assigned_to"] == 8301  # untouched
+
+
+async def test_find_trashed_contact_by_phone(
+    test_pool: asyncpg.Pool, cleanup_pg: None
+) -> None:
+    del cleanup_pg
+    await run_migrations(test_pool)
+    repo = AdIntakeRepository(test_pool)
+    raw = parse_uz_phone("998907778899")
+    assert raw is not None
+    phone = normalize_phone(raw)
+    # Create then trash a contact so contacts_trash + contact_phones_trash hold it.
+    cid = await test_pool.fetchval(
+        "INSERT INTO call_bot.contacts (name, status) VALUES ('T','new') RETURNING id"
+    )
+    await test_pool.execute(
+        "INSERT INTO call_bot.contact_phones (contact_id, phone, is_primary)"
+        " VALUES ($1, $2, true)",
+        cid,
+        phone,
+    )
+    await test_pool.execute("SELECT call_bot.move_to_trash($1, 'manual', NULL)", cid)
+    async with test_pool.acquire() as conn:
+        found = await repo.find_trashed_contact_by_phone_on_conn(conn, phone)
+        missing = await repo.find_trashed_contact_by_phone_on_conn(conn, "998900000000")
+    assert found == cid  # original contact id preserved
+    assert missing is None

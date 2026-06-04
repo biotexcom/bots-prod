@@ -31,11 +31,32 @@ class IntakeService:
         self._repo = repo
 
     async def submit(
-        self, *, channel: Channel, telegram_id: int, name: str, age: int, phone_e164: str
+        self,
+        *,
+        channel: Channel,
+        telegram_id: int | None = None,
+        name: str,
+        age: int,
+        phone_e164: str,
+        has_ad: bool,
     ) -> IntakeOutcome:
-        """Create/refresh/keep a contact for this phone in ONE transaction."""
+        """Create/refresh/keep/skip a contact for this phone in ONE transaction.
+
+        ``has_ad`` is the raise signal: an EXISTING obzvon-stage / archived /
+        trashed contact only moves up when ``has_ad`` is True; otherwise it is a
+        deliberate no-op (``skipped``). A brand-new phone always enters
+        regardless. Telegram always passes ``has_ad=True`` (a form submit is a
+        deliberate signal) so its behaviour is unchanged.
+        """
         phone = normalize_phone(phone_e164)  # digits, no '+'
         dialable = has_uz_number([phone])  # Phase B: only UZ numbers are dialable
+        logger.info(
+            "intake_submit_started",
+            channel_source=channel.source,
+            has_ad=has_ad,
+            dialable=dialable,
+            telegram_id=telegram_id,
+        )
         async with self._repo.acquire() as conn, conn.transaction():
             match = await self._repo.find_live_contact_by_phone_on_conn(conn, phone)
 
@@ -48,19 +69,27 @@ class IntakeService:
                     contact_id=match.contact_id,
                     telegram_id=telegram_id,
                 )
-                return IntakeOutcome(
-                    kind="already_assigned",
-                    contact_id=match.contact_id,
-                    manager_pseudonym=match.assigned_pseudonym,
+                return self._completed(
+                    IntakeOutcome(
+                        kind="already_assigned",
+                        contact_id=match.contact_id,
+                        manager_pseudonym=match.assigned_pseudonym,
+                    ),
+                    channel=channel,
                 )
 
-            seat = await self._pick_seat(conn, channel)
-            assigned_to = seat.telegram_id if seat else None
-            pseudonym = seat.pseudonym if seat else None
-
             if match is not None and match.status in _OBZVON_STAGE:
+                if not has_ad:
+                    return self._skip(
+                        match.contact_id, channel, telegram_id, from_trash=False
+                    )
+                seat = await self._pick_seat(conn, channel)
+                assigned_to = seat.telegram_id if seat else None
                 await self._repo.refresh_ad_contact_on_conn(
-                    conn, match.contact_id, source=channel.source, assigned_to=assigned_to
+                    conn,
+                    match.contact_id,
+                    source=channel.source,
+                    assigned_to=assigned_to,
                 )
                 logger.info(
                     "ad_lead_duplicate_resurfaced",
@@ -68,36 +97,112 @@ class IntakeService:
                     assigned_to=assigned_to,
                     telegram_id=telegram_id,
                 )
-                return IntakeOutcome(
-                    kind="refreshed",
-                    contact_id=match.contact_id,
-                    manager_pseudonym=pseudonym,
+                return self._completed(
+                    IntakeOutcome(
+                        kind="refreshed",
+                        contact_id=match.contact_id,
+                        manager_pseudonym=seat.pseudonym if seat else None,
+                    ),
+                    channel=channel,
                 )
 
-            contact_id = await self._repo.create_ad_contact_on_conn(
-                conn,
-                name=name,
-                age=age,
-                source=channel.source,
-                assigned_to=assigned_to,
-                has_uz_phone=dialable,
-            )
-            await self._repo.replace_primary_phone_on_conn(
-                conn, contact_id, phone=phone
-            )
-            if assigned_to is not None:
+            if match is not None:  # archived (or any other live status)
+                if not has_ad:
+                    return self._skip(
+                        match.contact_id, channel, telegram_id, from_trash=False
+                    )
                 logger.info(
-                    "round_robin_assigned",
-                    contact_id=contact_id,
-                    manager_id=assigned_to,
+                    "ad_lead_archived_resurfaced",
+                    contact_id=match.contact_id,
+                    telegram_id=telegram_id,
                 )
-            return IntakeOutcome(
-                kind="created", contact_id=contact_id, manager_pseudonym=pseudonym
+                return self._completed(
+                    await self._create(conn, channel, name, age, dialable, phone),
+                    channel=channel,
+                )
+
+            # No live match — check trash by phone (E4).
+            trashed_id = await self._repo.find_trashed_contact_by_phone_on_conn(
+                conn, phone
             )
+            if trashed_id is not None and not has_ad:
+                return self._skip(trashed_id, channel, telegram_id, from_trash=True)
+            if trashed_id is not None:
+                logger.info(
+                    "ad_lead_trash_resurfaced",
+                    trashed_contact_id=trashed_id,
+                    telegram_id=telegram_id,
+                )
+
+            return self._completed(
+                await self._create(conn, channel, name, age, dialable, phone),
+                channel=channel,
+            )
+
+    def _skip(
+        self,
+        contact_id: int,
+        channel: Channel,
+        telegram_id: int | None,
+        *,
+        from_trash: bool,
+    ) -> IntakeOutcome:
+        logger.info(
+            "ad_lead_skipped_no_signal",
+            contact_id=contact_id,
+            channel_source=channel.source,
+            from_trash=from_trash,
+            telegram_id=telegram_id,
+        )
+        outcome = IntakeOutcome(
+            kind="skipped", contact_id=contact_id, manager_pseudonym=None
+        )
+        return self._completed(outcome, channel=channel)
+
+    def _completed(self, outcome: IntakeOutcome, *, channel: Channel) -> IntakeOutcome:
+        logger.info(
+            "intake_submit_completed",
+            kind=outcome.kind,
+            contact_id=outcome.contact_id,
+            channel_source=channel.source,
+        )
+        return outcome
+
+    async def _create(
+        self,
+        conn: object,
+        channel: Channel,
+        name: str,
+        age: int,
+        dialable: bool,
+        phone: str,
+    ) -> IntakeOutcome:
+        seat = await self._pick_seat(conn, channel)
+        assigned_to = seat.telegram_id if seat else None
+        contact_id = await self._repo.create_ad_contact_on_conn(
+            conn,
+            name=name,
+            age=age,
+            source=channel.source,
+            assigned_to=assigned_to,
+            has_uz_phone=dialable,
+        )
+        await self._repo.replace_primary_phone_on_conn(conn, contact_id, phone=phone)
+        if assigned_to is not None:
+            logger.info(
+                "round_robin_assigned", contact_id=contact_id, manager_id=assigned_to
+            )
+        return IntakeOutcome(
+            kind="created",
+            contact_id=contact_id,
+            manager_pseudonym=seat.pseudonym if seat else None,
+        )
 
     async def _pick_seat(self, conn: object, channel: Channel) -> ManagerSeat | None:
         pool_a = await self._repo.get_ad_receiver_seats_on_conn(
-            conn, pool_flag_column=channel.pool_flag_column, recency_source=channel.source
+            conn,
+            pool_flag_column=channel.pool_flag_column,
+            recency_source=channel.source,
         )
         seat = pick_least_recently_assigned(pool_a)
         if seat is not None:

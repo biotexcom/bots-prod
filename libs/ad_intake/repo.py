@@ -53,13 +53,28 @@ class AdIntakeRepository:
             assigned_pseudonym=row["pseudonym"],
         )
 
+    async def find_trashed_contact_by_phone_on_conn(
+        self, conn: asyncpg.Connection, phone: str
+    ) -> int | None:
+        # contact_phones_trash.phone is indexed (migration 011). The trash PK is
+        # the surrogate trash_id (migration 012); contacts_trash.id preserves the
+        # original (non-unique) contact number. Newest trashing wins (E7 parity
+        # with the live lookup).
+        return await conn.fetchval(
+            """SELECT ct.id
+               FROM call_bot.contact_phones_trash cpt
+               JOIN call_bot.contacts_trash ct ON ct.trash_id = cpt.contact_trash_id
+               WHERE cpt.phone = $1
+               ORDER BY ct.trashed_at DESC NULLS LAST, ct.trash_id DESC
+               LIMIT 1""",
+            phone,
+        )
+
     async def get_ad_receiver_seats_on_conn(
         self, conn: asyncpg.Connection, *, pool_flag_column: str, recency_source: str
     ) -> list[ManagerSeat]:
         if pool_flag_column not in _POOL_FLAG_COLUMNS:
-            raise ValueError(
-                f"pool_flag_column not whitelisted: {pool_flag_column!r}"
-            )
+            raise ValueError(f"pool_flag_column not whitelisted: {pool_flag_column!r}")
         return await self._seats(
             conn, pool_flag_column=pool_flag_column, recency_source=recency_source
         )

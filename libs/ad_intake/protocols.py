@@ -15,6 +15,10 @@ class AdIntakeRepo(Protocol):
         self, conn: asyncpg.Connection, phone: str
     ) -> AdDedupMatch | None: ...
 
+    async def find_trashed_contact_by_phone_on_conn(
+        self, conn: asyncpg.Connection, phone: str
+    ) -> int | None: ...
+
     async def get_ad_receiver_seats_on_conn(
         self, conn: asyncpg.Connection, *, pool_flag_column: str, recency_source: str
     ) -> list[ManagerSeat]: ...

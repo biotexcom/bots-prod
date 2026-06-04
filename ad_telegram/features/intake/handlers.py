@@ -458,6 +458,7 @@ def register_all(
                 name=name,
                 age=int(data["age"]),
                 phone_e164=str(data["phone"]),
+                has_ad=True,
             )
         except Exception:
             # No silent failure: tell her, log for the error topic, let her retry.
