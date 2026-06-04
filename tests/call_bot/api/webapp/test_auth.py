@@ -4,10 +4,9 @@ import hashlib
 import hmac
 import json
 import time
-from urllib.parse import quote
-
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock
+from urllib.parse import quote
 
 import pytest
 

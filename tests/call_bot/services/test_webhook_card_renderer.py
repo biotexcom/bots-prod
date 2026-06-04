@@ -17,6 +17,7 @@ from call_bot.services.main_message_service import MainMessageService
 from call_bot.services.protocols import CardDataFetcher
 from call_bot.services.webhook_card_renderer import WebhookCardRenderer
 from libs.config import CallBotConfig, Settings
+from libs.i18n import _lang_var
 
 
 def _net_error() -> TelegramNetworkError:
@@ -122,6 +123,43 @@ async def test_render_runs_when_active_tab_obzvon_and_current_matches(
     ) as mock_render:
         await svc.render_if_active(111, 42)
         mock_render.assert_awaited_once()
+
+
+async def test_render_sets_lang_var_from_call_state_uz(
+    session_mock: AsyncMock,
+    card_fetcher_mock: AsyncMock,
+    bot_mock: MagicMock,
+    settings_obj: Settings,
+    main_msg_mock: AsyncMock,
+) -> None:
+    """Behavioral guard for the one allowlisted call_state.lang site: the webhook
+    has no live language signal, so it drives _lang_var from call_state.lang. For
+    an Uzbek call the card must render in Uzbek — assert _lang_var is "uz" at the
+    moment render_card runs. The drift-lock only checks the line exists in source;
+    this pins the actual behaviour it relies on."""
+    fake_data = MagicMock()
+    fake_data.call_state.lang = "uz"
+    card_fetcher_mock.get_card_data = AsyncMock(return_value=fake_data)
+    svc = WebhookCardRenderer(
+        card_fetcher_mock, bot_mock, session_mock, settings_obj, main_msg_mock
+    )
+
+    seen: dict[str, str] = {}
+
+    async def capture_lang(*_args: object, **_kwargs: object) -> None:
+        seen["lang"] = _lang_var.get()
+
+    token = _lang_var.set("ru")
+    try:
+        with patch(
+            "call_bot.services.webhook_card_renderer.render_card",
+            new=AsyncMock(side_effect=capture_lang),
+        ):
+            await svc.render_if_active(111, 42)
+    finally:
+        _lang_var.reset(token)
+
+    assert seen["lang"] == "uz"
 
 
 async def test_render_skipped_logs_inactive_event(

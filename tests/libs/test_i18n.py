@@ -20,6 +20,8 @@ class TestDetectLang:
             ("uz", "uz"),
             ("uz-UZ", "uz"),
             ("uz-Latn", "uz"),
+            ("uzb", "uz"),  # prefix match, not equality
+            ("UZ", "ru"),  # case-sensitive: Telegram sends a lowercase subtag
             ("ru", "ru"),
             ("ru-RU", "ru"),
             ("en", "ru"),

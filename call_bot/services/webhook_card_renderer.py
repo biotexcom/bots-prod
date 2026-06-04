@@ -109,6 +109,10 @@ class WebhookCardRenderer:
         if fetch_failed or data is None:
             return
 
+        # The Unitalk webhook has no live language signal (no Telegram update /
+        # initData), so call_state.lang — captured from the manager's live
+        # _lang_var at call time — is the ONLY legitimate language source here.
+        # This is the single site allowlisted by test_render_lang_override_drift.
         _lang_var.set(data.call_state.lang)
         # Render is best-effort: webhook state is already persisted. Retry ONCE
         # on a transient TelegramNetworkError (TCP blip — connection reset /
