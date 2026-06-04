@@ -109,6 +109,9 @@ async def _close_add_contact_block(
         main_msg_id = await session.get_main_msg_id(telegram_id)
         if batch is not None and main_msg_id is not None:
             states = await call_state.get_batch_states(telegram_id, batch)
+            # Language is already set by get_telegram_user (the webapp boundary)
+            # from initData; this background render inherits that _lang_var via
+            # the copied task context. Do NOT set _lang_var from call_state here.
             fire_and_forget_batch_render(
                 bot,
                 telegram_id,
