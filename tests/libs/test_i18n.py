@@ -9,7 +9,26 @@ from libs.i18n import (
     _plural_ru,
     _plural_uz,
     _t,
+    detect_lang,
 )
+
+
+class TestDetectLang:
+    @pytest.mark.parametrize(
+        ("code", "expected"),
+        [
+            ("uz", "uz"),
+            ("uz-UZ", "uz"),
+            ("uz-Latn", "uz"),
+            ("ru", "ru"),
+            ("ru-RU", "ru"),
+            ("en", "ru"),
+            ("", "ru"),
+            (None, "ru"),
+        ],
+    )
+    def test_detect_lang(self, code: str | None, expected: str) -> None:
+        assert detect_lang(code) == expected
 
 
 class TestT:

@@ -4,6 +4,23 @@ from contextvars import ContextVar
 
 _lang_var: ContextVar[str] = ContextVar("lang", default="ru")
 
+_SUPPORTED_LANGS: frozenset[str] = frozenset({"uz"})
+_DEFAULT_LANG = "ru"
+
+
+def detect_lang(code: str | None) -> str:
+    """Resolve a Telegram ``language_code`` to a supported UI language.
+
+    The single rule used at every transport boundary (Telegram middleware,
+    webapp auth dependency): a code starting with a supported tag -> that
+    language; everything else -> the default (``ru``).
+    """
+    prefix = code or ""
+    for lang in _SUPPORTED_LANGS:
+        if prefix.startswith(lang):
+            return lang
+    return _DEFAULT_LANG
+
 
 def _t(ru: str, uz: str | None = None) -> str:
     """Pick language by current ContextVar value. If uz not provided, returns ru."""
