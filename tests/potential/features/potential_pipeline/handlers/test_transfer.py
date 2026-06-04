@@ -5,7 +5,9 @@ from __future__ import annotations
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
+from structlog.testing import capture_logs
 
+from libs.errors import BaseAppError
 from libs.models.enums import ManagerRole
 from potential.errors import ReassignTargetMissingError, ReassignWriteError
 from potential.features.potential_pipeline.callbacks import TransferCb
@@ -80,7 +82,9 @@ def _cb(tid: int = 1, msg_id: int = 100) -> MagicMock:
     return cb
 
 
-def _deps(opened_contact_id: int | None) -> tuple:
+def _deps(
+    opened_contact_id: int | None,
+) -> tuple[AsyncMock, AsyncMock, AsyncMock, AsyncMock, AsyncMock, MagicMock]:
     session = AsyncMock()
     session.get_ui_state.return_value = {"opened_contact_id": opened_contact_id}
     card_fetcher = AsyncMock()
@@ -125,10 +129,10 @@ async def test_successful_transfer_sets_success_popup() -> None:
     reassigner.reassign.return_value = "Мавлуда"
 
     with (
+        patch.object(transfer_flow, "fetch_list_preserving_ui", new_callable=AsyncMock),
         patch.object(
-            transfer_flow, "fetch_list_preserving_ui", new_callable=AsyncMock
-        ),
-        patch.object(transfer_flow, "render_list", new_callable=AsyncMock),
+            transfer_flow, "render_list", new_callable=AsyncMock
+        ) as render_list,
     ):
         await handle_transfer_cb(
             cb,
@@ -146,6 +150,10 @@ async def test_successful_transfer_sets_success_popup() -> None:
         contact_id=55, from_manager_id=1, to_manager_id=2
     )
     assert ca.text == TransferTemplates.success("Мавлуда")
+    # Success returns the manager to the list view with tabs unblocked — without
+    # these the post-transfer UI transition could regress unnoticed.
+    render_list.assert_awaited_once()
+    main_msg.set_anchor_block.assert_awaited_once_with(1, blocked_tabs=frozenset())
 
 
 @pytest.mark.asyncio
@@ -177,7 +185,9 @@ async def test_stale_session_shows_honest_popup_no_render() -> None:
 @pytest.mark.parametrize(
     "exc", [ReassignTargetMissingError("gone"), ReassignWriteError("db")]
 )
-async def test_reassign_failure_shows_honest_popup_and_rerenders(exc) -> None:
+async def test_reassign_failure_shows_honest_popup_and_rerenders(
+    exc: BaseAppError,
+) -> None:
     cb = _cb()
     ca = MagicMock()
     session, card_fetcher, reassigner, list_fetcher, main_msg, settings = _deps(55)
@@ -199,6 +209,48 @@ async def test_reassign_failure_shows_honest_popup_and_rerenders(exc) -> None:
     assert ca.text == TransferTemplates.transfer_failed()
     card_fetcher.fetch_card.assert_awaited_once_with(contact_id=55, telegram_id=1)
     render.assert_called_once()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("exc", "event", "level"),
+    [
+        (ReassignTargetMissingError("gone"), "transfer_target_missing", "warning"),
+        (ReassignWriteError("db"), "transfer_failed", "error"),
+    ],
+)
+async def test_reassign_failure_logs_at_correct_severity(
+    exc: BaseAppError, event: str, level: str
+) -> None:
+    # Load-bearing for Bug 1: the recoverable UserError stays OUT of the error
+    # topic (warning) while the InfraError reaches it (logger.exception → error).
+    # A regression collapsing both branches to one level would silently drop
+    # infra write-failures from the error topic — the misleading-failure this
+    # phase set out to remove.
+    cb = _cb()
+    ca = MagicMock()
+    session, card_fetcher, reassigner, list_fetcher, main_msg, settings = _deps(55)
+    reassigner.reassign.side_effect = exc
+
+    with (
+        patch.object(transfer_flow, "fire_and_forget_card_render"),
+        capture_logs() as cap,
+    ):
+        await handle_transfer_cb(
+            cb,
+            TransferCb(manager_id=2),
+            ca,
+            session=session,
+            card_fetcher=card_fetcher,
+            reassigner=reassigner,
+            list_fetcher=list_fetcher,
+            main_msg=main_msg,
+            settings=settings,
+        )
+
+    matching = [e for e in cap if e["event"] == event]
+    assert len(matching) == 1
+    assert matching[0]["log_level"] == level
 
 
 @pytest.mark.asyncio

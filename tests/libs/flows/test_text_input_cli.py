@@ -494,7 +494,9 @@ class TestNormalizationErrorBranch:
         # Bug 8: the error banner carries a Cancel button, so the flow leaves
         # waiting_normalizing for waiting_llm_review (soft block + CANCEL reachable).
         state, _pm, _ = await self._run_error("overloaded")
-        state.set_state.assert_awaited_once_with("VerdictTreatmentSG:waiting_llm_review")
+        state.set_state.assert_awaited_once_with(
+            "VerdictTreatmentSG:waiting_llm_review"
+        )
 
     async def test_error_kills_process(self) -> None:
         _, pm, _ = await self._run_error("overloaded")

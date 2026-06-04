@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+import json
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from unittest.mock import AsyncMock, MagicMock
 
+import asyncpg
 import pytest
 
 from potential.errors import ReassignTargetMissingError, ReassignWriteError
@@ -51,6 +53,12 @@ async def test_reassign_updates_db_and_writes_event() -> None:
     insert_call = mock_conn.execute.call_args_list[1]
     assert "candidate_events" in insert_call.args[0]
     assert "contact_reassigned" in insert_call.args[0]
+    # Event attribution: the moved contact, the payload (target tid + name),
+    # and created_by = the manager who handed it off (NOT the recipient).
+    assert insert_call.args[1] == 100
+    payload = json.loads(insert_call.args[2])
+    assert payload == {"to_manager_id": 2, "to_manager_name": "Мавлуда"}
+    assert insert_call.args[3] == 1
 
 
 @pytest.mark.asyncio
@@ -101,11 +109,15 @@ async def test_reassign_unknown_manager_raises() -> None:
 
 
 @pytest.mark.asyncio
-async def test_reassign_wraps_db_error_as_reassign_write_error() -> None:
-    import asyncpg
-
+@pytest.mark.parametrize(
+    "db_error",
+    [asyncpg.PostgresError("boom"), asyncpg.InterfaceError("closed")],
+)
+async def test_reassign_wraps_db_error_as_reassign_write_error(
+    db_error: Exception,
+) -> None:
     mock_conn = AsyncMock()
-    mock_conn.execute.side_effect = asyncpg.PostgresError("boom")
+    mock_conn.execute.side_effect = db_error
 
     @asynccontextmanager
     async def fake_acquire() -> AsyncIterator[AsyncMock]:
@@ -125,5 +137,7 @@ async def test_reassign_wraps_db_error_as_reassign_write_error() -> None:
     mock_manager_repo.get_by_telegram_id.return_value = manager
 
     svc = ReassignService(mock_pool, mock_manager_repo, ListRowCache())
-    with pytest.raises(ReassignWriteError):
+    with pytest.raises(ReassignWriteError) as exc_info:
         await svc.reassign(contact_id=100, from_manager_id=1, to_manager_id=2)
+    # `raise ... from e` preserves the original DB error for the error topic.
+    assert exc_info.value.__cause__ is db_error
