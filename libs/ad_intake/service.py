@@ -4,10 +4,10 @@ from __future__ import annotations
 
 import structlog
 
+from libs.ad_intake.channel import Channel
 from libs.ad_intake.models import IntakeOutcome, ManagerSeat
 from libs.ad_intake.protocols import AdIntakeRepo
 from libs.ad_intake.round_robin import pick_least_recently_assigned
-from libs.common.ad_sources import TELEGRAM_AD
 from libs.common.phone import has_uz_number, normalize_phone
 
 logger = structlog.get_logger(__name__)
@@ -31,7 +31,7 @@ class IntakeService:
         self._repo = repo
 
     async def submit(
-        self, *, telegram_id: int, name: str, age: int, phone_e164: str
+        self, *, channel: Channel, telegram_id: int, name: str, age: int, phone_e164: str
     ) -> IntakeOutcome:
         """Create/refresh/keep a contact for this phone in ONE transaction."""
         phone = normalize_phone(phone_e164)  # digits, no '+'
@@ -41,7 +41,7 @@ class IntakeService:
 
             if match is not None and match.status in _IN_WORK:
                 await self._repo.set_source_on_conn(
-                    conn, match.contact_id, source=TELEGRAM_AD
+                    conn, match.contact_id, source=channel.source
                 )
                 logger.info(
                     "ad_lead_reapplied_assigned",
@@ -54,13 +54,13 @@ class IntakeService:
                     manager_pseudonym=match.assigned_pseudonym,
                 )
 
-            seat = await self._pick_seat(conn)
+            seat = await self._pick_seat(conn, channel)
             assigned_to = seat.telegram_id if seat else None
             pseudonym = seat.pseudonym if seat else None
 
             if match is not None and match.status in _OBZVON_STAGE:
                 await self._repo.refresh_ad_contact_on_conn(
-                    conn, match.contact_id, source=TELEGRAM_AD, assigned_to=assigned_to
+                    conn, match.contact_id, source=channel.source, assigned_to=assigned_to
                 )
                 logger.info(
                     "ad_lead_duplicate_resurfaced",
@@ -78,7 +78,7 @@ class IntakeService:
                 conn,
                 name=name,
                 age=age,
-                source=TELEGRAM_AD,
+                source=channel.source,
                 assigned_to=assigned_to,
                 has_uz_phone=dialable,
             )
@@ -95,10 +95,14 @@ class IntakeService:
                 kind="created", contact_id=contact_id, manager_pseudonym=pseudonym
             )
 
-    async def _pick_seat(self, conn: object) -> ManagerSeat | None:
-        pool_a = await self._repo.get_ad_receiver_seats_on_conn(conn)
+    async def _pick_seat(self, conn: object, channel: Channel) -> ManagerSeat | None:
+        pool_a = await self._repo.get_ad_receiver_seats_on_conn(
+            conn, pool_flag_column=channel.pool_flag_column, recency_source=channel.source
+        )
         seat = pick_least_recently_assigned(pool_a)
         if seat is not None:
             return seat
-        pool_b = await self._repo.get_active_seats_on_conn(conn)
+        pool_b = await self._repo.get_active_seats_on_conn(
+            conn, recency_source=channel.source
+        )
         return pick_least_recently_assigned(pool_b)

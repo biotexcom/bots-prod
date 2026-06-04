@@ -7,7 +7,11 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
-from libs.ad_intake import AdDedupMatch, IntakeService, ManagerSeat
+from libs.ad_intake import AdDedupMatch, Channel, IntakeService, ManagerSeat
+
+_TG = Channel(
+    source="telegram_ad", pool_flag_column="receives_ad_leads", icon_emoji_id="i"
+)
 
 
 def _make_repo(
@@ -44,7 +48,7 @@ async def test_new_contact_created_and_named() -> None:
     repo = _make_repo(dedup=None, pool_a=[_seat(8001)])
     svc = IntakeService(repo)
     out = await svc.submit(
-        telegram_id=1, name="Гулнора", age=27, phone_e164="+998901112233"
+        channel=_TG, telegram_id=1, name="Гулнора", age=27, phone_e164="+998901112233"
     )
     assert out.kind == "created"
     assert out.contact_id == 555
@@ -59,14 +63,18 @@ async def test_new_contact_created_and_named() -> None:
 async def test_empty_pool_a_falls_back_to_pool_b() -> None:
     repo = _make_repo(dedup=None, pool_a=[], pool_b=[_seat(9002)])
     svc = IntakeService(repo)
-    out = await svc.submit(telegram_id=1, name="A", age=20, phone_e164="+998901112233")
+    out = await svc.submit(
+        channel=_TG, telegram_id=1, name="A", age=20, phone_e164="+998901112233"
+    )
     assert out.manager_pseudonym == "P9002"
 
 
 async def test_zero_managers_creates_unassigned_generic() -> None:
     repo = _make_repo(dedup=None, pool_a=[], pool_b=[])
     svc = IntakeService(repo)
-    out = await svc.submit(telegram_id=1, name="A", age=20, phone_e164="+998901112233")
+    out = await svc.submit(
+        channel=_TG, telegram_id=1, name="A", age=20, phone_e164="+998901112233"
+    )
     assert out.kind == "created"
     assert out.manager_pseudonym is None
     _, kwargs = repo.create_ad_contact_on_conn.await_args
@@ -83,7 +91,9 @@ async def test_obzvon_stage_match_refreshes_same_row(status: str) -> None:
         pool_a=[_seat(8001)],
     )
     svc = IntakeService(repo)
-    out = await svc.submit(telegram_id=1, name="A", age=20, phone_e164="+998901112233")
+    out = await svc.submit(
+        channel=_TG, telegram_id=1, name="A", age=20, phone_e164="+998901112233"
+    )
     assert out.kind == "refreshed"
     assert out.contact_id == 42
     assert out.manager_pseudonym == "P8001"
@@ -99,7 +109,9 @@ async def test_archived_match_creates_new_per_spec() -> None:
         pool_a=[_seat(8001)],
     )
     svc = IntakeService(repo)
-    out = await svc.submit(telegram_id=1, name="A", age=20, phone_e164="+998901112233")
+    out = await svc.submit(
+        channel=_TG, telegram_id=1, name="A", age=20, phone_e164="+998901112233"
+    )
     assert out.kind == "created"
     assert out.contact_id == 555
     repo.create_ad_contact_on_conn.assert_awaited_once()
@@ -113,7 +125,9 @@ async def test_in_work_sets_source_only(status: str) -> None:
         pool_a=[_seat(8001)],
     )
     svc = IntakeService(repo)
-    out = await svc.submit(telegram_id=1, name="A", age=20, phone_e164="+998901112233")
+    out = await svc.submit(
+        channel=_TG, telegram_id=1, name="A", age=20, phone_e164="+998901112233"
+    )
     assert out.kind == "already_assigned"
     assert out.manager_pseudonym == "Дилноза"
     repo.set_source_on_conn.assert_awaited_once()

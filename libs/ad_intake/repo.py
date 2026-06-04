@@ -11,11 +11,14 @@ import asyncpg
 import structlog
 
 from libs.ad_intake.models import AdDedupMatch, ManagerSeat
-from libs.common.ad_sources import AD_SOURCES
 
 logger = structlog.get_logger(__name__)
 
-_AD_SOURCE_LIST = list(AD_SOURCES)
+# Allowed round-robin pool-flag columns. Whitelist (not interpolation of raw
+# input) — security.md §5 / postgres-patterns §1. W2 adds
+# "receives_whatsapp_ad_leads" + "receives_telegram_ad_leads" once migration
+# 014 creates them; W1 ships no migration so only the existing column is listed.
+_POOL_FLAG_COLUMNS: frozenset[str] = frozenset({"receives_ad_leads"})
 
 
 class AdIntakeRepository:
@@ -51,34 +54,46 @@ class AdIntakeRepository:
         )
 
     async def get_ad_receiver_seats_on_conn(
-        self, conn: asyncpg.Connection
+        self, conn: asyncpg.Connection, *, pool_flag_column: str, recency_source: str
     ) -> list[ManagerSeat]:
-        return await self._seats(conn, ad_receivers_only=True)
+        if pool_flag_column not in _POOL_FLAG_COLUMNS:
+            raise ValueError(
+                f"pool_flag_column not whitelisted: {pool_flag_column!r}"
+            )
+        return await self._seats(
+            conn, pool_flag_column=pool_flag_column, recency_source=recency_source
+        )
 
     async def get_active_seats_on_conn(
-        self, conn: asyncpg.Connection
+        self, conn: asyncpg.Connection, *, recency_source: str
     ) -> list[ManagerSeat]:
-        return await self._seats(conn, ad_receivers_only=False)
+        return await self._seats(
+            conn, pool_flag_column=None, recency_source=recency_source
+        )
 
     async def _seats(
-        self, conn: asyncpg.Connection, *, ad_receivers_only: bool
+        self,
+        conn: asyncpg.Connection,
+        *,
+        pool_flag_column: str | None,
+        recency_source: str,
     ) -> list[ManagerSeat]:
-        # No string interpolation: the receivers-only filter is a bound boolean.
-        # When ad_receivers_only is False, ``NOT $2`` is true and the OR short-
-        # circuits, so every active manager qualifies (receives_ad_leads is
-        # NOT NULL DEFAULT false — no NULL edge case).
+        # pool_flag_column is whitelist-validated by the caller before reaching
+        # the f-string; recency_source is a bound $1 parameter. No raw
+        # interpolation. When pool_flag_column is None, no pool filter is added,
+        # so every active manager qualifies (the fallback pool).
+        pool_filter = f"AND m.{pool_flag_column}" if pool_flag_column else ""
         rows = await conn.fetch(
-            """SELECT m.telegram_id, m.pseudonym, last.last_at AS last_assigned_at
+            f"""SELECT m.telegram_id, m.pseudonym, last.last_at AS last_assigned_at
                 FROM call_bot.managers m
                 LEFT JOIN (
                     SELECT assigned_to, max(assigned_at) AS last_at
                     FROM call_bot.contacts
-                    WHERE source = ANY($1::text[]) AND assigned_to IS NOT NULL
+                    WHERE source = $1 AND assigned_to IS NOT NULL
                     GROUP BY assigned_to
                 ) last ON last.assigned_to = m.telegram_id
-                WHERE m.is_active AND (NOT $2::boolean OR m.receives_ad_leads)""",
-            _AD_SOURCE_LIST,
-            ad_receivers_only,
+                WHERE m.is_active {pool_filter}""",
+            recency_source,
         )
         return [
             ManagerSeat(

@@ -113,13 +113,51 @@ async def test_pools_and_last_assigned(
         " VALUES ('old', 'called', 'telegram_ad', 8101, now())"
     )
     async with test_pool.acquire() as conn:
-        pool_a = await repo.get_ad_receiver_seats_on_conn(conn)
-        pool_b = await repo.get_active_seats_on_conn(conn)
+        pool_a = await repo.get_ad_receiver_seats_on_conn(
+            conn, pool_flag_column="receives_ad_leads", recency_source="telegram_ad"
+        )
+        pool_b = await repo.get_active_seats_on_conn(conn, recency_source="telegram_ad")
     a_ids = {s.telegram_id for s in pool_a}
     assert a_ids == {8101}  # only active + receives_ad_leads
     assert next(s for s in pool_a if s.telegram_id == 8101).last_assigned_at is not None
     b_ids = {s.telegram_id for s in pool_b}
     assert {8101, 8102} <= b_ids and 8103 not in b_ids  # all active, inactive excluded
+
+
+async def test_seats_recency_is_per_source(
+    test_pool: asyncpg.Pool, cleanup_pg: None
+) -> None:
+    del cleanup_pg
+    await run_migrations(test_pool)
+    repo = AdIntakeRepository(test_pool)
+    await _mk_manager(test_pool, 8401, receives=True)
+    # 8401's only assignment is a WHATSAPP-source contact → must NOT count when
+    # measuring recency over the telegram_ad source.
+    await test_pool.execute(
+        "INSERT INTO call_bot.contacts (name, status, source, assigned_to, assigned_at)"
+        " VALUES ('w', 'called', 'whatsapp', 8401, now())"
+    )
+    async with test_pool.acquire() as conn:
+        seats = await repo.get_ad_receiver_seats_on_conn(
+            conn, pool_flag_column="receives_ad_leads", recency_source="telegram_ad"
+        )
+    seat = next(s for s in seats if s.telegram_id == 8401)
+    assert seat.last_assigned_at is None  # whatsapp assignment ignored for telegram_ad
+
+
+async def test_seats_rejects_unknown_pool_column(
+    test_pool: asyncpg.Pool, cleanup_pg: None
+) -> None:
+    del cleanup_pg
+    await run_migrations(test_pool)
+    repo = AdIntakeRepository(test_pool)
+    async with test_pool.acquire() as conn:
+        with pytest.raises(ValueError, match="pool_flag_column"):
+            await repo.get_ad_receiver_seats_on_conn(
+                conn,
+                pool_flag_column="is_active; DROP TABLE",
+                recency_source="telegram_ad",
+            )
 
 
 async def test_refresh_resets_first_called_and_reassigns(

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from libs.ad_intake.channel import Channel
 from libs.ad_intake.models import (
     AdDedupMatch,
     IntakeKind,
@@ -17,6 +18,7 @@ __all__ = [
     "AdDedupMatch",
     "AdIntakeRepo",
     "AdIntakeRepository",
+    "Channel",
     "IntakeKind",
     "IntakeOutcome",
     "IntakeService",

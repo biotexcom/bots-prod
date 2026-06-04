@@ -6,7 +6,11 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from unittest.mock import AsyncMock, MagicMock
 
-from libs.ad_intake import IntakeService, ManagerSeat
+from libs.ad_intake import Channel, IntakeService, ManagerSeat
+
+_TG = Channel(
+    source="telegram_ad", pool_flag_column="receives_ad_leads", icon_emoji_id="i"
+)
 
 
 def _make_repo() -> AsyncMock:
@@ -34,7 +38,9 @@ def _make_repo() -> AsyncMock:
 async def test_create_passes_has_uz_phone_true() -> None:
     repo = _make_repo()
     svc = IntakeService(repo)
-    await svc.submit(telegram_id=1, name="T", age=30, phone_e164="+998901234567")
+    await svc.submit(
+        channel=_TG, telegram_id=1, name="T", age=30, phone_e164="+998901234567"
+    )
 
     _, kwargs = repo.create_ad_contact_on_conn.await_args
     assert kwargs["has_uz_phone"] is True
@@ -43,7 +49,9 @@ async def test_create_passes_has_uz_phone_true() -> None:
 async def test_create_passes_has_uz_phone_false_for_foreign() -> None:
     repo = _make_repo()
     svc = IntakeService(repo)
-    await svc.submit(telegram_id=1, name="T", age=30, phone_e164="+79161234567")
+    await svc.submit(
+        channel=_TG, telegram_id=1, name="T", age=30, phone_e164="+79161234567"
+    )
 
     _, kwargs = repo.create_ad_contact_on_conn.await_args
     assert kwargs["has_uz_phone"] is False

@@ -20,6 +20,7 @@ from aiogram.types import (
 )
 from dishka.integrations.aiogram import FromDishka, inject
 
+from ad_telegram.channel import TELEGRAM_CHANNEL
 from ad_telegram.features.intake.callbacks import AdCancel, AdEdit, AdStart, AdSubmit
 from ad_telegram.features.intake.states import AdIntakeSG
 from ad_telegram.features.intake.templates import AdIntakeTemplates as T
@@ -452,6 +453,7 @@ def register_all(
         name = str(data["name"])
         try:
             outcome = await intake.submit(
+                channel=TELEGRAM_CHANNEL,
                 telegram_id=tid,
                 name=name,
                 age=int(data["age"]),
