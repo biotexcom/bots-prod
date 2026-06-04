@@ -3,6 +3,7 @@
 from dishka import Provider
 
 from libs.providers import get_libs_providers
+from libs.providers.ad_intake import AdIntakeProvider
 from libs.providers.infra import InfraProvider
 
 
@@ -10,7 +11,7 @@ class TestGetLibsProviders:
     def test_returns_list(self) -> None:
         providers = get_libs_providers()
         assert isinstance(providers, list)
-        assert len(providers) == 1
+        assert len(providers) == 2
 
     def test_all_are_provider_instances(self) -> None:
         providers = get_libs_providers()
@@ -20,7 +21,7 @@ class TestGetLibsProviders:
     def test_contains_expected_types(self) -> None:
         providers = get_libs_providers()
         types = [type(p) for p in providers]
-        assert types == [InfraProvider]
+        assert types == [InfraProvider, AdIntakeProvider]
 
     def test_returns_fresh_instances(self) -> None:
         first = get_libs_providers()
