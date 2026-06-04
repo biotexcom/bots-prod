@@ -9,7 +9,7 @@ Engine-only — no manager twin. Source of truth: `db/migrations/call_bot/*.sql`
 | `id` | bigint identity | PK |
 | `name` | text | |
 | `city`, `age`, `height`, `weight`, `children_count`, `cesarean_count`, `blood_type` | (per profile) | optional fields |
-| `status` | text NOT NULL default `'new'` | CHECK in `('new','assigned','called','warm','hot','archived','blocked','in_program')` |
+| `status` | text NOT NULL default `'new'` | CHECK in `('new','assigned','called','warm','hot','archived','blocked','in_program')`; `archived` is legacy-only since migration 015 (CHECK unchanged, no new rows) |
 | `assigned_to` | bigint | trainee telegram_id (NULL = free). NO FK (see `project_orphaned_assigned_batch_bug` memory) |
 | `assigned_at` | timestamptz | |
 | `last_call_status` | text | last Unitalk state |
@@ -17,7 +17,7 @@ Engine-only — no manager twin. Source of truth: `db/migrations/call_bot/*.sql`
 | `disposition` | text | Disposition enum |
 | `disposition_at` | timestamptz | |
 | `disposition_by` | bigint | trainee who chose |
-| `noanswer_streak` | integer NOT NULL default 0 | 5 in a row → archived |
+| `noanswer_streak` | integer NOT NULL default 0 | +1 on misses, reset on assign/ANSWER; dead metadata — no longer triggers archive (migration 015) |
 | `source`, `ad_first_called_at` | (ad pipeline) | migrations 007, 009 |
 | `pipeline_added_at` | timestamptz NULL | set in the same txn as the `added_to_pipeline` event |
 
