@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import structlog
-from aiogram import Router, flags
+from aiogram import Bot, Router, flags
 from aiogram.types import (
     CallbackQuery,
     InlineKeyboardButton,
@@ -88,6 +88,88 @@ async def show_transfer_screen(
     )
 
 
+async def _rerender_main_card(
+    bot: Bot,
+    *,
+    tid: int,
+    contact_id: int,
+    msg_id: int,
+    card_fetcher: CardFetcher,
+    webapp_url: str,
+) -> None:
+    card = await card_fetcher.fetch_card(contact_id=contact_id, telegram_id=tid)
+    fire_and_forget_card_render(
+        bot,
+        tid,
+        card,
+        msg_id=msg_id,
+        webapp_url=webapp_url,
+    )
+
+
+async def handle_transfer_cb(
+    callback: CallbackQuery,
+    callback_data: TransferCb,
+    callback_answer: CallbackAnswer,
+    *,
+    session: RedisPotentialSession,
+    card_fetcher: CardFetcher,
+    reassigner: ContactReassigner,
+    list_fetcher: ListPageFetcher,
+    main_msg: MainMessageService,
+    settings: Settings,
+) -> None:
+    assert callback.from_user is not None
+    assert callback.bot is not None
+    assert callback.message is not None
+    tid = callback.from_user.id
+    msg_id = callback.message.message_id
+    ui = await session.get_ui_state(tid)
+    contact_id = ui["opened_contact_id"]
+    if contact_id is None:
+        logger.warning("pot_transfer_no_opened_contact", telegram_id=tid)
+        callback_answer.text = TransferTemplates.no_managers()
+        return
+
+    if callback_data.manager_id == 0:
+        await _rerender_main_card(
+            callback.bot,
+            tid=tid,
+            contact_id=contact_id,
+            msg_id=msg_id,
+            card_fetcher=card_fetcher,
+            webapp_url=settings.call.webapp_url,
+        )
+        return
+
+    try:
+        manager_name = await reassigner.reassign(
+            contact_id=contact_id,
+            from_manager_id=tid,
+            to_manager_id=callback_data.manager_id,
+        )
+    except Exception:
+        logger.exception(
+            "transfer_failed",
+            contact_id=contact_id,
+            to_manager_id=callback_data.manager_id,
+        )
+        callback_answer.text = TransferTemplates.no_managers()
+        return
+
+    page_data = await fetch_list_preserving_ui(session, list_fetcher, tid, ui)
+    await render_list(callback.bot, tid, page_data, msg_id=msg_id)
+    await main_msg.set_anchor_block(tid, blocked_tabs=frozenset())
+    callback_answer.text = TransferTemplates.success(manager_name)
+    logger.info(
+        "contact_transferred",
+        contact_id=contact_id,
+        from_tid=tid,
+        to_tid=callback_data.manager_id,
+        to_name=manager_name,
+    )
+
+
 def create_transfer_router() -> Router:
     router = Router(name="transfer_flow")
 
@@ -105,57 +187,16 @@ def create_transfer_router() -> Router:
         main_msg: FromDishka[MainMessageService],
         settings: FromDishka[Settings],
     ) -> None:
-        assert callback.from_user is not None
-        assert callback.bot is not None
-        assert callback.message is not None
-        tid = callback.from_user.id
-        msg_id = callback.message.message_id
-        ui = await session.get_ui_state(tid)
-        contact_id = ui["opened_contact_id"]
-        if contact_id is None:
-            logger.warning("pot_transfer_no_opened_contact", telegram_id=tid)
-            callback_answer.text = TransferTemplates.no_managers()
-            return
-
-        if callback_data.manager_id == 0:
-            card = await card_fetcher.fetch_card(
-                contact_id=contact_id,
-                telegram_id=tid,
-            )
-            fire_and_forget_card_render(
-                callback.bot,
-                tid,
-                card,
-                msg_id=msg_id,
-                webapp_url=settings.call.webapp_url,
-            )
-            return
-
-        try:
-            manager_name = await reassigner.reassign(
-                contact_id=contact_id,
-                from_manager_id=tid,
-                to_manager_id=callback_data.manager_id,
-            )
-        except Exception:
-            logger.exception(
-                "transfer_failed",
-                contact_id=contact_id,
-                to_manager_id=callback_data.manager_id,
-            )
-            callback_answer.text = TransferTemplates.no_managers()
-            return
-
-        page_data = await fetch_list_preserving_ui(session, list_fetcher, tid, ui)
-        await render_list(callback.bot, tid, page_data, msg_id=msg_id)
-        await main_msg.set_anchor_block(tid, blocked_tabs=frozenset())
-        callback_answer.text = TransferTemplates.success(manager_name)
-        logger.info(
-            "contact_transferred",
-            contact_id=contact_id,
-            from_tid=tid,
-            to_tid=callback_data.manager_id,
-            to_name=manager_name,
+        await handle_transfer_cb(
+            callback,
+            callback_data,
+            callback_answer,
+            session=session,
+            card_fetcher=card_fetcher,
+            reassigner=reassigner,
+            list_fetcher=list_fetcher,
+            main_msg=main_msg,
+            settings=settings,
         )
 
     return router

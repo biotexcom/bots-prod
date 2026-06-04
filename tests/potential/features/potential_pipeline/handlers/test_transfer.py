@@ -7,8 +7,15 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import pytest
 
 from libs.models.enums import ManagerRole
+from potential.errors import ReassignTargetMissingError, ReassignWriteError
+from potential.features.potential_pipeline.callbacks import TransferCb
+from potential.features.potential_pipeline.handlers import transfer_flow
 from potential.features.potential_pipeline.handlers.transfer_flow import (
+    handle_transfer_cb,
     show_transfer_screen,
+)
+from potential.features.potential_pipeline.templates.transfer import (
+    TransferTemplates,
 )
 
 
@@ -63,3 +70,79 @@ async def test_transfer_screen_no_managers_popup() -> None:
 
     await show_transfer_screen(cb, card, manager_repo, tid=1)
     cb.answer.assert_awaited_once()
+
+
+def _cb(tid: int = 1, msg_id: int = 100) -> MagicMock:
+    cb = AsyncMock()
+    cb.from_user = MagicMock(id=tid)
+    cb.bot = AsyncMock()
+    cb.message = MagicMock(message_id=msg_id)
+    return cb
+
+
+def _deps(opened_contact_id: int | None) -> tuple:
+    session = AsyncMock()
+    session.get_ui_state.return_value = {"opened_contact_id": opened_contact_id}
+    card_fetcher = AsyncMock()
+    card_fetcher.fetch_card.return_value = MagicMock()
+    reassigner = AsyncMock()
+    list_fetcher = AsyncMock()
+    main_msg = AsyncMock()
+    settings = MagicMock()
+    settings.call.webapp_url = "https://example/webapp"
+    return session, card_fetcher, reassigner, list_fetcher, main_msg, settings
+
+
+@pytest.mark.asyncio
+async def test_back_button_rerenders_main_card() -> None:
+    cb = _cb()
+    ca = MagicMock()
+    session, card_fetcher, reassigner, list_fetcher, main_msg, settings = _deps(55)
+
+    with patch.object(transfer_flow, "fire_and_forget_card_render") as render:
+        await handle_transfer_cb(
+            cb,
+            TransferCb(manager_id=0),
+            ca,
+            session=session,
+            card_fetcher=card_fetcher,
+            reassigner=reassigner,
+            list_fetcher=list_fetcher,
+            main_msg=main_msg,
+            settings=settings,
+        )
+
+    card_fetcher.fetch_card.assert_awaited_once_with(contact_id=55, telegram_id=1)
+    render.assert_called_once()
+    reassigner.reassign.assert_not_called()
+
+
+@pytest.mark.asyncio
+async def test_successful_transfer_sets_success_popup() -> None:
+    cb = _cb()
+    ca = MagicMock()
+    session, card_fetcher, reassigner, list_fetcher, main_msg, settings = _deps(55)
+    reassigner.reassign.return_value = "Мавлуда"
+
+    with (
+        patch.object(
+            transfer_flow, "fetch_list_preserving_ui", new_callable=AsyncMock
+        ),
+        patch.object(transfer_flow, "render_list", new_callable=AsyncMock),
+    ):
+        await handle_transfer_cb(
+            cb,
+            TransferCb(manager_id=2),
+            ca,
+            session=session,
+            card_fetcher=card_fetcher,
+            reassigner=reassigner,
+            list_fetcher=list_fetcher,
+            main_msg=main_msg,
+            settings=settings,
+        )
+
+    reassigner.reassign.assert_awaited_once_with(
+        contact_id=55, from_manager_id=1, to_manager_id=2
+    )
+    assert ca.text == TransferTemplates.success("Мавлуда")
