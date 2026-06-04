@@ -86,14 +86,14 @@ Strict order. No skip. No reorder. No parallel. The whole post-work runs in a fr
 | W2 — WhatsApp webhook intake + migration 011 + parked + WA badge | scoped | `docs/plans/2026-05-31-ad-whatsapp-w2-webhook-intake-design.md` | — |
 | W3 — reconciliation poller (chakrahq API safety net) | scoped | `docs/plans/2026-05-31-ad-whatsapp-w3-poller-design.md` | — |
 
-### analytics (in-bot analytics AI assistant — ONE umbrella design, 4 stages S1→S4)
-ONE umbrella design covers all four stages: `docs/plans/2026-06-03-analytics-assistant-design.md`. Split into PLANS per stage, not designs (new per-stage design only if a major fork appears). New project `analytics/` mirroring qa-assistant; ONE MCP server (blocks plug in); read-only Postgres role; ONE new generic `behaviour_events` table.
+### analytics (conversational analyst — EXTEND the QA assistant with live data, 4 stages S1→S4)
+NOT a new project. EXTEND existing `qa-assistant/` (already knows the domain via its spec Skills) with read-only DB access. PRIMARY mode = conversation (owner asks in words, gets human answer); buttons optional. Human language enforced in the «brain» (forbidden-terms list + code→human dictionary = the specs + golden examples + self-check + drift-lock test). 4 answer sources: style (brain) · domain (specs) · numbers (DB) · owner experience (note → later derived from data). Umbrella design: `docs/plans/2026-06-05-analytics-assistant-design.md`. Split into PLANS per stage.
 | Phase | Status | Design | Plan |
 |---|---|---|---|
-| S1 — foundation: `analytics/` project + 4th tab + ONE MCP server + `ClaudeProcessManager --mcp-config` + read-only Postgres role + VIEW over `managers` excluding `*_password` + first proof block «реклама» (`leads_by_channel/period` from `contacts.source`) + blue buttons (aiogram 3.27 `style="primary"`). NO `behaviour_events` yet | scoped | `docs/plans/2026-06-03-analytics-assistant-design.md` | — |
-| S2 — `behaviour_events` table (type+jsonb) + fire-and-forget sink in `BehaviourLogMiddleware` + `call_ended` events → enables «поведение» + part of «аномалии» | scoped | `docs/plans/2026-06-03-analytics-assistant-design.md` | — |
-| S3 — operator coach «Мои задачи» (self-scoped to own `manager_id`, hard-bound server-side) | scoped | `docs/plans/2026-06-03-analytics-assistant-design.md` | — |
-| S4 — explore: «Общий» (free SQL + log read) + «Досье 360°» + full «аномалии» + CSV export | scoped | `docs/plans/2026-06-03-analytics-assistant-design.md` | — |
+| S1 — conversational assistant with data (no behaviour log): give existing `qa-assistant/` read-only DB access (`ClaudeProcessManager --mcp-config` + read-only Postgres role + VIEW over `managers` excluding `*_password`) + «brain» (human language: forbidden-list + code→human dictionary + golden examples + self-check) + drift-lock test + role-gating (owner=all) + first data cut «Реклама» (all in `contacts`) + sequence anomalies (from `candidate_events`) + daily auto-digest to owner. Conversation is primary; buttons optional | scoped | `docs/plans/2026-06-05-analytics-assistant-design.md` | — |
+| S2 — `behaviour_events` table (type+jsonb) + fire-and-forget sink in `BehaviourLogMiddleware` + `ad_lead_*` intake events → «who entered the bot but didn't finish», button sequences, «what they typed» | scoped | `docs/plans/2026-06-05-analytics-assistant-design.md` | — |
+| S3 — operator coach «Мои задачи» (self-scoped to own `manager_id`, hard-bound server-side) | scoped | `docs/plans/2026-06-05-analytics-assistant-design.md` | — |
+| S4 — explore: girl dossier 360° + charts (self-hosted QuickChart) + CSV export + full сквозная funnel | scoped | `docs/plans/2026-06-05-analytics-assistant-design.md` | — |
 
 ### infra
 | Phase | Status | Design | Plan |
