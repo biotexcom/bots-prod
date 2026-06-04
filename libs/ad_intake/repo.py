@@ -60,7 +60,7 @@ class AdIntakeRepository:
         # the surrogate trash_id (migration 012); contacts_trash.id preserves the
         # original (non-unique) contact number. Newest trashing wins (E7 parity
         # with the live lookup).
-        return await conn.fetchval(
+        trashed_id: int | None = await conn.fetchval(
             """SELECT ct.id
                FROM call_bot.contact_phones_trash cpt
                JOIN call_bot.contacts_trash ct ON ct.trash_id = cpt.contact_trash_id
@@ -69,6 +69,7 @@ class AdIntakeRepository:
                LIMIT 1""",
             phone,
         )
+        return trashed_id
 
     async def get_ad_receiver_seats_on_conn(
         self, conn: asyncpg.Connection, *, pool_flag_column: str, recency_source: str
@@ -123,8 +124,8 @@ class AdIntakeRepository:
         self,
         conn: asyncpg.Connection,
         *,
-        name: str,
-        age: int,
+        name: str | None,
+        age: int | None,
         source: str,
         assigned_to: int | None,
         has_uz_phone: bool,

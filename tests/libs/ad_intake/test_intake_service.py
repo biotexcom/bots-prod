@@ -267,3 +267,20 @@ async def test_no_match_creates_regardless_of_has_ad() -> None:
         has_ad=False,
     )
     assert out.kind == "created"  # brand-new phone always enters
+
+
+async def test_create_accepts_null_name_and_age() -> None:
+    repo = _make_repo(dedup=None, pool_a=[_seat(8001)])
+    svc = IntakeService(repo)
+    out = await svc.submit(
+        channel=_TG,
+        telegram_id=None,
+        name=None,
+        age=None,
+        phone_e164="+998901112233",
+        has_ad=True,
+    )
+    assert out.kind == "created"
+    _, kwargs = repo.create_ad_contact_on_conn.await_args
+    assert kwargs["name"] is None
+    assert kwargs["age"] is None

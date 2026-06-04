@@ -35,8 +35,8 @@ class IntakeService:
         *,
         channel: Channel,
         telegram_id: int | None = None,
-        name: str,
-        age: int,
+        name: str | None,
+        age: int | None,
         phone_e164: str,
         has_ad: bool,
     ) -> IntakeOutcome:
@@ -172,8 +172,8 @@ class IntakeService:
         self,
         conn: object,
         channel: Channel,
-        name: str,
-        age: int,
+        name: str | None,
+        age: int | None,
         dialable: bool,
         phone: str,
     ) -> IntakeOutcome:

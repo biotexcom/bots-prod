@@ -234,3 +234,27 @@ async def test_find_trashed_contact_by_phone(
         missing = await repo.find_trashed_contact_by_phone_on_conn(conn, "998900000000")
     assert found == cid  # original contact id preserved
     assert missing is None
+
+
+async def test_create_persists_null_name_and_age(
+    test_pool: asyncpg.Pool, cleanup_pg: None
+) -> None:
+    del cleanup_pg
+    await run_migrations(test_pool)
+    repo = AdIntakeRepository(test_pool)
+    async with test_pool.acquire() as conn, conn.transaction():
+        cid = await repo.create_ad_contact_on_conn(
+            conn,
+            name=None,
+            age=None,
+            source="whatsapp",
+            assigned_to=None,
+            has_uz_phone=True,
+        )
+    row = await test_pool.fetchrow(
+        "SELECT name, age, source FROM call_bot.contacts WHERE id=$1", cid
+    )
+    assert row is not None
+    assert row["name"] is None
+    assert row["age"] is None
+    assert row["source"] == "whatsapp"
