@@ -6,10 +6,14 @@ import json
 import time
 from urllib.parse import quote
 
+from types import SimpleNamespace
+from unittest.mock import AsyncMock, MagicMock
+
 import pytest
 
-from call_bot.api.routes.webapp.auth import validate_init_data
+from call_bot.api.routes.webapp.auth import get_telegram_user, validate_init_data
 from call_bot.api.routes.webapp.schemas import TelegramUser
+from libs.i18n import _lang_var
 
 BOT_TOKEN = "123456:ABC-DEF1234ghIkl-zyx57W2v1u123ew11"
 
@@ -88,3 +92,45 @@ class TestValidateInitData:
         assert user.id == 42
         assert user.last_name == "Doe"
         assert user.language_code == "uz"
+
+
+async def _run_get_user(init_data: str) -> TelegramUser:
+    request = MagicMock()
+    request.headers = {"Authorization": f"tma {init_data}"}
+    container = MagicMock()
+    container.get = AsyncMock(return_value=SimpleNamespace(bot_token=BOT_TOKEN))
+    request.state.dishka_container = container
+    return await get_telegram_user(request)
+
+
+class TestGetTelegramUserSetsLang:
+    async def test_uz_init_data_sets_lang_uz(self) -> None:
+        init_data = _make_init_data(
+            BOT_TOKEN,
+            user={"id": 42, "first_name": "John", "language_code": "uz"},
+        )
+        try:
+            user = await _run_get_user(init_data)
+            assert user.language_code == "uz"
+            assert _lang_var.get() == "uz"
+        finally:
+            _lang_var.set("ru")
+
+    async def test_ru_init_data_sets_lang_ru(self) -> None:
+        init_data = _make_init_data(
+            BOT_TOKEN,
+            user={"id": 42, "first_name": "John", "language_code": "ru"},
+        )
+        try:
+            await _run_get_user(init_data)
+            assert _lang_var.get() == "ru"
+        finally:
+            _lang_var.set("ru")
+
+    async def test_absent_language_code_defaults_to_ru(self) -> None:
+        init_data = _make_init_data(BOT_TOKEN, user={"id": 42, "first_name": "John"})
+        try:
+            await _run_get_user(init_data)
+            assert _lang_var.get() == "ru"
+        finally:
+            _lang_var.set("ru")

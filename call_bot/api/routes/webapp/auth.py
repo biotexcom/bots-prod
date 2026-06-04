@@ -12,6 +12,7 @@ from fastapi import HTTPException, Request
 
 from call_bot.api.routes.webapp.schemas import TelegramUser
 from libs.config import Settings
+from libs.i18n import _lang_var, detect_lang
 
 logger = structlog.get_logger(__name__)
 
@@ -72,5 +73,6 @@ async def get_telegram_user(request: Request) -> TelegramUser:
         logger.warning("webapp_auth_failed", reason=str(e))
         raise HTTPException(status_code=401, detail=str(e)) from None
 
-    logger.debug("webapp_auth_ok", user_id=user.id)
+    _lang_var.set(detect_lang(user.language_code))  # webapp language boundary
+    logger.debug("webapp_auth_ok", user_id=user.id, lang=_lang_var.get())
     return user
