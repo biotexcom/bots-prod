@@ -165,3 +165,92 @@ Extend `tests/test_main_webhook.py`:
 
 - None blocking. The prod IP to put in `.env` is `3.66.137.254` (current EC2 address);
   operator confirms/updates if the instance IP differs at deploy time.
+
+---
+
+# SEPARATE BUGFIX — UZ phone validation too strict (`is_valid` → `is_possible`) (2026-06-04)
+
+Unrelated to the webhook IP work above — bundled here only as a second small fix.
+**INTERNAL bugfix.** No new manager/trainee surface; one popup is REMOVED.
+
+## Problem (evidence)
+
+Prod, contact **7805**, single phone `+998966941920` (operator code `96`). Trainee
+opens the обзвон card, taps 📞 → popup **«Звонить можно только на узбекский номер /
+Faqat o'zbek raqamiga qo'ng'iroq qilish mumkin»**, call blocked. The number IS a real
+`+998` number, correct length (9 digits) → the block is wrong.
+
+## Root cause
+
+`libs/common/phone.py::parse_uz_phone` rejects via `phonenumbers.is_valid_number()`,
+which checks length **and** the operator prefix against libphonenumber 9.0.25 metadata.
+Code `96` is not in that metadata (known UZ codes: 20/33/50/55/77/88/90/91/93/94/95/97/98/99),
+so a right-length `+998 96…` number returns `None` → "not Uzbek".
+
+`parse_uz_phone` is the single judge called in **3** places, so the strict check breaks
+all three:
+1. **Call guard** — `card.py::handle_on_call` (`:78`) → popup, call blocked (the screenshot).
+2. **`has_uz_phone`** — `contact_form_service.py:248` → a `96` number computes `false` →
+   contact never enters обзвон (or falls out when its phone is re-saved via the form).
+3. **⭐-on-Uzbek placement** — same service → ⭐ wouldn't land on a `96` number.
+
+Why 7805 is in the list despite the strict judge: it was bulk-**imported** 2026-04-07,
+then migration 013's **loose backfill** (`^\+?998[0-9]{9}$` — `998` + 9 digits, no
+prefix check) set `has_uz_phone=true`. Import/backfill judge loosely; form/guard judge
+strictly — that mismatch is the bug.
+
+## Decision (LOCKED by the user)
+
+1. **Fix the root:** in `parse_uz_phone`, swap `is_valid_number` → `is_possible_number`
+   (keep the `country_code == 998` check). Result: "dialable UZ" = `998` + plausible
+   length (9 digits) — exactly the loose-backfill definition. New/unknown UZ codes
+   (`96` and future) pass everywhere; foreign numbers (code ≠ 998) and wrong-length
+   garbage still rejected. Telephony stays the final arbiter (`Wrong phone` →
+   `WrongPhoneError`, already handled).
+2. **Remove the call guard popup** in `card.py::handle_on_call` entirely. It is
+   redundant: обзвон membership already requires `has_uz_phone=true`, and ⭐ is forced
+   onto a UZ number, so the dialed primary is always UZ. The only case it ever fired is
+   a stale card after a phone edit (re-render is best-effort) — user accepts that edge;
+   telephony handles it.
+
+## File map
+
+| File | Change |
+|---|---|
+| `libs/common/phone.py` | `parse_uz_phone`: `is_valid_number` → `is_possible_number`. Update docstring (the strict-prefix rationale no longer applies). |
+| `call_bot/features/trainee/handlers/card.py` | Remove the `if parse_uz_phone(primary) is None: … dial_not_uz() … return` block (`~:77-84`). Call proceeds straight to `contact_caller.call`. |
+| `call_bot/features/trainee/templates/contact_card.py` | Remove now-orphan `dial_not_uz()` (`:66-71`) + its UZ-branch test reference. Verify no other caller. |
+| tests | Update `parse_uz_phone` tests: `+998966941920` now valid; foreign + short-garbage still rejected. Update card handler test: no popup, call always attempted. Remove `dial_not_uz` template test. |
+
+No DB migration. No DI change. No `docs/<project>` spec (the manager spec only loses a
+popup; refresh the relevant call spec line if it mentions the «только узбекский» popup).
+
+## Behaviour matrix
+
+| Number | Before | After |
+|---|---|---|
+| `+998966941920` (code 96) | ❌ popup, blocked + not dialable in form | ✅ dials; accepted by form; in обзвон |
+| `+998901234567` (normal) | ✅ | ✅ |
+| `+99890123` (short garbage) | ❌ | ❌ (wrong length) |
+| `+79991234567` (foreign) | ❌ | ❌ (code ≠ 998) |
+
+## Edge cases / pre-mortem
+
+1. **Stale card → foreign dial** — with the guard gone, a card whose ⭐ was edited to a
+   foreign number after assignment could dial it once. Accepted: contact entry already
+   gates on `has_uz_phone`, ⭐ forced onto UZ, re-render normally refreshes the button;
+   telephony + the «мёртвый/неправильный номер» trash buttons (`enums.TrashReason`)
+   resolve it. Low-frequency, recoverable.
+2. **`is_possible` still length-checks** — `998` + wrong length is still rejected, so
+   the form/телефония never see length-garbage.
+3. **No retroactive backfill needed** — migration 013's loose backfill already matches
+   the new `is_possible` semantics; no data migration in this fix. The single prod `96`
+   record is already `has_uz_phone=true`.
+4. **Orphan strings** — ensure `dial_not_uz` removal doesn't leave a dangling
+   import/test; grep before delete.
+
+## Out of scope
+
+- Migration 014 (phone de-dup) deploy — separate, already merged on master.
+- Tightening which UZ codes are "real" (we deliberately defer to telephony).
+- Any change to import or migration-013 backfill (already loose, already correct).

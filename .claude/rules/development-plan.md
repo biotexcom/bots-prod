@@ -69,6 +69,7 @@ Strict order. No skip. No reorder. No parallel. The whole post-work runs in a fr
 | Phase | Status | Design | Plan |
 |---|---|---|---|
 | 83 — SIP cause codes (FAIL/18, FAIL/31, FAIL/65) + retry card + auto-trash | scoped | `docs/plans/2026-05-05-phase-83-design.md` | — |
+| UZ phone too strict — `parse_uz_phone` `is_valid`→`is_possible` (code 96 blocked) + remove call-guard popup in `card.py` | scoped | `docs/plans/2026-06-03-webhook-ip-address-design.md` (section "SEPARATE BUGFIX — UZ phone validation too strict") | — |
 
 ### potential
 
