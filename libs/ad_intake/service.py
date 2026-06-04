@@ -111,15 +111,15 @@ class IntakeService:
                     return self._skip(
                         match.contact_id, channel, telegram_id, from_trash=False
                     )
+                outcome = await self._create(conn, channel, name, age, dialable, phone)
+                # Log AFTER the write so a resurface event always means a row was
+                # actually created (a rolled-back _create raises before this).
                 logger.info(
                     "ad_lead_archived_resurfaced",
                     contact_id=match.contact_id,
                     telegram_id=telegram_id,
                 )
-                return self._completed(
-                    await self._create(conn, channel, name, age, dialable, phone),
-                    channel=channel,
-                )
+                return self._completed(outcome, channel=channel)
 
             # No live match — check trash by phone (E4).
             trashed_id = await self._repo.find_trashed_contact_by_phone_on_conn(

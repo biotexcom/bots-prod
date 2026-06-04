@@ -236,6 +236,54 @@ async def test_find_trashed_contact_by_phone(
     assert missing is None
 
 
+async def test_find_trashed_contact_by_phone_returns_newest(
+    test_pool: asyncpg.Pool, cleanup_pg: None
+) -> None:
+    # Two contacts share one phone and are BOTH trashed → the NEWEST trashing
+    # wins (E7 parity with the live lookup). Locks `ORDER BY trashed_at DESC`
+    # against a silent flip to ASC, which would resurface the older row.
+    del cleanup_pg
+    await run_migrations(test_pool)
+    repo = AdIntakeRepository(test_pool)
+    raw = parse_uz_phone("998909998877")
+    assert raw is not None
+    phone = normalize_phone(raw)
+
+    async def _make_and_trash(name: str) -> int:
+        cid: int = await test_pool.fetchval(
+            "INSERT INTO call_bot.contacts (name, status) VALUES ($1,'new')"
+            " RETURNING id",
+            name,
+        )
+        await test_pool.execute(
+            "INSERT INTO call_bot.contact_phones (contact_id, phone, is_primary)"
+            " VALUES ($1, $2, true)",
+            cid,
+            phone,
+        )
+        await test_pool.execute(
+            "SELECT call_bot.move_to_trash($1, 'manual', NULL)", cid
+        )
+        return cid
+
+    older = await _make_and_trash("Older")
+    newer = await _make_and_trash("Newer")
+    # Both move_to_trash calls may stamp the same now(); force a deterministic
+    # recency gap so DESC vs ASC pick different rows.
+    await test_pool.execute(
+        "UPDATE call_bot.contacts_trash SET trashed_at = now() - interval '1 day'"
+        " WHERE id = $1",
+        older,
+    )
+    await test_pool.execute(
+        "UPDATE call_bot.contacts_trash SET trashed_at = now() WHERE id = $1",
+        newer,
+    )
+    async with test_pool.acquire() as conn:
+        found = await repo.find_trashed_contact_by_phone_on_conn(conn, phone)
+    assert found == newer  # newest trashing wins, not the older row
+
+
 async def test_create_persists_null_name_and_age(
     test_pool: asyncpg.Pool, cleanup_pg: None
 ) -> None:

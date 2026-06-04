@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
+from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
-from unittest.mock import AsyncMock, MagicMock
+from unittest.mock import ANY, AsyncMock, MagicMock
 
 import pytest
 
@@ -25,7 +26,7 @@ def _make_repo(
     conn = AsyncMock()
 
     @asynccontextmanager
-    async def _acquire():
+    async def _acquire() -> AsyncIterator[AsyncMock]:
         yield conn
 
     # conn.transaction() is an async context manager
@@ -119,7 +120,12 @@ async def test_obzvon_stage_match_refreshes_same_row(status: str) -> None:
     assert out.kind == "refreshed"
     assert out.contact_id == 42
     assert out.manager_pseudonym == "P8001"
-    repo.refresh_ad_contact_on_conn.assert_awaited_once()
+    # The picked seat's telegram_id AND the channel source must reach the write
+    # (a mutation passing assigned_to=None or a wrong source would survive an
+    # outcome-only assertion).
+    repo.refresh_ad_contact_on_conn.assert_awaited_once_with(
+        ANY, 42, source="telegram_ad", assigned_to=8001
+    )
     repo.create_ad_contact_on_conn.assert_not_awaited()
 
 
@@ -162,7 +168,9 @@ async def test_in_work_sets_source_only(status: str) -> None:
     )
     assert out.kind == "already_assigned"
     assert out.manager_pseudonym == "Дилноза"
-    repo.set_source_on_conn.assert_awaited_once()
+    # The channel source must reach the write (kills a wrong-source mutant that
+    # an outcome-only assertion would miss).
+    repo.set_source_on_conn.assert_awaited_once_with(ANY, 42, source="telegram_ad")
     repo.refresh_ad_contact_on_conn.assert_not_awaited()
     repo.create_ad_contact_on_conn.assert_not_awaited()
 

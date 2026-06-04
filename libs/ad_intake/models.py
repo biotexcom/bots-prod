@@ -39,3 +39,10 @@ class IntakeOutcome:
     kind: IntakeKind
     contact_id: int
     manager_pseudonym: str | None
+
+    def __post_init__(self) -> None:
+        # A skip is a no-op: it never assigns, so it must never name a manager
+        # to the applicant. Fail fast on the one illegal state with an
+        # applicant-facing consequence rather than let it reach the screen.
+        if self.kind == "skipped" and self.manager_pseudonym is not None:
+            raise ValueError("skipped outcome must not carry a manager_pseudonym")
