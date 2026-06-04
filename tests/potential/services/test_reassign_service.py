@@ -8,6 +8,7 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
+from potential.errors import ReassignTargetMissingError, ReassignWriteError
 from potential.services.list_cache import ListRowCache
 from potential.services.reassign_service import ReassignService
 
@@ -91,9 +92,38 @@ async def test_reassign_unknown_manager_raises() -> None:
     mock_manager_repo.get_by_telegram_id.return_value = None
 
     svc = ReassignService(mock_pool, mock_manager_repo, ListRowCache())
-    with pytest.raises(ValueError, match="not found"):
+    with pytest.raises(ReassignTargetMissingError, match="not found"):
         await svc.reassign(
             contact_id=100,
             from_manager_id=1,
             to_manager_id=999,
         )
+
+
+@pytest.mark.asyncio
+async def test_reassign_wraps_db_error_as_reassign_write_error() -> None:
+    import asyncpg
+
+    mock_conn = AsyncMock()
+    mock_conn.execute.side_effect = asyncpg.PostgresError("boom")
+
+    @asynccontextmanager
+    async def fake_acquire() -> AsyncIterator[AsyncMock]:
+        yield mock_conn
+
+    @asynccontextmanager
+    async def fake_transaction() -> AsyncIterator[None]:
+        yield
+
+    mock_conn.transaction = fake_transaction
+    mock_pool = MagicMock()
+    mock_pool.acquire = fake_acquire
+
+    mock_manager_repo = AsyncMock()
+    manager = MagicMock()
+    manager.pseudonym = "Мавлуда"
+    mock_manager_repo.get_by_telegram_id.return_value = manager
+
+    svc = ReassignService(mock_pool, mock_manager_repo, ListRowCache())
+    with pytest.raises(ReassignWriteError):
+        await svc.reassign(contact_id=100, from_manager_id=1, to_manager_id=2)

@@ -12,6 +12,8 @@ __all__ = [
     "FinaleWriteError",
     "FinalizationError",
     "PotentialError",
+    "ReassignTargetMissingError",
+    "ReassignWriteError",
 ]
 
 
@@ -71,3 +73,16 @@ class CallbackAlreadyReturned(UserError):
     `idx_unique_contact_returned_to_queue` trips on a stale-keyboard double-tap.
     Handler shows a bilingual "already returned" toast (no retry).
     """
+
+
+class ReassignTargetMissingError(UserError):
+    """Transfer target manager is no longer active — deactivated between the
+    transfer screen render and the tap. User-recoverable: reopen the card and
+    pick another manager. (Was a bare ``ValueError`` in ``ReassignService``.)"""
+
+
+class ReassignWriteError(InfraError):
+    """Reassign transaction (UPDATE contacts + INSERT contact_reassigned) failed —
+    a DB/infra error. ``ReassignService`` wraps ``asyncpg`` at the OUTER boundary
+    so the handler can show a bilingual toast without coupling to asyncpg
+    specifics (same pattern as ``ArchiveWriteError``)."""
