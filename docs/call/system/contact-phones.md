@@ -16,10 +16,12 @@
 - Exactly one is_primary=true per contact (app-level validation)
 - phone stored in full international format with country code prefix
 - country_code is ISO 3166 alpha-2 (not phone prefix) to disambiguate +7 (RU vs KZ)
+- **Uniqueness — one number (by DIGITS) per contact.** Enforced two ways (migration `014_contact_phones_unique.sql`): a UNIQUE index `uq_contact_phones_contact_digits` on `(contact_id, (regexp_replace(phone,'\D','','g')))`, and digit de-dup inside the sole writer `replace_contact_phones` (merges array entries sharing the same digits before insert: OR the booleans `is_primary`/`has_telegram`/`has_whatsapp`, keep the first non-null `telegram_username`, keep the first-seen phone text + country, preserve input order). The key is DIGITS, not raw text, because storage is mixed-format (`+998…` from the form, `998…` from ad-intake) — so `+998…` and `998…` count as the same number. De-dup happens BEFORE insert, so the constraint is never reached on the production path; a card save never fails on a duplicate array. Distinct numbers (up to the max-5 limit) are unaffected — only repeats of the same number collapse.
 ## Indexes
 - `idx_contact_phones_contact_id` on contact_id (FK queries)
 - `idx_contact_phones_phone` on phone (duplicate checking during import)
 - `idx_contact_phones_trash_phone` on `contact_phones_trash(phone)` — migration 011; the archive-history card (AD3) joins a live contact's phones to `contact_phones_trash` by phone, this index avoids a full scan per card open.
+- `uq_contact_phones_contact_digits` UNIQUE on `(contact_id, (regexp_replace(phone,'\D','','g')))` (migration 014) — one number per contact, digit-keyed (format-agnostic).
 ## Trash (append-only)
 `contact_phones_trash` — same schema, FK `contact_trash_id` → `contacts_trash(trash_id)` ON DELETE CASCADE. Populated by `move_to_trash` RPC. Trash is append-only: a contact is removed from `contacts` and inserted into `contacts_trash` atomically; the same contact can be trashed more than once.
 
@@ -27,6 +29,8 @@ Migration 012 (`012_trash_surrogate_key.sql`, shipped) gave `contacts_trash` a s
 ## Migration history
 Phase 75a copied `contacts.phone` → primary row in `contact_phones`.
 Phase 75b completed — `contacts.phone` and `contacts_trash.phone` columns dropped. All phone data lives exclusively in `contact_phones` / `contact_phones_trash`. Bot code updated: Contact model has no `phone` field, CardData includes `phones: list[ContactPhone]`, rendering uses `primary_phone()` helper, import inserts into `contact_phones`.
+
+Migration 014 (`014_contact_phones_unique.sql`, shipped) made "one number per contact" a guarantee: it cleaned existing duplicate rows (digit-group merge), added the digit-keyed UNIQUE index `uq_contact_phones_contact_digits`, and re-created `replace_contact_phones` to de-dup its input array by digits before insert. Fixed cards showing the same number 2–3 times (the form let a manager add the same number as a second entry to tick a messenger flag; nothing merged them). Idempotent (`CREATE UNIQUE INDEX IF NOT EXISTS` + `CREATE OR REPLACE`).
 ## Card rendering (shared block — `libs/templates/phone_block.py`)
 The phone block is rendered identically on the обзвон card and the Потенциальные card (one shared module). Per phone:
 - `_markers(phone)` assembles, in order, with no separators: `⭐` if `is_primary`; `<a href="https://wa.me/{digits}">💬</a>` if `has_whatsapp`; `<a href="{telegram_href}">📱</a>` if `has_telegram`.
