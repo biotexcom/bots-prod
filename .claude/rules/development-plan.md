@@ -75,7 +75,6 @@ Strict order. No skip. No reorder. No parallel. The whole post-work runs in a fr
 
 | Phase | Status | Design | Plan |
 |---|---|---|---|
-| Normalizer output by UI language — normalizer must emit normalized text in the manager's UI language (`OUTPUT-LANGUAGE` directive), not the typed language; fixes RU text shown on UZ card (and mirror). Edit SOURCE `docs/potential/system/normalizer/potential-normalizer-claude.md` + `start_cli_normalization`; `handle_confirm_callback` UNCHANGED (completes `600514d8`, do not revert) | scoped | `docs/plans/2026-06-04-normalizer-output-by-ui-language-design.md` | — |
 
 ### ad_telegram (public lead capture — 3 phases, AD1→AD2→AD3)
 | Phase | Status | Design | Plan |
