@@ -20,6 +20,7 @@ from aiogram.fsm.state import State, StatesGroup
 from aiogram.types import CallbackQuery, InlineKeyboardMarkup, Message
 
 from libs.flows.text_input_llm import FlowStepAction, FlowStepCb
+from libs.i18n import current_lang
 from libs.services.claude_process_manager import ClaudeProcessManager
 from libs.services.claude_streaming import (
     fire_and_forget_stream,
@@ -311,24 +312,31 @@ async def handle_confirm_callback(
     start_time = float(data.get("cli_start_time", time.time()))
     correction_count = int(data.get("correction_count", 0))
 
-    final_ru = last_text
+    lang = current_lang()
+    final_ru = "" if lang == "uz" else last_text
+    final_uz = last_text if lang == "uz" else ""
     await state.set_state(NormalizerLockSG.waiting_translation)
 
     draft_id = random.randint(1, 2**31 - 1)
     translate_wait = asyncio.create_task(
         waiting_animation(bot, tid, draft_id),
     )
-    translate_prompt = (
-        "TRANSLATE TO UZBEK LATIN. Output ONLY the translation:\n" + final_ru
-    )
-    final_uz = ""
+    if lang == "uz":
+        translate_prompt = (
+            "TRANSLATE TO RUSSIAN. Output ONLY the translation:\n" + last_text
+        )
+    else:
+        translate_prompt = (
+            "TRANSLATE TO UZBEK LATIN. Output ONLY the translation:\n" + last_text
+        )
+    translated = ""
     translate_error_text: str | None = None
     try:
         async for event in process_manager.send(tid, translate_prompt):
             if event.kind == "text":
-                final_uz = event.text
+                translated = event.text
             elif event.kind == "end":
-                final_uz = event.text or final_uz
+                translated = event.text or translated
                 break
             elif event.kind == "error":
                 translate_error_text = event.text
@@ -344,7 +352,7 @@ async def handle_confirm_callback(
         with contextlib.suppress(TelegramBadRequest, TelegramRetryAfter):
             await bot.send_message_draft(chat_id=tid, draft_id=draft_id, text="​")
 
-    if translate_error_text is not None or not final_uz:
+    if translate_error_text is not None or not translated:
         # Empty translation (process crash / blank output) is a #6 crash → serious
         # → error topic, exactly like the normalization branch's `not final_text`
         # guard (design §5 row #6). Without this, a blank Uzbek field would be
@@ -379,6 +387,11 @@ async def handle_confirm_callback(
         # (unlike the first-input error path, which appends; design §3.4).
         await state.update_data(cli_msg_ids=[err_msg.message_id])
         return None
+
+    if lang == "uz":
+        final_ru = translated
+    else:
+        final_uz = translated
 
     duration = time.time() - start_time
     logger.info(

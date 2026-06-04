@@ -17,6 +17,7 @@ from libs.flows.text_input_cli import (
     start_cli_normalization,
 )
 from libs.flows.text_input_llm import FlowStepAction, FlowStepCb
+from libs.i18n import _lang_var
 from libs.services.claude_process_manager import StreamEvent
 
 
@@ -548,6 +549,79 @@ class TestNormalizationErrorBranch:
         assert evts[0]["severity"] == "serious"
         assert evts[0]["log_level"] == "error"
         assert pm.stop_background.call_args.kwargs.get("reason") == "error"
+
+
+class TestConfirmLanguagePlacement:
+    @pytest.mark.asyncio
+    async def test_uz_manager_input_to_uz_field_translate_to_russian(self) -> None:
+        captured: dict[str, str] = {}
+
+        async def fake_send(tid: int, prompt: str) -> AsyncIterator[StreamEvent]:
+            captured["prompt"] = prompt
+            yield StreamEvent(kind="text", text="Доксициклин 14 дней.")
+            yield StreamEvent(kind="end", text="Доксициклин 14 дней.")
+
+        cb = AsyncMock()
+        cb.from_user = MagicMock(id=42)
+        state = AsyncMock()
+        state.get_data.return_value = {
+            "contact_id": 100,
+            "cli_msg_ids": [1, 2],
+            "last_normalized_text": "Doksiklin 14 kun.",
+            "cli_start_time": 1000.0,
+            "correction_count": 0,
+            "entry_msg_id": 50,
+        }
+        bot = AsyncMock()
+        pm = AsyncMock()
+        pm.send = fake_send
+
+        token = _lang_var.set("uz")
+        try:
+            result = await handle_confirm_callback(cb, state, bot, pm)
+        finally:
+            _lang_var.reset(token)
+
+        assert result is not None
+        assert result.full_uz == "Doksiklin 14 kun."
+        assert result.full_ru == "Доксициклин 14 дней."
+        assert "TRANSLATE TO RUSSIAN" in captured["prompt"]
+        assert "Doksiklin 14 kun." in captured["prompt"]
+
+    @pytest.mark.asyncio
+    async def test_ru_manager_input_to_ru_field_translate_to_uzbek(self) -> None:
+        captured: dict[str, str] = {}
+
+        async def fake_send(tid: int, prompt: str) -> AsyncIterator[StreamEvent]:
+            captured["prompt"] = prompt
+            yield StreamEvent(kind="text", text="Doksiklin 14 kun.")
+            yield StreamEvent(kind="end", text="Doksiklin 14 kun.")
+
+        cb = AsyncMock()
+        cb.from_user = MagicMock(id=42)
+        state = AsyncMock()
+        state.get_data.return_value = {
+            "contact_id": 100,
+            "cli_msg_ids": [1, 2],
+            "last_normalized_text": "Доксициклин 14 дней.",
+            "cli_start_time": 1000.0,
+            "correction_count": 0,
+            "entry_msg_id": 50,
+        }
+        bot = AsyncMock()
+        pm = AsyncMock()
+        pm.send = fake_send
+
+        token = _lang_var.set("ru")
+        try:
+            result = await handle_confirm_callback(cb, state, bot, pm)
+        finally:
+            _lang_var.reset(token)
+
+        assert result is not None
+        assert result.full_ru == "Доксициклин 14 дней."
+        assert result.full_uz == "Doksiklin 14 kun."
+        assert "TRANSLATE TO UZBEK LATIN" in captured["prompt"]
 
 
 class TestKillOnConfirm:
