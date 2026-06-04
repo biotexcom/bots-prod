@@ -68,35 +68,33 @@ class TestApplyDisposition:
         updated = await repo.get_by_id(contact.id)
         assert updated.noanswer_streak == 2
 
-    async def test_apply_disposition_auto_archives_at_5(
+    async def test_apply_disposition_does_not_archive_at_5(
         self, repo: ContactRepository, test_pool: asyncpg.Pool
     ) -> None:
-        """Start at streak=4, increment once (makes 5), verify status='archived'."""
+        """Streak reaching 5 must NOT auto-archive (migration 015 removed it).
+
+        The woman stays in обзвон: status keeps the disposition's own status
+        (`called`), never `archived`. The streak still increments — it is now
+        harmless metadata.
+        """
         contact = await create_test_contact_pg(test_pool, name="Disposition 3")
         await repo.mark_called(contact.id, "NOANSWER")
 
-        # Set streak to 4 by calling 4 times with increment
-        for _ in range(4):
-            await repo.apply_disposition(
+        # 5 consecutive missed calls — the old code archived on the 5th.
+        streak = 0
+        for _ in range(5):
+            streak = await repo.apply_disposition(
                 contact.id,
                 status="called",
                 disposition="no_answer",
                 disposition_by=100,
                 increment_streak=True,
             )
-
-        # 5th call triggers auto-archive
-        streak = await repo.apply_disposition(
-            contact.id,
-            status="called",
-            disposition="no_answer",
-            disposition_by=100,
-            increment_streak=True,
-        )
-        assert streak == 5
+        assert streak == 5  # counter still climbs (dead metadata)
 
         updated = await repo.get_by_id(contact.id)
-        assert updated.status == "archived"
+        assert updated.status == "called"  # NOT 'archived' — stays in rotation
+        assert updated.noanswer_streak == 5
 
     async def test_apply_disposition_resets_streak(
         self, repo: ContactRepository, test_pool: asyncpg.Pool
