@@ -30,11 +30,13 @@ class UpdateBuilder:
         chat_id: int | None = None,
         chat_type: str = "private",
         message_thread_id: int | None = None,
+        language_code: str = "ru",
     ) -> None:
         self.user_id = user_id
         self.chat_id = chat_id if chat_id is not None else user_id
         self.chat_type = chat_type
         self.message_thread_id = message_thread_id
+        self.language_code = language_code
         self._update_id_counter = 0
         self._message_id_counter = 0
 
@@ -56,7 +58,7 @@ class UpdateBuilder:
             first_name="Test",
             last_name="User",
             username="testuser",
-            language_code="ru",
+            language_code=self.language_code,
         )
 
     def _make_chat(self) -> Chat:

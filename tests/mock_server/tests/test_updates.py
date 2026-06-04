@@ -171,3 +171,20 @@ class TestUpdateBuilderReset:
         assert builder.get_last_message_id() == 0
         update = builder.make_message_update("After reset")
         assert update.message.message_id == 1
+
+
+def test_update_builder_threads_language_code() -> None:
+    builder = UpdateBuilder(user_id=70_007, language_code="uz")
+    update = builder.make_message_update("hi")
+
+    assert update.message is not None
+    assert update.message.from_user is not None
+    assert update.message.from_user.language_code == "uz"
+
+
+def test_update_builder_language_code_defaults_to_ru() -> None:
+    update = UpdateBuilder(user_id=70_007).make_message_update("hi")
+
+    assert update.message is not None
+    assert update.message.from_user is not None
+    assert update.message.from_user.language_code == "ru"

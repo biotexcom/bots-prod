@@ -135,7 +135,7 @@ def make_unitalk_mock() -> AsyncMock:
 
 
 async def build_e2e_bot(
-    test_pool: asyncpg.Pool, settings: Settings
+    test_pool: asyncpg.Pool, settings: Settings, language_code: str = "ru"
 ) -> AsyncIterator[MockTelegramBot]:
     """Boot a real Dispatcher + Dishka container against MockTelegramBot.
 
@@ -145,7 +145,11 @@ async def build_e2e_bot(
     redis: FakeRedis = FakeRedis(server=FakeServer(), decode_responses=True)
     unitalk_mock = make_unitalk_mock()
 
-    async with MockTelegramBot(None, user_id=70_007) as mock_bot:  # type: ignore[arg-type]
+    async with MockTelegramBot(
+        None,  # type: ignore[arg-type]
+        user_id=70_007,
+        language_code=language_code,
+    ) as mock_bot:
         provider = E2ETestProvider(
             pool=test_pool,
             bot=mock_bot.bot,

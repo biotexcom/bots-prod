@@ -224,6 +224,7 @@ class MockTelegramBot:
         chat_id: int | None = None,
         chat_type: str = "private",
         message_thread_id: int | None = None,
+        language_code: str = "ru",
     ) -> None:
         self.dispatcher = dispatcher
         self.user_id = user_id
@@ -239,6 +240,7 @@ class MockTelegramBot:
             chat_id=self.chat_id,
             chat_type=chat_type,
             message_thread_id=message_thread_id,
+            language_code=language_code,
         )
 
     async def __aenter__(self) -> "MockTelegramBot":
