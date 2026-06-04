@@ -175,7 +175,7 @@ Contact can have multiple phone numbers. Displayed below the main fields.
 - **Telegram** (toggle): optional, default off
 - **Telegram username** (text input): hidden by default, appears when Telegram toggle ON. Fixed `@` prefix (non-editable), user types only the username. 5–32 chars, Latin + digits + underscore only
 - **WhatsApp** (toggle): optional, default off
-- **Primary** (toggle): one phone must be primary — used for Unitalk directCall. The primary may be tapped on a phone of **any** country; the form no longer blocks a foreign primary (Phase B). The server then guarantees the star ends up on an Uzbek number whenever one exists (only Uzbek mobiles are dialable).
+- **Primary** (toggle): one phone must be primary — used for Unitalk directCall. The primary may be tapped on a phone of **any** country; the form no longer blocks a foreign primary (Phase B). The server then guarantees the star ends up on an Uzbek number whenever one exists (any valid Uzbek number — mobile or landline — is dialable; only foreign numbers are not).
 
 ### Phone rules
 - Max 5 phones per contact

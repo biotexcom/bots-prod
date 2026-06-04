@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from enum import Enum
 
 import phonenumbers
-from phonenumbers import NumberParseException, PhoneNumberType
+from phonenumbers import NumberParseException
 
 SUPPORTED_COUNTRIES: frozenset[str] = frozenset(
     {"UZ", "KZ", "UA", "MD", "RU", "TR", "KG"},
@@ -39,11 +39,6 @@ class ParsedPhone:
         assert self.iso in SUPPORTED_COUNTRIES, f"unsupported iso: {self.iso!r}"
 
 
-_UZ_MOBILE_TYPES = frozenset(
-    {PhoneNumberType.MOBILE, PhoneNumberType.FIXED_LINE_OR_MOBILE},
-)
-
-
 def normalize_phone(raw: str) -> str:
     """Strip spaces, dashes and the leading ``+`` → digit-only storage/lookup form.
 
@@ -64,13 +59,15 @@ def normalize_phone(raw: str) -> str:
 
 
 def parse_uz_phone(raw: str) -> str | None:
-    """Return E.164 (``+998…``) for a valid Uzbek MOBILE number, else ``None``.
+    """Return E.164 (``+998…``) for any valid Uzbek number, else ``None``.
 
     Accepts input with or without ``+`` and with spaces/dashes (region ``UZ``).
-    Rejects foreign numbers (country code != 998), pure landlines, and
-    garbage. ``FIXED_LINE_OR_MOBILE`` is accepted because some UZ mobile
-    prefixes classify as that ambiguous type — requiring strictly ``MOBILE``
-    would wrongly reject valid mobiles (AD1 design P4). Pure: no templates —
+    Rejects foreign numbers (country code != 998) and garbage. Uzbek MOBILE and
+    LANDLINE (city/regional, e.g. ``+99866…`` Samarkand, ``+99871…`` Tashkent)
+    are treated identically — both are dialable: the обзвон flow places real
+    calls and the telephony accepts a landline like any other number. The
+    number-type filter that used to reject landlines was removed (it surfaced
+    as a false "not Uzbek" popup on valid city numbers). Pure: no templates —
     the caller maps ``None`` to its own bilingual error.
     """
     try:
@@ -80,8 +77,6 @@ def parse_uz_phone(raw: str) -> str | None:
     if not phonenumbers.is_valid_number(parsed):
         return None
     if parsed.country_code != 998:
-        return None
-    if phonenumbers.number_type(parsed) not in _UZ_MOBILE_TYPES:
         return None
     return phonenumbers.format_number(parsed, phonenumbers.PhoneNumberFormat.E164)
 
@@ -121,5 +116,5 @@ def parse_phone_for_form(raw: str) -> ParsedPhone | PhoneFormError:
 
 
 def has_uz_number(phones: Iterable[str]) -> bool:
-    """True if any phone in the list is a dialable Uzbek mobile."""
+    """True if any phone in the list is a dialable Uzbek number."""
     return any(parse_uz_phone(p) is not None for p in phones)

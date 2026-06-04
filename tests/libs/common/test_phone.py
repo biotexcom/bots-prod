@@ -5,7 +5,6 @@ from __future__ import annotations
 import pytest
 from hypothesis import given
 from hypothesis import strategies as st
-from phonenumbers import PhoneNumberType
 
 from libs.common.phone import (
     SUPPORTED_COUNTRIES,
@@ -60,17 +59,20 @@ def test_normalize_phone_never_keeps_plus_space_dash_and_is_idempotent(
         ("+998771234567", "+998771234567"),
         ("+998951234567", "+998951234567"),
         ("+998881234567", "+998881234567"),
+        # Landline (city/regional) numbers are dialable too — treated identically
+        # to mobiles. A "not Uzbek" popup on these was the bug we fixed.
+        ("712345678", "+998712345678"),  # Tashkent landline, bare
+        ("+998712007007", "+998712007007"),  # Tashkent landline
+        ("+998661234500", "+998661234500"),  # Samarkand landline
     ],
 )
-def test_parse_uz_phone_accepts_uz_mobiles(raw: str, expected: str) -> None:
+def test_parse_uz_phone_accepts_valid_uz_numbers(raw: str, expected: str) -> None:
     assert parse_uz_phone(raw) == expected
 
 
 @pytest.mark.parametrize(
     "raw",
     [
-        "712345678",  # Tashkent landline (FIXED_LINE)
-        "+998712007007",  # Tashkent landline
         "+79161234567",  # foreign (country_code 7)
         "79161234567",  # invalid as UZ
         "12345",  # too short
@@ -79,20 +81,8 @@ def test_parse_uz_phone_accepts_uz_mobiles(raw: str, expected: str) -> None:
         "   ",  # whitespace only
     ],
 )
-def test_parse_uz_phone_rejects_non_uz_mobile(raw: str) -> None:
+def test_parse_uz_phone_rejects_foreign_and_garbage(raw: str) -> None:
     assert parse_uz_phone(raw) is None
-
-
-def test_parse_uz_phone_accepts_fixed_line_or_mobile_type(monkeypatch) -> None:
-    """P4: ambiguous FIXED_LINE_OR_MOBILE must be accepted, not rejected."""
-    import libs.common.phone as phone_mod
-
-    monkeypatch.setattr(
-        phone_mod.phonenumbers,
-        "number_type",
-        lambda _parsed: PhoneNumberType.FIXED_LINE_OR_MOBILE,
-    )
-    assert parse_uz_phone("+998901234567") == "+998901234567"
 
 
 @given(st.text(alphabet="+0123456789 -()", max_size=25))

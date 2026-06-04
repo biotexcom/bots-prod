@@ -110,6 +110,30 @@ async def test_on_call_dials_when_primary_is_uz() -> None:
 
 
 @pytest.mark.asyncio
+async def test_on_call_dials_when_primary_is_uz_landline() -> None:
+    # Regression: a UZ city/regional (landline) number is dialable — no false
+    # "not Uzbek" popup. parse_uz_phone no longer filters by number type.
+    fetcher = AsyncMock()
+    fetcher.get_card_data.return_value = _card("+998712007007")
+    caller = AsyncMock()
+    caller.call.return_value = ContactState(started_at=123.0)
+    answer = type("A", (), {"text": None, "show_alert": False})()
+
+    await card_mod.handle_on_call(
+        bot=AsyncMock(),
+        telegram_id=1,
+        contact_id=1,
+        callback_answer=answer,
+        contact_caller=caller,
+        card_fetcher=fetcher,
+        webapp_url="http://x",
+    )
+
+    caller.call.assert_called_once_with(1, 1, "+998712007007")
+    assert answer.text == ContactCardTemplates.call_initiated()
+
+
+@pytest.mark.asyncio
 async def test_on_call_dials_but_no_popup_when_not_started() -> None:
     # Call object created but not started (started_at None) → dialed, no popup.
     fetcher = AsyncMock()

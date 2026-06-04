@@ -447,22 +447,23 @@ def test_star_among_several_uz_is_respected() -> None:
     assert out[1].is_primary is True  # manager's UZ choice kept
 
 
-def test_uz_landline_only_is_not_dialable() -> None:
-    # A UZ landline parses as iso=UZ but parse_uz_phone rejects it (mobile-only),
-    # so it must NOT count as dialable — matching the dial guard + ad-intake.
+def test_uz_landline_is_dialable() -> None:
+    # A UZ landline (city/regional number) is dialable like any UZ number —
+    # matching the dial guard + ad-intake (parse_uz_phone no longer type-filters).
     phones = [_ph("+998712007007", primary=True), _ph("+79161234567", primary=False)]
     out, has_uz = normalize_phones(phones)
-    assert has_uz is False
-    assert out[0].is_primary is True  # star untouched — never dialed
+    assert has_uz is True
+    assert out[0].is_primary is True  # UZ landline kept as primary
 
 
-def test_star_moves_to_uz_mobile_not_landline() -> None:
-    # Landline primary + mobile → star moves to the dialable mobile, not the landline.
+def test_star_stays_on_uz_landline_primary_with_mobile() -> None:
+    # Landline primary + mobile: both are UZ/dialable, so the manager's chosen
+    # primary (the landline) is respected — star does NOT move.
     phones = [_ph("+998712007007", primary=True), _ph("+998901234567", primary=False)]
     out, has_uz = normalize_phones(phones)
     assert has_uz is True
-    assert out[1].is_primary is True
-    assert out[0].is_primary is False
+    assert out[0].is_primary is True
+    assert out[1].is_primary is False
 
 
 def test_rejects_unsupported_country() -> None:

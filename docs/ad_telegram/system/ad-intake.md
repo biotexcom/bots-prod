@@ -23,7 +23,7 @@ Technical twin of `docs/ad_telegram/ad-intake.md`. Source of truth: `ad_telegram
 
 ## Dialability — `has_uz_phone` (Phase B)
 
-The public form only accepts a valid Uzbek mobile (`parse_uz_phone`), so an ad lead is **always** dialable. For uniformity it still routes through the shared dialability primitive instead of hard-coding `true`:
+The public form only accepts a valid Uzbek number — mobile OR city/regional landline (`parse_uz_phone`, which filters on country code 998 only, not number type), so an ad lead is **always** dialable. For uniformity it still routes through the shared dialability primitive instead of hard-coding `true`:
 
 - `intake_service` computes `dialable = has_uz_number([phone])` (`libs/common/phone.py`) and passes `has_uz_phone=dialable` to `create_ad_contact_on_conn`, which writes the column on the same INSERT.
 - This is the SAME `has_uz_phone` model used by the manual add-contact path and the обзвон queue filter — one rule for the whole project. See `docs/call/system/contact-phones.md`.

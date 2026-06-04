@@ -215,7 +215,7 @@ def normalize_phones(phones: list[PhoneUpdate]) -> NormalizedPhones:
 
     Per-number parsing AND the 7-country whitelist (the UNSUPPORTED_COUNTRY
     decision) live in libs.common.phone.parse_phone_for_form; this service owns
-    only the cross-phone business rules — ⭐-on-Uzbek-mobile placement and the
+    only the cross-phone business rules — ⭐-on-Uzbek placement and the
     has_uz_phone aggregation. Returns NormalizedPhones(phones, has_uz_phone).
     Raises PhoneValidationError with a code the webapp maps to a bilingual
     message: too_many_phones / exactly_one_primary / invalid_phone /
@@ -240,11 +240,11 @@ def normalize_phones(phones: list[PhoneUpdate]) -> NormalizedPhones:
             raise PhoneValidationError("invalid_phone")
         parsed.append(result)
 
-    # Dialability is UZ-MOBILE, not merely ISO==UZ: a UZ landline parses as
-    # iso="UZ" but parse_uz_phone rejects it (mobile-only), matching the dial
-    # guard (card.handle_on_call) and ad-intake (has_uz_number). Keying on
-    # parse_uz_phone keeps all three paths on one definition — otherwise a
-    # landline-only contact would be queued yet never dialable (spec: ≥1 UZ mobile).
+    # Dialability is "any valid UZ number" (mobile OR city/regional landline) —
+    # parse_uz_phone keys on country_code 998 only, matching the dial guard
+    # (card.handle_on_call) and ad-intake (has_uz_number). Keeping all three
+    # paths on one definition means a UZ landline-only contact is queued and
+    # dialable, never blocked by a false "not Uzbek" popup.
     uz_indices = [i for i, r in enumerate(parsed) if parse_uz_phone(r.e164) is not None]
     has_uz = bool(uz_indices)
     star_moved = False

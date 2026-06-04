@@ -45,7 +45,7 @@ The number is plain text shown with a leading `+`, so the manager can select and
 
 ## Why the star always ends up on an Uzbek number
 
-The bot calls through Uzbek phone lines, and those lines can only ring Uzbek mobile numbers — the bot physically cannot dial a foreign number. Since the bot only ever dials the **main** number (the one marked with ⭐), the ⭐ must sit on an Uzbek `+998` number.
+The bot calls through Uzbek phone lines, and those lines can only ring Uzbek numbers — the bot physically cannot dial a foreign number. Any Uzbek number works: both mobile and city/regional (landline) numbers are dialable. Since the bot only ever dials the **main** number (the one marked with ⭐), the ⭐ must sit on an Uzbek `+998` number.
 
 On the editing form the manager may mark **any** number as the main one — the form no longer blocks a foreign choice. On save the bot then fixes it for her: if the woman has any Uzbek number, the ⭐ ends up on an Uzbek one (her own Uzbek choice is kept if she marked one). A foreign number can still live on the card as a contact for WhatsApp or Telegram (💬 / 📱) — it just cannot be the one the bot calls.
 
