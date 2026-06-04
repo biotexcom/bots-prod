@@ -3,11 +3,13 @@
 from datetime import UTC, datetime
 from unittest.mock import AsyncMock
 
+from call_bot.features.trainee.render_card import build_card_content
 from call_bot.features.trainee.templates import ContactCardTemplates
 from call_bot.models.call_state import ContactState
 from call_bot.models.card_data import CardData
 from call_bot.models.contact import Contact
 from call_bot.models.refresh_result import RefreshResult
+from libs.i18n import _lang_var
 
 
 def _make_card_data(
@@ -93,6 +95,23 @@ class TestRefreshStateChanged:
         data = await card_fetcher.get_card_data(100, 42)
         assert data.call_state.lang == "uz"
         card_fetcher.get_card_data.assert_awaited_once_with(100, 42)
+
+
+class TestRefreshRenderLanguage:
+    def test_refresh_render_uses_ambient_lang_not_call_state(self) -> None:
+        """on_refresh removed the `_lang_var.set(call_state.lang)` override, so the
+        re-render must paint the ambient (live LangMiddleware) language. A uz
+        manager refreshing a not-yet-called card — whose call_state.lang is still
+        the "ru" default — must see the Uzbek header, not Russian."""
+        data = _make_card_data(lang="ru")  # stale per-contact value
+        token = _lang_var.set("uz")  # live manager language
+        try:
+            text, _kb = build_card_content(data, webapp_url="https://x/webapp")
+        finally:
+            _lang_var.reset(token)
+
+        assert "\U0001f4cb Kontakt kartasi" in text  # 📋 Uzbek header
+        assert "\U0001f4cb Карточка контакта" not in text  # 📋 Russian header
 
 
 class TestRefreshNoChange:

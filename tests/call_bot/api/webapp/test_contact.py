@@ -26,12 +26,15 @@ from call_bot.services.protocols import (
     FormWriter,
 )
 from libs.config import Settings
+from libs.i18n import _lang_var
 
 BOT_TOKEN = "123456:ABC-DEF1234ghIkl-zyx57W2v1u123ew11"
 
 
-def _make_init_data(user_id: int = 111222) -> str:
-    user_obj = {"id": user_id, "first_name": "Test"}
+def _make_init_data(user_id: int = 111222, language_code: str | None = None) -> str:
+    user_obj: dict[str, object] = {"id": user_id, "first_name": "Test"}
+    if language_code is not None:
+        user_obj["language_code"] = language_code
     params: dict[str, str] = {
         "user": json.dumps(user_obj, separators=(",", ":")),
         "auth_date": str(int(time.time())),
@@ -44,8 +47,10 @@ def _make_init_data(user_id: int = 111222) -> str:
     return "&".join(f"{k}={quote(v)}" for k, v in params.items())
 
 
-def _auth_header(user_id: int = 111222) -> dict[str, str]:
-    return {"Authorization": f"tma {_make_init_data(user_id)}"}
+def _auth_header(
+    user_id: int = 111222, language_code: str | None = None
+) -> dict[str, str]:
+    return {"Authorization": f"tma {_make_init_data(user_id, language_code)}"}
 
 
 class _MockContactProvider(Provider):
@@ -219,6 +224,43 @@ class TestCreateContact:
             )
         assert resp.status_code == 200
         assert resp.json() == {"contact_id": 42}
+
+    def test_batch_render_runs_under_webapp_boundary_language(self) -> None:
+        """contact.py's add-contact main re-render has NO _lang_var override; it
+        relies on get_telegram_user setting the language from initData. A uz
+        manager's POST must run the background batch render under _lang_var=='uz'
+        — the context the fire-and-forget task then copies."""
+        creator = AsyncMock()
+        creator.create_contact.return_value = 42
+        session = AsyncMock()
+        session.get_batch.return_value = [1, 2, 3]
+        session.get_main_msg_id.return_value = 555
+        call_state = AsyncMock()
+        call_state.get_batch_states.return_value = {}
+        app = _make_app(creator=creator, session=session, call_state=call_state)
+        body = {
+            "name": "Мария Тест",
+            "phones": [{"phone": "+998901234567", "is_primary": True}],
+        }
+        seen: dict[str, str] = {}
+
+        def capture(*_args: object, **_kwargs: object) -> None:
+            seen["lang"] = _lang_var.get()
+
+        with (
+            patch(
+                "call_bot.api.routes.webapp.contact.fire_and_forget_batch_render",
+                side_effect=capture,
+            ),
+            TestClient(app, raise_server_exceptions=False) as client,
+        ):
+            resp = client.post(
+                "/api/webapp/contact",
+                json=body,
+                headers=_auth_header(language_code="uz"),
+            )
+        assert resp.status_code == 200
+        assert seen["lang"] == "uz"
 
     def test_401_without_auth(self) -> None:
         app = _make_app()

@@ -22,6 +22,7 @@ from call_bot.errors import (
 )
 from call_bot.services.protocols import CardDataFetcher, FormReader, FormWriter
 from libs.config import Settings
+from libs.i18n import _lang_var
 from potential.repositories.redis_potential_session import RedisPotentialSession
 from potential.services.protocols import CardFetcher as PotCardFetcher
 
@@ -30,8 +31,10 @@ _RERENDER = "call_bot.api.routes.webapp.form._try_rerender_card"
 _POT_RERENDER = "call_bot.api.routes.webapp.form.try_rerender_potential_card"
 
 
-def _make_init_data(user_id: int = 111222) -> str:
-    user_obj = {"id": user_id, "first_name": "Test"}
+def _make_init_data(user_id: int = 111222, language_code: str | None = None) -> str:
+    user_obj: dict[str, object] = {"id": user_id, "first_name": "Test"}
+    if language_code is not None:
+        user_obj["language_code"] = language_code
     params: dict[str, str] = {
         "user": json.dumps(user_obj, separators=(",", ":")),
         "auth_date": str(int(time.time())),
@@ -44,8 +47,10 @@ def _make_init_data(user_id: int = 111222) -> str:
     return "&".join(f"{k}={quote(v)}" for k, v in params.items())
 
 
-def _auth_header(user_id: int = 111222) -> dict[str, str]:
-    return {"Authorization": f"tma {_make_init_data(user_id)}"}
+def _auth_header(
+    user_id: int = 111222, language_code: str | None = None
+) -> dict[str, str]:
+    return {"Authorization": f"tma {_make_init_data(user_id, language_code)}"}
 
 
 class _MockFormProvider(Provider):
@@ -344,6 +349,41 @@ class TestFormUpdateRerender:
             )
         assert resp.status_code == 404
         mock_rerender.assert_not_awaited()
+
+
+class TestFormUpdateLanguageInheritance:
+    def test_rerender_hooks_run_under_webapp_boundary_language(self) -> None:
+        """form.py's _try_rerender_card removed its _lang_var override; both the
+        call-card and potential-card re-renders now inherit the language set by
+        get_telegram_user from initData. A uz manager saving the form -> both
+        hooks run under _lang_var == 'uz'."""
+        writer = AsyncMock()
+        app = _make_app(writer=writer)
+        body = {
+            "name": "Yangi Ism",
+            "age": 30,
+            "phones": [{"phone": "+998901234567", "is_primary": True}],
+        }
+        seen: dict[str, str] = {}
+
+        async def capture_card(*_args: object, **_kwargs: object) -> None:
+            seen["card"] = _lang_var.get()
+
+        async def capture_pot(*_args: object, **_kwargs: object) -> None:
+            seen["pot"] = _lang_var.get()
+
+        with (
+            TestClient(app, raise_server_exceptions=False) as client,
+            patch(_RERENDER, new=capture_card),
+            patch(_POT_RERENDER, new=capture_pot),
+        ):
+            resp = client.put(
+                "/api/webapp/form/42",
+                json=body,
+                headers=_auth_header(language_code="uz"),
+            )
+        assert resp.status_code == 200
+        assert seen == {"card": "uz", "pot": "uz"}
 
 
 class TestFormUpdatePotentialRerender:

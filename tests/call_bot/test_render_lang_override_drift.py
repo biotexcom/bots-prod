@@ -25,8 +25,18 @@ _SCOPE = (
 # The ONE permitted site (legitimate webhook language boundary).
 _ALLOWLIST = ("call_bot/services/webhook_card_renderer.py",)
 
-# `_lang_var.set( ... call_state.lang ... )` on a single line.
+# Direct override form. `[^)]*` spans newlines, so a multi-line set() call
+# (`_lang_var.set(\n    data.call_state.lang\n)`) is matched too.
 _OVERRIDE = re.compile(r"_lang_var\.set\([^)]*call_state\.lang")
+# Any read of the token at all — catches the aliased bypass the direct regex
+# misses (`lang = data.call_state.lang` then `_lang_var.set(lang)`).
+_BARE_READ = re.compile(r"call_state\.lang")
+
+
+def _strip_comments(text: str) -> str:
+    """Drop ``#`` comments so an explanatory comment naming ``call_state.lang``
+    in a scope file can't trip the bare-token scan (prose is not code)."""
+    return "\n".join(line.split("#", 1)[0] for line in text.splitlines())
 
 
 def test_render_layer_has_no_call_state_lang_override() -> None:
@@ -39,6 +49,22 @@ def test_render_layer_has_no_call_state_lang_override() -> None:
         "Forbidden _lang_var.set(...call_state.lang...) found in: "
         f"{offenders}. Language must come from the transport boundary, not a "
         "stale per-contact value."
+    )
+
+
+def test_render_layer_has_no_call_state_lang_read_at_all() -> None:
+    # Stronger than the direct-override check: the render layer must not read
+    # call_state.lang in ANY form, so the aliased two-statement bypass
+    # (`lang = call_state.lang; _lang_var.set(lang)`) cannot slip through.
+    offenders: list[str] = []
+    for rel in _SCOPE:
+        code = _strip_comments((_REPO_ROOT / rel).read_text(encoding="utf-8"))
+        if _BARE_READ.search(code):
+            offenders.append(rel)
+    assert not offenders, (
+        "Forbidden call_state.lang read found in the render layer: "
+        f"{offenders}. Language comes from the transport boundary; do not derive "
+        "it from a stale per-contact value, even via a local alias."
     )
 
 
