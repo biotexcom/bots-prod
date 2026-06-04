@@ -4,9 +4,9 @@ from __future__ import annotations
 
 import structlog
 
-from ad_telegram.models.intake import IntakeOutcome, ManagerSeat
-from ad_telegram.services.protocols import AdIntakeRepo
-from ad_telegram.services.round_robin import pick_least_recently_assigned
+from libs.ad_intake.models import IntakeOutcome, ManagerSeat
+from libs.ad_intake.protocols import AdIntakeRepo
+from libs.ad_intake.round_robin import pick_least_recently_assigned
 from libs.common.ad_sources import TELEGRAM_AD
 from libs.common.phone import has_uz_number, normalize_phone
 

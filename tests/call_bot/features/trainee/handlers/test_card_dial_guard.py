@@ -61,7 +61,7 @@ async def test_on_call_blocks_when_primary_not_uz() -> None:
 
     caller.call.assert_not_called()
     assert answer.text == ContactCardTemplates.dial_not_uz()
-    assert answer.show_alert is True
+    assert answer.show_alert is False  # transient toast, not a blocking alert
 
 
 @pytest.mark.asyncio

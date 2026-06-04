@@ -32,7 +32,7 @@ from libs.config import Settings, get_settings
 from libs.providers import get_libs_providers
 from main import create_dp
 from tests.mock_server import MockTelegramBot
-from tests.potential.scenarios.conftest import _filter_providers
+from tests.mock_server.e2e_harness import _filter_providers
 
 
 class _AdInfra(Provider):

@@ -7,8 +7,7 @@ from datetime import UTC, datetime
 from hypothesis import given
 from hypothesis import strategies as st
 
-from ad_telegram.models.intake import ManagerSeat
-from ad_telegram.services.round_robin import pick_least_recently_assigned
+from libs.ad_intake import ManagerSeat, pick_least_recently_assigned
 
 
 def _seat(tg: int, last: datetime | None) -> ManagerSeat:

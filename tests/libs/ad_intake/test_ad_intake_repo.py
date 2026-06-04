@@ -10,7 +10,7 @@ pytestmark = [
     pytest.mark.asyncio(loop_scope="session"),
 ]
 
-from ad_telegram.repositories.ad_intake_repo import AdIntakeRepository  # noqa: E402
+from libs.ad_intake import AdIntakeRepository  # noqa: E402
 from db.migrate import run_migrations  # noqa: E402
 from libs.common.phone import normalize_phone, parse_uz_phone  # noqa: E402
 

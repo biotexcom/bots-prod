@@ -76,8 +76,8 @@ async def handle_on_call(
     data = await card_fetcher.get_card_data(telegram_id, contact_id)
     primary = primary_phone(data.phones)
     if parse_uz_phone(primary) is None:
+        # Transient toast (no show_alert): auto-disappears, no OK button to tap.
         callback_answer.text = ContactCardTemplates.dial_not_uz()
-        callback_answer.show_alert = True
         logger.info(
             "dial_blocked_no_uz_phone", telegram_id=telegram_id, contact_id=contact_id
         )

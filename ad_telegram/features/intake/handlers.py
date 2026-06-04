@@ -24,7 +24,7 @@ from ad_telegram.features.intake.callbacks import AdCancel, AdEdit, AdStart, AdS
 from ad_telegram.features.intake.states import AdIntakeSG
 from ad_telegram.features.intake.templates import AdIntakeTemplates as T
 from ad_telegram.repositories.redis_ad_session import RedisAdSession
-from ad_telegram.services.intake_service import IntakeService
+from libs.ad_intake import IntakeService
 from libs.common.autodelete import reply_and_autodelete
 from libs.common.phone import parse_uz_phone
 from libs.flows.text_step import StepValue, TextStep, register_text_step

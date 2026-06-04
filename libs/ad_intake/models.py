@@ -1,4 +1,4 @@
-"""Frozen value objects crossing the repo↔service↔handler boundary."""
+"""Frozen value objects crossing the repo↔service↔adapter boundary."""
 
 from __future__ import annotations
 
@@ -25,12 +25,16 @@ class AdDedupMatch:
     assigned_pseudonym: str | None
 
 
-type IntakeKind = Literal["created", "refreshed", "already_assigned"]
+type IntakeKind = Literal["created", "refreshed", "already_assigned", "skipped"]
 
 
 @dataclass(frozen=True, slots=True)
 class IntakeOutcome:
-    """Result of a submit: what happened + which manager to name (if any)."""
+    """Result of a submit: what happened + which manager to name (if any).
+
+    ``skipped`` = a deliberate no-op (existing/archived/trashed contact with
+    ``has_ad=False``); ``contact_id`` then points at the matched row.
+    """
 
     kind: IntakeKind
     contact_id: int

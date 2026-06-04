@@ -7,8 +7,7 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
-from ad_telegram.models.intake import AdDedupMatch, ManagerSeat
-from ad_telegram.services.intake_service import IntakeService
+from libs.ad_intake import AdDedupMatch, IntakeService, ManagerSeat
 
 
 def _make_repo(

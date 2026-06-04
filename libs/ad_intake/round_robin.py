@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from datetime import UTC, datetime
 
-from ad_telegram.models.intake import ManagerSeat
+from libs.ad_intake.models import ManagerSeat
 
 _NEVER = datetime.min.replace(tzinfo=UTC)
 

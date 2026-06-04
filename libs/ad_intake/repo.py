@@ -10,7 +10,7 @@ from __future__ import annotations
 import asyncpg
 import structlog
 
-from ad_telegram.models.intake import AdDedupMatch, ManagerSeat
+from libs.ad_intake.models import AdDedupMatch, ManagerSeat
 from libs.common.ad_sources import AD_SOURCES
 
 logger = structlog.get_logger(__name__)

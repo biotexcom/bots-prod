@@ -11,7 +11,7 @@ from dishka import Provider, Scope, make_async_container, provide
 
 from ad_telegram.providers.ad_intake import AdIntakeProvider
 from ad_telegram.repositories.redis_ad_session import RedisAdSession
-from ad_telegram.services.intake_service import IntakeService
+from libs.ad_intake import IntakeService
 
 
 class _InfraStub(Provider):

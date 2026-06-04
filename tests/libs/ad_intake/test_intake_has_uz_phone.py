@@ -6,8 +6,7 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from unittest.mock import AsyncMock, MagicMock
 
-from ad_telegram.models.intake import ManagerSeat
-from ad_telegram.services.intake_service import IntakeService
+from libs.ad_intake import IntakeService, ManagerSeat
 
 
 def _make_repo() -> AsyncMock:

@@ -6,10 +6,8 @@ import asyncpg
 import redis.asyncio as redis
 from dishka import AnyOf, Provider, Scope, provide
 
-from ad_telegram.repositories.ad_intake_repo import AdIntakeRepository
 from ad_telegram.repositories.redis_ad_session import RedisAdSession
-from ad_telegram.services.intake_service import IntakeService
-from ad_telegram.services.protocols import AdIntakeRepo
+from libs.ad_intake import AdIntakeRepo, AdIntakeRepository, IntakeService
 
 
 class AdIntakeProvider(Provider):

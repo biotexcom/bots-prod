@@ -6,7 +6,7 @@ from typing import Protocol, runtime_checkable
 
 import asyncpg
 
-from ad_telegram.models.intake import AdDedupMatch, ManagerSeat
+from libs.ad_intake.models import AdDedupMatch, ManagerSeat
 
 
 @runtime_checkable
