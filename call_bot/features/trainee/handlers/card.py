@@ -22,7 +22,6 @@ from call_bot.services.protocols import (
 )
 from libs.common.phone import parse_uz_phone
 from libs.config import Settings
-from libs.i18n import _lang_var
 
 logger = structlog.get_logger(__name__)
 
@@ -176,7 +175,6 @@ def create_card_router() -> Router:
 
         if result.state_changed:
             data = await card_fetcher.get_card_data(telegram_id, contact_id)
-            _lang_var.set(data.call_state.lang)
             fire_and_forget_render(
                 callback.bot,
                 telegram_id,

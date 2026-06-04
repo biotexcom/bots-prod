@@ -36,7 +36,6 @@ from call_bot.repositories.redis_session import RedisTraineeSession
 from call_bot.services.main_message_service import MainMessageService
 from call_bot.services.protocols import CardDataFetcher
 from libs.config import Settings
-from libs.i18n import _lang_var
 from libs.templates.main_keyboard import (
     ActiveTab,
     qa_unavailable_popup,
@@ -297,7 +296,6 @@ class TabRenderCoordinator:
                 contact_id=contact_id,
             )
             return None
-        _lang_var.set(data.call_state.lang)
         return build_card_content(
             data,
             webapp_url=self._settings.call.webapp_url,

@@ -27,7 +27,6 @@ from call_bot.models.form_data import FormData
 from call_bot.services.contact_form_service import PhoneUpdate
 from call_bot.services.protocols import CardDataFetcher, FormReader, FormWriter
 from libs.config import Settings
-from libs.i18n import _lang_var
 from potential.repositories.redis_potential_session import RedisPotentialSession
 from potential.services.protocols import CardFetcher as PotCardFetcher
 from potential.services.webapp_card_rerender import try_rerender_potential_card
@@ -135,7 +134,6 @@ async def _try_rerender_card(
     try:
         async with asyncio.timeout(10):
             data = await card_fetcher.get_card_data(telegram_id, contact_id)
-            _lang_var.set(data.call_state.lang)
             if data.msg_id is None:
                 return
             await render_card(
