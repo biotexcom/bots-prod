@@ -75,7 +75,6 @@ Strict order. No skip. No reorder. No parallel. The whole post-work runs in a fr
 
 | Phase | Status | Design | Plan |
 |---|---|---|---|
-| Transfer error messages — `no_managers()` is reused for 3 outcomes (`transfer_flow.py:54` no-others ✅, `:117` stale session, `:146` reassign failed); give `:117`/`:146` distinct popups + narrow the broad `except Exception` | scoped | `docs/plans/2026-06-03-transfer-error-messages-design.md` | — |
 
 ### ad_telegram (public lead capture — 3 phases, AD1→AD2→AD3)
 | Phase | Status | Design | Plan |
