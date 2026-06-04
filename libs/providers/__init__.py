@@ -2,9 +2,10 @@
 
 from dishka import Provider
 
+from libs.providers.ad_intake import AdIntakeProvider
 from libs.providers.infra import InfraProvider
 
 
 def get_libs_providers() -> list[Provider]:
     """Shared infrastructure providers for all bots."""
-    return [InfraProvider()]
+    return [InfraProvider(), AdIntakeProvider()]
