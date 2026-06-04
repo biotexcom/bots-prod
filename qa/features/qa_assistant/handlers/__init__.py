@@ -25,7 +25,7 @@ def register_all(
             state_str,
             ContentRule(
                 allowed=frozenset({"text"}),
-                error_msg=ContentFilterTemplates.send_text(),
+                error_msg=ContentFilterTemplates.send_text,
             ),
         )
         response_state = QASg.waiting_response.state
@@ -34,7 +34,7 @@ def register_all(
             response_state,
             ContentRule(
                 allowed=frozenset(),
-                error_msg=ContentFilterTemplates.translation_in_progress(),
+                error_msg=ContentFilterTemplates.translation_in_progress,
             ),
         )
 
