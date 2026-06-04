@@ -71,18 +71,23 @@ class TestApplyDisposition:
     async def test_apply_disposition_does_not_archive_at_5(
         self, repo: ContactRepository, test_pool: asyncpg.Pool
     ) -> None:
-        """Streak reaching 5 must NOT auto-archive (migration 015 removed it).
+        """A growing streak must NEVER auto-archive (migration 015 removed it).
 
         The woman stays in обзвон: status keeps the disposition's own status
         (`called`), never `archived`. The streak still increments — it is now
         harmless metadata.
+
+        The old arm was `noanswer_streak + 1 >= 5`, so it would have flipped
+        status at 5 AND every value beyond. We drive the streak one past the
+        old boundary (to 6) and assert `called` throughout, pinning "no streak
+        value ever flips status" rather than just the single point 5.
         """
         contact = await create_test_contact_pg(test_pool, name="Disposition 3")
         await repo.mark_called(contact.id, "NOANSWER")
 
-        # 5 consecutive missed calls — the old code archived on the 5th.
+        # 6 consecutive missed calls — the old code archived from the 5th on.
         streak = 0
-        for _ in range(5):
+        for _ in range(6):
             streak = await repo.apply_disposition(
                 contact.id,
                 status="called",
@@ -90,11 +95,11 @@ class TestApplyDisposition:
                 disposition_by=100,
                 increment_streak=True,
             )
-        assert streak == 5  # counter still climbs (dead metadata)
+        assert streak == 6  # counter still climbs (dead metadata)
 
         updated = await repo.get_by_id(contact.id)
         assert updated.status == "called"  # NOT 'archived' — stays in rotation
-        assert updated.noanswer_streak == 5
+        assert updated.noanswer_streak == 6
 
     async def test_apply_disposition_resets_streak(
         self, repo: ContactRepository, test_pool: asyncpg.Pool
