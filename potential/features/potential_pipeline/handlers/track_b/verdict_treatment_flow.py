@@ -28,7 +28,7 @@ from libs.flows.text_input_llm import (
     TextInputLLMConfig,
     create_text_input_llm_router,
 )
-from libs.i18n import _lang_var
+from libs.i18n import _lang_var, current_lang
 from libs.telegram.calendar import CalendarCallback
 from libs.templates.flows import FlowPrompts, static_prompt
 from potential.features.potential_pipeline.callbacks import (
@@ -157,7 +157,7 @@ def create_verdict_treatment_flow_router() -> Router:
         await state.update_data(
             full_ru=ctx.full_ru,
             full_uz=ctx.full_uz,
-            description_lang="ru",
+            description_lang=current_lang(),
             description_normalized=True,
         )
         await state.set_state(VerdictTreatmentSG.waiting_end_date)
