@@ -1,85 +1,22 @@
 """DL-S15-1: analysis_donor_result MUST reference an analysis_result(verdict='ok').
 
 Structural contract: the service method `record_donor_verdict` requires a
-`previous_event_id` parameter. This test verifies the fold rejects donor events
-that don't chain to an analysis_result(ok) in the current cycle.
-
-Additionally, source-greps `record_donor_verdict` to confirm the
+`previous_event_id` parameter. This test verifies (via source-grep) the
 `previous_event_id` parameter is present — if someone removes it from the
 service signature, this test fails.
+
+The fold-level behaviour (a donor event that doesn't chain to an
+analysis_result(ok) is ignored) is covered by
+`tests/potential/services/track_state/test_compute_doctor_2nd.py`.
 """
 
 from __future__ import annotations
 
 import ast
 import inspect
-from datetime import UTC, date, datetime
 from pathlib import Path
-from typing import Any
 
-from potential.models.candidate_event import CandidateEvent
-from potential.models.enums import EventType, TrackStateKind
 from potential.services.analysis_service import AnalysisService
-from potential.services.track_state.analysis import compute_track_b
-
-
-def _ev(
-    event_id: int,
-    event_type: EventType,
-    payload: dict[str, Any],
-    when: datetime,
-) -> CandidateEvent:
-    return CandidateEvent(
-        id=event_id,
-        contact_id=1,
-        event_type=event_type,
-        payload=payload,
-        created_at=when,
-        created_by=8600100901,
-    )
-
-
-def test_fold_ignores_donor_event_without_matching_analysis_ok() -> None:
-    events = [
-        _ev(
-            1,
-            EventType.ACTION_SCHEDULED,
-            {"kind": "analysis", "appointment_date": "2026-05-10", "is_retake": False},
-            datetime(2026, 5, 1, 10, tzinfo=UTC),
-        ),
-        _ev(
-            2,
-            EventType.ANALYSIS_SUBMITTED,
-            {
-                "previous_event_id": 1,
-                "submitted_at": "2026-05-10",
-                "result_date": "2026-05-15",
-            },
-            datetime(2026, 5, 10, 10, tzinfo=UTC),
-        ),
-        _ev(
-            3,
-            EventType.ANALYSIS_RESULT,
-            {"previous_event_id": 2, "verdict": "ok"},
-            datetime(2026, 5, 15, 10, tzinfo=UTC),
-        ),
-        _ev(
-            4,
-            EventType.ANALYSIS_DONOR_RESULT,
-            {
-                "previous_event_id": 999,
-                "verdict": "ok",
-                "donor_expected_at": "2026-05-22",
-            },
-            datetime(2026, 5, 20, 10, tzinfo=UTC),
-        ),
-    ]
-    state = compute_track_b(
-        events,
-        now=date(2026, 5, 22),
-        program_type="surrogate_donor",
-    )
-    assert state.kind is TrackStateKind.CLOSED_SUCCESS
 
 
 def test_service_signature_requires_previous_event_id() -> None:
