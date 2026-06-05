@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from datetime import date, timedelta
 
+from potential.common.constants import COKE_COURSE_DAYS
 from potential.features.potential_pipeline.render.action_icon import ActionIcon
 from potential.features.potential_pipeline.render.track_line import TrackLine
 from potential.features.potential_pipeline.render.weekday import (
@@ -14,14 +15,12 @@ from potential.features.potential_pipeline.render.weekday import (
 from potential.models.period_enums import CokeKind, PeriodKind
 from potential.models.track_state import CokeState, PeriodState
 
-_COKE_TOTAL: int = 21
-
 
 def build_track_a_list_line(
     period: PeriodState, coke: CokeState, today: date
 ) -> TrackLine | None:
     if coke.kind == CokeKind.ACTIVE and coke.coke_start is not None:
-        total = _COKE_TOTAL * (1 + coke.extension_count)
+        total = COKE_COURSE_DAYS * (1 + coke.extension_count)
         end_day = coke.coke_start + timedelta(days=total - 1)
         date_str = format_day_month_short(end_day, today=today)
         display_day = min(coke.coke_day, total)

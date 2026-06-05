@@ -10,10 +10,10 @@ from libs.common.time import business_today
 from libs.i18n import _blood_type_display, _city_display, _t
 from libs.models.contact import Contact
 from libs.models.contact_phone import ContactPhone
+from potential.common.constants import COKE_COURSE_DAYS
 from potential.features.potential_pipeline.render.action_icon import ActionIcon
 from potential.features.potential_pipeline.render.idle_line import build_idle_line
 from potential.features.potential_pipeline.render.track_a_list_line import (
-    _COKE_TOTAL,
     build_track_a_list_line,
 )
 from potential.features.potential_pipeline.render.track_b_stage_view import (
@@ -71,7 +71,7 @@ def _count_overdue_tracks(row: CandidateRow, today: date) -> int:
         and row.period.expected < today
     ):
         count += 1
-    coke_limit = _COKE_TOTAL * (1 + row.coke.extension_count)
+    coke_limit = COKE_COURSE_DAYS * (1 + row.coke.extension_count)
     if row.coke.kind == CokeKind.ACTIVE and row.coke.coke_day > coke_limit:
         count += 1
     a = row.analyses

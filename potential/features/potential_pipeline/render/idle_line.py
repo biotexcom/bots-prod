@@ -6,11 +6,11 @@ from datetime import date
 from typing import Final, NamedTuple
 
 from libs.i18n import _t
+from potential.common.constants import COKE_COURSE_DAYS
 from potential.features.potential_pipeline.render.action_icon import ActionIcon
 from potential.features.potential_pipeline.render.full_text_block import (
     format_full_text_block,
 )
-from potential.features.potential_pipeline.render.track_a_line import _COKE_TOTAL
 from potential.features.potential_pipeline.render.weekday import format_day_month_short
 from potential.models.enums import TrackBStageKind, TrackStateKind
 from potential.models.list_page import CandidateRow
@@ -196,7 +196,7 @@ def build_idle_line(row: CandidateRow, today: date) -> tuple[str, str]:
     day_month = format_day_month_short(winner.close_date, today=today)
     line = f"💤 {status_icon} {winner.domain_icon} {day_month}"
     if winner.domain_icon == ActionIcon.COKE.value:
-        _coke_total = _COKE_TOTAL * (1 + row.coke.extension_count)
+        _coke_total = COKE_COURSE_DAYS * (1 + row.coke.extension_count)
         line = f"{line} {row.coke.coke_total_days}/{_coke_total}"
     full_text = format_full_text_block(full_ru=winner.full_ru, full_uz=winner.full_uz)
     return line, full_text

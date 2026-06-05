@@ -3,6 +3,7 @@ from __future__ import annotations
 from datetime import date, timedelta
 
 from libs.common.time import business_today
+from potential.common.constants import COKE_COURSE_DAYS
 from potential.features.potential_pipeline.render.action_icon import ActionIcon
 from potential.features.potential_pipeline.render.track_line import (
     TrackLine,
@@ -15,8 +16,6 @@ from potential.features.potential_pipeline.render.weekday import (
 )
 from potential.models.period_enums import CokeKind, PeriodKind
 from potential.models.track_state import CokeState, PeriodState
-
-_COKE_TOTAL: int = 21
 
 
 def _period_success_line(
@@ -38,7 +37,7 @@ def build_coke_track_line(
 ) -> TrackLine | None:
     if coke.coke_start is None:
         return None
-    total = _COKE_TOTAL * (1 + coke.extension_count)
+    total = COKE_COURSE_DAYS * (1 + coke.extension_count)
     end_day = coke.coke_start + timedelta(days=total - 1)
     date_str = format_day_month_short(end_day, today=today)
     display_day = min(coke.coke_day, total)
@@ -69,7 +68,7 @@ def build_coke_lines(coke: CokeState, today: date) -> list[TrackLine]:
     if coke.kind == CokeKind.FINISHED:
         if coke.closed_at is None:
             return []
-        total = _COKE_TOTAL * (1 + coke.extension_count)
+        total = COKE_COURSE_DAYS * (1 + coke.extension_count)
         actual_days = (
             max(0, (coke.closed_at - coke.coke_start).days + 1)
             if coke.coke_start
@@ -89,7 +88,7 @@ def build_coke_lines(coke: CokeState, today: date) -> list[TrackLine]:
     if coke.kind == CokeKind.STOPPED:
         if coke.closed_at is None:
             return []
-        total = _COKE_TOTAL * (1 + coke.extension_count)
+        total = COKE_COURSE_DAYS * (1 + coke.extension_count)
         counter_str = f" {coke.coke_total_days}/{total}"
         day_str = format_day_month_short(coke.closed_at, today=today)
         return [

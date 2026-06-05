@@ -5,8 +5,8 @@ from __future__ import annotations
 import html as _html
 from typing import Final
 
+from potential.common.constants import COKE_COURSE_DAYS
 from potential.features.potential_pipeline.render.action_icon import ActionIcon
-from potential.features.potential_pipeline.render.track_a_line import _COKE_TOTAL
 from potential.features.potential_pipeline.render.weekday import format_day_month_short
 from potential.models.candidate_event import CandidateEvent
 from potential.models.enums import EventType
@@ -41,7 +41,7 @@ def render_neg_event_line(
 
     header = f"{status} {icon} {date_str}"
     if coke is not None and ev.payload.get("reason_code") == "stopped_coke":
-        total = _COKE_TOTAL * (1 + coke.extension_count)
+        total = COKE_COURSE_DAYS * (1 + coke.extension_count)
         header = f"{header} {coke.coke_total_days}/{total}"
 
     full_text = _resolve_full_text(ev, lang=lang)

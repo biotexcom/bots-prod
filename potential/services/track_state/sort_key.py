@@ -4,13 +4,13 @@ from __future__ import annotations
 
 from datetime import date, timedelta
 
+from potential.common.constants import COKE_COURSE_DAYS
 from potential.models.enums import (
     FilterCategory,
     PriorityGroup,
 )
 from potential.models.list_page import CandidateRow
 from potential.models.period_enums import CokeKind, PeriodKind
-from potential.services.track_state.coke_counter import _CYCLE_LENGTH
 from potential.services.track_state.priority import (
     group_for_track,
     is_d_flight,
@@ -41,7 +41,7 @@ def _determining_track_date(row: CandidateRow, visible: list[str], today: date) 
             if row.period.expected is not None:
                 return (row.period.expected - today).days
             if row.coke.coke_start is not None:
-                _total = _CYCLE_LENGTH * (1 + row.coke.extension_count)
+                _total = COKE_COURSE_DAYS * (1 + row.coke.extension_count)
                 end = row.coke.coke_start + timedelta(days=_total - 1)
                 return (end - today).days
         elif v == "B":
@@ -80,7 +80,7 @@ def _track_a_sub_group(row: CandidateRow) -> int:
 
 def _track_a_date(row: CandidateRow, today: date) -> int:
     if row.coke.kind == CokeKind.ACTIVE and row.coke.coke_start is not None:
-        _total = _CYCLE_LENGTH * (1 + row.coke.extension_count)
+        _total = COKE_COURSE_DAYS * (1 + row.coke.extension_count)
         return (row.coke.coke_start + timedelta(days=_total - 1) - today).days
     if row.period.kind == PeriodKind.WAITING and row.period.expected is not None:
         return (row.period.expected - today).days
