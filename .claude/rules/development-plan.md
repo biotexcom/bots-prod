@@ -75,7 +75,6 @@ Strict order. No skip. No reorder. No parallel. The whole post-work runs in a fr
 
 | Phase | Status | Design | Plan |
 |---|---|---|---|
-| list resilience + idle tie-break (2 bugs, LOW prio, both latent) — №1 one corrupt-date contact bricks the WHOLE list (per-contact `except (ValueError, KeyError)` guard in list_service + filter_counts → skip row + ERROR log `contact_id`; verified 0 corrupt rows on prod+dev today, defensive only); №2 💤 idle line shows wrong stage icon on same-day double-close (add `closed_event_id` to 4 Track-B states + set in 4 folds + uniform idle sort). Obzvon untouched | scoped | `docs/plans/2026-06-05-potential-list-resilience-design.md` | — |
 
 ### ad_telegram (public lead capture — 3 phases, AD1→AD2→AD3)
 | Phase | Status | Design | Plan |
@@ -91,7 +90,7 @@ Strict order. No skip. No reorder. No parallel. The whole post-work runs in a fr
 | Phase | Status | Design | Plan |
 |---|---|---|---|
 | QA assistant — speed up answers: keep Sonnet + CLAUDE_CODE_EFFORT_LEVEL=low (QA only via extra_env) + auto-generated topic→skill map in system prompt (source `docs/qa/system/assistant-claude.md` + `setup_qa_assistant.sh`, skip specs-index turn) + broad-vs-specific brevity + max_turns cap + idle-timeout safety net in shared `ClaudeProcessManager` | planned | `docs/plans/2026-06-03-qa-assistant-stream-timeout-design.md` | `docs/plans/2026-06-03-qa-assistant-stream-timeout.md` |
-| 3 small bugfixes (one design) — (1) Webhook IP-pin: pass optional `telegram_webhook_ip` into `_setup_webhook`/`_set_webhook_forever` so `setWebhook` skips DuckDNS resolution (fixed EC2 IP, prod-path only, empty=DNS fallback) — fixes recurring `Failed to resolve host` outage; (2) UZ phone too strict: `parse_uz_phone` `is_valid`→`is_possible` (code 96 blocked) + remove call-guard popup in `card.py`; (3) link-preview plashka: `DefaultBotProperties(..., link_preview_is_disabled=True)` so a `wa.me`/`t.me` card link no longer auto-expands a web-preview (markers stay clickable) | scoped | `docs/plans/2026-06-05-three-small-bugfixes-design.md` | — |
+| 5 small bugfixes (one design, independent) — (1) Webhook IP-pin: `telegram_webhook_ip` → `setWebhook` skips DuckDNS resolution (prod-path only, empty=DNS fallback); (2) UZ phone too strict: `parse_uz_phone` `is_valid`→`is_possible` (code 96) + remove call-guard popup in `card.py`; (3) link-preview plashka: `DefaultBotProperties(..., link_preview_is_disabled=True)` (markers stay clickable; verified field in aiogram 3.27.0); (4) Потенциальные list resilience: one corrupt-date contact bricks the WHOLE list → per-contact `except (ValueError, KeyError)` in list_service+filter_counts → skip row + ERROR to topic (`contact_id`), owner fixes data by hand (0 corrupt rows on prod+dev today, defensive); (5) 💤 idle tie-break: wrong stage icon on same-day double-close → add `closed_event_id` to 4 Track-B states + set in 4 folds + uniform idle sort. Obzvon + Потенциальные both touched | scoped | `docs/plans/2026-06-05-five-small-bugfixes-design.md` | — |
 
 ## Persistent project rules (apply to every phase)
 - **Bilingual UI** — every trainee-facing string via `libs.i18n._t(ru, uz)`. Hardcoded Russian forbidden except for persisted enum values, log event names, exception messages, code comments. See `.claude/rules/templates.md`.
