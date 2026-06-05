@@ -115,7 +115,7 @@ def create_analyses_cancel_flow_router() -> Router:
             contact_id=ctx.entity_id,
             telegram_id=ctx.telegram_id,
         )
-        prev = card.track_b.appointment_event_id
+        prev = card.analyses.appointment_event_id
         if prev is None:
             logger.warning(
                 "analyses_cancel_no_active_appointment_stage1",

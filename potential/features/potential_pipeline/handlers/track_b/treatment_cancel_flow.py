@@ -116,7 +116,7 @@ def create_treatment_cancel_flow_router() -> Router:
             contact_id=ctx.entity_id,
             telegram_id=ctx.telegram_id,
         )
-        prev = card.track_b.treatment_event_id
+        prev = card.treatment.scheduled_event_id
         if prev is None:
             logger.warning(
                 "treatment_cancel_no_active_treatment_stage1",

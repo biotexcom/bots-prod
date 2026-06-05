@@ -11,6 +11,7 @@ from potential.models.enums import TrackBStageKind
 class TreatmentState:
     kind: TrackBStageKind = TrackBStageKind.EMPTY
     treatment_end_date: date | None = None
+    scheduled_event_id: int | None = None
     extension_count: int = 0
     full_ru: str = ""
     full_uz: str = ""

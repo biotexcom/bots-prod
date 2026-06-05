@@ -47,6 +47,7 @@ def compute_treatment(
                     treatment_end_date=parse_iso_date(
                         str(p["end_date"]),
                     ),
+                    scheduled_event_id=ev.id,
                     full_ru=str(p.get("full_ru", "") or p.get("short_ru", "")),
                     full_uz=str(p.get("full_uz", "") or p.get("short_uz", "")),
                 )
@@ -66,6 +67,7 @@ def compute_treatment(
                 treatment_end_date=parse_iso_date(
                     str(p["new_end_date"]),
                 ),
+                scheduled_event_id=state.scheduled_event_id,
                 extension_count=state.extension_count + 1,
                 full_ru=(
                     str(p.get("full_ru", "") or p.get("short_ru", ""))

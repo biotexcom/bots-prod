@@ -173,3 +173,35 @@ def test_new_analysis_cycle_preserves_treatment():
     result = compute_treatment(events, now=_NOW)
     assert result.kind == TrackBStageKind.ACTIVE
     assert result.treatment_end_date == date(2026, 6, 24)
+
+
+def test_treatment_scheduled_event_id_set_on_schedule():
+    events = [
+        _ev(
+            EventType.ACTION_SCHEDULED,
+            {"kind": "treatment", "end_date": "2026-06-20"},
+            ev_id=10,
+        ),
+    ]
+    state = compute_treatment(events, now=_NOW)
+    assert state.kind == TrackBStageKind.ACTIVE
+    assert state.scheduled_event_id == 10
+
+
+def test_treatment_scheduled_event_id_survives_extension():
+    events = [
+        _ev(
+            EventType.ACTION_SCHEDULED,
+            {"kind": "treatment", "end_date": "2026-06-20"},
+            ev_id=10,
+        ),
+        _ev(
+            EventType.ACTION_EXTENDED,
+            {"previous_event_id": 10, "new_end_date": "2026-06-25"},
+            ev_id=11,
+        ),
+    ]
+    state = compute_treatment(events, now=_NOW)
+    # the ORIGINAL schedule id, mirrors monolith treatment_event_id
+    assert state.scheduled_event_id == 10
+    assert state.extension_count == 1

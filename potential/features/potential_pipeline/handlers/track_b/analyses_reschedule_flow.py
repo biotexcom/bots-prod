@@ -199,7 +199,7 @@ def create_analyses_reschedule_router() -> Router:
             contact_id=entity_id,
             telegram_id=telegram_id,
         )
-        prev = card.track_b.appointment_event_id
+        prev = card.analyses.appointment_event_id
         if prev is None:
             logger.warning(
                 "analyses_reschedule_no_active_appointment",
