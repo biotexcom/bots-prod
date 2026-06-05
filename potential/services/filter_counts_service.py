@@ -84,6 +84,10 @@ class FilterCountsService:
                 priority_group=PriorityGroup.IDLE,
                 sort_key=_DUMMY_SORT,
                 is_fresh_cycle=is_fresh,
+                analyses=f.analyses,
+                doctor_1st=f.doctor_1st,
+                doctor_2nd=f.doctor_2nd,
+                treatment=f.treatment,
             )
             row = replace(base, priority_group=compute_priority_group(base))
             for cat in FilterCategory:

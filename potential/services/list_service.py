@@ -267,6 +267,10 @@ class ListPageService:
             sort_key=(0, 0, 0.0, 0),
             track_d=f.track_d,
             is_fresh_cycle=is_fresh,
+            analyses=f.analyses,
+            doctor_1st=f.doctor_1st,
+            doctor_2nd=f.doctor_2nd,
+            treatment=f.treatment,
         )
         group = compute_priority_group(base)
         with_group = copy.replace(base, priority_group=group)

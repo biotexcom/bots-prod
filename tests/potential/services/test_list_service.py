@@ -263,3 +263,30 @@ async def test_page_clamped_when_filter_shrinks_set(
 
     assert page.page == 1  # clamped
     assert len(page.rows) == 1
+
+
+def test_candidate_row_carries_per_stage_doctor_2nd() -> None:
+    """List rows expose the SAME per-stage track-B boxes the card does."""
+    from datetime import date
+
+    from potential.models.enums import TrackBStageKind
+
+    cr = ContactRow(
+        id=55,
+        name="Камola",
+        pipeline_added_at=datetime(2026, 5, 1, tzinfo=UTC),
+        program_type="surrogate_donor",
+    )
+    events = [
+        CandidateEvent(
+            id=669,
+            contact_id=55,
+            event_type=EventType.ACTION_SCHEDULED,
+            payload={"kind": "doctor_2nd", "scheduled_date": "2026-05-18"},
+            created_at=datetime(2026, 5, 18, tzinfo=UTC),
+            created_by=1,
+        ),
+    ]
+    row = ListPageService._build_candidate_row(cr, events, now=date(2026, 6, 5))
+    assert row.doctor_2nd.kind == TrackBStageKind.ACTIVE
+    assert row.doctor_2nd.scheduled_date == date(2026, 5, 18)

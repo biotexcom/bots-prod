@@ -5,6 +5,9 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from datetime import datetime
 
+from potential.models.analyses_state import AnalysesState
+from potential.models.doctor_1st_state import Doctor1stState
+from potential.models.doctor_2nd_state import Doctor2ndState
 from potential.models.enums import (
     CardMode,
     FilterCategory,
@@ -18,6 +21,7 @@ from potential.models.track_state import (
     OtherTrackState,
     PeriodState,
 )
+from potential.models.treatment_state import TreatmentState
 from potential.services.track_state.finality import FinalState
 
 
@@ -54,6 +58,13 @@ class CandidateRow:
     sort_key: tuple[int, int, float, int]
     track_d: DifTrackState = field(default_factory=DifTrackState)
     is_fresh_cycle: bool = False
+    # The 4 per-stage track-B boxes — list reads the SAME boxes the card does
+    # (design §4, Level 1). default_factory so legacy test constructors that
+    # omit them still build an EMPTY-stage row.
+    analyses: AnalysesState = field(default_factory=AnalysesState)
+    doctor_1st: Doctor1stState = field(default_factory=Doctor1stState)
+    doctor_2nd: Doctor2ndState = field(default_factory=Doctor2ndState)
+    treatment: TreatmentState = field(default_factory=TreatmentState)
 
 
 @dataclass(frozen=True, slots=True)
