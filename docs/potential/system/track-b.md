@@ -17,10 +17,10 @@ code. Cross-links: `system/events-catalog.md` (event payloads), `system/main-car
 | 🤒 done / prolong (✏️) / cancel | `handlers/track_b/treatment_done_picker.py`, `treatment_prolong_flow.py`, `treatment_cancel_flow.py` |
 | 🥼🥼 2nd entry + donor verdict ok / rejected | `handlers/track_b/doctor_2nd_entry_picker.py`, `donor_verdict_ok.py`, `donor_verdict_rejected_flow.py` |
 | Sub-card renderers | `render/sub_analyses_waiting.py`, `sub_doctor_1st.py`, `sub_treatment.py`, `sub_donor_verdict.py`, `sub_track_b_menu.py` (the dead `sub_analyses_result.py` was removed in Bug 4) |
-| List/card lines | `render/track_b_line.py`, `track_b_list_line.py`, `track_b_analyses_line.py`, `track_b_doctor_1st_line.py`, `track_b_doctor_2nd_line.py`, `track_b_treatment_line.py` |
+| List/card lines | `render/track_b_analyses_line.py`, `track_b_doctor_1st_line.py`, `track_b_doctor_2nd_line.py`, `track_b_treatment_line.py`; list winner line via `render/track_b_stage_view.py` (icons from `render/action_icon.py`) — the monolith `track_b_line.py` / `track_b_list_line.py` were DELETED |
 | Event-write orchestration | `services/analysis_service.py::AnalysisService` (9 methods) |
-| Per-stage folds | `services/track_state/compute_analyses.py`, `compute_doctor_1st.py`, `compute_doctor_2nd.py`, `compute_treatment.py`, `analysis.py` (`compute_track_b`, `parse_iso_date`) |
-| Models | `models/analyses_state.py`, `doctor_1st_state.py`, `doctor_2nd_state.py`, `treatment_state.py`, `track_state.py::AnalysisTrackState` |
+| Per-stage folds | `services/track_state/compute_analyses.py`, `compute_doctor_1st.py`, `compute_doctor_2nd.py`, `compute_treatment.py`, `analysis.py` (`parse_iso_date`; the monolith `compute_track_b` was DELETED) |
+| Models | `models/analyses_state.py`, `doctor_1st_state.py`, `doctor_2nd_state.py`, `treatment_state.py` (the monolith `track_state.py::AnalysisTrackState` was DELETED) |
 | Templates | `templates/track_b_menu.py`, `doctor_1st_templates.py`, `analysis_templates.py` (`ProgramChoiceTemplates`) |
 
 ## Four independent stages (per-stage kind = `TrackBStageKind`: EMPTY / ACTIVE / CLOSED_SUCCESS / CLOSED_NEGATIVE)
@@ -51,7 +51,7 @@ Anketa gate (`get_missing_anketa_fields`, dispatcher + submenu): 8 fields — na
 `AnalysisService.record_verdict_treatment` writes **two events atomically** via `EventBulkWriter.append_many`, order load-bearing:
 1. `ANALYSIS_RESULT(verdict=treatment_needed, full_*)` — closes 🥼 as success.
 2. `ACTION_SCHEDULED(kind=treatment, end_date, full_*)` — opens 🤒 ACTIVE.
-`compute_track_b` folds in `(created_at, id)` order, so swapping them would corrupt state. This is the sole place one click opens another action.
+The per-stage folds read events in `(created_at, id)` order, so swapping them would corrupt state. This is the sole place one click opens another action.
 
 **Render invariant (`track_b_doctor_1st_line.py:39-44`):** while treatment is ACTIVE *and* the doctor verdict was `treatment_needed`, the closed `🟢 🥼` doctor line is suppressed (`build_doctor_1st_lines` returns `[]`) — the active `🤒` line stands in for the verdict. The `🟢 🥼` line reappears once treatment closes. A plain `ok` verdict (no treatment) keeps `🟢 🥼` visible at all times.
 

@@ -15,9 +15,11 @@ row), `system/redis-keys.md` (the persisted UI state).
 | Render + fire-and-forget | `render/list_view.py::render_list` / `fire_and_forget_list_render` / `drain_pending_list_renders` |
 | Header date phrase | `render/weekday.py::header_date_phrase` (+ `weekday_short`, `format_day_month_short`, `_MONTH_SHORT_RU/UZ`) |
 | Name (full, no abbreviation) | `render/name_format.py::format_list_name` |
-| Active-row line + treatment-yield render | `render/formatting.py::format_candidate_view` |
+| Active-row line + treatment-yield render | `render/formatting.py::format_candidate_view` (track-B line = per-stage winner via `render/track_b_stage_view.py::build_b_winner_line`) |
 | Idle (💤) line | `render/idle_line.py::build_idle_line` |
-| Per-track active list lines | `render/track_a_list_line.py`, `track_b_list_line.py`, `track_c_list_line.py`, `track_d_list_line.py` |
+| Per-track active list lines | `render/track_a_list_line.py`, `track_c_list_line.py`, `track_d_list_line.py`; **track B** = per-stage winner via `render/track_b_stage_view.py` — the monolith `track_b_list_line.py` is DELETED |
+| Action-icon registry | `render/action_icon.py::ActionIcon` — single source of all 9 domain action icons |
+| Track-B active stage → icon+date view | `render/track_b_stage_view.py` (`build_b_winner_line` + per-stage active-line builders) |
 | Relative-date phrase | `render/relative_date.py::relative_date_phrase` |
 | Card-selection + pagination rows | `render/keyboard_parts.py::build_card_selection_row` / `build_pagination_row` / `DEAD_END_POPUP` |
 | Filter overlay keyboard | `render/filter_view.py` (`fire_and_forget_filter_keyboard` / `fire_and_forget_filter_with_list`) |
@@ -29,7 +31,7 @@ row), `system/redis-keys.md` (the persisted UI state).
 | Page assembly + paginate | `services/list_service.py::ListPageService.fetch_page` |
 | Per-category counts | `services/filter_counts_service.py` (+ `ListPageService._compute_counts`, identical numbers) |
 | Folded-row cache | `services/list_cache.py::ListRowCache` |
-| Models | `models/list_page.py` (`ContactRow`, `CandidateRow`, `ListPageData`), `models/enums.py` |
+| Models | `models/list_page.py` (`ContactRow`, `CandidateRow` — carries the 4 per-stage track-B boxes `analyses`/`doctor_1st`/`doctor_2nd`/`treatment`, `ListPageData`), `models/enums.py` |
 
 ## Callbacks (registered)
 
@@ -54,6 +56,29 @@ during search input.
 
 `ListPageData.total_unfiltered` is set only when a filter or search is active (drives the `shown/total` header split).
 
+## Track-B state — unified per-stage model
+
+Track-B state is ONE model: four per-stage states `AnalysesState`, `Doctor1stState`,
+`Doctor2ndState`, `TreatmentState` (folded by `compute_analyses` / `compute_doctor_1st` /
+`compute_doctor_2nd` / `compute_treatment`). `fold_card_states` builds them once and hands the
+same four boxes to the card, the list, and the counts — one assembly site, no divergence. The
+lossy monolith `compute_track_b` / `AnalysisTrackState` is DELETED (no second clock in the code).
+
+`compute_priority_group` selects the active stage (doctor_2nd > doctor_1st > treatment >
+analyses; treatment yields), and the `↳` line is drawn from THAT SAME stage via `build_b_winner_line`
+→ `format_date_with_relative(icon, active-stage-date, today)`. Active-stage date map (do not swap
+donor fields): analyses→`appointment_date`, doctor_1st→`scheduled_date`,
+treatment→`treatment_end_date`, **doctor_2nd→`scheduled_date`** (NOT `donor_verdict_at`, which is
+`None` until the stage closes — reading it reproduced the old empty-row bug). Invariant, enforced by
+`test_list_line_matches_priority_group`: the `↳` icon == the `priority_group` icon, and an active
+row is never empty.
+
+Action icons are a single registry `render/action_icon.py::ActionIcon` (all 9 domain actions; the
+dialing flow `call_bot` is a separate domain with its own icons). The stage-line view lives in
+`render/track_b_stage_view.py` (icon + date), called by the card, the list, idle, and the tests; the
+only card↔list difference is the leading status circle (added by the card only). No render module
+holds a hardcoded action-icon glyph — enforced by `test_no_hardcoded_action_icons`.
+
 ## Sort & priority
 
 **Priority groups** — `models/enums.py::PriorityGroup` (IntEnum, value = list position):
@@ -61,19 +86,19 @@ during search input.
 
 `compute_priority_group(row)` (`services/track_state/priority.py`):
 - `list_visible_tracks(row)` → letters from {A,B,C,D} that are active (`is_a_active`, `TrackBStageKind.ACTIVE` in any B stage, `track_c.kind == OTHER_ACTIVE`, `is_d_active`).
-- `group_for_track` maps each visible letter to a `PriorityGroup` (D→FINAL if `is_d_flight` else DIF; A→COKE if coke ACTIVE else WAITING_PERIOD; B→doctor_1st/doctor_2nd/analyses/treatment by ACTIVE stage; C→OTHER).
+- `group_for_track` maps each visible letter to a `PriorityGroup` (D→FINAL if `is_d_flight` else DIF; A→COKE if coke ACTIVE else WAITING_PERIOD; B→reads the 4 per-stage boxes' `.kind` in fixed if-order doctor_1st→doctor_2nd→analyses→treatment, returns the first ACTIVE; C→OTHER).
 - **Treatment yielding**: `non_treatment = [g for g in groups if g != TREATMENT]`; return `min(non_treatment)` if any, else `min(groups)`. So treatment determines the group only when it is the *only* active group (🔖 OTHER is a separate group, not "treatment", so treatment+other → treatment stays — matches the manager rule).
 - no visible tracks → `NEW` if `is_fresh_cycle` else `IDLE`.
 
 **Within-group sort** — `compute_sort_key(row, today)` → `(int(group), within, -pipeline_ts, -id)`. NEW/IDLE use `within=0` (so they order by `pipeline_added_at` desc, newest first). Active groups: `within = _determining_track_date` = days-to-event of the determining track, where treatment is pushed to `999` when >1 track is visible (mirrors the yield). Overdue = negative days sort first.
 
-**Filtered sort** — `compute_filtered_sort_key(row, filter_, today)` → `(sub_group, days_to_event, -pipeline_ts, -id)`. Sub-group order matches the button icon order L→R: TRACK_A coke(0)<period(1); TRACK_B treatment(0)<doctor(1)<donor(2)<other(3) per `_track_b_sub_group`; TRACK_D flight(0)<dif(1); TRACK_C single group.
+**Filtered sort** — `compute_filtered_sort_key(row, filter_, today)` → `(sub_group, days_to_event, -pipeline_ts, -id)`. Sub-group order matches the button icon order L→R: TRACK_A coke(0)<period(1); TRACK_B treatment(0)<doctor(1)<donor(2)<analyses(3) per `_track_b_sub_group` (derived from the priority winner); TRACK_D flight(0)<dif(1); TRACK_C single group.
 
 ## Filter predicates (`services/track_state/filter_predicates.py`)
 
 `matches_filter(category, row)`: `IN_PROGRAM` card mode → never matches (enrolled women never appear). `NEW`/`IDLE` match the priority group directly; the four track categories match via `_GROUP_TO_CATEGORY` (FINAL+DIF→TRACK_D, TREATMENT+DOCTOR_1ST+DOCTOR_2ND+ANALYSES→TRACK_B, COKE+WAITING_PERIOD→TRACK_A, OTHER→TRACK_C). Because a row has exactly one `priority_group`, it matches exactly one category — the "one contact = one filter" invariant.
 
-`CATEGORY_SUBS`: TRACK_A→(COKE,PERIOD); TRACK_B→(DONOR,DOCTOR,TREATMENT,ANALYSES); TRACK_D→(FLIGHT,DIF). `matches_sub_filter` encodes the exclusions: PERIOD excludes rows where coke is ACTIVE (coke outranks); the B sub-filters disambiguate by `substage`/per-stage kind so a treatment-active row with an active doctor stage counts as DOCTOR, not TREATMENT.
+`CATEGORY_SUBS`: TRACK_A→(COKE,PERIOD); TRACK_B→(DONOR,DOCTOR,TREATMENT,ANALYSES); TRACK_D→(FLIGHT,DIF). `matches_sub_filter` encodes the exclusions: PERIOD excludes rows where coke is ACTIVE (coke outranks); the four B sub-filters are winner-based (`_B_GROUP_TO_SUB[row.priority_group]`), so each row matches EXACTLY one B sub — a treatment-active row that also has an active doctor stage counts as DOCTOR, not TREATMENT (treatment yields). The deleted monolith's `substage` field is gone; the priority winner is the single source.
 
 **Filter migration** — `filter_migration.py::parse_filter_or_default`: current values pass through; legacy values (`period`/`analyses`/`coke`/`new`/`other`/… from the S11 and pre-S11 eras) map via `_LEGACY_TO_NEW` (logs `filter_legacy_value_migrated`); anything unknown → `None` + `filter_legacy_value_normalised` WARN (next `save_ui_state` overwrites the stale string, so the WARN does not repeat). `parse_sub_filter_or_default` parses `SubFilterKind` or WARN→None.
 

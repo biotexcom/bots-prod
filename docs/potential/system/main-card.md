@@ -16,7 +16,7 @@ split), `system/track-d.md` (DIF/flight reschedule internals),
 | Header (main + sub-card) | `render/header.py::build_main_card_header` (delegates to `libs/templates/anketa_block.py::format_anketa_block`) / `build_subcard_header` |
 | Anketa block + BMI line (shared with Call card) | `libs/templates/anketa_block.py::format_anketa_block` / `format_bmi_line` (Bug 9 — moved from the deleted `render/bmi.py`) |
 | Program line / effective program | `render/program_line.py::compute_effective_program`, `header.py::_program_line` |
-| Track lines | `render/track_line.py::build_all_track_lines`, `track_a_line.py`, `track_b_line.py`, `track_c_line.py`, `track_d_line.py` |
+| Track lines | `render/track_line.py::build_all_track_lines`, `track_a_line.py`, `track_b_analyses_line.py`, `track_b_doctor_1st_line.py`, `track_b_doctor_2nd_line.py`, `track_b_treatment_line.py`, `track_c_line.py`, `track_d_line.py` |
 | Expandable block | `render/full_text_block.py::format_full_text_block` |
 | Phone block (shared) | `libs/templates/phone_block.py::format_phone_block` |
 | Card action dispatch | `handlers/card.py::handle_pot_card_action` (`PotCard` callbacks, `CardSG.viewing`) |
