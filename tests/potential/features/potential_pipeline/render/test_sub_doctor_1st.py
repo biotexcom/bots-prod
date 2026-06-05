@@ -75,7 +75,8 @@ def _mock_card(
 class TestBuildSubDoctor1stText:
     def test_includes_header_and_date(self) -> None:
         text = build_sub_doctor_1st_text(
-            card=_mock_card(), now=date(2026, 5, 20),
+            card=_mock_card(),
+            now=date(2026, 5, 20),
         )
         assert "🥼" in text
         assert "Тест" in text

@@ -18,25 +18,27 @@ from potential.models.track_state import DifTrackState
 def build_dif_line(state: DifTrackState, today: date) -> TrackLine | None:
     if state.dif_phase is None or state.dif_date is None:
         return None
+    icon = ActionIcon.DIF.value
     if state.dif_phase == "rescheduled":
         circle = status_circle(state.dif_date, today)
         return TrackLine(
             sort_date=state.dif_date,
-            text=f"{circle} {format_date_with_relative(ActionIcon.DIF.value, state.dif_date, today)}",
+            text=f"{circle} {format_date_with_relative(icon, state.dif_date, today)}",
             full_ru=state.dif_full_ru,
             full_uz=state.dif_full_uz,
         )
+    date_str = format_day_month_short(state.dif_date, today=today)
     if state.dif_phase == "injected":
         return TrackLine(
             sort_date=state.dif_date,
-            text=f"🟢 {ActionIcon.DIF.value} {format_day_month_short(state.dif_date, today=today)}",
+            text=f"🟢 {icon} {date_str}",
             full_ru=state.dif_full_ru,
             full_uz=state.dif_full_uz,
         )
     if state.dif_phase == "skipped":
         return TrackLine(
             sort_date=state.dif_date,
-            text=f"❌ {ActionIcon.DIF.value} {format_day_month_short(state.dif_date, today=today)}",
+            text=f"❌ {icon} {date_str}",
             full_ru=state.dif_full_ru,
             full_uz=state.dif_full_uz,
         )
@@ -46,25 +48,28 @@ def build_dif_line(state: DifTrackState, today: date) -> TrackLine | None:
 def build_flight_line(state: DifTrackState, today: date) -> TrackLine | None:
     if state.flight_phase is None or state.flight_date is None:
         return None
+    icon = ActionIcon.FLIGHT.value
     if state.flight_phase == "rescheduled":
         circle = status_circle(state.flight_date, today)
+        body = format_date_with_relative(icon, state.flight_date, today)
         return TrackLine(
             sort_date=state.flight_date,
-            text=f"{circle} {format_date_with_relative(ActionIcon.FLIGHT.value, state.flight_date, today)}",
+            text=f"{circle} {body}",
             full_ru=state.flight_full_ru,
             full_uz=state.flight_full_uz,
         )
+    date_str = format_day_month_short(state.flight_date, today=today)
     if state.flight_phase == "not_flown":
         return TrackLine(
             sort_date=state.flight_date,
-            text=f"❌ {ActionIcon.FLIGHT.value} {format_day_month_short(state.flight_date, today=today)}",
+            text=f"❌ {icon} {date_str}",
             full_ru=state.flight_full_ru,
             full_uz=state.flight_full_uz,
         )
     if state.flight_phase == "flown":
         return TrackLine(
             sort_date=state.flight_date,
-            text=f"🟢 {ActionIcon.FLIGHT.value} {format_day_month_short(state.flight_date, today=today)}",
+            text=f"🟢 {icon} {date_str}",
         )
     return None
 

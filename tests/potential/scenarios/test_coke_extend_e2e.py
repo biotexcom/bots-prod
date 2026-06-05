@@ -148,9 +148,7 @@ async def test_coke_extend_full_chain_blanks_draft_and_persists_event(  # type: 
         await e2e_bot.click_button(FlowStepCb(step=FlowStepAction.CONFIRM).pack())
 
     # --- Assert: extension persisted. ---------------------------------------
-    post = compute_coke(
-        await repo.get_for_contact(contact.id), now=date(2026, 5, 30)
-    )
+    post = compute_coke(await repo.get_for_contact(contact.id), now=date(2026, 5, 30))
     assert post.kind == CokeKind.ACTIVE
     assert post.extension_count == 1, "продление должно записать coke_extended событие"
 

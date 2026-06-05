@@ -34,4 +34,6 @@ def test_fold_exposes_per_stage_doctor_2nd():
     assert f.doctor_2nd.kind == TrackBStageKind.ACTIVE
     assert f.doctor_2nd.scheduled_date == date(2026, 5, 18)
     # per-stage boxes are present for analyses/doctor_1st/treatment too
-    assert f.analyses is not None and f.doctor_1st is not None and f.treatment is not None
+    assert (
+        f.analyses is not None and f.doctor_1st is not None and f.treatment is not None
+    )

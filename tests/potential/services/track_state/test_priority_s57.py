@@ -59,10 +59,12 @@ class TestListVisibleTracksPerStageOnly:
     """S57: list_visible_tracks uses per-stage kinds only."""
 
     def test_analyses_kind_active_visible(self) -> None:
-        row = _row(analyses=AnalysesState(
-            kind=TrackBStageKind.ACTIVE,
-            appointment_date=TODAY + timedelta(days=5),
-        ))
+        row = _row(
+            analyses=AnalysesState(
+                kind=TrackBStageKind.ACTIVE,
+                appointment_date=TODAY + timedelta(days=5),
+            )
+        )
         assert "B" in list_visible_tracks(row)
 
     def test_doctor_1st_kind_active_visible(self) -> None:
@@ -70,10 +72,12 @@ class TestListVisibleTracksPerStageOnly:
         assert "B" in list_visible_tracks(row)
 
     def test_treatment_kind_active_visible(self) -> None:
-        row = _row(treatment=TreatmentState(
-            kind=TrackBStageKind.ACTIVE,
-            treatment_end_date=TODAY + timedelta(days=10),
-        ))
+        row = _row(
+            treatment=TreatmentState(
+                kind=TrackBStageKind.ACTIVE,
+                treatment_end_date=TODAY + timedelta(days=10),
+            )
+        )
         assert "B" in list_visible_tracks(row)
 
     def test_doctor_2nd_kind_active_visible(self) -> None:
@@ -97,17 +101,21 @@ class TestGroupForTrackPerStageOnly:
         assert group_for_track(row, "B") == PriorityGroup.DOCTOR_2ND
 
     def test_analyses_active_returns_analyses(self) -> None:
-        row = _row(analyses=AnalysesState(
-            kind=TrackBStageKind.ACTIVE,
-            appointment_date=TODAY + timedelta(days=5),
-        ))
+        row = _row(
+            analyses=AnalysesState(
+                kind=TrackBStageKind.ACTIVE,
+                appointment_date=TODAY + timedelta(days=5),
+            )
+        )
         assert group_for_track(row, "B") == PriorityGroup.ANALYSES
 
     def test_treatment_active_returns_treatment(self) -> None:
-        row = _row(treatment=TreatmentState(
-            kind=TrackBStageKind.ACTIVE,
-            treatment_end_date=TODAY + timedelta(days=10),
-        ))
+        row = _row(
+            treatment=TreatmentState(
+                kind=TrackBStageKind.ACTIVE,
+                treatment_end_date=TODAY + timedelta(days=10),
+            )
+        )
         assert group_for_track(row, "B") == PriorityGroup.TREATMENT
 
     def test_none_active_returns_idle(self) -> None:

@@ -1,4 +1,7 @@
-"""Submenu (analyses + doctor + treatment) — header + ALL track lines + 4 stage buttons + nav."""
+"""Submenu (analyses + doctor + treatment).
+
+Header + ALL track lines + 4 stage buttons + nav.
+"""
 
 from __future__ import annotations
 

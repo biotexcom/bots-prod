@@ -65,7 +65,9 @@ def test_doctor_2nd_active_line_icon():
 
 def test_treatment_active_line_icon():
     line = build_treatment_lines(
-        TreatmentState(kind=TrackBStageKind.ACTIVE, treatment_end_date=date(2026, 6, 25)),
+        TreatmentState(
+            kind=TrackBStageKind.ACTIVE, treatment_end_date=date(2026, 6, 25)
+        ),
         TODAY,
     )[0]
     assert "🤒" in line.text

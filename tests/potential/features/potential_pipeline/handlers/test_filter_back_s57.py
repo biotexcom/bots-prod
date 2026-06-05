@@ -170,12 +170,15 @@ class TestSubFilterPreservedOnBack:
         )
         list_fetcher.fetch_page.return_value = _page_data()
 
-        with patch(
-            "potential.features.potential_pipeline.handlers.filter_menu"
-            ".fire_and_forget_filter_with_list",
-        ), patch(
-            "potential.features.potential_pipeline.handlers.filter_menu.logger",
-        ) as mock_logger:
+        with (
+            patch(
+                "potential.features.potential_pipeline.handlers.filter_menu"
+                ".fire_and_forget_filter_with_list",
+            ),
+            patch(
+                "potential.features.potential_pipeline.handlers.filter_menu.logger",
+            ) as mock_logger,
+        ):
             await handle_pot_filter_back_from_sub(
                 _make_callback(),
                 session=session,

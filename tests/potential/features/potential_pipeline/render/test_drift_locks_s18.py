@@ -8,13 +8,13 @@ from typing import Any
 
 from potential.common.constants import PAGE_SIZE
 from potential.features.potential_pipeline.render.name_format import format_list_name
+from potential.models.analyses_state import AnalysesState
 from potential.models.enums import (
     CardMode,
     PriorityGroup,
     TrackBStageKind,
     TrackStateKind,
 )
-from potential.models.analyses_state import AnalysesState
 from potential.models.list_page import CandidateRow
 from potential.models.period_enums import CokeKind, PeriodKind
 from potential.models.track_state import (

@@ -46,11 +46,12 @@ def build_sub_doctor_1st_text(
     program_type = compute_effective_program(card.contact, card.events)
     header = build_subcard_header(card, program_type=program_type)
     d = card.doctor_1st.scheduled_date
+    icon = ActionIcon.DOCTOR_1ST.value
     if d is not None:
         circle = status_circle(d, now)
-        body = f"{circle} {format_date_with_relative(ActionIcon.DOCTOR_1ST.value, d, now, warn=True)}"
+        body = f"{circle} {format_date_with_relative(icon, d, now, warn=True)}"
     else:
-        body = ActionIcon.DOCTOR_1ST.value
+        body = icon
     return f"{header}\n\n{body}"
 
 

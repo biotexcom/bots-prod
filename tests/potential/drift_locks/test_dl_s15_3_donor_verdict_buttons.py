@@ -107,7 +107,11 @@ def test_sub_donor_verdict_keyboard_renders_donor_buttons() -> None:
                 kind=TrackBStageKind.ACTIVE, appointment_date=date(2026, 5, 10)
             )
         ),
-        _card(analyses=AnalysesState(kind=TrackBStageKind.ACTIVE, submitted_at=date(2026, 5, 15))),
+        _card(
+            analyses=AnalysesState(
+                kind=TrackBStageKind.ACTIVE, submitted_at=date(2026, 5, 15)
+            )
+        ),
         _card(
             treatment=TreatmentState(
                 kind=TrackBStageKind.ACTIVE, treatment_end_date=date(2026, 6, 14)

@@ -24,34 +24,37 @@ def build_track_c_lines(
     if state.kind == TrackStateKind.EMPTY:
         return []
 
+    icon = ActionIcon.OTHER.value
+
     if state.kind == TrackStateKind.OTHER_ACTIVE and state.end_date is not None:
         circle = status_circle(state.end_date, today)
+        body = format_date_with_relative(icon, state.end_date, today)
         return [
             TrackLine(
                 sort_date=state.end_date,
-                text=(
-                    f"{circle} {format_date_with_relative(ActionIcon.OTHER.value, state.end_date, today)}"
-                ),
+                text=f"{circle} {body}",
                 full_ru=state.full_ru,
                 full_uz=state.full_uz,
             )
         ]
 
     if state.kind == TrackStateKind.CLOSED_SUCCESS and state.closed_at is not None:
+        date_str = format_day_month_short(state.closed_at, today=today)
         return [
             TrackLine(
                 sort_date=state.closed_at,
-                text=f"🟢 {ActionIcon.OTHER.value} {format_day_month_short(state.closed_at, today=today)}",
+                text=f"🟢 {icon} {date_str}",
                 full_ru=state.full_ru,
                 full_uz=state.full_uz,
             )
         ]
 
     if state.kind == TrackStateKind.CLOSED_NEGATIVE and state.closed_at is not None:
+        date_str = format_day_month_short(state.closed_at, today=today)
         return [
             TrackLine(
                 sort_date=state.closed_at,
-                text=f"❌ {ActionIcon.OTHER.value} {format_day_month_short(state.closed_at, today=today)}",
+                text=f"❌ {icon} {date_str}",
                 full_ru=state.full_ru,
                 full_uz=state.full_uz,
             )

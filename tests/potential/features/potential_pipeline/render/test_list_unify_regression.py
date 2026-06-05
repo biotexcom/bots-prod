@@ -7,7 +7,7 @@ render the 🥼🥼 line (from scheduled_date), winning over a co-active treatme
 from __future__ import annotations
 
 from copy import replace
-from datetime import date, datetime, timezone
+from datetime import UTC, date, datetime
 
 import pytest
 
@@ -31,29 +31,32 @@ TODAY = date(2026, 6, 5)
 
 
 def _row(name, **boxes):
-    base = dict(
-        id=1,
-        name=name,
-        pipeline_added_at=datetime(2026, 5, 1, tzinfo=timezone.utc),
-        period=PeriodState(),
-        coke=CokeState(),
-        track_c=OtherTrackState(),
-        track_d=DifTrackState(),
-        final=None,
-        card_mode=CardMode.NORMAL,
-        priority_group=PriorityGroup.NEW,
-        sort_key=(0, 0, 0.0, 0),
-    )
+    base = {
+        "id": 1,
+        "name": name,
+        "pipeline_added_at": datetime(2026, 5, 1, tzinfo=UTC),
+        "period": PeriodState(),
+        "coke": CokeState(),
+        "track_c": OtherTrackState(),
+        "track_d": DifTrackState(),
+        "final": None,
+        "card_mode": CardMode.NORMAL,
+        "priority_group": PriorityGroup.NEW,
+        "sort_key": (0, 0, 0.0, 0),
+    }
     base.update(boxes)
     r = CandidateRow(**base)  # type: ignore[arg-type]
     return replace(r, priority_group=compute_priority_group(r))
 
 
-@pytest.mark.parametrize("name,d2_date", [
-    ("Камola", date(2026, 5, 18)),
-    ("Юлдуз", date(2026, 5, 20)),
-    ("Азиза", date(2026, 5, 22)),
-])
+@pytest.mark.parametrize(
+    "name,d2_date",
+    [
+        ("Камola", date(2026, 5, 18)),
+        ("Юлдуз", date(2026, 5, 20)),
+        ("Азиза", date(2026, 5, 22)),
+    ],
+)
 def test_doctor_2nd_candidates_render_doctor_2nd_with_date(name, d2_date):
     row = _row(
         name,

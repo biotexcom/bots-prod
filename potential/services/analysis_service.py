@@ -282,7 +282,8 @@ class AnalysisService:
         full_uz: str = "",
     ) -> tuple[int, int]:
         # ANALYSIS_RESULT MUST come BEFORE ACTION_SCHEDULED(treatment) --
-        # compute_treatment reads result first to enable the active-treatment transition.
+        # compute_treatment reads result first to enable the active-treatment
+        # transition.
         ids = await self._bulk.append_many(
             [
                 {

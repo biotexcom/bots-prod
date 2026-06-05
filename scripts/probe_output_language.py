@@ -32,8 +32,7 @@ _INPUTS = {
         "14 kun buyurildi"
     ),
     "uzbek_cyrillic": (
-        "Таҳлилларда хламидиоз топилди, доксиклин 100 мг кунига 2 махал "
-        "14 кун буюрилди"
+        "Таҳлилларда хламидиоз топилди, доксиклин 100 мг кунига 2 махал 14 кун буюрилди"
     ),
 }
 
@@ -59,7 +58,7 @@ async def _probe_one(
         verdict = "PASS (Latin)" if not has_cyrillic else "FAIL (Cyrillic in UZ)"
     else:
         verdict = "PASS (Russian)" if has_cyrillic else "FAIL (not Russian?)"
-    print(f"\n=== input={label} → UI={ui} | {verdict} ===\n{result}\n")
+    print(f"\n=== input={label} → UI={ui} | {verdict} ===\n{result}\n")  # noqa: T201
 
 
 async def main() -> None:

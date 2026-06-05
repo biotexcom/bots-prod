@@ -50,7 +50,8 @@ def build_sub_dif_text(
     d = card.track_d
     if d.dif_date is not None:
         circle = active_circle(d.dif_date, now)
-        body = f"{circle} {format_date_with_relative(ActionIcon.DIF.value, d.dif_date, now)}"
+        icon = ActionIcon.DIF.value
+        body = f"{circle} {format_date_with_relative(icon, d.dif_date, now)}"
         full_block = format_full_text_block(
             full_ru=d.dif_full_ru,
             full_uz=d.dif_full_uz,

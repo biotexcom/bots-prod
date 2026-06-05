@@ -355,8 +355,7 @@ async def render_main_card(
     msg_id: int,
     webapp_url: str = "",
 ) -> None:
-    """Phase S12 §1 — render with `parse_mode=HTML` for `<blockquote>` support.
-    """
+    """Phase S12 §1 — render with `parse_mode=HTML` for `<blockquote>` support."""
     text = build_main_card_text(card)
     kb = build_main_card_keyboard(card, webapp_url=webapp_url)
     await edit_message(

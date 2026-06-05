@@ -50,15 +50,16 @@ def build_sub_treatment_text(
     t = card.treatment
     program_type = compute_effective_program(card.contact, card.events)
     header = build_subcard_header(card, program_type=program_type)
+    icon = ActionIcon.TREATMENT.value
     if t.treatment_end_date is None:
         logger.warning(
             "sub_treatment_no_date",
             contact_id=card.contact.id,
             kind=t.kind.value,
         )
-        return f"{header}\n\n{ActionIcon.TREATMENT.value}"
+        return f"{header}\n\n{icon}"
     circle = active_circle(t.treatment_end_date, now)
-    body = f"{circle} {format_date_with_relative(ActionIcon.TREATMENT.value, t.treatment_end_date, now)}"
+    body = f"{circle} {format_date_with_relative(icon, t.treatment_end_date, now)}"
     full_block = format_full_text_block(full_ru=t.full_ru, full_uz=t.full_uz)
     if full_block:
         body = f"{body}\n{full_block}"

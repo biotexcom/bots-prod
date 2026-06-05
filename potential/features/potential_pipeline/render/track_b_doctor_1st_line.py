@@ -1,6 +1,7 @@
 """Render lines for the Doctor 1st entity (Phase S36).
 
-Doctor line visibility rule: the doctor line hides ONLY when ALL THREE conditions are true:
+Doctor line visibility rule: the doctor line hides ONLY when ALL THREE
+conditions are true:
 1. doctor_1st.kind == CLOSED_SUCCESS
 2. treatment.kind == ACTIVE
 3. doctor verdict was treatment_needed (not ok)

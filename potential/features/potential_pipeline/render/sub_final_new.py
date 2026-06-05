@@ -50,7 +50,8 @@ def build_sub_final_new_text(
     d = card.track_d
     if d.flight_date is not None:
         circle = active_circle(d.flight_date, now)
-        body = f"{circle} {format_date_with_relative(ActionIcon.FLIGHT.value, d.flight_date, now)}"
+        icon = ActionIcon.FLIGHT.value
+        body = f"{circle} {format_date_with_relative(icon, d.flight_date, now)}"
         full_block = format_full_text_block(
             full_ru=d.flight_full_ru,
             full_uz=d.flight_full_uz,

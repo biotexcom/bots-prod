@@ -4,6 +4,7 @@ comments — may hold a raw glyph, so the active-stage icon can never drift from
 single source. A raw-text scan is intentionally airtight: it also forbids glyphs in
 documentation (reference the icon by its `ActionIcon.*` name instead).
 """
+
 from __future__ import annotations
 
 from pathlib import Path

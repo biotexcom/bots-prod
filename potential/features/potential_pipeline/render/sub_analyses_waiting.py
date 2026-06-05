@@ -58,7 +58,8 @@ def build_sub_analyses_waiting_text(
         )
         return f"{header}\n\n{ActionIcon.ANALYSES.value}"
     circle = active_circle(a.appointment_date, now)
-    body = f"{circle} {format_date_with_relative(ActionIcon.ANALYSES.value, a.appointment_date, now)}"
+    icon = ActionIcon.ANALYSES.value
+    body = f"{circle} {format_date_with_relative(icon, a.appointment_date, now)}"
     full_block = format_full_text_block(full_ru=a.full_ru, full_uz=a.full_uz)
     return f"{header}\n\n{body}{full_block}"
 

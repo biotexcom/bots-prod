@@ -241,7 +241,8 @@ class TestComputePriorityGroup:
                 kind=CokeKind.FINISHED, closed_at=TODAY - timedelta(days=10)
             ),
             treatment=TreatmentState(
-                kind=TrackBStageKind.CLOSED_NEGATIVE, closed_at=TODAY - timedelta(days=5)
+                kind=TrackBStageKind.CLOSED_NEGATIVE,
+                closed_at=TODAY - timedelta(days=5),
             ),
         )
         assert compute_priority_group(row) == PriorityGroup.IDLE
@@ -378,7 +379,8 @@ class TestComputePriorityGroup:
     def test_rejected_mode_no_special_group(self) -> None:
         row = _row(
             treatment=TreatmentState(
-                kind=TrackBStageKind.CLOSED_NEGATIVE, closed_at=TODAY - timedelta(days=5)
+                kind=TrackBStageKind.CLOSED_NEGATIVE,
+                closed_at=TODAY - timedelta(days=5),
             ),
             mode=CardMode.REJECTED,
         )

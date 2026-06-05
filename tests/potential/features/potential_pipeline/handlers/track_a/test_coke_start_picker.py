@@ -131,7 +131,7 @@ async def test_coke_start_guard(
 
     router = create_coke_start_router()
     injected = router.callback_query.handlers[0].callback
-    handler = getattr(injected, "__dishka_orig_func__")
+    handler = injected.__dishka_orig_func__
 
     cb = MagicMock()
     cb.from_user.id = 99

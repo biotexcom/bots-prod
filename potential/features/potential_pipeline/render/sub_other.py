@@ -50,7 +50,8 @@ def build_sub_other_text(
 ) -> str:
     assert state.end_date is not None
     circle = active_circle(state.end_date, now)
-    body = f"{circle} {format_date_with_relative(ActionIcon.OTHER.value, state.end_date, now)}"
+    icon = ActionIcon.OTHER.value
+    body = f"{circle} {format_date_with_relative(icon, state.end_date, now)}"
     full_block = format_full_text_block(full_ru=state.full_ru, full_uz=state.full_uz)
     if full_block:
         body = f"{body}\n{full_block}"

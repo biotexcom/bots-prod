@@ -8,7 +8,7 @@ a line.
 """
 
 from copy import replace
-from datetime import date, datetime, timezone
+from datetime import UTC, date, datetime
 
 import pytest
 
@@ -43,29 +43,45 @@ _GROUP_ICON = {
 
 
 def _row(**boxes):
-    base = dict(
-        id=1,
-        name="x",
-        pipeline_added_at=datetime(2026, 5, 1, tzinfo=timezone.utc),
-        period=PeriodState(),
-        coke=CokeState(),
-        track_c=OtherTrackState(),
-        track_d=DifTrackState(),
-        final=None,
-        card_mode=CardMode.NORMAL,
-        priority_group=PriorityGroup.NEW,
-        sort_key=(0, 0, 0.0, 0),
-    )
+    base = {
+        "id": 1,
+        "name": "x",
+        "pipeline_added_at": datetime(2026, 5, 1, tzinfo=UTC),
+        "period": PeriodState(),
+        "coke": CokeState(),
+        "track_c": OtherTrackState(),
+        "track_d": DifTrackState(),
+        "final": None,
+        "card_mode": CardMode.NORMAL,
+        "priority_group": PriorityGroup.NEW,
+        "sort_key": (0, 0, 0.0, 0),
+    }
     base.update(boxes)
     r = CandidateRow(**base)
     return replace(r, priority_group=compute_priority_group(r))
 
 
 ROWS = [
-    _row(doctor_2nd=Doctor2ndState(kind=TrackBStageKind.ACTIVE, scheduled_date=date(2026, 5, 18))),
-    _row(doctor_1st=Doctor1stState(kind=TrackBStageKind.ACTIVE, scheduled_date=date(2026, 6, 9))),
-    _row(treatment=TreatmentState(kind=TrackBStageKind.ACTIVE, treatment_end_date=date(2026, 6, 25))),
-    _row(analyses=AnalysesState(kind=TrackBStageKind.ACTIVE, appointment_date=date(2026, 6, 10))),
+    _row(
+        doctor_2nd=Doctor2ndState(
+            kind=TrackBStageKind.ACTIVE, scheduled_date=date(2026, 5, 18)
+        )
+    ),
+    _row(
+        doctor_1st=Doctor1stState(
+            kind=TrackBStageKind.ACTIVE, scheduled_date=date(2026, 6, 9)
+        )
+    ),
+    _row(
+        treatment=TreatmentState(
+            kind=TrackBStageKind.ACTIVE, treatment_end_date=date(2026, 6, 25)
+        )
+    ),
+    _row(
+        analyses=AnalysesState(
+            kind=TrackBStageKind.ACTIVE, appointment_date=date(2026, 6, 10)
+        )
+    ),
 ]
 
 

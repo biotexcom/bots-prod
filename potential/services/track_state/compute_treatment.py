@@ -7,6 +7,7 @@ date (cancel_date / completion_date), falling back to the event's created_at
 only when the key is absent (Bug 9b — pre-Bug-3 events carry no picked date).
 ACTION_SCHEDULED(kind=analysis) is ignored — S44 per-stage independence.
 """
+
 from __future__ import annotations
 
 from collections.abc import Iterable
@@ -70,12 +71,10 @@ def compute_treatment(
                 scheduled_event_id=state.scheduled_event_id,
                 extension_count=state.extension_count + 1,
                 full_ru=(
-                    str(p.get("full_ru", "") or p.get("short_ru", ""))
-                    or state.full_ru
+                    str(p.get("full_ru", "") or p.get("short_ru", "")) or state.full_ru
                 ),
                 full_uz=(
-                    str(p.get("full_uz", "") or p.get("short_uz", ""))
-                    or state.full_uz
+                    str(p.get("full_uz", "") or p.get("short_uz", "")) or state.full_uz
                 ),
             )
 

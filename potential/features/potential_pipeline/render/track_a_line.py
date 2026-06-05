@@ -21,9 +21,10 @@ from potential.models.track_state import CokeState, PeriodState
 def _period_success_line(
     period_date: date, today: date, full_ru: str = "", full_uz: str = ""
 ) -> TrackLine:
+    date_str = format_day_month_short(period_date, today=today)
     return TrackLine(
         sort_date=period_date,
-        text=f"🟢 {ActionIcon.PERIOD.value} {format_day_month_short(period_date, today=today)}",
+        text=f"🟢 {ActionIcon.PERIOD.value} {date_str}",
         full_ru=full_ru,
         full_uz=full_uz,
     )
@@ -107,6 +108,8 @@ def build_period_lines(period: PeriodState, today: date) -> list[TrackLine]:
     if period.kind == PeriodKind.EMPTY:
         return []
 
+    icon = ActionIcon.PERIOD.value
+
     if period.kind == PeriodKind.WAITING:
         if period.expected is None:
             return []
@@ -116,7 +119,7 @@ def build_period_lines(period: PeriodState, today: date) -> list[TrackLine]:
                 sort_date=period.expected,
                 text=(
                     f"{circle} "
-                    f"{format_date_with_relative(ActionIcon.PERIOD.value, period.expected, today)}"
+                    f"{format_date_with_relative(icon, period.expected, today)}"
                 ),
                 full_ru=period.full_ru,
                 full_uz=period.full_uz,
@@ -135,10 +138,11 @@ def build_period_lines(period: PeriodState, today: date) -> list[TrackLine]:
     if period.kind == PeriodKind.CANCELLED:
         if period.closed_at is None:
             return []
+        date_str = format_day_month_short(period.closed_at, today=today)
         return [
             TrackLine(
                 sort_date=period.closed_at,
-                text=f"❌ {ActionIcon.PERIOD.value} {format_day_month_short(period.closed_at, today=today)}",
+                text=f"❌ {icon} {date_str}",
                 full_ru=period.full_ru,
                 full_uz=period.full_uz,
             )

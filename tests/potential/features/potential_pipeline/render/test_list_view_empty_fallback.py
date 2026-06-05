@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import date, datetime, timezone
+from datetime import UTC, date, datetime
 
 from potential.features.potential_pipeline.render.list_view import build_list_text
 from potential.models.enums import CardMode, PriorityGroup
@@ -20,7 +20,7 @@ def test_non_new_row_with_no_active_view_falls_back_to_idle_not_name_only() -> N
     row = CandidateRow(
         id=1,
         name="Гуля",
-        pipeline_added_at=datetime(2026, 5, 1, tzinfo=timezone.utc),
+        pipeline_added_at=datetime(2026, 5, 1, tzinfo=UTC),
         period=PeriodState(),
         coke=CokeState(),
         track_c=OtherTrackState(),
