@@ -1,6 +1,6 @@
-"""Sub-card for 🥼 Doctor 1st ACTIVE state (S40 Bug 9).
+"""Sub-card for Doctor 1st ACTIVE state (S40 Bug 9).
 
-4 buttons: 🟢 Подходит │ 🤒 Лечение │ ◀ Назад │ 🔴 Не подходит — all BLUE.
+4 buttons: 🟢 Подходит │ Лечение │ ◀ Назад │ 🔴 Не подходит — all BLUE.
 """
 
 from __future__ import annotations
@@ -19,6 +19,7 @@ from potential.features.potential_pipeline.callbacks import (
     TrackBSub,
     TrackBSubAction,
 )
+from potential.features.potential_pipeline.render.action_icon import ActionIcon
 from potential.features.potential_pipeline.render.header import (
     build_subcard_header,
 )
@@ -48,9 +49,9 @@ def build_sub_doctor_1st_text(
     d = card.doctor_1st.scheduled_date
     if d is not None:
         circle = status_circle(d, now)
-        body = f"{circle} {format_date_with_relative('🥼', d, now, warn=True)}"
+        body = f"{circle} {format_date_with_relative(ActionIcon.DOCTOR_1ST.value, d, now, warn=True)}"
     else:
-        body = "🥼"
+        body = ActionIcon.DOCTOR_1ST.value
     return f"{header}\n\n{body}{error_banner}"
 
 

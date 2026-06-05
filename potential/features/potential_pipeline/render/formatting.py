@@ -142,7 +142,7 @@ def format_candidate_view(
 
     # Treatment yields to every other active stage (design §4.2 п.4): it is the
     # row's main `↳` line ONLY when it is the lone active stage. Two demotion
-    # cases, both producing a 🤒 accordion instead of the main line:
+    # cases, both producing a treatment accordion instead of the main line:
     treatment_tl: TrackLine | None = None
     if row.treatment.kind == TrackBStageKind.ACTIVE:
         if group_for_track(row, "B") != PriorityGroup.TREATMENT:

@@ -1,4 +1,4 @@
-"""Submenu 🌙💊 — header + track A lines + period/coke buttons + nav."""
+"""Submenu (period + coke) — header + track A lines + period/coke buttons + nav."""
 
 from __future__ import annotations
 

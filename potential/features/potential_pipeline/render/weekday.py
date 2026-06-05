@@ -120,7 +120,11 @@ def format_day_month_short(d: date, *, today: date | None = None) -> str:
 
 
 def format_date_with_relative(
-    emoji: str, target: date, today: date, *, warn: bool = True,
+    emoji: str,
+    target: date,
+    today: date,
+    *,
+    warn: bool = True,
 ) -> str:
     delta = (target - today).days
     if delta == 0:

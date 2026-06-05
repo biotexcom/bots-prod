@@ -4,6 +4,7 @@ ONE source so the active-stage icon can never be defined twice differently.
 Обзвон (call_bot) is a SEPARATE domain with its own non-overlapping icons and
 is NOT part of this registry (monorepo forbids call_bot↔potential imports).
 """
+
 from __future__ import annotations
 
 from enum import Enum

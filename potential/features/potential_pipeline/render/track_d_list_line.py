@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from datetime import date
 
+from potential.features.potential_pipeline.render.action_icon import ActionIcon
 from potential.features.potential_pipeline.render.track_line import TrackLine
 from potential.features.potential_pipeline.render.weekday import (
     format_date_with_relative,
@@ -13,7 +14,9 @@ from potential.models.track_state import DifTrackState
 
 def build_track_d_list_line(state: DifTrackState, today: date) -> TrackLine | None:
     if state.flight_phase == "rescheduled" and state.flight_date is not None:
-        text = format_date_with_relative("✈️", state.flight_date, today)
+        text = format_date_with_relative(
+            ActionIcon.FLIGHT.value, state.flight_date, today
+        )
         return TrackLine(
             sort_date=state.flight_date,
             text=text,
@@ -21,7 +24,7 @@ def build_track_d_list_line(state: DifTrackState, today: date) -> TrackLine | No
             full_uz=state.flight_full_uz,
         )
     if state.dif_phase == "rescheduled" and state.dif_date is not None:
-        text = format_date_with_relative("💉", state.dif_date, today)
+        text = format_date_with_relative(ActionIcon.DIF.value, state.dif_date, today)
         return TrackLine(
             sort_date=state.dif_date,
             text=text,

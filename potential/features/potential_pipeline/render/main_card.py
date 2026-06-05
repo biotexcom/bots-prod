@@ -16,6 +16,7 @@ from potential.features.potential_pipeline.callbacks import (
     CardAction,
     PotCard,
 )
+from potential.features.potential_pipeline.render.action_icon import ActionIcon
 from potential.features.potential_pipeline.render.full_text_block import (
     format_full_text_block,
 )
@@ -37,11 +38,15 @@ logger = structlog.get_logger(__name__)
 
 
 def _track_a_label() -> str:
-    return "🌙💊"
+    return ActionIcon.PERIOD.value + ActionIcon.COKE.value
 
 
 def _track_b_label() -> str:
-    return "🧪🥼🤒"
+    return (
+        ActionIcon.ANALYSES.value
+        + ActionIcon.DOCTOR_1ST.value
+        + ActionIcon.TREATMENT.value
+    )
 
 
 def build_main_card_text(card: PotentialCardData, *, error_banner: str = "") -> str:

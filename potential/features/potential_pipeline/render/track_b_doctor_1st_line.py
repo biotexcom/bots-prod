@@ -1,6 +1,6 @@
-"""Render lines for 🥼 Doctor 1st entity (Phase S36).
+"""Render lines for the Doctor 1st entity (Phase S36).
 
-Doctor line visibility rule: 🥼 line hides ONLY when ALL THREE conditions are true:
+Doctor line visibility rule: the doctor line hides ONLY when ALL THREE conditions are true:
 1. doctor_1st.kind == CLOSED_SUCCESS
 2. treatment.kind == ACTIVE
 3. doctor verdict was treatment_needed (not ok)
@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from datetime import date
 
+from potential.features.potential_pipeline.render.action_icon import ActionIcon
 from potential.features.potential_pipeline.render.track_line import (
     TrackLine,
     status_circle,
@@ -33,7 +34,9 @@ def build_doctor_1st_lines(
 
     if state.kind == TrackBStageKind.ACTIVE and state.scheduled_date is not None:
         circle = status_circle(state.scheduled_date, today)
-        fmt = format_date_with_relative("🥼", state.scheduled_date, today, warn=True)
+        fmt = format_date_with_relative(
+            ActionIcon.DOCTOR_1ST.value, state.scheduled_date, today, warn=True
+        )
         return [TrackLine(sort_date=state.scheduled_date, text=f"{circle} {fmt}")]
 
     if state.kind == TrackBStageKind.CLOSED_SUCCESS:
@@ -46,7 +49,7 @@ def build_doctor_1st_lines(
         if d is None:
             return []
         fmt = format_day_month_short(d, today=today)
-        return [TrackLine(sort_date=d, text=f"🟢 🥼 {fmt}")]
+        return [TrackLine(sort_date=d, text=f"🟢 {ActionIcon.DOCTOR_1ST.value} {fmt}")]
 
     if state.kind == TrackBStageKind.CLOSED_NEGATIVE:
         d = state.closed_at or state.scheduled_date
@@ -56,7 +59,7 @@ def build_doctor_1st_lines(
         return [
             TrackLine(
                 sort_date=d,
-                text=f"🔴 🥼 {fmt}",
+                text=f"🔴 {ActionIcon.DOCTOR_1ST.value} {fmt}",
                 full_ru=state.full_ru,
                 full_uz=state.full_uz,
             )

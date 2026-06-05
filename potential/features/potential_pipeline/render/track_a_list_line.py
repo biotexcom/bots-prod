@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from datetime import date, timedelta
 
+from potential.features.potential_pipeline.render.action_icon import ActionIcon
 from potential.features.potential_pipeline.render.track_line import TrackLine
 from potential.features.potential_pipeline.render.weekday import (
     format_date_with_relative,
@@ -28,14 +29,16 @@ def build_track_a_list_line(
         if coke.coke_day > total:
             overdue = coke.coke_day - total
             overdue_suffix = format_relative_suffix(-overdue)
-            text = f"💊 {date_str} {counter} {overdue_suffix}"
+            text = f"{ActionIcon.COKE.value} {date_str} {counter} {overdue_suffix}"
         else:
-            text = f"💊 {date_str} {counter}"
+            text = f"{ActionIcon.COKE.value} {date_str} {counter}"
         return TrackLine(
             sort_date=end_day, text=text, full_ru=coke.full_ru, full_uz=coke.full_uz
         )
     if period.kind == PeriodKind.WAITING and period.expected is not None:
-        text = format_date_with_relative("🌙", period.expected, today)
+        text = format_date_with_relative(
+            ActionIcon.PERIOD.value, period.expected, today
+        )
         return TrackLine(
             sort_date=period.expected,
             text=text,

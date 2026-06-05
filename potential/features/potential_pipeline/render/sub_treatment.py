@@ -21,6 +21,7 @@ from potential.features.potential_pipeline.callbacks import (
     TrackBSub,
     TrackBSubAction,
 )
+from potential.features.potential_pipeline.render.action_icon import ActionIcon
 from potential.features.potential_pipeline.render.full_text_block import (
     format_full_text_block,
 )
@@ -56,9 +57,9 @@ def build_sub_treatment_text(
             contact_id=card.contact.id,
             kind=t.kind.value,
         )
-        return f"{header}\n\n🤒{error_banner}"
+        return f"{header}\n\n{ActionIcon.TREATMENT.value}{error_banner}"
     circle = active_circle(t.treatment_end_date, now)
-    body = f"{circle} {format_date_with_relative('🤒', t.treatment_end_date, now)}"
+    body = f"{circle} {format_date_with_relative(ActionIcon.TREATMENT.value, t.treatment_end_date, now)}"
     full_block = format_full_text_block(full_ru=t.full_ru, full_uz=t.full_uz)
     if full_block:
         body = f"{body}\n{full_block}"

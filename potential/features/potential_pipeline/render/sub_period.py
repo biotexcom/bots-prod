@@ -16,6 +16,7 @@ from potential.features.potential_pipeline.callbacks import (
     PeriodSub,
     PeriodSubAction,
 )
+from potential.features.potential_pipeline.render.action_icon import ActionIcon
 from potential.features.potential_pipeline.render.full_text_block import (
     format_full_text_block,
 )
@@ -45,7 +46,7 @@ def build_sub_period_text(
 ) -> str:
     assert state.expected is not None
     circle = active_circle(state.expected, now)
-    body = f"{circle} {format_date_with_relative('🌙', state.expected, now)}"
+    body = f"{circle} {format_date_with_relative(ActionIcon.PERIOD.value, state.expected, now)}"
     full_block = format_full_text_block(full_ru=state.full_ru, full_uz=state.full_uz)
     program_type = compute_effective_program(card.contact, card.events)
     header = build_subcard_header(card, program_type=program_type)

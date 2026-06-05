@@ -16,6 +16,7 @@ from potential.features.potential_pipeline.callbacks import (
     TrackDSub,
     TrackDSubAction,
 )
+from potential.features.potential_pipeline.render.action_icon import ActionIcon
 from potential.features.potential_pipeline.render.full_text_block import (
     format_full_text_block,
 )
@@ -50,7 +51,7 @@ def build_sub_final_new_text(
     d = card.track_d
     if d.flight_date is not None:
         circle = active_circle(d.flight_date, now)
-        body = f"{circle} {format_date_with_relative('✈️', d.flight_date, now)}"
+        body = f"{circle} {format_date_with_relative(ActionIcon.FLIGHT.value, d.flight_date, now)}"
         full_block = format_full_text_block(
             full_ru=d.flight_full_ru,
             full_uz=d.flight_full_uz,

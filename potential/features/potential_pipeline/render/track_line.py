@@ -16,19 +16,23 @@ class TrackLine:
     full_uz: str = ""
 
 
-_SUCCESS_REASONS: Final[frozenset[str]] = frozenset({
-    "period_started",
-    "coke_course_finished",
-    "retake",
-    "treatment_completed",
-    "done",
-    "injected",
-    "flown",
-})
+_SUCCESS_REASONS: Final[frozenset[str]] = frozenset(
+    {
+        "period_started",
+        "coke_course_finished",
+        "retake",
+        "treatment_completed",
+        "done",
+        "injected",
+        "flown",
+    }
+)
 
 
 def status_circle(
-    expected: date, today: date, prev_close: str | None = None,
+    expected: date,
+    today: date,
+    prev_close: str | None = None,
 ) -> str:
     if prev_close is not None:
         return "🟢" if prev_close in _SUCCESS_REASONS else "❌"
@@ -48,7 +52,7 @@ def active_circle(due: date, today: date) -> str:
 def build_all_track_lines(card: PotentialCardData, today: date) -> list[TrackLine]:
     """S32 Bug 1 fix: build ALL track lines from ALL tracks.
 
-    Order: 🔖 Другое first, then A, B, D (chronological within each).
+    Order: Other (track C) first, then A, B, D (chronological within each).
     """
     from potential.features.potential_pipeline.render.track_a_line import (
         build_track_a_lines,

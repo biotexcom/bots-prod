@@ -57,9 +57,14 @@ def test_dl_s18_1_no_relative_dates_in_list_lines() -> None:
 
 
 def test_dl_s18_2_track_c_uses_bookmark_not_thought_bubble() -> None:
+    from potential.features.potential_pipeline.render.action_icon import ActionIcon
+
     src = (_RENDER_DIR / "track_c_list_line.py").read_text()
-    assert "🔖" in src
+    # The bookmark icon now lives ONLY in the ActionIcon registry (GROUP F sweep);
+    # track_c references it via ActionIcon.OTHER and must never use 💭 (thought bubble).
+    assert "ActionIcon.OTHER" in src
     assert "💭" not in src
+    assert ActionIcon.OTHER.value == "🔖"
 
 
 def test_dl_s18_3_format_list_name_returns_verbatim() -> None:

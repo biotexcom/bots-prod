@@ -3,6 +3,7 @@ from __future__ import annotations
 from datetime import date
 
 from libs.common.time import business_today
+from potential.features.potential_pipeline.render.action_icon import ActionIcon
 from potential.features.potential_pipeline.render.track_line import (
     TrackLine,
     status_circle,
@@ -29,7 +30,7 @@ def build_track_c_lines(
             TrackLine(
                 sort_date=state.end_date,
                 text=(
-                    f"{circle} {format_date_with_relative('🔖', state.end_date, today)}"
+                    f"{circle} {format_date_with_relative(ActionIcon.OTHER.value, state.end_date, today)}"
                 ),
                 full_ru=state.full_ru,
                 full_uz=state.full_uz,
@@ -40,7 +41,7 @@ def build_track_c_lines(
         return [
             TrackLine(
                 sort_date=state.closed_at,
-                text=f"🟢 🔖 {format_day_month_short(state.closed_at, today=today)}",
+                text=f"🟢 {ActionIcon.OTHER.value} {format_day_month_short(state.closed_at, today=today)}",
                 full_ru=state.full_ru,
                 full_uz=state.full_uz,
             )
@@ -50,7 +51,7 @@ def build_track_c_lines(
         return [
             TrackLine(
                 sort_date=state.closed_at,
-                text=f"❌ 🔖 {format_day_month_short(state.closed_at, today=today)}",
+                text=f"❌ {ActionIcon.OTHER.value} {format_day_month_short(state.closed_at, today=today)}",
                 full_ru=state.full_ru,
                 full_uz=state.full_uz,
             )

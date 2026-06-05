@@ -20,6 +20,7 @@ from potential.features.potential_pipeline.callbacks import (
     TrackBSub,
     TrackBSubAction,
 )
+from potential.features.potential_pipeline.render.action_icon import ActionIcon
 from potential.features.potential_pipeline.render.full_text_block import (
     format_full_text_block,
 )
@@ -56,9 +57,9 @@ def build_sub_analyses_waiting_text(
             contact_id=card.contact.id,
             kind=a.kind.value,
         )
-        return f"{header}\n\n🧪{error_banner}"
+        return f"{header}\n\n{ActionIcon.ANALYSES.value}{error_banner}"
     circle = active_circle(a.appointment_date, now)
-    body = f"{circle} {format_date_with_relative('🧪', a.appointment_date, now)}"
+    body = f"{circle} {format_date_with_relative(ActionIcon.ANALYSES.value, a.appointment_date, now)}"
     full_block = format_full_text_block(full_ru=a.full_ru, full_uz=a.full_uz)
     return f"{header}\n\n{body}{full_block}{error_banner}"
 

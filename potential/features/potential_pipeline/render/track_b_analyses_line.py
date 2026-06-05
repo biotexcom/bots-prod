@@ -1,9 +1,10 @@
-"""Render lines for 🧪 Analyses entity (Phase S36)."""
+"""Render lines for the Analyses entity (Phase S36)."""
 
 from __future__ import annotations
 
 from datetime import date
 
+from potential.features.potential_pipeline.render.action_icon import ActionIcon
 from potential.features.potential_pipeline.render.track_line import (
     TrackLine,
     status_circle,
@@ -22,7 +23,9 @@ def build_analyses_lines(state: AnalysesState, today: date) -> list[TrackLine]:
 
     if state.kind == TrackBStageKind.ACTIVE and state.appointment_date is not None:
         circle = status_circle(state.appointment_date, today)
-        fmt = format_date_with_relative("🧪", state.appointment_date, today)
+        fmt = format_date_with_relative(
+            ActionIcon.ANALYSES.value, state.appointment_date, today
+        )
         return [
             TrackLine(
                 sort_date=state.appointment_date,
@@ -40,7 +43,7 @@ def build_analyses_lines(state: AnalysesState, today: date) -> list[TrackLine]:
         return [
             TrackLine(
                 sort_date=d,
-                text=f"🟢 🧪 {fmt}",
+                text=f"🟢 {ActionIcon.ANALYSES.value} {fmt}",
                 full_ru=state.full_ru,
                 full_uz=state.full_uz,
             )
@@ -54,7 +57,7 @@ def build_analyses_lines(state: AnalysesState, today: date) -> list[TrackLine]:
         return [
             TrackLine(
                 sort_date=d,
-                text=f"❌ 🧪 {fmt}",
+                text=f"❌ {ActionIcon.ANALYSES.value} {fmt}",
                 full_ru=state.full_ru,
                 full_uz=state.full_uz,
             )

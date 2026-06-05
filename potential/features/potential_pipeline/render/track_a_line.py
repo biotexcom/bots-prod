@@ -3,6 +3,7 @@ from __future__ import annotations
 from datetime import date, timedelta
 
 from libs.common.time import business_today
+from potential.features.potential_pipeline.render.action_icon import ActionIcon
 from potential.features.potential_pipeline.render.track_line import (
     TrackLine,
     status_circle,
@@ -23,7 +24,7 @@ def _period_success_line(
 ) -> TrackLine:
     return TrackLine(
         sort_date=period_date,
-        text=f"🟢 🌙 {format_day_month_short(period_date, today=today)}",
+        text=f"🟢 {ActionIcon.PERIOD.value} {format_day_month_short(period_date, today=today)}",
         full_ru=full_ru,
         full_uz=full_uz,
     )
@@ -46,9 +47,9 @@ def build_coke_track_line(
     if coke.coke_day > total:
         overdue = coke.coke_day - total
         suffix = format_relative_suffix(-overdue)
-        text = f"{circle} 💊 {date_str} {counter} {suffix}"
+        text = f"{circle} {ActionIcon.COKE.value} {date_str} {counter} {suffix}"
     else:
-        text = f"{circle} 💊 {date_str} {counter}"
+        text = f"{circle} {ActionIcon.COKE.value} {date_str} {counter}"
     return TrackLine(
         sort_date=end_day,
         text=text,
@@ -79,7 +80,7 @@ def build_coke_lines(coke: CokeState, today: date) -> list[TrackLine]:
         return [
             TrackLine(
                 sort_date=coke.closed_at,
-                text=f"🟢 💊 {date_str} {counter}",
+                text=f"🟢 {ActionIcon.COKE.value} {date_str} {counter}",
                 full_ru=coke.full_ru,
                 full_uz=coke.full_uz,
             )
@@ -94,7 +95,7 @@ def build_coke_lines(coke: CokeState, today: date) -> list[TrackLine]:
         return [
             TrackLine(
                 sort_date=coke.closed_at,
-                text=f"❌ 💊 {day_str}{counter_str}",
+                text=f"❌ {ActionIcon.COKE.value} {day_str}{counter_str}",
                 full_ru=coke.full_ru,
                 full_uz=coke.full_uz,
             )
@@ -116,7 +117,7 @@ def build_period_lines(period: PeriodState, today: date) -> list[TrackLine]:
                 sort_date=period.expected,
                 text=(
                     f"{circle} "
-                    f"{format_date_with_relative('🌙', period.expected, today)}"
+                    f"{format_date_with_relative(ActionIcon.PERIOD.value, period.expected, today)}"
                 ),
                 full_ru=period.full_ru,
                 full_uz=period.full_uz,
@@ -138,7 +139,7 @@ def build_period_lines(period: PeriodState, today: date) -> list[TrackLine]:
         return [
             TrackLine(
                 sort_date=period.closed_at,
-                text=f"❌ 🌙 {format_day_month_short(period.closed_at, today=today)}",
+                text=f"❌ {ActionIcon.PERIOD.value} {format_day_month_short(period.closed_at, today=today)}",
                 full_ru=period.full_ru,
                 full_uz=period.full_uz,
             )

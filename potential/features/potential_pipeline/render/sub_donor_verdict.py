@@ -20,6 +20,7 @@ from potential.features.potential_pipeline.callbacks import (
     TrackBSub,
     TrackBSubAction,
 )
+from potential.features.potential_pipeline.render.action_icon import ActionIcon
 from potential.features.potential_pipeline.render.header import (
     build_subcard_header,
 )
@@ -58,8 +59,8 @@ def build_sub_donor_verdict_text(
             contact_id=card.contact.id,
             kind=card.doctor_2nd.kind.value,
         )
-        return f"{header}\n\n🥼🥼{error_banner}"
-    body = format_date_with_relative("🥼🥼", d, now, warn=True)
+        return f"{header}\n\n{ActionIcon.DOCTOR_2ND.value}{error_banner}"
+    body = format_date_with_relative(ActionIcon.DOCTOR_2ND.value, d, now, warn=True)
     return f"{header}\n\n{body}{error_banner}"
 
 

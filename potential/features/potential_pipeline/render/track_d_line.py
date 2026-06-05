@@ -3,6 +3,7 @@ from __future__ import annotations
 from datetime import date
 
 from libs.common.time import business_today
+from potential.features.potential_pipeline.render.action_icon import ActionIcon
 from potential.features.potential_pipeline.render.track_line import (
     TrackLine,
     status_circle,
@@ -21,21 +22,21 @@ def build_dif_line(state: DifTrackState, today: date) -> TrackLine | None:
         circle = status_circle(state.dif_date, today)
         return TrackLine(
             sort_date=state.dif_date,
-            text=f"{circle} {format_date_with_relative('💉', state.dif_date, today)}",
+            text=f"{circle} {format_date_with_relative(ActionIcon.DIF.value, state.dif_date, today)}",
             full_ru=state.dif_full_ru,
             full_uz=state.dif_full_uz,
         )
     if state.dif_phase == "injected":
         return TrackLine(
             sort_date=state.dif_date,
-            text=f"🟢 💉 {format_day_month_short(state.dif_date, today=today)}",
+            text=f"🟢 {ActionIcon.DIF.value} {format_day_month_short(state.dif_date, today=today)}",
             full_ru=state.dif_full_ru,
             full_uz=state.dif_full_uz,
         )
     if state.dif_phase == "skipped":
         return TrackLine(
             sort_date=state.dif_date,
-            text=f"❌ 💉 {format_day_month_short(state.dif_date, today=today)}",
+            text=f"❌ {ActionIcon.DIF.value} {format_day_month_short(state.dif_date, today=today)}",
             full_ru=state.dif_full_ru,
             full_uz=state.dif_full_uz,
         )
@@ -49,21 +50,21 @@ def build_flight_line(state: DifTrackState, today: date) -> TrackLine | None:
         circle = status_circle(state.flight_date, today)
         return TrackLine(
             sort_date=state.flight_date,
-            text=f"{circle} {format_date_with_relative('✈️', state.flight_date, today)}",
+            text=f"{circle} {format_date_with_relative(ActionIcon.FLIGHT.value, state.flight_date, today)}",
             full_ru=state.flight_full_ru,
             full_uz=state.flight_full_uz,
         )
     if state.flight_phase == "not_flown":
         return TrackLine(
             sort_date=state.flight_date,
-            text=f"❌ ✈️ {format_day_month_short(state.flight_date, today=today)}",
+            text=f"❌ {ActionIcon.FLIGHT.value} {format_day_month_short(state.flight_date, today=today)}",
             full_ru=state.flight_full_ru,
             full_uz=state.flight_full_uz,
         )
     if state.flight_phase == "flown":
         return TrackLine(
             sort_date=state.flight_date,
-            text=f"🟢 ✈️ {format_day_month_short(state.flight_date, today=today)}",
+            text=f"🟢 {ActionIcon.FLIGHT.value} {format_day_month_short(state.flight_date, today=today)}",
         )
     return None
 

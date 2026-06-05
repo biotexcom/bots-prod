@@ -5,6 +5,7 @@ from __future__ import annotations
 import html as _html
 from typing import Final
 
+from potential.features.potential_pipeline.render.action_icon import ActionIcon
 from potential.features.potential_pipeline.render.track_a_line import _COKE_TOTAL
 from potential.features.potential_pipeline.render.weekday import format_day_month_short
 from potential.models.candidate_event import CandidateEvent
@@ -15,16 +16,16 @@ _STATUS_RED: Final[str] = "🔴"
 _STATUS_CROSS: Final[str] = "❌"
 
 _ICON_MAP: Final[dict[str, str]] = {
-    "period_cancelled": "🌙",
-    "stopped_coke": "💊",
-    "no_show": "🧪",
-    "not_treated": "🤒",
-    "other_cancelled": "🔖",
+    "period_cancelled": ActionIcon.PERIOD.value,
+    "stopped_coke": ActionIcon.COKE.value,
+    "no_show": ActionIcon.ANALYSES.value,
+    "not_treated": ActionIcon.TREATMENT.value,
+    "other_cancelled": ActionIcon.OTHER.value,
 }
 
 _EVENT_TYPE_ICON: Final[dict[str, str]] = {
-    EventType.DIF_SKIPPED: "💉",
-    EventType.NOT_FLOWN: "✈️",
+    EventType.DIF_SKIPPED: ActionIcon.DIF.value,
+    EventType.NOT_FLOWN: ActionIcon.FLIGHT.value,
 }
 
 
@@ -62,9 +63,9 @@ def _resolve_icon(ev: CandidateEvent) -> str:
     if ev.event_type in _EVENT_TYPE_ICON:
         return _EVENT_TYPE_ICON[ev.event_type]
     if ev.event_type == EventType.CONTACT_REJECTED:
-        return "🥼"
+        return ActionIcon.DOCTOR_1ST.value
     if ev.event_type in (EventType.ANALYSIS_RESULT, EventType.ANALYSIS_DONOR_RESULT):
-        return "🧪"
+        return ActionIcon.ANALYSES.value
     reason_code = ev.payload.get("reason_code", "")
     return _ICON_MAP.get(reason_code, "❓")
 

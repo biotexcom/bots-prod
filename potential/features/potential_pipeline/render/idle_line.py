@@ -52,7 +52,7 @@ def build_idle_line(row: CandidateRow, today: date) -> tuple[str, str]:
                 ck.closed_at,
                 ck.closed_event_id,
                 TrackStateKind.CLOSED_SUCCESS,
-                "💊",
+                ActionIcon.COKE.value,
                 ck.closed_reason_ru or ck.full_ru,
                 ck.closed_reason_uz or ck.full_uz,
             )
@@ -63,7 +63,7 @@ def build_idle_line(row: CandidateRow, today: date) -> tuple[str, str]:
                 ck.closed_at,
                 ck.closed_event_id,
                 TrackStateKind.CLOSED_NEGATIVE,
-                "💊",
+                ActionIcon.COKE.value,
                 ck.closed_reason_ru or ck.full_ru,
                 ck.closed_reason_uz or ck.full_uz,
             )
@@ -74,7 +74,7 @@ def build_idle_line(row: CandidateRow, today: date) -> tuple[str, str]:
                 pk.period_date,
                 pk.closed_event_id,
                 TrackStateKind.CLOSED_SUCCESS,
-                "🌙",
+                ActionIcon.PERIOD.value,
                 pk.closed_reason_ru or pk.full_ru,
                 pk.closed_reason_uz or pk.full_uz,
             )
@@ -85,7 +85,7 @@ def build_idle_line(row: CandidateRow, today: date) -> tuple[str, str]:
                 pk.closed_at,
                 pk.closed_event_id,
                 TrackStateKind.CLOSED_NEGATIVE,
-                "🌙",
+                ActionIcon.PERIOD.value,
                 pk.closed_reason_ru or pk.full_ru,
                 pk.closed_reason_uz or pk.full_uz,
             )
@@ -147,7 +147,7 @@ def build_idle_line(row: CandidateRow, today: date) -> tuple[str, str]:
                 row.track_c.closed_at,
                 row.track_c.closed_event_id,
                 row.track_c.kind,
-                "🔖",
+                ActionIcon.OTHER.value,
                 row.track_c.description_ru,
                 row.track_c.description_uz,
             )
@@ -164,7 +164,7 @@ def build_idle_line(row: CandidateRow, today: date) -> tuple[str, str]:
                 td.dif_date,
                 td.dif_event_id,
                 dif_kind,
-                "💉",
+                ActionIcon.DIF.value,
                 td.dif_full_ru,
                 td.dif_full_uz,
             )
@@ -175,7 +175,7 @@ def build_idle_line(row: CandidateRow, today: date) -> tuple[str, str]:
                 td.flight_date,
                 td.flight_event_id,
                 TrackStateKind.CLOSED_NEGATIVE,
-                "✈️",
+                ActionIcon.FLIGHT.value,
                 td.flight_full_ru,
                 td.flight_full_uz,
             )
@@ -186,13 +186,16 @@ def build_idle_line(row: CandidateRow, today: date) -> tuple[str, str]:
     winner = candidates[0]
     if winner.kind == TrackStateKind.CLOSED_SUCCESS:
         status_icon = "✅"
-    elif winner.domain_icon in (ActionIcon.DOCTOR_1ST.value, ActionIcon.DOCTOR_2ND.value):
+    elif winner.domain_icon in (
+        ActionIcon.DOCTOR_1ST.value,
+        ActionIcon.DOCTOR_2ND.value,
+    ):
         status_icon = "🔴"
     else:
         status_icon = "❌"
     day_month = format_day_month_short(winner.close_date, today=today)
     line = f"💤 {status_icon} {winner.domain_icon} {day_month}"
-    if winner.domain_icon == "💊":
+    if winner.domain_icon == ActionIcon.COKE.value:
         _coke_total = _COKE_TOTAL * (1 + row.coke.extension_count)
         line = f"{line} {row.coke.coke_total_days}/{_coke_total}"
     full_text = format_full_text_block(full_ru=winner.full_ru, full_uz=winner.full_uz)

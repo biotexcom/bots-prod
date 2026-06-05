@@ -3,16 +3,17 @@
 «Active stage → icon + date» lives here ONCE. List + sort + idle all read this
 map so the active line can never be defined twice differently.
 
-DATE MAP (§4.1 — DO NOT swap донор fields):
-  analyses  → AnalysesState.appointment_date      🧪
-  doctor_1st→ Doctor1stState.scheduled_date        🥼
-  treatment → TreatmentState.treatment_end_date    🤒
-  doctor_2nd→ Doctor2ndState.scheduled_date        🥼🥼   (NOT donor_verdict_at!)
+DATE MAP (§4.1 — DO NOT swap донор fields). Icons come from ActionIcon:
+  analyses   → AnalysesState.appointment_date
+  doctor_1st → Doctor1stState.scheduled_date
+  treatment  → TreatmentState.treatment_end_date
+  doctor_2nd → Doctor2ndState.scheduled_date   (NOT donor_verdict_at!)
 
 `warn=True` matches the list's historical behaviour (`format_date_with_relative`
 default) — `format_candidate_view` keys its hidden-overdue count on the `⚠️`
 marker in the main line, so the active line MUST keep emitting it.
 """
+
 from __future__ import annotations
 
 from datetime import date
@@ -52,8 +53,12 @@ def build_analyses_active_line(
         full_ru = a.full_ru if a.extension_count > 0 else ""
         full_uz = a.full_uz if a.extension_count > 0 else ""
         return _active_line(
-            ActionIcon.ANALYSES.value, a.appointment_date, today,
-            circle=circle, full_ru=full_ru, full_uz=full_uz,
+            ActionIcon.ANALYSES.value,
+            a.appointment_date,
+            today,
+            circle=circle,
+            full_ru=full_ru,
+            full_uz=full_uz,
         )
     return None
 
@@ -83,8 +88,12 @@ def build_treatment_active_line(
 ) -> TrackLine | None:
     if t.kind == TrackBStageKind.ACTIVE and t.treatment_end_date is not None:
         return _active_line(
-            ActionIcon.TREATMENT.value, t.treatment_end_date, today,
-            circle=circle, full_ru=t.full_ru, full_uz=t.full_uz,
+            ActionIcon.TREATMENT.value,
+            t.treatment_end_date,
+            today,
+            circle=circle,
+            full_ru=t.full_ru,
+            full_uz=t.full_uz,
         )
     return None
 

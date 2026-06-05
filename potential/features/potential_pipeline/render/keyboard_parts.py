@@ -10,6 +10,7 @@ from aiogram.types import InlineKeyboardButton
 from libs.telegram.colored_button import styled_button
 from potential.common.constants import PAGE_SIZE
 from potential.features.potential_pipeline.callbacks import PotListOpen
+from potential.features.potential_pipeline.render.action_icon import ActionIcon
 from potential.features.potential_pipeline.templates.list import ListTemplates
 from potential.models.enums import PriorityGroup
 from potential.models.list_page import CandidateRow, ListPageData
@@ -26,15 +27,15 @@ DEAD_END_POPUP: Final[dict[int, Callable[[], str]]] = {
 
 _GROUP_ICON: Final[dict[PriorityGroup, str]] = {
     PriorityGroup.NEW: "🆕",
-    PriorityGroup.FINAL: "✈️",
-    PriorityGroup.DIF: "💉",
-    PriorityGroup.TREATMENT: "🤒",
-    PriorityGroup.DOCTOR_1ST: "🥼",
-    PriorityGroup.DOCTOR_2ND: "🥼🥼",
-    PriorityGroup.ANALYSES: "🧪",
-    PriorityGroup.COKE: "💊",
-    PriorityGroup.WAITING_PERIOD: "🌙",
-    PriorityGroup.OTHER: "🔖",
+    PriorityGroup.FINAL: ActionIcon.FLIGHT.value,
+    PriorityGroup.DIF: ActionIcon.DIF.value,
+    PriorityGroup.TREATMENT: ActionIcon.TREATMENT.value,
+    PriorityGroup.DOCTOR_1ST: ActionIcon.DOCTOR_1ST.value,
+    PriorityGroup.DOCTOR_2ND: ActionIcon.DOCTOR_2ND.value,
+    PriorityGroup.ANALYSES: ActionIcon.ANALYSES.value,
+    PriorityGroup.COKE: ActionIcon.COKE.value,
+    PriorityGroup.WAITING_PERIOD: ActionIcon.PERIOD.value,
+    PriorityGroup.OTHER: ActionIcon.OTHER.value,
     PriorityGroup.IDLE: "💤",
 }
 
@@ -99,7 +100,8 @@ def build_pagination_row(
         ),
         InlineKeyboardButton(
             text=ListTemplates.btn_page_counter(
-                page=data.page, total_pages=total_pages,
+                page=data.page,
+                total_pages=total_pages,
             ),
             callback_data=page_callback(data.page),
         ),

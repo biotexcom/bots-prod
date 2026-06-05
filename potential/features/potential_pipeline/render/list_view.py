@@ -33,7 +33,6 @@ from potential.features.potential_pipeline.render.formatting import (
     format_candidate_view,
 )
 from potential.features.potential_pipeline.render.idle_line import build_idle_line
-from potential.models.enums import PriorityGroup
 from potential.features.potential_pipeline.render.keyboard_parts import (
     build_card_selection_row,
     build_pagination_row,
@@ -44,7 +43,7 @@ from potential.features.potential_pipeline.templates.filter_menu import (
     FilterMenuTemplates,
 )
 from potential.features.potential_pipeline.templates.list import ListTemplates
-from potential.models.enums import PotFilterAction, PotSearchAction
+from potential.models.enums import PotFilterAction, PotSearchAction, PriorityGroup
 from potential.models.list_page import ListPageData
 
 logger = structlog.get_logger(__name__)
