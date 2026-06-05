@@ -35,7 +35,7 @@ Cross-links: `system/events-catalog.md`, `system/main-card.md`, `system/list.md`
 - Sub-card `[◀ Назад]` → the 🌙💊 submenu (not the main card); submenu `[◀ Назад]` → main card.
 - **Bug 3 — prompts.** Every text/calendar step's prompt comes from `templates/action_prompts.py::ActionPrompts` (terse bold) wired via `static_prompt(...)` into the configs / `show_stage2_calendar(title_text=...)`. The coke_start / period_waiting pickers render the per-action title inline in their `enter_*` (their `_title_text` is dead — `_NeverEntry`); coke_extend's text prompt renders in its `guard_extend_limit` entry handler.
 
-## Notes / dead code
+## Notes
 
-- The card uses the SPLIT folds `compute_period` + `compute_coke` (registered in `services/track_state/fold.py`). The older combined fold `compute_track_a` (returns `PeriodTrackState`) is **dead** — exported in `services/track_state/__init__.py` but never called; `PeriodTrackState` is correspondingly only referenced by that dead fold + the model module. Candidate for removal.
-- `services/track_state/coke_counter.py::compute_last_coke_cycle` is **dead** (no caller); only its `_CYCLE_LENGTH` constant is still imported (by `sort_key.py` / `idle_line.py` via `_COKE_TOTAL`).
+- The card uses the SPLIT folds `compute_period` + `compute_coke` (registered in `services/track_state/fold.py`).
+- The coke-course length (21 days) is the single constant `common/constants.py::COKE_COURSE_DAYS`, consumed by `sort_key.py` and the track-A render lines.
