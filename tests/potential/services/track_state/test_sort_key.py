@@ -8,6 +8,9 @@ from datetime import date, datetime, timedelta
 from hypothesis import given
 from hypothesis import strategies as st
 
+from potential.models.analyses_state import AnalysesState
+from potential.models.doctor_1st_state import Doctor1stState
+from potential.models.doctor_2nd_state import Doctor2ndState
 from potential.models.enums import (
     CardMode,
     PriorityGroup,
@@ -23,6 +26,7 @@ from potential.models.track_state import (
     OtherTrackState,
     PeriodState,
 )
+from potential.models.treatment_state import TreatmentState
 from potential.services.track_state.priority import compute_priority_group
 from potential.services.track_state.sort_key import compute_sort_key
 
@@ -35,7 +39,10 @@ def _row(
     pipeline_offset_days: int = 0,
     period: PeriodState | None = None,
     coke: CokeState | None = None,
-    track_b: AnalysisTrackState | None = None,
+    analyses: AnalysesState | None = None,
+    doctor_1st: Doctor1stState | None = None,
+    doctor_2nd: Doctor2ndState | None = None,
+    treatment: TreatmentState | None = None,
     track_c: OtherTrackState | None = None,
     track_d: DifTrackState | None = None,
     mode: CardMode = CardMode.NORMAL,
@@ -47,7 +54,7 @@ def _row(
         pipeline_added_at=datetime(2026, 4, 1) + timedelta(days=pipeline_offset_days),
         period=period or PeriodState(),
         coke=coke or CokeState(),
-        track_b=track_b or AnalysisTrackState(kind=TrackStateKind.EMPTY),
+        track_b=AnalysisTrackState(),  # transitional; field removed in D2
         track_c=track_c or OtherTrackState(kind=TrackStateKind.EMPTY),
         track_d=track_d or DifTrackState(),
         final=None,
@@ -55,6 +62,10 @@ def _row(
         priority_group=PriorityGroup.NEW,
         sort_key=(0, 0, 0.0, 0),
         is_fresh_cycle=is_fresh_cycle,
+        analyses=analyses or AnalysesState(),
+        doctor_1st=doctor_1st or Doctor1stState(),
+        doctor_2nd=doctor_2nd or Doctor2ndState(),
+        treatment=treatment or TreatmentState(),
     )
     group = compute_priority_group(base)
     with_group = copy.replace(base, priority_group=group)
@@ -128,10 +139,9 @@ def test_idle_and_new_different_groups() -> None:
 def test_treatment_before_coke_in_hierarchy() -> None:
     treatment = _row(
         1,
-        track_b=AnalysisTrackState(
-            kind=TrackStateKind.TREATMENT_ACTIVE,
+        treatment=TreatmentState(
+            kind=TrackBStageKind.ACTIVE,
             treatment_end_date=TODAY + timedelta(days=5),
-            treatment_kind=TrackBStageKind.ACTIVE,
         ),
     )
     coke = _row(
@@ -143,6 +153,23 @@ def test_treatment_before_coke_in_hierarchy() -> None:
     )
     keys = sorted([coke, treatment], key=lambda r: r.sort_key)
     assert [r.id for r in keys] == [1, 2]
+
+
+def test_doctor_2nd_within_key_uses_scheduled_date() -> None:
+    """Within-group order for active врач2 uses scheduled_date (§4.1)."""
+    overdue = _row(
+        1,
+        doctor_2nd=Doctor2ndState(
+            kind=TrackBStageKind.ACTIVE, scheduled_date=date(2026, 4, 18)
+        ),
+    )
+    soon = _row(
+        2,
+        doctor_2nd=Doctor2ndState(
+            kind=TrackBStageKind.ACTIVE, scheduled_date=date(2026, 5, 12)
+        ),
+    )
+    assert overdue.sort_key[1] < soon.sort_key[1]  # overdue first within group
 
 
 @given(

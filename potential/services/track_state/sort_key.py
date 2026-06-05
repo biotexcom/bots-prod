@@ -7,8 +7,6 @@ from datetime import date, timedelta
 from potential.models.enums import (
     FilterCategory,
     PriorityGroup,
-    TrackBStageKind,
-    TrackStateKind,
 )
 from potential.models.list_page import CandidateRow
 from potential.models.period_enums import CokeKind, PeriodKind
@@ -47,16 +45,13 @@ def _determining_track_date(row: CandidateRow, visible: list[str], today: date) 
                 end = row.coke.coke_start + timedelta(days=_total - 1)
                 return (end - today).days
         elif v == "B":
-            if row.track_b.donor_verdict_at is not None:
-                return (row.track_b.donor_verdict_at - today).days
-            if row.track_b.treatment_end_date is not None:
-                return (row.track_b.treatment_end_date - today).days
-            if row.track_b.doctor_1st_date is not None:
-                return (row.track_b.doctor_1st_date - today).days
-            if row.track_b.result_date is not None:
-                return (row.track_b.result_date - today).days
-            if row.track_b.appointment_date is not None:
-                return (row.track_b.appointment_date - today).days
+            from potential.features.potential_pipeline.render.track_b_stage_view import (  # noqa: E501
+                build_b_winner_line,
+            )
+
+            line = build_b_winner_line(row, today)
+            if line is not None:
+                return (line.sort_date - today).days
         elif v == "C":
             if row.track_c.end_date is not None:
                 return (row.track_c.end_date - today).days
@@ -93,40 +88,26 @@ def _track_a_date(row: CandidateRow, today: date) -> int:
 
 
 def _track_b_sub_group(row: CandidateRow) -> int:
-    b = row.track_b
-    if b.kind == TrackStateKind.TREATMENT_ACTIVE:
+    """Sub-group by the winning B stage (button icon order treatment<doctor1<
+    donor<analyses). One contact = one sub-group, chosen by `group_for_track`.
+    """
+    g = group_for_track(row, "B")
+    if g == PriorityGroup.TREATMENT:
         return 0
-    if b.kind == TrackStateKind.ANALYSIS_ACTIVE and (
-        b.substage == "doctor_1st_waiting"
-        or b.doctor_1st_kind == TrackBStageKind.ACTIVE
-    ):
+    if g == PriorityGroup.DOCTOR_1ST:
         return 1
-    if b.kind == TrackStateKind.WAITING_DONOR_VERDICT:
+    if g == PriorityGroup.DOCTOR_2ND:
         return 2
-    return 3
+    return 3  # ANALYSES (or no active B)
 
 
 def _track_b_date(row: CandidateRow, today: date) -> int:
-    b = row.track_b
-    if (
-        b.kind == TrackStateKind.WAITING_DONOR_VERDICT
-        and b.donor_verdict_at is not None
-    ):
-        return (b.donor_verdict_at - today).days
-    if (
-        b.kind == TrackStateKind.ANALYSIS_ACTIVE
-        and (
-            b.substage == "doctor_1st_waiting"
-            or b.doctor_1st_kind == TrackBStageKind.ACTIVE
-        )
-        and b.doctor_1st_date is not None
-    ):
-        return (b.doctor_1st_date - today).days
-    if b.kind == TrackStateKind.TREATMENT_ACTIVE and b.treatment_end_date is not None:
-        return (b.treatment_end_date - today).days
-    if b.kind == TrackStateKind.ANALYSIS_ACTIVE and b.appointment_date is not None:
-        return (b.appointment_date - today).days
-    return 0
+    from potential.features.potential_pipeline.render.track_b_stage_view import (
+        build_b_winner_line,
+    )
+
+    line = build_b_winner_line(row, today)
+    return (line.sort_date - today).days if line is not None else 0
 
 
 def _track_d_sub_group(row: CandidateRow) -> int:

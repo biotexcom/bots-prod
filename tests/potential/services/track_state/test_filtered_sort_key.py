@@ -5,10 +5,14 @@ from __future__ import annotations
 import copy
 from datetime import date, datetime, timedelta
 
+from potential.models.analyses_state import AnalysesState
+from potential.models.doctor_1st_state import Doctor1stState
+from potential.models.doctor_2nd_state import Doctor2ndState
 from potential.models.enums import (
     CardMode,
     FilterCategory,
     PriorityGroup,
+    TrackBStageKind,
     TrackStateKind,
 )
 from potential.models.list_page import CandidateRow
@@ -20,6 +24,7 @@ from potential.models.track_state import (
     OtherTrackState,
     PeriodState,
 )
+from potential.models.treatment_state import TreatmentState
 from potential.services.track_state.priority import compute_priority_group
 from potential.services.track_state.sort_key import (
     compute_filtered_sort_key,
@@ -35,7 +40,10 @@ def _row(
     pipeline_offset_days: int = 0,
     period: PeriodState | None = None,
     coke: CokeState | None = None,
-    track_b: AnalysisTrackState | None = None,
+    analyses: AnalysesState | None = None,
+    doctor_1st: Doctor1stState | None = None,
+    doctor_2nd: Doctor2ndState | None = None,
+    treatment: TreatmentState | None = None,
     track_c: OtherTrackState | None = None,
     track_d: DifTrackState | None = None,
 ) -> CandidateRow:
@@ -45,13 +53,17 @@ def _row(
         pipeline_added_at=datetime(2026, 4, 1) + timedelta(days=pipeline_offset_days),
         period=period or PeriodState(),
         coke=coke or CokeState(),
-        track_b=track_b or AnalysisTrackState(kind=TrackStateKind.EMPTY),
+        track_b=AnalysisTrackState(),  # transitional; field removed in D2
         track_c=track_c or OtherTrackState(kind=TrackStateKind.EMPTY),
         track_d=track_d or DifTrackState(),
         final=None,
         card_mode=CardMode.NORMAL,
         priority_group=PriorityGroup.NEW,
         sort_key=(0, 0, 0.0, 0),
+        analyses=analyses or AnalysesState(),
+        doctor_1st=doctor_1st or Doctor1stState(),
+        doctor_2nd=doctor_2nd or Doctor2ndState(),
+        treatment=treatment or TreatmentState(),
     )
     group = compute_priority_group(base)
     with_group = copy.replace(base, priority_group=group)
@@ -157,23 +169,22 @@ class TestTrackBFilter:
     def test_treatment_before_doctor_before_analyses(self) -> None:
         treatment = _row(
             1,
-            track_b=AnalysisTrackState(
-                kind=TrackStateKind.TREATMENT_ACTIVE,
+            treatment=TreatmentState(
+                kind=TrackBStageKind.ACTIVE,
                 treatment_end_date=TODAY + timedelta(days=5),
             ),
         )
         verdict = _row(
             2,
-            track_b=AnalysisTrackState(
-                kind=TrackStateKind.WAITING_DONOR_VERDICT,
-                substage="donor_2nd_waiting",
-                donor_verdict_at=TODAY + timedelta(days=10),
+            doctor_2nd=Doctor2ndState(
+                kind=TrackBStageKind.ACTIVE,
+                scheduled_date=TODAY + timedelta(days=10),
             ),
         )
         analyses = _row(
             3,
-            track_b=AnalysisTrackState(
-                kind=TrackStateKind.ANALYSIS_ACTIVE,
+            analyses=AnalysesState(
+                kind=TrackBStageKind.ACTIVE,
                 appointment_date=TODAY + timedelta(days=3),
             ),
         )
@@ -186,17 +197,15 @@ class TestTrackBFilter:
     def test_doctor_1st_waiting_in_doctor_group(self) -> None:
         doctor_1st = _row(
             1,
-            track_b=AnalysisTrackState(
-                kind=TrackStateKind.ANALYSIS_ACTIVE,
-                substage="doctor_1st_waiting",
-                result_date=TODAY + timedelta(days=7),
+            doctor_1st=Doctor1stState(
+                kind=TrackBStageKind.ACTIVE,
+                scheduled_date=TODAY + timedelta(days=7),
             ),
         )
         analyses = _row(
             2,
-            track_b=AnalysisTrackState(
-                kind=TrackStateKind.ANALYSIS_ACTIVE,
-                substage="appointment",
+            analyses=AnalysesState(
+                kind=TrackBStageKind.ACTIVE,
                 appointment_date=TODAY + timedelta(days=2),
             ),
         )
@@ -209,24 +218,23 @@ class TestTrackBFilter:
     def test_doctor_1st_before_verdict_after_treatment(self) -> None:
         treatment = _row(
             1,
-            track_b=AnalysisTrackState(
-                kind=TrackStateKind.TREATMENT_ACTIVE,
+            treatment=TreatmentState(
+                kind=TrackBStageKind.ACTIVE,
                 treatment_end_date=TODAY + timedelta(days=3),
             ),
         )
         doctor_1st = _row(
             2,
-            track_b=AnalysisTrackState(
-                kind=TrackStateKind.ANALYSIS_ACTIVE,
-                substage="doctor_1st_waiting",
-                result_date=TODAY + timedelta(days=5),
+            doctor_1st=Doctor1stState(
+                kind=TrackBStageKind.ACTIVE,
+                scheduled_date=TODAY + timedelta(days=5),
             ),
         )
         verdict = _row(
             3,
-            track_b=AnalysisTrackState(
-                kind=TrackStateKind.WAITING_DONOR_VERDICT,
-                donor_verdict_at=TODAY + timedelta(days=10),
+            doctor_2nd=Doctor2ndState(
+                kind=TrackBStageKind.ACTIVE,
+                scheduled_date=TODAY + timedelta(days=10),
             ),
         )
         rows = sorted(
@@ -238,15 +246,15 @@ class TestTrackBFilter:
     def test_within_treatment_overdue_before_future(self) -> None:
         overdue = _row(
             1,
-            track_b=AnalysisTrackState(
-                kind=TrackStateKind.TREATMENT_ACTIVE,
+            treatment=TreatmentState(
+                kind=TrackBStageKind.ACTIVE,
                 treatment_end_date=TODAY - timedelta(days=3),
             ),
         )
         future = _row(
             2,
-            track_b=AnalysisTrackState(
-                kind=TrackStateKind.TREATMENT_ACTIVE,
+            treatment=TreatmentState(
+                kind=TrackBStageKind.ACTIVE,
                 treatment_end_date=TODAY + timedelta(days=7),
             ),
         )
