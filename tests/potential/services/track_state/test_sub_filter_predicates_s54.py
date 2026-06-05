@@ -16,7 +16,6 @@ from potential.models.enums import (
 )
 from potential.models.list_page import CandidateRow
 from potential.models.track_state import (
-    AnalysisTrackState,
     CokeState,
     DifTrackState,
     OtherTrackState,
@@ -36,7 +35,6 @@ def _row(*, group: PriorityGroup) -> CandidateRow:
         sort_key=(0, 0, 0.0, -1),
         period=PeriodState(),
         coke=CokeState(),
-        track_b=AnalysisTrackState(),  # transitional; field removed in D2
         track_c=OtherTrackState(kind=TrackStateKind.EMPTY),
         track_d=DifTrackState(),
     )

@@ -15,7 +15,6 @@ from potential.models.analyses_state import AnalysesState
 from potential.models.card_data import PotentialCardData
 from potential.models.enums import TrackBStageKind
 from potential.models.track_state import (
-    AnalysisTrackState,
     CokeState,
     OtherTrackState,
     PeriodState,
@@ -57,7 +56,6 @@ def _card_with_program_type(program_type: str = "surrogate") -> PotentialCardDat
         events=[event],
         period=PeriodState(),
         coke=CokeState(),
-        track_b=AnalysisTrackState(),
         analyses=AnalysesState(
             kind=TrackBStageKind.ACTIVE,
             appointment_date=date(2026, 5, 14),

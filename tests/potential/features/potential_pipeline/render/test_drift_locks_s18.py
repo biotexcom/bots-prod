@@ -18,7 +18,6 @@ from potential.models.analyses_state import AnalysesState
 from potential.models.list_page import CandidateRow
 from potential.models.period_enums import CokeKind, PeriodKind
 from potential.models.track_state import (
-    AnalysisTrackState,
     CokeState,
     DifTrackState,
     OtherTrackState,
@@ -86,7 +85,6 @@ def test_dl_s18_5_list_visible_tracks_exclusivity() -> None:
             "pipeline_added_at": datetime(2026, 4, 1),
             "period": PeriodState(),
             "coke": CokeState(),
-            "track_b": AnalysisTrackState(),  # transitional; field removed in D2
             "track_c": OtherTrackState(kind=TrackStateKind.EMPTY),
             "track_d": DifTrackState(),
             "final": None,

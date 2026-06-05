@@ -8,7 +8,6 @@ from potential.features.potential_pipeline.render.list_view import build_list_te
 from potential.models.enums import CardMode, PriorityGroup
 from potential.models.list_page import CandidateRow, ListPageData
 from potential.models.track_state import (
-    AnalysisTrackState,
     CokeState,
     DifTrackState,
     OtherTrackState,
@@ -24,7 +23,6 @@ def test_non_new_row_with_no_active_view_falls_back_to_idle_not_name_only() -> N
         pipeline_added_at=datetime(2026, 5, 1, tzinfo=timezone.utc),
         period=PeriodState(),
         coke=CokeState(),
-        track_b=AnalysisTrackState(),
         track_c=OtherTrackState(),
         track_d=DifTrackState(),
         final=None,

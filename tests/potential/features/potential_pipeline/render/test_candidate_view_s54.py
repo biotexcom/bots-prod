@@ -26,7 +26,6 @@ from potential.models.enums import (
 )
 from potential.models.list_page import CandidateRow
 from potential.models.track_state import (
-    AnalysisTrackState,
     CokeState,
     DifTrackState,
     OtherTrackState,
@@ -63,7 +62,6 @@ def _row(
         pipeline_added_at=_TS,
         period=period or PeriodState(),
         coke=coke or CokeState(),
-        track_b=AnalysisTrackState(),  # transitional; field removed in D2
         track_c=track_c or OtherTrackState(kind=TrackStateKind.EMPTY),
         track_d=track_d or DifTrackState(),
         final=None,

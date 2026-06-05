@@ -2,7 +2,7 @@
 
 Track B is read from the 4 per-stage boxes (analyses/doctor_1st/doctor_2nd/
 treatment) — the SAME boxes the card reads (design §4, Level 1). The monolith
-`AnalysisTrackState` is no longer used here.
+track-B state is no longer used here.
 """
 
 from __future__ import annotations
@@ -24,7 +24,6 @@ from potential.models.enums import (
 from potential.models.list_page import CandidateRow
 from potential.models.period_enums import CokeKind, PeriodKind
 from potential.models.track_state import (
-    AnalysisTrackState,
     CokeState,
     DifPhase,
     DifTrackState,
@@ -60,7 +59,6 @@ def _row(
         pipeline_added_at=datetime(2026, 4, 1),
         period=period or PeriodState(),
         coke=coke or CokeState(),
-        track_b=AnalysisTrackState(),  # transitional; field removed in D2
         track_c=track_c or OtherTrackState(kind=TrackStateKind.EMPTY),
         track_d=track_d or DifTrackState(),
         final=None,

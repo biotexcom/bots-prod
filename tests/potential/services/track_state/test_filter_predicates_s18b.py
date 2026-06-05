@@ -14,7 +14,6 @@ from potential.models.enums import (
 )
 from potential.models.list_page import CandidateRow
 from potential.models.track_state import (
-    AnalysisTrackState,
     CokeState,
     DifTrackState,
     OtherTrackState,
@@ -37,7 +36,6 @@ def _row(
         pipeline_added_at=_TS,
         period=PeriodState(),
         coke=CokeState(),
-        track_b=AnalysisTrackState(),
         track_c=OtherTrackState(),
         track_d=DifTrackState(),
         final=None,

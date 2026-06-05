@@ -14,7 +14,6 @@ from potential.models.doctor_2nd_state import Doctor2ndState
 from potential.models.enums import CardMode, PriorityGroup, TrackBStageKind
 from potential.models.list_page import CandidateRow
 from potential.models.track_state import (
-    AnalysisTrackState,
     CokeState,
     DifTrackState,
     OtherTrackState,
@@ -30,7 +29,6 @@ def _row(**boxes) -> CandidateRow:
         pipeline_added_at=datetime(2026, 5, 1, tzinfo=timezone.utc),
         period=PeriodState(),
         coke=CokeState(),
-        track_b=AnalysisTrackState(),
         track_c=OtherTrackState(),
         track_d=DifTrackState(),
         final=None,

@@ -14,7 +14,6 @@ from potential.models.doctor_1st_state import Doctor1stState
 from potential.models.enums import CardMode, TrackBStageKind
 from potential.models.period_enums import CokeKind, PeriodKind
 from potential.models.track_state import (
-    AnalysisTrackState,
     CokeState,
     OtherTrackState,
     PeriodState,
@@ -30,7 +29,6 @@ def _card(**kw) -> PotentialCardData:
         "events": [],
         "period": PeriodState(),
         "coke": CokeState(),
-        "track_b": AnalysisTrackState(),
         "track_c": OtherTrackState(),
         "final": None,
         "mode": CardMode.NORMAL,
