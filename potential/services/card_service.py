@@ -10,10 +10,6 @@ from libs.common.time import business_today
 from libs.repositories.protocols import ContactByIdReader, ContactPhoneReader
 from potential.models.card_data import PotentialCardData
 from potential.repositories.protocols import EventReader
-from potential.services.track_state.compute_analyses import compute_analyses
-from potential.services.track_state.compute_doctor_1st import compute_doctor_1st
-from potential.services.track_state.compute_doctor_2nd import compute_doctor_2nd
-from potential.services.track_state.compute_treatment import compute_treatment
 from potential.services.track_state.finale_preconditions import (
     compute_finale_preconditions,
 )
@@ -58,17 +54,9 @@ class TraineeCardService:
         now = business_today()
         contact = contact_task.result()
         events = events_task.result()
-        # Shared 7-state fold (same as list/counts services — DRY single source).
+        # Shared fold (same as list/counts services — DRY single source).
+        # The 4 per-stage track-B boxes are folded there too (design §4, Level 1).
         f = fold_card_states(events, now=now, program_type=contact.program_type)
-        # Card-only per-stage states layered on top of the shared fold.
-        analyses = compute_analyses(events, now=now)
-        treatment = compute_treatment(events, now=now)
-        doctor_1st = compute_doctor_1st(events, now=now)
-        doctor_2nd = compute_doctor_2nd(
-            events,
-            now=now,
-            program_type=contact.program_type,
-        )
         finale_preconditions = compute_finale_preconditions(events)
 
         logger.debug(
@@ -87,10 +75,10 @@ class TraineeCardService:
             period=f.period,
             coke=f.coke,
             track_b=f.track_b,
-            analyses=analyses,
-            treatment=treatment,
-            doctor_1st=doctor_1st,
-            doctor_2nd=doctor_2nd,
+            analyses=f.analyses,
+            treatment=f.treatment,
+            doctor_1st=f.doctor_1st,
+            doctor_2nd=f.doctor_2nd,
             track_c=f.track_c,
             track_d=f.track_d,
             final=f.final,

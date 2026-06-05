@@ -1,0 +1,37 @@
+"""tests/potential/services/track_state/test_fold.py"""
+
+from __future__ import annotations
+
+from datetime import UTC, date, datetime
+
+from potential.models.candidate_event import CandidateEvent
+from potential.models.doctor_2nd_state import Doctor2ndState
+from potential.models.enums import EventType, TrackBStageKind
+from potential.services.track_state.fold import fold_card_states
+
+
+def _ev(eid, etype, payload):
+    return CandidateEvent(
+        id=eid,
+        contact_id=1,
+        event_type=etype,
+        payload=payload,
+        created_at=datetime(2026, 5, 18, tzinfo=UTC),
+        created_by=1,
+    )
+
+
+def test_fold_exposes_per_stage_doctor_2nd():
+    events = [
+        _ev(
+            669,
+            EventType.ACTION_SCHEDULED,
+            {"kind": "doctor_2nd", "scheduled_date": "2026-05-18"},
+        )
+    ]
+    f = fold_card_states(events, now=date(2026, 6, 5), program_type="surrogate_donor")
+    assert isinstance(f.doctor_2nd, Doctor2ndState)
+    assert f.doctor_2nd.kind == TrackBStageKind.ACTIVE
+    assert f.doctor_2nd.scheduled_date == date(2026, 5, 18)
+    # per-stage boxes are present for analyses/doctor_1st/treatment too
+    assert f.analyses is not None and f.doctor_1st is not None and f.treatment is not None
