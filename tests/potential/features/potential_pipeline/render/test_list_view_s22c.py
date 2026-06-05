@@ -17,7 +17,6 @@ from potential.models.enums import (
 )
 from potential.models.list_page import CandidateRow, ListPageData
 from potential.models.track_state import (
-    AnalysisTrackState,
     CokeState,
     DifTrackState,
     OtherTrackState,
@@ -45,7 +44,6 @@ def _row(i: int) -> CandidateRow:
         sort_key=(0, 0, 0.0, -i),
         period=PeriodState(),
         coke=CokeState(),
-        track_b=AnalysisTrackState(kind=TrackStateKind.EMPTY),
         track_c=OtherTrackState(kind=TrackStateKind.EMPTY),
         track_d=DifTrackState(),
     )

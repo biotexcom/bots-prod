@@ -17,7 +17,6 @@ from potential.models.card_data import PotentialCardData
 from potential.models.enums import CardMode, TrackStateKind
 from potential.models.period_enums import CokeKind, PeriodKind
 from potential.models.track_state import (
-    AnalysisTrackState,
     CokeState,
     DifTrackState,
     OtherTrackState,
@@ -55,7 +54,6 @@ def _card(coke: CokeState) -> PotentialCardData:
         events=[],
         period=PeriodState(kind=PeriodKind.STARTED),
         coke=coke,
-        track_b=AnalysisTrackState(kind=TrackStateKind.EMPTY),
         track_c=OtherTrackState(kind=TrackStateKind.EMPTY),
         track_d=DifTrackState(),
         final=None,

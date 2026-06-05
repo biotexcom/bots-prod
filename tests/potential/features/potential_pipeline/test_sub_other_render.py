@@ -19,7 +19,6 @@ from potential.features.potential_pipeline.render.sub_other import (
 from potential.models.card_data import PotentialCardData
 from potential.models.enums import CardMode, TrackStateKind
 from potential.models.track_state import (
-    AnalysisTrackState,
     CokeState,
     OtherTrackState,
     PeriodState,
@@ -59,7 +58,6 @@ def _card(track_c: OtherTrackState) -> PotentialCardData:
         events=[],
         period=PeriodState(),
         coke=CokeState(),
-        track_b=AnalysisTrackState(kind=TrackStateKind.EMPTY),
         track_c=track_c,
         final=None,
         mode=CardMode.NORMAL,

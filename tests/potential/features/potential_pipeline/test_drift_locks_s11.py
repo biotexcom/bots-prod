@@ -114,7 +114,6 @@ def test_pm_s11_1_all_track_state_kinds_have_list_handling() -> None:
     from potential.models.list_page import CandidateRow
     from potential.models.period_enums import CokeKind, PeriodKind
     from potential.models.track_state import (
-        AnalysisTrackState,
         CokeState,
         OtherTrackState,
         PeriodState,
@@ -155,7 +154,6 @@ def test_pm_s11_1_all_track_state_kinds_have_list_handling() -> None:
             pipeline_added_at=datetime(2026, 4, 1),
             period=period,
             coke=coke,
-            track_b=AnalysisTrackState(kind=TrackStateKind.EMPTY),
             track_c=OtherTrackState(kind=TrackStateKind.EMPTY),
             final=None,
             card_mode=CardMode.NORMAL,

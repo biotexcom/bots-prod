@@ -16,7 +16,6 @@ from potential.features.potential_pipeline.render.sub_treatment import (
 from potential.models.card_data import PotentialCardData
 from potential.models.enums import CardMode, TrackBStageKind, TrackStateKind
 from potential.models.track_state import (
-    AnalysisTrackState,
     CokeState,
     OtherTrackState,
     PeriodState,
@@ -58,7 +57,6 @@ def _card(
         events=[],
         period=PeriodState(),
         coke=CokeState(),
-        track_b=AnalysisTrackState(kind=TrackStateKind.EMPTY),
         treatment=treatment,
         track_c=OtherTrackState(kind=TrackStateKind.EMPTY),
         final=None,

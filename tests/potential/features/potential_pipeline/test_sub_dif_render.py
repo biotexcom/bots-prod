@@ -20,7 +20,6 @@ from potential.features.potential_pipeline.render.sub_dif import (
 from potential.models.card_data import PotentialCardData
 from potential.models.enums import TrackStateKind
 from potential.models.track_state import (
-    AnalysisTrackState,
     CokeState,
     DifTrackState,
     OtherTrackState,
@@ -55,7 +54,6 @@ def _card(*, dif_date: date | None = None) -> PotentialCardData:
         events=[],
         period=PeriodState(),
         coke=CokeState(),
-        track_b=AnalysisTrackState(kind=TrackStateKind.EMPTY),
         track_c=OtherTrackState(kind=TrackStateKind.EMPTY),
         track_d=DifTrackState(dif_date=dif_date),
     )

@@ -13,7 +13,6 @@ from potential.models.enums import CardMode, PriorityGroup, ReasonCode, TrackSta
 from potential.models.list_page import CandidateRow
 from potential.models.period_enums import CokeKind, PeriodKind
 from potential.models.track_state import (
-    AnalysisTrackState,
     CokeState,
     OtherTrackState,
     PeriodState,
@@ -34,7 +33,6 @@ def _mk_row(period: PeriodState, coke: CokeState | None = None) -> CandidateRow:
         pipeline_added_at=datetime(2026, 5, 1),
         period=period,
         coke=coke or CokeState(),
-        track_b=AnalysisTrackState(kind=TrackStateKind.EMPTY),
         track_c=OtherTrackState(kind=TrackStateKind.EMPTY),
         final=None,
         card_mode=CardMode.NORMAL,

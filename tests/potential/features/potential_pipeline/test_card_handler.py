@@ -33,7 +33,6 @@ from potential.models.enums import (
 )
 from potential.models.list_page import CandidateRow, ListPageData
 from potential.models.track_state import (
-    AnalysisTrackState,
     CokeState,
     OtherTrackState,
     PeriodState,
@@ -130,7 +129,6 @@ async def test_mode_guard_blocks_doctor_rejected_track_actions(
 ) -> None:
     from potential.models.enums import TrackStateKind
     from potential.models.track_state import (
-        AnalysisTrackState,
         CokeState,
         OtherTrackState,
         PeriodState,
@@ -144,11 +142,6 @@ async def test_mode_guard_blocks_doctor_rejected_track_actions(
     card.mode = CardMode.REJECTED
     card.period = PeriodState()
     card.coke = CokeState()
-    card.track_b = AnalysisTrackState(
-        kind=TrackStateKind.CLOSED_NEGATIVE,
-        substage="doctor_1st",
-        verdict="rejected",
-    )
     card.track_c = OtherTrackState(kind=TrackStateKind.EMPTY)
     card.doctor_1st = Doctor1stState(kind=TrackBStageKind.CLOSED_NEGATIVE)
     card_fetcher = AsyncMock()
@@ -188,7 +181,6 @@ async def test_back_to_list_renders_list(
         pipeline_added_at=datetime(2026, 4, 1),
         period=PeriodState(),
         coke=CokeState(),
-        track_b=AnalysisTrackState(kind=TrackStateKind.EMPTY),
         track_c=OtherTrackState(kind=TrackStateKind.EMPTY),
         final=None,
         card_mode=CardMode.NORMAL,

@@ -28,7 +28,6 @@ from potential.models.card_data import PotentialCardData
 from potential.models.enums import CardMode, FinalStatus, TrackStateKind
 from potential.models.finale import FinalePreconditions
 from potential.models.track_state import (
-    AnalysisTrackState,
     CokeState,
     OtherTrackState,
     PeriodState,
@@ -78,7 +77,6 @@ def _card(
         events=[],
         period=PeriodState(),
         coke=CokeState(),
-        track_b=AnalysisTrackState(kind=TrackStateKind.EMPTY),
         track_c=OtherTrackState(kind=TrackStateKind.EMPTY),
         final=final,
         mode=mode,
