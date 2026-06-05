@@ -23,12 +23,12 @@ from potential.models.enums import (
 )
 from potential.models.period_enums import PeriodKind
 from potential.models.track_state import (
-    AnalysisTrackState,
     CokeState,
     DifTrackState,
     OtherTrackState,
     PeriodState,
 )
+from potential.models.treatment_state import TreatmentState
 from potential.services.track_state.finality import FinalState
 
 
@@ -55,7 +55,6 @@ def _mk_card(
         events=[],
         period=PeriodState(),
         coke=CokeState(),
-        track_b=AnalysisTrackState(kind=TrackStateKind.EMPTY),
         track_c=OtherTrackState(kind=TrackStateKind.EMPTY),
         final=final,
         mode=mode,
@@ -98,7 +97,6 @@ def test_normal_mode_renders_track_a_line_with_expandable_when_full_text_present
             full_uz="O'zi qo'ng'iroq qildi.",
         ),
         coke=CokeState(),
-        track_b=AnalysisTrackState(kind=TrackStateKind.EMPTY),
         track_c=OtherTrackState(kind=TrackStateKind.EMPTY),
         final=None,
         mode=CardMode.NORMAL,
@@ -127,17 +125,6 @@ def test_doctor_rejected_card_renders_track_b_line_with_expandable() -> None:
         events=[],
         period=PeriodState(),
         coke=CokeState(),
-        track_b=AnalysisTrackState(
-            kind=TrackStateKind.CLOSED_NEGATIVE,
-            substage="doctor_1st",
-            closed_at=date(2026, 4, 21),
-            closed_reason_code="rejected_by_doctor",
-            closed_reason_ru="Бесплодие 2 ст.",
-            closed_reason_uz="Bepushtlik 2-darajali",
-            verdict="rejected",
-            full_ru="Поликистоз яичников и ИМТ 36.",
-            full_uz="Tuxumdon polikistozi va BMI 36.",
-        ),
         doctor_1st=Doctor1stState(
             kind=TrackBStageKind.CLOSED_NEGATIVE,
             closed_at=date(2026, 4, 21),
@@ -181,8 +168,8 @@ def test_max_length_main_card_under_4096() -> None:
             full_uz=long_full_uz,
         ),
         coke=CokeState(),
-        track_b=AnalysisTrackState(
-            kind=TrackStateKind.TREATMENT_ACTIVE,
+        treatment=TreatmentState(
+            kind=TrackBStageKind.ACTIVE,
             full_ru=long_full_ru,
             full_uz=long_full_uz,
             treatment_end_date=date(2026, 6, 14),
@@ -221,15 +208,6 @@ def test_rejected_card_no_banner_track_b_carries_the_reason() -> None:
         events=[],
         period=PeriodState(),
         coke=CokeState(),
-        track_b=AnalysisTrackState(
-            kind=TrackStateKind.CLOSED_NEGATIVE,
-            substage="doctor_1st",
-            closed_at=date(2026, 4, 21),
-            closed_reason_code="rejected_by_doctor",
-            closed_reason_ru="бесплодие",
-            closed_reason_uz="bepushtlik",
-            verdict="rejected",
-        ),
         doctor_1st=Doctor1stState(
             kind=TrackBStageKind.CLOSED_NEGATIVE,
             closed_at=date(2026, 4, 21),
@@ -370,15 +348,6 @@ def test_keyboard_rejected_uses_standard_layout_with_danger_track_buttons() -> N
         events=[],
         period=PeriodState(),
         coke=CokeState(),
-        track_b=AnalysisTrackState(
-            kind=TrackStateKind.CLOSED_NEGATIVE,
-            substage="doctor_1st",
-            closed_at=date(2026, 4, 21),
-            closed_reason_code="rejected_by_doctor",
-            closed_reason_ru="бесплодие",
-            closed_reason_uz="bepushtlik",
-            verdict="rejected",
-        ),
         doctor_1st=Doctor1stState(
             kind=TrackBStageKind.CLOSED_NEGATIVE,
             closed_at=date(2026, 4, 21),
@@ -417,7 +386,6 @@ def test_main_card_body_includes_track_d_line() -> None:
         events=[],
         period=PeriodState(),
         coke=CokeState(),
-        track_b=AnalysisTrackState(kind=TrackStateKind.EMPTY),
         track_c=OtherTrackState(kind=TrackStateKind.EMPTY),
         track_d=DifTrackState(dif_phase="injected", dif_date=date(2026, 5, 6)),
         mode=CardMode.NORMAL,
@@ -441,7 +409,6 @@ def test_keyboard_toggle_dif_for_surrogate_before_injection() -> None:
         events=[],
         period=PeriodState(),
         coke=CokeState(),
-        track_b=AnalysisTrackState(kind=TrackStateKind.EMPTY),
         track_c=OtherTrackState(kind=TrackStateKind.EMPTY),
         track_d=DifTrackState(),
         mode=CardMode.NORMAL,
@@ -466,7 +433,6 @@ def test_keyboard_always_has_both_dif_and_flight_s23a() -> None:
         events=[],
         period=PeriodState(),
         coke=CokeState(),
-        track_b=AnalysisTrackState(kind=TrackStateKind.EMPTY),
         track_c=OtherTrackState(kind=TrackStateKind.EMPTY),
         track_d=DifTrackState(dif_phase="injected", dif_date=date(2026, 5, 6)),
         mode=CardMode.NORMAL,

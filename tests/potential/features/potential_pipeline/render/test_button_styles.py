@@ -21,7 +21,6 @@ from potential.models.enums import CardMode, TrackBStageKind, TrackStateKind
 from potential.models.finale import FinalePreconditions
 from potential.models.period_enums import CokeKind, PeriodKind
 from potential.models.track_state import (
-    AnalysisTrackState,
     CokeState,
     DifTrackState,
     OtherTrackState,
@@ -79,7 +78,6 @@ class TestGreenActiveButtons:
             events=[],
             period=PeriodState(kind=PeriodKind.WAITING, expected=date(2026, 5, 15)),
             coke=CokeState(),
-            track_b=AnalysisTrackState(kind=TrackStateKind.EMPTY),
             track_c=OtherTrackState(kind=TrackStateKind.EMPTY),
             final=None,
             mode=CardMode.NORMAL,
@@ -95,7 +93,6 @@ class TestGreenActiveButtons:
             coke=CokeState(
                 kind=CokeKind.ACTIVE, coke_start=date(2026, 5, 1), coke_day=5
             ),
-            track_b=AnalysisTrackState(kind=TrackStateKind.EMPTY),
             track_c=OtherTrackState(kind=TrackStateKind.EMPTY),
             final=None,
             mode=CardMode.NORMAL,
@@ -109,12 +106,6 @@ class TestGreenActiveButtons:
             events=[],
             period=PeriodState(),
             coke=CokeState(),
-            track_b=AnalysisTrackState(
-                kind=TrackStateKind.ANALYSIS_ACTIVE,
-                appointment_date=date(2026, 5, 20),
-                substage="appointment",
-                analyses_kind=TrackBStageKind.ACTIVE,
-            ),
             analyses=AnalysesState(kind=TrackBStageKind.ACTIVE),
             track_c=OtherTrackState(kind=TrackStateKind.EMPTY),
             final=None,
@@ -129,12 +120,6 @@ class TestGreenActiveButtons:
             events=[],
             period=PeriodState(),
             coke=CokeState(),
-            track_b=AnalysisTrackState(
-                kind=TrackStateKind.TREATMENT_ACTIVE,
-                substage="treatment",
-                treatment_end_date=date(2026, 6, 1),
-                treatment_kind=TrackBStageKind.ACTIVE,
-            ),
             treatment=TreatmentState(kind=TrackBStageKind.ACTIVE),
             track_c=OtherTrackState(kind=TrackStateKind.EMPTY),
             final=None,
@@ -149,7 +134,6 @@ class TestGreenActiveButtons:
             events=[],
             period=PeriodState(),
             coke=CokeState(),
-            track_b=AnalysisTrackState(kind=TrackStateKind.EMPTY),
             track_c=OtherTrackState(
                 kind=TrackStateKind.OTHER_ACTIVE,
                 end_date=date(2026, 5, 30),
@@ -172,7 +156,6 @@ class TestGreenActiveButtons:
             events=[],
             period=PeriodState(),
             coke=CokeState(),
-            track_b=AnalysisTrackState(kind=TrackStateKind.EMPTY),
             track_c=OtherTrackState(kind=TrackStateKind.EMPTY),
             track_d=DifTrackState(
                 dif_phase="rescheduled",
@@ -199,7 +182,6 @@ class TestBlueDefaultButtons:
             coke=CokeState(
                 kind=CokeKind.ACTIVE, coke_start=date(2026, 5, 1), coke_day=10
             ),
-            track_b=AnalysisTrackState(kind=TrackStateKind.EMPTY),
             track_c=OtherTrackState(kind=TrackStateKind.EMPTY),
             final=None,
             mode=CardMode.NORMAL,
@@ -215,7 +197,6 @@ class TestBlueDefaultButtons:
             events=[],
             period=PeriodState(),
             coke=CokeState(),
-            track_b=AnalysisTrackState(kind=TrackStateKind.EMPTY),
             track_c=OtherTrackState(kind=TrackStateKind.EMPTY),
             final=None,
             mode=CardMode.NORMAL,
@@ -232,11 +213,6 @@ class TestRedBlockedButtons:
             events=[],
             period=PeriodState(),
             coke=CokeState(),
-            track_b=AnalysisTrackState(
-                kind=TrackStateKind.CLOSED_NEGATIVE,
-                substage="doctor_1st",
-                closed_at=date(2026, 4, 25),
-            ),
             doctor_1st=Doctor1stState(kind=TrackBStageKind.CLOSED_NEGATIVE),
             track_c=OtherTrackState(kind=TrackStateKind.EMPTY),
             final=None,
@@ -253,7 +229,6 @@ class TestRedBlockedButtons:
             events=[],
             period=PeriodState(),
             coke=CokeState(),
-            track_b=AnalysisTrackState(kind=TrackStateKind.EMPTY),
             track_c=OtherTrackState(
                 kind=TrackStateKind.OTHER_ACTIVE,
                 end_date=date(2026, 5, 30),
@@ -271,7 +246,6 @@ class TestRedBlockedButtons:
             events=[],
             period=PeriodState(kind=PeriodKind.WAITING, expected=date(2026, 5, 15)),
             coke=CokeState(),
-            track_b=AnalysisTrackState(kind=TrackStateKind.EMPTY),
             track_c=OtherTrackState(kind=TrackStateKind.EMPTY),
             final=None,
             mode=CardMode.NORMAL,
@@ -291,7 +265,6 @@ class TestNoCokGateButtonStyle:
             coke=CokeState(
                 kind=CokeKind.ACTIVE, coke_start=date(2026, 5, 1), coke_day=5
             ),
-            track_b=AnalysisTrackState(kind=TrackStateKind.EMPTY),
             track_c=OtherTrackState(kind=TrackStateKind.EMPTY),
             final=None,
             mode=CardMode.NORMAL,
@@ -306,7 +279,6 @@ class TestNoCokGateButtonStyle:
             events=[],
             period=PeriodState(),
             coke=CokeState(),
-            track_b=AnalysisTrackState(kind=TrackStateKind.EMPTY),
             track_c=OtherTrackState(kind=TrackStateKind.EMPTY),
             final=None,
             mode=CardMode.NORMAL,
@@ -331,7 +303,6 @@ class TestTrackDBlocksOther:
             events=[],
             period=PeriodState(),
             coke=CokeState(),
-            track_b=AnalysisTrackState(kind=TrackStateKind.EMPTY),
             track_c=OtherTrackState(kind=TrackStateKind.EMPTY),
             track_d=DifTrackState(dif_phase="rescheduled", dif_date=date(2026, 6, 1)),
             final=None,
@@ -355,7 +326,6 @@ class TestWaitingCokeDoesNotBlockOther:
             events=[],
             period=PeriodState(kind=PeriodKind.STARTED),
             coke=CokeState(),
-            track_b=AnalysisTrackState(kind=TrackStateKind.EMPTY),
             track_c=OtherTrackState(kind=TrackStateKind.EMPTY),
             final=None,
             mode=CardMode.NORMAL,
@@ -373,7 +343,6 @@ class TestDifFlightButtonStyleS23a:
             events=[],
             period=PeriodState(),
             coke=CokeState(),
-            track_b=AnalysisTrackState(kind=TrackStateKind.EMPTY),
             track_c=OtherTrackState(kind=TrackStateKind.EMPTY),
             track_d=DifTrackState(),
             final=None,
@@ -393,7 +362,6 @@ class TestTrackDLabel:
             events=[],
             period=PeriodState(),
             coke=CokeState(),
-            track_b=AnalysisTrackState(kind=TrackStateKind.EMPTY),
             track_c=OtherTrackState(kind=TrackStateKind.EMPTY),
             track_d=DifTrackState(),
             final=None,
@@ -416,7 +384,6 @@ class TestEditButtonAllModes:
             events=[],
             period=PeriodState(),
             coke=CokeState(),
-            track_b=AnalysisTrackState(kind=TrackStateKind.EMPTY),
             track_c=OtherTrackState(kind=TrackStateKind.EMPTY),
             final=None,
             mode=mode,

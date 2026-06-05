@@ -20,14 +20,14 @@ from potential.features.potential_pipeline.render.main_card import (
     build_main_card_text,
 )
 from potential.models.card_data import PotentialCardData
-from potential.models.enums import CardMode, TrackStateKind
+from potential.models.enums import CardMode, TrackBStageKind, TrackStateKind
 from potential.models.period_enums import PeriodKind
 from potential.models.track_state import (
-    AnalysisTrackState,
     CokeState,
     OtherTrackState,
     PeriodState,
 )
+from potential.models.treatment_state import TreatmentState
 
 _MAX_TELEGRAM_TEXT = 4096
 
@@ -78,13 +78,10 @@ def _worst_case_card() -> PotentialCardData:
             full_uz="A" * 500,
         ),
         coke=CokeState(),
-        track_b=AnalysisTrackState(
-            kind=TrackStateKind.CLOSED_NEGATIVE,
+        treatment=TreatmentState(
+            kind=TrackBStageKind.CLOSED_NEGATIVE,
             closed_at=date(2026, 4, 25),
             closed_reason_code="not_treated",
-            closed_reason_ru="Не лечилась",
-            closed_reason_uz="Davolanmadi",
-            substage="treatment",
             full_ru="Б" * 500,
             full_uz="B" * 500,
         ),

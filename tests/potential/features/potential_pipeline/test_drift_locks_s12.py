@@ -201,7 +201,6 @@ def test_main_card_body_wraps_tracks_in_blockquote() -> None:
     from potential.models.enums import CardMode, TrackBStageKind, TrackStateKind
     from potential.models.period_enums import PeriodKind
     from potential.models.track_state import (
-        AnalysisTrackState,
         CokeState,
         OtherTrackState,
         PeriodState,
@@ -225,12 +224,6 @@ def test_main_card_body_wraps_tracks_in_blockquote() -> None:
             full_uz="alpha",
         ),
         coke=CokeState(),
-        track_b=AnalysisTrackState(
-            kind=TrackStateKind.TREATMENT_ACTIVE,
-            full_ru="beta",
-            full_uz="beta",
-            treatment_end_date=date(2026, 6, 14),
-        ),
         treatment=TreatmentState(
             kind=TrackBStageKind.ACTIVE,
             treatment_end_date=date(2026, 6, 14),
@@ -263,7 +256,6 @@ def test_main_card_escapes_html_metachars_in_contact_name() -> None:
     from potential.models.card_data import PotentialCardData
     from potential.models.enums import CardMode, TrackStateKind
     from potential.models.track_state import (
-        AnalysisTrackState,
         CokeState,
         OtherTrackState,
         PeriodState,
@@ -281,7 +273,6 @@ def test_main_card_escapes_html_metachars_in_contact_name() -> None:
         events=[],
         period=PeriodState(),
         coke=CokeState(),
-        track_b=AnalysisTrackState(kind=TrackStateKind.EMPTY),
         track_c=OtherTrackState(kind=TrackStateKind.EMPTY),
         final=None,
         mode=CardMode.NORMAL,
@@ -314,7 +305,6 @@ def test_render_main_card_passes_html_parse_mode_to_edit_message() -> None:
     from potential.models.card_data import PotentialCardData
     from potential.models.enums import CardMode, TrackStateKind
     from potential.models.track_state import (
-        AnalysisTrackState,
         CokeState,
         OtherTrackState,
         PeriodState,
@@ -327,7 +317,6 @@ def test_render_main_card_passes_html_parse_mode_to_edit_message() -> None:
         events=[],
         period=PeriodState(),
         coke=CokeState(),
-        track_b=AnalysisTrackState(kind=TrackStateKind.EMPTY),
         track_c=OtherTrackState(kind=TrackStateKind.EMPTY),
         final=None,
         mode=CardMode.NORMAL,

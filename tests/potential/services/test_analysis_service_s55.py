@@ -14,10 +14,8 @@ from potential.models.card_data import PotentialCardData
 from potential.models.enums import (
     ReasonCode,
     TrackBStageKind,
-    TrackStateKind,
 )
 from potential.models.track_state import (
-    AnalysisTrackState,
     CokeState,
     OtherTrackState,
     PeriodState,
@@ -41,7 +39,6 @@ def _make_card(treatment: TreatmentState) -> PotentialCardData:
         events=[],
         period=PeriodState(),
         coke=CokeState(),
-        track_b=AnalysisTrackState(kind=TrackStateKind.TREATMENT_ACTIVE),
         track_c=OtherTrackState(),
         treatment=treatment,
     )

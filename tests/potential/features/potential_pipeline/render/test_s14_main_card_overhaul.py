@@ -27,7 +27,6 @@ from potential.models.doctor_1st_state import Doctor1stState
 from potential.models.enums import CardMode, TrackBStageKind, TrackStateKind
 from potential.models.period_enums import PeriodKind
 from potential.models.track_state import (
-    AnalysisTrackState,
     CokeState,
     OtherTrackState,
     PeriodState,
@@ -60,8 +59,8 @@ class TestNoBanners:
             events=[],
             period=PeriodState(kind=PeriodKind.WAITING, expected=date(2027, 5, 10)),
             coke=CokeState(),
-            track_b=AnalysisTrackState(
-                kind=TrackStateKind.ANALYSIS_ACTIVE,
+            analyses=AnalysesState(
+                kind=TrackBStageKind.ACTIVE,
                 appointment_date=date(2027, 5, 15),
             ),
             track_c=OtherTrackState(
@@ -90,11 +89,6 @@ class TestTrackOrder:
             events=[],
             period=PeriodState(kind=PeriodKind.WAITING, expected=date(2026, 5, 10)),
             coke=CokeState(),
-            track_b=AnalysisTrackState(
-                kind=TrackStateKind.ANALYSIS_ACTIVE,
-                appointment_date=date(2026, 5, 15),
-                substage="appointment",
-            ),
             analyses=AnalysesState(
                 kind=TrackBStageKind.ACTIVE,
                 appointment_date=date(2026, 5, 15),
@@ -129,9 +123,8 @@ class TestTrackBButton:
             events=[],
             period=PeriodState(),
             coke=CokeState(),
-            track_b=AnalysisTrackState(
-                kind=TrackStateKind.ANALYSIS_ACTIVE,
-                substage="doctor_1st_waiting",
+            analyses=AnalysesState(
+                kind=TrackBStageKind.ACTIVE,
                 submitted_at=date(2026, 4, 20),
             ),
             track_c=OtherTrackState(kind=TrackStateKind.EMPTY),
@@ -153,7 +146,6 @@ class TestNoHistoryButton:
             events=[],
             period=PeriodState(),
             coke=CokeState(),
-            track_b=AnalysisTrackState(kind=TrackStateKind.EMPTY),
             track_c=OtherTrackState(kind=TrackStateKind.EMPTY),
             final=None,
             mode=CardMode.NORMAL,
@@ -175,7 +167,6 @@ class TestWaitingCokeButtonStyle:
             events=[],
             period=PeriodState(kind=PeriodKind.STARTED, period_date=date(2026, 5, 10)),
             coke=CokeState(),
-            track_b=AnalysisTrackState(kind=TrackStateKind.EMPTY),
             track_c=OtherTrackState(
                 kind=TrackStateKind.OTHER_ACTIVE,
                 end_date=date(2026, 6, 10),
@@ -196,7 +187,6 @@ class TestWaitingCokeButtonStyle:
             events=[],
             period=PeriodState(kind=PeriodKind.STARTED, period_date=date(2026, 5, 10)),
             coke=CokeState(),
-            track_b=AnalysisTrackState(kind=TrackStateKind.EMPTY),
             track_c=OtherTrackState(kind=TrackStateKind.EMPTY),
             final=None,
             mode=CardMode.NORMAL,
@@ -216,12 +206,6 @@ class TestDoctorRejectedDanger:
             events=[],
             period=PeriodState(),
             coke=CokeState(),
-            track_b=AnalysisTrackState(
-                kind=TrackStateKind.CLOSED_NEGATIVE,
-                closed_at=date(2026, 4, 25),
-                closed_reason_code="rejected",
-                substage="doctor_1st",
-            ),
             doctor_1st=Doctor1stState(kind=TrackBStageKind.CLOSED_NEGATIVE),
             track_c=OtherTrackState(kind=TrackStateKind.EMPTY),
             final=None,
