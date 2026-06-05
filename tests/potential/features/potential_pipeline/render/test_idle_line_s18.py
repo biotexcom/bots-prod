@@ -153,6 +153,20 @@ def test_dif_skipped() -> None:
     assert short == ""
 
 
+def test_flight_not_flown() -> None:
+    row = _row(
+        track_d=DifTrackState(
+            flight_phase="not_flown",
+            flight_date=date(2026, 4, 22),
+            flight_full_ru="не улетела",
+            flight_full_uz="uchmadi",
+        )
+    )
+    line, short = build_idle_line(row, TODAY)
+    assert line == "💤 ❌ ✈️ 22 апр."
+    assert "не улетела" in short
+
+
 def test_most_recent_close_wins() -> None:
     row = _row(
         period=PeriodState(kind=PeriodKind.CANCELLED, closed_at=date(2026, 3, 20)),
@@ -299,7 +313,7 @@ class TestIdleLineDoctorIcons:
                 donor_full_ru="донор не подходит",
             ),
         )
-        line, full_text = build_idle_line(row, TODAY)
+        line, _ = build_idle_line(row, TODAY)
         assert "🔴" in line
         assert "🥼🥼" in line
 

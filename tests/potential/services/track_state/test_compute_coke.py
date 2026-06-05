@@ -118,15 +118,26 @@ class TestComputeCoke:
         assert result.full_uz == "uzaytirildi"
 
     def test_coke_day_min_is_1(self) -> None:
-        """coke_day is at least 1 even on the start date."""
+        """coke_day floors at 1 on AND before the start date.
+
+        A coke course may be scheduled to start in the future (the start
+        picker accepts any calendar date). Viewed before it starts, the
+        elapsed-day count is <= 0 and MUST display as day 1, never 0 or
+        negative.
+        """
         ev = _ev(
             1,
             EventType.ACTION_SCHEDULED,
             {"kind": "coke_course", "start_date": "2026-05-17"},
         )
-        result = compute_coke([ev], now=date(2026, 5, 17))
-        assert result.kind == CokeKind.ACTIVE
-        assert result.coke_day == 1
+        # On the start date: elapsed day == 1.
+        on_start = compute_coke([ev], now=date(2026, 5, 17))
+        assert on_start.kind == CokeKind.ACTIVE
+        assert on_start.coke_day == 1
+        # Before the start date (future-dated course): raw day <= 0 -> floor 1.
+        before_start = compute_coke([ev], now=date(2026, 5, 10))
+        assert before_start.kind == CokeKind.ACTIVE
+        assert before_start.coke_day == 1
 
     def test_coke_finished_uses_created_at_when_no_end_date(self) -> None:
         events = [
@@ -201,6 +212,38 @@ class TestComputeCoke:
                 3,
                 EventType.ACTION_SCHEDULED,
                 {"kind": "coke_course", "start_date": "2026-05-01"},
+                days_offset=30,
+            ),
+        ]
+        result = compute_coke(events, now=date(2026, 5, 17))
+        assert result.kind == CokeKind.ACTIVE
+        assert result.coke_start == date(2026, 5, 1)
+        assert result.extension_count == 0
+
+    def test_coke_extended_after_close_rebootstraps_active(self) -> None:
+        """COKE_EXTENDED after a finished course re-bootstraps a fresh ACTIVE.
+
+        Once a course closes, coke_event_id is cleared; a later COKE_EXTENDED
+        (which always carries start_date) must start a NEW active course from
+        that date with extension_count reset to 0 -- not silently carry the
+        closed state nor crash on a None coke_start.
+        """
+        events = [
+            _ev(
+                1,
+                EventType.ACTION_SCHEDULED,
+                {"kind": "coke_course", "start_date": "2026-04-01"},
+            ),
+            _ev(
+                2,
+                EventType.ACTION_COMPLETED,
+                {"reason_code": "coke_course_finished", "end_date": "2026-04-21"},
+                days_offset=20,
+            ),
+            _ev(
+                3,
+                EventType.COKE_EXTENDED,
+                {"start_date": "2026-05-01", "full_ru": "продлено", "full_uz": "uz"},
                 days_offset=30,
             ),
         ]
