@@ -1,0 +1,70 @@
+"""track_b_stage_view — single active-stage icon+date source (design §4.1)."""
+
+from __future__ import annotations
+
+from datetime import date, datetime, timezone
+
+from potential.features.potential_pipeline.render.action_icon import ActionIcon
+from potential.features.potential_pipeline.render.track_b_stage_view import (
+    build_b_winner_line,
+    build_treatment_active_line,
+)
+from potential.models.analyses_state import AnalysesState
+from potential.models.doctor_2nd_state import Doctor2ndState
+from potential.models.enums import CardMode, PriorityGroup, TrackBStageKind
+from potential.models.list_page import CandidateRow
+from potential.models.track_state import (
+    AnalysisTrackState,
+    CokeState,
+    DifTrackState,
+    OtherTrackState,
+    PeriodState,
+)
+from potential.models.treatment_state import TreatmentState
+
+
+def _row(**boxes) -> CandidateRow:
+    base = dict(
+        id=1,
+        name="x",
+        pipeline_added_at=datetime(2026, 5, 1, tzinfo=timezone.utc),
+        period=PeriodState(),
+        coke=CokeState(),
+        track_b=AnalysisTrackState(),
+        track_c=OtherTrackState(),
+        track_d=DifTrackState(),
+        final=None,
+        card_mode=CardMode.NORMAL,
+        priority_group=PriorityGroup.DOCTOR_2ND,
+        sort_key=(0, 0, 0.0, 0),
+    )
+    base.update(boxes)
+    return CandidateRow(**base)  # type: ignore[arg-type]
+
+
+def test_active_doctor_2nd_uses_scheduled_date_not_donor_verdict_at():
+    row = _row(doctor_2nd=Doctor2ndState(
+        kind=TrackBStageKind.ACTIVE,
+        scheduled_date=date(2026, 5, 18),
+        donor_verdict_at=None,  # the trap: None until closed
+    ))
+    line = build_b_winner_line(row, date(2026, 6, 5))
+    assert line is not None
+    assert ActionIcon.DOCTOR_2ND.value in line.text
+    assert line.sort_date == date(2026, 5, 18)
+
+
+def test_active_analyses_uses_appointment_date():
+    row = _row(analyses=AnalysesState(
+        kind=TrackBStageKind.ACTIVE, appointment_date=date(2026, 6, 10)))
+    line = build_b_winner_line(row, date(2026, 6, 5))
+    assert line is not None and ActionIcon.ANALYSES.value in line.text
+
+
+def test_treatment_active_line_uses_end_date_and_carries_full_text():
+    t = TreatmentState(kind=TrackBStageKind.ACTIVE, treatment_end_date=date(2026, 6, 25),
+                       full_ru="лечение", full_uz="davolash")
+    line = build_treatment_active_line(t, date(2026, 6, 5))
+    assert line is not None
+    assert ActionIcon.TREATMENT.value in line.text
+    assert line.full_ru == "лечение" and line.full_uz == "davolash"

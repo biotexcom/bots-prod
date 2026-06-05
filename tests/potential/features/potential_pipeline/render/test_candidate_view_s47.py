@@ -1,4 +1,7 @@
-"""S47 — format_candidate_view returns CandidateListView."""
+"""S47 — format_candidate_view returns CandidateListView.
+
+Track B read from per-stage boxes (design §4, Level 1).
+"""
 
 from __future__ import annotations
 
@@ -12,6 +15,9 @@ from potential.features.potential_pipeline.render.formatting import (
     _count_overdue_tracks,
     format_candidate_view,
 )
+from potential.models.analyses_state import AnalysesState
+from potential.models.doctor_1st_state import Doctor1stState
+from potential.models.doctor_2nd_state import Doctor2ndState
 from potential.models.enums import (
     CardMode,
     FilterCategory,
@@ -28,6 +34,7 @@ from potential.models.track_state import (
     OtherTrackState,
     PeriodState,
 )
+from potential.models.treatment_state import TreatmentState
 
 TODAY = date(2026, 5, 22)
 _TS = datetime(2026, 4, 1)
@@ -44,7 +51,10 @@ def _row(
     *,
     period: PeriodState | None = None,
     coke: CokeState | None = None,
-    track_b: AnalysisTrackState | None = None,
+    analyses: AnalysesState | None = None,
+    doctor_1st: Doctor1stState | None = None,
+    doctor_2nd: Doctor2ndState | None = None,
+    treatment: TreatmentState | None = None,
     track_c: OtherTrackState | None = None,
     track_d: DifTrackState | None = None,
     group: PriorityGroup = PriorityGroup.ANALYSES,
@@ -55,23 +65,25 @@ def _row(
         pipeline_added_at=_TS,
         period=period or PeriodState(),
         coke=coke or CokeState(),
-        track_b=track_b or AnalysisTrackState(kind=TrackStateKind.EMPTY),
+        track_b=AnalysisTrackState(),  # transitional; field removed in D2
         track_c=track_c or OtherTrackState(kind=TrackStateKind.EMPTY),
         track_d=track_d or DifTrackState(),
         final=None,
         card_mode=CardMode.NORMAL,
         priority_group=group,
         sort_key=(0, 0, 0.0, 0),
+        analyses=analyses or AnalysesState(),
+        doctor_1st=doctor_1st or Doctor1stState(),
+        doctor_2nd=doctor_2nd or Doctor2ndState(),
+        treatment=treatment or TreatmentState(),
     )
 
 
 class TestFormatCandidateViewOneLine:
     def test_single_track_one_line(self) -> None:
         row = _row(
-            track_b=AnalysisTrackState(
-                kind=TrackStateKind.ANALYSIS_ACTIVE,
-                analyses_kind=TrackBStageKind.ACTIVE,
-                substage="appointment",
+            analyses=AnalysesState(
+                kind=TrackBStageKind.ACTIVE,
                 appointment_date=TODAY + timedelta(days=3),
             ),
         )
@@ -82,9 +94,8 @@ class TestFormatCandidateViewOneLine:
 
     def test_two_tracks_treatment_demotes(self) -> None:
         row = _row(
-            track_b=AnalysisTrackState(
-                kind=TrackStateKind.TREATMENT_ACTIVE,
-                treatment_kind=TrackBStageKind.ACTIVE,
+            treatment=TreatmentState(
+                kind=TrackBStageKind.ACTIVE,
                 treatment_end_date=TODAY + timedelta(days=5),
                 full_ru="лечение",
             ),
@@ -108,9 +119,8 @@ class TestFormatCandidateViewOneLine:
 class TestExpandables:
     def test_main_track_own_full_text_no_icon(self) -> None:
         row = _row(
-            track_b=AnalysisTrackState(
-                kind=TrackStateKind.TREATMENT_ACTIVE,
-                treatment_kind=TrackBStageKind.ACTIVE,
+            treatment=TreatmentState(
+                kind=TrackBStageKind.ACTIVE,
                 treatment_end_date=TODAY + timedelta(days=5),
                 full_ru="антибиотики",
                 full_uz="antibiotiklar",
@@ -124,10 +134,8 @@ class TestExpandables:
 
     def test_secondary_non_treatment_no_expandable(self) -> None:
         row = _row(
-            track_b=AnalysisTrackState(
-                kind=TrackStateKind.ANALYSIS_ACTIVE,
-                analyses_kind=TrackBStageKind.ACTIVE,
-                substage="appointment",
+            analyses=AnalysesState(
+                kind=TrackBStageKind.ACTIVE,
                 appointment_date=TODAY + timedelta(days=3),
             ),
             period=PeriodState(
@@ -147,10 +155,8 @@ class TestFilterPromotion:
             period=PeriodState(
                 kind=PeriodKind.WAITING, expected=TODAY + timedelta(days=10)
             ),
-            track_b=AnalysisTrackState(
-                kind=TrackStateKind.ANALYSIS_ACTIVE,
-                analyses_kind=TrackBStageKind.ACTIVE,
-                substage="appointment",
+            analyses=AnalysesState(
+                kind=TrackBStageKind.ACTIVE,
                 appointment_date=TODAY + timedelta(days=3),
             ),
             group=PriorityGroup.ANALYSES,
@@ -177,10 +183,9 @@ class TestAnyTrackOverdue:
 
     def test_track_b_overdue(self) -> None:
         row = _row(
-            track_b=AnalysisTrackState(
-                kind=TrackStateKind.ANALYSIS_ACTIVE,
-                analyses_kind=TrackBStageKind.ACTIVE,
-                overdue_days=1,
+            analyses=AnalysesState(
+                kind=TrackBStageKind.ACTIVE,
+                appointment_date=TODAY - timedelta(days=1),
             ),
         )
         assert _count_overdue_tracks(row, TODAY) > 0
@@ -214,10 +219,8 @@ class TestAnyTrackOverdue:
 
     def test_nothing_overdue(self) -> None:
         row = _row(
-            track_b=AnalysisTrackState(
-                kind=TrackStateKind.ANALYSIS_ACTIVE,
-                analyses_kind=TrackBStageKind.ACTIVE,
-                substage="appointment",
+            analyses=AnalysesState(
+                kind=TrackBStageKind.ACTIVE,
                 appointment_date=TODAY + timedelta(days=3),
             ),
         )
@@ -227,9 +230,8 @@ class TestAnyTrackOverdue:
 class TestTreatmentDemotion:
     def test_treatment_alone_stays_main(self) -> None:
         row = _row(
-            track_b=AnalysisTrackState(
-                kind=TrackStateKind.TREATMENT_ACTIVE,
-                treatment_kind=TrackBStageKind.ACTIVE,
+            treatment=TreatmentState(
+                kind=TrackBStageKind.ACTIVE,
                 treatment_end_date=TODAY + timedelta(days=5),
                 full_ru="антибиотики",
                 full_uz="antibiotiklar",
@@ -244,9 +246,8 @@ class TestTreatmentDemotion:
 
     def test_treatment_plus_coke_coke_becomes_main(self) -> None:
         row = _row(
-            track_b=AnalysisTrackState(
-                kind=TrackStateKind.TREATMENT_ACTIVE,
-                treatment_kind=TrackBStageKind.ACTIVE,
+            treatment=TreatmentState(
+                kind=TrackBStageKind.ACTIVE,
                 treatment_end_date=TODAY + timedelta(days=5),
                 full_ru="антибиотики",
             ),
@@ -263,9 +264,8 @@ class TestTreatmentDemotion:
 
     def test_treatment_plus_coke_both_have_full_text(self) -> None:
         row = _row(
-            track_b=AnalysisTrackState(
-                kind=TrackStateKind.TREATMENT_ACTIVE,
-                treatment_kind=TrackBStageKind.ACTIVE,
+            treatment=TreatmentState(
+                kind=TrackBStageKind.ACTIVE,
                 treatment_end_date=TODAY + timedelta(days=5),
                 full_ru="антибиотики",
                 full_uz="antibiotiklar",
@@ -290,9 +290,8 @@ class TestTreatmentDemotion:
 
     def test_treatment_no_full_text_plus_coke_no_blockquote(self) -> None:
         row = _row(
-            track_b=AnalysisTrackState(
-                kind=TrackStateKind.TREATMENT_ACTIVE,
-                treatment_kind=TrackBStageKind.ACTIVE,
+            treatment=TreatmentState(
+                kind=TrackBStageKind.ACTIVE,
                 treatment_end_date=TODAY + timedelta(days=5),
             ),
             coke=CokeState(kind=CokeKind.ACTIVE, coke_day=5, coke_start=TODAY),
@@ -305,9 +304,8 @@ class TestTreatmentDemotion:
 
     def test_treatment_demotes_even_in_track_b_filter(self) -> None:
         row = _row(
-            track_b=AnalysisTrackState(
-                kind=TrackStateKind.TREATMENT_ACTIVE,
-                treatment_kind=TrackBStageKind.ACTIVE,
+            treatment=TreatmentState(
+                kind=TrackBStageKind.ACTIVE,
                 treatment_end_date=TODAY + timedelta(days=5),
                 full_ru="антибиотики",
             ),
@@ -322,9 +320,8 @@ class TestTreatmentDemotion:
 
     def test_three_tracks_treatment_plus_coke_plus_flight(self) -> None:
         row = _row(
-            track_b=AnalysisTrackState(
-                kind=TrackStateKind.TREATMENT_ACTIVE,
-                treatment_kind=TrackBStageKind.ACTIVE,
+            treatment=TreatmentState(
+                kind=TrackBStageKind.ACTIVE,
                 treatment_end_date=TODAY + timedelta(days=5),
                 full_ru="воспаление",
             ),

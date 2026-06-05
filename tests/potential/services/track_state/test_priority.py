@@ -1,4 +1,9 @@
-"""Phase S18a — PriorityGroup + list_visible_tracks + compute_priority_group."""
+"""Phase S18a — PriorityGroup + list_visible_tracks + compute_priority_group.
+
+Track B is read from the 4 per-stage boxes (analyses/doctor_1st/doctor_2nd/
+treatment) — the SAME boxes the card reads (design §4, Level 1). The monolith
+`AnalysisTrackState` is no longer used here.
+"""
 
 from __future__ import annotations
 
@@ -7,6 +12,9 @@ from datetime import date, datetime, timedelta
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
+from potential.models.analyses_state import AnalysesState
+from potential.models.doctor_1st_state import Doctor1stState
+from potential.models.doctor_2nd_state import Doctor2ndState
 from potential.models.enums import (
     CardMode,
     PriorityGroup,
@@ -24,6 +32,7 @@ from potential.models.track_state import (
     OtherTrackState,
     PeriodState,
 )
+from potential.models.treatment_state import TreatmentState
 from potential.services.track_state.priority import (
     compute_priority_group,
     list_visible_tracks,
@@ -36,7 +45,10 @@ def _row(
     *,
     period: PeriodState | None = None,
     coke: CokeState | None = None,
-    track_b: AnalysisTrackState | None = None,
+    analyses: AnalysesState | None = None,
+    doctor_1st: Doctor1stState | None = None,
+    doctor_2nd: Doctor2ndState | None = None,
+    treatment: TreatmentState | None = None,
     track_c: OtherTrackState | None = None,
     track_d: DifTrackState | None = None,
     mode: CardMode = CardMode.NORMAL,
@@ -48,7 +60,7 @@ def _row(
         pipeline_added_at=datetime(2026, 4, 1),
         period=period or PeriodState(),
         coke=coke or CokeState(),
-        track_b=track_b or AnalysisTrackState(kind=TrackStateKind.EMPTY),
+        track_b=AnalysisTrackState(),  # transitional; field removed in D2
         track_c=track_c or OtherTrackState(kind=TrackStateKind.EMPTY),
         track_d=track_d or DifTrackState(),
         final=None,
@@ -56,6 +68,10 @@ def _row(
         priority_group=PriorityGroup.NEW,
         sort_key=(0, 0, 0.0, 0),
         is_fresh_cycle=is_fresh_cycle,
+        analyses=analyses or AnalysesState(),
+        doctor_1st=doctor_1st or Doctor1stState(),
+        doctor_2nd=doctor_2nd or Doctor2ndState(),
+        treatment=treatment or TreatmentState(),
     )
 
 
@@ -69,9 +85,8 @@ class TestListVisibleTracks:
             coke=CokeState(
                 kind=CokeKind.ACTIVE, coke_day=10, coke_start=TODAY - timedelta(days=9)
             ),
-            track_b=AnalysisTrackState(
-                kind=TrackStateKind.ANALYSIS_ACTIVE,
-                analyses_kind=TrackBStageKind.ACTIVE,
+            analyses=AnalysesState(
+                kind=TrackBStageKind.ACTIVE,
                 appointment_date=TODAY + timedelta(days=5),
             ),
             track_c=OtherTrackState(
@@ -122,9 +137,8 @@ class TestListVisibleTracks:
                 kind=PeriodKind.WAITING, expected=TODAY + timedelta(days=3)
             ),
             coke=CokeState(),
-            track_b=AnalysisTrackState(
-                kind=TrackStateKind.ANALYSIS_ACTIVE,
-                analyses_kind=TrackBStageKind.ACTIVE,
+            analyses=AnalysesState(
+                kind=TrackBStageKind.ACTIVE,
                 appointment_date=TODAY + timedelta(days=5),
             ),
         )
@@ -143,9 +157,8 @@ class TestListVisibleTracks:
 
     def test_b_alone(self) -> None:
         row = _row(
-            track_b=AnalysisTrackState(
-                kind=TrackStateKind.TREATMENT_ACTIVE,
-                treatment_kind=TrackBStageKind.ACTIVE,
+            treatment=TreatmentState(
+                kind=TrackBStageKind.ACTIVE,
                 treatment_end_date=TODAY + timedelta(days=5),
             ),
         )
@@ -170,16 +183,15 @@ class TestListVisibleTracks:
         row = _row(
             period=PeriodState(kind=PeriodKind.STARTED),
             coke=CokeState(kind=CokeKind.FINISHED),
-            track_b=AnalysisTrackState(kind=TrackStateKind.CLOSED_NEGATIVE),
+            treatment=TreatmentState(kind=TrackBStageKind.CLOSED_NEGATIVE),
         )
         visible = list_visible_tracks(row)
         assert visible == []
 
     def test_d_dif_with_b_active_both_visible(self) -> None:
         row = _row(
-            track_b=AnalysisTrackState(
-                kind=TrackStateKind.ANALYSIS_ACTIVE,
-                analyses_kind=TrackBStageKind.ACTIVE,
+            analyses=AnalysesState(
+                kind=TrackBStageKind.ACTIVE,
                 appointment_date=TODAY + timedelta(days=5),
             ),
             track_d=DifTrackState(
@@ -207,10 +219,9 @@ class TestListVisibleTracks:
 
     def test_waiting_donor_verdict_alone(self) -> None:
         row = _row(
-            track_b=AnalysisTrackState(
-                kind=TrackStateKind.WAITING_DONOR_VERDICT,
-                doctor_2nd_kind=TrackBStageKind.ACTIVE,
-                donor_verdict_at=TODAY + timedelta(days=5),
+            doctor_2nd=Doctor2ndState(
+                kind=TrackBStageKind.ACTIVE,
+                scheduled_date=TODAY + timedelta(days=5),
             ),
         )
         visible = list_visible_tracks(row)
@@ -231,8 +242,8 @@ class TestComputePriorityGroup:
             coke=CokeState(
                 kind=CokeKind.FINISHED, closed_at=TODAY - timedelta(days=10)
             ),
-            track_b=AnalysisTrackState(
-                kind=TrackStateKind.CLOSED_NEGATIVE, closed_at=TODAY - timedelta(days=5)
+            treatment=TreatmentState(
+                kind=TrackBStageKind.CLOSED_NEGATIVE, closed_at=TODAY - timedelta(days=5)
             ),
         )
         assert compute_priority_group(row) == PriorityGroup.IDLE
@@ -257,53 +268,51 @@ class TestComputePriorityGroup:
 
     def test_analysis_active(self) -> None:
         row = _row(
-            track_b=AnalysisTrackState(
-                kind=TrackStateKind.ANALYSIS_ACTIVE,
-                analyses_kind=TrackBStageKind.ACTIVE,
+            analyses=AnalysesState(
+                kind=TrackBStageKind.ACTIVE,
                 appointment_date=TODAY + timedelta(days=2),
             )
         )
         assert compute_priority_group(row) == PriorityGroup.ANALYSES
 
-    def test_doctor_1st_via_substage(self) -> None:
+    def test_doctor_1st_active(self) -> None:
         row = _row(
-            track_b=AnalysisTrackState(
-                kind=TrackStateKind.ANALYSIS_ACTIVE,
-                doctor_1st_kind=TrackBStageKind.ACTIVE,
-                substage="doctor_1st_waiting",
-            )
-        )
-        assert compute_priority_group(row) == PriorityGroup.DOCTOR_1ST
-
-    def test_doctor_1st_via_kind(self) -> None:
-        from potential.models.enums import TrackBStageKind
-
-        row = _row(
-            track_b=AnalysisTrackState(
-                kind=TrackStateKind.ANALYSIS_ACTIVE,
-                doctor_1st_kind=TrackBStageKind.ACTIVE,
+            doctor_1st=Doctor1stState(
+                kind=TrackBStageKind.ACTIVE,
+                scheduled_date=TODAY + timedelta(days=2),
             )
         )
         assert compute_priority_group(row) == PriorityGroup.DOCTOR_1ST
 
     def test_treatment_active(self) -> None:
         row = _row(
-            track_b=AnalysisTrackState(
-                kind=TrackStateKind.TREATMENT_ACTIVE,
+            treatment=TreatmentState(
+                kind=TrackBStageKind.ACTIVE,
                 treatment_end_date=TODAY + timedelta(days=5),
-                treatment_kind=TrackBStageKind.ACTIVE,
             )
         )
         assert compute_priority_group(row) == PriorityGroup.TREATMENT
 
     def test_waiting_donor_verdict(self) -> None:
         row = _row(
-            track_b=AnalysisTrackState(
-                kind=TrackStateKind.WAITING_DONOR_VERDICT,
-                doctor_2nd_kind=TrackBStageKind.ACTIVE,
-                donor_verdict_at=TODAY + timedelta(days=5),
+            doctor_2nd=Doctor2ndState(
+                kind=TrackBStageKind.ACTIVE,
+                scheduled_date=TODAY + timedelta(days=5),
             )
         )
+        assert compute_priority_group(row) == PriorityGroup.DOCTOR_2ND
+
+    def test_doctor_2nd_active_wins_group_even_with_treatment_co_active(self) -> None:
+        # Камola/Юлдуз/Азиза shape: врач2 active + later treatment active → DOCTOR_2ND
+        row = _row(
+            doctor_2nd=Doctor2ndState(
+                kind=TrackBStageKind.ACTIVE, scheduled_date=date(2026, 5, 18)
+            ),
+            treatment=TreatmentState(
+                kind=TrackBStageKind.ACTIVE, treatment_end_date=date(2026, 6, 25)
+            ),
+        )
+        assert "B" in list_visible_tracks(row)
         assert compute_priority_group(row) == PriorityGroup.DOCTOR_2ND
 
     def test_started_empty_is_idle(self) -> None:
@@ -348,9 +357,8 @@ class TestComputePriorityGroup:
             coke=CokeState(
                 kind=CokeKind.ACTIVE, coke_day=10, coke_start=TODAY - timedelta(days=9)
             ),
-            track_b=AnalysisTrackState(
-                kind=TrackStateKind.TREATMENT_ACTIVE,
-                treatment_kind=TrackBStageKind.ACTIVE,
+            treatment=TreatmentState(
+                kind=TrackBStageKind.ACTIVE,
                 treatment_end_date=TODAY + timedelta(days=5),
             ),
         )
@@ -371,8 +379,8 @@ class TestComputePriorityGroup:
 
     def test_rejected_mode_no_special_group(self) -> None:
         row = _row(
-            track_b=AnalysisTrackState(
-                kind=TrackStateKind.CLOSED_NEGATIVE, closed_at=TODAY - timedelta(days=5)
+            treatment=TreatmentState(
+                kind=TrackBStageKind.CLOSED_NEGATIVE, closed_at=TODAY - timedelta(days=5)
             ),
             mode=CardMode.REJECTED,
         )
@@ -452,6 +460,7 @@ def _make_period_coke_from_kind(kind: TrackStateKind) -> tuple[PeriodState, Coke
 
 
 _a_kinds = st.sampled_from(list(TrackStateKind))
+_b_kinds = st.sampled_from(list(TrackBStageKind))
 _dif_phases = st.sampled_from([None, "rescheduled", "injected", "skipped"])
 _flight_phases = st.sampled_from([None, "rescheduled", "not_flown"])
 _opt_date = st.just(date(2026, 5, 15)) | st.none()
@@ -459,7 +468,8 @@ _opt_date = st.just(date(2026, 5, 15)) | st.none()
 
 @given(
     a_kind=_a_kinds,
-    b_kind=_a_kinds,
+    b_analyses=_b_kinds,
+    b_doctor_2nd=_b_kinds,
     c_kind=_a_kinds,
     dif_phase=_dif_phases,
     flight_phase=_flight_phases,
@@ -469,7 +479,8 @@ _opt_date = st.just(date(2026, 5, 15)) | st.none()
 @settings(max_examples=500)
 def test_priority_group_always_valid(
     a_kind: TrackStateKind,
-    b_kind: TrackStateKind,
+    b_analyses: TrackBStageKind,
+    b_doctor_2nd: TrackBStageKind,
     c_kind: TrackStateKind,
     dif_phase: DifPhase | None,
     flight_phase: FlightPhase | None,
@@ -481,7 +492,8 @@ def test_priority_group_always_valid(
     row = _row(
         period=period,
         coke=coke,
-        track_b=AnalysisTrackState(kind=b_kind),
+        analyses=AnalysesState(kind=b_analyses, appointment_date=date(2026, 5, 15)),
+        doctor_2nd=Doctor2ndState(kind=b_doctor_2nd, scheduled_date=date(2026, 5, 15)),
         track_c=OtherTrackState(kind=c_kind),
         track_d=DifTrackState(
             dif_phase=dif_phase,

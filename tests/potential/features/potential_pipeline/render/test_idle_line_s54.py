@@ -1,4 +1,7 @@
-"""S54 — idle line bugfixes: period, coke/period split, expandable, tiebreak."""
+"""S54 — idle line bugfixes: period, coke/period split, expandable, tiebreak.
+
+Track B closed candidates read from per-stage boxes (design §4, Level 1).
+"""
 
 from __future__ import annotations
 
@@ -9,9 +12,7 @@ import pytest
 
 from libs.i18n import _lang_var
 from potential.features.potential_pipeline.render.idle_line import build_idle_line
-from potential.features.potential_pipeline.render.track_b_list_line import (
-    build_non_treatment_b_line,
-)
+from potential.models.doctor_2nd_state import Doctor2ndState
 from potential.models.enums import (
     CardMode,
     PriorityGroup,
@@ -43,7 +44,7 @@ def _mk_row(
     *,
     period: PeriodState | None = None,
     coke: CokeState | None = None,
-    track_b: AnalysisTrackState | None = None,
+    doctor_2nd: Doctor2ndState | None = None,
     track_c: OtherTrackState | None = None,
     track_d: DifTrackState | None = None,
 ) -> CandidateRow:
@@ -53,13 +54,14 @@ def _mk_row(
         pipeline_added_at=_TS,
         period=period or PeriodState(),
         coke=coke or CokeState(),
-        track_b=track_b or AnalysisTrackState(kind=TrackStateKind.EMPTY),
+        track_b=AnalysisTrackState(),  # transitional; field removed in D2
         track_c=track_c or OtherTrackState(kind=TrackStateKind.EMPTY),
         track_d=track_d or DifTrackState(),
         final=None,
         card_mode=CardMode.NORMAL,
         priority_group=PriorityGroup.IDLE,
         sort_key=(5, 0, 0.0, 1),
+        doctor_2nd=doctor_2nd or Doctor2ndState(),
     )
 
 
@@ -121,14 +123,12 @@ class TestBugfix1PeriodStarted:
 class TestBugfix6DonorVerdictIdle:
     def test_donor_rejected_shows_rejection_text(self) -> None:
         row = _mk_row(
-            track_b=AnalysisTrackState(
-                kind=TrackStateKind.CLOSED_SUCCESS,
-                substage="doctor_2nd",
+            doctor_2nd=Doctor2ndState(
+                kind=TrackBStageKind.CLOSED_NEGATIVE,
                 closed_at=date(2026, 5, 20),
                 donor_full_ru="не прошла тесты",
                 donor_full_uz="testlardan o'tmadi",
-                doctor_2nd_kind=TrackBStageKind.CLOSED_NEGATIVE,
-                closed_event_id=10,
+                scheduled_event_id=10,
             ),
         )
         _, full = build_idle_line(row, TODAY)
@@ -136,12 +136,10 @@ class TestBugfix6DonorVerdictIdle:
 
     def test_donor_rejected_shows_red_circle(self) -> None:
         row = _mk_row(
-            track_b=AnalysisTrackState(
-                kind=TrackStateKind.CLOSED_SUCCESS,
-                substage="doctor_2nd",
+            doctor_2nd=Doctor2ndState(
+                kind=TrackBStageKind.CLOSED_NEGATIVE,
                 closed_at=date(2026, 5, 20),
-                doctor_2nd_kind=TrackBStageKind.CLOSED_NEGATIVE,
-                closed_event_id=10,
+                scheduled_event_id=10,
             ),
         )
         line, _ = build_idle_line(row, TODAY)
@@ -150,12 +148,10 @@ class TestBugfix6DonorVerdictIdle:
 
     def test_donor_approved_shows_checkmark(self) -> None:
         row = _mk_row(
-            track_b=AnalysisTrackState(
-                kind=TrackStateKind.CLOSED_SUCCESS,
-                substage="doctor_2nd",
+            doctor_2nd=Doctor2ndState(
+                kind=TrackBStageKind.CLOSED_SUCCESS,
                 closed_at=date(2026, 5, 20),
-                doctor_2nd_kind=TrackBStageKind.CLOSED_SUCCESS,
-                closed_event_id=10,
+                scheduled_event_id=10,
             ),
         )
         line, _ = build_idle_line(row, TODAY)
@@ -224,50 +220,3 @@ class TestTiebreakMultipleCandidates:
         )
         _, full = build_idle_line(row, TODAY)
         assert "коке завершён" in full
-
-
-class TestBuildNonTreatmentBLinePriority:
-    def test_doctor_1st_wins_over_analyses(self) -> None:
-        state = AnalysisTrackState(
-            kind=TrackStateKind.CLOSED_SUCCESS,
-            doctor_1st_kind=TrackBStageKind.ACTIVE,
-            doctor_1st_date=date(2026, 6, 1),
-            analyses_kind=TrackBStageKind.ACTIVE,
-            appointment_date=date(2026, 5, 28),
-        )
-        result = build_non_treatment_b_line(state, TODAY)
-        assert result is not None
-        assert "🥼" in result.text
-        assert "🧪" not in result.text
-
-    def test_doctor_2nd_wins_over_analyses(self) -> None:
-        state = AnalysisTrackState(
-            kind=TrackStateKind.CLOSED_SUCCESS,
-            doctor_2nd_kind=TrackBStageKind.ACTIVE,
-            donor_verdict_at=date(2026, 6, 1),
-            analyses_kind=TrackBStageKind.ACTIVE,
-            appointment_date=date(2026, 5, 28),
-        )
-        result = build_non_treatment_b_line(state, TODAY)
-        assert result is not None
-        assert "🥼🥼" in result.text
-        assert "🧪" not in result.text
-
-    def test_analyses_only(self) -> None:
-        state = AnalysisTrackState(
-            kind=TrackStateKind.CLOSED_SUCCESS,
-            analyses_kind=TrackBStageKind.ACTIVE,
-            appointment_date=date(2026, 5, 28),
-        )
-        result = build_non_treatment_b_line(state, TODAY)
-        assert result is not None
-        assert "🧪" in result.text
-
-    def test_all_stages_closed_returns_none(self) -> None:
-        state = AnalysisTrackState(
-            kind=TrackStateKind.CLOSED_SUCCESS,
-            analyses_kind=TrackBStageKind.CLOSED_SUCCESS,
-            doctor_1st_kind=TrackBStageKind.CLOSED_SUCCESS,
-            doctor_2nd_kind=TrackBStageKind.CLOSED_SUCCESS,
-        )
-        assert build_non_treatment_b_line(state, TODAY) is None

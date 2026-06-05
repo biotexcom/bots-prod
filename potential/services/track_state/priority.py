@@ -26,12 +26,11 @@ def list_visible_tracks(row: CandidateRow) -> list[str]:
     visible: list[str] = []
     if is_a_active(row.period, row.coke):
         visible.append("A")
-    b = row.track_b
     if TrackBStageKind.ACTIVE in (
-        b.analyses_kind,
-        b.doctor_1st_kind,
-        b.treatment_kind,
-        b.doctor_2nd_kind,
+        row.analyses.kind,
+        row.doctor_1st.kind,
+        row.treatment.kind,
+        row.doctor_2nd.kind,
     ):
         visible.append("B")
     if row.track_c.kind == TrackStateKind.OTHER_ACTIVE:
@@ -53,14 +52,13 @@ def group_for_track(row: CandidateRow, track_letter: str) -> PriorityGroup:
             return PriorityGroup.WAITING_PERIOD
         return PriorityGroup.IDLE
     if track_letter == "B":
-        b = row.track_b
-        if b.doctor_1st_kind == TrackBStageKind.ACTIVE:
+        if row.doctor_1st.kind == TrackBStageKind.ACTIVE:
             return PriorityGroup.DOCTOR_1ST
-        if b.doctor_2nd_kind == TrackBStageKind.ACTIVE:
+        if row.doctor_2nd.kind == TrackBStageKind.ACTIVE:
             return PriorityGroup.DOCTOR_2ND
-        if b.analyses_kind == TrackBStageKind.ACTIVE:
+        if row.analyses.kind == TrackBStageKind.ACTIVE:
             return PriorityGroup.ANALYSES
-        if b.treatment_kind == TrackBStageKind.ACTIVE:
+        if row.treatment.kind == TrackBStageKind.ACTIVE:
             return PriorityGroup.TREATMENT
         return PriorityGroup.IDLE
     if row.track_c.kind == TrackStateKind.OTHER_ACTIVE:

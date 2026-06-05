@@ -10,14 +10,15 @@ from libs.common.time import business_today
 from libs.i18n import _blood_type_display, _city_display, _t
 from libs.models.contact import Contact
 from libs.models.contact_phone import ContactPhone
+from potential.features.potential_pipeline.render.action_icon import ActionIcon
 from potential.features.potential_pipeline.render.idle_line import build_idle_line
 from potential.features.potential_pipeline.render.track_a_list_line import (
     _COKE_TOTAL,
     build_track_a_list_line,
 )
-from potential.features.potential_pipeline.render.track_b_list_line import (
-    build_non_treatment_b_line,
-    build_track_b_list_line,
+from potential.features.potential_pipeline.render.track_b_stage_view import (
+    build_b_winner_line,
+    build_treatment_active_line,
 )
 from potential.features.potential_pipeline.render.track_c_list_line import (
     build_track_c_list_line,
@@ -73,19 +74,25 @@ def _count_overdue_tracks(row: CandidateRow, today: date) -> int:
     coke_limit = _COKE_TOTAL * (1 + row.coke.extension_count)
     if row.coke.kind == CokeKind.ACTIVE and row.coke.coke_day > coke_limit:
         count += 1
-    b = row.track_b
-    if b.overdue_days > 0:
-        count += 1
+    a = row.analyses
     if (
-        b.doctor_1st_kind == TrackBStageKind.ACTIVE
-        and b.doctor_1st_date is not None
-        and b.doctor_1st_date < today
+        a.kind == TrackBStageKind.ACTIVE
+        and a.appointment_date is not None
+        and a.appointment_date < today
     ):
         count += 1
+    d1 = row.doctor_1st
     if (
-        b.doctor_2nd_kind == TrackBStageKind.ACTIVE
-        and b.donor_verdict_at is not None
-        and b.donor_verdict_at < today
+        d1.kind == TrackBStageKind.ACTIVE
+        and d1.scheduled_date is not None
+        and d1.scheduled_date < today
+    ):
+        count += 1
+    d2 = row.doctor_2nd
+    if (
+        d2.kind == TrackBStageKind.ACTIVE
+        and d2.scheduled_date is not None
+        and d2.scheduled_date < today
     ):
         count += 1
     if row.track_c.kind == TrackStateKind.OTHER_ACTIVE and row.track_c.overdue_days > 0:
@@ -117,7 +124,7 @@ def format_candidate_view(
 
     builders: dict[str, Callable[[], TrackLine | None]] = {
         "A": lambda: build_track_a_list_line(row.period, row.coke, today),
-        "B": lambda: build_track_b_list_line(row.track_b, today),
+        "B": lambda: build_b_winner_line(row, today),
         "C": lambda: build_track_c_list_line(row.track_c, today),
         "D": lambda: build_track_d_list_line(row.track_d, today),
     }
@@ -133,18 +140,22 @@ def format_candidate_view(
 
     track_lines.sort(key=lambda pair: int(group_for_track(row, pair[0])))
 
+    # Treatment yields to every other active stage (design §4.2 п.4): it is the
+    # row's main `↳` line ONLY when it is the lone active stage. Two demotion
+    # cases, both producing a 🤒 accordion instead of the main line:
     treatment_tl: TrackLine | None = None
-    if row.track_b.kind == TrackStateKind.TREATMENT_ACTIVE:
-        non_t = build_non_treatment_b_line(row.track_b, today)
-        b_idx = next(
-            (i for i, (letter, _) in enumerate(track_lines) if letter == "B"),
-            None,
-        )
-        if b_idx is not None:
-            if non_t is not None:
-                treatment_tl = track_lines[b_idx][1]
-                track_lines[b_idx] = ("B", non_t)
-            elif len(track_lines) > 1:
+    if row.treatment.kind == TrackBStageKind.ACTIVE:
+        if group_for_track(row, "B") != PriorityGroup.TREATMENT:
+            # (a) a non-treatment B stage won the row → treatment → accordion.
+            treatment_tl = build_treatment_active_line(row.treatment, today)
+        elif len(track_lines) > 1:
+            # (b) treatment is the sole B stage but other tracks (A/C/D) are
+            # active → demote it from the main line to the accordion.
+            b_idx = next(
+                (i for i, (letter, _) in enumerate(track_lines) if letter == "B"),
+                None,
+            )
+            if b_idx is not None:
                 treatment_tl = track_lines.pop(b_idx)[1]
 
     matched = _FILTER_TO_TRACK.get(filter_) if filter_ is not None else None
@@ -165,7 +176,7 @@ def format_candidate_view(
     if treatment_tl and (treatment_tl.full_ru or treatment_tl.full_uz):
         expandables.append(
             ListExpandable(
-                icon="🤒",
+                icon=ActionIcon.TREATMENT.value,
                 full_ru=treatment_tl.full_ru,
                 full_uz=treatment_tl.full_uz,
             )

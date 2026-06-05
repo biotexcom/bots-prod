@@ -76,6 +76,7 @@ Strict order. No skip. No reorder. No parallel. The whole post-work runs in a fr
 
 | Phase | Status | Design | Plan |
 |---|---|---|---|
+| List = card: single source for track B — list reads the same per-stage states (`compute_analyses/doctor_1st/doctor_2nd/treatment`) as the card; `↳` line + `priority_group` from ONE stage object; monolith `compute_track_b`/`AnalysisTrackState` FULLY REMOVED (residual card coupling = 4 flow lines + `event_id` on `TreatmentState`); project-wide icon registry `render/action_icon.py` (all 9 potential action icons) + ALL ~28 potential render files re-pointed (variant B) + no-hardcoded-icon drift-lock; shared active-line builder card+list+idle+test; drift-lock icon(`↳`)==icon(group); 💤 fallback in `build_list_text`. Obzvon icons are a separate domain (untouched). Fixes «doctor2 doesn't win the row», blank row, broken order | scoped | `docs/plans/2026-06-05-potential-list-unify-stage-states-design.md` | — |
 
 ### ad_telegram (public lead capture — 3 phases, AD1→AD2→AD3)
 | Phase | Status | Design | Plan |

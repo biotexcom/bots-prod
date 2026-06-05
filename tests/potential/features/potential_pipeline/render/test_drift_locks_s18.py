@@ -14,6 +14,7 @@ from potential.models.enums import (
     TrackBStageKind,
     TrackStateKind,
 )
+from potential.models.analyses_state import AnalysesState
 from potential.models.list_page import CandidateRow
 from potential.models.period_enums import CokeKind, PeriodKind
 from potential.models.track_state import (
@@ -45,7 +46,7 @@ _FORBIDDEN_RELATIVE_PHRASES = [
 def test_dl_s18_1_no_relative_dates_in_list_lines() -> None:
     list_line_files = [
         _RENDER_DIR / "track_a_list_line.py",
-        _RENDER_DIR / "track_b_list_line.py",
+        _RENDER_DIR / "track_b_stage_view.py",
         _RENDER_DIR / "track_c_list_line.py",
         _RENDER_DIR / "track_d_list_line.py",
         _RENDER_DIR / "idle_line.py",
@@ -85,13 +86,14 @@ def test_dl_s18_5_list_visible_tracks_exclusivity() -> None:
             "pipeline_added_at": datetime(2026, 4, 1),
             "period": PeriodState(),
             "coke": CokeState(),
-            "track_b": AnalysisTrackState(kind=TrackStateKind.EMPTY),
+            "track_b": AnalysisTrackState(),  # transitional; field removed in D2
             "track_c": OtherTrackState(kind=TrackStateKind.EMPTY),
             "track_d": DifTrackState(),
             "final": None,
             "card_mode": CardMode.NORMAL,
             "priority_group": PriorityGroup.NEW,
             "sort_key": (0, 0, 0.0, 0),
+            "analyses": AnalysesState(),
         }
         defaults.update(kw)
         return CandidateRow(**defaults)
@@ -136,9 +138,8 @@ def test_dl_s18_5_list_visible_tracks_exclusivity() -> None:
                 kind=PeriodKind.WAITING, expected=today + timedelta(days=3)
             ),
             coke=CokeState(),
-            track_b=AnalysisTrackState(
-                kind=TrackStateKind.ANALYSIS_ACTIVE,
-                analyses_kind=TrackBStageKind.ACTIVE,
+            analyses=AnalysesState(
+                kind=TrackBStageKind.ACTIVE,
                 appointment_date=today + timedelta(days=5),
             ),
         )
@@ -154,7 +155,7 @@ def test_dl_s18_6_no_rejected_not_joined_in_list_code() -> None:
         _RENDER_DIR / "formatting.py",
         _RENDER_DIR / "idle_line.py",
         _RENDER_DIR / "track_a_list_line.py",
-        _RENDER_DIR / "track_b_list_line.py",
+        _RENDER_DIR / "track_b_stage_view.py",
         _RENDER_DIR / "track_c_list_line.py",
         _RENDER_DIR / "track_d_list_line.py",
         _TEMPLATES_DIR / "list.py",

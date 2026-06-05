@@ -1,4 +1,7 @@
-"""S18a — format_candidate_state_lines uses list_visible_tracks exclusivity."""
+"""S18a — format_candidate_state_lines uses list_visible_tracks exclusivity.
+
+Track B read from per-stage boxes (design §4, Level 1).
+"""
 
 from __future__ import annotations
 
@@ -11,6 +14,8 @@ from libs.i18n import _lang_var
 from potential.features.potential_pipeline.render.formatting import (
     format_candidate_state_lines,
 )
+from potential.models.analyses_state import AnalysesState
+from potential.models.doctor_2nd_state import Doctor2ndState
 from potential.models.enums import (
     CardMode,
     PriorityGroup,
@@ -26,6 +31,7 @@ from potential.models.track_state import (
     OtherTrackState,
     PeriodState,
 )
+from potential.models.treatment_state import TreatmentState
 
 TODAY = date(2026, 5, 6)
 
@@ -41,7 +47,9 @@ def _row(
     *,
     period: PeriodState | None = None,
     coke: CokeState | None = None,
-    track_b: AnalysisTrackState | None = None,
+    analyses: AnalysesState | None = None,
+    doctor_2nd: Doctor2ndState | None = None,
+    treatment: TreatmentState | None = None,
     track_c: OtherTrackState | None = None,
     track_d: DifTrackState | None = None,
     mode: CardMode = CardMode.NORMAL,
@@ -53,13 +61,16 @@ def _row(
         pipeline_added_at=datetime(2026, 4, 1),
         period=period or PeriodState(),
         coke=coke or CokeState(),
-        track_b=track_b or AnalysisTrackState(kind=TrackStateKind.EMPTY),
+        track_b=AnalysisTrackState(),  # transitional; field removed in D2
         track_c=track_c or OtherTrackState(kind=TrackStateKind.EMPTY),
         track_d=track_d or DifTrackState(),
         final=None,
         card_mode=mode,
         priority_group=group,
         sort_key=(0, 0, 0.0, 0),
+        analyses=analyses or AnalysesState(),
+        doctor_2nd=doctor_2nd or Doctor2ndState(),
+        treatment=treatment or TreatmentState(),
     )
 
 
@@ -86,9 +97,8 @@ def test_c_active_parallel_main_line_is_highest_priority() -> None:
         coke=CokeState(
             kind=CokeKind.ACTIVE, coke_day=10, coke_start=TODAY - timedelta(days=9)
         ),
-        track_b=AnalysisTrackState(
-            kind=TrackStateKind.ANALYSIS_ACTIVE,
-            analyses_kind=TrackBStageKind.ACTIVE,
+        analyses=AnalysesState(
+            kind=TrackBStageKind.ACTIVE,
             appointment_date=TODAY + timedelta(days=5),
         ),
         track_c=OtherTrackState(
@@ -108,9 +118,8 @@ def test_a_and_b_parallel_one_main_line() -> None:
         coke=CokeState(
             kind=CokeKind.ACTIVE, coke_day=10, coke_start=TODAY - timedelta(days=9)
         ),
-        track_b=AnalysisTrackState(
-            kind=TrackStateKind.TREATMENT_ACTIVE,
-            treatment_kind=TrackBStageKind.ACTIVE,
+        treatment=TreatmentState(
+            kind=TrackBStageKind.ACTIVE,
             treatment_end_date=TODAY + timedelta(days=5),
         ),
         group=PriorityGroup.TREATMENT,
@@ -126,9 +135,8 @@ def test_determining_track_first_in_main_line() -> None:
         coke=CokeState(
             kind=CokeKind.ACTIVE, coke_day=10, coke_start=TODAY - timedelta(days=9)
         ),
-        track_b=AnalysisTrackState(
-            kind=TrackStateKind.TREATMENT_ACTIVE,
-            treatment_kind=TrackBStageKind.ACTIVE,
+        treatment=TreatmentState(
+            kind=TrackBStageKind.ACTIVE,
             treatment_end_date=TODAY + timedelta(days=5),
         ),
         group=PriorityGroup.TREATMENT,
@@ -140,8 +148,8 @@ def test_determining_track_first_in_main_line() -> None:
 
 def test_rejected_mode_shows_normal_tracks() -> None:
     row = _row(
-        track_b=AnalysisTrackState(
-            kind=TrackStateKind.CLOSED_NEGATIVE, closed_at=TODAY - timedelta(days=5)
+        analyses=AnalysesState(
+            kind=TrackBStageKind.CLOSED_NEGATIVE, closed_at=TODAY - timedelta(days=5)
         ),
         mode=CardMode.REJECTED,
         group=PriorityGroup.IDLE,
@@ -156,9 +164,8 @@ def test_rejected_mode_shows_normal_tracks() -> None:
 
 def test_treatment_active_one_line(self: object = None) -> None:
     row = _row(
-        track_b=AnalysisTrackState(
-            kind=TrackStateKind.TREATMENT_ACTIVE,
-            treatment_kind=TrackBStageKind.ACTIVE,
+        treatment=TreatmentState(
+            kind=TrackBStageKind.ACTIVE,
             treatment_end_date=TODAY + timedelta(days=5),
         ),
         group=PriorityGroup.TREATMENT,
@@ -170,9 +177,8 @@ def test_treatment_active_one_line(self: object = None) -> None:
 
 def test_treatment_active_no_short_no_extra_line() -> None:
     row = _row(
-        track_b=AnalysisTrackState(
-            kind=TrackStateKind.TREATMENT_ACTIVE,
-            treatment_kind=TrackBStageKind.ACTIVE,
+        treatment=TreatmentState(
+            kind=TrackBStageKind.ACTIVE,
             treatment_end_date=TODAY + timedelta(days=5),
         ),
         group=PriorityGroup.TREATMENT,
@@ -227,8 +233,8 @@ def test_idle_negative_appends_short_line() -> None:
 
 def test_idle_success_no_short_line() -> None:
     row = _row(
-        track_b=AnalysisTrackState(
-            kind=TrackStateKind.CLOSED_SUCCESS,
+        analyses=AnalysesState(
+            kind=TrackBStageKind.CLOSED_SUCCESS,
             closed_at=TODAY - timedelta(days=5),
         ),
         group=PriorityGroup.IDLE,
@@ -240,9 +246,8 @@ def test_idle_success_no_short_line() -> None:
 
 def test_analysis_active_no_short_line() -> None:
     row = _row(
-        track_b=AnalysisTrackState(
-            kind=TrackStateKind.ANALYSIS_ACTIVE,
-            analyses_kind=TrackBStageKind.ACTIVE,
+        analyses=AnalysesState(
+            kind=TrackBStageKind.ACTIVE,
             appointment_date=TODAY + timedelta(days=5),
         ),
         group=PriorityGroup.ANALYSES,
@@ -254,11 +259,9 @@ def test_analysis_active_no_short_line() -> None:
 
 def test_donor_verdict_one_line() -> None:
     row = _row(
-        track_b=AnalysisTrackState(
-            kind=TrackStateKind.WAITING_DONOR_VERDICT,
-            doctor_2nd_kind=TrackBStageKind.ACTIVE,
-            substage="donor_2nd_waiting",
-            donor_verdict_at=TODAY + timedelta(days=15),
+        doctor_2nd=Doctor2ndState(
+            kind=TrackBStageKind.ACTIVE,
+            scheduled_date=TODAY + timedelta(days=15),
         ),
         group=PriorityGroup.DOCTOR_2ND,
     )

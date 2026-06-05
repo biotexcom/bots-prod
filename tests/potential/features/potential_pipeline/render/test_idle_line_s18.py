@@ -1,4 +1,7 @@
-"""S18a — idle line: '💤 {status} {domain_icon} {date}' per design §8.1."""
+"""S18a — idle line: '💤 {status} {domain_icon} {date}' per design §8.1.
+
+Track B closed candidates read from per-stage boxes (design §4, Level 1).
+"""
 
 from __future__ import annotations
 
@@ -9,7 +12,15 @@ import pytest
 
 from libs.i18n import _lang_var
 from potential.features.potential_pipeline.render.idle_line import build_idle_line
-from potential.models.enums import CardMode, PriorityGroup, TrackStateKind
+from potential.models.analyses_state import AnalysesState
+from potential.models.doctor_1st_state import Doctor1stState
+from potential.models.doctor_2nd_state import Doctor2ndState
+from potential.models.enums import (
+    CardMode,
+    PriorityGroup,
+    TrackBStageKind,
+    TrackStateKind,
+)
 from potential.models.list_page import CandidateRow
 from potential.models.period_enums import CokeKind, PeriodKind
 from potential.models.track_state import (
@@ -19,6 +30,7 @@ from potential.models.track_state import (
     OtherTrackState,
     PeriodState,
 )
+from potential.models.treatment_state import TreatmentState
 
 TODAY = date(2026, 5, 6)
 
@@ -34,7 +46,10 @@ def _row(
     *,
     period: PeriodState | None = None,
     coke: CokeState | None = None,
-    track_b: AnalysisTrackState | None = None,
+    analyses: AnalysesState | None = None,
+    doctor_1st: Doctor1stState | None = None,
+    doctor_2nd: Doctor2ndState | None = None,
+    treatment: TreatmentState | None = None,
     track_c: OtherTrackState | None = None,
     track_d: DifTrackState | None = None,
 ) -> CandidateRow:
@@ -44,13 +59,17 @@ def _row(
         pipeline_added_at=datetime(2026, 4, 1),
         period=period or PeriodState(),
         coke=coke or CokeState(),
-        track_b=track_b or AnalysisTrackState(kind=TrackStateKind.EMPTY),
+        track_b=AnalysisTrackState(),  # transitional; field removed in D2
         track_c=track_c or OtherTrackState(kind=TrackStateKind.EMPTY),
         track_d=track_d or DifTrackState(),
         final=None,
         card_mode=CardMode.NORMAL,
         priority_group=PriorityGroup.IDLE,
         sort_key=(0, 0, 0.0, 0),
+        analyses=analyses or AnalysesState(),
+        doctor_1st=doctor_1st or Doctor1stState(),
+        doctor_2nd=doctor_2nd or Doctor2ndState(),
+        treatment=treatment or TreatmentState(),
     )
 
 
@@ -78,8 +97,8 @@ def test_closed_success_coke() -> None:
 
 def test_closed_negative_treatment() -> None:
     row = _row(
-        track_b=AnalysisTrackState(
-            kind=TrackStateKind.CLOSED_NEGATIVE,
+        treatment=TreatmentState(
+            kind=TrackBStageKind.CLOSED_NEGATIVE,
             closed_at=date(2026, 4, 8),
             treatment_end_date=date(2026, 4, 8),
         )
@@ -91,8 +110,8 @@ def test_closed_negative_treatment() -> None:
 
 def test_closed_success_analyses() -> None:
     row = _row(
-        track_b=AnalysisTrackState(
-            kind=TrackStateKind.CLOSED_SUCCESS, closed_at=date(2026, 4, 8)
+        analyses=AnalysesState(
+            kind=TrackBStageKind.CLOSED_SUCCESS, closed_at=date(2026, 4, 8)
         )
     )
     line, short = build_idle_line(row, TODAY)
@@ -140,8 +159,8 @@ def test_most_recent_close_wins() -> None:
     row = _row(
         period=PeriodState(kind=PeriodKind.CANCELLED, closed_at=date(2026, 3, 20)),
         coke=CokeState(),
-        track_b=AnalysisTrackState(
-            kind=TrackStateKind.CLOSED_SUCCESS, closed_at=date(2026, 4, 15)
+        analyses=AnalysesState(
+            kind=TrackBStageKind.CLOSED_SUCCESS, closed_at=date(2026, 4, 15)
         ),
     )
     line, short = build_idle_line(row, TODAY)
@@ -175,8 +194,8 @@ def test_uz_language() -> None:
 
 def test_idle_negative_treatment_has_short() -> None:
     row = _row(
-        track_b=AnalysisTrackState(
-            kind=TrackStateKind.CLOSED_NEGATIVE,
+        treatment=TreatmentState(
+            kind=TrackBStageKind.CLOSED_NEGATIVE,
             closed_at=date(2026, 4, 8),
             treatment_end_date=date(2026, 4, 8),
             full_ru="не лечилась",
@@ -190,8 +209,8 @@ def test_idle_negative_treatment_has_short() -> None:
 
 def test_idle_negative_treatment_no_short() -> None:
     row = _row(
-        track_b=AnalysisTrackState(
-            kind=TrackStateKind.CLOSED_NEGATIVE,
+        treatment=TreatmentState(
+            kind=TrackBStageKind.CLOSED_NEGATIVE,
             closed_at=date(2026, 4, 8),
             treatment_end_date=date(2026, 4, 8),
         )
@@ -217,8 +236,8 @@ def test_idle_negative_other_has_short() -> None:
 
 def test_idle_success_no_short() -> None:
     row = _row(
-        track_b=AnalysisTrackState(
-            kind=TrackStateKind.CLOSED_SUCCESS, closed_at=date(2026, 4, 8)
+        analyses=AnalysesState(
+            kind=TrackBStageKind.CLOSED_SUCCESS, closed_at=date(2026, 4, 8)
         )
     )
     line, short = build_idle_line(row, TODAY)
@@ -263,9 +282,8 @@ class TestIdleLineDoctorIcons:
 
     def test_doctor_1st_rejection_shows_red_circle(self) -> None:
         row = _row(
-            track_b=AnalysisTrackState(
-                kind=TrackStateKind.CLOSED_NEGATIVE,
-                substage="doctor_1st",
+            doctor_1st=Doctor1stState(
+                kind=TrackBStageKind.CLOSED_NEGATIVE,
                 closed_at=date(2026, 4, 1),
                 full_ru="не подходит",
             ),
@@ -277,11 +295,10 @@ class TestIdleLineDoctorIcons:
 
     def test_doctor_2nd_rejection_shows_double_coat(self) -> None:
         row = _row(
-            track_b=AnalysisTrackState(
-                kind=TrackStateKind.CLOSED_NEGATIVE,
-                substage="doctor_2nd",
+            doctor_2nd=Doctor2ndState(
+                kind=TrackBStageKind.CLOSED_NEGATIVE,
                 closed_at=date(2026, 4, 1),
-                full_ru="донор не подходит",
+                donor_full_ru="донор не подходит",
             ),
         )
         line, full_text = build_idle_line(row, TODAY)
@@ -290,8 +307,8 @@ class TestIdleLineDoctorIcons:
 
     def test_treatment_closed_shows_sick_icon(self) -> None:
         row = _row(
-            track_b=AnalysisTrackState(
-                kind=TrackStateKind.CLOSED_NEGATIVE,
+            treatment=TreatmentState(
+                kind=TrackBStageKind.CLOSED_NEGATIVE,
                 closed_at=date(2026, 4, 1),
                 treatment_end_date=date(2026, 3, 20),
                 full_ru="не лечилась",
@@ -303,8 +320,8 @@ class TestIdleLineDoctorIcons:
 
     def test_analyses_closed_shows_test_tube(self) -> None:
         row = _row(
-            track_b=AnalysisTrackState(
-                kind=TrackStateKind.CLOSED_NEGATIVE,
+            analyses=AnalysesState(
+                kind=TrackBStageKind.CLOSED_NEGATIVE,
                 closed_at=date(2026, 4, 1),
                 full_ru="пропустила",
             ),

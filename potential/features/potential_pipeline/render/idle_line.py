@@ -6,6 +6,7 @@ from datetime import date
 from typing import Final, NamedTuple
 
 from libs.i18n import _t
+from potential.features.potential_pipeline.render.action_icon import ActionIcon
 from potential.features.potential_pipeline.render.full_text_block import (
     format_full_text_block,
 )
@@ -18,6 +19,18 @@ from potential.models.period_enums import CokeKind, PeriodKind
 _CLOSED: Final[frozenset[TrackStateKind]] = frozenset(
     {TrackStateKind.CLOSED_SUCCESS, TrackStateKind.CLOSED_NEGATIVE}
 )
+_CLOSED_B: Final[tuple[TrackBStageKind, ...]] = (
+    TrackBStageKind.CLOSED_SUCCESS,
+    TrackBStageKind.CLOSED_NEGATIVE,
+)
+
+
+def _bkind(k: TrackBStageKind) -> TrackStateKind:
+    return (
+        TrackStateKind.CLOSED_SUCCESS
+        if k == TrackBStageKind.CLOSED_SUCCESS
+        else TrackStateKind.CLOSED_NEGATIVE
+    )
 
 
 class _IdleCandidate(NamedTuple):
@@ -77,38 +90,55 @@ def build_idle_line(row: CandidateRow, today: date) -> tuple[str, str]:
                 pk.closed_reason_uz or pk.full_uz,
             )
         )
-    if row.track_b.kind in _CLOSED and row.track_b.closed_at is not None:
-        if row.track_b.substage in ("doctor_1st_waiting", "doctor_1st"):
-            icon_b = "🥼"
-        elif row.track_b.substage in ("donor_2nd_waiting", "doctor_2nd"):
-            icon_b = "🥼🥼"
-        elif row.track_b.treatment_end_date is not None:
-            icon_b = "🤒"
-        else:
-            icon_b = "🧪"
-        tb = row.track_b
-        if icon_b == "🥼🥼":
-            text_ru = tb.donor_full_ru or tb.full_ru
-            text_uz = tb.donor_full_uz or tb.full_uz
-            b_kind = (
-                TrackStateKind.CLOSED_SUCCESS
-                if tb.doctor_2nd_kind == TrackBStageKind.CLOSED_SUCCESS
-                else TrackStateKind.CLOSED_NEGATIVE
-            )
-        else:
-            text_ru = tb.full_ru
-            text_uz = tb.full_uz
-            b_kind = tb.kind
-        closed_at = row.track_b.closed_at
-        assert closed_at is not None
+    # One closed candidate per per-stage box (design §4, Level 1). The winner
+    # across all candidates is picked by (close_date, event_id) desc below, so
+    # collection order here does not matter.
+    a = row.analyses
+    if a.kind in _CLOSED_B and a.closed_at is not None:
         candidates.append(
             _IdleCandidate(
-                closed_at,
-                tb.closed_event_id,
-                b_kind,
-                icon_b,
-                text_ru,
-                text_uz,
+                a.closed_at,
+                a.appointment_event_id or 0,
+                _bkind(a.kind),
+                ActionIcon.ANALYSES.value,
+                a.full_ru,
+                a.full_uz,
+            )
+        )
+    t = row.treatment
+    if t.kind in _CLOSED_B and t.closed_at is not None:
+        candidates.append(
+            _IdleCandidate(
+                t.closed_at,
+                t.scheduled_event_id or 0,
+                _bkind(t.kind),
+                ActionIcon.TREATMENT.value,
+                t.full_ru,
+                t.full_uz,
+            )
+        )
+    d1 = row.doctor_1st
+    if d1.kind in _CLOSED_B and d1.closed_at is not None:
+        candidates.append(
+            _IdleCandidate(
+                d1.closed_at,
+                d1.scheduled_event_id or 0,
+                _bkind(d1.kind),
+                ActionIcon.DOCTOR_1ST.value,
+                d1.full_ru,
+                d1.full_uz,
+            )
+        )
+    d2 = row.doctor_2nd
+    if d2.kind in _CLOSED_B and d2.closed_at is not None:
+        candidates.append(
+            _IdleCandidate(
+                d2.closed_at,
+                d2.scheduled_event_id or 0,
+                _bkind(d2.kind),
+                ActionIcon.DOCTOR_2ND.value,
+                d2.donor_full_ru or "",
+                d2.donor_full_uz or "",
             )
         )
     if row.track_c.kind in _CLOSED and row.track_c.closed_at is not None:
@@ -156,7 +186,7 @@ def build_idle_line(row: CandidateRow, today: date) -> tuple[str, str]:
     winner = candidates[0]
     if winner.kind == TrackStateKind.CLOSED_SUCCESS:
         status_icon = "✅"
-    elif winner.domain_icon in ("🥼", "🥼🥼"):
+    elif winner.domain_icon in (ActionIcon.DOCTOR_1ST.value, ActionIcon.DOCTOR_2ND.value):
         status_icon = "🔴"
     else:
         status_icon = "❌"
