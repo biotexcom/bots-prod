@@ -18,14 +18,12 @@ __all__ = [
     "AnalysesMenuSub",
     "CardAction",
     "FilterCategory",
-    "FlowStep",
     "PeriodSub",
     "PeriodSubAction",
     "PotCard",
     "PotFilterMeta",
     "PotFilterPage",
     "PotFilterPick",
-    "PotFlow",
     "PotListOpen",
     "PotListPage",
     "PotRefresh",
@@ -153,17 +151,6 @@ class TransferCb(CallbackData, prefix="xfr"):
     manager_id: int
 
 
-class FlowStep(StrEnum):
-    SAVE_LLM = "save_llm"
-    EDIT_MANUAL = "edit_manual"
-    SAVE_MANUAL = "save_manual"
-    CANCEL = "cancel"
-
-
-class PotFlow(CallbackData, prefix="f"):
-    step: FlowStep
-
-
 class PeriodSubAction(StrEnum):
     """Sub-card actions for Track A (Phase S4).
 
@@ -222,16 +209,13 @@ class TrackBSubAction(StrEnum):
 
     # Sub-treatment card:
     TREATMENT_DONE = "treatment_done"  # [🟢 Готова] → calendar → CLOSED_SUCCESS
-    TREATMENT_RETAKE = "treatment_retake"  # [🧪 Пересдача]
     TREATMENT_PROLONG = "treatment_prolong"  # [📅 Продлить]
-    TREATMENT_RESCHEDULE = "treatment_reschedule"  # [📅 Перенести] — S14 Task 10.4
     TREATMENT_CANCEL = "treatment_cancel"  # [❌ Не лечилась]
     TREATMENT_BACK = "treatment_back"  # [◀ Назад]
 
     # Sub-donor-verdict card (sur+donor program, 1st verdict ok, awaiting 2nd):
     DONOR_OK = "donor_ok"  # [🟢 Готова] — S15c2 DatePicker
     DONOR_REJECTED = "donor_rejected"  # [🔴 Не подходит] — S15c2 LLM
-    DONOR_RESCHEDULE = "donor_resc"  # [📅 Перенести] — S32
     DONOR_BACK = "donor_back"  # [◀ Назад]
 
 

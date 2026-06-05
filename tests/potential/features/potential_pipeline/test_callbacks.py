@@ -6,11 +6,9 @@ from aiogram.filters.callback_data import CallbackData
 from potential.features.potential_pipeline.callbacks import (
     CardAction,
     FilterCategory,
-    FlowStep,
     PotCard,
     PotFilterMeta,
     PotFilterPick,
-    PotFlow,
     PotListOpen,
     PotListPage,
 )
@@ -28,7 +26,6 @@ from potential.models.enums import PotFilterAction
         ),
         (PotFilterMeta(action=PotFilterAction.BACK_TO_LIST), "longest filter meta"),
         (PotCard(action=CardAction.RETURN_TO_QUEUE), "longest card action"),
-        (PotFlow(step=FlowStep.SAVE_MANUAL), "longest flow step"),
     ],
 )
 def test_callback_fits_in_64_bytes(cb: CallbackData, desc: str) -> None:
