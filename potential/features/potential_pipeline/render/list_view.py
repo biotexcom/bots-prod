@@ -94,7 +94,18 @@ def build_list_text(data: ListPageData, *, today: date | None = None) -> str:
             lines.append(ListTemplates.row(index=i, name=display_name, state_lines=sl))
         else:
             view = format_candidate_view(row, today, filter_=data.filter)
-            lines.append(ListTemplates.row(index=i, name=display_name, view=view))
+            if view is None:
+                # No active stage despite a non-NEW/IDLE group (pathological) —
+                # render the 💤 idle line, never a bare name.
+                idle_line, idle_full = build_idle_line(row, today)
+                sl = [idle_line]
+                if idle_full:
+                    sl.append(idle_full)
+                lines.append(
+                    ListTemplates.row(index=i, name=display_name, state_lines=sl)
+                )
+            else:
+                lines.append(ListTemplates.row(index=i, name=display_name, view=view))
     return header + "\n\n" + "\n\n".join(lines)
 
 
