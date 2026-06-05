@@ -1,8 +1,7 @@
 """Track state frozen dataclasses.
 
-PeriodTrackState (S4), OtherTrackState (S6) each carry every field the renderer
-or the next handler needs. (The legacy monolithic Track B state was removed once
-the list and card both read the four per-stage states — design §4, Level 1.)
+OtherTrackState (S6), PeriodState + CokeState (per-subtrack, S31) each carry every
+field the renderer or the next handler needs.
 
 Phase S13 sub-scope A: each track-state grows `full_ru`/`full_uz` populated from
 the source event's `payload["full_ru"]`/`payload["full_uz"]` so the renderer can
@@ -20,39 +19,6 @@ from potential.models.period_enums import CokeKind, PeriodKind
 
 DifPhase = Literal["rescheduled", "injected", "skipped"]
 FlightPhase = Literal["rescheduled", "not_flown", "flown"]
-
-
-@dataclass(frozen=True, slots=True)
-class PeriodTrackState:
-    period_kind: PeriodKind = PeriodKind.EMPTY
-    coke_kind: CokeKind = CokeKind.EMPTY
-
-    # WAITING-only fields (period):
-    expected: date | None = None
-    overdue_days: int = 0
-    extension_count: int = 0
-    waiting_event_id: int | None = None
-
-    # S20a: period date preserved for multi-line card rendering.
-    period_date: date | None = None
-
-    # ACTIVE-only fields (coke):
-    coke_start: date | None = None
-    coke_day: int = 0
-    coke_event_id: int | None = None
-
-    # CLOSED fields:
-    closed_at: date | None = None
-    closed_reason_code: str | None = None
-    coke_total_days: int = 0
-    closed_reason_ru: str = ""
-    closed_reason_uz: str = ""
-
-    # S31: split accordion fields — each subtrack owns its own text.
-    period_full_ru: str = ""
-    period_full_uz: str = ""
-    coke_full_ru: str = ""
-    coke_full_uz: str = ""
 
 
 @dataclass(frozen=True, slots=True)

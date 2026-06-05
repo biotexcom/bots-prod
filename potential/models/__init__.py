@@ -15,7 +15,6 @@ from potential.models.track_state import (
     CokeState,
     OtherTrackState,
     PeriodState,
-    PeriodTrackState,
 )
 
 __all__ = [
@@ -29,7 +28,6 @@ __all__ = [
     "ListPageData",
     "OtherTrackState",
     "PeriodState",
-    "PeriodTrackState",
     "ReasonCode",
     "TrackKind",
     "TrackStateKind",

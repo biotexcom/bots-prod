@@ -42,7 +42,7 @@ from potential.models.period_enums import CokeKind
 from potential.providers.normalizer import NormalizerProcessManager
 from potential.repositories.candidate_events_repo import CandidateEventsRepository
 from potential.services.period_service import PeriodService
-from potential.services.track_state.period import compute_track_a
+from potential.services.track_state.period import compute_coke
 from tests.conftest import create_test_contact_pg
 
 pytestmark = [
@@ -119,8 +119,8 @@ async def test_coke_extend_full_chain_blanks_draft_and_persists_event(  # type: 
     await period.start_coke(
         contact_id=contact.id, telegram_id=_TID, start_date=date(2026, 5, 14)
     )
-    pre = compute_track_a(await repo.get_for_contact(contact.id), now=date(2026, 5, 30))
-    assert pre.coke_kind == CokeKind.ACTIVE
+    pre = compute_coke(await repo.get_for_contact(contact.id), now=date(2026, 5, 30))
+    assert pre.kind == CokeKind.ACTIVE
     assert pre.extension_count == 0
 
     # --- Wire the mocked Claude process manager (APP-scoped singleton). -------
@@ -148,10 +148,10 @@ async def test_coke_extend_full_chain_blanks_draft_and_persists_event(  # type: 
         await e2e_bot.click_button(FlowStepCb(step=FlowStepAction.CONFIRM).pack())
 
     # --- Assert: extension persisted. ---------------------------------------
-    post = compute_track_a(
+    post = compute_coke(
         await repo.get_for_contact(contact.id), now=date(2026, 5, 30)
     )
-    assert post.coke_kind == CokeKind.ACTIVE
+    assert post.kind == CokeKind.ACTIVE
     assert post.extension_count == 1, "продление должно записать coke_extended событие"
 
     # --- Assert: no streaming draft is left showing a waiting phrase. --------

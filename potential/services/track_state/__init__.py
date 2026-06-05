@@ -11,7 +11,6 @@ from potential.services.track_state.other import compute_track_c
 from potential.services.track_state.period import (
     compute_coke,
     compute_period,
-    compute_track_a,
 )
 
 __all__ = [
@@ -20,7 +19,6 @@ __all__ = [
     "compute_coke",
     "compute_finality",
     "compute_period",
-    "compute_track_a",
     "compute_track_c",
     "compute_track_d",
 ]

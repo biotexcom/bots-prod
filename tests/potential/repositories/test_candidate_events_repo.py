@@ -298,7 +298,7 @@ class TestRepository:
         test_pool: asyncpg.Pool,
         cleanup_pg: None,
     ) -> None:
-        """PM-S4-9: compute_track_a fold requires events in
+        """PM-S4-9: the per-stage folds require events in
         (created_at, id) ascending order. Regression test pins the contract."""
         await run_migrations(test_pool)
         contact = await create_test_contact_pg(test_pool)
@@ -330,7 +330,7 @@ class TestRepository:
         ids = [e.id for e in events]
         assert ids == sorted(ids), (
             "get_for_contact must return events in (created_at, id) ascending "
-            "order; compute_track_a fold depends on it (PM-S4-9)."
+            "order; the per-stage folds depend on it (PM-S4-9)."
         )
         # Also verify the insertion order was preserved despite reverse-semantic names.
         assert ids == [third, second, first]

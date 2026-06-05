@@ -1,4 +1,4 @@
-"""Tests for compute_coke (S26 split from compute_track_a)."""
+"""Tests for compute_coke (S26 per-stage split)."""
 
 from __future__ import annotations
 
