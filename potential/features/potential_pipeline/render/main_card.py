@@ -31,10 +31,7 @@ from potential.features.potential_pipeline.templates.main_card import (
 from potential.models.card_data import PotentialCardData
 from potential.models.enums import CardMode, TrackBStageKind, TrackStateKind
 from potential.models.period_enums import CokeKind, PeriodKind
-from potential.models.track_state import (
-    AnalysisTrackState,
-    OtherTrackState,
-)
+from potential.models.track_state import OtherTrackState
 
 logger = structlog.get_logger(__name__)
 
@@ -150,9 +147,7 @@ def _is_track_a_active(card: PotentialCardData) -> bool:
     return card.period.kind == PeriodKind.WAITING or card.coke.kind == CokeKind.ACTIVE
 
 
-def _is_track_bc_active(
-    track: AnalysisTrackState | OtherTrackState,
-) -> bool:
+def _is_track_bc_active(track: OtherTrackState) -> bool:
     return track.kind not in _INACTIVE_KINDS
 
 

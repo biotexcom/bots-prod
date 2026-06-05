@@ -15,7 +15,6 @@ from potential.models.enums import (
     SubFilterKind,
 )
 from potential.models.track_state import (
-    AnalysisTrackState,
     CokeState,
     DifTrackState,
     OtherTrackState,
@@ -50,7 +49,6 @@ class CandidateRow:
     pipeline_added_at: datetime
     period: PeriodState
     coke: CokeState
-    track_b: AnalysisTrackState
     track_c: OtherTrackState
     final: FinalState | None
     card_mode: CardMode

@@ -74,7 +74,6 @@ class TraineeCardService:
             events=events,
             period=f.period,
             coke=f.coke,
-            track_b=f.track_b,
             analyses=f.analyses,
             treatment=f.treatment,
             doctor_1st=f.doctor_1st,

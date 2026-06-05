@@ -76,7 +76,6 @@ class FilterCountsService:
                 pipeline_added_at=_EPOCH,
                 period=f.period,
                 coke=f.coke,
-                track_b=f.track_b,
                 track_c=f.track_c,
                 track_d=f.track_d,
                 final=f.final,

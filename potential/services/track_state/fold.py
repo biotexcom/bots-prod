@@ -22,7 +22,6 @@ from potential.models.doctor_1st_state import Doctor1stState
 from potential.models.doctor_2nd_state import Doctor2ndState
 from potential.models.enums import CardMode
 from potential.models.track_state import (
-    AnalysisTrackState,
     CokeState,
     DifTrackState,
     OtherTrackState,
@@ -34,7 +33,6 @@ from potential.services.track_state import (
     compute_coke,
     compute_finality,
     compute_period,
-    compute_track_b,
     compute_track_c,
     compute_track_d,
 )
@@ -47,15 +45,15 @@ from potential.services.track_state.finality import FinalState
 
 @dataclass(frozen=True, slots=True)
 class FoldedStates:
-    """The 7 shared track states folded from one event list, once.
+    """The shared track states folded from one event list, once.
 
-    The 4 per-stage track-B boxes (analyses/doctor_1st/doctor_2nd/treatment) are
-    folded here too — list + card both read the SAME boxes (design §4, Level 1).
+    Track B is the 4 per-stage boxes (analyses/doctor_1st/doctor_2nd/treatment)
+    — list + card both read the SAME boxes (design §4, Level 1). The old monolith
+    `compute_track_b`/`AnalysisTrackState` is gone.
     """
 
     period: PeriodState
     coke: CokeState
-    track_b: AnalysisTrackState
     track_c: OtherTrackState
     track_d: DifTrackState
     final: FinalState | None
@@ -78,11 +76,10 @@ def fold_card_states(
     """
     period = compute_period(events, now=now)
     coke = compute_coke(events, now=now)
-    track_b = compute_track_b(events, now=now, program_type=program_type)
     track_c = compute_track_c(events, now=now)
     track_d = compute_track_d(events)
     final = compute_finality(events)
-    mode = compute_card_mode(events, (period, coke, track_b, track_c), final)
+    mode = compute_card_mode(events, (period, coke, track_c), final)
     analyses = compute_analyses(events, now=now)
     doctor_1st = compute_doctor_1st(events, now=now)
     doctor_2nd = compute_doctor_2nd(events, now=now, program_type=program_type)
@@ -90,7 +87,6 @@ def fold_card_states(
     return FoldedStates(
         period=period,
         coke=coke,
-        track_b=track_b,
         track_c=track_c,
         track_d=track_d,
         final=final,

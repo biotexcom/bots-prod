@@ -259,7 +259,6 @@ class ListPageService:
             pipeline_added_at=contact.pipeline_added_at,
             period=f.period,
             coke=f.coke,
-            track_b=f.track_b,
             track_c=f.track_c,
             final=f.final,
             card_mode=f.mode,

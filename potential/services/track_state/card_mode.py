@@ -8,14 +8,13 @@ from __future__ import annotations
 from potential.models.candidate_event import CandidateEvent
 from potential.models.enums import CardMode, EventType, FinalStatus, TrackStateKind
 from potential.models.track_state import (
-    AnalysisTrackState,
     CokeState,
     OtherTrackState,
     PeriodState,
 )
 from potential.services.track_state.finality import FinalState
 
-type _Tracks = tuple[PeriodState, CokeState, AnalysisTrackState, OtherTrackState]
+type _Tracks = tuple[PeriodState, CokeState, OtherTrackState]
 
 
 def compute_card_mode(
@@ -28,6 +27,6 @@ def compute_card_mode(
         return CardMode.IN_PROGRAM
     if any(e.event_type == EventType.CONTACT_REJECTED for e in events):
         return CardMode.REJECTED
-    if tracks[3].kind == TrackStateKind.OTHER_ACTIVE:
+    if tracks[2].kind == TrackStateKind.OTHER_ACTIVE:
         return CardMode.OTHER_ACTIVE
     return CardMode.NORMAL
