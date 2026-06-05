@@ -75,13 +75,6 @@ def test_body_fallback_when_no_flight_date(ru_lang: None) -> None:
     assert "✈️ Вылет" in text
 
 
-def test_sub_final_new_text_with_error_banner(ru_lang: None) -> None:
-    _ = ru_lang
-    card = _card()
-    text = build_sub_final_new_text(card=card, error_banner="\n\n🔴 Error")
-    assert "🔴 Error" in text
-
-
 def test_keyboard_2x2_layout(ru_lang: None) -> None:
     _ = ru_lang
     kb = build_sub_final_new_keyboard(contact_id=42)

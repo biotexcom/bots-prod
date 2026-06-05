@@ -73,10 +73,9 @@ async def repost_main_card_fresh(
     old_msg_id: int,
     clutter_msg_ids: list[int],
     webapp_url: str = "",
-    error_banner: str = "",
 ) -> int:
     """Delete old card + clutter, send the card anew at the bottom, persist id."""
-    text = build_main_card_text(card, error_banner=error_banner)
+    text = build_main_card_text(card)
     kb = build_main_card_keyboard(card, webapp_url=webapp_url)
     new_id = await _delete_then_send_persist(
         bot,

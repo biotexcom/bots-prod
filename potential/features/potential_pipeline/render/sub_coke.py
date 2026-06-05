@@ -40,14 +40,13 @@ def build_sub_coke_text(
     card: PotentialCardData,
     state: CokeState,
     now: date,
-    error_banner: str = "",
 ) -> str:
     coke_line = build_coke_track_line(state, now, prev_close=state.prev_close_reason)
     body = coke_line.text if coke_line else ""
     full_block = format_full_text_block(full_ru=state.full_ru, full_uz=state.full_uz)
     program_type = compute_effective_program(card.contact, card.events)
     header = build_subcard_header(card, program_type=program_type)
-    return f"{header}\n\n{body}{full_block}{error_banner}"
+    return f"{header}\n\n{body}{full_block}"
 
 
 def _btn(
@@ -103,13 +102,11 @@ async def render_sub_coke(
     state: CokeState,
     msg_id: int,
     now: date | None = None,
-    error_banner: str = "",
 ) -> None:
     text = build_sub_coke_text(
         card=card,
         state=state,
         now=now or business_today(),
-        error_banner=error_banner,
     )
     await edit_message(
         bot,
@@ -144,7 +141,6 @@ def fire_and_forget_sub_coke_render(
     card: PotentialCardData,
     state: CokeState,
     msg_id: int,
-    error_banner: str = "",
 ) -> None:
     task = asyncio.create_task(
         render_sub_coke(
@@ -153,7 +149,6 @@ def fire_and_forget_sub_coke_render(
             card=card,
             state=state,
             msg_id=msg_id,
-            error_banner=error_banner,
         ),
         name=f"pot-sub-coke-{telegram_id}-{card.contact.id}",
     )

@@ -93,11 +93,3 @@ class TestBuildSubDoctor1stText:
             now=date(2026, 5, 20),
         )
         assert "🥼" in text
-
-    def test_error_banner_appended(self) -> None:
-        text = build_sub_doctor_1st_text(
-            card=_mock_card(),
-            now=date(2026, 5, 20),
-            error_banner="\n🔴 Ошибка",
-        )
-        assert "🔴 Ошибка" in text

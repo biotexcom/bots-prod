@@ -42,7 +42,6 @@ def build_sub_doctor_1st_text(
     *,
     card: PotentialCardData,
     now: date,
-    error_banner: str = "",
 ) -> str:
     program_type = compute_effective_program(card.contact, card.events)
     header = build_subcard_header(card, program_type=program_type)
@@ -52,7 +51,7 @@ def build_sub_doctor_1st_text(
         body = f"{circle} {format_date_with_relative(ActionIcon.DOCTOR_1ST.value, d, now, warn=True)}"
     else:
         body = ActionIcon.DOCTOR_1ST.value
-    return f"{header}\n\n{body}{error_banner}"
+    return f"{header}\n\n{body}"
 
 
 def _btn(
@@ -92,12 +91,10 @@ async def render_sub_doctor_1st(
     card: PotentialCardData,
     msg_id: int,
     now: date | None = None,
-    error_banner: str = "",
 ) -> None:
     text = build_sub_doctor_1st_text(
         card=card,
         now=now or business_today(),
-        error_banner=error_banner,
     )
     await edit_message(
         bot,
@@ -128,7 +125,6 @@ def fire_and_forget_sub_doctor_1st_render(
     *,
     card: PotentialCardData,
     msg_id: int,
-    error_banner: str = "",
 ) -> None:
     task = asyncio.create_task(
         render_sub_doctor_1st(
@@ -136,7 +132,6 @@ def fire_and_forget_sub_doctor_1st_render(
             telegram_id,
             card=card,
             msg_id=msg_id,
-            error_banner=error_banner,
         ),
         name=f"pot-sub-doctor-1st-{telegram_id}-{card.contact.id}",
     )

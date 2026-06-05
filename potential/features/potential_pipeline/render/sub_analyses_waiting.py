@@ -44,7 +44,6 @@ def build_sub_analyses_waiting_text(
     *,
     card: PotentialCardData,
     now: date,
-    error_banner: str = "",
 ) -> str:
     # Bug 5: render from the per-stage analyses fold, not the diverged Track-B
     # state that callers used to thread through `state=`.
@@ -57,11 +56,11 @@ def build_sub_analyses_waiting_text(
             contact_id=card.contact.id,
             kind=a.kind.value,
         )
-        return f"{header}\n\n{ActionIcon.ANALYSES.value}{error_banner}"
+        return f"{header}\n\n{ActionIcon.ANALYSES.value}"
     circle = active_circle(a.appointment_date, now)
     body = f"{circle} {format_date_with_relative(ActionIcon.ANALYSES.value, a.appointment_date, now)}"
     full_block = format_full_text_block(full_ru=a.full_ru, full_uz=a.full_uz)
-    return f"{header}\n\n{body}{full_block}{error_banner}"
+    return f"{header}\n\n{body}{full_block}"
 
 
 def _btn(
@@ -98,12 +97,10 @@ async def render_sub_analyses_waiting(
     card: PotentialCardData,
     msg_id: int,
     now: date | None = None,
-    error_banner: str = "",
 ) -> None:
     text = build_sub_analyses_waiting_text(
         card=card,
         now=now or business_today(),
-        error_banner=error_banner,
     )
     await edit_message(
         bot,
@@ -134,7 +131,6 @@ def fire_and_forget_sub_analyses_waiting_render(
     *,
     card: PotentialCardData,
     msg_id: int,
-    error_banner: str = "",
 ) -> None:
     task = asyncio.create_task(
         render_sub_analyses_waiting(
@@ -142,7 +138,6 @@ def fire_and_forget_sub_analyses_waiting_render(
             telegram_id,
             card=card,
             msg_id=msg_id,
-            error_banner=error_banner,
         ),
         name=f"pot-sub-analyses-waiting-{telegram_id}-{card.contact.id}",
     )

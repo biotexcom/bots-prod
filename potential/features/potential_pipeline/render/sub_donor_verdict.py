@@ -42,7 +42,6 @@ def build_sub_donor_verdict_text(
     *,
     card: PotentialCardData,
     now: date | None = None,
-    error_banner: str = "",
 ) -> str:
     # Bug 5: the 2nd-doctor waiting screen shows the EXPECTED verdict date —
     # card.doctor_2nd.scheduled_date. The old code read donor_verdict_at, which
@@ -59,9 +58,9 @@ def build_sub_donor_verdict_text(
             contact_id=card.contact.id,
             kind=card.doctor_2nd.kind.value,
         )
-        return f"{header}\n\n{ActionIcon.DOCTOR_2ND.value}{error_banner}"
+        return f"{header}\n\n{ActionIcon.DOCTOR_2ND.value}"
     body = format_date_with_relative(ActionIcon.DOCTOR_2ND.value, d, now, warn=True)
-    return f"{header}\n\n{body}{error_banner}"
+    return f"{header}\n\n{body}"
 
 
 def _btn(
@@ -98,12 +97,10 @@ async def render_sub_donor_verdict(
     card: PotentialCardData,
     msg_id: int,
     now: date | None = None,
-    error_banner: str = "",
 ) -> None:
     text = build_sub_donor_verdict_text(
         card=card,
         now=now or business_today(),
-        error_banner=error_banner,
     )
     await edit_message(
         bot,
@@ -134,7 +131,6 @@ def fire_and_forget_sub_donor_verdict_render(
     *,
     card: PotentialCardData,
     msg_id: int,
-    error_banner: str = "",
 ) -> None:
     task = asyncio.create_task(
         render_sub_donor_verdict(
@@ -142,7 +138,6 @@ def fire_and_forget_sub_donor_verdict_render(
             telegram_id,
             card=card,
             msg_id=msg_id,
-            error_banner=error_banner,
         ),
         name=f"pot-sub-donor-verdict-{telegram_id}-{card.contact.id}",
     )

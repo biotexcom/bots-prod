@@ -76,13 +76,6 @@ def test_body_fallback_when_no_dif_date(ru_lang: None) -> None:
     assert "💉 ДИФ" in text
 
 
-def test_sub_dif_text_with_error_banner(ru_lang: None) -> None:
-    _ = ru_lang
-    card = _card()
-    text = build_sub_dif_text(card=card, error_banner="\n\n🔴 Error")
-    assert "🔴 Error" in text
-
-
 def test_keyboard_2x2_layout(ru_lang: None) -> None:
     _ = ru_lang
     kb = build_sub_dif_keyboard(contact_id=42)

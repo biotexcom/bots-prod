@@ -49,14 +49,14 @@ def _track_b_label() -> str:
     )
 
 
-def build_main_card_text(card: PotentialCardData, *, error_banner: str = "") -> str:
+def build_main_card_text(card: PotentialCardData) -> str:
     program_type = compute_effective_program(card.contact, card.events)
     header = build_main_card_header(
         card,
         program_type=program_type,
     )
     body = _build_card_body(card)
-    return f"{header}\n\n{body}{error_banner}"
+    return f"{header}\n\n{body}"
 
 
 def _build_card_body(card: PotentialCardData, *, today: date | None = None) -> str:
@@ -354,14 +354,10 @@ async def render_main_card(
     *,
     msg_id: int,
     webapp_url: str = "",
-    error_banner: str = "",
 ) -> None:
     """Phase S12 §1 — render with `parse_mode=HTML` for `<blockquote>` support.
-
-    Phase S13 §8: `error_banner` appended after the body for the LLM-failure
-    surface; default empty string preserves the happy-path render.
     """
-    text = build_main_card_text(card, error_banner=error_banner)
+    text = build_main_card_text(card)
     kb = build_main_card_keyboard(card, webapp_url=webapp_url)
     await edit_message(
         bot,
@@ -393,7 +389,6 @@ def fire_and_forget_card_render(
     *,
     msg_id: int,
     webapp_url: str = "",
-    error_banner: str = "",
 ) -> None:
     task = asyncio.create_task(
         render_main_card(
@@ -402,7 +397,6 @@ def fire_and_forget_card_render(
             card,
             msg_id=msg_id,
             webapp_url=webapp_url,
-            error_banner=error_banner,
         ),
         name=f"pot-card-render-{telegram_id}-{card.contact.id}",
     )

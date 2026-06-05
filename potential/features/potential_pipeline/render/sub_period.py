@@ -42,7 +42,6 @@ def build_sub_period_text(
     card: PotentialCardData,
     state: PeriodState,
     now: date,
-    error_banner: str = "",
 ) -> str:
     assert state.expected is not None
     circle = active_circle(state.expected, now)
@@ -50,7 +49,7 @@ def build_sub_period_text(
     full_block = format_full_text_block(full_ru=state.full_ru, full_uz=state.full_uz)
     program_type = compute_effective_program(card.contact, card.events)
     header = build_subcard_header(card, program_type=program_type)
-    return f"{header}\n\n{body}{full_block}{error_banner}"
+    return f"{header}\n\n{body}{full_block}"
 
 
 def _btn(
@@ -101,13 +100,11 @@ async def render_sub_period(
     state: PeriodState,
     msg_id: int,
     now: date | None = None,
-    error_banner: str = "",
 ) -> None:
     text = build_sub_period_text(
         card=card,
         state=state,
         now=now or business_today(),
-        error_banner=error_banner,
     )
     kb = build_sub_period_keyboard(contact_id=card.contact.id)
     await edit_message(
@@ -140,7 +137,6 @@ def fire_and_forget_sub_period_render(
     card: PotentialCardData,
     state: PeriodState,
     msg_id: int,
-    error_banner: str = "",
 ) -> None:
     task = asyncio.create_task(
         render_sub_period(
@@ -149,7 +145,6 @@ def fire_and_forget_sub_period_render(
             card=card,
             state=state,
             msg_id=msg_id,
-            error_banner=error_banner,
         ),
         name=f"pot-sub-period-{telegram_id}-{card.contact.id}",
     )

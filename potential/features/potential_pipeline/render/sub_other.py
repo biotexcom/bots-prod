@@ -47,7 +47,6 @@ def build_sub_other_text(
     card: PotentialCardData,
     state: OtherTrackState,
     now: date,
-    error_banner: str = "",
 ) -> str:
     assert state.end_date is not None
     circle = active_circle(state.end_date, now)
@@ -57,7 +56,7 @@ def build_sub_other_text(
         body = f"{body}\n{full_block}"
     program_type = compute_effective_program(card.contact, card.events)
     header = build_subcard_header(card, program_type=program_type)
-    return f"{header}\n\n{body}{error_banner}"
+    return f"{header}\n\n{body}"
 
 
 def _btn(
@@ -98,13 +97,11 @@ async def render_sub_other(
     state: OtherTrackState,
     msg_id: int,
     now: date | None = None,
-    error_banner: str = "",
 ) -> None:
     text = build_sub_other_text(
         card=card,
         state=state,
         now=now or business_today(),
-        error_banner=error_banner,
     )
     kb = build_sub_other_keyboard(contact_id=card.contact.id)
     # S13 §4.1: HTML mode required for `<blockquote expandable>` accordion.
@@ -138,7 +135,6 @@ def fire_and_forget_sub_other_render(
     card: PotentialCardData,
     state: OtherTrackState,
     msg_id: int,
-    error_banner: str = "",
 ) -> None:
     task = asyncio.create_task(
         render_sub_other(
@@ -147,7 +143,6 @@ def fire_and_forget_sub_other_render(
             card=card,
             state=state,
             msg_id=msg_id,
-            error_banner=error_banner,
         ),
         name=f"pot-sub-other-{telegram_id}-{card.contact.id}",
     )

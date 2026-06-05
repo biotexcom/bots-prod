@@ -45,7 +45,6 @@ def build_sub_treatment_text(
     *,
     card: PotentialCardData,
     now: date,
-    error_banner: str = "",
 ) -> str:
     # Bug 5: render from the per-stage treatment fold, not the Track-B state.
     t = card.treatment
@@ -57,13 +56,13 @@ def build_sub_treatment_text(
             contact_id=card.contact.id,
             kind=t.kind.value,
         )
-        return f"{header}\n\n{ActionIcon.TREATMENT.value}{error_banner}"
+        return f"{header}\n\n{ActionIcon.TREATMENT.value}"
     circle = active_circle(t.treatment_end_date, now)
     body = f"{circle} {format_date_with_relative(ActionIcon.TREATMENT.value, t.treatment_end_date, now)}"
     full_block = format_full_text_block(full_ru=t.full_ru, full_uz=t.full_uz)
     if full_block:
         body = f"{body}\n{full_block}"
-    return f"{header}\n\n{body}{error_banner}"
+    return f"{header}\n\n{body}"
 
 
 def _btn(
@@ -100,12 +99,10 @@ async def render_sub_treatment(
     card: PotentialCardData,
     msg_id: int,
     now: date | None = None,
-    error_banner: str = "",
 ) -> None:
     text = build_sub_treatment_text(
         card=card,
         now=now or business_today(),
-        error_banner=error_banner,
     )
     # S13 §4.1: HTML mode required for `<blockquote expandable>` accordion.
     await edit_message(
@@ -137,7 +134,6 @@ def fire_and_forget_sub_treatment_render(
     *,
     card: PotentialCardData,
     msg_id: int,
-    error_banner: str = "",
 ) -> None:
     task = asyncio.create_task(
         render_sub_treatment(
@@ -145,7 +141,6 @@ def fire_and_forget_sub_treatment_render(
             telegram_id,
             card=card,
             msg_id=msg_id,
-            error_banner=error_banner,
         ),
         name=f"pot-sub-treatment-{telegram_id}-{card.contact.id}",
     )

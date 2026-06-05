@@ -42,7 +42,6 @@ def build_sub_dif_text(
     *,
     card: PotentialCardData,
     now: date | None = None,
-    error_banner: str = "",
 ) -> str:
     if now is None:
         now = business_today()
@@ -60,7 +59,7 @@ def build_sub_dif_text(
             body = f"{body}\n{full_block}"
     else:
         body = SubDifTemplates.body()
-    return f"{header}\n\n{body}{error_banner}"
+    return f"{header}\n\n{body}"
 
 
 def _btn(
@@ -99,9 +98,8 @@ async def render_sub_dif(
     *,
     card: PotentialCardData,
     msg_id: int,
-    error_banner: str = "",
 ) -> None:
-    text = build_sub_dif_text(card=card, error_banner=error_banner)
+    text = build_sub_dif_text(card=card)
     kb = build_sub_dif_keyboard(contact_id=card.contact.id)
     await edit_message(
         bot,
@@ -132,7 +130,6 @@ def fire_and_forget_sub_dif_render(
     *,
     card: PotentialCardData,
     msg_id: int,
-    error_banner: str = "",
 ) -> None:
     task = asyncio.create_task(
         render_sub_dif(
@@ -140,7 +137,6 @@ def fire_and_forget_sub_dif_render(
             telegram_id,
             card=card,
             msg_id=msg_id,
-            error_banner=error_banner,
         ),
         name=f"pot-sub-dif-{telegram_id}-{card.contact.id}",
     )
