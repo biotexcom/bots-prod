@@ -12,7 +12,6 @@ from potential.models.enums import (
 )
 from potential.models.list_page import CandidateRow, ListPageData
 from potential.models.track_state import (
-    AnalysisTrackState,
     CokeState,
     OtherTrackState,
     PeriodState,
@@ -20,7 +19,6 @@ from potential.models.track_state import (
 )
 
 __all__ = [
-    "AnalysisTrackState",
     "CandidateEvent",
     "CandidateRow",
     "CardMode",

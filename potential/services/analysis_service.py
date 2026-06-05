@@ -16,8 +16,9 @@ aggregates; S4 PeriodService had 6 methods for 2 sub-aggregates).
 Event ordering: record_verdict_treatment + record_verdict_rejected use
 EventBulkWriter.append_many(events_in_order) -- the list-order MUST be
 preserved by the repository (created_at ties broken by serial id, monotonic
-within one transaction). compute_track_b folds in (created_at, id) order,
-so swapping the result and the follow-up event would corrupt state.
+within one transaction). The per-stage Track B folds process events in
+(created_at, id) order, so swapping the result and the follow-up event would
+corrupt state.
 
 Timezone contract: callers MUST pass `business_today()` (or a business-tz
 date derived from user input) for date parameters. The service blindly
@@ -281,7 +282,7 @@ class AnalysisService:
         full_uz: str = "",
     ) -> tuple[int, int]:
         # ANALYSIS_RESULT MUST come BEFORE ACTION_SCHEDULED(treatment) --
-        # compute_track_b reads result first to enable TREATMENT_ACTIVE transition.
+        # compute_treatment reads result first to enable the active-treatment transition.
         ids = await self._bulk.append_many(
             [
                 {

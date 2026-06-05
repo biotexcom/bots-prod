@@ -2,9 +2,9 @@
 
 Processes only analysis-related events: ACTION_SCHEDULED(kind=analysis),
 ACTION_EXTENDED on the analysis chain, ANALYSIS_SUBMITTED, ACTION_CANCELLED(no_show).
-Returns AnalysesState (not AnalysisTrackState).
+Returns AnalysesState (one of the four per-stage Track B boxes).
 
-Key differences from the monolithic compute_track_b:
+Key differences from the former monolithic Track B fold:
 - ANALYSIS_SUBMITTED → CLOSED_SUCCESS (no auto-transition to doctor).
 - Reschedule: full_ru/full_uz OVERWRITTEN each time (not accumulated).
 - Ignores treatment, verdict, and donor events entirely.

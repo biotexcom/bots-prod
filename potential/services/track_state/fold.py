@@ -48,8 +48,8 @@ class FoldedStates:
     """The shared track states folded from one event list, once.
 
     Track B is the 4 per-stage boxes (analyses/doctor_1st/doctor_2nd/treatment)
-    — list + card both read the SAME boxes (design §4, Level 1). The old monolith
-    `compute_track_b`/`AnalysisTrackState` is gone.
+    — list + card both read the SAME boxes (design §4, Level 1). The old
+    monolithic Track B state is gone.
     """
 
     period: PeriodState

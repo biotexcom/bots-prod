@@ -1,7 +1,8 @@
 """Track state frozen dataclasses.
 
-PeriodTrackState (S4), AnalysisTrackState (S5), OtherTrackState (S6) each carry
-every field the renderer or the next handler needs.
+PeriodTrackState (S4), OtherTrackState (S6) each carry every field the renderer
+or the next handler needs. (The legacy monolithic Track B state was removed once
+the list and card both read the four per-stage states — design §4, Level 1.)
 
 Phase S13 sub-scope A: each track-state grows `full_ru`/`full_uz` populated from
 the source event's `payload["full_ru"]`/`payload["full_uz"]` so the renderer can
@@ -14,21 +15,11 @@ from dataclasses import dataclass
 from datetime import date
 from typing import Literal
 
-from potential.models.enums import TrackBStageKind, TrackStateKind
+from potential.models.enums import TrackStateKind
 from potential.models.period_enums import CokeKind, PeriodKind
 
 DifPhase = Literal["rescheduled", "injected", "skipped"]
 FlightPhase = Literal["rescheduled", "not_flown", "flown"]
-
-AnalysisSubstage = Literal[
-    "appointment",
-    "doctor_1st_waiting",
-    "treatment",
-    "donor_2nd_waiting",
-    "doctor_1st",
-    "doctor_2nd",
-    "treatment_closed",
-]
 
 
 @dataclass(frozen=True, slots=True)
@@ -96,67 +87,6 @@ class CokeState:
     extension_count: int = 0
     full_ru: str = ""
     full_uz: str = ""
-    prev_close_reason: str | None = None
-    closed_event_id: int = 0
-
-
-@dataclass(frozen=True, slots=True)
-class AnalysisTrackState:
-    kind: TrackStateKind = TrackStateKind.EMPTY
-
-    # Phase S14 Rule 10 — substage discriminator. Drives the icon/label split:
-    #   appointment        → 🧪 Анализы          (active or no_show closed)
-    #   doctor_1st_waiting → 🥼 1-й врач         (active, post-submit pre-verdict)
-    #   doctor_1st         → ✅/❌ 1-й врач      (CLOSED_* with verdict)
-    #   treatment          → ❌ Лечение          (CLOSED_NEGATIVE not_treated)
-    #   donor_2nd_waiting / doctor_2nd → S15 (sur+donor program)
-    #   None               → TREATMENT_ACTIVE / EMPTY (no per-stage label)
-    substage: AnalysisSubstage | None = None
-
-    # ANALYSIS_ACTIVE -- appointment phase (S5):
-    appointment_date: date | None = None
-    appointment_event_id: int | None = None
-    is_retake: bool = False
-    overdue_days: int = 0
-    extension_count: int = 0
-
-    # ANALYSIS_ACTIVE -- submitted phase (post [✅ Сдала]):
-    submitted_at: date | None = None
-    submitted_event_id: int | None = None
-    result_date: date | None = None
-    days_since_submit: int = 0
-
-    # Verdict from analysis_result event:
-    verdict: str | None = None  # "ok" | "treatment_needed" | "rejected"
-
-    # TREATMENT_ACTIVE fields:
-    treatment_description_ru: str = ""
-    treatment_description_uz: str = ""
-    treatment_end_date: date | None = None
-    treatment_event_id: int | None = None
-    treatment_extension_count: int = 0
-    # CLOSED_* fields (success or negative):
-    closed_at: date | None = None
-    closed_reason_code: str | None = None
-    closed_reason_ru: str = ""
-    closed_reason_uz: str = ""
-
-    # S13: bilingual full-text body for the active/closed-state expandable accordion.
-    full_ru: str = ""
-    full_uz: str = ""
-
-    # S15a: donor-verdict fields (sur+donor program only).
-    analysis_result_event_id: int | None = None
-    donor_verdict_at: date | None = None
-    donor_full_ru: str = ""
-    donor_full_uz: str = ""
-
-    # S32: per-stage independent state (submenu button colors + dispatch).
-    analyses_kind: TrackBStageKind = TrackBStageKind.EMPTY
-    doctor_1st_kind: TrackBStageKind = TrackBStageKind.EMPTY
-    doctor_1st_date: date | None = None
-    treatment_kind: TrackBStageKind = TrackBStageKind.EMPTY
-    doctor_2nd_kind: TrackBStageKind = TrackBStageKind.EMPTY
     prev_close_reason: str | None = None
     closed_event_id: int = 0
 

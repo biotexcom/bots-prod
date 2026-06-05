@@ -32,7 +32,6 @@ _MAIN_CARD_RENDER = frozenset(
         "main_card.py",
         "header.py",
         "track_a_line.py",
-        "track_b_line.py",
         "track_c_line.py",
         "sub_period.py",
         "sub_analyses_waiting.py",
