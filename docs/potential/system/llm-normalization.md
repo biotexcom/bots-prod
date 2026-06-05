@@ -14,7 +14,7 @@ Cross-link only; never edit them here.
 | Library text-input LLM router | `libs/flows/text_input_llm.py` (`create_text_input_llm_router`, `TextInputLLMConfig`, `FlowStepCb`/`FlowStepAction`) |
 | CLI process manager | `libs/services/claude_process_manager.py::ClaudeProcessManager` (`MODEL_OPUS`) |
 | Normalizer providers | `potential/providers/normalizer.py` (`NormalizerProcessManager` Sonnet, `TreatmentNormalizerProcessManager` Opus) |
-| Error banner | `render/llm_error_banner.py::format_llm_error_banner`, `templates/llm_error_banner.py::LLMErrorBannerTemplates` |
+| Error banner + classification | `libs/templates/claude_streaming.py::ClaudeStreamingTemplates` (`classify_error` → `ClassifiedError`) — shared by every Claude-CLI flow |
 | Flow screen | `render/flow_screen.py::build_flow_screen_text` |
 | Spam guard during processing | `libs/middleware/dialog/normalizer_kill.py` (+ content-filter) |
 | Unified prompt | `libs/templates/flows.py::flow_prompt_text_input` / `FlowPrompts` |
@@ -40,7 +40,7 @@ Nothing is written to `candidate_events` until the consumer's SAVE — the norma
 
 ## Error categories
 
-`format_llm_error_banner(category)` → `\n\n{banner}` appended to the SOURCE surface (sub-card or main card), three categories (`Literal["transient","system","content"]`): 🔴 transient (retry in a minute), 🚫 system (try later), ⚠️ content (rephrase). No event written; the trainee re-enters via the same button. The banner strings are static (no HTML-escape needed).
+On a Claude-process error, `text_input_cli.py` calls `ClaudeStreamingTemplates.classify_error(error_text)` → `ClassifiedError(text, category, severity)`. Six `category` values (`auth`, `credit_limit`, `server_overloaded`, `timeout`, `rate_limit`, `unknown`) map to two `severity` values via `_SEVERITY`: **transient** (`server_overloaded`, `rate_limit`) → `logger.warning`, banner only (NO error topic); **serious** (`timeout`, `credit_limit`, `auth`, `unknown`) → `logger.error` (→ Telegram error topic). The bilingual `⚠️`-prefixed banner `text` is appended to the SOURCE surface (sub-card or main card); the failed process is killed (`stop_background`); no event is written; the trainee re-enters via the same button. Banner strings are static `_t(ru, uz)` (no HTML-escape needed).
 
 ## Notes
 
