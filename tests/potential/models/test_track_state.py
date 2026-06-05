@@ -1,4 +1,4 @@
-"""Frozen-dataclass invariants for PeriodTrackState (S4) + AnalysisTrackState (S5)."""
+"""Frozen-dataclass invariants for PeriodTrackState (S4) + DifTrackState (S16a)."""
 
 from __future__ import annotations
 
@@ -7,10 +7,8 @@ from datetime import date
 
 import pytest
 
-from potential.models.enums import TrackStateKind
 from potential.models.period_enums import PeriodKind
 from potential.models.track_state import (
-    AnalysisTrackState,
     DifTrackState,
     PeriodTrackState,
 )
@@ -49,69 +47,6 @@ def test_state_is_frozen() -> None:
     s = PeriodTrackState()
     with pytest.raises((AttributeError, TypeError)):
         s.period_kind = PeriodKind.WAITING  # type: ignore[misc]
-
-
-# Phase S5 -- AnalysisTrackState invariants
-
-
-def test_analysis_state_default_is_empty() -> None:
-    state = AnalysisTrackState(kind=TrackStateKind.EMPTY)
-    assert state.kind == TrackStateKind.EMPTY
-    assert state.appointment_date is None
-    assert state.appointment_event_id is None
-    assert state.is_retake is False
-    assert state.overdue_days == 0
-    assert state.extension_count == 0
-    assert state.submitted_at is None
-    assert state.submitted_event_id is None
-    assert state.days_since_submit == 0
-    assert state.verdict is None
-    assert state.treatment_description_ru == ""
-    assert state.treatment_description_uz == ""
-    assert state.treatment_end_date is None
-    assert state.treatment_event_id is None
-    assert state.treatment_extension_count == 0
-    assert state.closed_at is None
-    assert state.closed_reason_code is None
-    assert state.closed_reason_ru == ""
-    assert state.closed_reason_uz == ""
-
-
-def test_analysis_state_is_frozen() -> None:
-    state = AnalysisTrackState(kind=TrackStateKind.EMPTY)
-    with pytest.raises(dataclasses.FrozenInstanceError):
-        state.kind = TrackStateKind.ANALYSIS_ACTIVE  # type: ignore[misc]
-
-
-def test_analysis_state_carries_treatment_fields() -> None:
-    state = AnalysisTrackState(
-        kind=TrackStateKind.TREATMENT_ACTIVE,
-        treatment_end_date=date(2026, 5, 2),
-        treatment_description_ru="бесплодие",
-        treatment_description_uz="bepushtlik",
-        treatment_event_id=42,
-        treatment_extension_count=1,
-    )
-    assert state.kind is TrackStateKind.TREATMENT_ACTIVE
-    assert state.treatment_end_date == date(2026, 5, 2)
-    assert state.treatment_extension_count == 1
-    assert state.treatment_description_ru == "бесплодие"
-    assert state.treatment_description_uz == "bepushtlik"
-    assert state.treatment_event_id == 42
-
-
-def test_analysis_state_carries_appointment_fields() -> None:
-    state = AnalysisTrackState(
-        kind=TrackStateKind.ANALYSIS_ACTIVE,
-        appointment_date=date(2026, 4, 22),
-        appointment_event_id=10,
-        is_retake=True,
-        extension_count=2,
-    )
-    assert state.appointment_date == date(2026, 4, 22)
-    assert state.appointment_event_id == 10
-    assert state.is_retake is True
-    assert state.extension_count == 2
 
 
 # Phase S16a -- DifTrackState invariants

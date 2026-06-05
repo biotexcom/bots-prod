@@ -12,7 +12,6 @@ from potential.models.enums import (
     TrackStateKind,
 )
 from potential.models.track_state import (
-    AnalysisTrackState,
     CokeState,
     OtherTrackState,
     PeriodState,
@@ -23,7 +22,6 @@ from potential.services.track_state.finality import FinalState
 EMPTY_TRACKS = (
     PeriodState(),
     CokeState(),
-    AnalysisTrackState(kind=TrackStateKind.EMPTY),
     OtherTrackState(kind=TrackStateKind.EMPTY),
 )
 
@@ -58,7 +56,6 @@ def test_other_track_active_switches_to_other_active_mode() -> None:
     tracks = (
         PeriodState(),
         CokeState(),
-        AnalysisTrackState(kind=TrackStateKind.EMPTY),
         OtherTrackState(kind=TrackStateKind.OTHER_ACTIVE),
     )
     assert compute_card_mode([], tracks, None) == CardMode.OTHER_ACTIVE
@@ -73,7 +70,6 @@ def test_closed_success_track_c_returns_normal() -> None:
     tracks = (
         PeriodState(),
         CokeState(),
-        AnalysisTrackState(kind=TrackStateKind.EMPTY),
         OtherTrackState(
             kind=TrackStateKind.CLOSED_SUCCESS,
             closed_at=date(2026, 5, 14),
@@ -87,7 +83,6 @@ def test_closed_negative_track_c_returns_normal() -> None:
     tracks = (
         PeriodState(),
         CokeState(),
-        AnalysisTrackState(kind=TrackStateKind.EMPTY),
         OtherTrackState(
             kind=TrackStateKind.CLOSED_NEGATIVE,
             closed_at=date(2026, 5, 14),

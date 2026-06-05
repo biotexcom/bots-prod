@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from potential.models.track_state import (
-    AnalysisTrackState,
     CokeState,
     DifTrackState,
     OtherTrackState,
@@ -22,10 +21,6 @@ class TestPrevCloseFields:
     def test_coke_state_has_prev_close_reason(self) -> None:
         s = CokeState(prev_close_reason="coke_course_finished")
         assert s.prev_close_reason == "coke_course_finished"
-
-    def test_analysis_state_has_prev_close_reason(self) -> None:
-        s = AnalysisTrackState(prev_close_reason="retake")
-        assert s.prev_close_reason == "retake"
 
     def test_other_state_has_prev_close_reason(self) -> None:
         s = OtherTrackState(prev_close_reason="done")
