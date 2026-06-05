@@ -20,7 +20,6 @@ from potential.models.doctor_2nd_state import Doctor2ndState
 from potential.models.enums import CardMode, TrackBStageKind, TrackStateKind
 from potential.models.period_enums import CokeKind, PeriodKind
 from potential.models.track_state import (
-    AnalysisTrackState,
     CokeState,
     OtherTrackState,
     PeriodState,
@@ -39,7 +38,6 @@ def test_card_renders_chronological_order_coke_before_other() -> None:
         events=[],
         period=PeriodState(kind=PeriodKind.STARTED, period_date=date(2026, 4, 10)),
         coke=CokeState(kind=CokeKind.ACTIVE, coke_start=date(2026, 4, 11), coke_day=15),
-        track_b=AnalysisTrackState(kind=TrackStateKind.EMPTY),
         track_c=OtherTrackState(
             kind=TrackStateKind.OTHER_ACTIVE,
             end_date=date(2026, 5, 12),
@@ -63,11 +61,6 @@ def test_card_renders_pipeline_order_a_before_b_before_c() -> None:
         events=[],
         period=PeriodState(kind=PeriodKind.WAITING, expected=date(2026, 5, 20)),
         coke=CokeState(),
-        track_b=AnalysisTrackState(
-            kind=TrackStateKind.ANALYSIS_ACTIVE,
-            substage="appointment",
-            appointment_date=date(2026, 5, 10),
-        ),
         analyses=AnalysesState(
             kind=TrackBStageKind.ACTIVE,
             appointment_date=date(2026, 5, 10),
@@ -109,25 +102,12 @@ def test_main_card_donor_rejection_blockquote_uses_donor_full(
         created_at=datetime(2026, 5, 1, tzinfo=UTC),
         updated_at=datetime(2026, 5, 1, tzinfo=UTC),
     )
-    track_b = AnalysisTrackState(
-        kind=TrackStateKind.CLOSED_SUCCESS,
-        substage="doctor_2nd",
-        appointment_date=date(2026, 5, 10),
-        closed_at=date(2026, 5, 22),
-        verdict="rejected",
-        donor_verdict_at=date(2026, 5, 18),
-        donor_full_ru="ПОЛНАЯ ПРИЧИНА",
-        donor_full_uz="TO'LIQ SABAB",
-        full_ru="",
-        full_uz="",
-    )
     card = PotentialCardData(
         contact=contact,
         phones=[],
         events=[],
         period=PeriodState(),
         coke=CokeState(),
-        track_b=track_b,
         analyses=AnalysesState(
             kind=TrackBStageKind.CLOSED_SUCCESS, closed_at=date(2026, 5, 10)
         ),
@@ -165,27 +145,12 @@ def test_main_card_doctor_1st_uses_full_not_donor_full(ru_lang: None) -> None:
         created_at=datetime(2026, 5, 1, tzinfo=UTC),
         updated_at=datetime(2026, 5, 1, tzinfo=UTC),
     )
-    track_b = AnalysisTrackState(
-        kind=TrackStateKind.CLOSED_NEGATIVE,
-        substage="doctor_1st",
-        appointment_date=date(2026, 5, 10),
-        closed_at=date(2026, 5, 18),
-        verdict="rejected",
-        closed_reason_code="doctor_reject",
-        closed_reason_ru="Бесплодие",
-        closed_reason_uz="Bepushtlik",
-        full_ru="ПОЛНОЕ ОБЪЯСНЕНИЕ",
-        full_uz="TO'LIQ TUSHUNTIRISH",
-        donor_full_ru="WRONG",
-        donor_full_uz="WRONG",
-    )
     card = PotentialCardData(
         contact=contact,
         phones=[],
         events=[],
         period=PeriodState(),
         coke=CokeState(),
-        track_b=track_b,
         analyses=AnalysesState(
             kind=TrackBStageKind.CLOSED_SUCCESS, closed_at=date(2026, 5, 10)
         ),

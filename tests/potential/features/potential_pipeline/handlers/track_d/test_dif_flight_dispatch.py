@@ -24,7 +24,6 @@ from potential.features.potential_pipeline.handlers.track_d.fly_ok_picker import
 )
 from potential.models.enums import CardMode, TrackStateKind
 from potential.models.track_state import (
-    AnalysisTrackState,
     CokeState,
     DifPhase,
     DifTrackState,
@@ -77,7 +76,6 @@ def _mk_card(
     card.contact.city = None
     card.period = PeriodState()
     card.coke = CokeState()
-    card.track_b = AnalysisTrackState(kind=TrackStateKind.EMPTY)
     card.track_c = OtherTrackState(kind=TrackStateKind.EMPTY)
     card.track_d = DifTrackState(dif_phase=dif_phase, flight_phase=flight_phase)
     card.events = []

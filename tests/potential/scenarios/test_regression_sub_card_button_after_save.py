@@ -41,9 +41,7 @@ from potential.features.potential_pipeline.callbacks import (
 from potential.features.potential_pipeline.handlers.track_a.sub_card_buttons import (
     handle_back_to_submenu,
 )
-from potential.models.enums import TrackStateKind
 from potential.models.track_state import (
-    AnalysisTrackState,
     CokeState,
     PeriodState,
 )
@@ -134,7 +132,6 @@ async def test_track_b_back_after_save_no_keyerror(
     cb = _callback_query()
     card = MagicMock()
     card.contact = MagicMock(id=777, name="X")
-    card.track_b = AnalysisTrackState(kind=TrackStateKind.EMPTY)
     card_fetcher = AsyncMock()
     card_fetcher.fetch_card = AsyncMock(return_value=card)
     bot = MagicMock()

@@ -19,7 +19,6 @@ from potential.features.potential_pipeline.handlers.card import (
 from potential.models.enums import CardMode, TrackBStageKind, TrackStateKind
 from potential.models.period_enums import CokeKind, PeriodKind
 from potential.models.track_state import (
-    AnalysisTrackState,
     CokeState,
     DifTrackState,
     OtherTrackState,
@@ -66,7 +65,6 @@ def _mk_card(
     card.mode = CardMode.NORMAL
     card.period = period or PeriodState()
     card.coke = coke or CokeState()
-    card.track_b = AnalysisTrackState(kind=TrackStateKind.EMPTY)
     card.track_c = OtherTrackState(kind=TrackStateKind.EMPTY)
     card.track_d = DifTrackState()
     card.events = []

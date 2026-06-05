@@ -14,7 +14,6 @@ from potential.models.card_data import PotentialCardData
 from potential.models.enums import TrackBStageKind, TrackStateKind
 from potential.models.period_enums import CokeKind, PeriodKind
 from potential.models.track_state import (
-    AnalysisTrackState,
     CokeState,
     OtherTrackState,
     PeriodState,
@@ -42,7 +41,6 @@ def _card(**kwargs: object) -> PotentialCardData:
         "events": [],
         "period": PeriodState(),
         "coke": CokeState(),
-        "track_b": AnalysisTrackState(kind=TrackStateKind.EMPTY),
         "track_c": OtherTrackState(kind=TrackStateKind.EMPTY),
     }
     defaults.update(kwargs)

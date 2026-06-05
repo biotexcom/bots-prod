@@ -26,7 +26,6 @@ from potential.models.doctor_1st_state import Doctor1stState
 from potential.models.doctor_2nd_state import Doctor2ndState
 from potential.models.enums import CardMode, TrackBStageKind, TrackStateKind
 from potential.models.track_state import (
-    AnalysisTrackState,
     CokeState,
     DifTrackState,
     OtherTrackState,
@@ -120,11 +119,6 @@ def _mk_card(
         analyses_kind = TrackBStageKind.ACTIVE
     elif track_b_kind == TrackStateKind.TREATMENT_ACTIVE:
         treatment_kind = TrackBStageKind.ACTIVE
-    card.track_b = AnalysisTrackState(
-        kind=track_b_kind,
-        analyses_kind=analyses_kind,
-        treatment_kind=treatment_kind,
-    )
     card.analyses = AnalysesState(kind=analyses_kind)
     card.treatment = TreatmentState(kind=treatment_kind)
     card.doctor_1st = Doctor1stState()

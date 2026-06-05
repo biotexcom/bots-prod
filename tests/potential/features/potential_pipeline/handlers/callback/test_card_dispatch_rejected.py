@@ -22,7 +22,6 @@ from potential.features.potential_pipeline.handlers.card import (
 )
 from potential.models.enums import CardMode, TrackStateKind
 from potential.models.track_state import (
-    AnalysisTrackState,
     CokeState,
     OtherTrackState,
     PeriodState,
@@ -65,7 +64,6 @@ def _mk_card(*, mode: CardMode) -> AsyncMock:
     card.events = []
     card.period = PeriodState()
     card.coke = CokeState()
-    card.track_b = AnalysisTrackState(kind=TrackStateKind.EMPTY)
     card.track_c = OtherTrackState(kind=TrackStateKind.EMPTY)
     return card
 

@@ -24,7 +24,6 @@ from potential.models.card_data import PotentialCardData
 from potential.models.enums import TrackStateKind
 from potential.models.period_enums import CokeKind, PeriodKind
 from potential.models.track_state import (
-    AnalysisTrackState,
     CokeState,
     DifTrackState,
     OtherTrackState,
@@ -51,7 +50,6 @@ def _card(**overrides: object) -> PotentialCardData:
         "events": [],
         "period": PeriodState(),
         "coke": CokeState(kind=CokeKind.EMPTY),
-        "track_b": AnalysisTrackState(kind=TrackStateKind.EMPTY),
         "track_c": OtherTrackState(kind=TrackStateKind.EMPTY),
     }
     defaults.update(overrides)

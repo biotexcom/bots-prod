@@ -61,7 +61,6 @@ def _card_mock(events: list[CandidateEvent]) -> MagicMock:
         phones=[],
         period=MagicMock(),
         coke=MagicMock(),
-        track_b=MagicMock(),
         track_c=MagicMock(),
         track_d=MagicMock(),
     )
