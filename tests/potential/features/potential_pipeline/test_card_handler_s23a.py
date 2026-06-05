@@ -9,12 +9,12 @@ from call_bot.models.contact import Contact
 from libs.i18n import _lang_var
 from potential.features.potential_pipeline.callbacks import CardAction
 from potential.features.potential_pipeline.handlers.card import _blocking_popup
+from potential.models.analyses_state import AnalysesState
 from potential.models.card_data import PotentialCardData
 from potential.models.doctor_1st_state import Doctor1stState
 from potential.models.enums import TrackBStageKind, TrackStateKind
 from potential.models.period_enums import CokeKind, PeriodKind
 from potential.models.track_state import (
-    AnalysisTrackState,
     CokeState,
     DifTrackState,
     OtherTrackState,
@@ -44,7 +44,7 @@ def _card(
     *,
     period: PeriodState | None = None,
     coke: CokeState | None = None,
-    track_b: AnalysisTrackState | None = None,
+    analyses: AnalysesState | None = None,
     track_c: OtherTrackState | None = None,
     track_d: DifTrackState | None = None,
     doctor_1st: Doctor1stState | None = None,
@@ -55,7 +55,7 @@ def _card(
         events=[],
         period=period or PeriodState(),
         coke=coke or CokeState(),
-        track_b=track_b or AnalysisTrackState(kind=TrackStateKind.EMPTY),
+        analyses=analyses or AnalysesState(),
         track_c=track_c or OtherTrackState(kind=TrackStateKind.EMPTY),
         track_d=track_d or DifTrackState(),
         doctor_1st=doctor_1st or Doctor1stState(),
@@ -68,9 +68,6 @@ class TestBlockingPopup:
 
     def test_doctor_rejected_blocks(self) -> None:
         card = _card(
-            track_b=AnalysisTrackState(
-                kind=TrackStateKind.CLOSED_NEGATIVE, substage="doctor_1st"
-            ),
             doctor_1st=Doctor1stState(kind=TrackBStageKind.CLOSED_NEGATIVE),
         )
         assert _blocking_popup(card, CardAction.PERIOD) is not None
@@ -94,7 +91,7 @@ class TestBlockingPopup:
         card = _card(
             period=PeriodState(kind=PeriodKind.WAITING, expected=date(2026, 6, 1)),
             coke=CokeState(),
-            track_b=AnalysisTrackState(kind=TrackStateKind.ANALYSIS_ACTIVE),
+            analyses=AnalysesState(kind=TrackBStageKind.ACTIVE),
         )
         assert _blocking_popup(card, CardAction.DIF) is None
 
@@ -103,7 +100,7 @@ class TestBlockingPopup:
         card = _card(
             period=PeriodState(kind=PeriodKind.WAITING, expected=date(2026, 6, 1)),
             coke=CokeState(kind=CokeKind.ACTIVE, coke_start=date(2026, 5, 1)),
-            track_b=AnalysisTrackState(kind=TrackStateKind.ANALYSIS_ACTIVE),
+            analyses=AnalysesState(kind=TrackBStageKind.ACTIVE),
             track_d=DifTrackState(
                 dif_phase="rescheduled",
                 dif_date=date(2026, 6, 1),

@@ -22,10 +22,6 @@ from potential.features.potential_pipeline.handlers.track_b.donor_verdict_ok imp
     handle_donor_verdict_ok_cancel,
     handle_donor_verdict_ok_save,
 )
-from potential.models.enums import TrackStateKind
-from potential.models.track_state import AnalysisTrackState
-
-
 async def _fsm() -> FSMContext:
     storage = MemoryStorage()
     key = StorageKey(bot_id=1, chat_id=99, user_id=99, thread_id=0)
@@ -41,22 +37,9 @@ def _callback(contact_id: int = 42) -> MagicMock:
     return cb
 
 
-def _card(
-    *,
-    contact_id: int = 42,
-    kind: TrackStateKind = TrackStateKind.WAITING_DONOR_VERDICT,
-    analysis_result_event_id: int | None = 3,
-) -> MagicMock:
+def _card(*, contact_id: int = 42) -> MagicMock:
     card = MagicMock()
     card.contact.id = contact_id
-    card.track_b = AnalysisTrackState(
-        kind=kind,
-        substage="donor_2nd_waiting",
-        verdict="ok",
-        donor_verdict_at=date(2026, 5, 15),
-        submitted_at=date(2026, 5, 10),
-        analysis_result_event_id=analysis_result_event_id,
-    )
     return card
 
 

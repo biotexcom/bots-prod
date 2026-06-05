@@ -24,14 +24,17 @@ from potential.features.potential_pipeline.render.main_card import (
 from potential.features.potential_pipeline.render.sub_donor_verdict import (
     build_sub_donor_verdict_keyboard,
 )
+from potential.models.analyses_state import AnalysesState
 from potential.models.card_data import PotentialCardData
-from potential.models.enums import CardMode, TrackStateKind
+from potential.models.doctor_1st_state import Doctor1stState
+from potential.models.doctor_2nd_state import Doctor2ndState
+from potential.models.enums import CardMode, TrackBStageKind, TrackStateKind
 from potential.models.track_state import (
-    AnalysisTrackState,
     CokeState,
     OtherTrackState,
     PeriodState,
 )
+from potential.models.treatment_state import TreatmentState
 
 _DONOR_ACTIONS = {TrackBSubAction.DONOR_OK, TrackBSubAction.DONOR_REJECTED}
 
@@ -41,7 +44,13 @@ def _ru() -> None:
     _lang_var.set("ru")
 
 
-def _card(track_b: AnalysisTrackState) -> PotentialCardData:
+def _card(
+    *,
+    analyses: AnalysesState | None = None,
+    doctor_1st: Doctor1stState | None = None,
+    doctor_2nd: Doctor2ndState | None = None,
+    treatment: TreatmentState | None = None,
+) -> PotentialCardData:
     return PotentialCardData(
         contact=Contact(
             id=1,
@@ -54,7 +63,10 @@ def _card(track_b: AnalysisTrackState) -> PotentialCardData:
         events=[],
         period=PeriodState(),
         coke=CokeState(),
-        track_b=track_b,
+        analyses=analyses or AnalysesState(),
+        doctor_1st=doctor_1st or Doctor1stState(),
+        doctor_2nd=doctor_2nd or Doctor2ndState(),
+        treatment=treatment or TreatmentState(),
         track_c=OtherTrackState(kind=TrackStateKind.EMPTY),
         final=None,
         mode=CardMode.NORMAL,
@@ -87,56 +99,57 @@ def test_sub_donor_verdict_keyboard_renders_donor_buttons() -> None:
 
 
 @pytest.mark.parametrize(
-    "track_b",
+    "card",
     [
-        AnalysisTrackState(kind=TrackStateKind.EMPTY),
-        AnalysisTrackState(
-            kind=TrackStateKind.ANALYSIS_ACTIVE,
-            substage="appointment",
-            appointment_date=date(2026, 5, 10),
+        _card(),
+        _card(
+            analyses=AnalysesState(
+                kind=TrackBStageKind.ACTIVE, appointment_date=date(2026, 5, 10)
+            )
         ),
-        AnalysisTrackState(
-            kind=TrackStateKind.ANALYSIS_ACTIVE,
-            substage="doctor_1st_waiting",
-            submitted_at=date(2026, 5, 15),
+        _card(analyses=AnalysesState(kind=TrackBStageKind.ACTIVE, submitted_at=date(2026, 5, 15))),
+        _card(
+            treatment=TreatmentState(
+                kind=TrackBStageKind.ACTIVE, treatment_end_date=date(2026, 6, 14)
+            )
         ),
-        AnalysisTrackState(
-            kind=TrackStateKind.TREATMENT_ACTIVE,
-            treatment_end_date=date(2026, 6, 14),
+        _card(
+            doctor_2nd=Doctor2ndState(
+                kind=TrackBStageKind.ACTIVE, scheduled_date=date(2026, 5, 22)
+            )
         ),
-        AnalysisTrackState(
-            kind=TrackStateKind.WAITING_DONOR_VERDICT,
-            substage="donor_2nd_waiting",
-            donor_verdict_at=date(2026, 5, 22),
+        _card(
+            doctor_1st=Doctor1stState(
+                kind=TrackBStageKind.CLOSED_SUCCESS,
+                closed_at=date(2026, 5, 18),
+                verdict="ok",
+            )
         ),
-        AnalysisTrackState(
-            kind=TrackStateKind.CLOSED_SUCCESS,
-            substage="doctor_1st",
-            closed_at=date(2026, 5, 18),
-            verdict="ok",
+        _card(
+            doctor_2nd=Doctor2ndState(
+                kind=TrackBStageKind.CLOSED_SUCCESS,
+                closed_at=date(2026, 5, 22),
+                verdict="ok",
+            )
         ),
-        AnalysisTrackState(
-            kind=TrackStateKind.CLOSED_SUCCESS,
-            substage="doctor_2nd",
-            closed_at=date(2026, 5, 22),
-            verdict="ok",
+        _card(
+            doctor_2nd=Doctor2ndState(
+                kind=TrackBStageKind.CLOSED_NEGATIVE,
+                closed_at=date(2026, 5, 22),
+                verdict="rejected",
+            )
         ),
-        AnalysisTrackState(
-            kind=TrackStateKind.CLOSED_SUCCESS,
-            substage="doctor_2nd",
-            closed_at=date(2026, 5, 22),
-            verdict="rejected",
-        ),
-        AnalysisTrackState(
-            kind=TrackStateKind.CLOSED_NEGATIVE,
-            substage="doctor_1st",
-            closed_at=date(2026, 5, 18),
-            verdict="rejected",
+        _card(
+            doctor_1st=Doctor1stState(
+                kind=TrackBStageKind.CLOSED_NEGATIVE,
+                closed_at=date(2026, 5, 18),
+                verdict="rejected",
+            )
         ),
     ],
 )
 def test_main_card_keyboard_never_renders_donor_buttons(
-    track_b: AnalysisTrackState,
+    card: PotentialCardData,
 ) -> None:
-    kb = build_main_card_keyboard(_card(track_b))
+    kb = build_main_card_keyboard(card)
     assert not _has_donor_action(kb)

@@ -18,7 +18,6 @@ from potential.models.doctor_2nd_state import Doctor2ndState
 from potential.models.enums import CardMode, TrackBStageKind, TrackStateKind
 from potential.models.period_enums import CokeKind, PeriodKind
 from potential.models.track_state import (
-    AnalysisTrackState,
     CokeState,
     DifTrackState,
     OtherTrackState,
@@ -33,7 +32,6 @@ def _card(
     contact_id: int = 42,
     period: PeriodState | None = None,
     coke: CokeState | None = None,
-    track_b: AnalysisTrackState | None = None,
     track_c: OtherTrackState | None = None,
     analyses: AnalysesState | None = None,
     treatment: TreatmentState | None = None,
@@ -46,11 +44,6 @@ def _card(
     card.final = None
     card.period = period if period is not None else PeriodState()
     card.coke = coke if coke is not None else CokeState()
-    card.track_b = (
-        track_b
-        if track_b is not None
-        else AnalysisTrackState(kind=TrackStateKind.EMPTY)
-    )
     card.track_c = (
         track_c if track_c is not None else OtherTrackState(kind=TrackStateKind.EMPTY)
     )
@@ -81,22 +74,9 @@ def _card(
     return card
 
 
-def _doctor_rejected_track_b() -> AnalysisTrackState:
-    return AnalysisTrackState(
-        kind=TrackStateKind.CLOSED_NEGATIVE,
-        substage="doctor_1st",
-        closed_at=date(2026, 4, 21),
-        closed_reason_code="rejected_by_doctor",
-        closed_reason_ru="бесплодие",
-        closed_reason_uz="bepushtlik",
-        verdict="rejected",
-    )
-
-
 def test_doctor_rejected_card_body_renders_track_b_line_no_banner() -> None:
     card = _card(
         CardMode.REJECTED,
-        track_b=_doctor_rejected_track_b(),
         doctor_1st=Doctor1stState(
             kind=TrackBStageKind.CLOSED_NEGATIVE,
             closed_at=date(2026, 4, 21),
@@ -118,7 +98,6 @@ def test_doctor_rejected_card_keyboard_has_8_buttons_with_danger_track_buttons()
     """
     card = _card(
         CardMode.REJECTED,
-        track_b=_doctor_rejected_track_b(),
         doctor_1st=Doctor1stState(kind=TrackBStageKind.CLOSED_NEGATIVE),
     )
     kb = build_main_card_keyboard(card, webapp_url="https://example/webapp")
