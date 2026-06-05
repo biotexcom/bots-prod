@@ -9,18 +9,18 @@ code. Cross-links: `system/events-catalog.md` (event payloads), `system/main-car
 
 | Surface | File · symbol |
 |---|---|
-| `🧪🥼🤒` main-card dispatch (anketa gate + program branch) | `handlers/card.py` → `handlers/track_b/submenu_handler.py` (the dead `dispatcher.py::handle_analyses_entry` + `CardAction.ANALYSES` branch were removed in Phase A Bug 4 — the live path is the S32 submenu only) |
+| `🧪🥼🤒` main-card dispatch (anketa gate + program branch) | `handlers/card.py` → `handlers/track_b/submenu_handler.py` (the live path is the S32 submenu only) |
 | Submenu 4-stage dispatch + `◀ Назад` | `handlers/track_b/submenu_handler.py::create_analyses_menu_router` |
 | Program choice screen | `handlers/track_b/program_choice.py` (`enter_program_choice`) |
-| 🧪 entry calendar / submit / reschedule / cancel | `handlers/track_b/analyses_picker.py`, `analyses_submit.py`, `analyses_reschedule_flow.py`, `analyses_cancel_flow.py` (the dead `analyses_result_reschedule_flow.py` was removed in Bug 4) |
+| 🧪 entry calendar / submit / reschedule / cancel | `handlers/track_b/analyses_picker.py`, `analyses_submit.py`, `analyses_reschedule_flow.py`, `analyses_cancel_flow.py` |
 | 🥼 1st entry + verdict ok / treatment / rejected | `handlers/track_b/doctor_1st_entry_picker.py`, `verdict_ok.py`, `verdict_treatment_flow.py`, `verdict_rejected_flow.py` |
 | 🤒 done / prolong (✏️) / cancel | `handlers/track_b/treatment_done_picker.py`, `treatment_prolong_flow.py`, `treatment_cancel_flow.py` |
 | 🥼🥼 2nd entry + donor verdict ok / rejected | `handlers/track_b/doctor_2nd_entry_picker.py`, `donor_verdict_ok.py`, `donor_verdict_rejected_flow.py` |
-| Sub-card renderers | `render/sub_analyses_waiting.py`, `sub_doctor_1st.py`, `sub_treatment.py`, `sub_donor_verdict.py`, `sub_track_b_menu.py` (the dead `sub_analyses_result.py` was removed in Bug 4) |
-| List/card lines | `render/track_b_analyses_line.py`, `track_b_doctor_1st_line.py`, `track_b_doctor_2nd_line.py`, `track_b_treatment_line.py`; list winner line via `render/track_b_stage_view.py` (icons from `render/action_icon.py`) — the monolith `track_b_line.py` / `track_b_list_line.py` were DELETED |
+| Sub-card renderers | `render/sub_analyses_waiting.py`, `sub_doctor_1st.py`, `sub_treatment.py`, `sub_donor_verdict.py`, `sub_track_b_menu.py` |
+| List/card lines | `render/track_b_analyses_line.py`, `track_b_doctor_1st_line.py`, `track_b_doctor_2nd_line.py`, `track_b_treatment_line.py`; list winner line via `render/track_b_stage_view.py` (icons from `render/action_icon.py`) |
 | Event-write orchestration | `services/analysis_service.py::AnalysisService` (9 methods) |
-| Per-stage folds | `services/track_state/compute_analyses.py`, `compute_doctor_1st.py`, `compute_doctor_2nd.py`, `compute_treatment.py`, `analysis.py` (`parse_iso_date`; the monolith `compute_track_b` was DELETED) |
-| Models | `models/analyses_state.py`, `doctor_1st_state.py`, `doctor_2nd_state.py`, `treatment_state.py` (the monolith `track_state.py::AnalysisTrackState` was DELETED) |
+| Per-stage folds | `services/track_state/compute_analyses.py`, `compute_doctor_1st.py`, `compute_doctor_2nd.py`, `compute_treatment.py`, `analysis.py` (`parse_iso_date`) |
+| Models | `models/analyses_state.py`, `doctor_1st_state.py`, `doctor_2nd_state.py`, `treatment_state.py` |
 | Templates | `templates/track_b_menu.py`, `doctor_1st_templates.py`, `analysis_templates.py` (`ProgramChoiceTemplates`) |
 
 ## Four independent stages (per-stage kind = `TrackBStageKind`: EMPTY / ACTIVE / CLOSED_SUCCESS / CLOSED_NEGATIVE)
@@ -29,7 +29,7 @@ Each stage folds independently from the same event list (S44 per-stage independe
 
 | Stage | EMPTY/CLOSED → | ACTIVE → |
 |---|---|---|
-| 🧪 analyses | anketa gate → program choice (if age known) → `enter_analyses_picker` | sub-card: always the waiting render (Bug 4/5 — the dead `submitted_at`→result branch was removed; ACTIVE always implies not-submitted) |
+| 🧪 analyses | anketa gate → program choice (if age known) → `enter_analyses_picker` | sub-card: always the waiting render (ACTIVE always implies not-submitted) |
 | 🥼 doctor 1st | `enter_doctor_1st_picker` (calendar) | `sub_doctor_1st` |
 | 🤒 treatment | popup `popup_treatment_not_active` (blocked) | `sub_treatment` |
 | 🥼🥼 doctor 2nd | age > `DONOR_AGE_MAX_INCLUSIVE` → popup `popup_donor_age_limit`; else `enter_doctor_2nd_picker` | `sub_donor_verdict` |

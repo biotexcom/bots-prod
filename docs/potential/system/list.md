@@ -17,7 +17,7 @@ row), `system/redis-keys.md` (the persisted UI state).
 | Name (full, no abbreviation) | `render/name_format.py::format_list_name` |
 | Active-row line + treatment-yield render | `render/formatting.py::format_candidate_view` (track-B line = per-stage winner via `render/track_b_stage_view.py::build_b_winner_line`) |
 | Idle (💤) line | `render/idle_line.py::build_idle_line` |
-| Per-track active list lines | `render/track_a_list_line.py`, `track_c_list_line.py`, `track_d_list_line.py`; **track B** = per-stage winner via `render/track_b_stage_view.py` — the monolith `track_b_list_line.py` is DELETED |
+| Per-track active list lines | `render/track_a_list_line.py`, `track_c_list_line.py`, `track_d_list_line.py`; **track B** = per-stage winner via `render/track_b_stage_view.py` |
 | Action-icon registry | `render/action_icon.py::ActionIcon` — single source of all 9 domain action icons |
 | Track-B active stage → icon+date view | `render/track_b_stage_view.py` (`build_b_winner_line` + per-stage active-line builders) |
 | Relative-date phrase | `render/relative_date.py::relative_date_phrase` |
@@ -61,8 +61,7 @@ during search input.
 Track-B state is ONE model: four per-stage states `AnalysesState`, `Doctor1stState`,
 `Doctor2ndState`, `TreatmentState` (folded by `compute_analyses` / `compute_doctor_1st` /
 `compute_doctor_2nd` / `compute_treatment`). `fold_card_states` builds them once and hands the
-same four boxes to the card, the list, and the counts — one assembly site, no divergence. The
-lossy monolith `compute_track_b` / `AnalysisTrackState` is DELETED (no second clock in the code).
+same four boxes to the card, the list, and the counts — one assembly site, no divergence.
 
 `compute_priority_group` selects the active stage (doctor_2nd > doctor_1st > treatment >
 analyses; treatment yields), and the `↳` line is drawn from THAT SAME stage via `build_b_winner_line`
@@ -98,7 +97,7 @@ holds a hardcoded action-icon glyph — enforced by `test_no_hardcoded_action_ic
 
 `matches_filter(category, row)`: `IN_PROGRAM` card mode → never matches (enrolled women never appear). `NEW`/`IDLE` match the priority group directly; the four track categories match via `_GROUP_TO_CATEGORY` (FINAL+DIF→TRACK_D, TREATMENT+DOCTOR_1ST+DOCTOR_2ND+ANALYSES→TRACK_B, COKE+WAITING_PERIOD→TRACK_A, OTHER→TRACK_C). Because a row has exactly one `priority_group`, it matches exactly one category — the "one contact = one filter" invariant.
 
-`CATEGORY_SUBS`: TRACK_A→(COKE,PERIOD); TRACK_B→(DONOR,DOCTOR,TREATMENT,ANALYSES); TRACK_D→(FLIGHT,DIF). `matches_sub_filter` encodes the exclusions: PERIOD excludes rows where coke is ACTIVE (coke outranks); the four B sub-filters are winner-based (`_B_GROUP_TO_SUB[row.priority_group]`), so each row matches EXACTLY one B sub — a treatment-active row that also has an active doctor stage counts as DOCTOR, not TREATMENT (treatment yields). The deleted monolith's `substage` field is gone; the priority winner is the single source.
+`CATEGORY_SUBS`: TRACK_A→(COKE,PERIOD); TRACK_B→(DONOR,DOCTOR,TREATMENT,ANALYSES); TRACK_D→(FLIGHT,DIF). `matches_sub_filter` encodes the exclusions: PERIOD excludes rows where coke is ACTIVE (coke outranks); the four B sub-filters are winner-based (`_B_GROUP_TO_SUB[row.priority_group]`), so each row matches EXACTLY one B sub — a treatment-active row that also has an active doctor stage counts as DOCTOR, not TREATMENT (treatment yields). The priority winner is the single source (one B stage per row).
 
 **Filter migration** — `filter_migration.py::parse_filter_or_default`: current values pass through; legacy values (`period`/`analyses`/`coke`/`new`/`other`/… from the S11 and pre-S11 eras) map via `_LEGACY_TO_NEW` (logs `filter_legacy_value_migrated`); anything unknown → `None` + `filter_legacy_value_normalised` WARN (next `save_ui_state` overwrites the stale string, so the WARN does not repeat). `parse_sub_filter_or_default` parses `SubFilterKind` or WARN→None.
 
@@ -119,5 +118,5 @@ holds a hardcoded action-icon glyph — enforced by `test_no_hardcoded_action_ic
 
 ## Notes / dead code
 
-- **Name is shown in FULL.** `format_list_name` returns `raw.strip()` (or `без имени`/`ismsiz` when empty) — there is **no** abbreviation. The manager `list.md` §1.3 was corrected to match (older spec described first-name + initials). `name_format.py::shorten_name` is a thin alias of `format_list_name` and is **dead** (no caller outside its own module / tests) — candidate for removal.
+- **Name is shown in FULL.** `format_list_name` returns `raw.strip()` (or `без имени`/`ismsiz` when empty) — there is **no** abbreviation.
 - `ListPageService._compute_counts` deliberately duplicates `FilterCountsService.compute_counts` so the service can fold events once; both run `matches_filter` over the full set and must stay in sync.

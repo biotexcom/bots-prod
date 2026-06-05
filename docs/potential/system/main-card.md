@@ -14,7 +14,7 @@ split), `system/track-d.md` (DIF/flight reschedule internals),
 | Card keyboard (per mode + colours) | `render/main_card.py::build_main_card_keyboard` |
 | Render + fire-and-forget | `render/main_card.py::render_main_card` / `fire_and_forget_card_render` / `drain_pending_card_renders` |
 | Header (main + sub-card) | `render/header.py::build_main_card_header` (delegates to `libs/templates/anketa_block.py::format_anketa_block`) / `build_subcard_header` |
-| Anketa block + BMI line (shared with Call card) | `libs/templates/anketa_block.py::format_anketa_block` / `format_bmi_line` (Bug 9 — moved from the deleted `render/bmi.py`) |
+| Anketa block + BMI line (shared with Call card) | `libs/templates/anketa_block.py::format_anketa_block` / `format_bmi_line` |
 | Program line / effective program | `render/program_line.py::compute_effective_program`, `header.py::_program_line` |
 | Track lines | `render/track_line.py::build_all_track_lines`, `track_a_line.py`, `track_b_analyses_line.py`, `track_b_doctor_1st_line.py`, `track_b_doctor_2nd_line.py`, `track_b_treatment_line.py`, `track_c_line.py`, `track_d_line.py` |
 | Expandable block | `render/full_text_block.py::format_full_text_block` |
@@ -26,7 +26,7 @@ split), `system/track-d.md` (DIF/flight reschedule internals),
 
 ## Card modes — `compute_card_mode(events, tracks, final)`
 
-First match wins: `final.status == JOINED` → `IN_PROGRAM`; any `CONTACT_REJECTED` event → `REJECTED`; `track_c.kind == OTHER_ACTIVE` → `OTHER_ACTIVE`; else `NORMAL`. The keyboard branches on `card.mode`: `IN_PROGRAM` → 3 buttons (`edit?`, `[back, transfer]`); everything else → the full 10-button keyboard. (`NOT_JOINED` mode was removed — after "did not fly" the card stays `NORMAL`.) Cross-link `system/card-modes.md`.
+First match wins: `final.status == JOINED` → `IN_PROGRAM`; any `CONTACT_REJECTED` event → `REJECTED`; `track_c.kind == OTHER_ACTIVE` → `OTHER_ACTIVE`; else `NORMAL`. The keyboard branches on `card.mode`: `IN_PROGRAM` → 3 buttons (`edit?`, `[back, transfer]`); everything else → the full 10-button keyboard. (After "did not fly" the card stays `NORMAL`.) Cross-link `system/card-modes.md`.
 
 ## Keyboard colour rules (`render/main_card.py`)
 

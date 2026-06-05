@@ -53,7 +53,7 @@ Every card / list row is rebuilt from the append-only `candidate_events` log
 `compute_coke`, the four per-stage Track B folds (`compute_analyses`,
 `compute_doctor_1st`, `compute_doctor_2nd`, `compute_treatment`), `compute_track_c`,
 `compute_track_d`, `compute_finality`, then `compute_card_mode`. The same four boxes
-feed both the card and the list (the monolith `compute_track_b` was DELETED). Events
+feed both the card and the list. Events
 are read ascending by `(created_at, id)`
 — out-of-order input would corrupt the fold. The single source for every event
 type + payload is `system/events-catalog.md`.
