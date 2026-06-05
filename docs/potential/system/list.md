@@ -114,7 +114,7 @@ holds a hardcoded action-icon glyph — enforced by `test_no_hardcoded_action_ic
 - Header: `ListTemplates.header_today` / `header_with_filter` + `weekday.header_date_phrase`. Weekday maps `_DOW_RU`/`_DOW_UZ`; month short maps `_MONTH_SHORT_RU`/`_MONTH_SHORT_UZ` (manager `list.md` §1.4 table matches these exactly). Avoids `locale.setlocale`.
 - Row dispatch in `build_list_text`: `PriorityGroup.NEW` → `ListTemplates.row(is_new=True)`; `IDLE` → `build_idle_line`; else `format_candidate_view(row, today, filter_)`.
 - `relative_date_phrase`: `0→сегодня/bugun`, `1→завтра/ertaga`, `-1→1 день назад/1 kun oldin`, `>1→через N …`, `<-1→N … назад`. Bilingual via `_lang_var` + `_plural_ru`/`_plural_uz`.
-- Idle winner pick (`build_idle_line`): collect closed candidates across coke/period/track_b/track_c/track_d, `sort((close_date, event_id), reverse=True)`, take first. Status icon: `CLOSED_SUCCESS→✅`, doctor icons (🥼/🥼🥼)→🔴, else ❌. Coke idle appends `coke_total_days/(_COKE_TOTAL × (1+extension_count))`.
+- Idle winner pick (`build_idle_line`): collect closed candidates across coke/period/track_b/track_c/track_d, `sort((close_date, event_id), reverse=True)`, take first. Status icon: `CLOSED_SUCCESS→✅`, doctor icons (🥼/🥼🥼)→🔴, else ❌. Coke idle appends `coke_total_days/(COKE_COURSE_DAYS × (1+extension_count))`.
 
 ## Notes / dead code
 
