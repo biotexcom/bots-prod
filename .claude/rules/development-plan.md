@@ -69,13 +69,13 @@ Strict order. No skip. No reorder. No parallel. The whole post-work runs in a fr
 | Phase | Status | Design | Plan |
 |---|---|---|---|
 | 83 — SIP cause codes (FAIL/18, FAIL/31, FAIL/65) + retry card + auto-trash | scoped | `docs/plans/2026-05-05-phase-83-design.md` | — |
-| UZ phone too strict — `parse_uz_phone` `is_valid`→`is_possible` (code 96 blocked) + remove call-guard popup in `card.py` | scoped | `docs/plans/2026-06-03-webhook-ip-address-design.md` (section "SEPARATE BUGFIX — UZ phone validation too strict") | — |
 | обзвон «готово = выбран итог» (done-by-disposition) — fixes called-without-итог dropping out: `done == disposition` (single predicate), blue until итог, stable Redis list, `/start` re-renders only (reconcile removed), wrong-phone → auto-trash via `move_to_trash` | scoped | `docs/plans/2026-06-05-obzvon-done-by-disposition-design.md` | — |
 
 ### potential
 
 | Phase | Status | Design | Plan |
 |---|---|---|---|
+| list resilience + idle tie-break (2 bugs, LOW prio, both latent) — №1 one corrupt-date contact bricks the WHOLE list (per-contact `except (ValueError, KeyError)` guard in list_service + filter_counts → skip row + ERROR log `contact_id`; verified 0 corrupt rows on prod+dev today, defensive only); №2 💤 idle line shows wrong stage icon on same-day double-close (add `closed_event_id` to 4 Track-B states + set in 4 folds + uniform idle sort). Obzvon untouched | scoped | `docs/plans/2026-06-05-potential-list-resilience-design.md` | — |
 
 ### ad_telegram (public lead capture — 3 phases, AD1→AD2→AD3)
 | Phase | Status | Design | Plan |
@@ -87,20 +87,11 @@ Strict order. No skip. No reorder. No parallel. The whole post-work runs in a fr
 | W2 — WhatsApp webhook intake + migration 011 + parked + WA badge | scoped | `docs/plans/2026-05-31-ad-whatsapp-w2-webhook-intake-design.md` | — |
 | W3 — reconciliation poller (chakrahq API safety net) | scoped | `docs/plans/2026-05-31-ad-whatsapp-w3-poller-design.md` | — |
 
-### analytics (conversational analyst — EXTEND the QA assistant with live data, 4 stages S1→S4)
-NOT a new project. EXTEND existing `qa-assistant/` (already knows the domain via its spec Skills) with read-only DB access. PRIMARY mode = conversation (owner asks in words, gets human answer); buttons optional. Human language enforced in the «brain» (forbidden-terms list + code→human dictionary = the specs + golden examples + self-check + drift-lock test). 4 answer sources: style (brain) · domain (specs) · numbers (DB) · owner experience (note → later derived from data). Umbrella design: `docs/plans/2026-06-05-analytics-assistant-design.md`. Split into PLANS per stage.
-| Phase | Status | Design | Plan |
-|---|---|---|---|
-| S1 — conversational assistant with data (no behaviour log): give existing `qa-assistant/` read-only DB access (`ClaudeProcessManager --mcp-config` + read-only Postgres role + VIEW over `managers` excluding `*_password`) + «brain» (human language: forbidden-list + code→human dictionary + golden examples + self-check) + drift-lock test + role-gating (owner=all) + first data cut «Реклама» (all in `contacts`) + sequence anomalies (from `candidate_events`) + daily auto-digest to owner. Conversation is primary; buttons optional | scoped | `docs/plans/2026-06-05-analytics-assistant-design.md` | — |
-| S2 — `behaviour_events` table (type+jsonb) + fire-and-forget sink in `BehaviourLogMiddleware` + `ad_lead_*` intake events → «who entered the bot but didn't finish», button sequences, «what they typed» | scoped | `docs/plans/2026-06-05-analytics-assistant-design.md` | — |
-| S3 — operator coach «Мои задачи» (self-scoped to own `manager_id`, hard-bound server-side) | scoped | `docs/plans/2026-06-05-analytics-assistant-design.md` | — |
-| S4 — explore: girl dossier 360° + charts (self-hosted QuickChart) + CSV export + full сквозная funnel | scoped | `docs/plans/2026-06-05-analytics-assistant-design.md` | — |
-
 ### infra
 | Phase | Status | Design | Plan |
 |---|---|---|---|
 | QA assistant — speed up answers: keep Sonnet + CLAUDE_CODE_EFFORT_LEVEL=low (QA only via extra_env) + auto-generated topic→skill map in system prompt (source `docs/qa/system/assistant-claude.md` + `setup_qa_assistant.sh`, skip specs-index turn) + broad-vs-specific brevity + max_turns cap + idle-timeout safety net in shared `ClaudeProcessManager` | planned | `docs/plans/2026-06-03-qa-assistant-stream-timeout-design.md` | `docs/plans/2026-06-03-qa-assistant-stream-timeout.md` |
-| Webhook IP-pin — pass optional `telegram_webhook_ip` from settings into `_setup_webhook` + `_set_webhook_forever` so `setWebhook` skips DuckDNS resolution (Telegram → fixed EC2 IP, TLS still by host via SNI); prod-path only (ngrok dev forced `None`); empty = DNS fallback. Fixes recurring `Failed to resolve host` webhook outage | scoped | `docs/plans/2026-06-03-webhook-ip-address-design.md` | — |
+| 3 small bugfixes (one design) — (1) Webhook IP-pin: pass optional `telegram_webhook_ip` into `_setup_webhook`/`_set_webhook_forever` so `setWebhook` skips DuckDNS resolution (fixed EC2 IP, prod-path only, empty=DNS fallback) — fixes recurring `Failed to resolve host` outage; (2) UZ phone too strict: `parse_uz_phone` `is_valid`→`is_possible` (code 96 blocked) + remove call-guard popup in `card.py`; (3) link-preview plashka: `DefaultBotProperties(..., link_preview_is_disabled=True)` so a `wa.me`/`t.me` card link no longer auto-expands a web-preview (markers stay clickable) | scoped | `docs/plans/2026-06-05-three-small-bugfixes-design.md` | — |
 
 ## Persistent project rules (apply to every phase)
 - **Bilingual UI** — every trainee-facing string via `libs.i18n._t(ru, uz)`. Hardcoded Russian forbidden except for persisted enum values, log event names, exception messages, code comments. See `.claude/rules/templates.md`.
