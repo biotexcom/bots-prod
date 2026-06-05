@@ -1,8 +1,8 @@
-"""E2E: Track B full cycles via AnalysisService -> compute_track_b.
+"""E2E: Track B full cycles via AnalysisService -> per-stage compute_*.
 
 Drives the real AnalysisService against a real CandidateEventsRepository
-(test_pool) and asserts compute_track_b returns the expected state after
-each transition.
+(test_pool) and asserts the per-stage track-B state (compute_analyses /
+compute_treatment) returns the expected state after each transition.
 
 6 cycles cover:
 1. analyses_appointed -> submitted -> verdict_ok -> CLOSED_SUCCESS
@@ -22,12 +22,18 @@ import asyncpg
 import pytest
 
 from db.migrate import run_migrations
-from potential.models.enums import CardMode, EventType, TrackStateKind
-from potential.models.track_state import OtherTrackState, PeriodTrackState
+from potential.models.enums import (
+    CardMode,
+    EventType,
+    TrackBStageKind,
+    TrackStateKind,
+)
+from potential.models.track_state import CokeState, OtherTrackState, PeriodState
 from potential.repositories.candidate_events_repo import CandidateEventsRepository
 from potential.services.analysis_service import AnalysisService
-from potential.services.track_state.analysis import compute_track_b
 from potential.services.track_state.card_mode import compute_card_mode
+from potential.services.track_state.compute_analyses import compute_analyses
+from potential.services.track_state.compute_treatment import compute_treatment
 from potential.services.track_state.finality import compute_finality
 from tests.conftest import create_test_contact_pg
 
@@ -70,9 +76,8 @@ async def test_analyses_cycle_appointed_submitted_ok(
         previous_event_id=submit_id,
     )
     events = await repo.get_for_contact(contact.id)
-    state = compute_track_b(events, now=date(2026, 4, 25))
-    assert state.kind is TrackStateKind.CLOSED_SUCCESS
-    assert state.verdict == "ok"
+    state = compute_analyses(events, now=date(2026, 4, 25))
+    assert state.kind is TrackBStageKind.CLOSED_SUCCESS
 
 
 async def test_analyses_cycle_no_show(
@@ -106,10 +111,10 @@ async def test_analyses_cycle_no_show(
         full_uz="qo'ng'iroqlarga javob bermayapti",
     )
     events = await repo.get_for_contact(contact.id)
-    state = compute_track_b(events, now=date(2026, 4, 25))
-    assert state.kind is TrackStateKind.CLOSED_NEGATIVE
+    state = compute_analyses(events, now=date(2026, 4, 25))
+    assert state.kind is TrackBStageKind.CLOSED_NEGATIVE
     assert state.closed_reason_code == "no_show"
-    assert "не отвечает" in state.closed_reason_ru
+    assert "не отвечает" in state.full_ru
 
 
 async def test_analyses_cycle_treatment_retake_ok(
@@ -149,8 +154,8 @@ async def test_analyses_cycle_treatment_retake_ok(
         treatment_end_date=date(2026, 5, 2),
     )
     events = await repo.get_for_contact(contact.id)
-    state = compute_track_b(events, now=date(2026, 4, 25))
-    assert state.kind is TrackStateKind.TREATMENT_ACTIVE
+    state = compute_treatment(events, now=date(2026, 4, 25))
+    assert state.kind is TrackBStageKind.ACTIVE
 
     # Prolong once.
     await service.prolong_treatment(
@@ -162,9 +167,9 @@ async def test_analyses_cycle_treatment_retake_ok(
         new_end_date=date(2026, 5, 9),
     )
     events = await repo.get_for_contact(contact.id)
-    state = compute_track_b(events, now=date(2026, 5, 1))
-    assert state.kind is TrackStateKind.TREATMENT_ACTIVE
-    assert state.treatment_extension_count == 1
+    state = compute_treatment(events, now=date(2026, 5, 1))
+    assert state.kind is TrackBStageKind.ACTIVE
+    assert state.extension_count == 1
 
     # Retake.
     retake_id = await service.save_analyses_appointment(
@@ -187,8 +192,8 @@ async def test_analyses_cycle_treatment_retake_ok(
         previous_event_id=submit2_id,
     )
     events = await repo.get_for_contact(contact.id)
-    state = compute_track_b(events, now=date(2026, 5, 14))
-    assert state.kind is TrackStateKind.CLOSED_SUCCESS
+    state = compute_analyses(events, now=date(2026, 5, 14))
+    assert state.kind is TrackBStageKind.CLOSED_SUCCESS
 
 
 async def test_analyses_cycle_treatment_cancel_not_treated(
@@ -235,8 +240,8 @@ async def test_analyses_cycle_treatment_cancel_not_treated(
         normalized_by_llm=False,
     )
     events = await repo.get_for_contact(contact.id)
-    state = compute_track_b(events, now=date(2026, 5, 5))
-    assert state.kind is TrackStateKind.CLOSED_NEGATIVE
+    state = compute_treatment(events, now=date(2026, 5, 5))
+    assert state.kind is TrackBStageKind.CLOSED_NEGATIVE
     assert state.closed_reason_code == "not_treated"
 
 
@@ -279,11 +284,9 @@ async def test_analyses_cycle_rejected_flips_card_mode(
     assert result_id < rejection_id
 
     events = await repo.get_for_contact(contact.id)
-    track_a = PeriodTrackState()
-    track_b = compute_track_b(events, now=date(2026, 4, 25))
     track_c = OtherTrackState(kind=TrackStateKind.EMPTY)
     final = compute_finality(events)
-    mode = compute_card_mode(events, (track_a, track_b, track_c), final)
+    mode = compute_card_mode(events, (PeriodState(), CokeState(), track_c), final)
 
     assert mode is CardMode.REJECTED
     # Verify CONTACT_REJECTED actually landed.
@@ -341,5 +344,5 @@ async def test_analyses_reschedule_chain(
         previous_event_id=submit_id,
     )
     events = await repo.get_for_contact(contact.id)
-    state = compute_track_b(events, now=date(2026, 4, 28))
-    assert state.kind is TrackStateKind.CLOSED_SUCCESS
+    state = compute_analyses(events, now=date(2026, 4, 28))
+    assert state.kind is TrackBStageKind.CLOSED_SUCCESS

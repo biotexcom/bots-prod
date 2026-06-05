@@ -1,12 +1,12 @@
-"""E2E: Surrogate+donor verdict cycles via AnalysisService -> compute_track_b.
+"""E2E: Surrogate+donor verdict cycles via AnalysisService -> per-stage compute_*.
 
 Drives the real AnalysisService against a real CandidateEventsRepository
-(test_pool) and asserts compute_track_b returns the expected state after
-each transition.
+(test_pool) and asserts the per-stage track-B state (compute_analyses for the
+analysis stage, compute_doctor_2nd for the donor stage) after each transition.
 
 3 cycles cover:
-1. analyses → submitted → 1st ok → donor ok → CLOSED_SUCCESS (full path)
-2. analyses → submitted → 1st ok → donor rejected → CLOSED_SUCCESS (downgrade)
+1. analyses → submitted → 1st ok → donor ok → doctor_2nd CLOSED_SUCCESS (full path)
+2. analyses → submitted → 1st ok → donor rejected → doctor_2nd CLOSED_NEGATIVE
 3. treatment → retake → 1st ok → donor ok (treatment-then-donor full path)
 """
 
@@ -19,10 +19,11 @@ import asyncpg
 import pytest
 
 from db.migrate import run_migrations
-from potential.models.enums import TrackStateKind
+from potential.models.enums import TrackBStageKind
 from potential.repositories.candidate_events_repo import CandidateEventsRepository
 from potential.services.analysis_service import AnalysisService
-from potential.services.track_state.analysis import compute_track_b
+from potential.services.track_state.compute_analyses import compute_analyses
+from potential.services.track_state.compute_doctor_2nd import compute_doctor_2nd
 from tests.conftest import create_test_contact_pg
 
 pytestmark = [
@@ -59,51 +60,46 @@ async def test_surrogate_donor_full_path_ok(
         submitted_at=date(2026, 5, 10),
         result_date=date(2026, 5, 15),
     )
-    ok_event_id = await service.record_verdict_ok(
+    await service.record_verdict_ok(
         contact_id=contact.id,
         telegram_id=99,
         previous_event_id=submit_id,
     )
 
     events_mid = await repo.get_for_contact(contact.id)
-    state_mid = compute_track_b(
-        events_mid,
-        now=date(2026, 5, 17),
-        program_type="surrogate_donor",
-    )
-    assert state_mid.kind is TrackStateKind.CLOSED_SUCCESS
+    analyses_mid = compute_analyses(events_mid, now=date(2026, 5, 17))
+    assert analyses_mid.kind is TrackBStageKind.CLOSED_SUCCESS
 
-    await service.save_doctor_2nd_appointment(
+    sched_id = await service.save_doctor_2nd_appointment(
         contact_id=contact.id,
         telegram_id=99,
         scheduled_date=date(2026, 5, 20),
     )
 
     events = await repo.get_for_contact(contact.id)
-    state = compute_track_b(
+    state = compute_doctor_2nd(
         events,
         now=date(2026, 5, 17),
         program_type="surrogate_donor",
     )
-    assert state.kind is TrackStateKind.WAITING_DONOR_VERDICT
-    assert state.substage == "donor_2nd_waiting"
+    assert state.kind is TrackBStageKind.ACTIVE
+    assert state.scheduled_date == date(2026, 5, 20)
 
     await service.record_donor_verdict(
         contact_id=contact.id,
         telegram_id=99,
-        previous_event_id=ok_event_id,
+        previous_event_id=sched_id,
         verdict="ok",
         donor_expected_at=date(2026, 5, 22),
     )
 
     events2 = await repo.get_for_contact(contact.id)
-    state2 = compute_track_b(
+    state2 = compute_doctor_2nd(
         events2,
         now=date(2026, 5, 25),
         program_type="surrogate_donor",
     )
-    assert state2.kind is TrackStateKind.CLOSED_SUCCESS
-    assert state2.substage == "doctor_2nd"
+    assert state2.kind is TrackBStageKind.CLOSED_SUCCESS
     assert state2.verdict == "ok"
 
 
@@ -135,16 +131,22 @@ async def test_surrogate_donor_rejection_downgrade(
         submitted_at=date(2026, 5, 10),
         result_date=date(2026, 5, 15),
     )
-    ok_event_id = await service.record_verdict_ok(
+    await service.record_verdict_ok(
         contact_id=contact.id,
         telegram_id=99,
         previous_event_id=submit_id,
     )
 
+    sched_id = await service.save_doctor_2nd_appointment(
+        contact_id=contact.id,
+        telegram_id=99,
+        scheduled_date=date(2026, 5, 20),
+    )
+
     await service.record_donor_verdict(
         contact_id=contact.id,
         telegram_id=99,
-        previous_event_id=ok_event_id,
+        previous_event_id=sched_id,
         verdict="rejected",
         donor_expected_at=date(2026, 5, 22),
         original_lang="ru",
@@ -154,13 +156,12 @@ async def test_surrogate_donor_rejection_downgrade(
     )
 
     events2 = await repo.get_for_contact(contact.id)
-    state2 = compute_track_b(
+    state2 = compute_doctor_2nd(
         events2,
         now=date(2026, 5, 25),
         program_type="surrogate_donor",
     )
-    assert state2.kind is TrackStateKind.CLOSED_SUCCESS
-    assert state2.substage == "doctor_2nd"
+    assert state2.kind is TrackBStageKind.CLOSED_NEGATIVE
     assert state2.verdict == "rejected"
     assert state2.donor_full_ru == "АМГ ниже нормы для донорства"
     assert state2.donor_full_uz == "AMG donorlik uchun normadan past"
@@ -219,48 +220,43 @@ async def test_treatment_then_donor_verdict_full_path(
         submitted_at=date(2026, 5, 5),
         result_date=date(2026, 5, 10),
     )
-    ok_event_id = await service.record_verdict_ok(
+    await service.record_verdict_ok(
         contact_id=contact.id,
         telegram_id=99,
         previous_event_id=submit2_id,
     )
 
     events_mid2 = await repo.get_for_contact(contact.id)
-    state_mid2 = compute_track_b(
-        events_mid2,
-        now=date(2026, 5, 12),
-        program_type="surrogate_donor",
-    )
-    assert state_mid2.kind is TrackStateKind.CLOSED_SUCCESS
+    analyses_mid2 = compute_analyses(events_mid2, now=date(2026, 5, 12))
+    assert analyses_mid2.kind is TrackBStageKind.CLOSED_SUCCESS
 
-    await service.save_doctor_2nd_appointment(
+    sched_id = await service.save_doctor_2nd_appointment(
         contact_id=contact.id,
         telegram_id=99,
         scheduled_date=date(2026, 5, 18),
     )
 
     events = await repo.get_for_contact(contact.id)
-    state = compute_track_b(
+    state = compute_doctor_2nd(
         events,
         now=date(2026, 5, 12),
         program_type="surrogate_donor",
     )
-    assert state.kind is TrackStateKind.WAITING_DONOR_VERDICT
+    assert state.kind is TrackBStageKind.ACTIVE
 
     await service.record_donor_verdict(
         contact_id=contact.id,
         telegram_id=99,
-        previous_event_id=ok_event_id,
+        previous_event_id=sched_id,
         verdict="ok",
         donor_expected_at=date(2026, 5, 22),
     )
 
     events2 = await repo.get_for_contact(contact.id)
-    state2 = compute_track_b(
+    state2 = compute_doctor_2nd(
         events2,
         now=date(2026, 5, 25),
         program_type="surrogate_donor",
     )
-    assert state2.kind is TrackStateKind.CLOSED_SUCCESS
-    assert state2.substage == "doctor_2nd"
+    assert state2.kind is TrackBStageKind.CLOSED_SUCCESS
     assert state2.verdict == "ok"

@@ -33,7 +33,6 @@ from potential.models.track_state import (
 )
 from potential.repositories.candidate_events_repo import CandidateEventsRepository
 from potential.services.analysis_service import AnalysisService
-from potential.services.track_state.analysis import compute_track_b
 from potential.services.track_state.compute_analyses import compute_analyses
 from potential.services.track_state.compute_doctor_1st import compute_doctor_1st
 from potential.services.track_state.compute_doctor_2nd import compute_doctor_2nd
@@ -54,14 +53,12 @@ async def _build_card_for_contact(
     now: date,
 ) -> PotentialCardData:
     events = await repo.get_for_contact(contact.id)
-    track_b = compute_track_b(events, now=now)
     return PotentialCardData(
         contact=contact,
         phones=[],
         events=events,
         period=PeriodState(),
         coke=CokeState(),
-        track_b=track_b,
         analyses=compute_analyses(events, now=now),
         treatment=compute_treatment(events, now=now),
         doctor_1st=compute_doctor_1st(events, now=now),
