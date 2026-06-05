@@ -1,10 +1,11 @@
-"""Shared event fold — single source for the 7 common track states.
+"""Shared event fold — single source for all folded track states.
 
 DRY (python-design-patterns rule-of-three): ListPageService, FilterCountsService,
 and TraineeCardService all folded the same compute_* functions over the same
-events. This module is that one source. The card service additionally folds the
-per-stage states (analyses/treatment/doctor_1st/doctor_2nd) + finale preconditions
-on top of these shared states.
+events. This module is that one source: the 4 common tracks (period / coke /
+track_c / track_d), the 4 per-stage Track B boxes
+(analyses / doctor_1st / doctor_2nd / treatment), finality, and card mode. The
+card service additionally computes finale preconditions on top of these states.
 
 Per python-design-patterns: start with a function, not a class. `FoldedStates`
 is a frozen value record (not a service); the work is the pure `fold_card_states`
@@ -70,7 +71,7 @@ def fold_card_states(
     now: date,
     program_type: str | None,
 ) -> FoldedStates:
-    """Fold the 7 shared track states. Identical to the prior inline folds.
+    """Fold all track states: 4 common tracks + 4 per-stage Track B boxes.
 
     Order matters: `compute_card_mode` reads the four track states + finality.
     """
