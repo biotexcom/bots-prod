@@ -9,8 +9,6 @@ from potential.models.enums import (
     FilterCategory,
     PriorityGroup,
     SubFilterKind,
-    TrackBStageKind,
-    TrackStateKind,
 )
 from potential.models.list_page import CandidateRow
 from potential.models.period_enums import CokeKind, PeriodKind
@@ -51,6 +49,26 @@ CATEGORY_SUBS: Final[dict[FilterCategory, tuple[SubFilterKind, ...]]] = {
 }
 
 
+# Each track-B row matches EXACTLY one B sub-filter — the one of its winning
+# stage (design §4.2 п.6). This intentionally changes sub-filter counts vs the
+# old monolith (a co-active doctor/treatment row no longer double-counts).
+_B_GROUP_TO_SUB: Final[dict[PriorityGroup, SubFilterKind]] = {
+    PriorityGroup.DOCTOR_2ND: SubFilterKind.DONOR,
+    PriorityGroup.DOCTOR_1ST: SubFilterKind.DOCTOR,
+    PriorityGroup.TREATMENT: SubFilterKind.TREATMENT,
+    PriorityGroup.ANALYSES: SubFilterKind.ANALYSES,
+}
+
+_B_SUBS: Final[frozenset[SubFilterKind]] = frozenset(
+    {
+        SubFilterKind.DONOR,
+        SubFilterKind.DOCTOR,
+        SubFilterKind.TREATMENT,
+        SubFilterKind.ANALYSES,
+    }
+)
+
+
 def matches_sub_filter(sub: SubFilterKind, row: CandidateRow) -> bool:
     if sub == SubFilterKind.COKE:
         return row.coke.kind == CokeKind.ACTIVE
@@ -58,48 +76,12 @@ def matches_sub_filter(sub: SubFilterKind, row: CandidateRow) -> bool:
         return (
             row.period.kind == PeriodKind.WAITING and row.coke.kind != CokeKind.ACTIVE
         )
-    if sub == SubFilterKind.DOCTOR:
-        b = row.track_b
-        if b.kind == TrackStateKind.WAITING_DONOR_VERDICT:
-            return True
-        if b.kind == TrackStateKind.ANALYSIS_ACTIVE and (
-            b.substage == "doctor_1st_waiting"
-            or b.doctor_1st_kind == TrackBStageKind.ACTIVE
-        ):
-            return True
-        if b.kind == TrackStateKind.TREATMENT_ACTIVE:
-            return b.doctor_1st_kind == TrackBStageKind.ACTIVE
-        return False
-    if sub == SubFilterKind.TREATMENT:
-        b = row.track_b
-        if b.kind != TrackStateKind.TREATMENT_ACTIVE:
-            return False
-        return (
-            b.doctor_1st_kind != TrackBStageKind.ACTIVE
-            and b.doctor_2nd_kind != TrackBStageKind.ACTIVE
-            and b.analyses_kind != TrackBStageKind.ACTIVE
-        )
-    if sub == SubFilterKind.ANALYSES:
-        b = row.track_b
-        if b.kind == TrackStateKind.ANALYSIS_ACTIVE:
-            return (
-                b.substage != "doctor_1st_waiting"
-                and b.doctor_1st_kind != TrackBStageKind.ACTIVE
-            )
-        if b.kind == TrackStateKind.TREATMENT_ACTIVE:
-            return b.analyses_kind == TrackBStageKind.ACTIVE
-        return False
     if sub == SubFilterKind.FLIGHT:
         return is_d_flight(row.track_d)
     if sub == SubFilterKind.DIF:
         return is_d_active(row.track_d) and not is_d_flight(row.track_d)
-    if sub == SubFilterKind.DONOR:
-        b = row.track_b
-        if b.substage in ("donor_2nd_waiting", "doctor_2nd"):
-            return True
-        if b.kind == TrackStateKind.TREATMENT_ACTIVE:
-            return b.doctor_2nd_kind == TrackBStageKind.ACTIVE
-        return False
+    if sub in _B_SUBS:
+        return _B_GROUP_TO_SUB.get(row.priority_group) == sub
     return False
 
 

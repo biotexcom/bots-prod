@@ -1,4 +1,8 @@
-"""S22d §14 — sub-filter predicates per SubFilterKind."""
+"""S22d §14 — sub-filter predicates per SubFilterKind.
+
+Track-B sub-filter is winner-based: one contact matches EXACTLY one B sub-filter,
+the one of its winning stage (`priority_group`) — design §4.2 п.6.
+"""
 
 from __future__ import annotations
 
@@ -31,9 +35,9 @@ def _row(
     *,
     period: PeriodState | None = None,
     coke: CokeState | None = None,
-    track_b: AnalysisTrackState | None = None,
     track_c: OtherTrackState | None = None,
     track_d: DifTrackState | None = None,
+    group: PriorityGroup = PriorityGroup.COKE,
 ) -> CandidateRow:
     return CandidateRow(
         id=1,
@@ -41,11 +45,11 @@ def _row(
         pipeline_added_at=datetime(2026, 4, 1),
         final=None,
         card_mode=CardMode.NORMAL,
-        priority_group=PriorityGroup.COKE,
+        priority_group=group,
         sort_key=(0, 0, 0.0, -1),
         period=period or PeriodState(),
         coke=coke or CokeState(),
-        track_b=track_b or AnalysisTrackState(kind=TrackStateKind.EMPTY),
+        track_b=AnalysisTrackState(),  # transitional; field removed in D2
         track_c=track_c or OtherTrackState(kind=TrackStateKind.EMPTY),
         track_d=track_d or DifTrackState(),
     )
@@ -108,48 +112,30 @@ class TestMatchesSubFilter:
         )
         assert matches_sub_filter(SubFilterKind.PERIOD, row) is False
 
-    def test_doctor_matches_waiting_donor_verdict(self) -> None:
-        row = _row(
-            track_b=AnalysisTrackState(
-                kind=TrackStateKind.WAITING_DONOR_VERDICT,
-            ),
-        )
-        assert matches_sub_filter(SubFilterKind.DOCTOR, row) is True
+    def test_donor_matches_doctor_2nd_winner_not_doctor(self) -> None:
+        # design §4.2 п.6: a донор (врач2) row matches DONOR only, never DOCTOR.
+        row = _row(group=PriorityGroup.DOCTOR_2ND)
+        assert matches_sub_filter(SubFilterKind.DONOR, row) is True
+        assert matches_sub_filter(SubFilterKind.DOCTOR, row) is False
 
-    def test_doctor_matches_doctor_1st_waiting(self) -> None:
-        row = _row(
-            track_b=AnalysisTrackState(
-                kind=TrackStateKind.ANALYSIS_ACTIVE,
-                substage="doctor_1st_waiting",
-            ),
-        )
+    def test_doctor_matches_doctor_1st_winner(self) -> None:
+        row = _row(group=PriorityGroup.DOCTOR_1ST)
         assert matches_sub_filter(SubFilterKind.DOCTOR, row) is True
 
     def test_doctor_rejects_plain_analysis(self) -> None:
-        row = _row(
-            track_b=AnalysisTrackState(kind=TrackStateKind.ANALYSIS_ACTIVE),
-        )
+        row = _row(group=PriorityGroup.ANALYSES)
         assert matches_sub_filter(SubFilterKind.DOCTOR, row) is False
 
-    def test_treatment_matches_treatment_active(self) -> None:
-        row = _row(
-            track_b=AnalysisTrackState(kind=TrackStateKind.TREATMENT_ACTIVE),
-        )
+    def test_treatment_matches_treatment_winner(self) -> None:
+        row = _row(group=PriorityGroup.TREATMENT)
         assert matches_sub_filter(SubFilterKind.TREATMENT, row) is True
 
     def test_analyses_matches_plain_analysis(self) -> None:
-        row = _row(
-            track_b=AnalysisTrackState(kind=TrackStateKind.ANALYSIS_ACTIVE),
-        )
+        row = _row(group=PriorityGroup.ANALYSES)
         assert matches_sub_filter(SubFilterKind.ANALYSES, row) is True
 
-    def test_analyses_rejects_doctor_1st_waiting(self) -> None:
-        row = _row(
-            track_b=AnalysisTrackState(
-                kind=TrackStateKind.ANALYSIS_ACTIVE,
-                substage="doctor_1st_waiting",
-            ),
-        )
+    def test_analyses_rejects_doctor_1st_winner(self) -> None:
+        row = _row(group=PriorityGroup.DOCTOR_1ST)
         assert matches_sub_filter(SubFilterKind.ANALYSES, row) is False
 
     def test_flight_matches_rescheduled_flight(self) -> None:
