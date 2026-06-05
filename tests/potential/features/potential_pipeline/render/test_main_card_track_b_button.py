@@ -19,7 +19,6 @@ from potential.models.doctor_1st_state import Doctor1stState
 from potential.models.doctor_2nd_state import Doctor2ndState
 from potential.models.enums import CardMode, TrackBStageKind, TrackStateKind
 from potential.models.track_state import (
-    AnalysisTrackState,
     CokeState,
     OtherTrackState,
     PeriodState,
@@ -36,7 +35,6 @@ def _lang() -> Generator[None]:
 
 def _mk_card(
     *,
-    track_b: AnalysisTrackState | None = None,
     track_c: OtherTrackState | None = None,
     doctor_1st: Doctor1stState | None = None,
     analyses: AnalysesState | None = None,
@@ -64,7 +62,6 @@ def _mk_card(
         events=[],
         period=PeriodState(),
         coke=CokeState(),
-        track_b=track_b if track_b is not None else AnalysisTrackState(),
         track_c=track_c
         if track_c is not None
         else OtherTrackState(kind=TrackStateKind.EMPTY),
@@ -87,14 +84,16 @@ def _track_b_btn(card: PotentialCardData) -> object:
 
 
 def test_track_b_button_always_fixed_label():
-    for substage in (
-        None,
-        "appointment",
-        "doctor_1st_waiting",
-        "treatment",
-        "donor_2nd_waiting",
-    ):
-        card = _mk_card(track_b=AnalysisTrackState(substage=substage))
+    # The Track B button label is fixed regardless of which stage is active.
+    _active = TrackBStageKind.ACTIVE
+    cards = [
+        _mk_card(),
+        _mk_card(analyses=AnalysesState(kind=_active)),
+        _mk_card(doctor_1st=Doctor1stState(kind=_active)),
+        _mk_card(treatment=TreatmentState(kind=_active)),
+        _mk_card(doctor_2nd=Doctor2ndState(kind=_active)),
+    ]
+    for card in cards:
         btn = _track_b_btn(card)
         assert btn.text == "🧪🥼🤒"
 
@@ -132,11 +131,6 @@ class TestS32ColorRules:
 
     def test_red_when_doctor_rejected(self) -> None:
         card = _mk_card(
-            track_b=AnalysisTrackState(
-                kind=TrackStateKind.CLOSED_NEGATIVE,
-                substage="doctor_1st",
-                doctor_1st_kind=TrackBStageKind.CLOSED_NEGATIVE,
-            ),
             doctor_1st=Doctor1stState(kind=TrackBStageKind.CLOSED_NEGATIVE),
         )
         btn = _track_b_btn(card)
@@ -159,11 +153,6 @@ class TestS32ColorRules:
 
     def test_doctor_rejected_beats_green(self) -> None:
         card = _mk_card(
-            track_b=AnalysisTrackState(
-                kind=TrackStateKind.CLOSED_NEGATIVE,
-                substage="doctor_1st",
-                doctor_1st_kind=TrackBStageKind.CLOSED_NEGATIVE,
-            ),
             doctor_1st=Doctor1stState(kind=TrackBStageKind.CLOSED_NEGATIVE),
             analyses=AnalysesState(kind=TrackBStageKind.ACTIVE),
         )

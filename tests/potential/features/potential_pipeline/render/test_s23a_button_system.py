@@ -21,7 +21,6 @@ from potential.models.doctor_2nd_state import Doctor2ndState
 from potential.models.enums import CardMode, TrackBStageKind, TrackStateKind
 from potential.models.period_enums import CokeKind, PeriodKind
 from potential.models.track_state import (
-    AnalysisTrackState,
     CokeState,
     DifTrackState,
     OtherTrackState,
@@ -52,7 +51,6 @@ def _card(
     *,
     period: PeriodState | None = None,
     coke: CokeState | None = None,
-    track_b: AnalysisTrackState | None = None,
     track_c: OtherTrackState | None = None,
     track_d: DifTrackState | None = None,
     doctor_1st: Doctor1stState | None = None,
@@ -67,7 +65,6 @@ def _card(
         events=[],
         period=period or PeriodState(),
         coke=coke or CokeState(),
-        track_b=track_b or AnalysisTrackState(kind=TrackStateKind.EMPTY),
         track_c=track_c or OtherTrackState(kind=TrackStateKind.EMPTY),
         track_d=track_d or DifTrackState(),
         doctor_1st=doctor_1st or Doctor1stState(),
@@ -147,7 +144,7 @@ class TestCountActiveActions:
         card = _card(
             period=PeriodState(kind=PeriodKind.STARTED),
             coke=CokeState(kind=CokeKind.FINISHED),
-            track_b=AnalysisTrackState(kind=TrackStateKind.CLOSED_NEGATIVE),
+            analyses=AnalysesState(kind=TrackBStageKind.CLOSED_NEGATIVE),
             track_d=DifTrackState(dif_phase="injected"),
         )
         assert count_active_actions(card) == 0
@@ -181,10 +178,6 @@ class TestActionBtnStyle:
 
     def test_doctor_rejected_all_danger(self) -> None:
         card = _card(
-            track_b=AnalysisTrackState(
-                kind=TrackStateKind.CLOSED_NEGATIVE,
-                substage="doctor_1st",
-            ),
             doctor_1st=Doctor1stState(kind=TrackBStageKind.CLOSED_NEGATIVE),
         )
         assert _action_btn_style(card, is_active=False) == "danger"
@@ -203,10 +196,6 @@ class TestComputeOtherStyle:
 
     def test_doctor_rejected_is_danger(self) -> None:
         card = _card(
-            track_b=AnalysisTrackState(
-                kind=TrackStateKind.CLOSED_NEGATIVE,
-                substage="doctor_1st",
-            ),
             doctor_1st=Doctor1stState(kind=TrackBStageKind.CLOSED_NEGATIVE),
         )
         assert _compute_other_style(card, 0) == "danger"

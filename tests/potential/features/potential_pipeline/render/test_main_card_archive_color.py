@@ -21,7 +21,6 @@ from potential.models.doctor_2nd_state import Doctor2ndState
 from potential.models.enums import TrackBStageKind, TrackStateKind
 from potential.models.period_enums import CokeKind, PeriodKind
 from potential.models.track_state import (
-    AnalysisTrackState,
     CokeState,
     DifTrackState,
     OtherTrackState,
@@ -52,7 +51,6 @@ def _card(
     *,
     period: PeriodState | None = None,
     coke: CokeState | None = None,
-    track_b: AnalysisTrackState | None = None,
     track_c: OtherTrackState | None = None,
     track_d: DifTrackState | None = None,
     doctor_1st: Doctor1stState | None = None,
@@ -66,7 +64,6 @@ def _card(
         events=[],
         period=period or PeriodState(),
         coke=coke or CokeState(),
-        track_b=track_b or AnalysisTrackState(kind=TrackStateKind.EMPTY),
         track_c=track_c or OtherTrackState(kind=TrackStateKind.EMPTY),
         track_d=track_d or DifTrackState(),
         doctor_1st=doctor_1st or Doctor1stState(),
@@ -129,7 +126,7 @@ class TestIsAnyTrackActive:
         card = _card(
             period=PeriodState(kind=PeriodKind.STARTED),
             coke=CokeState(kind=CokeKind.FINISHED),
-            track_b=AnalysisTrackState(kind=TrackStateKind.CLOSED_SUCCESS),
+            analyses=AnalysesState(kind=TrackBStageKind.CLOSED_SUCCESS),
             track_c=OtherTrackState(kind=TrackStateKind.CLOSED_SUCCESS),
             track_d=DifTrackState(dif_phase="injected"),
         )
@@ -145,12 +142,7 @@ class TestIsAnyTrackActive:
 
     def test_monolith_stale_treatment_does_not_activate(self) -> None:
         """S44: monolith treatment_kind=ACTIVE, per-stage EMPTY → not active."""
-        card = _card(
-            track_b=AnalysisTrackState(
-                kind=TrackStateKind.ANALYSIS_ACTIVE,
-                treatment_kind=TrackBStageKind.ACTIVE,
-            ),
-        )
+        card = _card()
         assert is_any_track_active(card) is False
 
     def test_per_stage_analyses_active(self) -> None:
@@ -241,10 +233,6 @@ class TestArchiveCallbackButtonColor:
         """Bug 10: after doctor rejection, archive=primary, return=danger."""
         kb = build_main_card_keyboard(
             _card(
-                track_b=AnalysisTrackState(
-                    kind=TrackStateKind.CLOSED_NEGATIVE,
-                    doctor_1st_kind=TrackBStageKind.CLOSED_NEGATIVE,
-                ),
                 doctor_1st=Doctor1stState(
                     kind=TrackBStageKind.CLOSED_NEGATIVE,
                 ),
@@ -262,7 +250,7 @@ class TestArchiveCallbackButtonColor:
             _card(
                 period=PeriodState(kind=PeriodKind.STARTED),
                 coke=CokeState(kind=CokeKind.FINISHED),
-                track_b=AnalysisTrackState(kind=TrackStateKind.CLOSED_SUCCESS),
+                analyses=AnalysesState(kind=TrackBStageKind.CLOSED_SUCCESS),
                 track_c=OtherTrackState(kind=TrackStateKind.CLOSED_SUCCESS),
                 track_d=DifTrackState(dif_phase="injected"),
             ),
