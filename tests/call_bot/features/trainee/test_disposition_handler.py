@@ -303,6 +303,7 @@ class TestDispositionFailureSurface:
             "boom"
         )
 
+        call_state = AsyncMock()
         with capture_logs() as logs:
             await _on_disposition(
                 callback,
@@ -310,6 +311,7 @@ class TestDispositionFailureSurface:
                 callback_answer,
                 disposition_service,
                 card_fetcher,
+                call_state,
                 self._settings(),
             )
 
@@ -318,3 +320,77 @@ class TestDispositionFailureSurface:
         assert any(e["event"] == "pipeline_entry_failed" for e in logs)
         # No card re-render attempted after a rolled-back write.
         callback.bot.edit_message_text.assert_not_called()
+
+
+class TestDispositionRedisMirror:
+    """The итог must be mirrored to Redis only on a successful DB write."""
+
+    @staticmethod
+    def _callback(telegram_id: int = 100) -> AsyncMock:
+        callback = AsyncMock()
+        callback.bot = AsyncMock()
+        callback.from_user = MagicMock()
+        callback.from_user.id = telegram_id
+        return callback
+
+    @staticmethod
+    def _settings() -> MagicMock:
+        settings = MagicMock()
+        settings.call.webapp_url = "https://example.test/webapp"
+        return settings
+
+    async def test_mirrors_to_redis_on_success(self) -> None:
+        callback = self._callback()
+        callback_data = TraineeAction(
+            action="disposition",
+            contact_id=10,
+            value=Disposition.NO_ANSWER,
+        )
+        callback_answer = CallbackAnswer(answered=False, disabled=False)
+
+        card_fetcher = AsyncMock()
+        card_fetcher.get_card_data.return_value = _make_card_data(contact_id=10)
+        disposition_service = AsyncMock()
+        call_state = AsyncMock()
+
+        await _on_disposition(
+            callback,
+            callback_data,
+            callback_answer,
+            disposition_service,
+            card_fetcher,
+            call_state,
+            self._settings(),
+        )
+
+        disposition_service.apply_disposition.assert_awaited_once()
+        call_state.set_disposition.assert_awaited_once_with(100, 10, "no_answer")
+
+    async def test_does_not_mirror_on_db_failure(self) -> None:
+        callback = self._callback()
+        callback_data = TraineeAction(
+            action="disposition",
+            contact_id=10,
+            value=Disposition.NO_ANSWER,
+        )
+        callback_answer = CallbackAnswer(answered=False, disabled=False)
+
+        card_fetcher = AsyncMock()
+        card_fetcher.get_card_data.return_value = _make_card_data(contact_id=10)
+        disposition_service = AsyncMock()
+        disposition_service.apply_disposition.side_effect = PipelineEntryWriteError(
+            "boom"
+        )
+        call_state = AsyncMock()
+
+        await _on_disposition(
+            callback,
+            callback_data,
+            callback_answer,
+            disposition_service,
+            card_fetcher,
+            call_state,
+            self._settings(),
+        )
+
+        call_state.set_disposition.assert_not_awaited()

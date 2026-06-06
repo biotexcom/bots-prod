@@ -14,6 +14,7 @@ from call_bot.errors import ContactNotFoundError, PipelineEntryWriteError
 from call_bot.features.trainee.callbacks import TraineeAction
 from call_bot.features.trainee.render_card import fire_and_forget_render
 from call_bot.features.trainee.templates.disposition import DispositionTemplates
+from call_bot.repositories.redis_call_state import RedisCallState
 from call_bot.services.protocols import CardDataFetcher, DispositionApplier
 from libs.config import Settings
 
@@ -26,6 +27,7 @@ async def _on_disposition(
     callback_answer: CallbackAnswer,
     disposition_service: DispositionApplier,
     card_fetcher: CardDataFetcher,
+    call_state: RedisCallState,
     settings: Settings,
 ) -> None:
     """Handle disposition button click (module-level for direct test invocation)."""
@@ -69,6 +71,10 @@ async def _on_disposition(
         )
         return
 
+    # Mirror итог into Redis synchronously so the batch list renders готово +
+    # colour from Redis only (no DB read in render). DB write already committed.
+    await call_state.set_disposition(telegram_id, contact_id, disposition)
+
     patched_contact = replace(data.contact, disposition=disposition)
     fresh_data = replace(data, contact=patched_contact)
 
@@ -93,6 +99,7 @@ def create_disposition_router() -> Router:
         callback_answer: CallbackAnswer,
         disposition_service: FromDishka[DispositionApplier],
         card_fetcher: FromDishka[CardDataFetcher],
+        call_state: FromDishka[RedisCallState],
         settings: FromDishka[Settings],
     ) -> None:
         await _on_disposition(
@@ -101,6 +108,7 @@ def create_disposition_router() -> Router:
             callback_answer,
             disposition_service,
             card_fetcher,
+            call_state,
             settings,
         )
 
