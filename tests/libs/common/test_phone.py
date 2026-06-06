@@ -64,10 +64,22 @@ def test_normalize_phone_never_keeps_plus_space_dash_and_is_idempotent(
         ("712345678", "+998712345678"),  # Tashkent landline, bare
         ("+998712007007", "+998712007007"),  # Tashkent landline
         ("+998661234500", "+998661234500"),  # Samarkand landline
+        ("+998966941920", "+998966941920"),  # operator code 96 (is_possible, not is_valid)
     ],
 )
 def test_parse_uz_phone_accepts_valid_uz_numbers(raw: str, expected: str) -> None:
     assert parse_uz_phone(raw) == expected
+
+
+def test_parse_uz_phone_accepts_unknown_operator_code_96() -> None:
+    # Code 96 is absent from libphonenumber UZ metadata, so is_valid_number
+    # rejected it (the prod bug on contact 7805). is_possible_number accepts
+    # any 998-prefixed plausible-length number.
+    assert parse_uz_phone("+998966941920") == "+998966941920"
+
+
+def test_has_uz_number_counts_code_96() -> None:
+    assert has_uz_number(["+998966941920"]) is True
 
 
 @pytest.mark.parametrize(

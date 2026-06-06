@@ -59,22 +59,24 @@ def normalize_phone(raw: str) -> str:
 
 
 def parse_uz_phone(raw: str) -> str | None:
-    """Return E.164 (``+998…``) for any valid Uzbek number, else ``None``.
+    """Return E.164 (``+998…``) for any *dialable* Uzbek number, else ``None``.
 
     Accepts input with or without ``+`` and with spaces/dashes (region ``UZ``).
-    Rejects foreign numbers (country code != 998) and garbage. Uzbek MOBILE and
-    LANDLINE (city/regional, e.g. ``+99866…`` Samarkand, ``+99871…`` Tashkent)
-    are treated identically — both are dialable: the обзвон flow places real
-    calls and the telephony accepts a landline like any other number. The
-    number-type filter that used to reject landlines was removed (it surfaced
-    as a false "not Uzbek" popup on valid city numbers). Pure: no templates —
-    the caller maps ``None`` to its own bilingual error.
+    "Dialable UZ" = country code ``998`` + a plausible length
+    (``is_possible_number``), NOT strict operator-prefix validity
+    (``is_valid_number``). libphonenumber's UZ metadata omits newer/unknown
+    operator codes (e.g. ``96``), so ``is_valid_number`` wrongly rejected real
+    ``+998 96…`` numbers; ``is_possible_number`` lets them through while still
+    rejecting wrong-length garbage. Foreign numbers (country code != 998) are
+    rejected; telephony stays the final arbiter of reachability. Uzbek MOBILE
+    and LANDLINE (city/regional) are treated identically — both are dialable.
+    Pure: no templates — the caller maps ``None`` to its own bilingual error.
     """
     try:
         parsed = phonenumbers.parse(raw, "UZ")
     except NumberParseException:
         return None
-    if not phonenumbers.is_valid_number(parsed):
+    if not phonenumbers.is_possible_number(parsed):
         return None
     if parsed.country_code != 998:
         return None
