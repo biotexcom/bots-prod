@@ -66,6 +66,12 @@ async def test_is_obzvon_locked_reads_cache_cold_is_unlocked(make_service) -> No
     assert await svc.is_obzvon_locked(7) is False  # cold cache → unlocked
 
 
+async def test_is_obzvon_locked_reads_cache_warm_is_locked(make_service) -> None:
+    svc, store = make_service([], {})
+    await store.set(7, True)  # roster previously folded to locked
+    assert await svc.is_obzvon_locked(7) is True  # warm cache → blocks the UI
+
+
 async def test_recompute_failure_is_fail_open(make_service) -> None:
     svc, store = make_service([], {})
     await store.set(7, True)  # previous flag

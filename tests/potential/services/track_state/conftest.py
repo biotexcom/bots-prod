@@ -35,6 +35,7 @@ def _build_row(
     rid: int,
     *,
     track_c: OtherTrackState | None = None,
+    track_d: DifTrackState | None = None,
     is_fresh_cycle: bool = True,
     today: date = GATE_TODAY,
 ) -> CandidateRow:
@@ -45,7 +46,7 @@ def _build_row(
         period=PeriodState(),
         coke=CokeState(),
         track_c=track_c or OtherTrackState(kind=TrackStateKind.EMPTY),
-        track_d=DifTrackState(),
+        track_d=track_d or DifTrackState(),
         final=None,
         card_mode=CardMode.NORMAL,
         priority_group=PriorityGroup.NEW,
@@ -69,6 +70,26 @@ def make_active_track_c_row() -> Callable[..., CandidateRow]:
             track_c=OtherTrackState(
                 kind=TrackStateKind.OTHER_ACTIVE, end_date=end_date
             ),
+        )
+
+    return factory
+
+
+@pytest.fixture
+def make_two_active_tracks_row() -> Callable[..., CandidateRow]:
+    """Row with two ACTIVE tracks (C + D) at independent days-to-event.
+
+    Lets the gate-verdict test exercise the multi-track branch of
+    `min_open_action_days` (a single-track row can't distinguish min from max).
+    """
+
+    def factory(*, c_end_date: date, d_dif_date: date, rid: int = 1) -> CandidateRow:
+        return _build_row(
+            rid,
+            track_c=OtherTrackState(
+                kind=TrackStateKind.OTHER_ACTIVE, end_date=c_end_date
+            ),
+            track_d=DifTrackState(dif_phase="rescheduled", dif_date=d_dif_date),
         )
 
     return factory
