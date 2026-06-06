@@ -32,6 +32,8 @@ class TestOnBack:
         call_state.get_batch_states.return_value = {1: ContactState()}
         main_msg = AsyncMock(spec=MainMessageService)
         bot = MagicMock()
+        gate = AsyncMock()
+        gate.is_obzvon_locked.return_value = False
 
         await handle_on_back(
             bot=bot,
@@ -40,6 +42,7 @@ class TestOnBack:
             call_state=call_state,
             main_msg=main_msg,
             settings=settings,
+            gate=gate,
         )
 
         trainee_session.save_current_contact_id.assert_awaited_once_with(100, None)
@@ -66,6 +69,8 @@ class TestOnBack:
         call_state = AsyncMock(spec=RedisCallState)
         main_msg = AsyncMock(spec=MainMessageService)
         bot = MagicMock()
+        gate = AsyncMock()
+        gate.is_obzvon_locked.return_value = False
 
         await handle_on_back(
             bot=bot,
@@ -74,6 +79,7 @@ class TestOnBack:
             call_state=call_state,
             main_msg=main_msg,
             settings=settings,
+            gate=gate,
         )
 
         main_msg.sync_obzvon_anchor.assert_awaited_once_with(100)

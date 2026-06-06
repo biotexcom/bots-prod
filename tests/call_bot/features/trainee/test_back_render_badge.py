@@ -36,6 +36,8 @@ def _session() -> RedisTraineeSession:
 async def _back(session: RedisTraineeSession, telegram_id: int) -> AsyncMock | Mock:
     call_state = AsyncMock(spec=RedisCallState)
     call_state.get_batch_states.return_value = {}
+    gate = AsyncMock()
+    gate.is_obzvon_locked.return_value = False
     with patch(
         "call_bot.features.trainee.handlers.batch.fire_and_forget_batch_render"
     ) as mock_render:
@@ -46,6 +48,7 @@ async def _back(session: RedisTraineeSession, telegram_id: int) -> AsyncMock | M
             call_state=call_state,
             main_msg=AsyncMock(spec=MainMessageService),
             settings=_settings(),
+            gate=gate,
         )
     return mock_render
 

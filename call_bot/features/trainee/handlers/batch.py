@@ -14,6 +14,7 @@ from dishka.integrations.aiogram import FromDishka, inject
 
 from call_bot.errors import BatchExhaustedError
 from call_bot.features.trainee.callbacks import TraineeAction
+from call_bot.features.trainee.gate_recompute import fire_and_forget_recompute
 from call_bot.features.trainee.render_batch import (
     _DEFAULT_STATE,
     _is_processed,
@@ -27,6 +28,7 @@ from call_bot.services.batch_service import BatchService
 from call_bot.services.main_message_service import MainMessageService
 from call_bot.services.protocols import BatchFetcher
 from libs.config import Settings
+from libs.repositories.protocols import ObzvonGateReader
 
 logger = structlog.get_logger(__name__)
 
@@ -39,12 +41,16 @@ async def handle_on_back(
     call_state: RedisCallState,
     main_msg: MainMessageService,
     settings: Settings,
+    gate: ObzvonGateReader,
 ) -> None:
     """Return to the batch list from a card. Clears the card pointer and
-    resets the tab block to blue (S60). Extracted for direct test invocation."""
+    resets the tab block to blue (S60). Reads the cached obzvon-lock flag so the
+    list renders red when locked, and self-heals the flag in the background.
+    Extracted for direct test invocation."""
     await trainee_session.save_current_contact_id(telegram_id, None)
     await main_msg.sync_obzvon_anchor(telegram_id)  # card closed → blue
 
+    locked = await gate.is_obzvon_locked(telegram_id)
     batch = await trainee_session.get_batch(telegram_id)
     main_msg_id = await trainee_session.get_main_msg_id(telegram_id)
     if batch is not None and main_msg_id is not None:
@@ -58,7 +64,9 @@ async def handle_on_back(
             main_msg_id,
             webapp_url=settings.call.webapp_url,
             fresh_ad_ids=frozenset(fresh),
+            locked=locked,
         )
+    fire_and_forget_recompute(gate, telegram_id)
     logger.info("obzvon_back_to_list_unblocked", telegram_id=telegram_id)
 
 
@@ -147,6 +155,7 @@ def create_batch_router() -> Router:
         call_state: FromDishka[RedisCallState],
         main_msg: FromDishka[MainMessageService],
         settings: FromDishka[Settings],
+        gate: FromDishka[ObzvonGateReader],
     ) -> None:
         """Return to batch list from contact card."""
         assert callback.bot is not None
@@ -157,6 +166,7 @@ def create_batch_router() -> Router:
             call_state=call_state,
             main_msg=main_msg,
             settings=settings,
+            gate=gate,
         )
 
     @router.callback_query(TraineeAction.filter(F.action == "next_batch"))

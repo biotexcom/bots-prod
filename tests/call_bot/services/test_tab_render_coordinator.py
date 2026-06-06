@@ -105,6 +105,8 @@ def coord(
     main_msg_mock: AsyncMock,
     qa_mock: AsyncMock,
 ) -> TabRenderCoordinator:
+    gate = AsyncMock()
+    gate.is_obzvon_locked.return_value = False
     return TabRenderCoordinator(
         card_fetcher=card_fetcher_mock,
         list_fetcher=list_fetcher_mock,
@@ -113,6 +115,7 @@ def coord(
         pot_session=pot_session_mock,
         call_state=call_state_mock,
         settings=_settings(),
+        gate=gate,
         qa=qa_mock,
     )
 

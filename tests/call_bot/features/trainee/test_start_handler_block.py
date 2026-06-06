@@ -31,6 +31,8 @@ async def test_start_clears_adding_contact_flag() -> None:
     main_msg = AsyncMock(spec=MainMessageService)
     main_msg.install_main.return_value = (1, 2)
     bot = MagicMock()
+    gate = AsyncMock()
+    gate.is_obzvon_locked.return_value = False
 
     await handle_cmd_start(
         bot=bot,
@@ -41,6 +43,7 @@ async def test_start_clears_adding_contact_flag() -> None:
         batch_service=batch_service,
         main_msg=main_msg,
         settings=settings,
+        gate=gate,
     )
 
     trainee_session.save_adding_contact.assert_awaited_once_with(100, False)

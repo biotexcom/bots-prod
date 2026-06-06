@@ -107,6 +107,8 @@ async def _run(
             return_value=BatchResult(contacts=contact_list, cursor=cursor)
         )
     main_msg = _service(session, bot)
+    gate = AsyncMock()
+    gate.is_obzvon_locked.return_value = False
     await handle_cmd_start(
         bot=bot,
         telegram_id=tid,
@@ -116,6 +118,7 @@ async def _run(
         batch_service=bs,
         main_msg=main_msg,
         settings=_make_settings(),
+        gate=gate,
     )
 
 

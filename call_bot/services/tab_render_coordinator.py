@@ -26,6 +26,7 @@ import structlog
 from aiogram.types import InlineKeyboardMarkup
 
 from call_bot.errors import ContactNotFoundError
+from call_bot.features.trainee.gate_recompute import fire_and_forget_recompute
 from call_bot.features.trainee.render_batch import (
     build_batch_content,
     empty_batch_content,
@@ -36,6 +37,7 @@ from call_bot.repositories.redis_session import RedisTraineeSession
 from call_bot.services.main_message_service import MainMessageService
 from call_bot.services.protocols import CardDataFetcher
 from libs.config import Settings
+from libs.repositories.protocols import ObzvonGateReader
 from libs.templates.main_keyboard import (
     ActiveTab,
     qa_unavailable_popup,
@@ -92,6 +94,7 @@ class TabRenderCoordinator:
     __slots__ = (
         "_call_state",
         "_card_fetcher",
+        "_gate",
         "_list_fetcher",
         "_main_msg",
         "_pot_session",
@@ -110,6 +113,7 @@ class TabRenderCoordinator:
         pot_session: RedisPotentialSession,
         call_state: RedisCallState,
         settings: Settings,
+        gate: ObzvonGateReader,
         qa: QATabHandler | None = None,
     ) -> None:
         self._card_fetcher = card_fetcher
@@ -119,6 +123,7 @@ class TabRenderCoordinator:
         self._pot_session = pot_session
         self._call_state = call_state
         self._settings = settings
+        self._gate = gate
         self._qa = qa
 
     async def switch_tab(
@@ -268,6 +273,9 @@ class TabRenderCoordinator:
         self,
         telegram_id: int,
     ) -> tuple[str, InlineKeyboardMarkup]:
+        # Self-heal the obzvon-lock flag on every obzvon entry (off the critical
+        # path): a fix in the Потенциальные tab → switch to Обзвон → unlocked.
+        fire_and_forget_recompute(self._gate, telegram_id)
         current = await self._session.get_current_contact_id(telegram_id)
         if current is not None:
             content = await self._fetch_card(telegram_id, current)
@@ -305,11 +313,12 @@ class TabRenderCoordinator:
         self,
         telegram_id: int,
     ) -> tuple[str, InlineKeyboardMarkup]:
+        locked = await self._gate.is_obzvon_locked(telegram_id)
         batch = await self._session.get_batch(telegram_id)
         if not batch:
             # Same placeholder + 🔄 Обновить button as /start uses on
             # BatchExhaustedError — trainee always has a way to retry.
-            return empty_batch_content()
+            return empty_batch_content(locked=locked)
         states = await self._call_state.get_batch_states(telegram_id, batch)
         fresh = await self._session.get_batch_ad_fresh(telegram_id)
         return build_batch_content(
@@ -317,6 +326,7 @@ class TabRenderCoordinator:
             states,
             webapp_url=self._settings.call.webapp_url,
             fresh_ad_ids=frozenset(fresh),
+            locked=locked,
         )
 
     async def _render_potential(

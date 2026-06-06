@@ -32,6 +32,7 @@ from aiogram.types import (
 from dishka.integrations.aiogram import FromDishka, inject
 
 from call_bot.errors import BatchExhaustedError
+from call_bot.features.trainee.gate_recompute import fire_and_forget_recompute
 from call_bot.features.trainee.render_batch import (
     build_batch_content,
     empty_batch_content,
@@ -42,6 +43,7 @@ from call_bot.services.batch_service import BatchService
 from call_bot.services.main_message_service import MainMessageService
 from call_bot.services.protocols import BatchFetcher
 from libs.config import Settings
+from libs.repositories.protocols import ObzvonGateReader
 
 logger = structlog.get_logger(__name__)
 
@@ -83,6 +85,7 @@ async def handle_cmd_start(
     batch_service: BatchFetcher,
     main_msg: MainMessageService,
     settings: Settings,
+    gate: ObzvonGateReader,
 ) -> None:
     """Extracted for direct test invocation (no Dishka @inject)."""
     # Delete the PREVIOUS /start user message (single id stored in Redis —
@@ -135,6 +138,11 @@ async def handle_cmd_start(
     await trainee_session.save_current_contact_id(telegram_id, None)
     await trainee_session.save_adding_contact(telegram_id, False)
 
+    # Obzvon discipline gate (Feature 2): read the cached lock flag so the list
+    # renders red when the trainee's potential roster is dirty, then self-heal
+    # the flag in the background (so a fix in Потенциальные unlocks on next /start).
+    locked = await gate.is_obzvon_locked(telegram_id)
+
     batch = await trainee_session.get_batch(telegram_id)
     if batch is not None:
         # Batch field present (even an empty list = "all closed" screen) -> just
@@ -146,12 +154,14 @@ async def handle_cmd_start(
             states,
             webapp_url=settings.call.webapp_url,
             fresh_ad_ids=frozenset(fresh),
+            locked=locked,
         )
         anchor_id, main_id = await main_msg.install_main(
             telegram_id,
             content_text=text,
             content_kb=kb,
         )
+        fire_and_forget_recompute(gate, telegram_id)
         logger.info(
             "trainee_started",
             telegram_id=telegram_id,
@@ -167,12 +177,13 @@ async def handle_cmd_start(
     try:
         result = await batch_service.load_batch(telegram_id, last_id)
     except BatchExhaustedError:
-        text, kb = empty_batch_content()
+        text, kb = empty_batch_content(locked=locked)
         await main_msg.install_main(
             telegram_id,
             content_text=text,
             content_kb=kb,
         )
+        fire_and_forget_recompute(gate, telegram_id)
         logger.info("trainee_started_empty", telegram_id=telegram_id)
         return
 
@@ -185,12 +196,14 @@ async def handle_cmd_start(
         states,
         webapp_url=settings.call.webapp_url,
         fresh_ad_ids=fresh_ids,
+        locked=locked,
     )
     anchor_id, main_id = await main_msg.install_main(
         telegram_id,
         content_text=text,
         content_kb=kb,
     )
+    fire_and_forget_recompute(gate, telegram_id)
     logger.info(
         "trainee_started",
         telegram_id=telegram_id,
@@ -214,6 +227,7 @@ def create_start_router() -> Router:
         batch_service: FromDishka[BatchFetcher],
         main_msg: FromDishka[MainMessageService],
         settings: FromDishka[Settings],
+        gate: FromDishka[ObzvonGateReader],
     ) -> None:
         assert message.from_user is not None
         assert message.bot is not None
@@ -226,6 +240,7 @@ def create_start_router() -> Router:
             batch_service=batch_service,
             main_msg=main_msg,
             settings=settings,
+            gate=gate,
         )
 
     return router

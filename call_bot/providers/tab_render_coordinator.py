@@ -10,6 +10,7 @@ from call_bot.services.main_message_service import MainMessageService
 from call_bot.services.protocols import CardDataFetcher, QATabHandler
 from call_bot.services.tab_render_coordinator import TabRenderCoordinator
 from libs.config import Settings
+from libs.repositories.protocols import ObzvonGateReader
 from potential.repositories.redis_potential_session import RedisPotentialSession
 from potential.services.protocols import ListPageFetcher
 
@@ -27,6 +28,7 @@ class TabRenderCoordinatorProvider(Provider):
         pot_session: RedisPotentialSession,
         call_state: RedisCallState,
         settings: Settings,
+        gate: ObzvonGateReader,
         qa: QATabHandler,
     ) -> TabRenderCoordinator:
         return TabRenderCoordinator(
@@ -37,5 +39,6 @@ class TabRenderCoordinatorProvider(Provider):
             pot_session=pot_session,
             call_state=call_state,
             settings=settings,
+            gate=gate,
             qa=qa,
         )

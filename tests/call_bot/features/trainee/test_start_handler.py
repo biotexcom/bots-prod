@@ -28,6 +28,14 @@ def _make_settings() -> Settings:
     )
 
 
+def _clean_gate() -> AsyncMock:
+    """Obzvon gate stub: roster clean (unlocked) by default."""
+    gate = AsyncMock()
+    gate.is_obzvon_locked.return_value = False
+    gate.recompute.return_value = False
+    return gate
+
+
 def _make_contact(cid: int = 42) -> Contact:
     now = datetime.now(UTC)
     return Contact.model_validate(
@@ -79,6 +87,7 @@ async def test_start_happy_path_installs_main_message(
         batch_service=batch_service,
         main_msg=main_msg,
         settings=_make_settings(),
+        gate=_clean_gate(),
     )
 
     assert await session.get_batch(tid) == [1, 2]
@@ -109,6 +118,7 @@ async def test_start_empty_batch_renders_refresh_placeholder(
         batch_service=batch_service,
         main_msg=main_msg,
         settings=_make_settings(),
+        gate=_clean_gate(),
     )
 
     assert await session.get_active_tab(tid) == "obzvon"
@@ -140,6 +150,7 @@ async def test_start_clears_current_contact_id(
         batch_service=batch_service,
         main_msg=main_msg,
         settings=_make_settings(),
+        gate=_clean_gate(),
     )
     assert await session.get_current_contact_id(tid) is None
 
@@ -167,6 +178,7 @@ async def test_start_deletes_previous_start_user_message(
         batch_service=batch_service,
         main_msg=main_msg,
         settings=_make_settings(),
+        gate=_clean_gate(),
     )
 
     bot.delete_message.assert_any_await(tid, 555)
@@ -195,6 +207,7 @@ async def test_start_first_ever_no_previous_start_to_delete(
         batch_service=batch_service,
         main_msg=main_msg,
         settings=_make_settings(),
+        gate=_clean_gate(),
     )
 
     bot.delete_message.assert_not_awaited()
@@ -230,6 +243,7 @@ async def test_start_suppresses_telegram_error_on_old_start_delete(
         batch_service=batch_service,
         main_msg=main_msg,
         settings=_make_settings(),
+        gate=_clean_gate(),
     )
     assert await session.get_last_start_msg_id(tid) == 666
 
@@ -255,6 +269,7 @@ async def test_start_rerenders_existing_batch_without_db(
         batch_service=batch_service,
         main_msg=main_msg,
         settings=_make_settings(),
+        gate=_clean_gate(),
     )
 
     # Stable list: build branch never touched the DB.
@@ -283,6 +298,7 @@ async def test_start_empty_batch_present_shows_refresh_screen(
         batch_service=batch_service,
         main_msg=main_msg,
         settings=_make_settings(),
+        gate=_clean_gate(),
     )
 
     batch_service.load_batch.assert_not_called()
@@ -310,6 +326,7 @@ async def test_start_builds_first_batch_when_none(
         batch_service=batch_service,
         main_msg=main_msg,
         settings=_make_settings(),
+        gate=_clean_gate(),
     )
 
     batch_service.load_batch.assert_awaited_once()

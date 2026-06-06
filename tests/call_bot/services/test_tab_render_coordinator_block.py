@@ -47,6 +47,7 @@ def _coord(
         pot_session=pot_session,
         call_state=AsyncMock(),
         settings=AsyncMock(),
+        gate=AsyncMock(),
     )
 
 
