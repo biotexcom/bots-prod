@@ -220,3 +220,11 @@ def test_non_uz_plus_phone_preserved() -> None:
     # absent, never by stripping-and-rebuilding, so foreign numbers survive.
     out = format_phone_block([_phone(phone="+79001234567")])
     assert "📞+79001234567" in out
+
+
+def test_markers_stay_clickable_links_after_global_preview_off() -> None:
+    # Disabling previews globally must NOT touch the wa.me/t.me anchors — the
+    # 💬/📱 emoji remain clickable links; only the auto-preview plashka is gone.
+    block = format_phone_block([_phone(phone="998901234567", has_whatsapp=True)])
+    assert 'href="https://wa.me/998901234567"' in block
+    assert "💬" in block

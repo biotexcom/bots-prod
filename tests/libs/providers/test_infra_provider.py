@@ -45,3 +45,10 @@ class TestInfraProvider:
 
         assert isinstance(redis, Redis)
         await container.close()
+
+    async def test_bot_disables_link_preview_globally(self) -> None:
+        container = make_async_container(InfraProvider())
+        bot = await container.get(Bot)
+
+        assert bot.default.link_preview_is_disabled is True
+        await container.close()

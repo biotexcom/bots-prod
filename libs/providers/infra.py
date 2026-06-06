@@ -56,10 +56,18 @@ class InfraProvider(Provider):
 
     @provide(scope=Scope.APP)
     def bot(self, settings: Settings) -> Bot:
-        """Telegram bot instance with HTML parse mode."""
+        """Telegram bot — HTML parse mode + link previews disabled globally.
+
+        link_preview_is_disabled=True removes the auto web-preview plashka that
+        Telegram renders for the wa.me/t.me marker links on contact cards. The
+        💬/📱 markers stay clickable; no business message relies on a preview.
+        """
         return Bot(
             token=settings.bot_token,
-            default=DefaultBotProperties(parse_mode=ParseMode.HTML),
+            default=DefaultBotProperties(
+                parse_mode=ParseMode.HTML,
+                link_preview_is_disabled=True,
+            ),
         )
 
     @provide(scope=Scope.APP)
