@@ -142,7 +142,9 @@ class AdIntakeRepository:
             """INSERT INTO call_bot.contacts
                    (name, age, status, assigned_to, assigned_at, source,
                     has_uz_phone)
-               VALUES ($1, $2, 'assigned', $3::bigint,
+               VALUES ($1, $2,
+                       CASE WHEN $3::bigint IS NULL THEN 'new' ELSE 'assigned' END,
+                       $3::bigint,
                        CASE WHEN $3::bigint IS NULL THEN NULL ELSE now() END, $4, $5)
                RETURNING id""",
             name,
@@ -178,7 +180,7 @@ class AdIntakeRepository:
     ) -> None:
         await conn.execute(
             """UPDATE call_bot.contacts
-               SET status = 'assigned',
+               SET status = CASE WHEN $3::bigint IS NULL THEN 'new' ELSE 'assigned' END,
                    source = $2,
                    assigned_to = $3::bigint,
                    assigned_at = CASE WHEN $3::bigint IS NULL THEN NULL ELSE now() END,
