@@ -6,6 +6,7 @@ from dishka import AnyOf, Provider, Scope, provide
 from call_bot.repositories.protocols import ContactDispositionWriter
 from call_bot.services.disposition_service import DispositionService
 from call_bot.services.protocols import DispositionApplier, PipelineRecorder
+from libs.repositories.protocols import ObzvonGateReader
 
 
 class DispositionProvider(Provider):
@@ -19,5 +20,8 @@ class DispositionProvider(Provider):
         repo: ContactDispositionWriter,
         pool: asyncpg.Pool,
         pipeline_entry: PipelineRecorder,
+        gate: ObzvonGateReader,
     ) -> AnyOf[DispositionService, DispositionApplier]:
-        return DispositionService(repo=repo, pool=pool, pipeline_entry=pipeline_entry)
+        return DispositionService(
+            repo=repo, pool=pool, pipeline_entry=pipeline_entry, gate=gate
+        )

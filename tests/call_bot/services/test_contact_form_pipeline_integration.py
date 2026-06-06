@@ -11,6 +11,8 @@ regression-locked against the original "hot without marker" bug.
 
 from __future__ import annotations
 
+from unittest.mock import AsyncMock
+
 import asyncpg
 import pytest
 import pytest_asyncio
@@ -49,6 +51,7 @@ def _service(test_pool: asyncpg.Pool) -> ContactFormService:
         phone_writer=phone_repo,
         pool=test_pool,
         pipeline_entry=pipeline,
+        gate=AsyncMock(),
         contact_creator=contact_repo,
     )
 

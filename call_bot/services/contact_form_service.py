@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING, NamedTuple
 import structlog
 
 from call_bot.errors import AccessDeniedError, PhoneValidationError
+from call_bot.features.trainee.gate_recompute import fire_and_forget_recompute
 from call_bot.models.enums import Disposition
 from call_bot.models.form_data import FormData, PhoneData
 from call_bot.repositories.protocols import (
@@ -34,6 +35,7 @@ if TYPE_CHECKING:
     from call_bot.models.contact_phone import ContactPhone
     from call_bot.models.enums import BloodType, City
     from call_bot.services.protocols import PipelineRecorder
+    from libs.repositories.protocols import ObzvonGateReader
 
 logger = structlog.get_logger(__name__)
 
@@ -69,6 +71,7 @@ class ContactFormService:
         "_contact_creator",
         "_contact_reader",
         "_field_updater",
+        "_gate",
         "_phone_reader",
         "_phone_writer",
         "_pipeline_entry",
@@ -84,6 +87,7 @@ class ContactFormService:
         phone_writer: ContactPhoneWriter,
         pool: asyncpg.Pool,
         pipeline_entry: PipelineRecorder,
+        gate: ObzvonGateReader,
         contact_creator: RepoContactCreator | None = None,
     ) -> None:
         self._contact_reader = contact_reader
@@ -92,6 +96,7 @@ class ContactFormService:
         self._phone_writer = phone_writer
         self._pool = pool
         self._pipeline_entry = pipeline_entry
+        self._gate = gate
         self._contact_creator = contact_creator
 
     async def get_form(self, contact_id: int, *, telegram_id: int) -> FormData:
@@ -204,6 +209,9 @@ class ContactFormService:
                 source="webapp",
             )
 
+        # POST-COMMIT: a manually-added girl enters the roster → re-lock her owner
+        # (edge m). Fire-and-forget; the recompute reads the committed roster.
+        fire_and_forget_recompute(self._gate, telegram_id)
         logger.info(
             "contact_created_via_form", contact_id=contact_id, count=len(phones)
         )

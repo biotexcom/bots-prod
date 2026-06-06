@@ -8,6 +8,7 @@ import asyncpg
 import structlog
 
 from call_bot.errors import PipelineEntryWriteError
+from call_bot.features.trainee.gate_recompute import fire_and_forget_recompute
 from call_bot.models.enums import (
     ANSWER_DISPOSITIONS,
     HOT_DISPOSITIONS,
@@ -21,6 +22,7 @@ from call_bot.models.enums import (
 if TYPE_CHECKING:
     from call_bot.repositories.protocols import ContactDispositionWriter
     from call_bot.services.protocols import PipelineRecorder
+    from libs.repositories.protocols import ObzvonGateReader
 
 logger = structlog.get_logger(__name__)
 
@@ -37,7 +39,7 @@ _PIPELINE_DISPOSITIONS: frozenset[Disposition] = HOT_DISPOSITIONS | WARM_DISPOSI
 class DispositionService:
     """Applies trainee's disposition choice after a call."""
 
-    __slots__ = ("_pipeline_entry", "_pool", "_repo")
+    __slots__ = ("_gate", "_pipeline_entry", "_pool", "_repo")
 
     def __init__(
         self,
@@ -45,10 +47,12 @@ class DispositionService:
         repo: ContactDispositionWriter,
         pool: asyncpg.Pool,
         pipeline_entry: PipelineRecorder,
+        gate: ObzvonGateReader,
     ) -> None:
         self._repo = repo
         self._pool = pool
         self._pipeline_entry = pipeline_entry
+        self._gate = gate
 
     async def apply_disposition(
         self,
@@ -131,3 +135,9 @@ class DispositionService:
             raise PipelineEntryWriteError(
                 f"pipeline disposition txn failed for contact_id={contact_id}: {e!s}"
             ) from e
+
+        # POST-COMMIT only (reached iff the txn above committed): a girl ENTERING
+        # the roster can re-lock her owner's obzvon (edge m). Fire-and-forget so
+        # the trainee's disposition click is never slowed; the recompute reads the
+        # now-committed roster via its own connection.
+        fire_and_forget_recompute(self._gate, telegram_id)

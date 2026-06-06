@@ -84,6 +84,7 @@ def _make_service(
         phone_writer=phone_repo,
         pool=_make_fake_pool(),
         pipeline_entry=AsyncMock(),
+        gate=AsyncMock(),
     )
     return service, contact_reader, field_updater, phone_repo
 
@@ -322,6 +323,7 @@ class TestCreateContact:
             contact_creator=mock_creator,
             pool=fake_pool,
             pipeline_entry=mock_pipeline,
+            gate=AsyncMock(),
         )
 
     async def test_create_runs_one_txn_create_phones_pipeline(
@@ -398,6 +400,7 @@ class TestCreateContact:
             phone_writer=AsyncMock(),
             pool=fake_pool,
             pipeline_entry=mock_pipeline,
+            gate=AsyncMock(),
         )
         with pytest.raises(
             RuntimeError, match="ContactCreator dependency not provided"

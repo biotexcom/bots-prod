@@ -51,11 +51,21 @@ def fake_pool() -> MagicMock:
 
 
 @pytest.fixture
+def mock_gate() -> AsyncMock:
+    g = AsyncMock()
+    g.recompute.return_value = False
+    return g
+
+
+@pytest.fixture
 def service(
-    mock_repo: AsyncMock, mock_pipeline: AsyncMock, fake_pool: MagicMock
+    mock_repo: AsyncMock,
+    mock_pipeline: AsyncMock,
+    fake_pool: MagicMock,
+    mock_gate: AsyncMock,
 ) -> DispositionService:
     return DispositionService(
-        repo=mock_repo, pool=fake_pool, pipeline_entry=mock_pipeline
+        repo=mock_repo, pool=fake_pool, pipeline_entry=mock_pipeline, gate=mock_gate
     )
 
 
@@ -102,11 +112,31 @@ class TestPipelineDispositions:
         assert mock_repo.apply_disposition_on_conn.call_args.kwargs["status"] == "warm"
         mock_pipeline.record_on_conn.assert_awaited_once()
 
+    async def test_pipeline_disposition_recomputes_owner_lock(
+        self,
+        service: DispositionService,
+        mock_gate: AsyncMock,
+    ) -> None:
+        """A girl ENTERING the roster must re-lock the owner (edge m)."""
+        from call_bot.features.trainee.gate_recompute import drain_pending_recomputes
+
+        await service.apply_disposition(
+            contact_id=1,
+            disposition="wants_program",
+            telegram_id=100,
+            unitalk_state="ANSWER",
+            seconds_talk=42,
+            cause=16,
+        )
+        await drain_pending_recomputes()
+        mock_gate.recompute.assert_awaited_once_with(100)
+
     async def test_non_pipeline_disposition_uses_plain_path(
         self,
         service: DispositionService,
         mock_repo: AsyncMock,
         mock_pipeline: AsyncMock,
+        mock_gate: AsyncMock,
     ) -> None:
         await service.apply_disposition(
             contact_id=1,
@@ -118,6 +148,7 @@ class TestPipelineDispositions:
         )
         mock_repo.apply_disposition.assert_awaited_once()
         mock_repo.apply_disposition_on_conn.assert_not_called()
+        mock_gate.recompute.assert_not_called()  # no roster entry → no recompute
         mock_pipeline.record_on_conn.assert_not_called()
 
     async def test_trash_disposition_skips_pipeline(

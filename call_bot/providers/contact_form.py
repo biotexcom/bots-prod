@@ -22,6 +22,7 @@ from call_bot.services.protocols import (
     PageDataReader,
     PipelineRecorder,
 )
+from libs.repositories.protocols import ObzvonGateReader
 
 
 class ContactFormProvider(Provider):
@@ -37,6 +38,7 @@ class ContactFormProvider(Provider):
         contact_creator: RepoContactCreator,
         pool: asyncpg.Pool,
         pipeline_entry: PipelineRecorder,
+        gate: ObzvonGateReader,
     ) -> AnyOf[
         ContactFormService,
         FormReader,
@@ -52,4 +54,5 @@ class ContactFormProvider(Provider):
             contact_creator=contact_creator,
             pool=pool,
             pipeline_entry=pipeline_entry,
+            gate=gate,
         )
