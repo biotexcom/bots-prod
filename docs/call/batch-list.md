@@ -38,19 +38,19 @@ A woman who just left a request through a Telegram advert is a **fresh ad lead**
 [6] [7] [8] [9] [10]
 ```
 
-(The `[📱]` here stands for the custom badge — it has no number.) If several fresh ad leads are present, the newest request is first. Once a fresh ad lead has been called, she stops being "fresh" and behaves like an ordinary contact. The rest of the slots are filled with the usual contacts after the ad leads.
+(The `[📱]` here stands for the custom badge — it has no number.) If several fresh ad leads are present, the newest request is first. The badge stays until the woman is finished (an outcome of the talk is chosen for her); only then does she turn into an ordinary numbered contact. The rest of the slots are filled with the usual contacts after the ad leads.
 
 ## 2. Button colours
 
-Each numbered button is coloured by the woman's state:
+A button stays **blue** until the trainee chooses an outcome of the talk for that woman. Choosing the outcome is the only thing that colours the button:
 
 | Colour | Meaning |
 |---|---|
-| Blue | Not called yet, OR the call is still going, OR a temporary system error (no money, all lines busy) |
-| Green | Got through (she answered) |
-| Red | Not reached (no answer, busy, dropped, dead number, unknown error) or the number was bad |
+| Blue | No outcome chosen yet — covers not called, calling now, answered but no outcome picked, not reached but no outcome picked, and a temporary system error (no money, all lines busy) |
+| Green | An outcome is chosen, she was reached (answered), and she was kept |
+| Red | An outcome is chosen and either it sent her to the trash, or it marks that she was not reached |
 
-Which call result paints which colour is covered in `call-calling` and `call-disposition`.
+So a woman who was **called but has no outcome chosen yet stays blue and stays in the list** — she never silently drops out. Which outcome means what is covered in `call-calling` and `call-disposition`.
 
 ## 3. Tapping a contact that already left
 
@@ -58,7 +58,7 @@ If she taps a numbered button for a woman who is no longer in the system (for ex
 
 ## 4. What "processed" means
 
-A woman is counted as **processed** (and her button turns green or red) when there is a call result — except a "no money" or "all lines busy" error, which leave her blue — OR when the number turned out to be bad. The header count `3/10` counts the processed ones.
+A woman is counted as **processed** (and her button turns green or red) **only when an outcome of the talk has been chosen for her** — nothing else marks her done. A woman who was called but has no outcome yet is **not** processed: she stays blue and stays in the list until the outcome is chosen. The header count `3/10` counts the processed ones.
 
 **Why ten at a time.** The list is handed out in batches of ten — a manageable portion to work through in one sitting, and it fits neatly on screen as two rows of five buttons. Only when all ten are processed does `🔄 Новый список` / `🔄 Yangi ro'yxat` appear to bring the next ten, so attention stays on finishing the current set before taking on more.
 
@@ -73,7 +73,7 @@ A woman is counted as **processed** (and her button turns green or red) when the
 [🔄 Новый список]
 ```
 
-- `🔄 Новый список` / `🔄 Yangi ro'yxat` appears **only** when all 10 are processed (no blue buttons left). Pressing it loads the next 10.
+- `🔄 Новый список` / `🔄 Yangi ro'yxat` appears **only** when all 10 are processed — that is, an outcome is chosen for every woman (no blue buttons left). Pressing it loads the next 10.
 - When the base is exhausted, pressing it shows the toast `✅ Нет контактов для обзвона. Все контакты обработаны!` / `✅ Qo'ng'iroq uchun kontaktlar yo'q. Barcha kontaktlar qayta ishlangan!`.
 - `➕ Добавить анкету` / `➕ Anketa qo'shish` is blue and shown whenever adding is switched on (see `call-add-contact`).
 
@@ -93,10 +93,10 @@ In Uzbek: `📋 Qo'ng'iroq uchun kontaktlar` / `Bo'sh kontaktlar yo'q` with `[�
 
 ## 7. What `/start` does, and `/start` vs `🔄 Обновить`
 
-`/start` deletes the old messages, settles the women already called (they keep their result), keeps the rest still assigned to her, and drops a fresh anchor plus a fresh list at the bottom of the chat. The path is the same for a new and a returning trainee.
+`/start` deletes the old messages and drops a fresh anchor plus a fresh copy of the **current** list at the bottom of the chat. It does **not** change who is in the list: the same women are there, in the same order, with the same colours — even a woman who was called but has no outcome yet stays. If there is no list at all yet (a brand-new trainee, or after a full reset), `/start` brings the first list. The path is the same for a new and a returning trainee.
 
 `/start` always wins. It works in **any** situation — even if the screen is stuck, a card is open, or she is in the middle of adding a contact — and it is never blocked by the "use the buttons" rule (see `call-access`). It is the way out of any stuck state.
 
 `🔄 Обновить` is lighter: it just reloads the **current** message in place (re-tries loading on the empty screen, or redraws the list). It does not delete old messages and does not move anything to the bottom of the chat.
 
-What they share: both bring her back to a clean list. The difference: `/start` rebuilds everything fresh at the bottom and always works; `🔄 Обновить` only refreshes what is already on screen.
+What they share: both redraw the current list and neither changes who is in it; only `🔄 Новый список` brings a different set of women. The difference: `/start` redraws everything fresh at the bottom of the chat and always works; `🔄 Обновить` only refreshes what is already on screen.

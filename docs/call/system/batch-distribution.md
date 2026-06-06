@@ -17,7 +17,7 @@ When several trainees work at once, each gets her own contacts with no overlap. 
 | `archived` | **legacy only** — no longer produced (migration 015 removed the streak-5 auto-archive). Any pre-existing rows are not excluded from recall. | yes (~3 days) |
 | `in_program` | terminal, manager moved her | no |
 
-Transitions: `new → assigned` (`assign_batch`); `assigned → called` (webhook ANSWER/NOANSWER/BUSY/FAIL or 🔄); `called → warm/hot/blocked` (disposition); `called → DELETE→contacts_trash` (trash dispositions); `assigned` stays `assigned` on `/start` (reconcile); `assigned → new` on «Новый список» (`release_and_get_batch`); `warm/hot/blocked → assigned` via lazy timer return inside `assign_batch`. The calling flow no longer transitions to `archived` (migration 015 removed the streak path); any legacy `archived → assigned` happens only via the missed-call `disposition`+3-day branch (no status branch), not a status-based timer.
+Transitions: `new → assigned` (`assign_batch`); `assigned → called/warm/hot/blocked` (disposition write — webhook results no longer flip DB status on their own); `called → DELETE→contacts_trash` (trash dispositions); `assigned` stays `assigned` on `/start` (which only re-renders the stable Redis batch — no DB touch, `reconcile` removed, see `system/batch-list.md`); `assigned → new` on «Новый список» (`release_and_get_batch`); `warm/hot/blocked → assigned` via lazy timer return inside `assign_batch`. The calling flow no longer transitions to `archived` (migration 015 removed the streak path); any legacy `archived → assigned` happens only via the missed-call `disposition`+3-day branch (no status branch), not a status-based timer.
 
 **Do NOT transition to `called`:** NOMONEY, BUSYOUT, SIP_NOT_FOUND, SIP_BUSY, API_DOWN (system errors → stay `assigned`). **WRONG_PHONE** → deleted to `contacts_trash` with reason `dead_number`.
 
@@ -33,7 +33,7 @@ A brand-new trainee: `calc_start_position()` splits the base by the number of ac
 
 ## /start orchestration
 
-`cmd_start` (`handlers/start.py`): drain legacy anchor → batch-delete tracked ids (≤100/call) → `clear_cleanup_msg_ids` → `reconcile(telegram_id)` (TaskGroup: called contacts → `mark_called_batch`, except NOMONEY/BUSYOUT; the rest stay `assigned`) → `clear_batch` (clears `batch` + `batch_ad_fresh`, preserves the `last_contact_id` cursor) → load batch (`resume_batch` for returning, `calc_start_position` + `get_batch` for new) → install anchor + main.
+`cmd_start` (`handlers/start.py`): drain legacy anchor → batch-delete tracked ids (≤100/call) → `clear_cleanup_msg_ids` → clear `current_contact_id` + `adding_contact` → **re-render-or-build** (no `reconcile`, no `clear_batch`): a **present** Redis `batch` (incl. empty `[]`) is re-rendered from Redis only (no DB); an **absent** batch triggers `load_batch` (`resume_batch` for returning, `calc_start_position` + `get_batch` for new) → `persist_batch_result` → install anchor + main. Full flow in `system/batch-list.md`. `reconcile` / `mark_called_batch`-on-/start is **removed** — webhook results and the synchronous итог mirror keep Redis authoritative; the stable batch never drops a called-without-итог contact.
 
 NOTE: the start.py module docstring still calls this step `reset_keep_cursor`; the live method is `clear_batch` (the cursor lives in `last_contact_id`, which `clear_batch` does not touch). The old name is a stale docstring.
 

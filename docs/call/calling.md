@@ -106,7 +106,7 @@ If the call cannot start at all, the card shows the cause immediately:
 | `⚠️ Проблемы с телефонией, попробуйте через полчаса` | `⚠️ Telefoniya muammosi, yarim soatdan keyin urinib ko'ring` | Yes | The calling system is down — see `call-telephony` |
 | `⚠️ Номер неверный, обзванивайте следующих` | `⚠️ Raqam noto'g'ri, keyingilarni qo'ng'iroq qiling` | No | The number in the base is bad; only `[◀️ К списку]` is shown and the woman goes to the trash |
 
-For the first three she can press 📞 again once the cause is fixed. For the bad number she cannot — only the back button remains.
+For the first three she can press 📞 again once the cause is fixed. For the **bad number** the bot acts on its own: it moves the woman to the trash and shows a short notification `Неверный номер — контакт перемещён в корзину` / `Notoʻgʻri raqam — kontakt savatga koʻchirildi`. Her outcome is set for her, so on the list her button turns **red** and she counts as done; only the back button remains on the card, and she leaves the list on the next `🔄 Новый список`.
 
 ## 5. After she chooses a status
 

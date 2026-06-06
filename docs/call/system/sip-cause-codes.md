@@ -2,6 +2,8 @@
 
 > Business logic, not code: what to show the trainee, the button colour, whether the contact counts as processed. Implementation: `render_card.py`, `contact_card.py`, `api/routes/unitalk.py`.
 
+> **Done-by-disposition (read first).** «Готово», the batch-list **button colour**, and the **processed?** column are decided by the chosen итог, **not** by the raw call result: `_is_processed = disposition is not None` and `contact_button_style` reads `disposition` (see `system/batch-list.md`). The `called?` column still reflects the call result, but the **Button colour / processed?** columns below show the state **after the natural итог for that result is chosen** — until an итог is chosen the button is **blue / not processed**, even after ANSWER/NOANSWER. The one exception is `WRONG_PHONE`, where the bot itself sets the `wrong_number` итог (auto-trash), so it is processed/red immediately.
+
 ## Call results (state + cause → behaviour)
 
 | # | state | cause | Text RU | Text UZ | 📞 | Button colour | called? | processed? |
@@ -29,16 +31,16 @@
 ## Definitions
 
 - **📞** — the "Позвонить" button is visible on the contact card.
-- **Button colour** — the colour of the numbered button (1–10) in the batch list: blue (not processed), green (got through), red (not reached / contact error).
+- **Button colour** — the colour of the numbered button (1–10) in the batch list, decided by the chosen итог (not the raw result): blue (no итог yet), green (итог chosen, reached + kept), red (итог chosen → trash, or marks not-reached). The column below shows the colour **once the natural итог for that result is chosen**.
 - **called?** — the contact is marked `status=called` in the database → no longer handed to other trainees.
-- **processed?** — the contact counts toward the «Новый список» button (all 10 processed → a new batch can be requested).
+- **processed?** — counts toward «Новый список»: **only after an итог is chosen** for the contact (all 10 with an итог → a new batch can be requested). The column shows the value once the natural итог is chosen.
 
 ## Key rules
 
 1. **NOMONEY = system error** — the Unitalk account ran out of money, the call did not happen through our fault. The contact stays `assigned`, the button is blue, the trainee calls again once the balance is topped up.
-2. **WRONG_PHONE = contact error** — the number in the base is bad. The contact is `called`, the button is red, handing it to others is pointless.
+2. **WRONG_PHONE = contact error** — the number in the base is bad. The bot itself sets the `wrong_number` итог and moves her to trash (a short toast is shown); the button is red and she counts as processed immediately. This is the only call path where the bot sets an итог on its own.
 3. **SIP_NOT_FOUND / SIP_BUSY / API_DOWN = system errors** — the call did not even start. The contact stays `assigned`, the button is blue.
-4. **«Новый список»** appears only when all 10 contacts are `processed`. NOMONEY, BUSYOUT and SIP errors are NOT processed → the button will not appear until the trainee calls again.
+4. **«Новый список»** appears only when an итог is chosen for all 10 contacts. A contact that was called but has no итог yet (incl. NOMONEY/BUSYOUT/SIP errors, which carry no итог) is NOT processed → stays blue → the button will not appear until an итог is chosen for everyone.
 5. **BUSYOUT = system error** — all external lines are busy on Unitalk's side. Like NOMONEY: the contact stays `assigned`, the button is blue.
 6. **FAIL/41 = call dropped** — temporary network failure (Temporary Failure). The 📞 button is not shown (it is in `_NO_CALL_COMBOS`).
 

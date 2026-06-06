@@ -6,7 +6,7 @@ Technical twin of `docs/call/disposition.md`. Source of truth: `call_bot/` code.
 
 `wants_program`, `thinking`, `rejected`, `wrong_gender`, `not_talked`, `no_audio`, `no_answer`, `busy`, `phone_off`, `unavailable`, `blocked`, `not_exists`, `wrong_number`, `manually_added`.
 
-`TRASH_DISPOSITIONS = {rejected, wrong_gender, not_exists, wrong_number}` (plus the before-call `dead_number`).
+`TRASH_DISPOSITIONS = {rejected, wrong_gender, not_exists, wrong_number}`. The wrong-phone before-call path also trashes with the real `wrong_number` итог (no separate `dead_number` reason any more — see `system/calling.md`), so every "done" contact has a value from this enum and the batch-list colour/«готово» rules need no special case.
 
 ## Button sets
 
@@ -19,6 +19,14 @@ Technical twin of `docs/call/disposition.md`. Source of truth: `call_bot/` code.
 `on_disposition` → `disposition_service.apply_disposition(...)` → RPC `SELECT call_bot.apply_disposition($1..$6)` (`contact_repo.py`). Logs `disposition_selected` with `contact_id, telegram_id, disposition, unitalk_state, unitalk_cause, seconds_talk` (`disposition_service.py:66`).
 
 NOTE: the `disposition_mismatch` ERROR log described in the deleted `trainee/contact-funnel.md` **does not exist in code** (grep empty) — it was only ever planned. Do not document it as live.
+
+## Redis mirror — «готово = выбран итог»
+
+The chosen итог is the **single** definition of "done" for the batch list (`_is_processed = state.disposition is not None`; see `system/batch-list.md`). On a successful `apply_disposition`, `_on_disposition` mirrors it into the Redis call-state blob **synchronously, before** the fire-and-forget render: `call_state.set_disposition(telegram_id, contact_id, disposition)` (`repositories/redis_call_state.py`). So the list renders «готово» + colour from Redis only — no DB read in render, no race.
+
+- On `PipelineEntryWriteError` (the `wants_program`/`thinking` transaction rolled back) the mirror is **skipped** — popup + `logger.exception`, итог not counted as done, trainee retries. No silent loss.
+- Blob field discipline: `set_disposition` mutates only the `disposition` field; `set_result`/`set_error` **carry forward** the existing `disposition`; `set_calling` **clears** it (`disposition=None`) so a re-call (`_CALL_AFTER_DISPOSITIONS` whitelist) puts her back "in work" → blue until a new итог.
+- Wrong phone is a bot-set итог: `call_service.call` trashes with `wrong_number` and mirrors `set_disposition(..., "wrong_number")` synchronously (`system/calling.md`).
 
 ## Fate rules
 

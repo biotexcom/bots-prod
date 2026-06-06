@@ -24,7 +24,7 @@ Append-only list (`rpush`) of every bot-sent message id, drained and batch-delet
 
 ## Call-state hash — `call:state:{telegram_id}`
 
-Field `{contact_id}` → JSON per contact: `started_at`, `phone`, `result`, `seconds_talk`, `before_call_error`, `lang`, `cause`, **`answered`** (set by the `CALL_ANSWER` webhook → enables ✏️). TTL: none. Set by `set_calling` / `set_result(cause=)` / `set_error`; read by `get_state` / `get_batch_states`.
+Field `{contact_id}` → JSON per contact: `started_at`, `phone`, `result`, `seconds_talk`, `before_call_error`, `lang`, `cause`, **`answered`** (set by the `CALL_ANSWER` webhook → enables ✏️), **`disposition`** (`str | None` — the chosen итог mirror; **the single source of «готово»/colour for the batch list**: `disposition is not None` ⇒ processed). TTL: none. Set by `set_calling` (clears `disposition`) / `set_result(cause=)` / `set_error` (both carry `disposition` forward) / `set_disposition` (mutates only `disposition`); read by `get_state` / `get_batch_states`.
 
 ## Calling flag — `call:calling:{telegram_id}`
 

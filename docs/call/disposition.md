@@ -14,6 +14,8 @@ After every finished call the trainee **must** pick a status. The `◀️ К с�
 
 **Why a status is required.** The status is how the bot learns what to do with the woman next — keep her in the call list, move her to Потенциальные, or send her to the trash. Until it is picked, the call is unsorted, so the bot hides the way out (`◀️ К списку` / `◀️ Ro'yxatga`) to make sure no call is ever left hanging without an outcome.
 
+**Choosing the status is what marks her "done".** A woman only counts as finished — and her button on the list takes its colour — once a status is picked. The colour updates right away: green if she answered and was kept, red if the status sends her to the trash or marks her as not reached. A woman who was called but has no status yet stays **blue** and stays in the list, so she is never lost (see `call-batch-list`).
+
 ## What each button does
 
 | Button RU / UZ | What happens to the woman |
