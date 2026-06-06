@@ -13,6 +13,7 @@ Technical twin of `docs/call/disposition.md`. Source of truth: `call_bot/` code.
 - **ANSWER (6):** `wants_program`, `thinking`, `rejected`, `wrong_gender`, `not_talked`, `no_audio`.
 - **not-reached (7):** `no_answer`, `busy`, `phone_off`, `unavailable`, `blocked`, `not_exists`, `wrong_number`.
 - `◀️ К списку` is hidden until a disposition is chosen (enforced at card level; `render_card.py`).
+- Every disposition button is `style="primary"` (blue), like all card buttons — cosmetic only (`build_disposition_keyboard`, see `system/calling.md`).
 
 ## Apply path
 

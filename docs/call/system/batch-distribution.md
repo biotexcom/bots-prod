@@ -37,9 +37,20 @@ A brand-new trainee: `calc_start_position()` splits the base by the number of ac
 
 NOTE: the start.py module docstring still calls this step `reset_keep_cursor`; the live method is `clear_batch` (the cursor lives in `last_contact_id`, which `clear_batch` does not touch). The old name is a stale docstring.
 
-## «Новый список» — release_and_get_batch
+## «Новый список» — the merged next_batch handler
 
-Shown only when all batch contacts are processed (server-guarded — see `system/batch-list.md`). `release_and_get_batch`: `release_assigned()` (all `assigned → new`) then `get_batch()` for the next 10 after the cursor. Differs from `/start`, which keeps `assigned`.
+The single always-visible `🔄 Новый список` button (`next_batch` action) dispatches in `handle_next_batch` on the Redis batch state (full branch table + flow events in `system/batch-list.md`): unprocessed → `must_process_all_first()` toast (no mutation); all-done → `release_and_get_batch` (`release_assigned()` sets all `assigned → new`, then `get_batch()` for the next 10 after the cursor) + `call_state.reset`; empty → `load_batch` (→ `batch_empty()` toast if exhausted). The release path differs from `/start`, which keeps `assigned`.
+
+## Hard cap of 10 + ad-intake assignment + parking
+
+The call-list holds **at most 10** `status='assigned'` contacts per trainee — enforced at ad-lead assignment, not by trimming the rendered list. `BATCH_SIZE` (the cap) lives in `libs/common/constants.py` (single source; `call_bot.common.constants` re-exports it) so `libs/ad_intake` can use it without importing a feature project (monorepo boundary).
+
+- **Seat load.** `AdIntakeRepository._seats` reports each manager's current `count(*) WHERE status='assigned'` as `ManagerSeat.assigned_count`. A processed contact becomes `called`/trash → no longer `assigned` → frees a slot, so the cap counts visible (unprocessed) list slots.
+- **Under-cap filter.** `IntakeService._pick_seat` keeps round-robin order unchanged but drops any seat at `assigned_count >= BATCH_SIZE` (`_under_cap`) from both the ad-receiver pool and the active fallback pool. It returns `tuple[ManagerSeat | None, had_active]`.
+- **Parking.** When no under-cap seat exists (`seat is None`), `create_ad_contact_on_conn` / `refresh_ad_contact_on_conn` write `status='new'`, `assigned_to=NULL`, `assigned_at=NULL` (a `CASE WHEN $assigned_to IS NULL` in the INSERT/UPDATE). Parked leads are auto-recycled: `assign_priority_batch` (migration 010) selects ad-source rows `WHERE ... assigned_to IS NULL AND status='new'`, so a parked lead flows into the next batch build. This same change fixes the latent "no active trainee" orphan (formerly `assigned`/NULL, picked up by nothing).
+- **Atomicity.** `lock_ad_assignment_on_conn` takes `pg_advisory_xact_lock(AD_ASSIGN_ADVISORY_LOCK_KEY)` (key in `libs/common/constants.py`) as the first statement of the `submit` transaction, so two concurrent webhooks at 9/10 serialize: the loser re-reads a count of 10 after the winner commits → parked. The cap can never be exceeded. No new migration / index (the existing `assigned_to` index covers the count subquery).
+
+Once assignment can no longer create an 11th `assigned` row, every batch build path (`build_priority_batch`, `resume_batch`) already caps at `BATCH_SIZE`, so the rendered list can never exceed 10 — no defensive trim is added. Legacy stuck 11+ trainees (pre-cap prod data) are cleaned manually, not in code.
 
 ## contacts columns (distribution-relevant)
 

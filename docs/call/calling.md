@@ -10,7 +10,7 @@ description: Use when the manager asks about the contact card and what each call
 > NO code, NO variable names, NO database columns, NO programming terms.
 > Every rule must be understandable by a non-technical person looking at the Telegram screen.
 
-The contact card opens when she taps a numbered button on the list. It changes its look depending on where the call is.
+The contact card opens when she taps a contact button (`📇`, or a `📱` fresh-ad badge) on the list. It changes its look depending on where the call is. Every button on the card is **blue**.
 
 ## 1. Before a call
 

@@ -25,6 +25,7 @@ Checked in this order (first match wins):
 - `_CALL_AFTER_DISPOSITIONS = {NOT_TALKED, NO_AUDIO, NO_ANSWER, BUSY}` — only these bring 📞 back after a disposition.
 - `show_edit = call_state.answered and disposition not in TRASH_DISPOSITIONS` (trash → the form would 404).
 - Mini App edit button: `WebAppInfo(url=f"{webapp_url}/?contact_id={id}")` (`build_card_keyboard`, only when `show_edit and webapp_url`).
+- **All card buttons are `style="primary"` (blue).** Every button in `build_card_keyboard` (📞 call, 🔄 refresh, ✏️ edit-web_app, ◀ back) and `build_disposition_keyboard` (all answer + not-reached buttons) carries `style="primary"` — cosmetic only, no logic change. `style` is orthogonal to `web_app` (Bot API 9.4+; the mock validator passes it, see `tests/mock_server/tests/test_styled_webapp_button.py`).
 
 ## Result map — `templates/contact_card.py::_RESULT_BY_COMBO`
 
