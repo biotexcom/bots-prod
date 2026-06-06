@@ -113,3 +113,17 @@ class PipelineEntryWriter(Protocol):
         disposition: str,
         created_by: int,
     ) -> int: ...
+
+
+@runtime_checkable
+class ObzvonGateReader(Protocol):
+    """Obzvon discipline gate — implemented in potential/, consumed by call_bot.
+
+    is_obzvon_locked reads the Redis-cached flag (O(1), no fold) for the render
+    path. recompute folds the trainee's potential roster, refreshes the cache,
+    and returns the new flag (used by obzvon-entry/pipeline-entry/nightly).
+    """
+
+    async def is_obzvon_locked(self, telegram_id: int) -> bool: ...
+
+    async def recompute(self, telegram_id: int) -> bool: ...
