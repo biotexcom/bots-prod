@@ -98,6 +98,7 @@ def compute_treatment(
                     closed_reason_code=rc,
                     full_ru=str(p.get("full_ru", "")),
                     full_uz=str(p.get("full_uz", "")),
+                    closed_event_id=ev.id,
                 )
                 logger.debug(
                     "treatment_cancelled",
@@ -119,6 +120,7 @@ def compute_treatment(
                     closed_at=closed_at,
                     full_ru=state.full_ru,
                     full_uz=state.full_uz,
+                    closed_event_id=ev.id,
                 )
                 logger.debug(
                     "treatment_completed",

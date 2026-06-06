@@ -63,6 +63,7 @@ def compute_doctor_2nd(
                     closed_at=closed_at,
                     verdict="ok",
                     donor_verdict_at=closed_at,
+                    closed_event_id=ev.id,
                 )
                 logger.debug(
                     "doctor_2nd_ok",
@@ -82,6 +83,7 @@ def compute_doctor_2nd(
                     donor_full_uz=str(
                         p.get("donor_full_uz", p.get("full_uz", "")),
                     ),
+                    closed_event_id=ev.id,
                 )
                 logger.debug(
                     "doctor_2nd_rejected",
@@ -103,6 +105,7 @@ def compute_doctor_2nd(
                     kind=TrackBStageKind.CLOSED_SUCCESS,
                     scheduled_date=state.scheduled_date,
                     closed_at=ev.created_at.date(),
+                    closed_event_id=ev.id,
                 )
                 logger.debug(
                     "doctor_2nd_closed_by_rejection",

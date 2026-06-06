@@ -90,15 +90,15 @@ def build_idle_line(row: CandidateRow, today: date) -> tuple[str, str]:
                 pk.closed_reason_uz or pk.full_uz,
             )
         )
-    # One closed candidate per per-stage box (design §4, Level 1). The winner
-    # across all candidates is picked by (close_date, event_id) desc below, so
-    # collection order here does not matter.
+    # Track-B stages feed their CLOSING event id (Bug 5) so the (close_date,
+    # event_id) tie-break below is uniform with coke/period/other/dif — a same-day
+    # double-close then honestly resolves to "last actually-closed wins".
     a = row.analyses
     if a.kind in _CLOSED_B and a.closed_at is not None:
         candidates.append(
             _IdleCandidate(
                 a.closed_at,
-                a.appointment_event_id or 0,
+                a.closed_event_id,
                 _bkind(a.kind),
                 ActionIcon.ANALYSES.value,
                 a.full_ru,
@@ -110,7 +110,7 @@ def build_idle_line(row: CandidateRow, today: date) -> tuple[str, str]:
         candidates.append(
             _IdleCandidate(
                 t.closed_at,
-                t.scheduled_event_id or 0,
+                t.closed_event_id,
                 _bkind(t.kind),
                 ActionIcon.TREATMENT.value,
                 t.full_ru,
@@ -122,7 +122,7 @@ def build_idle_line(row: CandidateRow, today: date) -> tuple[str, str]:
         candidates.append(
             _IdleCandidate(
                 d1.closed_at,
-                d1.scheduled_event_id or 0,
+                d1.closed_event_id,
                 _bkind(d1.kind),
                 ActionIcon.DOCTOR_1ST.value,
                 d1.full_ru,
@@ -134,7 +134,7 @@ def build_idle_line(row: CandidateRow, today: date) -> tuple[str, str]:
         candidates.append(
             _IdleCandidate(
                 d2.closed_at,
-                d2.scheduled_event_id or 0,
+                d2.closed_event_id,
                 _bkind(d2.kind),
                 ActionIcon.DOCTOR_2ND.value,
                 d2.donor_full_ru or "",

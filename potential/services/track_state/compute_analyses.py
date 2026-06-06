@@ -79,6 +79,7 @@ def compute_analyses(
                 closed_at=submitted_at,
                 full_ru=state.full_ru,
                 full_uz=state.full_uz,
+                closed_event_id=ev.id,
             )
             logger.debug("analyses_submitted", event_id=ev.id, contact_id=ev.contact_id)
 
@@ -100,6 +101,7 @@ def compute_analyses(
                 closed_reason_code=rc,
                 full_ru=str(p.get("full_ru", "")),
                 full_uz=str(p.get("full_uz", "")),
+                closed_event_id=ev.id,
             )
             logger.debug("analyses_cancelled", event_id=ev.id, contact_id=ev.contact_id)
 
@@ -115,6 +117,7 @@ def compute_analyses(
                     submitted_at=state.submitted_at,
                     full_ru=state.full_ru,
                     full_uz=state.full_uz,
+                    closed_event_id=ev.id,
                 )
                 logger.debug(
                     "analyses_closed_by_rejection",

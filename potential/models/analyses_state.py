@@ -19,3 +19,4 @@ class AnalysesState:
     closed_reason_code: str | None = None
     full_ru: str = ""
     full_uz: str = ""
+    closed_event_id: int = 0

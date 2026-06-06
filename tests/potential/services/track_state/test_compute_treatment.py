@@ -205,3 +205,42 @@ def test_treatment_scheduled_event_id_survives_extension():
     # the ORIGINAL schedule id, mirrors monolith treatment_event_id
     assert state.scheduled_event_id == 10
     assert state.extension_count == 1
+
+
+def test_not_treated_cancel_sets_closed_event_id():
+    # Bug 5: closing event id recorded for the idle-line tie-break.
+    events = [
+        _ev(
+            EventType.ACTION_SCHEDULED,
+            {"kind": "treatment", "end_date": "2026-06-24"},
+            ev_id=100,
+        ),
+        _ev(
+            EventType.ACTION_CANCELLED,
+            {"reason_code": "not_treated", "cancel_date": "2026-06-15"},
+            ev_id=300,
+            created_at=datetime(2026, 6, 15, tzinfo=UTC),
+        ),
+    ]
+    state = compute_treatment(events, now=_NOW)
+    assert state.kind == TrackBStageKind.CLOSED_NEGATIVE
+    assert state.closed_event_id == 300
+
+
+def test_treatment_completed_sets_closed_event_id():
+    events = [
+        _ev(
+            EventType.ACTION_SCHEDULED,
+            {"kind": "treatment", "end_date": "2026-06-24"},
+            ev_id=100,
+        ),
+        _ev(
+            EventType.ACTION_CANCELLED,
+            {"reason_code": "treatment_completed", "completion_date": "2026-06-18"},
+            ev_id=350,
+            created_at=datetime(2026, 6, 18, tzinfo=UTC),
+        ),
+    ]
+    state = compute_treatment(events, now=_NOW)
+    assert state.kind == TrackBStageKind.CLOSED_SUCCESS
+    assert state.closed_event_id == 350

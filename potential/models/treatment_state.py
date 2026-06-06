@@ -18,3 +18,4 @@ class TreatmentState:
     full_uz: str = ""
     closed_at: date | None = None
     closed_reason_code: str | None = None
+    closed_event_id: int = 0

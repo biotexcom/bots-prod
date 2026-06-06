@@ -229,3 +229,62 @@ def test_new_analysis_cycle_preserves_doctor_2nd():
     state = compute_doctor_2nd(events, now=_NOW, program_type="surrogate_donor")
     assert state.kind == TrackBStageKind.ACTIVE
     assert state.scheduled_date == date(2026, 7, 20)
+
+
+def test_donor_ok_sets_closed_event_id_to_verdict_event():
+    # Bug 5 gotcha: closed_event_id is the DONOR-VERDICT event id, not the
+    # schedule id, so the idle tie-break sorts by the real close.
+    events = [
+        _ev(
+            EventType.ACTION_SCHEDULED,
+            {"kind": "doctor_2nd", "scheduled_date": "2026-07-10"},
+            ev_id=100,
+        ),
+        _ev(
+            EventType.ANALYSIS_DONOR_RESULT,
+            {"previous_event_id": 100, "verdict": "ok"},
+            ev_id=600,
+            created_at=datetime(2026, 7, 12, tzinfo=UTC),
+        ),
+    ]
+    state = compute_doctor_2nd(events, now=_NOW, program_type="surrogate_donor")
+    assert state.kind == TrackBStageKind.CLOSED_SUCCESS
+    assert state.closed_event_id == 600
+
+
+def test_donor_rejected_sets_closed_event_id():
+    events = [
+        _ev(
+            EventType.ACTION_SCHEDULED,
+            {"kind": "doctor_2nd", "scheduled_date": "2026-07-10"},
+            ev_id=100,
+        ),
+        _ev(
+            EventType.ANALYSIS_DONOR_RESULT,
+            {"previous_event_id": 100, "verdict": "rejected"},
+            ev_id=650,
+            created_at=datetime(2026, 7, 13, tzinfo=UTC),
+        ),
+    ]
+    state = compute_doctor_2nd(events, now=_NOW, program_type="surrogate_donor")
+    assert state.kind == TrackBStageKind.CLOSED_NEGATIVE
+    assert state.closed_event_id == 650
+
+
+def test_contact_rejected_sets_closed_event_id():
+    events = [
+        _ev(
+            EventType.ACTION_SCHEDULED,
+            {"kind": "doctor_2nd", "scheduled_date": "2026-07-10"},
+            ev_id=100,
+        ),
+        _ev(
+            EventType.CONTACT_REJECTED,
+            {},
+            ev_id=700,
+            created_at=datetime(2026, 7, 14, tzinfo=UTC),
+        ),
+    ]
+    state = compute_doctor_2nd(events, now=_NOW, program_type="surrogate_donor")
+    assert state.kind == TrackBStageKind.CLOSED_SUCCESS
+    assert state.closed_event_id == 700

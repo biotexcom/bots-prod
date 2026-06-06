@@ -320,3 +320,42 @@ class TestMutationGuards:
         state = compute_doctor_1st(events, now=_NOW)
         assert state.scheduled_date == date(2026, 6, 1)
         assert state.closed_at == date(2026, 6, 5)
+
+
+def test_verdict_ok_sets_closed_event_id():
+    # Bug 5: the ANALYSIS_RESULT event id is the close id for the idle tie-break.
+    events = [
+        _ev(
+            EventType.ACTION_SCHEDULED,
+            {"kind": "doctor_1st", "scheduled_date": "2026-06-01"},
+            ev_id=100,
+        ),
+        _ev(
+            EventType.ANALYSIS_RESULT,
+            {"previous_event_id": 100, "verdict": "ok"},
+            ev_id=500,
+            created_at=datetime(2026, 6, 5, tzinfo=UTC),
+        ),
+    ]
+    state = compute_doctor_1st(events, now=_NOW)
+    assert state.kind == TrackBStageKind.CLOSED_SUCCESS
+    assert state.closed_event_id == 500
+
+
+def test_verdict_rejected_sets_closed_event_id():
+    events = [
+        _ev(
+            EventType.ACTION_SCHEDULED,
+            {"kind": "doctor_1st", "scheduled_date": "2026-06-01"},
+            ev_id=100,
+        ),
+        _ev(
+            EventType.ANALYSIS_RESULT,
+            {"previous_event_id": 100, "verdict": "rejected"},
+            ev_id=550,
+            created_at=datetime(2026, 6, 6, tzinfo=UTC),
+        ),
+    ]
+    state = compute_doctor_1st(events, now=_NOW)
+    assert state.kind == TrackBStageKind.CLOSED_NEGATIVE
+    assert state.closed_event_id == 550

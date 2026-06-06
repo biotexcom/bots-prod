@@ -61,6 +61,7 @@ def compute_doctor_1st(
                     verdict="rejected",
                     full_ru=str(p.get("full_ru", "")),
                     full_uz=str(p.get("full_uz", "")),
+                    closed_event_id=ev.id,
                 )
                 logger.debug(
                     "doctor_1st_rejected",
@@ -73,6 +74,7 @@ def compute_doctor_1st(
                     scheduled_date=state.scheduled_date,
                     closed_at=closed_at,
                     verdict=verdict,
+                    closed_event_id=ev.id,
                 )
                 logger.debug(
                     "doctor_1st_verdict",

@@ -18,3 +18,4 @@ class Doctor2ndState:
     donor_verdict_at: date | None = None
     donor_full_ru: str = ""
     donor_full_uz: str = ""
+    closed_event_id: int = 0

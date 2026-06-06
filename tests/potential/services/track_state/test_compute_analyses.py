@@ -361,3 +361,62 @@ def test_ignores_non_analysis_events():
         ),
     ]
     assert compute_analyses(events, now=_NOW).kind == TrackBStageKind.EMPTY
+
+
+def test_submitted_sets_closed_event_id_to_submit_event():
+    # Bug 5: the close event id is recorded so the idle-line tie-break can sort
+    # by "last actually-closed" uniformly across all stages.
+    events = [
+        _ev(
+            EventType.ACTION_SCHEDULED,
+            {"kind": "analysis", "appointment_date": "2026-05-01"},
+            ev_id=100,
+        ),
+        _ev(
+            EventType.ANALYSIS_SUBMITTED,
+            {"previous_event_id": 100, "submitted_at": "2026-05-02"},
+            ev_id=200,
+            created_at=datetime(2026, 5, 2, tzinfo=UTC),
+        ),
+    ]
+    state = compute_analyses(events, now=_NOW)
+    assert state.kind == TrackBStageKind.CLOSED_SUCCESS
+    assert state.closed_event_id == 200
+
+
+def test_no_show_cancel_sets_closed_event_id():
+    events = [
+        _ev(
+            EventType.ACTION_SCHEDULED,
+            {"kind": "analysis", "appointment_date": "2026-05-01"},
+            ev_id=100,
+        ),
+        _ev(
+            EventType.ACTION_CANCELLED,
+            {"reason_code": "no_show", "cancel_date": "2026-05-03"},
+            ev_id=300,
+            created_at=datetime(2026, 5, 3, tzinfo=UTC),
+        ),
+    ]
+    state = compute_analyses(events, now=_NOW)
+    assert state.kind == TrackBStageKind.CLOSED_NEGATIVE
+    assert state.closed_event_id == 300
+
+
+def test_contact_rejected_sets_closed_event_id():
+    events = [
+        _ev(
+            EventType.ACTION_SCHEDULED,
+            {"kind": "analysis", "appointment_date": "2026-05-01"},
+            ev_id=100,
+        ),
+        _ev(
+            EventType.CONTACT_REJECTED,
+            {},
+            ev_id=400,
+            created_at=datetime(2026, 5, 4, tzinfo=UTC),
+        ),
+    ]
+    state = compute_analyses(events, now=_NOW)
+    assert state.kind == TrackBStageKind.CLOSED_SUCCESS
+    assert state.closed_event_id == 400

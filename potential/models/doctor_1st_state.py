@@ -17,3 +17,4 @@ class Doctor1stState:
     verdict: str | None = None  # "ok" | "treatment_needed" | "rejected"
     full_ru: str = ""
     full_uz: str = ""
+    closed_event_id: int = 0
