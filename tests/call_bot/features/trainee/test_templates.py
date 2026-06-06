@@ -106,6 +106,19 @@ class TestContactCardTemplates:
         assert isinstance(result, str)
         assert len(result) > 0
 
+    def test_wrong_phone_trashed_ru_uz_differ(self) -> None:
+        token = _lang_var.set("ru")
+        try:
+            ru = ContactCardTemplates.wrong_phone_trashed()
+        finally:
+            _lang_var.reset(token)
+        token = _lang_var.set("uz")
+        try:
+            uz = ContactCardTemplates.wrong_phone_trashed()
+        finally:
+            _lang_var.reset(token)
+        assert ru and uz and ru != uz
+
     @pytest.mark.parametrize("lang", ["ru", "uz"])
     def test_call_error_no_sip(self, lang: str) -> None:
         token = _lang_var.set(lang)

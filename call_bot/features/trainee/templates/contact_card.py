@@ -64,6 +64,13 @@ class ContactCardTemplates:
         )
 
     @staticmethod
+    def wrong_phone_trashed() -> str:
+        return _t(
+            ru="Неверный номер — контакт перемещён в корзину",
+            uz="Notoʻgʻri raqam — kontakt savatga koʻchirildi",
+        )
+
+    @staticmethod
     def call_in_progress() -> str:
         return _t(
             ru="📞 Звонок идёт... Ожидайте ответа",

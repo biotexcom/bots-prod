@@ -6,7 +6,12 @@ from unittest.mock import AsyncMock
 
 import pytest
 
+from aiogram.utils.callback_answer import CallbackAnswer
+
 from call_bot.errors import ContactNotFoundError
+from call_bot.features.trainee.handlers.card import handle_on_call
+from call_bot.features.trainee.render_card import drain_pending_renders
+from call_bot.features.trainee.templates import ContactCardTemplates
 from call_bot.models.call_state import ContactState
 from call_bot.models.card_data import CardData
 from call_bot.models.contact import Contact
@@ -123,6 +128,30 @@ class TestOnCallThinHandler:
         await contact_caller.call(telegram_id, contact_id, primary_phone(data.phones))
 
         contact_caller.call.assert_awaited_once_with(telegram_id, contact_id, phone)
+
+    async def test_wrong_phone_shows_trash_toast(self) -> None:
+        """Real handler: WRONG_PHONE return → bilingual auto-trash toast."""
+        bot = AsyncMock()
+        card_fetcher = AsyncMock()
+        card_fetcher.get_card_data.return_value = _make_card_data(contact_id=10)
+        contact_caller = AsyncMock()
+        contact_caller.call.return_value = ContactState(
+            before_call_error=CallError.WRONG_PHONE
+        )
+        callback_answer = CallbackAnswer(answered=False, disabled=False)
+
+        await handle_on_call(
+            bot=bot,
+            telegram_id=1,
+            contact_id=10,
+            callback_answer=callback_answer,
+            contact_caller=contact_caller,
+            card_fetcher=card_fetcher,
+            webapp_url="",
+        )
+        await drain_pending_renders()
+
+        assert callback_answer.text == ContactCardTemplates.wrong_phone_trashed()
 
 
 class TestOnContactHandler:

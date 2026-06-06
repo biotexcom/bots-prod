@@ -13,6 +13,7 @@ from call_bot.features.trainee.callbacks import TraineeAction
 from call_bot.features.trainee.render_card import fire_and_forget_render
 from call_bot.features.trainee.templates import ContactCardTemplates
 from call_bot.models.contact_phone import primary_phone
+from call_bot.models.enums import CallError
 from call_bot.repositories.redis_session import RedisTraineeSession
 from call_bot.services.main_message_service import MainMessageService
 from call_bot.services.protocols import (
@@ -82,6 +83,8 @@ async def handle_on_call(
     )
     if new_state.started_at is not None:
         callback_answer.text = ContactCardTemplates.call_initiated()
+    elif new_state.before_call_error == CallError.WRONG_PHONE:
+        callback_answer.text = ContactCardTemplates.wrong_phone_trashed()
 
 
 def create_card_router() -> Router:
