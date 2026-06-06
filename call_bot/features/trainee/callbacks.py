@@ -8,7 +8,7 @@ from call_bot.models.enums import Disposition
 class TraineeAction(CallbackData, prefix="trainee"):
     """All trainee card/batch inline button actions.
 
-    Actions: contact, call, refresh, back, new_batch, refresh_batch, disposition
+    Actions: contact, call, refresh, back, next_batch, disposition
     """
 
     action: str

@@ -27,7 +27,7 @@ def test_is_processed_checks_disposition() -> None:
     assert "return state.disposition is not None" in body
 
 
-def test_new_batch_guard_uses_is_processed_not_inline_check() -> None:
+def test_next_batch_guard_uses_is_processed_not_inline_check() -> None:
     body = _read("features/trainee/handlers/batch.py")
     assert "_is_processed(" in body
     # No inline done-check that bypasses the single predicate.

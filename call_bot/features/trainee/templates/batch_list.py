@@ -30,17 +30,6 @@ class BatchListTemplates:
         )
 
     @staticmethod
-    def batch_no_free_contacts() -> str:
-        return _t(
-            ru="📋 Контакты для обзвона\n\nСвободных контактов нет",
-            uz="📋 Qo'ng'iroq uchun kontaktlar\n\nBo'sh kontaktlar yo'q",
-        )
-
-    @staticmethod
-    def btn_refresh_batch() -> str:
-        return _t(ru="🔄 Обновить", uz="🔄 Yangilash")
-
-    @staticmethod
     def btn_new_batch() -> str:
         return _t(
             ru="🔄 Новый список",

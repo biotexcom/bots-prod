@@ -1,0 +1,88 @@
+"""Unit: the merged next_batch handler dispatches on the three list states."""
+
+from unittest.mock import AsyncMock
+
+import pytest
+
+from call_bot.errors import BatchExhaustedError
+from call_bot.features.trainee.handlers.batch import handle_next_batch
+from call_bot.features.trainee.templates import BatchListTemplates
+from call_bot.models.batch_result import BatchResult
+from call_bot.models.call_state import ContactState
+from call_bot.models.enums import Disposition
+
+
+class _Ans:
+    text = None
+
+
+@pytest.fixture
+def deps():
+    return {
+        "bot": AsyncMock(),
+        "telegram_id": 1,
+        "callback_answer": _Ans(),
+        "trainee_session": AsyncMock(),
+        "call_state": AsyncMock(),
+        "batch_service": AsyncMock(),
+        "webapp_url": "http://x",
+    }
+
+
+async def test_unprocessed_shows_toast_no_state_change(deps):
+    deps["trainee_session"].get_batch.return_value = [11]
+    deps["call_state"].get_batch_states.return_value = {11: ContactState()}  # no итог
+    await handle_next_batch(**deps)
+    assert deps["callback_answer"].text == BatchListTemplates.must_process_all_first()
+    deps["batch_service"].release_and_get_batch.assert_not_called()
+    deps["batch_service"].load_batch.assert_not_called()
+
+
+async def test_all_processed_releases_and_assigns_new(deps):
+    deps["trainee_session"].get_batch.return_value = [11]
+    deps["call_state"].get_batch_states.return_value = {
+        11: ContactState(disposition=Disposition.REJECTED.value)
+    }
+    deps["trainee_session"].get_last_contact_id.return_value = 5
+    deps["batch_service"].release_and_get_batch.return_value = BatchResult(
+        contacts=[], cursor=5
+    )
+    deps["trainee_session"].get_main_msg_id.return_value = None
+    with pytest.MonkeyPatch.context() as mp:
+        from call_bot.services import batch_service as bsvc
+
+        mp.setattr(
+            bsvc.BatchService,
+            "persist_batch_result",
+            AsyncMock(return_value=([], frozenset())),
+        )
+        await handle_next_batch(**deps)
+    deps["batch_service"].release_and_get_batch.assert_awaited_once()
+    deps["call_state"].reset.assert_awaited_once()
+
+
+async def test_empty_loads_then_toast_when_exhausted(deps):
+    deps["trainee_session"].get_batch.return_value = []
+    deps["trainee_session"].get_last_contact_id.return_value = None
+    deps["batch_service"].load_batch.side_effect = BatchExhaustedError
+    await handle_next_batch(**deps)
+    assert deps["callback_answer"].text == BatchListTemplates.batch_empty()
+    deps["call_state"].reset.assert_not_called()  # load path does NOT reset states
+
+
+async def test_empty_loads_renders_when_contacts_found(deps):
+    deps["trainee_session"].get_batch.return_value = []
+    deps["trainee_session"].get_last_contact_id.return_value = None
+    deps["batch_service"].load_batch.return_value = BatchResult(contacts=[], cursor=0)
+    deps["trainee_session"].get_main_msg_id.return_value = None
+    with pytest.MonkeyPatch.context() as mp:
+        from call_bot.services import batch_service as bsvc
+
+        mp.setattr(
+            bsvc.BatchService,
+            "persist_batch_result",
+            AsyncMock(return_value=([], frozenset())),
+        )
+        await handle_next_batch(**deps)
+    deps["batch_service"].load_batch.assert_awaited_once()
+    deps["call_state"].reset.assert_not_called()  # load path does NOT reset states

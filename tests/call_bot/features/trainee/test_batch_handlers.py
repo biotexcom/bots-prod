@@ -82,8 +82,8 @@ class TestOnBack:
         main_msg.sync_obzvon_anchor.assert_awaited_once_with(100)
 
 
-class TestOnNewBatch:
-    """Test on_new_batch handler logic."""
+class TestNextBatchRelease:
+    """Test the release branch of the merged on_next_batch handler logic."""
 
     async def test_batch_exhausted_shows_alert(self) -> None:
         batch_service = AsyncMock()
@@ -123,8 +123,8 @@ class TestOnNewBatch:
         )
 
 
-class TestNewBatchGuard:
-    """Test server-side guard: new_batch blocked when not all processed."""
+class TestNextBatchGuard:
+    """Test server-side guard: next_batch blocked when not all processed."""
 
     async def test_blocks_when_not_all_processed(self) -> None:
         from call_bot.features.trainee.render_batch import _DEFAULT_STATE, _is_processed

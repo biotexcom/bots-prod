@@ -1,8 +1,9 @@
-"""Batch handlers — on_back, on_new_batch, on_refresh_batch.
+"""Batch handlers — on_back + the merged on_next_batch.
 
 Phase S5b: onboarding removed. on_understood handler dropped (no more
 "Понял" button). `/start` installs the main message directly with the
-batch keyboard attached.
+batch keyboard attached. The former on_new_batch + on_refresh_batch are
+merged into one on_next_batch that dispatches on list state.
 """
 
 import structlog
@@ -61,6 +62,79 @@ async def handle_on_back(
     logger.info("obzvon_back_to_list_unblocked", telegram_id=telegram_id)
 
 
+async def handle_next_batch(
+    *,
+    bot: Bot,
+    telegram_id: int,
+    callback_answer: CallbackAnswer,
+    trainee_session: RedisTraineeSession,
+    call_state: RedisCallState,
+    batch_service: BatchFetcher,
+    webapp_url: str,
+) -> None:
+    """Single merged batch button. Dispatch on list state.
+
+    - some contacts still unprocessed → toast, no change;
+    - all processed → release the old batch + assign a fresh one;
+    - empty → load a batch (→ toast if still exhausted).
+    Extracted for direct test invocation.
+    """
+    logger.info("next_batch_started", telegram_id=telegram_id)
+    batch = await trainee_session.get_batch(telegram_id)
+
+    # State 1: some contacts still unprocessed → toast, no change.
+    if batch:
+        states = await call_state.get_batch_states(telegram_id, batch)
+        if not all(_is_processed(states.get(cid, _DEFAULT_STATE)) for cid in batch):
+            callback_answer.text = BatchListTemplates.must_process_all_first()
+            logger.info(
+                "next_batch_completed",
+                telegram_id=telegram_id,
+                branch="blocked_unprocessed",
+            )
+            return
+
+    last_id = await trainee_session.get_last_contact_id(telegram_id)
+    is_release = bool(batch)  # all-processed → release; empty → load
+    try:
+        if is_release:
+            result = await batch_service.release_and_get_batch(
+                telegram_id=telegram_id, last_contact_id=last_id
+            )
+        else:
+            result = await batch_service.load_batch(telegram_id, last_id)
+    except BatchExhaustedError:
+        callback_answer.text = BatchListTemplates.batch_empty()
+        logger.info(
+            "next_batch_completed", telegram_id=telegram_id, branch="still_empty"
+        )
+        return
+
+    if is_release:
+        await call_state.reset(telegram_id)  # old batch processed → clear states
+    new_batch, fresh_ids = await BatchService.persist_batch_result(
+        trainee_session, telegram_id, result
+    )
+    main_msg_id = await trainee_session.get_main_msg_id(telegram_id)
+    if main_msg_id is not None:
+        states = await call_state.get_batch_states(telegram_id, new_batch)
+        await render_batch_list(
+            bot,
+            telegram_id,
+            new_batch,
+            states,
+            main_msg_id,
+            webapp_url=webapp_url,
+            fresh_ad_ids=fresh_ids,
+        )
+    logger.info(
+        "next_batch_completed",
+        telegram_id=telegram_id,
+        branch="released_new" if is_release else "loaded",
+        batch_size=len(new_batch),
+    )
+
+
 def create_batch_router() -> Router:
     """Create batch list handler router."""
     router = Router(name="trainee_batch")
@@ -85,10 +159,10 @@ def create_batch_router() -> Router:
             settings=settings,
         )
 
-    @router.callback_query(TraineeAction.filter(F.action == "new_batch"))
+    @router.callback_query(TraineeAction.filter(F.action == "next_batch"))
     @flags.callback_answer(pre=False)
     @inject
-    async def on_new_batch(
+    async def on_next_batch(
         callback: CallbackQuery,
         callback_answer: CallbackAnswer,
         trainee_session: FromDishka[RedisTraineeSession],
@@ -96,89 +170,16 @@ def create_batch_router() -> Router:
         batch_service: FromDishka[BatchFetcher],
         settings: FromDishka[Settings],
     ) -> None:
-        """Release old batch, fetch next batch and render."""
+        """Single merged batch button — dispatch on list state."""
         assert callback.bot is not None
-        telegram_id = callback.from_user.id
-
-        # Server-side guard: block if not all contacts processed
-        batch = await trainee_session.get_batch(telegram_id)
-        if batch:
-            states = await call_state.get_batch_states(telegram_id, batch)
-            if not all(_is_processed(states.get(cid, _DEFAULT_STATE)) for cid in batch):
-                logger.warning("new_batch_blocked", telegram_id=telegram_id)
-                return
-
-        last_id = await trainee_session.get_last_contact_id(telegram_id)
-        try:
-            result = await batch_service.release_and_get_batch(
-                telegram_id=telegram_id,
-                last_contact_id=last_id,
-            )
-        except BatchExhaustedError:
-            callback_answer.text = BatchListTemplates.batch_empty()
-            return
-
-        await call_state.reset(telegram_id)
-        batch, fresh_ids = await BatchService.persist_batch_result(
-            trainee_session, telegram_id, result
+        await handle_next_batch(
+            bot=callback.bot,
+            telegram_id=callback.from_user.id,
+            callback_answer=callback_answer,
+            trainee_session=trainee_session,
+            call_state=call_state,
+            batch_service=batch_service,
+            webapp_url=settings.call.webapp_url,
         )
-        logger.info(
-            "new_batch_loaded",
-            telegram_id=telegram_id,
-            batch_size=len(batch),
-            last_contact_id=result.cursor,
-        )
-
-        main_msg_id = await trainee_session.get_main_msg_id(telegram_id)
-        if main_msg_id is not None:
-            states = await call_state.get_batch_states(telegram_id, batch)
-            await render_batch_list(
-                callback.bot,
-                telegram_id,
-                batch,
-                states,
-                main_msg_id,
-                webapp_url=settings.call.webapp_url,
-                fresh_ad_ids=fresh_ids,
-            )
-
-    @router.callback_query(TraineeAction.filter(F.action == "refresh_batch"))
-    @flags.callback_answer(pre=False)
-    @inject
-    async def on_refresh_batch(
-        callback: CallbackQuery,
-        callback_answer: CallbackAnswer,
-        trainee_session: FromDishka[RedisTraineeSession],
-        call_state: FromDishka[RedisCallState],
-        batch_service: FromDishka[BatchFetcher],
-        settings: FromDishka[Settings],
-    ) -> None:
-        """Retry loading contacts when none were available."""
-        assert callback.bot is not None
-        telegram_id = callback.from_user.id
-
-        last_id = await trainee_session.get_last_contact_id(telegram_id)
-        try:
-            result = await batch_service.load_batch(telegram_id, last_id)
-        except BatchExhaustedError:
-            callback_answer.text = BatchListTemplates.batch_empty()
-            return
-
-        batch, fresh_ids = await BatchService.persist_batch_result(
-            trainee_session, telegram_id, result
-        )
-
-        main_msg_id = await trainee_session.get_main_msg_id(telegram_id)
-        if main_msg_id is not None:
-            states = await call_state.get_batch_states(telegram_id, batch)
-            await render_batch_list(
-                callback.bot,
-                telegram_id,
-                batch,
-                states,
-                main_msg_id,
-                webapp_url=settings.call.webapp_url,
-                fresh_ad_ids=fresh_ids,
-            )
 
     return router
