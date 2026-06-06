@@ -84,8 +84,8 @@ def build_batch_keyboard(
     """Build inline keyboard for batch list with colored buttons.
 
     Fresh ad leads (id in fresh_ad_ids AND not yet processed this session) show
-    a 📱 custom-emoji icon and NO number; all others are numbered 1,2,3… in
-    their own sequence. Colour is unchanged (contact_button_style).
+    a 📱 custom-emoji icon; every other contact shows the 📇 card icon (no
+    running number). Colour is unchanged (contact_button_style).
     """
     rows: list[list[InlineKeyboardButton]] = []
 
@@ -101,7 +101,6 @@ def build_batch_keyboard(
         )
 
     buttons: list[InlineKeyboardButton] = []
-    number = 0
     for cid in batch:
         state = states.get(cid, _DEFAULT_STATE)
         cd = TraineeAction(action="contact", contact_id=cid).pack()
@@ -115,10 +114,9 @@ def build_batch_keyboard(
                 )
             )
         else:
-            number += 1
             buttons.append(
                 InlineKeyboardButton(
-                    text=str(number),
+                    text="\U0001f4c7",  # 📇 — DB contact (numbering removed)
                     callback_data=cd,
                     style=contact_button_style(state),
                 )
