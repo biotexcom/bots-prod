@@ -15,6 +15,12 @@ from call_bot.models.contact import Contact
 from call_bot.models.contact_phone import ContactPhone
 
 
+def _clean_gate() -> AsyncMock:
+    gate = AsyncMock()
+    gate.is_obzvon_locked.return_value = False
+    return gate
+
+
 def _phone(phone: str) -> ContactPhone:
     return ContactPhone(
         id=1, contact_id=1, phone=phone, is_primary=True, created_at=datetime.now()
@@ -60,6 +66,7 @@ async def test_on_call_dials_even_when_primary_not_uz() -> None:
         contact_caller=caller,
         card_fetcher=fetcher,
         webapp_url="http://x",
+        gate=_clean_gate(),
     )
 
     caller.call.assert_awaited_once_with(1, 1, "+79161234567")
@@ -83,6 +90,7 @@ async def test_on_call_dials_with_empty_when_no_phones() -> None:
         contact_caller=caller,
         card_fetcher=fetcher,
         webapp_url="http://x",
+        gate=_clean_gate(),
     )
 
     caller.call.assert_awaited_once_with(1, 1, "")
@@ -104,6 +112,7 @@ async def test_on_call_dials_when_primary_is_uz() -> None:
         contact_caller=caller,
         card_fetcher=fetcher,
         webapp_url="http://x",
+        gate=_clean_gate(),
     )
 
     caller.call.assert_called_once_with(1, 1, "+998901234567")
@@ -128,6 +137,7 @@ async def test_on_call_dials_when_primary_is_uz_landline() -> None:
         contact_caller=caller,
         card_fetcher=fetcher,
         webapp_url="http://x",
+        gate=_clean_gate(),
     )
 
     caller.call.assert_called_once_with(1, 1, "+998712007007")
@@ -151,6 +161,7 @@ async def test_on_call_dials_but_no_popup_when_not_started() -> None:
         contact_caller=caller,
         card_fetcher=fetcher,
         webapp_url="http://x",
+        gate=_clean_gate(),
     )
 
     caller.call.assert_called_once_with(1, 1, "+998901234567")

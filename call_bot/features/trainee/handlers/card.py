@@ -11,7 +11,7 @@ from dishka.integrations.aiogram import FromDishka, inject
 from call_bot.errors import ContactNotFoundError
 from call_bot.features.trainee.callbacks import TraineeAction
 from call_bot.features.trainee.render_card import fire_and_forget_render
-from call_bot.features.trainee.templates import ContactCardTemplates
+from call_bot.features.trainee.templates import BatchListTemplates, ContactCardTemplates
 from call_bot.models.contact_phone import primary_phone
 from call_bot.models.enums import CallError
 from call_bot.repositories.redis_session import RedisTraineeSession
@@ -22,6 +22,7 @@ from call_bot.services.protocols import (
     ContactCaller,
 )
 from libs.config import Settings
+from libs.repositories.protocols import ObzvonGateReader
 
 logger = structlog.get_logger(__name__)
 
@@ -36,9 +37,17 @@ async def handle_on_contact(
     trainee_session: RedisTraineeSession,
     main_msg: MainMessageService,
     settings: Settings,
+    gate: ObzvonGateReader,
 ) -> None:
     """Extracted for direct test invocation. Tracks current_contact_id +
-    paints the 💎/❓ tabs red (S60) on success."""
+    paints the 💎/❓ tabs red (S60) on success. When the obzvon is locked by the
+    potential-roster gate, the card does NOT open — a toast points to the
+    Потенциальные tab (Feature 2)."""
+    if await gate.is_obzvon_locked(telegram_id):
+        callback_answer.text = BatchListTemplates.obzvon_locked()
+        logger.info("obzvon_lock_blocked", telegram_id=telegram_id, surface="on_contact")
+        return
+
     data = None
     try:
         data = await card_fetcher.get_card_data(telegram_id, contact_id)
@@ -65,6 +74,7 @@ async def handle_on_call(
     contact_caller: ContactCaller,
     card_fetcher: CardDataFetcher,
     webapp_url: str,
+    gate: ObzvonGateReader,
 ) -> None:
     """Initiate a call to the contact's primary number.
 
@@ -74,7 +84,15 @@ async def handle_on_call(
     (Wrong phone), which the trainee can then send to trash via the disposition
     path; no pre-dial popup guard. Extracted for direct test invocation (mirrors
     handle_on_contact).
+
+    Defensive obzvon-lock guard (edge e): if the lock flipped while the card was
+    open, a tap on 📞 does NOT dial — toast points to the Потенциальные tab.
     """
+    if await gate.is_obzvon_locked(telegram_id):
+        callback_answer.text = BatchListTemplates.obzvon_locked()
+        logger.info("obzvon_lock_blocked", telegram_id=telegram_id, surface="on_call")
+        return
+
     data = await card_fetcher.get_card_data(telegram_id, contact_id)
     primary = primary_phone(data.phones)
     new_state = await contact_caller.call(telegram_id, contact_id, primary)
@@ -102,6 +120,7 @@ def create_card_router() -> Router:
         trainee_session: FromDishka[RedisTraineeSession],
         main_msg: FromDishka[MainMessageService],
         settings: FromDishka[Settings],
+        gate: FromDishka[ObzvonGateReader],
     ) -> None:
         """Show contact card."""
         assert callback.bot is not None
@@ -115,6 +134,7 @@ def create_card_router() -> Router:
             trainee_session=trainee_session,
             main_msg=main_msg,
             settings=settings,
+            gate=gate,
         )
 
     @router.callback_query(TraineeAction.filter(F.action == "call"))
@@ -127,6 +147,7 @@ def create_card_router() -> Router:
         contact_caller: FromDishka[ContactCaller],
         card_fetcher: FromDishka[CardDataFetcher],
         settings: FromDishka[Settings],
+        gate: FromDishka[ObzvonGateReader],
     ) -> None:
         """Initiate call for contact."""
         assert callback.bot is not None
@@ -139,6 +160,7 @@ def create_card_router() -> Router:
             contact_caller=contact_caller,
             card_fetcher=card_fetcher,
             webapp_url=settings.call.webapp_url,
+            gate=gate,
         )
 
     @router.callback_query(TraineeAction.filter(F.action == "refresh"))

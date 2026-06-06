@@ -20,6 +20,12 @@ from call_bot.models.enums import CallError
 _NOW = datetime.now(UTC)
 
 
+def _clean_gate() -> AsyncMock:
+    gate = AsyncMock()
+    gate.is_obzvon_locked.return_value = False
+    return gate
+
+
 def _make_contact(contact_id: int = 42) -> Contact:
     return Contact.model_validate(
         {"id": contact_id, "created_at": _NOW, "updated_at": _NOW},
@@ -147,6 +153,7 @@ class TestOnCallThinHandler:
             contact_caller=contact_caller,
             card_fetcher=card_fetcher,
             webapp_url="",
+            gate=_clean_gate(),
         )
         await drain_pending_renders()
 
@@ -188,6 +195,7 @@ class TestOnContactHandler:
             trainee_session=trainee_session,
             main_msg=main_msg,
             settings=settings,
+            gate=_clean_gate(),
         )
         trainee_session.save_current_contact_id.assert_awaited_once_with(100, 42)
 
@@ -228,6 +236,7 @@ class TestOnContactHandler:
             trainee_session=trainee_session,
             main_msg=main_msg,
             settings=settings,
+            gate=_clean_gate(),
         )
         trainee_session.save_current_contact_id.assert_not_awaited()
         assert callback_answer.text is not None
@@ -266,6 +275,7 @@ class TestOnContactHandler:
             trainee_session=trainee_session,
             main_msg=main_msg,
             settings=settings,
+            gate=_clean_gate(),
         )
 
         main_msg.sync_obzvon_anchor.assert_awaited_once_with(100)
@@ -307,6 +317,7 @@ class TestOnContactHandler:
             trainee_session=trainee_session,
             main_msg=main_msg,
             settings=settings,
+            gate=_clean_gate(),
         )
 
         main_msg.sync_obzvon_anchor.assert_not_awaited()

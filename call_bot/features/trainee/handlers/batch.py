@@ -79,14 +79,21 @@ async def handle_next_batch(
     call_state: RedisCallState,
     batch_service: BatchFetcher,
     webapp_url: str,
+    gate: ObzvonGateReader,
 ) -> None:
     """Single merged batch button. Dispatch on list state.
 
+    - obzvon locked by the potential-roster gate → toast, no change;
     - some contacts still unprocessed → toast, no change;
     - all processed → release the old batch + assign a fresh one;
     - empty → load a batch (→ toast if still exhausted).
     Extracted for direct test invocation.
     """
+    if await gate.is_obzvon_locked(telegram_id):
+        callback_answer.text = BatchListTemplates.obzvon_locked()
+        logger.info("obzvon_lock_blocked", telegram_id=telegram_id, surface="next_batch")
+        return
+
     logger.info("next_batch_started", telegram_id=telegram_id)
     batch = await trainee_session.get_batch(telegram_id)
 
@@ -179,6 +186,7 @@ def create_batch_router() -> Router:
         call_state: FromDishka[RedisCallState],
         batch_service: FromDishka[BatchFetcher],
         settings: FromDishka[Settings],
+        gate: FromDishka[ObzvonGateReader],
     ) -> None:
         """Single merged batch button — dispatch on list state."""
         assert callback.bot is not None
@@ -190,6 +198,7 @@ def create_batch_router() -> Router:
             call_state=call_state,
             batch_service=batch_service,
             webapp_url=settings.call.webapp_url,
+            gate=gate,
         )
 
     return router

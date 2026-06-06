@@ -19,6 +19,8 @@ class _Ans:
 
 @pytest.fixture
 def deps() -> dict[str, Any]:
+    gate = AsyncMock()
+    gate.is_obzvon_locked.return_value = False  # unlocked → flow proceeds
     return {
         "bot": AsyncMock(),
         "telegram_id": 1,
@@ -27,6 +29,7 @@ def deps() -> dict[str, Any]:
         "call_state": AsyncMock(),
         "batch_service": AsyncMock(),
         "webapp_url": "http://x",
+        "gate": gate,
     }
 
 

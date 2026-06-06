@@ -5,7 +5,7 @@ from __future__ import annotations
 import contextlib
 
 import structlog
-from aiogram import Bot, F, Router
+from aiogram import Bot, F, Router, flags
 from aiogram.exceptions import TelegramBadRequest, TelegramNotFound
 from aiogram.filters import StateFilter
 from aiogram.fsm.context import FSMContext
@@ -16,6 +16,7 @@ from aiogram.types import (
     Message,
     WebAppInfo,
 )
+from aiogram.utils.callback_answer import CallbackAnswer
 from dishka.integrations.aiogram import FromDishka, inject
 
 from call_bot.features.trainee.callbacks import TraineeAction
@@ -29,6 +30,7 @@ from call_bot.services.main_message_service import MainMessageService
 from libs.common.phone import ParsedPhone, PhoneFormError, parse_phone_for_form
 from libs.common.schedule_delete import schedule_delete
 from libs.config import Settings
+from libs.repositories.protocols import ObzvonGateReader
 from libs.telegram.colored_button import styled_button
 from libs.telegram.edit_message import edit_message
 
@@ -56,9 +58,20 @@ async def handle_on_add_contact(
     state: FSMContext,
     session: RedisTraineeSession,
     main_msg: MainMessageService,
+    callback_answer: CallbackAnswer,
+    gate: ObzvonGateReader,
 ) -> None:
     """Enter the add-contact flow: set the flag, prompt for a phone, block tabs
-    (S60). Extracted for direct test invocation."""
+    (S60). When the obzvon is locked by the potential-roster gate, the flow does
+    NOT start — a toast points to the Потенциальные tab (Feature 2). Extracted
+    for direct test invocation."""
+    if await gate.is_obzvon_locked(telegram_id):
+        callback_answer.text = BatchListTemplates.obzvon_locked()
+        logger.info(
+            "obzvon_lock_blocked", telegram_id=telegram_id, surface="add_contact"
+        )
+        return
+
     await state.set_state(AddContactSG.waiting_phone)
     await session.save_adding_contact(telegram_id, True)
     await edit_message(
@@ -108,12 +121,15 @@ def create_add_contact_router() -> Router:
     router = Router(name="add_contact_flow")
 
     @router.callback_query(TraineeAction.filter(F.action == "add_contact"))
+    @flags.callback_answer(pre=False)
     @inject
     async def on_add_contact(
         callback: CallbackQuery,
+        callback_answer: CallbackAnswer,
         state: FSMContext,
         session: FromDishka[RedisTraineeSession],
         main_msg: FromDishka[MainMessageService],
+        gate: FromDishka[ObzvonGateReader],
     ) -> None:
         assert callback.from_user is not None
         assert callback.bot is not None
@@ -125,6 +141,8 @@ def create_add_contact_router() -> Router:
             state=state,
             session=session,
             main_msg=main_msg,
+            callback_answer=callback_answer,
+            gate=gate,
         )
 
     @router.message(StateFilter(AddContactSG.waiting_phone), F.text)

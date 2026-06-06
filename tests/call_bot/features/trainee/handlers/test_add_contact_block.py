@@ -31,6 +31,8 @@ async def test_entry_sets_flag_and_blocks_tabs() -> None:
     main_msg = AsyncMock(spec=MainMessageService)
     bot = AsyncMock()
 
+    gate = AsyncMock()
+    gate.is_obzvon_locked.return_value = False
     await handle_on_add_contact(
         bot=bot,
         telegram_id=100,
@@ -38,6 +40,8 @@ async def test_entry_sets_flag_and_blocks_tabs() -> None:
         state=state,
         session=session,
         main_msg=main_msg,
+        callback_answer=type("A", (), {"text": None})(),
+        gate=gate,
     )
 
     state.set_state.assert_awaited_once_with(AddContactSG.waiting_phone)
