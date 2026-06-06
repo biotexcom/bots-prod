@@ -98,7 +98,6 @@ async def _run(
     contacts: list[Contact] | type[BatchExhaustedError] | None = None,
 ) -> None:
     bs = AsyncMock(spec=BatchFetcher)
-    bs.reconcile = AsyncMock(return_value=0)
     if contacts is BatchExhaustedError:
         bs.load_batch = AsyncMock(side_effect=BatchExhaustedError())
     else:

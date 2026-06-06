@@ -63,7 +63,6 @@ async def test_start_happy_path_installs_main_message(
     tid = 111
     bot = _make_bot()
     batch_service = AsyncMock(spec=BatchFetcher)
-    batch_service.reconcile = AsyncMock(return_value=0)
     batch_service.load_batch = AsyncMock(
         return_value=BatchResult(
             contacts=[_make_contact(1), _make_contact(2)], cursor=2
@@ -87,7 +86,6 @@ async def test_start_happy_path_installs_main_message(
     assert await session.get_anchor_msg_id(tid) == 888
     assert await session.get_active_tab(tid) == "obzvon"
     assert await session.get_current_contact_id(tid) is None
-    batch_service.reconcile.assert_awaited_once_with(tid)
     batch_service.load_batch.assert_awaited_once()
     # both ids tracked for next /start cleanup
     assert await session.get_cleanup_msg_ids(tid) == [888, 999]
@@ -99,7 +97,6 @@ async def test_start_empty_batch_renders_refresh_placeholder(
     tid = 111
     bot = _make_bot()
     batch_service = AsyncMock(spec=BatchFetcher)
-    batch_service.reconcile = AsyncMock(return_value=0)
     batch_service.load_batch = AsyncMock(side_effect=BatchExhaustedError())
     main_msg = MainMessageService(session, bot)
 
@@ -129,7 +126,6 @@ async def test_start_clears_current_contact_id(
     await session.save_current_contact_id(tid, 77)
     bot = _make_bot()
     batch_service = AsyncMock(spec=BatchFetcher)
-    batch_service.reconcile = AsyncMock(return_value=0)
     batch_service.load_batch = AsyncMock(
         return_value=BatchResult(contacts=[_make_contact(1)], cursor=1)
     )
@@ -157,7 +153,6 @@ async def test_start_deletes_previous_start_user_message(
     await session.save_last_start_msg_id(tid, 555)  # previous /start
     bot = _make_bot()
     batch_service = AsyncMock(spec=BatchFetcher)
-    batch_service.reconcile = AsyncMock(return_value=0)
     batch_service.load_batch = AsyncMock(
         return_value=BatchResult(contacts=[_make_contact(1)], cursor=1)
     )
@@ -186,7 +181,6 @@ async def test_start_first_ever_no_previous_start_to_delete(
     tid = 111
     bot = _make_bot()
     batch_service = AsyncMock(spec=BatchFetcher)
-    batch_service.reconcile = AsyncMock(return_value=0)
     batch_service.load_batch = AsyncMock(
         return_value=BatchResult(contacts=[_make_contact(1)], cursor=1)
     )
@@ -221,7 +215,6 @@ async def test_start_suppresses_telegram_error_on_old_start_delete(
         method=MagicMock(), message="message can't be deleted"
     )
     batch_service = AsyncMock(spec=BatchFetcher)
-    batch_service.reconcile = AsyncMock(return_value=0)
     batch_service.load_batch = AsyncMock(
         return_value=BatchResult(contacts=[_make_contact(1)], cursor=1)
     )
@@ -241,15 +234,68 @@ async def test_start_suppresses_telegram_error_on_old_start_delete(
     assert await session.get_last_start_msg_id(tid) == 666
 
 
-async def test_start_preserves_last_contact_id_cursor(
+async def test_start_rerenders_existing_batch_without_db(
     session: RedisTraineeSession, call_state: RedisCallState
 ) -> None:
-    """clear_batch preserves the cursor, not the batch."""
+    """A stable batch (incl. a called-without-итог id) is re-rendered, NOT rebuilt."""
     tid = 111
-    await session.save_batch(tid, [10, 20], last_contact_id=20)
+    await session.save_batch(tid, [10, 11], last_contact_id=11)
+    await call_state.set_disposition(tid, 10, "no_answer")
+    await call_state.set_result(tid, 11, "ANSWER", seconds_talk=12, cause=16)  # no итог
     bot = _make_bot()
     batch_service = AsyncMock(spec=BatchFetcher)
-    batch_service.reconcile = AsyncMock(return_value=0)
+    main_msg = MainMessageService(session, bot)
+
+    await handle_cmd_start(
+        bot=bot,
+        telegram_id=tid,
+        start_msg_id=10000,
+        trainee_session=session,
+        call_state=call_state,
+        batch_service=batch_service,
+        main_msg=main_msg,
+        settings=_make_settings(),
+    )
+
+    # Stable list: build branch never touched the DB.
+    batch_service.load_batch.assert_not_called()
+    assert await session.get_main_msg_id(tid) == 999
+    # The called-without-итог id stays — batch was not cleared/rebuilt.
+    assert await session.get_batch(tid) == [10, 11]
+
+
+async def test_start_empty_batch_present_shows_refresh_screen(
+    session: RedisTraineeSession, call_state: RedisCallState
+) -> None:
+    """Present-but-empty batch ('all closed') → 🔄 screen, no DB build."""
+    tid = 111
+    await session.save_batch(tid, [], last_contact_id=20)
+    bot = _make_bot()
+    batch_service = AsyncMock(spec=BatchFetcher)
+    main_msg = MainMessageService(session, bot)
+
+    await handle_cmd_start(
+        bot=bot,
+        telegram_id=tid,
+        start_msg_id=10000,
+        trainee_session=session,
+        call_state=call_state,
+        batch_service=batch_service,
+        main_msg=main_msg,
+        settings=_make_settings(),
+    )
+
+    batch_service.load_batch.assert_not_called()
+    assert await session.get_main_msg_id(tid) == 999
+
+
+async def test_start_builds_first_batch_when_none(
+    session: RedisTraineeSession, call_state: RedisCallState
+) -> None:
+    """No batch in Redis (first /start ever) → build one from DB."""
+    tid = 111
+    bot = _make_bot()
+    batch_service = AsyncMock(spec=BatchFetcher)
     batch_service.load_batch = AsyncMock(
         return_value=BatchResult(contacts=[_make_contact(1)], cursor=1)
     )
@@ -265,4 +311,7 @@ async def test_start_preserves_last_contact_id_cursor(
         main_msg=main_msg,
         settings=_make_settings(),
     )
-    batch_service.load_batch.assert_awaited_once_with(tid, 20)
+
+    batch_service.load_batch.assert_awaited_once()
+    assert await session.get_main_msg_id(tid) == 999
+    assert await session.get_batch(tid) == [1]

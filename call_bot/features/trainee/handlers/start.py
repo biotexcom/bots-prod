@@ -8,7 +8,9 @@ Pre-flight steps:
    in chunks of 100 (Bot API ≥ 6.7).
 3. clear_cleanup_msg_ids in Redis.
 
-Then standard reconcile → reset_keep_cursor → load_batch → install_main.
+Then re-render-or-build: a present Redis batch (even an empty "all closed"
+list) is re-rendered as-is from Redis (no DB); only an absent batch (first
+/start ever, or post-reset) triggers load_batch → install_main.
 """
 
 from __future__ import annotations
@@ -31,9 +33,8 @@ from dishka.integrations.aiogram import FromDishka, inject
 
 from call_bot.errors import BatchExhaustedError
 from call_bot.features.trainee.render_batch import (
-    build_batch_keyboard,
+    build_batch_content,
     empty_batch_content,
-    format_batch_text,
 )
 from call_bot.repositories.redis_call_state import RedisCallState
 from call_bot.repositories.redis_session import RedisTraineeSession
@@ -129,11 +130,39 @@ async def handle_cmd_start(
         )
         await trainee_session.track_cleanup_msg_id(telegram_id, wipe.message_id)
 
-    await batch_service.reconcile(telegram_id)
-    await trainee_session.clear_batch(telegram_id)
+    # /start NEVER touches the DB and NEVER mutates an existing list. The batch
+    # is a stable set of ids in Redis; even called-without-итог ids stay.
     await trainee_session.save_current_contact_id(telegram_id, None)
     await trainee_session.save_adding_contact(telegram_id, False)
 
+    batch = await trainee_session.get_batch(telegram_id)
+    if batch is not None:
+        # Batch field present (even an empty list = "all closed" screen) -> just
+        # re-render from Redis.
+        states = await call_state.get_batch_states(telegram_id, batch)
+        fresh = await trainee_session.get_batch_ad_fresh(telegram_id)
+        text, kb = build_batch_content(
+            batch,
+            states,
+            webapp_url=settings.call.webapp_url,
+            fresh_ad_ids=frozenset(fresh),
+        )
+        anchor_id, main_id = await main_msg.install_main(
+            telegram_id,
+            content_text=text,
+            content_kb=kb,
+        )
+        logger.info(
+            "trainee_started",
+            telegram_id=telegram_id,
+            anchor_msg_id=anchor_id,
+            main_msg_id=main_id,
+            batch_size=len(batch),
+            rebuilt=False,
+        )
+        return
+
+    # No batch in Redis (first /start ever, or after a hard reset) -> build one.
     last_id = await trainee_session.get_last_contact_id(telegram_id)
     try:
         result = await batch_service.load_batch(telegram_id, last_id)
@@ -151,11 +180,9 @@ async def handle_cmd_start(
         trainee_session, telegram_id, result
     )
     states = await call_state.get_batch_states(telegram_id, batch)
-    text, flags_ = format_batch_text(batch, states)
-    kb = build_batch_keyboard(
+    text, kb = build_batch_content(
         batch,
         states,
-        flags_.all_processed,
         webapp_url=settings.call.webapp_url,
         fresh_ad_ids=fresh_ids,
     )
@@ -170,6 +197,7 @@ async def handle_cmd_start(
         anchor_msg_id=anchor_id,
         main_msg_id=main_id,
         batch_size=len(batch),
+        rebuilt=True,
     )
 
 
