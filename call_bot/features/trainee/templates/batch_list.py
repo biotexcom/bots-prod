@@ -48,6 +48,13 @@ class BatchListTemplates:
         )
 
     @staticmethod
+    def must_process_all_first() -> str:
+        return _t(
+            ru="⚠️ Сначала обработай все контакты",
+            uz="⚠️ Avval barcha kontaktlarni qayta ishlang",
+        )
+
+    @staticmethod
     def btn_add_contact() -> str:
         return _t(ru="➕ Добавить анкету", uz="➕ Anketa qo'shish")
 

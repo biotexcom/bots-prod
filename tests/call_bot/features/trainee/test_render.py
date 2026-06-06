@@ -275,7 +275,7 @@ class TestBuildBatchKeyboard:
     def test_db_contacts_show_card_icon(self) -> None:
         batch = [10, 20, 30]
         states: dict[int, ContactState] = {}
-        kb = build_batch_keyboard(batch, states, all_processed=False)
+        kb = build_batch_keyboard(batch, states)
         contact_buttons = [
             btn
             for row in kb.inline_keyboard
@@ -284,39 +284,42 @@ class TestBuildBatchKeyboard:
         ]
         assert all(btn.text == "\U0001f4c7" for btn in contact_buttons)  # 📇, no numbers
 
-    def test_all_processed_shows_new_batch_button(self) -> None:
+    def test_next_batch_button_always_present_when_processed(self) -> None:
         batch = [10]
         states = {10: ContactState(result=CallResult.ANSWER)}
-        kb = build_batch_keyboard(batch, states, all_processed=True)
+        kb = build_batch_keyboard(batch, states)
         last_row = kb.inline_keyboard[-1]
         assert any(
-            "new_batch" in btn.callback_data for btn in last_row if btn.callback_data
+            "next_batch" in btn.callback_data for btn in last_row if btn.callback_data
         )
 
-    def test_not_processed_no_new_batch_button(self) -> None:
+    def test_next_batch_button_also_present_when_unprocessed(self) -> None:
+        # The single merged button is ALWAYS rendered (the handler dispatches on
+        # state); old new_batch / refresh_batch actions are gone.
         batch = [10]
         states: dict[int, ContactState] = {}
-        kb = build_batch_keyboard(batch, states, all_processed=False)
+        kb = build_batch_keyboard(batch, states)
         all_data = [
             btn.callback_data
             for row in kb.inline_keyboard
             for btn in row
             if btn.callback_data
         ]
+        assert any("next_batch" in d for d in all_data)
         assert not any("new_batch" in d for d in all_data)
+        assert not any("refresh_batch" in d for d in all_data)
 
     def test_rows_of_five(self) -> None:
         batch = list(range(1, 12))  # 11 contacts
         states: dict[int, ContactState] = {}
-        kb = build_batch_keyboard(batch, states, all_processed=False)
-        assert len(kb.inline_keyboard) == 3  # 5 + 5 + 1
+        kb = build_batch_keyboard(batch, states)
+        assert len(kb.inline_keyboard) == 4  # 5 + 5 + 1 contacts + next_batch row
 
     def test_add_contact_button_with_webapp_url(self) -> None:
         """Batch keyboard includes add_contact callback button when webapp_url set."""
         kb = build_batch_keyboard(
             [1, 2],
             {},
-            all_processed=False,
             webapp_url="https://example.com/webapp",
         )
         buttons = [btn for row in kb.inline_keyboard for btn in row]
@@ -327,14 +330,14 @@ class TestBuildBatchKeyboard:
 
     def test_no_add_button_without_webapp_url(self) -> None:
         """No add-contact button when webapp_url is empty."""
-        kb = build_batch_keyboard([1, 2], {}, all_processed=False, webapp_url="")
+        kb = build_batch_keyboard([1, 2], {}, webapp_url="")
         buttons = [btn for row in kb.inline_keyboard for btn in row]
         add_btn = [b for b in buttons if b.web_app is not None]
         assert len(add_btn) == 0
 
     def test_add_button_default_no_webapp_url(self) -> None:
         """Default (no webapp_url param) — no add button."""
-        kb = build_batch_keyboard([1, 2], {}, all_processed=False)
+        kb = build_batch_keyboard([1, 2], {})
         buttons = [btn for row in kb.inline_keyboard for btn in row]
         add_btn = [b for b in buttons if b.web_app is not None]
         assert len(add_btn) == 0

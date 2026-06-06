@@ -76,7 +76,6 @@ def format_batch_text(
 def build_batch_keyboard(
     batch: list[int],
     states: dict[int, ContactState],
-    all_processed: bool,
     *,
     webapp_url: str = "",
     fresh_ad_ids: frozenset[int] = frozenset(),
@@ -125,37 +124,41 @@ def build_batch_keyboard(
     for i in range(0, len(buttons), 5):
         rows.append(buttons[i : i + 5])
 
-    if all_processed:
-        rows.append(
-            [
-                InlineKeyboardButton(
-                    text=BatchListTemplates.btn_new_batch(),
-                    callback_data=TraineeAction(action="new_batch").pack(),
-                )
-            ]
-        )
+    # Single merged batch button — ALWAYS visible. The handler dispatches on
+    # list state (unprocessed → toast, all-done → new batch, empty → load).
+    rows.append(
+        [
+            InlineKeyboardButton(
+                text=BatchListTemplates.btn_new_batch(),
+                callback_data=TraineeAction(action="next_batch").pack(),
+                style="primary",
+            )
+        ]
+    )
 
     return InlineKeyboardMarkup(inline_keyboard=rows)
 
 
 def empty_batch_content() -> tuple[str, InlineKeyboardMarkup]:
-    """Empty-batch placeholder with a 🔄 Обновить button.
+    """Empty-batch placeholder with the single 🔄 Новый список button.
 
     Used by both /start (when load_batch raises BatchExhaustedError) and the
     tab-switch coordinator (when the trainee taps obzvon and the saved batch
     is empty) so the trainee always has a way to retry without a fresh /start.
+    The merged next_batch handler loads a batch from this state (old refresh).
     """
     kb = InlineKeyboardMarkup(
         inline_keyboard=[
             [
                 InlineKeyboardButton(
-                    text=BatchListTemplates.btn_refresh_batch(),
-                    callback_data=TraineeAction(action="refresh_batch").pack(),
+                    text=BatchListTemplates.btn_new_batch(),
+                    callback_data=TraineeAction(action="next_batch").pack(),
+                    style="primary",
                 ),
             ],
         ],
     )
-    return BatchListTemplates.batch_no_free_contacts(), kb
+    return BatchListTemplates.batch_empty(), kb
 
 
 def build_batch_content(
@@ -168,11 +171,10 @@ def build_batch_content(
     """Pure: assemble (text, inline_kb) for the batch list. Reused everywhere."""
     if not batch:
         return empty_batch_content()
-    text, flags = format_batch_text(batch, states)
+    text, _ = format_batch_text(batch, states)
     kb = build_batch_keyboard(
         batch,
         states,
-        flags.all_processed,
         webapp_url=webapp_url,
         fresh_ad_ids=fresh_ad_ids,
     )
