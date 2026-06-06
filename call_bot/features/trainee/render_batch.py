@@ -73,16 +73,17 @@ def format_batch_text(
     )
 
 
-def _next_batch_button() -> InlineKeyboardButton:
+def _next_batch_button(*, locked: bool = False) -> InlineKeyboardButton:
     """The single always-visible merged batch button (🔄 Новый список).
 
     Shared by the populated list (footer) and the empty-state placeholder so the
-    label / callback action / style have one definition.
+    label / callback action / style have one definition. When the obzvon is
+    locked it turns red (danger) like every other obzvon button (Feature 2).
     """
     return InlineKeyboardButton(
         text=BatchListTemplates.btn_new_batch(),
         callback_data=TraineeAction(action="next_batch").pack(),
-        style="primary",
+        style="danger" if locked else "primary",
     )
 
 
@@ -92,13 +93,20 @@ def build_batch_keyboard(
     *,
     webapp_url: str = "",
     fresh_ad_ids: frozenset[int] = frozenset(),
+    locked: bool = False,
 ) -> InlineKeyboardMarkup:
     """Build inline keyboard for batch list with colored buttons.
 
     Fresh ad leads (id in fresh_ad_ids AND not yet processed this session) show
     a 📱 custom-emoji icon; every other contact shows the 📇 card icon (no
-    running number). Colour is unchanged (contact_button_style).
+    running number). Colour is normally contact_button_style; when `locked`
+    (obzvon discipline gate, Feature 2) EVERY button is forced red (danger),
+    overriding the F1 status colour — the icons (📇 / 📱) stay unchanged.
     """
+
+    def _style(state: ContactState) -> str:
+        return "danger" if locked else contact_button_style(state)
+
     rows: list[list[InlineKeyboardButton]] = []
 
     if webapp_url:
@@ -107,7 +115,7 @@ def build_batch_keyboard(
                 styled_button(
                     BatchListTemplates.btn_add_contact(),
                     TraineeAction(action="add_contact").pack(),
-                    style="primary",
+                    style="danger" if locked else "primary",
                 )
             ]
         )
@@ -121,7 +129,7 @@ def build_batch_keyboard(
                 InlineKeyboardButton(
                     text=" ",  # non-empty placeholder; only the custom emoji shows
                     callback_data=cd,
-                    style=contact_button_style(state),
+                    style=_style(state),
                     icon_custom_emoji_id=TELEGRAM_EMOJI_ID,
                 )
             )
@@ -130,7 +138,7 @@ def build_batch_keyboard(
                 InlineKeyboardButton(
                     text="\U0001f4c7",  # 📇 — DB contact (numbering removed)
                     callback_data=cd,
-                    style=contact_button_style(state),
+                    style=_style(state),
                 )
             )
 
@@ -139,12 +147,12 @@ def build_batch_keyboard(
 
     # Single merged batch button — ALWAYS visible. The handler dispatches on
     # list state (unprocessed → toast, all-done → new batch, empty → load).
-    rows.append([_next_batch_button()])
+    rows.append([_next_batch_button(locked=locked)])
 
     return InlineKeyboardMarkup(inline_keyboard=rows)
 
 
-def empty_batch_content() -> tuple[str, InlineKeyboardMarkup]:
+def empty_batch_content(*, locked: bool = False) -> tuple[str, InlineKeyboardMarkup]:
     """Empty-batch placeholder with the single 🔄 Новый список button.
 
     Used by both /start (when load_batch raises BatchExhaustedError) and the
@@ -152,17 +160,7 @@ def empty_batch_content() -> tuple[str, InlineKeyboardMarkup]:
     is empty) so the trainee always has a way to retry without a fresh /start.
     The merged next_batch handler loads a batch from this state (old refresh).
     """
-    kb = InlineKeyboardMarkup(
-        inline_keyboard=[
-            [
-                InlineKeyboardButton(
-                    text=BatchListTemplates.btn_new_batch(),
-                    callback_data=TraineeAction(action="next_batch").pack(),
-                    style="primary",
-                ),
-            ],
-        ],
-    )
+    kb = InlineKeyboardMarkup(inline_keyboard=[[_next_batch_button(locked=locked)]])
     return BatchListTemplates.batch_empty(), kb
 
 
@@ -172,16 +170,18 @@ def build_batch_content(
     *,
     webapp_url: str = "",
     fresh_ad_ids: frozenset[int] = frozenset(),
+    locked: bool = False,
 ) -> tuple[str, InlineKeyboardMarkup]:
     """Pure: assemble (text, inline_kb) for the batch list. Reused everywhere."""
     if not batch:
-        return empty_batch_content()
+        return empty_batch_content(locked=locked)
     text, _ = format_batch_text(batch, states)
     kb = build_batch_keyboard(
         batch,
         states,
         webapp_url=webapp_url,
         fresh_ad_ids=fresh_ad_ids,
+        locked=locked,
     )
     return text, kb
 
@@ -195,10 +195,15 @@ async def render_batch_list(
     *,
     webapp_url: str = "",
     fresh_ad_ids: frozenset[int] = frozenset(),
+    locked: bool = False,
 ) -> None:
     """Render batch list. Requires pre-fetched data."""
     text, kb = build_batch_content(
-        batch, states, webapp_url=webapp_url, fresh_ad_ids=fresh_ad_ids
+        batch,
+        states,
+        webapp_url=webapp_url,
+        fresh_ad_ids=fresh_ad_ids,
+        locked=locked,
     )
     await _edit_message(bot, telegram_id, msg_id, text, kb)
 
@@ -228,6 +233,7 @@ def fire_and_forget_batch_render(
     *,
     webapp_url: str = "",
     fresh_ad_ids: frozenset[int] = frozenset(),
+    locked: bool = False,
 ) -> None:
     """Fire render_batch_list as a background task. Safe for fire-and-forget."""
     task = asyncio.create_task(
@@ -239,6 +245,7 @@ def fire_and_forget_batch_render(
             msg_id,
             webapp_url=webapp_url,
             fresh_ad_ids=fresh_ad_ids,
+            locked=locked,
         ),
         name=f"batch-render-{telegram_id}",
     )
