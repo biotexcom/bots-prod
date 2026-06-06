@@ -1,0 +1,47 @@
+"""Obzvon-gate per-contact verdict (pure).
+
+A girl in the trainee's potential roster is "bad" iff she is fresh / idle /
+overdue; clean otherwise. Reuses compute_priority_group (NEW⟺fresh, IDLE⟺idle)
+and the per-track date helpers (track_days_to_event) so the gate never drifts
+from the list/card. Adds ZERO new track logic — it only composes existing
+results into the verdict the obzvon lock needs.
+"""
+
+from __future__ import annotations
+
+from datetime import date
+from typing import Literal
+
+from potential.models.enums import PriorityGroup
+from potential.models.list_page import CandidateRow
+from potential.services.track_state.priority import list_visible_tracks
+from potential.services.track_state.sort_key import track_days_to_event
+
+GateVerdict = Literal["idle", "overdue", "fresh", "clean"]
+
+
+def min_open_action_days(row: CandidateRow, today: date) -> int:
+    """Smallest days-to-event across all ACTIVE tracks (negative = overdue).
+
+    Only called for active rows (priority group is neither NEW nor IDLE), so
+    `list_visible_tracks` is always non-empty here.
+    """
+    visible = list_visible_tracks(row)
+    return min(track_days_to_event(row, t, today) for t in visible)
+
+
+def compute_gate_verdict(row: CandidateRow, today: date) -> GateVerdict:
+    """fresh / idle / overdue / clean for one roster contact.
+
+    NEW group ⟺ fresh cycle, IDLE group ⟺ no open action. An active group with
+    any track due strictly before today is overdue; an action due TODAY (not yet
+    closed) is still clean (the day is not over).
+    """
+    group = row.priority_group
+    if group == PriorityGroup.NEW:
+        return "fresh"
+    if group == PriorityGroup.IDLE:
+        return "idle"
+    if min_open_action_days(row, today) < 0:
+        return "overdue"
+    return "clean"
