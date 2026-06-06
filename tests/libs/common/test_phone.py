@@ -64,7 +64,7 @@ def test_normalize_phone_never_keeps_plus_space_dash_and_is_idempotent(
         ("712345678", "+998712345678"),  # Tashkent landline, bare
         ("+998712007007", "+998712007007"),  # Tashkent landline
         ("+998661234500", "+998661234500"),  # Samarkand landline
-        ("+998966941920", "+998966941920"),  # operator code 96 (is_possible, not is_valid)
+        ("+998966941920", "+998966941920"),  # operator code 96 (is_possible)
     ],
 )
 def test_parse_uz_phone_accepts_valid_uz_numbers(raw: str, expected: str) -> None:

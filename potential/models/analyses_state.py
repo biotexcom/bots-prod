@@ -1,4 +1,5 @@
 """AnalysesState — frozen dataclass for the 🧪 Analyses entity (Phase S36)."""
+
 from __future__ import annotations
 
 from dataclasses import dataclass
