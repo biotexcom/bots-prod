@@ -69,7 +69,6 @@ Strict order. No skip. No reorder. No parallel. The whole post-work runs in a fr
 | Phase | Status | Design | Plan |
 |---|---|---|---|
 | 83 — SIP cause codes (FAIL/18, FAIL/31, FAIL/65) + retry card + auto-trash | scoped | `docs/plans/2026-05-05-phase-83-design.md` | — |
-| обзвон «готово = выбран итог» (done-by-disposition) — fixes called-without-итог dropping out: `done == disposition` (single predicate), blue until итог, stable Redis list, `/start` re-renders only (reconcile removed), wrong-phone → auto-trash via `move_to_trash` | scoped | `docs/plans/2026-06-05-obzvon-done-by-disposition-design.md` | — |
 
 ### potential
 
