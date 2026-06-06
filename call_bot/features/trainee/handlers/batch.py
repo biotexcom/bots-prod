@@ -91,7 +91,9 @@ async def handle_next_batch(
     """
     if await gate.is_obzvon_locked(telegram_id):
         callback_answer.text = BatchListTemplates.obzvon_locked()
-        logger.info("obzvon_lock_blocked", telegram_id=telegram_id, surface="next_batch")
+        logger.info(
+            "obzvon_lock_blocked", telegram_id=telegram_id, surface="next_batch"
+        )
         return
 
     logger.info("next_batch_started", telegram_id=telegram_id)

@@ -45,7 +45,9 @@ async def handle_on_contact(
     Потенциальные tab (Feature 2)."""
     if await gate.is_obzvon_locked(telegram_id):
         callback_answer.text = BatchListTemplates.obzvon_locked()
-        logger.info("obzvon_lock_blocked", telegram_id=telegram_id, surface="on_contact")
+        logger.info(
+            "obzvon_lock_blocked", telegram_id=telegram_id, surface="on_contact"
+        )
         return
 
     data = None

@@ -57,7 +57,7 @@ async def test_any_bad_contact_locks(make_service) -> None:
 
 async def test_all_clean_unlocks(make_service) -> None:
     rows = [_contact(1), _contact(2)]
-    svc, store = make_service(rows, {1: "clean", 2: "clean"})
+    svc, _store = make_service(rows, {1: "clean", 2: "clean"})
     assert await svc.recompute(7) is False
 
 

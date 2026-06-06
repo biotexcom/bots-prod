@@ -66,7 +66,9 @@ def make_active_track_c_row() -> Callable[..., CandidateRow]:
     def factory(*, end_date: date, rid: int = 1) -> CandidateRow:
         return _build_row(
             rid,
-            track_c=OtherTrackState(kind=TrackStateKind.OTHER_ACTIVE, end_date=end_date),
+            track_c=OtherTrackState(
+                kind=TrackStateKind.OTHER_ACTIVE, end_date=end_date
+            ),
         )
 
     return factory
