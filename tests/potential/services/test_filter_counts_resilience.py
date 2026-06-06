@@ -39,3 +39,25 @@ async def test_corrupt_contact_skipped_counts_still_computed() -> None:
     assert isinstance(counts, dict)  # did NOT raise
     failed = {e["contact_id"] for e in logs if e["event"] == "candidate_fold_failed"}
     assert failed == {2}
+
+
+async def test_real_bug_typeerror_still_propagates(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # The per-contact guard is NARROW (ValueError, KeyError): a genuine bug
+    # (TypeError) inside the fold MUST still escape, never be swallowed as
+    # data-corruption. Pins the except tuple — widening it to TypeError fails this.
+    reader = AsyncMock()
+    reader.get_active_ids.return_value = {1: None}
+    events = AsyncMock()
+    events.get_batch_for_contacts.return_value = {1: [_sched(1, "2026-04-02")]}
+    service = FilterCountsService(reader=reader, events=events)
+
+    def boom(*_a: object, **_k: object) -> None:
+        raise TypeError("genuine bug")
+
+    monkeypatch.setattr(
+        "potential.services.filter_counts_service.fold_card_states", boom
+    )
+    with pytest.raises(TypeError, match="genuine bug"):
+        await service.compute_counts(1)
