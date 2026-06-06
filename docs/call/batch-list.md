@@ -1,6 +1,6 @@
 ---
 name: call-batch-list
-description: Use when the manager asks about the call list itself — the header count, the numbered contact buttons and their colours, what counts as processed, the new-list button, the empty list, the refresh button, and what /start rebuilds.
+description: Use when the manager asks about the call list itself — the header count, the numbered contact buttons and their colours, what counts as processed, the new-list button, the empty list, the refresh button, and what /start redraws.
 ---
 
 # The call list — Контакты для обзвона

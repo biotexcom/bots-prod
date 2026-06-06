@@ -52,7 +52,7 @@ Open the list → press a number → the card opens → press 📞 → wait → 
 
 ## What `/start` does
 
-`/start` cleans up: it removes the old messages, settles the women she already called (they keep their result), keeps the rest still assigned to her, and drops a fresh anchor plus a fresh list at the bottom of the chat. The path is the same for a brand-new trainee and for a returning one. `/start` always returns her to a clean view (see `call-batch-list`).
+`/start` cleans up the screen: it removes the old messages and drops a fresh anchor plus a fresh copy of the **current** list at the bottom of the chat. It does **not** change who is in the list — the same women, in the same order, with the same colours, and even a woman who was called but has no outcome yet stays. If there is no list yet (a brand-new trainee, or after a full reset), `/start` brings the first one. The path is the same for a brand-new trainee and for a returning one. `/start` always returns her to a clean view (see `call-batch-list`).
 
 ## Where to read more
 

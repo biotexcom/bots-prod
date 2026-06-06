@@ -93,7 +93,7 @@ When the call finishes the card shows the result. Each result has its own text, 
 | `⚠️ Все линии заняты, попробуйте позже` | `⚠️ Barcha liniyalar band, keyinroq urinib ko'ring` | Yes | **Blue** | **No** |
 | `⚠️ Неизвестная ошибка, попробуйте ещё раз` | `⚠️ Noma'lum xato, qaytadan urinib ko'ring` | Yes (after she picks a status) | Red | Yes |
 
-The two blue ones (no money / all lines busy) are temporary system problems — she is NOT counted as processed and can simply try again. For the others she must pick a status before she can leave the card (see `call-disposition`).
+The **Colour** and **Counts as processed** columns show the state **once she picks the matching status** for that result. Until an outcome is chosen the button stays **blue** and she is **not** counted as processed — even after she got through (`✅ Дозвонилась`). The two blue ones (no money / all lines busy) are temporary system problems with no status to pick — she is NOT counted as processed and can simply try again. For the others she must pick a status before she can leave the card (see `call-disposition`).
 
 ## 4. Errors shown before the call even starts
 

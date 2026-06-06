@@ -36,6 +36,6 @@ String message_id, cleaned on bot shutdown (`delete_menu`).
 
 ## Lifecycle
 
-- **`/start`**: drain legacy anchor → batch-delete tracked ids → `clear_cleanup_msg_ids` → reconcile → `clear_batch` (clears `batch` + `batch_ad_fresh`, preserves `last_contact_id` and the rest) → load batch → install anchor + main. (The start.py docstring still calls this `reset_keep_cursor`; the live method is `clear_batch`.)
+- **`/start`**: drain legacy anchor → batch-delete tracked ids → `clear_cleanup_msg_ids` → clear `current_contact_id` + `adding_contact` → **re-render-or-build** (no `reconcile`, no `clear_batch`): a **present** `batch` field (incl. empty `[]`) is re-rendered from Redis only (no DB); an **absent** `batch` builds the first one via `load_batch` → `persist_batch_result` → install anchor + main. The stable `batch` is never cleared on `/start`, so a called-without-итог contact stays. See `system/batch-list.md`.
 - **Deactivation**: delete tracked messages → `session.reset()` (full `unlink`) + `call_state.reset()` (full delete).
 - **Calling flag**: auto-expires after 60s.
