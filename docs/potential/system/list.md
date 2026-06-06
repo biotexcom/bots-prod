@@ -45,7 +45,9 @@ during search input.
 ## Row build pipeline (`ListPageService`)
 
 `fetch_page` (post-fold filtering — predicates are event-derived, not SQL-comparable):
-1. `_load_folded_rows(telegram_id)` — cache hit → return; miss → `reader.get_page(filter_=None, offset=0, limit=_UNFILTERED_LIMIT=10_000)` → `events.get_batch_for_contacts([ids])` (one bulk fetch, no N+1) → per row `_build_candidate_row`.
+1. `_load_folded_rows(telegram_id)` — cache hit → return; miss → `reader.get_page(filter_=None, offset=0, limit=_UNFILTERED_LIMIT=10_000)` → `events.get_batch_for_contacts([ids])` (one bulk fetch, no N+1) → per row `_safe_build_candidate_row` (see corrupt-contact guard below).
+
+**Corrupt-contact fold guard (5-bugfixes Bug 4)** — `_safe_build_candidate_row` wraps `_build_candidate_row` in a NARROW `except (ValueError, KeyError)`: a single contact whose stored stage-date payload is malformed (`parse_iso_date` → `ValueError`) or missing a required key (`KeyError`) is SKIPPED (row dropped) instead of escaping the comprehension and blanking the whole page. The skip logs `logger.exception("candidate_fold_failed", contact_id=…)` at ERROR → `TelegramErrorHandler` forwards it (dedup-suppressed) to the error topic so the owner repairs the data by hand; the contact reappears once fixed. The except is narrow — genuine bugs (`TypeError`, …) still propagate to the middleware. `FilterCountsService.compute_counts` carries the SAME per-contact guard (its `matches_filter` counting loop stays OUTSIDE the try) so list ↔ counts stay consistent. Both prod and dev are currently clean (0 malformed / 0 missing-key date payloads, verified 2026-06-05) — defensive guard.
 2. `_build_candidate_row` order is load-bearing (PM-S11-24): `fold_card_states(events, now, program_type)` → `compute_is_fresh_cycle(events)` → build `CandidateRow` → `compute_priority_group(row)` → `copy.replace(priority_group=…)` → `compute_sort_key(row, now)` → `copy.replace(sort_key=…)`.
 3. `counts = _compute_counts(all_rows)` unless caller preloads (filter overlay preloads via `FilterCountsService`).
 4. base sort `all_rows.sort(key=r.sort_key)`.
@@ -115,6 +117,7 @@ holds a hardcoded action-icon glyph — enforced by `test_no_hardcoded_action_ic
 - Row dispatch in `build_list_text`: `PriorityGroup.NEW` → `ListTemplates.row(is_new=True)`; `IDLE` → `build_idle_line`; else `format_candidate_view(row, today, filter_)`.
 - `relative_date_phrase`: `0→сегодня/bugun`, `1→завтра/ertaga`, `-1→1 день назад/1 kun oldin`, `>1→через N …`, `<-1→N … назад`. Bilingual via `_lang_var` + `_plural_ru`/`_plural_uz`.
 - Idle winner pick (`build_idle_line`): collect closed candidates across coke/period/track_b/track_c/track_d, `sort((close_date, event_id), reverse=True)`, take first. Status icon: `CLOSED_SUCCESS→✅`, doctor icons (🥼/🥼🥼)→🔴, else ❌. Coke idle appends `coke_total_days/(COKE_COURSE_DAYS × (1+extension_count))`.
+- **Uniform `event_id` tie-break (5-bugfixes Bug 5)** — every candidate feeds its CLOSING event id into the `(close_date, event_id)` sort, so a same-day double-close honestly resolves to "last actually-closed wins". coke/period/track_c/track_d already carry a close-time id; the 4 Track-B states now also carry `closed_event_id: int = 0`, set at each close transition in `compute_analyses`/`compute_treatment`/`compute_doctor_1st`/`compute_doctor_2nd` (doctor_2nd uses the DONOR-VERDICT event id, NOT the schedule id). `build_idle_line` feeds `<stage>.closed_event_id` for all four (the previous `appointment_event_id`/`scheduled_event_id` OPENING ids made the tie-break apples-to-oranges and could pick the wrong stage icon on a same-day tie).
 
 ## Notes / dead code
 

@@ -257,6 +257,12 @@ A candidate stays in the active list as long as **any** action is active:
 
 If 2+ actions active — one in `↳` line (highest priority, with treatment yielding). Treatment (🤒) when other actions exist is shown only in `▶ expandable block:` with icon. Other secondary actions (not treatment) are not shown.
 
+### 1.8a. A woman with damaged saved data is temporarily hidden
+
+If one woman's saved data is damaged (for example a stored date that the bot can no longer read), she is temporarily hidden from the list instead of breaking the whole list. The rest of the list — and the filter counters — stay correct. The owner is notified so the data can be fixed by hand, and the woman reappears in the list once it is repaired.
+
+**Why hide one row instead of failing the whole list:** before, a single damaged record could make the entire list fail to open, leaving the trainee with a blank screen and every other woman invisible. Hiding just the one broken row keeps everyone else reachable while the owner repairs the data.
+
 ### 1.9. When ⚠️ appears before the name
 
 `⚠️` before name if there are **hidden** overdue actions — meaning overdue actions that are NOT shown in the `↳` main line. If the only overdue action is already visible in `↳` with its own `⚠️` suffix (e.g. `🧪 28 Apr · ⚠️ 27 days ago`), the name does NOT get a duplicate `⚠️`.
