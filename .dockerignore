@@ -61,7 +61,6 @@ scripts
 # at build time; those scripts read docs/call/*.md (обзвон → Skills) and
 # docs/potential/*.md (Потенциальные → rules) to build the assistant projects.
 !scripts
-scripts/data
 !docs/potential
 !docs/call
 !docs/qa

@@ -22,7 +22,6 @@ dist/
 build/
 mutants/
 .superpowers/
-scripts/data/
 qa-assistant/
 potential-normalizer/
 contacts
