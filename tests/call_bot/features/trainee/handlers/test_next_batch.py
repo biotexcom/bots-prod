@@ -71,6 +71,45 @@ async def test_empty_loads_then_toast_when_exhausted(deps: dict[str, Any]) -> No
     deps["call_state"].reset.assert_not_called()  # load path does NOT reset states
 
 
+async def test_release_renders_populated_new_batch(deps: dict[str, Any]) -> None:
+    # The feature's actual point: after releasing a processed batch, the freshly
+    # assigned NON-empty batch is rendered with its refetched states + fresh-ad
+    # ids. The other tests use main_msg_id=None, so render_batch_list is never
+    # invoked through the handler — a bug passing the wrong batch / omitting
+    # fresh_ids would survive. This locks the render call.
+    deps["trainee_session"].get_batch.return_value = [11]
+    deps["call_state"].get_batch_states.side_effect = [
+        {11: ContactState(disposition=Disposition.REJECTED.value)},  # guard check
+        {21: ContactState(), 22: ContactState()},  # states for the new batch
+    ]
+    deps["trainee_session"].get_last_contact_id.return_value = 5
+    deps["batch_service"].release_and_get_batch.return_value = BatchResult(
+        contacts=[], cursor=9
+    )
+    deps["trainee_session"].get_main_msg_id.return_value = 777
+    new_batch = [21, 22]
+    fresh = frozenset({21})
+    with pytest.MonkeyPatch.context() as mp:
+        from call_bot.features.trainee.handlers import batch as batch_mod
+        from call_bot.services import batch_service as bsvc
+
+        mp.setattr(
+            bsvc.BatchService,
+            "persist_batch_result",
+            AsyncMock(return_value=(new_batch, fresh)),
+        )
+        render_spy = AsyncMock()
+        mp.setattr(batch_mod, "render_batch_list", render_spy)
+        await handle_next_batch(**deps)
+    render_spy.assert_awaited_once()
+    call = render_spy.await_args
+    assert call is not None
+    assert call.args[2] == new_batch  # the freshly assigned batch is rendered
+    assert call.args[4] == 777  # into the main message
+    assert call.kwargs["fresh_ad_ids"] == fresh
+    assert call.kwargs["webapp_url"] == "http://x"
+
+
 async def test_empty_loads_renders_when_contacts_found(deps: dict[str, Any]) -> None:
     deps["trainee_session"].get_batch.return_value = []
     deps["trainee_session"].get_last_contact_id.return_value = None

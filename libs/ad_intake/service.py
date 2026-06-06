@@ -18,10 +18,12 @@ logger = structlog.get_logger(__name__)
 _IN_WORK = frozenset({"hot", "warm", "in_program"})
 # Obzvon-stage statuses → REFRESH the same row (no duplicate). 'assigned' is
 # included because it is the status a freshly-created OR just-refreshed ad
-# contact carries, so a second re-application must refresh again rather than
-# fall through to a duplicate INSERT. 'archived' is deliberately NOT here: per
-# the business spec a re-applying archived lead gets a brand-new заявка (the
-# old archived row stays closed). No match at all also creates a new заявка.
+# contact with a seat carries; 'new' covers a create/refresh that found no
+# under-cap seat and was parked. Either way a second re-application refreshes
+# again rather than falling through to a duplicate INSERT. 'archived' is
+# deliberately NOT here: per the business spec a re-applying archived lead gets
+# a brand-new заявка (the old archived row stays closed). No match at all also
+# creates a new заявка.
 _OBZVON_STAGE = frozenset({"new", "assigned", "called", "blocked"})
 
 
@@ -87,7 +89,7 @@ class IntakeService:
                     return self._skip(
                         match.contact_id, channel, telegram_id, from_trash=False
                     )
-                seat, _had_active = await self._pick_seat(conn, channel)
+                seat, had_active = await self._pick_seat(conn, channel)
                 assigned_to = seat.telegram_id if seat else None
                 await self._repo.refresh_ad_contact_on_conn(
                     conn,
@@ -101,6 +103,12 @@ class IntakeService:
                     assigned_to=assigned_to,
                     telegram_id=telegram_id,
                 )
+                if assigned_to is None:
+                    # No under-cap seat → refresh_ad_contact_on_conn parked the
+                    # row (status='new'). Emit the canonical ad_lead_parked event
+                    # too, so a refresh-parked lead is counted exactly like a
+                    # created-parked one (same recycle/metrics signal).
+                    self._log_parked(match.contact_id, channel, had_active=had_active)
                 return self._completed(
                     IntakeOutcome(
                         kind="refreshed",
@@ -197,18 +205,23 @@ class IntakeService:
                 "round_robin_assigned", contact_id=contact_id, manager_id=assigned_to
             )
         else:
-            # No under-cap seat → the lead is parked (status='new', assigned_to
-            # NULL) and recycled by the next priority batch build.
-            logger.info(
-                "ad_lead_parked",
-                contact_id=contact_id,
-                source=channel.source,
-                reason="all_full" if had_active else "no_active_trainee",
-            )
+            self._log_parked(contact_id, channel, had_active=had_active)
         return IntakeOutcome(
             kind="created",
             contact_id=contact_id,
             manager_pseudonym=seat.pseudonym if seat else None,
+        )
+
+    @staticmethod
+    def _log_parked(contact_id: int, channel: Channel, *, had_active: bool) -> None:
+        # No under-cap seat → the lead is parked (status='new', assigned_to NULL)
+        # and recycled by the next priority batch build. `had_active` distinguishes
+        # "all trainees at cap" from "no active trainee at all" for analytics.
+        logger.info(
+            "ad_lead_parked",
+            contact_id=contact_id,
+            source=channel.source,
+            reason="all_full" if had_active else "no_active_trainee",
         )
 
     @staticmethod
@@ -232,5 +245,8 @@ class IntakeService:
         )
         seat = pick_least_recently_assigned(self._under_cap(pool_b))
         # `had_active` distinguishes "all seats full" from "no active trainee at
-        # all" for the ad_lead_parked reason.
+        # all" for the ad_lead_parked reason. pool_b (all active managers) is a
+        # superset of pool_a (active ad-receivers), so pool_b empty implies pool_a
+        # empty — the "(None, True) from a full pool_a + empty pool_b" combination
+        # cannot occur.
         return seat, bool(pool_b)

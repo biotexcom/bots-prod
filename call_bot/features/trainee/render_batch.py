@@ -73,6 +73,19 @@ def format_batch_text(
     )
 
 
+def _next_batch_button() -> InlineKeyboardButton:
+    """The single always-visible merged batch button (🔄 Новый список).
+
+    Shared by the populated list (footer) and the empty-state placeholder so the
+    label / callback action / style have one definition.
+    """
+    return InlineKeyboardButton(
+        text=BatchListTemplates.btn_new_batch(),
+        callback_data=TraineeAction(action="next_batch").pack(),
+        style="primary",
+    )
+
+
 def build_batch_keyboard(
     batch: list[int],
     states: dict[int, ContactState],
@@ -126,15 +139,7 @@ def build_batch_keyboard(
 
     # Single merged batch button — ALWAYS visible. The handler dispatches on
     # list state (unprocessed → toast, all-done → new batch, empty → load).
-    rows.append(
-        [
-            InlineKeyboardButton(
-                text=BatchListTemplates.btn_new_batch(),
-                callback_data=TraineeAction(action="next_batch").pack(),
-                style="primary",
-            )
-        ]
-    )
+    rows.append([_next_batch_button()])
 
     return InlineKeyboardMarkup(inline_keyboard=rows)
 

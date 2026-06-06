@@ -304,6 +304,30 @@ async def test_no_match_creates_regardless_of_has_ad() -> None:
     assert out.kind == "created"  # brand-new phone always enters
 
 
+async def test_submit_takes_advisory_lock_before_reading_state() -> None:
+    # The cap is only safe under concurrency if count→assign is serialized: the
+    # advisory xact-lock MUST be taken as the first repo call inside the
+    # transaction, before find_live / seat reads. A refactor that drops or
+    # reorders the lock would leave this deterministic guard red (the real-DB
+    # concurrency test alone is timing-sensitive and could pass by luck).
+    repo = _make_repo(dedup=None, pool_a=[_seat(8001)])
+    svc = IntakeService(repo)
+    await svc.submit(
+        channel=_TG,
+        telegram_id=1,
+        name=None,
+        age=None,
+        phone_e164="+998901112233",
+        has_ad=True,
+    )
+    repo.lock_ad_assignment_on_conn.assert_awaited_once()
+    names = [c[0] for c in repo.mock_calls]
+    lock_i = names.index("lock_ad_assignment_on_conn")
+    find_i = names.index("find_live_contact_by_phone_on_conn")
+    seats_i = names.index("get_ad_receiver_seats_on_conn")
+    assert lock_i < find_i < seats_i, f"lock must come first, got {names}"
+
+
 async def test_create_accepts_null_name_and_age() -> None:
     repo = _make_repo(dedup=None, pool_a=[_seat(8001)])
     svc = IntakeService(repo)
