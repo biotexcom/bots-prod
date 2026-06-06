@@ -5,7 +5,6 @@ from datetime import UTC, datetime
 from unittest.mock import AsyncMock
 
 import pytest
-
 from aiogram.utils.callback_answer import CallbackAnswer
 
 from call_bot.errors import ContactNotFoundError

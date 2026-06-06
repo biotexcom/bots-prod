@@ -382,9 +382,7 @@ class TestCauseField:
 
 
 class TestDisposition:
-    async def test_set_disposition_then_get_state(
-        self, store: RedisCallState
-    ) -> None:
+    async def test_set_disposition_then_get_state(self, store: RedisCallState) -> None:
         await store.set_disposition(TID, CID, "wants_program")
         state = await store.get_state(TID, CID)
         assert state.disposition == "wants_program"
@@ -407,9 +405,7 @@ class TestDisposition:
         assert state.disposition == "wrong_number"
         assert state.before_call_error == CallError.WRONG_PHONE
 
-    async def test_set_calling_clears_disposition(
-        self, store: RedisCallState
-    ) -> None:
+    async def test_set_calling_clears_disposition(self, store: RedisCallState) -> None:
         await store.set_disposition(TID, CID, "no_answer")
         await store.set_calling(TID, CID, phone="+998901112233", started_at=100.0)
         state = await store.get_state(TID, CID)
