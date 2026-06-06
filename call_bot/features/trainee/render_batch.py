@@ -19,17 +19,16 @@ _DEFAULT_STATE = ContactState()  # shared immutable instance
 
 
 def _is_processed(state: ContactState) -> bool:
-    """Contact is processed when no more calls will be made.
+    """Готово (processed) iff an итог (disposition) is set.
 
-    Disposition enforcement happens at the card level (back hidden until
-    disposition selected). By the time trainee returns to the batch list,
-    the contact already has a disposition. No need to check it here.
+    Single source of truth used by every consumer: button colour
+    (contact_button_style), the all-done flag (format_batch_text), the «Новый
+    список» server guard, and the fresh-ad 📱 icon. A girl called without an
+    итог stays NOT processed → blue → still in the list. Wrong phone is no
+    longer special: it now receives a real bot-set итог (wrong_number) on the
+    auto-trash path, so the disposition check covers it.
     """
-    if state.before_call_error == CallError.WRONG_PHONE:
-        return True
-    if state.result is None:
-        return False
-    return state.result not in SYSTEM_ERRORS
+    return state.disposition is not None
 
 
 def contact_button_style(state: ContactState) -> str:

@@ -359,12 +359,21 @@ class TestFormatBatchText:
         assert flags.count == 3
         assert flags.all_processed is False
 
-    def test_all_processed_with_results(self) -> None:
-        """Non-system results -> all processed."""
+    def test_not_all_processed_until_disposition(self) -> None:
+        """Called-without-итог keeps the batch NOT all-processed (the bug fix)."""
         batch = [1, 2]
         states = {
-            1: ContactState(result=CallResult.ANSWER),
-            2: ContactState(result=CallResult.NOANSWER),
+            1: ContactState(disposition=Disposition.NO_ANSWER.value),
+            2: ContactState(result=CallResult.ANSWER),  # called, no итог
+        }
+        _, flags = format_batch_text(batch, states)
+        assert flags.all_processed is False
+
+    def test_all_processed_when_every_id_has_disposition(self) -> None:
+        batch = [1, 2]
+        states = {
+            1: ContactState(disposition=Disposition.NO_ANSWER.value),
+            2: ContactState(disposition=Disposition.WANTS_PROGRAM.value),
         }
         _, flags = format_batch_text(batch, states)
         assert flags.all_processed is True
@@ -591,47 +600,49 @@ class TestShowCallChanges:
 
 
 class TestIsProcessed:
+    """Готово (processed) iff a disposition (итог) is set — nothing else."""
+
+    def test_no_disposition_not_processed(self) -> None:
+        assert _is_processed(ContactState()) is False
+
+    def test_answered_without_disposition_not_processed(self) -> None:
+        # THE bug fix: called (ANSWER) but no итог chosen → still NOT done.
+        assert _is_processed(ContactState(result=CallResult.ANSWER)) is False
+
+    def test_noanswer_without_disposition_not_processed(self) -> None:
+        assert _is_processed(ContactState(result=CallResult.NOANSWER)) is False
+
+    def test_busy_without_disposition_not_processed(self) -> None:
+        assert _is_processed(ContactState(result=CallResult.BUSY, cause=17)) is False
+
+    def test_fail_without_disposition_not_processed(self) -> None:
+        assert _is_processed(ContactState(result=CallResult.FAIL, cause=1)) is False
+
     def test_nomoney_not_processed(self) -> None:
-        """NOMONEY = system error, contact should remain in batch as unprocessed."""
-        state = ContactState(result=CallResult.NOMONEY, cause=16)
-        assert not _is_processed(state)
+        """NOMONEY = system error, no итог → not processed."""
+        assert _is_processed(ContactState(result=CallResult.NOMONEY, cause=16)) is False
 
     def test_busyout_not_processed(self) -> None:
-        """BUSYOUT = system error (all lines busy), not processed."""
-        state = ContactState(result=CallResult.BUSYOUT, cause=16)
-        assert not _is_processed(state)
+        """BUSYOUT = system error (all lines busy), no итог → not processed."""
+        assert _is_processed(ContactState(result=CallResult.BUSYOUT, cause=16)) is False
 
-    def test_answer_is_processed(self) -> None:
-        """ANSWER = non-system result -> processed."""
-        state = ContactState(result=CallResult.ANSWER, cause=16)
-        assert _is_processed(state)
-
-    def test_noanswer_is_processed(self) -> None:
-        """NOANSWER = non-system result -> processed."""
-        state = ContactState(result=CallResult.NOANSWER, cause=16)
-        assert _is_processed(state)
-
-    def test_busy_is_processed(self) -> None:
-        """BUSY = non-system result -> processed."""
-        state = ContactState(result=CallResult.BUSY, cause=17)
-        assert _is_processed(state)
-
-    def test_fail_is_processed(self) -> None:
-        """FAIL = non-system result -> processed."""
-        state = ContactState(result=CallResult.FAIL, cause=1)
-        assert _is_processed(state)
-
-    def test_wrong_phone_is_processed(self) -> None:
+    def test_wrong_phone_without_disposition_not_processed(self) -> None:
+        # Wrong phone alone is no longer "done" — only a disposition is.
         state = ContactState(before_call_error=CallError.WRONG_PHONE)
-        assert _is_processed(state)
-
-    def test_no_result_not_processed(self) -> None:
-        state = ContactState()
-        assert not _is_processed(state)
+        assert _is_processed(state) is False
 
     def test_calling_not_processed(self) -> None:
-        state = ContactState(started_at=123.0)
-        assert not _is_processed(state)
+        assert _is_processed(ContactState(started_at=123.0)) is False
+
+    def test_any_disposition_is_processed(self) -> None:
+        state = ContactState(disposition=Disposition.NO_ANSWER.value)
+        assert _is_processed(state) is True
+
+    def test_disposition_even_on_system_error_is_processed(self) -> None:
+        state = ContactState(
+            result=CallResult.NOMONEY, disposition=Disposition.NOT_TALKED.value
+        )
+        assert _is_processed(state) is True
 
 
 # --- format_batch_text NOMONEY not counted as processed ---
