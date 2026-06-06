@@ -240,11 +240,10 @@ def normalize_phones(phones: list[PhoneUpdate]) -> NormalizedPhones:
             raise PhoneValidationError("invalid_phone")
         parsed.append(result)
 
-    # Dialability is "any valid UZ number" (mobile OR city/regional landline) —
-    # parse_uz_phone keys on country_code 998 only, matching the dial guard
-    # (card.handle_on_call) and ad-intake (has_uz_number). Keeping all three
-    # paths on one definition means a UZ landline-only contact is queued and
-    # dialable, never blocked by a false "not Uzbek" popup.
+    # Dialability is "any dialable UZ number" (mobile OR city/regional landline) —
+    # parse_uz_phone keys on country_code 998 only, the SAME definition ad-intake
+    # (has_uz_number) uses. One shared definition means a UZ landline-only contact
+    # is queued and dialable, never blocked by a false "not Uzbek" popup.
     uz_indices = [i for i, r in enumerate(parsed) if parse_uz_phone(r.e164) is not None]
     has_uz = bool(uz_indices)
     star_moved = False

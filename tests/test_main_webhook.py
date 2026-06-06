@@ -87,6 +87,12 @@ def test_resolve_webhook_ip_ngrok_forces_none() -> None:
     assert main._resolve_webhook_ip(s, use_ngrok=True) is None
 
 
+def test_resolve_webhook_ip_missing_attr_falls_back_to_none() -> None:
+    # The duck-typed getattr default the docstring advertises: a settings object
+    # without the attribute degrades safely to None (DNS fallback), never raises.
+    assert main._resolve_webhook_ip(object(), use_ngrok=False) is None
+
+
 async def test_setup_webhook_passes_ip_address() -> None:
     bot = AsyncMock()
     app = FastAPI()

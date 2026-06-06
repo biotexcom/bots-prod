@@ -69,8 +69,9 @@ async def handle_on_call(
 
     обзвон membership already requires a Uzbek phone (has_uz_phone) and ⭐ is
     forced onto a UZ number, so the dialed primary is always UZ. Telephony is the
-    final arbiter of reachability (Wrong phone → auto-trash downstream); no
-    pre-dial popup guard. Extracted for direct test invocation (mirrors
+    final arbiter of reachability — a bad number comes back as a failed call
+    (Wrong phone), which the trainee can then send to trash via the disposition
+    path; no pre-dial popup guard. Extracted for direct test invocation (mirrors
     handle_on_contact).
     """
     data = await card_fetcher.get_card_data(telegram_id, contact_id)

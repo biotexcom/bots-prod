@@ -37,4 +37,8 @@ carries the full typed phone — PII is allowed in log FIELDS per `logging.md` �
 | `phone_rejected_invalid` | add-contact: typed number is unparseable | `telegram_id`, `entered` |
 | `phone_rejected_unsupported_country` | add-contact: valid number outside the 7 supported countries | `telegram_id`, `entered` |
 | `phones_normalized` | form create/update: `normalize_phones` ran | `count`, `has_uz_phone`, `star_moved_to_uz` |
-| `dial_blocked_no_uz_phone` | обзвон card: 📞 pressed on a contact whose primary is not Uzbek | `telegram_id`, `contact_id` |
+
+## Потенциальные list resilience (5-bugfixes Bug 4)
+| Event | When | Key fields |
+|---|---|---|
+| `candidate_fold_failed` | a contact's stored stage-date payload is corrupt (`ValueError`/`KeyError`); the row is skipped in the list AND the filter counts, logged at ERROR → forwarded to the error topic | `contact_id` |
