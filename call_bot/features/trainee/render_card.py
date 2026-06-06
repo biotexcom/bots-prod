@@ -166,6 +166,7 @@ def build_card_keyboard(
                 callback_data=TraineeAction(
                     action="call", contact_id=contact_id
                 ).pack(),
+                style="primary",
             )
         )
     if flags.is_calling:
@@ -175,6 +176,7 @@ def build_card_keyboard(
                 callback_data=TraineeAction(
                     action="refresh", contact_id=contact_id
                 ).pack(),
+                style="primary",
             )
         )
     if flags.show_edit and webapp_url:
@@ -182,6 +184,7 @@ def build_card_keyboard(
             InlineKeyboardButton(
                 text=ContactCardTemplates.btn_edit(),
                 web_app=WebAppInfo(url=f"{webapp_url}/?contact_id={contact_id}"),
+                style="primary",
             )
         )
     if row1:
@@ -194,6 +197,7 @@ def build_card_keyboard(
                 InlineKeyboardButton(
                     text=ContactCardTemplates.btn_back(),
                     callback_data=TraineeAction(action="back").pack(),
+                    style="primary",
                 )
             ]
         )
@@ -237,6 +241,7 @@ def build_disposition_keyboard(
                     contact_id=contact_id,
                     value=disp,
                 ).pack(),
+                style="primary",
             )
         ]
         for disp, text_fn in buttons
