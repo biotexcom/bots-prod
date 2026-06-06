@@ -7,6 +7,7 @@ import asyncpg
 import pytest
 
 from call_bot.features.trainee.callbacks import TraineeAction
+from call_bot.repositories.redis_call_state import RedisCallState
 from libs.telegram.custom_emoji import TELEGRAM_EMOJI_ID
 
 pytestmark = [
@@ -51,8 +52,9 @@ async def _assign_plain(pool: asyncpg.Pool) -> int:
 async def test_fresh_ad_lead_on_top_then_number(  # type: ignore[no-untyped-def]
     e2e_bot, seeded_trainee, test_pool: asyncpg.Pool
 ) -> None:
-    """A fresh ad lead shows the 📱 badge on /start; after the first call (here
-    simulated by setting ad_first_called_at) the next /start renders a number."""
+    """A fresh ad lead shows the 📱 badge on /start; once an итог is chosen the
+    badge gives way to a plain number on re-render (done-by-disposition: /start
+    re-renders the stable Redis batch, the badge reverts when she is processed)."""
     del seeded_trainee
     ad_id = await _assign_ad_lead(test_pool)
     await _assign_plain(test_pool)
@@ -64,15 +66,12 @@ async def test_fresh_ad_lead_on_top_then_number(  # type: ignore[no-untyped-def]
     assert ad_btn.get("icon_custom_emoji_id") == TELEGRAM_EMOJI_ID
     assert ad_btn.get("text") == " "
 
-    # Simulate the first real call: mark_called sets ad_first_called_at. The
-    # COALESCE behaviour itself is unit-tested; here we drive the RENDER
-    # lifecycle by setting the marker the same way mark_called would.
-    await test_pool.execute(
-        "UPDATE call_bot.contacts SET ad_first_called_at = now() WHERE id = $1",
-        ad_id,
-    )
+    # An итог is chosen (mirrored into the Redis call state, as the disposition
+    # handler does). She is now processed → the badge must revert to a number.
+    call_state = RedisCallState(e2e_bot._redis)
+    await call_state.set_disposition(_TG, ad_id, "no_answer")
 
-    # Second /start: the lead is no longer fresh → plain number, no badge.
+    # Second /start: re-renders the stable batch from Redis → plain number.
     await e2e_bot.send_message("/start")
     ad_btn2 = _find_button(e2e_bot, ad_id)
     assert ad_btn2 is not None

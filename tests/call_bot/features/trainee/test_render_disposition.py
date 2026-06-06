@@ -133,23 +133,28 @@ class TestBuildCardKeyboardDisposition:
 
 
 class TestIsProcessedDisposition:
-    def test_is_processed_with_result(self) -> None:
-        """Non-system result -> processed (disposition enforced at card level)."""
+    def test_is_processed_result_without_disposition(self) -> None:
+        """Non-system result but no итог -> NOT processed (the bug fix)."""
         state = ContactState(result=CallResult.ANSWER, cause=16)
-        assert _is_processed(state)
+        assert not _is_processed(state)
 
-    def test_is_processed_noanswer(self) -> None:
-        """NOANSWER -> processed."""
+    def test_is_processed_noanswer_without_disposition(self) -> None:
+        """NOANSWER, no итог -> NOT processed."""
         state = ContactState(result=CallResult.NOANSWER, cause=16)
-        assert _is_processed(state)
+        assert not _is_processed(state)
 
-    def test_is_processed_wrong_phone(self) -> None:
-        """WRONG_PHONE error -> always processed."""
+    def test_is_processed_wrong_phone_without_disposition(self) -> None:
+        """WRONG_PHONE error alone (no итог) -> NOT processed."""
         state = ContactState(before_call_error=CallError.WRONG_PHONE)
+        assert not _is_processed(state)
+
+    def test_is_processed_with_disposition(self) -> None:
+        """Any итог set -> processed."""
+        state = ContactState(result=CallResult.ANSWER, cause=16, disposition="thinking")
         assert _is_processed(state)
 
     def test_is_processed_system_error(self) -> None:
-        """System error (NOMONEY) -> not processed."""
+        """System error (NOMONEY), no итог -> not processed."""
         state = ContactState(result=CallResult.NOMONEY, cause=16)
         assert not _is_processed(state)
 

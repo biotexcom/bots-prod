@@ -7,14 +7,11 @@ import structlog
 from call_bot.common.constants import BATCH_SIZE
 from call_bot.errors import BatchExhaustedError
 from call_bot.models.batch_result import BatchResult
-from call_bot.models.call_state import ContactState
 from call_bot.models.contact import Contact
-from call_bot.models.enums import SYSTEM_ERRORS, CallError
 from call_bot.repositories.protocols import (
     ContactAssignmentFetcher,
     ContactAssignmentReleaser,
     ContactBatchReader,
-    ContactCallMarker,
 )
 from call_bot.repositories.redis_call_state import RedisCallState
 from call_bot.repositories.redis_session import RedisTraineeSession
@@ -24,16 +21,13 @@ from libs.repositories.protocols import ManagerRoleReader
 
 logger = structlog.get_logger(__name__)
 
-_DEFAULT_STATE = ContactState()  # shared immutable instance
-
 
 class BatchService:
-    """Assigns contact batches and reconciles on session reset."""
+    """Assigns contact batches (priority ad-leads first) and resumes existing ones."""
 
     __slots__ = (
         "_assignment_fetcher",
         "_assignment_releaser",
-        "_call_marker",
         "_call_state",
         "_manager_reader",
         "_reader",
@@ -42,14 +36,12 @@ class BatchService:
     def __init__(
         self,
         reader: ContactBatchReader,
-        call_marker: ContactCallMarker,
         assignment_releaser: ContactAssignmentReleaser,
         assignment_fetcher: ContactAssignmentFetcher,
         call_state: RedisCallState,
         manager_reader: ManagerRoleReader,
     ) -> None:
         self._reader = reader
-        self._call_marker = call_marker
         self._assignment_releaser = assignment_releaser
         self._assignment_fetcher = assignment_fetcher
         self._call_state = call_state
@@ -178,40 +170,6 @@ class BatchService:
             start_id=result,
         )
         return result
-
-    async def reconcile(self, telegram_id: int) -> int:
-        """Check Redis for results of assigned contacts, mark called.
-
-        Does NOT release remaining — returning trainee keeps her batch.
-        SYSTEM_ERRORS excluded (not a contact result).
-        Returns number of contacts marked as called.
-        """
-        assigned_ids = await self._assignment_fetcher.get_assigned_ids(telegram_id)
-        if not assigned_ids:
-            return 0
-
-        # Single hmget for all assigned contacts
-        states = await self._call_state.get_batch_states(telegram_id, assigned_ids)
-
-        # Collect contacts with real call results (not system errors)
-        updates: list[tuple[int, str, int | None]] = []
-        for cid in assigned_ids:
-            state = states.get(cid, _DEFAULT_STATE)
-            if state.result is not None and state.result not in SYSTEM_ERRORS:
-                updates.append((cid, state.result.value, state.cause))
-            elif state.before_call_error == CallError.WRONG_PHONE:
-                updates.append((cid, "WRONG_PHONE", None))
-
-        if updates:
-            await self._call_marker.mark_called_batch(updates)
-
-        logger.info(
-            "reconciled",
-            telegram_id=telegram_id,
-            marked=len(updates),
-            remaining=len(assigned_ids) - len(updates),
-        )
-        return len(updates)
 
     async def resume_batch(self, telegram_id: int) -> BatchResult | None:
         """Resume a returning trainee's assigned batch.

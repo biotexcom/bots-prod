@@ -55,8 +55,6 @@ class BatchFetcher(Protocol):
         last_contact_id: int | None,
     ) -> BatchResult: ...
 
-    async def reconcile(self, telegram_id: int) -> int: ...
-
     async def load_batch(
         self,
         telegram_id: int,

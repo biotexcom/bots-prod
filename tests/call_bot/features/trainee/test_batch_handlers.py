@@ -143,12 +143,12 @@ class TestNewBatchGuard:
 
         batch = [1, 2, 3]
         states = {
-            1: ContactState(result=CallResult.ANSWER),
-            2: ContactState(result=CallResult.NOANSWER),
-            3: ContactState(result=CallResult.BUSY),
+            1: ContactState(result=CallResult.ANSWER, disposition="wants_program"),
+            2: ContactState(result=CallResult.NOANSWER, disposition="no_answer"),
+            3: ContactState(result=CallResult.BUSY, disposition="busy"),
         }
         all_done = all(_is_processed(states.get(cid, _DEFAULT_STATE)) for cid in batch)
-        assert all_done, "Should allow: all contacts processed"
+        assert all_done, "Should allow: all contacts have an итог"
 
 
 class TestGetBatchStates:

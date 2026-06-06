@@ -6,9 +6,7 @@ from unittest.mock import AsyncMock
 import pytest
 
 from call_bot.errors import BatchExhaustedError
-from call_bot.models.call_state import ContactState
 from call_bot.models.contact import Contact
-from call_bot.models.enums import CallError, CallResult
 from call_bot.services.batch_service import BatchService
 from libs.models.enums import ManagerRole
 from libs.models.manager import Manager
@@ -24,7 +22,6 @@ def _fake_contact(cid: int) -> Contact:
 def _make_service(
     *,
     reader: AsyncMock | None = None,
-    call_marker: AsyncMock | None = None,
     assignment_releaser: AsyncMock | None = None,
     assignment_fetcher: AsyncMock | None = None,
     call_state: AsyncMock | None = None,
@@ -32,7 +29,6 @@ def _make_service(
 ) -> BatchService:
     return BatchService(
         reader=reader or AsyncMock(),
-        call_marker=call_marker or AsyncMock(),
         assignment_releaser=assignment_releaser or AsyncMock(),
         assignment_fetcher=assignment_fetcher or AsyncMock(),
         call_state=call_state or AsyncMock(),
@@ -206,212 +202,6 @@ class TestCalcStartPosition:
         assert result == 0
         reader.count_all.assert_not_awaited()
         reader.get_id_at_offset.assert_not_awaited()
-
-
-class TestReconcile:
-    async def test_marks_called_no_release(self) -> None:
-        assignment_fetcher = AsyncMock()
-        assignment_fetcher.get_assigned_ids.return_value = [10, 20, 30]
-
-        call_state = AsyncMock()
-        call_state.get_batch_states.return_value = {
-            10: ContactState(result=CallResult.ANSWER, seconds_talk=15, cause=16),
-            20: ContactState(before_call_error=CallError.WRONG_PHONE),
-            30: ContactState(result=CallResult.NOMONEY),
-        }
-
-        call_marker = AsyncMock()
-
-        service = _make_service(
-            call_marker=call_marker,
-            assignment_fetcher=assignment_fetcher,
-            call_state=call_state,
-        )
-
-        marked = await service.reconcile(telegram_id=777)
-
-        assert marked == 2
-        call_marker.mark_called_batch.assert_awaited_once()
-        updates = call_marker.mark_called_batch.call_args[0][0]
-        assert (10, "ANSWER", 16) in updates
-        assert (20, "WRONG_PHONE", None) in updates
-        # NOMONEY excluded
-        assert all(u[1] != "NOMONEY" for u in updates)
-
-    async def test_no_assigned_returns_zero(self) -> None:
-        assignment_fetcher = AsyncMock()
-        assignment_fetcher.get_assigned_ids.return_value = []
-        call_state = AsyncMock()
-
-        service = _make_service(
-            assignment_fetcher=assignment_fetcher,
-            call_state=call_state,
-        )
-
-        result = await service.reconcile(telegram_id=777)
-
-        assert result == 0
-        call_state.get_batch_states.assert_not_awaited()
-
-    async def test_no_results_skips_mark_called(self) -> None:
-        """All assigned contacts have no call results — no mark, no release."""
-        assignment_fetcher = AsyncMock()
-        assignment_fetcher.get_assigned_ids.return_value = [10, 20]
-
-        call_state = AsyncMock()
-        call_state.get_batch_states.return_value = {
-            10: ContactState(),  # no result
-            20: ContactState(),  # no result
-        }
-
-        call_marker = AsyncMock()
-
-        service = _make_service(
-            call_marker=call_marker,
-            assignment_fetcher=assignment_fetcher,
-            call_state=call_state,
-        )
-
-        marked = await service.reconcile(telegram_id=777)
-
-        assert marked == 0
-        call_marker.mark_called_batch.assert_not_awaited()
-
-    async def test_busyout_skips_mark_called(self) -> None:
-        """BUSYOUT = system error, should not be marked as called."""
-        assignment_fetcher = AsyncMock()
-        assignment_fetcher.get_assigned_ids.return_value = [10, 20]
-
-        call_state = AsyncMock()
-        call_state.get_batch_states.return_value = {
-            10: ContactState(result=CallResult.BUSYOUT),
-            20: ContactState(result=CallResult.BUSYOUT),
-        }
-
-        call_marker = AsyncMock()
-
-        service = _make_service(
-            call_marker=call_marker,
-            assignment_fetcher=assignment_fetcher,
-            call_state=call_state,
-        )
-
-        marked = await service.reconcile(telegram_id=777)
-
-        assert marked == 0
-        call_marker.mark_called_batch.assert_not_awaited()
-
-    async def test_all_nomoney_skips_mark_called(self) -> None:
-        """All contacts have NOMONEY — none should be marked."""
-        assignment_fetcher = AsyncMock()
-        assignment_fetcher.get_assigned_ids.return_value = [10, 20]
-
-        call_state = AsyncMock()
-        call_state.get_batch_states.return_value = {
-            10: ContactState(result=CallResult.NOMONEY),
-            20: ContactState(result=CallResult.NOMONEY),
-        }
-
-        call_marker = AsyncMock()
-
-        service = _make_service(
-            call_marker=call_marker,
-            assignment_fetcher=assignment_fetcher,
-            call_state=call_state,
-        )
-
-        marked = await service.reconcile(telegram_id=777)
-
-        assert marked == 0
-        call_marker.mark_called_batch.assert_not_awaited()
-
-    @pytest.mark.parametrize(
-        ("result", "expected_value"),
-        [
-            (CallResult.NOANSWER, "NOANSWER"),
-            (CallResult.BUSY, "BUSY"),
-            (CallResult.FAIL, "FAIL"),
-            (CallResult.UNKNOWN, "UNKNOWN"),
-        ],
-    )
-    async def test_non_system_error_results_are_marked(
-        self,
-        result: CallResult,
-        expected_value: str,
-    ) -> None:
-        """Every CallResult except system errors (NOMONEY, BUSYOUT) should be marked."""
-        assignment_fetcher = AsyncMock()
-        assignment_fetcher.get_assigned_ids.return_value = [10]
-
-        call_state = AsyncMock()
-        call_state.get_batch_states.return_value = {
-            10: ContactState(result=result),
-        }
-
-        call_marker = AsyncMock()
-
-        service = _make_service(
-            call_marker=call_marker,
-            assignment_fetcher=assignment_fetcher,
-            call_state=call_state,
-        )
-
-        marked = await service.reconcile(telegram_id=777)
-
-        assert marked == 1
-        updates = call_marker.mark_called_batch.call_args[0][0]
-        assert updates == [(10, expected_value, None)]
-
-    @pytest.mark.parametrize(
-        "error", [CallError.SIP_NOT_FOUND, CallError.SIP_BUSY, CallError.API_DOWN]
-    )
-    async def test_non_wrong_phone_errors_not_marked(self, error: CallError) -> None:
-        """Only WRONG_PHONE is marked — other call errors are ignored."""
-        assignment_fetcher = AsyncMock()
-        assignment_fetcher.get_assigned_ids.return_value = [10]
-
-        call_state = AsyncMock()
-        call_state.get_batch_states.return_value = {
-            10: ContactState(before_call_error=error),
-        }
-
-        call_marker = AsyncMock()
-
-        service = _make_service(
-            call_marker=call_marker,
-            assignment_fetcher=assignment_fetcher,
-            call_state=call_state,
-        )
-
-        marked = await service.reconcile(telegram_id=777)
-
-        assert marked == 0
-        call_marker.mark_called_batch.assert_not_awaited()
-
-    async def test_contact_missing_from_redis_treated_as_no_result(self) -> None:
-        """Contact not in Redis states → default ContactState()."""
-        assignment_fetcher = AsyncMock()
-        assignment_fetcher.get_assigned_ids.return_value = [10, 20]
-
-        call_state = AsyncMock()
-        # Only contact 10 has state in Redis; contact 20 is missing
-        call_state.get_batch_states.return_value = {
-            10: ContactState(result=CallResult.ANSWER, seconds_talk=10),
-        }
-
-        call_marker = AsyncMock()
-
-        service = _make_service(
-            call_marker=call_marker,
-            assignment_fetcher=assignment_fetcher,
-            call_state=call_state,
-        )
-
-        marked = await service.reconcile(telegram_id=777)
-
-        assert marked == 1
-        updates = call_marker.mark_called_batch.call_args[0][0]
-        assert updates == [(10, "ANSWER", None)]
 
 
 class TestResumeBatch:

@@ -6,7 +6,6 @@ from call_bot.repositories.protocols import (
     ContactAssignmentFetcher,
     ContactAssignmentReleaser,
     ContactBatchReader,
-    ContactCallMarker,
 )
 from call_bot.repositories.redis_call_state import RedisCallState
 from call_bot.services.batch_service import BatchService
@@ -23,7 +22,6 @@ class BatchProvider(Provider):
     def batch_service(
         self,
         reader: ContactBatchReader,
-        call_marker: ContactCallMarker,
         assignment_releaser: ContactAssignmentReleaser,
         assignment_fetcher: ContactAssignmentFetcher,
         call_state: RedisCallState,
@@ -32,7 +30,6 @@ class BatchProvider(Provider):
         """Create BatchService, exposed as both concrete and protocol."""
         return BatchService(
             reader=reader,
-            call_marker=call_marker,
             assignment_releaser=assignment_releaser,
             assignment_fetcher=assignment_fetcher,
             call_state=call_state,
