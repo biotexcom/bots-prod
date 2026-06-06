@@ -30,6 +30,10 @@ Field `{contact_id}` → JSON per contact: `started_at`, `phone`, `result`, `sec
 
 String `"1"`, TTL 60s — safety net for a missed webhook. Cleared by `set_result` / `set_error` / `clear_calling` or auto-expire.
 
+## Obzvon-lock flag — `call:obzvon_lock:{telegram_id}`
+
+String `"1"` (locked) / `"0"` (unlocked), TTL 2 days. Cache-aside memo of the obzvon discipline gate, owned by the **potential** gate service (`potential/repositories/redis_obzvon_lock.py` `RedisObzvonLock.get`/`set`; written via the `ObzvonGateReader` Protocol). The obzvon render reads it O(1) (`is_obzvon_locked`; cold cache `None` ⇒ treated as unlocked); the heavy roster fold (`recompute`) runs only on obzvon-entry / pipeline-entry / nightly. The 2-day TTL is only a safety net — the nightly Tashkent-midnight sweep rebuilds every flag, so the TTL just garbage-collects inactive trainees. Full gate engine: `docs/potential/system/obzvon-gate.md`.
+
 ## Menu message id — `menu:{prefix}`
 
 String message_id, cleaned on bot shutdown (`delete_menu`).

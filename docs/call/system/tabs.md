@@ -22,6 +22,10 @@ Technical twin of `docs/call/tabs.md`. Source of truth: `call_bot/` code.
 1. Visible colour (restored on every redraw).
 2. `TabRenderCoordinator.switch_tab` re-checks the lock server-side and rejects the switch even if the colour slipped.
 
+## Obzvon-lock gate ≠ tab lock
+
+The Feature-2 obzvon-lock (`docs/potential/system/obzvon-gate.md`) is a SEPARATE lock that forces `danger` on the obzvon **content** buttons (contacts + `➕ Добавить анкету` + `next_batch` in `build_batch_keyboard`), NOT on the tab row. `build_tab_row` is unchanged by it and `LOCKED_TABS` still only ever blocks 💎/❓ for an open card / add-contact flow. So a fully-red obzvon list keeps its tabs usable on purpose — the trainee taps 💎 to fix Потенциальные and unlock calling. The tab-switch handler is deliberately NOT guarded by the obzvon-lock.
+
 ## Files
 
 `libs/templates/main_keyboard.py` (`build_tab_row`, `TabSwitch`, `LOCKED_TABS`, `tab_already_active_popup`, `qa_unavailable_popup`, `styled_button`), `call_bot/services/tab_render_coordinator.py` (`switch_tab`, the helper-unavailable popup), `call_bot/services/main_message_service.py` (the red-block predicate), the tab-switch handler in `features/trainee/handlers/`.

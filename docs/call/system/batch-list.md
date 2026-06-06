@@ -43,6 +43,27 @@ The two former buttons (`new_batch` shown only when all-done, `refresh_batch` sh
 
 Both branches re-render via `render_batch_list` only when `main_msg_id is not None`. Drift-lock for both flow events + branch labels: `tests/call_bot/services/test_next_batch_logging.py`. The removed `new_batch`/`refresh_batch` callback data on a stale (pre-deploy) keyboard simply matches no handler → harmless no-op (`CallbackAnswerMiddleware(pre=True)` still answers); `/start` re-renders with the single button.
 
+## Obzvon-lock gate (Feature 2) — `locked` render flag + toast-block
+
+A discipline gate locks the **entire** obzvon when the trainee's potential roster is dirty. The verdict lives in `potential/` and is consumed here ONLY through the libs Protocol `ObzvonGateReader` (`libs/repositories/protocols.py`, methods `is_obzvon_locked` + `recompute`) — no `call_bot → potential` gate import (drift-lock `tests/potential/services/test_obzvon_gate_logging.py::test_call_bot_consumes_gate_only_via_libs_protocol`). The full gate computation, Redis cache, and triggers live in `docs/potential/system/obzvon-gate.md`.
+
+**Render.** `build_batch_keyboard` / `build_batch_content` / `empty_batch_content` / `render_batch_list` / `fire_and_forget_batch_render` take `locked: bool = False`. When `locked`, every button's `style` is forced to `danger` — contacts (`_style(state)` overrides `contact_button_style`), `➕ Добавить анкету`, and the `next_batch` footer button — overriding the F1 status colour; the `📇` / 📱 icons are unchanged. Tests: `test_render_batch_locked.py`.
+
+**Read on entry (O(1), no fold).** Every obzvon-list entry reads the Redis-cached flag and renders `locked=`:
+- `/start` (`handle_cmd_start`, injects `ObzvonGateReader`) — all three render branches pass `locked=`;
+- tab-switch to obzvon (`TabRenderCoordinator._fetch_batch`, gate injected into the coordinator) passes `locked=`;
+- back-to-list (`handle_on_back`) passes `locked=` to `fire_and_forget_batch_render`.
+
+Each entry also fires `fire_and_forget_recompute(gate, telegram_id)` (`features/trainee/gate_recompute.py`, strong-ref set + done-callback, drained in mock-server `_drain_all_renders`) so the cached flag self-heals where it matters (fix in Потенциальные → switch to Обзвон → unlocked). `_render_obzvon` fires the recompute for both the card and batch sub-paths.
+
+**Toast-block actions.** Every obzvon **content** action checks the cached flag at the top and returns a toast (`BatchListTemplates.obzvon_locked()` = `🔒 Сначала назначь действия в Потенциальных` / `🔒 Avval Potensiallarda harakatlarni tayinlang`) + `logger.info("obzvon_lock_blocked", surface=…)` when locked, doing nothing else:
+- `handle_on_contact` (surface `on_contact`) — card does NOT open;
+- `handle_on_call` (surface `on_call`) — defensive (edge e: lock flipped while a card was open) — does NOT dial;
+- `handle_on_add_contact` (surface `add_contact`) — flow does NOT start;
+- `handle_next_batch` (surface `next_batch`) — no release/load, before its own `next_batch_started`.
+
+The tab-switch handler is NOT guarded — the tab row must stay usable so the trainee can reach Потенциальные. Tests: `test_obzvon_lock_block.py`, `test_obzvon_entry_locked.py`.
+
 ## /start — re-render-or-build (no DB, no reconcile)
 
 `cmd_start` (`handlers/start.py`, `@router.message(CommandStart())`): drain legacy anchor → batch-delete tracked message ids in chunks of 100 (suppress `TelegramBadRequest`/`TelegramNotFound`; `TelegramForbiddenError` propagates) → clear `current_contact_id` + `adding_contact` flags → then **re-render-or-build**:
@@ -63,3 +84,4 @@ A batch button whose contact was trashed stays in the Redis batch list until the
 - Distribution engine, lazy timers → `system/batch-distribution.md`.
 - Disposition write path (sync DB + Redis mirror) → `system/disposition.md`.
 - Redis fields and lifecycle → `system/redis-keys.md`.
+- Obzvon-lock gate computation, cache, triggers, nightly sweep → `docs/potential/system/obzvon-gate.md`.

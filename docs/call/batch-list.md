@@ -1,6 +1,6 @@
 ---
 name: call-batch-list
-description: Use when the manager asks about the call list itself — the header count, the contact buttons and their colours, the 📇 card icon, what counts as processed, the single 🔄 Новый список button and its three outcomes, the never-more-than-10 rule, the empty list, and what /start redraws.
+description: Use when the manager asks about the call list itself — the header count, the contact buttons and their colours, the 📇 card icon, what counts as processed, the single 🔄 Новый список button and its three outcomes, the never-more-than-10 rule, the empty list, what /start redraws, and why the whole call list can turn red and lock until Потенциальные is in order.
 ---
 
 # The call list — Контакты для обзвона
@@ -104,3 +104,26 @@ In Uzbek: `✅ Qo'ng'iroq uchun kontaktlar yo'q. Barcha kontaktlar qayta ishlang
 `/start` deletes the old messages and drops a fresh anchor plus a fresh copy of the **current** list at the bottom of the chat. It does **not** change who is in the list: the same women are there, in the same order, with the same colours — even a woman who was called but has no outcome yet stays. If there is no list at all yet (a brand-new trainee, or after a full reset), `/start` brings the first list. The path is the same for a new and a returning trainee.
 
 `/start` always wins. It works in **any** situation — even if the screen is stuck, a card is open, or she is in the middle of adding a contact — and it is never blocked by the "use the buttons" rule (see `call-access`). It is the way out of any stuck state. Only `🔄 Новый список` brings a different set of women; `/start` only redraws the same list fresh at the bottom of the chat.
+
+## 8. When the whole call list turns red — fix Потенциальные first
+
+The call list is a **discipline gate**. Calling is allowed only when every woman in the trainee's Потенциальные is moving forward — each one must have an open action with a date of **today or later**. If even **one** of her Потенциальные women is left without a forward step, her **entire call list is locked**:
+
+```
+📋 Контакты для обзвона (3/10 обработано):
+
+[➕ Добавить анкету]   ← red
+[📇] [📇] [📇] [📇] [📇]   ← all red
+[📇] [📇] [📇] [📇] [📇]   ← all red
+[🔄 Новый список]   ← red
+```
+
+Every button on the list turns **red**, and **any** tap — a contact, `➕ Добавить анкету`, or `🔄 Новый список` — shows the toast `🔒 Сначала назначь действия в Потенциальных` / `🔒 Avval Potensiallarda harakatlarni tayinlang` and **nothing opens**: no card, no call, no new list, no add-contact. The `📇` / `📱` icons stay the same; only the colour goes red.
+
+The **tabs at the top stay usable** — that is on purpose. The trainee switches to the Потенциальные tab, gives every woman there an open future-dated action, then comes back to Обзвон. As soon as her Потенциальные is in order the call list unlocks on its own and the colours return to normal.
+
+A woman in Потенциальные counts as **not moving** in any of three cases: she has no open action at all; her open action's date is already in the **past** (an action due **today** is still fine — the day is not over); or she has just returned to Потенциальные and **no action has been assigned in this new round** yet. Any one of these locks the whole call list until it is fixed.
+
+A trainee with **no** women in Потенциальные is never locked — there is nothing to keep moving, so calling stays open.
+
+The lock is also re-checked once every night: if a woman's action date slips into the past at midnight, the call list turns red by itself the next time the trainee looks at it, even without any tap.

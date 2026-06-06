@@ -1,6 +1,6 @@
 ---
 name: call-tabs
-description: Use when the manager asks about switching between the call, Потенциальные and helper tabs — when the tabs are blue, green or red, why they turn red on a card or while adding a contact (so an unfinished call or contact is never abandoned half-done), the popups when switching is blocked or the tab is already active, and how they turn blue again.
+description: Use when the manager asks about switching between the call, Потенциальные and helper tabs — when the tabs are blue, green or red, why they turn red on a card or while adding a contact (so an unfinished call or contact is never abandoned half-done), the popups when switching is blocked or the tab is already active, how they turn blue again, and why the tabs stay usable even when the whole call list is locked red.
 ---
 
 # Switching tabs — 📞 💎 ❓
@@ -42,6 +42,10 @@ The `💎` and `❓` tabs turn **red** while she has a contact card open OR whil
 ## Two layers of protection
 
 The colour is restored on every redraw, so the tabs always show the true state. On top of that there is a hard check: even if the colour somehow slipped, the bot still refuses to switch away from an open card.
+
+## The tabs stay usable even when the call list is locked red
+
+There is a separate lock that turns the **whole call list red** when the trainee's Потенциальные is not in order (see `call-batch-list`). That lock colours the **call content** — the contact buttons, `➕ Добавить анкету` and `🔄 Новый список` — **not the tabs**. The tab row stays usable on purpose: a locked trainee must be able to tap `💎` and go to Потенциальные to fix things. So a red call list with usable tabs is normal — switch to `💎`, give every woman a forward step, and the call list unlocks itself.
 
 ## A note on the helper tab
 
