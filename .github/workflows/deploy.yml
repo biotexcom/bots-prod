@@ -14,6 +14,7 @@
 #   UNITALK_WEBHOOK_SECRET              — telephony webhook auth
 #   DOMAIN, DUCKDNS_API_TOKEN           — SSL / DNS
 #   TELEGRAM_WEBHOOK_SECRET             — webhook endpoint auth token
+#   TELEGRAM_WEBHOOK_IP                 — (optional) pin setWebhook to the EC2 IPv4, skips DuckDNS lookup
 
 name: Deploy
 
@@ -121,6 +122,7 @@ jobs:
             CALL__WEBHOOK_PORT=8080
             DOMAIN=${{ secrets.DOMAIN }}
             TELEGRAM_WEBHOOK_SECRET=${{ secrets.TELEGRAM_WEBHOOK_SECRET }}
+            TELEGRAM_WEBHOOK_IP=${{ secrets.TELEGRAM_WEBHOOK_IP }}
             CALL__WEBAPP_URL=https://${{ secrets.DOMAIN }}/webapp
             QA_PROJECT_PATH=/app/qa-assistant
             POTENTIAL_NORMALIZER_PROJECT_PATH=/app/potential-normalizer
