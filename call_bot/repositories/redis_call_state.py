@@ -97,6 +97,7 @@ class RedisCallState:
             "before_call_error": None,
             "lang": lang,
             "answered": False,
+            "disposition": None,
         }
         await self._save_raw(telegram_id, contact_id, data, set_flag=True)
         logger.debug(
@@ -125,6 +126,7 @@ class RedisCallState:
             "lang": existing.get("lang", "ru"),
             "cause": cause,
             "answered": existing.get("answered", False),
+            "disposition": existing.get("disposition"),
         }
         await self._save_raw(telegram_id, contact_id, data, clear_flag=True)
         logger.info(
@@ -151,6 +153,7 @@ class RedisCallState:
             "before_call_error": error.value,
             "lang": existing.get("lang", "ru"),
             "answered": existing.get("answered", False),
+            "disposition": existing.get("disposition"),
         }
         await self._save_raw(telegram_id, contact_id, data, clear_flag=True)
         logger.info(
@@ -171,6 +174,25 @@ class RedisCallState:
             contact_id=contact_id,
         )
 
+    async def set_disposition(
+        self, telegram_id: int, contact_id: int, disposition: str
+    ) -> None:
+        """Mirror the chosen итог into the call-state blob.
+
+        Mutate-pattern (like set_answered): preserves result/before_call_error/
+        phone/etc. The batch list reads готово/colour from this field only — no
+        DB read in render. No calling-flag change.
+        """
+        existing = await self._get_raw(telegram_id, contact_id)
+        existing["disposition"] = disposition
+        await self._save_raw(telegram_id, contact_id, existing)
+        logger.info(
+            "call_state_disposition",
+            telegram_id=telegram_id,
+            contact_id=contact_id,
+            disposition=disposition,
+        )
+
     async def get_state(self, telegram_id: int, contact_id: int) -> ContactState:
         """Get complete call state for a contact."""
         data = await self._get_raw(telegram_id, contact_id)
@@ -189,6 +211,7 @@ class RedisCallState:
             lang=data.get("lang", "ru"),
             cause=data.get("cause"),
             answered=data.get("answered", False),
+            disposition=data.get("disposition"),
         )
 
     async def get_batch_states(
@@ -223,6 +246,7 @@ class RedisCallState:
                 lang=data.get("lang", "ru"),
                 cause=data.get("cause"),
                 answered=data.get("answered", False),
+                disposition=data.get("disposition"),
             )
         return result
 

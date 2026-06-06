@@ -379,3 +379,54 @@ class TestCauseField:
         state = await store.get_state(TID, CID)
         assert state.result == CallResult.ANSWER
         assert state.cause is None
+
+
+class TestDisposition:
+    async def test_set_disposition_then_get_state(
+        self, store: RedisCallState
+    ) -> None:
+        await store.set_disposition(TID, CID, "wants_program")
+        state = await store.get_state(TID, CID)
+        assert state.disposition == "wants_program"
+
+    async def test_set_result_carries_forward_disposition(
+        self, store: RedisCallState
+    ) -> None:
+        await store.set_disposition(TID, CID, "wants_program")
+        await store.set_result(TID, CID, "ANSWER", seconds_talk=12, cause=16)
+        state = await store.get_state(TID, CID)
+        assert state.disposition == "wants_program"
+        assert state.result is not None and state.result.value == "ANSWER"
+
+    async def test_set_error_carries_forward_disposition(
+        self, store: RedisCallState
+    ) -> None:
+        await store.set_disposition(TID, CID, "wrong_number")
+        await store.set_error(TID, CID, CallError.WRONG_PHONE)
+        state = await store.get_state(TID, CID)
+        assert state.disposition == "wrong_number"
+        assert state.before_call_error == CallError.WRONG_PHONE
+
+    async def test_set_calling_clears_disposition(
+        self, store: RedisCallState
+    ) -> None:
+        await store.set_disposition(TID, CID, "no_answer")
+        await store.set_calling(TID, CID, phone="+998901112233", started_at=100.0)
+        state = await store.get_state(TID, CID)
+        assert state.disposition is None
+
+    async def test_get_batch_states_reads_disposition(
+        self, store: RedisCallState
+    ) -> None:
+        await store.set_disposition(TID, 10, "rejected")
+        await store.set_disposition(TID, 11, "thinking")
+        states = await store.get_batch_states(TID, [10, 11, 12])
+        assert states[10].disposition == "rejected"
+        assert states[11].disposition == "thinking"
+        assert states[12].disposition is None  # never set → default
+
+    async def test_default_state_has_no_disposition(
+        self, store: RedisCallState
+    ) -> None:
+        state = await store.get_state(TID, 999)
+        assert state.disposition is None
