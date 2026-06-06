@@ -11,7 +11,9 @@ from libs.ad_intake import ManagerSeat, pick_least_recently_assigned
 
 
 def _seat(tg: int, last: datetime | None) -> ManagerSeat:
-    return ManagerSeat(telegram_id=tg, pseudonym=f"M{tg}", last_assigned_at=last)
+    return ManagerSeat(
+        telegram_id=tg, pseudonym=f"M{tg}", last_assigned_at=last, assigned_count=0
+    )
 
 
 def test_empty_pool_returns_none() -> None:

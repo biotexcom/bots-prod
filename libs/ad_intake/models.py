@@ -9,11 +9,12 @@ from typing import Literal
 
 @dataclass(frozen=True, slots=True)
 class ManagerSeat:
-    """A round-robin candidate: who, what name, last ad-lead assignment."""
+    """A round-robin candidate: who, what name, last ad-lead assignment, load."""
 
     telegram_id: int
     pseudonym: str
     last_assigned_at: datetime | None
+    assigned_count: int  # current status='assigned' rows this manager holds
 
 
 @dataclass(frozen=True, slots=True)
