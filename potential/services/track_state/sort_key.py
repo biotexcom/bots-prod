@@ -125,6 +125,23 @@ def _track_d_date(row: CandidateRow, today: date) -> int:
     return 0
 
 
+def track_days_to_event(row: CandidateRow, track: str, today: date) -> int:
+    """Days-to-event for one ACTIVE track (negative = overdue).
+
+    Reused by the obzvon gate (`min_open_action_days`) and the filtered sort so
+    the two never drift. Mirrors the per-track date the filtered sort computes.
+    """
+    if track == "A":
+        return _track_a_date(row, today)
+    if track == "B":
+        return _track_b_date(row, today)
+    if track == "C":
+        return (row.track_c.end_date - today).days if row.track_c.end_date else 0
+    if track == "D":
+        return _track_d_date(row, today)
+    return 0
+
+
 def compute_filtered_sort_key(
     row: CandidateRow, filter_: FilterCategory, today: date
 ) -> tuple[int, int, float, int]:

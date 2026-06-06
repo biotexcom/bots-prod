@@ -20,7 +20,6 @@ shrinks the set, clamp to the last available page and log INFO.
 
 from __future__ import annotations
 
-import copy
 import math
 import time
 from datetime import date
@@ -30,7 +29,7 @@ import structlog
 from libs.common.time import business_today
 from potential.common.constants import PAGE_SIZE
 from potential.models.candidate_event import CandidateEvent
-from potential.models.enums import FilterCategory, PriorityGroup, SubFilterKind
+from potential.models.enums import FilterCategory, SubFilterKind
 from potential.models.list_page import CandidateRow, ContactRow, ListPageData
 from potential.repositories.protocols import (
     ContactPotentialReader,
@@ -43,13 +42,8 @@ from potential.services.track_state.filter_predicates import (
     matches_filter,
     matches_sub_filter,
 )
-from potential.services.track_state.fold import fold_card_states
-from potential.services.track_state.fresh_cycle import compute_is_fresh_cycle
-from potential.services.track_state.priority import compute_priority_group
-from potential.services.track_state.sort_key import (
-    compute_filtered_sort_key,
-    compute_sort_key,
-)
+from potential.services.track_state.fold import build_candidate_row
+from potential.services.track_state.sort_key import compute_filtered_sort_key
 
 logger = structlog.get_logger(__name__)
 
@@ -277,30 +271,7 @@ class ListPageService:
         *,
         now: date,
     ) -> CandidateRow:
-        # Order matters: compute_priority_group reads card_mode + tracks;
-        # compute_sort_key reads priority_group. Do NOT collapse into a single
-        # CandidateRow(...) call (PM-S11-24).
-        f = fold_card_states(events, now=now, program_type=contact.program_type)
-        is_fresh = compute_is_fresh_cycle(events)
-        base = CandidateRow(
-            id=contact.id,
-            name=contact.name,
-            pipeline_added_at=contact.pipeline_added_at,
-            period=f.period,
-            coke=f.coke,
-            track_c=f.track_c,
-            final=f.final,
-            card_mode=f.mode,
-            priority_group=PriorityGroup.NEW,
-            sort_key=(0, 0, 0.0, 0),
-            track_d=f.track_d,
-            is_fresh_cycle=is_fresh,
-            analyses=f.analyses,
-            doctor_1st=f.doctor_1st,
-            doctor_2nd=f.doctor_2nd,
-            treatment=f.treatment,
-        )
-        group = compute_priority_group(base)
-        with_group = copy.replace(base, priority_group=group)
-        sk = compute_sort_key(with_group, now)
-        return copy.replace(with_group, sort_key=sk)
+        # Single source of the fold lives in track_state.fold.build_candidate_row
+        # (reused by the obzvon gate). _safe_build_candidate_row wraps this for the
+        # narrow corrupt-payload guard.
+        return build_candidate_row(contact, events, now=now)

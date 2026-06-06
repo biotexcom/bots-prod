@@ -14,6 +14,7 @@ function.
 
 from __future__ import annotations
 
+import copy
 from dataclasses import dataclass
 from datetime import date
 
@@ -21,7 +22,8 @@ from potential.models.analyses_state import AnalysesState
 from potential.models.candidate_event import CandidateEvent
 from potential.models.doctor_1st_state import Doctor1stState
 from potential.models.doctor_2nd_state import Doctor2ndState
-from potential.models.enums import CardMode
+from potential.models.enums import CardMode, PriorityGroup
+from potential.models.list_page import CandidateRow, ContactRow
 from potential.models.track_state import (
     CokeState,
     DifTrackState,
@@ -42,6 +44,9 @@ from potential.services.track_state.compute_doctor_1st import compute_doctor_1st
 from potential.services.track_state.compute_doctor_2nd import compute_doctor_2nd
 from potential.services.track_state.compute_treatment import compute_treatment
 from potential.services.track_state.finality import FinalState
+from potential.services.track_state.fresh_cycle import compute_is_fresh_cycle
+from potential.services.track_state.priority import compute_priority_group
+from potential.services.track_state.sort_key import compute_sort_key
 
 
 @dataclass(frozen=True, slots=True)
@@ -97,3 +102,38 @@ def fold_card_states(
         doctor_2nd=doctor_2nd,
         treatment=treatment,
     )
+
+
+def build_candidate_row(
+    contact: ContactRow, events: list[CandidateEvent], *, now: date
+) -> CandidateRow:
+    """Fold one contact into a fully-computed CandidateRow.
+
+    Single source for list rows AND the obzvon gate. Order matters:
+    compute_priority_group reads card_mode + tracks; compute_sort_key reads
+    priority_group. Do NOT collapse into one CandidateRow(...) call (PM-S11-24).
+    """
+    f = fold_card_states(events, now=now, program_type=contact.program_type)
+    is_fresh = compute_is_fresh_cycle(events)
+    base = CandidateRow(
+        id=contact.id,
+        name=contact.name,
+        pipeline_added_at=contact.pipeline_added_at,
+        period=f.period,
+        coke=f.coke,
+        track_c=f.track_c,
+        final=f.final,
+        card_mode=f.mode,
+        priority_group=PriorityGroup.NEW,
+        sort_key=(0, 0, 0.0, 0),
+        track_d=f.track_d,
+        is_fresh_cycle=is_fresh,
+        analyses=f.analyses,
+        doctor_1st=f.doctor_1st,
+        doctor_2nd=f.doctor_2nd,
+        treatment=f.treatment,
+    )
+    group = compute_priority_group(base)
+    with_group = copy.replace(base, priority_group=group)
+    sk = compute_sort_key(with_group, now)
+    return copy.replace(with_group, sort_key=sk)
