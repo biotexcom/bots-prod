@@ -282,7 +282,9 @@ class TestBuildBatchKeyboard:
             for btn in row
             if btn.callback_data and "contact" in btn.callback_data
         ]
-        assert all(btn.text == "\U0001f4c7" for btn in contact_buttons)  # 📇, no numbers
+        assert all(
+            btn.text == "\U0001f4c7" for btn in contact_buttons
+        )  # 📇, no numbers
 
     def test_next_batch_button_always_present_when_processed(self) -> None:
         batch = [10]

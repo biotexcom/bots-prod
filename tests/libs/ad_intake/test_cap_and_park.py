@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import datetime
 from unittest.mock import AsyncMock
 
 from libs.ad_intake.channel import Channel
@@ -13,9 +14,12 @@ _CH = Channel(
 )
 
 
-def _seat(tid: int, count: int, last=None) -> ManagerSeat:
+def _seat(tid: int, count: int, last: datetime | None = None) -> ManagerSeat:
     return ManagerSeat(
-        telegram_id=tid, pseudonym=f"m{tid}", last_assigned_at=last, assigned_count=count
+        telegram_id=tid,
+        pseudonym=f"m{tid}",
+        last_assigned_at=last,
+        assigned_count=count,
     )
 
 

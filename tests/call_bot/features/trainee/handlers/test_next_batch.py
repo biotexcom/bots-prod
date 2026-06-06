@@ -1,5 +1,6 @@
 """Unit: the merged next_batch handler dispatches on the three list states."""
 
+from typing import Any
 from unittest.mock import AsyncMock
 
 import pytest
@@ -13,11 +14,11 @@ from call_bot.models.enums import Disposition
 
 
 class _Ans:
-    text = None
+    text: str | None = None
 
 
 @pytest.fixture
-def deps():
+def deps() -> dict[str, Any]:
     return {
         "bot": AsyncMock(),
         "telegram_id": 1,
@@ -29,7 +30,7 @@ def deps():
     }
 
 
-async def test_unprocessed_shows_toast_no_state_change(deps):
+async def test_unprocessed_shows_toast_no_state_change(deps: dict[str, Any]) -> None:
     deps["trainee_session"].get_batch.return_value = [11]
     deps["call_state"].get_batch_states.return_value = {11: ContactState()}  # no итог
     await handle_next_batch(**deps)
@@ -38,7 +39,7 @@ async def test_unprocessed_shows_toast_no_state_change(deps):
     deps["batch_service"].load_batch.assert_not_called()
 
 
-async def test_all_processed_releases_and_assigns_new(deps):
+async def test_all_processed_releases_and_assigns_new(deps: dict[str, Any]) -> None:
     deps["trainee_session"].get_batch.return_value = [11]
     deps["call_state"].get_batch_states.return_value = {
         11: ContactState(disposition=Disposition.REJECTED.value)
@@ -61,7 +62,7 @@ async def test_all_processed_releases_and_assigns_new(deps):
     deps["call_state"].reset.assert_awaited_once()
 
 
-async def test_empty_loads_then_toast_when_exhausted(deps):
+async def test_empty_loads_then_toast_when_exhausted(deps: dict[str, Any]) -> None:
     deps["trainee_session"].get_batch.return_value = []
     deps["trainee_session"].get_last_contact_id.return_value = None
     deps["batch_service"].load_batch.side_effect = BatchExhaustedError
@@ -70,7 +71,7 @@ async def test_empty_loads_then_toast_when_exhausted(deps):
     deps["call_state"].reset.assert_not_called()  # load path does NOT reset states
 
 
-async def test_empty_loads_renders_when_contacts_found(deps):
+async def test_empty_loads_renders_when_contacts_found(deps: dict[str, Any]) -> None:
     deps["trainee_session"].get_batch.return_value = []
     deps["trainee_session"].get_last_contact_id.return_value = None
     deps["batch_service"].load_batch.return_value = BatchResult(contacts=[], cursor=0)

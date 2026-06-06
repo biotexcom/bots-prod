@@ -13,9 +13,7 @@ def _flatten(kb):  # type: ignore[no-untyped-def]
 
 
 def test_fresh_ad_gets_custom_emoji_no_number() -> None:
-    kb = build_batch_keyboard(
-        [101, 102], {}, fresh_ad_ids=frozenset({101})
-    )
+    kb = build_batch_keyboard([101, 102], {}, fresh_ad_ids=frozenset({101}))
     contacts = [b for b in _flatten(kb) if "contact" in (b.callback_data or "")]
     ad_btn = next(b for b in contacts if "101" in b.callback_data)
     plain_btn = next(b for b in contacts if "102" in b.callback_data)
@@ -29,9 +27,7 @@ def test_fresh_ad_gets_custom_emoji_no_number() -> None:
 def test_called_fresh_ad_keeps_badge_until_disposition() -> None:
     # Called (ANSWER) but no итог yet → still NOT processed → badge stays.
     states = {101: ContactState(result=CallResult.ANSWER)}
-    kb = build_batch_keyboard(
-        [101], states, fresh_ad_ids=frozenset({101})
-    )
+    kb = build_batch_keyboard([101], states, fresh_ad_ids=frozenset({101}))
     btn = next(b for b in _flatten(kb) if "contact" in (b.callback_data or ""))
     assert btn.icon_custom_emoji_id == TELEGRAM_EMOJI_ID
     assert btn.text == " "
@@ -40,9 +36,7 @@ def test_called_fresh_ad_keeps_badge_until_disposition() -> None:
 def test_processed_fresh_ad_reverts_to_card_icon() -> None:
     # Once an итог is set the fresh-ad badge gives way to the 📇 card icon.
     states = {101: ContactState(result=CallResult.ANSWER, disposition="wants_program")}
-    kb = build_batch_keyboard(
-        [101], states, fresh_ad_ids=frozenset({101})
-    )
+    kb = build_batch_keyboard([101], states, fresh_ad_ids=frozenset({101}))
     btn = next(b for b in _flatten(kb) if "contact" in (b.callback_data or ""))
     assert btn.icon_custom_emoji_id is None
     assert btn.text == _CARD_INDEX_ICON
