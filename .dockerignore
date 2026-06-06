@@ -28,6 +28,9 @@ tests
 **/authorized_user.json
 **/gen-lang-client*.json
 
+# PII data folder — phones + names, never bake into the image
+contacts
+
 # Documentation & plans
 docs
 *.md
