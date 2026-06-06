@@ -100,8 +100,14 @@ class ListPageService:
             )
         now: date = business_today()
         rows = [
-            self._build_candidate_row(cr, events_by_id.get(cr.id, []), now=now)
+            row
             for cr in all_contact_rows
+            if (
+                row := self._safe_build_candidate_row(
+                    cr, events_by_id.get(cr.id, []), now=now
+                )
+            )
+            is not None
         ]
         self._cache.set(telegram_id, rows)
         logger.debug("list_cache_miss", telegram_id=telegram_id, rows=len(rows))
@@ -240,6 +246,29 @@ class ListPageService:
                 if matches_filter(cat, row):
                     counts[cat] += 1
         return counts
+
+    @staticmethod
+    def _safe_build_candidate_row(
+        contact: ContactRow,
+        events: list[CandidateEvent],
+        *,
+        now: date,
+    ) -> CandidateRow | None:
+        """Fold one contact; skip it (return None) if its stored dates are corrupt.
+
+        A single contact with a malformed (`ValueError` from `parse_iso_date`) or
+        absent-required-key (`KeyError`) stage-date payload must not blank the
+        whole list. The except is NARROW — genuine bugs (`TypeError`, …) still
+        propagate to the error middleware. The skipped contact's id is logged at
+        ERROR → `TelegramErrorHandler` forwards it (dedup-suppressed) to the error
+        topic so the owner repairs the data by hand; the contact reappears once
+        fixed. Data is currently clean on prod+dev (defensive guard).
+        """
+        try:
+            return ListPageService._build_candidate_row(contact, events, now=now)
+        except (ValueError, KeyError):
+            logger.exception("candidate_fold_failed", contact_id=contact.id)
+            return None
 
     @staticmethod
     def _build_candidate_row(

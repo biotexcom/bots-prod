@@ -14,9 +14,13 @@ from datetime import date
 def parse_iso_date(raw: str) -> date:
     """Tolerant parser for payload date strings.
 
-    Accepts both pure date ISO ('2026-04-02') and full datetime ISO
-    ('2026-04-02T00:00:00') because earlier versions of the analyses_picker
-    handler stored the calendar's `datetime` return as `.isoformat()`
-    without coercing to date — corrupt payloads are still in production DB.
+    Accepts both pure-date ISO ('2026-04-02') and full-datetime ISO
+    ('2026-04-02T00:00:00') because an earlier analyses_picker handler stored the
+    calendar's `datetime` return as `.isoformat()` without coercing to date.
+    Raises `ValueError` on a non-ISO string; callers fold per-contact and the
+    list/counts services catch `(ValueError, KeyError)` at the contact boundary
+    (Bug 4) so one damaged payload can't blank the whole page. Both prod and dev
+    are currently clean (0 malformed / 0 missing-key date payloads, verified
+    2026-06-05) — this is a defensive guard, not an active repair.
     """
     return date.fromisoformat(raw.split("T", 1)[0])

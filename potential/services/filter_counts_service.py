@@ -68,27 +68,36 @@ class FilterCountsService:
 
         for cid in ids:
             events = events_by_id.get(cid, [])
-            f = fold_card_states(events, now=now, program_type=id_to_program[cid])
-            is_fresh = compute_is_fresh_cycle(events)
-            base = CandidateRow(
-                id=cid,
-                name=None,
-                pipeline_added_at=_EPOCH,
-                period=f.period,
-                coke=f.coke,
-                track_c=f.track_c,
-                track_d=f.track_d,
-                final=f.final,
-                card_mode=f.mode,
-                priority_group=PriorityGroup.IDLE,
-                sort_key=_DUMMY_SORT,
-                is_fresh_cycle=is_fresh,
-                analyses=f.analyses,
-                doctor_1st=f.doctor_1st,
-                doctor_2nd=f.doctor_2nd,
-                treatment=f.treatment,
-            )
-            row = replace(base, priority_group=compute_priority_group(base))
+            # Narrow per-contact guard mirrors ListPageService._safe_build_candidate_row
+            # (Bug 4) so the counts stay consistent with the list: one corrupt-date
+            # contact is skipped + logged, never blowing up the whole count. The
+            # matches_filter loop stays OUTSIDE the try — it runs on a built row, so
+            # any error there is a genuine bug and must propagate.
+            try:
+                f = fold_card_states(events, now=now, program_type=id_to_program[cid])
+                is_fresh = compute_is_fresh_cycle(events)
+                base = CandidateRow(
+                    id=cid,
+                    name=None,
+                    pipeline_added_at=_EPOCH,
+                    period=f.period,
+                    coke=f.coke,
+                    track_c=f.track_c,
+                    track_d=f.track_d,
+                    final=f.final,
+                    card_mode=f.mode,
+                    priority_group=PriorityGroup.IDLE,
+                    sort_key=_DUMMY_SORT,
+                    is_fresh_cycle=is_fresh,
+                    analyses=f.analyses,
+                    doctor_1st=f.doctor_1st,
+                    doctor_2nd=f.doctor_2nd,
+                    treatment=f.treatment,
+                )
+                row = replace(base, priority_group=compute_priority_group(base))
+            except (ValueError, KeyError):
+                logger.exception("candidate_fold_failed", contact_id=cid)
+                continue
             for cat in FilterCategory:
                 if matches_filter(cat, row):
                     counts[cat] += 1
