@@ -42,8 +42,10 @@ def contact_button_style(state: ContactState) -> str:
       2. итог is a trash disposition        -> "danger"  (red)
       3. reached (ANSWER) + non-trash итог  -> "success" (green)
       4. otherwise (not reached + итог)     -> "danger"  (red)
+
+    Branch 1 reuses ``_is_processed`` so "готово" has a single definition.
     """
-    if state.disposition is None:
+    if not _is_processed(state):
         return "primary"
     if state.disposition in _TRASH_VALUES:
         return "danger"

@@ -6,6 +6,7 @@ import time
 from unittest.mock import AsyncMock, patch
 
 import pytest
+from fakeredis.aioredis import FakeRedis
 
 from call_bot.errors import (
     SipNotFoundError,
@@ -16,6 +17,7 @@ from call_bot.errors import (
 from call_bot.models.call_state import ContactState
 from call_bot.models.enums import CallError
 from call_bot.models.refresh_result import RefreshResult
+from call_bot.repositories.redis_call_state import RedisCallState
 from call_bot.services.call_service import CallService
 
 
@@ -122,6 +124,35 @@ class TestCallServiceCall:
         mock_deps.call_state.set_disposition.assert_awaited_once_with(
             123, 456, "wrong_number"
         )
+
+    async def test_wrong_phone_final_redis_state_has_disposition_and_error(
+        self, mock_deps
+    ):
+        """Integration: a real RedisCallState proves the wrong-phone итог mirror
+        SURVIVES set_error's carry-forward end-to-end.
+
+        The mock-based test above only asserts both writes were *called*; this one
+        asserts the final persisted blob carries BOTH disposition="wrong_number"
+        AND before_call_error=WRONG_PHONE. It fails if set_error ever stops
+        carrying the disposition forward (the order is harmless, the carry-forward
+        is load-bearing — render reads the final blob, not the call sequence).
+        """
+        real_call_state = RedisCallState(FakeRedis(decode_responses=True))
+        service = CallService(
+            call_initiator=mock_deps.call_initiator,
+            call_history=mock_deps.call_history,
+            call_state=real_call_state,
+            call_marker=mock_deps.call_marker,
+            disposition_writer=mock_deps.disposition_writer,
+            manager_reader=mock_deps.manager_reader,
+        )
+        mock_deps.call_initiator.direct_call.side_effect = WrongPhoneError(phone="+1")
+
+        await service.call(telegram_id=123, contact_id=456, phone="+1")
+
+        stored = await real_call_state.get_state(123, 456)
+        assert stored.disposition == "wrong_number"
+        assert stored.before_call_error == CallError.WRONG_PHONE
 
     async def test_unitalk_error(self, service, mock_deps):
         mock_deps.call_initiator.direct_call.side_effect = UnitalkError("down")

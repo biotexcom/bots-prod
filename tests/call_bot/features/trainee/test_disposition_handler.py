@@ -366,6 +366,35 @@ class TestDispositionRedisMirror:
         disposition_service.apply_disposition.assert_awaited_once()
         call_state.set_disposition.assert_awaited_once_with(100, 10, "no_answer")
 
+    async def test_mirrors_trash_disposition_on_success(self) -> None:
+        """A trash итог (the red-button case) is mirrored just like any other —
+        the handler does not branch on trash-ness, so the mirror must fire so the
+        batch list paints её red instead of leaving her blue/not-готово."""
+        callback = self._callback()
+        callback_data = TraineeAction(
+            action="disposition",
+            contact_id=10,
+            value=Disposition.REJECTED,
+        )
+        callback_answer = CallbackAnswer(answered=False, disabled=False)
+
+        card_fetcher = AsyncMock()
+        card_fetcher.get_card_data.return_value = _make_card_data(contact_id=10)
+        disposition_service = AsyncMock()
+        call_state = AsyncMock()
+
+        await _on_disposition(
+            callback,
+            callback_data,
+            callback_answer,
+            disposition_service,
+            card_fetcher,
+            call_state,
+            self._settings(),
+        )
+
+        call_state.set_disposition.assert_awaited_once_with(100, 10, "rejected")
+
     async def test_does_not_mirror_on_db_failure(self) -> None:
         callback = self._callback()
         callback_data = TraineeAction(
