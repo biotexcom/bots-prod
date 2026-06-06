@@ -8,6 +8,7 @@ from libs.ad_intake.channel import Channel
 from libs.ad_intake.models import IntakeOutcome, ManagerSeat
 from libs.ad_intake.protocols import AdIntakeRepo
 from libs.ad_intake.round_robin import pick_least_recently_assigned
+from libs.common.constants import BATCH_SIZE
 from libs.common.phone import has_uz_number, normalize_phone
 
 logger = structlog.get_logger(__name__)
@@ -83,7 +84,7 @@ class IntakeService:
                     return self._skip(
                         match.contact_id, channel, telegram_id, from_trash=False
                     )
-                seat = await self._pick_seat(conn, channel)
+                seat, _had_active = await self._pick_seat(conn, channel)
                 assigned_to = seat.telegram_id if seat else None
                 await self._repo.refresh_ad_contact_on_conn(
                     conn,
@@ -177,7 +178,7 @@ class IntakeService:
         dialable: bool,
         phone: str,
     ) -> IntakeOutcome:
-        seat = await self._pick_seat(conn, channel)
+        seat, had_active = await self._pick_seat(conn, channel)
         assigned_to = seat.telegram_id if seat else None
         contact_id = await self._repo.create_ad_contact_on_conn(
             conn,
@@ -192,22 +193,41 @@ class IntakeService:
             logger.info(
                 "round_robin_assigned", contact_id=contact_id, manager_id=assigned_to
             )
+        else:
+            # No under-cap seat → the lead is parked (status='new', assigned_to
+            # NULL) and recycled by the next priority batch build.
+            logger.info(
+                "ad_lead_parked",
+                contact_id=contact_id,
+                source=channel.source,
+                reason="all_full" if had_active else "no_active_trainee",
+            )
         return IntakeOutcome(
             kind="created",
             contact_id=contact_id,
             manager_pseudonym=seat.pseudonym if seat else None,
         )
 
-    async def _pick_seat(self, conn: object, channel: Channel) -> ManagerSeat | None:
+    @staticmethod
+    def _under_cap(seats: list[ManagerSeat]) -> list[ManagerSeat]:
+        # Round-robin order is unchanged; we only drop seats already at the cap.
+        return [s for s in seats if s.assigned_count < BATCH_SIZE]
+
+    async def _pick_seat(
+        self, conn: object, channel: Channel
+    ) -> tuple[ManagerSeat | None, bool]:
         pool_a = await self._repo.get_ad_receiver_seats_on_conn(
             conn,
             pool_flag_column=channel.pool_flag_column,
             recency_source=channel.source,
         )
-        seat = pick_least_recently_assigned(pool_a)
+        seat = pick_least_recently_assigned(self._under_cap(pool_a))
         if seat is not None:
-            return seat
+            return seat, True
         pool_b = await self._repo.get_active_seats_on_conn(
             conn, recency_source=channel.source
         )
-        return pick_least_recently_assigned(pool_b)
+        seat = pick_least_recently_assigned(self._under_cap(pool_b))
+        # `had_active` distinguishes "all seats full" from "no active trainee at
+        # all" for the ad_lead_parked reason.
+        return seat, bool(pool_b)
