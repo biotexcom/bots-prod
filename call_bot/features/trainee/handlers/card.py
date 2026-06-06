@@ -20,7 +20,6 @@ from call_bot.services.protocols import (
     CardDataFetcher,
     ContactCaller,
 )
-from libs.common.phone import parse_uz_phone
 from libs.config import Settings
 
 logger = structlog.get_logger(__name__)
@@ -66,22 +65,16 @@ async def handle_on_call(
     card_fetcher: CardDataFetcher,
     webapp_url: str,
 ) -> None:
-    """Initiate a call — but only if the primary number is Uzbek (dialable).
+    """Initiate a call to the contact's primary number.
 
-    Belt-and-braces on top of the assign_batch has_uz_phone filter: a stale
-    open card could still show 📞 for a now-foreign-only contact. Extracted for
-    direct test invocation (mirrors handle_on_contact).
+    обзвон membership already requires a Uzbek phone (has_uz_phone) and ⭐ is
+    forced onto a UZ number, so the dialed primary is always UZ. Telephony is the
+    final arbiter of reachability (Wrong phone → auto-trash downstream); no
+    pre-dial popup guard. Extracted for direct test invocation (mirrors
+    handle_on_contact).
     """
     data = await card_fetcher.get_card_data(telegram_id, contact_id)
     primary = primary_phone(data.phones)
-    if parse_uz_phone(primary) is None:
-        # Transient toast (no show_alert): auto-disappears, no OK button to tap.
-        callback_answer.text = ContactCardTemplates.dial_not_uz()
-        logger.info(
-            "dial_blocked_no_uz_phone", telegram_id=telegram_id, contact_id=contact_id
-        )
-        return
-
     new_state = await contact_caller.call(telegram_id, contact_id, primary)
     fire_and_forget_render(
         bot, telegram_id, replace(data, call_state=new_state), webapp_url=webapp_url

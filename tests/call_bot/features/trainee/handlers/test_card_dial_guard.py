@@ -43,10 +43,13 @@ def _card_no_phones() -> CardData:
 
 
 @pytest.mark.asyncio
-async def test_on_call_blocks_when_primary_not_uz() -> None:
+async def test_on_call_dials_even_when_primary_not_uz() -> None:
+    # Guard removed: a stale card showing a now-foreign primary still dials —
+    # telephony is the final arbiter (Wrong phone → auto-trash downstream).
     fetcher = AsyncMock()
     fetcher.get_card_data.return_value = _card("+79161234567")
     caller = AsyncMock()
+    caller.call.return_value = ContactState(started_at=123.0)
     answer = type("A", (), {"text": None, "show_alert": False})()
 
     await card_mod.handle_on_call(
@@ -59,18 +62,17 @@ async def test_on_call_blocks_when_primary_not_uz() -> None:
         webapp_url="http://x",
     )
 
-    caller.call.assert_not_called()
-    assert answer.text == ContactCardTemplates.dial_not_uz()
-    assert answer.show_alert is False  # transient toast, not a blocking alert
+    caller.call.assert_awaited_once_with(1, 1, "+79161234567")
 
 
 @pytest.mark.asyncio
-async def test_on_call_blocks_when_no_phones() -> None:
-    # primary_phone([]) returns "" → parse_uz_phone("") is None → guard blocks,
-    # no dial attempted on an empty string.
+async def test_on_call_dials_with_empty_when_no_phones() -> None:
+    # No phones → primary_phone([]) == "" → the call is attempted with "";
+    # telephony rejects it (Wrong phone). The former popup guard is gone.
     fetcher = AsyncMock()
     fetcher.get_card_data.return_value = _card_no_phones()
     caller = AsyncMock()
+    caller.call.return_value = ContactState()
     answer = type("A", (), {"text": None, "show_alert": False})()
 
     await card_mod.handle_on_call(
@@ -83,8 +85,7 @@ async def test_on_call_blocks_when_no_phones() -> None:
         webapp_url="http://x",
     )
 
-    caller.call.assert_not_called()
-    assert answer.text == ContactCardTemplates.dial_not_uz()
+    caller.call.assert_awaited_once_with(1, 1, "")
 
 
 @pytest.mark.asyncio
