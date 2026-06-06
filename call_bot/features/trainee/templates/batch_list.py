@@ -44,6 +44,14 @@ class BatchListTemplates:
         )
 
     @staticmethod
+    def obzvon_locked() -> str:
+        """Toast shown when the obzvon is locked by the potential-roster gate."""
+        return _t(
+            ru="🔒 Сначала назначь действия в Потенциальных",
+            uz="🔒 Avval Potensiallarda harakatlarni tayinlang",
+        )
+
+    @staticmethod
     def btn_add_contact() -> str:
         return _t(ru="➕ Добавить анкету", uz="➕ Anketa qo'shish")
 
