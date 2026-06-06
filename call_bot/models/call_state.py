@@ -25,3 +25,4 @@ class ContactState:
     lang: str = "ru"
     cause: int | None = None  # None only during CALLING (no result yet)
     answered: bool = False  # True when CALL_ANSWER webhook received
+    disposition: str | None = None  # итог mirror (None = not chosen yet → "не готово")

@@ -3,7 +3,7 @@
 import pytest
 
 from call_bot.models.call_state import ContactState
-from call_bot.models.enums import CallError, CallResult
+from call_bot.models.enums import CallError, CallResult, Disposition
 
 
 class TestContactStateDefaults:
@@ -94,3 +94,17 @@ class TestContactStateAnswered:
         state = ContactState(answered=True)
         with pytest.raises(AttributeError):
             state.answered = False  # type: ignore[misc]
+
+
+class TestContactStateDisposition:
+    def test_default_is_none(self) -> None:
+        assert ContactState().disposition is None
+
+    def test_carries_disposition(self) -> None:
+        state = ContactState(disposition=Disposition.WRONG_NUMBER.value)
+        assert state.disposition == "wrong_number"
+
+    def test_frozen(self) -> None:
+        state = ContactState(disposition="no_answer")
+        with pytest.raises(AttributeError):
+            state.disposition = "busy"  # type: ignore[misc]
