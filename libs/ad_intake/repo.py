@@ -11,6 +11,7 @@ import asyncpg
 import structlog
 
 from libs.ad_intake.models import AdDedupMatch, ManagerSeat
+from libs.common.constants import AD_ASSIGN_ADVISORY_LOCK_KEY
 
 logger = structlog.get_logger(__name__)
 
@@ -30,6 +31,17 @@ class AdIntakeRepository:
     def acquire(self) -> asyncpg.pool.PoolAcquireContext:
         """Expose pool acquisition so the service owns the submit transaction."""
         return self._pool.acquire()
+
+    async def lock_ad_assignment_on_conn(self, conn: asyncpg.Connection) -> None:
+        """Serialize the count→assign critical section across concurrent submits.
+
+        Transaction-scoped advisory lock: held until commit, so a second submit
+        blocks until the first commits and then re-reads a fresh assigned-count.
+        Ad intake is low-volume (webhook leads) — global serialization is cheap.
+        """
+        await conn.execute(
+            "SELECT pg_advisory_xact_lock($1)", AD_ASSIGN_ADVISORY_LOCK_KEY
+        )
 
     async def find_live_contact_by_phone_on_conn(
         self, conn: asyncpg.Connection, phone: str

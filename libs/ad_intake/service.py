@@ -59,6 +59,9 @@ class IntakeService:
             telegram_id=telegram_id,
         )
         async with self._repo.acquire() as conn, conn.transaction():
+            # Serialize count→assign per the global advisory lock so two
+            # concurrent webhooks cannot both fill the trainee's last slot.
+            await self._repo.lock_ad_assignment_on_conn(conn)
             match = await self._repo.find_live_contact_by_phone_on_conn(conn, phone)
 
             if match is not None and match.status in _IN_WORK:
