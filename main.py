@@ -141,7 +141,22 @@ def create_dp(
     return dp
 
 
-async def _set_webhook_forever(bot: Bot, url: str, secret: str) -> None:
+def _resolve_webhook_ip(settings: object, *, use_ngrok: bool) -> str | None:
+    """Pin the webhook to a fixed IPv4 in prod; never in dev (ngrok).
+
+    Prod with TELEGRAM_WEBHOOK_IP set → that IP (Telegram talks straight to EC2,
+    skipping DuckDNS resolution; TLS still validated by SNI hostname). Empty →
+    None → today's DNS behaviour. Dev/ngrok → always None (the pin never applies
+    in dev). `settings` is duck-typed on `.telegram_webhook_ip` for testability.
+    """
+    if use_ngrok:
+        return None
+    return getattr(settings, "telegram_webhook_ip", "") or None
+
+
+async def _set_webhook_forever(
+    bot: Bot, url: str, secret: str, *, ip: str | None = None
+) -> None:
     """Register the webhook, retrying with capped backoff until Telegram accepts.
 
     Telegram rejects setWebhook when it cannot resolve the webhook host (e.g. a
@@ -149,13 +164,16 @@ async def _set_webhook_forever(bot: Bot, url: str, secret: str) -> None:
     this supervised background task keeps retrying until the webhook sticks. It is
     cancelled on shutdown. Every 5th failure escalates to ERROR so a *persistent*
     outage surfaces in the error topic, while a brief blip stays at WARNING.
+
+    `ip` pins Telegram to a fixed IPv4 (bypasses DuckDNS resolution); carried on
+    every retry so the loop never reverts to the DNS-dependent path.
     """
     delay = 5.0
     attempt = 0
     while True:
         try:
             async with asyncio.timeout(30):
-                await bot.set_webhook(url, secret_token=secret)
+                await bot.set_webhook(url, secret_token=secret, ip_address=ip)
         except asyncio.CancelledError:
             raise
         except (TimeoutError, TelegramAPIError, OSError):
@@ -179,22 +197,27 @@ def _on_webhook_task_done(task: asyncio.Task[None]) -> None:
         logger.error("telegram_webhook_task_failed", exc_info=exc)
 
 
-async def _setup_webhook(app: FastAPI, bot: Bot, url: str, secret: str) -> None:
+async def _setup_webhook(
+    app: FastAPI, bot: Bot, url: str, secret: str, *, ip: str | None = None
+) -> None:
     """Set the webhook, but never let a transient failure crash startup.
 
     Normal path: one quick attempt succeeds and the webhook is live before the app
     serves. Failure path (Telegram can't resolve the host yet, e.g. a DuckDNS
     outage): log and hand off to a supervised background task, then let startup
     continue so the app comes up ``healthy`` and self-heals when DNS recovers.
+
+    `ip` pins Telegram to a fixed IPv4 (skips DuckDNS resolution); forwarded to
+    the inline attempt AND the retry task.
     """
     try:
         async with asyncio.timeout(15):
-            await bot.set_webhook(url, secret_token=secret)
+            await bot.set_webhook(url, secret_token=secret, ip_address=ip)
         logger.info("telegram_webhook_set", url=url, attempt=0)
     except (TimeoutError, TelegramAPIError, OSError):
         logger.warning("telegram_webhook_deferred", url=url)
         task = asyncio.create_task(
-            _set_webhook_forever(bot, url, secret), name="set-webhook-retry"
+            _set_webhook_forever(bot, url, secret, ip=ip), name="set-webhook-retry"
         )
         task.add_done_callback(_on_webhook_task_done)
         app.state.webhook_task = task
@@ -280,7 +303,10 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         use_ngrok = settings.debug and settings.call.ngrok_domain
         domain = settings.call.ngrok_domain if use_ngrok else settings.domain
         webhook_url = f"https://{domain}/webhook/telegram"
-        await _setup_webhook(app, bot, webhook_url, settings.telegram_webhook_secret)
+        webhook_ip = _resolve_webhook_ip(settings, use_ngrok=bool(use_ngrok))
+        await _setup_webhook(
+            app, bot, webhook_url, settings.telegram_webhook_secret, ip=webhook_ip
+        )
 
         await dp.emit_startup(bot=bot, dispatcher=dp)
     except Exception:

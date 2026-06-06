@@ -56,6 +56,10 @@ class Settings(BaseSettings):
     # Telegram webhook
     domain: str = ""
     telegram_webhook_secret: str = ""
+    # Pin setWebhook to a fixed IPv4 (skips DuckDNS resolution on Telegram's
+    # side). Empty → DNS fallback (today's behaviour). Optional — NOT in the
+    # prod-required validator; operator sets TELEGRAM_WEBHOOK_IP in prod .env.
+    telegram_webhook_ip: str = ""
 
     # Q&A assistant — Claude Code project path
     qa_project_path: str = ""

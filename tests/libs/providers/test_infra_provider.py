@@ -1,11 +1,18 @@
 """Tests for InfraProvider — APP scope DI provider."""
 
+import os
+
 from aiogram import Bot
 from dishka import make_async_container
 from redis.asyncio import Redis
 
 from libs.config import Settings
 from libs.providers.infra import InfraProvider
+
+
+def test_settings_has_optional_telegram_webhook_ip_defaulting_empty() -> None:
+    s = Settings(_env_file=os.environ.get("ENV_FILE", ".env.test"))  # type: ignore[call-arg]
+    assert s.telegram_webhook_ip == ""
 
 
 class TestInfraProvider:

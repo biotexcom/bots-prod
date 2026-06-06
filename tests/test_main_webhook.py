@@ -7,6 +7,7 @@ under pytest-asyncio auto mode.
 """
 
 import asyncio
+from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
 import pytest
@@ -69,3 +70,52 @@ async def test_set_webhook_forever_is_cancellable(
     task.cancel()
     with pytest.raises(asyncio.CancelledError):
         await task
+
+
+def test_resolve_webhook_ip_prod_returns_pin() -> None:
+    s = SimpleNamespace(telegram_webhook_ip="3.66.137.254")
+    assert main._resolve_webhook_ip(s, use_ngrok=False) == "3.66.137.254"
+
+
+def test_resolve_webhook_ip_empty_returns_none() -> None:
+    s = SimpleNamespace(telegram_webhook_ip="")
+    assert main._resolve_webhook_ip(s, use_ngrok=False) is None
+
+
+def test_resolve_webhook_ip_ngrok_forces_none() -> None:
+    s = SimpleNamespace(telegram_webhook_ip="3.66.137.254")
+    assert main._resolve_webhook_ip(s, use_ngrok=True) is None
+
+
+async def test_setup_webhook_passes_ip_address() -> None:
+    bot = AsyncMock()
+    app = FastAPI()
+    await main._setup_webhook(
+        app, bot, "https://x/webhook/telegram", "sec", ip="1.2.3.4"
+    )
+    bot.set_webhook.assert_awaited_once_with(
+        "https://x/webhook/telegram", secret_token="sec", ip_address="1.2.3.4"
+    )
+
+
+async def test_setup_webhook_default_ip_is_none() -> None:
+    bot = AsyncMock()
+    app = FastAPI()
+    await main._setup_webhook(app, bot, "https://x/webhook/telegram", "sec")
+    bot.set_webhook.assert_awaited_once_with(
+        "https://x/webhook/telegram", secret_token="sec", ip_address=None
+    )
+
+
+async def test_set_webhook_forever_passes_ip_each_retry(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(asyncio, "sleep", AsyncMock())
+    bot = AsyncMock()
+    bot.set_webhook.side_effect = [OSError("dns"), None]  # one failure, then success
+    await main._set_webhook_forever(
+        bot, "https://x/webhook/telegram", "sec", ip="1.2.3.4"
+    )
+    assert bot.set_webhook.await_count == 2
+    for call in bot.set_webhook.await_args_list:
+        assert call.kwargs["ip_address"] == "1.2.3.4"
