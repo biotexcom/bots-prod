@@ -37,7 +37,9 @@ async def _ensure_migrations(test_pool: asyncpg.Pool) -> None:
     await run_migrations(test_pool)
 
 
-def _service(test_pool: asyncpg.Pool) -> ContactFormService:
+def _service(
+    test_pool: asyncpg.Pool, gate: AsyncMock | None = None
+) -> ContactFormService:
     contact_repo = ContactRepository(test_pool)
     phone_repo = ContactPhoneRepository(test_pool)
     pipeline = PipelineEntryService(
@@ -51,7 +53,7 @@ def _service(test_pool: asyncpg.Pool) -> ContactFormService:
         phone_writer=phone_repo,
         pool=test_pool,
         pipeline_entry=pipeline,
-        gate=AsyncMock(),
+        gate=gate or AsyncMock(),
         contact_creator=contact_repo,
     )
 
@@ -71,7 +73,11 @@ class TestWebappCreateHappyPath:
     async def test_lands_in_potential_complete(
         self, test_pool: asyncpg.Pool, cleanup_pg: None
     ) -> None:
-        service = _service(test_pool)
+        from call_bot.features.trainee.gate_recompute import drain_pending_recomputes
+
+        gate = AsyncMock()
+        gate.recompute.return_value = False
+        service = _service(test_pool, gate=gate)
 
         contact_id = await service.create_contact(
             telegram_id=_TG, name="мария тест", age=30, phones=[_phone()]
@@ -105,6 +111,10 @@ class TestWebappCreateHappyPath:
         )
         assert phone_count == 1
 
+        # POST-COMMIT: the new roster member recomputes her owner's obzvon lock.
+        await drain_pending_recomputes()
+        gate.recompute.assert_awaited_once_with(_TG)
+
 
 class TestWebappCreateRollback:
     async def test_pipeline_write_failure_persists_nothing(
@@ -121,12 +131,16 @@ class TestWebappCreateRollback:
         monkeypatch.setattr(
             CandidateEventsRepository, "append_on_conn", _boom, raising=True
         )
-        service = _service(test_pool)
+        gate = AsyncMock()
+        service = _service(test_pool, gate=gate)
 
         with pytest.raises(asyncpg.PostgresError):
             await service.create_contact(
                 telegram_id=_TG, name="откатится", phones=[_phone()]
             )
+
+        # POST-COMMIT only: a rolled-back create must NOT recompute the lock.
+        gate.recompute.assert_not_called()
 
         # Nothing from the rolled-back transaction survives.
         contacts = await test_pool.fetchval(

@@ -1,10 +1,11 @@
 """Obzvon-gate per-contact verdict (pure).
 
 A girl in the trainee's potential roster is "bad" iff she is fresh / idle /
-overdue; clean otherwise. Reuses compute_priority_group (NEW⟺fresh, IDLE⟺idle)
-and the per-track date helpers (track_days_to_event) so the gate never drifts
-from the list/card. Adds ZERO new track logic — it only composes existing
-results into the verdict the obzvon lock needs.
+overdue; clean otherwise. Reads the already-computed priority_group (NEW⟺fresh,
+IDLE⟺idle; populated upstream by compute_priority_group) and the per-track date
+helpers (track_days_to_event) so the gate never drifts from the list/card. Adds
+ZERO new track logic — it only composes existing results into the verdict the
+obzvon lock needs.
 """
 
 from __future__ import annotations

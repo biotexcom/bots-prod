@@ -93,7 +93,21 @@ class ObzvonGateService:
         events = await self._events.get_batch_for_contacts([r.id for r in roster])
         now: date = business_today()
         for cr in roster:
-            verdict = self._verdict_for(cr, events.get(cr.id, []), now)
+            try:
+                verdict = self._verdict_for(cr, events.get(cr.id, []), now)
+            except (ValueError, KeyError):
+                # One corrupt-payload contact must NOT wedge the lock: the list
+                # silently drops such a row (ListPageService._safe_build_candidate_row),
+                # so the gate must not lock on a row the list won't even show, and
+                # recompute must still complete so a locked flag can clear. NARROW
+                # except (date parse / missing key) — a genuine fold bug still
+                # propagates; surfaced to the error topic via logger.exception.
+                logger.exception(
+                    "obzvon_gate_fold_failed",
+                    manager_id=telegram_id,
+                    contact_id=cr.id,
+                )
+                continue
             if verdict in _BAD:
                 return True, verdict, cr.id, len(roster)
         return False, "clean", None, len(roster)

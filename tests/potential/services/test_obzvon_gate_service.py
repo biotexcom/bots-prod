@@ -72,6 +72,28 @@ async def test_is_obzvon_locked_reads_cache_warm_is_locked(make_service) -> None
     assert await svc.is_obzvon_locked(7) is True  # warm cache → blocks the UI
 
 
+async def test_corrupt_contact_is_skipped_not_wedged(make_service, monkeypatch) -> None:
+    # A single corrupt-payload contact (build_candidate_row raises ValueError/
+    # KeyError) must NOT propagate out of recompute. If it did, set() would never
+    # run and a locked flag would freeze forever (trainee fixes roster but the
+    # gate never clears). The bad row is skipped (mirrors the list), the clean
+    # roster decides, and the flag is refreshed so the lock can clear.
+    rows = [_contact(1), _contact(2)]
+    svc, store = make_service(rows, {1: "clean", 2: "clean"})
+
+    def fold(contact, events, *, now):
+        if contact.id == 2:
+            raise ValueError("corrupt stage-date payload")
+        return contact  # stubbed compute_gate_verdict only reads row.id
+
+    monkeypatch.setattr(
+        "potential.services.obzvon_gate_service.build_candidate_row", fold
+    )
+    await store.set(7, True)  # previously locked
+    assert await svc.recompute(7) is False  # corrupt skipped, clean roster unlocks
+    assert await store.get(7) is False  # flag refreshed — NOT wedged at True
+
+
 async def test_recompute_failure_is_fail_open(make_service) -> None:
     svc, store = make_service([], {})
     await store.set(7, True)  # previous flag

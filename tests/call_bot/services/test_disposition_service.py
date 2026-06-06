@@ -179,6 +179,7 @@ class TestPipelineDispositions:
         self,
         service: DispositionService,
         mock_pipeline: AsyncMock,
+        mock_gate: AsyncMock,
         db_error: Exception,
     ) -> None:
         # Both query- AND connection-level failures inside the txn must wrap to
@@ -194,6 +195,9 @@ class TestPipelineDispositions:
                 seconds_talk=42,
                 cause=16,
             )
+        # POST-COMMIT only: a rolled-back roster write must NOT trigger a
+        # recompute (would lock against state that never persisted).
+        mock_gate.recompute.assert_not_called()
 
 
 class TestPipelineDispositionMappingDriftLock:

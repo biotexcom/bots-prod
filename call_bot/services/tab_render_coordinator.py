@@ -316,7 +316,7 @@ class TabRenderCoordinator:
         locked = await self._gate.is_obzvon_locked(telegram_id)
         batch = await self._session.get_batch(telegram_id)
         if not batch:
-            # Same placeholder + 🔄 Обновить button as /start uses on
+            # Same placeholder + single 🔄 Новый список button as /start uses on
             # BatchExhaustedError — trainee always has a way to retry.
             return empty_batch_content(locked=locked)
         states = await self._call_state.get_batch_states(telegram_id, batch)

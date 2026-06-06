@@ -6,8 +6,39 @@ from datetime import datetime
 from unittest.mock import AsyncMock
 
 import main
-from call_bot.services.lock_sweep import run_lock_sweep
+from call_bot.services.lock_sweep import (
+    obzvon_list_rerender_target,
+    run_lock_sweep,
+)
 from libs.common.timezone import TASHKENT
+
+
+def _session(*, main_msg_id, active_tab="obzvon", current_contact_id=None) -> AsyncMock:
+    s = AsyncMock()
+    s.get_main_msg_id.return_value = main_msg_id
+    s.get_active_tab.return_value = active_tab
+    s.get_current_contact_id.return_value = current_contact_id
+    return s
+
+
+async def test_rerender_target_on_obzvon_list_returns_main_msg() -> None:
+    target = await obzvon_list_rerender_target(_session(main_msg_id=555), 7)
+    assert target == 555  # live main msg + obzvon tab + no card → render
+
+
+async def test_rerender_target_no_main_msg_is_none() -> None:
+    target = await obzvon_list_rerender_target(_session(main_msg_id=None), 7)
+    assert target is None  # nothing to edit
+
+
+async def test_rerender_target_wrong_tab_is_none() -> None:
+    session = _session(main_msg_id=555, active_tab="potential")
+    assert await obzvon_list_rerender_target(session, 7) is None  # don't clobber tab
+
+
+async def test_rerender_target_card_open_is_none() -> None:
+    session = _session(main_msg_id=555, current_contact_id=42)
+    assert await obzvon_list_rerender_target(session, 7) is None  # don't clobber card
 
 
 async def test_sweep_recomputes_every_trainee_and_isolates_failures() -> None:

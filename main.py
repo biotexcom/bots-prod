@@ -215,7 +215,10 @@ async def _run_lock_sweep_once(app: FastAPI) -> None:
     from call_bot.features.trainee.render_batch import render_batch_list
     from call_bot.repositories.redis_call_state import RedisCallState
     from call_bot.repositories.redis_session import RedisTraineeSession
-    from call_bot.services.lock_sweep import run_lock_sweep
+    from call_bot.services.lock_sweep import (
+        obzvon_list_rerender_target,
+        run_lock_sweep,
+    )
     from libs.config import Settings
     from libs.models.enums import ManagerRole
     from libs.repositories.protocols import ManagerRoleReader, ObzvonGateReader
@@ -235,13 +238,10 @@ async def _run_lock_sweep_once(app: FastAPI) -> None:
         async def rerender(tid: int, locked: bool) -> None:
             # No-op unless the trainee is sitting on the obzvon LIST (not a card)
             # with a live main message — otherwise the nightly edit is pointless
-            # and would clobber a card / another tab.
-            main_msg_id = await session.get_main_msg_id(tid)
+            # and would clobber a card / another tab. Guard is unit-tested in
+            # lock_sweep.obzvon_list_rerender_target.
+            main_msg_id = await obzvon_list_rerender_target(session, tid)
             if main_msg_id is None:
-                return
-            if await session.get_active_tab(tid) != "obzvon":
-                return
-            if await session.get_current_contact_id(tid) is not None:
                 return
             batch = await session.get_batch(tid) or []
             states = await call_state.get_batch_states(tid, batch) if batch else {}

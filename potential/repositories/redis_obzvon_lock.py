@@ -30,7 +30,7 @@ class RedisObzvonLock:
         raw = await self._redis.get(_KEY.format(tid=telegram_id))
         if raw is None:
             return None
-        return raw == "1"
+        return bool(raw == "1")  # redis-py get() is typed Any → pin to bool
 
     async def set(self, telegram_id: int, locked: bool) -> None:
         await self._redis.set(
