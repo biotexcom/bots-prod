@@ -14,7 +14,7 @@ from call_bot.errors import (
     WrongPhoneError,
 )
 from call_bot.models.call_state import ContactState
-from call_bot.models.enums import CallError
+from call_bot.models.enums import CallError, Disposition
 from call_bot.models.refresh_result import RefreshResult
 from call_bot.repositories.protocols import ContactCallMarker, ContactDispositionWriter
 from call_bot.repositories.redis_call_state import RedisCallState
@@ -107,8 +107,14 @@ class CallService:
             if error == CallError.WRONG_PHONE:
                 await self._disposition_writer.move_to_trash(
                     contact_id,
-                    trash_reason="dead_number",
+                    trash_reason=Disposition.WRONG_NUMBER.value,
                     trashed_by=0,
+                )
+                # Bot-set итог: mirror synchronously so the batch list marks her
+                # готово + red from Redis only. Must run before the handler's
+                # fire-and-forget render (no race).
+                await self._call_state.set_disposition(
+                    telegram_id, contact_id, Disposition.WRONG_NUMBER.value
                 )
             await self._call_state.set_error(telegram_id, contact_id, error)
             return ContactState(before_call_error=error)

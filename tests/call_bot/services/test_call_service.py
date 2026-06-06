@@ -107,14 +107,20 @@ class TestCallServiceCall:
         # No call ever connected -> contact must NOT be marked called.
         mock_deps.call_marker.mark_called.assert_not_called()
 
-    async def test_wrong_phone_moves_to_trash(self, service, mock_deps):
+    async def test_wrong_phone_trashes_with_wrong_number_and_mirrors_disposition(
+        self, service, mock_deps
+    ):
         mock_deps.call_initiator.direct_call.side_effect = WrongPhoneError(phone="+1")
         result = await service.call(telegram_id=123, contact_id=456, phone="+1")
         assert result.before_call_error == CallError.WRONG_PHONE
         mock_deps.disposition_writer.move_to_trash.assert_awaited_once_with(
             456,
-            trash_reason="dead_number",
+            trash_reason="wrong_number",
             trashed_by=0,
+        )
+        # INVARIANT: итог mirrored to Redis synchronously, before any render.
+        mock_deps.call_state.set_disposition.assert_awaited_once_with(
+            123, 456, "wrong_number"
         )
 
     async def test_unitalk_error(self, service, mock_deps):
