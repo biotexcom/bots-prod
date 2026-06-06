@@ -81,52 +81,46 @@ def _make_phones(phone: str = "+79001234567") -> list[ContactPhone]:
 
 
 class TestContactButtonStyle:
-    def test_not_called_is_primary(self) -> None:
-        assert contact_button_style(ContactState()) == "primary"
+    """Colour by disposition precedence: blue → trash-red → green → red."""
 
-    def test_answer_is_success(self) -> None:
-        assert contact_button_style(ContactState(result=CallResult.ANSWER)) == "success"
-
-    def test_noanswer_is_danger(self) -> None:
-        assert (
-            contact_button_style(ContactState(result=CallResult.NOANSWER)) == "danger"
-        )
-
-    def test_busy_is_danger(self) -> None:
-        assert contact_button_style(ContactState(result=CallResult.BUSY)) == "danger"
-
-    def test_fail_is_danger(self) -> None:
-        assert contact_button_style(ContactState(result=CallResult.FAIL)) == "danger"
-
-    def test_calling_is_primary(self) -> None:
-        assert contact_button_style(ContactState(started_at=123.0)) == "primary"
-
-    def test_wrong_phone_is_danger(self) -> None:
-        assert (
-            contact_button_style(ContactState(before_call_error=CallError.WRONG_PHONE))
-            == "danger"
-        )
-
-    def test_sip_error_is_primary(self) -> None:
-        assert (
-            contact_button_style(
-                ContactState(before_call_error=CallError.SIP_NOT_FOUND)
-            )
-            == "primary"
-        )
-
-    def test_nomoney_is_primary(self) -> None:
-        """NOMONEY = system error, not contact's fault -> blue."""
-        state = ContactState(result=CallResult.NOMONEY)
+    @pytest.mark.parametrize(
+        "state",
+        [
+            ContactState(),  # not called
+            ContactState(started_at=123.0, phone="+998901112233"),  # calling
+            ContactState(result=CallResult.ANSWER),  # answered, no итог
+            ContactState(result=CallResult.NOANSWER),  # not reached, no итог
+            ContactState(result=CallResult.NOMONEY),  # system error, no итог
+            ContactState(result=CallResult.UNKNOWN),  # unknown, no итог
+            ContactState(before_call_error=CallError.WRONG_PHONE),  # wrong phone
+            ContactState(before_call_error=CallError.SIP_NOT_FOUND),  # sip error
+        ],
+    )
+    def test_blue_until_disposition(self, state: ContactState) -> None:
         assert contact_button_style(state) == "primary"
 
-    def test_busyout_is_primary(self) -> None:
-        """BUSYOUT = system error, not contact's fault -> blue."""
-        state = ContactState(result=CallResult.BUSYOUT)
-        assert contact_button_style(state) == "primary"
+    def test_red_for_trash_disposition(self) -> None:
+        state = ContactState(disposition=Disposition.WRONG_NUMBER.value)
+        assert contact_button_style(state) == "danger"
 
-    def test_unknown_is_danger(self) -> None:
-        assert contact_button_style(ContactState(result=CallResult.UNKNOWN)) == "danger"
+    def test_green_when_reached_and_not_trashed(self) -> None:
+        state = ContactState(
+            result=CallResult.ANSWER, disposition=Disposition.WANTS_PROGRAM.value
+        )
+        assert contact_button_style(state) == "success"
+
+    def test_red_for_not_reached_disposition(self) -> None:
+        state = ContactState(
+            result=CallResult.NOANSWER, disposition=Disposition.NO_ANSWER.value
+        )
+        assert contact_button_style(state) == "danger"
+
+    def test_red_when_reached_but_trashed(self) -> None:
+        # Precedence: trash arm wins over the ANSWER/green arm.
+        state = ContactState(
+            result=CallResult.ANSWER, disposition=Disposition.REJECTED.value
+        )
+        assert contact_button_style(state) == "danger"
 
 
 # --- format_card_text ---

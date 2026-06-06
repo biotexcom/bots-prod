@@ -10,12 +10,15 @@ from call_bot.features.trainee.callbacks import TraineeAction
 from call_bot.features.trainee.render_card import _edit_message
 from call_bot.features.trainee.templates import BatchListTemplates
 from call_bot.models.call_state import ContactState
-from call_bot.models.enums import SYSTEM_ERRORS, CallError, CallResult
+from call_bot.models.enums import TRASH_DISPOSITIONS, CallResult
 from call_bot.models.render_flags import BatchFlags
 from libs.telegram.colored_button import styled_button
 from libs.telegram.custom_emoji import TELEGRAM_EMOJI_ID
 
 _DEFAULT_STATE = ContactState()  # shared immutable instance
+
+# Disposition string values that paint the button red regardless of reachability.
+_TRASH_VALUES: frozenset[str] = frozenset(d.value for d in TRASH_DISPOSITIONS)
 
 
 def _is_processed(state: ContactState) -> bool:
@@ -32,19 +35,21 @@ def _is_processed(state: ContactState) -> bool:
 
 
 def contact_button_style(state: ContactState) -> str:
-    """Map ContactState to Telegram button style.
+    """Map ContactState to a Telegram button style (explicit precedence).
 
-    - "primary" (blue) -- not called, calling, or system error (NOMONEY/BUSYOUT)
-    - "success" (green) -- reached (ANSWER)
-    - "danger" (red) -- not reached or WRONG_PHONE
+    Top-down, first match wins:
+      1. no итог yet                       -> "primary" (blue)
+      2. итог is a trash disposition        -> "danger"  (red)
+      3. reached (ANSWER) + non-trash итог  -> "success" (green)
+      4. otherwise (not reached + итог)     -> "danger"  (red)
     """
-    if state.result is not None:
-        if state.result in SYSTEM_ERRORS:
-            return "primary"  # system error, not contact's fault -> blue
-        return "success" if state.result == CallResult.ANSWER else "danger"
-    if state.before_call_error == CallError.WRONG_PHONE:
+    if state.disposition is None:
+        return "primary"
+    if state.disposition in _TRASH_VALUES:
         return "danger"
-    return "primary"
+    if state.result == CallResult.ANSWER:
+        return "success"
+    return "danger"
 
 
 def format_batch_text(
