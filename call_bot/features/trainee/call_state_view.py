@@ -72,3 +72,33 @@ def button_style(state: ContactState) -> str:
     if state.result == CallResult.ANSWER:
         return "success"
     return "danger"
+
+
+# Combos where the call button should NOT reappear after a result (spec: 📞=Нет).
+_NO_CALL_COMBOS: frozenset[tuple[str, int]] = frozenset(
+    {
+        ("ANSWER", 16),
+        ("FAIL", 1),
+        ("FAIL", 41),
+    }
+)
+
+# Dispositions after which "📞 Позвонить" reappears.
+_CALL_AFTER_DISPOSITIONS: frozenset[Disposition] = frozenset(
+    {
+        Disposition.NOT_TALKED,
+        Disposition.NO_AUDIO,
+        Disposition.NO_ANSWER,
+        Disposition.BUSY,
+    }
+)
+
+
+def show_call_after_result(state: str, cause: int) -> bool:
+    """Whether 📞 reappears after a (non-disposition) call result."""
+    return (state, cause) not in _NO_CALL_COMBOS
+
+
+def show_call_after_disposition(disposition: Disposition) -> bool:
+    """Whether 📞 reappears after a selected итог."""
+    return disposition in _CALL_AFTER_DISPOSITIONS

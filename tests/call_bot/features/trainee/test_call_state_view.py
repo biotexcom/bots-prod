@@ -54,3 +54,28 @@ class TestButtonStyle:
             result=CallResult.NOANSWER, disposition=Disposition.NO_ANSWER.value
         )
         assert button_style(state) == "danger"
+
+
+from call_bot.features.trainee.call_state_view import (  # noqa: E402
+    show_call_after_disposition,
+    show_call_after_result,
+)
+
+
+class TestShowCallAfterResult:
+    def test_answer_16_hides_call(self) -> None:
+        assert show_call_after_result("ANSWER", 16) is False
+
+    def test_fail_1_hides_call(self) -> None:
+        assert show_call_after_result("FAIL", 1) is False
+
+    def test_noanswer_keeps_call(self) -> None:
+        assert show_call_after_result("NOANSWER", 16) is True
+
+
+class TestShowCallAfterDisposition:
+    def test_retryable_keeps_call(self) -> None:
+        assert show_call_after_disposition(Disposition.NO_ANSWER) is True
+
+    def test_terminal_hides_call(self) -> None:
+        assert show_call_after_disposition(Disposition.WANTS_PROGRAM) is False

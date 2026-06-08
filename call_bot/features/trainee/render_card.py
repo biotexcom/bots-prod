@@ -10,6 +10,11 @@ import structlog
 from aiogram import Bot
 from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup, WebAppInfo
 
+from call_bot.features.trainee.call_state_view import (
+    selected_disposition,
+    show_call_after_disposition,
+    show_call_after_result,
+)
 from call_bot.features.trainee.callbacks import TraineeAction
 from call_bot.features.trainee.render_card_trash import render_trash_block
 from call_bot.features.trainee.templates import (
@@ -33,30 +38,6 @@ if TYPE_CHECKING:
     from call_bot.models.contact_phone import ContactPhone
 
 logger = structlog.get_logger(__name__)
-
-# Combos where call button should NOT appear (spec: 📞=Нет)
-_NO_CALL_COMBOS: frozenset[tuple[str, int]] = frozenset(
-    {
-        ("ANSWER", 16),
-        ("FAIL", 1),
-        ("FAIL", 41),
-    }
-)
-
-# Dispositions after which "📞 Позвонить" button should reappear
-_CALL_AFTER_DISPOSITIONS: frozenset[Disposition] = frozenset(
-    {
-        Disposition.NOT_TALKED,
-        Disposition.NO_AUDIO,
-        Disposition.NO_ANSWER,
-        Disposition.BUSY,
-    }
-)
-
-
-def _show_call_after_result(state: str, cause: int) -> bool:
-    """Determine if call button should appear after call result."""
-    return (state, cause) not in _NO_CALL_COMBOS
 
 
 def format_card_text(
@@ -96,7 +77,7 @@ def format_card_text(
                 result_text=f"{header_result}\n{result_text}",
                 selected_disposition=f"{header_choice}\n{DispositionTemplates.selected_text(disposition)}",
                 show_back=True,
-                show_call=disposition in _CALL_AFTER_DISPOSITIONS,
+                show_call=show_call_after_disposition(disposition),
                 show_edit=call_state.answered and disposition not in TRASH_DISPOSITIONS,
             )
 
@@ -115,7 +96,7 @@ def format_card_text(
         return card_text, CardFlags(
             has_result=True,
             result_text=result_text,
-            show_call=_show_call_after_result(
+            show_call=show_call_after_result(
                 call_state.result.value,
                 call_state.cause,  # type: ignore[arg-type]
             ),
@@ -275,7 +256,7 @@ def build_card_content(
     text, flags = format_card_text(
         data.contact,
         data.call_state,
-        data.contact.disposition,
+        selected_disposition(data.call_state),
         phones=data.phones,
     )
     parts = [text]
