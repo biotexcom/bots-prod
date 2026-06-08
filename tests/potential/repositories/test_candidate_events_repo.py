@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncpg
 import pytest
+from structlog.testing import capture_logs
 
 from db.migrate import run_migrations
 from potential.models.enums import EventType, FilterCategory
@@ -335,19 +336,30 @@ class TestRepository:
         # Also verify the insertion order was preserved despite reverse-semantic names.
         assert ids == [third, second, first]
 
-    async def test_unknown_event_type_in_db_raises_value_error(
+    async def test_unknown_event_type_is_skipped_and_logged_on_read(
         self,
         test_pool: asyncpg.Pool,
         cleanup_pg: None,
     ) -> None:
-        """event_type validation now lives at the read boundary, not the model.
+        """A row with an event_type outside the EventType enum (raw insert /
+        future-code drift) must NOT wedge the read: skip it, log at ERROR (so
+        TelegramErrorHandler forwards it to the error topic), and return the
+        well-formed events. One unknown row must never blank a contact's history.
 
-        A row with an event_type outside the EventType enum (only reachable by
-        a raw insert / future-code drift) must fail loudly on read, not silently
-        produce a half-built object.
+        Reversal of the former 'fail loudly' contract: failing loudly on read
+        meant a single drifted row wedged the whole obzvon-lock roster fold
+        (prod incident 2026-06-08, EventType('contact_reassigned')). Resilient
+        read + ERROR log keeps the topic notification without the crash.
         """
         await run_migrations(test_pool)
         contact = await create_test_contact_pg(test_pool)
+        repo = CandidateEventsRepository(test_pool)
+        good_id = await repo.append(
+            contact_id=contact.id,
+            event_type=EventType.ADDED_TO_PIPELINE,
+            payload={"disposition": "wants_program"},
+            created_by=777,
+        )
         await test_pool.execute(
             """
             INSERT INTO call_bot.candidate_events
@@ -359,21 +371,35 @@ class TestRepository:
             {},
             777,
         )
-        repo = CandidateEventsRepository(test_pool)
-        with pytest.raises(ValueError):
-            await repo.get_for_contact(contact.id)
 
-    async def test_unknown_event_type_in_db_raises_in_batch_read(
+        with capture_logs() as logs:
+            events = await repo.get_for_contact(contact.id)
+
+        assert [e.id for e in events] == [good_id]
+        skipped = [e for e in logs if e["event"] == "candidate_event_unknown_type"]
+        assert len(skipped) == 1
+        assert skipped[0]["log_level"] == "error"
+        assert skipped[0]["event_type"] == "__bogus_event__"
+        assert skipped[0]["contact_id"] == contact.id
+
+    async def test_unknown_event_type_is_skipped_and_logged_in_batch_read(
         self,
         test_pool: asyncpg.Pool,
         cleanup_pg: None,
     ) -> None:
-        """get_batch_for_contacts is the hot path the list service reads, and
-        applies the same EventType(...) coercion as get_for_contact. Lock it
-        independently so dropping the coercion there fails loudly too.
+        """get_batch_for_contacts is the hot path the obzvon-lock roster fold and
+        the list service read. The same resilient skip+ERROR-log contract holds
+        here, independently locked so a drifted row can't wedge the whole batch.
         """
         await run_migrations(test_pool)
         contact = await create_test_contact_pg(test_pool)
+        repo = CandidateEventsRepository(test_pool)
+        good_id = await repo.append(
+            contact_id=contact.id,
+            event_type=EventType.ADDED_TO_PIPELINE,
+            payload={"disposition": "wants_program"},
+            created_by=777,
+        )
         await test_pool.execute(
             """
             INSERT INTO call_bot.candidate_events
@@ -385,6 +411,13 @@ class TestRepository:
             {},
             777,
         )
-        repo = CandidateEventsRepository(test_pool)
-        with pytest.raises(ValueError):
-            await repo.get_batch_for_contacts([contact.id])
+
+        with capture_logs() as logs:
+            batch = await repo.get_batch_for_contacts([contact.id])
+
+        assert [e.id for e in batch[contact.id]] == [good_id]
+        skipped = [e for e in logs if e["event"] == "candidate_event_unknown_type"]
+        assert len(skipped) == 1
+        assert skipped[0]["log_level"] == "error"
+        assert skipped[0]["event_type"] == "__bogus_event__"
+        assert skipped[0]["contact_id"] == contact.id

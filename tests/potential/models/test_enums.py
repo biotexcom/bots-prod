@@ -100,6 +100,14 @@ def test_track_d_event_types_exist() -> None:
     assert EventType.FLIGHT_RESCHEDULED.value == "flight_rescheduled"
 
 
+def test_contact_reassigned_event_type_exists() -> None:
+    """ReassignService writes this event; the reader coerces every row through
+    EventType(...), so the enum MUST know the value or every roster fold that
+    includes a reassigned contact crashes (prod incident 2026-06-08)."""
+    assert EventType.CONTACT_REASSIGNED.value == "contact_reassigned"
+    assert EventType("contact_reassigned") is EventType.CONTACT_REASSIGNED
+
+
 def test_track_kind_d_exists() -> None:
     assert TrackKind.D == "D"
 

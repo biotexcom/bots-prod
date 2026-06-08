@@ -20,6 +20,9 @@ _LIFECYCLE_TYPES: Final[frozenset[EventType]] = frozenset(
         EventType.CONTACT_JOINED_PROGRAM,
         EventType.CONTACT_NOT_JOINED_PROGRAM,
         EventType.CONTACT_REJECTED,
+        # Administrative hand-off, not a track action: a reassigned-but-unworked
+        # contact stays in its fresh cycle for the receiving manager.
+        EventType.CONTACT_REASSIGNED,
     }
 )
 

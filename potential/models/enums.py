@@ -30,6 +30,10 @@ class EventType(StrEnum):
     FLOWN = "flown"
     NOT_FLOWN = "not_flown"
     FLIGHT_RESCHEDULED = "flight_rescheduled"
+    # Administrative: ReassignService hands a contact to another manager. Written
+    # by reassign_service; carried so the event reader can coerce it (a roster
+    # fold that includes a reassigned contact must not crash). Not a track action.
+    CONTACT_REASSIGNED = "contact_reassigned"
 
 
 class TrackKind(StrEnum):

@@ -14,6 +14,38 @@ from potential.models.enums import EventType, FilterCategory
 logger = structlog.get_logger(__name__)
 
 
+def _row_to_event(row: asyncpg.Record) -> CandidateEvent | None:
+    """Build a CandidateEvent, skipping any row whose event_type is outside the
+    EventType enum.
+
+    A drifted / unknown event_type must NOT wedge the read: failing loudly here
+    aborts a contact's whole history read AND the obzvon-lock roster fold over
+    every other contact (prod incident 2026-06-08 — 'contact_reassigned' was
+    written but missing from the enum, crashing the gate). Skip the row and log
+    at ERROR so `TelegramErrorHandler` still forwards the drift to the error
+    topic — resilient read, no silent loss of visibility.
+    """
+    raw_type = row["event_type"]
+    try:
+        event_type = EventType(raw_type)
+    except ValueError:
+        logger.exception(
+            "candidate_event_unknown_type",
+            event_type=raw_type,
+            contact_id=row["contact_id"],
+            event_id=row["id"],
+        )
+        return None
+    return CandidateEvent(
+        id=row["id"],
+        contact_id=row["contact_id"],
+        event_type=event_type,
+        payload=row["payload"],
+        created_at=row["created_at"],
+        created_by=row["created_by"],
+    )
+
+
 class CandidateEventsRepository:
     __slots__ = ("_pool",)
 
@@ -216,17 +248,7 @@ class CandidateEventsRepository:
             """,
             contact_id,
         )
-        return [
-            CandidateEvent(
-                id=r["id"],
-                contact_id=r["contact_id"],
-                event_type=EventType(r["event_type"]),
-                payload=r["payload"],
-                created_at=r["created_at"],
-                created_by=r["created_by"],
-            )
-            for r in rows
-        ]
+        return [ev for r in rows if (ev := _row_to_event(r)) is not None]
 
     async def get_batch_for_contacts(
         self,
@@ -245,16 +267,9 @@ class CandidateEventsRepository:
         )
         result: dict[int, list[CandidateEvent]] = {cid: [] for cid in contact_ids}
         for r in rows:
-            result[r["contact_id"]].append(
-                CandidateEvent(
-                    id=r["id"],
-                    contact_id=r["contact_id"],
-                    event_type=EventType(r["event_type"]),
-                    payload=r["payload"],
-                    created_at=r["created_at"],
-                    created_by=r["created_by"],
-                ),
-            )
+            ev = _row_to_event(r)
+            if ev is not None:
+                result[ev.contact_id].append(ev)
         return result
 
     async def get_counts_by_category(

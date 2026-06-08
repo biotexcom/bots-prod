@@ -9,6 +9,7 @@ import structlog
 
 from libs.repositories.protocols import ManagerAuthChecker
 from potential.errors import ReassignTargetMissingError, ReassignWriteError
+from potential.models.enums import EventType
 from potential.services.list_cache import ListRowCache
 
 logger = structlog.get_logger(__name__)
@@ -64,9 +65,9 @@ class ReassignService:
                 await conn.execute(
                     "INSERT INTO call_bot.candidate_events"
                     " (contact_id, event_type, payload, created_by)"
-                    " VALUES ($1, 'contact_reassigned',"
-                    " $2::jsonb, $3)",
+                    " VALUES ($1, $2, $3::jsonb, $4)",
                     contact_id,
+                    EventType.CONTACT_REASSIGNED.value,
                     payload,
                     from_manager_id,
                 )

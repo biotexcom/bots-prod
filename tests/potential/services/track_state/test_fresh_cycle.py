@@ -86,5 +86,28 @@ def test_fresh_again_after_return_and_readd() -> None:
     assert compute_is_fresh_cycle(events) is True
 
 
+def test_reassign_alone_keeps_fresh_cycle() -> None:
+    """A contact handed to another manager but not yet worked is still fresh.
+
+    CONTACT_REASSIGNED is administrative, not a track action: it must not
+    masquerade as work-done and flip the contact out of its fresh cycle.
+    """
+    events = [
+        _ev(
+            1,
+            EventType.ADDED_TO_PIPELINE,
+            {"disposition": "wants_program"},
+            datetime(2026, 5, 1, 10, tzinfo=UTC),
+        ),
+        _ev(
+            2,
+            EventType.CONTACT_REASSIGNED,
+            {"to_manager_id": 2, "to_manager_name": "Zaynab"},
+            datetime(2026, 5, 2, 10, tzinfo=UTC),
+        ),
+    ]
+    assert compute_is_fresh_cycle(events) is True
+
+
 def test_not_fresh_when_no_events() -> None:
     assert compute_is_fresh_cycle([]) is False

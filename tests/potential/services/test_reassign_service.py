@@ -11,6 +11,7 @@ import asyncpg
 import pytest
 
 from potential.errors import ReassignTargetMissingError, ReassignWriteError
+from potential.models.enums import EventType
 from potential.services.list_cache import ListRowCache
 from potential.services.reassign_service import ReassignService
 
@@ -52,13 +53,17 @@ async def test_reassign_updates_db_and_writes_event() -> None:
     assert update_call.args[2] == 100
     insert_call = mock_conn.execute.call_args_list[1]
     assert "candidate_events" in insert_call.args[0]
-    assert "contact_reassigned" in insert_call.args[0]
+    # event_type is bound as a parameter (sourced from the EventType enum), not
+    # baked into the SQL as a raw literal — so writer and reader share one source
+    # of truth and a missing enum member would fail loudly (prod incident
+    # 2026-06-08: 'contact_reassigned' was written but absent from EventType).
+    assert insert_call.args[2] == EventType.CONTACT_REASSIGNED.value
     # Event attribution: the moved contact, the payload (target tid + name),
     # and created_by = the manager who handed it off (NOT the recipient).
     assert insert_call.args[1] == 100
-    payload = json.loads(insert_call.args[2])
+    payload = json.loads(insert_call.args[3])
     assert payload == {"to_manager_id": 2, "to_manager_name": "Мавлуда"}
-    assert insert_call.args[3] == 1
+    assert insert_call.args[4] == 1
 
 
 @pytest.mark.asyncio
