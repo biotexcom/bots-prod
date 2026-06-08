@@ -35,6 +35,19 @@ def test_next_batch_guard_uses_is_processed_not_inline_check() -> None:
     assert ".result is None" not in body
 
 
+def test_render_files_do_not_read_contact_disposition() -> None:
+    """The обзвон card/list derive готово/итог from Redis ContactState ONLY.
+    Neither render file may read ``contact.disposition`` — a re-call would
+    otherwise desync the DB итог from the Redis итог and re-freeze the list.
+    """
+    for rel in (
+        "features/trainee/render_card.py",
+        "features/trainee/render_batch.py",
+    ):
+        body = _read(rel)
+        assert "contact.disposition" not in body, f"{rel} reads contact.disposition"
+
+
 def test_reconcile_is_gone() -> None:
     for p in _CALL_BOT.rglob("*.py"):
         text = p.read_text(encoding="utf-8")
