@@ -4,11 +4,13 @@ Technical twin of `docs/call/calling.md`. Source of truth: `call_bot/` code.
 
 ## Card-state precedence — `render_card.py::format_card_text`
 
+The `disposition` arg `format_card_text` branches on is `selected_disposition(data.call_state)` — read from the Redis call-state blob ONLY, NEVER `data.contact.disposition` (the DB). See "Render source of truth (итог)" below.
+
 Checked in this order (first match wins):
 1. **DONE** — `call_state.result is not None`:
-   - disposition set → sections `section_call_result()` + `section_your_choice()`; `show_back=True`, `show_call = disposition in _CALL_AFTER_DISPOSITIONS`, `show_edit = call_state.answered and disposition not in TRASH_DISPOSITIONS`.
+   - disposition set → sections `section_call_result()` + `section_your_choice()`; `show_back=True`, `show_call = show_call_after_disposition(disposition)`, `show_edit = call_state.answered and disposition not in TRASH_DISPOSITIONS`.
    - result not in `SYSTEM_ERRORS` and no disposition → `show_disposition=True`, `disposition_type = "answer" if ANSWER else "not_reached"`, `show_back=False`.
-   - system error (`NOMONEY`/`BUSYOUT`) → `show_call=_show_call_after_result(...)`, blue button, not processed.
+   - system error (`NOMONEY`/`BUSYOUT`) → `show_call=show_call_after_result(...)`, blue button, not processed.
 2. **ERROR** — `before_call_error is not None`: `show_call = before_call_error != WRONG_PHONE`, `show_back=True`.
 3. **CALLING** — `started_at is not None`: `is_calling=True`, `show_back=False`, `show_edit = call_state.answered`.
 4. **INITIAL** — `CardFlags(show_call=True)`.
@@ -21,8 +23,9 @@ Checked in this order (first match wins):
 
 ## Button matrix constants
 
-- `_NO_CALL_COMBOS = {("ANSWER",16), ("FAIL",1), ("FAIL",41)}` — these results hide 📞.
-- `_CALL_AFTER_DISPOSITIONS = {NOT_TALKED, NO_AUDIO, NO_ANSWER, BUSY}` — only these bring 📞 back after a disposition.
+Both constants + their predicates live in `features/trainee/call_state_view.py` (moved out of `render_card.py` so card and list share one decision module):
+- `_NO_CALL_COMBOS = {("ANSWER",16), ("FAIL",1), ("FAIL",41)}` — these results hide 📞; tested via `show_call_after_result(state, cause)`.
+- `_CALL_AFTER_DISPOSITIONS = {NOT_TALKED, NO_AUDIO, NO_ANSWER, BUSY}` — only these bring 📞 back after a disposition; tested via `show_call_after_disposition(disposition)`.
 - `show_edit = call_state.answered and disposition not in TRASH_DISPOSITIONS` (trash → the form would 404).
 - Mini App edit button: `WebAppInfo(url=f"{webapp_url}/?contact_id={id}")` (`build_card_keyboard`, only when `show_edit and webapp_url`).
 - **All card buttons are `style="primary"` (blue).** Every button in `build_card_keyboard` (📞 call, 🔄 refresh, ✏️ edit-web_app, ◀ back) and `build_disposition_keyboard` (all answer + not-reached buttons) carries `style="primary"` — cosmetic only, no logic change. `style` is orthogonal to `web_app` (Bot API 9.4+; the mock validator passes it, see `tests/mock_server/tests/test_styled_webapp_button.py`).
@@ -46,6 +49,15 @@ Checked in this order (first match wins):
 ## Files
 
 `features/trainee/handlers/card.py`, `services/call_service.py`, `features/trainee/render_card.py`, `features/trainee/templates/contact_card.py`, `features/trainee/templates/archive.py`, `repositories/redis_call_state.py`, `repositories/contact_repo.py` (`mark_called`), `api/routes/unitalk.py`, `services/unitalk_service.py`, `models/enums.py`, `models/call_state.py`, `errors.py`.
+
+## Render source of truth (итог)
+
+The card and the batch list derive готово/итог from the Redis `ContactState` ONLY, via `features/trainee/call_state_view.py`:
+- `selected_disposition(state)` — the single accessor the card reads (converts the stored value-string back to `Disposition`; empty/unknown → `None`, logs `unknown_disposition`, never raises). `contact.disposition` (DB) is the durable record, NEVER a render input.
+- `is_processed(state)` / `button_style(state)` — list готово + colour (see `system/batch-list.md`).
+- `show_call_after_result` / `show_call_after_disposition` — when 📞 reappears.
+
+A re-call (`RedisCallState.set_calling`) clears the Redis итог (`disposition=None`), so the card shows the disposition buttons again while the DB keeps the prior итог for analytics — the two re-converge when the trainee re-picks. The disposition handler patches `call_state` (not `contact`) for the immediate post-итог render (`handlers/disposition.py`). A drift-lock (`tests/call_bot/features/trainee/test_done_definition_drift.py::test_render_files_do_not_read_contact_disposition`) forbids any render file from reading `contact.disposition`. This closed a prod deadlock: a re-call desynced the DB итог (still set) from the Redis итог (cleared), freezing the trainee's list (Sabina 8542208463 + 2 more).
 
 ## Cross-links
 

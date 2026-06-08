@@ -23,11 +23,15 @@ NOTE: the `disposition_mismatch` ERROR log described in the deleted `trainee/con
 
 ## Redis mirror — «готово = выбран итог»
 
-The chosen итог is the **single** definition of "done" for the batch list (`_is_processed = state.disposition is not None`; see `system/batch-list.md`). On a successful `apply_disposition`, `_on_disposition` mirrors it into the Redis call-state blob **synchronously, before** the fire-and-forget render: `call_state.set_disposition(telegram_id, contact_id, disposition)` (`repositories/redis_call_state.py`). So the list renders «готово» + colour from Redis only — no DB read in render, no race.
+The chosen итог is the **single** definition of "done" for the batch list AND the card (`is_processed(state) = state.disposition is not None`, in `features/trainee/call_state_view.py`; see `system/batch-list.md` and "Render source of truth" below). On a successful `apply_disposition`, `_on_disposition` mirrors it into the Redis call-state blob **synchronously, before** the fire-and-forget render: `call_state.set_disposition(telegram_id, contact_id, disposition)` (`repositories/redis_call_state.py`). So both the list AND the card render «готово» + colour + итог from Redis only — no DB read in render, no race.
 
 - On `PipelineEntryWriteError` (the `wants_program`/`thinking` transaction rolled back) the mirror is **skipped** — popup + `logger.exception`, итог not counted as done, trainee retries. No silent loss.
-- Blob field discipline: `set_disposition` mutates only the `disposition` field; `set_result`/`set_error` **carry forward** the existing `disposition`; `set_calling` **clears** it (`disposition=None`) so a re-call (`_CALL_AFTER_DISPOSITIONS` whitelist) puts her back "in work" → blue until a new итог.
+- Blob field discipline: `set_disposition` mutates only the `disposition` field; `set_result`/`set_error` **carry forward** the existing `disposition`; `set_calling` **clears** it (`disposition=None`) so a re-call (`show_call_after_disposition` whitelist) puts her back "in work" → blue until a new итог. The immediate post-итог render patches `call_state` (not `contact`) so the card matches what it reads.
 - Wrong phone is a bot-set итог: `call_service.call` trashes with `wrong_number` and mirrors `set_disposition(..., "wrong_number")` synchronously (`system/calling.md`).
+
+## Render source of truth (итог)
+
+готово/итог for the обзвон card AND list come from the Redis `ContactState` ONLY, via `features/trainee/call_state_view.py` — `selected_disposition` (the card's итог accessor), `is_processed`/`button_style` (list), `show_call_after_result`/`show_call_after_disposition` (📞). The DB `contact.disposition` is the durable business record (status, pipeline, streak, analytics), never a render input. A re-call clears the Redis итог → the card reopens the disposition buttons while the DB keeps the prior итог; they re-converge when the trainee re-picks. Drift-lock: `tests/.../test_done_definition_drift.py::test_render_files_do_not_read_contact_disposition`. This closed a prod deadlock (DB итог set + Redis итог cleared on re-call → frozen list). See `system/calling.md`.
 
 ## Fate rules
 

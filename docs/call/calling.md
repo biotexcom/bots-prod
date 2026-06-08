@@ -129,6 +129,8 @@ Once she picks a status (see `call-disposition`) the card shows two labelled sec
 
 The headers are `Результат звонка:` / `Qo'ng'iroq natijasi:` and `Выбранный статус:` / `Tanlangan holat:`. After choosing a status the 📞 button comes back only for "Не поговорили", "Ничего не слышно", "Гудки, не берёт" and "Занято" — for every other status only `[◀️ К списку]` stays. The `✏️ Изменить` button is shown when the woman answered, except for the statuses that send her to the trash.
 
+**A repeated call reopens the status buttons.** When 📞 stayed after the previous result and the trainee presses it to call the woman again, the card goes back through the calling view (§2) and, when the new result arrives, shows the status buttons once more — never the old "already chosen" view. This is why a re-called woman is never stuck without a way to set her outcome (see `call-disposition`).
+
 ## 6. "Была в архиве" block
 
 If the woman was in the archive before, the card carries a small line near the top:

@@ -16,6 +16,8 @@ After every finished call the trainee **must** pick a status. The `◀️ К с�
 
 **Choosing the status is what marks her "done".** A woman only counts as finished — and her button on the list takes its colour — once a status is picked. The colour updates right away: green if she answered and was kept, red if the status sends her to the trash or marks her as not reached. A woman who was called but has no status yet stays **blue** and stays in the list, so she is never lost (see `call-batch-list`).
 
+**Calling her again replaces her status.** Four statuses keep 📞 on the card (`🔁 Не поговорили` / `🔁 Gaplashmadik`, `🔇 Ничего не слышно` / `🔇 Hech narsa eshitilmaydi`, `🔔 Гудки, не берёт` / `🔔 Javob bermayapti`, `☎️ Занято` / `☎️ Band`). If the trainee taps 📞 and calls such a woman again, then once the new call finishes she sees the status buttons again — her previous status is dropped and she picks a fresh one based on the new call. Until she picks the new status the woman is "not done" again (**blue**, still in the list), exactly as after a first call. This is why a re-called woman is never stuck on an already-chosen status with no way to change it.
+
 ## What each button does
 
 | Button RU / UZ | What happens to the woman |
