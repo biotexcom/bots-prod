@@ -12,8 +12,8 @@ from aiogram.exceptions import (
 )
 from aiogram.types import InlineKeyboardMarkup
 
-from call_bot.features.trainee.callbacks import TraineeAction
 from call_bot.features.trainee.call_state_view import button_style, is_processed
+from call_bot.features.trainee.callbacks import TraineeAction
 from call_bot.features.trainee.render_batch import (
     build_batch_keyboard,
     format_batch_text,

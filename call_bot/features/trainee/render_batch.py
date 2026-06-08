@@ -23,9 +23,7 @@ def format_batch_text(
     states: dict[int, ContactState],
 ) -> tuple[str, BatchFlags]:
     """Build batch list header text and flags."""
-    processed = sum(
-        1 for cid in batch if is_processed(states.get(cid, _DEFAULT_STATE))
-    )
+    processed = sum(1 for cid in batch if is_processed(states.get(cid, _DEFAULT_STATE)))
     all_processed = processed == len(batch)
 
     header = BatchListTemplates.batch_header(count=len(batch), processed=processed)

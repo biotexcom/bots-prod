@@ -13,8 +13,8 @@ from aiogram.utils.callback_answer import CallbackAnswer
 from dishka.integrations.aiogram import FromDishka, inject
 
 from call_bot.errors import BatchExhaustedError
-from call_bot.features.trainee.callbacks import TraineeAction
 from call_bot.features.trainee.call_state_view import is_processed
+from call_bot.features.trainee.callbacks import TraineeAction
 from call_bot.features.trainee.gate_recompute import fire_and_forget_recompute
 from call_bot.features.trainee.render_batch import (
     _DEFAULT_STATE,

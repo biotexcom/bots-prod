@@ -37,7 +37,9 @@ class TestIsProcessed:
 
 class TestButtonStyle:
     def test_no_itog_is_primary(self) -> None:
-        assert button_style(ContactState(result=CallResult.ANSWER, cause=16)) == "primary"
+        assert (
+            button_style(ContactState(result=CallResult.ANSWER, cause=16)) == "primary"
+        )
 
     def test_trash_itog_is_danger(self) -> None:
         state = ContactState(disposition=Disposition.WRONG_NUMBER.value)
