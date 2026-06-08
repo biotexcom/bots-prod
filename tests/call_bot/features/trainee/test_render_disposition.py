@@ -2,7 +2,7 @@
 
 from datetime import UTC, datetime
 
-from call_bot.features.trainee.render_batch import _is_processed
+from call_bot.features.trainee.call_state_view import is_processed
 from call_bot.features.trainee.render_card import (
     build_card_keyboard,
     build_disposition_keyboard,
@@ -129,39 +129,39 @@ class TestBuildCardKeyboardDisposition:
             assert "disposition" in row[0].callback_data
 
 
-# --- _is_processed with disposition ---
+# --- is_processed with disposition ---
 
 
 class TestIsProcessedDisposition:
     def test_is_processed_result_without_disposition(self) -> None:
         """Non-system result but no итог -> NOT processed (the bug fix)."""
         state = ContactState(result=CallResult.ANSWER, cause=16)
-        assert not _is_processed(state)
+        assert not is_processed(state)
 
     def test_is_processed_noanswer_without_disposition(self) -> None:
         """NOANSWER, no итог -> NOT processed."""
         state = ContactState(result=CallResult.NOANSWER, cause=16)
-        assert not _is_processed(state)
+        assert not is_processed(state)
 
     def test_is_processed_wrong_phone_without_disposition(self) -> None:
         """WRONG_PHONE error alone (no итог) -> NOT processed."""
         state = ContactState(before_call_error=CallError.WRONG_PHONE)
-        assert not _is_processed(state)
+        assert not is_processed(state)
 
     def test_is_processed_with_disposition(self) -> None:
         """Any итог set -> processed."""
         state = ContactState(result=CallResult.ANSWER, cause=16, disposition="thinking")
-        assert _is_processed(state)
+        assert is_processed(state)
 
     def test_is_processed_system_error(self) -> None:
         """System error (NOMONEY), no итог -> not processed."""
         state = ContactState(result=CallResult.NOMONEY, cause=16)
-        assert not _is_processed(state)
+        assert not is_processed(state)
 
     def test_is_processed_no_result(self) -> None:
         """No result -> not processed."""
         state = ContactState()
-        assert not _is_processed(state)
+        assert not is_processed(state)
 
 
 # --- DispositionTemplates button texts ---

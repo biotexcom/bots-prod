@@ -17,19 +17,19 @@ def test_is_processed_defined_exactly_once() -> None:
     hits = [
         p
         for p in _CALL_BOT.rglob("*.py")
-        if "def _is_processed(" in p.read_text(encoding="utf-8")
+        if "def is_processed(" in p.read_text(encoding="utf-8")
     ]
-    assert len(hits) == 1, f"_is_processed must be defined once, found: {hits}"
+    assert len(hits) == 1, f"is_processed must be defined once, found: {hits}"
 
 
 def test_is_processed_checks_disposition() -> None:
-    body = _read("features/trainee/render_batch.py")
+    body = _read("features/trainee/call_state_view.py")
     assert "return state.disposition is not None" in body
 
 
 def test_next_batch_guard_uses_is_processed_not_inline_check() -> None:
     body = _read("features/trainee/handlers/batch.py")
-    assert "_is_processed(" in body
+    assert "is_processed(" in body
     # No inline done-check that bypasses the single predicate.
     assert "state.disposition" not in body
     assert ".result is None" not in body

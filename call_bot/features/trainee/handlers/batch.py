@@ -14,10 +14,10 @@ from dishka.integrations.aiogram import FromDishka, inject
 
 from call_bot.errors import BatchExhaustedError
 from call_bot.features.trainee.callbacks import TraineeAction
+from call_bot.features.trainee.call_state_view import is_processed
 from call_bot.features.trainee.gate_recompute import fire_and_forget_recompute
 from call_bot.features.trainee.render_batch import (
     _DEFAULT_STATE,
-    _is_processed,
     fire_and_forget_batch_render,
     render_batch_list,
 )
@@ -102,7 +102,7 @@ async def handle_next_batch(
     # State 1: some contacts still unprocessed → toast, no change.
     if batch:
         states = await call_state.get_batch_states(telegram_id, batch)
-        if not all(_is_processed(states.get(cid, _DEFAULT_STATE)) for cid in batch):
+        if not all(is_processed(states.get(cid, _DEFAULT_STATE)) for cid in batch):
             callback_answer.text = BatchListTemplates.must_process_all_first()
             logger.info(
                 "next_batch_completed",

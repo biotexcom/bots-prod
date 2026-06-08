@@ -1,0 +1,56 @@
+"""Unit tests for the ContactState → UI decision module."""
+
+from structlog.testing import capture_logs
+
+from call_bot.features.trainee.call_state_view import (
+    button_style,
+    is_processed,
+    selected_disposition,
+)
+from call_bot.models.call_state import ContactState
+from call_bot.models.enums import CallResult, Disposition
+
+
+class TestSelectedDisposition:
+    def test_none_when_empty(self) -> None:
+        assert selected_disposition(ContactState()) is None
+
+    def test_returns_enum_for_valid_value(self) -> None:
+        state = ContactState(disposition=Disposition.NO_ANSWER.value)
+        assert selected_disposition(state) is Disposition.NO_ANSWER
+
+    def test_unknown_value_returns_none_and_warns(self) -> None:
+        state = ContactState(disposition="not_a_real_disposition")
+        with capture_logs() as logs:
+            assert selected_disposition(state) is None
+        assert any(e["event"] == "unknown_disposition" for e in logs)
+
+
+class TestIsProcessed:
+    def test_false_without_disposition(self) -> None:
+        assert is_processed(ContactState(result=CallResult.NOANSWER, cause=16)) is False
+
+    def test_true_with_disposition(self) -> None:
+        state = ContactState(disposition=Disposition.THINKING.value)
+        assert is_processed(state) is True
+
+
+class TestButtonStyle:
+    def test_no_itog_is_primary(self) -> None:
+        assert button_style(ContactState(result=CallResult.ANSWER, cause=16)) == "primary"
+
+    def test_trash_itog_is_danger(self) -> None:
+        state = ContactState(disposition=Disposition.WRONG_NUMBER.value)
+        assert button_style(state) == "danger"
+
+    def test_answered_non_trash_is_success(self) -> None:
+        state = ContactState(
+            result=CallResult.ANSWER, disposition=Disposition.WANTS_PROGRAM.value
+        )
+        assert button_style(state) == "success"
+
+    def test_not_reached_with_itog_is_danger(self) -> None:
+        state = ContactState(
+            result=CallResult.NOANSWER, disposition=Disposition.NO_ANSWER.value
+        )
+        assert button_style(state) == "danger"

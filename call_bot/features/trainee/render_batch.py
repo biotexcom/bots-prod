@@ -6,52 +6,16 @@ import structlog
 from aiogram import Bot
 from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
 
+from call_bot.features.trainee.call_state_view import button_style, is_processed
 from call_bot.features.trainee.callbacks import TraineeAction
 from call_bot.features.trainee.render_card import _edit_message
 from call_bot.features.trainee.templates import BatchListTemplates
 from call_bot.models.call_state import ContactState
-from call_bot.models.enums import TRASH_DISPOSITIONS, CallResult
 from call_bot.models.render_flags import BatchFlags
 from libs.telegram.colored_button import styled_button
 from libs.telegram.custom_emoji import TELEGRAM_EMOJI_ID
 
 _DEFAULT_STATE = ContactState()  # shared immutable instance
-
-# Disposition string values that paint the button red regardless of reachability.
-_TRASH_VALUES: frozenset[str] = frozenset(d.value for d in TRASH_DISPOSITIONS)
-
-
-def _is_processed(state: ContactState) -> bool:
-    """Готово (processed) iff an итог (disposition) is set.
-
-    Single source of truth used by every consumer: button colour
-    (contact_button_style), the all-done flag (format_batch_text), the «Новый
-    список» server guard, and the fresh-ad 📱 icon. A girl called without an
-    итог stays NOT processed → blue → still in the list. Wrong phone is no
-    longer special: it now receives a real bot-set итог (wrong_number) on the
-    auto-trash path, so the disposition check covers it.
-    """
-    return state.disposition is not None
-
-
-def contact_button_style(state: ContactState) -> str:
-    """Map ContactState to a Telegram button style (explicit precedence).
-
-    Top-down, first match wins:
-      1. no итог yet                       -> "primary" (blue)
-      2. итог is a trash disposition        -> "danger"  (red)
-      3. reached (ANSWER) + non-trash итог  -> "success" (green)
-      4. otherwise (not reached + итог)     -> "danger"  (red)
-
-    Branch 1 reuses ``_is_processed`` so "готово" has a single definition.
-    """
-    if not _is_processed(state):
-        return "primary"
-    if state.disposition in _TRASH_VALUES:
-        return "danger"
-    if state.result == CallResult.ANSWER:
-        return "success"
-    return "danger"
 
 
 def format_batch_text(
@@ -60,7 +24,7 @@ def format_batch_text(
 ) -> tuple[str, BatchFlags]:
     """Build batch list header text and flags."""
     processed = sum(
-        1 for cid in batch if _is_processed(states.get(cid, _DEFAULT_STATE))
+        1 for cid in batch if is_processed(states.get(cid, _DEFAULT_STATE))
     )
     all_processed = processed == len(batch)
 
@@ -99,13 +63,13 @@ def build_batch_keyboard(
 
     Fresh ad leads (id in fresh_ad_ids AND not yet processed this session) show
     a 📱 custom-emoji icon; every other contact shows the 📇 card icon (no
-    running number). Colour is normally contact_button_style; when `locked`
+    running number). Colour is normally button_style; when `locked`
     (obzvon discipline gate, Feature 2) EVERY button is forced red (danger),
     overriding the F1 status colour — the icons (📇 / 📱) stay unchanged.
     """
 
     def _style(state: ContactState) -> str:
-        return "danger" if locked else contact_button_style(state)
+        return "danger" if locked else button_style(state)
 
     rows: list[list[InlineKeyboardButton]] = []
 
@@ -124,7 +88,7 @@ def build_batch_keyboard(
     for cid in batch:
         state = states.get(cid, _DEFAULT_STATE)
         cd = TraineeAction(action="contact", contact_id=cid).pack()
-        if cid in fresh_ad_ids and not _is_processed(state):
+        if cid in fresh_ad_ids and not is_processed(state):
             buttons.append(
                 InlineKeyboardButton(
                     text=" ",  # non-empty placeholder; only the custom emoji shows

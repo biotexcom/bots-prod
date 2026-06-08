@@ -13,10 +13,9 @@ from aiogram.exceptions import (
 from aiogram.types import InlineKeyboardMarkup
 
 from call_bot.features.trainee.callbacks import TraineeAction
+from call_bot.features.trainee.call_state_view import button_style, is_processed
 from call_bot.features.trainee.render_batch import (
-    _is_processed,
     build_batch_keyboard,
-    contact_button_style,
     format_batch_text,
 )
 from call_bot.features.trainee.render_card import (
@@ -77,7 +76,7 @@ def _make_phones(phone: str = "+79001234567") -> list[ContactPhone]:
     ]
 
 
-# --- contact_button_style ---
+# --- button_style ---
 
 
 class TestContactButtonStyle:
@@ -97,30 +96,30 @@ class TestContactButtonStyle:
         ],
     )
     def test_blue_until_disposition(self, state: ContactState) -> None:
-        assert contact_button_style(state) == "primary"
+        assert button_style(state) == "primary"
 
     def test_red_for_trash_disposition(self) -> None:
         state = ContactState(disposition=Disposition.WRONG_NUMBER.value)
-        assert contact_button_style(state) == "danger"
+        assert button_style(state) == "danger"
 
     def test_green_when_reached_and_not_trashed(self) -> None:
         state = ContactState(
             result=CallResult.ANSWER, disposition=Disposition.WANTS_PROGRAM.value
         )
-        assert contact_button_style(state) == "success"
+        assert button_style(state) == "success"
 
     def test_red_for_not_reached_disposition(self) -> None:
         state = ContactState(
             result=CallResult.NOANSWER, disposition=Disposition.NO_ANSWER.value
         )
-        assert contact_button_style(state) == "danger"
+        assert button_style(state) == "danger"
 
     def test_red_when_reached_but_trashed(self) -> None:
         # Precedence: trash arm wins over the ANSWER/green arm.
         state = ContactState(
             result=CallResult.ANSWER, disposition=Disposition.REJECTED.value
         )
-        assert contact_button_style(state) == "danger"
+        assert button_style(state) == "danger"
 
 
 # --- format_card_text ---
@@ -593,53 +592,53 @@ class TestShowCallChanges:
         assert flags.show_disposition is True
 
 
-# --- _is_processed ---
+# --- is_processed ---
 
 
 class TestIsProcessed:
     """Готово (processed) iff a disposition (итог) is set — nothing else."""
 
     def test_no_disposition_not_processed(self) -> None:
-        assert _is_processed(ContactState()) is False
+        assert is_processed(ContactState()) is False
 
     def test_answered_without_disposition_not_processed(self) -> None:
         # THE bug fix: called (ANSWER) but no итог chosen → still NOT done.
-        assert _is_processed(ContactState(result=CallResult.ANSWER)) is False
+        assert is_processed(ContactState(result=CallResult.ANSWER)) is False
 
     def test_noanswer_without_disposition_not_processed(self) -> None:
-        assert _is_processed(ContactState(result=CallResult.NOANSWER)) is False
+        assert is_processed(ContactState(result=CallResult.NOANSWER)) is False
 
     def test_busy_without_disposition_not_processed(self) -> None:
-        assert _is_processed(ContactState(result=CallResult.BUSY, cause=17)) is False
+        assert is_processed(ContactState(result=CallResult.BUSY, cause=17)) is False
 
     def test_fail_without_disposition_not_processed(self) -> None:
-        assert _is_processed(ContactState(result=CallResult.FAIL, cause=1)) is False
+        assert is_processed(ContactState(result=CallResult.FAIL, cause=1)) is False
 
     def test_nomoney_not_processed(self) -> None:
         """NOMONEY = system error, no итог → not processed."""
-        assert _is_processed(ContactState(result=CallResult.NOMONEY, cause=16)) is False
+        assert is_processed(ContactState(result=CallResult.NOMONEY, cause=16)) is False
 
     def test_busyout_not_processed(self) -> None:
         """BUSYOUT = system error (all lines busy), no итог → not processed."""
-        assert _is_processed(ContactState(result=CallResult.BUSYOUT, cause=16)) is False
+        assert is_processed(ContactState(result=CallResult.BUSYOUT, cause=16)) is False
 
     def test_wrong_phone_without_disposition_not_processed(self) -> None:
         # Wrong phone alone is no longer "done" — only a disposition is.
         state = ContactState(before_call_error=CallError.WRONG_PHONE)
-        assert _is_processed(state) is False
+        assert is_processed(state) is False
 
     def test_calling_not_processed(self) -> None:
-        assert _is_processed(ContactState(started_at=123.0)) is False
+        assert is_processed(ContactState(started_at=123.0)) is False
 
-    def test_any_disposition_is_processed(self) -> None:
+    def test_any_dispositionis_processed(self) -> None:
         state = ContactState(disposition=Disposition.NO_ANSWER.value)
-        assert _is_processed(state) is True
+        assert is_processed(state) is True
 
-    def test_disposition_even_on_system_error_is_processed(self) -> None:
+    def test_disposition_even_on_system_erroris_processed(self) -> None:
         state = ContactState(
             result=CallResult.NOMONEY, disposition=Disposition.NOT_TALKED.value
         )
-        assert _is_processed(state) is True
+        assert is_processed(state) is True
 
 
 # --- format_batch_text NOMONEY not counted as processed ---

@@ -1,0 +1,74 @@
+"""ContactState → UI semantics — pure view functions (no I/O).
+
+Single home for every render decision derived from the Redis call state, so the
+contact card and the batch list can never diverge on what "готово"/итог means.
+Both renderers import from here; neither re-derives the rules locally.
+
+Redis ``ContactState`` is the SINGLE source of truth for what the obzvon UI
+renders. The DB stays the durable business record and is never read back for the
+in-session card/list render — see ``selected_disposition``.
+"""
+
+from __future__ import annotations
+
+import structlog
+
+from call_bot.models.call_state import ContactState
+from call_bot.models.enums import TRASH_DISPOSITIONS, CallResult, Disposition
+
+logger = structlog.get_logger(__name__)
+
+# Disposition string values that paint the list button red regardless of reach.
+_TRASH_VALUES: frozenset[str] = frozenset(d.value for d in TRASH_DISPOSITIONS)
+
+
+def selected_disposition(state: ContactState) -> Disposition | None:
+    """The итог the obzvon UI renders, taken from Redis call state ONLY.
+
+    Source-of-truth accessor. ``ContactState.disposition`` is stored as the raw
+    enum *value* string; convert it back to ``Disposition`` so callers keep a
+    typed value. An empty/unknown string yields ``None`` (never raises) — same
+    defensive pattern as ``_parse_call_result``: a corrupt blob must not crash
+    the render, it self-heals to the "no итог yet" view.
+    """
+    raw = state.disposition
+    if not raw:
+        return None
+    try:
+        return Disposition(raw)
+    except ValueError:
+        logger.warning("unknown_disposition", raw_disposition=raw)
+        return None
+
+
+def is_processed(state: ContactState) -> bool:
+    """Готово (processed) iff an итог (disposition) is set.
+
+    Single source of truth used by every consumer: button colour
+    (``button_style``), the all-done flag (``format_batch_text``), the «Новый
+    список» server guard, and the fresh-ad 📱 icon. A girl called without an
+    итог stays NOT processed → blue → still in the list. Wrong phone is no
+    longer special: it now receives a real bot-set итог (wrong_number) on the
+    auto-trash path, so the disposition check covers it.
+    """
+    return state.disposition is not None
+
+
+def button_style(state: ContactState) -> str:
+    """Map ContactState to a Telegram button style (explicit precedence).
+
+    Top-down, first match wins:
+      1. no итог yet                       -> "primary" (blue)
+      2. итог is a trash disposition        -> "danger"  (red)
+      3. reached (ANSWER) + non-trash итог  -> "success" (green)
+      4. otherwise (not reached + итог)     -> "danger"  (red)
+
+    Branch 1 reuses ``is_processed`` so "готово" has a single definition.
+    """
+    if not is_processed(state):
+        return "primary"
+    if state.disposition in _TRASH_VALUES:
+        return "danger"
+    if state.result == CallResult.ANSWER:
+        return "success"
+    return "danger"
