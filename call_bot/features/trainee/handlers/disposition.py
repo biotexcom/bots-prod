@@ -71,10 +71,14 @@ async def _on_disposition(
         )
         return
 
-    # Mirror итог into Redis synchronously so the batch list renders готово +
-    # colour from Redis only (no DB read in render). DB write already committed.
+    # Mirror итог into Redis synchronously so the batch list AND the card render
+    # готово + colour from Redis only (no DB read in render). DB write already
+    # committed.
     await call_state.set_disposition(telegram_id, contact_id, disposition)
 
+    # Patch the call_state copy (not contact): the card reads the итог from
+    # call_state.disposition via selected_disposition(), so the immediate
+    # post-итог render must carry it there to show готово before the next fetch.
     patched_state = replace(data.call_state, disposition=disposition)
     fresh_data = replace(data, call_state=patched_state)
 
