@@ -423,3 +423,61 @@ class TestDispositionRedisMirror:
         )
 
         call_state.set_disposition.assert_not_awaited()
+
+
+class TestDispositionRenderSource:
+    """The post-итог render must patch the Redis-mirror copy (call_state), not
+    the DB copy (contact), so it matches what the card now reads."""
+
+    @staticmethod
+    def _callback(telegram_id: int = 100) -> AsyncMock:
+        callback = AsyncMock()
+        callback.bot = AsyncMock()
+        callback.from_user = MagicMock()
+        callback.from_user.id = telegram_id
+        return callback
+
+    @staticmethod
+    def _settings() -> MagicMock:
+        settings = MagicMock()
+        settings.call.webapp_url = "https://example.test/webapp"
+        return settings
+
+    async def test_render_data_patches_call_state_not_contact(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        captured: dict[str, CardData] = {}
+
+        def _capture(
+            bot: object, telegram_id: int, data: CardData, *, webapp_url: str = ""
+        ) -> None:
+            captured["data"] = data
+
+        monkeypatch.setattr(
+            "call_bot.features.trainee.handlers.disposition.fire_and_forget_render",
+            _capture,
+        )
+
+        callback = self._callback()
+        callback_data = TraineeAction(
+            action="disposition", contact_id=10, value=Disposition.NO_ANSWER
+        )
+        callback_answer = CallbackAnswer(answered=False, disabled=False)
+        card_fetcher = AsyncMock()
+        card_fetcher.get_card_data.return_value = _make_card_data(contact_id=10)
+        disposition_service = AsyncMock()
+        call_state = AsyncMock()
+
+        await _on_disposition(
+            callback,
+            callback_data,
+            callback_answer,
+            disposition_service,
+            card_fetcher,
+            call_state,
+            self._settings(),
+        )
+
+        rendered = captured["data"]
+        assert rendered.call_state.disposition == Disposition.NO_ANSWER
+        assert rendered.contact.disposition is None  # DB copy not a render input

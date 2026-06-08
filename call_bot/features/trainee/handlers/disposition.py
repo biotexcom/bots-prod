@@ -75,8 +75,8 @@ async def _on_disposition(
     # colour from Redis only (no DB read in render). DB write already committed.
     await call_state.set_disposition(telegram_id, contact_id, disposition)
 
-    patched_contact = replace(data.contact, disposition=disposition)
-    fresh_data = replace(data, contact=patched_contact)
+    patched_state = replace(data.call_state, disposition=disposition)
+    fresh_data = replace(data, call_state=patched_state)
 
     fire_and_forget_render(
         callback.bot,
