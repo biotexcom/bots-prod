@@ -17,9 +17,7 @@ from libs.ad_intake.channel import Channel  # noqa: E402
 from libs.ad_intake.repo import AdIntakeRepository  # noqa: E402
 from libs.ad_intake.service import IntakeService  # noqa: E402
 
-_CH = Channel(
-    source="telegram_ad", pool_flag_column="receives_ad_leads", icon="x"
-)
+_CH = Channel(source="telegram_ad", pool_flag_column="receives_ad_leads", icon="x")
 
 
 async def _seed_trainee_at_9(pool: asyncpg.Pool, tid: int = 9001) -> int:

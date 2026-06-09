@@ -39,7 +39,9 @@ def service(
     program_type_writer: AsyncMock,
 ) -> AnalysisService:
     return AnalysisService(
-        writer=writer, bulk=bulk, program_type_writer=program_type_writer,
+        writer=writer,
+        bulk=bulk,
+        program_type_writer=program_type_writer,
     )
 
 
@@ -428,7 +430,8 @@ async def test_set_program_type_calls_writer_and_logs(
     )
     assert updated is True
     program_type_writer.set_program_type.assert_awaited_once_with(
-        42, "surrogate_donor",
+        42,
+        "surrogate_donor",
     )
 
 
@@ -451,6 +454,8 @@ async def test_set_program_type_rejects_invalid_value(
 ) -> None:
     with pytest.raises(ValueError):
         await service.set_program_type(
-            contact_id=42, telegram_id=99, program_type="invalid",
+            contact_id=42,
+            telegram_id=99,
+            program_type="invalid",
         )
     program_type_writer.set_program_type.assert_not_awaited()

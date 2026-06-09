@@ -33,9 +33,7 @@ class ScheduledJob:
 
 
 def _log_job_error(event: JobExecutionEvent) -> None:
-    logger.error(
-        "scheduled_job_failed", job_id=event.job_id, exc_info=event.exception
-    )
+    logger.error("scheduled_job_failed", job_id=event.job_id, exc_info=event.exception)
 
 
 def create_scheduler() -> AsyncIOScheduler:

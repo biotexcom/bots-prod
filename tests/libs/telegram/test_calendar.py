@@ -11,12 +11,32 @@ from libs.common.timezone import business_today
 _WEEKDAYS_RU = ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"]
 _WEEKDAYS_UZ = ["Du", "Se", "Cho", "Pa", "Ju", "Sha", "Ya"]
 _MONTHS_RU = [
-    "января", "февраля", "марта", "апреля", "мая", "июня",
-    "июля", "августа", "сентября", "октября", "ноября", "декабря",
+    "января",
+    "февраля",
+    "марта",
+    "апреля",
+    "мая",
+    "июня",
+    "июля",
+    "августа",
+    "сентября",
+    "октября",
+    "ноября",
+    "декабря",
 ]
 _MONTHS_UZ = [
-    "yanvar", "fevral", "mart", "aprel", "may", "iyun",
-    "iyul", "avgust", "sentyabr", "oktyabr", "noyabr", "dekabr",
+    "yanvar",
+    "fevral",
+    "mart",
+    "aprel",
+    "may",
+    "iyun",
+    "iyul",
+    "avgust",
+    "sentyabr",
+    "oktyabr",
+    "noyabr",
+    "dekabr",
 ]
 
 
@@ -258,7 +278,10 @@ class TestCallbackData:
         from libs.telegram.calendar import CalendarAct, CalendarCallback
 
         packed = CalendarCallback(
-            act=CalendarAct.day, year=2026, month=5, day=11,
+            act=CalendarAct.day,
+            year=2026,
+            month=5,
+            day=11,
         ).pack()
         assert packed == "simple_calendar:DAY:2026:5:11"
 

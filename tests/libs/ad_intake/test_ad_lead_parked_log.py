@@ -12,9 +12,7 @@ from libs.ad_intake.channel import Channel
 from libs.ad_intake.models import AdDedupMatch
 from libs.ad_intake.service import IntakeService
 
-_CH = Channel(
-    source="telegram_ad", pool_flag_column="receives_ad_leads", icon="x"
-)
+_CH = Channel(source="telegram_ad", pool_flag_column="receives_ad_leads", icon="x")
 
 
 def _make_submit_repo(*, dedup: AdDedupMatch | None) -> AsyncMock:

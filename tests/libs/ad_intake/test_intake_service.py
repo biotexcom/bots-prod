@@ -10,9 +10,7 @@ import pytest
 
 from libs.ad_intake import AdDedupMatch, Channel, IntakeService, ManagerSeat
 
-_TG = Channel(
-    source="telegram_ad", pool_flag_column="receives_ad_leads", icon="i"
-)
+_TG = Channel(source="telegram_ad", pool_flag_column="receives_ad_leads", icon="i")
 
 
 def _make_repo(

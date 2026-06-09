@@ -64,9 +64,7 @@ async def test_make_obzvon_rerender_renders_only_on_list(monkeypatch) -> None:
     async def fake_render(bot, tid, batch, states, msg_id, **kw):
         rendered.append(tid)
 
-    monkeypatch.setattr(
-        "call_bot.services.lock_sweep.render_batch_list", fake_render
-    )
+    monkeypatch.setattr("call_bot.services.lock_sweep.render_batch_list", fake_render)
     on_list = _fake_session(main_msg_id=10, tab="obzvon", contact=None, batch=[1])
     rerender = make_obzvon_rerender(
         bot=AsyncMock(),
