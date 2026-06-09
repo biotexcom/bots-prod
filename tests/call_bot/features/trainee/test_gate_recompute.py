@@ -89,8 +89,19 @@ async def test_make_obzvon_rerender_renders_only_on_list(monkeypatch) -> None:
     assert rendered == []  # card open → guard skips
 
 
-def test_obzvon_locked_toast_bilingual() -> None:
+def test_obzvon_locked_ru() -> None:
+    assert BatchListTemplates.obzvon_locked() == (
+        "⚠️ В Потенциальных есть девушки без задачи. "
+        "Назначь действие — и обзвон разблокируется"
+    )
+
+
+def test_obzvon_locked_uz() -> None:
     _lang_var.set("uz")
-    assert "Potensial" in BatchListTemplates.obzvon_locked()
-    _lang_var.set("ru")
-    assert "Потенциальных" in BatchListTemplates.obzvon_locked()
+    try:
+        assert BatchListTemplates.obzvon_locked() == (
+            "⚠️ Potensiallarda vazifasiz qizlar bor. "
+            "Harakat tayinlang — qo'ng'iroq ochiladi"
+        )
+    finally:
+        _lang_var.set("ru")

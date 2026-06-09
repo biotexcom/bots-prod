@@ -47,8 +47,14 @@ class BatchListTemplates:
     def obzvon_locked() -> str:
         """Toast shown when the obzvon is locked by the potential-roster gate."""
         return _t(
-            ru="🔒 Сначала назначь действия в Потенциальных",
-            uz="🔒 Avval Potensiallarda harakatlarni tayinlang",
+            ru=(
+                "⚠️ В Потенциальных есть девушки без задачи. "
+                "Назначь действие — и обзвон разблокируется"
+            ),
+            uz=(
+                "⚠️ Potensiallarda vazifasiz qizlar bor. "
+                "Harakat tayinlang — qo'ng'iroq ochiladi"
+            ),
         )
 
     @staticmethod
