@@ -48,6 +48,7 @@ def _coord(
         call_state=AsyncMock(),
         settings=AsyncMock(),
         gate=AsyncMock(),
+        bot=AsyncMock(),
     )
 
 

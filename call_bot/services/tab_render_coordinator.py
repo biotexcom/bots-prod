@@ -23,6 +23,7 @@ from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
 import structlog
+from aiogram import Bot
 from aiogram.types import InlineKeyboardMarkup
 
 from call_bot.errors import ContactNotFoundError
@@ -34,6 +35,7 @@ from call_bot.features.trainee.render_batch import (
 from call_bot.features.trainee.render_card import build_card_content
 from call_bot.repositories.redis_call_state import RedisCallState
 from call_bot.repositories.redis_session import RedisTraineeSession
+from call_bot.services.lock_sweep import make_obzvon_rerender
 from call_bot.services.main_message_service import MainMessageService
 from call_bot.services.protocols import CardDataFetcher
 from libs.config import Settings
@@ -92,6 +94,7 @@ class SwitchResult:
 
 class TabRenderCoordinator:
     __slots__ = (
+        "_bot",
         "_call_state",
         "_card_fetcher",
         "_gate",
@@ -114,6 +117,7 @@ class TabRenderCoordinator:
         call_state: RedisCallState,
         settings: Settings,
         gate: ObzvonGateReader,
+        bot: Bot,
         qa: QATabHandler | None = None,
     ) -> None:
         self._card_fetcher = card_fetcher
@@ -124,6 +128,7 @@ class TabRenderCoordinator:
         self._call_state = call_state
         self._settings = settings
         self._gate = gate
+        self._bot = bot
         self._qa = qa
 
     async def switch_tab(
@@ -190,6 +195,16 @@ class TabRenderCoordinator:
                 content_kb=kb,
                 blocked_tabs=blocked_tabs,
             )
+            # Self-heal + repaint-on-flip AFTER the render is awaited: active_tab
+            # ("obzvon") + main_msg_id are now persisted, so the rerender guard
+            # reads the post-render session (ordering matters — Part B).
+            rerender = make_obzvon_rerender(
+                bot=self._bot,
+                session=self._session,
+                call_state=self._call_state,
+                settings=self._settings,
+            )
+            fire_and_forget_recompute(self._gate, telegram_id, rerender)
         else:
             text, kb = await self._render_potential(telegram_id)
             # Persist the active tab SYNCHRONOUSLY before firing the background
@@ -273,9 +288,9 @@ class TabRenderCoordinator:
         self,
         telegram_id: int,
     ) -> tuple[str, InlineKeyboardMarkup]:
-        # Self-heal the obzvon-lock flag on every obzvon entry (off the critical
-        # path): a fix in the Потенциальные tab → switch to Обзвон → unlocked.
-        fire_and_forget_recompute(self._gate, telegram_id)
+        # The self-heal recompute is fired by switch_tab AFTER the obzvon render
+        # is awaited (so the rerender guard reads the post-render session) — see
+        # the obzvon branch of switch_tab. Do NOT fire it here (ordering — Part B).
         current = await self._session.get_current_contact_id(telegram_id)
         if current is not None:
             content = await self._fetch_card(telegram_id, current)

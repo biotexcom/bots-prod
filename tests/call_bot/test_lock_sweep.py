@@ -8,6 +8,7 @@ from unittest.mock import AsyncMock
 import main
 from call_bot.services.lock_sweep import (
     obzvon_list_rerender_target,
+    recompute_and_rerender,
     run_lock_sweep,
 )
 from libs.common.timezone import TASHKENT
@@ -43,6 +44,7 @@ async def test_rerender_target_card_open_is_none() -> None:
 
 async def test_sweep_recomputes_every_trainee_and_isolates_failures() -> None:
     gate = AsyncMock()
+    gate.is_obzvon_locked.return_value = False  # previous unlocked → each result flips
     gate.recompute.side_effect = [True, ConnectionError("x"), False]  # middle fails
     rerender = AsyncMock()
     summary = await run_lock_sweep(trainee_ids=[1, 2, 3], gate=gate, rerender=rerender)
@@ -52,9 +54,30 @@ async def test_sweep_recomputes_every_trainee_and_isolates_failures() -> None:
     assert summary.trainees == 3
 
 
+async def test_recompute_and_rerender_repaints_on_flip() -> None:
+    gate = AsyncMock()
+    gate.is_obzvon_locked.return_value = True   # previous = locked
+    gate.recompute.return_value = False         # new = unlocked → FLIP
+    rerender = AsyncMock()
+    new = await recompute_and_rerender(7, gate=gate, rerender=rerender)
+    assert new is False
+    rerender.assert_awaited_once_with(7, False)
+
+
+async def test_recompute_and_rerender_no_edit_when_unchanged() -> None:
+    gate = AsyncMock()
+    gate.is_obzvon_locked.return_value = True
+    gate.recompute.return_value = True          # new == previous → NO flip
+    rerender = AsyncMock()
+    new = await recompute_and_rerender(7, gate=gate, rerender=rerender)
+    assert new is True
+    rerender.assert_not_awaited()
+
+
 async def test_sweep_rerenders_with_locked_flag() -> None:
     gate = AsyncMock()
-    gate.recompute.return_value = True
+    gate.is_obzvon_locked.return_value = False   # previous = unlocked
+    gate.recompute.return_value = True           # new = locked → flip
     rerender = AsyncMock()
     await run_lock_sweep(trainee_ids=[1], gate=gate, rerender=rerender)
     rerender.assert_awaited_once_with(1, True)

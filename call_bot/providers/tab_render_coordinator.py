@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from aiogram import Bot
 from dishka import Provider, Scope, provide
 
 from call_bot.repositories.redis_call_state import RedisCallState
@@ -29,6 +30,7 @@ class TabRenderCoordinatorProvider(Provider):
         call_state: RedisCallState,
         settings: Settings,
         gate: ObzvonGateReader,
+        bot: Bot,
         qa: QATabHandler,
     ) -> TabRenderCoordinator:
         return TabRenderCoordinator(
@@ -40,5 +42,6 @@ class TabRenderCoordinatorProvider(Provider):
             call_state=call_state,
             settings=settings,
             gate=gate,
+            bot=bot,
             qa=qa,
         )

@@ -25,6 +25,7 @@ from call_bot.features.trainee.templates import BatchListTemplates
 from call_bot.repositories.redis_call_state import RedisCallState
 from call_bot.repositories.redis_session import RedisTraineeSession
 from call_bot.services.batch_service import BatchService
+from call_bot.services.lock_sweep import make_obzvon_rerender
 from call_bot.services.main_message_service import MainMessageService
 from call_bot.services.protocols import BatchFetcher
 from libs.config import Settings
@@ -66,7 +67,10 @@ async def handle_on_back(
             fresh_ad_ids=frozenset(fresh),
             locked=locked,
         )
-    fire_and_forget_recompute(gate, telegram_id)
+    rerender = make_obzvon_rerender(
+        bot=bot, session=trainee_session, call_state=call_state, settings=settings
+    )
+    fire_and_forget_recompute(gate, telegram_id, rerender)
     logger.info("obzvon_back_to_list_unblocked", telegram_id=telegram_id)
 
 

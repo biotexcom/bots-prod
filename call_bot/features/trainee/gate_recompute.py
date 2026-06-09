@@ -9,9 +9,11 @@ the task is never GC'd mid-flight and its errors surface (→ error topic).
 from __future__ import annotations
 
 import asyncio
+from collections.abc import Awaitable, Callable
 
 import structlog
 
+from call_bot.services.lock_sweep import recompute_and_rerender
 from libs.repositories.protocols import ObzvonGateReader
 
 logger = structlog.get_logger(__name__)
@@ -25,11 +27,23 @@ def _on_done(task: asyncio.Task[bool]) -> None:
         logger.error("obzvon_lock_recompute_task_failed", exc_info=task.exception())
 
 
-def fire_and_forget_recompute(gate: ObzvonGateReader, telegram_id: int) -> None:
-    """Recompute the trainee's obzvon lock in the background (never blocks UI)."""
-    task = asyncio.create_task(
-        gate.recompute(telegram_id), name=f"gate-recompute-{telegram_id}"
+def fire_and_forget_recompute(
+    gate: ObzvonGateReader,
+    telegram_id: int,
+    rerender: Callable[[int, bool], Awaitable[None]] | None = None,
+) -> None:
+    """Recompute the trainee's obzvon lock in the background (never blocks UI).
+
+    When `rerender` is given (обзвон-entry callers), repaint the list on a flip
+    via the shared `recompute_and_rerender`. When None (pipeline-entry callers
+    with no render deps) just recompute — the flip repaints on the next entry.
+    """
+    coro = (
+        recompute_and_rerender(telegram_id, gate=gate, rerender=rerender)
+        if rerender is not None
+        else gate.recompute(telegram_id)
     )
+    task = asyncio.create_task(coro, name=f"gate-recompute-{telegram_id}")
     _pending.add(task)
     task.add_done_callback(_on_done)
 

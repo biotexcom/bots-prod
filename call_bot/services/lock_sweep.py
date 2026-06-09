@@ -12,7 +12,12 @@ from dataclasses import dataclass
 from typing import Protocol
 
 import structlog
+from aiogram import Bot
 
+from call_bot.features.trainee.render_batch import render_batch_list
+from call_bot.repositories.redis_call_state import RedisCallState
+from call_bot.repositories.redis_session import RedisTraineeSession
+from libs.config import Settings
 from libs.repositories.protocols import ObzvonGateReader
 
 logger = structlog.get_logger(__name__)
@@ -48,6 +53,63 @@ async def obzvon_list_rerender_target(
     return main_msg_id
 
 
+async def recompute_and_rerender(
+    telegram_id: int,
+    *,
+    gate: ObzvonGateReader,
+    rerender: Callable[[int, bool], Awaitable[None]],
+) -> bool:
+    """Recompute the lock; re-render ONLY when the cached flag flips.
+
+    Reads the previous cached flag (O(1)), recomputes, and re-renders the обзвон
+    list only when `new != previous` — so a flip (red↔blue) repaints within ~1s
+    while an unchanged flag never edits the message. Shared by the nightly sweep
+    AND every обзвон-entry recompute. Returns the new flag (callers count locks).
+    """
+    previous = await gate.is_obzvon_locked(telegram_id)
+    new = await gate.recompute(telegram_id)
+    if new != previous:
+        await rerender(telegram_id, new)
+    return new
+
+
+def make_obzvon_rerender(
+    *,
+    bot: Bot,
+    session: RedisTraineeSession,
+    call_state: RedisCallState,
+    settings: Settings,
+) -> Callable[[int, bool], Awaitable[None]]:
+    """Build the shared rerender closure (guard + render_batch_list).
+
+    No-op unless the trainee is on the обзвон LIST (not a card, обзвон tab,
+    live main message) — never clobbers a card / another tab. Identical for the
+    nightly sweep and every entry path.
+    """
+
+    async def rerender(telegram_id: int, locked: bool) -> None:
+        main_msg_id = await obzvon_list_rerender_target(session, telegram_id)
+        if main_msg_id is None:
+            return
+        batch = await session.get_batch(telegram_id) or []
+        states = (
+            await call_state.get_batch_states(telegram_id, batch) if batch else {}
+        )
+        fresh = await session.get_batch_ad_fresh(telegram_id)
+        await render_batch_list(
+            bot,
+            telegram_id,
+            batch,
+            states,
+            main_msg_id,
+            webapp_url=settings.call.webapp_url,
+            fresh_ad_ids=frozenset(fresh),
+            locked=locked,
+        )
+
+    return rerender
+
+
 @dataclass(frozen=True, slots=True)
 class SweepSummary:
     trainees: int
@@ -61,19 +123,20 @@ async def run_lock_sweep(
     gate: ObzvonGateReader,
     rerender: Callable[[int, bool], Awaitable[None]],
 ) -> SweepSummary:
-    """Recompute every trainee's lock; re-render their obzvon list.
+    """Recompute every trainee's lock; re-render their obzvon list on a flip.
 
     Per-trainee try/except + logger.exception: one trainee's failure (DB blip,
-    stale msg) is isolated so the rest of the sweep still runs (edge g).
+    stale msg) is isolated so the rest of the sweep still runs (edge g). Delegates
+    to the shared `recompute_and_rerender` so the sweep and on-entry recompute
+    share one flip-only re-render path.
     """
     logger.info("obzvon_lock_sweep_started", trainees=len(trainee_ids))
     locked_count = 0
     errors = 0
     for tid in trainee_ids:
         try:
-            locked = await gate.recompute(tid)
+            locked = await recompute_and_rerender(tid, gate=gate, rerender=rerender)
             locked_count += int(locked)
-            await rerender(tid, locked)
         except Exception:
             errors += 1
             logger.exception("obzvon_lock_sweep_trainee_failed", manager_id=tid)

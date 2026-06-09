@@ -1,7 +1,8 @@
-"""obzvon_locked toast + fire_and_forget recompute helper (Task 8)."""
+"""obzvon_locked toast + fire_and_forget recompute helper (Task 8) + rerender."""
 
 from __future__ import annotations
 
+from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
 from call_bot.features.trainee.gate_recompute import (
@@ -9,7 +10,28 @@ from call_bot.features.trainee.gate_recompute import (
     fire_and_forget_recompute,
 )
 from call_bot.features.trainee.templates import BatchListTemplates
+from call_bot.services.lock_sweep import make_obzvon_rerender
 from libs.i18n import _lang_var
+
+
+def _fake_session(*, main_msg_id, tab, contact, batch) -> AsyncMock:
+    s = AsyncMock()
+    s.get_main_msg_id.return_value = main_msg_id
+    s.get_active_tab.return_value = tab
+    s.get_current_contact_id.return_value = contact
+    s.get_batch.return_value = batch
+    s.get_batch_ad_fresh.return_value = []
+    return s
+
+
+def _fake_call_state() -> AsyncMock:
+    cs = AsyncMock()
+    cs.get_batch_states.return_value = {}
+    return cs
+
+
+def _fake_settings() -> SimpleNamespace:
+    return SimpleNamespace(call=SimpleNamespace(webapp_url=""))
 
 
 async def test_fire_and_forget_calls_recompute() -> None:
@@ -17,6 +39,54 @@ async def test_fire_and_forget_calls_recompute() -> None:
     fire_and_forget_recompute(gate, 99)
     await drain_pending_recomputes()
     gate.recompute.assert_awaited_once_with(99)
+
+
+async def test_fire_and_forget_with_rerender_repaints_on_flip() -> None:
+    gate = AsyncMock()
+    gate.is_obzvon_locked.return_value = True
+    gate.recompute.return_value = False
+    rerender = AsyncMock()
+    fire_and_forget_recompute(gate, 99, rerender)
+    await drain_pending_recomputes()
+    rerender.assert_awaited_once_with(99, False)
+
+
+async def test_fire_and_forget_without_rerender_only_recomputes() -> None:
+    gate = AsyncMock()
+    fire_and_forget_recompute(gate, 99)  # pipeline-entry callers
+    await drain_pending_recomputes()
+    gate.recompute.assert_awaited_once_with(99)
+
+
+async def test_make_obzvon_rerender_renders_only_on_list(monkeypatch) -> None:
+    rendered: list[int] = []
+
+    async def fake_render(bot, tid, batch, states, msg_id, **kw):
+        rendered.append(tid)
+
+    monkeypatch.setattr(
+        "call_bot.services.lock_sweep.render_batch_list", fake_render
+    )
+    on_list = _fake_session(main_msg_id=10, tab="obzvon", contact=None, batch=[1])
+    rerender = make_obzvon_rerender(
+        bot=AsyncMock(),
+        session=on_list,
+        call_state=_fake_call_state(),
+        settings=_fake_settings(),
+    )
+    await rerender(7, True)
+    assert rendered == [7]  # on the obzvon list → render
+
+    rendered.clear()
+    on_card = _fake_session(main_msg_id=10, tab="obzvon", contact=99, batch=[1])
+    rerender2 = make_obzvon_rerender(
+        bot=AsyncMock(),
+        session=on_card,
+        call_state=_fake_call_state(),
+        settings=_fake_settings(),
+    )
+    await rerender2(7, True)
+    assert rendered == []  # card open → guard skips
 
 
 def test_obzvon_locked_toast_bilingual() -> None:

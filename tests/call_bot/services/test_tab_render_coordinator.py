@@ -116,6 +116,7 @@ def coord(
         call_state=call_state_mock,
         settings=_settings(),
         gate=gate,
+        bot=AsyncMock(),
         qa=qa_mock,
     )
 

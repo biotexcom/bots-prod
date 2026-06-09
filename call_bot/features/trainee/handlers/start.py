@@ -40,6 +40,7 @@ from call_bot.features.trainee.render_batch import (
 from call_bot.repositories.redis_call_state import RedisCallState
 from call_bot.repositories.redis_session import RedisTraineeSession
 from call_bot.services.batch_service import BatchService
+from call_bot.services.lock_sweep import make_obzvon_rerender
 from call_bot.services.main_message_service import MainMessageService
 from call_bot.services.protocols import BatchFetcher
 from libs.config import Settings
@@ -141,7 +142,11 @@ async def handle_cmd_start(
     # Obzvon discipline gate (Feature 2): read the cached lock flag so the list
     # renders red when the trainee's potential roster is dirty, then self-heal
     # the flag in the background (so a fix in Потенциальные unlocks on next /start).
+    # The rerender closure repaints the list the instant the flag flips (Part B).
     locked = await gate.is_obzvon_locked(telegram_id)
+    rerender = make_obzvon_rerender(
+        bot=bot, session=trainee_session, call_state=call_state, settings=settings
+    )
 
     batch = await trainee_session.get_batch(telegram_id)
     if batch is not None:
@@ -161,7 +166,7 @@ async def handle_cmd_start(
             content_text=text,
             content_kb=kb,
         )
-        fire_and_forget_recompute(gate, telegram_id)
+        fire_and_forget_recompute(gate, telegram_id, rerender)
         logger.info(
             "trainee_started",
             telegram_id=telegram_id,
@@ -183,7 +188,7 @@ async def handle_cmd_start(
             content_text=text,
             content_kb=kb,
         )
-        fire_and_forget_recompute(gate, telegram_id)
+        fire_and_forget_recompute(gate, telegram_id, rerender)
         logger.info("trainee_started_empty", telegram_id=telegram_id)
         return
 
@@ -203,7 +208,7 @@ async def handle_cmd_start(
         content_text=text,
         content_kb=kb,
     )
-    fire_and_forget_recompute(gate, telegram_id)
+    fire_and_forget_recompute(gate, telegram_id, rerender)
     logger.info(
         "trainee_started",
         telegram_id=telegram_id,
