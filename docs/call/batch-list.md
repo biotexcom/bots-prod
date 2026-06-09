@@ -1,6 +1,6 @@
 ---
 name: call-batch-list
-description: Use when the manager asks about the call list itself — the header count, the contact buttons and their colours, the 📇 card icon, what counts as processed, the single 🔄 Новый список button and its three outcomes, the never-more-than-10 rule, the empty list, what /start redraws, and why the whole call list can turn red and lock until Потенциальные is in order.
+description: Use when the manager asks about the call list itself — the header count, the contact buttons and their colours, the position numbers and the 📣 ad badge, what counts as processed, the single 🔄 Новый список button and its three outcomes, the never-more-than-10 rule, the empty list, what /start redraws, and why the whole call list can turn red and lock until Потенциальные is in order.
 ---
 
 # The call list — Контакты для обзвона
@@ -12,14 +12,14 @@ description: Use when the manager asks about the call list itself — the header
 
 ## 1. The list screen
 
-A header line plus up to 10 contact buttons, 5 per row. Each ordinary contact is shown as a small card icon `📇` (there are no longer any 1-2-3 numbers):
+A header line plus up to 10 contact buttons, 5 per row. Each ordinary contact is shown with its **position number** in the list (1, 2, 3 …):
 
 ```
 📋 Контакты для обзвона (3/10 обработано):
 
 [➕ Добавить анкету]
-[📇] [📇] [📇] [📇] [📇]
-[📇] [📇] [📇] [📇] [📇]
+[1] [2] [3] [4] [5]
+[6] [7] [8] [9] [10]
 [🔄 Новый список]
 ```
 
@@ -33,18 +33,18 @@ The list holds **at most 10** women — never more. Fresh advertising leads fill
 
 ### Fresh advertising leads (Telegram ads) come first
 
-A woman who just left a request through a Telegram advert is a **fresh ad lead**. She is shown with a small custom badge `📱` instead of the `📇` card icon, and she is placed at the **top** of the list — ahead of the ordinary contacts — so the trainee calls her while the interest is hot:
+A woman who just left a request through a Telegram advert is a **fresh ad lead**. She is shown with a megaphone badge `📣` instead of a position number, and she is placed at the **top** of the list — ahead of the ordinary contacts — so the trainee calls her while the interest is hot. The ad leads take the first slots; the ordinary contacts that follow are numbered continuing **after** them (one ad lead ⇒ the base starts at 2):
 
 ```
 📋 Контакты для обзвона (0/10 обработано):
 
 [➕ Добавить анкету]
-[📱] [📇] [📇] [📇] [📇]
-[📇] [📇] [📇] [📇] [📇]
+[📣] [2] [3] [4] [5]
+[6] [7] [8] [9] [10]
 [🔄 Новый список]
 ```
 
-(The `[📱]` here stands for the custom badge.) If several fresh ad leads are present, the newest request is first. The badge stays until the woman is finished (an outcome of the talk is chosen for her); only then does she turn into an ordinary `📇` contact. The rest of the slots are filled with the usual contacts after the ad leads. A fresh ad lead that has already been called at least once is no longer "fresh" — she shows the ordinary `📇` icon.
+If several fresh ad leads are present, the newest request is first. The `📣` badge **stays for the whole current list** — even after the woman is finished (an outcome is chosen for her) — and only gives way to a position number when the next `🔄 Новый список` rebuilds the list. So a fresh ad lead that has already been called at least once stays `📣` until that rebuild, after which she becomes an ordinary numbered contact.
 
 ## 2. Button colours
 
@@ -56,7 +56,7 @@ A button stays **blue** until the trainee chooses an outcome of the talk for tha
 | Green | An outcome is chosen, she was reached (answered), and she was kept |
 | Red | An outcome is chosen and either it sent her to the trash, or it marks that she was not reached |
 
-So a woman who was **called but has no outcome chosen yet stays blue and stays in the list** — she never silently drops out. The `📇` (or `📱`) icon does not change with colour; only the colour changes. Which outcome means what is covered in `call-calling` and `call-disposition`.
+So a woman who was **called but has no outcome chosen yet stays blue and stays in the list** — she never silently drops out. The position number (or the `📣` ad badge) does not change with colour; only the colour changes. Which outcome means what is covered in `call-calling` and `call-disposition`.
 
 ## 3. Tapping a contact that already left
 
@@ -76,8 +76,8 @@ There is **one** button at the bottom of the list, always shown, blue: `🔄 Н�
 📋 Контакты для обзвона (10/10 обработано):
 
 [➕ Добавить анкету]
-[📇] [📇] [📇] [📇] [📇]
-[📇] [📇] [📇] [📇] [📇]
+[1] [2] [3] [4] [5]
+[6] [7] [8] [9] [10]
 [🔄 Новый список]
 ```
 
@@ -113,17 +113,17 @@ The call list is a **discipline gate**. Calling is allowed only when every woman
 📋 Контакты для обзвона (3/10 обработано):
 
 [➕ Добавить анкету]   ← red
-[📇] [📇] [📇] [📇] [📇]   ← all red
-[📇] [📇] [📇] [📇] [📇]   ← all red
+[1] [2] [3] [4] [5]   ← all red
+[6] [7] [8] [9] [10]   ← all red
 [🔄 Новый список]   ← red
 ```
 
-Every button on the list turns **red**, and **any** tap — a contact, `➕ Добавить анкету`, or `🔄 Новый список` — shows the toast `🔒 Сначала назначь действия в Потенциальных` / `🔒 Avval Potensiallarda harakatlarni tayinlang` and **nothing opens**: no card, no call, no new list, no add-contact. The `📇` / `📱` icons stay the same; only the colour goes red.
+Every button on the list turns **red**, and **any** tap — a contact, `➕ Добавить анкету`, or `🔄 Новый список` — shows the toast `⚠️ В Потенциальных есть девушки без задачи. Назначь действие — и обзвон разблокируется` / `⚠️ Potensiallarda vazifasiz qizlar bor. Harakat tayinlang — qo'ng'iroq ochiladi` and **nothing opens**: no card, no call, no new list, no add-contact. The position numbers / `📣` badge stay the same; only the colour goes red.
 
-The **tabs at the top stay usable** — that is on purpose. The trainee switches to the Потенциальные tab, gives every woman there an open future-dated action, then comes back to Обзвон. As soon as her Потенциальные is in order the call list unlocks on its own and the colours return to normal.
+The **tabs at the top stay usable** — that is on purpose. The trainee switches to the Потенциальные tab, gives every woman there an open future-dated action, then comes back to Обзвон. As soon as her Потенциальные is in order the call list unlocks **on the same switch** — the colours repaint to normal the moment she opens Обзвон again, with no wait.
 
-A woman in Потенциальные counts as **not moving** in any of three cases: she has no open action at all; her open action's date is already in the **past** (an action due **today** is still fine — the day is not over); or she has just returned to Потенциальные and **no action has been assigned in this new round** yet. Any one of these locks the whole call list until it is fixed.
+A woman in Потенциальные counts as **not moving** in any of three cases: she has no open action at all; her open action's date is already in the **past** (an action due **today** is still fine — the day is not over); or she has just returned to Потенциальные and **no action has been assigned in this new round** yet. Any one of these locks the whole call list until it is fixed — **but only from the next day**: a problem that arose **today** (a woman just added, just returned, or whose last action was closed today) does **not** lock calling on that same day. She gets a grace until the next morning, so the trainee is not nagged about work she only just received; if the problem is still there tomorrow, the call list turns red. (An action whose date is already in the past locks immediately — that problem is by definition from yesterday or earlier.)
 
 A trainee with **no** women in Потенциальные is never locked — there is nothing to keep moving, so calling stays open.
 
-The lock is also re-checked once every night: if a woman's action date slips into the past at midnight, the call list turns red by itself the next time the trainee looks at it, even without any tap.
+The lock is also re-checked once every night, just after midnight: if a woman's action date slips into the past, or a same-day grace runs out, the call list turns red by itself the next time the trainee looks at it, even without any tap.

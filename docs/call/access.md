@@ -30,4 +30,4 @@ If she taps the same button several times very fast, only the first tap counts �
 
 ## A contact that is no longer there
 
-If she taps a contact button (`📇`) for a woman who has already left the list (for example one she sent to the trash), the bot shows a small popup `Контакт удалён или не найден` / `Kontakt o'chirilgan yoki topilmadi`. The woman simply disappears with the next list (see `call-batch-list`).
+If she taps a contact button (a numbered button, or a `📣` ad badge) for a woman who has already left the list (for example one she sent to the trash), the bot shows a small popup `Контакт удалён или не найден` / `Kontakt o'chirilgan yoki topilmadi`. The woman simply disappears with the next list (see `call-batch-list`).

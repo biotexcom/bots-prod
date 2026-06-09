@@ -42,3 +42,11 @@ carries the full typed phone — PII is allowed in log FIELDS per `logging.md` �
 | Event | When | Key fields |
 |---|---|---|
 | `candidate_fold_failed` | a contact's stored stage-date payload is corrupt (`ValueError`/`KeyError`); the row is skipped in the list AND the filter counts, logged at ERROR → forwarded to the error topic | `contact_id` |
+
+## Scheduler (`libs/scheduler/scheduler.py`)
+The APScheduler engine surfaces a crashing timed job via an `EVENT_JOB_ERROR`
+listener (APScheduler swallows job exceptions by default). This replaces the old
+hand-rolled-loop `obzvon_lock_sweep_loop_error`.
+| Event | When | Key fields |
+|---|---|---|
+| `scheduled_job_failed` | a scheduled job raised (e.g. the nightly obzvon-lock sweep); logged at ERROR → error topic | `job_id`, _(traceback via `exc_info`)_ |

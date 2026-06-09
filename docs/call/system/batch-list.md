@@ -6,7 +6,7 @@ Technical twin of `docs/call/batch-list.md`. Source of truth: `call_bot/` code.
 
 | Surface | File |
 |---|---|
-| List render (text + keyboard + colours + 📇/badge) | `features/trainee/render_batch.py` |
+| List render (text + keyboard + colours + number/📣 badge) | `features/trainee/render_batch.py` |
 | Templates (header, empty, buttons, toasts) | `features/trainee/templates/batch_list.py` |
 | List/card/next-batch handlers | `features/trainee/handlers/batch.py` |
 | `/start` orchestration | `features/trainee/handlers/start.py` |
@@ -22,13 +22,13 @@ Technical twin of `docs/call/batch-list.md`. Source of truth: `call_bot/` code.
 - `contact_button_style(state)` — explicit top-down precedence, first match wins: (1) `disposition is None` → `primary` (blue, covers not-called / calling / answered-without-итог / not-reached-without-итог / system error / SIP error); (2) `disposition in _TRASH_VALUES` → `danger` (red; `_TRASH_VALUES = frozenset(d.value for d in TRASH_DISPOSITIONS)`); (3) `result == ANSWER` → `success` (green, reached + kept); (4) else → `danger` (red, not reached + итог). Resolves reached-but-trashed deterministically → red (the trash arm wins over the ANSWER arm).
 - `state.disposition` (`call_bot/models/call_state.py`) is a `str | None` mirror of the chosen итог, stored in the Redis call-state blob; render reads colour/done from Redis only, never the DB. Write path → `system/disposition.md`.
 
-## Contact icon (📇) + fresh-ad-lead badge + ordering
+## Contact label (position number) + fresh-ad-lead badge + ordering
 
-`build_batch_keyboard(..., fresh_ad_ids: frozenset[int])` emits one button per contact, 5 per row. Running sequence numbers are **gone** — there are exactly two icon cases:
-- a contact with `cid in fresh_ad_ids and not _is_processed(state)` → `text=" "` + `icon_custom_emoji_id=TELEGRAM_EMOJI_ID` (`libs/telegram/custom_emoji.py` = `"5195402379243071510"`), the fresh-ad badge;
-- every other contact → `text="\U0001f4c7"` (📇), no custom emoji.
+`build_batch_keyboard(..., fresh_ad_ids: frozenset[int])` emits one button per contact, 5 per row, via `enumerate(batch)` — there are exactly two label cases:
+- a contact with `cid in fresh_ad_ids` → `text=TELEGRAM_ICON` (`📣`, `libs/common/channel_icons.py`), the fresh-ad badge — a **plain unicode** button label, no `icon_custom_emoji_id`;
+- every other contact → `text=str(i + 1)`, its **1-based position** in the rendered batch order.
 
-Because `_is_processed` is disposition-based, the badge persists until an итог is chosen (a called-without-итог fresh lead keeps the badge), then reverts to the 📇 card icon — intended. A fresh ad lead that has been called at least once (`ad_first_called_at` set) is excluded from `fresh_ad_ids` → renders 📇. `fresh_ad_ids` = `BatchService.fresh_ad_ids(contacts)` — `is_ad_source(c.source) and c.ad_first_called_at is None`. Colour still comes from `contact_button_style`; the icon never changes with colour. Tests: `test_render_batch_icon_and_button.py`, `test_badge_keyboard.py`.
+The badge condition no longer checks `_is_processed`: the `📣` badge **persists for the whole current list** (a called/итог'd fresh lead keeps it), and only reverts to a position number when the list is rebuilt (`🔄 Новый список` / `/start`-after-rebuild recomputes `fresh_ad_ids`, which excludes a lead whose `ad_first_called_at` is set). `fresh_ad_ids` = `BatchService.fresh_ad_ids(contacts)` — `is_ad_source(c.source) and c.ad_first_called_at is None`, stored with the batch in Redis. Numbers are a clean tail because ad leads are a contiguous prefix (see ordering below). Colour still comes from `contact_button_style`; the number / badge never changes with colour. Tests: `test_render_batch_icon_and_button.py`, `test_badge_keyboard.py`.
 
 **Ordering — fresh ad leads first.** The batch build is two-step (`batch_service.py`): `assign_priority_batch(tg, BATCH_SIZE, AD_SOURCES)` (migration 010) grabs fresh ad leads first — `source = ANY(p_sources)`, `ad_first_called_at IS NULL`, `assigned_to IS NULL`, eligibility mirroring the recycle predicate, `ORDER BY id DESC` (newest interest first), `FOR UPDATE SKIP LOCKED` — then `assign_batch` fills the remaining slots with normal contacts. `resume_batch` floats already-assigned fresh ad leads to the front: `ordered = fresh_ad + rest`. So fresh ad leads sit at the top of the rendered list, newest first.
 
@@ -47,16 +47,16 @@ Both branches re-render via `render_batch_list` only when `main_msg_id is not No
 
 A discipline gate locks the **entire** obzvon when the trainee's potential roster is dirty. The verdict lives in `potential/` and is consumed here ONLY through the libs Protocol `ObzvonGateReader` (`libs/repositories/protocols.py`, methods `is_obzvon_locked` + `recompute`) — no `call_bot → potential` gate import (drift-lock `tests/potential/services/test_obzvon_gate_logging.py::test_call_bot_consumes_gate_only_via_libs_protocol`). The full gate computation, Redis cache, and triggers live in `docs/potential/system/obzvon-gate.md`.
 
-**Render.** `build_batch_keyboard` / `build_batch_content` / `empty_batch_content` / `render_batch_list` / `fire_and_forget_batch_render` take `locked: bool = False`. When `locked`, every button's `style` is forced to `danger` — contacts (`_style(state)` overrides `contact_button_style`), `➕ Добавить анкету`, and the `next_batch` footer button — overriding the F1 status colour; the `📇` / 📱 icons are unchanged. Tests: `test_render_batch_locked.py`.
+**Render.** `build_batch_keyboard` / `build_batch_content` / `empty_batch_content` / `render_batch_list` / `fire_and_forget_batch_render` take `locked: bool = False`. When `locked`, every button's `style` is forced to `danger` — contacts (`_style(state)` overrides `contact_button_style`), `➕ Добавить анкету`, and the `next_batch` footer button — overriding the F1 status colour; the position numbers / `📣` badge are unchanged. Tests: `test_render_batch_locked.py`.
 
 **Read on entry (O(1), no fold).** Every obzvon-list entry reads the Redis-cached flag and renders `locked=`:
 - `/start` (`handle_cmd_start`, injects `ObzvonGateReader`) — all three render branches pass `locked=`;
 - tab-switch to obzvon (`TabRenderCoordinator._fetch_batch`, gate injected into the coordinator) passes `locked=`;
 - back-to-list (`handle_on_back`) passes `locked=` to `fire_and_forget_batch_render`.
 
-Each entry also fires `fire_and_forget_recompute(gate, telegram_id)` (`features/trainee/gate_recompute.py`, strong-ref set + done-callback, drained in mock-server `_drain_all_renders`) so the cached flag self-heals where it matters (fix in Потенциальные → switch to Обзвон → unlocked). `_render_obzvon` fires the recompute for both the card and batch sub-paths.
+Each entry also fires `fire_and_forget_recompute(gate, telegram_id, rerender)` (`features/trainee/gate_recompute.py`, strong-ref set + done-callback, drained in mock-server `_drain_all_renders`) with a `rerender` closure built by `make_obzvon_rerender(bot, session, call_state, settings)` (`services/lock_sweep.py`). The recompute runs the shared `recompute_and_rerender`: it reads the previous cached flag, recomputes, and **re-renders the list the moment the flag flips** (`new != previous`) — so the self-heal is now visible on the SAME entry (fix in Потенциальные → switch to Обзвон → repaints blue immediately), not only on the next entry / nightly sweep. The tab-switch fires the recompute AFTER `render_main` (so the guard reads the post-render session); `/start` and `handle_on_back` fire after their render. The rerender is guarded by `obzvon_list_rerender_target` (only on the obzvon LIST with a live main message). Tests: `test_gate_recompute.py`.
 
-**Toast-block actions.** Every obzvon **content** action checks the cached flag at the top and returns a toast (`BatchListTemplates.obzvon_locked()` = `🔒 Сначала назначь действия в Потенциальных` / `🔒 Avval Potensiallarda harakatlarni tayinlang`) + `logger.info("obzvon_lock_blocked", surface=…)` when locked, doing nothing else:
+**Toast-block actions.** Every obzvon **content** action checks the cached flag at the top and returns a toast (`BatchListTemplates.obzvon_locked()` = `⚠️ В Потенциальных есть девушки без задачи. Назначь действие — и обзвон разблокируется` / `⚠️ Potensiallarda vazifasiz qizlar bor. Harakat tayinlang — qo'ng'iroq ochiladi`) + `logger.info("obzvon_lock_blocked", surface=…)` when locked, doing nothing else:
 - `handle_on_contact` (surface `on_contact`) — card does NOT open;
 - `handle_on_call` (surface `on_call`) — defensive (edge e: lock flipped while a card was open) — does NOT dial;
 - `handle_on_add_contact` (surface `add_contact`) — flow does NOT start;

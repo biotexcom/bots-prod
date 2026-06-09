@@ -45,7 +45,7 @@ The colour is restored on every redraw, so the tabs always show the true state. 
 
 ## The tabs stay usable even when the call list is locked red
 
-There is a separate lock that turns the **whole call list red** when the trainee's Потенциальные is not in order (see `call-batch-list`). That lock colours the **call content** — the contact buttons, `➕ Добавить анкету` and `🔄 Новый список` — **not the tabs**. The tab row stays usable on purpose: a locked trainee must be able to tap `💎` and go to Потенциальные to fix things. So a red call list with usable tabs is normal — switch to `💎`, give every woman a forward step, and the call list unlocks itself.
+There is a separate lock that turns the **whole call list red** when the trainee's Потенциальные is not in order (see `call-batch-list`). That lock colours the **call content** — the contact buttons, `➕ Добавить анкету` and `🔄 Новый список` — **not the tabs**. The tab row stays usable on purpose: a locked trainee must be able to tap `💎` and go to Потенциальные to fix things. So a red call list with usable tabs is normal — switch to `💎`, give every woman a forward step, and switch back: the call list repaints to its true colour **the moment she opens Обзвон again**, with no wait.
 
 ## A note on the helper tab
 

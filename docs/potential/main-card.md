@@ -14,7 +14,7 @@ This skill covers what the card **shows**. For the buttons and their colours see
 
 ```
 📋 Anketa
-📞+998901234567⭐💬📱
+📞+998901234567⭐💬📣
    @username
    +998900000002💬
 👤 Imya Familiya
@@ -40,7 +40,7 @@ The header is the **same label-per-line anketa block as the Call card** (one sha
 
 Order, top to bottom:
 - **Title** — `📋 Anketa` (the literal `📋 Анкета` / `📋 Anketa` line).
-- **Phones** — the clickable phone block, on **top** of the anketa. The number row is `📞{number}{markers}`; extra phones are indented without 📞. Markers, in order with no spaces: `⭐` primary, `💬` tap → WhatsApp chat, `📱` tap → Telegram chat. A Telegram username shows as a clickable `@username` on its own indented line.
+- **Phones** — the clickable phone block, on **top** of the anketa. The number row is `📞{number}{markers}`; extra phones are indented without 📞. Markers, in order with no spaces: `⭐` primary, `💬` tap → WhatsApp chat, `📣` tap → Telegram chat. The same `📣`/`💬` icons are used across the bot for a channel — both "reachable on this channel" here and "lead came from this channel's ad" on the call list. A Telegram username shows as a clickable `@username` on its own indented line.
 - **Name** — `👤 Name` (no longer bold; was `👩 Name`).
 - **City** — `🏙 City`.
 - **Age** — `🎂 Age: NN`.
@@ -167,7 +167,7 @@ Above the card sits the pinned tab bar `[📞] [💎] [❓]` (Call / Potential /
 
 ## Все строки (RU / UZ)
 
-Every on-screen string this card can show, verbatim from the rendering code. Emoji-only markers (🟡 🟠 🟢 ❌ 🔴 ⭐ 💬 📱 ⚠️ 💤 etc.), the program/track emojis, sample data (names, cities, illustrative dates), and pure-numeric tokens (the coke counter `5/21`, BMI numbers) are identical in both languages and need no pair.
+Every on-screen string this card can show, verbatim from the rendering code. Emoji-only markers (🟡 🟠 🟢 ❌ 🔴 ⭐ 💬 📣 ⚠️ 💤 etc.), the program/track emojis, sample data (names, cities, illustrative dates), and pure-numeric tokens (the coke counter `5/21`, BMI numbers) are identical in both languages and need no pair.
 
 **Header — anketa block labels** (shared with the Call card; label-per-line)
 

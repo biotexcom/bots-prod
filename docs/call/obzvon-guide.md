@@ -48,7 +48,7 @@ The tabs live on the anchor (see `call-tabs`). The anchor stays put.
 
 ## The daily cycle
 
-Open the list → press a contact (`📇`) → the card opens → press 📞 → wait → read the result → pick a status → back to the list → next woman. When all 10 in the batch are done, `🔄 Новый список` brings the next 10.
+Open the list → press a contact (a numbered button, or `📣` for a fresh ad lead) → the card opens → press 📞 → wait → read the result → pick a status → back to the list → next woman. When all 10 in the batch are done, `🔄 Новый список` brings the next 10.
 
 ## What `/start` does
 
@@ -57,7 +57,7 @@ Open the list → press a contact (`📇`) → the card opens → press 📞 →
 ## Where to read more
 
 - `call-telephony` — how a call physically goes out, the softphone and line, and the line errors.
-- `call-batch-list` — the call list, the contact buttons (📇), the single 🔄 Новый список button, and `/start`.
+- `call-batch-list` — the call list, the numbered contact buttons (and the `📣` ad badge), the single 🔄 Новый список button, and `/start`.
 - `call-calling` — the contact card across its screens and every call result.
 - `call-refresh` — the refresh button during a call.
 - `call-disposition` — the buttons after a call and what happens to each woman next.

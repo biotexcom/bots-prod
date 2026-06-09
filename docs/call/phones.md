@@ -13,7 +13,7 @@ description: Use when the manager asks about the phone block on a card — the o
 A woman's numbers are shown as one block at the top of the card — exactly the same block as on the Потенциальные card. It looks like this:
 
 ```
-📞+998901234567⭐💬📱
+📞+998901234567⭐💬📣
    @dilnoza
    +79161234567💬
 ```
@@ -31,13 +31,13 @@ Right after each number come its icons, with no spaces between them, always in t
 |---|---|---|
 | ⭐ | основной номер (звонит бот) | asosiy raqam (bot qo'ng'iroq qiladi) |
 | 💬 | открыть чат WhatsApp | WhatsApp chatini ochish |
-| 📱 / @имя | открыть чат Telegram | Telegram chatini ochish |
+| 📣 / @имя | открыть чат Telegram | Telegram chatini ochish |
 
 - `⭐` marks the main number — the one the bot calls. Whenever the woman has an Uzbek number, the ⭐ always sits on an Uzbek one (the bot moves it there on save). If she has no Uzbek number at all, no ⭐ is shown.
 - `💬` opens the WhatsApp chat with that number (clickable, via wa.me).
-- `📱` opens the Telegram chat with that number (clickable, via t.me).
+- `📣` opens the Telegram chat with that number (clickable, via t.me). It is the same icon the call list uses for a Telegram ad lead — one icon per channel, meaning both "reachable on Telegram" here and "came from a Telegram ad" on the list (`💬` is WhatsApp the same way).
 
-If a number has a Telegram username, a clickable `@username` is shown on its own line just below the number. The 📱 icon stays on the number line; both 📱 and the `@username` open the same Telegram chat. If a number has neither WhatsApp nor Telegram, it simply has no icon.
+If a number has a Telegram username, a clickable `@username` is shown on its own line just below the number. The 📣 icon stays on the number line; both 📣 and the `@username` open the same Telegram chat. If a number has neither WhatsApp nor Telegram, it simply has no icon.
 
 ## The number itself
 
@@ -47,6 +47,6 @@ The number is plain text shown with a leading `+`, so the manager can select and
 
 The bot calls through Uzbek phone lines, and those lines can only ring Uzbek numbers — the bot physically cannot dial a foreign number. Any Uzbek number works: both mobile and city/regional (landline) numbers are dialable. Since the bot only ever dials the **main** number (the one marked with ⭐), the ⭐ must sit on an Uzbek `+998` number.
 
-On the editing form the manager may mark **any** number as the main one — the form no longer blocks a foreign choice. On save the bot then fixes it for her: if the woman has any Uzbek number, the ⭐ ends up on an Uzbek one (her own Uzbek choice is kept if she marked one). A foreign number can still live on the card as a contact for WhatsApp or Telegram (💬 / 📱) — it just cannot be the one the bot calls.
+On the editing form the manager may mark **any** number as the main one — the form no longer blocks a foreign choice. On save the bot then fixes it for her: if the woman has any Uzbek number, the ⭐ ends up on an Uzbek one (her own Uzbek choice is kept if she marked one). A foreign number can still live on the card as a contact for WhatsApp or Telegram (💬 / 📣) — it just cannot be the one the bot calls.
 
 If **all** her numbers are foreign, the woman is still kept (in Потенциальные), but she cannot be called: no ⭐ is shown, she never appears in the call list, and pressing 📞 on her card answers with a popup (see `call-calling`).
