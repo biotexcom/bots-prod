@@ -12,7 +12,7 @@ SIX connected changes plus one toast reword, ALL on the обзвон-list surfac
 - **Part C — scheduler:** the nightly recheck moves from a hand-rolled `asyncio.sleep` loop to APScheduler (foundation for future timed features).
 - **Part D — ad badge persists:** the Telegram-ad badge stays for the whole current list (until 🔄 Новый список rebuilds it), instead of flipping to the ordinary icon the moment an итог is chosen.
 - **Part E — base contacts numbered:** ordinary (database) contacts show their position number instead of the `📇` icon; numbering is continuous after the ad-lead slots (2 ad leads ⇒ base = 3, 4, 5…).
-- **Part F — drop custom emoji + new Telegram icon `📣`:** replace the premium custom-emoji badges with plain unicode `📣` (Telegram ad, replacing the old custom `📱`) and `💬` (WhatsApp), in BOTH the обзвон list and the Потенциальные card; delete `libs/telegram/custom_emoji.py`.
+- **Part F — one channel→icon convention `📣`/`💬` everywhere + drop custom emoji + unify markers:** Telegram = **`📣`** EVERYWHERE (the обзвон-list ad-lead badge AND the phone-capability marker in BOTH cards, replacing the old `📱`); WhatsApp = **`💬`** everywhere (the phone marker today, and the future WhatsApp-ad badge). One icon per channel, used for both "lead came from this channel's ad" and "number is reachable on this channel". Single source of truth: a tiny `libs/common/channel_icons.py` (`TELEGRAM_ICON="📣"`, `WHATSAPP_ICON="💬"`) replaces `libs/telegram/custom_emoji.py` (deleted). DRY: the duplicated phone-marker renderer in `potential/.../formatting.py` is dropped in favour of the shared `libs/.../phone_block.py` renderer (which already builds the clickable `⭐/💬/📱` markers for both cards).
 - **Toast reword:** the red-button popup text becomes clearer (see §8).
 
 This is a sizeable, coherent phase (touches `call_bot` + `potential` + `libs` + `main.py` + a new scheduler). Parts are independent enough to land as separate TDD task groups in the Plan.
@@ -173,22 +173,29 @@ All three live in ONE render function, `call_bot/features/trainee/render_batch.p
 - Max 10 per list ⇒ numbers `1`–`10` (two-char `10` renders fine as button text).
 - Colour still reflects итог for both ad and base buttons.
 
-**Part F — plain `📣` / `💬`, drop custom emoji.** The Telegram-ad badge becomes plain unicode `📣` button text (drop `icon_custom_emoji_id=TELEGRAM_EMOJI_ID` + `text=" "`).
+**Part F — one channel→icon convention everywhere + drop custom emoji + DRY the phone markers.**
 
-Net per-contact render rule (replaces the current `if cid in fresh_ad_ids and not is_processed`):
+Convention: **Telegram = `📣`, WhatsApp = `💬`**, used for BOTH meanings — "lead from this channel's ad" and "number reachable on this channel". Single source of truth: NEW `libs/common/channel_icons.py` with `TELEGRAM_ICON = "📣"` and `WHATSAPP_ICON = "💬"`. Every call site imports these constants — no inline emoji literal repeated across files.
+
+In the обзвон list, the ad-lead badge is `TELEGRAM_ICON` plain text (drop `icon_custom_emoji_id=TELEGRAM_EMOJI_ID` + `text=" "`). Net per-contact render rule (replaces the current `if cid in fresh_ad_ids and not is_processed`):
 ```text
 for i, cid in enumerate(batch):
-    if cid in fresh_ad_ids:                       # Part D: no is_processed check
-        → text = "📣", style = _style(state)       # Part F: plain emoji, not custom
+    if cid in fresh_ad_ids:                              # Part D: no is_processed check
+        → text = TELEGRAM_ICON, style = _style(state)    # Part F: plain 📣, not custom
     else:
-        → text = str(i + 1), style = _style(state) # Part E: position number
+        → text = str(i + 1), style = _style(state)       # Part E: position number
 ```
 
-**Part F also touches the Потенциальные card.** `libs/telegram/custom_emoji.py` (`TELEGRAM_EMOJI_ID`, `WHATSAPP_EMOJI_ID`, `custom_emoji_tag()`) is used in exactly TWO places (verified by grep):
-1. `call_bot/features/trainee/render_batch.py` — the обзвон-list ad badge (above).
-2. `potential/features/potential_pipeline/render/formatting.py:253-255` — the Потенциальные card source marks: `custom_emoji_tag(TELEGRAM_EMOJI_ID, "📱")` → plain `📣`; `custom_emoji_tag(WHATSAPP_EMOJI_ID, "💬")` → plain `💬`.
+The custom emoji `libs/telegram/custom_emoji.py` (`TELEGRAM_EMOJI_ID`, `WHATSAPP_EMOJI_ID`, `custom_emoji_tag()`) is used in exactly TWO places (grep-verified):
+1. `call_bot/features/trainee/render_batch.py` — the обзвон ad badge (→ `TELEGRAM_ICON`, above).
+2. `potential/features/potential_pipeline/render/formatting.py:~250` — a per-phone marker renderer (`has_telegram` → `custom_emoji_tag(TELEGRAM_EMOJI_ID, "📱")`, `has_whatsapp` → `custom_emoji_tag(WHATSAPP_EMOJI_ID, "💬")`) — these are PHONE-capability marks, and this code DUPLICATES `libs/.../phone_block.py::_markers`, which already renders the same `⭐/💬/📱` markers as clickable plain emoji for BOTH the обзвон and Потенциальные cards.
 
-After both switch to plain unicode, `libs/telegram/custom_emoji.py` is unused → **delete the file + its tests**. Telegram-ad icon = `📣` everywhere; WhatsApp = `💬` everywhere. WHY: the custom-emoji ids point to a premium custom-emoji set the bot must have access to; plain unicode renders identically for everyone and drops the dependency. (Spans `potential/` too — same shared-`libs/` cleanup.)
+Fixes (DRY + convention):
+- `libs/.../phone_block.py::_markers` — switch its Telegram marker `📱` → `TELEGRAM_ICON` (`📣`); keep `💬` as `WHATSAPP_ICON`; keep the clickable `<a href=…>` wrappers. This is the SHARED renderer for both cards, so both cards' phone marks become `📣`/`💬` in one edit.
+- `potential/.../formatting.py` — STOP duplicating the marker logic; reuse the shared `phone_block` marker renderer (expose `format_phone_markers(phone) -> str` from `phone_block.py` if its numbered-list format needs only the suffix). Drops the custom-emoji path entirely.
+- DELETE `libs/telegram/custom_emoji.py` + its tests (now unused).
+
+Result: Telegram is `📣` and WhatsApp is `💬` on the обзвон ad badge AND every card phone line, defined ONCE in `libs/common/channel_icons.py`, with ONE marker renderer (`phone_block`). Forward-looking: when ad_whatsapp ships a WhatsApp-ad badge, it uses `WHATSAPP_ICON` (`💬`) — consistent for free. WHY drop custom emoji: the ids point to a premium custom-emoji set the bot must own; plain unicode renders identically for everyone and removes the dependency.
 
 ## 8. Toast reword
 
@@ -215,8 +222,10 @@ For reference, the other обзвон-list strings are NOT changing: header `�
 | `call_bot/features/trainee/handlers/start.py` | `/start` builds + passes the rerender closure | B |
 | `call_bot/features/trainee/handlers/batch.py` | `handle_on_back` builds + passes the rerender closure | B |
 | `call_bot/services/disposition_service.py`, `call_bot/services/contact_form_service.py` | UNCHANGED — pipeline-entry recompute keeps `rerender=None` (no render deps; repaints on next obzvon entry) | B |
-| `call_bot/features/trainee/render_batch.py` | Part D: drop `not is_processed`. Part E: base → `str(i+1)`. Part F: ad badge → plain `📣` text | D, E, F |
-| `potential/features/potential_pipeline/render/formatting.py` | Part F: card source marks → plain `📣` / `💬`, drop `custom_emoji_tag` | F |
+| `call_bot/features/trainee/render_batch.py` | Part D: drop `not is_processed`. Part E: base → `str(i+1)`. Part F: ad badge → `TELEGRAM_ICON` (`📣`) plain text | D, E, F |
+| `libs/common/channel_icons.py` | Part F: NEW — `TELEGRAM_ICON="📣"`, `WHATSAPP_ICON="💬"` (single source of truth, replaces `custom_emoji.py`) | F |
+| `libs/templates/phone_block.py` | Part F: `_markers` Telegram `📱`→`TELEGRAM_ICON` (`📣`), WhatsApp → `WHATSAPP_ICON`; expose a shared marker fn; clickable links kept. Shared by BOTH cards | F |
+| `potential/features/potential_pipeline/render/formatting.py` | Part F: drop the duplicated custom-emoji marker code; reuse the shared `phone_block` marker renderer | F |
 | `libs/telegram/custom_emoji.py` | Part F: DELETE (unused after both call sites switch) | F |
 | `call_bot/features/trainee/templates/batch_list.py` | `obzvon_locked()` toast reworded (RU/UZ, `🔒`→`⚠️`) — §8 | toast |
 | `libs/scheduler/scheduler.py` | NEW engine: `ScheduledJob`, `create_scheduler()`, `register()`, `EVENT_JOB_ERROR` listener (no project imports) | C |
@@ -241,12 +250,12 @@ Manager specs (clean prose + RU/UZ tables + mock-ups; NO code):
 - `docs/call/batch-list.md` — (a) §8 grace reword (fresh/idle lock only ≥ yesterday; overdue unchanged); (b) the icon mock-ups: ordinary contacts now show **numbers** (3,4,5…), ad leads show `📣` and the badge persists until 🔄; (c) the frontmatter `description` mentions "the 📇 card icon" → update to numbers; (d) the `## Все строки (RU / UZ)` table → new toast pair; (e) "unlocks on its own / colours return to normal" now happens on the same entry.
 - `docs/call/tabs.md` — switching to Обзвон now repaints the lock state immediately (one line; check whether it currently implies a delay).
 - `docs/call/obzvon-guide.md` — grep for `📇` / `📱` / numbering; update any icon mention to numbers + `📣`.
-- `docs/potential/main-card.md` (+ `docs/potential/list.md` if it shows source marks) — Telegram source mark `📱` → `📣`, WhatsApp stays `💬`.
+- Card phone markers (Part F) — the Telegram phone marker `📱` → `📣` on BOTH cards (shared `phone_block`), WhatsApp stays `💬`. Update every manager spec whose mock-ups show a phone line with markers: `docs/potential/main-card.md` (+ `docs/potential/list.md` if it shows them) AND the обзвон card spec under `docs/call/` (grep `📱` in the card / phone-block mock-ups). Note in the spec that `📣`/`💬` now mean BOTH "ad lead from this channel" and "number reachable on this channel".
 
 System specs (technical, `system/`):
 - `docs/potential/system/obzvon-gate.md` — verdict gated by `entered_state_on < business_today()` (Tashkent date of `max(created_at)`) + signal rationale (why not `pipeline_added_at`); re-render contract (entry recompute repaints on flag change via shared `recompute_and_rerender`, guarded by `obzvon_list_rerender_target`); scheduler section rewritten (`_lock_sweep_forever` → APScheduler engine `libs/scheduler/` + root `scheduled_jobs.py`, cron 00:01 Asia/Tashkent, misfire 3600, coalesce, `max_instances=1`, `EVENT_JOB_ERROR` listener); edge table (re-entry, reassign-while-idle, no-events default, midnight flip with screen open).
 - `docs/call/system/batch-list.md` — (a) "Obzvon-lock gate" §: the self-heal claim now backed by an actual re-render; (b) `contact_button_style` / icon section: base = position number, ad badge = plain `📣` persisting per list (drop the `not is_processed` clause + `icon_custom_emoji_id`); (c) the reworded toast.
-- `docs/potential/system/main-card.md` — source marks render plain `📣` / `💬` (no `<tg-emoji>`); note `libs/telegram/custom_emoji.py` deleted.
+- `docs/potential/system/main-card.md` (+ the обзвон card system spec under `docs/call/system/` that documents `phone_block`) — phone markers render `📣` (Telegram) / `💬` (WhatsApp) as plain clickable emoji from `libs/common/channel_icons.py` via the shared `phone_block` renderer; `formatting.py` no longer duplicates marker logic; `libs/telegram/custom_emoji.py` deleted.
 
 No new RU/UZ on-screen strings beyond the reworded toast (numbers + `📣` / `💬` carry no language). The toast UZ is sourced verbatim from the shipped `obzvon_locked()` `_t(...)` after Execute.
 
@@ -262,6 +271,7 @@ No new RU/UZ on-screen strings beyond the reworded toast (numbers + `📣` / `�
 - **APScheduler job crash** is surfaced by the `EVENT_JOB_ERROR` listener → error topic (replaces the old loop's except).
 - **Number contiguity (Part E)** relies on ad leads being a prefix of `batch` — verified in `resume_batch`/`assign_priority_batch`; add an assertion-style test so a future ordering change can't silently break numbering.
 - **Timezone.** Both `today` and the event date are Tashkent (`business_today()`, `.astimezone(TASHKENT)`), per `.claude/rules/timezone.md`. An event at 23:30 UTC is already the next Tashkent day.
+- **`phone_block` is SHARED by both cards (Part F).** Changing its Telegram marker `📱→📣` repaints the phone line on the обзвон card AND the Потенциальные card — intended (one convention). Keep `test_phone_block` green; the clickable `<a href>` wrappers must stay (only the emoji literal changes). `📣`/`💬` come from `libs/common/channel_icons.py` — no inline emoji literal anywhere (drift-locked).
 
 ## 12. Logging
 
@@ -279,5 +289,5 @@ Drift-locks (`test_obzvon_gate_logging.py`) for `*_started`/`*_completed` stay; 
 - **Re-render (Part B)** — `recompute_and_rerender`: locked→unlocked repaints blue; `new == previous` → no edit; cold cache (None→unlocked) then dirty roster → flips to locked → repaints red. Entry-ordering test: rerender reads the post-render session (sees обзвон tab + main_msg). Card open / other tab → guard skips.
 - **Scheduler (Part C)** — engine: `register` adds each `ScheduledJob` with the right id/trigger/options (assert via `scheduler.get_jobs()`); `create_scheduler` uses Tashkent tz; the `EVENT_JOB_ERROR` listener logs `scheduled_job_failed`. Schedules: drift-lock that `obzvon-lock-sweep` exists at exactly `hour=0, minute=1, tz=Asia/Tashkent`. Reuse `test_lock_sweep.py` for the body.
 - **Обзвон-list render (Parts D + E + F)** — `build_batch_keyboard`: a fresh-ad lead keeps `📣` after an итог within the same list (Part D); base shows `str(i+1)`, ad slots show plain `📣` with NO `icon_custom_emoji_id` (E + F) — assert `[📣][📣][3][4][5]` for 2 ad + 3 base, `[1][2][3]` for 0 ad; colour still follows итог. Contiguity assertion (ad leads prefix). Extend `test_render_batch_locked.py`.
-- **Part F card** — `formatting.py` source marks render plain `📣` / `💬` (no `<tg-emoji>`); `custom_emoji.py` deleted (drift: grep asserts no `TELEGRAM_EMOJI_ID` / `WHATSAPP_EMOJI_ID` / `icon_custom_emoji_id` anywhere).
+- **Part F icons** — `phone_block` markers render `📣` (telegram, `has_telegram`) / `💬` (whatsapp) as clickable plain emoji from `channel_icons` (both cards, since `phone_block` is shared — keep `test_phone_block` green and assert `📣`); `formatting.py` reuses the shared renderer (no `<tg-emoji>`); obзвон ad badge text == `TELEGRAM_ICON`. Drift-lock: grep asserts no `TELEGRAM_EMOJI_ID` / `WHATSAPP_EMOJI_ID` / `icon_custom_emoji_id` / `custom_emoji` anywhere, and the raw `📱` emoji literal is gone from the marker/badge paths.
 - **E2E — `MockTelegramBot`**: girl added today → обзвон NOT red; advance the clock (freezegun on `business_today` / event date) past midnight → entry recompute → red; manager sitting on the list overnight → sweep body re-renders red; fix a girl in Потенциальные → switch to обзвон → repaints blue on the SAME switch (Part B).
