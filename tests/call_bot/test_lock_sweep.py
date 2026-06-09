@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, MagicMock
 
 from call_bot.services.lock_sweep import (
     obzvon_list_rerender_target,
@@ -53,8 +53,8 @@ async def test_sweep_recomputes_every_trainee_and_isolates_failures() -> None:
 
 async def test_recompute_and_rerender_repaints_on_flip() -> None:
     gate = AsyncMock()
-    gate.is_obzvon_locked.return_value = True   # previous = locked
-    gate.recompute.return_value = False         # new = unlocked → FLIP
+    gate.is_obzvon_locked.return_value = True  # previous = locked
+    gate.recompute.return_value = False  # new = unlocked → FLIP
     rerender = AsyncMock()
     new = await recompute_and_rerender(7, gate=gate, rerender=rerender)
     assert new is False
@@ -64,7 +64,7 @@ async def test_recompute_and_rerender_repaints_on_flip() -> None:
 async def test_recompute_and_rerender_no_edit_when_unchanged() -> None:
     gate = AsyncMock()
     gate.is_obzvon_locked.return_value = True
-    gate.recompute.return_value = True          # new == previous → NO flip
+    gate.recompute.return_value = True  # new == previous → NO flip
     rerender = AsyncMock()
     new = await recompute_and_rerender(7, gate=gate, rerender=rerender)
     assert new is True
@@ -73,11 +73,38 @@ async def test_recompute_and_rerender_no_edit_when_unchanged() -> None:
 
 async def test_sweep_rerenders_with_locked_flag() -> None:
     gate = AsyncMock()
-    gate.is_obzvon_locked.return_value = False   # previous = unlocked
-    gate.recompute.return_value = True           # new = locked → flip
+    gate.is_obzvon_locked.return_value = False  # previous = unlocked
+    gate.recompute.return_value = True  # new = locked → flip
     rerender = AsyncMock()
     await run_lock_sweep(trainee_ids=[1], gate=gate, rerender=rerender)
     rerender.assert_awaited_once_with(1, True)
+
+
+def _error_events(logger_spy: MagicMock) -> list[str]:
+    return [c.args[0] for c in logger_spy.error.call_args_list]
+
+
+async def test_sweep_all_failed_emits_one_loud_alert(monkeypatch) -> None:
+    gate = AsyncMock()
+    gate.is_obzvon_locked.return_value = False
+    gate.recompute.side_effect = ConnectionError("redis down")  # every trainee fails
+    rerender = AsyncMock()
+    logger_spy = MagicMock()
+    monkeypatch.setattr("call_bot.services.lock_sweep.logger", logger_spy)
+    summary = await run_lock_sweep(trainee_ids=[1, 2], gate=gate, rerender=rerender)
+    assert summary.errors == 2  # both failed
+    assert _error_events(logger_spy) == ["obzvon_lock_sweep_all_failed"]  # one alert
+
+
+async def test_sweep_partial_failure_no_all_failed_alert(monkeypatch) -> None:
+    gate = AsyncMock()
+    gate.is_obzvon_locked.return_value = False
+    gate.recompute.side_effect = [True, ConnectionError("x")]  # one ok, one fails
+    rerender = AsyncMock()
+    logger_spy = MagicMock()
+    monkeypatch.setattr("call_bot.services.lock_sweep.logger", logger_spy)
+    await run_lock_sweep(trainee_ids=[1, 2], gate=gate, rerender=rerender)
+    assert _error_events(logger_spy) == []  # partial failure raises no wholesale alert
 
 
 async def test_sweep_empty_trainee_list() -> None:

@@ -89,7 +89,8 @@ def format_phone_markers(phone: ContactPhone, *, show_star: bool = True) -> str:
 
 def _phone_lines(phone: ContactPhone, *, anchor: bool) -> list[str]:
     prefix = "📞" if anchor else "   "
-    lines = [f"{prefix}{_html.escape(_display(phone.phone))}{format_phone_markers(phone)}"]
+    number = _html.escape(_display(phone.phone))
+    lines = [f"{prefix}{number}{format_phone_markers(phone)}"]
     username = _username(phone)
     if username:
         safe = _html.escape(username)

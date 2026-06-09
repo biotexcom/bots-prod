@@ -19,6 +19,7 @@ from call_bot.repositories.redis_call_state import RedisCallState
 from call_bot.repositories.redis_session import RedisTraineeSession
 from libs.config import Settings
 from libs.repositories.protocols import ObzvonGateReader
+from libs.templates.main_keyboard import ActiveTab
 
 logger = structlog.get_logger(__name__)
 
@@ -27,7 +28,7 @@ class _ObzvonListSession(Protocol):
     """The session reads the rerender guard needs (narrow view of the session)."""
 
     async def get_main_msg_id(self, telegram_id: int) -> int | None: ...
-    async def get_active_tab(self, telegram_id: int) -> str | None: ...
+    async def get_active_tab(self, telegram_id: int) -> ActiveTab | None: ...
     async def get_current_contact_id(self, telegram_id: int) -> int | None: ...
 
 
@@ -92,9 +93,7 @@ def make_obzvon_rerender(
         if main_msg_id is None:
             return
         batch = await session.get_batch(telegram_id) or []
-        states = (
-            await call_state.get_batch_states(telegram_id, batch) if batch else {}
-        )
+        states = await call_state.get_batch_states(telegram_id, batch) if batch else {}
         fresh = await session.get_batch_ad_fresh(telegram_id)
         await render_batch_list(
             bot,
@@ -140,6 +139,11 @@ async def run_lock_sweep(
         except Exception:
             errors += 1
             logger.exception("obzvon_lock_sweep_trainee_failed", manager_id=tid)
+    if errors and errors == len(trainee_ids):
+        # EVERY trainee failed (e.g. Redis/DB fully down) — one loud alert so the
+        # wholesale outage is a single error-topic line, not N scattered
+        # per-trainee ones that read like isolated blips.
+        logger.error("obzvon_lock_sweep_all_failed", trainees=len(trainee_ids))
     logger.info(
         "obzvon_lock_sweep_completed",
         trainees=len(trainee_ids),

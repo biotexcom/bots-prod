@@ -189,6 +189,36 @@ async def test_switch_to_obzvon_card_vanished_falls_back_to_batch(
     main_msg_mock.render_main.assert_awaited_once()
 
 
+async def test_switch_to_obzvon_fires_recompute_after_render(
+    coord: TabRenderCoordinator,
+    session_mock: AsyncMock,
+    main_msg_mock: AsyncMock,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # Instant-repaint wiring (Part B): entering обзвон must fire the background
+    # self-heal recompute WITH a rerender closure, and only AFTER the render is
+    # awaited — so the rerender guard reads the post-render session (active_tab +
+    # main_msg_id persisted). A regression that drops the call, omits the
+    # rerender, or moves it before the render would otherwise pass green.
+    session_mock.get_active_tab = AsyncMock(return_value="potential")
+    session_mock.get_current_contact_id = AsyncMock(return_value=None)
+    order: list[str] = []
+    main_msg_mock.render_main = AsyncMock(side_effect=lambda *a, **k: order.append("r"))
+    spy = MagicMock(side_effect=lambda *a, **k: order.append("recompute"))
+    monkeypatch.setattr(
+        "call_bot.services.tab_render_coordinator.fire_and_forget_recompute", spy
+    )
+
+    await coord.switch_tab(TID, target="obzvon")
+
+    spy.assert_called_once()
+    gate_arg, tid_arg, rerender_arg = spy.call_args.args
+    assert gate_arg is coord._gate  # the trainee's gate
+    assert tid_arg == TID
+    assert callable(rerender_arg)  # a non-None rerender closure was passed
+    assert order == ["r", "recompute"]  # fired AFTER the render was awaited
+
+
 # ---------- potential target ----------
 
 

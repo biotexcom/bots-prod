@@ -85,12 +85,10 @@ def build_batch_keyboard(
     for i, cid in enumerate(batch):
         state = states.get(cid, _DEFAULT_STATE)
         cd = TraineeAction(action="contact", contact_id=cid).pack()
-        if cid in fresh_ad_ids:
-            # Part D/F: persistent plain-📣 badge (no is_processed check, no
-            # custom emoji). fresh_ad_ids is recomputed only on a list rebuild.
-            text = TELEGRAM_ICON
-        else:
-            text = str(i + 1)  # Part E: 1-based position (ad leads are a prefix)
+        # Part D/F: ad leads keep a persistent plain-📣 badge (no is_processed
+        # check, no custom emoji; fresh_ad_ids is recomputed only on a list
+        # rebuild). Part E: base contacts show their 1-based position.
+        text = TELEGRAM_ICON if cid in fresh_ad_ids else str(i + 1)
         buttons.append(
             InlineKeyboardButton(text=text, callback_data=cd, style=_style(state))
         )

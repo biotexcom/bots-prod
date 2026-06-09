@@ -14,4 +14,4 @@ from dataclasses import dataclass
 class Channel:
     source: str  # "telegram_ad" | "whatsapp" — written to contacts.source
     pool_flag_column: str  # managers boolean column gating the round-robin pool
-    icon: str  # plain-unicode channel badge (e.g. 📣 / 💬) — used by the fresh-lead badge
+    icon: str  # plain-unicode channel badge (📣 / 💬) — used by the fresh-lead badge

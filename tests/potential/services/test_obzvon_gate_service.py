@@ -7,13 +7,26 @@ attribute override is impossible). build_candidate_row stays real on [] events.
 
 from __future__ import annotations
 
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from unittest.mock import AsyncMock
 
 import pytest
 from fakeredis.aioredis import FakeRedis
 
-from potential.models.list_page import ContactRow
+from libs.common.timezone import TASHKENT
+from potential.models.analyses_state import AnalysesState
+from potential.models.candidate_event import CandidateEvent
+from potential.models.doctor_1st_state import Doctor1stState
+from potential.models.doctor_2nd_state import Doctor2ndState
+from potential.models.enums import CardMode, EventType, PriorityGroup, TrackStateKind
+from potential.models.list_page import CandidateRow, ContactRow
+from potential.models.track_state import (
+    CokeState,
+    DifTrackState,
+    OtherTrackState,
+    PeriodState,
+)
+from potential.models.treatment_state import TreatmentState
 from potential.repositories.redis_obzvon_lock import RedisObzvonLock
 from potential.services.obzvon_gate_service import ObzvonGateService
 
@@ -108,18 +121,6 @@ async def test_recompute_failure_is_fail_open(make_service) -> None:
 # build_candidate_row is stubbed to a NEW-group row (so the verdict is governed
 # purely by entered_state_on), but compute_gate_verdict runs for real.
 
-from datetime import date
-
-from libs.common.timezone import TASHKENT
-from potential.models.analyses_state import AnalysesState
-from potential.models.candidate_event import CandidateEvent
-from potential.models.doctor_1st_state import Doctor1stState
-from potential.models.doctor_2nd_state import Doctor2ndState
-from potential.models.enums import CardMode, EventType, PriorityGroup, TrackStateKind
-from potential.models.list_page import CandidateRow
-from potential.models.track_state import CokeState, DifTrackState, OtherTrackState, PeriodState
-from potential.models.treatment_state import TreatmentState
-
 
 def _fresh_event(cid: int, *, day: date) -> CandidateEvent:
     # ADDED_TO_PIPELINE on `day` 12:00 Tashkent → latest-event date == day.
@@ -194,3 +195,50 @@ async def test_latest_event_yesterday_locks(monkeypatch) -> None:
     svc, store = _make_service_with_events({1: [_fresh_event(1, day=yesterday)]})
     assert await svc.recompute(7) is True
     assert await store.get(7) is True
+
+
+async def test_grace_keys_off_latest_event_not_earliest(monkeypatch) -> None:
+    # Two events for one girl: an EARLIER one YESTERDAY, the LATEST one TODAY.
+    # The grace keys off max(created_at) → today → clean → unlocked. If it read
+    # the earliest (yesterday) she would be fresh → locked. Guards the
+    # "latest-event, not earliest" semantics (max, not min) in _verdict_for.
+    today = date(2026, 6, 9)
+    yesterday = date(2026, 6, 8)
+    monkeypatch.setattr(
+        "potential.services.obzvon_gate_service.business_today", lambda: today
+    )
+    monkeypatch.setattr(
+        "potential.services.obzvon_gate_service.build_candidate_row",
+        lambda contact, ev, *, now: _new_group_row(contact),
+    )
+    svc, store = _make_service_with_events(
+        {1: [_fresh_event(1, day=yesterday), _fresh_event(1, day=today)]}
+    )
+    assert await svc.recompute(7) is False  # latest is today → grace → unlocked
+    assert await store.get(7) is False
+
+
+async def test_grace_reads_tashkent_date_not_utc_date(monkeypatch) -> None:
+    # Event at 22:00 UTC on Jun 8 == 03:00 Tashkent on Jun 9. The grace must use
+    # the Tashkent calendar date (Jun 9 = today → clean → unlocked), NOT the UTC
+    # date (Jun 8 → fresh → would lock). Guards the .astimezone(TASHKENT)
+    # conversion across the midnight boundary (timezone.md).
+    today = date(2026, 6, 9)
+    monkeypatch.setattr(
+        "potential.services.obzvon_gate_service.business_today", lambda: today
+    )
+    monkeypatch.setattr(
+        "potential.services.obzvon_gate_service.build_candidate_row",
+        lambda contact, ev, *, now: _new_group_row(contact),
+    )
+    late_utc = CandidateEvent(
+        id=10,
+        contact_id=1,
+        event_type=EventType.ADDED_TO_PIPELINE,
+        payload={},
+        created_at=datetime(2026, 6, 8, 22, tzinfo=UTC),
+        created_by=1,
+    )
+    svc, store = _make_service_with_events({1: [late_utc]})
+    assert await svc.recompute(7) is False  # Tashkent date == today → grace
+    assert await store.get(7) is False

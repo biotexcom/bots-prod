@@ -38,6 +38,9 @@ def test_register_adds_each_job_with_its_options() -> None:
     assert job is not None
     assert job.max_instances == 1
     assert job.coalesce is True
+    # 3600s grace = a midnight sweep that wakes late (busy server at 00:01) still
+    # runs instead of being silently skipped — the whole reason for the engine.
+    assert job.misfire_grace_time == 3600
 
 
 def test_job_error_listener_logs_scheduled_job_failed() -> None:

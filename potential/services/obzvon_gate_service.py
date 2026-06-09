@@ -11,6 +11,7 @@ and card use) — adds zero new track logic.
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from datetime import date
 
 import structlog
@@ -33,6 +34,22 @@ logger = structlog.get_logger(__name__)
 _ROSTER_LIMIT = 10_000
 
 _BAD: frozenset[GateVerdict] = frozenset({"idle", "overdue", "fresh"})
+
+
+@dataclass(frozen=True, slots=True)
+class GateResult:
+    """One roster fold outcome (named fields, not a positional tuple).
+
+    `reason` is a GateVerdict (not a bare str) so the locking vocabulary stays
+    closed; `bad_contact_id` / `entered_state_on` are the first bad girl's id and
+    her latest-event Tashkent date, both None on a clean roster.
+    """
+
+    locked: bool
+    reason: GateVerdict
+    bad_contact_id: int | None
+    roster_size: int
+    entered_state_on: date | None
 
 
 class ObzvonGateService:
@@ -67,34 +84,31 @@ class ObzvonGateService:
         per-trainee except), not swallowed.
         """
         try:
-            locked, reason, bad_id, roster_size, entered_on = await self._compute(
-                telegram_id
-            )
+            result = await self._compute(telegram_id)
         except (ConnectionError, TimeoutError, OSError):
             logger.exception("obzvon_lock_recompute_failed", manager_id=telegram_id)
             previous = await self._lock_store.get(telegram_id)
             return bool(previous)
 
-        await self._lock_store.set(telegram_id, locked)
+        await self._lock_store.set(telegram_id, result.locked)
+        entered = result.entered_state_on
         logger.info(
             "obzvon_lock_recomputed",
             manager_id=telegram_id,
-            locked=locked,
-            reason=reason,
-            roster_size=roster_size,
-            bad_contact_id=bad_id,
-            entered_state_on=entered_on.isoformat() if entered_on else None,
+            locked=result.locked,
+            reason=result.reason,
+            roster_size=result.roster_size,
+            bad_contact_id=result.bad_contact_id,
+            entered_state_on=entered.isoformat() if entered else None,
         )
-        return locked
+        return result.locked
 
-    async def _compute(
-        self, telegram_id: int
-    ) -> tuple[bool, str, int | None, int, date | None]:
+    async def _compute(self, telegram_id: int) -> GateResult:
         roster = await self._reader.get_page(
             telegram_id, filter_=None, offset=0, limit=_ROSTER_LIMIT
         )
         if not roster:
-            return False, "clean", None, 0, None
+            return GateResult(False, "clean", None, 0, None)
         events = await self._events.get_batch_for_contacts([r.id for r in roster])
         now: date = business_today()
         for cr in roster:
@@ -114,8 +128,8 @@ class ObzvonGateService:
                 )
                 continue
             if verdict in _BAD:
-                return True, verdict, cr.id, len(roster), entered_on
-        return False, "clean", None, len(roster), None
+                return GateResult(True, verdict, cr.id, len(roster), entered_on)
+        return GateResult(False, "clean", None, len(roster), None)
 
     @staticmethod
     def _verdict_for(
@@ -124,9 +138,12 @@ class ObzvonGateService:
         """Verdict + the girl's latest-event Tashkent date (the grace signal).
 
         `entered_state_on` is the Tashkent date of `max(created_at)` over her
-        events — correct for every entry path (add / re-add / reassign / close),
-        unlike `pipeline_added_at` (reassign re-stamps the event, not the column).
-        Defensive `default=None` → `now` (a girl with no history can never lock).
+        events — her latest event of ANY type, used as the proxy for state-entry
+        (for a fresh/idle girl it IS her most recent state-entry event; for an
+        overdue girl the value is unused). Correct for every entry path (add /
+        re-add / reassign / close), unlike `pipeline_added_at` (reassign
+        re-stamps the event, not the column). Defensive `default=None` → `now`
+        (a girl with no history can never lock).
         """
         last_event = max((e.created_at for e in events), default=None)
         entered_state_on = last_event.astimezone(TASHKENT).date() if last_event else now

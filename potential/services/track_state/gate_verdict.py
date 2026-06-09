@@ -25,9 +25,19 @@ def min_open_action_days(row: CandidateRow, today: date) -> int:
     """Smallest days-to-event across all ACTIVE tracks (negative = overdue).
 
     Only called for active rows (priority group is neither NEW nor IDLE), so
-    `list_visible_tracks` is always non-empty here.
+    `list_visible_tracks` is always non-empty here. An empty list would mean the
+    NEW/IDLE-implies-no-visible-tracks invariant (compute_priority_group) broke —
+    a genuine fold bug, NOT a corrupt-payload row. Raise a RuntimeError (which the
+    per-contact `except (ValueError, KeyError)` in ObzvonGateService does NOT
+    swallow) so it propagates to the error topic instead of an empty `min()`
+    ValueError being misclassified as a skippable corrupt contact.
     """
     visible = list_visible_tracks(row)
+    if not visible:
+        raise RuntimeError(
+            f"min_open_action_days on a row with no visible tracks (group="
+            f"{row.priority_group!r}) — priority-group invariant broke"
+        )
     return min(track_days_to_event(row, t, today) for t in visible)
 
 
