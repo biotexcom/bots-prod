@@ -88,7 +88,7 @@ Strict order. No skip. No reorder. No parallel. The whole post-work runs in a fr
 ### infra
 | Phase | Status | Design | Plan |
 |---|---|---|---|
-| QA assistant — speed up answers: keep Sonnet + CLAUDE_CODE_EFFORT_LEVEL=low (QA only via extra_env) + auto-generated topic→skill map in system prompt (source `docs/qa/system/assistant-claude.md` + `setup_qa_assistant.sh`, skip specs-index turn) + broad-vs-specific brevity + max_turns cap + idle-timeout safety net in shared `ClaudeProcessManager` | planned | `docs/plans/2026-06-03-qa-assistant-stream-timeout-design.md` | `docs/plans/2026-06-03-qa-assistant-stream-timeout.md` |
+| Claude CLI rework — process-per-question (kills stdin-hang #3187 + permanent "busy" stub) + all normalization → Opus 4.8 + Redis-memory (no `--resume`/disk) + one formatted message (drop streaming draft) + ~1.5s waiting animation + idle-timeout 120s (kill+banner+log) + self-healing lock + split engine(`libs/`)↔normalizer(`potential/flows/`) + renames (`claude_runner`/`claude_banners`) | scoped | `docs/plans/2026-06-09-claude-cli-rework-design.md` | — |
 
 ## Persistent project rules (apply to every phase)
 - **Bilingual UI** — every trainee-facing string via `libs.i18n._t(ru, uz)`. Hardcoded Russian forbidden except for persisted enum values, log event names, exception messages, code comments. See `.claude/rules/templates.md`.
