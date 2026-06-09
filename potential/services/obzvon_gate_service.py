@@ -15,7 +15,7 @@ from datetime import date
 
 import structlog
 
-from libs.common.timezone import business_today
+from libs.common.timezone import TASHKENT, business_today
 from potential.models.candidate_event import CandidateEvent
 from potential.models.list_page import ContactRow
 from potential.repositories.protocols import ContactPotentialReader, EventBulkReader
@@ -67,7 +67,9 @@ class ObzvonGateService:
         per-trainee except), not swallowed.
         """
         try:
-            locked, reason, bad_id, roster_size = await self._compute(telegram_id)
+            locked, reason, bad_id, roster_size, entered_on = await self._compute(
+                telegram_id
+            )
         except (ConnectionError, TimeoutError, OSError):
             logger.exception("obzvon_lock_recompute_failed", manager_id=telegram_id)
             previous = await self._lock_store.get(telegram_id)
@@ -81,20 +83,23 @@ class ObzvonGateService:
             reason=reason,
             roster_size=roster_size,
             bad_contact_id=bad_id,
+            entered_state_on=entered_on.isoformat() if entered_on else None,
         )
         return locked
 
-    async def _compute(self, telegram_id: int) -> tuple[bool, str, int | None, int]:
+    async def _compute(
+        self, telegram_id: int
+    ) -> tuple[bool, str, int | None, int, date | None]:
         roster = await self._reader.get_page(
             telegram_id, filter_=None, offset=0, limit=_ROSTER_LIMIT
         )
         if not roster:
-            return False, "clean", None, 0
+            return False, "clean", None, 0, None
         events = await self._events.get_batch_for_contacts([r.id for r in roster])
         now: date = business_today()
         for cr in roster:
             try:
-                verdict = self._verdict_for(cr, events.get(cr.id, []), now)
+                verdict, entered_on = self._verdict_for(cr, events.get(cr.id, []), now)
             except (ValueError, KeyError):
                 # One corrupt-payload contact must NOT wedge the lock: the list
                 # silently drops such a row (ListPageService._safe_build_candidate_row),
@@ -109,12 +114,21 @@ class ObzvonGateService:
                 )
                 continue
             if verdict in _BAD:
-                return True, verdict, cr.id, len(roster)
-        return False, "clean", None, len(roster)
+                return True, verdict, cr.id, len(roster), entered_on
+        return False, "clean", None, len(roster), None
 
     @staticmethod
     def _verdict_for(
         contact: ContactRow, events: list[CandidateEvent], now: date
-    ) -> GateVerdict:
+    ) -> tuple[GateVerdict, date]:
+        """Verdict + the girl's latest-event Tashkent date (the grace signal).
+
+        `entered_state_on` is the Tashkent date of `max(created_at)` over her
+        events — correct for every entry path (add / re-add / reassign / close),
+        unlike `pipeline_added_at` (reassign re-stamps the event, not the column).
+        Defensive `default=None` → `now` (a girl with no history can never lock).
+        """
+        last_event = max((e.created_at for e in events), default=None)
+        entered_state_on = last_event.astimezone(TASHKENT).date() if last_event else now
         row = build_candidate_row(contact, events, now=now)
-        return compute_gate_verdict(row, now)
+        return compute_gate_verdict(row, now, entered_state_on), entered_state_on

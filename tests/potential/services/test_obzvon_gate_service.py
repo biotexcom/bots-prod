@@ -35,7 +35,7 @@ def make_service(monkeypatch):
         svc = ObzvonGateService(reader=reader, events=events, lock_store=store)
         monkeypatch.setattr(
             "potential.services.obzvon_gate_service.compute_gate_verdict",
-            lambda row, today: verdicts[row.id],
+            lambda row, today, entered_state_on: verdicts[row.id],
         )
         return svc, store
 
@@ -100,4 +100,97 @@ async def test_recompute_failure_is_fail_open(make_service) -> None:
     svc._reader.get_page.side_effect = ConnectionError("db down")
     result = await svc.recompute(7)  # fail-open: keep previous flag, do NOT crash
     assert result is True
+    assert await store.get(7) is True
+
+
+# --- Real _verdict_for date path (un-patched compute_gate_verdict) -----------
+# These exercise the latest-event → Tashkent-date → grace decision end-to-end:
+# build_candidate_row is stubbed to a NEW-group row (so the verdict is governed
+# purely by entered_state_on), but compute_gate_verdict runs for real.
+
+from datetime import date
+
+from libs.common.timezone import TASHKENT
+from potential.models.analyses_state import AnalysesState
+from potential.models.candidate_event import CandidateEvent
+from potential.models.doctor_1st_state import Doctor1stState
+from potential.models.doctor_2nd_state import Doctor2ndState
+from potential.models.enums import CardMode, EventType, PriorityGroup, TrackStateKind
+from potential.models.list_page import CandidateRow
+from potential.models.track_state import CokeState, DifTrackState, OtherTrackState, PeriodState
+from potential.models.treatment_state import TreatmentState
+
+
+def _fresh_event(cid: int, *, day: date) -> CandidateEvent:
+    # ADDED_TO_PIPELINE on `day` 12:00 Tashkent → latest-event date == day.
+    return CandidateEvent(
+        id=cid * 10,
+        contact_id=cid,
+        event_type=EventType.ADDED_TO_PIPELINE,
+        payload={},
+        created_at=datetime(day.year, day.month, day.day, 12, tzinfo=TASHKENT),
+        created_by=1,
+    )
+
+
+def _new_group_row(contact: ContactRow) -> CandidateRow:
+    """Minimal CandidateRow forced into the NEW priority group (fresh cycle)."""
+    return CandidateRow(
+        id=contact.id,
+        name=contact.name,
+        pipeline_added_at=contact.pipeline_added_at,
+        period=PeriodState(),
+        coke=CokeState(),
+        track_c=OtherTrackState(kind=TrackStateKind.EMPTY),
+        track_d=DifTrackState(),
+        final=None,
+        card_mode=CardMode.NORMAL,
+        priority_group=PriorityGroup.NEW,
+        sort_key=(0, 0, 0.0, 0),
+        is_fresh_cycle=True,
+        analyses=AnalysesState(),
+        doctor_1st=Doctor1stState(),
+        doctor_2nd=Doctor2ndState(),
+        treatment=TreatmentState(),
+    )
+
+
+def _make_service_with_events(events_by_cid):
+    reader = AsyncMock()
+    reader.get_page.return_value = [_contact(cid) for cid in events_by_cid]
+    events = AsyncMock()
+    events.get_batch_for_contacts.return_value = events_by_cid
+    store = RedisObzvonLock(FakeRedis(decode_responses=True))
+    svc = ObzvonGateService(reader=reader, events=events, lock_store=store)
+    return svc, store
+
+
+async def test_latest_event_today_does_not_lock(monkeypatch) -> None:
+    # A NEW-group girl whose only event is dated TODAY → grace → clean → unlocked.
+    today = date(2026, 6, 9)
+    monkeypatch.setattr(
+        "potential.services.obzvon_gate_service.business_today", lambda: today
+    )
+    monkeypatch.setattr(
+        "potential.services.obzvon_gate_service.build_candidate_row",
+        lambda contact, ev, *, now: _new_group_row(contact),
+    )
+    svc, store = _make_service_with_events({1: [_fresh_event(1, day=today)]})
+    assert await svc.recompute(7) is False
+    assert await store.get(7) is False
+
+
+async def test_latest_event_yesterday_locks(monkeypatch) -> None:
+    # Same NEW-group girl, but her latest event is YESTERDAY → fresh → locked.
+    today = date(2026, 6, 9)
+    yesterday = date(2026, 6, 8)
+    monkeypatch.setattr(
+        "potential.services.obzvon_gate_service.business_today", lambda: today
+    )
+    monkeypatch.setattr(
+        "potential.services.obzvon_gate_service.build_candidate_row",
+        lambda contact, ev, *, now: _new_group_row(contact),
+    )
+    svc, store = _make_service_with_events({1: [_fresh_event(1, day=yesterday)]})
+    assert await svc.recompute(7) is True
     assert await store.get(7) is True
