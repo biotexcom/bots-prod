@@ -3,7 +3,6 @@
 import asyncio
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
-from datetime import datetime, time, timedelta
 from itertools import chain
 
 import asyncpg
@@ -36,17 +35,18 @@ from libs.api.routes import health
 from libs.api.routes.telegram import router as telegram_router
 from libs.bot_info import setup_bot_info
 from libs.common.telegram_error_handler import setup_telegram_error_handler
-from libs.common.timezone import now_tashkent
 from libs.config import get_settings
 from libs.logging_config import setup_logging
 from libs.middleware import ContactResolver, get_global_middleware
 from libs.middleware.dispatcher.throttle import ThrottleMiddleware
 from libs.providers import get_libs_providers
+from libs.scheduler.scheduler import create_scheduler, register
 from libs.templates.bot_description import BotDescriptionTemplates as t
 from potential.features import auto_discover as discover_potential_features
 from potential.providers import get_all_providers as get_potential_providers
 from qa.features import auto_discover as discover_qa_features
 from qa.providers import get_all_providers as get_qa_providers
+from scheduled_jobs import all_jobs
 
 logger = structlog.get_logger(__name__)
 
@@ -199,87 +199,6 @@ def _on_webhook_task_done(task: asyncio.Task[None]) -> None:
         logger.error("telegram_webhook_task_failed", exc_info=exc)
 
 
-def _seconds_until_tashkent_midnight() -> float:
-    """Seconds from now until the next 00:00 in Asia/Tashkent."""
-    now = now_tashkent()
-    next_midnight = datetime.combine(
-        now.date() + timedelta(days=1), time.min, tzinfo=now.tzinfo
-    )
-    return (next_midnight - now).total_seconds()
-
-
-async def _run_lock_sweep_once(app: FastAPI) -> None:
-    """One pass of the nightly obzvon-lock sweep: recompute every active trainee
-    and re-render the obzvon list of those sitting on it (so a roster that went
-    overdue at midnight turns red on its own)."""
-    from call_bot.features.trainee.render_batch import render_batch_list
-    from call_bot.repositories.redis_call_state import RedisCallState
-    from call_bot.repositories.redis_session import RedisTraineeSession
-    from call_bot.services.lock_sweep import (
-        obzvon_list_rerender_target,
-        run_lock_sweep,
-    )
-    from libs.config import Settings
-    from libs.models.enums import ManagerRole
-    from libs.repositories.protocols import ManagerRoleReader, ObzvonGateReader
-
-    container = app.state.dishka_container
-    async with container() as request:
-        gate = await request.get(ObzvonGateReader)
-        managers = await request.get(ManagerRoleReader)
-        bot = await request.get(Bot)
-        session = await request.get(RedisTraineeSession)
-        call_state = await request.get(RedisCallState)
-        settings = await request.get(Settings)
-
-        trainees = await managers.get_active_by_role(ManagerRole.TRAINEE)
-        ids = [m.telegram_id for m in trainees]
-
-        async def rerender(tid: int, locked: bool) -> None:
-            # No-op unless the trainee is sitting on the obzvon LIST (not a card)
-            # with a live main message — otherwise the nightly edit is pointless
-            # and would clobber a card / another tab. Guard is unit-tested in
-            # lock_sweep.obzvon_list_rerender_target.
-            main_msg_id = await obzvon_list_rerender_target(session, tid)
-            if main_msg_id is None:
-                return
-            batch = await session.get_batch(tid) or []
-            states = await call_state.get_batch_states(tid, batch) if batch else {}
-            fresh = await session.get_batch_ad_fresh(tid)
-            await render_batch_list(
-                bot,
-                tid,
-                batch,
-                states,
-                main_msg_id,
-                webapp_url=settings.call.webapp_url,
-                fresh_ad_ids=frozenset(fresh),
-                locked=locked,
-            )
-
-        await run_lock_sweep(trainee_ids=ids, gate=gate, rerender=rerender)
-
-
-async def _lock_sweep_forever(app: FastAPI) -> None:
-    """Supervised loop: at every Tashkent midnight recompute + re-render all
-    trainees' obzvon locks. Mirrors _set_webhook_forever; cancelled on shutdown."""
-    while True:
-        try:
-            await asyncio.sleep(_seconds_until_tashkent_midnight())
-            await _run_lock_sweep_once(app)
-        except asyncio.CancelledError:
-            raise
-        except Exception:
-            logger.exception("obzvon_lock_sweep_loop_error")
-            await asyncio.sleep(60)  # avoid a hot crash loop
-
-
-def _on_sweep_task_done(task: asyncio.Task[None]) -> None:
-    """Surface an unexpected sweep-task crash (supervised fire-and-forget)."""
-    if not task.cancelled() and (exc := task.exception()) is not None:
-        logger.error("obzvon_lock_sweep_task_failed", exc_info=exc)
-
-
 async def _setup_webhook(
     app: FastAPI, bot: Bot, url: str, secret: str, *, ip: str | None = None
 ) -> None:
@@ -393,12 +312,13 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
         await dp.emit_startup(bot=bot, dispatcher=dp)
 
-        # Nightly Tashkent-midnight obzvon-lock sweep (supervised; see
-        # _lock_sweep_forever). Cancelled in shutdown.
-        app.state.lock_sweep_task = asyncio.create_task(
-            _lock_sweep_forever(app), name="obzvon-lock-sweep"
-        )
-        app.state.lock_sweep_task.add_done_callback(_on_sweep_task_done)
+        # Timed jobs (nightly Tashkent-midnight obzvon-lock sweep + any future
+        # ScheduledJob in scheduled_jobs.all_jobs). Started AFTER emit_startup so
+        # the container + bot + routers are ready when a job opens a request scope.
+        scheduler = create_scheduler()
+        register(scheduler, all_jobs(app))
+        scheduler.start()
+        app.state.scheduler = scheduler
     except Exception:
         logger.exception("startup_failed")
         try:
@@ -423,15 +343,12 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             pass
         except Exception:
             logger.exception("shutdown_error", step="webhook_task_cancel")
-    sweep_task = getattr(app.state, "lock_sweep_task", None)
-    if sweep_task is not None and not sweep_task.done():
-        sweep_task.cancel()
+    scheduler = getattr(app.state, "scheduler", None)
+    if scheduler is not None:
         try:
-            await sweep_task
-        except asyncio.CancelledError:
-            pass
+            scheduler.shutdown(wait=False)
         except Exception:
-            logger.exception("shutdown_error", step="lock_sweep_task_cancel")
+            logger.exception("shutdown_error", step="scheduler_shutdown")
     try:
         async with asyncio.timeout(10):
             await bot.delete_webhook()
