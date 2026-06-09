@@ -23,7 +23,7 @@ from datetime import date, datetime
 
 import structlog
 
-from libs.common.time import business_today
+from libs.common.timezone import business_today
 from potential.models.enums import FilterCategory, PriorityGroup
 from potential.models.list_page import CandidateRow
 from potential.repositories.protocols import (

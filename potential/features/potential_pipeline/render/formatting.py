@@ -6,7 +6,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import date
 
-from libs.common.time import business_today
+from libs.common.timezone import business_today
 from libs.i18n import _blood_type_display, _city_display, _t
 from libs.models.contact import Contact
 from libs.models.contact_phone import ContactPhone

@@ -8,7 +8,7 @@ from __future__ import annotations
 from datetime import date
 from typing import Final
 
-from libs.common.time import business_today
+from libs.common.timezone import business_today
 from libs.i18n import _lang_var, _t
 
 _DOW_RU: Final[tuple[str, ...]] = ("Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс")

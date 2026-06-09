@@ -400,9 +400,11 @@ async def test_save_uses_caller_provided_date_not_business_today(
     The TZ contract is the caller's responsibility (must pass business_today()
     for "today" defaults). Service does not derive dates from business_today.
     """
-    import libs.common.time
+    import libs.common.timezone
 
-    monkeypatch.setattr(libs.common.time, "business_today", lambda: date(2026, 1, 1))
+    monkeypatch.setattr(
+        libs.common.timezone, "business_today", lambda: date(2026, 1, 1)
+    )
     await service.save_analyses_appointment(
         contact_id=1,
         telegram_id=100,

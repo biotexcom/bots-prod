@@ -161,11 +161,9 @@ async def handle_pot_refresh(
         msg_id=msg_id,
     )
 
-    from datetime import datetime
+    from libs.common.timezone import now_tashkent
 
-    from libs.common.time import BUSINESS_TZ
-
-    time_str = datetime.now(BUSINESS_TZ).strftime("%H:%M")
+    time_str = now_tashkent().strftime("%H:%M")
     callback_answer.text = ListTemplates.popup_refreshed(time_str=time_str)
     logger.info(
         "pot_list_refreshed",

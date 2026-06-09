@@ -3,11 +3,10 @@
 from __future__ import annotations
 
 import calendar as cal_mod
-from datetime import datetime
 
-import pytest
 from aiogram.types import InlineKeyboardButton
 
+from libs.common.timezone import business_today
 
 _WEEKDAYS_RU = ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"]
 _WEEKDAYS_UZ = ["Du", "Se", "Cho", "Pa", "Ju", "Sha", "Ya"]
@@ -116,10 +115,9 @@ class TestButtonColors:
         assert _btn_style(month_btn) == "success"
 
     async def test_today_date_is_green(self) -> None:
-        from libs.telegram.calendar import StyledCalendar
-        from libs.telegram.calendar import CalendarAct
+        from libs.telegram.calendar import CalendarAct, StyledCalendar
 
-        now = datetime.now()
+        now = business_today()
         cal = StyledCalendar(lang="ru")
         markup = await cal.start_calendar(now.year, now.month)
         found_green = False
@@ -134,7 +132,7 @@ class TestButtonColors:
     async def test_non_today_dates_are_blue(self) -> None:
         from libs.telegram.calendar import CalendarAct, StyledCalendar
 
-        now = datetime.now()
+        now = business_today()
         cal = StyledCalendar(lang="ru")
         markup = await cal.start_calendar(now.year, now.month)
         for row in markup.inline_keyboard[3:]:
@@ -146,7 +144,7 @@ class TestButtonColors:
     async def test_no_green_date_on_different_month(self) -> None:
         from libs.telegram.calendar import CalendarAct, StyledCalendar
 
-        now = datetime.now()
+        now = business_today()
         other_month = (now.month % 12) + 1
         other_year = now.year if other_month > 1 else now.year + 1
         cal = StyledCalendar(lang="ru")
@@ -174,7 +172,7 @@ class TestButtonColors:
     async def test_today_weekday_is_green(self) -> None:
         from libs.telegram.calendar import StyledCalendar
 
-        now = datetime.now()
+        now = business_today()
         cal = StyledCalendar(lang="ru")
         markup = await cal.start_calendar(now.year, now.month)
         wd_row = markup.inline_keyboard[2]
@@ -184,7 +182,7 @@ class TestButtonColors:
     async def test_other_weekdays_have_no_style(self) -> None:
         from libs.telegram.calendar import StyledCalendar
 
-        now = datetime.now()
+        now = business_today()
         cal = StyledCalendar(lang="ru")
         markup = await cal.start_calendar(now.year, now.month)
         wd_row = markup.inline_keyboard[2]
@@ -195,7 +193,7 @@ class TestButtonColors:
     async def test_no_green_weekday_on_different_month(self) -> None:
         from libs.telegram.calendar import StyledCalendar
 
-        now = datetime.now()
+        now = business_today()
         other_month = (now.month % 12) + 1
         other_year = now.year if other_month > 1 else now.year + 1
         cal = StyledCalendar(lang="ru")
@@ -303,7 +301,7 @@ class TestBilingual:
     async def test_year_highlight_on_current_year(self) -> None:
         from libs.telegram.calendar import StyledCalendar
 
-        now = datetime.now()
+        now = business_today()
         cal = StyledCalendar(lang="ru")
         markup = await cal.start_calendar(now.year, 1)
         year_btn = markup.inline_keyboard[0][1]
@@ -321,7 +319,7 @@ class TestBilingual:
     async def test_month_highlight_on_current_month(self) -> None:
         from libs.telegram.calendar import StyledCalendar
 
-        now = datetime.now()
+        now = business_today()
         cal = StyledCalendar(lang="ru")
         markup = await cal.start_calendar(now.year, now.month)
         month_btn = markup.inline_keyboard[1][1]
@@ -331,7 +329,7 @@ class TestBilingual:
     async def test_month_no_highlight_on_other_month(self) -> None:
         from libs.telegram.calendar import StyledCalendar
 
-        now = datetime.now()
+        now = business_today()
         other_month = (now.month % 12) + 1
         other_year = now.year if other_month > 1 else now.year + 1
         cal = StyledCalendar(lang="ru")

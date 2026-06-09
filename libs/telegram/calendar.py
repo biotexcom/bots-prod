@@ -11,7 +11,7 @@ from __future__ import annotations
 import asyncio
 import calendar
 import contextlib
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from enum import Enum
 
 import structlog
@@ -23,6 +23,7 @@ from aiogram.types import (
     InlineKeyboardMarkup,
 )
 
+from libs.common.timezone import business_today
 from libs.telegram.colored_button import ButtonStyle, styled_button
 
 logger = structlog.get_logger(__name__)
@@ -105,10 +106,15 @@ def _highlight(text: str | int) -> str:
 
 
 class StyledCalendar:
-    __slots__ = ("_lang",)
+    __slots__ = ("_lang", "_today")
 
-    def __init__(self, lang: str) -> None:
+    def __init__(self, lang: str, today: date | None = None) -> None:
         self._lang = lang
+        # `today` drives default month + today-highlight. Defaults to the
+        # business timezone via libs (business_today = Asia/Tashkent); callers
+        # may override for another timezone. No naive process clock is used.
+        # See .claude/rules/timezone.md.
+        self._today = today
 
     async def start_calendar(
         self,
@@ -116,7 +122,7 @@ class StyledCalendar:
         month: int | None = None,
         extra_rows: list[list[InlineKeyboardButton]] | None = None,
     ) -> InlineKeyboardMarkup:
-        now = datetime.now()
+        now = self._today if self._today is not None else business_today()
         if year is None:
             year = now.year
         if month is None:

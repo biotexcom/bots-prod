@@ -2,7 +2,6 @@
 
 import time
 from datetime import datetime, timedelta
-from zoneinfo import ZoneInfo
 
 import httpx
 import structlog
@@ -19,12 +18,11 @@ from call_bot.models.refresh_result import RefreshResult
 from call_bot.repositories.protocols import ContactCallMarker, ContactDispositionWriter
 from call_bot.repositories.redis_call_state import RedisCallState
 from call_bot.services.protocols import CallHistoryReader, CallInitiator
+from libs.common.timezone import KYIV, now_kyiv
 from libs.i18n import _lang_var
 from libs.repositories.protocols import ManagerAuthChecker
 
 logger = structlog.get_logger(__name__)
-
-_KYIV = ZoneInfo("Europe/Kyiv")
 
 
 class CallService:
@@ -161,12 +159,12 @@ class CallService:
             logger.error("refresh_no_phone", contact_id=contact_id)
             return RefreshResult()
 
-        started_kyiv = datetime.fromtimestamp(state.started_at, tz=_KYIV)
+        started_kyiv = datetime.fromtimestamp(state.started_at, tz=KYIV)
         date_from = (started_kyiv - timedelta(minutes=5)).strftime(
             "%Y-%m-%d %H:%M:%S",
         )
-        now_kyiv = datetime.now(tz=_KYIV)
-        date_to = (now_kyiv + timedelta(minutes=5)).strftime("%Y-%m-%d %H:%M:%S")
+        current_kyiv = now_kyiv()
+        date_to = (current_kyiv + timedelta(minutes=5)).strftime("%Y-%m-%d %H:%M:%S")
 
         try:
             entries = await self._call_history.get_call_history(

@@ -18,7 +18,7 @@ from aiogram.utils.callback_answer import CallbackAnswer
 from dishka import FromDishka
 from dishka.integrations.aiogram import inject
 
-from libs.common.time import business_today
+from libs.common.timezone import business_today
 from libs.config import Settings
 from libs.flows.text_input_cli import handle_confirm_callback, start_cli_normalization
 from libs.flows.text_input_llm import (

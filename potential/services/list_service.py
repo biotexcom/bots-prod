@@ -26,7 +26,7 @@ from datetime import date
 
 import structlog
 
-from libs.common.time import business_today
+from libs.common.timezone import business_today
 from potential.common.constants import PAGE_SIZE
 from potential.models.candidate_event import CandidateEvent
 from potential.models.enums import FilterCategory, SubFilterKind

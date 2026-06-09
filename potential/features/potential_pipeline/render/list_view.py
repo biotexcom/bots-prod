@@ -19,7 +19,7 @@ import structlog
 from aiogram import Bot
 from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
 
-from libs.common.time import business_today
+from libs.common.timezone import business_today
 from libs.telegram.colored_button import ButtonStyle, styled_button
 from libs.telegram.edit_message import edit_message
 from potential.common.constants import PAGE_SIZE

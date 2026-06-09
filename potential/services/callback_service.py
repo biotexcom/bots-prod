@@ -36,7 +36,7 @@ from typing import TYPE_CHECKING, Any, Final
 import asyncpg
 import structlog
 
-from libs.common.time import business_today
+from libs.common.timezone import business_today
 from potential.errors import CallbackAlreadyReturned, CallbackQueueWriteError
 from potential.models.enums import EventType
 from potential.repositories.protocols import EventReader

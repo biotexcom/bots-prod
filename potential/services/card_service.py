@@ -6,7 +6,7 @@ import asyncio
 
 import structlog
 
-from libs.common.time import business_today
+from libs.common.timezone import business_today
 from libs.repositories.protocols import ContactByIdReader, ContactPhoneReader
 from potential.models.card_data import PotentialCardData
 from potential.repositories.protocols import EventReader
