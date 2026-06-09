@@ -6,7 +6,7 @@ from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
 
 from call_bot.features.trainee.render_batch import build_batch_content
 from call_bot.models.call_state import ContactState
-from libs.telegram.custom_emoji import TELEGRAM_EMOJI_ID
+from libs.common.channel_icons import TELEGRAM_ICON
 
 
 def _btns(kb: InlineKeyboardMarkup) -> list[InlineKeyboardButton]:
@@ -23,8 +23,8 @@ def test_locked_forces_all_buttons_danger_keeps_icons() -> None:
     )
     # contacts + add_contact + next_batch are all red while locked
     assert all(b.style == "danger" for b in _btns(kb))
-    fresh = next(b for b in _btns(kb) if b.icon_custom_emoji_id)
-    assert fresh.icon_custom_emoji_id == TELEGRAM_EMOJI_ID  # icon unchanged
+    fresh = next(b for b in _btns(kb) if b.text == TELEGRAM_ICON)
+    assert fresh.style == "danger"  # badge stays, colour forced red under lock
 
 
 def test_unlocked_keeps_f1_status_colour() -> None:

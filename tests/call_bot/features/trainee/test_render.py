@@ -271,7 +271,7 @@ class TestBuildCardKeyboard:
 
 
 class TestBuildBatchKeyboard:
-    def test_db_contacts_show_card_icon(self) -> None:
+    def test_db_contacts_show_position_numbers(self) -> None:
         batch = [10, 20, 30]
         states: dict[int, ContactState] = {}
         kb = build_batch_keyboard(batch, states)
@@ -281,9 +281,7 @@ class TestBuildBatchKeyboard:
             for btn in row
             if btn.callback_data and "contact" in btn.callback_data
         ]
-        assert all(
-            btn.text == "\U0001f4c7" for btn in contact_buttons
-        )  # 📇, no numbers
+        assert [btn.text for btn in contact_buttons] == ["1", "2", "3"]
 
     def test_next_batch_button_always_present_when_processed(self) -> None:
         batch = [10]

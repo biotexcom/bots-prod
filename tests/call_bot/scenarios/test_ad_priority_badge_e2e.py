@@ -1,4 +1,4 @@
-"""E2E: fresh ad lead surfaces on top with 📱, becomes a number after a call;
+"""E2E: fresh ad lead surfaces on top with 📣 (persists per list);
 a live contact whose phone matches a trashed record shows the archive note."""
 
 from __future__ import annotations
@@ -8,7 +8,7 @@ import pytest
 
 from call_bot.features.trainee.callbacks import TraineeAction
 from call_bot.repositories.redis_call_state import RedisCallState
-from libs.telegram.custom_emoji import TELEGRAM_EMOJI_ID
+from libs.common.channel_icons import TELEGRAM_ICON
 
 pytestmark = [
     pytest.mark.xdist_group("call_bot_db"),
@@ -49,34 +49,35 @@ async def _assign_plain(pool: asyncpg.Pool) -> int:
     )
 
 
-async def test_fresh_ad_lead_on_top_then_number(  # type: ignore[no-untyped-def]
+async def test_fresh_ad_lead_badge_persists_until_rebuild(  # type: ignore[no-untyped-def]
     e2e_bot, seeded_trainee, test_pool: asyncpg.Pool
 ) -> None:
-    """A fresh ad lead shows the 📱 badge on /start; once an итог is chosen the
-    badge gives way to a plain number on re-render (done-by-disposition: /start
-    re-renders the stable Redis batch, the badge reverts when she is processed)."""
+    """A fresh ad lead shows the 📣 badge on /start; choosing an итог does NOT
+    drop it — the badge persists for the whole current list and only reverts to
+    a number on the next 🔄 Новый список rebuild. (The rebuild→number path is
+    covered by the unit contiguity test; no extra E2E step.)"""
     del seeded_trainee
     ad_id = await _assign_ad_lead(test_pool)
     await _assign_plain(test_pool)
 
-    # First /start: the fresh ad lead carries the 📱 custom-emoji badge.
+    # First /start: the fresh ad lead carries the plain 📣 badge.
     await e2e_bot.send_message("/start")
     ad_btn = _find_button(e2e_bot, ad_id)
     assert ad_btn is not None, "ad lead button not rendered"
-    assert ad_btn.get("icon_custom_emoji_id") == TELEGRAM_EMOJI_ID
-    assert ad_btn.get("text") == " "
+    assert ad_btn.get("text") == TELEGRAM_ICON
+    assert ad_btn.get("icon_custom_emoji_id") is None
 
     # An итог is chosen (mirrored into the Redis call state, as the disposition
-    # handler does). She is now processed → the badge must revert to a number.
+    # handler does).
     call_state = RedisCallState(e2e_bot._redis)
     await call_state.set_disposition(_TG, ad_id, "no_answer")
 
-    # Second /start: re-renders the stable batch from Redis → plain number.
+    # Second /start re-renders the SAME stable Redis batch → fresh_ad_ids is
+    # unchanged → the badge persists until 🔄 Новый список rebuilds the list.
     await e2e_bot.send_message("/start")
     ad_btn2 = _find_button(e2e_bot, ad_id)
     assert ad_btn2 is not None
-    assert ad_btn2.get("icon_custom_emoji_id") is None
-    assert ad_btn2.get("text") != "📱"
+    assert ad_btn2.get("text") == TELEGRAM_ICON
 
 
 async def test_archive_block_on_card(  # type: ignore[no-untyped-def]

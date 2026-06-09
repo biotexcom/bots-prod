@@ -12,8 +12,8 @@ from call_bot.features.trainee.render_card import _edit_message
 from call_bot.features.trainee.templates import BatchListTemplates
 from call_bot.models.call_state import ContactState
 from call_bot.models.render_flags import BatchFlags
+from libs.common.channel_icons import TELEGRAM_ICON
 from libs.telegram.colored_button import styled_button
-from libs.telegram.custom_emoji import TELEGRAM_EMOJI_ID
 
 _DEFAULT_STATE = ContactState()  # shared immutable instance
 
@@ -59,11 +59,10 @@ def build_batch_keyboard(
 ) -> InlineKeyboardMarkup:
     """Build inline keyboard for batch list with colored buttons.
 
-    Fresh ad leads (id in fresh_ad_ids AND not yet processed this session) show
-    a 📱 custom-emoji icon; every other contact shows the 📇 card icon (no
-    running number). Colour is normally button_style; when `locked`
-    (obzvon discipline gate, Feature 2) EVERY button is forced red (danger),
-    overriding the F1 status colour — the icons (📇 / 📱) stay unchanged.
+    Fresh ad leads show a persistent 📣 badge for the whole current list; every
+    other contact shows its 1-based position number. Colour is `button_style`;
+    when `locked` (obzvon discipline gate, Feature 2) EVERY button is forced red
+    (danger), overriding the F1 status colour — the badge / number stay unchanged.
     """
 
     def _style(state: ContactState) -> str:
@@ -83,26 +82,18 @@ def build_batch_keyboard(
         )
 
     buttons: list[InlineKeyboardButton] = []
-    for cid in batch:
+    for i, cid in enumerate(batch):
         state = states.get(cid, _DEFAULT_STATE)
         cd = TraineeAction(action="contact", contact_id=cid).pack()
-        if cid in fresh_ad_ids and not is_processed(state):
-            buttons.append(
-                InlineKeyboardButton(
-                    text=" ",  # non-empty placeholder; only the custom emoji shows
-                    callback_data=cd,
-                    style=_style(state),
-                    icon_custom_emoji_id=TELEGRAM_EMOJI_ID,
-                )
-            )
+        if cid in fresh_ad_ids:
+            # Part D/F: persistent plain-📣 badge (no is_processed check, no
+            # custom emoji). fresh_ad_ids is recomputed only on a list rebuild.
+            text = TELEGRAM_ICON
         else:
-            buttons.append(
-                InlineKeyboardButton(
-                    text="\U0001f4c7",  # 📇 — DB contact (numbering removed)
-                    callback_data=cd,
-                    style=_style(state),
-                )
-            )
+            text = str(i + 1)  # Part E: 1-based position (ad leads are a prefix)
+        buttons.append(
+            InlineKeyboardButton(text=text, callback_data=cd, style=_style(state))
+        )
 
     for i in range(0, len(buttons), 5):
         rows.append(buttons[i : i + 5])

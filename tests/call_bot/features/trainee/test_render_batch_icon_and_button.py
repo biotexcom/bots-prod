@@ -1,4 +1,4 @@
-"""Render: DB contacts show 📇 (no numbers); single always-visible next_batch button."""
+"""Render: base contacts show position numbers; fresh ad leads show 📣 (plain)."""
 
 from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
 
@@ -9,10 +9,8 @@ from call_bot.features.trainee.render_batch import (
 from call_bot.features.trainee.templates import BatchListTemplates
 from call_bot.models.call_state import ContactState
 from call_bot.models.enums import CallResult, Disposition
+from libs.common.channel_icons import TELEGRAM_ICON
 from libs.i18n import _lang_var
-from libs.telegram.custom_emoji import TELEGRAM_EMOJI_ID
-
-_CARD_INDEX_ICON = "\U0001f4c7"  # 📇
 
 
 def _all_buttons(kb: InlineKeyboardMarkup) -> list[InlineKeyboardButton]:
@@ -25,22 +23,25 @@ def _contact_buttons(kb: InlineKeyboardMarkup) -> list[InlineKeyboardButton]:
     ]
 
 
-def test_non_fresh_contacts_render_card_index_icon() -> None:
-    batch = [11, 12]
-    states = {11: ContactState(), 12: ContactState()}
-    kb = build_batch_keyboard(batch, states)
-    contact_btns = _contact_buttons(kb)
-    assert len(contact_btns) == 2
-    assert all(b.text == _CARD_INDEX_ICON for b in contact_btns)  # 📇, no numbers
+def test_base_contacts_show_position_numbers() -> None:
+    kb = build_batch_keyboard([11, 12, 13], {})
+    btns = _contact_buttons(kb)
+    assert [b.text for b in btns] == ["1", "2", "3"]
+    assert all(b.icon_custom_emoji_id is None for b in btns)
 
 
-def test_fresh_ad_keeps_custom_emoji_no_index() -> None:
-    batch = [11]
-    states = {11: ContactState()}
-    kb = build_batch_keyboard(batch, states, fresh_ad_ids=frozenset({11}))
+def test_ad_leads_are_contiguous_prefix_then_numbers() -> None:
+    # 2 ad leads + 3 base → [📣][📣][3][4][5]
+    kb = build_batch_keyboard([1, 2, 3, 4, 5], {}, fresh_ad_ids=frozenset({1, 2}))
+    texts = [b.text for b in _contact_buttons(kb)]
+    assert texts == [TELEGRAM_ICON, TELEGRAM_ICON, "3", "4", "5"]
+
+
+def test_ad_badge_is_plain_text_not_custom_emoji() -> None:
+    kb = build_batch_keyboard([1], {}, fresh_ad_ids=frozenset({1}))
     btn = _contact_buttons(kb)[0]
-    assert btn.icon_custom_emoji_id == TELEGRAM_EMOJI_ID
-    assert btn.text == " "
+    assert btn.text == TELEGRAM_ICON
+    assert btn.icon_custom_emoji_id is None
 
 
 def test_colour_precedence_unchanged() -> None:
@@ -50,18 +51,16 @@ def test_colour_precedence_unchanged() -> None:
     )
     kb = build_batch_keyboard(batch, {11: trash})
     btn = _contact_buttons(kb)[0]
-    assert btn.style == "danger"  # 📇 text, but colour still status-driven
-    assert btn.text == _CARD_INDEX_ICON
+    assert btn.style == "danger"  # number text, but colour still status-driven
+    assert btn.text == "1"
 
 
-def test_called_once_ad_renders_card_icon_not_badge() -> None:
-    # An ad lead no longer in fresh_ad_ids (called at least once) renders as a
-    # normal DB contact: 📇, no custom emoji.
-    batch = [11]
-    states = {11: ContactState()}
-    kb = build_batch_keyboard(batch, states, fresh_ad_ids=frozenset())
+def test_called_once_ad_renders_number_not_badge() -> None:
+    # An ad lead no longer in fresh_ad_ids (recomputed out on a rebuild) renders
+    # as a normal numbered DB contact: position number, no badge.
+    kb = build_batch_keyboard([11], {}, fresh_ad_ids=frozenset())
     btn = _contact_buttons(kb)[0]
-    assert btn.text == _CARD_INDEX_ICON
+    assert btn.text == "1"
     assert btn.icon_custom_emoji_id is None
 
 
