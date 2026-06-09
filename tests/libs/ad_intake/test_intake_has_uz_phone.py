@@ -9,7 +9,7 @@ from unittest.mock import AsyncMock, MagicMock
 from libs.ad_intake import Channel, IntakeService, ManagerSeat
 
 _TG = Channel(
-    source="telegram_ad", pool_flag_column="receives_ad_leads", icon_emoji_id="i"
+    source="telegram_ad", pool_flag_column="receives_ad_leads", icon="i"
 )
 
 

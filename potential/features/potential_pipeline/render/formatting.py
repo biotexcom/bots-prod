@@ -240,20 +240,10 @@ def _format_phone_row(p: ContactPhone, index: int, *, show_star: bool) -> list[s
     """
     import html as _html
 
-    from libs.telegram.custom_emoji import (
-        TELEGRAM_EMOJI_ID,
-        WHATSAPP_EMOJI_ID,
-        custom_emoji_tag,
-    )
+    from libs.templates.phone_block import format_phone_markers
 
-    marks: list[str] = []
-    if p.is_primary and show_star:
-        marks.append("⭐")
-    if p.has_telegram:
-        marks.append(custom_emoji_tag(TELEGRAM_EMOJI_ID, "📱"))
-    if p.has_whatsapp:
-        marks.append(custom_emoji_tag(WHATSAPP_EMOJI_ID, "💬"))
-    suffix = f" {''.join(marks)}" if marks else ""
+    markers = format_phone_markers(p, show_star=show_star)
+    suffix = f" {markers}" if markers else ""
     lines = [f"  {index}. {_html.escape(p.phone)}{suffix}"]
     if p.has_telegram and p.telegram_username:
         lines.append(f"     TG: @{_html.escape(p.telegram_username)}")

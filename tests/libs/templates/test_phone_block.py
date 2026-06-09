@@ -4,8 +4,9 @@ from __future__ import annotations
 
 from datetime import UTC, datetime
 
+from libs.common.channel_icons import TELEGRAM_ICON, WHATSAPP_ICON
 from libs.models.contact_phone import ContactPhone
-from libs.templates.phone_block import format_phone_block
+from libs.templates.phone_block import format_phone_block, format_phone_markers
 
 
 def _phone(
@@ -50,14 +51,14 @@ def test_telegram_username_on_own_line_below_number() -> None:
         [_phone(is_primary=True, has_telegram=True, telegram_username="masha")]
     )
     lines = out.split("\n")
-    # Number line keeps the 📱 icon (clickable); @username sits on its own
+    # Number line keeps the 📣 icon (clickable); @username sits on its own
     # indented line below, as before.
-    assert lines[0] == '📞+998901234567⭐<a href="https://t.me/masha">📱</a>'
+    assert lines[0] == '📞+998901234567⭐<a href="https://t.me/masha">📣</a>'
     assert lines[1] == '   <a href="https://t.me/masha">@masha</a>'
 
 
 def test_primary_telegram_whatsapp_combined() -> None:
-    # Primary + Telegram(username) + WhatsApp: number row shows ⭐💬📱 (no
+    # Primary + Telegram(username) + WhatsApp: number row shows ⭐💬📣 (no
     # spaces), @username on its own line below.
     out = format_phone_block(
         [
@@ -73,14 +74,14 @@ def test_primary_telegram_whatsapp_combined() -> None:
     assert lines[0] == (
         "📞+998901234567⭐"
         '<a href="https://wa.me/998901234567">💬</a>'
-        '<a href="https://t.me/masha">📱</a>'
+        '<a href="https://t.me/masha">📣</a>'
     )
     assert lines[1] == '   <a href="https://t.me/masha">@masha</a>'
 
 
 def test_telegram_no_username_uses_tme_plus_digits() -> None:
     out = format_phone_block([_phone(phone="998901234567", has_telegram=True)])
-    assert '<a href="https://t.me/+998901234567">📱</a>' in out
+    assert '<a href="https://t.me/+998901234567">📣</a>' in out
 
 
 def test_marker_order_star_whatsapp_telegram() -> None:
@@ -149,14 +150,14 @@ def test_continuation_phone_keeps_markers_and_username_line() -> None:
     assert lines[1] == (
         "   +998900000002"
         '<a href="https://wa.me/998900000002">💬</a>'
-        '<a href="https://t.me/bob">📱</a>'
+        '<a href="https://t.me/bob">📣</a>'
     )
     assert lines[2] == '   <a href="https://t.me/bob">@bob</a>'
     assert "📞" not in lines[1]
 
 
 def test_both_messengers_no_username_single_line_no_at_line() -> None:
-    # WhatsApp + Telegram but NO username: one number line with 💬 + 📱(digits
+    # WhatsApp + Telegram but NO username: one number line with 💬 + 📣(digits
     # href), and NO @username line.
     out = format_phone_block(
         [_phone(phone="998901234567", has_whatsapp=True, has_telegram=True)]
@@ -166,7 +167,7 @@ def test_both_messengers_no_username_single_line_no_at_line() -> None:
     assert lines[0] == (
         "📞+998901234567"
         '<a href="https://wa.me/998901234567">💬</a>'
-        '<a href="https://t.me/+998901234567">📱</a>'
+        '<a href="https://t.me/+998901234567">📣</a>'
     )
     assert "@" not in out
 
@@ -179,7 +180,7 @@ def test_strips_leading_at_from_username() -> None:
 
 def test_username_gated_on_has_telegram_not_on_username_presence() -> None:
     # has_telegram=False with a stored username is a contradictory data state:
-    # the 📱 marker and the @username line are BOTH gated on has_telegram, never
+    # the 📣 marker and the @username line are BOTH gated on has_telegram, never
     # on the username string. So nothing Telegram-related renders.
     out = format_phone_block(
         [_phone(is_primary=True, has_telegram=False, telegram_username="masha")]
@@ -224,7 +225,28 @@ def test_non_uz_plus_phone_preserved() -> None:
 
 def test_markers_stay_clickable_links_after_global_preview_off() -> None:
     # Disabling previews globally must NOT touch the wa.me/t.me anchors — the
-    # 💬/📱 emoji remain clickable links; only the auto-preview plashka is gone.
+    # 💬/📣 emoji remain clickable links; only the auto-preview plashka is gone.
     block = format_phone_block([_phone(phone="998901234567", has_whatsapp=True)])
     assert 'href="https://wa.me/998901234567"' in block
     assert "💬" in block
+
+
+# --- format_phone_markers (the standalone shared marker renderer) ------------
+
+
+def test_telegram_marker_is_megaphone_clickable() -> None:
+    phone = _phone(has_telegram=True, telegram_username="alice")
+    markers = format_phone_markers(phone)
+    assert TELEGRAM_ICON in markers
+    assert "<a href=" in markers and "t.me/alice" in markers  # still clickable
+
+
+def test_whatsapp_marker_is_speech_clickable() -> None:
+    phone = _phone(has_whatsapp=True)
+    markers = format_phone_markers(phone)
+    assert WHATSAPP_ICON in markers and "wa.me/" in markers
+
+
+def test_show_star_false_omits_star() -> None:
+    phone = _phone(is_primary=True)
+    assert "⭐" not in format_phone_markers(phone, show_star=False)

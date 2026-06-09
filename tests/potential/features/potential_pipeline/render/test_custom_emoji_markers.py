@@ -1,8 +1,11 @@
+"""Main-card phone markers reuse the shared phone_block renderer (plain 📣/💬)."""
+
 from __future__ import annotations
 
 from datetime import datetime
 
 from call_bot.models.contact_phone import ContactPhone
+from libs.common.channel_icons import TELEGRAM_ICON, WHATSAPP_ICON
 from potential.features.potential_pipeline.render.formatting import _format_phone_row
 
 
@@ -25,12 +28,10 @@ def _phone(
 
 
 class TestListFormattingMarkers:
-    def test_whatsapp_uses_custom_emoji(self) -> None:
-        p = _phone(has_whatsapp=True)
-        lines = _format_phone_row(p, 1, show_star=True)
-        assert any("tg-emoji" in line for line in lines)
+    def test_telegram_marker_plain_and_clickable(self) -> None:
+        out = "\n".join(_format_phone_row(_phone(has_telegram=True), 1, show_star=True))
+        assert TELEGRAM_ICON in out and "<tg-emoji" not in out and "t.me/" in out
 
-    def test_telegram_uses_custom_emoji(self) -> None:
-        p = _phone(has_telegram=True)
-        lines = _format_phone_row(p, 1, show_star=True)
-        assert any("tg-emoji" in line for line in lines)
+    def test_whatsapp_marker_plain_and_clickable(self) -> None:
+        out = "\n".join(_format_phone_row(_phone(has_whatsapp=True), 1, show_star=True))
+        assert WHATSAPP_ICON in out and "wa.me/" in out

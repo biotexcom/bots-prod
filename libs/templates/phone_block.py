@@ -17,11 +17,11 @@ Per-line shape:
        @{username}
 
 markers (concatenated, NO spaces, in this order):
-    ⭐ (if primary) 💬 (wa.me link, if has_whatsapp) 📱 (t.me link, if has_telegram)
+    ⭐ (if primary) 💬 (wa.me link, if has_whatsapp) 📣 (t.me link, if has_telegram)
 
-The 📱 icon stays on the number line whenever the phone has Telegram. When the
+The 📣 icon stays on the number line whenever the phone has Telegram. When the
 phone also has a username, the `@username` is shown on its OWN indented line
-below (both the 📱 and the @username link to the same Telegram target). Both
+below (both the 📣 and the @username link to the same Telegram target). Both
 markers are clickable plain emoji inside <a href> (custom <tg-emoji> cannot nest
 in a link). Both cards render with parse_mode="HTML" (global
 DefaultBotProperties); the phone text and username are HTML-escaped here.
@@ -32,6 +32,7 @@ from __future__ import annotations
 import html as _html
 import re
 
+from libs.common.channel_icons import TELEGRAM_ICON, WHATSAPP_ICON
 from libs.models.contact_phone import ContactPhone
 
 _NON_DIGIT = re.compile(r"\D")
@@ -66,20 +67,29 @@ def _telegram_href(phone: ContactPhone) -> str:
     return f"https://t.me/+{_digits(phone.phone)}"
 
 
-def _markers(phone: ContactPhone) -> str:
+def format_phone_markers(phone: ContactPhone, *, show_star: bool = True) -> str:
+    """Clickable channel markers for one phone: ⭐ (primary) 💬 (wa.me) 📣 (t.me).
+
+    Shared by both cards. The emoji literals come from libs/common/channel_icons
+    (no inline literal). Custom <tg-emoji> cannot nest in <a href>, so the marks
+    are plain unicode inside the link. `show_star` lets a caller suppress the ⭐
+    (the list uses it conditionally on has_uz_phone).
+    """
     parts: list[str] = []
-    if phone.is_primary:
+    if phone.is_primary and show_star:
         parts.append("⭐")
     if phone.has_whatsapp:
-        parts.append(f'<a href="https://wa.me/{_digits(phone.phone)}">💬</a>')
+        parts.append(
+            f'<a href="https://wa.me/{_digits(phone.phone)}">{WHATSAPP_ICON}</a>'
+        )
     if phone.has_telegram:
-        parts.append(f'<a href="{_telegram_href(phone)}">📱</a>')
+        parts.append(f'<a href="{_telegram_href(phone)}">{TELEGRAM_ICON}</a>')
     return "".join(parts)
 
 
 def _phone_lines(phone: ContactPhone, *, anchor: bool) -> list[str]:
     prefix = "📞" if anchor else "   "
-    lines = [f"{prefix}{_html.escape(_display(phone.phone))}{_markers(phone)}"]
+    lines = [f"{prefix}{_html.escape(_display(phone.phone))}{format_phone_markers(phone)}"]
     username = _username(phone)
     if username:
         safe = _html.escape(username)
