@@ -38,6 +38,7 @@
 | `normalizer_confirm_failed` | ERROR | `potential.flows.text_input_cli` | `tid`, `contact_id` — last-resort guard around the confirm/translate window: flow state restored, recoverable banner appended |
 | `normalizer_confirm_memory_clear_failed` | ERROR | `potential.flows.text_input_cli` | `tid` — `clear_memory` housekeeping failed AFTER a confirmed save; the save proceeds (leftovers expire by TTL) |
 | `normalizer_confirm_missing_contact` | ERROR | `potential.flows.text_input_cli` | `tid` — FSM wiped mid-flow: no save, session-expired reply sent |
+| `normalizer_stale_flow_button` | INFO | `potential.flows.text_input_cli` + `potential.features.potential_pipeline.handlers.stale_flow_button` | `tid`, `step` (`edit` \| `cancel` \| `confirm`), `fsm_state` (the dead state or `None`) — a button on an EXPIRED note was pressed: keyboard stripped (best-effort), session-expired notice sent |
 | `normalizer_cancel_kill_failed` | ERROR | `potential.middleware.normalizer_kill` | `tid` — stop/clear housekeeping failed on cancel; the Cancel handler STILL runs |
 | `delete_cli_messages_failed` | WARNING | `potential.flows.text_input_cli` | `chat_id`, `count` — cleanup delete failed; stale LLM messages stay on screen |
 | `claude_unknown_message` | DEBUG | `libs.services.claude_process_manager` | `tid`, `message_type` — future SDK message subtype dropped from the event surface (traced, never invisible) |

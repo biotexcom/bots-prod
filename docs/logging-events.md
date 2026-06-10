@@ -55,6 +55,7 @@ normalizer tiers). The full per-event table (fields, levels, semantics) lives in
 | `claude_mirror_append_failed` | WARNING | the SDK dropped a mirror batch after 3 retries — a memory hole, the turn unaffected |
 | `normalizer_confirm_failed` / `qa_task_failed` / `normalizer_task_failed` | ERROR | last-resort no-dead-end guards: log once, restore state, banner (qa: only if nothing was delivered yet) |
 | `normalizer_cancel_kill_failed` / `normalizer_confirm_memory_clear_failed` | ERROR | memory housekeeping failed — the user action (Cancel / confirmed save) still completes; leftovers expire by TTL |
+| `normalizer_stale_flow_button` | INFO | a stale `[✏️/◀/✅]` click on an expired note — keyboard stripped, session-expired notice sent (no save, no loss) |
 | `claude_unknown_message` | DEBUG | unknown SDK message subtype dropped from the event surface, traced |
 Routing change (design §2.5): every `classify_error` consumer (`qa_claude_error`,
 `normalizer_claude_error`, `normalizer_translation_error`) now logs at ERROR —
