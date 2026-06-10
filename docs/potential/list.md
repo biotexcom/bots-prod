@@ -116,23 +116,11 @@ If the name is empty → the "no name" placeholder (§"All strings" row-labels t
 
 ### 1.4. Month abbreviations
 
-Only in `↳` lines of the list. Header and card use full month names.
-
-| RU | янв. | фев. | мар. | апр. | мая | июн. | июл. | авг. | сен. | окт. | ноя. | дек. |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| UZ | yan. | fev. | mar. | apr. | may | iyn. | iyl. | avg. | sen. | okt. | noy. | dek. |
-
-May is the only month with no dot (already short). Year added only if different from current.
+Only in `↳` lines of the list. Header and card use full month names. The twelve RU/UZ short forms are in the §"All strings" month table. May is the only month with no dot (already short). Year added only if different from current.
 
 ### 1.5. Relative date format
 
-All active `↳` lines use a single format:
-
-| Condition | RU | UZ |
-|---|---|---|
-| target > today | `{icon} {date} через {N} дн.` | `{icon} {date} {N} k. keyin` |
-| target == today | `{icon} сегодня` | `{icon} bugun` |
-| target < today | `{icon} {date} ⚠️ {N} дн. назад` | `{icon} {date} ⚠️ {N} k. oldin` |
+All active `↳` lines use a single format — `{icon} {date} + in N days`, `{icon} + today`, or `{icon} {date} + ⚠️ N days ago`; the exact RU/UZ forms are in the §"All strings" relative-date table.
 
 Closed actions do not appear in list `↳` — they are only visible in idle rows (§1.7) and on the card (see potential-main-card).
 

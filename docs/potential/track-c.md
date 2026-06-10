@@ -22,8 +22,8 @@ Track C is a free-form waiting reason: credit, breastfeeding, husband opposition
 |---|---|---|
 | No active actions | 🔵 blue | Entry flow (LLM + calendar) |
 | Other active | 🟢 green | Sub-card with action buttons |
-| Any other track active (period, coke, analyses, treatment, DIF, flight) | 🔴 red | Popup: `⚠️ Сначала закрой активные действия` / `⚠️ Avval faol harakatlarni yop` |
-| 1st doctor rejected (global stop) | 🔴 red | Popup: `⚠️ Врач отказал — действия заблокированы` / `⚠️ Shifokor rad etdi — harakatlar bloklangan` |
+| Any other track active (period, coke, analyses, treatment, DIF, flight) | 🔴 red | The "close active actions first" popup (§"All strings" popups table) |
+| 1st doctor rejected (global stop) | 🔴 red | The "doctor rejected — actions blocked" popup (§"All strings" popups table) |
 | Only coke wait active (no others) | 🔵 blue | Entry flow — the coke wait does not block |
 
 **Reverse exclusivity:** when Other active, all other track buttons (`[🌙💊]`, `[🧪🥼🤒]`, `[💉 DIF]`, `[✈️ Flight]`) turn 🔴 red → the "close Other first" popup (§"All strings" popups table).

@@ -250,7 +250,7 @@ LLM text (reason) → calendar (rejection date) → the doctor visit closes as a
 
 | State | What happens |
 |---|---|
-| EMPTY / CLOSED | Popup `⚠️ Лечение назначает только врач` / `⚠️ Davolashni faqat shifokor belgilaydi` |
+| EMPTY / CLOSED | The "treatment is prescribed only by the doctor" popup (§«Все строки» popups table) |
 | ACTIVE | Sub-card with action buttons |
 
 **Treatment can ONLY be started by the doctor** (via `[🤒 Treatment]` on the 🥼 sub-card). Pressing `[🤒 Treatment]` directly from the submenu shows the popup — blocked.

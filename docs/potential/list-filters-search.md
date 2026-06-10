@@ -75,12 +75,14 @@ Priority from highest to lowest:
 
 ### 1.3. Filter popup texts
 
-| Case | RU | UZ |
-|---|---|---|
-| Category has 0 contacts | `Нет кандидаток в этой категории` | `Bu kategoriyada nomzod yo'q` |
-| Reset without filter | `Нечего сбрасывать` | `Tashlab yuborish uchun hech narsa yo'q` |
-| Sub-filter already active | `Этот подфильтр уже выбран` | `Bu kichik filtr allaqachon tanlangan` |
-| Reset successful | `✅ Фильтр сброшен` | `✅ Filtr tashlab yuborildi` |
+All popup texts (RU / UZ) are in the §"All strings" tables; here each popup is named by its meaning.
+
+| Case | Popup |
+|---|---|
+| Category has 0 contacts | "no candidates in this category" |
+| Reset without filter | "nothing to reset" |
+| Sub-filter already active | "this sub-filter is already selected" |
+| Reset successful | "✅ filter reset" |
 
 ### 1.4. Sub-filters (Level 2)
 
@@ -121,7 +123,7 @@ Single-icon categories (`🆕`, `🔖`, `💤`) have no sub-filters.
 
 | State | Label | Color |
 |---|---|---|
-| No filter | `🎯 Фильтр` / `🎯 Filtr` | 🔵 primary |
+| No filter | `[🎯 Filter]` (label in §"All strings") | 🔵 primary |
 | Filter without sub-filter | `🎯 ✈️💉` (category icons) | 🟢 success |
 | Filter + sub-filter | `🎯 ✈️` (sub-filter icon) | 🟢 success |
 
@@ -205,12 +207,14 @@ Opening search → resets filter. Opening filter → resets search. `[🔄 Refre
 
 ### 3.3. Popups on red buttons
 
-| Button | RU | UZ |
-|---|---|---|
-| `⏮` red | `Вы на первой странице` | `Birinchi sahifadasiz` |
-| `◀` red | `Это первая страница` | `Bu birinchi sahifa` |
-| `▶` red | `Это последняя страница` | `Bu oxirgi sahifa` |
-| `⏭` red | `Вы на последней странице` | `Oxirgi sahifadasiz` |
+Popup texts (RU / UZ) are in the §"All strings" pager table; here by meaning.
+
+| Button | Popup |
+|---|---|
+| `⏮` red | "you are on the first page" |
+| `◀` red | "this is the first page" |
+| `▶` red | "this is the last page" |
+| `⏭` red | "you are on the last page" |
 
 ### 3.4. Card selection buttons
 
@@ -227,14 +231,16 @@ Card selection + pagination are visible on ALL screens (list, filter overlay, se
 
 ### 4.1. By filter category
 
-| Category | RU | UZ |
-|---|---|---|
-| 🆕 | `🆕 Новых нет` | `🆕 Yangilari yo'q` |
-| 💊🌙 | `🌙 Нет активных циклов` | `🌙 Faol sikllar yo'q` |
-| 🤒🥼🧪 | `🧪 Нет активных анализов или лечения` | `🧪 Faol tahlillar yoki davolanish yo'q` |
-| 🔖 | `🔖 Никто не в «Другое»` | `🔖 Hech kim «Boshqa» da emas` |
-| ✈️💉 | `💉 Нет активных ДИФ или финалов` | `💉 Faol DIF yoki finallar yo'q` |
-| 💤 | `💤 Никто не простаивает` | `💤 Hech kim bo'sh turmagan` |
+Exact texts (RU / UZ) are in the §"All strings" empty-category table; here by meaning.
+
+| Category | Empty text |
+|---|---|
+| 🆕 | "no new ones" |
+| 💊🌙 | "no active cycles" |
+| 🤒🥼🧪 | "no active analyses or treatment" |
+| 🔖 | "nobody is in Other" |
+| ✈️💉 | "no active DIF or finales" |
+| 💤 | "nobody is idle" |
 
 ### 4.2. Pipeline completely empty
 

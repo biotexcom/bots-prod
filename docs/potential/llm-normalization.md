@@ -24,7 +24,7 @@ Every action that requires a written reason uses this flow:
 | 🧪🥼🤒 Analyses | Treatment verdict, doctor rejected, prolong treatment, cancel treatment, reschedule analyses, cancel analyses, donor rejected |
 | 🔖 Other | Enter reason, cancel, reschedule |
 | 💉✈️ DIF / Flight | Reschedule DIF, skip DIF, reschedule flight, cancel flight |
-| 🗑↩️ Archive / Return | `[✏️ Own]` (RU `✏️ Своя` / UZ `✏️ O'zimning`) — custom reason |
+| 🗑↩️ Archive / Return | `[✏️ Custom]` — custom reason (label tabled in potential-terminal) |
 
 Total: 20 actions.
 

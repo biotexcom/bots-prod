@@ -77,13 +77,15 @@ Other is a "waiting reason" that blocks the rest. While it is active, every othe
 
 ## 4. Blocking popups
 
-| When | Popup (RU / UZ) |
+All popup texts (RU / UZ) are in the §"All strings" popups table; here each popup is named by its meaning.
+
+| When | Popup |
 |---|---|
-| Tap a red button after a 1st-doctor rejection | `⚠️ Врач отказал — действия заблокированы` / `⚠️ Shifokor rad etdi — harakatlar bloklangan` |
-| Tap an action while 🔖 Other is active | `⚠️ Сначала закрой «Другое»` / `⚠️ Avval «Boshqa»ni yop` |
-| Tap 🔖 Other while another action is active | `⚠️ Сначала закрой активные действия` / `⚠️ Avval faol harakatlarni yop` |
-| Tap ↩️ Return to calling / 🗑 Archive while an action is active | `⚠️ Завершите активные действия` / `⚠️ Faol harakatlarni yakunlang` |
-| Tap 🧪🥼🤒 while the anketa is incomplete | `⚠️ Заполните: <список полей>` / `⚠️ To'ldiring: <ro'yxat>` |
+| Tap a red button after a 1st-doctor rejection | "doctor rejected — actions blocked" |
+| Tap an action while 🔖 Other is active | "close Other first" |
+| Tap 🔖 Other while another action is active | "close active actions first" |
+| Tap ↩️ Return to calling / 🗑 Archive while an action is active | "finish active actions" |
+| Tap 🧪🥼🤒 while the anketa is incomplete | "fill in: {field list}" |
 
 Rare technical popups also exist — if the card session expired, the card was not found, or a save failed, the bot asks the trainee to reopen the candidate from the list and try again.
 

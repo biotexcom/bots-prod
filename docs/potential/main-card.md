@@ -55,19 +55,7 @@ Order, top to bottom:
 
 **Why the header is the shared anketa block:** the Call card and the candidate card describe the same girl, so showing her data two different ways was a needless inconsistency. Unifying them on one label-per-line block (with a standalone BMI line) means a field looks identical wherever the trainee sees it, and a fix to the format lands on both cards at once.
 
-| Field | RU | UZ |
-|---|---|---|
-| Title | `📋 Анкета` | `📋 Anketa` |
-| Name label | `👤` | `👤` |
-| City label | `🏙` | `🏙` |
-| Age | `🎂 Возраст: {N}` | `🎂 Yosh: {N}` |
-| Height | `📏 Рост: {N} см` | `📏 Bo'y: {N} sm` |
-| Weight | `⚖️ Вес: {N} кг` | `⚖️ Vazn: {N} kg` |
-| Children | `👶 Детей: {N}` | `👶 Bolalar: {N}` |
-| Caesarean | `🏥 Кесарево: {N}` | `🏥 Kesarevo: {N}` |
-| Blood | `🩸 Группа крови: {value}` | `🩸 Qon guruhi: {value}` |
-| Program (surrogate) | `Сурмама` | `Surma'ma` |
-| Program (surrogate + donor) | `Сурмама + донор` | `Surma'ma + donor` |
+Field order: title, phone block, name (`👤`, emoji label), city (`🏙`), age, height, weight, BMI, children, caesarean, blood, then the `🎯` program line. The exact RU/UZ line formats are in the §"All strings" card-body table.
 
 ## 2. Body — the track lines
 
