@@ -20,6 +20,15 @@ class FakeStdout:
         self._index += 1
         return line
 
+    async def readline(self) -> bytes:
+        # Mirror asyncio.StreamReader.readline: each queued line, then b"" at EOF
+        # (process-per-question reads stdout via readline + per-read idle timeout).
+        if self._index >= len(self._data):
+            return b""
+        line = self._data[self._index]
+        self._index += 1
+        return line
+
 
 def make_mock_process(
     stdout_lines: list[dict[str, Any]] | None = None,

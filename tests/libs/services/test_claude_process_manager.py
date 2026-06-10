@@ -1,9 +1,11 @@
 import asyncio
-from unittest.mock import AsyncMock, MagicMock
+import json
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 from structlog.testing import capture_logs
 
+from libs.services import claude_process_manager as cpm
 from libs.services.claude_process_manager import (
     MODEL_OPUS,
     MODEL_SONNET,
@@ -159,3 +161,124 @@ async def test_stop_background_forwards_reason() -> None:
     killed = [e for e in cap if e["event"] == "normalizer_process_killed"]
     assert len(killed) == 1
     assert killed[0]["reason"] == "cancel"
+
+
+# --- process-per-question + per-read idle-timeout (Task A) ---
+
+
+class _FakeStdout:
+    """readline() yields each queued line after `gap` seconds, then EOF (b'')."""
+
+    def __init__(self, lines: list[bytes], gap: float) -> None:
+        self._lines = lines
+        self._gap = gap
+        self._i = 0
+
+    async def readline(self) -> bytes:
+        if self._i >= len(self._lines):
+            return b""
+        await asyncio.sleep(self._gap)
+        line = self._lines[self._i]
+        self._i += 1
+        return line
+
+
+class _FakeStdin:
+    def write(self, _data: bytes) -> None: ...
+
+    async def drain(self) -> None: ...
+
+
+class _FakeProc:
+    def __init__(self, stdout: object) -> None:
+        self.stdin = _FakeStdin()
+        self.stdout = stdout
+        self.stderr = None
+        self.pid = 4321
+        self.returncode: int | None = None
+
+    def terminate(self) -> None:
+        self.returncode = -15
+
+    def kill(self) -> None:
+        self.returncode = -9
+
+    async def wait(self) -> int:
+        self.returncode = self.returncode or 0
+        return self.returncode
+
+
+def _result_line(text: str) -> bytes:
+    return (json.dumps({"type": "result", "result": text}) + "\n").encode()
+
+
+async def _collect(mgr: ClaudeProcessManager, tid: int, prompt: str) -> list[StreamEvent]:
+    return [e async for e in mgr.send(tid, prompt)]
+
+
+@pytest.mark.asyncio
+async def test_idle_window_is_per_read_not_whole_answer() -> None:
+    # 3 lines, each 0.03s apart (total 0.09s > a hypothetical small whole-answer
+    # cap) but each gap < the 0.05s per-read window → NO cut, end delivered.
+    stdout = _FakeStdout(
+        [
+            (json.dumps({"type": "system", "subtype": "compact_boundary"}) + "\n").encode(),
+            (json.dumps({"type": "system", "subtype": "compact_boundary"}) + "\n").encode(),
+            _result_line("done"),
+        ],
+        gap=0.03,
+    )
+    proc = _FakeProc(stdout)
+
+    mgr = ClaudeProcessManager(cwd="/tmp")
+    with (
+        patch.object(cpm, "_STREAM_IDLE_TIMEOUT", 0.05),
+        patch("asyncio.create_subprocess_exec", return_value=proc),
+    ):
+        events = await _collect(mgr, 111, "hi")
+
+    kinds = [e.kind for e in events]
+    assert "end" in kinds
+    assert events[-1].kind == "end"
+    assert events[-1].text == "done"
+
+
+@pytest.mark.asyncio
+async def test_idle_timeout_fires_on_silence() -> None:
+    class _HangStdout:
+        async def readline(self) -> bytes:
+            await asyncio.Event().wait()  # never returns
+            return b""
+
+    proc = _FakeProc(_HangStdout())
+    mgr = ClaudeProcessManager(cwd="/tmp")
+    with (
+        patch.object(cpm, "_STREAM_IDLE_TIMEOUT", 0.02),
+        patch("asyncio.create_subprocess_exec", return_value=proc),
+        capture_logs() as cap,
+    ):
+        events = await _collect(mgr, 222, "hi")
+        # Drain the fire-and-forget reap scheduled in send()'s finally.
+        await asyncio.gather(*mgr._pending_stops, return_exceptions=True)
+
+    assert events[-1].kind == "error"
+    assert events[-1].text == "timeout"
+    # process was reaped (terminate/kill called via finally → stop)
+    assert proc.returncode is not None
+    timeouts = [e for e in cap if e["event"] == "claude_process_stream_timeout"]
+    assert len(timeouts) == 1
+    assert timeouts[0]["idle_s"] == 0.02
+
+
+@pytest.mark.asyncio
+async def test_send_reaps_process_in_finally_on_normal_end() -> None:
+    # Process-per-question: each send() spawns fresh and reaps on exit.
+    proc = _FakeProc(_FakeStdout([_result_line("ok")], gap=0.0))
+    mgr = ClaudeProcessManager(cwd="/tmp")
+    with patch("asyncio.create_subprocess_exec", return_value=proc):
+        events = await _collect(mgr, 333, "hi")
+        await asyncio.gather(*mgr._pending_stops, return_exceptions=True)
+
+    assert events[-1].kind == "end"
+    assert proc.returncode is not None
+    assert mgr.is_alive(333) is False

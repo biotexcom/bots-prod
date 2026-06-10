@@ -15,7 +15,10 @@ type _RawKind = Literal[
 ]
 type _PublicKind = Literal["thinking", "text", "retry", "compacting", "error", "end"]
 
-_STREAM_TIMEOUT: int = 60
+# Per-read idle deadline (design §2.6): each stdout line resets the window;
+# fires ONLY on real silence. Replaces the old whole-answer 60 s cap that cut
+# long-but-healthy Opus answers. 120 s covers Opus thinking before its first token.
+_STREAM_IDLE_TIMEOUT: float = 120.0
 
 type ClaudeModel = Literal["sonnet", "opus"]
 type StopReason = Literal["fresh_start", "confirm", "cancel", "error"]
@@ -202,10 +205,11 @@ class ClaudeProcessManager:
             await self.stop(tid)
 
     async def send(self, telegram_id: int, question: str) -> AsyncIterator[StreamEvent]:
-        if not self.is_alive(telegram_id):
-            logger.info("claude_process_auto_start", tid=telegram_id)
-            await self.start(telegram_id)
-
+        # Process-per-question (design §2.1): a FRESH `claude -p` for every question,
+        # exactly ONE stdin message, read stdout to completion, then exit. No second
+        # stdin write → the #3187 stdin-hang cannot occur; the process lifetime ==
+        # the request → the busy lock is self-healing.
+        await self.start(telegram_id)
         proc = self._processes[telegram_id]
         assert proc.stdin is not None
         assert proc.stdout is not None
@@ -221,59 +225,77 @@ class ClaudeProcessManager:
         answer = ""
 
         try:
-            async with asyncio.timeout(_STREAM_TIMEOUT):
-                async for raw_line in proc.stdout:
-                    line = raw_line.decode().strip()
-                    if not line:
-                        continue
-                    logger.debug(
-                        "claude_process_raw_line", tid=telegram_id, line=line[:300]
+            while True:
+                try:
+                    raw_line = await asyncio.wait_for(
+                        proc.stdout.readline(), _STREAM_IDLE_TIMEOUT
                     )
-                    raw = parse_stream_line(line)
-                    if raw is None:
-                        continue
-                    if raw.kind == "thinking_delta":
-                        thinking += raw.text
-                        yield StreamEvent(kind="thinking", text=thinking)
-                    elif raw.kind == "text_delta":
-                        answer += raw.text
-                        yield StreamEvent(kind="text", text=answer)
-                    elif raw.kind in ("thinking", "text"):
-                        continue
-                    elif raw.kind == "end":
-                        logger.info(
-                            "claude_process_stream_end",
-                            tid=telegram_id,
-                            answer_len=len(raw.text or answer),
-                        )
-                        yield StreamEvent(kind="end", text=raw.text or answer)
-                        return
-                    elif raw.kind == "error":
-                        logger.warning(
-                            "claude_process_stream_error",
-                            tid=telegram_id,
-                            error=raw.text,
-                        )
-                        yield StreamEvent(kind="error", text=raw.text)
-                        return
-                    else:
-                        yield StreamEvent(kind=raw.kind, text=raw.text)
-        except TimeoutError:
-            logger.warning("claude_process_stream_timeout", tid=telegram_id)
-            yield StreamEvent(kind="error", text="timeout")
-            return
+                except TimeoutError:
+                    logger.warning(
+                        "claude_process_stream_timeout",
+                        tid=telegram_id,
+                        idle_s=_STREAM_IDLE_TIMEOUT,
+                    )
+                    yield StreamEvent(kind="error", text="timeout")
+                    return
+                if not raw_line:  # EOF — stdout closed
+                    break
+                line = raw_line.decode().strip()
+                if not line:
+                    continue
+                logger.debug(
+                    "claude_process_raw_line", tid=telegram_id, line=line[:300]
+                )
+                raw = parse_stream_line(line)
+                if raw is None:
+                    continue
+                if raw.kind == "thinking_delta":
+                    thinking += raw.text
+                    yield StreamEvent(kind="thinking", text=thinking)
+                elif raw.kind == "text_delta":
+                    answer += raw.text
+                    yield StreamEvent(kind="text", text=answer)
+                elif raw.kind in ("thinking", "text"):
+                    continue
+                elif raw.kind == "end":
+                    logger.info(
+                        "claude_process_stream_end",
+                        tid=telegram_id,
+                        answer_len=len(raw.text or answer),
+                    )
+                    yield StreamEvent(kind="end", text=raw.text or answer)
+                    return
+                elif raw.kind == "error":
+                    logger.warning(
+                        "claude_process_stream_error",
+                        tid=telegram_id,
+                        error=raw.text,
+                    )
+                    yield StreamEvent(kind="error", text=raw.text)
+                    return
+                else:
+                    yield StreamEvent(kind=raw.kind, text=raw.text)
 
-        stderr_text = ""
-        if proc.stderr:
-            try:
-                stderr_data = await asyncio.wait_for(proc.stderr.read(4096), timeout=2)
-                stderr_text = stderr_data.decode(errors="replace")
-            except (TimeoutError, OSError):
-                pass
-        logger.warning(
-            "claude_process_stdout_closed",
-            tid=telegram_id,
-            answer_len=len(answer),
-            stderr=stderr_text[:500],
-        )
-        yield StreamEvent(kind="end", text=answer)
+            stderr_text = ""
+            if proc.stderr:
+                try:
+                    stderr_data = await asyncio.wait_for(
+                        proc.stderr.read(4096), timeout=2
+                    )
+                    stderr_text = stderr_data.decode(errors="replace")
+                except (TimeoutError, OSError):
+                    pass
+            logger.warning(
+                "claude_process_stdout_closed",
+                tid=telegram_id,
+                answer_len=len(answer),
+                stderr=stderr_text[:500],
+            )
+            yield StreamEvent(kind="end", text=answer)
+        finally:
+            # Reap the short-lived process on every exit (end / error / timeout /
+            # caller-cancel). stop_background is free if it already exited. With
+            # aclosing() at the call site this finally runs on cancel too, so a
+            # cancelled runner task (e.g. /start mid-answer) still reaps the OS proc.
+            self.stop_background(telegram_id)
+            logger.info("claude_process_finished", tid=telegram_id)

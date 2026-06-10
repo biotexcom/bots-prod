@@ -390,24 +390,29 @@ class TestClaudeProcessManagerSend:
         assert any(e.kind == "compacting" for e in events)
 
     @patch("libs.services.claude_process_manager.asyncio.create_subprocess_exec")
-    async def test_send_auto_restarts_dead_process(self, mock_exec: AsyncMock) -> None:
-        dead_proc = make_mock_process(returncode=1)
-        alive_proc = make_mock_process(
+    async def test_send_spawns_fresh_process_per_question(
+        self, mock_exec: AsyncMock
+    ) -> None:
+        # Process-per-question (design §2.1): every send() spawns a FRESH process,
+        # even when a prior one is still alive — no warm reuse, no 2nd stdin write.
+        first_proc = make_mock_process(returncode=None)  # alive
+        answer_proc = make_mock_process(
             [
                 {
                     "type": "result",
                     "subtype": "success",
                     "is_error": False,
-                    "result": "restarted",
+                    "result": "fresh",
                 },
             ]
         )
-        mock_exec.side_effect = [dead_proc, alive_proc]
+        mock_exec.side_effect = [first_proc, answer_proc]
         mgr = ClaudeProcessManager(cwd="/tmp/qa")
         await mgr.start(42)
 
         events = [ev async for ev in mgr.send(42, "q")]
         assert any(e.kind == "end" for e in events)
+        # 1 manual start + 1 fresh spawn inside send() == 2 spawns.
         assert mock_exec.await_count == 2
 
     @patch("libs.services.claude_process_manager.asyncio.create_subprocess_exec")
