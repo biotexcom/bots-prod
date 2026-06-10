@@ -93,10 +93,19 @@ previous design).
 max_buffer_size…)`. `query()` spawns ONE CLI subprocess per call and reaps it —
 process-per-question semantics are preserved by construction. The public event
 surface (`end` / `error` / `retry` / `compacting` events consumed by
-`run_once`) is UNCHANGED — consumers don't move. The per-read idle deadline
-(120 s, kill + banner + error topic) wraps the SDK message iterator instead of
-`readline()`. Exact SDK mapping for `api_retry` / `compact_boundary` system
-messages and the kill mechanics on idle are pinned at Plan (§13).
+`run_once`) is UNCHANGED — `send()` stays an async generator of `StreamEvent`s
+and the **emitted-kinds drift-lock test added in post-work (`5180d1ea`) MUST
+stay green** — it is the contract guard for this rewrite. The per-read idle
+deadline (120 s, kill + banner + error topic) wraps the SDK message iterator
+instead of `readline()`. **Stop semantics change shape:** the manager no
+longer holds `asyncio.subprocess.Process` handles — the per-tid handle becomes
+the active SDK query iterator/client; an explicit stop = `cancel_pending(tid)`
+(the runner task's `aclosing` finally disconnects the SDK transport, which
+reaps the subprocess). `stop_background` / `stop_all` keep their signatures
+but delegate to that mechanism; `is_alive` has NO production callers today —
+drop or keep as a trivial wrapper (verify at Plan). Exact SDK mapping for
+`api_retry` / `compact_boundary` system messages and the idle-kill mechanics
+are pinned at Plan (§13).
 
 ### 2.3 Memory deletion boundaries (same map, new payload)
 `leave_claude_surface` gains one step: delete the surface's transcript keys +
@@ -108,7 +117,7 @@ session pointer. Triggers unchanged from the shipped phase:
 | `[◀ Отмена]` (any point) | normalizer | existing kill middleware path |
 | new normalization entry | normalizer | catch-all clean slate |
 | QA tab leave + QA tab enter | assistant | existing `QATabService.cleanup` + entry catch-all |
-| `/start` | both | blind clean of both surfaces |
+| `/start` | both | **as shipped (028646a9): frees the lock only** — `cancel_pending` + FSM state→None; the MEMORY is deleted by the next surface ENTRY catch-all (this avoids a cross-project import in `call_bot`; do NOT re-architect /start to import qa/potential cleaners) |
 | Redis TTL 7 d | both | abandoned sessions self-expire |
 | `cleanupPeriodDays: 7` | local disk cache | sweeps the ephemeral local copies; NEVER 0 (#23710 silently disables persistence) |
 
@@ -165,6 +174,12 @@ buttons-only, same as every other model-output screen:
   (phase 2 only). Same 1.5 s `editMessageText` cadence — flood budget
   unchanged.
 - `retry` / `compacting` statuses overwrite the animation text as today.
+- **Preserve the post-work animation-safety invariants** (Critical fix
+  `2c660c0d`, tests exist): the animator is a COSMETIC task — on any
+  non-suppressed `TelegramAPIError` it stops animating and returns (never a
+  stored exception that destroys a received answer); the `finally` ordering
+  stays cancel-animation → await-it-swallowing-ANY-exception → delete
+  placeholder. The two-phase rewrite must not regress either.
 
 ## 3. File map
 
@@ -186,12 +201,18 @@ buttons-only, same as every other model-output screen:
 
 | Dead code | Where | Why |
 |---|---|---|
-| qa `(q,a)` pair storage + prompt feeding + soft cap | `qa/repositories/redis_qa_session.py`, `qa/.../handler.py` | SDK store replaces |
-| normalizer full-history prompt chronology assembly | `potential/flows/text_input_cli.py` | SDK store replaces (anchor line stays) |
-| `_SEVERITY` map + severity-routed log-level switches | `libs/templates/claude_banners.py`, both surfaces' error paths | all errors → error topic |
-| hand stream-json parsing in `send()` (NDJSON readline loop, `parse_stream_line` internals that the SDK now owns) | `libs/services/claude_process_manager.py` | SDK `query()` owns transport |
+| qa `(q,a)` pair storage + prompt feeding + soft cap: `build_qa_prompt` (the «ПРЕДЫДУЩИЙ ДИАЛОГ» block), `add_pair`/`get_pairs`/`_trim_pairs`/`_HISTORY_TTL` | `qa/.../handler.py`, `qa/repositories/redis_qa_session.py` | SDK store replaces (`msg_ids` tracking STAYS) |
+| normalizer chronology: `normalizer_history` FSM key, `_trim_history`, `_MAX_HISTORY_STEPS/_MAX_HISTORY_CHARS`, the «ИСТОРИЯ ПРАВОК» branch of `_build_normalizer_prompt` | `potential/flows/text_input_cli.py` | SDK store replaces. The correction-turn prompt becomes `Менеджер просит: {raw}\nТЕКУЩИЙ ТЕКСТ (правим его): {last_normalized}` (no chronology — memory has it); `OUTPUT-LANGUAGE:` wrap unchanged; `last_normalized_text` STAYS |
+| entry catch-all trigger `if not history:` | `potential/flows/text_input_cli.py` (start_cli_normalization) | history key dies → switch the first-turn signal to `if not last_normalized:` (same semantics) |
+| `_SEVERITY` map + severity-routed log-level switches (`log_claude_error` keeps ONE error path) | `libs/templates/claude_banners.py`, both surfaces' error paths | all errors → error topic |
+| hand stream-json parsing in `send()` (NDJSON readline loop, `parse_stream_line` internals that the SDK now owns, `_STDOUT_LIMIT`) | `libs/services/claude_process_manager.py` | SDK `query()` owns transport |
+| `libs/common/trim.py::trim_oldest` + its tests | `libs/common/trim.py` | its ONLY two users are the two history trimmers above — after they die the helper is orphaned (re-grep at Plan before deleting) |
+| `is_alive` | `libs/services/claude_process_manager.py` | no production callers (verified 2026-06-10) |
 
 Exact line ranges pinned at Plan (the executed phase's code is fresh).
+**Also UPDATE (not delete):** the QA E2E scenarios added in post-work
+(`4981b4a1`) assert the prompt-feeding behaviour — rewrite their expectations
+to the SDK boundary (no dialogue block in the prompt; memory via store mock).
 
 ## 4. Memory model (Redis) — revised
 
@@ -299,6 +320,28 @@ the surfaces differ only in model + cwd + surface key. Banner-keyboard and
 ❓-screen changes are normalizer-only. Animation change is shared (both
 surfaces use `run_once`).
 
+### 9.1 Performance — MUST NOT slow anything outside the Claude surfaces
+- **Card / list / tab-switch render paths are NOT touched** — no file in
+  обзвон or потенциальные rendering, sorting, filtering, batch or session
+  code changes. The ONLY render-adjacent touch: QA tab enter/leave gains
+  2–3 Redis `DEL`/`UNLINK` ops (sub-millisecond, local Redis) inside the
+  already-async cleanup.
+- **Per-question added cost is ms-scale:** store `append` runs in ~100 ms
+  batches of small JSON (local Redis); resume `load` = one `LRANGE` + a temp-
+  dir write of the transcript (KBs–low MBs) before spawn. The REAL added cost
+  is model-side — the CLI re-reads the transcript each resumed turn (latency +
+  quota) — inherent to resume, accepted in §1.
+- **Nothing blocks the event loop:** SDK transport is async (anyio); the
+  temp-dir materialization is small files. Plan adds no sync I/O on hot paths.
+- **RAM is the one real bottleneck (FLAGGED, pre-existing):** each `claude`
+  CLI process is a Node runtime (~200–400 MB RSS). N managers asking
+  simultaneously → N processes. Introduced by `claude-cli-rework` (already
+  shipped), not this phase; with ~5 managers and 5–30 s answers, collisions
+  are rare on t3.medium (4 GB). **Decide at Plan:** accept as-is, or add a
+  cheap global `asyncio.Semaphore(2–3)` around process spawn shared by all
+  three managers (queues a 3rd simultaneous question for a few seconds; the
+  animation already covers the wait visually).
+
 ## 10. Testing
 
 - `redis_session_store`: append/load round-trip vs fakeredis; TTL set;
@@ -358,6 +401,25 @@ surfaces use `run_once`).
 10. **Local disk copies** of non-resumed first turns live under the normal
     `CLAUDE_CONFIG_DIR` until `cleanupPeriodDays` sweeps them — cache only,
     never read by us.
+11. **Mirror append failure** (Redis blip): the SDK retries a batch 3× with
+    backoff, then DROPS it and surfaces a `MirrorErrorMessage` — our consumer
+    MUST log it at warning (else a silent memory hole). The turn itself is
+    unaffected (local write already succeeded); a later resume over a holey
+    transcript that the CLI rejects falls into the §2.1 fresh-session
+    fallback. Redis fully down = the bot is down anyway (FSM lives there).
+12. **Orphan transcript keys** (translate one-shot turns, rotated sids,
+    fallback leftovers) are cleaned by TTL ONLY — by design; explicit
+    deletion targets the pointer's CURRENT sid. Optionally pass
+    `session_store=None` for the translate turn to create no garbage at all
+    (pin at Plan).
+13. **Translation-error banner + new ✏️ button:** the confirm path restores
+    `pre_confirm_state` (= the flow's `waiting_llm_review`) before sending
+    the banner (post-work "dead Cancel" fix) — the new `[✏️ Исправить]` on
+    that banner therefore works via the same review→input edit handler, no
+    extra states.
+14. **`fire_and_forget_stream` one-runner-per-tid invariant** (post-work
+    warning `claude_stream_overwritten`): unchanged by the SDK rewrite — the
+    busy FSM states still guarantee it; keep the loud warning.
 
 ## 13. Open / finalise at Plan
 
@@ -370,5 +432,9 @@ surfaces use `run_once`).
 - Whether the translate turn resumes the session (lean: no).
 - `ClassifiedError.severity` field: delete vs keep-as-vestigial-label.
 - Exact Redis key names + `project_key` values per consumer.
+- RAM concurrency cap: accept current no-cap vs global `Semaphore(2–3)` (§9.1).
+- `session_store=None` for the translate turn (no garbage transcripts) vs
+  store-everywhere + TTL (simpler) (§12.12).
+- How the SDK surfaces `MirrorErrorMessage` to our consumer loop (§12.11).
 - `.claude/rules/templates.md` §14 severity-routing wording is owner-edited
   (rules files are out of phase scope) — include in handoff.
