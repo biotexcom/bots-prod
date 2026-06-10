@@ -164,7 +164,7 @@ The short line shows the track icon and date. The expandable block shows the ful
 
 ## All strings (RU / UZ)
 
-Complete reference of every on-screen string this flow can show. Uzbek is verbatim from the rendering code. The error and status messages are stored across two lines in code (a `\n` after the first sentence) — shown here with that break as ` / ` between sentences.
+Complete reference of every on-screen string this flow can show. Uzbek is verbatim from the rendering code. The error and status messages are stored across two lines in code (a line break after the first sentence) — shown here as one line, with that break joined by a space.
 
 **Prompt**
 
