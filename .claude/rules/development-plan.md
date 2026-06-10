@@ -89,7 +89,6 @@ Strict order. No skip. No reorder. No parallel. The whole post-work runs in a fr
 ### infra
 | Phase | Status | Design | Plan |
 |---|---|---|---|
-| Claude SDK Redis-memory + normalizer UX — claude-agent-sdk SessionStore (full-transcript Redis memory, resume, disk ephemeral) + engine onto SDK query() + retry button `[✏️][◀]` on recoverable banners + ALL errors→error topic + two-phase animation with walking dots + uniform ✏️ rule on ❓ screen | scoped | `docs/plans/2026-06-10-claude-sdk-memory-design.md` | — |
 
 ## Persistent project rules (apply to every phase)
 - **Claude budget (bot surfaces, since 2026-06-15)** — `claude -p` / Agent SDK usage (normalizer + QA assistant) bills from a SEPARATE **$200/mo credit (Max 20x, API rates)**, not the subscription weekly limit; exhaustion = bot's Claude features stop until monthly refresh (limit banners, no crash). Every phase that raises per-question token draw MUST account for this pool and check the Usage "Agent SDK" line after deploy (first check 2026-06-16). Mirror of `CLAUDE.md` § Claude budget.
