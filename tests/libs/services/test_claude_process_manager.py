@@ -126,6 +126,21 @@ async def test_assistant_text_is_fallback_when_result_field_empty() -> None:
     assert events[-1] == StreamEvent(kind="end", text="from blocks")
 
 
+async def test_result_field_wins_over_assistant_blocks() -> None:
+    # When both carry text, the result frame is authoritative — the assistant
+    # blocks are only the fallback for an empty result field.
+    fake, _ = _fake_query(
+        [
+            AssistantMessage(content=[TextBlock(text="draft from blocks")], model="m"),
+            _result(result="final from result"),
+        ]
+    )
+    mgr = ClaudeProcessManager(cwd="/x")
+    with patch("libs.services.claude_process_manager.query", fake):
+        events = await _collect(mgr)
+    assert events[-1] == StreamEvent(kind="end", text="final from result")
+
+
 async def test_api_retry_and_compact_boundary_become_status_events() -> None:
     fake, _ = _fake_query(
         [
@@ -405,6 +420,16 @@ async def test_semaphore_bounds_concurrent_queries() -> None:
         gate.set()
         await asyncio.gather(*tasks)
     assert peak == cpm._QUERY_CONCURRENCY  # the 3rd queued
+
+
+def test_query_concurrency_cap_is_two() -> None:
+    # Deploy-safety constant (design §9.1/§11): each CLI is a ~200-400 MB
+    # process inside the api container's 2 GiB cgroup — 2 is the sized cap.
+    # Raising it is a deliberate decision taken TOGETHER with the compose
+    # memory limit, never a drive-by edit.
+    import libs.services.claude_process_manager as cpm
+
+    assert cpm._QUERY_CONCURRENCY == 2
 
 
 # ---- drift-lock: emitted alphabet UNCHANGED ------------------------------------

@@ -281,6 +281,41 @@ async def test_animation_phase1_until_init_then_phrases(
 
 
 @pytest.mark.asyncio
+async def test_animation_phase2_phrase_advances_every_4th_tick(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # Mutation lock on the cadence (design §2.7): the phrase holds for 4 ticks
+    # (dots keep walking), then advances — not every tick, not every 5th.
+    import libs.services.claude_runner as cr
+
+    counter = iter(range(100))
+    monkeypatch.setattr(cr, "get_random_phrase", lambda: f"P{next(counter)}")
+
+    sleeps: list[float] = []
+
+    async def fake_sleep(_s: float) -> None:
+        sleeps.append(_s)
+        if len(sleeps) > 9:
+            raise asyncio.CancelledError
+
+    monkeypatch.setattr("libs.services.claude_runner.asyncio.sleep", fake_sleep)
+    edits: list[str] = []
+    bot = AsyncMock()
+
+    async def record_edit(**kw: Any) -> None:
+        edits.append(kw["text"])
+
+    bot.edit_message_text.side_effect = record_edit
+    started = asyncio.Event()
+    started.set()  # phase 2 from the very first tick
+    with contextlib.suppress(asyncio.CancelledError):
+        await cr._animate(bot, 1, 10, started)
+    bases = [e.rstrip(".") for e in edits]
+    # P0 drawn before the loop holds ticks 1-3; advances at ticks 4 and 8.
+    assert bases == ["P0", "P0", "P0", "P1", "P1", "P1", "P1", "P2", "P2"]
+
+
+@pytest.mark.asyncio
 async def test_run_once_passes_remember_and_on_init() -> None:
     import libs.services.claude_runner as cr
 

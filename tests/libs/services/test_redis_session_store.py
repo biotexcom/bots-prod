@@ -1,8 +1,12 @@
 # tests/libs/services/test_redis_session_store.py
 from __future__ import annotations
 
+from typing import cast
+
 from claude_agent_sdk.types import SessionKey, SessionStoreEntry
 from fakeredis.aioredis import FakeRedis
+from hypothesis import given, settings
+from hypothesis import strategies as st
 
 from libs.services.redis_session_store import _TTL, RedisSessionStore
 
@@ -84,3 +88,37 @@ async def test_clear_deletes_pointer_and_all_transcripts_of_current_sid() -> Non
 async def test_clear_without_pointer_is_noop() -> None:
     store, _ = _store()
     await store.clear(42)  # must not raise
+
+
+# Property: append→load roundtrips ANY JSON-shaped transcript entries — the SDK
+# treats entries as opaque pass-through blobs (json.dumps/loads is the only
+# required invariant), so the adapter must never lose or reshape a field.
+_json_scalar = (
+    st.none()
+    | st.booleans()
+    | st.integers(min_value=-(2**53), max_value=2**53)
+    | st.text(max_size=40)
+)
+_entries = st.lists(
+    st.fixed_dictionaries(
+        {"type": st.sampled_from(["user", "assistant", "system"])},
+        optional={
+            "uuid": st.text(max_size=16),
+            "payload": st.dictionaries(
+                st.text(min_size=1, max_size=10), _json_scalar, max_size=4
+            ),
+        },
+    ),
+    min_size=1,
+    max_size=8,
+)
+
+
+@given(entries=_entries)
+@settings(max_examples=30, deadline=None)
+async def test_append_load_roundtrip_property(entries: list[dict[str, object]]) -> None:
+    store, _ = _store()
+    key = _key("sid-prop")
+    typed = cast("list[SessionStoreEntry]", entries)
+    await store.append(key, typed)
+    assert await store.load(key) == entries

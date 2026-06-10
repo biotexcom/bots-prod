@@ -78,6 +78,18 @@ def test_rate_limit_text_says_later_not_15_minutes() -> None:
     assert "15" not in result.text
 
 
+def test_banner_or_unknown_category_uses_fallback() -> None:
+    # The surface's own «could not …» wording replaces the generic unknown text.
+    classified = ClaudeBannerTemplates.classify_error("segfault gibberish")
+    assert classified.banner_or("FALLBACK") == "FALLBACK"
+
+
+def test_banner_or_known_category_keeps_classified_text() -> None:
+    classified = ClaudeBannerTemplates.classify_error("timeout")
+    assert classified.banner_or("FALLBACK") == classified.text
+    assert classified.banner_or("FALLBACK") != "FALLBACK"
+
+
 def test_classified_error_has_no_severity_field() -> None:
     classified = ClaudeBannerTemplates.classify_error("overloaded")
     assert not hasattr(classified, "severity")
