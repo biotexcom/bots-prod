@@ -22,8 +22,6 @@ if TYPE_CHECKING:
 
 logger = structlog.get_logger(__name__)
 
-router = Router(name="qa_handler")
-
 
 def build_qa_prompt(pairs: list[tuple[str, str]], question: str) -> str:
     """Feed the within-visit history into each fresh process (design §2.1/§2.2):
@@ -92,38 +90,44 @@ async def on_question_logic(
             await state.set_state(QASg.waiting_question)
 
 
-@router.message(StateFilter(QASg.waiting_question), F.text)
-@inject
-async def on_question(
-    message: Message,
-    state: FSMContext,
-    qa_process_manager: FromDishka[ClaudeProcessManager],
-    qa_session: FromDishka[RedisQASession],
-) -> None:
-    assert message.text is not None
-    assert message.bot is not None
-    tid = message.from_user.id  # type: ignore[union-attr]
+def create_qa_router() -> Router:
+    # Factory, not a module-level Router: a Router instance can be attached to
+    # only ONE parent — module scope breaks repeated dispatcher builds (E2E).
+    router = Router(name="qa_handler")
 
-    await qa_session.add_msg_id(tid, message.message_id)
-    await state.set_state(QASg.waiting_response)
+    @router.message(StateFilter(QASg.waiting_question), F.text)
+    @inject
+    async def on_question(
+        message: Message,
+        state: FSMContext,
+        qa_process_manager: FromDishka[ClaudeProcessManager],
+        qa_session: FromDishka[RedisQASession],
+    ) -> None:
+        assert message.text is not None
+        assert message.bot is not None
+        tid = message.from_user.id  # type: ignore[union-attr]
 
-    fire_and_forget_stream(
-        on_question_logic(
-            telegram_id=tid,
-            question=message.text,
-            bot=message.bot,
-            process_manager=qa_process_manager,
-            qa_session=qa_session,
-            state=state,
-        ),
-        tid=tid,
-        name=f"qa-stream-{tid}",
-    )
+        await qa_session.add_msg_id(tid, message.message_id)
+        await state.set_state(QASg.waiting_response)
 
+        fire_and_forget_stream(
+            on_question_logic(
+                telegram_id=tid,
+                question=message.text,
+                bot=message.bot,
+                process_manager=qa_process_manager,
+                qa_session=qa_session,
+                state=state,
+            ),
+            tid=tid,
+            name=f"qa-stream-{tid}",
+        )
 
-@router.shutdown()
-async def on_shutdown(**kwargs: Any) -> None:
-    container = kwargs["dispatcher"]["dishka_container"]
-    pm: ClaudeProcessManager = await container.get(ClaudeProcessManager)
-    await pm.stop_all()
-    logger.info("qa_all_processes_stopped")
+    @router.shutdown()
+    async def on_shutdown(**kwargs: Any) -> None:
+        container = kwargs["dispatcher"]["dishka_container"]
+        pm: ClaudeProcessManager = await container.get(ClaudeProcessManager)
+        await pm.stop_all()
+        logger.info("qa_all_processes_stopped")
+
+    return router

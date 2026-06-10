@@ -14,7 +14,7 @@ from __future__ import annotations
 
 from collections.abc import AsyncIterator
 from datetime import timedelta
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, MagicMock
 
 import asyncpg
 import httpx
@@ -29,10 +29,15 @@ from redis.asyncio import Redis
 
 from call_bot.features import auto_discover as auto_discover_call_bot
 from call_bot.providers import get_all_providers as get_call_bot_providers
-from call_bot.services.protocols import CallHistoryReader, CallInitiator
+from call_bot.services.protocols import (
+    CallHistoryReader,
+    CallInitiator,
+    QATabHandler,
+)
 from call_bot.services.unitalk_service import UnitalkService
 from libs.config import Settings
 from libs.providers import get_libs_providers
+from libs.services.claude_process_manager import ClaudeProcessManager
 from main import create_dp
 from potential.features import auto_discover as auto_discover_potential
 from potential.providers import get_all_providers as get_potential_providers
@@ -40,7 +45,10 @@ from potential.providers.normalizer import (
     NormalizerProcessManager,
     TreatmentNormalizerProcessManager,
 )
+from qa.features import auto_discover as auto_discover_qa
 from qa.providers import get_all_providers as get_qa_providers
+from qa.repositories.redis_qa_session import RedisQASession
+from qa.services.qa_tab_service import QATabService
 from tests.mock_server import MockTelegramBot
 
 # Provider classes whose @provide methods the harness overrides.
@@ -51,6 +59,7 @@ _OVERRIDDEN_PROVIDER_CLASSES = frozenset(
         "UnitalkProvider",  # httpx.AsyncClient, UnitalkService
         "NormalizerProvider",
         "TreatmentNormalizerProvider",
+        "QAProvider",  # ClaudeProcessManager must never spawn a real `claude`
     }
 )
 
@@ -126,6 +135,30 @@ class E2ETestProvider(Provider):
     def treatment_normalizer_pm(self) -> TreatmentNormalizerProcessManager:
         return AsyncMock(spec=TreatmentNormalizerProcessManager)
 
+    @provide(scope=Scope.APP)
+    def qa_process_manager(self) -> ClaudeProcessManager:
+        # Tests install a fake `send` stream; stop_background is sync in prod —
+        # a plain MagicMock avoids un-awaited-coroutine warnings from
+        # leave_claude_surface's entry/exit catch-alls.
+        pm = AsyncMock(spec=ClaudeProcessManager)
+        pm.stop_background = MagicMock()
+        return pm
+
+    @provide(scope=Scope.APP)
+    def qa_session(self) -> RedisQASession:
+        return RedisQASession(self._redis)
+
+    @provide(scope=Scope.APP)
+    def qa_tab_service(
+        self,
+        process_manager: ClaudeProcessManager,
+        qa_session: RedisQASession,
+    ) -> AnyOf[QATabService, QATabHandler]:
+        return QATabService(
+            process_manager=process_manager,
+            qa_session=qa_session,
+        )
+
 
 def make_unitalk_mock() -> AsyncMock:
     mock = AsyncMock(spec=UnitalkService)
@@ -175,6 +208,10 @@ async def build_e2e_bot(
             ):
                 dp.include_router(r)
             for r in await auto_discover_potential(
+                container, content_mw=dp.get("content_filter_mw")
+            ):
+                dp.include_router(r)
+            for r in await auto_discover_qa(
                 container, content_mw=dp.get("content_filter_mw")
             ):
                 dp.include_router(r)
