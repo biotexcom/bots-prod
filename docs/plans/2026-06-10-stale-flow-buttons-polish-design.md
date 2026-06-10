@@ -107,6 +107,14 @@ notice → log. It deliberately does NOT touch FSM (nothing to clean — the flo
 is already dead) and does NOT delete the old message (the note text is the
 manager's context; only the buttons lie).
 
+Implementation hints for the plan: the `CallbackQuery` carries everything
+needed (`cb.from_user.id` for the chat, `cb.bot`/`cb.message` for the sends);
+guard `cb.message is None` (inaccessible message) — strip is then skipped, the
+notice still goes out. Extract the catch-all handler as a module-level
+function for direct test invocation (project pattern, handlers.md §28). The
+callback itself is already answered by the global
+`CallbackAnswerMiddleware(pre=True)` — no `cb.answer` calls.
+
 ### 2.2 Classifier: `rate_limit` requires a rate-limit-shaped error
 
 In `classify_error`, replace check #3:
@@ -127,6 +135,10 @@ if "rate limit" in low or "rate_limit" in low or "ratelimit" in low or "429" in 
   `credit_limit`) — the $200/mo Agent-SDK pool exhaustion (CLAUDE.md § Claude
   budget) classifies through THOSE keywords; this change cannot affect the
   limit-exhaustion banner. Order stays #5→#4→#1→#2→#3→#6.
+- **No manager-facing text changes** — banner strings are untouched; only
+  WHICH banner is picked for a `limit`-shaped-but-not-rate-limit error
+  changes. The MANAGER spec needs NO edit for this item (system specs only,
+  §5).
 
 ### 2.3 Delete `ClassifiedError.of`
 
@@ -193,10 +205,21 @@ need no change.
    suite for that, independent of this phase.
 8. **Catch-all accidentally included EARLIER than a flow router** — it would
    steal live clicks. Locked by a new drift-lock (§7.4).
-9. **Classifier: real rate-limit phrasings** — `rate limited`,
-   `rate_limit_error`, `429` all still match (§2.2); the existing
-   case-insensitivity test keeps covering lowercasing.
-10. **Pool exhaustion after 2026-06-15** — classifies via `credit`/`usage
+9. **Stale `✏️` branch can NEVER fire for a live flow (false-positive
+   analysis).** The branch triggers whenever the state is not
+   `waiting_llm_review` — could a LIVE flow's `✏️` land there? No: at any
+   moment at most ONE message carries live flow buttons (the strip
+   discipline: each new input strips `entry_msg_id` + all previous
+   `cli_msg_ids`; pressing `✏️`/`✅` strips that message's own keyboard
+   first), and that one message exists only while the state IS the matching
+   `waiting_llm_review`. So every `✏️` click reaching the stale branch comes
+   from a genuinely dead screen — the «session expired» wording is always
+   truthful. Same argument covers the catch-all (state-filtered live handlers
+   claim everything else first).
+10. **Classifier: real rate-limit phrasings** — `rate limited`,
+    `rate_limit_error`, `429` all still match (§2.2); the existing
+    case-insensitivity test keeps covering lowercasing.
+11. **Pool exhaustion after 2026-06-15** — classifies via `credit`/`usage
     limit` (#4), untouched (§2.2).
 
 ## 5. Specs to sync (manager + system pairs) — drafted here, finalized at Execute
