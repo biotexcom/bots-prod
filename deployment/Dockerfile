@@ -44,18 +44,17 @@ ENV PYTHONUNBUFFERED=1
 # English labels even when the trainee's UI language is ru/uz).
 RUN <<EOF
 apt-get update
-apt-get install -y --no-install-recommends libjpeg62-turbo libwebp7 procps locales curl git
+apt-get install -y --no-install-recommends libjpeg62-turbo libwebp7 procps locales git
 sed -i 's/^# *\(ru_RU.UTF-8 UTF-8\)/\1/' /etc/locale.gen
 sed -i 's/^# *\(uz_UZ.UTF-8 UTF-8\)/\1/' /etc/locale.gen
 locale-gen
 rm -rf /var/lib/apt/lists/*
 EOF
 
-# Node.js 22 + Claude CLI (required by qa-assistant)
-RUN curl -fsSL https://deb.nodesource.com/setup_22.x | bash - && \
-    apt-get install -y --no-install-recommends nodejs && \
-    npm install -g @anthropic-ai/claude-code && \
-    rm -rf /var/lib/apt/lists/*
+# Claude CLI: the engine uses the SDK-bundled self-contained binary in
+# site-packages (claude_agent_sdk/_bundled/claude) — version pinned via uv.lock,
+# read-only-container compatible. NO system npm CLI (it drifted: 2.1.156 vs
+# bundled 2.1.170) and NO Node runtime needed.
 
 # Non-root user
 RUN groupadd -g 1001 app && \

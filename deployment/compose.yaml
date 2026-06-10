@@ -146,7 +146,9 @@ services:
     deploy:
       resources:
         limits:
-          memory: 1024M
+          # 488 MiB app baseline + 2 × ~400 MB SDK-bundled Claude CLI processes
+          # under the engine's Semaphore(2) (design §11); host has ~2.8 GB free.
+          memory: 2048M
         reservations:
           memory: 128M
     logging:
