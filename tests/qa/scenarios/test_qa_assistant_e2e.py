@@ -11,6 +11,7 @@ NOT cover (they call on_question_logic directly with a patched run_once).
 from __future__ import annotations
 
 from collections.abc import AsyncIterator
+from typing import Any
 
 import asyncpg
 import pytest
@@ -39,7 +40,9 @@ class _FakeClaude:
         self._answer = answer
         self._fail = fail
 
-    async def send(self, _tid: int, prompt: str) -> AsyncIterator[StreamEvent]:
+    async def send(
+        self, _tid: int, prompt: str, **_kw: Any
+    ) -> AsyncIterator[StreamEvent]:
         self.prompts.append(prompt)
         if self._fail:
             yield StreamEvent(kind="error", text="overloaded 529")

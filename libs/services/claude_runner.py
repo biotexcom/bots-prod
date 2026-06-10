@@ -18,7 +18,11 @@ from aiogram.exceptions import (
 )
 
 from libs.templates.claude_banners import ClaudeBannerTemplates
-from libs.templates.waiting_phrases import get_random_phrase
+from libs.templates.waiting_phrases import (
+    get_launch_phrase,
+    get_random_phrase,
+    with_dots,
+)
 
 if TYPE_CHECKING:
     from libs.services.claude_process_manager import ClaudeProcessManager
@@ -69,16 +73,29 @@ async def drain_pending_streams() -> None:
         await asyncio.gather(*_pending.values(), return_exceptions=True)
 
 
-async def _animate(bot: Bot, chat_id: int, message_id: int) -> None:
-    """Edit the placeholder with a fresh random phrase every ~1.5 s until cancelled."""
+async def _animate(
+    bot: Bot, chat_id: int, message_id: int, started: asyncio.Event
+) -> None:
+    """Two-phase waiting animation (design §2.7). Phase 1 (until the SDK `init`
+    arrives → `started` set by run_once's on_init): «⏳ Запускаюсь» + walking
+    dots. Phase 2: the bilingual thinking phrases; dots walk every 1.5 s tick,
+    the phrase advances every 4th tick. Cosmetic task — on any non-suppressed
+    TelegramAPIError it stops animating and returns (never a stored exception
+    that destroys a received answer)."""
+    tick = 0
+    phrase = get_random_phrase()
     while True:
         await asyncio.sleep(_ANIM_INTERVAL)
+        tick += 1
+        if not started.is_set():
+            text = with_dots(get_launch_phrase(), tick)
+        else:
+            if tick % 4 == 0:
+                phrase = get_random_phrase()
+            text = with_dots(phrase, tick)
         try:
             await bot.edit_message_text(
-                chat_id=chat_id,
-                message_id=message_id,
-                text=get_random_phrase(),
-                parse_mode=None,
+                chat_id=chat_id, message_id=message_id, text=text, parse_mode=None
             )
         except _TG_EDIT_ERRORS:
             continue
@@ -96,15 +113,19 @@ async def run_once(
     chat_id: int,
     process_manager: ClaudeProcessManager,
     prompt: str,
+    *,
+    remember: bool = True,
 ) -> tuple[str, str | None]:
     """Run one fresh Claude process behind a placeholder + waiting animation.
 
     Returns (final_text, error). The caller renders the final answer/banner and
     tracks message ids; this helper owns ONLY the transient placeholder.
+    `remember=False` runs a memory-less one-shot (the translate turn).
     """
+    started = asyncio.Event()
     try:
         placeholder = await bot.send_message(
-            chat_id, get_random_phrase(), parse_mode=None
+            chat_id, with_dots(get_launch_phrase(), 0), parse_mode=None
         )
     except TelegramForbiddenError as e:
         # Bot blocked before we could even show a placeholder — never silently die.
@@ -112,13 +133,18 @@ async def run_once(
         return "", f"placeholder send failed: {e}"
 
     anim = asyncio.create_task(
-        _animate(bot, chat_id, placeholder.message_id), name=f"claude-anim-{chat_id}"
+        _animate(bot, chat_id, placeholder.message_id, started),
+        name=f"claude-anim-{chat_id}",
     )
     answer = ""
     error_text: str | None = None
     try:
         # aclosing → send()'s finally (process reap) runs even if WE are cancelled.
-        async with contextlib.aclosing(process_manager.send(chat_id, prompt)) as stream:
+        async with contextlib.aclosing(
+            process_manager.send(
+                chat_id, prompt, remember=remember, on_init=started.set
+            )
+        ) as stream:
             async for event in stream:
                 if event.kind == "end":
                     answer = event.text or answer
@@ -172,13 +198,16 @@ async def leave_claude_surface(
     *,
     after: Callable[[], Awaitable[Any]] | None = None,
 ) -> None:
-    """Unified catch-all cleanup (design §4.1): cancel the in-flight runner task,
-    stop every given manager's process for this tid (free if none), then run the
-    surface-specific memory-clear + state-reset (`after`). Safe to over-call:
-    stop_background on an absent process is a no-op."""
+    """Unified catch-all cleanup (design §4.1/§2.3): cancel the in-flight runner
+    task, stop every given manager's process for this tid (free if none), delete
+    each manager's transcript+pointer memory, then run the surface-specific
+    state-reset (`after`). Safe to over-call: stop_background / clear_memory on
+    an absent process/memory are no-ops."""
     cancel_pending(tid)
     for manager in managers:
         manager.stop_background(tid)
+    for manager in managers:
+        await manager.clear_memory(tid)
     if after is not None:
         await after()
     logger.info("claude_surface_left", tid=tid)

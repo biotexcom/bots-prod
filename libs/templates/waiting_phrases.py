@@ -41,3 +41,14 @@ _PHRASES: list[tuple[str, str]] = [
 def get_random_phrase() -> str:
     ru, uz = random.choice(_PHRASES)
     return _t(ru=ru, uz=uz)
+
+
+def get_launch_phrase() -> str:
+    """Phase-1 animation text (design §2.7): honest «starting up» until the SDK
+    init message arrives, then the thinking phrases take over."""
+    return _t(ru="⏳ Запускаюсь", uz="⏳ Ishga tushyapman")
+
+
+def with_dots(text: str, tick: int) -> str:
+    """Walking-dots suffix: `.` → `..` → `...` cycling with the tick counter."""
+    return f"{text}{'.' * (tick % 3 + 1)}"

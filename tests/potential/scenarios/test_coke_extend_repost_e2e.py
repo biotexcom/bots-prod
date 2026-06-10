@@ -8,6 +8,7 @@ edited in place.
 from __future__ import annotations
 
 import asyncio
+from typing import Any
 from collections.abc import AsyncIterator
 from datetime import date
 
@@ -39,7 +40,9 @@ _TID = 70_007
 _REASON = "Врач назначил вторую упаковку КОК."
 
 
-async def _fake_send(chat_id: int, prompt: str) -> AsyncIterator[StreamEvent]:
+async def _fake_send(
+    chat_id: int, prompt: str, **_kw: Any
+) -> AsyncIterator[StreamEvent]:
     await asyncio.sleep(0)
     yield StreamEvent(kind="end", text=_REASON)
 

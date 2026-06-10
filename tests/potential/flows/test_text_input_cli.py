@@ -38,7 +38,9 @@ class TestHandleEditCallback:
 
 class TestHandleConfirmCallback:
     async def test_translates_and_returns_context(self) -> None:
-        async def fake_send(tid: int, prompt: str) -> AsyncIterator[StreamEvent]:
+        async def fake_send(
+            tid: int, prompt: str, **_kw: Any
+        ) -> AsyncIterator[StreamEvent]:
             yield StreamEvent(kind="text", text="Uzbek translation")
             yield StreamEvent(kind="end", text="Uzbek translation")
 
@@ -68,7 +70,9 @@ class TestHandleConfirmCallback:
         assert result.entry_msg_id == 50
 
     async def test_translation_error_shows_error_message(self) -> None:
-        async def fake_send(tid: int, prompt: str) -> AsyncIterator[StreamEvent]:
+        async def fake_send(
+            tid: int, prompt: str, **_kw: Any
+        ) -> AsyncIterator[StreamEvent]:
             yield StreamEvent(kind="error", text="timeout")
 
         cb = AsyncMock()
@@ -127,7 +131,9 @@ class TestHandleConfirmCallback:
         # NOT be saved as a blank Uzbek clinical field. It is a #6 crash →
         # error topic, mirroring the normalization branch's
         # `not final_text` guard (design §5 row #6).
-        async def fake_send(tid: int, prompt: str) -> AsyncIterator[StreamEvent]:
+        async def fake_send(
+            tid: int, prompt: str, **_kw: Any
+        ) -> AsyncIterator[StreamEvent]:
             yield StreamEvent(kind="end", text="")
 
         bot = AsyncMock()
@@ -154,7 +160,9 @@ class TestHandleConfirmCallback:
     async def test_translation_error_logs_error(self, error_text: str) -> None:
         # Design §2.5 (claude-sdk-memory): EVERY category → logger.error →
         # error topic; the transient/serious split is deleted.
-        async def fake_send(tid: int, prompt: str) -> AsyncIterator[StreamEvent]:
+        async def fake_send(
+            tid: int, prompt: str, **_kw: Any
+        ) -> AsyncIterator[StreamEvent]:
             yield StreamEvent(kind="error", text=error_text)
 
         bot = AsyncMock()
@@ -176,7 +184,9 @@ class TestHandleConfirmCallback:
         cli_msg_ids untouched (run_once owns + cleans its own placeholder; no
         stray real message is created for the translate turn)."""
 
-        async def fake_send(tid: int, prompt: str) -> AsyncIterator[StreamEvent]:
+        async def fake_send(
+            tid: int, prompt: str, **_kw: Any
+        ) -> AsyncIterator[StreamEvent]:
             yield StreamEvent(kind="end", text="Uzbek translation")
 
         cb = AsyncMock()
@@ -538,7 +548,9 @@ class TestConfirmLanguagePlacement:
     async def test_uz_ui_places_note_in_uz_field_translates_to_russian(self) -> None:
         captured: dict[str, str] = {}
 
-        async def fake_send(tid: int, prompt: str) -> AsyncIterator[StreamEvent]:
+        async def fake_send(
+            tid: int, prompt: str, **_kw: Any
+        ) -> AsyncIterator[StreamEvent]:
             captured["prompt"] = prompt
             yield StreamEvent(kind="text", text="Доксициклин 14 дней.")
             yield StreamEvent(kind="end", text="Доксициклин 14 дней.")
@@ -574,7 +586,9 @@ class TestConfirmLanguagePlacement:
     async def test_ru_ui_places_note_in_ru_field_translates_to_uzbek(self) -> None:
         captured: dict[str, str] = {}
 
-        async def fake_send(tid: int, prompt: str) -> AsyncIterator[StreamEvent]:
+        async def fake_send(
+            tid: int, prompt: str, **_kw: Any
+        ) -> AsyncIterator[StreamEvent]:
             captured["prompt"] = prompt
             yield StreamEvent(kind="text", text="Doksiklin 14 kun.")
             yield StreamEvent(kind="end", text="Doksiklin 14 kun.")
@@ -610,7 +624,9 @@ class TestNoKillOnConfirm:
     async def test_confirm_success_does_not_explicitly_kill(self) -> None:
         # Process-per-question: both the normalization and the translate process
         # are reaped in run_once's finally, so confirm issues no deliberate kill.
-        async def fake_send(tid: int, prompt: str) -> AsyncIterator[StreamEvent]:
+        async def fake_send(
+            tid: int, prompt: str, **_kw: Any
+        ) -> AsyncIterator[StreamEvent]:
             yield StreamEvent(kind="end", text="Uzbek")
 
         cb = AsyncMock()
@@ -789,7 +805,9 @@ class TestTranslationErrorStateRestore:
         # block — the error branch must restore the flow's own state (its
         # waiting_llm_review) so the banner's Cancel button actually works and
         # the manager is not stranded until /start.
-        async def fake_send(tid: int, prompt: str) -> AsyncIterator[StreamEvent]:
+        async def fake_send(
+            tid: int, prompt: str, **_kw: Any
+        ) -> AsyncIterator[StreamEvent]:
             yield StreamEvent(kind="error", text="timeout")
 
         cb = AsyncMock()

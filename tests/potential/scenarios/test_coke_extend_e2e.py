@@ -13,6 +13,7 @@ re-renders (run_once deletes its placeholder when the answer is ready).
 from __future__ import annotations
 
 import asyncio
+from typing import Any
 from collections.abc import AsyncIterator
 from datetime import date
 
@@ -48,7 +49,9 @@ _REASON = "Врач назначил вторую упаковку КОК."
 _WAITING_PHRASES = {phrase for pair in _PHRASES for phrase in pair}
 
 
-async def _fake_send(chat_id: int, prompt: str) -> AsyncIterator[StreamEvent]:
+async def _fake_send(
+    chat_id: int, prompt: str, **_kw: Any
+) -> AsyncIterator[StreamEvent]:
     """Stand-in Claude stream: one terminal event carrying the normalized text.
 
     The `sleep(0)` yields control so the waiting animation emits its frame

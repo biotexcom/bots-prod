@@ -1,8 +1,10 @@
 from __future__ import annotations
 
 import asyncio
+import contextlib
 from collections.abc import AsyncGenerator
-from typing import cast
+from types import SimpleNamespace
+from typing import Any, cast
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
@@ -16,13 +18,16 @@ from libs.services.claude_runner import (
     fire_and_forget_stream,
     run_once,
 )
+from libs.templates.waiting_phrases import get_launch_phrase, with_dots
 
 
 class _FakeMgr:
     def __init__(self, events: list[MagicMock]) -> None:
         self._events = events
 
-    async def send(self, _tid: int, _prompt: str) -> AsyncGenerator[MagicMock]:
+    async def send(
+        self, _tid: int, _prompt: str, **_kw: Any
+    ) -> AsyncGenerator[MagicMock]:
         for e in self._events:
             yield e
 
@@ -151,8 +156,8 @@ async def test_leave_claude_surface_cancels_stops_and_runs_after() -> None:
     await started.wait()
     task = claude_runner._pending[77]
 
-    mgr_a = MagicMock()
-    mgr_b = MagicMock()
+    mgr_a = MagicMock(clear_memory=AsyncMock())
+    mgr_b = MagicMock(clear_memory=AsyncMock())
     after = AsyncMock()
 
     await claude_runner.leave_claude_surface(77, (mgr_a, mgr_b), after=after)
@@ -167,7 +172,7 @@ async def test_leave_claude_surface_cancels_stops_and_runs_after() -> None:
 @pytest.mark.asyncio
 async def test_leave_claude_surface_is_safe_with_nothing_pending() -> None:
     # Over-call safety: no runner task, no process — still runs `after`.
-    mgr = MagicMock()
+    mgr = MagicMock(clear_memory=AsyncMock())
     after = AsyncMock()
     await claude_runner.leave_claude_surface(404, (mgr,), after=after)
     mgr.stop_background.assert_called_once_with(404)
@@ -189,7 +194,9 @@ async def test_anim_edit_failure_does_not_destroy_answer() -> None:
     )
 
     class _SlowMgr:
-        async def send(self, _tid: int, _prompt: str) -> AsyncGenerator[MagicMock]:
+        async def send(
+            self, _tid: int, _prompt: str, **_kw: Any
+        ) -> AsyncGenerator[MagicMock]:
             await asyncio.sleep(0.05)  # let the animation tick and fail
             yield _evt("end", "ответ доставлен")
 
@@ -217,3 +224,84 @@ async def test_run_once_error_path_still_deletes_placeholder() -> None:
     await run_once(bot, chat_id=3, process_manager=_as_mgr(mgr), prompt="hi")
 
     bot.delete_message.assert_awaited_with(3, 8)
+
+
+def test_with_dots_cycles_one_to_three() -> None:
+    assert with_dots("x", 0) == "x."
+    assert with_dots("x", 1) == "x.."
+    assert with_dots("x", 2) == "x..."
+    assert with_dots("x", 3) == "x."
+
+
+def test_launch_phrase_uz_branch() -> None:
+    from libs.i18n import _lang_var
+
+    token = _lang_var.set("uz")
+    try:
+        assert get_launch_phrase() == "⏳ Ishga tushyapman"
+    finally:
+        _lang_var.reset(token)
+    assert get_launch_phrase() == "⏳ Запускаюсь"
+
+
+@pytest.mark.asyncio
+async def test_animation_phase1_until_init_then_phrases(monkeypatch) -> None:
+    # Faked clock: capture the texts the animator edits; init flips the phase.
+    import libs.services.claude_runner as cr
+
+    edits: list[str] = []
+    sleeps: list[float] = []
+    started = asyncio.Event()
+
+    async def fake_sleep(s: float) -> None:
+        sleeps.append(s)
+        if len(sleeps) == 3:  # flip to phase 2 after 3 ticks
+            started.set()
+        if len(sleeps) > 6:
+            raise asyncio.CancelledError
+
+    bot = AsyncMock()
+
+    async def record_edit(**kw: Any) -> None:
+        edits.append(kw["text"])
+
+    bot.edit_message_text.side_effect = record_edit
+    monkeypatch.setattr(cr.asyncio, "sleep", fake_sleep)
+    with contextlib.suppress(asyncio.CancelledError):
+        await cr._animate(bot, 1, 10, started)
+    launch = get_launch_phrase()
+    # Ticks 1-3: launch phrase + walking dots; ticks 4+: thinking phrases.
+    assert edits[0] == f"{launch}.."      # tick 1
+    assert edits[1] == f"{launch}..."     # tick 2
+    assert edits[2].startswith(launch) is False  # phase 2 — a thinking phrase
+    assert all(e.endswith((".", "..", "...")) for e in edits)
+    assert sleeps[0] == cr._ANIM_INTERVAL  # cadence unchanged: 1.5 s
+
+
+@pytest.mark.asyncio
+async def test_run_once_passes_remember_and_on_init() -> None:
+    import libs.services.claude_runner as cr
+
+    bot = AsyncMock()
+    bot.send_message.return_value = SimpleNamespace(message_id=10)
+    captured: dict[str, Any] = {}
+
+    async def fake_send(tid: int, prompt: str, **kw: Any):
+        captured.update(kw)
+        yield SimpleNamespace(kind="end", text="ok")
+
+    pm = AsyncMock()
+    pm.send = fake_send
+    answer, err = await cr.run_once(bot, 1, pm, "q", remember=False)
+    assert answer == "ok" and err is None
+    assert captured["remember"] is False
+    assert callable(captured["on_init"])
+
+
+@pytest.mark.asyncio
+async def test_leave_claude_surface_clears_manager_memory() -> None:
+    from libs.services.claude_runner import leave_claude_surface
+
+    pm = AsyncMock()
+    await leave_claude_surface(7, (pm,))
+    pm.clear_memory.assert_awaited_once_with(7)
