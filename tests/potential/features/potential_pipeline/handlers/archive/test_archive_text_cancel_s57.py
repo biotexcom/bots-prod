@@ -13,7 +13,7 @@ _DELETE_CLI_RE = re.compile(
     r"await\s+delete_cli_messages\s*\(\s*cb\.bot\s*,\s*cb\.from_user\.id\s*,"
 )
 _IMPORT_RE = re.compile(
-    r"from\s+libs\.flows\.text_input_cli\s+import\s+(?:\([\s\S]*?)?delete_cli_messages"
+    r"from\s+potential\.flows\.text_input_cli\s+import\s+(?:\([\s\S]*?)?delete_cli_messages"
 )
 
 
@@ -21,7 +21,7 @@ class TestArchiveTextCancelDriftLock:
     def test_imports_delete_cli_messages(self) -> None:
         source = _ARCHIVE_FLOW.read_text()
         assert _IMPORT_RE.search(source), (
-            "archive_flow.py must import delete_cli_messages from libs.flows.text_input_cli"
+            "archive_flow.py must import delete_cli_messages from potential.flows.text_input_cli"
         )
 
     def test_on_text_cancel_calls_delete_cli_messages(self) -> None:

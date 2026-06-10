@@ -45,7 +45,7 @@ from redis.asyncio import Redis
 from call_bot.services.main_message_service import MainMessageService
 from libs.config import Settings
 from libs.errors import ContactNotFoundError
-from libs.flows.text_input_cli import (
+from potential.flows.text_input_cli import (
     delete_cli_messages,
     handle_confirm_callback,
     start_cli_normalization,

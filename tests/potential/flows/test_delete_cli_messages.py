@@ -6,7 +6,7 @@ from unittest.mock import AsyncMock
 
 from aiogram.exceptions import TelegramBadRequest, TelegramNotFound
 
-from libs.flows.text_input_cli import delete_cli_messages
+from potential.flows.text_input_cli import delete_cli_messages
 
 
 class TestDeleteCliMessages:

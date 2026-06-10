@@ -25,14 +25,61 @@ from libs.telegram.colored_button import styled_button
 from libs.telegram.llm_message import send_llm_text
 from libs.templates.claude_banners import ClaudeBannerTemplates
 from libs.templates.flows import FlowPrompts
+from potential.flows.normalizer_templates import NormalizerBannerTemplates
 
 logger = structlog.get_logger(__name__)
+
+# Soft cap on the correction chronology fed into each fresh prompt (design §2.2):
+# drop whole OLDEST steps once over either bound so the fed history stays coherent.
+_MAX_HISTORY_STEPS = 8
+_MAX_HISTORY_CHARS = 3500
 
 _CONFIRM_RE = re.compile(
     r"\s*\**\s*"
     r"(Подтверждаешь\?|Tasdiqlaysizmi\?|Добавил к лечению\.\s*Подтверждаешь\?)"
     r"\s*\**\s*$"
 )
+
+
+def _trim_history(history: list[dict[str, str]]) -> list[dict[str, str]]:
+    """Drop the oldest WHOLE (in, out) steps until under both soft caps; never
+    half a step (design §12.15) and never below one step."""
+    trimmed = list(history)
+    while len(trimmed) > 1 and (
+        len(trimmed) > _MAX_HISTORY_STEPS
+        or sum(len(h["in"]) + len(h["out"]) for h in trimmed) > _MAX_HISTORY_CHARS
+    ):
+        trimmed.pop(0)
+    return trimmed
+
+
+def _build_normalizer_prompt(
+    *,
+    event_context: str,
+    existing_text: str | None,
+    raw_text: str,
+    history: list[dict[str, str]],
+    last_normalized: str,
+) -> str:
+    """First input → plain context / treatment-supplement body. Every later
+    correction → the full chronology PLUS a «ТЕКУЩИЙ ТЕКСТ (правим его)» anchor
+    (design §2.2/§8): the model edits THIS text, never resurrecting an old draft
+    into a clinical record."""
+    if not history:
+        if existing_text:
+            return (
+                f"ДЕЙСТВИЕ: дополнение лечения\n"
+                f"ТЕКУЩЕЕ ЛЕЧЕНИЕ: {existing_text}\n"
+                f"НОВЫЙ ВВОД: {raw_text}"
+            )
+        return f"КОНТЕКСТ: {event_context}\nВВОД: {raw_text}"
+    chrono = "\n".join(f"Менеджер: {h['in']}\nИтог: {h['out']}" for h in history)
+    return (
+        f"КОНТЕКСТ: {event_context}\n"
+        f"ИСТОРИЯ ПРАВОК:\n{chrono}\n"
+        f"Менеджер просит: {raw_text}\n"
+        f"ТЕКУЩИЙ ТЕКСТ (правим его): {last_normalized}"
+    )
 
 
 def strip_confirm_line(text: str) -> str:
@@ -84,6 +131,7 @@ async def start_cli_normalization(
 
     last_normalized = str(data.get("last_normalized_text", ""))
     correction_count = int(data.get("correction_count", 0))
+    history: list[dict[str, str]] = _trim_history(list(data.get("normalizer_history", [])))
 
     logger.info(
         "normalizer_input_received",
@@ -116,35 +164,22 @@ async def start_cli_normalization(
 
     if last_normalized:
         correction_count += 1
-        if not process_manager.is_alive(tid):
-            prompt = (
-                f"КОНТЕКСТ: {event_context}\n"
-                f"Предыдущий текст: {last_normalized}.\n"
-                f"Менеджер просит: {raw_text}"
-            )
-        else:
-            prompt = raw_text
-    else:
-        # First input of this flow → kill any stale warm process so the new
-        # normalization starts from a clean session (no context bleed between
-        # contacts, design §3.2.1). send() inside the task auto-starts fresh.
-        await process_manager.stop(tid, reason="fresh_start")
-        if existing_text:
-            prompt = (
-                f"ДЕЙСТВИЕ: дополнение лечения\n"
-                f"ТЕКУЩЕЕ ЛЕЧЕНИЕ: {existing_text}\n"
-                f"НОВЫЙ ВВОД: {raw_text}"
-            )
-        else:
-            prompt = f"КОНТЕКСТ: {event_context}\nВВОД: {raw_text}"
+    # Process-per-question: no warm process to kill — every correction rebuilds
+    # the full chronology + a current-text anchor (design §2.2). The entry
+    # catch-all clears stale history at a fresh normalization (wired separately).
+    body = _build_normalizer_prompt(
+        event_context=event_context,
+        existing_text=existing_text,
+        raw_text=raw_text,
+        history=history,
+        last_normalized=last_normalized,
+    )
 
     # Normalizer must emit in the manager's UI language, NOT the typed language
-    # (design 2026-06-04). ONE wrap covers ALL four prompt-build branches above —
-    # dead-process correction, warm-process correction (`prompt = raw_text`),
-    # treatment supplement, plain first input — so no branch can miss it. The
-    # TRANSLATE turn in handle_confirm_callback is deliberately NOT wrapped (it
-    # states its own target).
-    prompt = f"OUTPUT-LANGUAGE: {current_lang()}\n{prompt}"
+    # (design 2026-06-04). ONE wrap covers every prompt-build branch so no branch
+    # can miss it. The TRANSLATE turn in handle_confirm_callback is deliberately
+    # NOT wrapped (it states its own target).
+    prompt = f"OUTPUT-LANGUAGE: {current_lang()}\n{body}"
 
     current_state = await state.get_state()
     assert current_state is not None
@@ -171,6 +206,8 @@ async def start_cli_normalization(
             prompt=prompt,
             entity_id=entity_id,
             cli_msg_ids=cli_msg_ids,
+            raw_text=raw_text,
+            history=history,
         ),
         tid=tid,
         name=f"normalizer-{tid}",
@@ -186,6 +223,8 @@ async def _normalization_task(
     prompt: str,
     entity_id: int,
     cli_msg_ids: list[int],
+    raw_text: str,
+    history: list[dict[str, str]],
 ) -> None:
     final_text, error_text = await run_once(bot, tid, process_manager, prompt)
 
@@ -196,6 +235,9 @@ async def _normalization_task(
     if error_text or not final_text:
         # Classify → route by severity (design §5): serious → logger.error
         # (→ Telegram error topic); transient → logger.warning (banner only).
+        # The generic catch-all (#6 unknown) shows the surface banner with «Отмена»;
+        # specific infra categories keep their shared банер. (Process-per-question
+        # already reaped the process in run_once's finally — no explicit kill here.)
         classified = ClaudeBannerTemplates.classify_error(error_text or "")
         log = logger.error if classified.severity == "serious" else logger.warning
         log(
@@ -205,8 +247,11 @@ async def _normalization_task(
             category=classified.category,
             severity=classified.severity,
         )
-        # Kill the failed process so the next attempt starts from a clean session.
-        process_manager.stop_background(tid, reason="error")
+        banner = (
+            NormalizerBannerTemplates.could_not_process()
+            if classified.category == "unknown"
+            else classified.text
+        )
         cancel_btn = styled_button(
             FlowPrompts.flow_cancel_label(),
             FlowStepCb(step=FlowStepAction.CANCEL).pack(),
@@ -221,7 +266,7 @@ async def _normalization_task(
         await state.set_state(review_state)
         err_msg = await bot.send_message(
             chat_id=tid,
-            text=classified.text,
+            text=banner,
             reply_markup=InlineKeyboardMarkup(
                 inline_keyboard=[[cancel_btn]],
             ),
@@ -284,9 +329,13 @@ async def _normalization_task(
         is_clarification=is_clarification,
     )
 
+    # Append this (input, output) step to the correction chronology fed into the
+    # next fresh prompt; trim to the soft cap (design §2.2).
+    new_history = _trim_history([*history, {"in": raw_text, "out": normalized}])
     await state.update_data(
         cli_msg_ids=cli_msg_ids,
         last_normalized_text=normalized,
+        normalizer_history=new_history,
     )
 
 
@@ -352,7 +401,8 @@ async def handle_confirm_callback(
             category=classified.category,
             severity=classified.severity,
         )
-        process_manager.stop_background(tid, reason="error")
+        # Process-per-question already reaped the translate process in run_once's
+        # finally — no explicit kill here.
         with contextlib.suppress(TelegramBadRequest):
             if cli_msg_ids:
                 await bot.delete_messages(tid, cli_msg_ids)
@@ -391,10 +441,9 @@ async def handle_confirm_callback(
 
     await state.update_data(cli_msg_ids=cli_msg_ids)
 
-    # Kill ONLY now — both full_ru (normalization) and full_uz (translation) are
-    # produced and captured in the returned context; the remaining steps
-    # (calendar + DB write) use no LLM (design §3.2.2).
-    process_manager.stop_background(tid, reason="confirm")
+    # Both full_ru (normalization) and full_uz (translation) are captured in the
+    # returned context; the remaining steps (calendar + DB write) use no LLM.
+    # Process-per-question already reaped both processes — no explicit kill.
 
     entry_msg_id = int(data.get("entry_msg_id", 0))
     return CliSaveContext(

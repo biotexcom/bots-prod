@@ -3,7 +3,7 @@
 The constructor returns a Router that registers ONLY the entry transition
 (callback → `waiting_input`). The consumer registers message handlers for
 `waiting_input` and `waiting_llm_review` on the parent router with `@inject`
-using CLI normalization from `libs/flows/text_input_cli.py`.
+using CLI normalization from `potential/flows/text_input_cli.py`.
 
 Safety: the flow relies on `Dispatcher(events_isolation=...)` serializing
 concurrent clicks per FSM key (main.py enables this since S1b). If a future

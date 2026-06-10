@@ -17,10 +17,10 @@ from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
 from aiogram.types import CallbackQuery
 
-from libs.flows.text_input_cli import handle_edit_callback
+from potential.flows.text_input_cli import handle_edit_callback
 from libs.flows.text_input_llm import FlowStepAction, FlowStepCb
 from libs.middleware.dialog.content_filter import ContentRule
-from libs.middleware.dialog.normalizer_kill import NormalizerKillMiddleware
+from potential.middleware.normalizer_kill import NormalizerKillMiddleware
 from libs.templates.content_filter import ContentFilterTemplates
 from potential.features.potential_pipeline.handlers.archive.archive_flow import (
     ArchiveFlowSG,
@@ -256,7 +256,7 @@ def _register_text_states(content_mw: ContentFilterMiddleware) -> None:
             content_mw.register(_state_key(review_state), review_rule)
     content_mw.register(_state_key(SearchSG.waiting_query), text_rule)
 
-    from libs.flows.text_input_cli import NormalizerLockSG
+    from potential.flows.text_input_cli import NormalizerLockSG
 
     # Post-confirm Uzbek-translation busy window — keeps «дождитесь ответа».
     content_mw.register(

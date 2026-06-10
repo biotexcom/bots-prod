@@ -1,4 +1,4 @@
-"""Tests for libs.flows.text_input_cli — CLI normalization engine."""
+"""Tests for potential.flows.text_input_cli — CLI normalization engine."""
 
 from __future__ import annotations
 
@@ -10,7 +10,7 @@ import pytest
 from aiogram.exceptions import TelegramBadRequest
 from structlog.testing import capture_logs
 
-from libs.flows.text_input_cli import (
+from potential.flows.text_input_cli import (
     CliSaveContext,
     handle_confirm_callback,
     handle_edit_callback,
@@ -143,7 +143,9 @@ class TestHandleConfirmCallback:
         assert evts[0]["severity"] == "serious"
         assert evts[0]["category"] == "unknown"
         assert evts[0]["log_level"] == "error"
-        assert pm.stop_background.call_args.kwargs.get("reason") == "error"
+        # Process-per-question reaps the translate process in run_once's finally —
+        # no deliberate kill issued from the translation-error branch.
+        pm.stop_background.assert_not_called()
 
     async def test_translation_transient_error_logs_warning(self) -> None:
         async def fake_send(tid: int, prompt: str) -> AsyncIterator[StreamEvent]:
@@ -216,23 +218,23 @@ class TestHandleConfirmCallback:
 
 class TestStripConfirmLine:
     def test_strips_russian_confirm(self) -> None:
-        from libs.flows.text_input_cli import strip_confirm_line
+        from potential.flows.text_input_cli import strip_confirm_line
 
         assert strip_confirm_line("Текст.\n\n**Подтверждаешь?**") == "Текст."
 
     def test_strips_uzbek_confirm(self) -> None:
-        from libs.flows.text_input_cli import strip_confirm_line
+        from potential.flows.text_input_cli import strip_confirm_line
 
         assert strip_confirm_line("Matn.\n\nTasdiqlaysizmi?") == "Matn."
 
     def test_strips_merge_confirm(self) -> None:
-        from libs.flows.text_input_cli import strip_confirm_line
+        from potential.flows.text_input_cli import strip_confirm_line
 
         out = strip_confirm_line("Лечение.\n\n**Добавил к лечению. Подтверждаешь?**")
         assert out == "Лечение."
 
     def test_preserves_midtext_question(self) -> None:
-        from libs.flows.text_input_cli import strip_confirm_line
+        from potential.flows.text_input_cli import strip_confirm_line
 
         text = "Будет ли продолжать? Пока неясно."
         assert strip_confirm_line(text) == text
@@ -240,13 +242,13 @@ class TestStripConfirmLine:
     def test_strips_only_trailing_trigger_not_leading(self) -> None:
         # End-anchored: the exact trigger word appearing NOT at the end must be
         # left intact (kills a regex mutant that drops the `$` end-anchor).
-        from libs.flows.text_input_cli import strip_confirm_line
+        from potential.flows.text_input_cli import strip_confirm_line
 
         text = "Подтверждаешь? Но это в начале фразы. Реальный текст."
         assert strip_confirm_line(text) == text
 
     def test_already_clean_unchanged(self) -> None:
-        from libs.flows.text_input_cli import strip_confirm_line
+        from potential.flows.text_input_cli import strip_confirm_line
 
         assert strip_confirm_line("Доксициклин 14 дней.") == "Доксициклин 14 дней."
 
@@ -255,7 +257,7 @@ class TestNormalizationTaskStoresPureText:
     async def _run(self, final_text: str) -> tuple[AsyncMock, AsyncMock]:
         from unittest.mock import patch
 
-        import libs.flows.text_input_cli as mod
+        import potential.flows.text_input_cli as mod
 
         state = AsyncMock()
         state.get_state.return_value = "OtherFlowSG:waiting_normalizing"
@@ -276,6 +278,8 @@ class TestNormalizationTaskStoresPureText:
                 prompt="p",
                 entity_id=100,
                 cli_msg_ids=[1, 2],
+                raw_text="ввод",
+                history=[],
             )
         return state, bot
 
@@ -318,7 +322,7 @@ class TestNormalizationTaskStoresPureText:
 
         from aiogram.exceptions import TelegramBadRequest
 
-        import libs.flows.text_input_cli as mod
+        import potential.flows.text_input_cli as mod
 
         state = AsyncMock()
         state.get_state.return_value = "OtherFlowSG:waiting_normalizing"
@@ -342,6 +346,8 @@ class TestNormalizationTaskStoresPureText:
                 prompt="p",
                 entity_id=100,
                 cli_msg_ids=[1],
+                raw_text="ввод",
+                history=[],
             )
 
         assert bot.send_message.await_count == 2
@@ -355,7 +361,7 @@ class TestNormalizationTaskStoresPureText:
         # so a send failure drops them into the soft waiting_llm_review instead.
         from unittest.mock import patch
 
-        import libs.flows.text_input_cli as mod
+        import potential.flows.text_input_cli as mod
 
         state = AsyncMock()
         state.get_state.return_value = "OtherFlowSG:waiting_normalizing"
@@ -375,15 +381,26 @@ class TestNormalizationTaskStoresPureText:
             pytest.raises(TelegramBadRequest),
         ):
             await mod._normalization_task(
-                42, bot, pm, state, prompt="p", entity_id=100, cli_msg_ids=[1]
+                42,
+                bot,
+                pm,
+                state,
+                prompt="p",
+                entity_id=100,
+                cli_msg_ids=[1],
+                raw_text="ввод",
+                history=[],
             )
 
         # Busy window was left before the (failing) send — never stuck in it.
         state.set_state.assert_awaited_once_with("OtherFlowSG:waiting_llm_review")
 
 
-class TestKillOnFirstInput:
-    async def test_first_input_kills_stale_process(self) -> None:
+class TestNoKillOnEntry:
+    # Process-per-question: every send() spawns a fresh process and reaps it in
+    # run_once's finally, so start_cli_normalization never issues a deliberate kill
+    # — neither on the first input nor on a correction.
+    async def test_first_input_does_not_kill(self) -> None:
         msg = AsyncMock()
         msg.from_user = MagicMock(id=42)
         msg.text = "Доксициклин 14 дней"
@@ -393,10 +410,9 @@ class TestKillOnFirstInput:
         state.get_state.return_value = "VerdictTreatmentSG:waiting_input"
         bot = AsyncMock()
         pm = AsyncMock()
-        with patch("libs.flows.text_input_cli.fire_and_forget_stream"):
+        with patch("potential.flows.text_input_cli.fire_and_forget_stream"):
             await start_cli_normalization(msg, state, bot, pm, event_context="ctx")
-        pm.stop.assert_awaited_once()
-        assert pm.stop.await_args.kwargs.get("reason") == "fresh_start"
+        pm.stop.assert_not_awaited()
 
     async def test_correction_does_not_kill(self) -> None:
         msg = AsyncMock()
@@ -406,14 +422,14 @@ class TestKillOnFirstInput:
         state = AsyncMock()
         state.get_data.return_value = {
             "contact_id": 100,
+            "normalizer_history": [{"in": "анализы", "out": "Доксициклин 14 дней."}],
             "last_normalized_text": "Доксициклин 14 дней.",
             "correction_count": 0,
         }
         state.get_state.return_value = "VerdictTreatmentSG:waiting_input"
         bot = AsyncMock()
         pm = AsyncMock()
-        pm.is_alive.return_value = True
-        with patch("libs.flows.text_input_cli.fire_and_forget_stream"):
+        with patch("potential.flows.text_input_cli.fire_and_forget_stream"):
             await start_cli_normalization(msg, state, bot, pm, event_context="ctx")
         pm.stop.assert_not_awaited()
 
@@ -422,7 +438,7 @@ class TestNormalizationErrorBranch:
     async def _run_error(
         self, error_text: str
     ) -> tuple[AsyncMock, AsyncMock, list[MutableMapping[str, Any]]]:
-        import libs.flows.text_input_cli as mod
+        import potential.flows.text_input_cli as mod
 
         state = AsyncMock()
         state.get_state.return_value = "VerdictTreatmentSG:waiting_normalizing"
@@ -438,7 +454,15 @@ class TestNormalizationErrorBranch:
             capture_logs() as cap,
         ):
             await mod._normalization_task(
-                42, bot, pm, state, prompt="p", entity_id=100, cli_msg_ids=[1, 2]
+                42,
+                bot,
+                pm,
+                state,
+                prompt="p",
+                entity_id=100,
+                cli_msg_ids=[1, 2],
+                raw_text="ввод",
+                history=[],
             )
         return state, pm, cap
 
@@ -457,10 +481,11 @@ class TestNormalizationErrorBranch:
             "VerdictTreatmentSG:waiting_llm_review"
         )
 
-    async def test_error_kills_process(self) -> None:
+    async def test_error_does_not_explicitly_kill(self) -> None:
+        # Process-per-question: run_once's finally reaps the failed process — the
+        # error branch no longer issues a deliberate stop_background kill.
         _, pm, _ = await self._run_error("overloaded")
-        pm.stop_background.assert_called_once()
-        assert pm.stop_background.call_args.kwargs.get("reason") == "error"
+        pm.stop_background.assert_not_called()
 
     async def test_transient_error_logs_warning_not_error(self) -> None:
         _, _, cap = await self._run_error("overloaded")  # transient
@@ -481,7 +506,7 @@ class TestNormalizationErrorBranch:
         # banner). Now the real run_once catches the OSError → the standard
         # error banner WITH a Cancel button is shown (serious → topic), and the
         # process kill fires. Cancel then behaves like every other flow's cancel.
-        import libs.flows.text_input_cli as mod
+        import potential.flows.text_input_cli as mod
 
         async def _spawn_fails(*_a: object, **_k: object) -> AsyncIterator[StreamEvent]:
             raise FileNotFoundError(2, "No such file or directory")
@@ -497,7 +522,15 @@ class TestNormalizationErrorBranch:
 
         with capture_logs() as cap:
             await mod._normalization_task(
-                42, bot, pm, state, prompt="p", entity_id=100, cli_msg_ids=[1, 2]
+                42,
+                bot,
+                pm,
+                state,
+                prompt="p",
+                entity_id=100,
+                cli_msg_ids=[1, 2],
+                raw_text="ввод",
+                history=[],
             )
 
         # run_once sends a transient placeholder first, then the error banner is
@@ -506,11 +539,11 @@ class TestNormalizationErrorBranch:
         markup = bot.send_message.await_args.kwargs["reply_markup"]
         button = markup.inline_keyboard[0][0]
         assert button.callback_data == FlowStepCb(step=FlowStepAction.CANCEL).pack()
-        # Serious (#6 unknown) → error topic, and the dead process is killed.
+        # Serious (#6 unknown) → error topic. Process-per-question already reaped
+        # the failed process in run_once's finally — no explicit kill here.
         evts = [e for e in cap if e["event"] == "normalizer_claude_error"]
         assert evts[0]["severity"] == "serious"
         assert evts[0]["log_level"] == "error"
-        assert pm.stop_background.call_args.kwargs.get("reason") == "error"
 
 
 class TestConfirmLanguagePlacement:
@@ -589,8 +622,10 @@ class TestConfirmLanguagePlacement:
         assert "TRANSLATE TO UZBEK LATIN" in captured["prompt"]
 
 
-class TestKillOnConfirm:
-    async def test_confirm_success_kills_process(self) -> None:
+class TestNoKillOnConfirm:
+    async def test_confirm_success_does_not_explicitly_kill(self) -> None:
+        # Process-per-question: both the normalization and the translate process
+        # are reaped in run_once's finally, so confirm issues no deliberate kill.
         async def fake_send(tid: int, prompt: str) -> AsyncIterator[StreamEvent]:
             yield StreamEvent(kind="end", text="Uzbek")
 
@@ -610,8 +645,7 @@ class TestKillOnConfirm:
         pm.send = fake_send
         result = await handle_confirm_callback(cb, state, bot, pm)
         assert result is not None
-        pm.stop_background.assert_called_once()
-        assert pm.stop_background.call_args.kwargs.get("reason") == "confirm"
+        pm.stop_background.assert_not_called()
 
 
 class TestOutputLanguageDirective:
@@ -636,7 +670,7 @@ class TestOutputLanguageDirective:
         existing_text: str | None,
         lang: str,
     ) -> str:
-        import libs.flows.text_input_cli as mod
+        import potential.flows.text_input_cli as mod
 
         state = AsyncMock()
         state.get_data.return_value = data
@@ -683,10 +717,13 @@ class TestOutputLanguageDirective:
         assert prompt.startswith("OUTPUT-LANGUAGE: ru\n")
         assert "ДЕЙСТВИЕ: дополнение лечения" in prompt  # supplement branch
 
-    async def test_correction_dead_process_branch_carries_directive(self) -> None:
+    async def test_correction_branch_carries_directive_and_anchor(self) -> None:
+        # A correction (non-empty history) rebuilds the full chronology + the
+        # «ТЕКУЩИЙ ТЕКСТ (правим его)» anchor, still wrapped with the directive.
         prompt = await self._capture_prompt(
             data={
                 "contact_id": 100,
+                "normalizer_history": [{"in": "анализы", "out": "Старый текст"}],
                 "last_normalized_text": "Старый текст",
                 "correction_count": 0,
             },
@@ -695,23 +732,8 @@ class TestOutputLanguageDirective:
             lang="ru",
         )
         assert prompt.startswith("OUTPUT-LANGUAGE: ru\n")
-        assert "Предыдущий текст" in prompt  # dead-process correction branch
-
-    async def test_correction_warm_process_branch_carries_directive(self) -> None:
-        # The design's named easy-to-forget branch: a warm-process correction is
-        # `prompt = raw_text`. Exact equality proves the wrap reaches even this
-        # bare branch (kills the "wrap moved inside one branch" mutant).
-        prompt = await self._capture_prompt(
-            data={
-                "contact_id": 100,
-                "last_normalized_text": "Старый текст",
-                "correction_count": 0,
-            },
-            is_alive=True,
-            existing_text=None,
-            lang="ru",
-        )
-        assert prompt == "OUTPUT-LANGUAGE: ru\nДоксициклин 14 дней"
+        assert "ТЕКУЩИЙ ТЕКСТ (правим его): Старый текст" in prompt
+        assert "анализы" in prompt  # chronology carried
 
     async def test_directive_follows_uzbek_ui_language(self) -> None:
         # Kills a hardcoded-"ru" mutant: the directive value is current_lang().

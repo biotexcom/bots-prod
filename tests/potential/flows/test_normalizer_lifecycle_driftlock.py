@@ -13,8 +13,8 @@ import pytest
 
 from libs.templates.claude_banners import ClaudeBannerTemplates
 
-_CLI_SRC = Path("libs/flows/text_input_cli.py").read_text()
-_MW_SRC = Path("libs/middleware/dialog/normalizer_kill.py").read_text()
+_CLI_SRC = Path("potential/flows/text_input_cli.py").read_text()
+_MW_SRC = Path("potential/middleware/normalizer_kill.py").read_text()
 _REGISTER_SRC = Path(
     "potential/features/potential_pipeline/handlers/__init__.py"
 ).read_text()
@@ -58,9 +58,12 @@ def test_normalizer_kill_middleware_wired_for_both_managers() -> None:
     assert "TreatmentNormalizerProcessManager" in _REGISTER_SRC
 
 
-def test_all_four_kill_reasons_are_wired() -> None:
-    assert 'reason="fresh_start"' in _CLI_SRC
-    assert 'reason="confirm"' in _CLI_SRC
-    assert 'reason="error"' in _CLI_SRC  # appears in both error branches
-    assert _CLI_SRC.count('reason="error"') == 2
+def test_process_per_question_drops_deliberate_cli_kills() -> None:
+    # Process-per-question (design §2.1): every send() spawns a fresh process and
+    # reaps it in run_once's finally, so the CLI no longer issues deliberate kills
+    # (fresh_start / confirm / error). The ONLY remaining deliberate kill is the
+    # Cancel-button safety net in the kill-middleware (design §4.1).
+    assert 'reason="fresh_start"' not in _CLI_SRC
+    assert 'reason="confirm"' not in _CLI_SRC
+    assert 'reason="error"' not in _CLI_SRC
     assert 'reason="cancel"' in _MW_SRC

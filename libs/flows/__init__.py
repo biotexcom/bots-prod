@@ -7,7 +7,7 @@ flow instance.
 
 S4b: SAVE / CANCEL / day-select / PICK handlers are registered by the
 CONSUMER via @inject (see .claude/rules/handlers.md §37). CLI normalization
-via `libs/flows/text_input_cli.py`.
+is a normalizer-only flow that lives in `potential/flows/text_input_cli.py`.
 """
 
 from __future__ import annotations
