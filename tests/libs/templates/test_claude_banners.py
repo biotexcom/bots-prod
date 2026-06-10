@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 
 import pytest
 import structlog.testing
+from hypothesis import given, settings
+from hypothesis import strategies as st
 
 from libs.i18n import _lang_var
 from libs.templates.claude_banners import (
@@ -70,6 +72,27 @@ def test_rate_limit_requires_rate_limit_shaped_error(
     assert ClaudeBannerTemplates.classify_error(error_text).category == category
 
 
+@pytest.mark.parametrize(
+    "error_text, expected_text",
+    [
+        # Each category must carry ITS OWN banner — a wrong text↔category
+        # pairing shows the manager a wrong instruction (e.g. «сервер
+        # недоступен» for a rate limit). All 6 construction sites were
+        # rewritten when ClassifiedError.of was dropped; this pins the pairs.
+        ("authentication failed", ClaudeBannerTemplates.error_auth),
+        ("usage limit reached", ClaudeBannerTemplates.error_credit_limit),
+        ("Server overloaded", ClaudeBannerTemplates.error_server),
+        ("timeout", ClaudeBannerTemplates.error_timeout),
+        ("rate limit exceeded", ClaudeBannerTemplates.error_limit),
+        ("segfault gibberish", ClaudeBannerTemplates.error_server),
+    ],
+)
+def test_classify_error_text_matches_category_banner(
+    error_text: str, expected_text: Callable[[], str]
+) -> None:
+    assert ClaudeBannerTemplates.classify_error(error_text).text == expected_text()
+
+
 def test_usage_limit_resolves_to_credit_not_rate() -> None:
     # Order: #4 (credit/usage limit) is checked before #3 (rate/limit).
     result = ClaudeBannerTemplates.classify_error("usage limit")
@@ -114,6 +137,36 @@ def test_banner_or_known_category_keeps_classified_text() -> None:
     classified = ClaudeBannerTemplates.classify_error("timeout")
     assert classified.banner_or("FALLBACK") == classified.text
     assert classified.banner_or("FALLBACK") != "FALLBACK"
+
+
+@given(error_text=st.text(max_size=300))
+@settings(max_examples=100)
+def test_classify_error_is_total(error_text: str) -> None:
+    """For ANY raw error text (the classifier sees process/SDK output it does
+    not control): never raises, category is one of the 6 known values, text is
+    a non-empty banner."""
+    result = ClaudeBannerTemplates.classify_error(error_text)
+    assert result.category in {
+        "server_overloaded",
+        "timeout",
+        "rate_limit",
+        "credit_limit",
+        "auth",
+        "unknown",
+    }
+    assert result.text
+
+
+@given(error_text=st.text(alphabet=st.characters(max_codepoint=127), max_size=300))
+@settings(max_examples=100)
+def test_classify_error_ascii_case_insensitive(error_text: str) -> None:
+    """Casing never changes the verdict for ASCII text (real SDK/process errors
+    are ASCII; full-Unicode case folding can manufacture keywords — e.g.
+    dotless `ı`.upper() == `I` — so the property is scoped to ASCII)."""
+    assert (
+        ClaudeBannerTemplates.classify_error(error_text.upper()).category
+        == ClaudeBannerTemplates.classify_error(error_text).category
+    )
 
 
 def test_classified_error_has_no_of_constructor() -> None:
