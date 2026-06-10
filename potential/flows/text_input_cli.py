@@ -2,8 +2,9 @@
 
 Manager writes → a fresh Claude process normalizes behind a placeholder +
 waiting animation → ONE final message → manager confirms/corrects → save.
-Continuity across corrections comes from the FSM-stored chronology fed into
-each fresh prompt, not from a long-lived process.
+Continuity across corrections is the SDK session's own memory (Redis
+transcript + resume); the «ТЕКУЩИЙ ТЕКСТ» anchor remains as the
+resume-fallback guard.
 """
 
 from __future__ import annotations
@@ -20,7 +21,6 @@ from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
 from aiogram.types import CallbackQuery, InlineKeyboardMarkup, Message
 
-from libs.common.trim import trim_oldest
 from libs.flows.text_input_llm import FlowStepAction, FlowStepCb
 from libs.i18n import current_lang
 from libs.services.claude_process_manager import ClaudeProcessManager
@@ -37,11 +37,6 @@ from potential.flows.normalizer_templates import NormalizerBannerTemplates
 
 logger = structlog.get_logger(__name__)
 
-# Soft cap on the correction chronology fed into each fresh prompt (design §2.2):
-# drop whole OLDEST steps once over either bound so the fed history stays coherent.
-_MAX_HISTORY_STEPS = 8
-_MAX_HISTORY_CHARS = 3500
-
 _CONFIRM_RE = re.compile(
     r"\s*\**\s*"
     r"(Подтверждаешь\?|Tasdiqlaysizmi\?|Добавил к лечению\.\s*Подтверждаешь\?)"
@@ -49,30 +44,18 @@ _CONFIRM_RE = re.compile(
 )
 
 
-def _trim_history(history: list[dict[str, str]]) -> list[dict[str, str]]:
-    """Drop the oldest WHOLE (in, out) steps until under both soft caps; never
-    half a step (design §12.15) and never below one step."""
-    return trim_oldest(
-        history,
-        max_items=_MAX_HISTORY_STEPS,
-        max_chars=_MAX_HISTORY_CHARS,
-        chars_of=lambda h: len(h["in"]) + len(h["out"]),
-    )
-
-
 def _build_normalizer_prompt(
     *,
     event_context: str,
     existing_text: str | None,
     raw_text: str,
-    history: list[dict[str, str]],
     last_normalized: str,
 ) -> str:
-    """First input → plain context / treatment-supplement body. Every later
-    correction → the full chronology PLUS a «ТЕКУЩИЙ ТЕКСТ (правим его)» anchor
-    (design §2.2/§8): the model edits THIS text, never resurrecting an old draft
-    into a clinical record."""
-    if not history:
+    """First input → plain context / treatment-supplement body. Corrections →
+    request + «ТЕКУЩИЙ ТЕКСТ (правим его)» anchor ONLY (design §2.1): the SDK
+    session memory carries the chronology; the anchor stays as the one guard on
+    the resume-failure fallback path."""
+    if not last_normalized:
         if existing_text:
             return (
                 f"ДЕЙСТВИЕ: дополнение лечения\n"
@@ -80,10 +63,7 @@ def _build_normalizer_prompt(
                 f"НОВЫЙ ВВОД: {raw_text}"
             )
         return f"КОНТЕКСТ: {event_context}\nВВОД: {raw_text}"
-    chrono = "\n".join(f"Менеджер: {h['in']}\nИтог: {h['out']}" for h in history)
     return (
-        f"КОНТЕКСТ: {event_context}\n"
-        f"ИСТОРИЯ ПРАВОК:\n{chrono}\n"
         f"Менеджер просит: {raw_text}\n"
         f"ТЕКУЩИЙ ТЕКСТ (правим его): {last_normalized}"
     )
@@ -103,6 +83,27 @@ def _translate_prompt(lang: str, text: str) -> str:
     Latin. (`lang` is the manager's UI language from `current_lang()`.)"""
     target = "RUSSIAN" if lang == "uz" else "UZBEK LATIN"
     return f"TRANSLATE TO {target}. Output ONLY the translation:\n{text}"
+
+
+# Categories where retry-in-place makes sense (design §2.4); fatal categories
+# (credit_limit, auth) get Cancel only. `None` = unclassified crash → recoverable.
+_FATAL_CATEGORIES: frozenset[str] = frozenset({"credit_limit", "auth"})
+
+
+def _banner_keyboard(category: str | None) -> InlineKeyboardMarkup:
+    cancel_btn = styled_button(
+        FlowPrompts.flow_cancel_label(),
+        FlowStepCb(step=FlowStepAction.CANCEL).pack(),
+        style="primary",
+    )
+    if category in _FATAL_CATEGORIES:
+        return InlineKeyboardMarkup(inline_keyboard=[[cancel_btn]])
+    edit_btn = styled_button(
+        FlowPrompts.edit_label(),
+        FlowStepCb(step=FlowStepAction.EDIT).pack(),
+        style="primary",
+    )
+    return InlineKeyboardMarkup(inline_keyboard=[[edit_btn, cancel_btn]])
 
 
 class NormalizerLockSG(StatesGroup):
@@ -138,9 +139,6 @@ async def start_cli_normalization(
 
     last_normalized = str(data.get("last_normalized_text", ""))
     correction_count = int(data.get("correction_count", 0))
-    history: list[dict[str, str]] = _trim_history(
-        list(data.get("normalizer_history", []))
-    )
 
     logger.info(
         "normalizer_input_received",
@@ -171,28 +169,28 @@ async def start_cli_normalization(
                 reply_markup=None,
             )
 
-    if not history:
-        # Entry catch-all (design §4.1): a FRESH normalization starts clean even
-        # if a previous one ended abnormally (crash / /start / un-intercepted
-        # exit) — cancel any stray runner, reap an orphan process, reset history.
+    if not last_normalized:
+        # Entry catch-all (design §4.1/§2.3): a FRESH normalization starts clean
+        # even if a previous one ended abnormally (crash / /start / un-intercepted
+        # exit) — cancel any stray runner, reap an orphan process, delete the
+        # previous SDK session memory, reset the FSM scratch.
         await leave_claude_surface(
             tid,
             (process_manager,),
             after=lambda: state.update_data(
-                normalizer_history=[], last_normalized_text="", correction_count=0
+                last_normalized_text="", correction_count=0
             ),
         )
 
     if last_normalized:
         correction_count += 1
     # Process-per-question: a correction needs no kill (the previous process
-    # already exited) — it rebuilds the full chronology + a current-text anchor
-    # into a fresh prompt (design §2.2).
+    # already exited) — the SDK session memory carries the chronology; the
+    # prompt adds only the request + the current-text anchor (design §2.1).
     body = _build_normalizer_prompt(
         event_context=event_context,
         existing_text=existing_text,
         raw_text=raw_text,
-        history=history,
         last_normalized=last_normalized,
     )
 
@@ -228,8 +226,6 @@ async def start_cli_normalization(
             prompt=prompt,
             entity_id=entity_id,
             cli_msg_ids=cli_msg_ids,
-            raw_text=raw_text,
-            history=history,
         ),
         tid=tid,
         name=f"normalizer-{tid}",
@@ -245,8 +241,6 @@ async def _normalization_task(
     prompt: str,
     entity_id: int,
     cli_msg_ids: list[int],
-    raw_text: str,
-    history: list[dict[str, str]],
 ) -> None:
     # Last-resort guard (logging.md §5 — no silent bot failure): run_once
     # converts known failures into error_text, but an unexpected raise inside
@@ -262,8 +256,6 @@ async def _normalization_task(
             prompt=prompt,
             entity_id=entity_id,
             cli_msg_ids=cli_msg_ids,
-            raw_text=raw_text,
-            history=history,
         )
     except Exception:
         logger.exception("normalizer_task_failed", tid=tid, contact_id=entity_id)
@@ -272,15 +264,10 @@ async def _normalization_task(
             await state.set_state(
                 current.replace("waiting_normalizing", "waiting_llm_review")
             )
-        cancel_btn = styled_button(
-            FlowPrompts.flow_cancel_label(),
-            FlowStepCb(step=FlowStepAction.CANCEL).pack(),
-            style="primary",
-        )
         err_msg = await bot.send_message(
             chat_id=tid,
             text=NormalizerBannerTemplates.could_not_process(),
-            reply_markup=InlineKeyboardMarkup(inline_keyboard=[[cancel_btn]]),
+            reply_markup=_banner_keyboard(None),
         )
         cli_msg_ids.append(err_msg.message_id)
         await state.update_data(cli_msg_ids=cli_msg_ids)
@@ -295,8 +282,6 @@ async def _normalization_task_body(
     prompt: str,
     entity_id: int,
     cli_msg_ids: list[int],
-    raw_text: str,
-    history: list[dict[str, str]],
 ) -> None:
     final_text, error_text = await run_once(bot, tid, process_manager, prompt)
 
@@ -309,10 +294,10 @@ async def _normalization_task_body(
         return
 
     if error_text or not final_text:
-        # Classify → route by severity (design §5): serious → logger.error
-        # (→ Telegram error topic); transient → logger.warning (banner only).
-        # The generic catch-all (#6 unknown) shows the surface banner with «Отмена»;
-        # specific infra categories keep their shared банер. (Process-per-question
+        # Classify → log: EVERY category routes to logger.error → the Telegram
+        # error topic (design §2.5; the transient/serious split is deleted).
+        # The generic catch-all (#6 unknown) shows the surface banner;
+        # specific infra categories keep their shared banner. (Process-per-question
         # already reaped the process in run_once's finally — no explicit kill here.)
         classified = ClaudeBannerTemplates.classify_error(error_text or "")
         log_claude_error(
@@ -322,24 +307,17 @@ async def _normalization_task_body(
             error=error_text or "empty_response",
         )
         banner = classified.banner_or(NormalizerBannerTemplates.could_not_process())
-        cancel_btn = styled_button(
-            FlowPrompts.flow_cancel_label(),
-            FlowStepCb(step=FlowStepAction.CANCEL).pack(),
-            style="primary",
-        )
         # Bug 8 (+ C1): leave the busy window BEFORE sending the banner so a
         # transient Telegram send failure can never strand the manager in
-        # waiting_normalizing (a hard content block with no buttons). The banner
-        # carries a Cancel button; waiting_llm_review's card content-rule
-        # («используйте кнопки меню») and the flow's CANCEL handler then apply.
+        # waiting_normalizing (a hard content block with no buttons). Recoverable
+        # categories carry [✏️ Исправить][◀ Отмена] — retry in place with the
+        # session memory intact (design §2.4); fatal ones carry Cancel only.
         review_state = current.replace("waiting_normalizing", "waiting_llm_review")
         await state.set_state(review_state)
         err_msg = await bot.send_message(
             chat_id=tid,
             text=banner,
-            reply_markup=InlineKeyboardMarkup(
-                inline_keyboard=[[cancel_btn]],
-            ),
+            reply_markup=_banner_keyboard(classified.category),
         )
         # APPEND the banner id, don't overwrite — keep the manager's original
         # input ids so a later Cancel deletes them too.
@@ -352,18 +330,19 @@ async def _normalization_task_body(
     # pure stored DATA (confirm line stripped); the clarification «❓…» is stored
     # verbatim (it is a question, not a normalized note).
     normalized = final_text if is_clarification else strip_confirm_line(final_text)
-    cancel_btn = styled_button(
-        FlowPrompts.flow_cancel_label(),
-        FlowStepCb(step=FlowStepAction.CANCEL).pack(),
-        style="primary",
-    )
 
     if is_clarification:
-        reply_markup = InlineKeyboardMarkup(
-            inline_keyboard=[[cancel_btn]],
-        )
+        # Uniform ✏️ rule (design §2.6): the ❓ screen is buttons-only —
+        # [✏️ Исправить][◀ Отмена]; the manager answers via ✏️ → waiting_input;
+        # the ❓ turn itself is in session memory.
+        reply_markup = _banner_keyboard(None)
         display_text = final_text  # a question — show as-is
     else:
+        cancel_btn = styled_button(
+            FlowPrompts.flow_cancel_label(),
+            FlowStepCb(step=FlowStepAction.CANCEL).pack(),
+            style="primary",
+        )
         confirm_btn = styled_button(
             FlowPrompts.confirm_label(),
             FlowStepCb(step=FlowStepAction.CONFIRM).pack(),
@@ -379,14 +358,14 @@ async def _normalization_task_body(
         )
         display_text = f"{normalized}\n\n{FlowPrompts.confirm_question()}"
 
-    # Bug 8 (+ C1): leave the busy window BEFORE sending the card. A
-    # clarification «❓…» returns to waiting_input (the manager answers); a
-    # normalized result goes to waiting_llm_review (the ✅/✏️/◀ confirm card).
-    # Transitioning first guarantees a transient Telegram send failure can never
-    # strand the manager in waiting_normalizing (a hard content block with no
-    # buttons) — they fall back to the soft review/input state instead.
-    target = "waiting_input" if is_clarification else "waiting_llm_review"
-    await state.set_state(current.replace("waiting_normalizing", target))
+    # Bug 8 (+ C1): leave the busy window BEFORE sending the card. BOTH a
+    # clarification «❓…» and a normalized result land in waiting_llm_review
+    # (typed text blocked — the uniform ✏️ rule, design §2.6). Transitioning
+    # first guarantees a transient Telegram send failure can never strand the
+    # manager in waiting_normalizing (a hard content block with no buttons).
+    await state.set_state(
+        current.replace("waiting_normalizing", "waiting_llm_review")
+    )
 
     final_msgs = await send_llm_text(bot, tid, display_text, reply_markup=reply_markup)
     cli_msg_ids.extend(msg.message_id for msg in final_msgs)
@@ -399,13 +378,9 @@ async def _normalization_task_body(
         is_clarification=is_clarification,
     )
 
-    # Append this (input, output) step to the correction chronology fed into the
-    # next fresh prompt; trim to the soft cap (design §2.2).
-    new_history = _trim_history([*history, {"in": raw_text, "out": normalized}])
     await state.update_data(
         cli_msg_ids=cli_msg_ids,
         last_normalized_text=normalized,
-        normalizer_history=new_history,
     )
 
 
@@ -461,9 +436,11 @@ async def handle_confirm_callback(
 
     # The translate turn is its own fresh process behind the placeholder +
     # animation (run_once owns that transient message); it is deliberately NOT
-    # OUTPUT-LANGUAGE-prefixed — `_translate_prompt` states its own target.
+    # OUTPUT-LANGUAGE-prefixed — `_translate_prompt` states its own target —
+    # and runs memory-less (design edge 7/12: a self-contained one-shot needs
+    # no resume and must leave no garbage transcripts).
     translated, translate_error_text = await run_once(
-        bot, tid, process_manager, _translate_prompt(lang, last_text)
+        bot, tid, process_manager, _translate_prompt(lang, last_text), remember=False
     )
 
     if translate_error_text is not None or not translated:
@@ -490,17 +467,13 @@ async def handle_confirm_callback(
         with contextlib.suppress(TelegramBadRequest):
             if cli_msg_ids:
                 await bot.delete_messages(tid, cli_msg_ids)
-        cancel_btn = styled_button(
-            FlowPrompts.flow_cancel_label(),
-            FlowStepCb(step=FlowStepAction.CANCEL).pack(),
-            style="primary",
-        )
+        # The restored pre_confirm_state is the flow's waiting_llm_review, so the
+        # recoverable [✏️ Исправить] works via the same review→input edit handler
+        # (design edge 13); the session memory survives for the retry.
         err_msg = await bot.send_message(
             chat_id=tid,
             text=classified.text,
-            reply_markup=InlineKeyboardMarkup(
-                inline_keyboard=[[cancel_btn]],
-            ),
+            reply_markup=_banner_keyboard(classified.category),
         )
         # Overwrite is correct here — old messages were already deleted above
         # (unlike the first-input error path, which appends).
@@ -527,7 +500,9 @@ async def handle_confirm_callback(
 
     # Both full_ru (normalization) and full_uz (translation) are captured in the
     # returned context; the remaining steps (calendar + DB write) use no LLM.
-    # Process-per-question already reaped both processes — no explicit kill.
+    # Claude's role ends HERE (design §2.3 confirm boundary): delete the session
+    # memory (transcript + pointer) so the next note starts on a clean slate.
+    await process_manager.clear_memory(tid)
 
     entry_msg_id = int(data.get("entry_msg_id", 0))
     return CliSaveContext(

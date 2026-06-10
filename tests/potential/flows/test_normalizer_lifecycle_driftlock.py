@@ -29,6 +29,12 @@ def test_all_categories_route_to_error_topic() -> None:
     assert _CLI_SRC.count("log_claude_error(") == 2
 
 
+def test_clarification_branch_uses_review_state_not_input() -> None:
+    # Design §2.6 (uniform ✏️ rule): typing reaches the model ONLY from
+    # waiting_input — the ❓ branch must not transition there directly.
+    assert '"waiting_input" if is_clarification' not in _CLI_SRC
+
+
 def test_normalizer_kill_middleware_wired_for_both_managers() -> None:
     # The cancel-kill protection (design §3.2.4) is only real if register_all
     # actually attaches the middleware with BOTH manager types. The unit test

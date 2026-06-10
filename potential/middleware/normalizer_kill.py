@@ -52,6 +52,10 @@ class NormalizerKillMiddleware(BaseMiddleware):
                 for manager_type in self._manager_types:
                     manager = await container.get(manager_type)
                     manager.stop_background(tid, reason="cancel")
+                    # Memory boundary «[◀ Отмена] at any point» (design §2.3):
+                    # the cancelled note's session memory must not leak into
+                    # the next normalization.
+                    await manager.clear_memory(tid)
                 logger.info("normalizer_cancel_kill", tid=tid)
         return await handler(event, data)
 

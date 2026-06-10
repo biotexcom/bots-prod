@@ -46,6 +46,22 @@ async def test_cancel_kills_all_given_manager_types() -> None:
     handler.assert_awaited_once()
 
 
+async def test_cancel_clears_memory_for_every_manager() -> None:
+    # Design §2.3 cancel boundary: «[◀ Отмена] at any point» deletes the SDK
+    # session memory (transcript + pointer) of every manager type.
+    mgr_a = MagicMock(spec=_ManagerA)
+    mgr_b = MagicMock(spec=_ManagerB)
+    container = AsyncMock()
+    container.get.side_effect = lambda t: {_ManagerA: mgr_a, _ManagerB: mgr_b}[t]
+    mw = NormalizerKillMiddleware((_ManagerA, _ManagerB))
+    cb = _make_cb(FlowStepCb(step=FlowStepAction.CANCEL).pack())
+
+    await mw(AsyncMock(), cb, {"dishka_container": container})
+
+    mgr_a.clear_memory.assert_awaited_once_with(42)
+    mgr_b.clear_memory.assert_awaited_once_with(42)
+
+
 async def test_non_cancel_callback_is_untouched() -> None:
     mgr_a = MagicMock(spec=_ManagerA)
     container = AsyncMock()

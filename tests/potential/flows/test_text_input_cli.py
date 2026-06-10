@@ -8,14 +8,11 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 from aiogram.exceptions import TelegramBadRequest
-from hypothesis import given
-from hypothesis import strategies as st
 from structlog.testing import capture_logs
 
 from libs.flows.text_input_llm import FlowStepAction, FlowStepCb
 from libs.i18n import _lang_var
 from libs.services.claude_process_manager import StreamEvent
-from potential.flows import text_input_cli
 from potential.flows.text_input_cli import (
     CliSaveContext,
     NormalizerLockSG,
@@ -41,7 +38,6 @@ class TestHandleConfirmCallback:
         async def fake_send(
             tid: int, prompt: str, **_kw: Any
         ) -> AsyncIterator[StreamEvent]:
-            yield StreamEvent(kind="text", text="Uzbek translation")
             yield StreamEvent(kind="end", text="Uzbek translation")
 
         cb = AsyncMock()
@@ -274,8 +270,6 @@ class TestNormalizationTaskStoresPureText:
                 prompt="p",
                 entity_id=100,
                 cli_msg_ids=[1, 2],
-                raw_text="ввод",
-                history=[],
             )
         return state, bot
 
@@ -309,8 +303,18 @@ class TestNormalizationTaskStoresPureText:
         assert stored == "❓ Уточните дозировку"
         shown = bot.send_message.await_args.kwargs["text"]
         assert shown == "❓ Уточните дозировку"
-        # Bug 8: a clarification «❓…» returns to waiting_input (manager answers).
-        state.set_state.assert_awaited_once_with("OtherFlowSG:waiting_input")
+        # Design §2.6 (uniform ✏️ rule): the ❓ screen is buttons-only — it lands
+        # in waiting_llm_review (typed text blocked); ✏️ leads to waiting_input.
+        state.set_state.assert_awaited_once_with("OtherFlowSG:waiting_llm_review")
+
+    async def test_clarification_keyboard_has_edit_and_cancel(self) -> None:
+        from libs.templates.flows import FlowPrompts
+
+        _, bot = await self._run("❓ Уточните дозировку")
+        markup = bot.send_message.await_args.kwargs["reply_markup"]
+        texts = [b.text for row in markup.inline_keyboard for b in row]
+        assert FlowPrompts.edit_label() in texts
+        assert FlowPrompts.flow_cancel_label() in texts
 
     async def test_review_message_delivered_when_text_has_html_chars(self) -> None:
         # Bug #2: a normalized note containing "<" must still be delivered.
@@ -342,8 +346,6 @@ class TestNormalizationTaskStoresPureText:
                 prompt="p",
                 entity_id=100,
                 cli_msg_ids=[1],
-                raw_text="ввод",
-                history=[],
             )
 
         assert bot.send_message.await_count == 2
@@ -384,8 +386,6 @@ class TestNormalizationTaskStoresPureText:
                 prompt="p",
                 entity_id=100,
                 cli_msg_ids=[1],
-                raw_text="ввод",
-                history=[],
             )
 
         # Busy window was left before the (failing) send — never stuck in it.
@@ -423,7 +423,6 @@ class TestNoKillOnEntry:
         state = AsyncMock()
         state.get_data.return_value = {
             "contact_id": 100,
-            "normalizer_history": [{"in": "анализы", "out": "Доксициклин 14 дней."}],
             "last_normalized_text": "Доксициклин 14 дней.",
             "correction_count": 0,
         }
@@ -460,8 +459,6 @@ class TestNormalizationErrorBranch:
                 prompt="p",
                 entity_id=100,
                 cli_msg_ids=[1, 2],
-                raw_text="ввод",
-                history=[],
             )
         return state, pm, cap
 
@@ -524,16 +521,16 @@ class TestNormalizationErrorBranch:
                 prompt="p",
                 entity_id=100,
                 cli_msg_ids=[1, 2],
-                raw_text="ввод",
-                history=[],
             )
 
         # run_once sends a transient placeholder first, then the error banner is
-        # the LAST send_message — with exactly one Cancel button (FlowStepCb CANCEL).
+        # the LAST send_message — recoverable (#6 unknown, design §2.4): the
+        # keyboard carries [✏️ Исправить][◀ Отмена] for retry in place.
         assert bot.send_message.await_count == 2
         markup = bot.send_message.await_args.kwargs["reply_markup"]
-        button = markup.inline_keyboard[0][0]
-        assert button.callback_data == FlowStepCb(step=FlowStepAction.CANCEL).pack()
+        cb_datas = [b.callback_data for row in markup.inline_keyboard for b in row]
+        assert FlowStepCb(step=FlowStepAction.CANCEL).pack() in cb_datas
+        assert FlowStepCb(step=FlowStepAction.EDIT).pack() in cb_datas
         # #6 unknown → error topic. Process-per-question already reaped
         # the failed process in run_once's finally — no explicit kill here.
         evts = [e for e in cap if e["event"] == "normalizer_claude_error"]
@@ -552,7 +549,6 @@ class TestConfirmLanguagePlacement:
             tid: int, prompt: str, **_kw: Any
         ) -> AsyncIterator[StreamEvent]:
             captured["prompt"] = prompt
-            yield StreamEvent(kind="text", text="Доксициклин 14 дней.")
             yield StreamEvent(kind="end", text="Доксициклин 14 дней.")
 
         cb = AsyncMock()
@@ -590,7 +586,6 @@ class TestConfirmLanguagePlacement:
             tid: int, prompt: str, **_kw: Any
         ) -> AsyncIterator[StreamEvent]:
             captured["prompt"] = prompt
-            yield StreamEvent(kind="text", text="Doksiklin 14 kun.")
             yield StreamEvent(kind="end", text="Doksiklin 14 kun.")
 
         cb = AsyncMock()
@@ -666,7 +661,6 @@ class TestOutputLanguageDirective:
         self,
         *,
         data: dict[str, object],
-        is_alive: bool,
         existing_text: str | None,
         lang: str,
     ) -> str:
@@ -677,10 +671,6 @@ class TestOutputLanguageDirective:
         state.get_state.return_value = "VerdictTreatmentSG:waiting_input"
         bot = AsyncMock()
         pm = AsyncMock()
-        # is_alive is a SYNC method in production (not awaited), so it must be a
-        # sync mock — an AsyncMock child would return a truthy coroutine and the
-        # dead-process branch (`if not is_alive`) could never fire.
-        pm.is_alive = MagicMock(return_value=is_alive)
 
         token = _lang_var.set(lang)
         try:
@@ -702,7 +692,7 @@ class TestOutputLanguageDirective:
 
     async def test_first_input_plain_branch_carries_directive(self) -> None:
         prompt = await self._capture_prompt(
-            data={"contact_id": 100}, is_alive=False, existing_text=None, lang="ru"
+            data={"contact_id": 100}, existing_text=None, lang="ru"
         )
         assert prompt.startswith("OUTPUT-LANGUAGE: ru\n")
         assert "ВВОД: Доксициклин 14 дней" in prompt  # plain first-input branch
@@ -710,7 +700,6 @@ class TestOutputLanguageDirective:
     async def test_treatment_supplement_branch_carries_directive(self) -> None:
         prompt = await self._capture_prompt(
             data={"contact_id": 100},
-            is_alive=False,
             existing_text="Доксициклин 100 мг",
             lang="ru",
         )
@@ -718,85 +707,28 @@ class TestOutputLanguageDirective:
         assert "ДЕЙСТВИЕ: дополнение лечения" in prompt  # supplement branch
 
     async def test_correction_branch_carries_directive_and_anchor(self) -> None:
-        # A correction (non-empty history) rebuilds the full chronology + the
-        # «ТЕКУЩИЙ ТЕКСТ (правим его)» anchor, still wrapped with the directive.
+        # A correction carries ONLY the request + the «ТЕКУЩИЙ ТЕКСТ (правим
+        # его)» anchor (design §3.1: the chronology lives in session memory),
+        # still wrapped with the directive.
         prompt = await self._capture_prompt(
             data={
                 "contact_id": 100,
-                "normalizer_history": [{"in": "анализы", "out": "Старый текст"}],
                 "last_normalized_text": "Старый текст",
                 "correction_count": 0,
             },
-            is_alive=False,
             existing_text=None,
             lang="ru",
         )
         assert prompt.startswith("OUTPUT-LANGUAGE: ru\n")
         assert "ТЕКУЩИЙ ТЕКСТ (правим его): Старый текст" in prompt
-        assert "анализы" in prompt  # chronology carried
+        assert "ИСТОРИЯ ПРАВОК" not in prompt  # no chronology — memory has it
 
     async def test_directive_follows_uzbek_ui_language(self) -> None:
         # Kills a hardcoded-"ru" mutant: the directive value is current_lang().
         prompt = await self._capture_prompt(
-            data={"contact_id": 100}, is_alive=False, existing_text=None, lang="uz"
+            data={"contact_id": 100}, existing_text=None, lang="uz"
         )
         assert prompt.startswith("OUTPUT-LANGUAGE: uz\n")
-
-
-class TestTrimHistory:
-    """_trim_history: drop oldest WHOLE steps until under both soft caps."""
-
-    def test_under_caps_unchanged(self) -> None:
-        history = [{"in": f"i{n}", "out": f"o{n}"} for n in range(3)]
-        assert text_input_cli._trim_history(history) == history
-
-    def test_over_step_cap_drops_oldest_keeps_newest(self) -> None:
-        history = [{"in": f"i{n}", "out": f"o{n}"} for n in range(12)]
-        trimmed = text_input_cli._trim_history(history)
-        assert len(trimmed) == text_input_cli._MAX_HISTORY_STEPS
-        # OLDEST dropped (pop(0)), newest preserved — kills a pop()→newest mutant.
-        assert trimmed[0] == {"in": "i4", "out": "o4"}
-        assert trimmed[-1] == {"in": "i11", "out": "o11"}
-
-    def test_over_char_cap_drops_oldest(self) -> None:
-        big = "х" * 2000
-        history = [{"in": big, "out": big}, {"in": "a", "out": "b"}]
-        trimmed = text_input_cli._trim_history(history)
-        assert trimmed == [{"in": "a", "out": "b"}]  # 4000 chars > 3500 → oldest out
-
-    def test_single_huge_step_never_dropped(self) -> None:
-        # «never below one step»: one over-cap step survives whole.
-        huge = [{"in": "х" * 3000, "out": "х" * 3000}]
-        assert text_input_cli._trim_history(huge) == huge
-
-    def test_empty_stays_empty(self) -> None:
-        assert text_input_cli._trim_history([]) == []
-
-    def test_does_not_mutate_input(self) -> None:
-        history = [{"in": f"i{n}", "out": f"o{n}"} for n in range(12)]
-        snapshot = list(history)
-        text_input_cli._trim_history(history)
-        assert history == snapshot
-
-    @given(
-        st.lists(
-            st.fixed_dictionaries(
-                {"in": st.text(max_size=900), "out": st.text(max_size=900)}
-            ),
-            max_size=15,
-        )
-    )
-    def test_property_suffix_and_caps(self, history: list[dict[str, str]]) -> None:
-        trimmed = text_input_cli._trim_history(history)
-        # Result is a SUFFIX of the input (only oldest dropped, order kept).
-        assert trimmed == history[len(history) - len(trimmed) :]
-        if history:
-            assert trimmed  # never empties a non-empty history
-            assert trimmed[-1] == history[-1]  # newest always kept
-        if len(trimmed) > 1:  # caps hold unless the single-step floor applies
-            assert len(trimmed) <= text_input_cli._MAX_HISTORY_STEPS
-            chars = sum(len(h["in"]) + len(h["out"]) for h in trimmed)
-            assert chars <= text_input_cli._MAX_HISTORY_CHARS
 
 
 class TestTranslationErrorStateRestore:
@@ -857,3 +789,133 @@ class TestConfirmMissingContactGuard:
         assert evts[0]["log_level"] == "error"  # reaches the error topic
         state.set_state.assert_not_awaited()  # never entered waiting_translation
         bot.send_message.assert_not_awaited()  # no translate placeholder spawned
+
+
+class TestBannerKeyboard:
+    """Design §2.4: recoverable categories retry in place — `[✏️][◀]`; fatal
+    categories (credit_limit, auth) get Cancel only."""
+
+    def test_recoverable_banner_keyboard_has_edit_and_cancel(self) -> None:
+        from libs.templates.flows import FlowPrompts
+        from potential.flows.text_input_cli import _banner_keyboard
+
+        kb = _banner_keyboard("timeout").inline_keyboard
+        texts = [b.text for row in kb for b in row]
+        assert FlowPrompts.edit_label() in texts
+        assert FlowPrompts.flow_cancel_label() in texts
+
+    def test_fatal_banner_keyboard_cancel_only(self) -> None:
+        from libs.templates.flows import FlowPrompts
+        from potential.flows.text_input_cli import _banner_keyboard
+
+        for category in ("credit_limit", "auth"):
+            kb = _banner_keyboard(category).inline_keyboard
+            texts = [b.text for row in kb for b in row]
+            assert texts == [FlowPrompts.flow_cancel_label()]
+
+    def test_unknown_and_unexpected_are_recoverable(self) -> None:
+        from libs.templates.flows import FlowPrompts
+        from potential.flows.text_input_cli import _banner_keyboard
+
+        for category in ("unknown", None, "server_overloaded", "rate_limit"):
+            kb = _banner_keyboard(category).inline_keyboard
+            texts = [b.text for row in kb for b in row]
+            assert FlowPrompts.edit_label() in texts
+
+
+class TestEntryCatchAll:
+    @staticmethod
+    def _msg() -> AsyncMock:
+        msg = AsyncMock()
+        msg.from_user = MagicMock(id=42)
+        msg.text = "Доксициклин 14 дней"
+        msg.message_id = 10
+        return msg
+
+    async def _run(self, data: dict[str, object]) -> AsyncMock:
+        import potential.flows.text_input_cli as mod
+
+        state = AsyncMock()
+        state.get_data.return_value = data
+        state.get_state.return_value = "VerdictTreatmentSG:waiting_input"
+        with (
+            patch.object(mod, "fire_and_forget_stream"),
+            patch.object(mod, "leave_claude_surface", new=AsyncMock()) as leave,
+        ):
+            await start_cli_normalization(
+                self._msg(), state, AsyncMock(), AsyncMock(), event_context="ctx"
+            )
+        return leave
+
+    async def test_entry_catch_all_triggers_on_no_last_normalized(self) -> None:
+        # Trigger switched from `if not history:` to `if not last_normalized:`
+        # (design §3.1) — a fresh entry cleans slate (incl. SDK memory).
+        leave = await self._run({"contact_id": 100})
+        leave.assert_awaited_once()
+
+    async def test_correction_entry_does_not_clean(self) -> None:
+        leave = await self._run(
+            {"contact_id": 100, "last_normalized_text": "Старый текст"}
+        )
+        leave.assert_not_awaited()
+
+
+class TestSdkMemoryBoundaries:
+    @staticmethod
+    def _confirm_state() -> AsyncMock:
+        state = AsyncMock()
+        state.get_data.return_value = {
+            "contact_id": 100,
+            "cli_msg_ids": [1, 2],
+            "last_normalized_text": "Текст.",
+            "cli_start_time": 1000.0,
+            "correction_count": 0,
+            "entry_msg_id": 50,
+        }
+        return state
+
+    @staticmethod
+    def _cb() -> AsyncMock:
+        cb = AsyncMock()
+        cb.from_user = MagicMock(id=42)
+        return cb
+
+    async def test_translate_turn_runs_memoryless(self) -> None:
+        # handle_confirm_callback's translate run_once passes remember=False
+        # (design edge 7/12: self-contained one-shot, no transcripts, no resume).
+        import potential.flows.text_input_cli as mod
+
+        run = AsyncMock(return_value=("Uzbek", None))
+        with patch.object(mod, "run_once", new=run):
+            await handle_confirm_callback(
+                self._cb(), self._confirm_state(), AsyncMock(), AsyncMock()
+            )
+        assert run.await_args.kwargs["remember"] is False
+
+    async def test_confirm_clears_memory_after_translation(self) -> None:
+        # Design §2.3 confirm boundary: Claude's role ends at ✅ — the session
+        # memory (transcript + pointer) is deleted before the save context.
+        import potential.flows.text_input_cli as mod
+
+        pm = AsyncMock()
+        with patch.object(mod, "run_once", new=AsyncMock(return_value=("Uz", None))):
+            result = await handle_confirm_callback(
+                self._cb(), self._confirm_state(), AsyncMock(), pm
+            )
+        assert result is not None
+        pm.clear_memory.assert_awaited_once_with(42)
+
+    async def test_failed_translation_does_not_clear_memory(self) -> None:
+        # The manager stays in the flow on a translate failure — the memory
+        # must survive so a retry keeps everything already agreed.
+        import potential.flows.text_input_cli as mod
+
+        pm = AsyncMock()
+        bot = AsyncMock()
+        bot.send_message.return_value = MagicMock(message_id=999)
+        with patch.object(mod, "run_once", new=AsyncMock(return_value=("", "timeout"))):
+            result = await handle_confirm_callback(
+                self._cb(), self._confirm_state(), bot, pm
+            )
+        assert result is None
+        pm.clear_memory.assert_not_awaited()
