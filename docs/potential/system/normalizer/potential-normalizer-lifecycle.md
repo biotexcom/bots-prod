@@ -89,9 +89,10 @@ flow on this router: non-CLI flows re-populate `cli_msg_ids` /
 ## Error matrix
 
 `ClaudeBannerTemplates.classify_error(text) -> ClassifiedError` in
-`libs/templates/claude_banners.py`. `ClassifiedError` carries only `text` +
-`category` — the former transient/serious severity split is DELETED (2026-06-10
-design §2.5): **EVERY category routes to `logger.error` → the Telegram error
+`libs/templates/claude_banners.py`. `ClassifiedError` stores only `category`;
+`text` is a property DERIVED from it via the `_BANNER_BY_CATEGORY` table, so a
+wrong text↔category pairing is unrepresentable. The former transient/serious
+severity split is DELETED (2026-06-10 design §2.5): **EVERY category routes to `logger.error` → the Telegram error
 topic** through the single choke point `log_claude_error(...)`; `category`
 stays as a log field. The user-facing banner comes from
 `classified.banner_or(<surface fallback>)`: `unknown` shows the surface's own

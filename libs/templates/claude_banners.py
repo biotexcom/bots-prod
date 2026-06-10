@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Literal
+from typing import Final, Literal
 
 import structlog
 
@@ -25,10 +26,19 @@ type ErrorCategory = Literal[
 class ClassifiedError:
     """Result of classifying a Claude-process error. Every category routes to
     logger.error → Telegram error topic (claude-sdk-memory design §2.5: errors
-    are rare, reaction speed wins); `category` stays as a log field."""
+    are rare, reaction speed wins); `category` stays as a log field.
 
-    text: str
+    `text` is DERIVED from `category` via `_BANNER_BY_CATEGORY` — a wrong
+    text↔category pairing is unrepresentable by construction (the same
+    rationale that once derived the deleted `severity` field)."""
+
     category: ErrorCategory
+
+    @property
+    def text(self) -> str:
+        """The category's banner, resolved in the manager's language at access
+        time (same `_lang_var` context as the render that shows it)."""
+        return _BANNER_BY_CATEGORY[self.category]()
 
     def banner_or(self, fallback: str) -> str:
         """The user banner: the category's shared text, or `fallback` when the
@@ -91,28 +101,16 @@ class ClaudeBannerTemplates:
         # → #3 rate-limit-shaped → else #6.
         low = error_text.lower()
         if any(s in low for s in ("auth", "credential", "api key", "oauth")):
-            return ClassifiedError(
-                text=ClaudeBannerTemplates.error_auth(), category="auth"
-            )
+            return ClassifiedError(category="auth")
         if "credit" in low or "usage limit" in low:
-            return ClassifiedError(
-                text=ClaudeBannerTemplates.error_credit_limit(), category="credit_limit"
-            )
+            return ClassifiedError(category="credit_limit")
         if "overloaded" in low or "503" in low or "529" in low:
-            return ClassifiedError(
-                text=ClaudeBannerTemplates.error_server(), category="server_overloaded"
-            )
+            return ClassifiedError(category="server_overloaded")
         if "timeout" in low:
-            return ClassifiedError(
-                text=ClaudeBannerTemplates.error_timeout(), category="timeout"
-            )
+            return ClassifiedError(category="timeout")
         if any(s in low for s in ("rate limit", "rate_limit", "ratelimit", "429")):
-            return ClassifiedError(
-                text=ClaudeBannerTemplates.error_limit(), category="rate_limit"
-            )
-        return ClassifiedError(
-            text=ClaudeBannerTemplates.error_server(), category="unknown"
-        )
+            return ClassifiedError(category="rate_limit")
+        return ClassifiedError(category="unknown")
 
     @staticmethod
     def retry_message(attempt_info: str) -> str:
@@ -127,3 +125,17 @@ class ClaudeBannerTemplates:
             ru="🔄 Контекст сжимается, подождите...",
             uz="🔄 Kontekst siqilmoqda, kuting...",
         )
+
+
+# ONE source of the text↔category pairing (referenced by ClassifiedError.text).
+# `unknown` maps to the generic server banner only as a safety net — every
+# user-facing read goes through banner_or(), which substitutes the surface's
+# own fallback for `unknown` (drift-locked in test_claude_banners.py).
+_BANNER_BY_CATEGORY: Final[dict[ErrorCategory, Callable[[], str]]] = {
+    "server_overloaded": ClaudeBannerTemplates.error_server,
+    "timeout": ClaudeBannerTemplates.error_timeout,
+    "rate_limit": ClaudeBannerTemplates.error_limit,
+    "credit_limit": ClaudeBannerTemplates.error_credit_limit,
+    "auth": ClaudeBannerTemplates.error_auth,
+    "unknown": ClaudeBannerTemplates.error_server,
+}
