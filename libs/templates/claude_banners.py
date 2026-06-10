@@ -19,48 +19,18 @@ type ErrorCategory = Literal[
     "auth",
     "unknown",
 ]
-type ErrorSeverity = Literal["transient", "serious"]
-
-# Single source of truth for category → routing severity (design §5). Deriving
-# `severity` from this map (not hand-pairing it at each construction site) makes
-# an illegal pairing — e.g. auth → transient, which would hide a serious failure
-# from the error topic — unrepresentable.
-_SEVERITY: dict[ErrorCategory, ErrorSeverity] = {
-    "server_overloaded": "transient",
-    "rate_limit": "transient",
-    "timeout": "serious",
-    "credit_limit": "serious",
-    "auth": "serious",
-    "unknown": "serious",
-}
-
-
 @dataclass(frozen=True, slots=True)
 class ClassifiedError:
-    """Result of classifying a Claude-process error.
-
-    `severity` drives routing: transient → logger.warning (banner only, NO
-    error topic); serious → logger.error (→ Telegram error topic). Build via
-    `of()` so severity is always derived from `category` and cannot drift.
-    """
+    """Result of classifying a Claude-process error. Every category routes to
+    logger.error → Telegram error topic (design §2.5: errors are rare, reaction
+    speed wins); `category` stays as a log field."""
 
     text: str
     category: ErrorCategory
-    severity: ErrorSeverity
-
-    def __post_init__(self) -> None:
-        # Structural guarantee, not convention: a hand-built pairing that
-        # disagrees with _SEVERITY (e.g. auth → transient, hiding a serious
-        # failure from the error topic) must fail at construction.
-        if self.severity != _SEVERITY[self.category]:
-            raise ValueError(
-                f"severity {self.severity!r} contradicts _SEVERITY for "
-                f"category {self.category!r} — build via ClassifiedError.of()"
-            )
 
     @classmethod
     def of(cls, text: str, category: ErrorCategory) -> ClassifiedError:
-        return cls(text=text, category=category, severity=_SEVERITY[category])
+        return cls(text=text, category=category)
 
     def banner_or(self, fallback: str) -> str:
         """The user banner: the category's shared text, or `fallback` when the
@@ -69,11 +39,10 @@ class ClassifiedError:
 
 
 def log_claude_error(classified: ClassifiedError, event: str, **fields: object) -> None:
-    """Severity-routed logging (design §5): serious → logger.error (→ Telegram
-    error topic), transient → logger.warning (banner only). One helper so the
+    """ONE choke point for Claude-error logging (design §2.5): always
+    logger.error → TelegramErrorHandler → error topic. Kept as a helper so the
     routing rule cannot drift across the three Claude surfaces."""
-    log = logger.error if classified.severity == "serious" else logger.warning
-    log(event, category=classified.category, severity=classified.severity, **fields)
+    logger.error(event, category=classified.category, **fields)
 
 
 @dataclass(frozen=True, slots=True)

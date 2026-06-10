@@ -1,19 +1,14 @@
-"""ClaudeBannerTemplates.classify_error — 6 categories + severity routing."""
+"""ClaudeBannerTemplates.classify_error — 6 categories, all routed to error."""
 
 from __future__ import annotations
 
 from collections.abc import Iterator
-from typing import get_args
 
 import pytest
+import structlog.testing
 
 from libs.i18n import _lang_var
-from libs.templates.claude_banners import (
-    _SEVERITY,
-    ClassifiedError,
-    ClaudeBannerTemplates,
-    ErrorCategory,
-)
+from libs.templates.claude_banners import ClaudeBannerTemplates, log_claude_error
 
 
 @pytest.fixture
@@ -26,29 +21,26 @@ def uz_lang() -> Iterator[None]:
 
 
 @pytest.mark.parametrize(
-    "error_text, category, severity",
+    "error_text, category",
     [
-        ("Server overloaded", "server_overloaded", "transient"),
-        ("HTTP 503", "server_overloaded", "transient"),
-        ("got 529", "server_overloaded", "transient"),
-        ("timeout", "timeout", "serious"),
-        ("rate limited", "rate_limit", "transient"),
-        ("usage limit reached", "credit_limit", "serious"),
-        ("credit balance too low", "credit_limit", "serious"),
-        ("authentication failed", "auth", "serious"),
-        ("invalid api key", "auth", "serious"),
-        ("oauth token expired", "auth", "serious"),
-        ("missing credential", "auth", "serious"),
-        ("segfault gibberish", "unknown", "serious"),
-        ("", "unknown", "serious"),
+        ("Server overloaded", "server_overloaded"),
+        ("HTTP 503", "server_overloaded"),
+        ("got 529", "server_overloaded"),
+        ("timeout", "timeout"),
+        ("rate limited", "rate_limit"),
+        ("usage limit reached", "credit_limit"),
+        ("credit balance too low", "credit_limit"),
+        ("authentication failed", "auth"),
+        ("invalid api key", "auth"),
+        ("oauth token expired", "auth"),
+        ("missing credential", "auth"),
+        ("segfault gibberish", "unknown"),
+        ("", "unknown"),
     ],
 )
-def test_classify_error_categories_and_severity(
-    error_text: str, category: str, severity: str
-) -> None:
+def test_classify_error_categories(error_text: str, category: str) -> None:
     result = ClaudeBannerTemplates.classify_error(error_text)
     assert result.category == category
-    assert result.severity == severity
     assert result.text  # non-empty banner
 
 
@@ -59,22 +51,19 @@ def test_usage_limit_resolves_to_credit_not_rate() -> None:
 
 
 @pytest.mark.parametrize(
-    "error_text, category, severity",
+    "error_text, category",
     [
         # Anthropic's 529 payload is {"type":"overloaded_error","message":
         # "Overloaded"} — capital O. Keyword matching MUST lowercase first or
         # real overload/timeout/auth errors fall through to "unknown".
-        ("Overloaded", "server_overloaded", "transient"),
-        ("TIMEOUT", "timeout", "serious"),
-        ("Authentication Error", "auth", "serious"),
+        ("Overloaded", "server_overloaded"),
+        ("TIMEOUT", "timeout"),
+        ("Authentication Error", "auth"),
     ],
 )
-def test_classify_error_is_case_insensitive(
-    error_text: str, category: str, severity: str
-) -> None:
+def test_classify_error_is_case_insensitive(error_text: str, category: str) -> None:
     result = ClaudeBannerTemplates.classify_error(error_text)
     assert result.category == category
-    assert result.severity == severity
 
 
 def test_classify_error_uz_branch(uz_lang: None) -> None:
@@ -89,16 +78,23 @@ def test_rate_limit_text_says_later_not_15_minutes() -> None:
     assert "15" not in result.text
 
 
-def test_severity_map_total_over_categories() -> None:
-    # _SEVERITY totality is NOT checked by mypy: a new category added to the
-    # Literal without a map entry would KeyError inside the error path itself —
-    # the worst place to crash. Lock the map to the alphabet.
-    assert set(_SEVERITY) == set(get_args(ErrorCategory.__value__))
+def test_classified_error_has_no_severity_field() -> None:
+    classified = ClaudeBannerTemplates.classify_error("overloaded")
+    assert not hasattr(classified, "severity")
 
 
-def test_classified_error_rejects_contradictory_severity() -> None:
-    # The design §5 guarantee is structural: a hand-built pairing disagreeing
-    # with _SEVERITY (auth → transient would hide a serious failure from the
-    # error topic) must fail at construction, not drift silently.
-    with pytest.raises(ValueError, match="contradicts _SEVERITY"):
-        ClassifiedError(text="x", category="auth", severity="transient")
+def test_log_claude_error_always_logs_error_level() -> None:
+    # Design §2.5: the transient/serious split is removed — EVERY category goes
+    # to logger.error so TelegramErrorHandler forwards it to the error topic.
+    for text in (
+        "overloaded",
+        "timeout",
+        "rate limited",
+        "usage limit",
+        "auth failed",
+        "garbage",
+    ):
+        classified = ClaudeBannerTemplates.classify_error(text)
+        with structlog.testing.capture_logs() as logs:
+            log_claude_error(classified, "x_event", tid=1)
+        assert logs[0]["log_level"] == "error", classified.category

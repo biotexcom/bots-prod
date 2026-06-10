@@ -122,10 +122,10 @@ class TestHandleConfirmCallback:
         cb.from_user = MagicMock(id=42)
         return cb
 
-    async def test_empty_translation_treated_as_serious_error(self) -> None:
+    async def test_empty_translation_treated_as_error(self) -> None:
         # C1: an `end` event with empty text (process crash / blank output) must
         # NOT be saved as a blank Uzbek clinical field. It is a #6 crash →
-        # serious → error topic, mirroring the normalization branch's
+        # error topic, mirroring the normalization branch's
         # `not final_text` guard (design §5 row #6).
         async def fake_send(tid: int, prompt: str) -> AsyncIterator[StreamEvent]:
             yield StreamEvent(kind="end", text="")
@@ -144,16 +144,18 @@ class TestHandleConfirmCallback:
         assert result is None  # NOT saved
         evts = [e for e in cap if e["event"] == "normalizer_translation_error"]
         assert len(evts) == 1
-        assert evts[0]["severity"] == "serious"
         assert evts[0]["category"] == "unknown"
         assert evts[0]["log_level"] == "error"
         # Process-per-question reaps the translate process in run_once's finally —
         # no deliberate kill issued from the translation-error branch.
         pm.stop_background.assert_not_called()
 
-    async def test_translation_transient_error_logs_warning(self) -> None:
+    @pytest.mark.parametrize("error_text", ["overloaded", "timeout"])
+    async def test_translation_error_logs_error(self, error_text: str) -> None:
+        # Design §2.5 (claude-sdk-memory): EVERY category → logger.error →
+        # error topic; the transient/serious split is deleted.
         async def fake_send(tid: int, prompt: str) -> AsyncIterator[StreamEvent]:
-            yield StreamEvent(kind="error", text="overloaded")
+            yield StreamEvent(kind="error", text=error_text)
 
         bot = AsyncMock()
         bot.send_message.return_value = MagicMock(message_id=999)
@@ -167,26 +169,6 @@ class TestHandleConfirmCallback:
             )
 
         evts = [e for e in cap if e["event"] == "normalizer_translation_error"]
-        assert evts[0]["severity"] == "transient"
-        assert evts[0]["log_level"] == "warning"
-
-    async def test_translation_serious_error_logs_error(self) -> None:
-        async def fake_send(tid: int, prompt: str) -> AsyncIterator[StreamEvent]:
-            yield StreamEvent(kind="error", text="timeout")
-
-        bot = AsyncMock()
-        bot.send_message.return_value = MagicMock(message_id=999)
-        pm = AsyncMock()
-        pm.send = fake_send
-        pm.stop_background = MagicMock()
-
-        with capture_logs() as cap:
-            await handle_confirm_callback(
-                self._confirm_cb(), self._confirm_state(), bot, pm
-            )
-
-        evts = [e for e in cap if e["event"] == "normalizer_translation_error"]
-        assert evts[0]["severity"] == "serious"
         assert evts[0]["log_level"] == "error"
 
     async def test_handle_confirm_keeps_cli_msg_ids_on_success(self) -> None:
@@ -494,18 +476,14 @@ class TestNormalizationErrorBranch:
         _, pm, _ = await self._run_error("overloaded")
         pm.stop_background.assert_not_called()
 
-    async def test_transient_error_logs_warning_not_error(self) -> None:
-        _, _, cap = await self._run_error("overloaded")  # transient
+    @pytest.mark.parametrize("error_text", ["overloaded", "timeout"])
+    async def test_every_error_category_logs_error(self, error_text: str) -> None:
+        # Design §2.5 (claude-sdk-memory): EVERY category → logger.error →
+        # error topic; the transient/serious split is deleted.
+        _, _, cap = await self._run_error(error_text)
         evts = [e for e in cap if e["event"] == "normalizer_claude_error"]
         assert len(evts) == 1
-        assert evts[0]["log_level"] == "warning"
-        assert evts[0]["severity"] == "transient"
-
-    async def test_serious_error_logs_error(self) -> None:
-        _, _, cap = await self._run_error("timeout")  # serious
-        evts = [e for e in cap if e["event"] == "normalizer_claude_error"]
         assert evts[0]["log_level"] == "error"
-        assert evts[0]["severity"] == "serious"
 
     async def test_subprocess_spawn_failure_shows_banner_with_cancel(self) -> None:
         # Prod incident 2026-06-02: the `claude` cwd was missing → FileNotFoundError
@@ -546,10 +524,9 @@ class TestNormalizationErrorBranch:
         markup = bot.send_message.await_args.kwargs["reply_markup"]
         button = markup.inline_keyboard[0][0]
         assert button.callback_data == FlowStepCb(step=FlowStepAction.CANCEL).pack()
-        # Serious (#6 unknown) → error topic. Process-per-question already reaped
+        # #6 unknown → error topic. Process-per-question already reaped
         # the failed process in run_once's finally — no explicit kill here.
         evts = [e for e in cap if e["event"] == "normalizer_claude_error"]
-        assert evts[0]["severity"] == "serious"
         assert evts[0]["log_level"] == "error"
 
 
