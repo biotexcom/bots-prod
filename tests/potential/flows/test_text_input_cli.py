@@ -890,6 +890,7 @@ class TestSdkMemoryBoundaries:
             await handle_confirm_callback(
                 self._cb(), self._confirm_state(), AsyncMock(), AsyncMock()
             )
+        assert run.await_args is not None
         assert run.await_args.kwargs["remember"] is False
 
     async def test_confirm_clears_memory_after_translation(self) -> None:

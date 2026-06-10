@@ -27,5 +27,6 @@ def test_correction_is_anchor_only_no_chronology() -> None:
         raw_text="убери дозу",
         last_normalized="Дюфастон 10 мг",
     )
-    assert p == "Менеджер просит: убери дозу\nТЕКУЩИЙ ТЕКСТ (правим его): Дюфастон 10 мг"
+    expected = "Менеджер просит: убери дозу\nТЕКУЩИЙ ТЕКСТ (правим его): Дюфастон 10 мг"
+    assert p == expected
     assert "ИСТОРИЯ ПРАВОК" not in p

@@ -13,9 +13,9 @@ re-renders (run_once deletes its placeholder when the answer is ready).
 from __future__ import annotations
 
 import asyncio
-from typing import Any
 from collections.abc import AsyncIterator
 from datetime import date
+from typing import Any
 
 import asyncpg
 import pytest

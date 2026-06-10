@@ -19,6 +19,8 @@ type ErrorCategory = Literal[
     "auth",
     "unknown",
 ]
+
+
 @dataclass(frozen=True, slots=True)
 class ClassifiedError:
     """Result of classifying a Claude-process error. Every category routes to

@@ -4,7 +4,7 @@ import asyncio
 import contextlib
 from collections.abc import AsyncGenerator, Callable
 from dataclasses import dataclass
-from typing import Any, Literal, cast
+from typing import TYPE_CHECKING, Any, Literal, cast
 
 import structlog
 from claude_agent_sdk import ClaudeAgentOptions, ClaudeSDKError, query
@@ -18,6 +18,9 @@ from claude_agent_sdk.types import (
 )
 
 from libs.services.redis_session_store import RedisSessionStore
+
+if TYPE_CHECKING:
+    from claude_agent_sdk.types import SessionStore
 
 logger = structlog.get_logger(__name__)
 
@@ -141,12 +144,15 @@ class ClaudeProcessManager:
     def _build_options(
         self, resume: str | None, *, remember: bool
     ) -> ClaudeAgentOptions:
+        # cast: RedisSessionStore is deliberately duck-typed (only append/load/
+        # delete) — the SDK probes optional protocol methods at runtime.
+        store = cast("SessionStore | None", self._store if remember else None)
         return ClaudeAgentOptions(
             model=self._model,
             cwd=self._cwd,
             max_turns=self._max_turns,
             tools=_map_tools(self._tools),
-            session_store=self._store if remember else None,
+            session_store=store,
             resume=resume,
             max_buffer_size=_MAX_BUFFER_SIZE,
         )
@@ -224,9 +230,7 @@ class ClaudeProcessManager:
                                     case SystemMessage(subtype="init"):
                                         if on_init is not None:
                                             on_init()
-                                    case SystemMessage(
-                                        subtype="api_retry", data=data
-                                    ):
+                                    case SystemMessage(subtype="api_retry", data=data):
                                         attempt = data.get("attempt", "?")
                                         max_retries = data.get("max_retries", "?")
                                         status = f"{attempt}/{max_retries}"

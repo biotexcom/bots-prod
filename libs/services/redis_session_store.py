@@ -15,10 +15,10 @@ write, matching the FSM safety net. No stamina: local-Redis convention
 from __future__ import annotations
 
 import json
-from typing import Any
 
 import redis.asyncio as redis
 import structlog
+from claude_agent_sdk.types import SessionKey, SessionStoreEntry
 
 logger = structlog.get_logger(__name__)
 
@@ -26,6 +26,10 @@ _TTL: int = 604_800  # 7 days
 
 
 class RedisSessionStore:
+    # Deliberately duck-typed, NOT a SessionStore subclass: the SDK probes
+    # optional methods at runtime (`_store_implements`) and treats a missing
+    # attribute as "not implemented", while an explicit Protocol subclass
+    # would make mypy flag every instantiation as abstract.
     __slots__ = ("_redis", "surface")
 
     def __init__(self, r: redis.Redis, *, surface: str) -> None:
@@ -34,11 +38,11 @@ class RedisSessionStore:
 
     # -- SDK SessionStore protocol (duck-typed; append/load required) --------
 
-    def _tr_key(self, key: dict[str, Any]) -> str:
+    def _tr_key(self, key: SessionKey) -> str:
         subpath = key.get("subpath") or "-"
         return f"claude:tr:{self.surface}:{key['session_id']}:{subpath}"
 
-    async def append(self, key: dict[str, Any], entries: list[dict[str, Any]]) -> None:
+    async def append(self, key: SessionKey, entries: list[SessionStoreEntry]) -> None:
         if not entries:
             return
         tr_key = self._tr_key(key)
@@ -53,7 +57,7 @@ class RedisSessionStore:
             entries=len(entries),
         )
 
-    async def load(self, key: dict[str, Any]) -> list[dict[str, Any]] | None:
+    async def load(self, key: SessionKey) -> list[SessionStoreEntry] | None:
         raw: list[str] = await self._redis.lrange(  # type: ignore[misc]
             self._tr_key(key), 0, -1
         )
@@ -67,7 +71,7 @@ class RedisSessionStore:
         )
         return [json.loads(line) for line in raw]
 
-    async def delete(self, key: dict[str, Any]) -> None:
+    async def delete(self, key: SessionKey) -> None:
         await self._redis.unlink(self._tr_key(key))
 
     # -- Per-surface session pointer (ours, not the SDK's) -------------------
@@ -76,7 +80,8 @@ class RedisSessionStore:
         return f"claude:sid:{self.surface}:{telegram_id}"
 
     async def get_pointer(self, telegram_id: int) -> str | None:
-        return await self._redis.get(self._ptr_key(telegram_id))
+        sid: str | None = await self._redis.get(self._ptr_key(telegram_id))
+        return sid
 
     async def set_pointer(self, telegram_id: int, session_id: str) -> None:
         await self._redis.set(self._ptr_key(telegram_id), session_id, ex=_TTL)

@@ -63,10 +63,7 @@ def _build_normalizer_prompt(
                 f"НОВЫЙ ВВОД: {raw_text}"
             )
         return f"КОНТЕКСТ: {event_context}\nВВОД: {raw_text}"
-    return (
-        f"Менеджер просит: {raw_text}\n"
-        f"ТЕКУЩИЙ ТЕКСТ (правим его): {last_normalized}"
-    )
+    return f"Менеджер просит: {raw_text}\nТЕКУЩИЙ ТЕКСТ (правим его): {last_normalized}"
 
 
 def strip_confirm_line(text: str) -> str:
@@ -363,9 +360,7 @@ async def _normalization_task_body(
     # (typed text blocked — the uniform ✏️ rule, design §2.6). Transitioning
     # first guarantees a transient Telegram send failure can never strand the
     # manager in waiting_normalizing (a hard content block with no buttons).
-    await state.set_state(
-        current.replace("waiting_normalizing", "waiting_llm_review")
-    )
+    await state.set_state(current.replace("waiting_normalizing", "waiting_llm_review"))
 
     final_msgs = await send_llm_text(bot, tid, display_text, reply_markup=reply_markup)
     cli_msg_ids.extend(msg.message_id for msg in final_msgs)

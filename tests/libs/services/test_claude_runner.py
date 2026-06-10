@@ -245,7 +245,9 @@ def test_launch_phrase_uz_branch() -> None:
 
 
 @pytest.mark.asyncio
-async def test_animation_phase1_until_init_then_phrases(monkeypatch) -> None:
+async def test_animation_phase1_until_init_then_phrases(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     # Faked clock: capture the texts the animator edits; init flips the phase.
     import libs.services.claude_runner as cr
 
@@ -266,13 +268,13 @@ async def test_animation_phase1_until_init_then_phrases(monkeypatch) -> None:
         edits.append(kw["text"])
 
     bot.edit_message_text.side_effect = record_edit
-    monkeypatch.setattr(cr.asyncio, "sleep", fake_sleep)
+    monkeypatch.setattr("libs.services.claude_runner.asyncio.sleep", fake_sleep)
     with contextlib.suppress(asyncio.CancelledError):
         await cr._animate(bot, 1, 10, started)
     launch = get_launch_phrase()
     # Ticks 1-3: launch phrase + walking dots; ticks 4+: thinking phrases.
-    assert edits[0] == f"{launch}.."      # tick 1
-    assert edits[1] == f"{launch}..."     # tick 2
+    assert edits[0] == f"{launch}.."  # tick 1
+    assert edits[1] == f"{launch}..."  # tick 2
     assert edits[2].startswith(launch) is False  # phase 2 — a thinking phrase
     assert all(e.endswith((".", "..", "...")) for e in edits)
     assert sleeps[0] == cr._ANIM_INTERVAL  # cadence unchanged: 1.5 s
@@ -286,7 +288,7 @@ async def test_run_once_passes_remember_and_on_init() -> None:
     bot.send_message.return_value = SimpleNamespace(message_id=10)
     captured: dict[str, Any] = {}
 
-    async def fake_send(tid: int, prompt: str, **kw: Any):
+    async def fake_send(tid: int, prompt: str, **kw: Any) -> AsyncGenerator[Any]:
         captured.update(kw)
         yield SimpleNamespace(kind="end", text="ok")
 

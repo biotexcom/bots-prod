@@ -3,10 +3,12 @@ from __future__ import annotations
 
 import asyncio
 import re
+from collections.abc import AsyncGenerator, Callable
 from pathlib import Path
 from typing import Any
 from unittest.mock import patch
 
+import pytest
 import structlog.testing
 from claude_agent_sdk.types import (
     AssistantMessage,
@@ -45,11 +47,13 @@ def _result(
     )
 
 
-def _fake_query(messages: list[Any] | Exception):
+def _fake_query(
+    messages: list[Any] | Exception,
+) -> tuple[Callable[..., AsyncGenerator[Any]], dict[str, Any]]:
     """Returns an async-generator factory mimicking claude_agent_sdk.query."""
     captured: dict[str, Any] = {}
 
-    async def fake(*, prompt: str, options: Any):
+    async def fake(*, prompt: str, options: Any) -> AsyncGenerator[Any]:
         captured["prompt"], captured["options"] = prompt, options
         captured.setdefault("calls", []).append(options)
         if isinstance(messages, Exception):
@@ -75,7 +79,8 @@ async def _collect(
 
 async def test_options_map_model_cwd_turns_and_tools_empty() -> None:
     fake, cap = _fake_query([_result()])
-    mgr = ClaudeProcessManager(cwd="/x", model=MODEL_OPUS)  # defaults: tools="", 3 turns
+    # defaults: tools="", 3 turns
+    mgr = ClaudeProcessManager(cwd="/x", model=MODEL_OPUS)
     with patch("libs.services.claude_process_manager.query", fake):
         await _collect(mgr)
     opts = cap["options"]
@@ -218,7 +223,7 @@ async def test_resume_failure_retries_once_fresh_with_warning() -> None:
     await store.set_pointer(1, "sid-bad")
     calls: list[Any] = []
 
-    async def fake(*, prompt: str, options: Any):
+    async def fake(*, prompt: str, options: Any) -> AsyncGenerator[Any]:
         calls.append(options)
         if options.resume is not None:  # resumed attempt → CLI 400 (SDK issue #856)
             yield _result(sid="x", is_error=True, result="bad tool_use id")
@@ -234,8 +239,7 @@ async def test_resume_failure_retries_once_fresh_with_warning() -> None:
     assert [c.resume for c in calls] == ["sid-bad", None]
     assert events[-1] == StreamEvent(kind="end", text="recovered")
     assert any(
-        log["event"] == "claude_session_resume_failed"
-        and log["log_level"] == "warning"
+        log["event"] == "claude_session_resume_failed" and log["log_level"] == "warning"
         for log in logs
     )
     assert await store.get_pointer(1) == "sid-fresh"
@@ -244,7 +248,7 @@ async def test_resume_failure_retries_once_fresh_with_warning() -> None:
 async def test_fresh_attempt_error_yields_error_no_retry() -> None:
     calls: list[Any] = []
 
-    async def fake(*, prompt: str, options: Any):
+    async def fake(*, prompt: str, options: Any) -> AsyncGenerator[Any]:
         calls.append(options)
         yield _result(is_error=True, result="credit limit reached")
 
@@ -262,7 +266,7 @@ async def test_sdk_exception_on_resumed_attempt_falls_back_fresh() -> None:
     await store.set_pointer(1, "sid-bad")
     calls: list[Any] = []
 
-    async def fake(*, prompt: str, options: Any):
+    async def fake(*, prompt: str, options: Any) -> AsyncGenerator[Any]:
         calls.append(options)
         if options.resume is not None:
             raise ProcessError("resume blew up", exit_code=1)
@@ -289,12 +293,14 @@ async def test_sdk_exception_on_fresh_attempt_yields_error() -> None:
 # ---- idle timeout -------------------------------------------------------------
 
 
-async def test_idle_timeout_yields_timeout_error(monkeypatch) -> None:
+async def test_idle_timeout_yields_timeout_error(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     import libs.services.claude_process_manager as cpm
 
     monkeypatch.setattr(cpm, "_STREAM_IDLE_TIMEOUT", 0.05)
 
-    async def fake(*, prompt: str, options: Any):
+    async def fake(*, prompt: str, options: Any) -> AsyncGenerator[Any]:
         yield SystemMessage(subtype="init", data={})
         await asyncio.sleep(10)  # silence → per-read deadline fires
         yield _result()
@@ -309,7 +315,9 @@ async def test_idle_timeout_yields_timeout_error(monkeypatch) -> None:
     assert any(log["event"] == "claude_process_stream_timeout" for log in logs)
 
 
-async def test_idle_timeout_on_resumed_session_does_not_retry(monkeypatch) -> None:
+async def test_idle_timeout_on_resumed_session_does_not_retry(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     # A slow model is NOT a resume failure — no second (paid) attempt.
     import libs.services.claude_process_manager as cpm
 
@@ -318,7 +326,7 @@ async def test_idle_timeout_on_resumed_session_does_not_retry(monkeypatch) -> No
     await store.set_pointer(1, "sid-old")
     calls: list[Any] = []
 
-    async def fake(*, prompt: str, options: Any):
+    async def fake(*, prompt: str, options: Any) -> AsyncGenerator[Any]:
         calls.append(options)
         await asyncio.sleep(10)
         yield _result()
@@ -354,7 +362,7 @@ async def test_stop_cancels_active_runner_task() -> None:
 
     started = asyncio.Event()
 
-    async def fake(*, prompt: str, options: Any):
+    async def fake(*, prompt: str, options: Any) -> AsyncGenerator[Any]:
         started.set()
         await asyncio.sleep(30)
         yield _result()
@@ -381,7 +389,7 @@ async def test_semaphore_bounds_concurrent_queries() -> None:
     running, peak = 0, 0
     gate = asyncio.Event()
 
-    async def fake(*, prompt: str, options: Any):
+    async def fake(*, prompt: str, options: Any) -> AsyncGenerator[Any]:
         nonlocal running, peak
         running += 1
         peak = max(peak, running)

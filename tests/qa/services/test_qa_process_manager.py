@@ -7,6 +7,7 @@ the StreamEvent value-object contract are asserted.
 
 from __future__ import annotations
 
+from collections.abc import AsyncGenerator
 from typing import Any
 from unittest.mock import patch
 
@@ -33,7 +34,7 @@ async def test_qa_configuration_maps_to_sdk_options() -> None:
     # max_turns=None; the engine must map both onto ClaudeAgentOptions.
     captured: dict[str, Any] = {}
 
-    async def fake(*, prompt: str, options: Any):
+    async def fake(*, prompt: str, options: Any) -> AsyncGenerator[Any]:
         captured["options"] = options
         yield ResultMessage(
             subtype="success",
