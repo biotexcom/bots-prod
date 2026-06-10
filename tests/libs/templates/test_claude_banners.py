@@ -1,4 +1,4 @@
-"""ClaudeStreamingTemplates.classify_error — 6 categories + severity routing."""
+"""ClaudeBannerTemplates.classify_error — 6 categories + severity routing."""
 
 from __future__ import annotations
 
@@ -7,7 +7,7 @@ from collections.abc import Iterator
 import pytest
 
 from libs.i18n import _lang_var
-from libs.templates.claude_streaming import ClaudeStreamingTemplates
+from libs.templates.claude_banners import ClaudeBannerTemplates
 
 
 @pytest.fixture
@@ -40,7 +40,7 @@ def uz_lang() -> Iterator[None]:
 def test_classify_error_categories_and_severity(
     error_text: str, category: str, severity: str
 ) -> None:
-    result = ClaudeStreamingTemplates.classify_error(error_text)
+    result = ClaudeBannerTemplates.classify_error(error_text)
     assert result.category == category
     assert result.severity == severity
     assert result.text  # non-empty banner
@@ -48,7 +48,7 @@ def test_classify_error_categories_and_severity(
 
 def test_usage_limit_resolves_to_credit_not_rate() -> None:
     # Order: #4 (credit/usage limit) is checked before #3 (rate/limit).
-    result = ClaudeStreamingTemplates.classify_error("usage limit")
+    result = ClaudeBannerTemplates.classify_error("usage limit")
     assert result.category == "credit_limit"
 
 
@@ -66,18 +66,18 @@ def test_usage_limit_resolves_to_credit_not_rate() -> None:
 def test_classify_error_is_case_insensitive(
     error_text: str, category: str, severity: str
 ) -> None:
-    result = ClaudeStreamingTemplates.classify_error(error_text)
+    result = ClaudeBannerTemplates.classify_error(error_text)
     assert result.category == category
     assert result.severity == severity
 
 
 def test_classify_error_uz_branch(uz_lang: None) -> None:
     _ = uz_lang
-    auth = ClaudeStreamingTemplates.classify_error("auth error")
+    auth = ClaudeBannerTemplates.classify_error("auth error")
     assert "urinib" in auth.text or "xabar" in auth.text  # Uzbek banner
 
 
 def test_rate_limit_text_says_later_not_15_minutes() -> None:
     # Design §5: #3 drops the arbitrary "15 минут" → "позже".
-    result = ClaudeStreamingTemplates.classify_error("rate limited")
+    result = ClaudeBannerTemplates.classify_error("rate limited")
     assert "15" not in result.text

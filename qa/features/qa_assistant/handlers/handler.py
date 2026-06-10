@@ -12,7 +12,7 @@ from dishka.integrations.aiogram import FromDishka, inject
 from libs.services.claude_process_manager import ClaudeProcessManager
 from libs.services.claude_runner import fire_and_forget_stream, run_once
 from libs.telegram.llm_message import send_llm_text
-from libs.templates.claude_streaming import ClaudeStreamingTemplates
+from libs.templates.claude_banners import ClaudeBannerTemplates
 from qa.features.qa_assistant.states import QASg
 from qa.repositories.redis_qa_session import RedisQASession
 
@@ -50,7 +50,7 @@ async def on_question_logic(
             question=question,
             error=error_text,
         )
-        final_text = ClaudeStreamingTemplates.classify_error(error_text).text
+        final_text = ClaudeBannerTemplates.classify_error(error_text).text
     else:
         final_text = final_text or "..."
 

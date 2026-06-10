@@ -17,7 +17,7 @@ from aiogram.exceptions import (
 )
 
 from libs.services.claude_process_manager import ClaudeProcessManager
-from libs.templates.claude_streaming import ClaudeStreamingTemplates
+from libs.templates.claude_banners import ClaudeBannerTemplates
 from libs.templates.waiting_phrases import get_random_phrase
 
 logger = structlog.get_logger(__name__)
@@ -116,7 +116,7 @@ async def run_once(
                         await bot.edit_message_text(
                             chat_id=chat_id,
                             message_id=placeholder.message_id,
-                            text=ClaudeStreamingTemplates.retry_message(event.text),
+                            text=ClaudeBannerTemplates.retry_message(event.text),
                             parse_mode=None,
                         )
                 elif event.kind == "compacting":
@@ -124,7 +124,7 @@ async def run_once(
                         await bot.edit_message_text(
                             chat_id=chat_id,
                             message_id=placeholder.message_id,
-                            text=ClaudeStreamingTemplates.compacting_message(),
+                            text=ClaudeBannerTemplates.compacting_message(),
                             parse_mode=None,
                         )
     except OSError as e:

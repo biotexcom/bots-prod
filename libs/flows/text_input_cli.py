@@ -23,7 +23,7 @@ from libs.services.claude_process_manager import ClaudeProcessManager
 from libs.services.claude_runner import fire_and_forget_stream, run_once
 from libs.telegram.colored_button import styled_button
 from libs.telegram.llm_message import send_llm_text
-from libs.templates.claude_streaming import ClaudeStreamingTemplates
+from libs.templates.claude_banners import ClaudeBannerTemplates
 from libs.templates.flows import FlowPrompts
 
 logger = structlog.get_logger(__name__)
@@ -196,7 +196,7 @@ async def _normalization_task(
     if error_text or not final_text:
         # Classify → route by severity (design §5): serious → logger.error
         # (→ Telegram error topic); transient → logger.warning (banner only).
-        classified = ClaudeStreamingTemplates.classify_error(error_text or "")
+        classified = ClaudeBannerTemplates.classify_error(error_text or "")
         log = logger.error if classified.severity == "serious" else logger.warning
         log(
             "normalizer_claude_error",
@@ -342,7 +342,7 @@ async def handle_confirm_callback(
         # guard (design §5 row #6). Without this, a blank translated field (Russian
         # for a UZ manager, Uzbek for a RU manager) would be saved to a clinical
         # record silently. `classify_error("")` → unknown.
-        classified = ClaudeStreamingTemplates.classify_error(translate_error_text or "")
+        classified = ClaudeBannerTemplates.classify_error(translate_error_text or "")
         log = logger.error if classified.severity == "serious" else logger.warning
         log(
             "normalizer_translation_error",

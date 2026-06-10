@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pytest
 
-from libs.templates.claude_streaming import ClaudeStreamingTemplates
+from libs.templates.claude_banners import ClaudeBannerTemplates
 
 _CLI_SRC = Path("libs/flows/text_input_cli.py").read_text()
 _MW_SRC = Path("libs/middleware/dialog/normalizer_kill.py").read_text()
@@ -32,7 +32,7 @@ _REGISTER_SRC = Path(
     ],
 )
 def test_severity_contract(error_text: str, expected_severity: str) -> None:
-    assert ClaudeStreamingTemplates.classify_error(error_text).severity == (
+    assert ClaudeBannerTemplates.classify_error(error_text).severity == (
         expected_severity
     )
 

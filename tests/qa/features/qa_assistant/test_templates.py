@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from libs.i18n import _lang_var
-from libs.templates.claude_streaming import ClaudeStreamingTemplates
+from libs.templates.claude_banners import ClaudeBannerTemplates
 from qa.features.qa_assistant.templates import QATemplates
 
 
@@ -23,12 +23,8 @@ def test_enter_prompt_uz() -> None:
         _lang_var.reset(token)
 
 
-def test_thinking_prefix() -> None:
-    assert ClaudeStreamingTemplates.thinking_prefix() == "🤔 "
-
-
 def test_retry_message_ru() -> None:
-    text = ClaudeStreamingTemplates.retry_message("3/10")
+    text = ClaudeBannerTemplates.retry_message("3/10")
     assert "3/10" in text
     assert "⏳" in text
 
@@ -36,7 +32,7 @@ def test_retry_message_ru() -> None:
 def test_retry_message_uz() -> None:
     token = _lang_var.set("uz")
     try:
-        text = ClaudeStreamingTemplates.retry_message("3/10")
+        text = ClaudeBannerTemplates.retry_message("3/10")
         assert "3/10" in text
         assert "kuting" in text
     finally:
@@ -44,17 +40,17 @@ def test_retry_message_uz() -> None:
 
 
 def test_compacting_message_ru() -> None:
-    text = ClaudeStreamingTemplates.compacting_message()
+    text = ClaudeBannerTemplates.compacting_message()
     assert "🔄" in text
 
 
 def test_classify_error_server() -> None:
-    assert "⚠️" in ClaudeStreamingTemplates.classify_error("unknown error").text
+    assert "⚠️" in ClaudeBannerTemplates.classify_error("unknown error").text
 
 
 def test_classify_error_timeout() -> None:
-    assert "⚠️" in ClaudeStreamingTemplates.classify_error("timeout").text
+    assert "⚠️" in ClaudeBannerTemplates.classify_error("timeout").text
 
 
 def test_classify_error_limit() -> None:
-    assert "⚠️" in ClaudeStreamingTemplates.classify_error("rate limit exceeded").text
+    assert "⚠️" in ClaudeBannerTemplates.classify_error("rate limit exceeded").text

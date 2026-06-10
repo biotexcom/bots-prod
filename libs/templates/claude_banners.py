@@ -1,4 +1,4 @@
-"""Shared Claude streaming templates — errors and status."""
+"""Shared Claude infra banner templates — errors and status."""
 
 from __future__ import annotations
 
@@ -50,7 +50,7 @@ class ClassifiedError:
 
 
 @dataclass(frozen=True, slots=True)
-class ClaudeStreamingTemplates:
+class ClaudeBannerTemplates:
     @staticmethod
     def error_server() -> str:
         return _t(
@@ -95,28 +95,24 @@ class ClaudeStreamingTemplates:
         # usage limit → #1 overloaded → #2 timeout → #3 rate/limit → else #6.
         low = error_text.lower()
         if any(s in low for s in ("auth", "credential", "api key", "oauth")):
-            return ClassifiedError.of(ClaudeStreamingTemplates.error_auth(), "auth")
+            return ClassifiedError.of(ClaudeBannerTemplates.error_auth(), "auth")
         if "credit" in low or "usage limit" in low:
             return ClassifiedError.of(
-                ClaudeStreamingTemplates.error_credit_limit(), "credit_limit"
+                ClaudeBannerTemplates.error_credit_limit(), "credit_limit"
             )
         if "overloaded" in low or "503" in low or "529" in low:
             return ClassifiedError.of(
-                ClaudeStreamingTemplates.error_server(), "server_overloaded"
+                ClaudeBannerTemplates.error_server(), "server_overloaded"
             )
         if "timeout" in low:
             return ClassifiedError.of(
-                ClaudeStreamingTemplates.error_timeout(), "timeout"
+                ClaudeBannerTemplates.error_timeout(), "timeout"
             )
         if "rate" in low or "limit" in low:
             return ClassifiedError.of(
-                ClaudeStreamingTemplates.error_limit(), "rate_limit"
+                ClaudeBannerTemplates.error_limit(), "rate_limit"
             )
-        return ClassifiedError.of(ClaudeStreamingTemplates.error_server(), "unknown")
-
-    @staticmethod
-    def thinking_prefix() -> str:
-        return "🤔 "
+        return ClassifiedError.of(ClaudeBannerTemplates.error_server(), "unknown")
 
     @staticmethod
     def retry_message(attempt_info: str) -> str:
