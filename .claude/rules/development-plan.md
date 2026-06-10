@@ -74,6 +74,7 @@ Strict order. No skip. No reorder. No parallel. The whole post-work runs in a fr
 
 | Phase | Status | Design | Plan |
 |---|---|---|---|
+| doctor-reschedule — [📅 Перенести] on doctor-1st/doctor-2nd sub-cards, exact copy of canonical reschedule (LLM reason → calendar, ACTION_EXTENDED chain, reason quote on card+list) | designed | `docs/plans/2026-06-10-doctor-reschedule-design.md` | — |
 
 ### ad_telegram (public lead capture — 3 phases, AD1→AD2→AD3)
 | Phase | Status | Design | Plan |
