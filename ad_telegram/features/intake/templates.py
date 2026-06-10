@@ -211,13 +211,11 @@ class AdIntakeTemplates:
 
     @staticmethod
     def submit_failed() -> str:
-        # Mirrors btn_submit() label so the instruction names the exact button
-        # still attached to this screen (handlers keep _summary_kb on error).
         return _t(
-            ru="Заявка не отправилась 😔\nНажмите «✅ Отправить» ещё раз.",
+            ru="Что-то пошло не так, попробуйте позже. Менеджер уведомлён 🙏",
             uz=(
-                "Ariza yuborilmadi 😔\n"
-                "«✅ Yuborish» tugmasini yana bir marta bosing."
+                "Nimadir xato ketdi, keyinroq urinib ko'ring. "
+                "Menejer xabardor qilindi 🙏"
             ),
         )
 
