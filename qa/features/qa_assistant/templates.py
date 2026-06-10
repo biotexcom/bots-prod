@@ -38,3 +38,12 @@ class QATemplates:
                 "Savolingizni yozing 👇"
             ),
         )
+
+    @staticmethod
+    def could_not_answer() -> str:
+        # Surface catch-all (design §2.8): the assistant has no Cancel button, so
+        # the banner just invites a re-ask.
+        return _t(
+            ru="⚠️ Не получилось ответить. Задайте вопрос ещё раз.",
+            uz="⚠️ Javob berib bo'lmadi. Savolni qaytadan yuboring.",
+        )

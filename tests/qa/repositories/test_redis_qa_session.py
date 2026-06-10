@@ -49,3 +49,24 @@ async def test_separate_users(session: RedisQASession) -> None:
     await session.add_msg_id(2, 20)
     assert await session.get_msg_ids(1) == [10]
     assert await session.get_msg_ids(2) == [20]
+
+
+async def test_pairs_roundtrip_and_cap_trim(session: RedisQASession) -> None:
+    for i in range(25):
+        await session.add_pair(7, f"q{i}", f"a{i}")
+    pairs = await session.get_pairs(7)
+    assert len(pairs) <= 20  # soft cap on pair count
+    assert pairs[-1] == ("q24", "a24")  # newest kept
+    assert all(isinstance(p, tuple) for p in pairs)
+    await session.clear(7)
+    assert await session.get_pairs(7) == []
+
+
+async def test_clear_removes_both_msg_ids_and_history(
+    session: RedisQASession,
+) -> None:
+    await session.add_msg_id(7, 100)
+    await session.add_pair(7, "q", "a")
+    await session.clear(7)
+    assert await session.get_msg_ids(7) == []
+    assert await session.get_pairs(7) == []

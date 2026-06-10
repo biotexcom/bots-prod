@@ -7,14 +7,18 @@ from libs.services.claude_process_manager import ClaudeProcessManager
 from qa.services.qa_tab_service import QATabService
 
 
-async def test_enter_starts_process() -> None:
+async def test_enter_cleans_and_returns_prompt() -> None:
     pm = AsyncMock(spec=ClaudeProcessManager)
     sess = AsyncMock(spec=RedisQASession)
     svc = QATabService(process_manager=pm, qa_session=sess)
 
     text = await svc.enter(42)
 
-    pm.start.assert_awaited_once_with(42)
+    # Process-per-question: entry does NOT pre-spawn; it is the catch-all cleanup
+    # (cancel stray runner + reap orphan process + clear stale history).
+    pm.start.assert_not_awaited()
+    pm.stop_background.assert_called_once_with(42)
+    sess.clear.assert_awaited_once_with(42)
     assert "Помощник" in text or "Yordamchi" in text
 
 

@@ -14,6 +14,7 @@ from libs.services.claude_runner import fire_and_forget_stream, run_once
 from libs.telegram.llm_message import send_llm_text
 from libs.templates.claude_banners import ClaudeBannerTemplates
 from qa.features.qa_assistant.states import QASg
+from qa.features.qa_assistant.templates import QATemplates
 from qa.repositories.redis_qa_session import RedisQASession
 
 if TYPE_CHECKING:
@@ -22,6 +23,18 @@ if TYPE_CHECKING:
 logger = structlog.get_logger(__name__)
 
 router = Router(name="qa_handler")
+
+
+def build_qa_prompt(pairs: list[tuple[str, str]], question: str) -> str:
+    """Feed the within-visit history into each fresh process (design §2.1/§2.2):
+    no pairs → just the question; otherwise a compact prior-dialogue block + the
+    new question. Conversational continuity comes from THIS, not a warm process."""
+    if not pairs:
+        return question
+    dialogue = "\n".join(
+        f"Менеджер: {q}\nАссистент: {a}" for q, a in pairs
+    )
+    return f"ПРЕДЫДУЩИЙ ДИАЛОГ:\n{dialogue}\n\nНОВЫЙ ВОПРОС: {question}"
 
 
 async def on_question_logic(
@@ -33,37 +46,51 @@ async def on_question_logic(
     qa_session: RedisQASession,
     state: FSMContext,
 ) -> None:
-    final_text, error_text = await run_once(
-        bot,
-        telegram_id,
-        process_manager,
-        question,
-    )
-
-    if error_text is not None:
-        # ERROR: a Claude-process failure is prod-reachable infra and MUST reach
-        # the Telegram error topic (.claude/rules/error-handling.md §3). The user
-        # still gets a classified banner below — this is for operator visibility.
-        logger.error(
-            "qa_claude_error",
-            tid=telegram_id,
-            question=question,
-            error=error_text,
+    try:
+        pairs = await qa_session.get_pairs(telegram_id)
+        prompt = build_qa_prompt(pairs, question)
+        final_text, error_text = await run_once(
+            bot, telegram_id, process_manager, prompt
         )
-        final_text = ClaudeBannerTemplates.classify_error(error_text).text
-    else:
-        final_text = final_text or "..."
 
-    current = await state.get_state()
-    if current != QASg.waiting_response.state:
-        return
+        if error_text is not None:
+            # A Claude-process failure is prod-reachable infra: route by severity
+            # (serious → error topic) and ALWAYS reply with a banner — never a
+            # silent dead-end (.claude/rules/error-handling.md §3, logging.md §5).
+            classified = ClaudeBannerTemplates.classify_error(error_text)
+            log = logger.error if classified.severity == "serious" else logger.warning
+            log(
+                "qa_claude_error",
+                tid=telegram_id,
+                question=question,
+                error=error_text,
+                category=classified.category,
+                severity=classified.severity,
+            )
+            banner = (
+                QATemplates.could_not_answer()
+                if classified.category == "unknown"
+                else classified.text
+            )
+            await send_llm_text(bot, telegram_id, banner)
+            return
+        if not final_text:
+            logger.error("qa_empty_answer", tid=telegram_id, question=question)
+            await send_llm_text(bot, telegram_id, QATemplates.could_not_answer())
+            return
 
-    final_msgs = await send_llm_text(bot, telegram_id, final_text)
-
-    for msg in final_msgs:
-        await qa_session.add_msg_id(telegram_id, msg.message_id)
-    await state.set_state(QASg.waiting_question)
-    logger.info("qa_answer_sent", tid=telegram_id, question=question, answer=final_text)
+        final_msgs = await send_llm_text(bot, telegram_id, final_text)
+        for msg in final_msgs:
+            await qa_session.add_msg_id(telegram_id, msg.message_id)
+        await qa_session.add_pair(telegram_id, question, final_text)
+        logger.info(
+            "qa_answer_sent", tid=telegram_id, question=question, answer=final_text
+        )
+    finally:
+        # Guarded reset (design §2.5): always free the lock, but never clobber a
+        # concurrent /start that already moved the shared FSM to None.
+        if (await state.get_state()) == QASg.waiting_response.state:
+            await state.set_state(QASg.waiting_question)
 
 
 @router.message(StateFilter(QASg.waiting_question), F.text)
