@@ -8,7 +8,11 @@ import pytest
 import structlog.testing
 
 from libs.i18n import _lang_var
-from libs.templates.claude_banners import ClaudeBannerTemplates, log_claude_error
+from libs.templates.claude_banners import (
+    ClassifiedError,
+    ClaudeBannerTemplates,
+    log_claude_error,
+)
 
 
 @pytest.fixture
@@ -110,6 +114,12 @@ def test_banner_or_known_category_keeps_classified_text() -> None:
     classified = ClaudeBannerTemplates.classify_error("timeout")
     assert classified.banner_or("FALLBACK") == classified.text
     assert classified.banner_or("FALLBACK") != "FALLBACK"
+
+
+def test_classified_error_has_no_of_constructor() -> None:
+    # The vestigial second constructor existed only to derive `severity`
+    # (deleted in claude-sdk-memory). One spelling of construction only.
+    assert not hasattr(ClassifiedError, "of")
 
 
 def test_classified_error_has_no_severity_field() -> None:

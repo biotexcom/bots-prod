@@ -30,10 +30,6 @@ class ClassifiedError:
     text: str
     category: ErrorCategory
 
-    @classmethod
-    def of(cls, text: str, category: ErrorCategory) -> ClassifiedError:
-        return cls(text=text, category=category)
-
     def banner_or(self, fallback: str) -> str:
         """The user banner: the category's shared text, or `fallback` when the
         error is unclassified (the surface's own «could not …» wording)."""
@@ -94,20 +90,28 @@ class ClaudeBannerTemplates:
         # else #6.
         low = error_text.lower()
         if any(s in low for s in ("auth", "credential", "api key", "oauth")):
-            return ClassifiedError.of(ClaudeBannerTemplates.error_auth(), "auth")
+            return ClassifiedError(
+                text=ClaudeBannerTemplates.error_auth(), category="auth"
+            )
         if "credit" in low or "usage limit" in low:
-            return ClassifiedError.of(
-                ClaudeBannerTemplates.error_credit_limit(), "credit_limit"
+            return ClassifiedError(
+                text=ClaudeBannerTemplates.error_credit_limit(), category="credit_limit"
             )
         if "overloaded" in low or "503" in low or "529" in low:
-            return ClassifiedError.of(
-                ClaudeBannerTemplates.error_server(), "server_overloaded"
+            return ClassifiedError(
+                text=ClaudeBannerTemplates.error_server(), category="server_overloaded"
             )
         if "timeout" in low:
-            return ClassifiedError.of(ClaudeBannerTemplates.error_timeout(), "timeout")
+            return ClassifiedError(
+                text=ClaudeBannerTemplates.error_timeout(), category="timeout"
+            )
         if any(s in low for s in ("rate limit", "rate_limit", "ratelimit", "429")):
-            return ClassifiedError.of(ClaudeBannerTemplates.error_limit(), "rate_limit")
-        return ClassifiedError.of(ClaudeBannerTemplates.error_server(), "unknown")
+            return ClassifiedError(
+                text=ClaudeBannerTemplates.error_limit(), category="rate_limit"
+            )
+        return ClassifiedError(
+            text=ClaudeBannerTemplates.error_server(), category="unknown"
+        )
 
     @staticmethod
     def retry_message(attempt_info: str) -> str:
