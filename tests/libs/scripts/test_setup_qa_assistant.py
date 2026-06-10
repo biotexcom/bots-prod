@@ -1,9 +1,10 @@
 """Lock setup_qa_assistant.sh output (Phase: potential-skills).
 
 Runs the REAL script inside a throwaway copy of scripts/ + docs/ so PROJECT_ROOT
-resolves to tmp_path and nothing in the repo is touched. Both call AND potential
-ship as Claude Code Skills (one SKILL.md per flat manager spec, folder-prefixed
-<proj>-<stem>) plus a generated two-section specs-index. There is no eager
+resolves to tmp_path and nothing in the repo is touched. Every _SKILL_PROJECTS
+project (call, potential, qa) ships as Claude Code Skills (one SKILL.md per flat
+manager spec, folder-prefixed <proj>-<stem>) plus a generated per-project-section
+specs-index. There is no eager
 .claude/rules/ copy any more. These are SYNC tests — the script is a subprocess,
 no asyncio involved.
 """
@@ -22,7 +23,7 @@ _EXPECTED_DENY = {"Edit", "Write", "Bash", "NotebookEdit", "Read"}
 
 # Projects whose flat manager specs ship as Skills (mirror of the script's
 # SKILL_PROJECTS). Adding a project here + in the script is the only edit needed.
-_SKILL_PROJECTS = ("call", "potential")
+_SKILL_PROJECTS = ("call", "potential", "qa")
 
 
 def _copy_sandbox(tmp_path: Path) -> None:
@@ -147,6 +148,7 @@ def test_specs_index_has_both_sections_and_lists_every_skill(tmp_path: Path) -> 
     assert body.startswith("---\nname: specs-index\n"), "specs-index needs frontmatter"
     assert "## Обзвон" in body, "specs-index missing the Обзвон section"
     assert "## Потенциальные" in body, "specs-index missing the Потенциальные section"
+    assert "## Помощник (❓)" in body, "specs-index missing the Помощник section"
     for proj in _SKILL_PROJECTS:
         for stem in _flat_specs(tmp_path, proj):
             # Require a full entry line WITH a non-empty title — a substring check
@@ -173,11 +175,16 @@ def test_no_rules_dir_created(tmp_path: Path) -> None:
 
 
 def test_script_fails_when_no_call_specs(tmp_path: Path) -> None:
-    # Locks the fail-loud guard: a checkout that lost docs/call/*.md must abort
+    # Locks the fail-loud guard: a checkout that lost docs/<proj>/*.md must abort
     # (exit != 0), not silently ship an assistant with an empty specs-index.
+    # docs/qa/system/ must SURVIVE (the script copies assistant-claude.md from
+    # there), so for qa only the flat specs are removed — otherwise the script
+    # would fail on the cp instead of the zero-skills guard under test.
     _copy_sandbox(tmp_path)
     shutil.rmtree(tmp_path / "docs" / "call")
     shutil.rmtree(tmp_path / "docs" / "potential")
+    for flat in (tmp_path / "docs" / "qa").glob("*.md"):
+        flat.unlink()
     result = _run_script(tmp_path)
     assert result.returncode != 0, "script must fail when no manager specs exist"
     assert "no manager specs" in result.stderr.lower(), result.stderr

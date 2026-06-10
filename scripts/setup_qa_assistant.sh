@@ -9,7 +9,7 @@ QA_DIR="$PROJECT_ROOT/qa-assistant"
 # disclosure: only the skill DESCRIPTIONS load at session start; a spec body
 # loads only when its topic is asked). Add a project here once its flat specs
 # carry skill frontmatter — one word, zero other edits.
-SKILL_PROJECTS=(call potential)
+SKILL_PROJECTS=(call potential qa)
 
 echo "Setting up qa-assistant project (refreshing specs)..."
 mkdir -p "$QA_DIR/.claude"
@@ -47,11 +47,12 @@ mkdir -p "$INDEX_DIR"
     echo "Find the topic below, then open its skill by name and answer strictly from it."
 } > "$INDEX_DIR/SKILL.md"
 
-# Russian section header per project (the manager only knows these two names).
+# Russian section header per project (the manager only knows these names).
 section_title() {
     case "$1" in
         call) echo "Обзвон" ;;
         potential) echo "Потенциальные" ;;
+        qa) echo "Помощник (❓)" ;;
         *) echo "$1" ;;
     esac
 }

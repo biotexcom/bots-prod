@@ -1,7 +1,7 @@
 """Drift-locks for the manager-skill structure rules (CLAUDE.md § ENGLISH SKILLS).
 
-Two locks, both over `docs/potential/*.md` and `docs/call/*.md` (non-recursive —
-`system/` excluded):
+Two locks, both over `docs/<project>/*.md` for every SKILL_PROJECTS project
+(non-recursive — `system/` excluded):
 
 1. STRICT-RULE banner — every flat manager skill carries the banner block right
    after its H1. The banner is mandated by CLAUDE.md § SPEC SYNC; 8 of 14 files
