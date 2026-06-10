@@ -43,6 +43,20 @@ carries the full typed phone — PII is allowed in log FIELDS per `logging.md` �
 |---|---|---|
 | `candidate_fold_failed` | a contact's stored stage-date payload is corrupt (`ValueError`/`KeyError`); the row is skipped in the list AND the filter counts, logged at ERROR → forwarded to the error topic | `contact_id` |
 
+## Claude engine — Agent SDK session memory (claude-sdk-memory phase)
+Engine/session events shared by all three Claude surfaces (QA assistant + both
+normalizer tiers). The full per-event table (fields, levels, semantics) lives in
+`docs/potential/system/logging-events.md` § Normalizer; key additions:
+| Event | Level | Meaning |
+|---|---|---|
+| `claude_session_resume_failed` | WARNING | resume fallback — ONE silent fresh retry; the ONE non-error Claude event |
+| `claude_session_cleared` | INFO | a memory-deletion boundary ran (confirm / cancel / entry / tab-leave) |
+| `claude_transcript_appended` / `claude_transcript_loaded` | DEBUG / INFO | SDK Redis mirror write / resume hydration read |
+| `claude_mirror_append_failed` | WARNING | the SDK dropped a mirror batch after 3 retries — a memory hole, the turn unaffected |
+Routing change (design §2.5): every `classify_error` consumer (`qa_claude_error`,
+`normalizer_claude_error`, `normalizer_translation_error`) now logs at ERROR —
+the transient/serious severity split is removed; ALL Claude errors reach the topic.
+
 ## Scheduler (`libs/scheduler/scheduler.py`)
 The APScheduler engine surfaces a crashing timed job via an `EVENT_JOB_ERROR`
 listener (APScheduler swallows job exceptions by default). This replaces the old
