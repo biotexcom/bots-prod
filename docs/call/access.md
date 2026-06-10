@@ -10,12 +10,12 @@ description: Use when the manager asks why the bot does not reply to her typed m
 > NO code, NO variable names, NO database columns, NO programming terms.
 > Every rule must be understandable by a non-technical person looking at the Telegram screen.
 
-Обзвон works in a private chat with the bot. It is driven by **buttons** — she taps, she does not type. There is exactly one place where she types.
+The call surface works in a private chat with the bot. It is driven by **buttons** — she taps, she does not type. There is exactly one place where she types.
 
 ## When she may type and when she may not
 
-- **Everywhere except adding a contact** — typing does nothing useful. If she sends any text, the bot answers `👆 Используйте кнопки меню` / `👆 Menyu tugmalaridan foydalaning`, then removes BOTH her message and that reply after a few seconds, leaving the screen clean. She should use the buttons instead.
-- **While adding a contact** (after she pressed `➕ Добавить анкету` and the bot asks for a phone) — here only **text** is accepted. If she sends a photo, sticker, voice or anything that is not text, the bot answers `✍️ Отправь текстом, пожалуйста` / `✍️ Iltimos, matn yuboring`, and again both messages disappear after a few seconds while the phone prompt stays (see `call-add-contact`).
+- **Everywhere except adding a contact** — typing does nothing useful. If she sends any text, the bot answers with the 👆 "use the menu buttons" message (§"All strings"), then removes BOTH her message and that reply after a few seconds, leaving the screen clean. She should use the buttons instead.
+- **While adding a contact** (after she pressed ➕ Add contact and the bot asks for a phone) — here only **text** is accepted. If she sends a photo, sticker, voice or anything that is not text, the bot answers with the ✍️ "send it as text, please" message (§"All strings"), and again both messages disappear after a few seconds while the phone prompt stays (see `call-add-contact`).
 
 Commands like `/start` always go through — they are never blocked.
 
@@ -25,9 +25,20 @@ If she taps the same button several times very fast, only the first tap counts �
 
 ## When the bot does not let her in
 
-- If she has **no access** at all, tapping or writing shows `У вас нет доступа` / `Sizda ruxsat yo'q` once (then the bot stays silent so it does not spam her).
-- If her access was **turned off**, she sees `Ваш доступ отключён` / `Sizning ruxsatingiz bekor qilingan` once. After that the bot no longer responds until access is restored.
+- If she has **no access** at all, tapping or writing shows the "you have no access" message (§"All strings") once (then the bot stays silent so it does not spam her).
+- If her access was **turned off**, she sees the "your access is turned off" message (§"All strings") once. After that the bot no longer responds until access is restored.
 
 ## A contact that is no longer there
 
-If she taps a contact button (a numbered button, or a `📣` ad badge) for a woman who has already left the list (for example one she sent to the trash), the bot shows a small popup `Контакт удалён или не найден` / `Kontakt o'chirilgan yoki topilmadi`. The woman simply disappears with the next list (see `call-batch-list`).
+If she taps a contact button (a numbered button, or a `📣` ad badge) for a woman who has already left the list (for example one she sent to the trash), the bot shows the small "contact deleted or not found" popup (string in `call-batch-list`). The woman simply disappears with the next list (see `call-batch-list`).
+
+## Все строки (RU / UZ)
+
+**Messages**
+
+| RU | UZ |
+|---|---|
+| `👆 Используйте кнопки меню` | `👆 Menyu tugmalaridan foydalaning` |
+| `✍️ Отправь текстом, пожалуйста` | `✍️ Iltimos, matn yuboring` |
+| `У вас нет доступа` | `Sizda ruxsat yo'q` |
+| `Ваш доступ отключён` | `Sizning ruxsatingiz bekor qilingan` |

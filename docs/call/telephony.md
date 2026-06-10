@@ -16,7 +16,7 @@ Each trainee has her **own phone line** inside the calling system, with her own 
 
 1. Open the softphone.
 2. Sign in to **her own** line.
-3. Set the status to «В сети» (online / working).
+3. Set the status to online — the softphone names this status with the word quoted inside the 🛑 "line is not online" message below.
 
 If the softphone is closed or her status is not online, nothing dials. When everything is ready, pressing 📞 on a card rings from **her** line to the woman's number, and she hears the ringing in her headset.
 
@@ -27,14 +27,14 @@ These appear on the card the moment she presses 📞, when the call cannot even 
 | Message RU | Message UZ | What it means / what to do |
 |---|---|---|
 | `🛑 Ваш SIP номер не работает` | `🛑 Sizning SIP raqamingiz ishlamayapti` | Her line is missing or was not found. She cannot fix this herself — tell the person who sets up the lines. |
-| `🛑 Линия не в сети — проверьте, что в софтфоне выбрана ваша линия и стоит статус «В сети»` | `🛑 Liniya tarmoqda yo'q — softfonda o'z liniyangiz tanlangani va «Tarmoqda» holati turganini tekshiring` | The softphone is not online. Open it, pick her own line, and set the status to «В сети». |
+| `🛑 Линия не в сети — проверьте, что в софтфоне выбрана ваша линия и стоит статус «В сети»` | `🛑 Liniya tarmoqda yo'q — softfonda o'z liniyangiz tanlangani va «Tarmoqda» holati turganini tekshiring` | The softphone is not online. Open it, pick her own line, and set the online status. |
 | `⚠️ Проблемы с телефонией, попробуйте через полчаса` | `⚠️ Telefoniya muammosi, yarim soatdan keyin urinib ko'ring` | The whole calling system is down. Nothing she can do — wait about half an hour and try again. |
 
 For all three the call button stays, so she can retry once the cause is fixed.
 
 ## "The call got lost"
 
-If her status is not online, or the softphone is not properly signed in, a call can ring and then quietly vanish. The fix is the same — re-check that the softphone is online with her line selected. If the card looks stuck, one tap on 🔄 Обновить recovers it (see `call-refresh`).
+If her status is not online, or the softphone is not properly signed in, a call can ring and then quietly vanish. The fix is the same — re-check that the softphone is online with her line selected. If the card looks stuck, one tap on 🔄 Refresh recovers it (see `call-refresh`).
 
 ## What she hears on the line — a cheat-sheet
 

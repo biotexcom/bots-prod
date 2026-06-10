@@ -1,43 +1,32 @@
 ---
 name: call-obzvon-guide
-description: Use for the big picture of обзвон — what it is, the daily cycle of calling assigned women, the two on-screen messages (the pinned tab anchor and the working message), and what /start does. Start here when the question is general rather than about one specific button or screen.
+description: Use for the big picture of the call tab — what the daily calling job is, the cycle of phoning assigned women, the two on-screen messages (the pinned tab anchor and the working message), and what /start does. Start here when the question is general rather than about one specific button or screen.
 ---
 
-# Обзвон — guide
+# 📞 Calling — the guide
 
 > **!! STRICT RULE !!**
 > This document describes ONLY what the manager sees in Telegram — buttons, messages, emojis, popups.
 > NO code, NO variable names, NO database columns, NO programming terms.
 > Every rule must be understandable by a non-technical person looking at the Telegram screen.
 
-## What обзвон is
+## What the calling job is
 
-Обзвон ("the calling") is the trainee's daily job of phoning women who are assigned to her. The bot hands her a batch of up to 10 women. For each one she opens the card, presses the call button, listens to what happens, and picks a result. Depending on the result the woman moves on — into Потенциальные, back into the calling queue on a timer, or into the trash.
+Calling is the trainee's daily job of phoning women who are assigned to her. The bot hands her a batch of up to 10 women. For each one she opens the card, presses the call button, listens to what happens, and picks a result. Depending on the result the woman moves on — into the Potential pipeline, back into the calling queue on a timer, or into the trash.
 
-Only women who can actually be called are handed out: a woman must have at least one Uzbek number. The bot calls through Uzbek lines and cannot dial a foreign number, so a woman with only foreign numbers never appears in a batch — she lives in Потенциальные instead (see `call-phones`).
+Only women who can actually be called are handed out: a woman must have at least one Uzbek number. The bot calls through Uzbek lines and cannot dial a foreign number, so a woman with only foreign numbers never appears in a batch — she lives in the Potential pipeline instead (see `call-phones`).
 
 ## Two messages on screen
 
-The обзвон surface is always **two separate messages**:
+The calling surface is always **two separate messages**:
 
-- A pinned **anchor** message — the three-line menu with the tab row underneath it:
-
-```
-☰
-📞 Обзвон
-💎 Потенциальные анкеты
-❓ Помощник
-
-[📞]  [💎]  [❓]
-```
-
-In Uzbek the same anchor reads:
+- A pinned **anchor** message — the three-line menu with the tab row underneath it (menu lines RU / UZ in §"All strings"):
 
 ```
 ☰
-📞 Qo'ng'iroqlar
-💎 Potensial anketalar
-❓ Yordamchi
+📞 Calling
+💎 Potential profiles
+❓ Assistant
 
 [📞]  [💎]  [❓]
 ```
@@ -48,7 +37,7 @@ The tabs live on the anchor (see `call-tabs`). The anchor stays put.
 
 ## The daily cycle
 
-Open the list → press a contact (a numbered button, or `📣` for a fresh ad lead) → the card opens → press 📞 → wait → read the result → pick a status → back to the list → next woman. When all 10 in the batch are done, `🔄 Новый список` brings the next 10.
+Open the list → press a contact (a numbered button, or `📣` for a fresh ad lead) → the card opens → press 📞 → wait → read the result → pick a status → back to the list → next woman. When all 10 in the batch are done, 🔄 New list brings the next 10.
 
 ## What `/start` does
 
@@ -57,7 +46,7 @@ Open the list → press a contact (a numbered button, or `📣` for a fresh ad l
 ## Where to read more
 
 - `call-telephony` — how a call physically goes out, the softphone and line, and the line errors.
-- `call-batch-list` — the call list, the numbered contact buttons (and the `📣` ad badge), the single 🔄 Новый список button, and `/start`.
+- `call-batch-list` — the call list, the numbered contact buttons (and the `📣` ad badge), the single 🔄 New list button, and `/start`.
 - `call-calling` — the contact card across its screens and every call result.
 - `call-refresh` — the refresh button during a call.
 - `call-disposition` — the buttons after a call and what happens to each woman next.
@@ -65,3 +54,13 @@ Open the list → press a contact (a numbered button, or `📣` for a fresh ad l
 - `call-tabs` — switching tabs and the colour/lock rules.
 - `call-phones` — the phone block on the card.
 - `call-access` — why the bot tells her to use the buttons, when she may type, and what no-access looks like.
+
+## Все строки (RU / UZ)
+
+**The anchor menu** (three lines under the `☰` symbol, which carries no language)
+
+| RU | UZ |
+|---|---|
+| `📞 Обзвон` | `📞 Qo'ng'iroqlar` |
+| `💎 Потенциальные анкеты` | `💎 Potensial anketalar` |
+| `❓ Помощник` | `❓ Yordamchi` |

@@ -10,7 +10,7 @@ description: Use when the manager asks about the phone block on a card — the o
 > NO code, NO variable names, NO database columns, NO programming terms.
 > Every rule must be understandable by a non-technical person looking at the Telegram screen.
 
-A woman's numbers are shown as one block at the top of the card — exactly the same block as on the Потенциальные card. It looks like this:
+A woman's numbers are shown as one block at the top of the card — exactly the same block as on the Potential card. It looks like this:
 
 ```
 📞+998901234567⭐💬📣
@@ -27,11 +27,11 @@ A woman's numbers are shown as one block at the top of the card — exactly the 
 
 Right after each number come its icons, with no spaces between them, always in this order:
 
-| Icon | RU | UZ |
-|---|---|---|
-| ⭐ | основной номер (звонит бот) | asosiy raqam (bot qo'ng'iroq qiladi) |
-| 💬 | открыть чат WhatsApp | WhatsApp chatini ochish |
-| 📣 / @имя | открыть чат Telegram | Telegram chatini ochish |
+| Icon | Meaning |
+|---|---|
+| ⭐ | the main number — the one the bot calls |
+| 💬 | opens the WhatsApp chat with that number |
+| 📣 / `@username` | opens the Telegram chat with that number |
 
 - `⭐` marks the main number — the one the bot calls. Whenever the woman has an Uzbek number, the ⭐ always sits on an Uzbek one (the bot moves it there on save). If she has no Uzbek number at all, no ⭐ is shown.
 - `💬` opens the WhatsApp chat with that number (clickable, via wa.me).
@@ -49,4 +49,4 @@ The bot calls through Uzbek phone lines, and those lines can only ring Uzbek num
 
 On the editing form the manager may mark **any** number as the main one — the form no longer blocks a foreign choice. On save the bot then fixes it for her: if the woman has any Uzbek number, the ⭐ ends up on an Uzbek one (her own Uzbek choice is kept if she marked one). A foreign number can still live on the card as a contact for WhatsApp or Telegram (💬 / 📣) — it just cannot be the one the bot calls.
 
-If **all** her numbers are foreign, the woman is still kept (in Потенциальные), but she cannot be called: no ⭐ is shown, she never appears in the call list, and pressing 📞 on her card answers with a popup (see `call-calling`).
+If **all** her numbers are foreign, the woman is still kept (in the Potential pipeline), but she cannot be called: no ⭐ is shown, she never appears in the call list, and pressing 📞 on her card answers with a popup (see `call-calling`).

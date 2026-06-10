@@ -17,62 +17,45 @@ The contact card opens when she taps a contact button (a numbered button, or a `
 A fully filled card looks like this:
 
 ```
-📋 Карточка контакта
+📋 Contact card
 📞+998901234567⭐💬📣
    @dilnoza
-👤 Дилнора Каримова
-🏙 Ташкент
-🎂 Возраст: 27
-📏 Рост: 165 см
-⚖️ Вес: 60 кг
+👤 Dilnora Karimova
+🏙 Tashkent
+🎂 Age: 27
+📏 Height: 165 cm
+⚖️ Weight: 60 kg
 📊 ИМТ: 22.0
-👶 Детей: 2
-🏥 Кесарево: 1
-🩸 Группа крови: II+
-
-[📞 Позвонить]
-[◀️ К списку]
+👶 Children: 2
+🏥 Caesareans: 1
+🩸 Blood type: II+
 ```
 
 (The phone line has no spaces — 📞 sits right against the number and the icons run on directly after it: `📞+998…⭐💬📣`. See `call-phones`.)
 
-The lines, always in this order, each shown **only if it is filled in**:
+The card body is the **same anketa block as the Potential main card**: the heading, then the phone block, then label-per-line details, each line shown **only if it is filled in**, always in this order — name, city, age, height, weight, BMI, children, caesareans, blood type. Every line format (RU / UZ) is tabled in `potential-main-card` ("anketa block labels", shared with this card). The only difference is the heading: this card opens with the "contact card" heading (§"All strings") instead of the Potential card's one.
 
-| Line | RU | UZ |
-|---|---|---|
-| heading | `📋 Карточка контакта` | `📋 Kontakt kartasi` |
-| phone block | (see `call-phones`) | — |
-| name | `👤 {имя}` | `👤 {имя}` |
-| city | `🏙 {город}` | `🏙 {shahar}` |
-| age | `🎂 Возраст: {N}` | `🎂 Yosh: {N}` |
-| height | `📏 Рост: {N} см` | `📏 Bo'y: {N} sm` |
-| weight | `⚖️ Вес: {N} кг` | `⚖️ Vazn: {N} kg` |
-| BMI | `📊 ИМТ: {NN}` (out of range: `… ⬆️ +{N} кг` / `… ⬇️ −{N} кг`) | `📊 ИМТ: {NN}` (`… ⬆️ +{N} kg` / `… ⬇️ −{N} kg`) |
-| children | `👶 Детей: {N}` | `👶 Bolalar: {N}` |
-| caesareans | `🏥 Кесарево: {N}` | `🏥 Kesarevo: {N}` |
-| blood type | `🩸 Группа крови: {…}` | `🩸 Qon guruhi: {…}` |
-
-A field that is empty is simply skipped — a brand-new lead may show only the heading, the phone and the name. The buttons are `[📞 Позвонить]` / `[📞 Qo'ng'iroq qilish]` and `[◀️ К списку]` / `[◀️ Ro'yxatga]`.
+A field that is empty is simply skipped — a brand-new lead may show only the heading, the phone and the name. The buttons are 📞 Call and ◀️ Back to list (labels in §"All strings").
 
 ## 2. During a call
 
-The instant she presses 📞 a short popup appears at the top — `📞 Звонок начат...` / `📞 Qo'ng'iroq boshlandi...` — then the card switches to:
+The instant she presses 📞 a short 📞 "call started" popup appears at the top (§"All strings") — then the card switches to:
 
 ```
-📞 Звонок идёт... Ожидайте ответа
+📞 Call in progress... Wait for the answer
 
-[🔄 Обновить]
+[🔄 Refresh]
 ```
 
-(`📞 Qo'ng'iroq davom etmoqda... Javobni kuting`). Only the refresh button `[🔄 Обновить]` / `[🔄 Yangilash]` is shown (see `call-refresh`). The moment the woman picks up, an edit button appears next to it:
+The "call in progress" text is in §"All strings". Only the 🔄 Refresh button is shown (label in `call-refresh`). The moment the woman picks up, an edit button appears next to it:
 
 ```
-📞 Звонок идёт... Ожидайте ответа
+📞 Call in progress... Wait for the answer
 
-[🔄 Обновить] [✏️ Изменить]
+[🔄 Refresh] [✏️ Edit]
 ```
 
-`✏️ Изменить` / `✏️ O'zgartirish` opens the Mini App to edit her details.
+✏️ Edit (label in §"All strings") opens the Mini App to edit her details.
 
 The edit button shows up only once the woman has picked up. The point of editing is to correct or fill in her details from what she says on the line, so it only makes sense while the trainee is actually talking to her — before an answer there is nothing to confirm, so the card stays minimal with just the call and back buttons.
 
@@ -84,7 +67,7 @@ When the call finishes the card shows the result. Each result has its own text, 
 
 | Result RU | Result UZ | 📞 stays? | Colour | Counts as processed |
 |---|---|---|---|---|
-| `✅ Дозвонилась (42 сек)` | `✅ Javob berdi (42 sek)` | No | Green | Yes |
+| `✅ Дозвонилась ({N} сек)` | `✅ Javob berdi ({N} sek)` | No | Green | Yes |
 | `📵 Не берёт трубку или недоступен` | `📵 Telefon ko'tarmayapti yoki mavjud emas` | Yes (after she picks a status) | Red | Yes |
 | `☎️ Занято` | `☎️ Band` | Yes (after she picks a status) | Red | Yes |
 | `💔 Звонок оборвался` | `💔 Qo'ng'iroq uzildi` | No | Red | Yes |
@@ -93,20 +76,20 @@ When the call finishes the card shows the result. Each result has its own text, 
 | `⚠️ Все линии заняты, попробуйте позже` | `⚠️ Barcha liniyalar band, keyinroq urinib ko'ring` | Yes | **Blue** | **No** |
 | `⚠️ Неизвестная ошибка, попробуйте ещё раз` | `⚠️ Noma'lum xato, qaytadan urinib ko'ring` | Yes (after she picks a status) | Red | Yes |
 
-The **Colour** and **Counts as processed** columns show the state **once she picks the matching status** for that result. Until an outcome is chosen the button stays **blue** and she is **not** counted as processed — even after she got through (`✅ Дозвонилась`). The two blue ones (no money / all lines busy) are temporary system problems with no status to pick — she is NOT counted as processed and can simply try again. For the others she must pick a status before she can leave the card (see `call-disposition`).
+The **Colour** and **Counts as processed** columns show the state **once she picks the matching status** for that result. Until an outcome is chosen the button stays **blue** and she is **not** counted as processed — even after the ✅ "got through" result. The two blue ones (no money / all lines busy) are temporary system problems with no status to pick — she is NOT counted as processed and can simply try again. For the others she must pick a status before she can leave the card (see `call-disposition`).
 
 ## 4. Errors shown before the call even starts
 
 If the call cannot start at all, the card shows the cause immediately:
 
-| Message RU | Message UZ | 📞 stays? | What it is |
-|---|---|---|---|
-| `🛑 Ваш SIP номер не работает` | `🛑 Sizning SIP raqamingiz ishlamayapti` | Yes | Her line problem — see `call-telephony` |
-| `🛑 Линия не в сети — проверьте, что в софтфоне выбрана ваша линия и стоит статус «В сети»` | `🛑 Liniya tarmoqda yo'q — softfonda o'z liniyangiz tanlangani va «Tarmoqda» holati turganini tekshiring` | Yes | Softphone not online — see `call-telephony` |
-| `⚠️ Проблемы с телефонией, попробуйте через полчаса` | `⚠️ Telefoniya muammosi, yarim soatdan keyin urinib ko'ring` | Yes | The calling system is down — see `call-telephony` |
-| `⚠️ Номер неверный, обзванивайте следующих` | `⚠️ Raqam noto'g'ri, keyingilarni qo'ng'iroq qiling` | No | The number in the base is bad; only `[◀️ К списку]` is shown and the woman goes to the trash |
+| Message | 📞 stays? | What it is |
+|---|---|---|
+| the 🛑 "your SIP number does not work" message (string in `call-telephony`) | Yes | Her line problem — see `call-telephony` |
+| the 🛑 "line is not online" message (string in `call-telephony`) | Yes | Softphone not online — see `call-telephony` |
+| the ⚠️ "problems with telephony, try in half an hour" message (string in `call-telephony`) | Yes | The calling system is down — see `call-telephony` |
+| the ⚠️ "wrong number, call the next ones" message (§"All strings") | No | The number in the base is bad; only ◀️ Back to list is shown and the woman goes to the trash |
 
-For the first three she can press 📞 again once the cause is fixed. For the **bad number** the bot acts on its own: it moves the woman to the trash and shows a short notification `Неверный номер — контакт перемещён в корзину` / `Notoʻgʻri raqam — kontakt savatga koʻchirildi`. Her outcome is set for her, so on the list her button turns **red** and she counts as done; only the back button remains on the card, and she leaves the list on the next `🔄 Новый список`.
+For the first three she can press 📞 again once the cause is fixed. For the **bad number** the bot acts on its own: it moves the woman to the trash and shows the short "wrong number — contact moved to the trash" notification (§"All strings"). Her outcome is set for her, so on the list her button turns **red** and she counts as done; only the back button remains on the card, and she leaves the list on the next 🔄 New list.
 
 ## 5. After she chooses a status
 
@@ -114,31 +97,26 @@ Once she picks a status (see `call-disposition`) the card shows two labelled sec
 
 ```
 📞+998901234567
-👤 Мария Иванова
+👤 Mariya Ivanova
 
-Результат звонка:
-📵 Не берёт трубку или недоступен
+Call result:
+📵 No pick-up or unreachable
 
-Выбранный статус:
-⏳ Абонент недоступен
+Chosen status:
+⏳ Unavailable
 
-[◀️ К списку]
+[◀️ Back to list]
 ```
 
-(This mock-up is shown in Russian only as an illustration; the Uzbek versions of every result and status line are in `call-disposition`.)
-
-The headers are `Результат звонка:` / `Qo'ng'iroq natijasi:` and `Выбранный статус:` / `Tanlangan holat:`. After choosing a status the 📞 button comes back only for "Не поговорили", "Ничего не слышно", "Гудки, не берёт" and "Занято" — for every other status only `[◀️ К списку]` stays. The `✏️ Изменить` button is shown when the woman answered, except for the statuses that send her to the trash.
+The two section headers ("call result" / "chosen status") are in §"All strings"; the result texts are in §3 above and the status texts in `call-disposition`. After choosing a status the 📞 button comes back only for 🔁 Did not talk, 🔇 No audio, 🔔 Ringing no pick-up and ☎️ Busy — for every other status only ◀️ Back to list stays. The ✏️ Edit button is shown when the woman answered, except for the statuses that send her to the trash.
 
 **A repeated call reopens the status buttons.** When 📞 stayed after the previous result and the trainee presses it to call the woman again, the card goes back through the calling view (§2) and, when the new result arrives, shows the status buttons once more — never the old "already chosen" view. This is why a re-called woman is never stuck without a way to set her outcome (see `call-disposition`).
 
-## 6. "Была в архиве" block
+## 6. The "was in archive" block
 
-If the woman was in the archive before, the card carries a small line near the top:
+If the woman was in the archive before, the card carries a small 🗑 "was in archive earlier" line near the top — with a count when it happened more than once (formats in §"All strings").
 
-- `🗑 Ранее была в архиве` / `🗑 Avval arxivda bo‘lgan`
-- with a count: `🗑 Ранее была в архиве (2 раза)` / `🗑 Avval arxivda bo‘lgan (2 marta)`
-
-It expands to show the date and reason of the earlier archiving.
+It expands to show `{date} — {reason}` for the latest archiving (date as `25.05.2026`). The reason is, in order of what is available: the note written when she was archived, or a short reason label (§"All strings" — "does not fit the criteria", "doctor declined", "manager's decision"), or — when she was trashed from the call surface — the status that trashed her (texts in `call-disposition`) / the "dead number" label (§"All strings").
 
 ## 7. Popups
 
@@ -146,4 +124,43 @@ Every popup on the card is a small strip across the top of the screen that fades
 
 ## 8. Pressing 📞 always rings the woman
 
-The bot rings Uzbek numbers (see `call-phones`), and the star is always placed on an Uzbek number, so the number the bot dials is always Uzbek. A woman whose numbers are all foreign normally never reaches the call list. When the trainee presses `[📞 Позвонить]` the bot always places the call to the starred number — there is no separate "only Uzbek numbers" popup. The telephony is the final judge of reachability: a wrong or unreachable number is handled like any other failed call (and can be sent to the trash).
+The bot rings Uzbek numbers (see `call-phones`), and the star is always placed on an Uzbek number, so the number the bot dials is always Uzbek. A woman whose numbers are all foreign normally never reaches the call list. When the trainee presses 📞 Call the bot always places the call to the starred number — there is no separate "only Uzbek numbers" popup. The telephony is the final judge of reachability: a wrong or unreachable number is handled like any other failed call (and can be sent to the trash).
+
+## Все строки (RU / UZ)
+
+**Card heading and section headers**
+
+| RU | UZ |
+|---|---|
+| `📋 Карточка контакта` | `📋 Kontakt kartasi` |
+| `Результат звонка:` | `Qo'ng'iroq natijasi:` |
+| `Выбранный статус:` | `Tanlangan holat:` |
+
+**Buttons**
+
+| RU | UZ |
+|---|---|
+| `📞 Позвонить` | `📞 Qo'ng'iroq qilish` |
+| `◀️ К списку` | `◀️ Ro'yxatga` |
+| `✏️ Изменить` | `✏️ O'zgartirish` |
+
+**Popups and texts**
+
+| RU | UZ |
+|---|---|
+| `📞 Звонок начат...` | `📞 Qo'ng'iroq boshlandi...` |
+| `📞 Звонок идёт... Ожидайте ответа` | `📞 Qo'ng'iroq davom etmoqda... Javobni kuting` |
+| `⚠️ Номер неверный, обзванивайте следующих` | `⚠️ Raqam noto'g'ri, keyingilarni qo'ng'iroq qiling` |
+| `Неверный номер — контакт перемещён в корзину` | `Notoʻgʻri raqam — kontakt savatga koʻchirildi` |
+
+**The "was in archive" block** (RU picks the count word: 1 → `раз` / 2–4 → `раза` / 5+ → `раз`)
+
+| RU | UZ |
+|---|---|
+| `🗑 Ранее была в архиве` | `🗑 Avval arxivda bo‘lgan` |
+| `🗑 Ранее была в архиве ({count} {раз/раза})` | `🗑 Avval arxivda bo‘lgan ({count} marta)` |
+| `не подходит по критериям` | `mezonlarga mos kelmaydi` |
+| `отказ врача` | `shifokor rad etdi` |
+| `решение менеджера` | `menejer qarori` |
+| `мёртвый номер` | `ishlamaydigan raqam` |
+| `архив` | `arxiv` |
