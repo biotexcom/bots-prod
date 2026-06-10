@@ -27,7 +27,7 @@ from pathlib import Path
 
 _ROOT = Path(__file__).resolve().parents[3]
 _DOCS = _ROOT / "docs"
-_PROJECTS = ("potential", "call", "ad_telegram")
+_PROJECTS = ("potential", "call", "ad_telegram", "qa")
 
 # Genuine manager-facing product tokens — stripped before the strict scan.
 _ALLOW = re.compile(r"\bWhatsApp\b|\bWebApp\b|\bwa\.me\b|\bt\.me\b")
@@ -50,7 +50,7 @@ _FORBIDDEN = re.compile(
 # frontmatter. Covers call + potential — both ship as Skills (potential migrated
 # in the potential-skills phase). New SKILL_PROJECTS add themselves here.
 _FRONTMATTER = re.compile(r"\A---\n(.*?)\n---\n", re.DOTALL)
-_SKILL_PROJECTS = ("call", "potential")
+_SKILL_PROJECTS = ("call", "potential", "qa")
 
 
 def _flat_md_files() -> Iterator[Path]:
