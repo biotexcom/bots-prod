@@ -360,16 +360,40 @@ surfaces use `run_once`).
 - Cleanup: `leave_claude_surface` deletes transcript + pointer keys.
 - Drift-locks: content-filter 20×3=60 unchanged; docs Cyrillic lock green.
 
-## 11. Deploy notes
+## 11. Deploy notes (facts VERIFIED on prod 2026-06-10)
 
-- New dependency in the image; decide bundled-vs-system CLI (§13) so prod
-  doesn't run two CLI versions.
-- claude-auth volume keeps OAuth creds; `CLAUDE_CONFIG_DIR` unchanged;
-  add `cleanupPeriodDays: 7` to its `settings.json`.
+- **CLI version drift is REAL:** the image installs `@anthropic-ai/claude-code`
+  via npm UNPINNED (`deployment/Dockerfile:57`) — prod currently runs
+  **2.1.156** (frozen at last build) while SDK 0.2.95 bundles **2.1.170**
+  (`claude_agent_sdk/_bundled/claude`). Lean resolution: switch the engine to
+  the SDK's bundled CLI and DELETE the npm global install from the Dockerfile —
+  ONE source of truth, version pinned via `uv.lock`, moves atomically with the
+  SDK dependency. Confirm at Plan that the bundled CLI serves both consumers
+  (it lives read-only in site-packages — compatible with the read-only
+  container).
+- **read-only container + SDK temp dirs: COMPATIBLE.** The api service runs
+  `read_only: true` with `tmpfs /tmp:64m` (`deployment/compose.yaml:121-127`);
+  the SDK's resume materialization uses `mkdtemp` under `/tmp` — works; 64 MB
+  is ample for KB–MB transcripts (note the cap if transcripts ever grow).
+- **api container memory limit is 1 GiB with a 488 MiB baseline (measured)** —
+  each `claude` CLI is a Node process (~200–400 MB) INSIDE that cgroup; two
+  concurrent questions can hit the cap → OOM-kill. Host has ~2.8 GB available.
+  **At Plan decide BOTH knobs:** raise the api limit (e.g. 2 GiB in compose)
+  AND/OR the global `Semaphore(2)` from §9.1.
+- **Old prod sessions are a non-issue (measured):** `/app/.claude/projects` =
+  2.4 MB, 115 `.jsonl`, only 7 older than 7 days. One `rm -rf` of the projects
+  dir at deploy + `cleanupPeriodDays: 7` going forward.
+- claude-auth volume keeps OAuth creds; `CLAUDE_CONFIG_DIR=/app/.claude`
+  unchanged; add `cleanupPeriodDays: 7` to its `settings.json`.
 - Quota: resume + cache-bust #42338 raises draw; ~5 % baseline leaves room;
   check the "Agent SDK" usage line after 2026-06-15.
-- Sequencing: the `claude-cli-rework` phase finishes its post-work FIRST
-  (separate session, already queued); this phase's Plan/Execute start after.
+- **Plan B (explicit):** if the SDK proves immature on prod, fall back to raw
+  `claude -p --resume <sid>` inside the same `ClaudeProcessManager` — the
+  Redis pointer logic, boundaries, banners, animation and ✏️ rule all stay;
+  only the transport internals revert.
+- Sequencing: `claude-cli-rework` post-work is DONE; **deploy the current
+  ~45-commit master→main backlog BEFORE this phase's Execute** so the new
+  memory ships as its own small deploy.
 
 ## 12. Edge cases
 
