@@ -137,6 +137,10 @@ The text is automatically translated and saved. Depending on the action:
   The `[✅ Yes]` / `[❌ No]` labels are in the §"Confirm buttons" table below. The manager's text and Claude's response stay visible above. After `[✅ Yes]` or `[❌ No]` — all messages cleaned up, screen shows the list (or returns to the preconfirm screen on `[❌ No]`).
 - **COC extend (1):** saves directly, card updates, messages cleaned up.
 
+### 2.9. Buttons on an expired note
+
+A message with `[✅ Confirm] [✏️ Edit] [◀ Cancel]` (or an error banner / ❓ question with its buttons) can outlive its dialog — the manager pressed /start mid-note, paused for days, or the bot restarted. Pressing ANY button on such an expired note gives one uniform outcome: the buttons disappear from that message and the bot sends the session-expired notice (verbatim in the §"Notices" table below). Nothing is saved and nothing is lost — the note was never confirmed. The manager re-opens the card and starts the action again. Other old messages may still show buttons; each tap gets the same notice.
+
 ## 3. Treatment merge
 
 When adding to an **existing treatment** (e.g. doctor prescribed another drug), the bot combines the new input with the existing treatment text into one coherent description. The same `[✅ Confirm] [✏️ Edit] [◀ Cancel]` buttons appear.
@@ -197,6 +201,12 @@ Complete reference of every on-screen string this flow can show. Uzbek is verbat
 | `⏳ Запускаюсь` | `⏳ Ishga tushyapman` |
 | `⏳ Повторная попытка (…), подождите...` | `⏳ Qayta urinish (…), kuting...` |
 | `🔄 Контекст сжимается, подождите...` | `🔄 Kontekst siqilmoqda, kuting...` |
+
+**Notices**
+
+| RU | UZ |
+|---|---|
+| `⚠️ Сессия истекла, начни заново` | `⚠️ Sessiya tugadi, qaytadan boshla` |
 
 **Spam-block / wrong-type replies**
 

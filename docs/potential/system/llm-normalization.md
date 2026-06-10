@@ -20,6 +20,7 @@ Cross-link only; never edit them here.
 | Shared infra banners + classification | `libs/templates/claude_banners.py::ClaudeBannerTemplates` (`classify_error` → `ClassifiedError`) — shared by every Claude-CLI flow |
 | Spam guard during processing | `potential/middleware/normalizer_kill.py` (moved out of `libs/`; + content-filter) |
 | Per-action prompt | `libs/templates/flows.py::FlowPrompts` / per-action `ActionPrompts` |
+| Stale flow-step catch-all (dead `fls:` clicks) | `potential/features/potential_pipeline/handlers/stale_flow_button.py` (`on_stale_flow_button`, `create_stale_flow_button_router`) — included LAST in `register_all` |
 
 ## Engine — Agent SDK `query()`, process-per-question (kills #3187 + the wedge)
 
@@ -166,6 +167,38 @@ The banner is sent on the SOURCE surface (the flow leaves the busy window for
 question already reaped the process — no deliberate `stop_background` kill
 remains in the CLI (the only deliberate kill is the Cancel-button
 `normalizer_kill` middleware, `reason="cancel"`, which also clears memory).
+
+## Stale flow buttons (dead `fls:` clicks)
+
+A confirm card / banner / ❓ screen outlives its flow on `/start` mid-dialog,
+FSM Redis TTL (7 d), or a restart. The three buttons used to die three ways:
+`✏️` stripped the keyboard then silently returned; `◀`/`✅` matched NO handler
+(every live CANCEL/CONFIRM is state-filtered — handlers.md §34, drift-locked).
+
+ONE behaviour now, two touch points:
+1. `✏️` — the stale branch of `handle_edit_callback`
+   (`potential/flows/text_input_cli.py`): state is `None` or not
+   `waiting_llm_review` → strip (already there) + send
+   `MainCardTemplates.popup_session_expired()` (lazy import — templates→handlers
+   →this-module cycle) + `normalizer_stale_flow_button` (INFO).
+2. `◀`/`✅` — `create_stale_flow_button_router()`: single handler on a bare
+   `FlowStepCb.filter()` (no step filter, no StateFilter), included as the
+   FINAL `include_router` of `register_all`. aiogram dispatches the parent's
+   own handlers first (the edit handler claims every EDIT), then sub-routers in
+   include order — every live state-filtered handler claims its click before
+   the catch-all, so it only ever sees orphaned clicks. Include-order +
+   no-narrowing-filters drift-locks:
+   `tests/potential/features/potential_pipeline/handlers/test_stale_flow_button.py`.
+
+Contract: strip the clicked message's keyboard (best-effort, suppress
+`TelegramBadRequest`; skipped when `cb.message is None`) → send the notice (the
+load-bearing part; a failed send propagates to `TelegramErrorMiddleware`). NO
+FSM cleanup (the flow is dead; clearing could wipe a different live flow's
+scratch), NO message delete (the note text is the manager's context). The
+`NormalizerKillMiddleware` stop/clear housekeeping that now runs on a stale
+`fls:cancel` is a no-op on a dead flow — harmless. Cross-flow case (a DIFFERENT
+flow is live and an OLD message's `◀` is tapped): the live flow's cancel
+handler fires — pre-existing shared-callback semantics, unchanged.
 
 ## Notes
 

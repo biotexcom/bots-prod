@@ -99,12 +99,14 @@ stays as a log field. The user-facing banner comes from
 surfaces (normalizer + QA assistant) use `banner_or`.
 
 Classifier evaluation order (substrings overlap): **#5 → #4 → #1 → #2 → #3 → #6**.
+Bare `limit` / bare `rate` (e.g. "buffer limit exceeded") is NOT a rate limit —
+falls to #6 `unknown` → the surface's own fallback via `banner_or`.
 
 | # | Category | Detect substrings | Banner (English meaning) | Keyboard (normalizer) |
 |---|---|---|---|---|
 | 1 | `server_overloaded` | `overloaded` / `503` / `529` | server temporarily unavailable, try in a couple of minutes | `[✏️][◀]` |
 | 2 | `timeout` | `timeout` | Claude did not answer, try again | `[✏️][◀]` |
-| 3 | `rate_limit` | `rate` / `limit` (not `usage`/`credit`) | request limit reached, try later | `[✏️][◀]` |
+| 3 | `rate_limit` | `rate limit` / `rate_limit` / `ratelimit` / `429` | request limit reached, try later | `[✏️][◀]` |
 | 4 | `credit_limit` | `credit` / `usage limit` | daily limit reached, tell the developer | `[◀]` only |
 | 5 | `auth` | `auth` / `credential` / `api key` / `oauth` | access failure, tell the developer | `[◀]` only |
 | 6 | `unknown` | else | the SURFACE's own fallback via `banner_or` | `[✏️][◀]` |
