@@ -13,13 +13,24 @@ import contextlib
 import re
 import time
 from dataclasses import dataclass
+from typing import Any
 
 import structlog
 from aiogram import Bot
-from aiogram.exceptions import TelegramBadRequest, TelegramNotFound
+from aiogram.exceptions import (
+    TelegramBadRequest,
+    TelegramNotFound,
+    TelegramRetryAfter,
+)
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
-from aiogram.types import CallbackQuery, InlineKeyboardMarkup, Message
+from aiogram.types import (
+    CallbackQuery,
+    InlineKeyboardButton,
+    InlineKeyboardMarkup,
+    Message,
+)
+from redis.exceptions import RedisError
 
 from libs.flows.text_input_llm import FlowStepAction, FlowStepCb
 from libs.i18n import current_lang
@@ -91,20 +102,22 @@ def _translate_prompt(lang: str, text: str) -> str:
 _FATAL_CATEGORIES: frozenset[ErrorCategory] = frozenset({"credit_limit", "auth"})
 
 
+def _step_btn(action: FlowStepAction, label: str) -> InlineKeyboardButton:
+    return styled_button(label, FlowStepCb(step=action).pack(), style="primary")
+
+
+def _cancel_btn() -> InlineKeyboardButton:
+    return _step_btn(FlowStepAction.CANCEL, FlowPrompts.flow_cancel_label())
+
+
+def _edit_btn() -> InlineKeyboardButton:
+    return _step_btn(FlowStepAction.EDIT, FlowPrompts.edit_label())
+
+
 def _banner_keyboard(category: ErrorCategory | None) -> InlineKeyboardMarkup:
-    cancel_btn = styled_button(
-        FlowPrompts.flow_cancel_label(),
-        FlowStepCb(step=FlowStepAction.CANCEL).pack(),
-        style="primary",
-    )
     if category in _FATAL_CATEGORIES:
-        return InlineKeyboardMarkup(inline_keyboard=[[cancel_btn]])
-    edit_btn = styled_button(
-        FlowPrompts.edit_label(),
-        FlowStepCb(step=FlowStepAction.EDIT).pack(),
-        style="primary",
-    )
-    return InlineKeyboardMarkup(inline_keyboard=[[edit_btn, cancel_btn]])
+        return InlineKeyboardMarkup(inline_keyboard=[[_cancel_btn()]])
+    return InlineKeyboardMarkup(inline_keyboard=[[_edit_btn(), _cancel_btn()]])
 
 
 class NormalizerLockSG(StatesGroup):
@@ -299,7 +312,8 @@ async def _normalization_task_body(
         # error topic (design §2.5; the transient/serious split is deleted).
         # The generic catch-all (#6 unknown) shows the surface banner;
         # specific infra categories keep their shared banner. (Process-per-question
-        # already reaped the process in run_once's finally — no explicit kill here.)
+        # already reaped the process — run_once's aclosing drives send()'s
+        # finally — no explicit kill here.)
         classified = ClaudeBannerTemplates.classify_error(error_text or "")
         log_claude_error(
             classified,
@@ -339,23 +353,9 @@ async def _normalization_task_body(
         reply_markup = _banner_keyboard(None)
         display_text = final_text  # a question — show as-is
     else:
-        cancel_btn = styled_button(
-            FlowPrompts.flow_cancel_label(),
-            FlowStepCb(step=FlowStepAction.CANCEL).pack(),
-            style="primary",
-        )
-        confirm_btn = styled_button(
-            FlowPrompts.confirm_label(),
-            FlowStepCb(step=FlowStepAction.CONFIRM).pack(),
-            style="primary",
-        )
-        edit_btn = styled_button(
-            FlowPrompts.edit_label(),
-            FlowStepCb(step=FlowStepAction.EDIT).pack(),
-            style="primary",
-        )
+        confirm_btn = _step_btn(FlowStepAction.CONFIRM, FlowPrompts.confirm_label())
         reply_markup = InlineKeyboardMarkup(
-            inline_keyboard=[[confirm_btn, edit_btn], [cancel_btn]],
+            inline_keyboard=[[confirm_btn, _edit_btn()], [_cancel_btn()]],
         )
         display_text = f"{normalized}\n\n{FlowPrompts.confirm_question()}"
 
@@ -407,18 +407,79 @@ async def handle_confirm_callback(
     assert cb.message is not None
     tid = cb.from_user.id
 
-    with contextlib.suppress(TelegramBadRequest):
-        await cb.message.edit_reply_markup(reply_markup=None)  # type: ignore[union-attr]
-
     data = await state.get_data()
     entity_id = int(data.get("contact_id", 0))
     if not entity_id:
         # FSM data wiped mid-flow (handlers.md §35) — without this guard the
         # save would crash later on the contacts FK, deep inside the consumer.
-        # Surface it as ONE loud, attributable event instead.
+        # ONE loud, attributable event + a reply (logging.md §5: the manager
+        # pressed a button — silence here would be a dead screen). The card's
+        # buttons stay (markup is stripped only after this guard), so a repeat
+        # tap gets the same answer.
         logger.error("normalizer_confirm_missing_contact", tid=tid)
+        # Lazy import: the templates package pulls in the pipeline handlers,
+        # which import back into this module (cycle at import time).
+        from potential.features.potential_pipeline.templates.main_card import (
+            MainCardTemplates,
+        )
+
+        await bot.send_message(
+            chat_id=tid, text=MainCardTemplates.popup_session_expired()
+        )
         return None
+
+    with contextlib.suppress(TelegramBadRequest):
+        await cb.message.edit_reply_markup(reply_markup=None)  # type: ignore[union-attr]
+
     cli_msg_ids: list[int] = list(data.get("cli_msg_ids", []))
+    # Remember the flow's own state (its waiting_llm_review) so every failure
+    # branch can restore it: waiting_translation has NO cancel handler and a
+    # hard content block — staying there on failure would strand the manager
+    # with a dead screen until /start.
+    pre_confirm_state = await state.get_state()
+    await state.set_state(NormalizerLockSG.waiting_translation)
+    try:
+        return await _confirm_callback_body(
+            tid,
+            bot,
+            process_manager,
+            state,
+            data=data,
+            entity_id=entity_id,
+            cli_msg_ids=cli_msg_ids,
+            pre_confirm_state=pre_confirm_state,
+        )
+    except Exception:
+        # Last-resort guard (logging.md §5 — no silent bot failure): run_once
+        # converts known failures into error_text, but anything that RAISES out
+        # of the translate window (Telegram flood on the placeholder, Redis
+        # blip in the engine) would otherwise leave the manager stranded in
+        # waiting_translation in dead silence. Mirror of _normalization_task's
+        # guard: log once, restore the flow state, show the recoverable banner.
+        logger.exception("normalizer_confirm_failed", tid=tid, contact_id=entity_id)
+        with contextlib.suppress(Exception):
+            await state.set_state(pre_confirm_state)
+        with contextlib.suppress(Exception):
+            err_msg = await bot.send_message(
+                chat_id=tid,
+                text=NormalizerBannerTemplates.could_not_process(),
+                reply_markup=_banner_keyboard(None),
+            )
+            await state.update_data(cli_msg_ids=[*cli_msg_ids, err_msg.message_id])
+        return None
+
+
+async def _confirm_callback_body(
+    tid: int,
+    bot: Bot,
+    process_manager: ClaudeProcessManager,
+    state: FSMContext,
+    *,
+    data: dict[str, Any],
+    entity_id: int,
+    cli_msg_ids: list[int],
+    pre_confirm_state: str | None,
+) -> CliSaveContext | None:
     last_text = str(data.get("last_normalized_text", ""))
     start_time = float(data.get("cli_start_time", time.time()))
     correction_count = int(data.get("correction_count", 0))
@@ -426,12 +487,6 @@ async def handle_confirm_callback(
     lang = current_lang()
     final_ru = "" if lang == "uz" else last_text
     final_uz = last_text if lang == "uz" else ""
-    # Remember the flow's own state (its waiting_llm_review) so the error branch
-    # can restore it: waiting_translation has NO cancel handler and a hard
-    # content block — staying there on failure would strand the manager with a
-    # dead Cancel button until /start.
-    pre_confirm_state = await state.get_state()
-    await state.set_state(NormalizerLockSG.waiting_translation)
 
     # The translate turn is its own fresh process behind the placeholder +
     # animation (run_once owns that transient message); it is deliberately NOT
@@ -443,11 +498,12 @@ async def handle_confirm_callback(
     )
 
     if translate_error_text is not None or not translated:
-        # Empty translation (process crash / blank output) is a #6 crash → serious
-        # → error topic, exactly like the normalization branch's `not final_text`
-        # guard (design §5 row #6). Without this, a blank translated field (Russian
-        # for a UZ manager, Uzbek for a RU manager) would be saved to a clinical
-        # record silently. `classify_error("")` → unknown.
+        # Empty translation (process crash / blank output) routes like every
+        # category to logger.error → error topic (design §2.5: the transient/
+        # serious split is deleted), exactly like the normalization branch's
+        # `not final_text` guard. Without this, a blank translated field
+        # (Russian for a UZ manager, Uzbek for a RU manager) would be saved to
+        # a clinical record silently. `classify_error("")` → unknown.
         classified = ClaudeBannerTemplates.classify_error(translate_error_text or "")
         log_claude_error(
             classified,
@@ -456,22 +512,27 @@ async def handle_confirm_callback(
             contact_id=entity_id,
             error=translate_error_text or "empty_translation",
         )
-        # Process-per-question already reaped the translate process in run_once's
-        # finally — no explicit kill here.
+        # Process-per-question already reaped the translate process (run_once's
+        # aclosing drives send()'s finally) — no explicit kill here.
         # Leave waiting_translation BEFORE sending the banner (the same
         # transition-before-send pattern as _normalization_task): the restored
         # flow state is the one whose CANCEL handler makes the banner's Cancel
         # button actually work.
         await state.set_state(pre_confirm_state)
-        with contextlib.suppress(TelegramBadRequest):
+        # RetryAfter is the LIKELY error under flood — exactly the conditions
+        # that produce banners; it must not kill the recovery banner below.
+        with contextlib.suppress(
+            TelegramBadRequest, TelegramNotFound, TelegramRetryAfter
+        ):
             if cli_msg_ids:
                 await bot.delete_messages(tid, cli_msg_ids)
         # The restored pre_confirm_state is the flow's waiting_llm_review, so the
         # recoverable [✏️ Исправить] works via the same review→input edit handler
-        # (design edge 13); the session memory survives for the retry.
+        # (design edge 13); the session memory survives for the retry. Unknown
+        # crashes show the surface's own wording (banner_or, design §5 row #6).
         err_msg = await bot.send_message(
             chat_id=tid,
-            text=classified.text,
+            text=classified.banner_or(NormalizerBannerTemplates.could_not_process()),
             reply_markup=_banner_keyboard(classified.category),
         )
         # Overwrite is correct here — old messages were already deleted above
@@ -501,7 +562,12 @@ async def handle_confirm_callback(
     # returned context; the remaining steps (calendar + DB write) use no LLM.
     # Claude's role ends HERE (design §2.3 confirm boundary): delete the session
     # memory (transcript + pointer) so the next note starts on a clean slate.
-    await process_manager.clear_memory(tid)
+    # Housekeeping must never fail a CONFIRMED save: leftover keys expire by
+    # TTL and the next entry catch-all clears them anyway.
+    try:
+        await process_manager.clear_memory(tid)
+    except (ConnectionError, TimeoutError, RedisError):
+        logger.exception("normalizer_confirm_memory_clear_failed", tid=tid)
 
     entry_msg_id = int(data.get("entry_msg_id", 0))
     return CliSaveContext(
@@ -524,8 +590,12 @@ async def delete_cli_messages(
     if cli_msg_ids:
         try:
             await bot.delete_messages(chat_id, cli_msg_ids)
-        except (TelegramBadRequest, TelegramNotFound):
-            logger.debug(
+        except (TelegramBadRequest, TelegramNotFound, TelegramRetryAfter):
+            # warning, not debug: prod runs at INFO — a failed cleanup leaves
+            # stale LLM messages on screen and must be visible. RetryAfter is
+            # caught so a flood blip can't crash the consumer's SAVE handler
+            # mid-render over cosmetic cleanup.
+            logger.warning(
                 "delete_cli_messages_failed",
                 chat_id=chat_id,
                 count=len(cli_msg_ids),

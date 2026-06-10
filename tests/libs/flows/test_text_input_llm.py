@@ -107,13 +107,13 @@ async def test_on_entry_resets_flow_scratch_keys(
     flow_states: type[FlowStates],
     callbacks: FlowTextCallbacks,
 ) -> None:
-    """Entry must clear last_normalized_text / correction_count / cli_msg_ids /
-    normalizer_history so a prior cancelled flow's scratch (set_state(None)
-    preserves data) cannot leak into the next flow and be mistaken for a
-    'correction' (design §3.3). normalizer_history is the load-bearing one:
-    start_cli_normalization keys its first-input-vs-correction branch AND its
-    entry catch-all on it — stale history would feed the OLD flow's chronology
-    plus an EMPTY current-text anchor into a brand-new clinical note."""
+    """Entry must clear last_normalized_text / correction_count / cli_msg_ids
+    so a prior cancelled flow's scratch (set_state(None) preserves data) cannot
+    leak into the next flow and be mistaken for a 'correction' (design §3.3).
+    last_normalized_text is the load-bearing one: start_cli_normalization keys
+    its first-input-vs-correction branch AND its entry catch-all (SDK memory
+    deletion) on it — stale text would skip the clean-slate cleanup and edit
+    the OLD flow's note instead of starting a brand-new clinical note."""
     config = _build_config(flow_states, callbacks)
     router = create_text_input_llm_router(config)
     handler = router.callback_query.handlers[0].callback
@@ -125,7 +125,6 @@ async def test_on_entry_resets_flow_scratch_keys(
         "last_normalized_text": "STALE",
         "correction_count": 3,
         "cli_msg_ids": [11, 12],
-        "normalizer_history": [{"in": "old input", "out": "old result"}],
     }
     state.get_state.return_value = None
 
@@ -149,4 +148,5 @@ async def test_on_entry_resets_flow_scratch_keys(
     assert kwargs["last_normalized_text"] == ""
     assert kwargs["correction_count"] == 0
     assert kwargs["cli_msg_ids"] == []
-    assert kwargs["normalizer_history"] == []
+    # The deleted normalizer_history key must NOT come back (design §3.1).
+    assert "normalizer_history" not in kwargs

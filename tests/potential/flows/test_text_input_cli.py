@@ -13,6 +13,7 @@ from structlog.testing import capture_logs
 from libs.flows.text_input_llm import FlowStepAction, FlowStepCb
 from libs.i18n import _lang_var
 from libs.services.claude_process_manager import StreamEvent
+from potential.flows.normalizer_templates import NormalizerBannerTemplates
 from potential.flows.text_input_cli import (
     CliSaveContext,
     NormalizerLockSG,
@@ -769,10 +770,18 @@ class TestTranslationErrorStateRestore:
 
 
 class TestConfirmMissingContactGuard:
-    async def test_confirm_without_contact_id_logs_and_skips_save(self) -> None:
+    async def test_confirm_without_contact_id_logs_replies_and_skips_save(
+        self,
+    ) -> None:
         # FSM wiped mid-flow → contact_id falls back to 0. Without the guard
         # the save crashes later on the contacts FK deep inside the consumer;
-        # with it — one loud error-topic event, no translate turn, no save.
+        # with it — one loud error-topic event + a session-expired reply
+        # (logging.md §5: the manager pressed a button — never dead silence),
+        # no translate turn, no save.
+        from potential.features.potential_pipeline.templates.main_card import (
+            MainCardTemplates,
+        )
+
         cb = AsyncMock()
         cb.from_user = MagicMock(id=42)
         state = AsyncMock()
@@ -788,7 +797,12 @@ class TestConfirmMissingContactGuard:
         assert len(evts) == 1
         assert evts[0]["log_level"] == "error"  # reaches the error topic
         state.set_state.assert_not_awaited()  # never entered waiting_translation
-        bot.send_message.assert_not_awaited()  # no translate placeholder spawned
+        # The ONLY message is the session-expired reply — no translate placeholder.
+        bot.send_message.assert_awaited_once()
+        sent_text = bot.send_message.await_args.kwargs["text"]
+        assert sent_text == MainCardTemplates.popup_session_expired()
+        # The stale card's buttons are NOT stripped before the guard passes.
+        cb.message.edit_reply_markup.assert_not_awaited()
 
 
 class TestBannerKeyboard:
@@ -920,3 +934,120 @@ class TestSdkMemoryBoundaries:
             )
         assert result is None
         pm.clear_memory.assert_not_awaited()
+
+
+class TestConfirmLastResortGuard:
+    @staticmethod
+    def _confirm_state() -> AsyncMock:
+        state = AsyncMock()
+        state.get_state.return_value = "CokeStopFlowSG:waiting_llm_review"
+        state.get_data.return_value = {
+            "contact_id": 100,
+            "cli_msg_ids": [1, 2],
+            "last_normalized_text": "Text",
+            "cli_start_time": 1000.0,
+            "correction_count": 0,
+            "entry_msg_id": 50,
+        }
+        return state
+
+    async def test_unexpected_raise_restores_state_and_shows_banner(self) -> None:
+        # Review H1: an unexpected raise inside the translate window (anything
+        # run_once does NOT convert into error_text) must not strand the
+        # manager in waiting_translation — no cancel handler there, hard
+        # content block, dead screen until /start. The last-resort guard logs
+        # once, restores the flow state and appends a recoverable banner.
+        from libs.flows.text_input_llm import FlowStepAction, FlowStepCb
+
+        async def exploding_send(
+            tid: int, prompt: str, **_kw: Any
+        ) -> AsyncIterator[StreamEvent]:
+            raise RuntimeError("unexpected bug")
+            yield  # pragma: no cover — async-generator marker
+
+        cb = AsyncMock()
+        cb.from_user = MagicMock(id=42)
+        state = self._confirm_state()
+        bot = AsyncMock()
+        bot.send_message.return_value = MagicMock(message_id=999)
+        pm = AsyncMock()
+        pm.send = exploding_send
+
+        with capture_logs() as cap:
+            result = await handle_confirm_callback(cb, state, bot, pm)
+
+        assert result is None
+        evts = [e for e in cap if e["event"] == "normalizer_confirm_failed"]
+        assert len(evts) == 1
+        # State restored to the flow's own waiting_llm_review (never stranded).
+        set_calls = [c.args[0] for c in state.set_state.await_args_list]
+        assert set_calls[-1] == "CokeStopFlowSG:waiting_llm_review"
+        # The recoverable banner with [✏️][◀] is the LAST message sent.
+        markup = bot.send_message.await_args.kwargs["reply_markup"]
+        cb_datas = [b.callback_data for row in markup.inline_keyboard for b in row]
+        assert FlowStepCb(step=FlowStepAction.EDIT).pack() in cb_datas
+        assert FlowStepCb(step=FlowStepAction.CANCEL).pack() in cb_datas
+
+    async def test_memory_clear_failure_does_not_fail_confirmed_save(self) -> None:
+        # Housekeeping must never fail a CONFIRMED save: clear_memory hitting a
+        # Redis blip is logged, the CliSaveContext is still returned (leftover
+        # keys expire by TTL / are cleared by the next entry catch-all).
+        from redis.exceptions import RedisError
+
+        async def fake_send(
+            tid: int, prompt: str, **_kw: Any
+        ) -> AsyncIterator[StreamEvent]:
+            yield StreamEvent(kind="end", text="Tarjima")
+
+        cb = AsyncMock()
+        cb.from_user = MagicMock(id=42)
+        state = self._confirm_state()
+        bot = AsyncMock()
+        bot.send_message.return_value = MagicMock(message_id=999)
+        pm = AsyncMock()
+        pm.send = fake_send
+        pm.clear_memory.side_effect = RedisError("redis down")
+
+        with capture_logs() as cap:
+            result = await handle_confirm_callback(cb, state, bot, pm)
+
+        assert result is not None and result.entity_id == 100  # save proceeds
+        evts = [
+            e for e in cap if e["event"] == "normalizer_confirm_memory_clear_failed"
+        ]
+        assert len(evts) == 1
+
+
+class TestTranslateUnknownErrorBanner:
+    async def test_unknown_translate_error_shows_surface_fallback(self) -> None:
+        # Review (type-design): the translate-error banner must come from
+        # banner_or — an unclassified crash shows the normalizer's own
+        # «could not process» wording, NOT the generic server banner that
+        # classify_error pre-fills for `unknown`.
+        async def fake_send(
+            tid: int, prompt: str, **_kw: Any
+        ) -> AsyncIterator[StreamEvent]:
+            yield StreamEvent(kind="error", text="segfault gibberish")
+
+        cb = AsyncMock()
+        cb.from_user = MagicMock(id=42)
+        state = AsyncMock()
+        state.get_state.return_value = "CokeStopFlowSG:waiting_llm_review"
+        state.get_data.return_value = {
+            "contact_id": 100,
+            "cli_msg_ids": [1, 2],
+            "last_normalized_text": "Text",
+            "cli_start_time": 1000.0,
+            "correction_count": 0,
+            "entry_msg_id": 50,
+        }
+        bot = AsyncMock()
+        bot.send_message.return_value = MagicMock(message_id=999)
+        pm = AsyncMock()
+        pm.send = fake_send
+
+        result = await handle_confirm_callback(cb, state, bot, pm)
+
+        assert result is None
+        sent_text = bot.send_message.await_args.kwargs["text"]
+        assert sent_text == NormalizerBannerTemplates.could_not_process()

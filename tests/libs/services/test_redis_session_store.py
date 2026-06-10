@@ -122,3 +122,19 @@ async def test_append_load_roundtrip_property(entries: list[dict[str, object]]) 
     typed = cast("list[SessionStoreEntry]", entries)
     await store.append(key, typed)
     assert await store.load(key) == entries
+
+
+def test_store_signatures_match_sdk_protocol() -> None:
+    # Drift-lock for the deliberate duck-typing: RedisSessionStore is NOT a
+    # SessionStore subclass (the SDK probes optional methods at runtime), so
+    # mypy never checks conformance — an SDK upgrade changing append/load/
+    # delete parameters would surface only as runtime mirror noise. Lock the
+    # parameter names instead.
+    import inspect
+
+    from claude_agent_sdk.types import SessionStore
+
+    for method in ("append", "load", "delete"):
+        ours = inspect.signature(getattr(RedisSessionStore, method))
+        sdk = inspect.signature(getattr(SessionStore, method))
+        assert list(ours.parameters) == list(sdk.parameters), method

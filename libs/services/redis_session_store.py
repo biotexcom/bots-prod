@@ -2,7 +2,8 @@
 """Redis adapter for the Agent SDK SessionStore + per-surface session pointer.
 
 Transcript memory (design §2.1/§4): the SDK mirrors every transcript line here
-(`append`, ~100 ms batches) and hydrates resume from here (`load`). Key =
+(`append` — batched, flushed on the result frame / size thresholds) and
+hydrates resume from here (`load`). Key =
 `claude:tr:{surface}:{sid}:{subpath|-}` — the SDK's cwd-derived `project_key`
 is deliberately IGNORED: `surface` already isolates consumers (qa | norm) and
 keeps deletion exact, while the SDK's djb2-hash path sanitization would not.
@@ -30,17 +31,17 @@ class RedisSessionStore:
     # optional methods at runtime (`_store_implements`) and treats a missing
     # attribute as "not implemented", while an explicit Protocol subclass
     # would make mypy flag every instantiation as abstract.
-    __slots__ = ("_redis", "surface")
+    __slots__ = ("_redis", "_surface")
 
     def __init__(self, r: redis.Redis, *, surface: str) -> None:
         self._redis = r
-        self.surface = surface
+        self._surface = surface
 
     # -- SDK SessionStore protocol (duck-typed; append/load required) --------
 
     def _tr_key(self, key: SessionKey) -> str:
         subpath = key.get("subpath") or "-"
-        return f"claude:tr:{self.surface}:{key['session_id']}:{subpath}"
+        return f"claude:tr:{self._surface}:{key['session_id']}:{subpath}"
 
     async def append(self, key: SessionKey, entries: list[SessionStoreEntry]) -> None:
         if not entries:
@@ -52,7 +53,7 @@ class RedisSessionStore:
             await pipe.execute()
         logger.debug(
             "claude_transcript_appended",
-            surface=self.surface,
+            surface=self._surface,
             sid=key["session_id"],
             entries=len(entries),
         )
@@ -65,7 +66,7 @@ class RedisSessionStore:
             return None
         logger.info(
             "claude_transcript_loaded",
-            surface=self.surface,
+            surface=self._surface,
             sid=key["session_id"],
             entries=len(raw),
         )
@@ -77,7 +78,7 @@ class RedisSessionStore:
     # -- Per-surface session pointer (ours, not the SDK's) -------------------
 
     def _ptr_key(self, telegram_id: int) -> str:
-        return f"claude:sid:{self.surface}:{telegram_id}"
+        return f"claude:sid:{self._surface}:{telegram_id}"
 
     async def get_pointer(self, telegram_id: int) -> str | None:
         sid: str | None = await self._redis.get(self._ptr_key(telegram_id))
@@ -94,9 +95,9 @@ class RedisSessionStore:
         if sid is None:
             return
         async for tr_key in self._redis.scan_iter(
-            match=f"claude:tr:{self.surface}:{sid}:*", count=100
+            match=f"claude:tr:{self._surface}:{sid}:*", count=100
         ):
             await self._redis.unlink(tr_key)
         logger.info(
-            "claude_session_cleared", surface=self.surface, tid=telegram_id, sid=sid
+            "claude_session_cleared", surface=self._surface, tid=telegram_id, sid=sid
         )

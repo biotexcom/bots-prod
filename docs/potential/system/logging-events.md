@@ -34,6 +34,15 @@
 | `normalizer_claude_response` | INFO | `potential.flows.text_input_cli` | `tid`, `contact_id`, `response_text`, `is_clarification` |
 | `normalizer_claude_error` | ERROR | `potential.flows.text_input_cli` | `tid`, `error`, `category` (#1–#6) — EVERY category → ERROR → error topic (severity routing removed, design §2.5) |
 | `normalizer_translation_error` | ERROR | `potential.flows.text_input_cli` | `tid`, `contact_id`, `error`, `category` (#1–#6) — same all-errors-to-topic routing |
+| `normalizer_task_failed` | ERROR | `potential.flows.text_input_cli` | `tid`, `contact_id` — last-resort guard around the normalization task: busy window left, generic recoverable banner shown |
+| `normalizer_confirm_failed` | ERROR | `potential.flows.text_input_cli` | `tid`, `contact_id` — last-resort guard around the confirm/translate window: flow state restored, recoverable banner appended |
+| `normalizer_confirm_memory_clear_failed` | ERROR | `potential.flows.text_input_cli` | `tid` — `clear_memory` housekeeping failed AFTER a confirmed save; the save proceeds (leftovers expire by TTL) |
+| `normalizer_confirm_missing_contact` | ERROR | `potential.flows.text_input_cli` | `tid` — FSM wiped mid-flow: no save, session-expired reply sent |
+| `normalizer_cancel_kill_failed` | ERROR | `potential.middleware.normalizer_kill` | `tid` — stop/clear housekeeping failed on cancel; the Cancel handler STILL runs |
+| `delete_cli_messages_failed` | WARNING | `potential.flows.text_input_cli` | `chat_id`, `count` — cleanup delete failed; stale LLM messages stay on screen |
+| `claude_unknown_message` | DEBUG | `libs.services.claude_process_manager` | `tid`, `message_type` — future SDK message subtype dropped from the event surface (traced, never invisible) |
+| `claude_process_stop_error` | ERROR | `libs.services.claude_process_manager` | a background stop task crashed (done-callback supervision) |
+| `claude_stream_overwritten` | WARNING | `libs.services.claude_runner` | `tid`, `old_task` — one-runner-per-tid invariant breach made loud |
 
 ## Помощник (❓ QA assistant)
 
@@ -42,4 +51,5 @@
 | `qa_answer_sent` | INFO | `qa.features.qa_assistant.handlers.handler` | `tid`, `question`, `answer` |
 | `qa_claude_error` | ERROR | `qa.features.qa_assistant.handlers.handler` | `tid`, `question`, `error`, `category` — EVERY category → ERROR → error topic (severity routing removed, design §2.5) |
 | `qa_empty_answer` | ERROR | `qa.features.qa_assistant.handlers.handler` | `tid`, `question` (empty model output — banner shown, lock freed) |
+| `qa_task_failed` | ERROR | `qa.features.qa_assistant.handlers.handler` | `tid`, `question` — last-resort guard; the fallback banner is sent ONLY if no answer/banner was already delivered |
 | `qa_all_processes_stopped` | INFO | `qa.features.qa_assistant.handlers.handler` | — (router shutdown) |

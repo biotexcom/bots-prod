@@ -18,6 +18,10 @@ async def test_enter_cleans_and_returns_prompt() -> None:
     # (cancel stray runner + stop in-flight query + clear stale history).
     pm.stop_background.assert_called_once_with(42)
     sess.clear.assert_awaited_once_with(42)
+    # Design §2.3 boundary: tab ENTER deletes the SDK session memory — a
+    # refactor back to manual stop+clear would leak one visit's conversation
+    # into the next.
+    pm.clear_memory.assert_awaited_once_with(42)
     assert "Помощник" in text or "Yordamchi" in text
 
 
@@ -32,6 +36,8 @@ async def test_cleanup_stops_and_clears() -> None:
     pm.stop_background.assert_called_once_with(42)
     sess.get_msg_ids.assert_awaited_once_with(42)
     sess.clear.assert_awaited_once_with(42)
+    # Design §2.3 boundary: tab LEAVE deletes the SDK session memory too.
+    pm.clear_memory.assert_awaited_once_with(42)
     assert msg_ids == [10, 20, 30]
 
 

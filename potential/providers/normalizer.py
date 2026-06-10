@@ -12,7 +12,8 @@ from libs.services.redis_session_store import RedisSessionStore
 
 class NormalizerProcessManager(ClaudeProcessManager):
     """Regular normalizer — every flow except the two treatment flows. Wired on
-    Opus 4.8 by NormalizerProvider (design §2.7: all normalization on Opus)."""
+    Opus 4.8 by NormalizerProvider (2026-06-09 claude-cli-rework design §2.7:
+    all normalization on Opus)."""
 
     __slots__ = ()
 
@@ -21,7 +22,8 @@ class TreatmentNormalizerProcessManager(ClaudeProcessManager):
     """Treatment normalizer — verdict_treatment + treatment_prolong only.
 
     Identical wiring to NormalizerProcessManager (same cwd / rules / prompt /
-    Opus model since design §2.7 moved everything to Opus). The class exists as
+    Opus model since the 2026-06-09 design §2.7 moved everything to Opus). The
+    class exists as
     a separate Dishka DI key so the treatment flows resolve their own APP-scope
     manager and NormalizerKillMiddleware can enumerate both manager types.
     """
@@ -36,8 +38,9 @@ class NormalizerProvider(Provider):
     async def normalizer_process_manager(
         self, settings: Settings, r: redis.Redis
     ) -> AsyncIterator[NormalizerProcessManager]:
-        # All normalization runs on Opus 4.8 (design §2.7): the `opus` alias
-        # resolves to current Opus. Default (high) effort is the quality we want.
+        # All normalization runs on Opus 4.8 (2026-06-09 design §2.7): the
+        # `opus` alias resolves to current Opus. Default (high) effort is the
+        # quality we want.
         # Both normalizer tiers share surface "norm" deliberately — same cwd,
         # same Opus model, one memory per manager-person.
         mgr = NormalizerProcessManager(

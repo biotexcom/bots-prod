@@ -264,3 +264,53 @@ def test_on_question_locks_and_tracks_before_firing() -> None:
     fire_at = body.index("fire_and_forget_stream(")
     assert body.index("add_msg_id(") < fire_at
     assert body.index("set_state(QASg.waiting_response)") < fire_at
+
+
+async def test_error_banner_is_tracked_for_tab_leave_cleanup() -> None:
+    # Review L7: error banners must join qa_session.msg_ids like answers do —
+    # otherwise they survive the tab-leave cleanup and litter the chat.
+    pm = AsyncMock()
+    qa_session = _make_qa_session()
+    bot = AsyncMock()
+    bot.send_message.return_value = MagicMock(message_id=555)
+    state = _make_state()
+
+    with patch(_RUN_ONCE, AsyncMock(return_value=("", "overloaded 529"))):
+        await on_question_logic(
+            telegram_id=42,
+            question="Q",
+            bot=bot,
+            process_manager=pm,
+            qa_session=qa_session,
+            state=state,
+        )
+
+    qa_session.add_msg_id.assert_awaited_with(42, 555)
+
+
+async def test_post_send_failure_does_not_send_misleading_banner() -> None:
+    # Review M4: when the answer ALREADY reached the manager and only the
+    # post-send bookkeeping (Redis add_msg_id) blows up, the catch-all must
+    # NOT print «could not answer» under a perfectly delivered answer —
+    # log the exception, free the lock, send nothing extra.
+    pm = AsyncMock()
+    qa_session = _make_qa_session()
+    qa_session.add_msg_id.side_effect = RuntimeError("redis hiccup")
+    bot = AsyncMock()
+    bot.send_message.return_value = MagicMock(message_id=1)
+    state = _make_state()
+
+    with patch(_RUN_ONCE, AsyncMock(return_value=("Answer", None))):
+        await on_question_logic(
+            telegram_id=42,
+            question="Q",
+            bot=bot,
+            process_manager=pm,
+            qa_session=qa_session,
+            state=state,
+        )
+
+    # exactly ONE send — the answer; no fallback banner after it.
+    bot.send_message.assert_awaited_once()
+    assert "Answer" in bot.send_message.call_args.kwargs["text"]
+    state.set_state.assert_awaited_once_with(QASg.waiting_question)

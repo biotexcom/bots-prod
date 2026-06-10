@@ -30,8 +30,9 @@ type _PublicKind = Literal["retry", "compacting", "error", "end"]
 # fires ONLY on real silence. 120 s covers Opus thinking before its first token.
 _STREAM_IDLE_TIMEOUT: float = 120.0
 
-# stdout buffer for the SDK transport — the `result` frame carries the whole
-# answer as one JSON line; the SDK default is too small for long Opus answers.
+# Pin the SDK transport buffer at its current 1 MiB default EXPLICITLY — the
+# `result` frame carries the whole answer as one JSON line; an upstream default
+# change must not silently start rejecting long Opus answers.
 _MAX_BUFFER_SIZE: int = 1024 * 1024
 
 # RAM cap (design §9.1/§11): each CLI is a ~200-400 MB process inside a 2 GiB
@@ -54,8 +55,9 @@ class StreamEvent:
 
 
 def _map_tools(tools: str) -> list[str] | ToolsPreset:
-    """CLI `--tools` string → SDK `tools` option. Same contract as before:
-    "" disables all, "default" enables the full preset, else a name list."""
+    """Consumer `tools` string → SDK `tools` option: "" disables all tools,
+    "default" enables the full claude_code preset, else a comma-separated
+    name list (e.g. "Skill")."""
     if not tools:
         return []
     if tools == "default":
@@ -211,7 +213,9 @@ class ClaudeProcessManager:
                                         idle_s=_STREAM_IDLE_TIMEOUT,
                                     )
                                     # A slow model is NOT a resume failure —
-                                    # no second (paid) attempt.
+                                    # no second (paid) attempt. The literal
+                                    # "timeout" is load-bearing: classify_error
+                                    # maps it to the timeout banner.
                                     yield StreamEvent(kind="error", text="timeout")
                                     return
                                 if message is None:
@@ -242,12 +246,6 @@ class ClaudeProcessManager:
                                             if isinstance(block, TextBlock):
                                                 answer = block.text or answer
                                     case ResultMessage() as result:
-                                        if remember and self._store is not None:
-                                            # Re-capture + overwrite EVERY turn
-                                            # (design §2.1, rotation #12235).
-                                            await self._store.set_pointer(
-                                                telegram_id, result.session_id
-                                            )
                                         if result.is_error:
                                             err = (
                                                 result.result
@@ -265,6 +263,17 @@ class ClaudeProcessManager:
                                             )
                                             yield StreamEvent(kind="error", text=err)
                                             return
+                                        if remember and self._store is not None:
+                                            # Re-capture + overwrite every
+                                            # SUCCESSFUL turn (design §2.1,
+                                            # rotation #12235). A failed turn
+                                            # must NOT become the resume target:
+                                            # the next question would resume a
+                                            # broken session and silently burn a
+                                            # second (paid) fresh-retry attempt.
+                                            await self._store.set_pointer(
+                                                telegram_id, result.session_id
+                                            )
                                         final = result.result or answer
                                         logger.info(
                                             "claude_process_stream_end",
@@ -274,7 +283,14 @@ class ClaudeProcessManager:
                                         yield StreamEvent(kind="end", text=final)
                                         return
                                     case _:
-                                        pass
+                                        # Unknown SDK message (future subtype):
+                                        # dropped from the event surface, but
+                                        # never invisibly — leave a trace.
+                                        logger.debug(
+                                            "claude_unknown_message",
+                                            tid=telegram_id,
+                                            message_type=type(message).__name__,
+                                        )
                     except ClaudeSDKError as e:
                         if attempt_resume is not None:
                             retry_fresh_error = str(e)
@@ -286,6 +302,12 @@ class ClaudeProcessManager:
                             )
                             yield StreamEvent(kind="error", text=str(e))
                             return
+                    if retry_fresh_error is None and attempt_resume is not None:
+                        # Dying WITHOUT a result frame on a resumed attempt is a
+                        # resume failure too (a corrupt hydrated transcript can
+                        # crash the CLI mid-stream) — same silent fresh retry,
+                        # never a truncated answer from a broken resume.
+                        retry_fresh_error = "stream closed without result"
                     if retry_fresh_error is not None:
                         # ANY failure of a resumed attempt → ONE silent fresh
                         # retry (design §2.1); never a banner for resume alone.
@@ -297,8 +319,9 @@ class ClaudeProcessManager:
                         )
                         attempt_resume = None
                         continue
-                    # Stream closed with no ResultMessage — same contract as the
-                    # old stdout-EOF branch: surface what we have.
+                    # Stream closed with no ResultMessage on a FRESH attempt —
+                    # same contract as the old stdout-EOF branch: surface what
+                    # we have.
                     logger.warning(
                         "claude_process_stdout_closed",
                         tid=telegram_id,

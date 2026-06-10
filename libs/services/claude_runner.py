@@ -29,11 +29,13 @@ if TYPE_CHECKING:
 
 logger = structlog.get_logger(__name__)
 
-# editMessageText is flood-safe at ~1 edit/s/message; 1.5 s leaves margin (design §2.4).
+# editMessageText is flood-safe at ~1 edit/s/message; 1.5 s leaves margin
+# (2026-06-09 claude-cli-rework design §2.4).
 _ANIM_INTERVAL: float = 1.5
 _TG_EDIT_ERRORS = (TelegramBadRequest, TelegramNotFound, TelegramRetryAfter)
 
-# Per-tid in-flight runner tasks (design §2.10/§4.1): a dict (not a set) so cleanup
+# Per-tid in-flight runner tasks (2026-06-09 design §2.10/§4.1): a dict (not a
+# set) so cleanup
 # can cancel exactly one trainee's task. drain_pending_streams() is still called by
 # the mock client _drain_all_renders (tests/mock_server, testing.md §21).
 _pending: dict[int, asyncio.Task[None]] = {}
@@ -169,12 +171,14 @@ async def run_once(
                             parse_mode=None,
                         )
     except (OSError, ValueError) as e:
-        # OSError: subprocess spawn / pipe failure. ValueError: stdout readline
-        # over the StreamReader limit or a non-decodable line — both convert to
-        # the standard error banner upstream instead of stranding the user.
+        # OSError: spawn/pipe failure escaping the SDK transport. ValueError:
+        # defensive only — the SDK's own decode errors are ClaudeSDKError
+        # subclasses that send() converts to `error` events itself. Either way
+        # the standard error banner upstream, never a stranded user.
         error_text = f"process spawn/stream failed: {e}"
     finally:
-        # Ordering (design §12.16): cancel the animation FIRST, await it, THEN
+        # Ordering (2026-06-09 design §12.16): cancel the animation FIRST,
+        # await it, THEN
         # delete the placeholder — a late animation edit racing the delete only
         # hits a suppressed TelegramBadRequest. The await must swallow ANY
         # stored exception (not just CancelledError): a failed cosmetic edit

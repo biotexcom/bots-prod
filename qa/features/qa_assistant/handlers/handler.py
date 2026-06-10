@@ -32,6 +32,7 @@ async def on_question_logic(
     qa_session: RedisQASession,
     state: FSMContext,
 ) -> None:
+    reply_sent = False
     try:
         # The prompt is the bare question (design §2.1): conversational
         # continuity is the SDK session's own memory (Redis transcript +
@@ -53,14 +54,23 @@ async def on_question_logic(
                 error=error_text,
             )
             banner = classified.banner_or(QATemplates.could_not_answer())
-            await send_llm_text(bot, telegram_id, banner)
+            banner_msgs = await send_llm_text(bot, telegram_id, banner)
+            reply_sent = True
+            for msg in banner_msgs:
+                await qa_session.add_msg_id(telegram_id, msg.message_id)
             return
         if not final_text:
             logger.error("qa_empty_answer", tid=telegram_id, question=question)
-            await send_llm_text(bot, telegram_id, QATemplates.could_not_answer())
+            banner_msgs = await send_llm_text(
+                bot, telegram_id, QATemplates.could_not_answer()
+            )
+            reply_sent = True
+            for msg in banner_msgs:
+                await qa_session.add_msg_id(telegram_id, msg.message_id)
             return
 
         final_msgs = await send_llm_text(bot, telegram_id, final_text)
+        reply_sent = True
         for msg in final_msgs:
             await qa_session.add_msg_id(telegram_id, msg.message_id)
         logger.info(
@@ -70,12 +80,17 @@ async def on_question_logic(
         # Last-resort guard (logging.md §5 — no silent bot failure): run_once
         # converts known failures into error_text; anything unexpected raised in
         # the body would otherwise vanish into the fire-and-forget done-callback
-        # and the manager's question would get dead silence. Log once, reply.
+        # and the manager's question would get dead silence. Log once, reply —
+        # UNLESS the answer/banner already reached the manager (a failure in
+        # post-send bookkeeping must not show «could not answer» under a
+        # perfectly delivered answer).
         logger.exception("qa_task_failed", tid=telegram_id, question=question)
-        await send_llm_text(bot, telegram_id, QATemplates.could_not_answer())
+        if not reply_sent:
+            await send_llm_text(bot, telegram_id, QATemplates.could_not_answer())
     finally:
-        # Guarded reset (design §2.5): always free the lock, but never clobber a
-        # concurrent /start that already moved the shared FSM to None.
+        # Guarded reset (2026-06-09 design §2.5, self-healing lock): always free
+        # the lock, but never clobber a concurrent /start that already moved
+        # the shared FSM to None.
         if (await state.get_state()) == QASg.waiting_response.state:
             await state.set_state(QASg.waiting_question)
 

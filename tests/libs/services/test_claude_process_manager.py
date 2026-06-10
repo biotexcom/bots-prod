@@ -305,6 +305,83 @@ async def test_sdk_exception_on_fresh_attempt_yields_error() -> None:
     assert "no CLI" in events[-1].text
 
 
+async def test_both_attempts_fail_bounded_at_two_attempts() -> None:
+    # Worst-case lock: resumed attempt fails AND the fresh retry fails. The
+    # cycle MUST be bounded at exactly 2 query() calls — a regression that
+    # re-reads the pointer or fails to consume attempt_resume would spawn CLI
+    # subprocesses forever (RAM + paid-token runaway with the semaphore held).
+    store = _store()
+    await store.set_pointer(1, "sid-bad")
+    calls: list[Any] = []
+
+    async def fake(*, prompt: str, options: Any) -> AsyncGenerator[Any]:
+        calls.append(options)
+        yield _result(sid="x", is_error=True, result="boom")
+
+    mgr = ClaudeProcessManager(cwd="/x", session_store=store)
+    with (
+        patch("libs.services.claude_process_manager.query", fake),
+        structlog.testing.capture_logs() as logs,
+    ):
+        events = await _collect(mgr)
+    assert [c.resume for c in calls] == ["sid-bad", None]
+    assert events[-1].kind == "error"
+    resume_warnings = [
+        log for log in logs if log["event"] == "claude_session_resume_failed"
+    ]
+    assert len(resume_warnings) == 1
+
+
+async def test_error_result_does_not_overwrite_pointer() -> None:
+    # A failed turn must NOT become the resume target: the next question would
+    # resume a broken session and silently burn a second (paid) fresh attempt.
+    store = _store()
+    fake, _ = _fake_query([_result(sid="sid-failed", is_error=True, result="boom")])
+    mgr = ClaudeProcessManager(cwd="/x", session_store=store)
+    with patch("libs.services.claude_process_manager.query", fake):
+        events = await _collect(mgr)
+    assert events[-1].kind == "error"
+    assert await store.get_pointer(1) is None  # never captured the failed sid
+
+
+async def test_stream_closed_without_result_fresh_yields_partial_answer() -> None:
+    # Old stdout-EOF contract: a CLI dying after printing its answer must still
+    # deliver the accumulated (paid) AssistantMessage text, loudly logged.
+    fake, _ = _fake_query(
+        [AssistantMessage(content=[TextBlock(text="partial")], model="m")]
+    )
+    mgr = ClaudeProcessManager(cwd="/x")
+    with (
+        patch("libs.services.claude_process_manager.query", fake),
+        structlog.testing.capture_logs() as logs,
+    ):
+        events = await _collect(mgr)
+    assert events[-1] == StreamEvent(kind="end", text="partial")
+    assert any(log["event"] == "claude_process_stdout_closed" for log in logs)
+
+
+async def test_stream_closed_without_result_on_resumed_attempt_retries_fresh() -> None:
+    # Dying WITHOUT a result frame on a resumed attempt is a resume failure
+    # (corrupt hydrated transcript can crash the CLI mid-stream) — the manager
+    # must get the fresh attempt's full answer, never a truncated resumed one.
+    store = _store()
+    await store.set_pointer(1, "sid-bad")
+    calls: list[Any] = []
+
+    async def fake(*, prompt: str, options: Any) -> AsyncGenerator[Any]:
+        calls.append(options)
+        if options.resume is not None:
+            yield AssistantMessage(content=[TextBlock(text="truncated")], model="m")
+            return  # stream dies, no ResultMessage
+        yield _result(sid="sid-fresh", result="full answer")
+
+    mgr = ClaudeProcessManager(cwd="/x", session_store=store)
+    with patch("libs.services.claude_process_manager.query", fake):
+        events = await _collect(mgr)
+    assert [c.resume for c in calls] == ["sid-bad", None]
+    assert events[-1] == StreamEvent(kind="end", text="full answer")
+
+
 # ---- idle timeout -------------------------------------------------------------
 
 

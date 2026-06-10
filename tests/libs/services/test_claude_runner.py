@@ -8,7 +8,7 @@ from typing import Any, cast
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
-from aiogram.exceptions import TelegramNetworkError
+from aiogram.exceptions import TelegramForbiddenError, TelegramNetworkError
 
 from libs.services import claude_runner
 from libs.services.claude_process_manager import ClaudeProcessManager
@@ -342,3 +342,54 @@ async def test_leave_claude_surface_clears_manager_memory() -> None:
     pm = AsyncMock()
     await leave_claude_surface(7, (pm,))
     pm.clear_memory.assert_awaited_once_with(7)
+
+
+@pytest.mark.asyncio
+async def test_run_once_cancelled_mid_stream_still_deletes_placeholder() -> None:
+    # Cancel is a first-class flow (normalizer_kill / leave_claude_surface both
+    # cancel_pending the runner while run_once awaits the stream). The finally
+    # MUST still run under CancelledError: anim cancelled, placeholder deleted —
+    # otherwise every Cancel press leaves a frozen «⏳ ...» bubble on screen.
+    import libs.services.claude_runner as cr
+
+    bot = AsyncMock()
+    bot.send_message.return_value = SimpleNamespace(message_id=77)
+    stream_entered = asyncio.Event()
+
+    async def fake_send(tid: int, prompt: str, **_kw: Any) -> AsyncGenerator[Any]:
+        stream_entered.set()
+        await asyncio.sleep(30)
+        yield SimpleNamespace(kind="end", text="never")
+
+    pm = AsyncMock()
+    pm.send = fake_send
+
+    async def consume() -> None:
+        await cr.run_once(bot, 5, pm, "q")
+
+    cr.fire_and_forget_stream(consume(), tid=5, name="t-cancel-mid")
+    await asyncio.wait_for(stream_entered.wait(), 2)
+    cr.cancel_pending(5)
+    await cr.drain_pending_streams()
+
+    bot.delete_message.assert_awaited_with(5, 77)
+
+
+@pytest.mark.asyncio
+async def test_run_once_placeholder_send_forbidden_returns_error() -> None:
+    # Bot blocked before the placeholder exists: run_once must RETURN the
+    # error (never raise) so the caller's banner path stays in control, and
+    # must not try to delete a message that was never sent.
+    import libs.services.claude_runner as cr
+
+    bot = AsyncMock()
+    bot.send_message.side_effect = TelegramForbiddenError(
+        method=MagicMock(), message="bot was blocked by the user"
+    )
+    pm = AsyncMock()
+
+    answer, err = await cr.run_once(bot, 5, pm, "q")
+
+    assert answer == ""
+    assert err is not None and "placeholder send failed" in err
+    bot.delete_message.assert_not_awaited()

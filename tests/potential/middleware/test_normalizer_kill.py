@@ -96,3 +96,23 @@ async def test_no_container_does_not_crash() -> None:
     result = await mw(handler, cb, {})  # no dishka_container
 
     assert result == "handled"
+
+
+async def test_redis_failure_in_housekeeping_does_not_kill_cancel() -> None:
+    # error-handling.md §5 graceful degradation: clear_memory hitting a Redis
+    # blip must NOT swallow the Cancel click — the handler ALWAYS runs;
+    # leftover memory expires by TTL / is cleared by the next entry catch-all.
+    from redis.exceptions import RedisError
+
+    mgr_a = MagicMock(spec=_ManagerA)
+    mgr_a.clear_memory.side_effect = RedisError("redis down")
+    container = AsyncMock()
+    container.get.return_value = mgr_a
+    mw = NormalizerKillMiddleware((_ManagerA,))
+    handler = AsyncMock(return_value="handled")
+    cb = _make_cb(FlowStepCb(step=FlowStepAction.CANCEL).pack())
+
+    result = await mw(handler, cb, {"dishka_container": container})
+
+    assert result == "handled"
+    handler.assert_awaited_once()

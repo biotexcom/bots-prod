@@ -21,6 +21,7 @@ from typing import Any
 import structlog
 from aiogram import BaseMiddleware
 from aiogram.types import CallbackQuery, TelegramObject
+from redis.exceptions import RedisError
 
 from libs.flows.text_input_llm import FlowStepAction, FlowStepCb
 from libs.services.claude_process_manager import ClaudeProcessManager
@@ -49,14 +50,20 @@ class NormalizerKillMiddleware(BaseMiddleware):
                 logger.warning("normalizer_cancel_kill_no_container")
             elif event.from_user is not None:
                 tid = event.from_user.id
-                for manager_type in self._manager_types:
-                    manager = await container.get(manager_type)
-                    manager.stop_background(tid, reason="cancel")
-                    # Memory boundary «[◀ Отмена] at any point» (design §2.3):
-                    # the cancelled note's session memory must not leak into
-                    # the next normalization.
-                    await manager.clear_memory(tid)
-                logger.info("normalizer_cancel_kill", tid=tid)
+                try:
+                    for manager_type in self._manager_types:
+                        manager = await container.get(manager_type)
+                        manager.stop_background(tid, reason="cancel")
+                        # Memory boundary «[◀ Отмена] at any point» (design §2.3):
+                        # the cancelled note's session memory must not leak into
+                        # the next normalization.
+                        await manager.clear_memory(tid)
+                    logger.info("normalizer_cancel_kill", tid=tid)
+                except (ConnectionError, TimeoutError, RedisError):
+                    # Graceful degradation (error-handling.md §5): the manager's
+                    # Cancel must NEVER die over housekeeping — leftover memory
+                    # expires by TTL and the next entry catch-all clears it.
+                    logger.exception("normalizer_cancel_kill_failed", tid=tid)
         return await handler(event, data)
 
     @staticmethod

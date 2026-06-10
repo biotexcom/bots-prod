@@ -110,3 +110,19 @@ def test_log_claude_error_always_logs_error_level() -> None:
         with structlog.testing.capture_logs() as logs:
             log_claude_error(classified, "x_event", tid=1)
         assert logs[0]["log_level"] == "error", classified.category
+
+
+def test_no_direct_classified_text_banner_reads_in_surfaces() -> None:
+    # Drift-lock: for the `unknown` category classify_error pre-fills `.text`
+    # with the generic server banner, so a direct `.text` read silently
+    # violates the "unknown shows the SURFACE's own fallback" rule — it
+    # drifted exactly that way once (translate-error branch, found in review).
+    # Every user-facing banner must go through banner_or(<surface fallback>).
+    from pathlib import Path
+
+    surfaces = (
+        Path("potential/flows/text_input_cli.py"),
+        Path("qa/features/qa_assistant/handlers/handler.py"),
+    )
+    for src in surfaces:
+        assert "classified.text" not in src.read_text(), src

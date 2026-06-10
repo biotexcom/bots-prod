@@ -189,7 +189,6 @@ def create_text_input_llm_router(config: TextInputLLMConfig) -> Router:
             last_normalized_text="",
             correction_count=0,
             cli_msg_ids=[],
-            normalizer_history=[],
         )
         await state.set_state(config.state("waiting_input"))
         await edit_message(
