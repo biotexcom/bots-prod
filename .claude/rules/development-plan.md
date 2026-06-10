@@ -78,6 +78,7 @@ Strict order. No skip. No reorder. No parallel. The whole post-work runs in a fr
 ### ad_telegram (public lead capture — 3 phases, AD1→AD2→AD3)
 | Phase | Status | Design | Plan |
 |---|---|---|---|
+| AD4 — ad leads pool-only assignment: always assign to flagged manager (cap ignored), delete pool-B fallback, gate priority pickup to pool, resume trim to 10 | designed | `docs/plans/2026-06-10-ad-leads-pool-only-design.md` | — |
 
 ### ad_whatsapp (WhatsApp ad intake — 3 phases, W1→W2→W3)
 | Phase | Status | Design | Plan |
