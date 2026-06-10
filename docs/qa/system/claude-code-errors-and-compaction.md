@@ -50,16 +50,14 @@ but the engine and the memory changed:
 - **Idle timeout 120 s per read.** `asyncio.timeout(120)` around every message
   of the SDK iterator; every message resets the window; it fires ONLY on real
   silence → the iterator is closed (the SDK reaps the CLI), log
-  `claude_process_stream_timeout` (field `idle_s`) → banner. Replaces
-  "#8 60-second timeout" below.
+  `claude_process_stream_timeout` (field `idle_s`) → banner (scenario #8).
 - **RAM cap.** A global `asyncio.Semaphore(2)` around `query()` — no more than
   two CLI processes at once across all managers (the 3rd question waits a
   couple of seconds behind the animation); the api container's memory limit is
   raised to 2 GiB.
-- **A long answer is NOT truncated (fix of the outdated #9).** `send_llm_text`
-  SPLITS the answer by paragraphs into several messages, each complete —
-  nothing is cut at 4096 and there is no "answer truncated" suffix. The old #9
-  is obsolete.
+- **A long answer is NOT truncated.** `send_llm_text` SPLITS the answer by
+  paragraphs into several messages, each complete — nothing is cut at 4096 and
+  there is no "answer truncated" suffix (scenario #9).
 - **No "silent" dead-ends.** EVERY terminal path (idle timeout, crash, empty
   answer, a lost mirror write `claude_mirror_append_failed`) is logged and
   answers with a banner; the lock is released in `finally`. An empty answer →
@@ -97,14 +95,18 @@ When Claude Code gets an error from the API, it retries automatically (up to 10 
 
 ### Error categories (the `error` field)
 
-| error | HTTP | Description | What to show the manager |
+Final-failure banners come from `classify_error` (`libs/templates/claude_banners.py`);
+every category is logged at ERROR → error topic. The "unknown" category shows the
+SURFACE's own fallback (QA: "⚠️ Не получилось ответить. Задайте вопрос ещё раз.").
+
+| error | HTTP | Description | Banner on final failure |
 |---|---|---|---|
-| `rate_limit` | 429 | Max-subscription request limit | "⏳ Подождите, слишком много запросов" |
-| `server_error` | 500/529 | Anthropic server unavailable | "⚠️ Сервер временно недоступен, подождите" |
-| `authentication_failed` | 401 | Invalid token/key | "⚠️ Помощник недоступен" + log to error topic |
-| `billing_error` | — | Billing problems | "⚠️ Помощник недоступен" + log to error topic |
+| `rate_limit` | 429 | Max-subscription request limit | "⚠️ Лимит запросов исчерпан. Попробуйте позже." |
+| `server_error` | 500/529 | Anthropic server unavailable | "⚠️ Сервер временно недоступен. Попробуйте через пару минут." |
+| `authentication_failed` | 401 | Invalid token/key | "⚠️ Сбой доступа. Сообщите разработчику." |
+| `billing_error` | — | Credit / usage-limit problems | "⚠️ Дневной лимит исчерпан. Сообщите разработчику." |
 | `max_output_tokens` | — | Answer too long | Finalize the accumulated text as is |
-| `unknown` | — | Unknown error | "⚠️ Произошла ошибка, попробуйте ещё раз" |
+| `unknown` | — | Unknown error | the surface's "could not answer" fallback banner |
 
 ### Automatic retry
 
@@ -193,17 +195,22 @@ After the next `stream_event` or `result` — remove the draft and continue.
 
 | Situation | How to detect | Bot action |
 |---|---|---|
-| `claude` not found | `FileNotFoundError` on `create_subprocess_exec` | "⚠️ Помощник недоступен" + log |
-| Process died (crash) | `proc.returncode is not None` | Auto-restart `start(tid)`, resend the question |
-| Process hung | `asyncio.timeout(60)` on the stdout read | "⚠️ Claude не ответил, попробуйте ещё раз" |
-| stdout closed | `async for` ended without `result` | Finalize the accumulated text or show an error |
+| `claude` binary missing/broken | SDK `query()` raises on the question | classified `unknown` → the surface's fallback banner + ERROR log → topic (scenario #7) |
+| Process died (crash) | SDK exception / `ResultMessage.is_error` | resumed attempt → ONE silent retry without `resume`; fresh attempt → banner (scenario #6) |
+| Process hung | `asyncio.timeout(120)` per SDK-iterator read | "⚠️ Claude не ответил. Попробуйте ещё раз." (scenario #8) |
+| Iterator closed without a result | `async for` ended, no `ResultMessage` | `qa_empty_answer` log + the surface's fallback banner |
 
 ## Max subscription limits
 
-| Error | Description | What to show |
+`classify_error` keys on substrings: `usage limit`/`credit` → the credit banner;
+`rate limit`/`429` → the request-limit banner; a bare "limit" (session/weekly
+texts) matches NOTHING and falls to `unknown` → the surface's fallback banner.
+
+| Error | Description | Banner |
 |---|---|---|
-| `You've hit your session limit` | Session limit exhausted | "⚠️ Лимит запросов, попробуйте через N минут" |
-| `You've hit your weekly limit` | Weekly limit | "⚠️ Недельный лимит, попробуйте позже" |
+| `You've hit your usage limit` / credit exhausted | The bot's monthly Claude credit is spent | "⚠️ Дневной лимит исчерпан. Сообщите разработчику." |
+| `You've hit your session limit` | Session limit exhausted | falls to `unknown` → the surface's fallback banner |
+| `You've hit your weekly limit` | Weekly limit | falls to `unknown` → the surface's fallback banner |
 | `You've hit your Opus limit` | Opus limit (not applicable — we use Sonnet) | — |
 
 ## Timeouts
@@ -219,12 +226,12 @@ After the next `stream_event` or `result` — remove the draft and continue.
 
 | Category | Scenarios | Can the manager continue? |
 |---|---|---|
-| **Success** — the answer arrived | #1, #3, #6, #10 | ✅ Next question right away |
+| **Success** — the answer arrived | #1, #3, #6, #9, #10 | ✅ Next question right away |
 | **Delay** — the answer arrives after a pause | #2 | ✅ After the pause |
 | **Error — retry** — the manager asks again | #4, #8 | ✅ Try again |
-| **Error — wait** — needs time | #5 | ⏳ In N minutes |
+| **Error — wait** — needs time | #5 | ⏳ Later / tell the developer |
 | **Error — fatal** — impossible | #7 | ❌ Needs an admin |
-| **UX limitation** — wrong input | #9, #11 | ✅ Rephrase |
+| **UX limitation** — wrong input | #11 | ✅ Rephrase |
 | **Navigation** | #12 | — |
 
 ---
@@ -304,106 +311,118 @@ Bot:     [error message]                                 ← sendMessage
 **Message to the manager:**
 ```
 ru: ⚠️ Сервер временно недоступен.
-    Попробуйте задать вопрос через пару минут.
+    Попробуйте через пару минут.
 
 uz: ⚠️ Server vaqtincha ishlamayapti.
-    Bir necha daqiqadan keyin savolingizni bering.
+    Bir necha daqiqadan keyin urinib ko'ring.
 ```
 
 ---
 
-### #5. The subscription limit is exhausted
+### #5. A limit is exhausted (rate limit / monthly credit)
 **Category:** Error — wait
 ```
 Manager: How do I add a callback?
 Bot:     [error message]                                 ← sendMessage
 ```
-**Message to the manager:**
+**Message to the manager** — rate-limit-shaped errors (`rate limit`/`429`):
 ```
 ru: ⚠️ Лимит запросов исчерпан.
-    Попробуйте через 15 минут.
+    Попробуйте позже.
 
 uz: ⚠️ So'rovlar limiti tugadi.
-    15 daqiqadan keyin urinib ko'ring.
+    Keyinroq urinib ko'ring.
+```
+The bot's monthly Claude credit exhausted (`usage limit`/`credit`):
+```
+ru: ⚠️ Дневной лимит исчерпан.
+    Сообщите разработчику.
+
+uz: ⚠️ Kunlik limit tugadi.
+    Dasturchiga xabar bering.
 ```
 
 ---
 
-### #6. The process died (crash) — the manager does NOT notice
-**Category:** Success (the auto-restart is transparent)
+### #6. A resumed attempt failed (crash / `is_error`) — the manager does NOT notice
+**Category:** Success (the silent retry is transparent)
 ```
 Manager: What is finalization?
-         (the bot detects the crash, auto-restart ~1 s)
-Bot:     Bot is typing...                                ← send_chat_action
-Bot:     🤔 ...finalization is the closing stage...      ← sendMessageDraft
+         (the resumed attempt fails — SDK exception or ResultMessage.is_error;
+          ONE silent retry WITHOUT resume, warning claude_session_resume_failed)
+Bot:     ⏳ Starting up... / thinking phrases            ← placeholder edits
 Bot:     [final message]                                 ← sendMessage
 ```
-The manager sees no error — the bot automatically restarts the process and resends the question. Extra delay ~1 s.
+The manager sees no error — worst case the assistant forgot the visit's earlier turns, but it ALWAYS answers the current question. A failure of a FRESH (non-resumed) attempt is not retried — it goes straight to the classified banner (#4/#5/#7/#8).
 
 ---
 
-### #7. Claude is not found on the server (FileNotFoundError)
+### #7. The Claude binary is missing/broken on the server
 **Category:** Error — fatal
 ```
-Manager: [presses the ❓ tab]
-Bot:     [main message with the error]                   ← edit main message
+Manager: [asks any question]
+         (process-per-question: nothing is pre-spawned on tab entry, so the
+          failure surfaces on the QUESTION — SDK query() raises)
+Bot:     [error message]                                 ← sendMessage
 ```
-**Message to the manager (main message):**
+**Message to the manager** — the exception text matches no category →
+`unknown` → the QA surface's fallback banner:
 ```
-ru: ⚠️ Помощник временно недоступен.
-    Обратитесь к координатору.
-
-uz: ⚠️ Yordamchi vaqtincha ishlamayapti.
-    Koordinatorga murojaat qiling.
+ru: ⚠️ Не получилось ответить. Задайте вопрос ещё раз.
+uz: ⚠️ Javob berib bo'lmadi. Savolni qaytadan yuboring.
 ```
-The log goes to the Telegram error topic for the admin.
+Every attempt logs at ERROR → the Telegram error topic — the admin sees it
+immediately; for the manager every retry fails the same way until the image is
+fixed.
 
 ---
 
-### #8. 60-second timeout — Claude hung
+### #8. 120-second idle timeout — Claude hung
 **Category:** Error — retry
 ```
 Manager: A very hard question...
-Bot:     Bot is typing...                                ← send_chat_action
-         ...60 s of silence...
+Bot:     ⏳ Starting up... / thinking phrases            ← placeholder edits
+         ...120 s of real silence from the SDK iterator...
 Bot:     [error message]                                 ← sendMessage
 ```
 **Message to the manager:**
 ```
 ru: ⚠️ Claude не ответил.
-    Попробуйте задать вопрос ещё раз.
+    Попробуйте ещё раз.
 
 uz: ⚠️ Claude javob bermadi.
-    Savolingizni qaytadan bering.
+    Qaytadan urinib ko'ring.
 ```
+Every SDK message resets the 120 s window — only REAL silence fires it; an
+idle timeout is NOT treated as a resume failure (no silent retry).
 
 ---
 
 ### #9. Answer > 4096 characters (Telegram limit)
-**Category:** UX limitation
+**Category:** Success
 ```
 Manager: Tell me everything about all the tracks
-Bot:     🤔 ...this is a big question...                 ← sendMessageDraft
-Bot:     [answer truncated to 4096 characters]           ← sendMessage
+Bot:     ⏳ Starting up... / thinking phrases            ← placeholder edits
+Bot:     [message 1 of the answer]                       ← sendMessage
+Bot:     [message 2 of the answer]                       ← sendMessage
+Bot:     [message 3 of the answer]                       ← sendMessage
 ```
-**Message to the manager:**
-The final answer is truncated to 4096 characters. The last line:
-```
-ru: \n\n⚠️ Ответ обрезан. Задайте более конкретный вопрос.
-uz: \n\n⚠️ Javob qisqartirildi. Aniqroq savol bering.
-```
+`send_llm_text` splits a long answer by paragraphs into several consecutive
+messages, each complete — nothing is truncated and there is no "answer cut"
+suffix. The manager always gets the whole answer.
 
 ---
 
-### #10. The draft HTML broke (TelegramBadRequest on the draft)
+### #10. The answer's HTML broke (TelegramBadRequest on send)
 **Category:** Success (transparent)
 ```
 Manager: What is the period?
-Bot:     To add a period:                                ← sendMessageDraft (no parse_mode, plain text)
-         1. Open the card...
-Bot:     [final message with HTML]                       ← sendMessage (with parse_mode)
+Bot:     ⏳ Starting up... / thinking phrases            ← placeholder edits
+Bot:     [final message, plain text]                     ← sendMessage (without parse_mode)
 ```
-If a draft with `parse_mode=HTML` returns `TelegramBadRequest` (incomplete HTML mid-stream), the bot repeats the draft without `parse_mode`. The final `sendMessage` still carries HTML. The manager sees plain text only during the streaming.
+If the final message with `parse_mode=HTML` returns `TelegramBadRequest`
+("can't parse entities"), `send_llm_text` resends it WITHOUT `parse_mode`. The
+manager gets the full answer, just unformatted — never an empty screen.
 
 ---
 
@@ -411,14 +430,19 @@ If a draft with `parse_mode=HTML` returns `TelegramBadRequest` (incomplete HTML 
 **Category:** UX limitation
 ```
 Manager: [sends a photo]
-Bot:     [popup or reply]                                ← ContentFilterMiddleware
+Bot:     [transient reply, auto-deleted with the photo after ~3 s]  ← ContentFilterMiddleware
 ```
-**Message to the manager:**
+**Message to the manager** — waiting for a question (only text allowed):
 ```
-ru: Используйте кнопки меню
-uz: Menyu tugmalaridan foydalaning
+ru: ✍️ Отправь текстом, пожалуйста
+uz: ✍️ Iltimos, matn yuboring
 ```
-Handled by `ContentFilterMiddleware` (global) — the Q&A handler never even sees this message.
+While the assistant is thinking (NOTHING allowed — any message, text too):
+```
+ru: ❗Дождитесь ответа модели
+uz: ❗Model javobini kuting
+```
+Handled by `ContentFilterMiddleware` (global) — the Q&A handler never even sees these messages; both the offending message and the reply are deleted after ~3 s.
 
 ---
 
