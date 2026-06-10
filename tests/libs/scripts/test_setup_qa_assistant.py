@@ -2,7 +2,7 @@
 
 Runs the REAL script inside a throwaway copy of scripts/ + docs/ so PROJECT_ROOT
 resolves to tmp_path and nothing in the repo is touched. Every _SKILL_PROJECTS
-project (call, potential, qa) ships as Claude Code Skills (one SKILL.md per flat
+project (call, potential, qa, webapp) ships as Claude Code Skills (one SKILL.md per flat
 manager spec, folder-prefixed <proj>-<stem>) plus a generated per-project-section
 specs-index. There is no eager
 .claude/rules/ copy any more. These are SYNC tests — the script is a subprocess,
@@ -23,7 +23,7 @@ _EXPECTED_DENY = {"Edit", "Write", "Bash", "NotebookEdit", "Read"}
 
 # Projects whose flat manager specs ship as Skills (mirror of the script's
 # SKILL_PROJECTS). Adding a project here + in the script is the only edit needed.
-_SKILL_PROJECTS = ("call", "potential", "qa")
+_SKILL_PROJECTS = ("call", "potential", "qa", "webapp")
 
 
 def _copy_sandbox(tmp_path: Path) -> None:
@@ -149,6 +149,7 @@ def test_specs_index_has_both_sections_and_lists_every_skill(tmp_path: Path) -> 
     assert "## Обзвон" in body, "specs-index missing the Обзвон section"
     assert "## Потенциальные" in body, "specs-index missing the Потенциальные section"
     assert "## Помощник (❓)" in body, "specs-index missing the Помощник section"
+    assert "## Анкета (форма)" in body, "specs-index missing the Анкета section"
     for proj in _SKILL_PROJECTS:
         for stem in _flat_specs(tmp_path, proj):
             # Require a full entry line WITH a non-empty title — a substring check
@@ -183,6 +184,7 @@ def test_script_fails_when_no_call_specs(tmp_path: Path) -> None:
     _copy_sandbox(tmp_path)
     shutil.rmtree(tmp_path / "docs" / "call")
     shutil.rmtree(tmp_path / "docs" / "potential")
+    shutil.rmtree(tmp_path / "docs" / "webapp")
     for flat in (tmp_path / "docs" / "qa").glob("*.md"):
         flat.unlink()
     result = _run_script(tmp_path)

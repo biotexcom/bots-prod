@@ -3,9 +3,10 @@
 MAXIMALLY STRICT: beyond an explicit keyword list it forbids snake_case
 identifiers, function-call patterns, CamelCase identifiers, dotted code idents,
 file paths, SCREAMING_SNAKE constants, and fenced ```lang code blocks. `_ALLOW`
-strips the SPECIFIC product tokens it lists (WhatsApp/WebApp/wa.me/t.me) before
-the scan — it is NOT a general guarantee: any OTHER CamelCase or dotted brand
-name must be added to `_ALLOW` or it will be flagged.
+strips the SPECIFIC tokens it lists (WhatsApp/WebApp/wa.me/t.me + the on-screen
+string foydalanuvchi_nomi) before the scan — it is NOT a general guarantee: any
+OTHER CamelCase or dotted brand name must be added to `_ALLOW` or it will be
+flagged.
 
 Deliberately NOT forbidden, because they are legitimate manager-spec idioms:
 bare ``` fences (screen mock-ups), inline-backtick button labels like
@@ -27,10 +28,15 @@ from pathlib import Path
 
 _ROOT = Path(__file__).resolve().parents[3]
 _DOCS = _ROOT / "docs"
-_PROJECTS = ("potential", "call", "ad_telegram", "qa")
+_PROJECTS = ("potential", "call", "ad_telegram", "qa", "webapp")
 
 # Genuine manager-facing product tokens — stripped before the strict scan.
-_ALLOW = re.compile(r"\bWhatsApp\b|\bWebApp\b|\bwa\.me\b|\bt\.me\b")
+# `foydalanuvchi_nomi` is an ON-SCREEN string (the webapp username placeholder,
+# verbatim from the JS i18n), not a code identifier — without stripping it the
+# snake_case clause would flag the webapp skill's "All strings" table.
+_ALLOW = re.compile(
+    r"\bWhatsApp\b|\bWebApp\b|\bwa\.me\b|\bt\.me\b|\bfoydalanuvchi_nomi\b"
+)
 
 _FORBIDDEN = re.compile(
     r"""(?xm)
@@ -50,7 +56,7 @@ _FORBIDDEN = re.compile(
 # frontmatter. Covers call + potential — both ship as Skills (potential migrated
 # in the potential-skills phase). New SKILL_PROJECTS add themselves here.
 _FRONTMATTER = re.compile(r"\A---\n(.*?)\n---\n", re.DOTALL)
-_SKILL_PROJECTS = ("call", "potential", "qa")
+_SKILL_PROJECTS = ("call", "potential", "qa", "webapp")
 
 
 def _flat_md_files() -> Iterator[Path]:
@@ -132,6 +138,7 @@ _ALLOWED_IDIOMS = (
     "СТРОГО",  # single-word ALL-CAPS RU header
     "HTML",  # single-word ALL-CAPS
     "WhatsApp wa.me t.me WebApp",  # stripped product tokens
+    "foydalanuvchi_nomi",  # on-screen UZ username placeholder (stripped)
 )
 
 
