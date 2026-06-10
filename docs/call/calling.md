@@ -126,7 +126,7 @@ Every popup on the card is a small strip across the top of the screen that fades
 
 The bot rings Uzbek numbers (see `call-phones`), and the star is always placed on an Uzbek number, so the number the bot dials is always Uzbek. A woman whose numbers are all foreign normally never reaches the call list. When the trainee presses 📞 Call the bot always places the call to the starred number — there is no separate "only Uzbek numbers" popup. The telephony is the final judge of reachability: a wrong or unreachable number is handled like any other failed call (and can be sent to the trash).
 
-## Все строки (RU / UZ)
+## All strings (RU / UZ)
 
 **Card heading and section headers**
 

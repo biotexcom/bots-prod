@@ -8,8 +8,8 @@ Two locks, both over `docs/potential/*.md` and `docs/call/*.md` (non-recursive �
    had silently lost it before 2026-06-10, which no test caught.
 
 2. ONE STRING = ONE TABLE — a Cyrillic string that appears in a BODY table
-   (before the `## Все строки (RU / UZ)` heading) must NOT also appear inside
-   the «Все строки» section of the same file. Body tables are allowed only as
+   (before the `## All strings (RU / UZ)` heading) must NOT also appear inside
+   the "All strings" section of the same file. Body tables are allowed only as
    the SOLE source of a string (per-state `| State | RU | UZ |` format tables);
    condition/logic tables must reference strings by emoji + English meaning.
    Duplicated copies are the prime spec↔code drift source: all 8 real drifts
@@ -33,7 +33,7 @@ _CYRILLIC = re.compile(r"[Ѐ-ӿ]")
 _BACKTICKED = re.compile(r"`([^`]+)`")
 _DOCS_DIR = Path(__file__).resolve().parents[3] / "docs"
 _BANNER_MARK = "!! STRICT RULE !!"
-_STRINGS_HEADING = "Все строки"
+_STRINGS_HEADING = "All strings"
 
 
 def _skills(project: str) -> list[Path]:
@@ -77,7 +77,7 @@ def test_no_body_table_string_duplicated_in_strings_section(project: str) -> Non
                     offenders.append(f"{md.name}:{lineno}: `{token}`")
     assert not offenders, (
         "ONE STRING = ONE TABLE violated — these body-table strings are "
-        "duplicated inside «Все строки» of the same skill; keep the canonical "
-        "copy in «Все строки» and reference it from the condition table by "
+        'duplicated inside "All strings" of the same skill; keep the canonical '
+        'copy in "All strings" and reference it from the condition table by '
         "emoji + English meaning (CLAUDE.md § ENGLISH SKILLS):\n" + "\n".join(offenders)
     )

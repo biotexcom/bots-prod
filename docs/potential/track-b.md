@@ -250,7 +250,7 @@ LLM text (reason) → calendar (rejection date) → the doctor visit closes as a
 
 | State | What happens |
 |---|---|
-| EMPTY / CLOSED | The "treatment is prescribed only by the doctor" popup (§«Все строки» popups table) |
+| EMPTY / CLOSED | The "treatment is prescribed only by the doctor" popup (§"All strings" popups table) |
 | ACTIVE | Sub-card with action buttons |
 
 **Treatment can ONLY be started by the doctor** (via `[🤒 Treatment]` on the 🥼 sub-card). Pressing `[🤒 Treatment]` directly from the submenu shows the popup — blocked.
@@ -404,7 +404,7 @@ The 2nd doctor verdict OVERWRITES the program type. If program was not yet chose
 
 ---
 
-## Все строки (RU / UZ)
+## All strings (RU / UZ)
 
 Complete bilingual reference — every on-screen string Track B can show, verbatim from the rendering code. Emoji-only buttons and sample data (names, cities, dates) carry no pair. The date-format card lines are already paired in §2.4 / §3.4 / §4.4 / §5.4; only the building blocks (months, relative suffixes) are listed here.
 

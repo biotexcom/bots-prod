@@ -153,7 +153,7 @@ While a 2nd-doctor (donor) verdict is open or approved for a surrogate + donor c
 
 Above the card sits the pinned tab bar `[📞] [💎] [❓]` (Call / Potential / Assistant). While a card is open the Call tab is blocked — the trainee must return to the list first (see potential-list-filters-search). Full tab behaviour is in the `call-tabs` skill.
 
-## Все строки (RU / UZ)
+## All strings (RU / UZ)
 
 Every on-screen string this card can show, verbatim from the rendering code. Emoji-only markers (🟡 🟠 🟢 ❌ 🔴 ⭐ 💬 📣 ⚠️ 💤 etc.), the program/track emojis, sample data (names, cities, illustrative dates), and pure-numeric tokens (the coke counter `5/21`, BMI numbers) are identical in both languages and need no pair.
 

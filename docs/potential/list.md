@@ -292,7 +292,7 @@ Pressing ◀ Back / ◀ To list from the card returns the trainee to the **same 
 
 ---
 
-## Все строки (RU / UZ)
+## All strings (RU / UZ)
 
 Complete verbatim reference of every on-screen string this screen can show. Uzbek is taken letter-for-letter from the rendering code; dates and relative counters come from the calendar.
 

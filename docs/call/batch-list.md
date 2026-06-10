@@ -128,7 +128,7 @@ A trainee with **no** women in the Potential pipeline is never locked — there 
 
 The lock is also re-checked once every night, just after midnight: if a woman's action date slips into the past, or a same-day grace runs out, the call list turns red by itself the next time the trainee looks at it, even without any tap.
 
-## Все строки (RU / UZ)
+## All strings (RU / UZ)
 
 **Header and placeholder**
 

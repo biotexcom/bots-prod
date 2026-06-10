@@ -131,7 +131,7 @@ The card's own BMI line (one decimal, no `!` mark) appends an arrow with kilogra
 - The `[◀ Back]` / cancel button is always the **leftmost** in its row.
 - The 🌙💊 and 🧪🥼🤒 submenus contain ONLY action buttons + `[◀ Back]`; edit / return / archive live only on the main card.
 
-## Все строки (RU / UZ)
+## All strings (RU / UZ)
 
 Complete reference of every on-screen string this card and its two submenus can show, taken verbatim from the rendering code. (`🌙💊` and `🧪🥼🤒` are emoji-only and need no pair.)
 

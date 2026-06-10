@@ -91,7 +91,7 @@ If the woman was in the archive before, the card carries the 🗑 "was in archiv
 
 **Why it is shown.** It is her history — this woman has already been through the calling before and was set aside (she did not fit, declined, or was the wrong profile). Seeing this, with the date and the reason, lets the trainee know the contact is not new, recall what happened last time, and avoid blindly repeating the same pitch.
 
-## Все строки (RU / UZ)
+## All strings (RU / UZ)
 
 **Status buttons**
 

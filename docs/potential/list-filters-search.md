@@ -301,7 +301,7 @@ If the saved filter/search produces an empty list (e.g. the last contact in that
 
 ---
 
-## Все строки (RU / UZ)
+## All strings (RU / UZ)
 
 Complete bilingual reference of every on-screen string this skill can show, taken verbatim from the rendering code. Emoji-only buttons (numbers, arrows, category icons, colour dots) are identical in both languages and need no pair.
 

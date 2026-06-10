@@ -263,7 +263,7 @@ When the 1st doctor rejected the candidate, the card enters its rejected state �
 
 ---
 
-## 6. Все строки (RU / UZ)
+## 6. All strings (RU / UZ)
 
 Verbatim from the bot's strings. `{...}` marks runtime-filled values (dates, reason text). Sample data (names/cities) and emoji-only buttons carry no pair.
 

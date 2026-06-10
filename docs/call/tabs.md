@@ -51,7 +51,7 @@ There is a separate lock that turns the **whole call list red** when the trainee
 
 When the helper is temporarily unavailable, tapping `❓` shows the ⚠️ "Q&A unavailable" popup (§"All strings").
 
-## Все строки (RU / UZ)
+## All strings (RU / UZ)
 
 **Popups**
 

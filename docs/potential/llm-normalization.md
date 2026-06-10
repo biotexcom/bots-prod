@@ -158,7 +158,7 @@ After saving, the text appears on the card as an expandable block (tap to expand
 
 The short line shows the track icon and date. The expandable block shows the full normalized reason or treatment text.
 
-## Все строки (RU / UZ)
+## All strings (RU / UZ)
 
 Complete reference of every on-screen string this flow can show. Uzbek is verbatim from the rendering code. The error and status messages are stored across two lines in code (a `\n` after the first sentence) — shown here with that break as ` / ` between sentences.
 

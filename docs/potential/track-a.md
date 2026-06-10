@@ -261,7 +261,7 @@ Period and coke are fully independent:
 
 ---
 
-## 8. Все строки (RU / UZ)
+## 8. All strings (RU / UZ)
 
 Complete verbatim reference of every on-screen string this skill can show. Emoji-only buttons (`🌙💊`) carry no language and need no pair. Placeholders (`{date}`, `{preview}`, `{original}`, `{normalized}`, `{N}`) are filled at render time.
 

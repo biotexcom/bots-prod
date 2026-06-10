@@ -28,7 +28,7 @@ The 🔄 Refresh button (label in §"All strings") exists **only** while a call 
 
 Sometimes the result is already recorded but the screen froze before it could redraw. In that case one tap on 🔄 immediately shows the result — she never has to do anything more than press the button once.
 
-## Все строки (RU / UZ)
+## All strings (RU / UZ)
 
 **Button**
 

@@ -110,7 +110,7 @@ Classifier evaluation order (substrings overlap): **#5 → #4 → #1 → #2 → 
 | 6 | `unknown` | else | the SURFACE's own fallback via `banner_or` | `[✏️][◀]` |
 
 Each banner is a `_t(ru, uz)` pair in `claude_banners.py` (canonical RU/UZ
-strings live in the manager spec's «Все строки» table). Fatal categories
+strings live in the manager spec's "All strings" table). Fatal categories
 (`credit_limit`, `auth`) get Cancel-only keyboards (`_FATAL_CATEGORIES` in
 `text_input_cli.py`); the rest carry `[✏️ Исправить][◀ Отмена]` — retry in
 place with session memory intact. The per-read idle deadline is

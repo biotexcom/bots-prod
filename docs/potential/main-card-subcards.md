@@ -79,7 +79,7 @@ The card keeps everything it had — same text, same buttons, same colours; only
 
 The `[✏️ Edit]` button (label in the treatment sub-card table below) opens the candidate form (the Mini App). When she fills the missing fields and saves, the card **updates by itself** — for example the BMI and blood lines appear, and the 🧪🥼🤒 button turns from red to blue once the anketa is complete. If she is not currently looking at that card, nothing flickers; the update is skipped and she sees the fresh data next time she opens the card.
 
-## 9. Все строки (RU / UZ)
+## 9. All strings (RU / UZ)
 
 Every on-screen string a sub-card can show, taken verbatim from the rendering code. The body line of a dated sub-card is a status circle + an emoji + a date phrase (see the date forms at the end). Emoji-only marks and sample names/dates carry no language pair.
 

@@ -183,7 +183,7 @@ If the text step (reschedule / cancel / didn't fly) fails, the flow returns to t
 
 ---
 
-## Все строки (RU / UZ)
+## All strings (RU / UZ)
 
 Verbatim from the bot's strings — Uzbek taken character-for-character, never invented.
 

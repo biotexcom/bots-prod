@@ -144,7 +144,7 @@ If the text step fails, the flow returns to the sub-card with a bilingual error 
 
 ---
 
-## Все строки (RU / UZ)
+## All strings (RU / UZ)
 
 Complete bilingual reference — every on-screen string this skill can show, UZ verbatim from the bot's strings. Emoji-only fragments and sample data (names, cities, the illustrative date itself) carry no pair. Multi-line strings show line breaks between the parts.
 

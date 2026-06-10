@@ -32,7 +32,7 @@ If she taps the same button several times very fast, only the first tap counts �
 
 If she taps a contact button (a numbered button, or a `📣` ad badge) for a woman who has already left the list (for example one she sent to the trash), the bot shows the small "contact deleted or not found" popup (string in `call-batch-list`). The woman simply disappears with the next list (see `call-batch-list`).
 
-## Все строки (RU / UZ)
+## All strings (RU / UZ)
 
 **Messages**
 

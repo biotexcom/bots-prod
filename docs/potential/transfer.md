@@ -67,7 +67,7 @@ The hand-off is recorded, so who passed her to whom stays traceable. No confirma
 
 `[◀ Back]` → edit → main card (all track buttons). No data changes.
 
-## Все строки (RU / UZ)
+## All strings (RU / UZ)
 
 | RU | UZ |
 |---|---|

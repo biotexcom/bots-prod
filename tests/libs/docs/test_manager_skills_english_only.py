@@ -2,7 +2,7 @@
 
 The manager skills in `docs/potential/*.md` and `docs/call/*.md` are written
 ENTIRELY in English — prose AND screen mock-ups — and every Russian/Uzbek
-on-screen string lives ONLY in a per-skill `## Все строки (RU / UZ)` table
+on-screen string lives ONLY in a per-skill `## All strings (RU / UZ)` table
 (+ `| State | RU | UZ |` format tables). The in-bot assistant reads the skill
 and answers in the manager's language by pulling the RU **or** UZ form from
 those tables, so an all-English skeleton guarantees Russian can never leak
@@ -15,7 +15,7 @@ Allowed Cyrillic zones:
 - markdown table rows (a line containing `|`) — the RU/UZ reference tables
   (incl. the mid-file `| State | RU | UZ |` format tables);
 - inline RU/UZ pair lines (a line with ` / ` or ` → ` or `RU:` / `UZ:`) — but
-  ONLY inside the `## Все строки (RU / UZ)` section (reference notes such as
+  ONLY inside the `## All strings (RU / UZ)` section (reference notes such as
   month listings and relative-date building blocks);
 - the code-literal label `ИМТ` (identical in both languages).
 Everywhere else — prose and mock-up fences — Cyrillic is forbidden.
@@ -51,7 +51,7 @@ def _is_pair_or_table_line(line: str, *, in_strings_section: bool) -> bool:
 
     Table rows (`|`) are reference anywhere — the per-state format tables sit
     mid-file. Loose pair lines (`/`, `→`, `↔`, `RU:`/`UZ:` tags) are reference
-    ONLY inside the «Все строки (RU / UZ)» section; in body prose every string
+    ONLY inside the "All strings (RU / UZ)" section; in body prose every string
     must live in a table, so a slash-pair there is drift. Mock-up fences are
     checked separately and stay strict — none of these markers excuse Cyrillic
     inside a fence.
@@ -85,7 +85,7 @@ def test_manager_skills_have_no_russian_outside_ru_uz_tables(project: str) -> No
             if raw.lstrip().startswith("```"):
                 in_fence = not in_fence
                 continue
-            if not in_fence and raw.startswith("##") and "Все строки" in raw:
+            if not in_fence and raw.startswith("##") and "All strings" in raw:
                 in_strings_section = True
             if not _CYRILLIC.search(raw):
                 continue
@@ -102,7 +102,7 @@ def test_manager_skills_have_no_russian_outside_ru_uz_tables(project: str) -> No
 
     assert not offenders, (
         f"Russian found OUTSIDE RU/UZ tables in {project} skills "
-        "(skills must be English; on-screen strings belong in the «Все строки» "
+        '(skills must be English; on-screen strings belong in the "All strings" '
         "table — see CLAUDE.md § ENGLISH SKILLS + RU/UZ STRINGS TABLE):\n"
         + "\n".join(offenders)
     )

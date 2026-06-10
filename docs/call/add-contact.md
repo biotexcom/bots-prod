@@ -94,7 +94,7 @@ The Mini App window closes, the 💎 and ❓ tabs turn blue again, and the worki
 
 ◀ Cancel on any screen returns to the list with no changes. Everything happens by editing the one working message in place — the only extra message ever created is the trainee's typed phone, and that one is deleted right after the check.
 
-## Все строки (RU / UZ)
+## All strings (RU / UZ)
 
 **Buttons**
 

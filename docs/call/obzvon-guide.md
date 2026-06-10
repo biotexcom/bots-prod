@@ -55,7 +55,7 @@ Open the list → press a contact (a numbered button, or `📣` for a fresh ad l
 - `call-phones` — the phone block on the card.
 - `call-access` — why the bot tells her to use the buttons, when she may type, and what no-access looks like.
 
-## Все строки (RU / UZ)
+## All strings (RU / UZ)
 
 **The anchor menu** (three lines under the `☰` symbol, which carries no language)
 
