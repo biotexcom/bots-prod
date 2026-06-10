@@ -74,6 +74,7 @@ Strict order. No skip. No reorder. No parallel. The whole post-work runs in a fr
 
 | Phase | Status | Design | Plan |
 |---|---|---|---|
+| stale-flow-buttons-polish — dead `[✏️][◀][✅]` on expired notes get strip + «session expired» notice (catch-all router included LAST) + classifier rate_limit needs rate-limit-shaped error + drop ClassifiedError.of + Literal Surface | designed | `docs/plans/2026-06-10-stale-flow-buttons-polish-design.md` | — |
 
 ### ad_telegram (public lead capture — 3 phases, AD1→AD2→AD3)
 | Phase | Status | Design | Plan |
