@@ -7,6 +7,9 @@ Telegram bot. Two surfaces: trainee dialing flow (`call_bot/`) and потенц�
 - Dependencies via `uv`.
 - `.env` mirrors prod. `.env.test` for local dev (`ENV=test`).
 
+## Claude budget — bot surfaces (since 2026-06-15)
+The bot's Claude features (`claude -p` / Agent SDK — potential normalizer + QA assistant) bill from a SEPARATE monthly credit: **$200/mo on Max 20x, at standard API rates** — NOT the subscription's weekly limit (interactive Claude Code / chat stays on the weekly limit; buckets don't commingle). Exhausting the credit stops the bot's Claude features until the monthly refresh (managers see the «Лимит запросов» banner; bot keeps running). Any change that raises per-question token draw (resume/full-history memory, model upgrades, longer prompts) spends this pool — check the "Agent SDK" line in subscription Usage after such changes (first check: 2026-06-16, take 1-day draw ×30). Levers if burning fast: lean memory (no resume), extra-usage top-up, cap history length.
+
 ## Development cycle — MANDATORY
 Each step runs in a FRESH session. At the end of every step, output a handoff message describing what to do next; the user runs `/clear`, starts a new session, and pastes the message to continue.
 
