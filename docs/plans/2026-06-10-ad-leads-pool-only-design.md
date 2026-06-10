@@ -32,7 +32,7 @@ Today an ad lead is assigned at intake ONLY to a pool manager (`receives_ad_lead
 - `libs/ad_intake/repo.py` — `_seats` query: per-manager `last_at` (max `assigned_at` for the source — recency for round-robin) + `assigned_count` (count `status='assigned'`); `pool_flag_column` whitelist `_POOL_FLAG_COLUMNS`.
 - `libs/ad_intake/round_robin.py` — `pick_least_recently_assigned` (NULLS first, oldest `last_at`, tie-break lowest telegram_id). Unchanged by this phase.
 - `call_bot/services/batch_service.py` — `build_priority_batch` (step 1 `assign_priority_batch(tg, BATCH_SIZE)` for ANY tg, step 2 `assign_batch` fill); `resume_batch` (floats fresh-ad, tops up, NO trim — can exceed 10); `release_and_get_batch` («Новый список»).
-- `db/migrations/call_bot/010+013` — `assign_priority_batch(p_telegram_id, p_count, p_sources)`: fresh ad (`ad_first_called_at IS NULL`), `assigned_to IS NULL`, `has_uz_phone`, recycle-eligible, `ORDER BY id DESC`, `FOR UPDATE SKIP LOCKED`. SQL itself needs NO change — the restriction is WHO calls it (Python gate).
+- `db/migrations/call_bot/010+013` — `assign_priority_batch(p_telegram_id, p_count, p_sources)`: fresh ad (`ad_first_called_at IS NULL`), `assigned_to IS NULL`, `has_uz_phone`, recycle-eligible, `ORDER BY id DESC`, `FOR UPDATE SKIP LOCKED`. This function is unchanged; `assign_batch` (latest definition in 013) gains the fresh-ad exclusion via NEW migration 016 (decision 5b).
 - Badge: `libs/common/channel_icons.py` — `TELEGRAM_ICON="📣"`, `WHATSAPP_ICON="💬"`; fresh ad lead's list button shows the icon instead of its number (`render_batch.py`), badge clears once `ad_first_called_at` is set.
 - Cap constant: `BATCH_SIZE=10` in `libs/common/constants.py`.
 
@@ -59,7 +59,7 @@ Invariants after the change:
 - `call_bot/services/batch_service.py` — priority-step gate; `resume_batch` trim; provider wiring in `call_bot/providers/`.
 - Tests: `tests/libs/ad_intake/` (two-tier → single-tier rewrite, parked reasons), `tests/call_bot/services/` (batch build gate, resume trim), E2E `tests/call_bot/.../test_ad_priority_badge_e2e.py` neighbourhood + a new "non-pool manager never receives ad lead" scenario.
 - Specs: `docs/call/system/batch-distribution.md` (rewrite §"Hard cap of 10 + ad-intake assignment + parking" — drafted below). Verify `docs/call/batch-list.md` + `docs/call/system/batch-list.md` for stale cap/parking mentions (Plan step duty).
-- NO new migration. NO SQL change.
+- `db/migrations/call_bot/016_assign_batch_excludes_fresh_ads.sql` — redefine `assign_batch` with the fresh-ad exclusion (decision 5b). Backwards-read safe (predicate-only change); never edit applied 013, ship a new file (DB rule 18). Ad source list: pass as a parameter from Python (`AD_SOURCES` stays single-source in `libs/common/ad_sources.py`) OR hardcode in SQL — Plan decides; parameter preferred (no drift).
 
 ## 6. Edge cases / pre-mortem
 
@@ -67,7 +67,8 @@ Invariants after the change:
 - **Pool manager deactivated while holding pinned ad leads** — covered by the existing manual deactivation recipe (release `assigned` → `new`); a released fresh ad lead is then parked-equivalent (`assigned_to IS NULL`) and waits for a pool manager build. Acceptable; note in system spec.
 - **Both pool managers at 10 + ads pile up** — by design now: leads pin to managers round-robin and queue in their pockets. Volume is ~3/day vs 2 managers; no cap on the pocket is the owner's explicit choice.
 - **`resume_batch` with >10 assigned** — trimmed render; overflow reshuffles on next «Новый список» (release all → exactly 10 rebuilt, ads first).
-- **Parked legacy leads** (created before this phase, or while pool empty) — drained by the first pool manager's build; non-pool managers stop picking them up the moment this ships (behaviour change worth a line in the deploy notes).
+- **Parked legacy leads** (created before this phase, or while pool empty) — drained by the first pool manager's build; non-pool managers stop picking them up the moment this ships — via BOTH gates: priority step skipped (5a) AND normal step excludes fresh ads (5b). Behaviour change worth a line in the deploy notes.
+- **Two pool managers press «Новый список» simultaneously** — manager A's release momentarily un-pins her fresh ads; manager B's concurrent priority step may grab them (`SKIP LOCKED`, ms-window). The lead stays inside the pool either way — acceptable, no extra locking.
 - **W2 WhatsApp (scoped, not built)** — inherits automatically: `Channel.pool_flag_column` already parameterises the pool; the priority-gate must map flag→sources per channel so a WhatsApp-only pool manager prioritises only WhatsApp leads. W2 design (`2026-05-31-ad-whatsapp-w2-webhook-intake-design.md`) §pool stays valid; its "parked" wording already matches (park = no pool seat).
 - **Seats query perf** — unchanged or cheaper (one join less if `assigned_count` dropped).
 
