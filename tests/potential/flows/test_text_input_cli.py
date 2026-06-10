@@ -839,3 +839,26 @@ class TestTranslationErrorStateRestore:
         assert set_calls[0] is NormalizerLockSG.waiting_translation
         # ...and the LAST transition restores the flow state captured before.
         assert set_calls[-1] == "CokeStopFlowSG:waiting_llm_review"
+
+
+class TestConfirmMissingContactGuard:
+    async def test_confirm_without_contact_id_logs_and_skips_save(self) -> None:
+        # FSM wiped mid-flow → contact_id falls back to 0. Without the guard
+        # the save crashes later on the contacts FK deep inside the consumer;
+        # with it — one loud error-topic event, no translate turn, no save.
+        cb = AsyncMock()
+        cb.from_user = MagicMock(id=42)
+        state = AsyncMock()
+        state.get_data.return_value = {"last_normalized_text": "Text"}  # no contact_id
+        bot = AsyncMock()
+        pm = AsyncMock()
+
+        with capture_logs() as cap:
+            result = await handle_confirm_callback(cb, state, bot, pm)
+
+        assert result is None  # not saved
+        evts = [e for e in cap if e["event"] == "normalizer_confirm_missing_contact"]
+        assert len(evts) == 1
+        assert evts[0]["log_level"] == "error"  # reaches the error topic
+        state.set_state.assert_not_awaited()  # never entered waiting_translation
+        bot.send_message.assert_not_awaited()  # no translate placeholder spawned

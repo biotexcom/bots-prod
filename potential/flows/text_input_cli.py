@@ -438,6 +438,12 @@ async def handle_confirm_callback(
 
     data = await state.get_data()
     entity_id = int(data.get("contact_id", 0))
+    if not entity_id:
+        # FSM data wiped mid-flow (handlers.md §35) — without this guard the
+        # save would crash later on the contacts FK, deep inside the consumer.
+        # Surface it as ONE loud, attributable event instead.
+        logger.error("normalizer_confirm_missing_contact", tid=tid)
+        return None
     cli_msg_ids: list[int] = list(data.get("cli_msg_ids", []))
     last_text = str(data.get("last_normalized_text", ""))
     start_time = float(data.get("cli_start_time", time.time()))

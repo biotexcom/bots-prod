@@ -1,5 +1,6 @@
 import asyncio
 import json
+import re
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
@@ -366,3 +367,15 @@ async def test_stale_reaper_does_not_kill_fresh_process() -> None:
 
     assert fresh_proc.returncode is None  # untouched
     assert mgr.is_alive(5) is True
+
+
+def test_send_emits_only_status_and_terminal_kinds() -> None:
+    # Drift-lock: send()'s annotated StreamEvent type carries the full 8-kind
+    # alphabet, but consumers (run_once's if/elif chain) silently DROP any kind
+    # they don't handle — a refactor leaking a raw kind (text_delta/thinking…)
+    # out of send() would lose data invisibly. Pin the emitted alphabet.
+    import inspect
+
+    src = inspect.getsource(ClaudeProcessManager.send)
+    emitted = set(re.findall(r'yield StreamEvent\(kind="(\w+)"', src))
+    assert emitted == {"retry", "compacting", "end", "error"}
