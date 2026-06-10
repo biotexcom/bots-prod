@@ -33,6 +33,47 @@ class TestHandleEditCallback:
         cb.message.edit_reply_markup.assert_awaited_once_with(reply_markup=None)
         state.set_state.assert_awaited_once_with("SomeSG:waiting_input")
 
+    async def test_stale_state_sends_session_expired_notice(self) -> None:
+        # FSM expired (Redis TTL / restart / /start mid-dialog): the strip
+        # already happens; without a reply the manager hits a dead end.
+        from potential.features.potential_pipeline.templates.main_card import (
+            MainCardTemplates,
+        )
+
+        cb = AsyncMock()
+        cb.message = AsyncMock()
+        cb.from_user = MagicMock()
+        cb.from_user.id = 42
+        cb.bot = AsyncMock()
+        state = AsyncMock()
+        state.get_state.return_value = None
+        with capture_logs() as logs:
+            await handle_edit_callback(cb, state)
+        cb.message.edit_reply_markup.assert_awaited_once_with(reply_markup=None)
+        cb.bot.send_message.assert_awaited_once_with(
+            chat_id=42, text=MainCardTemplates.popup_session_expired()
+        )
+        state.set_state.assert_not_awaited()
+        events = [e for e in logs if e["event"] == "normalizer_stale_flow_button"]
+        assert events
+        assert events[0]["step"] == "edit"
+        assert events[0]["fsm_state"] is None
+
+    async def test_stale_foreign_state_also_notices(self) -> None:
+        # A state exists but is not waiting_llm_review — still a dead screen
+        # (design edge 9: a LIVE ✏️ exists only while the state IS the
+        # matching waiting_llm_review).
+        cb = AsyncMock()
+        cb.message = AsyncMock()
+        cb.from_user = MagicMock()
+        cb.from_user.id = 42
+        cb.bot = AsyncMock()
+        state = AsyncMock()
+        state.get_state.return_value = "OtherSG:waiting_input"
+        await handle_edit_callback(cb, state)
+        cb.bot.send_message.assert_awaited_once()
+        state.set_state.assert_not_awaited()
+
 
 class TestHandleConfirmCallback:
     async def test_translates_and_returns_context(self) -> None:

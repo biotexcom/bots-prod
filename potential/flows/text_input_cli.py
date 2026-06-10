@@ -392,6 +392,27 @@ async def handle_edit_callback(
         await cb.message.edit_reply_markup(reply_markup=None)  # type: ignore[union-attr]
     current = await state.get_state()
     if current is None or "waiting_llm_review" not in current:
+        # Stale screen — the flow behind this button is dead (FSM TTL, /start
+        # mid-dialog, restart). The strip above already removed the keyboard;
+        # without a reply the manager is left in dead silence (logging.md §5).
+        assert cb.from_user is not None
+        assert cb.bot is not None
+        logger.info(
+            "normalizer_stale_flow_button",
+            tid=cb.from_user.id,
+            step="edit",
+            fsm_state=current,
+        )
+        # Lazy import: the templates package pulls in the pipeline handlers,
+        # which import back into this module (cycle at import time) — same as
+        # the normalizer_confirm_missing_contact guard.
+        from potential.features.potential_pipeline.templates.main_card import (
+            MainCardTemplates,
+        )
+
+        await cb.bot.send_message(
+            chat_id=cb.from_user.id, text=MainCardTemplates.popup_session_expired()
+        )
         return
     input_state = current.replace("waiting_llm_review", "waiting_input")
     await state.set_state(input_state)
