@@ -173,14 +173,19 @@ remains in the CLI (the only deliberate kill is the Cancel-button
 A confirm card / banner / ❓ screen outlives its flow on `/start` mid-dialog,
 FSM Redis TTL (7 d), or a restart. The three buttons used to die three ways:
 `✏️` stripped the keyboard then silently returned; `◀`/`✅` matched NO handler
-(every live CANCEL/CONFIRM is state-filtered — handlers.md §34, drift-locked).
+(every live CANCEL/CONFIRM is state-filtered — handlers.md §34 pattern; BOTH
+steps drift-locked by `test_cancel_handlers_have_state_filter.py`).
 
 ONE behaviour now, two touch points:
 1. `✏️` — the stale branch of `handle_edit_callback`
    (`potential/flows/text_input_cli.py`): state is `None` or not
-   `waiting_llm_review` → strip (already there) + send
-   `MainCardTemplates.popup_session_expired()` (lazy import — templates→handlers
-   →this-module cycle) + `normalizer_stale_flow_button` (INFO).
+   `waiting_llm_review` → strip + `normalizer_stale_flow_button` (INFO) +
+   `_send_session_expired_notice()` (module-private helper shared with the
+   confirm missing-contact guard; its lazy import of `MainCardTemplates` breaks
+   the cycle: importing `templates.main_card` initializes the feature package
+   `__init__`, which imports `handlers`, which imports back into this module).
+   The parent-level EDIT registration itself is drift-locked
+   (`test_parent_level_edit_handler_is_registered`).
 2. `◀`/`✅` — `create_stale_flow_button_router()`: single handler on a bare
    `FlowStepCb.filter()` (no step filter, no StateFilter), included as the
    FINAL `include_router` of `register_all`. aiogram dispatches the parent's
@@ -190,9 +195,12 @@ ONE behaviour now, two touch points:
    no-narrowing-filters drift-locks:
    `tests/potential/features/potential_pipeline/handlers/test_stale_flow_button.py`.
 
-Contract: strip the clicked message's keyboard (best-effort, suppress
-`TelegramBadRequest`; skipped when `cb.message is None`) → send the notice (the
-load-bearing part; a failed send propagates to `TelegramErrorMiddleware`). NO
+Contract (both touch points): strip the clicked message's keyboard via the
+bot-level `edit_message_reply_markup` (an `InaccessibleMessage` carries only
+`message_id`; best-effort — suppress `TelegramBadRequest` / `TelegramNotFound`
+/ `TelegramForbiddenError`; skipped when `cb.message is None`) → send the
+notice (the load-bearing part; a failed send propagates to
+`TelegramErrorMiddleware`). NO
 FSM cleanup (the flow is dead; clearing could wipe a different live flow's
 scratch), NO message delete (the note text is the manager's context). The
 `NormalizerKillMiddleware` stop/clear housekeeping that now runs on a stale

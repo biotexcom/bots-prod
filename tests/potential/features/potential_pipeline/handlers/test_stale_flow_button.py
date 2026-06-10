@@ -71,13 +71,28 @@ class TestOnStaleFlowButton:
         await on_stale_flow_button(cb, state, FlowStepCb(step=FlowStepAction.CANCEL))
         cb.bot.send_message.assert_awaited_once()
 
-    async def test_inaccessible_message_skips_strip_sends_notice(self) -> None:
+    async def test_absent_message_skips_strip_sends_notice(self) -> None:
         cb = _make_cb()
         cb.message = None
         state = AsyncMock()
         state.get_state.return_value = None
         await on_stale_flow_button(cb, state, FlowStepCb(step=FlowStepAction.CONFIRM))
         cb.bot.edit_message_reply_markup.assert_not_awaited()
+        cb.bot.send_message.assert_awaited_once()
+
+    async def test_inaccessible_message_still_strips_via_bot_level_call(self) -> None:
+        # An InaccessibleMessage has message_id but NO edit_reply_markup —
+        # the bot-level strip must be used (a "simplification" to
+        # cb.message.edit_reply_markup would crash here before the notice).
+        cb = _make_cb()
+        cb.message = MagicMock(spec=["message_id"])
+        cb.message.message_id = 777
+        state = AsyncMock()
+        state.get_state.return_value = None
+        await on_stale_flow_button(cb, state, FlowStepCb(step=FlowStepAction.CANCEL))
+        cb.bot.edit_message_reply_markup.assert_awaited_once_with(
+            chat_id=42, message_id=777, reply_markup=None
+        )
         cb.bot.send_message.assert_awaited_once()
 
     async def test_does_not_touch_fsm(self) -> None:
@@ -102,13 +117,37 @@ def test_stale_catch_all_is_last_include() -> None:
     src = pathlib.Path(
         "potential/features/potential_pipeline/handlers/__init__.py"
     ).read_text()
-    # Match the factory NAME regardless of its argument list — a future
-    # arg-taking factory appended after the catch-all must still trip the lock.
-    includes = re.findall(r"include_router\((create_\w+)\(", src)
+    # Match ANY include_router argument shape (factory call with or without
+    # args, prebuilt router variable) — anything appended after the catch-all
+    # must trip the lock.
+    includes = re.findall(r"include_router\(\s*([\w.]+)", src)
     assert includes, "no include_router calls found in register_all"
     assert includes[-1] == "create_stale_flow_button_router", (
         "create_stale_flow_button_router() must be the LAST include_router in "
         f"register_all; last is {includes[-1]!r}"
+    )
+
+
+def test_parent_level_edit_handler_is_registered() -> None:
+    # The catch-all deliberately carries no step filter: a stale EDIT click is
+    # handled by the parent-level edit handler, which aiogram dispatches
+    # BEFORE all sub-routers. If that registration is removed or demoted into
+    # a sub-router, a LIVE waiting_llm_review edit click would fall through to
+    # the catch-all and show «session expired» mid-flow — while the direct-
+    # invocation handler tests stay green. Lock the registration's existence.
+    import pathlib
+    import re
+
+    src = pathlib.Path(
+        "potential/features/potential_pipeline/handlers/__init__.py"
+    ).read_text()
+    pattern = re.compile(
+        r"@parent\.callback_query\(\s*FlowStepCb\.filter\("
+        r"F\.step\s*==\s*FlowStepAction\.EDIT\)"
+    )
+    assert pattern.search(src), (
+        "parent-level FlowStepAction.EDIT handler registration not found in "
+        "handlers/__init__.py — stale/live EDIT dispatch depends on it"
     )
 
 

@@ -23,15 +23,29 @@ from potential.flows.text_input_cli import (
 )
 
 
+def _make_edit_cb() -> AsyncMock:
+    cb = AsyncMock()
+    cb.from_user = MagicMock()
+    cb.from_user.id = 42
+    cb.bot = AsyncMock()
+    cb.message = MagicMock()
+    cb.message.message_id = 777
+    return cb
+
+
 class TestHandleEditCallback:
     async def test_removes_buttons_and_sets_waiting_input(self) -> None:
-        cb = AsyncMock()
-        cb.message = AsyncMock()
+        cb = _make_edit_cb()
         state = AsyncMock()
         state.get_state.return_value = "SomeSG:waiting_llm_review"
         await handle_edit_callback(cb, state)
-        cb.message.edit_reply_markup.assert_awaited_once_with(reply_markup=None)
+        cb.bot.edit_message_reply_markup.assert_awaited_once_with(
+            chat_id=42, message_id=777, reply_markup=None
+        )
         state.set_state.assert_awaited_once_with("SomeSG:waiting_input")
+        # Mutation lock: the session-expired notice belongs ONLY to the stale
+        # branch — a live edit click must never show it.
+        cb.bot.send_message.assert_not_awaited()
 
     async def test_stale_state_sends_session_expired_notice(self) -> None:
         # FSM expired (Redis TTL / restart / /start mid-dialog): the strip
@@ -40,16 +54,14 @@ class TestHandleEditCallback:
             MainCardTemplates,
         )
 
-        cb = AsyncMock()
-        cb.message = AsyncMock()
-        cb.from_user = MagicMock()
-        cb.from_user.id = 42
-        cb.bot = AsyncMock()
+        cb = _make_edit_cb()
         state = AsyncMock()
         state.get_state.return_value = None
         with capture_logs() as logs:
             await handle_edit_callback(cb, state)
-        cb.message.edit_reply_markup.assert_awaited_once_with(reply_markup=None)
+        cb.bot.edit_message_reply_markup.assert_awaited_once_with(
+            chat_id=42, message_id=777, reply_markup=None
+        )
         cb.bot.send_message.assert_awaited_once_with(
             chat_id=42, text=MainCardTemplates.popup_session_expired()
         )
@@ -63,16 +75,49 @@ class TestHandleEditCallback:
         # A state exists but is not waiting_llm_review — still a dead screen
         # (design edge 9: a LIVE ✏️ exists only while the state IS the
         # matching waiting_llm_review).
-        cb = AsyncMock()
-        cb.message = AsyncMock()
-        cb.from_user = MagicMock()
-        cb.from_user.id = 42
-        cb.bot = AsyncMock()
+        cb = _make_edit_cb()
         state = AsyncMock()
         state.get_state.return_value = "OtherSG:waiting_input"
         await handle_edit_callback(cb, state)
         cb.bot.send_message.assert_awaited_once()
         state.set_state.assert_not_awaited()
+
+    async def test_stale_absent_message_skips_strip_sends_notice(self) -> None:
+        # A stale callback can arrive with message=None — the notice (the
+        # load-bearing part) must still go out.
+        cb = _make_edit_cb()
+        cb.message = None
+        state = AsyncMock()
+        state.get_state.return_value = None
+        await handle_edit_callback(cb, state)
+        cb.bot.edit_message_reply_markup.assert_not_awaited()
+        cb.bot.send_message.assert_awaited_once()
+
+    async def test_stale_inaccessible_message_still_strips_and_notices(self) -> None:
+        # An InaccessibleMessage (message too old — exactly stale-button
+        # territory) has message_id but NO edit_reply_markup; the bot-level
+        # strip must be used or the handler dies before the notice.
+        cb = _make_edit_cb()
+        cb.message = MagicMock(spec=["message_id"])
+        cb.message.message_id = 777
+        state = AsyncMock()
+        state.get_state.return_value = None
+        await handle_edit_callback(cb, state)
+        cb.bot.edit_message_reply_markup.assert_awaited_once_with(
+            chat_id=42, message_id=777, reply_markup=None
+        )
+        cb.bot.send_message.assert_awaited_once()
+
+    async def test_stale_strip_failure_still_sends_notice(self) -> None:
+        # Strip is best-effort; its failure must never abort the notice.
+        cb = _make_edit_cb()
+        cb.bot.edit_message_reply_markup.side_effect = TelegramBadRequest(
+            method=MagicMock(), message="message can't be edited"
+        )
+        state = AsyncMock()
+        state.get_state.return_value = None
+        await handle_edit_callback(cb, state)
+        cb.bot.send_message.assert_awaited_once()
 
 
 class TestHandleConfirmCallback:

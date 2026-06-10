@@ -19,6 +19,7 @@ import structlog
 from aiogram import Bot
 from aiogram.exceptions import (
     TelegramBadRequest,
+    TelegramForbiddenError,
     TelegramNotFound,
     TelegramRetryAfter,
 )
@@ -383,36 +384,50 @@ async def _normalization_task_body(
     )
 
 
+async def _send_session_expired_notice(bot: Bot, tid: int) -> None:
+    """Session-expired notice for a dead flow screen — the manager pressed a
+    button and must not be left in dead silence (logging.md §5's no-dead-end
+    principle; the stale click itself is expected behaviour, hence INFO at the
+    call sites, not ERROR). Lazy import: initializing ``templates.main_card``
+    runs the feature package ``__init__``, which imports ``handlers``, which
+    imports back into this module (cycle at import time)."""
+    from potential.features.potential_pipeline.templates.main_card import (
+        MainCardTemplates,
+    )
+
+    await bot.send_message(chat_id=tid, text=MainCardTemplates.popup_session_expired())
+
+
 async def handle_edit_callback(
     cb: CallbackQuery,
     state: FSMContext,
 ) -> None:
-    assert cb.message is not None
-    with contextlib.suppress(TelegramBadRequest):
-        await cb.message.edit_reply_markup(reply_markup=None)  # type: ignore[union-attr]
+    assert cb.from_user is not None
+    assert cb.bot is not None
+    # Strip is best-effort via the bot-level call — a stale button's message
+    # may arrive as InaccessibleMessage (no ``edit_reply_markup`` attribute);
+    # only ``message_id`` is needed. Skipped when the message is absent; a
+    # strip failure must never abort the stale-notice below.
+    if cb.message is not None:
+        with contextlib.suppress(
+            TelegramBadRequest, TelegramNotFound, TelegramForbiddenError
+        ):
+            await cb.bot.edit_message_reply_markup(
+                chat_id=cb.from_user.id,
+                message_id=cb.message.message_id,
+                reply_markup=None,
+            )
     current = await state.get_state()
     if current is None or "waiting_llm_review" not in current:
         # Stale screen — the flow behind this button is dead (FSM TTL, /start
-        # mid-dialog, restart). The strip above already removed the keyboard;
-        # without a reply the manager is left in dead silence (logging.md §5).
-        assert cb.from_user is not None
-        assert cb.bot is not None
+        # mid-dialog, restart). The strip above already removed the keyboard.
         logger.info(
             "normalizer_stale_flow_button",
             tid=cb.from_user.id,
             step="edit",
             fsm_state=current,
         )
-        # Lazy import: the templates package pulls in the pipeline handlers,
-        # which import back into this module (cycle at import time) — same as
-        # the normalizer_confirm_missing_contact guard.
-        from potential.features.potential_pipeline.templates.main_card import (
-            MainCardTemplates,
-        )
-
-        await cb.bot.send_message(
-            chat_id=cb.from_user.id, text=MainCardTemplates.popup_session_expired()
-        )
+        await _send_session_expired_notice(cb.bot, cb.from_user.id)
         return
     input_state = current.replace("waiting_llm_review", "waiting_input")
     await state.set_state(input_state)
@@ -438,15 +453,7 @@ async def handle_confirm_callback(
         # buttons stay (markup is stripped only after this guard), so a repeat
         # tap gets the same answer.
         logger.error("normalizer_confirm_missing_contact", tid=tid)
-        # Lazy import: the templates package pulls in the pipeline handlers,
-        # which import back into this module (cycle at import time).
-        from potential.features.potential_pipeline.templates.main_card import (
-            MainCardTemplates,
-        )
-
-        await bot.send_message(
-            chat_id=tid, text=MainCardTemplates.popup_session_expired()
-        )
+        await _send_session_expired_notice(bot, tid)
         return None
 
     with contextlib.suppress(TelegramBadRequest):

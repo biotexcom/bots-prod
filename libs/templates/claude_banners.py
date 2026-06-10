@@ -21,11 +21,11 @@ type ErrorCategory = Literal[
 ]
 
 
-@dataclass(frozen=True, slots=True)
+@dataclass(frozen=True, slots=True, kw_only=True)
 class ClassifiedError:
     """Result of classifying a Claude-process error. Every category routes to
-    logger.error → Telegram error topic (design §2.5: errors are rare, reaction
-    speed wins); `category` stays as a log field."""
+    logger.error → Telegram error topic (claude-sdk-memory design §2.5: errors
+    are rare, reaction speed wins); `category` stays as a log field."""
 
     text: str
     category: ErrorCategory
@@ -85,9 +85,10 @@ class ClaudeBannerTemplates:
 
     @staticmethod
     def classify_error(error_text: str) -> ClassifiedError:
-        # Order matters — substrings overlap (design §5). #5 auth → #4 credit/
-        # usage limit → #1 overloaded → #2 timeout → #3 rate-limit-shaped →
-        # else #6.
+        # Order matters — substrings overlap (claude-cli-rework design §5;
+        # #3's rate-limit-shaped substrings: stale-flow-buttons-polish design
+        # §2.2). #5 auth → #4 credit/usage limit → #1 overloaded → #2 timeout
+        # → #3 rate-limit-shaped → else #6.
         low = error_text.lower()
         if any(s in low for s in ("auth", "credential", "api key", "oauth")):
             return ClassifiedError(

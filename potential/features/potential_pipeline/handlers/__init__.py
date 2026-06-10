@@ -357,6 +357,7 @@ def register_all(
 
     # Stale flow-step catch-all — MUST remain the LAST include_router: aiogram
     # tries sub-routers in include order; every live CANCEL/CONFIRM handler is
-    # state-filtered (handlers.md §34), so only orphaned `fls:` clicks reach it
-    # (drift-locked by test_stale_flow_button.py).
+    # state-filtered (handlers.md §34 pattern, BOTH drift-locked by
+    # test_cancel_handlers_have_state_filter.py), so only orphaned `fls:`
+    # clicks reach it (include-order drift-locked by test_stale_flow_button.py).
     parent.include_router(create_stale_flow_button_router())

@@ -2,13 +2,15 @@
 
 A confirm card / error banner / ❓ screen can outlive its flow (/start
 mid-dialog, FSM Redis TTL 7 d, bot restart). Live flows always claim their
-clicks first: every CANCEL/CONFIRM handler is state-filtered (handlers.md §34,
-drift-locked) and the parent-level edit handler claims every EDIT — so a click
-reaching this router belongs to a DEAD flow. Strip the lying keyboard
-(best-effort), send the session-expired notice (logging.md §5 — no silent dead
-end). MUST be the FINAL include_router in register_all: aiogram tries
-sub-routers in include order (include-order drift-locked in
-tests/.../test_stale_flow_button.py).
+clicks first: every CANCEL and CONFIRM handler is state-filtered (handlers.md
+§34 pattern; BOTH drift-locked by test_cancel_handlers_have_state_filter.py)
+and the parent-level edit handler claims every EDIT (its registration is
+drift-locked too) — so a click reaching this router belongs to a DEAD flow.
+Strip the lying keyboard (best-effort), send the session-expired notice
+(logging.md §5's no-dead-silence principle; the stale click itself is expected
+behaviour, hence INFO, not ERROR). MUST be the FINAL include_router in
+register_all: aiogram tries sub-routers in include order (include-order
+drift-locked in tests/.../test_stale_flow_button.py).
 """
 
 from __future__ import annotations
@@ -17,7 +19,11 @@ import contextlib
 
 import structlog
 from aiogram import Router
-from aiogram.exceptions import TelegramBadRequest
+from aiogram.exceptions import (
+    TelegramBadRequest,
+    TelegramForbiddenError,
+    TelegramNotFound,
+)
 from aiogram.fsm.context import FSMContext
 from aiogram.types import CallbackQuery
 
@@ -43,10 +49,15 @@ async def on_stale_flow_button(
         step=callback_data.step.value,
         fsm_state=fsm_state,
     )
-    # Strip is best-effort (message may be too old / already edited) and is
-    # skipped for an inaccessible message; the notice is the load-bearing part.
+    # Strip is best-effort: skipped when the message is ABSENT; an
+    # InaccessibleMessage still strips fine via the bot-level call (it carries
+    # message_id — do NOT "simplify" to cb.message.edit_reply_markup, which
+    # InaccessibleMessage lacks). A strip failure must never abort the notice
+    # — the notice is the load-bearing part.
     if cb.message is not None:
-        with contextlib.suppress(TelegramBadRequest):
+        with contextlib.suppress(
+            TelegramBadRequest, TelegramNotFound, TelegramForbiddenError
+        ):
             await cb.bot.edit_message_reply_markup(
                 chat_id=cb.from_user.id,
                 message_id=cb.message.message_id,

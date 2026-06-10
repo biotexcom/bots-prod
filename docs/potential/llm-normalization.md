@@ -139,7 +139,7 @@ The text is automatically translated and saved. Depending on the action:
 
 ### 2.9. Buttons on an expired note
 
-A message with `[✅ Confirm] [✏️ Edit] [◀ Cancel]` (or an error banner / ❓ question with its buttons) can outlive its dialog — the manager pressed /start mid-note, paused for days, or the bot restarted. Pressing ANY button on such an expired note gives one uniform outcome: the buttons disappear from that message and the bot sends the session-expired notice (verbatim in the §"Notices" table below). Nothing is saved and nothing is lost — the note was never confirmed. The manager re-opens the card and starts the action again. Other old messages may still show buttons; each tap gets the same notice.
+A message with `[✅ Confirm] [✏️ Edit] [◀ Cancel]` (or an error banner / ❓ question with its buttons) can outlive its dialog — the manager pressed /start mid-note, paused for days, or the bot restarted. Pressing ANY button on such an expired note gives one uniform outcome: the buttons disappear from that message and the bot sends the session-expired notice (verbatim in the §"Notices" table below). Nothing is saved and nothing is lost — the note was never confirmed. The manager re-opens the card and starts the action again. Other old messages may still show buttons; each tap gets the same notice. One exception: if ANOTHER note is currently in progress, pressing an old message's `[◀ Cancel]` or `[✅ Confirm]` acts on the CURRENT note (cancels or confirms it) — the buttons do not carry which note they belong to, so finish or cancel the current note first before touching old messages.
 
 ## 3. Treatment merge
 

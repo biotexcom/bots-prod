@@ -153,7 +153,9 @@ class MainCardTemplates:
     def popup_session_expired() -> str:
         """FSM data evicted (Redis TTL / restart) while the trainee was mid-flow.
 
-        Shown when stage 2 (calendar pick) detects required FSM keys missing.
+        Shown when stage 2 (calendar pick) detects required FSM keys missing;
+        also reused as the stale flow-button notice (dead [edit/cancel/confirm]
+        clicks — text_input_cli stale paths + the stale_flow_button catch-all).
         """
         return _t(
             ru="⚠️ Сессия истекла, начни заново",
