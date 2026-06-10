@@ -44,6 +44,28 @@ def test_classify_error_categories(error_text: str, category: str) -> None:
     assert result.text  # non-empty banner
 
 
+@pytest.mark.parametrize(
+    "error_text, category",
+    [
+        # Rate-limit-shaped errors keep classifying as rate_limit.
+        ("rate limit exceeded", "rate_limit"),
+        ("rate_limit_error", "rate_limit"),
+        ("ratelimited by upstream", "rate_limit"),
+        ("HTTP 429", "rate_limit"),
+        # Bare `limit` / bare `rate` are NOT rate limits — they must fall to
+        # `unknown` so banner_or() shows the surface's own honest fallback
+        # instead of «Лимит запросов исчерпан» (design §2.2).
+        ("buffer limit exceeded", "unknown"),
+        ("memory limit hit", "unknown"),
+        ("transfer rate too low", "unknown"),
+    ],
+)
+def test_rate_limit_requires_rate_limit_shaped_error(
+    error_text: str, category: str
+) -> None:
+    assert ClaudeBannerTemplates.classify_error(error_text).category == category
+
+
 def test_usage_limit_resolves_to_credit_not_rate() -> None:
     # Order: #4 (credit/usage limit) is checked before #3 (rate/limit).
     result = ClaudeBannerTemplates.classify_error("usage limit")

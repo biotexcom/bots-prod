@@ -90,7 +90,8 @@ class ClaudeBannerTemplates:
     @staticmethod
     def classify_error(error_text: str) -> ClassifiedError:
         # Order matters — substrings overlap (design §5). #5 auth → #4 credit/
-        # usage limit → #1 overloaded → #2 timeout → #3 rate/limit → else #6.
+        # usage limit → #1 overloaded → #2 timeout → #3 rate-limit-shaped →
+        # else #6.
         low = error_text.lower()
         if any(s in low for s in ("auth", "credential", "api key", "oauth")):
             return ClassifiedError.of(ClaudeBannerTemplates.error_auth(), "auth")
@@ -104,7 +105,7 @@ class ClaudeBannerTemplates:
             )
         if "timeout" in low:
             return ClassifiedError.of(ClaudeBannerTemplates.error_timeout(), "timeout")
-        if "rate" in low or "limit" in low:
+        if any(s in low for s in ("rate limit", "rate_limit", "ratelimit", "429")):
             return ClassifiedError.of(ClaudeBannerTemplates.error_limit(), "rate_limit")
         return ClassifiedError.of(ClaudeBannerTemplates.error_server(), "unknown")
 
