@@ -50,7 +50,9 @@ class TestOnStaleFlowButton:
         state = AsyncMock()
         state.get_state.return_value = "DeadSG:waiting_end_date"
         with capture_logs() as logs:
-            await on_stale_flow_button(cb, state, FlowStepCb(step=FlowStepAction.CANCEL))
+            await on_stale_flow_button(
+                cb, state, FlowStepCb(step=FlowStepAction.CANCEL)
+            )
         events = [e for e in logs if e["event"] == "normalizer_stale_flow_button"]
         assert events
         assert events[0]["step"] == "cancel"
