@@ -2,10 +2,12 @@ from __future__ import annotations
 
 from collections.abc import AsyncIterator
 
+import redis.asyncio as redis
 from dishka import Provider, Scope, provide
 
 from libs.config import Settings
 from libs.services.claude_process_manager import MODEL_OPUS, ClaudeProcessManager
+from libs.services.redis_session_store import RedisSessionStore
 
 
 class NormalizerProcessManager(ClaudeProcessManager):
@@ -32,13 +34,16 @@ class NormalizerProvider(Provider):
 
     @provide
     async def normalizer_process_manager(
-        self, settings: Settings
+        self, settings: Settings, r: redis.Redis
     ) -> AsyncIterator[NormalizerProcessManager]:
         # All normalization runs on Opus 4.8 (design §2.7): the `opus` alias
         # resolves to current Opus. Default (high) effort is the quality we want.
+        # Both normalizer tiers share surface "norm" deliberately — same cwd,
+        # same Opus model, one memory per manager-person.
         mgr = NormalizerProcessManager(
             cwd=settings.potential_normalizer_project_path,
             model=MODEL_OPUS,
+            session_store=RedisSessionStore(r, surface="norm"),
         )
         yield mgr
         await mgr.stop_all()
@@ -49,11 +54,12 @@ class TreatmentNormalizerProvider(Provider):
 
     @provide
     async def treatment_normalizer_process_manager(
-        self, settings: Settings
+        self, settings: Settings, r: redis.Redis
     ) -> AsyncIterator[TreatmentNormalizerProcessManager]:
         mgr = TreatmentNormalizerProcessManager(
             cwd=settings.potential_normalizer_project_path,
             model=MODEL_OPUS,
+            session_store=RedisSessionStore(r, surface="norm"),
         )
         yield mgr
         await mgr.stop_all()

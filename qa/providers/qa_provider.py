@@ -6,19 +6,25 @@ from dishka import AnyOf, Provider, Scope, provide
 from call_bot.services.protocols import QATabHandler
 from libs.config import Settings
 from libs.services.claude_process_manager import ClaudeProcessManager
+from libs.services.redis_session_store import RedisSessionStore
 from qa.repositories.redis_qa_session import RedisQASession
 from qa.services.qa_tab_service import QATabService
 
 
 class QAProvider(Provider):
     @provide(scope=Scope.APP)
-    def process_manager(self, settings: Settings) -> ClaudeProcessManager:
+    def process_manager(
+        self, settings: Settings, r: redis.Redis
+    ) -> ClaudeProcessManager:
         # Обзвон knowledge ships as Claude Code Skills, so the assistant MUST be
         # able to call the Skill tool (specs-index → topic skill → answer). Enable
         # only Skill (settings.json still denies Read/Bash/etc) and drop the turn
         # cap so the multi-step Skills flow can finish.
         return ClaudeProcessManager(
-            cwd=settings.qa_project_path, max_turns=None, tools="Skill"
+            cwd=settings.qa_project_path,
+            max_turns=None,
+            tools="Skill",
+            session_store=RedisSessionStore(r, surface="qa"),
         )
 
     @provide(scope=Scope.APP)
