@@ -46,16 +46,16 @@ Last negative event shown as track line (if exists). No "pick a reason" prompt t
 
 **Button colors:**
 
-Popup RU/UZ pairs are in the §6 strings table.
+All button labels and popup texts (RU / UZ) are in the §6 strings tables; here the popup is named by its meaning.
 
-| Button (RU / UZ) | Blue (actionable) | Red (popup, RU) |
+| Button | Blue (actionable) when | Red → popup |
 |---|---|---|
-| `📋 Готовая` / `📋 Tayyor` | A negative outcome exists in her history | `⚠️ Нет готовой причины в истории` |
-| `✏️ Своя` / `✏️ O'zimning` | Always blue | — |
-| `👴 Возраст` / `👴 Yosh` | Age under 18 or over 38 | `⚠️ Возраст в норме` |
-| `✂️ Кесарево` / `✂️ Kesarcha` | 2 or more caesareans | `⚠️ Меньше 2 кесаревых` |
-| `👶 Без детей` / `👶 Bolalar yo'q` | No children | `⚠️ Есть дети` |
-| `◀ Назад` / `◀ Orqaga` | Always blue | — |
+| `[📋 Ready reason]` | A negative outcome exists in her history | "no ready reason in history" |
+| `[✏️ Custom]` | Always blue | — |
+| `[👴 Age]` | Age under 18 or over 38 | "age is normal" |
+| `[✂️ Caesarean]` | 2 or more caesareans | "fewer than 2 caesareans" |
+| `[👶 No children]` | No children | "she has children" |
+| `[◀ Back]` | Always blue | — |
 
 **Why three fixed-criteria buttons:** age, caesareans and "no children" are the hard medical no-go reasons that come up again and again, so they are pre-made one-tap buttons with a ready bilingual reason — the trainee does not have to type the same rejection wording each time. A button is blue only when the candidate actually meets that criterion; otherwise it is red and a popup explains why it does not apply.
 
@@ -69,11 +69,11 @@ Popup RU/UZ pairs are in the §6 strings table.
 
 **Auto-criteria (`[👴] [✂️] [👶]`)** — fixed text, no typing:
 
-| Button (RU / UZ) | RU text | UZ text |
+| Button | RU text | UZ text |
 |---|---|---|
-| `👴 Возраст` / `👴 Yosh` | `Возраст` | `Yosh` |
-| `✂️ Кесарево` / `✂️ Kesarcha` | `Кесарево` | `Kesarcha` |
-| `👶 Без детей` / `👶 Bolalar yo'q` | `Без детей` | `Bolalar yo'q` |
+| `[👴 Age]` | `Возраст` | `Yosh` |
+| `[✂️ Caesarean]` | `Кесарево` | `Kesarcha` |
+| `[👶 No children]` | `Без детей` | `Bolalar yo'q` |
 
 ### 1.4. Confirmation card
 
@@ -253,10 +253,10 @@ trainee can continue with a new cycle.
 
 When the 1st doctor rejected the candidate, the card enters its rejected state — every action button is red and only Archive is open:
 
-| Button (RU / UZ) | Color | Behaviour |
+| Button | Color | Behaviour |
 |---|---|---|
-| `[🗑 Archive]` (`🗑 В архив` / `🗑 Arxivga`) | 🔵 blue | Works normally — archive is expected |
-| `[↩️ Return to calling]` (`↩️ В обзвон` / `↩️ Qo'ng'iroqlar ro'yxatiga`) | 🔴 red | Blocked. Popup (RU / UZ): `⚠️ Нельзя вернуть — врач запретил, только в архив` / `⚠️ Qaytarib bo'lmaydi — shifokor taqiqlagan, faqat arxivga` |
+| `[🗑 Archive]` | 🔵 blue | Works normally — archive is expected |
+| `[↩️ Return to calling]` | 🔴 red | Blocked → the "cannot return — doctor forbade, archive only" popup (§6 table) |
 | All action buttons | 🔴 red | Blocked |
 
 **Why a doctor rejection blocks Return but leaves Archive open:** a medical "not suitable" is final — there is no point sending her back to be phoned again, so Return is blocked. Archive is the correct permanent exit, so it stays the one blue button. The card checks the rejection first, then whether any action is active, then falls back to normal colours.
