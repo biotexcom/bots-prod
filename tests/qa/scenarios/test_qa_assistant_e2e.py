@@ -1,11 +1,12 @@
 """E2E: the QA-assistant tab through the real dispatcher + mock server.
 
 /start → [❓] tab → enter prompt → type a question → process-per-question
-answer behind a placeholder + animation → answer delivered, history stored →
-a SECOND question's prompt carries the first (Q, A) pair (the within-visit
-memory). Error path: a failed stream shows the ⚠️ banner and frees the lock so
-the next question still gets answered. These are the chains the unit tests do
-NOT cover (they call on_question_logic directly with a patched run_once).
+answer behind a placeholder + animation → answer delivered → a SECOND
+question's prompt is STILL a bare question (memory is the SDK session store,
+not a prompt preamble — design §2.1). Error path: a failed stream shows the
+⚠️ banner and frees the lock so the next question still gets answered. These
+are the chains the unit tests do NOT cover (they call on_question_logic
+directly with a patched run_once).
 """
 
 from __future__ import annotations
@@ -78,16 +79,16 @@ async def test_qa_question_answer_and_memory_chain(
         "a waiting-phrase placeholder was left dangling instead of being deleted"
     )
     assert len(fake.prompts) == 1
-    assert "Когда сдавать анализы?" in fake.prompts[0]
-    assert "ПРЕДЫДУЩИЙ ДИАЛОГ" not in fake.prompts[0]  # first question — no history
+    assert fake.prompts[0] == "Когда сдавать анализы?"
 
-    # --- Second question → prompt carries the first (Q, A) pair. ------------
+    # --- Second question → still a bare question: memory is SDK-side --------
+    # (design §2.1; the resume/session-store mechanism is unit-locked in
+    # tests/libs/services/test_claude_process_manager.py — at this mocked-
+    # manager boundary it is invisible by design).
     await e2e_bot.send_message("А на какой день врач?")
     assert len(fake.prompts) == 2
-    assert "ПРЕДЫДУЩИЙ ДИАЛОГ" in fake.prompts[1]
-    assert "Когда сдавать анализы?" in fake.prompts[1]  # prior question fed
-    assert _ANSWER in fake.prompts[1]  # prior answer fed
-    assert "А на какой день врач?" in fake.prompts[1]  # new question
+    assert fake.prompts[1] == "А на какой день врач?"
+    assert "ПРЕДЫДУЩИЙ ДИАЛОГ" not in fake.prompts[1]  # no dialogue block
 
 
 async def test_qa_error_shows_banner_and_frees_lock(

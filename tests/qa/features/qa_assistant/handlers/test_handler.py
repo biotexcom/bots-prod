@@ -3,10 +3,7 @@ from __future__ import annotations
 from pathlib import Path
 from unittest.mock import AsyncMock, MagicMock, patch
 
-from qa.features.qa_assistant.handlers.handler import (
-    build_qa_prompt,
-    on_question_logic,
-)
+from qa.features.qa_assistant.handlers.handler import on_question_logic
 from qa.features.qa_assistant.states import QASg
 
 # run_once owns the transient placeholder + animation (covered by
@@ -21,10 +18,8 @@ def _make_state() -> AsyncMock:
     return state
 
 
-def _make_qa_session(pairs: list[tuple[str, str]] | None = None) -> AsyncMock:
-    sess = AsyncMock()
-    sess.get_pairs.return_value = pairs or []
-    return sess
+def _make_qa_session() -> AsyncMock:
+    return AsyncMock()
 
 
 async def test_normal_answer() -> None:
@@ -50,7 +45,6 @@ async def test_normal_answer() -> None:
     call_kwargs = bot.send_message.call_args.kwargs
     assert "Hello world" in call_kwargs["text"]
     qa_session.add_msg_id.assert_awaited_once_with(42, 999)
-    qa_session.add_pair.assert_awaited_once_with(42, "How?", "Hello world")
     state.set_state.assert_awaited_once_with(QASg.waiting_question)
 
 
@@ -124,38 +118,37 @@ async def test_empty_answer_shows_banner_and_frees_lock() -> None:
 
     bot.send_message.assert_awaited_once()
     assert "⚠️" in bot.send_message.call_args.kwargs["text"]
-    qa_session.add_pair.assert_not_awaited()  # empty answer is not stored
     state.set_state.assert_awaited_once_with(QASg.waiting_question)
 
 
-async def test_history_is_fed_into_prompt() -> None:
+async def test_prompt_is_bare_question_memory_is_sdk_side() -> None:
+    # Design §2.1: continuity is native session memory now — the prompt carries
+    # ONLY the new question, never a dialogue preamble.
     pm = AsyncMock()
-    qa_session = _make_qa_session(pairs=[("Что такое КОК?", "Это контрацептив.")])
+    qa_session = _make_qa_session()
     bot = AsyncMock()
     bot.send_message.return_value = MagicMock(message_id=1)
     state = _make_state()
-    captured: dict[str, str] = {}
+    captured: list[str] = []
 
     async def _fake_run_once(
-        _bot: object, _tid: object, _pm: object, prompt: str
+        _bot: object, _tid: object, _pm: object, prompt: str, **_kw: object
     ) -> tuple[str, None]:
-        captured["prompt"] = prompt
+        captured.append(prompt)
         return "Ответ", None
 
     with patch(_RUN_ONCE, _fake_run_once):
         await on_question_logic(
             telegram_id=42,
-            question="А когда сдавать анализы?",
+            question="вопрос менеджера",
             bot=bot,
             process_manager=pm,
             qa_session=qa_session,
             state=state,
         )
 
-    p = captured["prompt"]
-    assert "Что такое КОК?" in p  # prior question
-    assert "Это контрацептив." in p  # prior answer
-    assert "А когда сдавать анализы?" in p  # new question
+    assert captured == ["вопрос менеджера"]
+    assert "ПРЕДЫДУЩИЙ ДИАЛОГ" not in captured[0]
 
 
 async def test_splits_long_answer_no_truncation() -> None:
@@ -259,17 +252,6 @@ async def test_html_parse_failure_falls_back_to_plain_and_delivers() -> None:
     assert bot.send_message.await_args_list[1].kwargs["parse_mode"] is None
     qa_session.add_msg_id.assert_awaited_once_with(42, 1234)
     state.set_state.assert_awaited_once_with(QASg.waiting_question)
-
-
-def test_build_qa_prompt_no_history_is_bare_question() -> None:
-    assert build_qa_prompt([], "Вопрос?") == "Вопрос?"
-
-
-def test_build_qa_prompt_with_history_carries_dialogue() -> None:
-    prompt = build_qa_prompt([("q1", "a1")], "q2")
-    assert "q1" in prompt
-    assert "a1" in prompt
-    assert prompt.rstrip().endswith("q2")
 
 
 def test_on_question_locks_and_tracks_before_firing() -> None:

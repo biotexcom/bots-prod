@@ -23,16 +23,6 @@ if TYPE_CHECKING:
 logger = structlog.get_logger(__name__)
 
 
-def build_qa_prompt(pairs: list[tuple[str, str]], question: str) -> str:
-    """Feed the within-visit history into each fresh process (design §2.1/§2.2):
-    no pairs → just the question; otherwise a compact prior-dialogue block + the
-    new question. Conversational continuity comes from THIS, not a warm process."""
-    if not pairs:
-        return question
-    dialogue = "\n".join(f"Менеджер: {q}\nАссистент: {a}" for q, a in pairs)
-    return f"ПРЕДЫДУЩИЙ ДИАЛОГ:\n{dialogue}\n\nНОВЫЙ ВОПРОС: {question}"
-
-
 async def on_question_logic(
     *,
     telegram_id: int,
@@ -43,16 +33,17 @@ async def on_question_logic(
     state: FSMContext,
 ) -> None:
     try:
-        pairs = await qa_session.get_pairs(telegram_id)
-        prompt = build_qa_prompt(pairs, question)
+        # The prompt is the bare question (design §2.1): conversational
+        # continuity is the SDK session's own memory (Redis transcript +
+        # resume), never a dialogue preamble.
         final_text, error_text = await run_once(
-            bot, telegram_id, process_manager, prompt
+            bot, telegram_id, process_manager, question
         )
 
         if error_text is not None:
-            # A Claude-process failure is prod-reachable infra: route by severity
-            # (serious → error topic) and ALWAYS reply with a banner — never a
-            # silent dead-end (.claude/rules/error-handling.md §3, logging.md §5).
+            # A Claude-process failure is prod-reachable infra: every category
+            # routes to the error topic (design §2.5) and ALWAYS replies with a
+            # banner — never a silent dead-end (error-handling.md §3).
             classified = ClaudeBannerTemplates.classify_error(error_text)
             log_claude_error(
                 classified,
@@ -72,7 +63,6 @@ async def on_question_logic(
         final_msgs = await send_llm_text(bot, telegram_id, final_text)
         for msg in final_msgs:
             await qa_session.add_msg_id(telegram_id, msg.message_id)
-        await qa_session.add_pair(telegram_id, question, final_text)
         logger.info(
             "qa_answer_sent", tid=telegram_id, question=question, answer=final_text
         )
