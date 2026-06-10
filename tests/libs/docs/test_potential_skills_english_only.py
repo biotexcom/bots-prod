@@ -11,8 +11,11 @@ This test FAILS if any Cyrillic appears OUTSIDE an allowed zone, so the rule
 (CLAUDE.md § ENGLISH SKILLS + RU/UZ STRINGS TABLE) cannot silently regress.
 
 Allowed Cyrillic zones:
-- markdown table rows (a line containing `|`) — the RU/UZ reference tables;
-- inline RU/UZ pair lines (a line with ` / ` or ` → ` or `RU:` / `UZ:`);
+- markdown table rows (a line containing `|`) — the RU/UZ reference tables
+  (incl. the mid-file `| State | RU | UZ |` format tables);
+- inline RU/UZ pair lines (a line with ` / ` or ` → ` or `RU:` / `UZ:`) — but
+  ONLY inside the `## Все строки (RU / UZ)` section (reference notes such as
+  month listings and relative-date building blocks);
 - the code-literal label `ИМТ` (identical in both languages).
 Everywhere else — prose and mock-up fences — Cyrillic is forbidden.
 
@@ -38,19 +41,22 @@ def _strip_allowed_literals(line: str) -> str:
     return line
 
 
-def _is_pair_or_table_line(line: str) -> bool:
+def _is_pair_or_table_line(line: str, *, in_strings_section: bool) -> bool:
     """A line where Russian is legitimate reference data, not prose/mock-up.
 
-    English prose carries no Cyrillic, so a Cyrillic-bearing line that also has a
-    RU/UZ pairing marker (`|` table row, `/` or `→` or `↔` separator, or an
-    explicit `RU`/`UZ` tag) is a reference, not stray prose. Mock-up fences are
+    Table rows (`|`) are reference anywhere — the per-state format tables sit
+    mid-file. Loose pair lines (`/`, `→`, `↔`, `RU:`/`UZ:` tags) are reference
+    ONLY inside the «Все строки (RU / UZ)» section; in body prose every string
+    must live in a table, so a slash-pair there is drift. Mock-up fences are
     checked separately and stay strict — none of these markers excuse Cyrillic
     inside a fence.
     """
+    if "|" in line:  # markdown table row (the RU/UZ tables)
+        return True
+    if not in_strings_section:
+        return False
     return (
-        "|" in line  # markdown table row (the RU/UZ tables)
-        or "/"
-        in line  # inline `RU`/`UZ` pair (incl. the «Все строки (RU / UZ)» heading)
+        "/" in line  # inline `RU`/`UZ` pair (month listings etc.)
         or "→" in line  # `янв.`→`yan.` month pairs
         or "↔" in line  # `… (RU)` ↔ `… (UZ)` lists
         or "RU:" in line
@@ -67,10 +73,13 @@ def test_potential_skills_have_no_russian_outside_ru_uz_tables() -> None:
     offenders: list[str] = []
     for md in skills:
         in_fence = False
+        in_strings_section = False
         for lineno, raw in enumerate(md.read_text(encoding="utf-8").splitlines(), 1):
             if raw.lstrip().startswith("```"):
                 in_fence = not in_fence
                 continue
+            if not in_fence and raw.startswith("##") and "Все строки" in raw:
+                in_strings_section = True
             if not _CYRILLIC.search(raw):
                 continue
             checked = _strip_allowed_literals(raw)
@@ -79,7 +88,9 @@ def test_potential_skills_have_no_russian_outside_ru_uz_tables() -> None:
             if in_fence:
                 # Mock-up fences must be fully English (bar the ИМТ literal).
                 offenders.append(f"{md.name}:{lineno} (mock-up): {raw.strip()}")
-            elif not _is_pair_or_table_line(checked):
+            elif not _is_pair_or_table_line(
+                checked, in_strings_section=in_strings_section
+            ):
                 offenders.append(f"{md.name}:{lineno} (prose): {raw.strip()}")
 
     assert not offenders, (

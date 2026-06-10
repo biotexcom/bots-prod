@@ -27,7 +27,7 @@ Pressing `[🎯 Filter]` changes **only the keyboard** (list text stays):
 [🔖]    [✈️💉]   [💤]
 [◀ Back] [🗑 Reset]
 ```
-Text buttons (RU / UZ): `◀ Назад` / `◀ Orqaga` · `🗑 Сбросить` / `🗑 Tashlab yuborish`. The category buttons (`🆕`, `💊🌙`, `🤒🥼🧪`, `🔖`, `✈️💉`, `💤`) and the row of numbers / arrows are emoji-only — identical in both languages.
+The `[◀ Back]` / `[🗑 Reset]` labels are in the §"All strings" tables. The category buttons (`🆕`, `💊🌙`, `🤒🥼🧪`, `🔖`, `✈️💉`, `💤`) and the row of numbers / arrows are emoji-only — identical in both languages.
 
 | Button | Who appears here |
 |---|---|
@@ -99,7 +99,7 @@ Level 2 keyboard (example: 💊🌙, coke selected):
 [💊🟢] [🌙🔵]
 [◀ Back] [🗑 Reset]
 ```
-Text buttons (RU / UZ): `◀ Назад` / `◀ Orqaga` · `🗑 Сбросить` / `🗑 Tashlab yuborish`. `[💊🟢] [🌙🔵]` are emoji-only (the colour dot shows which sub-filter is active).
+The `[◀ Back]` / `[🗑 Reset]` labels are in the §"All strings" tables. `[💊🟢] [🌙🔵]` are emoji-only (the colour dot shows which sub-filter is active).
 
 Single-icon categories (`🆕`, `🔖`, `💤`) have no sub-filters.
 
@@ -152,12 +152,12 @@ Button `[🔍 Search]` / `[🔍 Qidiruv]` — separate row below filter.
 [🔍 «Kamila» 🟢]
 [◀ Back] [🗑 Reset]
 ```
-Text buttons (RU / UZ): `◀ Назад` / `◀ Orqaga` · `🗑 Сбросить` / `🗑 Tashlab yuborish`. `[🔍 «Kamila» 🟢]` shows the active query (`«Kamila»` is sample text the trainee typed) — the 🔍 and the colour dot are emoji-only.
+The `[◀ Back]` / `[🗑 Reset]` labels are in the §"All strings" tables. `[🔍 «Kamila» 🟢]` shows the active query (`«Kamila»` is sample text the trainee typed) — the 🔍 and the colour dot are emoji-only.
 
 - Trainee presses `[🔍 Search]` → the search overlay opens (no popup hint).
 - Trainee types a word in chat → bot deletes her message → filters by name (substring search, case-insensitive). Leading/trailing spaces are trimmed; sending only spaces clears the search.
-- Max 20 characters. Popup `⚠️ Поиск максимум 20 символов` / `⚠️ Qidiruv maksimum 20 belgi` if exceeded.
-- `[🗑 Reset]` clears query. Popup: `✅ Поиск сброшен` / `✅ Qidiruv tashlab yuborildi`. If no query: `Нечего сбрасывать` / `Tashlab yuborish uchun hech narsa yo'q`.
+- Max 20 characters. The "search max 20 characters" popup (§"All strings") if exceeded.
+- `[🗑 Reset]` clears query → the "search reset" popup. If no query → the "nothing to reset" popup (both in §"All strings").
 - `[◀ Back]` → main list (query stays active).
 
 **Why the bot deletes the typed word:** the search word is a control input, not a chat message — removing it keeps the single list message clean and stops the chat filling with stray search terms.
@@ -171,7 +171,7 @@ Text buttons (RU / UZ): `◀ Назад` / `◀ Orqaga` · `🗑 Сбросит�
 | Query entered, >0 results | 🟢 success | `🔍 «{query}»` |
 | Query entered, 0 results | 🔴 danger | `🔍 «{query}»` |
 
-Zero results text: `<b>«Ничего не найдено»</b>` / `<b>«Hech narsa topilmadi»</b>`.
+Zero results → the bold "nothing found" text (§"All strings").
 
 ### 2.3. Mutual exclusion
 
@@ -247,7 +247,7 @@ Finish calling — they will appear here.
 
 ### 4.3. Search with no results
 
-`<b>«Ничего не найдено»</b>` / `<b>«Hech narsa topilmadi»</b>`.
+The bold "nothing found" text (§"All strings").
 
 ---
 
@@ -255,7 +255,7 @@ Finish calling — they will appear here.
 
 ### 5.1. Refresh
 
-`[🔄 Refresh]` / `[🔄 Yangilash]` — 🔵 primary. Redraws with fresh data. **Resets filter, search and page** (returns to full list, page 1). Popup: `✅ Обновлено {HH:MM}` / `✅ Yangilandi {HH:MM}`.
+`[🔄 Refresh]` — 🔵 primary. Redraws with fresh data. **Resets filter, search and page** (returns to full list, page 1). Then the "updated at {HH:MM}" popup (§"All strings").
 
 **Why 🔄 Refresh resets everything:** refresh is the trainee's "start clean" button — it pulls the latest data AND drops any narrowing so she sees her whole list from the top, with no leftover filter hiding anyone.
 
@@ -273,17 +273,13 @@ Two tabs at the top: `[📞 Calling]` and `[💎 Potential]`. Trainee can switch
 
 **When allowed:** trainee sees the list (or filter, or search) → `📞 Calling` button is blue → pressing switches to the call screen.
 
-**When blocked:** trainee opened a contact card (or subcard, or text input flow) → `📞 Calling` button is red → pressing shows popup:
-- RU: `Сначала вернитесь на список`
-- UZ: `Avval ro'yxatga qayting`
+**When blocked:** trainee opened a contact card (or subcard, or text input flow) → `📞 Calling` button is red → pressing shows the "return to the list first" popup (§"All strings").
 
 To switch — first press `[◀ To list]` or `[◀ Back]`, return to the list, then switch tab.
 
 **Why switching is blocked inside a card:** a card may be mid-action — a half-entered reason, a calendar waiting for a date. Jumping to Calling then would abandon that work silently. Forcing a return to the list first makes the trainee finish or back out cleanly before she leaves the tab.
 
-**If tab already active** (pressing 💎 when already on 💎) → popup:
-- RU: `Эта вкладка уже активна`
-- UZ: `Bu tab allaqachon faol`
+**If tab already active** (pressing 💎 when already on 💎) → the "tab already active" popup (§"All strings").
 
 ---
 
@@ -372,3 +368,5 @@ Complete bilingual reference of every on-screen string this skill can show, take
 |---|---|
 | `🔄 Обновить` | `🔄 Yangilash` |
 | `✅ Обновлено {HH:MM}` | `✅ Yangilandi {HH:MM}` |
+| `Сначала вернитесь на список` | `Avval ro'yxatga qayting` |
+| `Эта вкладка уже активна` | `Bu tab allaqachon faol` |

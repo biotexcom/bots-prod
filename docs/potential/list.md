@@ -61,7 +61,7 @@ In all three cases the candidate appears in the list **immediately** after the p
 [🎯 Filter] [🔄 Refresh]
 [🔍 Search]
 ```
-Text buttons (RU / UZ): `🎯 Фильтр` / `🎯 Filtr` · `🔄 Обновить` / `🔄 Yangilash` · `🔍 Поиск` / `🔍 Qidiruv`. The numbered card buttons `[1]…[5]` and the `[⏮][◀] … [▶][⏭]` pager are emoji/number-only. The row lines (`🌙 12 May · in 5 days`, etc.) render in the manager's language using the date format in §1.5 and the month names in §1.4.
+The 🎯/🔄/🔍 control-button labels are tabled in the potential-list-filters-search skill. The numbered card buttons `[1]…[5]` and the `[⏮][◀] … [▶][⏭]` pager are emoji/number-only. The row lines (`🌙 12 May · in 5 days`, etc.) render in the manager's language using the date format in §1.5 and the month names in §1.4.
 
 ### 1.1. Header
 
@@ -70,7 +70,7 @@ Text buttons (RU / UZ): `🎯 Фильтр` / `🎯 Filtr` · `🔄 Обнови
 - With filter: shown = filtered count, total = all contacts.
 - With search: shown = matched count, total = all contacts.
 
-Weekdays (RU / UZ) — see the strings table: RU `Пн`/`Вт`/`Ср`/`Чт`/`Пт`/`Сб`/`Вс` · UZ `Dush`/`Sesh`/`Chor`/`Pay`/`Juma`/`Shan`/`Yak`.
+Weekday short names — see the §"All strings" header table.
 
 **Why two numbers `shown/total`:** when a filter or search is on, the trainee must see both how many match right now AND how many candidates she has in total, so she never thinks a filter "lost" anyone — the total stays in view.
 
@@ -79,7 +79,7 @@ Weekdays (RU / UZ) — see the strings table: RU `Пн`/`Вт`/`Ср`/`Чт`/`П
 **New (🆕):** `{N}. <b>{Name}</b> 🆕`
 **With active action:** `{N}. <b>{Name}</b>` + `   ↳ {action line}` + blockquotes.
 **Idle (💤):** `{N}. <b>{Name}</b>` + `   ↳ 💤 {✅/❌/🔴} {action icon} {date}`.
-- Name in bold. No name: `no name` (RU / UZ: `без имени` / `ismsiz`).
+- Name in bold. No name: the "no name" placeholder (§"All strings" row-labels table).
 - `⚠️` before name if any action is overdue (§1.9).
 - **One `↳` line** — the highest-priority action (see potential-list-sorting), with treatment yielding. No second `↳` line.
 - **Blockquotes** — `▶ expandable block:` for text entered by trainee:
@@ -110,7 +110,7 @@ No text entered → no blockquote.
 
 The list shows the candidate's **full name** exactly as stored, only with surrounding spaces trimmed. There is no abbreviation — `Gulnara Karimova` stays `Gulnara Karimova`, not `Gulnara K.`.
 
-If the name is empty → `no name` (RU / UZ: `без имени` / `ismsiz`).
+If the name is empty → the "no name" placeholder (§"All strings" row-labels table).
 
 **Why the full name and not initials:** an earlier version shortened multi-word names to first-name + initials to save row width, but that made two candidates with the same first name almost indistinguishable at a glance. The list now always shows the whole name; the card shows the same full name (see potential-main-card).
 
@@ -122,7 +122,7 @@ Only in `↳` lines of the list. Header and card use full month names.
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
 | UZ | yan. | fev. | mar. | apr. | may | iyn. | iyl. | avg. | sen. | okt. | noy. | dek. |
 
-`мая` / `may` — no dot (already short). Year added only if different from current.
+May is the only month with no dot (already short). Year added only if different from current.
 
 ### 1.5. Relative date format
 

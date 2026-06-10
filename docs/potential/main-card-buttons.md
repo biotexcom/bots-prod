@@ -21,7 +21,7 @@ For the card's text and lines see **potential-main-card**; for the sub-cards and
 [↩️ Return to calling]  [🗑 Archive]
 [◀ Back to list]    [🔄 Transfer]
 ```
-Text buttons (RU / UZ): `🔖 Другое` / `🔖 Boshqa` · `💉 ДИФ` / `💉 DIF` · `✈️ Вылет` / `✈️ Parvoz` · `✏️ Изменить` / `✏️ O'zgartirish` · `↩️ В обзвон` / `↩️ Qo'ng'iroqlar ro'yxatiga` · `🗑 В архив` / `🗑 Arxivga` · `◀ К списку` / `◀ Ro'yxatga qaytish` · `🔄 Передать` / `🔄 Topshirish`. (`🌙💊` and `🧪🥼🤒` are emoji-only.)
+All text-button labels are in the §"All strings" tables below; `🌙💊` and `🧪🥼🤒` are emoji-only.
 
 - `[🌙💊]` opens the Track A submenu (🌙 Period / 💊 Coke) — see §6.
 - `[🧪🥼🤒]` opens the Track B submenu (🧪 / 🥼 / 🤒 / 🥼🥼) — see §5.
@@ -38,7 +38,7 @@ Once she is in the program (she flew), the card drops all action buttons and sho
 [✏️ Edit]
 [◀ Back to list]   [🔄 Transfer]
 ```
-Text buttons (RU / UZ): `✏️ Изменить` / `✏️ O'zgartirish` · `◀ К списку` / `◀ Ro'yxatga qaytish` · `🔄 Передать` / `🔄 Topshirish`.
+The three button labels are in the §"All strings" tables below.
 
 **Why the in-program card is stripped down:** once she has flown she is enrolled — there are no more pipeline steps to assign, so the action buttons would do nothing. Only edit, back, and transfer stay useful. (If she is later returned to the queue and re-enters, her card becomes the full keyboard again.)
 
@@ -96,7 +96,7 @@ Tapping `[🧪🥼🤒]` first checks the anketa is complete (8 fields: name, ag
 [🤒 Treatment]  [🥼🥼 Doctor 2nd]
 [◀ Back]
 ```
-Text buttons (RU / UZ): `🧪 Анализы` / `🧪 Tahlillar` · `🥼 1-й врач` / `🥼 1-shifokor` · `🤒 Лечение` / `🤒 Davolash` · `🥼🥼 2-й врач` / `🥼🥼 2-shifokor` · `◀ Назад` / `◀ Orqaga`.
+All five button labels are in the §"All strings" tables below.
 
 Only the four stage buttons + `[◀ Back]` — the `✏️ Edit`, `↩️ Return to calling`, `🗑 Archive` buttons are NOT repeated in the submenu. Submenu colours: an active stage is green; 🤒 Treatment is red when not active (it can only be started by the doctor); 🥼🥼 is red when not active and she is over 31 (donor not possible by age). The submenu shows the full header and all track lines, like the main card. The stages and their sub-cards are described in potential-track-b.
 
@@ -110,22 +110,22 @@ Tapping `[🌙💊]` opens:
 [🌙 Period]   [💊 Coke]
 [◀ Back]
 ```
-Text buttons (RU / UZ): `🌙 Месячные` / `🌙 Hayz` · `💊 Коки` / `💊 Koklar` · `◀ Назад` / `◀ Orqaga`.
+All three button labels are in the §"All strings" tables below.
 
 `🌙 Period` is green while a period is awaited, blue otherwise; `💊 Coke` is green while a coke course is active, blue otherwise. No red buttons inside this submenu. Only the two action buttons + `[◀ Back]`. The period and coke flows are in potential-track-a.
 
 ## 7. BMI marks
 
-The BMI line shows a warning mark when weight is out of the healthy range (BMI **18–33**). Below 18 → `❗⬆️` (needs to **gain**); above 33 → `❗⬇️` (needs to **lose**); the kilograms shown are roughly what it takes to reach the nearest edge of that range. The unit follows the language — `кг` / `kg`:
-- Normal → `📏 165/58 (BMI 21)` (whole number).
-- Under range → `📏 165/47 (BMI 17.3 ❗⬆️2 kg)` — needs to **gain** ~2 kg.
-- Over range → `📏 165/100 (BMI 36.7 ❗⬇️10 kg)` — needs to **lose** ~10 kg.
+The card's own BMI line (one decimal, no `!` mark) appends an arrow with kilograms when weight is out of the healthy range (BMI **18–33**); the kilograms shown are roughly what it takes to reach the nearest edge of that range. The kilogram unit follows the language (the unit pair is tabled in potential-main-card):
+- Normal → `📊 ИМТ: 21.3` (one decimal, nothing appended).
+- Under range → `📊 ИМТ: 17.3 ⬆️ +2 kg` — needs to **gain** ~2 kg.
+- Over range → `📊 ИМТ: 36.7 ⬇️ −10 kg` — needs to **lose** ~10 kg.
 
-**Why show the kilograms to change:** the trainee is not a doctor, so a bare BMI number means little. The `❗⬆️`/`❗⬇️` mark with the kilograms tells her directly whether weight is a concern and roughly how far off it is.
+**Why show the kilograms to change:** the trainee is not a doctor, so a bare BMI number means little. The `⬆️`/`⬇️` arrow with the kilograms tells her directly whether weight is a concern and roughly how far off it is.
 
 ## 8. After an action — toasts and cleanup
 
-- After archiving → toast `🗑 Перемещена в архив` / `🗑 Arxivga ko'chirildi`. After returning to calling → toast `↩️ Возвращена в обзвон` / `↩️ Qo'ng'iroqqa qaytarildi`.
+- After archiving → the "moved to archive" toast. After returning to calling → the "returned to calling" toast (both in the §"All strings" tables).
 - The `[◀ Back]` / cancel button is always the **leftmost** in its row.
 - The 🌙💊 and 🧪🥼🤒 submenus contain ONLY action buttons + `[◀ Back]`; edit / return / archive live only on the main card.
 

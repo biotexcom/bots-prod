@@ -5,6 +5,11 @@ description: Use when the manager asks about the 🌙 period wait and the 💊 c
 
 # Track A — 🌙 Period + 💊 Coke
 
+> **!! STRICT RULE !!**
+> This document describes ONLY what the trainee sees in Telegram — buttons, messages, emojis, popups.
+> NO code, NO variable names, NO database columns, NO programming terms.
+> Every rule must be understandable by a non-technical person looking at the Telegram screen.
+
 Track A manages two independent sub-tracks: menstrual cycle waiting (🌙) and hormone course (💊 coke, 21 days). Trainee assigns everything manually — nothing chains automatically.
 
 ---
@@ -25,7 +30,7 @@ Main card button `[🌙💊]` opens a submenu with two independent buttons:
 [🌙 Period]   [💊 Coke]
 [◀ Back]
 ```
-Button labels (RU / UZ) — see the §8 strings table: `🌙 Месячные` / `🌙 Hayz` · `💊 Коки` / `💊 Koklar` · `◀ Назад` / `◀ Orqaga`.
+Button labels — see the §8 strings table.
 
 Full header + ALL track lines (from all tracks, not just A). Only action buttons + `[◀ Back]` — no `[✏️ Edit]`, `[↩️ Return to calling]`, `[🗑 Archive]`.
 
@@ -107,7 +112,7 @@ Picks expected period date → main card. Every calendar carries its own bold qu
 [🟢 Started]   [📅 Reschedule]
 [◀ Back]       [❌ Decline]
 ```
-Button labels (RU / UZ) — see the §8 strings table: `🟢 Начались` / `🟢 Boshlandi` · `📅 Перенести` / `📅 Ko'chirish` · `◀ Назад` / `◀ Orqaga` · `❌ Отказ` / `❌ Rad etish`.
+Button labels — see the §8 strings table.
 
 **Overdue:**
 ```
@@ -175,7 +180,7 @@ Picks coke start date → main card.
 [🟢 Done]     [📅 Extend]
 [◀ Back]       [❌ Stopped]
 ```
-Button labels (RU / UZ) — see the §8 strings table: `🟢 Готово` / `🟢 Tayyor` · `📅 Продлить` / `📅 Uzaytirish` · `◀ Назад` / `◀ Orqaga` · `❌ Перестала` / `❌ To'xtatdi`.
+Button labels — see the §8 strings table.
 
 Counter format: `{day}/{total}` where total = 21 × (1 + extensions).
 
@@ -273,8 +278,7 @@ Complete verbatim reference of every on-screen string this skill can show. Emoji
 | `🟢 Готово` | `🟢 Tayyor` |
 | `📅 Продлить` | `📅 Uzaytirish` |
 | `❌ Перестала` | `❌ To'xtatdi` |
-| `✅ Сохранить` | `✅ Saqlash` |
-| `✏️ Исправить` | `✏️ To'g'irlash` |
+| `✏️ Исправить` | `✏️ Tuzatish` |
 | `◀ Назад` | `◀ Orqaga` |
 | `◀ Отмена` | `◀ Bekor qilish` |
 

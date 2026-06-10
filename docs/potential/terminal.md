@@ -5,6 +5,11 @@ description: Use when the manager asks how a candidate leaves the pipeline — A
 
 # Terminal flows — 🗑 Archive + ↩️ Callback + 🏁 Final
 
+> **!! STRICT RULE !!**
+> This document describes ONLY what the trainee sees in Telegram — buttons, messages, emojis, popups.
+> NO code, NO variable names, NO database columns, NO programming terms.
+> Every rule must be understandable by a non-technical person looking at the Telegram screen.
+
 Three flows that end the candidate's time in the pipeline. Each has its own button on the main card.
 
 ---
@@ -17,7 +22,7 @@ Moves contact from active pipeline to archive (archive). Permanent — no undo f
 
 `[🗑 Archive]` — always visible.
 - Blue when all actions are closed/empty — archive available.
-- Red when any action is active → popup (RU / UZ): `⚠️ Завершите активные действия` / `⚠️ Avval faol harakatlarni yakunlang`.
+- Red when any action is active → the "finish active actions" popup (§6 table).
 - **After a 1st-doctor rejection** (when every other button is red): this button is **blue** — archive is the expected next move.
 
 ### 1.2. Preconfirm — 6-button grid
@@ -37,8 +42,6 @@ Moves contact from active pipeline to archive (archive). Permanent — no undo f
 [👴 Age]             [✂️ Caesarean]
 [◀ Back]             [👶 No children]
 ```
-Text buttons (RU / UZ): `📋 Готовая` / `📋 Tayyor` · `✏️ Своя` / `✏️ O'zimning` · `👴 Возраст` / `👴 Yosh` · `✂️ Кесарево` / `✂️ Kesarcha` · `◀ Назад` / `◀ Orqaga` · `👶 Без детей` / `👶 Bolalar yo'q`.
-
 Last negative event shown as track line (if exists). No "pick a reason" prompt text.
 
 **Button colors:**
@@ -87,11 +90,9 @@ Popup RU/UZ pairs are in the §6 strings table.
 
 [✅ Yes]    [❌ No]
 ```
-Text buttons (RU / UZ): `✅ Да` / `✅ Ha` · `❌ Нет` / `❌ Yo'q`.
-
 Track line shown only for `[📋 Ready reason]`. Auto-criteria and `[✏️ Custom]` show reason in accordion without track line.
 
-- `[✅ Yes]` → archive → a confirmation alert pops up (RU / UZ) `🗑 Перемещена в архив` / `🗑 Arxivga ko'chirildi`, then the screen switches to the **list**. (The alert fires while the confirmation card still exists — before the list reposts — so it is always seen.) List shows the same filter/search/page that was active before the card was opened. If the list is empty with those settings — full list, page 1.
+- `[✅ Yes]` → archive → the "moved to archive" alert pops up (§6 table), then the screen switches to the **list**. (The alert fires while the confirmation card still exists — before the list reposts — so it is always seen.) List shows the same filter/search/page that was active before the card was opened. If the list is empty with those settings — full list, page 1.
 - `[❌ No]` → back to preconfirm (6-button grid)
 
 ### 1.5. What happens after archive
@@ -100,7 +101,7 @@ Contact moves to archive. Disappears from the list permanently. Her full history
 
 **Why archive is permanent and discussed with management first:** archive is the blacklist — it is meant for a gross violation of the agreement, not a "maybe later". Because it cannot be undone from the bot, the manager rule is to agree every archive with management before pressing it (see potential-pipeline-guide). Her history is kept so the reason and date can be reviewed later.
 
-A contact can be sent to archive **more than once** — each archiving is a separate record, and previous ones are kept (for reason/date analytics). Nothing is overwritten. The "previously archived (N times)" note on the call card shows the true number of separate archivings, not just "once". On-screen note (RU / UZ): `🗂 Ранее была в архиве (N раз)` / `🗂 Avval arxivda bo'lgan (N marta)`.
+A contact can be sent to archive **more than once** — each archiving is a separate record, and previous ones are kept (for reason/date analytics). Nothing is overwritten. The "previously archived (N times)" note on the call card shows the true number of separate archivings, not just "once" (its wording lives in the call-calling skill).
 
 ---
 
@@ -112,8 +113,8 @@ Contact returns to the call queue for re-contact in 30 days. She is NOT deleted 
 
 `[↩️ Return to calling]` — always visible.
 - Blue when all actions are closed/empty.
-- Red when any action is active → popup (RU / UZ): `⚠️ Завершите активные действия` / `⚠️ Avval faol harakatlarni yakunlang`.
-- **After a 1st-doctor rejection:** this button is **red** (blocked) → popup (RU / UZ): `⚠️ Нельзя вернуть — врач запретил, только в архив` / `⚠️ Qaytarib bo'lmaydi — shifokor taqiqlagan, faqat arxivga`.
+- Red when any action is active → the "finish active actions" popup (§6 table).
+- **After a 1st-doctor rejection:** this button is **red** (blocked) → the "cannot return — doctor forbade, archive only" popup (§6 table).
 
 ### 2.2. Preconfirm — 3-button grid
 
@@ -131,8 +132,6 @@ Contact returns to the call queue for re-contact in 30 days. She is NOT deleted 
 [📋 Ready reason]    [✏️ Custom]
 [◀ Back]
 ```
-Text buttons (RU / UZ): `📋 Готовая` / `📋 Tayyor` · `✏️ Своя` / `✏️ O'zimning` · `◀ Назад` / `◀ Orqaga`.
-
 Same negative events as archive. Same `[📋 Ready reason]` and `[✏️ Custom]` behavior. No auto-criteria buttons (only archive has those).
 
 ### 2.3. Confirmation card
@@ -149,16 +148,14 @@ Same negative events as archive. Same `[📋 Ready reason]` and `[✏️ Custom]
 
 [✅ Yes]    [❌ No]
 ```
-Text buttons (RU / UZ): `✅ Да` / `✅ Ha` · `❌ Нет` / `❌ Yo'q`.
-
-- `[✅ Yes]` → return → a confirmation alert pops up (RU / UZ) `↩️ Возвращена в обзвон` / `↩️ Qo'ng'iroqqa qaytarildi`, then the screen switches to the **list**. (The alert fires while the confirmation card still exists — before the list reposts — so it is always seen.) List shows the same filter/search/page that was active before the card was opened. If the list is empty with those settings — full list, page 1.
+- `[✅ Yes]` → return → the "returned to calling" alert pops up (§6 table), then the screen switches to the **list**. (The alert fires while the confirmation card still exists — before the list reposts — so it is always seen.) List shows the same filter/search/page that was active before the card was opened. If the list is empty with those settings — full list, page 1.
 - `[❌ No]` → back to preconfirm
 
 ### 2.4. What happens after return
 
 She is unassigned from this trainee and becomes available for calling again in 30 days. She disappears from the trainee's list. After 30 days she appears in the call queue for any trainee.
 
-If she is re-called and the trainee presses "wants the program" (RU / UZ: `🟢 Хочет в программу` / `🟢 Dasturni xohlaydi`) or "thinking" (RU / UZ: `💬 Думает` / `💬 O'ylayapti`) again → she re-enters the pipeline as 🆕. Her old history is preserved.
+If she is re-called and the trainee picks the "wants the program" or "interested, thinking" call outcome again (their wording lives in the call-disposition skill) → she re-enters the pipeline as 🆕. Her old history is preserved.
 
 **Why return is a 30-day pause, not an immediate hand-back:** sending her back to calling means "not now" — pushing her into the queue the same day would just have someone phone her again straight away. A 30-day wait gives her time before the next contact, and because nothing is deleted she comes back as a fresh 🆕 with all her history intact if she does re-engage.
 
@@ -169,13 +166,13 @@ enrollment finale. The full flight flow (the `[✈️ Flight]` button, its sub-c
 calendar) is described in the DIF/flight spec; this section only covers the two
 end-of-pipeline outcomes.
 
-- `[🟢 Flew]` (RU / UZ: `🟢 Улетела` / `🟢 Uchib ketdi`) → the candidate is enrolled in the program.
-- `[❌ Did not fly]` (RU / UZ: `❌ Не улетела` / `❌ Uchib ketmadi`) → she did not fly; the card stays active and a new attempt is possible.
+- `[🟢 Flew]` → the candidate is enrolled in the program (labels in the §6 table).
+- `[❌ Did not fly]` → she did not fly; the card stays active and a new attempt is possible.
 
 ### 3.1. Enrolled — `[🟢 Flew]`
 
 On the ✈️ flight sub-card the trainee presses `[🟢 Flew]` → calendar → picks the flight
-date → popup (RU / UZ) `✈️ Улетела на программу` / `✈️ Dasturga uchib ketdi`. The screen switches to
+date → the "flew to the program" popup (§6 table). The screen switches to
 the **list** (same filter/search/page that was active before the card was opened; if empty
 with those settings — full list, page 1). The candidate disappears from the list — she is
 now in the program.
@@ -184,17 +181,20 @@ If her card is opened later (for example after being returned to the queue and r
 the pipeline), the in-program card shows only three buttons:
 
 ```
-👩 Kamila
-25 y.o.  📍 Tashkent region
+📋 Anketa
+📞+998901234567⭐
+👤 Kamila
+🏙 Tashkent region
+🎂 Age: 25
 
 🎯 Surrogate
 
-💉 In the program since 25 October
+🟢 ✈️ 25 Oct
 
 [✏️ Edit]
 [◀ To list]   [🔄 Transfer]
 ```
-Text buttons (RU / UZ): `✏️ Изменить` / `✏️ O'zgartirish` · `◀ К списку` / `◀ Ro'yxatga qaytish` · `🔄 Передать` / `🔄 Topshirish`. The on-screen status line "in the program since {date}" is RU / UZ: `💉 В программе с {date}` / `💉 Dasturda {date} dan`.
+The card body is the normal candidate card (see potential-main-card); the flown flight shows as the closed `🟢 ✈️ {date}` track line — there is no separate "in the program" status line. The three button labels are in the §6 table.
 
 All track buttons are gone — only `[✏️ Edit]` (WebApp), `[◀ To list]`, and
 `[🔄 Transfer]` remain.
@@ -221,7 +221,7 @@ expandable block holding the reason.
 [↩️ Return]    [🗑 Archive]
 [◀ To list]
 ```
-Text buttons (RU / UZ): `🔖 Другое` / `🔖 Boshqa` · `✈️ Вылет` / `✈️ Parvoz` · `✏️ Изменить` / `✏️ O'zgartirish` · `↩️ В обзвон` / `↩️ Qo'ng'iroqlar ro'yxatiga` · `🗑 В архив` / `🗑 Arxivga` · `◀ К списку` / `◀ Ro'yxatga qaytish`.
+Button labels — see the potential-main-card-buttons skill.
 
 ### 3.3. Final events
 
@@ -235,7 +235,7 @@ trainee can continue with a new cycle.
 
 ## 4. Back navigation summary
 
-`[◀ Back]` (RU / UZ: `◀ Назад` / `◀ Orqaga`), `[❌ No]` (RU / UZ: `❌ Нет` / `❌ Yo'q`) and the text-input `[◀ Cancel]` (RU / UZ: `◀ Отмена` / `◀ Bekor qilish`) navigate as below.
+`[◀ Back]`, `[❌ No]` and the text-input `[◀ Cancel]` navigate as below (labels in the §6 tables).
 
 | From | `[◀ Back]` / `[❌ No]` goes to |
 |---|---|
@@ -282,6 +282,7 @@ Verbatim from the bot's strings. `{...}` marks runtime-filled values (dates, rea
 | `❌ Нет` | `❌ Yo'q` |
 | `✅ Подтверждаю` | `✅ Tasdiqlayman` |
 | `✏️ Исправить` | `✏️ Tuzatish` |
+| `◀ Отмена` | `◀ Bekor qilish` |
 | `◀ К списку` | `◀ Ro'yxatga qaytish` |
 
 ### Buttons — Callback (return-to-queue) flow
@@ -291,7 +292,7 @@ Verbatim from the bot's strings. `{...}` marks runtime-filled values (dates, rea
 | `📋 Готовая` | `📋 Tayyor` |
 | `✏️ Своя` | `✏️ O'zimning` |
 | `◀ Назад` | `◀ Orqaga` |
-| `↩️ В обзвон` | `↩️ Qo'ng'iroqlarga` |
+| `↩️ В обзвон` (preconfirm screen prompt — NOT the main-card button) | `↩️ Qo'ng'iroqlarga` |
 | `✅ Да` | `✅ Ha` |
 | `❌ Нет` | `❌ Yo'q` |
 | `✅ Подтверждаю` | `✅ Tasdiqlayman` |
@@ -304,6 +305,10 @@ Verbatim from the bot's strings. `{...}` marks runtime-filled values (dates, rea
 |---|---|
 | `↩️ В обзвон` | `↩️ Qo'ng'iroqlar ro'yxatiga` |
 | `🗑 В архив` | `🗑 Arxivga` |
+| `✏️ Изменить` | `✏️ O'zgartirish` |
+| `🔄 Передать` | `🔄 Topshirish` |
+| `🟢 Улетела` | `🟢 Uchib ketdi` |
+| `❌ Не улетела` | `❌ Uchib ketmadi` |
 | `🥼 1-й врач` | `🥼 1-shifokor` |
 | `🥼🥼 2-й врач` | `🥼🥼 2-shifokor` |
 

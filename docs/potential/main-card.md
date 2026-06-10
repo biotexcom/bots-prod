@@ -39,7 +39,7 @@ This skill covers what the card **shows**. For the buttons and their colours see
 The header is the **same label-per-line anketa block as the Call card** (one shared format — see the call-bot calling skill). It is built top to bottom; **any field whose value is missing is skipped entirely** (a value of `0` for children/caesarean IS shown — only a truly empty field is hidden).
 
 Order, top to bottom:
-- **Title** — `📋 Anketa` (the literal `📋 Анкета` / `📋 Anketa` line).
+- **Title** — the literal anketa-title line (see the §1.1 table / §"All strings").
 - **Phones** — the clickable phone block, on **top** of the anketa. The number row is `📞{number}{markers}`; extra phones are indented without 📞. Markers, in order with no spaces: `⭐` primary, `💬` tap → WhatsApp chat, `📣` tap → Telegram chat. The same `📣`/`💬` icons are used across the bot for a channel — both "reachable on this channel" here and "lead came from this channel's ad" on the call list. A Telegram username shows as a clickable `@username` on its own indented line.
 - **Name** — `👤 Name` (no longer bold; was `👩 Name`).
 - **City** — `🏙 City`.

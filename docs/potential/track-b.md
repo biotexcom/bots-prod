@@ -5,6 +5,11 @@ description: Use when the manager asks about the medical stages — 🧪 analyse
 
 # Track B — 🧪 Analyses + 🥼 Doctor 1st + 🤒 Treatment + 🥼🥼 Doctor 2nd
 
+> **!! STRICT RULE !!**
+> This document describes ONLY what the trainee sees in Telegram — buttons, messages, emojis, popups.
+> NO code, NO variable names, NO database columns, NO programming terms.
+> Every rule must be understandable by a non-technical person looking at the Telegram screen.
+
 Track B has 4 independent stages. Each has its own button in the submenu, its own state, its own sub-card. Trainee can activate any stage in any order — no prerequisites between stages.
 
 ---
@@ -26,8 +31,6 @@ Main card button `[🧪🥼🤒]` → validates anketa → shows submenu:
 [🤒 Treatment]  [🥼🥼 Doctor 2nd]
 [◀ Back]
 ```
-Text buttons (RU / UZ): `🧪 Анализы` / `🧪 Tahlillar` · `🥼 1-й врач` / `🥼 1-shifokor` · `🤒 Лечение` / `🤒 Davolash` · `🥼🥼 2-й врач` / `🥼🥼 2-shifokor` · `◀ Назад` / `◀ Orqaga`.
-
 Full header + ALL track lines. Only stage buttons + `[◀ Back]`.
 
 **Submenu button colors:**
@@ -76,7 +79,7 @@ Pick a program
 [❓ Other]
 [◀ Back]
 ```
-Buttons (RU / UZ): `👶 Сурмама` / `👶 Surrogat ona` · `🥚 Сурмама + донор` / `🥚 Surrogat ona + donor` · `❓ Другое` / `❓ Boshqa` · `◀ Назад` / `◀ Orqaga`. (Note: on the card header the program shows as `🎯 Сурмама` / `🎯 Surma'ma` — a different word from the choice button.)
+(Note: on the card header the program label is a different word from the choice button — the header label is tabled in the potential-main-card skill.)
 `[❓ Other]` — keeps the current program unchanged and goes straight to the analyses calendar as a repeat round. Use when the trainee wants another round of analyses without changing the program.
 
 **Why a program-choice screen at all:** the very first analyses appointment is also where the program (surrogate, or surrogate + donor) is decided, because the donor path needs a second doctor later. On a repeat round the program is already set, so `[❓ Other]` lets the trainee skip the question and go straight to the new date.
@@ -111,8 +114,6 @@ Program is written to DB only when the calendar date is saved (not on program ch
 [🟢 Submitted]  [📅 Reschedule]
 [◀ Back]        [❌ No-show]
 ```
-Text buttons (RU / UZ): `🟢 Сдала` / `🟢 Topshirdi` · `📅 Перенести` / `📅 Ko'chirish` · `◀ Назад` / `◀ Orqaga` · `❌ Не пришла` / `❌ Kelmadi`.
-
 With accordion (after reschedule): `▶ expandable block: <reschedule reason>`
 Overdue: `🧪 10 May · ⚠️ 5 days ago`
 
@@ -198,8 +199,6 @@ Shows closed analyses line (if exists). The calendar carries its own bold questi
 [🟢 Suitable]   [🤒 Treatment]
 [◀ Back]        [🔴 Not suitable]
 ```
-Text buttons (RU / UZ): `🟢 Подходит` / `🟢 Mos keladi` · `🤒 Лечение` / `🤒 Davolash` · `◀ Назад` / `◀ Orqaga` · `🔴 Не подходит` / `🔴 Mos emas`.
-
 4 buttons (2+2 layout). All blue. There is no Reschedule on the doctor sub-card. Overdue: `🥼 28 May · ⚠️ 3 days ago`
 
 ### 3.3. Doctor 1st actions — three outcomes
@@ -251,7 +250,7 @@ LLM text (reason) → calendar (rejection date) → the doctor visit closes as a
 
 | State | What happens |
 |---|---|
-| EMPTY / CLOSED | Popup `⚠️ Лечение назначает только врач` / `⚠️ Davolanishni faqat shifokor belgilaydi` |
+| EMPTY / CLOSED | Popup `⚠️ Лечение назначает только врач` / `⚠️ Davolashni faqat shifokor belgilaydi` |
 | ACTIVE | Sub-card with action buttons |
 
 **Treatment can ONLY be started by the doctor** (via `[🤒 Treatment]` on the 🥼 sub-card). Pressing `[🤒 Treatment]` directly from the submenu shows the popup — blocked.
@@ -272,8 +271,6 @@ LLM text (reason) → calendar (rejection date) → the doctor visit closes as a
 [🟢 Ready]      [✏️ Edit]
 [◀ Back]        [❌ Not treating]
 ```
-Text buttons (RU / UZ): `🟢 Готова` / `🟢 Tayyor` · `✏️ Изменить` / `✏️ O'zgartirish` · `◀ Назад` / `◀ Orqaga` · `❌ Не лечится` / `❌ Davolanmayapti`.
-
 Treatment ALWAYS has accordion (doctor prescribed text). Overdue: `🤒 10 Jun · ⚠️ 5 days ago`
 
 ### 4.3. Treatment actions
@@ -344,8 +341,6 @@ Picks date → main card.
 [🟢 Suitable]   [❌ Not suitable]
 [◀ Back]
 ```
-Text buttons (RU / UZ): `🟢 Подходит` / `🟢 Mos keladi` · `❌ Не подходит` / `❌ Mos emas` · `◀ Назад` / `◀ Orqaga`.
-
 All buttons blue. 3 buttons (2+1 layout). There is no Reschedule on the donor sub-card. (Note: the reject button is `❌`, while the closed line on the card shows `🔴 🥼🥼` — see §5.4.)
 
 ### 5.3. Doctor 2nd actions
@@ -415,11 +410,27 @@ Complete bilingual reference — every on-screen string Track B can show, verbat
 
 ### Buttons
 
-Each sub-card's button pairs are listed under its mock-up's `Text buttons (RU / UZ):` line: submenu §1, program choice §1.2, analyses §2.2, doctor-1st §3.2, treatment §4.2, donor §5.2. (Analyses has ONE live screen «waiting for the appointment»; there is no separate analyses-result screen.)
+| RU | UZ |
+|---|---|
+| `🧪 Анализы` | `🧪 Tahlillar` |
+| `🥼 1-й врач` | `🥼 1-shifokor` |
+| `🤒 Лечение` | `🤒 Davolash` |
+| `🥼🥼 2-й врач` | `🥼🥼 2-shifokor` |
+| `◀ Назад` | `◀ Orqaga` |
+| `👶 Сурмама` | `👶 Surrogat ona` |
+| `🥚 Сурмама + донор` | `🥚 Surrogat ona + donor` |
+| `❓ Другое` | `❓ Boshqa` |
+| `🟢 Сдала` | `🟢 Topshirdi` |
+| `📅 Перенести` | `📅 Ko'chirish` |
+| `❌ Не пришла` | `❌ Kelmadi` |
+| `🟢 Подходит` | `🟢 Mos keladi` |
+| `🔴 Не подходит` | `🔴 Mos emas` |
+| `❌ Не подходит` (donor) | `❌ Mos emas` |
+| `🟢 Готова` | `🟢 Tayyor` |
+| `✏️ Изменить` | `✏️ O'zgartirish` |
+| `❌ Не лечится` | `❌ Davolanmayapti` |
 
 ### Confirm / flow buttons (text-input + calendar steps)
-
-The confirm card after the LLM tidies the text (shared across every flow):
 
 | RU | UZ |
 |---|---|

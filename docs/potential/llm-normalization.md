@@ -5,6 +5,11 @@ description: Use when the manager asks how a reason note is written and tidied u
 
 # Text normalization — writing notes on the card
 
+> **!! STRICT RULE !!**
+> This document describes ONLY what the trainee sees in Telegram — buttons, messages, emojis, popups.
+> NO code, NO variable names, NO database columns, NO programming terms.
+> Every rule must be understandable by a non-technical person looking at the Telegram screen.
+
 When a manager needs to record a reason (cancel, reschedule, treatment, archive, etc.), the bot asks for free text. The text is normalized into a clean, grammatically correct version, translated, and saved to the card.
 
 ---
@@ -34,7 +39,7 @@ After pressing an action button, the bot shows:
 
 [◀ Cancel]
 ```
-Text buttons (RU / UZ): `◀ Отмена` / `◀ Bekor qilish`. The prompt is `«Введите текст…»` / `«Matn kiriting…»`.
+The `[◀ Cancel]` label and the «Enter text…» prompt are in the §"All strings" tables below.
 
 Manager types a short note (diagnosis, reason, doctor's instructions, etc.).
 
@@ -54,14 +59,14 @@ Confirm?
 [✅ Confirm] [✏️ Edit]
 [◀ Cancel]
 ```
-Text buttons (RU / UZ): `✅ Подтверждаю` / `✅ Tasdiqlayman` · `✏️ Исправить` / `✏️ Tuzatish` · `◀ Отмена` / `◀ Bekor qilish`. The confirm question shows as `Подтверждаешь?` / `Tasdiqlaysizmi?`.
+The three button labels and the "Confirm?" question are in the §"Confirm buttons" table below.
 
 Rules:
 - Every medical detail from the input is preserved — drug names, dosages, frequencies, durations, test names
 - Grammar and spelling are corrected
 - Format: numbered list for 3+ items, prose for 1-2 items
 - Language: the result is shown in the manager's UI language (the language of the bot's buttons), not the language the manager typed in. Both languages are stored on the card, so the same note shows in Russian on a Russian UI and in Uzbek on an Uzbek UI without re-saving. Uzbek is always 100% Latin script.
-- The confirm question (RU `Подтверждаешь?` / UZ `Tasdiqlaysizmi?`) is only a prompt on screen. It is NOT part of the saved text and never appears in the card history or in the Uzbek copy — only the clean note is stored.
+- The confirm question ("Confirm?" — see the §"Confirm buttons" table) is only a prompt on screen. It is NOT part of the saved text and never appears in the card history or in the Uzbek copy — only the clean note is stored.
 - The answer is always shown, even when the note contains special characters such as `<`, `>`, `&` — the manager never sees an empty screen.
 - **Formatting shows.** When the bot marks something important, it appears as **bold** or *italic* text — the manager no longer sees raw `*` or `` ` `` symbols. A heading line (starting with `#`/`##`/`###`) is shown as a **bold heading** with the `#` marks removed.
 - **Long notes are never cut.** A very long normalized note is delivered in full as several consecutive messages, each complete — the manager always sees the whole text, never a "…(trimmed)" ending.
@@ -94,7 +99,7 @@ Only `[◀ Cancel]` is shown (no `[✅]` or `[✏️]`). Manager answers with te
 
 ### 2.6. Error
 
-If the bot fails to process the text, it returns to the card with a bilingual error message and only `[◀ Cancel]` (RU `◀ Отмена` / UZ `◀ Bekor qilish`). Nothing is saved — the manager can cancel and re-enter. There are six possible messages (verbatim in the §"Error messages" table below). Most are temporary (just retry); two say "tell the developer" and are also reported automatically:
+If the bot fails to process the text, it returns to the card with a bilingual error message and only `[◀ Cancel]`. Nothing is saved — the manager can cancel and re-enter. There are six possible messages (verbatim in the §"Error messages" table below). Most are temporary (just retry); two say "tell the developer" and are also reported automatically:
 - Couldn't process — try again or Cancel (the generic catch-all)
 - Server temporarily down
 - The model did not answer (timeout)
@@ -108,8 +113,8 @@ While the bot retries it may briefly show a "retrying, please wait" status; whil
 
 Typed text that arrives at the wrong moment is blocked instantly (no delay, no queuing), but the notice depends on **which** screen is showing:
 
-- **While the model is typing** (the animated status, before the result appears) → `❗Дождитесь ответа модели` / `❗Model javobini kuting` ("wait for the model's reply").
-- **On the confirm card** (the result is shown with `[✅ Confirm] [✏️ Edit] [◀ Cancel]`) → `👆 Используйте кнопки меню` / `👆 Menyu tugmalaridan foydalaning` ("use the menu buttons"). The three buttons themselves always work — only *typed* text is rejected here, because the model has already answered and the manager is meant to tap, not type.
+- **While the model is typing** (the animated status, before the result appears) → the "wait for the model's reply" notice.
+- **On the confirm card** (the result is shown with `[✅ Confirm] [✏️ Edit] [◀ Cancel]`) → the "use the menu buttons" notice. The three buttons themselves always work — only *typed* text is rejected here, because the model has already answered and the manager is meant to tap, not type.
 
 Both notices (and every "wrong message type" reply across the bot — "please send text", "use the menu buttons", verbatim in the §"Spam-block / wrong-type replies" table below) follow the user's language: a Russian user sees the Russian text, an Uzbek user the Uzbek text.
 
@@ -128,7 +133,7 @@ The text is automatically translated and saved. Depending on the action:
 
   [✅ Yes]  [❌ No]
   ```
-  Text buttons (RU / UZ): `✅ Да` / `✅ Ha` · `❌ Нет` / `❌ Yo'q`. The manager's text and Claude's response stay visible above. After `[✅ Yes]` or `[❌ No]` — all messages cleaned up, screen shows the list (or returns to the preconfirm screen on `[❌ No]`).
+  The `[✅ Yes]` / `[❌ No]` labels are in the §"Confirm buttons" table below. The manager's text and Claude's response stay visible above. After `[✅ Yes]` or `[❌ No]` — all messages cleaned up, screen shows the list (or returns to the preconfirm screen on `[❌ No]`).
 - **COC extend (1):** saves directly, card updates, messages cleaned up.
 
 ## 3. Treatment merge
@@ -139,7 +144,7 @@ When adding to an **existing treatment** (e.g. doctor prescribed another drug), 
 
 ## 4. Cancel
 
-`[◀ Cancel]` (RU `◀ Отмена` / UZ `◀ Bekor qilish`) at any point → returns to the card. Nothing is saved.
+`[◀ Cancel]` at any point → returns to the card. Nothing is saved.
 
 ## 5. What appears on the card
 
@@ -170,6 +175,8 @@ Complete reference of every on-screen string this flow can show. Uzbek is verbat
 | `✏️ Исправить` | `✏️ Tuzatish` |
 | `◀ Отмена` | `◀ Bekor qilish` |
 | `Подтверждаешь?` | `Tasdiqlaysizmi?` |
+| `✅ Да` | `✅ Ha` |
+| `❌ Нет` | `❌ Yo'q` |
 
 **Error messages**
 

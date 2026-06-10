@@ -55,11 +55,11 @@ Many actions take two steps: first the trainee types a short reason, the bot tid
 
 ## 4. The waiting toast and the flow screen
 
-When the trainee sends her text, a short waiting toast (RU / UZ: `⏳ Подождите, обрабатываю...` / `⏳ Kuting, qayta ishlanmoqda...`) appears and is removed once the bot is done. The flow screen itself shows only the slim header and the prompt — no extra context block between them.
+When the trainee sends her text, a short waiting toast (see §"Text-input flow" strings below) appears and is removed once the bot is done. The flow screen itself shows only the slim header and the prompt — no extra context block between them.
 
 ## 5. When the bot cannot tidy the text (error surface)
 
-If the bot fails to process the text, the source sub-card (or main card) is shown again with a short banner explaining what happened — a temporary error (try again in a minute), a system error (try later), or a content error (rephrase). Nothing is saved; the trainee re-enters via the same button. The full behaviour is in potential-llm-normalization. If the bot asks a clarifying question and the trainee presses the Cancel button (RU / UZ: `◀ Отмена` / `◀ Bekor qilish`), the question and her message are removed and the source screen comes back.
+If the bot fails to process the text, the source sub-card (or main card) is shown again with a short banner explaining what happened — a temporary error (try again in a minute), a system error (try later), or a content error (rephrase). Nothing is saved; the trainee re-enters via the same button. The full behaviour is in potential-llm-normalization. If the bot asks a clarifying question and the trainee presses the Cancel button, the question and her message are removed and the source screen comes back.
 
 ## 6. One action per click
 
@@ -77,7 +77,7 @@ The card keeps everything it had — same text, same buttons, same colours; only
 
 ## 8. Editing her data mid-flow (the form)
 
-The `[✏️ Edit]` button (RU / UZ: `✏️ Изменить` / `✏️ O'zgartirish`) opens the candidate form (the Mini App). When she fills the missing fields and saves, the card **updates by itself** — for example the BMI and blood lines appear, and the 🧪🥼🤒 button turns from red to blue once the anketa is complete. If she is not currently looking at that card, nothing flickers; the update is skipped and she sees the fresh data next time she opens the card.
+The `[✏️ Edit]` button (label in the treatment sub-card table below) opens the candidate form (the Mini App). When she fills the missing fields and saves, the card **updates by itself** — for example the BMI and blood lines appear, and the 🧪🥼🤒 button turns from red to blue once the anketa is complete. If she is not currently looking at that card, nothing flickers; the update is skipped and she sees the fresh data next time she opens the card.
 
 ## 9. Все строки (RU / UZ)
 
@@ -186,6 +186,13 @@ Every on-screen string a sub-card can show, taken verbatim from the rendering co
 | `❌ Не улетела` | `❌ Uchib ketmadi` |
 | `📅 Перенести` | `📅 Ko'chirish` |
 | `◀ Назад` | `◀ Orqaga` |
+
+### Text-input flow (shared)
+
+| RU | UZ |
+|---|---|
+| `⏳ Подождите, обрабатываю...` | `⏳ Kuting, qayta ishlanmoqda...` |
+| `◀ Отмена` | `◀ Bekor qilish` |
 
 ### Date phrases in the body line (shared)
 

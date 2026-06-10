@@ -5,6 +5,11 @@ description: Use when the manager asks about 🔄 Transfer — handing a candida
 
 # Transfer contact — 🔄 Transfer
 
+> **!! STRICT RULE !!**
+> This document describes ONLY what the trainee sees in Telegram — buttons, messages, emojis, popups.
+> NO code, NO variable names, NO database columns, NO programming terms.
+> Every rule must be understandable by a non-technical person looking at the Telegram screen.
+
 Transfer a contact from the current manager to another active manager.
 
 ---
@@ -35,7 +40,7 @@ Transfer to whom?
 [Nigora]       [Bakhtiyor]
 [◀ Back]       [Zarina]
 ```
-Text button (RU / UZ): `◀ Назад` / `◀ Orqaga`. The manager names (Mavluda, Islom, …) are each manager's pseudonym — sample data, shown the same in both languages.
+The `[◀ Back]` label is in the §"All strings" table. The manager names (Mavluda, Islom, …) are each manager's pseudonym — sample data, shown the same in both languages.
 
 - Managers: all active trainee managers except the current one.
 - Buttons: pseudonym, blue, 2 per row.

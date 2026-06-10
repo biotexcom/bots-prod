@@ -5,6 +5,11 @@ description: Use when the manager asks about the 💉 injection step and the ✈
 
 # Track D — 💉 DIF + ✈️ Flight
 
+> **!! STRICT RULE !!**
+> This document describes ONLY what the trainee sees in Telegram — buttons, messages, emojis, popups.
+> NO code, NO variable names, NO database columns, NO programming terms.
+> Every rule must be understandable by a non-technical person looking at the Telegram screen.
+
 Two independent actions on the main card. Each has its own button. Can do one without the other, both at once, or neither.
 
 ---
@@ -37,7 +42,7 @@ If date exists → DIF sub-card opens:
 [🟢 Injected]   [📅 Reschedule]
 [◀ Back]        [❌ Cancel]
 ```
-Text buttons (RU / UZ): `🟢 Уколола` / `🟢 Yuborildi` · `📅 Перенести` / `📅 Ko'chirish` · `◀ Назад` / `◀ Orqaga` · `❌ Отменить` / `❌ Bekor qilish`.
+All four button labels are in the §"All strings" buttons table.
 
 After a reschedule — expandable block ▶ with the reason below the DIF line.
 
@@ -99,7 +104,7 @@ If date exists → flight sub-card opens:
 [🟢 Flew]      [📅 Reschedule]
 [◀ Back]       [❌ Didn't fly]
 ```
-Text buttons (RU / UZ): `🟢 Улетела` / `🟢 Uchib ketdi` · `📅 Перенести` / `📅 Ko'chirish` · `◀ Назад` / `◀ Orqaga` · `❌ Не улетела` / `❌ Uchib ketmadi`.
+All four button labels are in the §"All strings" buttons table.
 
 After a reschedule — expandable block with the reason:
 

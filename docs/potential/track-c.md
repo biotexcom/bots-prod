@@ -5,13 +5,18 @@ description: Use for the 🔖 Other waiting reason — the single free-form reas
 
 # Track C — 🔖 Other
 
+> **!! STRICT RULE !!**
+> This document describes ONLY what the trainee sees in Telegram — buttons, messages, emojis, popups.
+> NO code, NO variable names, NO database columns, NO programming terms.
+> Every rule must be understandable by a non-technical person looking at the Telegram screen.
+
 Track C is a free-form waiting reason: credit, breastfeeding, husband opposition, moving, etc. It is **exclusive** — while "Other" is active, trainee cannot start other track actions.
 
 ---
 
 ## 1. Button on main card
 
-`[🔖 Other]` — always visible. Color depends on state (button label RU / UZ: `🔖 Другое` / `🔖 Boshqa`):
+`[🔖 Other]` — always visible (label in the §"All strings" buttons table). Color depends on state:
 
 | Condition | Color | What happens on click |
 |---|---|---|
@@ -21,7 +26,7 @@ Track C is a free-form waiting reason: credit, breastfeeding, husband opposition
 | 1st doctor rejected (global stop) | 🔴 red | Popup: `⚠️ Врач отказал — действия заблокированы` / `⚠️ Shifokor rad etdi — harakatlar bloklangan` |
 | Only coke wait active (no others) | 🔵 blue | Entry flow — the coke wait does not block |
 
-**Reverse exclusivity:** when Other active, all other track buttons (`[🌙💊]`, `[🧪🥼🤒]`, `[💉 DIF]`, `[✈️ Flight]`) turn 🔴 red → popup: `⚠️ Сначала закрой «Другое»` / `⚠️ Avval «Boshqa»ni yop`.
+**Reverse exclusivity:** when Other active, all other track buttons (`[🌙💊]`, `[🧪🥼🤒]`, `[💉 DIF]`, `[✈️ Flight]`) turn 🔴 red → the "close Other first" popup (§"All strings" popups table).
 
 **Why Other is exclusive:** "Other" means the girl is on hold for an outside reason — a loan to settle, breastfeeding, a husband's objection, a move. While that is true there is nothing medical to progress, so starting analyses or a flight would be meaningless. Making it block everything (and be blocked by everything) keeps "she is paused" and "she is progressing" from being true at the same time. The one exception is an already-awaited coke course, which may keep running underneath.
 
@@ -41,7 +46,7 @@ When Track C is EMPTY or CLOSED — pressing `[🔖 Other]` starts the entry flo
 «Describe what we're waiting for»
 [◀ Cancel]
 ```
-The cancel button (RU / UZ): `◀ Отмена` / `◀ Bekor qilish`. Each action shows its **own** bold prompt (see the per-action prompts table below), not a generic «Enter text…». Trainee types the reason → LLM tidies + streams it → confirmation card (`✅ / ✏️ / ◀`, shared — see the potential-llm-normalization skill) → calendar.
+The cancel button label is in the §"All strings" buttons table. Each action shows its **own** bold prompt (see the per-action prompts table below), not a generic «Enter text…». Trainee types the reason → LLM tidies + streams it → confirmation card (`✅ / ✏️ / ◀`, shared — see the potential-llm-normalization skill) → calendar.
 
 **Stage 2 — calendar (pick end date):**
 ```
@@ -77,7 +82,7 @@ After closing (closed successfully or closed with negative outcome), pressing `[
 [🟢 Done]     [📅 Reschedule]
 [◀ Back]       [❌ Cancel]
 ```
-Text buttons (RU / UZ): `🟢 Готово` / `🟢 Tayyor` · `📅 Перенести` / `📅 Ko'chirish` · `◀ Назад` / `◀ Orqaga` · `❌ Отменить` / `❌ Bekor qilish`.
+All four button labels are in the §"All strings" buttons table.
 
 All buttons blue. No status circles on sub-card. Accordion always present (task description from LLM).
 
@@ -153,8 +158,7 @@ Complete bilingual reference — every on-screen string this skill can show, UZ 
 | `❌ Отменить` | `❌ Bekor qilish` |
 | `◀ Назад` | `◀ Orqaga` |
 | `◀ Отмена` | `◀ Bekor qilish` |
-| `✅ Сохранить` | `✅ Saqlash` |
-| `✏️ Исправить` | `✏️ To'g'irlash` |
+| `✏️ Исправить` | `✏️ Tuzatish` |
 
 ### Popups (exclusivity / block)
 

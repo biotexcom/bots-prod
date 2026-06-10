@@ -5,6 +5,11 @@ description: Use for the big picture of the Potential pipeline — what it is, h
 
 # Potential Pipeline — Business Guide
 
+> **!! STRICT RULE !!**
+> This document describes ONLY what the trainee sees in Telegram — buttons, messages, emojis, popups.
+> NO code, NO variable names, NO database columns, NO programming terms.
+> Every rule must be understandable by a non-technical person looking at the Telegram screen.
+
 ## Purpose
 
 The potential pipeline manages girls who want to join the surrogacy program (or donor program if age ≤ 31). A manager guides each girl from first contact through medical checks to departure flight.
