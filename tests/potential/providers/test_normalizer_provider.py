@@ -21,15 +21,22 @@ def test_treatment_manager_is_subclass_on_opus() -> None:
     assert mgr._model == MODEL_OPUS
 
 
-def test_plain_normalizer_stays_on_sonnet() -> None:
+def test_bare_normalizer_class_default_is_sonnet() -> None:
+    # The base class default stays sonnet; the PROVIDER overrides to Opus below.
     mgr = NormalizerProcessManager(cwd="/tmp")
     assert mgr._model == MODEL_SONNET
 
 
-def test_provider_constructs_treatment_manager_with_opus() -> None:
-    # Source-grep: the provider must pass model=MODEL_OPUS (proves DI wiring,
-    # not just that the subclass *can* take opus).
+def test_regular_normalizer_can_run_opus() -> None:
+    mgr = NormalizerProcessManager(cwd="/tmp", model=MODEL_OPUS)
+    assert mgr._model == MODEL_OPUS
+
+
+def test_both_providers_wire_opus() -> None:
+    # All normalization runs on Opus 4.8 (design §2.7): BOTH providers must
+    # construct their manager with model=MODEL_OPUS (proves DI wiring).
     src = Path("potential/providers/normalizer.py").read_text()
     assert "TreatmentNormalizerProcessManager(" in src
-    assert "model=MODEL_OPUS" in src
     assert "class TreatmentNormalizerProvider" in src
+    assert "class NormalizerProvider" in src
+    assert src.count("model=MODEL_OPUS") == 2

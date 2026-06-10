@@ -9,7 +9,8 @@ from libs.services.claude_process_manager import MODEL_OPUS, ClaudeProcessManage
 
 
 class NormalizerProcessManager(ClaudeProcessManager):
-    """Sonnet normalizer — every flow except the two treatment flows."""
+    """Regular normalizer — every flow except the two treatment flows. Wired on
+    Opus 4.8 by NormalizerProvider (design §2.7: all normalization on Opus)."""
 
     __slots__ = ()
 
@@ -31,8 +32,11 @@ class NormalizerProvider(Provider):
     async def normalizer_process_manager(
         self, settings: Settings
     ) -> AsyncIterator[NormalizerProcessManager]:
+        # All normalization runs on Opus 4.8 (design §2.7): the `opus` alias
+        # resolves to current Opus. Default (high) effort is the quality we want.
         mgr = NormalizerProcessManager(
             cwd=settings.potential_normalizer_project_path,
+            model=MODEL_OPUS,
         )
         yield mgr
         await mgr.stop_all()
