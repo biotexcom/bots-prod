@@ -1,11 +1,12 @@
-"""Drift-lock: потенциальные manager skills are English-only outside RU/UZ tables.
+"""Drift-lock: manager skills are English-only outside RU/UZ tables.
 
-The manager skills in `docs/potential/*.md` are written ENTIRELY in English —
-prose AND screen mock-ups — and every Russian/Uzbek on-screen string lives ONLY
-in a per-skill `## Все строки (RU / UZ)` table (+ `| State | RU | UZ |` format
-tables). The in-bot assistant reads the skill and answers in the manager's
-language by pulling the RU **or** UZ form from those tables, so an all-English
-skeleton guarantees Russian can never leak into an Uzbek answer.
+The manager skills in `docs/potential/*.md` and `docs/call/*.md` are written
+ENTIRELY in English — prose AND screen mock-ups — and every Russian/Uzbek
+on-screen string lives ONLY in a per-skill `## Все строки (RU / UZ)` table
+(+ `| State | RU | UZ |` format tables). The in-bot assistant reads the skill
+and answers in the manager's language by pulling the RU **or** UZ form from
+those tables, so an all-English skeleton guarantees Russian can never leak
+into an Uzbek answer.
 
 This test FAILS if any Cyrillic appears OUTSIDE an allowed zone, so the rule
 (CLAUDE.md § ENGLISH SKILLS + RU/UZ STRINGS TABLE) cannot silently regress.
@@ -19,8 +20,8 @@ Allowed Cyrillic zones:
 - the code-literal label `ИМТ` (identical in both languages).
 Everywhere else — prose and mock-up fences — Cyrillic is forbidden.
 
-`docs/potential/system/**` is NOT covered (the technical twins are English by a
-separate rule and are never shipped as skills); the glob is non-recursive.
+`docs/<project>/system/**` is NOT covered (the technical twins are English by
+a separate rule and are never shipped as skills); the glob is non-recursive.
 """
 
 from __future__ import annotations
@@ -28,8 +29,12 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
+import pytest
+
 _CYRILLIC = re.compile(r"[Ѐ-ӿ]")
-_SKILLS_DIR = Path(__file__).resolve().parents[3] / "docs" / "potential"
+_DOCS_DIR = Path(__file__).resolve().parents[3] / "docs"
+# Every project whose flat manager specs ship as assistant skills.
+SKILL_PROJECTS = ("potential", "call")
 # Code-literal labels that are byte-identical in RU and UZ (so they appear in
 # English mock-ups verbatim). Keep this list TINY and justified.
 _ALLOWED_LITERALS = ("ИМТ",)
@@ -66,9 +71,11 @@ def _is_pair_or_table_line(line: str, *, in_strings_section: bool) -> bool:
     )
 
 
-def test_potential_skills_have_no_russian_outside_ru_uz_tables() -> None:
-    skills = sorted(_SKILLS_DIR.glob("*.md"))
-    assert skills, f"no skill files found in {_SKILLS_DIR}"
+@pytest.mark.parametrize("project", SKILL_PROJECTS)
+def test_manager_skills_have_no_russian_outside_ru_uz_tables(project: str) -> None:
+    skills_dir = _DOCS_DIR / project
+    skills = sorted(skills_dir.glob("*.md"))
+    assert skills, f"no skill files found in {skills_dir}"
 
     offenders: list[str] = []
     for md in skills:
@@ -94,7 +101,7 @@ def test_potential_skills_have_no_russian_outside_ru_uz_tables() -> None:
                 offenders.append(f"{md.name}:{lineno} (prose): {raw.strip()}")
 
     assert not offenders, (
-        "Russian found OUTSIDE RU/UZ tables in potential skills "
+        f"Russian found OUTSIDE RU/UZ tables in {project} skills "
         "(skills must be English; on-screen strings belong in the «Все строки» "
         "table — see CLAUDE.md § ENGLISH SKILLS + RU/UZ STRINGS TABLE):\n"
         + "\n".join(offenders)

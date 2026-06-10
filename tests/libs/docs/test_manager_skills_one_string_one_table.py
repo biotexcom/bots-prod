@@ -1,6 +1,7 @@
 """Drift-locks for the manager-skill structure rules (CLAUDE.md § ENGLISH SKILLS).
 
-Two locks, both over `docs/potential/*.md` (non-recursive — `system/` excluded):
+Two locks, both over `docs/potential/*.md` and `docs/call/*.md` (non-recursive —
+`system/` excluded):
 
 1. STRICT-RULE banner — every flat manager skill carries the banner block right
    after its H1. The banner is mandated by CLAUDE.md § SPEC SYNC; 8 of 14 files
@@ -15,8 +16,8 @@ Two locks, both over `docs/potential/*.md` (non-recursive — `system/` excluded
    found on 2026-06-10 sat in duplicates while the canonical tables were
    correct.
 
-Coverage matches `test_potential_skills_english_only.py` — extend both globs to
-`docs/call/` when the call specs migrate to this style.
+Coverage matches `test_manager_skills_english_only.py` — both parametrize over
+SKILL_PROJECTS; add new projects there when their specs migrate to this style.
 """
 
 from __future__ import annotations
@@ -24,21 +25,27 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
+import pytest
+
+from tests.libs.docs.test_manager_skills_english_only import SKILL_PROJECTS
+
 _CYRILLIC = re.compile(r"[Ѐ-ӿ]")
 _BACKTICKED = re.compile(r"`([^`]+)`")
-_SKILLS_DIR = Path(__file__).resolve().parents[3] / "docs" / "potential"
+_DOCS_DIR = Path(__file__).resolve().parents[3] / "docs"
 _BANNER_MARK = "!! STRICT RULE !!"
 _STRINGS_HEADING = "Все строки"
 
 
-def _skills() -> list[Path]:
-    skills = sorted(_SKILLS_DIR.glob("*.md"))
-    assert skills, f"no skill files found in {_SKILLS_DIR}"
+def _skills(project: str) -> list[Path]:
+    skills_dir = _DOCS_DIR / project
+    skills = sorted(skills_dir.glob("*.md"))
+    assert skills, f"no skill files found in {skills_dir}"
     return skills
 
 
-def test_every_potential_skill_has_strict_rule_banner() -> None:
-    missing = [md.name for md in _skills() if _BANNER_MARK not in md.read_text()]
+@pytest.mark.parametrize("project", SKILL_PROJECTS)
+def test_every_manager_skill_has_strict_rule_banner(project: str) -> None:
+    missing = [md.name for md in _skills(project) if _BANNER_MARK not in md.read_text()]
     assert not missing, (
         "manager skills missing the STRICT-RULE banner (mandated by CLAUDE.md "
         f"§ SPEC SYNC): {missing}"
@@ -52,9 +59,10 @@ def _strings_section_start(lines: list[str]) -> int:
     return len(lines)
 
 
-def test_no_body_table_string_duplicated_in_strings_section() -> None:
+@pytest.mark.parametrize("project", SKILL_PROJECTS)
+def test_no_body_table_string_duplicated_in_strings_section(project: str) -> None:
     offenders: list[str] = []
-    for md in _skills():
+    for md in _skills(project):
         lines = md.read_text(encoding="utf-8").splitlines()
         split = _strings_section_start(lines)
         body, strings_section = lines[:split], lines[split:]
