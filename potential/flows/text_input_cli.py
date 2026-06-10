@@ -31,7 +31,11 @@ from libs.services.claude_runner import (
 )
 from libs.telegram.colored_button import styled_button
 from libs.telegram.llm_message import send_llm_text
-from libs.templates.claude_banners import ClaudeBannerTemplates, log_claude_error
+from libs.templates.claude_banners import (
+    ClaudeBannerTemplates,
+    ErrorCategory,
+    log_claude_error,
+)
 from libs.templates.flows import FlowPrompts
 from potential.flows.normalizer_templates import NormalizerBannerTemplates
 
@@ -84,10 +88,10 @@ def _translate_prompt(lang: str, text: str) -> str:
 
 # Categories where retry-in-place makes sense (design §2.4); fatal categories
 # (credit_limit, auth) get Cancel only. `None` = unclassified crash → recoverable.
-_FATAL_CATEGORIES: frozenset[str] = frozenset({"credit_limit", "auth"})
+_FATAL_CATEGORIES: frozenset[ErrorCategory] = frozenset({"credit_limit", "auth"})
 
 
-def _banner_keyboard(category: str | None) -> InlineKeyboardMarkup:
+def _banner_keyboard(category: ErrorCategory | None) -> InlineKeyboardMarkup:
     cancel_btn = styled_button(
         FlowPrompts.flow_cancel_label(),
         FlowStepCb(step=FlowStepAction.CANCEL).pack(),
