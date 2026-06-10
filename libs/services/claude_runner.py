@@ -5,7 +5,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 from collections.abc import Awaitable, Callable, Coroutine
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import structlog
 from aiogram import Bot
@@ -17,9 +17,11 @@ from aiogram.exceptions import (
     TelegramRetryAfter,
 )
 
-from libs.services.claude_process_manager import ClaudeProcessManager
 from libs.templates.claude_banners import ClaudeBannerTemplates
 from libs.templates.waiting_phrases import get_random_phrase
+
+if TYPE_CHECKING:
+    from libs.services.claude_process_manager import ClaudeProcessManager
 
 logger = structlog.get_logger(__name__)
 

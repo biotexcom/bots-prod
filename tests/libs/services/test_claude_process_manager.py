@@ -1,381 +1,415 @@
+# tests/libs/services/test_claude_process_manager.py
+from __future__ import annotations
+
 import asyncio
-import json
 import re
-from unittest.mock import AsyncMock, MagicMock, patch
+from pathlib import Path
+from typing import Any
+from unittest.mock import patch
 
-import pytest
-from structlog.testing import capture_logs
+import structlog.testing
+from claude_agent_sdk.types import (
+    AssistantMessage,
+    MirrorErrorMessage,
+    ResultMessage,
+    SystemMessage,
+    TextBlock,
+)
+from fakeredis.aioredis import FakeRedis
 
-from libs.services import claude_process_manager as cpm
 from libs.services.claude_process_manager import (
     MODEL_OPUS,
-    MODEL_SONNET,
     ClaudeProcessManager,
     StreamEvent,
-    parse_stream_line,
 )
+from libs.services.redis_session_store import RedisSessionStore
+
+# ---- fakes (build REAL SDK message types — the engine matches on them) ------
 
 
-def _capture_argv(monkeypatch: pytest.MonkeyPatch) -> dict[str, tuple[str, ...]]:
-    captured: dict[str, tuple[str, ...]] = {}
-
-    async def fake_exec(*args: str, **_: object) -> MagicMock:
-        captured["argv"] = args
-        proc = MagicMock()
-        proc.pid = 1
-        return proc
-
-    monkeypatch.setattr(
-        "libs.services.claude_process_manager.asyncio.create_subprocess_exec",
-        fake_exec,
+def _result(
+    sid: str = "sid-1",
+    *,
+    is_error: bool = False,
+    result: str | None = "ok",
+    subtype: str = "success",
+) -> ResultMessage:
+    return ResultMessage(
+        subtype=subtype,
+        duration_ms=1,
+        duration_api_ms=1,
+        is_error=is_error,
+        num_turns=1,
+        session_id=sid,
+        result=result,
     )
-    return captured
 
 
-def test_parse_stream_line_text_delta() -> None:
-    line = (
-        '{"type":"stream_event","event":{"type":"content_block_delta",'
-        '"delta":{"type":"text_delta","text":"hello"}}}'
-    )
-    result = parse_stream_line(line)
-    assert result == StreamEvent(kind="text_delta", text="hello")
+def _fake_query(messages: list[Any] | Exception):
+    """Returns an async-generator factory mimicking claude_agent_sdk.query."""
+    captured: dict[str, Any] = {}
+
+    async def fake(*, prompt: str, options: Any):
+        captured["prompt"], captured["options"] = prompt, options
+        captured.setdefault("calls", []).append(options)
+        if isinstance(messages, Exception):
+            raise messages
+        for m in messages:
+            yield m
+
+    return fake, captured
 
 
-def test_parse_stream_line_result_end() -> None:
-    line = '{"type":"result","is_error":false,"result":"final answer"}'
-    result = parse_stream_line(line)
-    assert result == StreamEvent(kind="end", text="final answer")
-
-
-def test_parse_stream_line_error() -> None:
-    line = '{"type":"result","is_error":true,"error":"rate limited"}'
-    result = parse_stream_line(line)
-    assert result == StreamEvent(kind="error", text="rate limited")
-
-
-def test_parse_stream_line_empty() -> None:
-    assert parse_stream_line("") is None
-
-
-def test_parse_stream_line_invalid_json() -> None:
-    assert parse_stream_line("not json") is None
-
-
-def test_is_alive_no_process() -> None:
-    pm = ClaudeProcessManager(cwd="/tmp")
-    assert pm.is_alive(123) is False
-
-
-@pytest.mark.asyncio
-async def test_stop_nonexistent() -> None:
-    pm = ClaudeProcessManager(cwd="/tmp")
-    await pm.stop(999)
-
-
-@pytest.mark.asyncio
-async def test_start_qa_argv_enables_skill_and_drops_turn_cap(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    # The QA assistant ships обзвон as Claude Code Skills; it MUST be able to call
-    # the Skill tool, and the specs-index → topic-skill → answer flow needs more
-    # turns than a small cap. Reverting either silently breaks обзвон Q&A
-    # (manifests only as error_max_turns at runtime), so lock both flags.
-    captured = _capture_argv(monkeypatch)
-    pm = ClaudeProcessManager(cwd="/tmp", max_turns=None, tools="Skill")
-    await pm.start(1)
-    argv = captured["argv"]
-    assert argv[argv.index("--tools") + 1] == "Skill"
-    assert "--max-turns" not in argv
-
-
-@pytest.mark.asyncio
-async def test_start_defaults_disable_tools_and_cap_turns(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    # Defaults preserve the legacy no-tools, 3-turn behaviour so the eager-rules
-    # normalizer (an empty subclass that passes nothing) is unaffected.
-    captured = _capture_argv(monkeypatch)
-    pm = ClaudeProcessManager(cwd="/tmp")
-    await pm.start(1)
-    argv = captured["argv"]
-    assert argv[argv.index("--tools") + 1] == ""
-    assert argv[argv.index("--max-turns") + 1] == "3"
-
-
-@pytest.mark.asyncio
-async def test_start_defaults_to_sonnet_model(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    captured = _capture_argv(monkeypatch)
-    pm = ClaudeProcessManager(cwd="/tmp")
-    await pm.start(1)
-    argv = captured["argv"]
-    assert argv[argv.index("--model") + 1] == MODEL_SONNET
-
-
-@pytest.mark.asyncio
-async def test_start_injects_opus_model_from_constructor(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    captured = _capture_argv(monkeypatch)
-    pm = ClaudeProcessManager(cwd="/tmp", model=MODEL_OPUS)
-    await pm.start(1)
-    argv = captured["argv"]
-    assert argv[argv.index("--model") + 1] == MODEL_OPUS
-
-
-def _inject_live_process(pm: ClaudeProcessManager, tid: int) -> None:
-    proc = MagicMock()
-    proc.wait = AsyncMock(return_value=0)
-    pm._processes[tid] = proc
-
-
-@pytest.mark.asyncio
-async def test_stop_with_reason_emits_killed_event() -> None:
-    pm = ClaudeProcessManager(cwd="/tmp", model=MODEL_OPUS)
-    _inject_live_process(pm, 7)
-    with capture_logs() as cap:
-        await pm.stop(7, reason="fresh_start")
-    killed = [e for e in cap if e["event"] == "normalizer_process_killed"]
-    assert len(killed) == 1
-    assert killed[0]["tid"] == 7
-    assert killed[0]["model"] == MODEL_OPUS
-    assert killed[0]["reason"] == "fresh_start"
-
-
-@pytest.mark.asyncio
-async def test_stop_without_reason_emits_no_killed_event() -> None:
-    pm = ClaudeProcessManager(cwd="/tmp")
-    _inject_live_process(pm, 7)
-    with capture_logs() as cap:
-        await pm.stop(7)
-    assert [e for e in cap if e["event"] == "normalizer_process_killed"] == []
-
-
-@pytest.mark.asyncio
-async def test_stop_background_forwards_reason() -> None:
-    pm = ClaudeProcessManager(cwd="/tmp", model=MODEL_OPUS)
-    _inject_live_process(pm, 7)
-    with capture_logs() as cap:
-        pm.stop_background(7, reason="cancel")
-        await asyncio.gather(*pm._pending_stops)
-    killed = [e for e in cap if e["event"] == "normalizer_process_killed"]
-    assert len(killed) == 1
-    assert killed[0]["reason"] == "cancel"
-
-
-# --- process-per-question + per-read idle-timeout (Task A) ---
-
-
-class _FakeStdout:
-    """readline() yields each queued line after `gap` seconds, then EOF (b'')."""
-
-    def __init__(self, lines: list[bytes], gap: float) -> None:
-        self._lines = lines
-        self._gap = gap
-        self._i = 0
-
-    async def readline(self) -> bytes:
-        if self._i >= len(self._lines):
-            return b""
-        await asyncio.sleep(self._gap)
-        line = self._lines[self._i]
-        self._i += 1
-        return line
-
-
-class _FakeStdin:
-    def write(self, _data: bytes) -> None: ...
-
-    async def drain(self) -> None: ...
-
-
-class _FakeProc:
-    def __init__(self, stdout: object) -> None:
-        self.stdin = _FakeStdin()
-        self.stdout = stdout
-        self.stderr = None
-        self.pid = 4321
-        self.returncode: int | None = None
-
-    def terminate(self) -> None:
-        self.returncode = -15
-
-    def kill(self) -> None:
-        self.returncode = -9
-
-    async def wait(self) -> int:
-        self.returncode = self.returncode or 0
-        return self.returncode
-
-
-def _result_line(text: str) -> bytes:
-    return (json.dumps({"type": "result", "result": text}) + "\n").encode()
+def _store() -> RedisSessionStore:
+    return RedisSessionStore(FakeRedis(decode_responses=True), surface="norm")
 
 
 async def _collect(
-    mgr: ClaudeProcessManager, tid: int, prompt: str
+    mgr: ClaudeProcessManager, tid: int = 1, q: str = "hi", **kw: Any
 ) -> list[StreamEvent]:
-    return [e async for e in mgr.send(tid, prompt)]
+    return [e async for e in mgr.send(tid, q, **kw)]
 
 
-def _compact_boundary_line() -> bytes:
-    payload = {"type": "system", "subtype": "compact_boundary"}
-    return (json.dumps(payload) + "\n").encode()
+# ---- options mapping --------------------------------------------------------
 
 
-@pytest.mark.asyncio
-async def test_idle_window_is_per_read_not_whole_answer() -> None:
-    # 3 lines, each 0.03s apart (total 0.09s > a hypothetical small whole-answer
-    # cap) but each gap < the 0.05s per-read window → NO cut, end delivered.
-    stdout = _FakeStdout(
+async def test_options_map_model_cwd_turns_and_tools_empty() -> None:
+    fake, cap = _fake_query([_result()])
+    mgr = ClaudeProcessManager(cwd="/x", model=MODEL_OPUS)  # defaults: tools="", 3 turns
+    with patch("libs.services.claude_process_manager.query", fake):
+        await _collect(mgr)
+    opts = cap["options"]
+    assert opts.model == "opus" and str(opts.cwd) == "/x"
+    assert opts.max_turns == 3 and opts.tools == []
+    assert opts.max_buffer_size == 1024 * 1024
+
+
+async def test_options_map_skill_tools_and_no_turn_cap() -> None:
+    fake, cap = _fake_query([_result()])
+    mgr = ClaudeProcessManager(cwd="/x", max_turns=None, tools="Skill")
+    with patch("libs.services.claude_process_manager.query", fake):
+        await _collect(mgr)
+    assert cap["options"].tools == ["Skill"] and cap["options"].max_turns is None
+
+
+# ---- happy path / event surface ----------------------------------------------
+
+
+async def test_end_event_carries_result_text() -> None:
+    fake, _ = _fake_query(
         [
-            _compact_boundary_line(),
-            _compact_boundary_line(),
-            _result_line("done"),
-        ],
-        gap=0.03,
+            AssistantMessage(content=[TextBlock(text="answer")], model="m"),
+            _result(result="answer"),
+        ]
     )
-    proc = _FakeProc(stdout)
-
-    mgr = ClaudeProcessManager(cwd="/tmp")
-    with (
-        patch.object(cpm, "_STREAM_IDLE_TIMEOUT", 0.05),
-        patch("asyncio.create_subprocess_exec", return_value=proc),
-    ):
-        events = await _collect(mgr, 111, "hi")
-
-    kinds = [e.kind for e in events]
-    assert "end" in kinds
-    assert events[-1].kind == "end"
-    assert events[-1].text == "done"
+    mgr = ClaudeProcessManager(cwd="/x")
+    with patch("libs.services.claude_process_manager.query", fake):
+        events = await _collect(mgr)
+    assert events[-1] == StreamEvent(kind="end", text="answer")
 
 
-@pytest.mark.asyncio
-async def test_idle_timeout_fires_on_silence() -> None:
-    class _HangStdout:
-        async def readline(self) -> bytes:
-            await asyncio.Event().wait()  # never returns
-            return b""
+async def test_assistant_text_is_fallback_when_result_field_empty() -> None:
+    fake, _ = _fake_query(
+        [
+            AssistantMessage(content=[TextBlock(text="from blocks")], model="m"),
+            _result(result=None),
+        ]
+    )
+    mgr = ClaudeProcessManager(cwd="/x")
+    with patch("libs.services.claude_process_manager.query", fake):
+        events = await _collect(mgr)
+    assert events[-1] == StreamEvent(kind="end", text="from blocks")
 
-    proc = _FakeProc(_HangStdout())
-    mgr = ClaudeProcessManager(cwd="/tmp")
-    with (
-        patch.object(cpm, "_STREAM_IDLE_TIMEOUT", 0.02),
-        patch("asyncio.create_subprocess_exec", return_value=proc),
-        capture_logs() as cap,
-    ):
-        events = await _collect(mgr, 222, "hi")
-        # Drain the fire-and-forget reap scheduled in send()'s finally.
-        await asyncio.gather(*mgr._pending_stops, return_exceptions=True)
 
+async def test_api_retry_and_compact_boundary_become_status_events() -> None:
+    fake, _ = _fake_query(
+        [
+            SystemMessage(subtype="api_retry", data={"attempt": 2, "max_retries": 10}),
+            SystemMessage(subtype="compact_boundary", data={}),
+            _result(),
+        ]
+    )
+    mgr = ClaudeProcessManager(cwd="/x")
+    with patch("libs.services.claude_process_manager.query", fake):
+        events = await _collect(mgr)
+    assert events[0] == StreamEvent(kind="retry", text="2/10")
+    assert events[1] == StreamEvent(kind="compacting", text="")
+
+
+async def test_error_result_yields_error_event() -> None:
+    fake, _ = _fake_query(
+        [_result(is_error=True, result=None, subtype="error_during_execution")]
+    )
+    mgr = ClaudeProcessManager(cwd="/x")
+    with patch("libs.services.claude_process_manager.query", fake):
+        events = await _collect(mgr)
     assert events[-1].kind == "error"
-    assert events[-1].text == "timeout"
-    # process was reaped (terminate/kill called via finally → stop)
-    assert proc.returncode is not None
-    timeouts = [e for e in cap if e["event"] == "claude_process_stream_timeout"]
-    assert len(timeouts) == 1
-    assert timeouts[0]["idle_s"] == 0.02
+    assert "error_during_execution" in events[-1].text
 
 
-@pytest.mark.asyncio
-async def test_send_reaps_process_in_finally_on_normal_end() -> None:
-    # Process-per-question: each send() spawns fresh and reaps on exit.
-    proc = _FakeProc(_FakeStdout([_result_line("ok")], gap=0.0))
-    mgr = ClaudeProcessManager(cwd="/tmp")
-    with patch("asyncio.create_subprocess_exec", return_value=proc):
-        events = await _collect(mgr, 333, "hi")
-        await asyncio.gather(*mgr._pending_stops, return_exceptions=True)
-
-    assert events[-1].kind == "end"
-    assert proc.returncode is not None
-    assert mgr.is_alive(333) is False
+async def test_on_init_fires_on_init_system_message() -> None:
+    fake, _ = _fake_query([SystemMessage(subtype="init", data={}), _result()])
+    mgr = ClaudeProcessManager(cwd="/x")
+    flag = asyncio.Event()
+    with patch("libs.services.claude_process_manager.query", fake):
+        await _collect(mgr, on_init=flag.set)
+    assert flag.is_set()
 
 
-@pytest.mark.asyncio
-async def test_cancel_mid_send_reaps_process() -> None:
-    # The load-bearing /start guarantee: cancelling the runner task mid-answer
-    # must reap the OS process via aclosing → send()'s finally → stop_background.
-    # A `claude -p` process never exits on its own after one answer — a regression
-    # here leaks a live process per /start-mid-answer.
-    class _HangStdout:
-        async def readline(self) -> bytes:
-            await asyncio.Event().wait()  # stream never ends
-            return b""
-
-    proc = _FakeProc(_HangStdout())
-    mgr = ClaudeProcessManager(cwd="/tmp")
-
-    async def _consume() -> None:
-        import contextlib as _ctx
-
-        async with _ctx.aclosing(mgr.send(555, "hi")) as stream:
-            async for _ in stream:
-                pass
-
-    with patch("asyncio.create_subprocess_exec", return_value=proc):
-        task = asyncio.create_task(_consume())
-        await asyncio.sleep(0.05)  # let send() write stdin and start reading
-        task.cancel()
-        await asyncio.gather(task, return_exceptions=True)
-        await asyncio.gather(*mgr._pending_stops, return_exceptions=True)
-
-    assert proc.returncode is not None  # terminate/kill reached the process
-    assert mgr.is_alive(555) is False
-
-
-@pytest.mark.asyncio
-async def test_stop_escalates_to_kill_when_terminate_ignored() -> None:
-    # A process that ignores SIGTERM must be SIGKILLed and the escalation logged.
-    class _StubbornProc(_FakeProc):
-        def terminate(self) -> None:
-            pass  # ignores SIGTERM
-
-        async def wait(self) -> int:
-            if self.returncode is None:
-                await asyncio.Event().wait()  # never exits on its own
-            assert self.returncode is not None
-            return self.returncode
-
-    proc = _StubbornProc(_FakeStdout([], gap=0.0))
-    mgr = ClaudeProcessManager(cwd="/tmp")
-    mgr._processes[9] = proc  # type: ignore[assignment]
-
+async def test_mirror_error_logged_warning_not_yielded() -> None:
+    fake, _ = _fake_query(
+        [
+            MirrorErrorMessage(subtype="mirror_error", data={}, error="redis blip"),
+            _result(),
+        ]
+    )
+    mgr = ClaudeProcessManager(cwd="/x")
     with (
-        patch(
-            "libs.services.claude_process_manager.asyncio.wait_for",
-            side_effect=TimeoutError,
-        ),
-        capture_logs() as cap,
+        patch("libs.services.claude_process_manager.query", fake),
+        structlog.testing.capture_logs() as logs,
     ):
-        await mgr.stop(9)
+        events = await _collect(mgr)
+    assert [e.kind for e in events] == ["end"]
+    assert any(
+        log["event"] == "claude_mirror_append_failed" and log["log_level"] == "warning"
+        for log in logs
+    )
 
-    assert proc.returncode == -9  # kill() reached the process
-    assert any(e["event"] == "claude_process_kill_escalated" for e in cap)
+
+# ---- memory: resume / sid capture / fallback ---------------------------------
 
 
-@pytest.mark.asyncio
-async def test_stale_reaper_does_not_kill_fresh_process() -> None:
-    # Identity-guarded reap: a cancelled send()'s late finally must not kill the
-    # NEXT question's fresh process registered under the same tid.
-    old_proc = _FakeProc(_FakeStdout([], gap=0.0))
-    fresh_proc = _FakeProc(_FakeStdout([], gap=0.0))
-    mgr = ClaudeProcessManager(cwd="/tmp")
-    mgr._processes[5] = fresh_proc  # type: ignore[assignment]
+async def test_resume_passed_when_pointer_exists_and_store_wired() -> None:
+    store = _store()
+    await store.set_pointer(1, "sid-old")
+    fake, cap = _fake_query([_result(sid="sid-new")])
+    mgr = ClaudeProcessManager(cwd="/x", session_store=store)
+    with patch("libs.services.claude_process_manager.query", fake):
+        await _collect(mgr)
+    assert cap["options"].resume == "sid-old"
+    assert cap["options"].session_store is store
+    assert await store.get_pointer(1) == "sid-new"  # re-captured + overwritten
 
-    await mgr.stop(5, expected=old_proc)  # type: ignore[arg-type]
 
-    assert fresh_proc.returncode is None  # untouched
-    assert mgr.is_alive(5) is True
+async def test_fresh_session_when_no_pointer() -> None:
+    fake, cap = _fake_query([_result(sid="sid-1")])
+    store = _store()
+    mgr = ClaudeProcessManager(cwd="/x", session_store=store)
+    with patch("libs.services.claude_process_manager.query", fake):
+        await _collect(mgr)
+    assert cap["options"].resume is None
+    assert await store.get_pointer(1) == "sid-1"
+
+
+async def test_remember_false_disables_store_resume_and_pointer() -> None:
+    store = _store()
+    await store.set_pointer(1, "sid-old")
+    fake, cap = _fake_query([_result(sid="sid-translate")])
+    mgr = ClaudeProcessManager(cwd="/x", session_store=store)
+    with patch("libs.services.claude_process_manager.query", fake):
+        await _collect(mgr, remember=False)
+    assert cap["options"].resume is None
+    assert cap["options"].session_store is None
+    assert await store.get_pointer(1) == "sid-old"  # untouched
+
+
+async def test_resume_failure_retries_once_fresh_with_warning() -> None:
+    store = _store()
+    await store.set_pointer(1, "sid-bad")
+    calls: list[Any] = []
+
+    async def fake(*, prompt: str, options: Any):
+        calls.append(options)
+        if options.resume is not None:  # resumed attempt → CLI 400 (SDK issue #856)
+            yield _result(sid="x", is_error=True, result="bad tool_use id")
+            return
+        yield _result(sid="sid-fresh", result="recovered")
+
+    mgr = ClaudeProcessManager(cwd="/x", session_store=store)
+    with (
+        patch("libs.services.claude_process_manager.query", fake),
+        structlog.testing.capture_logs() as logs,
+    ):
+        events = await _collect(mgr)
+    assert [c.resume for c in calls] == ["sid-bad", None]
+    assert events[-1] == StreamEvent(kind="end", text="recovered")
+    assert any(
+        log["event"] == "claude_session_resume_failed"
+        and log["log_level"] == "warning"
+        for log in logs
+    )
+    assert await store.get_pointer(1) == "sid-fresh"
+
+
+async def test_fresh_attempt_error_yields_error_no_retry() -> None:
+    calls: list[Any] = []
+
+    async def fake(*, prompt: str, options: Any):
+        calls.append(options)
+        yield _result(is_error=True, result="credit limit reached")
+
+    mgr = ClaudeProcessManager(cwd="/x", session_store=_store())
+    with patch("libs.services.claude_process_manager.query", fake):
+        events = await _collect(mgr)
+    assert len(calls) == 1
+    assert events[-1].kind == "error"
+
+
+async def test_sdk_exception_on_resumed_attempt_falls_back_fresh() -> None:
+    from claude_agent_sdk import ProcessError
+
+    store = _store()
+    await store.set_pointer(1, "sid-bad")
+    calls: list[Any] = []
+
+    async def fake(*, prompt: str, options: Any):
+        calls.append(options)
+        if options.resume is not None:
+            raise ProcessError("resume blew up", exit_code=1)
+        yield _result(sid="sid-fresh")
+
+    mgr = ClaudeProcessManager(cwd="/x", session_store=store)
+    with patch("libs.services.claude_process_manager.query", fake):
+        events = await _collect(mgr)
+    assert [c.resume for c in calls] == ["sid-bad", None]
+    assert events[-1].kind == "end"
+
+
+async def test_sdk_exception_on_fresh_attempt_yields_error() -> None:
+    from claude_agent_sdk import CLIConnectionError
+
+    fake, _ = _fake_query(CLIConnectionError("no CLI"))
+    mgr = ClaudeProcessManager(cwd="/x")
+    with patch("libs.services.claude_process_manager.query", fake):
+        events = await _collect(mgr)
+    assert events[-1].kind == "error"
+    assert "no CLI" in events[-1].text
+
+
+# ---- idle timeout -------------------------------------------------------------
+
+
+async def test_idle_timeout_yields_timeout_error(monkeypatch) -> None:
+    import libs.services.claude_process_manager as cpm
+
+    monkeypatch.setattr(cpm, "_STREAM_IDLE_TIMEOUT", 0.05)
+
+    async def fake(*, prompt: str, options: Any):
+        yield SystemMessage(subtype="init", data={})
+        await asyncio.sleep(10)  # silence → per-read deadline fires
+        yield _result()
+
+    mgr = ClaudeProcessManager(cwd="/x")
+    with (
+        patch("libs.services.claude_process_manager.query", fake),
+        structlog.testing.capture_logs() as logs,
+    ):
+        events = await _collect(mgr)
+    assert events[-1] == StreamEvent(kind="error", text="timeout")
+    assert any(log["event"] == "claude_process_stream_timeout" for log in logs)
+
+
+async def test_idle_timeout_on_resumed_session_does_not_retry(monkeypatch) -> None:
+    # A slow model is NOT a resume failure — no second (paid) attempt.
+    import libs.services.claude_process_manager as cpm
+
+    monkeypatch.setattr(cpm, "_STREAM_IDLE_TIMEOUT", 0.05)
+    store = _store()
+    await store.set_pointer(1, "sid-old")
+    calls: list[Any] = []
+
+    async def fake(*, prompt: str, options: Any):
+        calls.append(options)
+        await asyncio.sleep(10)
+        yield _result()
+
+    mgr = ClaudeProcessManager(cwd="/x", session_store=store)
+    with patch("libs.services.claude_process_manager.query", fake):
+        events = await _collect(mgr)
+    assert len(calls) == 1
+    assert events[-1] == StreamEvent(kind="error", text="timeout")
+
+
+# ---- stop semantics / cancellation --------------------------------------------
+
+
+async def test_clear_memory_delegates_to_store() -> None:
+    store = _store()
+    await store.set_pointer(1, "sid-1")
+    mgr = ClaudeProcessManager(cwd="/x", session_store=store)
+    await mgr.clear_memory(1)
+    assert await store.get_pointer(1) is None
+
+
+async def test_clear_memory_without_store_is_noop() -> None:
+    mgr = ClaudeProcessManager(cwd="/x")
+    await mgr.clear_memory(1)  # must not raise
+
+
+async def test_stop_cancels_active_runner_task() -> None:
+    from libs.services.claude_runner import (
+        drain_pending_streams,
+        fire_and_forget_stream,
+    )
+
+    started = asyncio.Event()
+
+    async def fake(*, prompt: str, options: Any):
+        started.set()
+        await asyncio.sleep(30)
+        yield _result()
+
+    mgr = ClaudeProcessManager(cwd="/x")
+
+    async def consume() -> None:
+        async for _ in mgr.send(1, "q"):
+            pass
+
+    with patch("libs.services.claude_process_manager.query", fake):
+        fire_and_forget_stream(consume(), tid=1, name="t-stop")
+        await asyncio.wait_for(started.wait(), 2)
+        await mgr.stop(1)
+        await asyncio.sleep(0)  # let cancellation land
+        await drain_pending_streams()
+    # tid no longer active → second stop is a no-op
+    await mgr.stop(1)
+
+
+async def test_semaphore_bounds_concurrent_queries() -> None:
+    import libs.services.claude_process_manager as cpm
+
+    running, peak = 0, 0
+    gate = asyncio.Event()
+
+    async def fake(*, prompt: str, options: Any):
+        nonlocal running, peak
+        running += 1
+        peak = max(peak, running)
+        await gate.wait()
+        running -= 1
+        yield _result()
+
+    mgr = ClaudeProcessManager(cwd="/x")
+    with patch("libs.services.claude_process_manager.query", fake):
+        tasks = [asyncio.create_task(_collect(mgr, tid=t)) for t in (1, 2, 3)]
+        await asyncio.sleep(0.05)
+        assert peak <= cpm._QUERY_CONCURRENCY
+        gate.set()
+        await asyncio.gather(*tasks)
+    assert peak == cpm._QUERY_CONCURRENCY  # the 3rd queued
+
+
+# ---- drift-lock: emitted alphabet UNCHANGED ------------------------------------
 
 
 def test_send_emits_only_status_and_terminal_kinds() -> None:
-    # Drift-lock: send()'s annotated StreamEvent type carries the full 8-kind
-    # alphabet, but consumers (run_once's if/elif chain) silently DROP any kind
-    # they don't handle — a refactor leaking a raw kind (text_delta/thinking…)
-    # out of send() would lose data invisibly. Pin the emitted alphabet.
-    import inspect
-
-    src = inspect.getsource(ClaudeProcessManager.send)
+    # Drift-lock (post-work 5180d1ea, design §2.2: MUST stay green through the
+    # SDK rewrite): consumers' if/elif chains silently DROP unknown kinds — a
+    # refactor leaking a raw kind out of send() would lose data invisibly.
+    src = Path("libs/services/claude_process_manager.py").read_text()
     emitted = set(re.findall(r'yield StreamEvent\(kind="(\w+)"', src))
     assert emitted == {"retry", "compacting", "end", "error"}
+
+
+def test_is_alive_deleted() -> None:
+    assert not hasattr(ClaudeProcessManager, "is_alive")

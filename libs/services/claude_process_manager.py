@@ -2,30 +2,40 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
-import json
-from collections.abc import AsyncGenerator
+from collections.abc import AsyncGenerator, Callable
 from dataclasses import dataclass
-from typing import Literal
+from typing import Any, Literal, cast
 
 import structlog
+from claude_agent_sdk import ClaudeAgentOptions, ClaudeSDKError, query
+from claude_agent_sdk.types import (
+    AssistantMessage,
+    MirrorErrorMessage,
+    ResultMessage,
+    SystemMessage,
+    TextBlock,
+    ToolsPreset,
+)
+
+from libs.services.redis_session_store import RedisSessionStore
 
 logger = structlog.get_logger(__name__)
 
-type _RawKind = Literal[
-    "thinking_delta", "text_delta", "retry", "compacting", "error", "end"
-]
-type _PublicKind = Literal["thinking", "text", "retry", "compacting", "error", "end"]
+type _PublicKind = Literal["retry", "compacting", "error", "end"]
 
-# Per-read idle deadline (design §2.6): each stdout line resets the window;
-# fires ONLY on real silence. Replaces the old whole-answer 60 s cap that cut
-# long-but-healthy Opus answers. 120 s covers Opus thinking before its first token.
+# Per-read idle deadline (design §2.2): each SDK message resets the window;
+# fires ONLY on real silence. 120 s covers Opus thinking before its first token.
 _STREAM_IDLE_TIMEOUT: float = 120.0
 
-# stdout StreamReader limit. The default 64 KiB is too small: with --verbose
-# --include-partial-messages the `result` line carries the WHOLE answer (plus
-# thinking) as one JSON line, and readline() raises ValueError past the limit —
-# exactly on the longest, most expensive Opus answers.
-_STDOUT_LIMIT: int = 1024 * 1024
+# stdout buffer for the SDK transport — the `result` frame carries the whole
+# answer as one JSON line; the SDK default is too small for long Opus answers.
+_MAX_BUFFER_SIZE: int = 1024 * 1024
+
+# RAM cap (design §9.1/§11): each CLI is a ~200-400 MB process inside a 2 GiB
+# cgroup — bound the fleet across ALL managers; the 3rd simultaneous question
+# queues behind the waiting animation for a few seconds.
+_QUERY_CONCURRENCY: int = 2
+_QUERY_SEMAPHORE = asyncio.Semaphore(_QUERY_CONCURRENCY)
 
 type ClaudeModel = Literal["sonnet", "opus"]
 type StopReason = Literal["fresh_start", "confirm", "cancel", "error"]
@@ -36,70 +46,28 @@ MODEL_OPUS: ClaudeModel = "opus"
 
 @dataclass(frozen=True, slots=True)
 class StreamEvent:
-    kind: _PublicKind | _RawKind
+    kind: _PublicKind
     text: str
 
 
-def parse_stream_line(line: str) -> StreamEvent | None:
-    if not line:
-        return None
-    try:
-        data = json.loads(line)
-    except json.JSONDecodeError:
-        return None
-
-    event_type = data.get("type")
-
-    if event_type == "system":
-        subtype = data.get("subtype")
-        if subtype == "api_retry":
-            attempt = data.get("attempt", "?")
-            max_retries = data.get("max_retries", "?")
-            return StreamEvent(kind="retry", text=f"{attempt}/{max_retries}")
-        if subtype == "compact_boundary":
-            return StreamEvent(kind="compacting", text="")
-        return None
-
-    if event_type == "stream_event":
-        event = data.get("event", {})
-        if event.get("type") == "content_block_delta":
-            delta = event.get("delta", {})
-            delta_type = delta.get("type")
-            if delta_type == "thinking_delta":
-                return StreamEvent(
-                    kind="thinking_delta", text=delta.get("thinking", "")
-                )
-            if delta_type == "text_delta":
-                return StreamEvent(kind="text_delta", text=delta.get("text", ""))
-        return None
-
-    if event_type == "assistant":
-        message = data.get("message", {})
-        content = message.get("content", [])
-        for block in content:
-            block_type = block.get("type")
-            if block_type == "thinking":
-                return StreamEvent(kind="thinking", text=block.get("thinking", ""))
-            if block_type == "text":
-                return StreamEvent(kind="text", text=block.get("text", ""))
-        return None
-
-    if event_type == "result":
-        if data.get("is_error"):
-            error_text = data.get("error") or data.get("subtype", "Unknown error")
-            return StreamEvent(kind="error", text=error_text)
-        return StreamEvent(kind="end", text=data.get("result", ""))
-
-    return None
+def _map_tools(tools: str) -> list[str] | ToolsPreset:
+    """CLI `--tools` string → SDK `tools` option. Same contract as before:
+    "" disables all, "default" enables the full preset, else a name list."""
+    if not tools:
+        return []
+    if tools == "default":
+        return ToolsPreset(type="preset", preset="claude_code")
+    return [t.strip() for t in tools.split(",")]
 
 
 class ClaudeProcessManager:
     __slots__ = (
+        "_active",
         "_cwd",
         "_max_turns",
         "_model",
         "_pending_stops",
-        "_processes",
+        "_store",
         "_tools",
     )
 
@@ -110,92 +78,38 @@ class ClaudeProcessManager:
         max_turns: int | None = 3,
         tools: str = "",
         model: ClaudeModel = MODEL_SONNET,
+        session_store: RedisSessionStore | None = None,
     ) -> None:
         # `tools`: "" disables all tools (the eager-rules normalizer needs none),
         # "default" enables all, or a name list like "Skill". `max_turns=None`
-        # drops the cap (let the model decide when it is done) — required by the
-        # QA assistant, whose Skills flow is specs-index → topic skill → answer
-        # and so needs several tool-using turns. `model` selects the Claude model
-        # alias (`sonnet` default; both normalizers pass `opus`). The defaults
-        # are the contract for subclasses that pass nothing: no tools, 3 turns,
-        # sonnet.
+        # drops the cap — required by the QA assistant's multi-turn Skills flow.
+        # `session_store=None` → memory-less manager (no resume, no mirror).
         self._cwd = cwd
         self._max_turns = max_turns
         self._tools = tools
         self._model = model
-        self._processes: dict[int, asyncio.subprocess.Process] = {}
+        self._store = session_store
+        self._active: set[int] = set()
         self._pending_stops: set[asyncio.Task[None]] = set()
 
-    async def start(self, telegram_id: int) -> None:
-        await self.stop(telegram_id)
-        args = [
-            "claude",
-            "-p",
-            "--input-format",
-            "stream-json",
-            "--output-format",
-            "stream-json",
-            "--include-partial-messages",
-            "--verbose",
-            "--model",
-            self._model,
-            "--tools",
-            self._tools,
-        ]
-        if self._max_turns is not None:
-            args += ["--max-turns", str(self._max_turns)]
-        proc = await asyncio.create_subprocess_exec(
-            *args,
-            stdin=asyncio.subprocess.PIPE,
-            stdout=asyncio.subprocess.PIPE,
-            stderr=asyncio.subprocess.PIPE,
-            cwd=self._cwd,
-            limit=_STDOUT_LIMIT,
-        )
-        self._processes[telegram_id] = proc
-        logger.info(
-            "claude_process_started",
-            tid=telegram_id,
-            pid=proc.pid,
-            model=self._model,
-        )
+    @property
+    def session_store(self) -> RedisSessionStore | None:
+        return self._store
 
-    async def stop(
-        self,
-        telegram_id: int,
-        *,
-        reason: StopReason | None = None,
-        expected: asyncio.subprocess.Process | None = None,
-    ) -> None:
-        # `reason` tags a deliberate flow-terminal kill and emits
-        # `normalizer_process_killed` (post-rework only `cancel` is produced —
-        # the kill middleware; the other StopReason values are retained for the
-        # log schema). Internal callers (start/stop_all) pass nothing → only
-        # `claude_process_stopped`. `expected` identity-guards the reap: send()'s
-        # finally may run late (cancelled runner task awaited at an arbitrary
-        # tick) — without the guard a stale reaper would kill the NEXT
-        # question's fresh process registered under the same tid.
-        proc = self._processes.get(telegram_id)
-        if proc is None:
+    async def clear_memory(self, telegram_id: int) -> None:
+        """Boundary deletion (design §2.3): transcript keys + session pointer."""
+        if self._store is not None:
+            await self._store.clear(telegram_id)
+
+    async def stop(self, telegram_id: int, *, reason: StopReason | None = None) -> None:
+        # Stop = cancel the in-flight runner task (design §2.2): its aclosing
+        # chain closes our generator → the SDK generator → the SDK's internal
+        # `finally: await query.close()` terminates the CLI subprocess.
+        if telegram_id not in self._active:
             return
-        if expected is not None and proc is not expected:
-            logger.debug("claude_process_reap_skipped_stale", tid=telegram_id)
-            return
-        del self._processes[telegram_id]
-        try:
-            proc.terminate()
-        except ProcessLookupError:
-            logger.debug("claude_process_already_dead", tid=telegram_id)
-            return
-        try:
-            await asyncio.wait_for(proc.wait(), timeout=5)
-        except TimeoutError:
-            # SIGTERM ignored — escalate. The process may exit in the race
-            # window between the timeout and kill(); that is a clean stop, not
-            # an error worth the topic.
-            with contextlib.suppress(ProcessLookupError):
-                proc.kill()
-            logger.warning("claude_process_kill_escalated", tid=telegram_id)
+        from libs.services.claude_runner import cancel_pending
+
+        cancel_pending(telegram_id)
         logger.info("claude_process_stopped", tid=telegram_id)
         if reason is not None:
             logger.info(
@@ -205,140 +119,189 @@ class ClaudeProcessManager:
                 reason=reason,
             )
 
-    def is_alive(self, telegram_id: int) -> bool:
-        proc = self._processes.get(telegram_id)
-        return proc is not None and proc.returncode is None
-
     def _on_stop_done(self, task: asyncio.Task[None]) -> None:
         self._pending_stops.discard(task)
         if not task.cancelled() and task.exception() is not None:
-            logger.exception(
-                "claude_process_stop_error",
-                exc_info=task.exception(),
-            )
+            logger.exception("claude_process_stop_error", exc_info=task.exception())
 
     def stop_background(
-        self,
-        telegram_id: int,
-        *,
-        reason: StopReason | None = None,
-        expected: asyncio.subprocess.Process | None = None,
+        self, telegram_id: int, *, reason: StopReason | None = None
     ) -> None:
         task = asyncio.create_task(
-            self.stop(telegram_id, reason=reason, expected=expected),
+            self.stop(telegram_id, reason=reason),
             name=f"claude-stop-{telegram_id}",
         )
         self._pending_stops.add(task)
         task.add_done_callback(self._on_stop_done)
 
     async def stop_all(self) -> None:
-        tids = list(self._processes.keys())
-        for tid in tids:
+        for tid in list(self._active):
             await self.stop(tid)
 
+    def _build_options(
+        self, resume: str | None, *, remember: bool
+    ) -> ClaudeAgentOptions:
+        return ClaudeAgentOptions(
+            model=self._model,
+            cwd=self._cwd,
+            max_turns=self._max_turns,
+            tools=_map_tools(self._tools),
+            session_store=self._store if remember else None,
+            resume=resume,
+            max_buffer_size=_MAX_BUFFER_SIZE,
+        )
+
     async def send(
-        self, telegram_id: int, question: str
+        self,
+        telegram_id: int,
+        question: str,
+        *,
+        remember: bool = True,
+        on_init: Callable[[], None] | None = None,
     ) -> AsyncGenerator[StreamEvent]:
-        # Process-per-question (design §2.1): a FRESH `claude -p` for every question,
-        # exactly ONE stdin message, read stdout to completion, then exit. No second
-        # stdin write → the #3187 stdin-hang cannot occur; the process lifetime ==
-        # the request → the busy lock is self-healing.
-        await self.start(telegram_id)
-        proc = self._processes[telegram_id]
-        assert proc.stdin is not None
-        assert proc.stdout is not None
-
-        answer = ""
-
+        # Process-per-question on the SDK (design §2.2): query() spawns ONE CLI
+        # subprocess per call and reaps it. Memory (design §2.1): pointer →
+        # resume; sid re-captured from every ResultMessage and overwritten; ANY
+        # failure of a resumed attempt → ONE silent fresh retry (warning log,
+        # never a banner). `remember=False` (translate turn) = no store, no
+        # resume, no pointer write — a self-contained one-shot.
+        self._active.add(telegram_id)
         try:
-            # Inside the try so an instant process death (BrokenPipeError on
-            # drain) still reaches the finally reap — no dead entry lingering
-            # in self._processes.
-            msg = json.dumps(
-                {"type": "user", "message": {"role": "user", "content": question}}
-            )
-            proc.stdin.write((msg + "\n").encode())
-            await proc.stdin.drain()
-            logger.info(
-                "claude_process_message_sent", tid=telegram_id, question=question
-            )
-
-            while True:
-                try:
-                    raw_line = await asyncio.wait_for(
-                        proc.stdout.readline(), _STREAM_IDLE_TIMEOUT
-                    )
-                except TimeoutError:
-                    logger.warning(
-                        "claude_process_stream_timeout",
-                        tid=telegram_id,
-                        idle_s=_STREAM_IDLE_TIMEOUT,
-                    )
-                    yield StreamEvent(kind="error", text="timeout")
-                    return
-                if not raw_line:  # EOF — stdout closed
-                    break
-                line = raw_line.decode(errors="replace").strip()
-                if not line:
-                    continue
-                logger.debug(
-                    "claude_process_raw_line", tid=telegram_id, line=line[:300]
+            async with _QUERY_SEMAPHORE:
+                resume_sid = (
+                    await self._store.get_pointer(telegram_id)
+                    if remember and self._store is not None
+                    else None
                 )
-                raw = parse_stream_line(line)
-                if raw is None:
-                    continue
-                # Deltas/thinking are consumed HERE, never yielded; `answer`
-                # accumulates only as the empty-`result` fallback. Consumers see
-                # status/terminal events only (retry/compacting/end/error).
-                if raw.kind == "text_delta":
-                    answer += raw.text
-                elif raw.kind == "text":
-                    answer = raw.text or answer
-                elif raw.kind in ("thinking", "thinking_delta"):
-                    continue
-                elif raw.kind == "retry":
-                    yield StreamEvent(kind="retry", text=raw.text)
-                elif raw.kind == "compacting":
-                    yield StreamEvent(kind="compacting", text="")
-                elif raw.kind == "end":
-                    logger.info(
-                        "claude_process_stream_end",
-                        tid=telegram_id,
-                        answer_len=len(raw.text or answer),
-                    )
-                    yield StreamEvent(kind="end", text=raw.text or answer)
-                    return
-                elif raw.kind == "error":
+                logger.info(
+                    "claude_process_started",
+                    tid=telegram_id,
+                    model=self._model,
+                    resumed=resume_sid is not None,
+                    sid=resume_sid,
+                    question=question,
+                )
+                attempt_resume = resume_sid
+                while True:  # at most 2 iterations: resumed attempt → fresh retry
+                    answer = ""
+                    retry_fresh_error: str | None = None
+                    options = self._build_options(attempt_resume, remember=remember)
+                    try:
+                        # query() is typed AsyncIterator but is an async
+                        # generator at runtime — aclosing needs its .aclose.
+                        stream_gen = cast(
+                            "AsyncGenerator[Any]",
+                            query(prompt=question, options=options),
+                        )
+                        async with contextlib.aclosing(stream_gen) as stream:
+                            while True:
+                                try:
+                                    async with asyncio.timeout(_STREAM_IDLE_TIMEOUT):
+                                        message = await anext(stream, None)
+                                except TimeoutError:
+                                    logger.warning(
+                                        "claude_process_stream_timeout",
+                                        tid=telegram_id,
+                                        idle_s=_STREAM_IDLE_TIMEOUT,
+                                    )
+                                    # A slow model is NOT a resume failure —
+                                    # no second (paid) attempt.
+                                    yield StreamEvent(kind="error", text="timeout")
+                                    return
+                                if message is None:
+                                    break  # stream ended without a result frame
+                                match message:
+                                    case MirrorErrorMessage() as m:
+                                        # Non-fatal memory hole (design §12.11):
+                                        # the turn is unaffected; a later resume
+                                        # over a holey transcript falls into the
+                                        # fresh-session fallback. Must be loud.
+                                        logger.warning(
+                                            "claude_mirror_append_failed",
+                                            tid=telegram_id,
+                                            error=m.error,
+                                        )
+                                    case SystemMessage(subtype="init"):
+                                        if on_init is not None:
+                                            on_init()
+                                    case SystemMessage(
+                                        subtype="api_retry", data=data
+                                    ):
+                                        attempt = data.get("attempt", "?")
+                                        max_retries = data.get("max_retries", "?")
+                                        status = f"{attempt}/{max_retries}"
+                                        yield StreamEvent(kind="retry", text=status)
+                                    case SystemMessage(subtype="compact_boundary"):
+                                        yield StreamEvent(kind="compacting", text="")
+                                    case AssistantMessage(content=blocks):
+                                        for block in blocks:
+                                            if isinstance(block, TextBlock):
+                                                answer = block.text or answer
+                                    case ResultMessage() as result:
+                                        if remember and self._store is not None:
+                                            # Re-capture + overwrite EVERY turn
+                                            # (design §2.1, rotation #12235).
+                                            await self._store.set_pointer(
+                                                telegram_id, result.session_id
+                                            )
+                                        if result.is_error:
+                                            err = (
+                                                result.result
+                                                or result.subtype
+                                                or "Unknown error"
+                                            )
+                                            if attempt_resume is not None:
+                                                retry_fresh_error = err
+                                                break
+                                            logger.warning(
+                                                "claude_process_stream_error",
+                                                tid=telegram_id,
+                                                error=err,
+                                                api_error_status=result.api_error_status,
+                                            )
+                                            yield StreamEvent(kind="error", text=err)
+                                            return
+                                        final = result.result or answer
+                                        logger.info(
+                                            "claude_process_stream_end",
+                                            tid=telegram_id,
+                                            answer_len=len(final),
+                                        )
+                                        yield StreamEvent(kind="end", text=final)
+                                        return
+                                    case _:
+                                        pass
+                    except ClaudeSDKError as e:
+                        if attempt_resume is not None:
+                            retry_fresh_error = str(e)
+                        else:
+                            logger.warning(
+                                "claude_process_stream_error",
+                                tid=telegram_id,
+                                error=str(e),
+                            )
+                            yield StreamEvent(kind="error", text=str(e))
+                            return
+                    if retry_fresh_error is not None:
+                        # ANY failure of a resumed attempt → ONE silent fresh
+                        # retry (design §2.1); never a banner for resume alone.
+                        logger.warning(
+                            "claude_session_resume_failed",
+                            tid=telegram_id,
+                            sid=attempt_resume,
+                            error=retry_fresh_error,
+                        )
+                        attempt_resume = None
+                        continue
+                    # Stream closed with no ResultMessage — same contract as the
+                    # old stdout-EOF branch: surface what we have.
                     logger.warning(
-                        "claude_process_stream_error",
+                        "claude_process_stdout_closed",
                         tid=telegram_id,
-                        error=raw.text,
+                        answer_len=len(answer),
                     )
-                    yield StreamEvent(kind="error", text=raw.text)
+                    yield StreamEvent(kind="end", text=answer)
                     return
-
-            stderr_text = ""
-            if proc.stderr:
-                try:
-                    stderr_data = await asyncio.wait_for(
-                        proc.stderr.read(4096), timeout=2
-                    )
-                    stderr_text = stderr_data.decode(errors="replace")
-                except (TimeoutError, OSError):
-                    pass
-            logger.warning(
-                "claude_process_stdout_closed",
-                tid=telegram_id,
-                answer_len=len(answer),
-                stderr=stderr_text[:500],
-            )
-            yield StreamEvent(kind="end", text=answer)
         finally:
-            # Reap the short-lived process on every exit (end / error / timeout /
-            # caller-cancel). stop_background is free if it already exited. With
-            # aclosing() at the call site this finally runs on cancel too, so a
-            # cancelled runner task (e.g. /start mid-answer) still reaps the OS
-            # proc. `expected=proc` identity-guards the reap: a cancelled task's
-            # finally may run AFTER a fresh process was registered for this tid.
-            self.stop_background(telegram_id, expected=proc)
+            self._active.discard(telegram_id)
             logger.info("claude_process_finished", tid=telegram_id)

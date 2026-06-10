@@ -15,8 +15,7 @@ async def test_enter_cleans_and_returns_prompt() -> None:
     text = await svc.enter(42)
 
     # Process-per-question: entry does NOT pre-spawn; it is the catch-all cleanup
-    # (cancel stray runner + reap orphan process + clear stale history).
-    pm.start.assert_not_awaited()
+    # (cancel stray runner + stop in-flight query + clear stale history).
     pm.stop_background.assert_called_once_with(42)
     sess.clear.assert_awaited_once_with(42)
     assert "Помощник" in text or "Yordamchi" in text
