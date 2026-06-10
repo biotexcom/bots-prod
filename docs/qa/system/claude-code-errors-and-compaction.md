@@ -1,81 +1,86 @@
-# Claude Code CLI — ошибки и компактинг (stream-json)
+# Claude Code CLI — errors and compaction (stream-json)
 
-Спецификация для Q&A assistant (Phase S49).
-Источник: официальная документация Claude Code (май 2026).
+Specification for the Q&A assistant (Phase S49).
+Source: official Claude Code documentation (May 2026).
 
-## ⚠️ ОБНОВЛЕНИЕ АРХИТЕКТУРЫ (claude-sdk-memory, 2026-06) — читать первым
+## ⚠️ ARCHITECTURE UPDATE (claude-sdk-memory, 2026-06) — read first
 
-Эта секция ПЕРЕОПРЕДЕЛЯЕТ стрим-ориентированные сценарии ниже. События
-(`api_retry` #2, `compact_boundary` #3) по-прежнему приходят и обрабатываются —
-но движок и память изменились:
+This section OVERRIDES the stream-oriented scenarios below. The events
+(`api_retry` #2, `compact_boundary` #3) still arrive and are handled —
+but the engine and the memory changed:
 
-- **Движок = Agent SDK `query()`.** Вместо ручного `claude -p` + парсинга
-  stream-json движок (`libs/services/claude_process_manager.py`) вызывает SDK
-  `query(prompt, ClaudeAgentOptions(...))`: SDK сам поднимает ОДИН CLI-процесс
-  на вопрос (бандлированный self-contained бинарь из site-packages — Node в
-  образе больше нет) и реапит его в своём `finally`. Процесс-на-вопрос
-  сохранён по построению; stdin-hang (#3187) невозможен. `api_retry` /
-  `compact_boundary` приходят как `SystemMessage`, итог — `ResultMessage`.
-- **Память = Redis `SessionStore` + `resume` (полный транскрипт).** SDK
-  зеркалирует КАЖДУЮ строку транскрипта в Redis
-  (`claude:tr:{surface}:{sid}:{subpath|-}`, surface ∈ {qa, norm}, TTL 7 дней);
-  наш указатель сессии — `claude:sid:{surface}:{tid}` (TTL 7 дней),
-  ПЕРЕЗАПИСЫВАЕТСЯ из каждого `ResultMessage` (защита от ротации session-id).
-  Следующий вопрос идёт с `resume=<sid>` — модель помнит ВЕСЬ диалог визита,
-  включая какие Skills она открывала. Промпт = голый вопрос, никакого
-  «ПРЕДЫДУЩИЙ ДИАЛОГ» в промпте больше нет. Локальный диск Claude — лишь
-  эфемерный кэш (`cleanupPeriodDays: 7` подметает).
-- **Resume-фейл невидим менеджеру.** ЛЮБАЯ ошибка резюмированной попытки
-  (исключение SDK или `ResultMessage.is_error`) → ОДИН тихий повтор без
-  `resume` (свежая сессия) + warning `claude_session_resume_failed`. Худший
-  случай: ассистент забыл ранние ходы визита, но ВСЕГДА отвечает. Idle-таймаут
-  resume-фейлом НЕ считается (модель медленная, не память) — сразу баннер.
-- **Границы удаления памяти:** вход/выход из таба ❓, вход в новую
-  нормализацию, `[✅ Подтверждаю]` (после перевода), `[◀ Отмена]`, TTL 7 дней.
-  `clear_memory` удаляет указатель + все транскрипт-ключи текущего sid.
-- **ВСЕ ошибки → error topic.** Деление transient/serious УДАЛЕНО: каждая
-  категория (`classify_error`) логируется на `logger.error` →
-  `TelegramErrorHandler` → топик. `category` остаётся полем лога.
-- **Двухфазная анимация + бегущие точки.** Фаза 1 (до `init` от SDK):
-  «⏳ Запускаюсь» / «⏳ Ishga tushyapman». Фаза 2: 31 «думающая» фраза. Точки
-  бегут `.` → `..` → `...` каждый тик 1.5 с; фраза меняется каждый 4-й тик.
-  НЕ draft, НЕ потоковая печать: одно сообщение-плейсхолдер, правится через
-  `editMessageText`; когда ответ готов — плейсхолдер удаляется, ответ уходит
-  через `send_llm_text`. Все `sendMessageDraft` ниже читать как «правка
-  плейсхолдера / финальное сообщение».
-- **Idle-таймаут 120 с пер-чтение.** `asyncio.timeout(120)` вокруг каждого
-  сообщения SDK-итератора; каждое сообщение сбрасывает окно; срабатывает
-  ТОЛЬКО при реальной тишине → итератор закрывается (SDK реапит CLI), лог
-  `claude_process_stream_timeout` (поле `idle_s`) → баннер. Заменяет
-  «#8 Таймаут 60 сек» ниже.
-- **RAM-кап.** Глобальный `asyncio.Semaphore(2)` вокруг `query()` — не больше
-  двух CLI-процессов одновременно на всех менеджеров (3-й вопрос ждёт пару
-  секунд за анимацией); лимит памяти api-контейнера поднят до 2 GiB.
-- **Длинный ответ НЕ обрезается (исправление устаревшего #9).** `send_llm_text`
-  РАЗБИВАЕТ ответ по абзацам на несколько сообщений, каждое целое — ничего не
-  обрезается до 4096 и нет суффикса «ответ обрезан». Старое #9 устарело.
-- **Никаких «тихих» тупиков.** КАЖДЫЙ терминальный путь (idle-таймаут, краш,
-  пустой ответ, потеря зеркальной записи `claude_mirror_append_failed`)
-  логируется и отвечает баннером; блокировка освобождается в `finally`. Пустой
-  ответ → лог `qa_empty_answer` + баннер «не получилось ответить, спросите ещё
-  раз».
+- **Engine = Agent SDK `query()`.** Instead of a manual `claude -p` + stream-json
+  parsing, the engine (`libs/services/claude_process_manager.py`) calls SDK
+  `query(prompt, ClaudeAgentOptions(...))`: the SDK itself spawns ONE CLI process
+  per question (the bundled self-contained binary from site-packages — there is
+  no Node in the image any more) and reaps it in its own `finally`.
+  Process-per-question is preserved by construction; the stdin hang (#3187) is
+  impossible. `api_retry` / `compact_boundary` arrive as `SystemMessage`, the
+  outcome as `ResultMessage`.
+- **Memory = Redis `SessionStore` + `resume` (full transcript).** The SDK
+  mirrors EVERY transcript line into Redis
+  (`claude:tr:{surface}:{sid}:{subpath|-}`, surface ∈ {qa, norm}, TTL 7 days);
+  our session pointer is `claude:sid:{surface}:{tid}` (TTL 7 days),
+  OVERWRITTEN from every `ResultMessage` (protection against session-id
+  rotation). The next question goes out with `resume=<sid>` — the model
+  remembers the WHOLE dialogue of the visit, including which Skills it opened.
+  The prompt is the bare question; there is no "PREVIOUS DIALOGUE" preamble in
+  the prompt any more. Claude's local disk is only an ephemeral cache
+  (`cleanupPeriodDays: 7` sweeps it).
+- **A resume failure is invisible to the manager.** ANY error of a resumed
+  attempt (an SDK exception or `ResultMessage.is_error`) → ONE silent retry
+  without `resume` (a fresh session) + warning `claude_session_resume_failed`.
+  Worst case: the assistant forgot the visit's earlier turns, but it ALWAYS
+  answers. An idle timeout does NOT count as a resume failure (the model is
+  slow, not the memory) — straight to the banner.
+- **Memory deletion boundaries:** entering/leaving the ❓ tab, entering a new
+  normalization, `[✅ Подтверждаю]` (after the translation), `[◀ Отмена]`,
+  TTL 7 days. `clear_memory` deletes the pointer + all transcript keys of the
+  current sid.
+- **ALL errors → error topic.** The transient/serious split is REMOVED: every
+  category (`classify_error`) is logged at `logger.error` →
+  `TelegramErrorHandler` → topic. `category` stays as a log field.
+- **Two-phase animation + walking dots.** Phase 1 (until `init` from the SDK):
+  «⏳ Запускаюсь» / «⏳ Ishga tushyapman». Phase 2: 31 "thinking" phrases. The
+  dots walk `.` → `..` → `...` on every 1.5 s tick; the phrase changes every
+  4th tick. NOT a draft, NOT streamed typing: one placeholder message, edited
+  via `editMessageText`; when the answer is ready the placeholder is deleted
+  and the answer goes out via `send_llm_text`. Read every `sendMessageDraft`
+  below as "placeholder edit / final message".
+- **Idle timeout 120 s per read.** `asyncio.timeout(120)` around every message
+  of the SDK iterator; every message resets the window; it fires ONLY on real
+  silence → the iterator is closed (the SDK reaps the CLI), log
+  `claude_process_stream_timeout` (field `idle_s`) → banner. Replaces
+  "#8 60-second timeout" below.
+- **RAM cap.** A global `asyncio.Semaphore(2)` around `query()` — no more than
+  two CLI processes at once across all managers (the 3rd question waits a
+  couple of seconds behind the animation); the api container's memory limit is
+  raised to 2 GiB.
+- **A long answer is NOT truncated (fix of the outdated #9).** `send_llm_text`
+  SPLITS the answer by paragraphs into several messages, each complete —
+  nothing is cut at 4096 and there is no "answer truncated" suffix. The old #9
+  is obsolete.
+- **No "silent" dead-ends.** EVERY terminal path (idle timeout, crash, empty
+  answer, a lost mirror write `claude_mirror_append_failed`) is logged and
+  answers with a banner; the lock is released in `finally`. An empty answer →
+  log `qa_empty_answer` + the "could not answer, ask again" banner.
 
-## Stream-JSON протокол — типы событий
+## Stream-JSON protocol — event types
 
-Формат: NDJSON (одна JSON-строка на событие), поле `type` обязательно.
+Format: NDJSON (one JSON line per event), the `type` field is mandatory.
 
-| type | subtype | Описание |
+| type | subtype | Description |
 |---|---|---|
-| `system` | `init` | Старт сессии: session_id, tools, model, cwd |
-| `system` | `api_retry` | Автоматическая ретрай при ошибке API |
-| `system` | `compact_boundary` | Начало компактинга контекста |
-| `stream_event` | — | Токен-дельты: thinking_delta, text_delta |
-| `assistant` | — | Полное сообщение ассистента с content blocks |
-| `result` | `success` / `error` | Финальный результат ответа |
+| `system` | `init` | Session start: session_id, tools, model, cwd |
+| `system` | `api_retry` | Automatic retry on an API error |
+| `system` | `compact_boundary` | Start of context compaction |
+| `stream_event` | — | Token deltas: thinking_delta, text_delta |
+| `assistant` | — | Full assistant message with content blocks |
+| `result` | `success` / `error` | Final result of the answer |
 
-## Ошибки — событие `system/api_retry`
+## Errors — the `system/api_retry` event
 
-Когда Claude Code получает ошибку от API, он автоматически ретраит (до 10 раз с exponential backoff) и эмитит событие:
+When Claude Code gets an error from the API, it retries automatically (up to 10 times with exponential backoff) and emits an event:
 
 ```json
 {
@@ -90,24 +95,24 @@
 }
 ```
 
-### Категории ошибок (поле `error`)
+### Error categories (the `error` field)
 
-| error | HTTP | Описание | Что показать менеджеру |
+| error | HTTP | Description | What to show the manager |
 |---|---|---|---|
-| `rate_limit` | 429 | Лимит запросов Max подписки | "⏳ Подождите, слишком много запросов" |
-| `server_error` | 500/529 | Сервер Anthropic недоступен | "⚠️ Сервер временно недоступен, подождите" |
-| `authentication_failed` | 401 | Невалидный токен/ключ | "⚠️ Помощник недоступен" + лог в error topic |
-| `billing_error` | — | Проблемы с оплатой | "⚠️ Помощник недоступен" + лог в error topic |
-| `max_output_tokens` | — | Ответ слишком длинный | Финализировать накопленный текст как есть |
-| `unknown` | — | Неизвестная ошибка | "⚠️ Произошла ошибка, попробуйте ещё раз" |
+| `rate_limit` | 429 | Max-subscription request limit | "⏳ Подождите, слишком много запросов" |
+| `server_error` | 500/529 | Anthropic server unavailable | "⚠️ Сервер временно недоступен, подождите" |
+| `authentication_failed` | 401 | Invalid token/key | "⚠️ Помощник недоступен" + log to error topic |
+| `billing_error` | — | Billing problems | "⚠️ Помощник недоступен" + log to error topic |
+| `max_output_tokens` | — | Answer too long | Finalize the accumulated text as is |
+| `unknown` | — | Unknown error | "⚠️ Произошла ошибка, попробуйте ещё раз" |
 
-### Автоматический ретрай
+### Automatic retry
 
-Claude Code ретраит сам — бот НЕ должен ретраить поверх. Менеджер увидит задержку, но ответ придёт. Бот может показать "⏳ Повторная попытка..." если видит `api_retry` событие.
+Claude Code retries by itself — the bot must NOT retry on top. The manager will see a delay, but the answer will arrive. The bot may show "⏳ Повторная попытка..." when it sees an `api_retry` event.
 
-## Результат — событие `result`
+## Result — the `result` event
 
-### Успех
+### Success
 ```json
 {
   "type": "result",
@@ -122,7 +127,7 @@ Claude Code ретраит сам — бот НЕ должен ретраить 
 }
 ```
 
-### Ошибка
+### Error
 ```json
 {
   "type": "result",
@@ -133,22 +138,22 @@ Claude Code ретраит сам — бот НЕ должен ретраить 
 }
 ```
 
-### Subtypes результата
+### Result subtypes
 
-| subtype | is_error | Описание | Действие бота |
+| subtype | is_error | Description | Bot action |
 |---|---|---|---|
-| `success` | false | Нормальный ответ | Финализировать sendMessage |
-| `error` | true | Ошибка API | Показать менеджеру сообщение об ошибке |
-| `max_turns` | false | Достигнут лимит turns | Финализировать накопленный текст |
+| `success` | false | Normal answer | Finalize sendMessage |
+| `error` | true | API error | Show the manager an error message |
+| `max_turns` | false | Turn limit reached | Finalize the accumulated text |
 
-Ответ Помощника всегда отображается менеджеру, даже если в тексте есть специальные символы (`<`, `>`, `&`). Раньше такой ответ мог не появиться вовсе — теперь менеджер никогда не остаётся с пустым экраном.
+The assistant's answer is always shown to the manager, even when the text contains special characters (`<`, `>`, `&`). Previously such an answer could fail to appear at all — now the manager is never left with an empty screen.
 
-## Компактинг — событие `system/compact_boundary`
+## Compaction — the `system/compact_boundary` event
 
-### Что это
-Когда контекст заполняется до ~95%, Claude Code автоматически сжимает историю разговора — отправляет отдельный API-запрос с промптом "сожми это в ключевые факты" и заменяет всю историю на сжатое саммари.
+### What it is
+When the context fills up to ~95%, Claude Code automatically compresses the conversation history — it sends a separate API request with a "compress this into key facts" prompt and replaces the whole history with the compressed summary.
 
-### Событие в stream-json
+### The event in stream-json
 ```json
 {
   "type": "system",
@@ -158,84 +163,84 @@ Claude Code ретраит сам — бот НЕ должен ретраить 
 }
 ```
 
-| Поле | Значения | Описание |
+| Field | Values | Description |
 |---|---|---|
-| `trigger` | `auto` / `manual` | Автоматический или ручной (/compact) |
-| `pre_tokens` | int | Количество токенов в контексте до сжатия |
+| `trigger` | `auto` / `manual` | Automatic or manual (/compact) |
+| `pre_tokens` | int | Token count in the context before compression |
 
-### Что показать менеджеру
-При получении `compact_boundary` — показать draft:
+### What to show the manager
+On receiving `compact_boundary` — show a draft:
 ```
 🔄 Контекст сжимается, подождите...
 ```
-После получения следующего `stream_event` или `result` — убрать draft и продолжить.
+After the next `stream_event` or `result` — remove the draft and continue.
 
-### Что сохраняется после компактинга
-- Текущая задача и контекст
-- Недавно упомянутые файлы
-- Последние ошибки и решения
-- Архитектура проекта (из CLAUDE.md — не затрагивается)
+### What survives compaction
+- The current task and context
+- Recently mentioned files
+- Recent errors and decisions
+- The project architecture (from CLAUDE.md — untouched)
 
-### Что теряется
-- Ранние вопросы и ответы из этой сессии
-- Промежуточные рассуждения
-- Старые code snippets из обсуждения
+### What is lost
+- Earlier questions and answers of this session
+- Intermediate reasoning
+- Old code snippets from the discussion
 
-### Важно
-`CLAUDE.md` — часть system prompt, компактинг его НЕ затрагивает. Все инструкции для Q&A assistant сохраняются.
+### Important
+`CLAUDE.md` is part of the system prompt — compaction does NOT touch it. All Q&A-assistant instructions survive.
 
-## Ошибки процесса (не API)
+## Process errors (not API)
 
-| Ситуация | Как обнаружить | Действие бота |
+| Situation | How to detect | Bot action |
 |---|---|---|
-| `claude` не найден | `FileNotFoundError` при `create_subprocess_exec` | "⚠️ Помощник недоступен" + лог |
-| Процесс упал (crash) | `proc.returncode is not None` | Автоперезапуск `start(tid)`, переотправка вопроса |
-| Процесс завис | `asyncio.timeout(60)` на чтении stdout | "⚠️ Claude не ответил, попробуйте ещё раз" |
-| stdout закрылся | `async for` завершился без `result` | Финализировать накопленный текст или показать ошибку |
+| `claude` not found | `FileNotFoundError` on `create_subprocess_exec` | "⚠️ Помощник недоступен" + log |
+| Process died (crash) | `proc.returncode is not None` | Auto-restart `start(tid)`, resend the question |
+| Process hung | `asyncio.timeout(60)` on the stdout read | "⚠️ Claude не ответил, попробуйте ещё раз" |
+| stdout closed | `async for` ended without `result` | Finalize the accumulated text or show an error |
 
-## Лимиты подписки Max
+## Max subscription limits
 
-| Ошибка | Описание | Что показать |
+| Error | Description | What to show |
 |---|---|---|
-| `You've hit your session limit` | Лимит сессии исчерпан | "⚠️ Лимит запросов, попробуйте через N минут" |
-| `You've hit your weekly limit` | Недельный лимит | "⚠️ Недельный лимит, попробуйте позже" |
-| `You've hit your Opus limit` | Лимит на Opus (не применимо — используем Sonnet) | — |
+| `You've hit your session limit` | Session limit exhausted | "⚠️ Лимит запросов, попробуйте через N минут" |
+| `You've hit your weekly limit` | Weekly limit | "⚠️ Недельный лимит, попробуйте позже" |
+| `You've hit your Opus limit` | Opus limit (not applicable — we use Sonnet) | — |
 
-## Таймауты
+## Timeouts
 
-| Параметр | Значение по умолчанию | Описание |
+| Parameter | Default | Description |
 |---|---|---|
-| `CLAUDE_CODE_MAX_RETRIES` | 10 | Количество автоматических ретраев |
-| `API_TIMEOUT_MS` | 600000 (10 мин) | Таймаут одного запроса |
+| `CLAUDE_CODE_MAX_RETRIES` | 10 | Number of automatic retries |
+| `API_TIMEOUT_MS` | 600000 (10 min) | Timeout of one request |
 
-## Все сценарии глазами менеджера
+## All scenarios through the manager's eyes
 
-### Категории
+### Categories
 
-| Категория | Сценарии | Менеджер может продолжить? |
+| Category | Scenarios | Can the manager continue? |
 |---|---|---|
-| **Успех** — ответ пришёл | #1, #3, #6, #10 | ✅ Сразу следующий вопрос |
-| **Задержка** — ответ придёт после паузы | #2 | ✅ После паузы |
-| **Ошибка — повтори** — менеджер спрашивает снова | #4, #8 | ✅ Попробовать ещё раз |
-| **Ошибка — подожди** — нужно время | #5 | ⏳ Через N минут |
-| **Ошибка — фатальная** — невозможно | #7 | ❌ Нужен админ |
-| **UX-ограничение** — неправильный ввод | #9, #11 | ✅ Переформулировать |
-| **Навигация** | #12 | — |
+| **Success** — the answer arrived | #1, #3, #6, #10 | ✅ Next question right away |
+| **Delay** — the answer arrives after a pause | #2 | ✅ After the pause |
+| **Error — retry** — the manager asks again | #4, #8 | ✅ Try again |
+| **Error — wait** — needs time | #5 | ⏳ In N minutes |
+| **Error — fatal** — impossible | #7 | ❌ Needs an admin |
+| **UX limitation** — wrong input | #9, #11 | ✅ Rephrase |
+| **Navigation** | #12 | — |
 
 ---
 
-### #1. Нормальный ответ (3-5 сек)
-**Категория:** Успех
+### #1. Normal answer (3-5 s)
+**Category:** Success
 ```
-Менеджер: Как добавить анализы?
-Бот:      🤔 ...нужно посмотреть track-a.md, раздел  ← sendMessageDraft (🤔 + последние 300 символов thinking)
-          про анализы. Кнопка 🧪 на карточке...
-Бот:      Чтобы добавить анализы:                    ← sendMessageDraft (текст ответа растёт)
-          1. Откройте карточку кандидатки
-          2. Нажмите 🧪 Анализы...
-Бот:      [финальное сообщение]                      ← sendMessage (постоянное)
+Manager: How do I add analyses?
+Bot:     🤔 ...need to look at track-a.md, the section   ← sendMessageDraft (🤔 + last 300 chars of thinking)
+         about analyses. The 🧪 button on the card...
+Bot:     To add analyses:                                ← sendMessageDraft (answer text grows)
+         1. Open the candidate's card
+         2. Press 🧪 Analyses...
+Bot:     [final message]                                 ← sendMessage (permanent)
 ```
-**Сообщение менеджеру:**
+**Message to the manager:**
 ```
 ru: <b>Чтобы добавить анализы:</b>
     1. Откройте карточку кандидатки
@@ -247,21 +252,21 @@ uz: <b>Tahlillarni qo'shish uchun:</b>
     2. <b>🧪 Tahlillar</b> tugmasini bosing
     3. Sana va natijani kiriting
 ```
-Язык ответа определяет Claude — он отвечает на языке вопроса.
+Claude decides the answer language — it answers in the language of the question.
 
 ---
 
-### #2. Rate limit — Claude ретраит сам (10-30 сек)
-**Категория:** Задержка
+### #2. Rate limit — Claude retries by itself (10-30 s)
+**Category:** Delay
 ```
-Менеджер: Как работает период?
-Бот:      Бот печатает...                            ← send_chat_action
-Бот:      ⏳ Повторная попытка (1/10)...              ← sendMessageDraft
-          ...пауза 2-10 сек...
-Бот:      🤔 ...период добавляется через кнопку...   ← sendMessageDraft (ответ пошёл)
-Бот:      [финальное сообщение]                      ← sendMessage
+Manager: How does the period work?
+Bot:     Bot is typing...                                ← send_chat_action
+Bot:     ⏳ Повторная попытка (1/10)...                   ← sendMessageDraft
+         ...pause of 2-10 s...
+Bot:     🤔 ...the period is added via the button...     ← sendMessageDraft (answer started)
+Bot:     [final message]                                 ← sendMessage
 ```
-**Сообщение менеджеру (draft):**
+**Message to the manager (draft):**
 ```
 ru: ⏳ Повторная попытка (1/10), подождите...
 uz: ⏳ Qayta urinish (1/10), kuting...
@@ -269,16 +274,16 @@ uz: ⏳ Qayta urinish (1/10), kuting...
 
 ---
 
-### #3. Компактинг — контекст сжимается (3-5 сек)
-**Категория:** Успех (прозрачно для менеджера)
+### #3. Compaction — the context is being compressed (3-5 s)
+**Category:** Success (transparent to the manager)
 ```
-Менеджер: Расскажи подробнее про DIF
-Бот:      🔄 Контекст сжимается, подождите...        ← sendMessageDraft
-          ...3-5 сек...
-Бот:      🤔 ...DIF это программа, нужно найти...    ← sendMessageDraft (ответ пошёл)
-Бот:      [финальное сообщение]                      ← sendMessage
+Manager: Tell me more about DIF
+Bot:     🔄 Контекст сжимается, подождите...             ← sendMessageDraft
+         ...3-5 s...
+Bot:     🤔 ...DIF is the program, need to find...       ← sendMessageDraft (answer started)
+Bot:     [final message]                                 ← sendMessage
 ```
-**Сообщение менеджеру (draft):**
+**Message to the manager (draft):**
 ```
 ru: 🔄 Контекст сжимается, подождите...
 uz: 🔄 Kontekst siqilmoqda, kuting...
@@ -286,17 +291,17 @@ uz: 🔄 Kontekst siqilmoqda, kuting...
 
 ---
 
-### #4. Сервер Anthropic упал (500/529) — все 10 ретраев не помогли
-**Категория:** Ошибка — повтори
+### #4. The Anthropic server is down (500/529) — all 10 retries failed
+**Category:** Error — retry
 ```
-Менеджер: Что такое трек А?
-Бот:      Бот печатает...                            ← send_chat_action
-Бот:      ⏳ Повторная попытка (1/10)...              ← sendMessageDraft
-Бот:      ⏳ Повторная попытка (5/10)...              ← sendMessageDraft
-Бот:      ⏳ Повторная попытка (10/10)...             ← sendMessageDraft
-Бот:      [сообщение об ошибке]                      ← sendMessage
+Manager: What is track A?
+Bot:     Bot is typing...                                ← send_chat_action
+Bot:     ⏳ Повторная попытка (1/10)...                   ← sendMessageDraft
+Bot:     ⏳ Повторная попытка (5/10)...                   ← sendMessageDraft
+Bot:     ⏳ Повторная попытка (10/10)...                  ← sendMessageDraft
+Bot:     [error message]                                 ← sendMessage
 ```
-**Сообщение менеджеру:**
+**Message to the manager:**
 ```
 ru: ⚠️ Сервер временно недоступен.
     Попробуйте задать вопрос через пару минут.
@@ -307,13 +312,13 @@ uz: ⚠️ Server vaqtincha ishlamayapti.
 
 ---
 
-### #5. Лимит подписки исчерпан
-**Категория:** Ошибка — подожди
+### #5. The subscription limit is exhausted
+**Category:** Error — wait
 ```
-Менеджер: Как добавить обратный звонок?
-Бот:      [сообщение об ошибке]                      ← sendMessage
+Manager: How do I add a callback?
+Bot:     [error message]                                 ← sendMessage
 ```
-**Сообщение менеджеру:**
+**Message to the manager:**
 ```
 ru: ⚠️ Лимит запросов исчерпан.
     Попробуйте через 15 минут.
@@ -324,26 +329,26 @@ uz: ⚠️ So'rovlar limiti tugadi.
 
 ---
 
-### #6. Процесс упал (crash) — менеджер НЕ замечает
-**Категория:** Успех (авторестарт прозрачен)
+### #6. The process died (crash) — the manager does NOT notice
+**Category:** Success (the auto-restart is transparent)
 ```
-Менеджер: Что такое финализация?
-          (бот обнаруживает crash, автоперезапуск ~1 сек)
-Бот:      Бот печатает...                            ← send_chat_action
-Бот:      🤔 ...финализация это завершающий этап...   ← sendMessageDraft
-Бот:      [финальное сообщение]                      ← sendMessage
+Manager: What is finalization?
+         (the bot detects the crash, auto-restart ~1 s)
+Bot:     Bot is typing...                                ← send_chat_action
+Bot:     🤔 ...finalization is the closing stage...      ← sendMessageDraft
+Bot:     [final message]                                 ← sendMessage
 ```
-Менеджер не видит ошибки — бот автоматически перезапускает процесс и отправляет вопрос заново. Дополнительная задержка ~1 сек.
+The manager sees no error — the bot automatically restarts the process and resends the question. Extra delay ~1 s.
 
 ---
 
-### #7. Claude не найден на сервере (FileNotFoundError)
-**Категория:** Ошибка — фатальная
+### #7. Claude is not found on the server (FileNotFoundError)
+**Category:** Error — fatal
 ```
-Менеджер: [нажимает таб ❓]
-Бот:      [main message с ошибкой]                   ← edit main message
+Manager: [presses the ❓ tab]
+Bot:     [main message with the error]                   ← edit main message
 ```
-**Сообщение менеджеру (main message):**
+**Message to the manager (main message):**
 ```
 ru: ⚠️ Помощник временно недоступен.
     Обратитесь к координатору.
@@ -351,19 +356,19 @@ ru: ⚠️ Помощник временно недоступен.
 uz: ⚠️ Yordamchi vaqtincha ishlamayapti.
     Koordinatorga murojaat qiling.
 ```
-Лог уходит в Telegram error topic для админа.
+The log goes to the Telegram error topic for the admin.
 
 ---
 
-### #8. Таймаут 60 сек — Claude завис
-**Категория:** Ошибка — повтори
+### #8. 60-second timeout — Claude hung
+**Category:** Error — retry
 ```
-Менеджер: Очень сложный вопрос...
-Бот:      Бот печатает...                            ← send_chat_action
-          ...60 сек тишины...
-Бот:      [сообщение об ошибке]                      ← sendMessage
+Manager: A very hard question...
+Bot:     Bot is typing...                                ← send_chat_action
+         ...60 s of silence...
+Bot:     [error message]                                 ← sendMessage
 ```
-**Сообщение менеджеру:**
+**Message to the manager:**
 ```
 ru: ⚠️ Claude не ответил.
     Попробуйте задать вопрос ещё раз.
@@ -374,15 +379,15 @@ uz: ⚠️ Claude javob bermadi.
 
 ---
 
-### #9. Ответ > 4096 символов (лимит Telegram)
-**Категория:** UX-ограничение
+### #9. Answer > 4096 characters (Telegram limit)
+**Category:** UX limitation
 ```
-Менеджер: Расскажи всё про все треки
-Бот:      🤔 ...это большой вопрос...                ← sendMessageDraft
-Бот:      [ответ обрезан до 4096 символов]           ← sendMessage
+Manager: Tell me everything about all the tracks
+Bot:     🤔 ...this is a big question...                 ← sendMessageDraft
+Bot:     [answer truncated to 4096 characters]           ← sendMessage
 ```
-**Сообщение менеджеру:**
-Финальный ответ обрезается до 4096 символов. Последняя строка:
+**Message to the manager:**
+The final answer is truncated to 4096 characters. The last line:
 ```
 ru: \n\n⚠️ Ответ обрезан. Задайте более конкретный вопрос.
 uz: \n\n⚠️ Javob qisqartirildi. Aniqroq savol bering.
@@ -390,61 +395,61 @@ uz: \n\n⚠️ Javob qisqartirildi. Aniqroq savol bering.
 
 ---
 
-### #10. Draft HTML сломался (TelegramBadRequest на draft)
-**Категория:** Успех (прозрачно)
+### #10. The draft HTML broke (TelegramBadRequest on the draft)
+**Category:** Success (transparent)
 ```
-Менеджер: Что такое период?
-Бот:      Чтобы добавить период:                     ← sendMessageDraft (без parse_mode, plain text)
-          1. Откройте карточку...
-Бот:      [финальное сообщение с HTML]               ← sendMessage (с parse_mode)
+Manager: What is the period?
+Bot:     To add a period:                                ← sendMessageDraft (no parse_mode, plain text)
+         1. Open the card...
+Bot:     [final message with HTML]                       ← sendMessage (with parse_mode)
 ```
-Если draft с `parse_mode=HTML` возвращает `TelegramBadRequest` (неполный HTML mid-stream), бот повторяет draft без `parse_mode`. Финальный `sendMessage` всё равно с HTML. Менеджер видит plain text только во время стриминга.
+If a draft with `parse_mode=HTML` returns `TelegramBadRequest` (incomplete HTML mid-stream), the bot repeats the draft without `parse_mode`. The final `sendMessage` still carries HTML. The manager sees plain text only during the streaming.
 
 ---
 
-### #11. Менеджер шлёт фото/стикер/голосовое
-**Категория:** UX-ограничение
+### #11. The manager sends a photo/sticker/voice message
+**Category:** UX limitation
 ```
-Менеджер: [отправляет фото]
-Бот:      [popup или ответ]                          ← ContentFilterMiddleware
+Manager: [sends a photo]
+Bot:     [popup or reply]                                ← ContentFilterMiddleware
 ```
-**Сообщение менеджеру:**
+**Message to the manager:**
 ```
 ru: Используйте кнопки меню
 uz: Menyu tugmalaridan foydalaning
 ```
-Обрабатывает `ContentFilterMiddleware` (глобальный) — Q&A handler даже не видит это сообщение.
+Handled by `ContentFilterMiddleware` (global) — the Q&A handler never even sees this message.
 
 ---
 
-### #12. Менеджер уходит — нажимает таб Обзвон/Потенциальные
-**Категория:** Навигация
+### #12. The manager leaves — presses the Calling/Potential tab
+**Category:** Navigation
 ```
-Менеджер: [нажимает 💎 Потенциальные]
-          (все Q&A сообщения удаляются из чата)
-          (anchor: 💎 подсвечен зелёным)
-          (main message → список потенциальных)
-          (subprocess убит)
-          (Redis msg_ids очищен)
-          (FSM → clear)
+Manager: [presses 💎 Potential]
+         (all Q&A messages are deleted from the chat)
+         (anchor: 💎 highlighted green)
+         (main message → the potential list)
+         (subprocess killed)
+         (Redis msg_ids cleared)
+         (FSM → clear)
 ```
-Ответного сообщения нет — это навигация.
+There is no reply message — this is navigation.
 
 ---
 
-## Рекомендации для Q&A handler (актуальная редакция, SDK)
+## Recommendations for the Q&A handler (current edition, SDK)
 
-1. **`SystemMessage(subtype="api_retry")`** — правкой плейсхолдера показывать «⏳ Повторная попытка (N/M)...»
-2. **`SystemMessage(subtype="compact_boundary")`** — показывать «🔄 Контекст сжимается, подождите...»
-3. **Проверять `ResultMessage.is_error`** — если true, классифицировать и показать билингвальный баннер; ВСЕ категории логируются на ERROR → топик
-4. **Idle-таймаут 120 с пер-чтение** SDK-итератора — при тишине закрыть итератор и показать баннер таймаута
-5. **Resume-фейл** — один тихий повтор без `resume` (warning), никогда не баннер сам по себе
-6. **НЕ ретраить поверх Claude Code** — он сам ретраит до 10 раз
-7. **НЕ обрезать ответ** — `send_llm_text` разбивает длинный ответ на несколько целых сообщений
-8. **Fallback без HTML** — если `TelegramBadRequest` («can't parse entities»), повторить отправку без `parse_mode`
-9. **Все тексты билингвальные** — через `_t(ru=..., uz=...)`
+1. **`SystemMessage(subtype="api_retry")`** — show «⏳ Повторная попытка (N/M)...» by editing the placeholder
+2. **`SystemMessage(subtype="compact_boundary")`** — show «🔄 Контекст сжимается, подождите...»
+3. **Check `ResultMessage.is_error`** — if true, classify and show the bilingual banner; ALL categories are logged at ERROR → topic
+4. **Idle timeout 120 s per read** of the SDK iterator — on silence close the iterator and show the timeout banner
+5. **Resume failure** — one silent retry without `resume` (warning), never a banner by itself
+6. **Do NOT retry on top of Claude Code** — it retries up to 10 times by itself
+7. **Do NOT truncate the answer** — `send_llm_text` splits a long answer into several complete messages
+8. **Fallback without HTML** — on `TelegramBadRequest` ("can't parse entities") resend without `parse_mode`
+9. **All texts bilingual** — via `_t(ru=..., uz=...)`
 
-## Источники
+## Sources
 - [Error reference — Claude Code Docs](https://code.claude.com/docs/en/errors)
 - [Stream-JSON cheatsheet — takopi.dev](https://takopi.dev/reference/runners/claude/stream-json-cheatsheet/)
 - [Stream-JSON — backgroundclaude.com](https://backgroundclaude.com/blog/stream-json)
