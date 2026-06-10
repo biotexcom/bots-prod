@@ -16,6 +16,7 @@ write, matching the FSM safety net. No stamina: local-Redis convention
 from __future__ import annotations
 
 import json
+from typing import Literal
 
 import redis.asyncio as redis
 import structlog
@@ -25,6 +26,11 @@ logger = structlog.get_logger(__name__)
 
 _TTL: int = 604_800  # 7 days
 
+# A typo'd surface would silently split a manager's memory into two disjoint
+# namespaces (both normalizer providers must spell "norm" identically). A new
+# Claude surface = add its literal here.
+type Surface = Literal["qa", "norm"]
+
 
 class RedisSessionStore:
     # Deliberately duck-typed, NOT a SessionStore subclass: the SDK probes
@@ -33,7 +39,7 @@ class RedisSessionStore:
     # would make mypy flag every instantiation as abstract.
     __slots__ = ("_redis", "_surface")
 
-    def __init__(self, r: redis.Redis, *, surface: str) -> None:
+    def __init__(self, r: redis.Redis, *, surface: Surface) -> None:
         self._redis = r
         self._surface = surface
 
