@@ -385,8 +385,16 @@ surfaces use `run_once`).
   dir at deploy + `cleanupPeriodDays: 7` going forward.
 - claude-auth volume keeps OAuth creds; `CLAUDE_CONFIG_DIR=/app/.claude`
   unchanged; add `cleanupPeriodDays: 7` to its `settings.json`.
-- Quota: resume + cache-bust #42338 raises draw; ~5 % baseline leaves room;
-  check the "Agent SDK" usage line after 2026-06-15.
+- **Quota — VERIFIED 2026-06-10:** from 2026-06-15 `claude -p` / Agent SDK
+  usage moves OFF the subscription's weekly limit into a separate monthly
+  credit — **$200/month for Max 20x, billed at standard API rates**; the two
+  buckets do not commingle, and exhausting the credit STOPS the bot's Claude
+  features until the monthly refresh (banners, not crashes). The old "~5 % of
+  weekly" headroom math is OBSOLETE for the bot. This makes resume +
+  cache-bust #42338 a REAL credit cost (full transcript re-read at API rates
+  per resumed turn, Opus pricing). Check the "Agent SDK" Usage line in the
+  first days after the 15th to size actual draw; if it burns too fast:
+  (a) Plan-B lean memory, (b) enable extra usage, or (c) cap history length.
 - **Plan B (explicit):** if the SDK proves immature on prod, fall back to raw
   `claude -p --resume <sid>` inside the same `ClaudeProcessManager` — the
   Redis pointer logic, boundaries, banners, animation and ✏️ rule all stay;
