@@ -99,3 +99,75 @@ async def test_cancel_pending_cancels_the_tids_task() -> None:
     await asyncio.gather(task, return_exceptions=True)
     assert task.cancelled()
     assert 99 not in claude_runner._pending
+
+
+@pytest.mark.asyncio
+async def test_run_once_retry_event_edits_placeholder_banner() -> None:
+    # api_retry → the placeholder is EDITED with the retry banner (not a new
+    # message); the stream then ends normally. Kills the mutation that drops
+    # the retry-edit branch in run_once.
+    bot = AsyncMock()
+    bot.send_message.return_value = MagicMock(message_id=5)
+    mgr = _FakeMgr([_evt("retry", "2/10"), _evt("end", "готово")])
+
+    text, error = await run_once(
+        bot, chat_id=9, process_manager=_as_mgr(mgr), prompt="hi"
+    )
+
+    assert text == "готово"
+    assert error is None
+    edited = [c.kwargs.get("text", "") for c in bot.edit_message_text.call_args_list]
+    assert any("2/10" in t for t in edited)  # retry banner reached the placeholder
+
+
+@pytest.mark.asyncio
+async def test_run_once_compacting_event_edits_placeholder_banner() -> None:
+    bot = AsyncMock()
+    bot.send_message.return_value = MagicMock(message_id=5)
+    mgr = _FakeMgr([_evt("compacting", ""), _evt("end", "ok")])
+
+    text, error = await run_once(
+        bot, chat_id=9, process_manager=_as_mgr(mgr), prompt="hi"
+    )
+
+    assert text == "ok"
+    assert error is None
+    edited = [c.kwargs.get("text", "") for c in bot.edit_message_text.call_args_list]
+    assert any("🔄" in t for t in edited)  # compacting banner reached the placeholder
+
+
+@pytest.mark.asyncio
+async def test_leave_claude_surface_cancels_stops_and_runs_after() -> None:
+    # The unified catch-all: cancel the in-flight runner task, stop every
+    # manager's process, then run the surface-specific `after` cleanup.
+    started = asyncio.Event()
+
+    async def _never() -> None:
+        started.set()
+        await asyncio.Event().wait()
+
+    fire_and_forget_stream(_never(), tid=77, name="t-77")
+    await started.wait()
+    task = claude_runner._pending[77]
+
+    mgr_a = MagicMock()
+    mgr_b = MagicMock()
+    after = AsyncMock()
+
+    await claude_runner.leave_claude_surface(77, (mgr_a, mgr_b), after=after)
+    await asyncio.gather(task, return_exceptions=True)
+
+    assert task.cancelled()
+    mgr_a.stop_background.assert_called_once_with(77)
+    mgr_b.stop_background.assert_called_once_with(77)
+    after.assert_awaited_once()
+
+
+@pytest.mark.asyncio
+async def test_leave_claude_surface_is_safe_with_nothing_pending() -> None:
+    # Over-call safety: no runner task, no process — still runs `after`.
+    mgr = MagicMock()
+    after = AsyncMock()
+    await claude_runner.leave_claude_surface(404, (mgr,), after=after)
+    mgr.stop_background.assert_called_once_with(404)
+    after.assert_awaited_once()

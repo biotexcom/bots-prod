@@ -2,8 +2,10 @@ from __future__ import annotations
 
 import pytest
 from fakeredis.aioredis import FakeRedis
+from hypothesis import given
+from hypothesis import strategies as st
 
-from qa.repositories.redis_qa_session import RedisQASession
+from qa.repositories.redis_qa_session import RedisQASession, _trim_pairs
 
 _TTL = 86400
 
@@ -70,3 +72,38 @@ async def test_clear_removes_both_msg_ids_and_history(
     await session.clear(7)
     assert await session.get_msg_ids(7) == []
     assert await session.get_pairs(7) == []
+
+
+class TestTrimPairs:
+    """_trim_pairs: drop oldest WHOLE pairs until under both soft caps."""
+
+    def test_char_cap_drops_oldest(self) -> None:
+        big = "х" * 4000
+        pairs = [[big, big], ["q", "a"]]
+        assert _trim_pairs(pairs) == [["q", "a"]]  # 8000 chars > 6000 → oldest out
+
+    def test_single_huge_pair_never_dropped(self) -> None:
+        # «never below one pair»: one over-cap pair survives whole.
+        huge = [["х" * 5000, "х" * 5000]]
+        assert _trim_pairs(huge) == huge
+
+    def test_under_caps_unchanged(self) -> None:
+        pairs = [[f"q{i}", f"a{i}"] for i in range(5)]
+        assert _trim_pairs(pairs) == pairs
+
+    @given(
+        st.lists(
+            st.lists(st.text(max_size=1500), min_size=2, max_size=2),
+            max_size=30,
+        )
+    )
+    def test_property_suffix_and_caps(self, pairs: list[list[str]]) -> None:
+        trimmed = _trim_pairs(pairs)
+        # Result is a SUFFIX of the input (only oldest dropped, order kept).
+        assert trimmed == pairs[len(pairs) - len(trimmed) :]
+        if pairs:
+            assert trimmed  # never empties a non-empty history
+            assert trimmed[-1] == pairs[-1]  # newest always kept
+        if len(trimmed) > 1:  # caps hold unless the single-pair floor applies
+            assert len(trimmed) <= 20
+            assert sum(len(q) + len(a) for q, a in trimmed) <= 6000

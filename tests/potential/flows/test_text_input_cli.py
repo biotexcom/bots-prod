@@ -8,11 +8,14 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 from aiogram.exceptions import TelegramBadRequest
+from hypothesis import given
+from hypothesis import strategies as st
 from structlog.testing import capture_logs
 
 from libs.flows.text_input_llm import FlowStepAction, FlowStepCb
 from libs.i18n import _lang_var
 from libs.services.claude_process_manager import StreamEvent
+from potential.flows import text_input_cli
 from potential.flows.text_input_cli import (
     CliSaveContext,
     handle_confirm_callback,
@@ -739,3 +742,59 @@ class TestOutputLanguageDirective:
             data={"contact_id": 100}, is_alive=False, existing_text=None, lang="uz"
         )
         assert prompt.startswith("OUTPUT-LANGUAGE: uz\n")
+
+
+class TestTrimHistory:
+    """_trim_history: drop oldest WHOLE steps until under both soft caps."""
+
+    def test_under_caps_unchanged(self) -> None:
+        history = [{"in": f"i{n}", "out": f"o{n}"} for n in range(3)]
+        assert text_input_cli._trim_history(history) == history
+
+    def test_over_step_cap_drops_oldest_keeps_newest(self) -> None:
+        history = [{"in": f"i{n}", "out": f"o{n}"} for n in range(12)]
+        trimmed = text_input_cli._trim_history(history)
+        assert len(trimmed) == text_input_cli._MAX_HISTORY_STEPS
+        # OLDEST dropped (pop(0)), newest preserved — kills a pop()→newest mutant.
+        assert trimmed[0] == {"in": "i4", "out": "o4"}
+        assert trimmed[-1] == {"in": "i11", "out": "o11"}
+
+    def test_over_char_cap_drops_oldest(self) -> None:
+        big = "х" * 2000
+        history = [{"in": big, "out": big}, {"in": "a", "out": "b"}]
+        trimmed = text_input_cli._trim_history(history)
+        assert trimmed == [{"in": "a", "out": "b"}]  # 4000 chars > 3500 → oldest out
+
+    def test_single_huge_step_never_dropped(self) -> None:
+        # «never below one step»: one over-cap step survives whole.
+        huge = [{"in": "х" * 3000, "out": "х" * 3000}]
+        assert text_input_cli._trim_history(huge) == huge
+
+    def test_empty_stays_empty(self) -> None:
+        assert text_input_cli._trim_history([]) == []
+
+    def test_does_not_mutate_input(self) -> None:
+        history = [{"in": f"i{n}", "out": f"o{n}"} for n in range(12)]
+        snapshot = list(history)
+        text_input_cli._trim_history(history)
+        assert history == snapshot
+
+    @given(
+        st.lists(
+            st.fixed_dictionaries(
+                {"in": st.text(max_size=900), "out": st.text(max_size=900)}
+            ),
+            max_size=15,
+        )
+    )
+    def test_property_suffix_and_caps(self, history: list[dict[str, str]]) -> None:
+        trimmed = text_input_cli._trim_history(history)
+        # Result is a SUFFIX of the input (only oldest dropped, order kept).
+        assert trimmed == history[len(history) - len(trimmed) :]
+        if history:
+            assert trimmed  # never empties a non-empty history
+            assert trimmed[-1] == history[-1]  # newest always kept
+        if len(trimmed) > 1:  # caps hold unless the single-step floor applies
+            assert len(trimmed) <= text_input_cli._MAX_HISTORY_STEPS
+            chars = sum(len(h["in"]) + len(h["out"]) for h in trimmed)
+            assert chars <= text_input_cli._MAX_HISTORY_CHARS
