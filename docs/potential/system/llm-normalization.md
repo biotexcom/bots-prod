@@ -10,39 +10,50 @@ Cross-link only; never edit them here.
 
 | Surface | File · symbol |
 |---|---|
-| Text-input CLI flow (normalizer-only, moved out of `libs/`) | `potential/flows/text_input_cli.py` (`start_cli_normalization`, `_normalization_task`, `handle_confirm_callback`, `delete_cli_messages`, `_build_normalizer_prompt`, `_trim_history`) |
+| Text-input CLI flow (normalizer-only, moved out of `libs/`) | `potential/flows/text_input_cli.py` (`start_cli_normalization`, `_normalization_task`, `handle_confirm_callback`, `delete_cli_messages`, `_build_normalizer_prompt`, `_banner_keyboard`) |
 | Library text-input LLM router | `libs/flows/text_input_llm.py` (`create_text_input_llm_router`, `TextInputLLMConfig`, `FlowStepCb`/`FlowStepAction` — stay in `libs/`) |
-| CLI process manager (process-per-question) | `libs/services/claude_process_manager.py::ClaudeProcessManager` (`send()` spawns→reads→reaps; `_STREAM_IDLE_TIMEOUT`; `MODEL_OPUS`) |
-| Run-once helper (placeholder + animation) | `libs/services/claude_runner.py::run_once` (+ `fire_and_forget_stream`, `cancel_pending`, `leave_claude_surface`) |
-| Normalizer providers | `potential/providers/normalizer.py` (`NormalizerProcessManager` Opus, `TreatmentNormalizerProcessManager` Opus) |
+| Engine (Agent SDK, process-per-question) | `libs/services/claude_process_manager.py::ClaudeProcessManager` (`send()` drives SDK `query()`; `_STREAM_IDLE_TIMEOUT`; `_QUERY_SEMAPHORE`; `clear_memory`; `MODEL_OPUS`) |
+| Session memory store | `libs/services/redis_session_store.py::RedisSessionStore` (SDK `SessionStore` adapter: `append`/`load`/`delete` + pointer `get_pointer`/`set_pointer`/`clear`) |
+| Run-once helper (placeholder + two-phase animation) | `libs/services/claude_runner.py::run_once` (+ `fire_and_forget_stream`, `cancel_pending`, `leave_claude_surface`, `_animate`) |
+| Normalizer providers | `potential/providers/normalizer.py` (`NormalizerProcessManager` Opus, `TreatmentNormalizerProcessManager` Opus — both wired with `RedisSessionStore(surface="norm")`) |
 | Surface error banner | `potential/flows/normalizer_templates.py::NormalizerBannerTemplates.could_not_process` (the `unknown`-category catch-all, with «Отмена») |
 | Shared infra banners + classification | `libs/templates/claude_banners.py::ClaudeBannerTemplates` (`classify_error` → `ClassifiedError`) — shared by every Claude-CLI flow |
 | Spam guard during processing | `potential/middleware/normalizer_kill.py` (moved out of `libs/`; + content-filter) |
 | Per-action prompt | `libs/templates/flows.py::FlowPrompts` / per-action `ActionPrompts` |
 
-## Process-per-question (kills #3187 + the wedge)
+## Engine — Agent SDK `query()`, process-per-question (kills #3187 + the wedge)
 
-`ClaudeProcessManager.send()` spawns a FRESH `claude -p` per call, writes exactly
-ONE stdin message, reads stdout to completion, and reaps the process in a
-`finally` (`stop_background`). No second stdin write → the Claude-Code stdin-hang
-(#3187) cannot occur, and the busy lock is self-healing (process lifetime ==
-request). Conversation memory is NOT kept in a warm process or on Claude's disk
-(`--resume` is NOT used) — it lives in FSM data and is fed into each fresh prompt.
+`ClaudeProcessManager.send()` drives SDK `query(prompt,
+ClaudeAgentOptions(model, cwd, max_turns, tools, session_store, resume,
+max_buffer_size))`: the SDK spawns ONE CLI subprocess per call (the bundled
+self-contained binary in site-packages — no system npm CLI, no Node) and reaps
+it in its own `finally`. Process-per-question holds by construction; the
+stdin-hang (#3187) cannot occur; the busy lock is self-healing. The hand-rolled
+stream-json parsing is GONE — `api_retry`/`compact_boundary` arrive as
+`SystemMessage` subtypes, the answer as `ResultMessage`. The emitted event
+alphabet toward consumers is UNCHANGED: `{retry, compacting, end, error}`
+(drift-locked). A global `asyncio.Semaphore(2)` bounds concurrent CLI processes
+across ALL managers (RAM cap; the 3rd simultaneous question queues behind the
+animation). `stop(tid)` = cancel the runner task (`cancel_pending`) — the
+aclosing chain closes the SDK generator which reaps the CLI; `is_alive` and the
+`expected` reap-guard are deleted.
 
-`run_once(bot, chat_id, process_manager, prompt)` shows a placeholder message +
-a waiting animation (a fresh random phrase via `editMessageText` every ~1.5 s),
-consumes `send()` via `contextlib.aclosing` (so the process-reap `finally` runs
-even on cancel), and returns `(final_text, error)`. The Telegram draft surface
-(`stream_to_draft` / `send_message_draft`) is GONE — one editable placeholder is
-deleted when the answer is ready and the answer is sent fresh via `send_llm_text`
+`run_once(bot, chat_id, process_manager, prompt, remember=True)` shows a
+placeholder + the TWO-PHASE animation (`_animate`): phase 1 until the SDK `init`
+message (side-channel `on_init` → `asyncio.Event`) shows the launch phrase
+`⏳ Запускаюсь`/`⏳ Ishga tushyapman`; phase 2 the 31 thinking phrases. Dots walk
+`.`→`..`→`...` each 1.5 s tick; the phrase advances every 4th tick. It consumes
+`send()` via `contextlib.aclosing` (cleanup runs even on cancel) and returns
+`(final_text, error)`. The answer is sent fresh via `send_llm_text`
 (paragraph-split for >4096; never truncated).
 
-### Idle-timeout (replaces the whole-answer 60 s cap)
+### Idle-timeout (per-read)
 
-Each stdout read is wrapped in `asyncio.wait_for(proc.stdout.readline(),
-_STREAM_IDLE_TIMEOUT)` (120 s). Each line resets the window; it fires ONLY on real
-silence → emit `claude_process_stream_timeout` (with `idle_s`) → yield an `error`
-event (`"timeout"`) → the process is reaped in `finally`. A long-but-healthy Opus
+Each SDK message read is wrapped in `asyncio.timeout(_STREAM_IDLE_TIMEOUT)`
+(120 s). Each message resets the window; it fires ONLY on real silence → emit
+`claude_process_stream_timeout` (with `idle_s`) → yield an `error` event
+(`"timeout"`) → closing the iterator reaps the CLI. An idle timeout is NOT
+treated as a resume failure (no paid second attempt). A long-but-healthy Opus
 answer is never cut.
 
 ## Two normalizers (both Opus)
@@ -56,22 +67,39 @@ rules/prompt; ALL normalization runs on Opus 4.8 (design §2.7):
   `verdict_treatment` + `treatment_prolong`. Both APP-scope, `stop_all()` on
   shutdown.
 
-## Memory — full correction chronology + current-text anchor (FSM data)
+## Memory — SDK session store (full transcript) + current-text anchor
 
-`_build_normalizer_prompt` builds the prompt from FSM data:
-- **First input** (`normalizer_history == []`): a plain `КОНТЕКСТ`/`ВВОД` body, or
+| | Store | Written by | Fed by | Cleared when |
+|---|---|---|---|---|
+| Transcript | `claude:tr:norm:{sid}:{subpath\|-}` (Redis LIST of JSONL entries, TTL 7 d refreshed on append) | SDK mirror (automatic, batched per turn) | SDK `load()` on resume → temp config dir | deletion boundaries below + TTL |
+| Session pointer | `claude:sid:norm:{tid}` (STRING, TTL 7 d) | engine — re-captured from EVERY `ResultMessage` and overwritten (session-id-rotation defence) | next turn's `resume=` | same boundaries + TTL |
+| FSM scratch (`last_normalized_text`, `correction_count`, `cli_msg_ids`) | aiogram RedisStorage | flow logic | prompt anchor / save context | `state.clear()` at SAVE/CANCEL + 7-d TTL |
+
+Both normalizer tiers share surface `norm` (same cwd/model — one memory per
+manager-person). Resume failure (ANY SDK exception or `ResultMessage.is_error`
+on a resumed attempt) → ONE silent fresh retry + `claude_session_resume_failed`
+warning — never a banner; worst case the model forgets earlier turns and the
+anchor keeps the draft safe. A dropped mirror batch surfaces as
+`MirrorErrorMessage` → `claude_mirror_append_failed` warning (memory hole; the
+turn itself unaffected).
+
+`_build_normalizer_prompt` (keyed on `last_normalized_text`, the history
+chronology is GONE — the session remembers it):
+- **First input** (`last_normalized == ""`): a plain `КОНТЕКСТ`/`ВВОД` body, or
   a `ДЕЙСТВИЕ: дополнение лечения` body when `existing_text` is set.
-- **Every later correction**: the full `ИСТОРИЯ ПРАВОК` chronology (each
-  `{"in": raw, "out": normalized}` step) PLUS a `ТЕКУЩИЙ ТЕКСТ (правим его): …`
-  anchor carrying `last_normalized_text` — the model edits THIS text, never an
-  old draft. `_normalization_task` appends the step on success; `_trim_history`
-  drops oldest WHOLE steps over the soft cap (8 steps / 3500 chars).
+- **Every later correction**: ONLY `Менеджер просит: {raw}` + the
+  `ТЕКУЩИЙ ТЕКСТ (правим его): {last_normalized}` anchor — the anchor is the one
+  guard on the resume-failure fallback path.
 
-The history is reset at a fresh normalization ENTRY (first input calls
-`leave_claude_surface` → `state.update_data(normalizer_history=[],
-last_normalized_text="", correction_count=0)`), and the shared FSM is reset by
-`/start` (which also `cancel_pending(tid)`). Cleared on save-after-calendar /
-Cancel via the same catch-all + FSM `RedisStorage` 7-day TTL.
+### Deletion boundaries (design §2.3) — `clear_memory(tid)` on the manager
+
+| Boundary | Call site |
+|---|---|
+| Fresh normalization ENTRY (`if not last_normalized`) | `start_cli_normalization` → `leave_claude_surface` (cancels runner, stops queries, clears memory, resets FSM scratch) |
+| `[✅ Подтверждаю]` after a successful translate turn | `handle_confirm_callback` → `await process_manager.clear_memory(tid)` |
+| `[◀ Отмена]` at any point | `NormalizerKillMiddleware` → `stop_background(reason="cancel")` + `clear_memory` per manager type |
+| `/start` | frees the lock only (`cancel_pending` + FSM→None); memory dies at the next surface-entry catch-all |
+| Redis TTL 7 d | abandoned sessions self-expire |
 
 ## Flow (confirm-before-save)
 
@@ -89,10 +117,14 @@ confirm card) are distinct states with distinct content-filter rules:
 text-input `StatesGroup`s carry `waiting_normalizing` between `waiting_input` and
 `waiting_llm_review`; the content-filter drift-lock counts 20×3 = 60.
 
-3. `[✏️ Исправить]` → re-prompt, re-normalize (loop, history grows). `[◀ Отмена]`
-   → source surface, nothing written. `[✅ Подтверждаю]` (`handle_confirm_callback`)
-   → the consumer's SAVE path.
-4. Clarification (`❓`) → only `[◀ Отмена]` shown; the answer re-enters normalization.
+3. `[✏️ Исправить]` → re-prompt, re-normalize (loop; the session remembers every
+   prior turn). `[◀ Отмена]` → source surface, nothing written. `[✅ Подтверждаю]`
+   (`handle_confirm_callback`) → the consumer's SAVE path.
+4. Clarification (`❓`) → lands in `waiting_llm_review` (NOT `waiting_input` — the
+   uniform ✏️ rule, design §2.6) with `_banner_keyboard(None)` =
+   `[✏️ Исправить] [◀ Отмена]`; typed text is blocked by the review content-rule;
+   `✏️` → `waiting_input` → the answer re-enters normalization (the ❓ turn is in
+   session memory).
 
 Nothing is written to `candidate_events` until the consumer's SAVE — the
 normalizer only produces `full_ru/full_uz` text.
@@ -103,25 +135,37 @@ normalizer only produces `full_ru/full_uz` text.
 keys the stored fields off `current_lang()` (UNCHANGED): UZ UI → note in
 `full_uz`, `TRANSLATE TO RUSSIAN` fills `full_ru`; RU UI → note in `full_ru`,
 `TRANSLATE TO UZBEK LATIN` fills `full_uz`. The translate turn is its own fresh
-`run_once` process and is the ONLY turn NOT prefixed with `OUTPUT-LANGUAGE` (it
-states its own target). The empty-translation guard checks the translated field.
+`run_once` process, is the ONLY turn NOT prefixed with `OUTPUT-LANGUAGE` (it
+states its own target), and runs MEMORY-LESS (`remember=False`: no
+`session_store`, no `resume`, no pointer write — a self-contained one-shot that
+leaves no garbage transcripts). The empty-translation guard checks the
+translated field.
 
 ## Error categories & banners
 
 On a Claude-process error, `_normalization_task` / `handle_confirm_callback` call
 `ClaudeBannerTemplates.classify_error(error_text)` → `ClassifiedError(text,
-category, severity)`. Six `category` values (`auth`, `credit_limit`,
-`server_overloaded`, `timeout`, `rate_limit`, `unknown`) map to two `severity`
-values via `_SEVERITY`: **transient** (`server_overloaded`, `rate_limit`) →
-`logger.warning`, banner only; **serious** (`timeout`, `credit_limit`, `auth`,
-`unknown`) → `logger.error` (→ Telegram error topic). The generic `unknown`
-catch-all shows the surface banner `NormalizerBannerTemplates.could_not_process()`
-(«…или нажмите «Отмена».»); specific categories show their shared infra banner.
-The banner is sent on the SOURCE surface with a `[◀ Отмена]` button; no event is
-written; the trainee re-enters via the same button. Process-per-question already
-reaped the process in `run_once`'s `finally` — no deliberate `stop_background`
-kill remains in the CLI (the only deliberate kill is the Cancel-button
-`normalizer_kill` middleware, `reason="cancel"`).
+category)`. Six `category` values (`auth`, `credit_limit`, `server_overloaded`,
+`timeout`, `rate_limit`, `unknown`); the transient/serious severity split is
+DELETED (design §2.5) — `log_claude_error` is the ONE routing choke point and it
+is `logger.error` unconditionally → EVERY category reaches the Telegram error
+topic. The generic `unknown` catch-all shows the surface banner
+`NormalizerBannerTemplates.could_not_process()`; specific categories show their
+shared infra banner.
+
+**Banner keyboards (`_banner_keyboard(category)`, design §2.4):**
+- recoverable (`server_overloaded`, `timeout`, `rate_limit`, `unknown`, `None` =
+  unclassified crash) → `[✏️ Исправить] [◀ Отмена]` — `✏️` fires the existing
+  review→input edit handler so the manager retries in place; the session memory
+  survives the retry.
+- fatal (`credit_limit`, `auth` — `_FATAL_CATEGORIES`) → `[◀ Отмена]` only.
+
+The banner is sent on the SOURCE surface (the flow leaves the busy window for
+`waiting_llm_review` BEFORE sending — the translation-error branch restores
+`pre_confirm_state` first, design edge 13); no event is written. Process-per-
+question already reaped the process — no deliberate `stop_background` kill
+remains in the CLI (the only deliberate kill is the Cancel-button
+`normalizer_kill` middleware, `reason="cancel"`, which also clears memory).
 
 ## Notes
 

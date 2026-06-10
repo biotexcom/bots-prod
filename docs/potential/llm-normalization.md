@@ -45,7 +45,7 @@ Manager types a short note (diagnosis, reason, doctor's instructions, etc.).
 
 ### 2.2. Bot processes
 
-While the bot is working, a single status message appears with a short rotating phrase that changes every ~1.5 seconds. That one status message is replaced by the answer when it is ready — there is no live word-by-word typing.
+While the bot is working, a single status message animates in TWO honest phases: first a short "starting up" phrase (⏳ — see the §"Status" table) while the model boots, then the rotating thinking phrases. In both phases the trailing dots walk (`.` → `..` → `...`) every ~1.5 seconds; the thinking phrase itself changes every ~6 seconds. That one status message is replaced by the answer when it is ready — there is no live word-by-word typing.
 
 ### 2.3. Bot shows normalized result
 
@@ -92,20 +92,21 @@ Sometimes the bot doesn't understand the input and asks a clarifying question (s
 ```
 ❓ Clarify: doxycycline for how many days?
 
-[◀ Cancel]
+[✏️ Edit]  [◀ Cancel]
 ```
 
-Only `[◀ Cancel]` is shown (no `[✅]` or `[✏️]`). Manager answers with text → bot processes → shows the normalized result with all three buttons.
+The ❓ screen is buttons-only — typing directly on it is blocked with the "use the menu buttons" notice. To answer: press `✏️ Edit`, the bot asks for text («Enter text…»), the manager types the answer → bot processes → shows the normalized result with all three buttons. The bot remembers the ❓ question, so the answer is understood in its context. `◀ Cancel` drops the whole note as everywhere else.
+
+**THE one rule:** typing reaches the model ONLY after the bot asks for text («Enter text…»). Every other screen — the confirm card, the ❓ question, an error banner — is buttons-only and blocks typed text with a notice.
 
 ### 2.6. Error
 
-If the bot fails to process the text, it returns to the card with a bilingual error message and only `[◀ Cancel]`. Nothing is saved — the manager can cancel and re-enter. There are six possible messages (verbatim in the §"Error messages" table below). Most are temporary (just retry); two say "tell the developer" and are also reported automatically:
-- Couldn't process — try again or Cancel (the generic catch-all)
-- Server temporarily down
-- The model did not answer (timeout)
-- Request limit reached
-- Daily limit reached
-- Access failure
+If the bot fails to process the text, it shows a bilingual error message. Nothing is saved. There are six possible messages (verbatim in the §"Error messages" table below); the buttons depend on the kind of failure:
+
+- **Recoverable** (the generic "couldn't process" catch-all, server temporarily down, the model did not answer, request limit reached) → the banner carries `[✏️ Edit] [◀ Cancel]`. Press `✏️ Edit` to retry in place: the bot asks for text and the manager re-sends — everything already agreed in this note (earlier corrections, the ❓ exchange) survives the retry.
+- **Fatal** ("daily limit reached", "access failure" — both say "tell the developer" and are reported to the developer automatically) → only `[◀ Cancel]` (retrying is pointless until it is fixed).
+
+Every failure, recoverable or fatal, is reported to the developer automatically — the manager never needs to forward an error.
 
 While the bot retries it may briefly show a "retrying, please wait" status; while it compacts a long context — a "compacting context, please wait" status. Both verbatim in the §"Status" table below.
 
@@ -114,7 +115,7 @@ While the bot retries it may briefly show a "retrying, please wait" status; whil
 Typed text that arrives at the wrong moment is blocked instantly (no delay, no queuing), but the notice depends on **which** screen is showing:
 
 - **While the model is typing** (the animated status, before the result appears) → the "wait for the model's reply" notice.
-- **On the confirm card** (the result is shown with `[✅ Confirm] [✏️ Edit] [◀ Cancel]`) → the "use the menu buttons" notice. The three buttons themselves always work — only *typed* text is rejected here, because the model has already answered and the manager is meant to tap, not type.
+- **On any buttons-only screen** — the confirm card, the ❓ clarification, an error banner → the "use the menu buttons" notice. The buttons themselves always work — only *typed* text is rejected, because the manager is meant to tap (✏️ first when she wants to type).
 
 Both notices (and every "wrong message type" reply across the bot — "please send text", "use the menu buttons", verbatim in the §"Spam-block / wrong-type replies" table below) follow the user's language: a Russian user sees the Russian text, an Uzbek user the Uzbek text.
 
@@ -140,7 +141,7 @@ The text is automatically translated and saved. Depending on the action:
 
 When adding to an **existing treatment** (e.g. doctor prescribed another drug), the bot combines the new input with the existing treatment text into one coherent description. The same `[✅ Confirm] [✏️ Edit] [◀ Cancel]` buttons appear.
 
-> All notes are processed by a high-accuracy model, so an answer may take a little longer than a one-word reply. Across several `[✏️ Edit]` corrections of the same note, the bot remembers the running edit history and keeps tidying the same current text — it never loses earlier medical details. That memory is reset when the note is saved, cancelled, or a brand-new note is started.
+> All notes are processed by a high-accuracy model, so an answer may take a little longer than a one-word reply. Across several `[✏️ Edit]` corrections of the same note, the model remembers the WHOLE conversation about it — every earlier correction and any ❓ clarification exchange — and keeps tidying the same current text, never losing earlier medical details. That memory is cleared when the note is confirmed (`✅`), cancelled (`◀`), or a brand-new note is started.
 
 ## 4. Cancel
 
@@ -193,6 +194,7 @@ Complete reference of every on-screen string this flow can show. Uzbek is verbat
 
 | RU | UZ |
 |---|---|
+| `⏳ Запускаюсь` | `⏳ Ishga tushyapman` |
 | `⏳ Повторная попытка (…), подождите...` | `⏳ Qayta urinish (…), kuting...` |
 | `🔄 Контекст сжимается, подождите...` | `🔄 Kontekst siqilmoqda, kuting...` |
 

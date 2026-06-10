@@ -10,12 +10,20 @@ works). It does not touch обзвон, the webapp, or deployment.
 
 ## 2. Как пользоваться
 1. The manager opens the ❓ tab and types a question in plain language.
-2. While the assistant is thinking, a single status message shows a short
-   rotating phrase that changes every ~1.5 seconds — temporary and plain.
+2. While the assistant is thinking, a single status message animates in TWO
+   honest phases: first a short «starting up» phrase (⏳) while the assistant
+   boots, then the rotating thinking phrases. In both phases the trailing dots
+   walk (`.` → `..` → `...`) every ~1.5 seconds; the thinking phrase itself
+   changes every ~6 seconds.
 3. That status message is replaced by the answer (one formatted reply — no live
-   word-by-word typing). The assistant remembers the earlier questions and answers
-   of THIS visit, so follow-ups keep context; that memory is cleared when the
-   manager leaves the ❓ tab.
+   word-by-word typing). The assistant remembers the WHOLE conversation of THIS
+   visit — including what it looked up to answer earlier questions — so
+   follow-ups keep full context. That memory is cleared when the manager leaves
+   the ❓ tab and on `/start`.
+4. If the assistant has a rare memory hiccup, it is invisible: the assistant
+   may forget the visit's earlier turns but ALWAYS answers the current question.
+5. On a failure a ⚠️ banner appears instead of the answer — just ask again; the
+   next question types straight away (no buttons needed on this tab).
 
 ## 3. Как выглядит ответ
 - **Formatting shows.** Important terms appear in **bold** or *italic*, and a
@@ -32,7 +40,8 @@ works). It does not touch обзвон, the webapp, or deployment.
 
 | | RU | UZ |
 |---|---|---|
-| Thinking status | a rotating phrase, changing ~every 1.5 s | a rotating phrase, changing ~every 1.5 s |
+| Starting up (phase 1, walking dots) | `⏳ Запускаюсь` | `⏳ Ishga tushyapman` |
+| Thinking status (phase 2) | a rotating phrase + walking dots | a rotating phrase + walking dots |
 | Server busy | `⚠️ Сервер временно недоступен.` | `⚠️ Server vaqtincha ishlamayapti.` |
 | Couldn't answer (retry) | `⚠️ Не получилось ответить. Задайте вопрос ещё раз.` | `⚠️ Javob berib bo'lmadi. Savolni qaytadan yuboring.` |
 | No answer / didn't know | the assistant says it answers only about Потенциальные | `Men faqat Potensial haqida javob beraman.` |
