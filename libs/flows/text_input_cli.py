@@ -5,16 +5,14 @@ Manager writes → Claude normalizes + streams → manager confirms/corrects →
 
 from __future__ import annotations
 
-import asyncio
 import contextlib
-import random
 import re
 import time
 from dataclasses import dataclass
 
 import structlog
 from aiogram import Bot
-from aiogram.exceptions import TelegramBadRequest, TelegramNotFound, TelegramRetryAfter
+from aiogram.exceptions import TelegramBadRequest, TelegramNotFound
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
 from aiogram.types import CallbackQuery, InlineKeyboardMarkup, Message
@@ -22,11 +20,7 @@ from aiogram.types import CallbackQuery, InlineKeyboardMarkup, Message
 from libs.flows.text_input_llm import FlowStepAction, FlowStepCb
 from libs.i18n import current_lang
 from libs.services.claude_process_manager import ClaudeProcessManager
-from libs.services.claude_streaming import (
-    fire_and_forget_stream,
-    stream_to_draft,
-    waiting_animation,
-)
+from libs.services.claude_runner import fire_and_forget_stream, run_once
 from libs.telegram.colored_button import styled_button
 from libs.telegram.llm_message import send_llm_text
 from libs.templates.claude_streaming import ClaudeStreamingTemplates
@@ -178,6 +172,7 @@ async def start_cli_normalization(
             entity_id=entity_id,
             cli_msg_ids=cli_msg_ids,
         ),
+        tid=tid,
         name=f"normalizer-{tid}",
     )
 
@@ -192,7 +187,7 @@ async def _normalization_task(
     entity_id: int,
     cli_msg_ids: list[int],
 ) -> None:
-    final_text, error_text = await stream_to_draft(bot, tid, process_manager, prompt)
+    final_text, error_text = await run_once(bot, tid, process_manager, prompt)
 
     current = await state.get_state()
     if current is None or "waiting_normalizing" not in current:
@@ -334,33 +329,12 @@ async def handle_confirm_callback(
     final_uz = last_text if lang == "uz" else ""
     await state.set_state(NormalizerLockSG.waiting_translation)
 
-    draft_id = random.randint(1, 2**31 - 1)
-    translate_wait = asyncio.create_task(
-        waiting_animation(bot, tid, draft_id),
+    # The translate turn is its own fresh process behind the placeholder +
+    # animation (run_once owns that transient message); it is deliberately NOT
+    # OUTPUT-LANGUAGE-prefixed — `_translate_prompt` states its own target.
+    translated, translate_error_text = await run_once(
+        bot, tid, process_manager, _translate_prompt(lang, last_text)
     )
-    translate_prompt = _translate_prompt(lang, last_text)
-    translated = ""
-    translate_error_text: str | None = None
-    try:
-        async for event in process_manager.send(tid, translate_prompt):
-            if event.kind == "text":
-                translated = event.text
-            elif event.kind == "end":
-                translated = event.text or translated
-                break
-            elif event.kind == "error":
-                translate_error_text = event.text
-                break
-    finally:
-        translate_wait.cancel()
-        # Blank the translation waiting-animation draft immediately so its last
-        # visible frame ("Настраиваю ответ.") does not linger until the draft's
-        # server-side TTL (~10s) under the freshly re-rendered card. Writing the
-        # zero-width frame to the SAME draft_id is what hides it — mirrors
-        # stream_to_draft's finally. A plain send_message would only create an
-        # unrelated bubble and leave the draft visible.
-        with contextlib.suppress(TelegramBadRequest, TelegramRetryAfter):
-            await bot.send_message_draft(chat_id=tid, draft_id=draft_id, text="​")
 
     if translate_error_text is not None or not translated:
         # Empty translation (process crash / blank output) is a #6 crash → serious

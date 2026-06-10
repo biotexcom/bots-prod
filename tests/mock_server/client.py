@@ -118,7 +118,7 @@ async def _drain_all_renders() -> None:
 
     await drain_pending_calendar_edits()
 
-    from libs.services.claude_streaming import drain_pending_streams
+    from libs.services.claude_runner import drain_pending_streams
 
     await drain_pending_streams()
 

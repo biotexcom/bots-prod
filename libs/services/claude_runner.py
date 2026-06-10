@@ -1,0 +1,161 @@
+"""Shared Claude runner — placeholder + waiting animation + run-once, fire-and-forget."""
+
+from __future__ import annotations
+
+import asyncio
+import contextlib
+from collections.abc import Awaitable, Callable, Coroutine
+from typing import Any
+
+import structlog
+from aiogram import Bot
+from aiogram.exceptions import (
+    TelegramBadRequest,
+    TelegramForbiddenError,
+    TelegramNotFound,
+    TelegramRetryAfter,
+)
+
+from libs.services.claude_process_manager import ClaudeProcessManager
+from libs.templates.claude_streaming import ClaudeStreamingTemplates
+from libs.templates.waiting_phrases import get_random_phrase
+
+logger = structlog.get_logger(__name__)
+
+# editMessageText is flood-safe at ~1 edit/s/message; 1.5 s leaves margin (design §2.4).
+_ANIM_INTERVAL: float = 1.5
+_TG_EDIT_ERRORS = (TelegramBadRequest, TelegramNotFound, TelegramRetryAfter)
+
+# Per-tid in-flight runner tasks (design §2.10/§4.1): a dict (not a set) so cleanup
+# can cancel exactly one trainee's task. drain_pending_streams() is still called by
+# the mock client _drain_all_renders (tests/mock_server, testing.md §21).
+_pending: dict[int, asyncio.Task[None]] = {}
+
+
+def _on_done(task: asyncio.Task[None]) -> None:
+    for tid, t in list(_pending.items()):
+        if t is task:
+            del _pending[tid]
+            break
+    if not task.cancelled() and (exc := task.exception()) is not None:
+        logger.error("claude_stream_error", task_name=task.get_name(), exc_info=exc)
+
+
+def fire_and_forget_stream(
+    coro: Coroutine[Any, Any, None], *, tid: int, name: str
+) -> None:
+    task = asyncio.create_task(coro, name=name)
+    _pending[tid] = task
+    task.add_done_callback(_on_done)
+
+
+def cancel_pending(tid: int) -> None:
+    """Cancel a trainee's in-flight runner task (its send() finally reaps the proc)."""
+    task = _pending.get(tid)
+    if task is not None and not task.done():
+        task.cancel()
+
+
+async def drain_pending_streams() -> None:
+    if _pending:
+        await asyncio.gather(*_pending.values(), return_exceptions=True)
+
+
+async def _animate(bot: Bot, chat_id: int, message_id: int) -> None:
+    """Edit the placeholder with a fresh random phrase every ~1.5 s until cancelled."""
+    while True:
+        await asyncio.sleep(_ANIM_INTERVAL)
+        with contextlib.suppress(*_TG_EDIT_ERRORS):
+            await bot.edit_message_text(
+                chat_id=chat_id,
+                message_id=message_id,
+                text=get_random_phrase(),
+                parse_mode=None,
+            )
+
+
+async def run_once(
+    bot: Bot,
+    chat_id: int,
+    process_manager: ClaudeProcessManager,
+    prompt: str,
+) -> tuple[str, str | None]:
+    """Run one fresh Claude process behind a placeholder + waiting animation.
+
+    Returns (final_text, error). The caller renders the final answer/banner and
+    tracks message ids; this helper owns ONLY the transient placeholder.
+    """
+    try:
+        placeholder = await bot.send_message(
+            chat_id, get_random_phrase(), parse_mode=None
+        )
+    except TelegramForbiddenError as e:
+        # Bot blocked before we could even show a placeholder — never silently die.
+        logger.error("claude_placeholder_send_failed", tid=chat_id, error=str(e))
+        return "", f"placeholder send failed: {e}"
+
+    anim = asyncio.create_task(
+        _animate(bot, chat_id, placeholder.message_id), name=f"claude-anim-{chat_id}"
+    )
+    answer = ""
+    error_text: str | None = None
+    try:
+        # aclosing → send()'s finally (process reap) runs even if WE are cancelled.
+        async with contextlib.aclosing(
+            process_manager.send(chat_id, prompt)
+        ) as stream:
+            async for event in stream:
+                if event.kind == "end":
+                    answer = event.text or answer
+                    break
+                if event.kind == "error":
+                    error_text = event.text
+                    break
+                if event.kind == "retry":
+                    with contextlib.suppress(*_TG_EDIT_ERRORS):
+                        await bot.edit_message_text(
+                            chat_id=chat_id,
+                            message_id=placeholder.message_id,
+                            text=ClaudeStreamingTemplates.retry_message(event.text),
+                            parse_mode=None,
+                        )
+                elif event.kind == "compacting":
+                    with contextlib.suppress(*_TG_EDIT_ERRORS):
+                        await bot.edit_message_text(
+                            chat_id=chat_id,
+                            message_id=placeholder.message_id,
+                            text=ClaudeStreamingTemplates.compacting_message(),
+                            parse_mode=None,
+                        )
+    except OSError as e:
+        # subprocess spawn / pipe failure → standard error banner upstream.
+        error_text = f"process spawn/stream failed: {e}"
+    finally:
+        # Ordering (design §16): cancel the animation FIRST, await it, THEN delete
+        # the placeholder — a late animation edit racing the delete only hits a
+        # suppressed TelegramBadRequest.
+        anim.cancel()
+        with contextlib.suppress(asyncio.CancelledError):
+            await anim
+        with contextlib.suppress(TelegramBadRequest, TelegramNotFound):
+            await bot.delete_message(chat_id, placeholder.message_id)
+
+    return answer, error_text
+
+
+async def leave_claude_surface(
+    tid: int,
+    managers: tuple[ClaudeProcessManager, ...],
+    *,
+    after: Callable[[], Awaitable[None]] | None = None,
+) -> None:
+    """Unified catch-all cleanup (design §4.1): cancel the in-flight runner task,
+    stop every given manager's process for this tid (free if none), then run the
+    surface-specific memory-clear + state-reset (`after`). Safe to over-call:
+    stop_background on an absent process is a no-op."""
+    cancel_pending(tid)
+    for manager in managers:
+        manager.stop_background(tid)
+    if after is not None:
+        await after()
+    logger.info("claude_surface_left", tid=tid)

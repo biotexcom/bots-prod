@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import json
-from collections.abc import AsyncIterator
+from collections.abc import AsyncGenerator
 from dataclasses import dataclass
 from typing import Literal
 
@@ -204,7 +204,9 @@ class ClaudeProcessManager:
         for tid in tids:
             await self.stop(tid)
 
-    async def send(self, telegram_id: int, question: str) -> AsyncIterator[StreamEvent]:
+    async def send(
+        self, telegram_id: int, question: str
+    ) -> AsyncGenerator[StreamEvent, None]:
         # Process-per-question (design §2.1): a FRESH `claude -p` for every question,
         # exactly ONE stdin message, read stdout to completion, then exit. No second
         # stdin write → the #3187 stdin-hang cannot occur; the process lifetime ==
@@ -221,7 +223,6 @@ class ClaudeProcessManager:
         await proc.stdin.drain()
         logger.info("claude_process_message_sent", tid=telegram_id, question=question)
 
-        thinking = ""
         answer = ""
 
         try:
@@ -249,14 +250,18 @@ class ClaudeProcessManager:
                 raw = parse_stream_line(line)
                 if raw is None:
                     continue
-                if raw.kind == "thinking_delta":
-                    thinking += raw.text
-                    yield StreamEvent(kind="thinking", text=thinking)
-                elif raw.kind == "text_delta":
+                # run_once ignores per-token deltas; accumulate `answer` as the
+                # empty-`result` fallback and surface only status/terminal events.
+                if raw.kind == "text_delta":
                     answer += raw.text
-                    yield StreamEvent(kind="text", text=answer)
-                elif raw.kind in ("thinking", "text"):
+                elif raw.kind == "text":
+                    answer = raw.text or answer
+                elif raw.kind in ("thinking", "thinking_delta"):
                     continue
+                elif raw.kind == "retry":
+                    yield StreamEvent(kind="retry", text=raw.text)
+                elif raw.kind == "compacting":
+                    yield StreamEvent(kind="compacting", text="")
                 elif raw.kind == "end":
                     logger.info(
                         "claude_process_stream_end",
@@ -273,8 +278,6 @@ class ClaudeProcessManager:
                     )
                     yield StreamEvent(kind="error", text=raw.text)
                     return
-                else:
-                    yield StreamEvent(kind=raw.kind, text=raw.text)
 
             stderr_text = ""
             if proc.stderr:

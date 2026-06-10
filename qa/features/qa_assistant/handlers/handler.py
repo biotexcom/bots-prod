@@ -10,7 +10,7 @@ from aiogram.types import Message
 from dishka.integrations.aiogram import FromDishka, inject
 
 from libs.services.claude_process_manager import ClaudeProcessManager
-from libs.services.claude_streaming import fire_and_forget_stream, stream_to_draft
+from libs.services.claude_runner import fire_and_forget_stream, run_once
 from libs.telegram.llm_message import send_llm_text
 from libs.templates.claude_streaming import ClaudeStreamingTemplates
 from qa.features.qa_assistant.states import QASg
@@ -33,7 +33,7 @@ async def on_question_logic(
     qa_session: RedisQASession,
     state: FSMContext,
 ) -> None:
-    final_text, error_text = await stream_to_draft(
+    final_text, error_text = await run_once(
         bot,
         telegram_id,
         process_manager,
@@ -90,6 +90,7 @@ async def on_question(
             qa_session=qa_session,
             state=state,
         ),
+        tid=tid,
         name=f"qa-stream-{tid}",
     )
 

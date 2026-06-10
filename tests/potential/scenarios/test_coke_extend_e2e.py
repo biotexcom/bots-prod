@@ -1,21 +1,13 @@
 """E2E: full КОК-extend chain through the real dispatcher + mock server.
 
-Click [📅 Продлить] → type a reason → CLI normalizes (streamed draft) →
+Click [📅 Продлить] → type a reason → CLI normalizes (placeholder + animation) →
 [✅ Подтвердить] → translation step → `extend_coke` writes the event → card
-re-renders. This is the chain the lower-level test_text_input_cli_draft_flow.py
-does NOT cover (it calls handle_confirm_callback directly).
+re-renders. This is the chain the lower-level unit tests do NOT cover (they call
+handle_confirm_callback directly).
 
-Asserts the user-visible outcome of the draft-blank fix end-to-end: after the
-card re-renders, NO streaming draft is left showing a waiting phrase — every
-draft frame is blanked (zero-width).
-
-The waiting animation is patched to a deterministic one-frame coroutine: it
-emits a single "Настраиваю ответ." frame, then parks. `_fake_send` yields once
-to let that frame land before the stream ends. This makes the test
-regression-catching: WITHOUT the fix the translation draft keeps that frame
-(the old finally sent an unrelated real message and never blanked the draft),
-so the "all drafts blank" assertion fails. A fully-silent animation would
-false-pass, since the old code would simply never create the translation draft.
+Asserts the user-visible outcome end-to-end: the extension event persists AND
+no transient waiting-phrase placeholder is left dangling after the card
+re-renders (run_once deletes its placeholder when the answer is ready).
 """
 
 from __future__ import annotations
@@ -23,7 +15,6 @@ from __future__ import annotations
 import asyncio
 from collections.abc import AsyncIterator
 from datetime import date
-from unittest.mock import patch
 
 import asyncpg
 import pytest
@@ -32,6 +23,7 @@ from db.migrate import run_migrations
 from libs.flows.text_input_llm import FlowStepAction, FlowStepCb
 from libs.services.claude_process_manager import StreamEvent
 from libs.templates.main_keyboard import TabSwitch
+from libs.templates.waiting_phrases import _PHRASES
 from potential.features.potential_pipeline.callbacks import (
     PeriodSub,
     PeriodSubAction,
@@ -52,23 +44,8 @@ pytestmark = [
 ]
 
 _TID = 70_007
-_ZERO_WIDTH = "​"
 _REASON = "Врач назначил вторую упаковку КОК."
-_WAIT_FRAME = "🔧 Настраиваю ответ."
-
-
-async def _one_frame_animation(bot: object, chat_id: int, draft_id: int) -> None:
-    """Emit exactly one waiting frame, then park until cancelled in the finally.
-
-    Sending the frame fully (awaited) before parking makes ordering
-    deterministic: frame lands, then the flow's finally blanks the draft. The
-    cancel hits the sleep, never an in-flight send, so there is no race.
-    """
-    await bot.send_message_draft(  # type: ignore[attr-defined]
-        chat_id=chat_id, draft_id=draft_id, text=_WAIT_FRAME
-    )
-    while True:  # pragma: no cover - cancelled while sleeping
-        await asyncio.sleep(3600)
+_WAITING_PHRASES = {phrase for pair in _PHRASES for phrase in pair}
 
 
 async def _fake_send(chat_id: int, prompt: str) -> AsyncIterator[StreamEvent]:
@@ -130,33 +107,28 @@ async def test_coke_extend_full_chain_blanks_draft_and_persists_event(  # type: 
     pm.is_alive = lambda _tid: True
 
     # --- Drive the chain through the real dispatcher. ------------------------
-    with (
-        patch("libs.services.claude_streaming.waiting_animation", _one_frame_animation),
-        patch("libs.flows.text_input_cli.waiting_animation", _one_frame_animation),
-    ):
-        await e2e_bot.send_message("/start")
-        await e2e_bot.click_button(TabSwitch(to="potential").pack())
-        await e2e_bot.click_button(PotListOpen(contact_id=contact.id).pack())
+    await e2e_bot.send_message("/start")
+    await e2e_bot.click_button(TabSwitch(to="potential").pack())
+    await e2e_bot.click_button(PotListOpen(contact_id=contact.id).pack())
 
-        # [📅 Продлить] → enters waiting_input, edits card to the prompt.
-        await e2e_bot.click_button(
-            PeriodSub(action=PeriodSubAction.COKE_EXTEND, contact_id=contact.id).pack()
-        )
-        # Type the reason → CLI normalization → review with [✅ Подтвердить].
-        await e2e_bot.send_message(_REASON)
-        # Confirm → translation → extend_coke → card re-render.
-        await e2e_bot.click_button(FlowStepCb(step=FlowStepAction.CONFIRM).pack())
+    # [📅 Продлить] → enters waiting_input, edits card to the prompt.
+    await e2e_bot.click_button(
+        PeriodSub(action=PeriodSubAction.COKE_EXTEND, contact_id=contact.id).pack()
+    )
+    # Type the reason → CLI normalization → review with [✅ Подтвердить].
+    await e2e_bot.send_message(_REASON)
+    # Confirm → translation → extend_coke → card re-render.
+    await e2e_bot.click_button(FlowStepCb(step=FlowStepAction.CONFIRM).pack())
 
     # --- Assert: extension persisted. ---------------------------------------
     post = compute_coke(await repo.get_for_contact(contact.id), now=date(2026, 5, 30))
     assert post.kind == CokeKind.ACTIVE
     assert post.extension_count == 1, "продление должно записать coke_extended событие"
 
-    # --- Assert: no streaming draft is left showing a waiting phrase. --------
-    drafts = e2e_bot.get_drafts()
-    assert drafts, "flow must have streamed at least one draft"
-    for draft in drafts:
-        assert draft.text == _ZERO_WIDTH, (
-            f"draft {draft.draft_id} left dangling with {draft.text!r} "
-            f"instead of being blanked before the card re-rendered"
-        )
+    # --- Assert: no transient waiting-phrase placeholder is left dangling. ---
+    # run_once sends a placeholder + animation, then deletes it when the answer
+    # is ready — no waiting phrase should linger after the card re-rendered.
+    live_bot_texts = {m.text for m in e2e_bot.get_bot_messages()}
+    assert not (live_bot_texts & _WAITING_PHRASES), (
+        "a waiting-phrase placeholder was left dangling instead of being deleted"
+    )

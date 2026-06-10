@@ -273,16 +273,23 @@ class TestClaudeProcessManagerSend:
         mgr = ClaudeProcessManager(cwd="/tmp/qa")
         await mgr.start(42)
 
+        # run_once ignores per-token deltas → send() no longer yields text/thinking;
+        # only the terminal `end` (with the full result) is surfaced.
         events = [ev async for ev in mgr.send(42, "question?")]
         kinds = [e.kind for e in events]
-        assert "thinking" in kinds
-        assert "text" in kinds
+        assert "thinking" not in kinds
+        assert "text" not in kinds
         assert "end" in kinds
         end_event = next(e for e in events if e.kind == "end")
         assert end_event.text == "Hello world"
 
     @patch("libs.services.claude_process_manager.asyncio.create_subprocess_exec")
-    async def test_send_accumulates_text(self, mock_exec: AsyncMock) -> None:
+    async def test_send_accumulates_text_deltas_into_end_fallback(
+        self, mock_exec: AsyncMock
+    ) -> None:
+        # No explicit `result` line → text_deltas accumulate into the final `end`
+        # event when stdout closes (the empty-result fallback). Deltas are no
+        # longer yielded individually.
         proc = make_mock_process(
             [
                 {
@@ -301,21 +308,16 @@ class TestClaudeProcessManagerSend:
                         "delta": {"type": "text_delta", "text": "B"},
                     },
                 },
-                {
-                    "type": "result",
-                    "subtype": "success",
-                    "is_error": False,
-                    "result": "AB",
-                },
             ]
         )
         mock_exec.return_value = proc
         mgr = ClaudeProcessManager(cwd="/tmp/qa")
         await mgr.start(42)
 
-        text_events = [ev async for ev in mgr.send(42, "q") if ev.kind == "text"]
-        assert text_events[0].text == "A"
-        assert text_events[1].text == "AB"
+        events = [ev async for ev in mgr.send(42, "q")]
+        assert [e.kind for e in events if e.kind == "text"] == []
+        assert events[-1].kind == "end"
+        assert events[-1].text == "AB"
 
     @patch("libs.services.claude_process_manager.asyncio.create_subprocess_exec")
     async def test_send_error_result(self, mock_exec: AsyncMock) -> None:

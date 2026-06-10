@@ -10,7 +10,6 @@ from __future__ import annotations
 import asyncio
 from collections.abc import AsyncIterator
 from datetime import date
-from unittest.mock import patch
 
 import asyncpg
 import pytest
@@ -38,14 +37,6 @@ pytestmark = [
 
 _TID = 70_007
 _REASON = "Врач назначил вторую упаковку КОК."
-
-
-async def _one_frame_animation(bot: object, chat_id: int, draft_id: int) -> None:
-    await bot.send_message_draft(  # type: ignore[attr-defined]
-        chat_id=chat_id, draft_id=draft_id, text="🔧 Настраиваю ответ."
-    )
-    while True:  # pragma: no cover - cancelled while sleeping
-        await asyncio.sleep(3600)
 
 
 async def _fake_send(chat_id: int, prompt: str) -> AsyncIterator[StreamEvent]:
@@ -100,22 +91,18 @@ async def test_coke_extend_confirm_reposts_card(  # type: ignore[no-untyped-def]
     pm.is_alive = lambda _tid: True
     redis = e2e_bot._redis
 
-    with (
-        patch("libs.services.claude_streaming.waiting_animation", _one_frame_animation),
-        patch("libs.flows.text_input_cli.waiting_animation", _one_frame_animation),
-    ):
-        await e2e_bot.send_message("/start")
-        await e2e_bot.click_button(TabSwitch(to="potential").pack())
-        await e2e_bot.click_button(PotListOpen(contact_id=contact.id).pack())
+    await e2e_bot.send_message("/start")
+    await e2e_bot.click_button(TabSwitch(to="potential").pack())
+    await e2e_bot.click_button(PotListOpen(contact_id=contact.id).pack())
 
-        card_msg_id = await _main_msg_id(redis)
-        assert card_msg_id is not None
+    card_msg_id = await _main_msg_id(redis)
+    assert card_msg_id is not None
 
-        await e2e_bot.click_button(
-            PeriodSub(action=PeriodSubAction.COKE_EXTEND, contact_id=contact.id).pack()
-        )
-        await e2e_bot.send_message(_REASON)
-        await e2e_bot.click_button(FlowStepCb(step=FlowStepAction.CONFIRM).pack())
+    await e2e_bot.click_button(
+        PeriodSub(action=PeriodSubAction.COKE_EXTEND, contact_id=contact.id).pack()
+    )
+    await e2e_bot.send_message(_REASON)
+    await e2e_bot.click_button(FlowStepCb(step=FlowStepAction.CONFIRM).pack())
 
     # The card was re-posted: main_msg_id now points at a NEW bottom message.
     new_main_id = await _main_msg_id(redis)

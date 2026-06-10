@@ -1,11 +1,14 @@
 from __future__ import annotations
 
-from collections.abc import AsyncIterator
-from unittest.mock import AsyncMock, MagicMock
+from unittest.mock import AsyncMock, MagicMock, patch
 
-from libs.services.claude_process_manager import StreamEvent
 from qa.features.qa_assistant.handlers.handler import on_question_logic
 from qa.features.qa_assistant.states import QASg
+
+# run_once owns the transient placeholder + animation (covered by
+# tests/libs/services/test_claude_runner.py). These tests patch it to return a
+# canned (text, error) so on_question_logic's render/lock logic is isolated.
+_RUN_ONCE = "qa.features.qa_assistant.handlers.handler.run_once"
 
 
 def _make_state() -> AsyncMock:
@@ -15,14 +18,7 @@ def _make_state() -> AsyncMock:
 
 
 async def test_normal_answer() -> None:
-    async def fake_send(tid: int, question: str) -> AsyncIterator[StreamEvent]:
-        yield StreamEvent(kind="thinking", text="Hmm")
-        yield StreamEvent(kind="text", text="Hello world")
-        yield StreamEvent(kind="end", text="Hello world")
-
     pm = AsyncMock()
-    pm.send = fake_send
-    pm.is_alive.return_value = True
     qa_session = AsyncMock()
     bot = AsyncMock()
     sent_msg = MagicMock()
@@ -30,14 +26,15 @@ async def test_normal_answer() -> None:
     bot.send_message.return_value = sent_msg
     state = _make_state()
 
-    await on_question_logic(
-        telegram_id=42,
-        question="How?",
-        bot=bot,
-        process_manager=pm,
-        qa_session=qa_session,
-        state=state,
-    )
+    with patch(_RUN_ONCE, AsyncMock(return_value=("Hello world", None))):
+        await on_question_logic(
+            telegram_id=42,
+            question="How?",
+            bot=bot,
+            process_manager=pm,
+            qa_session=qa_session,
+            state=state,
+        )
 
     bot.send_message.assert_awaited_once()
     call_kwargs = bot.send_message.call_args.kwargs
@@ -47,11 +44,7 @@ async def test_normal_answer() -> None:
 
 
 async def test_error_result_shows_error_message() -> None:
-    async def fake_send(tid: int, question: str) -> AsyncIterator[StreamEvent]:
-        yield StreamEvent(kind="error", text="session limit hit")
-
     pm = AsyncMock()
-    pm.send = fake_send
     qa_session = AsyncMock()
     bot = AsyncMock()
     sent_msg = MagicMock()
@@ -59,14 +52,15 @@ async def test_error_result_shows_error_message() -> None:
     bot.send_message.return_value = sent_msg
     state = _make_state()
 
-    await on_question_logic(
-        telegram_id=42,
-        question="Q",
-        bot=bot,
-        process_manager=pm,
-        qa_session=qa_session,
-        state=state,
-    )
+    with patch(_RUN_ONCE, AsyncMock(return_value=("", "session limit hit"))):
+        await on_question_logic(
+            telegram_id=42,
+            question="Q",
+            bot=bot,
+            process_manager=pm,
+            qa_session=qa_session,
+            state=state,
+        )
 
     bot.send_message.assert_awaited_once()
     call_kwargs = bot.send_message.call_args.kwargs
@@ -77,25 +71,21 @@ async def test_error_result_shows_error_message() -> None:
 async def test_splits_long_answer_no_truncation() -> None:
     long_text = "\n".join("предложение " * 60 for _ in range(50))  # > 4096
 
-    async def fake_send(tid: int, question: str) -> AsyncIterator[StreamEvent]:
-        yield StreamEvent(kind="text", text=long_text)
-        yield StreamEvent(kind="end", text=long_text)
-
     pm = AsyncMock()
-    pm.send = fake_send
     qa_session = AsyncMock()
     bot = AsyncMock()
     bot.send_message.side_effect = lambda **kw: MagicMock(message_id=1)
     state = _make_state()
 
-    await on_question_logic(
-        telegram_id=42,
-        question="Q",
-        bot=bot,
-        process_manager=pm,
-        qa_session=qa_session,
-        state=state,
-    )
+    with patch(_RUN_ONCE, AsyncMock(return_value=(long_text, None))):
+        await on_question_logic(
+            telegram_id=42,
+            question="Q",
+            bot=bot,
+            process_manager=pm,
+            qa_session=qa_session,
+            state=state,
+        )
 
     assert bot.send_message.await_count >= 2
     for call in bot.send_message.await_args_list:
@@ -105,11 +95,7 @@ async def test_splits_long_answer_no_truncation() -> None:
 
 
 async def test_timeout_error() -> None:
-    async def fake_send(tid: int, question: str) -> AsyncIterator[StreamEvent]:
-        yield StreamEvent(kind="error", text="timeout")
-
     pm = AsyncMock()
-    pm.send = fake_send
     qa_session = AsyncMock()
     bot = AsyncMock()
     sent_msg = MagicMock()
@@ -117,39 +103,36 @@ async def test_timeout_error() -> None:
     bot.send_message.return_value = sent_msg
     state = _make_state()
 
-    await on_question_logic(
-        telegram_id=42,
-        question="Q",
-        bot=bot,
-        process_manager=pm,
-        qa_session=qa_session,
-        state=state,
-    )
+    with patch(_RUN_ONCE, AsyncMock(return_value=("", "timeout"))):
+        await on_question_logic(
+            telegram_id=42,
+            question="Q",
+            bot=bot,
+            process_manager=pm,
+            qa_session=qa_session,
+            state=state,
+        )
 
     call_kwargs = bot.send_message.call_args.kwargs
     assert "Claude" in call_kwargs["text"]
 
 
 async def test_tab_switch_skips_response() -> None:
-    async def fake_send(tid: int, question: str) -> AsyncIterator[StreamEvent]:
-        yield StreamEvent(kind="text", text="Answer")
-        yield StreamEvent(kind="end", text="Answer")
-
     pm = AsyncMock()
-    pm.send = fake_send
     qa_session = AsyncMock()
     bot = AsyncMock()
     state = AsyncMock()
     state.get_state.return_value = "SomeOtherState:different"
 
-    await on_question_logic(
-        telegram_id=42,
-        question="Q",
-        bot=bot,
-        process_manager=pm,
-        qa_session=qa_session,
-        state=state,
-    )
+    with patch(_RUN_ONCE, AsyncMock(return_value=("Answer", None))):
+        await on_question_logic(
+            telegram_id=42,
+            question="Q",
+            bot=bot,
+            process_manager=pm,
+            qa_session=qa_session,
+            state=state,
+        )
 
     bot.send_message.assert_not_awaited()
 
@@ -157,12 +140,7 @@ async def test_tab_switch_skips_response() -> None:
 async def test_html_parse_failure_falls_back_to_plain_and_delivers() -> None:
     from aiogram.exceptions import TelegramBadRequest
 
-    async def fake_send(tid: int, question: str) -> AsyncIterator[StreamEvent]:
-        yield StreamEvent(kind="text", text="a < b & c")
-        yield StreamEvent(kind="end", text="a < b & c")
-
     pm = AsyncMock()
-    pm.send = fake_send
     qa_session = AsyncMock()
     bot = AsyncMock()
     sent = MagicMock()
@@ -173,14 +151,15 @@ async def test_html_parse_failure_falls_back_to_plain_and_delivers() -> None:
     ]
     state = _make_state()
 
-    await on_question_logic(
-        telegram_id=42,
-        question="Q",
-        bot=bot,
-        process_manager=pm,
-        qa_session=qa_session,
-        state=state,
-    )
+    with patch(_RUN_ONCE, AsyncMock(return_value=("a < b & c", None))):
+        await on_question_logic(
+            telegram_id=42,
+            question="Q",
+            bot=bot,
+            process_manager=pm,
+            qa_session=qa_session,
+            state=state,
+        )
 
     assert bot.send_message.await_count == 2
     assert bot.send_message.await_args_list[1].kwargs["parse_mode"] is None

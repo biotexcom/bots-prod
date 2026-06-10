@@ -7,7 +7,7 @@ from typing import Any
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
-from aiogram.exceptions import TelegramBadRequest, TelegramRetryAfter
+from aiogram.exceptions import TelegramBadRequest
 from structlog.testing import capture_logs
 
 from libs.flows.text_input_cli import (
@@ -89,10 +89,14 @@ class TestHandleConfirmCallback:
         result = await handle_confirm_callback(cb, state, bot, pm)
 
         assert result is None
-        error_calls = [
-            c for c in bot.send_message.call_args_list if c.kwargs.get("text") != "​"
+        # The error banner is the send_message carrying a Cancel keyboard (the
+        # run_once placeholder send has no reply_markup).
+        banner_calls = [
+            c
+            for c in bot.send_message.call_args_list
+            if c.kwargs.get("reply_markup") is not None
         ]
-        assert len(error_calls) == 1
+        assert len(banner_calls) == 1
         state.update_data.assert_awaited_once_with(cli_msg_ids=[999])
 
     @staticmethod
@@ -179,17 +183,12 @@ class TestHandleConfirmCallback:
         assert evts[0]["severity"] == "serious"
         assert evts[0]["log_level"] == "error"
 
-    async def test_handle_confirm_blanks_translation_draft_in_place(self) -> None:
-        """After translation, the waiting-animation draft is blanked in place.
-
-        The last visible frame ("Настраиваю ответ.") must be overwritten with a
-        zero-width frame on the SAME draft_id, so it disappears before the card
-        re-renders instead of lingering until the draft's server-side TTL. No
-        stray real message is created and cli_msg_ids is left untouched.
-        """
+    async def test_handle_confirm_keeps_cli_msg_ids_on_success(self) -> None:
+        """After a successful translation the flow returns the save context with
+        cli_msg_ids untouched (run_once owns + cleans its own placeholder; no
+        stray real message is created for the translate turn)."""
 
         async def fake_send(tid: int, prompt: str) -> AsyncIterator[StreamEvent]:
-            yield StreamEvent(kind="text", text="Uzbek translation")
             yield StreamEvent(kind="end", text="Uzbek translation")
 
         cb = AsyncMock()
@@ -211,47 +210,7 @@ class TestHandleConfirmCallback:
         result = await handle_confirm_callback(cb, state, bot, pm)
 
         assert result is not None
-        # Draft blanked with a zero-width frame on its own draft_id.
-        blank_calls = [
-            c
-            for c in bot.send_message_draft.call_args_list
-            if c.kwargs.get("text") == "​" and c.kwargs.get("chat_id") == 42
-        ]
-        assert len(blank_calls) == 1
-        assert blank_calls[0].kwargs.get("draft_id") is not None
-        # No stray real message is created for blanking.
-        assert bot.send_message.call_args_list == []
-        # cli_msg_ids carries only the pre-existing flow messages (no tmp bubble).
-        assert result.cli_msg_ids == [1, 2]
-
-    async def test_handle_confirm_suppresses_retry_after_on_draft_blank(self) -> None:
-        """TelegramRetryAfter while blanking the draft is suppressed, not fatal."""
-
-        async def fake_send(tid: int, prompt: str) -> AsyncIterator[StreamEvent]:
-            yield StreamEvent(kind="end", text="Uzbek translation")
-
-        cb = AsyncMock()
-        cb.from_user = MagicMock()
-        cb.from_user.id = 42
-        state = AsyncMock()
-        state.get_data.return_value = {
-            "contact_id": 100,
-            "cli_msg_ids": [1, 2],
-            "last_normalized_text": "Текст",
-            "cli_start_time": 1000.0,
-            "correction_count": 0,
-            "entry_msg_id": 50,
-        }
-        bot = AsyncMock()
-        bot.send_message_draft.side_effect = TelegramRetryAfter(
-            method=MagicMock(), message="retry", retry_after=1
-        )
-        pm = AsyncMock()
-        pm.send = fake_send
-
-        result = await handle_confirm_callback(cb, state, bot, pm)
-
-        assert result is not None
+        # cli_msg_ids carries only the pre-existing flow messages.
         assert result.cli_msg_ids == [1, 2]
 
 
@@ -307,7 +266,7 @@ class TestNormalizationTaskStoresPureText:
         pm = AsyncMock()
 
         with patch.object(
-            mod, "stream_to_draft", new=AsyncMock(return_value=(final_text, None))
+            mod, "run_once", new=AsyncMock(return_value=(final_text, None))
         ):
             await mod._normalization_task(
                 42,
@@ -373,7 +332,7 @@ class TestNormalizationTaskStoresPureText:
         pm = AsyncMock()
 
         with patch.object(
-            mod, "stream_to_draft", new=AsyncMock(return_value=("ИМТ < 18.", None))
+            mod, "run_once", new=AsyncMock(return_value=("ИМТ < 18.", None))
         ):
             await mod._normalization_task(
                 42,
@@ -410,7 +369,7 @@ class TestNormalizationTaskStoresPureText:
         with (
             patch.object(
                 mod,
-                "stream_to_draft",
+                "run_once",
                 new=AsyncMock(return_value=("Доксициклин 14 дней.", None)),
             ),
             pytest.raises(TelegramBadRequest),
@@ -474,7 +433,7 @@ class TestNormalizationErrorBranch:
         pm = AsyncMock()
         with (
             patch.object(
-                mod, "stream_to_draft", new=AsyncMock(return_value=("", error_text))
+                mod, "run_once", new=AsyncMock(return_value=("", error_text))
             ),
             capture_logs() as cap,
         ):
@@ -519,7 +478,7 @@ class TestNormalizationErrorBranch:
     async def test_subprocess_spawn_failure_shows_banner_with_cancel(self) -> None:
         # Prod incident 2026-06-02: the `claude` cwd was missing → FileNotFoundError
         # from create_subprocess_exec propagated and the manager saw SILENCE (no
-        # banner). Now the real stream_to_draft catches the OSError → the standard
+        # banner). Now the real run_once catches the OSError → the standard
         # error banner WITH a Cancel button is shown (serious → topic), and the
         # process kill fires. Cancel then behaves like every other flow's cancel.
         import libs.flows.text_input_cli as mod
@@ -541,8 +500,9 @@ class TestNormalizationErrorBranch:
                 42, bot, pm, state, prompt="p", entity_id=100, cli_msg_ids=[1, 2]
             )
 
-        # Banner sent with exactly one Cancel button (the standard FlowStepCb CANCEL).
-        bot.send_message.assert_awaited_once()
+        # run_once sends a transient placeholder first, then the error banner is
+        # the LAST send_message — with exactly one Cancel button (FlowStepCb CANCEL).
+        assert bot.send_message.await_count == 2
         markup = bot.send_message.await_args.kwargs["reply_markup"]
         button = markup.inline_keyboard[0][0]
         assert button.callback_data == FlowStepCb(step=FlowStepAction.CANCEL).pack()
