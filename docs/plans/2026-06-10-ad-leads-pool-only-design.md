@@ -53,7 +53,7 @@ Today an ad lead is assigned at intake ONLY to a pool manager (`receives_ad_lead
 `resume_batch`: after `ordered = fresh_ad + rest` (+ top-up only when `len(ordered) < BATCH_SIZE`), render at most `BATCH_SIZE` items: `ordered[:BATCH_SIZE]`. Cursor logic unchanged (max id of the NORMAL portion that is rendered).
 
 Invariants after the change:
-- An ad lead is `assigned_to` a pool manager from the second it arrives; nobody else can grab it (`assign_priority_batch` requires `assigned_to IS NULL`).
+- While the pool is non-empty, an ad lead is `assigned_to` a pool manager from the second it arrives; nobody else can grab it (`assign_priority_batch` requires `assigned_to IS NULL`). With an empty pool it parks (invariant 4).
 - A non-pool manager can never hold a fresh ad lead (neither intake nor pickup): enforceable as a drift-lock/E2E assertion.
 - Any rendered list ≤ 10 buttons, fresh-ad first with channel icon.
 - Parked leads exist only while the pool is empty; first pool manager's build drains them newest-first.
@@ -68,6 +68,7 @@ Invariants after the change:
 - Tests: `tests/libs/ad_intake/` (two-tier → single-tier rewrite, parked reasons), `tests/call_bot/services/` (batch build gate, resume trim), E2E `tests/call_bot/.../test_ad_priority_badge_e2e.py` neighbourhood + a new "non-pool manager never receives ad lead" scenario.
 - Specs: `docs/call/system/batch-distribution.md` (rewrite §"Hard cap of 10 + ad-intake assignment + parking" — drafted below). Verify `docs/call/batch-list.md` + `docs/call/system/batch-list.md` for stale cap/parking mentions (Plan step duty).
 - `db/migrations/call_bot/016_assign_batch_excludes_fresh_ads.sql` — redefine `assign_batch` with the fresh-ad exclusion (decision 5b). Backwards-read safe (predicate-only change); never edit applied 013, ship a new file (DB rule 18). Ad source list: pass as a parameter from Python (`AD_SOURCES` stays single-source in `libs/common/ad_sources.py`) OR hardcode in SQL — Plan decides; parameter preferred (no drift).
+- `ad_telegram/features/intake/templates.py::submit_failed` + `tests/ad_telegram/features/intake/test_flow.py` + templates UZ-branch test — decision 9 (girl-facing error text).
 
 ## 6. Edge cases / pre-mortem
 
@@ -78,7 +79,7 @@ Invariants after the change:
 - **Parked legacy leads** (created before this phase, or while pool empty) — drained by the first pool manager's build; non-pool managers stop picking them up the moment this ships — via BOTH gates: priority step skipped (5a) AND normal step excludes fresh ads (5b). Behaviour change worth a line in the deploy notes.
 - **Two pool managers press «Новый список» simultaneously** — manager A's release momentarily un-pins her fresh ads; manager B's concurrent priority step may grab them (`SKIP LOCKED`, ms-window). The lead stays inside the pool either way — acceptable, no extra locking.
 - **Girl-facing reply on park (owner asked, verified 2026-06-10)** — already handled, UNCHANGED by this phase: `ad_telegram/features/intake/handlers.py::on_submit` picks the reply by `IntakeOutcome.manager_pseudonym` — seat found → `final_named` (thanks + manager name + working hours), parked (`None`) → `final_generic` (same thanks, no name, "a manager will contact you during working hours"); the girl cannot tell the difference. Under the new rule `final_named` fires whenever ≥1 pool manager is active; `final_generic` remains exactly for the empty-pool park. Templates: `ad_telegram/features/intake/templates.py`.
-- **W2 WhatsApp (scoped, not built)** — inherits automatically: `Channel.pool_flag_column` already parameterises the pool; the priority-gate must map flag→sources per channel so a WhatsApp-only pool manager prioritises only WhatsApp leads. W2 design (`2026-05-31-ad-whatsapp-w2-webhook-intake-design.md`) §pool stays valid; its "parked" wording already matches (park = no pool seat).
+- **W2 WhatsApp (scoped, not built)** — inherits automatically: `Channel.pool_flag_column` already parameterises the pool; the priority-gate must map flag→sources per channel so a WhatsApp-only pool manager prioritises only WhatsApp leads. The W2 / W3 / umbrella WhatsApp designs were SYNCED to this rule on 2026-06-10 (commit e53ba5be: park-not-fallback, plain-unicode badge, foreign leads unassigned, "AD4 before W2") — no further W2 doc work needed in this phase.
 - **Seats query perf** — unchanged or cheaper (one join less if `assigned_count` dropped).
 
 ## 7. Drafted spec changes (finalized as Execute's FINAL task)
