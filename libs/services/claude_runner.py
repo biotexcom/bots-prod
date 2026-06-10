@@ -10,6 +10,7 @@ from typing import Any
 import structlog
 from aiogram import Bot
 from aiogram.exceptions import (
+    TelegramAPIError,
     TelegramBadRequest,
     TelegramForbiddenError,
     TelegramNotFound,
@@ -44,6 +45,11 @@ def _on_done(task: asyncio.Task[None]) -> None:
 def fire_and_forget_stream(
     coro: Coroutine[Any, Any, None], *, tid: int, name: str
 ) -> None:
+    # One in-flight runner per tid is guaranteed by the busy FSM states; if that
+    # invariant ever breaks, the displaced task would lose its strong reference
+    # AND become unreachable by cancel_pending — make the breakage loud.
+    if (old := _pending.get(tid)) is not None and not old.done():
+        logger.warning("claude_stream_overwritten", tid=tid, old_task=old.get_name())
     task = asyncio.create_task(coro, name=name)
     _pending[tid] = task
     task.add_done_callback(_on_done)
@@ -65,13 +71,22 @@ async def _animate(bot: Bot, chat_id: int, message_id: int) -> None:
     """Edit the placeholder with a fresh random phrase every ~1.5 s until cancelled."""
     while True:
         await asyncio.sleep(_ANIM_INTERVAL)
-        with contextlib.suppress(*_TG_EDIT_ERRORS):
+        try:
             await bot.edit_message_text(
                 chat_id=chat_id,
                 message_id=message_id,
                 text=get_random_phrase(),
                 parse_mode=None,
             )
+        except _TG_EDIT_ERRORS:
+            continue
+        except TelegramAPIError as e:
+            # Purely cosmetic task: a network blip / 5xx here must NEVER become
+            # a stored exception that re-raises at the finally's `await anim`
+            # and destroys a successfully received answer. Stop animating; the
+            # placeholder stays static until run_once deletes it.
+            logger.warning("claude_anim_edit_failed", tid=chat_id, error=str(e))
+            return
 
 
 async def run_once(
@@ -125,16 +140,24 @@ async def run_once(
                             text=ClaudeBannerTemplates.compacting_message(),
                             parse_mode=None,
                         )
-    except OSError as e:
-        # subprocess spawn / pipe failure → standard error banner upstream.
+    except (OSError, ValueError) as e:
+        # OSError: subprocess spawn / pipe failure. ValueError: stdout readline
+        # over the StreamReader limit or a non-decodable line — both convert to
+        # the standard error banner upstream instead of stranding the user.
         error_text = f"process spawn/stream failed: {e}"
     finally:
-        # Ordering (design §16): cancel the animation FIRST, await it, THEN delete
-        # the placeholder — a late animation edit racing the delete only hits a
-        # suppressed TelegramBadRequest.
+        # Ordering (design §12.16): cancel the animation FIRST, await it, THEN
+        # delete the placeholder — a late animation edit racing the delete only
+        # hits a suppressed TelegramBadRequest. The await must swallow ANY
+        # stored exception (not just CancelledError): a failed cosmetic edit
+        # must never skip the delete or discard the received answer.
         anim.cancel()
-        with contextlib.suppress(asyncio.CancelledError):
+        try:
             await anim
+        except asyncio.CancelledError:
+            pass
+        except Exception:
+            logger.exception("claude_anim_task_error", tid=chat_id)
         with contextlib.suppress(TelegramBadRequest, TelegramNotFound):
             await bot.delete_message(chat_id, placeholder.message_id)
 

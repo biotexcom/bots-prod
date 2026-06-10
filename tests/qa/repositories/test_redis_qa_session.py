@@ -107,3 +107,13 @@ class TestTrimPairs:
         if len(trimmed) > 1:  # caps hold unless the single-pair floor applies
             assert len(trimmed) <= 20
             assert sum(len(q) + len(a) for q, a in trimmed) <= 6000
+
+
+async def test_history_ttl_is_seven_days(
+    session: RedisQASession, redis: FakeRedis
+) -> None:
+    # History outlives the 24h msg_ids TTL deliberately — it matches the 7-day
+    # FSM RedisStorage safety net. A swap of the two constants must fail here.
+    await session.add_pair(7, "q", "a")
+    ttl = await redis.ttl("qa:7:history")
+    assert 86400 < ttl <= 604800

@@ -12,7 +12,7 @@ from dishka.integrations.aiogram import FromDishka, inject
 from libs.services.claude_process_manager import ClaudeProcessManager
 from libs.services.claude_runner import fire_and_forget_stream, run_once
 from libs.telegram.llm_message import send_llm_text
-from libs.templates.claude_banners import ClaudeBannerTemplates
+from libs.templates.claude_banners import ClaudeBannerTemplates, log_claude_error
 from qa.features.qa_assistant.states import QASg
 from qa.features.qa_assistant.templates import QATemplates
 from qa.repositories.redis_qa_session import RedisQASession
@@ -56,20 +56,14 @@ async def on_question_logic(
             # (serious → error topic) and ALWAYS reply with a banner — never a
             # silent dead-end (.claude/rules/error-handling.md §3, logging.md §5).
             classified = ClaudeBannerTemplates.classify_error(error_text)
-            log = logger.error if classified.severity == "serious" else logger.warning
-            log(
+            log_claude_error(
+                classified,
                 "qa_claude_error",
                 tid=telegram_id,
                 question=question,
                 error=error_text,
-                category=classified.category,
-                severity=classified.severity,
             )
-            banner = (
-                QATemplates.could_not_answer()
-                if classified.category == "unknown"
-                else classified.text
-            )
+            banner = classified.banner_or(QATemplates.could_not_answer())
             await send_llm_text(bot, telegram_id, banner)
             return
         if not final_text:
@@ -84,6 +78,13 @@ async def on_question_logic(
         logger.info(
             "qa_answer_sent", tid=telegram_id, question=question, answer=final_text
         )
+    except Exception:
+        # Last-resort guard (logging.md §5 — no silent bot failure): run_once
+        # converts known failures into error_text; anything unexpected raised in
+        # the body would otherwise vanish into the fire-and-forget done-callback
+        # and the manager's question would get dead silence. Log once, reply.
+        logger.exception("qa_task_failed", tid=telegram_id, question=question)
+        await send_llm_text(bot, telegram_id, QATemplates.could_not_answer())
     finally:
         # Guarded reset (design §2.5): always free the lock, but never clobber a
         # concurrent /start that already moved the shared FSM to None.

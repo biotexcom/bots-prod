@@ -16,10 +16,12 @@ class NormalizerProcessManager(ClaudeProcessManager):
 
 
 class TreatmentNormalizerProcessManager(ClaudeProcessManager):
-    """Opus normalizer — verdict_treatment + treatment_prolong only.
+    """Treatment normalizer — verdict_treatment + treatment_prolong only.
 
-    Same cwd / rules / prompt as NormalizerProcessManager; only the model
-    differs (Opus abstains-when-uncertain → safer for treatment decisions).
+    Identical wiring to NormalizerProcessManager (same cwd / rules / prompt /
+    Opus model since design §2.7 moved everything to Opus). The class exists as
+    a separate Dishka DI key so the treatment flows resolve their own APP-scope
+    manager and NormalizerKillMiddleware can enumerate both manager types.
     """
 
     __slots__ = ()

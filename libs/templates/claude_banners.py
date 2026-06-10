@@ -5,7 +5,11 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Literal
 
+import structlog
+
 from libs.i18n import _t
+
+logger = structlog.get_logger(__name__)
 
 type ErrorCategory = Literal[
     "server_overloaded",
@@ -44,9 +48,32 @@ class ClassifiedError:
     category: ErrorCategory
     severity: ErrorSeverity
 
+    def __post_init__(self) -> None:
+        # Structural guarantee, not convention: a hand-built pairing that
+        # disagrees with _SEVERITY (e.g. auth → transient, hiding a serious
+        # failure from the error topic) must fail at construction.
+        if self.severity != _SEVERITY[self.category]:
+            raise ValueError(
+                f"severity {self.severity!r} contradicts _SEVERITY for "
+                f"category {self.category!r} — build via ClassifiedError.of()"
+            )
+
     @classmethod
     def of(cls, text: str, category: ErrorCategory) -> ClassifiedError:
         return cls(text=text, category=category, severity=_SEVERITY[category])
+
+    def banner_or(self, fallback: str) -> str:
+        """The user banner: the category's shared text, or `fallback` when the
+        error is unclassified (the surface's own «could not …» wording)."""
+        return fallback if self.category == "unknown" else self.text
+
+
+def log_claude_error(classified: ClassifiedError, event: str, **fields: object) -> None:
+    """Severity-routed logging (design §5): serious → logger.error (→ Telegram
+    error topic), transient → logger.warning (banner only). One helper so the
+    routing rule cannot drift across the three Claude surfaces."""
+    log = logger.error if classified.severity == "serious" else logger.warning
+    log(event, category=classified.category, severity=classified.severity, **fields)
 
 
 @dataclass(frozen=True, slots=True)

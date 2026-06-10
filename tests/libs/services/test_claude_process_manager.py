@@ -289,3 +289,80 @@ async def test_send_reaps_process_in_finally_on_normal_end() -> None:
     assert events[-1].kind == "end"
     assert proc.returncode is not None
     assert mgr.is_alive(333) is False
+
+
+@pytest.mark.asyncio
+async def test_cancel_mid_send_reaps_process() -> None:
+    # The load-bearing /start guarantee: cancelling the runner task mid-answer
+    # must reap the OS process via aclosing → send()'s finally → stop_background.
+    # A `claude -p` process never exits on its own after one answer — a regression
+    # here leaks a live process per /start-mid-answer.
+    class _HangStdout:
+        async def readline(self) -> bytes:
+            await asyncio.Event().wait()  # stream never ends
+            return b""
+
+    proc = _FakeProc(_HangStdout())
+    mgr = ClaudeProcessManager(cwd="/tmp")
+
+    async def _consume() -> None:
+        import contextlib as _ctx
+
+        async with _ctx.aclosing(mgr.send(555, "hi")) as stream:
+            async for _ in stream:
+                pass
+
+    with patch("asyncio.create_subprocess_exec", return_value=proc):
+        task = asyncio.create_task(_consume())
+        await asyncio.sleep(0.05)  # let send() write stdin and start reading
+        task.cancel()
+        await asyncio.gather(task, return_exceptions=True)
+        await asyncio.gather(*mgr._pending_stops, return_exceptions=True)
+
+    assert proc.returncode is not None  # terminate/kill reached the process
+    assert mgr.is_alive(555) is False
+
+
+@pytest.mark.asyncio
+async def test_stop_escalates_to_kill_when_terminate_ignored() -> None:
+    # A process that ignores SIGTERM must be SIGKILLed and the escalation logged.
+    class _StubbornProc(_FakeProc):
+        def terminate(self) -> None:
+            pass  # ignores SIGTERM
+
+        async def wait(self) -> int:
+            if self.returncode is None:
+                await asyncio.Event().wait()  # never exits on its own
+            assert self.returncode is not None
+            return self.returncode
+
+    proc = _StubbornProc(_FakeStdout([], gap=0.0))
+    mgr = ClaudeProcessManager(cwd="/tmp")
+    mgr._processes[9] = proc  # type: ignore[assignment]
+
+    with (
+        patch(
+            "libs.services.claude_process_manager.asyncio.wait_for",
+            side_effect=TimeoutError,
+        ),
+        capture_logs() as cap,
+    ):
+        await mgr.stop(9)
+
+    assert proc.returncode == -9  # kill() reached the process
+    assert any(e["event"] == "claude_process_kill_escalated" for e in cap)
+
+
+@pytest.mark.asyncio
+async def test_stale_reaper_does_not_kill_fresh_process() -> None:
+    # Identity-guarded reap: a cancelled send()'s late finally must not kill the
+    # NEXT question's fresh process registered under the same tid.
+    old_proc = _FakeProc(_FakeStdout([], gap=0.0))
+    fresh_proc = _FakeProc(_FakeStdout([], gap=0.0))
+    mgr = ClaudeProcessManager(cwd="/tmp")
+    mgr._processes[5] = fresh_proc  # type: ignore[assignment]
+
+    await mgr.stop(5, expected=old_proc)  # type: ignore[arg-type]
+
+    assert fresh_proc.returncode is None  # untouched
+    assert mgr.is_alive(5) is True

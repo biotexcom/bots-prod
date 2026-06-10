@@ -1,8 +1,7 @@
 from __future__ import annotations
 
+from pathlib import Path
 from unittest.mock import AsyncMock, MagicMock, patch
-
-import pytest
 
 from qa.features.qa_assistant.handlers.handler import (
     build_qa_prompt,
@@ -81,18 +80,18 @@ async def test_error_result_shows_error_message() -> None:
     state.set_state.assert_awaited_once_with(QASg.waiting_question)
 
 
-async def test_finally_frees_lock_on_exception() -> None:
-    # A bug inside the run (run_once raises) must STILL free the busy lock — the
-    # silent-stub root cause (design §2.5). The exception propagates after finally.
+async def test_unexpected_exception_sends_banner_and_frees_lock() -> None:
+    # A bug inside the run (run_once raises) must STILL free the busy lock (the
+    # silent-stub root cause, design §2.5) AND reply with the fallback banner —
+    # never dead silence toward the user (logging.md §5). The exception is
+    # logged once and does NOT propagate.
     pm = AsyncMock()
     qa_session = _make_qa_session()
     bot = AsyncMock()
+    bot.send_message.return_value = MagicMock(message_id=1)
     state = _make_state()
 
-    with (
-        patch(_RUN_ONCE, AsyncMock(side_effect=RuntimeError("boom"))),
-        pytest.raises(RuntimeError),
-    ):
+    with patch(_RUN_ONCE, AsyncMock(side_effect=RuntimeError("boom"))):
         await on_question_logic(
             telegram_id=42,
             question="Q",
@@ -102,6 +101,7 @@ async def test_finally_frees_lock_on_exception() -> None:
             state=state,
         )
 
+    assert "⚠️" in bot.send_message.call_args.kwargs["text"]  # fallback banner
     state.set_state.assert_awaited_once_with(QASg.waiting_question)
 
 
@@ -270,3 +270,15 @@ def test_build_qa_prompt_with_history_carries_dialogue() -> None:
     assert "q1" in prompt
     assert "a1" in prompt
     assert prompt.rstrip().endswith("q2")
+
+
+def test_on_question_locks_and_tracks_before_firing() -> None:
+    # Handler contract (source drift-lock): the question's msg_id is tracked
+    # (tab-leave cleanup deletes the manager's questions) and the re-entrancy
+    # lock (waiting_response) is set BEFORE the runner task is fired — losing
+    # either allows orphan messages / two concurrent processes per user.
+    src = Path("qa/features/qa_assistant/handlers/handler.py").read_text()
+    body = src.split("async def on_question(")[1]
+    fire_at = body.index("fire_and_forget_stream(")
+    assert body.index("add_msg_id(") < fire_at
+    assert body.index("set_state(QASg.waiting_response)") < fire_at

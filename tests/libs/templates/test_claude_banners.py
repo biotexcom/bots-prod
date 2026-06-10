@@ -3,11 +3,17 @@
 from __future__ import annotations
 
 from collections.abc import Iterator
+from typing import get_args
 
 import pytest
 
 from libs.i18n import _lang_var
-from libs.templates.claude_banners import ClaudeBannerTemplates
+from libs.templates.claude_banners import (
+    _SEVERITY,
+    ClassifiedError,
+    ClaudeBannerTemplates,
+    ErrorCategory,
+)
 
 
 @pytest.fixture
@@ -81,3 +87,18 @@ def test_rate_limit_text_says_later_not_15_minutes() -> None:
     # Design §5: #3 drops the arbitrary "15 минут" → "позже".
     result = ClaudeBannerTemplates.classify_error("rate limited")
     assert "15" not in result.text
+
+
+def test_severity_map_total_over_categories() -> None:
+    # _SEVERITY totality is NOT checked by mypy: a new category added to the
+    # Literal without a map entry would KeyError inside the error path itself —
+    # the worst place to crash. Lock the map to the alphabet.
+    assert set(_SEVERITY) == set(get_args(ErrorCategory.__value__))
+
+
+def test_classified_error_rejects_contradictory_severity() -> None:
+    # The design §5 guarantee is structural: a hand-built pairing disagreeing
+    # with _SEVERITY (auth → transient would hide a serious failure from the
+    # error topic) must fail at construction, not drift silently.
+    with pytest.raises(ValueError, match="contradicts _SEVERITY"):
+        ClassifiedError(text="x", category="auth", severity="transient")

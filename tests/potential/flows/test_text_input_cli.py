@@ -18,6 +18,7 @@ from libs.services.claude_process_manager import StreamEvent
 from potential.flows import text_input_cli
 from potential.flows.text_input_cli import (
     CliSaveContext,
+    NormalizerLockSG,
     handle_confirm_callback,
     handle_edit_callback,
     start_cli_normalization,
@@ -396,7 +397,12 @@ class TestNormalizationTaskStoresPureText:
             )
 
         # Busy window was left before the (failing) send — never stuck in it.
-        state.set_state.assert_awaited_once_with("OtherFlowSG:waiting_llm_review")
+        # The last-resort guard then catches the send failure and retries the
+        # transition (the static get_state mock still reports the busy state)
+        # before its own banner send fails too → propagates to _on_done.
+        assert {c.args[0] for c in state.set_state.await_args_list} == {
+            "OtherFlowSG:waiting_llm_review"
+        }
 
 
 class TestNoKillOnEntry:
@@ -798,3 +804,38 @@ class TestTrimHistory:
             assert len(trimmed) <= text_input_cli._MAX_HISTORY_STEPS
             chars = sum(len(h["in"]) + len(h["out"]) for h in trimmed)
             assert chars <= text_input_cli._MAX_HISTORY_CHARS
+
+
+class TestTranslationErrorStateRestore:
+    async def test_translation_error_restores_pre_confirm_state(self) -> None:
+        # C1: waiting_translation has NO cancel handler and a hard content
+        # block — the error branch must restore the flow's own state (its
+        # waiting_llm_review) so the banner's Cancel button actually works and
+        # the manager is not stranded until /start.
+        async def fake_send(tid: int, prompt: str) -> AsyncIterator[StreamEvent]:
+            yield StreamEvent(kind="error", text="timeout")
+
+        cb = AsyncMock()
+        cb.from_user = MagicMock(id=42)
+        state = AsyncMock()
+        state.get_state.return_value = "CokeStopFlowSG:waiting_llm_review"
+        state.get_data.return_value = {
+            "contact_id": 100,
+            "cli_msg_ids": [1, 2],
+            "last_normalized_text": "Text",
+            "cli_start_time": 1000.0,
+            "correction_count": 0,
+            "entry_msg_id": 50,
+        }
+        bot = AsyncMock()
+        bot.send_message.return_value = MagicMock(message_id=999)
+        pm = AsyncMock()
+        pm.send = fake_send
+
+        result = await handle_confirm_callback(cb, state, bot, pm)
+
+        assert result is None
+        set_calls = [c.args[0] for c in state.set_state.await_args_list]
+        assert set_calls[0] is NormalizerLockSG.waiting_translation
+        # ...and the LAST transition restores the flow state captured before.
+        assert set_calls[-1] == "CokeStopFlowSG:waiting_llm_review"

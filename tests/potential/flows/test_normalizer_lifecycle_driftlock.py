@@ -2,8 +2,9 @@
 
 1. Each error category maps to the documented severity (the routing contract).
 2. The CLI engine routes serious → logger.error, transient → logger.warning.
-3. All four kill reasons (fresh_start/confirm/cancel/error) are wired at a
-   call site (regression guard against silently dropping a kill point)."""
+3. Process-per-question dropped the deliberate CLI kills: fresh_start/confirm/
+   error must NOT appear in the CLI source — the ONLY remaining deliberate
+   kill is the Cancel-button safety net in the kill middleware."""
 
 from __future__ import annotations
 
@@ -38,13 +39,15 @@ def test_severity_contract(error_text: str, expected_severity: str) -> None:
 
 
 def test_cli_routes_log_level_by_severity() -> None:
-    # The CLI engine must pick logger.error vs logger.warning by severity, not
-    # hardcode one level (would send transient noise to the error topic, or hide
-    # serious failures from it). BOTH error branches (normalization + translation)
-    # must route — assert count == 2 so a mutant that hardcodes one branch to
-    # logger.warning is caught (substring presence alone would survive it).
+    # The severity→level routing (serious → logger.error → error topic,
+    # transient → logger.warning → banner only) lives in EXACTLY ONE place —
+    # log_claude_error in claude_banners.py — and BOTH CLI error branches
+    # (normalization + translation) must go through it. Assert count == 2 so a
+    # mutant that hand-rolls one branch back to a hardcoded level is caught.
     routing = 'logger.error if classified.severity == "serious" else logger.warning'
-    assert _CLI_SRC.count(routing) == 2
+    banners_src = Path("libs/templates/claude_banners.py").read_text()
+    assert banners_src.count(routing) == 1
+    assert _CLI_SRC.count("log_claude_error(") == 2
 
 
 def test_normalizer_kill_middleware_wired_for_both_managers() -> None:

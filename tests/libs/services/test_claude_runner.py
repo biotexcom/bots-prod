@@ -3,9 +3,10 @@ from __future__ import annotations
 import asyncio
 from collections.abc import AsyncGenerator
 from typing import cast
-from unittest.mock import AsyncMock, MagicMock
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
+from aiogram.exceptions import TelegramNetworkError
 
 from libs.services import claude_runner
 from libs.services.claude_process_manager import ClaudeProcessManager
@@ -171,3 +172,48 @@ async def test_leave_claude_surface_is_safe_with_nothing_pending() -> None:
     await claude_runner.leave_claude_surface(404, (mgr,), after=after)
     mgr.stop_background.assert_called_once_with(404)
     after.assert_awaited_once()
+
+
+@pytest.mark.asyncio
+async def test_anim_edit_failure_does_not_destroy_answer() -> None:
+    # A transient network blip in one of the cosmetic ~1.5 s animation edits
+    # must NOT become a stored exception that re-raises at the finally's
+    # `await anim`, skipping the placeholder delete and discarding a fully
+    # received answer.
+    import libs.services.claude_runner as cr
+
+    bot = AsyncMock()
+    bot.send_message.return_value = MagicMock(message_id=42)
+    bot.edit_message_text.side_effect = TelegramNetworkError(
+        method=AsyncMock(), message="Request timeout error"
+    )
+
+    class _SlowMgr:
+        async def send(self, _tid: int, _prompt: str) -> AsyncGenerator[MagicMock]:
+            await asyncio.sleep(0.05)  # let the animation tick and fail
+            yield _evt("end", "ответ доставлен")
+
+    with patch.object(cr, "_ANIM_INTERVAL", 0.01):
+        text, error = await run_once(
+            bot,
+            chat_id=7,
+            process_manager=cast(ClaudeProcessManager, _SlowMgr()),
+            prompt="hi",
+        )
+
+    assert text == "ответ доставлен"  # answer survives the cosmetic failure
+    assert error is None
+    bot.delete_message.assert_awaited_with(7, 42)  # placeholder still deleted
+
+
+@pytest.mark.asyncio
+async def test_run_once_error_path_still_deletes_placeholder() -> None:
+    # The placeholder delete lives in the finally — an error stream must not
+    # leave an orphaned waiting-phrase bubble on screen.
+    bot = AsyncMock()
+    bot.send_message.return_value = MagicMock(message_id=8)
+    mgr = _FakeMgr([_evt("error", "overloaded 529")])
+
+    await run_once(bot, chat_id=3, process_manager=_as_mgr(mgr), prompt="hi")
+
+    bot.delete_message.assert_awaited_with(3, 8)

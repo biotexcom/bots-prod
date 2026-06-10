@@ -1,6 +1,9 @@
-"""CLI-based text normalization flow — interactive Claude session.
+"""CLI-based text normalization flow — process-per-question Claude.
 
-Manager writes → Claude normalizes + streams → manager confirms/corrects → save.
+Manager writes → a fresh Claude process normalizes behind a placeholder +
+waiting animation → ONE final message → manager confirms/corrects → save.
+Continuity across corrections comes from the FSM-stored chronology fed into
+each fresh prompt, not from a long-lived process.
 """
 
 from __future__ import annotations
@@ -27,7 +30,7 @@ from libs.services.claude_runner import (
 )
 from libs.telegram.colored_button import styled_button
 from libs.telegram.llm_message import send_llm_text
-from libs.templates.claude_banners import ClaudeBannerTemplates
+from libs.templates.claude_banners import ClaudeBannerTemplates, log_claude_error
 from libs.templates.flows import FlowPrompts
 from potential.flows.normalizer_templates import NormalizerBannerTemplates
 
@@ -182,8 +185,9 @@ async def start_cli_normalization(
 
     if last_normalized:
         correction_count += 1
-    # Process-per-question: no warm process to kill — every correction rebuilds
-    # the full chronology + a current-text anchor (design §2.2).
+    # Process-per-question: a correction needs no kill (the previous process
+    # already exited) — it rebuilds the full chronology + a current-text anchor
+    # into a fresh prompt (design §2.2).
     body = _build_normalizer_prompt(
         event_context=event_context,
         existing_text=existing_text,
@@ -200,10 +204,11 @@ async def start_cli_normalization(
 
     current_state = await state.get_state()
     assert current_state is not None
-    # Bug 8: while the model is streaming, sit in waiting_normalizing (busy) —
-    # NOT waiting_llm_review. The streaming draft carries no reply_markup, so no
-    # confirm/edit/cancel handler can fire; stray text gets «дождитесь ответа».
-    # On success/error we transition to waiting_llm_review (the confirm card).
+    # Bug 8: while the model is answering, sit in waiting_normalizing (busy) —
+    # NOT waiting_llm_review. run_once's transient placeholder carries no
+    # reply_markup, so no confirm/edit/cancel handler can fire; stray text gets
+    # «дождитесь ответа». On success/error we transition to waiting_llm_review
+    # (the confirm card).
     busy_state = current_state.replace("waiting_input", "waiting_normalizing")
     await state.set_state(busy_state)
     await state.update_data(
@@ -243,10 +248,64 @@ async def _normalization_task(
     raw_text: str,
     history: list[dict[str, str]],
 ) -> None:
+    # Last-resort guard (logging.md §5 — no silent bot failure): run_once
+    # converts known failures into error_text, but an unexpected raise inside
+    # the body (Telegram send, Redis, a bug) would otherwise leave the manager
+    # stuck in waiting_normalizing — a hard content block with no buttons —
+    # in dead silence. Log once, leave the busy window, show the generic banner.
+    try:
+        await _normalization_task_body(
+            tid,
+            bot,
+            process_manager,
+            state,
+            prompt=prompt,
+            entity_id=entity_id,
+            cli_msg_ids=cli_msg_ids,
+            raw_text=raw_text,
+            history=history,
+        )
+    except Exception:
+        logger.exception("normalizer_task_failed", tid=tid, contact_id=entity_id)
+        current = await state.get_state()
+        if current is not None and "waiting_normalizing" in current:
+            await state.set_state(
+                current.replace("waiting_normalizing", "waiting_llm_review")
+            )
+        cancel_btn = styled_button(
+            FlowPrompts.flow_cancel_label(),
+            FlowStepCb(step=FlowStepAction.CANCEL).pack(),
+            style="primary",
+        )
+        err_msg = await bot.send_message(
+            chat_id=tid,
+            text=NormalizerBannerTemplates.could_not_process(),
+            reply_markup=InlineKeyboardMarkup(inline_keyboard=[[cancel_btn]]),
+        )
+        cli_msg_ids.append(err_msg.message_id)
+        await state.update_data(cli_msg_ids=cli_msg_ids)
+
+
+async def _normalization_task_body(
+    tid: int,
+    bot: Bot,
+    process_manager: ClaudeProcessManager,
+    state: FSMContext,
+    *,
+    prompt: str,
+    entity_id: int,
+    cli_msg_ids: list[int],
+    raw_text: str,
+    history: list[dict[str, str]],
+) -> None:
     final_text, error_text = await run_once(bot, tid, process_manager, prompt)
 
     current = await state.get_state()
     if current is None or "waiting_normalizing" not in current:
+        # The manager left the flow mid-answer (/start, cancel race): the
+        # computed answer is deliberately discarded — log it so the behavioural
+        # trail has no unexplained hole.
+        logger.info("normalizer_answer_discarded_stale_state", tid=tid, state=current)
         return
 
     if error_text or not final_text:
@@ -256,19 +315,13 @@ async def _normalization_task(
         # specific infra categories keep their shared банер. (Process-per-question
         # already reaped the process in run_once's finally — no explicit kill here.)
         classified = ClaudeBannerTemplates.classify_error(error_text or "")
-        log = logger.error if classified.severity == "serious" else logger.warning
-        log(
+        log_claude_error(
+            classified,
             "normalizer_claude_error",
             tid=tid,
             error=error_text or "empty_response",
-            category=classified.category,
-            severity=classified.severity,
         )
-        banner = (
-            NormalizerBannerTemplates.could_not_process()
-            if classified.category == "unknown"
-            else classified.text
-        )
+        banner = classified.banner_or(NormalizerBannerTemplates.could_not_process())
         cancel_btn = styled_button(
             FlowPrompts.flow_cancel_label(),
             FlowStepCb(step=FlowStepAction.CANCEL).pack(),
@@ -288,8 +341,8 @@ async def _normalization_task(
                 inline_keyboard=[[cancel_btn]],
             ),
         )
-        # Fix :194 — APPEND the banner id (keep the manager's original input ids)
-        # so a later Cancel removes the input too (design §3.4).
+        # APPEND the banner id, don't overwrite — keep the manager's original
+        # input ids so a later Cancel deletes them too.
         cli_msg_ids.append(err_msg.message_id)
         await state.update_data(cli_msg_ids=cli_msg_ids)
         return
@@ -393,6 +446,11 @@ async def handle_confirm_callback(
     lang = current_lang()
     final_ru = "" if lang == "uz" else last_text
     final_uz = last_text if lang == "uz" else ""
+    # Remember the flow's own state (its waiting_llm_review) so the error branch
+    # can restore it: waiting_translation has NO cancel handler and a hard
+    # content block — staying there on failure would strand the manager with a
+    # dead Cancel button until /start.
+    pre_confirm_state = await state.get_state()
     await state.set_state(NormalizerLockSG.waiting_translation)
 
     # The translate turn is its own fresh process behind the placeholder +
@@ -409,17 +467,20 @@ async def handle_confirm_callback(
         # for a UZ manager, Uzbek for a RU manager) would be saved to a clinical
         # record silently. `classify_error("")` → unknown.
         classified = ClaudeBannerTemplates.classify_error(translate_error_text or "")
-        log = logger.error if classified.severity == "serious" else logger.warning
-        log(
+        log_claude_error(
+            classified,
             "normalizer_translation_error",
             tid=tid,
             contact_id=entity_id,
             error=translate_error_text or "empty_translation",
-            category=classified.category,
-            severity=classified.severity,
         )
         # Process-per-question already reaped the translate process in run_once's
         # finally — no explicit kill here.
+        # Leave waiting_translation BEFORE sending the banner (the same
+        # transition-before-send pattern as _normalization_task): the restored
+        # flow state is the one whose CANCEL handler makes the banner's Cancel
+        # button actually work.
+        await state.set_state(pre_confirm_state)
         with contextlib.suppress(TelegramBadRequest):
             if cli_msg_ids:
                 await bot.delete_messages(tid, cli_msg_ids)
@@ -436,7 +497,7 @@ async def handle_confirm_callback(
             ),
         )
         # Overwrite is correct here — old messages were already deleted above
-        # (unlike the first-input error path, which appends; design §3.4).
+        # (unlike the first-input error path, which appends).
         await state.update_data(cli_msg_ids=[err_msg.message_id])
         return None
 

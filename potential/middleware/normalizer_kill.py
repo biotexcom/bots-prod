@@ -1,16 +1,16 @@
-"""Generic cancel-kill middleware — terminate normalizer CLI processes on cancel.
+"""Generic cancel-kill middleware — abort an in-flight Claude answer on cancel.
 
-When a trainee cancels any LLM-normalization flow (`fls:cancel`), the warm
-Claude process must die so it cannot bleed one contact's context into the next
-flow (design §3.2.4). The middleware is GENERIC: it is constructed with the
-tuple of `ClaudeProcessManager` subtypes to stop and resolves each from
-`data["dishka_container"]` at call time, so any project (qa, future) can reuse
-it with its own manager set. It loops over every given manager and kills any
-live process for this tid; `stop_background` on a non-existent process is a
-no-op, so killing managers that hold no warm process for this trainee is free.
-A trainee may hold a warm process in more than one manager at once (e.g. a
-Sonnet flow abandoned without cancel, then an Opus flow), so we never assume
-only one is alive — every manager in the tuple is stopped.
+Process-per-question: a Claude process exists only WHILE an answer is being
+computed (send()'s finally reaps it), so context bleed between flows is
+structurally impossible. What remains is the Cancel-button safety net (design
+§4.1 / §12.17 of the 2026-06-09 design): when a trainee cancels any
+LLM-normalization flow (`fls:cancel`) mid-answer, the in-flight process is
+killed immediately so the aborted answer stops burning tokens. The middleware
+is GENERIC: it is constructed with the tuple of `ClaudeProcessManager` subtypes
+to stop and resolves each from `data["dishka_container"]` at call time, so any
+project (qa, future) can reuse it with its own manager set. `stop_background`
+on an absent process is a no-op, so stopping every manager in the tuple is free
+— no assumption about which one (if any) holds the live process.
 """
 
 from __future__ import annotations
@@ -43,7 +43,11 @@ class NormalizerKillMiddleware(BaseMiddleware):
     ) -> Any:
         if isinstance(event, CallbackQuery) and self._is_cancel(event.data):
             container = data.get("dishka_container")
-            if container is not None and event.from_user is not None:
+            if container is None:
+                # A wiring regression (middleware attached before Dishka setup)
+                # would otherwise silently disable kill-on-cancel.
+                logger.warning("normalizer_cancel_kill_no_container")
+            elif event.from_user is not None:
                 tid = event.from_user.id
                 for manager_type in self._manager_types:
                     manager = await container.get(manager_type)
@@ -53,7 +57,11 @@ class NormalizerKillMiddleware(BaseMiddleware):
 
     @staticmethod
     def _is_cancel(callback_data: str | None) -> bool:
-        if not callback_data or not callback_data.startswith("fls:"):
+        # Prefix derived from the CallbackData class — hardcoding "fls:" here
+        # would silently stop killing if the prefix ever changed.
+        if not callback_data or not callback_data.startswith(
+            f"{FlowStepCb.__prefix__}:"
+        ):
             return False
         try:
             unpacked = FlowStepCb.unpack(callback_data)
