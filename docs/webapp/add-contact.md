@@ -1,50 +1,82 @@
-# Add Contact — Business Logic Spec
+---
+name: webapp-add-contact
+description: Use when the manager asks about creating a brand-new card through the form window (the Mini App) — how it opens with the phone already filled in, what is required (a name and at least one phone), and how saving differs from editing an existing card.
+---
 
-Mini App form for creating new contacts from the batch list.
+# Creating a card in the form — Mini App create mode
 
-## Entry point
-- Trainee taps "+" button in batch list → types a phone → the bot validates and splits it
-- Button (on the "free number" screen) opens the Mini App via `WebAppInfo(url="{webapp_url}/?phone={national}&country={iso}")` (Phase B — the bot auto-detects the country and passes the split parts)
-- No `contact_id` in URL — the contact doesn't exist yet; create mode is entered via the `mode=create` flag OR simply the absence of `contact_id`
+> **!! STRICT RULE !!**
+> This document describes ONLY what the manager sees in Telegram — buttons, messages, emojis, popups.
+> NO code, NO variable names, NO database columns, NO programming terms.
+> Every rule must be understandable by a non-technical person looking at the Telegram screen.
 
-## URL params
-- `phone={national}` — the local digits, WITHOUT the country code (Phase B)
-- `country={iso}` — the ISO country detected by the bot (one of UZ/KZ/UA/MD/RU/TR/KG); defaults to UZ if absent
-- `mode=create` — also forces create mode (no API fetch, empty form)
-- No `contact_id` — not needed, contact doesn't exist yet
+The same form window that edits a card can also create one from scratch. The manager reaches it from the call list: ➕ Add contact → she types the number → the bot confirms the number is free → the ➕ Create contact button opens this window (that whole bot-side flow lives in `call-add-contact`).
 
-## Form behavior
-- Same form layout as edit mode: 3 sections (Personal Info, Details, Phones)
-- When opened with a `phone`+`country` prefill, the Phones section starts with ONE phone pre-filled: country pre-selected, local digits in the number field, marked primary. `assemblePhone(country, phone)` builds the full international number for that row.
-- All other fields start empty (null/no selection)
+---
 
-## Titles and buttons
-- Navbar title: "Добавить анкету" / "Anketa qo'shish"
-- Navbar save button: "Добавить" / "Qo'shish"
-- MainButton text: "Добавить анкету" / "Anketa qo'shish"
-- MainButton hidden until form has any data (dirty tracking — same as edit)
+## 1. How it opens
 
-## Validation (stricter than edit mode)
-- **Name required**: must be filled (3+ chars). Error: "Введите имя" / "Ismni kiriting"
-- **At least one phone required**: cannot create a contact without a phone number for Unitalk. Error below phone section: "Добавьте хотя бы один номер" / "Kamida bitta raqam qo'shing"
-- All other validation rules same as edit mode (name format, numeric ranges, phone format)
+The window opens with **one phone already filled in**: the country is pre-selected and the local digits are in place (the bot recognised them from what she typed), and that number is already marked as the main one with the ⭐. Everything else — name, age, the pickers — starts empty.
 
-## Save flow
-- MainButton click → full validation → if errors: highlight, don't submit
-- If valid: `POST /api/webapp/contact` with form data + phones
-- Auth: same `Authorization: tma {initData}` header
-- On success: green checkmark overlay for 0.5s → close Mini App
-- On error: red toast (same as edit mode)
+```
+←   Add card             Add
+    PERSONAL DATA
+    👤 Name        optional
+    🎂 Age         optional
+    📏 Height      optional
+    ⚖️ Weight      optional
 
-## Backend contract (Phase 84)
-- `POST /api/webapp/contact` — creates contact in `contacts` + `contact_phones`
-- Request body: same structure as PUT form update (`name`, `city`, `age`, `height`, `weight`, `children_count`, `cesarean_count`, `blood_type`, `phones[]`)
-- Auth: `get_telegram_user` from initData — `assigned_to = user.id`
-- Sets `disposition = manually_added` on the new contact
-- Returns `{ contact_id: number }`
+    DETAILS
+    🏙 Region              ›
+    🩸 Blood type          ›
+    👶 Children            ›
+    🏥 Cesarean            ›
 
-## Error handling
-- 401 (expired session) → alert "Session expired" → close
-- 422 (validation error) → toast with error detail
-- Network error → toast with generic error message
-- Same pattern as edit mode error handling
+    PHONES
+    📞 +998 90 123-45-67 ⭐ ›
+    1 of 5        Add phone
+```
+
+Everything about the fields, pickers, phones, error lines and screen states works exactly as in `webapp-edit-form`. Below are only the differences.
+
+---
+
+## 2. What is different from editing
+
+| | Editing a card | Creating a card |
+|---|---|---|
+| Title at the top | the "editing" title | the "add card" title (§"All strings") |
+| Save word top-right | the "save" word | the "add" word (§"All strings") |
+| Big bottom button | the "update" label | the "add card" label (§"All strings") |
+| Name | may be empty | **required** — saving without it shows the "enter the name" message (§"All strings") |
+| Phones | already there from the card | **at least one required** — saving with none shows the "add at least one number" message (§"All strings") |
+
+As in edit mode, the save word and the bottom button stay hidden/pale until she changes something, and a successful save shows the green ✓ for half a second before the window closes.
+
+---
+
+## 3. After saving
+
+The new card is created as hers. The window closes and she lands back in the bot — what happens to the list and where the new woman appears is described in `call-add-contact` (in short: she goes straight into the Potential pipeline and is not added to the current call batch).
+
+---
+
+## All strings (RU / UZ)
+
+**Create-mode labels**
+
+| RU | UZ |
+|---|---|
+| `Добавить анкету` | `Anketa qo'shish` |
+| `Добавить` | `Qo'shish` |
+
+`Добавить анкету` / `Anketa qo'shish` is both the window title and the big bottom button in create mode.
+
+**Create-mode error messages**
+
+| RU | UZ |
+|---|---|
+| `Введите имя` | `Ismni kiriting` |
+| `Добавьте хотя бы один номер` | `Kamida bitta raqam qo'shing` |
+
+All other on-screen strings (field labels, hints, pickers, phone screen, states) are shared with editing — see `webapp-edit-form` §"All strings".

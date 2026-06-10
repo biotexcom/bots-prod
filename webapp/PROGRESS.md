@@ -246,7 +246,7 @@
 - 32 issues found: 6 critical, 8 high, 11 medium, 7 low
 - W6 (styles) partially done: font 16px, footer-header gap, removed font-feature-settings
 - W7-W10 phases planned in webapp-dev-plan.md
-- Design decisions documented in docs/webapp/design-decisions.md
+- Design decisions documented in docs/webapp/system/design-decisions.md
 ### Test Results
 - 173 tests passing
 - Biome: 2 intentional CSS !important warnings
