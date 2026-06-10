@@ -40,7 +40,7 @@ Manager types a short note (diagnosis, reason, doctor's instructions, etc.).
 
 ### 2.2. Bot processes
 
-While the bot is working, an animated status appears: rotating phrases with dots (`.` `..` `...`).
+While the bot is working, a single status message appears with a short rotating phrase that changes every ~1.5 seconds. That one status message is replaced by the answer when it is ready — there is no live word-by-word typing.
 
 ### 2.3. Bot shows normalized result
 
@@ -94,8 +94,9 @@ Only `[◀ Cancel]` is shown (no `[✅]` or `[✏️]`). Manager answers with te
 
 ### 2.6. Error
 
-If the bot fails to process the text, it returns to the card with a bilingual error message and only `[◀ Cancel]` (RU `◀ Отмена` / UZ `◀ Bekor qilish`). Nothing is saved — the manager can cancel and re-enter. There are five possible messages (verbatim in the §"Error messages" table below). The first three are temporary (just retry); the last two say "tell the developer" and are also reported automatically:
-- Server temporarily down / unknown failure
+If the bot fails to process the text, it returns to the card with a bilingual error message and only `[◀ Cancel]` (RU `◀ Отмена` / UZ `◀ Bekor qilish`). Nothing is saved — the manager can cancel and re-enter. There are six possible messages (verbatim in the §"Error messages" table below). Most are temporary (just retry); two say "tell the developer" and are also reported automatically:
+- Couldn't process — try again or Cancel (the generic catch-all)
+- Server temporarily down
 - The model did not answer (timeout)
 - Request limit reached
 - Daily limit reached
@@ -134,7 +135,7 @@ The text is automatically translated and saved. Depending on the action:
 
 When adding to an **existing treatment** (e.g. doctor prescribed another drug), the bot combines the new input with the existing treatment text into one coherent description. The same `[✅ Confirm] [✏️ Edit] [◀ Cancel]` buttons appear.
 
-> Doctor treatment-decision notes are processed by a stronger model: higher accuracy, the answer may take slightly longer.
+> All notes are processed by a high-accuracy model, so an answer may take a little longer than a one-word reply. Across several `[✏️ Edit]` corrections of the same note, the bot remembers the running edit history and keeps tidying the same current text — it never loses earlier medical details. That memory is reset when the note is saved, cancelled, or a brand-new note is started.
 
 ## 4. Cancel
 
@@ -174,6 +175,7 @@ Complete reference of every on-screen string this flow can show. Uzbek is verbat
 
 | RU | UZ |
 |---|---|
+| `⚠️ Не получилось обработать. Попробуйте ещё раз или нажмите «Отмена».` | `⚠️ Qayta ishlab bo'lmadi. Qaytadan urinib ko'ring yoki «Bekor qilish» tugmasini bosing.` |
 | `⚠️ Сервер временно недоступен. Попробуйте через пару минут.` | `⚠️ Server vaqtincha ishlamayapti. Bir necha daqiqadan keyin urinib ko'ring.` |
 | `⚠️ Claude не ответил. Попробуйте ещё раз.` | `⚠️ Claude javob bermadi. Qaytadan urinib ko'ring.` |
 | `⚠️ Лимит запросов исчерпан. Попробуйте позже.` | `⚠️ So'rovlar limiti tugadi. Keyinroq urinib ko'ring.` |

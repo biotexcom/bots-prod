@@ -10,9 +10,12 @@ works). It does not touch обзвон, the webapp, or deployment.
 
 ## 2. Как пользоваться
 1. The manager opens the ❓ tab and types a question in plain language.
-2. While the assistant is thinking, an animated "typing" status is shown
-   (rotating phrases with dots) — this is temporary and plain.
-3. The assistant replies with the answer.
+2. While the assistant is thinking, a single status message shows a short
+   rotating phrase that changes every ~1.5 seconds — temporary and plain.
+3. That status message is replaced by the answer (one formatted reply — no live
+   word-by-word typing). The assistant remembers the earlier questions and answers
+   of THIS visit, so follow-ups keep context; that memory is cleared when the
+   manager leaves the ❓ tab.
 
 ## 3. Как выглядит ответ
 - **Formatting shows.** Important terms appear in **bold** or *italic*, and a
@@ -29,6 +32,7 @@ works). It does not touch обзвон, the webapp, or deployment.
 
 | | RU | UZ |
 |---|---|---|
-| Thinking status | rotating phrase + `.` `..` `...` | rotating phrase + `.` `..` `...` |
+| Thinking status | a rotating phrase, changing ~every 1.5 s | a rotating phrase, changing ~every 1.5 s |
 | Server busy | `⚠️ Сервер временно недоступен.` | `⚠️ Server vaqtincha ishlamayapti.` |
+| Couldn't answer (retry) | `⚠️ Не получилось ответить. Задайте вопрос ещё раз.` | `⚠️ Javob berib bo'lmadi. Savolni qaytadan yuboring.` |
 | No answer / didn't know | the assistant says it answers only about Потенциальные | `Men faqat Potensial haqida javob beraman.` |
