@@ -135,7 +135,9 @@ async def start_cli_normalization(
 
     last_normalized = str(data.get("last_normalized_text", ""))
     correction_count = int(data.get("correction_count", 0))
-    history: list[dict[str, str]] = _trim_history(list(data.get("normalizer_history", [])))
+    history: list[dict[str, str]] = _trim_history(
+        list(data.get("normalizer_history", []))
+    )
 
     logger.info(
         "normalizer_input_received",

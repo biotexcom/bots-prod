@@ -7,7 +7,9 @@ attribute override is impossible). build_candidate_row stays real on [] events.
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from datetime import UTC, date, datetime
+from typing import Any, cast
 from unittest.mock import AsyncMock
 
 import pytest
@@ -37,9 +39,16 @@ def _contact(cid: int) -> ContactRow:
     )
 
 
+_MakeService = Callable[
+    [list[ContactRow], dict[int, str]], tuple[ObzvonGateService, RedisObzvonLock]
+]
+
+
 @pytest.fixture
-def make_service(monkeypatch):
-    def factory(rows, verdicts):
+def make_service(monkeypatch: pytest.MonkeyPatch) -> _MakeService:
+    def factory(
+        rows: list[ContactRow], verdicts: dict[int, str]
+    ) -> tuple[ObzvonGateService, RedisObzvonLock]:
         reader = AsyncMock()
         reader.get_page.return_value = rows
         events = AsyncMock()
@@ -55,37 +64,43 @@ def make_service(monkeypatch):
     return factory
 
 
-async def test_empty_roster_unlocked(make_service) -> None:
+async def test_empty_roster_unlocked(make_service: _MakeService) -> None:
     svc, store = make_service([], {})
     assert await svc.recompute(7) is False
     assert await store.get(7) is False
 
 
-async def test_any_bad_contact_locks(make_service) -> None:
+async def test_any_bad_contact_locks(make_service: _MakeService) -> None:
     rows = [_contact(1), _contact(2)]
     svc, store = make_service(rows, {1: "clean", 2: "overdue"})
     assert await svc.recompute(7) is True
     assert await store.get(7) is True
 
 
-async def test_all_clean_unlocks(make_service) -> None:
+async def test_all_clean_unlocks(make_service: _MakeService) -> None:
     rows = [_contact(1), _contact(2)]
     svc, _store = make_service(rows, {1: "clean", 2: "clean"})
     assert await svc.recompute(7) is False
 
 
-async def test_is_obzvon_locked_reads_cache_cold_is_unlocked(make_service) -> None:
+async def test_is_obzvon_locked_reads_cache_cold_is_unlocked(
+    make_service: _MakeService,
+) -> None:
     svc, _store = make_service([], {})
     assert await svc.is_obzvon_locked(7) is False  # cold cache → unlocked
 
 
-async def test_is_obzvon_locked_reads_cache_warm_is_locked(make_service) -> None:
+async def test_is_obzvon_locked_reads_cache_warm_is_locked(
+    make_service: _MakeService,
+) -> None:
     svc, store = make_service([], {})
     await store.set(7, True)  # roster previously folded to locked
     assert await svc.is_obzvon_locked(7) is True  # warm cache → blocks the UI
 
 
-async def test_corrupt_contact_is_skipped_not_wedged(make_service, monkeypatch) -> None:
+async def test_corrupt_contact_is_skipped_not_wedged(
+    make_service: _MakeService, monkeypatch: pytest.MonkeyPatch
+) -> None:
     # A single corrupt-payload contact (build_candidate_row raises ValueError/
     # KeyError) must NOT propagate out of recompute. If it did, set() would never
     # run and a locked flag would freeze forever (trainee fixes roster but the
@@ -94,7 +109,7 @@ async def test_corrupt_contact_is_skipped_not_wedged(make_service, monkeypatch) 
     rows = [_contact(1), _contact(2)]
     svc, store = make_service(rows, {1: "clean", 2: "clean"})
 
-    def fold(contact, events, *, now):
+    def fold(contact: ContactRow, events: Any, *, now: Any) -> ContactRow:
         if contact.id == 2:
             raise ValueError("corrupt stage-date payload")
         return contact  # stubbed compute_gate_verdict only reads row.id
@@ -107,10 +122,10 @@ async def test_corrupt_contact_is_skipped_not_wedged(make_service, monkeypatch) 
     assert await store.get(7) is False  # flag refreshed — NOT wedged at True
 
 
-async def test_recompute_failure_is_fail_open(make_service) -> None:
+async def test_recompute_failure_is_fail_open(make_service: _MakeService) -> None:
     svc, store = make_service([], {})
     await store.set(7, True)  # previous flag
-    svc._reader.get_page.side_effect = ConnectionError("db down")
+    cast(AsyncMock, svc._reader).get_page.side_effect = ConnectionError("db down")
     result = await svc.recompute(7)  # fail-open: keep previous flag, do NOT crash
     assert result is True
     assert await store.get(7) is True
@@ -156,7 +171,9 @@ def _new_group_row(contact: ContactRow) -> CandidateRow:
     )
 
 
-def _make_service_with_events(events_by_cid):
+def _make_service_with_events(
+    events_by_cid: dict[int, list[CandidateEvent]],
+) -> tuple[ObzvonGateService, RedisObzvonLock]:
     reader = AsyncMock()
     reader.get_page.return_value = [_contact(cid) for cid in events_by_cid]
     events = AsyncMock()
@@ -166,7 +183,9 @@ def _make_service_with_events(events_by_cid):
     return svc, store
 
 
-async def test_latest_event_today_does_not_lock(monkeypatch) -> None:
+async def test_latest_event_today_does_not_lock(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     # A NEW-group girl whose only event is dated TODAY → grace → clean → unlocked.
     today = date(2026, 6, 9)
     monkeypatch.setattr(
@@ -181,7 +200,7 @@ async def test_latest_event_today_does_not_lock(monkeypatch) -> None:
     assert await store.get(7) is False
 
 
-async def test_latest_event_yesterday_locks(monkeypatch) -> None:
+async def test_latest_event_yesterday_locks(monkeypatch: pytest.MonkeyPatch) -> None:
     # Same NEW-group girl, but her latest event is YESTERDAY → fresh → locked.
     today = date(2026, 6, 9)
     yesterday = date(2026, 6, 8)
@@ -197,7 +216,9 @@ async def test_latest_event_yesterday_locks(monkeypatch) -> None:
     assert await store.get(7) is True
 
 
-async def test_grace_keys_off_latest_event_not_earliest(monkeypatch) -> None:
+async def test_grace_keys_off_latest_event_not_earliest(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     # Two events for one girl: an EARLIER one YESTERDAY, the LATEST one TODAY.
     # The grace keys off max(created_at) → today → clean → unlocked. If it read
     # the earliest (yesterday) she would be fresh → locked. Guards the
@@ -218,7 +239,9 @@ async def test_grace_keys_off_latest_event_not_earliest(monkeypatch) -> None:
     assert await store.get(7) is False
 
 
-async def test_grace_reads_tashkent_date_not_utc_date(monkeypatch) -> None:
+async def test_grace_reads_tashkent_date_not_utc_date(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     # Event at 22:00 UTC on Jun 8 == 03:00 Tashkent on Jun 9. The grace must use
     # the Tashkent calendar date (Jun 9 = today → clean → unlocked), NOT the UTC
     # date (Jun 8 → fresh → would lock). Guards the .astimezone(TASHKENT)

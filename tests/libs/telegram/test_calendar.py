@@ -7,6 +7,7 @@ import calendar as cal_mod
 from aiogram.types import InlineKeyboardButton
 
 from libs.common.timezone import business_today
+from libs.telegram.calendar import CalendarCallback
 
 _WEEKDAYS_RU = ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"]
 _WEEKDAYS_UZ = ["Du", "Se", "Cho", "Pa", "Ju", "Sha", "Ya"]
@@ -44,15 +45,19 @@ def _btn_style(btn: InlineKeyboardButton) -> str | None:
     return getattr(btn, "style", None)
 
 
-def _unpack(btn: InlineKeyboardButton):
-    from libs.telegram.calendar import CalendarCallback
-
+def _unpack(btn: InlineKeyboardButton) -> CalendarCallback | None:
     if not btn.callback_data:
         return None
     try:
         return CalendarCallback.unpack(btn.callback_data)
     except (ValueError, KeyError):
         return None
+
+
+def _unpack_strict(btn: InlineKeyboardButton) -> CalendarCallback:
+    cb = _unpack(btn)
+    assert cb is not None
+    return cb
 
 
 class TestStartCalendarStructure:
@@ -254,10 +259,10 @@ class TestCallbackData:
 
         cal = StyledCalendar(lang="ru")
         markup = await cal.start_calendar(2026, 5)
-        assert _unpack(markup.inline_keyboard[0][0]).act == CalendarAct.prev_y
-        assert _unpack(markup.inline_keyboard[0][2]).act == CalendarAct.next_y
-        assert _unpack(markup.inline_keyboard[1][0]).act == CalendarAct.prev_m
-        assert _unpack(markup.inline_keyboard[1][2]).act == CalendarAct.next_m
+        assert _unpack_strict(markup.inline_keyboard[0][0]).act == CalendarAct.prev_y
+        assert _unpack_strict(markup.inline_keyboard[0][2]).act == CalendarAct.next_y
+        assert _unpack_strict(markup.inline_keyboard[1][0]).act == CalendarAct.prev_m
+        assert _unpack_strict(markup.inline_keyboard[1][2]).act == CalendarAct.next_m
 
     async def test_ignore_callback_for_weekdays_and_empty(self) -> None:
         from libs.telegram.calendar import CalendarAct, StyledCalendar
@@ -271,8 +276,7 @@ class TestCallbackData:
         for row in markup.inline_keyboard[3:]:
             for btn in row:
                 if btn.text == " ":
-                    cb = _unpack(btn)
-                    assert cb.act == CalendarAct.ignore
+                    assert _unpack_strict(btn).act == CalendarAct.ignore
 
     async def test_wire_format_matches_old_prefix(self) -> None:
         from libs.telegram.calendar import CalendarAct, CalendarCallback

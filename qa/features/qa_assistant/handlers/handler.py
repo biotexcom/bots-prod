@@ -31,9 +31,7 @@ def build_qa_prompt(pairs: list[tuple[str, str]], question: str) -> str:
     new question. Conversational continuity comes from THIS, not a warm process."""
     if not pairs:
         return question
-    dialogue = "\n".join(
-        f"Менеджер: {q}\nАссистент: {a}" for q, a in pairs
-    )
+    dialogue = "\n".join(f"Менеджер: {q}\nАссистент: {a}" for q, a in pairs)
     return f"ПРЕДЫДУЩИЙ ДИАЛОГ:\n{dialogue}\n\nНОВЫЙ ВОПРОС: {question}"
 
 

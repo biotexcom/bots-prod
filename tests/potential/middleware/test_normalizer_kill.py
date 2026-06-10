@@ -7,8 +7,8 @@ from unittest.mock import AsyncMock, MagicMock
 from aiogram.types import CallbackQuery
 
 from libs.flows.text_input_llm import FlowStepAction, FlowStepCb
-from potential.middleware.normalizer_kill import NormalizerKillMiddleware
 from libs.services.claude_process_manager import ClaudeProcessManager
+from potential.middleware.normalizer_kill import NormalizerKillMiddleware
 
 
 class _ManagerA(ClaudeProcessManager):

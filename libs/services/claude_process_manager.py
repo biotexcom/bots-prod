@@ -206,7 +206,7 @@ class ClaudeProcessManager:
 
     async def send(
         self, telegram_id: int, question: str
-    ) -> AsyncGenerator[StreamEvent, None]:
+    ) -> AsyncGenerator[StreamEvent]:
         # Process-per-question (design §2.1): a FRESH `claude -p` for every question,
         # exactly ONE stdin message, read stdout to completion, then exit. No second
         # stdin write → the #3187 stdin-hang cannot occur; the process lifetime ==

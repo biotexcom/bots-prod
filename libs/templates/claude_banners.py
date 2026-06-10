@@ -105,13 +105,9 @@ class ClaudeBannerTemplates:
                 ClaudeBannerTemplates.error_server(), "server_overloaded"
             )
         if "timeout" in low:
-            return ClassifiedError.of(
-                ClaudeBannerTemplates.error_timeout(), "timeout"
-            )
+            return ClassifiedError.of(ClaudeBannerTemplates.error_timeout(), "timeout")
         if "rate" in low or "limit" in low:
-            return ClassifiedError.of(
-                ClaudeBannerTemplates.error_limit(), "rate_limit"
-            )
+            return ClassifiedError.of(ClaudeBannerTemplates.error_limit(), "rate_limit")
         return ClassifiedError.of(ClaudeBannerTemplates.error_server(), "unknown")
 
     @staticmethod

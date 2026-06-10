@@ -23,7 +23,9 @@ async def test_second_correction_feeds_full_history_with_anchor() -> None:
     mgr = AsyncMock()
     captured: dict[str, str] = {}
 
-    async def _fake_run_once(_bot, _tid, _mgr, prompt):  # noqa: ANN001
+    async def _fake_run_once(
+        _bot: object, _tid: object, _mgr: object, prompt: str
+    ) -> tuple[str, None]:
         captured["prompt"] = prompt
         return "Сдала анализы 5 мая", None
 

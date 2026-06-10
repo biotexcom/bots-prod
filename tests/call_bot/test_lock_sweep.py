@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from unittest.mock import AsyncMock, MagicMock
 
+import pytest
+
 from call_bot.services.lock_sweep import (
     obzvon_list_rerender_target,
     recompute_and_rerender,
@@ -11,7 +13,12 @@ from call_bot.services.lock_sweep import (
 )
 
 
-def _session(*, main_msg_id, active_tab="obzvon", current_contact_id=None) -> AsyncMock:
+def _session(
+    *,
+    main_msg_id: int | None,
+    active_tab: str = "obzvon",
+    current_contact_id: int | None = None,
+) -> AsyncMock:
     s = AsyncMock()
     s.get_main_msg_id.return_value = main_msg_id
     s.get_active_tab.return_value = active_tab
@@ -84,7 +91,9 @@ def _error_events(logger_spy: MagicMock) -> list[str]:
     return [c.args[0] for c in logger_spy.error.call_args_list]
 
 
-async def test_sweep_all_failed_emits_one_loud_alert(monkeypatch) -> None:
+async def test_sweep_all_failed_emits_one_loud_alert(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     gate = AsyncMock()
     gate.is_obzvon_locked.return_value = False
     gate.recompute.side_effect = ConnectionError("redis down")  # every trainee fails
@@ -96,7 +105,9 @@ async def test_sweep_all_failed_emits_one_loud_alert(monkeypatch) -> None:
     assert _error_events(logger_spy) == ["obzvon_lock_sweep_all_failed"]  # one alert
 
 
-async def test_sweep_partial_failure_no_all_failed_alert(monkeypatch) -> None:
+async def test_sweep_partial_failure_no_all_failed_alert(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     gate = AsyncMock()
     gate.is_obzvon_locked.return_value = False
     gate.recompute.side_effect = [True, ConnectionError("x")]  # one ok, one fails

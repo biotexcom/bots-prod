@@ -3,7 +3,10 @@
 from __future__ import annotations
 
 from types import SimpleNamespace
+from typing import Any, cast
 from unittest.mock import AsyncMock
+
+import pytest
 
 from call_bot.features.trainee.gate_recompute import (
     drain_pending_recomputes,
@@ -11,10 +14,17 @@ from call_bot.features.trainee.gate_recompute import (
 )
 from call_bot.features.trainee.templates import BatchListTemplates
 from call_bot.services.lock_sweep import make_obzvon_rerender
+from libs.config import Settings
 from libs.i18n import _lang_var
 
 
-def _fake_session(*, main_msg_id, tab, contact, batch) -> AsyncMock:
+def _fake_session(
+    *,
+    main_msg_id: int | None,
+    tab: str,
+    contact: int | None,
+    batch: list[int],
+) -> AsyncMock:
     s = AsyncMock()
     s.get_main_msg_id.return_value = main_msg_id
     s.get_active_tab.return_value = tab
@@ -30,8 +40,8 @@ def _fake_call_state() -> AsyncMock:
     return cs
 
 
-def _fake_settings() -> SimpleNamespace:
-    return SimpleNamespace(call=SimpleNamespace(webapp_url=""))
+def _fake_settings() -> Settings:
+    return cast(Settings, SimpleNamespace(call=SimpleNamespace(webapp_url="")))
 
 
 async def test_fire_and_forget_calls_recompute() -> None:
@@ -58,10 +68,14 @@ async def test_fire_and_forget_without_rerender_only_recomputes() -> None:
     gate.recompute.assert_awaited_once_with(99)
 
 
-async def test_make_obzvon_rerender_renders_only_on_list(monkeypatch) -> None:
+async def test_make_obzvon_rerender_renders_only_on_list(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     rendered: list[int] = []
 
-    async def fake_render(bot, tid, batch, states, msg_id, **kw):
+    async def fake_render(
+        bot: Any, tid: int, batch: Any, states: Any, msg_id: Any, **kw: Any
+    ) -> None:
         rendered.append(tid)
 
     monkeypatch.setattr("call_bot.services.lock_sweep.render_batch_list", fake_render)

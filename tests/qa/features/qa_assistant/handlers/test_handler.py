@@ -136,7 +136,9 @@ async def test_history_is_fed_into_prompt() -> None:
     state = _make_state()
     captured: dict[str, str] = {}
 
-    async def _fake_run_once(_bot, _tid, _pm, prompt):  # noqa: ANN001
+    async def _fake_run_once(
+        _bot: object, _tid: object, _pm: object, prompt: str
+    ) -> tuple[str, None]:
         captured["prompt"] = prompt
         return "Ответ", None
 

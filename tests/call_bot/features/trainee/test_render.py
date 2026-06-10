@@ -29,8 +29,10 @@ from call_bot.models.contact import Contact
 from call_bot.models.contact_phone import ContactPhone
 from call_bot.models.enums import (
     ANSWER_DISPOSITIONS,
+    BloodType,
     CallError,
     CallResult,
+    City,
     Disposition,
 )
 from call_bot.models.render_flags import CardFlags
@@ -41,13 +43,13 @@ _NOW = datetime.now(tz=UTC)
 def _make_contact(
     *,
     name: str | None = None,
-    city: str | None = None,
+    city: City | None = None,
     age: int | None = None,
     height: int | None = None,
     weight: int | None = None,
     children_count: int | None = None,
     cesarean_count: None = None,
-    blood_type: str | None = None,
+    blood_type: BloodType | None = None,
 ) -> Contact:
     return Contact(
         id=1,
@@ -206,7 +208,7 @@ class TestFormatCardText:
 
         contact = _make_contact()
         state = ContactState(result=CallResult.BUSY, cause=17)
-        _, flags = format_card_text(contact, state, disposition="busy")
+        _, flags = format_card_text(contact, state, disposition=Disposition.BUSY)
         assert flags.has_result is True
         assert flags.selected_disposition is not None
         assert flags.result_text is not None
@@ -399,7 +401,7 @@ class TestEditMessage:
     async def test_not_modified_logs_debug_and_returns(self) -> None:
         bot = AsyncMock()
         bot.edit_message_text.side_effect = TelegramBadRequest(
-            method="editMessageText",
+            method=AsyncMock(),
             message="Bad Request: message is not modified",
         )
         kb = InlineKeyboardMarkup(inline_keyboard=[])
@@ -416,7 +418,7 @@ class TestEditMessage:
     async def test_not_found_logs_warning_and_returns(self) -> None:
         bot = AsyncMock()
         bot.edit_message_text.side_effect = TelegramNotFound(
-            method="editMessageText",
+            method=AsyncMock(),
             message="Bad Request: message to edit not found",
         )
         kb = InlineKeyboardMarkup(inline_keyboard=[])
@@ -433,7 +435,7 @@ class TestEditMessage:
     async def test_bad_request_logs_warning_and_returns(self) -> None:
         bot = AsyncMock()
         bot.edit_message_text.side_effect = TelegramBadRequest(
-            method="editMessageText",
+            method=AsyncMock(),
             message="Bad Request: message can't be edited",
         )
         kb = InlineKeyboardMarkup(inline_keyboard=[])
@@ -451,7 +453,7 @@ class TestEditMessage:
         """PM-S5c-5: bot-blocked surfaces — must NOT be swallowed."""
         bot = AsyncMock()
         bot.edit_message_text.side_effect = TelegramForbiddenError(
-            method="editMessageText",
+            method=AsyncMock(),
             message="Forbidden: bot was blocked by the user",
         )
         kb = InlineKeyboardMarkup(inline_keyboard=[])
@@ -467,7 +469,7 @@ class TestEditMessage:
         fire-and-forget callback logs via exc_info. Pre-existing behaviour."""
         bot = AsyncMock()
         bot.edit_message_text.side_effect = TelegramNetworkError(
-            method="editMessageText",
+            method=AsyncMock(),
             message="Request timeout error",
         )
         kb = InlineKeyboardMarkup(inline_keyboard=[])

@@ -3,6 +3,8 @@ a live contact whose phone matches a trashed record shows the archive note."""
 
 from __future__ import annotations
 
+from typing import cast
+
 import asyncpg
 import pytest
 
@@ -34,19 +36,21 @@ def _find_button(e2e_bot, contact_id: int):  # type: ignore[no-untyped-def]
 
 
 async def _assign_ad_lead(pool: asyncpg.Pool) -> int:
-    return await pool.fetchval(
+    contact_id = await pool.fetchval(
         "INSERT INTO call_bot.contacts (name, status, source, assigned_to) "
         "VALUES ('Реклама', 'assigned', 'telegram_ad', $1) RETURNING id",
         _TG,
     )
+    return cast(int, contact_id)
 
 
 async def _assign_plain(pool: asyncpg.Pool) -> int:
-    return await pool.fetchval(
+    contact_id = await pool.fetchval(
         "INSERT INTO call_bot.contacts (name, status, assigned_to) "
         "VALUES ('Обычная', 'assigned', $1) RETURNING id",
         _TG,
     )
+    return cast(int, contact_id)
 
 
 async def test_fresh_ad_lead_badge_persists_until_rebuild(  # type: ignore[no-untyped-def]

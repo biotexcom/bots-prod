@@ -20,7 +20,6 @@ from dishka.integrations.aiogram import inject
 
 from libs.common.timezone import business_today
 from libs.config import Settings
-from potential.flows.text_input_cli import handle_confirm_callback, start_cli_normalization
 from libs.flows.text_input_llm import (
     FlowStepAction,
     FlowStepCb,
@@ -52,6 +51,10 @@ from potential.features.potential_pipeline.templates.action_prompts import (
 )
 from potential.features.potential_pipeline.templates.period_templates import (
     CokeActiveTemplates,
+)
+from potential.flows.text_input_cli import (
+    handle_confirm_callback,
+    start_cli_normalization,
 )
 from potential.providers.normalizer import NormalizerProcessManager
 from potential.repositories.redis_potential_session import RedisPotentialSession

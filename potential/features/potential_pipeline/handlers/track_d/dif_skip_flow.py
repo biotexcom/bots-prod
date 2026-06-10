@@ -15,7 +15,6 @@ from dishka.integrations.aiogram import inject
 
 from libs.config import Settings
 from libs.flows.date_picker import build_calendar
-from potential.flows.text_input_cli import handle_confirm_callback, start_cli_normalization
 from libs.flows.text_input_llm import (
     FlowStepAction,
     FlowStepCb,
@@ -42,6 +41,10 @@ from potential.features.potential_pipeline.render.sub_dif import (
 )
 from potential.features.potential_pipeline.templates.action_prompts import (
     ActionPrompts,
+)
+from potential.flows.text_input_cli import (
+    handle_confirm_callback,
+    start_cli_normalization,
 )
 from potential.providers.normalizer import NormalizerProcessManager
 from potential.repositories.redis_potential_session import RedisPotentialSession

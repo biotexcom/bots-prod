@@ -3,22 +3,22 @@
 from __future__ import annotations
 
 from collections.abc import AsyncIterator, MutableMapping
-from typing import Any
+from typing import Any, cast
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 from aiogram.exceptions import TelegramBadRequest
 from structlog.testing import capture_logs
 
+from libs.flows.text_input_llm import FlowStepAction, FlowStepCb
+from libs.i18n import _lang_var
+from libs.services.claude_process_manager import StreamEvent
 from potential.flows.text_input_cli import (
     CliSaveContext,
     handle_confirm_callback,
     handle_edit_callback,
     start_cli_normalization,
 )
-from libs.flows.text_input_llm import FlowStepAction, FlowStepCb
-from libs.i18n import _lang_var
-from libs.services.claude_process_manager import StreamEvent
 
 
 class TestHandleEditCallback:
@@ -448,9 +448,7 @@ class TestNormalizationErrorBranch:
         bot.send_message.return_value = err
         pm = AsyncMock()
         with (
-            patch.object(
-                mod, "run_once", new=AsyncMock(return_value=("", error_text))
-            ),
+            patch.object(mod, "run_once", new=AsyncMock(return_value=("", error_text))),
             capture_logs() as cap,
         ):
             await mod._normalization_task(
@@ -698,7 +696,7 @@ class TestOutputLanguageDirective:
                 )
         finally:
             _lang_var.reset(token)
-        return task.call_args.kwargs["prompt"]
+        return cast(str, task.call_args.kwargs["prompt"])
 
     async def test_first_input_plain_branch_carries_directive(self) -> None:
         prompt = await self._capture_prompt(

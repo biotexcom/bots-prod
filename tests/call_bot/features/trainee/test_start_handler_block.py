@@ -19,7 +19,7 @@ async def test_start_clears_adding_contact_flag() -> None:
         database_url="postgresql://x",
         debug=True,
         call=CallBotConfig(webapp_url=""),
-    )  # type: ignore[call-arg]
+    )
     trainee_session = AsyncMock(spec=RedisTraineeSession)
     trainee_session.get_last_start_msg_id.return_value = None
     trainee_session.drain_legacy_keyboard_anchor.return_value = None

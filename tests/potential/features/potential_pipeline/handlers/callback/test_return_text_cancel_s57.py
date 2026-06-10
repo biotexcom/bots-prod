@@ -21,7 +21,8 @@ class TestReturnTextCancelDriftLock:
     def test_imports_delete_cli_messages(self) -> None:
         source = _RETURN_FLOW.read_text()
         assert _IMPORT_RE.search(source), (
-            "return_flow.py must import delete_cli_messages from potential.flows.text_input_cli"
+            "return_flow.py must import delete_cli_messages "
+            "from potential.flows.text_input_cli"
         )
 
     def test_on_text_cancel_calls_delete_cli_messages(self) -> None:

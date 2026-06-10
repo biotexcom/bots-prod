@@ -3,6 +3,7 @@
 Verifies the handler checks treatment active + full_ru and passes existing_text
 to CLI normalization, and that text_input_cli builds the merge prompt.
 """
+
 from __future__ import annotations
 
 from pathlib import Path

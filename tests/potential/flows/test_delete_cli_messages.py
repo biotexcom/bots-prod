@@ -23,13 +23,15 @@ class TestDeleteCliMessages:
     async def test_suppresses_bad_request(self) -> None:
         bot = AsyncMock()
         bot.delete_messages.side_effect = TelegramBadRequest(
-            method=AsyncMock(), message="message to delete not found",
+            method=AsyncMock(),
+            message="message to delete not found",
         )
         await delete_cli_messages(bot, chat_id=42, cli_msg_ids=[10])
 
     async def test_suppresses_not_found(self) -> None:
         bot = AsyncMock()
         bot.delete_messages.side_effect = TelegramNotFound(
-            method=AsyncMock(), message="Not Found",
+            method=AsyncMock(),
+            message="Not Found",
         )
         await delete_cli_messages(bot, chat_id=42, cli_msg_ids=[10])

@@ -1,4 +1,4 @@
-"""Shared Claude runner — placeholder + waiting animation + run-once, fire-and-forget."""
+"""Shared Claude runner: placeholder + waiting animation + run-once, fire-and-forget."""
 
 from __future__ import annotations
 
@@ -101,9 +101,7 @@ async def run_once(
     error_text: str | None = None
     try:
         # aclosing → send()'s finally (process reap) runs even if WE are cancelled.
-        async with contextlib.aclosing(
-            process_manager.send(chat_id, prompt)
-        ) as stream:
+        async with contextlib.aclosing(process_manager.send(chat_id, prompt)) as stream:
             async for event in stream:
                 if event.kind == "end":
                     answer = event.text or answer

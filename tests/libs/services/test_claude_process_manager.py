@@ -212,8 +212,15 @@ def _result_line(text: str) -> bytes:
     return (json.dumps({"type": "result", "result": text}) + "\n").encode()
 
 
-async def _collect(mgr: ClaudeProcessManager, tid: int, prompt: str) -> list[StreamEvent]:
+async def _collect(
+    mgr: ClaudeProcessManager, tid: int, prompt: str
+) -> list[StreamEvent]:
     return [e async for e in mgr.send(tid, prompt)]
+
+
+def _compact_boundary_line() -> bytes:
+    payload = {"type": "system", "subtype": "compact_boundary"}
+    return (json.dumps(payload) + "\n").encode()
 
 
 @pytest.mark.asyncio
@@ -222,8 +229,8 @@ async def test_idle_window_is_per_read_not_whole_answer() -> None:
     # cap) but each gap < the 0.05s per-read window → NO cut, end delivered.
     stdout = _FakeStdout(
         [
-            (json.dumps({"type": "system", "subtype": "compact_boundary"}) + "\n").encode(),
-            (json.dumps({"type": "system", "subtype": "compact_boundary"}) + "\n").encode(),
+            _compact_boundary_line(),
+            _compact_boundary_line(),
             _result_line("done"),
         ],
         gap=0.03,

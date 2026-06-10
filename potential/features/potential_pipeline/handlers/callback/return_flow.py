@@ -45,11 +45,6 @@ from redis.asyncio import Redis
 from call_bot.services.main_message_service import MainMessageService
 from libs.config import Settings
 from libs.errors import ContactNotFoundError
-from potential.flows.text_input_cli import (
-    delete_cli_messages,
-    handle_confirm_callback,
-    start_cli_normalization,
-)
 from libs.flows.text_input_llm import (
     FlowStepAction,
     FlowStepCb,
@@ -88,6 +83,11 @@ from potential.features.potential_pipeline.templates.callback_flow import (
 )
 from potential.features.potential_pipeline.templates.main_card import (
     MainCardTemplates,
+)
+from potential.flows.text_input_cli import (
+    delete_cli_messages,
+    handle_confirm_callback,
+    start_cli_normalization,
 )
 from potential.models.card_data import PotentialCardData
 from potential.providers.normalizer import NormalizerProcessManager

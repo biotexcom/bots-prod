@@ -17,10 +17,8 @@ from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
 from aiogram.types import CallbackQuery
 
-from potential.flows.text_input_cli import handle_edit_callback
 from libs.flows.text_input_llm import FlowStepAction, FlowStepCb
 from libs.middleware.dialog.content_filter import ContentRule
-from potential.middleware.normalizer_kill import NormalizerKillMiddleware
 from libs.templates.content_filter import ContentFilterTemplates
 from potential.features.potential_pipeline.handlers.archive.archive_flow import (
     ArchiveFlowSG,
@@ -184,6 +182,8 @@ from potential.features.potential_pipeline.handlers.transfer_flow import (
     create_transfer_router,
 )
 from potential.features.potential_pipeline.states import SearchSG
+from potential.flows.text_input_cli import handle_edit_callback
+from potential.middleware.normalizer_kill import NormalizerKillMiddleware
 from potential.providers.normalizer import (
     NormalizerProcessManager,
     TreatmentNormalizerProcessManager,

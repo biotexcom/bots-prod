@@ -21,7 +21,6 @@ from dishka.integrations.aiogram import inject
 
 from libs.config import Settings
 from libs.flows.date_picker import build_calendar
-from potential.flows.text_input_cli import handle_confirm_callback, start_cli_normalization
 from libs.flows.text_input_llm import (
     FlowStepAction,
     FlowStepCb,
@@ -47,6 +46,10 @@ from potential.features.potential_pipeline.render.sub_doctor_1st import (
 )
 from potential.features.potential_pipeline.templates.action_prompts import (
     ActionPrompts,
+)
+from potential.flows.text_input_cli import (
+    handle_confirm_callback,
+    start_cli_normalization,
 )
 from potential.models.enums import TrackBStageKind
 from potential.providers.normalizer import TreatmentNormalizerProcessManager

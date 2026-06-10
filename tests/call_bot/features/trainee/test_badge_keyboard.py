@@ -1,20 +1,22 @@
 """Fresh ad leads render the plain 📣 badge (persists per list); base = number."""
 
+from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
+
 from call_bot.features.trainee.render_batch import build_batch_keyboard
 from call_bot.models.call_state import ContactState
 from call_bot.models.enums import CallResult
 from libs.common.channel_icons import TELEGRAM_ICON
 
 
-def _flatten(kb):  # type: ignore[no-untyped-def]
+def _flatten(kb: InlineKeyboardMarkup) -> list[InlineKeyboardButton]:
     return [b for row in kb.inline_keyboard for b in row]
 
 
 def test_fresh_ad_gets_plain_badge_base_gets_number() -> None:
     kb = build_batch_keyboard([101, 102], {}, fresh_ad_ids=frozenset({101}))
     contacts = [b for b in _flatten(kb) if "contact" in (b.callback_data or "")]
-    ad_btn = next(b for b in contacts if "101" in b.callback_data)
-    plain_btn = next(b for b in contacts if "102" in b.callback_data)
+    ad_btn = next(b for b in contacts if "101" in (b.callback_data or ""))
+    plain_btn = next(b for b in contacts if "102" in (b.callback_data or ""))
 
     assert ad_btn.text == TELEGRAM_ICON  # plain unicode badge
     assert ad_btn.icon_custom_emoji_id is None

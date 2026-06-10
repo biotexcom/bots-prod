@@ -1,10 +1,16 @@
 from __future__ import annotations
 
 import json
+from unittest.mock import AsyncMock, patch
 
 import pytest
 
-from libs.services.claude_process_manager import StreamEvent, parse_stream_line
+from libs.services.claude_process_manager import (
+    ClaudeProcessManager,
+    StreamEvent,
+    parse_stream_line,
+)
+from tests.qa.conftest import make_mock_process
 
 
 class TestStreamEvent:
@@ -159,12 +165,6 @@ class TestParseStreamLine:
 
     def test_empty_line_returns_none(self) -> None:
         assert parse_stream_line("") is None
-
-
-from unittest.mock import AsyncMock, patch
-
-from libs.services.claude_process_manager import ClaudeProcessManager
-from tests.qa.conftest import make_mock_process
 
 
 class TestClaudeProcessManagerLifecycle:
