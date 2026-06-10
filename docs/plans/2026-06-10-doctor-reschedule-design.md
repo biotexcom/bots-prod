@@ -3,6 +3,13 @@
 Date: 2026-06-10. Status: designed, owner-approved (behaviour + layouts locked in chat with Ruslan).
 Phase name: `doctor-reschedule`. Project: potential.
 
+> **MERGED PHASE (owner, 2026-06-10):** planned and executed TOGETHER with AD4
+> (`docs/plans/2026-06-10-ad-leads-pool-only-design.md`) as ONE combined phase
+> `ad4-doctor-reschedule` — one plan file
+> `docs/plans/2026-06-10-ad4-doctor-reschedule.md` covers both (AD4 task groups
+> FIRST, doctor-reschedule second; the two parts share no code, so task groups
+> stay independent). Both design docs remain in force as written.
+
 ## 0. TL;DR for a fresh session
 
 Track B's doctor stages (🥼 doctor 1st, 🥼🥼 doctor 2nd / donor) have NO reschedule action — if the girl asks to move her doctor appointment, the manager has no button. Add `[📅 Перенести]` to both doctor sub-cards behaving EXACTLY like every other reschedule in потенциальные (period / analyses / DIF / flight / другое): compound 2-stage flow (reason text → LLM normalize → confirm/✏️ → calendar → new date), `ACTION_EXTENDED` chained to the active schedule event, `extension_count+1`, reason overwritten on repeat, reason shown as the expandable quote on BOTH the main card line AND the потенциальные list line. All buttons stay BLUE (`styled_button` default `primary`). No migration, no schema change.
@@ -41,15 +48,15 @@ Track B's doctor stages (🥼 doctor 1st, 🥼🥼 doctor 2nd / donor) have NO r
 - New `TrackBSubAction` values: `DOCTOR1_RESCHEDULE`, `DONOR_RESCHEDULE` (callback-only strings, ≤64-byte budget fine).
 - Two new flows `doctor_1st_reschedule_flow.py` / `doctor_2nd_reschedule_flow.py` — structural copies of `analyses_reschedule_flow.py` with their own SG (4 states), per-action prompts (`ActionPrompts` additions, imperative RU/UZ for the text step + a question for the calendar step — handlers.md §39), `track_context` for the flow screen, and the no-active-appointment race guard (`*_reschedule_no_active_appointment` WARN + `state.clear()`, mirror `analyses_reschedule_flow.py:205-213`).
 - Service: extend `AnalysisService` with `reschedule_doctor_1st` / `reschedule_doctor_2nd` (or one method + kind param — Plan decides) exposed via a narrow Protocol (DI rule 14); writes `ACTION_EXTENDED(previous_event_id=<active schedule event id>, new_scheduled_date, full_ru, full_uz)`. Payload key name: follow the per-stage convention (`new_appointment_date` analyses / `new_expected_date` period / `new_end_date` другое) → `new_scheduled_date` for doctors; record it in `system/events-catalog.md` (ACTION_EXTENDED entry) — Plan re-checks the catalog wording.
-- Folds: `compute_doctor_1st` / `compute_doctor_2nd` learn `ACTION_EXTENDED` chained to the ACTIVE schedule (`previous_event_id == active_event_id`): update `scheduled_date`, re-chain `active_event_id` to the extension event id (so the verdict's `previous_event_id` chain keeps working — ANALYSIS_RESULT written AFTER a reschedule must close the stage; verify how analyses re-chains and mirror EXACTLY), `extension_count+1`, overwrite `full_ru/full_uz`. Events with non-matching `previous_event_id` stay ignored (per-stage independence).
+- Folds: `compute_doctor_1st` / `compute_doctor_2nd` learn `ACTION_EXTENDED` via the EXACT analyses mechanism (`compute_analyses.py:52-64`, verified 2026-06-10): keep a `chain_ids: set[int]` seeded with the `ACTION_SCHEDULED` id; an `ACTION_EXTENDED` whose `previous_event_id ∈ chain_ids` is accepted, its OWN id added to the set, state stays ACTIVE with `scheduled_date` updated, `extension_count+1`, `full_ru/full_uz` OVERWRITTEN. The close check changes from `prev != active_event_id` to `prev ∈ chain_ids` — so a verdict referencing the ORIGINAL schedule id (e.g. stashed in a verdict flow's FSM before a concurrent reschedule) STILL closes the stage. On extension, `scheduled_event_id` in the ACTIVE state moves to the newest chain head (fresh verdict flows read `card.doctor_*.scheduled_event_id` — verified in all 5 verdict writers: `verdict_ok.py:70`, `verdict_treatment_flow.py:266`, `verdict_rejected_flow.py:122`, `donor_verdict_ok.py`, `donor_verdict_rejected_flow.py:124`). Events with non-matching `previous_event_id` stay ignored (per-stage independence).
 - Models: `Doctor1stState` / `Doctor2ndState` += `extension_count: int = 0`, ACTIVE-reason `full_ru/full_uz` (default ""). NOTE `Doctor1stState` already carries rejection `full_*` for CLOSED_NEGATIVE — keep ONE pair of fields (ACTIVE = reschedule reason, CLOSED_NEGATIVE = rejection reason; they never coexist) — Plan confirms no render reads both.
 - Renders: both keyboards per §1 layouts; ACTIVE lines in `track_b_doctor_1st_line.py` / `track_b_doctor_2nd_line.py` / `track_b_stage_view.py` carry full_* when `extension_count > 0` (analyses pattern verbatim).
-- Verdict handlers' `previous_event_id`: verdict flows must reference the CURRENT chain head (the latest extension event id), not the original schedule id — check how verdict writers obtain it today (they read `card.doctor_1st.scheduled_event_id`?) and make the fold expose the chain head so verdicts after a reschedule still close the stage. THIS IS THE ONE REAL INTEGRATION RISK — Plan must add an explicit test: schedule → reschedule → verdict closes.
+- Verdict writers need NO code change: they keep reading `card.doctor_*.scheduled_event_id`, which the fold now moves to the chain head on every extension (previous bullet), and the close check accepts the whole `chain_ids` set anyway. THIS IS THE ONE REAL INTEGRATION RISK of the phase — the explicit schedule→reschedule→verdict tests in §5 are mandatory.
 
 ## 4. Files affected (File Map)
 
 - `potential/features/potential_pipeline/callbacks.py` — 2 new `TrackBSubAction` values.
-- `potential/features/potential_pipeline/handlers/track_b/` — `doctor_1st_reschedule_flow.py`, `doctor_2nd_reschedule_flow.py` (+ `__init__.py` wiring), entry filters on the new actions.
+- `potential/features/potential_pipeline/handlers/track_b/` — `doctor_1st_reschedule_flow.py`, `doctor_2nd_reschedule_flow.py` (+ `__init__.py` wiring: include both routers AND `content_mw.register(<SG>.waiting_input, ContentRule(text))` for BOTH new input states — the content-filter drift-lock fails otherwise), entry filters on the new actions.
 - `potential/features/potential_pipeline/render/sub_doctor_1st.py`, `sub_donor_verdict.py` — keyboards per §1.
 - `potential/features/potential_pipeline/render/track_b_doctor_1st_line.py`, `track_b_doctor_2nd_line.py`, `track_b_stage_view.py` — full_* on ACTIVE when extended.
 - `potential/features/potential_pipeline/templates/` — `doctor_1st_templates.py` (+ donor templates): `btn_reschedule` (`📅 Перенести` / `📅 Ko'chirish` VERBATIM), `ActionPrompts` additions; UZ-branch tests mandatory (templates rule 11).
@@ -64,7 +71,7 @@ Track B's doctor stages (🥼 doctor 1st, 🥼🥼 doctor 2nd / donor) have NO r
 
 - **Race: verdict lands while the reschedule flow is open / stale keyboard** — stage-2 guard re-fetches the card; no ACTIVE schedule → WARN + `state.clear()` + no event (mirror analyses). Finalized card modes are already guarded by the card-mode popup dispatch.
 - **Repeat reschedule** — chains off the latest extension (`previous_event_id` = chain head), `extension_count+1`, reason overwritten (analyses semantics).
-- **Verdict after reschedule MUST still close the stage** — chain-head exposure (§3 last bullet); explicit test required.
+- **Verdict after reschedule MUST still close the stage** — covered by the `chain_ids` set (§3): explicit tests required for BOTH (a) fresh verdict chained to the new head and (b) verdict carrying the pre-reschedule schedule id (stale FSM stash) — both close.
 - **CONTACT_REJECTED force-close while doctor ACTIVE** — `compute_doctor_*` force-close behaviour unchanged; an extension event before the force-close is harmless (state already CLOSED at fold end).
 - **Doctor-1st treatment-suppression invariant** (`track_b_doctor_1st_line.py:39-44`) — only touches CLOSED lines; reschedule touches ACTIVE — no interaction.
 - **Donor age-limit popup** — entry-picker concern only; untouched.

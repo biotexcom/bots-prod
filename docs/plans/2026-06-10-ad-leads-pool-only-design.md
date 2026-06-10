@@ -3,6 +3,13 @@
 Date: 2026-06-10. Status: designed, owner-approved (decisions locked in chat with Ruslan).
 Phase name: `ad-leads-pool-only`. Project: ad_telegram / libs/ad_intake (+ small call_bot touch).
 
+> **MERGED PHASE (owner, 2026-06-10):** planned and executed TOGETHER with
+> doctor-reschedule (`docs/plans/2026-06-10-doctor-reschedule-design.md`) as ONE
+> combined phase `ad4-doctor-reschedule` — one plan file
+> `docs/plans/2026-06-10-ad4-doctor-reschedule.md` covers both (AD4 task groups
+> FIRST, doctor-reschedule second; the two parts share no code, so task groups
+> stay independent). Both design docs remain in force as written.
+
 ## 0. TL;DR for a fresh session
 
 Today an ad lead is assigned at intake ONLY to a pool manager (`receives_ad_leads=true`) **with a free batch slot** (<10 `assigned`). If all pool managers are at the 10-cap, the lead **overflows to ANY active manager** (pool B fallback), and only if literally everyone is full it is parked. The owner has ruled this wrong. New rule: **an ad lead is ALWAYS assigned to a pool manager at the moment of intake, ignoring the cap entirely.** The pool-B fallback is deleted. The lead waits "in the manager's pocket" and arrives at the top of her NEXT «Новый список» with the channel badge (📣 Telegram, later 💬 WhatsApp). Parking remains only for one edge: no active pool manager exists at all.
