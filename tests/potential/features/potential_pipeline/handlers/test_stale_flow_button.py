@@ -102,7 +102,9 @@ def test_stale_catch_all_is_last_include() -> None:
     src = pathlib.Path(
         "potential/features/potential_pipeline/handlers/__init__.py"
     ).read_text()
-    includes = re.findall(r"include_router\((create_\w+)\(\)\)", src)
+    # Match the factory NAME regardless of its argument list — a future
+    # arg-taking factory appended after the catch-all must still trip the lock.
+    includes = re.findall(r"include_router\((create_\w+)\(", src)
     assert includes, "no include_router calls found in register_all"
     assert includes[-1] == "create_stale_flow_button_router", (
         "create_stale_flow_button_router() must be the LAST include_router in "
