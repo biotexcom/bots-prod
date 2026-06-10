@@ -20,7 +20,11 @@ from aiogram.types import CallbackQuery, InlineKeyboardMarkup, Message
 from libs.flows.text_input_llm import FlowStepAction, FlowStepCb
 from libs.i18n import current_lang
 from libs.services.claude_process_manager import ClaudeProcessManager
-from libs.services.claude_runner import fire_and_forget_stream, run_once
+from libs.services.claude_runner import (
+    fire_and_forget_stream,
+    leave_claude_surface,
+    run_once,
+)
 from libs.telegram.colored_button import styled_button
 from libs.telegram.llm_message import send_llm_text
 from libs.templates.claude_banners import ClaudeBannerTemplates
@@ -162,11 +166,22 @@ async def start_cli_normalization(
                 reply_markup=None,
             )
 
+    if not history:
+        # Entry catch-all (design §4.1): a FRESH normalization starts clean even
+        # if a previous one ended abnormally (crash / /start / un-intercepted
+        # exit) — cancel any stray runner, reap an orphan process, reset history.
+        await leave_claude_surface(
+            tid,
+            (process_manager,),
+            after=lambda: state.update_data(
+                normalizer_history=[], last_normalized_text="", correction_count=0
+            ),
+        )
+
     if last_normalized:
         correction_count += 1
     # Process-per-question: no warm process to kill — every correction rebuilds
-    # the full chronology + a current-text anchor (design §2.2). The entry
-    # catch-all clears stale history at a fresh normalization (wired separately).
+    # the full chronology + a current-text anchor (design §2.2).
     body = _build_normalizer_prompt(
         event_context=event_context,
         existing_text=existing_text,

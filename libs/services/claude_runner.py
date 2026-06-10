@@ -147,7 +147,7 @@ async def leave_claude_surface(
     tid: int,
     managers: tuple[ClaudeProcessManager, ...],
     *,
-    after: Callable[[], Awaitable[None]] | None = None,
+    after: Callable[[], Awaitable[Any]] | None = None,
 ) -> None:
     """Unified catch-all cleanup (design §4.1): cancel the in-flight runner task,
     stop every given manager's process for this tid (free if none), then run the

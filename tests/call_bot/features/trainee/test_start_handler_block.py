@@ -44,6 +44,7 @@ async def test_start_clears_adding_contact_flag() -> None:
         main_msg=main_msg,
         settings=settings,
         gate=gate,
+        state=AsyncMock(),
     )
 
     trainee_session.save_adding_contact.assert_awaited_once_with(100, False)

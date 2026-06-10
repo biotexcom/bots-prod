@@ -25,6 +25,7 @@ from aiogram.exceptions import (
     TelegramNotFound,
 )
 from aiogram.filters import CommandStart
+from aiogram.fsm.context import FSMContext
 from aiogram.types import (
     Message,
     ReplyKeyboardRemove,
@@ -45,6 +46,7 @@ from call_bot.services.main_message_service import MainMessageService
 from call_bot.services.protocols import BatchFetcher
 from libs.config import Settings
 from libs.repositories.protocols import ObzvonGateReader
+from libs.services.claude_runner import cancel_pending
 
 logger = structlog.get_logger(__name__)
 
@@ -87,8 +89,19 @@ async def handle_cmd_start(
     main_msg: MainMessageService,
     settings: Settings,
     gate: ObzvonGateReader,
+    state: FSMContext,
 ) -> None:
     """Extracted for direct test invocation (no Dishka @inject)."""
+    # /start is a hard reset of the tab UI. Free any stranded Claude lock first:
+    # cancel the in-flight runner (its send() finally reaps the OS process) and
+    # reset the shared per-user FSM — clears any waiting_response /
+    # waiting_normalizing busy flag + the normalizer's FSM-stored history.
+    # Process-per-question means there is no long-lived process to stop, so
+    # cancelling the one runner task is the whole job (design §4.1; QA Redis
+    # history is cleared at the next QA tab entry — avoids a cross-project import).
+    cancel_pending(telegram_id)
+    await state.set_state(None)
+
     # Delete the PREVIOUS /start user message (single id stored in Redis —
     # overwritten each /start, so no accumulation). Then save THIS /start id
     # for the next cycle. Bot can delete user messages in private chats
@@ -227,6 +240,7 @@ def create_start_router() -> Router:
     @inject
     async def cmd_start(
         message: Message,
+        state: FSMContext,
         trainee_session: FromDishka[RedisTraineeSession],
         call_state: FromDishka[RedisCallState],
         batch_service: FromDishka[BatchFetcher],
@@ -246,6 +260,7 @@ def create_start_router() -> Router:
             main_msg=main_msg,
             settings=settings,
             gate=gate,
+            state=state,
         )
 
     return router

@@ -119,6 +119,7 @@ async def _run(
         main_msg=main_msg,
         settings=_make_settings(),
         gate=gate,
+        state=AsyncMock(),
     )
 
 

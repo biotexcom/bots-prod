@@ -88,6 +88,7 @@ async def test_start_happy_path_installs_main_message(
         main_msg=main_msg,
         settings=_make_settings(),
         gate=_clean_gate(),
+        state=AsyncMock(),
     )
 
     assert await session.get_batch(tid) == [1, 2]
@@ -119,6 +120,7 @@ async def test_start_empty_batch_renders_refresh_placeholder(
         main_msg=main_msg,
         settings=_make_settings(),
         gate=_clean_gate(),
+        state=AsyncMock(),
     )
 
     assert await session.get_active_tab(tid) == "obzvon"
@@ -151,6 +153,7 @@ async def test_start_clears_current_contact_id(
         main_msg=main_msg,
         settings=_make_settings(),
         gate=_clean_gate(),
+        state=AsyncMock(),
     )
     assert await session.get_current_contact_id(tid) is None
 
@@ -179,6 +182,7 @@ async def test_start_deletes_previous_start_user_message(
         main_msg=main_msg,
         settings=_make_settings(),
         gate=_clean_gate(),
+        state=AsyncMock(),
     )
 
     bot.delete_message.assert_any_await(tid, 555)
@@ -208,6 +212,7 @@ async def test_start_first_ever_no_previous_start_to_delete(
         main_msg=main_msg,
         settings=_make_settings(),
         gate=_clean_gate(),
+        state=AsyncMock(),
     )
 
     bot.delete_message.assert_not_awaited()
@@ -244,6 +249,7 @@ async def test_start_suppresses_telegram_error_on_old_start_delete(
         main_msg=main_msg,
         settings=_make_settings(),
         gate=_clean_gate(),
+        state=AsyncMock(),
     )
     assert await session.get_last_start_msg_id(tid) == 666
 
@@ -270,6 +276,7 @@ async def test_start_rerenders_existing_batch_without_db(
         main_msg=main_msg,
         settings=_make_settings(),
         gate=_clean_gate(),
+        state=AsyncMock(),
     )
 
     # Stable list: build branch never touched the DB.
@@ -299,6 +306,7 @@ async def test_start_empty_batch_present_shows_refresh_screen(
         main_msg=main_msg,
         settings=_make_settings(),
         gate=_clean_gate(),
+        state=AsyncMock(),
     )
 
     batch_service.load_batch.assert_not_called()
@@ -327,8 +335,53 @@ async def test_start_builds_first_batch_when_none(
         main_msg=main_msg,
         settings=_make_settings(),
         gate=_clean_gate(),
+        state=AsyncMock(),
     )
 
     batch_service.load_batch.assert_awaited_once()
     assert await session.get_main_msg_id(tid) == 999
     assert await session.get_batch(tid) == [1]
+
+
+async def test_start_frees_stranded_claude_lock(
+    session: RedisTraineeSession, call_state: RedisCallState
+) -> None:
+    # /start must cancel an in-flight Claude runner (its send() finally reaps the
+    # OS process) and reset the shared FSM busy flag — the self-healing lock.
+    import asyncio
+
+    from libs.services import claude_runner
+
+    tid = 222
+    bot = _make_bot()
+    batch_service = AsyncMock(spec=BatchFetcher)
+    batch_service.load_batch = AsyncMock(side_effect=BatchExhaustedError())
+    main_msg = MainMessageService(session, bot)
+    state = AsyncMock()
+
+    started = asyncio.Event()
+
+    async def _never() -> None:
+        started.set()
+        await asyncio.Event().wait()
+
+    claude_runner.fire_and_forget_stream(_never(), tid=tid, name=f"stuck-{tid}")
+    await started.wait()
+    task = claude_runner._pending[tid]
+
+    await handle_cmd_start(
+        bot=bot,
+        telegram_id=tid,
+        start_msg_id=1,
+        trainee_session=session,
+        call_state=call_state,
+        batch_service=batch_service,
+        main_msg=main_msg,
+        settings=_make_settings(),
+        gate=_clean_gate(),
+        state=state,
+    )
+
+    state.set_state.assert_awaited_once_with(None)
+    await asyncio.gather(task, return_exceptions=True)
+    assert task.cancelled()
