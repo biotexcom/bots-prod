@@ -36,6 +36,9 @@ from potential.features.potential_pipeline.handlers.list import create_list_rout
 from potential.features.potential_pipeline.handlers.search import (
     create_search_router,
 )
+from potential.features.potential_pipeline.handlers.stale_flow_button import (
+    create_stale_flow_button_router,
+)
 from potential.features.potential_pipeline.handlers.track_a.coke_extend_flow import (
     CokeExtendSG,
     create_coke_extend_router,
@@ -351,3 +354,9 @@ def register_all(
     parent.include_router(create_not_flown_router())
     parent.include_router(create_dif_reschedule_router())
     parent.include_router(create_flight_reschedule_router())
+
+    # Stale flow-step catch-all — MUST remain the LAST include_router: aiogram
+    # tries sub-routers in include order; every live CANCEL/CONFIRM handler is
+    # state-filtered (handlers.md §34), so only orphaned `fls:` clicks reach it
+    # (drift-locked by test_stale_flow_button.py).
+    parent.include_router(create_stale_flow_button_router())

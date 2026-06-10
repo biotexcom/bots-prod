@@ -63,7 +63,7 @@ async def on_stale_flow_button(
 
 def create_stale_flow_button_router() -> Router:
     router = Router(name="stale_flow_button")
-    # NO step filter, NO StateFilter — by include order this only ever sees
-    # clicks every live (state-filtered) handler already declined.
+    # NO step filter and NO state filter — by include order this only ever
+    # sees clicks every live (state-filtered) handler already declined.
     router.callback_query.register(on_stale_flow_button, FlowStepCb.filter())
     return router

@@ -88,3 +88,33 @@ class TestOnStaleFlowButton:
         state.set_state.assert_not_awaited()
         state.clear.assert_not_awaited()
         state.update_data.assert_not_awaited()
+
+
+def test_stale_catch_all_is_last_include() -> None:
+    # Edge 8: included EARLIER than a flow router it would steal live clicks
+    # (aiogram tries sub-routers in include order). Source-grep lock, mirrors
+    # the emitted-kinds lock style.
+    import pathlib
+    import re
+
+    src = pathlib.Path(
+        "potential/features/potential_pipeline/handlers/__init__.py"
+    ).read_text()
+    includes = re.findall(r"include_router\((create_\w+)\(\)\)", src)
+    assert includes, "no include_router calls found in register_all"
+    assert includes[-1] == "create_stale_flow_button_router", (
+        "create_stale_flow_button_router() must be the LAST include_router in "
+        f"register_all; last is {includes[-1]!r}"
+    )
+
+
+def test_stale_catch_all_has_no_narrowing_filters() -> None:
+    # The catch-all must stay a catch-all: a step filter or StateFilter would
+    # reopen a silent dead end for the excluded shape.
+    import pathlib
+
+    src = pathlib.Path(
+        "potential/features/potential_pipeline/handlers/stale_flow_button.py"
+    ).read_text()
+    assert "StateFilter" not in src
+    assert "F.step" not in src
