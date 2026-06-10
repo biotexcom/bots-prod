@@ -5,7 +5,6 @@ from __future__ import annotations
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from datetime import timedelta
-from unittest.mock import AsyncMock
 
 import pytest
 from aiogram import Dispatcher
@@ -16,6 +15,7 @@ from aiogram.fsm.storage.redis import RedisStorage
 from aiogram.fsm.strategy import FSMStrategy
 from fakeredis import FakeServer
 from fakeredis.aioredis import FakeRedis
+
 
 class FlowStates(StatesGroup):
     waiting_input = State()

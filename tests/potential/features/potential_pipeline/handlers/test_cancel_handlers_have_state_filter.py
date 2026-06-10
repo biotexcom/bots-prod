@@ -25,7 +25,13 @@ _CANCEL_TOKEN = "FlowStepAction.CANCEL"
 
 
 def _flow_files() -> list[pathlib.Path]:
-    globs = ("*_flow.py", "*cancel*.py", "*reschedule*.py", "*_picker.py", "*_submit.py")
+    globs = (
+        "*_flow.py",
+        "*cancel*.py",
+        "*reschedule*.py",
+        "*_picker.py",
+        "*_submit.py",
+    )
     seen: set[pathlib.Path] = set()
     result: list[pathlib.Path] = []
     for g in globs:

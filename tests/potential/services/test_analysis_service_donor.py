@@ -39,7 +39,9 @@ def service(
     program_type_writer: AsyncMock,
 ) -> AnalysisService:
     return AnalysisService(
-        writer=writer, bulk=bulk, program_type_writer=program_type_writer,
+        writer=writer,
+        bulk=bulk,
+        program_type_writer=program_type_writer,
     )
 
 

@@ -2,6 +2,7 @@
 
 Each test targets a specific mutation that would survive without it.
 """
+
 from __future__ import annotations
 
 from datetime import UTC, date, datetime
@@ -216,9 +217,7 @@ def test_doctor_2nd_rejection_preserves_donor_full_uz():
             created_at=datetime(2026, 7, 20, tzinfo=UTC),
         ),
     ]
-    result = compute_doctor_2nd(
-        events, now=_NOW, program_type="surrogate_donor"
-    )
+    result = compute_doctor_2nd(events, now=_NOW, program_type="surrogate_donor")
     assert result.donor_full_uz == "Sabab"
 
 
@@ -237,9 +236,7 @@ def test_doctor_2nd_ok_sets_donor_verdict_at():
             created_at=datetime(2026, 7, 20, tzinfo=UTC),
         ),
     ]
-    result = compute_doctor_2nd(
-        events, now=_NOW, program_type="surrogate_donor"
-    )
+    result = compute_doctor_2nd(events, now=_NOW, program_type="surrogate_donor")
     assert result.donor_verdict_at == date(2026, 7, 20)
 
 

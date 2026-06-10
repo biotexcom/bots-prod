@@ -1,4 +1,5 @@
 """Doctor 1st entry picker — structure + guard + track_context tests."""
+
 from __future__ import annotations
 
 from datetime import date, datetime

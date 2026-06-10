@@ -39,7 +39,8 @@ def test_missing_city():
 
 def test_missing_height_and_weight():
     result = get_missing_anketa_fields(
-        FakeContact(height=None, weight=None), has_phones=True,
+        FakeContact(height=None, weight=None),
+        has_phones=True,
     )
     assert "height" in result
     assert "weight" in result

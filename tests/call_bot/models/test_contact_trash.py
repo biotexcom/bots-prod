@@ -3,6 +3,7 @@
 from datetime import UTC, datetime
 
 import pytest
+from pydantic import ValidationError
 
 from call_bot.models.contact_trash import ContactTrash
 from call_bot.models.enums import TrashReason
@@ -24,12 +25,12 @@ def test_contact_trash_is_frozen() -> None:
         trash_reason="rejected",
         trashed_at=datetime.now(tz=UTC),
     )
-    with pytest.raises(Exception):
+    with pytest.raises(ValidationError):
         ct.name = "other"  # type: ignore[misc]
 
 
 def test_contact_trash_validates_trash_reason() -> None:
-    with pytest.raises(Exception):
+    with pytest.raises(ValidationError):
         ContactTrash(
             id=1,
             trash_reason="invalid_reason",

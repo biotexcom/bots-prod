@@ -6,8 +6,7 @@ import asyncio
 from datetime import datetime
 from unittest.mock import AsyncMock, MagicMock
 
-import pytest
-from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
+from aiogram.types import InlineKeyboardButton
 
 from libs.telegram.calendar import StyledCalendar, drain_pending_calendar_edits
 
@@ -67,7 +66,9 @@ class TestUpdateCalendarPreservesRows:
     async def test_navigation_preserves_cancel_row(self) -> None:
         cal = StyledCalendar(lang="ru")
         cancel_row = [InlineKeyboardButton(text="❌ Отмена", callback_data="cancel")]
-        initial_kb = await cal.start_calendar(year=2026, month=5, extra_rows=[cancel_row])
+        initial_kb = await cal.start_calendar(
+            year=2026, month=5, extra_rows=[cancel_row]
+        )
 
         mock_msg = MagicMock()
         mock_msg.reply_markup = initial_kb

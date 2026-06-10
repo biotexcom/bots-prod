@@ -10,9 +10,10 @@ from aiogram.fsm.state import StatesGroup
 
 class TestCokeFinishSGExists:
     def test_states_group_has_waiting_date(self) -> None:
-        from potential.features.potential_pipeline.handlers.track_a.coke_finish_picker import (
+        from potential.features.potential_pipeline.handlers.track_a.coke_finish_picker import (  # noqa: E501
             CokeFinishSG,
         )
+
         assert issubclass(CokeFinishSG, StatesGroup)
         names = {s.split(":")[-1] for s in CokeFinishSG.__state_names__}
         assert "waiting_date" in names

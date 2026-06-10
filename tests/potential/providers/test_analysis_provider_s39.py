@@ -1,4 +1,5 @@
 """Phase S39 — verify AnalysisService satisfies new Protocol contracts."""
+
 from __future__ import annotations
 
 from unittest.mock import AsyncMock
@@ -13,7 +14,9 @@ from potential.services.protocols import (
 
 def _make_svc() -> AnalysisService:
     return AnalysisService(
-        writer=AsyncMock(), bulk=AsyncMock(), program_type_writer=AsyncMock(),
+        writer=AsyncMock(),
+        bulk=AsyncMock(),
+        program_type_writer=AsyncMock(),
     )
 
 

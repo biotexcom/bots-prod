@@ -3,9 +3,17 @@
 from __future__ import annotations
 
 import pytest
+from aiogram import Dispatcher, Router
+from aiogram.filters import Command
+from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
+from aiogram.fsm.storage.memory import MemoryStorage
+from aiogram.fsm.strategy import FSMStrategy
+from aiogram.types import Message
+from structlog.testing import capture_logs
 
-from libs.flows.text_step import StepValue, TextStep
+from libs.flows.text_step import StepValue, TextStep, register_text_step
+from tests.mock_server import MockTelegramBot
 
 
 class _Steps(StatesGroup):
@@ -61,18 +69,6 @@ def test_text_step_accepts_next_state_with_next_screen() -> None:
         next_screen=_screen,
     )
     assert step.next_state is _Steps.age
-
-
-from aiogram import Dispatcher, Router
-from aiogram.filters import Command
-from aiogram.fsm.context import FSMContext
-from aiogram.fsm.storage.memory import MemoryStorage
-from aiogram.fsm.strategy import FSMStrategy
-from aiogram.types import Message
-from structlog.testing import capture_logs
-
-from libs.flows.text_step import register_text_step
-from tests.mock_server import MockTelegramBot
 
 
 @pytest.fixture(autouse=True)
@@ -187,7 +183,7 @@ async def test_terminal_step_calls_on_done() -> None:
         await bot.send_message("гулнора")
 
     assert holder["done"] is not None
-    tid, data = holder["done"]
+    _tid, data = holder["done"]
     assert data["name"] == "Гулнора"
 
 

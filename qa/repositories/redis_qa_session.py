@@ -4,6 +4,8 @@ import json
 
 import redis.asyncio as redis
 
+from libs.common.trim import trim_oldest
+
 _TTL: int = 86400
 # 7 days, matches the FSM RedisStorage safety net (design §4 / §12.14) so an
 # abandoned visit's history expires even if no explicit cleanup ran.
@@ -16,13 +18,12 @@ _KEY_PREFIX: str = "qa"
 def _trim_pairs(pairs: list[list[str]]) -> list[list[str]]:
     """Drop the oldest WHOLE (question, answer) pairs until under both soft caps;
     never half a pair (design §12.15) and never below one pair."""
-    trimmed = list(pairs)
-    while len(trimmed) > 1 and (
-        len(trimmed) > _MAX_PAIRS
-        or sum(len(q) + len(a) for q, a in trimmed) > _MAX_CHARS
-    ):
-        trimmed.pop(0)
-    return trimmed
+    return trim_oldest(
+        pairs,
+        max_items=_MAX_PAIRS,
+        max_chars=_MAX_CHARS,
+        chars_of=lambda p: len(p[0]) + len(p[1]),
+    )
 
 
 class RedisQASession:

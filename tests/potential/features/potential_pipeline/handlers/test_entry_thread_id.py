@@ -11,8 +11,12 @@ import re
 from pathlib import Path
 
 COMPOUND_FLOW_FILES = [
-    Path("potential/features/potential_pipeline/handlers/track_d/dif_reschedule_flow.py"),
-    Path("potential/features/potential_pipeline/handlers/track_d/flight_reschedule_flow.py"),
+    Path(
+        "potential/features/potential_pipeline/handlers/track_d/dif_reschedule_flow.py"
+    ),
+    Path(
+        "potential/features/potential_pipeline/handlers/track_d/flight_reschedule_flow.py"
+    ),
 ]
 
 _USES_LIB_ROUTER = re.compile(r"create_text_input_llm_router\(")

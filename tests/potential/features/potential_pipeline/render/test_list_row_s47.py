@@ -52,7 +52,9 @@ def test_view_with_expandable_no_icon() -> None:
     view = CandidateListView(
         main_line="🧪 22 мая через 2 дн.",
         is_overdue=False,
-        expandables=[ListExpandable(icon="", full_ru="перенос из-за болезни", full_uz="")],
+        expandables=[
+            ListExpandable(icon="", full_ru="перенос из-за болезни", full_uz="")
+        ],
     )
     result = ListTemplates.row(index=4, name="Амина", view=view)
     assert "<blockquote expandable>" in result

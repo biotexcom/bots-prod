@@ -21,7 +21,9 @@ from libs.i18n import _t
 from potential.models.enums import FilterCategory
 
 if TYPE_CHECKING:
-    from potential.features.potential_pipeline.render.formatting import CandidateListView
+    from potential.features.potential_pipeline.render.formatting import (
+        CandidateListView,
+    )
 
 _SEPARATOR: Final[str] = "┈" * 12
 
@@ -130,8 +132,10 @@ class ListTemplates:
                     raw = exp.full_ru if lang == "uz" else exp.full_uz
                 if raw:
                     icon_prefix = f"{exp.icon} " if exp.icon else ""
+                    escaped_raw = _html.escape(raw)
                     parts.append(
-                        f"<blockquote expandable>{icon_prefix}{_html.escape(raw)}</blockquote>"
+                        f"<blockquote expandable>{icon_prefix}{escaped_raw}"
+                        "</blockquote>"
                     )
             return head + "\n" + "\n".join(parts)
         if state_lines is not None:

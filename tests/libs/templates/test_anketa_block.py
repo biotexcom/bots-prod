@@ -45,18 +45,25 @@ def test_anketa_zero_children_is_shown_none_is_omitted() -> None:
         blood_type=None,
         phones=[],
     )
-    assert "👶" in block and ": 0" in block        # 0 shown
-    assert "🏥" not in block                        # cesarean None omitted
-    assert "🎂" not in block                        # age None omitted
+    assert "👶" in block and ": 0" in block  # 0 shown
+    assert "🏥" not in block  # cesarean None omitted
+    assert "🎂" not in block  # age None omitted
 
 
 def test_anketa_uz_branch_labels() -> None:
     _lang_var.set("uz")
     try:
         block = format_anketa_block(
-            title="📋 Anketa", name=None, city=None, age=23,
-            height=None, weight=None, children_count=None,
-            cesarean_count=None, blood_type=None, phones=[],
+            title="📋 Anketa",
+            name=None,
+            city=None,
+            age=23,
+            height=None,
+            weight=None,
+            children_count=None,
+            cesarean_count=None,
+            blood_type=None,
+            phones=[],
         )
         assert "Yosh: 23" in block
     finally:

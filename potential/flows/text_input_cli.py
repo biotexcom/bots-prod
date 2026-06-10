@@ -20,6 +20,7 @@ from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
 from aiogram.types import CallbackQuery, InlineKeyboardMarkup, Message
 
+from libs.common.trim import trim_oldest
 from libs.flows.text_input_llm import FlowStepAction, FlowStepCb
 from libs.i18n import current_lang
 from libs.services.claude_process_manager import ClaudeProcessManager
@@ -51,13 +52,12 @@ _CONFIRM_RE = re.compile(
 def _trim_history(history: list[dict[str, str]]) -> list[dict[str, str]]:
     """Drop the oldest WHOLE (in, out) steps until under both soft caps; never
     half a step (design §12.15) and never below one step."""
-    trimmed = list(history)
-    while len(trimmed) > 1 and (
-        len(trimmed) > _MAX_HISTORY_STEPS
-        or sum(len(h["in"]) + len(h["out"]) for h in trimmed) > _MAX_HISTORY_CHARS
-    ):
-        trimmed.pop(0)
-    return trimmed
+    return trim_oldest(
+        history,
+        max_items=_MAX_HISTORY_STEPS,
+        max_chars=_MAX_HISTORY_CHARS,
+        chars_of=lambda h: len(h["in"]) + len(h["out"]),
+    )
 
 
 def _build_normalizer_prompt(

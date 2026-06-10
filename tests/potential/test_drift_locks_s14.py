@@ -92,7 +92,9 @@ def test_dl_s14_4_no_legacy_combo_icons_in_templates() -> None:
                 offenders.append((path, icon))
     assert not offenders, (
         "Legacy combo icons in templates (S14 §1.2 forbids them):\n"
-        + "\n".join(f"  {p.relative_to(_REPO_ROOT)} contains {icon}" for p, icon in offenders)
+        + "\n".join(
+            f"  {p.relative_to(_REPO_ROOT)} contains {icon}" for p, icon in offenders
+        )
     )
 
 

@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-from libs.i18n import _lang_var
 import pytest
 
+from libs.i18n import _lang_var
 from potential.features.potential_pipeline.render.sub_track_b_menu import (
     _doctor_2nd_btn_style,
     _treatment_btn_style,
@@ -52,9 +52,7 @@ def test_popup_treatment_not_active_uz():
     ("age", "expected"),
     [(31, "primary"), (32, "danger"), (45, "danger"), (None, "primary")],
 )
-def test_doctor_2nd_btn_style_age_boundary(
-    age: int | None, expected: str
-) -> None:
+def test_doctor_2nd_btn_style_age_boundary(age: int | None, expected: str) -> None:
     assert _doctor_2nd_btn_style(TrackBStageKind.EMPTY, age) == expected
 
 

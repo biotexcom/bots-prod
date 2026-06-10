@@ -23,15 +23,21 @@ class TestSubFilterPick:
         session.get_handler_state.return_value = (
             999,
             {
-                "page": 1, "filter": "track_a",
+                "page": 1,
+                "filter": "track_a",
                 "opened_contact_id": None,
-                "search_query": None, "sub_filter": None,
+                "search_query": None,
+                "sub_filter": None,
             },
         )
         list_fetcher = AsyncMock()
         list_fetcher.fetch_page.return_value = MagicMock(
-            page=1, rows=(), total_pages=0, total=0,
-            filter=FilterCategory.TRACK_A, counts={},
+            page=1,
+            rows=(),
+            total_pages=0,
+            total=0,
+            filter=FilterCategory.TRACK_A,
+            counts={},
             sub_counts={SubFilterKind.COKE: 3, SubFilterKind.PERIOD: 2},
             sub_filter=SubFilterKind.COKE,
         )
@@ -40,8 +46,11 @@ class TestSubFilterPick:
             "potential.features.potential_pipeline.handlers.filter_menu.fire_and_forget_filter_with_list",
         ):
             await handle_pot_sub_filter_pick(
-                callback, callback_data, callback_answer,
-                session=session, list_fetcher=list_fetcher,
+                callback,
+                callback_data,
+                callback_answer,
+                session=session,
+                list_fetcher=list_fetcher,
             )
 
         session.save_ui_state.assert_called_once()
@@ -58,15 +67,20 @@ class TestSubFilterPick:
         session.get_handler_state.return_value = (
             999,
             {
-                "page": 1, "filter": "track_a",
+                "page": 1,
+                "filter": "track_a",
                 "opened_contact_id": None,
-                "search_query": None, "sub_filter": "coke",
+                "search_query": None,
+                "sub_filter": "coke",
             },
         )
 
         await handle_pot_sub_filter_pick(
-            callback, callback_data, callback_answer,
-            session=session, list_fetcher=AsyncMock(),
+            callback,
+            callback_data,
+            callback_answer,
+            session=session,
+            list_fetcher=AsyncMock(),
         )
 
         assert callback_answer.text is not None
@@ -82,21 +96,30 @@ class TestSubFilterPick:
         session.get_handler_state.return_value = (
             999,
             {
-                "page": 1, "filter": "track_a",
+                "page": 1,
+                "filter": "track_a",
                 "opened_contact_id": None,
-                "search_query": None, "sub_filter": None,
+                "search_query": None,
+                "sub_filter": None,
             },
         )
         list_fetcher = AsyncMock()
         list_fetcher.fetch_page.return_value = MagicMock(
-            page=1, rows=(), total_pages=0, total=0,
-            filter=FilterCategory.TRACK_A, counts={},
+            page=1,
+            rows=(),
+            total_pages=0,
+            total=0,
+            filter=FilterCategory.TRACK_A,
+            counts={},
             sub_counts={SubFilterKind.COKE: 3, SubFilterKind.PERIOD: 0},
         )
 
         await handle_pot_sub_filter_pick(
-            callback, callback_data, callback_answer,
-            session=session, list_fetcher=list_fetcher,
+            callback,
+            callback_data,
+            callback_answer,
+            session=session,
+            list_fetcher=list_fetcher,
         )
 
         assert callback_answer.text is not None

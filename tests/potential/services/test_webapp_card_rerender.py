@@ -28,14 +28,20 @@ class TestTryRerenderPotentialCard:
         card_fetcher = AsyncMock(spec=CardFetcher)
         session = AsyncMock(spec=RedisPotentialSession)
         bot = MagicMock()
-        session.get_handler_state.return_value = (999, _make_ui_state(opened_contact_id=42))
+        session.get_handler_state.return_value = (
+            999,
+            _make_ui_state(opened_contact_id=42),
+        )
         card_fetcher.fetch_card.return_value = MagicMock()
 
         with patch(f"{_MODULE}.fire_and_forget_card_render") as mock_render:
             await try_rerender_potential_card(
-                telegram_id=111, contact_id=42,
-                card_fetcher=card_fetcher, session=session,
-                bot=bot, webapp_url="https://example.com",
+                telegram_id=111,
+                contact_id=42,
+                card_fetcher=card_fetcher,
+                session=session,
+                bot=bot,
+                webapp_url="https://example.com",
             )
 
         card_fetcher.fetch_card.assert_awaited_once_with(42, 111)
@@ -45,13 +51,19 @@ class TestTryRerenderPotentialCard:
         card_fetcher = AsyncMock(spec=CardFetcher)
         session = AsyncMock(spec=RedisPotentialSession)
         bot = MagicMock()
-        session.get_handler_state.return_value = (999, _make_ui_state(opened_contact_id=99))
+        session.get_handler_state.return_value = (
+            999,
+            _make_ui_state(opened_contact_id=99),
+        )
 
         with patch(f"{_MODULE}.fire_and_forget_card_render") as mock_render:
             await try_rerender_potential_card(
-                telegram_id=111, contact_id=42,
-                card_fetcher=card_fetcher, session=session,
-                bot=bot, webapp_url="https://example.com",
+                telegram_id=111,
+                contact_id=42,
+                card_fetcher=card_fetcher,
+                session=session,
+                bot=bot,
+                webapp_url="https://example.com",
             )
 
         card_fetcher.fetch_card.assert_not_awaited()
@@ -61,13 +73,19 @@ class TestTryRerenderPotentialCard:
         card_fetcher = AsyncMock(spec=CardFetcher)
         session = AsyncMock(spec=RedisPotentialSession)
         bot = MagicMock()
-        session.get_handler_state.return_value = (None, _make_ui_state(opened_contact_id=42))
+        session.get_handler_state.return_value = (
+            None,
+            _make_ui_state(opened_contact_id=42),
+        )
 
         with patch(f"{_MODULE}.fire_and_forget_card_render") as mock_render:
             await try_rerender_potential_card(
-                telegram_id=111, contact_id=42,
-                card_fetcher=card_fetcher, session=session,
-                bot=bot, webapp_url="https://example.com",
+                telegram_id=111,
+                contact_id=42,
+                card_fetcher=card_fetcher,
+                session=session,
+                bot=bot,
+                webapp_url="https://example.com",
             )
 
         card_fetcher.fetch_card.assert_not_awaited()
@@ -77,13 +95,19 @@ class TestTryRerenderPotentialCard:
         card_fetcher = AsyncMock(spec=CardFetcher)
         session = AsyncMock(spec=RedisPotentialSession)
         bot = MagicMock()
-        session.get_handler_state.return_value = (999, _make_ui_state(opened_contact_id=None))
+        session.get_handler_state.return_value = (
+            999,
+            _make_ui_state(opened_contact_id=None),
+        )
 
         with patch(f"{_MODULE}.fire_and_forget_card_render") as mock_render:
             await try_rerender_potential_card(
-                telegram_id=111, contact_id=42,
-                card_fetcher=card_fetcher, session=session,
-                bot=bot, webapp_url="https://example.com",
+                telegram_id=111,
+                contact_id=42,
+                card_fetcher=card_fetcher,
+                session=session,
+                bot=bot,
+                webapp_url="https://example.com",
             )
 
         card_fetcher.fetch_card.assert_not_awaited()
@@ -97,9 +121,12 @@ class TestTryRerenderPotentialCard:
 
         with patch(f"{_MODULE}.logger") as mock_logger:
             await try_rerender_potential_card(
-                telegram_id=111, contact_id=42,
-                card_fetcher=card_fetcher, session=session,
-                bot=bot, webapp_url="https://example.com",
+                telegram_id=111,
+                contact_id=42,
+                card_fetcher=card_fetcher,
+                session=session,
+                bot=bot,
+                webapp_url="https://example.com",
             )
         mock_logger.exception.assert_called_once()
         assert mock_logger.exception.call_args[0][0] == "form_rerender_potential_failed"

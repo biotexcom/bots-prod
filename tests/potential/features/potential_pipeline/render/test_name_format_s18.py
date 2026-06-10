@@ -9,7 +9,8 @@ def test_full_name_returned_verbatim() -> None:
 
 
 def test_three_word_name_no_abbreviation() -> None:
-    assert format_list_name("Камила Исраилова Каримовна") == "Камила Исраилова Каримовна"
+    full = "Камила Исраилова Каримовна"
+    assert format_list_name(full) == full
 
 
 def test_single_word_name() -> None:

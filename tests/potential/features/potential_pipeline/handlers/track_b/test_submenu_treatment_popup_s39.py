@@ -1,4 +1,5 @@
 """Phase S39 — treatment popup + ✏️ Изменить button rename."""
+
 from __future__ import annotations
 
 from libs.i18n import _lang_var

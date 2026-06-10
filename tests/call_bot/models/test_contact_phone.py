@@ -1,6 +1,7 @@
 """Tests for ContactPhone model and primary_phone helper."""
 
 import pytest
+from pydantic import ValidationError
 
 from call_bot.models.contact_phone import ContactPhone, primary_phone
 
@@ -40,7 +41,7 @@ class TestContactPhone:
 
     def test_frozen(self) -> None:
         phone = _phone()
-        with pytest.raises(Exception):
+        with pytest.raises(ValidationError):
             phone.phone = "+7777"  # type: ignore[misc]
 
     def test_defaults(self) -> None:

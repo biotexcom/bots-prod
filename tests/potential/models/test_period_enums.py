@@ -1,4 +1,5 @@
 """Verify PeriodKind and CokeKind enum values exist."""
+
 from potential.models.period_enums import CokeKind, PeriodKind
 
 

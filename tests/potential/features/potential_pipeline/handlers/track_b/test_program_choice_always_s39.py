@@ -49,7 +49,9 @@ async def test_enter_program_choice_renders_header(_callback: MagicMock) -> None
     assert "HEADER" in text
 
 
-async def test_enter_program_choice_passes_program_type_to_keyboard(_callback: MagicMock) -> None:
+async def test_enter_program_choice_passes_program_type_to_keyboard(
+    _callback: MagicMock,
+) -> None:
     state = AsyncMock()
     edit_msg = AsyncMock()
     card_mock = MagicMock()

@@ -16,7 +16,8 @@ def test_drain_all_renders_includes_sub_donor_verdict() -> None:
     client_py = PROJECT_ROOT / "tests" / "mock_server" / "client.py"
     src = client_py.read_text()
     assert re.search(
-        r"from potential\.features\.potential_pipeline\.render\.sub_donor_verdict import \(\s*"
+        r"from potential\.features\.potential_pipeline\.render"
+        r"\.sub_donor_verdict import \(\s*"
         r"\s*drain_pending_sub_donor_verdict_renders,?\s*\)",
         src,
     )

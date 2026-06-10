@@ -25,21 +25,24 @@ def _lang() -> Generator[None]:
 class TestArchiveConfirmBlockquote:
     def test_reason_in_blockquote(self) -> None:
         text = ArchiveFlowTemplates.confirm_card(
-            archived_iso="12 мая", reason="Слишком молодая",
+            archived_iso="12 мая",
+            reason="Слишком молодая",
         )
         assert "<blockquote expandable>" in text
         assert "Слишком молодая" in text
 
     def test_no_prichina_label(self) -> None:
         text = ArchiveFlowTemplates.confirm_card(
-            archived_iso="12 мая", reason="Тест",
+            archived_iso="12 мая",
+            reason="Тест",
         )
         assert "Причина:" not in text
 
     def test_uz(self) -> None:
         token = _lang_var.set("uz")
         text = ArchiveFlowTemplates.confirm_card(
-            archived_iso="12-may", reason="Yosh",
+            archived_iso="12-may",
+            reason="Yosh",
         )
         _lang_var.reset(token)
         assert "<blockquote expandable>" in text
@@ -47,7 +50,8 @@ class TestArchiveConfirmBlockquote:
 
     def test_html_escape(self) -> None:
         text = ArchiveFlowTemplates.confirm_card(
-            archived_iso="12 мая", reason="<script>alert(1)</script>",
+            archived_iso="12 мая",
+            reason="<script>alert(1)</script>",
         )
         assert "<script>" not in text
         assert "&lt;script&gt;" in text

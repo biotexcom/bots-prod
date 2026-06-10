@@ -20,12 +20,17 @@ def session(redis: FakeRedis) -> RedisPotentialSession:
 
 class TestGetHandlerState:
     async def test_reads_msg_id_and_ui_in_one_call(
-        self, session: RedisPotentialSession, redis: FakeRedis,
+        self,
+        session: RedisPotentialSession,
+        redis: FakeRedis,
     ) -> None:
         await redis.hset("call:session:123", "main_msg_id", "999")  # type: ignore[misc]
         await session.save_ui_state(
-            123, page=2, filter_key="track_a",
-            opened_contact_id=42, search_query="test",
+            123,
+            page=2,
+            filter_key="track_a",
+            opened_contact_id=42,
+            search_query="test",
             sub_filter="coke",
         )
         msg_id, ui = await session.get_handler_state(123)
@@ -37,17 +42,22 @@ class TestGetHandlerState:
         assert ui["sub_filter"] == "coke"
 
     async def test_missing_trainee_session_returns_none_msg_id(
-        self, session: RedisPotentialSession,
+        self,
+        session: RedisPotentialSession,
     ) -> None:
         await session.save_ui_state(
-            123, page=1, filter_key=None, opened_contact_id=None,
+            123,
+            page=1,
+            filter_key=None,
+            opened_contact_id=None,
         )
         msg_id, ui = await session.get_handler_state(123)
         assert msg_id is None
         assert ui["page"] == 1
 
     async def test_empty_session_returns_defaults(
-        self, session: RedisPotentialSession,
+        self,
+        session: RedisPotentialSession,
     ) -> None:
         msg_id, ui = await session.get_handler_state(999)
         assert msg_id is None
@@ -56,21 +66,29 @@ class TestGetHandlerState:
         assert ui["sub_filter"] is None
 
     async def test_sub_filter_persists_roundtrip(
-        self, session: RedisPotentialSession,
+        self,
+        session: RedisPotentialSession,
     ) -> None:
         await session.save_ui_state(
-            123, page=1, filter_key="track_b",
-            opened_contact_id=None, sub_filter="doctor",
+            123,
+            page=1,
+            filter_key="track_b",
+            opened_contact_id=None,
+            sub_filter="doctor",
         )
         ui = await session.get_ui_state(123)
         assert ui["sub_filter"] == "doctor"
 
     async def test_sub_filter_none_when_empty(
-        self, session: RedisPotentialSession,
+        self,
+        session: RedisPotentialSession,
     ) -> None:
         await session.save_ui_state(
-            123, page=1, filter_key="track_a",
-            opened_contact_id=None, sub_filter=None,
+            123,
+            page=1,
+            filter_key="track_a",
+            opened_contact_id=None,
+            sub_filter=None,
         )
         ui = await session.get_ui_state(123)
         assert ui["sub_filter"] is None

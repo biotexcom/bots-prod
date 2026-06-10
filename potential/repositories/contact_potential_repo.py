@@ -93,9 +93,7 @@ class ContactPotentialRepository:
         assert row is not None
         return int(row["n"])
 
-    async def get_active_ids(
-        self, telegram_id: int
-    ) -> dict[int, str | None]:
+    async def get_active_ids(self, telegram_id: int) -> dict[int, str | None]:
         rows = await self._pool.fetch(
             """
             SELECT id, program_type FROM call_bot.contacts

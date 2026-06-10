@@ -9,6 +9,6 @@ def test_both_cards_delegate_to_format_anketa_block() -> None:
 
 
 def test_potential_bmi_module_deleted() -> None:
-    assert not Path(
-        "potential/features/potential_pipeline/render/bmi.py"
-    ).exists(), "potential bmi.py moved to libs/templates/anketa_block.py"
+    assert not Path("potential/features/potential_pipeline/render/bmi.py").exists(), (
+        "potential bmi.py moved to libs/templates/anketa_block.py"
+    )

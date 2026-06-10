@@ -141,6 +141,7 @@ class TestSettings:
         cfg = CallBotConfig(webapp_url="https://example.com/webapp")
         assert cfg.webapp_url == "https://example.com/webapp"
 
+
 class TestProdConfigValidation:
     def test_prod_rejects_empty_redis_url(
         self, monkeypatch: pytest.MonkeyPatch
@@ -232,4 +233,3 @@ class TestProdConfigValidation:
         monkeypatch.delenv("TELEGRAM_WEBHOOK_SECRET", raising=False)
         with pytest.raises(ValidationError, match="telegram_webhook_secret"):
             Settings(_env_file=None)  # type: ignore[call-arg]
-
