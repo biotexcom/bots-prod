@@ -1,8 +1,18 @@
 # Design — W2: WhatsApp webhook intake (chakrahq → обзвон)
 
 > Phase 2 of 4. Umbrella: `docs/plans/2026-05-31-ad-whatsapp-intake-design.md`.
-> **The heart of the feature** — real-time intake. Depends on: **W1**.
+> **The heart of the feature** — real-time intake. Depends on: **W1** and **AD4**
+> (`docs/plans/2026-06-10-ad-leads-pool-only-design.md` — implement AD4 FIRST).
 > Blocks: W3.
+
+> ✅ **AD4 CONSISTENCY PASS (2026-06-10).** AD4 changed the assignment rule: an ad
+> lead is ALWAYS assigned to a pool manager (cap ignored), the all-active-managers
+> fallback is DELETED, parking only when the channel's pool is empty, fresh ad
+> leads flow ONLY through the (pool-gated) priority step. WhatsApp inherits all of
+> it through the shared `_pick_seat` / `Channel.pool_flag_column`. This doc was
+> updated accordingly: no fallback wording, plain-unicode badge (custom emoji is
+> deleted from the codebase; `Channel.icon` carries 📣/💬), foreign leads created
+> UNASSIGNED.
 
 > ✅ **No `parked` status — `has_uz_phone` model is final and SHIPPED (migration
 > 013, Phase B).** WhatsApp phones go through the SAME shared `normalize_phones` /
@@ -29,7 +39,9 @@ is sent to the woman.
   `has_uz_phone` — both already done in 013):
   - `managers += receives_whatsapp_ad_leads bool NOT NULL DEFAULT false`. The
     WhatsApp pool is set **manually in the DB by the owner** (no UI — by design);
-    until set, round-robin falls back to all active managers (`_pick_seat`).
+    until set, WhatsApp ad leads are PARKED (`status='new'`, `assigned_to=NULL`)
+    and wait — they NEVER go to non-pool managers (AD4 rule); the first manager
+    the owner flags drains them newest-first via her next batch build.
   - `managers += receives_telegram_ad_leads bool NOT NULL DEFAULT false`,
     backfill from `receives_ad_leads`; **keep** old column (backward-read safe,
     `database.md` §19).
@@ -62,12 +74,13 @@ is sent to the woman.
     (webhook service, idempotency repo). **Does NOT provide `IntakeService`/
     `AdIntakeRepo`** — those come from the shared `libs/providers/ad_intake.py`
     (W1, E2). Just inject them.
-  - WhatsApp `Channel` = `(whatsapp, receives_whatsapp_ad_leads, WHATSAPP_EMOJI_ID)`.
+  - WhatsApp `Channel` = `(source="whatsapp", pool_flag_column="receives_whatsapp_ad_leads", icon=WHATSAPP_ICON)` — `WHATSAPP_ICON` = 💬 from `libs/common/channel_icons.py` (plain unicode; the old `WHATSAPP_EMOJI_ID` / `libs/telegram/custom_emoji.py` premium-emoji mechanism is DELETED from the codebase).
   - register router + (no poller yet) in `main.py`; `module` tag `ad_whatsapp` in
     `libs/logging_config.py`.
-- **Icon-per-source BADGE** in `call_bot` batch render (umbrella §7): fresh ad
-  badge picks emoji by contact source (`telegram_ad`→TG, `whatsapp`→WA). This is
-  the list-button custom-emoji badge (NOT the card markers — those are W4).
+- **Icon-per-source BADGE** in `call_bot` batch render (umbrella §7): the fresh-ad
+  list button shows the channel icon instead of its number, picked by contact
+  source (`telegram_ad`→📣, `whatsapp`→💬, both from `libs/common/channel_icons.py`
+  — plain unicode, custom emoji is deleted). NOT the card markers — those are W4.
 - Settings: `CALL__CHAKRA_WEBHOOK_SECRET` (HMAC).
 
 **Out:** reconciliation poller (W3), card phone-links/plain-emoji (W4), full
@@ -98,12 +111,14 @@ the prior archive reason BY PHONE (`contact_phone_repo.get_archive_history`:
 reason X" for free — same shared card for form / Telegram / WhatsApp. Do NOT copy
 the reason into the new row (it would go stale on the next archive).
 
-**A foreign-only contact is DORMANT, not surfaced (verified in code 2026-06-03).**
-Intake still creates it (`status='assigned'`, round-robin `assigned_to`,
-`has_uz_phone=false`) for dedup + possible future manual promotion. But BOTH batch
-functions (`assign_batch`, `assign_priority_batch`, migration 013) filter
-`has_uz_phone = true`, so it **never appears in the trainee's обзвон list** — even
-though it is "assigned". A foreign number is shown to a human only: (a) in the
+**A foreign-only contact is DORMANT, not surfaced — and UNASSIGNED (updated for
+AD4, 2026-06-10).** Intake still creates it (`has_uz_phone=false`) for dedup +
+possible future manual promotion, but with `status='new'`, `assigned_to=NULL` —
+NOT through the round-robin (the earlier "round-robin `assigned_to`" wording is
+superseded: an undialable lead must not consume the pool's least-recently-assigned
+recency slot nor sit "assigned" forever). BOTH batch functions (`assign_batch`,
+`assign_priority_batch`, migration 013) filter `has_uz_phone = true`, so it
+**never appears in any trainee's обзвон list**. A foreign number is shown to a human only: (a) in the
 Потенциальные card if the contact reaches that pipeline (phone rendered WITHOUT
 ⭐, gated by `has_uz_phone`), or (b) the stale-open-обзвон-card edge where the dial
 guard (`card.handle_on_call`) pops "not dialable". There is NO "foreign / parked
@@ -150,8 +165,8 @@ out of scope (§13/umbrella). W2 must NOT invent one.
 ## 6a. Edge cases (umbrella §15)
 
 Must cover: **E1** (flip Telegram column in the migration), **E2** (don't
-re-provide IntakeService), **E3** (`source_type=="post"` → not ad by default;
-confirm with owner), **E4** (TWO archive stores — `status='archived'` still in
+re-provide IntakeService), **E3** (RESOLVED by owner: `source_type` `ad` OR
+`post` BOTH count as ad — matches §2 and W3 §2), **E4** (TWO archive stores — `status='archived'` still in
 `contacts` (auto-archive after 5 no-answers) is found by `find_live_contact_by_
 phone`; a manager/Потенциальные archive is in `contacts_trash` and NOT found.
 The dedup MUST also look up the phone in TRASH: trash + ad → new заявка; trash +

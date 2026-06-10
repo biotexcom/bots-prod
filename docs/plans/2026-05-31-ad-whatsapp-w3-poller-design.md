@@ -3,6 +3,11 @@
 > Phase 3 of 4. Umbrella: `docs/plans/2026-05-31-ad-whatsapp-intake-design.md`
 > (§6b is the authority). Depends on: **W2**. Blocks: nothing.
 
+> ✅ **AD4 note (2026-06-10):** the poller routes through the same shared intake
+> core, so it inherits the AD4 pool-only assignment rule (ads only to flagged
+> managers, cap ignored, park-and-wait when the pool is empty) with ZERO changes
+> in this doc. See `docs/plans/2026-06-10-ad-leads-pool-only-design.md`.
+
 > ✅ **TOKEN TEST DONE (2026-06-03).** The chakra External API was live-tested with
 > a real Bearer token. Result resolves the old §12.4 open item and REWROTE §3
 > below. Key facts (see memory `project_chakra_api_token_test`):

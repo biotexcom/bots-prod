@@ -30,6 +30,18 @@
 > 6. **Dedup also checks TRASH by phone** (trash+click → new заявка; trash+no-click
 >    → no-op). The canonical current behaviour lives in **W2 §3 + §15 E3/E4** and
 >    **W3 §3**; where this umbrella's older prose disagrees, the phase docs win.
+> 7. **(2026-06-10) AD4 pool-only assignment supersedes every fallback mention.**
+>    An ad lead is ALWAYS assigned to a pool manager of its channel (cap ignored,
+>    delivered with her next batch, ads first); the "falls back to all active
+>    managers" tier is DELETED; pool empty → lead PARKS and WAITS (never goes to a
+>    non-pool manager); fresh ad leads flow only through the pool-gated priority
+>    step. Authority: `docs/plans/2026-06-10-ad-leads-pool-only-design.md` —
+>    implement AD4 BEFORE W2. Foreign (undialable) leads are created UNASSIGNED.
+> 8. **(2026-06-10) Custom emoji is DELETED from the codebase.** Ignore every
+>    `TELEGRAM_EMOJI_ID` / `WHATSAPP_EMOJI_ID` / `libs/telegram/custom_emoji.py` /
+>    `icon_custom_emoji_id` mention below — badges are plain unicode from
+>    `libs/common/channel_icons.py` (📣 Telegram, 💬 WhatsApp), carried by
+>    `Channel.icon` (field name is `icon`, not `icon_emoji_id`).
 
 ## 1. Goal (one paragraph)
 
@@ -191,7 +203,8 @@ only moved up by a fresh ad click (`referral`), and ad attribution is also logge
   Note: a foreign-only `source=whatsapp` contact also carries the badge set but
   never reaches the batch (`has_uz_phone` filter), so the badge is harmless.
 - Who toggles the pool flags is out of scope: the owner sets them manually in the
-  DB (no UI). Until set, round-robin falls back to all active managers.
+  DB (no UI). Until set, WhatsApp leads PARK and wait for the first flagged
+  manager (AD4 rule, correction #7 — no fallback to all active managers).
 
 ## 5. Channel abstraction (`libs/ad_intake/channel.py`)
 
