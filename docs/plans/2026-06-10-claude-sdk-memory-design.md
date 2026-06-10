@@ -216,8 +216,29 @@ pointer survive → the next message resumes with full memory.
   warning log) — worst case the model forgets the visit's earlier turns; the
   normalizer's anchor keeps the draft safe.
 
-## 6. Logging (structlog)
+## 6. Logging (structlog) — full coverage, MANDATORY
 
+Per `.claude/rules/logging.md`, restated explicitly so nothing is assumed:
+
+- **Every new/changed code path in this phase MUST emit structlog events** —
+  store adapter (append failures, load size), resume decision (resumed /
+  fresh / fallback), every deletion boundary, idle-kill, every banner shown.
+  A path without logs is a rejected change.
+- **Logs are FULL, never truncated** — the manager's question, the model's
+  answer, the normalized text are logged in their entirety (PII in log
+  FIELDS allowed per logging.md §2; secrets never; transcripts logged as
+  size+sid, not raw dumps — binary-blob rule).
+- **Module tags**: `assistant` (qa), `potential` (normalizer) via logger
+  names — unchanged inheritance.
+- **Attribution**: `manager_id` + pseudonym + `contact_id` come from
+  `BehaviourLogMiddleware` contextvars (inherited — handlers emit business
+  events only); `flow_run_id` binds per request.
+- **100 % behavioural capture at INFO**: every manager input, button press,
+  banner, popup, animation-replaced-by-answer is reconstructable —
+  `BehaviourLogMiddleware` covers raw capture; this phase's business events
+  cover the rest. **No silent dead-end**: every terminal path (error, idle
+  kill, resume fallback, placeholder send failure) logs at its level AND
+  answers the manager.
 - New events: `claude_session_resumed` (sid, surface), `claude_session_resume_failed`
   (warning — the ONE non-error event), `claude_session_cleared` (boundary tag).
 - Changed: every `classify_error` consumer logs at `logger.error` (2.5).
@@ -228,7 +249,16 @@ pointer survive → the next message resumes with full memory.
 ## 7. Timezone
 None — TTLs are relative; no business dates. No `timezone.md` row.
 
-## 8. Specs to sync (manager + system PAIRS)
+## 8. Specs to sync (manager + system PAIRS) — 100 % match, MANDATORY
+
+**The FINAL task of Execute brings EVERY touched spec pair to 100 % match
+with the shipped code — no stale sentence survives.** If a behaviour this
+phase ships is not covered by an existing pair, the pair is EXTENDED; if a
+touched feature has no pair at all, a NEW pair is CREATED
+(`docs/<project>/<feature>.md` + `docs/<project>/system/<feature>.md`) — never
+bloat a neighbouring file. Both specs below are DRAFTED here (the table is the
+draft scope), RE-REVIEWED at Plan («what result did we miss?»), FINALIZED as
+Execute's last task.
 
 | Spec | Type | What changes |
 |---|---|---|
@@ -240,9 +270,28 @@ None — TTLs are relative; no business dates. No `timezone.md` row.
 | `docs/potential/system/normalizer/potential-normalizer-claude.md` | SYSTEM (separate build) | one line: the dialog history is the session's own turns now; the «ТЕКУЩИЙ ТЕКСТ» anchor remains the editing contract. |
 | `docs/logging-events.md`, `docs/potential/system/logging-events.md` | SYSTEM | §6 events. |
 
-Skills regeneration + English-skills/RU-UZ-table rules apply as always
-(generator reproduces skills from the manager specs; Cyrillic only in the
-RU/UZ tables; drift-lock `tests/libs/docs/`).
+**Skill style (restated — MANDATORY, mirror of CLAUDE.md § ENGLISH SKILLS):**
+a manager spec IS the in-bot assistant's Skill — one self-contained
+`SKILL.md` ≤ 500 lines, YAML frontmatter with a `description` of when it is
+relevant, NO bundled sub-files, NO code/variable names/DB columns. ALL prose
+AND screen mock-ups in **English** (English placeholders, transliterated
+sample names, English dates); on-screen labels referenced in prose as
+emoji + English word (`✏️ Edit`). **EVERY Russian/Uzbek on-screen string
+lives ONLY in the per-skill `## Все строки (RU / UZ)` table** (grouped:
+buttons / popups / prompts / statuses) — **Uzbek VERBATIM from the rendering
+code** (`grep` the feature's `_t(ru=…, uz=…)` FIRST; sourcing from code
+doubles as a drift audit), never invented or machine-translated. No Cyrillic
+anywhere outside those tables — enforced by the drift-lock in
+`tests/libs/docs/`. **This phase's new strings** (the launch phrase pair
+«⏳ Запускаюсь…» RU/UZ) and the keyboard rows that now appear on banners and
+the ❓ screen MUST be added to the matching tables in the same change; the
+banner/button labels themselves reuse existing `_t` pairs — copy them from
+code, not from this design.
+
+**Skills regeneration:** `setup_qa_assistant.sh` reproduces every
+`qa-assistant/.claude/skills/<proj>-<feature>/SKILL.md` from the flat manager
+specs (non-recursive; `system/` never copied) — NO manual skill edits, edit
+the spec and regenerate.
 
 ## 9. Shared impact — `libs/` touches three consumers
 The SDK transport + store affect QA and both normalizer tiers identically;
