@@ -85,6 +85,16 @@ Strict order. No skip. No reorder. No parallel. The whole post-work runs in a fr
 | W2 — WhatsApp webhook intake + migration 011 + parked + WA badge | scoped | `docs/plans/2026-05-31-ad-whatsapp-w2-webhook-intake-design.md` | — |
 | W3 — reconciliation poller (chakrahq API safety net) | scoped | `docs/plans/2026-05-31-ad-whatsapp-w3-poller-design.md` | — |
 
+### qa (assistant MCP tools platform — umbrella concept: `docs/plans/2026-06-11-assistant-mcp-platform-design.md`; per-phase design at each Design step; order after MCP1 = owner's choice)
+| Phase | Status | Design | Plan |
+|---|---|---|---|
+| MCP1 — MCP foundation (`libs/mcp/` registry + role gate) + Потенциальные report (button + `report_potential` tool, xlsx per `manager-pipeline-report.md`) + owner role + ❓ main-message edit | concept | umbrella §Phase 1 | — |
+| MCP2 — Обзвон report (`report_obzvon` + 📊 menu entry; needs its own report spec first) | concept | umbrella §Phase 2 | — |
+| MCP3 — Training: PDF guidebook (flow map + per-screen pages, RU/UZ, rebuilt on deploy) + live demo cards (`show_demo_card`, `demo:` namespace, production renderers) | concept | umbrella §Phase 3 | — |
+| MCP4 — Owner logs: `query_logs` owner-ONLY tool + code→human dictionary from logging-events + "All strings" (drift-locked) + forbidden-list in owner prompt + log retention | concept | umbrella §Phase 4 | — |
+| MCP5 — Advisor rules (deterministic next-step rules over the fold, collected from owner) + dynamic ❓-tab badge (`❓ Помощник · 2🟠 1🟡`) | concept | umbrella §Phase 5 | — |
+| MCP6 — Advisor quality (Claude critique of notes/sequences, BATCHED nightly — Agent SDK budget guard) | concept | umbrella §Phase 6 | — |
+
 ### infra
 | Phase | Status | Design | Plan |
 |---|---|---|---|
