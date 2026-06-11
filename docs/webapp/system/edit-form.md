@@ -71,7 +71,7 @@ The real placeholders are the inline `t("необязательно","ixtiyoriy"
 
 ## Phones
 
-- Row display: `formatPhone(phone, country_code)` with per-country `FORMAT_MASKS` (UZ `[2,3,2,2]` → `+998 90 123-45-67`, MD/KG 3-group, RU/KZ/TR `[3,3,2,2]`); star + T/W badges are standalone SVGs (design-decisions). Footer: `{n} из 5` / `{n} ta 5` + add link, link hidden when `phoneManager.canAdd()` is false (5 max).
+- Row display: `formatPhone(phone, country_code)` with per-country `FORMAT_MASKS` (UZ `[2,3,2,2]` → `+998 90 123-45-67`, MD/KG 3-group, RU/KZ/TR `[3,3,2,2]`); star + T/W badges are standalone SVGs (design-decisions). Footer: `{n} из 5` / `5 tadan {n} ta` (word order differs per language; the broken `{n} ta 5` was fixed 2026-06-11) + add link, link hidden when `phoneManager.canAdd()` is false (5 max).
 - Input mask: `applyPhoneMask` re-formats digits on every input AND after a country switch.
 - Blur + Done validation: `validatePhoneNumber(digits, country)` → `phone_required` / `phone_digits_only` / `phone_wrong_length` (exact `PHONE_LENGTHS` per country: UZ 9, KZ 10, UA 9, MD 8, RU 10, TR 10, KG 9). Username (only when Telegram toggle on AND non-empty): `^[a-zA-Z0-9_]+$`, 5–32.
 - Toggles: 51x31 iOS switch, no squeeze, haptic `impactOccurred("medium")`, click only on the control (design-decisions). Telegram ON reveals the `@`-prefixed username cell; OFF hides it but PRESERVES the typed value; payload sends `telegram_username` only when the toggle is on (trimmed, `null` if empty).

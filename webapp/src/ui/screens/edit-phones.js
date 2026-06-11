@@ -86,7 +86,8 @@ export function createPhoneSection(phones, callbacks, signal) {
     // Footer row: count + add link
     addPhoneLink.style.display = phoneManager.canAdd() ? "" : "none";
     const total = currentPhones.length;
-    phoneCount.textContent = total > 0 ? `${total} ${t("из", "ta")} 5` : "";
+    // Word order differs per language: RU "2 из 5", UZ "5 tadan 2 ta".
+    phoneCount.textContent = total > 0 ? t(`${total} из 5`, `5 tadan ${total} ta`) : "";
   }
 
   rerenderPhones();

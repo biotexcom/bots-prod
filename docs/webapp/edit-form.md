@@ -220,11 +220,11 @@ The Telegram / WhatsApp switch labels are the brand names themselves — identic
 | `Удалить телефон?` | `Telefonni o'chirishmi?` |
 | `Добавить телефон` | `Telefon qo'shish` |
 
-**Phone counter** — shown as `2 из 5` / `2 ta 5`:
+**Phone counter** (word order differs per language — e.g. with 2 numbers: `2 из 5` / `5 tadan 2 ta`):
 
 | RU | UZ |
 |---|---|
-| `из` | `ta` |
+| `{N} из 5` | `5 tadan {N} ta` |
 
 **Error messages — typing fields**
 
