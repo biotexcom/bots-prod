@@ -11,6 +11,13 @@ never invented, never paraphrased, never summarized, and **never translated** (t
 report shows the stored text as-is, which may be Russian or Uzbek). Always shown in full —
 no `…`, no truncation. Empty DB field → cell is `—`.
 
+**The window filters GIRLS, never ACTIONS.** A date window (today / yesterday / week / month)
+only decides WHICH girls appear in the report — everyone who was in потенциальные during the
+window (already there, entered then, or exited then). Every girl shown ALWAYS renders her
+FULL current-cycle chain (entry → window end), open AND closed actions alike — hiding a row
+because it was closed before the window is FORBIDDEN (it creates fake gaps: a program with
+no analyses, a "(repeat)" doctor with no first visit).
+
 **Examples in this file are invented and use the ENGLISH labels for readability. The real `.xlsx`
 renders EVERYTHING in Russian** — every label and header via «Display tokens», and every `Full text`
 verbatim from `full_ru` (Russian/Uzbek). Icons are the same in both.
@@ -62,6 +69,14 @@ Created/Start/Day/Due/Closed to its payload key. Running the report also needs r
 Due · Moved · Closed · Status · Full text`. The per-girl fields (`Name / Source / Entry /
 Added / Program`) show only on her first row; `↳` rows leave them blank. The examples below
 show only the columns relevant to the case.
+
+## Output format — ONE TABLE PER MANAGER
+The report is ALWAYS rendered per manager — **one heading `<Manager> — N girls` + one table
+per manager, never a single merged table for all managers**. This holds for every output
+medium: in chat — one markdown table per manager; in Excel — one sheet per manager. Inside
+each manager's table: girls ordered per «Sorting», rows per «Row rules» (a girl's actions
+chronological), the full column set from «Columns», full chains (see Hard rule — the window
+filters girls, never actions). The end-to-end shape is shown in «Example 4».
 
 ## Status — circles, exactly like the card
 The `Status` circle is the same vocabulary the manager sees on the card
@@ -165,27 +180,49 @@ column is mostly `—` today; it fills as girls reach the analyses/program-choic
 3. **Extension of the SAME course → new `↳ extension` row** (COC via `coke_extended`,
    treatment via the edit button / `action_extended`). Text is overwritten, not appended; counter +1.
 4. **Closure → NOT a new row** — fill `Closed` + `Status` on the action's row.
+5. **A girl's actions are CHRONOLOGICAL — in the order the manager created them** (oldest
+   first), so her block reads top-to-bottom as her story: what was assigned when and how it
+   ended. The list hierarchy (see «Sorting») orders GIRLS only, never the rows inside one
+   girl. Each action keeps its `↳` rows directly beneath it; exit rows (🗑 / ↩️ / 🔄 / ✈️🟢)
+   come last — they are always the newest events.
 
-## Status states of a girl (used for sorting + flags)
+## Status states of a girl (definitions; the ORDER they produce is in «Sorting»)
 - **🛠 broken data** — a saved field the bot can no longer read (see «Broken data»).
 - **🟠 overdue** — at least one open action past its date.
 - **💤 idle** — no open action, not 🆕, no exit row (see «Idle»).
 - **🟡 in progress** — has an open action, on time.
 - **🆕 fresh** — entry only, no action yet in the current cycle.
-- **exited** — has a 🗑 / ↩️ / 🔄 / ✈️🟢 row.
+- **exited** — has a ✈️🟢 / 🔄 / ↩️ / 🗑 row.
 
 ## Sorting (girls within a manager)
-Ordered by **urgency**, like the bot list — a girl's rank = her single most urgent **open**
-action:
-1. **🛠 broken data** — fix first.
-2. **🟠 overdue** — an open action past its date; oldest-overdue first.
-3. **💤 idle** — finished a step, waiting for the next assignment (needs attention).
-4. **🟡 in progress** — open, on time.
-5. **🆕 fresh** — entry only, no action yet.
-6. **🟢 / ❌ / 🔴 exited** — left the pipeline (archive / returned / flew / reassigned); bottom.
+The report's order answers **"who is furthest along the funnel"**. It is deliberately NOT
+identical to the bot list: the bot ranks by OPEN actions only; the report ranks an active
+girl by her **furthest stage of the current cycle — even when that step is already closed**
+(a girl whose 💉 DIF is done and who is now on 💊 coke still ranks as 💉; closing a step is
+progress, not a demotion).
 
-Within a group: active by `Due` (most-overdue / soonest first), fresh by `Added` (newest first).
-The most-urgent open action is the list "winner" (priority order in `docs/potential/list-sorting.md`).
+**Stage hierarchy** (furthest → earliest):
+✈️ flight → 💉 DIF → 🥼🥼 doctor 2 → 🥼 doctor 1 → 🤒 treatment → 🧪 analyses → 💊 coke →
+🌙 period → 🔖 other.
+
+**Top-to-bottom order of girls:**
+1. **🛠 broken data** — always first; the owner is the one who fixes it.
+2. **🆕 fresh** — entry only, no action in the current cycle yet; newest added first.
+3. **Active girls** (at least one OPEN action) — by the highest stage of the current cycle,
+   open or closed. Within one stage: the girl's most urgent OPEN action decides — overdue
+   first (oldest overdue on top), then nearest upcoming date.
+4. **💤 idle girls** (had actions, ALL closed, nothing open, no exit) — below ALL active
+   girls: nothing is assigned, so — like in the bot list — she falls behind the girls in
+   work, no matter how far she got. Among themselves: newest added first.
+5. **Exited girls** — at the very bottom, in four tiers; inside a tier the same
+   highest-stage rule as actives:
+   1. ✈️🟢 flown — joined the program;
+   2. 🔄 reassigned to another manager;
+   3. ↩️ returned to calling;
+   4. 🗑 archived — the absolute bottom.
+
+**The hierarchy orders GIRLS only — never the rows inside one girl** (those are chronological,
+see «Row rules» §5).
 
 ## Idle (💤)
 A girl is **idle** when **all her actions are closed** (🟢/❌/🔴), **none is open**, she is **not
@@ -349,6 +386,58 @@ but none of those girls were re-added.)
 | ⠀↳ | | 🧪 Analyses (repeat) | 12.03 | 14.03 | — | 14.03 | 🟢 | — |
 | ⠀↳ | | 🥼 Doctor 1 (repeat) | 15.03 | 16.03 | — | 16.03 | 🔴 | Not suitable by the repeat results. |
 
+## Example 4 — a FULL manager table: sorting + chronology end-to-end (invented; today = 11.06)
+The canonical shape of one manager's table. Girls ordered per «Sorting» (furthest stage,
+even closed; 💤 below actives; exits in tiers at the bottom); each girl's rows chronological.
+(`Start` column omitted here — no row uses it; the real report carries the full column set.)
+
+### Sabina — 10 girls
+
+| Name | Source | Entry | Added | Program | Action | Created | Day | Due | Moved | Closed | Status | Full text |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Lola | 📣 Telegram ad | 🟢 Wants the program | 10.06 | — | 🆕 No actions | — | — | — | — | — | 🆕 | — |
+| Aziza | 📞 Calling | 🟢 Wants the program | 01.05 | 🤰 Surrogate | 🌙 Period | 02.05 | — | 05.05 | — | 05.05 | 🟢 | — |
+| ⠀↳ | | | | | 💊 COC | 05.05 | 21/21 | — | — | 26.05 | 🟢 | — |
+| ⠀↳ | | | | | 🧪 Analyses | 20.05 | — | 22.05 | — | 22.05 | 🟢 | — |
+| ⠀↳ | | | | | 🥼 Doctor 1 | 23.05 | — | 25.05 | — | 25.05 | 🟢 | — |
+| ⠀↳ | | | | | 💉 DIF injection | 26.05 | — | 30.05 | — | 30.05 | 🟢 | — |
+| ⠀↳ | | | | | ✈️ Flight | 01.06 | — | 15.06 | — | — | 🟡 | — |
+| Dilnoza | 📞 Calling | 🟢 Wants the program | 01.06 | 🤰 Surrogate | 💉 DIF injection | 03.06 | — | 05.06 | — | — | — | — |
+| ⠀↳ | | | | | ⠀↳ reschedule | 05.06 | — | 08.06 | 1× | 08.06 | 🟢 | Doctor moved the injection — the clinic is closed for a week. |
+| ⠀↳ | | | | | 💊 COC | 09.06 | 3/21 | — | — | — | 🟡 | — |
+| Gulnoza | — | ➕ Added manually | 02.06 | 🤰 Surrogate | 💊 COC | 03.06 | 17/21 | — | — | — | 🟡 | — |
+| ⠀↳ | | | | | 🧪 Analyses | 08.06 | — | 05.06 | — | 05.06 | 🟢 | — |
+| ⠀↳ | | | | | 🥼 Doctor 1 | 08.06 | — | 13.06 | — | — | 🟡 | — |
+| Shahnoza | 📞 Calling | 🟢 Wants the program | 28.05 | — | 💊 COC | 29.05 | 14/21 | — | — | — | 🟡 | — |
+| ⠀↳ | | | | | 🧪 Analyses | 05.06 | — | 09.06 | — | — | 🟠 2 d | — |
+| Feruza | 📞 Calling | 💬 Thinking | 04.06 | — | 🌙 Period | 04.06 | — | 14.06 | — | — | 🟡 | — |
+| 💤 Madina | — | ➕ Added manually | 02.06 | — | 🌙 Period | 02.06 | — | 08.06 | — | 08.06 | 🟢 | — |
+| ⠀↳ | | | | | 💊 COC | 08.06 | 21/21 | — | — | 10.06 | 🟢 | — |
+| Sevara | 📞 Calling | 💬 Thinking | 05.06 | — | 🌙 Period | 06.06 | — | 18.06 | — | — | 🟡 | — |
+| ⠀↳ | | | | | 🔄 Reassigned | 11.06 | — | — | — | 11.06 | 🟢 | → Aynura |
+| Zulfiya | 📞 Calling | 🟢 Wants the program | 03.06 | — | 🔖 Other | 03.06 | — | 09.06 | — | 10.06 | ❌ | Wanted to consult her family — gave no answer. |
+| ⠀↳ | | | | | ↩️ To calling | 10.06 | — | — | — | 10.06 | 🟢 | Changed her mind — not ready for the program yet. |
+| Malika | — | ➕ Added manually | 30.05 | 🤰 Surrogate | 🧪 Analyses | 31.05 | — | 02.06 | — | 02.06 | 🟢 | — |
+| ⠀↳ | | | | | 🥼 Doctor 1 | 03.06 | — | 07.06 | — | 07.06 | 🔴 | Not suitable — elevated liver values. |
+| ⠀↳ | | | | | 🗑 Archive | 07.06 | — | — | — | 07.06 | 🟢 | Not suitable — elevated liver values. |
+
+Why each girl sits where she does:
+- **Lola 🆕** — entered, nothing assigned → top.
+- **Aziza ✈️** — furthest stage: whole chain closed 🟢, flight open 15.06.
+- **Dilnoza 💉** — the key sorting case: her DIF is already CLOSED 🟢 (injection done 08.06)
+  and only 💊 coke is open — she still ranks as 💉, her furthest stage. Her rows stay
+  chronological: DIF → its reschedule → coke.
+- **Gulnoza 🥼** — reached doctor 1 (open 13.06); coke runs in parallel.
+- **Shahnoza 🧪** — analyses overdue (🟠 2 d); inside the 🧪 stage overdue would lift her
+  above on-time 🧪 girls.
+- **Feruza 🌙** — earliest active stage.
+- **💤 Madina** — everything closed (period came, coke finished), nothing assigned → below ALL
+  active girls even though she reached 💊; the 💤 flag marks her as waiting for the manager.
+- **Exits, four tiers** (here three present): **🔄 Sevara** (reassigned; her open 🌙 lives on —
+  in the receiving manager's table now) → **↩️ Zulfiya** (other cancelled ❌, returned to
+  calling) → **🗑 Malika** (doctor reject 🔴 → archive; the doctor's text is duplicated on the
+  archive row) — the absolute bottom.
+
 ## Display tokens (owner-facing Russian)
 The whole report renders for the owner in **Russian**. Everything the builder writes into the
 .xlsx — sheet names, column headers, labels — uses these strings. Icons stay the same.
@@ -430,13 +519,17 @@ Filename: `Потенциальные_<window>.xlsx` (e.g. `Потенциаль
   column = wrap text + wide. On `↳` sub-rows repeat (or merge) the per-girl fields.
 - Wide tables are fine in Excel — no narrow-screen funnel-line needed.
 
-**Window rule (dynamics over the period):**
-- Show **every girl who was in потенциальные during the window** — already there or entered then,
-  worked on or not. A girl with **no event in the window** → one row, action = `нет активности за период`.
-- **Reconstruct the period:** fold events **up to the end of the window** ("today" = the last day of
-  the window). Show actions **alive in the window** (open at period end, or scheduled/closed within it).
-  An action open during the window but closed **after** it shows as **open**. Actions closed **before**
-  the window are not shown.
+**Window rule (the window filters GIRLS, never ACTIONS):**
+- Show **every girl who was in потенциальные during the window** — already there, entered then,
+  or exited then (🗑 / ↩️ / 🔄 / ✈️🟢 inside the window), worked on or not. The window answers:
+  how many girls the manager had in the period, who is new, what happened to them, who left to
+  archive / calling / another manager.
+- **Every girl renders her FULL current-cycle chain** — all actions from entry to the window end,
+  open AND closed, including actions closed before the window. The window NEVER trims a girl's
+  history (mirror of the Hard rule above).
+- **Fold up to the end of the window** ("today" = the last day of the window): an action open
+  during the window but closed **after** it shows as **open**; events after the window end are
+  not folded.
 - **🟡/🟠 and overdue** computed **as of the end of the window** (so "last month" never shows today's overdue).
 
 **Three summary tables** (one row per manager + a totals row). Column order = funnel hierarchy,
@@ -462,11 +555,13 @@ strings are in «Display tokens».
 design, different tables, no double-count concern. **Doctor-2 reject (🥼🥼🔴) is in table 2 only** —
 she stays as a surrogate, so it is never an exit.
 
-**No-activity girls:** a girl in потенциальные with no event in the window still gets one row on her
-manager's sheet — per-girl fields filled, `Action` = `нет активности за период`, `Status` = her state
-at period end (🆕 / 💤), other cells `—`.
+**No-activity girls:** a girl in потенциальные with no event in the window is still shown with her
+FULL current-cycle chain like everyone else — NEVER a single stub row. The `нет активности за период`
+token goes next to her Name (like the 🛠 / 💤 flags) so the owner sees nothing happened to her in
+the window; her chain stays complete.
 
-**Detailed sheets** are sorted per «Sorting» (🛠 → 🟠 → 💤 → 🟡 → 🆕 → exited).
+**Detailed sheets** are sorted per «Sorting» (🛠 → 🆕 → actives by furthest stage → 💤 →
+exits ✈️🟢/🔄/↩️/🗑).
 
 **Filename `<window>` form:** `today`→`2026-06-06` · `yesterday`→`2026-06-05` · `last 7 days`→
 `2026-06-01_07` · `this month`→`2026-06` · `last month`→`2026-05`.
@@ -475,7 +570,7 @@ at period end (🆕 / 💤), other cells `—`.
 per manager. The same query feeds the summary counts AND the per-manager detailed sheets.
 
 **Implementation note:** the trickiest part is the **fold** (deciding per stage what is open/closed,
-idle vs active, and the sort "winner"). The rules are in this file, but the source of truth is the
+idle vs active, and each girl's furthest stage). The rules are in this file, but the source of truth is the
 project's fold code (`potential/services/track_state/*` — `compute_period/coke/analyses/doctor_1st/
 doctor_2nd/treatment/track_c/track_d`, `fold.py`). **Reuse it** (call it with events filtered to the
 window's end) rather than re-deriving the state machine by hand — that avoids subtle drift.
