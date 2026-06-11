@@ -3,16 +3,7 @@
 
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import {
-  BLOOD_TYPES,
-  CITIES_RU,
-  CITIES_UZ,
-  ERRORS,
-  LABELS,
-  PLACEHOLDERS,
-  TEXTS,
-  t,
-} from "../src/i18n.js";
+import { BLOOD_TYPES, CITIES_RU, CITIES_UZ, ERRORS, LABELS, TEXTS, t } from "../src/i18n.js";
 
 describe("i18n", () => {
   it("t() returns ru by default", () => {
@@ -47,12 +38,6 @@ describe("i18n", () => {
 
   it("BLOOD_TYPES has 9 entries", () => {
     assert.equal(BLOOD_TYPES.length, 9);
-  });
-
-  it("PLACEHOLDERS has entries for text fields", () => {
-    for (const key of ["name", "age", "height", "weight"]) {
-      assert.ok(key in PLACEHOLDERS, `missing placeholder: ${key}`);
-    }
   });
 
   it("ERRORS has bilingual messages for all validation rules", () => {

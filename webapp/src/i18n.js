@@ -44,26 +44,6 @@ export const LABELS = {
   blood_type: { ru: "Группа крови", uz: "Qon guruhi" },
 };
 
-/** Input placeholders. */
-export const PLACEHOLDERS = {
-  name: { ru: "Введите имя", uz: "Ismni kiriting" },
-  age: { ru: "0–100", uz: "0–100" },
-  height: { ru: "см", uz: "sm" },
-  weight: { ru: "кг", uz: "kg" },
-};
-
-/** Field emoji icons (language-independent). */
-export const FIELD_ICONS = {
-  name: "👤",
-  city: "🏙",
-  age: "🎂",
-  height: "📏",
-  weight: "⚖️",
-  children_count: "👶",
-  cesarean_count: "🏥",
-  blood_type: "🩸",
-};
-
 /** City options — Russian (stored in DB). */
 export const CITIES_RU = [
   "Ташкент",

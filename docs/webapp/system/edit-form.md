@@ -56,9 +56,9 @@ Technical twin of `docs/webapp/edit-form.md`. Source of truth: `webapp/` (fronte
 - Numeric inputs `inputmode="numeric"`; phone input `inputmode="tel"`; `enterkeyhint` next/done chain (Enter moves focus through name→age→height→weight).
 - BackButton auto-managed by the nav stack: hidden at root from the stack's POV, but `mount-form.js` re-shows it at root with a close handler; a MutationObserver re-shows BackButton + (if dirty) MainButton after every pop back to root.
 
-## Dead dictionary — `PLACEHOLDERS`
+## Placeholders
 
-`webapp/src/i18n.js` exports `PLACEHOLDERS` (name/age/height/weight) but NO production code reads it — only `webapp/tests/i18n.test.js`. The real placeholders are the inline `t("необязательно","ixtiyoriy")` (all four text inputs) and `t("обязательно","majburiy")` (phone number field). Remove or wire on next webapp touch.
+The real placeholders are the inline `t("необязательно","ixtiyoriy")` (all four text inputs) and `t("обязательно","majburiy")` (phone number field). The unused `PLACEHOLDERS` and `FIELD_ICONS` dictionaries in `webapp/src/i18n.js` were dead code (nothing in `src/` read them) and were REMOVED on 2026-06-11 — field icons come from `webapp/src/ui/icons.js`.
 
 ## Field validation (`validation.js` + `edit-events.js`)
 
