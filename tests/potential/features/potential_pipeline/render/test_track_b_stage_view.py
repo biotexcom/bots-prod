@@ -22,7 +22,7 @@ from potential.models.track_state import (
 from potential.models.treatment_state import TreatmentState
 
 
-def _row(**boxes) -> CandidateRow:
+def _row(**boxes: object) -> CandidateRow:
     base = {
         "id": 1,
         "name": "x",
@@ -40,7 +40,7 @@ def _row(**boxes) -> CandidateRow:
     return CandidateRow(**base)  # type: ignore[arg-type]
 
 
-def test_active_doctor_2nd_uses_scheduled_date_not_donor_verdict_at():
+def test_active_doctor_2nd_uses_scheduled_date_not_donor_verdict_at() -> None:
     row = _row(
         doctor_2nd=Doctor2ndState(
             kind=TrackBStageKind.ACTIVE,
@@ -54,7 +54,7 @@ def test_active_doctor_2nd_uses_scheduled_date_not_donor_verdict_at():
     assert line.sort_date == date(2026, 5, 18)
 
 
-def test_active_analyses_uses_appointment_date():
+def test_active_analyses_uses_appointment_date() -> None:
     row = _row(
         analyses=AnalysesState(
             kind=TrackBStageKind.ACTIVE, appointment_date=date(2026, 6, 10)
@@ -64,7 +64,7 @@ def test_active_analyses_uses_appointment_date():
     assert line is not None and ActionIcon.ANALYSES.value in line.text
 
 
-def test_treatment_active_line_uses_end_date_and_carries_full_text():
+def test_treatment_active_line_uses_end_date_and_carries_full_text() -> None:
     t = TreatmentState(
         kind=TrackBStageKind.ACTIVE,
         treatment_end_date=date(2026, 6, 25),
@@ -77,7 +77,7 @@ def test_treatment_active_line_uses_end_date_and_carries_full_text():
     assert line.full_ru == "лечение" and line.full_uz == "davolash"
 
 
-def test_doctor_1st_active_line_carries_reschedule_reason():
+def test_doctor_1st_active_line_carries_reschedule_reason() -> None:
     from potential.features.potential_pipeline.render.track_b_stage_view import (
         build_doctor_1st_active_line,
     )
@@ -101,7 +101,7 @@ def test_doctor_1st_active_line_carries_reschedule_reason():
     assert line.full_ru == "Заболела" and line.full_uz == "Kasal bo'ldi"
 
 
-def test_doctor_2nd_active_line_carries_reschedule_reason():
+def test_doctor_2nd_active_line_carries_reschedule_reason() -> None:
     from potential.features.potential_pipeline.render.track_b_stage_view import (
         build_doctor_2nd_active_line,
     )

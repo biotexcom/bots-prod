@@ -14,9 +14,7 @@ from libs.models.manager import Manager
 
 def _fake_contact(cid: int) -> Contact:
     now = datetime.now(UTC)
-    return Contact(
-        id=cid, phone=f"+9989000000{cid:02d}", created_at=now, updated_at=now
-    )
+    return Contact(id=cid, created_at=now, updated_at=now)
 
 
 def _default_ad_pool_reader() -> AsyncMock:

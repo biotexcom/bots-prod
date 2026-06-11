@@ -29,14 +29,20 @@ class _Reader:
         self._normal = normal
 
     async def assign_priority_batch(
-        self, tg: int, count: int, sources: frozenset[str]
+        self, telegram_id: int, count: int, sources: frozenset[str]
     ) -> list[Contact]:
         return self._priority
 
     async def assign_batch(
-        self, tg: int, count: int, after_id: int = 0
+        self, telegram_id: int, count: int, after_id: int = 0
     ) -> list[Contact]:
         return self._normal
+
+    async def count_all(self) -> int:
+        raise NotImplementedError  # two-step build never counts
+
+    async def get_id_at_offset(self, offset: int) -> int:
+        raise NotImplementedError  # two-step build never repositions
 
 
 class _PoolReader:
@@ -51,10 +57,8 @@ class _PoolReader:
 def service_factory():  # type: ignore[no-untyped-def]
     def make(priority: list[Contact], normal: list[Contact]) -> BatchService:
         svc = BatchService.__new__(BatchService)
-        svc._reader = _Reader(priority, normal)  # type: ignore[attr-defined]
-        svc._ad_pool_reader = _PoolReader(  # type: ignore[attr-defined]
-            frozenset({"telegram_ad"})
-        )
+        svc._reader = _Reader(priority, normal)
+        svc._ad_pool_reader = _PoolReader(frozenset({"telegram_ad"}))
         return svc
 
     return make

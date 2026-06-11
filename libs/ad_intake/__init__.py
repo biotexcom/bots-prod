@@ -16,6 +16,7 @@ from libs.ad_intake.round_robin import pick_least_recently_assigned
 from libs.ad_intake.service import IntakeService
 
 __all__ = [
+    "POOL_FLAG_SOURCES",
     "AdDedupMatch",
     "AdIntakeRepo",
     "AdIntakeRepository",
@@ -24,6 +25,5 @@ __all__ = [
     "IntakeOutcome",
     "IntakeService",
     "ManagerSeat",
-    "POOL_FLAG_SOURCES",
     "pick_least_recently_assigned",
 ]

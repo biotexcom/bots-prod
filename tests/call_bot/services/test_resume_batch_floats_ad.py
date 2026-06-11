@@ -25,28 +25,37 @@ class _Fetcher:
     def __init__(self, assigned: list[Contact]) -> None:
         self._a = assigned
 
-    async def get_assigned_contacts(self, tg: int) -> list[Contact]:
+    async def get_assigned_ids(self, telegram_id: int) -> list[int]:
+        raise NotImplementedError  # resume_batch never asks for bare ids
+
+    async def get_assigned_contacts(self, telegram_id: int) -> list[Contact]:
         return self._a
 
 
 class _Reader:
     async def assign_priority_batch(
-        self, tg: int, count: int, sources: frozenset[str]
+        self, telegram_id: int, count: int, sources: frozenset[str]
     ) -> list[Contact]:
         return []
 
     async def assign_batch(
-        self, tg: int, count: int, after_id: int = 0
+        self, telegram_id: int, count: int, after_id: int = 0
     ) -> list[Contact]:
         return []
+
+    async def count_all(self) -> int:
+        raise NotImplementedError  # resume_batch never counts
+
+    async def get_id_at_offset(self, offset: int) -> int:
+        raise NotImplementedError  # resume_batch never repositions
 
 
 @pytest.fixture
 def svc_factory():  # type: ignore[no-untyped-def]
     def make(assigned: list[Contact]) -> BatchService:
         svc = BatchService.__new__(BatchService)
-        svc._assignment_fetcher = _Fetcher(assigned)  # type: ignore[attr-defined]
-        svc._reader = _Reader()  # type: ignore[attr-defined]
+        svc._assignment_fetcher = _Fetcher(assigned)
+        svc._reader = _Reader()
         return svc
 
     return make

@@ -339,12 +339,8 @@ def register_all(
     parent.include_router(create_treatment_cancel_flow_router())
     parent.include_router(create_doctor_1st_entry_picker_router())
     parent.include_router(create_doctor_2nd_entry_picker_router())
-    parent.include_router(
-        create_doctor_reschedule_router(DOCTOR_1ST_RESCHEDULE_CONFIG)
-    )
-    parent.include_router(
-        create_doctor_reschedule_router(DOCTOR_2ND_RESCHEDULE_CONFIG)
-    )
+    parent.include_router(create_doctor_reschedule_router(DOCTOR_1ST_RESCHEDULE_CONFIG))
+    parent.include_router(create_doctor_reschedule_router(DOCTOR_2ND_RESCHEDULE_CONFIG))
 
     # Archive
     parent.include_router(create_archive_flow_router())

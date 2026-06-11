@@ -43,9 +43,10 @@ class TestBuildSubDoctor1stKeyboard:
     def test_reschedule_callback(self) -> None:
         kb = build_sub_doctor_1st_keyboard(contact_id=5)
         cbs = [b.callback_data for row in kb.inline_keyboard for b in row]
-        assert cbs[2] == TrackBSub(
-            action=TrackBSubAction.DOCTOR1_RESCHEDULE, contact_id=5
-        ).pack()
+        assert (
+            cbs[2]
+            == TrackBSub(action=TrackBSubAction.DOCTOR1_RESCHEDULE, contact_id=5).pack()
+        )
 
     def test_uz_labels_differ(self) -> None:
         _lang_var.set("ru")

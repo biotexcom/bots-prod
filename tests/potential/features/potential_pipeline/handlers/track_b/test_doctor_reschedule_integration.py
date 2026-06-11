@@ -131,9 +131,10 @@ async def test_doctor_2nd_verdict_closes_after_reschedule() -> None:
         verdict="ok",
         donor_expected_at=date(2026, 7, 21),
     )
-    assert compute_doctor_2nd(
-        store.events, now=_NOW, program_type="surrogate_donor"
-    ).kind == TrackBStageKind.CLOSED_SUCCESS
+    assert (
+        compute_doctor_2nd(store.events, now=_NOW, program_type="surrogate_donor").kind
+        == TrackBStageKind.CLOSED_SUCCESS
+    )
 
 
 async def test_doctor_2nd_verdict_with_stale_pre_reschedule_id_closes() -> None:

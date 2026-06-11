@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import AsyncIterator
 from unittest.mock import AsyncMock
 
 import pytest
@@ -59,7 +60,7 @@ class _Provider(Provider):
 
 
 @pytest_asyncio.fixture
-async def harness():
+async def harness() -> AsyncIterator[MockTelegramBot]:
     redis = FakeRedis(server=FakeServer(), decode_responses=True)
     intake = AsyncMock(spec=IntakeService)
     intake.submit.return_value = IntakeOutcome(
@@ -98,8 +99,8 @@ async def test_happy_path_reaches_summary(harness: MockTelegramBot) -> None:
     await _advance_to_summary(harness)
     last = harness.get_last_bot_message()
     assert last is not None
-    assert "Гулнора" in last.text
-    assert "27" in last.text
+    assert "Гулнора" in (last.text or "")
+    assert "27" in (last.text or "")
     harness.assert_last_bot_message_has_button("✅ Отправить")
 
 
@@ -108,7 +109,7 @@ async def test_submit_creates_and_shows_final(harness: MockTelegramBot) -> None:
     await harness.click_button_by_text("✅ Отправить")
     harness._intake.submit.assert_awaited_once()  # type: ignore[attr-defined]
     last = harness.get_last_bot_message()
-    assert last is not None and "Дилноза" in last.text
+    assert last is not None and "Дилноза" in (last.text or "")
 
 
 async def test_submit_failure_replies_and_logs_no_silent_failure(
@@ -123,7 +124,7 @@ async def test_submit_failure_replies_and_logs_no_silent_failure(
         await harness.click_button_by_text("✅ Отправить")
     assert any(e["event"] == "ad_lead_submit_failed" for e in logs)
     last = harness.get_last_bot_message()
-    assert last is not None and "Заявка не отправилась" in last.text
+    assert last is not None and "Заявка не отправилась" in (last.text or "")
     harness.assert_last_bot_message_has_button("✅ Отправить")  # retry still offered
 
 
@@ -148,7 +149,7 @@ async def test_out_of_range_age_soft_ends(harness: MockTelegramBot, age: str) ->
     assert any(e["event"] == "ad_lead_rejected_age" for e in logs)
     harness._intake.submit.assert_not_awaited()  # type: ignore[attr-defined]
     last = harness.get_last_bot_message()
-    assert last is not None and "не можем вас принять" in last.text
+    assert last is not None and "не можем вас принять" in (last.text or "")
 
 
 @pytest.mark.parametrize("age", ["18", "38"])  # inclusive boundaries are accepted
@@ -162,7 +163,7 @@ async def test_boundary_age_advances_to_phone(
         await harness.send_message(age)
     assert not any(e["event"] == "ad_lead_rejected_age" for e in logs)
     last = harness.get_last_bot_message()
-    assert last is not None and "Ваш номер телефона" in last.text
+    assert last is not None and "Ваш номер телефона" in (last.text or "")
 
 
 async def test_non_numeric_age_reprompts(harness: MockTelegramBot) -> None:
@@ -235,7 +236,7 @@ async def test_edit_name_returns_to_summary(harness: MockTelegramBot) -> None:
     await harness.click_button_by_text("✏️ Имя")
     await harness.send_message("Сабина")
     last = harness.get_last_bot_message()
-    assert last is not None and "Сабина" in last.text
+    assert last is not None and "Сабина" in (last.text or "")
     harness.assert_last_bot_message_has_button("✅ Отправить")
 
 
@@ -250,7 +251,7 @@ async def test_cancel_edit_returns_to_summary(harness: MockTelegramBot) -> None:
     assert any(e["event"] == "ad_lead_edit_cancelled" for e in logs)
     assert not any(e["event"] == "ad_lead_cancelled" for e in logs)
     last = harness.get_last_bot_message()
-    assert last is not None and "Гулнора" in last.text  # summary, fields intact
+    assert last is not None and "Гулнора" in (last.text or "")  # summary, fields intact
     harness.assert_last_bot_message_has_button("✅ Отправить")
     harness.assert_last_bot_message_has_button("✏️ Исправить")
 
@@ -266,8 +267,8 @@ async def test_start_always_shows_greeting_even_after_submit(
     await harness.send_message("/start")
     last = harness.get_last_bot_message()
     assert last is not None
-    assert "Спасибо, что заинтересовались" in last.text  # greeting body
-    assert "уже оставили" not in last.text  # NOT the submitted guard
+    assert "Спасибо, что заинтересовались" in (last.text or "")  # greeting body
+    assert "уже оставили" not in (last.text or "")  # NOT the submitted guard
     assert _has_start_button(harness)
 
 
@@ -282,7 +283,7 @@ async def test_repeat_submission_blocked_on_button_not_start(
     await harness.send_message("/start")
     await harness.click_button_by_text("📝 Оставить заявку")
     last = harness.get_last_bot_message()
-    assert last is not None and "уже оставили" in last.text
+    assert last is not None and "уже оставили" in (last.text or "")
     # greeting body still present; its button is gone
     assert any(
         "Спасибо, что заинтересовались" in (m.text or "")
@@ -299,5 +300,5 @@ async def test_post_final_message_nudges_to_start(harness: MockTelegramBot) -> N
     await harness.click_button_by_text("✅ Отправить")
     await harness.send_message("привет?")
     last = harness.get_last_bot_message()
-    assert last is not None and "/start" in last.text
-    assert "24 часа" in last.text
+    assert last is not None and "/start" in (last.text or "")
+    assert "24 часа" in (last.text or "")

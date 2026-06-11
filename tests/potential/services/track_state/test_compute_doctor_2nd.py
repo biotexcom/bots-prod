@@ -11,7 +11,13 @@ from potential.services.track_state.compute_doctor_2nd import compute_doctor_2nd
 _NOW = date(2026, 7, 20)
 
 
-def _ev(event_type, payload, *, ev_id=1, created_at=None):
+def _ev(
+    event_type: EventType,
+    payload: dict[str, object],
+    *,
+    ev_id: int = 1,
+    created_at: datetime | None = None,
+) -> CandidateEvent:
     return CandidateEvent(
         id=ev_id,
         contact_id=100,
@@ -22,14 +28,14 @@ def _ev(event_type, payload, *, ev_id=1, created_at=None):
     )
 
 
-def test_no_events_empty():
+def test_no_events_empty() -> None:
     assert (
         compute_doctor_2nd([], now=_NOW, program_type="surrogate_donor").kind
         == TrackBStageKind.EMPTY
     )
 
 
-def test_non_donor_program_still_shows_history():
+def test_non_donor_program_still_shows_history() -> None:
     events = [
         _ev(
             EventType.ACTION_SCHEDULED,
@@ -41,7 +47,7 @@ def test_non_donor_program_still_shows_history():
     assert result.scheduled_date == date(2026, 7, 20)
 
 
-def test_doctor_2nd_scheduled_activates():
+def test_doctor_2nd_scheduled_activates() -> None:
     events = [
         _ev(
             EventType.ACTION_SCHEDULED,
@@ -53,7 +59,7 @@ def test_doctor_2nd_scheduled_activates():
     assert result.scheduled_date == date(2026, 7, 20)
 
 
-def test_donor_verdict_ok():
+def test_donor_verdict_ok() -> None:
     events = [
         _ev(
             EventType.ACTION_SCHEDULED,
@@ -72,7 +78,7 @@ def test_donor_verdict_ok():
     assert result.closed_at == date(2026, 7, 20)
 
 
-def test_donor_verdict_rejected():
+def test_donor_verdict_rejected() -> None:
     events = [
         _ev(
             EventType.ACTION_SCHEDULED,
@@ -96,7 +102,7 @@ def test_donor_verdict_rejected():
     assert result.donor_full_ru == "Не подходит"
 
 
-def test_scheduled_event_id_stored():
+def test_scheduled_event_id_stored() -> None:
     events = [
         _ev(
             EventType.ACTION_SCHEDULED,
@@ -109,7 +115,7 @@ def test_scheduled_event_id_stored():
     assert result.scheduled_event_id == 42
 
 
-def test_scheduled_event_id_cleared_on_ok():
+def test_scheduled_event_id_cleared_on_ok() -> None:
     events = [
         _ev(
             EventType.ACTION_SCHEDULED,
@@ -128,7 +134,7 @@ def test_scheduled_event_id_cleared_on_ok():
     assert result.scheduled_event_id is None
 
 
-def test_contact_rejected_closes_active():
+def test_contact_rejected_closes_active() -> None:
     events = [
         _ev(
             EventType.ACTION_SCHEDULED,
@@ -149,7 +155,7 @@ def test_contact_rejected_closes_active():
     assert result.scheduled_event_id is None
 
 
-def test_contact_rejected_skips_already_closed():
+def test_contact_rejected_skips_already_closed() -> None:
     events = [
         _ev(
             EventType.ACTION_SCHEDULED,
@@ -174,7 +180,7 @@ def test_contact_rejected_skips_already_closed():
     assert result.closed_at == date(2026, 7, 20)
 
 
-def test_contact_rejected_skips_empty():
+def test_contact_rejected_skips_empty() -> None:
     events = [
         _ev(
             EventType.CONTACT_REJECTED,
@@ -187,7 +193,7 @@ def test_contact_rejected_skips_empty():
     assert result.kind == TrackBStageKind.EMPTY
 
 
-def test_stale_verdict_after_rejection_ignored():
+def test_stale_verdict_after_rejection_ignored() -> None:
     events = [
         _ev(
             EventType.ACTION_SCHEDULED,
@@ -212,7 +218,7 @@ def test_stale_verdict_after_rejection_ignored():
     assert result.closed_at == date(2026, 7, 18)
 
 
-def test_new_analysis_cycle_preserves_doctor_2nd():
+def test_new_analysis_cycle_preserves_doctor_2nd() -> None:
     """S44: new analysis cycle does NOT reset active doctor_2nd (S36 independence)."""
     events = [
         _ev(
@@ -231,7 +237,7 @@ def test_new_analysis_cycle_preserves_doctor_2nd():
     assert state.scheduled_date == date(2026, 7, 20)
 
 
-def test_donor_ok_sets_closed_event_id_to_verdict_event():
+def test_donor_ok_sets_closed_event_id_to_verdict_event() -> None:
     # Bug 5 gotcha: closed_event_id is the DONOR-VERDICT event id, not the
     # schedule id, so the idle tie-break sorts by the real close.
     events = [
@@ -252,7 +258,7 @@ def test_donor_ok_sets_closed_event_id_to_verdict_event():
     assert state.closed_event_id == 600
 
 
-def test_donor_rejected_sets_closed_event_id():
+def test_donor_rejected_sets_closed_event_id() -> None:
     events = [
         _ev(
             EventType.ACTION_SCHEDULED,
@@ -271,7 +277,7 @@ def test_donor_rejected_sets_closed_event_id():
     assert state.closed_event_id == 650
 
 
-def test_contact_rejected_sets_closed_event_id():
+def test_contact_rejected_sets_closed_event_id() -> None:
     events = [
         _ev(
             EventType.ACTION_SCHEDULED,
@@ -293,7 +299,7 @@ def test_contact_rejected_sets_closed_event_id():
 class TestActionExtended:
     """[📅 Перенести] — ACTION_EXTENDED on the doctor_2nd schedule chain."""
 
-    def test_reschedule_moves_date_and_head(self):
+    def test_reschedule_moves_date_and_head(self) -> None:
         events = [
             _ev(
                 EventType.ACTION_SCHEDULED,
@@ -318,7 +324,7 @@ class TestActionExtended:
         assert r.extension_count == 1
         assert r.full_ru == "Заболела" and r.full_uz == "Kasal bo'ldi"
 
-    def test_repeat_reschedule_chains_off_head_and_overwrites_reason(self):
+    def test_repeat_reschedule_chains_off_head_and_overwrites_reason(self) -> None:
         events = [
             _ev(
                 EventType.ACTION_SCHEDULED,
@@ -351,7 +357,7 @@ class TestActionExtended:
         assert r.scheduled_event_id == 3
         assert r.full_ru == "B"  # overwritten, not accumulated
 
-    def test_foreign_extension_ignored(self):
+    def test_foreign_extension_ignored(self) -> None:
         # An analyses-chain ACTION_EXTENDED must not touch the donor stage (S44).
         events = [
             _ev(
@@ -369,7 +375,7 @@ class TestActionExtended:
         assert r.scheduled_date == date(2026, 7, 10)
         assert r.extension_count == 0
 
-    def test_verdict_after_reschedule_closes_via_head(self):
+    def test_verdict_after_reschedule_closes_via_head(self) -> None:
         # (a) fresh verdict chained to the new head closes the stage.
         events = [
             _ev(
@@ -391,7 +397,7 @@ class TestActionExtended:
         r = compute_doctor_2nd(events, now=_NOW, program_type="surrogate_donor")
         assert r.kind == TrackBStageKind.CLOSED_SUCCESS
 
-    def test_verdict_with_pre_reschedule_id_still_closes(self):
+    def test_verdict_with_pre_reschedule_id_still_closes(self) -> None:
         # (b) verdict carrying the ORIGINAL schedule id (stale FSM stash taken
         # before a concurrent reschedule) STILL closes — chain accepts any id.
         # The rejection reason lives in donor_full_*; the ACTIVE reschedule
@@ -423,7 +429,7 @@ class TestActionExtended:
         assert r.donor_full_ru == "X"
         assert r.full_ru == ""  # reschedule reason gone with the close
 
-    def test_extension_after_close_ignored(self):
+    def test_extension_after_close_ignored(self) -> None:
         events = [
             _ev(
                 EventType.ACTION_SCHEDULED,
@@ -444,7 +450,7 @@ class TestActionExtended:
         r = compute_doctor_2nd(events, now=_NOW, program_type="surrogate_donor")
         assert r.kind == TrackBStageKind.CLOSED_SUCCESS
 
-    def test_contact_rejected_force_close_ignores_pending_extension_chain(self):
+    def test_contact_rejected_force_close_ignores_pending_extension_chain(self) -> None:
         # CONTACT_REJECTED while ACTIVE force-closes; a later extension on the
         # old chain stays ignored (chain reset on close).
         events = [

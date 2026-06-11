@@ -14,13 +14,15 @@ def test_telegram_mapping() -> None:
 
 def test_repo_whitelist_derives_from_registry() -> None:
     # One registry: repo's dynamic-SQL whitelist must be exactly its keys.
-    assert _POOL_FLAG_COLUMNS == frozenset(POOL_FLAG_SOURCES)
+    assert frozenset(POOL_FLAG_SOURCES) == _POOL_FLAG_COLUMNS
 
 
 def test_channel_consistent_with_registry() -> None:
     # Drift-lock: the Channel's knobs and the registry must agree (W2 adds
     # its channel + one registry entry; this test fails if either is forgotten).
-    assert TELEGRAM_CHANNEL.source in POOL_FLAG_SOURCES[TELEGRAM_CHANNEL.pool_flag_column]
+    assert (
+        TELEGRAM_CHANNEL.source in POOL_FLAG_SOURCES[TELEGRAM_CHANNEL.pool_flag_column]
+    )
 
 
 def test_every_mapped_source_is_an_ad_source() -> None:

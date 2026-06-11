@@ -23,7 +23,7 @@ async def _ensure_migrations(test_pool: asyncpg.Pool) -> None:
 async def _insert(
     pool: asyncpg.Pool, *, source: str | None = None, called: bool = False
 ) -> int:
-    cid = await pool.fetchval(
+    cid: int = await pool.fetchval(
         "INSERT INTO call_bot.contacts (name, status, source, has_uz_phone) "
         "VALUES ('C', 'new', $1, true) RETURNING id",
         source,

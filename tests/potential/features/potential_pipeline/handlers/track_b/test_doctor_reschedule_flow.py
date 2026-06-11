@@ -9,6 +9,7 @@ from potential.features.potential_pipeline.handlers.track_b.doctor_reschedule_fl
     DOCTOR_2ND_RESCHEDULE_CONFIG,
     Doctor1stRescheduleSG,
     Doctor2ndRescheduleSG,
+    DoctorRescheduleConfig,
     create_doctor_reschedule_router,
 )
 
@@ -16,7 +17,7 @@ from potential.features.potential_pipeline.handlers.track_b.doctor_reschedule_fl
 @pytest.mark.parametrize(
     "config", [DOCTOR_1ST_RESCHEDULE_CONFIG, DOCTOR_2ND_RESCHEDULE_CONFIG]
 )
-def test_router_registers_handlers(config) -> None:
+def test_router_registers_handlers(config: DoctorRescheduleConfig) -> None:
     """Parent: stage1_input + stage1_confirm + stage1_cancel + stage2_calendar
     + stage2_cancel — same shape as analyses_reschedule_flow."""
     router = create_doctor_reschedule_router(config)
@@ -27,7 +28,11 @@ def test_router_registers_handlers(config) -> None:
 
 
 def test_sgs_are_distinct_and_complete() -> None:
-    assert Doctor1stRescheduleSG is not Doctor2ndRescheduleSG
+    # Widen to object — guards against accidental class aliasing at runtime,
+    # which mypy would otherwise reject as a non-overlapping identity check.
+    first: object = Doctor1stRescheduleSG
+    second: object = Doctor2ndRescheduleSG
+    assert first is not second
     for sg in (Doctor1stRescheduleSG, Doctor2ndRescheduleSG):
         for name in (
             "waiting_input",
