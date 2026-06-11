@@ -1,18 +1,22 @@
+---
+name: ad_telegram-ad-intake
+description: Use when the manager asks about the public advertisement form — what a woman who answered the Telegram ad sees in the bot: the welcome screen, the three questions (name, age, phone), the validation rules, the check-and-confirm screen, corrections, cancelling, the 24-hour limit, every possible reply after sending, and how her application reaches a trainee's call list.
+---
+
 # Ad Intake — Public Lead Form (Telegram)
 
-> **STRICT RULE — READ FIRST.** This document describes the COMPLETE behaviour
-> of the public ad-intake bot exactly as a woman sees it in Telegram. It is for
-> managers and the owner — people who only ever see the chat, not the program
-> behind it. Every screen, button, message, validation and pop-up is listed,
-> bilingual (Russian / Uzbek). The bot picks the language automatically from the
-> phone's Telegram language: Uzbek phones see the Uzbek texts, everyone else
-> sees Russian. If the chat ever differs from this document, this document is
-> wrong and must be updated — the chat is the truth.
+> **!! STRICT RULE !!**
+> This document describes ONLY what the woman sees in her Telegram chat with the bot — buttons, messages, emojis.
+> NO code, NO variable names, NO database columns, NO programming terms.
+> Every rule must be understandable by a non-technical person looking at the Telegram screen.
 
 This bot is the public entry point for women who answer a Telegram
 advertisement. A woman leaves a short application (name, age, phone); the
 application becomes a lead that a trainee will later call. The bot never shows
-anything technical — only friendly questions and confirmations.
+anything technical — only friendly questions and confirmations. The bot picks
+the language automatically from the phone's Telegram language: Uzbek phones see
+the Uzbek texts, everyone else sees Russian. Every on-screen text below is
+referenced in English; the exact wording lives in §"All strings".
 
 ---
 
@@ -22,79 +26,55 @@ anything technical — only friendly questions and confirmations.
 - **A manager or trainee** — even a switched-off one — **never** sees this form;
   their normal work bot opens for them instead. So if a manager opens the bot to
   "check it", she will NOT see the woman's form — that is correct.
-- **Anonymous forwards** from a channel (a message with no real sender) are
-  ignored.
+- **Anonymous senders** (a message with no real person behind it, e.g. posted as
+  a channel) are ignored.
 - It works only in a **one-on-one private chat** with the bot.
 
 ---
 
-## 2. The very first screen — «/start»
+## 2. The very first screen — /start
 
-When a woman opens the bot or sends «/start», she ALWAYS sees the same welcome
-message with one button under it. «/start» never refuses her and never says
+When a woman opens the bot or sends /start, she ALWAYS sees the same welcome
+message with one button under it. /start never refuses her and never says
 "you already applied" — it always shows this welcome screen fresh. (Any earlier
 welcome or question messages from the bot are quietly removed first, so the chat
 does not pile up.)
 
 ```
-Здравствуйте! 🌸 Спасибо, что заинтересовались нашей программой.
-Анкета займёт 1 минуту — менеджер сам вам перезвонит. 📞
+Hello! 🌸 Thank you for your interest in our program.
+The form takes 1 minute — the manager will call you back herself. 📞
 
-Кого мы приглашаем:
-👶 Суррогатное материнство — женщины 18–38 лет:
-   • есть хотя бы один свой здоровый ребёнок
-   • сама здорова
-   • не более одного кесарева сечения
-💚 Донор — женщины до 31 года включительно
+Who we invite:
+👶 Surrogacy — women 18–38 years old:
+   • has at least one healthy child of her own
+   • healthy herself
+   • no more than one cesarean section
+💚 Donor — women up to 31 years old inclusive
 
-🔒 Все данные строго конфиденциальны. Никто, кроме менеджера, не увидит.
+🔒 All data is strictly confidential. No one but the manager will see it.
 
-Чтобы начать заново — нажмите 👉 /start
-Чтобы продолжить, нажмите кнопку ниже 👇
+To start over — press 👉 /start
+To continue, press the button below 👇
 
-[ 📝 Оставить заявку ]
+[ 📝 Leave an application ]
 ```
 
-Uzbek version:
-
-```
-Assalomu alaykum! 🌸 Dasturimizga qiziqqaningiz uchun rahmat.
-Anketa 1 daqiqa vaqt oladi — menejer o'zi sizga qo'ng'iroq qiladi. 📞
-
-Biz kimni taklif qilamiz:
-👶 Surrogat onalik — 18–38 yoshli ayollar:
-   • kamida bitta sog'lom farzandi bor
-   • o'zi sog'lom
-   • bittadan ortiq kesar kesimi bo'lmagan
-💚 Donor — 31 yoshgacha bo'lgan ayollar
-
-🔒 Barcha ma'lumotlar maxfiy. Menejerdan boshqa hech kim ko'rmaydi.
-
-Qaytadan boshlash uchun 👉 /start
-Davom etish uchun quyidagi tugmani bosing 👇
-
-[ 📝 Ariza qoldirish ]
-```
-
-Two phrases are shown in **bold** in the chat: "Кого мы приглашаем" / "Biz kimni
-taklif qilamiz" and "Чтобы начать заново — нажмите" / "Qaytadan boshlash uchun".
-The rest of the welcome, including the first line, is normal text.
+Two phrases are shown in **bold** in the chat: the "Who we invite" heading and
+the "To start over — press" phrase. The rest of the welcome, including the
+first line, is normal text. The full welcome text (RU / UZ) is in §"All
+strings".
 
 ---
 
-## 3. Tapping «📝 Оставить заявку»
+## 3. Tapping 📝 Leave an application
 
 When she taps the button, the welcome message stays on screen but its button
 disappears (so she cannot tap it twice). Then:
 
-**If she has NOT applied in the last 24 hours** — the form begins (section 4).
-
-**If she already applied within the last 24 hours** — the welcome text stays
-(its button removed) and the bot sends a SEPARATE short notice below:
-
-| RU | UZ |
-|---|---|
-| Вы уже оставили заявку 🙌 менеджер скоро свяжется с вами. | Siz allaqachon ariza qoldirgansiz 🙌 menejer tez orada bog'lanadi. |
+- **If she has NOT applied in the last 24 hours** — the form begins (section 4).
+- **If she already applied within the last 24 hours** — the welcome text stays
+  (its button removed) and the bot sends a SEPARATE short notice below it: the
+  "you already left an application" message (§"All strings").
 
 She cannot send a second application until 24 hours have passed since her last
 one. After 24 hours, tapping the button starts a fresh form normally.
@@ -105,71 +85,47 @@ one. After 24 hours, tapping the button starts a fresh form normally.
 
 The form is three questions asked one after another. The same message updates to
 the next question as she answers (her own answer disappears from the chat after
-each step). Under every question there is one button:
-«✖️ Отмена» / «✖️ Bekor qilish».
+each step). Under every question there is one button — ✖️ Cancel.
 
 ### 4.1 Name
 
-| RU | UZ |
-|---|---|
-| **Как вас зовут? 😊 Напишите, пожалуйста, ваше имя.** | **Ismingiz nima? 😊 Iltimos, ismingizni yozing.** |
-
-The whole line is shown in bold. The name must be letters only (Russian or
-Latin, spaces, "-" and "'" allowed), 2–60 characters. Each word is shown with a
-capital first letter (e.g. "гулнора" is saved and shown as "Гулнора"). If it is
-wrong:
-
-| RU | UZ |
-|---|---|
-| Имя — только буквами, от 2 до 60 символов 🙏 | Ism — faqat harflar bilan, 2 dan 60 belgigacha 🙏 |
+The "what is your name" question (§"All strings") is shown fully in bold. The
+name must be letters only (spaces, "-" and "'" are also allowed), 2–60
+characters, with at least one letter. Each word is saved and shown with a
+capital first letter (a name typed in lowercase becomes "Gulnora"). A wrong
+name gets the "letters only, 2 to 60" error (§"All strings").
 
 ### 4.2 Age
 
-| RU | UZ |
-|---|---|
-| **Сколько вам полных лет?** | **Necha yoshga to'ldingiz?** |
+The "how old are you" question (§"All strings") is shown in bold. She must type
+a number; anything else gets the "write the age in digits" error (§"All
+strings").
 
-Shown in bold. She must type a number. If it is not a number:
-
-| RU | UZ |
-|---|---|
-| Возраст напишите цифрами, например 27. | Yoshni raqam bilan yozing, masalan 27. |
-
-Allowed age is **18 to 38 inclusive**. If the age is outside this range, the bot
-politely declines and the form ends here (nothing is saved as a lead):
-
-| RU | UZ |
-|---|---|
-| Спасибо, что обратились! 🌸 К сожалению, по условиям программы мы не можем вас принять. Желаем вам всего доброго 💛 | Murojaatingiz uchun rahmat! 🌸 Afsuski, dastur shartlariga ko'ra sizni qabul qila olmaymiz. Sizga ezgu tilaklar 💛 |
+Allowed age is **18 to 38 inclusive**. If the age is outside this range, the
+bot politely declines with the "we cannot accept you" message (§"All strings")
+and the form ends here — nothing is saved as a lead.
 
 ### 4.3 Phone
 
-| RU | UZ |
-|---|---|
-| **📞 Ваш номер телефона**<br>Менеджер наберёт вас по мобильной связи (обычный звонок, не Telegram).<br>Например: 998 90 123 45 67 | **📞 Telefon raqamingiz**<br>Menejer sizga oddiy qo'ng'iroq qiladi (Telegram emas, mobil aloqa).<br>Masalan: 998 90 123 45 67 |
-
-Only the first line («📞 Ваш номер телефона» / «📞 Telefon raqamingiz») is bold.
-She types the number herself (there is no "share my contact" button). It must be
-a valid Uzbek number — both mobile and city/regional (landline) numbers are
-accepted; foreign numbers and junk are rejected. Because only an Uzbek number is
+The phone question (§"All strings") — only its first line ("your phone number")
+is bold; below it the bot explains the manager will call by ordinary mobile
+connection (not Telegram) and shows the example `998 90 123 45 67`. She types
+the number herself (there is no "share my contact" button). It must be a valid
+Uzbek number — both mobile and city/regional (landline) numbers are accepted;
+foreign numbers and junk are rejected. Because only an Uzbek number is
 accepted, every ad lead can be called and lands straight in a trainee's call
-list. If it is not valid (the on-screen hint mentions a mobile number as the
-example, but any valid Uzbek number passes):
+list. A wrong number gets the "need an Uzbek mobile number" error (§"All
+strings") — the error wording mentions a mobile number as the example, but any
+valid Uzbek number passes.
 
-| RU | UZ |
-|---|---|
-| Нужен узбекский мобильный номер 🇺🇿<br>Например: 998 90 123 45 67 | O'zbek mobil raqami kerak 🇺🇿<br>Masalan: 998 90 123 45 67 |
-
-### 4.4 If she sends the wrong KIND of message during a question
+### 4.4 If she sends the wrong KIND of message
 
 If, at any of the three questions, she sends a photo / video / voice / file
-instead of typing text, the bot replies with a short hint and then removes BOTH
-her message and the hint after 3 seconds, so the question stays clean and she can
-simply type:
-
-| RU | UZ |
-|---|---|
-| ✍️ Отправьте, пожалуйста, текстом | ✍️ Iltimos, matn ko'rinishida yuboring |
+instead of typing text, the bot replies with the ✍️ "please send it as text"
+hint (§"All strings") and then removes BOTH her message and the hint after 3
+seconds, so the question stays clean and she can simply type. A wrong VALUE
+(bad name / age / phone) behaves the same way: the error reply and her message
+both vanish after 3 seconds while the question itself stays on screen.
 
 ---
 
@@ -179,112 +135,87 @@ After the phone is accepted, the bot shows everything she entered with two
 buttons:
 
 ```
-Проверьте, всё ли верно 👇
+Check that everything is correct 👇
 
-👤 Имя: Гулнора
-🎂 Возраст: 27
-📞 Телефон: +998901234567
+👤 Name: Gulnora
+🎂 Age: 27
+📞 Phone: +998901234567
 
-[ ✅ Отправить ]
-[ ✏️ Исправить ]
+[ ✅ Send ]
+[ ✏️ Correct ]
 ```
 
-| RU | UZ |
-|---|---|
-| Проверьте, всё ли верно 👇 | Hammasi to'g'rimi, tekshiring 👇 |
-| 👤 Имя: … 🎂 Возраст: … 📞 Телефон: … | 👤 Ism: … 🎂 Yosh: … 📞 Telefon: … |
-
-The name and age are shown in bold; the phone is shown the way it can be copied.
+The header and the three field lines (RU / UZ) are in §"All strings". The name
+and age are shown in bold; the phone is shown the way it can be copied with one
+tap.
 
 If on this screen she sends any plain message instead of using the buttons, the
-bot gently reminds her (the reminder and her message both disappear shortly
-after):
-
-| RU | UZ |
-|---|---|
-| 👆 Используйте кнопки меню | 👆 Menyu tugmalaridan foydalaning |
+bot gently reminds her with the 👆 "use the menu buttons" line (text pair in
+`call-access` — the same reminder the whole bot uses); the reminder and her
+message both disappear shortly after.
 
 ---
 
-## 6. Correcting the data — «✏️ Исправить»
+## 6. Correcting the data — ✏️ Correct
 
-Tapping «✏️ Исправить» / «✏️ To'g'rilash» opens the correction menu:
+Tapping ✏️ Correct opens the correction menu:
 
 ```
-Что исправить?
+What should we correct?
 
-👤 Имя: Гулнора
-🎂 Возраст: 27
-📞 Телефон: +998901234567
+👤 Name: Gulnora
+🎂 Age: 27
+📞 Phone: +998901234567
 
-[ ✏️ Имя ]   [ ✏️ Возраст ]
-[ ✏️ Номер ]
-[ ⬅️ Назад ]
+[ ✏️ Name ]   [ ✏️ Age ]
+[ ✏️ Phone ]
+[ ⬅️ Back ]
 ```
 
-| Button RU | Button UZ |
-|---|---|
-| ✏️ Имя | ✏️ Ism |
-| ✏️ Возраст | ✏️ Yosh |
-| ✏️ Номер | ✏️ Raqam |
-| ⬅️ Назад | ⬅️ Orqaga |
-
-| Menu title RU | Menu title UZ |
-|---|---|
-| Что исправить? | Nimani to'g'rilaymiz? |
+The menu title and the button labels are in §"All strings".
 
 - Tapping a field re-asks that single question (same texts and rules as
   section 4). After she re-enters it, she goes straight **back to the
   check-and-confirm screen** (section 5) with the new value.
-- «⬅️ Назад» returns to the check-and-confirm screen without changing anything.
-- **«✖️ Отмена» while re-typing one field** returns her to the
-  check-and-confirm screen (NOT to the welcome) — her already-entered data is
-  kept, nothing is lost.
+- ⬅️ Back returns to the check-and-confirm screen without changing anything.
+- **✖️ Cancel while re-typing one field** returns her to the check-and-confirm
+  screen (NOT to the welcome) — her already-entered data is kept, nothing is
+  lost.
 
 ---
 
-## 7. «✖️ Отмена» during the main form
+## 7. ✖️ Cancel during the main form
 
-If she taps «✖️ Отмена» while answering name / age / phone (before reaching the
+If she taps ✖️ Cancel while answering name / age / phone (before reaching the
 confirm screen), the form is dropped: the question message is removed and the
-welcome message gets its «📝 Оставить заявку» button back, so she can start over
-at any time. She can begin → cancel → begin → cancel as many times as she likes;
-the button always comes back.
+welcome message gets its 📝 Leave-an-application button back, so she can start
+over at any time. She can begin → cancel → begin → cancel as many times as she
+likes; the button always comes back.
 
 ---
 
-## 8. Sending the application — «✅ Отправить»
+## 8. Sending the application — ✅ Send
 
-When she taps «✅ Отправить» / «✅ Yuborish», the bot decides what to do based on
-whether this phone number is already known.
+When she taps ✅ Send, the bot decides what to do based on whether this phone
+number is already known.
 
 ### 8.1 She is brand-new (or her phone is not in the system)
-A fresh application is created and assigned to a trainee. She sees:
-
-| RU | UZ |
-|---|---|
-| Спасибо, {имя}! 🌸 Ваша заявка принята ✅<br>С вами свяжется наш менеджер **{менеджер}** в рабочее время:<br>🕐 Пн–Пт, 13:00–20:00 (Ташкент). Хорошего дня! ☀️ | Rahmat, {ism}! 🌸 Arizangiz qabul qilindi ✅<br>Menejerimiz **{menejer}** ish vaqtida siz bilan bog'lanadi:<br>🕐 Du–Ju, 13:00–20:00 (Toshkent). Kuningiz xayrli o'tsin! ☀️ |
-
-If for some reason no manager can be assigned at that moment, the same message is
-shown WITHOUT the manager's name:
-
-| RU | UZ |
-|---|---|
-| Спасибо, {имя}! 🌸 Ваша заявка принята ✅<br>С вами свяжется наш менеджер в рабочее время:<br>🕐 Пн–Пт, 13:00–20:00 (Ташкент). Хорошего дня! ☀️ | Rahmat, {ism}! 🌸 Arizangiz qabul qilindi ✅<br>Menejerimiz ish vaqtida siz bilan bog'lanadi:<br>🕐 Du–Ju, 13:00–20:00 (Toshkent). Kuningiz xayrli o'tsin! ☀️ |
+A fresh application is created and handed to a trainee. She sees the "thank
+you, application accepted" message with the manager's name in bold (§"All
+strings"). If no trainee can take her right now (section 10), the same message
+is shown WITHOUT the manager's name (§"All strings") — the application is still
+accepted and waits for the next free trainee.
 
 ### 8.2 Her number is already on the calling list
-If her number is already waiting to be called (not yet finished), no duplicate is
-created — her existing record is refreshed and moved back to the **top** of the
-trainee's calling list as a fresh lead. She sees the same "application accepted"
-message as 8.1.
+If her number is already waiting to be called (not yet finished), no duplicate
+is created — her existing record is refreshed and rises back to the **top** of
+a trainee's calling list as a fresh lead. She sees the same "application
+accepted" message as 8.1.
 
 ### 8.3 A manager is already working with her
 If a manager is already actively handling her (she has moved past calling into
-the selection stage), no new application is created and she sees:
-
-| RU | UZ |
-|---|---|
-| Вы уже у нас 🙌 С вами работает менеджер **{менеджер}**. Она скоро свяжется с вами. | Siz allaqachon bizdasiz 🙌 Siz bilan menejer **{menejer}** ishlayapti. U tez orada bog'lanadi. |
+the selection stage), no new application is created and she sees the "you are
+already with us" message naming that manager (§"All strings").
 
 ### 8.4 She was in the archive before
 If her number was previously archived (declined / closed), a brand-new
@@ -292,154 +223,111 @@ application is created (the old archived record stays closed) and she sees the
 "application accepted" message from 8.1.
 
 ### 8.5 If sending fails
-If something goes wrong while saving, she is told plainly and the «✅ Отправить»
-button stays so she can try again:
-
-| RU | UZ |
-|---|---|
-| Что-то пошло не так, попробуйте позже. Менеджер уведомлён 🙏 | Nimadir xato ketdi, keyinroq urinib ko'ring. Menejer xabardor qilindi 🙏 |
+If something goes wrong while saving, she sees the "something went wrong, try
+later" message (§"All strings") and the ✅ Send button stays so she can try
+again.
 
 ---
 
 ## 9. After the form is finished
 
-Once the form is finished — whether the application was accepted (8.1–8.4) OR she
-was declined by age (4.2) — if she keeps writing anything in the chat (text,
-photo, video, anything), the bot answers once with a short hint and then removes
-BOTH her message and the hint after 3 seconds, keeping the chat clean:
+Once the form is finished — whether the application was accepted (8.1–8.4) OR
+she was declined by age (4.2) — if she keeps writing anything in the chat
+(text, photo, video, anything), the bot answers once with the "form already
+sent, wait for the manager" hint (§"All strings") and then removes BOTH her
+message and the hint after 3 seconds, keeping the chat clean.
+
+She can start over at any time by sending /start (section 2). The 24-hour limit
+only applies after an application was actually **accepted** (8.1–8.4): then
+📝 Leave an application shows the "you already applied" notice (section 3) for
+24 hours. A woman who was **declined by age** is NOT held for 24 hours — she
+may start a fresh form again immediately via /start (for example if she
+mistyped her age), even though, until she does, the hint above still appears if
+she keeps writing.
+
+If she leaves the chat in the middle of the form and comes back much later
+(after about a day), the bot simply shows the welcome screen again so she can
+start cleanly.
+
+---
+
+## 10. How the application reaches a trainee
+
+A new (or refreshed) application is handed to a trainee automatically, in
+turns. The system prefers trainees who are marked as "receives advertising
+leads"; among them it picks the one who has waited longest for a new
+advertising lead. If none of them can take her, it picks among all active
+trainees the same way. A trainee whose call list is already full (ten women
+waiting to be called) is skipped; if every trainee is full — or no trainee is
+active at all — the application is accepted anyway and **waits**: it joins the
+first call list that has room when a trainee next builds a new list.
+
+What the trainee then sees is described in the calling-side documents: the
+fresh ad lead appears at the **top** of the call list with a megaphone badge
+`📣` instead of a position number (see `call-batch-list`), and if the woman was
+archived before, her card carries the small 🗑 "was in archive earlier" note
+(see `call-calling`).
+
+---
+
+## All strings (RU / UZ)
+
+Placeholders: `{name}` — the woman's name, `{age}` — her age, `{phone}` — her
+phone, `{manager}` — the manager's name. Bold parts are marked `<b>…</b>`,
+line breaks `<br>`, copyable text `<code>…</code>` — exactly as shown in the
+chat.
+
+**The welcome message**
 
 | RU | UZ |
 |---|---|
-| Анкета уже отправлена ⏳ Дождитесь ответа менеджера.<br>Повторно отправить можно через 24 часа — нажмите /start | Ariza allaqachon yuborilgan ⏳ Menejer javobini kuting.<br>Qayta yuborish 24 soatdan keyin — /start bosing |
+| `Здравствуйте! 🌸 Спасибо, что заинтересовались нашей программой.<br>Анкета займёт 1 минуту — менеджер сам вам перезвонит. 📞<br><br><b>Кого мы приглашаем:</b><br>👶 Суррогатное материнство — женщины 18–38 лет:<br>   • есть хотя бы один свой здоровый ребёнок<br>   • сама здорова<br>   • не более одного кесарева сечения<br>💚 Донор — женщины до 31 года включительно<br><br>🔒 Все данные строго конфиденциальны. Никто, кроме менеджера, не увидит.<br><br><b>Чтобы начать заново — нажмите</b> 👉 /start<br>Чтобы продолжить, нажмите кнопку ниже 👇` | `Assalomu alaykum! 🌸 Dasturimizga qiziqqaningiz uchun rahmat.<br>Anketa 1 daqiqa vaqt oladi — menejer o'zi sizga qo'ng'iroq qiladi. 📞<br><br><b>Biz kimni taklif qilamiz:</b><br>👶 Surrogat onalik — 18–38 yoshli ayollar:<br>   • kamida bitta sog'lom farzandi bor<br>   • o'zi sog'lom<br>   • bittadan ortiq kesar kesimi bo'lmagan<br>💚 Donor — 31 yoshgacha bo'lgan ayollar<br><br>🔒 Barcha ma'lumotlar maxfiy. Menejerdan boshqa hech kim ko'rmaydi.<br><br><b>Qaytadan boshlash uchun</b> 👉 /start<br>Davom etish uchun quyidagi tugmani bosing 👇` |
 
-She can start over at any time by sending «/start» (section 2). The 24-hour
-limit only applies after an application was actually **accepted** (8.1–8.4):
-then «📝 Оставить заявку» shows the "you already applied" notice (section 3) for
-24 hours. A woman who was **declined by age** is NOT held for 24 hours — she may
-start a fresh form again immediately via «/start» (for example if she mistyped
-her age), even though, until she does, the hint above still appears if she keeps
-writing.
+**The three questions**
 
-If she leaves the chat in the middle of the form and comes back much later (after
-a long time), the bot simply shows the welcome screen again so she can start
-cleanly.
+| RU | UZ |
+|---|---|
+| `<b>Как вас зовут? 😊 Напишите, пожалуйста, ваше имя.</b>` | `<b>Ismingiz nima? 😊 Iltimos, ismingizni yozing.</b>` |
+| `<b>Сколько вам полных лет?</b>` | `<b>Necha yoshga to'ldingiz?</b>` |
+| `<b>📞 Ваш номер телефона</b><br>Менеджер наберёт вас по мобильной связи (обычный звонок, не Telegram).<br>Например: <code>998 90 123 45 67</code>` | `<b>📞 Telefon raqamingiz</b><br>Menejer sizga oddiy qo'ng'iroq qiladi (Telegram emas, mobil aloqa).<br>Masalan: <code>998 90 123 45 67</code>` |
 
----
+**Validation errors and the age decline**
 
-## 10. How a lead reaches a trainee for calling
+| RU | UZ |
+|---|---|
+| `Имя — только буквами, от 2 до 60 символов 🙏` | `Ism — faqat harflar bilan, 2 dan 60 belgigacha 🙏` |
+| `Возраст напишите цифрами, например 27.` | `Yoshni raqam bilan yozing, masalan 27.` |
+| `Нужен узбекский мобильный номер 🇺🇿<br>Например: 998 90 123 45 67` | `O'zbek mobil raqami kerak 🇺🇿<br>Masalan: 998 90 123 45 67` |
+| `Спасибо, что обратились! 🌸 К сожалению, по условиям программы мы не можем вас принять. Желаем вам всего доброго 💛` | `Murojaatingiz uchun rahmat! 🌸 Afsuski, dastur shartlariga ko'ra sizni qabul qila olmaymiz. Sizga ezgu tilaklar 💛` |
+| `✍️ Отправьте, пожалуйста, текстом` | `✍️ Iltimos, matn ko'rinishida yuboring` |
 
-A new (or refreshed) application is handed to a trainee automatically. The system
-prefers trainees who are marked as "receives advertising leads"; among them it
-picks the one who has waited longest for a new advertising lead. If none are
-marked, it picks among all active trainees the same way.
+**Check-and-confirm and the correction menu**
 
----
+| RU | UZ |
+|---|---|
+| `Проверьте, всё ли верно 👇<br><br>👤 Имя: <b>{name}</b><br>🎂 Возраст: <b>{age}</b><br>📞 Телефон: <code>{phone}</code>` | `Hammasi to'g'rimi, tekshiring 👇<br><br>👤 Ism: <b>{name}</b><br>🎂 Yosh: <b>{age}</b><br>📞 Telefon: <code>{phone}</code>` |
+| `Что исправить?<br><br>👤 Имя: <b>{name}</b><br>🎂 Возраст: <b>{age}</b><br>📞 Телефон: <code>{phone}</code>` | `Nimani to'g'rilaymiz?<br><br>👤 Ism: <b>{name}</b><br>🎂 Yosh: <b>{age}</b><br>📞 Telefon: <code>{phone}</code>` |
 
-## 11. How a fresh ad lead looks in the trainee's calling list
+**Replies after ✅ Send and the post-form hint**
 
-> This section describes what the **trainee** sees once the woman becomes a lead.
-> Bilingual (Russian / Uzbek), shown in the trainee's language.
+| RU | UZ |
+|---|---|
+| `Спасибо, {name}! 🌸 Ваша заявка принята ✅<br>С вами свяжется наш менеджер <b>{manager}</b> в рабочее время:<br>🕐 Пн–Пт, 13:00–20:00 (Ташкент). Хорошего дня! ☀️` | `Rahmat, {name}! 🌸 Arizangiz qabul qilindi ✅<br>Menejerimiz <b>{manager}</b> ish vaqtida siz bilan bog'lanadi:<br>🕐 Du–Ju, 13:00–20:00 (Toshkent). Kuningiz xayrli o'tsin! ☀️` |
+| `Спасибо, {name}! 🌸 Ваша заявка принята ✅<br>С вами свяжется наш менеджер в рабочее время:<br>🕐 Пн–Пт, 13:00–20:00 (Ташкент). Хорошего дня! ☀️` | `Rahmat, {name}! 🌸 Arizangiz qabul qilindi ✅<br>Menejerimiz ish vaqtida siz bilan bog'lanadi:<br>🕐 Du–Ju, 13:00–20:00 (Toshkent). Kuningiz xayrli o'tsin! ☀️` |
+| `Вы уже у нас 🙌 С вами работает менеджер <b>{manager}</b>. Она скоро свяжется с вами.` | `Siz allaqachon bizdasiz 🙌 Siz bilan menejer <b>{manager}</b> ishlayapti. U tez orada bog'lanadi.` |
+| `Вы уже оставили заявку 🙌 менеджер скоро свяжется с вами.` | `Siz allaqachon ariza qoldirgansiz 🙌 menejer tez orada bog'lanadi.` |
+| `Что-то пошло не так, попробуйте позже. Менеджер уведомлён 🙏` | `Nimadir xato ketdi, keyinroq urinib ko'ring. Menejer xabardor qilindi 🙏` |
+| `Анкета уже отправлена ⏳ Дождитесь ответа менеджера.<br>Повторно отправить можно через 24 часа — нажмите /start` | `Ariza allaqachon yuborilgan ⏳ Menejer javobini kuting.<br>Qayta yuborish 24 soatdan keyin — /start bosing` |
 
-### 11.1 At the top of the list with a Telegram icon
+**Buttons**
 
-- A woman who just came from the advertisement appears at the **very top** of her
-  trainee's calling list, above all ordinary contacts.
-- On her button there is a small **Telegram icon** instead of a number, so the
-  trainee instantly sees this is a fresh advertising lead.
-- This happens the first time the list opens (on «Старт» or the «Новые 10» button)
-  — there is no live insert into an already-open list.
-- If there are several fresh ad leads, there are several such buttons at the top,
-  each opens on tap as usual.
-
-```
-[📱]  2   3   4   5
- 6    7   8   9   10
-```
-(the first button is a fresh ad lead with the Telegram icon; the rest are normal
-numbers)
-
-### 11.2 After the first call — an ordinary number
-
-- As soon as the trainee makes the **first real call** (any real result — picked
-  up or not; the technical failures "no money" / "all lines busy" do NOT count as
-  a call), the woman becomes an **ordinary numbered** contact.
-- The icon **never** comes back — even if she later returns to the queue for a
-  repeat call.
-- If the SAME woman applies again from the advertisement while she is still at the
-  calling stage, she rises **back to the top with the icon** once more.
-
-### 11.3 "Previously archived" note on her card
-
-- If her phone matches one or more **previously archived** records, a small note
-  appears at the bottom of her calling card. The reason line is a **tappable
-  expandable quote** — collapsed by default, tap to read the full reason:
-
-```
-🗑 Ранее была в архиве (3 раза)
-▎ 21.05.2026 — камни в почках   ⌄
-```
-
-- The header shows the total number of archived records: the count appears only
-  when there is more than one, with correct Russian grammar — "(2 раза)", "(3
-  раза)", "(5 раз)" — and Uzbek "(N marta)".
-- Below it is **one** expandable quote line for the **most recent** archive: the
-  date and the reason. Older archives are not shown.
-- The reason inside the quote is the exact reason that was recorded when she was
-  archived. It is chosen as follows:
-  - If she was archived **from the selection stage** ("Потенциальные"), the
-    recorded reason text is shown — in her language when available:
-    - archived by an automatic criterion → "Возраст", "Кесарево" or "Без детей";
-    - archived as "Готовая" because a negative event happened (e.g. a doctor's
-      refusal) → the text of that event;
-    - archived with the manager's own written reason → that exact text (e.g.
-      "камни в почках").
-  - If she was archived **from the calling stage**, the reason is the trainee's
-    short label: "Не интересно", "Номер не существует", "Неправильно набранный
-    номер", "Мужчина", or "мёртвый номер".
-  - Only in the rare case the recorded reason has no text (or cannot be
-    recognised) does it show simply "архив" (Uzbek "arxiv"). It is never empty
-    and never an error.
-- The bot **never** skips such a woman automatically — the trainee reads the note
-  and decides whether to call her or archive her again.
-
-### 11.4 Bilingual texts
-
-| Surface | Russian | Uzbek |
-|---|---|---|
-| Button mark | (icon only) | (icon only) |
-| Archive header (once) | 🗑 Ранее была в архиве | 🗑 Avval arxivda bo‘lgan |
-| Archive header (N times) | 🗑 Ранее была в архиве (N раз/раза) | 🗑 Avval arxivda bo‘lgan (N marta) |
-| Reason — criterion: age | Возраст | Yosh |
-| Reason — criterion: cesarean | Кесарево | Kesarcha |
-| Reason — criterion: no children | Без детей | Bolalar yo‘q |
-| Reason — negative event / manager | (the text recorded at archiving) | (the text recorded at archiving) |
-| Reason — calling: not interested | 👎 Не интересно | 👎 Qiziq emas |
-| Reason — calling: number doesn't exist | 🚫 Номер не существует | 🚫 Raqam mavjud emas |
-| Reason — calling: wrong number | ❌ Неправильно набранный номер | ❌ Noto‘g‘ri raqam |
-| Reason — calling: man | 👨 Мужчина | 👨 Erkak |
-| Reason — calling: dead number | мёртвый номер | ishlamaydigan raqam |
-| Reason fallback (rare, no text) | архив | arxiv |
-
----
-
-## 12. Full list of button labels
-
-| Action | RU | UZ |
-|---|---|---|
-| Start the application | 📝 Оставить заявку | 📝 Ariza qoldirish |
-| Cancel | ✖️ Отмена | ✖️ Bekor qilish |
-| Send | ✅ Отправить | ✅ Yuborish |
-| Correct | ✏️ Исправить | ✏️ To'g'rilash |
-| Correct name | ✏️ Имя | ✏️ Ism |
-| Correct age | ✏️ Возраст | ✏️ Yosh |
-| Correct phone | ✏️ Номер | ✏️ Raqam |
-| Back | ⬅️ Назад | ⬅️ Orqaga |
-
----
-
-## 13. Privacy and language
-
-- All data she enters is confidential; only her assigned manager sees it.
-- The language (Russian or Uzbek) is chosen automatically from her Telegram
-  language and applies to every message and button above.
-- Working hours quoted to the woman: Mon–Fri, 13:00–20:00 (Tashkent time).
+| RU | UZ |
+|---|---|
+| `📝 Оставить заявку` | `📝 Ariza qoldirish` |
+| `✖️ Отмена` | `✖️ Bekor qilish` |
+| `✅ Отправить` | `✅ Yuborish` |
+| `✏️ Исправить` | `✏️ To'g'rilash` |
+| `✏️ Имя` | `✏️ Ism` |
+| `✏️ Возраст` | `✏️ Yosh` |
+| `✏️ Номер` | `✏️ Raqam` |
+| `⬅️ Назад` | `⬅️ Orqaga` |
