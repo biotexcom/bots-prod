@@ -17,8 +17,9 @@ logger = structlog.get_logger(__name__)
 
 # Allowed round-robin pool-flag columns. Whitelist (not interpolation of raw
 # input) — security.md §5 / postgres-patterns §1. W2 adds
-# "receives_whatsapp_ad_leads" + "receives_telegram_ad_leads" once migration
-# 014 creates them; W1 ships no migration so only the existing column is listed.
+# "receives_whatsapp_ad_leads" + "receives_telegram_ad_leads" once its migration
+# creates them (number assigned at W2 execution); W1 ships no migration so only
+# the existing column is listed.
 _POOL_FLAG_COLUMNS: frozenset[str] = frozenset({"receives_ad_leads"})
 
 
