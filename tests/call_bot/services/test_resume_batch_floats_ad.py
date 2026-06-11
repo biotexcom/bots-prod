@@ -3,6 +3,8 @@
 from datetime import UTC, datetime
 
 import pytest
+from hypothesis import given
+from hypothesis import strategies as st
 
 from call_bot.common.constants import BATCH_SIZE
 from call_bot.models.contact import Contact
@@ -104,3 +106,27 @@ async def test_resume_all_fresh_ad_cursor_zero(svc_factory) -> None:  # type: ig
     assert result is not None
     assert len(result.contacts) == BATCH_SIZE
     assert result.cursor == 0
+
+
+@given(
+    raw=st.lists(
+        st.tuples(st.integers(min_value=1, max_value=10_000), st.booleans()),
+        min_size=1,
+        max_size=15,
+        unique_by=lambda t: t[0],
+    )
+)
+async def test_resume_render_invariants(raw: list[tuple[int, bool]]) -> None:
+    # Property over ANY assigned mix (AD4): rendered = (ads + normals, input
+    # order kept)[:BATCH_SIZE]; cursor = max RENDERED normal id, 0 if none.
+    existing = [_c(cid, ad=ad) for cid, ad in raw]
+    svc = BatchService.__new__(BatchService)
+    svc._assignment_fetcher = _Fetcher(existing)
+    svc._reader = _Reader()
+    result = await svc.resume_batch(1)
+    assert result is not None
+    ads = [c for c in existing if c.source == "telegram_ad"]
+    normals = [c for c in existing if c.source is None]
+    assert result.contacts == (ads + normals)[:BATCH_SIZE]
+    rendered_normal_ids = [c.id for c in result.contacts if c.source is None]
+    assert result.cursor == max(rendered_normal_ids, default=0)
