@@ -117,7 +117,7 @@ Typed text that arrives at the wrong moment is blocked instantly (no delay, no q
 - **While the model is typing** (the animated status, before the result appears) → the "wait for the model's reply" notice.
 - **On any buttons-only screen** — the confirm card, the ❓ clarification, an error banner → the "use the menu buttons" notice. The buttons themselves always work — only *typed* text is rejected, because the manager is meant to tap (✏️ first when she wants to type).
 
-Both notices (and every "wrong message type" reply across the bot — "please send text", "use the menu buttons", verbatim in the §"Spam-block / wrong-type replies" table below) follow the user's language: a Russian user sees the Russian text, an Uzbek user the Uzbek text.
+Both notices (and every "wrong message type" reply across the bot) follow the user's language: a Russian user sees the Russian text, an Uzbek user the Uzbek text. The "wait for the model" and "please send text" replies are verbatim in the §"Spam-block / wrong-type replies" table below; the 👆 "use the menu buttons" pair lives in `call-access`.
 
 ### 2.8. After confirmation
 
@@ -214,4 +214,5 @@ Complete reference of every on-screen string this flow can show. Uzbek is verbat
 |---|---|
 | `❗Дождитесь ответа модели` | `❗Model javobini kuting` |
 | `✍️ Отправь текстом, пожалуйста` | `✍️ Iltimos, matn yuboring` |
-| `👆 Используйте кнопки меню` | `👆 Menyu tugmalaridan foydalaning` |
+
+The 👆 "use the menu buttons" reply (shown on buttons-only screens) is shared bot-wide — its RU/UZ pair lives in `call-access`.
