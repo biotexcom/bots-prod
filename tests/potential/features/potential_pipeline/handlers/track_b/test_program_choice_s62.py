@@ -57,6 +57,7 @@ async def test_donor_blocked_from_card_age_over_31() -> None:
             settings=_settings(),
         )
 
+    assert edit_message.await_args is not None
     kwargs = edit_message.await_args.kwargs
     kb = kwargs["reply_markup"]
     donor_btn = kb.inline_keyboard[0][1]
@@ -86,6 +87,7 @@ async def test_donor_not_blocked_when_age_31() -> None:
             settings=_settings(),
         )
 
+    assert edit_message.await_args is not None
     kwargs = edit_message.await_args.kwargs
     kb = kwargs["reply_markup"]
     donor_btn = kb.inline_keyboard[0][1]

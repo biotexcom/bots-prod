@@ -154,10 +154,12 @@ class TestDuplicateSuppression:
             args=(),
             exc_info=None,
         )
+        bot_mock = handler._bot
+        assert isinstance(bot_mock, AsyncMock)
         # First send
         await handler._send(record)
-        assert handler._bot.send_message.call_count == 1
+        assert bot_mock.send_message.call_count == 1
 
         # Second send — same message, suppressed
         await handler._send(record)
-        assert handler._bot.send_message.call_count == 1
+        assert bot_mock.send_message.call_count == 1

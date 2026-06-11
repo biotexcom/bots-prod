@@ -7,7 +7,7 @@ exclusivity outcome.
 
 from __future__ import annotations
 
-from datetime import date
+from datetime import UTC, date, datetime
 from unittest.mock import AsyncMock
 
 import pytest
@@ -50,7 +50,7 @@ async def fsm() -> FSMContext:
 def _mk_cq(action: CardAction, bot: AsyncMock) -> CallbackQuery:
     msg = Message.model_construct(
         message_id=123,
-        date=0,
+        date=datetime(2026, 1, 1, tzinfo=UTC),
         chat=Chat(id=1, type="private"),
     )
     cq = CallbackQuery.model_construct(

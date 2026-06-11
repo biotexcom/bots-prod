@@ -36,5 +36,5 @@ def test_manager_access_templates_bilingual(
 
 
 def test_dataclass_is_frozen_and_slots() -> None:
-    assert ManagerAccessTemplates.__dataclass_params__.frozen is True
+    assert ManagerAccessTemplates.__dataclass_params__.frozen is True  # type: ignore[attr-defined]
     assert "__slots__" in ManagerAccessTemplates.__dict__

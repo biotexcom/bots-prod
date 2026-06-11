@@ -20,13 +20,13 @@ def _make_svc() -> AnalysisService:
     )
 
 
-def test_analysis_service_is_doctor_1st_scheduler():
+def test_analysis_service_is_doctor_1st_scheduler() -> None:
     assert isinstance(_make_svc(), Doctor1stScheduler)
 
 
-def test_analysis_service_is_doctor_2nd_scheduler():
+def test_analysis_service_is_doctor_2nd_scheduler() -> None:
     assert isinstance(_make_svc(), Doctor2ndScheduler)
 
 
-def test_analysis_service_is_global_stop_executor():
+def test_analysis_service_is_global_stop_executor() -> None:
     assert isinstance(_make_svc(), GlobalStopExecutor)

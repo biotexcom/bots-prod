@@ -375,7 +375,9 @@ class TestCauseField:
 
         key = f"call:state:{TID}"
         data = {"result": "ANSWER", "seconds_talk": 42, "lang": "ru"}
-        await store._redis.hset(key, str(CID), json.dumps(data))
+        result = store._redis.hset(key, str(CID), json.dumps(data))
+        assert not isinstance(result, int)
+        await result
         state = await store.get_state(TID, CID)
         assert state.result == CallResult.ANSWER
         assert state.cause is None

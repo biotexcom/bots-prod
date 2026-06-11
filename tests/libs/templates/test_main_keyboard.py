@@ -30,7 +30,7 @@ def _reset_lang() -> None:
 
 @pytest.mark.parametrize("target", ["obzvon", "potential", "qa"])
 def test_tab_switch_round_trip(target: str) -> None:
-    raw = TabSwitch(to=target).pack()  # type: ignore[arg-type]
+    raw = TabSwitch(to=target).pack()
     parsed = TabSwitch.unpack(raw)
     assert parsed.to == target
 
@@ -226,13 +226,13 @@ def test_build_tab_row_blocked_tabs_is_danger_property(
     _lang_var.set("ru")
     row = build_tab_row(active_tab=active_tab, blocked_tabs=frozenset({blocked_tab}))  # type: ignore[arg-type]
     styles = {b.callback_data: b.style for b in row if b.callback_data}
-    blocked_key = TabSwitch(to=blocked_tab).pack()  # type: ignore[arg-type]
+    blocked_key = TabSwitch(to=blocked_tab).pack()
     assert styles[blocked_key] == "danger"
 
 
 @given(target=st.sampled_from(["obzvon", "potential", "qa"]))
 @settings(max_examples=50)
 def test_tab_switch_round_trip_property(target: str) -> None:
-    raw = TabSwitch(to=target).pack()  # type: ignore[arg-type]
+    raw = TabSwitch(to=target).pack()
     assert TabSwitch.unpack(raw).to == target
     assert len(raw.encode("utf-8")) <= 64

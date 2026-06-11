@@ -11,7 +11,7 @@ from libs.providers.infra import InfraProvider
 
 
 def test_settings_has_optional_telegram_webhook_ip_defaulting_empty() -> None:
-    s = Settings(_env_file=os.environ.get("ENV_FILE", ".env.test"))  # type: ignore[call-arg]
+    s = Settings(_env_file=os.environ.get("ENV_FILE", ".env.test"))
     assert s.telegram_webhook_ip == ""
 
 

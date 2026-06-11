@@ -18,26 +18,26 @@ class FakeContact:
     children_count: int | None = 1
 
 
-def test_all_fields_present():
+def test_all_fields_present() -> None:
     assert get_missing_anketa_fields(FakeContact(), has_phones=True) == []
 
 
-def test_missing_name():
+def test_missing_name() -> None:
     result = get_missing_anketa_fields(FakeContact(name=None), has_phones=True)
     assert "name" in result
 
 
-def test_missing_phones():
+def test_missing_phones() -> None:
     result = get_missing_anketa_fields(FakeContact(), has_phones=False)
     assert "phone" in result
 
 
-def test_missing_city():
+def test_missing_city() -> None:
     result = get_missing_anketa_fields(FakeContact(city=None), has_phones=True)
     assert "city" in result
 
 
-def test_missing_height_and_weight():
+def test_missing_height_and_weight() -> None:
     result = get_missing_anketa_fields(
         FakeContact(height=None, weight=None),
         has_phones=True,
@@ -46,13 +46,13 @@ def test_missing_height_and_weight():
     assert "weight" in result
 
 
-def test_blood_type_not_required():
+def test_blood_type_not_required() -> None:
     contact = FakeContact()
     result = get_missing_anketa_fields(contact, has_phones=True)
     assert result == []
 
 
-def test_multiple_missing():
+def test_multiple_missing() -> None:
     result = get_missing_anketa_fields(
         FakeContact(name=None, age=None, city=None),
         has_phones=False,

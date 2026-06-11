@@ -99,13 +99,13 @@ class TestContactFrozen:
         """Frozen model rejects field assignment."""
         contact = _make_contact()
         with pytest.raises(ValidationError):
-            contact.id = 999
+            contact.id = 999  # type: ignore[misc]
 
     def test_cannot_modify_optional_field(self) -> None:
         """Frozen model rejects optional field assignment too."""
         contact = _make_contact(name="Test")
         with pytest.raises(ValidationError):
-            contact.name = "Changed"
+            contact.name = "Changed"  # type: ignore[misc]
 
 
 class TestContactValidation:

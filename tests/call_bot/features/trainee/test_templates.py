@@ -87,7 +87,7 @@ class TestContactCardTemplates:
                 height=165,
                 weight=55,
                 children_count=2,
-                cesarean_count="1",
+                cesarean_count=1,
                 blood_type="II+",
                 phones=phones,
             )

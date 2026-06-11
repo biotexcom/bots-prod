@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from unittest.mock import AsyncMock, patch
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 from aiogram.exceptions import (
@@ -41,8 +41,8 @@ async def test_edit_success(bot: AsyncMock) -> None:
 
 async def test_not_modified_logs_debug_and_returns(bot: AsyncMock) -> None:
     bot.edit_message_text.side_effect = TelegramBadRequest(
-        method=None,
-        message="message is not modified",  # type: ignore[arg-type]
+        method=MagicMock(),
+        message="message is not modified",
     )
     with patch(f"{_MODULE}.logger") as mock_logger:
         await edit_message(
@@ -59,8 +59,8 @@ async def test_not_modified_logs_debug_and_returns(bot: AsyncMock) -> None:
 
 async def test_not_found_logs_warning_and_returns(bot: AsyncMock) -> None:
     bot.edit_message_text.side_effect = TelegramNotFound(
-        method=None,
-        message="not found",  # type: ignore[arg-type]
+        method=MagicMock(),
+        message="not found",
     )
     with patch(f"{_MODULE}.logger") as mock_logger:
         await edit_message(
@@ -76,8 +76,8 @@ async def test_not_found_logs_warning_and_returns(bot: AsyncMock) -> None:
 
 async def test_bad_request_other_logs_warning(bot: AsyncMock) -> None:
     bot.edit_message_text.side_effect = TelegramBadRequest(
-        method=None,
-        message="bad request: unknown",  # type: ignore[arg-type]
+        method=MagicMock(),
+        message="bad request: unknown",
     )
     with patch(f"{_MODULE}.logger") as mock_logger:
         await edit_message(
@@ -94,8 +94,8 @@ async def test_bad_request_other_logs_warning(bot: AsyncMock) -> None:
 async def test_forbidden_propagates_for_global_handler(bot: AsyncMock) -> None:
     """PM-S5c-5: bot-blocked must surface — do NOT swallow at edit_message."""
     bot.edit_message_text.side_effect = TelegramForbiddenError(
-        method=None,
-        message="forbidden",  # type: ignore[arg-type]
+        method=MagicMock(),
+        message="forbidden",
     )
     with pytest.raises(TelegramForbiddenError):
         await edit_message(
@@ -109,8 +109,8 @@ async def test_forbidden_propagates_for_global_handler(bot: AsyncMock) -> None:
 
 async def test_network_error_propagates(bot: AsyncMock) -> None:
     bot.edit_message_text.side_effect = TelegramNetworkError(
-        method=None,
-        message="timeout",  # type: ignore[arg-type]
+        method=MagicMock(),
+        message="timeout",
     )
     with pytest.raises(TelegramNetworkError):
         await edit_message(

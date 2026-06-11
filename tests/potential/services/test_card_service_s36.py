@@ -17,8 +17,8 @@ from potential.models.treatment_state import TreatmentState
 _NOW = datetime(2026, 5, 20, tzinfo=UTC)
 
 
-def _contact(**kw):
-    defaults = {
+def _contact(**kw: object) -> Contact:
+    defaults: dict[str, object] = {
         "id": 1,
         "name": None,
         "city": None,
@@ -35,7 +35,7 @@ def _contact(**kw):
     return Contact.model_validate(defaults)
 
 
-def test_card_data_has_four_new_fields():
+def test_card_data_has_four_new_fields() -> None:
     card = PotentialCardData(
         contact=_contact(),
         phones=[],

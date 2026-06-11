@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from datetime import UTC, datetime
+
 import pytest
 from aiogram.enums import ChatType
 from aiogram.types import CallbackQuery, Chat, InaccessibleMessage, Message, User
@@ -12,7 +14,7 @@ from libs.telegram.filters import PrivateChatFilter
 def _private_chat_message(chat_type: ChatType) -> Message:
     return Message.model_construct(
         message_id=1,
-        date=0,
+        date=datetime(2026, 1, 1, tzinfo=UTC),
         chat=Chat(id=1, type=chat_type),
         from_user=User(id=7, is_bot=False, first_name="U"),
     )

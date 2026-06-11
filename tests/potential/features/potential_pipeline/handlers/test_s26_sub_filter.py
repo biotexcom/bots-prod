@@ -11,7 +11,7 @@ from potential.services.track_state.filter_predicates import (
 class TestDonorSubFilter:
     def test_donor_in_enum(self) -> None:
         assert hasattr(SubFilterKind, "DONOR")
-        assert SubFilterKind.DONOR == "donor"
+        assert SubFilterKind.DONOR.value == "donor"
 
     def test_donor_in_category_subs_track_b(self) -> None:
         subs = CATEGORY_SUBS[FilterCategory.TRACK_B]

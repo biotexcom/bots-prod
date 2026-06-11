@@ -30,7 +30,7 @@ from potential.services.track_state.priority import compute_priority_group
 TODAY = date(2026, 6, 5)
 
 
-def _row(name, **boxes):
+def _row(name: str, **boxes: object) -> CandidateRow:
     base = {
         "id": 1,
         "name": name,
@@ -57,7 +57,9 @@ def _row(name, **boxes):
         ("Азиза", date(2026, 5, 22)),
     ],
 )
-def test_doctor_2nd_candidates_render_doctor_2nd_with_date(name, d2_date):
+def test_doctor_2nd_candidates_render_doctor_2nd_with_date(
+    name: str, d2_date: date
+) -> None:
     row = _row(
         name,
         doctor_2nd=Doctor2ndState(kind=TrackBStageKind.ACTIVE, scheduled_date=d2_date),
@@ -71,7 +73,7 @@ def test_doctor_2nd_candidates_render_doctor_2nd_with_date(name, d2_date):
     assert ActionIcon.DOCTOR_2ND.value in view.main_line
 
 
-def test_rano_still_renders_doctor_2nd():
+def test_rano_still_renders_doctor_2nd() -> None:
     row = _row(
         "Раъно",
         doctor_2nd=Doctor2ndState(

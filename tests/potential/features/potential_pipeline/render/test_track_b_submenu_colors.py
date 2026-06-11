@@ -15,28 +15,28 @@ from potential.features.potential_pipeline.templates.track_b_menu import (
 from potential.models.enums import TrackBStageKind
 
 
-def test_treatment_empty_is_danger():
+def test_treatment_empty_is_danger() -> None:
     assert _treatment_btn_style(TrackBStageKind.EMPTY) == "danger"
 
 
-def test_treatment_active_is_success():
+def test_treatment_active_is_success() -> None:
     assert _treatment_btn_style(TrackBStageKind.ACTIVE) == "success"
 
 
-def test_treatment_closed_success_is_danger():
+def test_treatment_closed_success_is_danger() -> None:
     assert _treatment_btn_style(TrackBStageKind.CLOSED_SUCCESS) == "danger"
 
 
-def test_treatment_closed_negative_is_danger():
+def test_treatment_closed_negative_is_danger() -> None:
     assert _treatment_btn_style(TrackBStageKind.CLOSED_NEGATIVE) == "danger"
 
 
-def test_popup_treatment_not_active_ru():
+def test_popup_treatment_not_active_ru() -> None:
     text = TrackBMenuTemplates.popup_treatment_not_active()
     assert "врач" in text.lower() or "назначает" in text.lower()
 
 
-def test_popup_treatment_not_active_uz():
+def test_popup_treatment_not_active_uz() -> None:
     _lang_var.set("uz")
     try:
         text = TrackBMenuTemplates.popup_treatment_not_active()

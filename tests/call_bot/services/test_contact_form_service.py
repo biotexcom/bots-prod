@@ -1,5 +1,6 @@
 """Tests for ContactFormService."""
 
+from collections.abc import Coroutine
 from contextlib import asynccontextmanager
 from unittest.mock import AsyncMock, MagicMock
 
@@ -162,7 +163,7 @@ class TestGetPageData:
 
 
 class TestUpdateForm:
-    def _phone(self, phone: str = "+998901234567", **kw) -> PhoneUpdate:
+    def _phone(self, phone: str = "+998901234567", **kw: object) -> PhoneUpdate:
         defaults = {
             "country_code": "UZ",
             "is_primary": True,
@@ -170,9 +171,15 @@ class TestUpdateForm:
             "telegram_username": None,
             "has_whatsapp": False,
         }
-        return PhoneUpdate(phone=phone, **(defaults | kw))
+        return PhoneUpdate(phone=phone, **(defaults | kw))  # type: ignore[arg-type]  # type: ignore[arg-type]
 
-    def _call(self, service, contact_id=42, telegram_id=111222, **kw):
+    def _call(
+        self,
+        service: ContactFormService,
+        contact_id: int = 42,
+        telegram_id: int = 111222,
+        **kw: object,
+    ) -> Coroutine[None, None, None]:
         defaults = {
             "name": None,
             "city": None,
@@ -185,7 +192,9 @@ class TestUpdateForm:
             "phones": [self._phone()],
         }
         return service.update_form(
-            contact_id, telegram_id=telegram_id, **(defaults | kw)
+            contact_id,
+            telegram_id=telegram_id,
+            **(defaults | kw),  # type: ignore[arg-type]
         )
 
     async def test_updates_basic_fields(self) -> None:
@@ -306,7 +315,7 @@ class TestCreateContact:
             "telegram_username": None,
             "has_whatsapp": False,
         }
-        return PhoneUpdate(phone=phone, **(defaults | kw))
+        return PhoneUpdate(phone=phone, **(defaults | kw))  # type: ignore[arg-type]
 
     @staticmethod
     def _service(

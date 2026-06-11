@@ -4,13 +4,17 @@ from __future__ import annotations
 
 from unittest.mock import AsyncMock
 
+import pytest
+
 import call_bot.features.trainee.handlers.batch as batch_mod
 from call_bot.features.trainee.gate_recompute import drain_pending_recomputes
 from call_bot.features.trainee.handlers.batch import handle_on_back
 from call_bot.models.call_state import ContactState
 
 
-async def test_back_renders_locked_when_gate_locked(monkeypatch) -> None:
+async def test_back_renders_locked_when_gate_locked(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     captured: dict[str, object] = {}
 
     def fake_ff(*_a: object, **k: object) -> None:
@@ -44,7 +48,9 @@ async def test_back_renders_locked_when_gate_locked(monkeypatch) -> None:
     gate.recompute.assert_awaited_once_with(1)
 
 
-async def test_back_renders_unlocked_when_gate_clean(monkeypatch) -> None:
+async def test_back_renders_unlocked_when_gate_clean(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     captured: dict[str, object] = {}
 
     def fake_ff(*_a: object, **k: object) -> None:

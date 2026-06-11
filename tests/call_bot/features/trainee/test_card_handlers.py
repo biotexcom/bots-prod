@@ -178,7 +178,7 @@ class TestOnContactHandler:
             database_url="postgresql://x",
             debug=True,
             call=CallBotConfig(webapp_url=""),
-        )  # type: ignore[call-arg]
+        )
         card_fetcher = AsyncMock(spec=CardDataFetcher)
         card_fetcher.get_card_data.return_value = _make_card_data()
         trainee_session = AsyncMock(spec=RedisTraineeSession)
@@ -214,7 +214,7 @@ class TestOnContactHandler:
             database_url="postgresql://x",
             debug=True,
             call=CallBotConfig(webapp_url=""),
-        )  # type: ignore[call-arg]
+        )
         card_fetcher = AsyncMock(spec=CardDataFetcher)
 
         async def _raise(*_a: object, **_kw: object) -> None:
@@ -258,7 +258,7 @@ class TestOnContactHandler:
             database_url="postgresql://x",
             debug=True,
             call=CallBotConfig(webapp_url=""),
-        )  # type: ignore[call-arg]
+        )
         card_fetcher = AsyncMock(spec=CardDataFetcher)
         card_fetcher.get_card_data.return_value = _make_card_data()
         trainee_session = AsyncMock(spec=RedisTraineeSession)
@@ -295,7 +295,7 @@ class TestOnContactHandler:
             database_url="postgresql://x",
             debug=True,
             call=CallBotConfig(webapp_url=""),
-        )  # type: ignore[call-arg]
+        )
         card_fetcher = AsyncMock(spec=CardDataFetcher)
 
         async def _raise(*_a: object, **_kw: object) -> None:

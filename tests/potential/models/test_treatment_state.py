@@ -8,7 +8,7 @@ from potential.models.enums import TrackBStageKind
 from potential.models.treatment_state import TreatmentState
 
 
-def test_default_empty():
+def test_default_empty() -> None:
     s = TreatmentState()
     assert s.kind == TrackBStageKind.EMPTY
     assert s.treatment_end_date is None
@@ -16,7 +16,7 @@ def test_default_empty():
     assert s.full_ru == ""
 
 
-def test_frozen():
+def test_frozen() -> None:
     s = TreatmentState()
     try:
         s.kind = TrackBStageKind.ACTIVE  # type: ignore[misc]
@@ -25,7 +25,7 @@ def test_frozen():
         pass
 
 
-def test_active_with_description():
+def test_active_with_description() -> None:
     s = TreatmentState(
         kind=TrackBStageKind.ACTIVE,
         treatment_end_date=date(2026, 6, 24),

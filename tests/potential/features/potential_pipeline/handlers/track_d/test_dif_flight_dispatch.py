@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import UTC, datetime
 from unittest.mock import AsyncMock, patch
 
 import pytest
@@ -50,7 +51,7 @@ def test_enter_fly_ok_picker_is_callable() -> None:
 def _mk_cq(action: CardAction, bot: AsyncMock) -> CallbackQuery:
     msg = Message.model_construct(
         message_id=555,
-        date=0,
+        date=datetime(2026, 1, 1, tzinfo=UTC),
         chat=Chat(id=99, type="private"),
     )
     cq = CallbackQuery.model_construct(
@@ -104,7 +105,7 @@ async def fsm() -> FSMContext:
 
 @pytest.mark.parametrize("dif_phase", [None, "injected", "skipped"])
 async def test_dif_no_rescheduled_dispatches_to_picker(
-    dif_phase: str | None,
+    dif_phase: DifPhase | None,
     session: RedisPotentialSession,
     fsm: FSMContext,
 ) -> None:
@@ -164,7 +165,7 @@ async def test_dif_rescheduled_dispatches_to_subcard(
 
 @pytest.mark.parametrize("flight_phase", [None, "not_flown"])
 async def test_flight_no_rescheduled_dispatches_to_picker(
-    flight_phase: str | None,
+    flight_phase: FlightPhase | None,
     session: RedisPotentialSession,
     fsm: FSMContext,
 ) -> None:

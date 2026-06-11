@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import UTC, datetime
 from unittest.mock import AsyncMock, MagicMock, patch
 
 from aiogram.fsm.context import FSMContext
@@ -20,7 +21,7 @@ from potential.repositories.redis_potential_session import RedisPotentialSession
 def _mk_cq(bot: AsyncMock) -> CallbackQuery:
     msg = Message.model_construct(
         message_id=555,
-        date=0,
+        date=datetime(2026, 1, 1, tzinfo=UTC),
         chat=Chat(id=99, type="private"),
     )
     cq = CallbackQuery.model_construct(

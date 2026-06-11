@@ -105,6 +105,7 @@ class TestEditForumTopic:
                 GROUP_CHAT_ID,
                 topic.message_thread_id,
             )
+            assert stored is not None
             assert stored.name == "Renamed"
 
     async def test_edit_forum_topic_icon(self) -> None:
@@ -126,6 +127,7 @@ class TestEditForumTopic:
                 GROUP_CHAT_ID,
                 topic.message_thread_id,
             )
+            assert stored is not None
             assert stored.icon_custom_emoji_id == "5379748062124056162"
 
     async def test_edit_forum_topic_tracked(self) -> None:
@@ -167,6 +169,7 @@ class TestCloseForumTopic:
                 GROUP_CHAT_ID,
                 topic.message_thread_id,
             )
+            assert stored is not None
             assert stored.is_closed
 
     async def test_close_forum_topic_tracked(self) -> None:
@@ -211,6 +214,7 @@ class TestReopenForumTopic:
                 GROUP_CHAT_ID,
                 topic.message_thread_id,
             )
+            assert stored is not None
             assert not stored.is_closed
 
 
@@ -229,7 +233,7 @@ class TestPinChatMessage:
             assert result is True
 
             stored = mock.chat_state.get_message(123, msg.message_id)
-            assert stored.is_pinned
+            assert stored is not None and stored.is_pinned
 
     async def test_pin_chat_message_tracked(self) -> None:
         """pinChatMessage request is tracked."""

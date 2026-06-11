@@ -11,7 +11,13 @@ from potential.services.track_state.compute_treatment import compute_treatment
 _NOW = date(2026, 6, 20)
 
 
-def _ev(event_type, payload, *, ev_id=1, created_at=None):
+def _ev(
+    event_type: EventType,
+    payload: dict[str, object],
+    *,
+    ev_id: int = 1,
+    created_at: datetime | None = None,
+) -> CandidateEvent:
     return CandidateEvent(
         id=ev_id,
         contact_id=100,
@@ -22,11 +28,11 @@ def _ev(event_type, payload, *, ev_id=1, created_at=None):
     )
 
 
-def test_no_events_returns_empty():
+def test_no_events_returns_empty() -> None:
     assert compute_treatment([], now=_NOW).kind == TrackBStageKind.EMPTY
 
 
-def test_treatment_scheduled():
+def test_treatment_scheduled() -> None:
     events = [
         _ev(
             EventType.ACTION_SCHEDULED,
@@ -44,7 +50,7 @@ def test_treatment_scheduled():
     assert result.full_ru == "Антибиотики 2 недели"
 
 
-def test_treatment_extended_overwrites():
+def test_treatment_extended_overwrites() -> None:
     events = [
         _ev(
             EventType.ACTION_SCHEDULED,
@@ -71,7 +77,7 @@ def test_treatment_extended_overwrites():
     assert result.extension_count == 1
 
 
-def test_treatment_cancelled():
+def test_treatment_cancelled() -> None:
     events = [
         _ev(
             EventType.ACTION_SCHEDULED,
@@ -95,7 +101,7 @@ def test_treatment_cancelled():
     assert result.full_ru == "Бросила таблетки"
 
 
-def test_treatment_completed():
+def test_treatment_completed() -> None:
     """🟢 Готова → CLOSED_SUCCESS. Accordion preserves description."""
     events = [
         _ev(
@@ -120,7 +126,7 @@ def test_treatment_completed():
     assert result.full_ru == "Антибиотики 2 недели"
 
 
-def test_treatment_completed_with_completion_date():
+def test_treatment_completed_with_completion_date() -> None:
     events = [
         _ev(
             EventType.ACTION_SCHEDULED,
@@ -146,7 +152,7 @@ def test_treatment_completed_with_completion_date():
     assert result.closed_at == date(2026, 7, 1)
 
 
-def test_ignores_non_treatment_events():
+def test_ignores_non_treatment_events() -> None:
     events = [
         _ev(
             EventType.ACTION_SCHEDULED,
@@ -156,7 +162,7 @@ def test_ignores_non_treatment_events():
     assert compute_treatment(events, now=_NOW).kind == TrackBStageKind.EMPTY
 
 
-def test_new_analysis_cycle_preserves_treatment():
+def test_new_analysis_cycle_preserves_treatment() -> None:
     """S44: new analysis cycle does NOT reset active treatment (S36 independence)."""
     events = [
         _ev(
@@ -175,7 +181,7 @@ def test_new_analysis_cycle_preserves_treatment():
     assert result.treatment_end_date == date(2026, 6, 24)
 
 
-def test_treatment_scheduled_event_id_set_on_schedule():
+def test_treatment_scheduled_event_id_set_on_schedule() -> None:
     events = [
         _ev(
             EventType.ACTION_SCHEDULED,
@@ -188,7 +194,7 @@ def test_treatment_scheduled_event_id_set_on_schedule():
     assert state.scheduled_event_id == 10
 
 
-def test_treatment_scheduled_event_id_survives_extension():
+def test_treatment_scheduled_event_id_survives_extension() -> None:
     events = [
         _ev(
             EventType.ACTION_SCHEDULED,
@@ -207,7 +213,7 @@ def test_treatment_scheduled_event_id_survives_extension():
     assert state.extension_count == 1
 
 
-def test_not_treated_cancel_sets_closed_event_id():
+def test_not_treated_cancel_sets_closed_event_id() -> None:
     # Bug 5: closing event id recorded for the idle-line tie-break.
     events = [
         _ev(
@@ -227,7 +233,7 @@ def test_not_treated_cancel_sets_closed_event_id():
     assert state.closed_event_id == 300
 
 
-def test_treatment_completed_sets_closed_event_id():
+def test_treatment_completed_sets_closed_event_id() -> None:
     events = [
         _ev(
             EventType.ACTION_SCHEDULED,

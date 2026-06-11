@@ -76,7 +76,7 @@ class TestContactCardProperties:
         height: int | None,
         weight: int | None,
         children_count: int | None,
-        cesarean_count: str | None,
+        cesarean_count: int | None,
         blood_type: str | None,
     ) -> None:
         token = _lang_var.set("ru")

@@ -39,7 +39,7 @@ def _make_settings() -> Settings:
             unitalk_webhook_secret="x",
             webapp_url="https://test.local/webapp",
         ),
-    )  # type: ignore[call-arg]
+    )
 
 
 @pytest.fixture

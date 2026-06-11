@@ -96,5 +96,5 @@ class Settings(BaseSettings):
 def get_settings() -> Settings:
     """Cached settings singleton. Call get_settings.cache_clear() in tests."""
     if os.getenv("ENV") == "test":
-        return Settings(_env_file=BASE_DIR / ".env.test")  # type: ignore[call-arg]
-    return Settings()  # type: ignore[call-arg]
+        return Settings(_env_file=BASE_DIR / ".env.test")
+    return Settings()

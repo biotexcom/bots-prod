@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from unittest.mock import AsyncMock, MagicMock
 
+import pytest
 from aiogram.exceptions import TelegramForbiddenError
 
 import libs.common.autodelete as autodelete_mod
@@ -23,10 +24,14 @@ def _make_message(
     return message
 
 
-async def test_replies_and_schedules_delete_of_both_ids(monkeypatch) -> None:
+async def test_replies_and_schedules_delete_of_both_ids(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     captured: dict[str, object] = {}
 
-    def fake_schedule_delete(bot, chat_id, message_ids, delay=3.0):
+    def fake_schedule_delete(
+        bot: object, chat_id: int, message_ids: list[int], delay: float = 3.0
+    ) -> None:
         captured.update(bot=bot, chat_id=chat_id, message_ids=message_ids, delay=delay)
 
     monkeypatch.setattr(autodelete_mod, "schedule_delete", fake_schedule_delete)
@@ -41,10 +46,12 @@ async def test_replies_and_schedules_delete_of_both_ids(monkeypatch) -> None:
     assert captured["bot"] is message.bot
 
 
-async def test_bot_blocked_suppresses_and_does_not_schedule(monkeypatch) -> None:
+async def test_bot_blocked_suppresses_and_does_not_schedule(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     scheduled = False
 
-    def fake_schedule_delete(*_args, **_kwargs):
+    def fake_schedule_delete(*_args: object, **_kwargs: object) -> None:
         nonlocal scheduled
         scheduled = True
 

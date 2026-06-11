@@ -26,11 +26,11 @@ _TODAY = date(2026, 5, 25)
 
 
 # -- 🧪 Analyses --
-def test_analyses_empty():
+def test_analyses_empty() -> None:
     assert build_analyses_lines(AnalysesState(), _TODAY) == []
 
 
-def test_analyses_active():
+def test_analyses_active() -> None:
     lines = build_analyses_lines(
         AnalysesState(kind=TrackBStageKind.ACTIVE, appointment_date=date(2026, 5, 25)),
         _TODAY,
@@ -38,7 +38,7 @@ def test_analyses_active():
     assert len(lines) == 1 and "🧪" in lines[0].text
 
 
-def test_analyses_active_with_reschedule_accordion():
+def test_analyses_active_with_reschedule_accordion() -> None:
     lines = build_analyses_lines(
         AnalysesState(
             kind=TrackBStageKind.ACTIVE,
@@ -51,7 +51,7 @@ def test_analyses_active_with_reschedule_accordion():
     assert lines[0].full_ru == "Заболела"
 
 
-def test_analyses_closed_success():
+def test_analyses_closed_success() -> None:
     lines = build_analyses_lines(
         AnalysesState(kind=TrackBStageKind.CLOSED_SUCCESS, closed_at=date(2026, 5, 25)),
         _TODAY,
@@ -59,7 +59,7 @@ def test_analyses_closed_success():
     assert "🟢" in lines[0].text and "🧪" in lines[0].text
 
 
-def test_analyses_closed_negative():
+def test_analyses_closed_negative() -> None:
     lines = build_analyses_lines(
         AnalysesState(
             kind=TrackBStageKind.CLOSED_NEGATIVE,
@@ -72,11 +72,11 @@ def test_analyses_closed_negative():
 
 
 # -- 🤒 Treatment --
-def test_treatment_empty():
+def test_treatment_empty() -> None:
     assert build_treatment_lines(TreatmentState(), _TODAY) == []
 
 
-def test_treatment_active():
+def test_treatment_active() -> None:
     lines = build_treatment_lines(
         TreatmentState(
             kind=TrackBStageKind.ACTIVE,
@@ -88,7 +88,7 @@ def test_treatment_active():
     assert "🤒" in lines[0].text and lines[0].full_ru == "Антибиотики"
 
 
-def test_treatment_closed_success_keeps_accordion():
+def test_treatment_closed_success_keeps_accordion() -> None:
     """Design: Treatment accordion persists in CLOSED_SUCCESS (NEW behavior)."""
     lines = build_treatment_lines(
         TreatmentState(
@@ -101,7 +101,7 @@ def test_treatment_closed_success_keeps_accordion():
     assert "🟢" in lines[0].text and lines[0].full_ru == "Антибиотики"
 
 
-def test_treatment_closed_negative():
+def test_treatment_closed_negative() -> None:
     lines = build_treatment_lines(
         TreatmentState(
             kind=TrackBStageKind.CLOSED_NEGATIVE,
@@ -114,11 +114,11 @@ def test_treatment_closed_negative():
 
 
 # -- 🥼 Doctor 1st --
-def test_doctor_1st_empty():
+def test_doctor_1st_empty() -> None:
     assert build_doctor_1st_lines(Doctor1stState(), TreatmentState(), _TODAY) == []
 
 
-def test_doctor_1st_active():
+def test_doctor_1st_active() -> None:
     lines = build_doctor_1st_lines(
         Doctor1stState(kind=TrackBStageKind.ACTIVE, scheduled_date=date(2026, 6, 10)),
         TreatmentState(),
@@ -127,7 +127,7 @@ def test_doctor_1st_active():
     assert len(lines) == 1 and "🥼" in lines[0].text
 
 
-def test_doctor_1st_closed_success_no_accordion():
+def test_doctor_1st_closed_success_no_accordion() -> None:
     lines = build_doctor_1st_lines(
         Doctor1stState(
             kind=TrackBStageKind.CLOSED_SUCCESS, closed_at=date(2026, 6, 10)
@@ -138,7 +138,7 @@ def test_doctor_1st_closed_success_no_accordion():
     assert "🟢" in lines[0].text and lines[0].full_ru == ""
 
 
-def test_doctor_1st_closed_negative_accordion():
+def test_doctor_1st_closed_negative_accordion() -> None:
     lines = build_doctor_1st_lines(
         Doctor1stState(
             kind=TrackBStageKind.CLOSED_NEGATIVE,
@@ -151,7 +151,7 @@ def test_doctor_1st_closed_negative_accordion():
     assert "🔴" in lines[0].text and lines[0].full_ru == "ИМТ"
 
 
-def test_doctor_1st_hidden_when_treatment_active_and_verdict_treatment():
+def test_doctor_1st_hidden_when_treatment_active_and_verdict_treatment() -> None:
     """🥼 hides when CLOSED_SUCCESS + treatment ACTIVE + verdict treatment_needed."""
     d = Doctor1stState(kind=TrackBStageKind.CLOSED_SUCCESS, verdict="treatment_needed")
     t = TreatmentState(
@@ -160,7 +160,7 @@ def test_doctor_1st_hidden_when_treatment_active_and_verdict_treatment():
     assert build_doctor_1st_lines(d, t, _TODAY) == []
 
 
-def test_doctor_1st_visible_when_verdict_ok_and_treatment_active():
+def test_doctor_1st_visible_when_verdict_ok_and_treatment_active() -> None:
     """Design: if doctor said 🟢 Подходит while treatment ACTIVE, 🥼 is VISIBLE."""
     d = Doctor1stState(
         kind=TrackBStageKind.CLOSED_SUCCESS, closed_at=date(2026, 6, 10), verdict="ok"
@@ -173,11 +173,11 @@ def test_doctor_1st_visible_when_verdict_ok_and_treatment_active():
 
 
 # -- 🥼🥼 Doctor 2nd --
-def test_doctor_2nd_empty():
+def test_doctor_2nd_empty() -> None:
     assert build_doctor_2nd_lines(Doctor2ndState(), _TODAY) == []
 
 
-def test_doctor_2nd_active():
+def test_doctor_2nd_active() -> None:
     lines = build_doctor_2nd_lines(
         Doctor2ndState(kind=TrackBStageKind.ACTIVE, scheduled_date=date(2026, 7, 20)),
         _TODAY,
@@ -185,7 +185,7 @@ def test_doctor_2nd_active():
     assert "🥼🥼" in lines[0].text
 
 
-def test_doctor_2nd_closed_negative_accordion():
+def test_doctor_2nd_closed_negative_accordion() -> None:
     lines = build_doctor_2nd_lines(
         Doctor2ndState(
             kind=TrackBStageKind.CLOSED_NEGATIVE,

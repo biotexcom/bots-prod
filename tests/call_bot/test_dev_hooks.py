@@ -31,7 +31,7 @@ class TestRegisterRedisHookGlobally:
 
         async def _scan_empty(_pattern: str):  # type: ignore[no-untyped-def]
             return
-            yield  # type: ignore[unreachable]
+            yield
 
         storage.redis.scan_iter = _scan_empty
         dp = Dispatcher(storage=MemoryStorage())
@@ -48,7 +48,7 @@ class TestRegisterRedisHookGlobally:
 
         async def _scan_empty(_pattern: str):  # type: ignore[no-untyped-def]
             return
-            yield  # type: ignore[unreachable]
+            yield
 
         storage.redis.scan_iter = _scan_empty
         dp = Dispatcher(storage=MemoryStorage())
@@ -75,7 +75,7 @@ class TestRegisterRedisHookGlobally:
 
         async def _scan_empty(_pattern: str):  # type: ignore[no-untyped-def]
             return
-            yield  # type: ignore[unreachable]
+            yield
 
         storage.redis.scan_iter = _scan_empty
         dp = Dispatcher(storage=MemoryStorage())

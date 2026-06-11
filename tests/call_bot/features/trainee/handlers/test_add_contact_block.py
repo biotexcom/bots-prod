@@ -22,7 +22,7 @@ def _settings() -> Settings:
         database_url="postgresql://x",
         debug=True,
         call=CallBotConfig(webapp_url=""),
-    )  # type: ignore[call-arg]
+    )
 
 
 async def test_entry_sets_flag_and_blocks_tabs() -> None:

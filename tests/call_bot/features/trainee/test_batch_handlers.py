@@ -24,7 +24,7 @@ class TestOnBack:
             database_url="postgresql://x",
             debug=True,
             call=CallBotConfig(webapp_url=""),
-        )  # type: ignore[call-arg]
+        )
         trainee_session = AsyncMock(spec=RedisTraineeSession)
         trainee_session.get_batch.return_value = [1, 2, 3]
         trainee_session.get_main_msg_id.return_value = 999
@@ -62,7 +62,7 @@ class TestOnBack:
             database_url="postgresql://x",
             debug=True,
             call=CallBotConfig(webapp_url=""),
-        )  # type: ignore[call-arg]
+        )
         trainee_session = AsyncMock(spec=RedisTraineeSession)
         trainee_session.get_batch.return_value = None
         trainee_session.get_main_msg_id.return_value = None

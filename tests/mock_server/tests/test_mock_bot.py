@@ -143,6 +143,7 @@ class TestMockBotFileDownload:
             from io import BytesIO
 
             dest = BytesIO()
+            assert file.file_path is not None
             await mock.bot.download_file(file.file_path, dest)
             content = dest.getvalue()
             assert len(content) > 0

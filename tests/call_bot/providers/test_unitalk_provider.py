@@ -18,7 +18,7 @@ class _TestInfra(Provider):
             bot_token="test",
             database_url="postgresql://localhost/test",
             debug=True,
-        )  # type: ignore[call-arg]
+        )
 
 
 async def test_provides_unitalk_service() -> None:

@@ -1,11 +1,13 @@
 """Tests for webhook Pydantic models."""
 
+from typing import Any
+
 import pytest
 from pydantic import ValidationError
 
 from call_bot.models.unitalk import CallData, CallEndPayload, HistoryCallEntry
 
-VALID_PAYLOAD = {
+VALID_PAYLOAD: dict[str, Any] = {
     "event": "CALL_END",
     "call": {
         "id": 1091944,

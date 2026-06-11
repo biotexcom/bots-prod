@@ -6,6 +6,7 @@ from collections.abc import Generator
 from datetime import datetime
 
 import pytest
+from aiogram.types import InlineKeyboardButton
 
 from call_bot.models.contact import Contact
 from call_bot.models.enums import City
@@ -74,7 +75,7 @@ def _mk_card(
     )
 
 
-def _track_b_btn(card: PotentialCardData) -> object:
+def _track_b_btn(card: PotentialCardData) -> InlineKeyboardButton:
     kb = build_main_card_keyboard(card)
     for row in kb.inline_keyboard:
         for btn in row:
@@ -83,7 +84,7 @@ def _track_b_btn(card: PotentialCardData) -> object:
     raise AssertionError("Track B button not found in keyboard")
 
 
-def test_track_b_button_always_fixed_label():
+def test_track_b_button_always_fixed_label() -> None:
     # The Track B button label is fixed regardless of which stage is active.
     _active = TrackBStageKind.ACTIVE
     cards = [
@@ -98,10 +99,10 @@ def test_track_b_button_always_fixed_label():
         assert btn.text == "🧪🥼🤒"
 
 
-def test_track_b_button_action_is_analyses_menu():
+def test_track_b_button_action_is_analyses_menu() -> None:
     card = _mk_card()
     btn = _track_b_btn(card)
-    assert "analyses_menu" in btn.callback_data
+    assert "analyses_menu" in (btn.callback_data or "")
 
 
 class TestAnketaIncompleteStyle:

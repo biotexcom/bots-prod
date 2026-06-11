@@ -46,11 +46,11 @@ async def _fsm() -> FSMContext:
     return ctx
 
 
-def test_sg_has_waiting_date():
+def test_sg_has_waiting_date() -> None:
     assert hasattr(Doctor1stEntryPickerSG, "waiting_date")
 
 
-def test_router_name():
+def test_router_name() -> None:
     router = create_doctor_1st_entry_picker_router()
     assert router.name == "doctor_1st_entry_picker"
 
@@ -86,7 +86,7 @@ async def test_doctor_1st_guard(
 
     router = create_doctor_1st_entry_picker_router()
     injected = router.callback_query.handlers[0].callback
-    handler = injected.__dishka_orig_func__
+    handler = injected.__dishka_orig_func__  # type: ignore[attr-defined]
 
     cb = MagicMock()
     cb.from_user.id = 99

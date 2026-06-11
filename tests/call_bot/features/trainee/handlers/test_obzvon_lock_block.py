@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+from typing import cast
 from unittest.mock import AsyncMock
+
+from aiogram.utils.callback_answer import CallbackAnswer
 
 from call_bot.features.trainee.handlers import add_contact as add_mod
 from call_bot.features.trainee.handlers import batch as batch_mod
@@ -10,8 +13,9 @@ from call_bot.features.trainee.handlers import card as card_mod
 from call_bot.features.trainee.templates import BatchListTemplates
 
 
-def _answer() -> object:
-    return type("A", (), {"text": None, "show_alert": False})()
+def _answer() -> CallbackAnswer:
+    stub = type("A", (), {"text": None, "show_alert": False})()
+    return cast(CallbackAnswer, stub)
 
 
 def _locked_gate() -> AsyncMock:

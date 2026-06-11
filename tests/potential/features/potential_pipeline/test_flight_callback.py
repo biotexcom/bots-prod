@@ -5,7 +5,7 @@ from potential.features.potential_pipeline.callbacks import CardAction, PotCard
 
 class TestCardActionFlight:
     def test_flight_enum_exists(self) -> None:
-        assert CardAction.FLIGHT == "flight"
+        assert CardAction.FLIGHT.value == "flight"
 
     def test_flight_callback_data_packs(self) -> None:
         cd = PotCard(action=CardAction.FLIGHT)

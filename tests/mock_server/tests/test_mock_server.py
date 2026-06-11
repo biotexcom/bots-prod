@@ -75,6 +75,7 @@ class TestMockServerErrorHandling:
         async with MockTelegramBot(simple_dispatcher) as mock_bot:
             from aiohttp import ClientSession
 
+            assert mock_bot._test_server is not None
             server_url = (
                 f"http://{mock_bot._test_server.host}:{mock_bot._test_server.port}"
             )
@@ -97,6 +98,7 @@ class TestMockServerErrorHandling:
         async with MockTelegramBot(simple_dispatcher) as mock_bot:
             from aiohttp import ClientSession
 
+            assert mock_bot._test_server is not None
             server_url = (
                 f"http://{mock_bot._test_server.host}:{mock_bot._test_server.port}"
             )
@@ -123,6 +125,7 @@ class TestMockServerHttpStatusCodes:
         async with MockTelegramBot(simple_dispatcher) as mock_bot:
             from aiohttp import ClientSession
 
+            assert mock_bot._test_server is not None
             server_url = (
                 f"http://{mock_bot._test_server.host}:{mock_bot._test_server.port}"
             )
@@ -162,10 +165,17 @@ class TestSendMediaGroup:
         self, simple_dispatcher: Dispatcher
     ) -> None:
         """sendMediaGroup with 3 photos returns 3 Message objects."""
-        from aiogram.types import InputMediaPhoto
+        from aiogram.types import (
+            InputMediaAudio,
+            InputMediaDocument,
+            InputMediaPhoto,
+            InputMediaVideo,
+        )
 
         async with MockTelegramBot(simple_dispatcher) as mock_bot:
-            media = [
+            media: list[
+                InputMediaAudio | InputMediaDocument | InputMediaPhoto | InputMediaVideo
+            ] = [
                 InputMediaPhoto(media="photo_1", caption="Caption text"),
                 InputMediaPhoto(media="photo_2"),
                 InputMediaPhoto(media="photo_3"),
@@ -183,10 +193,17 @@ class TestSendMediaGroup:
         self, simple_dispatcher: Dispatcher
     ) -> None:
         """sendMediaGroup request is tracked."""
-        from aiogram.types import InputMediaPhoto
+        from aiogram.types import (
+            InputMediaAudio,
+            InputMediaDocument,
+            InputMediaPhoto,
+            InputMediaVideo,
+        )
 
         async with MockTelegramBot(simple_dispatcher) as mock_bot:
-            media = [
+            media: list[
+                InputMediaAudio | InputMediaDocument | InputMediaPhoto | InputMediaVideo
+            ] = [
                 InputMediaPhoto(media="photo_a"),
                 InputMediaPhoto(media="photo_b"),
             ]
@@ -199,10 +216,17 @@ class TestSendMediaGroup:
         self, simple_dispatcher: Dispatcher
     ) -> None:
         """All returned messages share the same media_group_id."""
-        from aiogram.types import InputMediaPhoto
+        from aiogram.types import (
+            InputMediaAudio,
+            InputMediaDocument,
+            InputMediaPhoto,
+            InputMediaVideo,
+        )
 
         async with MockTelegramBot(simple_dispatcher) as mock_bot:
-            media = [
+            media: list[
+                InputMediaAudio | InputMediaDocument | InputMediaPhoto | InputMediaVideo
+            ] = [
                 InputMediaPhoto(media="p1"),
                 InputMediaPhoto(media="p2"),
             ]

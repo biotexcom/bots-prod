@@ -22,7 +22,7 @@ from potential.models.track_state import (
 _NOW = datetime.now(UTC)
 
 
-def _card(**kw) -> PotentialCardData:
+def _card(**kw: object) -> PotentialCardData:
     defaults = {
         "contact": Contact(id=1, created_at=_NOW, updated_at=_NOW),
         "phones": [],
@@ -34,10 +34,10 @@ def _card(**kw) -> PotentialCardData:
         "mode": CardMode.NORMAL,
     }
     defaults.update(kw)
-    return PotentialCardData(**defaults)
+    return PotentialCardData(**defaults)  # type: ignore[arg-type]
 
 
-def test_third_action_allowed_primary():
+def test_third_action_allowed_primary() -> None:
     """S36: active_count >= 2 no longer returns danger."""
     card = _card(
         period=PeriodState(kind=PeriodKind.WAITING),
@@ -47,7 +47,7 @@ def test_third_action_allowed_primary():
     assert style == "primary"
 
 
-def test_is_doctor_rejected_uses_new_model():
+def test_is_doctor_rejected_uses_new_model() -> None:
     """S36: _is_doctor_rejected checks card.doctor_1st, not card.track_b."""
     card = _card(
         doctor_1st=Doctor1stState(
@@ -57,12 +57,12 @@ def test_is_doctor_rejected_uses_new_model():
     assert _is_doctor_rejected(card) is True
 
 
-def test_is_doctor_rejected_false_for_empty():
+def test_is_doctor_rejected_false_for_empty() -> None:
     card = _card()
     assert _is_doctor_rejected(card) is False
 
 
-def test_is_doctor_rejected_false_for_closed_success():
+def test_is_doctor_rejected_false_for_closed_success() -> None:
     card = _card(
         doctor_1st=Doctor1stState(kind=TrackBStageKind.CLOSED_SUCCESS, verdict="ok"),
     )

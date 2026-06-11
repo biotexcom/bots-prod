@@ -11,7 +11,7 @@ from call_bot.features.trainee.render_card import (
 from call_bot.features.trainee.templates import DispositionTemplates
 from call_bot.models.call_state import ContactState
 from call_bot.models.contact import Contact
-from call_bot.models.enums import CallError, CallResult
+from call_bot.models.enums import CallError, CallResult, Disposition
 from call_bot.models.render_flags import CardFlags
 
 _NOW = datetime.now(tz=UTC)
@@ -62,7 +62,7 @@ class TestFormatCardTextDisposition:
         _, flags = format_card_text(
             _make_contact(),
             ContactState(result=CallResult.ANSWER, seconds_talk=30, cause=16),
-            "wants_program",
+            Disposition("wants_program"),
         )
         assert flags.selected_disposition is not None
         assert flags.show_back is True

@@ -1,5 +1,6 @@
 """Unitalk webhook handler tests — S5b active-tab filter via WebhookCardRenderer."""
 
+from typing import Any
 from unittest.mock import AsyncMock, patch
 
 import asyncpg
@@ -16,7 +17,7 @@ from call_bot.services.webhook_card_renderer import WebhookCardRenderer
 from libs.api.routes import health
 from libs.config import CallBotConfig, Settings
 
-VALID_PAYLOAD = {
+VALID_PAYLOAD: dict[str, Any] = {
     "event": "CALL_END",
     "call": {
         "id": 1091944,
@@ -43,7 +44,7 @@ def _make_settings() -> Settings:
         call=CallBotConfig(
             unitalk_webhook_secret=SECRET,
         ),
-    )  # type: ignore[call-arg]
+    )
 
 
 class _MockProvider(Provider):
@@ -70,15 +71,15 @@ class _MockProvider(Provider):
 
     @provide
     def call_state(self) -> RedisCallState:
-        return self._call_state  # type: ignore[return-value]
+        return self._call_state
 
     @provide
     def renderer(self) -> WebhookCardRenderer:
-        return self._renderer  # type: ignore[return-value]
+        return self._renderer
 
     @provide
     def call_marker(self) -> ContactCallMarker:
-        return self._call_marker  # type: ignore[return-value]
+        return self._call_marker
 
 
 def _make_app(
@@ -685,7 +686,7 @@ class TestLifecycleEvents:
         assert resp.status_code == 200
 
 
-CALL_ANSWER_PAYLOAD = {
+CALL_ANSWER_PAYLOAD: dict[str, Any] = {
     "event": "CALL_ANSWER",
     "call": {
         "id": 1091944,

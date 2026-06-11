@@ -11,7 +11,7 @@ from potential.models.track_state import DifTrackState
 from potential.services.track_state.dif import compute_track_d
 
 
-def test_flown_event_sets_flight_phase():
+def test_flown_event_sets_flight_phase() -> None:
     ev = CandidateEvent(
         id=1,
         contact_id=100,
@@ -25,7 +25,7 @@ def test_flown_event_sets_flight_phase():
     assert result.flight_date == date(2026, 6, 25)
 
 
-def test_flown_renders_green():
+def test_flown_renders_green() -> None:
     state = DifTrackState(flight_phase="flown", flight_date=date(2026, 6, 25))
     line = build_flight_line(state, date(2026, 6, 30))
     assert line is not None

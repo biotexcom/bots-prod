@@ -45,16 +45,16 @@ class TestSipCause:
         assert len(SipCause) == 13
 
     def test_number_not_exists(self) -> None:
-        assert SipCause.NUMBER_NOT_EXISTS == 1
+        assert SipCause.NUMBER_NOT_EXISTS.value == 1
 
     def test_normal_clearing(self) -> None:
-        assert SipCause.NORMAL_CLEARING == 16
+        assert SipCause.NORMAL_CLEARING.value == 16
 
     def test_user_busy(self) -> None:
-        assert SipCause.USER_BUSY == 17
+        assert SipCause.USER_BUSY.value == 17
 
     def test_temporary_failure(self) -> None:
-        assert SipCause.TEMPORARY_FAILURE == 41
+        assert SipCause.TEMPORARY_FAILURE.value == 41
 
     def test_construct_from_int(self) -> None:
         assert SipCause(16) is SipCause.NORMAL_CLEARING
@@ -100,14 +100,14 @@ class TestCity:
 
 class TestContactStatus:
     def test_values(self) -> None:
-        assert ContactStatus.NEW == "new"
-        assert ContactStatus.ASSIGNED == "assigned"
-        assert ContactStatus.CALLED == "called"
-        assert ContactStatus.WARM == "warm"
-        assert ContactStatus.HOT == "hot"
-        assert ContactStatus.ARCHIVED == "archived"
-        assert ContactStatus.BLOCKED == "blocked"
-        assert ContactStatus.IN_PROGRAM == "in_program"
+        assert ContactStatus.NEW.value == "new"
+        assert ContactStatus.ASSIGNED.value == "assigned"
+        assert ContactStatus.CALLED.value == "called"
+        assert ContactStatus.WARM.value == "warm"
+        assert ContactStatus.HOT.value == "hot"
+        assert ContactStatus.ARCHIVED.value == "archived"
+        assert ContactStatus.BLOCKED.value == "blocked"
+        assert ContactStatus.IN_PROGRAM.value == "in_program"
         assert len(ContactStatus) == 8
 
     def test_is_str(self) -> None:

@@ -20,7 +20,7 @@ _RENDER_DIR = Path(render_pkg.__file__).parent
 _ALLOWED = {"action_icon.py"}
 
 
-def test_no_hardcoded_action_icons_in_render():
+def test_no_hardcoded_action_icons_in_render() -> None:
     offenders: dict[str, list[str]] = {}
     for path in _RENDER_DIR.glob("*.py"):
         if path.name in _ALLOWED or path.name.startswith("test_"):

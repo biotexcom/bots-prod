@@ -8,7 +8,7 @@ from potential.models.analyses_state import AnalysesState
 from potential.models.enums import TrackBStageKind
 
 
-def test_default_empty():
+def test_default_empty() -> None:
     s = AnalysesState()
     assert s.kind == TrackBStageKind.EMPTY
     assert s.appointment_date is None
@@ -20,7 +20,7 @@ def test_default_empty():
     assert s.full_uz == ""
 
 
-def test_frozen():
+def test_frozen() -> None:
     s = AnalysesState()
     try:
         s.kind = TrackBStageKind.ACTIVE  # type: ignore[misc]
@@ -29,7 +29,7 @@ def test_frozen():
         pass
 
 
-def test_active_with_fields():
+def test_active_with_fields() -> None:
     s = AnalysesState(
         kind=TrackBStageKind.ACTIVE,
         appointment_date=date(2026, 5, 25),

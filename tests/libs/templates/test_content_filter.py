@@ -64,5 +64,5 @@ def test_translation_in_progress_bilingual() -> None:
 
 
 def test_dataclass_is_frozen_and_slots() -> None:
-    assert ContentFilterTemplates.__dataclass_params__.frozen is True
+    assert ContentFilterTemplates.__dataclass_params__.frozen is True  # type: ignore[attr-defined]
     assert "__slots__" in ContentFilterTemplates.__dict__

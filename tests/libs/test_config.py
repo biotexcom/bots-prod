@@ -20,15 +20,15 @@ class TestSettings:
     def test_loads_from_env_vars(self, monkeypatch: pytest.MonkeyPatch) -> None:
         _env_vars(monkeypatch)
 
-        settings = Settings(_env_file=None)  # type: ignore[call-arg]
+        settings = Settings(_env_file=None)
 
         assert settings.bot_token == "test-token-123"
 
     def test_frozen(self, monkeypatch: pytest.MonkeyPatch) -> None:
         _env_vars(monkeypatch)
-        settings = Settings(_env_file=None)  # type: ignore[call-arg]
+        settings = Settings(_env_file=None)
         with pytest.raises(ValidationError):
-            settings.bot_token = "new"
+            settings.bot_token = "new"  # type: ignore[misc]
 
     def test_missing_required_field_raises(
         self,
@@ -37,7 +37,7 @@ class TestSettings:
         monkeypatch.delenv("BOT_TOKEN", raising=False)
 
         with pytest.raises(ValidationError):
-            Settings(_env_file=None)  # type: ignore[call-arg]
+            Settings(_env_file=None)
 
     def test_get_settings_returns_same_instance(self) -> None:
         get_settings.cache_clear()
@@ -56,18 +56,18 @@ class TestSettings:
             CALL__UNITALK_API_TOKEN="tok",
             CALL__UNITALK_WEBHOOK_SECRET="sec",
         )
-        s = Settings(_env_file=None)  # type: ignore[call-arg]
+        s = Settings(_env_file=None)
         assert s.debug is False
 
     def test_domain_default_empty(self, monkeypatch: pytest.MonkeyPatch) -> None:
         _env_vars(monkeypatch)
         monkeypatch.delenv("DOMAIN", raising=False)
-        s = Settings(_env_file=None)  # type: ignore[call-arg]
+        s = Settings(_env_file=None)
         assert s.domain == ""
 
     def test_domain_from_env(self, monkeypatch: pytest.MonkeyPatch) -> None:
         _env_vars(monkeypatch, DOMAIN="bots.example.org")
-        s = Settings(_env_file=None)  # type: ignore[call-arg]
+        s = Settings(_env_file=None)
         assert s.domain == "bots.example.org"
 
     def test_telegram_webhook_secret_default_empty(
@@ -75,30 +75,30 @@ class TestSettings:
     ) -> None:
         _env_vars(monkeypatch)
         monkeypatch.delenv("TELEGRAM_WEBHOOK_SECRET", raising=False)
-        s = Settings(_env_file=None)  # type: ignore[call-arg]
+        s = Settings(_env_file=None)
         assert s.telegram_webhook_secret == ""
 
     def test_telegram_webhook_secret_from_env(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         _env_vars(monkeypatch, TELEGRAM_WEBHOOK_SECRET="my-secret-123")
-        s = Settings(_env_file=None)  # type: ignore[call-arg]
+        s = Settings(_env_file=None)
         assert s.telegram_webhook_secret == "my-secret-123"
 
     def test_debug_true_from_env(self, monkeypatch: pytest.MonkeyPatch) -> None:
         _env_vars(monkeypatch, DEBUG="true")
-        s = Settings(_env_file=None)  # type: ignore[call-arg]
+        s = Settings(_env_file=None)
         assert s.debug is True
 
     def test_redis_url_defaults(self, monkeypatch: pytest.MonkeyPatch) -> None:
         _env_vars(monkeypatch)
         monkeypatch.delenv("REDIS_URL", raising=False)
-        s = Settings(_env_file=None)  # type: ignore[call-arg]
+        s = Settings(_env_file=None)
         assert s.redis_url == ""
 
     def test_redis_url_from_env(self, monkeypatch: pytest.MonkeyPatch) -> None:
         _env_vars(monkeypatch, REDIS_URL="redis://myhost:6380/1")
-        s = Settings(_env_file=None)  # type: ignore[call-arg]
+        s = Settings(_env_file=None)
         assert s.redis_url == "redis://myhost:6380/1"
 
     def test_unitalk_fields_required(self, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -107,7 +107,7 @@ class TestSettings:
             CALL__UNITALK_API_TOKEN="tok",
             CALL__UNITALK_WEBHOOK_SECRET="sec",
         )
-        s = Settings(_env_file=None)  # type: ignore[call-arg]
+        s = Settings(_env_file=None)
         assert s.call.unitalk_api_url == "https://api.unitalk.cloud/api"
         assert s.call.unitalk_api_token == "tok"
         assert s.call.unitalk_webhook_secret == "sec"
@@ -156,7 +156,7 @@ class TestProdConfigValidation:
         )
         monkeypatch.delenv("REDIS_URL", raising=False)
         with pytest.raises(ValidationError, match="redis_url"):
-            Settings(_env_file=None)  # type: ignore[call-arg]
+            Settings(_env_file=None)
 
     def test_prod_rejects_empty_unitalk_token(
         self, monkeypatch: pytest.MonkeyPatch
@@ -170,7 +170,7 @@ class TestProdConfigValidation:
         )
         monkeypatch.delenv("CALL__UNITALK_API_TOKEN", raising=False)
         with pytest.raises(ValidationError, match="unitalk_api_token"):
-            Settings(_env_file=None)  # type: ignore[call-arg]
+            Settings(_env_file=None)
 
     def test_prod_rejects_empty_webhook_secret(
         self, monkeypatch: pytest.MonkeyPatch
@@ -185,12 +185,12 @@ class TestProdConfigValidation:
         )
         monkeypatch.delenv("CALL__UNITALK_WEBHOOK_SECRET", raising=False)
         with pytest.raises(ValidationError, match="unitalk_webhook_secret"):
-            Settings(_env_file=None)  # type: ignore[call-arg]
+            Settings(_env_file=None)
 
     def test_debug_skips_validation(self, monkeypatch: pytest.MonkeyPatch) -> None:
         _env_vars(monkeypatch, DEBUG="true")
         monkeypatch.delenv("REDIS_URL", raising=False)
-        s = Settings(_env_file=None)  # type: ignore[call-arg]
+        s = Settings(_env_file=None)
         assert s.redis_url == ""
 
     def test_prod_passes_with_all_fields(self, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -203,7 +203,7 @@ class TestProdConfigValidation:
             CALL__UNITALK_API_TOKEN="tok",
             CALL__UNITALK_WEBHOOK_SECRET="sec",
         )
-        s = Settings(_env_file=None)  # type: ignore[call-arg]
+        s = Settings(_env_file=None)
         assert s.redis_url == "redis://localhost"
 
     def test_prod_rejects_empty_domain(self, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -217,7 +217,7 @@ class TestProdConfigValidation:
         )
         monkeypatch.delenv("DOMAIN", raising=False)
         with pytest.raises(ValidationError, match="domain"):
-            Settings(_env_file=None)  # type: ignore[call-arg]
+            Settings(_env_file=None)
 
     def test_prod_rejects_empty_telegram_webhook_secret(
         self, monkeypatch: pytest.MonkeyPatch
@@ -232,4 +232,4 @@ class TestProdConfigValidation:
         )
         monkeypatch.delenv("TELEGRAM_WEBHOOK_SECRET", raising=False)
         with pytest.raises(ValidationError, match="telegram_webhook_secret"):
-            Settings(_env_file=None)  # type: ignore[call-arg]
+            Settings(_env_file=None)

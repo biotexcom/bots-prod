@@ -3,12 +3,12 @@
 from potential.models.enums import TrackBStageKind
 
 
-def test_track_b_stage_kind_values():
-    assert TrackBStageKind.EMPTY == "empty"
-    assert TrackBStageKind.ACTIVE == "active"
-    assert TrackBStageKind.CLOSED_SUCCESS == "closed_success"
-    assert TrackBStageKind.CLOSED_NEGATIVE == "closed_negative"
+def test_track_b_stage_kind_values() -> None:
+    assert TrackBStageKind.EMPTY.value == "empty"
+    assert TrackBStageKind.ACTIVE.value == "active"
+    assert TrackBStageKind.CLOSED_SUCCESS.value == "closed_success"
+    assert TrackBStageKind.CLOSED_NEGATIVE.value == "closed_negative"
 
 
-def test_track_b_stage_kind_is_str_enum():
+def test_track_b_stage_kind_is_str_enum() -> None:
     assert isinstance(TrackBStageKind.EMPTY, str)

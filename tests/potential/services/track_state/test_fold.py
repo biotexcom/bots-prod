@@ -10,7 +10,7 @@ from potential.models.enums import EventType, TrackBStageKind
 from potential.services.track_state.fold import fold_card_states
 
 
-def _ev(eid, etype, payload):
+def _ev(eid: int, etype: EventType, payload: dict[str, object]) -> CandidateEvent:
     return CandidateEvent(
         id=eid,
         contact_id=1,
@@ -21,7 +21,7 @@ def _ev(eid, etype, payload):
     )
 
 
-def test_fold_exposes_per_stage_doctor_2nd():
+def test_fold_exposes_per_stage_doctor_2nd() -> None:
     events = [
         _ev(
             669,

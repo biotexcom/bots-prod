@@ -79,31 +79,31 @@ class _MockContactProvider(Provider):
 
     @provide
     def contact_creator(self) -> ContactCreator:
-        return self._creator  # type: ignore[return-value]
+        return self._creator
 
     @provide
     def form_reader(self) -> FormReader:
-        return AsyncMock()  # type: ignore[return-value]
+        return AsyncMock()
 
     @provide
     def form_writer(self) -> FormWriter:
-        return AsyncMock()  # type: ignore[return-value]
+        return AsyncMock()
 
     @provide
     def trainee_session(self) -> RedisTraineeSession:
-        return self._session  # type: ignore[return-value]
+        return self._session
 
     @provide
     def main_message_service(self) -> MainMessageService:
-        return self._main_msg  # type: ignore[return-value]
+        return self._main_msg
 
     @provide
     def call_state(self) -> RedisCallState:
-        return self._call_state  # type: ignore[return-value]
+        return self._call_state
 
     @provide(scope=Scope.APP)
     def bot(self) -> Bot:
-        return self._bot  # type: ignore[return-value]
+        return self._bot
 
 
 def _make_app(
@@ -116,7 +116,7 @@ def _make_app(
         bot_token=BOT_TOKEN,
         database_url="postgresql://localhost/test",
         debug=True,
-    )  # type: ignore[call-arg]
+    )
     if session is None:
         session = AsyncMock()
         session.get_batch.return_value = None  # default: skip background render

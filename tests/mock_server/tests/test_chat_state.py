@@ -252,6 +252,7 @@ class TestChatStateForumTopics:
         assert result is True
 
         updated = cs.get_forum_topic(-100, topic.message_thread_id)
+        assert updated is not None
         assert updated.name == "Edited"
 
     def test_edit_forum_topic_icon(self) -> None:
@@ -266,6 +267,7 @@ class TestChatStateForumTopics:
         )
 
         updated = cs.get_forum_topic(-100, topic.message_thread_id)
+        assert updated is not None
         assert updated.icon_custom_emoji_id == "5379748062124056162"
 
     def test_close_forum_topic(self) -> None:
@@ -277,6 +279,7 @@ class TestChatStateForumTopics:
         assert result is True
 
         updated = cs.get_forum_topic(-100, topic.message_thread_id)
+        assert updated is not None
         assert updated.is_closed
 
     def test_reopen_forum_topic(self) -> None:
@@ -289,6 +292,7 @@ class TestChatStateForumTopics:
         assert result is True
 
         updated = cs.get_forum_topic(-100, topic.message_thread_id)
+        assert updated is not None
         assert not updated.is_closed
 
     def test_get_forum_topics(self) -> None:
@@ -392,9 +396,9 @@ class TestStoredMessageButtons:
             reply_markup=markup,
         )
 
-        assert msg.get_button_at(0, 0)["text"] == "A"
-        assert msg.get_button_at(0, 1)["text"] == "B"
-        assert msg.get_button_at(1, 0)["text"] == "C"
+        for pos, text in (((0, 0), "A"), ((0, 1), "B"), ((1, 0), "C")):
+            button = msg.get_button_at(*pos)
+            assert button is not None and button["text"] == text
         assert msg.get_button_at(2, 0) is None
         assert msg.get_button_at(0, 5) is None
 

@@ -112,9 +112,10 @@ class FakeTelegramServer:
 
         if content_type == "application/json":
             try:
-                return await request.json()
+                body: dict[str, Any] = await request.json()
             except json.JSONDecodeError:
                 return {}
+            return body
 
         try:
             post_data = await request.post()
@@ -197,7 +198,8 @@ class FakeTelegramServer:
 
         handler = stateful_handlers.get(method)
         if handler is not None:
-            return handler(data)
+            result: dict[str, Any] = handler(data)
+            return result
 
         handler = stateless_handlers.get(method)
         if handler is not None:
@@ -209,8 +211,10 @@ class FakeTelegramServer:
                 "deleteWebhook",
                 "getUpdates",
             ):
-                return handler()
-            return handler(data)
+                result = handler()
+                return result
+            result = handler(data)
+            return result
 
         return self._handle_unknown_method(method)
 

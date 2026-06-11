@@ -38,15 +38,15 @@ class _MinimalProvider(Provider):
 
     @provide
     def call_state(self) -> RedisCallState:
-        return AsyncMock()  # type: ignore[return-value]
+        return AsyncMock()
 
     @provide
     def session(self) -> RedisTraineeSession:
-        return AsyncMock()  # type: ignore[return-value]
+        return AsyncMock()
 
     @provide
     def card_fetcher(self) -> CardDataFetcher:
-        return AsyncMock()  # type: ignore[return-value]
+        return AsyncMock()
 
 
 def _make_test_app() -> FastAPI:

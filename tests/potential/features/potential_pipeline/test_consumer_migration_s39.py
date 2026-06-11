@@ -22,7 +22,7 @@ from potential.models.track_state import (
 from potential.models.treatment_state import TreatmentState
 
 
-def _card(**kw):
+def _card(**kw: object) -> PotentialCardData:
     defaults = {
         "contact": MagicMock(id=1, age=25),
         "phones": [],
@@ -37,10 +37,10 @@ def _card(**kw):
         "doctor_2nd": Doctor2ndState(),
     }
     defaults.update(kw)
-    return PotentialCardData(**defaults)
+    return PotentialCardData(**defaults)  # type: ignore[arg-type]
 
 
-def test_submenu_uses_new_fields_for_button_styles():
+def test_submenu_uses_new_fields_for_button_styles() -> None:
     card = _card(
         analyses=AnalysesState(
             kind=TrackBStageKind.ACTIVE,
@@ -59,7 +59,7 @@ def test_submenu_uses_new_fields_for_button_styles():
     assert analyses_btn.style == "success"
 
 
-def test_submenu_treatment_active_shows_success():
+def test_submenu_treatment_active_shows_success() -> None:
     card = _card(
         treatment=TreatmentState(
             kind=TrackBStageKind.ACTIVE,
@@ -74,7 +74,7 @@ def test_submenu_treatment_active_shows_success():
     assert treatment_btn.style == "success"
 
 
-def test_submenu_empty_stages_show_default_styles():
+def test_submenu_empty_stages_show_default_styles() -> None:
     """EMPTY stages → primary for analyses/doctor, danger for treatment."""
     card = _card()
     kb = build_sub_track_b_menu_keyboard(card)

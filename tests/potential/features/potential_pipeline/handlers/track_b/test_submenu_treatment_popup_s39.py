@@ -11,18 +11,18 @@ from potential.features.potential_pipeline.templates.track_b_menu import (
 )
 
 
-def test_popup_treatment_not_active():
+def test_popup_treatment_not_active() -> None:
     text = TrackBMenuTemplates.popup_treatment_not_active()
     assert "врач" in text.lower() or "shifokor" in text.lower()
 
 
-def test_btn_prolong_renamed_to_edit_ru():
+def test_btn_prolong_renamed_to_edit_ru() -> None:
     text = SubTreatmentTemplates.btn_prolong()
     assert "✏️" in text
     assert "Изменить" in text
 
 
-def test_btn_prolong_renamed_to_edit_uz():
+def test_btn_prolong_renamed_to_edit_uz() -> None:
     _lang_var.set("uz")
     try:
         text = SubTreatmentTemplates.btn_prolong()

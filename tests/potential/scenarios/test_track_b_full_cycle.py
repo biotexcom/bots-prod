@@ -192,8 +192,8 @@ async def test_analyses_cycle_treatment_retake_ok(
         previous_event_id=submit2_id,
     )
     events = await repo.get_for_contact(contact.id)
-    state = compute_analyses(events, now=date(2026, 5, 14))
-    assert state.kind is TrackBStageKind.CLOSED_SUCCESS
+    analyses_state = compute_analyses(events, now=date(2026, 5, 14))
+    assert analyses_state.kind is TrackBStageKind.CLOSED_SUCCESS
 
 
 async def test_analyses_cycle_treatment_cancel_not_treated(

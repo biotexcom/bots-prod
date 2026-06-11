@@ -17,7 +17,7 @@ async def _seed_potential_contact(
 ) -> int:
     """Insert one contact + ADDED_TO_PIPELINE event. Returns contact_id."""
     async with pool.acquire() as conn, conn.transaction():
-        cid = await conn.fetchval(
+        cid: int = await conn.fetchval(
             """
                 INSERT INTO call_bot.contacts (
                     name, status, assigned_to, pipeline_added_at

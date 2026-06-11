@@ -47,10 +47,15 @@ class StoredMessage:
         if not self.has_inline_keyboard():
             return None
 
+        assert self.reply_markup is not None  # has_inline_keyboard guarantees
         for row in self.reply_markup.get("inline_keyboard", []):
             for button in row:
                 if button_text in button.get("text", ""):
-                    return button.get("callback_data")
+                    return (
+                        str(button["callback_data"])
+                        if "callback_data" in button
+                        else None
+                    )
         return None
 
     def get_button_at(self, row: int, col: int) -> dict[str, Any] | None:
@@ -58,6 +63,7 @@ class StoredMessage:
         if not self.has_inline_keyboard():
             return None
 
+        assert self.reply_markup is not None  # has_inline_keyboard guarantees
         keyboard = self.reply_markup.get("inline_keyboard", [])
         if row < 0 or row >= len(keyboard):
             return None
@@ -66,7 +72,8 @@ class StoredMessage:
         if col < 0 or col >= len(row_buttons):
             return None
 
-        return row_buttons[col]
+        button: dict[str, Any] = row_buttons[col]
+        return button
 
 
 @dataclass

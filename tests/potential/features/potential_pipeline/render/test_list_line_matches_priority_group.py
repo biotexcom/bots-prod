@@ -42,7 +42,7 @@ _GROUP_ICON = {
 }
 
 
-def _row(**boxes):
+def _row(**boxes: object) -> CandidateRow:
     base = {
         "id": 1,
         "name": "x",
@@ -57,7 +57,7 @@ def _row(**boxes):
         "sort_key": (0, 0, 0.0, 0),
     }
     base.update(boxes)
-    r = CandidateRow(**base)
+    r = CandidateRow(**base)  # type: ignore[arg-type]
     return replace(r, priority_group=compute_priority_group(r))
 
 
@@ -86,7 +86,9 @@ ROWS = [
 
 
 @pytest.mark.parametrize("row", ROWS)
-def test_active_line_icon_matches_priority_group_and_is_not_empty(row):
+def test_active_line_icon_matches_priority_group_and_is_not_empty(
+    row: CandidateRow,
+) -> None:
     view = format_candidate_view(row, TODAY)
     assert view is not None and view.main_line.strip()  # never empty
     expected = _GROUP_ICON[row.priority_group]

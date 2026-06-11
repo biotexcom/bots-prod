@@ -116,7 +116,16 @@ class TestReplacePhonesOnConn:
             await phone_repo.replace_phones_on_conn(
                 conn,
                 contact_id,
-                [{"phone": "+998901234567", "country_code": "UZ", "is_primary": True}],
+                [
+                    {
+                        "phone": "+998901234567",
+                        "country_code": "UZ",
+                        "is_primary": True,
+                        "has_telegram": False,
+                        "telegram_username": None,
+                        "has_whatsapp": False,
+                    }
+                ],
             )
 
         phones = await phone_repo.get_by_contact_id(contact_id)

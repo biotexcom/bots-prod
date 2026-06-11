@@ -160,7 +160,7 @@ class TestErrorReportRequest:
 
     def test_message_required(self) -> None:
         with pytest.raises(ValidationError):
-            ErrorReportRequest()
+            ErrorReportRequest()  # type: ignore[call-arg]
 
     def test_message_max_length(self) -> None:
         with pytest.raises(ValidationError):

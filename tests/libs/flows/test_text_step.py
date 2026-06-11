@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 import pytest
 from aiogram import Dispatcher, Router
 from aiogram.filters import Command
@@ -26,17 +28,17 @@ def _ok(_raw: str) -> StepValue:
     return StepValue(ok=True, value="X")
 
 
-def _screen(_data: dict) -> tuple[str, None]:
+def _screen(_data: dict[str, Any]) -> tuple[str, None]:
     return ("next?", None)
 
 
 def test_step_value_is_frozen_slots() -> None:
-    assert StepValue.__dataclass_params__.frozen is True
+    assert StepValue.__dataclass_params__.frozen is True  # type: ignore[attr-defined]
     assert "__slots__" in StepValue.__dict__
 
 
 def test_text_step_is_frozen_slots() -> None:
-    assert TextStep.__dataclass_params__.frozen is True
+    assert TextStep.__dataclass_params__.frozen is True  # type: ignore[attr-defined]
     assert "__slots__" in TextStep.__dict__
 
 
@@ -72,7 +74,7 @@ def test_text_step_accepts_next_state_with_next_screen() -> None:
 
 
 @pytest.fixture(autouse=True)
-def _no_background_delete(monkeypatch) -> None:
+def _no_background_delete(monkeypatch: pytest.MonkeyPatch) -> None:
     """Stub schedule_delete so handler tests leave no dangling 3s delete task
     that would fire against a closed FakeServer session after teardown
     (testing.md §21). The real scheduling is covered by test_autodelete.py.
@@ -91,12 +93,12 @@ def _build_dp(
     step: TextStep,
     anchor_returns_none: bool = False,
     with_anchor_lost: bool = True,
-) -> tuple[Dispatcher, dict]:
+) -> tuple[Dispatcher, dict[str, Any]]:
     """Wire a dispatcher with a /enter entry handler + one text step.
 
     The shared `holder` dict records anchor id and callback side effects.
     """
-    holder: dict = {"anchor_id": None, "done": None, "lost": None}
+    holder: dict[str, Any] = {"anchor_id": None, "done": None, "lost": None}
     dp = Dispatcher(storage=MemoryStorage(), fsm_strategy=FSMStrategy.USER_IN_TOPIC)
     router = Router()
 
@@ -109,7 +111,7 @@ def _build_dp(
     async def anchor(_tid: int) -> int | None:
         return None if anchor_returns_none else holder["anchor_id"]
 
-    async def on_done(tid: int, data: dict) -> None:
+    async def on_done(tid: int, data: dict[str, Any]) -> None:
         holder["done"] = (tid, data)
 
     async def on_anchor_lost(tid: int) -> None:
@@ -143,8 +145,8 @@ async def test_valid_input_advances_and_edits_anchor() -> None:
 
         anchor_msg = bot.get_message(anchor_id)
         assert anchor_msg is not None
-        assert "Q2: age?" in anchor_msg.text
-        assert "name=Гулнора" in anchor_msg.text  # .title() stored
+        assert "Q2: age?" in (anchor_msg.text or "")
+        assert "name=Гулнора" in (anchor_msg.text or "")  # .title() stored
 
 
 async def test_valid_input_deletes_user_message() -> None:
@@ -164,9 +166,11 @@ async def test_valid_input_deletes_user_message() -> None:
 
     async with MockTelegramBot(dp) as bot:
         await bot.send_message("/enter")
-        user_msg_id = await bot.send_message("гулнора")
+        await bot.send_message("гулнора")
 
-        assert bot.get_message(user_msg_id) is None  # user message deleted
+        # user message deleted — it must be absent from the live user messages
+        live_user_texts = [m.text for m in bot.get_user_messages()]
+        assert "гулнора" not in live_user_texts
 
 
 async def test_terminal_step_calls_on_done() -> None:

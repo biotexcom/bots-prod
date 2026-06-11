@@ -33,12 +33,12 @@ from potential.models.treatment_state import TreatmentState
 TODAY = date(2026, 6, 5)
 
 
-def test_composite_button_labels_byte_identical():
+def test_composite_button_labels_byte_identical() -> None:
     assert _track_a_label() == "🌙💊"
     assert _track_b_label() == "🧪🥼🤒"
 
 
-def test_analyses_active_line_icon():
+def test_analyses_active_line_icon() -> None:
     line = build_analyses_lines(
         AnalysesState(kind=TrackBStageKind.ACTIVE, appointment_date=date(2026, 6, 10)),
         TODAY,
@@ -46,7 +46,7 @@ def test_analyses_active_line_icon():
     assert "🧪" in line.text
 
 
-def test_doctor_1st_active_line_icon():
+def test_doctor_1st_active_line_icon() -> None:
     line = build_doctor_1st_lines(
         Doctor1stState(kind=TrackBStageKind.ACTIVE, scheduled_date=date(2026, 6, 9)),
         TreatmentState(),
@@ -55,7 +55,7 @@ def test_doctor_1st_active_line_icon():
     assert "🥼" in line.text and "🥼🥼" not in line.text
 
 
-def test_doctor_2nd_active_line_icon():
+def test_doctor_2nd_active_line_icon() -> None:
     line = build_doctor_2nd_lines(
         Doctor2ndState(kind=TrackBStageKind.ACTIVE, scheduled_date=date(2026, 5, 18)),
         TODAY,
@@ -63,7 +63,7 @@ def test_doctor_2nd_active_line_icon():
     assert "🥼🥼" in line.text
 
 
-def test_treatment_active_line_icon():
+def test_treatment_active_line_icon() -> None:
     line = build_treatment_lines(
         TreatmentState(
             kind=TrackBStageKind.ACTIVE, treatment_end_date=date(2026, 6, 25)

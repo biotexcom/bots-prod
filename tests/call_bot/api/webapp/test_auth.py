@@ -5,6 +5,7 @@ import hmac
 import json
 import time
 from types import SimpleNamespace
+from typing import Any
 from unittest.mock import AsyncMock, MagicMock
 from urllib.parse import quote
 
@@ -17,7 +18,9 @@ from libs.i18n import _lang_var
 BOT_TOKEN = "123456:ABC-DEF1234ghIkl-zyx57W2v1u123ew11"
 
 
-def _make_init_data(bot_token: str, user: dict | None = None, **extra: str) -> str:
+def _make_init_data(
+    bot_token: str, user: dict[str, Any] | None = None, **extra: str
+) -> str:
     """Build a valid initData string with correct HMAC hash."""
     user_obj = user or {"id": 111222, "first_name": "Test"}
     params: dict[str, str] = {

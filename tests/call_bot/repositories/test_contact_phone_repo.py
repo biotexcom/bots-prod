@@ -17,6 +17,7 @@ from call_bot.repositories.protocols import (  # noqa: E402
     ContactPhoneChecker,
     ContactPhoneReader,
     ContactPhoneWriter,
+    PhoneRow,
 )
 from tests.conftest import create_test_contact_pg  # noqa: E402
 
@@ -24,6 +25,17 @@ from tests.conftest import create_test_contact_pg  # noqa: E402
 @pytest_asyncio.fixture
 async def phone_repo(test_pool: asyncpg.Pool) -> ContactPhoneRepository:
     return ContactPhoneRepository(test_pool)
+
+
+def _phone_row(phone: str, *, is_primary: bool) -> PhoneRow:
+    return PhoneRow(
+        phone=phone,
+        country_code="UZ",
+        is_primary=is_primary,
+        has_telegram=False,
+        telegram_username=None,
+        has_whatsapp=False,
+    )
 
 
 class TestProtocols:
@@ -73,9 +85,9 @@ class TestReplacePhones:
         test_pool: asyncpg.Pool,
     ) -> None:
         contact = await create_test_contact_pg(test_pool)
-        phones = [
-            {"phone": "+998900001111", "is_primary": True},
-            {"phone": "+998900002222", "is_primary": False},
+        phones: list[PhoneRow] = [
+            _phone_row("+998900001111", is_primary=True),
+            _phone_row("+998900002222", is_primary=False),
         ]
         result = await phone_repo.replace_phones(contact.id, phones)
         assert len(result) == 2

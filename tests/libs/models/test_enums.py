@@ -85,7 +85,7 @@ class TestContactInLibs:
         now = datetime.now(tz=UTC)
         c = Contact(id=1, status=ContactStatus.NEW, created_at=now, updated_at=now)
         with pytest.raises(ValidationError):
-            c.name = "changed"
+            c.name = "changed"  # type: ignore[misc]
 
 
 class TestContactPhoneInLibs:

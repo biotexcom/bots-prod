@@ -12,16 +12,16 @@ from potential.features.potential_pipeline.templates.analysis_templates import (
 )
 
 
-def test_other_action_exists():
+def test_other_action_exists() -> None:
     assert hasattr(ProgramChoiceAction, "OTHER")
-    assert ProgramChoiceAction.OTHER == "other"
+    assert ProgramChoiceAction.OTHER.value == "other"
 
 
-def test_btn_other_ru():
+def test_btn_other_ru() -> None:
     assert "❓" in ProgramChoiceTemplates.btn_other()
 
 
-def test_btn_other_uz():
+def test_btn_other_uz() -> None:
     _lang_var.set("uz")
     try:
         text = ProgramChoiceTemplates.btn_other()
@@ -31,20 +31,20 @@ def test_btn_other_uz():
         _lang_var.set("ru")
 
 
-def test_keyboard_null_program_no_other():
+def test_keyboard_null_program_no_other() -> None:
     kb = _build_keyboard(program_type=None)
     all_texts = [b.text for row in kb.inline_keyboard for b in row]
     assert not any("❓" in t for t in all_texts)
     assert len(kb.inline_keyboard) == 2
 
 
-def test_keyboard_surrogate_has_other():
+def test_keyboard_surrogate_has_other() -> None:
     kb = _build_keyboard(program_type="surrogate")
     all_texts = [b.text for row in kb.inline_keyboard for b in row]
     assert any("❓" in t for t in all_texts)
 
 
-def test_keyboard_buttons_are_styled():
+def test_keyboard_buttons_are_styled() -> None:
     kb = _build_keyboard(program_type="surrogate")
     for row in kb.inline_keyboard:
         for btn in row:

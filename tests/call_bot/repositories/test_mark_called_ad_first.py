@@ -19,10 +19,11 @@ async def _ensure_migrations(test_pool: asyncpg.Pool) -> None:
 
 
 async def _new_ad_contact(pool: asyncpg.Pool) -> int:
-    return await pool.fetchval(
+    cid: int = await pool.fetchval(
         "INSERT INTO call_bot.contacts (name, status, source) "
         "VALUES ('Ad', 'assigned', 'telegram_ad') RETURNING id"
     )
+    return cid
 
 
 async def test_mark_called_sets_ad_first_called_at_once(

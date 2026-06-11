@@ -8,7 +8,7 @@ from potential.models.doctor_2nd_state import Doctor2ndState
 from potential.models.enums import TrackBStageKind
 
 
-def test_default_empty():
+def test_default_empty() -> None:
     s = Doctor2ndState()
     assert s.kind == TrackBStageKind.EMPTY
     assert s.scheduled_date is None
@@ -16,7 +16,7 @@ def test_default_empty():
     assert s.donor_full_ru == ""
 
 
-def test_frozen():
+def test_frozen() -> None:
     s = Doctor2ndState()
     try:
         s.kind = TrackBStageKind.ACTIVE  # type: ignore[misc]
@@ -25,7 +25,7 @@ def test_frozen():
         pass
 
 
-def test_closed_negative_with_donor_rejection():
+def test_closed_negative_with_donor_rejection() -> None:
     s = Doctor2ndState(
         kind=TrackBStageKind.CLOSED_NEGATIVE,
         closed_at=date(2026, 7, 20),

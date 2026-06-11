@@ -53,7 +53,7 @@ class TestManagerModel:
             id=1,
             telegram_id=123456789,
             pseudonym="Anna",
-            role="owner",  # type: ignore[arg-type]
+            role="owner",
             is_active=True,
             created_at=_now(),
         )
@@ -95,4 +95,4 @@ class TestManagerModel:
             created_at=_now(),
         )
         with pytest.raises(Exception):  # noqa: B017
-            m.pseudonym = "Changed"
+            m.pseudonym = "Changed"  # type: ignore[misc]
