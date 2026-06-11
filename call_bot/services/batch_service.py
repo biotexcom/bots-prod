@@ -185,9 +185,10 @@ class BatchService:
         """Resume a returning trainee's assigned batch.
 
         Fresh ad leads (source in AD_SOURCES, not yet called) float to the top;
-        the rest keep id order. Tops up to BATCH_SIZE. cursor is the max id of
-        the NORMAL portion (existing non-fresh-ad assigned + top-up), never a
-        floated fresh ad lead.
+        the rest keep id order. Tops up to BATCH_SIZE. Renders at most
+        BATCH_SIZE (AD4: the no-cap pocket can exceed it). cursor is the max id
+        of the RENDERED normal portion (existing non-fresh-ad assigned +
+        top-up), never a floated fresh ad lead.
         """
         existing = await self._assignment_fetcher.get_assigned_contacts(telegram_id)
         if not existing:
@@ -208,7 +209,11 @@ class BatchService:
             if not added and last_id:
                 added = await self._reader.assign_batch(telegram_id, need, 0)
 
-        normal_ids = [c.id for c in rest] + [c.id for c in added]
+        # AD4: a no-cap pocket can hold >BATCH_SIZE assigned rows — render at
+        # most BATCH_SIZE (fresh-ad first); overflow stays assigned and
+        # reshuffles on the next «Новый список».
+        contacts = (ordered + added)[:BATCH_SIZE]
+        normal_ids = [c.id for c in contacts if not _is_fresh_ad(c)]
         cursor = max(normal_ids, default=0)
         logger.info(
             "batch_resumed",
@@ -216,8 +221,9 @@ class BatchService:
             existing=len(existing),
             added=len(added),
             fresh_ad=len(fresh_ad),
+            trimmed=max(0, len(ordered) - BATCH_SIZE),
         )
-        return BatchResult(contacts=ordered + added, cursor=cursor)
+        return BatchResult(contacts=contacts, cursor=cursor)
 
     async def release_and_get_batch(
         self,
