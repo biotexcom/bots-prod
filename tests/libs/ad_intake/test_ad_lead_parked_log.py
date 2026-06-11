@@ -32,7 +32,6 @@ def _make_submit_repo(*, dedup: AdDedupMatch | None) -> AsyncMock:
     repo.find_live_contact_by_phone_on_conn.return_value = dedup
     repo.find_trashed_contact_by_phone_on_conn.return_value = None
     repo.get_ad_receiver_seats_on_conn.return_value = []
-    repo.get_active_seats_on_conn.return_value = []
     repo.create_ad_contact_on_conn.return_value = 99
     return repo
 
@@ -40,35 +39,17 @@ def _make_submit_repo(*, dedup: AdDedupMatch | None) -> AsyncMock:
 async def test_parked_lead_emits_business_event() -> None:
     repo = AsyncMock()
     repo.get_ad_receiver_seats_on_conn.return_value = []
-    repo.get_active_seats_on_conn.return_value = []
     repo.create_ad_contact_on_conn.return_value = 42
     svc = IntakeService(repo)
     with capture_logs() as logs:
         await svc._create(object(), _CH, None, None, True, "998901112233")
     events = [e for e in logs if e["event"] == "ad_lead_parked"]
     assert events and events[0]["contact_id"] == 42
-    assert events[0]["reason"] == "no_active_trainee"
-
-
-async def test_parked_all_full_reason() -> None:
-    from libs.ad_intake.models import ManagerSeat
-
-    full = ManagerSeat(
-        telegram_id=1, pseudonym="m1", last_assigned_at=None, assigned_count=10
-    )
-    repo = AsyncMock()
-    repo.get_ad_receiver_seats_on_conn.return_value = [full]
-    repo.get_active_seats_on_conn.return_value = [full]
-    repo.create_ad_contact_on_conn.return_value = 43
-    svc = IntakeService(repo)
-    with capture_logs() as logs:
-        await svc._create(object(), _CH, None, None, True, "998901112244")
-    events = [e for e in logs if e["event"] == "ad_lead_parked"]
-    assert events and events[0]["reason"] == "all_full"
+    assert events[0]["reason"] == "no_active_receiver"
 
 
 async def test_refresh_park_also_emits_parked_event() -> None:
-    # A duplicate obzvon-stage lead that resurfaces while NO seat is under-cap
+    # A duplicate obzvon-stage lead that resurfaces while the pool is EMPTY
     # gets parked by refresh_ad_contact_on_conn (status='new'). It MUST emit the
     # canonical ad_lead_parked event too — not only ad_lead_duplicate_resurfaced
     # — so refresh-parked leads are counted like created-parked ones.
@@ -82,7 +63,7 @@ async def test_refresh_park_also_emits_parked_event() -> None:
         )
     parked = [e for e in logs if e["event"] == "ad_lead_parked"]
     assert parked and parked[0]["contact_id"] == 77
-    assert parked[0]["reason"] == "no_active_trainee"
+    assert parked[0]["reason"] == "no_active_receiver"
     # the refresh write was called with assigned_to=None (parked)
     _, kwargs = repo.refresh_ad_contact_on_conn.await_args
     assert kwargs["assigned_to"] is None

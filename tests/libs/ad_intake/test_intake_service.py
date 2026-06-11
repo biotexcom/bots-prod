@@ -17,7 +17,6 @@ def _make_repo(
     *,
     dedup: AdDedupMatch | None,
     pool_a: list[ManagerSeat],
-    pool_b: list[ManagerSeat] | None = None,
     trashed_id: int | None = None,
 ) -> AsyncMock:
     repo = AsyncMock()
@@ -36,7 +35,6 @@ def _make_repo(
     repo.find_live_contact_by_phone_on_conn.return_value = dedup
     repo.find_trashed_contact_by_phone_on_conn.return_value = trashed_id
     repo.get_ad_receiver_seats_on_conn.return_value = pool_a
-    repo.get_active_seats_on_conn.return_value = pool_b or []
     repo.create_ad_contact_on_conn.return_value = 555
     return repo
 
@@ -68,22 +66,9 @@ async def test_new_contact_created_and_named() -> None:
     assert kwargs["phone"] == "998901112233"
 
 
-async def test_empty_pool_a_falls_back_to_pool_b() -> None:
-    repo = _make_repo(dedup=None, pool_a=[], pool_b=[_seat(9002)])
-    svc = IntakeService(repo)
-    out = await svc.submit(
-        channel=_TG,
-        telegram_id=1,
-        name="A",
-        age=20,
-        phone_e164="+998901112233",
-        has_ad=True,
-    )
-    assert out.manager_pseudonym == "P9002"
-
-
-async def test_zero_managers_creates_unassigned_generic() -> None:
-    repo = _make_repo(dedup=None, pool_a=[], pool_b=[])
+async def test_empty_pool_creates_unassigned_generic() -> None:
+    # AD4: no pool-B fallback — an empty pool means the lead parks unassigned.
+    repo = _make_repo(dedup=None, pool_a=[])
     svc = IntakeService(repo)
     out = await svc.submit(
         channel=_TG,
@@ -129,14 +114,12 @@ async def test_obzvon_stage_match_refreshes_same_row(status: str) -> None:
     repo.create_ad_contact_on_conn.assert_not_awaited()
 
 
-async def test_obzvon_refresh_falls_back_to_pool_b() -> None:
-    # The obzvon-refresh path also picks a seat via _pick_seat; when pool A
-    # (ad-receivers) is empty it must fall back to pool B (all active), exactly
-    # like the create path. Asserts the pool-B seat reaches the refresh write.
+async def test_obzvon_refresh_empty_pool_parks() -> None:
+    # The obzvon-refresh path also picks a seat via _pick_seat; with an empty
+    # pool there is NO fallback (AD4) — the refresh write parks the row.
     repo = _make_repo(
         dedup=AdDedupMatch(contact_id=42, status="called", assigned_pseudonym=None),
         pool_a=[],
-        pool_b=[_seat(9003)],
     )
     svc = IntakeService(repo)
     out = await svc.submit(
@@ -148,9 +131,9 @@ async def test_obzvon_refresh_falls_back_to_pool_b() -> None:
         has_ad=True,
     )
     assert out.kind == "refreshed"
-    assert out.manager_pseudonym == "P9003"
+    assert out.manager_pseudonym is None
     repo.refresh_ad_contact_on_conn.assert_awaited_once_with(
-        ANY, 42, source="telegram_ad", assigned_to=9003
+        ANY, 42, source="telegram_ad", assigned_to=None
     )
 
 
@@ -303,11 +286,11 @@ async def test_no_match_creates_regardless_of_has_ad() -> None:
 
 
 async def test_submit_takes_advisory_lock_before_reading_state() -> None:
-    # The cap is only safe under concurrency if count→assign is serialized: the
-    # advisory xact-lock MUST be taken as the first repo call inside the
-    # transaction, before find_live / seat reads. A refactor that drops or
-    # reorders the lock would leave this deterministic guard red (the real-DB
-    # concurrency test alone is timing-sensitive and could pass by luck).
+    # Round-robin recency is only correct under concurrency if read→assign is
+    # serialized: the advisory xact-lock MUST be taken as the first repo call
+    # inside the transaction, before find_live / seat reads. A refactor that
+    # drops or reorders the lock would leave this deterministic guard red (the
+    # real-DB concurrency test alone is timing-sensitive and could pass by luck).
     repo = _make_repo(dedup=None, pool_a=[_seat(8001)])
     svc = IntakeService(repo)
     await svc.submit(

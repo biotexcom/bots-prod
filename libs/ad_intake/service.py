@@ -8,7 +8,6 @@ from libs.ad_intake.channel import Channel
 from libs.ad_intake.models import IntakeOutcome, ManagerSeat
 from libs.ad_intake.protocols import AdIntakeRepo
 from libs.ad_intake.round_robin import pick_least_recently_assigned
-from libs.common.constants import BATCH_SIZE
 from libs.common.phone import has_uz_number, normalize_phone
 
 logger = structlog.get_logger(__name__)
@@ -18,8 +17,8 @@ logger = structlog.get_logger(__name__)
 _IN_WORK = frozenset({"hot", "warm", "in_program"})
 # Obzvon-stage statuses → REFRESH the same row (no duplicate). 'assigned' is
 # included because it is the status a freshly-created OR just-refreshed ad
-# contact with a seat carries; 'new' covers a create/refresh that found no
-# under-cap seat and was parked. Either way a second re-application refreshes
+# contact with a seat carries; 'new' covers a create/refresh that found an
+# empty pool and was parked. Either way a second re-application refreshes
 # again rather than falling through to a duplicate INSERT. 'archived' is
 # deliberately NOT here: per the business spec a re-applying archived lead gets
 # a brand-new заявка (the old archived row stays closed). No match at all also
@@ -61,8 +60,9 @@ class IntakeService:
             telegram_id=telegram_id,
         )
         async with self._repo.acquire() as conn, conn.transaction():
-            # Serialize count→assign per the global advisory lock so two
-            # concurrent webhooks cannot both fill the trainee's last slot.
+            # Serialize read→assign per the global advisory lock so two
+            # concurrent webhooks see each other's recency update (round-robin
+            # alternation stays correct).
             await self._repo.lock_ad_assignment_on_conn(conn)
             match = await self._repo.find_live_contact_by_phone_on_conn(conn, phone)
 
@@ -89,7 +89,7 @@ class IntakeService:
                     return self._skip(
                         match.contact_id, channel, telegram_id, from_trash=False
                     )
-                seat, had_active = await self._pick_seat(conn, channel)
+                seat = await self._pick_seat(conn, channel)
                 assigned_to = seat.telegram_id if seat else None
                 await self._repo.refresh_ad_contact_on_conn(
                     conn,
@@ -104,11 +104,11 @@ class IntakeService:
                     telegram_id=telegram_id,
                 )
                 if assigned_to is None:
-                    # No under-cap seat → refresh_ad_contact_on_conn parked the
-                    # row (status='new'). Emit the canonical ad_lead_parked event
+                    # Empty pool → refresh_ad_contact_on_conn parked the row
+                    # (status='new'). Emit the canonical ad_lead_parked event
                     # too, so a refresh-parked lead is counted exactly like a
                     # created-parked one (same recycle/metrics signal).
-                    self._log_parked(match.contact_id, channel, had_active=had_active)
+                    self._log_parked(match.contact_id, channel)
                 return self._completed(
                     IntakeOutcome(
                         kind="refreshed",
@@ -189,7 +189,7 @@ class IntakeService:
         dialable: bool,
         phone: str,
     ) -> IntakeOutcome:
-        seat, had_active = await self._pick_seat(conn, channel)
+        seat = await self._pick_seat(conn, channel)
         assigned_to = seat.telegram_id if seat else None
         contact_id = await self._repo.create_ad_contact_on_conn(
             conn,
@@ -205,7 +205,7 @@ class IntakeService:
                 "round_robin_assigned", contact_id=contact_id, manager_id=assigned_to
             )
         else:
-            self._log_parked(contact_id, channel, had_active=had_active)
+            self._log_parked(contact_id, channel)
         return IntakeOutcome(
             kind="created",
             contact_id=contact_id,
@@ -213,40 +213,22 @@ class IntakeService:
         )
 
     @staticmethod
-    def _log_parked(contact_id: int, channel: Channel, *, had_active: bool) -> None:
-        # No under-cap seat → the lead is parked (status='new', assigned_to NULL)
-        # and recycled by the next priority batch build. `had_active` distinguishes
-        # "all trainees at cap" from "no active trainee at all" for analytics.
+    def _log_parked(contact_id: int, channel: Channel) -> None:
+        # Pool empty (no ACTIVE manager carries the channel's flag) → parked
+        # (status='new', assigned_to NULL) until a pool manager's priority batch
+        # build drains it. The 10-cap never gates intake (AD4).
         logger.info(
             "ad_lead_parked",
             contact_id=contact_id,
             source=channel.source,
-            reason="all_full" if had_active else "no_active_trainee",
+            reason="no_active_receiver",
         )
 
-    @staticmethod
-    def _under_cap(seats: list[ManagerSeat]) -> list[ManagerSeat]:
-        # Round-robin order is unchanged; we only drop seats already at the cap.
-        return [s for s in seats if s.assigned_count < BATCH_SIZE]
-
-    async def _pick_seat(
-        self, conn: object, channel: Channel
-    ) -> tuple[ManagerSeat | None, bool]:
-        pool_a = await self._repo.get_ad_receiver_seats_on_conn(
+    async def _pick_seat(self, conn: object, channel: Channel) -> ManagerSeat | None:
+        """AD4: single-tier — the channel's pool only, cap ignored (decisions 1-3)."""
+        pool = await self._repo.get_ad_receiver_seats_on_conn(
             conn,
             pool_flag_column=channel.pool_flag_column,
             recency_source=channel.source,
         )
-        seat = pick_least_recently_assigned(self._under_cap(pool_a))
-        if seat is not None:
-            return seat, True
-        pool_b = await self._repo.get_active_seats_on_conn(
-            conn, recency_source=channel.source
-        )
-        seat = pick_least_recently_assigned(self._under_cap(pool_b))
-        # `had_active` distinguishes "all seats full" from "no active trainee at
-        # all" for the ad_lead_parked reason. pool_b (all active managers) is a
-        # superset of pool_a (active ad-receivers), so pool_b empty implies pool_a
-        # empty — the "(None, True) from a full pool_a + empty pool_b" combination
-        # cannot occur.
-        return seat, bool(pool_b)
+        return pick_least_recently_assigned(pool)

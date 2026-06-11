@@ -1,4 +1,4 @@
-"""Integration: advisory xact-lock makes count→assign atomic; parked leads recycle."""
+"""Integration: advisory xact-lock serializes round-robin; parked leads recycle."""
 
 from __future__ import annotations
 
@@ -20,13 +20,13 @@ from libs.ad_intake.service import IntakeService  # noqa: E402
 _CH = Channel(source="telegram_ad", pool_flag_column="receives_ad_leads", icon="x")
 
 
-async def _seed_trainee_at_9(pool: asyncpg.Pool, tid: int = 9001) -> int:
+async def _seed_pool_trainee_at_cap(pool: asyncpg.Pool, tid: int) -> int:
     await pool.execute(
         "INSERT INTO call_bot.managers (telegram_id, pseudonym, role, is_active,"
         " receives_ad_leads) VALUES ($1,'m','trainee',true,true)",
         tid,
     )
-    for _ in range(9):
+    for _ in range(10):
         await pool.execute(
             "INSERT INTO call_bot.contacts (status, assigned_to, assigned_at, source)"
             " VALUES ('assigned',$1,now(),'telegram_ad')",
@@ -35,12 +35,18 @@ async def _seed_trainee_at_9(pool: asyncpg.Pool, tid: int = 9001) -> int:
     return tid
 
 
-async def test_two_concurrent_submits_never_exceed_cap(
+async def test_concurrent_submits_alternate_over_full_pool(
     test_pool: asyncpg.Pool, cleanup_pg: None
 ) -> None:
+    # AD4: BOTH pool managers sit at the 10-cap — the cap no longer gates
+    # intake, so the two concurrent submits BOTH assign (nothing parks), and
+    # the advisory xact-lock serializes the read→assign section so round-robin
+    # recency (max(assigned_at) updated inside the same transaction) makes the
+    # second submit land on the OTHER manager.
     del cleanup_pg
     await run_migrations(test_pool)
-    tid = await _seed_trainee_at_9(test_pool)
+    tid_a = await _seed_pool_trainee_at_cap(test_pool, 9001)
+    tid_b = await _seed_pool_trainee_at_cap(test_pool, 9002)
     svc = IntakeService(AdIntakeRepository(test_pool))
 
     async def submit(phone: str) -> object:
@@ -51,17 +57,20 @@ async def test_two_concurrent_submits_never_exceed_cap(
     await asyncio.gather(submit("+998901112201"), submit("+998901112202"))
 
     async with test_pool.acquire() as conn:
-        assigned = await conn.fetchval(
-            "SELECT count(*) FROM call_bot.contacts"
-            " WHERE assigned_to=$1 AND status='assigned'",
-            tid,
-        )
+        per_manager = {
+            tid: await conn.fetchval(
+                "SELECT count(*) FROM call_bot.contacts"
+                " WHERE assigned_to=$1 AND status='assigned'",
+                tid,
+            )
+            for tid in (tid_a, tid_b)
+        }
         parked = await conn.fetchval(
             "SELECT count(*) FROM call_bot.contacts"
             " WHERE status='new' AND assigned_to IS NULL AND source='telegram_ad'"
         )
-    assert assigned == 10  # exactly the cap, never 11
-    assert parked == 1  # the loser was parked
+    assert per_manager == {tid_a: 11, tid_b: 11}  # alternation, cap ignored
+    assert parked == 0
 
 
 async def test_parked_lead_is_picked_by_next_priority_build(
