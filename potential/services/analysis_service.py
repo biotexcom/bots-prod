@@ -559,6 +559,39 @@ class AnalysisService:
         )
         return eid
 
+    async def reschedule_doctor(
+        self,
+        *,
+        contact_id: int,
+        telegram_id: int,
+        previous_event_id: int,
+        new_scheduled_date: date,
+        stage: Literal["doctor_1st", "doctor_2nd"],
+        full_ru: str = "",
+        full_uz: str = "",
+    ) -> int:
+        # Payload carries NO stage — the matching fold chains by
+        # previous_event_id alone (same contract as reschedule_analyses).
+        eid = await self._writer.append(
+            contact_id=contact_id,
+            event_type=EventType.ACTION_EXTENDED,
+            payload={
+                "previous_event_id": previous_event_id,
+                "new_scheduled_date": new_scheduled_date.isoformat(),
+                "full_ru": full_ru,
+                "full_uz": full_uz,
+            },
+            created_by=telegram_id,
+        )
+        logger.info(
+            "doctor_rescheduled",
+            stage=stage,
+            contact_id=contact_id,
+            telegram_id=telegram_id,
+            event_id=eid,
+        )
+        return eid
+
     async def global_stop_on_doctor_rejection(
         self,
         *,

@@ -459,3 +459,33 @@ async def test_set_program_type_rejects_invalid_value(
             program_type="invalid",
         )
     program_type_writer.set_program_type.assert_not_awaited()
+
+
+@pytest.mark.parametrize("stage", ["doctor_1st", "doctor_2nd"])
+async def test_reschedule_doctor_writes_action_extended(
+    service: AnalysisService,
+    writer: AsyncMock,
+    stage: str,
+) -> None:
+    eid = await service.reschedule_doctor(
+        contact_id=7,
+        telegram_id=9,
+        previous_event_id=5,
+        new_scheduled_date=date(2026, 6, 20),
+        stage=stage,  # type: ignore[arg-type]
+        full_ru="Заболела",
+        full_uz="Kasal bo'ldi",
+    )
+    assert eid == 42
+    # Payload carries NO stage — folds chain by previous_event_id alone.
+    writer.append.assert_awaited_once_with(
+        contact_id=7,
+        event_type=EventType.ACTION_EXTENDED,
+        payload={
+            "previous_event_id": 5,
+            "new_scheduled_date": "2026-06-20",
+            "full_ru": "Заболела",
+            "full_uz": "Kasal bo'ldi",
+        },
+        created_by=9,
+    )

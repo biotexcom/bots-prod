@@ -197,6 +197,21 @@ class AnalysesRescheduler(Protocol):
 
 
 @runtime_checkable
+class DoctorRescheduler(Protocol):
+    async def reschedule_doctor(
+        self,
+        *,
+        contact_id: int,
+        telegram_id: int,
+        previous_event_id: int,
+        new_scheduled_date: date,
+        stage: Literal["doctor_1st", "doctor_2nd"],
+        full_ru: str = "",
+        full_uz: str = "",
+    ) -> int: ...
+
+
+@runtime_checkable
 class AnalysisSubmissionMarker(Protocol):
     async def mark_analysis_submitted(
         self,
