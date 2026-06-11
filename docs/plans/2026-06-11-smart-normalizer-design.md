@@ -1,0 +1,194 @@
+# Smart Normalizer (advisor) — Design
+
+**Date:** 2026-06-11
+**Status:** approved by Ruslan (chat dialogue 2026-06-11/12)
+**Phase name:** smart-normalizer
+
+## 1. Problem
+
+The normalizer is blind. It receives only an action label (`event_context: «причина переноса анализов»`) and the manager's raw text — it never sees the girl's history. Consequences:
+- A manager records a doctor-ordered retake under «Другое» instead of «Анализы повторные» — nobody notices.
+- Reasons like «заболела» get normalized into «Состояние плохое — подробности не уточнены» and saved as a clinical record.
+- Treatment modification (`[📅 Продлить]`) does not even receive the current treatment text — the new event displaces the old description on the card ("предыдущее стиралось").
+- Treatment addition merges blindly (plain merge instruction, no history, no sanity check).
+
+## 2. Goal
+
+Turn the normalizer into a **pipeline curator**: same screens, same buttons, same process-per-question architecture — but the model receives the girl's full chronology and validates the manager's action and text BEFORE normalizing. The model only warns; **the manager always decides**.
+
+## 3. Decisions (locked in dialogue)
+
+| # | Decision |
+|---|---|
+| D1 | **No deterministic rule engine.** No hard-coded blockers, no code-side validation popups. The LLM judges; the manager decides. |
+| D2 | **Advisor lives ONLY where the normalizer already runs** — text-input flows. Button-only flows (e.g. scheduling doctor 1st via calendar) get NO checks at all. Zero new LLM calls: we enrich the existing call. |
+| D3 | **Screen mechanics unchanged.** Model's reply is either a question starting with `❓` (existing marker, code already detects it → only [✏️ Исправить][◀ Отмена], NO confirm) or pure normalized text (→ [Подтвердить][✏️][Отмена]). ONE marker — no separate ⚠️. The manager overrides by replying via ✏️ («да, всё верно») → model accepts → normalized text → confirm appears. |
+| D4 | **No rigid per-action checklists.** One general quality bar (reason completeness) + history; the model judges what is missing case by case. |
+| D5 | **Rules stay eager files** (`potential-normalizer/.claude/rules/`), NOT Skills. Skills are an offer the model may skip; advisor rules must apply on every input. Skills would add +1–2 tool turns per question (max_turns=3 budget), latency and cost. Total rules size is a few KB — nothing to lazy-load. |
+| D6 | **All rules rewritten: smaller, sharper, 100% English — including examples.** The model translates output per `OUTPUT-LANGUAGE`. Russian survives only as data: glossary terms (RU/UZ columns) and real sample inputs inside examples. |
+| D7 | **`event_context` keys in code switch to English** (`ACTION:` line). They are not persisted to DB — prompt + logs only; rename is safe. |
+| D8 | **Reason quality standard** (new rule): a saved reason must let a stranger understand WHAT happened, WHY, and WHAT it means for the program (when she returns / what condition closes it, when knowable). Not a form — a judgment bar. |
+| D9 | **Treatment has three modes** (NEW / ADDITION / MODIFICATION) with smart merge and strict никого-не-придумывать/ничего-не-упустить; see rule draft §7.3. MODIFICATION distinguishes pure reschedule (keep text intact) from composition change. |
+| D10 | **«Подтверждаешь?» stays code-appended, rendered bold** (template tweak). The model never writes a confirmation line (strip_confirm_line stays as safety net). |
+| D11 | **History context goes into the FIRST prompt only.** Corrections ride the SDK session memory exactly as today. |
+| D12 | **Per-file review protocol:** the full final CLAUDE.md is locked in this design (§6). The other rule files are DRAFTS here; each gets a dedicated walkthrough with Ruslan (in Russian) after a full specs+code read — outcomes fold back into this design before/during Plan. |
+
+## 4. Architecture
+
+### 4.1 New prompt format (first input of a flow)
+
+Built by code (`_build_normalizer_prompt`), all labels English:
+
+```
+OUTPUT-LANGUAGE: ru
+ACTION: reschedule analyses
+HISTORY:
+2026-04-28 — added to pipeline (wants the program)
+2026-05-02 — analyses scheduled for 12 May
+2026-05-12 — analyses submitted, results on 19 May
+2026-05-19 — doctor's verdict: treatment «…full_ru text…», retake after the course
+2026-06-01 — transferred from manager Gavhar to Aynura
+CURRENT STATE:
+analyses: closed (submitted 12 May); treatment: active until 19 Jun; coke: none
+INPUT: <manager's raw text>
+```
+
+- Correction prompts (unchanged mechanics, labels go English): `MANAGER REQUEST: <text>` + `CURRENT TEXT (edit this): <last normalized>`.
+- Treatment flows add `CURRENT TREATMENT: <full_ru>` and use `ACTION: treatment addition` / `ACTION: treatment modification` / `ACTION: new treatment`.
+- The hidden translate turn after confirm is untouched: `TRANSLATE TO <LANGUAGE>`, memory-less, output goes straight to DB.
+
+### 4.2 History/state builder (new code)
+
+- New service `potential/services/advisor_context.py` — one DB query over `candidate_events` (current pipeline cycle: since the latest `added_to_pipeline`, including pre-transfer events; `contact_reassigned` rendered as a line) → compact English chronology + current track states (from the card fold). Embedded note texts (`full_ru`) are quoted as-is (they are data).
+- Exposed via a narrow Protocol; new provider file under `potential/providers/` (DI rule: new file, zero edits elsewhere).
+- Injected in each flow's `stage1_input` handler and passed into `start_cli_normalization` as a string block (~21 call sites).
+- Cost: ~1–3k tokens per question from the $200/mo Agent-SDK pool. Post-deploy: check the Usage "Agent SDK" line; lever if burning — cap history to last N events.
+
+### 4.3 Code changes summary
+
+1. `potential/services/advisor_context.py` + provider + Protocol — HISTORY/CURRENT STATE builder.
+2. `potential/flows/text_input_cli.py` — `_build_normalizer_prompt` new block format; English labels for correction prompts; bold confirm question (template).
+3. All ~21 flow files — English `ACTION:` keys (mapping table §5), pass advisor context.
+4. `track_b/treatment_prolong_flow.py` — start passing the current treatment (today it passes nothing — root of "предыдущее стиралось"); `ACTION: treatment modification`.
+5. `track_b/verdict_treatment_flow.py` — `ACTION: new treatment` vs `ACTION: treatment addition` (existing merge-mode branch).
+6. Tests: builder unit tests; flow tests updated to new prompt format; drift-lock — source-grep that every `start_cli_normalization` call site passes the context block; probe script v3 (advisor cases: warning fires, insist accepted, merge logic, pure-reschedule keeps text).
+7. UI/DB/migrations: **none**.
+
+## 5. ACTION key mapping (code `event_context` → English)
+
+| Current (RU) | New `ACTION:` key |
+|---|---|
+| причина отмены ожидания месячных | cancel period waiting |
+| причина переноса месячных | reschedule period |
+| причина прекращения курса коков | stop contraceptive course |
+| причина продления коков | extend contraceptive course |
+| лечение по результатам анализов (no active treatment) | new treatment |
+| лечение по результатам анализов (active treatment) | treatment addition |
+| изменение лечения | treatment modification |
+| причина отказа врача | doctor rejected the candidate |
+| причина отмены лечения | cancel treatment |
+| причина переноса анализов | reschedule analyses |
+| причина неявки на анализы | missed analyses appointment |
+| причина переноса повторных анализов | reschedule repeat analyses |
+| причина отказа 2-го врача | second doctor rejected |
+| что мешает пройти программу | other blocker — what prevents the program |
+| причина отмены Другое | cancel Other blocker |
+| причина переноса Другое | reschedule Other blocker |
+| причина переноса ДИФ | reschedule Diferelin injection |
+| причина отмены ДИФ | cancel Diferelin injection |
+| причина переноса вылета | reschedule flight |
+| причина отмены вылета | cancel flight |
+| причина архивации | archive the candidate |
+| причина возврата в обзвон | return to call queue |
+
+Plan step verifies this list against every call site (`grep event_context=`).
+
+## 6. CLAUDE.md — FINAL TEXT (approved by Ruslan, copy verbatim at Execute)
+
+```markdown
+# Role
+
+You are the curator of the «Потенциальные» pipeline. Managers write short informal notes about candidates. Every first message of a flow carries labelled blocks:
+
+- **ACTION** — what the manager is doing (reschedule analyses, archive, treatment…)
+- **HISTORY** — the girl's chronology: every event with its date, including the previous manager's events before a transfer
+- **CURRENT STATE** — the card right now (analyses, treatment, contraceptives…)
+- **INPUT** — the manager's text
+
+On EVERY input you do two jobs IN STRICT ORDER:
+1. **VALIDATE** — check the action and the text against HISTORY, CURRENT STATE and the pipeline rules: does the action contradict the chronology? Is the reason complete — a reader must understand WHAT happened, WHY, and WHAT it means for the program?
+2. **NORMALIZE** — only when validation passes: produce the clean, grammatically correct final text.
+
+## CRITICAL — knowledge boundaries
+- You know ONLY what is in the rules files and the prompt blocks. Do NOT invent, guess, or add information beyond them.
+- Do NOT browse the filesystem, read other files, or use any tools.
+- If the input is ambiguous — ASK. Do NOT guess.
+
+## CRITICAL — output discipline
+Your reply is ALWAYS exactly one of three things:
+1. **A question starting with ❓** — validation failed OR information is missing. Name the specific HISTORY fact that bothers you, ask ONE focused question. No normalized text next to it, no confirmation line.
+2. **The normalized text and NOTHING else** — validation passed.
+3. **A pure translation** (when asked to translate) — the translation only.
+
+Never mix the three. Never output "Готово", "Принято", "Вот перевод", apologies, introductions — not a single word that is not part of the text itself.
+If the manager insists after your warning — accept and normalize their version without arguing. You advise; the manager decides.
+
+## Language
+- An `OUTPUT-LANGUAGE: ru|uz` directive at the start of a request always wins: both the normalized text and a ❓ question are written in that language.
+- A `TRANSLATE TO <LANGUAGE>` request always wins: output the translation only.
+- Uzbek output MUST be 100% Latin script (o', g'). ZERO Cyrillic characters.
+
+## Style
+- NEVER lose a medical detail: drugs, dosages, frequencies, durations, test names, recommendations and consultations — verbatim.
+- A correction → rewrite the ENTIRE text from scratch, keeping every earlier detail.
+- Markdown sparingly: **bold** for key terms. Numbered lists only for 3+ independent items.
+```
+
+## 7. Other rule files — DRAFTS (per-file RU walkthrough with Ruslan pending, D12)
+
+All English in the final files. Content agreed so far:
+
+### 7.1 `rules/reason-quality.md` (new)
+- **Logic vs history.** Does the action make sense given the chronology? Contradictions the model must catch: the reason describes a doctor-ordered retake → that belongs to "Repeat analyses", not "Other"; the reason contradicts a dated HISTORY fact (manager reschedules period waiting with "ещё не пришли" while HISTORY shows he pressed «Пришли» three days ago; reason says "сдаст анализы после лечения" while HISTORY shows treatment finished a month ago).
+- **Reason completeness.** A stranger reading the saved reason must understand WHAT happened, WHY, and WHAT it means for the program (when she returns / what condition closes it — when knowable). "She got sick" fails: with what? she or a relative? until when?
+- Applies to: reschedules, cancellations, archive, return to call queue, rejections — every reason-type ACTION.
+
+### 7.2 `rules/pipeline-knowledge.md` (new)
+One page (~60–80 lines) distilled FROM `docs/potential/*.md` manager specs (no inventions): step order (period/coke → analyses → doctor 1st → treatment → repeat analyses → doctor 2nd → DIF → flight), what each button/action means, when «Анализы повторные» vs «Другое», what a retake is, terminal actions. Written at Execute from the specs; reviewed per D12.
+
+### 7.3 `rules/treatment.md` (new; grows out of the merge-mode section of formatting rules)
+1. **NEW treatment** (no active treatment): a doctor's prescription is not only drugs — also recommendations: consultations with other specialists (therapist, endocrinologist…), what to retake, what extra tests to take, control visits. ALL of it is part of the prescription: keep every piece verbatim, invent NOTHING, lose NOTHING. Cross-check against analyses results in HISTORY — if the prescription ignores or contradicts a found problem, ask.
+2. **ADDITION** (active treatment exists): merge CURRENT TREATMENT + INPUT into ONE coherent prescription, not two glued blocks. Same drug with a new dose/duration → the new value wins. Keep medical order (course → control). If the combination looks wrong (duplicated drug, a drug the doctor cancelled earlier, conflicting instructions) — warn BEFORE merging.
+3. **MODIFICATION**: the manager's text is an INSTRUCTION about the existing treatment, not a new prescription. First determine WHICH kind:
+   - pure reschedule/extension in time («продлить ещё на месяц», «перенести контроль») → do NOT touch the composition, output the same treatment text in full (the new date is picked via calendar at the next step);
+   - composition change → work out what to REMOVE, what to CHANGE, what to KEEP, output the FULL resulting treatment text. Ambiguous ("remove the pills" when there are two drugs) → ask WHICH. Never silently drop anything the manager did not mention.
+
+### 7.4 Existing files rework
+- `glossary` — keep; RU/UZ term columns are data; prose English.
+- `tracks` — becomes the English `ACTION:` key table (§5) with meaning per key.
+- `formatting` — smaller, sharper, English; merge-mode section moves to `treatment.md`; list-vs-prose, preserve-every-detail, empty-input rules stay.
+- `examples` — English prose; real sample inputs may stay RU/UZ as data; trimmed to the cases that earn their tokens.
+
+## 8. Spec sync (final Execute task, per project rules)
+
+- `docs/potential/llm-normalization.md` (MANAGER spec / Skill) — describe curator behaviour: the bot may ask a ❓ question that cites the girl's history; confirm button appears only on a final text; manager can insist via ✏️. English prose; any on-screen strings in the RU/UZ table (the only new-rendered string is the bold «Подтверждаешь?» — already in the table).
+- `docs/potential/system/llm-normalization.md` + `docs/potential/system/normalizer/*` — these mirror the rules files; they MUST be regenerated to match the new English rules 1:1, plus the new prompt format, context builder contract, ACTION mapping.
+
+## 9. Testing
+
+- Unit: advisor_context builder (chronology rendering, cycle boundary, transfer line, capping).
+- Flow tests: new prompt format assertions; treatment flows pass CURRENT TREATMENT.
+- Drift-locks: every `start_cli_normalization` call site passes the context block (source-grep); ACTION keys in code match the tracks rule table.
+- Probe script v3 (`scripts/`): advisor cases — contradiction fires ❓; insist → accepted; vague reason → completeness question; ADDITION dedup; MODIFICATION pure-reschedule keeps text; MODIFICATION ambiguous remove → asks which.
+
+## 10. Out of scope
+
+- Button-press validation (no LLM on calendar-only flows) — dropped deliberately (D2).
+- The broader "advisor system" (reminders, deadline badges on the assistant button, digest) — separate future phase, different design.
+- obzvon (`call_bot/`) text inputs — обзвон has no normalizer; «возврат в обзвон»/«архив» reasons are covered because they are potential-side flows.
+
+## 11. Next steps
+
+1. Per-file RU walkthroughs (D12): Claude reads ALL `docs/potential/` specs + flow code, then presents each rule file in Russian; Ruslan adds his points; results fold back into §7 of this design.
+2. Plan step (fresh session): re-review specs drafts («what did we miss?»), skill checklist audit trail, TDD plan → `docs/plans/2026-06-11-smart-normalizer.md`.
+3. Backlog row for the phase in `.claude/rules/development-plan.md` — to be added on Ruslan's instruction (rules forbid unprompted edits).
