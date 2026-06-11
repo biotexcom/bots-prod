@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import structlog
+from cachetools import TTLCache
 
 from libs.ad_intake.channel import Channel
 from libs.ad_intake.models import IntakeOutcome, ManagerSeat
@@ -27,10 +28,15 @@ _OBZVON_STAGE = frozenset({"new", "assigned", "called", "blocked"})
 
 
 class IntakeService:
-    __slots__ = ("_repo",)
+    __slots__ = ("_parked_error_throttle", "_repo")
 
     def __init__(self, repo: AdIntakeRepo) -> None:
         self._repo = repo
+        # Rate-limits the parked ERROR to one per hour (owner decision): the
+        # empty-pool anomaly must reach the error topic, but a deliberate
+        # all-managers-off period must not flood it per lead. Process-local on
+        # purpose — worst post-restart miss is one extra ERROR.
+        self._parked_error_throttle: TTLCache[str, bool] = TTLCache(maxsize=1, ttl=3600)
 
     async def submit(
         self,
@@ -212,15 +218,18 @@ class IntakeService:
             manager_pseudonym=seat.pseudonym if seat else None,
         )
 
-    @staticmethod
-    def _log_parked(contact_id: int, channel: Channel) -> None:
+    def _log_parked(self, contact_id: int, channel: Channel) -> None:
         # Pool empty (no ACTIVE manager carries the channel's flag) → parked
         # (status='new', assigned_to NULL) until a pool manager's priority batch
-        # build drains it. The 10-cap never gates intake (AD4). ERROR, not INFO:
-        # with the pool-B fallback gone, an empty pool is a config anomaly that
-        # silently piles up leads (the 2026-06-10 invisible-ad-leads incident
-        # class) — it must reach the error topic, not just the INFO log.
-        logger.error(
+        # build drains it. The 10-cap never gates intake (AD4). With the pool-B
+        # fallback gone, an empty pool is a config anomaly that silently piles
+        # up leads (the 2026-06-10 invisible-ad-leads incident class) — it must
+        # reach the error topic, but at most ONCE PER HOUR; every further
+        # parked lead within the hour logs at INFO (100% capture stays intact).
+        throttled = "sent" in self._parked_error_throttle
+        self._parked_error_throttle["sent"] = True
+        log = logger.info if throttled else logger.error
+        log(
             "ad_lead_parked",
             contact_id=contact_id,
             source=channel.source,

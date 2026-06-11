@@ -67,3 +67,31 @@ async def test_refresh_park_also_emits_parked_event() -> None:
     # the refresh write was called with assigned_to=None (parked)
     _, kwargs = repo.refresh_ad_contact_on_conn.await_args
     assert kwargs["assigned_to"] is None
+
+
+async def test_parked_error_throttled_to_one_per_hour() -> None:
+    # Owner decision: the empty-pool anomaly hits the error topic at most once
+    # per hour — a deliberate all-managers-off period must not flood the topic
+    # per lead. Every parked lead still logs (INFO when throttled).
+    repo = AsyncMock()
+    repo.get_ad_receiver_seats_on_conn.return_value = []
+    repo.create_ad_contact_on_conn.return_value = 42
+    svc = IntakeService(repo)
+    with capture_logs() as logs:
+        await svc._create(object(), _CH, None, None, True, "998901112233")
+        await svc._create(object(), _CH, None, None, True, "998901112244")
+    parked = [e for e in logs if e["event"] == "ad_lead_parked"]
+    assert [e["log_level"] for e in parked] == ["error", "info"]
+
+
+async def test_parked_error_fires_again_after_throttle_expiry() -> None:
+    repo = AsyncMock()
+    repo.get_ad_receiver_seats_on_conn.return_value = []
+    repo.create_ad_contact_on_conn.return_value = 42
+    svc = IntakeService(repo)
+    with capture_logs() as logs:
+        await svc._create(object(), _CH, None, None, True, "998901112233")
+        svc._parked_error_throttle.clear()  # simulate the hour passing
+        await svc._create(object(), _CH, None, None, True, "998901112244")
+    parked = [e for e in logs if e["event"] == "ad_lead_parked"]
+    assert [e["log_level"] for e in parked] == ["error", "error"]
