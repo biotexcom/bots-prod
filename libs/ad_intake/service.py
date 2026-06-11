@@ -216,8 +216,11 @@ class IntakeService:
     def _log_parked(contact_id: int, channel: Channel) -> None:
         # Pool empty (no ACTIVE manager carries the channel's flag) → parked
         # (status='new', assigned_to NULL) until a pool manager's priority batch
-        # build drains it. The 10-cap never gates intake (AD4).
-        logger.info(
+        # build drains it. The 10-cap never gates intake (AD4). ERROR, not INFO:
+        # with the pool-B fallback gone, an empty pool is a config anomaly that
+        # silently piles up leads (the 2026-06-10 invisible-ad-leads incident
+        # class) — it must reach the error topic, not just the INFO log.
+        logger.error(
             "ad_lead_parked",
             contact_id=contact_id,
             source=channel.source,

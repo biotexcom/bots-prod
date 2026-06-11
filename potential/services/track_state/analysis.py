@@ -1,8 +1,8 @@
 """Shared Track B helpers: tolerant ISO-date parser + schedule-chain bookkeeping.
 
-`parse_iso_date` and `EventChain` are imported by the per-stage folds
-(`compute_analyses` / `compute_doctor_1st` / `compute_doctor_2nd` /
-`compute_treatment`). The former monolithic Track B fold was removed once the
+`parse_iso_date` is imported by all four per-stage folds; `EventChain` by
+three (`compute_analyses` + both doctor folds — treatment has no schedule
+chain). The former monolithic Track B fold was removed once the
 list and the card both read the four per-stage states (design §4, Level 1).
 """
 
@@ -17,8 +17,7 @@ class EventChain:
     Seeded with the schedule event id; every accepted ACTION_EXTENDED joins
     the set, so a closing event may reference ANY id in the chain — e.g. a
     verdict flow that stashed the original schedule id before a concurrent
-    reschedule. Third copy of this logic (analyses + both doctor folds) —
-    extracted per the rule of three.
+    reschedule. Shared by analyses + both doctor folds.
     """
 
     __slots__ = ("_ids",)
@@ -33,7 +32,10 @@ class EventChain:
         self._ids.add(event_id)
 
     def accepts(self, previous_event_id: object) -> bool:
-        return previous_event_id in self._ids
+        # isinstance first: payload is untyped JSONB — an unhashable corrupt
+        # value (e.g. a list) must answer False, not raise TypeError past the
+        # list page's per-contact (ValueError, KeyError) boundary.
+        return isinstance(previous_event_id, int) and previous_event_id in self._ids
 
     def reset(self) -> None:
         self._ids = set()

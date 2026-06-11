@@ -1,7 +1,8 @@
-"""Phase S15c1 §3.3 — sub-card for WAITING_DONOR_VERDICT (sur+donor).
+"""Sub-card for the doctor-2nd WAITING_DONOR_VERDICT state (sur+donor).
 
-S15c1 emits the buttons but their handlers do not exist yet — S15c2 will
-register the flows. Until then, button taps are silently swallowed.
+4 buttons, canonical 2×2: 🟢 Подходит / 📅 Перенести / ◀ Назад /
+🔴 Не подходит — all BLUE. Handlers: donor_verdict_ok / donor_verdict_rejected
+flows (S15c2) + doctor_reschedule_flow (DONOR_RESCHEDULE).
 """
 
 from __future__ import annotations

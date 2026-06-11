@@ -3,7 +3,8 @@
 Only for surrogate_donor program. Activates on ACTION_SCHEDULED(kind=doctor_2nd).
 ACTION_EXTENDED reschedules on the chain (head moves to the newest event).
 Closes on ANALYSIS_DONOR_RESULT whose previous_event_id is ANY id in the
-schedule chain. ACTION_SCHEDULED(kind=analysis) is ignored — S44.
+schedule chain; a CONTACT_REJECTED while ACTIVE force-closes to CLOSED_SUCCESS
+and resets the chain. ACTION_SCHEDULED(kind=analysis) is ignored — S44.
 """
 
 from __future__ import annotations

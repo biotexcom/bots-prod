@@ -11,7 +11,13 @@ from potential.services.track_state.compute_analyses import compute_analyses
 _NOW = date(2026, 5, 25)
 
 
-def _ev(event_type, payload, *, ev_id=1, created_at=None):
+def _ev(
+    event_type: EventType,
+    payload: dict[str, object],
+    *,
+    ev_id: int = 1,
+    created_at: datetime | None = None,
+) -> CandidateEvent:
     return CandidateEvent(
         id=ev_id,
         contact_id=100,
@@ -22,11 +28,11 @@ def _ev(event_type, payload, *, ev_id=1, created_at=None):
     )
 
 
-def test_no_events_returns_empty():
+def test_no_events_returns_empty() -> None:
     assert compute_analyses([], now=_NOW).kind == TrackBStageKind.EMPTY
 
 
-def test_action_scheduled_analysis():
+def test_action_scheduled_analysis() -> None:
     events = [
         _ev(
             EventType.ACTION_SCHEDULED,
@@ -42,7 +48,7 @@ def test_action_scheduled_analysis():
     assert result.appointment_event_id == 42
 
 
-def test_appointment_event_id_cleared_on_close():
+def test_appointment_event_id_cleared_on_close() -> None:
     events = [
         _ev(
             EventType.ACTION_SCHEDULED,
@@ -61,7 +67,7 @@ def test_appointment_event_id_cleared_on_close():
     assert result.appointment_event_id is None
 
 
-def test_reschedule_overwrites_full_text():
+def test_reschedule_overwrites_full_text() -> None:
     events = [
         _ev(
             EventType.ACTION_SCHEDULED,
@@ -86,7 +92,7 @@ def test_reschedule_overwrites_full_text():
     assert result.full_ru == "Заболела"
 
 
-def test_double_reschedule_overwrites_previous():
+def test_double_reschedule_overwrites_previous() -> None:
     events = [
         _ev(
             EventType.ACTION_SCHEDULED,
@@ -120,7 +126,7 @@ def test_double_reschedule_overwrites_previous():
     assert result.appointment_date == date(2026, 6, 8)
 
 
-def test_analysis_submitted_closes_success():
+def test_analysis_submitted_closes_success() -> None:
     events = [
         _ev(
             EventType.ACTION_SCHEDULED,
@@ -140,7 +146,7 @@ def test_analysis_submitted_closes_success():
     assert result.closed_at == date(2026, 5, 25)
 
 
-def test_cancel_no_show():
+def test_cancel_no_show() -> None:
     events = [
         _ev(
             EventType.ACTION_SCHEDULED,
@@ -160,7 +166,7 @@ def test_cancel_no_show():
     assert result.full_ru == "Не пришла"
 
 
-def test_cancel_no_show_with_cancel_date():
+def test_cancel_no_show_with_cancel_date() -> None:
     events = [
         _ev(
             EventType.ACTION_SCHEDULED,
@@ -184,7 +190,7 @@ def test_cancel_no_show_with_cancel_date():
     assert result.closed_at == date(2026, 6, 15)
 
 
-def test_cycle_reset_after_closed():
+def test_cycle_reset_after_closed() -> None:
     events = [
         _ev(
             EventType.ACTION_SCHEDULED,
@@ -209,7 +215,7 @@ def test_cycle_reset_after_closed():
     assert result.full_ru == ""
 
 
-def test_closed_success_preserves_full_text():
+def test_closed_success_preserves_full_text() -> None:
     """S44: ANALYSIS_SUBMITTED preserves full_ru/full_uz from prior reschedule."""
     events = [
         _ev(
@@ -239,7 +245,7 @@ def test_closed_success_preserves_full_text():
     assert result.full_uz == "Mashina topmadi — keyin keladi"
 
 
-def test_contact_rejected_closes_active():
+def test_contact_rejected_closes_active() -> None:
     events = [
         _ev(
             EventType.ACTION_SCHEDULED,
@@ -259,7 +265,7 @@ def test_contact_rejected_closes_active():
     assert result.appointment_date == date(2026, 5, 25)
 
 
-def test_contact_rejected_skips_already_closed():
+def test_contact_rejected_skips_already_closed() -> None:
     events = [
         _ev(
             EventType.ACTION_SCHEDULED,
@@ -284,7 +290,7 @@ def test_contact_rejected_skips_already_closed():
     assert result.closed_at == date(2026, 5, 25)
 
 
-def test_contact_rejected_skips_empty():
+def test_contact_rejected_skips_empty() -> None:
     events = [
         _ev(
             EventType.CONTACT_REJECTED,
@@ -297,7 +303,7 @@ def test_contact_rejected_skips_empty():
     assert result.kind == TrackBStageKind.EMPTY
 
 
-def test_contact_rejected_preserves_full_text():
+def test_contact_rejected_preserves_full_text() -> None:
     events = [
         _ev(
             EventType.ACTION_SCHEDULED,
@@ -327,7 +333,7 @@ def test_contact_rejected_preserves_full_text():
     assert result.full_uz == "Kochirish"
 
 
-def test_stale_submit_after_rejection_ignored():
+def test_stale_submit_after_rejection_ignored() -> None:
     events = [
         _ev(
             EventType.ACTION_SCHEDULED,
@@ -352,7 +358,7 @@ def test_stale_submit_after_rejection_ignored():
     assert result.closed_at == date(2026, 5, 22)
 
 
-def test_ignores_non_analysis_events():
+def test_ignores_non_analysis_events() -> None:
     events = [
         _ev(
             EventType.ACTION_SCHEDULED,
@@ -363,7 +369,7 @@ def test_ignores_non_analysis_events():
     assert compute_analyses(events, now=_NOW).kind == TrackBStageKind.EMPTY
 
 
-def test_submitted_sets_closed_event_id_to_submit_event():
+def test_submitted_sets_closed_event_id_to_submit_event() -> None:
     # Bug 5: the close event id is recorded so the idle-line tie-break can sort
     # by "last actually-closed" uniformly across all stages.
     events = [
@@ -384,7 +390,7 @@ def test_submitted_sets_closed_event_id_to_submit_event():
     assert state.closed_event_id == 200
 
 
-def test_no_show_cancel_sets_closed_event_id():
+def test_no_show_cancel_sets_closed_event_id() -> None:
     events = [
         _ev(
             EventType.ACTION_SCHEDULED,
@@ -403,7 +409,7 @@ def test_no_show_cancel_sets_closed_event_id():
     assert state.closed_event_id == 300
 
 
-def test_contact_rejected_sets_closed_event_id():
+def test_contact_rejected_sets_closed_event_id() -> None:
     events = [
         _ev(
             EventType.ACTION_SCHEDULED,
@@ -420,3 +426,32 @@ def test_contact_rejected_sets_closed_event_id():
     state = compute_analyses(events, now=_NOW)
     assert state.kind == TrackBStageKind.CLOSED_SUCCESS
     assert state.closed_event_id == 400
+
+
+def test_doctor_reschedule_event_does_not_touch_analyses() -> None:
+    # Cross-fold safety: a doctor-chain ACTION_EXTENDED carries
+    # new_scheduled_date (NO new_appointment_date). The chain guard must
+    # reject it BEFORE the payload is read — otherwise a KeyError would
+    # brick the whole list page (per-contact boundary catches only
+    # ValueError/KeyError at fold level, and ordering matters).
+    events = [
+        _ev(
+            EventType.ACTION_SCHEDULED,
+            {"kind": "analysis", "appointment_date": "2026-05-25"},
+            ev_id=1,
+        ),
+        _ev(
+            EventType.ACTION_SCHEDULED,
+            {"kind": "doctor_1st", "scheduled_date": "2026-05-26"},
+            ev_id=2,
+        ),
+        _ev(
+            EventType.ACTION_EXTENDED,
+            {"previous_event_id": 2, "new_scheduled_date": "2026-06-01"},
+            ev_id=3,
+        ),
+    ]
+    result = compute_analyses(events, now=_NOW)
+    assert result.kind == TrackBStageKind.ACTIVE
+    assert result.appointment_date == date(2026, 5, 25)  # untouched
+    assert result.extension_count == 0

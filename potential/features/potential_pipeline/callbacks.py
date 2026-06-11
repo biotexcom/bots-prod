@@ -191,7 +191,7 @@ class TrackBSubAction(StrEnum):
     """Sub-card actions for Track B (Phase S5).
 
     Values persisted only in callback_data (no DB implication); safe to rename.
-    Worst-case packed length: `trkb:treatment_prolong` = 22 bytes (well under
+    Worst-case packed length: `trkb:doctor1_reschedule` = 23 bytes (well under
     the 64-byte Telegram limit).
     """
 
@@ -230,7 +230,7 @@ class TrackBSub(CallbackData, prefix="trkb"):
     Phase S6-0b: `contact_id` is encoded directly in the callback_data so that
     sub-card buttons reached after a SAVE flow that called `state.clear()` do
     not depend on FSM data. Worst-case packed length:
-    `trkb:treatment_prolong:9223372036854775807` = 4+1+17+1+19 = 42 bytes,
+    `trkb:doctor1_reschedule:9223372036854775807` = 4+1+18+1+19 = 43 bytes,
     well under the 64-byte Telegram limit. Field order is `action` first,
     `contact_id` last per the PM-1 stability convention.
     """

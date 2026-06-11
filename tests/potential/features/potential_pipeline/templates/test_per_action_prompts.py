@@ -52,6 +52,10 @@ _RU_CASES = [
     (ActionPrompts.not_flown_text, "почему не улетела"),
     (ActionPrompts.return_custom_text, "возврата в обзвон"),
     (ActionPrompts.archive_custom_text, "Укажите причину архива"),
+    (ActionPrompts.doctor_1st_reschedule_text, "Укажите причину переноса врача"),
+    (ActionPrompts.doctor_1st_reschedule_date, "На какую дату перенести?"),
+    (ActionPrompts.doctor_2nd_reschedule_text, "причину переноса 2-го врача"),
+    (ActionPrompts.doctor_2nd_reschedule_date, "На какую дату перенести?"),
 ]
 
 
@@ -71,6 +75,9 @@ _UZ_METHODS = [
     ActionPrompts.treatment_supplement_text,
     ActionPrompts.dif_skip_text,
     ActionPrompts.return_custom_text,
+    ActionPrompts.doctor_1st_reschedule_text,
+    ActionPrompts.doctor_2nd_reschedule_text,
+    ActionPrompts.doctor_1st_reschedule_date,
 ]
 
 

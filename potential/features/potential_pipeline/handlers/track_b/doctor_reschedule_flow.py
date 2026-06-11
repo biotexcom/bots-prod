@@ -43,7 +43,6 @@ from potential.features.potential_pipeline.callbacks import (
     TrackBSubAction,
 )
 from potential.features.potential_pipeline.render.flow_screen import (
-    TrackContext,
     make_flow_screen_builder,
     show_stage2_calendar,
 )
@@ -89,10 +88,11 @@ class Doctor2ndRescheduleSG(StatesGroup):
 
 @dataclass(frozen=True, slots=True)
 class DoctorRescheduleConfig:
+    # `stage` doubles as the flow-screen TrackContext (its Literal is a subtype)
+    # — one field, so a stage↔screen mismatch is unrepresentable.
     stage: Literal["doctor_1st", "doctor_2nd"]
     states: type[StatesGroup]
     entry_action: TrackBSubAction
-    track_context: TrackContext
     reason_prompt: Callable[[], str]
     date_title: Callable[[], str]
     event_context: str
@@ -106,7 +106,6 @@ DOCTOR_1ST_RESCHEDULE_CONFIG = DoctorRescheduleConfig(
     stage="doctor_1st",
     states=Doctor1stRescheduleSG,
     entry_action=TrackBSubAction.DOCTOR1_RESCHEDULE,
-    track_context="doctor_1st",
     reason_prompt=ActionPrompts.doctor_1st_reschedule_text,
     date_title=ActionPrompts.doctor_1st_reschedule_date,
     event_context="причина переноса врача",
@@ -120,7 +119,6 @@ DOCTOR_2ND_RESCHEDULE_CONFIG = DoctorRescheduleConfig(
     stage="doctor_2nd",
     states=Doctor2ndRescheduleSG,
     entry_action=TrackBSubAction.DONOR_RESCHEDULE,
-    track_context="doctor_2nd",
     reason_prompt=ActionPrompts.doctor_2nd_reschedule_text,
     date_title=ActionPrompts.doctor_2nd_reschedule_date,
     event_context="причина переноса 2-го врача",
@@ -137,7 +135,7 @@ def create_doctor_reschedule_router(cfg: DoctorRescheduleConfig) -> Router:
         entry_filter=TrackBSub.filter(F.action == cfg.entry_action),
         prompt_text=static_prompt(cfg.reason_prompt),
         btn_cancel_label=FlowPrompts.flow_cancel_label(),
-        screen_builder=make_flow_screen_builder(track_context=cfg.track_context),
+        screen_builder=make_flow_screen_builder(track_context=cfg.stage),
     )
     waiting_input = text_cfg.state("waiting_input")
     waiting_llm_review = text_cfg.state("waiting_llm_review")
@@ -187,7 +185,7 @@ def create_doctor_reschedule_router(cfg: DoctorRescheduleConfig) -> Router:
             cancel_label=FlowPrompts.calendar_cancel_label(),
             card_fetcher=card_fetcher,
             lang=_lang_var.get(),
-            track_context=cfg.track_context,
+            track_context=cfg.stage,
             full_ru_override=ctx.full_ru,
             full_uz_override=ctx.full_uz,
             telegram_id=ctx.telegram_id,
@@ -276,13 +274,26 @@ def create_doctor_reschedule_router(cfg: DoctorRescheduleConfig) -> Router:
         prev = cfg.read_scheduled_event_id(card)
         if prev is None:
             # Race guard: a verdict landed while the flow was open — the stage
-            # is no longer ACTIVE; write nothing (mirror analyses :205-213).
+            # is no longer ACTIVE; write nothing (mirror the prev-is-None race
+            # guard in analyses_reschedule_flow stage 2). Repost the fresh main
+            # card — it shows the stage's real closed state and removes the
+            # calendar/CLI clutter, so the click never lands on a dead screen
+            # (logging.md §5 no-silent-failure).
             logger.warning(
                 cfg.no_active_event,
                 telegram_id=telegram_id,
                 contact_id=entity_id,
             )
             await state.clear()
+            await repost_main_card_fresh(
+                bot,
+                pot_session,
+                telegram_id=telegram_id,
+                card=card,
+                old_msg_id=entry_msg_id,
+                clutter_msg_ids=[i for i in [calendar_msg_id, *cli_msg_ids] if i],
+                webapp_url=settings.call.webapp_url,
+            )
             return
         await state.clear()
         await rescheduler.reschedule_doctor(

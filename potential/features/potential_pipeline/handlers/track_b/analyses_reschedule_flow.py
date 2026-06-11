@@ -204,12 +204,26 @@ def create_analyses_reschedule_router() -> Router:
         )
         prev = card.analyses.appointment_event_id
         if prev is None:
+            # Race guard: a result landed while the flow was open — the stage
+            # is no longer ACTIVE; write nothing. Repost the fresh main card —
+            # it shows the stage's real closed state and removes the
+            # calendar/CLI clutter, so the click never lands on a dead screen
+            # (logging.md §5 no-silent-failure).
             logger.warning(
                 "analyses_reschedule_no_active_appointment",
                 telegram_id=telegram_id,
                 contact_id=entity_id,
             )
             await state.clear()
+            await repost_main_card_fresh(
+                bot,
+                pot_session,
+                telegram_id=telegram_id,
+                card=card,
+                old_msg_id=entry_msg_id,
+                clutter_msg_ids=[i for i in [calendar_msg_id, *cli_msg_ids] if i],
+                webapp_url=settings.call.webapp_url,
+            )
             return
         await state.clear()
         await rescheduler.reschedule_analyses(
