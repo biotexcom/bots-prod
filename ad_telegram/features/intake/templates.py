@@ -211,12 +211,12 @@ class AdIntakeTemplates:
 
     @staticmethod
     def submit_failed() -> str:
+        # Names the exact button still on screen (_summary_kb is kept on error);
+        # the old text promised "менеджер уведомлён" which was untrue (errors go
+        # to the owner's error topic) — design decision 9, owner-approved.
         return _t(
-            ru="Что-то пошло не так, попробуйте позже. Менеджер уведомлён 🙏",
-            uz=(
-                "Nimadir xato ketdi, keyinroq urinib ko'ring. "
-                "Menejer xabardor qilindi 🙏"
-            ),
+            ru="Заявка не отправилась 😔\nНажмите «✅ Отправить» ещё раз.",
+            uz="Ariza yuborilmadi 😔\n«✅ Yuborish» tugmasini yana bir marta bosing.",
         )
 
     @staticmethod

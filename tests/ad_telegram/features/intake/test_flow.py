@@ -123,7 +123,7 @@ async def test_submit_failure_replies_and_logs_no_silent_failure(
         await harness.click_button_by_text("✅ Отправить")
     assert any(e["event"] == "ad_lead_submit_failed" for e in logs)
     last = harness.get_last_bot_message()
-    assert last is not None and "Что-то пошло не так" in last.text
+    assert last is not None and "Заявка не отправилась" in last.text
     harness.assert_last_bot_message_has_button("✅ Отправить")  # retry still offered
 
 
