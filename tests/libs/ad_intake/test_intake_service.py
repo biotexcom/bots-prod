@@ -39,10 +39,8 @@ def _make_repo(
     return repo
 
 
-def _seat(tg: int, count: int = 0) -> ManagerSeat:
-    return ManagerSeat(
-        telegram_id=tg, pseudonym=f"P{tg}", last_assigned_at=None, assigned_count=count
-    )
+def _seat(tg: int) -> ManagerSeat:
+    return ManagerSeat(telegram_id=tg, pseudonym=f"P{tg}", last_assigned_at=None)
 
 
 async def test_new_contact_created_and_named() -> None:

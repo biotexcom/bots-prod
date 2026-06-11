@@ -26,11 +26,8 @@ def _make_repo() -> AsyncMock:
     repo.acquire = MagicMock(side_effect=_acquire)
     repo.find_live_contact_by_phone_on_conn.return_value = None
     repo.get_ad_receiver_seats_on_conn.return_value = [
-        ManagerSeat(
-            telegram_id=7, pseudonym="A", last_assigned_at=None, assigned_count=0
-        )
+        ManagerSeat(telegram_id=7, pseudonym="A", last_assigned_at=None)
     ]
-    repo.get_active_seats_on_conn.return_value = []
     repo.create_ad_contact_on_conn.return_value = 99
     return repo
 

@@ -16,13 +16,8 @@ from libs.ad_intake.service import IntakeService
 _CH = Channel(source="telegram_ad", pool_flag_column="receives_ad_leads", icon="x")
 
 
-def _seat(tid: int, count: int = 0, last: datetime | None = None) -> ManagerSeat:
-    return ManagerSeat(
-        telegram_id=tid,
-        pseudonym=f"m{tid}",
-        last_assigned_at=last,
-        assigned_count=count,
-    )
+def _seat(tid: int, last: datetime | None = None) -> ManagerSeat:
+    return ManagerSeat(telegram_id=tid, pseudonym=f"m{tid}", last_assigned_at=last)
 
 
 def _make_repo(*, pool: list[ManagerSeat]) -> AsyncMock:
@@ -47,8 +42,9 @@ def _make_repo(*, pool: list[ManagerSeat]) -> AsyncMock:
 
 
 async def test_full_pool_manager_still_receives_lead() -> None:
-    # AD4 decision 1: the 10-cap stops gating intake entirely.
-    repo = _make_repo(pool=[_seat(1, count=10)])
+    # AD4 decision 1: the 10-cap stops gating intake entirely — the service
+    # never reads a load count (ManagerSeat no longer carries one).
+    repo = _make_repo(pool=[_seat(1)])
     svc = IntakeService(repo)
     out = await svc.submit(
         channel=_CH, name="A", age=25, phone_e164="+998901112233", has_ad=True
@@ -59,12 +55,11 @@ async def test_full_pool_manager_still_receives_lead() -> None:
     assert kwargs["assigned_to"] == 1
 
 
-async def test_round_robin_least_recent_wins_ignoring_load() -> None:
-    # Recency alone orders the pool — a seat far above cap still wins when it
-    # is the least recently assigned (load is not a tie-breaker any more).
+async def test_round_robin_least_recent_wins() -> None:
+    # Recency alone orders the pool (load is not consulted any more).
     old = datetime(2026, 6, 1, tzinfo=UTC)
     newer = datetime(2026, 6, 9, tzinfo=UTC)
-    repo = _make_repo(pool=[_seat(1, count=15, last=old), _seat(2, count=0, last=newer)])
+    repo = _make_repo(pool=[_seat(1, last=old), _seat(2, last=newer)])
     svc = IntakeService(repo)
     await svc.submit(
         channel=_CH, name="A", age=25, phone_e164="+998901112233", has_ad=True

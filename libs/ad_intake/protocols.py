@@ -23,10 +23,6 @@ class AdIntakeRepo(Protocol):
         self, conn: asyncpg.Connection, *, pool_flag_column: str, recency_source: str
     ) -> list[ManagerSeat]: ...
 
-    async def get_active_seats_on_conn(
-        self, conn: asyncpg.Connection, *, recency_source: str
-    ) -> list[ManagerSeat]: ...
-
     async def create_ad_contact_on_conn(
         self,
         conn: asyncpg.Connection,

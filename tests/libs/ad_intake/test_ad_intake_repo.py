@@ -98,7 +98,7 @@ async def test_find_live_contact_by_phone_ignores_assigned_to_null(
     assert match.assigned_pseudonym is None
 
 
-async def test_pools_and_last_assigned(
+async def test_pool_and_last_assigned(
     test_pool: asyncpg.Pool, cleanup_pg: None
 ) -> None:
     del cleanup_pg
@@ -116,12 +116,9 @@ async def test_pools_and_last_assigned(
         pool_a = await repo.get_ad_receiver_seats_on_conn(
             conn, pool_flag_column="receives_ad_leads", recency_source="telegram_ad"
         )
-        pool_b = await repo.get_active_seats_on_conn(conn, recency_source="telegram_ad")
     a_ids = {s.telegram_id for s in pool_a}
     assert a_ids == {8101}  # only active + receives_ad_leads
     assert next(s for s in pool_a if s.telegram_id == 8101).last_assigned_at is not None
-    b_ids = {s.telegram_id for s in pool_b}
-    assert {8101, 8102} <= b_ids and 8103 not in b_ids  # all active, inactive excluded
 
 
 async def test_seats_recency_is_per_source(

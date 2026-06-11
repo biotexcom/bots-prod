@@ -19,9 +19,7 @@ def test_skipped_outcome_rejects_manager_pseudonym() -> None:
 
 
 def test_value_objects_are_frozen() -> None:
-    seat = ManagerSeat(
-        telegram_id=1, pseudonym="P", last_assigned_at=None, assigned_count=0
-    )
+    seat = ManagerSeat(telegram_id=1, pseudonym="P", last_assigned_at=None)
     with pytest.raises(AttributeError):
         seat.telegram_id = 2  # type: ignore[misc]
     match = AdDedupMatch(contact_id=1, status="new", assigned_pseudonym=None)

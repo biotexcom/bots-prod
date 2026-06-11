@@ -91,28 +91,17 @@ class AdIntakeRepository:
             conn, pool_flag_column=pool_flag_column, recency_source=recency_source
         )
 
-    async def get_active_seats_on_conn(
-        self, conn: asyncpg.Connection, *, recency_source: str
-    ) -> list[ManagerSeat]:
-        return await self._seats(
-            conn, pool_flag_column=None, recency_source=recency_source
-        )
-
     async def _seats(
         self,
         conn: asyncpg.Connection,
         *,
-        pool_flag_column: str | None,
+        pool_flag_column: str,
         recency_source: str,
     ) -> list[ManagerSeat]:
         # pool_flag_column is whitelist-validated by the caller before reaching
-        # the f-string; recency_source is a bound $1 parameter. No raw
-        # interpolation. When pool_flag_column is None, no pool filter is added,
-        # so every active manager qualifies (the fallback pool).
-        pool_filter = f"AND m.{pool_flag_column}" if pool_flag_column else ""
+        # the f-string; recency_source is a bound $1 parameter.
         rows = await conn.fetch(
-            f"""SELECT m.telegram_id, m.pseudonym, last.last_at AS last_assigned_at,
-                       coalesce(load.n, 0) AS assigned_count
+            f"""SELECT m.telegram_id, m.pseudonym, last.last_at AS last_assigned_at
                 FROM call_bot.managers m
                 LEFT JOIN (
                     SELECT assigned_to, max(assigned_at) AS last_at
@@ -120,13 +109,7 @@ class AdIntakeRepository:
                     WHERE source = $1 AND assigned_to IS NOT NULL
                     GROUP BY assigned_to
                 ) last ON last.assigned_to = m.telegram_id
-                LEFT JOIN (
-                    SELECT assigned_to, count(*) AS n
-                    FROM call_bot.contacts
-                    WHERE status = 'assigned' AND assigned_to IS NOT NULL
-                    GROUP BY assigned_to
-                ) load ON load.assigned_to = m.telegram_id
-                WHERE m.is_active {pool_filter}""",
+                WHERE m.is_active AND m.{pool_flag_column}""",
             recency_source,
         )
         return [
@@ -134,7 +117,6 @@ class AdIntakeRepository:
                 telegram_id=r["telegram_id"],
                 pseudonym=r["pseudonym"],
                 last_assigned_at=r["last_assigned_at"],
-                assigned_count=r["assigned_count"],
             )
             for r in rows
         ]
