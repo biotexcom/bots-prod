@@ -9,6 +9,7 @@ from libs.ad_intake.models import (
     IntakeOutcome,
     ManagerSeat,
 )
+from libs.ad_intake.pool_flags import POOL_FLAG_SOURCES
 from libs.ad_intake.protocols import AdIntakeRepo
 from libs.ad_intake.repo import AdIntakeRepository
 from libs.ad_intake.round_robin import pick_least_recently_assigned
@@ -23,5 +24,6 @@ __all__ = [
     "IntakeOutcome",
     "IntakeService",
     "ManagerSeat",
+    "POOL_FLAG_SOURCES",
     "pick_least_recently_assigned",
 ]
