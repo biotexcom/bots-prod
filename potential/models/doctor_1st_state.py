@@ -15,6 +15,8 @@ class Doctor1stState:
     scheduled_event_id: int | None = None
     closed_at: date | None = None
     verdict: str | None = None  # "ok" | "treatment_needed" | "rejected"
+    extension_count: int = 0
+    # ACTIVE = reschedule reason; CLOSED_NEGATIVE = rejection reason (never coexist)
     full_ru: str = ""
     full_uz: str = ""
     closed_event_id: int = 0

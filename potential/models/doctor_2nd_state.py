@@ -18,4 +18,8 @@ class Doctor2ndState:
     donor_verdict_at: date | None = None
     donor_full_ru: str = ""
     donor_full_uz: str = ""
+    extension_count: int = 0
+    # reschedule reason while ACTIVE (rejection reason lives in donor_full_*)
+    full_ru: str = ""
+    full_uz: str = ""
     closed_event_id: int = 0
