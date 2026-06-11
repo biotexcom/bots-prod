@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncpg
 import structlog
 
+from libs.ad_intake.pool_flags import POOL_FLAG_SOURCES
 from libs.models.enums import ManagerRole
 from libs.models.manager import Manager
 
@@ -53,3 +54,22 @@ class ManagerRepository:
             return None
         logger.debug("manager_by_id_fetched", manager_id=manager_id)
         return Manager.model_validate(dict(row))
+
+    async def get_ad_pool_sources(self, telegram_id: int) -> frozenset[str]:
+        # Column names come from the constant POOL_FLAG_SOURCES registry
+        # (whitelist, never user input) — database.md dynamic-SQL rule.
+        cols = ", ".join(sorted(POOL_FLAG_SOURCES))
+        row = await self._pool.fetchrow(
+            f"SELECT {cols} FROM call_bot.managers"
+            " WHERE telegram_id = $1 AND is_active",
+            telegram_id,
+        )
+        if row is None:
+            return frozenset()
+        sources = frozenset().union(
+            *(POOL_FLAG_SOURCES[col] for col in POOL_FLAG_SOURCES if row[col])
+        )
+        logger.debug(
+            "ad_pool_sources_fetched", telegram_id=telegram_id, sources=sorted(sources)
+        )
+        return sources

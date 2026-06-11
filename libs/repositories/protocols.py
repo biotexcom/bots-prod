@@ -29,6 +29,17 @@ class ManagerRoleReader(Protocol):
 
 
 @runtime_checkable
+class AdPoolSourcesReader(Protocol):
+    """BatchService — which ad sources this manager's pool flags cover (AD4).
+
+    Empty frozenset ⇒ not a pool manager (or inactive/unknown) ⇒ the priority
+    batch step is skipped entirely for her.
+    """
+
+    async def get_ad_pool_sources(self, telegram_id: int) -> frozenset[str]: ...
+
+
+@runtime_checkable
 class ManagerListReader(Protocol):
     """Manager list read access (retained for future admin surface)."""
 

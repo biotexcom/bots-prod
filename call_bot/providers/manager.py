@@ -5,6 +5,7 @@ from dishka import AnyOf, Provider, Scope, provide
 
 from call_bot.repositories.manager_repo import ManagerRepository
 from libs.repositories.protocols import (
+    AdPoolSourcesReader,
     ManagerAuthChecker,
     ManagerListReader,
     ManagerRoleReader,
@@ -25,5 +26,6 @@ class ManagerProvider(Provider):
         ManagerAuthChecker,
         ManagerRoleReader,
         ManagerListReader,
+        AdPoolSourcesReader,
     ]:
         return ManagerRepository(pool)
