@@ -1,6 +1,7 @@
 """Sub-card for Doctor 1st ACTIVE state (S40 Bug 9).
 
-4 buttons: 🟢 Подходит │ Лечение │ ◀ Назад │ 🔴 Не подходит — all BLUE.
+5 buttons: 🟢 Подходит │ Лечение │ 📅 Перенести │ 🔴 Не подходит │ ◀ Назад —
+all BLUE. Layout (owner-fixed): verdicts / reschedule+reject / back alone.
 """
 
 from __future__ import annotations
@@ -78,9 +79,10 @@ def build_sub_doctor_1st_keyboard(*, contact_id: int) -> InlineKeyboardMarkup:
                 _btn(t.btn_treatment(), A.VERDICT_TREATMENT, contact_id=cid),
             ],
             [
-                _btn(t.btn_back(), A.RESULT_BACK, contact_id=cid),
+                _btn(t.btn_reschedule(), A.DOCTOR1_RESCHEDULE, contact_id=cid),
                 _btn(t.btn_rejected(), A.VERDICT_REJECTED, contact_id=cid),
             ],
+            [_btn(t.btn_back(), A.RESULT_BACK, contact_id=cid)],
         ],
     )
 

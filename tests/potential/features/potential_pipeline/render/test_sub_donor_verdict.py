@@ -114,30 +114,34 @@ def test_all_buttons_blue(ru_lang: None) -> None:
             assert btn.style == "primary"
 
 
-def test_keyboard_layout_2_plus_1_ru(ru_lang: None) -> None:
-    """2+1 layout (ok/rejected, back). Reschedule pending handler impl."""
+def test_keyboard_layout_2x2_ru(ru_lang: None) -> None:
+    """Canonical 2×2 (design §1.3): ok+reschedule / back+rejected."""
     _ = ru_lang
     kb = build_sub_donor_verdict_keyboard(contact_id=42)
-    assert len(kb.inline_keyboard) == 2
-    assert len(kb.inline_keyboard[0]) == 2
-    assert len(kb.inline_keyboard[1]) == 1
-    ok_btn, rej_btn = kb.inline_keyboard[0]
-    (back_btn,) = kb.inline_keyboard[1]
+    assert [len(row) for row in kb.inline_keyboard] == [2, 2]
+    ok_btn, resched_btn = kb.inline_keyboard[0]
+    back_btn, rej_btn = kb.inline_keyboard[1]
     assert "🟢" in ok_btn.text
-    assert "❌" in rej_btn.text
+    assert "📅" in resched_btn.text
     assert "Назад" in back_btn.text
+    assert "❌" in rej_btn.text
 
 
 def test_keyboard_callbacks_use_donor_actions(ru_lang: None) -> None:
     _ = ru_lang
     kb = build_sub_donor_verdict_keyboard(contact_id=42)
-    ok_btn, rej_btn = kb.inline_keyboard[0]
-    (back_btn,) = kb.inline_keyboard[1]
+    ok_btn, resched_btn = kb.inline_keyboard[0]
+    back_btn, rej_btn = kb.inline_keyboard[1]
     assert ok_btn.callback_data is not None
+    assert resched_btn.callback_data is not None
     assert rej_btn.callback_data is not None
     assert back_btn.callback_data is not None
     assert TrackBSub.unpack(ok_btn.callback_data) == TrackBSub(
         action=TrackBSubAction.DONOR_OK,
+        contact_id=42,
+    )
+    assert TrackBSub.unpack(resched_btn.callback_data) == TrackBSub(
+        action=TrackBSubAction.DONOR_RESCHEDULE,
         contact_id=42,
     )
     assert TrackBSub.unpack(rej_btn.callback_data) == TrackBSub(
@@ -153,8 +157,9 @@ def test_keyboard_callbacks_use_donor_actions(ru_lang: None) -> None:
 def test_keyboard_uz_button_labels(uz_lang: None) -> None:
     _ = uz_lang
     kb = build_sub_donor_verdict_keyboard(contact_id=42)
-    ok_btn, rej_btn = kb.inline_keyboard[0]
-    (back_btn,) = kb.inline_keyboard[1]
+    ok_btn, resched_btn = kb.inline_keyboard[0]
+    back_btn, rej_btn = kb.inline_keyboard[1]
     assert "Mos keladi" in ok_btn.text
+    assert "Ko'chirish" in resched_btn.text
     assert "Mos emas" in rej_btn.text
     assert "Orqaga" in back_btn.text

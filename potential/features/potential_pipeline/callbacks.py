@@ -218,6 +218,11 @@ class TrackBSubAction(StrEnum):
     DONOR_REJECTED = "donor_rejected"  # [🔴 Не подходит] — S15c2 LLM
     DONOR_BACK = "donor_back"  # [◀ Назад]
 
+    # Doctor sub-cards (doctor-reschedule phase). Worst case
+    # `trkb:doctor1_reschedule:9223372036854775807` = 43 bytes < 64:
+    DOCTOR1_RESCHEDULE = "doctor1_reschedule"  # [📅 Перенести] on 🥼 sub-card
+    DONOR_RESCHEDULE = "donor_reschedule"  # [📅 Перенести] on 🥼🥼 sub-card
+
 
 class TrackBSub(CallbackData, prefix="trkb"):
     """Click on a Track B sub-card button.

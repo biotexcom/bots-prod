@@ -26,6 +26,10 @@ class SubDoctor1stTemplates:
         return _t(ru="🔴 Не подходит", uz="🔴 Mos emas")
 
     @staticmethod
+    def btn_reschedule() -> str:
+        return _t(ru="📅 Перенести", uz="📅 Ko'chirish")
+
+    @staticmethod
     def prompt_treatment_supplement() -> str:
         return _t(
             ru="<b>«⚠️ Дополни текущее лечение»</b>",

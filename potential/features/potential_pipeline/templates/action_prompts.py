@@ -201,6 +201,17 @@ class ActionPrompts:
     def verdict_rejected_date() -> str:
         return _t(ru=_b("Дата отказа"), uz=_b("Rad etish sanasi"))
 
+    @staticmethod
+    def doctor_1st_reschedule_text() -> str:
+        return _t(
+            ru=_b("Укажите причину переноса врача"),
+            uz=_b("Shifokorni ko'chirish sababini yozing"),
+        )
+
+    @staticmethod
+    def doctor_1st_reschedule_date() -> str:
+        return _t(ru=_b("На какую дату перенести?"), uz=_b("Qaysi sanaga ko'chiramiz?"))
+
     # ---- Track B2 — 2-й врач ------------------------------------------------
 
     @staticmethod
@@ -221,6 +232,17 @@ class ActionPrompts:
     @staticmethod
     def donor_verdict_rejected_date() -> str:
         return _t(ru=_b("Дата отказа"), uz=_b("Rad etish sanasi"))
+
+    @staticmethod
+    def doctor_2nd_reschedule_text() -> str:
+        return _t(
+            ru=_b("Укажите причину переноса 2-го врача"),
+            uz=_b("2-shifokorni ko'chirish sababini yozing"),
+        )
+
+    @staticmethod
+    def doctor_2nd_reschedule_date() -> str:
+        return _t(ru=_b("На какую дату перенести?"), uz=_b("Qaysi sanaga ko'chiramiz?"))
 
     # ---- Track B4 — Лечение -------------------------------------------------
 

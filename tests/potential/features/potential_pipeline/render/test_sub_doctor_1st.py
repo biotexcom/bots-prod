@@ -6,6 +6,10 @@ from datetime import date
 from unittest.mock import MagicMock
 
 from libs.i18n import _lang_var
+from potential.features.potential_pipeline.callbacks import (
+    TrackBSub,
+    TrackBSubAction,
+)
 from potential.features.potential_pipeline.render.sub_doctor_1st import (
     build_sub_doctor_1st_keyboard,
     build_sub_doctor_1st_text,
@@ -15,24 +19,33 @@ from potential.models.enums import TrackBStageKind
 
 
 class TestBuildSubDoctor1stKeyboard:
-    def test_has_4_buttons(self) -> None:
+    def test_has_5_buttons(self) -> None:
         kb = build_sub_doctor_1st_keyboard(contact_id=1)
         buttons = [b for row in kb.inline_keyboard for b in row]
-        assert len(buttons) == 4
+        assert len(buttons) == 5
 
-    def test_button_labels_correct(self) -> None:
+    def test_button_labels_and_order(self) -> None:
+        # Owner-fixed layout: verdicts / reschedule+reject / back alone.
         kb = build_sub_doctor_1st_keyboard(contact_id=1)
         labels = [b.text for row in kb.inline_keyboard for b in row]
-        assert "🟢 Подходит" in labels
-        assert "🤒 Лечение" in labels
-        assert "◀ Назад" in labels
-        assert "🔴 Не подходит" in labels
+        assert labels == [
+            "🟢 Подходит",
+            "🤒 Лечение",
+            "📅 Перенести",
+            "🔴 Не подходит",
+            "◀ Назад",
+        ]
 
-    def test_2x2_layout(self) -> None:
+    def test_layout_2_2_1(self) -> None:
         kb = build_sub_doctor_1st_keyboard(contact_id=1)
-        assert len(kb.inline_keyboard) == 2
-        assert len(kb.inline_keyboard[0]) == 2
-        assert len(kb.inline_keyboard[1]) == 2
+        assert [len(row) for row in kb.inline_keyboard] == [2, 2, 1]
+
+    def test_reschedule_callback(self) -> None:
+        kb = build_sub_doctor_1st_keyboard(contact_id=5)
+        cbs = [b.callback_data for row in kb.inline_keyboard for b in row]
+        assert cbs[2] == TrackBSub(
+            action=TrackBSubAction.DOCTOR1_RESCHEDULE, contact_id=5
+        ).pack()
 
     def test_uz_labels_differ(self) -> None:
         _lang_var.set("ru")

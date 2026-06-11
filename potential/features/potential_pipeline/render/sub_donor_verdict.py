@@ -79,13 +79,17 @@ def build_sub_donor_verdict_keyboard(*, contact_id: int) -> InlineKeyboardMarkup
     t = SubDonorVerdictTemplates
     cid = contact_id
     A = TrackBSubAction
+    # Canonical 2×2 (doctor-reschedule design §1.3) — all BLUE.
     return InlineKeyboardMarkup(
         inline_keyboard=[
             [
                 _btn(t.btn_donor_ok(), A.DONOR_OK, contact_id=cid),
+                _btn(t.btn_donor_reschedule(), A.DONOR_RESCHEDULE, contact_id=cid),
+            ],
+            [
+                _btn(t.btn_back(), A.DONOR_BACK, contact_id=cid),
                 _btn(t.btn_donor_rejected(), A.DONOR_REJECTED, contact_id=cid),
             ],
-            [_btn(t.btn_back(), A.DONOR_BACK, contact_id=cid)],
         ],
     )
 
