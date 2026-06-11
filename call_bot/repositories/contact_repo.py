@@ -139,12 +139,15 @@ class ContactRepository:
         self,
         telegram_id: int,
         count: int,
+        sources: frozenset[str],
     ) -> list[Contact]:
+        # AD4 gate (a): the caller (BatchService) passes only the sources the
+        # manager's pool flags cover — never the full AD_SOURCES blindly.
         rows = await self._pool.fetch(
             "SELECT * FROM call_bot.assign_priority_batch($1, $2, $3::text[])",
             telegram_id,
             count,
-            list(AD_SOURCES),
+            sorted(sources),
         )
         logger.info(
             "ad_priority_picked",

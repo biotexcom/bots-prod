@@ -29,7 +29,9 @@ class _Fetcher:
 
 
 class _Reader:
-    async def assign_priority_batch(self, tg: int, count: int) -> list[Contact]:
+    async def assign_priority_batch(
+        self, tg: int, count: int, sources: frozenset[str]
+    ) -> list[Contact]:
         return []
 
     async def assign_batch(

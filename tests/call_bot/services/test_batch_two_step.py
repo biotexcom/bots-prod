@@ -1,9 +1,11 @@
 """Two-step build: ad leads on top, cursor from the normal portion only."""
 
 from datetime import UTC, datetime
+from unittest.mock import AsyncMock
 
 import pytest
 
+from call_bot.common.constants import BATCH_SIZE
 from call_bot.models.batch_result import BatchResult
 from call_bot.models.contact import Contact
 from call_bot.services.batch_service import BatchService
@@ -26,7 +28,9 @@ class _Reader:
         self._priority = priority
         self._normal = normal
 
-    async def assign_priority_batch(self, tg: int, count: int) -> list[Contact]:
+    async def assign_priority_batch(
+        self, tg: int, count: int, sources: frozenset[str]
+    ) -> list[Contact]:
         return self._priority
 
     async def assign_batch(
@@ -35,14 +39,63 @@ class _Reader:
         return self._normal
 
 
+class _PoolReader:
+    def __init__(self, sources: frozenset[str]) -> None:
+        self._sources = sources
+
+    async def get_ad_pool_sources(self, telegram_id: int) -> frozenset[str]:
+        return self._sources
+
+
 @pytest.fixture
 def service_factory():  # type: ignore[no-untyped-def]
     def make(priority: list[Contact], normal: list[Contact]) -> BatchService:
         svc = BatchService.__new__(BatchService)
         svc._reader = _Reader(priority, normal)  # type: ignore[attr-defined]
+        svc._ad_pool_reader = _PoolReader(  # type: ignore[attr-defined]
+            frozenset({"telegram_ad"})
+        )
         return svc
 
     return make
+
+
+async def test_non_pool_manager_skips_priority_step() -> None:
+    # AD4 gate (a): no ad-pool flag → the priority step is never consulted.
+    reader = AsyncMock()
+    reader.assign_batch.return_value = []
+    ad_pool_reader = AsyncMock()
+    ad_pool_reader.get_ad_pool_sources.return_value = frozenset()
+    svc = BatchService(
+        reader=reader,
+        assignment_releaser=AsyncMock(),
+        assignment_fetcher=AsyncMock(),
+        call_state=AsyncMock(),
+        manager_reader=AsyncMock(),
+        ad_pool_reader=ad_pool_reader,
+    )
+    await svc.build_priority_batch(1, 0)
+    reader.assign_priority_batch.assert_not_awaited()
+
+
+async def test_pool_manager_priority_limited_to_her_sources() -> None:
+    reader = AsyncMock()
+    reader.assign_priority_batch.return_value = []
+    reader.assign_batch.return_value = []
+    ad_pool_reader = AsyncMock()
+    ad_pool_reader.get_ad_pool_sources.return_value = frozenset({"telegram_ad"})
+    svc = BatchService(
+        reader=reader,
+        assignment_releaser=AsyncMock(),
+        assignment_fetcher=AsyncMock(),
+        call_state=AsyncMock(),
+        manager_reader=AsyncMock(),
+        ad_pool_reader=ad_pool_reader,
+    )
+    await svc.build_priority_batch(1, 0)
+    reader.assign_priority_batch.assert_awaited_once_with(
+        1, BATCH_SIZE, frozenset({"telegram_ad"})
+    )
 
 
 async def test_ad_leads_prepended_cursor_from_normal(service_factory) -> None:  # type: ignore[no-untyped-def]

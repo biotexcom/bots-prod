@@ -36,10 +36,18 @@ async def e2e_bot(
 
 @pytest_asyncio.fixture(loop_scope="session")
 async def seeded_trainee(test_pool: asyncpg.Pool, cleanup_pg: None):  # type: ignore[no-untyped-def]
-    """Insert a test trainee with telegram_id=70_007 (matches e2e_bot user_id)."""
+    """Insert a test trainee with telegram_id=70_007 (matches e2e_bot user_id).
+
+    receives_ad_leads=True keeps the pre-AD4 behaviour for every E2E scenario:
+    the priority batch step runs for this trainee (the badge E2E depends on it).
+    """
     del cleanup_pg
     return await create_test_manager_pg(
-        test_pool, telegram_id=70_007, role="trainee", pseudonym="E2E Trainee"
+        test_pool,
+        telegram_id=70_007,
+        role="trainee",
+        pseudonym="E2E Trainee",
+        receives_ad_leads=True,
     )
 
 

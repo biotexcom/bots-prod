@@ -19,6 +19,14 @@ def _fake_contact(cid: int) -> Contact:
     )
 
 
+def _default_ad_pool_reader() -> AsyncMock:
+    # Pre-AD4 behaviour for every legacy test: the manager IS a pool manager,
+    # so the priority step runs exactly as before the gate existed.
+    reader = AsyncMock()
+    reader.get_ad_pool_sources.return_value = frozenset({"telegram_ad"})
+    return reader
+
+
 def _make_service(
     *,
     reader: AsyncMock | None = None,
@@ -26,6 +34,7 @@ def _make_service(
     assignment_fetcher: AsyncMock | None = None,
     call_state: AsyncMock | None = None,
     manager_reader: AsyncMock | None = None,
+    ad_pool_reader: AsyncMock | None = None,
 ) -> BatchService:
     return BatchService(
         reader=reader or AsyncMock(),
@@ -33,6 +42,7 @@ def _make_service(
         assignment_fetcher=assignment_fetcher or AsyncMock(),
         call_state=call_state or AsyncMock(),
         manager_reader=manager_reader or AsyncMock(),
+        ad_pool_reader=ad_pool_reader or _default_ad_pool_reader(),
     )
 
 

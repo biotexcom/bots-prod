@@ -171,12 +171,14 @@ async def create_test_manager_pg(
     sip_line: str | None = None,
     role: str = "trainee",
     is_active: bool = True,
+    receives_ad_leads: bool = False,
 ) -> Manager:
     """Create a test manager in call_bot.managers via asyncpg."""
     row = await pool.fetchrow(
         """INSERT INTO call_bot.managers
-           (telegram_id, pseudonym, real_name, sip_line, role, is_active)
-           VALUES ($1, $2, $3, $4, $5, $6)
+           (telegram_id, pseudonym, real_name, sip_line, role, is_active,
+            receives_ad_leads)
+           VALUES ($1, $2, $3, $4, $5, $6, $7)
            RETURNING *""",
         telegram_id,
         pseudonym,
@@ -184,5 +186,6 @@ async def create_test_manager_pg(
         sip_line,
         role,
         is_active,
+        receives_ad_leads,
     )
     return Manager.model_validate(dict(row))

@@ -10,7 +10,7 @@ from call_bot.repositories.protocols import (
 from call_bot.repositories.redis_call_state import RedisCallState
 from call_bot.services.batch_service import BatchService
 from call_bot.services.protocols import BatchFetcher
-from libs.repositories.protocols import ManagerRoleReader
+from libs.repositories.protocols import AdPoolSourcesReader, ManagerRoleReader
 
 
 class BatchProvider(Provider):
@@ -26,6 +26,7 @@ class BatchProvider(Provider):
         assignment_fetcher: ContactAssignmentFetcher,
         call_state: RedisCallState,
         manager_reader: ManagerRoleReader,
+        ad_pool_reader: AdPoolSourcesReader,
     ) -> AnyOf[BatchService, BatchFetcher]:
         """Create BatchService, exposed as both concrete and protocol."""
         return BatchService(
@@ -34,4 +35,5 @@ class BatchProvider(Provider):
             assignment_fetcher=assignment_fetcher,
             call_state=call_state,
             manager_reader=manager_reader,
+            ad_pool_reader=ad_pool_reader,
         )

@@ -42,7 +42,7 @@ async def test_picks_only_fresh_ad_leads(test_pool: asyncpg.Pool) -> None:
     plain = await _insert(test_pool, source=None)
     called_ad = await _insert(test_pool, source="telegram_ad", called=True)
 
-    picked = await repo.assign_priority_batch(_TG, 10)
+    picked = await repo.assign_priority_batch(_TG, 10, frozenset({"telegram_ad"}))
     ids = {c.id for c in picked}
 
     assert fresh in ids
@@ -56,6 +56,6 @@ async def test_freshest_first(test_pool: asyncpg.Pool) -> None:
     older = await _insert(test_pool, source="telegram_ad")
     newer = await _insert(test_pool, source="telegram_ad")
 
-    picked = await repo.assign_priority_batch(_TG, 10)
+    picked = await repo.assign_priority_batch(_TG, 10, frozenset({"telegram_ad"}))
     ids = [c.id for c in picked if c.id in {older, newer}]
     assert ids == [newer, older]  # freshest (highest id) first

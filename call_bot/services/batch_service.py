@@ -17,7 +17,7 @@ from call_bot.repositories.redis_call_state import RedisCallState
 from call_bot.repositories.redis_session import RedisTraineeSession
 from libs.common.ad_sources import is_ad_source
 from libs.models.enums import ManagerRole
-from libs.repositories.protocols import ManagerRoleReader
+from libs.repositories.protocols import AdPoolSourcesReader, ManagerRoleReader
 
 logger = structlog.get_logger(__name__)
 
@@ -26,6 +26,7 @@ class BatchService:
     """Assigns contact batches (priority ad-leads first) and resumes existing ones."""
 
     __slots__ = (
+        "_ad_pool_reader",
         "_assignment_fetcher",
         "_assignment_releaser",
         "_call_state",
@@ -40,12 +41,14 @@ class BatchService:
         assignment_fetcher: ContactAssignmentFetcher,
         call_state: RedisCallState,
         manager_reader: ManagerRoleReader,
+        ad_pool_reader: AdPoolSourcesReader,
     ) -> None:
         self._reader = reader
         self._assignment_releaser = assignment_releaser
         self._assignment_fetcher = assignment_fetcher
         self._call_state = call_state
         self._manager_reader = manager_reader
+        self._ad_pool_reader = ad_pool_reader
 
     @staticmethod
     def fresh_ad_ids(contacts: list[Contact]) -> list[int]:
@@ -79,12 +82,19 @@ class BatchService:
         tg: int,
         after_id: int,
     ) -> BatchResult:
-        """Two-step build: prepend fresh ad leads, keyset-fill the rest.
+        """Two-step build: fresh ad leads first (POOL managers only), keyset-fill.
 
+        AD4 gate (a): the priority step runs ONLY for managers carrying an
+        ad-pool flag, limited to the sources their flags cover — a non-pool
+        manager's build is assign_batch alone (which itself excludes fresh ad
+        leads, migration 016 — gate b).
         cursor = max id of the NORMAL portion only (never a prepended ad lead).
         With no normal fill, the prior cursor (after_id) is preserved.
         """
-        priority = await self._reader.assign_priority_batch(tg, BATCH_SIZE)
+        sources = await self._ad_pool_reader.get_ad_pool_sources(tg)
+        priority: list[Contact] = []
+        if sources:
+            priority = await self._reader.assign_priority_batch(tg, BATCH_SIZE, sources)
         remaining = BATCH_SIZE - len(priority)
         normal: list[Contact] = []
         if remaining > 0:
