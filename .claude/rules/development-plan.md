@@ -78,7 +78,6 @@ Strict order. No skip. No reorder. No parallel. The whole post-work runs in a fr
 ### ad_telegram (public lead capture — 3 phases, AD1→AD2→AD3)
 | Phase | Status | Design | Plan |
 |---|---|---|---|
-| ad4-doctor-reschedule (COMBINED) — AD4 pool-only ad assignment (no cap, no pool-B fallback, priority gated, migration 016, resume trim 10) + potential doctor-1st/2nd [📅 Перенести] (canonical reschedule copy, ACTION_EXTENDED chain_ids) — ONE plan, AD4 tasks first | designed | `docs/plans/2026-06-10-ad-leads-pool-only-design.md` + `docs/plans/2026-06-10-doctor-reschedule-design.md` | — |
 
 ### ad_whatsapp (WhatsApp ad intake — 3 phases, W1→W2→W3)
 | Phase | Status | Design | Plan |
