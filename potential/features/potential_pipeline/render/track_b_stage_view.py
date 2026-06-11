@@ -68,7 +68,12 @@ def build_doctor_1st_active_line(
 ) -> TrackLine | None:
     if d.kind == TrackBStageKind.ACTIVE and d.scheduled_date is not None:
         return _active_line(
-            ActionIcon.DOCTOR_1ST.value, d.scheduled_date, today, circle=circle
+            ActionIcon.DOCTOR_1ST.value,
+            d.scheduled_date,
+            today,
+            circle=circle,
+            full_ru=d.full_ru if d.extension_count > 0 else "",
+            full_uz=d.full_uz if d.extension_count > 0 else "",
         )
     return None
 
@@ -78,7 +83,12 @@ def build_doctor_2nd_active_line(
 ) -> TrackLine | None:
     if d.kind == TrackBStageKind.ACTIVE and d.scheduled_date is not None:
         return _active_line(
-            ActionIcon.DOCTOR_2ND.value, d.scheduled_date, today, circle=circle
+            ActionIcon.DOCTOR_2ND.value,
+            d.scheduled_date,
+            today,
+            circle=circle,
+            full_ru=d.full_ru if d.extension_count > 0 else "",
+            full_uz=d.full_uz if d.extension_count > 0 else "",
         )
     return None
 

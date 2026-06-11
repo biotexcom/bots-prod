@@ -26,7 +26,15 @@ def build_doctor_2nd_lines(state: Doctor2ndState, today: date) -> list[TrackLine
         fmt = format_date_with_relative(
             ActionIcon.DOCTOR_2ND.value, state.scheduled_date, today, warn=True
         )
-        return [TrackLine(sort_date=state.scheduled_date, text=f"{circle} {fmt}")]
+        # Reschedule reason quoted only after a reschedule (analyses pattern).
+        return [
+            TrackLine(
+                sort_date=state.scheduled_date,
+                text=f"{circle} {fmt}",
+                full_ru=state.full_ru if state.extension_count > 0 else "",
+                full_uz=state.full_uz if state.extension_count > 0 else "",
+            )
+        ]
 
     if state.kind == TrackBStageKind.CLOSED_SUCCESS:
         d = state.closed_at or state.scheduled_date

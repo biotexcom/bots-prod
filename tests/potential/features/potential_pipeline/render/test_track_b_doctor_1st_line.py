@@ -42,3 +42,24 @@ class TestBug17OverdueWarning:
         lines = build_doctor_1st_lines(state, treatment, today=date(2026, 5, 15))
         assert len(lines) == 1
         assert "⚠️" not in lines[0].text
+
+
+class TestRescheduleReasonQuote:
+    """ACTIVE line carries full_* ONLY after a reschedule (analyses pattern)."""
+
+    def test_active_line_quotes_reason_only_after_reschedule(self) -> None:
+        today = date(2026, 6, 11)
+        plain = Doctor1stState(
+            kind=TrackBStageKind.ACTIVE, scheduled_date=date(2026, 6, 20)
+        )
+        extended = Doctor1stState(
+            kind=TrackBStageKind.ACTIVE,
+            scheduled_date=date(2026, 6, 20),
+            extension_count=1,
+            full_ru="Заболела",
+            full_uz="Kasal bo'ldi",
+        )
+        no_treatment = TreatmentState()
+        assert build_doctor_1st_lines(plain, no_treatment, today)[0].full_ru == ""
+        line = build_doctor_1st_lines(extended, no_treatment, today)[0]
+        assert line.full_ru == "Заболела" and line.full_uz == "Kasal bo'ldi"

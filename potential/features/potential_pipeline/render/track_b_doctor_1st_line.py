@@ -38,7 +38,15 @@ def build_doctor_1st_lines(
         fmt = format_date_with_relative(
             ActionIcon.DOCTOR_1ST.value, state.scheduled_date, today, warn=True
         )
-        return [TrackLine(sort_date=state.scheduled_date, text=f"{circle} {fmt}")]
+        # Reschedule reason quoted only after a reschedule (analyses pattern).
+        return [
+            TrackLine(
+                sort_date=state.scheduled_date,
+                text=f"{circle} {fmt}",
+                full_ru=state.full_ru if state.extension_count > 0 else "",
+                full_uz=state.full_uz if state.extension_count > 0 else "",
+            )
+        ]
 
     if state.kind == TrackBStageKind.CLOSED_SUCCESS:
         if (

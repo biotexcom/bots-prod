@@ -75,3 +75,50 @@ def test_treatment_active_line_uses_end_date_and_carries_full_text():
     assert line is not None
     assert ActionIcon.TREATMENT.value in line.text
     assert line.full_ru == "лечение" and line.full_uz == "davolash"
+
+
+def test_doctor_1st_active_line_carries_reschedule_reason():
+    from potential.features.potential_pipeline.render.track_b_stage_view import (
+        build_doctor_1st_active_line,
+    )
+    from potential.models.doctor_1st_state import Doctor1stState
+
+    plain = Doctor1stState(
+        kind=TrackBStageKind.ACTIVE, scheduled_date=date(2026, 6, 20)
+    )
+    extended = Doctor1stState(
+        kind=TrackBStageKind.ACTIVE,
+        scheduled_date=date(2026, 6, 20),
+        extension_count=1,
+        full_ru="Заболела",
+        full_uz="Kasal bo'ldi",
+    )
+    today = date(2026, 6, 11)
+    plain_line = build_doctor_1st_active_line(plain, today)
+    assert plain_line is not None and plain_line.full_ru == ""
+    line = build_doctor_1st_active_line(extended, today)
+    assert line is not None
+    assert line.full_ru == "Заболела" and line.full_uz == "Kasal bo'ldi"
+
+
+def test_doctor_2nd_active_line_carries_reschedule_reason():
+    from potential.features.potential_pipeline.render.track_b_stage_view import (
+        build_doctor_2nd_active_line,
+    )
+
+    plain = Doctor2ndState(
+        kind=TrackBStageKind.ACTIVE, scheduled_date=date(2026, 6, 20)
+    )
+    extended = Doctor2ndState(
+        kind=TrackBStageKind.ACTIVE,
+        scheduled_date=date(2026, 6, 20),
+        extension_count=1,
+        full_ru="Заболела",
+        full_uz="Kasal bo'ldi",
+    )
+    today = date(2026, 6, 11)
+    plain_line = build_doctor_2nd_active_line(plain, today)
+    assert plain_line is not None and plain_line.full_ru == ""
+    line = build_doctor_2nd_active_line(extended, today)
+    assert line is not None
+    assert line.full_ru == "Заболела" and line.full_uz == "Kasal bo'ldi"
