@@ -118,11 +118,14 @@ class ContactRepository:
         count: int,
         after_id: int = 0,
     ) -> list[Contact]:
+        # AD4 gate (b): fresh ad leads never enter the normal step; the source
+        # list rides along from AD_SOURCES (single registry, no SQL drift).
         rows = await self._pool.fetch(
-            "SELECT * FROM call_bot.assign_batch($1, $2, $3)",
+            "SELECT * FROM call_bot.assign_batch($1, $2, $3, $4::text[])",
             telegram_id,
             count,
             after_id,
+            list(AD_SOURCES),
         )
         logger.info(
             "batch_assigned",
