@@ -32,6 +32,7 @@ Turn the normalizer into a **pipeline curator**: same screens, same buttons, sam
 | D10 | **«Подтверждаешь?» stays code-appended, rendered bold** (template tweak). The model never writes a confirmation line (strip_confirm_line stays as safety net). |
 | D11 | **History context goes into the FIRST prompt only.** Corrections ride the SDK session memory exactly as today. |
 | D12 | **Per-file review protocol:** the full final CLAUDE.md is locked in this design (§6). The other rule files are DRAFTS here; each gets a dedicated walkthrough with Ruslan (in Russian) after a full specs+code read — outcomes fold back into this design before/during Plan. |
+| D13 | **History boundary = the latest `added_to_pipeline`, never the manager.** Three cases: (1) no transfer — every event since she entered the pipeline, all by one manager; (2) transfer — a transfer is an event INSIDE the current flow, it does not cut it: pass the previous manager's events + the «transferred from X to Y on <date>» line + the current manager's events; (3) repeat entry (gap of 2 days or 2 months, same manager or not — irrelevant) — each entry starts its own `added_to_pipeline`; pass ONLY the current entry. **Strictly NOTHING about the previous cycle** — not even a one-line marker: the old flow is medically stale, the manager re-added her knowingly, and a false «ты уверена?» about a legitimate re-entry erodes trust in the advisor. If practice proves otherwise, adding a marker later is a one-function change in the builder. |
 
 ## 4. Architecture
 
@@ -59,7 +60,7 @@ INPUT: <manager's raw text>
 
 ### 4.2 History/state builder (new code)
 
-- New service `potential/services/advisor_context.py` — one DB query over `candidate_events` (current pipeline cycle: since the latest `added_to_pipeline`, including pre-transfer events; `contact_reassigned` rendered as a line) → compact English chronology + current track states (from the card fold). Embedded note texts (`full_ru`) are quoted as-is (they are data).
+- New service `potential/services/advisor_context.py` — one DB query over `candidate_events` (history boundary per D13: everything since the latest `added_to_pipeline` and nothing before it; `contact_reassigned` rendered as a transfer line inside the chronology) → compact English chronology + current track states (from the card fold). Embedded note texts (`full_ru`) are quoted as-is (they are data).
 - Exposed via a narrow Protocol; new provider file under `potential/providers/` (DI rule: new file, zero edits elsewhere).
 - Injected in each flow's `stage1_input` handler and passed into `start_cli_normalization` as a string block (~21 call sites).
 - Cost: ~1–3k tokens per question from the $200/mo Agent-SDK pool. Post-deploy: check the Usage "Agent SDK" line; lever if burning — cap history to last N events.
