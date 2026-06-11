@@ -223,9 +223,9 @@ application is created (the old archived record stays closed) and she sees the
 "application accepted" message from 8.1.
 
 ### 8.5 If sending fails
-If something goes wrong while saving, she sees the "something went wrong, try
-later" message (§"All strings") and the ✅ Send button stays so she can try
-again.
+If something goes wrong while saving, she sees the "the application did not
+send — press ✅ Send again" message (§"All strings") and the ✅ Send button
+stays so she can try again.
 
 ---
 
@@ -254,13 +254,13 @@ start cleanly.
 ## 10. How the application reaches a trainee
 
 A new (or refreshed) application is handed to a trainee automatically, in
-turns. The system prefers trainees who are marked as "receives advertising
-leads"; among them it picks the one who has waited longest for a new
-advertising lead. If none of them can take her, it picks among all active
-trainees the same way. A trainee whose call list is already full (ten women
-waiting to be called) is skipped; if every trainee is full — or no trainee is
-active at all — the application is accepted anyway and **waits**: it joins the
-first call list that has room when a trainee next builds a new list.
+turns. ONLY trainees marked as "receives advertising leads" take part; among
+them the system picks the one who has waited longest for a new advertising
+lead. How full her current call list is does not matter — the lead is pinned
+to her right away and shows up at the top of her NEXT list. Other trainees
+never receive advertising leads. Only when no advertising trainee is switched
+on at all is the application accepted and left **waiting**: the first
+advertising trainee to build a new list picks it up.
 
 What the trainee then sees is described in the calling-side documents: the
 fresh ad lead appears at the **top** of the call list with a megaphone badge
@@ -316,7 +316,7 @@ chat.
 | `Спасибо, {name}! 🌸 Ваша заявка принята ✅<br>С вами свяжется наш менеджер в рабочее время:<br>🕐 Пн–Пт, 13:00–20:00 (Ташкент). Хорошего дня! ☀️` | `Rahmat, {name}! 🌸 Arizangiz qabul qilindi ✅<br>Menejerimiz ish vaqtida siz bilan bog'lanadi:<br>🕐 Du–Ju, 13:00–20:00 (Toshkent). Kuningiz xayrli o'tsin! ☀️` |
 | `Вы уже у нас 🙌 С вами работает менеджер <b>{manager}</b>. Она скоро свяжется с вами.` | `Siz allaqachon bizdasiz 🙌 Siz bilan menejer <b>{manager}</b> ishlayapti. U tez orada bog'lanadi.` |
 | `Вы уже оставили заявку 🙌 менеджер скоро свяжется с вами.` | `Siz allaqachon ariza qoldirgansiz 🙌 menejer tez orada bog'lanadi.` |
-| `Что-то пошло не так, попробуйте позже. Менеджер уведомлён 🙏` | `Nimadir xato ketdi, keyinroq urinib ko'ring. Menejer xabardor qilindi 🙏` |
+| `Заявка не отправилась 😔<br>Нажмите «✅ Отправить» ещё раз.` | `Ariza yuborilmadi 😔<br>«✅ Yuborish» tugmasini yana bir marta bosing.` |
 | `Анкета уже отправлена ⏳ Дождитесь ответа менеджера.<br>Повторно отправить можно через 24 часа — нажмите /start` | `Ariza allaqachon yuborilgan ⏳ Menejer javobini kuting.<br>Qayta yuborish 24 soatdan keyin — /start bosing` |
 
 **Buttons**

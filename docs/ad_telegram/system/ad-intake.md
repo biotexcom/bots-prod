@@ -13,7 +13,7 @@ Technical twin of `docs/ad_telegram/ad-intake.md`. The dedup/round-robin engine 
 | Bilingual texts | `ad_telegram/features/intake/templates.py` (`AdIntakeTemplates`) |
 | Telegram channel descriptor | `ad_telegram/channel.py` (`TELEGRAM_CHANNEL`) |
 | Form session (Redis anchors + 24h submitted flag) | `ad_telegram/repositories/redis_ad_session.py` |
-| Intake orchestration (dedup, round-robin, cap/park, create/refresh/skip) | `libs/ad_intake/service.py` (`IntakeService.submit`) |
+| Intake orchestration (dedup, round-robin, park, create/refresh/skip) | `libs/ad_intake/service.py` (`IntakeService.submit`) |
 | Repo (find live / find trash / create / refresh / set-source / seats / advisory lock) | `libs/ad_intake/repo.py` |
 | Repo Protocol (consumed boundary) | `libs/ad_intake/protocols.py` (`AdIntakeRepo`) |
 | Value objects | `libs/ad_intake/models.py` |
@@ -50,11 +50,11 @@ Registered in `setup()` on the GLOBAL `ContentFilterMiddleware`: the six text st
 
 Telegram always passes `has_ad=True`, so the `skipped` column is unreachable from the form. The `skipped` no-op + trash branches exist for W2 (WhatsApp plain chat / re-click). `IntakeOutcome(kind, contact_id, manager_pseudonym)`; `skipped` with a pseudonym raises in `__post_init__` (a no-op must never name a manager). The adapter maps: `already_assigned` → `already_in_work`; pseudonym present → `final_named`; else `final_generic`. Any submit exception → `ad_lead_submit_failed` (logger.exception → error topic) + `submit_failed` banner with the summary keyboard kept for retry.
 
-## Round-robin — per-pool, per-source, capped at BATCH_SIZE
+## Round-robin — pool-only, per-source, no cap (AD4)
 
-`_pick_seat`: pool A = active managers with `channel.pool_flag_column` true; fallback pool B = all active managers. BOTH pools are filtered to under-cap seats first (`ManagerSeat.assigned_count < BATCH_SIZE` (10), where `assigned_count` = current `status='assigned'` rows) — a trainee with a full uncalled batch is skipped. Recency (`last_assigned_at` = max `assigned_at` over `source = channel.source` ONLY) so Telegram and WhatsApp queues do not skew each other; never-assigned seats win first (NULLS first), tie-break lowest `telegram_id` (`pick_least_recently_assigned`, pure). `pool_flag_column` is whitelist-validated (`_POOL_FLAG_COLUMNS`) before it reaches the SQL — no raw interpolation (security.md §5).
+`_pick_seat` is single-tier: ONLY active managers with `channel.pool_flag_column` true (no under-cap filter — the 10-cap never gates intake; no fallback pool of all active managers). `ManagerSeat` carries no load count. Recency (`last_assigned_at` = max `assigned_at` over `source = channel.source` ONLY) so Telegram and WhatsApp queues do not skew each other; never-assigned seats win first (NULLS first), tie-break lowest `telegram_id` (`pick_least_recently_assigned`, pure). `pool_flag_column` is whitelist-validated (`_POOL_FLAG_COLUMNS`, derived from the `POOL_FLAG_SOURCES` registry in `libs/ad_intake/pool_flags.py`) before it reaches the SQL — no raw interpolation (security.md §5).
 
-**No seat ⇒ park, never refuse**: create/refresh writes `status='new'`, `assigned_to=NULL`, `assigned_at=NULL` — the woman still sees the accepted message (the no-name `final_generic` variant). A parked lead is recycled by the next priority batch build (`assign_priority_batch`, migration 010). NOTE: the designed-but-NOT-executed AD4 phase (pool-only ad assignment) will change this — sync this section when AD4 ships.
+**Empty pool ⇒ park, never refuse**: when NO active manager carries the channel's flag, create/refresh writes `status='new'`, `assigned_to=NULL`, `assigned_at=NULL` — the woman still sees the accepted message (the no-name `final_generic` variant). Parked leads wait for POOL managers only — they are drained newest-first by a pool manager's priority batch build (`assign_priority_batch`, gated by the manager's pool flags — gate a), and the normal `assign_batch` step excludes fresh ad leads entirely (migration 016 — gate b). A non-pool manager can never receive a fresh ad lead.
 
 ## Create / refresh writes
 
@@ -74,11 +74,11 @@ The form only accepts a valid Uzbek mobile OR landline (`parse_uz_phone` filters
 
 ## Logging
 
-`IntakeService.submit` emits (INFO, untruncated): `intake_submit_started` (channel_source, has_ad, dialable), then one decision event — `ad_lead_reapplied_assigned` / `ad_lead_duplicate_resurfaced` / `ad_lead_archived_resurfaced` / `ad_lead_trash_resurfaced` / `ad_lead_skipped_no_signal` — plus `ad_lead_created` + `round_robin_assigned` on create, `ad_lead_refreshed` (repo) on refresh, `ad_lead_parked` (reason `all_full` | `no_active_trainee`) when no under-cap seat, then `intake_submit_completed` (kind, contact_id). The Telegram adapter logs `ad_lead_started` (/start), `ad_lead_age_invalid` / `ad_lead_age_captured` / `ad_lead_rejected_age`, `ad_lead_edit_cancelled`, `ad_lead_cancelled`, `ad_anchor_lost_recovered`, `ad_lead_submit_failed`, `ad_lead_submitted`; the text-step engine logs `flow_step_input` per input.
+`IntakeService.submit` emits (INFO, untruncated): `intake_submit_started` (channel_source, has_ad, dialable), then one decision event — `ad_lead_reapplied_assigned` / `ad_lead_duplicate_resurfaced` / `ad_lead_archived_resurfaced` / `ad_lead_trash_resurfaced` / `ad_lead_skipped_no_signal` — plus `ad_lead_created` + `round_robin_assigned` on create, `ad_lead_refreshed` (repo) on refresh, `ad_lead_parked` (single reason `no_active_receiver`) when the pool is empty, then `intake_submit_completed` (kind, contact_id). The Telegram adapter logs `ad_lead_started` (/start), `ad_lead_age_invalid` / `ad_lead_age_captured` / `ad_lead_rejected_age`, `ad_lead_edit_cancelled`, `ad_lead_cancelled`, `ad_anchor_lost_recovered`, `ad_lead_submit_failed`, `ad_lead_submitted`; the text-step engine logs `flow_step_input` per input.
 
 ## W2 (WhatsApp) — designed, NOT shipped
 
-Foreign numbers are excluded from обзвон by `has_uz_phone=false` (migration 013), NOT a `parked` status. WhatsApp intake (W2, designed only) will write phones through the SAME `has_uz_phone` path and add: a migration for the per-channel pool columns (`receives_whatsapp_ad_leads`/`receives_telegram_ad_leads` — number assigned when W2 executes), the WhatsApp source in `AD_SOURCES`, the WhatsApp `Channel`, the webhook, and the new pool column in the `_POOL_FLAG_COLUMNS` whitelist. Until then `_POOL_FLAG_COLUMNS = {"receives_ad_leads"}`.
+Foreign numbers are excluded from обзвон by `has_uz_phone=false` (migration 013), NOT a `parked` status. WhatsApp intake (W2, designed only) will write phones through the SAME `has_uz_phone` path and add: a migration for the per-channel pool columns (`receives_whatsapp_ad_leads`/`receives_telegram_ad_leads` — number assigned when W2 executes), the WhatsApp source in `AD_SOURCES`, the WhatsApp `Channel`, the webhook, and ONE new entry in the `POOL_FLAG_SOURCES` registry (`libs/ad_intake/pool_flags.py`) — the `_POOL_FLAG_COLUMNS` whitelist AND the batch priority gate (`ManagerRepository.get_ad_pool_sources`) both derive from it, so intake and batch build cannot drift apart. Until then `POOL_FLAG_SOURCES = {"receives_ad_leads": {"telegram_ad"}}`.
 
 ## Cross-links
 

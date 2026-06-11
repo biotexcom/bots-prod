@@ -45,6 +45,15 @@
 | `claude_process_stop_error` | ERROR | `libs.services.claude_process_manager` | a background stop task crashed (done-callback supervision) |
 | `claude_stream_overwritten` | WARNING | `libs.services.claude_runner` | `tid`, `old_task` — one-runner-per-tid invariant breach made loud |
 
+## Track B — doctor reschedule
+
+| Event | Level | Emitted by | Keys |
+|---|---|---|---|
+| `doctor_rescheduled` | INFO | `potential.services.analysis_service` | `stage` (`doctor_1st` \| `doctor_2nd`), `contact_id`, `telegram_id`, `event_id` |
+| `doctor_1st_reschedule_no_active_appointment` | WARNING | `potential.features.potential_pipeline.handlers.track_b.doctor_reschedule_flow` | `telegram_id`, `contact_id` — stage-2 race guard: verdict landed while the flow was open, nothing written |
+| `doctor_2nd_reschedule_no_active_appointment` | WARNING | same | same |
+| `doctor_1st_rescheduled` / `doctor_2nd_rescheduled` | DEBUG | `potential.services.track_state.compute_doctor_1st` / `compute_doctor_2nd` | `event_id`, `contact_id` (fold accepted an extension) |
+
 ## Помощник (❓ QA assistant)
 
 | Event | Level | Emitted by | Keys |

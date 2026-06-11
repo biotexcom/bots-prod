@@ -56,6 +56,7 @@ follow-up).
 | `action_cancelled` (`treatment_completed`) | `completion_date` | treatment CLOSED_SUCCESS |
 | `action_cancelled` (`not_treated`) | `previous_event_id`, `full_*` | treatment CLOSED_NEGATIVE |
 | `action_scheduled` (kind=`doctor_2nd`) | `scheduled_date` | donor verdict ACTIVE (surrogate_donor) |
+| `action_extended` (doctor chain) | `previous_event_id`, `new_scheduled_date`, `full_*` | reschedule doctor 1st / 2nd (chain head moves; fold keys on `previous_event_id` — no stage in payload) |
 | `analysis_donor_result` (`verdict=ok`) | `previous_event_id`, `donor_expected_at` | donor CLOSED_SUCCESS |
 | `analysis_donor_result` (`verdict=rejected`) | `previous_event_id`, `donor_expected_at`, `full_*`/`donor_full_*` | donor CLOSED_NEGATIVE (does NOT global-stop) |
 

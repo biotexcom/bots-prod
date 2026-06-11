@@ -4,7 +4,6 @@ description: Use when the manager asks about the medical stages — 🧪 analyse
 ---
 
 # Track B — 🧪 Analyses + 🥼 Doctor 1st + 🤒 Treatment + 🥼🥼 Doctor 2nd
-
 > **!! STRICT RULE !!**
 > This document describes ONLY what the trainee sees in Telegram — buttons, messages, emojis, popups.
 > NO code, NO variable names, NO database columns, NO programming terms.
@@ -15,7 +14,6 @@ Track B has 4 independent stages. Each has its own button in the submenu, its ow
 ---
 
 ## 1. Submenu 🧪🥼🤒
-
 Main card button `[🧪🥼🤒]` → validates anketa → shows submenu:
 
 ```
@@ -41,7 +39,6 @@ Full header + ALL track lines. Only stage buttons + `[◀ Back]`.
 🤒 is always red when not active. 🥼🥼 is red when not active AND contact is over 31 (donor not possible). If the trainee presses red 🥼🥼 → the over-31 donor-block popup (exact text in the strings table).
 
 ### 1.1. Anketa gate (8 required fields)
-
 Before opening the submenu, the bot checks 8 fields: name, age, city, phone, height, weight, cesarean count, children count. Blood type NOT required.
 
 Missing fields → a "fill in: <list>" popup (exact text in the strings table). The `[🧪🥼🤒]` button on the main card is red while the anketa is incomplete.
@@ -50,7 +47,6 @@ When the trainee fills the missing fields through the form (✏️) and saves �
 **Why the medical track is gated on a complete anketa:** the doctor needs the girl's full data (age, height, weight, caesareans, children) to judge suitability, and the program choice that follows depends on her age. Letting analyses start with a half-empty card would send the doctor incomplete information, so the bot blocks the whole medical track until the anketa is complete and shows the red button as an early warning before the popup.
 
 ### 1.2. Program choice (all contacts with known age)
-
 When entering 🧪 from EMPTY/CLOSED AND age is known → program choice screen is always shown.
 
 **First time (program not yet chosen) — 3 buttons:**
@@ -91,9 +87,7 @@ Program is written to DB only when the calendar date is saved (not on program ch
 ---
 
 ## 2. 🧪 Analyses — appointment and submission
-
 ### 2.1. Dispatch
-
 | State | What happens |
 |---|---|
 | EMPTY | Program choice (if needed) → calendar (appointment date) |
@@ -102,7 +96,6 @@ Program is written to DB only when the calendar date is saved (not on program ch
 | Closed with a negative outcome | Calendar → a repeat round of analyses |
 
 ### 2.2. Analyses sub-card (ACTIVE)
-
 ```
 👩 Kamila
 25 y.o.  📍 Tashkent region
@@ -120,7 +113,6 @@ Overdue: `🧪 10 May · ⚠️ 5 days ago`
 All buttons blue. No status circles on sub-card.
 
 ### 2.3. Analyses actions
-
 **🟢 Submitted** — calendar only.
 Pick actual submission date → main card. Analyses close as `🟢 🧪 25 May`.
 
@@ -135,7 +127,6 @@ LLM text (reason) → calendar (cancel date) → main card.
 **◀ Back** → submenu 🧪🥼🤒.
 
 ### 2.4. Analyses track lines on main card
-
 | State | RU | UZ |
 |---|---|---|
 | Future | `🟡 🧪 25 мая через 10 дн.` | `🟡 🧪 25 may 10 k. keyin` |
@@ -145,13 +136,11 @@ LLM text (reason) → calendar (cancel date) → main card.
 | No-show | `❌ 🧪 25 мая` + accordion | `❌ 🧪 25 may` + accordion |
 
 ### 2.5. Retake
-
 After the analyses close (submitted or no-show) → pressing 🧪 opens a calendar for a new round. The new round does NOT reset the other stages (🥼, 🤒, 🥼🥼).
 
 **Why a repeat round leaves the other stages alone:** a girl often re-takes analyses while her doctor visit or treatment is still in progress (a bad result, a missing test). Resetting the other stages on every repeat would erase that live work, so each stage closes and reopens on its own.
 
 ### 2.6. Navigation
-
 - `[◀ Back]` on sub-card → submenu 🧪🥼🤒
 - `[◀ Cancel]` on entry calendar → program choice screen (not submenu)
 - Reschedules unlimited
@@ -159,9 +148,7 @@ After the analyses close (submitted or no-show) → pressing 🧪 opens a calend
 ---
 
 ## 3. 🥼 Doctor 1st — medical verdict
-
 ### 3.1. Dispatch
-
 | State | What happens |
 |---|---|
 | EMPTY | Calendar (appointment date) |
@@ -187,7 +174,6 @@ Trainee CAN press 🥼 without 🧪 being complete — full independence.
 Shows closed analyses line (if exists). The calendar carries its own bold question (see the per-action prompts table). Picks date → main card.
 
 ### 3.2. Doctor 1st sub-card (ACTIVE)
-
 ```
 👩 Kamila
 25 y.o.  📍 Tashkent region
@@ -196,13 +182,13 @@ Shows closed analyses line (if exists). The calendar carries its own bold questi
 
 🥼 28 May · in 13 days
 
-[🟢 Suitable]   [🤒 Treatment]
-[◀ Back]        [🔴 Not suitable]
+[🟢 Suitable]    [🤒 Treatment]
+[📅 Reschedule]  [🔴 Not suitable]
+[◀ Back]
 ```
-4 buttons (2+2 layout). All blue. There is no Reschedule on the doctor sub-card. Overdue: `🥼 28 May · ⚠️ 3 days ago`
+5 buttons (2+2+1 layout). All blue. Overdue: `🥼 28 May · ⚠️ 3 days ago`
 
-### 3.3. Doctor 1st actions — three outcomes
-
+### 3.3. Doctor 1st actions
 **🟢 Suitable** — calendar only.
 Pick verdict date → main card. Doctor stage closes as success.
 
@@ -215,6 +201,9 @@ If a treatment is already active when the trainee presses `[🤒 Treatment]` fro
 
 **Why this is the only automatic chain:** elsewhere every step is a separate manual click (the bot never decides the next action for the manager). The one exception is a doctor prescribing treatment: medically, "needs treatment" and "treatment started" are the same moment, so the bot records both at once instead of making the trainee re-open the card to start treatment.
 
+**📅 Reschedule** — compound 2-stage, exactly like every other reschedule.
+LLM text (why the visit moved) → calendar (new date) → main card. Works any number of times; each reschedule replaces the previous reason. After a reschedule the 🥼 line — on the card AND in the list — shows the reason in the expandable quote; before the first reschedule there is no quote. Available only while the visit is still waiting for a verdict.
+
 **🔴 Not suitable** — compound 2-stage → **GLOBAL STOP.**
 LLM text (reason) → calendar (rejection date) → the doctor visit closes as a rejection AND the candidate is marked rejected.
 
@@ -225,7 +214,6 @@ LLM text (reason) → calendar (rejection date) → the doctor visit closes as a
 **◀ Back** → submenu 🧪🥼🤒.
 
 ### 3.4. Doctor 1st track lines
-
 | State | RU | UZ |
 |---|---|---|
 | Future | `🟡 🥼 28 мая через 13 дн.` | `🟡 🥼 28 may 13 k. keyin` |
@@ -234,7 +222,6 @@ LLM text (reason) → calendar (rejection date) → the doctor visit closes as a
 | Rejected | `🔴 🥼 28 мая` + accordion | `🔴 🥼 28 may` + accordion |
 
 ### 3.5. Global stop — key rules
-
 - Triggered ONLY by a 🥼 1st doctor rejection. A 🥼🥼 2nd doctor rejection does NOT stop everything (see §5).
 - Closes every action that is still active: an awaited period, an active coke course, an active treatment, an active Other, and a DIF or flight that was rescheduled (still pending a moved date). A DIF or flight that was only just scheduled (never moved) is not auto-closed.
 - The card switches to the doctor-rejected state: all action buttons red, only `[🗑 Archive]` blue.
@@ -245,9 +232,7 @@ LLM text (reason) → calendar (rejection date) → the doctor visit closes as a
 ---
 
 ## 4. 🤒 Treatment — doctor-prescribed course
-
 ### 4.1. Dispatch
-
 | State | What happens |
 |---|---|
 | EMPTY / CLOSED | The "treatment is prescribed only by the doctor" popup (§"All strings" popups table) |
@@ -258,7 +243,6 @@ LLM text (reason) → calendar (rejection date) → the doctor visit closes as a
 **Why treatment cannot be started from the submenu:** treatment is always a doctor's prescription, never the trainee's own decision. Forcing it to begin only from the doctor verdict keeps the card honest — a treatment line always means a real medical instruction, never a note the trainee invented.
 
 ### 4.2. Treatment sub-card (ACTIVE)
-
 ```
 👩 Kamila
 25 y.o.  📍 Tashkent region
@@ -274,7 +258,6 @@ LLM text (reason) → calendar (rejection date) → the doctor visit closes as a
 Treatment ALWAYS has accordion (doctor prescribed text). Overdue: `🤒 10 Jun · ⚠️ 5 days ago`
 
 ### 4.3. Treatment actions
-
 **🟢 Ready** — calendar only.
 Pick completion date → main card.
 After completion, if retake needed → trainee presses 🧪 manually (no auto-transition).
@@ -289,7 +272,6 @@ LLM text (why she dropped treatment) → calendar (**«When did she drop treatme
 **◀ Back** → submenu 🧪🥼🤒.
 
 ### 4.4. Treatment track lines
-
 | State | RU | UZ |
 |---|---|---|
 | Future | `🟡 🤒 10 июн. через 13 дн.` + accordion | `🟡 🤒 10 iyn. 13 k. keyin` + accordion |
@@ -301,11 +283,9 @@ LLM text (why she dropped treatment) → calendar (**«When did she drop treatme
 ---
 
 ## 5. 🥼🥼 Doctor 2nd — donor verdict
-
 Only relevant for the `Surrogate + donor` program. Determines if contact qualifies as surrogate AND donor.
 
 ### 5.1. Dispatch
-
 | State | What happens |
 |---|---|
 | EMPTY | Calendar (appointment date) |
@@ -329,7 +309,6 @@ Trainee can press 🥼🥼 at any time — full independence.
 Picks date → main card.
 
 ### 5.2. Doctor 2nd sub-card (ACTIVE)
-
 ```
 👩 Kamila
 25 y.o.  📍 Tashkent region
@@ -338,18 +317,19 @@ Picks date → main card.
 
 🥼🥼 2 Jun · in 18 days
 
-[🟢 Suitable]   [❌ Not suitable]
-[◀ Back]
+[🟢 Suitable]   [📅 Reschedule]
+[◀ Back]        [❌ Not suitable]
 ```
-All buttons blue. 3 buttons (2+1 layout). There is no Reschedule on the donor sub-card. (Note: the reject button is `❌`, while the closed line on the card shows `🔴 🥼🥼` — see §5.4.)
+All buttons blue. 4 buttons (2+2 layout). (Note: the reject button is `❌`, while the closed line on the card shows `🔴 🥼🥼` — see §5.4.)
 
 ### 5.3. Doctor 2nd actions
-
 **🟢 Suitable** — calendar only.
 Pick verdict date → main card. Program → `🎯 Surrogate + donor`.
 
 **❌ Not suitable** — compound 2-stage.
 LLM text (reason) → calendar → main card. Program downgrades to `🎯 Surrogate`.
+
+**📅 Reschedule** — compound 2-stage, same as the 1st doctor: LLM text (reason) → calendar (new date) → main card. Unlimited repeats, reason replaced each time, the 🥼🥼 line (card AND list) shows it in the expandable quote after a reschedule. Available only while the visit awaits the verdict.
 
 **Important:** a 🥼🥼 rejection does NOT trigger a global stop. The candidate continues normally as a surrogate. All buttons stay in their normal colours.
 
@@ -358,7 +338,6 @@ LLM text (reason) → calendar → main card. Program downgrades to `🎯 Surrog
 **◀ Back** → submenu 🧪🥼🤒.
 
 ### 5.4. Doctor 2nd track lines
-
 | State | RU | UZ |
 |---|---|---|
 | Future | `🟡 🥼🥼 2 июн. через 18 дн.` | `🟡 🥼🥼 2 iyn. 18 k. keyin` |
@@ -367,7 +346,6 @@ LLM text (reason) → calendar → main card. Program downgrades to `🎯 Surrog
 | Rejected | `🔴 🥼🥼 2 июн.` + accordion | `🔴 🥼🥼 2 iyn.` + accordion |
 
 ### 5.5. Program dynamics
-
 | 🥼🥼 outcome | Program becomes | Regardless of previous |
 |---|---|---|
 | 🟢 Approved | `🎯 Surrogate + donor` | Even if was `Surrogate` or not set |
@@ -378,7 +356,6 @@ The 2nd doctor verdict OVERWRITES the program type. If program was not yet chose
 ---
 
 ## 6. All 4 stages are independent
-
 - Trainee can activate any stage in any order
 - 🧪 without 🥼 → valid
 - 🥼 without 🧪 → valid
@@ -392,7 +369,6 @@ The 2nd doctor verdict OVERWRITES the program type. If program was not yet chose
 ---
 
 ## 8. Navigation summary
-
 | From | `[◀ Back]` goes to |
 |---|---|
 | Any sub-card (🧪/🥼/🤒/🥼🥼) | Submenu 🧪🥼🤒 |
@@ -405,11 +381,9 @@ The 2nd doctor verdict OVERWRITES the program type. If program was not yet chose
 ---
 
 ## All strings (RU / UZ)
-
 Complete bilingual reference — every on-screen string Track B can show, verbatim from the rendering code. Emoji-only buttons and sample data (names, cities, dates) carry no pair. The date-format card lines are already paired in §2.4 / §3.4 / §4.4 / §5.4; only the building blocks (months, relative suffixes) are listed here.
 
 ### Buttons
-
 | RU | UZ |
 |---|---|
 | `🧪 Анализы` | `🧪 Tahlillar` |
@@ -431,7 +405,6 @@ Complete bilingual reference — every on-screen string Track B can show, verbat
 | `❌ Не лечится` | `❌ Davolanmayapti` |
 
 ### Confirm / flow buttons (text-input + calendar steps)
-
 | RU | UZ |
 |---|---|
 | `✅ Подтверждаю` | `✅ Tasdiqlayman` |
@@ -439,7 +412,6 @@ Complete bilingual reference — every on-screen string Track B can show, verbat
 | `◀ Отмена` | `◀ Bekor qilish` |
 
 ### Popups
-
 | RU | UZ |
 |---|---|
 | `⚠️ Лечение назначает только врач` | `⚠️ Davolashni faqat shifokor belgilaydi` |
@@ -452,7 +424,6 @@ Complete bilingual reference — every on-screen string Track B can show, verbat
 Anketa-gate field labels (substituted into `⚠️ Заполните: …`): `телефон`/`telefon` · `имя`/`ism` · `возраст`/`yosh` · `область`/`viloyat` · `рост`/`bo'y` · `вес`/`vazn` · `кесарево`/`kesarevo` · `дети`/`bolalar`.
 
 ### Per-action prompts (text step + calendar title)
-
 Each step shows its own bold `«…»` line, not a generic «Enter text…» / «Pick a date». The confirm card (✅ Подтверждаю / ✏️ Исправить / ◀ Отмена + «Подтверждаешь?») is shared across all flows — see the potential-llm-normalization skill.
 
 | Screen | RU | UZ |
@@ -479,9 +450,12 @@ Each step shows its own bold `«…»` line, not a generic «Enter text…» / �
 | 🟢 Donor suitable — date | `«Когда врач одобрил?»` | `«Shifokor qachon tasdiqladi?»` |
 | ❌ Donor not suitable — reason | `«Укажите причину отказа»` | `«Rad etish sababini yozing»` |
 | ❌ Donor not suitable — date | `«Дата отказа»` | `«Rad etish sanasi»` |
+| 📅 Doctor 1st reschedule — reason | `«Укажите причину переноса врача»` | `«Shifokorni ko'chirish sababini yozing»` |
+| 📅 Doctor 1st reschedule — date | `«На какую дату перенести?»` | `«Qaysi sanaga ko'chiramiz?»` |
+| 📅 Doctor 2nd reschedule — reason | `«Укажите причину переноса 2-го врача»` | `«2-shifokorni ko'chirish sababini yozing»` |
+| 📅 Doctor 2nd reschedule — date | `«На какую дату перенести?»` | `«Qaysi sanaga ko'chiramiz?»` |
 
 ### Sub-card / status header bodies (active stages)
-
 | RU | UZ |
 |---|---|
 | `🧪 Статус: придёт на анализы …` | `🧪 Holat: tahlilga keladi …` |
@@ -495,5 +469,4 @@ Each step shows its own bold `«…»` line, not a generic «Enter text…» / �
 | `🔴 Не подходит\nПричина: "…"\nДата: …` (rejected banner) | `🔴 Mos emas\nSababi: "…"\nSana: …` |
 
 ### Card-line date formats
-
 The per-state card lines (with their dates) are tabled in §2.4 / §3.4 / §4.4 / §5.4. Building blocks: `через N дн.`/`N k. keyin` · `⚠️ N дн. назад`/`⚠️ N k. oldin` · `сегодня`/`bugun`; short months `мая`→`may`, `июн.`→`iyn.`, etc. (full forms `января … декабря`/`yanvar … dekabr` in status headers).
