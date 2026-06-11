@@ -20,7 +20,7 @@ import structlog
 from potential.models.analyses_state import AnalysesState
 from potential.models.candidate_event import CandidateEvent
 from potential.models.enums import EventType, ReasonCode, TrackBStageKind
-from potential.services.track_state.analysis import parse_iso_date
+from potential.services.track_state.analysis import EventChain, parse_iso_date
 
 logger = structlog.get_logger(__name__)
 
@@ -31,7 +31,7 @@ def compute_analyses(
     now: date,
 ) -> AnalysesState:
     state = AnalysesState()
-    chain_ids: set[int] = set()
+    chain = EventChain()
     appointment_event_id: int | None = None
 
     for ev in events:
@@ -40,7 +40,7 @@ def compute_analyses(
 
         if et == EventType.ACTION_SCHEDULED and p.get("kind") == "analysis":
             appointment_event_id = ev.id
-            chain_ids = {ev.id}
+            chain.start(ev.id)
             state = AnalysesState(
                 kind=TrackBStageKind.ACTIVE,
                 appointment_date=parse_iso_date(str(p["appointment_date"])),
@@ -51,9 +51,9 @@ def compute_analyses(
 
         elif et == EventType.ACTION_EXTENDED:
             prev = p.get("previous_event_id")
-            if prev not in chain_ids:
+            if not chain.accepts(prev):
                 continue
-            chain_ids.add(ev.id)
+            chain.extend(ev.id)
             state = AnalysesState(
                 kind=TrackBStageKind.ACTIVE,
                 appointment_date=parse_iso_date(str(p["new_appointment_date"])),
@@ -65,9 +65,9 @@ def compute_analyses(
 
         elif et == EventType.ANALYSIS_SUBMITTED:
             prev = p.get("previous_event_id")
-            if prev not in chain_ids:
+            if not chain.accepts(prev):
                 continue
-            chain_ids = set()
+            chain.reset()
             appointment_event_id = None
             submitted_at = parse_iso_date(str(p["submitted_at"]))
             state = AnalysesState(
@@ -87,7 +87,7 @@ def compute_analyses(
             rc = p.get("reason_code")
             if rc != ReasonCode.NO_SHOW.value or appointment_event_id is None:
                 continue
-            chain_ids = set()
+            chain.reset()
             appointment_event_id = None
             raw_cancel = p.get("cancel_date")
             closed_at = (
@@ -107,7 +107,7 @@ def compute_analyses(
 
         elif et == EventType.CONTACT_REJECTED:
             if state.kind == TrackBStageKind.ACTIVE:
-                chain_ids = set()
+                chain.reset()
                 appointment_event_id = None
                 state = AnalysesState(
                     kind=TrackBStageKind.CLOSED_SUCCESS,
