@@ -52,7 +52,9 @@ _PATTERN = re.compile(r"FlowStepCb\.filter\(F\.step\s*==\s*FlowStepAction\.CANCE
 # S50: -2 (finale handlers deleted — dead code).
 # Phase A Bug 4: -2 (analyses_result_reschedule_flow deleted — dead screen).
 # Phase A Bug 3 (9b): treatment_cancel compound 2-stage (+1 net: was 1, now 2).
-EXPECTED_CANCEL_COUNT = 53
+# ad4-doctor-reschedule: doctor_reschedule_flow factory (+2 CANCEL handlers —
+# stage1_cancel + stage2_cancel; ONE file, both doctor routers share it) → 55.
+EXPECTED_CANCEL_COUNT = 55
 
 
 def _count_cancel_registrations() -> int:

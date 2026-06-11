@@ -4,7 +4,7 @@ The global ContentFilterMiddleware (constructed in main.py::create_dp) is
 passed to register_all, which registers a ContentRule per <text-input SG>
 for `waiting_input` (text-only), `waiting_normalizing` (Bug 8 busy window —
 blocks all) and `waiting_llm_review` (confirm card — blocks all).
-20 SGs * 3 states = 60 registrations. PM-S9-1 (drift) is mitigated by
+22 SGs * 3 states = 66 registrations. PM-S9-1 (drift) is mitigated by
 tests/libs/middleware/test_content_filter_drift.py.
 """
 
@@ -89,6 +89,13 @@ from potential.features.potential_pipeline.handlers.track_b.doctor_1st_entry_pic
 )
 from potential.features.potential_pipeline.handlers.track_b.doctor_2nd_entry_picker import (  # noqa: E501
     create_doctor_2nd_entry_picker_router,
+)
+from potential.features.potential_pipeline.handlers.track_b.doctor_reschedule_flow import (  # noqa: E501
+    DOCTOR_1ST_RESCHEDULE_CONFIG,
+    DOCTOR_2ND_RESCHEDULE_CONFIG,
+    Doctor1stRescheduleSG,
+    Doctor2ndRescheduleSG,
+    create_doctor_reschedule_router,
 )
 from potential.features.potential_pipeline.handlers.track_b.donor_verdict_ok import (
     create_donor_verdict_ok_router,
@@ -196,7 +203,7 @@ if TYPE_CHECKING:
     from libs.middleware import ContentFilterMiddleware
 
 
-# 20 text-input SGs (waiting_input + waiting_normalizing + waiting_llm_review each).
+# 22 text-input SGs (waiting_input + waiting_normalizing + waiting_llm_review each).
 # Also: SearchSG, 12 calendar pickers, NormalizerLockSG.
 _TEXT_INPUT_GROUPS: tuple[type[StatesGroup], ...] = (
     PeriodCancelSG,
@@ -210,6 +217,8 @@ _TEXT_INPUT_GROUPS: tuple[type[StatesGroup], ...] = (
     TreatmentProlongSG,
     TreatmentCancelSG,
     DonorVerdictRejectedSG,
+    Doctor1stRescheduleSG,
+    Doctor2ndRescheduleSG,
     ArchiveFlowSG,
     CallbackFlowSG,
     OtherFlowSG,
@@ -330,6 +339,12 @@ def register_all(
     parent.include_router(create_treatment_cancel_flow_router())
     parent.include_router(create_doctor_1st_entry_picker_router())
     parent.include_router(create_doctor_2nd_entry_picker_router())
+    parent.include_router(
+        create_doctor_reschedule_router(DOCTOR_1ST_RESCHEDULE_CONFIG)
+    )
+    parent.include_router(
+        create_doctor_reschedule_router(DOCTOR_2ND_RESCHEDULE_CONFIG)
+    )
 
     # Archive
     parent.include_router(create_archive_flow_router())

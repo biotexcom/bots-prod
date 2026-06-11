@@ -40,7 +40,7 @@ pytestmark = [pytest.mark.timeout(30)]
 # Phase A Bug 4: AnalysesResultRescheduleSG deleted (dead screen) → 20 SGs.
 # Phase A Bug 8: each SG gains waiting_normalizing (busy) between waiting_input
 # and waiting_llm_review → 20 SGs × 3 states = 60.
-EXPECTED_WAITING_STATE_COUNT = 60
+EXPECTED_WAITING_STATE_COUNT = 66
 
 
 def _iter_states_groups(package: ModuleType) -> list[type[StatesGroup]]:
@@ -161,7 +161,7 @@ async def test_normalizing_busy_vs_review_card_error_messages() -> None:
         assert busy_rule.error_msg is ContentFilterTemplates.translation_in_progress
         assert review_rule.error_msg is ContentFilterTemplates.use_menu_buttons
         checked += 1
-    assert checked == 20, f"expected 20 SGs with both states, checked {checked}"
+    assert checked == 22, f"expected 22 SGs with both states, checked {checked}"
 
 
 @pytest.mark.asyncio(loop_scope="session")
