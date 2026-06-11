@@ -9,7 +9,7 @@ QA_DIR="$PROJECT_ROOT/qa-assistant"
 # disclosure: only the skill DESCRIPTIONS load at session start; a spec body
 # loads only when its topic is asked). Add a project here once its flat specs
 # carry skill frontmatter — one word, zero other edits.
-SKILL_PROJECTS=(call potential qa webapp)
+SKILL_PROJECTS=(call potential qa webapp ad_telegram)
 
 echo "Setting up qa-assistant project (refreshing specs)..."
 mkdir -p "$QA_DIR/.claude"
@@ -54,6 +54,7 @@ section_title() {
         potential) echo "Потенциальные" ;;
         qa) echo "Помощник (❓)" ;;
         webapp) echo "Анкета (форма)" ;;
+        ad_telegram) echo "Реклама (заявки)" ;;
         *) echo "$1" ;;
     esac
 }

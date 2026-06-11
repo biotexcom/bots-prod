@@ -1,8 +1,8 @@
 """Drift-lock: manager skills are English-only outside RU/UZ tables.
 
 The manager skills in `docs/<project>/*.md` for every SKILL_PROJECTS project
-(potential, call, qa, webapp) are written ENTIRELY in English — prose AND screen
-mock-ups — and every Russian/Uzbek
+(potential, call, qa, webapp, ad_telegram) are written ENTIRELY in English —
+prose AND screen mock-ups — and every Russian/Uzbek
 on-screen string lives ONLY in a per-skill `## All strings (RU / UZ)` table
 (+ `| State | RU | UZ |` format tables). The in-bot assistant reads the skill
 and answers in the manager's language by pulling the RU **or** UZ form from
@@ -35,7 +35,7 @@ import pytest
 _CYRILLIC = re.compile(r"[Ѐ-ӿ]")
 _DOCS_DIR = Path(__file__).resolve().parents[3] / "docs"
 # Every project whose flat manager specs ship as assistant skills.
-SKILL_PROJECTS = ("potential", "call", "qa", "webapp")
+SKILL_PROJECTS = ("potential", "call", "qa", "webapp", "ad_telegram")
 # Code-literal labels that are byte-identical in RU and UZ (so they appear in
 # English mock-ups verbatim). Keep this list TINY and justified.
 _ALLOWED_LITERALS = ("ИМТ",)

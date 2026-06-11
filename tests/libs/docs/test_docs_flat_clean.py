@@ -34,8 +34,12 @@ _PROJECTS = ("potential", "call", "ad_telegram", "qa", "webapp")
 # `foydalanuvchi_nomi` is an ON-SCREEN string (the webapp username placeholder,
 # verbatim from the JS i18n), not a code identifier — without stripping it the
 # snake_case clause would flag the webapp skill's "All strings" table.
+# `ad_telegram-<stem>` is the MANDATORY skill frontmatter name (`{proj}-{stem}`,
+# enforced below) — the project dir itself is snake_case, so the name token is
+# stripped or the frontmatter would trip the snake_case clause.
 _ALLOW = re.compile(
     r"\bWhatsApp\b|\bWebApp\b|\bwa\.me\b|\bt\.me\b|\bfoydalanuvchi_nomi\b"
+    r"|\bad_telegram-[a-z-]+\b"
 )
 
 _FORBIDDEN = re.compile(
@@ -53,10 +57,10 @@ _FORBIDDEN = re.compile(
 )
 
 # A flat manager spec IS a Claude Code SKILL.md, so it MUST carry valid skill
-# frontmatter. Covers call + potential — both ship as Skills (potential migrated
-# in the potential-skills phase). New SKILL_PROJECTS add themselves here.
+# frontmatter. Covers every project that ships as Skills. New SKILL_PROJECTS
+# add themselves here.
 _FRONTMATTER = re.compile(r"\A---\n(.*?)\n---\n", re.DOTALL)
-_SKILL_PROJECTS = ("call", "potential", "qa", "webapp")
+_SKILL_PROJECTS = ("call", "potential", "qa", "webapp", "ad_telegram")
 
 
 def _flat_md_files() -> Iterator[Path]:
@@ -139,6 +143,7 @@ _ALLOWED_IDIOMS = (
     "HTML",  # single-word ALL-CAPS
     "WhatsApp wa.me t.me WebApp",  # stripped product tokens
     "foydalanuvchi_nomi",  # on-screen UZ username placeholder (stripped)
+    "ad_telegram-ad-intake",  # skill frontmatter name of a snake_case project
 )
 
 
