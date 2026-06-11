@@ -1,7 +1,9 @@
 """compute_doctor_1st — 🥼 Doctor 1st event-sourcing fold (S36).
 
-Activates on ACTION_SCHEDULED(kind=doctor_1st). Closes on ANALYSIS_RESULT.
-ACTION_SCHEDULED(kind=analysis) is ignored — S44 per-stage independence.
+Activates on ACTION_SCHEDULED(kind=doctor_1st). ACTION_EXTENDED reschedules on
+the chain (head moves to the newest event). Closes on ANALYSIS_RESULT whose
+previous_event_id is ANY id in the schedule chain. ACTION_SCHEDULED
+(kind=analysis) is ignored — S44 per-stage independence.
 """
 
 from __future__ import annotations
@@ -14,7 +16,7 @@ import structlog
 from potential.models.candidate_event import CandidateEvent
 from potential.models.doctor_1st_state import Doctor1stState
 from potential.models.enums import EventType, TrackBStageKind
-from potential.services.track_state.analysis import parse_iso_date
+from potential.services.track_state.analysis import EventChain, parse_iso_date
 
 logger = structlog.get_logger(__name__)
 
@@ -25,7 +27,7 @@ def compute_doctor_1st(
     now: date,
 ) -> Doctor1stState:
     state = Doctor1stState()
-    active_event_id: int | None = None
+    chain = EventChain()
 
     for ev in events:
         et = ev.event_type
@@ -34,7 +36,7 @@ def compute_doctor_1st(
         if et == EventType.ACTION_SCHEDULED:
             kind = p.get("kind")
             if kind == "doctor_1st":
-                active_event_id = ev.id
+                chain.start(ev.id)
                 state = Doctor1stState(
                     kind=TrackBStageKind.ACTIVE,
                     scheduled_date=parse_iso_date(str(p["scheduled_date"])),
@@ -46,13 +48,32 @@ def compute_doctor_1st(
                     contact_id=ev.contact_id,
                 )
 
+        elif et == EventType.ACTION_EXTENDED:
+            prev = p.get("previous_event_id")
+            if not chain.accepts(prev):
+                continue
+            chain.extend(ev.id)
+            state = Doctor1stState(
+                kind=TrackBStageKind.ACTIVE,
+                scheduled_date=parse_iso_date(str(p["new_scheduled_date"])),
+                # Head moves so fresh verdict flows (which read
+                # card.doctor_1st.scheduled_event_id) chain to the newest event.
+                scheduled_event_id=ev.id,
+                extension_count=state.extension_count + 1,
+                full_ru=str(p.get("full_ru", "")),
+                full_uz=str(p.get("full_uz", "")),
+            )
+            logger.debug(
+                "doctor_1st_rescheduled", event_id=ev.id, contact_id=ev.contact_id
+            )
+
         elif et == EventType.ANALYSIS_RESULT:
             prev = p.get("previous_event_id")
-            if active_event_id is None or prev != active_event_id:
+            if not chain.accepts(prev):
                 continue
             verdict = p.get("verdict")
             closed_at = ev.created_at.date()
-            active_event_id = None
+            chain.reset()
             if verdict == "rejected":
                 state = Doctor1stState(
                     kind=TrackBStageKind.CLOSED_NEGATIVE,
