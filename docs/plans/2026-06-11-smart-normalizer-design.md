@@ -695,6 +695,6 @@ Small `call_bot` fix shipped in the same phase.
 
 ## 14. Next steps
 
-1. Per-file RU walkthroughs (D12): Claude reads ALL `docs/potential/` specs + flow code, then presents each rule file in Russian; Ruslan adds his points; results fold back into §7 of this design.
-2. Plan step (fresh session): re-review specs drafts («what did we miss?»), skill checklist audit trail, TDD plan → `docs/plans/2026-06-11-smart-normalizer.md`.
-3. Backlog row for the phase in `.claude/rules/development-plan.md` — to be added on Ruslan's instruction (rules forbid unprompted edits).
+1. ~~Per-file RU walkthroughs (D12)~~ — DONE 2026-06-12; §6/§7 carry the final texts. ~~Backlog row~~ — ADDED on Ruslan's instruction (Parts A+B+C in the row).
+2. Plan step (fresh session): re-review the spec drafts («what did we miss?»), skill-checklist audit trail, TDD plan for Parts A+B+C → `docs/plans/2026-06-11-smart-normalizer.md`. Open item for Plan: the new wording of the treatment-modification prompt (replaces «⛔️ Опишите изменённое лечение», §5.1 item 6) — an on-screen RU/UZ string.
+3. Execute → Post-work per `.claude/rules/development-plan.md`; rules files (`potential-normalizer/`) ship TOGETHER with code at Execute, copied verbatim from §6/§7.
