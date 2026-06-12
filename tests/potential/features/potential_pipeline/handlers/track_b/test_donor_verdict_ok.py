@@ -107,7 +107,9 @@ async def test_day_select_records_verdict_and_renders_main_card() -> None:
     assert (await state.get_state()) is None
 
 
-async def test_day_select_sets_program_type_surrogate_donor() -> None:
+async def test_day_select_applies_donor_ok_program() -> None:
+    # B5: the OK verdict delegates the conditional program write to the service
+    # (apply_donor_ok_program keeps a pure Донор, else writes surrogate_donor).
     state = await _fsm()
     await state.set_state(DonorVerdictOkSG.waiting_date)
     await state.update_data(
@@ -119,7 +121,7 @@ async def test_day_select_sets_program_type_surrogate_donor() -> None:
     recorder = AsyncMock()
     recorder.record_donor_verdict = AsyncMock(return_value=50)
     setter = AsyncMock()
-    setter.set_program_type = AsyncMock()
+    setter.apply_donor_ok_program = AsyncMock()
     card_fetcher = AsyncMock()
     card_fetcher.fetch_card = AsyncMock(return_value=_card())
     fire_render = MagicMock()
@@ -137,10 +139,9 @@ async def test_day_select_sets_program_type_surrogate_donor() -> None:
         settings=MagicMock(call=MagicMock(webapp_url="https://example.com")),
     )
 
-    setter.set_program_type.assert_awaited_once_with(
+    setter.apply_donor_ok_program.assert_awaited_once_with(
         contact_id=42,
         telegram_id=99,
-        program_type="surrogate_donor",
     )
 
 

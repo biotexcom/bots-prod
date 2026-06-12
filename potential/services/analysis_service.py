@@ -745,3 +745,25 @@ class AnalysisService:
             updated=updated,
         )
         return updated
+
+    async def apply_donor_ok_program(
+        self, *, contact_id: int, telegram_id: int
+    ) -> None:
+        """B5 persisted side: a 🥼🥼 approval keeps a pure 'donor' a 'donor';
+        every other program (incl. NULL) becomes 'surrogate_donor'.
+        A rejection never writes — the downgrade is display-time
+        (compute_effective_program)."""
+        current = await self._program_type_writer.get_program_type(contact_id)
+        if current == ProgramType.DONOR.value:
+            logger.info(
+                "program_type_kept",
+                contact_id=contact_id,
+                telegram_id=telegram_id,
+                program_type=current,
+            )
+            return
+        await self.set_program_type(
+            contact_id=contact_id,
+            telegram_id=telegram_id,
+            program_type=ProgramType.SURROGATE_DONOR.value,
+        )

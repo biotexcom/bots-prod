@@ -121,3 +121,11 @@ class ContactPotentialRepository:
             program_type,
         )
         return bool(result)
+
+    async def get_program_type(self, contact_id: int) -> str | None:
+        """Current persisted program_type (NULL until the first choice)."""
+        value: str | None = await self._pool.fetchval(
+            "SELECT program_type FROM call_bot.contacts WHERE id = $1",
+            contact_id,
+        )
+        return value

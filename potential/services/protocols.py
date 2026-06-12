@@ -389,6 +389,13 @@ class ProgramTypeSetter(Protocol):
         program_type: str,
     ) -> bool: ...
 
+    async def apply_donor_ok_program(
+        self, *, contact_id: int, telegram_id: int
+    ) -> None:
+        """B5: a 🥼🥼 approval keeps a pure 'donor', else writes
+        'surrogate_donor'."""
+        ...
+
 
 # ---- Doctor scheduling + global-stop Protocols ----
 

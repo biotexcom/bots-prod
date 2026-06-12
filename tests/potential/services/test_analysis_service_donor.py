@@ -99,3 +99,38 @@ async def test_record_donor_verdict_rejected(
         },
         created_by=100,
     )
+
+
+# ---------- B5: apply_donor_ok_program (smart-normalizer Part B) ----------
+
+
+@pytest.mark.parametrize(
+    ("current", "expected_write"),
+    [
+        ("surrogate", "surrogate_donor"),
+        ("surrogate_donor", "surrogate_donor"),
+        (None, "surrogate_donor"),
+    ],
+)
+async def test_apply_donor_ok_program_writes_surrogate_donor(
+    service: AnalysisService,
+    program_type_writer: AsyncMock,
+    current: str | None,
+    expected_write: str,
+) -> None:
+    program_type_writer.get_program_type = AsyncMock(return_value=current)
+
+    await service.apply_donor_ok_program(contact_id=1, telegram_id=100)
+
+    program_type_writer.set_program_type.assert_awaited_once_with(1, expected_write)
+
+
+async def test_apply_donor_ok_program_keeps_pure_donor(
+    service: AnalysisService,
+    program_type_writer: AsyncMock,
+) -> None:
+    program_type_writer.get_program_type = AsyncMock(return_value="donor")
+
+    await service.apply_donor_ok_program(contact_id=1, telegram_id=100)
+
+    program_type_writer.set_program_type.assert_not_awaited()

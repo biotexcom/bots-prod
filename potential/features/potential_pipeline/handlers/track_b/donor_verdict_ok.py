@@ -147,10 +147,9 @@ async def handle_donor_verdict_ok_save(
         verdict="ok",
         donor_expected_at=chosen_date,
     )
-    await setter.set_program_type(
+    await setter.apply_donor_ok_program(
         contact_id=entity_id,
         telegram_id=telegram_id,
-        program_type="surrogate_donor",
     )
     card = await card_fetcher.fetch_card(
         contact_id=entity_id,
