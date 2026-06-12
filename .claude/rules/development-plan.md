@@ -74,7 +74,6 @@ Strict order. No skip. No reorder. No parallel. The whole post-work runs in a fr
 
 | Phase | Status | Design | Plan |
 |---|---|---|---|
-| smart-normalizer — pipeline curator (HISTORY + validation, rule files EN, finals in design §6–§7) + Part B: third program «Донор» (§11) + Part C: obzvon red 🔄 Новый список until batch done (§12) | designed | `docs/plans/2026-06-11-smart-normalizer-design.md` | — |
 
 ### ad_telegram (public lead capture — 3 phases, AD1→AD2→AD3)
 | Phase | Status | Design | Plan |
