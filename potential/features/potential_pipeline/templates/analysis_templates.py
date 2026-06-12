@@ -653,16 +653,20 @@ class ProgramChoiceTemplates:
     @staticmethod
     def btn_surrogate() -> str:
         return _t(
-            ru="👶 Сурмама",
-            uz="👶 Surrogat ona",
+            ru="🤰 Сурмама",
+            uz="🤰 Surrogat ona",
         )
 
     @staticmethod
     def btn_surrogate_donor() -> str:
         return _t(
-            ru="🥚 Сурмама + донор",
-            uz="🥚 Surrogat ona + donor",
+            ru="🤰🥚 Сурмама + донор",
+            uz="🤰🥚 Surrogat ona + donor",
         )
+
+    @staticmethod
+    def btn_donor() -> str:
+        return _t(ru="🥚 Донор", uz="🥚 Donor")
 
     @staticmethod
     def btn_other() -> str:
@@ -677,6 +681,13 @@ class ProgramChoiceTemplates:
         return _t(
             ru="⚠️ Девушка старше 31, не может быть донором",
             uz="⚠️ Qiz 31 yoshdan katta, donor bo'la olmaydi",
+        )
+
+    @staticmethod
+    def popup_donor_rejected() -> str:
+        return _t(
+            ru="⚠️ 2-й врач отказал — донором быть не может",
+            uz="⚠️ 2-shifokor rad etdi — donor bo'la olmaydi",
         )
 
 

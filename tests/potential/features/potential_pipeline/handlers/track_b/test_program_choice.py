@@ -52,6 +52,7 @@ async def test_enter_program_choice_sets_state_and_edits_message() -> None:
     edit_message = AsyncMock()
     card_mock = MagicMock()
     card_mock.contact.age = None
+    card_mock.events = []
     card_fetcher = AsyncMock()
     card_fetcher.fetch_card.return_value = card_mock
 
@@ -105,6 +106,7 @@ async def test_pick_writes_program_type_and_enters_picker(
 
     card_mock = MagicMock()
     card_mock.contact.age = 25
+    card_mock.events = []
     card_fetcher.fetch_card.return_value = card_mock
 
     await handle_program_choice_pick(
@@ -181,13 +183,13 @@ async def test_back_re_renders_submenu_and_clears_fsm(
 
 def test_build_keyboard_donor_blocked_shows_danger() -> None:
     kb = _build_keyboard(donor_blocked=True)
-    donor_btn = kb.inline_keyboard[0][1]
+    donor_btn = kb.inline_keyboard[0][0]
     assert donor_btn.style == "danger"
 
 
 def test_build_keyboard_donor_not_blocked_shows_primary() -> None:
     kb = _build_keyboard(donor_blocked=False)
-    donor_btn = kb.inline_keyboard[0][1]
+    donor_btn = kb.inline_keyboard[0][0]
     assert donor_btn.style == "primary"
 
 
@@ -206,6 +208,7 @@ async def test_pick_surrogate_donor_age_boundary(
 
     card_mock = MagicMock()
     card_mock.contact.age = age
+    card_mock.events = []
     card_fetcher = AsyncMock()
     card_fetcher.fetch_card.return_value = card_mock
     enter_picker = AsyncMock()
@@ -237,6 +240,7 @@ async def test_pick_surrogate_not_blocked_by_age() -> None:
 
     card_mock = MagicMock()
     card_mock.contact.age = 45
+    card_mock.events = []
     card_fetcher = AsyncMock()
     card_fetcher.fetch_card.return_value = card_mock
     enter_picker = AsyncMock()
@@ -245,6 +249,172 @@ async def test_pick_surrogate_not_blocked_by_age() -> None:
     await handle_program_choice_pick(
         cb,
         ProgramChoice(action=ProgramChoiceAction.SURROGATE),
+        state,
+        card_fetcher=card_fetcher,
+        callback_answer=answer,
+        enter_analyses_picker=enter_picker,
+    )
+
+    assert answer.text is None
+    enter_picker.assert_awaited_once()
+
+
+# ---------- Part B (smart-normalizer): third program Донор + B10 ----------
+
+
+def _donor_event(verdict: str) -> object:
+    from datetime import UTC, datetime
+
+    from potential.models.candidate_event import CandidateEvent
+    from potential.models.enums import EventType
+
+    return CandidateEvent(
+        id=1,
+        contact_id=42,
+        event_type=EventType.ANALYSIS_DONOR_RESULT,
+        payload={"verdict": verdict},
+        created_at=datetime(2026, 5, 20, tzinfo=UTC),
+        created_by=9,
+    )
+
+
+def test_keyboard_layout_order_one_button_per_row() -> None:
+    # B2: [🤰🥚] / [🤰] / [🥚] / [◀] with a program set → + [❓] before back.
+    kb = _build_keyboard(program_type="surrogate")
+    rows = kb.inline_keyboard
+    assert all(len(row) == 1 for row in rows)
+    actions = [
+        b.callback_data for row in rows for b in row
+    ]
+    assert actions == [
+        ProgramChoice(action=ProgramChoiceAction.SURROGATE_DONOR).pack(),
+        ProgramChoice(action=ProgramChoiceAction.SURROGATE).pack(),
+        ProgramChoice(action=ProgramChoiceAction.DONOR).pack(),
+        ProgramChoice(action=ProgramChoiceAction.OTHER).pack(),
+        ProgramChoice(action=ProgramChoiceAction.BACK).pack(),
+    ]
+
+
+def test_keyboard_no_other_when_program_unset() -> None:
+    kb = _build_keyboard(program_type=None)
+    actions = [b.callback_data for row in kb.inline_keyboard for b in row]
+    assert ProgramChoice(action=ProgramChoiceAction.OTHER).pack() not in actions
+    assert ProgramChoice(action=ProgramChoiceAction.DONOR).pack() in actions
+
+
+def test_keyboard_donor_blocked_styles_both_donor_buttons() -> None:
+    kb = _build_keyboard(donor_blocked=True)
+    surrogate_donor_btn = kb.inline_keyboard[0][0]
+    donor_btn = kb.inline_keyboard[2][0]
+    assert surrogate_donor_btn.style == "danger"
+    assert donor_btn.style == "danger"
+
+
+async def test_pick_donor_writes_donor_program() -> None:
+    cb = _callback()
+    state = await _fsm()
+    await state.set_state(ProgramChoiceSG.picking)
+    await state.update_data(contact_id=42)
+
+    card_mock = MagicMock()
+    card_mock.contact.age = 25
+    card_mock.events = []
+    card_fetcher = AsyncMock()
+    card_fetcher.fetch_card.return_value = card_mock
+    enter_picker = AsyncMock()
+    answer = CallbackAnswer(answered=False)
+
+    await handle_program_choice_pick(
+        cb,
+        ProgramChoice(action=ProgramChoiceAction.DONOR),
+        state,
+        card_fetcher=card_fetcher,
+        callback_answer=answer,
+        enter_analyses_picker=enter_picker,
+    )
+
+    data = await state.get_data()
+    assert data["pending_program_type"] == "donor"
+    enter_picker.assert_awaited_once()
+    assert answer.text is None
+
+
+async def test_pick_donor_blocked_by_rejection() -> None:
+    # B10: latest donor verdict 'rejected' blocks the pure-Донор button.
+    cb = _callback()
+    state = await _fsm()
+    await state.set_state(ProgramChoiceSG.picking)
+    await state.update_data(contact_id=42)
+
+    card_mock = MagicMock()
+    card_mock.contact.age = 25
+    card_mock.events = [_donor_event("rejected")]
+    card_fetcher = AsyncMock()
+    card_fetcher.fetch_card.return_value = card_mock
+    enter_picker = AsyncMock()
+    answer = CallbackAnswer(answered=False)
+
+    await handle_program_choice_pick(
+        cb,
+        ProgramChoice(action=ProgramChoiceAction.DONOR),
+        state,
+        card_fetcher=card_fetcher,
+        callback_answer=answer,
+        enter_analyses_picker=enter_picker,
+    )
+
+    assert answer.text is not None
+    assert "2-й врач" in answer.text
+    enter_picker.assert_not_awaited()
+
+
+async def test_pick_rejection_precedence_over_age() -> None:
+    # B10 precedence: rejected AND over-31 → the rejection toast wins.
+    cb = _callback()
+    state = await _fsm()
+    await state.set_state(ProgramChoiceSG.picking)
+    await state.update_data(contact_id=42)
+
+    card_mock = MagicMock()
+    card_mock.contact.age = 35
+    card_mock.events = [_donor_event("rejected")]
+    card_fetcher = AsyncMock()
+    card_fetcher.fetch_card.return_value = card_mock
+    enter_picker = AsyncMock()
+    answer = CallbackAnswer(answered=False)
+
+    await handle_program_choice_pick(
+        cb,
+        ProgramChoice(action=ProgramChoiceAction.SURROGATE_DONOR),
+        state,
+        card_fetcher=card_fetcher,
+        callback_answer=answer,
+        enter_analyses_picker=enter_picker,
+    )
+
+    assert answer.text is not None
+    assert "2-й врач" in answer.text  # rejection, NOT age
+    enter_picker.assert_not_awaited()
+
+
+async def test_pick_donor_unblocked_by_later_approval() -> None:
+    # B10 lift: a LATER 'ok' verdict after a rejection unblocks donor.
+    cb = _callback()
+    state = await _fsm()
+    await state.set_state(ProgramChoiceSG.picking)
+    await state.update_data(contact_id=42)
+
+    card_mock = MagicMock()
+    card_mock.contact.age = 25
+    card_mock.events = [_donor_event("rejected"), _donor_event("ok")]
+    card_fetcher = AsyncMock()
+    card_fetcher.fetch_card.return_value = card_mock
+    enter_picker = AsyncMock()
+    answer = CallbackAnswer(answered=False)
+
+    await handle_program_choice_pick(
+        cb,
+        ProgramChoice(action=ProgramChoiceAction.DONOR),
         state,
         card_fetcher=card_fetcher,
         callback_answer=answer,

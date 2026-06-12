@@ -45,6 +45,7 @@ from potential.features.potential_pipeline.templates.analysis_templates import (
 from potential.models.card_data import PotentialCardData
 from potential.models.enums import ProgramType, TrackBStageKind
 from potential.services.protocols import CardFetcher
+from potential.services.track_state.effective_program import latest_donor_verdict
 
 logger = structlog.get_logger(__name__)
 
@@ -56,35 +57,51 @@ class ProgramChoiceSG(StatesGroup):
 def _build_keyboard(
     program_type: str | None = None, *, donor_blocked: bool = False
 ) -> InlineKeyboardMarkup:
+    # B2/B3: one button per row, donor style on BOTH donor-containing buttons.
     donor_style: ButtonStyle = "danger" if donor_blocked else "primary"
-    row1 = [
-        styled_button(
-            ProgramChoiceTemplates.btn_surrogate(),
-            ProgramChoice(action=ProgramChoiceAction.SURROGATE).pack(),
-            style="primary",
-        ),
-        styled_button(
-            ProgramChoiceTemplates.btn_surrogate_donor(),
-            ProgramChoice(action=ProgramChoiceAction.SURROGATE_DONOR).pack(),
-            style=donor_style,
-        ),
-    ]
-    row2: list[InlineKeyboardButton] = [
-        styled_button(
-            ProgramChoiceTemplates.btn_back(),
-            ProgramChoice(action=ProgramChoiceAction.BACK).pack(),
-            style="primary",
-        ),
+    rows: list[list[InlineKeyboardButton]] = [
+        [
+            styled_button(
+                ProgramChoiceTemplates.btn_surrogate_donor(),
+                ProgramChoice(action=ProgramChoiceAction.SURROGATE_DONOR).pack(),
+                style=donor_style,
+            )
+        ],
+        [
+            styled_button(
+                ProgramChoiceTemplates.btn_surrogate(),
+                ProgramChoice(action=ProgramChoiceAction.SURROGATE).pack(),
+                style="primary",
+            )
+        ],
+        [
+            styled_button(
+                ProgramChoiceTemplates.btn_donor(),
+                ProgramChoice(action=ProgramChoiceAction.DONOR).pack(),
+                style=donor_style,
+            )
+        ],
     ]
     if program_type is not None:
-        row2.append(
-            styled_button(
-                ProgramChoiceTemplates.btn_other(),
-                ProgramChoice(action=ProgramChoiceAction.OTHER).pack(),
-                style="primary",
-            ),
+        rows.append(
+            [
+                styled_button(
+                    ProgramChoiceTemplates.btn_other(),
+                    ProgramChoice(action=ProgramChoiceAction.OTHER).pack(),
+                    style="primary",
+                )
+            ]
         )
-    return InlineKeyboardMarkup(inline_keyboard=[row1, row2])
+    rows.append(
+        [
+            styled_button(
+                ProgramChoiceTemplates.btn_back(),
+                ProgramChoice(action=ProgramChoiceAction.BACK).pack(),
+                style="primary",
+            )
+        ]
+    )
+    return InlineKeyboardMarkup(inline_keyboard=rows)
 
 
 async def enter_program_choice(
@@ -107,7 +124,9 @@ async def enter_program_choice(
     header = build_flow_screen_text(card=card)
     text = f"{header}\n\n{ProgramChoiceTemplates.screen_title()}"
     age = card.contact.age
-    donor_blocked = age is not None and age > DONOR_AGE_MAX_INCLUSIVE
+    over_age = age is not None and age > DONOR_AGE_MAX_INCLUSIVE
+    donor_rejected = latest_donor_verdict(card.events) == "rejected"
+    donor_blocked = over_age or donor_rejected
     await state.update_data(contact_id=contact_id)
     await state.set_state(ProgramChoiceSG.picking)
     await edit_message(
@@ -151,7 +170,13 @@ async def _default_enter_picker(
 _ACTION_TO_PROGRAM: dict[ProgramChoiceAction, str] = {
     ProgramChoiceAction.SURROGATE: ProgramType.SURROGATE.value,
     ProgramChoiceAction.SURROGATE_DONOR: ProgramType.SURROGATE_DONOR.value,
+    ProgramChoiceAction.DONOR: ProgramType.DONOR.value,
 }
+
+_DONOR_ACTIONS = (
+    ProgramChoiceAction.SURROGATE_DONOR,
+    ProgramChoiceAction.DONOR,
+)
 
 
 async def handle_program_choice_pick(
@@ -177,19 +202,29 @@ async def handle_program_choice_pick(
         contact_id=int(contact_id),
         telegram_id=telegram_id,
     )
-    if (
-        callback_data.action == ProgramChoiceAction.SURROGATE_DONOR
-        and card.contact.age is not None
-        and card.contact.age > DONOR_AGE_MAX_INCLUSIVE
-    ):
-        callback_answer.text = ProgramChoiceTemplates.popup_donor_age_limit()
-        logger.info(
-            "program_choice_donor_age_blocked",
-            telegram_id=telegram_id,
-            contact_id=contact_id,
-            age=card.contact.age,
-        )
-        return
+    if callback_data.action in _DONOR_ACTIONS:
+        # B10 precedence: the rejection check runs BEFORE the age check — it is
+        # the more specific, medical-final reason.
+        if latest_donor_verdict(card.events) == "rejected":
+            callback_answer.text = ProgramChoiceTemplates.popup_donor_rejected()
+            logger.info(
+                "program_choice_donor_rejected_blocked",
+                telegram_id=telegram_id,
+                contact_id=contact_id,
+            )
+            return
+        if (
+            card.contact.age is not None
+            and card.contact.age > DONOR_AGE_MAX_INCLUSIVE
+        ):
+            callback_answer.text = ProgramChoiceTemplates.popup_donor_age_limit()
+            logger.info(
+                "program_choice_donor_age_blocked",
+                telegram_id=telegram_id,
+                contact_id=contact_id,
+                age=card.contact.age,
+            )
+            return
     program_type = _ACTION_TO_PROGRAM[callback_data.action]
     await state.update_data(pending_program_type=program_type)
     logger.info(
@@ -293,7 +328,11 @@ def create_program_choice_router() -> Router:
     @parent.callback_query(
         ProgramChoice.filter(
             F.action.in_(
-                {ProgramChoiceAction.SURROGATE, ProgramChoiceAction.SURROGATE_DONOR}
+                {
+                    ProgramChoiceAction.SURROGATE,
+                    ProgramChoiceAction.SURROGATE_DONOR,
+                    ProgramChoiceAction.DONOR,
+                }
             ),
         ),
     )

@@ -36,9 +36,11 @@ def test_program_choice_screen_title_ru_uz_differ() -> None:
 
 
 def test_program_choice_buttons_ru() -> None:
+    # B3: re-iconed — 🤰 surrogate, 🤰🥚 surrogate+donor, 🥚 donor.
     _lang_var.set("ru")
-    assert "👶" in ProgramChoiceTemplates.btn_surrogate()
-    assert "🥚" in ProgramChoiceTemplates.btn_surrogate_donor()
+    assert "🤰" in ProgramChoiceTemplates.btn_surrogate()
+    assert "🤰🥚" in ProgramChoiceTemplates.btn_surrogate_donor()
+    assert "🥚" in ProgramChoiceTemplates.btn_donor()
     assert "◀" in ProgramChoiceTemplates.btn_back()
 
 

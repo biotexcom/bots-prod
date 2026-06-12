@@ -302,6 +302,7 @@ class ProgramChoiceAction(StrEnum):
 
     SURROGATE = "surrogate"
     SURROGATE_DONOR = "surrogate_donor"
+    DONOR = "donor"
     OTHER = "other"
     BACK = "back"
 

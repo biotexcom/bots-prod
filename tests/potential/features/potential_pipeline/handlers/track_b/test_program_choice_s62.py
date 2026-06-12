@@ -42,6 +42,7 @@ async def test_donor_blocked_from_card_age_over_31() -> None:
 
     card_mock = MagicMock()
     card_mock.contact.age = 35
+    card_mock.events = []
     card_fetcher.fetch_card.return_value = card_mock
 
     with patch(
@@ -60,7 +61,7 @@ async def test_donor_blocked_from_card_age_over_31() -> None:
     assert edit_message.await_args is not None
     kwargs = edit_message.await_args.kwargs
     kb = kwargs["reply_markup"]
-    donor_btn = kb.inline_keyboard[0][1]
+    donor_btn = kb.inline_keyboard[0][0]
     assert donor_btn.style == "danger"
 
 
@@ -72,6 +73,7 @@ async def test_donor_not_blocked_when_age_31() -> None:
 
     card_mock = MagicMock()
     card_mock.contact.age = 31
+    card_mock.events = []
     card_fetcher.fetch_card.return_value = card_mock
 
     with patch(
@@ -90,5 +92,5 @@ async def test_donor_not_blocked_when_age_31() -> None:
     assert edit_message.await_args is not None
     kwargs = edit_message.await_args.kwargs
     kb = kwargs["reply_markup"]
-    donor_btn = kb.inline_keyboard[0][1]
+    donor_btn = kb.inline_keyboard[0][0]
     assert donor_btn.style == "primary"

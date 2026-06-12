@@ -35,7 +35,9 @@ def test_keyboard_null_program_no_other() -> None:
     kb = _build_keyboard(program_type=None)
     all_texts = [b.text for row in kb.inline_keyboard for b in row]
     assert not any("❓" in t for t in all_texts)
-    assert len(kb.inline_keyboard) == 2
+    # B2: one button per row — surrogate+donor / surrogate / donor / back.
+    assert len(kb.inline_keyboard) == 4
+    assert all(len(row) == 1 for row in kb.inline_keyboard)
 
 
 def test_keyboard_surrogate_has_other() -> None:
