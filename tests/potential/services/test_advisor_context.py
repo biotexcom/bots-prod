@@ -1,0 +1,280 @@
+"""AdvisorContextBuilder unit tests — chronology, D13 boundary, transfer line, state."""
+
+from __future__ import annotations
+
+from datetime import UTC, date, datetime
+from unittest.mock import AsyncMock
+
+from call_bot.models.contact import Contact
+from potential.models.analyses_state import AnalysesState
+from potential.models.candidate_event import CandidateEvent
+from potential.models.card_data import PotentialCardData
+from potential.models.doctor_1st_state import Doctor1stState
+from potential.models.doctor_2nd_state import Doctor2ndState
+from potential.models.enums import EventType, TrackBStageKind
+from potential.models.period_enums import CokeKind, PeriodKind
+from potential.models.track_state import (
+    CokeState,
+    OtherTrackState,
+    PeriodState,
+)
+from potential.models.treatment_state import TreatmentState
+from potential.services.advisor_context import AdvisorContextBuilder
+
+_NOW = datetime(2026, 5, 20, tzinfo=UTC)
+
+
+def _contact(**kw: object) -> Contact:
+    defaults: dict[str, object] = {
+        "id": 1,
+        "name": None,
+        "city": None,
+        "age": None,
+        "height": None,
+        "weight": None,
+        "children_count": None,
+        "cesarean_count": None,
+        "blood_type": None,
+        "created_at": _NOW,
+        "updated_at": _NOW,
+    }
+    defaults.update(kw)
+    return Contact.model_validate(defaults)
+
+
+def _event(
+    *,
+    id_: int = 1,
+    event_type: EventType,
+    payload: dict[str, object] | None = None,
+    created_at: datetime = _NOW,
+) -> CandidateEvent:
+    return CandidateEvent(
+        id=id_,
+        contact_id=1,
+        event_type=event_type,
+        payload=payload or {},
+        created_at=created_at,
+        created_by=42,
+    )
+
+
+def _card(
+    *,
+    events: list[CandidateEvent] | None = None,
+    period: PeriodState | None = None,
+    coke: CokeState | None = None,
+    analyses: AnalysesState | None = None,
+    treatment: TreatmentState | None = None,
+) -> PotentialCardData:
+    return PotentialCardData(
+        contact=_contact(),
+        phones=[],
+        events=events or [],
+        period=period or PeriodState(),
+        coke=coke or CokeState(),
+        track_c=OtherTrackState(),
+        analyses=analyses or AnalysesState(),
+        treatment=treatment or TreatmentState(),
+        doctor_1st=Doctor1stState(),
+        doctor_2nd=Doctor2ndState(),
+    )
+
+
+def _builder_for(card: PotentialCardData) -> AdvisorContextBuilder:
+    fetcher = AsyncMock()
+    fetcher.fetch_card.return_value = card
+    return AdvisorContextBuilder(fetcher)
+
+
+async def test_history_lines_are_dated_english() -> None:
+    events = [
+        _event(
+            id_=1,
+            event_type=EventType.ADDED_TO_PIPELINE,
+            created_at=datetime(2026, 4, 28, tzinfo=UTC),
+        ),
+        _event(
+            id_=2,
+            event_type=EventType.ACTION_SCHEDULED,
+            payload={"kind": "analysis", "scheduled_date": "2026-05-12"},
+            created_at=datetime(2026, 5, 2, tzinfo=UTC),
+        ),
+    ]
+    builder = _builder_for(_card(events=events))
+
+    result = await builder.build_advisor_context(contact_id=1, telegram_id=42)
+
+    assert "2026-04-28 — added to pipeline" in result
+    assert "2026-05-02 — analyses scheduled for 2026-05-12" in result
+    assert result.index("added to pipeline") < result.index("analyses scheduled")
+
+
+async def test_d13_boundary_cuts_previous_cycle() -> None:
+    events = [
+        _event(
+            id_=1,
+            event_type=EventType.ADDED_TO_PIPELINE,
+            created_at=datetime(2026, 1, 5, tzinfo=UTC),
+        ),
+        _event(
+            id_=2,
+            event_type=EventType.ACTION_SCHEDULED,
+            payload={"kind": "analysis", "scheduled_date": "2026-01-20"},
+            created_at=datetime(2026, 1, 10, tzinfo=UTC),
+        ),
+        _event(
+            id_=3,
+            event_type=EventType.CONTACT_RETURNED_TO_QUEUE,
+            created_at=datetime(2026, 2, 1, tzinfo=UTC),
+        ),
+        _event(
+            id_=4,
+            event_type=EventType.ADDED_TO_PIPELINE,
+            created_at=datetime(2026, 4, 28, tzinfo=UTC),
+        ),
+        _event(
+            id_=5,
+            event_type=EventType.ACTION_SCHEDULED,
+            payload={"kind": "analysis", "scheduled_date": "2026-05-12"},
+            created_at=datetime(2026, 5, 2, tzinfo=UTC),
+        ),
+    ]
+    builder = _builder_for(_card(events=events))
+
+    result = await builder.build_advisor_context(contact_id=1, telegram_id=42)
+
+    assert "2026-04-28" in result
+    assert "2026-05-02" in result
+    # Strictly NOTHING from the previous cycle — not even a marker (D13).
+    assert "2026-01-05" not in result
+    assert "2026-01-10" not in result
+    assert "2026-02-01" not in result
+
+
+async def test_transfer_line_inside_chronology() -> None:
+    events = [
+        _event(
+            id_=1,
+            event_type=EventType.ADDED_TO_PIPELINE,
+            created_at=datetime(2026, 4, 28, tzinfo=UTC),
+        ),
+        _event(
+            id_=2,
+            event_type=EventType.CONTACT_REASSIGNED,
+            payload={"to_manager_name": "Aynura"},
+            created_at=datetime(2026, 6, 1, tzinfo=UTC),
+        ),
+    ]
+    builder = _builder_for(_card(events=events))
+
+    result = await builder.build_advisor_context(contact_id=1, telegram_id=42)
+
+    assert "2026-06-01 — transferred to manager Aynura" in result
+
+
+async def test_full_ru_quoted_verbatim() -> None:
+    events = [
+        _event(
+            id_=1,
+            event_type=EventType.ANALYSIS_RESULT,
+            payload={
+                "verdict": "treatment_needed",
+                "full_ru": "Хламидиоз, доксициклин",
+            },
+            created_at=datetime(2026, 5, 19, tzinfo=UTC),
+        ),
+    ]
+    builder = _builder_for(_card(events=events))
+
+    result = await builder.build_advisor_context(contact_id=1, telegram_id=42)
+
+    assert "«Хламидиоз, доксициклин»" in result
+
+
+async def test_current_state_block() -> None:
+    card = _card(
+        treatment=TreatmentState(
+            kind=TrackBStageKind.ACTIVE,
+            treatment_end_date=date(2026, 6, 19),
+        ),
+        analyses=AnalysesState(
+            kind=TrackBStageKind.CLOSED_SUCCESS,
+            submitted_at=date(2026, 5, 12),
+        ),
+        coke=CokeState(kind=CokeKind.EMPTY),
+    )
+    builder = _builder_for(card)
+
+    result = await builder.build_advisor_context(contact_id=1, telegram_id=42)
+
+    assert "treatment: active until 2026-06-19" in result
+    assert "analyses: closed success (submitted 2026-05-12)" in result
+    assert "coke: none" in result
+
+
+async def test_unknown_event_type_falls_back() -> None:
+    events = [
+        _event(
+            id_=1,
+            event_type=EventType.COKE_EXTENDED,
+            payload={},
+            created_at=datetime(2026, 5, 3, tzinfo=UTC),
+        ),
+    ]
+    builder = _builder_for(_card(events=events))
+
+    result = await builder.build_advisor_context(contact_id=1, telegram_id=42)
+
+    assert "2026-05-03 — contraceptive course extended" in result
+
+
+async def test_output_shape() -> None:
+    builder = _builder_for(_card())
+
+    result = await builder.build_advisor_context(contact_id=1, telegram_id=42)
+
+    assert result.startswith("HISTORY:\n")
+    assert "\nCURRENT STATE:\n" in result
+
+
+async def test_period_waiting_kind_renders_english() -> None:
+    events = [
+        _event(
+            id_=1,
+            event_type=EventType.ACTION_SCHEDULED,
+            payload={"kind": "period_waiting", "scheduled_date": "2026-05-30"},
+            created_at=datetime(2026, 5, 2, tzinfo=UTC),
+        ),
+        _event(
+            id_=2,
+            event_type=EventType.ACTION_SCHEDULED,
+            payload={"kind": "coke_course", "scheduled_date": "2026-06-02"},
+            created_at=datetime(2026, 5, 3, tzinfo=UTC),
+        ),
+    ]
+    builder = _builder_for(_card(events=events))
+
+    result = await builder.build_advisor_context(contact_id=1, telegram_id=42)
+
+    assert "period waiting scheduled for 2026-05-30" in result
+    assert "contraceptive course scheduled for 2026-06-02" in result
+
+
+async def test_current_state_period_and_coke_details() -> None:
+    card = _card(
+        period=PeriodState(
+            kind=PeriodKind.WAITING, expected=date(2026, 5, 30)
+        ),
+        coke=CokeState(
+            kind=CokeKind.ACTIVE,
+            coke_day=5,
+            coke_total_days=21,
+        ),
+    )
+    builder = _builder_for(card)
+
+    result = await builder.build_advisor_context(contact_id=1, telegram_id=42)
+
+    assert "period: waiting (expected 2026-05-30)" in result
+    assert "coke: active (day 5/21)" in result

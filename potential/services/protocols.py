@@ -665,3 +665,12 @@ class ContactReassigner(Protocol):
         from_manager_id: int,
         to_manager_id: int,
     ) -> str: ...
+
+
+@runtime_checkable
+class AdvisorContextSource(Protocol):
+    """HISTORY + CURRENT STATE prompt block for the curator (design §4.2)."""
+
+    async def build_advisor_context(
+        self, *, contact_id: int, telegram_id: int
+    ) -> str: ...
