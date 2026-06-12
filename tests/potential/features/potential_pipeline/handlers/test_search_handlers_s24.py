@@ -140,7 +140,7 @@ class TestSearchTextInputFireAndForget:
 
 
 class TestSearchResetFireAndForget:
-    async def test_uses_fire_and_forget(
+    async def test_reset_exits_overlay_to_plain_list(
         self,
         session: AsyncMock,
         trainee_session: AsyncMock,
@@ -148,11 +148,19 @@ class TestSearchResetFireAndForget:
         state: AsyncMock,
         callback_answer: MagicMock,
     ) -> None:
+        # B9: reset clears the query AND leaves the overlay → a PLAIN list
+        # render (filter None, page 1), not a search-shaped re-render.
         session.get_ui_state.return_value["search_query"] = "old"
-        with patch(
-            "potential.features.potential_pipeline.handlers.search"
-            ".fire_and_forget_search_with_list",
-        ) as mock_ff:
+        with (
+            patch(
+                "potential.features.potential_pipeline.handlers.search"
+                ".fire_and_forget_list_render",
+            ) as mock_plain,
+            patch(
+                "potential.features.potential_pipeline.handlers.search"
+                ".fire_and_forget_search_with_list",
+            ) as mock_search,
+        ):
             await handle_search_reset(
                 _make_callback(),
                 callback_answer,
@@ -161,7 +169,42 @@ class TestSearchResetFireAndForget:
                 trainee_session=trainee_session,
                 list_fetcher=list_fetcher,
             )
-            mock_ff.assert_called_once()
+        mock_plain.assert_called_once()
+        mock_search.assert_not_called()
+        state.set_state.assert_awaited_once_with(None)
+        list_fetcher.fetch_page.assert_awaited_once_with(111, filter_=None, page=1)
+
+    async def test_reset_no_query_no_render_no_state_change(
+        self,
+        session: AsyncMock,
+        trainee_session: AsyncMock,
+        list_fetcher: AsyncMock,
+        state: AsyncMock,
+        callback_answer: MagicMock,
+    ) -> None:
+        # No query entered → "nothing to reset" popup, no render, no state change.
+        session.get_ui_state.return_value["search_query"] = None
+        with (
+            patch(
+                "potential.features.potential_pipeline.handlers.search"
+                ".fire_and_forget_list_render",
+            ) as mock_plain,
+            patch(
+                "potential.features.potential_pipeline.handlers.search"
+                ".fire_and_forget_search_with_list",
+            ) as mock_search,
+        ):
+            await handle_search_reset(
+                _make_callback(),
+                callback_answer,
+                state,
+                session=session,
+                trainee_session=trainee_session,
+                list_fetcher=list_fetcher,
+            )
+        mock_plain.assert_not_called()
+        mock_search.assert_not_called()
+        state.set_state.assert_not_awaited()
 
 
 class TestSearchBackFireAndForget:

@@ -166,19 +166,14 @@ async def handle_search_reset(
         search_query=None,
     )
     callback_answer.text = ListTemplates.popup_search_reset()
+    # B9: reset behaves like filter reset — exit the search overlay back to the
+    # plain list (filter None, page 1), not a search-shaped re-render.
+    await state.set_state(None)
     msg_id = await trainee_session.get_main_msg_id(tid)
     if msg_id is None:
         return
     page_data = await list_fetcher.fetch_page(tid, filter_=None, page=1)
-    list_text = build_list_text(page_data)
-    fire_and_forget_search_with_list(
-        bot=callback.bot,
-        chat_id=tid,
-        message_id=msg_id,
-        list_text=list_text,
-        query=None,
-        data=page_data,
-    )
+    fire_and_forget_list_render(callback.bot, tid, page_data, msg_id=msg_id)
 
 
 async def handle_search_back(
