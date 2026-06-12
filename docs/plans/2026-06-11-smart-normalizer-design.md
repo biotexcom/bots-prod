@@ -243,9 +243,10 @@ Distilled from `docs/potential/*.md` manager specs + owner rules locked 2026-06-
 # Pipeline Knowledge — «Potential»
 
 ## What this process is
-Girls who want to join the surrogacy program (or the donor program when
-age ≤ 31). A manager guides each girl from first contact through the medical
-steps to the departure flight. The flight = enrollment; it ends the pipeline.
+Girls who want to join as a surrogate mother, an egg donor, or both.
+Three programs: Surrogate, Donor (age ≤ 31), Surrogate + donor (age ≤ 31).
+A manager guides each girl from first contact through the medical steps to
+the departure flight. The flight = enrollment; it ends the pipeline.
 
 ## The ideal path (≈90% of cases)
 1. Start — either the period dates are learned right away, or an Other
@@ -283,8 +284,10 @@ coke course. Cancelling a DIF or a failed flight stops NOTHING.
 - 🤒 treatment: prescribed ONLY by the doctor — the manager cannot start it.
   1–2 months → keep guiding her; 6+ months → the right move is returning
   her to the call queue, not holding the spot.
-- 🥼🥼 doctor 2nd: only "can she also be a donor". A rejection is
-  HARMLESS — she stays an ordinary surrogate; nothing stops.
+- 🥼🥼 doctor 2nd: only the donor verdict. A rejection is HARMLESS —
+  nothing stops; whatever the program was (even a pure Donor), she
+  becomes or stays an ordinary Surrogate. An approval gives
+  Surrogate + donor — except a pure Donor, who stays a Donor.
 - 🔖 Other (blocker): a non-medical outside waiting reason (loan,
   breastfeeding, husband's objection, a move). Exclusive: while active,
   other actions are blocked (except an already-running coke course).
@@ -423,7 +426,7 @@ reason-quality.md for every reason) and to judge the INPUT against HISTORY.
 | cancel treatment | Why she dropped the treatment |
 | doctor rejected the candidate | 1st doctor: not suitable → global stop, archive only |
 | reschedule doctor visit | Why the 1st doctor visit moved |
-| second doctor rejected | 2nd doctor: cannot be an egg donor (harmless — she stays a surrogate) |
+| second doctor rejected | 2nd doctor: cannot be an egg donor (harmless — she becomes/stays an ordinary surrogate) |
 | reschedule second doctor visit | Why the 2nd doctor visit moved |
 | reschedule analyses | Why the analyses appointment moved (first round or a retake) |
 | missed analyses appointment | Why she did not show up for the analyses |
@@ -614,7 +617,49 @@ Output:
 - The broader "advisor system" (reminders, deadline badges on the assistant button, digest) — separate future phase, different design.
 - obzvon (`call_bot/`) text inputs — обзвон has no normalizer; «возврат в обзвон»/«архив» reasons are covered because they are potential-side flows.
 
-## 11. Next steps
+## 11. Part B — third program «Донор» (scope addition, locked with Ruslan 2026-06-12)
+
+Added by Ruslan to the SAME phase: a third program type — pure egg donor.
+
+### 11.1 Decisions (locked in dialogue)
+
+| # | Decision |
+|---|---|
+| B1 | New `program_type` value `donor`. DB CHECK today allows only `surrogate`/`surrogate_donor` (`001_init.sql`) → migration required. Card 🎯 line shows «Донор» (UZ `Donor`); the program renders wherever it renders today — text-only 🎯 line, style unchanged. |
+| B2 | Program-choice screen — EVERY button on its own row, order: `[🤰🥚 Сурмама + донор]`, `[🤰 Сурмама]`, `[🥚 Донор]`, then `[❓ Другое]` (repeat entry only), then `[◀ Назад]`. All blue by default. |
+| B3 | Icons aligned with `manager-pipeline-report.md`: 🤰 surrogate (was 👶), 🤰🥚 surrogate + donor (was 🥚), 🥚 donor (new). Existing buttons are re-iconed everywhere they appear. |
+| B4 | The age gate ≤ 31 applies to BOTH donor-containing buttons: `[🤰🥚 Сурмама + донор]` AND `[🥚 Донор]` are red + the over-31 popup when she is older than 31. |
+| B5 | 🥼🥼 verdict dynamics — the ONLY logic change (table below): approval keeps a pure «Донор» a «Донор»; rejection ALWAYS gives «Сурмама» (even a pure «Донор» — she can go the surrogate path; if she refuses, the manager returns/archives her, maybe another manager convinces her). Nothing stops — no global stop, unchanged. |
+| B6 | Everything else unchanged: flows, sub-cards, 🥼🥼 button colours, list, terminal. Program choice stays button-only — NO LLM validation on it (D2). |
+
+**Verdict dynamics (B5):**
+
+| Program before | 🥼🥼 approved | 🥼🥼 rejected |
+|---|---|---|
+| Сурмама | Сурмама + донор | Сурмама |
+| Сурмама + донор | Сурмама + донор | Сурмама |
+| **Донор** | **Донор** (stays) | Сурмама |
+| not chosen (NULL) | Сурмама + донор | Сурмама |
+
+### 11.2 Code changes
+
+1. Migration `0NN_program_type_donor.sql` — re-create the `program_type` CHECK to include `'donor'` (drop + add). Backwards-read safe: only the new code writes `donor`, and migrations run at the new code's startup — single deploy.
+2. `potential/models/enums.py` — `DONOR = "donor"` on the program enum.
+3. `program_choice.py` + `analysis_templates.py` — third button, new icons, one-button-per-row layout, age gate on both donor buttons (reuse the existing over-31 popup).
+4. Donor-verdict write path (`donor_verdict_ok` / `donor_verdict_rejected` services) — implement the B5 table: approved keeps `donor` when the current program is `donor`; rejected stays always-`surrogate` (unchanged).
+5. Program display strings — every render of «Сурмама»/«Сурмама + донор» (card header, sub-card 🎯 line, in-program card) gains the «Донор»/`Donor` branch; prefer ONE shared display helper (DRY).
+6. Tests: program-choice handler (4/5 buttons, gate on both), verdict dynamics parametrized over the B5 table, display strings UZ branch, migration applies.
+
+### 11.3 Rules-files impact (folded into the §7 finals)
+- §7.2 `pipeline-knowledge.md`: three programs named; the 🥼🥼 bullet rewritten per B5.
+- §7.4 `actions` table: `second doctor rejected` meaning updated — she becomes/stays an ordinary surrogate.
+
+### 11.4 Spec sync additions (same final Execute task as §8)
+- `docs/potential/track-b.md` §1.2 — program choice: button set/order/icons per B2-B3, gate per B4 — and §5.5 program-dynamics table per B5; strings tables get the new `🥚 Донор`/`🥚 Donor` pair and the re-iconed pairs; `system/` twin synced.
+- `docs/potential/main-card.md`, `main-card-buttons.md`, `terminal.md` — program label «Донор»/`Donor` in the strings tables; re-iconed button pairs where tabled.
+- Future note: the Потенциальные xlsx report (`manager-pipeline-report.md`, phase MCP1) already uses 🤰/🤰🥚 and will gain a 🥚 Donor program row — handled in MCP1, NOT this phase.
+
+## 12. Next steps
 
 1. Per-file RU walkthroughs (D12): Claude reads ALL `docs/potential/` specs + flow code, then presents each rule file in Russian; Ruslan adds his points; results fold back into §7 of this design.
 2. Plan step (fresh session): re-review specs drafts («what did we miss?»), skill checklist audit trail, TDD plan → `docs/plans/2026-06-11-smart-normalizer.md`.
