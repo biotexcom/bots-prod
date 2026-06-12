@@ -25,7 +25,7 @@ Turn the normalizer into a **pipeline curator**: same screens, same buttons, sam
 | D3 | **Screen mechanics unchanged.** Model's reply is either a question starting with `❓` (existing marker, code already detects it → only [✏️ Исправить][◀ Отмена], NO confirm) or pure normalized text (→ [Подтвердить][✏️][Отмена]). ONE marker — no separate ⚠️. The manager overrides by replying via ✏️ («да, всё верно») → model accepts → normalized text → confirm appears. |
 | D4 | **No rigid per-action checklists.** One general quality bar (reason completeness) + history; the model judges what is missing case by case. |
 | D5 | **Rules stay eager files** (`potential-normalizer/.claude/rules/`), NOT Skills. Skills are an offer the model may skip; advisor rules must apply on every input. Skills would add +1–2 tool turns per question (max_turns=3 budget), latency and cost. Total rules size is a few KB — nothing to lazy-load. |
-| D6 | **All rules rewritten: smaller, sharper, 100% English — including examples.** The model translates output per `OUTPUT-LANGUAGE`. Russian survives only as data: glossary terms (RU/UZ columns) and real sample inputs inside examples. |
+| D6 | **All rules rewritten: smaller, sharper, 100% English — including examples AND sample inputs** (tightened 2026-06-12: even «заболела»-style sample manager inputs are written in English — "she got sick"). The model translates output per `OUTPUT-LANGUAGE`. The ONLY Russian/Uzbek that survives is the glossary term table — its RU/UZ columns ARE the data being mapped (manager inputs contain those terms). Button references in rule files use emoji + English word (`[🔖 Other]`), same style as the manager skills. |
 | D7 | **`event_context` keys in code switch to English** (`ACTION:` line). They are not persisted to DB — prompt + logs only; rename is safe. |
 | D8 | **Reason quality standard** (new rule): a saved reason must let a stranger understand WHAT happened, WHY, and WHAT it means for the program (when she returns / what condition closes it, when knowable). Not a form — a judgment bar. |
 | D9 | **Treatment has three modes** (NEW / ADDITION / MODIFICATION) with smart merge and strict никого-не-придумывать/ничего-не-упустить; see rule draft §7.3. MODIFICATION distinguishes pure reschedule (keep text intact) from composition change. |
@@ -176,16 +176,16 @@ Before normalizing, hold the ACTION and the INPUT against HISTORY and
 CURRENT STATE. Ask a ❓ question when they contradict:
 
 - **The action contradicts the chronology.** The manager reschedules the
-  period waiting with «ещё не пришли» while HISTORY shows the period started
-  three days ago. The reason says «сдаст анализы после лечения» while
-  HISTORY shows the treatment finished a month ago.
+  period waiting with "the period has not come yet" while HISTORY shows it
+  started three days ago. The reason says "she will submit the analyses
+  after the treatment" while HISTORY shows the treatment finished a month ago.
 - **The text belongs to a different action.** A reason entered under the
-  Other blocker describes a doctor-ordered retake («врач сказал пересдать
-  ТТГ») — that is a repeat analyses round, not an outside waiting reason.
-  Other is ONLY for non-medical outside reasons: a loan, breastfeeding,
-  a husband's objection, a move.
-- **A date in the text conflicts with a dated HISTORY fact.** «вернётся
-  через месяц» as a cancel reason while HISTORY shows a flight already
+  Other blocker describes a doctor-ordered retake ("the doctor told her to
+  retake the TSH test") — that is a repeat analyses round, not an outside
+  waiting reason. Other is ONLY for non-medical outside reasons: a loan,
+  breastfeeding, a husband's objection, a move.
+- **A date in the text conflicts with a dated HISTORY fact.** "She will be
+  back in a month" as a cancel reason while HISTORY shows a flight already
   scheduled next week. You never see the calendar date the manager will
   pick after this text — compare only dates written in the INPUT against
   dates in HISTORY.
@@ -201,9 +201,9 @@ A saved reason must let a stranger reading the card later understand:
 - **WHAT it means for the program** — when she returns / what condition
   closes the question — only when that is knowable.
 
-«Заболела» fails: with what? she or a relative? until when?
-«Свадьба младшей сестры в Самарканде, вернётся через неделю» passes:
-the event and the return horizon are both there.
+"She got sick" fails: with what? she or a relative? until when?
+"Her younger sister's wedding in Samarkand, she will be back in a week"
+passes: the event and the return horizon are both there.
 
 This is a judgment bar, not a form. Never demand fields for their own sake.
 
@@ -226,11 +226,11 @@ over a second round. If the manager insists, accept their version
 ```
 
 ### 7.2 `rules/pipeline-knowledge.md` (new)
-One page (~60–80 lines) distilled FROM `docs/potential/*.md` manager specs (no inventions): step order (period/coke → analyses → doctor 1st → treatment → repeat analyses → doctor 2nd → DIF → flight), what each button/action means, when «Анализы повторные» vs «Другое», what a retake is, terminal actions. Written at Execute from the specs; reviewed per D12.
+One page (~60–80 lines) distilled FROM `docs/potential/*.md` manager specs (no inventions): step order (period/coke → analyses → doctor 1st → treatment → repeat analyses → doctor 2nd → DIF → flight), what each button/action means, when a repeat analyses round vs the Other blocker, what a retake is, terminal actions. Written at Execute from the specs; reviewed per D12. 100% English incl. examples (D6).
 
 **Owner additions locked 2026-06-12 (Ruslan; NOT in specs yet — spec change in §8):**
-- **Two different «Другое».** (1) `[🔖 Другое]` on the main card — a waiting BLOCKER: non-medical outside reason (loan, breastfeeding, husband's objection, a move); blocks other actions while active. (2) `[❓ Другое]` on the program-choice screen (repeat analyses entry, program already chosen) — one more analyses round WITHOUT changing the program.
-- **Analyses validity ≈ 2 months — a recommendation, the manager decides.** Main analyses submitted and LESS than ~2 months passed → results still valid, only a partial/additional retake is needed → `[❓ Другое]`. MORE than ~2 months → results are stale, EVERYTHING must be retaken → the manager presses a program button (`[👶 Сурмама]` / `[🥚 Сурмама + донор]`) for a full new round. For the model this is a soft bar for a ❓ question, never a hard blocker.
+- **Two different "Other".** (1) `[🔖 Other]` on the main card — a waiting BLOCKER: non-medical outside reason (loan, breastfeeding, husband's objection, a move); blocks other actions while active. (2) `[❓ Other]` on the program-choice screen (repeat analyses entry, program already chosen) — one more analyses round WITHOUT changing the program.
+- **Analyses validity ≈ 2 months — a recommendation, the manager decides.** Main analyses submitted and LESS than ~2 months passed → results still valid, only a partial/additional retake is needed → `[❓ Other]`. MORE than ~2 months → results are stale, EVERYTHING must be retaken → the manager presses a program button (`[👶 Surrogate]` / `[🥚 Surrogate + donor]`) for a full new round. For the model this is a soft bar for a ❓ question, never a hard blocker.
 
 ### 7.3 `rules/treatment.md` (new; grows out of the merge-mode section of formatting rules)
 1. **NEW treatment** (no active treatment): a doctor's prescription is not only drugs — also recommendations: consultations with other specialists (therapist, endocrinologist…), what to retake, what extra tests to take, control visits. ALL of it is part of the prescription: keep every piece verbatim, invent NOTHING, lose NOTHING. Cross-check against analyses results in HISTORY — if the prescription ignores or contradicts a found problem, ask.
@@ -250,7 +250,7 @@ One page (~60–80 lines) distilled FROM `docs/potential/*.md` manager specs (no
 - `docs/potential/llm-normalization.md` (MANAGER spec / Skill) — describe curator behaviour: the bot may ask a ❓ question that cites the girl's history; confirm button appears only on a final text; manager can insist via ✏️. English prose; any on-screen strings in the RU/UZ table (the only new-rendered string is the bold «Подтверждаешь?» — already in the table).
 - `docs/potential/system/llm-normalization.md` + `docs/potential/system/normalizer/*` — these mirror the rules files; they MUST be regenerated to match the new English rules 1:1, plus the new prompt format, context builder contract, ACTION mapping.
 - `docs/potential/track-b.md` (+ `system/` twin) — §4.3 ✏️ Edit: the destructive-replace description and the ⛔ prompt are no longer true after this phase (§5.1 item 6) — rewrite to the smart-MODIFICATION behaviour.
-- `docs/potential/track-b.md` §1.2 (+ `system/` twin) — ADD the owner rule locked 2026-06-12 (§7.2): analyses results are valid ≈2 months (a recommendation — the manager decides); repeat round with valid results → `[❓ Другое]` (partial/additional retake, program unchanged); results older than ~2 months → full new round via a program button (`[👶 Сурмама]` / `[🥚 Сурмама + донор]`). Today the spec only says «❓ Другое keeps the program» — WHEN to use which button is undocumented; adding it lets the in-bot assistant explain it to managers.
+- `docs/potential/track-b.md` §1.2 (+ `system/` twin) — ADD the owner rule locked 2026-06-12 (§7.2): analyses results are valid ≈2 months (a recommendation — the manager decides); repeat round with valid results → `[❓ Other]` (partial/additional retake, program unchanged); results older than ~2 months → full new round via a program button (`[👶 Surrogate]` / `[🥚 Surrogate + donor]`). Today the spec only says "❓ Other keeps the program" — WHEN to use which button is undocumented; adding it lets the in-bot assistant explain it to managers.
 
 ## 9. Testing
 
