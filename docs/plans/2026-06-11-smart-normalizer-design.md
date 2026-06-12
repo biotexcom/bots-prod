@@ -9,7 +9,7 @@
 The normalizer is blind. It receives only an action label (`event_context: «причина переноса анализов»`) and the manager's raw text — it never sees the girl's history. Consequences:
 - A manager records a doctor-ordered retake under «Другое» instead of «Анализы повторные» — nobody notices.
 - Reasons like «заболела» get normalized into «Состояние плохое — подробности не уточнены» and saved as a clinical record.
-- Treatment modification (`[📅 Продлить]`) does not even receive the current treatment text — the new event displaces the old description on the card ("предыдущее стиралось").
+- Treatment modification — the treatment sub-card's `[✏️ Изменить]` button (internal action name `TREATMENT_PROLONG`; a stale code comment still calls it `[📅 Продлить]`) — does not receive the current treatment text. Today that is BY DESIGN: the spec marks the action destructive (prompt «⛔️ Опишите изменённое лечение», new text REPLACES old) and expects the manager to retype the whole treatment. In practice managers type only the delta («врач продлил ещё на месяц») and the old composition is wiped ("предыдущее стиралось").
 - Treatment addition merges blindly (plain merge instruction, no history, no sanity check).
 
 ## 2. Goal
@@ -70,39 +70,49 @@ INPUT: <manager's raw text>
 1. `potential/services/advisor_context.py` + provider + Protocol — HISTORY/CURRENT STATE builder.
 2. `potential/flows/text_input_cli.py` — `_build_normalizer_prompt` new block format; English labels for correction prompts; bold confirm question (template).
 3. All ~21 flow files — English `ACTION:` keys (mapping table §5), pass advisor context.
-4. `track_b/treatment_prolong_flow.py` — start passing the current treatment (today it passes nothing — root of "предыдущее стиралось"); `ACTION: treatment modification`.
+4. `track_b/treatment_prolong_flow.py` — start passing the current treatment (today it passes nothing — root of "предыдущее стиралось"); `ACTION: treatment modification`. Also: fix the stale `# [📅 Продлить]` comment in `callbacks.py` (the button is `[✏️ Изменить]`, §5.1); the destructive «⛔️ Опишите изменённое лечение» prompt becomes obsolete — new wording decided at Plan.
 5. `track_b/verdict_treatment_flow.py` — `ACTION: new treatment` vs `ACTION: treatment addition` (existing merge-mode branch).
 6. Tests: builder unit tests; flow tests updated to new prompt format; drift-lock — source-grep that every `start_cli_normalization` call site passes the context block; probe script v3 (advisor cases: warning fires, insist accepted, merge logic, pure-reschedule keeps text).
 7. UI/DB/migrations: **none**.
 
-## 5. ACTION key mapping (code `event_context` → English)
+## 5. ACTION key mapping (manager button → verbatim code `event_context` → English key)
 
-| Current (RU) | New `ACTION:` key |
-|---|---|
-| причина отмены ожидания месячных | cancel period waiting |
-| причина переноса месячных | reschedule period |
-| причина прекращения курса коков | stop contraceptive course |
-| причина продления коков | extend contraceptive course |
-| лечение по результатам анализов (no active treatment) | new treatment |
-| лечение по результатам анализов (active treatment) | treatment addition |
-| изменение лечения | treatment modification |
-| причина отказа врача | doctor rejected the candidate |
-| причина отмены лечения | cancel treatment |
-| причина переноса анализов | reschedule analyses |
-| причина неявки на анализы | missed analyses appointment |
-| причина переноса повторных анализов | reschedule repeat analyses |
-| причина отказа 2-го врача | second doctor rejected |
-| что мешает пройти программу | other blocker — what prevents the program |
-| причина отмены Другое | cancel Other blocker |
-| причина переноса Другое | reschedule Other blocker |
-| причина переноса ДИФ | reschedule Diferelin injection |
-| причина отмены ДИФ | cancel Diferelin injection |
-| причина переноса вылета | reschedule flight |
-| причина отмены вылета | cancel flight |
-| причина архивации | archive the candidate |
-| причина возврата в обзвон | return to call queue |
+Three columns, per Ruslan (2026-06-12): what the manager sees on screen, the EXACT current string from code (verbatim, never paraphrased), the new English `ACTION:` key. Verified against every `start_cli_normalization` call site (`grep event_context=`, 2026-06-12) — 22 distinct contexts, all listed. Plan step re-verifies the same grep.
 
-Plan step verifies this list against every call site (`grep event_context=`).
+| Manager sees (screen → button) | Code `event_context` (verbatim) | New `ACTION:` key |
+|---|---|---|
+| 🌙 period sub-card → `[❌ Отказ]` | причина отмены ожидания месячных | cancel period waiting |
+| 🌙 period sub-card → `[📅 Перенести]` | причина переноса месячных | reschedule period |
+| 💊 coke sub-card → `[❌ Перестала]` | причина прекращения курса коков | stop contraceptive course |
+| 💊 coke sub-card → `[📅 Продлить]` | причина продления коков | extend contraceptive course |
+| 🥼 doctor sub-card → `[🤒 Лечение]`, no active treatment | лечение по результатам анализов | new treatment |
+| 🥼 doctor sub-card → `[🤒 Лечение]`, active treatment exists (merge branch) | лечение по результатам анализов (body switches to «ДЕЙСТВИЕ: дополнение лечения») | treatment addition |
+| 🤒 treatment sub-card → `[✏️ Изменить]` | изменение лечения | treatment modification |
+| 🤒 treatment sub-card → `[❌ Не лечится]` | причина, почему не лечилась | cancel treatment |
+| 🥼 doctor sub-card → `[🔴 Не подходит]` | причина отказа врача | doctor rejected the candidate |
+| 🥼 doctor sub-card → `[📅 Перенести]` | причина переноса врача | reschedule doctor visit |
+| 🥼🥼 doctor-2nd sub-card → `[❌ Не подходит]` | причина отказа 2-го врача | second doctor rejected |
+| 🥼🥼 doctor-2nd sub-card → `[📅 Перенести]` | причина переноса 2-го врача | reschedule second doctor visit |
+| 🧪 analyses sub-card → `[📅 Перенести]` (ONE button + ONE context for first round AND repeat; HISTORY tells them apart) | причина переноса анализов | reschedule analyses |
+| 🧪 analyses sub-card → `[❌ Не пришла]` | причина неявки на анализы | missed analyses appointment |
+| Main card → `[🔖 Другое]` (entry flow) | что мешает пройти программу | other blocker — what prevents the program |
+| 🔖 sub-card → `[❌ Отменить]` | причина отмены Другое | cancel Other blocker |
+| 🔖 sub-card → `[📅 Перенести]` | причина переноса Другое | reschedule Other blocker |
+| 💉 DIF sub-card → `[📅 Перенести]` | причина переноса ДИФ | reschedule Diferelin injection |
+| 💉 DIF sub-card → `[❌ Отменить]` | причина отмены ДИФ | cancel Diferelin injection |
+| ✈️ flight sub-card → `[📅 Перенести]` | причина переноса вылета | reschedule flight |
+| ✈️ flight sub-card → `[❌ Не улетела]` | причина отмены вылета | cancel flight |
+| Archive preconfirm → `[✏️ Своя]` | причина архивации | archive the candidate |
+| Return-to-calling preconfirm → `[✏️ Своя]` | причина возврата в обзвон | return to call queue |
+
+### 5.1 Discrepancies found during the D12 full specs+code read (2026-06-12) — MUST be fixed, explicitly
+
+1. **Design §1 named a non-existent button.** The treatment-modification button is `[✏️ Изменить]` on the 🤒 treatment sub-card (`btn_prolong()` → `_t(ru="✏️ Изменить", uz="✏️ O'zgartirish")`), NOT `[📅 Продлить]` (that button exists only on the 💊 coke sub-card). §1 corrected in this document.
+2. **Stale code comment** `callbacks.py` `TREATMENT_PROLONG = "treatment_prolong"  # [📅 Продлить]` — the comment lies about the UI label. Fix at Execute alongside the ACTION-key rename.
+3. **Phantom row removed:** «причина переноса повторных анализов» exists in NO call site — first round and repeat share `analyses_reschedule_flow.py` with «причина переноса анализов». The model distinguishes a retake via HISTORY, not via a separate key.
+4. **Row renamed to the verbatim code string:** «причина отмены лечения» → the real string is «причина, почему не лечилась» (`treatment_cancel_flow.py`).
+5. **Two rows were MISSING:** `doctor_reschedule_flow.py` carries TWO contexts — «причина переноса врача» and «причина переноса 2-го врача». Added above (`reschedule doctor visit` / `reschedule second doctor visit`).
+6. **Spec rewrite obligation (track-b §4.3, ✏️ Edit):** the spec truthfully documents TODAY'S destructive behaviour («new text REPLACES old», prompt «⛔️ Опишите изменённое лечение»). After this phase that text becomes FALSE — MODIFICATION receives the current treatment and outputs the full resulting text, nothing is silently lost. The spec pair (`docs/potential/track-b.md` + its `system/` twin) MUST be rewritten at the spec-sync final task, and the ⛔ prompt wording becomes obsolete — its replacement wording is decided at Plan (it is an on-screen RU/UZ string).
 
 ## 6. CLAUDE.md — FINAL TEXT (approved by Ruslan, copy verbatim at Execute)
 
@@ -174,6 +184,7 @@ One page (~60–80 lines) distilled FROM `docs/potential/*.md` manager specs (no
 
 - `docs/potential/llm-normalization.md` (MANAGER spec / Skill) — describe curator behaviour: the bot may ask a ❓ question that cites the girl's history; confirm button appears only on a final text; manager can insist via ✏️. English prose; any on-screen strings in the RU/UZ table (the only new-rendered string is the bold «Подтверждаешь?» — already in the table).
 - `docs/potential/system/llm-normalization.md` + `docs/potential/system/normalizer/*` — these mirror the rules files; they MUST be regenerated to match the new English rules 1:1, plus the new prompt format, context builder contract, ACTION mapping.
+- `docs/potential/track-b.md` (+ `system/` twin) — §4.3 ✏️ Edit: the destructive-replace description and the ⛔ prompt are no longer true after this phase (§5.1 item 6) — rewrite to the smart-MODIFICATION behaviour.
 
 ## 9. Testing
 
