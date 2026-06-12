@@ -15,6 +15,7 @@ import time
 from dataclasses import dataclass
 from typing import Any
 
+import asyncpg
 import structlog
 from aiogram import Bot
 from aiogram.exceptions import (
@@ -50,6 +51,7 @@ from libs.templates.claude_banners import (
 )
 from libs.templates.flows import FlowPrompts
 from potential.flows.normalizer_templates import NormalizerBannerTemplates
+from potential.services.protocols import AdvisorContextSource
 
 logger = structlog.get_logger(__name__)
 
@@ -62,24 +64,28 @@ _CONFIRM_RE = re.compile(
 
 def _build_normalizer_prompt(
     *,
-    event_context: str,
+    action: str,
+    advisor_block: str,
     existing_text: str | None,
     raw_text: str,
     last_normalized: str,
 ) -> str:
-    """First input → plain context / treatment-supplement body. Corrections →
-    request + «ТЕКУЩИЙ ТЕКСТ (правим его)» anchor ONLY (design §2.1): the SDK
-    session memory carries the chronology; the anchor stays as the one guard on
-    the resume-failure fallback path."""
-    if not last_normalized:
-        if existing_text:
-            return (
-                f"ДЕЙСТВИЕ: дополнение лечения\n"
-                f"ТЕКУЩЕЕ ЛЕЧЕНИЕ: {existing_text}\n"
-                f"НОВЫЙ ВВОД: {raw_text}"
-            )
-        return f"КОНТЕКСТ: {event_context}\nВВОД: {raw_text}"
-    return f"Менеджер просит: {raw_text}\nТЕКУЩИЙ ТЕКСТ (правим его): {last_normalized}"
+    """First input → ACTION / [CURRENT TREATMENT] / HISTORY+CURRENT STATE / INPUT
+    (design §4.1, all labels English). Corrections → request + edit anchor ONLY
+    (D11: the SDK session memory carries the chronology; the anchor stays as the
+    one guard on the resume-failure fallback path)."""
+    if last_normalized:
+        return (
+            f"MANAGER REQUEST: {raw_text}\n"
+            f"CURRENT TEXT (edit this): {last_normalized}"
+        )
+    lines = [f"ACTION: {action}"]
+    if existing_text:
+        lines.append(f"CURRENT TREATMENT: {existing_text}")
+    if advisor_block:
+        lines.append(advisor_block)
+    lines.append(f"INPUT: {raw_text}")
+    return "\n".join(lines)
 
 
 def strip_confirm_line(text: str) -> str:
@@ -145,6 +151,7 @@ async def start_cli_normalization(
     *,
     event_context: str,
     existing_text: str | None = None,
+    advisor: AdvisorContextSource | None = None,
 ) -> None:
     assert msg.from_user is not None
     tid = msg.from_user.id
@@ -154,16 +161,6 @@ async def start_cli_normalization(
 
     last_normalized = str(data.get("last_normalized_text", ""))
     correction_count = int(data.get("correction_count", 0))
-
-    logger.info(
-        "normalizer_input_received",
-        tid=tid,
-        contact_id=entity_id,
-        event_context=event_context,
-        raw_text=raw_text,
-        is_correction=bool(last_normalized),
-        ui_lang=current_lang(),
-    )
 
     cli_msg_ids: list[int] = list(data.get("cli_msg_ids", []))
     cli_msg_ids.append(msg.message_id)
@@ -199,11 +196,26 @@ async def start_cli_normalization(
 
     if last_normalized:
         correction_count += 1
+
+    advisor_block = ""
+    if not last_normalized and advisor is not None and entity_id:
+        try:
+            advisor_block = await advisor.build_advisor_context(
+                contact_id=entity_id, telegram_id=tid
+            )
+        except (asyncpg.PostgresError, asyncpg.InterfaceError):
+            # Degrade, don't dead-end: the curator context is an enhancement —
+            # a DB blip falls back to today's history-less normalization.
+            logger.exception(
+                "advisor_context_failed", tid=tid, contact_id=entity_id
+            )
+
     # Process-per-question: a correction needs no kill (the previous process
     # already exited) — the SDK session memory carries the chronology; the
     # prompt adds only the request + the current-text anchor (design §2.1).
     body = _build_normalizer_prompt(
-        event_context=event_context,
+        action=event_context,
+        advisor_block=advisor_block,
         existing_text=existing_text,
         raw_text=raw_text,
         last_normalized=last_normalized,
@@ -214,6 +226,18 @@ async def start_cli_normalization(
     # can miss it. The TRANSLATE turn in handle_confirm_callback is deliberately
     # NOT wrapped (it states its own target).
     prompt = f"OUTPUT-LANGUAGE: {current_lang()}\n{body}"
+
+    logger.info(
+        "normalizer_input_received",
+        tid=tid,
+        contact_id=entity_id,
+        event_context=event_context,
+        raw_text=raw_text,
+        is_correction=bool(last_normalized),
+        ui_lang=current_lang(),
+        # FULL prompt incl. the HISTORY block — untruncated (logging.md §2).
+        prompt=prompt,
+    )
 
     current_state = await state.get_state()
     assert current_state is not None

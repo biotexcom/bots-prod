@@ -58,9 +58,10 @@ class TestFlowPromptsConfirmEdit:
 
 class TestFlowPromptsConfirmQuestion:
     def test_confirm_question_ru(self) -> None:
+        # D10: code-appended confirm renders bold (send_llm_text is HTML-parse).
         _lang_var.set("ru")
-        assert FlowPrompts.confirm_question() == "Подтверждаешь?"
+        assert FlowPrompts.confirm_question() == "<b>Подтверждаешь?</b>"
 
     def test_confirm_question_uz(self, uz_lang: None) -> None:
         _ = uz_lang
-        assert FlowPrompts.confirm_question() == "Tasdiqlaysizmi?"
+        assert FlowPrompts.confirm_question() == "<b>Tasdiqlaysizmi?</b>"

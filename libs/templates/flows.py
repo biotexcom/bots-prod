@@ -63,7 +63,9 @@ class FlowPrompts:
 
     @staticmethod
     def confirm_question() -> str:
-        return _t(ru="Подтверждаешь?", uz="Tasdiqlaysizmi?")
+        # D10 (smart-normalizer): code-appended, rendered bold — every render
+        # path goes through send_llm_text (HTML parse mode).
+        return _t(ru="<b>Подтверждаешь?</b>", uz="<b>Tasdiqlaysizmi?</b>")
 
     @staticmethod
     def llm_processing_toast() -> str:

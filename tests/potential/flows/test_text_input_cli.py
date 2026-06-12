@@ -782,7 +782,7 @@ class TestOutputLanguageDirective:
             data={"contact_id": 100}, existing_text=None, lang="ru"
         )
         assert prompt.startswith("OUTPUT-LANGUAGE: ru\n")
-        assert "ВВОД: Доксициклин 14 дней" in prompt  # plain first-input branch
+        assert "INPUT: Доксициклин 14 дней" in prompt  # plain first-input branch
 
     async def test_treatment_supplement_branch_carries_directive(self) -> None:
         prompt = await self._capture_prompt(
@@ -791,11 +791,11 @@ class TestOutputLanguageDirective:
             lang="ru",
         )
         assert prompt.startswith("OUTPUT-LANGUAGE: ru\n")
-        assert "ДЕЙСТВИЕ: дополнение лечения" in prompt  # supplement branch
+        assert "CURRENT TREATMENT: Доксициклин 100 мг" in prompt
 
     async def test_correction_branch_carries_directive_and_anchor(self) -> None:
-        # A correction carries ONLY the request + the «ТЕКУЩИЙ ТЕКСТ (правим
-        # его)» anchor (design §3.1: the chronology lives in session memory),
+        # A correction carries ONLY the request + the «CURRENT TEXT (edit
+        # this)» anchor (D11: the chronology lives in session memory),
         # still wrapped with the directive.
         prompt = await self._capture_prompt(
             data={
@@ -807,8 +807,8 @@ class TestOutputLanguageDirective:
             lang="ru",
         )
         assert prompt.startswith("OUTPUT-LANGUAGE: ru\n")
-        assert "ТЕКУЩИЙ ТЕКСТ (правим его): Старый текст" in prompt
-        assert "ИСТОРИЯ ПРАВОК" not in prompt  # no chronology — memory has it
+        assert "CURRENT TEXT (edit this): Старый текст" in prompt
+        assert "HISTORY" not in prompt  # no chronology — memory has it
 
     async def test_directive_follows_uzbek_ui_language(self) -> None:
         # Kills a hardcoded-"ru" mutant: the directive value is current_lang().
@@ -816,6 +816,110 @@ class TestOutputLanguageDirective:
             data={"contact_id": 100}, existing_text=None, lang="uz"
         )
         assert prompt.startswith("OUTPUT-LANGUAGE: uz\n")
+
+
+class TestAdvisorWiring:
+    """Part A (smart-normalizer): the first prompt carries the builder's
+    HISTORY/CURRENT STATE block; corrections never call the builder (D11);
+    a DB blip degrades to history-less normalization."""
+
+    @staticmethod
+    def _msg() -> AsyncMock:
+        msg = AsyncMock()
+        msg.from_user = MagicMock(id=42)
+        msg.text = "заболела, перенесем"
+        msg.message_id = 10
+        return msg
+
+    async def _capture(
+        self,
+        *,
+        data: dict[str, object],
+        advisor: AsyncMock,
+        event_context: str = "reschedule analyses",
+    ) -> tuple[str, list[MutableMapping[str, Any]]]:
+        import potential.flows.text_input_cli as mod
+
+        state = AsyncMock()
+        state.get_data.return_value = data
+        state.get_state.return_value = "AnalysesRescheduleSG:waiting_input"
+        with (
+            patch.object(mod, "fire_and_forget_stream"),
+            patch.object(mod, "_normalization_task") as task,
+            capture_logs() as cap,
+        ):
+            await start_cli_normalization(
+                self._msg(),
+                state,
+                AsyncMock(),
+                AsyncMock(),
+                event_context=event_context,
+                advisor=advisor,
+            )
+        return cast(str, task.call_args.kwargs["prompt"]), cap
+
+    async def test_first_prompt_has_action_history_state_input(self) -> None:
+        advisor = AsyncMock()
+        advisor.build_advisor_context.return_value = "HISTORY:\nh\nCURRENT STATE:\ns"
+
+        prompt, _ = await self._capture(data={"contact_id": 100}, advisor=advisor)
+
+        positions = [
+            prompt.index("OUTPUT-LANGUAGE: ru"),
+            prompt.index("ACTION: reschedule analyses"),
+            prompt.index("HISTORY:\nh"),
+            prompt.index("CURRENT STATE:\ns"),
+            prompt.index("INPUT: заболела, перенесем"),
+        ]
+        assert positions == sorted(positions)
+        assert "КОНТЕКСТ:" not in prompt
+        assert "ВВОД:" not in prompt
+        advisor.build_advisor_context.assert_awaited_once_with(
+            contact_id=100, telegram_id=42
+        )
+
+    async def test_correction_prompt_builder_not_called(self) -> None:
+        advisor = AsyncMock()
+
+        prompt, _ = await self._capture(
+            data={
+                "contact_id": 100,
+                "last_normalized_text": "Старый текст",
+                "correction_count": 0,
+            },
+            advisor=advisor,
+        )
+
+        assert prompt == (
+            "OUTPUT-LANGUAGE: ru\n"
+            "MANAGER REQUEST: заболела, перенесем\n"
+            "CURRENT TEXT (edit this): Старый текст"
+        )
+        advisor.build_advisor_context.assert_not_awaited()
+
+    async def test_advisor_db_error_degrades(self) -> None:
+        import asyncpg
+
+        advisor = AsyncMock()
+        advisor.build_advisor_context.side_effect = asyncpg.PostgresError("db down")
+
+        prompt, cap = await self._capture(data={"contact_id": 100}, advisor=advisor)
+
+        assert "ACTION: reschedule analyses" in prompt
+        assert "INPUT: заболела, перенесем" in prompt
+        assert "HISTORY" not in prompt
+        evts = [e for e in cap if e["event"] == "advisor_context_failed"]
+        assert len(evts) == 1
+
+    async def test_input_received_logs_full_prompt(self) -> None:
+        advisor = AsyncMock()
+        advisor.build_advisor_context.return_value = "HISTORY:\nh\nCURRENT STATE:\ns"
+
+        prompt, cap = await self._capture(data={"contact_id": 100}, advisor=advisor)
+
+        evts = [e for e in cap if e["event"] == "normalizer_input_received"]
+        assert len(evts) == 1
+        assert evts[0]["prompt"] == prompt  # FULL, untruncated (logging.md §2)
 
 
 class TestTranslationErrorStateRestore:

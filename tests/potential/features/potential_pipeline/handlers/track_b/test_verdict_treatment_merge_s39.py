@@ -30,8 +30,9 @@ def test_merge_passes_existing_text_to_cli() -> None:
 
 
 def test_cli_module_contains_merge_prompt_format() -> None:
-    """text_input_cli must build merge prompt with action/existing/new markers."""
+    """text_input_cli must build the prompt with English action/existing/input
+    markers (smart-normalizer Part A — design §4.1)."""
     src = Path("potential/flows/text_input_cli.py").read_text()
-    assert "ДЕЙСТВИЕ: дополнение лечения" in src
-    assert "ТЕКУЩЕЕ ЛЕЧЕНИЕ:" in src
-    assert "НОВЫЙ ВВОД:" in src
+    assert 'f"ACTION: {action}"' in src
+    assert "CURRENT TREATMENT:" in src
+    assert "INPUT:" in src
