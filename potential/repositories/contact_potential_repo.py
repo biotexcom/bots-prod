@@ -110,9 +110,10 @@ class ContactPotentialRepository:
         contact_id: int,
         program_type: str,
     ) -> bool:
-        """Set-once write — atomic NULL→value via call_bot.set_program_type RPC.
+        """Upsert — overwrites whenever the value differs (B7: latest choice
+        wins), via the call_bot.set_program_type RPC.
 
-        Returns True if updated, False if program_type was already set.
+        Returns True if the row changed, False if program_type already matched.
         """
         result: bool = await self._pool.fetchval(
             "SELECT call_bot.set_program_type($1, $2)",
