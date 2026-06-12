@@ -7,22 +7,29 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from potential.models.enums import EventType
+from potential.models.enums import EventType, ProgramType
 
 if TYPE_CHECKING:
     from collections.abc import Iterable
 
     from potential.models.candidate_event import CandidateEvent
 
-_DONOR_PROGRAMS = ("surrogate_donor", "donor")
+_DONOR_PROGRAMS = (ProgramType.SURROGATE_DONOR, ProgramType.DONOR)
 
 
 def latest_donor_verdict(events: Iterable[CandidateEvent]) -> str | None:
     verdict: str | None = None
     for ev in events:
         if ev.event_type == EventType.ANALYSIS_DONOR_RESULT:
-            verdict = ev.payload.get("verdict")
+            raw = ev.payload.get("verdict")
+            verdict = None if raw is None else str(raw)
     return verdict
+
+
+def is_donor_rejected(events: Iterable[CandidateEvent]) -> bool:
+    """True when the LATEST 🥼🥼 verdict is a rejection (B10 block / B5
+    downgrade) — the single home of the "rejected" payload literal."""
+    return latest_donor_verdict(events) == "rejected"
 
 
 def compute_effective_program(
@@ -31,6 +38,6 @@ def compute_effective_program(
 ) -> str | None:
     if program_type not in _DONOR_PROGRAMS:
         return program_type
-    if latest_donor_verdict(events) == "rejected":
-        return "surrogate"
+    if is_donor_rejected(events):
+        return ProgramType.SURROGATE.value
     return program_type

@@ -7,6 +7,7 @@ from datetime import datetime
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
+from structlog.testing import capture_logs
 
 from libs.i18n import _lang_var
 from potential.features.potential_pipeline.handlers.search import (
@@ -205,6 +206,39 @@ class TestSearchResetFireAndForget:
         mock_plain.assert_not_called()
         mock_search.assert_not_called()
         state.set_state.assert_not_awaited()
+
+    async def test_reset_no_msg_id_still_exits_overlay(
+        self,
+        session: AsyncMock,
+        trainee_session: AsyncMock,
+        list_fetcher: AsyncMock,
+        state: AsyncMock,
+        callback_answer: MagicMock,
+    ) -> None:
+        # Lost main-message id: the overlay exit (set_state BEFORE the msg_id
+        # guard) must still happen, no render is fired, and the branch leaves
+        # a warning log trail.
+        session.get_ui_state.return_value["search_query"] = "old"
+        trainee_session.get_main_msg_id.return_value = None
+        with (
+            patch(
+                "potential.features.potential_pipeline.handlers.search"
+                ".fire_and_forget_list_render",
+            ) as mock_plain,
+            capture_logs() as cap,
+        ):
+            await handle_search_reset(
+                _make_callback(),
+                callback_answer,
+                state,
+                session=session,
+                trainee_session=trainee_session,
+                list_fetcher=list_fetcher,
+            )
+        state.set_state.assert_awaited_once_with(None)
+        mock_plain.assert_not_called()
+        list_fetcher.fetch_page.assert_not_awaited()
+        assert [e for e in cap if e["event"] == "pot_search_reset_no_msg_id"]
 
 
 class TestSearchBackFireAndForget:

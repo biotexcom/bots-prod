@@ -157,9 +157,11 @@ so a `❓` can be a VALIDATION question (the action contradicts HISTORY) as well
 a completeness question — it cites the specific fact and asks once. The manager
 overrides by answering via `✏️` ("yes I'm sure…") → the model accepts and
 normalizes. **Confirm question is code-appended bold** (D10):
-`FlowPrompts.confirm_question()` returns `<b>Подтверждаешь?</b>` /
-`<b>Tasdiqlaysizmi?</b>` (rendered HTML by `send_llm_text`); `strip_confirm_line`
-/ `_CONFIRM_RE` strip the MODEL's output only and are untouched.
+`FlowPrompts.confirm_question()` returns `**Подтверждаешь?**` /
+`**Tasdiqlaysizmi?**` — the Markdown form is mandatory because `send_llm_text`
+html-escapes the whole text BEFORE converting the Markdown subset (a literal
+`<b>` tag would render as visible text); `strip_confirm_line` / `_CONFIRM_RE`
+strip the MODEL's output only and are untouched.
 
 **Language placement (UI-language output).** `start_cli_normalization` prepends
 `OUTPUT-LANGUAGE: {current_lang()}` to EVERY normalize prompt branch, so

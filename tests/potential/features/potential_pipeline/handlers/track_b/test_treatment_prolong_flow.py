@@ -35,3 +35,37 @@ def test_parent_registers_stage_handlers() -> None:
     router = create_treatment_prolong_flow_router()
     assert len(router.message.handlers) == 1
     assert len(router.callback_query.handlers) == 4
+
+
+# ---- smart-normalizer Part A: MODIFICATION passes the current treatment ----
+# (the phase's headline fix for «предыдущее лечение стиралось»). Source-grep
+# style mirrors test_verdict_treatment_merge_s39.py — stage1_input is nested
+# inside the router factory, not directly invokable.
+
+_FLOW_SRC = (
+    "potential/features/potential_pipeline/handlers/track_b/treatment_prolong_flow.py"
+)
+
+
+def _stage1_slice() -> str:
+    from pathlib import Path
+
+    src = Path(_FLOW_SRC).read_text()
+    stage1 = src[src.index("async def stage1_input(") :]
+    return stage1[: stage1.index("@parent.callback_query")]
+
+
+def test_prolong_guard_checks_treatment_active_and_full_ru() -> None:
+    """existing_text is set ONLY for an ACTIVE treatment with a full_ru text."""
+    stage1 = _stage1_slice()
+    assert "TrackBStageKind.ACTIVE" in stage1
+    assert "card.treatment.full_ru" in stage1
+
+
+def test_prolong_passes_existing_text_and_modification_action() -> None:
+    """start_cli_normalization receives the current treatment + the
+    MODIFICATION action key — dropping either silently reintroduces the
+    erased-treatment bug."""
+    stage1 = _stage1_slice()
+    assert "existing_text=existing_text" in stage1
+    assert 'event_context="treatment modification"' in stage1

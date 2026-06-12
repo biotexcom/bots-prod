@@ -58,10 +58,22 @@ class TestFlowPromptsConfirmEdit:
 
 class TestFlowPromptsConfirmQuestion:
     def test_confirm_question_ru(self) -> None:
-        # D10: code-appended confirm renders bold (send_llm_text is HTML-parse).
+        # D10: code-appended confirm renders bold. MUST be the Markdown form —
+        # send_llm_text html-escapes the whole text before converting the
+        # Markdown subset, so a literal <b> tag would show as text.
         _lang_var.set("ru")
-        assert FlowPrompts.confirm_question() == "<b>Подтверждаешь?</b>"
+        assert FlowPrompts.confirm_question() == "**Подтверждаешь?**"
 
     def test_confirm_question_uz(self, uz_lang: None) -> None:
         _ = uz_lang
-        assert FlowPrompts.confirm_question() == "<b>Tasdiqlaysizmi?</b>"
+        assert FlowPrompts.confirm_question() == "**Tasdiqlaysizmi?**"
+
+    def test_confirm_question_renders_real_bold(self) -> None:
+        # The end-to-end guarantee D10 actually wants: after the render
+        # pipeline's escape+convert, the manager sees a real <b> tag.
+        from libs.telegram.markdown_html import md_to_telegram_html
+
+        _lang_var.set("ru")
+        html = md_to_telegram_html(f"Текст.\n\n{FlowPrompts.confirm_question()}")
+        assert html.endswith("<b>Подтверждаешь?</b>")
+        assert "&lt;b&gt;" not in html

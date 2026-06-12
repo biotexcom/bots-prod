@@ -45,7 +45,7 @@ from potential.features.potential_pipeline.templates.analysis_templates import (
 from potential.models.card_data import PotentialCardData
 from potential.models.enums import ProgramType, TrackBStageKind
 from potential.services.protocols import CardFetcher
-from potential.services.track_state.effective_program import latest_donor_verdict
+from potential.services.track_state.effective_program import is_donor_rejected
 
 logger = structlog.get_logger(__name__)
 
@@ -125,7 +125,7 @@ async def enter_program_choice(
     text = f"{header}\n\n{ProgramChoiceTemplates.screen_title()}"
     age = card.contact.age
     over_age = age is not None and age > DONOR_AGE_MAX_INCLUSIVE
-    donor_rejected = latest_donor_verdict(card.events) == "rejected"
+    donor_rejected = is_donor_rejected(card.events)
     donor_blocked = over_age or donor_rejected
     await state.update_data(contact_id=contact_id)
     await state.set_state(ProgramChoiceSG.picking)
@@ -205,7 +205,7 @@ async def handle_program_choice_pick(
     if callback_data.action in _DONOR_ACTIONS:
         # B10 precedence: the rejection check runs BEFORE the age check — it is
         # the more specific, medical-final reason.
-        if latest_donor_verdict(card.events) == "rejected":
+        if is_donor_rejected(card.events):
             callback_answer.text = ProgramChoiceTemplates.popup_donor_rejected()
             logger.info(
                 "program_choice_donor_rejected_blocked",

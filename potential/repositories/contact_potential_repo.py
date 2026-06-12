@@ -113,7 +113,8 @@ class ContactPotentialRepository:
         """Upsert — overwrites whenever the value differs (B7: latest choice
         wins), via the call_bot.set_program_type RPC.
 
-        Returns True if the row changed, False if program_type already matched.
+        Returns True if the row changed, False if program_type already matched
+        or the contact does not exist (the RPC returns FOUND for both).
         """
         result: bool = await self._pool.fetchval(
             "SELECT call_bot.set_program_type($1, $2)",

@@ -57,7 +57,8 @@ class CandidateRow:
     track_d: DifTrackState = field(default_factory=DifTrackState)
     is_fresh_cycle: bool = False
     # B8: program icon prefix — the effective program collapsed with the
-    # donor-verdict chain (matches the card 🎯 line). None → no icon.
+    # donor-verdict chain (same semantics as the card 🎯 line, which renders
+    # text labels; the icons match the program-choice buttons). None → no icon.
     effective_program: str | None = None
     # The 4 per-stage track-B boxes — list reads the SAME boxes the card does
     # (design §4, Level 1). default_factory so legacy test constructors that

@@ -63,9 +63,11 @@ class FlowPrompts:
 
     @staticmethod
     def confirm_question() -> str:
-        # D10 (smart-normalizer): code-appended, rendered bold — every render
-        # path goes through send_llm_text (HTML parse mode).
-        return _t(ru="<b>Подтверждаешь?</b>", uz="<b>Tasdiqlaysizmi?</b>")
+        # D10 (smart-normalizer): code-appended, rendered bold. Markdown form
+        # is MANDATORY: the sole render path (send_llm_text) html-escapes the
+        # whole text BEFORE converting the Markdown subset, so literal <b> tags
+        # would show as text while **…** becomes a real <b>.
+        return _t(ru="**Подтверждаешь?**", uz="**Tasdiqlaysizmi?**")
 
     @staticmethod
     def llm_processing_toast() -> str:

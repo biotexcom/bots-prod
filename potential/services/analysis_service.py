@@ -723,13 +723,9 @@ class AnalysisService:
         telegram_id: int,
         program_type: str,
     ) -> bool:
-        """Upsert program_type. Returns True if the column changed,
-        False if already the same value."""
-        valid = {
-            ProgramType.SURROGATE.value,
-            ProgramType.SURROGATE_DONOR.value,
-            ProgramType.DONOR.value,
-        }
+        """Upsert program_type. Returns True if the column changed, False if
+        it already matched or the contact does not exist."""
+        valid = {p.value for p in ProgramType}
         if program_type not in valid:
             msg = f"invalid program_type: {program_type!r}"
             raise ValueError(msg)

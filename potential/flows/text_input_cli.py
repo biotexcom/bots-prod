@@ -202,9 +202,13 @@ async def start_cli_normalization(
             advisor_block = await advisor.build_advisor_context(
                 contact_id=entity_id, telegram_id=tid
             )
-        except (asyncpg.PostgresError, asyncpg.InterfaceError):
+        except* (asyncpg.PostgresError, asyncpg.InterfaceError):
             # Degrade, don't dead-end: the curator context is an enhancement —
             # a DB blip falls back to today's history-less normalization.
+            # except* is REQUIRED: fetch_card runs its DB reads in a TaskGroup,
+            # so asyncpg errors arrive wrapped in an ExceptionGroup which a
+            # plain except never matches (error-handling.md §8); non-matching
+            # group members (real bugs) still propagate.
             logger.exception("advisor_context_failed", tid=tid, contact_id=entity_id)
 
     # Process-per-question: a correction needs no kill (the previous process

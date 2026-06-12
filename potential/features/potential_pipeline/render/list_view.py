@@ -43,16 +43,23 @@ from potential.features.potential_pipeline.templates.filter_menu import (
     FilterMenuTemplates,
 )
 from potential.features.potential_pipeline.templates.list import ListTemplates
-from potential.models.enums import PotFilterAction, PotSearchAction, PriorityGroup
+from potential.models.enums import (
+    PotFilterAction,
+    PotSearchAction,
+    PriorityGroup,
+    ProgramType,
+)
 from potential.models.list_page import ListPageData
 
 logger = structlog.get_logger(__name__)
 
-# B8: program-icon prefix on list rows (matches the card 🎯 line / header).
+# B8: program-icon prefix on list rows — same EFFECTIVE program as the card
+# 🎯 line (which renders text labels); the icons match the program-choice
+# buttons.
 _PROGRAM_ICONS: dict[str, str] = {
-    "surrogate": "🤰",
-    "surrogate_donor": "🤰🥚",
-    "donor": "🥚",
+    ProgramType.SURROGATE: "🤰",
+    ProgramType.SURROGATE_DONOR: "🤰🥚",
+    ProgramType.DONOR: "🥚",
 }
 
 

@@ -171,6 +171,7 @@ async def handle_search_reset(
     await state.set_state(None)
     msg_id = await trainee_session.get_main_msg_id(tid)
     if msg_id is None:
+        logger.warning("pot_search_reset_no_msg_id", telegram_id=tid)
         return
     page_data = await list_fetcher.fetch_page(tid, filter_=None, page=1)
     fire_and_forget_list_render(callback.bot, tid, page_data, msg_id=msg_id)

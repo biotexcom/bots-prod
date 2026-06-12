@@ -910,10 +910,16 @@ class TestAdvisorWiring:
         advisor.build_advisor_context.assert_not_awaited()
 
     async def test_advisor_db_error_degrades(self) -> None:
+        # PRODUCTION exception shape: fetch_card runs its DB reads in a
+        # TaskGroup, so asyncpg errors arrive wrapped in an ExceptionGroup —
+        # a plain `except` never matches it (error-handling.md §8).
         import asyncpg
 
         advisor = AsyncMock()
-        advisor.build_advisor_context.side_effect = asyncpg.PostgresError("db down")
+        advisor.build_advisor_context.side_effect = ExceptionGroup(
+            "unhandled errors in a TaskGroup",
+            [asyncpg.PostgresError("db down")],
+        )
 
         prompt, cap = await self._capture(data={"contact_id": 100}, advisor=advisor)
 
@@ -922,6 +928,29 @@ class TestAdvisorWiring:
         assert "HISTORY" not in prompt
         evts = [e for e in cap if e["event"] == "advisor_context_failed"]
         assert len(evts) == 1
+
+    async def test_advisor_bare_db_error_also_degrades(self) -> None:
+        # except* also matches a naked (non-grouped) asyncpg error.
+        import asyncpg
+
+        advisor = AsyncMock()
+        advisor.build_advisor_context.side_effect = asyncpg.PostgresError("db down")
+
+        prompt, cap = await self._capture(data={"contact_id": 100}, advisor=advisor)
+
+        assert "HISTORY" not in prompt
+        assert [e for e in cap if e["event"] == "advisor_context_failed"]
+
+    async def test_advisor_skipped_without_contact_id(self) -> None:
+        # FSM data without contact_id → the builder is never called (it would
+        # otherwise fetch contact 0); normalization proceeds history-less.
+        advisor = AsyncMock()
+
+        prompt, _ = await self._capture(data={}, advisor=advisor)
+
+        assert "ACTION: reschedule analyses" in prompt
+        assert "HISTORY" not in prompt
+        advisor.build_advisor_context.assert_not_awaited()
 
     async def test_input_received_logs_full_prompt(self) -> None:
         advisor = AsyncMock()

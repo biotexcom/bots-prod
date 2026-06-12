@@ -1,6 +1,7 @@
 """AdvisorContextBuilder — HISTORY + CURRENT STATE blocks for the curator prompt.
 
-Design 2026-06-11 §4.2/D13: one card fetch per FIRST input; chronology bounded
+Design 2026-06-11 §4.2/D13: the builder performs one card fetch and is invoked
+only on the FIRST input of a flow (caller-gated); chronology bounded
 by the LATEST added_to_pipeline (strictly nothing from a previous cycle — not
 even a marker); contact_reassigned renders as a transfer line INSIDE the
 chronology; embedded full_ru note texts are quoted verbatim (they are data).
@@ -17,6 +18,7 @@ from potential.models.enums import EventType, TrackBStageKind
 
 if TYPE_CHECKING:
     from collections.abc import Callable
+    from enum import StrEnum
 
     from potential.models.candidate_event import CandidateEvent
     from potential.models.card_data import PotentialCardData
@@ -37,8 +39,8 @@ _KIND_EN: dict[str, str] = {
 }
 
 
-def _q(p: dict[str, Any], key: str = "full_ru") -> str:
-    text = str(p.get(key, "") or "")
+def _q(p: dict[str, Any]) -> str:
+    text = str(p.get("full_ru", "") or "")
     return f" «{text}»" if text else ""
 
 
@@ -105,8 +107,8 @@ def _current_cycle(events: list[CandidateEvent]) -> list[CandidateEvent]:
     return events[start:]
 
 
-def _stage(label: str, kind: object, detail: str = "") -> str:
-    k = str(getattr(kind, "value", kind))
+def _stage(label: str, kind: StrEnum, detail: str = "") -> str:
+    k = str(kind)
     status = "none" if k == "empty" else k.replace("_", " ")
     return f"{label}: {status}{detail}"
 

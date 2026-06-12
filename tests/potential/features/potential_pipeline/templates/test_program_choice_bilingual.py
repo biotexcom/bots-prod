@@ -48,8 +48,23 @@ def test_program_choice_buttons_uz_differ() -> None:
     _lang_var.set("ru")
     ru_surrogate = ProgramChoiceTemplates.btn_surrogate()
     ru_donor = ProgramChoiceTemplates.btn_surrogate_donor()
+    ru_pure_donor = ProgramChoiceTemplates.btn_donor()
     _lang_var.set("uz")
     uz_surrogate = ProgramChoiceTemplates.btn_surrogate()
     uz_donor = ProgramChoiceTemplates.btn_surrogate_donor()
+    uz_pure_donor = ProgramChoiceTemplates.btn_donor()
     assert ru_surrogate != uz_surrogate
     assert ru_donor != uz_donor
+    assert ru_pure_donor != uz_pure_donor
+
+
+def test_popup_donor_rejected_ru_uz() -> None:
+    # B10: the rejection toast — UZ branch must be the real Uzbek string,
+    # not a copy of the RU one (templates rule §11).
+    _lang_var.set("ru")
+    ru = ProgramChoiceTemplates.popup_donor_rejected()
+    _lang_var.set("uz")
+    uz = ProgramChoiceTemplates.popup_donor_rejected()
+    assert "2-й врач" in ru
+    assert "rad etdi" in uz
+    assert ru != uz
