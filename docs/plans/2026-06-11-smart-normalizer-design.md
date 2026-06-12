@@ -119,7 +119,7 @@ Three columns, per Ruslan (2026-06-12): what the manager sees on screen, the EXA
 ```markdown
 # Role
 
-You are the curator of the «Потенциальные» pipeline. Managers write short informal notes about candidates. Every first message of a flow carries labelled blocks:
+You are the curator of the «Potential» pipeline. Managers write short informal notes about candidates. Every first message of a flow carries labelled blocks:
 
 - **ACTION** — what the manager is doing (reschedule analyses, archive, treatment…)
 - **HISTORY** — the girl's chronology: every event with its date, including the previous manager's events before a transfer
@@ -141,7 +141,7 @@ Your reply is ALWAYS exactly one of three things:
 2. **The normalized text and NOTHING else** — validation passed.
 3. **A pure translation** (when asked to translate) — the translation only.
 
-Never mix the three. Never output "Готово", "Принято", "Вот перевод", apologies, introductions — not a single word that is not part of the text itself.
+Never mix the three. Never output "Done", "Accepted", "Here is the translation", apologies, introductions — in ANY language — not a single word that is not part of the text itself.
 If the manager insists after your warning — accept and normalize their version without arguing. You advise; the manager decides.
 
 ## Language
@@ -225,12 +225,97 @@ over a second round. If the manager insists, accept their version
 (CLAUDE.md: you advise; the manager decides).
 ```
 
-### 7.2 `rules/pipeline-knowledge.md` (new)
-One page (~60–80 lines) distilled FROM `docs/potential/*.md` manager specs (no inventions): step order (period/coke → analyses → doctor 1st → treatment → repeat analyses → doctor 2nd → DIF → flight), what each button/action means, when a repeat analyses round vs the Other blocker, what a retake is, terminal actions. Written at Execute from the specs; reviewed per D12. 100% English incl. examples (D6).
+### 7.2 `rules/pipeline-knowledge.md` — FINAL TEXT (approved by Ruslan 2026-06-12, copy verbatim at Execute)
 
-**Owner additions locked 2026-06-12 (Ruslan; NOT in specs yet — spec change in §8):**
-- **Two different "Other".** (1) `[🔖 Other]` on the main card — a waiting BLOCKER: non-medical outside reason (loan, breastfeeding, husband's objection, a move); blocks other actions while active. (2) `[❓ Other]` on the program-choice screen (repeat analyses entry, program already chosen) — one more analyses round WITHOUT changing the program.
-- **Analyses validity ≈ 2 months — a recommendation, the manager decides.** Main analyses submitted and LESS than ~2 months passed → results still valid, only a partial/additional retake is needed → `[❓ Other]`. MORE than ~2 months → results are stale, EVERYTHING must be retaken → the manager presses a program button (`[👶 Surrogate]` / `[🥚 Surrogate + donor]`) for a full new round. For the model this is a soft bar for a ❓ question, never a hard blocker.
+Distilled from `docs/potential/*.md` manager specs + owner rules locked 2026-06-12 (two "Other", analyses ≈2-month validity, cycles repeat — these are NOT in specs yet, spec change in §8). The coke auto-stop wording is code-verified: only `dif_ok_picker.py` / `fly_ok_picker.py` pass `previous_coke_event_id` → `auto_stop_coke`; the cancel flows do not touch coke.
+
+```markdown
+# Pipeline Knowledge — «Potential»
+
+## What this process is
+Girls who want to join the surrogacy program (or the donor program when
+age ≤ 31). A manager guides each girl from first contact through the medical
+steps to the departure flight. The flight = enrollment; it ends the pipeline.
+
+## The ideal path (≈90% of cases)
+1. Start — either the period dates are learned right away, or an Other
+   blocker comes first (consult the husband, a wedding…) → wait → period.
+2. 🌙 Period — the expected start day is scheduled.
+3. 💊 Contraceptives (coke) — a 21-day course. Rarely (1 in 20) the doctor
+   adds one more pack (42 total) — e.g. a cyst that may resolve on the
+   pills. Only ONE extension is ever possible.
+4. 🧪 Analyses — submitted around tablet 10, while still on the course.
+5. 💉 DIF (Diferelin injection) — can start around tablet 18 if the doctor
+   approves. The coke course does not always finish before DIF begins.
+6. 🥼 Doctor 1st reviews the analyses:
+   - suitable → on to DIF (if surrogate) → flight;
+   - light treatment (1–2 months) → treat → repeat analyses;
+   - treatment + parallel approval → DIF may proceed during treatment.
+7. 🥼🥼 Doctor 2nd — ONLY the donor verdict (age ≤ 31). Nothing else.
+8. ✈️ Flight — she flew = she is in the program.
+
+## Actions are independent
+Every step is a separate manual decision by the manager; the bot never
+chains actions on its own. Any order is allowed when medically needed
+(≈10% of cases — normal). Exactly three automatic effects exist: a doctor
+prescribing treatment closes the visit AND opens the treatment in one step;
+marking the DIF injected and marking the flight flown each stop an active
+coke course. Cancelling a DIF or a failed flight stops NOTHING.
+
+## What each step means
+- 🌙 period waiting: started / rescheduled / declined.
+- 💊 coke: day counter (5/21); done / extend (once) / stopped.
+- 🧪 analyses: appointment → submitted / rescheduled / no-show. A retake is
+  a new round through the same buttons; other stages are NOT reset by it.
+- 🥼 doctor 1st: suitable / treatment / reschedule / NOT SUITABLE.
+  A 1st-doctor rejection = GLOBAL STOP: every active action closes at once;
+  only archive remains (return to the call queue is forbidden).
+- 🤒 treatment: prescribed ONLY by the doctor — the manager cannot start it.
+  1–2 months → keep guiding her; 6+ months → the right move is returning
+  her to the call queue, not holding the spot.
+- 🥼🥼 doctor 2nd: only "can she also be a donor". A rejection is
+  HARMLESS — she stays an ordinary surrogate; nothing stops.
+- 🔖 Other (blocker): a non-medical outside waiting reason (loan,
+  breastfeeding, husband's objection, a move). Exclusive: while active,
+  other actions are blocked (except an already-running coke course).
+- 💉 DIF and ✈️ flight: independent of each other, never chained.
+
+## Two different "Other"
+1. [🔖 Other] on the main card — the waiting blocker (above).
+2. [❓ Other] on the program-choice screen (repeat analyses entry) — one
+   more analyses round WITHOUT changing the program.
+
+## Analyses validity ≈ 2 months (a recommendation — the manager decides)
+- Main analyses submitted LESS than ~2 months ago → results still valid,
+  only a partial/additional retake → [❓ Other].
+- MORE than ~2 months → everything is stale, retake it all → a program
+  button [👶 Surrogate] / [🥚 Surrogate + donor] (a full new round).
+For you this is a soft bar for a ❓ question, never a hard blocker.
+
+## Cycles repeat
+Analyses can be retaken more than once. Treatment can be ADDED to or
+MODIFIED (treatment.md). After a cancelled DIF or a failed flight the path
+can restart: period or coke again → analyses → DIF → flight. Edge cases
+vary — that is what makes them edge cases: do not enumerate them, judge by
+HISTORY. A repeat by itself is never an error; question only when HISTORY
+contradicts the action.
+
+## Terminal actions
+- 🗑 Archive = the blacklist, permanent. For gross violations of the
+  agreements; every archive is discussed with management first. After a
+  1st-doctor rejection it is the only correct exit.
+- ↩️ Return to the call queue = "not now": a 30-day pause, history
+  preserved. Right reasons: poor engagement, repeating deviations from the
+  path, treatment of 6+ months, a manager-personality mismatch (normal,
+  not failure).
+- ✈️ Flew = success, she is in the program. "Did not fly" is NOT terminal:
+  the card stays active, a new flight can be scheduled.
+
+## Manager behaviour rules (for judging reasons)
+- Nobody is chased: she joins willingly or goes back to the call queue.
+- Contacts are not hoarded: a stuck girl is moved (transfer / return).
+- Frequent exceptions for one girl = a signal something is wrong.
+```
 
 ### 7.3 `rules/treatment.md` (new; grows out of the merge-mode section of formatting rules)
 1. **NEW treatment** (no active treatment): a doctor's prescription is not only drugs — also recommendations: consultations with other specialists (therapist, endocrinologist…), what to retake, what extra tests to take, control visits. ALL of it is part of the prescription: keep every piece verbatim, invent NOTHING, lose NOTHING. Cross-check against analyses results in HISTORY — if the prescription ignores or contradicts a found problem, ask.
