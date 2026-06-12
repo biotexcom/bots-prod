@@ -278,7 +278,8 @@ success closes, which are `—`. The close folds into the action's row: `Closed`
 |---|---|---|---|
 | 🔖 Other | cancelled | `action_cancelled` / `other_cancelled` | ❌ |
 | 🌙 Period | cancelled | `action_cancelled` / `period_cancelled` | ❌ |
-| 💊 COC | stopped (`Day` = days taken) | `action_cancelled` / `stopped_coke` | ❌ |
+| 💊 COC | stopped by the manager / global stop (`Day` = days taken) | `action_cancelled` / `stopped_coke`, no `auto_trigger` | ❌ |
+| 💊 COC | auto-stopped on progress — DIF done / flew (`Day` = days taken) | `stopped_coke` with `auto_trigger` = `dif_injected` / `flown` | 🟢 |
 | 🧪 Analyses | no-show | `action_cancelled` / `no_show` | ❌ |
 | 🤒 Treatment | not treated | `action_cancelled` / `not_treated` | ❌ |
 | 💉 DIF | skipped | `dif_skipped` | ❌ |
@@ -288,6 +289,22 @@ success closes, which are `—`. The close folds into the action's row: `Closed`
 
 A **donor** reject (🥼🥼 🔴) closes only the donor step — she stays as a surrogate. Only a
 **Doctor 1** reject is a global stop (closes every active action at once).
+
+**💊 auto-stop is NOT a failure — distinguish by the button (`payload.auto_trigger`).**
+A `stopped_coke` close has exactly four writers in code; the payload tells them apart:
+
+| `auto_trigger` | Who closed it | Status | Counted in summary «💊 stopped»? |
+|---|---|---|---|
+| absent + manager's reason text | the manager pressed "stop the course" (`period_service.stop_coke`) | ❌ | yes |
+| absent, part of a Doctor-1 reject cascade | global stop (`analysis_service`) | ❌ | yes |
+| `dif_injected` | bot auto-closed the course when the DIF injection was marked done | 🟢 | **no** |
+| `flown` | bot auto-closed the course when she flew | 🟢 | **no** |
+
+An auto-stopped course is **progress** (she moved to the next stage, the pills are simply no
+longer needed): status **🟢**, `Day` still shows days taken (e.g. `17/21`), `Full text` `—`.
+💉 DIF needs no such rule — nothing auto-closes a DIF: it closes only by button,
+`dif_injected` → 🟢 / `dif_skipped` → ❌ (incl. the global-stop cascade, which writes
+`dif_skipped` with the doctor's text).
 
 ## Global stop (Doctor 1 reject 🔴)
 When the first doctor rejects, **every active action closes ❌ on the same date** (the reject
@@ -547,6 +564,8 @@ strings are in «Display tokens».
 2. **Step failures — "where they stumble" (she may stay)**. Columns: 🆕 stuck · 🔖 cancelled ·
    🌙 cancelled · 💊 stopped · 🧪 no-show · 🤒 not-treated · 💉 skipped · ✈️ not-flown · 🥼🔴 Doctor-1
    reject · 🥼🥼🔴 Doctor-2 reject. = girls with that negative close in the window. A negative close ≠ an exit.
+   **💊 stopped counts MANUAL/global stops only** — `stopped_coke` with `auto_trigger`
+   (`dif_injected` / `flown`) is a 🟢 progress close, never a stumble (see «Negative closes»).
 3. **Exits → reason — "who we lost and why"**. Columns: Left · cause by funnel stage (🆕…✈️ = the last
    event before the exit) · 🗑 archive · ↩️ to calling. Left = girls with `archived` OR
    `returned_to_queue` in the window (left half = cause, right half = channel; both sum to Left).
