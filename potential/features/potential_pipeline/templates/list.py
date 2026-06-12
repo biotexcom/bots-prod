@@ -112,6 +112,7 @@ class ListTemplates:
         view: CandidateListView | None = None,
         state_lines: list[str] | None = None,
         is_new: bool = False,
+        program_icon: str = "",
     ) -> str:
         import html as _html
 
@@ -120,10 +121,21 @@ class ListTemplates:
         display_name = name or _t(ru="без имени", uz="ismsiz")
         escaped = _html.escape(display_name)
         if is_new:
+            # B8: a re-entered 🆕 girl shows no program icon (it returns once 🆕
+            # disappears) — program_icon is ignored by construction.
             return f"{index}. <b>{escaped}</b> 🆕"
+
+        def _head(*, warn: str) -> str:
+            # B8: ⚠️ first, the program icon glued to it, ONE space before name.
+            badge = f"{warn}{program_icon}"
+            return (
+                f"{index}. {badge} <b>{escaped}</b>"
+                if badge
+                else f"{index}. <b>{escaped}</b>"
+            )
+
         if view is not None:
-            prefix = "⚠️ " if view.is_overdue else ""
-            head = f"{index}. {prefix}<b>{escaped}</b>"
+            head = _head(warn="⚠️" if view.is_overdue else "")
             parts = [f"   ↳ {view.main_line}"]
             for exp in view.expandables:
                 lang = _lang_var.get()
@@ -139,7 +151,7 @@ class ListTemplates:
                     )
             return head + "\n" + "\n".join(parts)
         if state_lines is not None:
-            head = f"{index}. <b>{escaped}</b>"
+            head = _head(warn="")
             if not state_lines:
                 return head
             formatted = []
@@ -151,7 +163,7 @@ class ListTemplates:
                 else:
                     formatted.append(f"   ↳ {s}")
             return head + "\n" + "\n".join(formatted)
-        return f"{index}. <b>{escaped}</b>"
+        return _head(warn="")
 
     @staticmethod
     def btn_first() -> str:

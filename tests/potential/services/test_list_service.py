@@ -290,3 +290,41 @@ def test_candidate_row_carries_per_stage_doctor_2nd() -> None:
     row = ListPageService._build_candidate_row(cr, events, now=date(2026, 6, 5))
     assert row.doctor_2nd.kind == TrackBStageKind.ACTIVE
     assert row.doctor_2nd.scheduled_date == date(2026, 5, 18)
+
+
+def test_candidate_row_carries_effective_program() -> None:
+    """B8: the list row's effective_program matches compute_effective_program
+    (a rejected surrogate_donor downgrades to surrogate)."""
+    from datetime import date
+
+    cr = ContactRow(
+        id=56,
+        name="Dilnoza",
+        pipeline_added_at=datetime(2026, 5, 1, tzinfo=UTC),
+        program_type="surrogate_donor",
+    )
+    events = [
+        CandidateEvent(
+            id=700,
+            contact_id=56,
+            event_type=EventType.ANALYSIS_DONOR_RESULT,
+            payload={"verdict": "rejected"},
+            created_at=datetime(2026, 5, 20, tzinfo=UTC),
+            created_by=1,
+        ),
+    ]
+    row = ListPageService._build_candidate_row(cr, events, now=date(2026, 6, 5))
+    assert row.effective_program == "surrogate"
+
+
+def test_candidate_row_donor_program_icon_source() -> None:
+    from datetime import date
+
+    cr = ContactRow(
+        id=57,
+        name="Aziza",
+        pipeline_added_at=datetime(2026, 5, 1, tzinfo=UTC),
+        program_type="donor",
+    )
+    row = ListPageService._build_candidate_row(cr, [], now=date(2026, 6, 5))
+    assert row.effective_program == "donor"

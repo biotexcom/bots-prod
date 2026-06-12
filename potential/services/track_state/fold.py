@@ -43,6 +43,9 @@ from potential.services.track_state.compute_analyses import compute_analyses
 from potential.services.track_state.compute_doctor_1st import compute_doctor_1st
 from potential.services.track_state.compute_doctor_2nd import compute_doctor_2nd
 from potential.services.track_state.compute_treatment import compute_treatment
+from potential.services.track_state.effective_program import (
+    compute_effective_program,
+)
 from potential.services.track_state.finality import FinalState
 from potential.services.track_state.fresh_cycle import compute_is_fresh_cycle
 from potential.services.track_state.priority import compute_priority_group
@@ -131,6 +134,7 @@ def build_candidate_row(
         doctor_1st=f.doctor_1st,
         doctor_2nd=f.doctor_2nd,
         treatment=f.treatment,
+        effective_program=compute_effective_program(contact.program_type, events),
     )
     group = compute_priority_group(base)
     with_group = copy.replace(base, priority_group=group)

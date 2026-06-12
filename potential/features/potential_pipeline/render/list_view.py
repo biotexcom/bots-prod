@@ -48,6 +48,13 @@ from potential.models.list_page import ListPageData
 
 logger = structlog.get_logger(__name__)
 
+# B8: program-icon prefix on list rows (matches the card 🎯 line / header).
+_PROGRAM_ICONS: dict[str, str] = {
+    "surrogate": "🤰",
+    "surrogate_donor": "🤰🥚",
+    "donor": "🥚",
+}
+
 
 def build_list_text(data: ListPageData, *, today: date | None = None) -> str:
     if today is None:
@@ -83,6 +90,7 @@ def build_list_text(data: ListPageData, *, today: date | None = None) -> str:
     for i, row in enumerate(data.rows, start=offset + 1):
         display_name = format_list_name(row.name)
         group = row.priority_group
+        icon = _PROGRAM_ICONS.get(row.effective_program or "", "")
         if group == PriorityGroup.NEW:
             lines.append(ListTemplates.row(index=i, name=display_name, is_new=True))
         elif group == PriorityGroup.IDLE:
@@ -90,7 +98,11 @@ def build_list_text(data: ListPageData, *, today: date | None = None) -> str:
             sl = [idle_line]
             if idle_full:
                 sl.append(idle_full)
-            lines.append(ListTemplates.row(index=i, name=display_name, state_lines=sl))
+            lines.append(
+                ListTemplates.row(
+                    index=i, name=display_name, state_lines=sl, program_icon=icon
+                )
+            )
         else:
             view = format_candidate_view(row, today, filter_=data.filter)
             if view is None:
@@ -101,10 +113,16 @@ def build_list_text(data: ListPageData, *, today: date | None = None) -> str:
                 if idle_full:
                     sl.append(idle_full)
                 lines.append(
-                    ListTemplates.row(index=i, name=display_name, state_lines=sl)
+                    ListTemplates.row(
+                        index=i, name=display_name, state_lines=sl, program_icon=icon
+                    )
                 )
             else:
-                lines.append(ListTemplates.row(index=i, name=display_name, view=view))
+                lines.append(
+                    ListTemplates.row(
+                        index=i, name=display_name, view=view, program_icon=icon
+                    )
+                )
     return header + "\n\n" + "\n\n".join(lines)
 
 
