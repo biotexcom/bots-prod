@@ -630,7 +630,10 @@ Added by Ruslan to the SAME phase: a third program type — pure egg donor.
 | B3 | Icons aligned with `manager-pipeline-report.md`: 🤰 surrogate (was 👶), 🤰🥚 surrogate + donor (was 🥚), 🥚 donor (new). Existing buttons are re-iconed everywhere they appear. |
 | B4 | The age gate ≤ 31 applies to BOTH donor-containing buttons: `[🤰🥚 Сурмама + донор]` AND `[🥚 Донор]` are red + the over-31 popup when she is older than 31. |
 | B5 | 🥼🥼 verdict dynamics — the ONLY logic change (table below): approval keeps a pure «Донор» a «Донор»; rejection ALWAYS gives «Сурмама» (even a pure «Донор» — she can go the surrogate path; if she refuses, the manager returns/archives her, maybe another manager convinces her). Nothing stops — no global stop, unchanged. |
-| B6 | Everything else unchanged: flows, sub-cards, 🥼🥼 button colours, list, terminal. Program choice stays button-only — NO LLM validation on it (D2). |
+| B6 | Everything else unchanged: flows, sub-cards, 🥼🥼 button colours, terminal. Program choice stays button-only — NO LLM validation on it (D2). |
+| B7 | **The program = the LATEST analyses-round choice.** Every 🧪 entry that passes the program-choice screen overwrites the current program: she was «Донор», on a retake picked `[🤰 Сурмама]` → she is «Сурмама»; was «Сурмама», picked `[🥚 Донор]` → she is «Донор» — any direction, the last choice always wins. The ONLY button that leaves the program untouched is `[❓ Другое]` (one more analyses round under the current program). Write mechanics unchanged: the program is written to DB only when the analyses date is saved in the calendar; cancelling before the date keeps the old program. The 🥼🥼 verdict (B5) applies on top — chronologically, the later event defines the program. |
+| B8 | **List rows show the program icon before the name**: `{N}. ⚠️🤰🥚 <b>Name</b>` — the overdue ⚠️ (when due) comes FIRST, then the program icon, NO space between the two icons, one space before the name. No icon when the program is not chosen. The ⚠️ rule itself is UNCHANGED (variant A confirmed): the triangle appears only for overdue actions NOT visible in the `↳` line; an overdue already shown in `↳` with its own `⚠️ N d. ago` is not duplicated at the name. |
+| B9 | **Search reset behaves like filter reset:** `[🗑 Сбросить]` in the search overlay clears the query AND returns to the plain list (today it only clears the query and stays in the overlay; the filter's reset already exits). The popup stays today's «✅ Поиск сброшен». |
 
 **Verdict dynamics (B5):**
 
@@ -648,7 +651,9 @@ Added by Ruslan to the SAME phase: a third program type — pure egg donor.
 3. `program_choice.py` + `analysis_templates.py` — third button, new icons, one-button-per-row layout, age gate on both donor buttons (reuse the existing over-31 popup).
 4. Donor-verdict write path (`donor_verdict_ok` / `donor_verdict_rejected` services) — implement the B5 table: approved keeps `donor` when the current program is `donor`; rejected stays always-`surrogate` (unchanged).
 5. Program display strings — every render of «Сурмама»/«Сурмама + донор» (card header, sub-card 🎯 line, in-program card) gains the «Донор»/`Donor` branch; prefer ONE shared display helper (DRY).
-6. Tests: program-choice handler (4/5 buttons, gate on both), verdict dynamics parametrized over the B5 table, display strings UZ branch, migration applies.
+6. Tests: program-choice handler (4/5 buttons, gate on both), verdict dynamics parametrized over the B5 table, B7 latest-choice overwrite (incl. Донор→Сурмама and back), display strings UZ branch, migration applies.
+7. List row builder — program-icon prefix per B8 (`⚠️` + icon glued, space before the name; no icon when program is NULL). The ⚠️ computation itself is untouched.
+8. Search reset handler — exit the overlay to the plain list per B9; popup unchanged.
 
 ### 11.3 Rules-files impact (folded into the §7 finals)
 - §7.2 `pipeline-knowledge.md`: three programs named; the 🥼🥼 bullet rewritten per B5.
@@ -656,7 +661,9 @@ Added by Ruslan to the SAME phase: a third program type — pure egg donor.
 
 ### 11.4 Spec sync additions (same final Execute task as §8)
 - `docs/potential/track-b.md` §1.2 — program choice: button set/order/icons per B2-B3, gate per B4 — and §5.5 program-dynamics table per B5; strings tables get the new `🥚 Донор`/`🥚 Donor` pair and the re-iconed pairs; `system/` twin synced.
+- `docs/potential/track-b.md` §1.2 also gains the B7 latest-choice rule (the last analyses round's program choice wins; ❓ Другое keeps it) — so the in-bot assistant can explain it.
 - `docs/potential/main-card.md`, `main-card-buttons.md`, `terminal.md` — program label «Донор»/`Donor` in the strings tables; re-iconed button pairs where tabled.
+- `docs/potential/list.md` — row format gains the program icon per B8 (`{N}. ⚠️🤰🥚 Name`, icons glued, ⚠️ rule unchanged); `docs/potential/list-filters-search.md` §2.1 — search `[🗑 Сбросить]` now returns to the plain list per B9.
 - Future note: the Потенциальные xlsx report (`manager-pipeline-report.md`, phase MCP1) already uses 🤰/🤰🥚 and will gain a 🥚 Donor program row — handled in MCP1, NOT this phase.
 
 ## 12. Next steps
