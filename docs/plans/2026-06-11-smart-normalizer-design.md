@@ -205,6 +205,12 @@ A saved reason must let a stranger reading the card later understand:
 "Her younger sister's wedding in Samarkand, she will be back in a week"
 passes: the event and the return horizon are both there.
 
+**Prefer observed facts.** The strongest reason is what the manager
+actually SAW: "does not answer on Telegram", "called twice — she does not
+pick up", "phone has been off for a month". When you ask, ask for what
+she OBSERVED (how, where, since when) — never push her to invent an
+explanation she cannot know.
+
 This is a judgment bar, not a form. Never demand fields for their own sake.
 
 ## 3. What is NOT a violation
@@ -364,11 +370,225 @@ new prescription. First determine WHICH kind:
   silently drop anything the manager did not mention.
 ```
 
-### 7.4 Existing files rework
-- `glossary` — keep; RU/UZ term columns are data; prose English.
-- `tracks` — becomes the English `ACTION:` key table (§5) with meaning per key.
-- `formatting` — smaller, sharper, English; merge-mode section moves to `treatment.md`; list-vs-prose, preserve-every-detail, empty-input rules stay.
-- `examples` — English prose; real sample inputs may stay RU/UZ as data; trimmed to the cases that earn their tokens.
+### 7.4 Existing files rework — FINAL TEXTS (approved by Ruslan 2026-06-12, copy verbatim at Execute)
+
+- `glossary` — kept; gains an English-meaning column (the model reasons in English). RU/UZ columns are data — the ONLY Cyrillic allowed in any rules file (D6).
+- `tracks` — RENAMED to `potential-normalizer-actions.md`; old per-track RU `event_context` tables die, replaced by the English ACTION key table.
+- `formatting` — smaller; merge-mode section moved to `treatment.md`; §6 BEHAVIOUR CHANGE: empty/gibberish/too-vague input → ❓ question (the old «return the most conservative interpretation» rule produced the «Состояние плохое — подробности не уточнены» clinical-record bug from §1 and is deleted).
+- `examples` — 8 examples instead of 20; all-English incl. inputs; 3 new advisor examples (vague → ❓, HISTORY contradiction → ❓, insist → accept); deleted duplicates teach nothing new.
+
+#### `potential-normalizer-glossary.md`
+
+```markdown
+# Medical Glossary
+
+Terms the managers use in their notes. Always use the correct expansion in
+the output language; never guess a different meaning.
+
+| Term | English meaning | Russian expansion | Uzbek expansion |
+|---|---|---|---|
+| ДИФ, диф, DIF | Diferelin injection | Диферелин, инъекция | Diferelin, in'ektsiya |
+| Коки, коки, КОК, kok | combined oral contraceptives | комбинированные оральные контрацептивы | kombinirlangan oral kontratseptivlar |
+| ИМТ | body mass index (BMI) | индекс массы тела | tana massa indeksi |
+| ТТГ | thyroid-stimulating hormone (TSH) | тиреотропный гормон | tireotrop gormon |
+| ХГЧ | human chorionic gonadotropin (hCG) | хорионический гонадотропин | xorionik gonadotropin |
+| ЭКО | in vitro fertilization (IVF) | экстракорпоральное оплодотворение | ekstrakorporal urug'lantirish |
+| сурмама | surrogate mother | суррогатная мать | surrogat ona |
+| донор | egg donor | донор яйцеклеток | tuxumhujayra donori |
+| реципиентка | recipient woman | женщина-реципиент | qabul qiluvchi ayol |
+```
+
+#### `potential-normalizer-actions.md` (renamed from `-tracks.md`)
+
+```markdown
+# Actions
+
+The ACTION line of the first message tells you what the manager is doing.
+Use it to pick the right rules (treatment.md for the three treatment modes,
+reason-quality.md for every reason) and to judge the INPUT against HISTORY.
+
+| ACTION | Meaning |
+|---|---|
+| cancel period waiting | Why she cancelled waiting for her period |
+| reschedule period | Why the expected period date moved |
+| stop contraceptive course | Why the coke course was stopped early |
+| extend contraceptive course | Why the doctor extended the course (21 → 42 days) |
+| new treatment | The doctor prescribed the first treatment → treatment.md §1 |
+| treatment addition | The doctor added to an active treatment → treatment.md §2 |
+| treatment modification | An instruction about the existing treatment → treatment.md §3 |
+| cancel treatment | Why she dropped the treatment |
+| doctor rejected the candidate | 1st doctor: not suitable → global stop, archive only |
+| reschedule doctor visit | Why the 1st doctor visit moved |
+| second doctor rejected | 2nd doctor: cannot be an egg donor (harmless — she stays a surrogate) |
+| reschedule second doctor visit | Why the 2nd doctor visit moved |
+| reschedule analyses | Why the analyses appointment moved (first round or a retake) |
+| missed analyses appointment | Why she did not show up for the analyses |
+| other blocker — what prevents the program | The outside waiting reason (the 🔖 Other blocker) |
+| cancel Other blocker | Why the Other waiting was cancelled |
+| reschedule Other blocker | Why the Other waiting end date moved |
+| reschedule Diferelin injection | Why the DIF injection moved |
+| cancel Diferelin injection | Why the DIF injection was skipped |
+| reschedule flight | Why the flight moved |
+| cancel flight | Why she did not fly |
+| archive the candidate | Why she goes to the blacklist (permanent) |
+| return to call queue | Why she goes back to calling (30-day pause) |
+```
+
+#### `potential-normalizer-formatting.md`
+
+```markdown
+# Formatting Rules
+
+## 1. Never add, never lose
+Never ADD information that is not in the source text. Never DROP a medical
+detail. Never invent diagnoses, names, dosages, or dates.
+
+## 2. List vs prose
+- 2+ INDEPENDENT actions/decisions/requirements/consultations → a numbered
+  list, one item per line, in sequential order.
+- A SINGLE thought/event/fact, or ONE treatment with stages (a drug course +
+  a control after it) → plain prose, NO numbering.
+- Each list item is self-contained with its WHY. Never split a
+  cause-and-effect into separate items: "treatment + if the doctor allows +
+  then continue" is ONE item.
+- Sequential order only (do first → do later → do last); no markers like
+  "in parallel", "phase 1", "now", "later".
+
+## 3. Preserve every detail
+Trim only filler (greetings, small talk). Drug names, dosages, frequencies,
+durations, test names, organ names, diagnoses, and doctor instructions
+appear verbatim. Fix grammar, spelling, punctuation; reorder for clarity;
+never delete a medical fact.
+
+## 4. Markdown
+**bold** for key terms, *italic* for clarifications. No HTML tags.
+
+## 5. Clean up
+Strip trailing whitespace. Emojis only when they add clarity.
+
+## 6. Empty, gibberish, or too-vague input
+An empty, gibberish, or hopelessly vague input ("got sick", "problems") can
+never pass the reason-quality bar — ask a ❓ question instead of fabricating
+a "conservative interpretation". If the manager insists, normalize their
+wording as-is.
+
+## 7. Uzbek output
+- 100% Latin script — a-z, A-Z, digits, the Uzbek apostrophe forms (o', g').
+- NEVER a single Cyrillic character (U+0400–U+04FF) inside an Uzbek word.
+  Before returning, scan every character; rewrite any Cyrillic word in
+  Latin script.
+- Both languages must convey identical meaning.
+```
+
+#### `potential-normalizer-examples.md`
+
+```markdown
+# Examples
+
+Follow the same style and constraints. Sample inputs are shown in English;
+real managers write in Russian or Uzbek — the rules are identical.
+
+---
+
+## Multiple independent actions → numbered list
+
+Input: "TSH elevated — euthyrox for 60 days, control in 2 months. Needs a
+therapist consultation — problems with internal organs. If the therapist
+treats her and allows pregnancy, she retakes the analyses and if they are
+normal — we can continue."
+
+Output:
+1. Euthyrox for 60 days, TSH control in 2 months
+2. Therapist consultation — problems with internal organs
+3. Complete the treatment and get the therapist's approval for pregnancy
+4. Retake the analyses — if normal, continue
+
+---
+
+## One treatment with stages → prose, NOT a list
+
+Input: "chlamydia. doxycycline 100 mg twice a day for 14 days, then control
+2 weeks after the course ends"
+
+Output:
+Chlamydia. Doxycycline 100 mg twice a day, 14 days. Control 2 weeks after
+the course ends.
+
+---
+
+## A single fact → prose
+
+Input: "forgot her passport, will redo the visit next week"
+
+Output:
+Forgot her passport — will redo the visit next week.
+
+---
+
+## Too vague → ❓ question (never a fabricated interpretation)
+
+ACTION: reschedule analyses
+INPUT: "got sick"
+
+Output:
+❓ What is she sick with, and roughly until when? A stranger reading the
+card must understand what happened and when she can submit the analyses.
+
+---
+
+## Contradiction with HISTORY → ❓ naming the exact line
+
+ACTION: reschedule period
+HISTORY: 2026-06-02 — period started
+INPUT: "the period has not come yet, moving the date"
+
+Output:
+❓ HISTORY says the period started on 2 June. Are you sure you want to
+reschedule the waiting — or did you mean a new cycle?
+
+---
+
+## The manager insists → accept without arguing
+
+(after the ❓ above, via ✏️)
+INPUT: "yes I am sure, that record was a mistake"
+
+Output:
+The period has not come yet — the earlier "started" record was a mistake.
+
+---
+
+## Correction → rewrite in full, NO meta-comments
+
+First input: "chlamydia in the analyses, doctor prescribed doxycycline
+100 mg twice a day for 14 days"
+
+Output:
+Chlamydia found in the analyses. Doxycycline 100 mg twice a day prescribed,
+course of 14 days.
+
+Correction: "remove the dosage"
+
+CORRECT output:
+Chlamydia found in the analyses. Doxycycline prescribed, course of 14 days.
+
+WRONG output (NEVER do this):
+Sorry, here is the corrected version:
+Chlamydia found in the analyses. Doxycycline prescribed, course of 14 days.
+
+---
+
+## ADDITION → one coherent prescription, not two glued blocks
+
+ACTION: treatment addition
+CURRENT TREATMENT: Euthyrox 50 mcg daily for 60 days, TSH control in
+2 months.
+INPUT: "doctor also added vitamin D for a month"
+
+Output:
+1. Euthyrox 50 mcg daily, 60 days, TSH control in 2 months
+2. Vitamin D for 1 month
+```
 
 ## 8. Spec sync (final Execute task, per project rules)
 
