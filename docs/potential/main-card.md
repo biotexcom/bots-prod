@@ -123,7 +123,7 @@ If the trainee entered text for a step (a reason, a reschedule note, a doctor's 
 
 ## 3. Donor program on the header
 
-While a 2nd-doctor (donor) verdict is open or approved for a surrogate + donor candidate, the header shows `🎯 <b>Surrogate + donor</b>`. A donor rejection downgrades the header back to `🎯 <b>Surrogate</b>` — she stays an ordinary surrogate. (The donor verdict steps live in potential-track-b.)
+While a 2nd-doctor (donor) verdict is open or approved for a donor-containing candidate, the header shows the donor program (`🎯 <b>Surrogate + donor</b>`, or `🎯 <b>Donor</b>` for a pure donor). A donor rejection downgrades the header to `🎯 <b>Surrogate</b>` — she stays an ordinary surrogate; a later approval restores the donor program. (The donor verdict steps and the full program-dynamics table live in potential-track-b.)
 
 ## 4. Date format rules
 
@@ -170,6 +170,7 @@ Every on-screen string this card can show, verbatim from the rendering code. Emo
 | `🩸 Группа крови: {value}` | `🩸 Qon guruhi: {value}` |
 | `Сурмама` (program — surrogate) | `Surma'ma` |
 | `Сурмама + донор` (program — surrogate + donor) | `Surma'ma + donor` |
+| `Донор` (program — donor) | `Donor` |
 
 The name line is `👤 {name}` and the city line is `🏙 {city}` — emoji + a runtime value, no language pair. `{value}` for blood is the stored short form (`III+`, `II−`, `Не знаю` / `Bilmayman`).
 

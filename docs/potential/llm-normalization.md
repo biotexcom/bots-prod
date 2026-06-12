@@ -87,15 +87,20 @@ Rules:
 
 ### 2.5. Clarification
 
-Sometimes the bot doesn't understand the input and asks a clarifying question (starts with ❓):
+Sometimes the bot asks a clarifying question (starts with ❓) instead of a clean note. Two reasons:
+
+1. **The text is incomplete** — a reason too vague to stand on its own ("she got sick" — with what? until when?). The bot asks for the missing piece instead of inventing one.
+2. **The action looks wrong against the girl's history** — the bot now reads the girl's full chronology and current state, so it can notice when the note contradicts what already happened. It names the specific fact and asks if the manager is sure:
 
 ```
-❓ Clarify: doxycycline for how many days?
+❓ The history says the period started on 2 June. Are you sure you want to reschedule the waiting — or did you mean a new cycle?
 
 [✏️ Edit]  [◀ Cancel]
 ```
 
 The ❓ screen is buttons-only — typing directly on it is blocked with the "use the menu buttons" notice. To answer: press `✏️ Edit`, the bot asks for text («Enter text…»), the manager types the answer → bot processes → shows the normalized result with all three buttons. The bot remembers the ❓ question, so the answer is understood in its context. `◀ Cancel` drops the whole note as everywhere else.
+
+**The bot only advises — the manager always decides.** When the bot warns about a contradiction and the manager insists (answers via `✏️ Edit` with, e.g., "yes I'm sure, that record was a mistake"), the bot accepts her version and produces the clean note without arguing further.
 
 **THE one rule:** typing reaches the model ONLY after the bot asks for text («Enter text…»). Every other screen — the confirm card, the ❓ question, an error banner — is buttons-only and blocks typed text with a notice.
 

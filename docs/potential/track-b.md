@@ -47,21 +47,22 @@ When the trainee fills the missing fields through the form (✏️) and saves �
 **Why the medical track is gated on a complete anketa:** the doctor needs the girl's full data (age, height, weight, caesareans, children) to judge suitability, and the program choice that follows depends on her age. Letting analyses start with a half-empty card would send the doctor incomplete information, so the bot blocks the whole medical track until the anketa is complete and shows the red button as an early warning before the popup.
 
 ### 1.2. Program choice (all contacts with known age)
-When entering 🧪 from EMPTY/CLOSED AND age is known → program choice screen is always shown.
+When entering 🧪 from EMPTY/CLOSED AND age is known → program choice screen is always shown. Three programs exist: Surrogate, Donor, and Surrogate + donor. Each button is on its own row.
 
-**First time (program not yet chosen) — 3 buttons:**
+**First time (program not yet chosen) — 4 buttons:**
 ```
 👩 Kamila
 25 y.o.  📍 Tashkent region
 
 Pick a program
 
-[👶 Surrogate]
-[🥚 Surrogate + donor]
+[🤰🥚 Surrogate + donor]
+[🤰 Surrogate]
+[🥚 Donor]
 [◀ Back]
 ```
 
-**Repeat entry (program already chosen) — 4 buttons with `[❓ Other]`:**
+**Repeat entry (program already chosen) — 5 buttons with `[❓ Other]`:**
 ```
 👩 Kamila
 25 y.o.  📍 Tashkent region
@@ -70,17 +71,24 @@ Pick a program
 
 Pick a program
 
-[👶 Surrogate]
-[🥚 Surrogate + donor]
+[🤰🥚 Surrogate + donor]
+[🤰 Surrogate]
+[🥚 Donor]
 [❓ Other]
 [◀ Back]
 ```
 (Note: on the card header the program label is a different word from the choice button — the header label is tabled in the potential-main-card skill.)
 `[❓ Other]` — keeps the current program unchanged and goes straight to the analyses calendar as a repeat round. Use when the trainee wants another round of analyses without changing the program.
 
-**Why a program-choice screen at all:** the very first analyses appointment is also where the program (surrogate, or surrogate + donor) is decided, because the donor path needs a second doctor later. On a repeat round the program is already set, so `[❓ Other]` lets the trainee skip the question and go straight to the new date.
+**The latest choice wins.** Every analyses round that passes this screen overwrites the program: a girl who was Donor and now picks `[🤰 Surrogate]` becomes Surrogate; any direction is allowed, the last choice always wins. The ONLY button that leaves the program untouched is `[❓ Other]`.
 
-**Age > 31 — donor blocked:** `[🥚 Surrogate + donor]` styled `danger` (red). If pressed → the over-31 donor-block popup (exact text in the strings table). Only `[👶 Surrogate]` can be selected.
+**When to retake everything vs a partial round (a recommendation — the manager decides):** analyses results are valid about 2 months. If the main analyses were submitted LESS than ~2 months ago, the results still hold — a partial/additional retake → use `[❓ Other]` (keeps the program). If MORE than ~2 months have passed, everything is stale and must be retaken in full → use a program button (`[🤰 Surrogate]` / `[🥚 Donor]` / `[🤰🥚 Surrogate + donor]`).
+
+**Why a program-choice screen at all:** the very first analyses appointment is also where the program is decided, because the donor path needs a second doctor later. On a repeat round the program is already set, so `[❓ Other]` lets the trainee skip the question and go straight to the new date.
+
+**Age > 31 — donor blocked:** BOTH donor-containing buttons — `[🤰🥚 Surrogate + donor]` AND `[🥚 Donor]` — are styled `danger` (red). If either is pressed → the over-31 donor-block popup (exact text in the strings table). `[🤰 Surrogate]` can still be selected.
+
+**2nd-doctor rejection — donor blocked (B10):** if the latest 🥼🥼 verdict on the card is a rejection, BOTH donor buttons render red and pressing one shows the donor-rejected popup (strings table). `[🤰 Surrogate]` stays available. A LATER 🥼🥼 approval lifts the block. When both blocks apply (rejected AND age > 31), the rejection popup wins — it is the more specific, medical-final reason.
 
 Program is written to DB only when the calendar date is saved (not on program choice click). Cancel → DB unchanged.
 
@@ -263,8 +271,7 @@ Pick completion date → main card.
 After completion, if retake needed → trainee presses 🧪 manually (no auto-transition).
 
 **✏️ Edit** — compound 2-stage.
-LLM text (new description) → calendar (new end date) → main card.
-⛔ Destructive: new text REPLACES old (not appends). The prompt warns that the treatment text will be overwritten.
+LLM text (what changed) → calendar (new end date) → main card. The bot now receives the CURRENT treatment text and edits it — it is no longer destructive. The manager describes only the change ("extend by one more month", "remove the pills"), and the bot returns the FULL resulting treatment, keeping every detail she did not touch. A pure reschedule keeps the composition unchanged; an ambiguous removal ("remove the pills" when there are two drugs) is met with a ❓ asking which one. The prompt asks what changed (strings table), not the whole prescription again.
 
 **❌ Not treating** — compound 2-stage.
 LLM text (why she dropped treatment) → calendar (**«When did she drop treatment?»**) → main card. The treatment line closes as `❌ 🤒` on the **picked** date — the day she actually stopped, not the day the button was pressed.
@@ -283,7 +290,7 @@ LLM text (why she dropped treatment) → calendar (**«When did she drop treatme
 ---
 
 ## 5. 🥼🥼 Doctor 2nd — donor verdict
-Only relevant for the `Surrogate + donor` program. Determines if contact qualifies as surrogate AND donor.
+Relevant for any donor-containing program (`Surrogate + donor` or a pure `Donor`). Determines if the contact qualifies as an egg donor.
 
 ### 5.1. Dispatch
 | State | What happens |
@@ -324,7 +331,7 @@ All buttons blue. 4 buttons (2+2 layout). (Note: the reject button is `❌`, whi
 
 ### 5.3. Doctor 2nd actions
 **🟢 Suitable** — calendar only.
-Pick verdict date → main card. Program → `🎯 Surrogate + donor`.
+Pick verdict date → main card. Program → `🎯 Surrogate + donor` — except a pure Donor, who stays `🎯 Donor` (full table in §5.5).
 
 **❌ Not suitable** — compound 2-stage.
 LLM text (reason) → calendar → main card. Program downgrades to `🎯 Surrogate`.
@@ -346,12 +353,14 @@ LLM text (reason) → calendar → main card. Program downgrades to `🎯 Surrog
 | Rejected | `🔴 🥼🥼 2 июн.` + accordion | `🔴 🥼🥼 2 iyn.` + accordion |
 
 ### 5.5. Program dynamics
-| 🥼🥼 outcome | Program becomes | Regardless of previous |
+| Program before | 🟢 Approved | 🔴 Rejected |
 |---|---|---|
-| 🟢 Approved | `🎯 Surrogate + donor` | Even if was `Surrogate` or not set |
-| 🔴 Rejected | `🎯 Surrogate` | Even if was `Surrogate + donor` |
+| Surrogate | Surrogate + donor | Surrogate |
+| Surrogate + donor | Surrogate + donor | Surrogate |
+| Donor | Donor (stays) | Surrogate |
+| not chosen | Surrogate + donor | Surrogate |
 
-The 2nd doctor verdict OVERWRITES the program type. If program was not yet chosen (NULL) → becomes `Surrogate + donor` or `Surrogate` based on the verdict.
+An approval gives `🎯 Surrogate + donor` — EXCEPT a pure Donor, who stays a Donor. A rejection ALWAYS gives `🎯 Surrogate` (even a pure Donor — she can take the surrogate path). A rejection downgrades only the displayed program; nothing else stops, and a later approval restores the donor program. If the program was not yet chosen (not set), the verdict sets it directly.
 
 ---
 
@@ -391,8 +400,9 @@ Complete bilingual reference — every on-screen string Track B can show, verbat
 | `🤒 Лечение` | `🤒 Davolash` |
 | `🥼🥼 2-й врач` | `🥼🥼 2-shifokor` |
 | `◀ Назад` | `◀ Orqaga` |
-| `👶 Сурмама` | `👶 Surrogat ona` |
-| `🥚 Сурмама + донор` | `🥚 Surrogat ona + donor` |
+| `🤰 Сурмама` | `🤰 Surrogat ona` |
+| `🤰🥚 Сурмама + донор` | `🤰🥚 Surrogat ona + donor` |
+| `🥚 Донор` | `🥚 Donor` |
 | `❓ Другое` | `❓ Boshqa` |
 | `🟢 Сдала` | `🟢 Topshirdi` |
 | `📅 Перенести` | `📅 Ko'chirish` |
@@ -416,6 +426,7 @@ Complete bilingual reference — every on-screen string Track B can show, verbat
 |---|---|
 | `⚠️ Лечение назначает только врач` | `⚠️ Davolashni faqat shifokor belgilaydi` |
 | `⚠️ Девушка старше 31, не может быть донором` | `⚠️ Qiz 31 yoshdan katta, donor bo'la olmaydi` |
+| `⚠️ 2-й врач отказал — донором быть не может` | `⚠️ 2-shifokor rad etdi — donor bo'la olmaydi` |
 | `⚠️ Заполни анкету полностью` | `⚠️ Anketani to'liq to'ldir` |
 | `⚠️ Заполните: <список>` | `⚠️ To'ldiring: <ro'yxat>` |
 | `⚠️ Врач отказал — действия заблокированы` | `⚠️ Shifokor rad etdi — harakatlar bloklangan` |
@@ -442,7 +453,7 @@ Each step shows its own bold `«…»` line, not a generic «Enter text…» / �
 | 🟢 Treatment done — date | `«Когда закончила лечение?»` | `«Davolanishni qachon tugatdi?»` |
 | 🔴 Not suitable — reason | `«Укажите причину отказа»` | `«Rad etish sababini yozing»` |
 | 🔴 Not suitable — date | `«Дата отказа»` | `«Rad etish sanasi»` |
-| ✏️ Edit treatment — text | `«⛔️ Опишите изменённое лечение»` | `«⛔️ O'zgartirilgan davolashni yozing»` |
+| ✏️ Edit treatment — text | `«Опишите, что изменилось в лечении»` | `«Davolanishda nima o'zgarganini yozing»` |
 | ✏️ Edit treatment — end date | `«До какой даты лечение?»` | `«Qaysi sanagacha davolanadi?»` |
 | ❌ Not treating — reason | `«Почему не лечилась?»` | `«Nega davolanmadi?»` |
 | ❌ Not treating — date | `«Когда бросила лечение?»` | `«Davolanishni qachon tashladi?»` |

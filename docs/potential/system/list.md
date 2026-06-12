@@ -26,12 +26,12 @@ row), `system/redis-keys.md` (the persisted UI state).
 | Search overlay keyboard | `render/search_view.py` (`fire_and_forget_search_keyboard` / `fire_and_forget_search_with_list`) |
 | Page / refresh / open handlers | `handlers/list.py` (`handle_pot_list_page`, `handle_pot_refresh`, `handle_pot_list_open`; `create_list_router`) |
 | Filter handlers | `handlers/filter_menu.py` (open / pick / reset / back / back-from-sub / sub-pick / paginate) |
-| Search handlers | `handlers/search.py` (open / text / reset / back / paginate) |
+| Search handlers | `handlers/search.py` (open / text / reset / back / paginate). **B9:** `handle_search_reset` with a query → `state.set_state(None)` + `fire_and_forget_list_render(filter_=None, page=1)` (exits the overlay to the plain list, like the filter reset); no query → "nothing to reset" popup, no render, no state change. |
 | List/tab-return helper | `handlers/navigate_to_list.py::fetch_list_preserving_ui` |
 | Page assembly + paginate | `services/list_service.py::ListPageService.fetch_page` |
 | Per-category counts | `services/filter_counts_service.py` (+ `ListPageService._compute_counts`, identical numbers) |
 | Folded-row cache | `services/list_cache.py::ListRowCache` |
-| Models | `models/list_page.py` (`ContactRow`, `CandidateRow` — carries the 4 per-stage track-B boxes `analyses`/`doctor_1st`/`doctor_2nd`/`treatment`, `ListPageData`), `models/enums.py` |
+| Models | `models/list_page.py` (`ContactRow`, `CandidateRow` — carries the 4 per-stage track-B boxes `analyses`/`doctor_1st`/`doctor_2nd`/`treatment` + `effective_program` for the B8 icon, `ListPageData`), `models/enums.py` |
 
 ## Callbacks (registered)
 
@@ -48,7 +48,7 @@ during search input.
 1. `_load_folded_rows(telegram_id)` — cache hit → return; miss → `reader.get_page(filter_=None, offset=0, limit=_UNFILTERED_LIMIT=10_000)` → `events.get_batch_for_contacts([ids])` (one bulk fetch, no N+1) → per row `_safe_build_candidate_row` (see corrupt-contact guard below).
 
 **Corrupt-contact fold guard (5-bugfixes Bug 4)** — `_safe_build_candidate_row` wraps `_build_candidate_row` in a NARROW `except (ValueError, KeyError)`: a single contact whose stored stage-date payload is malformed (`parse_iso_date` → `ValueError`) or missing a required key (`KeyError`) is SKIPPED (row dropped) instead of escaping the comprehension and blanking the whole page. The skip logs `logger.exception("candidate_fold_failed", contact_id=…)` at ERROR → `TelegramErrorHandler` forwards it (dedup-suppressed) to the error topic so the owner repairs the data by hand; the contact reappears once fixed. The except is narrow — genuine bugs (`TypeError`, …) still propagate to the middleware. `FilterCountsService.compute_counts` carries the SAME per-contact guard (its `matches_filter` counting loop stays OUTSIDE the try) so list ↔ counts stay consistent. Both prod and dev are currently clean (0 malformed / 0 missing-key date payloads, verified 2026-06-05) — defensive guard.
-2. `_build_candidate_row` order is load-bearing (PM-S11-24): `fold_card_states(events, now, program_type)` → `compute_is_fresh_cycle(events)` → build `CandidateRow` → `compute_priority_group(row)` → `copy.replace(priority_group=…)` → `compute_sort_key(row, now)` → `copy.replace(sort_key=…)`.
+2. `_build_candidate_row` order is load-bearing (PM-S11-24): `fold_card_states(events, now)` → `compute_is_fresh_cycle(events)` → build `CandidateRow` (its `effective_program` = `compute_effective_program(contact.program_type, events)`, B8) → `compute_priority_group(row)` → `copy.replace(priority_group=…)` → `compute_sort_key(row, now)` → `copy.replace(sort_key=…)`. (`fold_card_states` lost its dead `program_type` param in smart-normalizer P4.)
 3. `counts = _compute_counts(all_rows)` unless caller preloads (filter overlay preloads via `FilterCountsService`).
 4. base sort `all_rows.sort(key=r.sort_key)`.
 5. filter: `[r for r in all_rows if matches_filter(filter_, r)]`, then re-sort `compute_filtered_sort_key(r, filter_, now)`.
@@ -114,7 +114,7 @@ holds a hardcoded action-icon glyph — enforced by `test_no_hardcoded_action_ic
 ## Header / formatting facts
 
 - Header: `ListTemplates.header_today` / `header_with_filter` + `weekday.header_date_phrase`. Weekday maps `_DOW_RU`/`_DOW_UZ`; month short maps `_MONTH_SHORT_RU`/`_MONTH_SHORT_UZ` (manager `list.md` §1.4 table matches these exactly). Avoids `locale.setlocale`.
-- Row dispatch in `build_list_text`: `PriorityGroup.NEW` → `ListTemplates.row(is_new=True)`; `IDLE` → `build_idle_line`; else `format_candidate_view(row, today, filter_)`.
+- Row dispatch in `build_list_text`: `PriorityGroup.NEW` → `ListTemplates.row(is_new=True)`; `IDLE` → `build_idle_line`; else `format_candidate_view(row, today, filter_)`. **B8 program icon:** `_PROGRAM_ICONS = {surrogate:🤰, surrogate_donor:🤰🥚, donor:🥚}`; `icon = _PROGRAM_ICONS.get(row.effective_program or "", "")` is passed as `program_icon=` to every `ListTemplates.row(...)` call (the `is_new=True` branch ignores it by construction). `ListTemplates.row` glues the badge `{⚠️}{program_icon}` (warn only on the active-view overdue branch; idle/state-line branches pass `warn=""`), then ONE space before the name.
 - `relative_date_phrase`: `0→сегодня/bugun`, `1→завтра/ertaga`, `-1→1 день назад/1 kun oldin`, `>1→через N …`, `<-1→N … назад`. Bilingual via `_lang_var` + `_plural_ru`/`_plural_uz`.
 - Idle winner pick (`build_idle_line`): collect closed candidates across coke/period/track_b/track_c/track_d, `sort((close_date, event_id), reverse=True)`, take first. Status icon: `CLOSED_SUCCESS→✅`, doctor icons (🥼/🥼🥼)→🔴, else ❌. Coke idle appends `coke_total_days/(COKE_COURSE_DAYS × (1+extension_count))`.
 - **Uniform `event_id` tie-break (5-bugfixes Bug 5)** — every candidate feeds its CLOSING event id into the `(close_date, event_id)` sort, so a same-day double-close honestly resolves to "last actually-closed wins". coke/period/track_c/track_d already carry a close-time id; the 4 Track-B states now also carry `closed_event_id: int = 0`, set at each close transition in `compute_analyses`/`compute_treatment`/`compute_doctor_1st`/`compute_doctor_2nd` (doctor_2nd uses the DONOR-VERDICT event id, NOT the schedule id). `build_idle_line` feeds `<stage>.closed_event_id` for all four (the previous `appointment_event_id`/`scheduled_event_id` OPENING ids made the tie-break apples-to-oranges and could pick the wrong stage icon on a same-day tie).

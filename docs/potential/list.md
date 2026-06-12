@@ -48,12 +48,12 @@ In all three cases the candidate appears in the list **immediately** after the p
 
 1. <b>Dilnora</b> 🆕
 2. <b>Zarema</b> 🆕
-3. ⚠️ <b>Shakhnoza Khamidova</b>
+3. ⚠️🤰🥚 <b>Shakhnoza Khamidova</b>
    ↳ 🌙 12 May · in 5 days
    ▶ expandable block: rescheduled due to illness
-4. <b>Gulnara Karimova</b>
+4. 🤰 <b>Gulnara Karimova</b>
    ↳ 💊 22 May 5/21
-5. <b>Kamila Israilova</b>
+5. 🥚 <b>Kamila Israilova</b>
    ↳ 🧪 20 May · in 2 days
 
 [1][2][3][4][5]
@@ -77,10 +77,11 @@ Weekday short names — see the §"All strings" header table.
 ### 1.2. Row format
 
 **New (🆕):** `{N}. <b>{Name}</b> 🆕`
-**With active action:** `{N}. <b>{Name}</b>` + `   ↳ {action line}` + blockquotes.
-**Idle (💤):** `{N}. <b>{Name}</b>` + `   ↳ 💤 {✅/❌/🔴} {action icon} {date}`.
+**With active action:** `{N}. {⚠️}{program icon} <b>{Name}</b>` + `   ↳ {action line}` + blockquotes.
+**Idle (💤):** `{N}. {program icon} <b>{Name}</b>` + `   ↳ 💤 {✅/❌/🔴} {action icon} {date}`.
 - Name in bold. No name: the "no name" placeholder (§"All strings" row-labels table).
 - `⚠️` before name if any action is overdue (§1.9).
+- **Program icon before the name** — 🤰 surrogate, 🤰🥚 surrogate + donor, 🥚 donor (matching the card 🎯 line; a rejected donor shows the downgraded surrogate icon). The overdue `⚠️` comes FIRST, the program icon is glued straight to it (no space between the two icons), then ONE space before the name. No icon when the program is not chosen, AND no icon on a 🆕 row — even a re-entered girl who still remembers an old program shows `Name 🆕` without it; the icon returns once 🆕 disappears.
 - **One `↳` line** — the highest-priority action (see potential-list-sorting), with treatment yielding. No second `↳` line.
 - **Blockquotes** — `▶ expandable block:` for text entered by trainee:
   - Main action text → no icon prefix.

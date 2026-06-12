@@ -20,6 +20,7 @@ Cross-link only; never edit them here.
 | Shared infra banners + classification | `libs/templates/claude_banners.py::ClaudeBannerTemplates` (`classify_error` → `ClassifiedError`) — shared by every Claude-CLI flow |
 | Spam guard during processing | `potential/middleware/normalizer_kill.py` (moved out of `libs/`; + content-filter) |
 | Per-action prompt | `libs/templates/flows.py::FlowPrompts` / per-action `ActionPrompts` |
+| Curator HISTORY/CURRENT STATE builder | `potential/services/advisor_context.py::AdvisorContextBuilder` (`build_advisor_context`), Protocol `AdvisorContextSource` in `potential/services/protocols.py`, provider `potential/providers/advisor_context.py` (REQUEST scope, auto-discovered) |
 | Stale flow-step catch-all (dead `fls:` clicks) | `potential/features/potential_pipeline/handlers/stale_flow_button.py` (`on_stale_flow_button`, `create_stale_flow_button_router`) — included LAST in `register_all` |
 
 ## Engine — Agent SDK `query()`, process-per-question (kills #3187 + the wedge)
@@ -84,13 +85,34 @@ anchor keeps the draft safe. A dropped mirror batch surfaces as
 `MirrorErrorMessage` → `claude_mirror_append_failed` warning (memory hole; the
 turn itself unaffected).
 
-`_build_normalizer_prompt` (keyed on `last_normalized_text`, the history
-chronology is GONE — the session remembers it):
-- **First input** (`last_normalized == ""`): a plain `КОНТЕКСТ`/`ВВОД` body, or
-  a `ДЕЙСТВИЕ: дополнение лечения` body when `existing_text` is set.
-- **Every later correction**: ONLY `Менеджер просит: {raw}` + the
-  `ТЕКУЩИЙ ТЕКСТ (правим его): {last_normalized}` anchor — the anchor is the one
-  guard on the resume-failure fallback path.
+`_build_normalizer_prompt` (smart-normalizer Part A — all labels ENGLISH, keyed
+on `last_normalized_text`):
+- **First input** (`last_normalized == ""`): `ACTION: {action}` + optional
+  `CURRENT TREATMENT: {existing_text}` + the curator `advisor_block`
+  (`HISTORY:\n…\nCURRENT STATE:\n…`) + `INPUT: {raw}`. The whole prompt is
+  prefixed with `OUTPUT-LANGUAGE: {current_lang()}`.
+- **Every later correction**: ONLY `MANAGER REQUEST: {raw}` +
+  `CURRENT TEXT (edit this): {last_normalized}` — NO history block (D11: the SDK
+  session memory carries the chronology; the anchor is the resume-failure guard).
+
+**ACTION keys** are English, switched from the old Russian `event_context`
+literals across all 22 contexts (21 flow files; `doctor_reschedule_flow.py`
+carries two). The literal-to-key mapping is the `actions` rule table
+(`docs/potential/system/normalizer/potential-normalizer-actions.md`); a drift-lock
+(`tests/potential/flows/test_advisor_wiring_drift.py`) asserts every call site
+passes `advisor=` and that the code keys equal the table keys. The treatment
+verdict flow picks `treatment addition` vs `new treatment` by `existing_text`;
+the ✏️ Изменить flow passes `treatment modification` + the current treatment.
+
+**Advisor builder.** On the FIRST input only, `start_cli_normalization` awaits
+`AdvisorContextBuilder.build_advisor_context(contact_id, telegram_id)` — ONE card
+fetch → an English chronology bounded by the LATEST `added_to_pipeline` (D13:
+nothing from a previous cycle, not even a marker; `contact_reassigned` renders as
+a transfer line INSIDE the chronology; `full_ru` note texts quoted verbatim) +
+a `CURRENT STATE` line from the card fold. A DB blip
+(`asyncpg.PostgresError`/`InterfaceError`) is caught, logged once
+(`advisor_context_failed`), and the flow DEGRADES to a history-less prompt — never
+a dead-end. Corrections never call the builder (D11).
 
 ### Deletion boundaries (design §2.3) — `clear_memory(tid)` on the manager
 
@@ -129,6 +151,15 @@ text-input `StatesGroup`s carry `waiting_normalizing` between `waiting_input` an
 
 Nothing is written to `candidate_events` until the consumer's SAVE — the
 normalizer only produces `full_ru/full_uz` text.
+
+**Curator (smart-normalizer Part A).** The model now sees the girl's chronology,
+so a `❓` can be a VALIDATION question (the action contradicts HISTORY) as well as
+a completeness question — it cites the specific fact and asks once. The manager
+overrides by answering via `✏️` ("yes I'm sure…") → the model accepts and
+normalizes. **Confirm question is code-appended bold** (D10):
+`FlowPrompts.confirm_question()` returns `<b>Подтверждаешь?</b>` /
+`<b>Tasdiqlaysizmi?</b>` (rendered HTML by `send_llm_text`); `strip_confirm_line`
+/ `_CONFIRM_RE` strip the MODEL's output only and are untouched.
 
 **Language placement (UI-language output).** `start_cli_normalization` prepends
 `OUTPUT-LANGUAGE: {current_lang()}` to EVERY normalize prompt branch, so
@@ -216,5 +247,7 @@ handler fires — pre-existing shared-callback semantics, unchanged.
   longer a per-flow model difference.
 - Spam during processing: incoming text while the model works is blocked instantly
   with `❗Дождитесь ответа модели` / `❗Model javobini kuting`.
-- The `event_context` string passed to `start_cli_normalization` only tags the
-  flow for the CLI; it is not stored.
+- The `event_context` string passed to `start_cli_normalization` is the English
+  ACTION key — it becomes the `ACTION:` line of the prompt and is logged on
+  `normalizer_input_received` (alongside the full untruncated `prompt` field); it
+  is never persisted to the DB.

@@ -159,7 +159,7 @@ The `[◀ Back]` / `[🗑 Reset]` labels are in the §"All strings" tables. `[�
 - Trainee presses `[🔍 Search]` → the search overlay opens (no popup hint).
 - Trainee types a word in chat → bot deletes her message → filters by name (substring search, case-insensitive). Leading/trailing spaces are trimmed; sending only spaces clears the search.
 - Max 20 characters. The "search max 20 characters" popup (§"All strings") if exceeded.
-- `[🗑 Reset]` clears query → the "search reset" popup. If no query → the "nothing to reset" popup (both in §"All strings").
+- `[🗑 Reset]` clears the query AND leaves the overlay → the plain unfiltered list (like the filter reset), with the "search reset" popup. If no query → the "nothing to reset" popup and nothing changes on screen (both in §"All strings").
 - `[◀ Back]` → main list (query stays active).
 
 **Why the bot deletes the typed word:** the search word is a control input, not a chat message — removing it keeps the single list message clean and stops the chat filling with stray search terms.

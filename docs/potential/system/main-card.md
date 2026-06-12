@@ -15,7 +15,7 @@ split), `system/track-d.md` (DIF/flight reschedule internals),
 | Render + fire-and-forget | `render/main_card.py::render_main_card` / `fire_and_forget_card_render` / `drain_pending_card_renders` |
 | Header (main + sub-card) | `render/header.py::build_main_card_header` (delegates to `libs/templates/anketa_block.py::format_anketa_block`) / `build_subcard_header` |
 | Anketa block + BMI line (shared with Call card) | `libs/templates/anketa_block.py::format_anketa_block` / `format_bmi_line` |
-| Program line / effective program | `render/program_line.py::compute_effective_program`, `header.py::_program_line` |
+| Program line / effective program | `services/track_state/effective_program.py::compute_effective_program` (core), `render/program_line.py` (thin `Contact`-based shim), `header.py::_program_line` / `_program_label` |
 | Track lines | `render/track_line.py::build_all_track_lines`, `track_a_line.py`, `track_b_analyses_line.py`, `track_b_doctor_1st_line.py`, `track_b_doctor_2nd_line.py`, `track_b_treatment_line.py`, `track_c_line.py`, `track_d_line.py` |
 | Expandable block | `render/full_text_block.py::format_full_text_block` |
 | Phone block (shared) | `libs/templates/phone_block.py::format_phone_block` |
@@ -47,7 +47,7 @@ First match wins: `final.status == JOINED` → `IN_PROGRAM`; any `CONTACT_REJECT
 
 ## Effective program
 
-`compute_effective_program(contact, events)`: if `program_type != "surrogate_donor"` → return it as-is; else scan events in reverse for the latest `ANALYSIS_DONOR_RESULT` — `verdict=rejected` → `"surrogate"`, else `"surrogate_donor"`. This is a **render-time** downgrade only; the stored `contact.program_type` is not mutated (cross-link `system/track-b.md`).
+The core now lives in `services/track_state/effective_program.py::compute_effective_program(program_type, events)` (services-layer, no render-import cycle); `render/program_line.py` is a thin `Contact`-based shim over it (signature `compute_effective_program(contact, events)` kept for the ≈15 render call sites). Logic: if `program_type` is not a donor program (`surrogate_donor` or `donor`) → return as-is; else if the latest `ANALYSIS_DONOR_RESULT` verdict is `rejected` → `"surrogate"`, else the program unchanged (a pure `donor` stays `donor`, B5). This is a **render-time** downgrade only; the stored `program_type` is not mutated. `header._program_label` maps `donor` → `Донор`/`Donor` (cross-link `system/track-b.md`).
 
 ## Form-save re-render (`webapp_card_rerender.py`)
 

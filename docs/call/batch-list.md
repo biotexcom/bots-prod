@@ -58,6 +58,8 @@ A button stays **blue** until the trainee chooses an outcome of the talk for tha
 
 So a woman who was **called but has no outcome chosen yet stays blue and stays in the list** — she never silently drops out. The position number (or the `📣` ad badge) does not change with colour; only the colour changes. Which outcome means what is covered in `call-calling` and `call-disposition`.
 
+**The 🔄 New list button colour follows the same logic.** It is **red** while the current list still has at least one woman without an outcome (a reminder that pressing it is blocked — see §5), and **blue** once every woman in the list is processed. An empty list shows a blue button (there is nothing to finish). The whole-list lock (§8) overrides both — when the list is locked every button, including 🔄 New list, is red.
+
 ## 3. Tapping a contact that already left
 
 If she taps a button for a woman who is no longer in the system (for example one she just sent to the trash, whose button still sits in the list until the next batch), the bot shows the "contact deleted or not found" popup (§"All strings") and nothing opens. The woman is gone with the next 🔄 New list (see `call-access`).
@@ -70,7 +72,7 @@ A woman is counted as **processed** (and her button turns green or red) **only w
 
 ## 5. The single 🔄 New list button — three outcomes
 
-There is **one** button at the bottom of the list, always shown, blue — 🔄 New list (label in §"All strings"). What it does depends on the state of the list:
+There is **one** button at the bottom of the list, always shown — 🔄 New list (label in §"All strings"). It is **red** while any woman in the list still lacks an outcome and **blue** once all are processed (§2). What it does depends on the state of the list:
 
 ```
 📋 Contacts to call (10/10 processed):

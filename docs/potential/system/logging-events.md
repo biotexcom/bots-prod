@@ -44,12 +44,17 @@
 | `claude_unknown_message` | DEBUG | `libs.services.claude_process_manager` | `tid`, `message_type` — future SDK message subtype dropped from the event surface (traced, never invisible) |
 | `claude_process_stop_error` | ERROR | `libs.services.claude_process_manager` | a background stop task crashed (done-callback supervision) |
 | `claude_stream_overwritten` | WARNING | `libs.services.claude_runner` | `tid`, `old_task` — one-runner-per-tid invariant breach made loud |
+| `normalizer_input_received` | INFO | `potential.flows.text_input_cli` | `tid`, `contact_id`, `event_context` (English ACTION key), `raw_text`, `is_correction`, `ui_lang`, `prompt` (smart-normalizer Part A — the FULL untruncated prompt incl. the HISTORY block) |
+| `advisor_context_failed` | ERROR | `potential.flows.text_input_cli` | `tid`, `contact_id` — the curator HISTORY/CURRENT STATE builder hit a DB blip; normalization DEGRADES to a history-less prompt (never a dead-end) |
 
 ## Track B — doctor reschedule
 
 | Event | Level | Emitted by | Keys |
 |---|---|---|---|
 | `doctor_rescheduled` | INFO | `potential.services.analysis_service` | `stage` (`doctor_1st` \| `doctor_2nd`), `contact_id`, `telegram_id`, `event_id` |
+| `program_choice_donor_rejected_blocked` | INFO | `potential.features.potential_pipeline.handlers.track_b.program_choice` | `telegram_id`, `contact_id` — B10: a donor button pressed while the latest 🥼🥼 verdict is a rejection (toast shown, no program write) |
+| `program_choice_donor_age_blocked` | INFO | same | `telegram_id`, `contact_id`, `age` — a donor button pressed for a girl over 31 (toast shown) |
+| `program_type_kept` | INFO | `potential.services.analysis_service` | `contact_id`, `telegram_id`, `program_type` — B5: a 🥼🥼 approval on a pure Донор keeps `donor` (no write) |
 | `doctor_1st_reschedule_no_active_appointment` | WARNING | `potential.features.potential_pipeline.handlers.track_b.doctor_reschedule_flow` | `telegram_id`, `contact_id` — stage-2 race guard: verdict landed while the flow was open, nothing written |
 | `doctor_2nd_reschedule_no_active_appointment` | WARNING | same | same |
 | `doctor_1st_rescheduled` / `doctor_2nd_rescheduled` | DEBUG | `potential.services.track_state.compute_doctor_1st` / `compute_doctor_2nd` | `event_id`, `contact_id` (fold accepted an extension) |
