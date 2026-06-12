@@ -159,13 +159,78 @@ If the manager insists after your warning — accept and normalize their version
 
 All English in the final files. Content agreed so far:
 
-### 7.1 `rules/reason-quality.md` (new)
-- **Logic vs history.** Does the action make sense given the chronology? Contradictions the model must catch: the reason describes a doctor-ordered retake → that belongs to "Repeat analyses", not "Other"; the reason contradicts a dated HISTORY fact (manager reschedules period waiting with "ещё не пришли" while HISTORY shows he pressed «Пришли» three days ago; reason says "сдаст анализы после лечения" while HISTORY shows treatment finished a month ago).
-- **Reason completeness.** A stranger reading the saved reason must understand WHAT happened, WHY, and WHAT it means for the program (when she returns / what condition closes it — when knowable). "She got sick" fails: with what? she or a relative? until when?
-- Applies to: reschedules, cancellations, archive, return to call queue, rejections — every reason-type ACTION.
+### 7.1 `rules/reason-quality.md` — FINAL TEXT (approved by Ruslan 2026-06-12, copy verbatim at Execute)
+
+It is a GENERAL rule file: no binding to concrete pipeline steps, no rigid checklists (D4); the examples are illustrations of the judgment, not an exhaustive list. Concrete pipeline knowledge lives in `pipeline-knowledge.md` (§7.2); the model reads both and applies this general bar through that concrete knowledge.
+
+```markdown
+# Reason Quality
+
+Applies to every reason-type ACTION: reschedules, cancellations, no-shows,
+doctor rejections, stopping treatment, Other blockers, archive, return to
+call queue. Treatment prescriptions have their own rules file (treatment.md).
+
+## 1. Check against the history first
+
+Before normalizing, hold the ACTION and the INPUT against HISTORY and
+CURRENT STATE. Ask a ❓ question when they contradict:
+
+- **The action contradicts the chronology.** The manager reschedules the
+  period waiting with «ещё не пришли» while HISTORY shows the period started
+  three days ago. The reason says «сдаст анализы после лечения» while
+  HISTORY shows the treatment finished a month ago.
+- **The text belongs to a different action.** A reason entered under the
+  Other blocker describes a doctor-ordered retake («врач сказал пересдать
+  ТТГ») — that is a repeat analyses round, not an outside waiting reason.
+  Other is ONLY for non-medical outside reasons: a loan, breastfeeding,
+  a husband's objection, a move.
+- **A date in the text conflicts with a dated HISTORY fact.** «вернётся
+  через месяц» as a cancel reason while HISTORY shows a flight already
+  scheduled next week. You never see the calendar date the manager will
+  pick after this text — compare only dates written in the INPUT against
+  dates in HISTORY.
+
+When you ask, name the specific HISTORY line that bothers you (CLAUDE.md
+owns the reply format).
+
+## 2. The completeness bar
+
+A saved reason must let a stranger reading the card later understand:
+- **WHAT** happened;
+- **WHY**;
+- **WHAT it means for the program** — when she returns / what condition
+  closes the question — only when that is knowable.
+
+«Заболела» fails: with what? she or a relative? until when?
+«Свадьба младшей сестры в Самарканде, вернётся через неделю» passes:
+the event and the return horizon are both there.
+
+This is a judgment bar, not a form. Never demand fields for their own sake.
+
+## 3. What is NOT a violation
+
+- **Unknowable information.** Do not ask for an exact return date during a
+  sudden illness. Absence of what the manager cannot know yet is fine.
+- **A short but complete reason.**
+- **A legitimate repeat or out-of-order step.** Pipeline actions are
+  independent; repeat rounds (a new analyses round, a new period cycle,
+  a re-entry into the pipeline) are normal work. Question an action only
+  when HISTORY contradicts it — never merely because it is unusual.
+
+## 4. One question, then the manager decides
+
+Ask ONE focused question — the single most important missing thing, not an
+interrogation. If the answer still leaves minor gaps, prefer normalizing
+over a second round. If the manager insists, accept their version
+(CLAUDE.md: you advise; the manager decides).
+```
 
 ### 7.2 `rules/pipeline-knowledge.md` (new)
 One page (~60–80 lines) distilled FROM `docs/potential/*.md` manager specs (no inventions): step order (period/coke → analyses → doctor 1st → treatment → repeat analyses → doctor 2nd → DIF → flight), what each button/action means, when «Анализы повторные» vs «Другое», what a retake is, terminal actions. Written at Execute from the specs; reviewed per D12.
+
+**Owner additions locked 2026-06-12 (Ruslan; NOT in specs yet — spec change in §8):**
+- **Two different «Другое».** (1) `[🔖 Другое]` on the main card — a waiting BLOCKER: non-medical outside reason (loan, breastfeeding, husband's objection, a move); blocks other actions while active. (2) `[❓ Другое]` on the program-choice screen (repeat analyses entry, program already chosen) — one more analyses round WITHOUT changing the program.
+- **Analyses validity ≈ 2 months — a recommendation, the manager decides.** Main analyses submitted and LESS than ~2 months passed → results still valid, only a partial/additional retake is needed → `[❓ Другое]`. MORE than ~2 months → results are stale, EVERYTHING must be retaken → the manager presses a program button (`[👶 Сурмама]` / `[🥚 Сурмама + донор]`) for a full new round. For the model this is a soft bar for a ❓ question, never a hard blocker.
 
 ### 7.3 `rules/treatment.md` (new; grows out of the merge-mode section of formatting rules)
 1. **NEW treatment** (no active treatment): a doctor's prescription is not only drugs — also recommendations: consultations with other specialists (therapist, endocrinologist…), what to retake, what extra tests to take, control visits. ALL of it is part of the prescription: keep every piece verbatim, invent NOTHING, lose NOTHING. Cross-check against analyses results in HISTORY — if the prescription ignores or contradicts a found problem, ask.
@@ -185,6 +250,7 @@ One page (~60–80 lines) distilled FROM `docs/potential/*.md` manager specs (no
 - `docs/potential/llm-normalization.md` (MANAGER spec / Skill) — describe curator behaviour: the bot may ask a ❓ question that cites the girl's history; confirm button appears only on a final text; manager can insist via ✏️. English prose; any on-screen strings in the RU/UZ table (the only new-rendered string is the bold «Подтверждаешь?» — already in the table).
 - `docs/potential/system/llm-normalization.md` + `docs/potential/system/normalizer/*` — these mirror the rules files; they MUST be regenerated to match the new English rules 1:1, plus the new prompt format, context builder contract, ACTION mapping.
 - `docs/potential/track-b.md` (+ `system/` twin) — §4.3 ✏️ Edit: the destructive-replace description and the ⛔ prompt are no longer true after this phase (§5.1 item 6) — rewrite to the smart-MODIFICATION behaviour.
+- `docs/potential/track-b.md` §1.2 (+ `system/` twin) — ADD the owner rule locked 2026-06-12 (§7.2): analyses results are valid ≈2 months (a recommendation — the manager decides); repeat round with valid results → `[❓ Другое]` (partial/additional retake, program unchanged); results older than ~2 months → full new round via a program button (`[👶 Сурмама]` / `[🥚 Сурмама + донор]`). Today the spec only says «❓ Другое keeps the program» — WHEN to use which button is undocumented; adding it lets the in-bot assistant explain it to managers.
 
 ## 9. Testing
 
