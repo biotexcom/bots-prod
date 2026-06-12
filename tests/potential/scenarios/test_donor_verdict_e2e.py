@@ -80,7 +80,6 @@ async def test_surrogate_donor_full_path_ok(
     state = compute_doctor_2nd(
         events,
         now=date(2026, 5, 17),
-        program_type="surrogate_donor",
     )
     assert state.kind is TrackBStageKind.ACTIVE
     assert state.scheduled_date == date(2026, 5, 20)
@@ -97,7 +96,6 @@ async def test_surrogate_donor_full_path_ok(
     state2 = compute_doctor_2nd(
         events2,
         now=date(2026, 5, 25),
-        program_type="surrogate_donor",
     )
     assert state2.kind is TrackBStageKind.CLOSED_SUCCESS
     assert state2.verdict == "ok"
@@ -159,7 +157,6 @@ async def test_surrogate_donor_rejection_downgrade(
     state2 = compute_doctor_2nd(
         events2,
         now=date(2026, 5, 25),
-        program_type="surrogate_donor",
     )
     assert state2.kind is TrackBStageKind.CLOSED_NEGATIVE
     assert state2.verdict == "rejected"
@@ -240,7 +237,6 @@ async def test_treatment_then_donor_verdict_full_path(
     state = compute_doctor_2nd(
         events,
         now=date(2026, 5, 12),
-        program_type="surrogate_donor",
     )
     assert state.kind is TrackBStageKind.ACTIVE
 
@@ -256,7 +252,6 @@ async def test_treatment_then_donor_verdict_full_path(
     state2 = compute_doctor_2nd(
         events2,
         now=date(2026, 5, 25),
-        program_type="surrogate_donor",
     )
     assert state2.kind is TrackBStageKind.CLOSED_SUCCESS
     assert state2.verdict == "ok"

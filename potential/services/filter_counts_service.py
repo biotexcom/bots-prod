@@ -74,7 +74,7 @@ class FilterCountsService:
             # matches_filter loop stays OUTSIDE the try — it runs on a built row, so
             # any error there is a genuine bug and must propagate.
             try:
-                f = fold_card_states(events, now=now, program_type=id_to_program[cid])
+                f = fold_card_states(events, now=now)
                 is_fresh = compute_is_fresh_cycle(events)
                 base = CandidateRow(
                     id=cid,

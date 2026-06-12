@@ -69,6 +69,7 @@ class TrackBStageKind(StrEnum):
 class ProgramType(StrEnum):
     SURROGATE = "surrogate"
     SURROGATE_DONOR = "surrogate_donor"
+    DONOR = "donor"
 
 
 @unique

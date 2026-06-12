@@ -1,10 +1,12 @@
 """compute_doctor_2nd — 🥼🥼 Doctor 2nd event-sourcing fold (S36).
 
-Only for surrogate_donor program. Activates on ACTION_SCHEDULED(kind=doctor_2nd).
-ACTION_EXTENDED reschedules on the chain (head moves to the newest event).
-Closes on ANALYSIS_DONOR_RESULT whose previous_event_id is ANY id in the
-schedule chain; a CONTACT_REJECTED while ACTIVE force-closes to CLOSED_SUCCESS
-and resets the chain. ACTION_SCHEDULED(kind=analysis) is ignored — S44.
+NOT program-gated: the fold activates on ACTION_SCHEDULED(kind=doctor_2nd) for
+ANY program — a pure «Донор» exposes the 🥼🥼 flow exactly like a surrogate+donor
+(smart-normalizer Part B / P4). ACTION_EXTENDED reschedules on the chain (head
+moves to the newest event). Closes on ANALYSIS_DONOR_RESULT whose
+previous_event_id is ANY id in the schedule chain; a CONTACT_REJECTED while
+ACTIVE force-closes to CLOSED_SUCCESS and resets the chain.
+ACTION_SCHEDULED(kind=analysis) is ignored — S44.
 """
 
 from __future__ import annotations
@@ -26,7 +28,6 @@ def compute_doctor_2nd(
     events: Iterable[CandidateEvent],
     *,
     now: date,
-    program_type: str | None = None,
 ) -> Doctor2ndState:
     state = Doctor2ndState()
     chain = EventChain()

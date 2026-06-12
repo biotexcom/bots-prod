@@ -223,7 +223,7 @@ def test_doctor_2nd_rejection_preserves_donor_full_uz() -> None:
             created_at=datetime(2026, 7, 20, tzinfo=UTC),
         ),
     ]
-    result = compute_doctor_2nd(events, now=_NOW, program_type="surrogate_donor")
+    result = compute_doctor_2nd(events, now=_NOW)
     assert result.donor_full_uz == "Sabab"
 
 
@@ -242,7 +242,7 @@ def test_doctor_2nd_ok_sets_donor_verdict_at() -> None:
             created_at=datetime(2026, 7, 20, tzinfo=UTC),
         ),
     ]
-    result = compute_doctor_2nd(events, now=_NOW, program_type="surrogate_donor")
+    result = compute_doctor_2nd(events, now=_NOW)
     assert result.donor_verdict_at == date(2026, 7, 20)
 
 
@@ -291,5 +291,5 @@ def test_doctor_2nd_none_program_type_still_shows_history() -> None:
             {"kind": "doctor_2nd", "scheduled_date": "2026-07-20"},
         ),
     ]
-    result = compute_doctor_2nd(events, now=_NOW, program_type=None)
+    result = compute_doctor_2nd(events, now=_NOW)
     assert result.kind == TrackBStageKind.ACTIVE

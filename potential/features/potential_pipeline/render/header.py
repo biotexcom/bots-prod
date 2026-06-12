@@ -15,6 +15,8 @@ def _program_label(program_type: str) -> str:
         return _t(ru="Сурмама", uz="Surma'ma")
     if program_type == "surrogate_donor":
         return _t(ru="Сурмама + донор", uz="Surma'ma + donor")
+    if program_type == "donor":
+        return _t(ru="Донор", uz="Donor")
     return program_type  # Forward-compat: unknown labels render verbatim.
 
 

@@ -109,9 +109,7 @@ async def test_doctor_2nd_verdict_closes_after_reschedule() -> None:
     await svc.save_doctor_2nd_appointment(
         contact_id=1, telegram_id=9, scheduled_date=date(2026, 7, 10)
     )
-    head = compute_doctor_2nd(
-        store.events, now=_NOW, program_type="surrogate_donor"
-    ).scheduled_event_id
+    head = compute_doctor_2nd(store.events, now=_NOW).scheduled_event_id
     assert head is not None
     await svc.reschedule_doctor(
         contact_id=1,
@@ -120,9 +118,7 @@ async def test_doctor_2nd_verdict_closes_after_reschedule() -> None:
         new_scheduled_date=date(2026, 7, 20),
         stage="doctor_2nd",
     )
-    new_head = compute_doctor_2nd(
-        store.events, now=_NOW, program_type="surrogate_donor"
-    ).scheduled_event_id
+    new_head = compute_doctor_2nd(store.events, now=_NOW).scheduled_event_id
     assert new_head is not None and new_head != head
     await svc.record_donor_verdict(
         contact_id=1,
@@ -132,7 +128,7 @@ async def test_doctor_2nd_verdict_closes_after_reschedule() -> None:
         donor_expected_at=date(2026, 7, 21),
     )
     assert (
-        compute_doctor_2nd(store.events, now=_NOW, program_type="surrogate_donor").kind
+        compute_doctor_2nd(store.events, now=_NOW).kind
         == TrackBStageKind.CLOSED_SUCCESS
     )
 
@@ -158,7 +154,7 @@ async def test_doctor_2nd_verdict_with_stale_pre_reschedule_id_closes() -> None:
         full_ru="X",
         full_uz="X",
     )
-    state = compute_doctor_2nd(store.events, now=_NOW, program_type="surrogate_donor")
+    state = compute_doctor_2nd(store.events, now=_NOW)
     assert state.kind == TrackBStageKind.CLOSED_NEGATIVE
     assert state.donor_full_ru == "X"
 

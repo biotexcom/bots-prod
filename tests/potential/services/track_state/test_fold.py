@@ -22,6 +22,9 @@ def _ev(eid: int, etype: EventType, payload: dict[str, object]) -> CandidateEven
 
 
 def test_fold_exposes_per_stage_doctor_2nd() -> None:
+    # P4 (smart-normalizer): the doctor-2nd fold is NOT program-gated — a
+    # scheduled 🥼🥼 visit activates regardless of the program type (a pure
+    # «Донор» exposes the flow exactly like a surrogate+donor).
     events = [
         _ev(
             669,
@@ -29,7 +32,7 @@ def test_fold_exposes_per_stage_doctor_2nd() -> None:
             {"kind": "doctor_2nd", "scheduled_date": "2026-05-18"},
         )
     ]
-    f = fold_card_states(events, now=date(2026, 6, 5), program_type="surrogate_donor")
+    f = fold_card_states(events, now=date(2026, 6, 5))
     assert isinstance(f.doctor_2nd, Doctor2ndState)
     assert f.doctor_2nd.kind == TrackBStageKind.ACTIVE
     assert f.doctor_2nd.scheduled_date == date(2026, 5, 18)

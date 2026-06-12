@@ -56,7 +56,7 @@ class TraineeCardService:
         events = events_task.result()
         # Shared fold (same as list/counts services — DRY single source).
         # The 4 per-stage track-B boxes are folded there too (design §4, Level 1).
-        f = fold_card_states(events, now=now, program_type=contact.program_type)
+        f = fold_card_states(events, now=now)
         finale_preconditions = compute_finale_preconditions(events)
 
         logger.debug(

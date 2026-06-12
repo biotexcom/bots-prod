@@ -74,7 +74,6 @@ def fold_card_states(
     events: list[CandidateEvent],
     *,
     now: date,
-    program_type: str | None,
 ) -> FoldedStates:
     """Fold all track states: 4 common tracks + 4 per-stage Track B boxes.
 
@@ -88,7 +87,7 @@ def fold_card_states(
     mode = compute_card_mode(events, (period, coke, track_c), final)
     analyses = compute_analyses(events, now=now)
     doctor_1st = compute_doctor_1st(events, now=now)
-    doctor_2nd = compute_doctor_2nd(events, now=now, program_type=program_type)
+    doctor_2nd = compute_doctor_2nd(events, now=now)
     treatment = compute_treatment(events, now=now)
     return FoldedStates(
         period=period,
@@ -113,7 +112,7 @@ def build_candidate_row(
     compute_priority_group reads card_mode + tracks; compute_sort_key reads
     priority_group. Do NOT collapse into one CandidateRow(...) call (PM-S11-24).
     """
-    f = fold_card_states(events, now=now, program_type=contact.program_type)
+    f = fold_card_states(events, now=now)
     is_fresh = compute_is_fresh_cycle(events)
     base = CandidateRow(
         id=contact.id,

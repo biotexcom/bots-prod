@@ -30,7 +30,7 @@ def _ev(
 
 def test_no_events_empty() -> None:
     assert (
-        compute_doctor_2nd([], now=_NOW, program_type="surrogate_donor").kind
+        compute_doctor_2nd([], now=_NOW).kind
         == TrackBStageKind.EMPTY
     )
 
@@ -42,7 +42,7 @@ def test_non_donor_program_still_shows_history() -> None:
             {"kind": "doctor_2nd", "scheduled_date": "2026-07-20"},
         )
     ]
-    result = compute_doctor_2nd(events, now=_NOW, program_type="surrogate")
+    result = compute_doctor_2nd(events, now=_NOW)
     assert result.kind == TrackBStageKind.ACTIVE
     assert result.scheduled_date == date(2026, 7, 20)
 
@@ -54,7 +54,7 @@ def test_doctor_2nd_scheduled_activates() -> None:
             {"kind": "doctor_2nd", "scheduled_date": "2026-07-20"},
         )
     ]
-    result = compute_doctor_2nd(events, now=_NOW, program_type="surrogate_donor")
+    result = compute_doctor_2nd(events, now=_NOW)
     assert result.kind == TrackBStageKind.ACTIVE
     assert result.scheduled_date == date(2026, 7, 20)
 
@@ -73,7 +73,7 @@ def test_donor_verdict_ok() -> None:
             created_at=datetime(2026, 7, 20, tzinfo=UTC),
         ),
     ]
-    result = compute_doctor_2nd(events, now=_NOW, program_type="surrogate_donor")
+    result = compute_doctor_2nd(events, now=_NOW)
     assert result.kind == TrackBStageKind.CLOSED_SUCCESS
     assert result.closed_at == date(2026, 7, 20)
 
@@ -97,7 +97,7 @@ def test_donor_verdict_rejected() -> None:
             created_at=datetime(2026, 7, 20, tzinfo=UTC),
         ),
     ]
-    result = compute_doctor_2nd(events, now=_NOW, program_type="surrogate_donor")
+    result = compute_doctor_2nd(events, now=_NOW)
     assert result.kind == TrackBStageKind.CLOSED_NEGATIVE
     assert result.donor_full_ru == "Не подходит"
 
@@ -110,7 +110,7 @@ def test_scheduled_event_id_stored() -> None:
             ev_id=42,
         )
     ]
-    result = compute_doctor_2nd(events, now=_NOW, program_type="surrogate_donor")
+    result = compute_doctor_2nd(events, now=_NOW)
     assert result.kind == TrackBStageKind.ACTIVE
     assert result.scheduled_event_id == 42
 
@@ -129,7 +129,7 @@ def test_scheduled_event_id_cleared_on_ok() -> None:
             created_at=datetime(2026, 7, 20, tzinfo=UTC),
         ),
     ]
-    result = compute_doctor_2nd(events, now=_NOW, program_type="surrogate_donor")
+    result = compute_doctor_2nd(events, now=_NOW)
     assert result.kind == TrackBStageKind.CLOSED_SUCCESS
     assert result.scheduled_event_id is None
 
@@ -148,7 +148,7 @@ def test_contact_rejected_closes_active() -> None:
             created_at=datetime(2026, 7, 18, tzinfo=UTC),
         ),
     ]
-    result = compute_doctor_2nd(events, now=_NOW, program_type="surrogate_donor")
+    result = compute_doctor_2nd(events, now=_NOW)
     assert result.kind == TrackBStageKind.CLOSED_SUCCESS
     assert result.closed_at == date(2026, 7, 18)
     assert result.scheduled_date == date(2026, 7, 20)
@@ -175,7 +175,7 @@ def test_contact_rejected_skips_already_closed() -> None:
             created_at=datetime(2026, 7, 21, tzinfo=UTC),
         ),
     ]
-    result = compute_doctor_2nd(events, now=_NOW, program_type="surrogate_donor")
+    result = compute_doctor_2nd(events, now=_NOW)
     assert result.kind == TrackBStageKind.CLOSED_SUCCESS
     assert result.closed_at == date(2026, 7, 20)
 
@@ -189,7 +189,7 @@ def test_contact_rejected_skips_empty() -> None:
             created_at=datetime(2026, 7, 18, tzinfo=UTC),
         ),
     ]
-    result = compute_doctor_2nd(events, now=_NOW, program_type="surrogate_donor")
+    result = compute_doctor_2nd(events, now=_NOW)
     assert result.kind == TrackBStageKind.EMPTY
 
 
@@ -213,7 +213,7 @@ def test_stale_verdict_after_rejection_ignored() -> None:
             created_at=datetime(2026, 7, 20, tzinfo=UTC),
         ),
     ]
-    result = compute_doctor_2nd(events, now=_NOW, program_type="surrogate_donor")
+    result = compute_doctor_2nd(events, now=_NOW)
     assert result.kind == TrackBStageKind.CLOSED_SUCCESS
     assert result.closed_at == date(2026, 7, 18)
 
@@ -232,7 +232,7 @@ def test_new_analysis_cycle_preserves_doctor_2nd() -> None:
             ev_id=2,
         ),
     ]
-    state = compute_doctor_2nd(events, now=_NOW, program_type="surrogate_donor")
+    state = compute_doctor_2nd(events, now=_NOW)
     assert state.kind == TrackBStageKind.ACTIVE
     assert state.scheduled_date == date(2026, 7, 20)
 
@@ -253,7 +253,7 @@ def test_donor_ok_sets_closed_event_id_to_verdict_event() -> None:
             created_at=datetime(2026, 7, 12, tzinfo=UTC),
         ),
     ]
-    state = compute_doctor_2nd(events, now=_NOW, program_type="surrogate_donor")
+    state = compute_doctor_2nd(events, now=_NOW)
     assert state.kind == TrackBStageKind.CLOSED_SUCCESS
     assert state.closed_event_id == 600
 
@@ -272,7 +272,7 @@ def test_donor_rejected_sets_closed_event_id() -> None:
             created_at=datetime(2026, 7, 13, tzinfo=UTC),
         ),
     ]
-    state = compute_doctor_2nd(events, now=_NOW, program_type="surrogate_donor")
+    state = compute_doctor_2nd(events, now=_NOW)
     assert state.kind == TrackBStageKind.CLOSED_NEGATIVE
     assert state.closed_event_id == 650
 
@@ -291,7 +291,7 @@ def test_contact_rejected_sets_closed_event_id() -> None:
             created_at=datetime(2026, 7, 14, tzinfo=UTC),
         ),
     ]
-    state = compute_doctor_2nd(events, now=_NOW, program_type="surrogate_donor")
+    state = compute_doctor_2nd(events, now=_NOW)
     assert state.kind == TrackBStageKind.CLOSED_SUCCESS
     assert state.closed_event_id == 700
 
@@ -317,7 +317,7 @@ class TestActionExtended:
                 ev_id=2,
             ),
         ]
-        r = compute_doctor_2nd(events, now=_NOW, program_type="surrogate_donor")
+        r = compute_doctor_2nd(events, now=_NOW)
         assert r.kind == TrackBStageKind.ACTIVE
         assert r.scheduled_date == date(2026, 7, 20)
         assert r.scheduled_event_id == 2  # head moves — verdict writers read this
@@ -352,7 +352,7 @@ class TestActionExtended:
                 ev_id=3,
             ),
         ]
-        r = compute_doctor_2nd(events, now=_NOW, program_type="surrogate_donor")
+        r = compute_doctor_2nd(events, now=_NOW)
         assert r.extension_count == 2
         assert r.scheduled_event_id == 3
         assert r.full_ru == "B"  # overwritten, not accumulated
@@ -371,7 +371,7 @@ class TestActionExtended:
                 ev_id=2,
             ),
         ]
-        r = compute_doctor_2nd(events, now=_NOW, program_type="surrogate_donor")
+        r = compute_doctor_2nd(events, now=_NOW)
         assert r.scheduled_date == date(2026, 7, 10)
         assert r.extension_count == 0
 
@@ -394,7 +394,7 @@ class TestActionExtended:
                 ev_id=3,
             ),
         ]
-        r = compute_doctor_2nd(events, now=_NOW, program_type="surrogate_donor")
+        r = compute_doctor_2nd(events, now=_NOW)
         assert r.kind == TrackBStageKind.CLOSED_SUCCESS
 
     def test_verdict_with_pre_reschedule_id_still_closes(self) -> None:
@@ -424,7 +424,7 @@ class TestActionExtended:
                 ev_id=3,
             ),
         ]
-        r = compute_doctor_2nd(events, now=_NOW, program_type="surrogate_donor")
+        r = compute_doctor_2nd(events, now=_NOW)
         assert r.kind == TrackBStageKind.CLOSED_NEGATIVE
         assert r.donor_full_ru == "X"
         assert r.full_ru == ""  # reschedule reason gone with the close
@@ -447,7 +447,7 @@ class TestActionExtended:
                 ev_id=3,
             ),
         ]
-        r = compute_doctor_2nd(events, now=_NOW, program_type="surrogate_donor")
+        r = compute_doctor_2nd(events, now=_NOW)
         assert r.kind == TrackBStageKind.CLOSED_SUCCESS
 
     def test_contact_rejected_force_close_ignores_pending_extension_chain(self) -> None:
@@ -470,5 +470,5 @@ class TestActionExtended:
                 ev_id=3,
             ),
         ]
-        r = compute_doctor_2nd(events, now=_NOW, program_type="surrogate_donor")
+        r = compute_doctor_2nd(events, now=_NOW)
         assert r.kind == TrackBStageKind.CLOSED_SUCCESS
