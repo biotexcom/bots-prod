@@ -46,15 +46,11 @@ async def _make_contact(pool: asyncpg.Pool) -> int:
     return contact_id
 
 
-async def test_donor_value_accepted(
-    test_pool: asyncpg.Pool, cleanup_pg: None
-) -> None:
+async def test_donor_value_accepted(test_pool: asyncpg.Pool, cleanup_pg: None) -> None:
     await _apply_002(test_pool)
     cid = await _make_contact(test_pool)
 
-    ok = await test_pool.fetchval(
-        "SELECT call_bot.set_program_type($1, 'donor')", cid
-    )
+    ok = await test_pool.fetchval("SELECT call_bot.set_program_type($1, 'donor')", cid)
     assert ok is True
     value = await test_pool.fetchval(
         "SELECT program_type FROM call_bot.contacts WHERE id = $1", cid

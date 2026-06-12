@@ -213,10 +213,7 @@ async def handle_program_choice_pick(
                 contact_id=contact_id,
             )
             return
-        if (
-            card.contact.age is not None
-            and card.contact.age > DONOR_AGE_MAX_INCLUSIVE
-        ):
+        if card.contact.age is not None and card.contact.age > DONOR_AGE_MAX_INCLUSIVE:
             callback_answer.text = ProgramChoiceTemplates.popup_donor_age_limit()
             logger.info(
                 "program_choice_donor_age_blocked",

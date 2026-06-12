@@ -5,9 +5,7 @@ import re
 from pathlib import Path
 
 _HANDLERS = Path("potential/features/potential_pipeline/handlers")
-_RULES_TABLE = Path(
-    "docs/potential/system/normalizer/potential-normalizer-actions.md"
-)
+_RULES_TABLE = Path("docs/potential/system/normalizer/potential-normalizer-actions.md")
 
 
 def _call_sites() -> list[Path]:
@@ -19,9 +17,7 @@ def _call_sites() -> list[Path]:
 
 
 def test_every_call_site_passes_advisor() -> None:
-    missing = [
-        str(p) for p in _call_sites() if "advisor=" not in p.read_text()
-    ]
+    missing = [str(p) for p in _call_sites() if "advisor=" not in p.read_text()]
     assert not missing, f"call sites without advisor=: {missing}"
 
 

@@ -103,9 +103,7 @@ def build_batch_keyboard(
     # Single merged batch button — ALWAYS visible. The handler dispatches on
     # list state (unprocessed → toast, all-done → new batch, empty → load).
     # Part C: red while any rendered contact still lacks an итог.
-    attention = any(
-        not is_processed(states.get(cid, _DEFAULT_STATE)) for cid in batch
-    )
+    attention = any(not is_processed(states.get(cid, _DEFAULT_STATE)) for cid in batch)
     rows.append([_next_batch_button(locked=locked, attention=attention)])
 
     return InlineKeyboardMarkup(inline_keyboard=rows)

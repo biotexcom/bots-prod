@@ -29,10 +29,7 @@ def _ev(
 
 
 def test_no_events_empty() -> None:
-    assert (
-        compute_doctor_2nd([], now=_NOW).kind
-        == TrackBStageKind.EMPTY
-    )
+    assert compute_doctor_2nd([], now=_NOW).kind == TrackBStageKind.EMPTY
 
 
 def test_non_donor_program_still_shows_history() -> None:

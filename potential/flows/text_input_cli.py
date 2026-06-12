@@ -76,8 +76,7 @@ def _build_normalizer_prompt(
     one guard on the resume-failure fallback path)."""
     if last_normalized:
         return (
-            f"MANAGER REQUEST: {raw_text}\n"
-            f"CURRENT TEXT (edit this): {last_normalized}"
+            f"MANAGER REQUEST: {raw_text}\nCURRENT TEXT (edit this): {last_normalized}"
         )
     lines = [f"ACTION: {action}"]
     if existing_text:
@@ -206,9 +205,7 @@ async def start_cli_normalization(
         except (asyncpg.PostgresError, asyncpg.InterfaceError):
             # Degrade, don't dead-end: the curator context is an enhancement —
             # a DB blip falls back to today's history-less normalization.
-            logger.exception(
-                "advisor_context_failed", tid=tid, contact_id=entity_id
-            )
+            logger.exception("advisor_context_failed", tid=tid, contact_id=entity_id)
 
     # Process-per-question: a correction needs no kill (the previous process
     # already exited) — the SDK session memory carries the chronology; the

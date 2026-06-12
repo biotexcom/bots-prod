@@ -283,9 +283,7 @@ def test_keyboard_layout_order_one_button_per_row() -> None:
     kb = _build_keyboard(program_type="surrogate")
     rows = kb.inline_keyboard
     assert all(len(row) == 1 for row in rows)
-    actions = [
-        b.callback_data for row in rows for b in row
-    ]
+    actions = [b.callback_data for row in rows for b in row]
     assert actions == [
         ProgramChoice(action=ProgramChoiceAction.SURROGATE_DONOR).pack(),
         ProgramChoice(action=ProgramChoiceAction.SURROGATE).pack(),

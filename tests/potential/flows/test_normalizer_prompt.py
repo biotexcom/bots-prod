@@ -24,10 +24,7 @@ def test_first_input_with_advisor_block() -> None:
         last_normalized="",
     )
     assert p == (
-        "ACTION: reschedule analyses\n"
-        "HISTORY:\nh\n"
-        "CURRENT STATE:\ns\n"
-        "INPUT: t"
+        "ACTION: reschedule analyses\nHISTORY:\nh\nCURRENT STATE:\ns\nINPUT: t"
     )
 
 

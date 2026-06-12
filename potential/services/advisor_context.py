@@ -156,9 +156,7 @@ class AdvisorContextBuilder:
     def __init__(self, card_fetcher: CardFetcher) -> None:
         self._card_fetcher = card_fetcher
 
-    async def build_advisor_context(
-        self, *, contact_id: int, telegram_id: int
-    ) -> str:
+    async def build_advisor_context(self, *, contact_id: int, telegram_id: int) -> str:
         card = await self._card_fetcher.fetch_card(
             contact_id=contact_id, telegram_id=telegram_id
         )

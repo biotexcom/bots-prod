@@ -263,9 +263,7 @@ async def test_period_waiting_kind_renders_english() -> None:
 
 async def test_current_state_period_and_coke_details() -> None:
     card = _card(
-        period=PeriodState(
-            kind=PeriodKind.WAITING, expected=date(2026, 5, 30)
-        ),
+        period=PeriodState(kind=PeriodKind.WAITING, expected=date(2026, 5, 30)),
         coke=CokeState(
             kind=CokeKind.ACTIVE,
             coke_day=5,
