@@ -31,7 +31,7 @@ Turn the normalizer into a **pipeline curator**: same screens, same buttons, sam
 | D9 | **Treatment has three modes** (NEW / ADDITION / MODIFICATION) with smart merge and strict никого-не-придумывать/ничего-не-упустить; see rule draft §7.3. MODIFICATION distinguishes pure reschedule (keep text intact) from composition change. |
 | D10 | **«Подтверждаешь?» stays code-appended, rendered bold** (template tweak). The model never writes a confirmation line (strip_confirm_line stays as safety net). |
 | D11 | **History context goes into the FIRST prompt only.** Corrections ride the SDK session memory exactly as today. |
-| D12 | **Per-file review protocol:** the full final CLAUDE.md is locked in this design (§6). The other rule files are DRAFTS here; each gets a dedicated walkthrough with Ruslan (in Russian) after a full specs+code read — outcomes fold back into this design before/during Plan. |
+| D12 | **Per-file review protocol — COMPLETE 2026-06-12:** every rule file (CLAUDE.md §6 + all of §7) went through a dedicated RU walkthrough with Ruslan after a full specs+code read; the texts in §6/§7 are FINAL, copy verbatim at Execute. |
 | D13 | **History boundary = the latest `added_to_pipeline`, never the manager.** Three cases: (1) no transfer — every event since she entered the pipeline, all by one manager; (2) transfer — a transfer is an event INSIDE the current flow, it does not cut it: pass the previous manager's events + the «transferred from X to Y on <date>» line + the current manager's events; (3) repeat entry (gap of 2 days or 2 months, same manager or not — irrelevant) — each entry starts its own `added_to_pipeline`; pass ONLY the current entry. **Strictly NOTHING about the previous cycle** — not even a one-line marker: the old flow is medically stale, the manager re-added her knowingly, and a false «ты уверена?» about a legitimate re-entry erodes trust in the advisor. If practice proves otherwise, adding a marker later is a one-function change in the builder. |
 
 ## 4. Architecture
@@ -62,7 +62,7 @@ INPUT: <manager's raw text>
 
 - New service `potential/services/advisor_context.py` — one DB query over `candidate_events` (history boundary per D13: everything since the latest `added_to_pipeline` and nothing before it; `contact_reassigned` rendered as a transfer line inside the chronology) → compact English chronology + current track states (from the card fold). Embedded note texts (`full_ru`) are quoted as-is (they are data).
 - Exposed via a narrow Protocol; new provider file under `potential/providers/` (DI rule: new file, zero edits elsewhere).
-- Injected in each flow's `stage1_input` handler and passed into `start_cli_normalization` as a string block (~21 call sites).
+- Injected in each flow's `stage1_input` handler and passed into `start_cli_normalization` as a string block (~21 call-site files / 22 contexts — `doctor_reschedule_flow.py` carries two; full table §5).
 - Cost: ~1–3k tokens per question from the $200/mo Agent-SDK pool. Post-deploy: check the Usage "Agent SDK" line; lever if burning — cap history to last N events.
 
 ### 4.3 Code changes summary
@@ -155,9 +155,9 @@ If the manager insists after your warning — accept and normalize their version
 - Markdown sparingly: **bold** for key terms. Numbered lists only for 3+ independent items.
 ```
 
-## 7. Other rule files — DRAFTS (per-file RU walkthrough with Ruslan pending, D12)
+## 7. Other rule files — FINAL TEXTS (D12 per-file walkthrough with Ruslan COMPLETE 2026-06-12)
 
-All English in the final files. Content agreed so far:
+All files 100% English (D6). Every sub-section below is the verbatim final text — copy as-is at Execute.
 
 ### 7.1 `rules/reason-quality.md` — FINAL TEXT (approved by Ruslan 2026-06-12, copy verbatim at Execute)
 
@@ -245,6 +245,9 @@ Distilled from `docs/potential/*.md` manager specs + owner rules locked 2026-06-
 ## What this process is
 Girls who want to join as a surrogate mother, an egg donor, or both.
 Three programs: Surrogate, Donor (age ≤ 31), Surrogate + donor (age ≤ 31).
+The program is chosen on the analyses entry; the LATEST round's choice
+wins ([❓ Other] keeps the current one). After a 2nd-doctor donor rejection
+the donor options are blocked — only the Surrogate path remains.
 A manager guides each girl from first contact through the medical steps to
 the departure flight. The flight = enrollment; it ends the pipeline.
 
@@ -302,7 +305,8 @@ coke course. Cancelling a DIF or a failed flight stops NOTHING.
 - Main analyses submitted LESS than ~2 months ago → results still valid,
   only a partial/additional retake → [❓ Other].
 - MORE than ~2 months → everything is stale, retake it all → a program
-  button [👶 Surrogate] / [🥚 Surrogate + donor] (a full new round).
+  button [🤰 Surrogate] / [🥚 Donor] / [🤰🥚 Surrogate + donor]
+  (a full new round).
 For you this is a soft bar for a ❓ question, never a hard blocker.
 
 ## Cycles repeat
@@ -601,21 +605,24 @@ Output:
 
 - `docs/potential/llm-normalization.md` (MANAGER spec / Skill) — describe curator behaviour: the bot may ask a ❓ question that cites the girl's history; confirm button appears only on a final text; manager can insist via ✏️. English prose; any on-screen strings in the RU/UZ table (the only new-rendered string is the bold «Подтверждаешь?» — already in the table).
 - `docs/potential/system/llm-normalization.md` + `docs/potential/system/normalizer/*` — these mirror the rules files; they MUST be regenerated to match the new English rules 1:1, plus the new prompt format, context builder contract, ACTION mapping.
+- Part B spec pairs — full list in §11.4 (track-b, main-card, main-card-buttons, terminal, list, list-filters-search + their `system/` twins).
+- Part C spec pair — `docs/call/batch-list.md` + `system/` twin (§12).
 - `docs/potential/track-b.md` (+ `system/` twin) — §4.3 ✏️ Edit: the destructive-replace description and the ⛔ prompt are no longer true after this phase (§5.1 item 6) — rewrite to the smart-MODIFICATION behaviour.
-- `docs/potential/track-b.md` §1.2 (+ `system/` twin) — ADD the owner rule locked 2026-06-12 (§7.2): analyses results are valid ≈2 months (a recommendation — the manager decides); repeat round with valid results → `[❓ Other]` (partial/additional retake, program unchanged); results older than ~2 months → full new round via a program button (`[👶 Surrogate]` / `[🥚 Surrogate + donor]`). Today the spec only says "❓ Other keeps the program" — WHEN to use which button is undocumented; adding it lets the in-bot assistant explain it to managers.
+- `docs/potential/track-b.md` §1.2 (+ `system/` twin) — ADD the owner rule locked 2026-06-12 (§7.2): analyses results are valid ≈2 months (a recommendation — the manager decides); repeat round with valid results → `[❓ Other]` (partial/additional retake, program unchanged); results older than ~2 months → full new round via a program button (`[🤰 Surrogate]` / `[🥚 Donor]` / `[🤰🥚 Surrogate + donor]`, icons per B3). Today the spec only says "❓ Other keeps the program" — WHEN to use which button is undocumented; adding it lets the in-bot assistant explain it to managers.
 
 ## 9. Testing
 
 - Unit: advisor_context builder (chronology rendering, cycle boundary, transfer line, capping).
 - Flow tests: new prompt format assertions; treatment flows pass CURRENT TREATMENT.
-- Drift-locks: every `start_cli_normalization` call site passes the context block (source-grep); ACTION keys in code match the tracks rule table.
+- Drift-locks: every `start_cli_normalization` call site passes the context block (source-grep); ACTION keys in code match the `actions` rule table (§7.4).
 - Probe script v3 (`scripts/`): advisor cases — contradiction fires ❓; insist → accepted; vague reason → completeness question; ADDITION dedup; MODIFICATION pure-reschedule keeps text; MODIFICATION ambiguous remove → asks which.
+- Part B tests — §11.2 item 6 (choice screen, B5/B7/B10, display strings, migration). Part C tests — §12 (button colour, guard, edge cases).
 
 ## 10. Out of scope
 
 - Button-press validation (no LLM on calendar-only flows) — dropped deliberately (D2).
 - The broader "advisor system" (reminders, deadline badges on the assistant button, digest) — separate future phase, different design.
-- obzvon (`call_bot/`) text inputs — обзвон has no normalizer; «возврат в обзвон»/«архив» reasons are covered because they are potential-side flows.
+- obzvon (`call_bot/`) text inputs — обзвон has no normalizer; «возврат в обзвон»/«архив» reasons are covered because they are potential-side flows. (Part C §12 is an obzvon BUTTON-colour fix, not a text input — no conflict with this line.)
 
 ## 11. Part B — third program «Донор» (scope addition, locked with Ruslan 2026-06-12)
 
@@ -632,8 +639,10 @@ Added by Ruslan to the SAME phase: a third program type — pure egg donor.
 | B5 | 🥼🥼 verdict dynamics — the ONLY logic change (table below): approval keeps a pure «Донор» a «Донор»; rejection ALWAYS gives «Сурмама» (even a pure «Донор» — she can go the surrogate path; if she refuses, the manager returns/archives her, maybe another manager convinces her). Nothing stops — no global stop, unchanged. |
 | B6 | Everything else unchanged: flows, sub-cards, 🥼🥼 button colours, terminal. Program choice stays button-only — NO LLM validation on it (D2). |
 | B7 | **The program = the LATEST analyses-round choice.** Every 🧪 entry that passes the program-choice screen overwrites the current program: she was «Донор», on a retake picked `[🤰 Сурмама]` → she is «Сурмама»; was «Сурмама», picked `[🥚 Донор]` → she is «Донор» — any direction, the last choice always wins. The ONLY button that leaves the program untouched is `[❓ Другое]` (one more analyses round under the current program). Write mechanics unchanged: the program is written to DB only when the analyses date is saved in the calendar; cancelling before the date keeps the old program. The 🥼🥼 verdict (B5) applies on top — chronologically, the later event defines the program. |
-| B8 | **List rows show the program icon before the name**: `{N}. ⚠️🤰🥚 <b>Name</b>` — the overdue ⚠️ (when due) comes FIRST, then the program icon, NO space between the two icons, one space before the name. No icon when the program is not chosen. The ⚠️ rule itself is UNCHANGED (variant A confirmed): the triangle appears only for overdue actions NOT visible in the `↳` line; an overdue already shown in `↳` with its own `⚠️ N d. ago` is not duplicated at the name. |
-| B9 | **Search reset behaves like filter reset:** `[🗑 Сбросить]` in the search overlay clears the query AND returns to the plain list (today it only clears the query and stays in the overlay; the filter's reset already exits). The popup stays today's «✅ Поиск сброшен». |
+| B8 | **List rows show the program icon before the name**: `{N}. ⚠️🤰🥚 <b>Name</b>` — the overdue ⚠️ (when due) comes FIRST, then the program icon, NO space between the two icons, one space before the name. No icon when the program is not chosen, AND no icon on 🆕 rows — even when the card still remembers a program from a previous cycle (owner 2026-06-12: a re-entered 🆕 girl shows `Name 🆕` without the old icon; the icon returns once 🆕 disappears). The ⚠️ rule itself is UNCHANGED (variant A confirmed): the triangle appears only for overdue actions NOT visible in the `↳` line; an overdue already shown in `↳` with its own `⚠️ N d. ago` is not duplicated at the name. |
+| B9 | **Search reset behaves like filter reset:** `[🗑 Сбросить]` in the search overlay clears the query AND returns to the plain list (today it only clears the query and stays in the overlay; the filter's reset already exits). The popup stays today's «✅ Поиск сброшен»; with no query entered, today's «Нечего сбрасывать» popup + no screen change stays as is. |
+| B10 | **A 2nd-doctor rejection blocks the donor path on the choice screen.** When the latest 🥼🥼 verdict on the card is a rejection, BOTH donor buttons (`[🥚 Донор]` AND `[🤰🥚 Сурмама + донор]`) render red; pressing one shows the auto-dismissing toast: RU `⚠️ 2-й врач отказал — донором быть не может` / UZ `⚠️ 2-shifokor rad etdi — donor bo'la olmaydi` (new string pair). `[🤰 Сурмама]` stays available. This is the ONE exception to B7's any-direction rule. A LATER 🥼🥼 approval lifts the block (the check reads the latest donor verdict). Precedence when both blocks apply (rejected AND age > 31): the rejection toast wins — it is the more specific, medical-final reason. |
+| B11 | **Edge cases reviewed & accepted as-is (owner 2026-06-12):** (1) `[❓ Другое]` keeps the program — even «Донор» for a girl who has since turned 32 (the age gate fires only on the donor buttons; the real donor decision belongs to the 2nd doctor, and B10 handles a rejection); (2) the age gate is computed live at press time, mirroring today's `[🥚 Сурмама + донор]` behaviour. |
 
 **Verdict dynamics (B5):**
 
@@ -648,11 +657,11 @@ Added by Ruslan to the SAME phase: a third program type — pure egg donor.
 
 1. Migration `0NN_program_type_donor.sql` — re-create the `program_type` CHECK to include `'donor'` (drop + add). Backwards-read safe: only the new code writes `donor`, and migrations run at the new code's startup — single deploy.
 2. `potential/models/enums.py` — `DONOR = "donor"` on the program enum.
-3. `program_choice.py` + `analysis_templates.py` — third button, new icons, one-button-per-row layout, age gate on both donor buttons (reuse the existing over-31 popup).
+3. `program_choice.py` + `analysis_templates.py` — third button, new icons, one-button-per-row layout, age gate on both donor buttons (reuse the existing over-31 popup), B10 donor-rejection block (red styling + the new toast pair; rejection check before the age check).
 4. Donor-verdict write path (`donor_verdict_ok` / `donor_verdict_rejected` services) — implement the B5 table: approved keeps `donor` when the current program is `donor`; rejected stays always-`surrogate` (unchanged).
 5. Program display strings — every render of «Сурмама»/«Сурмама + донор» (card header, sub-card 🎯 line, in-program card) gains the «Донор»/`Donor` branch; prefer ONE shared display helper (DRY).
 6. Tests: program-choice handler (4/5 buttons, gate on both), verdict dynamics parametrized over the B5 table, B7 latest-choice overwrite (incl. Донор→Сурмама and back), display strings UZ branch, migration applies.
-7. List row builder — program-icon prefix per B8 (`⚠️` + icon glued, space before the name; no icon when program is NULL). The ⚠️ computation itself is untouched.
+7. List row builder — program-icon prefix per B8 (`⚠️` + icon glued, space before the name; no icon when program is NULL or the row is 🆕). The ⚠️ computation itself is untouched.
 8. Search reset handler — exit the overlay to the plain list per B9; popup unchanged.
 
 ### 11.3 Rules-files impact (folded into the §7 finals)
@@ -661,12 +670,30 @@ Added by Ruslan to the SAME phase: a third program type — pure egg donor.
 
 ### 11.4 Spec sync additions (same final Execute task as §8)
 - `docs/potential/track-b.md` §1.2 — program choice: button set/order/icons per B2-B3, gate per B4 — and §5.5 program-dynamics table per B5; strings tables get the new `🥚 Донор`/`🥚 Donor` pair and the re-iconed pairs; `system/` twin synced.
-- `docs/potential/track-b.md` §1.2 also gains the B7 latest-choice rule (the last analyses round's program choice wins; ❓ Другое keeps it) — so the in-bot assistant can explain it.
+- `docs/potential/track-b.md` §1.2 also gains the B7 latest-choice rule (the last analyses round's program choice wins; ❓ Другое keeps it) AND the B10 donor-rejection block (red donor buttons + the toast pair into the strings table) — so the in-bot assistant can explain both.
 - `docs/potential/main-card.md`, `main-card-buttons.md`, `terminal.md` — program label «Донор»/`Donor` in the strings tables; re-iconed button pairs where tabled.
 - `docs/potential/list.md` — row format gains the program icon per B8 (`{N}. ⚠️🤰🥚 Name`, icons glued, ⚠️ rule unchanged); `docs/potential/list-filters-search.md` §2.1 — search `[🗑 Сбросить]` now returns to the plain list per B9.
 - Future note: the Потенциальные xlsx report (`manager-pipeline-report.md`, phase MCP1) already uses 🤰/🤰🥚 and will gain a 🥚 Donor program row — handled in MCP1, NOT this phase.
 
-## 12. Next steps
+## 12. Part C — обзвон: red «🔄 Новый список» until the batch is finished (locked with Ruslan 2026-06-12)
+
+Small `call_bot` fix shipped in the same phase.
+
+- **Today:** the «🔄 Новый список» button is always blue (red only under the obzvon lock) and presses at ANY moment — unprocessed contacts are released back to the pool and a new batch is assigned (`release_and_get_batch`).
+- **New rule:** while the CURRENT batch has at least one contact WITHOUT an итог (done = `disposition is not None`, same definition as the done-by-disposition phase), the button renders **red**; pressing it shows a blocking popup and releases/assigns NOTHING. Once every rendered batch contact is processed → blue, works as today.
+- **Popup — reuse the existing DEAD template** `BatchListTemplates.must_process_all_first()` (`batch_list.py`, currently unused by any handler): RU `⚠️ Сначала обработай все контакты` / UZ `⚠️ Avval barcha kontaktlarni qayta ishlang`. Zero new strings.
+- **Edge cases:** a short batch (<10 — pool exhausted) → the rule covers the contacts actually rendered, not literally 10. Empty-state placeholder → button stays blue (nothing to call). The obzvon lock (potential-roster gate) stays ON TOP: locked = everything red, its own popup wins. Fresh-ad 📣 contacts count like any other batch member. AD4 over-cap pocket (>10 assigned, 10 rendered) → only the RENDERED contacts count.
+- **Code:** `render_batch.py` already computes `BatchFlags.all_processed` — pass it into `_next_batch_button` styling; add a guard in `handle_next_batch` (`batch.py`) mirroring the existing obzvon-lock guard. Tests: button colour both states, guard blocks + popup, short/empty batch, lock precedence.
+- **Spec sync:** `docs/call/batch-list.md` (+ `system/` twin) — the colour rule + the popup pair into its strings table.
+
+## 13. Logging (per `.claude/rules/logging.md` — checked against CLAUDE.md mandates)
+
+- **Part A (curator):** existing normalizer events stay (`normalizer_input_received` / `normalizer_claude_response` / `normalizer_confirmed`); `normalizer_input_received` gains the new prompt fields — log FULL untruncated prompt incl. HISTORY block (logging.md §2: no truncation; PII-in-fields allowed). No new flow → no new `*_started`/`*_completed` obligations.
+- **Part B (donor program):** program writes ride the existing analyses/verdict business events (payload gains the `donor` value — JSONB key-add is safe per database.md §20). Blocked presses (B4 age gate, B10 rejection toast) need NO manual events — `BehaviourLogMiddleware` captures `button_pressed` + `popup_shown` centrally (logging.md §10), same as every other mode-guard popup in potential.
+- **Part C (obzvon):** the guard logs `next_batch_blocked` at INFO (mirror of the existing `obzvon_lock_blocked` in `batch.py`); the popup is captured centrally.
+- `module` tags come from logger names automatically (`potential` / `obzvon`); manager + contact attribution unchanged (contextvars). Drift-locks (`test_behaviour_capture.py`, flow-events) unaffected.
+
+## 14. Next steps
 
 1. Per-file RU walkthroughs (D12): Claude reads ALL `docs/potential/` specs + flow code, then presents each rule file in Russian; Ruslan adds his points; results fold back into §7 of this design.
 2. Plan step (fresh session): re-review specs drafts («what did we miss?»), skill checklist audit trail, TDD plan → `docs/plans/2026-06-11-smart-normalizer.md`.
