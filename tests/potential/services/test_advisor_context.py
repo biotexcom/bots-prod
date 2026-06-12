@@ -5,6 +5,9 @@ from __future__ import annotations
 from datetime import UTC, date, datetime
 from unittest.mock import AsyncMock
 
+from hypothesis import given
+from hypothesis import strategies as st
+
 from call_bot.models.contact import Contact
 from potential.models.analyses_state import AnalysesState
 from potential.models.candidate_event import CandidateEvent
@@ -19,7 +22,11 @@ from potential.models.track_state import (
     PeriodState,
 )
 from potential.models.treatment_state import TreatmentState
-from potential.services.advisor_context import AdvisorContextBuilder
+from potential.services.advisor_context import (
+    AdvisorContextBuilder,
+    _current_cycle,
+    _render_event,
+)
 
 _NOW = datetime(2026, 5, 20, tzinfo=UTC)
 
@@ -259,6 +266,52 @@ async def test_period_waiting_kind_renders_english() -> None:
 
     assert "period waiting scheduled for 2026-05-30" in result
     assert "contraceptive course scheduled for 2026-06-02" in result
+
+
+# ---------- properties (post-work /test-quality) ----------
+
+_PAYLOAD_VALUES = st.one_of(
+    st.none(),
+    st.text(max_size=20),
+    st.integers(),
+    st.dates(),
+    st.lists(st.text(max_size=5), max_size=3),
+)
+_PAYLOADS = st.dictionaries(
+    keys=st.sampled_from(
+        ["kind", "scheduled_date", "new_scheduled_date", "full_ru", "verdict"]
+    )
+    | st.text(max_size=10),
+    values=_PAYLOAD_VALUES,
+    max_size=6,
+)
+
+
+@given(event_type=st.sampled_from(list(EventType)), payload=_PAYLOADS)
+def test_render_event_never_crashes(
+    event_type: EventType, payload: dict[str, object]
+) -> None:
+    # Corrupt/unknown DB payloads must degrade to a generic line, never raise:
+    # a TypeError here is NOT caught by the asyncpg-only degrade path in
+    # start_cli_normalization and would brick the flow.
+    line = _render_event(_event(event_type=event_type, payload=payload))
+    assert line.startswith("2026-05-20 — ")
+    assert len(line) > len("2026-05-20 — ")
+
+
+@given(types=st.lists(st.sampled_from(list(EventType)), max_size=30))
+def test_current_cycle_is_suffix_from_latest_pipeline_entry(
+    types: list[EventType],
+) -> None:
+    events = [_event(id_=i + 1, event_type=t) for i, t in enumerate(types)]
+    cycle = _current_cycle(events)
+    assert cycle == events[len(events) - len(cycle) :]  # always a suffix
+    if EventType.ADDED_TO_PIPELINE in types:
+        # D13: starts at the LATEST pipeline entry, none after it.
+        assert cycle[0].event_type == EventType.ADDED_TO_PIPELINE
+        assert EventType.ADDED_TO_PIPELINE not in [ev.event_type for ev in cycle[1:]]
+    else:
+        assert cycle == events
 
 
 async def test_current_state_period_and_coke_details() -> None:

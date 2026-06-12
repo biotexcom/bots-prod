@@ -108,6 +108,14 @@ def test_next_batch_red_when_unprocessed_in_batch() -> None:
     assert _next_batch_btn(kb).style == "danger"
 
 
+def test_next_batch_red_on_mixed_batch() -> None:
+    # Mutation guard: any() vs all() — ONE unprocessed contact among done
+    # ones must already turn the button red.
+    done = ContactState(disposition=Disposition.WRONG_NUMBER)
+    kb = build_batch_keyboard([11, 12], {11: done, 12: ContactState()})
+    assert _next_batch_btn(kb).style == "danger"
+
+
 def test_next_batch_blue_when_all_processed() -> None:
     done = ContactState(disposition=Disposition.WRONG_NUMBER)
     kb = build_batch_keyboard([11], {11: done})
