@@ -35,17 +35,21 @@ def format_batch_text(
     )
 
 
-def _next_batch_button(*, locked: bool = False) -> InlineKeyboardButton:
+def _next_batch_button(
+    *, locked: bool = False, attention: bool = False
+) -> InlineKeyboardButton:
     """The single always-visible merged batch button (🔄 Новый список).
 
     Shared by the populated list (footer) and the empty-state placeholder so the
-    label / callback action / style have one definition. When the obzvon is
-    locked it turns red (danger) like every other obzvon button (Feature 2).
+    label / callback action / style have one definition. Red (danger) while the
+    obzvon is locked (Feature 2) OR the current batch still has a contact without
+    an итог (Part C — press is blocked until every rendered contact is processed);
+    blue otherwise.
     """
     return InlineKeyboardButton(
         text=BatchListTemplates.btn_new_batch(),
         callback_data=TraineeAction(action="next_batch").pack(),
-        style="danger" if locked else "primary",
+        style="danger" if (locked or attention) else "primary",
     )
 
 
@@ -98,7 +102,11 @@ def build_batch_keyboard(
 
     # Single merged batch button — ALWAYS visible. The handler dispatches on
     # list state (unprocessed → toast, all-done → new batch, empty → load).
-    rows.append([_next_batch_button(locked=locked)])
+    # Part C: red while any rendered contact still lacks an итог.
+    attention = any(
+        not is_processed(states.get(cid, _DEFAULT_STATE)) for cid in batch
+    )
+    rows.append([_next_batch_button(locked=locked, attention=attention)])
 
     return InlineKeyboardMarkup(inline_keyboard=rows)
 

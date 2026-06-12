@@ -90,3 +90,42 @@ def test_must_process_all_first_is_bilingual() -> None:
     assert "qayta" in BatchListTemplates.must_process_all_first().lower()
     _lang_var.set("ru")
     assert "обработ" in BatchListTemplates.must_process_all_first().lower()
+
+
+# ---------- Part C (smart-normalizer): red 🔄 until the batch is done ----------
+
+
+def _next_batch_btn(kb: InlineKeyboardMarkup) -> InlineKeyboardButton:
+    return next(
+        b
+        for b in _all_buttons(kb)
+        if b.callback_data and "next_batch" in b.callback_data
+    )
+
+
+def test_next_batch_red_when_unprocessed_in_batch() -> None:
+    kb = build_batch_keyboard([11, 12], {11: ContactState()})  # 11 has no итог
+    assert _next_batch_btn(kb).style == "danger"
+
+
+def test_next_batch_blue_when_all_processed() -> None:
+    done = ContactState(disposition=Disposition.WRONG_NUMBER)
+    kb = build_batch_keyboard([11], {11: done})
+    assert _next_batch_btn(kb).style == "primary"
+
+
+def test_next_batch_red_when_locked_regardless() -> None:
+    done = ContactState(disposition=Disposition.WRONG_NUMBER)
+    kb = build_batch_keyboard([11], {11: done}, locked=True)
+    assert _next_batch_btn(kb).style == "danger"
+
+
+def test_next_batch_blue_on_empty_batch() -> None:
+    _text, kb = build_batch_content([], {})
+    assert _next_batch_btn(kb).style == "primary"
+
+
+def test_next_batch_blue_short_batch_all_processed() -> None:
+    done = ContactState(disposition=Disposition.WRONG_NUMBER)
+    kb = build_batch_keyboard([11, 12, 13], dict.fromkeys((11, 12, 13), done))
+    assert _next_batch_btn(kb).style == "primary"

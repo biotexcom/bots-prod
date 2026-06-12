@@ -34,12 +34,19 @@ def deps() -> dict[str, Any]:
 
 
 async def test_unprocessed_shows_toast_no_state_change(deps: dict[str, Any]) -> None:
+    from structlog.testing import capture_logs
+
     deps["trainee_session"].get_batch.return_value = [11]
     deps["call_state"].get_batch_states.return_value = {11: ContactState()}  # no итог
-    await handle_next_batch(**deps)
+    with capture_logs() as cap:
+        await handle_next_batch(**deps)
     assert deps["callback_answer"].text == BatchListTemplates.must_process_all_first()
     deps["batch_service"].release_and_get_batch.assert_not_called()
     deps["batch_service"].load_batch.assert_not_called()
+    # Part C: dedicated blocked event, releases nothing.
+    evts = [e for e in cap if e["event"] == "next_batch_blocked"]
+    assert len(evts) == 1
+    assert evts[0]["telegram_id"] == 1
 
 
 async def test_all_processed_releases_and_assigns_new(deps: dict[str, Any]) -> None:

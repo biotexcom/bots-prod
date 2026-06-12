@@ -108,11 +108,10 @@ async def handle_next_batch(
         states = await call_state.get_batch_states(telegram_id, batch)
         if not all(is_processed(states.get(cid, _DEFAULT_STATE)) for cid in batch):
             callback_answer.text = BatchListTemplates.must_process_all_first()
-            logger.info(
-                "next_batch_completed",
-                telegram_id=telegram_id,
-                branch="blocked_unprocessed",
-            )
+            # Part C: dedicated blocked event (mirror of obzvon_lock_blocked) —
+            # the press released NOTHING; the red button stays until every
+            # rendered contact has an итог (design §13).
+            logger.info("next_batch_blocked", telegram_id=telegram_id)
             return
 
     last_id = await trainee_session.get_last_contact_id(telegram_id)
