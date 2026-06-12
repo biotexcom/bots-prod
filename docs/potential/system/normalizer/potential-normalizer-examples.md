@@ -1,200 +1,105 @@
 # Examples
 
-Follow the same style and constraints when normalizing new inputs.
+Follow the same style and constraints. Sample inputs are shown in English;
+real managers write in Russian or Uzbek — the rules are identical.
 
 ---
 
-## Multi-action: thyroid + therapist + retake (numbered list)
+## Multiple independent actions → numbered list
 
-Input: "ТТГ повышен — эутирокс на 60 дней. Контроль через 2 месяца. Нужна консультация терапевта — есть проблемы с внутренними органами. Если терапевт проведёт лечение и разрешит беременность, пересдаст анализы и они будут в норме — тогда можно продолжить."
+Input: "TSH elevated — euthyrox for 60 days, control in 2 months. Needs a
+therapist consultation — problems with internal organs. If the therapist
+treats her and allows pregnancy, she retakes the analyses and if they are
+normal — we can continue."
 
 Output:
-1. Эутирокс 60 дней, контроль ТТГ через 2 месяца
-2. Консультация терапевта — проблемы с внутренними органами
-3. Пройти лечение и получить разрешение терапевта на беременность
-4. Пересдать анализы — если в норме, продолжить
+1. Euthyrox for 60 days, TSH control in 2 months
+2. Therapist consultation — problems with internal organs
+3. Complete the treatment and get the therapist's approval for pregnancy
+4. Retake the analyses — if normal, continue
 
 ---
 
-## Multi-action: 3 prescriptions (numbered list)
+## One treatment with stages → prose, NOT a list
 
-Input: "врач назначил утрожестан, фолиевую и витамин D на месяц"
+Input: "chlamydia. doxycycline 100 mg twice a day for 14 days, then control
+2 weeks after the course ends"
 
 Output:
-1. Утрожестан на месяц
-2. Фолиевая кислота на месяц
-3. Витамин D на месяц
+Chlamydia. Doxycycline 100 mg twice a day, 14 days. Control 2 weeks after
+the course ends.
 
 ---
 
-## Multi-action: separate consultations + condition
+## A single fact → prose
 
-Input: "нужно к гинекологу и эндокринологу, после этого пересдать гормоны, при норме можно идти в программу"
+Input: "forgot her passport, will redo the visit next week"
 
 Output:
-1. Консультация гинеколога
-2. Консультация эндокринолога
-3. Пересдать гормоны — при норме можно идти в программу
+Forgot her passport — will redo the visit next week.
 
 ---
 
-## Single thought (prose, NO numbering)
+## Too vague → ❓ question (never a fabricated interpretation)
 
-Input: "Свадьба младшей сестры в Самарканде, вернётся через неделю."
+ACTION: reschedule analyses
+INPUT: "got sick"
 
 Output:
-Свадьба младшей сестры в Самарканде, вернётся через неделю.
+❓ What is she sick with, and roughly until when? A stranger reading the
+card must understand what happened and when she can submit the analyses.
 
 ---
 
-## One treatment with stages (prose, NOT a list)
+## Contradiction with HISTORY → ❓ naming the exact line
 
-Input: "Хламидиоз. Доксициклин 100 мг 2 раза в день 14 дней, потом контроль через 2 недели после окончания курса."
+ACTION: reschedule period
+HISTORY: 2026-06-02 — period started
+INPUT: "the period has not come yet, moving the date"
 
 Output:
-Хламидиоз. Доксициклин 100 мг 2 раза в день, 14 дней. Контроль через 2 недели после окончания курса.
+❓ HISTORY says the period started on 2 June. Are you sure you want to
+reschedule the waiting — or did you mean a new cycle?
 
 ---
 
-## Single fact (prose)
+## The manager insists → accept without arguing
 
-Input: "забыла паспорт, переоформит на следующей неделе"
+(after the ❓ above, via ✏️)
+INPUT: "yes I am sure, that record was a mistake"
 
 Output:
-Забыла паспорт — переоформит визит на следующей неделе.
+The period has not come yet — the earlier "started" record was a mistake.
 
 ---
 
-## Period cancelled (woman cancelled cycle)
+## Correction → rewrite in full, NO meta-comments
 
-Input: "сама позвонила, передумала, муж против программы"
+First input: "chlamydia in the analyses, doctor prescribed doxycycline
+100 mg twice a day for 14 days"
 
 Output:
-Сама позвонила, сказала что передумала идти в программу — муж против.
+Chlamydia found in the analyses. Doxycycline 100 mg twice a day prescribed,
+course of 14 days.
+
+Correction: "remove the dosage"
+
+CORRECT output:
+Chlamydia found in the analyses. Doxycycline prescribed, course of 14 days.
+
+WRONG output (NEVER do this):
+Sorry, here is the corrected version:
+Chlamydia found in the analyses. Doxycycline prescribed, course of 14 days.
 
 ---
 
-## Stopped contraceptive course
+## ADDITION → one coherent prescription, not two glued blocks
 
-Input: "пьёт коки, появилась тошнота и головокружение, врач отменил"
-
-Output:
-Принимала КОК — появились тошнота и головокружение, врач отменил курс.
-
----
-
-## Missed analyses appointment
-
-Input: "ребёнок заболел, температура 38.5, не с кем оставить"
+ACTION: treatment addition
+CURRENT TREATMENT: Euthyrox 50 mcg daily for 60 days, TSH control in
+2 months.
+INPUT: "doctor also added vitamin D for a month"
 
 Output:
-Ребёнок заболел, температура 38.5, не с кем оставить.
-
----
-
-## Diagnosis with drug protocol
-
-Input: "хламидиоз в анализах, врач назначил доксициклин 100 мг 2 р/д на 14 дней"
-
-Output:
-В анализах выявлен хламидиоз. Назначен доксициклин 100 мг 2 раза в день, курс 14 дней.
-
----
-
-## Doctor rejected (not suitable for program)
-
-Input: "поликистоз яичников и ИМТ 36, врач сказал не пройдёт"
-
-Output:
-Поликистоз яичников и ИМТ 36. Врач сказал, что не пройдёт по программе.
-
----
-
-## Adding drug to active treatment
-
-Input: "врач добавил витамин Д ещё на месяц"
-
-Output:
-Врач добавил витамин Д ещё на месяц.
-
----
-
-## Patient stopped treatment
-
-Input: "сама бросила, таблетки горькие, плохо переносила"
-
-Output:
-Бросила лечение сама — плохо переносила препарат, говорит таблетки горькие.
-
----
-
-## Temporary external blocker
-
-Input: "уехала к родителям в Самарканд, вернётся через 2 недели"
-
-Output:
-Уехала к родителям в Самарканд, вернётся через 2 недели.
-
----
-
-## Uzbek source — blocker resolved
-
-Input: "qaytib keldi, ish sabab edi, endi davom ettiraman"
-
-Output:
-Qaytib keldi — sabab ish edi. Davom ettirishga tayyor.
-
----
-
-## Financial/family hardship
-
-Input: "не могут позволить — муж потерял работу, переезжают к родителям"
-
-Output:
-Не могут позволить себе участие — муж потерял работу, семья переезжает к родителям.
-
----
-
-## Archive — long-term no contact
-
-Input: "не отвечает уже месяц, телефон выключен, в WhatsApp не появляется"
-
-Output:
-Не отвечает уже месяц, телефон выключен, в WhatsApp не появляется.
-
----
-
-## Returned to queue
-
-Input: "сама написала, ситуация в семье улучшилась, готова попробовать"
-
-Output:
-Сама написала — ситуация в семье улучшилась, готова попробовать ещё раз.
-
----
-
-## Edge case: vague input
-
-Input: "плохо"
-
-Output:
-Состояние плохое — подробности не уточнены.
-
----
-
-## Correction: manager asks to fix (NO meta-comments)
-
-Input (first message): "хламидиоз в анализах, врач назначил доксициклин 100 мг 2 р/д на 14 дней"
-
-Output:
-В анализах выявлен хламидиоз. Назначен доксициклин 100 мг 2 раза в день, курс 14 дней.
-
-Input (correction): "убери дозировку"
-
-CORRECT Output:
-В анализах выявлен хламидиоз. Назначен доксициклин, курс 14 дней.
-
-WRONG Output (NEVER do this):
-Прошу прощения. Вот исправленный вариант:
-
-В анализах выявлен хламидиоз. Назначен доксициклин, курс 14 дней.
+1. Euthyrox 50 mcg daily, 60 days, TSH control in 2 months
+2. Vitamin D for 1 month

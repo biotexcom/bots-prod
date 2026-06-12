@@ -20,7 +20,10 @@ cp "$PROJECT_ROOT/docs/potential/system/normalizer/potential-normalizer-claude.m
 cp "$PROJECT_ROOT/docs/potential/system/normalizer/potential-normalizer-formatting.md" "$NORM_DIR/.claude/rules/"
 cp "$PROJECT_ROOT/docs/potential/system/normalizer/potential-normalizer-glossary.md" "$NORM_DIR/.claude/rules/"
 cp "$PROJECT_ROOT/docs/potential/system/normalizer/potential-normalizer-examples.md" "$NORM_DIR/.claude/rules/"
-cp "$PROJECT_ROOT/docs/potential/system/normalizer/potential-normalizer-tracks.md" "$NORM_DIR/.claude/rules/"
+cp "$PROJECT_ROOT/docs/potential/system/normalizer/potential-normalizer-actions.md" "$NORM_DIR/.claude/rules/"
+cp "$PROJECT_ROOT/docs/potential/system/normalizer/reason-quality.md" "$NORM_DIR/.claude/rules/"
+cp "$PROJECT_ROOT/docs/potential/system/normalizer/pipeline-knowledge.md" "$NORM_DIR/.claude/rules/"
+cp "$PROJECT_ROOT/docs/potential/system/normalizer/treatment.md" "$NORM_DIR/.claude/rules/"
 
 cat > "$NORM_DIR/.claude/settings.json" << 'SETTINGS'
 {

@@ -35,14 +35,19 @@ def test_claude_md_built_from_system_normalizer_source(tmp_path: Path) -> None:
     assert built == source
 
 
-def test_four_rule_files_present(tmp_path: Path) -> None:
+def test_seven_rule_files_present(tmp_path: Path) -> None:
+    # Smart-normalizer Part A: tracks died, actions + the three curator rule
+    # files (reason-quality / pipeline-knowledge / treatment) shipped (design §7).
     norm = _run_in_sandbox(tmp_path)
     rules = {p.name for p in (norm / ".claude" / "rules").glob("*.md")}
     assert rules == {
         "potential-normalizer-formatting.md",
         "potential-normalizer-glossary.md",
         "potential-normalizer-examples.md",
-        "potential-normalizer-tracks.md",
+        "potential-normalizer-actions.md",
+        "reason-quality.md",
+        "pipeline-knowledge.md",
+        "treatment.md",
     }
 
 

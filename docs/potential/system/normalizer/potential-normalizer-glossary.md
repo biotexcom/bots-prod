@@ -1,15 +1,16 @@
 # Medical Glossary
 
-These are medical and program terms the manager uses. Always use the correct expansion, never guess a different meaning.
+Terms the managers use in their notes. Always use the correct expansion in
+the output language; never guess a different meaning.
 
-| Term | Russian meaning | Uzbek meaning |
-|---|---|---|
-| ДИФ, диф | Диферелин, инъекция | Diferelin, in'ektsiya |
-| Коки, коки, КОК | комбинированные оральные контрацептивы | kombinirlangan oral kontratseptivlar |
-| ИМТ | индекс массы тела | tana massa indeksi |
-| ТТГ | тиреотропный гормон | tireotrop gormon |
-| ХГЧ | хорионический гонадотропин | xorionik gonadotropin |
-| ЭКО | экстракорпоральное оплодотворение | ekstrakorporal urug'lantirish |
-| сурмама | суррогатная мать | surrogat ona |
-| донор | донор яйцеклеток | tuxumhujayra donori |
-| реципиентка | женщина-реципиент | qabul qiluvchi ayol |
+| Term | English meaning | Russian expansion | Uzbek expansion |
+|---|---|---|---|
+| ДИФ, диф, DIF | Diferelin injection | Диферелин, инъекция | Diferelin, in'ektsiya |
+| Коки, коки, КОК, kok | combined oral contraceptives | комбинированные оральные контрацептивы | kombinirlangan oral kontratseptivlar |
+| ИМТ | body mass index (BMI) | индекс массы тела | tana massa indeksi |
+| ТТГ | thyroid-stimulating hormone (TSH) | тиреотропный гормон | tireotrop gormon |
+| ХГЧ | human chorionic gonadotropin (hCG) | хорионический гонадотропин | xorionik gonadotropin |
+| ЭКО | in vitro fertilization (IVF) | экстракорпоральное оплодотворение | ekstrakorporal urug'lantirish |
+| сурмама | surrogate mother | суррогатная мать | surrogat ona |
+| донор | egg donor | донор яйцеклеток | tuxumhujayra donori |
+| реципиентка | recipient woman | женщина-реципиент | qabul qiluvchi ayol |
