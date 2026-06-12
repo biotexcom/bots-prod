@@ -46,9 +46,11 @@ from potential.flows.text_input_cli import (
     handle_confirm_callback,
     start_cli_normalization,
 )
+from potential.models.enums import TrackBStageKind
 from potential.providers.normalizer import TreatmentNormalizerProcessManager
 from potential.repositories.redis_potential_session import RedisPotentialSession
 from potential.services.protocols import (
+    AdvisorContextSource,
     CardFetcher,
     TreatmentProlonger,
 )
@@ -88,13 +90,29 @@ def create_treatment_prolong_flow_router() -> Router:
         process_manager: FromDishka[TreatmentNormalizerProcessManager],
         card_fetcher: FromDishka[CardFetcher],
         bot: FromDishka[Bot],
+        advisor: FromDishka[AdvisorContextSource],
     ) -> None:
+        # MODIFICATION receives the current treatment (design §4.3-4) — the
+        # root of «предыдущее стиралось»: the model edits the full text instead
+        # of replacing it with the manager's delta.
+        data = await state.get_data()
+        entity_id = int(data.get("contact_id", 0))
+        assert msg.from_user is not None
+        card = await card_fetcher.fetch_card(
+            contact_id=entity_id,
+            telegram_id=msg.from_user.id,
+        )
+        existing_text: str | None = None
+        if card.treatment.kind == TrackBStageKind.ACTIVE and card.treatment.full_ru:
+            existing_text = card.treatment.full_ru
         await start_cli_normalization(
             msg,
             state,
             bot,
             process_manager,
-            event_context="изменение лечения",
+            event_context="treatment modification",
+            existing_text=existing_text,
+            advisor=advisor,
         )
 
     @parent.callback_query(

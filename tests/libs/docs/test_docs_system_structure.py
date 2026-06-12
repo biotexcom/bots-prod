@@ -38,10 +38,15 @@ def test_potential_system_files_relocated() -> None:
 
 def test_normalizer_prompt_files_relocated() -> None:
     norm_dir = _DOCS / "potential" / "system" / "normalizer"
-    for stem in ("claude", "formatting", "glossary", "examples", "tracks"):
+    # tracks.md died in smart-normalizer Part A; actions + the three curator
+    # rule files (reason-quality / pipeline-knowledge / treatment) shipped.
+    for stem in ("claude", "formatting", "glossary", "examples", "actions"):
         name = f"potential-normalizer-{stem}.md"
         assert (norm_dir / name).is_file(), f"missing {name} under system/normalizer/"
         assert not (_DOCS / "potential" / name).exists(), f"{name} still flat"
+    for name in ("reason-quality.md", "pipeline-knowledge.md", "treatment.md"):
+        assert (norm_dir / name).is_file(), f"missing {name} under system/normalizer/"
+    assert not (norm_dir / "potential-normalizer-tracks.md").exists()
 
 
 def test_call_rules_removed() -> None:

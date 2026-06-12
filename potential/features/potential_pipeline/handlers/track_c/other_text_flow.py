@@ -52,7 +52,7 @@ from potential.flows.text_input_cli import (
 )
 from potential.providers.normalizer import NormalizerProcessManager
 from potential.repositories.redis_potential_session import RedisPotentialSession
-from potential.services.protocols import CardFetcher, OtherSaver
+from potential.services.protocols import AdvisorContextSource, CardFetcher, OtherSaver
 
 logger = structlog.get_logger(__name__)
 
@@ -141,13 +141,15 @@ def create_other_text_flow_router() -> Router:
         card_fetcher: FromDishka[CardFetcher],
         bot: FromDishka[Bot],
         settings: FromDishka[Settings],
+        advisor: FromDishka[AdvisorContextSource],
     ) -> None:
         await start_cli_normalization(
             msg,
             state,
             bot,
             process_manager,
-            event_context="что мешает пройти программу",
+            event_context="other blocker — what prevents the program",
+            advisor=advisor,
         )
 
     @parent.callback_query(

@@ -256,8 +256,8 @@ class ActionPrompts:
     @staticmethod
     def treatment_prolong_text() -> str:
         return _t(
-            ru=_b("⛔️ Опишите изменённое лечение"),
-            uz=_b("⛔️ O'zgartirilgan davolashni yozing"),
+            ru=_b("Опишите, что изменилось в лечении"),
+            uz=_b("Davolanishda nima o'zgarganini yozing"),
         )
 
     @staticmethod

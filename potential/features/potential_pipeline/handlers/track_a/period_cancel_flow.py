@@ -54,6 +54,7 @@ from potential.flows.text_input_cli import (
 from potential.providers.normalizer import NormalizerProcessManager
 from potential.repositories.redis_potential_session import RedisPotentialSession
 from potential.services.protocols import (
+    AdvisorContextSource,
     CardFetcher,
     PeriodCanceller,
 )
@@ -88,13 +89,15 @@ def create_period_cancel_router() -> Router:
         state: FSMContext,
         process_manager: FromDishka[NormalizerProcessManager],
         bot: FromDishka[Bot],
+        advisor: FromDishka[AdvisorContextSource],
     ) -> None:
         await start_cli_normalization(
             msg,
             state,
             bot,
             process_manager,
-            event_context="причина отмены ожидания месячных",
+            event_context="cancel period waiting",
+            advisor=advisor,
         )
 
     @parent.callback_query(

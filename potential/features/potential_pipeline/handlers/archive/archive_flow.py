@@ -105,6 +105,7 @@ from potential.services.history_suggestion import (
     find_last_negative_event,
 )
 from potential.services.protocols import (
+    AdvisorContextSource,
     CardFetcher,
     ContactArchiver,
     ListPageFetcher,
@@ -588,13 +589,15 @@ def create_archive_flow_router() -> Router:
         state: FSMContext,
         process_manager: FromDishka[NormalizerProcessManager],
         bot: FromDishka[Bot],
+        advisor: FromDishka[AdvisorContextSource],
     ) -> None:
         await start_cli_normalization(
             msg,
             state,
             bot,
             process_manager,
-            event_context="причина архивации",
+            event_context="archive the candidate",
+            advisor=advisor,
         )
 
     @parent.callback_query(

@@ -53,6 +53,7 @@ from potential.flows.text_input_cli import (
 from potential.providers.normalizer import NormalizerProcessManager
 from potential.repositories.redis_potential_session import RedisPotentialSession
 from potential.services.protocols import (
+    AdvisorContextSource,
     AnalysesNoShowCanceller,
     CardFetcher,
 )
@@ -90,13 +91,15 @@ def create_analyses_cancel_flow_router() -> Router:
         process_manager: FromDishka[NormalizerProcessManager],
         card_fetcher: FromDishka[CardFetcher],
         bot: FromDishka[Bot],
+        advisor: FromDishka[AdvisorContextSource],
     ) -> None:
         await start_cli_normalization(
             msg,
             state,
             bot,
             process_manager,
-            event_context="причина неявки на анализы",
+            event_context="missed analyses appointment",
+            advisor=advisor,
         )
 
     @parent.callback_query(

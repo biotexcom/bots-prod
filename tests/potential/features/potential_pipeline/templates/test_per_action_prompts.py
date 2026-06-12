@@ -43,7 +43,7 @@ _RU_CASES = [
     (ActionPrompts.verdict_rejected_text, "Укажите причину отказа"),
     (ActionPrompts.doctor_2nd_date, "Когда ждёшь ответ 2-го врача?"),
     (ActionPrompts.treatment_done_date, "Когда закончила лечение?"),
-    (ActionPrompts.treatment_prolong_text, "изменённое лечение"),
+    (ActionPrompts.treatment_prolong_text, "что изменилось в лечении"),
     (ActionPrompts.treatment_cancel_text, "Почему не лечилась?"),
     (ActionPrompts.treatment_cancel_date, "Когда бросила лечение?"),
     (ActionPrompts.dif_entry_date, "Когда укол ДИФ?"),

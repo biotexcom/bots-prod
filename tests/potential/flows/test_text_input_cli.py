@@ -23,6 +23,13 @@ from potential.flows.text_input_cli import (
 )
 
 
+def _advisor_mock() -> AsyncMock:
+    """Advisor whose build_advisor_context returns an empty block (str)."""
+    advisor = AsyncMock()
+    advisor.build_advisor_context.return_value = ""
+    return advisor
+
+
 def _make_edit_cb() -> AsyncMock:
     cb = AsyncMock()
     cb.from_user = MagicMock()
@@ -499,7 +506,9 @@ class TestNoKillOnEntry:
         bot = AsyncMock()
         pm = AsyncMock()
         with patch("potential.flows.text_input_cli.fire_and_forget_stream"):
-            await start_cli_normalization(msg, state, bot, pm, event_context="ctx")
+            await start_cli_normalization(
+                msg, state, bot, pm, event_context="ctx", advisor=_advisor_mock()
+            )
         pm.stop.assert_not_awaited()
 
     async def test_correction_does_not_kill(self) -> None:
@@ -517,7 +526,9 @@ class TestNoKillOnEntry:
         bot = AsyncMock()
         pm = AsyncMock()
         with patch("potential.flows.text_input_cli.fire_and_forget_stream"):
-            await start_cli_normalization(msg, state, bot, pm, event_context="ctx")
+            await start_cli_normalization(
+                msg, state, bot, pm, event_context="ctx", advisor=_advisor_mock()
+            )
         pm.stop.assert_not_awaited()
 
 
@@ -772,6 +783,7 @@ class TestOutputLanguageDirective:
                     pm,
                     event_context="ctx",
                     existing_text=existing_text,
+                    advisor=_advisor_mock(),
                 )
         finally:
             _lang_var.reset(token)
@@ -1047,7 +1059,12 @@ class TestEntryCatchAll:
             patch.object(mod, "leave_claude_surface", new=AsyncMock()) as leave,
         ):
             await start_cli_normalization(
-                self._msg(), state, AsyncMock(), AsyncMock(), event_context="ctx"
+                self._msg(),
+                state,
+                AsyncMock(),
+                AsyncMock(),
+                event_context="ctx",
+                advisor=_advisor_mock(),
             )
         return leave
 

@@ -54,6 +54,7 @@ from potential.flows.text_input_cli import (
 from potential.providers.normalizer import NormalizerProcessManager
 from potential.repositories.redis_potential_session import RedisPotentialSession
 from potential.services.protocols import (
+    AdvisorContextSource,
     CardFetcher,
     DonorVerdictRecorder,
 )
@@ -93,13 +94,15 @@ def create_donor_verdict_rejected_flow_router() -> Router:
         process_manager: FromDishka[NormalizerProcessManager],
         card_fetcher: FromDishka[CardFetcher],
         bot: FromDishka[Bot],
+        advisor: FromDishka[AdvisorContextSource],
     ) -> None:
         await start_cli_normalization(
             msg,
             state,
             bot,
             process_manager,
-            event_context="причина отказа 2-го врача",
+            event_context="second doctor rejected",
+            advisor=advisor,
         )
 
     @parent.callback_query(

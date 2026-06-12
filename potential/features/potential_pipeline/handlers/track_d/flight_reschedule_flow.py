@@ -50,7 +50,11 @@ from potential.flows.text_input_cli import (
 )
 from potential.providers.normalizer import NormalizerProcessManager
 from potential.repositories.redis_potential_session import RedisPotentialSession
-from potential.services.protocols import CardFetcher, FlightRescheduler
+from potential.services.protocols import (
+    AdvisorContextSource,
+    CardFetcher,
+    FlightRescheduler,
+)
 
 logger = structlog.get_logger(__name__)
 
@@ -76,13 +80,15 @@ def create_flight_reschedule_router() -> Router:
         process_manager: FromDishka[NormalizerProcessManager],
         card_fetcher: FromDishka[CardFetcher],
         bot: FromDishka[Bot],
+        advisor: FromDishka[AdvisorContextSource],
     ) -> None:
         await start_cli_normalization(
             msg,
             state,
             bot,
             process_manager,
-            event_context="причина переноса вылета",
+            event_context="reschedule flight",
+            advisor=advisor,
         )
 
     @parent.callback_query(

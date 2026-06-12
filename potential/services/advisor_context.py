@@ -113,7 +113,9 @@ def _stage(label: str, kind: object, detail: str = "") -> str:
 
 def _render_current_state(card: PotentialCardData) -> str:
     parts: list[str] = []
-    period_detail = f" (expected {card.period.expected})" if card.period.expected else ""
+    period_detail = (
+        f" (expected {card.period.expected})" if card.period.expected else ""
+    )
     parts.append(_stage("period", card.period.kind, period_detail))
     coke_detail = (
         f" (day {card.coke.coke_day}/{card.coke.coke_total_days})"

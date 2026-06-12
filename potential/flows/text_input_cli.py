@@ -150,8 +150,8 @@ async def start_cli_normalization(
     process_manager: ClaudeProcessManager,
     *,
     event_context: str,
+    advisor: AdvisorContextSource,
     existing_text: str | None = None,
-    advisor: AdvisorContextSource | None = None,
 ) -> None:
     assert msg.from_user is not None
     tid = msg.from_user.id
@@ -198,7 +198,7 @@ async def start_cli_normalization(
         correction_count += 1
 
     advisor_block = ""
-    if not last_normalized and advisor is not None and entity_id:
+    if not last_normalized and entity_id:
         try:
             advisor_block = await advisor.build_advisor_context(
                 contact_id=entity_id, telegram_id=tid

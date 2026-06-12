@@ -55,6 +55,7 @@ from potential.flows.text_input_cli import (
 from potential.providers.normalizer import NormalizerProcessManager
 from potential.repositories.redis_potential_session import RedisPotentialSession
 from potential.services.protocols import (
+    AdvisorContextSource,
     CardFetcher,
     TreatmentCanceller,
 )
@@ -91,13 +92,15 @@ def create_treatment_cancel_flow_router() -> Router:
         state: FSMContext,
         process_manager: FromDishka[NormalizerProcessManager],
         bot: FromDishka[Bot],
+        advisor: FromDishka[AdvisorContextSource],
     ) -> None:
         await start_cli_normalization(
             msg,
             state,
             bot,
             process_manager,
-            event_context="причина, почему не лечилась",
+            event_context="cancel treatment",
+            advisor=advisor,
         )
 
     @parent.callback_query(

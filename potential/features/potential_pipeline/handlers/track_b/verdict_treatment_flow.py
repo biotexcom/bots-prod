@@ -55,6 +55,7 @@ from potential.models.enums import TrackBStageKind
 from potential.providers.normalizer import TreatmentNormalizerProcessManager
 from potential.repositories.redis_potential_session import RedisPotentialSession
 from potential.services.protocols import (
+    AdvisorContextSource,
     AnalysisVerdictRecorder,
     CardFetcher,
 )
@@ -114,6 +115,7 @@ def create_verdict_treatment_flow_router() -> Router:
         process_manager: FromDishka[TreatmentNormalizerProcessManager],
         card_fetcher: FromDishka[CardFetcher],
         bot: FromDishka[Bot],
+        advisor: FromDishka[AdvisorContextSource],
     ) -> None:
         data = await state.get_data()
         entity_id = int(data.get("contact_id", 0))
@@ -138,8 +140,9 @@ def create_verdict_treatment_flow_router() -> Router:
             state,
             bot,
             process_manager,
-            event_context="лечение по результатам анализов",
+            event_context="treatment addition" if existing_text else "new treatment",
             existing_text=existing_text,
+            advisor=advisor,
         )
 
     @parent.callback_query(

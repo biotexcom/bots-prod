@@ -209,7 +209,7 @@ class TrackBSubAction(StrEnum):
 
     # Sub-treatment card:
     TREATMENT_DONE = "treatment_done"  # [🟢 Готова] → calendar → CLOSED_SUCCESS
-    TREATMENT_PROLONG = "treatment_prolong"  # [📅 Продлить]
+    TREATMENT_PROLONG = "treatment_prolong"  # [✏️ Изменить]
     TREATMENT_CANCEL = "treatment_cancel"  # [❌ Не лечилась]
     TREATMENT_BACK = "treatment_back"  # [◀ Назад]
 

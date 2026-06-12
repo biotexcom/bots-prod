@@ -49,7 +49,11 @@ from potential.flows.text_input_cli import (
 )
 from potential.providers.normalizer import NormalizerProcessManager
 from potential.repositories.redis_potential_session import RedisPotentialSession
-from potential.services.protocols import CardFetcher, NotFlownMarker
+from potential.services.protocols import (
+    AdvisorContextSource,
+    CardFetcher,
+    NotFlownMarker,
+)
 
 logger = structlog.get_logger(__name__)
 
@@ -75,13 +79,15 @@ def create_not_flown_router() -> Router:
         process_manager: FromDishka[NormalizerProcessManager],
         card_fetcher: FromDishka[CardFetcher],
         bot: FromDishka[Bot],
+        advisor: FromDishka[AdvisorContextSource],
     ) -> None:
         await start_cli_normalization(
             msg,
             state,
             bot,
             process_manager,
-            event_context="причина отмены вылета",
+            event_context="cancel flight",
+            advisor=advisor,
         )
 
     @parent.callback_query(

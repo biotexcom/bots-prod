@@ -48,7 +48,11 @@ from potential.flows.text_input_cli import (
 )
 from potential.providers.normalizer import NormalizerProcessManager
 from potential.repositories.redis_potential_session import RedisPotentialSession
-from potential.services.protocols import CardFetcher, PeriodReschedule
+from potential.services.protocols import (
+    AdvisorContextSource,
+    CardFetcher,
+    PeriodReschedule,
+)
 
 logger = structlog.get_logger(__name__)
 
@@ -80,13 +84,15 @@ def create_period_reschedule_router() -> Router:
         state: FSMContext,
         process_manager: FromDishka[NormalizerProcessManager],
         bot: FromDishka[Bot],
+        advisor: FromDishka[AdvisorContextSource],
     ) -> None:
         await start_cli_normalization(
             msg,
             state,
             bot,
             process_manager,
-            event_context="причина переноса месячных",
+            event_context="reschedule period",
+            advisor=advisor,
         )
 
     @parent.callback_query(

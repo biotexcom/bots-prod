@@ -65,7 +65,11 @@ from potential.flows.text_input_cli import (
 from potential.models.card_data import PotentialCardData
 from potential.providers.normalizer import NormalizerProcessManager
 from potential.repositories.redis_potential_session import RedisPotentialSession
-from potential.services.protocols import CardFetcher, DoctorRescheduler
+from potential.services.protocols import (
+    AdvisorContextSource,
+    CardFetcher,
+    DoctorRescheduler,
+)
 
 logger = structlog.get_logger(__name__)
 
@@ -108,7 +112,7 @@ DOCTOR_1ST_RESCHEDULE_CONFIG = DoctorRescheduleConfig(
     entry_action=TrackBSubAction.DOCTOR1_RESCHEDULE,
     reason_prompt=ActionPrompts.doctor_1st_reschedule_text,
     date_title=ActionPrompts.doctor_1st_reschedule_date,
-    event_context="причина переноса врача",
+    event_context="reschedule doctor visit",
     read_scheduled_event_id=lambda card: card.doctor_1st.scheduled_event_id,
     fire_source_subcard_render=fire_and_forget_sub_doctor_1st_render,
     router_name="doctor_1st_reschedule_flow",
@@ -121,7 +125,7 @@ DOCTOR_2ND_RESCHEDULE_CONFIG = DoctorRescheduleConfig(
     entry_action=TrackBSubAction.DONOR_RESCHEDULE,
     reason_prompt=ActionPrompts.doctor_2nd_reschedule_text,
     date_title=ActionPrompts.doctor_2nd_reschedule_date,
-    event_context="причина переноса 2-го врача",
+    event_context="reschedule second doctor visit",
     read_scheduled_event_id=lambda card: card.doctor_2nd.scheduled_event_id,
     fire_source_subcard_render=fire_and_forget_sub_donor_verdict_render,
     router_name="doctor_2nd_reschedule_flow",
@@ -151,6 +155,7 @@ def create_doctor_reschedule_router(cfg: DoctorRescheduleConfig) -> Router:
         state: FSMContext,
         process_manager: FromDishka[NormalizerProcessManager],
         bot: FromDishka[Bot],
+        advisor: FromDishka[AdvisorContextSource],
     ) -> None:
         await start_cli_normalization(
             msg,
@@ -158,6 +163,7 @@ def create_doctor_reschedule_router(cfg: DoctorRescheduleConfig) -> Router:
             bot,
             process_manager,
             event_context=cfg.event_context,
+            advisor=advisor,
         )
 
     @parent.callback_query(

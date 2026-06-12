@@ -58,7 +58,7 @@ from potential.flows.text_input_cli import (
 )
 from potential.providers.normalizer import NormalizerProcessManager
 from potential.repositories.redis_potential_session import RedisPotentialSession
-from potential.services.protocols import CardFetcher, CokeExtender
+from potential.services.protocols import AdvisorContextSource, CardFetcher, CokeExtender
 
 logger = structlog.get_logger(__name__)
 
@@ -139,13 +139,15 @@ def create_coke_extend_router() -> Router:
         state: FSMContext,
         process_manager: FromDishka[NormalizerProcessManager],
         bot: FromDishka[Bot],
+        advisor: FromDishka[AdvisorContextSource],
     ) -> None:
         await start_cli_normalization(
             msg,
             state,
             bot,
             process_manager,
-            event_context="причина продления коков",
+            event_context="extend contraceptive course",
+            advisor=advisor,
         )
 
     @parent.callback_query(

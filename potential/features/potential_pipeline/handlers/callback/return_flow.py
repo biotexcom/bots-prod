@@ -98,6 +98,7 @@ from potential.services.history_suggestion import (
     find_last_negative_event,
 )
 from potential.services.protocols import (
+    AdvisorContextSource,
     CardFetcher,
     ListPageFetcher,
     QueueReturner,
@@ -483,13 +484,15 @@ def create_callback_flow_router() -> Router:
         state: FSMContext,
         process_manager: FromDishka[NormalizerProcessManager],
         bot: FromDishka[Bot],
+        advisor: FromDishka[AdvisorContextSource],
     ) -> None:
         await start_cli_normalization(
             msg,
             state,
             bot,
             process_manager,
-            event_context="причина возврата в обзвон",
+            event_context="return to call queue",
+            advisor=advisor,
         )
 
     @parent.callback_query(
