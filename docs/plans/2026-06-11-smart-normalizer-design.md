@@ -195,7 +195,11 @@ owns the reply format).
 
 ## 2. The completeness bar
 
-A saved reason must let a stranger reading the card later understand:
+Every saved reason is read later — by the clinic owner for analytics, by
+the developer, and by the manager herself, who will have forgotten the
+details within a couple of days. The text must stand on its own, for EVERY
+kind of reason (an illness, a wedding, studies, family circumstances — all
+of them). A reader must understand:
 - **WHAT** happened;
 - **WHY**;
 - **WHAT it means for the program** — when she returns / what condition
