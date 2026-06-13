@@ -5,6 +5,7 @@ from __future__ import annotations
 from datetime import UTC, date, datetime
 from unittest.mock import AsyncMock
 
+import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
@@ -104,7 +105,8 @@ async def test_history_lines_are_dated_english() -> None:
         _event(
             id_=2,
             event_type=EventType.ACTION_SCHEDULED,
-            payload={"kind": "analysis", "scheduled_date": "2026-05-12"},
+            # Real analyses payload key is `appointment_date` (analysis_service).
+            payload={"kind": "analysis", "appointment_date": "2026-05-12"},
             created_at=datetime(2026, 5, 2, tzinfo=UTC),
         ),
     ]
@@ -250,13 +252,15 @@ async def test_period_waiting_kind_renders_english() -> None:
         _event(
             id_=1,
             event_type=EventType.ACTION_SCHEDULED,
-            payload={"kind": "period_waiting", "scheduled_date": "2026-05-30"},
+            # Real period payload key is `expected_date` (period_service).
+            payload={"kind": "period_waiting", "expected_date": "2026-05-30"},
             created_at=datetime(2026, 5, 2, tzinfo=UTC),
         ),
         _event(
             id_=2,
             event_type=EventType.ACTION_SCHEDULED,
-            payload={"kind": "coke_course", "scheduled_date": "2026-06-02"},
+            # Real coke payload key is `start_date` (period_service).
+            payload={"kind": "coke_course", "start_date": "2026-06-02"},
             created_at=datetime(2026, 5, 3, tzinfo=UTC),
         ),
     ]
@@ -266,6 +270,130 @@ async def test_period_waiting_kind_renders_english() -> None:
 
     assert "period waiting scheduled for 2026-05-30" in result
     assert "contraceptive course scheduled for 2026-06-02" in result
+
+
+@pytest.mark.parametrize(
+    ("kind", "payload", "expected"),
+    [
+        # First-input ACTION_SCHEDULED — real date key per writer service.
+        (
+            "analysis",
+            {"appointment_date": "2026-05-12"},
+            "analyses scheduled for 2026-05-12",
+        ),
+        (
+            "coke_course",
+            {"start_date": "2026-06-02"},
+            "contraceptive course scheduled for 2026-06-02",
+        ),
+        (
+            "period_waiting",
+            {"expected_date": "2026-05-30"},
+            "period waiting scheduled for 2026-05-30",
+        ),
+        (
+            "doctor_1st",
+            {"scheduled_date": "2026-05-20"},
+            "doctor 1st visit scheduled for 2026-05-20",
+        ),
+        (
+            "doctor_2nd",
+            {"scheduled_date": "2026-05-25"},
+            "doctor 2nd visit scheduled for 2026-05-25",
+        ),
+        ("treatment", {"end_date": "2026-06-19"}, "treatment scheduled for 2026-06-19"),
+        ("other", {"end_date": "2026-06-09"}, "Other blocker scheduled for 2026-06-09"),
+    ],
+)
+async def test_scheduled_date_resolved_per_kind(
+    kind: str, payload: dict[str, object], expected: str
+) -> None:
+    events = [
+        _event(
+            id_=1,
+            event_type=EventType.ACTION_SCHEDULED,
+            payload={"kind": kind, **payload},
+            created_at=datetime(2026, 5, 2, tzinfo=UTC),
+        ),
+    ]
+    builder = _builder_for(_card(events=events))
+
+    result = await builder.build_advisor_context(contact_id=1, telegram_id=42)
+
+    assert expected in result
+    assert "scheduled for ?" not in result
+
+
+async def test_scheduled_other_shows_reason_text() -> None:
+    # «Другое» carries its date in `end_date` AND its reason in `full_ru` —
+    # both must surface (the bug the manager hit on dev).
+    events = [
+        _event(
+            id_=1,
+            event_type=EventType.ACTION_SCHEDULED,
+            payload={
+                "kind": "other",
+                "end_date": "2026-06-09",
+                "full_ru": "Хочет остаться полненькой",
+            },
+            created_at=datetime(2026, 5, 2, tzinfo=UTC),
+        ),
+    ]
+    builder = _builder_for(_card(events=events))
+
+    result = await builder.build_advisor_context(contact_id=1, telegram_id=42)
+
+    expected = "Other blocker scheduled for 2026-06-09 «Хочет остаться полненькой»"
+    assert expected in result
+
+
+@pytest.mark.parametrize(
+    ("event_type", "payload", "expected"),
+    [
+        (
+            EventType.ACTION_EXTENDED,
+            {"kind": "other", "new_end_date": "2026-06-20"},
+            "Other blocker rescheduled to 2026-06-20",
+        ),
+        (
+            EventType.ACTION_EXTENDED,
+            {"kind": "analysis", "new_appointment_date": "2026-06-15"},
+            "analyses rescheduled to 2026-06-15",
+        ),
+        (
+            EventType.ACTION_EXTENDED,
+            {"kind": "period_waiting", "new_expected_date": "2026-06-01"},
+            "period waiting rescheduled to 2026-06-01",
+        ),
+        (
+            EventType.DIF_RESCHEDULED,
+            {"new_date": "2026-06-10"},
+            "Diferelin rescheduled to 2026-06-10",
+        ),
+        (
+            EventType.FLIGHT_RESCHEDULED,
+            {"new_date": "2026-06-12"},
+            "flight rescheduled to 2026-06-12",
+        ),
+    ],
+)
+async def test_reschedule_date_resolved_per_kind(
+    event_type: EventType, payload: dict[str, object], expected: str
+) -> None:
+    events = [
+        _event(
+            id_=1,
+            event_type=event_type,
+            payload=payload,
+            created_at=datetime(2026, 5, 2, tzinfo=UTC),
+        ),
+    ]
+    builder = _builder_for(_card(events=events))
+
+    result = await builder.build_advisor_context(contact_id=1, telegram_id=42)
+
+    assert expected in result
+    assert "rescheduled to ?" not in result
 
 
 # ---------- properties (post-work /test-quality) ----------

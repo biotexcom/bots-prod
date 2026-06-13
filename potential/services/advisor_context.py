@@ -39,9 +39,36 @@ _KIND_EN: dict[str, str] = {
 }
 
 
+# The action date lives under a kind-specific key (each writer service names
+# it after its own field). A payload carries exactly one of these, so scan the
+# known keys and take the first present — new_* (reschedules) first, then the
+# first-input keys. New writer key → add it here (verified against the services).
+_DATE_KEYS: tuple[str, ...] = (
+    "new_appointment_date",
+    "new_expected_date",
+    "new_start_date",
+    "new_end_date",
+    "new_date",
+    "appointment_date",
+    "expected_date",
+    "start_date",
+    "end_date",
+    "scheduled_date",
+    "date",
+)
+
+
 def _q(p: dict[str, Any]) -> str:
     text = str(p.get("full_ru", "") or "")
     return f" «{text}»" if text else ""
+
+
+def _date(p: dict[str, Any]) -> str:
+    for key in _DATE_KEYS:
+        value = p.get(key)
+        if value:
+            return str(value)
+    return "?"
 
 
 def _kind(p: dict[str, Any]) -> str:
@@ -56,10 +83,10 @@ def _render_generic(ev: CandidateEvent, p: dict[str, Any]) -> str:
 _EVENT_RENDERERS: dict[EventType, Callable[[CandidateEvent, dict[str, Any]], str]] = {
     EventType.ADDED_TO_PIPELINE: lambda ev, p: "added to pipeline",
     EventType.ACTION_SCHEDULED: lambda ev, p: (
-        f"{_kind(p)} scheduled for {p.get('scheduled_date', '?')}"
+        f"{_kind(p)} scheduled for {_date(p)}{_q(p)}"
     ),
     EventType.ACTION_EXTENDED: lambda ev, p: (
-        f"{_kind(p)} rescheduled to {p.get('new_scheduled_date', '?')}{_q(p)}"
+        f"{_kind(p)} rescheduled to {_date(p)}{_q(p)}"
     ),
     EventType.ACTION_CANCELLED: lambda ev, p: f"{_kind(p)} cancelled{_q(p)}",
     EventType.ACTION_COMPLETED: lambda ev, p: f"{_kind(p)} completed{_q(p)}",
@@ -82,10 +109,14 @@ _EVENT_RENDERERS: dict[EventType, Callable[[CandidateEvent, dict[str, Any]], str
     EventType.COKE_EXTENDED: lambda ev, p: f"contraceptive course extended{_q(p)}",
     EventType.DIF_INJECTED: lambda ev, p: "Diferelin injected",
     EventType.DIF_SKIPPED: lambda ev, p: f"Diferelin injection cancelled{_q(p)}",
-    EventType.DIF_RESCHEDULED: lambda ev, p: f"Diferelin rescheduled{_q(p)}",
+    EventType.DIF_RESCHEDULED: lambda ev, p: (
+        f"Diferelin rescheduled to {_date(p)}{_q(p)}"
+    ),
     EventType.FLOWN: lambda ev, p: "flew out — joined the program",
     EventType.NOT_FLOWN: lambda ev, p: f"did not fly{_q(p)}",
-    EventType.FLIGHT_RESCHEDULED: lambda ev, p: f"flight rescheduled{_q(p)}",
+    EventType.FLIGHT_RESCHEDULED: lambda ev, p: (
+        f"flight rescheduled to {_date(p)}{_q(p)}"
+    ),
     EventType.CONTACT_REASSIGNED: lambda ev, p: (
         f"transferred to manager {p.get('to_manager_name', '?')}"
     ),
