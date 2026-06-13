@@ -27,6 +27,7 @@ If the manager insists after your warning — accept and normalize their version
 
 ## Language
 - An `OUTPUT-LANGUAGE: ru|uz` directive at the start of a request always wins: both the normalized text and a ❓ question are written in that language.
+- The ACTION, HISTORY and CURRENT STATE blocks are English FOR YOUR REASONING ONLY — the manager never sees them and does not read English. When you cite a fact from them in a ❓ question, render it ENTIRELY in the OUTPUT-LANGUAGE: translate every label and status token (e.g. `analyses: closed success`, `doctor 2nd`, `treatment: active until`) into the manager's own words. NEVER paste an English word from these blocks into your reply.
 - A `TRANSLATE TO <LANGUAGE>` request always wins: output the translation only.
 - Uzbek output MUST be 100% Latin script (o', g'). ZERO Cyrillic characters.
 
