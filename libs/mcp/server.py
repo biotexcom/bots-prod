@@ -4,11 +4,13 @@ to Claude) AND the wrapped handler re-checks the role at call time."""
 
 from __future__ import annotations
 
+from typing import Any
+
 import structlog
 from claude_agent_sdk import create_sdk_mcp_server, tool
 from claude_agent_sdk.types import McpSdkServerConfig
 
-from libs.mcp.registry import ToolContext, all_tools
+from libs.mcp.registry import AssistantTool, ToolContext, all_tools
 
 logger = structlog.get_logger(__name__)
 
@@ -28,7 +30,11 @@ def build_assistant_server(
     for at in visible:
 
         @tool(at.name, at.description, at.input_schema)
-        async def _handler(args, _at=at, _ctx=ctx):  # noqa: ANN001
+        async def _handler(
+            args: dict[str, Any],
+            _at: AssistantTool = at,
+            _ctx: ToolContext = ctx,
+        ) -> dict[str, Any]:
             # Server-side double lock: defends a registry/filter bug.
             if _ctx.role not in _at.roles:
                 logger.warning(
