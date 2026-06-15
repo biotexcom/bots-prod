@@ -3,12 +3,14 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
+from datetime import date
 from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
 
 import asyncpg
 
 from potential.models.candidate_event import CandidateEvent
 from potential.models.enums import EventType, FilterCategory
+from potential.models.report import ReportContactRow
 
 if TYPE_CHECKING:
     from potential.models.list_page import ContactRow
@@ -80,6 +82,12 @@ class EventBulkReader(Protocol):
         self,
         telegram_id: int,
     ) -> dict[FilterCategory, int]: ...
+
+
+class ReportContactsReader(Protocol):
+    async def get_report_contacts(
+        self, window_start: date, window_end: date
+    ) -> list[ReportContactRow]: ...
 
 
 @runtime_checkable

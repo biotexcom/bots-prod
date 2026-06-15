@@ -1,0 +1,23 @@
+"""Models for the Потенциальные analytics report (MCP1)."""
+
+from __future__ import annotations
+
+from datetime import datetime
+
+from pydantic import BaseModel, ConfigDict
+
+
+class ReportContactRow(BaseModel):
+    """One pipeline girl as pulled for the report (contact fields only; her
+    events are fetched separately and folded)."""
+
+    model_config = ConfigDict(frozen=True)
+
+    id: int
+    name: str | None
+    source: str | None
+    program_type: str | None
+    pipeline_added_at: datetime | None
+    assigned_to: int
+    status: str
+    manager_name: str  # pseudonym; "—" if the manager row is missing
