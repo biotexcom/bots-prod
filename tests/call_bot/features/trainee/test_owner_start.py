@@ -17,8 +17,12 @@ from libs.models.qa_surface import QaSurface
 
 
 def _settings() -> Settings:
-    return Settings(bot_token="x", database_url="postgresql://x", debug=True,
-                    call=CallBotConfig(webapp_url=""))
+    return Settings(
+        bot_token="x",
+        database_url="postgresql://x",
+        debug=True,
+        call=CallBotConfig(webapp_url=""),
+    )
 
 
 def _clean_gate() -> AsyncMock:
@@ -84,8 +88,9 @@ async def test_trainee_start_unaffected_by_owner_branch(
     """role defaults to TRAINEE → the owner branch is skipped (no qa_handler use)."""
     tid = 7002
     bot = MagicMock()
-    bot.send_message = AsyncMock(side_effect=[MagicMock(message_id=1),
-                                              MagicMock(message_id=2)])
+    bot.send_message = AsyncMock(
+        side_effect=[MagicMock(message_id=1), MagicMock(message_id=2)]
+    )
     bot.delete_message = AsyncMock()
     bot.delete_messages = AsyncMock()
     bot.pin_chat_message = AsyncMock()

@@ -53,8 +53,9 @@ async def _run(args: dict[str, Any], ctx: ToolContext) -> dict[str, Any]:
             ctx.telegram_id,
             BufferedInputFile(report.data, filename=report.filename),
         )
-        logger.info("report_tool_file_sent", tid=ctx.telegram_id,
-                    start=str(start), end=str(end))
+        logger.info(
+            "report_tool_file_sent", tid=ctx.telegram_id, start=str(start), end=str(end)
+        )
         return _text("file sent")
     data = await svc.compact_data(start, end)
     return _text(json.dumps(data, ensure_ascii=False))
@@ -63,17 +64,19 @@ async def _run(args: dict[str, Any], ctx: ToolContext) -> dict[str, Any]:
 def register() -> None:
     if any(t.name == "report_potential" for t in all_tools()):
         return  # idempotent: provider discovery may import this more than once
-    register_tool(AssistantTool(
-        name="report_potential",
-        description=(
-            "Build or query the Потенциальные pipeline analytics report for a date "
-            "window. mode=file sends an .xlsx to the user; mode=data returns a "
-            "compact summary to answer questions. start/end are ISO dates."
-        ),
-        input_schema=_INPUT_SCHEMA,
-        roles=frozenset(ManagerRole),  # report identical for ALL roles
-        run=_run,
-    ))
+    register_tool(
+        AssistantTool(
+            name="report_potential",
+            description=(
+                "Build or query the Потенциальные pipeline analytics report for a date "
+                "window. mode=file sends an .xlsx to the user; mode=data returns a "
+                "compact summary to answer questions. start/end are ISO dates."
+            ),
+            input_schema=_INPUT_SCHEMA,
+            roles=frozenset(ManagerRole),  # report identical for ALL roles
+            run=_run,
+        )
+    )
 
 
 register()

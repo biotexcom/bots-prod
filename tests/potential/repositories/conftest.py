@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from collections.abc import Awaitable, Callable
 from datetime import datetime
+from typing import Any
 
 import asyncpg
 import pytest_asyncio
@@ -29,7 +30,10 @@ async def make_manager(
     test_pool: asyncpg.Pool,
 ) -> Callable[..., Awaitable[int]]:
     async def _make(
-        *, telegram_id: int, pseudonym: str, role: str = "manager",
+        *,
+        telegram_id: int,
+        pseudonym: str,
+        role: str = "manager",
         is_active: bool = True,
     ) -> int:
         await test_pool.execute(
@@ -40,7 +44,10 @@ async def make_manager(
               SET pseudonym = EXCLUDED.pseudonym, role = EXCLUDED.role,
                   is_active = EXCLUDED.is_active
             """,
-            telegram_id, pseudonym, role, is_active,
+            telegram_id,
+            pseudonym,
+            role,
+            is_active,
         )
         return telegram_id
 
@@ -52,9 +59,14 @@ async def make_contact(
     test_pool: asyncpg.Pool,
 ) -> Callable[..., Awaitable[int]]:
     async def _make(
-        *, id: int, assigned_to: int, status: str = "hot",
-        pipeline_added_at: datetime | None = None, name: str | None = None,
-        source: str | None = None, program_type: str | None = None,
+        *,
+        id: int,  # noqa: A002 — mirrors DB column
+        assigned_to: int,
+        status: str = "hot",
+        pipeline_added_at: datetime | None = None,
+        name: str | None = None,
+        source: str | None = None,
+        program_type: str | None = None,
     ) -> int:
         await test_pool.execute(
             """
@@ -64,7 +76,13 @@ async def make_contact(
             OVERRIDING SYSTEM VALUE
             VALUES ($1, $2, $3, $4, $5, $6, $7)
             """,
-            id, name, status, assigned_to, source, program_type, pipeline_added_at,
+            id,
+            name,
+            status,
+            assigned_to,
+            source,
+            program_type,
+            pipeline_added_at,
         )
         return id
 
@@ -76,8 +94,11 @@ async def add_event(
     test_pool: asyncpg.Pool,
 ) -> Callable[..., Awaitable[None]]:
     async def _add(
-        *, contact_id: int, event_type: EventType,
-        created_at: datetime, payload: dict | None = None,
+        *,
+        contact_id: int,
+        event_type: EventType,
+        created_at: datetime,
+        payload: dict[str, Any] | None = None,
         created_by: int | None = None,
     ) -> None:
         await test_pool.execute(
@@ -86,7 +107,11 @@ async def add_event(
                 (contact_id, event_type, payload, created_at, created_by)
             VALUES ($1, $2, $3, $4, $5)
             """,
-            contact_id, event_type.value, payload or {}, created_at, created_by,
+            contact_id,
+            event_type.value,
+            payload or {},
+            created_at,
+            created_by,
         )
 
     return _add

@@ -98,12 +98,14 @@ class PipelineReportService:
             rows: list[list[object]] = [header_row]
             for contact, evs in items:
                 rows += rows_to_cells(build_detail_rows(contact, evs, now=end))
-            wb.add_sheet(SheetSpec(
-                title=f"👤 {name}",
-                headers=headers,
-                rows=rows,
-                wrap_columns=frozenset({last_col}),  # Полный текст / To'liq matn
-            ))
+            wb.add_sheet(
+                SheetSpec(
+                    title=f"👤 {name}",
+                    headers=headers,
+                    rows=rows,
+                    wrap_columns=frozenset({last_col}),  # Полный текст / To'liq matn
+                )
+            )
         return wb.to_bytes()
 
     async def compact_data(self, start: date, end: date) -> dict[str, Any]:
@@ -123,11 +125,13 @@ def _compact_girl(
 ) -> dict[str, Any]:
     folded = build_candidate_row(
         ContactRow(
-            id=contact.id, name=contact.name,
+            id=contact.id,
+            name=contact.name,
             pipeline_added_at=contact.pipeline_added_at,  # type: ignore[arg-type]
             program_type=contact.program_type,
         ),
-        events, now=end,
+        events,
+        now=end,
     )
     note_key = "full_uz" if current_lang() == "uz" else "full_ru"
     notes = [

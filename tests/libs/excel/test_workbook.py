@@ -7,23 +7,27 @@ import openpyxl
 from libs.excel.workbook import ReportWorkbook, SheetSpec
 
 
-def _read(data: bytes):
+def _read(data: bytes) -> openpyxl.Workbook:
     return openpyxl.load_workbook(io.BytesIO(data))
 
 
-def test_sheet_per_group_plus_freeze_and_autofilter():
+def test_sheet_per_group_plus_freeze_and_autofilter() -> None:
     wb = ReportWorkbook()
-    wb.add_sheet(SheetSpec(
-        title="📊 Сводка",
-        headers=["Менеджер", "Зашло", "Конв."],
-        rows=[["Сабина", 10, "20%"], ["Итого", 10, "20%"]],
-    ))
-    wb.add_sheet(SheetSpec(
-        title="👤 Сабина",
-        headers=["Девушка", "Действие", "🟢 Полный текст" + "x" * 50],
-        rows=[["Лола", "🌙 Месячные", "примечание " * 30]],
-        wrap_columns=frozenset({2}),
-    ))
+    wb.add_sheet(
+        SheetSpec(
+            title="📊 Сводка",
+            headers=["Менеджер", "Зашло", "Конв."],
+            rows=[["Сабина", 10, "20%"], ["Итого", 10, "20%"]],
+        )
+    )
+    wb.add_sheet(
+        SheetSpec(
+            title="👤 Сабина",
+            headers=["Девушка", "Действие", "🟢 Полный текст" + "x" * 50],
+            rows=[["Лола", "🌙 Месячные", "примечание " * 30]],
+            wrap_columns=frozenset({2}),
+        )
+    )
     book = _read(wb.to_bytes())
     assert book.sheetnames == ["📊 Сводка", "👤 Сабина"]
     summary = book["📊 Сводка"]
@@ -32,7 +36,7 @@ def test_sheet_per_group_plus_freeze_and_autofilter():
     assert summary.auto_filter.ref is not None
 
 
-def test_column_width_at_least_header_width():
+def test_column_width_at_least_header_width() -> None:
     wb = ReportWorkbook()
     wb.add_sheet(SheetSpec(title="S", headers=["LongHeaderName"], rows=[["x"]]))
     book = _read(wb.to_bytes())
@@ -41,7 +45,7 @@ def test_column_width_at_least_header_width():
     assert width >= len("LongHeaderName")
 
 
-def test_emoji_status_kept_in_cell():
+def test_emoji_status_kept_in_cell() -> None:
     wb = ReportWorkbook()
     wb.add_sheet(SheetSpec(title="S", headers=["Статус"], rows=[["🟠 2 d"]]))
     ws = _read(wb.to_bytes())["S"]

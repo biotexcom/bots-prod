@@ -66,11 +66,28 @@ class SummaryTables:
 # identical in both languages, so only the worded ones carry a UZ pair). The UZ
 # is taken from the card/list code where it exists (Mos emas, Davolanmadi …).
 _FUNNEL_COLS: tuple[str, ...] = (
-    "🆕", "🔖", "🌙", "💊", "🧪", "🤒", "🥼", "🥼🥼", "💉", "✈️", "🛫 улетели",
+    "🆕",
+    "🔖",
+    "🌙",
+    "💊",
+    "🧪",
+    "🤒",
+    "🥼",
+    "🥼🥼",
+    "💉",
+    "✈️",
+    "🛫 улетели",
 )
 _FAILURE_COLS: tuple[str, ...] = (
-    "🔖 Отменено", "🌙 Отказ", "💊 Перестала", "🧪 Не пришла", "🤒 Не лечилась",
-    "🥼 Не подходит", "🥼🥼 Не подходит (донор)", "💉 Не уколола", "✈️ Не улетела",
+    "🔖 Отменено",
+    "🌙 Отказ",
+    "💊 Перестала",
+    "🧪 Не пришла",
+    "🤒 Не лечилась",
+    "🥼 Не подходит",
+    "🥼🥼 Не подходит (донор)",
+    "💉 Не уколола",
+    "✈️ Не улетела",
 )
 _FUNNEL_UZ: dict[str, str] = {"🛫 улетели": "🛫 uchib ketdi"}
 _FAILURE_UZ: dict[str, str] = {
@@ -114,9 +131,7 @@ def _cancelled(events: list[CandidateEvent], reason: str) -> bool:
     )
 
 
-def _funnel_flags(
-    win: list[CandidateEvent], folded: CandidateRow
-) -> dict[str, bool]:
+def _funnel_flags(win: list[CandidateEvent], folded: CandidateRow) -> dict[str, bool]:
     return {
         "🆕": folded.priority_group == PriorityGroup.NEW,
         "🔖": folded.card_mode == CardMode.OTHER_ACTIVE,
@@ -170,11 +185,13 @@ def _fold(
 ) -> CandidateRow:
     return build_candidate_row(
         ContactRow(
-            id=contact.id, name=contact.name,
+            id=contact.id,
+            name=contact.name,
             pipeline_added_at=contact.pipeline_added_at,  # type: ignore[arg-type]
             program_type=contact.program_type,
         ),
-        events, now=end,
+        events,
+        now=end,
     )
 
 
@@ -265,8 +282,12 @@ def build_summary_tables(grouped: _Grouped, *, window: _Window) -> SummaryTables
 
     total = total_row()
     funnel_rows.append(
-        [total, entered_tot, *[f_tot[c] for c in _FUNNEL_COLS],
-         _conv(f_tot["🛫 улетели"], entered_tot)]
+        [
+            total,
+            entered_tot,
+            *[f_tot[c] for c in _FUNNEL_COLS],
+            _conv(f_tot["🛫 улетели"], entered_tot),
+        ]
     )
     failure_rows.append([total, *[fail_tot[c] for c in _FAILURE_COLS]])
     exit_rows.append([total, *exit_tot])
@@ -277,16 +298,22 @@ def build_summary_tables(grouped: _Grouped, *, window: _Window) -> SummaryTables
     ]
     src_entered = sum(n[0] for n in src_counts.values())
     src_flown = sum(n[1] for n in src_counts.values())
-    source_rows.append([total, src_entered, src_flown,
-                        _conv(src_flown, src_entered)])
+    source_rows.append([total, src_entered, src_flown, _conv(src_flown, src_entered)])
 
     mgr, entered_h, conv_h, flew_h = (
-        manager_col(), entered_col(), conv_col(), flew_col(),
+        manager_col(),
+        entered_col(),
+        conv_col(),
+        flew_col(),
     )
     return SummaryTables(
         funnel=Table(
-            headers=[mgr, entered_h, *[_loc(c, _FUNNEL_UZ) for c in _FUNNEL_COLS],
-                     conv_h],
+            headers=[
+                mgr,
+                entered_h,
+                *[_loc(c, _FUNNEL_UZ) for c in _FUNNEL_COLS],
+                conv_h,
+            ],
             rows=funnel_rows,
         ),
         failures=Table(
@@ -295,11 +322,11 @@ def build_summary_tables(grouped: _Grouped, *, window: _Window) -> SummaryTables
         ),
         exits=Table(
             headers=[
-                mgr, left_col(),
+                mgr,
+                left_col(),
                 _t(ru="🗑 архив", uz="🗑 arxiv"),
                 _t(ru="↩️ в обзвон", uz="↩️ obzvonga"),
-                _t(ru="🔄 передано (не потеря)",
-                   uz="🔄 o'tkazildi (yo'qotish emas)"),
+                _t(ru="🔄 передано (не потеря)", uz="🔄 o'tkazildi (yo'qotish emas)"),
             ],
             rows=exit_rows,
         ),
@@ -308,11 +335,13 @@ def build_summary_tables(grouped: _Grouped, *, window: _Window) -> SummaryTables
             rows=source_rows,
         ),
         programs=Table(
-            headers=[mgr,
-                     _t(ru="🤰 Сурмама", uz="🤰 Surma'ma"),
-                     _t(ru="🥚 Донор", uz="🥚 Donor"),
-                     _t(ru="🤰🥚 Сурмама + донор", uz="🤰🥚 Surma'ma + donor"),
-                     _t(ru="— не выбрана", uz="— tanlanmagan")],
+            headers=[
+                mgr,
+                _t(ru="🤰 Сурмама", uz="🤰 Surma'ma"),
+                _t(ru="🥚 Донор", uz="🥚 Donor"),
+                _t(ru="🤰🥚 Сурмама + донор", uz="🤰🥚 Surma'ma + donor"),
+                _t(ru="— не выбрана", uz="— tanlanmagan"),
+            ],
             rows=program_rows,
         ),
     )

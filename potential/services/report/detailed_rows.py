@@ -45,12 +45,30 @@ from potential.services.track_state.fold import build_candidate_row
 # FIX #2: every payload key that can hold a date, scanned by priority (first
 # present wins) — mirrors the advisor HISTORY date-key scan, kills the «?» bug.
 _DATE_KEYS: tuple[str, ...] = (
-    "start_date", "appointment_date", "scheduled_date", "expected_date",
-    "end_date", "donor_expected_at", "period_date", "skip_date",
-    "not_flown_date", "new_result_date", "new_appointment_date",
-    "new_scheduled_date", "new_expected_date", "new_end_date", "new_date",
-    "verdict_date", "rejection_date", "joined_date", "result_date", "date",
-    "submitted_at", "cancel_date", "stop_date", "completion_date",
+    "start_date",
+    "appointment_date",
+    "scheduled_date",
+    "expected_date",
+    "end_date",
+    "donor_expected_at",
+    "period_date",
+    "skip_date",
+    "not_flown_date",
+    "new_result_date",
+    "new_appointment_date",
+    "new_scheduled_date",
+    "new_expected_date",
+    "new_end_date",
+    "new_date",
+    "verdict_date",
+    "rejection_date",
+    "joined_date",
+    "result_date",
+    "date",
+    "submitted_at",
+    "cancel_date",
+    "stop_date",
+    "completion_date",
 )
 
 # COC denominator base (21 days per course; +21 per extension).
@@ -125,9 +143,12 @@ def _full(payload: dict[str, Any], *, donor: bool = False) -> str:
     if donor:
         primary = "donor_full_uz" if uz else "donor_full_ru"
         secondary = "donor_full_ru" if uz else "donor_full_uz"
-        text = (payload.get(primary) or payload.get(secondary)
-                or payload.get("full_uz" if uz else "full_ru")
-                or payload.get("full_ru" if uz else "full_uz"))
+        text = (
+            payload.get(primary)
+            or payload.get(secondary)
+            or payload.get("full_uz" if uz else "full_ru")
+            or payload.get("full_ru" if uz else "full_uz")
+        )
     else:
         primary = "full_uz" if uz else "full_ru"
         secondary = "full_ru" if uz else "full_uz"
@@ -162,8 +183,9 @@ def build_detail_rows(
         open_block[icon] = block
         event_stage[eid] = icon
 
-    def _close(icon: ActionIcon, *, closed: date | None, status: str,
-               full: str = DASH) -> None:
+    def _close(
+        icon: ActionIcon, *, closed: date | None, status: str, full: str = DASH
+    ) -> None:
         block = open_block.get(icon)
         if block is None:
             return
@@ -173,14 +195,26 @@ def build_detail_rows(
         if full != DASH:
             live.full_text = full
 
-    def _sub(icon: ActionIcon, label: str, *, created: date | None,
-             due: date | None, full: str, eid: int) -> None:
+    def _sub(
+        icon: ActionIcon,
+        label: str,
+        *,
+        created: date | None,
+        due: date | None,
+        full: str,
+        eid: int,
+    ) -> None:
         block = open_block.get(icon)
         if block is None:
             return
-        block.lines.append(_Line(
-            action=label, created=_fmt(created), due=_fmt(due), full_text=full,
-        ))
+        block.lines.append(
+            _Line(
+                action=label,
+                created=_fmt(created),
+                due=_fmt(due),
+                full_text=full,
+            )
+        )
         block.lines[0].moved = f"{len(block.lines) - 1}×"
         event_stage[eid] = icon
 
@@ -192,170 +226,309 @@ def build_detail_rows(
         if et == EventType.ACTION_SCHEDULED:
             kind = p.get("kind")
             if kind == "period_waiting":
-                _open(ActionIcon.PERIOD, _Line(
-                    action=action_label(ActionIcon.PERIOD),
-                    created=_fmt(created), due=_fmt(_parse(p.get("expected_date"))),
-                ), ev.id)
+                _open(
+                    ActionIcon.PERIOD,
+                    _Line(
+                        action=action_label(ActionIcon.PERIOD),
+                        created=_fmt(created),
+                        due=_fmt(_parse(p.get("expected_date"))),
+                    ),
+                    ev.id,
+                )
             elif kind == "coke_course":
-                _open(ActionIcon.COKE, _Line(
-                    action=action_label(ActionIcon.COKE), created=_fmt(created),
-                ), ev.id)
+                _open(
+                    ActionIcon.COKE,
+                    _Line(
+                        action=action_label(ActionIcon.COKE),
+                        created=_fmt(created),
+                    ),
+                    ev.id,
+                )
             elif kind == "analysis":
-                _open(ActionIcon.ANALYSES, _Line(
-                    action=action_label(
-                        ActionIcon.ANALYSES, repeat=bool(p.get("is_retake"))),
-                    created=_fmt(created),
-                    due=_fmt(_parse(p.get("appointment_date"))),
-                ), ev.id)
+                _open(
+                    ActionIcon.ANALYSES,
+                    _Line(
+                        action=action_label(
+                            ActionIcon.ANALYSES, repeat=bool(p.get("is_retake"))
+                        ),
+                        created=_fmt(created),
+                        due=_fmt(_parse(p.get("appointment_date"))),
+                    ),
+                    ev.id,
+                )
             elif kind == "doctor_1st":
-                _open(ActionIcon.DOCTOR_1ST, _Line(
-                    action=action_label(
-                        ActionIcon.DOCTOR_1ST, repeat=seen_doctor_1st),
-                    created=_fmt(created),
-                    due=_fmt(_parse(p.get("scheduled_date"))),
-                ), ev.id)
+                _open(
+                    ActionIcon.DOCTOR_1ST,
+                    _Line(
+                        action=action_label(
+                            ActionIcon.DOCTOR_1ST, repeat=seen_doctor_1st
+                        ),
+                        created=_fmt(created),
+                        due=_fmt(_parse(p.get("scheduled_date"))),
+                    ),
+                    ev.id,
+                )
                 seen_doctor_1st = True
             elif kind == "treatment":
                 supplement = (
                     ActionIcon.TREATMENT in open_block
                     and open_block[ActionIcon.TREATMENT].lines[-1].status == DASH
                 )
-                _open(ActionIcon.TREATMENT, _Line(
-                    action=action_label(
-                        ActionIcon.TREATMENT, supplement=supplement),
-                    created=_fmt(created), due=_fmt(_parse(p.get("end_date"))),
-                    full_text=_full(p),
-                ), ev.id)
+                _open(
+                    ActionIcon.TREATMENT,
+                    _Line(
+                        action=action_label(
+                            ActionIcon.TREATMENT, supplement=supplement
+                        ),
+                        created=_fmt(created),
+                        due=_fmt(_parse(p.get("end_date"))),
+                        full_text=_full(p),
+                    ),
+                    ev.id,
+                )
             elif kind == "doctor_2nd":
-                _open(ActionIcon.DOCTOR_2ND, _Line(
-                    action=action_label(ActionIcon.DOCTOR_2ND),
-                    created=_fmt(created),
-                    due=_fmt(_parse(p.get("scheduled_date"))),
-                ), ev.id)
+                _open(
+                    ActionIcon.DOCTOR_2ND,
+                    _Line(
+                        action=action_label(ActionIcon.DOCTOR_2ND),
+                        created=_fmt(created),
+                        due=_fmt(_parse(p.get("scheduled_date"))),
+                    ),
+                    ev.id,
+                )
             elif kind == "other":
-                _open(ActionIcon.OTHER, _Line(
-                    action=action_label(ActionIcon.OTHER), created=_fmt(created),
-                    due=_fmt(_parse(p.get("end_date"))), full_text=_full(p),
-                ), ev.id)
+                _open(
+                    ActionIcon.OTHER,
+                    _Line(
+                        action=action_label(ActionIcon.OTHER),
+                        created=_fmt(created),
+                        due=_fmt(_parse(p.get("end_date"))),
+                        full_text=_full(p),
+                    ),
+                    ev.id,
+                )
 
         elif et == EventType.ACTION_EXTENDED:
             icon = event_stage.get(int(p.get("previous_event_id", 0)))
             if icon is not None:
-                label = (subrow_extension() if icon is ActionIcon.TREATMENT
-                         else subrow_reschedule())
-                _sub(icon, label, created=created, due=_resolve_date(p),
-                     full=_full(p), eid=ev.id)
+                label = (
+                    subrow_extension()
+                    if icon is ActionIcon.TREATMENT
+                    else subrow_reschedule()
+                )
+                _sub(
+                    icon,
+                    label,
+                    created=created,
+                    due=_resolve_date(p),
+                    full=_full(p),
+                    eid=ev.id,
+                )
 
         elif et == EventType.COKE_EXTENDED:
-            _sub(ActionIcon.COKE, subrow_extension(), created=created,
-                 due=None, full=_full(p), eid=ev.id)
+            _sub(
+                ActionIcon.COKE,
+                subrow_extension(),
+                created=created,
+                due=None,
+                full=_full(p),
+                eid=ev.id,
+            )
 
         elif et == EventType.DIF_RESCHEDULED:
             if ActionIcon.DIF in open_block:
-                _sub(ActionIcon.DIF, subrow_reschedule(), created=created,
-                     due=_parse(p.get("new_date")), full=_full(p), eid=ev.id)
+                _sub(
+                    ActionIcon.DIF,
+                    subrow_reschedule(),
+                    created=created,
+                    due=_parse(p.get("new_date")),
+                    full=_full(p),
+                    eid=ev.id,
+                )
             else:
-                _open(ActionIcon.DIF, _Line(
-                    action=action_label(ActionIcon.DIF), created=_fmt(created),
-                    due=_fmt(_parse(p.get("new_date"))), full_text=_full(p),
-                ), ev.id)
+                _open(
+                    ActionIcon.DIF,
+                    _Line(
+                        action=action_label(ActionIcon.DIF),
+                        created=_fmt(created),
+                        due=_fmt(_parse(p.get("new_date"))),
+                        full_text=_full(p),
+                    ),
+                    ev.id,
+                )
 
         elif et == EventType.FLIGHT_RESCHEDULED:
             if ActionIcon.FLIGHT in open_block:
-                _sub(ActionIcon.FLIGHT, subrow_reschedule(), created=created,
-                     due=_parse(p.get("new_date")), full=_full(p), eid=ev.id)
+                _sub(
+                    ActionIcon.FLIGHT,
+                    subrow_reschedule(),
+                    created=created,
+                    due=_parse(p.get("new_date")),
+                    full=_full(p),
+                    eid=ev.id,
+                )
             else:
-                _open(ActionIcon.FLIGHT, _Line(
-                    action=action_label(ActionIcon.FLIGHT), created=_fmt(created),
-                    due=_fmt(_parse(p.get("new_date"))), full_text=_full(p),
-                ), ev.id)
+                _open(
+                    ActionIcon.FLIGHT,
+                    _Line(
+                        action=action_label(ActionIcon.FLIGHT),
+                        created=_fmt(created),
+                        due=_fmt(_parse(p.get("new_date"))),
+                        full_text=_full(p),
+                    ),
+                    ev.id,
+                )
 
         elif et == EventType.ACTION_COMPLETED:
             reason = p.get("reason_code")
             if reason == "period_started":
-                _close(ActionIcon.PERIOD, status="🟢",
-                       closed=_parse(p.get("period_date")) or created)
+                _close(
+                    ActionIcon.PERIOD,
+                    status="🟢",
+                    closed=_parse(p.get("period_date")) or created,
+                )
             elif reason == "coke_course_finished":
-                _close(ActionIcon.COKE, closed=_parse(p.get("end_date")) or created,
-                       status="🟢")
+                _close(
+                    ActionIcon.COKE,
+                    closed=_parse(p.get("end_date")) or created,
+                    status="🟢",
+                )
             elif reason == "done":
-                _close(ActionIcon.OTHER,
-                       closed=_parse(p.get("completion_date")) or created, status="🟢")
+                _close(
+                    ActionIcon.OTHER,
+                    closed=_parse(p.get("completion_date")) or created,
+                    status="🟢",
+                )
 
         elif et == EventType.ACTION_CANCELLED:
             reason = p.get("reason_code")
             if reason == "period_cancelled":
-                _close(ActionIcon.PERIOD, status="❌", full=_full(p),
-                       closed=_parse(p.get("cancel_date")) or created)
+                _close(
+                    ActionIcon.PERIOD,
+                    status="❌",
+                    full=_full(p),
+                    closed=_parse(p.get("cancel_date")) or created,
+                )
             elif reason == "stopped_coke":
                 auto = p.get("auto_trigger")
-                _close(ActionIcon.COKE, closed=_parse(p.get("stop_date")) or created,
-                       status="🟢" if auto else "❌",
-                       full=DASH if auto else _full(p))
+                _close(
+                    ActionIcon.COKE,
+                    closed=_parse(p.get("stop_date")) or created,
+                    status="🟢" if auto else "❌",
+                    full=DASH if auto else _full(p),
+                )
             elif reason == "no_show":
-                _close(ActionIcon.ANALYSES,
-                       closed=_parse(p.get("cancel_date")) or created, status="❌",
-                       full=_full(p))
+                _close(
+                    ActionIcon.ANALYSES,
+                    closed=_parse(p.get("cancel_date")) or created,
+                    status="❌",
+                    full=_full(p),
+                )
             elif reason == "not_treated":
                 _close(ActionIcon.TREATMENT, closed=created, status="❌", full=_full(p))
             elif reason == "treatment_completed":
-                _close(ActionIcon.TREATMENT,
-                       closed=_parse(p.get("completion_date")) or created, status="🟢")
+                _close(
+                    ActionIcon.TREATMENT,
+                    closed=_parse(p.get("completion_date")) or created,
+                    status="🟢",
+                )
             elif reason == "other_cancelled":
-                _close(ActionIcon.OTHER, closed=_parse(p.get("cancel_date")) or created,
-                       status="❌", full=_full(p))
+                _close(
+                    ActionIcon.OTHER,
+                    closed=_parse(p.get("cancel_date")) or created,
+                    status="❌",
+                    full=_full(p),
+                )
 
         elif et == EventType.ANALYSIS_SUBMITTED:
-            _close(ActionIcon.ANALYSES, closed=_parse(p.get("submitted_at")) or created,
-                   status="🟢")
+            _close(
+                ActionIcon.ANALYSES,
+                closed=_parse(p.get("submitted_at")) or created,
+                status="🟢",
+            )
 
         elif et == EventType.ANALYSIS_RESULT:
             verdict = p.get("verdict")
             if verdict == "rejected":
-                _close(ActionIcon.DOCTOR_1ST,
-                       closed=_parse(p.get("rejection_date")) or created,
-                       status="🔴", full=_full(p))
+                _close(
+                    ActionIcon.DOCTOR_1ST,
+                    closed=_parse(p.get("rejection_date")) or created,
+                    status="🔴",
+                    full=_full(p),
+                )
             else:
-                _close(ActionIcon.DOCTOR_1ST,
-                       closed=_parse(p.get("verdict_date")) or created, status="🟢")
+                _close(
+                    ActionIcon.DOCTOR_1ST,
+                    closed=_parse(p.get("verdict_date")) or created,
+                    status="🟢",
+                )
 
         elif et == EventType.ANALYSIS_DONOR_RESULT:
             verdict = p.get("verdict")
             if verdict == "rejected":
-                _close(ActionIcon.DOCTOR_2ND, closed=created, status="🔴",
-                       full=_full(p, donor=True))
+                _close(
+                    ActionIcon.DOCTOR_2ND,
+                    closed=created,
+                    status="🔴",
+                    full=_full(p, donor=True),
+                )
             else:
-                _close(ActionIcon.DOCTOR_2ND,
-                       closed=_parse(p.get("donor_expected_at")) or created,
-                       status="🟢")
+                _close(
+                    ActionIcon.DOCTOR_2ND,
+                    closed=_parse(p.get("donor_expected_at")) or created,
+                    status="🟢",
+                )
 
         elif et == EventType.DIF_INJECTED:
             _close(ActionIcon.DIF, closed=_parse(p.get("date")) or created, status="🟢")
         elif et == EventType.DIF_SKIPPED:
-            _close(ActionIcon.DIF, closed=_parse(p.get("skip_date")) or created,
-                   status="❌", full=_full(p))
+            _close(
+                ActionIcon.DIF,
+                closed=_parse(p.get("skip_date")) or created,
+                status="❌",
+                full=_full(p),
+            )
         elif et == EventType.FLOWN:
             _close(ActionIcon.FLIGHT, closed=created, status="🟢")
         elif et == EventType.NOT_FLOWN:
-            _close(ActionIcon.FLIGHT, closed=_parse(p.get("not_flown_date")) or created,
-                   status="❌", full=_full(p))
+            _close(
+                ActionIcon.FLIGHT,
+                closed=_parse(p.get("not_flown_date")) or created,
+                status="❌",
+                full=_full(p),
+            )
 
         elif et == EventType.CONTACT_ARCHIVED:
-            exits.append(_Line(
-                action=exit_archive(), created=_fmt(created), closed=_fmt(created),
-                status="🟢", full_text=_archive_text(p),
-            ))
+            exits.append(
+                _Line(
+                    action=exit_archive(),
+                    created=_fmt(created),
+                    closed=_fmt(created),
+                    status="🟢",
+                    full_text=_archive_text(p),
+                )
+            )
         elif et == EventType.CONTACT_RETURNED_TO_QUEUE:
-            exits.append(_Line(
-                action=exit_to_calling(), created=_fmt(created), closed=_fmt(created),
-                status="🟢", full_text=_full(p),
-            ))
+            exits.append(
+                _Line(
+                    action=exit_to_calling(),
+                    created=_fmt(created),
+                    closed=_fmt(created),
+                    status="🟢",
+                    full_text=_full(p),
+                )
+            )
         elif et == EventType.CONTACT_REASSIGNED:
             target = p.get("to_manager_name", "")
-            exits.append(_Line(
-                action=exit_reassigned(), created=_fmt(created), closed=_fmt(created),
-                status="🟢", full_text=f"→ {target}" if target else DASH,
-            ))
+            exits.append(
+                _Line(
+                    action=exit_reassigned(),
+                    created=_fmt(created),
+                    closed=_fmt(created),
+                    status="🟢",
+                    full_text=f"→ {target}" if target else DASH,
+                )
+            )
 
     _apply_coke_state(folded, open_block)
     _apply_open_status(folded, open_block, now)
@@ -426,9 +599,7 @@ def _entry_disposition(events: list[CandidateEvent]) -> str | None:
 
 
 def _has_actions(events: list[CandidateEvent]) -> bool:
-    return any(
-        ev.event_type != EventType.ADDED_TO_PIPELINE for ev in events
-    )
+    return any(ev.event_type != EventType.ADDED_TO_PIPELINE for ev in events)
 
 
 def _girl_flag(folded: Any) -> str:
@@ -467,25 +638,46 @@ def _flatten(
     out: list[RowOut] = []
     if not lines:
         # entry-only girl (🆕 No actions): a single header row.
-        out.append(RowOut(
-            name=name, source=source, entry=entry, added=added, program=program,
-            action=entry_token(None), created=DASH, start=DASH, day=DASH,
-            due=DASH, moved=DASH, closed=DASH, status="🆕", full_text=DASH,
-        ))
+        out.append(
+            RowOut(
+                name=name,
+                source=source,
+                entry=entry,
+                added=added,
+                program=program,
+                action=entry_token(None),
+                created=DASH,
+                start=DASH,
+                day=DASH,
+                due=DASH,
+                moved=DASH,
+                closed=DASH,
+                status="🆕",
+                full_text=DASH,
+            )
+        )
         return out
 
     for idx, line in enumerate(lines):
         first = idx == 0
-        out.append(RowOut(
-            name=name if first else "",
-            source=source if first else "",
-            entry=entry if first else "",
-            added=added if first else "",
-            program=program if first else "",
-            action=line.action, created=line.created, start=line.start,
-            day=line.day, due=line.due, moved=line.moved, closed=line.closed,
-            status=line.status, full_text=line.full_text,
-        ))
+        out.append(
+            RowOut(
+                name=name if first else "",
+                source=source if first else "",
+                entry=entry if first else "",
+                added=added if first else "",
+                program=program if first else "",
+                action=line.action,
+                created=line.created,
+                start=line.start,
+                day=line.day,
+                due=line.due,
+                moved=line.moved,
+                closed=line.closed,
+                status=line.status,
+                full_text=line.full_text,
+            )
+        )
     return out
 
 
@@ -500,7 +692,21 @@ def _is_reentry(events: list[CandidateEvent]) -> bool:
 
 def rows_to_cells(rows: list[RowOut]) -> list[list[object]]:
     return [
-        [r.name, r.source, r.entry, r.added, r.program, r.action, r.created,
-         r.start, r.day, r.due, r.moved, r.closed, r.status, r.full_text]
+        [
+            r.name,
+            r.source,
+            r.entry,
+            r.added,
+            r.program,
+            r.action,
+            r.created,
+            r.start,
+            r.day,
+            r.due,
+            r.moved,
+            r.closed,
+            r.status,
+            r.full_text,
+        ]
         for r in rows
     ]

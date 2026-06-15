@@ -1,19 +1,28 @@
 from __future__ import annotations
 
+from collections.abc import Iterator
+from typing import Any
+
 import pytest
 
-from libs.mcp.registry import AssistantTool, all_tools, clear_registry, register_tool
+from libs.mcp.registry import (
+    AssistantTool,
+    ToolContext,
+    all_tools,
+    clear_registry,
+    register_tool,
+)
 from libs.models.enums import ManagerRole
 
 
 @pytest.fixture(autouse=True)
-def _clean():
+def _clean() -> Iterator[None]:
     clear_registry()
     yield
     clear_registry()
 
 
-async def _run(args, ctx):  # noqa: ANN001
+async def _run(args: dict[str, Any], ctx: ToolContext) -> dict[str, Any]:
     return {"ok": True}
 
 
@@ -27,19 +36,19 @@ def _tool(name: str, roles: frozenset[ManagerRole]) -> AssistantTool:
     )
 
 
-def test_register_and_list():
+def test_register_and_list() -> None:
     t = _tool("report_potential", frozenset(ManagerRole))
     register_tool(t)
     assert all_tools() == (t,)
 
 
-def test_duplicate_name_rejected():
+def test_duplicate_name_rejected() -> None:
     register_tool(_tool("x", frozenset({ManagerRole.OWNER})))
     with pytest.raises(ValueError, match="already registered"):
         register_tool(_tool("x", frozenset({ManagerRole.OWNER})))
 
 
-def test_all_tools_is_immutable_snapshot():
+def test_all_tools_is_immutable_snapshot() -> None:
     register_tool(_tool("a", frozenset({ManagerRole.OWNER})))
     snap = all_tools()
     register_tool(_tool("b", frozenset({ManagerRole.OWNER})))

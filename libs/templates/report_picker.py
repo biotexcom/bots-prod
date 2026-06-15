@@ -60,7 +60,10 @@ def build_period_keyboard() -> InlineKeyboardMarkup:
             [b("today"), b("yesterday")],
             [b("last_7d"), b("last_14d")],
             [b("this_month"), b("last_month")],
-            [styled_button(_back_label(), ReportPeriodCb(kind="back").pack(),
-                           style="primary")],
+            [
+                styled_button(
+                    _back_label(), ReportPeriodCb(kind="back").pack(), style="primary"
+                )
+            ],
         ]
     )

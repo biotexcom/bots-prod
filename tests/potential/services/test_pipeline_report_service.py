@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import io
-from datetime import UTC, datetime, date
+from datetime import UTC, date, datetime
 from unittest.mock import AsyncMock
 
 import openpyxl
@@ -15,20 +15,35 @@ from potential.services.pipeline_report_service import PipelineReportService
 
 def _contact() -> ReportContactRow:
     return ReportContactRow(
-        id=1, name="Лола", source=None, program_type="surrogate",
+        id=1,
+        name="Лола",
+        source=None,
+        program_type="surrogate",
         pipeline_added_at=datetime(2026, 6, 1, tzinfo=UTC),
-        assigned_to=111, status="hot", manager_name="Сабина",
+        assigned_to=111,
+        status="hot",
+        manager_name="Сабина",
     )
 
 
 def _events() -> list[CandidateEvent]:
     return [
-        CandidateEvent(id=1, contact_id=1, event_type=EventType.ADDED_TO_PIPELINE,
-                       payload={"disposition": "wants_program"},
-                       created_at=datetime(2026, 6, 1, tzinfo=UTC), created_by=1),
-        CandidateEvent(id=2, contact_id=1, event_type=EventType.ACTION_SCHEDULED,
-                       payload={"kind": "period_waiting", "expected_date": "2026-06-05"},
-                       created_at=datetime(2026, 6, 2, tzinfo=UTC), created_by=1),
+        CandidateEvent(
+            id=1,
+            contact_id=1,
+            event_type=EventType.ADDED_TO_PIPELINE,
+            payload={"disposition": "wants_program"},
+            created_at=datetime(2026, 6, 1, tzinfo=UTC),
+            created_by=1,
+        ),
+        CandidateEvent(
+            id=2,
+            contact_id=1,
+            event_type=EventType.ACTION_SCHEDULED,
+            payload={"kind": "period_waiting", "expected_date": "2026-06-05"},
+            created_at=datetime(2026, 6, 2, tzinfo=UTC),
+            created_by=1,
+        ),
     ]
 
 
@@ -47,7 +62,7 @@ def events_one_girl() -> AsyncMock:
 
 
 @pytest.mark.asyncio
-async def test_empty_window_returns_none():
+async def test_empty_window_returns_none() -> None:
     repo = AsyncMock()
     repo.get_report_contacts.return_value = []
     events = AsyncMock()
@@ -57,9 +72,12 @@ async def test_empty_window_returns_none():
 
 
 @pytest.mark.asyncio
-async def test_non_empty_produces_xlsx(report_repo_with_one_girl, events_one_girl):
-    svc = PipelineReportService(report_repo=report_repo_with_one_girl,
-                                events_repo=events_one_girl)
+async def test_non_empty_produces_xlsx(
+    report_repo_with_one_girl: AsyncMock, events_one_girl: AsyncMock
+) -> None:
+    svc = PipelineReportService(
+        report_repo=report_repo_with_one_girl, events_repo=events_one_girl
+    )
     out = await svc.build_file(date(2026, 6, 1), date(2026, 6, 15), kind="this_month")
     assert out is not None
     assert out.filename == "Потенциальные_2026-06.xlsx"
@@ -69,8 +87,9 @@ async def test_non_empty_produces_xlsx(report_repo_with_one_girl, events_one_gir
 
 
 @pytest.mark.asyncio
-async def test_uzbek_report_renders_in_uzbek(report_repo_with_one_girl,
-                                             events_one_girl):
+async def test_uzbek_report_renders_in_uzbek(
+    report_repo_with_one_girl: AsyncMock, events_one_girl: AsyncMock
+) -> None:
     # The report builds inside asyncio.to_thread; contextvars (the language set
     # by LangMiddleware) propagate into the thread, so an Uzbek manager gets an
     # all-Uzbek file — filename stem + sheet titles + column headers.
@@ -78,10 +97,12 @@ async def test_uzbek_report_renders_in_uzbek(report_repo_with_one_girl,
 
     token = _lang_var.set("uz")
     try:
-        svc = PipelineReportService(report_repo=report_repo_with_one_girl,
-                                    events_repo=events_one_girl)
-        out = await svc.build_file(date(2026, 6, 1), date(2026, 6, 15),
-                                   kind="this_month")
+        svc = PipelineReportService(
+            report_repo=report_repo_with_one_girl, events_repo=events_one_girl
+        )
+        out = await svc.build_file(
+            date(2026, 6, 1), date(2026, 6, 15), kind="this_month"
+        )
         assert out is not None
         assert out.filename == "Potensial_2026-06.xlsx"
         book = openpyxl.load_workbook(io.BytesIO(out.data))
@@ -94,9 +115,12 @@ async def test_uzbek_report_renders_in_uzbek(report_repo_with_one_girl,
 
 
 @pytest.mark.asyncio
-async def test_compact_data_is_small(report_repo_with_one_girl, events_one_girl):
-    svc = PipelineReportService(report_repo=report_repo_with_one_girl,
-                                events_repo=events_one_girl)
+async def test_compact_data_is_small(
+    report_repo_with_one_girl: AsyncMock, events_one_girl: AsyncMock
+) -> None:
+    svc = PipelineReportService(
+        report_repo=report_repo_with_one_girl, events_repo=events_one_girl
+    )
     data = await svc.compact_data(date(2026, 6, 1), date(2026, 6, 15))
     assert "Сабина" in data
     girl = data["Сабина"][0]

@@ -55,7 +55,8 @@ async def show_picker(message: Message) -> None:
 
 async def back_to_home(message: Message) -> None:
     await message.edit_text(
-        QATemplates.enter_prompt(), reply_markup=build_home_keyboard(),
+        QATemplates.enter_prompt(),
+        reply_markup=build_home_keyboard(),
         parse_mode="HTML",
     )
 
@@ -79,9 +80,12 @@ async def build_and_send(
         # logger.exception so the error topic forwards it.
         logger.exception("report_failed", tid=telegram_id, kind=kind)
         fallback_msgs = await send_llm_text(
-            bot, telegram_id,
-            _t(ru="⚠️ Не получилось собрать отчёт, попробуйте позже.",
-               uz="⚠️ Hisobotni yig'ib bo'lmadi, keyinroq urinib ko'ring."),
+            bot,
+            telegram_id,
+            _t(
+                ru="⚠️ Не получилось собрать отчёт, попробуйте позже.",
+                uz="⚠️ Hisobotni yig'ib bo'lmadi, keyinroq urinib ko'ring.",
+            ),
         )
         for msg in fallback_msgs:
             await qa_session.add_msg_id(telegram_id, msg.message_id)

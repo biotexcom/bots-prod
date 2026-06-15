@@ -4,7 +4,7 @@ from libs.i18n import _lang_var
 from qa.features.qa_assistant.report_view import ReportOpenCb, build_home_keyboard
 
 
-def test_home_keyboard_has_blue_report_button():
+def test_home_keyboard_has_blue_report_button() -> None:
     _lang_var.set("ru")
     kb = build_home_keyboard()
     btn = kb.inline_keyboard[0][0]

@@ -31,13 +31,18 @@ async def test_pick_non_empty_sends_document() -> None:
     bot = AsyncMock()
     bot.send_document.return_value = MagicMock(message_id=555)
     svc = AsyncMock()
-    svc.build_file.return_value = ReportFile(filename="Потенциальные_2026-06.xlsx",
-                                             data=b"xlsx")
+    svc.build_file.return_value = ReportFile(
+        filename="Потенциальные_2026-06.xlsx", data=b"xlsx"
+    )
     qa_session = AsyncMock()
 
     await build_and_send(
-        telegram_id=42, kind="this_month", bot=bot, message=msg,
-        report_service=svc, qa_session=qa_session,
+        telegram_id=42,
+        kind="this_month",
+        bot=bot,
+        message=msg,
+        report_service=svc,
+        qa_session=qa_session,
     )
 
     bot.send_document.assert_awaited_once()
@@ -54,8 +59,12 @@ async def test_pick_empty_sends_text_no_document() -> None:
     qa_session = AsyncMock()
 
     await build_and_send(
-        telegram_id=42, kind="today", bot=bot, message=msg,
-        report_service=svc, qa_session=qa_session,
+        telegram_id=42,
+        kind="today",
+        bot=bot,
+        message=msg,
+        report_service=svc,
+        qa_session=qa_session,
     )
 
     bot.send_document.assert_not_called()
@@ -72,8 +81,12 @@ async def test_pick_build_failure_replies_fallback_and_logs() -> None:
 
     with capture_logs() as logs:
         await build_and_send(
-            telegram_id=42, kind="last_month", bot=bot, message=msg,
-            report_service=svc, qa_session=qa_session,
+            telegram_id=42,
+            kind="last_month",
+            bot=bot,
+            message=msg,
+            report_service=svc,
+            qa_session=qa_session,
         )
 
     bot.send_document.assert_not_called()

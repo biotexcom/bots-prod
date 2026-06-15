@@ -4,7 +4,7 @@ from libs.models.enums import ManagerRole
 from qa.features.qa_assistant import setup
 
 
-def test_qa_allows_owner_trainee_and_manager():
+def test_qa_allows_owner_trainee_and_manager() -> None:
     router = setup()
     mws = list(router.message.outer_middleware)
     found = [m for m in mws if hasattr(m, "_allowed_roles")]

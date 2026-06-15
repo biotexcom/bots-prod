@@ -16,7 +16,12 @@ type WindowKind = Literal[
 ]
 
 WINDOW_KINDS: tuple[WindowKind, ...] = (
-    "today", "yesterday", "last_7d", "last_14d", "this_month", "last_month",
+    "today",
+    "yesterday",
+    "last_7d",
+    "last_14d",
+    "this_month",
+    "last_month",
 )
 
 # A free-text window may not start more than this far past today.

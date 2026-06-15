@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from collections.abc import Iterator
+from typing import Any
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
@@ -10,7 +12,7 @@ from libs.models.enums import ManagerRole
 
 
 @pytest.fixture(autouse=True)
-def _clean():
+def _clean() -> Iterator[None]:
     clear_registry()
     yield
     clear_registry()
@@ -20,20 +22,26 @@ def _ctx(role: ManagerRole) -> ToolContext:
     return ToolContext(telegram_id=1, role=role, bot=MagicMock(), container=MagicMock())
 
 
-def _tool(name, roles, run):  # noqa: ANN001
-    register_tool(AssistantTool(name=name, description="d",
-                                input_schema={"type": "object", "properties": {}},
-                                roles=roles, run=run))
+def _tool(name: str, roles: frozenset[ManagerRole], run: Any) -> None:
+    register_tool(
+        AssistantTool(
+            name=name,
+            description="d",
+            input_schema={"type": "object", "properties": {}},
+            roles=roles,
+            run=run,
+        )
+    )
 
 
-def test_visible_tool_yields_server_and_name():
+def test_visible_tool_yields_server_and_name() -> None:
     _tool("report_potential", frozenset(ManagerRole), AsyncMock(return_value={}))
     server, names = build_assistant_server(_ctx(ManagerRole.OWNER))
     assert server is not None
     assert names == ["mcp__assistant__report_potential"]
 
 
-def test_role_excluded_tool_is_invisible():
+def test_role_excluded_tool_is_invisible() -> None:
     _tool("owner_only", frozenset({ManagerRole.OWNER}), AsyncMock())
     server, names = build_assistant_server(_ctx(ManagerRole.TRAINEE))
     assert server is None
@@ -41,15 +49,19 @@ def test_role_excluded_tool_is_invisible():
 
 
 @pytest.mark.asyncio
-async def test_server_side_role_recheck_blocks(monkeypatch):
+async def test_server_side_role_recheck_blocks(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     run = AsyncMock(return_value={"content": [{"type": "text", "text": "ok"}]})
     _tool("report_potential", frozenset({ManagerRole.OWNER}), run)
     # Build for OWNER (tool visible), then invoke its handler with the OWNER ctx
     # to prove the in-handler re-check (double lock) allows the legitimate role.
     from libs.mcp import server as srv
-    captured: dict = {}
+
+    captured: dict[str, Any] = {}
     monkeypatch.setattr(
-        srv, "create_sdk_mcp_server",
+        srv,
+        "create_sdk_mcp_server",
         lambda name, tools: captured.setdefault("tools", tools) or MagicMock(),
     )
     build_assistant_server(_ctx(ManagerRole.OWNER))

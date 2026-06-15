@@ -78,7 +78,8 @@ async def test_owner_report_build_failure_replies_fallback(
     del seed_owner_with_girls
     # __slots__ on the service → patch the method on the class, not the instance.
     monkeypatch.setattr(
-        PipelineReportService, "build_file",
+        PipelineReportService,
+        "build_file",
         AsyncMock(side_effect=ReportBuildError("boom")),
     )
 

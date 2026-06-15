@@ -14,7 +14,11 @@ class ReportOpenCb(CallbackData, prefix="repopen"):
 def build_home_keyboard() -> InlineKeyboardMarkup:
     """The assistant Home keyboard: one BLUE report button below the intro."""
     return InlineKeyboardMarkup(
-        inline_keyboard=[[styled_button(
-            QATemplates.report_button(), ReportOpenCb().pack(), style="primary"
-        )]]
+        inline_keyboard=[
+            [
+                styled_button(
+                    QATemplates.report_button(), ReportOpenCb().pack(), style="primary"
+                )
+            ]
+        ]
     )

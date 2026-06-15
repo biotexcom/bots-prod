@@ -76,7 +76,9 @@ async def handle_tab_switch(
     if role is ManagerRole.OWNER and callback_data.to in ("obzvon", "potential"):
         callback_answer.text = owner_tab_unavailable_popup()
         logger.info(
-            "owner_tab_switch_rejected", telegram_id=telegram_id, target=callback_data.to
+            "owner_tab_switch_rejected",
+            telegram_id=telegram_id,
+            target=callback_data.to,
         )
         return
 

@@ -6,7 +6,7 @@ from libs.mcp.registry import all_tools, clear_registry
 from libs.models.enums import ManagerRole
 
 
-def test_report_tool_registered_for_all_roles():
+def test_report_tool_registered_for_all_roles() -> None:
     clear_registry()
     import potential.mcp_tools
 

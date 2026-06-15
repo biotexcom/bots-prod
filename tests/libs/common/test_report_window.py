@@ -4,12 +4,19 @@ from datetime import date
 
 import pytest
 
-from libs.common.report_window import WINDOW_KINDS, report_window, validate_window
+from libs.common.report_window import (
+    WINDOW_KINDS,
+    WindowKind,
+    report_window,
+    validate_window,
+)
 
 
 @pytest.fixture
-def _today(monkeypatch):
-    monkeypatch.setattr("libs.common.timezone.business_today", lambda: date(2026, 6, 15))
+def _today(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(
+        "libs.common.timezone.business_today", lambda: date(2026, 6, 15)
+    )
 
 
 @pytest.mark.parametrize(
@@ -23,25 +30,32 @@ def _today(monkeypatch):
         ("last_month", date(2026, 5, 1), date(2026, 5, 31)),
     ],
 )
-def test_report_window_tashkent(_today, kind, start, end):
+def test_report_window_tashkent(
+    _today: None, kind: WindowKind, start: date, end: date
+) -> None:
     assert report_window(kind) == (start, end)
 
 
-def test_all_kinds_listed():
+def test_all_kinds_listed() -> None:
     assert set(WINDOW_KINDS) == {
-        "today", "yesterday", "last_7d", "last_14d", "this_month", "last_month",
+        "today",
+        "yesterday",
+        "last_7d",
+        "last_14d",
+        "this_month",
+        "last_month",
     }
 
 
-def test_validate_window_rejects_reversed():
-    with pytest.raises(ValueError, match="start.*end"):
+def test_validate_window_rejects_reversed() -> None:
+    with pytest.raises(ValueError, match=r"start.*end"):
         validate_window(date(2026, 6, 2), date(2026, 6, 1))
 
 
-def test_validate_window_rejects_far_future(_today):
+def test_validate_window_rejects_far_future(_today: None) -> None:
     with pytest.raises(ValueError, match="future"):
         validate_window(date(2027, 1, 1), date(2027, 2, 1))
 
 
-def test_validate_window_accepts_normal(_today):
+def test_validate_window_accepts_normal(_today: None) -> None:
     validate_window(date(2026, 5, 1), date(2026, 5, 15))  # no raise

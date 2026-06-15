@@ -60,13 +60,15 @@ async def seed_owner_with_girls(test_pool: asyncpg.Pool, cleanup_pg: None) -> An
         """INSERT INTO call_bot.contacts
                (name, status, assigned_to, pipeline_added_at, program_type)
            VALUES ($1, 'hot', $2, now(), 'surrogate') RETURNING id""",
-        "Лола", 80_001,
+        "Лола",
+        80_001,
     )
     await test_pool.execute(
         """INSERT INTO call_bot.candidate_events
                (contact_id, event_type, payload, created_at)
            VALUES ($1, 'added_to_pipeline', $2, now())""",
-        cid, {"disposition": "wants_program"},
+        cid,
+        {"disposition": "wants_program"},
     )
     return cid
 

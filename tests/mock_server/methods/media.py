@@ -77,7 +77,7 @@ def _resolve_upload_filename(data: dict[str, Any], field: str) -> str | None:
     `<field>_filename` when the file was sent inline."""
     ref = data.get(field)
     if isinstance(ref, str) and ref.startswith("attach://"):
-        attach_name = ref[len("attach://"):]
+        attach_name = ref[len("attach://") :]
         name = data.get(f"{attach_name}_filename")
         if isinstance(name, str):
             return name

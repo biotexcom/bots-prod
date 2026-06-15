@@ -2,17 +2,20 @@ from __future__ import annotations
 
 from unittest.mock import MagicMock
 
+import pytest
+
 from libs.mcp.registry import ToolContext, clear_registry
 from libs.models.enums import ManagerRole
 from libs.services.claude_process_manager import ClaudeProcessManager
 
 
 def _ctx() -> ToolContext:
-    return ToolContext(telegram_id=7, role=ManagerRole.OWNER,
-                       bot=MagicMock(), container=MagicMock())
+    return ToolContext(
+        telegram_id=7, role=ManagerRole.OWNER, bot=MagicMock(), container=MagicMock()
+    )
 
 
-def test_build_options_without_context_has_no_mcp():
+def test_build_options_without_context_has_no_mcp() -> None:
     clear_registry()
     pm = ClaudeProcessManager(cwd="/tmp", tools="Skill")
     opts = pm._build_options(None, remember=True, tool_context=None)
@@ -20,7 +23,9 @@ def test_build_options_without_context_has_no_mcp():
     assert opts.allowed_tools in (None, [])
 
 
-def test_build_options_with_context_wires_server(monkeypatch):
+def test_build_options_with_context_wires_server(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     clear_registry()
     fake_server = MagicMock()
     monkeypatch.setattr(

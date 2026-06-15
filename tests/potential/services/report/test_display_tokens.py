@@ -9,7 +9,7 @@ from potential.services.report.display_tokens import (
 )
 
 
-def test_column_headers_ru():
+def test_column_headers_ru() -> None:
     _lang_var.set("ru")
     headers = column_headers()
     assert headers[0] == "Девушка"
@@ -17,7 +17,7 @@ def test_column_headers_ru():
     assert len(headers) == 14
 
 
-def test_column_headers_uz():
+def test_column_headers_uz() -> None:
     token = _lang_var.set("uz")
     try:
         headers = column_headers()
@@ -28,7 +28,7 @@ def test_column_headers_uz():
         _lang_var.reset(token)
 
 
-def test_program_donor_token_ru():
+def test_program_donor_token_ru() -> None:
     _lang_var.set("ru")
     assert program_token("donor") == "🥚 Донор"
     assert program_token("surrogate_donor") == "🤰🥚 Сурмама + донор"
@@ -36,7 +36,7 @@ def test_program_donor_token_ru():
     assert program_token(None) == "—"
 
 
-def test_program_token_uz():
+def test_program_token_uz() -> None:
     token = _lang_var.set("uz")
     try:
         assert program_token("donor") == "🥚 Donor"
@@ -45,7 +45,7 @@ def test_program_token_uz():
         _lang_var.reset(token)
 
 
-def test_source_tokens_ru():
+def test_source_tokens_ru() -> None:
     _lang_var.set("ru")
     assert source_token("telegram_ad") == "📣 Реклама Telegram"
     assert source_token("whatsapp") == "💬 Реклама WhatsApp"
@@ -53,7 +53,7 @@ def test_source_tokens_ru():
     assert source_token(None, manually_added=True) == "—"
 
 
-def test_source_token_uz():
+def test_source_token_uz() -> None:
     token = _lang_var.set("uz")
     try:
         assert source_token(None, manually_added=False) == "📞 Obzvon"
@@ -61,7 +61,7 @@ def test_source_token_uz():
         _lang_var.reset(token)
 
 
-def test_entry_tokens_ru():
+def test_entry_tokens_ru() -> None:
     _lang_var.set("ru")
     assert entry_token("wants_program") == "🟢 Хочет в программу"
     assert entry_token("thinking") == "💬 Думает"
@@ -69,7 +69,7 @@ def test_entry_tokens_ru():
     assert entry_token(None) == "🆕 нет действий"
 
 
-def test_entry_token_uz():
+def test_entry_token_uz() -> None:
     token = _lang_var.set("uz")
     try:
         assert entry_token("wants_program") == "🟢 Dasturga xohlaydi"
