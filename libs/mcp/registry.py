@@ -9,13 +9,21 @@ from __future__ import annotations
 
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, NotRequired, TypedDict
 
 if TYPE_CHECKING:
     from aiogram import Bot
     from dishka import AsyncContainer
 
     from libs.models.enums import ManagerRole
+
+
+class ToolResult(TypedDict):
+    """The MCP content dict a tool returns. `content` is the SDK text-block list;
+    `is_error` is omitted on success, True when the tool reports a failure."""
+
+    content: list[dict[str, Any]]
+    is_error: NotRequired[bool]
 
 
 @dataclass(frozen=True, slots=True)
@@ -29,14 +37,14 @@ class ToolContext:
     container: AsyncContainer
 
 
-type ToolRun = Callable[[dict[str, Any], ToolContext], Awaitable[dict[str, Any]]]
+type ToolRun = Callable[[dict[str, Any], ToolContext], Awaitable[ToolResult]]
 
 
 @dataclass(frozen=True, slots=True)
 class AssistantTool:
     """A thin tool wrapper (umbrella design): name + description + JSON input
-    schema + the roles that may see/run it + the handler. `run` returns an MCP
-    content dict (`{"content": [...], "is_error": bool}`)."""
+    schema + the roles that may see/run it + the handler. `run` returns a
+    `ToolResult`."""
 
     name: str
     description: str

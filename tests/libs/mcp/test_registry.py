@@ -8,6 +8,7 @@ import pytest
 from libs.mcp.registry import (
     AssistantTool,
     ToolContext,
+    ToolResult,
     all_tools,
     clear_registry,
     register_tool,
@@ -22,8 +23,8 @@ def _clean() -> Iterator[None]:
     clear_registry()
 
 
-async def _run(args: dict[str, Any], ctx: ToolContext) -> dict[str, Any]:
-    return {"ok": True}
+async def _run(args: dict[str, Any], ctx: ToolContext) -> ToolResult:
+    return {"content": []}
 
 
 def _tool(name: str, roles: frozenset[ManagerRole]) -> AssistantTool:

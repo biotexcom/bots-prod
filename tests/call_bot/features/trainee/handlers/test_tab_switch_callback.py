@@ -165,7 +165,7 @@ async def test_leaving_qa_clears_fsm_and_deletes_msgs() -> None:
     current = await state.get_state()
     assert current is None
     await asyncio.sleep(0)
-    bot.delete_messages.assert_awaited_once_with(chat_id=42, message_ids=[10, 20, 30])
+    bot.delete_messages.assert_awaited_once_with(42, [10, 20, 30])
 
 
 async def test_leaving_qa_no_msgs_skips_delete() -> None:

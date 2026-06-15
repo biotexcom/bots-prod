@@ -179,8 +179,14 @@ def total_row() -> str:
     return _t(ru="Итого", uz="Jami")
 
 
+# Single source for the «flew» column label (reused by the Воронка funnel
+# header map in summary_tables, so the RU key + UZ never drift apart).
+FLEW_RU: str = "🛫 улетели"
+FLEW_UZ: str = "🛫 uchib ketdi"
+
+
 def flew_col() -> str:
-    return _t(ru="🛫 улетели", uz="🛫 uchib ketdi")
+    return _t(ru=FLEW_RU, uz=FLEW_UZ)
 
 
 def source_col() -> str:

@@ -4,7 +4,7 @@ to Claude) AND the wrapped handler re-checks the role at call time."""
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, cast
 
 import structlog
 from claude_agent_sdk import create_sdk_mcp_server, tool
@@ -35,6 +35,9 @@ def build_assistant_server(
             _at: AssistantTool = at,
             _ctx: ToolContext = ctx,
         ) -> dict[str, Any]:
+            # _handler returns dict[str, Any] for the SDK's tool() contract; the
+            # tool author's run() is precisely typed ToolResult — cast at this
+            # one foreign boundary (a TypedDict is not a dict[str, Any] subtype).
             # Server-side double lock: defends a registry/filter bug.
             if _ctx.role not in _at.roles:
                 logger.warning(
@@ -44,7 +47,7 @@ def build_assistant_server(
                     "content": [{"type": "text", "text": "forbidden"}],
                     "is_error": True,
                 }
-            return await _at.run(args, _ctx)
+            return cast("dict[str, Any]", await _at.run(args, _ctx))
 
         sdk_tools.append(_handler)
 

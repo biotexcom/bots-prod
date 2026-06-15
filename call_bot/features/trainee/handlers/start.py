@@ -15,15 +15,9 @@ list) is re-rendered as-is from Redis (no DB); only an absent batch (first
 
 from __future__ import annotations
 
-from itertools import batched
-from typing import Final
-
 import structlog
 from aiogram import Bot, Router
-from aiogram.exceptions import (
-    TelegramBadRequest,
-    TelegramNotFound,
-)
+from aiogram.exceptions import TelegramBadRequest, TelegramNotFound
 from aiogram.filters import CommandStart
 from aiogram.fsm.context import FSMContext
 from aiogram.types import (
@@ -45,39 +39,14 @@ from call_bot.services.lock_sweep import make_obzvon_rerender
 from call_bot.services.main_message_service import MainMessageService
 from call_bot.services.protocols import BatchFetcher, QATabHandler
 from libs.config import Settings
+from libs.i18n import _t
 from libs.models.enums import ManagerRole
 from libs.models.manager import Manager
 from libs.repositories.protocols import ObzvonGateReader
 from libs.services.claude_runner import cancel_pending
+from libs.telegram.delete_messages import delete_messages_chunked
 
 logger = structlog.get_logger(__name__)
-
-# Bot API deleteMessages cap.
-_CLEANUP_CHUNK: Final[int] = 100
-
-
-async def _batch_delete(
-    bot: Bot,
-    telegram_id: int,
-    ids: list[int],
-) -> None:
-    """Chunked deletion of tracked bot messages.
-
-    TelegramForbiddenError is NOT caught — bot-blocked surfaces to
-    TelegramErrorMiddleware (logged to the telegram error topic). A future
-    F3 follow-up may add a global `@dp.errors` handler to mark the trainee
-    inactive automatically.
-    """
-    for chunk in batched(ids, _CLEANUP_CHUNK, strict=False):
-        try:
-            await bot.delete_messages(telegram_id, list(chunk))
-        except (TelegramBadRequest, TelegramNotFound) as e:
-            logger.debug(
-                "cleanup_chunk_suppressed",
-                telegram_id=telegram_id,
-                chunk_size=len(chunk),
-                error=str(e),
-            )
 
 
 async def handle_cmd_start(
@@ -129,7 +98,7 @@ async def handle_cmd_start(
 
     cleanup_ids = await trainee_session.get_cleanup_msg_ids(telegram_id)
     if cleanup_ids:
-        await _batch_delete(bot, telegram_id, cleanup_ids)
+        await delete_messages_chunked(bot, telegram_id, cleanup_ids)
     await trainee_session.clear_cleanup_msg_ids(telegram_id)
 
     # PM-S5c-3: wipe S5b reply-keyboard AFTER cleanup so the wipe message
@@ -161,7 +130,21 @@ async def handle_cmd_start(
     # nothing to switch to). The qa Home becomes his resting main message. The
     # cleanup preamble above already ran (harmless), so old messages are drained.
     if role is ManagerRole.OWNER and qa_handler is not None:
-        surface = await qa_handler.enter(telegram_id)
+        try:
+            surface = await qa_handler.enter(telegram_id)
+        except FileNotFoundError:
+            # The cleanup preamble already deleted the owner's old messages, so a
+            # failed enter() (e.g. missing transcript dir) must NOT leave a blank
+            # screen (logging.md §5). Reply a bilingual fallback + log to the topic.
+            logger.exception("owner_start_enter_failed", telegram_id=telegram_id)
+            await bot.send_message(
+                telegram_id,
+                _t(
+                    ru="⚠️ Не удалось открыть помощника. Отправьте /start ещё раз.",
+                    uz="⚠️ Yordamchini ochib bo'lmadi. Yana /start yuboring.",
+                ),
+            )
+            return
         main = await bot.send_message(
             telegram_id,
             surface.text,

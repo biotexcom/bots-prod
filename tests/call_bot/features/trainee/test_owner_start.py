@@ -82,6 +82,39 @@ async def test_owner_start_installs_qa_only_surface(
     assert await session.get_anchor_msg_id(tid) is None
 
 
+async def test_owner_start_enter_failure_sends_fallback_not_blank(
+    session: RedisTraineeSession, call_state: RedisCallState
+) -> None:
+    # enter() failing must NOT leave the owner on a blank screen — a bilingual
+    # fallback is sent and no main message id is saved.
+    tid = 7003
+    bot = MagicMock()
+    bot.send_message = AsyncMock(return_value=MagicMock(message_id=99))
+    bot.delete_message = AsyncMock()
+    bot.delete_messages = AsyncMock()
+
+    qa_handler = AsyncMock()
+    qa_handler.enter.side_effect = FileNotFoundError("no transcript dir")
+
+    await handle_cmd_start(
+        bot=bot,
+        telegram_id=tid,
+        start_msg_id=1,
+        trainee_session=session,
+        call_state=call_state,
+        batch_service=AsyncMock(spec=BatchFetcher),
+        main_msg=AsyncMock(),
+        settings=_settings(),
+        gate=_clean_gate(),
+        state=AsyncMock(),
+        role=ManagerRole.OWNER,
+        qa_handler=qa_handler,
+    )
+
+    bot.send_message.assert_awaited_once()  # the fallback — never silent/blank
+    assert await session.get_main_msg_id(tid) is None  # no broken surface saved
+
+
 async def test_trainee_start_unaffected_by_owner_branch(
     session: RedisTraineeSession, call_state: RedisCallState
 ) -> None:

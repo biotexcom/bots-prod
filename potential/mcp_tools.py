@@ -13,7 +13,13 @@ from aiogram.exceptions import TelegramAPIError
 from aiogram.types import BufferedInputFile
 
 from libs.common.report_window import validate_window
-from libs.mcp.registry import AssistantTool, ToolContext, all_tools, register_tool
+from libs.mcp.registry import (
+    AssistantTool,
+    ToolContext,
+    ToolResult,
+    all_tools,
+    register_tool,
+)
 from libs.models.enums import ManagerRole
 from potential.errors import ReportBuildError
 from potential.services.pipeline_report_service import PipelineReportService
@@ -31,14 +37,14 @@ _INPUT_SCHEMA: dict[str, Any] = {
 }
 
 
-def _text(text: str, *, is_error: bool = False) -> dict[str, Any]:
-    out: dict[str, Any] = {"content": [{"type": "text", "text": text}]}
+def _text(text: str, *, is_error: bool = False) -> ToolResult:
+    out: ToolResult = {"content": [{"type": "text", "text": text}]}
     if is_error:
         out["is_error"] = True
     return out
 
 
-async def _run(args: dict[str, Any], ctx: ToolContext) -> dict[str, Any]:
+async def _run(args: dict[str, Any], ctx: ToolContext) -> ToolResult:
     try:
         start = date.fromisoformat(args["start"])
         end = date.fromisoformat(args["end"])

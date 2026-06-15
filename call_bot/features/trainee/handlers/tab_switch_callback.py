@@ -7,11 +7,9 @@ encoded in TabSwitch.to. Handler is thin: parse → coordinator → toast.
 from __future__ import annotations
 
 import asyncio
-from itertools import batched
 
 import structlog
 from aiogram import Bot, Router, flags
-from aiogram.exceptions import TelegramBadRequest, TelegramNotFound
 from aiogram.fsm.context import FSMContext
 from aiogram.types import CallbackQuery
 from aiogram.utils.callback_answer import CallbackAnswer
@@ -20,25 +18,13 @@ from dishka.integrations.aiogram import FromDishka, inject
 from call_bot.services.tab_render_coordinator import TabRenderCoordinator
 from libs.models.enums import ManagerRole
 from libs.models.manager import Manager
+from libs.telegram.delete_messages import delete_messages_chunked
 from libs.templates.main_keyboard import TabSwitch, owner_tab_unavailable_popup
 from qa.features.qa_assistant.states import QASg
 
 logger = structlog.get_logger(__name__)
 
 _pending_qa_deletes: set[asyncio.Task[None]] = set()
-
-# Bot API deleteMessages cap (same as start.py::_CLEANUP_CHUNK).
-_DELETE_CHUNK = 100
-
-
-async def _delete_qa_messages(bot: Bot, telegram_id: int, msg_ids: list[int]) -> None:
-    for chunk in batched(msg_ids, _DELETE_CHUNK, strict=False):
-        try:
-            await bot.delete_messages(chat_id=telegram_id, message_ids=list(chunk))
-        except (TelegramBadRequest, TelegramNotFound):
-            logger.debug(
-                "qa_cleanup_delete_failed", tid=telegram_id, batch_size=len(chunk)
-            )
 
 
 def _on_delete_done(task: asyncio.Task[None]) -> None:
@@ -52,7 +38,7 @@ def _on_delete_done(task: asyncio.Task[None]) -> None:
 
 def _fire_and_forget_qa_delete(bot: Bot, telegram_id: int, msg_ids: list[int]) -> None:
     task = asyncio.create_task(
-        _delete_qa_messages(bot, telegram_id, msg_ids),
+        delete_messages_chunked(bot, telegram_id, msg_ids),
         name=f"qa-delete-{telegram_id}",
     )
     _pending_qa_deletes.add(task)

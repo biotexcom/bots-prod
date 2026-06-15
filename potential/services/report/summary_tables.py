@@ -26,6 +26,8 @@ from potential.models.period_enums import PeriodKind
 from potential.models.report import ReportContactRow
 from potential.services.report.contact_fold import fold_report_contact
 from potential.services.report.display_tokens import (
+    FLEW_RU,
+    FLEW_UZ,
     conv_col,
     entered_col,
     exits_sheet_title,
@@ -76,7 +78,7 @@ _FUNNEL_COLS: tuple[str, ...] = (
     "🥼🥼",
     "💉",
     "✈️",
-    "🛫 улетели",
+    FLEW_RU,
 )
 _FAILURE_COLS: tuple[str, ...] = (
     "🔖 Отменено",
@@ -89,7 +91,7 @@ _FAILURE_COLS: tuple[str, ...] = (
     "💉 Не уколола",
     "✈️ Не улетела",
 )
-_FUNNEL_UZ: dict[str, str] = {"🛫 улетели": "🛫 uchib ketdi"}
+_FUNNEL_UZ: dict[str, str] = {FLEW_RU: FLEW_UZ}
 _FAILURE_UZ: dict[str, str] = {
     "🔖 Отменено": "🔖 Bekor qilindi",
     "🌙 Отказ": "🌙 Rad etdi",
