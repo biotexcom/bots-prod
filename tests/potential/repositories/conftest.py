@@ -61,7 +61,7 @@ async def make_contact(
     async def _make(
         *,
         id: int,  # noqa: A002 — mirrors DB column
-        assigned_to: int,
+        assigned_to: int | None,
         status: str = "hot",
         pipeline_added_at: datetime | None = None,
         name: str | None = None,

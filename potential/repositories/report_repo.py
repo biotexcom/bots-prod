@@ -1,6 +1,10 @@
 """One-pull reader for the Потенциальные report: every girl who was in the
 pipeline DURING the window — active now, or exited inside it (FIX #5). Grouped
-by assigned manager (LEFT JOIN managers; a deactivated manager still shows)."""
+by manager: her current `assigned_to`, OR, when she lost it on the way out (a
+returned-to-calling girl has `assigned_to = NULL`), the manager whose exit event
+is in the window. A deactivated manager still shows. NOTE: archived girls are
+moved to `contacts_trash` (which keeps only id/name/source) so they cannot be
+shown in full — only returned/reassigned exits surface here."""
 
 from __future__ import annotations
 
@@ -32,24 +36,31 @@ class ReportContactsRepository:
     ) -> list[ReportContactRow]:
         rows = await self._pool.fetch(
             """
+            WITH exit_mgr AS (
+                -- the manager who last archived/returned this contact in the
+                -- window — used when she has since lost her assignment (a
+                -- returned-to-calling girl has assigned_to = NULL).
+                SELECT DISTINCT ON (e.contact_id) e.contact_id, e.created_by
+                FROM call_bot.candidate_events e
+                WHERE e.event_type = ANY($4::text[])
+                  AND e.created_at >= $1
+                  AND e.created_at < ($2::date + 1)
+                ORDER BY e.contact_id, e.created_at DESC
+            )
             SELECT c.id, c.name, c.source, c.program_type, c.pipeline_added_at,
-                   c.assigned_to, c.status,
-                   COALESCE(m.pseudonym, $3) AS manager_name
+                   COALESCE(c.assigned_to, x.created_by) AS assigned_to,
+                   c.status,
+                   COALESCE(m.pseudonym, mx.pseudonym, $3) AS manager_name
             FROM call_bot.contacts c
+            LEFT JOIN exit_mgr x ON x.contact_id = c.id
             LEFT JOIN call_bot.managers m ON m.telegram_id = c.assigned_to
-            WHERE c.assigned_to IS NOT NULL
-              AND c.pipeline_added_at IS NOT NULL
+            LEFT JOIN call_bot.managers mx ON mx.telegram_id = x.created_by
+            WHERE c.pipeline_added_at IS NOT NULL
               AND (
-                    c.status IN ('hot', 'warm')
-                 OR EXISTS (
-                      SELECT 1 FROM call_bot.candidate_events e
-                      WHERE e.contact_id = c.id
-                        AND e.event_type = ANY($4::text[])
-                        AND e.created_at >= $1
-                        AND e.created_at < ($2::date + 1)
-                    )
+                    (c.assigned_to IS NOT NULL AND c.status IN ('hot', 'warm'))
+                 OR x.contact_id IS NOT NULL  -- exited in the window
                   )
-            ORDER BY c.assigned_to, c.pipeline_added_at DESC, c.id DESC
+            ORDER BY assigned_to, c.pipeline_added_at DESC, c.id DESC
             """,
             window_start,
             window_end,

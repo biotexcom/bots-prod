@@ -93,6 +93,39 @@ async def test_exited_outside_window_excluded(
     assert 5003 not in {r.id for r in rows}
 
 
+async def test_returned_girl_attributed_to_who_returned_her(
+    pg_pool: asyncpg.Pool,
+    make_manager: Callable[..., Awaitable[int]],
+    make_contact: Callable[..., Awaitable[int]],
+    add_event: Callable[..., Awaitable[None]],
+) -> None:
+    # Returned to calling: she stays in contacts but loses her manager
+    # (assigned_to NULL). She must still show, grouped under the manager whose
+    # return event is in the window.
+    from potential.models.enums import EventType
+    from potential.repositories.report_repo import ReportContactsRepository
+
+    await make_manager(telegram_id=555, pseudonym="Возвратор")
+    await make_contact(
+        id=5040,
+        assigned_to=None,  # lost her manager on return
+        status="hot",
+        pipeline_added_at=datetime(2026, 5, 2, tzinfo=UTC),
+        name="Возвращённая",
+    )
+    await add_event(
+        contact_id=5040,
+        event_type=EventType.CONTACT_RETURNED_TO_QUEUE,
+        created_at=datetime(2026, 5, 12, tzinfo=UTC),
+        created_by=555,
+    )
+    repo = ReportContactsRepository(pg_pool)
+    rows = await repo.get_report_contacts(date(2026, 5, 1), date(2026, 5, 31))
+    row = next((r for r in rows if r.id == 5040), None)
+    assert row is not None
+    assert row.manager_name == "Возвратор"
+
+
 async def test_exit_event_on_last_window_day_is_included(
     pg_pool: asyncpg.Pool,
     make_manager: Callable[..., Awaitable[int]],
