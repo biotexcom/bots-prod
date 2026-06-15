@@ -73,3 +73,47 @@ def ev_donor_reject() -> list[CandidateEvent]:
              "donor_full_ru": "Не подходит как донор — низкий овариальный резерв."},
             day=6),
     ]
+
+
+def _grouped(contact: ReportContactRow, events: list[CandidateEvent]) -> dict:
+    return {contact.manager_name: [(contact, events)]}
+
+
+@pytest.fixture
+def folded_join_no_flight(make_report_contact) -> dict:
+    contact = make_report_contact(id=10, name="Гуля")
+    events = [
+        _ev(1, EventType.ADDED_TO_PIPELINE, {"disposition": "wants_program"}, day=1),
+        _ev(2, EventType.CONTACT_JOINED_PROGRAM, {"reason_code": "joined"}, day=10),
+    ]
+    return _grouped(contact, events)
+
+
+@pytest.fixture
+def folded_coke_auto_stop(make_report_contact) -> dict:
+    contact = make_report_contact(id=11, name="Нилу")
+    events = [
+        _ev(1, EventType.ADDED_TO_PIPELINE, {"disposition": "wants_program"}, day=1),
+        _ev(2, EventType.ACTION_SCHEDULED,
+            {"kind": "coke_course", "start_date": "2026-06-02"}, day=2),
+        _ev(3, EventType.ACTION_CANCELLED,
+            {"reason_code": "stopped_coke", "stop_date": "2026-06-10",
+             "auto_trigger": "dif_injected"}, day=10),
+    ]
+    return _grouped(contact, events)
+
+
+@pytest.fixture
+def folded_double_analyses(make_report_contact) -> dict:
+    contact = make_report_contact(id=12, name="Зухра")
+    events = [
+        _ev(1, EventType.ADDED_TO_PIPELINE, {"disposition": "wants_program"}, day=1),
+        _ev(2, EventType.ACTION_SCHEDULED,
+            {"kind": "analysis", "appointment_date": "2026-06-03"}, day=2),
+        _ev(3, EventType.ANALYSIS_SUBMITTED, {"submitted_at": "2026-06-03"}, day=3),
+        _ev(4, EventType.ACTION_SCHEDULED,
+            {"kind": "analysis", "appointment_date": "2026-06-08", "is_retake": True},
+            day=5),
+        _ev(5, EventType.ANALYSIS_SUBMITTED, {"submitted_at": "2026-06-08"}, day=8),
+    ]
+    return _grouped(contact, events)
