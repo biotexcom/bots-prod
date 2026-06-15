@@ -88,6 +88,7 @@ Strict order. No skip. No reorder. No parallel. The whole post-work runs in a fr
 ### qa (assistant MCP tools platform — umbrella concept: `docs/plans/2026-06-11-assistant-mcp-platform-design.md`; per-phase design at each Design step; order after MCP1 = owner's choice)
 | Phase | Status | Design | Plan |
 |---|---|---|---|
+| report-polish — Part A: behaviour-preserving report-build refactor (strings→templates pkg, dedup `event_query`, `FunnelColumn`/`FailureColumn` enums + Literal, fold-once, golden snapshot) + Part B: 5 owner fixes (assistant says «менеджер» not «тренер»; typed report = 1 message file+caption; `mode=data` returns the file's full per-manager dataset → answer pointwise; pin Home on owner /start; 6h owner-chat sweep) | scoped | `docs/plans/2026-06-15-report-polish-design.md` | — |
 | MCP1 — MCP foundation (`libs/mcp/` registry + role gate) + Потенциальные report (button + `report_potential` tool, xlsx per `manager-pipeline-report.md`) + owner role + ❓ main-message edit | concept | umbrella §Phase 1 | — |
 | MCP2 — Обзвон report (`report_obzvon` + 📊 menu entry; needs its own report spec first) | concept | umbrella §Phase 2 | — |
 | MCP3 — Training: PDF guidebook (flow map + per-screen pages, RU/UZ, rebuilt on deploy) + live demo cards (`show_demo_card`, `demo:` namespace, production renderers) | concept | umbrella §Phase 3 | — |
@@ -98,6 +99,15 @@ Strict order. No skip. No reorder. No parallel. The whole post-work runs in a fr
 ### infra
 | Phase | Status | Design | Plan |
 |---|---|---|---|
+
+### lab (medical analyses conduit — new project `lab/`, phases LAB1→LAB5)
+| Phase | Status | Design | Plan |
+|---|---|---|---|
+| LAB1 — project skeleton + lab config + General board (cards, list toggle, пришла/не пришла confirm, загрузить, топик) + per-send forum topic create/navigate + event+JSONB snapshot skeleton + 24h ephemeral-topic sweep & restore-by-file_id + mock-server topic routes + spec pair | scoped | `docs/plans/2026-06-15-lab-conduit-design.md` | — |
+| LAB2 — topic internals: file intake + Textract→Claude recognition + slots + hard validation + JSONB Level-2 extraction + manual-picker degradation | concept | `docs/plans/2026-06-15-lab-conduit-design.md` §7 | — |
+| LAB3 — wire to Potential 🧪 (lab events drive the stage) + General auto-cleanup | concept | `docs/plans/2026-06-15-lab-conduit-design.md` §7 | — |
+| LAB4 — doctor forwarding | concept | `docs/plans/2026-06-15-lab-conduit-design.md` §7 | — |
+| LAB5 — `Другое` (custom panels + analyses split across multiple labs) | concept | `docs/plans/2026-06-15-lab-conduit-design.md` §7 | — |
 
 ## Persistent project rules (apply to every phase)
 - **Claude budget (bot surfaces, since 2026-06-15)** — `claude -p` / Agent SDK usage (normalizer + QA assistant) bills from a SEPARATE **$200/mo credit (Max 20x, API rates)**, not the subscription weekly limit; exhaustion = bot's Claude features stop until monthly refresh (limit banners, no crash). Every phase that raises per-question token draw MUST account for this pool and check the Usage "Agent SDK" line after deploy (first check 2026-06-16). Mirror of `CLAUDE.md` § Claude budget.
