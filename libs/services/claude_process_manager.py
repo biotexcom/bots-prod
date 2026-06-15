@@ -17,10 +17,13 @@ from claude_agent_sdk.types import (
     ToolsPreset,
 )
 
+from libs.mcp import build_assistant_server
 from libs.services.redis_session_store import RedisSessionStore
 
 if TYPE_CHECKING:
     from claude_agent_sdk.types import SessionStore
+
+    from libs.mcp import ToolContext
 
 logger = structlog.get_logger(__name__)
 
@@ -144,16 +147,34 @@ class ClaudeProcessManager:
             await self.stop(tid)
 
     def _build_options(
-        self, resume: str | None, *, remember: bool
+        self,
+        resume: str | None,
+        *,
+        remember: bool,
+        tool_context: ToolContext | None = None,
     ) -> ClaudeAgentOptions:
         # cast: RedisSessionStore is deliberately duck-typed (only append/load/
         # delete) — the SDK probes optional protocol methods at runtime.
         store = cast("SessionStore | None", self._store if remember else None)
+        mcp_servers: dict[str, Any] = {}
+        allowed_tools: list[str] = []
+        if tool_context is not None:
+            # Role-gated assistant tools, assembled per requester (double-locked
+            # in build_assistant_server). None when no tool is visible to the role.
+            server, names = build_assistant_server(tool_context)
+            if server is not None:
+                mcp_servers["assistant"] = server
+                allowed_tools = names
         return ClaudeAgentOptions(
             model=self._model,
             cwd=self._cwd,
             max_turns=self._max_turns,
             tools=_map_tools(self._tools),
+            # Empty list (not None): the SDK transport does list(allowed_tools),
+            # which would crash on None. Empty → no --allowedTools flag, so the
+            # no-context normalizer path keeps its prior behaviour exactly.
+            allowed_tools=allowed_tools,
+            mcp_servers=mcp_servers,
             session_store=store,
             resume=resume,
             max_buffer_size=_MAX_BUFFER_SIZE,
@@ -166,6 +187,7 @@ class ClaudeProcessManager:
         *,
         remember: bool = True,
         on_init: Callable[[], None] | None = None,
+        tool_context: ToolContext | None = None,
     ) -> AsyncGenerator[StreamEvent]:
         # Process-per-question on the SDK (design §2.2): query() spawns ONE CLI
         # subprocess per call and reaps it. Memory (design §2.1): pointer →
@@ -193,7 +215,9 @@ class ClaudeProcessManager:
                 while True:  # at most 2 iterations: resumed attempt → fresh retry
                     answer = ""
                     retry_fresh_error: str | None = None
-                    options = self._build_options(attempt_resume, remember=remember)
+                    options = self._build_options(
+                        attempt_resume, remember=remember, tool_context=tool_context
+                    )
                     try:
                         # query() is typed AsyncIterator but is an async
                         # generator at runtime — aclosing needs its .aclose.
