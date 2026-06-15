@@ -21,8 +21,8 @@ def _message() -> AsyncMock:
 async def test_show_picker_edits_to_period_title() -> None:
     msg = _message()
     await show_picker(msg)
-    msg.edit_text.assert_awaited_once()
-    text = msg.edit_text.call_args.args[0]
+    msg.bot.edit_message_text.assert_awaited_once()
+    text = msg.bot.edit_message_text.call_args.args[0]
     assert "Отчёт по Потенциальным" in text
 
 

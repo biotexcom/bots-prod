@@ -15,6 +15,7 @@ from dishka.integrations.aiogram import FromDishka, inject
 
 from libs.common.report_window import WindowKind, report_window
 from libs.i18n import _t
+from libs.telegram.edit_message import edit_message
 from libs.telegram.llm_message import send_llm_text
 from libs.templates.report_picker import (
     ReportPeriodCb,
@@ -47,16 +48,26 @@ def _window_phrase(kind: WindowKind) -> str:
 
 
 async def show_picker(message: Message) -> None:
-    await message.edit_text(
-        period_picker_title(), reply_markup=build_period_keyboard(), parse_mode="HTML"
+    # Edit-only surface: edit_message swallows stale-message errors (handlers.md
+    # §18) so a deleted/stale main message never forwards a noisy false error.
+    assert message.bot is not None
+    await edit_message(
+        message.bot,
+        chat_id=message.chat.id,
+        message_id=message.message_id,
+        text=period_picker_title(),
+        reply_markup=build_period_keyboard(),
     )
 
 
 async def back_to_home(message: Message) -> None:
-    await message.edit_text(
-        QATemplates.enter_prompt(),
+    assert message.bot is not None
+    await edit_message(
+        message.bot,
+        chat_id=message.chat.id,
+        message_id=message.message_id,
+        text=QATemplates.enter_prompt(),
         reply_markup=build_home_keyboard(),
-        parse_mode="HTML",
     )
 
 
@@ -70,7 +81,14 @@ async def build_and_send(
     qa_session: RedisQASession,
 ) -> None:
     logger.info("report_requested", tid=telegram_id, kind=kind)
-    await message.edit_text(QATemplates.building_report(), parse_mode=None)
+    await edit_message(
+        bot,
+        chat_id=message.chat.id,
+        message_id=message.message_id,
+        text=QATemplates.building_report(),
+        reply_markup=None,
+        parse_mode=None,
+    )
     start, end = report_window(kind)
     try:
         report = await report_service.build_file(start, end, kind=kind)
