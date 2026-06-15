@@ -203,15 +203,17 @@ def test_settings_deny_list_locks_assistant_read_only(tmp_path: Path) -> None:
     )
 
 
-def test_settings_allows_only_the_skill_tool(tmp_path: Path) -> None:
+def test_settings_allows_only_skill_and_report_tool(tmp_path: Path) -> None:
     # Skills are useless if the assistant cannot invoke them; an over-broad allow
-    # would breach the read-only sandbox. Lock the allow-list to exactly Skill.
+    # would breach the read-only sandbox. Lock the allow-list to exactly the Skill
+    # tool + the role-gated Потенциальные report MCP tool (MCP1) — nothing else.
     qa = _run_in_sandbox(tmp_path)
     raw = (qa / ".claude" / "settings.json").read_text(encoding="utf-8")
     settings = json.loads(raw)
-    assert settings["permissions"]["allow"] == ["Skill"], (
-        f"assistant allow-list drifted: {settings['permissions'].get('allow')}"
-    )
+    assert settings["permissions"]["allow"] == [
+        "Skill",
+        "mcp__assistant__report_potential",
+    ], f"assistant allow-list drifted: {settings['permissions'].get('allow')}"
 
 
 def test_rerun_is_idempotent(tmp_path: Path) -> None:
