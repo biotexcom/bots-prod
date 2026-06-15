@@ -25,6 +25,7 @@ from libs.templates.waiting_phrases import (
 )
 
 if TYPE_CHECKING:
+    from libs.mcp import ToolContext
     from libs.services.claude_process_manager import ClaudeProcessManager
 
 logger = structlog.get_logger(__name__)
@@ -117,6 +118,7 @@ async def run_once(
     prompt: str,
     *,
     remember: bool = True,
+    tool_context: ToolContext | None = None,
 ) -> tuple[str, str | None]:
     """Run one fresh Claude process behind a placeholder + waiting animation.
 
@@ -144,7 +146,11 @@ async def run_once(
         # aclosing → send()'s finally (process reap) runs even if WE are cancelled.
         async with contextlib.aclosing(
             process_manager.send(
-                chat_id, prompt, remember=remember, on_init=started.set
+                chat_id,
+                prompt,
+                remember=remember,
+                on_init=started.set,
+                tool_context=tool_context,
             )
         ) as stream:
             async for event in stream:
