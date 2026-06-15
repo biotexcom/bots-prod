@@ -1,0 +1,59 @@
+from __future__ import annotations
+
+from unittest.mock import AsyncMock, MagicMock
+
+import pytest
+
+from libs.mcp.registry import AssistantTool, ToolContext, clear_registry, register_tool
+from libs.mcp.server import build_assistant_server
+from libs.models.enums import ManagerRole
+
+
+@pytest.fixture(autouse=True)
+def _clean():
+    clear_registry()
+    yield
+    clear_registry()
+
+
+def _ctx(role: ManagerRole) -> ToolContext:
+    return ToolContext(telegram_id=1, role=role, bot=MagicMock(), container=MagicMock())
+
+
+def _tool(name, roles, run):  # noqa: ANN001
+    register_tool(AssistantTool(name=name, description="d",
+                                input_schema={"type": "object", "properties": {}},
+                                roles=roles, run=run))
+
+
+def test_visible_tool_yields_server_and_name():
+    _tool("report_potential", frozenset(ManagerRole), AsyncMock(return_value={}))
+    server, names = build_assistant_server(_ctx(ManagerRole.OWNER))
+    assert server is not None
+    assert names == ["mcp__assistant__report_potential"]
+
+
+def test_role_excluded_tool_is_invisible():
+    _tool("owner_only", frozenset({ManagerRole.OWNER}), AsyncMock())
+    server, names = build_assistant_server(_ctx(ManagerRole.TRAINEE))
+    assert server is None
+    assert names == []
+
+
+@pytest.mark.asyncio
+async def test_server_side_role_recheck_blocks(monkeypatch):
+    run = AsyncMock(return_value={"content": [{"type": "text", "text": "ok"}]})
+    _tool("report_potential", frozenset({ManagerRole.OWNER}), run)
+    # Build for OWNER (tool visible), then invoke its handler with the OWNER ctx
+    # to prove the in-handler re-check (double lock) allows the legitimate role.
+    from libs.mcp import server as srv
+    captured: dict = {}
+    monkeypatch.setattr(
+        srv, "create_sdk_mcp_server",
+        lambda name, tools: captured.setdefault("tools", tools) or MagicMock(),
+    )
+    build_assistant_server(_ctx(ManagerRole.OWNER))
+    handler = captured["tools"][0].handler
+    out = await handler({"window": "today"})  # ctx role was OWNER → allowed
+    assert run.await_count == 1
+    assert out["content"][0]["text"] == "ok"

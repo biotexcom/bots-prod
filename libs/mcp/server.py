@@ -1,0 +1,47 @@
+"""Assemble the in-process SDK MCP server for ONE requester. Role gate is
+double-locked: a tool the role can't use is not added to the server (invisible
+to Claude) AND the wrapped handler re-checks the role at call time."""
+
+from __future__ import annotations
+
+import structlog
+from claude_agent_sdk import create_sdk_mcp_server, tool
+from claude_agent_sdk.types import McpSdkServerConfig
+
+from libs.mcp.registry import ToolContext, all_tools
+
+logger = structlog.get_logger(__name__)
+
+_SERVER_NAME = "assistant"
+
+
+def build_assistant_server(
+    ctx: ToolContext,
+) -> tuple[McpSdkServerConfig | None, list[str]]:
+    """Return (server config or None, allowed tool names) for `ctx.role`.
+    None when no tool is visible — caller then passes no mcp_servers."""
+    visible = [t for t in all_tools() if ctx.role in t.roles]
+    if not visible:
+        return None, []
+
+    sdk_tools = []
+    for at in visible:
+
+        @tool(at.name, at.description, at.input_schema)
+        async def _handler(args, _at=at, _ctx=ctx):  # noqa: ANN001
+            # Server-side double lock: defends a registry/filter bug.
+            if _ctx.role not in _at.roles:
+                logger.warning(
+                    "mcp_tool_role_denied", tool=_at.name, role=_ctx.role.value
+                )
+                return {
+                    "content": [{"type": "text", "text": "forbidden"}],
+                    "is_error": True,
+                }
+            return await _at.run(args, _ctx)
+
+        sdk_tools.append(_handler)
+
+    server = create_sdk_mcp_server(_SERVER_NAME, tools=sdk_tools)
+    names = [f"mcp__{_SERVER_NAME}__{t.name}" for t in visible]
+    return server, names
