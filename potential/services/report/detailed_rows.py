@@ -10,7 +10,7 @@ so the file matches the screens 1:1.
 
 Known scope (MCP1): a stage shows ONE block (the current cycle); the live
 status + close sit on the block's LAST row, earlier reschedule rows keep their
-date with `Status = —` (manager-pipeline-report.md «Row rules» §2). The COC
+date with `Status = —` (docs/qa/system/report.md «Row rules» §2). The COC
 `Day` + start come from the folded `CokeState` so they match the card exactly.
 """
 
@@ -443,7 +443,7 @@ def _flatten(
     exits: list[_Line],
 ) -> list[RowOut]:
     # Live status sits on the last row of each block; earlier rows keep their
-    # date with Status = — (manager-pipeline-report.md «Row rules» §2).
+    # date with Status = — (docs/qa/system/report.md «Row rules» §2).
     lines: list[_Line] = []
     for block in blocks:
         for i, line in enumerate(block.lines):

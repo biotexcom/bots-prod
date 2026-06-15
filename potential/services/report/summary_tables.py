@@ -1,4 +1,4 @@
-"""Sheet-1 summary tables for the .xlsx (manager-pipeline-report.md §«Sheet 1» +
+"""Sheet-1 summary tables for the .xlsx (docs/qa/system/report.md §«Sheet 1» +
 design §«Sheet 1 — the 5 tables»). Each cell = the number of DISTINCT girls who
 had that event in the window (NOT an event count). Column order = funnel
 progression with ✈️ Вылет LAST (decision 2). State-at-window-end columns
@@ -184,7 +184,7 @@ def _conv(flown: int, entered: int) -> str:
 
 def summary_to_sheets(tables: SummaryTables) -> list[SheetSpec]:
     """One sheet per summary table; the first is «📊 Сводка» (the headline
-    funnel) so the workbook opens on it (manager-pipeline-report.md §«Sheet 1»;
+    funnel) so the workbook opens on it (docs/qa/system/report.md §«Sheet 1»;
     the SheetSpec model is one-header-per-sheet, so the 5 tables become 5
     sheets rather than stacked on a single sheet)."""
     titled = [

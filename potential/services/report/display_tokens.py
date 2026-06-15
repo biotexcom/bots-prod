@@ -1,4 +1,4 @@
-"""Bilingual token map for the .xlsx (manager-pipeline-report.md «Display
+"""Bilingual token map for the .xlsx (docs/qa/system/report.md «Display
 tokens»). The report renders in the REQUESTING manager's language — every label
 goes through `_t(ru=…, uz=…)` and reads the per-request `_lang_var` (set by
 LangMiddleware, copied into the asyncio.to_thread build). Icons are identical to

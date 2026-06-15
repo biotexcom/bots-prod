@@ -71,25 +71,59 @@ in-process SDK MCP server (create_sdk_mcp_server)  ← one assembly fn
    `asyncio.to_thread` (the event loop never blocks).
 4. `report/summary_tables.py` builds the 5 summary tables (each cell = DISTINCT
    girls with that event in the window); `report/detailed_rows.py` builds each
-   girl's chain rows; `report/display_tokens.py` holds the owner-facing RU tokens
-   (mirror `render/header.py` for program labels — FIX #1). `libs/excel/` renders
-   the workbook (freeze header, autofilter, autosize ≥ header, wrap long columns,
-   emoji icons in-cell).
+   girl's chain rows; `report/display_tokens.py` holds the bilingual tokens.
+   `libs/excel/` renders the workbook (freeze header, autofilter, autosize ≥
+   header, wrap long columns, emoji icons in-cell).
 5. Reuse, never re-derive: `track_state/fold.py::build_candidate_row` +
    `ActionIcon` / `status_circle` / program labels — the 1:1 screen source.
 
 `compact_data` folds each girl to `now=end` and emits `{name, stage, status,
 program, notes(≤3)}` per manager — small JSON.
 
-## The fixes folded in (manager-pipeline-report.md)
+## Language — bilingual per requester
 
-FIX #1 pure 🥚 Донор program; FIX #2 full date-key scan by priority (no `?`);
+The report renders in the requesting manager's language. Every label goes through
+`_t(ru=…, uz=…)` (reads `_lang_var`); the note text picks `full_uz`/`full_ru`
+(and `donor_full_*`). The language is set by `LangMiddleware` on the inbound
+update and **propagates into `asyncio.to_thread`** (contextvars are copied into
+the worker thread), so the threaded build renders Uzbek for an Uzbek manager and
+Russian for a Russian one — filename stem, sheet titles, column headers, summary
+tables and the inside text all match. Uzbek for medical/action terms is sourced
+VERBATIM from the card/list `_t` pairs (Hayz, Koklar, Tahlillar, 1-shifokor,
+Davolash, 2-shifokor, DIF, Parvoz, Boshqa, Donor, Mos emas, Davolanmadi …).
+
+## Report shape — column → event source
+
+The detailed table is one structured row per action. Per-column source:
+`Action` = `ActionIcon` + bilingual word; `Created` = the scheduling event's
+`created_at`; `Start`/`Day` = the folded `CokeState` (`coke_start`,
+`coke_day`/total = `21×(1+ext)`); `Due` = the per-stage target via the FIX #2
+date-key scan (`start_date · appointment_date · scheduled_date · expected_date ·
+end_date · donor_expected_at · period_date · skip_date · not_flown_date ·
+new_*_date · verdict_date · rejection_date · joined_date · result_date · date ·
+submitted_at · cancel_date · stop_date · completion_date`, first present wins,
+missing → `—` never `?`); `Moved` = the reschedule/extension count; `Closed` +
+`Status` from the close event's reason (success reasons → 🟢, negatives → ❌,
+doctor reject → 🔴; `stopped_coke` with `auto_trigger` → 🟢 progress, not a
+stumble); `Full text` = `full_*` (donor reject `donor_full_*`). The full per-event
+payload-key catalog lives in `docs/potential/system/events-catalog.md`.
+
+Per-girl flags (💤 idle / 🛠 broken) + the furthest-stage sort + the summary
+state-at-window-end counts (🆕/🔖) come from the folded `CandidateRow` — never
+re-derived. Known MCP1 scope: a stage shows ONE block (current cycle); the live
+status + close sit on the block's LAST row, earlier reschedule rows keep their
+date with `Status = —`; per-reschedule intermediate dates are summarized via the
+`Moved` count rather than separate dated rows.
+
+## The report-shape fixes
+
+FIX #1 pure 🥚 Donor program; FIX #2 full date-key scan by priority (no `?`);
 FIX #3 🛫 counts `flown` OR `contact_joined_program`; FIX #4 archive
 `negative_event` exit row; FIX #5 exited-in-window predicate; FIX #6 donor reject
-text `donor_full_ru` on 🥼🥼 (not a global stop); FIX #7 COC `/42` only +
-auto-criteria ≥ 2 cesareans. Plus Table 4 (Источник → конверсия), Table 5
-(Программы), the per-manager summary line, funnel/failure column reorder with
-✈️ Вылет LAST, and the dropped «нет активности» token.
+text `donor_full_*` on 🥼🥼 (not a global stop); FIX #7 COC `/42` only +
+auto-criteria ≥ 2 cesareans. Plus the Source→conversion + Programs tables, the
+per-manager summary line, the funnel/failure column reorder with flight LAST, and
+the dropped "no-activity" token.
 
 ## QA surface (`qa/`)
 
