@@ -524,6 +524,17 @@ class MockTelegramBot:
         """Get the most recent bot message."""
         return self.chat_state.get_last_bot_message(self.chat_id)
 
+    def get_sent_documents(self) -> list[SentDocument]:
+        """Get all bot-sent documents in this chat (filename + caption)."""
+        return [
+            SentDocument(
+                filename=(m.document or {}).get("file_name"),
+                caption=m.text,
+            )
+            for m in self.chat_state.get_bot_messages(self.chat_id)
+            if m.document is not None
+        ]
+
     def get_message_count(self, include_deleted: bool = False) -> int:
         """Get total number of messages in chat."""
         return self.chat_state.get_message_count(self.chat_id, include_deleted)
