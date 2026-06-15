@@ -63,15 +63,6 @@ class QATemplates:
         )
 
     @staticmethod
-    def report_clarify() -> str:
-        # Ambiguous free-text dates on the general surface (design §«context-aware
-        # date interpretation»): one short clarification.
-        return _t(
-            ru="Собрать отчёт по Потенциальным за этот период?",
-            uz="Shu davr uchun Potensial bo'yicha hisobot yig'aymi?",
-        )
-
-    @staticmethod
     def could_not_answer() -> str:
         # Surface catch-all (design §2.8): the assistant has no Cancel button, so
         # the banner just invites a re-ask.

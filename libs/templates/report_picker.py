@@ -1,6 +1,7 @@
 """Shared period-picker for report tools (Потенциальные now, Обзвон in MCP2).
 All buttons BLUE (style="primary"). 6 fixed windows + ◀ Назад. The window
-labels are bilingual; the report's inner Russian-only content lives elsewhere."""
+labels are bilingual; the report's inner content (also bilingual) lives in
+potential/services/report/display_tokens.py."""
 
 from __future__ import annotations
 

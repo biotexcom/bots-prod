@@ -21,9 +21,10 @@ from potential.models.enums import (
     TrackBStageKind,
     TrackStateKind,
 )
-from potential.models.list_page import CandidateRow, ContactRow
+from potential.models.list_page import CandidateRow
 from potential.models.period_enums import PeriodKind
 from potential.models.report import ReportContactRow
+from potential.services.report.contact_fold import fold_report_contact
 from potential.services.report.display_tokens import (
     conv_col,
     entered_col,
@@ -39,7 +40,6 @@ from potential.services.report.display_tokens import (
     summary_sheet_title,
     total_row,
 )
-from potential.services.track_state.fold import build_candidate_row
 
 type _Grouped = dict[str, list[tuple[ReportContactRow, list[CandidateEvent]]]]
 type _Window = tuple[date, date]
@@ -183,16 +183,7 @@ def _failure_flags(win: list[CandidateEvent]) -> dict[str, bool]:
 def _fold(
     contact: ReportContactRow, events: list[CandidateEvent], end: date
 ) -> CandidateRow:
-    return build_candidate_row(
-        ContactRow(
-            id=contact.id,
-            name=contact.name,
-            pipeline_added_at=contact.pipeline_added_at,  # type: ignore[arg-type]
-            program_type=contact.program_type,
-        ),
-        events,
-        now=end,
-    )
+    return fold_report_contact(contact, events, end)
 
 
 def _conv(flown: int, entered: int) -> str:

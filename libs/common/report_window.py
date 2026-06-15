@@ -5,7 +5,6 @@ libs/common/timezone (see .claude/rules/timezone.md). The clock is reached via t
 
 from __future__ import annotations
 
-import calendar
 from datetime import date, timedelta
 from typing import Literal
 
@@ -48,10 +47,6 @@ def report_window(kind: WindowKind) -> tuple[date, date]:
             first_this = today.replace(day=1)
             last_prev = first_this - timedelta(days=1)
             return last_prev.replace(day=1), last_prev
-
-
-def month_last_day(year: int, month: int) -> date:
-    return date(year, month, calendar.monthrange(year, month)[1])
 
 
 def validate_window(start: date, end: date) -> None:

@@ -1,12 +1,13 @@
 """Per-girl detailed chain rows for the .xlsx.
 
 Walks `candidate_events` chronologically into one structured row per action, with
-`↳` sub-rows for reschedules/extensions and exit rows last (manager-pipeline-
-report.md §«Columns»/§«Row rules»/§«Exit rows»). The girl-level flags
-(💤 idle) come from the folded `CandidateRow` (reuse, never re-derive — the fold
-is the single source); per-row open/closed status is read off each row's own
-close event via `status_circle` semantics. Icons are VERBATIM from `ActionIcon`
-so the file matches the screens 1:1.
+`↳` sub-rows for reschedules/extensions and exit rows last (docs/qa/system/
+report.md §«Columns»/§«Row rules»/§«Exit rows»). The girl-level flags (💤 idle)
+come from the folded `CandidateRow` (reuse, never re-derive — the fold is the
+single source). Per-row closed status is a local per-event literal mapping
+(🟢/❌/🔴); the live open status (🟡/🟠) is computed inline from the fold's due
+dates (`_apply_open_status`). Icons are VERBATIM from `ActionIcon` so the file
+matches the screens 1:1.
 
 Known scope (MCP1): a stage shows ONE block (the current cycle); the live
 status + close sit on the block's LAST row, earlier reschedule rows keep their
@@ -24,8 +25,10 @@ from libs.i18n import _t, current_lang
 from potential.features.potential_pipeline.render.action_icon import ActionIcon
 from potential.models.candidate_event import CandidateEvent
 from potential.models.enums import EventType, PriorityGroup
-from potential.models.list_page import ContactRow
+from potential.models.list_page import CandidateRow
 from potential.models.report import ReportContactRow
+from potential.models.track_state import CokeState
+from potential.services.report.contact_fold import fold_report_contact
 from potential.services.report.display_tokens import (
     DASH,
     action_label,
@@ -40,7 +43,6 @@ from potential.services.report.display_tokens import (
     subrow_extension,
     subrow_reschedule,
 )
-from potential.services.track_state.fold import build_candidate_row
 
 # FIX #2: every payload key that can hold a date, scanned by priority (first
 # present wins) — mirrors the advisor HISTORY date-key scan, kills the «?» bug.
@@ -159,17 +161,7 @@ def _full(payload: dict[str, Any], *, donor: bool = False) -> str:
 def build_detail_rows(
     contact: ReportContactRow, events: list[CandidateEvent], *, now: date
 ) -> list[RowOut]:
-    pipeline_added = contact.pipeline_added_at
-    folded = build_candidate_row(
-        ContactRow(
-            id=contact.id,
-            name=contact.name,
-            pipeline_added_at=pipeline_added,  # type: ignore[arg-type]
-            program_type=contact.program_type,
-        ),
-        events,
-        now=now,
-    )
+    folded = fold_report_contact(contact, events, now)
 
     blocks: list[_Block] = []
     open_block: dict[ActionIcon, _Block] = {}
@@ -543,7 +535,9 @@ def _archive_text(payload: dict[str, Any]) -> str:
     return str(crit) if crit else DASH
 
 
-def _apply_coke_state(folded: Any, open_block: dict[ActionIcon, _Block]) -> None:
+def _apply_coke_state(
+    folded: CandidateRow, open_block: dict[ActionIcon, _Block]
+) -> None:
     block = open_block.get(ActionIcon.COKE)
     coke = folded.coke
     if block is None or coke.coke_start is None:
@@ -556,7 +550,7 @@ def _apply_coke_state(folded: Any, open_block: dict[ActionIcon, _Block]) -> None
 
 
 def _apply_open_status(
-    folded: Any, open_block: dict[ActionIcon, _Block], now: date
+    folded: CandidateRow, open_block: dict[ActionIcon, _Block], now: date
 ) -> None:
     """For each stage still OPEN at window end, put the live 🟡/🟠 on its last
     row (read from the folded state's due so it matches the card exactly)."""
@@ -584,7 +578,7 @@ def _apply_open_status(
             live.status = f"🟠 {(now - due).days} {_t(ru='д', uz='kun')}"
 
 
-def _coke_open_status(coke: Any) -> str:
+def _coke_open_status(coke: CokeState) -> str:
     if coke.coke_start is None:
         return "🟡"
     total = _COKE_BASE_DAYS * (1 + coke.extension_count)
@@ -602,14 +596,14 @@ def _has_actions(events: list[CandidateEvent]) -> bool:
     return any(ev.event_type != EventType.ADDED_TO_PIPELINE for ev in events)
 
 
-def _girl_flag(folded: Any) -> str:
+def _girl_flag(folded: CandidateRow) -> str:
     return flag_idle() if folded.priority_group == PriorityGroup.IDLE else ""
 
 
 def _flatten(
     contact: ReportContactRow,
     events: list[CandidateEvent],
-    folded: Any,
+    folded: CandidateRow,
     blocks: list[_Block],
     exits: list[_Line],
 ) -> list[RowOut]:

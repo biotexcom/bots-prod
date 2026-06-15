@@ -29,7 +29,6 @@ def test_report_strings_present() -> None:
     assert QATemplates.building_report()
     assert QATemplates.empty_report()
     assert QATemplates.report_caption("этот месяц")
-    assert QATemplates.report_clarify()
 
 
 def test_report_strings_uz_branch() -> None:

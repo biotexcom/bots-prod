@@ -17,9 +17,10 @@ from libs.excel import ReportWorkbook, SheetSpec
 from libs.i18n import _t, current_lang
 from potential.errors import ReportBuildError
 from potential.models.candidate_event import CandidateEvent
-from potential.models.list_page import ContactRow
+from potential.models.list_page import CandidateRow
 from potential.models.report import ReportContactRow, ReportFile
 from potential.repositories.protocols import EventBulkReader, ReportContactsReader
+from potential.services.report.contact_fold import fold_report_contact
 from potential.services.report.detailed_rows import build_detail_rows, rows_to_cells
 from potential.services.report.display_tokens import COLUMN_COUNT, column_headers
 from potential.services.report.summary_tables import (
@@ -27,7 +28,6 @@ from potential.services.report.summary_tables import (
     manager_summary_line,
     summary_to_sheets,
 )
-from potential.services.track_state.fold import build_candidate_row
 
 # Infra/render failures wrapped at the service boundary into ReportBuildError
 # (mirrors ReassignService/ArchiveWriteError). Bugs (KeyError/TypeError/…) are
@@ -142,16 +142,7 @@ class PipelineReportService:
 def _compact_girl(
     contact: ReportContactRow, events: list[CandidateEvent], end: date
 ) -> dict[str, Any]:
-    folded = build_candidate_row(
-        ContactRow(
-            id=contact.id,
-            name=contact.name,
-            pipeline_added_at=contact.pipeline_added_at,  # type: ignore[arg-type]
-            program_type=contact.program_type,
-        ),
-        events,
-        now=end,
-    )
+    folded = fold_report_contact(contact, events, end)
     note_key = "full_uz" if current_lang() == "uz" else "full_ru"
     notes = [
         str(e.payload.get(note_key) or e.payload.get("full_ru"))
@@ -167,7 +158,7 @@ def _compact_girl(
     }
 
 
-def _compact_status(folded: Any) -> str:
+def _compact_status(folded: CandidateRow) -> str:
     from potential.models.enums import CardMode
 
     if folded.card_mode == CardMode.IN_PROGRAM:

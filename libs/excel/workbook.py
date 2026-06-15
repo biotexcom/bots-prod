@@ -9,14 +9,23 @@ import io
 from dataclasses import dataclass, field
 
 from openpyxl import Workbook
+from openpyxl.cell.cell import ILLEGAL_CHARACTERS_RE
 from openpyxl.styles import Alignment, Font
 from openpyxl.utils import get_column_letter
 from openpyxl.worksheet.worksheet import Worksheet
 
-# Excel hard cap on a column width unit.
+# Chosen readability cap on a column width unit (Excel's own hard cap is 255).
 _MAX_WIDTH: float = 80.0
 _WRAP_WIDTH: float = 60.0
 _PADDING: float = 2.0
+
+
+def _clean(value: object) -> object:
+    """Strip control chars openpyxl rejects (a girl's free-text note can carry
+    them) so a single bad byte never aborts the whole report build."""
+    if isinstance(value, str):
+        return ILLEGAL_CHARACTERS_RE.sub("", value)
+    return value
 
 
 @dataclass(frozen=True, slots=True)
@@ -47,11 +56,19 @@ class ReportWorkbook:
         self._fill(ws, spec)
 
     def _fill(self, ws: Worksheet, spec: SheetSpec) -> None:
+        width = len(spec.headers)
         ws.append(spec.headers)
         for cell in ws[1]:
             cell.font = Font(bold=True)
-        for row in spec.rows:
-            ws.append(row)
+        for i, row in enumerate(spec.rows):
+            if len(row) != width:
+                # A ragged row means data lands under the wrong header — a silent
+                # analytics corruption. Fail loudly instead.
+                raise ValueError(
+                    f"sheet {spec.title!r} row {i} has {len(row)} cells, "
+                    f"expected {width}"
+                )
+            ws.append([_clean(c) for c in row])
         ws.freeze_panes = "A2"
         last_col = get_column_letter(len(spec.headers))
         ws.auto_filter.ref = f"A1:{last_col}{ws.max_row}"
