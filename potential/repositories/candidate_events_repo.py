@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from collections.abc import Sequence
 from typing import Any
 
@@ -12,6 +13,25 @@ from potential.models.candidate_event import CandidateEvent
 from potential.models.enums import EventType, FilterCategory
 
 logger = structlog.get_logger(__name__)
+
+
+def _normalize_payload(raw: Any) -> dict[str, Any]:
+    """A jsonb payload must be an object. Six legacy `contact_reassigned` rows
+    were double-encoded (a JSON *string* holding the JSON object), so asyncpg
+    decodes them to `str` — recover the dict, and guard any other shape to `{}`
+    so one malformed row never crashes a read (the report folds `.get()` over
+    every payload). Recovering the dict keeps the real data (e.g. the reassign
+    target name) visible."""
+    if isinstance(raw, dict):
+        return raw
+    if isinstance(raw, str):
+        try:
+            parsed = json.loads(raw)
+        except (ValueError, TypeError):
+            return {}
+        if isinstance(parsed, dict):
+            return parsed
+    return {}
 
 
 def _row_to_event(row: asyncpg.Record) -> CandidateEvent | None:
@@ -40,7 +60,7 @@ def _row_to_event(row: asyncpg.Record) -> CandidateEvent | None:
         id=row["id"],
         contact_id=row["contact_id"],
         event_type=event_type,
-        payload=row["payload"],
+        payload=_normalize_payload(row["payload"]),
         created_at=row["created_at"],
         created_by=row["created_by"],
     )
