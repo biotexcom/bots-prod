@@ -23,7 +23,7 @@ async def test_report_emits_built_event() -> None:
     from datetime import UTC, datetime
 
     from potential.models.candidate_event import CandidateEvent
-    from potential.models.enums import EventType
+    from potential.models.enums import EventType, ProgramType
     from potential.models.report import ReportContactRow
     from potential.services.pipeline_report_service import PipelineReportService
 
@@ -31,7 +31,7 @@ async def test_report_emits_built_event() -> None:
         id=1,
         name="Лола",
         source=None,
-        program_type="surrogate",
+        program_type=ProgramType.SURROGATE,
         pipeline_added_at=datetime(2026, 6, 1, tzinfo=UTC),
         assigned_to=111,
         status="hot",

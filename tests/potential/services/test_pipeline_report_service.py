@@ -8,7 +8,7 @@ import openpyxl
 import pytest
 
 from potential.models.candidate_event import CandidateEvent
-from potential.models.enums import EventType
+from potential.models.enums import EventType, ProgramType
 from potential.models.report import ReportContactRow
 from potential.services.pipeline_report_service import PipelineReportService
 
@@ -18,7 +18,7 @@ def _contact() -> ReportContactRow:
         id=1,
         name="Лола",
         source=None,
-        program_type="surrogate",
+        program_type=ProgramType.SURROGATE,
         pipeline_added_at=datetime(2026, 6, 1, tzinfo=UTC),
         assigned_to=111,
         status="hot",
@@ -166,7 +166,7 @@ async def test_compact_status_in_program() -> None:
         id=1,
         name="Гуля",
         source=None,
-        program_type="surrogate",
+        program_type=ProgramType.SURROGATE,
         pipeline_added_at=datetime(2026, 6, 1, tzinfo=UTC),
         assigned_to=111,
         status="hot",

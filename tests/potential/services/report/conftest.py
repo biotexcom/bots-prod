@@ -12,7 +12,7 @@ from typing import Any
 import pytest
 
 from potential.models.candidate_event import CandidateEvent
-from potential.models.enums import EventType
+from potential.models.enums import EventType, ProgramType
 from potential.models.report import ReportContactRow
 
 type _Grouped = dict[str, list[tuple[ReportContactRow, list[CandidateEvent]]]]
@@ -47,7 +47,7 @@ def make_report_contact() -> Callable[..., ReportContactRow]:
             id=id,
             name=name,
             source=source,
-            program_type=program_type,
+            program_type=ProgramType(program_type) if program_type else None,
             pipeline_added_at=datetime(2026, 6, 1, tzinfo=UTC),
             assigned_to=assigned_to,
             status=status,

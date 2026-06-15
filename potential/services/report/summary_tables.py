@@ -18,6 +18,7 @@ from potential.models.enums import (
     CardMode,
     EventType,
     PriorityGroup,
+    ProgramType,
     TrackBStageKind,
     TrackStateKind,
 )
@@ -340,8 +341,16 @@ def build_summary_tables(grouped: _Grouped, *, window: _Window) -> SummaryTables
     )
 
 
-def _program_idx(program_type: str | None) -> int:
-    return {"surrogate": 0, "donor": 1, "surrogate_donor": 2}.get(program_type or "", 3)
+def _program_idx(program_type: ProgramType | None) -> int:
+    match program_type:
+        case ProgramType.SURROGATE:
+            return 0
+        case ProgramType.DONOR:
+            return 1
+        case ProgramType.SURROGATE_DONOR:
+            return 2
+        case None:
+            return 3  # «— не выбрана»
 
 
 def _disposition(events: list[CandidateEvent]) -> str | None:

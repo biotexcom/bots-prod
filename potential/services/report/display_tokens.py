@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from libs.i18n import _t
 from potential.features.potential_pipeline.render.action_icon import ActionIcon
+from potential.models.enums import ProgramType
 
 
 def column_headers() -> list[str]:
@@ -35,15 +36,15 @@ def column_headers() -> list[str]:
 COLUMN_COUNT: int = 14
 
 
-def program_token(program_type: str | None) -> str:
+def program_token(program_type: ProgramType | None) -> str:
     match program_type:
-        case "surrogate":
+        case ProgramType.SURROGATE:
             return _t(ru="🤰 Сурмама", uz="🤰 Surma'ma")
-        case "surrogate_donor":
+        case ProgramType.SURROGATE_DONOR:
             return _t(ru="🤰🥚 Сурмама + донор", uz="🤰🥚 Surma'ma + donor")
-        case "donor":
+        case ProgramType.DONOR:
             return _t(ru="🥚 Донор", uz="🥚 Donor")
-        case _:
+        case None:
             return _t(ru="—", uz="—")
 
 
