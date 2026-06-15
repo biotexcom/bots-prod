@@ -1,0 +1,141 @@
+"""Report surface handlers: Home [📊] → period picker → .xlsx document.
+
+Two states edited in place on the assistant's main message (Home ↔ picker); the
+file is ALWAYS a separate document message (text cannot be edited into a
+document). The button path NEVER touches Claude — it calls
+`PipelineReportService` directly (works when the Agent SDK pool is exhausted).
+"""
+
+from __future__ import annotations
+
+import asyncpg
+import structlog
+from aiogram import Bot, F, Router
+from aiogram.types import BufferedInputFile, CallbackQuery, Message
+from dishka.integrations.aiogram import FromDishka, inject
+
+from libs.common.report_window import WindowKind, report_window
+from libs.i18n import _t
+from libs.telegram.llm_message import send_llm_text
+from libs.templates.report_picker import (
+    ReportPeriodCb,
+    build_period_keyboard,
+    period_picker_title,
+)
+from potential.errors import ReportBuildError
+from potential.services.pipeline_report_service import PipelineReportService
+from qa.features.qa_assistant.report_view import ReportOpenCb, build_home_keyboard
+from qa.features.qa_assistant.templates import QATemplates
+from qa.repositories.redis_qa_session import RedisQASession
+
+logger = structlog.get_logger(__name__)
+
+
+def _window_phrase(kind: WindowKind) -> str:
+    match kind:
+        case "today":
+            return _t(ru="сегодня", uz="bugun")
+        case "yesterday":
+            return _t(ru="вчера", uz="kecha")
+        case "last_7d":
+            return _t(ru="7 дней", uz="7 kun")
+        case "last_14d":
+            return _t(ru="14 дней", uz="14 kun")
+        case "this_month":
+            return _t(ru="этот месяц", uz="shu oy")
+        case "last_month":
+            return _t(ru="прошлый месяц", uz="o'tgan oy")
+
+
+async def show_picker(message: Message) -> None:
+    await message.edit_text(
+        period_picker_title(), reply_markup=build_period_keyboard(), parse_mode="HTML"
+    )
+
+
+async def back_to_home(message: Message) -> None:
+    await message.edit_text(
+        QATemplates.enter_prompt(), reply_markup=build_home_keyboard(),
+        parse_mode="HTML",
+    )
+
+
+async def build_and_send(
+    *,
+    telegram_id: int,
+    kind: WindowKind,
+    bot: Bot,
+    message: Message,
+    report_service: PipelineReportService,
+    qa_session: RedisQASession,
+) -> None:
+    logger.info("report_requested", tid=telegram_id, kind=kind)
+    await message.edit_text(QATemplates.building_report(), parse_mode=None)
+    start, end = report_window(kind)
+    try:
+        report = await report_service.build_file(start, end, kind=kind)
+    except (ReportBuildError, asyncpg.PostgresError, asyncpg.InterfaceError, OSError):
+        # No silent failure (logging.md §5): reply a bilingual fallback AND
+        # logger.exception so the error topic forwards it.
+        logger.exception("report_failed", tid=telegram_id, kind=kind)
+        fallback_msgs = await send_llm_text(
+            bot, telegram_id,
+            _t(ru="⚠️ Не получилось собрать отчёт, попробуйте позже.",
+               uz="⚠️ Hisobotni yig'ib bo'lmadi, keyinroq urinib ko'ring."),
+        )
+        for msg in fallback_msgs:
+            await qa_session.add_msg_id(telegram_id, msg.message_id)
+        await back_to_home(message)
+        return
+    if report is None:
+        empty_msgs = await send_llm_text(bot, telegram_id, QATemplates.empty_report())
+        for msg in empty_msgs:
+            await qa_session.add_msg_id(telegram_id, msg.message_id)
+        await back_to_home(message)
+        return
+    sent = await bot.send_document(
+        telegram_id,
+        BufferedInputFile(report.data, filename=report.filename),
+        caption=QATemplates.report_caption(_window_phrase(kind)),
+    )
+    await qa_session.add_msg_id(telegram_id, sent.message_id)
+    await back_to_home(message)
+
+
+def create_report_router() -> Router:
+    router = Router(name="qa_report")
+
+    @router.callback_query(ReportOpenCb.filter())
+    async def on_open(callback: CallbackQuery) -> None:
+        if isinstance(callback.message, Message):
+            await show_picker(callback.message)
+
+    @router.callback_query(ReportPeriodCb.filter(F.kind == "back"))
+    async def on_back(callback: CallbackQuery) -> None:
+        if isinstance(callback.message, Message):
+            await back_to_home(callback.message)
+
+    @router.callback_query(ReportPeriodCb.filter())
+    @inject
+    async def on_pick(
+        callback: CallbackQuery,
+        callback_data: ReportPeriodCb,
+        report_service: FromDishka[PipelineReportService],
+        qa_session: FromDishka[RedisQASession],
+    ) -> None:
+        if not isinstance(callback.message, Message) or callback.bot is None:
+            return
+        kind = callback_data.kind
+        if kind == "back":  # defensive — handled by on_back above
+            await back_to_home(callback.message)
+            return
+        await build_and_send(
+            telegram_id=callback.from_user.id,
+            kind=kind,
+            bot=callback.bot,
+            message=callback.message,
+            report_service=report_service,
+            qa_session=qa_session,
+        )
+
+    return router

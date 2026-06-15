@@ -5,6 +5,7 @@ from typing import TYPE_CHECKING
 from aiogram import Router
 
 from qa.features.qa_assistant.handlers.handler import create_qa_router
+from qa.features.qa_assistant.handlers.report_handler import create_report_router
 
 if TYPE_CHECKING:
     from libs.middleware import ContentFilterMiddleware
@@ -38,4 +39,7 @@ def register_all(
             ),
         )
 
+    # Report router FIRST: its callback handlers (repopen / rep:*) must match
+    # before the question text handler. Callback-only — registers no content-state.
+    parent.include_router(create_report_router())
     parent.include_router(create_qa_router())
