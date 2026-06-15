@@ -7,6 +7,8 @@ every string here is the «Display tokens» table verbatim."""
 
 from __future__ import annotations
 
+from potential.features.potential_pipeline.render.action_icon import ActionIcon
+
 COLUMN_HEADERS_RU: list[str] = [
     "Девушка", "Источник", "Заявка", "Добавлена", "Программа", "Действие",
     "Создано", "Старт", "День", "Срок", "Перенос", "Закрыто", "Статус",
@@ -65,3 +67,39 @@ def entry_token_ru(disposition: str | None) -> str:
 
 # Re-entry tag appended to the Entry cell (manager-pipeline-report.md «Re-entry»).
 REENTRY_TAG_RU: str = "повторно"
+
+# RU action labels (manager-pipeline-report.md «Display tokens»; icons VERBATIM
+# from ActionIcon so they match the card/list 1:1).
+_ACTION_WORD_RU: dict[ActionIcon, str] = {
+    ActionIcon.PERIOD: "Месячные",
+    ActionIcon.COKE: "КОК",
+    ActionIcon.ANALYSES: "Анализы",
+    ActionIcon.DOCTOR_1ST: "Врач 1",
+    ActionIcon.TREATMENT: "Лечение",
+    ActionIcon.DOCTOR_2ND: "Врач 2 (донор)",
+    ActionIcon.OTHER: "Другое",
+    ActionIcon.DIF: "ДИФ-инъекция",
+    ActionIcon.FLIGHT: "Вылет",
+}
+
+
+def action_label_ru(
+    icon: ActionIcon, *, repeat: bool = False, supplement: bool = False
+) -> str:
+    word = _ACTION_WORD_RU[icon]
+    if repeat:
+        word = f"{word} (повтор)"
+    elif supplement:
+        word = f"{word} (дополнение)"
+    return f"{icon.value} {word}"
+
+
+# Sub-row + exit-row labels (manager-pipeline-report.md «Action» catalog).
+SUBROW_RESCHEDULE_RU: str = "↳ перенос"
+SUBROW_EXTENSION_RU: str = "↳ продление"
+EXIT_ARCHIVE_RU: str = "🗑 Архив"
+EXIT_TO_CALLING_RU: str = "↩️ В обзвон"
+EXIT_REASSIGNED_RU: str = "🔄 Передана"
+FLAG_IDLE_RU: str = "💤"
+FLAG_BROKEN_RU: str = "🛠"
+DASH: str = "—"
