@@ -121,7 +121,16 @@ class FakeTelegramServer:
             post_data = await request.post()
             result: dict[str, Any] = {}
             for key, value in post_data.items():
-                if isinstance(value, str) and value and value[0] in "{[":
+                # Uploaded files (aiogram BufferedInputFile) arrive as FileField
+                # under a random attach name (the `document` field is then the
+                # string `attach://<name>`). Preserve every upload's filename
+                # keyed `<name>_filename` so handlers can resolve the attach
+                # reference and echo the real name back (e.g. the report .xlsx).
+                filename = getattr(value, "filename", None)
+                if filename is not None:
+                    result[f"{key}_filename"] = filename
+                    result[key] = value
+                elif isinstance(value, str) and value and value[0] in "{[":
                     try:
                         result[key] = json.loads(value)
                     except json.JSONDecodeError:

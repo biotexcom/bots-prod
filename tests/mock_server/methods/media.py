@@ -70,6 +70,21 @@ def _make_video_note_data(file_id: str) -> dict[str, Any]:
     }
 
 
+def _resolve_upload_filename(data: dict[str, Any], field: str) -> str | None:
+    """Resolve a media field's uploaded filename. aiogram sends the field as
+    `attach://<name>` and the file (with its filename) under `<name>` — the
+    server parser records it as `<name>_filename`. Falls back to a direct
+    `<field>_filename` when the file was sent inline."""
+    ref = data.get(field)
+    if isinstance(ref, str) and ref.startswith("attach://"):
+        attach_name = ref[len("attach://"):]
+        name = data.get(f"{attach_name}_filename")
+        if isinstance(name, str):
+            return name
+    direct = data.get(f"{field}_filename")
+    return direct if isinstance(direct, str) else None
+
+
 def _make_document_data(file_id: str) -> dict[str, Any]:
     """Create fake document data."""
     return {
@@ -299,6 +314,9 @@ def handle_send_document(
 
     file_id = f"document_{int(time.time())}"
     document_data = _make_document_data(file_id)
+    upload_name = _resolve_upload_filename(data, "document")
+    if upload_name:
+        document_data["file_name"] = upload_name
 
     stored = chat_state.add_message(
         chat_id=chat_id,

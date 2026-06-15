@@ -6,6 +6,7 @@ Includes forum topic support for koki-bot group topic testing.
 """
 
 import logging
+from dataclasses import dataclass
 from typing import Any
 
 from aiogram import Bot, Dispatcher
@@ -134,6 +135,14 @@ class NoMessagesError(Exception):
     """Raised when trying to access messages in an empty chat."""
 
 
+@dataclass(frozen=True, slots=True)
+class SentDocument:
+    """A bot-sent document as the mock captured it (filename + caption)."""
+
+    filename: str | None
+    caption: str | None
+
+
 class MockBot:
     """
     Lightweight mock Bot for service/worker tests.
@@ -205,6 +214,17 @@ class MockBot:
     def get_callback_answers(self) -> list[TrackedRequest]:
         """Get all answerCallbackQuery requests."""
         return self._server.tracker.get_answer_callback_query_requests()
+
+    def get_sent_documents(self, chat_id: int) -> list[SentDocument]:
+        """Get all bot-sent documents in a chat (filename + caption preserved)."""
+        return [
+            SentDocument(
+                filename=(m.document or {}).get("file_name"),
+                caption=m.text,
+            )
+            for m in self._server.chat_state.get_bot_messages(chat_id)
+            if m.document is not None
+        ]
 
     def clear(self) -> None:
         """Clear all tracked requests and chat state."""
