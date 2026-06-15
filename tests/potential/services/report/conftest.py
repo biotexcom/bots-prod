@@ -178,3 +178,49 @@ def folded_double_analyses(
         _ev(5, EventType.ANALYSIS_SUBMITTED, {"submitted_at": "2026-06-08"}, day=8),
     ]
     return _grouped(contact, events)
+
+
+@pytest.fixture
+def reassigned_only(
+    make_report_contact: Callable[..., ReportContactRow],
+) -> _Grouped:
+    # Decision (design §Table 3): reassignment is NOT an exit — she stays in the
+    # system under another manager, shown for transparency only.
+    contact = make_report_contact(id=20, name="Дилноза")
+    events = [
+        _ev(1, EventType.ADDED_TO_PIPELINE, {"disposition": "wants_program"}, day=1),
+        _ev(2, EventType.CONTACT_REASSIGNED, {"reason_code": "reassigned"}, day=8),
+    ]
+    return _grouped(contact, events)
+
+
+@pytest.fixture
+def doctor1_rejected(
+    make_report_contact: Callable[..., ReportContactRow],
+) -> _Grouped:
+    # Doctor-1 reject (🔴) is a 🥼 Не подходит failure (Table 2).
+    contact = make_report_contact(id=21, name="Феруза")
+    events = [
+        _ev(1, EventType.ADDED_TO_PIPELINE, {"disposition": "wants_program"}, day=1),
+        _ev(2, EventType.ANALYSIS_RESULT, {"verdict": "rejected"}, day=6),
+    ]
+    return _grouped(contact, events)
+
+
+@pytest.fixture
+def overdue_analyses_grouped(
+    make_report_contact: Callable[..., ReportContactRow],
+) -> _Grouped:
+    # One open analyses stage whose appointment is past `now` → 🟠 overdue,
+    # not 💤 idle (an action is assigned).
+    contact = make_report_contact(id=22, name="Озода")
+    events = [
+        _ev(1, EventType.ADDED_TO_PIPELINE, {"disposition": "wants_program"}, day=1),
+        _ev(
+            2,
+            EventType.ACTION_SCHEDULED,
+            {"kind": "analysis", "appointment_date": "2026-06-05"},
+            day=2,
+        ),
+    ]
+    return _grouped(contact, events)

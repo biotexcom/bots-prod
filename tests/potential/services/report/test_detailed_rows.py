@@ -1,11 +1,26 @@
 from __future__ import annotations
 
 from collections.abc import Callable
-from datetime import date
+from datetime import UTC, date, datetime
+from typing import Any
 
 from potential.models.candidate_event import CandidateEvent
+from potential.models.enums import EventType
 from potential.models.report import ReportContactRow
 from potential.services.report.detailed_rows import build_detail_rows
+
+
+def _ev(
+    eid: int, etype: EventType, payload: dict[str, Any], day: int
+) -> CandidateEvent:
+    return CandidateEvent(
+        id=eid,
+        contact_id=1,
+        event_type=etype,
+        payload=payload,
+        created_at=datetime(2026, 6, day, tzinfo=UTC),
+        created_by=1,
+    )
 
 
 def test_closed_period_row_is_green(
@@ -21,6 +36,7 @@ def test_closed_period_row_is_green(
     assert first.name.endswith("Лола")
     assert first.source == "📞 Обзвон"
     assert first.entry == "🟢 Хочет в программу"
+    assert first.closed == "05.06"  # close date renders, never «?»
 
 
 def test_overdue_open_analyses_shows_orange_with_days(
@@ -44,3 +60,29 @@ def test_donor_reject_is_red_not_global_stop(
     # NOT a global stop: program column still shows the stored surrogate_donor
     assert rows[0].program == "🤰🥚 Сурмама + донор"
     assert doc2.full_text != "—"  # donor_full_ru rendered (FIX #6)
+
+
+def test_reschedule_subrow_due_resolved_from_alt_date_key(
+    make_report_contact: Callable[..., ReportContactRow],
+) -> None:
+    # FIX #2: a reschedule carries the new date under `new_appointment_date`;
+    # _resolve_date scans all date keys so the moved row shows a real date, not «?».
+    contact = make_report_contact(id=4, name="Сабина")
+    events = [
+        _ev(1, EventType.ADDED_TO_PIPELINE, {"disposition": "wants_program"}, 1),
+        _ev(
+            2,
+            EventType.ACTION_SCHEDULED,
+            {"kind": "analysis", "appointment_date": "2026-06-03"},
+            2,
+        ),
+        _ev(
+            3,
+            EventType.ACTION_EXTENDED,
+            {"previous_event_id": 2, "new_appointment_date": "2026-06-09"},
+            5,
+        ),
+    ]
+    rows = build_detail_rows(contact, events, now=date(2026, 6, 15))
+    moved = next(r for r in rows if r.action.startswith("↳"))
+    assert moved.due == "09.06"

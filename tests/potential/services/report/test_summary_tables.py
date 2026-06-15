@@ -4,9 +4,13 @@ from datetime import date
 
 from potential.models.candidate_event import CandidateEvent
 from potential.models.report import ReportContactRow
-from potential.services.report.summary_tables import build_summary_tables
+from potential.services.report.summary_tables import (
+    build_summary_tables,
+    manager_summary_line,
+)
 
 type _Grouped = dict[str, list[tuple[ReportContactRow, list[CandidateEvent]]]]
+_WINDOW = (date(2026, 6, 1), date(2026, 6, 15))
 
 
 def test_flown_counts_join_without_flight_row(
@@ -42,3 +46,41 @@ def test_distinct_girls_not_event_count(
     funnel = tables.funnel
     an_col = funnel.headers.index("🧪")
     assert funnel.rows[-1][an_col] == 1  # one girl, two analyses → counts once
+
+
+def test_reassignment_not_counted_as_exit(reassigned_only: _Grouped) -> None:
+    # Decision: a reassigned girl is NOT a loss; she appears only in the 🔄 column.
+    tables = build_summary_tables(reassigned_only, window=_WINDOW)
+    exits = tables.exits
+    left_idx = exits.headers.index("Ушло")
+    reassign_idx = exits.headers.index("🔄 передано (не потеря)")
+    total = exits.rows[-1]
+    assert total[left_idx] == 0
+    assert total[reassign_idx] == 1
+
+
+def test_doctor1_reject_counts_as_failure(doctor1_rejected: _Grouped) -> None:
+    # 🥼 Не подходит = a Doctor-1 reject verdict in the window.
+    tables = build_summary_tables(doctor1_rejected, window=_WINDOW)
+    failures = tables.failures
+    idx = failures.headers.index("🥼 Не подходит")
+    assert failures.rows[-1][idx] == 1
+
+
+def test_manager_summary_line_counts_join_as_flown(
+    folded_join_no_flight: _Grouped,
+) -> None:
+    # FIX #3 also applies to the per-manager summary line: a joined-program girl
+    # with no flight row still counts as 🛫 flown.
+    items = next(iter(folded_join_no_flight.values()))
+    line = manager_summary_line("Сабина", items, now=date(2026, 6, 15))
+    assert "🛫 1" in line
+
+
+def test_manager_summary_line_counts_overdue_not_idle(
+    overdue_analyses_grouped: _Grouped,
+) -> None:
+    items = next(iter(overdue_analyses_grouped.values()))
+    line = manager_summary_line("Сабина", items, now=date(2026, 6, 15))
+    assert "🟠 1" in line  # overdue
+    assert "💤 0" in line  # not idle
