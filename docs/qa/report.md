@@ -57,17 +57,17 @@ The whole file is built in the language of the manager who pressed the button: a
 ## 5. What is inside — the sheets
 
 - **A summary sheet** — five small tables (see §10): the funnel, where girls stumble, who left and why, which ad channel converts, and the program split.
-- **One sheet per manager** — every girl that manager had in the period, each with her full chain of steps, with a one-line summary at the top (how many girls, how many flew with the conversion %, how many overdue, how many idle, the average cycle length in days).
+- **One sheet per manager** — every girl that manager had in the period, each with her full chain of steps.
 
-**Why one sheet per manager plus a summary:** the summary answers "how is the team doing" at a glance, while each manager's own sheet is the detail she works from. Splitting them keeps the overview readable and lets each manager find her girls without scrolling through everyone else's.
+**Why one sheet per manager plus the summary:** the summary answers "how is the team doing" at a glance, while each manager's own sheet is the detail she works from. Splitting them keeps the overview readable and lets each manager find her girls without scrolling through everyone else's.
 
 ## 6. The detailed table — columns
 
-Each girl's block has these columns (one meaning each). The first row of a girl carries her own fields (Girl / Source / Entry / Added / Program); a `↳` sub-row leaves them blank.
+Each girl's block has these columns (one meaning each). The first row of a girl carries her own fields (Girl / Source / Entry / Added / Program); a `↳` sub-row leaves them blank. The **Girl** name and the **Full text** note are shown in **bold** (normal size, like the rest of the text), and on the summary sheet the **Manager** column is bold too — so the eye finds the name and the note quickly.
 
 | Column | What it shows |
 |---|---|
-| Girl | full name; a `↳` on a sub-row; a 🛠 (broken data) or 💤 (idle) flag prepended |
+| Girl | full name (bold); a `↳` on a sub-row |
 | Source | where she came from (📞 Calling / 📣 Telegram ad / 💬 WhatsApp ad / `—`) |
 | Entry | how she entered the pipeline (🟢 Wants the program / 💬 Thinking / ➕ Added manually / 🆕 No actions) |
 | Added | the date she entered the pipeline |
@@ -93,7 +93,6 @@ Each girl's block has these columns (one meaning each). The first row of a girl 
 | 🟢 | closed well (period came, course finished, analyses submitted, treatment done, doctor approved, DIF done) and every pipeline exit |
 | ❌ | closed negatively (cancelled, no-show, course stopped, not treated, DIF skipped, not flown) |
 | 🔴 | a doctor rejected (1st or 2nd) — shown apart from ❌ |
-| 🛠 | broken data — a saved value the bot can no longer read; the row is shown, not hidden |
 
 On a reschedule the live status sits on the LAST `↳` row; the earlier row keeps its date with the status blank. Pipeline exits (🗑 / ↩️ / 🔄 / ✈️ flown) are always 🟢.
 
@@ -101,24 +100,23 @@ On a reschedule the live status sits on the LAST `↳` row; the earlier row keep
 
 ## 8. Order of girls (sorting)
 
-The report answers "who is furthest along". Within each manager's sheet the order is:
-1. 🛠 broken data — first, so the owner fixes it.
-2. 🆕 fresh (entered, nothing assigned yet) — newest first.
-3. Active girls — by the furthest stage they reached in the current cycle, even if that step is already closed (a girl whose 💉 DIF is done and who is now on 💊 COC still ranks at 💉). Within one stage, the most urgent open step decides — overdue first.
+The report opens with the wins, then the girls in work, then the ones who left. Within each manager's sheet the order is:
+1. ✈️ flown (joined the program) — at the very top, the successes first.
+2. Active girls — by the furthest stage they reached in the current cycle, even if that step is already closed (a girl whose 💉 DIF is done and who is now on 💊 COC still ranks at 💉). Within one stage, the most urgent open step decides — overdue first.
+3. 🆕 fresh (entered, nothing assigned yet) — newest first.
 4. 💤 idle (all steps closed, nothing open, not gone) — below all active girls.
-5. Exited — at the very bottom in four tiers: ✈️ flown → 🔄 reassigned → ↩️ returned to calling → 🗑 archived.
+5. Exited — at the very bottom: 🔄 reassigned → ↩️ returned to calling → 🗑 archived.
 
 The rows inside one girl stay chronological (oldest step first); the order above ranks girls, never the rows inside a girl.
 
-**Why furthest-stage and not just the open step:** closing a step is progress, not a demotion. A girl whose DIF is done and who is now only on a coke course is further along than one still at analyses, so the report ranks her by the furthest point she reached — even when that point is already closed — so the owner reads the sheet top-to-bottom as "closest to the flight first".
+**Why flown sits at the top and not the bottom:** the report is the owner's scoreboard — the girls who joined the program are the result the whole pipeline works toward, so they lead the sheet. Below them come the girls still in work (closest to the flight first), then the fresh and the idle, and only at the very bottom the ones who left. **Why furthest-stage and not just the open step:** closing a step is progress, not a demotion — a girl whose DIF is done and who is now only on a coke course is further along than one still at analyses, so she ranks by the furthest point she reached even when that point is already closed.
 
-## 9. Idle, broken, re-entry
+## 9. Idle and re-entry
 
-- **💤 Idle** — she finished a step and nothing new is assigned. Still in the pipeline, just waiting for the next step. Marked by 💤 next to the name.
-- **🛠 Broken data** — a saved value can't be read; the report SHOWS her (the owner fixes it) with 🛠 next to the name, unlike the trainee list which hides her.
+- **💤 Idle** — she finished a step and nothing new is assigned yet. Still in the pipeline, just waiting for the next step. Shown as a 💤 row of its own at the bottom of her chain (a 💤 *Idle* line in the Action column), not as a mark on her name.
 - **Re-entry** — a girl who left and came back starts fresh; only her current cycle is shown, with a "(re-entry)" tag on the Entry.
 
-**Why the report shows a 🛠 broken girl while the trainee list hides her:** the two screens have opposite jobs. The trainee list hides one broken row so the rest of her list still opens; the report exists for the owner, who is the person who fixes the data, so it surfaces the broken girl and flags her instead of hiding her.
+**Why idle is its own row and not a flag on the name:** "she is idle" is a state of the girl right now, and the chain already reads top-to-bottom as her story — so a 💤 line at the end of the chain says "and now she waits" in the same place the eye is already reading, instead of a small mark by the name that is easy to miss.
 
 ## 10. The five summary tables
 
@@ -256,6 +254,7 @@ Complete verbatim reference of every on-screen string the report can show, in bo
 | `🗑 Архив` | `🗑 Arxiv` |
 | `↩️ В обзвон` | `↩️ Obzvonga` |
 | `🔄 Передана` | `🔄 O'tkazilgan` |
+| `💤 Простаивает` | `💤 Bo'sh turibdi` |
 | `д` (overdue suffix, e.g. `🟠 2 д`) | `kun` |
 
 **Summary sheets + table headers**
@@ -296,14 +295,3 @@ Complete verbatim reference of every on-screen string the report can show, in bo
 | `🗑 архив` | `🗑 arxiv` |
 | `↩️ в обзвон` | `↩️ obzvonga` |
 | `🔄 передано (не потеря)` | `🔄 o'tkazildi (yo'qotish emas)` |
-
-**Per-manager summary line words**
-
-| RU | UZ |
-|---|---|
-| `девушек` | `qiz` |
-| `улетели` | `uchib ketdi` |
-| `просрочено` | `muddati o'tgan` |
-| `простаивает` | `bo'sh turibdi` |
-| `средний цикл` | `o'rtacha sikl` |
-| `дн.` | `kun` |

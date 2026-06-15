@@ -70,12 +70,27 @@ in-process SDK MCP server (create_sdk_mcp_server)  ← one assembly fn
 3. Group by `manager_name`; the CPU-bound fold + workbook render runs in
    `asyncio.to_thread` (the event loop never blocks).
 4. `report/summary_tables.py` builds the 5 summary tables (each cell = DISTINCT
-   girls with that event in the window); `report/detailed_rows.py` builds each
-   girl's chain rows; `report/display_tokens.py` holds the bilingual tokens.
-   `libs/excel/` renders the workbook (freeze header, autofilter, autosize ≥
-   header, wrap long columns, emoji icons in-cell).
+   girls with that event in the window); per manager, `report/girl_sort.py::
+   sort_report_items` orders the girls (see «Girl order» below) before
+   `report/detailed_rows.py` builds each girl's chain rows; `report/
+   display_tokens.py` holds the bilingual tokens. `libs/excel/` renders the
+   workbook (freeze header, autofilter, autosize ≥ header by DISPLAY width —
+   emoji count as 2 + room for the filter ▼ arrow — wrap the Full-text column,
+   bold the `bold_columns` set, strip emoji variation selectors so ↩️/✈️ never
+   render as tofu, emoji icons in-cell). The per-manager sheet bolds the Girl +
+   Full-text columns; the summary sheets bold the Manager column.
 5. Reuse, never re-derive: `track_state/fold.py::build_candidate_row` +
    `ActionIcon` / `status_circle` / program labels — the 1:1 screen source.
+
+**Girl order (`girl_sort.py`, owner decision 2026-06-15):** ✈️🟢 flown
+(`card_mode == IN_PROGRAM`) → active by FURTHEST reached stage (flight → DIF →
+doctor-2 → doctor-1 → treatment → analyses → coke → period → other; overdue
+first within a stage) → 🆕 fresh (`PriorityGroup.NEW`) → 💤 idle
+(`PriorityGroup.IDLE`) → ↩️ returned → 🗑 archived. Ranks by furthest stage even
+when closed (reuses the fold; rows inside a girl stay chronological). There is NO
+per-manager summary line (dropped 2026-06-15) and NO 🛠 broken-data tier (owner:
+not needed). 💤 idle is rendered as a trailing `💤 Простаивает` action row by
+`detailed_rows.py`, not a flag on the name.
 
 `compact_data` folds each girl to `now=end` and emits `{name, stage, status,
 program, notes(≤3)}` per manager — small JSON.
@@ -108,12 +123,19 @@ doctor reject → 🔴; `stopped_coke` with `auto_trigger` → 🟢 progress, no
 stumble); `Full text` = `full_*` (donor reject `donor_full_*`). The full per-event
 payload-key catalog lives in `docs/potential/system/events-catalog.md`.
 
-Per-girl flags (💤 idle / 🛠 broken) + the furthest-stage sort + the summary
-state-at-window-end counts (🆕/🔖) come from the folded `CandidateRow` — never
+The 💤 idle row, the furthest-stage girl sort (see «Girl order»), and the summary
+state-at-window-end counts (🆕/🔖) all come from the folded `CandidateRow` — never
 re-derived. Known MCP1 scope: a stage shows ONE block (current cycle); the live
 status + close sit on the block's LAST row, earlier reschedule rows keep their
 date with `Status = —`; per-reschedule intermediate dates are summarized via the
 `Moved` count rather than separate dated rows.
+
+**Read resilience:** `candidate_events_repo.py::_normalize_payload` coerces every
+event payload to a dict at the single read boundary — six legacy
+`contact_reassigned` rows hold a double-encoded JSON *string* (asyncpg decodes it
+to `str`), which is recovered via `json.loads` so one bad row never crashes the
+whole report. `ReportContactRow.program_type` is typed `ProgramType | None` (the
+DB CHECK constraint guarantees the value, so Pydantic coercion is safe).
 
 ## The report-shape fixes
 
