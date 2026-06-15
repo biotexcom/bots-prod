@@ -18,7 +18,9 @@ from aiogram.utils.callback_answer import CallbackAnswer
 from dishka.integrations.aiogram import FromDishka, inject
 
 from call_bot.services.tab_render_coordinator import TabRenderCoordinator
-from libs.templates.main_keyboard import TabSwitch
+from libs.models.enums import ManagerRole
+from libs.models.manager import Manager
+from libs.templates.main_keyboard import TabSwitch, owner_tab_unavailable_popup
 from qa.features.qa_assistant.states import QASg
 
 logger = structlog.get_logger(__name__)
@@ -65,8 +67,19 @@ async def handle_tab_switch(
     coordinator: TabRenderCoordinator,
     state: FSMContext,
     bot: Bot,
+    role: ManagerRole = ManagerRole.TRAINEE,
 ) -> None:
     """Extracted for direct test invocation (no Dishka @inject)."""
+    # Owner sees ONLY ❓ (MCP1): reject a stale obzvon/potential tap with a toast,
+    # no surface change. Defensive second lock (the owner /start never builds
+    # those tabs, so this only fires on a stale button).
+    if role is ManagerRole.OWNER and callback_data.to in ("obzvon", "potential"):
+        callback_answer.text = owner_tab_unavailable_popup()
+        logger.info(
+            "owner_tab_switch_rejected", telegram_id=telegram_id, target=callback_data.to
+        )
+        return
+
     result = await coordinator.switch_tab(
         telegram_id,
         target=callback_data.to,
@@ -102,6 +115,7 @@ def create_tab_switch_callback_router() -> Router:
         callback_answer: CallbackAnswer,
         state: FSMContext,
         coordinator: FromDishka[TabRenderCoordinator],
+        trainee: Manager,
     ) -> None:
         assert callback.from_user is not None
         assert callback.bot is not None
@@ -112,6 +126,7 @@ def create_tab_switch_callback_router() -> Router:
             coordinator=coordinator,
             state=state,
             bot=callback.bot,
+            role=trainee.role,
         )
 
     return router

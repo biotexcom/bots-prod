@@ -101,3 +101,9 @@ def tab_blocked_from_card_popup() -> str:
 
 def qa_unavailable_popup() -> str:
     return _t(ru="⚠️ Q&A недоступен", uz="⚠️ Q&A mavjud emas")
+
+
+def owner_tab_unavailable_popup() -> str:
+    # Owner sees ONLY the ❓ assistant — a stale obzvon/potential tab tap is
+    # rejected with this toast (MCP1 defensive lock).
+    return _t(ru="Эта вкладка недоступна", uz="Bu tab mavjud emas")

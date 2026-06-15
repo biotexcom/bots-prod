@@ -43,8 +43,10 @@ from call_bot.repositories.redis_session import RedisTraineeSession
 from call_bot.services.batch_service import BatchService
 from call_bot.services.lock_sweep import make_obzvon_rerender
 from call_bot.services.main_message_service import MainMessageService
-from call_bot.services.protocols import BatchFetcher
+from call_bot.services.protocols import BatchFetcher, QATabHandler
 from libs.config import Settings
+from libs.models.enums import ManagerRole
+from libs.models.manager import Manager
 from libs.repositories.protocols import ObzvonGateReader
 from libs.services.claude_runner import cancel_pending
 
@@ -90,6 +92,8 @@ async def handle_cmd_start(
     settings: Settings,
     gate: ObzvonGateReader,
     state: FSMContext,
+    role: ManagerRole = ManagerRole.TRAINEE,
+    qa_handler: QATabHandler | None = None,
 ) -> None:
     """Extracted for direct test invocation (no Dishka @inject)."""
     # /start is a hard reset of the tab UI. Free any stranded Claude lock first:
@@ -151,6 +155,26 @@ async def handle_cmd_start(
     # is a stable set of ids in Redis; even called-without-итог ids stay.
     await trainee_session.save_current_contact_id(telegram_id, None)
     await trainee_session.save_adding_contact(telegram_id, False)
+
+    # Owner surface (MCP1): a `role='owner'` row sees ONLY the ❓ assistant —
+    # NO anchor tab row, NO obzvon/potential install (his lists are empty,
+    # nothing to switch to). The qa Home becomes his resting main message. The
+    # cleanup preamble above already ran (harmless), so old messages are drained.
+    if role is ManagerRole.OWNER and qa_handler is not None:
+        surface = await qa_handler.enter(telegram_id)
+        main = await bot.send_message(
+            telegram_id,
+            surface.text,
+            reply_markup=surface.keyboard,
+            parse_mode="HTML",
+        )
+        await trainee_session.save_main_msg_id(telegram_id, main.message_id)
+        await trainee_session.save_active_tab(telegram_id, "qa")
+        await trainee_session.track_cleanup_msg_id(telegram_id, main.message_id)
+        logger.info(
+            "owner_started", telegram_id=telegram_id, main_msg_id=main.message_id
+        )
+        return
 
     # Obzvon discipline gate (Feature 2): read the cached lock flag so the list
     # renders red when the trainee's potential roster is dirty, then self-heal
@@ -247,6 +271,8 @@ def create_start_router() -> Router:
         main_msg: FromDishka[MainMessageService],
         settings: FromDishka[Settings],
         gate: FromDishka[ObzvonGateReader],
+        qa_handler: FromDishka[QATabHandler],
+        trainee: Manager,
     ) -> None:
         assert message.from_user is not None
         assert message.bot is not None
@@ -261,6 +287,8 @@ def create_start_router() -> Router:
             settings=settings,
             gate=gate,
             state=state,
+            role=trainee.role,
+            qa_handler=qa_handler,
         )
 
     return router
