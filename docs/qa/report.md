@@ -72,7 +72,7 @@ Each girl's block starts with a **№** (her number on the sheet) and carries he
 | Source | where she came from (📞 Calling / 📣 Telegram ad / 💬 WhatsApp ad / blank) |
 | Entry | how she entered the pipeline (🟢 Wants the program / 💬 Thinking / ➕ Added manually / 🆕 No actions) |
 | Added | the date she entered the pipeline |
-| Program | 🤰 Surrogate / 🥚 Donor / 🤰🥚 Surrogate + donor / blank if not chosen |
+| Program | 🤰 Surrogate / 🥚 Donor / 🤰🥚 Surrogate + donor / blank if not chosen — always blank for a 🗑 archived girl (her program is not kept after she is archived) |
 | Action | the step (icon + word) — no dates, no notes here; bold on a redo/change step |
 | Created | the date the manager created the step |
 | Start | the course start date (💊 COC only) |
@@ -105,11 +105,11 @@ The report opens with the wins, then the girls in work (by how far they got), th
 1. ✈️ flown (joined the program) — at the very top, the successes first.
 2. Everyone in the pipeline — by the **furthest stage** they reached in the current cycle, even if that step is already closed (a girl whose 💉 DIF is done and who is now on 💊 COC still ranks at 💉). Within one stage: the active girls first — most overdue on top, then the nearest due date (exactly the order of the Potential list in the bot) — and a 💤 idle girl at the **bottom of her own stage** (she keeps her place by furthest stage, she does not drop to the bottom of the sheet).
 3. 🆕 fresh (entered, nothing assigned yet) — newest first.
-4. Exited — at the very bottom: 🔄 reassigned → ↩️ returned to calling → 🗑 archived.
+4. Exited — at the very bottom, in two blocks: ↩️ returned to calling, then 🗑 archived. Inside each block the same furthest-stage rule applies — the girl who got the furthest before leaving sits on top (the one who left at the doctor outranks the one who left at the period), newest exit breaking ties. A 🔄 reassigned girl is not a bottom exit — she shows as an ordinary active girl under her NEW manager.
 
 The rows inside one girl stay chronological (oldest step first); the order above ranks girls, never the rows inside a girl.
 
-**Why flown sits at the top and not the bottom:** the report is the owner's scoreboard — the girls who joined the program are the result the whole pipeline works toward, so they lead the sheet. **Why furthest-stage and not just the open step:** closing a step is progress, not a demotion — a girl whose DIF is done and who is now only on a coke course is further along than one still at analyses, so she ranks by the furthest point she reached even when that point is already closed. **Why idle drops only inside its stage:** she did reach that far, so she stays among her peers at that stage; she is just placed under the girls who still have an open step there.
+**Why flown sits at the top and not the bottom:** the report is the owner's scoreboard — the girls who joined the program are the result the whole pipeline works toward, so they lead the sheet. **Why furthest-stage and not just the open step:** closing a step is progress, not a demotion — a girl whose DIF is done and who is now only on a coke course is further along than one still at analyses, so she ranks by the furthest point she reached even when that point is already closed. **Why idle drops only inside its stage:** she did reach that far, so she stays among her peers at that stage; she is just placed under the girls who still have an open step there. **Why exits are ranked the same way:** how far a girl got before leaving is the useful signal — a girl lost at the doctor is a bigger miss than one lost at the first period, so the furthest-reached exits lead each exit block.
 
 ## 9. Idle and re-entry
 

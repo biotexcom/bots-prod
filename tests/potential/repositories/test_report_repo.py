@@ -66,6 +66,61 @@ async def test_exited_in_window_girl_included(
     assert 5002 in {r.id for r in rows}
 
 
+async def test_archived_girl_recovered_from_trash(
+    pg_pool: asyncpg.Pool,
+    make_manager: Callable[..., Awaitable[int]],
+    make_trash_contact: Callable[..., Awaitable[int]],
+    add_event: Callable[..., Awaitable[None]],
+) -> None:
+    # The real archive path: she is GONE from `contacts`, living only in
+    # `contacts_trash`. Her ADDED + archive events survive (no FK), so the report
+    # must rebuild her from the trash and attribute her to who archived her.
+    from potential.models.enums import EventType
+    from potential.repositories.report_repo import ReportContactsRepository
+
+    await make_manager(telegram_id=666, pseudonym="Архиватор")
+    await make_trash_contact(id=5050, name="Заброшенная", source="📞 Обзвон")
+    await add_event(
+        contact_id=5050,
+        event_type=EventType.ADDED_TO_PIPELINE,
+        created_at=datetime(2026, 5, 2, tzinfo=UTC),
+    )
+    await add_event(
+        contact_id=5050,
+        event_type=EventType.CONTACT_ARCHIVED,
+        created_at=datetime(2026, 5, 20, tzinfo=UTC),
+        created_by=666,
+    )
+    repo = ReportContactsRepository(pg_pool)
+    rows = await repo.get_report_contacts(date(2026, 5, 1), date(2026, 5, 31))
+    row = next((r for r in rows if r.id == 5050), None)
+    assert row is not None
+    assert row.status == "archived"
+    assert row.manager_name == "Архиватор"
+    assert row.program_type is None  # lost in trash
+    assert row.pipeline_added_at == datetime(2026, 5, 2, tzinfo=UTC)  # from ADDED
+
+
+async def test_archived_in_trash_outside_window_excluded(
+    pg_pool: asyncpg.Pool,
+    make_trash_contact: Callable[..., Awaitable[int]],
+    add_event: Callable[..., Awaitable[None]],
+) -> None:
+    # An archive that happened before the window must NOT resurface.
+    from potential.models.enums import EventType
+    from potential.repositories.report_repo import ReportContactsRepository
+
+    await make_trash_contact(id=5051, name="Старая")
+    await add_event(
+        contact_id=5051,
+        event_type=EventType.CONTACT_ARCHIVED,
+        created_at=datetime(2026, 3, 10, tzinfo=UTC),  # before window
+    )
+    repo = ReportContactsRepository(pg_pool)
+    rows = await repo.get_report_contacts(date(2026, 5, 1), date(2026, 5, 31))
+    assert 5051 not in {r.id for r in rows}
+
+
 async def test_exited_outside_window_excluded(
     pg_pool: asyncpg.Pool,
     make_manager: Callable[..., Awaitable[int]],

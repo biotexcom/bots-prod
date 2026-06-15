@@ -90,6 +90,38 @@ async def make_contact(
 
 
 @pytest_asyncio.fixture(loop_scope="session")
+async def make_trash_contact(
+    test_pool: asyncpg.Pool,
+) -> Callable[..., Awaitable[int]]:
+    """An archived girl: moved out of `contacts` into `contacts_trash`. Her
+    candidate_events survive (no FK), so the report rebuilds her chain."""
+
+    async def _make(
+        *,
+        id: int,  # noqa: A002 — mirrors DB column
+        name: str | None = None,
+        source: str | None = None,
+        trash_reason: str = "archived",
+        trashed_by: int | None = None,
+    ) -> int:
+        await test_pool.execute(
+            """
+            INSERT INTO call_bot.contacts_trash (id, name, source, trash_reason,
+                                                 trashed_by)
+            VALUES ($1, $2, $3, $4, $5)
+            """,
+            id,
+            name,
+            source,
+            trash_reason,
+            trashed_by,
+        )
+        return id
+
+    return _make
+
+
+@pytest_asyncio.fixture(loop_scope="session")
 async def add_event(
     test_pool: asyncpg.Pool,
 ) -> Callable[..., Awaitable[None]]:

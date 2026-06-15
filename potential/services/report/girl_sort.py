@@ -122,7 +122,11 @@ def _sort_key(item: _Item, now: date) -> tuple[int, int, int, int, float]:
         idle = 0 if dues else 1
         within = min((d - now).days for d in dues) if dues else _NO_OPEN
         return (tier, _furthest_stage_rank(folded), idle, within, -added)
-    # Flown / fresh / exits: newest added on top.
+    if tier in (_RETURNED, _ARCHIVED):
+        # Exited girls ranked the same way — how far she got before leaving
+        # (most advanced on top), newest exit breaking ties.
+        return (tier, _furthest_stage_rank(folded), 0, 0, -added)
+    # Flown / fresh: newest added on top.
     return (tier, 0, 0, 0, -added)
 
 

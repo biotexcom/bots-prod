@@ -2,9 +2,10 @@
 pipeline DURING the window — active now, or exited inside it (FIX #5). Grouped
 by manager: her current `assigned_to`, OR, when she lost it on the way out (a
 returned-to-calling girl has `assigned_to = NULL`), the manager whose exit event
-is in the window. A deactivated manager still shows. NOTE: archived girls are
-moved to `contacts_trash` (which keeps only id/name/source) so they cannot be
-shown in full — only returned/reassigned exits surface here."""
+is in the window. A deactivated manager still shows. Archived girls live in
+`contacts_trash` (gone from `contacts`); `_archived_in_trash` adds them back —
+name/source from the trash, chain + entry date from `candidate_events`, only
+`program_type` lost."""
 
 from __future__ import annotations
 
@@ -67,7 +68,7 @@ class ReportContactsRepository:
             _DASH,
             list(_EXIT_TYPES),
         )
-        return [
+        result = [
             ReportContactRow(
                 id=r["id"],
                 name=r["name"],
@@ -76,6 +77,53 @@ class ReportContactsRepository:
                 pipeline_added_at=r["pipeline_added_at"],
                 assigned_to=r["assigned_to"],
                 status=r["status"],
+                manager_name=r["manager_name"],
+            )
+            for r in rows
+        ]
+        result.extend(await self._archived_in_trash(window_start, window_end))
+        return result
+
+    async def _archived_in_trash(
+        self, window_start: date, window_end: date
+    ) -> list[ReportContactRow]:
+        """Archived girls live in `contacts_trash` (gone from `contacts`). The
+        trash keeps name/source/anketa; the chain + the entry date survive in
+        `candidate_events`; only `program_type` is lost. Attributed to the
+        manager whose archive event is in the window."""
+        rows = await self._pool.fetch(
+            """
+            SELECT DISTINCT ON (t.id)
+                   t.id, t.name, t.source, a.created_by AS assigned_to,
+                   COALESCE(m.pseudonym, $3) AS manager_name,
+                   (SELECT min(e.created_at) FROM call_bot.candidate_events e
+                    WHERE e.contact_id = t.id
+                      AND e.event_type = 'added_to_pipeline') AS pipeline_added_at
+            FROM call_bot.contacts_trash t
+            JOIN (
+                SELECT DISTINCT ON (contact_id) contact_id, created_by
+                FROM call_bot.candidate_events
+                WHERE event_type = 'contact_archived'
+                  AND created_at >= $1
+                  AND created_at < ($2::date + 1)
+                ORDER BY contact_id, created_at DESC
+            ) a ON a.contact_id = t.id
+            LEFT JOIN call_bot.managers m ON m.telegram_id = a.created_by
+            ORDER BY t.id, t.trashed_at DESC
+            """,
+            window_start,
+            window_end,
+            _DASH,
+        )
+        return [
+            ReportContactRow(
+                id=r["id"],
+                name=r["name"],
+                source=r["source"],
+                program_type=None,  # not kept in trash
+                pipeline_added_at=r["pipeline_added_at"],
+                assigned_to=r["assigned_to"],
+                status="archived",
                 manager_name=r["manager_name"],
             )
             for r in rows

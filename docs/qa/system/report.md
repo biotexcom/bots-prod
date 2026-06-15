@@ -65,7 +65,17 @@ in-process SDK MCP server (create_sdk_mcp_server)  ← one assembly fn
 
 1. ONE DB pull: `ReportContactsRepository.get_report_contacts(start, end)` (every
    pipeline girl active OR exited-in-window — FIX #5) + ONE
-   `get_batch_for_contacts` for all events (no N+1).
+   `get_batch_for_contacts` for all events (no N+1). The reader runs two fetches
+   concatenated: (a) the main query over `contacts` — active (`status IN
+   ('hot','warm')`) OR exited-in-window (an `exit_mgr` CTE, DISTINCT-ON the latest
+   `_EXIT_TYPES` event; a returned girl with `assigned_to = NULL` is attributed to
+   whoever returned her via `COALESCE(c.assigned_to, x.created_by)`); (b)
+   `_archived_in_trash` — archived girls are GONE from `contacts` and live in
+   `contacts_trash`, so they never reach the main query; this second fetch joins
+   `contacts_trash` to the in-window `contact_archived` events (`candidate_events`
+   has NO FK to `contacts`, so the chain + the `added_to_pipeline` date survive
+   deletion), recovers name/source/entry-date/manager, sets `program_type = None`
+   (lost in trash) and `status = 'archived'`.
 2. `None` if 0 girls → `report_empty` log → caller sends a short text.
 3. Group by `manager_name`; the CPU-bound fold + workbook render runs in
    `asyncio.to_thread` (the event loop never blocks).
@@ -80,9 +90,13 @@ in-process SDK MCP server (create_sdk_mcp_server)  ← one assembly fn
    in-cell). The per-manager sheet prepends a `№` column (girl number on the
    first row), bolds `№` + `Girl` (`bold_columns`), renders the `Full text`
    column's `**bold**` markers as real bold runs (`rich_text_columns` +
-   `_markdown_richtext`, markers stripped), and bolds the redo/change `Action`
-   cells (`bold_cells`, from `is_emphasis_action`: a `↳` row or a
-   (repeat)/(supplement) suffix). `rows_to_cells` blanks every `—` filler. A
+   `_markdown_richtext`, markers stripped). The redo/change emphasis on the
+   `Action` column is carried by the same `**bold**` markers inside the cell text
+   (a `↳` reschedule/extension word, or a repeat/supplement word placed on a NEW
+   line under the step by `display_tokens.action_label`), rendered via
+   `rich_text_columns` + `wrap_text_columns` on `action_col` — there is no
+   separate `bold_cells` / `is_emphasis_action` path any more. `rows_to_cells`
+   blanks every `—` filler. A
    medium `separator_rows` rule sits above each girl's first row, and
    `highlight_rows` fills light green every row whose `Created` or `Closed`
    equals the window's last day (the report computes the row/cell sets from the
@@ -92,18 +106,24 @@ in-process SDK MCP server (create_sdk_mcp_server)  ← one assembly fn
 5. Reuse, never re-derive: `track_state/fold.py::build_candidate_row` +
    `ActionIcon` / `status_circle` / program labels — the 1:1 screen source.
 
-**Girl order (`girl_sort.py`, owner decision 2026-06-15):** ✈️🟢 flown
+**Girl order (`girl_sort.py`, owner decision 2026-06-15):** five tiers
+`_FLOWN, _STAGED, _FRESH, _RETURNED, _ARCHIVED = range(5)` — ✈️🟢 flown
 (`card_mode == IN_PROGRAM`) → STAGED (active AND idle, by FURTHEST reached stage:
 flight → DIF → doctor-2 → doctor-1 → treatment → analyses → coke → period →
 other) → 🆕 fresh (`PriorityGroup.NEW`) → ↩️ returned → 🗑 archived. Within one
-stage the key is `(furthest_stage, idle_flag, within, -added)`: `idle_flag` puts
-active girls (any open due) above idle ones; `within = min((due − now).days)`
-over the open dues replicates the Потенциальные list order (most overdue first,
-then the soonest date — `_open_dues`); an idle girl (no open due) gets `_NO_OPEN`
-so she falls to the bottom of HER stage, never the bottom of the sheet. Ranks by
+STAGED stage the key is `(tier, furthest_stage, idle_flag, within, -added)`:
+`idle_flag` puts active girls (any open due) above idle ones; `within = min((due
+− now).days)` over the open dues replicates the Потенциальные list order (most
+overdue first, then the soonest date — `_open_dues`); an idle girl (no open due)
+gets `_NO_OPEN` so she falls to the bottom of HER stage, never the bottom of the
+sheet. **The exit tiers `_RETURNED` / `_ARCHIVED` are ALSO ranked by
+`_furthest_stage_rank` then `-added`** (`(tier, furthest_stage, 0, 0, -added)`) —
+how far she got before leaving, newest exit breaking ties. A 🔄 reassigned girl
+is NOT a bottom tier: she shows STAGED under her NEW `assigned_to`. Ranks by
 furthest stage even when closed (reuses the fold; rows inside a girl stay
 chronological). NO per-manager summary line and NO 🛠 broken-data tier (owner:
-not needed). 💤 idle is a flag prepended to the name by `detailed_rows.py`.
+not needed). 💤 idle is a flag prepended to the name by `detailed_rows.py`,
+suppressed for exited girls.
 
 `compact_data` folds each girl to `now=end` and emits `{name, stage, status,
 program, notes(≤3)}` per manager — small JSON.
