@@ -20,7 +20,9 @@ def test_build_options_without_context_has_no_mcp() -> None:
     pm = ClaudeProcessManager(cwd="/tmp", tools="Skill")
     opts = pm._build_options(None, remember=True, tool_context=None)
     assert not opts.mcp_servers
-    assert opts.allowed_tools in (None, [])
+    # Empty list, NOT None: the SDK transport does list(allowed_tools), which
+    # crashes on None (load-bearing — see _build_options).
+    assert opts.allowed_tools == []
 
 
 def test_build_options_with_context_wires_server(

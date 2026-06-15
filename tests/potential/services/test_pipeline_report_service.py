@@ -72,6 +72,34 @@ async def test_empty_window_returns_none() -> None:
 
 
 @pytest.mark.asyncio
+async def test_db_error_is_wrapped_in_report_build_error() -> None:
+    # The service wraps infra failures at its boundary so the handler/tool catch
+    # a single ReportBuildError (not raw asyncpg) — and the failure can't vanish.
+    import asyncpg
+
+    from potential.errors import ReportBuildError
+
+    repo = AsyncMock()
+    repo.get_report_contacts.side_effect = asyncpg.PostgresError("db down")
+    svc = PipelineReportService(report_repo=repo, events_repo=AsyncMock())
+    with pytest.raises(ReportBuildError):
+        await svc.build_file(date(2026, 6, 1), date(2026, 6, 15), kind="this_month")
+
+
+@pytest.mark.asyncio
+async def test_compact_data_db_error_is_wrapped() -> None:
+    import asyncpg
+
+    from potential.errors import ReportBuildError
+
+    repo = AsyncMock()
+    repo.get_report_contacts.side_effect = asyncpg.InterfaceError("pool closed")
+    svc = PipelineReportService(report_repo=repo, events_repo=AsyncMock())
+    with pytest.raises(ReportBuildError):
+        await svc.compact_data(date(2026, 6, 1), date(2026, 6, 15))
+
+
+@pytest.mark.asyncio
 async def test_non_empty_produces_xlsx(
     report_repo_with_one_girl: AsyncMock, events_one_girl: AsyncMock
 ) -> None:

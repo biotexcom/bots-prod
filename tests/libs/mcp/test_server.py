@@ -69,3 +69,26 @@ async def test_server_side_role_recheck_blocks(
     out = await handler({"window": "today"})  # ctx role was OWNER → allowed
     assert run.await_count == 1
     assert out["content"][0]["text"] == "ok"
+
+
+@pytest.mark.asyncio
+async def test_server_side_role_recheck_denies(monkeypatch: pytest.MonkeyPatch) -> None:
+    # The SECOND lock: even if a registry/filter bug let a wrong-role ctx reach
+    # the handler, the in-handler re-check refuses and never calls run().
+    run = AsyncMock(return_value={"content": [{"type": "text", "text": "ok"}]})
+    _tool("owner_only", frozenset({ManagerRole.OWNER}), run)
+    from libs.mcp import server as srv
+
+    captured: dict[str, Any] = {}
+    monkeypatch.setattr(
+        srv,
+        "create_sdk_mcp_server",
+        lambda name, tools: captured.setdefault("tools", tools) or MagicMock(),
+    )
+    build_assistant_server(_ctx(ManagerRole.OWNER))
+    handler = captured["tools"][0].handler
+    # Invoke the captured handler with a downgraded ctx (simulates the bug).
+    out = await handler({}, _ctx=_ctx(ManagerRole.TRAINEE))
+    assert run.await_count == 0
+    assert out["is_error"] is True
+    assert out["content"][0]["text"] == "forbidden"

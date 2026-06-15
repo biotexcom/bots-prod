@@ -91,3 +91,100 @@ async def test_exited_outside_window_excluded(
     repo = ReportContactsRepository(pg_pool)
     rows = await repo.get_report_contacts(date(2026, 5, 1), date(2026, 5, 31))
     assert 5003 not in {r.id for r in rows}
+
+
+async def test_exit_event_on_last_window_day_is_included(
+    pg_pool: asyncpg.Pool,
+    make_manager: Callable[..., Awaitable[int]],
+    make_contact: Callable[..., Awaitable[int]],
+    add_event: Callable[..., Awaitable[None]],
+) -> None:
+    # Boundary: created_at < (end::date + 1) — an exit late on the LAST day is in.
+    from potential.models.enums import EventType
+    from potential.repositories.report_repo import ReportContactsRepository
+
+    await make_manager(telegram_id=444, pseudonym="Ойша")
+    await make_contact(
+        id=5004,
+        assigned_to=444,
+        status="archived",
+        pipeline_added_at=datetime(2026, 5, 1, tzinfo=UTC),
+        name="Зарина",
+    )
+    await add_event(
+        contact_id=5004,
+        event_type=EventType.CONTACT_ARCHIVED,
+        created_at=datetime(2026, 5, 31, 23, 30, tzinfo=UTC),  # last day, 23:30
+    )
+    repo = ReportContactsRepository(pg_pool)
+    rows = await repo.get_report_contacts(date(2026, 5, 1), date(2026, 5, 31))
+    assert 5004 in {r.id for r in rows}
+
+
+async def test_exit_event_next_day_excluded(
+    pg_pool: asyncpg.Pool,
+    make_manager: Callable[..., Awaitable[int]],
+    make_contact: Callable[..., Awaitable[int]],
+    add_event: Callable[..., Awaitable[None]],
+) -> None:
+    from potential.models.enums import EventType
+    from potential.repositories.report_repo import ReportContactsRepository
+
+    await make_manager(telegram_id=445, pseudonym="Шахло")
+    await make_contact(
+        id=5005,
+        assigned_to=445,
+        status="archived",
+        pipeline_added_at=datetime(2026, 5, 1, tzinfo=UTC),
+        name="Гулнора",
+    )
+    await add_event(
+        contact_id=5005,
+        event_type=EventType.CONTACT_ARCHIVED,
+        created_at=datetime(2026, 6, 1, 0, 30, tzinfo=UTC),  # day after window end
+    )
+    repo = ReportContactsRepository(pg_pool)
+    rows = await repo.get_report_contacts(date(2026, 5, 1), date(2026, 5, 31))
+    assert 5005 not in {r.id for r in rows}
+
+
+async def test_warm_active_girl_included(
+    pg_pool: asyncpg.Pool,
+    make_manager: Callable[..., Awaitable[int]],
+    make_contact: Callable[..., Awaitable[int]],
+) -> None:
+    # The second member of status IN ('hot','warm') — not just 'hot'.
+    from potential.repositories.report_repo import ReportContactsRepository
+
+    await make_manager(telegram_id=446, pseudonym="Дилбар")
+    await make_contact(
+        id=5006,
+        assigned_to=446,
+        status="warm",
+        pipeline_added_at=datetime(2026, 5, 2, tzinfo=UTC),
+        name="Камола",
+    )
+    repo = ReportContactsRepository(pg_pool)
+    rows = await repo.get_report_contacts(date(2026, 5, 1), date(2026, 5, 31))
+    assert 5006 in {r.id for r in rows}
+
+
+async def test_missing_manager_renders_dash(
+    pg_pool: asyncpg.Pool,
+    make_contact: Callable[..., Awaitable[int]],
+) -> None:
+    # LEFT JOIN + COALESCE: a girl assigned to a telegram_id with no managers row
+    # still shows, under «—» (no FK on contacts.assigned_to).
+    from potential.repositories.report_repo import ReportContactsRepository
+
+    await make_contact(
+        id=5007,
+        assigned_to=99999,  # no managers row
+        status="hot",
+        pipeline_added_at=datetime(2026, 5, 3, tzinfo=UTC),
+        name="Дина",
+    )
+    repo = ReportContactsRepository(pg_pool)
+    rows = await repo.get_report_contacts(date(2026, 5, 1), date(2026, 5, 31))
+    row = next(r for r in rows if r.id == 5007)
+    assert row.manager_name == "—"
