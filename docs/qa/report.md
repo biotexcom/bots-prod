@@ -180,7 +180,7 @@ Complete verbatim reference of every on-screen string the report can show, in bo
 |---|---|
 | `📊 <b>Отчёт по Потенциальным</b><br><br>За какой период собрать?<br><i>другой период — напишите словами</i>` | `📊 <b>Potensial bo'yicha hisobot</b><br><br>Qaysi davr uchun yig'amiz?<br><i>boshqa davr — so'z bilan yozing</i>` |
 
-**Progress / empty / caption / clarify / failure** (`{период}` / `{davr}` is a phrase from the last table)
+**Progress / empty / caption / clarify / failure** (the caption's period slot is filled from the phrases in the next table)
 
 | RU | UZ |
 |---|---|
@@ -190,7 +190,7 @@ Complete verbatim reference of every on-screen string the report can show, in bo
 | `Собрать отчёт по Потенциальным за этот период?` | `Shu davr uchun Potensial bo'yicha hisobot yig'aymi?` |
 | `⚠️ Не получилось собрать отчёт, попробуйте позже.` | `⚠️ Hisobotni yig'ib bo'lmadi, keyinroq urinib ko'ring.` |
 
-**Caption period phrases** (substituted into `{период}` / `{davr}`)
+**Caption period phrases** (these fill the period slot of the caption above)
 
 | RU | UZ |
 |---|---|
@@ -236,7 +236,7 @@ Complete verbatim reference of every on-screen string the report can show, in bo
 | `🥚 Донор` | `🥚 Donor` |
 | `🤰🥚 Сурмама + донор` | `🤰🥚 Surma'ma + donor` |
 
-**Action labels** (icon + word; the `(повтор)` / `(дополнение)` suffix is appended)
+**Action labels** (icon + word; a "(repeat)" / "(supplement)" suffix is appended — the RU/UZ of those two words is in this table)
 
 | RU | UZ |
 |---|---|
