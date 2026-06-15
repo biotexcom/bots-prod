@@ -69,6 +69,31 @@ async def test_non_empty_produces_xlsx(report_repo_with_one_girl, events_one_gir
 
 
 @pytest.mark.asyncio
+async def test_uzbek_report_renders_in_uzbek(report_repo_with_one_girl,
+                                             events_one_girl):
+    # The report builds inside asyncio.to_thread; contextvars (the language set
+    # by LangMiddleware) propagate into the thread, so an Uzbek manager gets an
+    # all-Uzbek file — filename stem + sheet titles + column headers.
+    from libs.i18n import _lang_var
+
+    token = _lang_var.set("uz")
+    try:
+        svc = PipelineReportService(report_repo=report_repo_with_one_girl,
+                                    events_repo=events_one_girl)
+        out = await svc.build_file(date(2026, 6, 1), date(2026, 6, 15),
+                                   kind="this_month")
+        assert out is not None
+        assert out.filename == "Potensial_2026-06.xlsx"
+        book = openpyxl.load_workbook(io.BytesIO(out.data))
+        assert "📊 Hisobot" in book.sheetnames[0]
+        # the per-manager sheet's first column header is Uzbek
+        mgr_sheet = next(book[n] for n in book.sheetnames if n.startswith("👤"))
+        assert mgr_sheet["A1"].value == "Qiz"
+    finally:
+        _lang_var.reset(token)
+
+
+@pytest.mark.asyncio
 async def test_compact_data_is_small(report_repo_with_one_girl, events_one_girl):
     svc = PipelineReportService(report_repo=report_repo_with_one_girl,
                                 events_repo=events_one_girl)

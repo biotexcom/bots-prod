@@ -12,6 +12,7 @@ from dataclasses import dataclass
 from datetime import date
 
 from libs.excel import SheetSpec
+from libs.i18n import _t
 from potential.models.candidate_event import CandidateEvent
 from potential.models.enums import (
     CardMode,
@@ -24,12 +25,19 @@ from potential.models.list_page import CandidateRow, ContactRow
 from potential.models.period_enums import PeriodKind
 from potential.models.report import ReportContactRow
 from potential.services.report.display_tokens import (
-    CONV_COL_RU,
-    ENTERED_COL_RU,
-    LEFT_COL_RU,
-    MANAGER_COL_RU,
-    TOTAL_ROW_RU,
-    source_token_ru,
+    conv_col,
+    entered_col,
+    exits_sheet_title,
+    failures_sheet_title,
+    flew_col,
+    left_col,
+    manager_col,
+    programs_sheet_title,
+    source_col,
+    source_token,
+    sources_sheet_title,
+    summary_sheet_title,
+    total_row,
 )
 from potential.services.track_state.fold import build_candidate_row
 
@@ -52,7 +60,11 @@ class SummaryTables:
     programs: Table
 
 
-# Funnel column keys (after Менеджер · Зашло), funnel order, ✈️ Вылет / 🛫 last.
+# Funnel column COUNTING keys (after Менеджер · Зашло), funnel order, ✈️ / 🛫
+# last. These stable RU keys index the counting dicts; the displayed header is
+# localized via _FUNNEL_UZ / _FAILURE_UZ at render time (emoji-only columns are
+# identical in both languages, so only the worded ones carry a UZ pair). The UZ
+# is taken from the card/list code where it exists (Mos emas, Davolanmadi …).
 _FUNNEL_COLS: tuple[str, ...] = (
     "🆕", "🔖", "🌙", "💊", "🧪", "🤒", "🥼", "🥼🥼", "💉", "✈️", "🛫 улетели",
 )
@@ -60,6 +72,22 @@ _FAILURE_COLS: tuple[str, ...] = (
     "🔖 Отменено", "🌙 Отказ", "💊 Перестала", "🧪 Не пришла", "🤒 Не лечилась",
     "🥼 Не подходит", "🥼🥼 Не подходит (донор)", "💉 Не уколола", "✈️ Не улетела",
 )
+_FUNNEL_UZ: dict[str, str] = {"🛫 улетели": "🛫 uchib ketdi"}
+_FAILURE_UZ: dict[str, str] = {
+    "🔖 Отменено": "🔖 Bekor qilindi",
+    "🌙 Отказ": "🌙 Rad etdi",
+    "💊 Перестала": "💊 To'xtatdi",
+    "🧪 Не пришла": "🧪 Kelmadi",
+    "🤒 Не лечилась": "🤒 Davolanmadi",
+    "🥼 Не подходит": "🥼 Mos emas",
+    "🥼🥼 Не подходит (донор)": "🥼🥼 Mos emas (donor)",
+    "💉 Не уколола": "💉 Ukol qilmadi",
+    "✈️ Не улетела": "✈️ Uchmadi",
+}
+
+
+def _loc(ru: str, uz_map: dict[str, str]) -> str:
+    return _t(ru=ru, uz=uz_map.get(ru, ru))
 
 
 def _in_window(events: list[CandidateEvent], window: _Window) -> list[CandidateEvent]:
@@ -160,11 +188,11 @@ def summary_to_sheets(tables: SummaryTables) -> list[SheetSpec]:
     the SheetSpec model is one-header-per-sheet, so the 5 tables become 5
     sheets rather than stacked on a single sheet)."""
     titled = [
-        ("📊 Сводка", tables.funnel),
-        ("📊 Сбои", tables.failures),
-        ("📊 Выход", tables.exits),
-        ("📊 Источники", tables.sources),
-        ("📊 Программы", tables.programs),
+        (summary_sheet_title(), tables.funnel),
+        (failures_sheet_title(), tables.failures),
+        (exits_sheet_title(), tables.exits),
+        (sources_sheet_title(), tables.sources),
+        (programs_sheet_title(), tables.programs),
     ]
     return [
         SheetSpec(title=title, headers=table.headers, rows=table.rows)
@@ -210,7 +238,7 @@ def build_summary_tables(grouped: _Grouped, *, window: _Window) -> SummaryTables
             ex[2] += int(returned)
             ex[3] += int(_has(win, EventType.CONTACT_REASSIGNED))
             prog[_program_idx(contact.program_type)] += 1
-            src = source_token_ru(
+            src = source_token(
                 contact.source,
                 manually_added=_disposition(events) == "manually_added",
             )
@@ -235,40 +263,56 @@ def build_summary_tables(grouped: _Grouped, *, window: _Window) -> SummaryTables
         exit_tot = [a + b for a, b in zip(exit_tot, ex, strict=True)]
         prog_tot = [a + b for a, b in zip(prog_tot, prog, strict=True)]
 
+    total = total_row()
     funnel_rows.append(
-        [TOTAL_ROW_RU, entered_tot, *[f_tot[c] for c in _FUNNEL_COLS],
+        [total, entered_tot, *[f_tot[c] for c in _FUNNEL_COLS],
          _conv(f_tot["🛫 улетели"], entered_tot)]
     )
-    failure_rows.append([TOTAL_ROW_RU, *[fail_tot[c] for c in _FAILURE_COLS]])
-    exit_rows.append([TOTAL_ROW_RU, *exit_tot])
-    program_rows.append([TOTAL_ROW_RU, *prog_tot])
+    failure_rows.append([total, *[fail_tot[c] for c in _FAILURE_COLS]])
+    exit_rows.append([total, *exit_tot])
+    program_rows.append([total, *prog_tot])
 
     source_rows: list[list[object]] = [
         [src, n[0], n[1], _conv(n[1], n[0])] for src, n in src_counts.items()
     ]
     src_entered = sum(n[0] for n in src_counts.values())
     src_flown = sum(n[1] for n in src_counts.values())
-    source_rows.append([TOTAL_ROW_RU, src_entered, src_flown,
+    source_rows.append([total, src_entered, src_flown,
                         _conv(src_flown, src_entered)])
 
+    mgr, entered_h, conv_h, flew_h = (
+        manager_col(), entered_col(), conv_col(), flew_col(),
+    )
     return SummaryTables(
         funnel=Table(
-            headers=[MANAGER_COL_RU, ENTERED_COL_RU, *_FUNNEL_COLS, CONV_COL_RU],
+            headers=[mgr, entered_h, *[_loc(c, _FUNNEL_UZ) for c in _FUNNEL_COLS],
+                     conv_h],
             rows=funnel_rows,
         ),
-        failures=Table(headers=[MANAGER_COL_RU, *_FAILURE_COLS], rows=failure_rows),
+        failures=Table(
+            headers=[mgr, *[_loc(c, _FAILURE_UZ) for c in _FAILURE_COLS]],
+            rows=failure_rows,
+        ),
         exits=Table(
-            headers=[MANAGER_COL_RU, LEFT_COL_RU, "🗑 архив", "↩️ в обзвон",
-                     "🔄 передано (не потеря)"],
+            headers=[
+                mgr, left_col(),
+                _t(ru="🗑 архив", uz="🗑 arxiv"),
+                _t(ru="↩️ в обзвон", uz="↩️ obzvonga"),
+                _t(ru="🔄 передано (не потеря)",
+                   uz="🔄 o'tkazildi (yo'qotish emas)"),
+            ],
             rows=exit_rows,
         ),
         sources=Table(
-            headers=["Источник", ENTERED_COL_RU, "🛫 улетели", CONV_COL_RU],
+            headers=[source_col(), entered_h, flew_h, conv_h],
             rows=source_rows,
         ),
         programs=Table(
-            headers=[MANAGER_COL_RU, "🤰 Сурмама", "🥚 Донор", "🤰🥚 Сурмама + донор",
-                     "— не выбрана"],
+            headers=[mgr,
+                     _t(ru="🤰 Сурмама", uz="🤰 Surma'ma"),
+                     _t(ru="🥚 Донор", uz="🥚 Donor"),
+                     _t(ru="🤰🥚 Сурмама + донор", uz="🤰🥚 Surma'ma + donor"),
+                     _t(ru="— не выбрана", uz="— tanlanmagan")],
             rows=program_rows,
         ),
     )
@@ -312,10 +356,16 @@ def manager_summary_line(
             idle += 1
         elif _is_overdue(folded, now):
             overdue += 1
-    avg = f"{round(sum(cycle_days) / len(cycle_days))} дн." if cycle_days else "—"
+    days = _t(ru="дн.", uz="kun")
+    avg = f"{round(sum(cycle_days) / len(cycle_days))} {days}" if cycle_days else "—"
+    girls = _t(ru="девушек", uz="qiz")
+    flew_w = _t(ru="улетели", uz="uchib ketdi")
+    overdue_w = _t(ru="просрочено", uz="muddati o'tgan")
+    idle_w = _t(ru="простаивает", uz="bo'sh turibdi")
+    avg_w = _t(ru="средний цикл", uz="o'rtacha sikl")
     return (
-        f"👤 {name} — {n} девушек · 🛫 {flown} улетели ({_conv(flown, n)}) · "
-        f"🟠 {overdue} просрочено · 💤 {idle} простаивает · средний цикл {avg}"
+        f"👤 {name} — {n} {girls} · 🛫 {flown} {flew_w} ({_conv(flown, n)}) · "
+        f"🟠 {overdue} {overdue_w} · 💤 {idle} {idle_w} · {avg_w} {avg}"
     )
 
 

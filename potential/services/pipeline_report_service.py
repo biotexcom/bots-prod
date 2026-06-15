@@ -12,12 +12,13 @@ from typing import Any
 import structlog
 
 from libs.excel import ReportWorkbook, SheetSpec
+from libs.i18n import _t, current_lang
 from potential.models.candidate_event import CandidateEvent
 from potential.models.list_page import ContactRow
 from potential.models.report import ReportContactRow, ReportFile
 from potential.repositories.protocols import EventBulkReader, ReportContactsReader
 from potential.services.report.detailed_rows import build_detail_rows, rows_to_cells
-from potential.services.report.display_tokens import COLUMN_HEADERS_RU
+from potential.services.report.display_tokens import COLUMN_COUNT, column_headers
 from potential.services.report.summary_tables import (
     build_summary_tables,
     manager_summary_line,
@@ -89,7 +90,8 @@ class PipelineReportService:
         tables = build_summary_tables(grouped, window=(start, end))
         for spec in summary_to_sheets(tables):
             wb.add_sheet(spec)
-        last_col = len(COLUMN_HEADERS_RU) - 1
+        last_col = COLUMN_COUNT - 1
+        headers = column_headers()
         for name, items in grouped.items():
             header_line = manager_summary_line(name, items, now=end)
             header_row: list[object] = [header_line, *([""] * last_col)]
@@ -98,9 +100,9 @@ class PipelineReportService:
                 rows += rows_to_cells(build_detail_rows(contact, evs, now=end))
             wb.add_sheet(SheetSpec(
                 title=f"👤 {name}",
-                headers=COLUMN_HEADERS_RU,
+                headers=headers,
                 rows=rows,
-                wrap_columns=frozenset({last_col}),  # Полный текст
+                wrap_columns=frozenset({last_col}),  # Полный текст / To'liq matn
             ))
         return wb.to_bytes()
 
@@ -127,10 +129,11 @@ def _compact_girl(
         ),
         events, now=end,
     )
+    note_key = "full_uz" if current_lang() == "uz" else "full_ru"
     notes = [
-        str(e.payload["full_ru"])
+        str(e.payload.get(note_key) or e.payload.get("full_ru"))
         for e in events
-        if e.payload.get("full_ru")
+        if e.payload.get(note_key) or e.payload.get("full_ru")
     ]
     return {
         "name": contact.name or "—",
@@ -152,8 +155,9 @@ def _compact_status(folded: Any) -> str:
 
 
 def _filename(kind: str, start: date, end: date) -> str:
+    stem = _t(ru="Потенциальные", uz="Potensial")
     if kind in ("this_month", "last_month"):
-        return f"Потенциальные_{start:%Y-%m}.xlsx"
+        return f"{stem}_{start:%Y-%m}.xlsx"
     if start == end:
-        return f"Потенциальные_{start:%Y-%m-%d}.xlsx"
-    return f"Потенциальные_{start:%Y-%m-%d}_{end:%d}.xlsx"
+        return f"{stem}_{start:%Y-%m-%d}.xlsx"
+    return f"{stem}_{start:%Y-%m-%d}_{end:%d}.xlsx"

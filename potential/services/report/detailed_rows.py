@@ -20,6 +20,7 @@ from dataclasses import dataclass, field
 from datetime import date
 from typing import Any
 
+from libs.i18n import _t, current_lang
 from potential.features.potential_pipeline.render.action_icon import ActionIcon
 from potential.models.candidate_event import CandidateEvent
 from potential.models.enums import EventType, PriorityGroup
@@ -27,17 +28,17 @@ from potential.models.list_page import ContactRow
 from potential.models.report import ReportContactRow
 from potential.services.report.display_tokens import (
     DASH,
-    EXIT_ARCHIVE_RU,
-    EXIT_REASSIGNED_RU,
-    EXIT_TO_CALLING_RU,
-    FLAG_IDLE_RU,
-    REENTRY_TAG_RU,
-    SUBROW_EXTENSION_RU,
-    SUBROW_RESCHEDULE_RU,
-    action_label_ru,
-    entry_token_ru,
-    program_token_ru,
-    source_token_ru,
+    action_label,
+    entry_token,
+    exit_archive,
+    exit_reassigned,
+    exit_to_calling,
+    flag_idle,
+    program_token,
+    reentry_tag,
+    source_token,
+    subrow_extension,
+    subrow_reschedule,
 )
 from potential.services.track_state.fold import build_candidate_row
 
@@ -116,10 +117,21 @@ def _resolve_date(payload: dict[str, Any]) -> date | None:
 
 
 def _full(payload: dict[str, Any], *, donor: bool = False) -> str:
+    """The girl's note, in the report's language: prefer the UZ stored text for
+    an Uzbek report, the RU text for a Russian report; fall back to the other if
+    one side is empty (the normalizer usually stores both). Donor-reject text
+    lives in `donor_full_*` (FIX #6)."""
+    uz = current_lang() == "uz"
     if donor:
-        text = payload.get("donor_full_ru") or payload.get("full_ru")
+        primary = "donor_full_uz" if uz else "donor_full_ru"
+        secondary = "donor_full_ru" if uz else "donor_full_uz"
+        text = (payload.get(primary) or payload.get(secondary)
+                or payload.get("full_uz" if uz else "full_ru")
+                or payload.get("full_ru" if uz else "full_uz"))
     else:
-        text = payload.get("full_ru")
+        primary = "full_uz" if uz else "full_ru"
+        secondary = "full_ru" if uz else "full_uz"
+        text = payload.get(primary) or payload.get(secondary)
     return str(text) if text else DASH
 
 
@@ -181,23 +193,23 @@ def build_detail_rows(
             kind = p.get("kind")
             if kind == "period_waiting":
                 _open(ActionIcon.PERIOD, _Line(
-                    action=action_label_ru(ActionIcon.PERIOD),
+                    action=action_label(ActionIcon.PERIOD),
                     created=_fmt(created), due=_fmt(_parse(p.get("expected_date"))),
                 ), ev.id)
             elif kind == "coke_course":
                 _open(ActionIcon.COKE, _Line(
-                    action=action_label_ru(ActionIcon.COKE), created=_fmt(created),
+                    action=action_label(ActionIcon.COKE), created=_fmt(created),
                 ), ev.id)
             elif kind == "analysis":
                 _open(ActionIcon.ANALYSES, _Line(
-                    action=action_label_ru(
+                    action=action_label(
                         ActionIcon.ANALYSES, repeat=bool(p.get("is_retake"))),
                     created=_fmt(created),
                     due=_fmt(_parse(p.get("appointment_date"))),
                 ), ev.id)
             elif kind == "doctor_1st":
                 _open(ActionIcon.DOCTOR_1ST, _Line(
-                    action=action_label_ru(
+                    action=action_label(
                         ActionIcon.DOCTOR_1ST, repeat=seen_doctor_1st),
                     created=_fmt(created),
                     due=_fmt(_parse(p.get("scheduled_date"))),
@@ -209,52 +221,52 @@ def build_detail_rows(
                     and open_block[ActionIcon.TREATMENT].lines[-1].status == DASH
                 )
                 _open(ActionIcon.TREATMENT, _Line(
-                    action=action_label_ru(
+                    action=action_label(
                         ActionIcon.TREATMENT, supplement=supplement),
                     created=_fmt(created), due=_fmt(_parse(p.get("end_date"))),
                     full_text=_full(p),
                 ), ev.id)
             elif kind == "doctor_2nd":
                 _open(ActionIcon.DOCTOR_2ND, _Line(
-                    action=action_label_ru(ActionIcon.DOCTOR_2ND),
+                    action=action_label(ActionIcon.DOCTOR_2ND),
                     created=_fmt(created),
                     due=_fmt(_parse(p.get("scheduled_date"))),
                 ), ev.id)
             elif kind == "other":
                 _open(ActionIcon.OTHER, _Line(
-                    action=action_label_ru(ActionIcon.OTHER), created=_fmt(created),
+                    action=action_label(ActionIcon.OTHER), created=_fmt(created),
                     due=_fmt(_parse(p.get("end_date"))), full_text=_full(p),
                 ), ev.id)
 
         elif et == EventType.ACTION_EXTENDED:
             icon = event_stage.get(int(p.get("previous_event_id", 0)))
             if icon is not None:
-                label = (SUBROW_EXTENSION_RU if icon is ActionIcon.TREATMENT
-                         else SUBROW_RESCHEDULE_RU)
+                label = (subrow_extension() if icon is ActionIcon.TREATMENT
+                         else subrow_reschedule())
                 _sub(icon, label, created=created, due=_resolve_date(p),
                      full=_full(p), eid=ev.id)
 
         elif et == EventType.COKE_EXTENDED:
-            _sub(ActionIcon.COKE, SUBROW_EXTENSION_RU, created=created,
+            _sub(ActionIcon.COKE, subrow_extension(), created=created,
                  due=None, full=_full(p), eid=ev.id)
 
         elif et == EventType.DIF_RESCHEDULED:
             if ActionIcon.DIF in open_block:
-                _sub(ActionIcon.DIF, SUBROW_RESCHEDULE_RU, created=created,
+                _sub(ActionIcon.DIF, subrow_reschedule(), created=created,
                      due=_parse(p.get("new_date")), full=_full(p), eid=ev.id)
             else:
                 _open(ActionIcon.DIF, _Line(
-                    action=action_label_ru(ActionIcon.DIF), created=_fmt(created),
+                    action=action_label(ActionIcon.DIF), created=_fmt(created),
                     due=_fmt(_parse(p.get("new_date"))), full_text=_full(p),
                 ), ev.id)
 
         elif et == EventType.FLIGHT_RESCHEDULED:
             if ActionIcon.FLIGHT in open_block:
-                _sub(ActionIcon.FLIGHT, SUBROW_RESCHEDULE_RU, created=created,
+                _sub(ActionIcon.FLIGHT, subrow_reschedule(), created=created,
                      due=_parse(p.get("new_date")), full=_full(p), eid=ev.id)
             else:
                 _open(ActionIcon.FLIGHT, _Line(
-                    action=action_label_ru(ActionIcon.FLIGHT), created=_fmt(created),
+                    action=action_label(ActionIcon.FLIGHT), created=_fmt(created),
                     due=_fmt(_parse(p.get("new_date"))), full_text=_full(p),
                 ), ev.id)
 
@@ -330,18 +342,18 @@ def build_detail_rows(
 
         elif et == EventType.CONTACT_ARCHIVED:
             exits.append(_Line(
-                action=EXIT_ARCHIVE_RU, created=_fmt(created), closed=_fmt(created),
+                action=exit_archive(), created=_fmt(created), closed=_fmt(created),
                 status="🟢", full_text=_archive_text(p),
             ))
         elif et == EventType.CONTACT_RETURNED_TO_QUEUE:
             exits.append(_Line(
-                action=EXIT_TO_CALLING_RU, created=_fmt(created), closed=_fmt(created),
+                action=exit_to_calling(), created=_fmt(created), closed=_fmt(created),
                 status="🟢", full_text=_full(p),
             ))
         elif et == EventType.CONTACT_REASSIGNED:
             target = p.get("to_manager_name", "")
             exits.append(_Line(
-                action=EXIT_REASSIGNED_RU, created=_fmt(created), closed=_fmt(created),
+                action=exit_reassigned(), created=_fmt(created), closed=_fmt(created),
                 status="🟢", full_text=f"→ {target}" if target else DASH,
             ))
 
@@ -351,8 +363,9 @@ def build_detail_rows(
 
 
 def _archive_text(payload: dict[str, Any]) -> str:
-    if payload.get("full_ru"):
-        return str(payload["full_ru"])
+    text = _full(payload)
+    if text != DASH:
+        return text
     crit = payload.get("criteria_matched")
     return str(crit) if crit else DASH
 
@@ -395,7 +408,7 @@ def _apply_open_status(
         if due is None or due >= now:
             live.status = "🟡"
         else:
-            live.status = f"🟠 {(now - due).days} d"
+            live.status = f"🟠 {(now - due).days} {_t(ru='д', uz='kun')}"
 
 
 def _coke_open_status(coke: Any) -> str:
@@ -419,7 +432,7 @@ def _has_actions(events: list[CandidateEvent]) -> bool:
 
 
 def _girl_flag(folded: Any) -> str:
-    return FLAG_IDLE_RU if folded.priority_group == PriorityGroup.IDLE else ""
+    return flag_idle() if folded.priority_group == PriorityGroup.IDLE else ""
 
 
 def _flatten(
@@ -442,21 +455,21 @@ def _flatten(
     disp = _entry_disposition(events)
     flag = _girl_flag(folded)
     name = f"{flag} {contact.name or ''}".strip() if flag else (contact.name or DASH)
-    entry = entry_token_ru(disp if _has_actions(events) else None)
+    entry = entry_token(disp if _has_actions(events) else None)
     if _is_reentry(events):
-        entry = f"{entry} ({REENTRY_TAG_RU})"
-    source = source_token_ru(contact.source, manually_added=disp == "manually_added")
+        entry = f"{entry} ({reentry_tag()})"
+    source = source_token(contact.source, manually_added=disp == "manually_added")
     added = _fmt(
         contact.pipeline_added_at.date() if contact.pipeline_added_at else None
     )
-    program = program_token_ru(contact.program_type)
+    program = program_token(contact.program_type)
 
     out: list[RowOut] = []
     if not lines:
         # entry-only girl (🆕 No actions): a single header row.
         out.append(RowOut(
             name=name, source=source, entry=entry, added=added, program=program,
-            action=entry_token_ru(None), created=DASH, start=DASH, day=DASH,
+            action=entry_token(None), created=DASH, start=DASH, day=DASH,
             due=DASH, moved=DASH, closed=DASH, status="🆕", full_text=DASH,
         ))
         return out

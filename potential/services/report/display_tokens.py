@@ -1,105 +1,186 @@
-"""Owner-facing Russian token map for the .xlsx (manager-pipeline-report.md
-«Display tokens»). The report renders in Russian; icons are identical to the
-screens (ActionIcon / status_circle), labels come from here. Program RU labels
-mirror render/header.py::_program_label so they cannot drift (FIX #1 adds pure
-🥚 Донор). No Cyrillic outside this owner-facing report layer is invented —
-every string here is the «Display tokens» table verbatim."""
+"""Bilingual token map for the .xlsx (manager-pipeline-report.md «Display
+tokens»). The report renders in the REQUESTING manager's language — every label
+goes through `_t(ru=…, uz=…)` and reads the per-request `_lang_var` (set by
+LangMiddleware, copied into the asyncio.to_thread build). Icons are identical to
+the screens (ActionIcon / status_circle). The Uzbek for medical/action terms is
+VERBATIM from the card/list code (`_t` pairs) — Hayz, Koklar, Tahlillar,
+1-shifokor, Davolash, 2-shifokor, DIF, Parvoz, Boshqa, Donor — not invented."""
 
 from __future__ import annotations
 
+from libs.i18n import _t
 from potential.features.potential_pipeline.render.action_icon import ActionIcon
 
-COLUMN_HEADERS_RU: list[str] = [
-    "Девушка", "Источник", "Заявка", "Добавлена", "Программа", "Действие",
-    "Создано", "Старт", "День", "Срок", "Перенос", "Закрыто", "Статус",
-    "Полный текст",
-]
 
-# Summary-sheet table titles + their column headers (Display tokens «Excel sheets
-# + summary tables», funnel order with ✈️ Вылет LAST per decision 2).
-SUMMARY_SHEET_TITLE_RU: str = "📊 Сводка"
-FUNNEL_TITLE_RU: str = "Воронка"
-FAILURES_TITLE_RU: str = "Сбои на этапах"
-EXITS_TITLE_RU: str = "Выход → причина"
-SOURCES_TITLE_RU: str = "Источник → конверсия"
-PROGRAMS_TITLE_RU: str = "Программы"
-
-MANAGER_COL_RU: str = "Менеджер"
-ENTERED_COL_RU: str = "Зашло"
-LEFT_COL_RU: str = "Ушло"
-CONV_COL_RU: str = "Конв."
-TOTAL_ROW_RU: str = "Итого"
+def column_headers() -> list[str]:
+    return [
+        _t(ru="Девушка", uz="Qiz"),
+        _t(ru="Источник", uz="Manba"),
+        _t(ru="Заявка", uz="Ariza"),
+        _t(ru="Добавлена", uz="Qo'shilgan"),
+        _t(ru="Программа", uz="Dastur"),
+        _t(ru="Действие", uz="Harakat"),
+        _t(ru="Создано", uz="Yaratilgan"),
+        _t(ru="Старт", uz="Boshlanish"),
+        _t(ru="День", uz="Kun"),
+        _t(ru="Срок", uz="Muddat"),
+        _t(ru="Перенос", uz="Ko'chirish"),
+        _t(ru="Закрыто", uz="Yopilgan"),
+        _t(ru="Статус", uz="Holat"),
+        _t(ru="Полный текст", uz="To'liq matn"),
+    ]
 
 
-def program_token_ru(program_type: str | None) -> str:
+# Number of detailed-table columns (stable across languages).
+COLUMN_COUNT: int = 14
+
+
+def program_token(program_type: str | None) -> str:
     match program_type:
         case "surrogate":
-            return "🤰 Сурмама"
+            return _t(ru="🤰 Сурмама", uz="🤰 Surma'ma")
         case "surrogate_donor":
-            return "🤰🥚 Сурмама + донор"
+            return _t(ru="🤰🥚 Сурмама + донор", uz="🤰🥚 Surma'ma + donor")
         case "donor":
-            return "🥚 Донор"
+            return _t(ru="🥚 Донор", uz="🥚 Donor")
         case _:
-            return "—"
+            return _t(ru="—", uz="—")
 
 
-def source_token_ru(source: str | None, *, manually_added: bool = False) -> str:
+def source_token(source: str | None, *, manually_added: bool = False) -> str:
     if source == "telegram_ad":
-        return "📣 Реклама Telegram"
+        return _t(ru="📣 Реклама Telegram", uz="📣 Reklama Telegram")
     if source == "whatsapp":
-        return "💬 Реклама WhatsApp"
+        return _t(ru="💬 Реклама WhatsApp", uz="💬 Reklama WhatsApp")
     if manually_added:
         return "—"
-    return "📞 Обзвон"
+    return _t(ru="📞 Обзвон", uz="📞 Obzvon")
 
 
-def entry_token_ru(disposition: str | None) -> str:
+def entry_token(disposition: str | None) -> str:
     match disposition:
         case "wants_program":
-            return "🟢 Хочет в программу"
+            return _t(ru="🟢 Хочет в программу", uz="🟢 Dasturga xohlaydi")
         case "thinking":
-            return "💬 Думает"
+            return _t(ru="💬 Думает", uz="💬 O'ylayapti")
         case "manually_added":
-            return "➕ Добавлена вручную"
+            return _t(ru="➕ Добавлена вручную", uz="➕ Qo'lda qo'shilgan")
         case _:
-            return "🆕 нет действий"
+            return _t(ru="🆕 нет действий", uz="🆕 harakat yo'q")
 
 
-# Re-entry tag appended to the Entry cell (manager-pipeline-report.md «Re-entry»).
-REENTRY_TAG_RU: str = "повторно"
-
-# RU action labels (manager-pipeline-report.md «Display tokens»; icons VERBATIM
-# from ActionIcon so they match the card/list 1:1).
-_ACTION_WORD_RU: dict[ActionIcon, str] = {
-    ActionIcon.PERIOD: "Месячные",
-    ActionIcon.COKE: "КОК",
-    ActionIcon.ANALYSES: "Анализы",
-    ActionIcon.DOCTOR_1ST: "Врач 1",
-    ActionIcon.TREATMENT: "Лечение",
-    ActionIcon.DOCTOR_2ND: "Врач 2 (донор)",
-    ActionIcon.OTHER: "Другое",
-    ActionIcon.DIF: "ДИФ-инъекция",
-    ActionIcon.FLIGHT: "Вылет",
-}
+def reentry_tag() -> str:
+    return _t(ru="повторно", uz="qayta")
 
 
-def action_label_ru(
+# Action WORD per icon (the icon is prepended). Uzbek VERBATIM from the
+# card/list `_t` pairs (render/*_line.py + sub-card menus).
+def _action_word(icon: ActionIcon) -> str:
+    match icon:
+        case ActionIcon.PERIOD:
+            return _t(ru="Месячные", uz="Hayz")
+        case ActionIcon.COKE:
+            return _t(ru="КОК", uz="Koklar")
+        case ActionIcon.ANALYSES:
+            return _t(ru="Анализы", uz="Tahlillar")
+        case ActionIcon.DOCTOR_1ST:
+            return _t(ru="Врач 1", uz="1-shifokor")
+        case ActionIcon.TREATMENT:
+            return _t(ru="Лечение", uz="Davolash")
+        case ActionIcon.DOCTOR_2ND:
+            return _t(ru="Врач 2 (донор)", uz="2-shifokor (donor)")
+        case ActionIcon.OTHER:
+            return _t(ru="Другое", uz="Boshqa")
+        case ActionIcon.DIF:
+            return _t(ru="ДИФ-инъекция", uz="DIF in'ektsiya")
+        case ActionIcon.FLIGHT:
+            return _t(ru="Вылет", uz="Parvoz")
+
+
+def action_label(
     icon: ActionIcon, *, repeat: bool = False, supplement: bool = False
 ) -> str:
-    word = _ACTION_WORD_RU[icon]
+    word = _action_word(icon)
     if repeat:
-        word = f"{word} (повтор)"
+        word = f"{word} ({_t(ru='повтор', uz='qayta')})"
     elif supplement:
-        word = f"{word} (дополнение)"
+        suffix = _t(ru="дополнение", uz="qo'shimcha")
+        word = f"{word} ({suffix})"
     return f"{icon.value} {word}"
 
 
-# Sub-row + exit-row labels (manager-pipeline-report.md «Action» catalog).
-SUBROW_RESCHEDULE_RU: str = "↳ перенос"
-SUBROW_EXTENSION_RU: str = "↳ продление"
-EXIT_ARCHIVE_RU: str = "🗑 Архив"
-EXIT_TO_CALLING_RU: str = "↩️ В обзвон"
-EXIT_REASSIGNED_RU: str = "🔄 Передана"
-FLAG_IDLE_RU: str = "💤"
-FLAG_BROKEN_RU: str = "🛠"
+def subrow_reschedule() -> str:
+    return _t(ru="↳ перенос", uz="↳ ko'chirish")
+
+
+def subrow_extension() -> str:
+    return _t(ru="↳ продление", uz="↳ uzaytirish")
+
+
+def exit_archive() -> str:
+    return _t(ru="🗑 Архив", uz="🗑 Arxiv")
+
+
+def exit_to_calling() -> str:
+    return _t(ru="↩️ В обзвон", uz="↩️ Obzvonga")
+
+
+def exit_reassigned() -> str:
+    return _t(ru="🔄 Передана", uz="🔄 O'tkazilgan")
+
+
+def flag_idle() -> str:
+    return "💤"
+
+
 DASH: str = "—"
+
+
+# --- Summary-sheet titles + column headers (all bilingual) ---
+
+def summary_sheet_title() -> str:
+    return _t(ru="📊 Сводка", uz="📊 Hisobot")
+
+
+def failures_sheet_title() -> str:
+    return _t(ru="📊 Сбои", uz="📊 Nosozliklar")
+
+
+def exits_sheet_title() -> str:
+    return _t(ru="📊 Выход", uz="📊 Chiqish")
+
+
+def sources_sheet_title() -> str:
+    return _t(ru="📊 Источники", uz="📊 Manbalar")
+
+
+def programs_sheet_title() -> str:
+    return _t(ru="📊 Программы", uz="📊 Dasturlar")
+
+
+def manager_col() -> str:
+    return _t(ru="Менеджер", uz="Menejer")
+
+
+def entered_col() -> str:
+    return _t(ru="Зашло", uz="Kirdi")
+
+
+def left_col() -> str:
+    return _t(ru="Ушло", uz="Ketdi")
+
+
+def conv_col() -> str:
+    return _t(ru="Конв.", uz="Konv.")
+
+
+def total_row() -> str:
+    return _t(ru="Итого", uz="Jami")
+
+
+def flew_col() -> str:
+    return _t(ru="🛫 улетели", uz="🛫 uchib ketdi")
+
+
+def source_col() -> str:
+    return _t(ru="Источник", uz="Manba")
