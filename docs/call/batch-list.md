@@ -25,7 +25,7 @@ A header line plus up to 10 contact buttons, 5 per row. Each ordinary contact is
 
 The header format is in §"All strings". ➕ Add contact always sits at the **top** of the buttons (label in `call-add-contact`).
 
-Only women the bot can actually call appear here: a woman must have at least one Uzbek number to enter the list. A woman whose numbers are all foreign is never handed out for calling (the bot cannot dial a foreign number) — she stays in the Potential pipeline instead (see `call-phones`).
+Only women the bot can actually call appear here: a woman must have at least one Uzbek number to enter the list. A woman whose numbers are all foreign is never handed out for calling (the bot cannot dial a foreign number), and being left out of the call list does not put her into the Potential pipeline — she only reaches the Potential pipeline when someone adds her by hand through the ➕ Add contact button (see `call-phones`, `call-add-contact`).
 
 ### Never more than ten
 

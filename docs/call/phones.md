@@ -49,4 +49,4 @@ The bot calls through Uzbek phone lines, and those lines can only ring Uzbek num
 
 On the editing form the manager may mark **any** number as the main one — the form no longer blocks a foreign choice. On save the bot then fixes it for her: if the woman has any Uzbek number, the ⭐ ends up on an Uzbek one (her own Uzbek choice is kept if she marked one). A foreign number can still live on the card as a contact for WhatsApp or Telegram (💬 / 📣) — it just cannot be the one the bot calls.
 
-If **all** her numbers are foreign, the woman is still kept (in the Potential pipeline), but she cannot be called: no ⭐ is shown, she never appears in the call list, and pressing 📞 on her card answers with a popup (see `call-calling`).
+If **all** her numbers are foreign, the woman is still kept as a contact, but she cannot be called: no ⭐ is shown, she never appears in the call list, and pressing 📞 on her card answers with a popup (see `call-calling`). She is not in the Potential pipeline automatically either — she only gets there if someone adds her by hand through the ➕ Add contact button (see `call-add-contact`).
