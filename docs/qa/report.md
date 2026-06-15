@@ -63,7 +63,7 @@ The whole file is built in the language of the manager who pressed the button: a
 
 ## 6. The detailed table — columns
 
-Each girl's block has these columns (one meaning each). The first row of a girl carries her own fields (Girl / Source / Entry / Added / Program); a `↳` sub-row leaves them blank. The **Girl** name and the **Full text** note are shown in **bold** (normal size, like the rest of the text), and on the summary sheet the **Manager** column is bold too — so the eye finds the name and the note quickly.
+Each girl's block has these columns (one meaning each). The first row of a girl carries her own fields (Girl / Source / Entry / Added / Program); a `↳` sub-row leaves them blank. The **Girl** name and the **Full text** note are shown in **bold** (normal size, like the rest of the text), and on the summary sheet the **Manager** column is bold too — so the eye finds the name and the note quickly. A thin line runs **above each girl** so one girl's chain is clearly separated from the next, and any row whose step was **created or closed today** is shaded **light green** so the manager spots what moved today.
 
 | Column | What it shows |
 |---|---|

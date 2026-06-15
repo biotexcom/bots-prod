@@ -78,7 +78,11 @@ in-process SDK MCP server (create_sdk_mcp_server)  ← one assembly fn
    emoji count as 2 + room for the filter ▼ arrow — wrap the Full-text column,
    bold the `bold_columns` set, strip emoji variation selectors so ↩️/✈️ never
    render as tofu, emoji icons in-cell). The per-manager sheet bolds the Girl +
-   Full-text columns; the summary sheets bold the Manager column.
+   Full-text columns; the summary sheets bold the Manager column. A thin
+   `separator_rows` rule sits above each girl's first row, and `highlight_rows`
+   fills light green every row whose `Created` or `Closed` equals the window's
+   last day (the report computes both from the `RowOut` list, so the
+   column-count lock is untouched).
 5. Reuse, never re-derive: `track_state/fold.py::build_candidate_row` +
    `ActionIcon` / `status_circle` / program labels — the 1:1 screen source.
 
