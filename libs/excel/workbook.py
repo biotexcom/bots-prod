@@ -18,6 +18,12 @@ from openpyxl.worksheet.worksheet import Worksheet
 _MAX_WIDTH: float = 80.0
 _WRAP_WIDTH: float = 60.0
 _PADDING: float = 2.0
+# The header row carries an autofilter ▼ dropdown that eats ~3 width units of
+# visible header space — reserve it so a worded header never clips.
+_FILTER_ARROW: float = 3.0
+# Combining marks that render zero-width (ZWJ / emoji variation selectors) — do
+# not count toward a cell's display width.
+_ZERO_WIDTH = frozenset({"\u200d", "\ufe0f", "\ufe0e"})
 
 
 def _clean(value: object) -> object:
@@ -26,6 +32,18 @@ def _clean(value: object) -> object:
     if isinstance(value, str):
         return ILLEGAL_CHARACTERS_RE.sub("", value)
     return value
+
+
+def _display_width(value: object) -> int:
+    """Visual width of a cell in Excel column units. Emoji / symbols render about
+    twice as wide as the unit assumes (a `len()`-based size leaves emoji headers
+    squished), so count them as 2; zero-width combining marks count as 0."""
+    width = 0
+    for ch in str(value):
+        if ch in _ZERO_WIDTH:
+            continue
+        width += 2 if ord(ch) >= 0x2190 else 1  # arrows/symbols/emoji block start
+    return width
 
 
 @dataclass(frozen=True, slots=True)
@@ -83,10 +101,12 @@ class ReportWorkbook:
                     cell.alignment = Alignment(wrap_text=True, vertical="top")
                 continue
             content_max = max(
-                (len(str(r[idx])) for r in spec.rows if idx < len(r)),
+                (_display_width(r[idx]) for r in spec.rows if idx < len(r)),
                 default=0,
             )
-            width = min(_MAX_WIDTH, max(len(header), content_max) + _PADDING)
+            # The header reserves the filter-arrow space; content does not.
+            header_w = _display_width(header) + _FILTER_ARROW
+            width = min(_MAX_WIDTH, max(header_w, content_max) + _PADDING)
             ws.column_dimensions[col].width = width
 
     def to_bytes(self) -> bytes:

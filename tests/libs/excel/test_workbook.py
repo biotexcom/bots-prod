@@ -50,3 +50,13 @@ def test_emoji_status_kept_in_cell() -> None:
     wb.add_sheet(SheetSpec(title="S", headers=["Статус"], rows=[["🟠 2 d"]]))
     ws = _read(wb.to_bytes())["S"]
     assert ws["A2"].value == "🟠 2 d"
+
+
+def test_emoji_header_is_wide_enough_for_arrow_and_glyph() -> None:
+    # An emoji header over single-digit content must NOT come out squished: emoji
+    # count as 2 units + room for the autofilter ▼ arrow.
+    wb = ReportWorkbook()
+    wb.add_sheet(SheetSpec(title="S", headers=["🥼🥼"], rows=[["1"]]))
+    ws = _read(wb.to_bytes())["S"]
+    # 2 emoji (×2 = 4) + arrow (3) + padding (2) = 9
+    assert ws.column_dimensions["A"].width >= 8
