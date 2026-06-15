@@ -101,23 +101,22 @@ On a reschedule the live status sits on the LAST `↳` row; the earlier row keep
 
 ## 8. Order of girls (sorting)
 
-The report opens with the wins, then the girls in work, then the ones who left. Within each manager's sheet the order is:
+The report opens with the wins, then the girls in work (by how far they got), then the ones who left. Within each manager's sheet the order is:
 1. ✈️ flown (joined the program) — at the very top, the successes first.
-2. Active girls — by the furthest stage they reached in the current cycle, even if that step is already closed (a girl whose 💉 DIF is done and who is now on 💊 COC still ranks at 💉). Within one stage, the most urgent open step decides — overdue first.
+2. Everyone in the pipeline — by the **furthest stage** they reached in the current cycle, even if that step is already closed (a girl whose 💉 DIF is done and who is now on 💊 COC still ranks at 💉). Within one stage: the active girls first — most overdue on top, then the nearest due date (exactly the order of the Potential list in the bot) — and a 💤 idle girl at the **bottom of her own stage** (she keeps her place by furthest stage, she does not drop to the bottom of the sheet).
 3. 🆕 fresh (entered, nothing assigned yet) — newest first.
-4. 💤 idle (all steps closed, nothing open, not gone) — below all active girls.
-5. Exited — at the very bottom: 🔄 reassigned → ↩️ returned to calling → 🗑 archived.
+4. Exited — at the very bottom: 🔄 reassigned → ↩️ returned to calling → 🗑 archived.
 
 The rows inside one girl stay chronological (oldest step first); the order above ranks girls, never the rows inside a girl.
 
-**Why flown sits at the top and not the bottom:** the report is the owner's scoreboard — the girls who joined the program are the result the whole pipeline works toward, so they lead the sheet. Below them come the girls still in work (closest to the flight first), then the fresh and the idle, and only at the very bottom the ones who left. **Why furthest-stage and not just the open step:** closing a step is progress, not a demotion — a girl whose DIF is done and who is now only on a coke course is further along than one still at analyses, so she ranks by the furthest point she reached even when that point is already closed.
+**Why flown sits at the top and not the bottom:** the report is the owner's scoreboard — the girls who joined the program are the result the whole pipeline works toward, so they lead the sheet. **Why furthest-stage and not just the open step:** closing a step is progress, not a demotion — a girl whose DIF is done and who is now only on a coke course is further along than one still at analyses, so she ranks by the furthest point she reached even when that point is already closed. **Why idle drops only inside its stage:** she did reach that far, so she stays among her peers at that stage; she is just placed under the girls who still have an open step there.
 
 ## 9. Idle and re-entry
 
-- **💤 Idle** — she finished a step and nothing new is assigned yet. Still in the pipeline, just waiting for the next step. Shown as a 💤 row of its own at the bottom of her chain (a 💤 *Idle* line in the Action column), not as a mark on her name.
+- **💤 Idle** — she finished a step and nothing new is assigned yet. Still in the pipeline, just waiting for the next step. Marked by 💤 in front of her name.
 - **Re-entry** — a girl who left and came back starts fresh; only her current cycle is shown, with a "(re-entry)" tag on the Entry.
 
-**Why idle is its own row and not a flag on the name:** "she is idle" is a state of the girl right now, and the chain already reads top-to-bottom as her story — so a 💤 line at the end of the chain says "and now she waits" in the same place the eye is already reading, instead of a small mark by the name that is easy to miss.
+**Why a 💤 mark and not a separate row:** idle is just "waiting for the next step", so a small flag on the name is enough — it keeps her one block tight and lets her sort by her real stage instead of inventing an extra line.
 
 ## 10. The five summary tables
 
@@ -255,7 +254,6 @@ Complete verbatim reference of every on-screen string the report can show, in bo
 | `🗑 Архив` | `🗑 Arxiv` |
 | `↩️ В обзвон` | `↩️ Obzvonga` |
 | `🔄 Передана` | `🔄 O'tkazilgan` |
-| `💤 Простаивает` | `💤 Bo'sh turibdi` |
 | `д` (overdue suffix, e.g. `🟠 2 д`) | `kun` |
 
 **Summary sheets + table headers**

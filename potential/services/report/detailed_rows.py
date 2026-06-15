@@ -36,7 +36,6 @@ from potential.services.report.display_tokens import (
     exit_archive,
     exit_reassigned,
     exit_to_calling,
-    idle_action_label,
     program_token,
     reentry_tag,
     source_token,
@@ -612,13 +611,13 @@ def _flatten(
                 line.status = DASH
             lines.append(line)
     lines.extend(exits)
-    # 💤 idle: she finished every assigned step and waits for the next — show it
-    # as its own action row (owner decision 2026-06-15), not a flag on the name.
-    if folded.priority_group == PriorityGroup.IDLE:
-        lines.append(_Line(action=idle_action_label()))
 
     disp = _entry_disposition(events)
-    name = contact.name or DASH
+    # 💤 idle: a flag right on the name (owner decision 2026-06-15 — she keeps her
+    # place by furthest stage, just flagged as waiting).
+    base_name = contact.name or DASH
+    idle = folded.priority_group == PriorityGroup.IDLE
+    name = f"💤 {base_name}" if idle else base_name
     entry = entry_token(disp if _has_actions(events) else None)
     if _is_reentry(events):
         entry = f"{entry} ({reentry_tag()})"

@@ -93,14 +93,17 @@ in-process SDK MCP server (create_sdk_mcp_server)  ← one assembly fn
    `ActionIcon` / `status_circle` / program labels — the 1:1 screen source.
 
 **Girl order (`girl_sort.py`, owner decision 2026-06-15):** ✈️🟢 flown
-(`card_mode == IN_PROGRAM`) → active by FURTHEST reached stage (flight → DIF →
-doctor-2 → doctor-1 → treatment → analyses → coke → period → other; overdue
-first within a stage) → 🆕 fresh (`PriorityGroup.NEW`) → 💤 idle
-(`PriorityGroup.IDLE`) → ↩️ returned → 🗑 archived. Ranks by furthest stage even
-when closed (reuses the fold; rows inside a girl stay chronological). There is NO
-per-manager summary line (dropped 2026-06-15) and NO 🛠 broken-data tier (owner:
-not needed). 💤 idle is rendered as a trailing `💤 Простаивает` action row by
-`detailed_rows.py`, not a flag on the name.
+(`card_mode == IN_PROGRAM`) → STAGED (active AND idle, by FURTHEST reached stage:
+flight → DIF → doctor-2 → doctor-1 → treatment → analyses → coke → period →
+other) → 🆕 fresh (`PriorityGroup.NEW`) → ↩️ returned → 🗑 archived. Within one
+stage the key is `(furthest_stage, idle_flag, within, -added)`: `idle_flag` puts
+active girls (any open due) above idle ones; `within = min((due − now).days)`
+over the open dues replicates the Потенциальные list order (most overdue first,
+then the soonest date — `_open_dues`); an idle girl (no open due) gets `_NO_OPEN`
+so she falls to the bottom of HER stage, never the bottom of the sheet. Ranks by
+furthest stage even when closed (reuses the fold; rows inside a girl stay
+chronological). NO per-manager summary line and NO 🛠 broken-data tier (owner:
+not needed). 💤 idle is a flag prepended to the name by `detailed_rows.py`.
 
 `compact_data` folds each girl to `now=end` and emits `{name, stage, status,
 program, notes(≤3)}` per manager — small JSON.

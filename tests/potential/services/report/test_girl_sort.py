@@ -67,6 +67,53 @@ def _active_period(make: Callable[..., ReportContactRow]) -> _Item:
     ]
 
 
+def _idle_period(make: Callable[..., ReportContactRow]) -> _Item:
+    # Period scheduled then started (closed), nothing open → idle, furthest = 🌙.
+    c = make(id=20, name="IdlePeriod")
+    return c, [
+        _entered(),
+        _ev(
+            2,
+            EventType.ACTION_SCHEDULED,
+            {"kind": "period_waiting", "expected_date": "2026-06-05"},
+            2,
+        ),
+        _ev(
+            3,
+            EventType.ACTION_COMPLETED,
+            {"reason_code": "period_started", "period_date": "2026-06-05"},
+            5,
+        ),
+    ]
+
+
+def _active_other(make: Callable[..., ReportContactRow]) -> _Item:
+    # 🔖 Other — a lower furthest stage than 🌙 period.
+    c = make(id=21, name="Other")
+    return c, [
+        _entered(),
+        _ev(
+            2,
+            EventType.ACTION_SCHEDULED,
+            {"kind": "other", "end_date": "2026-06-20"},
+            2,
+        ),
+    ]
+
+
+def test_idle_stays_in_its_stage_but_below_active(
+    make_report_contact: Callable[..., ReportContactRow],
+) -> None:
+    # The idle period girl keeps her 🌙 place (above the 🔖 Other girl), but sits
+    # BELOW the active period girl — not exiled to the very bottom.
+    items = [
+        _active_other(make_report_contact),
+        _idle_period(make_report_contact),
+        _active_period(make_report_contact),
+    ]
+    assert _order(items) == ["Period", "IdlePeriod", "Other"]
+
+
 def _fresh(make: Callable[..., ReportContactRow]) -> _Item:
     return make(id=4, name="Fresh"), [_entered()]
 

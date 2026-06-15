@@ -29,8 +29,11 @@ from potential.services.report.contact_fold import fold_report_contact
 
 type _Item = tuple[ReportContactRow, list[CandidateEvent]]
 
-# Tiers — lower sorts higher in the sheet.
-_FLOWN, _ACTIVE, _FRESH, _IDLE, _RETURNED, _ARCHIVED = range(6)
+# Tiers — lower sorts higher in the sheet. Active AND idle girls share the
+# STAGED tier (ranked by furthest stage); idle just falls to the bottom of its
+# own stage (owner decision 2026-06-15).
+_FLOWN, _STAGED, _FRESH, _RETURNED, _ARCHIVED = range(5)
+_NO_OPEN = 10**6  # an idle girl has no open due → sorts last inside her stage
 
 
 def _has(events: list[CandidateEvent], etype: EventType) -> bool:
@@ -61,27 +64,31 @@ def _furthest_stage_rank(folded: CandidateRow) -> int:
     return 9
 
 
-def is_overdue(folded: CandidateRow, now: date) -> bool:
-    """A girl is overdue if any OPEN stage's due date is past `now` (a closed
-    stage with a past due is NOT overdue)."""
-    open_dues: list[date | None] = []
+def _open_dues(folded: CandidateRow) -> list[date]:
+    """The due date of every OPEN stage (a closed stage is not counted)."""
+    dues: list[date | None] = []
     if folded.period.kind == PeriodKind.WAITING:
-        open_dues.append(folded.period.expected)
+        dues.append(folded.period.expected)
     if folded.analyses.kind == TrackBStageKind.ACTIVE:
-        open_dues.append(folded.analyses.appointment_date)
+        dues.append(folded.analyses.appointment_date)
     if folded.doctor_1st.kind == TrackBStageKind.ACTIVE:
-        open_dues.append(folded.doctor_1st.scheduled_date)
+        dues.append(folded.doctor_1st.scheduled_date)
     if folded.doctor_2nd.kind == TrackBStageKind.ACTIVE:
-        open_dues.append(folded.doctor_2nd.scheduled_date)
+        dues.append(folded.doctor_2nd.scheduled_date)
     if folded.treatment.kind == TrackBStageKind.ACTIVE:
-        open_dues.append(folded.treatment.treatment_end_date)
+        dues.append(folded.treatment.treatment_end_date)
     if folded.track_c.kind == TrackStateKind.OTHER_ACTIVE:
-        open_dues.append(folded.track_c.end_date)
+        dues.append(folded.track_c.end_date)
     if folded.track_d.dif_phase == "rescheduled":
-        open_dues.append(folded.track_d.dif_date)
+        dues.append(folded.track_d.dif_date)
     if folded.track_d.flight_phase == "rescheduled":
-        open_dues.append(folded.track_d.flight_date)
-    return any(d is not None and d < now for d in open_dues)
+        dues.append(folded.track_d.flight_date)
+    return [d for d in dues if d is not None]
+
+
+def is_overdue(folded: CandidateRow, now: date) -> bool:
+    """A girl is overdue if any OPEN stage's due date is past `now`."""
+    return any(d < now for d in _open_dues(folded))
 
 
 def _tier(
@@ -99,22 +106,24 @@ def _tier(
         return _RETURNED
     if folded.priority_group == PriorityGroup.NEW:
         return _FRESH
-    if folded.priority_group == PriorityGroup.IDLE:
-        return _IDLE
-    return _ACTIVE
+    return _STAGED  # active OR idle — ranked by furthest stage
 
 
-def _sort_key(item: _Item, now: date) -> tuple[int, int, int, float]:
+def _sort_key(item: _Item, now: date) -> tuple[int, int, int, int, float]:
     contact, events = item
     folded = fold_report_contact(contact, events, now)
     tier = _tier(contact, events, folded)
     added = contact.pipeline_added_at.timestamp() if contact.pipeline_added_at else 0.0
-    if tier == _ACTIVE:
-        # Within a stage: overdue first, then the longest-waiting girl on top.
-        overdue = 0 if is_overdue(folded, now) else 1
-        return (tier, _furthest_stage_rank(folded), overdue, added)
-    # Flown / fresh / idle / exits: newest added on top.
-    return (tier, 0, 0, -added)
+    if tier == _STAGED:
+        # Within one stage: active girls first — ordered exactly like the
+        # Потенциальные list, by the nearest open due (most overdue on top, then
+        # the soonest date) — then idle girls (no open step) at the bottom.
+        dues = _open_dues(folded)
+        idle = 0 if dues else 1
+        within = min((d - now).days for d in dues) if dues else _NO_OPEN
+        return (tier, _furthest_stage_rank(folded), idle, within, -added)
+    # Flown / fresh / exits: newest added on top.
+    return (tier, 0, 0, 0, -added)
 
 
 def sort_report_items(items: list[_Item], *, now: date) -> list[_Item]:
