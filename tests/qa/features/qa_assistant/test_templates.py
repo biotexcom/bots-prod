@@ -5,20 +5,38 @@ from libs.templates.claude_banners import ClaudeBannerTemplates
 from qa.features.qa_assistant.templates import QATemplates
 
 
-def test_enter_prompt_ru() -> None:
+def test_enter_prompt_lists_four_categories_ru() -> None:
+    _lang_var.set("ru")
     text = QATemplates.enter_prompt()
-    assert "Помощник" in text
-    assert "Потенциальные анкеты" in text
-    assert "Напишите вопрос" in text
+    for cat in ("Звонки", "Потенциальные", "Реклама", "Анкета"):
+        assert cat in text
+    assert "<b>Помощник</b>" in text
 
 
-def test_enter_prompt_uz() -> None:
+def test_enter_prompt_uz_branch() -> None:
     token = _lang_var.set("uz")
     try:
         text = QATemplates.enter_prompt()
         assert "Yordamchi" in text
-        assert "Potensial anketalar" in text
-        assert "Savolingizni yozing" in text
+        assert "Qo'ng'iroqlar" in text
+    finally:
+        _lang_var.reset(token)
+
+
+def test_report_strings_present() -> None:
+    _lang_var.set("ru")
+    assert QATemplates.report_button()
+    assert QATemplates.building_report()
+    assert QATemplates.empty_report()
+    assert QATemplates.report_caption("этот месяц")
+    assert QATemplates.report_clarify()
+
+
+def test_report_strings_uz_branch() -> None:
+    token = _lang_var.set("uz")
+    try:
+        assert "hisobot" in QATemplates.report_button().lower()
+        assert QATemplates.building_report() != QATemplates.empty_report()
     finally:
         _lang_var.reset(token)
 
