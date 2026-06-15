@@ -63,16 +63,17 @@ The whole file is built in the language of the manager who pressed the button: a
 
 ## 6. The detailed table — columns
 
-Each girl's block has these columns (one meaning each). The first row of a girl carries her own fields (Girl / Source / Entry / Added / Program); a `↳` sub-row leaves them blank. The **Girl** name and the **Full text** note are shown in **bold** (normal size, like the rest of the text), and on the summary sheet the **Manager** column is bold too — so the eye finds the name and the note quickly. A thin line runs **above each girl** so one girl's chain is clearly separated from the next, and any row whose step was **created or closed today** is shaded **light green** so the manager spots what moved today.
+Each girl's block starts with a **№** (her number on the sheet) and carries her own fields on the first row (Girl / Source / Entry / Added / Program); a `↳` sub-row leaves them blank. The **№** and the **Girl** name are **bold** (normal size); on the summary sheet the **Manager** column is bold too — so the eye finds the girl quickly. In **Full text** only the words the note marked as important are bold (the rest is plain). The redo/change steps — a `↳` reschedule/extension and a `(repeat)` / `(supplement)` action — have their **Action** shown in bold. A clear line runs **above each girl** so one girl's chain is separated from the next, and any row whose step was **created or closed today** is shaded **light green** so the manager spots what moved today. **Empty cells are left blank** (no `—` filler).
 
 | Column | What it shows |
 |---|---|
+| № | the girl's number on this sheet (bold; only on her first row) |
 | Girl | full name (bold); a `↳` on a sub-row |
-| Source | where she came from (📞 Calling / 📣 Telegram ad / 💬 WhatsApp ad / `—`) |
+| Source | where she came from (📞 Calling / 📣 Telegram ad / 💬 WhatsApp ad / blank) |
 | Entry | how she entered the pipeline (🟢 Wants the program / 💬 Thinking / ➕ Added manually / 🆕 No actions) |
 | Added | the date she entered the pipeline |
-| Program | 🤰 Surrogate / 🥚 Donor / 🤰🥚 Surrogate + donor / `—` not chosen |
-| Action | the step (icon + word) — no dates, no notes here |
+| Program | 🤰 Surrogate / 🥚 Donor / 🤰🥚 Surrogate + donor / blank if not chosen |
+| Action | the step (icon + word) — no dates, no notes here; bold on a redo/change step |
 | Created | the date the manager created the step |
 | Start | the course start date (💊 COC only) |
 | Day | course progress, like `6/21` (💊 COC only) |
@@ -80,7 +81,7 @@ Each girl's block has these columns (one meaning each). The first row of a girl 
 | Moved | how many times moved/extended (`1×`, `2×`) |
 | Closed | the close date |
 | Status | the same circle the card shows (see §7) |
-| Full text | the note in full, exactly as typed — never shortened |
+| Full text | the note in full, exactly as typed — never shortened; marked words in bold |
 
 **Why a girl always shows her full chain, even closed steps:** the report filters which GIRLS appear by the period, never which steps. Hiding a step that closed before the window would create fake gaps — a program with no analyses, a "(repeat)" doctor with no first visit — so every girl's whole current-cycle chain is shown, open and closed alike.
 

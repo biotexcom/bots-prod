@@ -76,13 +76,19 @@ in-process SDK MCP server (create_sdk_mcp_server)  ← one assembly fn
    display_tokens.py` holds the bilingual tokens. `libs/excel/` renders the
    workbook (freeze header, autofilter, autosize ≥ header by DISPLAY width —
    emoji count as 2 + room for the filter ▼ arrow — wrap the Full-text column,
-   bold the `bold_columns` set, strip emoji variation selectors so ↩️/✈️ never
-   render as tofu, emoji icons in-cell). The per-manager sheet bolds the Girl +
-   Full-text columns; the summary sheets bold the Manager column. A thin
-   `separator_rows` rule sits above each girl's first row, and `highlight_rows`
-   fills light green every row whose `Created` or `Closed` equals the window's
-   last day (the report computes both from the `RowOut` list, so the
-   column-count lock is untouched).
+   strip emoji variation selectors so ↩️/✈️ never render as tofu, emoji icons
+   in-cell). The per-manager sheet prepends a `№` column (girl number on the
+   first row), bolds `№` + `Girl` (`bold_columns`), renders the `Full text`
+   column's `**bold**` markers as real bold runs (`rich_text_columns` +
+   `_markdown_richtext`, markers stripped), and bolds the redo/change `Action`
+   cells (`bold_cells`, from `is_emphasis_action`: a `↳` row or a
+   (repeat)/(supplement) suffix). `rows_to_cells` blanks every `—` filler. A
+   medium `separator_rows` rule sits above each girl's first row, and
+   `highlight_rows` fills light green every row whose `Created` or `Closed`
+   equals the window's last day (the report computes the row/cell sets from the
+   `RowOut` list, so the column-count lock on `RowOut` is untouched — the `№`
+   column is prepended in the service, not in `RowOut`). The summary sheets bold
+   the `Manager` column.
 5. Reuse, never re-derive: `track_state/fold.py::build_candidate_row` +
    `ActionIcon` / `status_circle` / program labels — the 1:1 screen source.
 
