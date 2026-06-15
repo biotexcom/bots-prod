@@ -30,12 +30,27 @@ verbatim from `full_ru` (Russian/Uzbek). Icons are the same in both.
   scheduling, and "came / submitted / finished" closes → always `—`.
 
 ## Data source
-- A girl is "in pipeline" = `contacts.pipeline_added_at IS NOT NULL` AND
-  `assigned_to = manager.telegram_id` AND active status (`hot`/`warm`).
+- A girl is in the report window if she was in потенциальные DURING it (FIX #5):
+  `pipeline_added_at IS NOT NULL` AND `assigned_to IS NOT NULL` AND **either**
+  her status is currently `hot`/`warm` **or** she has an EXIT event
+  (`contact_archived` / `contact_returned_to_queue` / `contact_reassigned` /
+  `flown`) inside the window. A girl who exited inside a past window must still
+  appear in that window's report — filtering by current `hot`/`warm` only would
+  make exited girls vanish.
 - Actions = that contact's `candidate_events`, ordered `(created_at, id)`.
 - Entry = the `added_to_pipeline` event (`payload.disposition`).
-- Text = `payload.full_ru` (donor reject: `donor_full_ru`).
+- Text = `payload.full_ru` (donor reject: `donor_full_ru` — FIX #6, rendered on the 🥼🥼 row).
 - Report shows **only the current cycle** (see «Re-entry»).
+
+**Date resolution — scan all keys by priority (FIX #2).** A step's date is read by
+trying each payload date key in order and taking the first present (mirrors the
+advisor HISTORY date-key scan; kills the old «?» bug where a key the report did
+not check left the date blank). Priority list: `start_date · appointment_date ·
+scheduled_date · expected_date · end_date · donor_expected_at · period_date ·
+skip_date · not_flown_date · new_result_date · new_appointment_date ·
+new_scheduled_date · new_expected_date · new_date · verdict_date · rejection_date ·
+joined_date · result_date · date · submitted_at · cancel_date · stop_date ·
+completion_date`. Missing in all → `—`, **never `?`**.
 
 **Exact payload keys (REQUIRED reading before writing the query):** this file defines the report
 *shape*; the raw JSON keys that hold each date/field per event (`expected_date`, `start_date`,
@@ -163,12 +178,14 @@ entered by the manager, not from an ad and not from the calling queue → leave 
 | Value | When |
 |---|---|
 | 🤰 Surrogate | `program_type = 'surrogate'` |
+| 🥚 Donor | `program_type = 'donor'` (age ≤ 31) — pure donor (FIX #1) |
 | 🤰🥚 Surrogate + donor | `program_type = 'surrogate_donor'` (age ≤ 31) |
 | `—` | not chosen yet (`NULL`) — set at program-choice time (when analyses are scheduled) |
 
 The 🥚 (donor) part is what enables the 🥼🥼 Doctor 2 (donor) action. After a **donor reject**
 the *effective* program drops to 🤰 Surrogate (`compute_effective_program`), though the stored
-value stays `surrogate_donor`.
+value stays `surrogate_donor` (or `donor`). **The report shows the STORED (chosen) program** —
+the reject is visible on the 🥼🥼 row, not by changing the Program column (owner decision).
 
 Prod note (2026-06-06): 55 not-chosen, 1 surrogate, 0 surrogate+donor, 0 Doctor 2 yet — so this
 column is mostly `—` today; it fills as girls reach the analyses/program-choice step.
@@ -266,7 +283,8 @@ Code: `verdict_treatment_flow.py:118-140`, `text_input_cli.py:138-143`, `compute
 
 ## COC — «Day»
 - Standard course → denominator **21**: `6/21`.
-- Extension → `/42`, `/63` (`21 × (1 + extensions)`).
+- Extension → `/42` only — the UI caps COC at ONE extension (`21 × (1 + extensions)`,
+  max one extension, so `/63` is unreachable; FIX #7).
 - Finished `21/21` (or `28/42`); stopped `16/21` (or `0/21` if before start); overdue `24/21` (status 🟠).
 
 ## Negative closes (❌ / 🔴)
@@ -334,7 +352,8 @@ the outcome; the text source differs per exit:
 | ✈️ Flight → 🟢 | the ✈️ Flight action closes 🟢 via `flown` (= flew = joined the program) | `—` |
 | ↩️ To calling | `contact_returned_to_queue` | manager's reason (`full_ru`) |
 | 🗑 Archive — own reason | `contact_archived`, `manager_custom` | manager's reason (`full_ru`) |
-| 🗑 Archive — auto-criteria | `contact_archived`, `auto_criteria` | derived from `criteria_matched` (e.g. "three cesareans"), not free text |
+| 🗑 Archive — negative event | `contact_archived`, `negative_event` (📋 Готовая button) | text from the last negative event (`full_ru`) — FIX #4 |
+| 🗑 Archive — auto-criteria | `contact_archived`, `auto_criteria` | derived from `criteria_matched` (e.g. "two cesareans or more", threshold ≥ 2; FIX #7), not free text |
 | 🗑 Archive — after doctor reject | `contact_archived` | duplicate the doctor's reject text |
 | 🔄 Reassigned | `contact_reassigned` | `→ {to_manager_name}` (structured field, not `full_ru`) |
 
@@ -485,9 +504,8 @@ The whole report renders for the owner in **Russian**. Everything the builder wr
 | Added manually | Добавлена вручную |
 | No actions | нет действий |
 | (re-entry) | повторно |
-| no activity in period | нет активности за период |
 | Calling / Telegram ad / WhatsApp ad | Обзвон / Реклама Telegram / Реклама WhatsApp |
-| Surrogate / Surrogate + donor | Сурмама / Сурмама + донор |
+| Surrogate / Donor / Surrogate + donor | Сурмама / Донор / Сурмама + донор |
 | Other | Другое |
 | Period | Месячные |
 | COC | КОК |
@@ -511,11 +529,13 @@ The whole report renders for the owner in **Russian**. Everything the builder wr
 | Funnel (table 1) | Воронка |
 | Step failures (table 2) | Сбои на этапах |
 | Exits → reason (table 3) | Выход → причина |
+| Source → conversion (table 4, NEW) | Источник → конверсия |
+| Programs (table 5, NEW) | Программы |
 | Manager | Менеджер |
 | Entered | Зашло |
-| stuck-at-entry / on-pause | застряли / на паузе |
 | Left | Ушло |
-| archive / to calling (channel) | архив / обзвон |
+| flew | улетели |
+| not chosen | не выбрана |
 | Conv. | Конв. |
 | Total | Итого |
 
@@ -525,7 +545,7 @@ Filename: `Потенциальные_<window>.xlsx` (e.g. `Потенциаль
 `today · yesterday · last 7 days · last 14 days · this month · last month`.
 
 **Workbook layout:**
-- **Sheet 1 «📊 Сводка»** — the three summary tables stacked (Воронка · Сбои · Выход), with a `Итого` row.
+- **Sheet 1 «📊 Сводка»** — the five summary tables (Воронка · Сбои · Выход · Источник · Программы), each with a `Итого` row.
 - **Sheet per manager «👤 <Name>»** — that manager's **detailed per-girl tables** (the long pipelines:
   every girl + her full chain of actions for the period, all columns).
 - *(optional)* **«События»** — raw event log for self-pivoting.
@@ -549,35 +569,46 @@ Filename: `Потенциальные_<window>.xlsx` (e.g. `Потенциаль
   not folded.
 - **🟡/🟠 and overdue** computed **as of the end of the window** (so "last month" never shows today's overdue).
 
-**Three summary tables** (one row per manager + a totals row). Column order = funnel hierarchy,
-🆕 first. **Each cell = the number of DISTINCT girls** who had that event in the window (not an
-event count: one girl who submitted analyses twice counts once in 🧪). Owner-facing Russian header
-strings are in «Display tokens».
+**Five summary tables** (one row per manager + a totals row). **Column order = funnel
+progression with ✈️ Вылет LAST** (owner decision — earliest stage first, flight last; the
+list's stage hierarchy reversed). **Each cell = the number of DISTINCT girls** who had that
+event in the window (not an event count: one girl who submitted analyses twice counts once in
+🧪). Owner-facing Russian header strings are in «Display tokens».
 
 1. **Funnel — "how far each girl got"**. Columns: Entered · 🆕 stuck-at-entry · 🔖 on-pause · 🌙 ·
-   💊 · 🧪 · 🥼 · 🤒 · 💉 · 🥼🥼 · ✈️ · 🛫 · 🟠 · 💤 · Conv. Counts (girls with the event in the window):
+   💊 · 🧪 · 🤒 · 🥼 · 🥼🥼 · 💉 · ✈️ · 🛫 flew · Conv. Counts (girls with the event in the window):
    Entered=`added_to_pipeline` · 🌙=`period_waiting` · 💊=`coke_course` · 🧪=`analysis_submitted` ·
-   🥼=Doctor-1 verdict given (`ok` or `treatment_needed`; rejects are NOT here — they go to losses) ·
-   🤒=`treatment` · 💉=`dif_injected` · 🥼🥼=`doctor_2nd` · ✈️=`flight_rescheduled` · 🛫=`flown`.
-   🆕/🔖/🟠/💤 = state at period end. **Conv. = 🛫 / Entered** within the window (a period ratio, NOT a
-   strict cohort — a girl who flew this month may have entered earlier).
-2. **Step failures — "where they stumble" (she may stay)**. Columns: 🆕 stuck · 🔖 cancelled ·
-   🌙 cancelled · 💊 stopped · 🧪 no-show · 🤒 not-treated · 💉 skipped · ✈️ not-flown · 🥼🔴 Doctor-1
-   reject · 🥼🥼🔴 Doctor-2 reject. = girls with that negative close in the window. A negative close ≠ an exit.
-   **💊 stopped counts MANUAL/global stops only** — `stopped_coke` with `auto_trigger`
-   (`dif_injected` / `flown`) is a 🟢 progress close, never a stumble (see «Negative closes»).
-3. **Exits → reason — "who we lost and why"**. Columns: Left · cause by funnel stage (🆕…✈️ = the last
-   event before the exit) · 🗑 archive · ↩️ to calling. Left = girls with `archived` OR
-   `returned_to_queue` in the window (left half = cause, right half = channel; both sum to Left).
+   🤒=`treatment` · 🥼=Doctor-1 verdict given (`ok` or `treatment_needed`; rejects are NOT here —
+   they go to losses) · 🥼🥼=`doctor_2nd` · 💉=`dif_injected` · ✈️=`flight_rescheduled` ·
+   **🛫=`flown` OR `contact_joined_program`** (FIX #3 — a join can happen without a flight row, else
+   conversion under-counts). 🆕/🔖 = state at period end. **Conv. = 🛫 / Entered** within the window
+   (a period ratio, NOT a strict cohort — a girl who flew this month may have entered earlier).
+2. **Step failures — "where they stumble" (she may stay)**. Columns (real outcome names, flight last):
+   🔖 cancelled · 🌙 cancelled · 💊 stopped · 🧪 no-show · 🤒 not-treated · 🥼🔴 Doctor-1 reject ·
+   🥼🥼🔴 Doctor-2 reject · 💉 skipped · ✈️ not-flown. = girls with that negative close in the window.
+   A negative close ≠ an exit. **💊 stopped counts MANUAL/global stops only** — `stopped_coke` with
+   `auto_trigger` (`dif_injected` / `flown`) is a 🟢 progress close, never a stumble (see «Negative closes»).
+3. **Exits → reason — "who we lost and why"**. Columns: Left · 🗑 archive · ↩️ to calling ·
+   🔄 reassigned (NOT a loss). Left = girls with `archived` OR `returned_to_queue` in the window.
+   **Reassignment is NOT an exit** (she stays under another manager) — shown for transparency,
+   excluded from Left.
+4. **Источник → конверсия (NEW)** — Источник · Entered · 🛫 flew · Conv. for 📞 Calling /
+   📣 Telegram ad / 💬 WhatsApp ad (from `contacts.source` + the flight/join events). Answers which
+   acquisition channel converts.
+5. **Программы (NEW)** — Менеджер · 🤰 Surrogate · 🥚 Donor · 🤰🥚 Surrogate + donor · — not chosen,
+   from `contacts.program_type`. Surfaces donor volume now that a pure Donor program exists.
+
+Plus a **per-manager summary line** at the top of each manager sheet:
+`👤 <Name> — N girls · 🛫 K flew (Conv.) · 🟠 X overdue · 💤 Y idle · average cycle Z days`.
 
 **Doctor-1 reject (🥼🔴) appears in BOTH table 2 (failure stat) AND table 3 (exit cause)** — by
 design, different tables, no double-count concern. **Doctor-2 reject (🥼🥼🔴) is in table 2 only** —
 she stays as a surrogate, so it is never an exit.
 
-**No-activity girls:** a girl in потенциальные with no event in the window is still shown with her
-FULL current-cycle chain like everyone else — NEVER a single stub row. The `нет активности за период`
-token goes next to her Name (like the 🛠 / 💤 flags) so the owner sees nothing happened to her in
-the window; her chain stays complete.
+**Window membership is by GIRL, never by activity.** A girl in потенциальные during the window is
+shown with her FULL current-cycle chain whether or not anything happened to her in the window —
+whether something happened is self-evident from her rows and dates, so there is **no special
+"no activity" tag** (owner decision — the former «нет активности за период» token is removed).
 
 **Detailed sheets** are sorted per «Sorting» (🛠 → 🆕 → actives by furthest stage → 💤 →
 exits ✈️🟢/🔄/↩️/🗑).
