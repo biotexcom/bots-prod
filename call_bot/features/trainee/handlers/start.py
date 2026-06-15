@@ -45,6 +45,7 @@ from libs.models.manager import Manager
 from libs.repositories.protocols import ObzvonGateReader
 from libs.services.claude_runner import cancel_pending
 from libs.telegram.delete_messages import delete_messages_chunked
+from qa.features.qa_assistant.states import QASg
 
 logger = structlog.get_logger(__name__)
 
@@ -154,6 +155,11 @@ async def handle_cmd_start(
         await trainee_session.save_main_msg_id(telegram_id, main.message_id)
         await trainee_session.save_active_tab(telegram_id, "qa")
         await trainee_session.track_cleanup_msg_id(telegram_id, main.message_id)
+        # The owner lands on ❓ directly (never via a tab switch), so set the
+        # assistant's input state here — otherwise the global content filter sees
+        # state=None and blocks every message he types (a manager gets this in
+        # handle_tab_switch via `entering_qa`).
+        await state.set_state(QASg.waiting_question)
         logger.info(
             "owner_started", telegram_id=telegram_id, main_msg_id=main.message_id
         )

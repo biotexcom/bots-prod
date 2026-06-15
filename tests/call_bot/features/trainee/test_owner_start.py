@@ -14,6 +14,7 @@ from call_bot.services.protocols import BatchFetcher
 from libs.config import CallBotConfig, Settings
 from libs.models.enums import ManagerRole
 from libs.models.qa_surface import QaSurface
+from qa.features.qa_assistant.states import QASg
 
 
 def _settings() -> Settings:
@@ -57,6 +58,7 @@ async def test_owner_start_installs_qa_only_surface(
     qa_handler.enter.return_value = QaSurface(
         text="❓ <b>Помощник</b>", keyboard=MagicMock()
     )
+    state = AsyncMock()
 
     await handle_cmd_start(
         bot=bot,
@@ -68,7 +70,7 @@ async def test_owner_start_installs_qa_only_surface(
         main_msg=AsyncMock(),
         settings=_settings(),
         gate=_clean_gate(),
-        state=AsyncMock(),
+        state=state,
         role=ManagerRole.OWNER,
         qa_handler=qa_handler,
     )
@@ -80,6 +82,9 @@ async def test_owner_start_installs_qa_only_surface(
     assert await session.get_main_msg_id(tid) == 4242
     assert await session.get_active_tab(tid) == "qa"
     assert await session.get_anchor_msg_id(tid) is None
+    # The owner lands on ❓ directly — the input state MUST be set, or the global
+    # content filter blocks every message he types (state=None → default block).
+    state.set_state.assert_awaited_with(QASg.waiting_question)
 
 
 async def test_owner_start_enter_failure_sends_fallback_not_blank(
