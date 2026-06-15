@@ -20,7 +20,9 @@ def setup(content_mw: ContentFilterMiddleware | None = None) -> Router:
     access_mw = ManagerAccessMiddleware(
         no_access_text=ManagerAccessTemplates.no_access,
         deactivated_text=ManagerAccessTemplates.deactivated,
-        allowed_roles=frozenset({ManagerRole.TRAINEE}),
+        allowed_roles=frozenset(
+            {ManagerRole.TRAINEE, ManagerRole.OWNER, ManagerRole.MANAGER}
+        ),
         data_key="trainee",
     )
     router.message.outer_middleware(access_mw)

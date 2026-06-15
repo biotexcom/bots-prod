@@ -7,8 +7,11 @@ from aiogram import F, Router
 from aiogram.filters import StateFilter
 from aiogram.fsm.context import FSMContext
 from aiogram.types import Message
+from dishka import AsyncContainer
 from dishka.integrations.aiogram import FromDishka, inject
 
+from libs.mcp import ToolContext
+from libs.models.manager import Manager
 from libs.services.claude_process_manager import ClaudeProcessManager
 from libs.services.claude_runner import fire_and_forget_stream, run_once
 from libs.telegram.llm_message import send_llm_text
@@ -31,6 +34,7 @@ async def on_question_logic(
     process_manager: ClaudeProcessManager,
     qa_session: RedisQASession,
     state: FSMContext,
+    tool_context: ToolContext | None = None,
 ) -> None:
     reply_sent = False
     try:
@@ -38,7 +42,7 @@ async def on_question_logic(
         # continuity is the SDK session's own memory (Redis transcript +
         # resume), never a dialogue preamble.
         final_text, error_text = await run_once(
-            bot, telegram_id, process_manager, question
+            bot, telegram_id, process_manager, question, tool_context=tool_context
         )
 
         if error_text is not None:
@@ -107,6 +111,8 @@ def create_qa_router() -> Router:
         state: FSMContext,
         qa_process_manager: FromDishka[ClaudeProcessManager],
         qa_session: FromDishka[RedisQASession],
+        trainee: Manager,
+        dishka_container: AsyncContainer,
     ) -> None:
         assert message.text is not None
         assert message.bot is not None
@@ -114,6 +120,16 @@ def create_qa_router() -> Router:
 
         await qa_session.add_msg_id(tid, message.message_id)
         await state.set_state(QASg.waiting_response)
+
+        # The free-text path exposes the role-gated assistant tools (report_potential)
+        # to Claude; the button path stays token-free. The request container
+        # resolves the APP-scoped PipelineReportService at tool-call time.
+        tool_context = ToolContext(
+            telegram_id=tid,
+            role=trainee.role,
+            bot=message.bot,
+            container=dishka_container,
+        )
 
         fire_and_forget_stream(
             on_question_logic(
@@ -123,6 +139,7 @@ def create_qa_router() -> Router:
                 process_manager=qa_process_manager,
                 qa_session=qa_session,
                 state=state,
+                tool_context=tool_context,
             ),
             tid=tid,
             name=f"qa-stream-{tid}",
