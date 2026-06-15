@@ -52,6 +52,24 @@ def test_emoji_status_kept_in_cell() -> None:
     assert ws["A2"].value == "🟠 2 d"
 
 
+def test_separator_and_highlight_rows() -> None:
+    wb = ReportWorkbook()
+    wb.add_sheet(
+        SheetSpec(
+            title="S",
+            headers=["A", "B"],
+            rows=[["1", "x"], ["2", "y"], ["3", "z"]],
+            separator_rows=frozenset({1}),  # data row 1 → Excel row 3
+            highlight_rows=frozenset({2}),  # data row 2 → Excel row 4
+        )
+    )
+    ws = _read(wb.to_bytes())["S"]
+    assert ws["A3"].border.top.style == "thin"  # separator rule above the group
+    assert ws["A2"].border.top.style is None  # other rows untouched
+    assert ws["A4"].fill.fgColor.rgb.endswith("E2F0D9")  # today highlight
+    assert ws["A2"].fill.fgColor.rgb in ("00000000", None)
+
+
 def test_variation_selector_stripped_for_font_portability() -> None:
     # ↩️ (U+21A9 U+FE0F) → ↩ so it never renders as tofu in spreadsheet fonts.
     wb = ReportWorkbook()

@@ -10,9 +10,14 @@ from dataclasses import dataclass, field
 
 from openpyxl import Workbook
 from openpyxl.cell.cell import ILLEGAL_CHARACTERS_RE
-from openpyxl.styles import Alignment, Font
+from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.utils import get_column_letter
 from openpyxl.worksheet.worksheet import Worksheet
+
+# A thin rule above a row (separates one group from the next) + a light-green
+# fill (marks a row touched today).
+_SEPARATOR_BORDER = Border(top=Side(style="thin", color="BBBBBB"))
+_TODAY_FILL = PatternFill("solid", fgColor="E2F0D9")
 
 # Chosen readability cap on a column width unit (Excel's own hard cap is 255).
 _MAX_WIDTH: float = 80.0
@@ -63,6 +68,10 @@ class SheetSpec:
     rows: list[list[object]]
     wrap_columns: frozenset[int] = field(default_factory=frozenset)  # 0-based indices
     bold_columns: frozenset[int] = field(default_factory=frozenset)  # data cells bold
+    separator_rows: frozenset[int] = field(default_factory=frozenset)  # rule above
+    highlight_rows: frozenset[int] = field(default_factory=frozenset)  # light green
+    # ^ separator_rows / highlight_rows are 0-based DATA row indices (data row 0 =
+    #   the first row under the header)
 
 
 class ReportWorkbook:
@@ -103,6 +112,7 @@ class ReportWorkbook:
         ws.auto_filter.ref = f"A1:{last_col}{ws.max_row}"
         self._size_columns(ws, spec)
         self._apply_bold(ws, spec)
+        self._apply_row_styles(ws, spec)
 
     @staticmethod
     def _apply_bold(ws: Worksheet, spec: SheetSpec) -> None:
@@ -111,6 +121,19 @@ class ReportWorkbook:
         for idx in spec.bold_columns:
             for cell in ws[get_column_letter(idx + 1)][1:]:
                 cell.font = bold
+
+    @staticmethod
+    def _apply_row_styles(ws: Worksheet, spec: SheetSpec) -> None:
+        # A rule above each group's first row + a light-green fill on today's
+        # rows. Data row 0 → Excel row 2 (the header is row 1). Independent of
+        # font/alignment, so it composes with bold/wrap columns.
+        ncols = len(spec.headers)
+        for idx in spec.separator_rows:
+            for col in range(1, ncols + 1):
+                ws.cell(row=idx + 2, column=col).border = _SEPARATOR_BORDER
+        for idx in spec.highlight_rows:
+            for col in range(1, ncols + 1):
+                ws.cell(row=idx + 2, column=col).fill = _TODAY_FILL
 
     def _size_columns(self, ws: Worksheet, spec: SheetSpec) -> None:
         for idx, header in enumerate(spec.headers):

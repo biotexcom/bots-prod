@@ -108,10 +108,20 @@ class PipelineReportService:
             wb.add_sheet(spec)
         last_col = COLUMN_COUNT - 1
         headers = column_headers()
+        today = f"{end:%d.%m}"  # a step Created or Closed on the window's last day
         for name, items in grouped.items():
             rows: list[list[object]] = []
+            separators: set[int] = set()
+            highlights: set[int] = set()
             for contact, evs in sort_report_items(items, now=end):
-                rows += rows_to_cells(build_detail_rows(contact, evs, now=end))
+                girl_rows = build_detail_rows(contact, evs, now=end)
+                base = len(rows)
+                if base:  # a rule between girls (not above the first)
+                    separators.add(base)
+                for j, ro in enumerate(girl_rows):
+                    if today in (ro.created, ro.closed):
+                        highlights.add(base + j)
+                rows += rows_to_cells(girl_rows)
             wb.add_sheet(
                 SheetSpec(
                     title=f"👤 {name}",
@@ -119,6 +129,8 @@ class PipelineReportService:
                     rows=rows,
                     wrap_columns=frozenset({last_col}),  # Полный текст / To'liq matn
                     bold_columns=frozenset({0, last_col}),  # Девушка + Полный текст
+                    separator_rows=frozenset(separators),
+                    highlight_rows=frozenset(highlights),
                 )
             )
         return wb.to_bytes()
