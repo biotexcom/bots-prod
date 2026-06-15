@@ -9,11 +9,13 @@ from datetime import date
 from typing import Any
 
 import structlog
+from aiogram.exceptions import TelegramAPIError
 from aiogram.types import BufferedInputFile
 
 from libs.common.report_window import validate_window
 from libs.mcp.registry import AssistantTool, ToolContext, all_tools, register_tool
 from libs.models.enums import ManagerRole
+from potential.errors import ReportBuildError
 from potential.services.pipeline_report_service import PipelineReportService
 
 logger = structlog.get_logger(__name__)
@@ -45,20 +47,35 @@ async def _run(args: dict[str, Any], ctx: ToolContext) -> dict[str, Any]:
         logger.info("report_tool_clarify", error=str(e))
         return _text(f"clarify: {e}")
     svc = await ctx.container.get(PipelineReportService)
-    if args.get("mode") == "file":
-        report = await svc.build_file(start, end, kind="custom")
-        if report is None:
-            return _text("no girls in window")
-        await ctx.bot.send_document(
-            ctx.telegram_id,
-            BufferedInputFile(report.data, filename=report.filename),
+    try:
+        if args.get("mode") == "file":
+            report = await svc.build_file(start, end, kind="custom")
+            if report is None:
+                return _text("no girls in window")
+            await ctx.bot.send_document(
+                ctx.telegram_id,
+                BufferedInputFile(report.data, filename=report.filename),
+            )
+            logger.info(
+                "report_tool_file_sent",
+                tid=ctx.telegram_id,
+                start=str(start),
+                end=str(end),
+            )
+            return _text("file sent")
+        data = await svc.compact_data(start, end)
+        return _text(json.dumps(data, ensure_ascii=False))
+    except (ReportBuildError, TelegramAPIError, OSError):
+        # No silent failure (error-handling.md §3, logging.md §5): the SDK/MCP
+        # layer would otherwise swallow this into a generic tool error never seen
+        # in the topic. Log so TelegramErrorHandler forwards it, and tell Claude
+        # to apologize rather than hallucinate a result.
+        logger.exception(
+            "report_tool_failed", tid=ctx.telegram_id, start=str(start), end=str(end)
         )
-        logger.info(
-            "report_tool_file_sent", tid=ctx.telegram_id, start=str(start), end=str(end)
+        return _text(
+            "report build failed — tell the user to try again later", is_error=True
         )
-        return _text("file sent")
-    data = await svc.compact_data(start, end)
-    return _text(json.dumps(data, ensure_ascii=False))
 
 
 def register() -> None:

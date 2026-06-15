@@ -122,13 +122,16 @@ def create_qa_router() -> Router:
         await state.set_state(QASg.waiting_response)
 
         # The free-text path exposes the role-gated assistant tools (report_potential)
-        # to Claude; the button path stays token-free. The request container
-        # resolves the APP-scoped PipelineReportService at tool-call time.
+        # to Claude; the button path stays token-free. Hand the tool the long-lived
+        # APP container (parent), NOT this per-update REQUEST sub-container — the
+        # latter is closed once this handler returns, before the fire-and-forget
+        # tool runs. Tools resolve APP-scoped services (PipelineReportService).
+        app_container = dishka_container.parent_container or dishka_container
         tool_context = ToolContext(
             telegram_id=tid,
             role=trainee.role,
             bot=message.bot,
-            container=dishka_container,
+            container=app_container,
         )
 
         fire_and_forget_stream(

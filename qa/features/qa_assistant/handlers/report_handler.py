@@ -8,7 +8,6 @@ document). The button path NEVER touches Claude — it calls
 
 from __future__ import annotations
 
-import asyncpg
 import structlog
 from aiogram import Bot, F, Router
 from aiogram.types import BufferedInputFile, CallbackQuery, Message
@@ -75,9 +74,10 @@ async def build_and_send(
     start, end = report_window(kind)
     try:
         report = await report_service.build_file(start, end, kind=kind)
-    except (ReportBuildError, asyncpg.PostgresError, asyncpg.InterfaceError, OSError):
-        # No silent failure (logging.md §5): reply a bilingual fallback AND
-        # logger.exception so the error topic forwards it.
+    except ReportBuildError:
+        # The service wraps every infra/render failure (DB, openpyxl) into
+        # ReportBuildError at its boundary. No silent failure (logging.md §5):
+        # reply a bilingual fallback AND logger.exception so the topic forwards it.
         logger.exception("report_failed", tid=telegram_id, kind=kind)
         fallback_msgs = await send_llm_text(
             bot,
