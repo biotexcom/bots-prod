@@ -95,3 +95,25 @@ def test_reschedule_subrow_due_resolved_from_alt_date_key(
     rows = build_detail_rows(contact, events, now=date(2026, 6, 15))
     moved = next(r for r in rows if r.action.startswith("↳"))
     assert moved.due == "09.06"
+
+
+def test_returned_girl_has_no_idle_flag(
+    make_report_contact: Callable[..., ReportContactRow],
+) -> None:
+    # A returned-to-calling girl folds to "no open step" (looks idle) but she
+    # LEFT — no 💤 flag on her name.
+    contact = make_report_contact(id=5, name="Возвращённая")
+    events = [
+        _ev(1, EventType.ADDED_TO_PIPELINE, {"disposition": "wants_program"}, 1),
+        _ev(
+            2,
+            EventType.ACTION_SCHEDULED,
+            {"kind": "period_waiting", "expected_date": "2026-06-05"},
+            2,
+        ),
+        _ev(3, EventType.ACTION_CANCELLED, {"reason_code": "period_cancelled"}, 6),
+        _ev(4, EventType.CONTACT_RETURNED_TO_QUEUE, {"reason_code": "no_contact"}, 7),
+    ]
+    rows = build_detail_rows(contact, events, now=date(2026, 6, 15))
+    assert "💤" not in rows[0].name
+    assert any("обзвон" in r.action.lower() for r in rows)  # the ↩ exit row shows

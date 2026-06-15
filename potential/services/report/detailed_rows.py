@@ -24,7 +24,7 @@ from typing import Any
 from libs.i18n import _t, current_lang
 from potential.features.potential_pipeline.render.action_icon import ActionIcon
 from potential.models.candidate_event import CandidateEvent
-from potential.models.enums import EventType, PriorityGroup
+from potential.models.enums import CardMode, EventType, PriorityGroup
 from potential.models.list_page import CandidateRow
 from potential.models.report import ReportContactRow
 from potential.models.track_state import CokeState
@@ -613,10 +613,13 @@ def _flatten(
     lines.extend(exits)
 
     disp = _entry_disposition(events)
-    # 💤 idle: a flag right on the name (owner decision 2026-06-15 — she keeps her
-    # place by furthest stage, just flagged as waiting).
+    # 💤 idle: a flag right on the name (owner decision 2026-06-15) — but ONLY for
+    # a girl still IN the pipeline. A girl who left (↩/🗑/🔄 exit row) or joined the
+    # program / was rejected also folds to "no open step", yet she is gone, not
+    # waiting — no 💤 for her.
     base_name = contact.name or DASH
-    idle = folded.priority_group == PriorityGroup.IDLE
+    exited = bool(exits) or folded.card_mode in (CardMode.IN_PROGRAM, CardMode.REJECTED)
+    idle = folded.priority_group == PriorityGroup.IDLE and not exited
     name = f"💤 {base_name}" if idle else base_name
     entry = entry_token(disp if _has_actions(events) else None)
     if _is_reentry(events):

@@ -113,7 +113,7 @@ The rows inside one girl stay chronological (oldest step first); the order above
 
 ## 9. Idle and re-entry
 
-- **💤 Idle** — she finished a step and nothing new is assigned yet. Still in the pipeline, just waiting for the next step. Marked by 💤 in front of her name.
+- **💤 Idle** — she finished a step and nothing new is assigned yet. **Still in the pipeline**, just waiting for the next step. Marked by 💤 in front of her name. A girl who LEFT (returned to calling / archived) or joined the program also has no open step, but she is gone, not waiting — so she gets **no 💤**.
 - **Re-entry** — a girl who left and came back starts fresh; only her current cycle is shown, with a "(re-entry)" tag on the Entry.
 
 **Why a 💤 mark and not a separate row:** idle is just "waiting for the next step", so a small flag on the name is enough — it keeps her one block tight and lets her sort by her real stage instead of inventing an extra line.
