@@ -59,6 +59,15 @@
 | `doctor_2nd_reschedule_no_active_appointment` | WARNING | same | same |
 | `doctor_1st_rescheduled` / `doctor_2nd_rescheduled` | DEBUG | `potential.services.track_state.compute_doctor_1st` / `compute_doctor_2nd` | `event_id`, `contact_id` (fold accepted an extension) |
 
+## Потенциальные report (MCP1 — `report_potential` / 📊 button)
+
+| Event | Level | Emitted by | Keys |
+|---|---|---|---|
+| `report_built` | INFO | `potential.services.pipeline_report_service` | `start`, `end`, `girls_count`, `managers_count`, `size_bytes` — the .xlsx was built |
+| `report_empty` | INFO | `potential.services.pipeline_report_service` | `start`, `end` — 0 girls in the window; a short text is sent, no file |
+| `report_tool_file_sent` | INFO | `potential.mcp_tools` | `tid`, `start`, `end` — free-text path sent the .xlsx document |
+| `report_tool_clarify` | INFO | `potential.mcp_tools` | `error` — a free-text window failed validation; the tool asks to clarify |
+
 ## Помощник (❓ QA assistant)
 
 | Event | Level | Emitted by | Keys |

@@ -61,6 +61,16 @@ Routing change (design §2.5): every `classify_error` consumer (`qa_claude_error
 `normalizer_claude_error`, `normalizer_translation_error`) now logs at ERROR —
 the transient/serious severity split is removed; ALL Claude errors reach the topic.
 
+## Потенциальные report — qa handler surface (MCP1)
+The report SERVICE events (`report_built` / `report_empty`) live in
+`docs/potential/system/logging-events.md`. The qa report-button handler emits:
+| Event | Level | Emitted by | Meaning |
+|---|---|---|---|
+| `report_requested` | INFO | `qa.features.qa_assistant.handlers.report_handler` | the manager picked a window (`tid`, `kind`) — flow start |
+| `report_failed` | ERROR | same | the build raised (DB / openpyxl); a bilingual fallback is sent + forwarded to the error topic (`tid`, `kind`, traceback via `exc_info`) |
+| `owner_started` | INFO | `call_bot.features.trainee.handlers.start` | an owner `/start` installed the qa-only surface (`telegram_id`, `main_msg_id`) |
+| `owner_tab_switch_rejected` | INFO | `call_bot.features.trainee.handlers.tab_switch_callback` | a stale obzvon/potential tab tap by an owner was rejected (`telegram_id`, `target`) |
+
 ## Scheduler (`libs/scheduler/scheduler.py`)
 The APScheduler engine surfaces a crashing timed job via an `EVENT_JOB_ERROR`
 listener (APScheduler swallows job exceptions by default). This replaces the old
