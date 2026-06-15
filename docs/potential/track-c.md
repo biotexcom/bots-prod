@@ -6,11 +6,11 @@ description: Use for the 🔖 Other waiting reason — the single free-form reas
 # Track C — 🔖 Other
 
 > **!! STRICT RULE !!**
-> This document describes ONLY what the trainee sees in Telegram — buttons, messages, emojis, popups.
+> This document describes ONLY what the manager sees in Telegram — buttons, messages, emojis, popups.
 > NO code, NO variable names, NO database columns, NO programming terms.
 > Every rule must be understandable by a non-technical person looking at the Telegram screen.
 
-Track C is a free-form waiting reason: credit, breastfeeding, husband opposition, moving, etc. It is **exclusive** — while "Other" is active, trainee cannot start other track actions.
+Track C is a free-form waiting reason: credit, breastfeeding, husband opposition, moving, etc. It is **exclusive** — while "Other" is active, manager cannot start other track actions.
 
 ---
 
@@ -46,7 +46,7 @@ When Track C is EMPTY or CLOSED — pressing `[🔖 Other]` starts the entry flo
 «Describe what we're waiting for»
 [◀ Cancel]
 ```
-The cancel button label is in the §"All strings" buttons table. Each action shows its **own** bold prompt (see the per-action prompts table below), not a generic «Enter text…». Trainee types the reason → LLM tidies + streams it → confirmation card (`✅ / ✏️ / ◀`, shared — see the potential-llm-normalization skill) → calendar.
+The cancel button label is in the §"All strings" buttons table. Each action shows its **own** bold prompt (see the per-action prompts table below), not a generic «Enter text…». Manager types the reason → LLM tidies + streams it → confirmation card (`✅ / ✏️ / ◀`, shared — see the potential-llm-normalization skill) → calendar.
 
 **Stage 2 — calendar (pick end date):**
 ```
@@ -140,7 +140,7 @@ Track C always has accordion (task description). On the main card, Track C line 
 
 ## 8. LLM error handling
 
-If the text step fails, the flow returns to the sub-card with a bilingual error message (one of the three category banners: 🔴 transient / 🚫 system / ⚠️ content). No event is written — the trainee re-enters. The full list of possible messages and what each means is in the potential-llm-normalization skill.
+If the text step fails, the flow returns to the sub-card with a bilingual error message (one of the three category banners: 🔴 transient / 🚫 system / ⚠️ content). No event is written — the manager re-enters. The full list of possible messages and what each means is in the potential-llm-normalization skill.
 
 ---
 

@@ -6,27 +6,27 @@ description: Use when the manager asks how to read the 💎 Potential list — t
 # Candidate list — reading the list
 
 > **!! STRICT RULE !!**
-> This document describes ONLY what the trainee sees in Telegram — buttons, messages, emojis, popups.
+> This document describes ONLY what the manager sees in Telegram — buttons, messages, emojis, popups.
 > NO code, NO variable names, NO database columns, NO programming terms.
 > Every rule must be understandable by a non-technical person looking at the Telegram screen.
 
 This skill covers **how a list row reads**. For why a candidate sits where she does (sorting, the priority groups, treatment yielding) see **potential-list-sorting**. For the controls — 🎯 filter, 🔍 search, pagination, empty states, switching to 📞 Calling (the call queue) — see **potential-list-filters-search**. For what opens when a row is tapped see **potential-main-card**.
 
-The trainee sees the candidate list in the 💎 Potential tab. The screen always shows **one message** that is redrawn on every action (page change, filter, opening a card). Tabs at the top: `[📞 Calling] [· 💎 Potential ·]` — the call queue and the Potential list.
+The manager sees the candidate list in the 💎 Potential tab. The screen always shows **one message** that is redrawn on every action (page change, filter, opening a card). Tabs at the top: `[📞 Calling] [· 💎 Potential ·]` — the call queue and the Potential list.
 
-**Why one redrawn message and not a stream:** the list must always show the freshest state and never leave stale copies the trainee could act on by mistake. A single message that is rewritten in place means there is exactly one source of truth on screen — no scrolling through old lists, no acting on an outdated row.
+**Why one redrawn message and not a stream:** the list must always show the freshest state and never leave stale copies the manager could act on by mistake. A single message that is rewritten in place means there is exactly one source of truth on screen — no scrolling through old lists, no acting on an outdated row.
 
 A contact is visible in the list when **all three** conditions are met:
-1. Assigned to this trainee
+1. Assigned to this manager
 2. Has an active status
 3. Was added to the pipeline
 
-All three are required together: a woman assigned but not yet moved into 💎 Potential, or one whose status is no longer active, simply does not appear — this keeps each trainee's list to exactly her own live candidates.
+All three are required together: a woman assigned but not yet moved into 💎 Potential, or one whose status is no longer active, simply does not appear — this keeps each manager's list to exactly her own live candidates.
 
 **How a contact enters the list (3 ways):**
-- Trainee presses 🟢 "wants in the program" after a call → candidate appears as 🆕 (a "hot" candidate)
-- Trainee presses 💬 "thinking" after a call → candidate appears as 🆕 (a "warm" candidate)
-- Trainee adds a contact manually via Mini App (➕) → candidate appears as 🆕 (a "hot" candidate)
+- Manager presses 🟢 "wants in the program" after a call → candidate appears as 🆕 (a "hot" candidate)
+- Manager presses 💬 "thinking" after a call → candidate appears as 🆕 (a "warm" candidate)
+- Manager adds a contact manually via Mini App (➕) → candidate appears as 🆕 (a "hot" candidate)
 
 In all three cases the candidate appears in the list **immediately** after the press, and **stays** there until she leaves by one of the ways below. A woman added manually through the Mini App goes **straight into the 💎 Potential list** — she does **not** appear in the 📞 call queue.
 
@@ -34,7 +34,7 @@ In all three cases the candidate appears in the list **immediately** after the p
 - 🟢 "joined the program" → joined the program, disappears from list
 - 🗑 archive → moved to archive, disappears
 - ↩️ back to call queue → returned to call queue, disappears
-- Reassignment to another trainee → disappears for this trainee
+- Reassignment to another manager → disappears for this manager
 
 **How to open the list:** switch to the 💎 Potential tab from the 📞 call queue, or `/start` (recreates the main message).
 
@@ -72,7 +72,7 @@ The 🎯/🔄/🔍 control-button labels are tabled in the potential-list-filter
 
 Weekday short names — see the §"All strings" header table.
 
-**Why two numbers `shown/total`:** when a filter or search is on, the trainee must see both how many match right now AND how many candidates she has in total, so she never thinks a filter "lost" anyone — the total stays in view.
+**Why two numbers `shown/total`:** when a filter or search is on, the manager must see both how many match right now AND how many candidates she has in total, so she never thinks a filter "lost" anyone — the total stays in view.
 
 ### 1.2. Row format
 
@@ -83,7 +83,7 @@ Weekday short names — see the §"All strings" header table.
 - `⚠️` before name if any action is overdue (§1.9).
 - **Program icon before the name** — 🤰 surrogate, 🤰🥚 surrogate + donor, 🥚 donor (matching the card 🎯 line; a rejected donor shows the downgraded surrogate icon). The overdue `⚠️` comes FIRST, the program icon is glued straight to it (no space between the two icons), then ONE space before the name. No icon when the program is not chosen, AND no icon on a 🆕 row — even a re-entered girl who still remembers an old program shows `Name 🆕` without it; the icon returns once 🆕 disappears.
 - **One `↳` line** — the highest-priority action (see potential-list-sorting), with treatment yielding. No second `↳` line.
-- **Blockquotes** — `▶ expandable block:` for text entered by trainee:
+- **Blockquotes** — `▶ expandable block:` for text entered by manager:
   - Main action text → no icon prefix.
   - Treatment (🤒), if it yielded → with icon `🤒`.
   - Other secondary actions (not treatment) → NOT shown in blockquote.
@@ -125,18 +125,18 @@ All active `↳` lines use a single format — `{icon} {date} + in N days`, `{ic
 
 Closed actions do not appear in list `↳` — they are only visible in idle rows (§1.7) and on the card (see potential-main-card).
 
-**Why both an exact date and a relative count:** the date tells the trainee *when*, the "in N days" / "N days ago" count tells her *how urgent* at a glance. The ⚠️ on a past date makes a missed deadline impossible to overlook while scanning.
+**Why both an exact date and a relative count:** the date tells the manager *when*, the "in N days" / "N days ago" count tells her *how urgent* at a glance. The ⚠️ on a past date makes a missed deadline impossible to overlook while scanning.
 
 ### 1.6. Action line format catalog
 
 **🌙 Period — waiting for period to come:**
 `🌙 12 May · in 5 days` / `🌙 today` / `🌙 5 May · ⚠️ 2 days ago`
-Blockquote: if trainee entered text (after rescheduling).
+Blockquote: if manager entered text (after rescheduling).
 
 **💊 Coke — course is active:**
 `💊 22 May 5/21` — current day / total course. With extension: `💊 22 May 5/42`. Overdue: `💊 22 May 21/21 · ⚠️ 4 days ago`.
 Counter: current day / total course length. Standard course = 21 days. With extension = 42 days. Same rule in list, card, and idle.
-Blockquote: if trainee entered text (after extension).
+Blockquote: if manager entered text (after extension).
 
 **💊🌙 priority in list:** 💊 coke is shown before 🌙 period (if both active).
 
@@ -150,7 +150,7 @@ No blockquote.
 
 **🤒 Treatment — ongoing:**
 `🤒 12 May · in 5 days` / `🤒 today` / `🤒 12 May · ⚠️ 2 days ago`
-Blockquote: if trainee entered text.
+Blockquote: if manager entered text.
 
 **🥼🥼 Doctor 2nd — waiting for 2nd doctor verdict:**
 `🥼🥼 28 May · in 10 days`
@@ -162,11 +162,11 @@ Blockquote: always (task description).
 
 **💉 DIF — scheduled:**
 `💉 14 May · in 7 days`
-Blockquote: if trainee entered text (after rescheduling).
+Blockquote: if manager entered text (after rescheduling).
 
 **✈️ Flight — scheduled:**
 `✈️ 25 May · in 18 days`
-Blockquote: if trainee entered text (after rescheduling).
+Blockquote: if manager entered text (after rescheduling).
 
 ### 1.7. Idle row (💤)
 
@@ -181,9 +181,9 @@ Contact with no active actions (all completed or not started, not 🆕):
 | Doctor (🥼/🥼🥼) rejected | 🔴 | 1st or 2nd doctor rejected the candidate. Not the same as ❌ |
 | All other negative | ❌ | No-show, stopped coke, cancelled period/other, skipped DIF, didn't fly |
 
-**Why a 💤 row still shows an icon and outcome:** an idle candidate is waiting for the trainee's next decision, so the row must remind her of the LAST thing that happened — was the last step a success, a failure, or a doctor's rejection — without opening the card. The 🔴 doctor rejection is kept distinct from the ordinary ❌ because it changes what the trainee may do next (only archive is allowed).
+**Why a 💤 row still shows an icon and outcome:** an idle candidate is waiting for the manager's next decision, so the row must remind her of the LAST thing that happened — was the last step a success, a failure, or a doctor's rejection — without opening the card. The 🔴 doctor rejection is kept distinct from the ordinary ❌ because it changes what the manager may do next (only archive is allowed).
 
-**Action icon** — icon of the most recently closed action (by close date desc). Same-date tiebreak: the action that the trainee closed **last** wins (most recent click).
+**Action icon** — icon of the most recently closed action (by close date desc). Same-date tiebreak: the action that the manager closed **last** wins (most recent click).
 
 **Coke counter** — always shown when icon is 💊: `{days taken}/{total course}`.
 - Standard course: `16/21` (took 16 days out of 21).
@@ -236,11 +236,11 @@ Examples (all 17 possible variants):
 A candidate stays in the active list as long as **any** action is active:
 - **🌙💊**: period is being waited for OR coke course is active
 - **🧪🥼🤒**: any of these is active — analyses scheduled, doctor 1st pending, treatment ongoing. One action closing does NOT hide the candidate while another remains active.
-- **🥼🥼**: doctor 2nd pending — only when the 2nd doctor appointment is **scheduled** (not just because the 1st doctor approved). Surrogacy+donor program: after 1st doctor approves, the candidate is idle until the trainee schedules the 2nd doctor.
+- **🥼🥼**: doctor 2nd pending — only when the 2nd doctor appointment is **scheduled** (not just because the 1st doctor approved). Surrogacy+donor program: after 1st doctor approves, the candidate is idle until the manager schedules the 2nd doctor.
 - **🔖**: Other is active
 - **✈️💉**: DIF scheduled or flight scheduled
 
-**Why idle is its own state and not "done":** an idle candidate has not left the pipeline — she is simply between steps and waiting for the trainee to assign the next one. Keeping her visible (instead of hiding her like an enrolled or archived woman) is what stops candidates from being forgotten between steps.
+**Why idle is its own state and not "done":** an idle candidate has not left the pipeline — she is simply between steps and waiting for the manager to assign the next one. Keeping her visible (instead of hiding her like an enrolled or archived woman) is what stops candidates from being forgotten between steps.
 
 **Doctor rejection (global stop):** when the 1st doctor rejects, ALL active actions are closed at once. The candidate immediately becomes 💤. Treatment closed by rejection shows ❌ (not 🟢). Expandable texts are preserved — if an action had text before the rejection (reschedule note, extension note, treatment description), it stays visible in the closed state.
 
@@ -250,13 +250,13 @@ If 2+ actions active — one in `↳` line (highest priority, with treatment yie
 
 If one woman's saved data is damaged (for example a stored date that the bot can no longer read), she is temporarily hidden from the list instead of breaking the whole list. The rest of the list — and the filter counters — stay correct. The owner is notified so the data can be fixed by hand, and the woman reappears in the list once it is repaired.
 
-**Why hide one row instead of failing the whole list:** before, a single damaged record could make the entire list fail to open, leaving the trainee with a blank screen and every other woman invisible. Hiding just the one broken row keeps everyone else reachable while the owner repairs the data.
+**Why hide one row instead of failing the whole list:** before, a single damaged record could make the entire list fail to open, leaving the manager with a blank screen and every other woman invisible. Hiding just the one broken row keeps everyone else reachable while the owner repairs the data.
 
 ### 1.9. When ⚠️ appears before the name
 
 `⚠️` before name if there are **hidden** overdue actions — meaning overdue actions that are NOT shown in the `↳` main line. If the only overdue action is already visible in `↳` with its own `⚠️` suffix (e.g. `🧪 28 Apr · ⚠️ 27 days ago`), the name does NOT get a duplicate `⚠️`.
 
-**Why only for hidden overdue actions:** the ⚠️ before the name exists to warn about overdue work the trainee can't see in the single `↳` line. If the overdue action is already on screen with its own ⚠️, a second mark by the name would be noise — so it is suppressed to keep the warning meaningful.
+**Why only for hidden overdue actions:** the ⚠️ before the name exists to warn about overdue work the manager can't see in the single `↳` line. If the overdue action is already on screen with its own ⚠️, a second mark by the name would be noise — so it is suppressed to keep the warning meaningful.
 
 Overdue conditions:
 
@@ -274,11 +274,11 @@ Overdue conditions:
 
 ### 1.10. Returning from card to list
 
-Pressing ◀ Back / ◀ To list from the card returns the trainee to the **same list state** she left — same filter, same search, same sub-filter, same page. The trainee picks up exactly where she was before opening the card.
+Pressing ◀ Back / ◀ To list from the card returns the manager to the **same list state** she left — same filter, same search, same sub-filter, same page. The manager picks up exactly where she was before opening the card.
 
-**Why the exact state is restored:** a trainee working through a filtered page of candidates would lose her place if every card return reset the list. Restoring filter, search, sub-filter and page lets her open a card, act, and come straight back to the same row she was on. (Full rules for saved state and what resets it are in potential-list-filters-search.)
+**Why the exact state is restored:** a manager working through a filtered page of candidates would lose her place if every card return reset the list. Restoring filter, search, sub-filter and page lets her open a card, act, and come straight back to the same row she was on. (Full rules for saved state and what resets it are in potential-list-filters-search.)
 
-**Empty list fallback:** if the list would be empty with the saved filter or search (e.g. the archived contact was the last one in that filter) → the bot automatically clears filter/search and shows page 1 of the full list. The trainee sees a fresh full list instead of a blank screen.
+**Empty list fallback:** if the list would be empty with the saved filter or search (e.g. the archived contact was the last one in that filter) → the bot automatically clears filter/search and shows page 1 of the full list. The manager sees a fresh full list instead of a blank screen.
 
 **Same rule for all exits from card:**
 - [◀ To list] / [◀ Back] — preserves filter/search/page

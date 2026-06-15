@@ -10,7 +10,7 @@ description: Use when the manager asks about adding a new woman by hand from the
 > NO code, NO variable names, NO database columns, NO programming terms.
 > Every rule must be understandable by a non-technical person looking at the Telegram screen.
 
-The trainee can add a woman by hand — for example a number she got from an acquaintance rather than from the import. She first types the phone, the bot checks who (if anyone) already owns it, and only a free number leads to a creation form.
+The manager can add a woman by hand — for example a number she got from an acquaintance rather than from the import. She first types the phone, the bot checks who (if anyone) already owns it, and only a free number leads to a creation form.
 
 ---
 
@@ -36,7 +36,7 @@ At the same moment the 💎 and ❓ tabs on the anchor turn **red** — while sh
 
 ## 2. Typing the number
 
-The trainee types a phone number straight into the chat. She may type it **with or without a leading `+`**, and spaces or dashes are fine — `+998901234567`, `998901234567`, `998 90-123-45-67` and even a bare local `901234567` all work (a bare local number is read as Uzbek). The bot recognises the country itself from the number.
+The manager types a phone number straight into the chat. She may type it **with or without a leading `+`**, and spaces or dashes are fine — `+998901234567`, `998901234567`, `998 90-123-45-67` and even a bare local `901234567` all work (a bare local number is read as Uzbek). The bot recognises the country itself from the number.
 
 Only **seven countries** are supported: 🇺🇿 🇰🇿 🇺🇦 🇲🇩 🇷🇺 🇹🇷 🇰🇬. If the number cannot be used, the bot answers with the matching ⚠️ message; then BOTH her message and the error reply disappear after a few seconds, while the prompt stays in place, so she retries on a clean screen.
 
@@ -57,7 +57,7 @@ The bot looks up whether the number already belongs to a woman in the system. Th
 |---|---|---|
 | Free | the ✅ "number is free" message (§"All strings") | `[◀ Cancel]  [➕ Create contact]` |
 | Already in her own list | the ✅ "she is already in your list" message (§"All strings") | `[◀ Cancel]` |
-| Taken by another trainee | the ⚠️ "assigned to {name}" message (§"All strings") | `[◀ Cancel]` |
+| Taken by another manager | the ⚠️ "assigned to {name}" message (§"All strings") | `[◀ Cancel]` |
 
 For the two "taken" results she can only press ◀ Cancel and go back; to try a different number she cancels and presses ➕ Add contact again.
 
@@ -92,7 +92,7 @@ The Mini App window closes, the 💎 and ❓ tabs turn blue again, and the worki
 
 ## 6. Cancel and the one-message rule
 
-◀ Cancel on any screen returns to the list with no changes. Everything happens by editing the one working message in place — the only extra message ever created is the trainee's typed phone, and that one is deleted right after the check.
+◀ Cancel on any screen returns to the list with no changes. Everything happens by editing the one working message in place — the only extra message ever created is the manager's typed phone, and that one is deleted right after the check.
 
 ## All strings (RU / UZ)
 

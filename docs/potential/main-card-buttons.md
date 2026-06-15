@@ -6,7 +6,7 @@ description: Use when the manager asks about the buttons on the candidate card �
 # The candidate card — buttons
 
 > **!! STRICT RULE !!**
-> This document describes ONLY what the trainee sees in Telegram — buttons, messages, emojis, popups.
+> This document describes ONLY what the manager sees in Telegram — buttons, messages, emojis, popups.
 > NO code, NO variable names, NO database columns, NO programming terms.
 > Every rule must be understandable by a non-technical person looking at the Telegram screen.
 
@@ -65,7 +65,7 @@ The colour is decided by these rules, checked top to bottom — the first that a
 
 **Green** means: Track A — a period is awaited or a coke course is active; Track B — any of its four stages is active; 🔖 Other — Other is active; 💉 / ✈️ — that step is scheduled.
 
-**Why no limit on parallel actions:** real cases overlap — a girl can take her coke course, wait for a doctor, and have a flight booked at the same time. The bot does not cap how many run at once; the colours just tell the trainee which are live. The two hard blocks are the exceptions: a 1st-doctor rejection stops everything (rule 1), and 🔖 Other is exclusive (rule 2).
+**Why no limit on parallel actions:** real cases overlap — a girl can take her coke course, wait for a doctor, and have a flight booked at the same time. The bot does not cap how many run at once; the colours just tell the manager which are live. The two hard blocks are the exceptions: a 1st-doctor rejection stops everything (rule 1), and 🔖 Other is exclusive (rule 2).
 
 ### 3.1. The 🔖 Other exclusivity
 
@@ -87,7 +87,7 @@ All popup texts (RU / UZ) are in the §"All strings" popups table; here each pop
 | Tap ↩️ Return to calling / 🗑 Archive while an action is active | "finish active actions" |
 | Tap 🧪🥼🤒 while the anketa is incomplete | "fill in: {field list}" |
 
-Rare technical popups also exist — if the card session expired, the card was not found, or a save failed, the bot asks the trainee to reopen the candidate from the list and try again.
+Rare technical popups also exist — if the card session expired, the card was not found, or a save failed, the bot asks the manager to reopen the candidate from the list and try again.
 
 ## 5. The 🧪🥼🤒 submenu + anketa gate
 
@@ -123,7 +123,7 @@ The card's own BMI line (one decimal, no `!` mark) appends an arrow with kilogra
 - Under range → `📊 ИМТ: 17.3 ⬆️ +2 kg` — needs to **gain** ~2 kg.
 - Over range → `📊 ИМТ: 36.7 ⬇️ −10 kg` — needs to **lose** ~10 kg.
 
-**Why show the kilograms to change:** the trainee is not a doctor, so a bare BMI number means little. The `⬆️`/`⬇️` arrow with the kilograms tells her directly whether weight is a concern and roughly how far off it is.
+**Why show the kilograms to change:** the manager is not a doctor, so a bare BMI number means little. The `⬆️`/`⬇️` arrow with the kilograms tells her directly whether weight is a concern and roughly how far off it is.
 
 ## 8. After an action — toasts and cleanup
 

@@ -76,7 +76,7 @@ managers (public schema — shared между ботами)
 ├ telegram_id: bigint UNIQUE
 ├ name: text
 ├ real_name: text (nullable)
-├ role: enum (owner / trainee / operator)
+├ role: enum (owner / manager / operator)
 ├ is_active: boolean
 ├ chat_id: bigint (nullable)     ← для алертов в личку
 ├ created_at: timestamptz

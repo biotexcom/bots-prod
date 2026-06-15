@@ -77,7 +77,7 @@ surrogacy/                               ← корень, один репо, о
 │  │
 │  ├ models/
 │  │  ├ manager.py                       ← Manager(BaseModel, frozen) — public.managers
-│  │  └ enums.py                         ← ManagerRole (owner, trainee, operator)
+│  │  └ enums.py                         ← ManagerRole (owner, manager, operator)
 │  │
 │  ├ repositories/
 │  │  ├ protocols.py                     ← ManagerAuthChecker, ManagerRoleReader, etc.

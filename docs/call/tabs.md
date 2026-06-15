@@ -45,7 +45,7 @@ The colour is restored on every redraw, so the tabs always show the true state. 
 
 ## The tabs stay usable even when the call list is locked red
 
-There is a separate lock that turns the **whole call list red** when the trainee's Potential pipeline is not in order (see `call-batch-list`). That lock colours the **call content** — the contact buttons, ➕ Add contact and 🔄 New list — **not the tabs**. The tab row stays usable on purpose: a locked trainee must be able to tap `💎` and go to the Potential pipeline to fix things. So a red call list with usable tabs is normal — switch to `💎`, give every woman a forward step, and switch back: the call list repaints to its true colour **the moment she opens the call tab again**, with no wait.
+There is a separate lock that turns the **whole call list red** when the manager's Potential pipeline is not in order (see `call-batch-list`). That lock colours the **call content** — the contact buttons, ➕ Add contact and 🔄 New list — **not the tabs**. The tab row stays usable on purpose: a locked manager must be able to tap `💎` and go to the Potential pipeline to fix things. So a red call list with usable tabs is normal — switch to `💎`, give every woman a forward step, and switch back: the call list repaints to its true colour **the moment she opens the call tab again**, with no wait.
 
 ## A note on the helper tab
 

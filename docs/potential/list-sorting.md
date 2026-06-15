@@ -6,13 +6,13 @@ description: Use when the manager asks why a candidate sits where she does in th
 # Candidate list — sorting and grouping
 
 > **!! STRICT RULE !!**
-> This document describes ONLY what the trainee sees in Telegram — buttons, messages, emojis, popups.
+> This document describes ONLY what the manager sees in Telegram — buttons, messages, emojis, popups.
 > NO code, NO variable names, NO database columns, NO programming terms.
 > Every rule must be understandable by a non-technical person looking at the Telegram screen.
 
 This skill explains the ORDER of the list. For how each row reads see **potential-list**; for the 🎯 filter and 🔍 search controls see **potential-list-filters-search**.
 
-The list is sorted top to bottom by urgency: the candidate who needs attention soonest is on top. There are no group headers — the icon on each row tells the trainee which group it belongs to.
+The list is sorted top to bottom by urgency: the candidate who needs attention soonest is on top. There are no group headers — the icon on each row tells the manager which group it belongs to.
 
 ---
 
@@ -20,10 +20,10 @@ The list is sorted top to bottom by urgency: the candidate who needs attention s
 
 | # | Group | Icon | Condition |
 |---|---|---|---|
-| 0 | New | 🆕 | Contact added to pipeline but trainee hasn't assigned anything yet (no period, no analyses, no other). First assignment removes 🆕. Re-adding (after return to queue) makes her 🆕 again. |
+| 0 | New | 🆕 | Contact added to pipeline but manager hasn't assigned anything yet (no period, no analyses, no other). First assignment removes 🆕. Re-adding (after return to queue) makes her 🆕 again. |
 | 1 | Flight | ✈️ | Flight is scheduled |
 | 2 | DIF | 💉 | DIF is scheduled |
-| 3 | Doctor 2nd | 🥼🥼 | 2nd doctor appointment is scheduled (surrogacy+donor program only). Candidate is NOT in this group just because 1st doctor approved — only when the trainee actually schedules the 2nd doctor. |
+| 3 | Doctor 2nd | 🥼🥼 | 2nd doctor appointment is scheduled (surrogacy+donor program only). Candidate is NOT in this group just because 1st doctor approved — only when the manager actually schedules the 2nd doctor. |
 | 4 | Doctor 1st | 🥼 | Doctor 1st appointment is pending |
 | 5 | Treatment | 🤒 | Treatment is ongoing |
 | 6 | Analyses | 🧪 | Analyses scheduled, not at doctor stage |
@@ -34,9 +34,9 @@ The list is sorted top to bottom by urgency: the candidate who needs attention s
 
 One contact = one group (highest-priority active action, with treatment yielding §4). No group headers — the group is identified by the icon in the row.
 
-**Why this exact order:** the groups run from the steps closest to the goal (a scheduled flight is the last step before enrolment, so ✈️ is on top) down to the earliest and least time-critical (🌙 period, 🔖 other), with 🆕 above everything because a brand-new candidate has had no attention at all, and 💤 idle at the very bottom because she is waiting on the trainee, not on a deadline. Sorting by stage rather than by date keeps the most advanced candidates — the ones closest to flying — from being buried under earlier-stage work.
+**Why this exact order:** the groups run from the steps closest to the goal (a scheduled flight is the last step before enrolment, so ✈️ is on top) down to the earliest and least time-critical (🌙 period, 🔖 other), with 🆕 above everything because a brand-new candidate has had no attention at all, and 💤 idle at the very bottom because she is waiting on the manager, not on a deadline. Sorting by stage rather than by date keeps the most advanced candidates — the ones closest to flying — from being buried under earlier-stage work.
 
-**Why 🆕 returns when she re-enters:** a woman who was returned to calling and then re-enters the pipeline starts a fresh cycle with nothing assigned, so she is genuinely new work again — the 🆕 group surfaces her so the trainee restarts her properly.
+**Why 🆕 returns when she re-enters:** a woman who was returned to calling and then re-enters the pipeline starts a fresh cycle with nothing assigned, so she is genuinely new work again — the 🆕 group surfaces her so the manager restarts her properly.
 
 ## 2. Within-group sorting
 
@@ -45,7 +45,7 @@ One contact = one group (highest-priority active action, with treatment yielding
 - **💤 Idle**: by date added to pipeline desc. Close date does **not** affect position — whoever entered the pipeline more recently is higher.
 - Tie-breaker for all: most recently added first.
 
-**Why overdue rises to the top inside a group:** within one stage the most pressing case is the one already past its date, and the longer it has been overdue the more pressing it is — so the oldest overdue sits highest, then today's, then the future ones. This makes the top of each group the trainee's true "do first" list.
+**Why overdue rises to the top inside a group:** within one stage the most pressing case is the one already past its date, and the longer it has been overdue the more pressing it is — so the oldest overdue sits highest, then today's, then the future ones. This makes the top of each group the manager's true "do first" list.
 
 ## 3. Promotion with filter
 
@@ -60,7 +60,7 @@ Same contact without filter:
    ▶ expandable block: 🤒 <treatment note>
 ```
 
-**Why the filter promotes the matched action:** when the trainee filters for, say, coke, she is working on coke right now — so the row should lead with the coke line even if another action would normally outrank it. The list adapts the `↳` line to the task she chose, instead of forcing her to read past a higher-priority action she is not focused on.
+**Why the filter promotes the matched action:** when the manager filters for, say, coke, she is working on coke right now — so the row should lead with the coke line even if another action would normally outrank it. The list adapts the `↳` line to the task she chose, instead of forcing her to read past a higher-priority action she is not focused on.
 
 ## 4. Treatment yielding
 
@@ -84,7 +84,7 @@ This applies to actions from any group (🌙, 💊, 🧪, 🥼, 🥼🥼, ✈️
 - Rule applies on all list screens (no filter, any filter, including 🤒🥼🧪).
 - Card and ⚠️ are not affected.
 
-**Why treatment yields to everything except 🔖:** treatment usually runs in parallel with whatever else the girl is doing — she keeps taking her course while she waits for analyses, a doctor, a flight. The thing the trainee must act on is that *other* action with its own deadline; the treatment is ongoing background. So the row leads with the other action and keeps treatment as a labelled note. 🔖 Other is the one exception because it is itself a pure "waiting" reason that blocks everything else — there is nothing to yield to.
+**Why treatment yields to everything except 🔖:** treatment usually runs in parallel with whatever else the girl is doing — she keeps taking her course while she waits for analyses, a doctor, a flight. The thing the manager must act on is that *other* action with its own deadline; the treatment is ongoing background. So the row leads with the other action and keeps treatment as a labelled note. 🔖 Other is the one exception because it is itself a pure "waiting" reason that blocks everything else — there is nothing to yield to.
 
 **Treatment alone — main line (no yielding):**
 ```

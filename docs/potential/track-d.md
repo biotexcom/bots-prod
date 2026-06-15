@@ -6,7 +6,7 @@ description: Use when the manager asks about the 💉 injection step and the ✈
 # Track D — 💉 DIF + ✈️ Flight
 
 > **!! STRICT RULE !!**
-> This document describes ONLY what the trainee sees in Telegram — buttons, messages, emojis, popups.
+> This document describes ONLY what the manager sees in Telegram — buttons, messages, emojis, popups.
 > NO code, NO variable names, NO database columns, NO programming terms.
 > Every rule must be understandable by a non-technical person looking at the Telegram screen.
 
@@ -16,7 +16,7 @@ Two independent actions on the main card. Each has its own button. Can do one wi
 
 ## 1. 💉 DIF — injection
 
-**What DIF is (its role here):** DIF is a dated injection step the trainee schedules for the candidate ahead of the flight, as part of preparing her for the program. The bot tracks it purely as a dated action — set a date, then mark it done (injected), rescheduled, or cancelled — independently of the flight (neither one chains into the other).
+**What DIF is (its role here):** DIF is a dated injection step the manager schedules for the candidate ahead of the flight, as part of preparing her for the program. The bot tracks it purely as a dated action — set a date, then mark it done (injected), rescheduled, or cancelled — independently of the flight (neither one chains into the other).
 
 ### Button on main card
 
@@ -171,7 +171,7 @@ If a candidate flew (🟢), then was returned to queue, then re-entered pipeline
 - Both can be active simultaneously — both lines visible on card
 - DIF does NOT auto-schedule flight — the two are never chained. The one automatic side-effect anywhere in Track D: marking an injection (`🟢 Injected`) or a flight (`🟢 Flew`) done stops an active coke course at the same time (see §1 / §2).
 
-**Why DIF and flight are separate manual steps:** the injection and the flight happen at different times and can each succeed, slip, or fail on their own — a flight may be booked before the injection is done, or the injection done while the flight is still being arranged. Keeping them independent (and never auto-chaining one into the other) lets the trainee record exactly what is true for each, instead of the bot assuming the flight follows the injection.
+**Why DIF and flight are separate manual steps:** the injection and the flight happen at different times and can each succeed, slip, or fail on their own — a flight may be booked before the injection is done, or the injection done while the flight is still being arranged. Keeping them independent (and never auto-chaining one into the other) lets the manager record exactly what is true for each, instead of the bot assuming the flight follows the injection.
 
 **Why the flight is the finale:** flying out is the last step before she is enrolled, so `🟢 Flew` is what removes her from the list into the program — there is no separate "finale" screen. Once she has flown, her card is in the «in program» state: if it is ever reopened, only `[✏️ Edit]` / `[◀ To list]` / `[🔄 Transfer]` remain — no track actions. `❌ Didn't fly` is NOT terminal: the attempt failed, the card stays active, and a new flight can be scheduled (see potential-terminal).
 
@@ -179,7 +179,7 @@ If a candidate flew (🟢), then was returned to queue, then re-entered pipeline
 
 ## 4. Text input errors
 
-If the text step (reschedule / cancel / didn't fly) fails, the flow returns to the sub-card with a bilingual error banner (e.g. a "server temporarily unavailable, try again in a couple of minutes" message). Nothing is saved — the trainee re-enters. The full list of five possible messages is in the potential-llm-normalization skill.
+If the text step (reschedule / cancel / didn't fly) fails, the flow returns to the sub-card with a bilingual error banner (e.g. a "server temporarily unavailable, try again in a couple of minutes" message). Nothing is saved — the manager re-enters. The full list of five possible messages is in the potential-llm-normalization skill.
 
 ---
 

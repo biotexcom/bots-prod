@@ -6,7 +6,7 @@ description: Use for the sub-cards and flows opened from the candidate card — 
 # The candidate card — sub-cards and flows
 
 > **!! STRICT RULE !!**
-> This document describes ONLY what the trainee sees in Telegram — buttons, messages, emojis, popups.
+> This document describes ONLY what the manager sees in Telegram — buttons, messages, emojis, popups.
 > NO code, NO variable names, NO database columns, NO programming terms.
 > Every rule must be understandable by a non-technical person looking at the Telegram screen.
 
@@ -23,7 +23,7 @@ NN y.o.  📍 Region
 🎯 <b>Program</b>
 ```
 
-**Why the sub-card header is slimmer:** inside a single action the trainee only needs to know who she is working on; the full anketa block would just push the action buttons down. The program line stays because it changes what some actions mean (for example the donor path).
+**Why the sub-card header is slimmer:** inside a single action the manager only needs to know who she is working on; the full anketa block would just push the action buttons down. The program line stays because it changes what some actions mean (for example the donor path).
 
 ## 2. The status circle on a sub-card
 
@@ -45,35 +45,35 @@ An active sub-card **never** shows 🟢 or ❌ — those circles only ever mean 
 
 ## 3. Writing a reason, then picking a date (compound flows)
 
-Many actions take two steps: first the trainee types a short reason, the bot tidies it up (see potential-llm-normalization), then a calendar opens to pick the date. Examples: reschedule or cancel a period, stop a coke course, reschedule analyses, prescribe or cancel treatment, the 💭 (other-note) entry, reschedule a 💉 DIF or ✈️ flight, "did not fly".
+Many actions take two steps: first the manager types a short reason, the bot tidies it up (see potential-llm-normalization), then a calendar opens to pick the date. Examples: reschedule or cancel a period, stop a coke course, reschedule analyses, prescribe or cancel treatment, the 💭 (other-note) entry, reschedule a 💉 DIF or ✈️ flight, "did not fly".
 
 - Cancelling on **either** step returns to the source sub-card and writes nothing — a half-finished action never leaves a stray record on the card.
 - A positive completion (a green button — Done / Started / Submitted / Injected / Flew, see the §9 strings tables) opens a calendar to pick the **actual** date, then saves.
 - Extending a coke course is the one reason-only action — it saves straight after the text, no calendar.
 
-**Why type-then-date and not date-then-type:** the reason is what the trainee is thinking about at the moment she acts (a free-text note such as a delay or a side effect); capturing it first, while the bot tidies it, keeps the note attached to the right action before the mechanical date pick. Writing nothing on cancel means an abandoned action can never orphan a note on the card.
+**Why type-then-date and not date-then-type:** the reason is what the manager is thinking about at the moment she acts (a free-text note such as a delay or a side effect); capturing it first, while the bot tidies it, keeps the note attached to the right action before the mechanical date pick. Writing nothing on cancel means an abandoned action can never orphan a note on the card.
 
 ## 4. The waiting toast and the flow screen
 
-When the trainee sends her text, a short waiting toast (see §"Text-input flow" strings below) appears and is removed once the bot is done. The flow screen itself shows only the slim header and the prompt — no extra context block between them.
+When the manager sends her text, a short waiting toast (see §"Text-input flow" strings below) appears and is removed once the bot is done. The flow screen itself shows only the slim header and the prompt — no extra context block between them.
 
 ## 5. When the bot cannot tidy the text (error surface)
 
-If the bot fails to process the text, the source sub-card (or main card) is shown again with a short banner explaining what happened — a temporary error (try again in a minute), a system error (try later), or a content error (rephrase). Nothing is saved; the trainee re-enters via the same button. The full behaviour is in potential-llm-normalization. If the bot asks a clarifying question and the trainee presses the Cancel button, the question and her message are removed and the source screen comes back.
+If the bot fails to process the text, the source sub-card (or main card) is shown again with a short banner explaining what happened — a temporary error (try again in a minute), a system error (try later), or a content error (rephrase). Nothing is saved; the manager re-enters via the same button. The full behaviour is in potential-llm-normalization. If the bot asks a clarifying question and the manager presses the Cancel button, the question and her message are removed and the source screen comes back.
 
 ## 6. One action per click
 
-Each button does exactly one thing. Finishing a period waiting does NOT also start the coke course — the trainee starts coke separately. Marking analyses as taken does NOT open a result-date picker by itself. The bot never chains one action into another on the trainee's behalf (the single exception — a doctor prescribing treatment — is in potential-track-b).
+Each button does exactly one thing. Finishing a period waiting does NOT also start the coke course — the manager starts coke separately. Marking analyses as taken does NOT open a result-date picker by itself. The bot never chains one action into another on the manager's behalf (the single exception — a doctor prescribing treatment — is in potential-track-b).
 
 **Why one action per click:** the manager is in control of every step. Auto-chaining would make the bot guess the next move, which is wrong far more often than it is right in this pipeline — so each action is a separate, deliberate tap.
 
 ## 7. The card always returns to the bottom of the chat
 
-After any action that involved **typing a reason or picking a date**, the card reappears as a NEW message at the very bottom of the chat. The old card and the clutter that piled up during the action (the waiting animation, the calendar, the "X pinned a message…" service lines) disappear. The trainee never has to scroll up to find the card.
+After any action that involved **typing a reason or picking a date**, the card reappears as a NEW message at the very bottom of the chat. The old card and the clutter that piled up during the action (the waiting animation, the calendar, the "X pinned a message…" service lines) disappear. The manager never has to scroll up to find the card.
 
 The card keeps everything it had — same text, same buttons, same colours; only its **position** moves to the bottom. The tab bar at the top stays reachable and is not re-pinned. Plain taps that only open a submenu or switch a sub-card (no waiting animation, no calendar) keep the card in place — no flicker. When an action ends on the **list** instead (archive, return to calling), the list is likewise brought fresh to the bottom.
 
-**Why the card jumps to the bottom:** a calendar and the bot's service messages pile up above the card during an action, so leaving the card where it was would bury it mid-chat. Re-posting it at the bottom means the trainee's next tap is always on a clean, current card without scrolling.
+**Why the card jumps to the bottom:** a calendar and the bot's service messages pile up above the card during an action, so leaving the card where it was would bury it mid-chat. Re-posting it at the bottom means the manager's next tap is always on a clean, current card without scrolling.
 
 ## 8. Editing her data mid-flow (the form)
 

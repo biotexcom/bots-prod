@@ -5,11 +5,11 @@ description: Use when the manager asks about the medical stages — 🧪 analyse
 
 # Track B — 🧪 Analyses + 🥼 Doctor 1st + 🤒 Treatment + 🥼🥼 Doctor 2nd
 > **!! STRICT RULE !!**
-> This document describes ONLY what the trainee sees in Telegram — buttons, messages, emojis, popups.
+> This document describes ONLY what the manager sees in Telegram — buttons, messages, emojis, popups.
 > NO code, NO variable names, NO database columns, NO programming terms.
 > Every rule must be understandable by a non-technical person looking at the Telegram screen.
 
-Track B has 4 independent stages. Each has its own button in the submenu, its own state, its own sub-card. Trainee can activate any stage in any order — no prerequisites between stages.
+Track B has 4 independent stages. Each has its own button in the submenu, its own state, its own sub-card. Manager can activate any stage in any order — no prerequisites between stages.
 
 ---
 
@@ -36,13 +36,13 @@ Full header + ALL track lines. Only stage buttons + `[◀ Back]`.
 - 🤒 Treatment: ACTIVE → green, **not active → red (danger)** — visual warning that treatment can only be started by doctor
 - 🥼🥼 Doctor 2nd: ACTIVE → green, not active + **age > 31 → red (danger)**, not active + age ≤ 31 → blue
 
-🤒 is always red when not active. 🥼🥼 is red when not active AND contact is over 31 (donor not possible). If the trainee presses red 🥼🥼 → the over-31 donor-block popup (exact text in the strings table).
+🤒 is always red when not active. 🥼🥼 is red when not active AND contact is over 31 (donor not possible). If the manager presses red 🥼🥼 → the over-31 donor-block popup (exact text in the strings table).
 
 ### 1.1. Anketa gate (8 required fields)
 Before opening the submenu, the bot checks 8 fields: name, age, city, phone, height, weight, cesarean count, children count. Blood type NOT required.
 
 Missing fields → a "fill in: <list>" popup (exact text in the strings table). The `[🧪🥼🤒]` button on the main card is red while the anketa is incomplete.
-When the trainee fills the missing fields through the form (✏️) and saves → the card refreshes by itself → `[🧪🥼🤒]` turns blue once all 8 fields are present.
+When the manager fills the missing fields through the form (✏️) and saves → the card refreshes by itself → `[🧪🥼🤒]` turns blue once all 8 fields are present.
 
 **Why the medical track is gated on a complete anketa:** the doctor needs the girl's full data (age, height, weight, caesareans, children) to judge suitability, and the program choice that follows depends on her age. Letting analyses start with a half-empty card would send the doctor incomplete information, so the bot blocks the whole medical track until the anketa is complete and shows the red button as an early warning before the popup.
 
@@ -78,13 +78,13 @@ Pick a program
 [◀ Back]
 ```
 (Note: on the card header the program label is a different word from the choice button — the header label is tabled in the potential-main-card skill.)
-`[❓ Other]` — keeps the current program unchanged and goes straight to the analyses calendar as a repeat round. Use when the trainee wants another round of analyses without changing the program.
+`[❓ Other]` — keeps the current program unchanged and goes straight to the analyses calendar as a repeat round. Use when the manager wants another round of analyses without changing the program.
 
 **The latest choice wins.** Every analyses round that passes this screen overwrites the program: a girl who was Donor and now picks `[🤰 Surrogate]` becomes Surrogate; any direction is allowed, the last choice always wins. The ONLY button that leaves the program untouched is `[❓ Other]`.
 
 **When to retake everything vs a partial round (a recommendation — the manager decides):** analyses results are valid about 2 months. If the main analyses were submitted LESS than ~2 months ago, the results still hold — a partial/additional retake → use `[❓ Other]` (keeps the program). If MORE than ~2 months have passed, everything is stale and must be retaken in full → use a program button (`[🤰 Surrogate]` / `[🥚 Donor]` / `[🤰🥚 Surrogate + donor]`).
 
-**Why a program-choice screen at all:** the very first analyses appointment is also where the program is decided, because the donor path needs a second doctor later. On a repeat round the program is already set, so `[❓ Other]` lets the trainee skip the question and go straight to the new date.
+**Why a program-choice screen at all:** the very first analyses appointment is also where the program is decided, because the donor path needs a second doctor later. On a repeat round the program is already set, so `[❓ Other]` lets the manager skip the question and go straight to the new date.
 
 **Age > 31 — donor blocked:** BOTH donor-containing buttons — `[🤰🥚 Surrogate + donor]` AND `[🥚 Donor]` — are styled `danger` (red). If either is pressed → the over-31 donor-block popup (exact text in the strings table). `[🤰 Surrogate]` can still be selected.
 
@@ -124,7 +124,7 @@ All buttons blue. No status circles on sub-card.
 **🟢 Submitted** — calendar only.
 Pick actual submission date → main card. Analyses close as `🟢 🧪 25 May`.
 
-**What to do next:** trainee goes to submenu → presses `[🥼 Doctor 1st]` → schedules doctor appointment. No auto-transition — trainee decides when.
+**What to do next:** manager goes to submenu → presses `[🥼 Doctor 1st]` → schedules doctor appointment. No auto-transition — manager decides when.
 
 **📅 Reschedule** — compound 2-stage.
 LLM text → calendar (new date) → main card.
@@ -164,7 +164,7 @@ After the analyses close (submitted or no-show) → pressing 🧪 opens a calend
 | closed successfully | Calendar → new appointment |
 | closed with negative outcome | Calendar → new appointment |
 
-Trainee CAN press 🥼 without 🧪 being complete — full independence.
+Manager CAN press 🥼 without 🧪 being complete — full independence.
 
 **Entry calendar (first appointment):**
 ```
@@ -205,9 +205,9 @@ LLM text (what the doctor prescribed) → calendar (treatment end date) → in o
 
 Main card after: the 🤒 treatment line is now active (its format is in §4.4) and the 🥼 doctor line is **hidden** — the 🤒 line already represents the doctor's "needs treatment" verdict, so a separate 🟢 🥼 line would duplicate it. The 🥼 line reappears only once the treatment closes (done or not-treated). After a plain "suitable" verdict (no treatment) the 🟢 🥼 line stays visible at all times.
 
-If a treatment is already active when the trainee presses `[🤒 Treatment]` from 🥼 → the new text is MERGED with the existing treatment description into one note.
+If a treatment is already active when the manager presses `[🤒 Treatment]` from 🥼 → the new text is MERGED with the existing treatment description into one note.
 
-**Why this is the only automatic chain:** elsewhere every step is a separate manual click (the bot never decides the next action for the manager). The one exception is a doctor prescribing treatment: medically, "needs treatment" and "treatment started" are the same moment, so the bot records both at once instead of making the trainee re-open the card to start treatment.
+**Why this is the only automatic chain:** elsewhere every step is a separate manual click (the bot never decides the next action for the manager). The one exception is a doctor prescribing treatment: medically, "needs treatment" and "treatment started" are the same moment, so the bot records both at once instead of making the manager re-open the card to start treatment.
 
 **📅 Reschedule** — compound 2-stage, exactly like every other reschedule.
 LLM text (why the visit moved) → calendar (new date) → main card. Works any number of times; each reschedule replaces the previous reason. After a reschedule the 🥼 line — on the card AND in the list — shows the reason in the expandable quote; before the first reschedule there is no quote. Available only while the visit is still waiting for a verdict.
@@ -235,7 +235,7 @@ LLM text (reason) → calendar (rejection date) → the doctor visit closes as a
 - The card switches to the doctor-rejected state: all action buttons red, only `[🗑 Archive]` blue.
 - `[↩️ To calling]` is blocked with the "can't return — doctor forbade, archive only" popup (exact text in the strings table).
 
-**Why Return is blocked but Archive stays open:** a doctor's "not suitable" is a medical no — sending her back to the calling queue to be phoned again would waste the next trainee's time. Archive is the correct, permanent exit, so it is the one terminal button kept available.
+**Why Return is blocked but Archive stays open:** a doctor's "not suitable" is a medical no — sending her back to the calling queue to be phoned again would waste the next manager's time. Archive is the correct, permanent exit, so it is the one terminal button kept available.
 
 ---
 
@@ -248,7 +248,7 @@ LLM text (reason) → calendar (rejection date) → the doctor visit closes as a
 
 **Treatment can ONLY be started by the doctor** (via `[🤒 Treatment]` on the 🥼 sub-card). Pressing `[🤒 Treatment]` directly from the submenu shows the popup — blocked.
 
-**Why treatment cannot be started from the submenu:** treatment is always a doctor's prescription, never the trainee's own decision. Forcing it to begin only from the doctor verdict keeps the card honest — a treatment line always means a real medical instruction, never a note the trainee invented.
+**Why treatment cannot be started from the submenu:** treatment is always a doctor's prescription, never the manager's own decision. Forcing it to begin only from the doctor verdict keeps the card honest — a treatment line always means a real medical instruction, never a note the manager invented.
 
 ### 4.2. Treatment sub-card (ACTIVE)
 ```
@@ -268,7 +268,7 @@ Treatment ALWAYS has accordion (doctor prescribed text). Overdue: `🤒 10 Jun �
 ### 4.3. Treatment actions
 **🟢 Ready** — calendar only.
 Pick completion date → main card.
-After completion, if retake needed → trainee presses 🧪 manually (no auto-transition).
+After completion, if retake needed → manager presses 🧪 manually (no auto-transition).
 
 **✏️ Edit** — compound 2-stage.
 LLM text (what changed) → calendar (new end date) → main card. The bot now receives the CURRENT treatment text and edits it — it is no longer destructive. The manager describes only the change ("extend by one more month", "remove the pills"), and the bot returns the FULL resulting treatment, keeping every detail she did not touch. A pure reschedule keeps the composition unchanged; an ambiguous removal ("remove the pills" when there are two drugs) is met with a ❓ asking which one. The prompt asks what changed (strings table), not the whole prescription again.
@@ -300,7 +300,7 @@ Relevant for any donor-containing program (`Surrogate + donor` or a pure `Donor`
 | closed successfully | Calendar → new appointment |
 | closed with negative outcome | Calendar → new appointment |
 
-Trainee can press 🥼🥼 at any time — full independence.
+Manager can press 🥼🥼 at any time — full independence.
 
 **Entry calendar:**
 ```
@@ -365,7 +365,7 @@ An approval gives `🎯 Surrogate + donor` — EXCEPT a pure Donor, who stays a 
 ---
 
 ## 6. All 4 stages are independent
-- Trainee can activate any stage in any order
+- Manager can activate any stage in any order
 - 🧪 without 🥼 → valid
 - 🥼 without 🧪 → valid
 - 🤒 ONLY through 🥼 (doctor prescribes)

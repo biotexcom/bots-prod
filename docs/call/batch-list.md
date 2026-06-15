@@ -33,7 +33,7 @@ The list holds **at most 10** women — never more. Fresh advertising leads fill
 
 ### Fresh advertising leads (Telegram ads) come first
 
-A woman who just left a request through a Telegram advert is a **fresh ad lead**. She is shown with a megaphone badge `📣` instead of a position number, and she is placed at the **top** of the list — ahead of the ordinary contacts — so the trainee calls her while the interest is hot. The ad leads take the first slots; the ordinary contacts that follow are numbered continuing **after** them (one ad lead ⇒ the base starts at 2):
+A woman who just left a request through a Telegram advert is a **fresh ad lead**. She is shown with a megaphone badge `📣` instead of a position number, and she is placed at the **top** of the list — ahead of the ordinary contacts — so the manager calls her while the interest is hot. The ad leads take the first slots; the ordinary contacts that follow are numbered continuing **after** them (one ad lead ⇒ the base starts at 2):
 
 ```
 📋 Contacts to call (0/10 processed):
@@ -48,7 +48,7 @@ If several fresh ad leads are present, the newest request is first. The `📣` b
 
 ## 2. Button colours
 
-A button stays **blue** until the trainee chooses an outcome of the talk for that woman. Choosing the outcome is the only thing that colours the button:
+A button stays **blue** until the manager chooses an outcome of the talk for that woman. Choosing the outcome is the only thing that colours the button:
 
 | Colour | Meaning |
 |---|---|
@@ -103,13 +103,13 @@ The placeholder string is in §"All strings". Pressing the button tries to load 
 
 ## 7. What `/start` does
 
-`/start` deletes the old messages and drops a fresh anchor plus a fresh copy of the **current** list at the bottom of the chat. It does **not** change who is in the list: the same women are there, in the same order, with the same colours — even a woman who was called but has no outcome yet stays. If there is no list at all yet (a brand-new trainee, or after a full reset), `/start` brings the first list. The path is the same for a new and a returning trainee.
+`/start` deletes the old messages and drops a fresh anchor plus a fresh copy of the **current** list at the bottom of the chat. It does **not** change who is in the list: the same women are there, in the same order, with the same colours — even a woman who was called but has no outcome yet stays. If there is no list at all yet (a brand-new manager, or after a full reset), `/start` brings the first list. The path is the same for a new and a returning manager.
 
 `/start` always wins. It works in **any** situation — even if the screen is stuck, a card is open, or she is in the middle of adding a contact — and it is never blocked by the "use the buttons" rule (see `call-access`). It is the way out of any stuck state. Only 🔄 New list brings a different set of women; `/start` only redraws the same list fresh at the bottom of the chat.
 
 ## 8. When the whole call list turns red — fix the Potential pipeline first
 
-The call list is a **discipline gate**. Calling is allowed only when every woman in the trainee's Potential pipeline is moving forward — each one must have an open action with a date of **today or later**. If even **one** of her Potential women is left without a forward step, her **entire call list is locked**:
+The call list is a **discipline gate**. Calling is allowed only when every woman in the manager's Potential pipeline is moving forward — each one must have an open action with a date of **today or later**. If even **one** of her Potential women is left without a forward step, her **entire call list is locked**:
 
 ```
 📋 Contacts to call (3/10 processed):
@@ -122,13 +122,13 @@ The call list is a **discipline gate**. Calling is allowed only when every woman
 
 Every button on the list turns **red**, and **any** tap — a contact, ➕ Add contact, or 🔄 New list — shows the ⚠️ "there are girls without a task in Potential" toast (§"All strings") and **nothing opens**: no card, no call, no new list, no add-contact. The position numbers / `📣` badge stay the same; only the colour goes red.
 
-The **tabs at the top stay usable** — that is on purpose. The trainee switches to the 💎 Potential tab, gives every woman there an open future-dated action, then comes back to Calling. As soon as her Potential pipeline is in order the call list unlocks **on the same switch** — the colours repaint to normal the moment she opens the call tab again, with no wait.
+The **tabs at the top stay usable** — that is on purpose. The manager switches to the 💎 Potential tab, gives every woman there an open future-dated action, then comes back to Calling. As soon as her Potential pipeline is in order the call list unlocks **on the same switch** — the colours repaint to normal the moment she opens the call tab again, with no wait.
 
-A woman in the Potential pipeline counts as **not moving** in any of three cases: she has no open action at all; her open action's date is already in the **past** (an action due **today** is still fine — the day is not over); or she has just returned to the pipeline and **no action has been assigned in this new round** yet. Any one of these locks the whole call list until it is fixed — **but only from the next day**: a problem that arose **today** (a woman just added, just returned, or whose last action was closed today) does **not** lock calling on that same day. She gets a grace until the next morning, so the trainee is not nagged about work she only just received; if the problem is still there tomorrow, the call list turns red. (An action whose date is already in the past locks immediately — that problem is by definition from yesterday or earlier.)
+A woman in the Potential pipeline counts as **not moving** in any of three cases: she has no open action at all; her open action's date is already in the **past** (an action due **today** is still fine — the day is not over); or she has just returned to the pipeline and **no action has been assigned in this new round** yet. Any one of these locks the whole call list until it is fixed — **but only from the next day**: a problem that arose **today** (a woman just added, just returned, or whose last action was closed today) does **not** lock calling on that same day. She gets a grace until the next morning, so the manager is not nagged about work she only just received; if the problem is still there tomorrow, the call list turns red. (An action whose date is already in the past locks immediately — that problem is by definition from yesterday or earlier.)
 
-A trainee with **no** women in the Potential pipeline is never locked — there is nothing to keep moving, so calling stays open.
+A manager with **no** women in the Potential pipeline is never locked — there is nothing to keep moving, so calling stays open.
 
-The lock is also re-checked once every night, just after midnight: if a woman's action date slips into the past, or a same-day grace runs out, the call list turns red by itself the next time the trainee looks at it, even without any tap.
+The lock is also re-checked once every night, just after midnight: if a woman's action date slips into the past, or a same-day grace runs out, the call list turns red by itself the next time the manager looks at it, even without any tap.
 
 ## All strings (RU / UZ)
 

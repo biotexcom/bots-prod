@@ -6,7 +6,7 @@ description: Use when the manager asks how a candidate leaves the pipeline — A
 # Terminal flows — 🗑 Archive + ↩️ Callback + 🏁 Final
 
 > **!! STRICT RULE !!**
-> This document describes ONLY what the trainee sees in Telegram — buttons, messages, emojis, popups.
+> This document describes ONLY what the manager sees in Telegram — buttons, messages, emojis, popups.
 > NO code, NO variable names, NO database columns, NO programming terms.
 > Every rule must be understandable by a non-technical person looking at the Telegram screen.
 
@@ -57,15 +57,15 @@ All button labels and popup texts (RU / UZ) are in the §6 strings tables; here 
 | `[👶 No children]` | No children | "she has children" |
 | `[◀ Back]` | Always blue | — |
 
-**Why three fixed-criteria buttons:** age, caesareans and "no children" are the hard medical no-go reasons that come up again and again, so they are pre-made one-tap buttons with a ready bilingual reason — the trainee does not have to type the same rejection wording each time. A button is blue only when the candidate actually meets that criterion; otherwise it is red and a popup explains why it does not apply.
+**Why three fixed-criteria buttons:** age, caesareans and "no children" are the hard medical no-go reasons that come up again and again, so they are pre-made one-tap buttons with a ready bilingual reason — the manager does not have to type the same rejection wording each time. A button is blue only when the candidate actually meets that criterion; otherwise it is red and a popup explains why it does not apply.
 
 ### 1.3. Archive reasons
 
 **`[📋 Ready reason]`** — uses the **last negative outcome** on her card as the reason text. A negative outcome is any of: a skipped injection, a "did not fly", a doctor rejection, a donor rejection, or a cancelled action (not treated, stopped coke, period cancelled, analyses no-show, Other cancelled). If a doctor rejection exists it always wins as the reason, because everything else that closed was a consequence of it.
 
-**Why reuse the last negative outcome:** when a candidate is archived there is almost always a recent reason already written on her card (a doctor's "not suitable", a cancellation note). `[📋 Ready reason]` lets the trainee archive with that exact text in one tap instead of re-typing it — and keeps the archive reason consistent with what actually happened.
+**Why reuse the last negative outcome:** when a candidate is archived there is almost always a recent reason already written on her card (a doctor's "not suitable", a cancellation note). `[📋 Ready reason]` lets the manager archive with that exact text in one tap instead of re-typing it — and keeps the archive reason consistent with what actually happened.
 
-**`[✏️ Custom]`** — the trainee types a free reason → it is auto-corrected → confirmation card.
+**`[✏️ Custom]`** — the manager types a free reason → it is auto-corrected → confirmation card.
 
 **Auto-criteria (`[👴] [✂️] [👶]`)** — fixed text, no typing:
 
@@ -107,7 +107,7 @@ A contact can be sent to archive **more than once** — each archiving is a sepa
 
 ## 2. ↩️ Return to call queue
 
-Contact returns to the call queue for re-contact in 30 days. She is NOT deleted — she stays in the calling system and simply leaves this trainee's pipeline.
+Contact returns to the call queue for re-contact in 30 days. She is NOT deleted — she stays in the calling system and simply leaves this manager's pipeline.
 
 ### 2.1. Button on main card
 
@@ -153,9 +153,9 @@ Same negative events as archive. Same `[📋 Ready reason]` and `[✏️ Custom]
 
 ### 2.4. What happens after return
 
-She is unassigned from this trainee and becomes available for calling again in 30 days. She disappears from the trainee's list. After 30 days she appears in the call queue for any trainee.
+She is unassigned from this manager and becomes available for calling again in 30 days. She disappears from the manager's list. After 30 days she appears in the call queue for any manager.
 
-If she is re-called and the trainee picks the "wants the program" or "interested, thinking" call outcome again (their wording lives in the call-disposition skill) → she re-enters the pipeline as 🆕. Her old history is preserved.
+If she is re-called and the manager picks the "wants the program" or "interested, thinking" call outcome again (their wording lives in the call-disposition skill) → she re-enters the pipeline as 🆕. Her old history is preserved.
 
 **Why return is a 30-day pause, not an immediate hand-back:** sending her back to calling means "not now" — pushing her into the queue the same day would just have someone phone her again straight away. A 30-day wait gives her time before the next contact, and because nothing is deleted she comes back as a fresh 🆕 with all her history intact if she does re-engage.
 
@@ -171,7 +171,7 @@ end-of-pipeline outcomes.
 
 ### 3.1. Enrolled — `[🟢 Flew]`
 
-On the ✈️ flight sub-card the trainee presses `[🟢 Flew]` → calendar → picks the flight
+On the ✈️ flight sub-card the manager presses `[🟢 Flew]` → calendar → picks the flight
 date → the "flew to the program" popup (§6 table). The screen switches to
 the **list** (same filter/search/page that was active before the card was opened; if empty
 with those settings — full list, page 1). The candidate disappears from the list — she is
@@ -201,9 +201,9 @@ All track buttons are gone — only `[✏️ Edit]` (WebApp), `[◀ To list]`, a
 
 ### 3.2. Not enrolled — `[❌ Did not fly]`
 
-On the ✈️ flight sub-card the trainee presses `[❌ Did not fly]` → types the reason → it is
+On the ✈️ flight sub-card the manager presses `[❌ Did not fly]` → types the reason → it is
 auto-corrected → confirm/edit → calendar → picks the date. The card stays in the list with
-all buttons; the trainee can start a new cycle. The card shows a closed `❌ ✈️ {date}` line with an
+all buttons; the manager can start a new cycle. The card shows a closed `❌ ✈️ {date}` line with an
 expandable block holding the reason.
 
 ```
@@ -229,7 +229,7 @@ Button labels — see the potential-main-card-buttons skill.
 leaves the list.
 
 **Did not fly (`[❌ Did not fly]`):** the card stays active — this is NOT a terminal state, the
-trainee can continue with a new cycle.
+manager can continue with a new cycle.
 
 ---
 

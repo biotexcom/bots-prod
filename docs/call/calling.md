@@ -57,7 +57,7 @@ The "call in progress" text is in §"All strings". Only the 🔄 Refresh button 
 
 ✏️ Edit (label in §"All strings") opens the Mini App to edit her details.
 
-The edit button shows up only once the woman has picked up. The point of editing is to correct or fill in her details from what she says on the line, so it only makes sense while the trainee is actually talking to her — before an answer there is nothing to confirm, so the card stays minimal with just the call and back buttons.
+The edit button shows up only once the woman has picked up. The point of editing is to correct or fill in her details from what she says on the line, so it only makes sense while the manager is actually talking to her — before an answer there is nothing to confirm, so the card stays minimal with just the call and back buttons.
 
 When she saves her changes in the Mini App, the window closes and the card redraws on its own with the new details — she sees the result right away, without pressing anything.
 
@@ -110,7 +110,7 @@ Chosen status:
 
 The two section headers ("call result" / "chosen status") are in §"All strings"; the result texts are in §3 above and the status texts in `call-disposition`. After choosing a status the 📞 button comes back only for 🔁 Did not talk, 🔇 No audio, 🔔 Ringing no pick-up and ☎️ Busy — for every other status only ◀️ Back to list stays. The ✏️ Edit button is shown when the woman answered, except for the statuses that send her to the trash.
 
-**A repeated call reopens the status buttons.** When 📞 stayed after the previous result and the trainee presses it to call the woman again, the card goes back through the calling view (§2) and, when the new result arrives, shows the status buttons once more — never the old "already chosen" view. This is why a re-called woman is never stuck without a way to set her outcome (see `call-disposition`).
+**A repeated call reopens the status buttons.** When 📞 stayed after the previous result and the manager presses it to call the woman again, the card goes back through the calling view (§2) and, when the new result arrives, shows the status buttons once more — never the old "already chosen" view. This is why a re-called woman is never stuck without a way to set her outcome (see `call-disposition`).
 
 ## 6. The "was in archive" block
 
@@ -124,7 +124,7 @@ Every popup on the card is a small strip across the top of the screen that fades
 
 ## 8. Pressing 📞 always rings the woman
 
-The bot rings Uzbek numbers (see `call-phones`), and the star is always placed on an Uzbek number, so the number the bot dials is always Uzbek. A woman whose numbers are all foreign normally never reaches the call list. When the trainee presses 📞 Call the bot always places the call to the starred number — there is no separate "only Uzbek numbers" popup. The telephony is the final judge of reachability: a wrong or unreachable number is handled like any other failed call (and can be sent to the trash).
+The bot rings Uzbek numbers (see `call-phones`), and the star is always placed on an Uzbek number, so the number the bot dials is always Uzbek. A woman whose numbers are all foreign normally never reaches the call list. When the manager presses 📞 Call the bot always places the call to the starred number — there is no separate "only Uzbek numbers" popup. The telephony is the final judge of reachability: a wrong or unreachable number is handled like any other failed call (and can be sent to the trash).
 
 ## All strings (RU / UZ)
 

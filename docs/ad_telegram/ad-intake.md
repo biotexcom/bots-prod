@@ -1,6 +1,6 @@
 ---
 name: ad_telegram-ad-intake
-description: Use when the manager asks about the public advertisement form — what a woman who answered the Telegram ad sees in the bot: the welcome screen, the three questions (name, age, phone), the validation rules, the check-and-confirm screen, corrections, cancelling, the 24-hour limit, every possible reply after sending, and how her application reaches a trainee's call list.
+description: Use when the manager asks about the public advertisement form — what a woman who answered the Telegram ad sees in the bot: the welcome screen, the three questions (name, age, phone), the validation rules, the check-and-confirm screen, corrections, cancelling, the 24-hour limit, every possible reply after sending, and how her application reaches a manager's call list.
 ---
 
 # Ad Intake — Public Lead Form (Telegram)
@@ -12,7 +12,7 @@ description: Use when the manager asks about the public advertisement form — w
 
 This bot is the public entry point for women who answer a Telegram
 advertisement. A woman leaves a short application (name, age, phone); the
-application becomes a lead that a trainee will later call. The bot never shows
+application becomes a lead that a manager will later call. The bot never shows
 anything technical — only friendly questions and confirmations. The bot picks
 the language automatically from the phone's Telegram language: Uzbek phones see
 the Uzbek texts, everyone else sees Russian. Every on-screen text below is
@@ -22,8 +22,8 @@ referenced in English; the exact wording lives in §"All strings".
 
 ## 1. Who sees this form
 
-- **Ordinary women** (anyone who is NOT a manager or trainee) → see this form.
-- **A manager or trainee** — even a switched-off one — **never** sees this form;
+- **Ordinary women** (anyone who is NOT a manager or manager) → see this form.
+- **A manager or manager** — even a switched-off one — **never** sees this form;
   their normal work bot opens for them instead. So if a manager opens the bot to
   "check it", she will NOT see the woman's form — that is correct.
 - **Anonymous senders** (a message with no real person behind it, e.g. posted as
@@ -113,7 +113,7 @@ connection (not Telegram) and shows the example `998 90 123 45 67`. She types
 the number herself (there is no "share my contact" button). It must be a valid
 Uzbek number — both mobile and city/regional (landline) numbers are accepted;
 foreign numbers and junk are rejected. Because only an Uzbek number is
-accepted, every ad lead can be called and lands straight in a trainee's call
+accepted, every ad lead can be called and lands straight in a manager's call
 list. A wrong number gets the "need an Uzbek mobile number" error (§"All
 strings") — the error wording mentions a mobile number as the example, but any
 valid Uzbek number passes.
@@ -200,16 +200,16 @@ When she taps ✅ Send, the bot decides what to do based on whether this phone
 number is already known.
 
 ### 8.1 She is brand-new (or her phone is not in the system)
-A fresh application is created and handed to a trainee. She sees the "thank
+A fresh application is created and handed to a manager. She sees the "thank
 you, application accepted" message with the manager's name in bold (§"All
-strings"). If no trainee can take her right now (section 10), the same message
+strings"). If no manager can take her right now (section 10), the same message
 is shown WITHOUT the manager's name (§"All strings") — the application is still
-accepted and waits for the next free trainee.
+accepted and waits for the next free manager.
 
 ### 8.2 Her number is already on the calling list
 If her number is already waiting to be called (not yet finished), no duplicate
 is created — her existing record is refreshed and rises back to the **top** of
-a trainee's calling list as a fresh lead. She sees the same "application
+a manager's calling list as a fresh lead. She sees the same "application
 accepted" message as 8.1.
 
 ### 8.3 A manager is already working with her
@@ -251,18 +251,18 @@ start cleanly.
 
 ---
 
-## 10. How the application reaches a trainee
+## 10. How the application reaches a manager
 
-A new (or refreshed) application is handed to a trainee automatically, in
-turns. ONLY trainees marked as "receives advertising leads" take part; among
+A new (or refreshed) application is handed to a manager automatically, in
+turns. ONLY managers marked as "receives advertising leads" take part; among
 them the system picks the one who has waited longest for a new advertising
 lead. How full her current call list is does not matter — the lead is pinned
-to her right away and shows up at the top of her NEXT list. Other trainees
-never receive advertising leads. Only when no advertising trainee is switched
+to her right away and shows up at the top of her NEXT list. Other managers
+never receive advertising leads. Only when no advertising manager is switched
 on at all is the application accepted and left **waiting**: the first
-advertising trainee to build a new list picks it up.
+advertising manager to build a new list picks it up.
 
-What the trainee then sees is described in the calling-side documents: the
+What the manager then sees is described in the calling-side documents: the
 fresh ad lead appears at the **top** of the call list with a megaphone badge
 `📣` instead of a position number (see `call-batch-list`), and if the woman was
 archived before, her card carries the small 🗑 "was in archive earlier" note

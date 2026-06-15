@@ -12,7 +12,7 @@ description: Use for the big picture of the call tab — what the daily calling 
 
 ## What the calling job is
 
-Calling is the trainee's daily job of phoning women who are assigned to her. The bot hands her a batch of up to 10 women. For each one she opens the card, presses the call button, listens to what happens, and picks a result. Depending on the result the woman moves on — into the Potential pipeline, back into the calling queue on a timer, or into the trash.
+Calling is the manager's daily job of phoning women who are assigned to her. The bot hands her a batch of up to 10 women. For each one she opens the card, presses the call button, listens to what happens, and picks a result. Depending on the result the woman moves on — into the Potential pipeline, back into the calling queue on a timer, or into the trash.
 
 Only women who can actually be called are handed out: a woman must have at least one Uzbek number. The bot calls through Uzbek lines and cannot dial a foreign number, so a woman with only foreign numbers never appears in a batch. This does NOT move her into the Potential pipeline on its own — she is simply not called and not handed out; she reaches the Potential pipeline only when someone adds her by hand through the ➕ Add contact button (see `call-phones`, `call-add-contact`).
 
@@ -41,7 +41,7 @@ Open the list → press a contact (a numbered button, or `📣` for a fresh ad l
 
 ## What `/start` does
 
-`/start` cleans up the screen: it removes the old messages and drops a fresh anchor plus a fresh copy of the **current** list at the bottom of the chat. It does **not** change who is in the list — the same women, in the same order, with the same colours, and even a woman who was called but has no outcome yet stays. If there is no list yet (a brand-new trainee, or after a full reset), `/start` brings the first one. The path is the same for a brand-new trainee and for a returning one. `/start` always returns her to a clean view (see `call-batch-list`).
+`/start` cleans up the screen: it removes the old messages and drops a fresh anchor plus a fresh copy of the **current** list at the bottom of the chat. It does **not** change who is in the list — the same women, in the same order, with the same colours, and even a woman who was called but has no outcome yet stays. If there is no list yet (a brand-new manager, or after a full reset), `/start` brings the first one. The path is the same for a brand-new manager and for a returning one. `/start` always returns her to a clean view (see `call-batch-list`).
 
 ## Where to read more
 

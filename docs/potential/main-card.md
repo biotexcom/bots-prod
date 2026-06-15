@@ -6,7 +6,7 @@ description: Use for the look of the candidate card — the header (name, age, c
 # The candidate card — structure
 
 > **!! STRICT RULE !!**
-> This document describes ONLY what the trainee sees in Telegram — buttons, messages, emojis, popups.
+> This document describes ONLY what the manager sees in Telegram — buttons, messages, emojis, popups.
 > NO code, NO variable names, NO database columns, NO programming terms.
 > Every rule must be understandable by a non-technical person looking at the Telegram screen.
 
@@ -53,13 +53,13 @@ Order, top to bottom:
 - **(blank line)**
 - **Program** — `🎯 <b>Program</b>` (bold), program type only.
 
-**Why the header is the shared anketa block:** the Call card and the candidate card describe the same girl, so showing her data two different ways was a needless inconsistency. Unifying them on one label-per-line block (with a standalone BMI line) means a field looks identical wherever the trainee sees it, and a fix to the format lands on both cards at once.
+**Why the header is the shared anketa block:** the Call card and the candidate card describe the same girl, so showing her data two different ways was a needless inconsistency. Unifying them on one label-per-line block (with a standalone BMI line) means a field looks identical wherever the manager sees it, and a fix to the format lands on both cards at once.
 
 Field order: title, phone block, name (`👤`, emoji label), city (`🏙`), age, height, weight, BMI, children, caesarean, blood, then the `🎯` program line. The exact RU/UZ line formats are in the §"All strings" card-body table.
 
 ## 2. Body — the track lines
 
-Below the header, each active or closed step shows one line, in a fixed order: 🔖 Other first, then Track A (🌙 / 💊), Track B (🧪 / 🥼 / 🤒 / 🥼🥼), Track D (💉 / ✈️) — NOT sorted by date. A line below which the trainee entered text gets an expandable block (tap to open).
+Below the header, each active or closed step shows one line, in a fixed order: 🔖 Other first, then Track A (🌙 / 💊), Track B (🧪 / 🥼 / 🤒 / 🥼🥼), Track D (💉 / ✈️) — NOT sorted by date. A line below which the manager entered text gets an expandable block (tap to open).
 
 ```
 {circle} {icon} {date} {suffix?}
@@ -78,7 +78,7 @@ Every track line starts with a coloured circle:
 | ❌ | Closed **negatively** (period cancelled, coke stopped, no-show, not treated, Other cancelled, injection skipped, did not fly) |
 | 🔴 | **Doctor rejection only** (1st or 2nd doctor said "not suitable") — kept separate from ❌ |
 
-**Why doctor rejection has its own 🔴:** a doctor's "not suitable" is not the same as an ordinary failed step — it changes what the trainee may do next (only archive). A distinct red circle makes that medical stop unmistakable at a glance.
+**Why doctor rejection has its own 🔴:** a doctor's "not suitable" is not the same as an ordinary failed step — it changes what the manager may do next (only archive). A distinct red circle makes that medical stop unmistakable at a glance.
 
 The 🟢/❌-after-a-previous-cycle distinction (a repeat round following a success vs a failure) is shown only on the sub-cards — see potential-main-card-subcards. The main card shows 🟡/🟠 for active and 🟢/❌/🔴 for closed.
 
@@ -115,11 +115,11 @@ A waiting doctor visit shows the days-relative suffix WITHOUT the ⚠️ mark �
 
 The coke line always carries a counter `{day}/{total}`. Standard course = 21 days; with one extension = 42. Examples: `🟢 💊 15 Apr 21/21` (finished standard), `🟢 💊 15 Apr 42/42` (finished after extension), `❌ 💊 5 May 16/21` (stopped on day 16), `❌ 💊 5 May 0/21` (stopped before the course began).
 
-**Why the counter is always shown:** the coke course has a fixed length and the day-count is what tells the trainee how far along (or how overdue) it is — the date alone would not show that. Period and coke are shown as separate, independent lines; either can be active while the other is closed.
+**Why the counter is always shown:** the coke course has a fixed length and the day-count is what tells the manager how far along (or how overdue) it is — the date alone would not show that. Period and coke are shown as separate, independent lines; either can be active while the other is closed.
 
 ### 2.5. Expandable text
 
-If the trainee entered text for a step (a reason, a reschedule note, a doctor's prescription), it appears as an expandable block (`▶`) below the line. Inside the block, **bold**, *italic*, `code`-style and heading lines render as styled text — the manager never sees raw `*`, `` ` `` or `#` symbols.
+If the manager entered text for a step (a reason, a reschedule note, a doctor's prescription), it appears as an expandable block (`▶`) below the line. Inside the block, **bold**, *italic*, `code`-style and heading lines render as styled text — the manager never sees raw `*`, `` ` `` or `#` symbols.
 
 ## 3. Donor program on the header
 
@@ -151,7 +151,7 @@ While a 2nd-doctor (donor) verdict is open or approved for a donor-containing ca
 
 ## 6. The tab bar above the card
 
-Above the card sits the pinned tab bar `[📞] [💎] [❓]` (Call / Potential / Assistant). While a card is open the Call tab is blocked — the trainee must return to the list first (see potential-list-filters-search). Full tab behaviour is in the `call-tabs` skill.
+Above the card sits the pinned tab bar `[📞] [💎] [❓]` (Call / Potential / Assistant). While a card is open the Call tab is blocked — the manager must return to the list first (see potential-list-filters-search). Full tab behaviour is in the `call-tabs` skill.
 
 ## All strings (RU / UZ)
 

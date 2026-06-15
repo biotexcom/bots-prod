@@ -10,7 +10,7 @@ description: Use when the manager asks what the buttons after a call do and what
 > NO code, NO variable names, NO database columns, NO programming terms.
 > Every rule must be understandable by a non-technical person looking at the Telegram screen.
 
-After every finished call the trainee **must** pick a status. The ◀️ Back to list button (label in `call-calling`) is hidden until she does. After a call where the woman answered she sees 6 buttons; after a call that did not get through she sees 7. The buttons sit one per row; every status label (RU / UZ) is in §"All strings".
+After every finished call the manager **must** pick a status. The ◀️ Back to list button (label in `call-calling`) is hidden until she does. After a call where the woman answered she sees 6 buttons; after a call that did not get through she sees 7. The buttons sit one per row; every status label (RU / UZ) is in §"All strings".
 
 - **After she answered (6):** 🟢 Wants the program, 💬 Interested thinking, 👎 Not interested, 👨 A man, 🔁 Did not talk, 🔇 No audio.
 - **After she was not reached (7):** 🔔 Ringing no pick-up, ☎️ Busy, 📴 Phone switched off, ⏳ Unavailable, 🔒 Number blocked, 🚫 Number does not exist, ❌ Wrongly dialled number.
@@ -19,14 +19,14 @@ After every finished call the trainee **must** pick a status. The ◀️ Back to
 
 **Choosing the status is what marks her "done".** A woman only counts as finished — and her button on the list takes its colour — once a status is picked. The colour updates right away: green if she answered and was kept, red if the status sends her to the trash or marks her as not reached. A woman who was called but has no status yet stays **blue** and stays in the list, so she is never lost (see `call-batch-list`).
 
-**Calling her again replaces her status.** Four statuses keep 📞 on the card: 🔁 Did not talk, 🔇 No audio, 🔔 Ringing no pick-up, ☎️ Busy. If the trainee taps 📞 and calls such a woman again, then once the new call finishes she sees the status buttons again — her previous status is dropped and she picks a fresh one based on the new call. Until she picks the new status the woman is "not done" again (**blue**, still in the list), exactly as after a first call. This is why a re-called woman is never stuck on an already-chosen status with no way to change it.
+**Calling her again replaces her status.** Four statuses keep 📞 on the card: 🔁 Did not talk, 🔇 No audio, 🔔 Ringing no pick-up, ☎️ Busy. If the manager taps 📞 and calls such a woman again, then once the new call finishes she sees the status buttons again — her previous status is dropped and she picks a fresh one based on the new call. Until she picks the new status the woman is "not done" again (**blue**, still in the list), exactly as after a first call. This is why a re-called woman is never stuck on an already-chosen status with no way to change it.
 
 ## What each button does
 
 | Button | What happens to the woman |
 |---|---|
-| 🟢 Wants the program | Goes to the Potential pipeline as a "hot" candidate, stays assigned to this trainee |
-| 💬 Interested, thinking | Goes to the Potential pipeline as a "warm" candidate, stays assigned to this trainee |
+| 🟢 Wants the program | Goes to the Potential pipeline as a "hot" candidate, stays assigned to this manager |
+| 💬 Interested, thinking | Goes to the Potential pipeline as a "warm" candidate, stays assigned to this manager |
 | 👎 Not interested | Goes to the trash |
 | 👨 A man | Goes to the trash |
 | 🔁 Did not talk | Comes back in about 1 day; 📞 stays |
@@ -42,7 +42,7 @@ After every finished call the trainee **must** pick a status. The ◀️ Back to
 ## The three roads after a call
 
 Every finished call sends the woman down one of three paths:
-- **Into the Potential pipeline** — the two "interested" statuses (🟢 Wants the program, 💬 Interested thinking): a promising candidate, kept and still assigned to the trainee.
+- **Into the Potential pipeline** — the two "interested" statuses (🟢 Wants the program, 💬 Interested thinking): a promising candidate, kept and still assigned to the manager.
 - **Back into the call list on a timer** — the "not reached" statuses (ringing no pick-up, busy, switched off, unavailable, blocked) and the two "couldn't talk" ones (did not talk, no audio): she was simply not reached, so the bot offers her again later.
 - **Into the trash** — 👎 Not interested, 👨 A man, 🚫 Number does not exist, ❌ Wrongly dialled number: she is not a candidate at all, so she is removed completely.
 
@@ -54,7 +54,7 @@ These are how ready a candidate is, once she moves to the Potential pipeline:
 - **Hot** — 🟢 Wants the program: she said yes, she wants in. The most promising lead, to be handled first.
 - **Warm** — 💬 Interested, thinking: she is interested but still thinking. Worth following up, but less urgent than a hot one.
 
-Both stay assigned to the same trainee who called her, so the person who built the contact keeps working it.
+Both stay assigned to the same manager who called her, so the person who built the contact keeps working it.
 
 ## Why the call button stays for some results but not others
 
@@ -77,9 +77,9 @@ When the result is a system problem (the 🛑 "out of money" or ⚠️ "all line
 
 ## A woman added by hand
 
-A woman the trainee added herself (with ➕) is never given a status here — she goes straight into the Potential pipeline and is never placed in the call queue (see `call-add-contact`).
+A woman the manager added herself (with ➕) is never given a status here — she goes straight into the Potential pipeline and is never placed in the call queue (see `call-add-contact`).
 
-**Why she skips the call list.** The call list is the "cold" base that came from the import — people nobody has spoken to yet. When a trainee adds a woman by hand, she is already a known, interested contact (for example someone recommended to her), not a cold number. So there is no reason to queue her for a first cold call — she enters the Potential pipeline straight away as a candidate the trainee is already working.
+**Why she skips the call list.** The call list is the "cold" base that came from the import — people nobody has spoken to yet. When a manager adds a woman by hand, she is already a known, interested contact (for example someone recommended to her), not a cold number. So there is no reason to queue her for a first cold call — she enters the Potential pipeline straight away as a candidate the manager is already working.
 
 ## If saving fails
 
@@ -89,7 +89,7 @@ For the two "interested" statuses the move is done in one safe step. If somethin
 
 If the woman was in the archive before, the card carries the 🗑 "was in archive earlier" line (with a count when more than once), which expands to the date and reason (formats in `call-calling`).
 
-**Why it is shown.** It is her history — this woman has already been through the calling before and was set aside (she did not fit, declined, or was the wrong profile). Seeing this, with the date and the reason, lets the trainee know the contact is not new, recall what happened last time, and avoid blindly repeating the same pitch.
+**Why it is shown.** It is her history — this woman has already been through the calling before and was set aside (she did not fit, declined, or was the wrong profile). Seeing this, with the date and the reason, lets the manager know the contact is not new, recall what happened last time, and avoid blindly repeating the same pitch.
 
 ## All strings (RU / UZ)
 

@@ -12,7 +12,7 @@ description: Use when the manager asks how a call physically goes out, what a so
 
 ## How a call physically happens
 
-Each trainee has her **own phone line** inside the calling system, with her own login and password. Calls go out through a **softphone** — the small dialer that runs in the browser. Before she can call she must:
+Each manager has her **own phone line** inside the calling system, with her own login and password. Calls go out through a **softphone** — the small dialer that runs in the browser. Before she can call she must:
 
 1. Open the softphone.
 2. Sign in to **her own** line.

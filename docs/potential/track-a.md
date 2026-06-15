@@ -6,11 +6,11 @@ description: Use when the manager asks about the 🌙 period wait and the 💊 c
 # Track A — 🌙 Period + 💊 Coke
 
 > **!! STRICT RULE !!**
-> This document describes ONLY what the trainee sees in Telegram — buttons, messages, emojis, popups.
+> This document describes ONLY what the manager sees in Telegram — buttons, messages, emojis, popups.
 > NO code, NO variable names, NO database columns, NO programming terms.
 > Every rule must be understandable by a non-technical person looking at the Telegram screen.
 
-Track A manages two independent sub-tracks: menstrual cycle waiting (🌙) and hormone course (💊 coke, 21 days). Trainee assigns everything manually — nothing chains automatically.
+Track A manages two independent sub-tracks: menstrual cycle waiting (🌙) and hormone course (💊 coke, 21 days). Manager assigns everything manually — nothing chains automatically.
 
 ---
 
@@ -39,7 +39,7 @@ Full header + ALL track lines (from all tracks, not just A). Only action buttons
 - 💊 Coke button: green if coke ACTIVE, blue otherwise
 - **No red buttons inside submenu**
 
-**Complete freedom:** trainee can press any button in any order. Coke without period, period without coke — both valid.
+**Complete freedom:** manager can press any button in any order. Coke without period, period without coke — both valid.
 
 ---
 
@@ -201,7 +201,7 @@ All buttons blue. Sub-cards do NOT show status circles.
 
 **🟢 Done** — calendar only. Pick the end date → main card.
 
-**📅 Extend** — free text input, no calendar: free text (reason) → main card. The counter denominator goes 21 → 42 — one extension only, never 63. After one extension the 📅 Extend button is styled red → popup telling the trainee it can be extended only once (exact text in the §8 strings table).
+**📅 Extend** — free text input, no calendar: free text (reason) → main card. The counter denominator goes 21 → 42 — one extension only, never 63. After one extension the 📅 Extend button is styled red → popup telling the manager it can be extended only once (exact text in the §8 strings table).
 
 **Why coke can be extended only once:** the course is normally 21 days; a doctor may add one more pack (42 days) for a medical reason, but a third pack is not a normal case. Capping at one extension keeps the counter meaningful and signals that anything longer should be a doctor decision, not a routine reschedule.
 

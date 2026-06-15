@@ -106,7 +106,7 @@
 
 ### Redis
 - FSM: `RedisStorage` с `DefaultKeyBuilder(with_destiny=True, with_bot_id=True)` — общий с call_bot
-- Кастомные данные visa_bot: приставка `visa:` (аналог `trainee:` в call_bot)
+- Кастомные данные visa_bot: приставка `visa:` (аналог `manager:` в call_bot)
   - `visa:session:{telegram_id}` — сессия менеджера (текущая девушка, msg_id)
   - `visa:girl:{girl_id}` — состояние карточки (расчётные даты "на дату")
 - Все состояния переживают перезапуск бота

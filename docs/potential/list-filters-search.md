@@ -6,7 +6,7 @@ description: Use for the list controls — the 🎯 filter menu and its sub-filt
 # Candidate list — filter, search, pagination, navigation
 
 > **!! STRICT RULE !!**
-> This document describes ONLY what the trainee sees in Telegram — buttons, messages, emojis, popups.
+> This document describes ONLY what the manager sees in Telegram — buttons, messages, emojis, popups.
 > NO code, NO variable names, NO database columns, NO programming terms.
 > Every rule must be understandable by a non-technical person looking at the Telegram screen.
 
@@ -38,7 +38,7 @@ The `[◀ Back]` / `[🗑 Reset]` labels are in the §"All strings" tables. The 
 | `✈️💉` | Contacts whose highest-priority active action is 💉 DIF or ✈️ flight |
 | `💤` | No active actions, not new |
 
-**Why the filter only swaps the keyboard:** the list text the trainee is reading stays in place while she picks a category, so the screen never jumps — the buttons turn into a filter menu and back, and the same single message is reused.
+**Why the filter only swaps the keyboard:** the list text the manager is reading stays in place while she picks a category, so the screen never jumps — the buttons turn into a filter menu and back, and the same single message is reused.
 
 **One contact = one filter.** A contact with multiple active actions appears in exactly ONE filter — the one matching the most urgent action. This prevents duplicates across filters.
 
@@ -55,7 +55,7 @@ Priority from highest to lowest:
 | 8 | 🌙 Period | `💊🌙` |
 | 9 | 🔖 Other | `🔖` |
 
-**Why one contact lands in exactly one filter:** if a woman with three active actions showed up under three categories, the counts would not add up and the trainee could act on the same person twice. Placing her only under her most urgent action keeps each category a clean, non-overlapping worklist.
+**Why one contact lands in exactly one filter:** if a woman with three active actions showed up under three categories, the counts would not add up and the manager could act on the same person twice. Placing her only under her most urgent action keeps each category a clean, non-overlapping worklist.
 
 **Example:** contact has ✈️ flight + 🤒 treatment + 💊 coke active simultaneously → appears ONLY in `✈️💉` (flight has priority 1). She does NOT appear in `🤒🥼🧪` or `💊🌙`.
 
@@ -71,7 +71,7 @@ Priority from highest to lowest:
 | 🟢 success | Active filter |
 | 🔴 danger | Category with 0 contacts / `🗑 Reset` when no filter active |
 
-**Why a category with nobody in it turns red:** the red colour tells the trainee at a glance that tapping it would show an empty screen, so she does not waste a tap. The same red on `🗑 Reset` when no filter is set signals there is nothing to reset.
+**Why a category with nobody in it turns red:** the red colour tells the manager at a glance that tapping it would show an empty screen, so she does not waste a tap. The same red on `🗑 Reset` when no filter is set signals there is nothing to reset.
 
 ### 1.3. Filter popup texts
 
@@ -109,7 +109,7 @@ Single-icon categories (`🆕`, `🔖`, `💤`) have no sub-filters.
 
 `[◀ Back]` goes back one level. **Never resets the filter.** All active filters stay green.
 
-| From | What `[◀ Back]` does | What trainee sees |
+| From | What `[◀ Back]` does | What manager sees |
 |---|---|---|
 | Level 2 (sub-filter screen) | Goes back to Level 1 | 6-category overlay. Active category button green. List stays filtered (by sub-filter if one was selected, or by category if not). |
 | Level 1 (category screen) | Goes back to the list | Main list with filter still active. `🎯` button green. |
@@ -117,7 +117,7 @@ Single-icon categories (`🆕`, `🔖`, `💤`) have no sub-filters.
 
 `[🗑 Reset]` — the **only** way to clear a filter. At any level: removes all filters → main unfiltered list.
 
-**Why only 🗑 Reset clears the filter:** `[◀ Back]` is for stepping back through the menu levels without losing the filter the trainee chose — otherwise every step back would silently widen her list. Clearing is therefore a separate, deliberate button so a filter is never dropped by accident.
+**Why only 🗑 Reset clears the filter:** `[◀ Back]` is for stepping back through the menu levels without losing the filter the manager chose — otherwise every step back would silently widen her list. Clearing is therefore a separate, deliberate button so a filter is never dropped by accident.
 
 ### 1.6. Filter button on the main list
 
@@ -154,10 +154,10 @@ Button `[🔍 Search]` / `[🔍 Qidiruv]` — separate row below filter.
 [🔍 «Kamila» 🟢]
 [◀ Back] [🗑 Reset]
 ```
-The `[◀ Back]` / `[🗑 Reset]` labels are in the §"All strings" tables. `[🔍 «Kamila» 🟢]` shows the active query (`«Kamila»` is sample text the trainee typed) — the 🔍 and the colour dot are emoji-only.
+The `[◀ Back]` / `[🗑 Reset]` labels are in the §"All strings" tables. `[🔍 «Kamila» 🟢]` shows the active query (`«Kamila»` is sample text the manager typed) — the 🔍 and the colour dot are emoji-only.
 
-- Trainee presses `[🔍 Search]` → the search overlay opens (no popup hint).
-- Trainee types a word in chat → bot deletes her message → filters by name (substring search, case-insensitive). Leading/trailing spaces are trimmed; sending only spaces clears the search.
+- Manager presses `[🔍 Search]` → the search overlay opens (no popup hint).
+- Manager types a word in chat → bot deletes her message → filters by name (substring search, case-insensitive). Leading/trailing spaces are trimmed; sending only spaces clears the search.
 - Max 20 characters. The "search max 20 characters" popup (§"All strings") if exceeded.
 - `[🗑 Reset]` clears the query AND leaves the overlay → the plain unfiltered list (like the filter reset), with the "search reset" popup. If no query → the "nothing to reset" popup and nothing changes on screen (both in §"All strings").
 - `[◀ Back]` → main list (query stays active).
@@ -179,7 +179,7 @@ Zero results → the bold "nothing found" text (§"All strings").
 
 Opening search → resets filter. Opening filter → resets search. `[🔄 Refresh]` resets both.
 
-**Why search and filter are mutually exclusive:** combining a category filter with a name search would make the "shown/total" counts confusing and let the trainee end up on an empty screen for non-obvious reasons. Keeping them exclusive means there is always exactly one narrowing in effect, easy to read and easy to clear.
+**Why search and filter are mutually exclusive:** combining a category filter with a name search would make the "shown/total" counts confusing and let the manager end up on an empty screen for non-obvious reasons. Keeping them exclusive means there is always exactly one narrowing in effect, easy to read and easy to clear.
 
 ---
 
@@ -203,7 +203,7 @@ Opening search → resets filter. Opening filter → resets search. `[🔄 Refre
 | `▶` | icon of the first card on next page | 🟢 / 🔴 |
 | `⏭` | none | 🟢 / 🔴 |
 
-**Why the ◀ / ▶ arrows carry a neighbour icon:** showing the icon of the card just across the page boundary tells the trainee what kind of candidate she would land on before she taps — a small preview that saves blind page-flipping.
+**Why the ◀ / ▶ arrows carry a neighbour icon:** showing the icon of the card just across the page boundary tells the manager what kind of candidate she would land on before she taps — a small preview that saves blind page-flipping.
 
 ### 3.3. Popups on red buttons
 
@@ -263,9 +263,9 @@ The bold "nothing found" text (§"All strings").
 
 `[🔄 Refresh]` — 🔵 primary. Redraws with fresh data. **Resets filter, search and page** (returns to full list, page 1). Then the "updated at {HH:MM}" popup (§"All strings").
 
-**Why 🔄 Refresh resets everything:** refresh is the trainee's "start clean" button — it pulls the latest data AND drops any narrowing so she sees her whole list from the top, with no leftover filter hiding anyone.
+**Why 🔄 Refresh resets everything:** refresh is the manager's "start clean" button — it pulls the latest data AND drops any narrowing so she sees her whole list from the top, with no leftover filter hiding anyone.
 
-**Why a just-made change sometimes isn't visible yet:** while the trainee pages or filters quickly, the rows are served from a short-lived cache (a few seconds old) for speed, while the filter-button counts are always live — so for a moment a count and the rows can disagree. `🔄 Refresh` and returning to the list from a card both pull fresh rows, so pressing 🔄 always shows the latest state.
+**Why a just-made change sometimes isn't visible yet:** while the manager pages or filters quickly, the rows are served from a short-lived cache (a few seconds old) for speed, while the filter-button counts are always live — so for a moment a count and the rows can disagree. `🔄 Refresh` and returning to the list from a card both pull fresh rows, so pressing 🔄 always shows the latest state.
 
 ### 5.2. Return from card
 
@@ -275,15 +275,15 @@ The bold "nothing found" text (§"All strings").
 
 ## 6. Switching to Calling
 
-Two tabs at the top: `[📞 Calling]` and `[💎 Potential]`. Trainee can switch to Calling **only when on the list** (not inside a card).
+Two tabs at the top: `[📞 Calling]` and `[💎 Potential]`. Manager can switch to Calling **only when on the list** (not inside a card).
 
-**When allowed:** trainee sees the list (or filter, or search) → `📞 Calling` button is blue → pressing switches to the call screen.
+**When allowed:** manager sees the list (or filter, or search) → `📞 Calling` button is blue → pressing switches to the call screen.
 
-**When blocked:** trainee opened a contact card (or subcard, or text input flow) → `📞 Calling` button is red → pressing shows the "return to the list first" popup (§"All strings").
+**When blocked:** manager opened a contact card (or subcard, or text input flow) → `📞 Calling` button is red → pressing shows the "return to the list first" popup (§"All strings").
 
 To switch — first press `[◀ To list]` or `[◀ Back]`, return to the list, then switch tab.
 
-**Why switching is blocked inside a card:** a card may be mid-action — a half-entered reason, a calendar waiting for a date. Jumping to Calling then would abandon that work silently. Forcing a return to the list first makes the trainee finish or back out cleanly before she leaves the tab.
+**Why switching is blocked inside a card:** a card may be mid-action — a half-entered reason, a calendar waiting for a date. Jumping to Calling then would abandon that work silently. Forcing a return to the list first makes the manager finish or back out cleanly before she leaves the tab.
 
 **If tab already active** (pressing 💎 when already on 💎) → the "tab already active" popup (§"All strings").
 
@@ -291,11 +291,11 @@ To switch — first press `[◀ To list]` or `[◀ Back]`, return to the list, t
 
 ## 7. What is saved between screens
 
-Filter, search query, sub-filter, and page number **are saved** when the trainee opens a card and comes back — she returns to the same list state (see potential-list §1.10). This works for all ways of leaving the card: `[◀ To list]`, archive, return to queue, fly to program, and tab switch back to Potential.
+Filter, search query, sub-filter, and page number **are saved** when the manager opens a card and comes back — she returns to the same list state (see potential-list §1.10). This works for all ways of leaving the card: `[◀ To list]`, archive, return to queue, fly to program, and tab switch back to Potential.
 
 If the saved filter/search produces an empty list (e.g. the last contact in that filter was archived) — the bot clears everything and shows page 1 of the full list.
 
-**Why the empty-list fallback exists:** acting on the last candidate in a filter (archiving her, say) would otherwise leave the trainee staring at a blank filtered screen and wondering if something broke. Clearing to the full first page instead always lands her on a screen with content.
+**Why the empty-list fallback exists:** acting on the last candidate in a filter (archiving her, say) would otherwise leave the manager staring at a blank filtered screen and wondering if something broke. Clearing to the full first page instead always lands her on a screen with content.
 
 **What resets everything:** `/start` and `[🔄 Refresh]` always clear filter, search, sub-filter, and return to page 1.
 
