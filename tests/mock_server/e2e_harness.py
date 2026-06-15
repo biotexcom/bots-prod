@@ -207,11 +207,15 @@ async def build_e2e_bot(
                 container, content_mw=dp.get("content_filter_mw")
             ):
                 dp.include_router(r)
-            for r in await auto_discover_potential(
+            # qa BEFORE potential: the assistant is the UNIVERSAL surface (all
+            # roles), so the owner's qa callbacks must reach it before the
+            # trainee-only potential router denies-and-swallows them (mirrors
+            # main.py).
+            for r in await auto_discover_qa(
                 container, content_mw=dp.get("content_filter_mw")
             ):
                 dp.include_router(r)
-            for r in await auto_discover_qa(
+            for r in await auto_discover_potential(
                 container, content_mw=dp.get("content_filter_mw")
             ):
                 dp.include_router(r)

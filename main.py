@@ -279,7 +279,12 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             potential=len(potential_routers),
             qa=len(qa_routers),
         )
-        for r in chain(ad_routers, call_routers, potential_routers, qa_routers):
+        # qa BEFORE potential: the assistant is the UNIVERSAL surface (every
+        # role uses it), so an owner's qa callbacks reach it before the
+        # trainee-only potential router denies-and-swallows them (the owner is
+        # not a trainee). ad stays first (public NotManager gate), call keeps
+        # /start ownership.
+        for r in chain(ad_routers, call_routers, qa_routers, potential_routers):
             dp.include_router(r)
 
         app.state.dp = dp
