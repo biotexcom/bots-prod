@@ -1,6 +1,6 @@
 ---
 name: qa-assistant
-description: Use when the manager asks about the ❓ assistant tab — what it can answer (the Calling and Potential features), how to ask a question, the thinking animation, conversation memory, the error banners, and what happens on leaving the tab.
+description: Use when the manager asks about the ❓ assistant tab — what it can answer (Calling, Potential, Ads, the Form), how to ask a question, the thinking animation, conversation memory, the error banners, the report button, and what happens on leaving the tab. The report flow itself is in qa-report.
 ---
 
 # The assistant — ❓ tab
@@ -12,31 +12,29 @@ description: Use when the manager asks about the ❓ assistant tab — what it c
 
 ## 1. What it is
 
-The ❓ tab is an in-bot assistant that answers questions about the two bot features — the Calling list and the Potential pipeline (what a card means, what a button does, how a flow works). It answers NOTHING else: asked about the Mini App form, deployment, or any outside topic, it politely replies — in the manager's language — that it only answers about the Calling and Potential features (the phrase is fixed by the assistant's instructions; it is not a button). If it does not know something, it says so; if the question is ambiguous, it asks to clarify instead of guessing.
+The ❓ tab is an in-bot assistant that answers questions about the manager-facing bot features — 📞 **Calling**, 💎 **Potential**, 📣 **Ads** (Telegram + WhatsApp leads) and 📋 **the Form** (a girl's anketa) — what a card means, what a button does, how a flow works. It also builds the Potential analytics report (see qa-report). It answers NOTHING outside those topics: asked about the code, deployment, or any outside topic, it politely replies — in the manager's language — that it only answers about Calling, Potential, Ads and the Form (the phrase is fixed by the assistant's instructions; it is not a button). If it does not know something, it says so; if the question is ambiguous, it asks to clarify instead of guessing.
 
-Opening the ❓ tab shows a welcome message that introduces the Potential pipeline and suggests example questions (verbatim text in §"All strings"; Calling questions are answered too, even though the welcome highlights Potential). The manager just types under it:
+Opening the ❓ tab shows a welcome message that lists the four topic categories and one inline button below it — `📊 Potential report` (the report flow is in qa-report). The manager types a question under it:
 
 ```
 ❓ Assistant
 
-Potential candidates — we walk the girls from first contact
-to the flight: period → COCs → analyses → doctor → DIF → flight.
+I'll help you understand the bot and build a report. I answer on:
 
-If you are here for the first time — ask:
-"How do I work with potential candidates correctly?"
+📞 Calling — how the calling goes, statuses, buttons
+💎 Potential — guiding the girls through the stages
+📣 Ads — leads from Telegram and WhatsApp
+📋 Form — the girl's form
 
-Or ask:
-• What does a button or status mean?
-• How do I assign treatment / analyses?
-• What to do when something is overdue?
-• When to send to the calling list or the archive?
+Type your question in your own words — for example,
+"how does the calling work?" or "what does this icon mean?".
 
-Type your question 👇
+[ 📊 Potential report ]
 ```
 
 ## 2. How to ask
 
-1. Type a question in plain language — there are no buttons on this tab.
+1. Type a question in plain language. The only button on the resting screen is `📊 Potential report` (its flow is in qa-report); everything else is conversational.
 2. While the assistant is thinking, a single status message animates in TWO honest phases: first a short ⏳ "starting up" phrase while the assistant boots, then one of ~30 playful "thinking" phrases (searching the documentation, reading the specs, almost ready, …). In both phases the trailing dots walk (`.` → `..` → `...`) about every 1.5 seconds; the thinking phrase itself changes about every 6 seconds. Occasionally the status briefly shows a ⏳ "retrying" or 🔄 "context is compacting" line — nothing to do, the answer still arrives by itself. The ⏳ "starting up" phrase and the retry/compacting lines are shared with text normalization — see potential-llm-normalization §"All strings".
 3. The status message is then replaced by the answer — one formatted reply, no live word-by-word typing.
 4. The assistant remembers the WHOLE conversation of THIS visit — including what it looked up to answer earlier questions — so follow-ups keep full context. The memory is cleared when the manager leaves the ❓ tab and on `/start`.
@@ -83,7 +81,7 @@ Only the strings OWNED by this tab are listed here. The ⏳ "starting up" phrase
 
 | RU | UZ |
 |---|---|
-| `❓ <b>Помощник</b><br><br><b>Потенциальные анкеты</b> — ведём девушек от первого контакта до вылета: месячные → КОКи → анализы → врач → ДИФ → перелёт.<br><br>Если вы здесь впервые — спросите:<br>«Как правильно работать с потенциальными анкетами?»<br><br>Или спрашивайте:<br>• Что значит кнопка или статус?<br>• Как назначить лечение / анализы?<br>• Что делать если просрочено?<br>• Когда отправлять в обзвон или архив?<br><br>Напишите вопрос 👇` | `❓ <b>Yordamchi</b><br><br><b>Potensial anketalar</b> — qizlarni birinchi kontaktdan uchishgacha olib boramiz: hayz → KOK → tahlillar → shifokor → DIF → parvoz.<br><br>Agar siz bu yerda birinchi marta bo'lsangiz — so'rang:<br>«Potensial anketalar bilan qanday ishlash kerak?»<br><br>Yoki savol bering:<br>• Tugma yoki holat nimani anglatadi?<br>• Davolanish / tahlillarni qanday belgilash?<br>• Muddati o'tgan bo'lsa nima qilish kerak?<br>• Qachon obzvonga yoki arxivga jo'natish kerak?<br><br>Savolingizni yozing 👇` |
+| `❓ <b>Помощник</b><br><br>Помогу разобраться в боте и соберу отчёт. Отвечу по темам:<br><br>📞 <b>Звонки</b> — как идёт обзвон, статусы, кнопки<br>💎 <b>Потенциальные</b> — ведение девушек по этапам<br>📣 <b>Реклама</b> — заявки из Telegram и WhatsApp<br>📋 <b>Анкета</b> — форма девушки<br><br>Напишите вопрос своими словами — например, «как работает обзвон?» или «что значит этот значок?».` | `❓ <b>Yordamchi</b><br><br>Botni tushunishga yordam beraman va hisobot yig'aman. Mavzular bo'yicha javob beraman:<br><br>📞 <b>Qo'ng'iroqlar</b> — obzvon qanday ketmoqda, holatlar, tugmalar<br>💎 <b>Potensial</b> — qizlarni bosqichma-bosqich yuritish<br>📣 <b>Reklama</b> — Telegram va WhatsApp'dan arizalar<br>📋 <b>Anketa</b> — qizning shakli<br><br>Savolingizni o'z so'zlaringiz bilan yozing — masalan, «obzvon qanday ishlaydi?» yoki «bu belgi nimani anglatadi?».` |
 
 **Banner**
 

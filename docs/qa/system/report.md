@@ -1,0 +1,148 @@
+# System — Потенциальные report + MCP foundation (MCP1)
+
+The technical twin of `docs/qa/report.md`. Covers the MCP tool foundation, the
+role gate, the report build pipeline, the owner surface, and every branch. All
+English. Source of truth = the code; this file is the living map.
+
+## MCP foundation (`libs/mcp/`)
+
+Three frozen layers (umbrella design, frozen after MCP1 — later phases ADD a
+tool file, never edit the core):
+
+```
+business service (PipelineReportService, …)   ← all logic; MCP-unaware
+        ↑
+AssistantTool (name/description/schema/roles/run)  ← thin wrapper, registry
+        ↑
+in-process SDK MCP server (create_sdk_mcp_server)  ← one assembly fn
+```
+
+- `libs/mcp/registry.py` — `AssistantTool` (frozen dataclass) + `ToolContext`
+  (telegram_id, role, bot, container) + a module-level registry
+  (`register_tool` / `all_tools` / `clear_registry`). Imports ONLY aiogram,
+  dishka, `libs.models.enums` — NEVER a feature project (drift-locked in
+  `tests/libs/mcp/test_no_project_import.py`).
+- `libs/mcp/server.py::build_assistant_server(ctx) -> (McpSdkServerConfig | None,
+  list[str])` — filters tools by `ctx.role`, wraps each visible tool with the SDK
+  `tool(...)` decorator (whose handler re-checks the role at call time = the
+  SECOND lock), and returns the server + the `mcp__assistant__<name>` allowed-tool
+  names. `None` when no tool is visible (caller then passes no mcp_servers).
+- **Role gate is double-locked**: a tool the role can't use is not added to the
+  server (invisible to Claude) AND the wrapped handler re-checks the role.
+
+## Wiring into Claude (`libs/services/`)
+
+- `ClaudeProcessManager._build_options(resume, *, remember, tool_context=None)` —
+  when `tool_context` is present, calls `build_assistant_server`; if a server
+  comes back, sets `mcp_servers={"assistant": server}` + `allowed_tools=names`.
+  `allowed_tools` is always a LIST (never `None` — the SDK transport does
+  `list(allowed_tools)`); empty when no context, so the normalizer path is
+  unchanged. The SDK auto-appends `Skill` to allowed_tools, so Skill access is
+  preserved alongside the MCP tool.
+- `ClaudeProcessManager.send(..., tool_context=None)` forwards it into
+  `_build_options`. `claude_runner.run_once(..., tool_context=None)` forwards it
+  into `send`.
+
+## The report tool (`potential/`)
+
+- `potential/mcp_tools.py` registers `report_potential` (roles = ALL — the report
+  is identical for every role). Input schema: `start`, `end` (ISO dates,
+  required), `mode` (`file` | `data`, default `data`). `register()` is idempotent
+  (provider discovery may import it more than once). The handler validates the
+  window (`libs.common.report_window.validate_window`), resolves
+  `PipelineReportService` from `ctx.container`, and:
+  - `mode=file` → `build_file(start, end, kind="custom")`; `None` → "no girls in
+    window"; else `bot.send_document(BufferedInputFile(...))`.
+  - `mode=data` → `compact_data(start, end)` as JSON (compact per-girl folded
+    state — NOT the .xlsx, NOT raw events — to protect the Agent SDK pool).
+- `potential/providers/pipeline_report.py` provides `PipelineReportService`
+  (APP scope, pool only — reachable from BOTH the button handler and the tool)
+  and imports `potential.mcp_tools` so registration runs at provider discovery.
+
+## The build pipeline (`potential/services/`)
+
+`PipelineReportService.build_file(start, end, *, kind) -> ReportFile | None`:
+
+1. ONE DB pull: `ReportContactsRepository.get_report_contacts(start, end)` (every
+   pipeline girl active OR exited-in-window — FIX #5) + ONE
+   `get_batch_for_contacts` for all events (no N+1).
+2. `None` if 0 girls → `report_empty` log → caller sends a short text.
+3. Group by `manager_name`; the CPU-bound fold + workbook render runs in
+   `asyncio.to_thread` (the event loop never blocks).
+4. `report/summary_tables.py` builds the 5 summary tables (each cell = DISTINCT
+   girls with that event in the window); `report/detailed_rows.py` builds each
+   girl's chain rows; `report/display_tokens.py` holds the owner-facing RU tokens
+   (mirror `render/header.py` for program labels — FIX #1). `libs/excel/` renders
+   the workbook (freeze header, autofilter, autosize ≥ header, wrap long columns,
+   emoji icons in-cell).
+5. Reuse, never re-derive: `track_state/fold.py::build_candidate_row` +
+   `ActionIcon` / `status_circle` / program labels — the 1:1 screen source.
+
+`compact_data` folds each girl to `now=end` and emits `{name, stage, status,
+program, notes(≤3)}` per manager — small JSON.
+
+## The fixes folded in (manager-pipeline-report.md)
+
+FIX #1 pure 🥚 Донор program; FIX #2 full date-key scan by priority (no `?`);
+FIX #3 🛫 counts `flown` OR `contact_joined_program`; FIX #4 archive
+`negative_event` exit row; FIX #5 exited-in-window predicate; FIX #6 donor reject
+text `donor_full_ru` on 🥼🥼 (not a global stop); FIX #7 COC `/42` only +
+auto-criteria ≥ 2 cesareans. Plus Table 4 (Источник → конверсия), Table 5
+(Программы), the per-manager summary line, funnel/failure column reorder with
+✈️ Вылет LAST, and the dropped «нет активности» token.
+
+## QA surface (`qa/`)
+
+- `report_view.py` — `ReportOpenCb` (prefix `repopen`) + `build_home_keyboard()`
+  (one blue `📊` button below the Home text). `QATabService.enter` returns a
+  `QaSurface(text, keyboard)` (libs/models) so the tab coordinator renders the
+  Home with the report button.
+- `handlers/report_handler.py` — `create_report_router()`:
+  `ReportOpenCb` → edit working message to the picker; `ReportPeriodCb(back)` →
+  edit back to Home; `ReportPeriodCb(window)` → edit to «⏳ Собираю отчёт…»,
+  `report_window(kind)`, `build_file`. `None` → empty text + back to Home; else
+  `send_document` (separate message) + back to Home. Wrapped in
+  `try/except (ReportBuildError, asyncpg.PostgresError, asyncpg.InterfaceError,
+  OSError)` → bilingual fallback + `logger.exception` (`report_failed`, no silent
+  failure). Instant ACK via `CallbackAnswerMiddleware(pre=True)`.
+- `handlers/handler.py::on_question` builds a `ToolContext(telegram_id, role,
+  bot, container)` (role from `data["trainee"]`, container from
+  `dishka_container`) and forwards it through `run_once` → the free-text path
+  exposes `report_potential` to Claude. `qa/__init__.py` `allowed_roles` gains
+  OWNER + MANAGER.
+- Logs: `report_requested` (start), `report_built` / `report_empty` /
+  `report_failed` (terminal). `qa_answer_sent` already covers the free-text path.
+
+## Owner surface (`call_bot/`)
+
+- `start.py::handle_cmd_start` branches on `role`: a `role='owner'` row installs
+  ONLY the qa Home (via `QATabHandler.enter`) as the main message — NO anchor tab
+  row, NO obzvon/potential install — sets `active_tab="qa"`, logs `owner_started`.
+- `tab_switch_callback.py` rejects `obzvon`/`potential` for `role='owner'` with a
+  bilingual toast (`owner_tab_switch_rejected`) — the defensive second lock.
+- **Routing**: the feature routers are registered `ad → call → qa → potential`
+  (main.py + the e2e harness). qa is BEFORE potential because the assistant is the
+  UNIVERSAL surface (every role): the trainee-only potential router denies a
+  non-trainee and SWALLOWS the update (its access middleware returns `None`,
+  stopping propagation), so an owner's qa callbacks must reach qa first.
+
+## Edge cases
+
+Empty window → short text, no file. Unparseable free-text window → tool returns
+`clarify:`. Budget exhausted → free-text shows the `credit_limit` banner; the
+button path is token-free. Manual owner-role granting (SQL, no in-bot UI).
+Grouping by assigned manager incl. deactivated (LEFT JOIN, no label). Double-tap
+covered by ThrottleMiddleware. Mid-picker `◀ Back` / tab switch just returns Home
+(no DB writes until a period is chosen). Report is READ-ONLY (writes no events).
+
+## Tests
+
+`tests/libs/mcp/` (registry, server, boundary drift-lock), `tests/libs/excel/`,
+`tests/libs/common/test_report_window.py`, `tests/libs/templates/test_report_picker.py`,
+`tests/potential/repositories/test_report_repo.py`,
+`tests/potential/services/report/` + `test_pipeline_report_service.py` +
+`test_report_logging.py`, `tests/potential/test_report_tool_registration.py`,
+`tests/qa/features/qa_assistant/` (report_view, report_handler, templates,
+tool-context), `tests/call_bot/features/trainee/` (owner_start, tab_switch_owner_guard),
+`tests/mock_server/tests/test_send_document_feature.py`,
+`tests/qa/scenarios/test_owner_report_e2e.py` (happy / empty / build-failure).
