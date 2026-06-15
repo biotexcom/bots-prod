@@ -4,10 +4,7 @@ from datetime import date
 
 from potential.models.candidate_event import CandidateEvent
 from potential.models.report import ReportContactRow
-from potential.services.report.summary_tables import (
-    build_summary_tables,
-    manager_summary_line,
-)
+from potential.services.report.summary_tables import build_summary_tables
 
 type _Grouped = dict[str, list[tuple[ReportContactRow, list[CandidateEvent]]]]
 _WINDOW = (date(2026, 6, 1), date(2026, 6, 15))
@@ -65,22 +62,3 @@ def test_doctor1_reject_counts_as_failure(doctor1_rejected: _Grouped) -> None:
     failures = tables.failures
     idx = failures.headers.index("🥼 Не подходит")
     assert failures.rows[-1][idx] == 1
-
-
-def test_manager_summary_line_counts_join_as_flown(
-    folded_join_no_flight: _Grouped,
-) -> None:
-    # FIX #3 also applies to the per-manager summary line: a joined-program girl
-    # with no flight row still counts as 🛫 flown.
-    items = next(iter(folded_join_no_flight.values()))
-    line = manager_summary_line("Сабина", items, now=date(2026, 6, 15))
-    assert "🛫 1" in line
-
-
-def test_manager_summary_line_counts_overdue_not_idle(
-    overdue_analyses_grouped: _Grouped,
-) -> None:
-    items = next(iter(overdue_analyses_grouped.values()))
-    line = manager_summary_line("Сабина", items, now=date(2026, 6, 15))
-    assert "🟠 1" in line  # overdue
-    assert "💤 0" in line  # not idle

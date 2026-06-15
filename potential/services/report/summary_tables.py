@@ -2,8 +2,8 @@
 design §«Sheet 1 — the 5 tables»). Each cell = the number of DISTINCT girls who
 had that event in the window (NOT an event count). Column order = funnel
 progression with ✈️ Вылет LAST (decision 2). State-at-window-end columns
-(🆕/🔖) + the per-manager summary line read the folded `CandidateRow` (reuse the
-fold). 🛫 counts `flown` OR `contact_joined_program` (FIX #3); 💊 Перестала
+(🆕/🔖) read the folded `CandidateRow` (reuse the fold). 🛫 counts `flown` OR
+`contact_joined_program` (FIX #3); 💊 Перестала
 counts MANUAL/global stops only (auto-trigger = progress, never a stumble)."""
 
 from __future__ import annotations
@@ -19,11 +19,8 @@ from potential.models.enums import (
     EventType,
     PriorityGroup,
     ProgramType,
-    TrackBStageKind,
-    TrackStateKind,
 )
 from potential.models.list_page import CandidateRow
-from potential.models.period_enums import PeriodKind
 from potential.models.report import ReportContactRow
 from potential.services.report.contact_fold import fold_report_contact
 from potential.services.report.display_tokens import (
@@ -358,67 +355,3 @@ def _disposition(events: list[CandidateEvent]) -> str | None:
         if e.event_type == EventType.ADDED_TO_PIPELINE:
             return e.payload.get("disposition")
     return None
-
-
-def manager_summary_line(
-    name: str,
-    items: list[tuple[ReportContactRow, list[CandidateEvent]]],
-    *,
-    now: date,
-) -> str:
-    """`👤 <Имя> — N девушек · 🛫 K улетели (Конв.) · 🟠 X просрочено ·
-    💤 Y простаивает · средний цикл Z дн.`"""
-    n = len(items)
-    flown = 0
-    overdue = 0
-    idle = 0
-    cycle_days: list[int] = []
-    for contact, events in items:
-        folded = _fold(contact, events, now)
-        flew = _has(events, EventType.FLOWN) or _has(
-            events, EventType.CONTACT_JOINED_PROGRAM
-        )
-        if flew:
-            flown += 1
-            if contact.pipeline_added_at is not None:
-                last = max(e.created_at.date() for e in events)
-                cycle_days.append((last - contact.pipeline_added_at.date()).days)
-        if folded.priority_group == PriorityGroup.IDLE:
-            idle += 1
-        elif _is_overdue(folded, now):
-            overdue += 1
-    days = _t(ru="дн.", uz="kun")
-    avg = f"{round(sum(cycle_days) / len(cycle_days))} {days}" if cycle_days else "—"
-    girls = _t(ru="девушек", uz="qiz")
-    flew_w = _t(ru="улетели", uz="uchib ketdi")
-    overdue_w = _t(ru="просрочено", uz="muddati o'tgan")
-    idle_w = _t(ru="простаивает", uz="bo'sh turibdi")
-    avg_w = _t(ru="средний цикл", uz="o'rtacha sikl")
-    return (
-        f"👤 {name} — {n} {girls} · 🛫 {flown} {flew_w} ({_conv(flown, n)}) · "
-        f"🟠 {overdue} {overdue_w} · 💤 {idle} {idle_w} · {avg_w} {avg}"
-    )
-
-
-def _is_overdue(folded: CandidateRow, now: date) -> bool:
-    """A girl is overdue if any OPEN stage's due date is past `now` (a closed
-    stage with a past due is NOT overdue)."""
-    _ACTIVE = TrackBStageKind.ACTIVE
-    open_dues: list[date | None] = []
-    if folded.period.kind == PeriodKind.WAITING:
-        open_dues.append(folded.period.expected)
-    if folded.analyses.kind == _ACTIVE:
-        open_dues.append(folded.analyses.appointment_date)
-    if folded.doctor_1st.kind == _ACTIVE:
-        open_dues.append(folded.doctor_1st.scheduled_date)
-    if folded.doctor_2nd.kind == _ACTIVE:
-        open_dues.append(folded.doctor_2nd.scheduled_date)
-    if folded.treatment.kind == _ACTIVE:
-        open_dues.append(folded.treatment.treatment_end_date)
-    if folded.track_c.kind == TrackStateKind.OTHER_ACTIVE:
-        open_dues.append(folded.track_c.end_date)
-    if folded.track_d.dif_phase == "rescheduled":
-        open_dues.append(folded.track_d.dif_date)
-    if folded.track_d.flight_phase == "rescheduled":
-        open_dues.append(folded.track_d.flight_date)
-    return any(d is not None and d < now for d in open_dues)

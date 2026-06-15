@@ -23,9 +23,9 @@ from potential.repositories.protocols import EventBulkReader, ReportContactsRead
 from potential.services.report.contact_fold import fold_report_contact
 from potential.services.report.detailed_rows import build_detail_rows, rows_to_cells
 from potential.services.report.display_tokens import COLUMN_COUNT, column_headers
+from potential.services.report.girl_sort import sort_report_items
 from potential.services.report.summary_tables import (
     build_summary_tables,
-    manager_summary_line,
     summary_to_sheets,
 )
 
@@ -109,10 +109,8 @@ class PipelineReportService:
         last_col = COLUMN_COUNT - 1
         headers = column_headers()
         for name, items in grouped.items():
-            header_line = manager_summary_line(name, items, now=end)
-            header_row: list[object] = [header_line, *([""] * last_col)]
-            rows: list[list[object]] = [header_row]
-            for contact, evs in items:
+            rows: list[list[object]] = []
+            for contact, evs in sort_report_items(items, now=end):
                 rows += rows_to_cells(build_detail_rows(contact, evs, now=end))
             wb.add_sheet(
                 SheetSpec(
@@ -120,6 +118,7 @@ class PipelineReportService:
                     headers=headers,
                     rows=rows,
                     wrap_columns=frozenset({last_col}),  # Полный текст / To'liq matn
+                    bold_columns=frozenset({0, last_col}),  # Девушка + Полный текст
                 )
             )
         return wb.to_bytes()

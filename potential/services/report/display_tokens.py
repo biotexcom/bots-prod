@@ -130,8 +130,9 @@ def exit_reassigned() -> str:
     return _t(ru="🔄 Передана", uz="🔄 O'tkazilgan")
 
 
-def flag_idle() -> str:
-    return "💤"
+def idle_action_label() -> str:
+    # An idle girl gets this as her own trailing action row (owner decision).
+    return _t(ru="💤 Простаивает", uz="💤 Bo'sh turibdi")
 
 
 DASH: str = "—"

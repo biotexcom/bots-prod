@@ -52,6 +52,22 @@ def test_emoji_status_kept_in_cell() -> None:
     assert ws["A2"].value == "🟠 2 d"
 
 
+def test_bold_columns_bolds_data_cells_only() -> None:
+    wb = ReportWorkbook()
+    wb.add_sheet(
+        SheetSpec(
+            title="S",
+            headers=["Девушка", "Прочее"],
+            rows=[["Лола", "x"], ["Аня", "y"]],
+            bold_columns=frozenset({0}),
+        )
+    )
+    ws = _read(wb.to_bytes())["S"]
+    assert ws["A2"].font.bold is True  # data cell in bold column
+    assert ws["A3"].font.bold is True
+    assert ws["B2"].font.bold in (False, None)  # other column not bold
+
+
 def test_emoji_header_is_wide_enough_for_arrow_and_glyph() -> None:
     # An emoji header over single-digit content must NOT come out squished: emoji
     # count as 2 units + room for the autofilter ▼ arrow.

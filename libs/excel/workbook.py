@@ -52,6 +52,7 @@ class SheetSpec:
     headers: list[str]
     rows: list[list[object]]
     wrap_columns: frozenset[int] = field(default_factory=frozenset)  # 0-based indices
+    bold_columns: frozenset[int] = field(default_factory=frozenset)  # data cells bold
 
 
 class ReportWorkbook:
@@ -91,6 +92,15 @@ class ReportWorkbook:
         last_col = get_column_letter(len(spec.headers))
         ws.auto_filter.ref = f"A1:{last_col}{ws.max_row}"
         self._size_columns(ws, spec)
+        self._apply_bold(ws, spec)
+
+    @staticmethod
+    def _apply_bold(ws: Worksheet, spec: SheetSpec) -> None:
+        # Bold the DATA cells of chosen columns (the header row is already bold).
+        bold = Font(bold=True)
+        for idx in spec.bold_columns:
+            for cell in ws[get_column_letter(idx + 1)][1:]:
+                cell.font = bold
 
     def _size_columns(self, ws: Worksheet, spec: SheetSpec) -> None:
         for idx, header in enumerate(spec.headers):

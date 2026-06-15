@@ -36,7 +36,7 @@ from potential.services.report.display_tokens import (
     exit_archive,
     exit_reassigned,
     exit_to_calling,
-    flag_idle,
+    idle_action_label,
     program_token,
     reentry_tag,
     source_token,
@@ -596,10 +596,6 @@ def _has_actions(events: list[CandidateEvent]) -> bool:
     return any(ev.event_type != EventType.ADDED_TO_PIPELINE for ev in events)
 
 
-def _girl_flag(folded: CandidateRow) -> str:
-    return flag_idle() if folded.priority_group == PriorityGroup.IDLE else ""
-
-
 def _flatten(
     contact: ReportContactRow,
     events: list[CandidateEvent],
@@ -616,10 +612,13 @@ def _flatten(
                 line.status = DASH
             lines.append(line)
     lines.extend(exits)
+    # 💤 idle: she finished every assigned step and waits for the next — show it
+    # as its own action row (owner decision 2026-06-15), not a flag on the name.
+    if folded.priority_group == PriorityGroup.IDLE:
+        lines.append(_Line(action=idle_action_label()))
 
     disp = _entry_disposition(events)
-    flag = _girl_flag(folded)
-    name = f"{flag} {contact.name or ''}".strip() if flag else (contact.name or DASH)
+    name = contact.name or DASH
     entry = entry_token(disp if _has_actions(events) else None)
     if _is_reentry(events):
         entry = f"{entry} ({reentry_tag()})"
