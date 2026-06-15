@@ -39,22 +39,23 @@ mkdir -p "$INDEX_DIR"
 {
     echo "---"
     echo "name: specs-index"
-    echo "description: Start here for ANY question — Обзвон, Потенциальные, Реклама or Анкета. This is the table of contents of every topic; read it first to find which topic skill to open, then open that skill by name."
+    echo "description: Start here for ANY question — Calling, Potential, Ads or Form. This is the table of contents of every topic; read it first to find which topic skill to open, then open that skill by name."
     echo "---"
     echo
-    echo "# Topic index — Обзвон · Потенциальные · Реклама · Анкета"
+    echo "# Topic index — Calling · Potential · Ads · Form"
     echo
     echo "Find the topic below, then open its skill by name and answer strictly from it."
 } > "$INDEX_DIR/SKILL.md"
 
-# Russian section header per project (the manager only knows these names).
+# English section header per project. The assistant (not the manager) reads the
+# specs-index to route a question to a topic; the brain + index are English.
 section_title() {
     case "$1" in
-        call) echo "Обзвон" ;;
-        potential) echo "Потенциальные" ;;
-        qa) echo "Помощник (❓)" ;;
-        webapp) echo "Анкета (форма)" ;;
-        ad_telegram) echo "Реклама (заявки)" ;;
+        call) echo "Calling" ;;
+        potential) echo "Potential" ;;
+        qa) echo "Assistant (❓)" ;;
+        webapp) echo "Form (anketa)" ;;
+        ad_telegram) echo "Ads (leads)" ;;
         *) echo "$1" ;;
     esac
 }

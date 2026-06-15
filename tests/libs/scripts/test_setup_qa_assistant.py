@@ -146,11 +146,13 @@ def test_specs_index_has_both_sections_and_lists_every_skill(tmp_path: Path) -> 
     assert index.is_file(), "specs-index skill missing"
     body = index.read_text(encoding="utf-8")
     assert body.startswith("---\nname: specs-index\n"), "specs-index needs frontmatter"
-    assert "## Обзвон" in body, "specs-index missing the Обзвон section"
-    assert "## Потенциальные" in body, "specs-index missing the Потенциальные section"
-    assert "## Помощник (❓)" in body, "specs-index missing the Помощник section"
-    assert "## Анкета (форма)" in body, "specs-index missing the Анкета section"
-    assert "## Реклама (заявки)" in body, "specs-index missing the Реклама section"
+    # The brain + specs-index are English (assistant-internal; the manager never
+    # reads them — the assistant answers in the manager's language at runtime).
+    assert "## Calling" in body, "specs-index missing the Calling section"
+    assert "## Potential" in body, "specs-index missing the Potential section"
+    assert "## Assistant (❓)" in body, "specs-index missing the Assistant section"
+    assert "## Form (anketa)" in body, "specs-index missing the Form section"
+    assert "## Ads (leads)" in body, "specs-index missing the Ads section"
     for proj in _SKILL_PROJECTS:
         for stem in _flat_specs(tmp_path, proj):
             # Require a full entry line WITH a non-empty title — a substring check
