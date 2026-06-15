@@ -11,6 +11,40 @@ def _read(data: bytes) -> openpyxl.Workbook:
     return openpyxl.load_workbook(io.BytesIO(data))
 
 
+def test_markdown_bold_rendered_as_rich_text() -> None:
+    from openpyxl.cell.rich_text import CellRichText, TextBlock
+
+    wb = ReportWorkbook()
+    wb.add_sheet(
+        SheetSpec(
+            title="S",
+            headers=["Note"],
+            rows=[["У пациентки **хламидиоз**."]],
+            rich_text_columns=frozenset({0}),
+        )
+    )
+    ws = openpyxl.load_workbook(io.BytesIO(wb.to_bytes()), rich_text=True)["S"]
+    v = ws["A2"].value
+    assert isinstance(v, CellRichText)
+    bold = [b.text for b in v if isinstance(b, TextBlock) and b.font.b]
+    assert bold == ["хламидиоз"]  # the ** markers are gone, the word is bold
+
+
+def test_bold_cells_bolds_individual_cells() -> None:
+    wb = ReportWorkbook()
+    wb.add_sheet(
+        SheetSpec(
+            title="S",
+            headers=["A", "B"],
+            rows=[["x", "↳ перенос"], ["y", "z"]],
+            bold_cells=frozenset({(0, 1)}),  # data row 0, col 1
+        )
+    )
+    ws = _read(wb.to_bytes())["S"]
+    assert ws["B2"].font.bold is True
+    assert ws["B3"].font.bold in (False, None)
+
+
 def test_sheet_per_group_plus_freeze_and_autofilter() -> None:
     wb = ReportWorkbook()
     wb.add_sheet(
@@ -64,7 +98,7 @@ def test_separator_and_highlight_rows() -> None:
         )
     )
     ws = _read(wb.to_bytes())["S"]
-    assert ws["A3"].border.top.style == "thin"  # separator rule above the group
+    assert ws["A3"].border.top.style == "medium"  # separator rule above the group
     assert ws["A2"].border.top.style is None  # other rows untouched
     assert ws["A4"].fill.fgColor.rgb.endswith("E2F0D9")  # today highlight
     assert ws["A2"].fill.fgColor.rgb in ("00000000", None)

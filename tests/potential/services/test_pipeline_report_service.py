@@ -137,7 +137,7 @@ async def test_uzbek_report_renders_in_uzbek(
         assert "📊 Hisobot" in book.sheetnames[0]
         # the per-manager sheet's first column header is Uzbek
         mgr_sheet = next(book[n] for n in book.sheetnames if n.startswith("👤"))
-        assert mgr_sheet["A1"].value == "Qiz"
+        assert mgr_sheet["B1"].value == "Qiz"  # A is the № column
     finally:
         _lang_var.reset(token)
 

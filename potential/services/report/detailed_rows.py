@@ -683,23 +683,28 @@ def _is_reentry(events: list[CandidateEvent]) -> bool:
     return False
 
 
+def _blank(value: str) -> str:
+    # An empty cell shows nothing — not a «—» filler (owner decision 2026-06-15).
+    return "" if value == DASH else value
+
+
 def rows_to_cells(rows: list[RowOut]) -> list[list[object]]:
     return [
         [
-            r.name,
-            r.source,
-            r.entry,
-            r.added,
-            r.program,
-            r.action,
-            r.created,
-            r.start,
-            r.day,
-            r.due,
-            r.moved,
-            r.closed,
-            r.status,
-            r.full_text,
+            _blank(r.name),
+            _blank(r.source),
+            _blank(r.entry),
+            _blank(r.added),
+            _blank(r.program),
+            _blank(r.action),
+            _blank(r.created),
+            _blank(r.start),
+            _blank(r.day),
+            _blank(r.due),
+            _blank(r.moved),
+            _blank(r.closed),
+            _blank(r.status),
+            _blank(r.full_text),
         ]
         for r in rows
     ]

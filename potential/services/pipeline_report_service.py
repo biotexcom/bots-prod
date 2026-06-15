@@ -22,7 +22,11 @@ from potential.models.report import ReportContactRow, ReportFile
 from potential.repositories.protocols import EventBulkReader, ReportContactsReader
 from potential.services.report.contact_fold import fold_report_contact
 from potential.services.report.detailed_rows import build_detail_rows, rows_to_cells
-from potential.services.report.display_tokens import COLUMN_COUNT, column_headers
+from potential.services.report.display_tokens import (
+    COLUMN_COUNT,
+    column_headers,
+    is_emphasis_action,
+)
 from potential.services.report.girl_sort import sort_report_items
 from potential.services.report.summary_tables import (
     build_summary_tables,
@@ -106,29 +110,40 @@ class PipelineReportService:
         tables = build_summary_tables(grouped, window=(start, end))
         for spec in summary_to_sheets(tables):
             wb.add_sheet(spec)
-        last_col = COLUMN_COUNT - 1
-        headers = column_headers()
+        # A leading «№» column numbers the girls, shifting the 14 detail columns
+        # right by one: Действие → 6, Полный текст → last (COLUMN_COUNT).
+        headers = ["№", *column_headers()]
+        num_col, name_col, action_col, fulltext_col = 0, 1, 6, COLUMN_COUNT
         today = f"{end:%d.%m}"  # a step Created or Closed on the window's last day
         for name, items in grouped.items():
             rows: list[list[object]] = []
             separators: set[int] = set()
             highlights: set[int] = set()
-            for contact, evs in sort_report_items(items, now=end):
+            bold_cells: set[tuple[int, int]] = set()
+            for girl_no, (contact, evs) in enumerate(
+                sort_report_items(items, now=end), start=1
+            ):
                 girl_rows = build_detail_rows(contact, evs, now=end)
                 base = len(rows)
                 if base:  # a rule between girls (not above the first)
                     separators.add(base)
-                for j, ro in enumerate(girl_rows):
+                for j, (ro, cells) in enumerate(
+                    zip(girl_rows, rows_to_cells(girl_rows), strict=True)
+                ):
+                    rows.append([str(girl_no) if j == 0 else "", *cells])
                     if today in (ro.created, ro.closed):
                         highlights.add(base + j)
-                rows += rows_to_cells(girl_rows)
+                    if is_emphasis_action(ro.action):
+                        bold_cells.add((base + j, action_col))
             wb.add_sheet(
                 SheetSpec(
                     title=f"👤 {name}",
                     headers=headers,
                     rows=rows,
-                    wrap_columns=frozenset({last_col}),  # Полный текст / To'liq matn
-                    bold_columns=frozenset({0, last_col}),  # Девушка + Полный текст
+                    wrap_columns=frozenset({fulltext_col}),  # Полный текст
+                    bold_columns=frozenset({num_col, name_col}),  # № + Девушка
+                    rich_text_columns=frozenset({fulltext_col}),  # **bold** notes
+                    bold_cells=frozenset(bold_cells),  # ↳/repeat/supplement rows
                     separator_rows=frozenset(separators),
                     highlight_rows=frozenset(highlights),
                 )

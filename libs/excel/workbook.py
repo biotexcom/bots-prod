@@ -10,14 +10,32 @@ from dataclasses import dataclass, field
 
 from openpyxl import Workbook
 from openpyxl.cell.cell import ILLEGAL_CHARACTERS_RE
+from openpyxl.cell.rich_text import CellRichText, TextBlock
+from openpyxl.cell.text import InlineFont
 from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.utils import get_column_letter
 from openpyxl.worksheet.worksheet import Worksheet
 
-# A thin rule above a row (separates one group from the next) + a light-green
+# A clear rule above a row (separates one group from the next) + a light-green
 # fill (marks a row touched today).
-_SEPARATOR_BORDER = Border(top=Side(style="thin", color="BBBBBB"))
+_SEPARATOR_BORDER = Border(top=Side(style="medium", color="808080"))
 _TODAY_FILL = PatternFill("solid", fgColor="E2F0D9")
+_BOLD_INLINE = InlineFont(b=True)
+
+
+def _markdown_richtext(text: str) -> CellRichText | str:
+    """Render `**bold**` markers as real bold runs and drop the markers. Returns
+    a plain str when there is nothing to bold (no balanced markers)."""
+    parts = text.split("**")
+    if len(parts) < 3:  # no balanced pair → just strip any stray markers
+        return text.replace("**", "")
+    blocks: list[str | TextBlock] = []
+    for i, seg in enumerate(parts):
+        if not seg:
+            continue
+        blocks.append(TextBlock(_BOLD_INLINE, seg) if i % 2 else seg)
+    return CellRichText(blocks)
+
 
 # Chosen readability cap on a column width unit (Excel's own hard cap is 255).
 _MAX_WIDTH: float = 80.0
@@ -72,6 +90,9 @@ class SheetSpec:
     highlight_rows: frozenset[int] = field(default_factory=frozenset)  # light green
     # ^ separator_rows / highlight_rows are 0-based DATA row indices (data row 0 =
     #   the first row under the header)
+    rich_text_columns: frozenset[int] = field(default_factory=frozenset)  # **bold**
+    bold_cells: frozenset[tuple[int, int]] = field(default_factory=frozenset)
+    # ^ bold_cells = (0-based data row, 0-based column) cells to bold individually
 
 
 class ReportWorkbook:
@@ -106,7 +127,7 @@ class ReportWorkbook:
                     f"sheet {spec.title!r} row {i} has {len(row)} cells, "
                     f"expected {width}"
                 )
-            ws.append([_clean(c) for c in row])
+            ws.append([self._cell(c, col, spec) for col, c in enumerate(row)])
         ws.freeze_panes = "A2"
         last_col = get_column_letter(len(spec.headers))
         ws.auto_filter.ref = f"A1:{last_col}{ws.max_row}"
@@ -115,12 +136,22 @@ class ReportWorkbook:
         self._apply_row_styles(ws, spec)
 
     @staticmethod
+    def _cell(value: object, col: int, spec: SheetSpec) -> object:
+        cleaned = _clean(value)
+        if col in spec.rich_text_columns and isinstance(cleaned, str):
+            return _markdown_richtext(cleaned)
+        return cleaned
+
+    @staticmethod
     def _apply_bold(ws: Worksheet, spec: SheetSpec) -> None:
-        # Bold the DATA cells of chosen columns (the header row is already bold).
+        # Bold the DATA cells of chosen columns (the header row is already bold)
+        # plus any individually-listed cells.
         bold = Font(bold=True)
         for idx in spec.bold_columns:
             for cell in ws[get_column_letter(idx + 1)][1:]:
                 cell.font = bold
+        for r, c in spec.bold_cells:
+            ws.cell(row=r + 2, column=c + 1).font = bold
 
     @staticmethod
     def _apply_row_styles(ws: Worksheet, spec: SheetSpec) -> None:
