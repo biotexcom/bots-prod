@@ -401,8 +401,10 @@ async def test_switch_to_qa_enters_and_renders(
     qa_mock: AsyncMock,
     main_msg_mock: AsyncMock,
 ) -> None:
+    from libs.models.qa_surface import QaSurface
+
     session_mock.get_active_tab = AsyncMock(return_value="obzvon")
-    qa_mock.enter.return_value = "prompt text"
+    qa_mock.enter.return_value = QaSurface(text="prompt text", keyboard=None)
 
     result = await coord.switch_tab(TID, target="qa")
 

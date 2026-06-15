@@ -12,7 +12,7 @@ async def test_enter_cleans_and_returns_prompt() -> None:
     sess = AsyncMock(spec=RedisQASession)
     svc = QATabService(process_manager=pm, qa_session=sess)
 
-    text = await svc.enter(42)
+    surface = await svc.enter(42)
 
     # Process-per-question: entry does NOT pre-spawn; it is the catch-all cleanup
     # (cancel stray runner + stop in-flight query + clear stale history).
@@ -22,7 +22,9 @@ async def test_enter_cleans_and_returns_prompt() -> None:
     # refactor back to manual stop+clear would leak one visit's conversation
     # into the next.
     pm.clear_memory.assert_awaited_once_with(42)
-    assert "Помощник" in text or "Yordamchi" in text
+    assert "Помощник" in surface.text or "Yordamchi" in surface.text
+    # Home surface carries the report button (design §«❓ Home»).
+    assert surface.keyboard is not None
 
 
 async def test_cleanup_stops_and_clears() -> None:

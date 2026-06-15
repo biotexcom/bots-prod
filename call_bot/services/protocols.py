@@ -15,6 +15,7 @@ if TYPE_CHECKING:
     from call_bot.models.refresh_result import RefreshResult
     from call_bot.models.unitalk import HistoryCallEntry
     from call_bot.services.contact_form_service import PhoneUpdate
+    from libs.models.qa_surface import QaSurface
 
 
 @runtime_checkable
@@ -187,7 +188,7 @@ class ContactCreator(Protocol):
 class QATabHandler(Protocol):
     """Tab coordinator delegates Q&A enter/exit to this Protocol."""
 
-    async def enter(self, telegram_id: int) -> str: ...
+    async def enter(self, telegram_id: int) -> QaSurface: ...
 
     async def cleanup(self, telegram_id: int) -> list[int]: ...
 

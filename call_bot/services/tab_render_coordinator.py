@@ -171,7 +171,7 @@ class TabRenderCoordinator:
                     popup_text=qa_unavailable_popup(),
                 )
             try:
-                qa_text = await self._qa.enter(telegram_id)
+                qa_surface = await self._qa.enter(telegram_id)
             except FileNotFoundError:
                 return SwitchResult(
                     already_active=False,
@@ -181,8 +181,8 @@ class TabRenderCoordinator:
                 telegram_id,
                 active_tab=target,
                 main_msg_id=main_msg_id,
-                content_text=qa_text,
-                content_kb=None,
+                content_text=qa_surface.text,
+                content_kb=qa_surface.keyboard,
             )
         elif target == "obzvon":
             text, kb = await self._render_obzvon(telegram_id)

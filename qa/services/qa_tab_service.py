@@ -1,7 +1,9 @@
 from __future__ import annotations
 
+from libs.models.qa_surface import QaSurface
 from libs.services.claude_process_manager import ClaudeProcessManager
 from libs.services.claude_runner import leave_claude_surface
+from qa.features.qa_assistant.report_view import build_home_keyboard
 from qa.features.qa_assistant.templates import QATemplates
 from qa.repositories.redis_qa_session import RedisQASession
 
@@ -18,7 +20,7 @@ class QATabService:
         self._process_manager = process_manager
         self._qa_session = qa_session
 
-    async def enter(self, telegram_id: int) -> str:
+    async def enter(self, telegram_id: int) -> QaSurface:
         # Process-per-question: no long-lived process to pre-spawn. Entry is the
         # catch-all cleanup (design §4.1) — cancels any stray runner, reaps an
         # orphan process, and clears stale within-visit history so a crashed or
@@ -28,7 +30,9 @@ class QATabService:
             (self._process_manager,),
             after=lambda: self._qa_session.clear(telegram_id),
         )
-        return QATemplates.enter_prompt()
+        return QaSurface(
+            text=QATemplates.enter_prompt(), keyboard=build_home_keyboard()
+        )
 
     async def cleanup(self, telegram_id: int) -> list[int]:
         msg_ids = await self._qa_session.get_msg_ids(telegram_id)
