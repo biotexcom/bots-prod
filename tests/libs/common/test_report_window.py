@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from datetime import date
+from typing import get_args
 
 import pytest
 
@@ -10,6 +11,30 @@ from libs.common.report_window import (
     report_window,
     validate_window,
 )
+
+
+def test_window_kinds_tuple_matches_literal() -> None:
+    # Drift-lock: the runtime tuple must stay in sync with the WindowKind Literal.
+    assert set(WINDOW_KINDS) == set(get_args(WindowKind.__value__))
+
+
+def test_last_month_january_rolls_to_december(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(
+        "libs.common.timezone.business_today", lambda: date(2026, 1, 10)
+    )
+    assert report_window("last_month") == (date(2025, 12, 1), date(2025, 12, 31))
+
+
+def test_last_month_march_handles_february(monkeypatch: pytest.MonkeyPatch) -> None:
+    # Feb 2027 has 28 days (2027 is not a leap year).
+    monkeypatch.setattr("libs.common.timezone.business_today", lambda: date(2027, 3, 5))
+    assert report_window("last_month") == (date(2027, 2, 1), date(2027, 2, 28))
+
+
+def test_last_month_march_leap_february(monkeypatch: pytest.MonkeyPatch) -> None:
+    # Feb 2028 has 29 days (leap year).
+    monkeypatch.setattr("libs.common.timezone.business_today", lambda: date(2028, 3, 5))
+    assert report_window("last_month") == (date(2028, 2, 1), date(2028, 2, 29))
 
 
 @pytest.fixture

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import dataclasses
 from collections.abc import Callable
 from datetime import UTC, date, datetime
 from typing import Any
@@ -7,7 +8,15 @@ from typing import Any
 from potential.models.candidate_event import CandidateEvent
 from potential.models.enums import EventType
 from potential.models.report import ReportContactRow
-from potential.services.report.detailed_rows import build_detail_rows
+from potential.services.report.detailed_rows import RowOut, build_detail_rows
+from potential.services.report.display_tokens import COLUMN_COUNT
+
+
+def test_rowout_field_count_matches_column_count() -> None:
+    # The detailed sheet column order lives in 4 places (RowOut, rows_to_cells,
+    # column_headers, COLUMN_COUNT) — lock the count so a reorder can't silently
+    # misalign cells.
+    assert len(dataclasses.fields(RowOut)) == COLUMN_COUNT
 
 
 def _ev(

@@ -156,3 +156,58 @@ async def test_compact_data_is_small(
     assert "stage" in girl and "status" in girl
     # compact: NO raw event payloads leak
     assert "payload" not in girl
+
+
+@pytest.mark.asyncio
+async def test_compact_status_in_program() -> None:
+    # _compact_status maps a joined-program girl's card mode to "in_program" —
+    # this string is what Claude narrates, so a wrong mapping is a silent bug.
+    contact = ReportContactRow(
+        id=1,
+        name="Гуля",
+        source=None,
+        program_type="surrogate",
+        pipeline_added_at=datetime(2026, 6, 1, tzinfo=UTC),
+        assigned_to=111,
+        status="hot",
+        manager_name="Сабина",
+    )
+    events = [
+        CandidateEvent(
+            id=1,
+            contact_id=1,
+            event_type=EventType.ADDED_TO_PIPELINE,
+            payload={"disposition": "wants_program"},
+            created_at=datetime(2026, 6, 1, tzinfo=UTC),
+            created_by=1,
+        ),
+        CandidateEvent(
+            id=2,
+            contact_id=1,
+            event_type=EventType.CONTACT_JOINED_PROGRAM,
+            payload={"reason_code": "joined"},
+            created_at=datetime(2026, 6, 10, tzinfo=UTC),
+            created_by=1,
+        ),
+    ]
+    repo = AsyncMock()
+    repo.get_report_contacts.return_value = [contact]
+    events_repo = AsyncMock()
+    events_repo.get_batch_for_contacts.return_value = {1: events}
+    svc = PipelineReportService(report_repo=repo, events_repo=events_repo)
+    data = await svc.compact_data(date(2026, 6, 1), date(2026, 6, 15))
+    assert data["Сабина"][0]["status"] == "in_program"
+
+
+def test_filename_single_day_form() -> None:
+    from potential.services.pipeline_report_service import _filename
+
+    name = _filename("today", date(2026, 6, 15), date(2026, 6, 15))
+    assert name == "Потенциальные_2026-06-15.xlsx"
+
+
+def test_filename_free_text_range_form() -> None:
+    from potential.services.pipeline_report_service import _filename
+
+    name = _filename("custom", date(2026, 5, 1), date(2026, 5, 15))
+    assert name == "Потенциальные_2026-05-01_15.xlsx"
