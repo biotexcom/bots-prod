@@ -203,7 +203,12 @@ def summary_to_sheets(tables: SummaryTables) -> list[SheetSpec]:
         (programs_sheet_title(), tables.programs),
     ]
     return [
-        SheetSpec(title=title, headers=table.headers, rows=table.rows)
+        SheetSpec(
+            title=title,
+            headers=table.headers,
+            rows=table.rows,
+            bold_columns=frozenset({0}),  # Менеджер / Источник column
+        )
         for title, table in titled
     ]
 

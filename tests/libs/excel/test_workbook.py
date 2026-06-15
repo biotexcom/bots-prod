@@ -52,6 +52,15 @@ def test_emoji_status_kept_in_cell() -> None:
     assert ws["A2"].value == "🟠 2 d"
 
 
+def test_variation_selector_stripped_for_font_portability() -> None:
+    # ↩️ (U+21A9 U+FE0F) → ↩ so it never renders as tofu in spreadsheet fonts.
+    wb = ReportWorkbook()
+    wb.add_sheet(SheetSpec(title="S", headers=["↩️ в обзвон"], rows=[["x"]]))
+    ws = _read(wb.to_bytes())["S"]
+    assert ws["A1"].value == "↩ в обзвон"
+    assert "️" not in ws["A1"].value
+
+
 def test_bold_columns_bolds_data_cells_only() -> None:
     wb = ReportWorkbook()
     wb.add_sheet(

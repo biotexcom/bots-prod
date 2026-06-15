@@ -26,11 +26,21 @@ _FILTER_ARROW: float = 3.0
 _ZERO_WIDTH = frozenset({"\u200d", "\ufe0f", "\ufe0e"})
 
 
+# Emoji variation selectors: a BMP symbol + VS16 (e.g. ↩️ ✈️ ⚠️) asks for the
+# colour-emoji glyph, which many spreadsheet fonts lack → it renders as tofu
+# boxes. Dropping the selector falls back to the plain text glyph (↩ ✈ ⚠), which
+# every font has. Supplementary-plane emoji (🗑 🔄 💊 …) carry no selector and are
+# untouched. Source icons stay unchanged — only the Excel cell text is normalized.
+_VARIATION_SELECTORS = frozenset({"\ufe0e", "\ufe0f"})
+
+
 def _clean(value: object) -> object:
-    """Strip control chars openpyxl rejects (a girl's free-text note can carry
-    them) so a single bad byte never aborts the whole report build."""
+    """Make a cell safe for openpyxl + portable across fonts: strip control
+    chars it rejects (a girl's free-text note can carry them) and emoji
+    variation selectors that render as tofu in spreadsheet fonts."""
     if isinstance(value, str):
-        return ILLEGAL_CHARACTERS_RE.sub("", value)
+        stripped = ILLEGAL_CHARACTERS_RE.sub("", value)
+        return "".join(c for c in stripped if c not in _VARIATION_SELECTORS)
     return value
 
 
@@ -76,7 +86,7 @@ class ReportWorkbook:
 
     def _fill(self, ws: Worksheet, spec: SheetSpec) -> None:
         width = len(spec.headers)
-        ws.append(spec.headers)
+        ws.append([_clean(h) for h in spec.headers])
         for cell in ws[1]:
             cell.font = Font(bold=True)
         for i, row in enumerate(spec.rows):
