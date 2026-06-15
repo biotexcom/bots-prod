@@ -32,7 +32,7 @@ type _Grouped = dict[str, list[_Item]]
 
 
 class PipelineReportService:
-    __slots__ = ("_report_repo", "_events_repo")
+    __slots__ = ("_events_repo", "_report_repo")
 
     def __init__(
         self,

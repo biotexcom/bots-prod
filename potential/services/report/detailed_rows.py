@@ -261,8 +261,8 @@ def build_detail_rows(
         elif et == EventType.ACTION_COMPLETED:
             reason = p.get("reason_code")
             if reason == "period_started":
-                _close(ActionIcon.PERIOD, closed=_parse(p.get("period_date")) or created,
-                       status="🟢")
+                _close(ActionIcon.PERIOD, status="🟢",
+                       closed=_parse(p.get("period_date")) or created)
             elif reason == "coke_course_finished":
                 _close(ActionIcon.COKE, closed=_parse(p.get("end_date")) or created,
                        status="🟢")
@@ -273,8 +273,8 @@ def build_detail_rows(
         elif et == EventType.ACTION_CANCELLED:
             reason = p.get("reason_code")
             if reason == "period_cancelled":
-                _close(ActionIcon.PERIOD, closed=_parse(p.get("cancel_date")) or created,
-                       status="❌", full=_full(p))
+                _close(ActionIcon.PERIOD, status="❌", full=_full(p),
+                       closed=_parse(p.get("cancel_date")) or created)
             elif reason == "stopped_coke":
                 auto = p.get("auto_trigger")
                 _close(ActionIcon.COKE, closed=_parse(p.get("stop_date")) or created,
@@ -392,9 +392,7 @@ def _apply_open_status(
             live.status = _coke_open_status(folded.coke)
             continue
         due = dues.get(icon)
-        if due is None:
-            live.status = "🟡"
-        elif due >= now:
+        if due is None or due >= now:
             live.status = "🟡"
         else:
             live.status = f"🟠 {(now - due).days} d"

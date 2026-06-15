@@ -28,7 +28,7 @@ class SheetSpec:
 
 
 class ReportWorkbook:
-    __slots__ = ("_wb", "_first")
+    __slots__ = ("_first", "_wb")
 
     def __init__(self) -> None:
         self._wb = Workbook()
