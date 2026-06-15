@@ -22,11 +22,7 @@ from potential.models.report import ReportContactRow, ReportFile
 from potential.repositories.protocols import EventBulkReader, ReportContactsReader
 from potential.services.report.contact_fold import fold_report_contact
 from potential.services.report.detailed_rows import build_detail_rows, rows_to_cells
-from potential.services.report.display_tokens import (
-    COLUMN_COUNT,
-    column_headers,
-    is_emphasis_action,
-)
+from potential.services.report.display_tokens import COLUMN_COUNT, column_headers
 from potential.services.report.girl_sort import sort_report_items
 from potential.services.report.summary_tables import (
     build_summary_tables,
@@ -119,7 +115,6 @@ class PipelineReportService:
             rows: list[list[object]] = []
             separators: set[int] = set()
             highlights: set[int] = set()
-            bold_cells: set[tuple[int, int]] = set()
             for girl_no, (contact, evs) in enumerate(
                 sort_report_items(items, now=end), start=1
             ):
@@ -133,17 +128,17 @@ class PipelineReportService:
                     rows.append([str(girl_no) if j == 0 else "", *cells])
                     if today in (ro.created, ro.closed):
                         highlights.add(base + j)
-                    if is_emphasis_action(ro.action):
-                        bold_cells.add((base + j, action_col))
             wb.add_sheet(
                 SheetSpec(
                     title=f"👤 {name}",
                     headers=headers,
                     rows=rows,
-                    wrap_columns=frozenset({fulltext_col}),  # Полный текст
+                    wrap_columns=frozenset({fulltext_col}),  # Полный текст (wide)
+                    wrap_text_columns=frozenset({action_col}),  # Действие (\n)
                     bold_columns=frozenset({num_col, name_col}),  # № + Девушка
-                    rich_text_columns=frozenset({fulltext_col}),  # **bold** notes
-                    bold_cells=frozenset(bold_cells),  # ↳/repeat/supplement rows
+                    # Action + Full-text carry **bold** markers (repeat/supplement
+                    # word, note emphasis).
+                    rich_text_columns=frozenset({action_col, fulltext_col}),
                     separator_rows=frozenset(separators),
                     highlight_rows=frozenset(highlights),
                 )

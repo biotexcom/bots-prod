@@ -70,13 +70,19 @@ def _clean(value: object) -> object:
 def _display_width(value: object) -> int:
     """Visual width of a cell in Excel column units. Emoji / symbols render about
     twice as wide as the unit assumes (a `len()`-based size leaves emoji headers
-    squished), so count them as 2; zero-width combining marks count as 0."""
+    squished), so count them as 2; zero-width combining marks count as 0. A
+    `**bold**` marker is rendering, not width, so it is dropped."""
     width = 0
-    for ch in str(value):
+    for ch in str(value).replace("**", ""):
         if ch in _ZERO_WIDTH:
             continue
         width += 2 if ord(ch) >= 0x2190 else 1  # arrows/symbols/emoji block start
     return width
+
+
+def _line_width(value: object) -> int:
+    """Width of the LONGEST line of a multi-line cell (for wrap-text columns)."""
+    return max((_display_width(line) for line in str(value).split("\n")), default=0)
 
 
 @dataclass(frozen=True, slots=True)
@@ -93,6 +99,9 @@ class SheetSpec:
     rich_text_columns: frozenset[int] = field(default_factory=frozenset)  # **bold**
     bold_cells: frozenset[tuple[int, int]] = field(default_factory=frozenset)
     # ^ bold_cells = (0-based data row, 0-based column) cells to bold individually
+    wrap_text_columns: frozenset[int] = field(default_factory=frozenset)
+    # ^ wrap_text_columns = wrap on (so a "\n" shows two lines), width auto-fit to
+    #   the LONGEST line (unlike wrap_columns, which forces the wide note width)
 
 
 class ReportWorkbook:
@@ -174,8 +183,12 @@ class ReportWorkbook:
                 for cell in ws[col][1:]:
                     cell.alignment = Alignment(wrap_text=True, vertical="top")
                 continue
+            wrap = idx in spec.wrap_text_columns
+            if wrap:  # wrap on so "\n" shows; width fits the LONGEST line
+                for cell in ws[col][1:]:
+                    cell.alignment = Alignment(wrap_text=True, vertical="top")
             content_max = max(
-                (_display_width(r[idx]) for r in spec.rows if idx < len(r)),
+                (_line_width(r[idx]) for r in spec.rows if idx < len(r)),
                 default=0,
             )
             # The header reserves the filter-arrow space; content does not.

@@ -101,32 +101,23 @@ def _action_word(icon: ActionIcon) -> str:
 def action_label(
     icon: ActionIcon, *, repeat: bool = False, supplement: bool = False
 ) -> str:
-    word = _action_word(icon)
+    # A redo/change qualifier goes on a NEW LINE, the word in **bold** (rendered
+    # by the report's rich-text column), so the step reads «Врач 1 / повтор».
+    word = f"{icon.value} {_action_word(icon)}"
     if repeat:
-        word = f"{word} ({_t(ru='повтор', uz='qayta')})"
-    elif supplement:
+        return f"{word}\n**{_t(ru='повтор', uz='qayta')}**"
+    if supplement:
         suffix = _t(ru="дополнение", uz="qo'shimcha")
-        word = f"{word} ({suffix})"
-    return f"{icon.value} {word}"
+        return f"{word}\n**{suffix}**"
+    return word
 
 
 def subrow_reschedule() -> str:
-    return _t(ru="↳ перенос", uz="↳ ko'chirish")
+    return _t(ru="↳ **перенос**", uz="↳ **ko'chirish**")
 
 
 def subrow_extension() -> str:
-    return _t(ru="↳ продление", uz="↳ uzaytirish")
-
-
-def is_emphasis_action(action: str) -> bool:
-    """True for a redo/change step — a `↳` reschedule/extension, or an action
-    with a (repeat)/(supplement) suffix — bolded in the report so the manager
-    sees the step was redone or changed."""
-    repeat = _t(ru="повтор", uz="qayta")
-    supplement = _t(ru="дополнение", uz="qo'shimcha")
-    return (
-        action.startswith("↳") or f"({repeat})" in action or f"({supplement})" in action
-    )
+    return _t(ru="↳ **продление**", uz="↳ **uzaytirish**")
 
 
 def exit_archive() -> str:
