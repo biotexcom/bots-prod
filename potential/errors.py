@@ -14,6 +14,7 @@ __all__ = [
     "PotentialError",
     "ReassignTargetMissingError",
     "ReassignWriteError",
+    "ReportBuildError",
 ]
 
 
@@ -89,3 +90,10 @@ class ReassignWriteError(InfraError):
     a DB/infra error. ``ReassignService`` wraps ``asyncpg`` at the OUTER boundary
     so the handler can show a bilingual toast without coupling to asyncpg
     specifics (same pattern as ``ArchiveWriteError``)."""
+
+
+class ReportBuildError(PotentialError):
+    """Building the Потенциальные .xlsx failed (DB read or openpyxl render). The
+    qa report handler catches it, replies a bilingual fallback, and
+    `logger.exception`s so the error topic sees it (mirrors ArchiveWriteError's
+    outer-boundary convention)."""

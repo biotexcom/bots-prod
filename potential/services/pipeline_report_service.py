@@ -1,0 +1,159 @@
+"""Deterministic Потенциальные report builder. Reuses the fold + the screen
+icon/status/label sources (never re-derives). One DB pull, no N+1; the CPU-bound
+fold+workbook runs in asyncio.to_thread so the event loop never blocks. APP-scoped
+(pool only) so BOTH the button handler and the MCP tool reach it."""
+
+from __future__ import annotations
+
+import asyncio
+from datetime import date
+from typing import Any
+
+import structlog
+
+from libs.excel import ReportWorkbook, SheetSpec
+from potential.models.candidate_event import CandidateEvent
+from potential.models.list_page import ContactRow
+from potential.models.report import ReportContactRow, ReportFile
+from potential.repositories.protocols import EventBulkReader, ReportContactsReader
+from potential.services.report.detailed_rows import build_detail_rows, rows_to_cells
+from potential.services.report.display_tokens import COLUMN_HEADERS_RU
+from potential.services.report.summary_tables import (
+    build_summary_tables,
+    manager_summary_line,
+    summary_to_sheets,
+)
+from potential.services.track_state.fold import build_candidate_row
+
+logger = structlog.get_logger(__name__)
+
+type _Item = tuple[ReportContactRow, list[CandidateEvent]]
+type _Grouped = dict[str, list[_Item]]
+
+
+class PipelineReportService:
+    __slots__ = ("_report_repo", "_events_repo")
+
+    def __init__(
+        self,
+        *,
+        report_repo: ReportContactsReader,
+        events_repo: EventBulkReader,
+    ) -> None:
+        self._report_repo = report_repo
+        self._events_repo = events_repo
+
+    async def _pull(
+        self, start: date, end: date
+    ) -> tuple[list[ReportContactRow], dict[int, list[CandidateEvent]]]:
+        contacts = await self._report_repo.get_report_contacts(start, end)
+        if not contacts:
+            return [], {}
+        events = await self._events_repo.get_batch_for_contacts(
+            [c.id for c in contacts]
+        )
+        return contacts, events
+
+    @staticmethod
+    def _group(
+        contacts: list[ReportContactRow], events: dict[int, list[CandidateEvent]]
+    ) -> _Grouped:
+        grouped: _Grouped = {}
+        for c in contacts:
+            grouped.setdefault(c.manager_name, []).append((c, events.get(c.id, [])))
+        return grouped
+
+    async def build_file(
+        self, start: date, end: date, *, kind: str
+    ) -> ReportFile | None:
+        contacts, events = await self._pull(start, end)
+        if not contacts:
+            logger.info("report_empty", start=str(start), end=str(end))
+            return None
+        grouped = self._group(contacts, events)
+        # CPU-bound fold + workbook off the event loop (contextvars copied).
+        data = await asyncio.to_thread(self._render_workbook, grouped, start, end)
+        report = ReportFile(filename=_filename(kind, start, end), data=data)
+        logger.info(
+            "report_built",
+            start=str(start),
+            end=str(end),
+            girls_count=len(contacts),
+            managers_count=len(grouped),
+            size_bytes=len(report.data),
+        )
+        return report
+
+    def _render_workbook(self, grouped: _Grouped, start: date, end: date) -> bytes:
+        wb = ReportWorkbook()
+        tables = build_summary_tables(grouped, window=(start, end))
+        for spec in summary_to_sheets(tables):
+            wb.add_sheet(spec)
+        last_col = len(COLUMN_HEADERS_RU) - 1
+        for name, items in grouped.items():
+            header_line = manager_summary_line(name, items, now=end)
+            header_row: list[object] = [header_line, *([""] * last_col)]
+            rows: list[list[object]] = [header_row]
+            for contact, evs in items:
+                rows += rows_to_cells(build_detail_rows(contact, evs, now=end))
+            wb.add_sheet(SheetSpec(
+                title=f"👤 {name}",
+                headers=COLUMN_HEADERS_RU,
+                rows=rows,
+                wrap_columns=frozenset({last_col}),  # Полный текст
+            ))
+        return wb.to_bytes()
+
+    async def compact_data(self, start: date, end: date) -> dict[str, Any]:
+        """Compact mode for the free-text path: per-manager → per-girl folded
+        state (stage, status, overdue days, key dates, notes). JSON for Claude
+        to narrate — NOT the .xlsx, NOT raw events (protects the Agent SDK pool)."""
+        contacts, events = await self._pull(start, end)
+        grouped = self._group(contacts, events)
+        out: dict[str, Any] = {}
+        for name, items in grouped.items():
+            out[name] = [_compact_girl(c, evs, end) for c, evs in items]
+        return out
+
+
+def _compact_girl(
+    contact: ReportContactRow, events: list[CandidateEvent], end: date
+) -> dict[str, Any]:
+    folded = build_candidate_row(
+        ContactRow(
+            id=contact.id, name=contact.name,
+            pipeline_added_at=contact.pipeline_added_at,  # type: ignore[arg-type]
+            program_type=contact.program_type,
+        ),
+        events, now=end,
+    )
+    notes = [
+        str(e.payload["full_ru"])
+        for e in events
+        if e.payload.get("full_ru")
+    ]
+    return {
+        "name": contact.name or "—",
+        "stage": folded.priority_group.name.lower(),
+        "status": _compact_status(folded),
+        "program": contact.program_type or "—",
+        "notes": notes[-3:],  # lean: at most the 3 latest notes
+    }
+
+
+def _compact_status(folded: Any) -> str:
+    from potential.models.enums import CardMode
+
+    if folded.card_mode == CardMode.IN_PROGRAM:
+        return "in_program"
+    if folded.card_mode == CardMode.REJECTED:
+        return "rejected"
+    return str(folded.card_mode.value)
+
+
+def _filename(kind: str, start: date, end: date) -> str:
+    if kind in ("this_month", "last_month"):
+        return f"Потенциальные_{start:%Y-%m}.xlsx"
+    if start == end:
+        return f"Потенциальные_{start:%Y-%m-%d}.xlsx"
+    return f"Потенциальные_{start:%Y-%m-%d}_{end:%d}.xlsx"

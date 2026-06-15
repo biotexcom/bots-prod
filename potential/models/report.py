@@ -21,3 +21,12 @@ class ReportContactRow(BaseModel):
     assigned_to: int
     status: str
     manager_name: str  # pseudonym; "—" if the manager row is missing
+
+
+class ReportFile(BaseModel):
+    """A built .xlsx ready to send as a Telegram document."""
+
+    model_config = ConfigDict(frozen=True)
+
+    filename: str
+    data: bytes

@@ -1,0 +1,81 @@
+from __future__ import annotations
+
+import io
+from datetime import UTC, datetime, date
+from unittest.mock import AsyncMock
+
+import openpyxl
+import pytest
+
+from potential.models.candidate_event import CandidateEvent
+from potential.models.enums import EventType
+from potential.models.report import ReportContactRow
+from potential.services.pipeline_report_service import PipelineReportService
+
+
+def _contact() -> ReportContactRow:
+    return ReportContactRow(
+        id=1, name="Лола", source=None, program_type="surrogate",
+        pipeline_added_at=datetime(2026, 6, 1, tzinfo=UTC),
+        assigned_to=111, status="hot", manager_name="Сабина",
+    )
+
+
+def _events() -> list[CandidateEvent]:
+    return [
+        CandidateEvent(id=1, contact_id=1, event_type=EventType.ADDED_TO_PIPELINE,
+                       payload={"disposition": "wants_program"},
+                       created_at=datetime(2026, 6, 1, tzinfo=UTC), created_by=1),
+        CandidateEvent(id=2, contact_id=1, event_type=EventType.ACTION_SCHEDULED,
+                       payload={"kind": "period_waiting", "expected_date": "2026-06-05"},
+                       created_at=datetime(2026, 6, 2, tzinfo=UTC), created_by=1),
+    ]
+
+
+@pytest.fixture
+def report_repo_with_one_girl() -> AsyncMock:
+    repo = AsyncMock()
+    repo.get_report_contacts.return_value = [_contact()]
+    return repo
+
+
+@pytest.fixture
+def events_one_girl() -> AsyncMock:
+    repo = AsyncMock()
+    repo.get_batch_for_contacts.return_value = {1: _events()}
+    return repo
+
+
+@pytest.mark.asyncio
+async def test_empty_window_returns_none():
+    repo = AsyncMock()
+    repo.get_report_contacts.return_value = []
+    events = AsyncMock()
+    svc = PipelineReportService(report_repo=repo, events_repo=events)
+    out = await svc.build_file(date(2026, 5, 1), date(2026, 5, 31), kind="last_month")
+    assert out is None
+
+
+@pytest.mark.asyncio
+async def test_non_empty_produces_xlsx(report_repo_with_one_girl, events_one_girl):
+    svc = PipelineReportService(report_repo=report_repo_with_one_girl,
+                                events_repo=events_one_girl)
+    out = await svc.build_file(date(2026, 6, 1), date(2026, 6, 15), kind="this_month")
+    assert out is not None
+    assert out.filename == "Потенциальные_2026-06.xlsx"
+    book = openpyxl.load_workbook(io.BytesIO(out.data))
+    assert "📊 Сводка" in book.sheetnames[0]
+    assert any(name.startswith("👤") for name in book.sheetnames)
+
+
+@pytest.mark.asyncio
+async def test_compact_data_is_small(report_repo_with_one_girl, events_one_girl):
+    svc = PipelineReportService(report_repo=report_repo_with_one_girl,
+                                events_repo=events_one_girl)
+    data = await svc.compact_data(date(2026, 6, 1), date(2026, 6, 15))
+    assert "Сабина" in data
+    girl = data["Сабина"][0]
+    assert girl["name"] == "Лола"
+    assert "stage" in girl and "status" in girl
+    # compact: NO raw event payloads leak
+    assert "payload" not in girl
