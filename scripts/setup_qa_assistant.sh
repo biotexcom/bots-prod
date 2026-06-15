@@ -39,10 +39,10 @@ mkdir -p "$INDEX_DIR"
 {
     echo "---"
     echo "name: specs-index"
-    echo "description: Start here for any Обзвон or Потенциальные question. This is the table of contents of every topic — read it first to find which topic skill to open, then open that skill by name."
+    echo "description: Start here for ANY question — Обзвон, Потенциальные, Реклама or Анкета. This is the table of contents of every topic; read it first to find which topic skill to open, then open that skill by name."
     echo "---"
     echo
-    echo "# Topic index — Обзвон & Потенциальные"
+    echo "# Topic index — Обзвон · Потенциальные · Реклама · Анкета"
     echo
     echo "Find the topic below, then open its skill by name and answer strictly from it."
 } > "$INDEX_DIR/SKILL.md"
@@ -100,7 +100,7 @@ cat > "$QA_DIR/.claude/settings.json" << 'SETTINGS'
 {
   "permissions": {
     "deny": ["Edit", "Write", "Bash", "NotebookEdit", "Read"],
-    "allow": ["Skill"]
+    "allow": ["Skill", "mcp__assistant__report_potential"]
   }
 }
 SETTINGS
