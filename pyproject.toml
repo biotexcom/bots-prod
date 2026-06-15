@@ -25,6 +25,7 @@ dependencies = [
     "asyncpg>=0.31.0",
     "apscheduler>=3.10,<4.0",
     "claude-agent-sdk>=0.2.95",
+    "openpyxl>=3.1.5",
 ]
 
 [dependency-groups]
