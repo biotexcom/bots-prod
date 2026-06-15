@@ -10,11 +10,17 @@ description: Use when the manager or owner asks about the 📊 Potential report 
 > NO code, NO variable names, NO database columns, NO programming terms.
 > Every rule must be understandable by a non-technical person looking at the Telegram screen.
 
+This skill covers the **📊 Potential report** — the button, the period picker, the Excel file, and what every part of it means. For the assistant tab itself (asking questions, the thinking animation, memory, error banners) see **qa-assistant**. For what the underlying steps mean (period, COC, analyses, doctor, DIF, flight) see **potential-pipeline-guide** and the **potential-track-a/b/c/d** skills.
+
 ## 1. Where it lives
 
-On the ❓ assistant Home there is one inline button below the welcome text — `📊 Report` (the welcome text itself is in qa-assistant). Pressing it does NOT cost anything and does NOT use the thinking model — it builds the report directly. Owner and managers all see the same button and the same report (everyone sees everyone's girls — full transparency).
+On the ❓ assistant Home there is one inline button below the welcome text — `📊 Report` (the welcome text itself is in qa-assistant). Pressing it builds the report directly. Owner and managers all see the same button and the same report — everyone sees everyone's girls.
 
-## 2. Picking a period
+**Why the button costs nothing and is always available:** the report is built by the bot itself, not by the thinking model, so pressing `📊 Report` never spends the daily allowance and keeps working even on a day when the assistant's question-answering is out of allowance. Typing a period in words (§12) is the only path that uses the thinking model.
+
+**Why everyone sees everyone's girls:** the report is a management overview, not a personal worklist. Showing every manager's girls in one file lets the owner compare load and progress across the team and reassign where needed; hiding other managers' rows would defeat the whole point of an overview.
+
+## 2. The period picker
 
 Pressing `📊 Report` edits the SAME message in place into a period picker — a bold title, the question "for which period?", a hint that another period can be typed in words, and six period buttons plus a back button:
 
@@ -30,11 +36,15 @@ For which period to build it?
 [ ◀ Back ]
 ```
 
-All buttons are blue. `◀ Back` returns the message to the Home welcome. After a period is chosen the message also returns to Home — there is no dead-end screen to escape from.
+All buttons are blue. `◀ Back` returns the message to the Home welcome. After a period is chosen the message also returns to Home.
 
-## 3. Building and the file
+**Why the same message is edited and not a new one is sent:** the assistant keeps exactly one working message on screen, so the manager is never left scrolling past stale "choose a period" prompts. Home → picker → Home all happen in place, and there is no dead-end "done" screen to escape from.
 
-When a period is chosen the message briefly shows `⏳ Building the report…`, then the report arrives as a **separate document message** — an Excel `.xlsx` file with a short caption like `📊 Report for this month is ready`. (A file cannot be edited into a text message, so it always comes as its own new message below.) The working message then returns to the Home welcome.
+## 3. The file is a separate message
+
+When a period is chosen the working message briefly shows `⏳ Building the report…`, then the report arrives as a **separate document message** — an Excel `.xlsx` file with a short caption like `📊 Report for this month is ready`. The working message then returns to the Home welcome.
+
+**Why the file comes as its own message and not in the working message:** a text message cannot be turned into a file, so the document is always sent below as a new message while the working message stays put and returns to Home. The brief `⏳ Building…` line is there because the file takes a second or two to assemble — the manager sees that something is happening instead of a frozen screen.
 
 The file name carries the period — a single month suffix (e.g. `2026-06`) or a typed date range suffix (e.g. `2026-06-01_15`), with the `.xlsx` extension.
 
@@ -42,12 +52,14 @@ The file name carries the period — a single month suffix (e.g. `2026-06`) or a
 
 The whole file is built in the language of the manager who pressed the button: a Russian manager gets an all-Russian file, an Uzbek manager an all-Uzbek file — every column header, label, summary table AND the note text inside (the note is taken from what was typed, in the matching language). The exact Russian/Uzbek of every label is in §"All strings".
 
+**Why the file follows the manager's language:** the report is read by the same person who uses the bot, so it must speak their language end to end, exactly like the buttons and screens do. The notes were already saved in both languages when they were written, so an Uzbek manager reads Uzbek notes and a Russian manager reads Russian ones — nothing is machine-translated on the spot.
+
 ## 5. What is inside — the sheets
 
-- **A summary sheet** — five small tables (see §6): the funnel, where girls stumble, who left and why, which ad channel converts, and the program split.
+- **A summary sheet** — five small tables (see §10): the funnel, where girls stumble, who left and why, which ad channel converts, and the program split.
 - **One sheet per manager** — every girl that manager had in the period, each with her full chain of steps, with a one-line summary at the top (how many girls, how many flew with the conversion %, how many overdue, how many idle, the average cycle length in days).
 
-The window chooses WHICH girls appear; every girl always shows her full current chain, open and closed steps alike — never a trimmed history.
+**Why one sheet per manager plus a summary:** the summary answers "how is the team doing" at a glance, while each manager's own sheet is the detail she works from. Splitting them keeps the overview readable and lets each manager find her girls without scrolling through everyone else's.
 
 ## 6. The detailed table — columns
 
@@ -70,6 +82,8 @@ Each girl's block has these columns (one meaning each). The first row of a girl 
 | Status | the same circle the card shows (see §7) |
 | Full text | the note in full, exactly as typed — never shortened |
 
+**Why a girl always shows her full chain, even closed steps:** the report filters which GIRLS appear by the period, never which steps. Hiding a step that closed before the window would create fake gaps — a program with no analyses, a "(repeat)" doctor with no first visit — so every girl's whole current-cycle chain is shown, open and closed alike.
+
 ## 7. Status legend (same icons as the card)
 
 | Status | Meaning |
@@ -83,6 +97,8 @@ Each girl's block has these columns (one meaning each). The first row of a girl 
 
 On a reschedule the live status sits on the LAST `↳` row; the earlier row keeps its date with the status blank. Pipeline exits (🗑 / ↩️ / 🔄 / ✈️ flown) are always 🟢.
 
+**Why a doctor rejection has its own 🔴 apart from ❌:** a doctor rejection changes what the manager may do next (a 1st-doctor reject stops everything; a 2nd-doctor donor reject only drops the donor part), so it must read differently from an ordinary negative close at a glance. **Why exits are always 🟢:** an exit is a completed terminal step, not a failure — even an archive is "done", so it is never marked ❌.
+
 ## 8. Order of girls (sorting)
 
 The report answers "who is furthest along". Within each manager's sheet the order is:
@@ -94,53 +110,69 @@ The report answers "who is furthest along". Within each manager's sheet the orde
 
 The rows inside one girl stay chronological (oldest step first); the order above ranks girls, never the rows inside a girl.
 
+**Why furthest-stage and not just the open step:** closing a step is progress, not a demotion. A girl whose DIF is done and who is now only on a coke course is further along than one still at analyses, so the report ranks her by the furthest point she reached — even when that point is already closed — so the owner reads the sheet top-to-bottom as "closest to the flight first".
+
 ## 9. Idle, broken, re-entry
 
 - **💤 Idle** — she finished a step and nothing new is assigned. Still in the pipeline, just waiting for the next step. Marked by 💤 next to the name.
 - **🛠 Broken data** — a saved value can't be read; the report SHOWS her (the owner fixes it) with 🛠 next to the name, unlike the trainee list which hides her.
 - **Re-entry** — a girl who left and came back starts fresh; only her current cycle is shown, with a "(re-entry)" tag on the Entry.
 
+**Why the report shows a 🛠 broken girl while the trainee list hides her:** the two screens have opposite jobs. The trainee list hides one broken row so the rest of her list still opens; the report exists for the owner, who is the person who fixes the data, so it surfaces the broken girl and flags her instead of hiding her.
+
 ## 10. The five summary tables
 
 Each cell = the number of DISTINCT girls who had that in the period (not an event count). Columns run in funnel order, with flight last.
 
 1. **Funnel** — Manager · Entered · 🆕 · 🔖 · 🌙 · 💊 · 🧪 · 🤒 · 🥼 · 🥼🥼 · 💉 · ✈️ · 🛫 flew · Conv. How far each girl got; 🛫 counts a flight OR a program join; Conv. = 🛫 ÷ Entered.
-2. **Step failures** — the negative closes per stage (🔖 cancelled · 🌙 refused · 💊 stopped · 🧪 no-show · 🤒 not treated · 🥼 reject · 🥼🥼 donor reject · 💉 skipped · ✈️ not flown). A failure is not an exit. 💊 stopped counts only manual/global stops — a course auto-closed because she moved on is progress, not a stumble.
-3. **Exits → reason** — Manager · Left · 🗑 archive · ↩️ to calling · 🔄 reassigned. Left = archived OR returned to calling; reassignment is NOT a loss (she stays under another manager), shown apart.
+2. **Step failures** — the negative closes per stage (🔖 cancelled · 🌙 refused · 💊 stopped · 🧪 no-show · 🤒 not treated · 🥼 reject · 🥼🥼 donor reject · 💉 skipped · ✈️ not flown). A failure is not an exit.
+3. **Exits → reason** — Manager · Left · 🗑 archive · ↩️ to calling · 🔄 reassigned. Left = archived OR returned to calling; reassignment is shown apart.
 4. **Source → conversion** — Source · Entered · 🛫 flew · Conv. for 📞 / 📣 / 💬 — which channel converts.
 5. **Programs** — Manager · 🤰 · 🥚 · 🤰🥚 · — not chosen — the program split.
 
 A 1st-doctor reject (🥼🔴) appears in BOTH "Step failures" and "Exits" (different tables, no double count). A 2nd-doctor (donor) reject (🥼🥼🔴) is in "Step failures" only — she stays a surrogate, so it is never an exit.
 
+**Why each cell counts distinct girls, not events:** the question is "how many girls reached this step", not "how many times it happened". A girl who submitted analyses twice is still one girl at the analyses stage, so she counts once — counting events would inflate the funnel and mislead the owner.
+
+**Why flight is the LAST column and the order follows the funnel:** the columns are read left-to-right as the journey from entry to the flight, so the eye follows a girl's progress naturally and a drop-off between two stages is visible as a gap. Putting flight last makes "how many actually flew" the end of the line, right before the conversion %.
+
+**Why reassignment is shown but not counted as a loss:** a reassigned girl did not leave the program — she just moved to another manager and still appears on that manager's sheet. Counting her as "Left" would double-count her against the team and make a healthy hand-off look like a loss, so she is shown for transparency but kept out of the Left total. **Why a course auto-stopped on progress is not a failure:** when a girl moves on to the injection or the flight, the bot closes her pill course because the pills are no longer needed — that is progress, so it never counts in "💊 stopped", which is only manual or doctor-forced stops.
+
 ## 11. Empty period
 
 If no girls fall in the chosen period, NO file is built — instead a short text appears: `For this period there are no girls`. The working message returns to Home.
 
+**Why a short text and not an empty file:** an empty spreadsheet looks like a broken report. A one-line "there are no girls" is unmistakable and saves the manager from opening a file with nothing in it.
+
 ## 12. A custom period in words
 
-Instead of a button the manager can type the period in words (for example "for May" or "from the 1st to the 15th") under the assistant. The assistant understands the dates and either sends the same `.xlsx` file or answers a focused question about the data in words (only the overdue ones, only donors, one girl, compare managers). On the resting Home screen a bare date is ambiguous, so the assistant asks one short clarification first; on the picker screen a date is taken straight away. Typing a period uses the thinking model (the button does not).
+Instead of a button the manager can type the period in words (for example "for May" or "from the 1st to the 15th") under the assistant. The assistant understands the dates and either sends the same `.xlsx` file or answers a focused question about the data in words (only the overdue ones, only donors, one girl, compare managers). On the resting Home screen a bare date is ambiguous, so the assistant asks one short clarification first; on the picker screen a date is taken straight away. Typing a period uses the thinking model.
+
+**Why a bare date is clarified on Home but taken straight on the picker:** on the picker the manager has already said "I want a report", so a date can only mean a report window. On the Home screen a lone date could mean many things, so the assistant asks one short question before spending the thinking allowance on the wrong thing.
 
 ## 13. If something goes wrong
 
 - **Build failure** — the manager is never left in silence: a short `⚠️ Could not build the report, try again later` reply appears and the working message returns to Home.
 - **Daily allowance used up** — only the typed-words path uses the thinking model; if its allowance is spent the «request limit» banner shows (see qa-assistant). The `📊 Report` BUTTON always works regardless.
 
+**Why a failure still gets a reply:** leaving the manager staring at "⏳ Building…" that never finishes is the one thing the report must never do. On any failure it replies with a short "try again later" and returns the screen to Home, so the manager always knows where they stand.
+
 ## All strings (RU / UZ)
 
-Every on-screen string of the report, in both languages — the file renders in the manager's language by taking the matching column.
+Complete verbatim reference of every on-screen string the report can show, in both languages — the file renders in the manager's language by taking the matching column. Uzbek is taken letter-for-letter from the rendering code (the medical/action words match the card and list).
 
 **Buttons**
 
-| Meaning | RU | UZ |
-|---|---|---|
-| Report button (Home) | `📊 Отчёт по Потенциальным` | `📊 Potensial bo'yicha hisobot` |
-| Today | `Сегодня` | `Bugun` |
-| Yesterday | `Вчера` | `Kecha` |
-| 7 days | `7 дней` | `7 kun` |
-| 14 days | `14 дней` | `14 kun` |
-| This month | `Этот месяц` | `Shu oy` |
-| Last month | `Прошлый месяц` | `O'tgan oy` |
-| Back | `◀ Назад` | `◀ Orqaga` |
+| RU | UZ |
+|---|---|
+| `📊 Отчёт по Потенциальным` | `📊 Potensial bo'yicha hisobot` |
+| `Сегодня` | `Bugun` |
+| `Вчера` | `Kecha` |
+| `7 дней` | `7 kun` |
+| `14 дней` | `14 kun` |
+| `Этот месяц` | `Shu oy` |
+| `Прошлый месяц` | `O'tgan oy` |
+| `◀ Назад` | `◀ Orqaga` |
 
 **Picker title** (`<br>` = line break, `<b>` bold, `<i>` italic)
 
@@ -148,130 +180,130 @@ Every on-screen string of the report, in both languages — the file renders in 
 |---|---|
 | `📊 <b>Отчёт по Потенциальным</b><br><br>За какой период собрать?<br><i>другой период — напишите словами</i>` | `📊 <b>Potensial bo'yicha hisobot</b><br><br>Qaysi davr uchun yig'amiz?<br><i>boshqa davr — so'z bilan yozing</i>` |
 
-**Progress / empty / caption / clarify / failure**
+**Progress / empty / caption / clarify / failure** (`{период}` / `{davr}` is a phrase from the last table)
 
-| Meaning | RU | UZ |
-|---|---|---|
-| Building | `⏳ Собираю отчёт…` | `⏳ Hisobot yig'ilmoqda…` |
-| Empty period | `За этот период девушек нет` | `Bu davr uchun qizlar yo'q` |
-| File caption | `📊 Отчёт за {период} готов` | `📊 {davr} uchun hisobot tayyor` |
-| Clarify (bare date on Home) | `Собрать отчёт по Потенциальным за этот период?` | `Shu davr uchun Potensial bo'yicha hisobot yig'aymi?` |
-| Build failure | `⚠️ Не получилось собрать отчёт, попробуйте позже.` | `⚠️ Hisobotni yig'ib bo'lmadi, keyinroq urinib ko'ring.` |
+| RU | UZ |
+|---|---|
+| `⏳ Собираю отчёт…` | `⏳ Hisobot yig'ilmoqda…` |
+| `За этот период девушек нет` | `Bu davr uchun qizlar yo'q` |
+| `📊 Отчёт за {период} готов` | `📊 {davr} uchun hisobot tayyor` |
+| `Собрать отчёт по Потенциальным за этот период?` | `Shu davr uchun Potensial bo'yicha hisobot yig'aymi?` |
+| `⚠️ Не получилось собрать отчёт, попробуйте позже.` | `⚠️ Hisobotni yig'ib bo'lmadi, keyinroq urinib ko'ring.` |
 
 **Caption period phrases** (substituted into `{период}` / `{davr}`)
 
-| Meaning | RU | UZ |
-|---|---|---|
-| today | `сегодня` | `bugun` |
-| yesterday | `вчера` | `kecha` |
-| 7 days | `7 дней` | `7 kun` |
-| 14 days | `14 дней` | `14 kun` |
-| this month | `этот месяц` | `shu oy` |
-| last month | `прошлый месяц` | `o'tgan oy` |
+| RU | UZ |
+|---|---|
+| `сегодня` | `bugun` |
+| `вчера` | `kecha` |
+| `7 дней` | `7 kun` |
+| `14 дней` | `14 kun` |
+| `этот месяц` | `shu oy` |
+| `прошлый месяц` | `o'tgan oy` |
 
-**Detailed-table column headers**
+**Detailed-table column headers** (in column order: Girl … Full text)
 
-| Meaning | RU | UZ |
-|---|---|---|
-| Girl | `Девушка` | `Qiz` |
-| Source | `Источник` | `Manba` |
-| Entry | `Заявка` | `Ariza` |
-| Added | `Добавлена` | `Qo'shilgan` |
-| Program | `Программа` | `Dastur` |
-| Action | `Действие` | `Harakat` |
-| Created | `Создано` | `Yaratilgan` |
-| Start | `Старт` | `Boshlanish` |
-| Day | `День` | `Kun` |
-| Due | `Срок` | `Muddat` |
-| Moved | `Перенос` | `Ko'chirish` |
-| Closed | `Закрыто` | `Yopilgan` |
-| Status | `Статус` | `Holat` |
-| Full text | `Полный текст` | `To'liq matn` |
+| RU | UZ |
+|---|---|
+| `Девушка` | `Qiz` |
+| `Источник` | `Manba` |
+| `Заявка` | `Ariza` |
+| `Добавлена` | `Qo'shilgan` |
+| `Программа` | `Dastur` |
+| `Действие` | `Harakat` |
+| `Создано` | `Yaratilgan` |
+| `Старт` | `Boshlanish` |
+| `День` | `Kun` |
+| `Срок` | `Muddat` |
+| `Перенос` | `Ko'chirish` |
+| `Закрыто` | `Yopilgan` |
+| `Статус` | `Holat` |
+| `Полный текст` | `To'liq matn` |
 
-**Entry / Source / Program labels**
+**Entry / Source / Program labels** (icon + word)
 
-| Meaning | RU | UZ |
-|---|---|---|
-| Wants the program | `🟢 Хочет в программу` | `🟢 Dasturga xohlaydi` |
-| Thinking | `💬 Думает` | `💬 O'ylayapti` |
-| Added manually | `➕ Добавлена вручную` | `➕ Qo'lda qo'shilgan` |
-| No actions | `🆕 нет действий` | `🆕 harakat yo'q` |
-| (re-entry) | `повторно` | `qayta` |
-| Calling | `📞 Обзвон` | `📞 Obzvon` |
-| Telegram ad | `📣 Реклама Telegram` | `📣 Reklama Telegram` |
-| WhatsApp ad | `💬 Реклама WhatsApp` | `💬 Reklama WhatsApp` |
-| Surrogate | `🤰 Сурмама` | `🤰 Surma'ma` |
-| Donor | `🥚 Донор` | `🥚 Donor` |
-| Surrogate + donor | `🤰🥚 Сурмама + донор` | `🤰🥚 Surma'ma + donor` |
+| RU | UZ |
+|---|---|
+| `🟢 Хочет в программу` | `🟢 Dasturga xohlaydi` |
+| `💬 Думает` | `💬 O'ylayapti` |
+| `➕ Добавлена вручную` | `➕ Qo'lda qo'shilgan` |
+| `🆕 нет действий` | `🆕 harakat yo'q` |
+| `повторно` | `qayta` |
+| `📞 Обзвон` | `📞 Obzvon` |
+| `📣 Реклама Telegram` | `📣 Reklama Telegram` |
+| `💬 Реклама WhatsApp` | `💬 Reklama WhatsApp` |
+| `🤰 Сурмама` | `🤰 Surma'ma` |
+| `🥚 Донор` | `🥚 Donor` |
+| `🤰🥚 Сурмама + донор` | `🤰🥚 Surma'ma + donor` |
 
-**Action labels** (the icon is part of the label)
+**Action labels** (icon + word; the `(повтор)` / `(дополнение)` suffix is appended)
 
-| Meaning | RU | UZ |
-|---|---|---|
-| Period | `🌙 Месячные` | `🌙 Hayz` |
-| COC | `💊 КОК` | `💊 Koklar` |
-| Analyses | `🧪 Анализы` | `🧪 Tahlillar` |
-| Doctor 1 | `🥼 Врач 1` | `🥼 1-shifokor` |
-| Treatment | `🤒 Лечение` | `🤒 Davolash` |
-| Doctor 2 (donor) | `🥼🥼 Врач 2 (донор)` | `🥼🥼 2-shifokor (donor)` |
-| Other | `🔖 Другое` | `🔖 Boshqa` |
-| DIF injection | `💉 ДИФ-инъекция` | `💉 DIF in'ektsiya` |
-| Flight | `✈️ Вылет` | `✈️ Parvoz` |
-| (repeat) | `повтор` | `qayta` |
-| (supplement) | `дополнение` | `qo'shimcha` |
-| ↳ reschedule | `↳ перенос` | `↳ ko'chirish` |
-| ↳ extension | `↳ продление` | `↳ uzaytirish` |
-| Archive | `🗑 Архив` | `🗑 Arxiv` |
-| To calling | `↩️ В обзвон` | `↩️ Obzvonga` |
-| Reassigned | `🔄 Передана` | `🔄 O'tkazilgan` |
-| overdue suffix | `д` | `kun` |
+| RU | UZ |
+|---|---|
+| `🌙 Месячные` | `🌙 Hayz` |
+| `💊 КОК` | `💊 Koklar` |
+| `🧪 Анализы` | `🧪 Tahlillar` |
+| `🥼 Врач 1` | `🥼 1-shifokor` |
+| `🤒 Лечение` | `🤒 Davolash` |
+| `🥼🥼 Врач 2 (донор)` | `🥼🥼 2-shifokor (donor)` |
+| `🔖 Другое` | `🔖 Boshqa` |
+| `💉 ДИФ-инъекция` | `💉 DIF in'ektsiya` |
+| `✈️ Вылет` | `✈️ Parvoz` |
+| `повтор` | `qayta` |
+| `дополнение` | `qo'shimcha` |
+| `↳ перенос` | `↳ ko'chirish` |
+| `↳ продление` | `↳ uzaytirish` |
+| `🗑 Архив` | `🗑 Arxiv` |
+| `↩️ В обзвон` | `↩️ Obzvonga` |
+| `🔄 Передана` | `🔄 O'tkazilgan` |
+| `д` (overdue suffix, e.g. `🟠 2 д`) | `kun` |
 
 **Summary sheets + table headers**
 
-| Meaning | RU | UZ |
-|---|---|---|
-| Summary sheet | `📊 Сводка` | `📊 Hisobot` |
-| Failures sheet | `📊 Сбои` | `📊 Nosozliklar` |
-| Exits sheet | `📊 Выход` | `📊 Chiqish` |
-| Sources sheet | `📊 Источники` | `📊 Manbalar` |
-| Programs sheet | `📊 Программы` | `📊 Dasturlar` |
-| Manager | `Менеджер` | `Menejer` |
-| Entered | `Зашло` | `Kirdi` |
-| Left | `Ушло` | `Ketdi` |
-| Conv. | `Конв.` | `Konv.` |
-| Total | `Итого` | `Jami` |
-| 🛫 flew | `🛫 улетели` | `🛫 uchib ketdi` |
-| not chosen | `— не выбрана` | `— tanlanmagan` |
+| RU | UZ |
+|---|---|
+| `📊 Сводка` | `📊 Hisobot` |
+| `📊 Сбои` | `📊 Nosozliklar` |
+| `📊 Выход` | `📊 Chiqish` |
+| `📊 Источники` | `📊 Manbalar` |
+| `📊 Программы` | `📊 Dasturlar` |
+| `Менеджер` | `Menejer` |
+| `Зашло` | `Kirdi` |
+| `Ушло` | `Ketdi` |
+| `Конв.` | `Konv.` |
+| `Итого` | `Jami` |
+| `🛫 улетели` | `🛫 uchib ketdi` |
+| `— не выбрана` | `— tanlanmagan` |
 
 **Failure-table column headers**
 
-| Meaning | RU | UZ |
-|---|---|---|
-| Other cancelled | `🔖 Отменено` | `🔖 Bekor qilindi` |
-| Period refused | `🌙 Отказ` | `🌙 Rad etdi` |
-| COC stopped | `💊 Перестала` | `💊 To'xtatdi` |
-| Analyses no-show | `🧪 Не пришла` | `🧪 Kelmadi` |
-| Not treated | `🤒 Не лечилась` | `🤒 Davolanmadi` |
-| Doctor-1 reject | `🥼 Не подходит` | `🥼 Mos emas` |
-| Doctor-2 reject | `🥼🥼 Не подходит (донор)` | `🥼🥼 Mos emas (donor)` |
-| DIF skipped | `💉 Не уколола` | `💉 Ukol qilmadi` |
-| Not flown | `✈️ Не улетела` | `✈️ Uchmadi` |
+| RU | UZ |
+|---|---|
+| `🔖 Отменено` | `🔖 Bekor qilindi` |
+| `🌙 Отказ` | `🌙 Rad etdi` |
+| `💊 Перестала` | `💊 To'xtatdi` |
+| `🧪 Не пришла` | `🧪 Kelmadi` |
+| `🤒 Не лечилась` | `🤒 Davolanmadi` |
+| `🥼 Не подходит` | `🥼 Mos emas` |
+| `🥼🥼 Не подходит (донор)` | `🥼🥼 Mos emas (donor)` |
+| `💉 Не уколола` | `💉 Ukol qilmadi` |
+| `✈️ Не улетела` | `✈️ Uchmadi` |
 
 **Exit-table column headers**
 
-| Meaning | RU | UZ |
-|---|---|---|
-| Archive (channel) | `🗑 архив` | `🗑 arxiv` |
-| To calling (channel) | `↩️ в обзвон` | `↩️ obzvonga` |
-| Reassigned (not a loss) | `🔄 передано (не потеря)` | `🔄 o'tkazildi (yo'qotish emas)` |
+| RU | UZ |
+|---|---|
+| `🗑 архив` | `🗑 arxiv` |
+| `↩️ в обзвон` | `↩️ obzvonga` |
+| `🔄 передано (не потеря)` | `🔄 o'tkazildi (yo'qotish emas)` |
 
 **Per-manager summary line words**
 
-| Meaning | RU | UZ |
-|---|---|---|
-| girls | `девушек` | `qiz` |
-| flew | `улетели` | `uchib ketdi` |
-| overdue | `просрочено` | `muddati o'tgan` |
-| idle | `простаивает` | `bo'sh turibdi` |
-| average cycle | `средний цикл` | `o'rtacha sikl` |
-| days | `дн.` | `kun` |
+| RU | UZ |
+|---|---|
+| `девушек` | `qiz` |
+| `улетели` | `uchib ketdi` |
+| `просрочено` | `muddati o'tgan` |
+| `простаивает` | `bo'sh turibdi` |
+| `средний цикл` | `o'rtacha sikl` |
+| `дн.` | `kun` |

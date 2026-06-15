@@ -40,6 +40,10 @@ Type your question in your own words — for example,
 4. The assistant remembers the WHOLE conversation of THIS visit — including what it looked up to answer earlier questions — so follow-ups keep full context. The memory is cleared when the manager leaves the ❓ tab and on `/start`.
 5. A rare memory hiccup is invisible: the assistant may forget the visit's earlier turns, but it ALWAYS answers the current question.
 
+**Why a single animated status message and not silence:** an answer can take a few seconds, so the assistant shows one status message that visibly moves (walking dots, changing phrase) instead of a frozen screen. The two honest phases — "starting up" then "thinking" — tell the manager truthfully where it is, and the message is edited in place so the chat never fills with "please wait" lines.
+
+**Why the conversation is remembered within a visit:** follow-up questions ("and what about the overdue ones?") only make sense if the assistant recalls what was just asked. It keeps the whole visit's context — including which skills it opened — so the manager can ask naturally instead of repeating themselves; the memory is wiped on leaving the tab so the next visit starts clean.
+
 ## 3. What the answer looks like
 
 - **Formatting shows.** Important terms appear in **bold** or *italic*, and a referenced button name appears as a highlighted chip (e.g. `[🟢 Flown]`) — the manager never sees raw `*` or `` ` `` symbols.
@@ -47,12 +51,16 @@ Type your question in your own words — for example,
 - **The full answer always arrives.** A long answer is delivered as several consecutive messages, each complete — nothing is cut off and the manager is never left without a reply.
 - **Language follows the question** — a Russian question gets a Russian answer, an Uzbek question gets an Uzbek answer.
 
+**Why a long answer is split into several messages instead of being cut:** Telegram limits how long one message can be, so rather than truncate a detailed answer with "…", the bot sends it as several complete messages in a row. The manager gets the whole answer; nothing important is lost at a length limit.
+
 ## 4. While it is thinking
 
 - Any message sent while the assistant is still thinking gets the ❗ "wait for the model's reply" notice; both the message and the notice disappear after a few seconds, and the pending answer still arrives.
 - A photo, sticker, video or voice message instead of text gets the ✍️ "send it as text" notice — also auto-removed after a few seconds.
 
 Both notices are shared strings — see potential-llm-normalization §"All strings".
+
+**Why a "wait" notice and not just dropping the early message:** if the manager fires a second question while the first is still being answered, the bot has to keep working on the first one — but it must not look broken. The ❗ notice says "wait for the reply", then both that notice and the extra message clean themselves up, and the original answer still arrives.
 
 ## 5. If something goes wrong
 
@@ -72,6 +80,8 @@ The five shared ⚠️ banners are owned by potential-llm-normalization §"All s
 ## 6. Leaving the tab
 
 Pressing 📞 or 💎 deletes the whole question-and-answer conversation from the chat and clears the assistant's memory of the visit. The next visit to ❓ starts fresh with the welcome message.
+
+**Why the conversation is deleted on leaving:** the ❓ tab is for a focused help session, not a permanent chat log. Wiping the question-and-answer messages keeps the chat clean and means a later visit is not coloured by a stale half-finished conversation — every visit opens fresh from the welcome.
 
 ## All strings (RU / UZ)
 
