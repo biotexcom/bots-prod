@@ -6,6 +6,7 @@ fold+workbook runs in asyncio.to_thread so the event loop never blocks. APP-scop
 from __future__ import annotations
 
 import asyncio
+from dataclasses import asdict
 from datetime import date
 from typing import Any
 
@@ -14,17 +15,27 @@ import structlog
 from openpyxl.utils.exceptions import IllegalCharacterError
 
 from libs.excel import ReportWorkbook, SheetSpec
-from libs.i18n import _t, current_lang
+from libs.i18n import _t
 from potential.errors import ReportBuildError
 from potential.models.candidate_event import CandidateEvent
+from potential.models.enums import ProgramType
 from potential.models.list_page import CandidateRow
 from potential.models.report import ReportContactRow, ReportFile
 from potential.repositories.protocols import EventBulkReader, ReportContactsReader
+from potential.services.report import event_query as eq
 from potential.services.report.contact_fold import fold_report_contact
 from potential.services.report.detailed_rows import build_detail_rows, rows_to_cells
-from potential.services.report.display_tokens import COLUMN_COUNT, column_headers
-from potential.services.report.girl_sort import sort_report_items
+from potential.services.report.display_tokens import (
+    COLUMN_COUNT,
+    DASH,
+    column_headers,
+    program_token,
+    source_token,
+)
+from potential.services.report.girl_sort import is_overdue, sort_report_items
 from potential.services.report.summary_tables import (
+    SummaryTables,
+    Table,
     build_summary_tables,
     summary_to_sheets,
 )
@@ -155,48 +166,144 @@ class PipelineReportService:
             )
         return wb.to_bytes()
 
-    async def compact_data(self, start: date, end: date) -> dict[str, Any]:
-        """Compact mode for the free-text path: per-manager → per-girl folded
-        state (name, stage, status, program, notes). JSON for Claude to narrate
-        — NOT the .xlsx, NOT raw events (protects the Agent SDK pool)."""
+    async def compact_data(
+        self,
+        start: date,
+        end: date,
+        *,
+        manager: str | None = None,
+        name: str | None = None,
+        only_overdue: bool = False,
+        only_donors: bool = False,
+    ) -> dict[str, Any]:
+        """Free-text path data (§11.3): the SAME content the .xlsx is built from
+        — per-girl chain (the detailed rows) + per-manager summary numbers —
+        grouped per manager, REUSING the fold + event_query + build_detail_rows +
+        build_summary_tables (no parallel extractor). Optional scope filters keep
+        the Agent-SDK token draw bounded; Claude passes the NARROWEST scope that
+        answers the question."""
         try:
             contacts, events = await self._pull(start, end)
         except _BUILD_ERRORS as e:
             raise ReportBuildError("failed to read pipeline data") from e
         grouped = self._group(contacts, events)
+        # Fold each girl ONCE (design §7) — reused by the filters, the chain, and
+        # the summary below.
+        folded_by_id: dict[int, CandidateRow] = {
+            contact.id: fold_report_contact(contact, evs, end)
+            for items in grouped.values()
+            for contact, evs in items
+        }
+        scoped = _apply_scope(
+            grouped,
+            folded_by_id,
+            end,
+            manager=manager,
+            name=name,
+            only_overdue=only_overdue,
+            only_donors=only_donors,
+        )
+        tables = (
+            build_summary_tables(scoped, window=(start, end), folded=folded_by_id)
+            if scoped
+            else None
+        )
         out: dict[str, Any] = {}
-        for name, items in grouped.items():
-            out[name] = [_compact_girl(c, evs, end) for c, evs in items]
+        for mgr_name, items in scoped.items():
+            girls = [
+                {
+                    "name": contact.name or DASH,
+                    "source": source_token(
+                        contact.source,
+                        manually_added=eq.disposition(evs) == "manually_added",
+                    ),
+                    "entered": _fmt_date(
+                        contact.pipeline_added_at.date()
+                        if contact.pipeline_added_at
+                        else None
+                    ),
+                    "program": program_token(contact.program_type),
+                    "chain": [
+                        asdict(r)
+                        for r in build_detail_rows(
+                            contact, evs, now=end, folded=folded_by_id[contact.id]
+                        )
+                    ],
+                }
+                for contact, evs in items
+            ]
+            out[mgr_name] = {
+                "girls": girls,
+                "summary": _summary_for_manager(tables, mgr_name),
+            }
+        logger.info(
+            "report_data_pulled",
+            start=str(start),
+            end=str(end),
+            manager=manager,
+            name=name,
+            only_overdue=only_overdue,
+            only_donors=only_donors,
+            managers=len(out),
+            girls=sum(len(m["girls"]) for m in out.values()),
+        )
         return out
 
 
-def _compact_girl(
-    contact: ReportContactRow, events: list[CandidateEvent], end: date
-) -> dict[str, Any]:
-    folded = fold_report_contact(contact, events, end)
-    note_key = "full_uz" if current_lang() == "uz" else "full_ru"
-    notes = [
-        str(e.payload.get(note_key) or e.payload.get("full_ru"))
-        for e in events
-        if e.payload.get(note_key) or e.payload.get("full_ru")
-    ]
+_DONOR_PROGRAMS = (ProgramType.DONOR, ProgramType.SURROGATE_DONOR)
+
+
+def _apply_scope(
+    grouped: _Grouped,
+    folded_by_id: dict[int, CandidateRow],
+    end: date,
+    *,
+    manager: str | None,
+    name: str | None,
+    only_overdue: bool,
+    only_donors: bool,
+) -> _Grouped:
+    needle = name.casefold() if name else None
+    scoped: _Grouped = {}
+    for mgr_name, items in grouped.items():
+        if manager is not None and mgr_name != manager:
+            continue
+        kept = [
+            (contact, evs)
+            for contact, evs in items
+            if (needle is None or needle in (contact.name or "").casefold())
+            and not (only_overdue and not is_overdue(folded_by_id[contact.id], end))
+            and not (only_donors and contact.program_type not in _DONOR_PROGRAMS)
+        ]
+        if kept:
+            scoped[mgr_name] = kept
+    return scoped
+
+
+def _summary_for_manager(
+    tables: SummaryTables | None, manager: str
+) -> dict[str, dict[str, object]]:
+    """Flatten each summary Table's row for ONE manager into {header: value} —
+    the same cells the summary sheets show."""
+    if tables is None:
+        return {}
     return {
-        "name": contact.name or "—",
-        "stage": folded.priority_group.name.lower(),
-        "status": _compact_status(folded),
-        "program": contact.program_type or "—",
-        "notes": notes[-3:],  # lean: at most the 3 latest notes
+        "funnel": _row_for(tables.funnel, manager),
+        "failures": _row_for(tables.failures, manager),
+        "exits": _row_for(tables.exits, manager),
+        "programs": _row_for(tables.programs, manager),
     }
 
 
-def _compact_status(folded: CandidateRow) -> str:
-    from potential.models.enums import CardMode
+def _row_for(table: Table, manager: str) -> dict[str, object]:
+    for row in table.rows:
+        if row and row[0] == manager:
+            return dict(zip(table.headers, row, strict=False))
+    return {}
 
-    if folded.card_mode == CardMode.IN_PROGRAM:
-        return "in_program"
-    if folded.card_mode == CardMode.REJECTED:
-        return "rejected"
-    return str(folded.card_mode.value)
+
+def _fmt_date(d: date | None) -> str:
+    return f"{d:%d.%m}" if d is not None else DASH
 
 
 def _filename(kind: str, start: date, end: date) -> str:

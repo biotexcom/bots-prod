@@ -142,61 +142,149 @@ async def test_uzbek_report_renders_in_uzbek(
         _lang_var.reset(token)
 
 
+# --- §11.3: compact_data == the file's full per-manager dataset + scope filters
+
+_S, _E = date(2026, 6, 1), date(2026, 6, 10)
+
+
+def _two_manager_contacts() -> list[ReportContactRow]:
+    return [
+        ReportContactRow(
+            id=1,
+            name="Лола",
+            source=None,
+            program_type=ProgramType.SURROGATE,
+            pipeline_added_at=datetime(2026, 6, 1, tzinfo=UTC),
+            assigned_to=101,
+            status="hot",
+            manager_name="Сабина",
+        ),
+        ReportContactRow(
+            id=2,
+            name="Зухра",
+            source=None,
+            program_type=ProgramType.DONOR,
+            pipeline_added_at=datetime(2026, 6, 1, tzinfo=UTC),
+            assigned_to=102,
+            status="hot",
+            manager_name="Камола",
+        ),
+    ]
+
+
+def _two_manager_events() -> dict[int, list[CandidateEvent]]:
+    def ev(eid: int, cid: int, etype: EventType, payload: dict, day: int):
+        return CandidateEvent(
+            id=eid,
+            contact_id=cid,
+            event_type=etype,
+            payload=payload,
+            created_at=datetime(2026, 6, day, tzinfo=UTC),
+            created_by=1,
+        )
+
+    return {
+        # Лола: period waiting expected 06-03 → OVERDUE at end 06-10
+        1: [
+            ev(1, 1, EventType.ADDED_TO_PIPELINE, {"disposition": "wants_program"}, 1),
+            ev(
+                2,
+                1,
+                EventType.ACTION_SCHEDULED,
+                {"kind": "period_waiting", "expected_date": "2026-06-03"},
+                2,
+            ),
+        ],
+        # Зухра (donor): period waiting expected 06-20 → NOT overdue
+        2: [
+            ev(3, 2, EventType.ADDED_TO_PIPELINE, {"disposition": "wants_program"}, 1),
+            ev(
+                4,
+                2,
+                EventType.ACTION_SCHEDULED,
+                {"kind": "period_waiting", "expected_date": "2026-06-20"},
+                2,
+            ),
+        ],
+    }
+
+
+@pytest.fixture
+def report_repo_two_managers() -> AsyncMock:
+    repo = AsyncMock()
+    repo.get_report_contacts.return_value = _two_manager_contacts()
+    return repo
+
+
+@pytest.fixture
+def events_two() -> AsyncMock:
+    repo = AsyncMock()
+    repo.get_batch_for_contacts.return_value = _two_manager_events()
+    return repo
+
+
 @pytest.mark.asyncio
-async def test_compact_data_is_small(
-    report_repo_with_one_girl: AsyncMock, events_one_girl: AsyncMock
+async def test_compact_data_carries_chain_and_summary(
+    report_repo_two_managers: AsyncMock, events_two: AsyncMock
 ) -> None:
     svc = PipelineReportService(
-        report_repo=report_repo_with_one_girl, events_repo=events_one_girl
+        report_repo=report_repo_two_managers, events_repo=events_two
     )
-    data = await svc.compact_data(date(2026, 6, 1), date(2026, 6, 15))
-    assert "Сабина" in data
-    girl = data["Сабина"][0]
+    data = await svc.compact_data(_S, _E)
+    mgr = data["Сабина"]
+    assert "girls" in mgr and "summary" in mgr
+    girl = mgr["girls"][0]
     assert girl["name"] == "Лола"
-    assert "stage" in girl and "status" in girl
-    # compact: NO raw event payloads leak
+    assert "chain" in girl  # chain = the detailed rows
+    assert "funnel" in mgr["summary"]  # the summary tables' numbers
+    # no raw event payloads leak (the chain is RowOut, not events)
     assert "payload" not in girl
 
 
 @pytest.mark.asyncio
-async def test_compact_status_in_program() -> None:
-    # _compact_status maps a joined-program girl's card mode to "in_program" —
-    # this string is what Claude narrates, so a wrong mapping is a silent bug.
-    contact = ReportContactRow(
-        id=1,
-        name="Гуля",
-        source=None,
-        program_type=ProgramType.SURROGATE,
-        pipeline_added_at=datetime(2026, 6, 1, tzinfo=UTC),
-        assigned_to=111,
-        status="hot",
-        manager_name="Сабина",
+async def test_compact_data_scope_one_girl(
+    report_repo_two_managers: AsyncMock, events_two: AsyncMock
+) -> None:
+    svc = PipelineReportService(
+        report_repo=report_repo_two_managers, events_repo=events_two
     )
-    events = [
-        CandidateEvent(
-            id=1,
-            contact_id=1,
-            event_type=EventType.ADDED_TO_PIPELINE,
-            payload={"disposition": "wants_program"},
-            created_at=datetime(2026, 6, 1, tzinfo=UTC),
-            created_by=1,
-        ),
-        CandidateEvent(
-            id=2,
-            contact_id=1,
-            event_type=EventType.CONTACT_JOINED_PROGRAM,
-            payload={"reason_code": "joined"},
-            created_at=datetime(2026, 6, 10, tzinfo=UTC),
-            created_by=1,
-        ),
-    ]
-    repo = AsyncMock()
-    repo.get_report_contacts.return_value = [contact]
-    events_repo = AsyncMock()
-    events_repo.get_batch_for_contacts.return_value = {1: events}
-    svc = PipelineReportService(report_repo=repo, events_repo=events_repo)
-    data = await svc.compact_data(date(2026, 6, 1), date(2026, 6, 15))
-    assert data["Сабина"][0]["status"] == "in_program"
+    data = await svc.compact_data(_S, _E, name="Лола")
+    assert all(g["name"] == "Лола" for m in data.values() for g in m["girls"])
+
+
+@pytest.mark.asyncio
+async def test_compact_data_scope_manager(
+    report_repo_two_managers: AsyncMock, events_two: AsyncMock
+) -> None:
+    svc = PipelineReportService(
+        report_repo=report_repo_two_managers, events_repo=events_two
+    )
+    data = await svc.compact_data(_S, _E, manager="Камола")
+    assert set(data) == {"Камола"}
+
+
+@pytest.mark.asyncio
+async def test_compact_data_only_overdue_excludes_non_overdue(
+    report_repo_two_managers: AsyncMock, events_two: AsyncMock
+) -> None:
+    svc = PipelineReportService(
+        report_repo=report_repo_two_managers, events_repo=events_two
+    )
+    data = await svc.compact_data(_S, _E, only_overdue=True)
+    names = {g["name"] for m in data.values() for g in m["girls"]}
+    assert names == {"Лола"}  # overdue kept; Зухра (future due) dropped
+
+
+@pytest.mark.asyncio
+async def test_compact_data_only_donors_keeps_donor_programs(
+    report_repo_two_managers: AsyncMock, events_two: AsyncMock
+) -> None:
+    svc = PipelineReportService(
+        report_repo=report_repo_two_managers, events_repo=events_two
+    )
+    data = await svc.compact_data(_S, _E, only_donors=True)
+    names = {g["name"] for m in data.values() for g in m["girls"]}
+    assert names == {"Зухра"}  # only the donor-program girl
 
 
 def test_filename_single_day_form() -> None:

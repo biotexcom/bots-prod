@@ -40,6 +40,22 @@ _INPUT_SCHEMA: dict[str, Any] = {
                 "e.g. «за июнь»"
             ),
         },
+        "manager": {
+            "type": "string",
+            "description": "mode=data scope: keep only this manager's pseudonym",
+        },
+        "name": {
+            "type": "string",
+            "description": "mode=data scope: keep only girls whose name contains this",
+        },
+        "only_overdue": {
+            "type": "boolean",
+            "description": "mode=data scope: keep only girls with an overdue open stage",
+        },
+        "only_donors": {
+            "type": "boolean",
+            "description": "mode=data scope: keep only donor / surrogate+donor programs",
+        },
     },
     "required": ["start", "end"],
 }
@@ -88,7 +104,14 @@ async def _run(args: dict[str, Any], ctx: ToolContext) -> ToolResult:
             return _text(
                 "file sent — caption delivered; do not send another message"
             )
-        data = await svc.compact_data(start, end)
+        data = await svc.compact_data(
+            start,
+            end,
+            manager=args.get("manager"),
+            name=args.get("name"),
+            only_overdue=bool(args.get("only_overdue")),
+            only_donors=bool(args.get("only_donors")),
+        )
         return _text(json.dumps(data, ensure_ascii=False))
     except (ReportBuildError, TelegramAPIError, OSError):
         # No silent failure (error-handling.md §3, logging.md §5): the SDK/MCP
