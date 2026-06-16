@@ -74,6 +74,7 @@ Strict order. No skip. No reorder. No parallel. The whole post-work runs in a fr
 
 | Phase | Status | Design | Plan |
 |---|---|---|---|
+| report-coverage-hardening — Part A: unit tests for the ~12 untested `detailed_rows` dispatch branches (COKE day-math + 🟡/🟠 boundary, treatment, DIF/flight, doctor-1/2 verdict-OK, stopped_coke/not_treated/other_cancelled, reassign exit row, reentry tag; verify CONTACT_REJECTED/NOT_JOINED are intentionally ignored) — test-only, golden stays green. Part B (OPTIONAL, owner-skippable): cosmetic enum refactor (status-glyph enum + exits/programs enum-keyed columns), zero output change. Part C: replace the 🔖 (U+1F516) emoji in the «🔖 Отменено» failure column + the 🔖 funnel column — renders as tofu in Excel (dev-test 2026-06-16); update golden + RU/UZ table. | scoped | `docs/plans/2026-06-16-report-coverage-hardening-design.md` | — |
 
 ### ad_telegram (public lead capture — 3 phases, AD1→AD2→AD3)
 | Phase | Status | Design | Plan |
@@ -89,6 +90,7 @@ Strict order. No skip. No reorder. No parallel. The whole post-work runs in a fr
 | Phase | Status | Design | Plan |
 |---|---|---|---|
 | report-polish — Part A: behaviour-preserving report-build refactor (strings→templates pkg, dedup `event_query`, `FunnelColumn`/`FailureColumn` enums + Literal, fold-once, golden snapshot) + Part B: 5 owner fixes (assistant says «менеджер» not «тренер»; typed report = 1 message file+caption; `mode=data` returns the file's full per-manager dataset → answer pointwise; pin Home on owner /start; 6h owner-chat sweep) | scoped | `docs/plans/2026-06-15-report-polish-design.md` | — |
+| report-counts — domain-scoped metrics-layer tool `potential_counts` (Потенциальные; per-manager stage counts: `now` snapshot + `period` funnel, human `_t` labels, ~300-token payload, reuse `_pull`/`build_summary_tables`/`_furthest_stage_rank`) so the assistant ANSWERS aggregate questions instead of punting + burning budget; manager-name fix via roster-visibility + brain rule, NO code change to data/`_apply_scope` (fixes «Айнура»≠«Aynura»); thin brain routing (counts vs data vs file) in tool descriptions; assistant model → Opus 4.8 (budget-aware). Future Обзвон gets its own `obzvon_counts`. Dev-test finding 2026-06-16. | scoped | `docs/plans/2026-06-16-report-counts-design.md` | — |
 | MCP1 — MCP foundation (`libs/mcp/` registry + role gate) + Потенциальные report (button + `report_potential` tool, xlsx per `manager-pipeline-report.md`) + owner role + ❓ main-message edit | concept | umbrella §Phase 1 | — |
 | MCP2 — Обзвон report (`report_obzvon` + 📊 menu entry; needs its own report spec first) | concept | umbrella §Phase 2 | — |
 | MCP3 — Training: PDF guidebook (flow map + per-screen pages, RU/UZ, rebuilt on deploy) + live demo cards (`show_demo_card`, `demo:` namespace, production renderers) | concept | umbrella §Phase 3 | — |
@@ -104,8 +106,8 @@ Strict order. No skip. No reorder. No parallel. The whole post-work runs in a fr
 | Phase | Status | Design | Plan |
 |---|---|---|---|
 | LAB1 — project skeleton + lab config + General board (cards, list toggle, пришла/не пришла confirm, загрузить, топик) + per-send forum topic create/navigate + event+JSONB snapshot skeleton + 24h ephemeral-topic sweep & restore-by-file_id + mock-server topic routes + spec pair | scoped | `docs/plans/2026-06-15-lab-conduit-design.md` | — |
-| LAB2 — topic internals: file intake + Textract→Claude recognition + slots + hard validation + JSONB Level-2 extraction + manual-picker degradation | concept | `docs/plans/2026-06-15-lab-conduit-design.md` §7 | — |
-| LAB3 — wire to Potential 🧪 (lab events drive the stage) + General auto-cleanup | concept | `docs/plans/2026-06-15-lab-conduit-design.md` §7 | — |
+| LAB2 — topic internals (§3.7): 1 upload toggle (📎/⏹ Redis flag, auto-off on collected); passive intake (always Textract → Opus 4.8 + vision fallback); validation (analysis/ФИО/2 freshness thresholds/result/completeness; reject=keep+flag never delete); NO picker — AI-down→queue+auto-retry; values + deviation flags from form norm column → JSONB; full validation trail in JSONB (lab audit); signalling (animated header N/M synced board↔topic + per-file reply stages §3.7.1); video УЗИ check via local Bot API server (2GB) + ffmpeg → frames → Opus | concept | `docs/plans/2026-06-15-lab-conduit-design.md` §3.7 | — |
+| LAB3 — wire to Potential 🧪 (lab events drive the stage) + board auto-cleanup + Q&A manager↔lab (observers, ask-from-card→topic/general→board, Ответить Redis-FSM, native-reply dialog, deliver to Потенциальные) | concept | `docs/plans/2026-06-15-lab-conduit-design.md` §3.6 | — |
 | LAB4 — doctor forwarding | concept | `docs/plans/2026-06-15-lab-conduit-design.md` §7 | — |
 | LAB5 — `Другое` (custom panels + analyses split across multiple labs) | concept | `docs/plans/2026-06-15-lab-conduit-design.md` §7 | — |
 
