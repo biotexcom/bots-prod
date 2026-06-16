@@ -52,6 +52,7 @@ async def test_owner_start_installs_qa_only_surface(
     bot.send_message = AsyncMock(return_value=sent)
     bot.delete_message = AsyncMock()
     bot.delete_messages = AsyncMock()
+    bot.pin_chat_message = AsyncMock()
 
     batch_service = AsyncMock(spec=BatchFetcher)
     qa_handler = AsyncMock()
@@ -85,6 +86,74 @@ async def test_owner_start_installs_qa_only_surface(
     # The owner lands on ❓ directly — the input state MUST be set, or the global
     # content filter blocks every message he types (state=None → default block).
     state.set_state.assert_awaited_with(QASg.waiting_question)
+
+
+async def test_owner_start_pins_home(
+    session: RedisTraineeSession, call_state: RedisCallState
+) -> None:
+    tid = 7004
+    bot = MagicMock()
+    bot.send_message = AsyncMock(return_value=MagicMock(message_id=4242))
+    bot.delete_message = AsyncMock()
+    bot.delete_messages = AsyncMock()
+    bot.pin_chat_message = AsyncMock()
+
+    qa_handler = AsyncMock()
+    qa_handler.enter.return_value = QaSurface(text="❓", keyboard=MagicMock())
+
+    await handle_cmd_start(
+        bot=bot,
+        telegram_id=tid,
+        start_msg_id=1,
+        trainee_session=session,
+        call_state=call_state,
+        batch_service=AsyncMock(spec=BatchFetcher),
+        main_msg=AsyncMock(),
+        settings=_settings(),
+        gate=_clean_gate(),
+        state=AsyncMock(),
+        role=ManagerRole.OWNER,
+        qa_handler=qa_handler,
+    )
+
+    bot.pin_chat_message.assert_awaited_once_with(
+        chat_id=tid, message_id=4242, disable_notification=True
+    )
+
+
+async def test_owner_start_pin_failure_does_not_crash(
+    session: RedisTraineeSession, call_state: RedisCallState
+) -> None:
+    from aiogram.exceptions import TelegramBadRequest
+
+    tid = 7005
+    bot = MagicMock()
+    bot.send_message = AsyncMock(return_value=MagicMock(message_id=4242))
+    bot.delete_message = AsyncMock()
+    bot.delete_messages = AsyncMock()
+    bot.pin_chat_message = AsyncMock(
+        side_effect=TelegramBadRequest(method=MagicMock(), message="not enough rights")
+    )
+
+    qa_handler = AsyncMock()
+    qa_handler.enter.return_value = QaSurface(text="❓", keyboard=MagicMock())
+
+    await handle_cmd_start(  # must NOT raise
+        bot=bot,
+        telegram_id=tid,
+        start_msg_id=1,
+        trainee_session=session,
+        call_state=call_state,
+        batch_service=AsyncMock(spec=BatchFetcher),
+        main_msg=AsyncMock(),
+        settings=_settings(),
+        gate=_clean_gate(),
+        state=AsyncMock(),
+        role=ManagerRole.OWNER,
+        qa_handler=qa_handler,
+    )
+
+    assert await session.get_main_msg_id(tid) == 4242  # surface still installed
 
 
 async def test_owner_start_enter_failure_sends_fallback_not_blank(

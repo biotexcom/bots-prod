@@ -155,6 +155,25 @@ async def handle_cmd_start(
         await trainee_session.save_main_msg_id(telegram_id, main.message_id)
         await trainee_session.save_active_tab(telegram_id, "qa")
         await trainee_session.track_cleanup_msg_id(telegram_id, main.message_id)
+        # Pin the Home so it stays at the top while the chat fills with Q&A (§11.4).
+        # The next /start deletes the old Home (clearing its pin) then pins the
+        # fresh one. A pin failure (not enough rights / already pinned) must never
+        # blank the surface — suppress and continue.
+        try:
+            await bot.pin_chat_message(
+                chat_id=telegram_id,
+                message_id=main.message_id,
+                disable_notification=True,
+            )
+            logger.info(
+                "owner_home_pinned",
+                telegram_id=telegram_id,
+                main_msg_id=main.message_id,
+            )
+        except (TelegramBadRequest, TelegramNotFound) as e:
+            logger.debug(
+                "owner_home_pin_failed", telegram_id=telegram_id, error=str(e)
+            )
         # The owner lands on ❓ directly (never via a tab switch), so set the
         # assistant's input state here — otherwise the global content filter sees
         # state=None and blocks every message he types (a manager gets this in
