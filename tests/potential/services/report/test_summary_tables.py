@@ -2,11 +2,21 @@ from __future__ import annotations
 
 from datetime import date
 
+import pytest
+
 from potential.models.candidate_event import CandidateEvent
 from potential.models.report import ReportContactRow
 from potential.services.report.enums import FailureColumn, FunnelColumn
-from potential.services.report.summary_tables import build_summary_tables
+from potential.services.report.summary_tables import Table, build_summary_tables
 from potential.services.report.templates.summary import SummaryTemplates
+
+
+def test_table_rejects_ragged_row() -> None:
+    # The column-count invariant is enforced at construction, not three layers
+    # later in the workbook — a mis-sized row would silently mis-align columns.
+    Table(headers=["a", "b"], rows=[[1, 2], [3, 4]])  # ok
+    with pytest.raises(ValueError, match="expected 2"):
+        Table(headers=["a", "b"], rows=[[1, 2], [3]])
 
 
 def test_funnel_columns_have_one_label_source() -> None:

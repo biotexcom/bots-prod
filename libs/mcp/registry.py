@@ -8,7 +8,7 @@ in tests/libs/mcp/test_no_project_import.py)."""
 from __future__ import annotations
 
 from collections.abc import Awaitable, Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any, NotRequired, TypedDict
 
 if TYPE_CHECKING:
@@ -43,13 +43,14 @@ class ToolContext:
 
     `signals` is a mutable side-channel (frozen forbids reassigning the field, not
     mutating the referenced object) — a tool records a delivered message id there
-    so the handler can suppress a duplicate reply (§11.2)."""
+    so the handler can suppress a duplicate reply (§11.2). Always present (a fresh
+    `ToolSignals()` by default), so a tool/handler never branches on `None`."""
 
     telegram_id: int
     role: ManagerRole
     bot: Bot
     container: AsyncContainer
-    signals: ToolSignals | None = None
+    signals: ToolSignals = field(default_factory=ToolSignals)
 
 
 type ToolRun = Callable[[dict[str, Any], ToolContext], Awaitable[ToolResult]]

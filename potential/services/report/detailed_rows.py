@@ -49,7 +49,7 @@ from potential.services.report.display_tokens import (
 _COKE_BASE_DAYS = 21
 
 
-@dataclass(frozen=True, slots=True)
+@dataclass(frozen=True, slots=True, kw_only=True)
 class RowOut:
     name: str
     source: str

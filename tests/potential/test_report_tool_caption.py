@@ -17,11 +17,12 @@ from potential.mcp_tools import _run
 from potential.models.report import ReportFile
 
 
-def _ctx(svc: AsyncMock, signals: ToolSignals | None) -> ToolContext:
+def _ctx(svc: AsyncMock, signals: ToolSignals) -> ToolContext:
     container = MagicMock()
     container.get = AsyncMock(return_value=svc)
     bot = AsyncMock()
     bot.send_document.return_value = MagicMock(message_id=999)
+    bot.send_message.return_value = MagicMock(message_id=777)
     return ToolContext(
         telegram_id=7,
         role=ManagerRole.OWNER,
@@ -68,14 +69,36 @@ async def test_empty_window_leaves_signal_unset() -> None:
 
 
 @pytest.mark.asyncio
-async def test_build_failure_leaves_signal_unset() -> None:
+async def test_build_failure_delivers_fixed_apology_and_records_signal() -> None:
     svc = AsyncMock()
     svc.build_file.side_effect = ReportBuildError("boom")
     signals = ToolSignals()
     ctx = _ctx(svc, signals)
     out = await _run({"start": "2026-06-01", "end": "2026-06-15", "mode": "file"}, ctx)
     assert out.get("is_error") is True
-    assert signals.delivered_message_id is None  # apology reaches the owner
+    # The tool delivers a FIXED bilingual apology itself (deterministic — not via
+    # Claude's paraphrase) and records its id so the handler suppresses a duplicate.
+    cast(AsyncMock, ctx.bot.send_message).assert_awaited_once()
+    assert signals.delivered_message_id == 777
+
+
+@pytest.mark.asyncio
+async def test_build_failure_apology_send_failure_falls_back() -> None:
+    # If even the apology send fails, the tool returns a Claude-relayed is_error
+    # text (still topic-logged) instead of crashing the tool call.
+    from aiogram.exceptions import TelegramAPIError
+    from aiogram.methods import SendMessage
+
+    svc = AsyncMock()
+    svc.build_file.side_effect = ReportBuildError("boom")
+    signals = ToolSignals()
+    ctx = _ctx(svc, signals)
+    cast(AsyncMock, ctx.bot.send_message).side_effect = TelegramAPIError(
+        method=SendMessage(chat_id=7, text="x"), message="down"
+    )
+    out = await _run({"start": "2026-06-01", "end": "2026-06-15", "mode": "file"}, ctx)
+    assert out.get("is_error") is True
+    assert signals.delivered_message_id is None  # nothing delivered → Claude narrates
 
 
 @pytest.mark.asyncio

@@ -153,6 +153,8 @@ async def handle_call_end(
 
     _check_alerts(payload.call.state, cause, contact_id, telegram_id)
 
-    await renderer.render_if_active(telegram_id, contact_id)
+    # Bound the best-effort render so a stalled Telegram call never holds the
+    # CALL_END webhook slot open (state is already persisted; matches call_answer).
+    await renderer.render_if_active(telegram_id, contact_id, with_timeout=10)
 
     return Response(status_code=200)

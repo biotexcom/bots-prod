@@ -9,10 +9,14 @@ directly, so it works even when the Agent SDK pool is exhausted.
 
 from __future__ import annotations
 
+from contextlib import suppress
+
 import structlog
 from aiogram import Bot, F, Router
+from aiogram.exceptions import TelegramAPIError
 from aiogram.types import BufferedInputFile, CallbackQuery, Message
 from dishka.integrations.aiogram import FromDishka, inject
+from redis.exceptions import RedisError
 
 from libs.common.report_window import WindowKind, report_window
 from libs.errors import ReportBuildError
@@ -20,6 +24,7 @@ from libs.i18n import _t
 from libs.services.report_builder import ReportFileBuilder
 from libs.telegram.edit_message import edit_message
 from libs.telegram.llm_message import send_llm_text
+from libs.templates.report import ReportTemplates
 from libs.templates.report_picker import (
     ReportPeriodCb,
     build_period_keyboard,
@@ -93,36 +98,41 @@ async def build_and_send(
     start, end = report_window(kind)
     try:
         report = await report_service.build_file(start, end, kind=kind)
+        if report is None:
+            await _send_tracked(
+                bot, telegram_id, qa_session, QATemplates.empty_report()
+            )
+        else:
+            sent = await bot.send_document(
+                telegram_id,
+                BufferedInputFile(report.data, filename=report.filename),
+                caption=QATemplates.report_caption(_window_phrase(kind)),
+            )
+            await qa_session.add_msg_id(telegram_id, sent.message_id)
     except ReportBuildError:
         # The service wraps every infra/render failure (DB, openpyxl) into
         # ReportBuildError at its boundary. No silent failure (logging.md §5):
         # reply a bilingual fallback AND logger.exception so the topic forwards it.
         logger.exception("report_failed", tid=telegram_id, kind=kind)
-        fallback_msgs = await send_llm_text(
-            bot,
-            telegram_id,
-            _t(
-                ru="⚠️ Не получилось собрать отчёт, попробуйте позже.",
-                uz="⚠️ Hisobotni yig'ib bo'lmadi, keyinroq urinib ko'ring.",
-            ),
-        )
-        for msg in fallback_msgs:
-            await qa_session.add_msg_id(telegram_id, msg.message_id)
+        with suppress(TelegramAPIError, RedisError):
+            await _send_tracked(
+                bot, telegram_id, qa_session, ReportTemplates.build_failed()
+            )
+    except (TelegramAPIError, RedisError):
+        # The send (or its msg-id bookkeeping) failed — don't strand the manager
+        # on the «building…» placeholder; log so the topic sees it, then the
+        # finally repaints Home.
+        logger.exception("report_send_failed", tid=telegram_id, kind=kind)
+    finally:
+        # Always clear the «building…» placeholder, whatever happened above.
         await back_to_home(message)
-        return
-    if report is None:
-        empty_msgs = await send_llm_text(bot, telegram_id, QATemplates.empty_report())
-        for msg in empty_msgs:
-            await qa_session.add_msg_id(telegram_id, msg.message_id)
-        await back_to_home(message)
-        return
-    sent = await bot.send_document(
-        telegram_id,
-        BufferedInputFile(report.data, filename=report.filename),
-        caption=QATemplates.report_caption(_window_phrase(kind)),
-    )
-    await qa_session.add_msg_id(telegram_id, sent.message_id)
-    await back_to_home(message)
+
+
+async def _send_tracked(
+    bot: Bot, telegram_id: int, qa_session: RedisQASession, text: str
+) -> None:
+    for msg in await send_llm_text(bot, telegram_id, text):
+        await qa_session.add_msg_id(telegram_id, msg.message_id)
 
 
 def create_report_router() -> Router:

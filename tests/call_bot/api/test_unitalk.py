@@ -194,7 +194,7 @@ class TestCallEndProcessing:
                 json=VALID_PAYLOAD,
                 headers={"X-Webhook-Secret": SECRET},
             )
-            rd.render_if_active.assert_awaited_once_with(111222, 42)
+            rd.render_if_active.assert_awaited_once_with(111222, 42, with_timeout=10)
 
     def test_ignores_non_call_end_event(self) -> None:
         cs = AsyncMock(spec=RedisCallState)

@@ -21,6 +21,7 @@ from libs.mcp.registry import (
     register_tool,
 )
 from libs.models.enums import ManagerRole
+from libs.templates.report import ReportTemplates
 from potential.errors import ReportBuildError
 from potential.services.pipeline_report_service import PipelineReportService
 from potential.services.report.templates.caption import ReportCaptionTemplates
@@ -89,11 +90,10 @@ async def _run(args: dict[str, Any], ctx: ToolContext) -> ToolResult:
                 caption=ReportCaptionTemplates.report_ready_caption(period_phrase),
             )
             # §11.2: the file+caption IS the complete answer — record its id so the
-            # handler suppresses a duplicate text bubble. ONLY on a real send;
-            # the empty-window / apology branches leave the signal unset so Claude
-            # still narrates them (no silent owner).
-            if ctx.signals is not None:
-                ctx.signals.delivered_message_id = sent.message_id
+            # handler suppresses a duplicate text bubble. (The empty-window branch
+            # leaves the signal unset so Claude still narrates "no girls"; the
+            # failure branch sets it after delivering a fixed apology.)
+            ctx.signals.delivered_message_id = sent.message_id
             logger.info(
                 "report_tool_file_sent",
                 tid=ctx.telegram_id,
@@ -112,15 +112,27 @@ async def _run(args: dict[str, Any], ctx: ToolContext) -> ToolResult:
         )
         return _text(json.dumps(data, ensure_ascii=False))
     except (ReportBuildError, TelegramAPIError, OSError):
-        # No silent failure (error-handling.md §3, logging.md §5): the SDK/MCP
-        # layer would otherwise swallow this into a generic tool error never seen
-        # in the topic. Log so TelegramErrorHandler forwards it, and tell Claude
-        # to apologize rather than hallucinate a result.
+        # No silent failure (error-handling.md §3, logging.md §5): log so
+        # TelegramErrorHandler forwards it to the topic. Deliver a FIXED bilingual
+        # apology OURSELVES (not via Claude's paraphrase/translation) and record it
+        # so the handler suppresses a duplicate (§11.2). If even that send fails,
+        # fall back to a Claude-relayed text (still is_error → topic-logged).
         logger.exception(
             "report_tool_failed", tid=ctx.telegram_id, start=str(start), end=str(end)
         )
+        try:
+            sent = await ctx.bot.send_message(
+                ctx.telegram_id, ReportTemplates.build_failed()
+            )
+        except TelegramAPIError:
+            return _text(
+                "report build failed — tell the user to try again later",
+                is_error=True,
+            )
+        ctx.signals.delivered_message_id = sent.message_id
         return _text(
-            "report build failed — tell the user to try again later", is_error=True
+            "apology delivered to the user — do not send another message",
+            is_error=True,
         )
 
 

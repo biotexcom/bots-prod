@@ -92,3 +92,31 @@ async def test_pick_build_failure_replies_fallback_and_logs() -> None:
     bot.send_document.assert_not_called()
     bot.send_message.assert_awaited()  # fallback reply — never silent
     assert "report_failed" in {e["event"] for e in logs}
+
+
+@pytest.mark.asyncio
+async def test_pick_send_failure_repaints_home_and_logs() -> None:
+    # A TelegramAPIError on the send must not strand the manager on the
+    # «building…» placeholder: log report_send_failed and repaint Home (finally).
+    from aiogram.exceptions import TelegramAPIError
+    from aiogram.methods import GetMe
+
+    msg = _message()
+    bot = AsyncMock()
+    bot.send_document.side_effect = TelegramAPIError(method=GetMe(), message="down")
+    svc = AsyncMock()
+    svc.build_file.return_value = ReportFile(filename="r.xlsx", data=b"x")
+    qa_session = AsyncMock()
+
+    with capture_logs() as logs:
+        await build_and_send(
+            telegram_id=42,
+            kind="today",
+            bot=bot,
+            message=msg,
+            report_service=svc,
+            qa_session=qa_session,
+        )
+
+    assert "report_send_failed" in {e["event"] for e in logs}
+    msg.bot.edit_message_text.assert_awaited()  # back_to_home ran (placeholder cleared)

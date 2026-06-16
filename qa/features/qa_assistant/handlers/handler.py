@@ -75,7 +75,7 @@ async def on_question_logic(
 
         delivered = (
             tool_context.signals.delivered_message_id
-            if tool_context is not None and tool_context.signals is not None
+            if tool_context is not None
             else None
         )
         if delivered is not None:

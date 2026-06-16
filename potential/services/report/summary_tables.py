@@ -37,6 +37,18 @@ class Table:
     headers: list[str]
     rows: list[list[object]]  # one per manager + a trailing Итого row
 
+    def __post_init__(self) -> None:
+        # Enforce the column-count invariant at construction (where the data is
+        # born), not three layers downstream in the workbook's ragged-row guard:
+        # a mismatched row silently mis-aligns analytics columns otherwise.
+        width = len(self.headers)
+        for i, row in enumerate(self.rows):
+            if len(row) != width:
+                raise ValueError(
+                    f"Table row {i} has {len(row)} cells, expected {width} "
+                    f"(headers={self.headers})"
+                )
+
 
 @dataclass(frozen=True, slots=True)
 class SummaryTables:
