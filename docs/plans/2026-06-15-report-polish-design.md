@@ -5,8 +5,8 @@ Project: qa (the `report_potential` tool + the assistant) + potential (the repor
 Status: DESIGN (Design step of the dev cycle)
 Type: **TWO clearly-separated parts.** Part A (§1–§8) = a behaviour-PRESERVING
 refactor of the report build (the generated .xlsx is byte-for-content identical,
-locked by a golden snapshot). Part B (§11) = FIVE explicitly-approved owner
-behaviour fixes to the assistant/owner surface. The two parts are independent and
+locked by a golden snapshot). Part B (§11) = SEVEN explicitly-approved fixes found this
+session (assistant/owner surface + two infra/resilience fixes, §11.6–§11.7). The two parts are independent and
 ship together. **NONE of the Part B fixes change the .xlsx grid** — so the Part A
 golden snapshot stays valid throughout (verified per-fix in §11).
 
@@ -371,7 +371,8 @@ Part B:
 > Index: 11.1 assistant says "менеджер" not "тренер" · 11.2 typed report = one
 > message · 11.3 answer data questions in text · 11.4 pin Home on owner /start ·
 > 11.5 auto-clean owner chat every 6h · 11.6 assistant must ship a skill for EVERY
-> SKILL_PROJECTS project (webapp + ad_telegram were silently missing).
+> SKILL_PROJECTS project (webapp + ad_telegram were silently missing) · 11.7 bounded
+> retry on the background card render (transient Telegram timeout self-heals).
 
 ### 11.1 — The assistant must NEVER say "тренер"/"trainee" — always "менеджер"/"manager"
 
@@ -673,6 +674,58 @@ the other Part B fixes; ships in the same phase. Golden xlsx UNAFFECTED. Part 1 
 already on master and only needs the next deploy; parts 2–3 are new work for this
 phase.
 
+### 11.7 — Bounded retry on the background card render so a transient Telegram timeout self-heals (no topic noise, invisible to the manager)
+
+**Symptom (prod, 2026-06-16):** `background_render_failed` ERROR forwarded to the
+topic — `TelegramNetworkError: HTTP Client says - Request timeout error` raised by
+`edit_message_text` inside the обзвон card render (`render_card.py`). The card did
+not update that one time; the error spammed the error topic.
+
+**Reality (measured):** ~3–6/day, also present BEFORE the 2026-06-16 deploy (first
+today at 07:29, deploy was 09:17; 3× the day before) → a transient network timeout
+between the EC2 host and `api.telegram.org`, NOT a regression and NOT deploy-caused.
+The render is **fire-and-forget** (the manager already got an instant callback
+answer), so it is OFF the manager's critical path — a card that misses an update
+self-heals on the next action.
+
+**Root cause:** the bot uses aiogram's DEFAULT `AiohttpSession` timeout (60s) — the
+`socket_timeout=5` in `infra.py` is REDIS, not the bot. So a hung edit waits ~60s
+then fails. Per `handlers.md §18` `TelegramNetworkError` is intentionally NOT caught
+by `edit_message` (it propagates to the fire-and-forget callback, which logs). There
+is NO retry — which violates `error-handling.md §4` ("retry with backoff for ALL
+external I/O; external APIs → `@stamina.retry`"). Web/maintainer consensus (aiogram
+docs + issue #1198) is the same: catch `TelegramNetworkError` and retry.
+
+**Fix (surgical, manager-invisible):**
+1. **Per-call short timeout on the card edit** — pass `request_timeout ≈ 20s` to the
+   card's `edit_message_text` so a hung request fails fast instead of hanging ~60s.
+   This is PER-CALL, NOT a global session change — the report file upload
+   (`send_document`) and every other bot call keep the default 60s.
+2. **Bounded retry on the background render** — wrap the render in a `stamina` retry
+   on `TelegramNetworkError` only (≈2 retries, ~0.5–1s backoff). The retry layer sits
+   in the render path / fire-and-forget wrapper, so `edit_message` itself still
+   "propagates" (handlers.md §18 stays literally true — the retry wraps AROUND it,
+   it does not make `edit_message` swallow the error). A transient blip recovers in a
+   couple of seconds and the card updates; only an all-attempts-failed render logs
+   `background_render_failed` (ERROR) → topic noise drops to near-zero.
+
+Do NOT just downgrade the log to WARNING — that hides it AND leaves the card stale;
+the retry actually fixes the stale card.
+
+**Scope:** the обзвон card render path only (`call_bot/features/trainee/render_card.py`
++ the edit helper). Invisible to the manager (fire-and-forget, off critical path).
+Independent of the report refactor and the other Part B fixes; ships in the phase.
+Golden xlsx UNAFFECTED.
+
+**Tests:** render retries on `TelegramNetworkError` and succeeds on attempt 2 (no
+ERROR logged); a persistent failure logs `background_render_failed` AFTER the retries
+are exhausted; the card edit passes the shorter `request_timeout`. A non-network
+error (e.g. `TelegramBadRequest`) is NOT retried (handled as today).
+
+**Logging:** keep `background_render_failed` ERROR only on FINAL failure (after
+retries); an intermediate retry may emit a single WARNING. No behavioural-capture
+change (this is an outbound-render concern, not a manager action).
+
 ---
 
 ## 12. Definition of done
@@ -700,6 +753,10 @@ Part B (behaviour fixes):
   `setup_qa_assistant.sh` fails the build if any SKILL_PROJECTS project yields 0
   skills; drift-lock test ties `.dockerignore` `!docs/<proj>` to SKILL_PROJECTS;
   prod assistant has `webapp-*` + `ad_telegram-*` skills after redeploy.
+- 11.7 — the обзвон card render retries a transient `TelegramNetworkError` (≈2x,
+  short backoff) with a per-call ~20s `request_timeout`; the card self-heals, only a
+  final all-attempts failure logs `background_render_failed`; non-network errors not
+  retried; tests cover retry-then-success + retry-exhaustion.
 
 Cross-cutting (see §13): full default suite green; specs (manager + system + brain)
 match shipped code 100%; every new code path logs; `tests/libs/docs/` green; no
