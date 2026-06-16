@@ -5,8 +5,8 @@ Project: qa (the `report_potential` tool + the assistant) + potential (the repor
 Status: DESIGN (Design step of the dev cycle)
 Type: **TWO clearly-separated parts.** Part A (§1–§8) = a behaviour-PRESERVING
 refactor of the report build (the generated .xlsx is byte-for-content identical,
-locked by a golden snapshot). Part B (§11) = SEVEN explicitly-approved fixes found this
-session (assistant/owner surface + two infra/resilience fixes, §11.6–§11.7). The two parts are independent and
+locked by a golden snapshot). Part B (§11) = EIGHT explicitly-approved fixes found this
+session (assistant/owner surface + three infra/resilience fixes, §11.6–§11.8). The two parts are independent and
 ship together. **NONE of the Part B fixes change the .xlsx grid** — so the Part A
 golden snapshot stays valid throughout (verified per-fix in §11).
 
@@ -372,7 +372,8 @@ Part B:
 > message · 11.3 answer data questions in text · 11.4 pin Home on owner /start ·
 > 11.5 auto-clean owner chat every 6h · 11.6 assistant must ship a skill for EVERY
 > SKILL_PROJECTS project (webapp + ad_telegram were silently missing) · 11.7 bounded
-> retry on the background card render (transient Telegram timeout self-heals).
+> retry on the background card render (transient Telegram timeout self-heals) · 11.8
+> bot Telegram timeout < FSM lock TTL (kills LockNotOwnedError; same root as 11.7).
 
 ### 11.1 — The assistant must NEVER say "тренер"/"trainee" — always "менеджер"/"manager"
 
@@ -697,10 +698,11 @@ external I/O; external APIs → `@stamina.retry`"). Web/maintainer consensus (ai
 docs + issue #1198) is the same: catch `TelegramNetworkError` and retry.
 
 **Fix (surgical, manager-invisible):**
-1. **Per-call short timeout on the card edit** — pass `request_timeout ≈ 20s` to the
-   card's `edit_message_text` so a hung request fails fast instead of hanging ~60s.
-   This is PER-CALL, NOT a global session change — the report file upload
-   (`send_document`) and every other bot call keep the default 60s.
+1. **Faster timeout on the card edit** — a hung edit must fail fast, not hang ~60s.
+   **SUPERSEDED by §11.8:** instead of a per-call `request_timeout`, §11.8 sets a
+   GLOBAL bot session timeout ≈ 25–30s (< the 60s FSM lock TTL), which covers the
+   card edit AND fixes the LockNotOwnedError. Do NOT also add a per-call timeout here
+   — the global one is enough. (Keep retry, below.)
 2. **Bounded retry on the background render** — wrap the render in a `stamina` retry
    on `TelegramNetworkError` only (≈2 retries, ~0.5–1s backoff). The retry layer sits
    in the render path / fire-and-forget wrapper, so `edit_message` itself still
@@ -725,6 +727,50 @@ error (e.g. `TelegramBadRequest`) is NOT retried (handled as today).
 **Logging:** keep `background_render_failed` ERROR only on FINAL failure (after
 retries); an intermediate retry may emit a single WARNING. No behavioural-capture
 change (this is an outbound-render concern, not a manager action).
+
+### 11.8 — `LockNotOwnedError` from a handler's bot-call hanging past the FSM lock TTL (same root as §11.7)
+
+**Symptom (prod, 2026-06-16, 09:34 / 09:35):** `redis.exceptions.LockNotOwnedError:
+Cannot release a lock that's no longer owned`, raised from aiogram's FSM
+`events_isolation.lock(...)` release, masking the real error. Traces:
+`ad_telegram/.../handlers.py on_start → bot.send_message` and
+`call_bot/.../start.py:86 handle_cmd_start → bot.delete_message` — both a
+SYNCHRONOUS Telegram call INSIDE the FSM-locked handler that hung ~60s on the same
+transient network timeout (§11.7).
+
+**Reality (measured):** today 4, yesterday 0 — a clustered network bad-patch, NOT a
+regression and NOT the deploy (deploy 09:17, errors 09:34+). Harmless: the lock had
+already auto-expired (no deadlock, no data loss); the only damage is topic noise +
+the underlying `TelegramNetworkError` being masked by the release error.
+
+**Exact root (measured):** the FSM `events_isolation` lock TTL =
+`DEFAULT_REDIS_LOCK_KWARGS = {'timeout': 60}` (aiogram default) AND the bot's
+Telegram request timeout = 60s (aiogram default `AiohttpSession`). They are EQUAL —
+a race. A Telegram call inside a locked handler that hangs the full 60s expires the
+lock at the same instant → the `async with redis.lock(...)` release finds the token
+gone → `LockNotOwnedError`.
+
+**Fix — one change that fixes BOTH §11.7 and §11.8:** give the bot a custom
+`AiohttpSession` with a **global timeout ≈ 25–30s** (strictly < the 60s FSM lock
+TTL), set in `libs/providers/infra.py::InfraProvider.bot`. Then ANY hung Telegram
+call (send/edit/delete, in any handler) fails at ~25–30s — the handler unwinds and
+releases the lock while it is still owned (well inside 60s) → `LockNotOwnedError`
+cannot occur. This SUPERSEDES §11.7's per-call `request_timeout` (the global session
+timeout covers the card edit too); §11.7's retry-on-render still applies on top.
+Safe: no legitimate Telegram call (incl. the ~30 KB xlsx `send_document`) needs >25s.
+
+**Scope:** one-line-ish session config in `infra.py` (+ keep the §11.7 retry). Fixes
+every handler, not just the card. Invisible to the manager. Golden xlsx UNAFFECTED.
+
+**Tests:** the bot is built with the custom session timeout (assert the configured
+total timeout < 60); (the LockNotOwnedError path itself is aiogram-internal — the
+guarantee is "Telegram timeout < lock TTL", asserted on the config, not by
+simulating a 60s hang).
+
+**Alternative considered + rejected:** raising the FSM lock TTL above the request
+timeout (e.g. 90s) — rejected: it just lengthens how long a stuck handler blocks the
+same FSM key, hurting the §15 serialization UX; capping the request timeout BELOW the
+lock TTL is the correct direction.
 
 ---
 
@@ -754,9 +800,12 @@ Part B (behaviour fixes):
   skills; drift-lock test ties `.dockerignore` `!docs/<proj>` to SKILL_PROJECTS;
   prod assistant has `webapp-*` + `ad_telegram-*` skills after redeploy.
 - 11.7 — the обзвон card render retries a transient `TelegramNetworkError` (≈2x,
-  short backoff) with a per-call ~20s `request_timeout`; the card self-heals, only a
-  final all-attempts failure logs `background_render_failed`; non-network errors not
-  retried; tests cover retry-then-success + retry-exhaustion.
+  short backoff); the card self-heals, only a final all-attempts failure logs
+  `background_render_failed`; non-network errors not retried; tests cover
+  retry-then-success + retry-exhaustion.
+- 11.8 — the bot uses a custom `AiohttpSession` timeout ≈25–30s (< the 60s FSM lock
+  TTL); a hung Telegram call now fails before the lock expires → `LockNotOwnedError`
+  eliminated; config test asserts the bot's total timeout < 60.
 
 Cross-cutting (see §13): full default suite green; specs (manager + system + brain)
 match shipped code 100%; every new code path logs; `tests/libs/docs/` green; no
