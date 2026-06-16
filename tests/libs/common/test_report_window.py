@@ -84,3 +84,19 @@ def test_validate_window_rejects_far_future(_today: None) -> None:
 
 def test_validate_window_accepts_normal(_today: None) -> None:
     validate_window(date(2026, 5, 1), date(2026, 5, 15))  # no raise
+
+
+def test_validate_window_accepts_single_day(_today: None) -> None:
+    # A one-day window (start == end, e.g. «за сегодня») must NOT be rejected;
+    # guards the reversed-range check `>` from drifting to `>=`.
+    validate_window(date(2026, 6, 10), date(2026, 6, 10))  # no raise
+
+
+def test_validate_window_grace_allows_tomorrow_rejects_day_after(
+    _today: None,
+) -> None:
+    # _FUTURE_GRACE_DAYS=1 (TZ slack): today+1 is allowed, today+2 is not.
+    # Locks both the boundary `>` and the grace constant against mutation.
+    validate_window(date(2026, 6, 16), date(2026, 6, 16))  # today+1 — no raise
+    with pytest.raises(ValueError, match="future"):
+        validate_window(date(2026, 6, 17), date(2026, 6, 17))  # today+2

@@ -252,7 +252,8 @@ async def test_compact_data_scope_one_girl(
         report_repo=report_repo_two_managers, events_repo=events_two
     )
     data = await svc.compact_data(_S, _E, name="Лола")
-    assert all(g["name"] == "Лола" for m in data.values() for g in m["girls"])
+    names = {g["name"] for m in data.values() for g in m["girls"]}
+    assert names == {"Лола"}  # Лола kept, Зухра dropped (not vacuous on empty)
 
 
 @pytest.mark.asyncio
@@ -274,6 +275,9 @@ async def test_compact_data_only_overdue_excludes_non_overdue(
         report_repo=report_repo_two_managers, events_repo=events_two
     )
     data = await svc.compact_data(_S, _E, only_overdue=True)
+    # Камола is pruned entirely (her only girl is not overdue) — locks the
+    # `if kept:` empty-manager guard, which the `names` set alone misses.
+    assert set(data) == {"Сабина"}
     names = {g["name"] for m in data.values() for g in m["girls"]}
     assert names == {"Лола"}  # overdue kept; Зухра (future due) dropped
 
