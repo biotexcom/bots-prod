@@ -1,0 +1,1862 @@
+{
+ "📊 Сводка": [
+  [
+   {
+    "v": "Менеджер",
+    "b": true,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "Зашло",
+    "b": true,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "🆕",
+    "b": true,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "🔖",
+    "b": true,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "🌙",
+    "b": true,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "💊",
+    "b": true,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "🧪",
+    "b": true,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "🤒",
+    "b": true,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "🥼",
+    "b": true,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "🥼🥼",
+    "b": true,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "💉",
+    "b": true,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "✈",
+    "b": true,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "🛫 улетели",
+    "b": true,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "Конв.",
+    "b": true,
+    "fill": null,
+    "wrap": false
+   }
+  ],
+  [
+   {
+    "v": "Сабина",
+    "b": true,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "3",
+    "b": false,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "2",
+    "b": false,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "0",
+    "b": false,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "1",
+    "b": false,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "0",
+    "b": false,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "0",
+    "b": false,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "0",
+    "b": false,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "0",
+    "b": false,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "0",
+    "b": false,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "0",
+    "b": false,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "0",
+    "b": false,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "1",
+    "b": false,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "33%",
+    "b": false,
+    "fill": null,
+    "wrap": false
+   }
+  ],
+  [
+   {
+    "v": "Камола",
+    "b": true,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "4",
+    "b": false,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "1",
+    "b": false,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "0",
+    "b": false,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "1",
+    "b": false,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "0",
+    "b": false,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "1",
+    "b": false,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "0",
+    "b": false,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "0",
+    "b": false,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "1",
+    "b": false,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "0",
+    "b": false,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "0",
+    "b": false,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "0",
+    "b": false,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "0%",
+    "b": false,
+    "fill": null,
+    "wrap": false
+   }
+  ],
+  [
+   {
+    "v": "Итого",
+    "b": true,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "7",
+    "b": false,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "3",
+    "b": false,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "0",
+    "b": false,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "2",
+    "b": false,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "0",
+    "b": false,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "1",
+    "b": false,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "0",
+    "b": false,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "0",
+    "b": false,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "1",
+    "b": false,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "0",
+    "b": false,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "0",
+    "b": false,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "1",
+    "b": false,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "14%",
+    "b": false,
+    "fill": null,
+    "wrap": false
+   }
+  ]
+ ],
+ "📊 Сбои": [
+  [
+   {
+    "v": "Менеджер",
+    "b": true,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "🔖 Отменено",
+    "b": true,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "🌙 Отказ",
+    "b": true,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "💊 Перестала",
+    "b": true,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "🧪 Не пришла",
+    "b": true,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "🤒 Не лечилась",
+    "b": true,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "🥼 Не подходит",
+    "b": true,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "🥼🥼 Не подходит (донор)",
+    "b": true,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "💉 Не уколола",
+    "b": true,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "✈ Не улетела",
+    "b": true,
+    "fill": null,
+    "wrap": false
+   }
+  ],
+  [
+   {
+    "v": "Сабина",
+    "b": true,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "0",
+    "b": false,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "0",
+    "b": false,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "0",
+    "b": false,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "0",
+    "b": false,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "0",
+    "b": false,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "0",
+    "b": false,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "0",
+    "b": false,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "0",
+    "b": false,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "0",
+    "b": false,
+    "fill": null,
+    "wrap": false
+   }
+  ],
+  [
+   {
+    "v": "Камола",
+    "b": true,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "0",
+    "b": false,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "0",
+    "b": false,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "0",
+    "b": false,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "0",
+    "b": false,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "0",
+    "b": false,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "0",
+    "b": false,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "1",
+    "b": false,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "0",
+    "b": false,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "0",
+    "b": false,
+    "fill": null,
+    "wrap": false
+   }
+  ],
+  [
+   {
+    "v": "Итого",
+    "b": true,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "0",
+    "b": false,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "0",
+    "b": false,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "0",
+    "b": false,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "0",
+    "b": false,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "0",
+    "b": false,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "0",
+    "b": false,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "1",
+    "b": false,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "0",
+    "b": false,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "0",
+    "b": false,
+    "fill": null,
+    "wrap": false
+   }
+  ]
+ ],
+ "📊 Выход": [
+  [
+   {
+    "v": "Менеджер",
+    "b": true,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "Ушло",
+    "b": true,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "🗑 архив",
+    "b": true,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "↩ в обзвон",
+    "b": true,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "🔄 передано (не потеря)",
+    "b": true,
+    "fill": null,
+    "wrap": false
+   }
+  ],
+  [
+   {
+    "v": "Сабина",
+    "b": true,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "1",
+    "b": false,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "1",
+    "b": false,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "0",
+    "b": false,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "0",
+    "b": false,
+    "fill": null,
+    "wrap": false
+   }
+  ],
+  [
+   {
+    "v": "Камола",
+    "b": true,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "0",
+    "b": false,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "0",
+    "b": false,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "0",
+    "b": false,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "0",
+    "b": false,
+    "fill": null,
+    "wrap": false
+   }
+  ],
+  [
+   {
+    "v": "Итого",
+    "b": true,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "1",
+    "b": false,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "1",
+    "b": false,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "0",
+    "b": false,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "0",
+    "b": false,
+    "fill": null,
+    "wrap": false
+   }
+  ]
+ ],
+ "📊 Источники": [
+  [
+   {
+    "v": "Источник",
+    "b": true,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "Зашло",
+    "b": true,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "🛫 улетели",
+    "b": true,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "Конв.",
+    "b": true,
+    "fill": null,
+    "wrap": false
+   }
+  ],
+  [
+   {
+    "v": "📞 Обзвон",
+    "b": true,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "7",
+    "b": false,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "1",
+    "b": false,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "14%",
+    "b": false,
+    "fill": null,
+    "wrap": false
+   }
+  ],
+  [
+   {
+    "v": "Итого",
+    "b": true,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "7",
+    "b": false,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "1",
+    "b": false,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "14%",
+    "b": false,
+    "fill": null,
+    "wrap": false
+   }
+  ]
+ ],
+ "📊 Программы": [
+  [
+   {
+    "v": "Менеджер",
+    "b": true,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "🤰 Сурмама",
+    "b": true,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "🥚 Донор",
+    "b": true,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "🤰🥚 Сурмама + донор",
+    "b": true,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "— не выбрана",
+    "b": true,
+    "fill": null,
+    "wrap": false
+   }
+  ],
+  [
+   {
+    "v": "Сабина",
+    "b": true,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "3",
+    "b": false,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "0",
+    "b": false,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "0",
+    "b": false,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "0",
+    "b": false,
+    "fill": null,
+    "wrap": false
+   }
+  ],
+  [
+   {
+    "v": "Камола",
+    "b": true,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "3",
+    "b": false,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "0",
+    "b": false,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "0",
+    "b": false,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "1",
+    "b": false,
+    "fill": null,
+    "wrap": false
+   }
+  ],
+  [
+   {
+    "v": "Итого",
+    "b": true,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "6",
+    "b": false,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "0",
+    "b": false,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "0",
+    "b": false,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "1",
+    "b": false,
+    "fill": null,
+    "wrap": false
+   }
+  ]
+ ],
+ "👤 Сабина": [
+  [
+   {
+    "v": "№",
+    "b": true,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "Девушка",
+    "b": true,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "Источник",
+    "b": true,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "Заявка",
+    "b": true,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "Добавлена",
+    "b": true,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "Программа",
+    "b": true,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "Действие",
+    "b": true,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "Создано",
+    "b": true,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "Старт",
+    "b": true,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "День",
+    "b": true,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "Срок",
+    "b": true,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "Перенос",
+    "b": true,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "Закрыто",
+    "b": true,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "Статус",
+    "b": true,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "Полный текст",
+    "b": true,
+    "fill": null,
+    "wrap": false
+   }
+  ],
+  [
+   {
+    "v": "1",
+    "b": true,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "Гуля",
+    "b": true,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "📞 Обзвон",
+    "b": false,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "🟢 Хочет в программу",
+    "b": false,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "01.06",
+    "b": false,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "🤰 Сурмама",
+    "b": false,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "🆕 нет действий",
+    "b": false,
+    "fill": null,
+    "wrap": true
+   },
+   {
+    "v": "",
+    "b": false,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "",
+    "b": false,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "",
+    "b": false,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "",
+    "b": false,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "",
+    "b": false,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "",
+    "b": false,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "🆕",
+    "b": false,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "",
+    "b": false,
+    "fill": null,
+    "wrap": true
+   }
+  ],
+  [
+   {
+    "v": "2",
+    "b": true,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "Лола",
+    "b": true,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "📞 Обзвон",
+    "b": false,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "🟢 Хочет в программу",
+    "b": false,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "01.06",
+    "b": false,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "🤰 Сурмама",
+    "b": false,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "🌙 Месячные",
+    "b": false,
+    "fill": null,
+    "wrap": true
+   },
+   {
+    "v": "02.06",
+    "b": false,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "",
+    "b": false,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "",
+    "b": false,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "08.06",
+    "b": false,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "",
+    "b": false,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "",
+    "b": false,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "🟠 2 д",
+    "b": false,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "",
+    "b": false,
+    "fill": null,
+    "wrap": true
+   }
+  ],
+  [
+   {
+    "v": "3",
+    "b": true,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "Нилу",
+    "b": true,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "📞 Обзвон",
+    "b": false,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "🟢 Хочет в программу",
+    "b": false,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "01.06",
+    "b": false,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "🤰 Сурмама",
+    "b": false,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "🗑 Архив",
+    "b": false,
+    "fill": null,
+    "wrap": true
+   },
+   {
+    "v": "09.06",
+    "b": false,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "",
+    "b": false,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "",
+    "b": false,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "",
+    "b": false,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "",
+    "b": false,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "09.06",
+    "b": false,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "🟢",
+    "b": false,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "Архив: не отвечает",
+    "b": false,
+    "fill": null,
+    "wrap": true
+   }
+  ]
+ ],
+ "👤 Камола": [
+  [
+   {
+    "v": "№",
+    "b": true,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "Девушка",
+    "b": true,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "Источник",
+    "b": true,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "Заявка",
+    "b": true,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "Добавлена",
+    "b": true,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "Программа",
+    "b": true,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "Действие",
+    "b": true,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "Создано",
+    "b": true,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "Старт",
+    "b": true,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "День",
+    "b": true,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "Срок",
+    "b": true,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "Перенос",
+    "b": true,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "Закрыто",
+    "b": true,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "Статус",
+    "b": true,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "Полный текст",
+    "b": true,
+    "fill": null,
+    "wrap": false
+   }
+  ],
+  [
+   {
+    "v": "1",
+    "b": true,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "💤 Феруза",
+    "b": true,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "📞 Обзвон",
+    "b": false,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "🟢 Хочет в программу",
+    "b": false,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "01.06",
+    "b": false,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "🤰 Сурмама",
+    "b": false,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "🥼🥼 Врач 2 (донор)",
+    "b": false,
+    "fill": null,
+    "wrap": true
+   },
+   {
+    "v": "02.06",
+    "b": false,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "",
+    "b": false,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "",
+    "b": false,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "04.06",
+    "b": false,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "",
+    "b": false,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "06.06",
+    "b": false,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "🔴",
+    "b": false,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "Не подходит как донор",
+    "b": false,
+    "fill": null,
+    "wrap": true
+   }
+  ],
+  [
+   {
+    "v": "2",
+    "b": true,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "Зухра",
+    "b": true,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "📞 Обзвон",
+    "b": false,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "🟢 Хочет в программу",
+    "b": false,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "01.06",
+    "b": false,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "🤰 Сурмама",
+    "b": false,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "🧪 Анализы",
+    "b": false,
+    "fill": null,
+    "wrap": true
+   },
+   {
+    "v": "02.06",
+    "b": false,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "",
+    "b": false,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "",
+    "b": false,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "03.06",
+    "b": false,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "",
+    "b": false,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "03.06",
+    "b": false,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "🟢",
+    "b": false,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "",
+    "b": false,
+    "fill": null,
+    "wrap": true
+   }
+  ],
+  [
+   {
+    "v": "",
+    "b": true,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "",
+    "b": true,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "",
+    "b": false,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "",
+    "b": false,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "",
+    "b": false,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "",
+    "b": false,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "🧪 Анализы\nповтор",
+    "b": false,
+    "fill": null,
+    "wrap": true
+   },
+   {
+    "v": "05.06",
+    "b": false,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "",
+    "b": false,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "",
+    "b": false,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "09.06",
+    "b": false,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "",
+    "b": false,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "",
+    "b": false,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "🟠 1 д",
+    "b": false,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "",
+    "b": false,
+    "fill": null,
+    "wrap": true
+   }
+  ],
+  [
+   {
+    "v": "3",
+    "b": true,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "💤 Озода",
+    "b": true,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "📞 Обзвон",
+    "b": false,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "🟢 Хочет в программу",
+    "b": false,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "01.06",
+    "b": false,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "🤰 Сурмама",
+    "b": false,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "🌙 Месячные",
+    "b": false,
+    "fill": null,
+    "wrap": true
+   },
+   {
+    "v": "02.06",
+    "b": false,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "",
+    "b": false,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "",
+    "b": false,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "03.06",
+    "b": false,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "",
+    "b": false,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "03.06",
+    "b": false,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "🟢",
+    "b": false,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "",
+    "b": false,
+    "fill": null,
+    "wrap": true
+   }
+  ],
+  [
+   {
+    "v": "4",
+    "b": true,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "Дина",
+    "b": true,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "📞 Обзвон",
+    "b": false,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "🆕 нет действий",
+    "b": false,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "01.06",
+    "b": false,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "",
+    "b": false,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "🆕 нет действий",
+    "b": false,
+    "fill": null,
+    "wrap": true
+   },
+   {
+    "v": "",
+    "b": false,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "",
+    "b": false,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "",
+    "b": false,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "",
+    "b": false,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "",
+    "b": false,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "",
+    "b": false,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "🆕",
+    "b": false,
+    "fill": null,
+    "wrap": false
+   },
+   {
+    "v": "",
+    "b": false,
+    "fill": null,
+    "wrap": true
+   }
+  ]
+ ]
+}
