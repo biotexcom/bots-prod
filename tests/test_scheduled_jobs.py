@@ -17,3 +17,11 @@ def test_obzvon_lock_sweep_runs_at_0001_tashkent() -> None:
     assert fields["hour"] == "0"
     assert fields["minute"] == "1"
     assert str(sweep.trigger.timezone) == "Asia/Tashkent"
+
+
+def test_owner_chat_sweep_runs_every_15min_tashkent() -> None:
+    jobs = all_jobs(app=cast(FastAPI, object()))
+    sweep = next(j for j in jobs if j.id == "owner-chat-sweep")
+    fields = {f.name: str(f) for f in sweep.trigger.fields}
+    assert fields["minute"] == "*/15"
+    assert str(sweep.trigger.timezone) == "Asia/Tashkent"

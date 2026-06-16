@@ -6,12 +6,21 @@ feature = one more ScheduledJob here. NOT in libs/ (would force libs→call_bot)
 
 from __future__ import annotations
 
+from datetime import timedelta
+
+import structlog
 from aiogram import Bot
 from apscheduler.triggers.cron import CronTrigger
 from fastapi import FastAPI
 
-from libs.common.timezone import TASHKENT
+from libs.common.timezone import TASHKENT, now_tashkent
 from libs.scheduler.scheduler import ScheduledJob
+
+logger = structlog.get_logger(__name__)
+
+# An owner chat is swept once it has been idle this long since the last tracked
+# activity — never wiped mid-conversation (§11.5).
+_OWNER_IDLE = timedelta(minutes=60)
 
 
 async def _run_lock_sweep_once(app: FastAPI) -> None:
@@ -41,12 +50,61 @@ async def _run_lock_sweep_once(app: FastAPI) -> None:
         await run_lock_sweep(trainee_ids=ids, gate=gate, rerender=rerender)
 
 
+async def _run_owner_chat_sweep_once(app: FastAPI) -> None:
+    """One pass of the owner-chat idle sweep (§11.5): for every active owner whose
+    assistant chat has been idle ≥ 60 min, delete every tracked message EXCEPT the
+    pinned ❓ Home and reset the visit. An active (<60 min) or empty chat is left
+    alone; one owner's failure never aborts the batch."""
+    from call_bot.repositories.redis_session import RedisTraineeSession
+    from libs.models.enums import ManagerRole
+    from libs.repositories.protocols import ManagerRoleReader
+    from libs.telegram.delete_messages import delete_messages_chunked
+    from qa.repositories.redis_qa_session import RedisQASession
+
+    logger.info("owner_chat_sweep_started")
+    container = app.state.dishka_container
+    swept = 0
+    async with container() as request:
+        bot = await request.get(Bot)
+        qa_session = await request.get(RedisQASession)
+        trainee_session = await request.get(RedisTraineeSession)
+        managers = await request.get(ManagerRoleReader)
+        owners = await managers.get_active_by_role(ManagerRole.OWNER)
+        now = now_tashkent()
+        for owner in owners:
+            tid = owner.telegram_id
+            try:
+                ids = await qa_session.get_msg_ids(tid)
+                if not ids:
+                    continue
+                last = await qa_session.get_last_activity(tid)
+                if last is not None and now - last < _OWNER_IDLE:
+                    continue  # still in the conversation — never wipe mid-use
+                main_id = await trainee_session.get_main_msg_id(tid)
+                to_delete = [i for i in ids if i != main_id]
+                if to_delete:
+                    await delete_messages_chunked(bot, tid, to_delete)
+                await qa_session.clear(tid)
+                await qa_session.clear_activity(tid)
+                swept += 1
+                logger.info("owner_chat_swept", tid=tid, deleted=len(to_delete))
+            except Exception:
+                logger.exception("owner_chat_sweep_owner_failed", tid=tid)
+    logger.info("owner_chat_sweep_completed", swept=swept)
+
+
 def all_jobs(app: FastAPI) -> list[ScheduledJob]:
     return [
         ScheduledJob(
             id="obzvon-lock-sweep",
             func=_run_lock_sweep_once,
             trigger=CronTrigger(hour=0, minute=1, timezone=TASHKENT),
+            args=(app,),
+        ),
+        ScheduledJob(
+            id="owner-chat-sweep",
+            func=_run_owner_chat_sweep_once,
+            trigger=CronTrigger(minute="*/15", timezone=TASHKENT),
             args=(app,),
         ),
     ]
