@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import io
 from datetime import UTC, date, datetime
+from typing import Any
 from unittest.mock import AsyncMock
 
 import openpyxl
@@ -173,7 +174,9 @@ def _two_manager_contacts() -> list[ReportContactRow]:
 
 
 def _two_manager_events() -> dict[int, list[CandidateEvent]]:
-    def ev(eid: int, cid: int, etype: EventType, payload: dict, day: int):
+    def ev(
+        eid: int, cid: int, etype: EventType, payload: dict[str, Any], day: int
+    ) -> CandidateEvent:
         return CandidateEvent(
             id=eid,
             contact_id=cid,

@@ -50,11 +50,11 @@ _INPUT_SCHEMA: dict[str, Any] = {
         },
         "only_overdue": {
             "type": "boolean",
-            "description": "mode=data scope: keep only girls with an overdue open stage",
+            "description": "mode=data scope: keep only girls with an overdue stage",
         },
         "only_donors": {
             "type": "boolean",
-            "description": "mode=data scope: keep only donor / surrogate+donor programs",
+            "description": "mode=data scope: keep only donor/surrogate+donor programs",
         },
     },
     "required": ["start", "end"],
@@ -101,9 +101,7 @@ async def _run(args: dict[str, Any], ctx: ToolContext) -> ToolResult:
                 end=str(end),
                 msg_id=sent.message_id,
             )
-            return _text(
-                "file sent — caption delivered; do not send another message"
-            )
+            return _text("file sent — caption delivered; do not send another message")
         data = await svc.compact_data(
             start,
             end,

@@ -3,13 +3,14 @@
 from __future__ import annotations
 
 from datetime import UTC, date, datetime
+from typing import Any
 
 from potential.models.candidate_event import CandidateEvent
 from potential.models.enums import EventType
 from potential.services.report import event_query as eq
 
 
-def _ev(etype: EventType, payload: dict, day: int = 5) -> CandidateEvent:
+def _ev(etype: EventType, payload: dict[str, Any], day: int = 5) -> CandidateEvent:
     return CandidateEvent(
         id=1,
         contact_id=1,

@@ -4,6 +4,7 @@ failure branches leave the signal unset (so Claude still narrates them)."""
 
 from __future__ import annotations
 
+from typing import cast
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
@@ -45,8 +46,10 @@ async def test_file_sent_with_caption_and_records_signal() -> None:
         ctx,
     )
     assert out.get("is_error") is not True
-    ctx.bot.send_document.assert_awaited_once()
-    caption = ctx.bot.send_document.await_args.kwargs["caption"]
+    send_doc = cast(AsyncMock, ctx.bot.send_document)
+    send_doc.assert_awaited_once()
+    assert send_doc.await_args is not None
+    caption = send_doc.await_args.kwargs["caption"]
     assert "за июнь" in caption
     assert signals.delivered_message_id == 999  # the file id was recorded
 
@@ -57,11 +60,9 @@ async def test_empty_window_leaves_signal_unset() -> None:
     svc.build_file.return_value = None
     signals = ToolSignals()
     ctx = _ctx(svc, signals)
-    out = await _run(
-        {"start": "2026-06-01", "end": "2026-06-15", "mode": "file"}, ctx
-    )
+    out = await _run({"start": "2026-06-01", "end": "2026-06-15", "mode": "file"}, ctx)
     assert out.get("is_error") is not True
-    ctx.bot.send_document.assert_not_awaited()
+    cast(AsyncMock, ctx.bot.send_document).assert_not_awaited()
     assert signals.delivered_message_id is None  # Claude still narrates "no girls"
 
 
@@ -71,8 +72,6 @@ async def test_build_failure_leaves_signal_unset() -> None:
     svc.build_file.side_effect = ReportBuildError("boom")
     signals = ToolSignals()
     ctx = _ctx(svc, signals)
-    out = await _run(
-        {"start": "2026-06-01", "end": "2026-06-15", "mode": "file"}, ctx
-    )
-    assert out["is_error"] is True
+    out = await _run({"start": "2026-06-01", "end": "2026-06-15", "mode": "file"}, ctx)
+    assert out.get("is_error") is True
     assert signals.delivered_message_id is None  # apology reaches the owner

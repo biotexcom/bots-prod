@@ -8,8 +8,8 @@ from datetime import datetime, timedelta
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
-
 from aiogram import Bot
+
 from call_bot.repositories.redis_session import RedisTraineeSession
 from libs.common.timezone import TASHKENT
 from libs.repositories.protocols import ManagerRoleReader
@@ -18,8 +18,13 @@ from qa.repositories.redis_qa_session import RedisQASession
 _NOW = datetime(2026, 6, 16, 12, 0, tzinfo=TASHKENT)
 
 
-def _app(bot, qa_session, trainee_session, managers):
-    async def _get(t):
+def _app(
+    bot: object,
+    qa_session: object,
+    trainee_session: object,
+    managers: object,
+) -> MagicMock:
+    async def _get(t: type) -> object:
         return {
             Bot: bot,
             RedisQASession: qa_session,

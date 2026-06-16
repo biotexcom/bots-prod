@@ -8,6 +8,7 @@ import io
 import json
 from datetime import UTC, date, datetime
 from pathlib import Path
+from typing import Any
 from unittest.mock import AsyncMock
 
 import openpyxl
@@ -23,7 +24,7 @@ _BASELINE_DIR = Path(__file__).parent
 
 
 def _ev(
-    eid: int, etype: EventType, payload: dict, day: int, contact_id: int = 1
+    eid: int, etype: EventType, payload: dict[str, Any], day: int, contact_id: int = 1
 ) -> CandidateEvent:
     return CandidateEvent(
         id=eid,
@@ -172,16 +173,18 @@ async def _build(lang: str) -> bytes:
     svc = PipelineReportService(report_repo=repo, events_repo=evrepo)
     token = _lang_var.set(lang)
     try:
-        report = await svc.build_file(date(2026, 6, 1), date(2026, 6, 10), kind="custom")
+        report = await svc.build_file(
+            date(2026, 6, 1), date(2026, 6, 10), kind="custom"
+        )
     finally:
         _lang_var.reset(token)
     assert report is not None
     return report.data
 
 
-def _snapshot(data: bytes) -> dict:
+def _snapshot(data: bytes) -> dict[str, Any]:
     wb = openpyxl.load_workbook(io.BytesIO(data))
-    out: dict = {}
+    out: dict[str, Any] = {}
     for ws in wb.worksheets:
         rows = []
         for row in ws.iter_rows():
@@ -190,7 +193,11 @@ def _snapshot(data: bytes) -> dict:
                     {
                         "v": "" if c.value is None else str(c.value),
                         "b": bool(c.font.bold),
-                        "fill": c.fill.fgColor.rgb if c.fill and c.fill.patternType else None,
+                        "fill": (
+                            c.fill.fgColor.rgb
+                            if c.fill and c.fill.patternType
+                            else None
+                        ),
                         "wrap": bool(c.alignment.wrap_text),
                     }
                     for c in row

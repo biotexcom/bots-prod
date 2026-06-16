@@ -429,7 +429,11 @@ def build_detail_rows(
                 )
 
         elif et == EventType.DIF_INJECTED:
-            _close(ActionIcon.DIF, closed=eq.parse_date(p.get("date")) or created, status="🟢")
+            _close(
+                ActionIcon.DIF,
+                closed=eq.parse_date(p.get("date")) or created,
+                status="🟢",
+            )
         elif et == EventType.DIF_SKIPPED:
             _close(
                 ActionIcon.DIF,
