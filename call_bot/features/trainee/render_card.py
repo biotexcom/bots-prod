@@ -6,8 +6,10 @@ import asyncio
 from collections.abc import Callable
 from typing import TYPE_CHECKING
 
+import stamina
 import structlog
 from aiogram import Bot
+from aiogram.exceptions import TelegramNetworkError
 from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup, WebAppInfo
 
 from call_bot.features.trainee.call_state_view import (
@@ -282,11 +284,30 @@ async def render_card(
     *,
     webapp_url: str = "",
 ) -> None:
-    """Render contact card. Requires pre-fetched CardData."""
+    """Render contact card. Requires pre-fetched CardData.
+
+    §11.7: a transient TelegramNetworkError (Telegram timeout/connection blip) is
+    retried a few times so the card self-heals instead of leaving a stale screen.
+    A non-network error is not in `on=` → propagates as before; a persistent
+    network failure propagates after the retries to the fire-and-forget callback,
+    which logs `background_render_failed` once.
+    """
     if data.msg_id is None:
         return
     full_text, kb = build_card_content(data, webapp_url=webapp_url)
-    await _edit_message(bot, telegram_id, data.msg_id, full_text, kb)
+    attempt = 0
+    async for attempt_ctx in stamina.retry_context(
+        on=TelegramNetworkError, attempts=3, wait_initial=0.5, wait_max=1.0
+    ):
+        with attempt_ctx:
+            attempt += 1
+            if attempt > 1:
+                logger.warning(
+                    "background_render_retry",
+                    telegram_id=telegram_id,
+                    attempt=attempt,
+                )
+            await _edit_message(bot, telegram_id, data.msg_id, full_text, kb)
 
 
 _pending_renders: set[asyncio.Task[None]] = set()
