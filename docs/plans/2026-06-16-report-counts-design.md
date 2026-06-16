@@ -116,13 +116,36 @@ report). Plan decides file placement (same `potential/mcp_tools.py` module or a 
       "period": { the existing funnel row: Зашло / stage columns / 🛫 улетели / Конв. } },
   … }
 ```
-- **`now`** (NEW computation) = how many girls are CURRENTLY at each stage, right now.
-  Definition = the girl's current stage as shown on her list row — REUSE
-  `girl_sort._furthest_stage_rank(folded)` + `folded.priority_group`
-  (NEW → 🆕 bucket, IDLE → 💤 bucket, exited girls EXCLUDED — they are no longer at a
-  stage). No new state model invented; same classification the list already uses.
+- **`now`** (NEW computation) = how many girls are CURRENTLY at each stage. **Each
+  active girl is counted in EXACTLY ONE bucket** (no double-count), chosen in this strict
+  order:
+  1. `folded.priority_group == NEW`  → **🆕** bucket (entry only, no stage started).
+  2. `folded.priority_group == IDLE` → **💤** bucket (all stages closed, nothing open).
+  3. else → her **furthest OPEN stage** via `girl_sort._furthest_stage_rank(folded)` —
+     the rank→stage map already exists in that function's comments
+     (`0=✈️,1=💉,2=🥼🥼,3=🥼,4=🤒,5=🧪,6=💊,7=🌙,8=🔖`); the Plan lifts it into an
+     explicit `rank → FunnelColumn` table (rank 9 "nothing reached" cannot occur here —
+     it is NEW/IDLE, handled above).
+  **Exited girls (archived / returned / flown) are EXCLUDED** from `now` — they are no
+  longer at a stage.
+  **Bucket labels = the EXISTING funnel labels** (`FunnelColumn` via
+  `SummaryTemplates.funnel_label`) for every stage + 🆕, plus ONE new 💤-idle label — so
+  `now` reuses the SAME bilingual `_t` vocabulary as `period`; nothing new invented
+  except the 💤 label (added to the RU/UZ "All strings" table). NB: `_furthest_stage_rank`
+  today returns only an int; the Plan adds the thin `rank → FunnelColumn` mapping beside
+  it WITHOUT changing the sort behaviour.
 - **`period`** = the existing per-manager funnel row (REUSE
-  `summary_tables.build_summary_tables` → `_summary_for_manager`), minus chains.
+  `summary_tables.build_summary_tables` → `_summary_for_manager`), minus chains. Drop the
+  redundant `'Менеджер'` key (the manager is already the outer JSON key). NB: `period`
+  carries the funnel's 🔖 label — if `report-coverage-hardening` Part C swaps 🔖, this
+  block's label changes too (coordinate; Telegram renders 🔖 fine, only Excel did not).
+
+**Roster completeness (so bug 2 is FULLY fixed).** `potential_counts` lists EVERY
+**active** manager (role + `is_active`), **zero-filled** when she has no girls in the
+window. This guarantees the name-resolution roster is COMPLETE: the owner can ask about a
+manager who currently has 0 pipeline girls and get «0 / никого», never a false «not
+found». The funnel groups only managers-with-girls, so the Plan UNIONS the active-manager
+roster and zero-fills the rest.
 
 **Granularity = per manager only. NO pre-computed grand-total row.** The code does the
 part the model is UNRELIABLE at — folding every girl, classifying her stage, counting
@@ -216,6 +239,13 @@ The "how to handle this data" rules live in the EXISTING brain spec (→ generat
 - **`now` snapshot correctness:** parametrize — a girl folded to each stage
   (period/coke/analyses/treatment/doctor1/doctor2/dif/flight/fresh/idle) lands in the
   right bucket; an exited girl (archived/returned/flown) is NOT in `now`.
+- **Exactly-one-bucket:** a girl with MULTIPLE open stages is counted ONCE, in her
+  furthest; NEW→🆕 and IDLE→💤 take precedence over the stage rank. Sum of a manager's
+  `now` buckets == her count of non-exited girls.
+- **Zero-girl manager:** an active manager with no girls in the window still appears in
+  the output (zero-filled) — the roster is complete for name-resolution.
+- **Bilingual labels:** with `_lang_var="uz"`, the `now`/`period` keys are the UZ forms
+  (the model never sees a technical key in either language).
 - **`period` parity:** the `period` block equals the existing funnel row for the same
   window (reuse, not re-derive).
 - **Manager resolution (brain, no code):** an E2E assistant test where the owner asks
@@ -240,13 +270,35 @@ The "how to handle this data" rules live in the EXISTING brain spec (→ generat
 ## 9. Files affected (map)
 - `potential/mcp_tools.py` (or new sibling) — register `potential_counts` + its `_run`.
 - `potential/services/pipeline_report_service.py` — a `compact_counts(start, end)`
-  method (period funnel + now snapshot, no chains). `_apply_scope` / `data` UNCHANGED.
-- `potential/services/report/girl_sort.py` (or a small helper) — expose the
-  current-stage classification for reuse by the `now` snapshot (no behaviour change).
+  method (period funnel + now snapshot, no chains; UNION all active managers + zero-fill;
+  drop the redundant `'Менеджер'` key). `_apply_scope` / `data` UNCHANGED.
+- `potential/services/report/girl_sort.py` (or a small helper) — add an explicit
+  `rank → FunnelColumn` map (lifted from `_furthest_stage_rank`'s comments) for the `now`
+  buckets; `_furthest_stage_rank` itself + the sort are UNCHANGED.
+- A manager-roster reader (active managers) — reuse the existing one if present, else a
+  tiny query — for the zero-fill / roster completeness.
 - `qa/providers/qa_provider.py` — `model=MODEL_OPUS`.
 - `docs/qa/system/assistant-claude.md` — thin routing + manager-resolution + labels.
 - `docs/qa/report.md` + `docs/qa/system/report.md` — spec sync.
 - Tests mirroring the above.
+
+## 11. Edge cases (checked 2026-06-16)
+- **Girl at multiple open stages** → counted ONCE at her furthest open stage (§2 strict
+  order). No double-count.
+- **Manager with 0 girls in window** → still in the roster, zero-filled (§2 roster
+  completeness) → resolution never falsely fails.
+- **Manager whose girls all exited** → her `now` is all-zero (exited excluded), `period`
+  shows the exits; she still appears.
+- **No managers / empty pipeline** → `{}` is a valid answer (§2 empty result).
+- **Uzbek manager** → labels in UZ via `_lang_var` (same as the file caption path).
+- **`rank 9` (nothing reached)** → impossible in `now` step 3 (those girls are NEW/IDLE,
+  caught by steps 1–2).
+- **🔖 label** → appears in `period`; renders fine in Telegram (the Excel-only tofu bug
+  is fixed separately in `report-coverage-hardening` Part C — coordinate the label).
+- **Aggregate across managers / "compare" / "total"** → the MODEL sums the per-manager
+  numbers (a handful of values); NOT pre-computed (§2 no grand-total row).
+- **Infra failure mid-build** → wrapped in `ReportBuildError`, logged, `is_error`
+  returned (no silent failure); the model apologizes, does not hallucinate numbers.
 
 ## 10. Decisions log (from brainstorming)
 - Metrics-layer pattern (compute in code, model reads). ✔
@@ -257,3 +309,7 @@ The "how to handle this data" rules live in the EXISTING brain spec (→ generat
 - Switch assistant to Opus 4.8 this phase (budget accepted). ✔
 - Manager resolution: roster-visibility + brain rule ONLY — NO code change to data /
   `_apply_scope` (owner: "не трогаем data"; casefold dropped). ✔
+- `now` bucket = EXACTLY ONE per girl (NEW→🆕 / IDLE→💤 / else furthest open stage);
+  labels reuse `FunnelColumn` + a new 💤. ✔ (edge-case review 2026-06-16)
+- Roster = ALL active managers, zero-filled (so bug 2 holds for 0-girl managers). ✔
+  (edge-case review 2026-06-16)
