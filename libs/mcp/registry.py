@@ -26,15 +26,30 @@ class ToolResult(TypedDict):
     is_error: NotRequired[bool]
 
 
+@dataclass(slots=True)
+class ToolSignals:
+    """Mutable side-channel: the in-process SDK MCP server runs a tool in the
+    SAME event loop as the calling handler, so a tool that already delivered a
+    user-visible message records its id here; the handler then suppresses a
+    duplicate text reply. None = nothing delivered → the handler replies as usual."""
+
+    delivered_message_id: int | None = None
+
+
 @dataclass(frozen=True, slots=True)
 class ToolContext:
     """Per-request identity handed to a tool at call time. Carries everything a
-    tool needs without the tool importing aiogram/dishka itself."""
+    tool needs without the tool importing aiogram/dishka itself.
+
+    `signals` is a mutable side-channel (frozen forbids reassigning the field, not
+    mutating the referenced object) — a tool records a delivered message id there
+    so the handler can suppress a duplicate reply (§11.2)."""
 
     telegram_id: int
     role: ManagerRole
     bot: Bot
     container: AsyncContainer
+    signals: ToolSignals | None = None
 
 
 type ToolRun = Callable[[dict[str, Any], ToolContext], Awaitable[ToolResult]]

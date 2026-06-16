@@ -10,7 +10,7 @@ from aiogram.types import Message
 from dishka import AsyncContainer
 from dishka.integrations.aiogram import FromDishka, inject
 
-from libs.mcp import ToolContext
+from libs.mcp import ToolContext, ToolSignals
 from libs.models.manager import Manager
 from libs.services.claude_process_manager import ClaudeProcessManager
 from libs.services.claude_runner import fire_and_forget_stream, run_once
@@ -73,6 +73,20 @@ async def on_question_logic(
                 await qa_session.add_msg_id(telegram_id, msg.message_id)
             return
 
+        delivered = (
+            tool_context.signals.delivered_message_id
+            if tool_context is not None and tool_context.signals is not None
+            else None
+        )
+        if delivered is not None:
+            # The tool already delivered the file WITH its caption — that IS the
+            # complete answer (§11.2). Track the file id for the §11.5 sweep; send
+            # nothing more (no duplicate text bubble under the file).
+            await qa_session.add_msg_id(telegram_id, delivered)
+            reply_sent = True
+            logger.info("qa_report_file_is_answer", tid=telegram_id, msg_id=delivered)
+            return
+
         final_msgs = await send_llm_text(bot, telegram_id, final_text)
         reply_sent = True
         for msg in final_msgs:
@@ -132,6 +146,7 @@ def create_qa_router() -> Router:
             role=trainee.role,
             bot=message.bot,
             container=app_container,
+            signals=ToolSignals(),
         )
 
         fire_and_forget_stream(

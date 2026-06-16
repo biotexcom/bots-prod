@@ -2,6 +2,7 @@ from libs.mcp.registry import (
     AssistantTool,
     ToolContext,
     ToolResult,
+    ToolSignals,
     all_tools,
     register_tool,
 )
@@ -11,6 +12,7 @@ __all__ = [
     "AssistantTool",
     "ToolContext",
     "ToolResult",
+    "ToolSignals",
     "all_tools",
     "build_assistant_server",
     "register_tool",

@@ -23,6 +23,7 @@ from libs.mcp.registry import (
 from libs.models.enums import ManagerRole
 from potential.errors import ReportBuildError
 from potential.services.pipeline_report_service import PipelineReportService
+from potential.services.report.templates.caption import ReportCaptionTemplates
 
 logger = structlog.get_logger(__name__)
 
@@ -32,6 +33,13 @@ _INPUT_SCHEMA: dict[str, Any] = {
         "start": {"type": "string", "description": "ISO date YYYY-MM-DD"},
         "end": {"type": "string", "description": "ISO date YYYY-MM-DD"},
         "mode": {"type": "string", "enum": ["file", "data"], "default": "data"},
+        "period_label": {
+            "type": "string",
+            "description": (
+                "the period in the manager's language for the file caption, "
+                "e.g. «за июнь»"
+            ),
+        },
     },
     "required": ["start", "end"],
 }
@@ -58,17 +66,28 @@ async def _run(args: dict[str, Any], ctx: ToolContext) -> ToolResult:
             report = await svc.build_file(start, end, kind="custom")
             if report is None:
                 return _text("no girls in window")
-            await ctx.bot.send_document(
+            period_phrase = args.get("period_label") or f"{start:%d.%m}–{end:%d.%m}"
+            sent = await ctx.bot.send_document(
                 ctx.telegram_id,
                 BufferedInputFile(report.data, filename=report.filename),
+                caption=ReportCaptionTemplates.report_ready_caption(period_phrase),
             )
+            # §11.2: the file+caption IS the complete answer — record its id so the
+            # handler suppresses a duplicate text bubble. ONLY on a real send;
+            # the empty-window / apology branches leave the signal unset so Claude
+            # still narrates them (no silent owner).
+            if ctx.signals is not None:
+                ctx.signals.delivered_message_id = sent.message_id
             logger.info(
                 "report_tool_file_sent",
                 tid=ctx.telegram_id,
                 start=str(start),
                 end=str(end),
+                msg_id=sent.message_id,
             )
-            return _text("file sent")
+            return _text(
+                "file sent — caption delivered; do not send another message"
+            )
         data = await svc.compact_data(start, end)
         return _text(json.dumps(data, ensure_ascii=False))
     except (ReportBuildError, TelegramAPIError, OSError):
