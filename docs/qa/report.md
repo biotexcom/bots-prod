@@ -146,7 +146,13 @@ If no girls fall in the chosen period, NO file is built — instead a short text
 
 Instead of a button the manager can type the period in words (for example "for May" or "from the 1st to the 15th") under the assistant. The assistant understands the dates and either sends the same `.xlsx` file or answers a focused question about the data in words (only the overdue ones, only donors, one girl, compare managers). On the resting Home screen a bare date is ambiguous, so the assistant asks one short clarification first; on the picker screen a date is taken straight away. Typing a period uses the thinking model.
 
+When the assistant sends the file this way, the file arrives as **ONE message** — the document with its own caption confirming the period — and nothing else. There is no extra text bubble after it; the caption is the whole answer.
+
+When the manager instead asks a **question about the data** (for example "who is overdue at Sabina's", "how is Kamola doing", "where is Lola"), the assistant answers **in words, precisely, in the manager's language**, reading the very same data the file is built from, and **offers** to send the file as well. It never pushes a data question off to "open the file" — it answers it. If the question is about something the file does not hold (a phone number, age, height, weight, city), the assistant says what it knows and points to the girl's card or the file instead of guessing. "Nobody entered in that period" is a valid answer, not a failure.
+
 **Why a bare date is clarified on Home but taken straight on the picker:** on the picker the manager has already said "I want a report", so a date can only mean a report window. On the Home screen a lone date could mean many things, so the assistant asks one short question before spending the thinking allowance on the wrong thing.
+
+**Why the file is a single message on this path:** the caption already names the period and invites the next question, so a second text bubble under the file would only repeat what the caption says — the manager reads one clean message, not two.
 
 ## 13. If something goes wrong
 
@@ -154,6 +160,12 @@ Instead of a button the manager can type the period in words (for example "for M
 - **Daily allowance used up** — only the typed-words path uses the thinking model; if its allowance is spent the «request limit» banner shows (see qa-assistant). The `📊 Report` BUTTON always works regardless.
 
 **Why a failure still gets a reply:** leaving the manager staring at "⏳ Building…" that never finishes is the one thing the report must never do. On any failure it replies with a short "try again later" and returns the screen to Home, so the manager always knows where they stand.
+
+## 14. The owner's Home stays pinned and the chat tidies itself
+
+For the owner — who lives entirely on the ❓ assistant — pressing /start pins the Home message to the top of the chat, so it stays in reach no matter how many reports and answers pile up below. The next /start replaces and re-pins a fresh Home. About an hour after the owner stops using the chat, the assistant quietly clears away the old reports and answers, keeping only the pinned Home — so the next visit opens on a clean screen. A chat still in active use is never cleared mid-conversation, and an already-empty chat is left alone.
+
+**Why pin + tidy:** the owner reads the whole team's reports here, so the chat fills fast. Pinning keeps the entry point one tap away, and the hour-of-quiet cleanup means the owner never returns to a wall of stale files — but only after they have clearly stopped, never while they are still reading.
 
 ## All strings (RU / UZ)
 
@@ -185,6 +197,7 @@ Complete verbatim reference of every on-screen string the report can show, in bo
 | `⏳ Собираю отчёт…` | `⏳ Hisobot yig'ilmoqda…` |
 | `За этот период девушек нет` | `Bu davr uchun qizlar yo'q` |
 | `📊 Отчёт за {период} готов` | `📊 {davr} uchun hisobot tayyor` |
+| `📊 Отчёт за {период} готов! Если нужен другой период или есть вопросы по данным — спрашивайте.` | `📊 {davr} uchun hisobot tayyor! Boshqa davr kerak bo'lsa yoki ma'lumotlar bo'yicha savollar bo'lsa — so'rang.` |
 | `Собрать отчёт по Потенциальным за этот период?` | `Shu davr uchun Potensial bo'yicha hisobot yig'aymi?` |
 | `⚠️ Не получилось собрать отчёт, попробуйте позже.` | `⚠️ Hisobotni yig'ib bo'lmadi, keyinroq urinib ko'ring.` |
 

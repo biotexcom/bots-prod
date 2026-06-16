@@ -18,10 +18,17 @@ in-process SDK MCP server (create_sdk_mcp_server)  ← one assembly fn
 ```
 
 - `libs/mcp/registry.py` — `AssistantTool` (frozen dataclass) + `ToolContext`
-  (telegram_id, role, bot, container) + a module-level registry
-  (`register_tool` / `all_tools` / `clear_registry`). Imports ONLY aiogram,
-  dishka, `libs.models.enums` — NEVER a feature project (drift-locked in
-  `tests/libs/mcp/test_no_project_import.py`).
+  (telegram_id, role, bot, container, **`signals: ToolSignals | None`**) +
+  `ToolSignals` (a NON-frozen, mutable side-channel: `delivered_message_id: int |
+  None`) + a module-level registry (`register_tool` / `all_tools` /
+  `clear_registry`). Imports ONLY aiogram, dishka, `libs.models.enums` — NEVER a
+  feature project (drift-locked in `tests/libs/mcp/test_no_project_import.py`).
+  `ToolSignals` is the §11.2 reply-suppression primitive: the in-process SDK MCP
+  server runs a tool in the SAME event loop as the calling handler and passes it
+  the SAME `ToolContext` object, so a tool that already delivered a user-visible
+  message records its id on `ctx.signals` and the handler reads it back after
+  `run_once` returns (frozen `ToolContext` forbids reassigning the field, not
+  mutating the referenced `ToolSignals`).
 - `libs/mcp/server.py::build_assistant_server(ctx) -> (McpSdkServerConfig | None,
   list[str])` — filters tools by `ctx.role`, wraps each visible tool with the SDK
   `tool(...)` decorator (whose handler re-checks the role at call time = the
@@ -47,14 +54,25 @@ in-process SDK MCP server (create_sdk_mcp_server)  ← one assembly fn
 
 - `potential/mcp_tools.py` registers `report_potential` (roles = ALL — the report
   is identical for every role). Input schema: `start`, `end` (ISO dates,
-  required), `mode` (`file` | `data`, default `data`). `register()` is idempotent
-  (provider discovery may import it more than once). The handler validates the
-  window (`libs.common.report_window.validate_window`), resolves
+  required), `mode` (`file` | `data`, default `data`), `period_label` (optional —
+  the period in the manager's language for the §11.2 caption), and the `mode=data`
+  scope filters `manager` / `name` / `only_overdue` / `only_donors`. `register()`
+  is idempotent (provider discovery may import it more than once). The handler
+  validates the window (`libs.common.report_window.validate_window`), resolves
   `PipelineReportService` from `ctx.container`, and:
   - `mode=file` → `build_file(start, end, kind="custom")`; `None` → "no girls in
-    window"; else `bot.send_document(BufferedInputFile(...))`.
-  - `mode=data` → `compact_data(start, end)` as JSON (compact per-girl folded
-    state — NOT the .xlsx, NOT raw events — to protect the Agent SDK pool).
+    window" (signal left unset → Claude narrates it); else
+    `bot.send_document(BufferedInputFile(...), caption=ReportCaptionTemplates.
+    report_ready_caption(period_phrase))` where `period_phrase = period_label or
+    "DD.MM–DD.MM"`, then records `ctx.signals.delivered_message_id = sent.message_id`
+    (§11.2 — the file+caption IS the complete answer). The `except (ReportBuildError,
+    TelegramAPIError, OSError)` apology branch returns `is_error` and leaves the
+    signal unset (no silent owner). Caption template:
+    `potential/services/report/templates/caption.py` (lives in `potential/` — the
+    tool's project — never `qa`; UZ wording owner-pending).
+  - `mode=data` → `compact_data(start, end, manager=…, name=…, only_overdue=…,
+    only_donors=…)` as JSON (the file's FULL per-manager dataset — see below — NOT
+    raw events; the scope filters bound the Agent SDK pool draw).
 - `potential/providers/pipeline_report.py` provides `PipelineReportService`
   (APP scope, pool only — reachable from BOTH the button handler and the tool)
   and imports `potential.mcp_tools` so registration runs at provider discovery.
@@ -82,8 +100,19 @@ in-process SDK MCP server (create_sdk_mcp_server)  ← one assembly fn
 4. `report/summary_tables.py` builds the 5 summary tables (each cell = DISTINCT
    girls with that event in the window); per manager, `report/girl_sort.py::
    sort_report_items` orders the girls (see «Girl order» below) before
-   `report/detailed_rows.py` builds each girl's chain rows; `report/
-   display_tokens.py` holds the bilingual tokens. `libs/excel/` renders the
+   `report/detailed_rows.py` builds each girl's chain rows. **Strings/typing/DRY
+   layout (report-polish):** every RU/UZ string lives in the `report/templates/`
+   package (`headers.py` `HeaderTemplates`, `detail.py` `DetailTemplates` + `DASH`,
+   `summary.py` `SummaryTemplates` + the enum→label maps, `caption.py`
+   `ReportCaptionTemplates`) — frozen-dataclass `@staticmethod` template classes;
+   `report/display_tokens.py` is now a logic-free back-compat shim that re-exports
+   those under their historical names. The event/payload predicates
+   (`has`/`in_window`/`scheduled`/`cancelled`/`disposition`/`resolve_date`/
+   `parse_date`, with `_DATE_KEYS`) live ONCE in `report/event_query.py`
+   (`scheduled`/`cancelled` take `Literal` kinds/reasons); the summary counting is
+   keyed by the report-LOCAL `report/enums.py` enums `FunnelColumn`/`FailureColumn`
+   (member order == column order; each enum's RU/UZ label has ONE source in
+   `SummaryTemplates.funnel_label`/`failure_label`). `libs/excel/` renders the
    workbook (freeze header, autofilter, autosize ≥ header by DISPLAY width —
    emoji count as 2 + room for the filter ▼ arrow — wrap the Full-text column,
    strip emoji variation selectors so ↩️/✈️ never render as tofu, emoji icons
@@ -103,8 +132,16 @@ in-process SDK MCP server (create_sdk_mcp_server)  ← one assembly fn
    `RowOut` list, so the column-count lock on `RowOut` is untouched — the `№`
    column is prepended in the service, not in `RowOut`). The summary sheets bold
    the `Manager` column.
-5. Reuse, never re-derive: `track_state/fold.py::build_candidate_row` +
+5. Reuse, never re-derive: `track_state/fold.py::build_candidate_row` (via the
+   single report entry `report/contact_fold.py::fold_report_contact`) +
    `ActionIcon` / `status_circle` / program labels — the 1:1 screen source.
+   **Fold-once (report-polish):** `_render_workbook` folds each girl ONCE into a
+   `folded_by_id` map and threads it through `sort_report_items` /
+   `build_detail_rows` / `build_summary_tables` (each builder takes an OPTIONAL
+   `folded` kwarg; reuses it when given, folds itself when not — so their direct
+   unit tests stay green). The fold is deterministic and `CandidateRow` is a frozen
+   read model → byte-identical output (locked by the per-language golden snapshot
+   `tests/potential/services/report/test_report_golden.py`, captured pre-refactor).
 
 **Girl order (`girl_sort.py`, owner decision 2026-06-15):** five tiers
 `_FLOWN, _STAGED, _FRESH, _RETURNED, _ARCHIVED = range(5)` — ✈️🟢 flown
@@ -125,8 +162,17 @@ chronological). NO per-manager summary line and NO 🛠 broken-data tier (owner:
 not needed). 💤 idle is a flag prepended to the name by `detailed_rows.py`,
 suppressed for exited girls.
 
-`compact_data` folds each girl to `now=end` and emits `{name, stage, status,
-program, notes(≤3)}` per manager — small JSON.
+`compact_data(start, end, *, manager=None, name=None, only_overdue=False,
+only_donors=False)` (§11.3) returns the SAME content the .xlsx is built from, per
+manager: `{manager: {"girls": [{name, source, entered, program, chain}], "summary":
+{funnel, failures, exits, programs}}}`. The `chain` is `[dataclasses.asdict(r) for
+r in build_detail_rows(...)]` (the detailed rows — REUSE, not a parallel extractor);
+the `summary` is each table's row for that manager flattened to `{header: value}`
+(`_summary_for_manager` / `_row_for` over `build_summary_tables`). Filters apply on
+the grouped set (`_apply_scope`): `manager` keeps that key, `name` keeps girls whose
+name contains it (casefold), `only_overdue` keeps `girl_sort.is_overdue(folded, end)`,
+`only_donors` keeps DONOR / SURROGATE_DONOR. Fold-once is reused. Logs
+`report_data_pulled` with the scope + manager/girl counts.
 
 ## Language — bilingual per requester
 
@@ -195,18 +241,43 @@ the dropped "no-activity" token.
   OSError)` → bilingual fallback + `logger.exception` (`report_failed`, no silent
   failure). Instant ACK via `CallbackAnswerMiddleware(pre=True)`.
 - `handlers/handler.py::on_question` builds a `ToolContext(telegram_id, role,
-  bot, container)` (role from `data["trainee"]`, container from
-  `dishka_container`) and forwards it through `run_once` → the free-text path
-  exposes `report_potential` to Claude. `qa/__init__.py` `allowed_roles` gains
-  OWNER + MANAGER.
+  bot, container, signals=ToolSignals())` (role from `data["trainee"]`, container
+  = the APP/parent container, not the per-update REQUEST sub-container) and
+  forwards it through `run_once` → the free-text path exposes `report_potential`
+  to Claude. `qa/__init__.py` `allowed_roles` gains OWNER + MANAGER.
+- `on_question_logic` §11.2 suppression: AFTER the `error_text` / empty-`final_text`
+  guards (a real Claude error still surfaces) and BEFORE `send_llm_text(final_text)`,
+  it reads `tool_context.signals.delivered_message_id`; if set, the tool already
+  delivered the file+caption — track that id via `qa_session.add_msg_id` (for the
+  §11.5 sweep), set `reply_sent`, log `qa_report_file_is_answer`, and RETURN without
+  a second bubble. Unset → reply as usual (apology/empty still reach the owner).
 - Logs: `report_requested` (start), `report_built` / `report_empty` /
-  `report_failed` (terminal). `qa_answer_sent` already covers the free-text path.
+  `report_failed` (terminal), `report_tool_file_sent` (msg_id), `report_data_pulled`
+  (scope), `qa_report_file_is_answer`. `qa_answer_sent` covers the text path.
 
 ## Owner surface (`call_bot/`)
 
 - `start.py::handle_cmd_start` branches on `role`: a `role='owner'` row installs
   ONLY the qa Home (via `QATabHandler.enter`) as the main message — NO anchor tab
   row, NO obzvon/potential install — sets `active_tab="qa"`, logs `owner_started`.
+  **§11.4:** after saving the Home id it `bot.pin_chat_message(chat_id, message_id,
+  disable_notification=True)` (logs `owner_home_pinned`); a pin failure
+  (`TelegramBadRequest` / `TelegramNotFound`, e.g. not enough rights / already
+  pinned) is suppressed to a `owner_home_pin_failed` debug — never blanks the
+  surface. The next /start deletes the old Home (clearing its pin) then pins the
+  fresh one.
+- **§11.5 idle owner-chat sweep** (`scheduled_jobs.py::_run_owner_chat_sweep_once`,
+  registered as `owner-chat-sweep`, `CronTrigger(minute="*/15", TASHKENT)`): for
+  every active OWNER whose qa chat has been idle ≥ 60 min (`_OWNER_IDLE`), delete
+  every tracked qa message id EXCEPT the pinned Home (`trainee_session.
+  get_main_msg_id`) via `delete_messages_chunked`, then `qa_session.clear` +
+  `clear_activity`. Idle is measured from `RedisQASession`'s `last_activity` stamp
+  (key `qa:<tid>:last_activity`, ISO, set in `add_msg_id` alongside the msg-id
+  list; getter `get_last_activity`, clearer `clear_activity`). An active (<60 min)
+  or empty chat is skipped; each owner is wrapped in try/except so one failure
+  never aborts the batch. Emits `owner_chat_sweep_started` / `owner_chat_swept` /
+  `owner_chat_sweep_completed` (+ `owner_chat_sweep_owner_failed` on a per-owner
+  error).
 - `tab_switch_callback.py` rejects `obzvon`/`potential` for `role='owner'` with a
   bilingual toast (`owner_tab_switch_rejected`) — the defensive second lock.
 - **Routing**: the feature routers are registered `ad → call → qa → potential`
@@ -224,14 +295,40 @@ Grouping by assigned manager incl. deactivated (LEFT JOIN, no label). Double-tap
 covered by ThrottleMiddleware. Mid-picker `◀ Back` / tab switch just returns Home
 (no DB writes until a period is chosen). Report is READ-ONLY (writes no events).
 
+## Cross-cutting infra (report-polish §11.7 / §11.8)
+
+These two fixes live OUTSIDE the report/QA surfaces but were shipped in this phase:
+
+- **§11.7 card-render retry** (`call_bot/features/trainee/render_card.py::render_card`):
+  the `_edit_message` call is wrapped in `stamina.retry_context(on=
+  TelegramNetworkError, attempts=3, wait_initial=0.5, wait_max=1.0)` — a transient
+  Telegram network blip is retried (logs `background_render_retry` on attempt > 1)
+  so the card self-heals; a non-network error is not in `on=` (propagates as
+  before); a persistent network failure propagates after the retries to the
+  fire-and-forget done-callback `_on_render_done` → `background_render_failed`
+  ERROR (logged once).
+- **§11.8 bot session timeout** (`libs/providers/infra.py::InfraProvider.bot`): the
+  `Bot` is built with `AiohttpSession(timeout=28)` — a global Telegram request
+  timeout strictly < the 60 s FSM `events_isolation` lock TTL, so any hung call
+  (send/edit/delete, incl. the xlsx `send_document`) fails at ~28 s and the handler
+  releases the lock while still owned → no `LockNotOwnedError`. Logs
+  `bot_session_timeout_set`. Supersedes a per-call timeout (covers the card edit too).
+
 ## Tests
 
 `tests/libs/mcp/` (registry, server, boundary drift-lock), `tests/libs/excel/`,
 `tests/libs/common/test_report_window.py`, `tests/libs/templates/test_report_picker.py`,
 `tests/potential/repositories/test_report_repo.py`,
-`tests/potential/services/report/` + `test_pipeline_report_service.py` +
-`test_report_logging.py`, `tests/potential/test_report_tool_registration.py`,
-`tests/qa/features/qa_assistant/` (report_view, report_handler, templates,
-tool-context), `tests/call_bot/features/trainee/` (owner_start, tab_switch_owner_guard),
+`tests/potential/services/report/` (incl. `test_report_golden.py` snapshot,
+`test_event_query.py`, `test_report_templates.py`, `test_fold_once.py`) +
+`test_pipeline_report_service.py` (incl. `compact_data` shape + scope filters) +
+`test_report_logging.py`, `tests/potential/test_report_tool_registration.py` +
+`test_report_tool_caption.py`, `tests/qa/features/qa_assistant/` (report_view,
+report_handler, templates, tool-context, `test_question_suppress.py`),
+`tests/call_bot/features/trainee/` (owner_start incl. pin, tab_switch_owner_guard,
+`test_render_card_retry.py`), `tests/qa/repositories/test_redis_qa_session_activity.py`,
+`tests/test_owner_chat_sweep.py`, `tests/test_scheduled_jobs.py` (owner-chat-sweep),
+`tests/libs/providers/test_bot_session_timeout.py`, `tests/libs/docs/`
+(no-trainee + .dockerignore↔SKILL_PROJECTS drift-locks),
 `tests/mock_server/tests/test_send_document_feature.py`,
 `tests/qa/scenarios/test_owner_report_e2e.py` (happy / empty / build-failure).

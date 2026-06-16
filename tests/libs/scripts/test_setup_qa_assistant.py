@@ -193,7 +193,9 @@ def test_script_fails_when_no_call_specs(tmp_path: Path) -> None:
         flat.unlink()
     result = _run_script(tmp_path)
     assert result.returncode != 0, "script must fail when no manager specs exist"
-    assert "no manager specs" in result.stderr.lower(), result.stderr
+    # The §11.6 per-project guard fires first with a precise message naming the
+    # project whose specs vanished (here `call`, first in SKILL_PROJECTS).
+    assert "produced 0 skills" in result.stderr.lower(), result.stderr
 
 
 def test_settings_deny_list_locks_assistant_read_only(tmp_path: Path) -> None:
