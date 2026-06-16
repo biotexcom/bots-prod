@@ -64,4 +64,9 @@ scripts
 !docs/potential
 !docs/call
 !docs/qa
+# Every SKILL_PROJECTS project in scripts/setup_qa_assistant.sh MUST be re-included
+# here, or its flat specs are dropped from the build context and the assistant
+# silently ships without those skills. SKILL_PROJECTS=(call potential qa webapp ad_telegram).
+!docs/webapp
+!docs/ad_telegram
 
