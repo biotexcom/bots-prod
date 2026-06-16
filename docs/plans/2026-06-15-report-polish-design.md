@@ -264,7 +264,7 @@ FINAL task of Execute.
   to the new module layout: the `templates/` package, `event_query.py`, the single
   fold entry, the report-local `FunnelColumn`/`FailureColumn` enums, the fold-once
   optimization, the golden-snapshot test. (Part B adds the caption/suppress flow, the
-  full data-mode shape + scope filters, the pin, the 6h sweep — also in the system
+  full data-mode shape + scope filters, the pin, the idle owner-chat sweep — also in the system
   spec, per §13.1.)
 - Drift-lock suite `tests/libs/docs/` must stay green (Cyrillic only inside RU/UZ
   tables, STRICT-RULE banner present, no duplicated body strings).
@@ -300,7 +300,7 @@ potential/mcp_tools.py                         → §11.2 caption + suppress mar
 qa/features/qa_assistant/templates.py          → §11.2 report_ready_caption (typed)
 qa/features/qa_assistant/handlers/handler.py   → §11.2 suppress Claude's 2nd message
 call_bot/features/trainee/handlers/start.py    → §11.4 pin the owner Home
-libs/scheduler/ (+ a new job module)           → §11.5 6-hourly owner-chat sweep
+libs/scheduler/ (+ a new job module)           → §11.5 idle owner-chat sweep (1h)
 docs/qa/system/assistant-claude.md             → §11.1/11.2/11.3 brain updates
 tests/libs/docs/ (a new drift-lock)            → §11.1 no "trainee" in skill sources
 ```
@@ -345,7 +345,7 @@ Part B:
 - **R7 (§11.2) — the suppress marker hides a FAILURE → silent owner.** Mitigation:
   suppress ONLY when a file was actually sent; failure/empty still replies (§11.2 edge
   + §13.5). A test asserts the failure path still answers.
-- **R8 (§11.5) — the 6h sweep deletes a report file the owner wanted to keep, or
+- **R8 (§11.5) — the idle sweep deletes a report file the owner wanted to keep, or
   deletes the wrong message.** Accepted by design ("keep only the Home"); the owner
   can rebuild any report on demand. Guard: the main Home id is always excluded; a
   per-owner try/except so one failure never wipes the wrong chat or aborts the batch.
@@ -839,7 +839,7 @@ These are NOT optional polish — a task that violates one is incomplete.
    manager spec `docs/qa/report.md` AND the system spec `docs/qa/system/report.md`
    AND the assistant brain `docs/qa/system/assistant-claude.md` are rewritten to
    match the SHIPPED code exactly — every new behaviour (one-message report, the
-   data-mode coverage + scope filters, the pin, the 6h sweep, the «менеджер»
+   data-mode coverage + scope filters, the pin, the idle owner-chat sweep, the «менеджер»
    wording) is described and EXPLAINED (the "why", not just the "what"). No drift,
    no stale claim, no unexplained branch.
 2. **Strict spec style (drift-locked).** Manager spec = English prose + screen
