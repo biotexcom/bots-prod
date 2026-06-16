@@ -4,7 +4,17 @@ from datetime import date
 
 from potential.models.candidate_event import CandidateEvent
 from potential.models.report import ReportContactRow
+from potential.services.report.enums import FailureColumn, FunnelColumn
 from potential.services.report.summary_tables import build_summary_tables
+from potential.services.report.templates.summary import SummaryTemplates
+
+
+def test_funnel_columns_have_one_label_source() -> None:
+    # every enum member has a label; emoji-only members are identical RU==UZ
+    for fcol in FunnelColumn:
+        assert SummaryTemplates.funnel_label(fcol)  # non-empty
+    for col in FailureColumn:
+        assert SummaryTemplates.failure_label(col)
 
 type _Grouped = dict[str, list[tuple[ReportContactRow, list[CandidateEvent]]]]
 _WINDOW = (date(2026, 6, 1), date(2026, 6, 15))

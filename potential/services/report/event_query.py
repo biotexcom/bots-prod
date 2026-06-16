@@ -6,12 +6,30 @@ boundary, contract §1.4)."""
 from __future__ import annotations
 
 from datetime import date
-from typing import Any
+from typing import Any, Literal
 
 from potential.models.candidate_event import CandidateEvent
 from potential.models.enums import EventType
 
 type _Window = tuple[date, date]
+
+# The `kind` of an ACTION_SCHEDULED event (the seven stage kinds in the system).
+type ScheduledKind = Literal[
+    "period_waiting",
+    "coke_course",
+    "analysis",
+    "doctor_1st",
+    "treatment",
+    "doctor_2nd",
+    "other",
+]
+# The reason_code values passed to `cancelled` (the report's cancel checks).
+type CancelReason = Literal[
+    "other_cancelled",
+    "period_cancelled",
+    "no_show",
+    "not_treated",
+]
 
 # Every payload key that can hold a date, scanned by priority (first present
 # wins) — mirrors the advisor HISTORY date-key scan, kills the «?» bug.
@@ -52,14 +70,14 @@ def in_window(events: list[CandidateEvent], window: _Window) -> list[CandidateEv
     return [e for e in events if start <= e.created_at.date() <= end]
 
 
-def scheduled(events: list[CandidateEvent], kind: str) -> bool:
+def scheduled(events: list[CandidateEvent], kind: ScheduledKind) -> bool:
     return any(
         e.event_type == EventType.ACTION_SCHEDULED and e.payload.get("kind") == kind
         for e in events
     )
 
 
-def cancelled(events: list[CandidateEvent], reason: str) -> bool:
+def cancelled(events: list[CandidateEvent], reason: CancelReason) -> bool:
     return any(
         e.event_type == EventType.ACTION_CANCELLED
         and e.payload.get("reason_code") == reason

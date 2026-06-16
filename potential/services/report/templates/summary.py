@@ -7,11 +7,40 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from libs.i18n import _t
+from potential.services.report.enums import FailureColumn, FunnelColumn
 
 # Single source for the «flew» column label (reused by the Воронка funnel header
 # map in summary_tables, so the RU key + UZ never drift apart).
 FLEW_RU: str = "🛫 улетели"
 FLEW_UZ: str = "🛫 uchib ketdi"
+
+# ONE source per summary column → its (RU, UZ) header. Emoji-only columns are
+# identical in both languages; only the worded failure columns carry a real UZ
+# pair (VERBATIM from the card/list code — Mos emas, Davolanmadi …).
+_FUNNEL_LABELS: dict[FunnelColumn, tuple[str, str]] = {
+    FunnelColumn.NEW: ("🆕", "🆕"),
+    FunnelColumn.BOOKMARK: ("🔖", "🔖"),
+    FunnelColumn.PERIOD: ("🌙", "🌙"),
+    FunnelColumn.COKE: ("💊", "💊"),
+    FunnelColumn.ANALYSES: ("🧪", "🧪"),
+    FunnelColumn.TREATMENT: ("🤒", "🤒"),
+    FunnelColumn.DOCTOR_1: ("🥼", "🥼"),
+    FunnelColumn.DOCTOR_2: ("🥼🥼", "🥼🥼"),
+    FunnelColumn.DIF: ("💉", "💉"),
+    FunnelColumn.FLIGHT_RESCHED: ("✈️", "✈️"),
+    FunnelColumn.FLOWN: (FLEW_RU, FLEW_UZ),
+}
+_FAILURE_LABELS: dict[FailureColumn, tuple[str, str]] = {
+    FailureColumn.CANCELLED: ("🔖 Отменено", "🔖 Bekor qilindi"),
+    FailureColumn.PERIOD_REFUSED: ("🌙 Отказ", "🌙 Rad etdi"),
+    FailureColumn.COKE_STOPPED: ("💊 Перестала", "💊 To'xtatdi"),
+    FailureColumn.NO_SHOW: ("🧪 Не пришла", "🧪 Kelmadi"),
+    FailureColumn.NOT_TREATED: ("🤒 Не лечилась", "🤒 Davolanmadi"),
+    FailureColumn.REJECTED: ("🥼 Не подходит", "🥼 Mos emas"),
+    FailureColumn.DONOR_REJECTED: ("🥼🥼 Не подходит (донор)", "🥼🥼 Mos emas (donor)"),
+    FailureColumn.DIF_SKIPPED: ("💉 Не уколола", "💉 Ukol qilmadi"),
+    FailureColumn.NOT_FLOWN: ("✈️ Не улетела", "✈️ Uchmadi"),
+}
 
 
 @dataclass(frozen=True, slots=True)
@@ -63,3 +92,13 @@ class SummaryTemplates:
     @staticmethod
     def source_col() -> str:
         return _t(ru="Источник", uz="Manba")
+
+    @staticmethod
+    def funnel_label(col: FunnelColumn) -> str:
+        ru, uz = _FUNNEL_LABELS[col]
+        return _t(ru=ru, uz=uz)
+
+    @staticmethod
+    def failure_label(col: FailureColumn) -> str:
+        ru, uz = _FAILURE_LABELS[col]
+        return _t(ru=ru, uz=uz)

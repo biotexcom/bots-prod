@@ -24,12 +24,9 @@ from potential.models.list_page import CandidateRow
 from potential.models.report import ReportContactRow
 from potential.services.report import event_query as eq
 from potential.services.report.contact_fold import fold_report_contact
+from potential.services.report.enums import FailureColumn, FunnelColumn
 from potential.services.report.templates.detail import DetailTemplates
-from potential.services.report.templates.summary import (
-    FLEW_RU,
-    FLEW_UZ,
-    SummaryTemplates,
-)
+from potential.services.report.templates.summary import SummaryTemplates
 
 type _Grouped = dict[str, list[tuple[ReportContactRow, list[CandidateEvent]]]]
 type _Window = tuple[date, date]
@@ -50,75 +47,37 @@ class SummaryTables:
     programs: Table
 
 
-# Funnel column COUNTING keys (after Менеджер · Зашло), funnel order, ✈️ / 🛫
-# last. These stable RU keys index the counting dicts; the displayed header is
-# localized via _FUNNEL_UZ / _FAILURE_UZ at render time (emoji-only columns are
-# identical in both languages, so only the worded ones carry a UZ pair). The UZ
-# is taken from the card/list code where it exists (Mos emas, Davolanmadi …).
-_FUNNEL_COLS: tuple[str, ...] = (
-    "🆕",
-    "🔖",
-    "🌙",
-    "💊",
-    "🧪",
-    "🤒",
-    "🥼",
-    "🥼🥼",
-    "💉",
-    "✈️",
-    FLEW_RU,
-)
-_FAILURE_COLS: tuple[str, ...] = (
-    "🔖 Отменено",
-    "🌙 Отказ",
-    "💊 Перестала",
-    "🧪 Не пришла",
-    "🤒 Не лечилась",
-    "🥼 Не подходит",
-    "🥼🥼 Не подходит (донор)",
-    "💉 Не уколола",
-    "✈️ Не улетела",
-)
-_FUNNEL_UZ: dict[str, str] = {FLEW_RU: FLEW_UZ}
-_FAILURE_UZ: dict[str, str] = {
-    "🔖 Отменено": "🔖 Bekor qilindi",
-    "🌙 Отказ": "🌙 Rad etdi",
-    "💊 Перестала": "💊 To'xtatdi",
-    "🧪 Не пришла": "🧪 Kelmadi",
-    "🤒 Не лечилась": "🤒 Davolanmadi",
-    "🥼 Не подходит": "🥼 Mos emas",
-    "🥼🥼 Не подходит (донор)": "🥼🥼 Mos emas (donor)",
-    "💉 Не уколола": "💉 Ukol qilmadi",
-    "✈️ Не улетела": "✈️ Uchmadi",
-}
+# Funnel/failure columns are report-LOCAL enums (potential.services.report.enums);
+# member order == displayed column order; each column's RU/UZ header has ONE
+# source in templates.summary keyed by the enum (no duplicated RU copy here).
+_FUNNEL_COLS: tuple[FunnelColumn, ...] = tuple(FunnelColumn)
+_FAILURE_COLS: tuple[FailureColumn, ...] = tuple(FailureColumn)
 
 
-def _loc(ru: str, uz_map: dict[str, str]) -> str:
-    return _t(ru=ru, uz=uz_map.get(ru, ru))
-
-
-def _funnel_flags(win: list[CandidateEvent], folded: CandidateRow) -> dict[str, bool]:
+def _funnel_flags(
+    win: list[CandidateEvent], folded: CandidateRow
+) -> dict[FunnelColumn, bool]:
     return {
-        "🆕": folded.priority_group == PriorityGroup.NEW,
-        "🔖": folded.card_mode == CardMode.OTHER_ACTIVE,
-        "🌙": eq.scheduled(win, "period_waiting"),
-        "💊": eq.scheduled(win, "coke_course"),
-        "🧪": eq.has(win, EventType.ANALYSIS_SUBMITTED),
-        "🤒": eq.scheduled(win, "treatment"),
-        "🥼": any(
+        FunnelColumn.NEW: folded.priority_group == PriorityGroup.NEW,
+        FunnelColumn.BOOKMARK: folded.card_mode == CardMode.OTHER_ACTIVE,
+        FunnelColumn.PERIOD: eq.scheduled(win, "period_waiting"),
+        FunnelColumn.COKE: eq.scheduled(win, "coke_course"),
+        FunnelColumn.ANALYSES: eq.has(win, EventType.ANALYSIS_SUBMITTED),
+        FunnelColumn.TREATMENT: eq.scheduled(win, "treatment"),
+        FunnelColumn.DOCTOR_1: any(
             e.event_type == EventType.ANALYSIS_RESULT
             and e.payload.get("verdict") in ("ok", "treatment_needed")
             for e in win
         ),
-        "🥼🥼": eq.scheduled(win, "doctor_2nd"),
-        "💉": eq.has(win, EventType.DIF_INJECTED),
-        "✈️": eq.has(win, EventType.FLIGHT_RESCHEDULED),
-        "🛫 улетели": eq.has(win, EventType.FLOWN)
+        FunnelColumn.DOCTOR_2: eq.scheduled(win, "doctor_2nd"),
+        FunnelColumn.DIF: eq.has(win, EventType.DIF_INJECTED),
+        FunnelColumn.FLIGHT_RESCHED: eq.has(win, EventType.FLIGHT_RESCHEDULED),
+        FunnelColumn.FLOWN: eq.has(win, EventType.FLOWN)
         or eq.has(win, EventType.CONTACT_JOINED_PROGRAM),
     }
 
 
-def _failure_flags(win: list[CandidateEvent]) -> dict[str, bool]:
+def _failure_flags(win: list[CandidateEvent]) -> dict[FailureColumn, bool]:
     coke_manual_stop = any(
         e.event_type == EventType.ACTION_CANCELLED
         and e.payload.get("reason_code") == "stopped_coke"
@@ -126,23 +85,23 @@ def _failure_flags(win: list[CandidateEvent]) -> dict[str, bool]:
         for e in win
     )
     return {
-        "🔖 Отменено": eq.cancelled(win, "other_cancelled"),
-        "🌙 Отказ": eq.cancelled(win, "period_cancelled"),
-        "💊 Перестала": coke_manual_stop,
-        "🧪 Не пришла": eq.cancelled(win, "no_show"),
-        "🤒 Не лечилась": eq.cancelled(win, "not_treated"),
-        "🥼 Не подходит": any(
+        FailureColumn.CANCELLED: eq.cancelled(win, "other_cancelled"),
+        FailureColumn.PERIOD_REFUSED: eq.cancelled(win, "period_cancelled"),
+        FailureColumn.COKE_STOPPED: coke_manual_stop,
+        FailureColumn.NO_SHOW: eq.cancelled(win, "no_show"),
+        FailureColumn.NOT_TREATED: eq.cancelled(win, "not_treated"),
+        FailureColumn.REJECTED: any(
             e.event_type == EventType.ANALYSIS_RESULT
             and e.payload.get("verdict") == "rejected"
             for e in win
         ),
-        "🥼🥼 Не подходит (донор)": any(
+        FailureColumn.DONOR_REJECTED: any(
             e.event_type == EventType.ANALYSIS_DONOR_RESULT
             and e.payload.get("verdict") == "rejected"
             for e in win
         ),
-        "💉 Не уколола": eq.has(win, EventType.DIF_SKIPPED),
-        "✈️ Не улетела": eq.has(win, EventType.NOT_FLOWN),
+        FailureColumn.DIF_SKIPPED: eq.has(win, EventType.DIF_SKIPPED),
+        FailureColumn.NOT_FLOWN: eq.has(win, EventType.NOT_FLOWN),
     }
 
 
@@ -199,10 +158,10 @@ def build_summary_tables(grouped: _Grouped, *, window: _Window) -> SummaryTables
             if eq.has(win, EventType.ADDED_TO_PIPELINE):
                 entered += 1
             ff = _funnel_flags(win, folded)
-            for col, hit in ff.items():
-                f_row[col] += int(hit)
-            for col, hit in _failure_flags(win).items():
-                fail_row[col] += int(hit)
+            for fcol, f_hit in ff.items():
+                f_row[fcol] += int(f_hit)
+            for xcol, x_hit in _failure_flags(win).items():
+                fail_row[xcol] += int(x_hit)
             archived = eq.has(win, EventType.CONTACT_ARCHIVED)
             returned = eq.has(win, EventType.CONTACT_RETURNED_TO_QUEUE)
             if archived or returned:
@@ -218,10 +177,10 @@ def build_summary_tables(grouped: _Grouped, *, window: _Window) -> SummaryTables
             bucket = src_counts.setdefault(src, [0, 0])
             if eq.has(win, EventType.ADDED_TO_PIPELINE):
                 bucket[0] += 1
-            if ff["🛫 улетели"]:
+            if ff[FunnelColumn.FLOWN]:
                 bucket[1] += 1
 
-        flown = f_row["🛫 улетели"]
+        flown = f_row[FunnelColumn.FLOWN]
         funnel_rows.append(
             [manager, entered, *[f_row[c] for c in _FUNNEL_COLS], _conv(flown, entered)]
         )
@@ -229,10 +188,10 @@ def build_summary_tables(grouped: _Grouped, *, window: _Window) -> SummaryTables
         exit_rows.append([manager, *ex])
         program_rows.append([manager, *prog])
         entered_tot += entered
-        for c in _FUNNEL_COLS:
-            f_tot[c] += f_row[c]
-        for c in _FAILURE_COLS:
-            fail_tot[c] += fail_row[c]
+        for fc in _FUNNEL_COLS:
+            f_tot[fc] += f_row[fc]
+        for xc in _FAILURE_COLS:
+            fail_tot[xc] += fail_row[xc]
         exit_tot = [a + b for a, b in zip(exit_tot, ex, strict=True)]
         prog_tot = [a + b for a, b in zip(prog_tot, prog, strict=True)]
 
@@ -242,7 +201,7 @@ def build_summary_tables(grouped: _Grouped, *, window: _Window) -> SummaryTables
             total,
             entered_tot,
             *[f_tot[c] for c in _FUNNEL_COLS],
-            _conv(f_tot["🛫 улетели"], entered_tot),
+            _conv(f_tot[FunnelColumn.FLOWN], entered_tot),
         ]
     )
     failure_rows.append([total, *[fail_tot[c] for c in _FAILURE_COLS]])
@@ -267,13 +226,16 @@ def build_summary_tables(grouped: _Grouped, *, window: _Window) -> SummaryTables
             headers=[
                 mgr,
                 entered_h,
-                *[_loc(c, _FUNNEL_UZ) for c in _FUNNEL_COLS],
+                *[SummaryTemplates.funnel_label(c) for c in _FUNNEL_COLS],
                 conv_h,
             ],
             rows=funnel_rows,
         ),
         failures=Table(
-            headers=[mgr, *[_loc(c, _FAILURE_UZ) for c in _FAILURE_COLS]],
+            headers=[
+                mgr,
+                *[SummaryTemplates.failure_label(c) for c in _FAILURE_COLS],
+            ],
             rows=failure_rows,
         ),
         exits=Table(
