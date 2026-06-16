@@ -4,7 +4,28 @@
 **Project:** potential
 **Status:** scoped (design only — Plan + Execute pending)
 **Origin:** deferred follow-ups from the `report-polish` post-work PR-review
-(pr-test-analyzer Important findings #1/#2; type-design suggestions #6/#8c).
+(pr-test-analyzer Important findings #1/#2; type-design suggestions #6/#8c) + a
+dev-test display bug found 2026-06-16 (Part C below).
+
+---
+
+## Part C — fix the 🔖 emoji that renders as tofu in Excel (dev-test 2026-06-16)
+
+The «📊 Сбои» (failures) table header column **«🔖 Отменено»** (`FailureColumn.CANCELLED`)
+and the **🔖** funnel column show as boxes/«иероглифы» in the owner's Excel viewer. The
+code writes the CORRECT bytes (`'🔖 Отменено'`, U+1F516 + Cyrillic — verified), so this
+is NOT data corruption — the **🔖 (U+1F516) glyph is absent from that Excel font** while
+the other report emoji (🌙💊🧪🤒🥼💉✈️🆕) render. Fix: in
+`potential/services/report/templates/summary.py` replace 🔖 in BOTH labels (the
+`FailureColumn.CANCELLED` failure label AND the matching funnel column) with a glyph that
+renders reliably in Excel and is sensible for "cancelled" (pick during Execute; 🔖
+"bookmark" is also semantically odd for «Отменено»). This changes the .xlsx output →
+**update the golden snapshot + the RU/UZ "All strings" table** in the same task; it is a
+drift-locked spec change, NOT an inline hack.
+
+NOTE (owner decision 2026-06-16): the «Источник = —» for form/manually-added girls is NOT
+a bug to fix — the entry method already shows in the «Заявка» column («Добавлена
+вручную»). Leave as-is.
 
 ---
 
