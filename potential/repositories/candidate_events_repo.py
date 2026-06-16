@@ -28,9 +28,14 @@ def _normalize_payload(raw: Any) -> dict[str, Any]:
         try:
             parsed = json.loads(raw)
         except (ValueError, TypeError):
-            return {}
+            parsed = None
         if isinstance(parsed, dict):
             return parsed
+    # Unrecoverable shape (not a dict, not an object-encoding string). Recover to
+    # {} so one malformed row never crashes a read, but log at ERROR — mirrors
+    # _row_to_event's drift log so TelegramErrorHandler forwards it to the topic
+    # (no silent payload corruption; logging.md §5, prod incident 2026-06-15).
+    logger.error("candidate_event_payload_unrecoverable", raw_type=type(raw).__name__)
     return {}
 
 

@@ -272,8 +272,8 @@ def _apply_scope(
             (contact, evs)
             for contact, evs in items
             if (needle is None or needle in (contact.name or "").casefold())
-            and not (only_overdue and not is_overdue(folded_by_id[contact.id], end))
-            and not (only_donors and contact.program_type not in _DONOR_PROGRAMS)
+            and (not only_overdue or is_overdue(folded_by_id[contact.id], end))
+            and (not only_donors or contact.program_type in _DONOR_PROGRAMS)
         ]
         if kept:
             scoped[mgr_name] = kept

@@ -1,5 +1,6 @@
-"""Bilingual detail-row tokens for the .xlsx (docs/qa/system/report.md «Display
-tokens»). The report renders in the REQUESTING manager's language — every label
+"""Bilingual detail-row tokens for the .xlsx (docs/qa/system/report.md
+§«Report shape — column → event source»). The report renders in the REQUESTING
+manager's language — every label
 goes through `_t(ru=…, uz=…)` and reads the per-request `_lang_var` (set by
 LangMiddleware, copied into the asyncio.to_thread build). Icons are identical to
 the screens (ActionIcon / status_circle). The Uzbek for medical/action terms is

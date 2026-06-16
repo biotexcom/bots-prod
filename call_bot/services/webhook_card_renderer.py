@@ -12,10 +12,9 @@ import asyncio
 
 import asyncpg
 import httpx
-import stamina
 import structlog
 from aiogram import Bot
-from aiogram.exceptions import TelegramAPIError, TelegramNetworkError
+from aiogram.exceptions import TelegramAPIError
 from redis.exceptions import RedisError
 
 from call_bot.errors import ContactNotFoundError
@@ -114,26 +113,19 @@ class WebhookCardRenderer:
         # _lang_var at call time — is the ONLY legitimate language source here.
         # This is the single site allowlisted by test_render_lang_override_drift.
         _lang_var.set(data.call_state.lang)
-        # Render is best-effort: webhook state is already persisted. Retry ONCE
-        # on a transient TelegramNetworkError (TCP blip — connection reset /
-        # timeout) via stamina; permanent errors (TelegramBadRequest, etc.) are
-        # not retried. Exhausted network errors fall into the except below
-        # (TelegramNetworkError is a TelegramAPIError). Programmer bugs propagate.
+        # Render is best-effort: webhook state is already persisted. render_card
+        # self-heals on a transient TelegramNetworkError via its own bounded
+        # stamina retry (§11.7) — this layer must NOT wrap it in a second retry
+        # (the budgets would multiply). A permanent error (TelegramBadRequest) or
+        # an exhausted network error (TelegramNetworkError is a TelegramAPIError)
+        # falls into the except below. Programmer bugs propagate.
         try:
-            async for attempt in stamina.retry_context(
-                on=TelegramNetworkError,
-                attempts=2,
-                wait_initial=1.0,
-                wait_max=1.0,
-                wait_jitter=0.0,
-            ):
-                with attempt:
-                    await render_card(
-                        self._bot,
-                        telegram_id,
-                        data,
-                        webapp_url=self._settings.call.webapp_url,
-                    )
+            await render_card(
+                self._bot,
+                telegram_id,
+                data,
+                webapp_url=self._settings.call.webapp_url,
+            )
             await self._main_msg.sync_obzvon_anchor(telegram_id)
         except (TelegramAPIError, httpx.HTTPError, RedisError):
             logger.exception(

@@ -2,7 +2,7 @@
 
 Walks `candidate_events` chronologically into one structured row per action, with
 `↳` sub-rows for reschedules/extensions and exit rows last (docs/qa/system/
-report.md §«Columns»/§«Row rules»/§«Exit rows»). The girl-level flags (💤 idle)
+report.md §«Report shape — column → event source»). The girl-level flags (💤 idle)
 come from the folded `CandidateRow` (reuse, never re-derive — the fold is the
 single source). Per-row closed status is a local per-event literal mapping
 (🟢/❌/🔴); the live open status (🟡/🟠) is computed inline from the fold's due
@@ -11,8 +11,9 @@ matches the screens 1:1.
 
 Known scope (MCP1): a stage shows ONE block (the current cycle); the live
 status + close sit on the block's LAST row, earlier reschedule rows keep their
-date with `Status = —` (docs/qa/system/report.md «Row rules» §2). The COC
-`Day` + start come from the folded `CokeState` so they match the card exactly.
+date with `Status = —` (docs/qa/system/report.md
+§«Report shape — column → event source»). The COC `Day` + start come from the
+folded `CokeState` so they match the card exactly.
 """
 
 from __future__ import annotations
@@ -546,13 +547,6 @@ def _coke_open_status(coke: CokeState) -> str:
     return "🟠" if coke.coke_day > total else "🟡"
 
 
-def _entry_disposition(events: list[CandidateEvent]) -> str | None:
-    for ev in events:
-        if ev.event_type == EventType.ADDED_TO_PIPELINE:
-            return ev.payload.get("disposition")
-    return None
-
-
 def _has_actions(events: list[CandidateEvent]) -> bool:
     return any(ev.event_type != EventType.ADDED_TO_PIPELINE for ev in events)
 
@@ -565,7 +559,8 @@ def _flatten(
     exits: list[_Line],
 ) -> list[RowOut]:
     # Live status sits on the last row of each block; earlier rows keep their
-    # date with Status = — (docs/qa/system/report.md «Row rules» §2).
+    # date with Status = — (docs/qa/system/report.md
+    # §«Report shape — column → event source»).
     lines: list[_Line] = []
     for block in blocks:
         for i, line in enumerate(block.lines):
@@ -574,7 +569,7 @@ def _flatten(
             lines.append(line)
     lines.extend(exits)
 
-    disp = _entry_disposition(events)
+    disp = eq.disposition(events)
     # 💤 idle: a flag right on the name (owner decision 2026-06-15) — but ONLY for
     # a girl still IN the pipeline. A girl who left (↩/🗑/🔄 exit row) or joined the
     # program / was rejected also folds to "no open step", yet she is gone, not

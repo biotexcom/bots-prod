@@ -1,6 +1,6 @@
 """Bilingual summary-sheet titles + column labels for the .xlsx
-(docs/qa/system/report.md «Sheet 1»). Dataclass-template style per templates.md
-CRITICAL #2/#3 — every label goes through `_t(ru=…, uz=…)`."""
+(docs/qa/system/report.md §«The build pipeline»). Dataclass-template style per
+templates.md CRITICAL #2/#3 — every label goes through `_t(ru=…, uz=…)`."""
 
 from __future__ import annotations
 

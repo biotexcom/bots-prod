@@ -1,5 +1,5 @@
-"""Sheet-1 summary tables for the .xlsx (docs/qa/system/report.md §«Sheet 1» +
-design §«Sheet 1 — the 5 tables»). Each cell = the number of DISTINCT girls who
+"""Sheet-1 summary tables for the .xlsx (docs/qa/system/report.md
+§«The build pipeline»). Each cell = the number of DISTINCT girls who
 had that event in the window (NOT an event count). Column order = funnel
 progression with ✈️ Вылет LAST (decision 2). State-at-window-end columns
 (🆕/🔖) read the folded `CandidateRow` (reuse the fold). 🛫 counts `flown` OR
@@ -111,7 +111,7 @@ def _conv(flown: int, entered: int) -> str:
 
 def summary_to_sheets(tables: SummaryTables) -> list[SheetSpec]:
     """One sheet per summary table; the first is «📊 Сводка» (the headline
-    funnel) so the workbook opens on it (docs/qa/system/report.md §«Sheet 1»;
+    funnel) so the workbook opens on it (docs/qa/system/report.md §«The build pipeline»;
     the SheetSpec model is one-header-per-sheet, so the 5 tables become 5
     sheets rather than stacked on a single sheet)."""
     titled = [
@@ -164,7 +164,8 @@ def build_summary_tables(
                 if folded is not None
                 else fold_report_contact(contact, events, end)
             )
-            if eq.has(win, EventType.ADDED_TO_PIPELINE):
+            entered_now = eq.has(win, EventType.ADDED_TO_PIPELINE)
+            if entered_now:
                 entered += 1
             ff = _funnel_flags(win, folded_row)
             for fcol, f_hit in ff.items():
@@ -184,7 +185,7 @@ def build_summary_tables(
                 manually_added=eq.disposition(events) == "manually_added",
             )
             bucket = src_counts.setdefault(src, [0, 0])
-            if eq.has(win, EventType.ADDED_TO_PIPELINE):
+            if entered_now:
                 bucket[0] += 1
             if ff[FunnelColumn.FLOWN]:
                 bucket[1] += 1

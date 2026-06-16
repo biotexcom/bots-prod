@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
+from pathlib import Path
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
-import stamina
 from aiogram import Bot
 from aiogram.exceptions import TelegramBadRequest, TelegramNetworkError
 from aiogram.methods import GetMe
@@ -198,13 +198,18 @@ async def test_contact_not_found_logged_and_swallowed(
     await svc.render_if_active(111, 42)
 
 
-async def test_render_retries_once_on_network_error(
+async def test_render_network_error_logged_no_double_retry(
     session_mock: AsyncMock,
     card_fetcher_mock: AsyncMock,
     bot_mock: MagicMock,
     settings_obj: Settings,
     main_msg_mock: AsyncMock,
 ) -> None:
+    # The webhook layer must NOT wrap render_card in its own retry: render_card
+    # self-heals on a transient TelegramNetworkError via its own bounded stamina
+    # retry (§11.7; see test_render_card_retry.py). Nesting the two would multiply
+    # the attempt budget (2x3). An exhausted/escaping network error (a
+    # TelegramAPIError) is caught here and logged once — render_card called ONCE.
     fake_data = MagicMock()
     fake_data.call_state.lang = "ru"
     card_fetcher_mock.get_card_data = AsyncMock(return_value=fake_data)
@@ -212,41 +217,14 @@ async def test_render_retries_once_on_network_error(
         card_fetcher_mock, bot_mock, session_mock, settings_obj, main_msg_mock
     )
 
-    render = AsyncMock(side_effect=[_net_error(), None])
+    render = AsyncMock(side_effect=_net_error())
     with (
         patch("call_bot.services.webhook_card_renderer.render_card", new=render),
-        stamina.set_testing(True, attempts=2),  # conftest caps to 1 — override
         capture_logs() as logs,
     ):
         await svc.render_if_active(111, 42)
 
-    assert render.await_count == 2
-    assert not any(e["event"] == "webhook_render_failed" for e in logs)
-
-
-async def test_render_logs_failed_after_retry_exhausted(
-    session_mock: AsyncMock,
-    card_fetcher_mock: AsyncMock,
-    bot_mock: MagicMock,
-    settings_obj: Settings,
-    main_msg_mock: AsyncMock,
-) -> None:
-    fake_data = MagicMock()
-    fake_data.call_state.lang = "ru"
-    card_fetcher_mock.get_card_data = AsyncMock(return_value=fake_data)
-    svc = WebhookCardRenderer(
-        card_fetcher_mock, bot_mock, session_mock, settings_obj, main_msg_mock
-    )
-
-    render = AsyncMock(side_effect=[_net_error(), _net_error()])
-    with (
-        patch("call_bot.services.webhook_card_renderer.render_card", new=render),
-        stamina.set_testing(True, attempts=2),
-        capture_logs() as logs,
-    ):
-        await svc.render_if_active(111, 42)
-
-    assert render.await_count == 2
+    assert render.await_count == 1  # no second (outer) retry around render_card
     assert any(e["event"] == "webhook_render_failed" for e in logs)
 
 
@@ -267,58 +245,27 @@ async def test_render_no_retry_on_bad_request(
     render = AsyncMock(side_effect=_bad_request())
     with (
         patch("call_bot.services.webhook_card_renderer.render_card", new=render),
-        stamina.set_testing(True, attempts=2),  # still 1 call — BadRequest not in on=
         capture_logs() as logs,
     ):
         await svc.render_if_active(111, 42)
 
-    assert render.await_count == 1
+    assert render.await_count == 1  # BadRequest is not retried by render_card either
     assert any(e["event"] == "webhook_render_failed" for e in logs)
 
 
-async def test_render_retry_configured_two_attempts_network_only(
-    session_mock: AsyncMock,
-    card_fetcher_mock: AsyncMock,
-    bot_mock: MagicMock,
-    settings_obj: Settings,
-    main_msg_mock: AsyncMock,
-) -> None:
-    """Pin the production retry contract: render is retried with attempts=2
-    (one retry) scoped to TelegramNetworkError. The other tests wrap the call
-    in stamina.set_testing(..., attempts=2), which overrides the live attempt
-    count — so they cannot catch a regression of attempts=2 -> attempts=1 (the
-    exact 2026-05-18 stuck-card incident). This asserts the config the
-    production code passes to stamina directly, killing that mutant."""
-    fake_data = MagicMock()
-    fake_data.call_state.lang = "ru"
-    card_fetcher_mock.get_card_data = AsyncMock(return_value=fake_data)
-    svc = WebhookCardRenderer(
-        card_fetcher_mock, bot_mock, session_mock, settings_obj, main_msg_mock
-    )
-
-    captured: dict[str, object] = {}
-    real_retry_context = stamina.retry_context
-
-    def spy(*args: object, **kwargs: object) -> object:
-        captured.update(kwargs)
-        return real_retry_context(*args, **kwargs)  # type: ignore[arg-type]
-
-    with (
-        patch("call_bot.services.webhook_card_renderer.render_card", new=AsyncMock()),
-        patch(
-            "call_bot.services.webhook_card_renderer.stamina.retry_context",
-            side_effect=spy,
-        ),
-    ):
-        await svc.render_if_active(111, 42)
-
-    assert captured["attempts"] == 2
-    assert captured["on"] is TelegramNetworkError
-    # Fixed ~1s backoff: a transient webhook render must not stall on jitter
-    # or an unbounded wait.
-    assert captured["wait_initial"] == 1.0
-    assert captured["wait_max"] == 1.0
-    assert captured["wait_jitter"] == 0.0
+def test_webhook_does_not_double_wrap_render_retry() -> None:
+    """Drift-lock: the transient-network retry lives in EXACTLY ONE place —
+    render_card (§11.7). If the webhook renderer re-introduces its own stamina
+    retry around render_card, the attempt budgets multiply (2x3=6) and the
+    CALL_END handler can block far longer than intended (the 2026-05-18
+    stuck-card incident is now guarded by render_card's attempts=3 >= the old
+    webhook attempts=2). Keep retry single-sourced."""
+    src = (
+        Path(__file__).resolve().parents[3]
+        / "call_bot/services/webhook_card_renderer.py"
+    ).read_text(encoding="utf-8")
+    assert "retry_context" not in src
+    assert "import stamina" not in src
 
 
 async def test_sync_obzvon_anchor_called_on_successful_render(

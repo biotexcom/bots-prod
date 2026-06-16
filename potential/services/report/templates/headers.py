@@ -1,6 +1,7 @@
 """Detail-sheet column headers for the .xlsx (docs/qa/system/report.md
-«Columns»). Dataclass-template style per templates.md CRITICAL #2/#3 — every
-string goes through `_t(ru=…, uz=…)` and reads the per-request `_lang_var`."""
+§«Report shape — column → event source»). Dataclass-template style per
+templates.md CRITICAL #2/#3 — every string goes through `_t(ru=…, uz=…)` and
+reads the per-request `_lang_var`."""
 
 from __future__ import annotations
 

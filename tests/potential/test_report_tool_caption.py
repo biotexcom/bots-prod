@@ -4,6 +4,7 @@ failure branches leave the signal unset (so Claude still narrates them)."""
 
 from __future__ import annotations
 
+import json
 from typing import cast
 from unittest.mock import AsyncMock, MagicMock
 
@@ -75,3 +76,33 @@ async def test_build_failure_leaves_signal_unset() -> None:
     out = await _run({"start": "2026-06-01", "end": "2026-06-15", "mode": "file"}, ctx)
     assert out.get("is_error") is True
     assert signals.delivered_message_id is None  # apology reaches the owner
+
+
+@pytest.mark.asyncio
+async def test_invalid_date_returns_clarify_not_error() -> None:
+    # A malformed Claude-supplied date is a clarification case, not a failure:
+    # the tool returns a `clarify:` text (NOT is_error) and never touches the
+    # service. The `clarify:` prefix is what the brain keys on to ask the owner.
+    svc = AsyncMock()
+    ctx = _ctx(svc, ToolSignals())
+    out = await _run({"start": "not-a-date", "end": "2026-06-15"}, ctx)
+    assert out["content"][0]["text"].startswith("clarify:")
+    assert out.get("is_error") is not True
+    svc.build_file.assert_not_awaited()
+    svc.compact_data.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_mode_data_returns_json_payload() -> None:
+    # mode=data returns compact_data as a JSON text block (Claude answers
+    # pointwise) — it must NOT build/send a file.
+    svc = AsyncMock()
+    svc.compact_data.return_value = {"Сабина": {"girls": [], "summary": {}}}
+    ctx = _ctx(svc, ToolSignals())
+    out = await _run({"start": "2026-06-01", "end": "2026-06-15", "mode": "data"}, ctx)
+    assert out.get("is_error") is not True
+    assert json.loads(out["content"][0]["text"]) == {
+        "Сабина": {"girls": [], "summary": {}}
+    }
+    svc.compact_data.assert_awaited_once()
+    svc.build_file.assert_not_awaited()

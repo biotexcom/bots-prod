@@ -1,9 +1,10 @@
 """Order girls within a manager's detailed sheet (owner decision 2026-06-15):
 
     ✈️🟢 flown (joined the program) — TOP
-    → active, by the FURTHEST stage reached this cycle (overdue first within a stage)
+    → active AND 💤 idle, by the FURTHEST stage reached this cycle (overdue first
+      within a stage; an idle girl has no open due, so she sinks to the bottom of
+      her own stage — she is NOT a separate tier below fresh)
     → 🆕 fresh (entry only)
-    → 💤 idle (all closed, nothing open)
     → ↩️ returned to calling
     → 🗑 archived / doctor-1 reject — bottom
 

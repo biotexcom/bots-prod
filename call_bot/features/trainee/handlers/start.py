@@ -11,6 +11,10 @@ Pre-flight steps:
 Then re-render-or-build: a present Redis batch (even an empty "all closed"
 list) is re-rendered as-is from Redis (no DB); only an absent batch (first
 /start ever, or post-reset) triggers load_batch → install_main.
+
+Role fork: an OWNER /start does NOT run the trainee dialing flow — it sends and
+pins the ❓ assistant Home, sets the QA question state, and returns early (MCP1,
+§11.4).
 """
 
 from __future__ import annotations
