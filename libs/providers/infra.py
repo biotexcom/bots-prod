@@ -6,6 +6,7 @@ import asyncpg
 import structlog
 from aiogram import Bot
 from aiogram.client.default import DefaultBotProperties
+from aiogram.client.session.aiohttp import AiohttpSession
 from aiogram.enums import ParseMode
 from dishka import Provider, Scope, provide
 from redis.asyncio import Redis
@@ -61,9 +62,18 @@ class InfraProvider(Provider):
         link_preview_is_disabled=True removes the auto web-preview plashka that
         Telegram renders for the wa.me/t.me marker links on contact cards. The
         💬/📱 markers stay clickable; no business message relies on a preview.
+
+        §11.8: a global session timeout strictly < the 60s FSM events_isolation
+        lock TTL. Any hung Telegram call (send/edit/delete) now fails at ~28s — the
+        handler unwinds and releases the lock while still owned → LockNotOwnedError
+        cannot occur. Covers the card edit too (supersedes a per-call timeout). 28s
+        is well above any legitimate call incl. the ~30 KB xlsx send_document.
         """
+        session = AiohttpSession(timeout=28)
+        logger.info("bot_session_timeout_set", timeout_s=28)
         return Bot(
             token=settings.bot_token,
+            session=session,
             default=DefaultBotProperties(
                 parse_mode=ParseMode.HTML,
                 link_preview_is_disabled=True,
