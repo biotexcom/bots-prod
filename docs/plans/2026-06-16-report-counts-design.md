@@ -282,6 +282,50 @@ The "how to handle this data" rules live in the EXISTING brain spec (→ generat
 - `docs/qa/report.md` + `docs/qa/system/report.md` — spec sync.
 - Tests mirroring the above.
 
+## 12. Non-regression + quality guarantees (owner asks 2026-06-16)
+
+**Only adds — does not break existing behaviour.**
+- `report_potential` (file/data), `_apply_scope`, the .xlsx output, `detailed_rows`,
+  `summary_tables` — all CALLED, never modified. The **golden snapshot test must stay
+  green** = machine proof the report FILE is byte-for-content unchanged.
+- `girl_sort._furthest_stage_rank` and the sort are UNCHANGED — the Plan only ADDS a
+  `rank → FunnelColumn` lookup beside it.
+- **TRAP guarded:** the 💤-idle bucket needs a label, but it MUST be a standalone template
+  string (e.g. `SummaryTemplates.idle_now_label()`), **NOT** a new `FunnelColumn` member —
+  adding a member would inject a 💤 column into the Excel funnel sheet (regression). Only
+  the existing `FunnelColumn` labels are reused (via `funnel_label`) for the stage/🆕
+  buckets; 💤 is separate.
+- The only intentional behaviour changes: assistant model Sonnet→**Opus** (owner choice)
+  and the brain gets ADDITIVE routing rules (existing per-girl/file answers keep working).
+
+**Duplication → extracted + reused, not copied.**
+- Reuses `_pull`, `build_summary_tables` + `_summary_for_manager`, `_furthest_stage_rank`,
+  `validate_window`, `SummaryTemplates`, the MCP `register()`/`ToolContext` pattern, and
+  the tool error pattern — zero re-implementation.
+- The one NEW thing (the rank→stage map) is the SINGLE source for that mapping, **co-located
+  with `_furthest_stage_rank`** so the two never drift, **+ a drift-lock test** asserting
+  the map covers exactly ranks 0–8.
+
+**Built for scale / optimization / strict typing (project standards).**
+- **Scale:** `<domain>_counts` naming + per-tool description → MCP2 adds `obzvon_counts`
+  with zero brain bloat. The rank→FunnelColumn map + `compact_counts` are Потенциальные-
+  local; the pattern (not the code) is what obzvon copies.
+- **Optimization:** ONE DB pull (reuse `_pull`), fold each girl ONCE, count — no N+1, no
+  second query; CPU-bound fold+count off the event loop via `asyncio.to_thread` (match the
+  report build); output ~300 tokens. Roster zero-fill is an in-memory union, no extra pull
+  beyond the (already-needed) active-manager list.
+- **Strict typing:** the counts result is a TYPED shape (a frozen dataclass / `TypedDict`
+  with `slots` per project style), NOT a bare `dict[str, Any]`; `compact_counts` returns it
+  and the tool serialises at the boundary — mypy strict clean.
+- **Feature reuse:** the `now` labels, the summary numbers, the fold, the window guard, the
+  tool/registry/error scaffolding are all the EXISTING features — this phase is ~one new
+  service method + one new tool + a label + brain text.
+
+> Honesty: I covered every edge case I could identify (§11) and the break-risks above; the
+> Plan step re-reviews ("what did we miss?") and the listed tests + golden lock them. I do
+> not claim mathematical completeness — but current behaviour is protected by the golden
+> snapshot + "only-additive" rule.
+
 ## 11. Edge cases (checked 2026-06-16)
 - **Girl at multiple open stages** → counted ONCE at her furthest open stage (§2 strict
   order). No double-count.
