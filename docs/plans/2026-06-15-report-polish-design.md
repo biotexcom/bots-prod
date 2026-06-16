@@ -17,16 +17,16 @@ golden snapshot stays valid throughout (verified per-fix in §11).
 Clean up the code WRITTEN IN THIS SESSION for the Потенциальные .xlsx report (the
 `report_potential` MCP tool) — move strings to templates, kill duplication, add
 enum/Literal typing, fold each girl once — **without changing the generated
-report** (Part A, §1–§8) — AND ship six approved owner behaviour fixes for the
-assistant/owner surface (Part B, §11). Add the tests the session's new behaviour is
-currently missing.
+report** (Part A, §1–§8) — AND ship EIGHT approved fixes found this session (Part B,
+§11.1–§11.8: assistant/owner-surface behaviour + three infra/resilience fixes). Add
+the tests the session's new behaviour is currently missing.
 
 How a new session reads this:
 1. Read §1 HARD CONTRACT — the Part A refactor must not change the .xlsx and must
    not touch the normalizer / shared fold / shared enums.
 2. Read §13 CROSS-CUTTING MANDATORY — applies to EVERY task in BOTH parts (specs =
    code 100%, strict spec style, logging on every new path, DRY, edge cases).
-3. Part A = §3–§8 (refactor). Part B = §11.1–§11.5 (behaviour fixes), each
+3. Part A = §3–§8 (refactor). Part B = §11.1–§11.8 (fixes found this session), each
    self-contained with its own root cause + fix + tests + spec/brain updates.
 4. §12 Definition of done is the final checklist for BOTH parts.
 
@@ -87,8 +87,11 @@ OUT of scope (explicit):
 - The LLM normalizer (`potential/services/llm_normalizer.py`) — untouched. (§11.3
   touches `compact_data`, a DIFFERENT module — do not confuse them.)
 - The shared fold `track_state/fold.py` and all shared project enums — untouched.
-- The card / list / обзвон surfaces and the 📊 BUTTON report path — untouched
-  (§11.2 is the TYPED path only; the button path stays as-is).
+- The card / list / обзвон surfaces' BEHAVIOUR + the 📊 BUTTON report path —
+  untouched (§11.2 is the TYPED path only; the button path stays as-is). EXCEPTION:
+  §11.7 wraps the обзвон card RENDER in a retry and §11.8 sets the global bot session
+  timeout — both are resilience fixes that change HOW a render is delivered, NEVER
+  WHAT the card shows. No card content/layout changes.
 - `libs/excel/workbook.py`, `libs/common/report_window.py` — used as-is, not changed.
 - The "orphaned hot/warm girls without a manager" report-coverage gap found this
   session — NOT fixed here (it is a separate product decision; explicitly deferred).
@@ -302,7 +305,14 @@ qa/features/qa_assistant/handlers/handler.py   → §11.2 suppress Claude's 2nd 
 call_bot/features/trainee/handlers/start.py    → §11.4 pin the owner Home
 libs/scheduler/ (+ a new job module)           → §11.5 idle owner-chat sweep (1h)
 docs/qa/system/assistant-claude.md             → §11.1/11.2/11.3 brain updates
-tests/libs/docs/ (a new drift-lock)            → §11.1 no "trainee" in skill sources
+tests/libs/docs/ (new drift-locks)             → §11.1 no "trainee" in skill sources;
+                                                 §11.6 .dockerignore ↔ SKILL_PROJECTS
+.dockerignore                                  → §11.6 re-include webapp/ad_telegram
+                                                 (DONE 7f33be18) — guard in setup script
+scripts/setup_qa_assistant.sh                  → §11.6 per-project "0 skills" build guard
+call_bot/features/trainee/render_card.py (+ edit helper) → §11.7 retry on render
+libs/providers/infra.py::InfraProvider.bot     → §11.8 AiohttpSession timeout ~25–30s
+RedisQASession + the sweep job module          → §11.5 last_activity stamp + idle sweep
 ```
 
 Files affected (for the Plan's skill-checklist audit) — covers BOTH parts:
@@ -361,10 +371,12 @@ Part B:
 
 ## 11. PART B — OWNER BEHAVIOUR FIXES (approved 2026-06-15)
 
-> FIVE approved behaviour fixes for the assistant/owner surface. **Each one is
-> verified NOT to change the .xlsx grid** (they touch captions / the data-mode JSON
-> / the owner `/start` / a scheduled job / the assistant brain — never the workbook
-> cells), so the Part A golden snapshot (§7.1.1) stays valid and is NOT re-captured.
+> EIGHT approved fixes found this session — §11.1–§11.5 on the assistant/owner
+> surface, §11.6–§11.8 infra/resilience (skill packaging, render retry, bot timeout).
+> **Each one is verified NOT to change the .xlsx grid** (they touch captions / the
+> data-mode JSON / the owner `/start` / a scheduled job / the assistant brain /
+> packaging / the render+session timeout — never the workbook cells), so the Part A
+> golden snapshot (§7.1 item 1) stays valid and is NOT re-captured.
 > Each fix carries its own root cause, the exact fix, the spec/brain update, and the
 > tests. They are independent of the Part A refactor and of each other.
 >
@@ -446,7 +458,8 @@ simply stay silent today). The button path
 (`report_handler.build_and_send`) already does it right: file WITH
 `caption=QATemplates.report_caption(...)`, no Claude text.
 
-**Fix (behaviour change — re-capture the golden baseline after):**
+**Fix (behaviour change — the .xlsx is UNCHANGED, so the golden snapshot stays valid;
+this changes only the Telegram message/caption):**
 1. New caption template `QATemplates.report_ready_caption(period_phrase)` = the full
    two-sentence text above (RU + UZ via `_t`), used by the TYPED path only. The
    button path keeps its existing `report_caption` UNCHANGED (out of scope).
@@ -738,8 +751,9 @@ Golden xlsx UNAFFECTED.
 
 **Tests:** render retries on `TelegramNetworkError` and succeeds on attempt 2 (no
 ERROR logged); a persistent failure logs `background_render_failed` AFTER the retries
-are exhausted; the card edit passes the shorter `request_timeout`. A non-network
-error (e.g. `TelegramBadRequest`) is NOT retried (handled as today).
+are exhausted. A non-network error (e.g. `TelegramBadRequest`) is NOT retried (handled
+as today). (The faster-timeout half is owned by §11.8's global session config — assert
+it there, not here.)
 
 **Logging:** keep `background_render_failed` ERROR only on FINAL failure (after
 retries); an intermediate retry may emit a single WARNING. No behavioural-capture
@@ -858,6 +872,9 @@ These are NOT optional polish — a task that violates one is incomplete.
      flow drift-lock requires both) plus a per-owner `owner_chat_swept` with the
      deleted count. Behavioural capture stays central (`BehaviourLogMiddleware`);
      handlers emit business events only, never double-log buttons/messages.
+   - §11.7 — an intermediate render retry emits ONE WARNING; the FINAL all-attempts
+     failure keeps the existing `background_render_failed` ERROR (no double-logging).
+   - §11.8 — `infra.py` logs the configured session timeout once at bot creation.
    - No secrets in logs; PII (name/phone) in log FIELDS is allowed per logging.md §2.
 4. **No duplication (DRY, rule of three).** The refactor REMOVES duplication (one
    `_has`, one fold, one templates source); it must not ADD any. Reuse `event_query`
@@ -879,5 +896,7 @@ These are NOT optional polish — a task that violates one is incomplete.
    job resolves deps from the container, no `container.get` in business code);
    bilingual via `_t` only; state in Redis. New feature surfaces inherit the
    feature-package checklist where they apply.
-7. **No edits to `CLAUDE.md` / `.claude/**`.** (Phase rule.) The backlog row for this
-   phase is the owner's to add — this design does NOT edit `development-plan.md`.
+7. **No edits to `CLAUDE.md` / `.claude/**` during Execute.** (Phase rule.) The backlog
+   row for this phase was ALREADY added to `.claude/rules/development-plan.md` at the
+   owner's explicit request (commit `2d9918b2`); at phase completion its row is
+   removed (the one allowed touch). Do NOT otherwise edit `.claude/**` or `CLAUDE.md`.
