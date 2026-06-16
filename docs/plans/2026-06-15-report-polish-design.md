@@ -370,7 +370,8 @@ Part B:
 >
 > Index: 11.1 assistant says "менеджер" not "тренер" · 11.2 typed report = one
 > message · 11.3 answer data questions in text · 11.4 pin Home on owner /start ·
-> 11.5 auto-clean owner chat every 6h.
+> 11.5 auto-clean owner chat every 6h · 11.6 assistant must ship a skill for EVERY
+> SKILL_PROJECTS project (webapp + ad_telegram were silently missing).
 
 ### 11.1 — The assistant must NEVER say "тренер"/"trainee" — always "менеджер"/"manager"
 
@@ -630,6 +631,48 @@ the scheduler. Golden xlsx UNAFFECTED.
 no DB schema change; no report-build change (this is independent of §1–§7 refactor,
 but ships in the same phase).
 
+### 11.6 — The assistant must ship a skill for EVERY SKILL_PROJECTS project (webapp + ad_telegram were silently dropped)
+
+**Symptom (found on the 2026-06-16 deploy):** the live assistant had skills only for
+call / potential / qa. **webapp** (the Mini App anketa form) and **ad_telegram** (the
+ad-lead intake) had NO skills → the assistant could not answer questions about them.
+
+**Root cause — two lists that must agree, with nothing enforcing it:**
+- `scripts/setup_qa_assistant.sh` already loops over EVERY project in
+  `SKILL_PROJECTS=(call potential qa webapp ad_telegram)` and reads
+  `docs/<proj>/*.md`. The script is NOT wrong and does NOT need to read other
+  folders — it already reads all of them.
+- But `.dockerignore` excludes `docs/*` then re-includes ONLY `!docs/potential`,
+  `!docs/call`, `!docs/qa`. `webapp` + `ad_telegram` were never added. So at the
+  Docker build (`COPY . .` honours `.dockerignore`, then `RUN setup_qa_assistant.sh`)
+  those flat specs were dropped from the build context → their `SKILL.md` were never
+  generated.
+- The script's only guard is "≥ 1 skill TOTAL" — call/potential/qa produced skills,
+  so the guard passed and the missing two were **silent** (no build failure).
+
+**Fix (3 parts):**
+1. **`.dockerignore` — re-include every SKILL_PROJECTS project.** Added `!docs/webapp`
+   + `!docs/ad_telegram` (+ a comment tying the allowlist to SKILL_PROJECTS).
+   **DONE this session — commit `7f33be18`.** Takes effect on prod only after a
+   rebuild/redeploy.
+2. **`setup_qa_assistant.sh` — per-PROJECT guard.** After generating, FAIL the build
+   if ANY project in `SKILL_PROJECTS` produced ZERO skills (not just "zero total").
+   Turns a silent gap into a loud build error so the next missing project is caught
+   at build time, not by eye on prod.
+3. **Drift-lock test (`tests/libs/docs/`).** Assert that for EVERY project in
+   `SKILL_PROJECTS` (parsed from the script) `.dockerignore` contains a matching
+   `!docs/<proj>` line. This is the REAL root fix: the two lists can never diverge
+   again. (Optionally also assert each SKILL_PROJECTS project has ≥1 flat
+   `docs/<proj>/*.md` spec.)
+
+**Tests:** the drift-lock (#3); a guard test that `setup_qa_assistant.sh` exits
+non-zero when a SKILL_PROJECTS folder is empty/absent.
+
+**Scope note:** infra/deploy fix, independent of the report refactor (Part A) and of
+the other Part B fixes; ships in the same phase. Golden xlsx UNAFFECTED. Part 1 is
+already on master and only needs the next deploy; parts 2–3 are new work for this
+phase.
+
 ---
 
 ## 12. Definition of done
@@ -653,6 +696,10 @@ Part B (behaviour fixes):
 - 11.4 — owner `/start` pins the Home (test asserts `pin_chat_message`).
 - 11.5 — the 6-hourly owner-chat sweep runs, deletes all but the pinned Home, clears
   the session; job-registration + cleanup-fn tests green.
+- 11.6 — `.dockerignore` re-includes every SKILL_PROJECTS project (DONE, `7f33be18`);
+  `setup_qa_assistant.sh` fails the build if any SKILL_PROJECTS project yields 0
+  skills; drift-lock test ties `.dockerignore` `!docs/<proj>` to SKILL_PROJECTS;
+  prod assistant has `webapp-*` + `ad_telegram-*` skills after redeploy.
 
 Cross-cutting (see §13): full default suite green; specs (manager + system + brain)
 match shipped code 100%; every new code path logs; `tests/libs/docs/` green; no
