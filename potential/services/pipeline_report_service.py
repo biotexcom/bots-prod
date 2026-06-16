@@ -102,8 +102,16 @@ class PipelineReportService:
         return report
 
     def _render_workbook(self, grouped: _Grouped, start: date, end: date) -> bytes:
+        # Fold each girl ONCE (design §7); the sort/detail/summary builders reuse
+        # this map instead of re-folding (3×→1×). The fold is deterministic and
+        # CandidateRow is a frozen read model → byte-identical output.
+        folded_by_id: dict[int, CandidateRow] = {
+            contact.id: fold_report_contact(contact, evs, end)
+            for items in grouped.values()
+            for contact, evs in items
+        }
         wb = ReportWorkbook()
-        tables = build_summary_tables(grouped, window=(start, end))
+        tables = build_summary_tables(grouped, window=(start, end), folded=folded_by_id)
         for spec in summary_to_sheets(tables):
             wb.add_sheet(spec)
         # A leading «№» column numbers the girls, shifting the 14 detail columns
@@ -116,9 +124,11 @@ class PipelineReportService:
             separators: set[int] = set()
             highlights: set[int] = set()
             for girl_no, (contact, evs) in enumerate(
-                sort_report_items(items, now=end), start=1
+                sort_report_items(items, now=end, folded=folded_by_id), start=1
             ):
-                girl_rows = build_detail_rows(contact, evs, now=end)
+                girl_rows = build_detail_rows(
+                    contact, evs, now=end, folded=folded_by_id[contact.id]
+                )
                 base = len(rows)
                 if base:  # a rule between girls (not above the first)
                     separators.add(base)

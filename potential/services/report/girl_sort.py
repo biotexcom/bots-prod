@@ -106,9 +106,15 @@ def _tier(
     return _STAGED  # active OR idle — ranked by furthest stage
 
 
-def _sort_key(item: _Item, now: date) -> tuple[int, int, int, int, float]:
+def _sort_key(
+    item: _Item, now: date, folded_by_id: dict[int, CandidateRow] | None
+) -> tuple[int, int, int, int, float]:
     contact, events = item
-    folded = fold_report_contact(contact, events, now)
+    folded = (
+        folded_by_id[contact.id]
+        if folded_by_id is not None
+        else fold_report_contact(contact, events, now)
+    )
     tier = _tier(contact, events, folded)
     added = contact.pipeline_added_at.timestamp() if contact.pipeline_added_at else 0.0
     if tier == _STAGED:
@@ -127,5 +133,10 @@ def _sort_key(item: _Item, now: date) -> tuple[int, int, int, int, float]:
     return (tier, 0, 0, 0, -added)
 
 
-def sort_report_items(items: list[_Item], *, now: date) -> list[_Item]:
-    return sorted(items, key=lambda it: _sort_key(it, now))
+def sort_report_items(
+    items: list[_Item],
+    *,
+    now: date,
+    folded: dict[int, CandidateRow] | None = None,
+) -> list[_Item]:
+    return sorted(items, key=lambda it: _sort_key(it, now, folded))

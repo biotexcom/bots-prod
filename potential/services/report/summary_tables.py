@@ -132,7 +132,12 @@ def summary_to_sheets(tables: SummaryTables) -> list[SheetSpec]:
     ]
 
 
-def build_summary_tables(grouped: _Grouped, *, window: _Window) -> SummaryTables:
+def build_summary_tables(
+    grouped: _Grouped,
+    *,
+    window: _Window,
+    folded: dict[int, CandidateRow] | None = None,
+) -> SummaryTables:
     end = window[1]
     funnel_rows: list[list[object]] = []
     failure_rows: list[list[object]] = []
@@ -154,10 +159,14 @@ def build_summary_tables(grouped: _Grouped, *, window: _Window) -> SummaryTables
         prog = [0, 0, 0, 0]
         for contact, events in items:
             win = eq.in_window(events, window)
-            folded = fold_report_contact(contact, events, end)
+            folded_row = (
+                folded[contact.id]
+                if folded is not None
+                else fold_report_contact(contact, events, end)
+            )
             if eq.has(win, EventType.ADDED_TO_PIPELINE):
                 entered += 1
-            ff = _funnel_flags(win, folded)
+            ff = _funnel_flags(win, folded_row)
             for fcol, f_hit in ff.items():
                 f_row[fcol] += int(f_hit)
             for xcol, x_hit in _failure_flags(win).items():

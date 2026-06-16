@@ -112,9 +112,13 @@ def _full(payload: dict[str, Any], *, donor: bool = False) -> str:
 
 
 def build_detail_rows(
-    contact: ReportContactRow, events: list[CandidateEvent], *, now: date
+    contact: ReportContactRow,
+    events: list[CandidateEvent],
+    *,
+    now: date,
+    folded: CandidateRow | None = None,
 ) -> list[RowOut]:
-    folded = fold_report_contact(contact, events, now)
+    folded = folded if folded is not None else fold_report_contact(contact, events, now)
 
     blocks: list[_Block] = []
     open_block: dict[ActionIcon, _Block] = {}
