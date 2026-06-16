@@ -67,6 +67,7 @@ for proj in "${SKILL_PROJECTS[@]}"; do
         echo "## $(section_title "$proj")"
         echo
     } >> "$INDEX_DIR/SKILL.md"
+    proj_count=0
     for f in "$PROJECT_ROOT"/docs/"$proj"/*.md; do
         [ -f "$f" ] || continue
         base="$(basename "$f" .md)"
@@ -77,7 +78,16 @@ for proj in "${SKILL_PROJECTS[@]}"; do
         title="$(grep -m1 '^# ' "$f" | sed 's/^# //')"
         echo "- **$skill** — $title" >> "$INDEX_DIR/SKILL.md"
         skill_count=$((skill_count + 1))
+        proj_count=$((proj_count + 1))
     done
+    # Per-project guard (§11.6): a project listed in SKILL_PROJECTS but absent
+    # from the build context (e.g. excluded by .dockerignore, as webapp +
+    # ad_telegram once were) would silently produce ZERO skills while CI stays
+    # green. Fail loud so a project can never vanish from the assistant.
+    if [ "$proj_count" -eq 0 ]; then
+        echo "ERROR: SKILL_PROJECTS project '$proj' produced 0 skills — missing docs/$proj/*.md in build context (check .dockerignore)." >&2
+        exit 1
+    fi
 done
 
 # Fail loud, not silent: a deploy checkout that lost docs/<proj>/*.md would
