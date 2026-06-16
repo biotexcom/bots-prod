@@ -370,7 +370,7 @@ Part B:
 >
 > Index: 11.1 assistant says "менеджер" not "тренер" · 11.2 typed report = one
 > message · 11.3 answer data questions in text · 11.4 pin Home on owner /start ·
-> 11.5 auto-clean owner chat every 6h · 11.6 assistant must ship a skill for EVERY
+> 11.5 auto-clean owner chat 1h after it goes idle (reset on activity) · 11.6 assistant must ship a skill for EVERY
 > SKILL_PROJECTS project (webapp + ad_telegram were silently missing) · 11.7 bounded
 > retry on the background card render (transient Telegram timeout self-heals) · 11.8
 > bot Telegram timeout < FSM lock TTL (kills LockNotOwnedError; same root as 11.7).
@@ -583,50 +583,67 @@ their ❓ Home appears on tab-switch, not `/start` (out of scope for this fix).
 the mock server already supports `pin_chat_message` (trainee anchor test uses it).
 Golden xlsx UNAFFECTED.
 
-### 11.5 — Auto-clean the owner's chat every 6 hours, keep only the main message
+### 11.5 — Auto-clean the owner's chat 1h AFTER the conversation goes idle (reset on new activity), keep only the Home
 
-**Wanted:** every 6 hours, for each owner, delete the accumulated assistant
-conversation (the owner's questions, the assistant's answers, the sent report
-files) and leave ONLY the main ❓ Помощник Home message (the pinned one). Keeps the
-owner's chat tidy without waiting for a `/start`.
+**Wanted (owner decision 2026-06-15):** clean the owner's assistant conversation
+(his questions, the assistant's answers, the sent report files) **one hour after the
+conversation stops** — i.e. one hour after his LAST message/reply, AND only if he has
+not written anything since. Any new message RESETS the hour. Always keep ONLY the
+pinned ❓ Помощник Home message. NOT a fixed wall-clock timer — it follows activity,
+so a chat the owner is actively reading/working is NEVER wiped mid-use.
 
 **All pieces already exist** (verified):
-- Scheduler: `libs/scheduler/scheduler.py` (APScheduler; the nightly Tashkent sweep
-  + lock sweep already run on it).
+- Scheduler: `libs/scheduler/scheduler.py` (APScheduler; nightly + lock sweeps run on it).
 - Per-owner tracked message ids: `RedisQASession` (`add_msg_id` is called on EVERY
   incoming question AND every answer/report-file the assistant sends) — so
   `get_msg_ids(tid)` is the full conversation set; `clear(tid)` empties it.
-- The main Home id: `RedisTraineeSession.get_main_msg_id(tid)` (saved on `/start`;
-  it is NOT in the QA session set).
+- The main Home id: `RedisTraineeSession.get_main_msg_id(tid)` (NOT in the QA set).
 - Owner list: `manager_repo.get_active_by_role(ManagerRole.OWNER)`.
 - Deletion: `delete_messages_chunked` (chunks of 100, suppresses
   `TelegramBadRequest`/`TelegramNotFound`).
 
-**Fix — new background job** (mirrors the existing sweep jobs):
-1. Register a 6-hourly job on the scheduler (cron at Tashkent 00:00/06:00/12:00/18:00,
-   or interval 6h — plan picks; align with the existing Tashkent-cron sweeps).
-2. The job resolves deps from the container, lists active owners, and for each:
-   - `ids = await qa_session.get_msg_ids(tid)`; drop `get_main_msg_id(tid)` if present.
-   - `delete_messages_chunked(bot, tid, ids)` (best-effort; Telegram only deletes
-     messages < 48h old — older ones are skipped, suppressed).
-   - `await qa_session.clear(tid)` so the tracking set does not grow unbounded.
-   The pinned main Home is never in `ids` → it stays, still pinned (§11.4).
+**Fix — idle-based sweep (timestamp + frequent check; chosen over a fixed timer):**
+1. **Track `last_activity`** per owner: stamp `now_tashkent()` into a Redis key
+   (e.g. `qa:last_activity:<tid>`) on EVERY tracked message — piggyback on
+   `RedisQASession.add_msg_id` (it already fires on both the inbound question and
+   the outbound answer/file). "Conversation stopped" = no `add_msg_id` for 1h.
+2. **A frequent sweep job (~every 15 min)** on the scheduler. For each active owner:
+   - `ids = await qa_session.get_msg_ids(tid)`. If EMPTY → **no-op, skip** (nothing
+     to clean; no `last_activity` needed).
+   - read `last_activity`; if `now - last_activity < 60 min` → **skip** (still in the
+     conversation — do NOT wipe what he is reading).
+   - else (idle ≥ 60 min): drop `get_main_msg_id(tid)` from `ids`,
+     `delete_messages_chunked(bot, tid, ids)` (best-effort; Telegram deletes only
+     messages < 48h old), `await qa_session.clear(tid)`, and clear the
+     `last_activity` key. The pinned Home is never in `ids` → it stays, still pinned.
+3. **Reset semantics:** a new message updates `last_activity` → the 60-min idle window
+   restarts → the next sweep that sees idle ≥ 60 min cleans. Effective cleanup lands
+   ~60–75 min after the last message (within one sweep interval) — fine for "tidy up".
+
+**Why timestamp + sweep, not a per-owner one-shot timer:** a one-shot rescheduled on
+every message would be exact-to-the-minute but must be cancelled/rescheduled per
+message and re-armed on restart. The Redis timestamp + a cheap 15-min sweep is
+simpler, restart-safe (the timestamp survives), and reads only a handful of owner
+keys per tick.
 
 **Scope:** OWNER chats only (user request «у овнера»). Regular managers are NOT
 touched — their обзвон surface has its own `/start` cleanup model.
 
 **Edge cases / notes:**
-- Owner mid-conversation when the tick fires → the conversation is cleaned anyway
-  (that is the intent: every 6h reset to a clean Home). The Home and its pin remain.
+- **No conversation** (owner never wrote, or already swept) → `get_msg_ids` empty →
+  the sweep does NOTHING for him (clean no-op, no error).
+- **Owner actively in the chat** when a tick fires (idle < 60 min) → SKIPPED, his
+  conversation stays — the whole point of the idle model.
 - Single-worker process (main.md) → one APScheduler instance; a missed tick after a
-  restart is harmless (the next tick, and any `/start`, also clean).
-- Per the persistent State rule, the tracked ids already live in Redis; the job adds
-  no new in-memory user state.
+  restart is harmless (the next tick cleans; `last_activity` is in Redis).
+- Per the persistent State rule, both the tracked ids and `last_activity` live in
+  Redis; the job adds no new in-memory user state.
 
-**Tests:** a unit test for the cleanup function — owner with N tracked ids + a main
-id → `delete_messages_chunked` called with the N (NOT the main), `qa_session.clear`
-called, main untouched; a wiring/registration test that the 6-hourly job is added to
-the scheduler. Golden xlsx UNAFFECTED.
+**Tests:** the cleanup function — (a) idle ≥ 60 min + N tracked ids + a main id →
+`delete_messages_chunked` called with the N (NOT the main) + `clear` + `last_activity`
+cleared; (b) idle < 60 min → NOTHING deleted (skip); (c) empty conversation → no-op;
+(d) `add_msg_id` stamps `last_activity`; a wiring test that the ~15-min sweep job is
+registered. Golden xlsx UNAFFECTED.
 
 **Files-affected note (for the Plan skill-checklist):** new background job → read
 `async-python-patterns` (fire-and-forget / scheduled work) + the scheduler wiring;
@@ -793,8 +810,9 @@ Part B (behaviour fixes):
 - 11.3 — `mode=data` carries the full per-girl record + scope filters; the assistant
   answers data questions in text (verified by a manual probe), never punts to file.
 - 11.4 — owner `/start` pins the Home (test asserts `pin_chat_message`).
-- 11.5 — the 6-hourly owner-chat sweep runs, deletes all but the pinned Home, clears
-  the session; job-registration + cleanup-fn tests green.
+- 11.5 — the owner-chat sweep cleans 1h after the conversation goes idle (reset on
+  new activity), keeps only the pinned Home, skips an active or empty chat; `add_msg_id`
+  stamps `last_activity`; idle / not-idle / empty + job-registration tests green.
 - 11.6 — `.dockerignore` re-includes every SKILL_PROJECTS project (DONE, `7f33be18`);
   `setup_qa_assistant.sh` fails the build if any SKILL_PROJECTS project yields 0
   skills; drift-lock test ties `.dockerignore` `!docs/<proj>` to SKILL_PROJECTS;
