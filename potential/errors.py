@@ -1,6 +1,8 @@
 """Potential domain errors."""
 
-from libs.errors import BaseAppError, InfraError, UserError
+# ReportBuildError now lives in libs/ (generic across report tools — see MCP2)
+# and is re-exported here so existing `potential` imports keep their path.
+from libs.errors import BaseAppError, InfraError, ReportBuildError, UserError
 
 __all__ = [
     "ArchiveWriteError",
@@ -90,10 +92,3 @@ class ReassignWriteError(InfraError):
     a DB/infra error. ``ReassignService`` wraps ``asyncpg`` at the OUTER boundary
     so the handler can show a bilingual toast without coupling to asyncpg
     specifics (same pattern as ``ArchiveWriteError``)."""
-
-
-class ReportBuildError(PotentialError):
-    """Building the Потенциальные .xlsx failed (DB read or openpyxl render). The
-    qa report handler catches it, replies a bilingual fallback, and
-    `logger.exception`s so the error topic sees it (mirrors ArchiveWriteError's
-    outer-boundary convention)."""

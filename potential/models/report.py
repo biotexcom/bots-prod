@@ -6,7 +6,12 @@ from datetime import datetime
 
 from pydantic import BaseModel, ConfigDict
 
+# ReportFile lives in libs/ (generic across report tools — see MCP2) and is
+# re-exported here so existing `potential` imports keep their path.
+from libs.models.report_file import ReportFile
 from potential.models.enums import ProgramType
+
+__all__ = ["ReportContactRow", "ReportFile"]
 
 
 class ReportContactRow(BaseModel):
@@ -25,12 +30,3 @@ class ReportContactRow(BaseModel):
     assigned_to: int
     status: str
     manager_name: str  # pseudonym; "—" if the manager row is missing
-
-
-class ReportFile(BaseModel):
-    """A built .xlsx ready to send as a Telegram document."""
-
-    model_config = ConfigDict(frozen=True)
-
-    filename: str
-    data: bytes

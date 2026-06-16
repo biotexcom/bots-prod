@@ -17,6 +17,14 @@ class InfraError(BaseAppError):
     """External service failure — handler should reply, then raise or notify."""
 
 
+class ReportBuildError(InfraError):
+    """Building a report file failed (DB read or workbook render). Generic across
+    report tools (Потенциальные now, Обзвон in MCP2) so it lives in libs/ — the
+    qa assistant surface catches it without importing a feature project. The
+    consumer replies a bilingual fallback and `logger.exception`s so the error
+    topic sees it (mirrors ArchiveWriteError's outer-boundary convention)."""
+
+
 class ContactNotFoundError(BaseAppError):
     """Contact not found in database."""
 

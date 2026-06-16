@@ -2,8 +2,9 @@
 
 Two states edited in place on the assistant's main message (Home ↔ picker); the
 file is ALWAYS a separate document message (text cannot be edited into a
-document). The button path NEVER touches Claude — it calls
-`PipelineReportService` directly (works when the Agent SDK pool is exhausted).
+document). The button path NEVER touches Claude — it calls the injected
+`ReportFileBuilder` (a libs Protocol; the concrete builder lives in potential)
+directly, so it works even when the Agent SDK pool is exhausted.
 """
 
 from __future__ import annotations
@@ -14,7 +15,9 @@ from aiogram.types import BufferedInputFile, CallbackQuery, Message
 from dishka.integrations.aiogram import FromDishka, inject
 
 from libs.common.report_window import WindowKind, report_window
+from libs.errors import ReportBuildError
 from libs.i18n import _t
+from libs.services.report_builder import ReportFileBuilder
 from libs.telegram.edit_message import edit_message
 from libs.telegram.llm_message import send_llm_text
 from libs.templates.report_picker import (
@@ -22,8 +25,6 @@ from libs.templates.report_picker import (
     build_period_keyboard,
     period_picker_title,
 )
-from potential.errors import ReportBuildError
-from potential.services.pipeline_report_service import PipelineReportService
 from qa.features.qa_assistant.report_view import ReportOpenCb, build_home_keyboard
 from qa.features.qa_assistant.templates import QATemplates
 from qa.repositories.redis_qa_session import RedisQASession
@@ -77,7 +78,7 @@ async def build_and_send(
     kind: WindowKind,
     bot: Bot,
     message: Message,
-    report_service: PipelineReportService,
+    report_service: ReportFileBuilder,
     qa_session: RedisQASession,
 ) -> None:
     logger.info("report_requested", tid=telegram_id, kind=kind)
@@ -142,7 +143,7 @@ def create_report_router() -> Router:
     async def on_pick(
         callback: CallbackQuery,
         callback_data: ReportPeriodCb,
-        report_service: FromDishka[PipelineReportService],
+        report_service: FromDishka[ReportFileBuilder],
         qa_session: FromDishka[RedisQASession],
     ) -> None:
         if not isinstance(callback.message, Message) or callback.bot is None:
