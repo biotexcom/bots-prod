@@ -25,6 +25,7 @@ from potential.models.enums import (
 from potential.models.list_page import CandidateRow
 from potential.models.period_enums import CokeKind, PeriodKind
 from potential.models.report import ReportContactRow
+from potential.services.report import event_query as eq
 from potential.services.report.contact_fold import fold_report_contact
 
 type _Item = tuple[ReportContactRow, list[CandidateEvent]]
@@ -34,10 +35,6 @@ type _Item = tuple[ReportContactRow, list[CandidateEvent]]
 # own stage (owner decision 2026-06-15).
 _FLOWN, _STAGED, _FRESH, _RETURNED, _ARCHIVED = range(5)
 _NO_OPEN = 10**6  # an idle girl has no open due → sorts last inside her stage
-
-
-def _has(events: list[CandidateEvent], etype: EventType) -> bool:
-    return any(e.event_type == etype for e in events)
 
 
 def _furthest_stage_rank(folded: CandidateRow) -> int:
@@ -99,10 +96,10 @@ def _tier(
     if (
         contact.status == "archived"
         or folded.card_mode == CardMode.REJECTED
-        or _has(events, EventType.CONTACT_ARCHIVED)
+        or eq.has(events, EventType.CONTACT_ARCHIVED)
     ):
         return _ARCHIVED
-    if _has(events, EventType.CONTACT_RETURNED_TO_QUEUE):
+    if eq.has(events, EventType.CONTACT_RETURNED_TO_QUEUE):
         return _RETURNED
     if folded.priority_group == PriorityGroup.NEW:
         return _FRESH

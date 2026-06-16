@@ -22,6 +22,7 @@ from potential.models.enums import (
 )
 from potential.models.list_page import CandidateRow
 from potential.models.report import ReportContactRow
+from potential.services.report import event_query as eq
 from potential.services.report.contact_fold import fold_report_contact
 from potential.services.report.templates.detail import DetailTemplates
 from potential.services.report.templates.summary import (
@@ -96,48 +97,24 @@ def _loc(ru: str, uz_map: dict[str, str]) -> str:
     return _t(ru=ru, uz=uz_map.get(ru, ru))
 
 
-def _in_window(events: list[CandidateEvent], window: _Window) -> list[CandidateEvent]:
-    start, end = window
-    return [e for e in events if start <= e.created_at.date() <= end]
-
-
-def _scheduled(events: list[CandidateEvent], kind: str) -> bool:
-    return any(
-        e.event_type == EventType.ACTION_SCHEDULED and e.payload.get("kind") == kind
-        for e in events
-    )
-
-
-def _has(events: list[CandidateEvent], etype: EventType) -> bool:
-    return any(e.event_type == etype for e in events)
-
-
-def _cancelled(events: list[CandidateEvent], reason: str) -> bool:
-    return any(
-        e.event_type == EventType.ACTION_CANCELLED
-        and e.payload.get("reason_code") == reason
-        for e in events
-    )
-
-
 def _funnel_flags(win: list[CandidateEvent], folded: CandidateRow) -> dict[str, bool]:
     return {
         "🆕": folded.priority_group == PriorityGroup.NEW,
         "🔖": folded.card_mode == CardMode.OTHER_ACTIVE,
-        "🌙": _scheduled(win, "period_waiting"),
-        "💊": _scheduled(win, "coke_course"),
-        "🧪": _has(win, EventType.ANALYSIS_SUBMITTED),
-        "🤒": _scheduled(win, "treatment"),
+        "🌙": eq.scheduled(win, "period_waiting"),
+        "💊": eq.scheduled(win, "coke_course"),
+        "🧪": eq.has(win, EventType.ANALYSIS_SUBMITTED),
+        "🤒": eq.scheduled(win, "treatment"),
         "🥼": any(
             e.event_type == EventType.ANALYSIS_RESULT
             and e.payload.get("verdict") in ("ok", "treatment_needed")
             for e in win
         ),
-        "🥼🥼": _scheduled(win, "doctor_2nd"),
-        "💉": _has(win, EventType.DIF_INJECTED),
-        "✈️": _has(win, EventType.FLIGHT_RESCHEDULED),
-        "🛫 улетели": _has(win, EventType.FLOWN)
-        or _has(win, EventType.CONTACT_JOINED_PROGRAM),
+        "🥼🥼": eq.scheduled(win, "doctor_2nd"),
+        "💉": eq.has(win, EventType.DIF_INJECTED),
+        "✈️": eq.has(win, EventType.FLIGHT_RESCHEDULED),
+        "🛫 улетели": eq.has(win, EventType.FLOWN)
+        or eq.has(win, EventType.CONTACT_JOINED_PROGRAM),
     }
 
 
@@ -149,11 +126,11 @@ def _failure_flags(win: list[CandidateEvent]) -> dict[str, bool]:
         for e in win
     )
     return {
-        "🔖 Отменено": _cancelled(win, "other_cancelled"),
-        "🌙 Отказ": _cancelled(win, "period_cancelled"),
+        "🔖 Отменено": eq.cancelled(win, "other_cancelled"),
+        "🌙 Отказ": eq.cancelled(win, "period_cancelled"),
         "💊 Перестала": coke_manual_stop,
-        "🧪 Не пришла": _cancelled(win, "no_show"),
-        "🤒 Не лечилась": _cancelled(win, "not_treated"),
+        "🧪 Не пришла": eq.cancelled(win, "no_show"),
+        "🤒 Не лечилась": eq.cancelled(win, "not_treated"),
         "🥼 Не подходит": any(
             e.event_type == EventType.ANALYSIS_RESULT
             and e.payload.get("verdict") == "rejected"
@@ -164,15 +141,9 @@ def _failure_flags(win: list[CandidateEvent]) -> dict[str, bool]:
             and e.payload.get("verdict") == "rejected"
             for e in win
         ),
-        "💉 Не уколола": _has(win, EventType.DIF_SKIPPED),
-        "✈️ Не улетела": _has(win, EventType.NOT_FLOWN),
+        "💉 Не уколола": eq.has(win, EventType.DIF_SKIPPED),
+        "✈️ Не улетела": eq.has(win, EventType.NOT_FLOWN),
     }
-
-
-def _fold(
-    contact: ReportContactRow, events: list[CandidateEvent], end: date
-) -> CandidateRow:
-    return fold_report_contact(contact, events, end)
 
 
 def _conv(flown: int, entered: int) -> str:
@@ -223,29 +194,29 @@ def build_summary_tables(grouped: _Grouped, *, window: _Window) -> SummaryTables
         ex = [0, 0, 0, 0]
         prog = [0, 0, 0, 0]
         for contact, events in items:
-            win = _in_window(events, window)
-            folded = _fold(contact, events, end)
-            if _has(win, EventType.ADDED_TO_PIPELINE):
+            win = eq.in_window(events, window)
+            folded = fold_report_contact(contact, events, end)
+            if eq.has(win, EventType.ADDED_TO_PIPELINE):
                 entered += 1
             ff = _funnel_flags(win, folded)
             for col, hit in ff.items():
                 f_row[col] += int(hit)
             for col, hit in _failure_flags(win).items():
                 fail_row[col] += int(hit)
-            archived = _has(win, EventType.CONTACT_ARCHIVED)
-            returned = _has(win, EventType.CONTACT_RETURNED_TO_QUEUE)
+            archived = eq.has(win, EventType.CONTACT_ARCHIVED)
+            returned = eq.has(win, EventType.CONTACT_RETURNED_TO_QUEUE)
             if archived or returned:
                 ex[0] += 1
             ex[1] += int(archived)
             ex[2] += int(returned)
-            ex[3] += int(_has(win, EventType.CONTACT_REASSIGNED))
+            ex[3] += int(eq.has(win, EventType.CONTACT_REASSIGNED))
             prog[_program_idx(contact.program_type)] += 1
             src = DetailTemplates.source_token(
                 contact.source,
-                manually_added=_disposition(events) == "manually_added",
+                manually_added=eq.disposition(events) == "manually_added",
             )
             bucket = src_counts.setdefault(src, [0, 0])
-            if _has(win, EventType.ADDED_TO_PIPELINE):
+            if eq.has(win, EventType.ADDED_TO_PIPELINE):
                 bucket[0] += 1
             if ff["🛫 улетели"]:
                 bucket[1] += 1
@@ -342,10 +313,3 @@ def _program_idx(program_type: ProgramType | None) -> int:
             return 2
         case None:
             return 3  # «— не выбрана»
-
-
-def _disposition(events: list[CandidateEvent]) -> str | None:
-    for e in events:
-        if e.event_type == EventType.ADDED_TO_PIPELINE:
-            return e.payload.get("disposition")
-    return None
