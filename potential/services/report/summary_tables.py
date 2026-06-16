@@ -23,22 +23,11 @@ from potential.models.enums import (
 from potential.models.list_page import CandidateRow
 from potential.models.report import ReportContactRow
 from potential.services.report.contact_fold import fold_report_contact
-from potential.services.report.display_tokens import (
+from potential.services.report.templates.detail import DetailTemplates
+from potential.services.report.templates.summary import (
     FLEW_RU,
     FLEW_UZ,
-    conv_col,
-    entered_col,
-    exits_sheet_title,
-    failures_sheet_title,
-    flew_col,
-    left_col,
-    manager_col,
-    programs_sheet_title,
-    source_col,
-    source_token,
-    sources_sheet_title,
-    summary_sheet_title,
-    total_row,
+    SummaryTemplates,
 )
 
 type _Grouped = dict[str, list[tuple[ReportContactRow, list[CandidateEvent]]]]
@@ -196,11 +185,11 @@ def summary_to_sheets(tables: SummaryTables) -> list[SheetSpec]:
     the SheetSpec model is one-header-per-sheet, so the 5 tables become 5
     sheets rather than stacked on a single sheet)."""
     titled = [
-        (summary_sheet_title(), tables.funnel),
-        (failures_sheet_title(), tables.failures),
-        (exits_sheet_title(), tables.exits),
-        (sources_sheet_title(), tables.sources),
-        (programs_sheet_title(), tables.programs),
+        (SummaryTemplates.summary_sheet_title(), tables.funnel),
+        (SummaryTemplates.failures_sheet_title(), tables.failures),
+        (SummaryTemplates.exits_sheet_title(), tables.exits),
+        (SummaryTemplates.sources_sheet_title(), tables.sources),
+        (SummaryTemplates.programs_sheet_title(), tables.programs),
     ]
     return [
         SheetSpec(
@@ -251,7 +240,7 @@ def build_summary_tables(grouped: _Grouped, *, window: _Window) -> SummaryTables
             ex[2] += int(returned)
             ex[3] += int(_has(win, EventType.CONTACT_REASSIGNED))
             prog[_program_idx(contact.program_type)] += 1
-            src = source_token(
+            src = DetailTemplates.source_token(
                 contact.source,
                 manually_added=_disposition(events) == "manually_added",
             )
@@ -276,7 +265,7 @@ def build_summary_tables(grouped: _Grouped, *, window: _Window) -> SummaryTables
         exit_tot = [a + b for a, b in zip(exit_tot, ex, strict=True)]
         prog_tot = [a + b for a, b in zip(prog_tot, prog, strict=True)]
 
-    total = total_row()
+    total = SummaryTemplates.total_row()
     funnel_rows.append(
         [
             total,
@@ -297,10 +286,10 @@ def build_summary_tables(grouped: _Grouped, *, window: _Window) -> SummaryTables
     source_rows.append([total, src_entered, src_flown, _conv(src_flown, src_entered)])
 
     mgr, entered_h, conv_h, flew_h = (
-        manager_col(),
-        entered_col(),
-        conv_col(),
-        flew_col(),
+        SummaryTemplates.manager_col(),
+        SummaryTemplates.entered_col(),
+        SummaryTemplates.conv_col(),
+        SummaryTemplates.flew_col(),
     )
     return SummaryTables(
         funnel=Table(
@@ -319,7 +308,7 @@ def build_summary_tables(grouped: _Grouped, *, window: _Window) -> SummaryTables
         exits=Table(
             headers=[
                 mgr,
-                left_col(),
+                SummaryTemplates.left_col(),
                 _t(ru="🗑 архив", uz="🗑 arxiv"),
                 _t(ru="↩️ в обзвон", uz="↩️ obzvonga"),
                 _t(ru="🔄 передано (не потеря)", uz="🔄 o'tkazildi (yo'qotish emas)"),
@@ -327,7 +316,7 @@ def build_summary_tables(grouped: _Grouped, *, window: _Window) -> SummaryTables
             rows=exit_rows,
         ),
         sources=Table(
-            headers=[source_col(), entered_h, flew_h, conv_h],
+            headers=[SummaryTemplates.source_col(), entered_h, flew_h, conv_h],
             rows=source_rows,
         ),
         programs=Table(
