@@ -47,14 +47,14 @@ class FailureColumn(Enum):
 
 
 class ExitColumn(Enum):
-    LEFT = auto()        # Ушло
-    ARCHIVED = auto()    # 🗑 архив
-    RETURNED = auto()    # ↩️ в обзвон
+    LEFT = auto()  # Ушло
+    ARCHIVED = auto()  # 🗑 архив
+    RETURNED = auto()  # ↩️ в обзвон
     REASSIGNED = auto()  # 🔄 передано (не потеря)
 
 
 class ProgramColumn(Enum):
-    SURROGATE = auto()        # 🤰 Сурмама
-    DONOR = auto()            # 🥚 Донор
+    SURROGATE = auto()  # 🤰 Сурмама
+    DONOR = auto()  # 🥚 Донор
     SURROGATE_DONOR = auto()  # 🤰🥚 Сурмама + донор
-    NONE = auto()             # — не выбрана
+    NONE = auto()  # — не выбрана

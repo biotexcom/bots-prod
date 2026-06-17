@@ -47,7 +47,8 @@ def test_counts_tool_registered_for_all_roles() -> None:
     importlib.reload(potential.mcp_tools)
     tool = next((t for t in all_tools() if t.name == "potential_counts"), None)
     assert tool is not None
-    # Domain-scoped name + first words bind it to Потенциальные (MCP2 adds obzvon_counts).
+    # Domain-scoped name + first words bind it to Потенциальные.
+    # (MCP2 will add a separate obzvon_counts tool.)
     assert tool.description.startswith("Потенциальные")
     assert ManagerRole.OWNER in tool.roles and ManagerRole.MANAGER in tool.roles
 

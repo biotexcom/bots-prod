@@ -233,14 +233,28 @@ def test_cancelled_reasons_status(
             "💊 КОК",
             "🟢",
         ),
-        ("stopped_coke", {"stop_date": "2026-06-10", "full_ru": "сама"}, "💊 КОК", "❌"),
+        (
+            "stopped_coke",
+            {"stop_date": "2026-06-10", "full_ru": "сама"},
+            "💊 КОК",
+            "❌",
+        ),
         ("not_treated", {"full_ru": "не лечилась"}, "🤒 Лечение", "❌"),
         ("treatment_completed", {"completion_date": "2026-06-10"}, "🤒 Лечение", "🟢"),
-        ("other_cancelled", {"cancel_date": "2026-06-10", "full_ru": "отмена"}, "🔖 Другое", "❌"),
+        (
+            "other_cancelled",
+            {"cancel_date": "2026-06-10", "full_ru": "отмена"},
+            "🔖 Другое",
+            "❌",
+        ),
     ]
     sched = {
         "💊 КОК": {"kind": "coke_course", "start_date": "2026-06-01"},
-        "🤒 Лечение": {"kind": "treatment", "end_date": "2026-06-25", "full_ru": "курс"},
+        "🤒 Лечение": {
+            "kind": "treatment",
+            "end_date": "2026-06-25",
+            "full_ru": "курс",
+        },
         "🔖 Другое": {"kind": "other", "end_date": "2026-06-25", "full_ru": "x"},
     }
     for i, (reason, extra, icon, status) in enumerate(cases):

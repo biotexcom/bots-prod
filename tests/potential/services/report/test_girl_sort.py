@@ -256,6 +256,11 @@ def test_now_bucket_excludes_exited_girls(
     contact = make_report_contact(id=4, name="Ушла")
     events = [
         _ev(1, EventType.ADDED_TO_PIPELINE, {"disposition": "wants_program"}, day=1),
-        _ev(2, EventType.CONTACT_RETURNED_TO_QUEUE, {"reason_code": "no_contact"}, day=7),
+        _ev(
+            2,
+            EventType.CONTACT_RETURNED_TO_QUEUE,
+            {"reason_code": "no_contact"},
+            day=7,
+        ),
     ]
     assert _bucket(contact, events) is None

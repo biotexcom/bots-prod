@@ -70,14 +70,14 @@ def _furthest_stage_rank(folded: CandidateRow) -> int:
 # the explicit form of the rank comments above; drift-locked in test_girl_sort.
 _RANK_TO_FUNNEL: dict[int, FunnelColumn] = {
     0: FunnelColumn.FLIGHT_RESCHED,  # ✈️
-    1: FunnelColumn.DIF,             # 💉
-    2: FunnelColumn.DOCTOR_2,        # 🥼🥼
-    3: FunnelColumn.DOCTOR_1,        # 🥼
-    4: FunnelColumn.TREATMENT,       # 🤒
-    5: FunnelColumn.ANALYSES,        # 🧪
-    6: FunnelColumn.COKE,            # 💊
-    7: FunnelColumn.PERIOD,          # 🌙
-    8: FunnelColumn.BOOKMARK,        # 🔖
+    1: FunnelColumn.DIF,  # 💉
+    2: FunnelColumn.DOCTOR_2,  # 🥼🥼
+    3: FunnelColumn.DOCTOR_1,  # 🥼
+    4: FunnelColumn.TREATMENT,  # 🤒
+    5: FunnelColumn.ANALYSES,  # 🧪
+    6: FunnelColumn.COKE,  # 💊
+    7: FunnelColumn.PERIOD,  # 🌙
+    8: FunnelColumn.BOOKMARK,  # 🔖
 }
 
 

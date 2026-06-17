@@ -31,7 +31,6 @@ from potential.models.report import ReportContactRow
 from potential.models.track_state import CokeState
 from potential.services.report import event_query as eq
 from potential.services.report.contact_fold import fold_report_contact
-from potential.services.report.enums import StatusGlyph
 from potential.services.report.display_tokens import (
     DASH,
     action_label,
@@ -45,6 +44,7 @@ from potential.services.report.display_tokens import (
     subrow_extension,
     subrow_reschedule,
 )
+from potential.services.report.enums import StatusGlyph
 
 # COC denominator base (21 days per course; +21 per extension).
 _COKE_BASE_DAYS = 21
@@ -376,7 +376,12 @@ def build_detail_rows(
                     full=_full(p),
                 )
             elif reason == "not_treated":
-                _close(ActionIcon.TREATMENT, closed=created, status=StatusGlyph.FAIL, full=_full(p))
+                _close(
+                    ActionIcon.TREATMENT,
+                    closed=created,
+                    status=StatusGlyph.FAIL,
+                    full=_full(p),
+                )
             elif reason == "treatment_completed":
                 _close(
                     ActionIcon.TREATMENT,
@@ -538,7 +543,8 @@ def _apply_open_status(
         if due is None or due >= now:
             live.status = StatusGlyph.DUE_OK
         else:
-            live.status = f"{StatusGlyph.OVERDUE} {(now - due).days} {_t(ru='д', uz='kun')}"
+            days = (now - due).days
+            live.status = f"{StatusGlyph.OVERDUE} {days} {_t(ru='д', uz='kun')}"
 
 
 def _coke_open_status(coke: CokeState) -> str:

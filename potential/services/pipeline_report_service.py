@@ -267,9 +267,7 @@ class PipelineReportService:
         )
         return out
 
-    async def compact_counts(
-        self, start: date, end: date
-    ) -> dict[str, ManagerCounts]:
+    async def compact_counts(self, start: date, end: date) -> dict[str, ManagerCounts]:
         """Ready per-manager stage counts for the assistant (~300 tokens): the
         model READS the numbers instead of counting per-girl chains. ONE pull,
         fold-once, CPU work in a thread. Lists EVERY active manager (roster
@@ -306,9 +304,7 @@ class PipelineReportService:
             for items in grouped.values()
             for contact, evs in items
         }
-        tables = build_summary_tables(
-            grouped, window=(start, end), folded=folded_by_id
-        )
+        tables = build_summary_tables(grouped, window=(start, end), folded=folded_by_id)
         funnel_headers = tables.funnel.headers[1:]  # drop «Менеджер»
         conv = SummaryTemplates.conv_col()
         zero_funnel: dict[str, object] = {
