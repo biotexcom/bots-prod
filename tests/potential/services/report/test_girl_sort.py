@@ -10,7 +10,14 @@ from typing import Any
 from potential.models.candidate_event import CandidateEvent
 from potential.models.enums import EventType
 from potential.models.report import ReportContactRow
-from potential.services.report.girl_sort import sort_report_items
+from potential.services.report.contact_fold import fold_report_contact
+from potential.services.report.enums import FunnelColumn
+from potential.services.report.girl_sort import (
+    _RANK_TO_FUNNEL,
+    NowBucket,
+    now_bucket,
+    sort_report_items,
+)
 
 type _Item = tuple[ReportContactRow, list[CandidateEvent]]
 _NOW = date(2026, 6, 15)
@@ -176,3 +183,79 @@ def test_overdue_active_above_on_time_in_same_stage(
         ],
     )
     assert _order([on_time, overdue]) == ["Overdue", "OnTime"]
+
+
+def test_rank_to_funnel_covers_every_open_stage_rank() -> None:
+    # Drift-lock: _furthest_stage_rank returns 0..8 for a girl with any visible
+    # stage (rank 9 = nothing reached = NEW/IDLE, handled before the map). If a
+    # new stage is inserted, this fails until the map is updated.
+    assert set(_RANK_TO_FUNNEL) == set(range(9))
+
+
+def _bucket(
+    contact: ReportContactRow,
+    events: list[CandidateEvent],
+    now: date = _NOW,
+) -> FunnelColumn | NowBucket | None:
+    folded = fold_report_contact(contact, events, now)
+    return now_bucket((contact, events), folded)
+
+
+def test_now_bucket_fresh_girl_is_new(
+    make_report_contact: Callable[..., ReportContactRow],
+) -> None:
+    contact = make_report_contact(id=1, name="Дина")
+    events = [_ev(1, EventType.ADDED_TO_PIPELINE, {"disposition": "thinking"}, day=1)]
+    assert _bucket(contact, events) is FunnelColumn.NEW
+
+
+def test_now_bucket_idle_girl_is_idle_sentinel(
+    make_report_contact: Callable[..., ReportContactRow],
+) -> None:
+    # Closed period, nothing new open → IDLE → 💤 (NOT a FunnelColumn).
+    contact = make_report_contact(id=2, name="Озода")
+    events = [
+        _ev(1, EventType.ADDED_TO_PIPELINE, {"disposition": "wants_program"}, day=1),
+        _ev(
+            2,
+            EventType.ACTION_SCHEDULED,
+            {"kind": "period_waiting", "expected_date": "2026-06-03"},
+            day=2,
+        ),
+        _ev(
+            3,
+            EventType.ACTION_COMPLETED,
+            {"reason_code": "period_started", "period_date": "2026-06-03"},
+            day=3,
+        ),
+    ]
+    assert _bucket(contact, events) is NowBucket.IDLE
+
+
+def test_now_bucket_active_stage_maps_to_furthest_funnel_column(
+    make_report_contact: Callable[..., ReportContactRow],
+) -> None:
+    # Open analyses (nothing further) → 🧪 = FunnelColumn.ANALYSES.
+    contact = make_report_contact(id=3, name="Азиза")
+    events = [
+        _ev(1, EventType.ADDED_TO_PIPELINE, {"disposition": "wants_program"}, day=1),
+        _ev(
+            2,
+            EventType.ACTION_SCHEDULED,
+            {"kind": "analysis", "appointment_date": "2026-06-20"},
+            day=2,
+        ),
+    ]
+    assert _bucket(contact, events) is FunnelColumn.ANALYSES
+
+
+def test_now_bucket_excludes_exited_girls(
+    make_report_contact: Callable[..., ReportContactRow],
+) -> None:
+    # A returned-to-calling girl is GONE → not in any `now` bucket.
+    contact = make_report_contact(id=4, name="Ушла")
+    events = [
+        _ev(1, EventType.ADDED_TO_PIPELINE, {"disposition": "wants_program"}, day=1),
+        _ev(2, EventType.CONTACT_RETURNED_TO_QUEUE, {"reason_code": "no_contact"}, day=7),
+    ]
+    assert _bucket(contact, events) is None

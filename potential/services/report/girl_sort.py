@@ -14,6 +14,7 @@ Ranks an active girl by her furthest stage even when that step is already closed
 from __future__ import annotations
 
 from datetime import date
+from enum import Enum, auto
 
 from potential.models.candidate_event import CandidateEvent
 from potential.models.enums import (
@@ -28,6 +29,7 @@ from potential.models.period_enums import CokeKind, PeriodKind
 from potential.models.report import ReportContactRow
 from potential.services.report import event_query as eq
 from potential.services.report.contact_fold import fold_report_contact
+from potential.services.report.enums import FunnelColumn
 
 type _Item = tuple[ReportContactRow, list[CandidateEvent]]
 
@@ -60,6 +62,49 @@ def _furthest_stage_rank(folded: CandidateRow) -> int:
     if folded.track_c.kind != TrackStateKind.EMPTY:
         return 8  # 🔖
     return 9
+
+
+# rank (from _furthest_stage_rank) → the funnel column for the `now` snapshot.
+# Ranks 0..8 are the open stages; rank 9 (nothing reached) is impossible here
+# because a non-NEW / non-IDLE girl always has a visible stage. The mapping is
+# the explicit form of the rank comments above; drift-locked in test_girl_sort.
+_RANK_TO_FUNNEL: dict[int, FunnelColumn] = {
+    0: FunnelColumn.FLIGHT_RESCHED,  # ✈️
+    1: FunnelColumn.DIF,             # 💉
+    2: FunnelColumn.DOCTOR_2,        # 🥼🥼
+    3: FunnelColumn.DOCTOR_1,        # 🥼
+    4: FunnelColumn.TREATMENT,       # 🤒
+    5: FunnelColumn.ANALYSES,        # 🧪
+    6: FunnelColumn.COKE,            # 💊
+    7: FunnelColumn.PERIOD,          # 🌙
+    8: FunnelColumn.BOOKMARK,        # 🔖
+}
+
+
+class NowBucket(Enum):
+    """The 💤 idle bucket for the `now` snapshot. Deliberately NOT a FunnelColumn
+    member: adding a member would inject a 💤 column into the Excel funnel sheet
+    (a regression). The funnel/stage buckets reuse FunnelColumn directly."""
+
+    IDLE = auto()
+
+
+def now_bucket(item: _Item, folded: CandidateRow) -> FunnelColumn | NowBucket | None:
+    """Classify a girl into EXACTLY ONE current-state bucket for the `now`
+    snapshot, or None if she has EXITED (flown / returned / archived / rejected)
+    — an exited girl is gone, not "currently at" any stage. Strict order:
+    exited → None, fresh → 🆕, idle → 💤, else her furthest OPEN stage.
+    Reuses `_tier` (exit/fresh detection) + `_furthest_stage_rank` — never
+    re-derives."""
+    contact, events = item
+    tier = _tier(contact, events, folded)
+    if tier not in (_STAGED, _FRESH):
+        return None
+    if tier == _FRESH:  # _tier returns _FRESH only for priority_group == NEW
+        return FunnelColumn.NEW
+    if folded.priority_group == PriorityGroup.IDLE:
+        return NowBucket.IDLE
+    return _RANK_TO_FUNNEL[_furthest_stage_rank(folded)]
 
 
 def _open_dues(folded: CandidateRow) -> list[date]:
