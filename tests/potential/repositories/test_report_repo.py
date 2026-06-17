@@ -276,3 +276,22 @@ async def test_missing_manager_renders_dash(
     rows = await repo.get_report_contacts(date(2026, 5, 1), date(2026, 5, 31))
     row = next(r for r in rows if r.id == 5007)
     assert row.manager_name == "—"
+
+
+async def test_get_active_manager_names_lists_active_operators_only(
+    pg_pool: asyncpg.Pool,
+    make_manager: Callable[..., Awaitable[int]],
+) -> None:
+    from potential.repositories.report_repo import ReportContactsRepository
+
+    await make_manager(telegram_id=90001, pseudonym="Aynura", role="manager")
+    await make_manager(telegram_id=90002, pseudonym="Kamola", role="trainee")
+    await make_manager(
+        telegram_id=90003, pseudonym="Old", role="manager", is_active=False
+    )
+    await make_manager(telegram_id=90004, pseudonym="Boss", role="owner")
+    repo = ReportContactsRepository(pg_pool)
+    names = await repo.get_active_manager_names()
+    assert "Aynura" in names and "Kamola" in names
+    assert "Old" not in names  # inactive
+    assert "Boss" not in names  # owner is the asker, not a pipeline operator

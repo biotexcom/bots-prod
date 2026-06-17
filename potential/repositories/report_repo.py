@@ -84,6 +84,23 @@ class ReportContactsRepository:
         result.extend(await self._archived_in_trash(window_start, window_end))
         return result
 
+    async def get_active_manager_names(self) -> list[str]:
+        """Pseudonyms of every active pipeline operator (manager/trainee) — the
+        roster the counts tool zero-fills, so the assistant resolves a typed
+        name and can answer "0". Owner/accountant excluded (not operators).
+        Queries the shared call_bot.managers schema via SQL — no call_bot import
+        (monorepo boundary)."""
+        rows = await self._pool.fetch(
+            """
+            SELECT pseudonym FROM call_bot.managers
+            WHERE is_active = true
+              AND role IN ('manager', 'trainee')
+              AND pseudonym IS NOT NULL
+            ORDER BY pseudonym
+            """
+        )
+        return [r["pseudonym"] for r in rows]
+
     async def _archived_in_trash(
         self, window_start: date, window_end: date
     ) -> list[ReportContactRow]:

@@ -89,6 +89,8 @@ class ReportContactsReader(Protocol):
         self, window_start: date, window_end: date
     ) -> list[ReportContactRow]: ...
 
+    async def get_active_manager_names(self) -> list[str]: ...
+
 
 @runtime_checkable
 class ContactPotentialReader(Protocol):
