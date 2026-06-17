@@ -5,7 +5,7 @@ Two changes to the Потенциальные render/behaviour, found from a rea
 - **Part A — coke auto-stop.** Today the КОК (coke) course is auto-stopped by THREE actions
   (DIF injection, flight, donor verdict) and every stop renders a red `❌` with no reason. Owner
   decision (2026-06-17): keep the auto-stop **ONLY on the DIF injection**, render it **🟢 (green)**
-  with an **expandable reason** «Был укол ДИФ — закончить принимать препарат», shown identically on
+  with an **expandable reason** «Причина закрытия: был укол ДИФ», shown identically on
   the card, the list and the idle line. The flight + donor-verdict auto-stops are **removed entirely**.
   The manual coke-stop (trainee, via `coke_stop_flow`) is **unchanged** (stays `❌` with its typed
   reason).
@@ -21,7 +21,7 @@ Scope: Потенциальные only. One phase. Report surface is OUT of scop
    (`record_donor_verdict`) must **NOT** auto-stop the coke anymore — **delete that logic completely**
    (not feature-flag it).
 2. **DIF auto-stop renders 🟢 + expandable reason**, everywhere (card / list / idle / sub-card),
-   reason text «Был укол ДИФ — закончить принимать препарат» (RU; UZ drafted, reviewed at finalize).
+   reason text «Причина закрытия: был укол ДИФ» (RU; UZ drafted, reviewed at finalize).
 3. **Manual coke-stop unchanged** — `coke_stop_flow` → `period_service.stop_coke` keeps `❌` and the
    trainee's own `full_ru/full_uz` reason in the accordion.
 4. **Consequence accepted:** after #1, if the КОК is still ACTIVE at flight / donor verdict it will
@@ -77,7 +77,7 @@ It does **NOT** capture `auto_trigger`. `CokeState` lives in `potential/models/t
 - **Fold:** add `closed_auto_trigger: str | None` to `CokeState`; `compute_coke` sets it from the
   stopped_coke event's `payload.get("auto_trigger")`.
 - **Reason text:** a bilingual template `CokeTemplates.auto_stop_reason(trigger)` →
-  `dif_injected` ⇒ `_t(ru="Был укол ДИФ — закончить принимать препарат", uz="DIF ukoli qilindi — preparatni to'xtatish")`
+  `dif_injected` ⇒ `_t(ru="Причина закрытия: был укол ДИФ", uz="Yopilish sababi: DIF ukoli qilindi")`
   (UZ verbatim-reviewed at the finalize task). Other triggers → empty (none remain after A1/A2).
 - **Card** (`build_coke_lines`, STOPPED branch): if `closed_auto_trigger == "dif_injected"` →
   glyph `🟢` and accordion text = `auto_stop_reason("dif_injected")`; else (manual) → `❌` + the
@@ -158,7 +158,7 @@ It does **NOT** capture `auto_trigger`. `CokeState` lives in `potential/models/t
 
 **Manager specs (`docs/potential/`):**
 - **`track-a.md`** — coke-stop section: a КОК stopped **by a DIF injection** shows **🟢** with an
-  expandable «Был укол ДИФ — закончить принимать препарат»; a КОК stopped **manually** shows **❌**
+  expandable «Причина закрытия: был укол ДИФ»; a КОК stopped **manually** shows **❌**
   with the trainee's reason. (RU/UZ strings table gets the new reason pair.)
 - **`track-d.md`** — DIF: injecting ДИФ stops the running КОК (now shown green, with the reason).
   Flight: **no longer stops the КОК**.

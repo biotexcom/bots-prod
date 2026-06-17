@@ -74,7 +74,7 @@ Strict order. No skip. No reorder. No parallel. The whole post-work runs in a fr
 
 | Phase | Status | Design | Plan |
 |---|---|---|---|
-| coke-stop-green + list-bold — Part A: КОК auto-stop kept ONLY on DIF injection (render 🟢 + expandable «Был укол ДИФ — закончить принимать препарат», render-time keyed on `auto_trigger="dif_injected"`, no backfill); REMOVE flight + donor-verdict coke auto-stops entirely; manual stop unchanged (❌ + typed reason). Part B: list active-stage expandable renders Markdown bold (`md_to_telegram_html` not `_html.escape`). Spec pair track-a/d/b + list + events-catalog. | scoped | `docs/plans/2026-06-17-coke-stop-green-and-list-bold-design.md` | — |
+| coke-stop-green + list-bold — Part A: КОК auto-stop kept ONLY on DIF injection (render 🟢 + expandable «Причина закрытия: был укол ДИФ», render-time keyed on `auto_trigger="dif_injected"`, no backfill); REMOVE flight + donor-verdict coke auto-stops entirely; manual stop unchanged (❌ + typed reason). Part B: list active-stage expandable renders Markdown bold (`md_to_telegram_html` not `_html.escape`). Spec pair track-a/d/b + list + events-catalog. | scoped | `docs/plans/2026-06-17-coke-stop-green-and-list-bold-design.md` | — |
 
 ### ad_telegram (public lead capture — 3 phases, AD1→AD2→AD3)
 | Phase | Status | Design | Plan |
