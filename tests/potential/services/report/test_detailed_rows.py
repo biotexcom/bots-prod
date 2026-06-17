@@ -176,3 +176,44 @@ def test_scheduled_coke_doctor1_treatment_other_actions(
     ]
     rows = build_detail_rows(contact, events, now=date(2026, 6, 15))
     assert any(r.action == "🔖 Другое" for r in rows)
+
+
+# --- B2.2: COKE day-math + 🟡/🟠 open boundary + COKE_EXTENDED subrow
+
+
+def test_coke_day_total_and_open_status(
+    make_report_contact: Callable[..., ReportContactRow],
+) -> None:
+    contact = make_report_contact(id=34, name="Кок")
+    events = [
+        _ev(1, EventType.ADDED_TO_PIPELINE, {"disposition": "wants_program"}, 1),
+        _ev(
+            2,
+            EventType.ACTION_SCHEDULED,
+            {"kind": "coke_course", "start_date": "2026-06-01"},
+            1,
+        ),
+    ]
+    rows = build_detail_rows(contact, events, now=date(2026, 6, 15))
+    coke = next(r for r in rows if r.action == "💊 КОК")
+    assert coke.start == "01.06"
+    assert coke.day.endswith("/21")  # 21×(1+0)
+    assert coke.status in ("🟡", "🟠")  # open → live status
+
+
+def test_coke_extended_adds_prolong_subrow(
+    make_report_contact: Callable[..., ReportContactRow],
+) -> None:
+    contact = make_report_contact(id=35, name="КокПрод")
+    events = [
+        _ev(1, EventType.ADDED_TO_PIPELINE, {"disposition": "wants_program"}, 1),
+        _ev(
+            2,
+            EventType.ACTION_SCHEDULED,
+            {"kind": "coke_course", "start_date": "2026-06-01"},
+            1,
+        ),
+        _ev(3, EventType.COKE_EXTENDED, {"full_ru": "+21"}, 5),
+    ]
+    rows = build_detail_rows(contact, events, now=date(2026, 6, 15))
+    assert any(r.action.startswith("↳") for r in rows)
