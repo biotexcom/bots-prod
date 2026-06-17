@@ -391,6 +391,28 @@ async def test_compact_counts_includes_manager_absent_from_roster() -> None:
 
 
 @pytest.mark.asyncio
+async def test_compact_counts_aggregates_two_girls_at_same_stage() -> None:
+    # Two girls at the SAME bucket aggregate to a count of 2 — the whole point of
+    # the tool. 2 is the first value that distinguishes counting (Counter += 1)
+    # from set membership; kills a mutant that overwrites instead of increments.
+    contacts = [_c(1, "Лола", "Aynura"), _c(2, "Дина", "Aynura")]
+    sched = {"kind": "analysis", "appointment_date": "2026-06-20"}
+    events = {
+        1: [
+            _e(1, 1, EventType.ADDED_TO_PIPELINE, {"disposition": "wants_program"}, 1),
+            _e(2, 1, EventType.ACTION_SCHEDULED, sched, 2),
+        ],
+        2: [
+            _e(3, 2, EventType.ADDED_TO_PIPELINE, {"disposition": "wants_program"}, 1),
+            _e(4, 2, EventType.ACTION_SCHEDULED, sched, 2),
+        ],
+    }
+    svc = _svc(contacts, events, ["Aynura"])
+    out = await svc.compact_counts(date(2026, 6, 1), date(2026, 6, 15))
+    assert out["Aynura"].now == {"🧪": 2}
+
+
+@pytest.mark.asyncio
 async def test_compact_counts_idle_girl_counted_as_idle_label() -> None:
     # A girl whose only open step closed (period started, nothing new) is IDLE →
     # the 💤 standalone label, not a funnel stage. Kills a mutant that routes the

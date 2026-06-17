@@ -282,3 +282,14 @@ def test_now_bucket_excludes_archived_girl(
     # Archived = exited → no current stage. Kills a mutant that keeps _ARCHIVED.
     contact, events = _archived(make_report_contact)
     assert _bucket(contact, events) is None
+
+
+def test_now_bucket_excludes_rejected_girl(
+    make_report_contact: Callable[..., ReportContactRow],
+) -> None:
+    # A doctor-rejected girl folds to CardMode.REJECTED → _ARCHIVED tier → exited.
+    # The docstring promises "rejected" is excluded; kills a mutant that drops the
+    # REJECTED clause from _tier (she would otherwise count at her furthest stage).
+    contact = make_report_contact(id=6, name="Реджект")
+    events = [_entered(), _ev(2, EventType.CONTACT_REJECTED, {}, day=8)]
+    assert _bucket(contact, events) is None

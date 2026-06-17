@@ -93,7 +93,8 @@ def now_bucket(item: _Item, folded: CandidateRow) -> FunnelColumn | NowBucket | 
     """Classify a girl into EXACTLY ONE current-state bucket for the `now`
     snapshot, or None if she has EXITED (flown / returned / archived / rejected)
     — an exited girl is gone, not "currently at" any stage. Strict order:
-    exited → None, fresh → 🆕, idle → 💤, else her furthest OPEN stage.
+    exited → None, fresh → 🆕, idle → 💤, else her furthest reached stage
+    (open or already closed, per `_furthest_stage_rank`).
     Reuses `_tier` (exit/fresh detection) + `_furthest_stage_rank` — never
     re-derives."""
     contact, events = item

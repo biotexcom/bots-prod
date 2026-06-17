@@ -92,3 +92,32 @@ async def test_server_side_role_recheck_denies(monkeypatch: pytest.MonkeyPatch) 
     assert run.await_count == 0
     assert out["is_error"] is True
     assert out["content"][0]["text"] == "forbidden"
+
+
+@pytest.mark.asyncio
+async def test_tool_crash_is_logged_and_returns_is_error(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # A bug-class exception inside a tool's run() is swallowed by the SDK into a
+    # tool-error that Claude consumes as a NORMAL turn — so it would NEVER reach
+    # the error topic. This choke point must log it (→ TelegramErrorHandler) AND
+    # return is_error, else the bot fails silently (error-handling.md §3).
+    run = AsyncMock(side_effect=KeyError("boom"))
+    _tool("report_potential", frozenset(ManagerRole), run)
+    from libs.mcp import server as srv
+
+    captured: dict[str, Any] = {}
+    monkeypatch.setattr(
+        srv,
+        "create_sdk_mcp_server",
+        lambda name, tools: captured.setdefault("tools", tools) or MagicMock(),
+    )
+    log = MagicMock()
+    monkeypatch.setattr(srv, "logger", log)
+    build_assistant_server(_ctx(ManagerRole.OWNER))
+    handler = captured["tools"][0].handler
+    out = await handler({})
+    assert run.await_count == 1
+    assert out["is_error"] is True
+    assert "crashed" in out["content"][0]["text"]
+    log.exception.assert_called_once()

@@ -67,8 +67,9 @@ type _Grouped = dict[str, list[_Item]]
 @dataclass(frozen=True, slots=True, kw_only=True)
 class ManagerCounts:
     """One manager's counts for the assistant. `now` = current-stage snapshot
-    (human label → count); `period` = the funnel row for the window (header →
-    value, with «Менеджер»/conv as «—»). Typed, NOT dict[str, Any]."""
+    (human label → count); `period` = the window funnel row (header → value; the
+    «Менеджер» key is dropped, and «Конв.» is a percent string — or «—» when
+    nobody entered). Typed, NOT dict[str, Any]."""
 
     now: dict[str, int]
     period: dict[str, object]
@@ -276,11 +277,14 @@ class PipelineReportService:
         try:
             contacts, events = await self._pull(start, end)
             roster = await self._report_repo.get_active_manager_names()
+            # CPU-bound fold + summary off the event loop (contextvars copied).
+            # INSIDE the try (mirrors build_file) so a _BUILD_ERRORS-class failure
+            # raised during compute (e.g. IllegalCharacterError) is wrapped too.
+            counts = await asyncio.to_thread(
+                self._compute_counts, contacts, events, start, end, roster
+            )
         except _BUILD_ERRORS as e:
             raise ReportBuildError("failed to read pipeline counts") from e
-        counts = await asyncio.to_thread(
-            self._compute_counts, contacts, events, start, end, roster
-        )
         logger.info(
             "report_counts_pulled",
             start=str(start),

@@ -47,7 +47,27 @@ def build_assistant_server(
                     "content": [{"type": "text", "text": "forbidden"}],
                     "is_error": True,
                 }
-            return cast("dict[str, Any]", await _at.run(args, _ctx))
+            try:
+                return cast("dict[str, Any]", await _at.run(args, _ctx))
+            except Exception:
+                # The SDK swallows a tool-handler exception into an isError
+                # result that Claude consumes as a normal turn — it NEVER reaches
+                # TelegramErrorHandler, so a bug here would be silent (no error
+                # topic). This is the only choke point above every tool, so log
+                # the crash ourselves before returning the error result
+                # (error-handling.md §3 / logging.md §5: no silent bot failure).
+                logger.exception(
+                    "mcp_tool_crashed", tool=_at.name, role=_ctx.role.value
+                )
+                return {
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "tool crashed — tell the user to try again later",
+                        }
+                    ],
+                    "is_error": True,
+                }
 
         sdk_tools.append(_handler)
 
