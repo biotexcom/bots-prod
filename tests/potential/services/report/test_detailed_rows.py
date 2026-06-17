@@ -217,3 +217,39 @@ def test_coke_extended_adds_prolong_subrow(
     ]
     rows = build_detail_rows(contact, events, now=date(2026, 6, 15))
     assert any(r.action.startswith("↳") for r in rows)
+
+
+# --- B2.3: ACTION_CANCELLED reason dispatch (close status per reason)
+
+
+def test_cancelled_reasons_status(
+    make_report_contact: Callable[..., ReportContactRow],
+) -> None:
+    cases = [
+        # (reason_code, extra_payload, expected_icon, expected_status)
+        (
+            "stopped_coke",
+            {"auto_trigger": "dif_injected", "stop_date": "2026-06-10"},
+            "💊 КОК",
+            "🟢",
+        ),
+        ("stopped_coke", {"stop_date": "2026-06-10", "full_ru": "сама"}, "💊 КОК", "❌"),
+        ("not_treated", {"full_ru": "не лечилась"}, "🤒 Лечение", "❌"),
+        ("treatment_completed", {"completion_date": "2026-06-10"}, "🤒 Лечение", "🟢"),
+        ("other_cancelled", {"cancel_date": "2026-06-10", "full_ru": "отмена"}, "🔖 Другое", "❌"),
+    ]
+    sched = {
+        "💊 КОК": {"kind": "coke_course", "start_date": "2026-06-01"},
+        "🤒 Лечение": {"kind": "treatment", "end_date": "2026-06-25", "full_ru": "курс"},
+        "🔖 Другое": {"kind": "other", "end_date": "2026-06-25", "full_ru": "x"},
+    }
+    for i, (reason, extra, icon, status) in enumerate(cases):
+        contact = make_report_contact(id=40 + i, name=f"C{i}")
+        events = [
+            _ev(1, EventType.ADDED_TO_PIPELINE, {"disposition": "wants_program"}, 1),
+            _ev(2, EventType.ACTION_SCHEDULED, sched[icon], 2),
+            _ev(3, EventType.ACTION_CANCELLED, {"reason_code": reason, **extra}, 10),
+        ]
+        rows = build_detail_rows(contact, events, now=date(2026, 6, 15))
+        row = next(r for r in rows if r.action == icon)
+        assert row.status == status, (reason, row.status)
