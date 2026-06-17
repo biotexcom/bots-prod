@@ -420,3 +420,21 @@ def test_reentry_tag_on_entry(
     ]
     rows = build_detail_rows(contact, events, now=date(2026, 6, 15))
     assert "(" in rows[0].entry  # reentry tag appended to the entry token
+
+
+# --- B2.5: CONTACT_REJECTED / CONTACT_NOT_JOINED_PROGRAM are intentionally unrendered
+
+
+def test_rejected_and_not_joined_program_render_no_extra_row(
+    make_report_contact: Callable[..., ReportContactRow],
+) -> None:
+    # No dispatch branch exists for these (intentional, MCP1 scope) — they must
+    # not crash and must not add a chain row. If they SHOULD show a row, that is
+    # a real bug → fix + file it (design B2).
+    contact = make_report_contact(id=59, name="Реджект")
+    base = [_ev(1, EventType.ADDED_TO_PIPELINE, {"disposition": "wants_program"}, 1)]
+    rows_base = build_detail_rows(contact, base, now=date(2026, 6, 15))
+    for et in (EventType.CONTACT_REJECTED, EventType.CONTACT_NOT_JOINED_PROGRAM):
+        evs = [*base, _ev(2, et, {}, 6)]
+        rows = build_detail_rows(contact, evs, now=date(2026, 6, 15))
+        assert len(rows) == len(rows_base)
