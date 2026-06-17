@@ -213,4 +213,5 @@ only by a dev re-test after Execute (re-run the two failed questions:
 - Manager resolution: roster + brain only, NO code change. ✔
 - `now` = exactly one bucket; 💤 standalone label (NOT FunnelColumn); roster zero-filled. ✔
 - Part B folded in per owner (one design): 🔖 relabel + detailed_rows coverage + optional enum. ✔
+- **UPDATE 2026-06-16 (Plan step, owner):** B1 (🔖→📌 relabel) DROPPED — the squares were a TRANSIENT Excel first-open font-load glitch (owner re-opened the same .xlsx → no squares; bytes were always correct). No code fix for a client render-cache glitch. Phase = Part A + B2 + B3 (enums included per owner "сразу с енумами"); `summary.py`/golden/All-strings UNCHANGED, golden stays fully green.
 - Source-for-form left as «вручную» (not a bug). ✔
