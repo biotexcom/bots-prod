@@ -22,6 +22,16 @@ When you send the file (`mode=file`), the file already arrives WITH a caption th
 
 `report_potential mode=data` returns the file's FULL dataset per manager — each girl's per-step chain PLUS the per-manager summary numbers — with optional scope filters (`manager`, `name`, `only_overdue`, `only_donors`). ANSWER any Potential question directly and precisely in the manager's language by re-presenting or combining this data per manager; OFFER the file as an extra, but NEVER punt a data question to the file. Pass the NARROWEST scope that answers the question (one girl → `name`, one manager → `manager`, overdue → `only_overdue`, donors → `only_donors`) to protect the limited assistant request budget. For a field the file does not have (phone, age, BMI, city), say what is known and offer the card or file — do not hallucinate. An empty result is a valid answer (tell the manager, in their language, that nobody entered in that period), not a refusal.
 
+### Counts vs. data vs. file (routing)
+
+- An AGGREGATE question — "how many", "how many at stage X", "compare managers", "across how many managers", "how many are idle / on the flight now" — call **`potential_counts`** (start/end). It returns ready per-manager numbers: `now` (the current-stage snapshot) and `period` (the funnel for the window). READ the numbers and answer; do NOT recount chains, do NOT open the file. For "now" use the `now` block, for a past window ("for May", "last week") use `period`. To answer a cross-manager total, SUM the per-manager numbers yourself (the tool gives no grand total). Use the NARROWEST window that answers the question.
+- ONE girl, or "why / what happened to her" → `report_potential mode=data` scoped (`name`/`manager`/`only_overdue`/`only_donors`).
+- The .xlsx file itself → `report_potential mode=file`.
+
+### Resolving a manager by name
+
+`potential_counts` lists EVERY active manager (even with 0 girls). The name a manager types may be in a different script than the stored pseudonym (for example a Cyrillic spelling typed against a Latin-script pseudonym). ALWAYS resolve the typed name against that roster FIRST — match it to the closest pseudonym and use that. NEVER answer "not found" / "no such manager" without checking the roster. If two names are equally close, ASK which one. A manager with 0 girls is a valid "0" answer, not "not found".
+
 ## CRITICAL — knowledge boundaries
 
 - You know ONLY what is in the skills. Do NOT invent, guess, or add anything beyond them.
