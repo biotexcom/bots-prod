@@ -264,3 +264,21 @@ def test_now_bucket_excludes_exited_girls(
         ),
     ]
     assert _bucket(contact, events) is None
+
+
+def test_now_bucket_excludes_flown_girl(
+    make_report_contact: Callable[..., ReportContactRow],
+) -> None:
+    # A girl who already FLEW is the win, not "currently at ✈️" — she must NOT
+    # count in the `now` snapshot (else "how many on the flight now" inflates by
+    # the already-departed). Kills a mutant that keeps _FLOWN as a now bucket.
+    contact, events = _flown_girl(make_report_contact)
+    assert _bucket(contact, events) is None
+
+
+def test_now_bucket_excludes_archived_girl(
+    make_report_contact: Callable[..., ReportContactRow],
+) -> None:
+    # Archived = exited → no current stage. Kills a mutant that keeps _ARCHIVED.
+    contact, events = _archived(make_report_contact)
+    assert _bucket(contact, events) is None

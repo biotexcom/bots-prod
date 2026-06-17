@@ -376,6 +376,62 @@ async def test_compact_counts_zero_girl_manager_in_roster_is_zero_filled() -> No
 
 
 @pytest.mark.asyncio
+async def test_compact_counts_includes_manager_absent_from_roster() -> None:
+    # A deactivated manager dropped from the roster can still hold live girls in
+    # the window — she MUST still appear (union of roster | grouped), else her
+    # girls vanish from the counts. Kills a mutant that lists the roster only.
+    contacts = [_c(1, "Лола", "Aynura")]
+    events = {
+        1: [_e(1, 1, EventType.ADDED_TO_PIPELINE, {"disposition": "thinking"}, 1)]
+    }
+    svc = _svc(contacts, events, [])  # empty roster
+    out = await svc.compact_counts(date(2026, 6, 1), date(2026, 6, 15))
+    assert "Aynura" in out
+    assert out["Aynura"].now == {"🆕": 1}
+
+
+@pytest.mark.asyncio
+async def test_compact_counts_idle_girl_counted_as_idle_label() -> None:
+    # A girl whose only open step closed (period started, nothing new) is IDLE →
+    # the 💤 standalone label, not a funnel stage. Kills a mutant that routes the
+    # IDLE bucket through funnel_label instead of idle_label.
+    contacts = [_c(1, "Озода", "Aynura")]
+    events = {
+        1: [
+            _e(1, 1, EventType.ADDED_TO_PIPELINE, {"disposition": "wants_program"}, 1),
+            _e(
+                2,
+                1,
+                EventType.ACTION_SCHEDULED,
+                {"kind": "period_waiting", "expected_date": "2026-06-03"},
+                2,
+            ),
+            _e(
+                3,
+                1,
+                EventType.ACTION_COMPLETED,
+                {"reason_code": "period_started", "period_date": "2026-06-03"},
+                3,
+            ),
+        ]
+    }
+    svc = _svc(contacts, events, ["Aynura"])
+    out = await svc.compact_counts(date(2026, 6, 1), date(2026, 6, 15))
+    assert out["Aynura"].now == {"💤": 1}
+
+
+@pytest.mark.asyncio
+async def test_compact_counts_zero_fill_conv_is_dash_stages_are_zero() -> None:
+    # The zero-filled funnel row distinguishes the conversion column («—») from
+    # the numeric stage columns (0). Kills a mutant that flips the conv check.
+    svc = _svc([], {}, ["Aynura"])
+    out = await svc.compact_counts(date(2026, 6, 1), date(2026, 6, 15))
+    period = out["Aynura"].period
+    assert period["Зашло"] == 0  # a numeric stage column is zero
+    assert period["Конв."] == "—"  # conversion of nothing is «—», not 0
+
+
+@pytest.mark.asyncio
 async def test_compact_counts_period_matches_summary_funnel_row() -> None:
     contacts = [_c(1, "Лола", "Aynura")]
     events = {
