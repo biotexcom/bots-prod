@@ -110,9 +110,14 @@ in-process SDK MCP server (create_sdk_mcp_server)  ← one assembly fn
    (`has`/`in_window`/`scheduled`/`cancelled`/`disposition`/`resolve_date`/
    `parse_date`, with `_DATE_KEYS`) live ONCE in `report/event_query.py`
    (`scheduled`/`cancelled` take `Literal` kinds/reasons); the summary counting is
-   keyed by the report-LOCAL `report/enums.py` enums `FunnelColumn`/`FailureColumn`
-   (member order == column order; each enum's RU/UZ label has ONE source in
-   `SummaryTemplates.funnel_label`/`failure_label`). `libs/excel/` renders the
+   keyed by the report-LOCAL `report/enums.py` enums `FunnelColumn`/`FailureColumn`/
+   `ExitColumn`/`ProgramColumn` (member order == column order; each enum's RU/UZ label
+   has ONE source in `SummaryTemplates.funnel_label`/`failure_label`/`exit_label`/
+   `program_label` — `left_col()` delegates to `exit_label(ExitColumn.LEFT)`;
+   `_program_col` maps `ProgramType → ProgramColumn`). Per-row close glyphs are the
+   `StatusGlyph` `StrEnum` (🟢 OK / ❌ FAIL / 🔴 REJECT / 🟡 DUE_OK / 🟠 OVERDUE) — a
+   `StrEnum` so each cell value is still the exact string (byte-identical, golden-
+   locked). These enum cleanups (report-fixes B3) changed ZERO output. `libs/excel/` renders the
    workbook (freeze header, autofilter, autosize ≥ header by DISPLAY width —
    emoji count as 2 + room for the filter ▼ arrow — wrap the Full-text column,
    strip emoji variation selectors so ↩️/✈️ never render as tofu, emoji icons
@@ -174,6 +179,50 @@ name contains it (casefold), `only_overdue` keeps `girl_sort.is_overdue(folded, 
 `only_donors` keeps DONOR / SURROGATE_DONOR. Fold-once is reused. Logs
 `report_data_pulled` with the scope + manager/girl counts.
 
+## The counts tool (`potential_counts`, report-fixes Part A)
+
+A SECOND MCP tool registered alongside `report_potential` in `potential/mcp_tools.py`
+(`register()` guards EACH tool with its own idempotent `if not any(...)` — the old
+single early-return is removed so a re-import never skips one). Name + first word of
+the description are domain-scoped to **Потенциальные** (MCP2 adds `obzvon_counts`);
+`roles = frozenset(ManagerRole)`. Input schema: `start` / `end` ISO dates only — NO
+scope filters (counts are always all-managers; the roster IS the point). Why a
+separate tool, not a 3rd `mode`: an aggregate question makes `mode=data` return every
+girl's full chain (~15 000 tokens / ~85 girls) and the model drowns + punts to the
+file; `potential_counts` returns ready numbers (~300 tokens) so the model READS, never
+recounts. `_run_counts` mirrors `_run`: validate window → resolve
+`PipelineReportService` → `compact_counts(start, end)`; `except (ReportBuildError,
+OSError)` logs `counts_tool_failed` + returns `is_error` (no silent failure, no
+hallucinated number); success serialises `{name: dataclasses.asdict(ManagerCounts)}`
+as JSON and logs `counts_tool_pulled`.
+
+`PipelineReportService.compact_counts(start, end) -> dict[str, ManagerCounts]`
+(`ManagerCounts` = frozen+slots+kw_only dataclass `now: dict[str, int]`,
+`period: dict[str, object]` — TYPED, not `dict[str, Any]`). ONE `_pull` +
+`get_active_manager_names()` (wrapped in `_BUILD_ERRORS → ReportBuildError`), then the
+CPU work in `asyncio.to_thread(self._compute_counts, …)`; logs `report_counts_pulled`.
+`_compute_counts` reuses `_group` + fold-once + `build_summary_tables`:
+- **`now`** — each active girl in EXACTLY ONE current bucket via
+  `report/girl_sort.py::now_bucket((contact, events), folded)`: reuses `_tier`
+  (exited → `None`, excluded), `_FRESH` → `FunnelColumn.NEW`,
+  `priority_group == IDLE` → `NowBucket.IDLE`, else
+  `_RANK_TO_FUNNEL[_furthest_stage_rank(folded)]` (the explicit rank→column map
+  co-located with `_furthest_stage_rank`; drift-locked to cover ranks 0–8 in
+  `test_girl_sort.py`). Labels via `SummaryTemplates.funnel_label` (+ the standalone
+  `idle_label()` for 💤). ⚠️ **`NowBucket.IDLE` is a SEPARATE `Enum`, NOT a
+  `FunnelColumn` member** — a member would inject a 💤 column into the Excel funnel
+  sheet (regression). `idle_label()` is emoji-only (RU == UZ == 💤).
+- **`period`** — the manager's funnel row from `build_summary_tables`
+  (`_funnel_row_for` → `_row_for`, with the «Менеджер» key popped).
+- **Roster union + zero-fill** — `get_active_manager_names()`
+  (`ReportContactsRepository`, `protocols.ReportContactsReader`) returns every active
+  pipeline operator's pseudonym (`is_active AND role IN ('manager','trainee')`, owner/
+  accountant excluded) via SQL on the shared `call_bot.managers` schema (NO call_bot
+  import — monorepo boundary). `_compute_counts` iterates `sorted(set(roster) |
+  set(grouped))` so a 0-girl manager appears zero-filled (`now = {}`, `period =
+  zero_funnel` with Конв. = «—») → name-resolution never falsely fails; "0" is
+  answerable. NO grand-total row — the model sums per-manager numbers itself.
+
 ## Language — bilingual per requester
 
 The report renders in the requesting manager's language. Every label goes through
@@ -226,6 +275,13 @@ auto-criteria ≥ 2 cesareans. Plus the Source→conversion + Programs tables, t
 per-manager summary line, the funnel/failure column reorder with flight LAST, and
 the dropped "no-activity" token.
 
+**🔖 «tofu» (report-fixes B1) — NOT changed.** The 🔖 squares the owner saw on first
+opening the .xlsx were a TRANSIENT Excel first-open font-load glitch (re-opening the
+same file showed them correctly; the bytes — U+1F516 — were always right). There is no
+code fix for a client render-cache glitch, so `summary.py` labels, the golden
+snapshot, and the manager-spec "All strings" 🔖 entries are UNCHANGED — the golden
+stays fully green, proving the file output did not move.
+
 ## QA surface (`qa/`)
 
 - `report_view.py` — `ReportOpenCb` (prefix `repopen`) + `build_home_keyboard()`
@@ -243,8 +299,25 @@ the dropped "no-activity" token.
 - `handlers/handler.py::on_question` builds a `ToolContext(telegram_id, role,
   bot, container, signals=ToolSignals())` (role from `data["trainee"]`, container
   = the APP/parent container, not the per-update REQUEST sub-container) and
-  forwards it through `run_once` → the free-text path exposes `report_potential`
-  to Claude. `qa/__init__.py` `allowed_roles` gains OWNER + MANAGER.
+  forwards it through `run_once` → the free-text path exposes BOTH `report_potential`
+  and `potential_counts` to Claude. `qa/__init__.py` `allowed_roles` gains OWNER +
+  MANAGER.
+- **Model = Opus 4.8** (report-fixes Part A, owner decision, budget accepted):
+  `qa/providers/qa_provider.py` constructs `ClaudeProcessManager(..., model=MODEL_OPUS)`.
+  Opus draws the same $200/mo Agent-SDK pool at API rates — re-check the Usage
+  "Agent SDK" line after deploy. The metrics tool (`potential_counts`, ~300 tokens)
+  offsets part of the cost vs. dumping the full `mode=data` dataset.
+- **Brain routing + manager resolution** (`docs/qa/system/assistant-claude.md`, thin):
+  an aggregate / "how many at stage X" / "compare" / "across how many managers"
+  question routes to `potential_counts` (read the numbers, never recount chains,
+  narrowest window; "now" → `now`, a past period → `period`; sum per-manager numbers
+  for a cross-manager total). One girl / "why" → `report_potential mode=data` scoped;
+  the file → `mode=file`. Manager resolution is BRAIN-ONLY (no code change to
+  `_apply_scope`): `potential_counts` lists every active manager, so the model matches
+  a typed name (even a different alphabet) to the closest pseudonym FIRST and never
+  says "not found" without checking the roster; a 0-girl manager is a valid "0". The
+  brain stays English/Cyrillic-free (drift-locked) — detailed per-tool guidance lives
+  in each tool's `description`.
 - `on_question_logic` §11.2 suppression: AFTER the `error_text` / empty-`final_text`
   guards (a real Claude error still surfaces) and BEFORE `send_llm_text(final_text)`,
   it reads `tool_context.signals.delivered_message_id`; if set, the tool already
@@ -253,7 +326,9 @@ the dropped "no-activity" token.
   a second bubble. Unset → reply as usual (apology/empty still reach the owner).
 - Logs: `report_requested` (start), `report_built` / `report_empty` /
   `report_failed` (terminal), `report_tool_file_sent` (msg_id), `report_data_pulled`
-  (scope), `qa_report_file_is_answer`. `qa_answer_sent` covers the text path.
+  (scope), `qa_report_file_is_answer`. `qa_answer_sent` covers the text path. The
+  counts tool logs `report_counts_pulled` (service) + `counts_tool_pulled` /
+  `counts_tool_failed` / `counts_tool_clarify` (tool).
 
 ## Owner surface (`call_bot/`)
 
