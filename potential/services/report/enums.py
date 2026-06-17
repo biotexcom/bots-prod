@@ -6,7 +6,18 @@ definition ORDER == the displayed column order."""
 
 from __future__ import annotations
 
-from enum import Enum, auto
+from enum import Enum, StrEnum, auto
+
+
+class StatusGlyph(StrEnum):
+    """Per-row close status glyphs (StrEnum so a cell value is still the exact
+    string — output is byte-identical, locked by the golden snapshot)."""
+
+    OK = "🟢"
+    FAIL = "❌"
+    REJECT = "🔴"
+    DUE_OK = "🟡"
+    OVERDUE = "🟠"
 
 
 class FunnelColumn(Enum):

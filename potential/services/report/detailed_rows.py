@@ -31,6 +31,7 @@ from potential.models.report import ReportContactRow
 from potential.models.track_state import CokeState
 from potential.services.report import event_query as eq
 from potential.services.report.contact_fold import fold_report_contact
+from potential.services.report.enums import StatusGlyph
 from potential.services.report.display_tokens import (
     DASH,
     action_label,
@@ -334,20 +335,20 @@ def build_detail_rows(
             if reason == "period_started":
                 _close(
                     ActionIcon.PERIOD,
-                    status="🟢",
+                    status=StatusGlyph.OK,
                     closed=eq.parse_date(p.get("period_date")) or created,
                 )
             elif reason == "coke_course_finished":
                 _close(
                     ActionIcon.COKE,
                     closed=eq.parse_date(p.get("end_date")) or created,
-                    status="🟢",
+                    status=StatusGlyph.OK,
                 )
             elif reason == "done":
                 _close(
                     ActionIcon.OTHER,
                     closed=eq.parse_date(p.get("completion_date")) or created,
-                    status="🟢",
+                    status=StatusGlyph.OK,
                 )
 
         elif et == EventType.ACTION_CANCELLED:
@@ -355,7 +356,7 @@ def build_detail_rows(
             if reason == "period_cancelled":
                 _close(
                     ActionIcon.PERIOD,
-                    status="❌",
+                    status=StatusGlyph.FAIL,
                     full=_full(p),
                     closed=eq.parse_date(p.get("cancel_date")) or created,
                 )
@@ -364,29 +365,29 @@ def build_detail_rows(
                 _close(
                     ActionIcon.COKE,
                     closed=eq.parse_date(p.get("stop_date")) or created,
-                    status="🟢" if auto else "❌",
+                    status=StatusGlyph.OK if auto else StatusGlyph.FAIL,
                     full=DASH if auto else _full(p),
                 )
             elif reason == "no_show":
                 _close(
                     ActionIcon.ANALYSES,
                     closed=eq.parse_date(p.get("cancel_date")) or created,
-                    status="❌",
+                    status=StatusGlyph.FAIL,
                     full=_full(p),
                 )
             elif reason == "not_treated":
-                _close(ActionIcon.TREATMENT, closed=created, status="❌", full=_full(p))
+                _close(ActionIcon.TREATMENT, closed=created, status=StatusGlyph.FAIL, full=_full(p))
             elif reason == "treatment_completed":
                 _close(
                     ActionIcon.TREATMENT,
                     closed=eq.parse_date(p.get("completion_date")) or created,
-                    status="🟢",
+                    status=StatusGlyph.OK,
                 )
             elif reason == "other_cancelled":
                 _close(
                     ActionIcon.OTHER,
                     closed=eq.parse_date(p.get("cancel_date")) or created,
-                    status="❌",
+                    status=StatusGlyph.FAIL,
                     full=_full(p),
                 )
 
@@ -394,7 +395,7 @@ def build_detail_rows(
             _close(
                 ActionIcon.ANALYSES,
                 closed=eq.parse_date(p.get("submitted_at")) or created,
-                status="🟢",
+                status=StatusGlyph.OK,
             )
 
         elif et == EventType.ANALYSIS_RESULT:
@@ -403,14 +404,14 @@ def build_detail_rows(
                 _close(
                     ActionIcon.DOCTOR_1ST,
                     closed=eq.parse_date(p.get("rejection_date")) or created,
-                    status="🔴",
+                    status=StatusGlyph.REJECT,
                     full=_full(p),
                 )
             else:
                 _close(
                     ActionIcon.DOCTOR_1ST,
                     closed=eq.parse_date(p.get("verdict_date")) or created,
-                    status="🟢",
+                    status=StatusGlyph.OK,
                 )
 
         elif et == EventType.ANALYSIS_DONOR_RESULT:
@@ -419,36 +420,36 @@ def build_detail_rows(
                 _close(
                     ActionIcon.DOCTOR_2ND,
                     closed=created,
-                    status="🔴",
+                    status=StatusGlyph.REJECT,
                     full=_full(p, donor=True),
                 )
             else:
                 _close(
                     ActionIcon.DOCTOR_2ND,
                     closed=eq.parse_date(p.get("donor_expected_at")) or created,
-                    status="🟢",
+                    status=StatusGlyph.OK,
                 )
 
         elif et == EventType.DIF_INJECTED:
             _close(
                 ActionIcon.DIF,
                 closed=eq.parse_date(p.get("date")) or created,
-                status="🟢",
+                status=StatusGlyph.OK,
             )
         elif et == EventType.DIF_SKIPPED:
             _close(
                 ActionIcon.DIF,
                 closed=eq.parse_date(p.get("skip_date")) or created,
-                status="❌",
+                status=StatusGlyph.FAIL,
                 full=_full(p),
             )
         elif et == EventType.FLOWN:
-            _close(ActionIcon.FLIGHT, closed=created, status="🟢")
+            _close(ActionIcon.FLIGHT, closed=created, status=StatusGlyph.OK)
         elif et == EventType.NOT_FLOWN:
             _close(
                 ActionIcon.FLIGHT,
                 closed=eq.parse_date(p.get("not_flown_date")) or created,
-                status="❌",
+                status=StatusGlyph.FAIL,
                 full=_full(p),
             )
 
@@ -458,7 +459,7 @@ def build_detail_rows(
                     action=exit_archive(),
                     created=_fmt(created),
                     closed=_fmt(created),
-                    status="🟢",
+                    status=StatusGlyph.OK,
                     full_text=_archive_text(p),
                 )
             )
@@ -468,7 +469,7 @@ def build_detail_rows(
                     action=exit_to_calling(),
                     created=_fmt(created),
                     closed=_fmt(created),
-                    status="🟢",
+                    status=StatusGlyph.OK,
                     full_text=_full(p),
                 )
             )
@@ -479,7 +480,7 @@ def build_detail_rows(
                     action=exit_reassigned(),
                     created=_fmt(created),
                     closed=_fmt(created),
-                    status="🟢",
+                    status=StatusGlyph.OK,
                     full_text=f"→ {target}" if target else DASH,
                 )
             )
@@ -535,16 +536,16 @@ def _apply_open_status(
             continue
         due = dues.get(icon)
         if due is None or due >= now:
-            live.status = "🟡"
+            live.status = StatusGlyph.DUE_OK
         else:
-            live.status = f"🟠 {(now - due).days} {_t(ru='д', uz='kun')}"
+            live.status = f"{StatusGlyph.OVERDUE} {(now - due).days} {_t(ru='д', uz='kun')}"
 
 
 def _coke_open_status(coke: CokeState) -> str:
     if coke.coke_start is None:
-        return "🟡"
+        return StatusGlyph.DUE_OK
     total = _COKE_BASE_DAYS * (1 + coke.extension_count)
-    return "🟠" if coke.coke_day > total else "🟡"
+    return StatusGlyph.OVERDUE if coke.coke_day > total else StatusGlyph.DUE_OK
 
 
 def _has_actions(events: list[CandidateEvent]) -> bool:
