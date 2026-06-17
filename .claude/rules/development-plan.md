@@ -74,6 +74,7 @@ Strict order. No skip. No reorder. No parallel. The whole post-work runs in a fr
 
 | Phase | Status | Design | Plan |
 |---|---|---|---|
+| coke-stop-green + list-bold — Part A: КОК auto-stop kept ONLY on DIF injection (render 🟢 + expandable «Был укол ДИФ — закончить принимать препарат», render-time keyed on `auto_trigger="dif_injected"`, no backfill); REMOVE flight + donor-verdict coke auto-stops entirely; manual stop unchanged (❌ + typed reason). Part B: list active-stage expandable renders Markdown bold (`md_to_telegram_html` not `_html.escape`). Spec pair track-a/d/b + list + events-catalog. | scoped | `docs/plans/2026-06-17-coke-stop-green-and-list-bold-design.md` | — |
 
 ### ad_telegram (public lead capture — 3 phases, AD1→AD2→AD3)
 | Phase | Status | Design | Plan |
@@ -102,7 +103,7 @@ Strict order. No skip. No reorder. No parallel. The whole post-work runs in a fr
 | Phase | Status | Design | Plan |
 |---|---|---|---|
 | LAB1 — project skeleton + lab config + General board (cards, list toggle, пришла/не пришла confirm, загрузить, топик) + per-send forum topic create/navigate + event+JSONB snapshot skeleton + 24h ephemeral-topic sweep & restore-by-file_id + mock-server topic routes + spec pair | scoped | `docs/plans/2026-06-15-lab-conduit-design.md` | — |
-| LAB2 — topic internals (§3.7): 1 upload toggle (📎/⏹ Redis flag, auto-off on collected); passive intake (always Textract → Opus 4.8 + vision fallback); validation (analysis/ФИО/2 freshness thresholds/result/completeness; reject=keep+flag never delete); NO picker — AI-down→queue+auto-retry; values + deviation flags from form norm column → JSONB; full validation trail in JSONB (lab audit); signalling (animated header N/M synced board↔topic + per-file reply stages §3.7.1); video УЗИ check via local Bot API server (2GB) + ffmpeg → frames → Opus | concept | `docs/plans/2026-06-15-lab-conduit-design.md` §3.7 | — |
+| LAB2 — topic internals (§3.7): 1 upload toggle (📎/⏹ Redis flag, auto-off on collected); passive intake (Opus 4.8 vision DIRECT — NO Textract, NO conversion; defensive JSON parse; verified live 2026-06-17); validation (analysis/ФИО/2 freshness thresholds/result/completeness; reject=keep+flag never delete); NO picker — AI-down→queue+auto-retry; values + deviation flags from form norm column → JSONB; full validation trail in JSONB (lab audit); signalling (header N/M reuse `_animate`, synced board↔topic + per-file reply stages §3.7.1); video УЗИ check via local Bot API server (`--local`, 2GB) + ffmpeg (uniform frames → Opus); infra: SEPARATE lab Claude pool (=2) + NODE_OPTIONS/zombie-watchdog + 8GB instance (m7g.large) + api mem_limit 4GB | concept | `docs/plans/2026-06-15-lab-conduit-design.md` §3.7 | — |
 | LAB3 — wire to Potential 🧪 (lab events drive the stage) + board auto-cleanup + Q&A manager↔lab (observers, ask-from-card→topic/general→board, Ответить Redis-FSM, native-reply dialog, deliver to Потенциальные) | concept | `docs/plans/2026-06-15-lab-conduit-design.md` §3.6 | — |
 | LAB4 — doctor forwarding | concept | `docs/plans/2026-06-15-lab-conduit-design.md` §7 | — |
 | LAB5 — `Другое` (custom panels + analyses split across multiple labs) | concept | `docs/plans/2026-06-15-lab-conduit-design.md` §7 | — |
