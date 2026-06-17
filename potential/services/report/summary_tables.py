@@ -12,7 +12,6 @@ from dataclasses import dataclass
 from datetime import date
 
 from libs.excel import SheetSpec
-from libs.i18n import _t
 from potential.models.candidate_event import CandidateEvent
 from potential.models.enums import (
     CardMode,
@@ -24,7 +23,12 @@ from potential.models.list_page import CandidateRow
 from potential.models.report import ReportContactRow
 from potential.services.report import event_query as eq
 from potential.services.report.contact_fold import fold_report_contact
-from potential.services.report.enums import FailureColumn, FunnelColumn
+from potential.services.report.enums import (
+    ExitColumn,
+    FailureColumn,
+    FunnelColumn,
+    ProgramColumn,
+)
 from potential.services.report.templates.detail import DetailTemplates
 from potential.services.report.templates.summary import SummaryTemplates
 
@@ -64,6 +68,8 @@ class SummaryTables:
 # source in templates.summary keyed by the enum (no duplicated RU copy here).
 _FUNNEL_COLS: tuple[FunnelColumn, ...] = tuple(FunnelColumn)
 _FAILURE_COLS: tuple[FailureColumn, ...] = tuple(FailureColumn)
+_EXIT_COLS: tuple[ExitColumn, ...] = tuple(ExitColumn)
+_PROGRAM_COLS: tuple[ProgramColumn, ...] = tuple(ProgramColumn)
 
 
 def _funnel_flags(
@@ -160,15 +166,15 @@ def build_summary_tables(
     f_tot = dict.fromkeys(_FUNNEL_COLS, 0)
     entered_tot = 0
     fail_tot = dict.fromkeys(_FAILURE_COLS, 0)
-    exit_tot = [0, 0, 0, 0]  # Ушло, 🗑, ↩️, 🔄
-    prog_tot = [0, 0, 0, 0]  # 🤰, 🥚, 🤰🥚, — не выбрана
+    exit_tot = dict.fromkeys(_EXIT_COLS, 0)
+    prog_tot = dict.fromkeys(_PROGRAM_COLS, 0)
 
     for manager, items in grouped.items():
         f_row = dict.fromkeys(_FUNNEL_COLS, 0)
         entered = 0
         fail_row = dict.fromkeys(_FAILURE_COLS, 0)
-        ex = [0, 0, 0, 0]
-        prog = [0, 0, 0, 0]
+        ex = dict.fromkeys(_EXIT_COLS, 0)
+        prog = dict.fromkeys(_PROGRAM_COLS, 0)
         for contact, events in items:
             win = eq.in_window(events, window)
             folded_row = (
@@ -187,11 +193,11 @@ def build_summary_tables(
             archived = eq.has(win, EventType.CONTACT_ARCHIVED)
             returned = eq.has(win, EventType.CONTACT_RETURNED_TO_QUEUE)
             if archived or returned:
-                ex[0] += 1
-            ex[1] += int(archived)
-            ex[2] += int(returned)
-            ex[3] += int(eq.has(win, EventType.CONTACT_REASSIGNED))
-            prog[_program_idx(contact.program_type)] += 1
+                ex[ExitColumn.LEFT] += 1
+            ex[ExitColumn.ARCHIVED] += int(archived)
+            ex[ExitColumn.RETURNED] += int(returned)
+            ex[ExitColumn.REASSIGNED] += int(eq.has(win, EventType.CONTACT_REASSIGNED))
+            prog[_program_col(contact.program_type)] += 1
             src = DetailTemplates.source_token(
                 contact.source,
                 manually_added=eq.disposition(events) == "manually_added",
@@ -207,15 +213,17 @@ def build_summary_tables(
             [manager, entered, *[f_row[c] for c in _FUNNEL_COLS], _conv(flown, entered)]
         )
         failure_rows.append([manager, *[fail_row[c] for c in _FAILURE_COLS]])
-        exit_rows.append([manager, *ex])
-        program_rows.append([manager, *prog])
+        exit_rows.append([manager, *[ex[c] for c in _EXIT_COLS]])
+        program_rows.append([manager, *[prog[c] for c in _PROGRAM_COLS]])
         entered_tot += entered
         for fc in _FUNNEL_COLS:
             f_tot[fc] += f_row[fc]
         for xc in _FAILURE_COLS:
             fail_tot[xc] += fail_row[xc]
-        exit_tot = [a + b for a, b in zip(exit_tot, ex, strict=True)]
-        prog_tot = [a + b for a, b in zip(prog_tot, prog, strict=True)]
+        for ec in _EXIT_COLS:
+            exit_tot[ec] += ex[ec]
+        for pc in _PROGRAM_COLS:
+            prog_tot[pc] += prog[pc]
 
     total = SummaryTemplates.total_row()
     funnel_rows.append(
@@ -227,8 +235,8 @@ def build_summary_tables(
         ]
     )
     failure_rows.append([total, *[fail_tot[c] for c in _FAILURE_COLS]])
-    exit_rows.append([total, *exit_tot])
-    program_rows.append([total, *prog_tot])
+    exit_rows.append([total, *[exit_tot[c] for c in _EXIT_COLS]])
+    program_rows.append([total, *[prog_tot[c] for c in _PROGRAM_COLS]])
 
     source_rows: list[list[object]] = [
         [src, n[0], n[1], _conv(n[1], n[0])] for src, n in src_counts.items()
@@ -261,13 +269,7 @@ def build_summary_tables(
             rows=failure_rows,
         ),
         exits=Table(
-            headers=[
-                mgr,
-                SummaryTemplates.left_col(),
-                _t(ru="🗑 архив", uz="🗑 arxiv"),
-                _t(ru="↩️ в обзвон", uz="↩️ obzvonga"),
-                _t(ru="🔄 передано (не потеря)", uz="🔄 o'tkazildi (yo'qotish emas)"),
-            ],
+            headers=[mgr, *[SummaryTemplates.exit_label(c) for c in _EXIT_COLS]],
             rows=exit_rows,
         ),
         sources=Table(
@@ -275,25 +277,19 @@ def build_summary_tables(
             rows=source_rows,
         ),
         programs=Table(
-            headers=[
-                mgr,
-                _t(ru="🤰 Сурмама", uz="🤰 Surma'ma"),
-                _t(ru="🥚 Донор", uz="🥚 Donor"),
-                _t(ru="🤰🥚 Сурмама + донор", uz="🤰🥚 Surma'ma + donor"),
-                _t(ru="— не выбрана", uz="— tanlanmagan"),
-            ],
+            headers=[mgr, *[SummaryTemplates.program_label(c) for c in _PROGRAM_COLS]],
             rows=program_rows,
         ),
     )
 
 
-def _program_idx(program_type: ProgramType | None) -> int:
+def _program_col(program_type: ProgramType | None) -> ProgramColumn:
     match program_type:
         case ProgramType.SURROGATE:
-            return 0
+            return ProgramColumn.SURROGATE
         case ProgramType.DONOR:
-            return 1
+            return ProgramColumn.DONOR
         case ProgramType.SURROGATE_DONOR:
-            return 2
+            return ProgramColumn.SURROGATE_DONOR
         case None:
-            return 3  # «— не выбрана»
+            return ProgramColumn.NONE

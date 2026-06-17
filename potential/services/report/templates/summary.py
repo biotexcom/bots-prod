@@ -7,7 +7,12 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from libs.i18n import _t
-from potential.services.report.enums import FailureColumn, FunnelColumn
+from potential.services.report.enums import (
+    ExitColumn,
+    FailureColumn,
+    FunnelColumn,
+    ProgramColumn,
+)
 
 # Single source for the «flew» column label (reused by the Воронка funnel header
 # map in summary_tables, so the RU key + UZ never drift apart).
@@ -40,6 +45,22 @@ _FAILURE_LABELS: dict[FailureColumn, tuple[str, str]] = {
     FailureColumn.DONOR_REJECTED: ("🥼🥼 Не подходит (донор)", "🥼🥼 Mos emas (donor)"),
     FailureColumn.DIF_SKIPPED: ("💉 Не уколола", "💉 Ukol qilmadi"),
     FailureColumn.NOT_FLOWN: ("✈️ Не улетела", "✈️ Uchmadi"),
+}
+# ExitColumn.LEFT is the single source for «Ушло» (left_col delegates here).
+_EXIT_LABELS: dict[ExitColumn, tuple[str, str]] = {
+    ExitColumn.LEFT: ("Ушло", "Ketdi"),
+    ExitColumn.ARCHIVED: ("🗑 архив", "🗑 arxiv"),
+    ExitColumn.RETURNED: ("↩️ в обзвон", "↩️ obzvonga"),
+    ExitColumn.REASSIGNED: (
+        "🔄 передано (не потеря)",
+        "🔄 o'tkazildi (yo'qotish emas)",
+    ),
+}
+_PROGRAM_LABELS: dict[ProgramColumn, tuple[str, str]] = {
+    ProgramColumn.SURROGATE: ("🤰 Сурмама", "🤰 Surma'ma"),
+    ProgramColumn.DONOR: ("🥚 Донор", "🥚 Donor"),
+    ProgramColumn.SURROGATE_DONOR: ("🤰🥚 Сурмама + донор", "🤰🥚 Surma'ma + donor"),
+    ProgramColumn.NONE: ("— не выбрана", "— tanlanmagan"),
 }
 
 
@@ -75,7 +96,7 @@ class SummaryTemplates:
 
     @staticmethod
     def left_col() -> str:
-        return _t(ru="Ушло", uz="Ketdi")
+        return SummaryTemplates.exit_label(ExitColumn.LEFT)
 
     @staticmethod
     def conv_col() -> str:
@@ -108,4 +129,14 @@ class SummaryTemplates:
     @staticmethod
     def failure_label(col: FailureColumn) -> str:
         ru, uz = _FAILURE_LABELS[col]
+        return _t(ru=ru, uz=uz)
+
+    @staticmethod
+    def exit_label(col: ExitColumn) -> str:
+        ru, uz = _EXIT_LABELS[col]
+        return _t(ru=ru, uz=uz)
+
+    @staticmethod
+    def program_label(col: ProgramColumn) -> str:
+        ru, uz = _PROGRAM_LABELS[col]
         return _t(ru=ru, uz=uz)

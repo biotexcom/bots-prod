@@ -44,3 +44,17 @@ class FailureColumn(Enum):
     DONOR_REJECTED = auto()
     DIF_SKIPPED = auto()
     NOT_FLOWN = auto()
+
+
+class ExitColumn(Enum):
+    LEFT = auto()        # Ушло
+    ARCHIVED = auto()    # 🗑 архив
+    RETURNED = auto()    # ↩️ в обзвон
+    REASSIGNED = auto()  # 🔄 передано (не потеря)
+
+
+class ProgramColumn(Enum):
+    SURROGATE = auto()        # 🤰 Сурмама
+    DONOR = auto()            # 🥚 Донор
+    SURROGATE_DONOR = auto()  # 🤰🥚 Сурмама + донор
+    NONE = auto()             # — не выбрана
