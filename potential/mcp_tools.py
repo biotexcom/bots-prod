@@ -5,6 +5,7 @@ startup — adding a tool = adding a file, zero edits in libs/main."""
 from __future__ import annotations
 
 import json
+from dataclasses import asdict
 from datetime import date
 from typing import Any
 
@@ -136,22 +137,85 @@ async def _run(args: dict[str, Any], ctx: ToolContext) -> ToolResult:
         )
 
 
-def register() -> None:
-    if any(t.name == "report_potential" for t in all_tools()):
-        return  # idempotent: provider discovery may import this more than once
-    register_tool(
-        AssistantTool(
-            name="report_potential",
-            description=(
-                "Build or query the Потенциальные pipeline analytics report for a date "
-                "window. mode=file sends an .xlsx to the user; mode=data returns a "
-                "compact summary to answer questions. start/end are ISO dates."
-            ),
-            input_schema=_INPUT_SCHEMA,
-            roles=frozenset(ManagerRole),  # report identical for ALL roles
-            run=_run,
+_COUNTS_INPUT_SCHEMA: dict[str, Any] = {
+    "type": "object",
+    "properties": {
+        "start": {"type": "string", "description": "ISO date YYYY-MM-DD"},
+        "end": {"type": "string", "description": "ISO date YYYY-MM-DD"},
+    },
+    "required": ["start", "end"],
+}
+
+
+async def _run_counts(args: dict[str, Any], ctx: ToolContext) -> ToolResult:
+    try:
+        start = date.fromisoformat(args["start"])
+        end = date.fromisoformat(args["end"])
+        validate_window(start, end)
+    except (ValueError, KeyError, TypeError) as e:
+        logger.info("counts_tool_clarify", error=str(e))
+        return _text(f"clarify: {e}")
+    svc = await ctx.container.get(PipelineReportService)
+    try:
+        counts = await svc.compact_counts(start, end)
+    except (ReportBuildError, OSError):
+        # Mirror report_potential: no silent failure — log so the error topic
+        # gets it, return is_error so Claude apologizes instead of hallucinating.
+        logger.exception(
+            "counts_tool_failed", tid=ctx.telegram_id, start=str(start), end=str(end)
         )
+        return _text(
+            "counts build failed — tell the user to try again later", is_error=True
+        )
+    payload = {name: asdict(mc) for name, mc in counts.items()}
+    logger.info(
+        "counts_tool_pulled",
+        tid=ctx.telegram_id,
+        start=str(start),
+        end=str(end),
+        managers=len(payload),
     )
+    return _text(json.dumps(payload, ensure_ascii=False))
+
+
+def register() -> None:
+    # Guard EACH tool independently (idempotent): provider discovery may import
+    # this more than once. A single early-return would skip later registrations.
+    if not any(t.name == "report_potential" for t in all_tools()):
+        register_tool(
+            AssistantTool(
+                name="report_potential",
+                description=(
+                    "Build or query the Потенциальные pipeline analytics report for a "
+                    "date window. mode=file sends an .xlsx to the user; mode=data "
+                    "returns a compact summary to answer questions. start/end are ISO "
+                    "dates."
+                ),
+                input_schema=_INPUT_SCHEMA,
+                roles=frozenset(ManagerRole),  # report identical for ALL roles
+                run=_run,
+            )
+        )
+    if not any(t.name == "potential_counts" for t in all_tools()):
+        register_tool(
+            AssistantTool(
+                name="potential_counts",
+                description=(
+                    "Потенциальные pipeline — ready per-manager stage COUNTS for a "
+                    "date window. USE THIS to answer 'how many', 'how many at stage "
+                    "X', 'compare managers', 'across how many managers' WITHOUT the "
+                    "file: you READ the numbers, never recount chains. Per manager: "
+                    "`now` (each active girl in EXACTLY ONE current bucket — 🆕 / 🌙 / "
+                    "💊 / 🧪 / 🤒 / 🥼 / 🥼🥼 / 💉 / ✈️ / 🔖 / 💤 idle; exited girls "
+                    "excluded) and `period` (the funnel row for the window: Зашло, "
+                    "stages, 🛫, Конв.). Lists EVERY active manager (zero-filled) so "
+                    "you can resolve a typed name and answer '0'. start/end ISO dates."
+                ),
+                input_schema=_COUNTS_INPUT_SCHEMA,
+                roles=frozenset(ManagerRole),
+                run=_run_counts,
+            )
+        )
 
 
 register()
