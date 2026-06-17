@@ -117,3 +117,62 @@ def test_returned_girl_has_no_idle_flag(
     rows = build_detail_rows(contact, events, now=date(2026, 6, 15))
     assert "💤" not in rows[0].name
     assert any("обзвон" in r.action.lower() for r in rows)  # the ↩ exit row shows
+
+
+# --- B2.1: ACTION_SCHEDULED kinds (coke / doctor_1st / treatment / other)
+
+
+def test_scheduled_coke_doctor1_treatment_other_actions(
+    make_report_contact: Callable[..., ReportContactRow],
+) -> None:
+    contact = make_report_contact(id=30, name="Стадии")
+    events = [
+        _ev(1, EventType.ADDED_TO_PIPELINE, {"disposition": "wants_program"}, 1),
+        _ev(
+            2,
+            EventType.ACTION_SCHEDULED,
+            {"kind": "coke_course", "start_date": "2026-06-01"},
+            2,
+        ),
+    ]
+    rows = build_detail_rows(contact, events, now=date(2026, 6, 15))
+    assert any(r.action == "💊 КОК" for r in rows)
+
+    contact = make_report_contact(id=31, name="Док1")
+    events = [
+        _ev(1, EventType.ADDED_TO_PIPELINE, {"disposition": "wants_program"}, 1),
+        _ev(
+            2,
+            EventType.ACTION_SCHEDULED,
+            {"kind": "doctor_1st", "scheduled_date": "2026-06-20"},
+            2,
+        ),
+    ]
+    rows = build_detail_rows(contact, events, now=date(2026, 6, 15))
+    assert any(r.action == "🥼 Врач 1" for r in rows)
+
+    contact = make_report_contact(id=32, name="Лечение")
+    events = [
+        _ev(1, EventType.ADDED_TO_PIPELINE, {"disposition": "wants_program"}, 1),
+        _ev(
+            2,
+            EventType.ACTION_SCHEDULED,
+            {"kind": "treatment", "end_date": "2026-06-25", "full_ru": "курс"},
+            2,
+        ),
+    ]
+    rows = build_detail_rows(contact, events, now=date(2026, 6, 15))
+    assert any(r.action == "🤒 Лечение" for r in rows)
+
+    contact = make_report_contact(id=33, name="Другое")
+    events = [
+        _ev(1, EventType.ADDED_TO_PIPELINE, {"disposition": "wants_program"}, 1),
+        _ev(
+            2,
+            EventType.ACTION_SCHEDULED,
+            {"kind": "other", "end_date": "2026-06-25", "full_ru": "что-то"},
+            2,
+        ),
+    ]
+    rows = build_detail_rows(contact, events, now=date(2026, 6, 15))
+    assert any(r.action == "🔖 Другое" for r in rows)
