@@ -253,3 +253,170 @@ def test_cancelled_reasons_status(
         rows = build_detail_rows(contact, events, now=date(2026, 6, 15))
         row = next(r for r in rows if r.action == icon)
         assert row.status == status, (reason, row.status)
+
+
+# --- B2.4: results, DIF, flight, extension, reassign, reentry dispatch
+
+
+def test_analysis_result_ok_is_green(
+    make_report_contact: Callable[..., ReportContactRow],
+) -> None:
+    contact = make_report_contact(id=50, name="Док1ОК")
+    events = [
+        _ev(1, EventType.ADDED_TO_PIPELINE, {"disposition": "wants_program"}, 1),
+        _ev(
+            2,
+            EventType.ACTION_SCHEDULED,
+            {"kind": "doctor_1st", "scheduled_date": "2026-06-05"},
+            2,
+        ),
+        _ev(
+            3,
+            EventType.ANALYSIS_RESULT,
+            {"verdict": "ok", "verdict_date": "2026-06-06"},
+            6,
+        ),
+    ]
+    rows = build_detail_rows(contact, events, now=date(2026, 6, 15))
+    assert next(r for r in rows if r.action == "🥼 Врач 1").status == "🟢"
+
+
+def test_donor_result_ok_is_green(
+    make_report_contact: Callable[..., ReportContactRow],
+) -> None:
+    contact = make_report_contact(id=51, name="Док2ОК", program_type="surrogate_donor")
+    events = [
+        _ev(1, EventType.ADDED_TO_PIPELINE, {"disposition": "wants_program"}, 1),
+        _ev(
+            2,
+            EventType.ACTION_SCHEDULED,
+            {"kind": "doctor_2nd", "scheduled_date": "2026-06-05"},
+            2,
+        ),
+        _ev(
+            3,
+            EventType.ANALYSIS_DONOR_RESULT,
+            {"verdict": "ok", "donor_expected_at": "2026-06-06"},
+            6,
+        ),
+    ]
+    rows = build_detail_rows(contact, events, now=date(2026, 6, 15))
+    assert next(r for r in rows if r.action.startswith("🥼🥼")).status == "🟢"
+
+
+def test_dif_injected_skipped_rescheduled(
+    make_report_contact: Callable[..., ReportContactRow],
+) -> None:
+    contact = make_report_contact(id=52, name="ДИФок")
+    events = [
+        _ev(1, EventType.ADDED_TO_PIPELINE, {"disposition": "wants_program"}, 1),
+        _ev(
+            2,
+            EventType.DIF_RESCHEDULED,
+            {"new_date": "2026-06-08", "full_ru": "перенос"},
+            3,
+        ),
+        _ev(3, EventType.DIF_INJECTED, {"date": "2026-06-08"}, 8),
+    ]
+    rows = build_detail_rows(contact, events, now=date(2026, 6, 15))
+    dif = next(r for r in rows if r.action == "💉 ДИФ-инъекция")
+    assert dif.status == "🟢"
+
+    contact = make_report_contact(id=53, name="ДИФскип")
+    events = [
+        _ev(1, EventType.ADDED_TO_PIPELINE, {"disposition": "wants_program"}, 1),
+        _ev(2, EventType.DIF_RESCHEDULED, {"new_date": "2026-06-08"}, 3),
+        _ev(
+            3,
+            EventType.DIF_SKIPPED,
+            {"skip_date": "2026-06-09", "full_ru": "не уколола"},
+            9,
+        ),
+    ]
+    rows = build_detail_rows(contact, events, now=date(2026, 6, 15))
+    assert next(r for r in rows if r.action == "💉 ДИФ-инъекция").status == "❌"
+
+
+def test_flown_not_flown_rescheduled(
+    make_report_contact: Callable[..., ReportContactRow],
+) -> None:
+    contact = make_report_contact(id=54, name="Летит")
+    events = [
+        _ev(1, EventType.ADDED_TO_PIPELINE, {"disposition": "wants_program"}, 1),
+        _ev(2, EventType.FLIGHT_RESCHEDULED, {"new_date": "2026-06-10"}, 3),
+        _ev(3, EventType.FLOWN, {}, 10),
+    ]
+    rows = build_detail_rows(contact, events, now=date(2026, 6, 15))
+    assert next(r for r in rows if r.action == "✈️ Вылет").status == "🟢"
+
+    contact = make_report_contact(id=55, name="НеЛетит")
+    events = [
+        _ev(1, EventType.ADDED_TO_PIPELINE, {"disposition": "wants_program"}, 1),
+        _ev(2, EventType.FLIGHT_RESCHEDULED, {"new_date": "2026-06-10"}, 3),
+        _ev(
+            3,
+            EventType.NOT_FLOWN,
+            {"not_flown_date": "2026-06-11", "full_ru": "не улетела"},
+            11,
+        ),
+    ]
+    rows = build_detail_rows(contact, events, now=date(2026, 6, 15))
+    assert next(r for r in rows if r.action == "✈️ Вылет").status == "❌"
+
+
+def test_treatment_extension_subrow(
+    make_report_contact: Callable[..., ReportContactRow],
+) -> None:
+    contact = make_report_contact(id=56, name="ЛечПрод")
+    events = [
+        _ev(1, EventType.ADDED_TO_PIPELINE, {"disposition": "wants_program"}, 1),
+        _ev(
+            2,
+            EventType.ACTION_SCHEDULED,
+            {"kind": "treatment", "end_date": "2026-06-20", "full_ru": "курс"},
+            2,
+        ),
+        _ev(
+            3,
+            EventType.ACTION_EXTENDED,
+            {"previous_event_id": 2, "new_end_date": "2026-06-27", "full_ru": "+нед"},
+            5,
+        ),
+    ]
+    rows = build_detail_rows(contact, events, now=date(2026, 6, 15))
+    assert any(r.action.startswith("↳") for r in rows)
+
+
+def test_reassigned_exit_row_shows_target(
+    make_report_contact: Callable[..., ReportContactRow],
+) -> None:
+    contact = make_report_contact(id=57, name="Передана")
+    events = [
+        _ev(1, EventType.ADDED_TO_PIPELINE, {"disposition": "wants_program"}, 1),
+        _ev(2, EventType.CONTACT_REASSIGNED, {"to_manager_name": "Камола"}, 8),
+    ]
+    rows = build_detail_rows(contact, events, now=date(2026, 6, 15))
+    exit_row = next(r for r in rows if r.action == "🔄 Передана")
+    assert "Камола" in exit_row.full_text
+
+
+def test_reentry_tag_on_entry(
+    make_report_contact: Callable[..., ReportContactRow],
+) -> None:
+    contact = make_report_contact(id=58, name="Вернулась")
+    events = [
+        _ev(
+            1,
+            EventType.ADDED_TO_PIPELINE,
+            {"disposition": "wants_program", "previous_queue_return_event_id": 99},
+            1,
+        ),
+        _ev(
+            2,
+            EventType.ACTION_SCHEDULED,
+            {"kind": "coke_course", "start_date": "2026-06-01"},
+            2,
+        ),
+    ]
+    rows = build_detail_rows(contact, events, now=date(2026, 6, 15))
+    assert "(" in rows[0].entry  # reentry tag appended to the entry token
