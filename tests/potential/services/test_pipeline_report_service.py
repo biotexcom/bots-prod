@@ -11,7 +11,10 @@ import pytest
 from potential.models.candidate_event import CandidateEvent
 from potential.models.enums import EventType, ProgramType
 from potential.models.report import ReportContactRow
-from potential.services.pipeline_report_service import PipelineReportService
+from potential.services.pipeline_report_service import (
+    ManagerCounts,
+    PipelineReportService,
+)
 
 
 def _contact() -> ReportContactRow:
@@ -292,6 +295,96 @@ async def test_compact_data_only_donors_keeps_donor_programs(
     data = await svc.compact_data(_S, _E, only_donors=True)
     names = {g["name"] for m in data.values() for g in m["girls"]}
     assert names == {"Зухра"}  # only the donor-program girl
+
+
+# --- Part A: compact_counts — ready per-manager stage counts for the assistant
+
+
+def _c(cid: int, name: str, mgr: str, status: str = "hot") -> ReportContactRow:
+    return ReportContactRow(
+        id=cid,
+        name=name,
+        source=None,
+        program_type=None,
+        pipeline_added_at=datetime(2026, 6, 1, tzinfo=UTC),
+        assigned_to=100 + cid,
+        status=status,
+        manager_name=mgr,
+    )
+
+
+def _e(
+    eid: int, cid: int, etype: EventType, payload: dict[str, Any], day: int
+) -> CandidateEvent:
+    return CandidateEvent(
+        id=eid,
+        contact_id=cid,
+        event_type=etype,
+        payload=payload,
+        created_at=datetime(2026, 6, day, tzinfo=UTC),
+        created_by=1,
+    )
+
+
+def _svc(
+    contacts: list[ReportContactRow],
+    events: dict[int, list[CandidateEvent]],
+    roster: list[str],
+) -> PipelineReportService:
+    repo = AsyncMock()
+    repo.get_report_contacts.return_value = contacts
+    repo.get_active_manager_names.return_value = roster
+    evrepo = AsyncMock()
+    evrepo.get_batch_for_contacts.return_value = events
+    return PipelineReportService(report_repo=repo, events_repo=evrepo)
+
+
+@pytest.mark.asyncio
+async def test_compact_counts_now_one_bucket_per_active_girl() -> None:
+    contacts = [_c(1, "Лола", "Aynura"), _c(2, "Дина", "Aynura")]
+    events = {
+        1: [
+            _e(1, 1, EventType.ADDED_TO_PIPELINE, {"disposition": "wants_program"}, 1),
+            _e(
+                2,
+                1,
+                EventType.ACTION_SCHEDULED,
+                {"kind": "analysis", "appointment_date": "2026-06-20"},
+                2,
+            ),
+        ],
+        2: [_e(3, 2, EventType.ADDED_TO_PIPELINE, {"disposition": "thinking"}, 1)],
+    }
+    svc = _svc(contacts, events, ["Aynura"])
+    out = await svc.compact_counts(date(2026, 6, 1), date(2026, 6, 15))
+    assert isinstance(out["Aynura"], ManagerCounts)
+    # Лола → 🧪 analyses, Дина → 🆕 ; each counted once.
+    assert out["Aynura"].now == {"🧪": 1, "🆕": 1}
+    # No per-girl chains leak into the counts payload.
+    assert "girls" not in out["Aynura"].period
+
+
+@pytest.mark.asyncio
+async def test_compact_counts_zero_girl_manager_in_roster_is_zero_filled() -> None:
+    svc = _svc([], {}, ["Aynura", "Kamola"])
+    out = await svc.compact_counts(date(2026, 6, 1), date(2026, 6, 15))
+    assert set(out) == {"Aynura", "Kamola"}
+    assert out["Aynura"].now == {}
+    # period funnel row is present and zero-filled (Конв. shows «—»).
+    assert out["Aynura"].period  # non-empty dict of zeros
+    assert "Менеджер" not in out["Aynura"].period
+
+
+@pytest.mark.asyncio
+async def test_compact_counts_period_matches_summary_funnel_row() -> None:
+    contacts = [_c(1, "Лола", "Aynura")]
+    events = {
+        1: [_e(1, 1, EventType.ADDED_TO_PIPELINE, {"disposition": "wants_program"}, 1)]
+    }
+    svc = _svc(contacts, events, ["Aynura"])
+    out = await svc.compact_counts(date(2026, 6, 1), date(2026, 6, 15))
+    # Зашло = 1 for the girl added in the window.
+    assert out["Aynura"].period["Зашло"] == 1
 
 
 def test_filename_single_day_form() -> None:

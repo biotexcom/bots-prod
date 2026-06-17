@@ -6,7 +6,8 @@ fold+workbook runs in asyncio.to_thread so the event loop never blocks. APP-scop
 from __future__ import annotations
 
 import asyncio
-from dataclasses import asdict
+from collections import Counter
+from dataclasses import asdict, dataclass
 from datetime import date
 from typing import Any
 
@@ -32,13 +33,20 @@ from potential.services.report.display_tokens import (
     program_token,
     source_token,
 )
-from potential.services.report.girl_sort import is_overdue, sort_report_items
+from potential.services.report.enums import FunnelColumn
+from potential.services.report.girl_sort import (
+    NowBucket,
+    is_overdue,
+    now_bucket,
+    sort_report_items,
+)
 from potential.services.report.summary_tables import (
     SummaryTables,
     Table,
     build_summary_tables,
     summary_to_sheets,
 )
+from potential.services.report.templates.summary import SummaryTemplates
 
 # Infra/render failures wrapped at the service boundary into ReportBuildError
 # (mirrors ReassignService/ArchiveWriteError). Bugs (KeyError/TypeError/…) are
@@ -54,6 +62,16 @@ logger = structlog.get_logger(__name__)
 
 type _Item = tuple[ReportContactRow, list[CandidateEvent]]
 type _Grouped = dict[str, list[_Item]]
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class ManagerCounts:
+    """One manager's counts for the assistant. `now` = current-stage snapshot
+    (human label → count); `period` = the funnel row for the window (header →
+    value, with «Менеджер»/conv as «—»). Typed, NOT dict[str, Any]."""
+
+    now: dict[str, int]
+    period: dict[str, object]
 
 
 class PipelineReportService:
@@ -249,6 +267,60 @@ class PipelineReportService:
         )
         return out
 
+    async def compact_counts(
+        self, start: date, end: date
+    ) -> dict[str, ManagerCounts]:
+        """Ready per-manager stage counts for the assistant (~300 tokens): the
+        model READS the numbers instead of counting per-girl chains. ONE pull,
+        fold-once, CPU work in a thread. Lists EVERY active manager (roster
+        union + zero-fill) so name-resolution never falsely fails and "0" is
+        answerable. NO scope filters — counts are always all-managers."""
+        try:
+            contacts, events = await self._pull(start, end)
+            roster = await self._report_repo.get_active_manager_names()
+        except _BUILD_ERRORS as e:
+            raise ReportBuildError("failed to read pipeline counts") from e
+        counts = await asyncio.to_thread(
+            self._compute_counts, contacts, events, start, end, roster
+        )
+        logger.info(
+            "report_counts_pulled",
+            start=str(start),
+            end=str(end),
+            managers=len(counts),
+            girls=len(contacts),
+        )
+        return counts
+
+    def _compute_counts(
+        self,
+        contacts: list[ReportContactRow],
+        events: dict[int, list[CandidateEvent]],
+        start: date,
+        end: date,
+        roster: list[str],
+    ) -> dict[str, ManagerCounts]:
+        grouped = self._group(contacts, events)
+        folded_by_id: dict[int, CandidateRow] = {
+            contact.id: fold_report_contact(contact, evs, end)
+            for items in grouped.values()
+            for contact, evs in items
+        }
+        tables = build_summary_tables(
+            grouped, window=(start, end), folded=folded_by_id
+        )
+        funnel_headers = tables.funnel.headers[1:]  # drop «Менеджер»
+        conv = SummaryTemplates.conv_col()
+        zero_funnel: dict[str, object] = {
+            h: ("—" if h == conv else 0) for h in funnel_headers
+        }
+        out: dict[str, ManagerCounts] = {}
+        for name in sorted(set(roster) | set(grouped)):
+            now = _now_counts(grouped.get(name, []), folded_by_id)
+            period = _funnel_row_for(tables, name) or zero_funnel
+            out[name] = ManagerCounts(now=now, period=period)
+        return out
+
 
 _DONOR_PROGRAMS = (ProgramType.DONOR, ProgramType.SURROGATE_DONOR)
 
@@ -300,6 +372,29 @@ def _row_for(table: Table, manager: str) -> dict[str, object]:
         if row and row[0] == manager:
             return dict(zip(table.headers, row, strict=False))
     return {}
+
+
+def _now_counts(
+    items: list[_Item], folded_by_id: dict[int, CandidateRow]
+) -> dict[str, int]:
+    counts: Counter[str] = Counter()
+    for contact, evs in items:
+        bucket = now_bucket((contact, evs), folded_by_id[contact.id])
+        if bucket is not None:
+            counts[_now_label(bucket)] += 1
+    return dict(counts)
+
+
+def _now_label(bucket: FunnelColumn | NowBucket) -> str:
+    if bucket is NowBucket.IDLE:
+        return SummaryTemplates.idle_label()
+    return SummaryTemplates.funnel_label(bucket)  # FunnelColumn → its emoji label
+
+
+def _funnel_row_for(tables: SummaryTables, manager: str) -> dict[str, object]:
+    row = _row_for(tables.funnel, manager)  # {} if she has no girls
+    row.pop(SummaryTemplates.manager_col(), None)
+    return row
 
 
 def _fmt_date(d: date | None) -> str:
