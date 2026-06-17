@@ -94,6 +94,13 @@ class SummaryTemplates:
         return _t(ru="Источник", uz="Manba")
 
     @staticmethod
+    def idle_label() -> str:
+        # 💤 idle is a STANDALONE counts label, not a FunnelColumn (a member
+        # would add a 💤 column to the Excel funnel). Emoji-only — the bot
+        # renders 💤 with no word (idle_line.py), so RU == UZ.
+        return _t(ru="💤", uz="💤")
+
+    @staticmethod
     def funnel_label(col: FunnelColumn) -> str:
         ru, uz = _FUNNEL_LABELS[col]
         return _t(ru=ru, uz=uz)

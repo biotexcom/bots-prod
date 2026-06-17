@@ -37,3 +37,18 @@ def test_headers_uz_branch() -> None:
         assert HeaderTemplates.COLUMN_COUNT == 14
     finally:
         _lang_var.reset(token)
+
+
+def test_idle_label_is_emoji_only_both_languages() -> None:
+    # 💤 carries no word in the bot (idle_line.py / keyboard_parts.py render the
+    # bare emoji), so the counts label is emoji-only — identical RU/UZ.
+    token = _lang_var.set("ru")
+    try:
+        assert SummaryTemplates.idle_label() == "💤"
+    finally:
+        _lang_var.reset(token)
+    token = _lang_var.set("uz")
+    try:
+        assert SummaryTemplates.idle_label() == "💤"
+    finally:
+        _lang_var.reset(token)
