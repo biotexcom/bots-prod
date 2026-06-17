@@ -88,8 +88,6 @@ Strict order. No skip. No reorder. No parallel. The whole post-work runs in a fr
 ### qa (assistant MCP tools platform — umbrella concept: `docs/plans/2026-06-11-assistant-mcp-platform-design.md`; per-phase design at each Design step; order after MCP1 = owner's choice)
 | Phase | Status | Design | Plan |
 |---|---|---|---|
-| report-polish — Part A: behaviour-preserving report-build refactor (strings→templates pkg, dedup `event_query`, `FunnelColumn`/`FailureColumn` enums + Literal, fold-once, golden snapshot) + Part B: 5 owner fixes (assistant says «менеджер» not «тренер»; typed report = 1 message file+caption; `mode=data` returns the file's full per-manager dataset → answer pointwise; pin Home on owner /start; 6h owner-chat sweep) | scoped | `docs/plans/2026-06-15-report-polish-design.md` | — |
-| MCP1 — MCP foundation (`libs/mcp/` registry + role gate) + Потенциальные report (button + `report_potential` tool, xlsx per `manager-pipeline-report.md`) + owner role + ❓ main-message edit | concept | umbrella §Phase 1 | — |
 | MCP2 — Обзвон report (`report_obzvon` + 📊 menu entry; needs its own report spec first) | concept | umbrella §Phase 2 | — |
 | MCP3 — Training: PDF guidebook (flow map + per-screen pages, RU/UZ, rebuilt on deploy) + live demo cards (`show_demo_card`, `demo:` namespace, production renderers) | concept | umbrella §Phase 3 | — |
 | MCP4 — Owner logs: `query_logs` owner-ONLY tool + code→human dictionary from logging-events + "All strings" (drift-locked) + forbidden-list in owner prompt + log retention | concept | umbrella §Phase 4 | — |
