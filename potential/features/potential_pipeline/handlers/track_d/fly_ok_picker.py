@@ -70,17 +70,11 @@ async def handle_fly_ok_save(
     main_msg: MainMessageService,
     callback_answer: CallbackAnswer | None = None,
 ) -> None:
-    card = await card_fetcher.fetch_card(
-        contact_id=contact_id,
-        telegram_id=telegram_id,
-    )
-    previous_coke = card.coke.coke_event_id
     try:
         await marker.mark_flown(
             contact_id=contact_id,
             telegram_id=telegram_id,
             flight_date=flight_date,
-            previous_coke_event_id=previous_coke,
         )
     except DifWriteError:
         logger.exception(

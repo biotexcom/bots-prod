@@ -631,7 +631,6 @@ class FlownMarker(Protocol):
         contact_id: int,
         telegram_id: int,
         flight_date: date,
-        previous_coke_event_id: int | None,
     ) -> int: ...
 
 

@@ -232,36 +232,22 @@ async def test_mark_dif_injected_with_coke_auto_stop(
 # --- mark_flown (transactional) ---
 
 
-async def test_mark_flown_without_coke(
+async def test_mark_flown_writes_only_flown_event(
     service: DifService,
     events_repo: AsyncMock,
     contacts: AsyncMock,
     conn: MagicMock,
 ) -> None:
+    # Flight no longer auto-stops the coke (owner 2026-06-19): exactly ONE
+    # append (FLOWN) + mark_in_program, never an ACTION_CANCELLED/stopped_coke.
     events_repo.append_on_conn.return_value = 300
     eid = await service.mark_flown(
         contact_id=1,
         telegram_id=999,
         flight_date=date(2026, 5, 20),
-        previous_coke_event_id=None,
     )
     assert eid == 300
     assert events_repo.append_on_conn.call_count == 1
+    flown_kw = events_repo.append_on_conn.call_args.kwargs
+    assert flown_kw["event_type"] == EventType.FLOWN
     contacts.mark_in_program_on_conn.assert_called_once_with(conn, 1)
-
-
-async def test_mark_flown_with_coke_auto_stop(
-    service: DifService,
-    events_repo: AsyncMock,
-    contacts: AsyncMock,
-) -> None:
-    events_repo.append_on_conn.side_effect = [300, 301]
-    eid = await service.mark_flown(
-        contact_id=1,
-        telegram_id=999,
-        flight_date=date(2026, 5, 20),
-        previous_coke_event_id=50,
-    )
-    assert eid == 300
-    assert events_repo.append_on_conn.call_count == 2
-    contacts.mark_in_program_on_conn.assert_called_once()

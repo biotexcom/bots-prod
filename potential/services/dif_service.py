@@ -212,14 +212,12 @@ class DifService:
         contact_id: int,
         telegram_id: int,
         flight_date: date,
-        previous_coke_event_id: int | None,
     ) -> int:
         payload: dict[str, Any] = {"date": flight_date.isoformat()}
         logger.info(
             "flown_txn_started",
             contact_id=contact_id,
             telegram_id=telegram_id,
-            auto_stop_coke=previous_coke_event_id is not None,
         )
         try:
             async with self._pool.acquire() as conn, conn.transaction():
@@ -230,19 +228,6 @@ class DifService:
                     payload=payload,
                     created_by=telegram_id,
                 )
-                if previous_coke_event_id is not None:
-                    await self._events.append_on_conn(
-                        conn,
-                        contact_id=contact_id,
-                        event_type=EventType.ACTION_CANCELLED,
-                        payload={
-                            "reason_code": ReasonCode.STOPPED_COKE.value,
-                            "stop_date": flight_date.isoformat(),
-                            "previous_event_id": previous_coke_event_id,
-                            "auto_trigger": "flown",
-                        },
-                        created_by=telegram_id,
-                    )
                 await self._contacts.mark_in_program_on_conn(conn, contact_id)
         except (asyncpg.PostgresError, asyncpg.InterfaceError) as e:
             raise DifWriteError(

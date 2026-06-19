@@ -15,7 +15,6 @@ async def test_fly_ok_save_calls_mark_flown() -> None:
     marker.mark_flown.return_value = 300
     card_fetcher = AsyncMock()
     card = MagicMock()
-    card.coke.coke_event_id = 50
     card_fetcher.fetch_card.return_value = card
     session = AsyncMock()
     session.get_ui_state.return_value = {
@@ -60,7 +59,6 @@ async def test_fly_ok_save_calls_mark_flown() -> None:
         contact_id=42,
         telegram_id=999,
         flight_date=date(2026, 5, 20),
-        previous_coke_event_id=50,
     )
     session.save_ui_state.assert_called_once()
     mock_render.assert_called_once()
