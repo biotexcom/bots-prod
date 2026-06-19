@@ -196,6 +196,17 @@ class PeriodCancelTemplates:
 @dataclass(frozen=True, slots=True)
 class CokeStopTemplates:
     @staticmethod
+    def auto_stop_reason(trigger: str) -> str:
+        # Render-time reason for a coke course auto-stopped by a DIF injection.
+        # Old DIF-stop events carry no payload reason, so it is synthesized here.
+        if trigger == "dif_injected":
+            return _t(
+                ru="Причина закрытия: был укол ДИФ",
+                uz="Yopilish sababi: DIF ukoli qilindi",
+            )
+        return ""
+
+    @staticmethod
     def prompt() -> str:
         return _t(
             ru="❌ Перестала пить коки\n\nНапиши причину",
