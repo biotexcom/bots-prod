@@ -84,6 +84,53 @@ class TestComputeCoke:
         assert result.closed_reason_ru == "горькие"
         assert result.closed_reason_uz == "achchiq"
 
+    def test_coke_stopped_dif_trigger_is_captured(self) -> None:
+        events = [
+            _ev(
+                1,
+                EventType.ACTION_SCHEDULED,
+                {"kind": "coke_course", "start_date": "2026-05-01"},
+            ),
+            _ev(
+                2,
+                EventType.ACTION_CANCELLED,
+                {
+                    "reason_code": "stopped_coke",
+                    "stop_date": "2026-05-10",
+                    "previous_event_id": 1,
+                    "auto_trigger": "dif_injected",
+                },
+                days_offset=9,
+            ),
+        ]
+        result = compute_coke(events, now=date(2026, 5, 17))
+        assert result.kind == CokeKind.STOPPED
+        assert result.closed_auto_trigger == "dif_injected"
+
+    def test_coke_stopped_manual_has_no_trigger(self) -> None:
+        events = [
+            _ev(
+                1,
+                EventType.ACTION_SCHEDULED,
+                {"kind": "coke_course", "start_date": "2026-05-01"},
+            ),
+            _ev(
+                2,
+                EventType.ACTION_CANCELLED,
+                {
+                    "reason_code": "stopped_coke",
+                    "stop_date": "2026-05-10",
+                    "previous_event_id": 1,
+                    "full_ru": "Перестала",
+                    "full_uz": "Toxtatdi",
+                },
+                days_offset=9,
+            ),
+        ]
+        result = compute_coke(events, now=date(2026, 5, 17))
+        assert result.kind == CokeKind.STOPPED
+        assert result.closed_auto_trigger is None
+
     def test_period_events_ignored(self) -> None:
         ev = _ev(
             1,

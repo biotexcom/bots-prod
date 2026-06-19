@@ -245,6 +245,7 @@ def compute_coke(
                     full_ru=full_ru,
                     full_uz=full_uz,
                     closed_event_id=ev.id,
+                    closed_auto_trigger=p.get("auto_trigger"),
                 )
                 coke_event_id = None
 

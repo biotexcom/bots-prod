@@ -55,6 +55,7 @@ class CokeState:
     full_uz: str = ""
     prev_close_reason: str | None = None
     closed_event_id: int = 0
+    closed_auto_trigger: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
