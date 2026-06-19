@@ -12,6 +12,9 @@ from potential.features.potential_pipeline.render.full_text_block import (
     format_full_text_block,
 )
 from potential.features.potential_pipeline.render.weekday import format_day_month_short
+from potential.features.potential_pipeline.templates.period_templates import (
+    CokeStopTemplates,
+)
 from potential.models.enums import TrackBStageKind, TrackStateKind
 from potential.models.list_page import CandidateRow
 from potential.models.period_enums import CokeKind, PeriodKind
@@ -58,16 +61,29 @@ def build_idle_line(row: CandidateRow, today: date) -> tuple[str, str]:
             )
         )
     elif ck.kind == CokeKind.STOPPED and ck.closed_at is not None:
-        candidates.append(
-            _IdleCandidate(
-                ck.closed_at,
-                ck.closed_event_id,
-                TrackStateKind.CLOSED_NEGATIVE,
-                ActionIcon.COKE.value,
-                ck.closed_reason_ru or ck.full_ru,
-                ck.closed_reason_uz or ck.full_uz,
+        if ck.closed_auto_trigger == "dif_injected":
+            reason = CokeStopTemplates.auto_stop_reason("dif_injected")
+            candidates.append(
+                _IdleCandidate(
+                    ck.closed_at,
+                    ck.closed_event_id,
+                    TrackStateKind.CLOSED_SUCCESS,
+                    ActionIcon.COKE.value,
+                    reason,
+                    reason,
+                )
             )
-        )
+        else:
+            candidates.append(
+                _IdleCandidate(
+                    ck.closed_at,
+                    ck.closed_event_id,
+                    TrackStateKind.CLOSED_NEGATIVE,
+                    ActionIcon.COKE.value,
+                    ck.closed_reason_ru or ck.full_ru,
+                    ck.closed_reason_uz or ck.full_uz,
+                )
+            )
     if pk.kind == PeriodKind.STARTED and pk.period_date is not None:
         candidates.append(
             _IdleCandidate(
