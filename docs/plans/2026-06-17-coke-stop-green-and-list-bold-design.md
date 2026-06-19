@@ -12,6 +12,10 @@ Two changes to the Потенциальные render/behaviour, found from a rea
 - **Part B — cosmetic.** In the card the expandable accordion renders `**bold**` correctly; in the
   LIST active-stage row the same `**…**` shows as literal asterisks. Fix the list path to convert
   Markdown like the card.
+- **Part C — analyses-reschedule button bugfix (already implemented 2026-06-19, bundled here).**
+  Prod bug (Aynura, Мирзаева Фаридахон): after a 📅 Перенести reschedule of an analyses appointment,
+  the 🟢 Сдала / ❌ Не пришла / 📅 Перенести buttons silently no-op. Root cause + fix in §11; folded
+  into this phase so it ships in the same deploy.
 
 Scope: Потенциальные only. One phase. Report surface is OUT of scope (see §7).
 
@@ -123,6 +127,8 @@ It does **NOT** capture `auto_trigger`. `CokeState` lives in `potential/models/t
 | `potential/features/potential_pipeline/templates/` (coke templates) | new `auto_stop_reason(trigger)` `_t(ru,uz)`. |
 | `potential/features/potential_pipeline/templates/list.py` (L147) | `md_to_telegram_html` instead of `_html.escape` (Part B). |
 | `tests/potential/...` | fold + render + list-bold + UZ branch + removal tests (see §8). |
+| `potential/services/track_state/compute_analyses.py` | **Part C (done):** `ACTION_EXTENDED` branch carries `appointment_event_id=ev.id` (was dropped → None). |
+| `tests/potential/services/track_state/test_compute_analyses.py` | **Part C (done):** `test_reschedule_keeps_appointment_event_id_live`. |
 | `docs/potential/{track-a,track-d,track-b,list}.md` + `system/*` + `system/events-catalog.md` + `system/logging-events.md` | spec sync (§9). |
 
 ## 6. Edge cases
@@ -136,6 +142,14 @@ It does **NOT** capture `auto_trigger`. `CokeState` lives in `potential/models/t
 5. **DIF injected with no active coke** — no stop event (today's guard `previous_coke_event_id is not
    None` / `kind==ACTIVE`); nothing to render.
 6. **UZ surface** — reason renders from the `uz` side of the `_t` pair; list + card both Markdown-aware.
+
+### 8.1 Part C tests (done)
+- `test_reschedule_keeps_appointment_event_id_live` — schedule → `ACTION_EXTENDED` keeps the stage
+  ACTIVE **and** `appointment_event_id is not None`, and feeding that id back as the next event's
+  `previous_event_id` closes the stage cleanly (proves the chain still accepts it).
+- The two pre-existing reschedule tests (`test_reschedule_overwrites_full_text`,
+  `test_double_reschedule_overwrites_previous`) asserted only text/date — the gap that let the bug
+  ship. The new test closes it.
 
 ## 7. Out of scope
 - **Report** (`services/report/summary_tables.py` L101, `detailed_rows.py` L363 reference
@@ -180,4 +194,38 @@ from the `_t(...)` in code at finalize). No new drift-lock surface beyond the ex
 
 ## 10. Phasing
 Single phase (this design → Plan → Execute → Post-work). No migration. No new dependency.
-```/clear``` between steps per the dev cycle.
+```/clear``` between steps per the dev cycle. Part C is already coded + tested; the Plan must still
+fold it into the TDD task list so Post-work (`/lint` → `/test-quality` → `/audit` → review → commit)
+covers it, and it ships in the same master→main deploy as Parts A + B.
+
+## 11. Part C — analyses-reschedule button bugfix (implemented 2026-06-19)
+
+**Symptom.** On prod, manager Aynura reported the 🟢 Сдала button does nothing for Мирзаева
+Фаридахон, whose card showed a reschedule note («Не с кем было оставить ребёнка – придёт сдать
+анализы на следующий день»).
+
+**Root cause.** The analyses stage tracks a "live appointment anchor" — `AnalysesState.appointment_event_id`
+— pointing at the current schedule event. Each action handler (`analyses_submit.py:92`,
+`analyses_cancel_flow.py:124`, `analyses_reschedule_flow.py:211`) reads it as the
+`previous_event_id` to close/extend; if it is `None` the handler logs
+`*_no_active_appointment` and returns silently → the button appears dead.
+
+`compute_analyses` (`potential/services/track_state/period.py`'s sibling
+`track_state/compute_analyses.py`) rebuilt the state on `ACTION_EXTENDED` (the reschedule) but
+omitted `appointment_event_id`, so it fell back to the model default `None`. The stage stayed
+`ACTIVE` (buttons kept rendering), but every button's anchor read `None`. So the bug hit **all
+three** analyses action buttons, not just Сдала, and **only after a reschedule**.
+
+The two doctor folds (`compute_doctor_1st/2nd`) already carry the anchor across `ACTION_EXTENDED`
+(`scheduled_event_id=ev.id`) — only the analyses fold forgot.
+
+**Fix.** `compute_analyses` `ACTION_EXTENDED` branch now sets `appointment_event_id=ev.id` (same
+"advance the anchor to the newest event" convention as the doctor folds; `EventChain` keeps every
+chain id in its set, so the new id is a valid `previous_event_id`). One-line change + a regression
+test. No DB change, no backfill — state is recomputed from events on every render, so the fix
+applies to every already-rescheduled girl the moment it deploys.
+
+**Spec impact.** None manager-facing — this restores already-documented behaviour (the buttons were
+always meant to work in the ACTIVE stage). Optional: `system/track-b.md` may note the analyses
+appointment anchor survives a reschedule, mirroring the doctor folds' documented convention; the
+Plan decides whether that one-line system note is worth adding.
