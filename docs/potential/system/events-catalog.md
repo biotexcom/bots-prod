@@ -37,7 +37,7 @@ follow-up).
 | `action_completed` (`period_started`) | `period_date` | period STARTED |
 | `action_completed` (`coke_course_finished`) | `end_date` | coke FINISHED |
 | `action_cancelled` (`period_cancelled`) | `cancel_date`, `full_*` | period CANCELLED |
-| `action_cancelled` (`stopped_coke`) | `stop_date`, `full_*` | coke STOPPED |
+| `action_cancelled` (`stopped_coke`) | `stop_date`, `previous_event_id?`, `auto_trigger?`, `full_*` | coke STOPPED. Emitters: `period_service.stop_coke` (manual, `full_*`, no `auto_trigger`) · `dif_service.mark_dif_injected` (auto, `auto_trigger="dif_injected"` → Track A renders 🟢) · `global_stop_on_doctor_rejection` (1st-doctor reject cascade, no `auto_trigger` → ❌). **`mark_flown` (flight) NO LONGER emits this** (owner 2026-06-19). |
 
 ## Track B — analyses / doctor 1st / treatment / doctor 2nd
 

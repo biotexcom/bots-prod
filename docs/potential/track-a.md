@@ -215,7 +215,9 @@ All buttons blue. Sub-cards do NOT show status circles.
 
 **After Extend:** main card, the coke counter denominator grows (e.g. 5/21 → 5/42), with the extension reason in the accordion.
 
-**After Stopped:** main card, the coke line becomes a closed ❌ 💊 line with the day count + accordion. Pressing the 💊 Coke button opens the calendar for a new cycle.
+**After Stopped (manual):** main card, the coke line becomes a closed ❌ 💊 line with the day count + accordion holding the manager's own reason. Pressing the 💊 Coke button opens the calendar for a new cycle.
+
+**Auto-stop on a DIF injection:** a running coke course is also stopped automatically the moment a 💉 DIF injection is recorded on Track D (see the track-d skill). That auto-stop is the ONLY automatic coke stop. It renders differently from a manual stop: the coke line shows **🟢** (not ❌) with an expandable «Coke auto-stop reason» (the synthesized line in §8, not a manager-typed reason), because reaching a DIF injection is a successful outcome. A 🛫 Flew event does NOT stop the coke — the course keeps running until a DIF injection, a manual ❌ Stopped, or a natural finish.
 
 ---
 
@@ -231,7 +233,8 @@ All buttons blue. Sub-cards do NOT show status circles.
 | Coke active | `🟡 💊 8 июн. 5/21` | `🟡 💊 8 iyn. 5/21` |
 | Coke overdue | `🟠 💊 3 мая 21/21 ⚠️ 4 дн. назад` | `🟠 💊 3 may 21/21 ⚠️ 4 k. oldin` |
 | Coke finished | `🟢 💊 2 июн. 19/21` | `🟢 💊 2 iyn. 19/21` |
-| Coke stopped | `❌ 💊 20 мая 7/21` + accordion (or `7/42` if extended) | `❌ 💊 20 may 7/21` + accordion (or `7/42` if extended) |
+| Coke stopped manually | `❌ 💊 20 мая 7/21` + accordion (or `7/42` if extended) | `❌ 💊 20 may 7/21` + accordion (or `7/42` if extended) |
+| Coke stopped by DIF injection | `🟢 💊 20 мая 10/21` + accordion («Coke auto-stop reason», §8) | `🟢 💊 20 may 10/21` + accordion («Coke auto-stop reason», §8) |
 
 Both lines render independently. Period action never erases coke line and vice versa. When both have closed states, both lines are visible.
 
@@ -313,6 +316,14 @@ Each step shows its own bold `«…»` line. The confirm card (✅ Подтве�
 | `⏳ Ждём месячные до {date}` | `⏳ Oylik kutilmoqda {date} gacha` |
 | `⏳ Ждём месячные до {date} (перенесено {N})` | `⏳ Oylik kutilmoqda {date} gacha (ko'chirildi {N})` |
 | `💊 Пьёт коки с {date}` | `💊 Kokini ichmoqda {date} dan` |
+
+### Card-line accordion (synthesized)
+
+Shown in the expandable under a coke line that was auto-stopped by a DIF injection (§3.5 / §4). It is generated at render time — the manager never types it — so it is the same for every such stop.
+
+| RU | UZ |
+|---|---|
+| `Причина закрытия: был укол ДИФ` | `Yopilish sababi: DIF ukoli qilindi` |
 
 ### Card-line date formats
 

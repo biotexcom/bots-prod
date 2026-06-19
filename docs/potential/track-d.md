@@ -50,7 +50,7 @@ If program not chosen — no `🎯` line.
 
 ### Sub-card buttons
 
-`[🟢 Injected]` — calendar → pick injection date → card shows `🟢 💉 25 May`. Button `[💉 DIF]` becomes blue again — can schedule a new injection. **If a coke course is still active at that moment, it is automatically stopped by the injection** (the only automatic side-effect in Track D).
+`[🟢 Injected]` — calendar → pick injection date → card shows `🟢 💉 25 May`. Button `[💉 DIF]` becomes blue again — can schedule a new injection. **If a coke course is still active at that moment, it is automatically stopped by the injection** (the only automatic coke stop in Track D). That stopped coke is shown as a success: its Track A line becomes 🟢 💊 with the «Coke auto-stop reason» expandable, NOT a ❌ (see the track-a skill §3.5 / §4).
 
 `[📅 Reschedule]` — type reason → pick new date → line updates with new date and expandable block.
 
@@ -132,7 +132,7 @@ No `🎯` line — program not yet chosen.
 
 ### Sub-card buttons
 
-`[🟢 Flew]` — calendar → pick date → ✈️ "flew to program" popup (exact RU/UZ in the strings table) → screen switches to **list** with the same filter/search/page that was active before the card. If the list is empty — full list, page 1. Candidate disappears from list — she is now in the program. **If a coke course is still active, it is automatically stopped when she flies out.**
+`[🟢 Flew]` — calendar → pick date → ✈️ "flew to program" popup (exact RU/UZ in the strings table) → screen switches to **list** with the same filter/search/page that was active before the card. If the list is empty — full list, page 1. Candidate disappears from list — she is now in the program. The flight does **not** touch the coke course — a coke that is still running keeps running (only a DIF injection, a manual ❌ Stopped, or a natural finish ends it).
 
 `[📅 Reschedule]` — type reason → pick new date → line updates with expandable block.
 
@@ -169,7 +169,7 @@ If a candidate flew (🟢), then was returned to queue, then re-entered pipeline
 - Can schedule flight without DIF
 - Can do DIF without flight
 - Both can be active simultaneously — both lines visible on card
-- DIF does NOT auto-schedule flight — the two are never chained. The one automatic side-effect anywhere in Track D: marking an injection (`🟢 Injected`) or a flight (`🟢 Flew`) done stops an active coke course at the same time (see §1 / §2).
+- DIF does NOT auto-schedule flight — the two are never chained. The one automatic side-effect anywhere in Track D: marking an injection (`🟢 Injected`) done stops an active coke course at the same time, rendered as a success 🟢 on Track A (see §1). A flight (`🟢 Flew`) does NOT stop the coke.
 
 **Why DIF and flight are separate manual steps:** the injection and the flight happen at different times and can each succeed, slip, or fail on their own — a flight may be booked before the injection is done, or the injection done while the flight is still being arranged. Keeping them independent (and never auto-chaining one into the other) lets the manager record exactly what is true for each, instead of the bot assuming the flight follows the injection.
 

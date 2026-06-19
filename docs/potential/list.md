@@ -88,6 +88,7 @@ Weekday short names — see the §"All strings" header table.
   - Treatment (🤒), if it yielded → with icon `🤒`.
   - Other secondary actions (not treatment) → NOT shown in blockquote.
   - If no text was entered → no blockquote.
+  - **Bold emphasis renders as bold:** the active-stage note block now renders the same `**bold**` emphasis the bot writes on the card (e.g. a normalized note with an emphasized phrase), instead of showing the raw `**…**` markers. The candidate's name above is still shown verbatim — only the note body is formatted.
 
 **Why only one `↳` line:** a row must stay glanceable in a list of many candidates. Showing every active action would make rows tall and noisy, so the row commits to the single most urgent action; the rest is reachable on the card. Treatment is the one exception that may also appear as a labelled blockquote, because its written details (drugs, duration) matter even when another action is more urgent.
 
@@ -177,9 +178,9 @@ Contact with no active actions (all completed or not started, not 🆕):
 **Outcome icon** — outcome of the last closed action:
 | Outcome | Icon | When |
 |---|---|---|
-| Closed successfully | ✅ | Period came, coke finished, analyses came, treatment done, other done, DIF done, doctor approved |
+| Closed successfully | ✅ | Period came, coke finished, coke auto-stopped by a DIF injection, analyses came, treatment done, other done, DIF done, doctor approved |
 | Doctor (🥼/🥼🥼) rejected | 🔴 | 1st or 2nd doctor rejected the candidate. Not the same as ❌ |
-| All other negative | ❌ | No-show, stopped coke, cancelled period/other, skipped DIF, didn't fly |
+| All other negative | ❌ | No-show, manually stopped coke, cancelled period/other, skipped DIF, didn't fly |
 
 **Why a 💤 row still shows an icon and outcome:** an idle candidate is waiting for the manager's next decision, so the row must remind her of the LAST thing that happened — was the last step a success, a failure, or a doctor's rejection — without opening the card. The 🔴 doctor rejection is kept distinct from the ordinary ❌ because it changes what the manager may do next (only archive is allowed).
 
@@ -190,9 +191,9 @@ Contact with no active actions (all completed or not started, not 🆕):
 - With 1 extension: `30/42` (took 30 days out of 42).
 - Stopped before start: `0/21` (course was scheduled but not started).
 
-**Expandable text (accordion ▶):** shown for ALL close outcomes — ✅ success, ❌ failure, 🔴 rejection. Text source: the last text entered for that action (close reason, extension note, reschedule note). For 🌙 period came and 💊 coke finished: if no close text exists, falls back to the most recent reschedule/extension text. For 🥼🥼 rejection: uses the donor rejection text. If no text at all — no accordion.
+**Expandable text (accordion ▶):** shown for ALL close outcomes — ✅ success, ❌ failure, 🔴 rejection. Text source: the last text entered for that action (close reason, extension note, reschedule note). For 🌙 period came and 💊 coke finished: if no close text exists, falls back to the most recent reschedule/extension text. For a 💊 coke auto-stopped by a DIF injection: the synthesized «Coke auto-stop reason» (track-a §8), not a manager-typed reason. For 🥼🥼 rejection: uses the donor rejection text. If no text at all — no accordion.
 
-Examples (all 17 possible variants):
+Examples (all 18 possible variants):
 ```
 ↳ 💤 ✅ 🌙 4 Jun                              ← period came
    ▶ expandable block: rescheduled due to a work trip
@@ -201,8 +202,10 @@ Examples (all 17 possible variants):
 ↳ 💤 ✅ 💊 15 May 21/21                        ← coke finished, no extension → no accordion
 ↳ 💤 ✅ 💊 15 May 28/42                        ← coke finished after extension
    ▶ expandable block: extended by 7 days
-↳ 💤 ❌ 💊 5 May 16/21                         ← coke stopped
+↳ 💤 ❌ 💊 5 May 16/21                         ← coke stopped manually
    ▶ expandable block: nausea
+↳ 💤 ✅ 💊 10 May 10/21                        ← coke auto-stopped by a DIF injection (success)
+   ▶ expandable block: «Coke auto-stop reason» (synthesized, see track-a §8)
 ↳ 💤 ❌ 💊 5 May 0/21                          ← coke stopped before start (0 days taken)
 ↳ 💤 ✅ 🧪 20 Apr                             ← analyses — candidate came → no accordion
 ↳ 💤 ❌ 🧪 20 Apr                             ← analyses — candidate no-show
