@@ -58,6 +58,9 @@ class TestComputeCoke:
         result = compute_coke(events, now=date(2026, 5, 22))
         assert result.kind == CokeKind.FINISHED
         assert result.coke_total_days == 21
+        # closed_auto_trigger is captured only on a STOPPED stage; a naturally
+        # FINISHED course leaves it at the model default None.
+        assert result.closed_auto_trigger is None
 
     def test_coke_stopped(self) -> None:
         events = [

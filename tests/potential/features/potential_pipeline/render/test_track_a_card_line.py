@@ -339,6 +339,24 @@ class TestBuildCokeLines:
         assert lines[0].text.startswith("❌ 💊")
         assert lines[0].full_ru == "Перестала пить"
 
+    def test_stopped_by_legacy_flight_renders_red_not_green(self) -> None:
+        # Pre-phase prod events carry auto_trigger="flown" (flight used to
+        # auto-stop the coke). After this phase only "dif_injected" is a green
+        # success-stop; every other trigger — including the legacy "flown" — must
+        # fall through to ❌. Guards against broadening the green branch.
+        coke = CokeState(
+            kind=CokeKind.STOPPED,
+            coke_start=date(2026, 5, 1),
+            closed_at=date(2026, 5, 10),
+            coke_total_days=10,
+            closed_auto_trigger="flown",
+            full_ru="Улетела",
+            full_uz="Uchib ketdi",
+        )
+        lines = build_coke_lines(coke, TODAY)
+        assert lines[0].text.startswith("❌ 💊")
+        assert lines[0].full_ru == "Улетела"
+
     def test_uz_locale(self) -> None:
         _lang_var.set("uz")
         try:

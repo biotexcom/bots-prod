@@ -124,6 +124,25 @@ class TestIdleLineTrackA:
         line, _ = build_idle_line(row, TODAY)
         assert line.startswith("💤 ❌ 💊")
 
+    def test_idle_legacy_flight_stopped_coke_is_negative(self) -> None:
+        # Legacy prod events carry auto_trigger="flown"; only "dif_injected" is a
+        # success-stop. A "flown" stop must classify ❌ CLOSED_NEGATIVE, not ✅.
+        row = _mk_row(
+            PeriodState(),
+            coke=CokeState(
+                kind=CokeKind.STOPPED,
+                coke_start=date(2026, 5, 1),
+                closed_at=date(2026, 5, 10),
+                coke_total_days=10,
+                closed_event_id=2,
+                closed_auto_trigger="flown",
+                full_ru="Улетела",
+                full_uz="Uchib ketdi",
+            ),
+        )
+        line, _ = build_idle_line(row, TODAY)
+        assert line.startswith("💤 ❌ 💊")
+
     def test_period_cancelled_shows_short_text(self) -> None:
         """S28 Bug #11: period cancelled idle line shows short reason text."""
         row = _mk_row(
