@@ -18,6 +18,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Final
 
 from libs.i18n import _t
+from libs.telegram.markdown_html import md_to_telegram_html
 from potential.models.enums import FilterCategory
 
 if TYPE_CHECKING:
@@ -144,9 +145,9 @@ class ListTemplates:
                     raw = exp.full_ru if lang == "uz" else exp.full_uz
                 if raw:
                     icon_prefix = f"{exp.icon} " if exp.icon else ""
-                    escaped_raw = _html.escape(raw)
+                    converted = md_to_telegram_html(raw)
                     parts.append(
-                        f"<blockquote expandable>{icon_prefix}{escaped_raw}"
+                        f"<blockquote expandable>{icon_prefix}{converted}"
                         "</blockquote>"
                     )
             return head + "\n" + "\n".join(parts)

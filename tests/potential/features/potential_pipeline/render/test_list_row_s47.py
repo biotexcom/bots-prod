@@ -83,6 +83,17 @@ def test_expandable_html_escapes_user_text() -> None:
     assert "&lt;b&gt;" in result
 
 
+def test_expandable_renders_markdown_bold() -> None:
+    view = CandidateListView(
+        main_line="🧪 22 мая",
+        is_overdue=False,
+        expandables=[ListExpandable(icon="", full_ru="**жирный**", full_uz="")],
+    )
+    result = ListTemplates.row(index=8, name="X", view=view)
+    assert "<b>жирный</b>" in result
+    assert "**жирный**" not in result
+
+
 def test_uz_branch_uses_full_uz() -> None:
     _lang_var.set("uz")
     view = CandidateListView(
