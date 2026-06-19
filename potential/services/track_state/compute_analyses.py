@@ -57,6 +57,12 @@ def compute_analyses(
             state = AnalysesState(
                 kind=TrackBStageKind.ACTIVE,
                 appointment_date=parse_iso_date(str(p["new_appointment_date"])),
+                # Advance the live appointment anchor to the newest event (same
+                # convention as compute_doctor_1st/2nd). Dropping it (model
+                # default None) left the stage ACTIVE but made the next
+                # 🟢/❌/📅 click read appointment_event_id is None and silently
+                # no-op once an appointment was rescheduled (prod bug 2026-06-19).
+                appointment_event_id=ev.id,
                 is_retake=state.is_retake,
                 extension_count=state.extension_count + 1,
                 full_ru=str(p.get("full_ru", "")),

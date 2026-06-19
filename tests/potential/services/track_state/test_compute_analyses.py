@@ -92,6 +92,52 @@ def test_reschedule_overwrites_full_text() -> None:
     assert result.full_ru == "Заболела"
 
 
+def test_reschedule_keeps_appointment_event_id_live() -> None:
+    # Prod bug (Aynura, Мирзаева Фаридахон 2026-06-19): after a 📅 Перенести
+    # reschedule the analyses stage stayed ACTIVE so 🟢 Сдала / ❌ Не пришла /
+    # 📅 Перенести kept rendering, but the new state dropped
+    # appointment_event_id (model default None) → every button's on_entry read
+    # `card.analyses.appointment_event_id is None` and returned silently. The
+    # value must survive a reschedule AND stay accepted by the schedule chain.
+    events = [
+        _ev(
+            EventType.ACTION_SCHEDULED,
+            {"kind": "analysis", "appointment_date": "2026-05-25"},
+            ev_id=1,
+        ),
+        _ev(
+            EventType.ACTION_EXTENDED,
+            {
+                "previous_event_id": 1,
+                "new_appointment_date": "2026-06-01",
+                "full_ru": "Не с кем оставить ребёнка",
+                "full_uz": "Bola qoldirishga odam yo'q",
+            },
+            ev_id=2,
+        ),
+    ]
+    result = compute_analyses(events, now=_NOW)
+    assert result.kind == TrackBStageKind.ACTIVE
+    assert result.appointment_event_id is not None
+    # Feeding it back as the next event's previous_event_id must close cleanly.
+    submitted = compute_analyses(
+        [
+            *events,
+            _ev(
+                EventType.ANALYSIS_SUBMITTED,
+                {
+                    "previous_event_id": result.appointment_event_id,
+                    "submitted_at": "2026-06-01",
+                },
+                ev_id=3,
+                created_at=datetime(2026, 6, 1, tzinfo=UTC),
+            ),
+        ],
+        now=_NOW,
+    )
+    assert submitted.kind == TrackBStageKind.CLOSED_SUCCESS
+
+
 def test_double_reschedule_overwrites_previous() -> None:
     events = [
         _ev(
