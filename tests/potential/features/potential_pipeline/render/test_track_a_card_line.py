@@ -313,6 +313,32 @@ class TestBuildCokeLines:
         coke = CokeState(kind=CokeKind.STOPPED, closed_at=None)
         assert build_coke_lines(coke, TODAY) == []
 
+    def test_stopped_by_dif_renders_green_with_reason(self) -> None:
+        coke = CokeState(
+            kind=CokeKind.STOPPED,
+            coke_start=date(2026, 5, 1),
+            closed_at=date(2026, 5, 10),
+            coke_total_days=10,
+            closed_auto_trigger="dif_injected",
+        )
+        lines = build_coke_lines(coke, TODAY)
+        assert lines[0].text.startswith("🟢 💊")
+        assert lines[0].full_ru == "Причина закрытия: был укол ДИФ"
+
+    def test_stopped_manually_renders_red_with_own_text(self) -> None:
+        coke = CokeState(
+            kind=CokeKind.STOPPED,
+            coke_start=date(2026, 5, 1),
+            closed_at=date(2026, 5, 10),
+            coke_total_days=10,
+            closed_auto_trigger=None,
+            full_ru="Перестала пить",
+            full_uz="Toxtatdi",
+        )
+        lines = build_coke_lines(coke, TODAY)
+        assert lines[0].text.startswith("❌ 💊")
+        assert lines[0].full_ru == "Перестала пить"
+
     def test_uz_locale(self) -> None:
         _lang_var.set("uz")
         try:

@@ -14,6 +14,9 @@ from potential.features.potential_pipeline.render.weekday import (
     format_day_month_short,
     format_relative_suffix,
 )
+from potential.features.potential_pipeline.templates.period_templates import (
+    CokeStopTemplates,
+)
 from potential.models.period_enums import CokeKind, PeriodKind
 from potential.models.track_state import CokeState, PeriodState
 
@@ -92,6 +95,19 @@ def build_coke_lines(coke: CokeState, today: date) -> list[TrackLine]:
         total = COKE_COURSE_DAYS * (1 + coke.extension_count)
         counter_str = f" {coke.coke_total_days}/{total}"
         day_str = format_day_month_short(coke.closed_at, today=today)
+        if coke.closed_auto_trigger == "dif_injected":
+            # DIF auto-stop: green + synthesized reason. _t resolves to the
+            # manager's current language; the same string goes into both slots
+            # so the lang-picking accordion returns it regardless.
+            reason = CokeStopTemplates.auto_stop_reason("dif_injected")
+            return [
+                TrackLine(
+                    sort_date=coke.closed_at,
+                    text=f"🟢 {ActionIcon.COKE.value} {day_str}{counter_str}",
+                    full_ru=reason,
+                    full_uz=reason,
+                )
+            ]
         return [
             TrackLine(
                 sort_date=coke.closed_at,
