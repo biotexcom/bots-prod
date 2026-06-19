@@ -147,8 +147,7 @@ class ListTemplates:
                     icon_prefix = f"{exp.icon} " if exp.icon else ""
                     converted = md_to_telegram_html(raw)
                     parts.append(
-                        f"<blockquote expandable>{icon_prefix}{converted}"
-                        "</blockquote>"
+                        f"<blockquote expandable>{icon_prefix}{converted}</blockquote>"
                     )
             return head + "\n" + "\n".join(parts)
         if state_lines is not None:
