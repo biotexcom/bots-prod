@@ -680,61 +680,49 @@ Brand-new (must build):
 How a manager works with the lab *from the candidate card*. This is the **producer** for the lab side
 above. The whole manager-facing flow (D1–D8) is DONE.
 
-## 4.1. D1 — Program-choice screen: `❓ Другое` always visible, gated until a program is picked
+## 4.1. D1 — The 🧪 stage: one «✍️ Написать» entry (unified, no program buttons — decided 2026-06-23)
 
-**Where:** the program-choice screen between `[🧪 Анализы]` and the analyses date picker
-(`handlers/track_b/program_choice.py::_build_keyboard`).
+The program-choice screen's program buttons are REMOVED. Tapping `[🧪 Анализы]` opens a single text
+surface: a slim header (`👩 name`, age, city, `🎯 program` if set) + one bold prompt +
+`[✍️ Написать] [◀ Назад]` — no other buttons (no program buttons, no `❓ Другое`, no `📜 История` here).
 
-**Today:** `❓ Другое` appears ONLY on a repeat entry (program already set). First entry = 4 buttons.
+Everything — choosing the program, the passport, the date, re-takes, switches, outside consults,
+reschedules, cancels, lab messages, and the money around them — is driven by ONE unified **analyses
+normalizer** from the manager's free text + HISTORY + CURRENT STATE. The full brain logic lives in
+`docs/potential/system/normalizer/analyses.md`; the per-program analyses lists + transition deltas in
+`program-panels.md`. This design doc describes the manager-facing behaviour; the judgment lives in the
+brain file (no duplication).
 
-**Change:** `❓ Другое` is shown **always**. Label/icon unchanged — `❓ Другое` / `❓ Boshqa`.
+**What moved from buttons into the normalizer (no longer UI mechanics):**
+- **Program choice** — no program set → the bot asks for it first and proceeds with nothing else; on a
+  valid choice it calls set/switch-program. (The old 🤰 / 🥚 program buttons are gone.)
+- **Donor invariant** — enforced in text (no donor if passport age > 31, or a 2nd-doctor donor
+  rejection), not a red button. The instant visual donor guard is deliberately given up.
+- **Program lock / switch** — a program in flight is not re-picked on a whim; a switch
+  (donor ↔ surrogate ↔ both) happens only when the collected analyses complete the target program's set
+  (`program-panels.md`), via set/switch-program. (Supersedes `pipeline-knowledge.md` «the LATEST round's
+  choice wins» for the active-cycle case — reconcile in that brain file.)
+- **«Другое» / re-take / consult** — there is no separate `❓ Другое` button; the same `✍️ Написать` entry
+  handles it, the normalizer routes by intent + HISTORY.
 
-**New layout, constant whether or not a program is chosen** (the prompt line is bold); the bottom row
-adds a `✍️ Написать` button:
-```
-**Выбери программу**
+**Passport reuse on a repeat round (freshness-tied):** a passport submitted within ~2 months is reused
+(the normalizer asks only the date); after ~2 months it asks for a fresh photo. Mirrors the
+analyses-validity threshold.
 
-[🤰🥚 Сурмама + донор]
-[🤰 Сурмама]   [🥚 Донор]
-[❓ Другое]🔴   [✍️ Написать]
-[📜 История]   [◀ Назад]
-```
-A `📜 История` button is shown (🔴 RED + toast «история пуста» when empty; 🔵 BLUE when history exists) —
-it opens the lab history for the current cycle below the card — see §4.6.
-
-**Passport reuse on a repeat round (freshness-tied, owner 2026-06-18):**
-- repeat **within ~2 months** of the last submission → data still fresh → **reuse the stored passport**
-  (`file_id` from the prior send); the producer flow SKIPS the passport step and asks ONLY the date.
-- repeat **after ~2 months** → stale → **ask for the passport photo again** (full producer flow, §4.2).
-This mirrors the analyses-validity threshold; the manager doesn't re-upload a passport every round.
-
-**Colour + gate (TWO conditions — `❓ Другое` is the medical «Другое», §13.10):** the button is
-**🔴 RED** until BOTH a program is chosen AND there is an ACTIVE («актуальное») treatment right now; it
-turns **🔵 BLUE** only when both hold. Pressing it red → a disappearing toast (`callback.answer`, no
-alert) WORDED by the reason:
-- **no program** → 🔴 RED, toast **«⚠️ Сначала выбери программу»**;
-- **program chosen but NO active treatment** → 🔴 RED, toast **«⚠️ Нет актуального лечения»**;
-- **program chosen AND active treatment** → 🔵 BLUE → opens «Другое» (§13.10).
-Rationale: «Другое» flows from the doctor's заключение (which produced the treatment) — it is meaningless
-before a program and an active treatment exist. («Актуальное лечение» = a treatment stage ACTIVE now, not
-a closed past one.) (Colour names are written out per §13.9.)
-- **`✍️ Написать` (always on this screen)** — lets the manager write to the lab from here too (a general
-  question or, on a repeat, about this girl). Same universal text entry / normalizer composer; the agent
-  routes by meaning to the right lab topic (her topic vs «Общие вопросы»). Routing detail in §5.
-
-**Reuse:** restructure the existing `_build_keyboard` rows, always include `❓ Другое` + `📜 История`, pick
-`❓ Другое`'s style from a `program_chosen AND active_treatment` flag. Gate = a guard at the top of
-`handle_program_choice_other` (no program → toast-1; no active treatment → toast-2; else proceed),
-mirroring the existing donor-block guards. New strings: the two toasts (`_t` pairs) on
-`ProgramChoiceTemplates`. No new files.
-
-**Every outcome (`❓ Другое`):** no program → toast «Сначала выбери программу», stay; program but no
-active treatment → toast «Нет актуального лечения», stay; program + active treatment → opens «Другое»
-(§13.10).
+This replaces the former button-based §4.1 + §4.1b. The producer mechanics (passport vision, identity
+matching §4.3, dispatch §4.4) stay valid — they are now entered through the `✍️` text flow, not a button
+tap.
 
 ## 4.2. D2 — Producer flow: the 🧪 stage sends the girl to the lab
 
-Picking a program on the D1 screen turns the 🧪 appointment into a compound flow that also creates the
+**UPDATE 2026-06-23 (unified entry):** there are no program buttons (§4.1). The producer is driven by the
+one `✍️ Написать` analyses normalizer (`analyses.md`) — the manager states the program in text, sends the
+passport, and gives the date; the same compound flow, just entered by text, not a button tap. The
+passport recognition (D2a), confirm (D2c), apply (D2e), matching (§4.3) and dispatch (§4.4) MECHANICS
+below stay valid; only the program-button entry is gone. The donor age re-check (D2e+) stays as a
+normalizer rule (refuse donor if passport age > 31), not a red button.
+
+Entering the 🧪 producer turns the appointment into a compound flow that also creates the
 lab board card. It REUSES the normalizer engine wholesale (`potential/flows/text_input_cli.py` +
 `libs/flows/text_input_llm.py` + the Opus `ClaudeProcessManager`): confirm card, `✏️`-removes-buttons
 edit, RU+UZ dual output, busy animation (`run_once`: `⏳ Запускаюсь` → thinking phrases), 6 error
@@ -814,11 +802,11 @@ action is reusable. NOTE: storing DOB + computing age is a small data-model chan
 
 **D2e+ — donor gate RE-CHECK after the passport (two checkpoints, owner 2026-06-18).** The program is
 chosen BEFORE the passport, but the passport OVERWRITES the age (from DOB). So the donor age gate runs
-TWICE with the SAME logic: (1) on the program screen (anketa age, §4.1); (2) **right after the passport
-applies** — if a donor-containing program was chosen AND the PASSPORT age > 31 → **block**: popup
-«⚠️ По паспорту больше 31 — донор недоступен» and return to the program screen to pick `🤰 Сурмама`.
-No dispatch happens. The passport is the final, authoritative age — donor can't slip through on a stale
-anketa age.
+TWICE with the SAME logic: (1) at the program choice (anketa age, §4.1); (2) **right after the passport
+applies** — if a donor-containing program was chosen AND the PASSPORT age > 31 → the normalizer
+**refuses donor** and tells the manager she can go only as surrogate (the manager states surrogate in
+text — no buttons, §4.1). No dispatch happens. The passport is the final, authoritative age — donor
+can't slip through on a stale anketa age.
 
 **D2f — lab message via the text normalizer (new ACTION).** The optional lab message reuses the
 text-normalizer brain with a NEW ACTION key `lab message` — clean/format the free text → RU+UZ; the lab
@@ -826,6 +814,11 @@ sees the UZ side, the card/analytics keep RU. Standard normalizer cases inherite
 `❓`-clarification applies here is an open item.
 
 ## 4.3. D3 — Identity matching (two independent checks; both use the three standard buttons)
+
+**Forward-looking (2026-06-23):** the stored passport keys (number, DOB, name) let a FUTURE phase
+unify several records that are really one girl — a changed phone → duplicate call-list records, or a
+changed surname — and link her history across pipeline cycles into one medical + treatment history.
+Not used now; for now we only make sure the keys are stored correctly so that later merge is possible.
 
 After recognition, before the normal confirm, two checks can fire (if both, A then B).
 
@@ -1019,7 +1012,7 @@ download, no LLM) but is real Telegram traffic on rapid toggling — acceptable,
 ## 4.7. D7 — Q&A entry on the manager side
 
 Covered in the consolidated §5 (Q&A). The manager's entry point: the `✍️ Написать` button on the active
-🧪 sub-card (and the program-choice screen).
+🧪 sub-card (and the 🧪 entry screen, §4.1).
 
 ## 4.7a. Tab badge — unseen lab messages on the 💎 tab (3-row layout)
 
@@ -1070,14 +1063,14 @@ no unseen lab messages          3 girls with an unseen lab message
   (doctor-reject global stop / archive / return / joined) cannot co-occur with an active lab send in the
   current model.
 - **#6 — second send while active: N/A.** While 🧪 is ACTIVE, tapping 🧪 opens its sub-card, not a new
-  send; a new round comes only from a reschedule via `✍️ Написать` (a new приход) or `❓ Другое` (out of
-  scope).
+  send; a new round comes only via `✍️ Написать` (a new приход / re-take).
 
 ## 4.9. Resolved-inline micro-decisions + sending-half file map
 
 **Resolved inline (for the record):** past dates allowed (no new restriction); double-tap `✅` → handled
-by `ThrottleMiddleware`; repeat `[🧪]` while active = N/A (§4.8 #6); `❓ Другое` = out of scope (a separate
-phase). The `❓`-clarification turn DOES apply to the lab-message / Q&A normalizer (resolved 2026-06-18 —
+by `ThrottleMiddleware`; repeat `[🧪]` while active = N/A (§4.8 #6); the «Другое» / re-take path is the
+same `✍️ Написать` entry (§4.1, brain in `analyses.md`). The `❓`-clarification turn DOES apply to the
+lab-message / Q&A normalizer (resolved 2026-06-18 —
 the normalizer's validate→❓ behaviour is reused everywhere, §5). **No calendar anywhere on the manager
 analyses surface** — all dates come from text (§4.2 producer, D5b reactions).
 
@@ -1802,9 +1795,9 @@ Opus is NOT a forensic forgery detector — we do a LIGHT «suspicious?» check,
 ## 13.10. «Другое» — re-take analyses / outside consult (DESIGN IN PROGRESS)
 
 «Другое» = our doctor's заключение needs MORE than treatment (e.g. liver/pancreas issues on УЗИ+analyses
-→ re-take some analyses, consult an outside doctor, warn the girl of risks). Entered from the
-program-choice screen via `❓ Другое` (§4.1 — blue only when a program AND an active treatment exist).
-Single `✍️` text entry — the agent reads intent (re-take / consult / both). The card icon is 🧪 (NOT
+→ re-take some analyses, consult an outside doctor, warn the girl of risks). Entered via the single
+`✍️ Написать` entry (§4.1); the normalizer (`analyses.md`) reads the intent (re-take / consult / both)
+from the text + HISTORY. The card icon is 🧪 (NOT
 🔖 OTHER — that is the separate legacy NON-medical blocker, untouched). In the normalizer this is "a
 repeat analyses round" — already normal per `reason-quality.md` §3, NOT the old non-medical Other-blocker.
 
@@ -1859,7 +1852,7 @@ repeat analyses round" — already normal per `reason-quality.md` §3, NOT the o
   criteria) — the BASE text normalizer (`potential-normalizer-claude.md`) forbids tools, so «Другое» is a
   normalizer VARIANT with these enabled, not a drop-in rules file. Web spends the Agent-SDK budget →
   knowledge first, web only when unsure. The brain still **VALIDATES against HISTORY/CURRENT STATE before
-  normalizing** (doctor verdict + active treatment present; the result's analyses match the agreed scope;
+  normalizing** (validate against the doctor verdict and CURRENT STATE; the result's analyses match the agreed scope;
   dates don't contradict HISTORY), **pre-fills what to re-take from the doctor's verdict** (don't re-ask),
   asks missing slots in ONE `❓` (not a multi-turn interrogation), REUSES existing actions where they fit
   (`reschedule analyses (… retake)`) instead of duplicating, and shares the money skeleton via a new
@@ -1890,7 +1883,7 @@ authenticity signal: a **QR / link to verify the result on the lab's site**. A s
 (many labs issue electronic or plain printed forms without one) — its absence is NOT grounds to reject. A
 form FAILS only if: no lab identity, ФИО ≠ passport, no values-with-norms, or visible signs of editing.
 
-**Activation (logic).** `❓ Другое` opens one `✍️` prompt asking, plainly, what to re-take, who pays, and
+**Activation (logic).** The `✍️ Написать` entry opens one prompt asking, plainly, what to re-take, who pays, and
 the approximate date (no mention of «Другое»). The bot then gathers, in short separate questions, the
 three things it needs: **за свой счёт или платим мы**, **лаборатория + город**, **дата**. When the core
 is clear (analyses + date; payment = self) it returns the normalized text + `[✅] [✏️] [◀]` (no popup on
@@ -1955,103 +1948,12 @@ reschedule, where the reason stays under the hood and only the new date shows.
   prescription/analysis; foreign-language documents → RU (§13.9d); receipts → anti-fraud (§13.9e).
 - Plus the after-treatment flow and the 2nd-doctor / donor routing.
 
-### 13.10.4. Proposed normalizer brain file — `other.md` (logic guide, NOT scripts)
+### 13.10.4. Normalizer brain — merged into `analyses.md` (2026-06-23)
 
-Sibling of `treatment.md`, selected by the «Другое» ACTION key; same engine, same buttons. Capability +
-reuse as in §13.10.0 (vision + web; reasons → `reason-quality.md`; money → shared `purchase-control.md`;
-rendering/popup/circle/doctor-timing = handler, not this file). English, like the rest of the brain:
-
-```
-# Other — what the doctor's verdict needs beyond treatment
-
-YOUR JOB: read our doctor's verdict and drive whatever it requires — re-take analyses, an outside
-consult, a certificate, a warning to the girl — funnelling every result back to the right doctor.
-
-TWO NON-NEGOTIABLES
-1. BUILD THE CHAIN FROM THE VERDICT. "Other" is not a fixed action. Read our doctor's verdict in
-   HISTORY and derive, from its medical logic, the steps it needs, in any mix and order. Worked
-   example: "liver/pancreas issues on the ultrasound and analyses → see a therapist, get a
-   pregnancy-permission certificate, warn her of the risks" → drive a therapist consult + obtain the
-   certificate + tell the manager to warn her; if the therapist then orders analyses or treatment,
-   drive those too.
-2. EVERYTHING ENDS AT OUR DOCTOR(S). Route every result, conclusion, certificate, and anything an
-   external doctor newly prescribes to the program's doctor(s). Anything that was NOT in the original
-   verdict does NOT proceed on its own — our doctor decides go/no-go FIRST, and his decision drives
-   the next step or closes Other.
-
-WHICH DOCTOR — from the PROGRAM in CURRENT STATE (1st doctor = general/surrogate suitability, 2nd =
-egg-donor): surrogate → 1st only · egg donor → strictly the 2nd only · surrogate + donor → both (send
-to both, wait for both). On a split the two are NOT symmetric — each rejection keeps its own existing
-consequence: a 1st-doctor rejection = global stop; a 2nd-doctor rejection = she stays an ordinary
-surrogate (not a donor), the surrogate track continues. Before sending, tell the manager which doctor
-it goes to; the confirm line names that doctor; he confirms.
-
-PRECONDITIONS: a program is chosen and a treatment is active (not closed). You are given the FULL
-HISTORY.
-TOOLS: this surface has vision (read forms, price lists, receipts, card+passport) and web (lab
-reputation, criteria) — the base text normalizer has none. Web costs budget: use your knowledge
-first, the web only when unsure.
-REUSE: reasons → reason-quality.md; money → purchase-control.md. Three outputs only (❓ / final text /
-translation), never mixed. Validate against HISTORY / CURRENT STATE before you normalize.
-
-WHO PAYS — the girl ALWAYS submits / attends herself (never write that); nudge to SELF first (paying
-is optional). SELF → she pays, we don't (no money control). REIMBURSE → she pays, we repay her after.
-PREPAY → we transfer first, then she goes. Money always goes TO THE GIRL (card+passport + our
-transfer); the mechanics are §5. Work the scenario out from the manager's words; if unclear, ask.
-
-## 1. ACTIVATION
-Take from the verdict what is already there (analyses, specialist, certificate, warning) — do not
-re-ask it. Ask only what is missing in ONE ❓, one item per line: who pays · lab/clinic + city · date.
-Money input: re-take analyses → a price-list FILE (the reference amount); a consult → usually no price
-file and no receipt (cheap, often free) — take the manager's stated amount. Produce the final text
-only when the step, the date and who-pays are clear; the date is a SEPARATE field.
-
-## 2. INCOMING (analyses form / conclusion / certificate)
-Analyses form (vision): valid if the lab is named on it, the name matches the passport, it carries a
-date, and every analysis has a value with its reference range (a stamp is NOT required; a QR is a
-bonus). Invalid → ❓, don't accept. Extract values + ranges → deviations; web-check the lab only when
-unsure → a short verdict to the manager.
-Conclusion / certificate (e.g. pregnancy-permission): a document → translate to RU if foreign.
-Always cross-check against the verdict (did the right thing come back?) and flag a mismatch. For the
-doctor, send the photo + an exact RU translation (if foreign) + the values / norms / deviations,
-verbatim, inventing nothing.
-
-## 3. RELAY-TO-GIRL
-A verdict piece that is an instruction, not a document (e.g. warn her of the risks) → tell the manager
-to relay it to the girl, and record it. It is not a collectible document.
-
-## 4. RESCHEDULE / CANCEL (reason-quality.md)
-RESCHEDULE: one focused ❓ for the reason if vague; the date is a separate field; collect the
-lab/clinic if still unknown; the reason stays under the hood (the card shows only the new date).
-CANCEL: an explicit, complete reason (what / why); terminal → the reason IS shown.
-
-## 5. MONEY — REIMBURSE / PREPAY only (engine: purchase-control.md)
-Documents accumulate in any order; a piece closes only when all are present and reconciled.
-RE-TAKE ANALYSES (price + receipt): REIMBURSE order = price list → she submits + receipt →
-card+passport → our reimbursement (= price); PREPAY order = price list → card+passport → our transfer
-(= price) → she submits + receipt. Pay ONLY the agreed analyses; before calling a receipt line "extra"
-check whether it is part of the agreed PANEL (e.g. a liver panel = ALT, AST, bilirubin, GGT, ALP…) —
-knowledge, web if unsure; truly other analyses → pay only the agreed. If the manager says the extra
-"is included", check (knowledge → web): right → no flag; wrong → record the violation (append the
-justification; the flag stays).
-CONSULT (light): no price file / no receipt in ~90% — take the manager's amount (often $10–15,
-sometimes FREE → no money); the conclusion/certificate arriving is the proof of the visit.
-ANTI-FRAUD (both): a suspicious document (edits, duplicate, bad math, wrong date) → you MAY web-check
-the criteria, STATE the suspicion in the chat, and still pass with a flag; overpay (our transfer >
-price) → the excess is charged to the manager, flag; transfer card ≠ card+passport card → violation.
-
-## 6. GATING, CLOSING, RECORDING
-NO ✅ (only ❓) when the fact can't be recorded: unreadable, no amount/analyses, no agreed item, an
-invalid form. ✅ WITH A FLAG when it is clear but a rule is broken: accept, pay only the agreed, audit
-the flag. A piece CLOSES when its items are present and reconciled AND the program's doctor(s) have it
-and approve (SELF analyses reach the doctor as soon as accepted; paid pieces once result AND money are
-both complete). Record every attempt the moment it happens, NOT only on ✅ — even an abandoned bad
-attempt is logged with its reason (analytics + nightly audit). Nothing is silently dropped.
-
-## 7. OUTPUT — three audiences
-MANAGER: the step + (if money) what is still missing + any warning to relay + which doctor it goes to
-— plain words, no card numbers / reconciliations, no emoji, key term bold.
-DOCTOR(S): medicine only — photo + RU translation + deviations / conclusion / certificate.
-UNDER THE HOOD (fed back via HISTORY): everything — payment scenario, price, lab + web verdict,
-documents, reconciliations, flags, reasons, which doctor(s) + their decisions.
-```
+The «Другое» logic (verdict chain, funnel to our doctor, incoming form / conclusion / certificate,
+payment, anti-fraud, closing + manager accountability, reschedule / cancel, three-audience output) is now
+part of the ONE unified analyses brain: `docs/potential/system/normalizer/analyses.md` (with
+`program-panels.md` for the panels). There is no separate `other.md` file — program-choice and «Другое»
+are one normalizer behind the single `✍️ Написать` entry (§4.1). The former inline `other.md` draft is
+removed to avoid duplication; the canonical logic lives in the brain file. The manager-facing principles +
+Scenario В stay in §13.10.0–§13.10.2 above.
