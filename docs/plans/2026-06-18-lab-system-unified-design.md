@@ -106,7 +106,7 @@ lab-side, and reused by Потенциальные verbatim:
   (strip ```json fences + `json.loads` + one retry). The passport recognition uses its OWN vision
   brain (prompt), NOT the medical-note text normalizer.
 - **Q&A composer** — compose text+media → normalize/translate the text → confirm/edit/cancel → send
-  by `file_id`. Used by BOTH the manager's `✍️ Написать` and the lab's `Ответить` (§5).
+  by `file_id`. Used by BOTH the manager's `✍️ Написать` and the lab's native-reply answer (§5).
 - **Passport + status-caption renderer** — the "passport photo + 5-state status caption + N/M counter"
   block, so the lab topic AND the manager-side card mirror render it identically (one source).
 - **Topic rebuild-by-`file_id`** — rebuild a whole topic from stored events + `file_id`s, never from
@@ -163,11 +163,10 @@ The board is a **dedicated permanent topic** named `🧪 Анализы`, Genera
 topics are ephemeral). General is hidden once via `hideGeneralForumTopic`.
 
 **Pinned header** (posted once at setup, then `pinChatMessage`; lab surface = Uzbek, RU kept in the
-`_t` pair for analytics). Bold = the title + «Как работать:» (+ the «❓ Вопросы…» line added in the
-Q&A phase); italic = the sub-notes; program icons verbatim from Potential (`render/list_view.py`):
-🤰 surrogate · 🤰🥚 surrogate+donor · 🥚 donor. `parse_mode=HTML`. The **❓ Вопросы block is added by
-the bot in the Q&A phase** (it `editMessageText`-s the pinned header) — in LAB1 the header ships
-WITHOUT it (the `Ответить` button doesn't exist yet).
+`_t` pair for analytics). Bold = the title + «Как работать:»; italic = the sub-notes; program icons
+verbatim from Potential (`render/list_view.py`): 🤰 surrogate · 🤰🥚 surrogate+donor · 🥚 donor.
+`parse_mode=HTML`. **No upload toggle, no `Ответить` button** in the new model — the header reflects the
+agent-driven flow: just drop files / just reply to a question.
 
 ```
 **🧪 Анализы — доска заявок**
@@ -178,18 +177,16 @@ WITHOUT it (the `Ответить` button doesn't exist yet).
 **Как работать:**
 1️⃣ Девушка пришла? → ✅ Пришла или ❌ Не пришла (спросим подтверждение).
 2️⃣ 📋 Список — какие анализы нужны именно ей (с галочками: что уже сдано).
-3️⃣ 📂 Топик — откроется её личная тема. В теме:
-    • 📎 Загрузить — включить приём, и скидывайте файлы (фото, PDF, видео УЗИ).
-      ⏹ Остановить — выключить приём.
+3️⃣ 📂 Топик — её личная тема. Просто скидывайте туда файлы (фото, PDF, видео УЗИ):
     • бот сам прочитает каждый файл, поймёт что за анализ (даже если в одном
       файле несколько; имя файла не важно), поставит ✅ в списке и ответит под файлом.
     • что не так — подскажет (старый бланк / чужое имя / не результат).
-4️⃣ Когда собрано всё → 🟢 Собрано.
+4️⃣ Когда собрано всё — отметится 🟢 Собрано автоматически.
+
+❓ Вопрос от менеджера приходит сообщением — **ответьте на него реплаем**
+(текст, фото, видео — что угодно), бот передаст менеджеру.
 
 ⏳ Если бот занят — файл всё равно примется и распознается чуть позже, ничего не теряется.
-
-[Q&A phase →] **❓ Вопросы от менеджера: жмите Ответить и пришлите ответ —**
-[Q&A phase →] _текст, фото, видео, что угодно._
 
 Программы: 🤰 суррогат · 🤰🥚 суррогат+донор · 🥚 донор
 _набор анализов у каждой свой, смотрите 📋 Список в карточке._
@@ -197,17 +194,22 @@ _набор анализов у каждой свой, смотрите 📋 С�
 _(The fence is an RU dev-reference; the lab is shown the UZ rendering — the `uz` side of the header
 `_t(ru, uz)` pair. Verbatim UZ authored at the spec-sync FINAL task.)_
 
+**Three topics per group (NEW — both partner groups identical):** `🧪 Анализы` (the board — cards only,
+no typing), the per-send **personal topic** (files + Q&A), and `❓ Общие вопросы` (questions NOT about a
+specific girl). The board is a dedicated permanent topic; «Общие вопросы» is likewise permanent.
+
 **Card** = a **passport photo** message (identity is read off the passport — no name/age text in the
 caption) + a short status caption + inline buttons. The bot edits the caption in place as status
 changes. A re-send produces a brand-new card. Every caption opens with the **program icon** (🤰 /
 🤰🥚 / 🥚 — icon only, no word). **Buttons are blue by default** (`styled_button(style="primary")`);
-**no red anywhere**, the confirm yes/no is blue. The **ONLY two green exceptions** (both mean
-"active/done"): `📋 Список` turns green when everything is collected, and `⏹ Остановить` is green
-while receiving is ON. Captions are plain text. On-screen analysis names may be shortened; full names
-live in §3.5.
+**no red anywhere**, the confirm yes/no is blue. The **ONLY green exception**: `📋 Список` turns green
+when everything is collected (`active/done`). (The `📎 Загрузить`/`⏹ Остановить` toggle is REMOVED —
+files are dropped directly, §3.6.) Captions are plain text. On-screen analysis names may be shortened;
+full names live in §3.5.
 
 The `N/M` counter (M = panel size, e.g. 28 for surrogate) and the 🟡/🟢 status come from collection
-progress → **LAB2**; in LAB1 the board reaches "Пришла" + an open topic.
+progress → **LAB2**; in LAB1 the board reaches "Пришла" + an open topic. **«Собрано» is reached
+AUTOMATICALLY** by the counter (28/28) — there is no manual `🟢 Собрано` button.
 
 ```
 1. Ждём
@@ -216,16 +218,16 @@ progress → **LAB2**; in LAB1 the board reaches "Пришла" + an open topic.
    [✅ Пришла]   [❌ Не пришла]
 
 2. Пришла · ждём результаты
-   [passport]  🤰 · ✅ Пришла · 12 июня · ждём результаты
+   [passport]  🤰 · ✅ Пришла · 12 июня · ⏳ ждём результаты
    [📋 Список]   [📂 Топик]
 
 3. Собираем
    [passport]  🤰 · 🟡 Собираем · 16/28
    [📋 Список]   [📂 Топик]
 
-4. Собрано
+4. Собрано (AUTO at N/N)
    [passport]  🤰 · 🟢 Собрано · 28/28
-   [📋 Список]   [📂 Топик]
+   [📋 Список 🟢]   [📂 Топик]
 
    Не пришла
    [passport]  🤰 · ❌ Не пришла · 12 июня
@@ -235,9 +237,9 @@ progress → **LAB2**; in LAB1 the board reaches "Пришла" + an open topic.
 **Button behaviour:**
 - **`[📋 Список]`** — toggle (`📋 Список` ↔ `📋 Скрыть`), identical on board card AND inside the topic:
   edits the caption to reveal/hide the program's panel as a **progress checklist** — an uploaded item
-  gets a leading `✅`/🟢, a not-yet item is **plain text** (no `⬜` boxes). Blue while collecting, GREEN
-  only when everything is collected. Surrogate = the 28 items (§3.5); ~880 chars fits the 1024 caption
-  limit — if a panel grows past it, switch `📋 Список` to a separate message.
+  gets a leading 🟢, a not-yet item is **plain text** (no `⬜` boxes). Blue while collecting, GREEN only
+  when everything is collected. Surrogate = the 28 items (§3.5); ~880 chars fits the 1024 caption limit —
+  if a panel grows past it, switch `📋 Список` to a separate message.
 - **`[✅ Пришла]` / `[❌ Не пришла]`** — ALWAYS confirm. On press only the button row swaps (same card,
   no new message) to a distinct yes/no — all blue; the caption is untouched:
   - `[✅ Пришла]` → `[✅ Да, пришла]` `[◀ Нет]`
@@ -251,7 +253,7 @@ progress → **LAB2**; in LAB1 the board reaches "Пришла" + an open topic.
   with a prior topic). Topic alive → jump in; topic deleted (24 h sweep / no-show) → rebuild it from
   the DB 1:1 (passport, Q&A, files by `file_id`, checklist) as if never deleted, then jump. Idempotent:
   one user's double-click absorbed by `ThrottleMiddleware`; two users racing to first-create serialized
-  by a **Redis lock**. The upload button `📎 Загрузить` lives INSIDE the topic (§3.3).
+  by a **Redis lock**. Inside the topic there is NO upload button — files are dropped directly (§3.6).
 
 ## 3.3. Personal topic — PER SEND (not per girl)
 
@@ -267,42 +269,68 @@ first `📂 Топик` press OR the first candidate-specific question (§5) —
   emoji if present in `getForumTopicIconStickers`).
 
 **On creation** the bot posts the passport photo and **pins it** (`pinChatMessage`) as the topic
-anchor; its caption mirrors the board card 1:1 + buttons `📋 Список` and a single `📎 Загрузить файлы`:
-- before arrival (topic created via a question): `🤰 · 📅 12 июня · ⏳ Ждём`, `📎` is red → tapping shows
-  toast «🔴 Девушка ещё не пришла» (upload blocked).
-- after arrival: `🤰 · ✅ Пришла · 12 июня · ждём результаты`, `📎 Загрузить` is the blue/green
-  receiving toggle (§3.6).
-The topic header and board card stay status-synced.
+anchor; its caption mirrors the board card 1:1 + a single `📋 Список` button (NO `📎` toggle):
+- before arrival (topic created via a question): `🤰 · 📅 12 июня · ⏳ Ждём` — a file dropped before
+  arrival gets a reply «🔴 Девушка ещё не пришла» (not slotted; arrival must be confirmed first).
+- after arrival: `🤰 · ✅ Пришла · 12 июня · ⏳ ждём результаты` — files dropped here are parsed (§3.6).
+The topic header and board card are the SAME dynamic render, kept status-synced (one `libs/` component,
+reused as the manager-side card mirror too).
 
-**LAB1 builds only:** create topic, post+pin passport with the board-mirrored caption + `📋 Список` +
-the red/blue·green `📎` toggle, navigate. The actual intake / validation / checklist = LAB2 (§3.6).
+**LAB1 builds only:** create topic, post+pin passport with the board-mirrored caption + `📋 Список`,
+navigate. The actual intake / validation / checklist = LAB2 (§3.6).
 
 ## 3.4. Topic lifecycle (ephemeral; DB is source of truth)
 
-- **Source of truth = DB** (JSONB snapshot: every slot + `file_id` + who + when + Q&A). The Telegram
-  topic is a disposable rendering; `📂 Топик` rebuilds it 1:1 at any time.
+- **Source of truth = DB** (append-only events + JSONB snapshot: every slot + `file_id` + who + when +
+  Q&A). The Telegram topic is a disposable rendering; `📂 Топик` rebuilds it 1:1 at any time.
 - **Created** on first `📂 Топик` press OR first candidate-specific question.
-- **Lives** until the round is **collected**, then **deleted 24 h after "collected"**. An abandoned
-  incomplete collection stays open indefinitely (auto-delete fires only after "collected").
-- **`❌ Не пришла` deletes the topic immediately.** If a topic existed (a question built one), the
-  no-show card keeps `📂 Топик` so history can be rebuilt.
-- **Only the bot deletes topics.** The 24 h timer lives in **Redis** (survives restart) + a periodic
-  sweep deletes due topics and cleans Redis.
+
+**Deletion model — only TWO deletable states, plus a single "24 h after last activity" timer:**
+- **ACTIVE incomplete collection (пришла → собираем, not yet 28/28)** → **NO auto-delete**, EVER. The
+  delete timer does not even start until the round is collected. An abandoned half-collection just lives
+  (it stays `🟡 Собираем N/M`; rare, cleaned by hand if it ever piles up — owner decision 2026-06-18,
+  no inactivity timer for now).
+- **Collected (28/28)** → **deleted 24 h after the LAST activity** (not a fixed 24 h-after-collected).
+  Any later activity — a replace/add file, or a Q&A message — **re-arms** the 24 h from that moment.
+- **`❌ Не пришла`** → **deleted immediately**. History stays in the DB; if a topic had existed (a
+  pre-arrival question built one) the no-show card keeps `📂 Топик` so the exchange can be rebuilt.
+- **Recreated topic** (via `📂 Топик`, or a girl-specific question after deletion — incl. for a no-show
+  girl) → gets a **fresh 24 h-after-last-activity** timer, then deletes again. Never lingers.
+
+**Question routing (one universal rule, no no-show special case):**
+- A question **about a specific girl** → **HER topic** (created/recreated from the DB if it was deleted).
+- A **general** question (not about a specific girl) → the **`❓ Общие вопросы`** topic.
+- Rescheduling / a new round is NOT a "question" — the manager does it via Потенциальные (a new send =
+  a brand-new topic); the dead no-show topic is never reused for that.
+
+**Replace after collected — ALLOWED, append-only (owner decision 2026-06-18).** The lab may drop a
+corrected/better form even after 28/28; the newest replaces by form date. "Collected" does NOT freeze
+the round. EVERY action (upload, replace, Q&A, milestone) is a SEPARATE append-only event (event +
+JSONB) — nothing is overwritten in place — so the full chronology (what was loaded, replaced, by whom,
+when) is reconstructable. A replace counts as activity → re-arms the 24 h timer.
+- **"Collected" (🟢) is sticky.** A lab member deleting their OWN Telegram message does not un-fill a
+  slot (the bot captured the `file_id` on arrival). No 🟢→🟡 rollback; a replace is a NEW event.
+
+**Reliability — the topic ALWAYS gets deleted, never litters the group:**
+- **Only the bot deletes topics.** The timer lives in **Redis** (fast path, survives restart).
+- **DB-fallback sweep.** A periodic sweep also queries the DB (`last_activity + 24 h < now` for collected
+  rounds) — so even if a Redis key is lost (flush/crash), the overdue topic is still cleaned. DB is the
+  truth, Redis only accelerates.
+- **Startup sweep.** On boot, delete any topics that came due while the bot was down.
+- **Delete-fail handling.** `deleteForumTopic` error (bot kicked / lost rights) → catch, log to the error
+  topic, KEEP the "to-delete" mark, retry next sweep; "thread not found" = treat as already-deleted +
+  clean the mark (no crash).
+- **Race guard.** A question arriving exactly as the sweep fires → a per-send **Redis lock** (`SET NX`)
+  serializes create vs delete; the sweep re-checks "any fresh activity?" before deleting.
 - **`📂 Топик` rebuild** re-posts each file by `file_id` (valid even after deletion). A stale `file_id`
   → "файл недоступен" placeholder + log; never crashes the rebuild.
-- **"Collected" (🟢) is sticky.** A lab member can delete only THEIR OWN message, but the bot captured
-  the `file_id` on arrival, so the slot stays filled. No 🟢→🟡 rollback. "Replacing" a file = uploading
-  a NEW file into that slot.
 - **Board lives in a dedicated PERMANENT topic; General is hidden** (§3.2). Primary protection =
   permissions: `can_manage_topics` granted ONLY to the bot; lab employees are regular members. Safety
   net: if the board topic is deleted (only the group owner can), the next post catches "thread not
   found", auto-recreates the board + updates the stored id AND alerts the error topic.
-- **Per-card cleanup = delete-only, deferred.** Telegram has no per-message hide/collapse — only delete
-  (the admin bot can delete its own messages anytime, no 48 h limit). Hiding COMPLETED cards on the
-  board is **deferred to the wiring phase**, when the candidate card becomes the entry point instead of
-  the board message.
-- **Post-collected upload re-arms the timer** (adding/replacing a file after 🟢 resets the "collected"
-  timestamp → the 24 h delete restarts).
+- **Per-card cleanup = delete-only, deferred.** Telegram has no per-message hide/collapse — only delete.
+  Hiding COMPLETED cards on the board is **deferred to the wiring phase**, when the candidate card
+  becomes the entry point instead of the board message.
 
 ## 3.5. The three panels (owner-given 2026-06-16; seed data, editable)
 
@@ -365,17 +393,15 @@ editable config.
 
 ## 3.6. File validation & intake (LAB2 — the core of the topic)
 
-**ONE upload button** inside the topic — `📎 Загрузить` — accepting EVERYTHING (PDF, photo, video;
-code routes video → УЗИ slot, papers → Opus vision). It is a **toggle = a per-round Redis flag (NOT an
-FSM)**:
-- `📎 Загрузить` (blue, OFF) → tap → receiving ON; button becomes `⏹ Остановить` (green) → tap → OFF.
-- **Auto-off** when everything is collected (🟢).
-- A file dropped while receiving is OFF → the standard content-filter default (delete + self-deleting
-  hint «👆 Используйте кнопки меню»). The per-mode «только файлы анализов» hint applies ONLY while ON
-  and a non-file arrives.
-- The flag is per **round** (any lab member can drop files once one turns it on), in Redis → crash-safe.
-  Intake is **passive** (no FSM), so a manager question can arrive in parallel; the only FSM is
-  "answering" (`Ответить`, §5).
+**NO upload button, NO toggle, NO mode.** Files are dropped DIRECTLY into the personal topic; an
+**agent-orchestrator** routes by Telegram content type — a document/photo/video → the vision parser
+(analysis form or УЗИ); a native reply to a question → the Q&A path (§5); free text → routed by meaning.
+The receiving toggle (`📎`/`⏹`) and the 3-mode content rule are GONE — the agent classifies instead.
+- Before arrival is confirmed, a dropped file gets a reply «🔴 Девушка ещё не пришла» (not slotted).
+- Intake is **passive** (no FSM), so a manager question and a file upload never collide; multiple lab
+  members can drop files in parallel.
+- The agent decision is **content-type first (Telegram says file vs text — no guessing)**, then the
+  vision parser decides «is this an analysis form?» — never a blind guess on whether to slot or reply.
 
 **Extraction stack (verified live 2026-06-17 on the real Рахмонова forms): NO Textract, NO PDF→image
 conversion.** Opus 4.8 (`claude-opus-4-8`) via the repo's existing `claude_agent_sdk` (Claude CLI,
@@ -393,12 +419,12 @@ File arrives → bot captures file_id immediately (nothing deleted, all kept for
     the values (+ the reference column printed on the form)
 Decision:
   🟢 hers + ≤1 week + real result + in panel  → fill the slot + store values
-  📝 hers + >1 week, ≤2 months                 → fill WITH a caveat flag (recorded — accepted-but-stale)
+  🟢 hers + >1 week, ≤2 months (stale note)    → fill WITH a caveat flag (recorded — accepted-but-stale; STILL green)
   ⛔ >2 months / foreign ФИО / not in panel    → NOT slotted, flagged — file STAYS for history
-  ⚠️ not a result / can't recognize (d)        → flag «не распознан / не результат» → lab re-sends clearer
+  ⚠️ not a result / can't recognize (d)        → flag «не результат» → lab re-sends clearer
   🔁 duplicate                                 → flagged «дубль», freshest kept
   → every file's full trail → JSONB (audit)
-  → completeness: recompute «не хватает: …»; all slots filled → 🟢
+  → completeness: recompute; all slots filled → 🟢 AUTO «Собрано» (no manual button)
 ```
 
 - **No manual picker.** Either Opus recognizes it (accept) or it isn't a valid result (`⚠️` flag,
@@ -409,8 +435,8 @@ Decision:
   = 5 items; `пцр.pdf` = 5 infections — so ~15 files cover the 28-item panel. Opus returns structured
   JSON per file: `{analysis_types[], patient, date, parameters:[{name, value, unit, reference, flag}]}`.
   The bot fills every covered slot and stores ALL parameters (even off-panel, e.g. Т3) — an extra
-  parameter NEVER rejects the file. Accepted reply is always just `🟢 Принят` (which slots closed is
-  shown by the green circles in `📋 Список` + the counter).
+  parameter NEVER rejects the file. The accepted reply's status line is `🟢 Принят`; the model's
+  "what I saw" line below it names the recognised analyses (hybrid reply, §3.7).
 - **Deviations → shown to the MANAGER** (not the lab). Stored in JSONB now (LAB2); surfaced on the
   card in the wiring phase. Lab forms carry a reference column → Opus computes in-range/above/below →
   deviation flags into JSONB (e.g. `гемоглобин: 180, норма ≤150 → ↑`). No hardcoded norms table.
@@ -425,7 +451,7 @@ Decision:
 - **One stateless Opus call PER FILE, run in parallel** (`asyncio.gather` with a concurrency cap) —
   NOT one big call. A multi-analysis file is still ONE call. Each call is a fresh isolated context.
 
-**Video (same `📎 Загрузить` button — code routes video to the УЗИ slot):** needs a **local Bot API
+**Video (the agent routes video → УЗИ slot by content type):** needs a **local Bot API
 server** (`telegram-bot-api` container in `--local` mode: 20 MB → 2 GB download limit AND `getFile`
 returns a disk path — bot + server share the filesystem, so `ffmpeg` reads directly, NO download step;
 free `API_ID`/`API_HASH` from my.telegram.org) + **`ffmpeg`**. Stored as the УЗИ slot by `file_id`.
@@ -456,49 +482,46 @@ flood).
 
 **Board↔topic sync rule (single contract).** Every state-changing event updates BOTH surfaces:
 - **Arrival confirmed on the board** (`✅ Да, пришла`) → if a topic already exists (pre-arrival
-  question), the bot ALSO edits that live topic header from `⏳ Ждём`/red-`📎` to `Пришла`/blue-`📎`.
+  question), the bot ALSO edits that live topic header from `⏳ Ждём` to `✅ Пришла · ⏳ ждём результаты`.
 - **No-show** (`❌ Да, не пришла`) → board caption → terminal; the topic is DELETED.
 - **File finished** → topic header counter ticks AND the board mirror is edited (counter-change only).
 - **Queued file (`⏳ ждёт распознавания`)** → counter does NOT move; the topic header may sit on
   `⏳ Проверяю N/M` while the board shows the last `🟡 Собираем N/M` — expected, NOT a desync; both
   reconcile when the file resolves. DB snapshot is the truth; `📂 Топик` rebuild restores both.
 
-**Per-file reply (in the topic, under each uploaded file via `reply_to_message`):** ONE reply per file,
+**Per-file reply — HYBRID (in the topic, under each file via `reply_to_message`).** ONE reply per file,
 edited through stages: `⏳ Загружаю…` → `🔎 Распознаю…` → result. **No running dots per file** (28
-parallel animations would hit flood limits). Video stages: `⏳ Загружаю видео…` → `🔎 Проверяю УЗИ…` →
-result.
+parallel animations would hit flood limits). Video stages: `⏳ Загружаю видео…` → `🔎 Проверяю УЗИ…`.
+The final reply is **two lines: a FIXED status line (icon + code, set by CODE from the structured
+result — reliable for slots/counter) + a MODEL line «what I saw» (Opus, free Uzbek description).** The
+status anchor is never free-text; the description is always the model's. Examples (RU dev-reference):
 
-**Result templates (RU; the reply quotes the file so no analysis name in "accepted"):**
-
-| Case | Reply |
+| Status line (code) | Model line «what I saw» (example) |
 |---|---|
-| Accepted (even if it closed several slots) | `🟢 Принят` |
-| Accepted, stale >1 wk ≤2 mo | `📝 Принят, анализ старше недели` |
-| Not a result / unrecognized | `⚠️ Это не результат анализа: {причина}` / `⚠️ Не распознан — пришлите фото чётче` |
-| Foreign form | `⛔ Бланк на другое имя ({ФИО с бланка}) — не зачтено` |
-| Older than 2 months | `⛔ Бланк от {дата} — старше 2 месяцев, не зачтено` |
-| Not in her panel | `⛔ {Анализ} нет в её списке — не зачтено` |
-| Duplicate | `🔁 Дубль` |
-| Video — ultrasound | `🟢 Принят` |
-| Video — not an ultrasound | `⚠️ Это не видео УЗИ` |
-| Waiting (AI down/queued) | `⏳ ждёт распознавания` |
+| `🟢 Принят` | `гормоны: Пролактин, Т4, ТТГ` |
+| `🟢 Принят, старше недели` | `кровь, бланк от 15.05` |
+| `⚠️ Не результат анализа` | `вижу: чек об оплате` |
+| `⛔ Не зачтено — другое имя` | `в бланке: Иванова М.` |
+| `⛔ Не зачтено — старше 2 месяцев` | `бланк от 12.01.2026` |
+| `⛔ Не зачтено — нет в её списке` | `{что распознал}` |
+| `🔁 Дубль` | `{что распознал}` |
+| `🟢 Принят` (видео) | `видео УЗИ` |
+| `⚠️ Это не видео УЗИ` | `{что увидел}` |
+| `⏳ ждёт распознавания` | — (AI down/queued; no model line) |
 
-## 3.8. Topic content rule — 3 modes
+🟢 = counted (fresh OR stale, both fill a slot); ⚠️ = not a result (re-send); ⛔ = not counted (foreign /
+>2 mo / not in panel); the file is NEVER deleted in any case.
 
-The personal topic's content rule lives in `TopicGroupGuard`, which reads the **per-round Redis
-receiving flag** (NOT the FSM-keyed `ContentFilterMiddleware`); it deletes the message + a self-deleting
-hint after ~3 s. What is accepted depends on the mode, and the hint differs by mode:
+## 3.8. Topic content guard (agent-driven, no modes)
 
-| Mode | Accepted | Anything else → delete + hint |
-|---|---|---|
-| **Загрузка ВКЛ** (`📎` pressed) | files: PDF / photo / video → parsed | text/gif/sticker/emoji → «Здесь принимаются только файлы анализов» |
-| **Загрузка ВЫКЛ** (default) | nothing | any input (even a file) → «👆 Используйте кнопки меню» |
-| **Ответ** (lab pressed `Ответить`) | ANY content = the answer → kept, delivered to the manager | — (nothing deleted) |
-
-**Why upload and `Ответить` never collide:** intake is passive (Redis flag, no FSM); the only FSM is
-`answering`, per-user-per-topic (`USER_IN_TOPIC` key). Another lab member keeps uploading in parallel.
-Edge (rare, accepted): the SAME employee who pressed `Ответить` then drops a file before answering →
-that file is taken as the answer, not a parsed upload.
+The 3-mode receiving toggle is REMOVED. `TopicGroupGuard` now only enforces **access + junk-cleanup**,
+not an upload mode:
+- **Access** — only the `laboratory` role acts in the group; a non-`laboratory` press/message → toast or
+  delete + hint «🔴 У вас нет доступа» (managers are read-only observers).
+- **In the BOARD topic** — bot cards only; any text is deleted + hint «Пользуйтесь кнопками 👇».
+- **In a PERSONAL topic / «Общие вопросы»** — a `laboratory` member may send ANY content; the
+  **agent classifies it** (file → parse; reply-to-a-question → Q&A; free text → route by meaning).
+  Nothing is blocked by a mode; nothing collides — intake is passive, there is no FSM.
 
 ## 3.9. Access matrix — who presses what
 
@@ -511,11 +534,11 @@ that file is taken as the answer, not a parsed upload.
 | Board `✅ Пришла`/`❌ Не пришла` | laboratory | "Ждём" only | yes/no confirm (in-place, blue) |
 | Board `📂 Топик` | laboratory | a topic exists | jump / rebuild-from-DB |
 | Topic `📋 Список` | laboratory | any | same as board |
-| Topic `📎 Загрузить`/`⏹ Остановить` | laboratory | after Пришла (red toast before) | receiving toggle (§3.8) |
-| Topic `Ответить` (on a question) | laboratory | a question exists | enter answer FSM (§5) |
+| Drop a file in a topic | laboratory | after Пришла («🔴 ещё не пришла» before) | agent parses → hybrid reply (§3.7) |
+| Reply to a question | laboratory | a question exists | agent translates → delivers to the manager (§5) |
 | Any bot button | NOT laboratory | any | toast «🔴 У вас нет доступа» |
 | Text in the **board** topic | anyone | any | deleted + hint (lab «Пользуйтесь кнопками 👇», other «🔴 нет доступа») |
-| Content in a **personal** topic | laboratory | any | per §3.8 (mode-dependent) |
+| Content in a **personal** topic / «Общие вопросы» | laboratory | any | agent classifies (file / reply / text), §3.8 |
 
 ## 3.10. Language, resilience & remaining edge details
 
@@ -530,7 +553,8 @@ that file is taken as the answer, not a parsed upload.
   `logger.error` (the global `TelegramErrorHandler` is NOT modified).
 - **Video infra down** — same pattern: video accepted by `file_id`; the "is this an ultrasound?" check
   is queued.
-- **`📎` stays after "collected"** (blue) — to replace/add, the lab turns receiving back ON.
+- **Replace/add after "collected"** — just drop the new file into the topic; the agent re-parses and the
+  newest replaces by form date (no toggle, no special button).
 - **Concurrency — SEPARATE pools (decided 2026-06-17).** One `claude_agent_sdk` CLI = one file at a
   time; parallelism = more processes (`asyncio.gather`). Today ONE global semaphore (`_QUERY_SEMAPHORE=2`
   in `libs/services/claude_process_manager.py`) is shared by normalizer + assistant → a lab batch would
@@ -578,7 +602,7 @@ lab = "is this a manager with role `laboratory` bound to this lab?"; owner bypas
   (their reply to a general question is allowed). The board is deliberately **NOT a Telegram-closed
   topic** (`closeForumTopic`): a closed topic is admins-only and can't exempt the answering employee.
   **Never "improve" this to a closed topic.**
-- Personal-topic content is mode-dependent (§3.8). Denied attempts logged (`access_denied`). Bot must
+- Personal-topic content is agent-classified (§3.8). Denied attempts logged (`access_denied`). Bot must
   be admin (sees all messages despite privacy mode; can delete + manage members).
 - Lives in `libs/middleware/feature/topic_group_guard.py` + texts in `libs/templates/topic_group.py`.
 
@@ -606,7 +630,8 @@ Existing building blocks reused as-is:
 
 Brand-new (must build):
 - **Forum-topic creation in production** — no prod code creates topics today (`message_thread_id` only read).
-- **Content rule by Redis flag** — lives in the NEW `TopicGroupGuard`, not the FSM-keyed filter.
+- **Agent-orchestrator content routing** — files vs reply vs text classified by the agent (content type +
+  Opus), NOT a mode toggle; `TopicGroupGuard` only does access + junk-cleanup (not the FSM-keyed filter).
 - **Claude vision + JSON** — verified 2026-06-17; defensive parse; native `anthropic` SDK NOT needed (no `ANTHROPIC_API_KEY`).
 - **1/hour error throttle** — `TelegramErrorHandler` dedups identical consecutive only; needs a timestamp throttle.
 - **Redis lock** — `SET key NX EX` for first-create race (no true distributed lock today).
@@ -664,30 +689,48 @@ above. The whole manager-facing flow (D1–D8) is DONE.
 
 **Change:** `❓ Другое` is shown **always**. Label/icon unchanged — `❓ Другое` / `❓ Boshqa`.
 
-**New layout, constant whether or not a program is chosen** (the prompt line is bold):
+**New layout, constant whether or not a program is chosen** (the prompt line is bold); the bottom row
+adds a `✍️ Написать` button:
 ```
 **Выбери программу**
 
 [🤰🥚 Сурмама + донор]
 [🤰 Сурмама]   [🥚 Донор]
-[❓ Другое]🔴
-[◀ Назад]
+[❓ Другое]🔴   [✍️ Написать]
+[📜 История]   [◀ Назад]
 ```
+A `📜 История` button is shown (🔴 RED + toast «история пуста» when empty; 🔵 BLUE when history exists) —
+it opens the lab history for the current cycle below the card — see §4.6.
 
-**Colour + gate:**
-- **Program not yet chosen** → `❓ Другое` is **🔴 red** (`styled_button` `danger`). Pressing it does
-  NOT proceed — disappearing toast (`callback.answer`, no alert): **«⚠️ Сначала выбери программу»**
-  (UZ working: `⚠️ Avval dasturni tanlang`). Rationale: `❓ Другое` means "another analyses round,
-  program unchanged" — meaningless before any program exists.
-- **Program already chosen** → `❓ Другое` is **🔵 blue**, behaves as today (new analyses round keeping
-  the program; the button does not pre-classify retake / additional / both — the manager decides).
-**Reuse:** restructure the existing `_build_keyboard` rows to 1+2+2, always include `❓ Другое`, pick
-its style from a `program_chosen` flag. Gate = a guard at the top of `handle_program_choice_other`
-(`program_type is None` → toast + return), mirroring the existing donor-block guards. New string: the
-toast (one `_t` pair) on `ProgramChoiceTemplates`. No new files.
+**Passport reuse on a repeat round (freshness-tied, owner 2026-06-18):**
+- repeat **within ~2 months** of the last submission → data still fresh → **reuse the stored passport**
+  (`file_id` from the prior send); the producer flow SKIPS the passport step and asks ONLY the date.
+- repeat **after ~2 months** → stale → **ask for the passport photo again** (full producer flow, §4.2).
+This mirrors the analyses-validity threshold; the manager doesn't re-upload a passport every round.
 
-**Every outcome (D1):** no program + `❓ Другое` → toast, stay; no program + program button → proceeds
-as today; program set + `❓ Другое` → new round, program unchanged.
+**Colour + gate (TWO conditions — `❓ Другое` is the medical «Другое», §13.10):** the button is
+**🔴 RED** until BOTH a program is chosen AND there is an ACTIVE («актуальное») treatment right now; it
+turns **🔵 BLUE** only when both hold. Pressing it red → a disappearing toast (`callback.answer`, no
+alert) WORDED by the reason:
+- **no program** → 🔴 RED, toast **«⚠️ Сначала выбери программу»**;
+- **program chosen but NO active treatment** → 🔴 RED, toast **«⚠️ Нет актуального лечения»**;
+- **program chosen AND active treatment** → 🔵 BLUE → opens «Другое» (§13.10).
+Rationale: «Другое» flows from the doctor's заключение (which produced the treatment) — it is meaningless
+before a program and an active treatment exist. («Актуальное лечение» = a treatment stage ACTIVE now, not
+a closed past one.) (Colour names are written out per §13.9.)
+- **`✍️ Написать` (always on this screen)** — lets the manager write to the lab from here too (a general
+  question or, on a repeat, about this girl). Same universal text entry / normalizer composer; the agent
+  routes by meaning to the right lab topic (her topic vs «Общие вопросы»). Routing detail in §5.
+
+**Reuse:** restructure the existing `_build_keyboard` rows, always include `❓ Другое` + `📜 История`, pick
+`❓ Другое`'s style from a `program_chosen AND active_treatment` flag. Gate = a guard at the top of
+`handle_program_choice_other` (no program → toast-1; no active treatment → toast-2; else proceed),
+mirroring the existing donor-block guards. New strings: the two toasts (`_t` pairs) on
+`ProgramChoiceTemplates`. No new files.
+
+**Every outcome (`❓ Другое`):** no program → toast «Сначала выбери программу», stay; program but no
+active treatment → toast «Нет актуального лечения», stay; program + active treatment → opens «Другое»
+(§13.10).
 
 ## 4.2. D2 — Producer flow: the 🧪 stage sends the girl to the lab
 
@@ -769,6 +812,14 @@ keeps ФИО, DOB, passport number, document type, and the Telegram `file_id` of
 record is SHARED → the corrected name+age show everywhere the girl appears (обзвон card/list too). The
 action is reusable. NOTE: storing DOB + computing age is a small data-model change (system spec).
 
+**D2e+ — donor gate RE-CHECK after the passport (two checkpoints, owner 2026-06-18).** The program is
+chosen BEFORE the passport, but the passport OVERWRITES the age (from DOB). So the donor age gate runs
+TWICE with the SAME logic: (1) on the program screen (anketa age, §4.1); (2) **right after the passport
+applies** — if a donor-containing program was chosen AND the PASSPORT age > 31 → **block**: popup
+«⚠️ По паспорту больше 31 — донор недоступен» and return to the program screen to pick `🤰 Сурмама`.
+No dispatch happens. The passport is the final, authoritative age — donor can't slip through on a stale
+anketa age.
+
 **D2f — lab message via the text normalizer (new ACTION).** The optional lab message reuses the
 text-normalizer brain with a NEW ACTION key `lab message` — clean/format the free text → RU+UZ; the lab
 sees the UZ side, the card/analytics keep RU. Standard normalizer cases inherited; whether
@@ -837,13 +888,14 @@ writes it as a SEPARATE event into `candidate_events`, the 🧪 fold recomputes,
 list update from that ONE fold — passively. All milestones are stored for history / the report.
 
 **🧪 sub-card once a send is at the lab** — the manual `🟢 Сдала` button is DROPPED (the lab auto-closes
-"submitted"). `📅 Перенести` and `❌ Не пришла` stay but are **BOTH gated** — RED + a disappearing toast
-«⚠️ Лаборатория ещё не отметила неявку» UNTIL the lab marks «не пришла»; they are only ever a reaction
-to a no-show (D8 #2). Full button grid (§5):
+"submitted"). The OLD gated `📅 Перенести` / `❌ Не пришла` buttons are **GONE** — every manager reaction
+(reschedule / close-no-show / question to the lab) now goes through the single **`✍️ Написать`**
+text-normalizer entry (the agent routes by meaning; D5b below). Sub-card grid:
 ```
-[ ✍️ Написать ]
+[ ✍️ Написать ]   [ 📜 История ]
 [ ◀ Назад ]
 ```
+(`📜 История` — §4.6: 🔴 RED + toast when empty, 🔵 BLUE when present, 🟢 GREEN when open.)
 
 **Colour rule of the 🧪 line after dispatch** (line is `{circle} 🧪 {date} {suffix}`, space-joined, no `·`):
 
@@ -851,7 +903,8 @@ to a no-show (D8 #2). Full button grid (§5):
 |---|---|---|
 | Dispatched, day not yet here | 🟡 yellow | `🟡 🧪 25 мая через 7 дн.` |
 | Day here/passed, lab silent | 🟠 orange | `🟠 🧪 25 мая ⚠️ 3 дн. назад` |
-| Lab pressed «пришла» (came) | 🔵 blue | `🔵 🧪 25 мая сдаёт анализы` |
+| Lab pressed «пришла» (came), arrived TODAY | 🔵 blue | `🔵 🧪 сегодня сдаёт анализы` |
+| Lab pressed «пришла» (came), N days ago | 🔵 blue | `🔵 🧪 25 мая ждём результат 2 дн.` (arrival date + days waiting; NO ⚠️, NO dot — collection over days is normal, not overdue; manager-independent → BLUE) |
 | Lab reached «собрано» (collected) | 🟢 green | `🟢 🧪 25 мая` + deviations |
 | Lab pressed «не пришла» (no-show) | 🔴 red | `🔴 🧪 сегодня` / `🔴 🧪 25 мая ⚠️ 3 дн. назад` + expandable |
 
@@ -879,13 +932,7 @@ reads `✅ Отклонений не обнаружено — все показ�
 **«не пришла» (no-show) → 🔴 SIGNAL, action stays OPEN (option A).** The lab's «не пришла» is a SEPARATE
 event (`lab_no_show`) that does NOT close the stage: the 🧪 line turns 🔴 (forced red whether today or
 overdue) with an expandable «Лаборатория: девушка не пришла»; shown in card AND list, stored. The
-`📅 Перенести` and `❌ Не пришла` buttons stay; the manager decides:
-- `❌ Не пришла` → normalizer reason (its existing "почему не пришла" rule) → calendar → closes `❌ 🧪`
-  (date = the manager's close day, D8 #2); the expandable now shows HIS reason.
-- `📅 Перенести` → normalizer reason → calendar (new date) → the SAME potential 🧪 round is rescheduled
-  (line → 🟡, new date, expandable = his reason) AND a NEW lab приход is opened on the lab side (a fresh
-  board card + topic, D8 #2); the old send stays as history.
-The lab's `lab_no_show` event stays in history/report even after the manager acts.
+manager reacts via `✍️ Написать` (D5b). The lab's `lab_no_show` event stays in history/report even after.
 
 **Why no-show is a signal, not an auto-close:** it needs the manager's reason + decision (reschedule
 vs close) and a record visible in list + card + report; "collected" is unambiguous so it auto-closes.
@@ -894,26 +941,121 @@ vs close) and a record visible in list + card + report; "collected" is unambiguo
 `lab_came` (→ 🔵), `lab_no_show` (→ 🔴 signal); the collected milestone reuses the existing
 `analysis_submitted` (+ a `deviations` payload key). Exact names finalized at Plan/Execute.
 
-## 4.6. (`📜 История` — REMOVED from scope, 2026-06-18)
+### D5b — manager reactions via `✍️ Написать` (text normalizer, NO buttons, NO calendar)
 
-Owner decision: build the skeleton first, layer the full per-girl history view later. The full timeline
-mirror (passport + all files + Q&A under the card) is NOT part of this design. What stays: the **compact
-lab-card mirror** on the active 🧪 sub-card (the passport + status-caption renderer, §2.2) — one message
-showing the live lab status, deleted on exit. The full `📜 История` button and its timeline are dropped.
+Every manager reaction on a dispatched 🧪 — reschedule, close-as-no-show, or a question to the lab — goes
+through the SINGLE `✍️ Написать` entry. There are NO `📅`/`❌` buttons and NO calendar; the agent routes
+by meaning, the date is extracted from the text. Pattern = the EXISTING coke-extend flow
+(`coke_extend_flow.py`): text → CLI normalizer confirm → direct save → `repost_main_card_fresh` (the old
+card + CLI clutter deleted, a FRESH card re-posted at the bottom = "last message becomes the card").
+
+- **Entry/prompt:** `✍️ Написать` → buttons vanish, bold prompt **«Напишите своими словами — что сделать
+  или передать лаборатории»** + `[◀ Отмена]`.
+- **Normalizer behaviour is REUSED AS-IS (not redesigned)** — see "Normalizer reuse" note at the end of
+  §5: it VALIDATES sufficiency/completeness and **asks a `❓` question** if the input is too sparse
+  (a real dialog, not a one-shot), writes the full proper formulation, **bolds what IT deems key**, and
+  any translation is FAITHFUL (invents nothing). Same brain as Потенциальные today; we only add the
+  OUTPUT-LANGUAGE per surface + domain skills.
+- **Confirm = a plain natural sentence** (the normalizer expands the manager's terse input into a full
+  reason), key part **bold**, NO `Причина:` labels / NO status icons, + «Подтверждаешь?» +
+  `[✅ Подтверждаю] [✏️ Исправить] [◀ Отмена]`. Examples (manager types telegraphically, normalizer
+  elaborates):
+  - reschedule → «Перенесём анализы на **30 мая**. Девушка заболела, визит перенесён.»
+  - close → «Закроем анализы — **не пришла**. Передумала идти.»
+  - question → «Передам лаборатории: «**готов результат?**»»
+- **On `✅`:** apply + `repost_main_card_fresh`; **`✅ → main card`, `◀ Отмена → 🧪 sub-card`** (the
+  established SAVE→main / CANCEL→source convention). Effects:
+  - reschedule → line `🟡 🧪 <new date>`, reason in the `▸` expandable; a NEW lab приход opens lab-side
+    (fresh board card + topic); the old send stays as history.
+  - close → line `❌ 🧪 <close date>` (date from text / today), reason in `▸`.
+  - question → status unchanged; delivered to her lab topic (translated to UZ); lab badge on her side.
+- **Date — from text, NO calendar** (this surface): the appointment/close date is extracted by the
+  normalizer; the confirm shows it ABSOLUTE + weekday; missing date → the `❓` dialog asks for it; «today»
+  anchored to Tashkent. (Same as the §4.2 producer date handling.)
+- **Gate REMOVED (owner decision 2026-06-18 — option A, "free"):** the manager may write «не пришла» /
+  reschedule at ANY time; there is no «лаборатория ещё не отметила неявку» block. The confirm step is the
+  safety net; a rare conflict with a lab «собрано» is acceptable (the agent still shows the confirm).
+
+## 4.6. История — a `📜 История` BUTTON (analyses AND doctor), full mirror, current cycle only
+
+**Decision (owner, 2026-06-18): история is a BUTTON `📜 История`** (NOT auto-shown). Present in BOTH the
+analyses (🧪) area AND the doctor (🥼) area. Pressing it posts, below the card, a 100% mirror of what
+happened — files, per-file replies, Q&A, verdicts — exactly as they appeared on the partner side.
+
+**Button states (colour names written out):**
+- **🔴 RED + disappearing toast «история пуста»** — nothing happened yet (empty).
+- **🔵 BLUE** — history exists (not opened).
+- **🟢 GREEN** — pressed / open (the timeline is shown below).
+- Press again (toggle) / start writing via `✍️` (normalize) / `◀ Назад` → **the history messages are
+  DELETED** (the card stays). Same cleanup pattern for both analyses and doctor.
+
+**Scope = the CURRENT pipeline cycle ONLY** (bounded by her latest pipeline entry, `compute_is_fresh_cycle`)
+— for BOTH analyses and doctor. A previous cycle (before she was returned-to-queue and re-entered) is NOT
+shown. Within the current cycle, ALL rounds are shown.
+
+**Order = chronological, OLD at the TOP, NEW at the BOTTOM** (a normal chat scroll; the latest round is
+at the bottom).
+
+**Content (full, not compact):** per round, in chronological order —
+1. Passport + status caption (the §2.2 renderer).
+2. **Every file re-posted by `file_id`** (media groups ≤10) — exactly as uploaded, with the bot's per-file
+   reply under it (🟢/⚠️/⛔ + the model's «what I saw»).
+3. Q&A messages (manager Q + partner A) interleaved chronologically (manager's language).
+4. Deviations / verdict summary at the bottom of the round.
+
+**Implementation — DYNAMIC, rebuilt from the DB on each press (not stored messages):** query the girl's
+events for the current cycle (events + `file_id`) → render → re-post files by `file_id`. REUSES the same
+`libs/` «rebuild-by-`file_id`» component that restores a deleted partner topic (§2.2) — one code path,
+several surfaces. `file_id` re-post needs no download (cheap); runs fire-and-forget.
+
+**Cleanup via Redis.** The history is a set of separate messages (not part of the card); their message ids
+are tracked in Redis and deleted on exit (toggle / `✍️` / `◀ Назад` / opens another card / `/start` / tab
+switch). Redis so it survives a bot restart (else orphan messages linger). Deletion is fire-and-forget
+with "already deleted" suppression.
+
+**Cost note ($200 pool / Telegram):** re-posting ~15 files + video on each open is `file_id`-cheap (no
+download, no LLM) but is real Telegram traffic on rapid toggling — acceptable, flagged.
 
 ## 4.7. D7 — Q&A entry on the manager side
 
 Covered in the consolidated §5 (Q&A). The manager's entry point: the `✍️ Написать` button on the active
 🧪 sub-card (and the program-choice screen).
 
+## 4.7a. Tab badge — unseen lab messages on the 💎 tab (3-row layout)
+
+The bottom tab row (`build_tab_row` in `libs/templates/main_keyboard.py`) changes from **one row of three
+emoji** to **three rows** (still emoji-only, no words), and the 💎 (Потенциальные) tab carries a badge
+when the lab has written to the manager and he has not yet looked:
+
+```
+no unseen lab messages          3 girls with an unseen lab message
+[📞]                            [📞]
+[💎]                            [💎 🧪3]
+[❓]                            [❓]
+```
+
+- **`🧪N`** = the number of GIRLS for whom the lab sent a message (an answer to the manager's question
+  OR a lab-initiated message) that the manager has NOT yet opened. It is about MESSAGES (Q&A) only —
+  analysis statuses (пришла / собрано / не пришла) do NOT touch the badge (those are seen passively on
+  the card). **No `❌` / no-show icon** on the tab (owner decision 2026-06-18).
+- **Reset = per girl, on opening her card.** When the manager opens a girl's card and sees the lab
+  message, her contribution drops off `N`; all seen → the badge disappears (just `[💎]`).
+- **Pull, not push** — the badge is only visible when the manager himself opens the bot; nothing is
+  pushed to him (the no-pings invariant holds).
+- **Colours/blocking unchanged** — active tab green, inactive blue, blocked red (`build_tab_row` logic);
+  only the layout (1→3 rows) + the `🧪N` badge on 💎 are new.
+- **Shared surface** — `build_tab_row` is in `libs/` and shared by обзвон + потенциальные + qa; the
+  1→3-row change affects all three surfaces (intended).
+- **State** — the per-manager "unseen lab messages" set (which girls) lives in Redis/DB so it survives a
+  restart; the producer/Q&A sink adds a girl on a new lab message, the card-open handler removes her.
+
 ## 4.8. D8 — Cross-project edge cases (from existing Потенциальные mechanics)
 
-- **#2 — no-show buttons gated on the lab.** On a dispatched 🧪, BOTH `📅 Перенести` and `❌ Не пришла`
-  are RED + toast «⚠️ Лаборатория ещё не отметила неявку» UNTIL the lab marks «не пришла». After the 🔴
-  signal both unlock:
-  - `📅 Перенести` → a NEW приход = a fresh lab send (new board card + new topic; the old send is NOT
-    re-dated).
-  - `❌ Не пришла` → close (reason via normalizer); the closed `❌ 🧪` date = the day the MANAGER closed it.
+- **#2 — reschedule / no-show via `✍️ Написать` (no buttons, no gate).** Superseded by D5b: the old gated
+  `📅`/`❌` buttons are gone. The manager writes free text; the agent routes:
+  - reschedule → a NEW приход = a fresh lab send (new board card + new topic; the old send is NOT re-dated).
+  - close → `❌ 🧪`, date from text / the day the manager closed it.
+  No «лаборатория ещё не отметила неявку» gate (option A, free) — the confirm step is the safety net.
 - **#5 — `✍️ Написать` is free-form, NO girl-name injection.** The message is any text (+ media); the
   bot prepends ONLY the manager's name. The manager may type the girl's name himself OR ask something
   general («у вас есть такой анализ? сколько стоит?»). Routing unchanged: dispatched → her topic; not
@@ -928,15 +1070,16 @@ Covered in the consolidated §5 (Q&A). The manager's entry point: the `✍️ Н
   (doctor-reject global stop / archive / return / joined) cannot co-occur with an active lab send in the
   current model.
 - **#6 — second send while active: N/A.** While 🧪 is ACTIVE, tapping 🧪 opens its sub-card, not a new
-  send; a new round comes only from `📅 Перенести` (a new приход) or `❓ Другое` (out of scope).
+  send; a new round comes only from a reschedule via `✍️ Написать` (a new приход) or `❓ Другое` (out of
+  scope).
 
 ## 4.9. Resolved-inline micro-decisions + sending-half file map
 
-**Resolved inline (for the record, from the 06-17 session):** calendar past-date = as today (no new
-restriction); `◀ Отмена` on the calendar → cancel to the card; double-tap `✅` → handled by
-`ThrottleMiddleware`; repeat `[🧪]` while active = N/A (§4.8 #6); `❓ Другое` = out of scope (a separate
-phase). **Genuinely open (small):** whether the `❓`-clarification turn applies to the lab-message / Q&A
-normalizer (D2f / §5).
+**Resolved inline (for the record):** past dates allowed (no new restriction); double-tap `✅` → handled
+by `ThrottleMiddleware`; repeat `[🧪]` while active = N/A (§4.8 #6); `❓ Другое` = out of scope (a separate
+phase). The `❓`-clarification turn DOES apply to the lab-message / Q&A normalizer (resolved 2026-06-18 —
+the normalizer's validate→❓ behaviour is reused everywhere, §5). **No calendar anywhere on the manager
+analyses surface** — all dates come from text (§4.2 producer, D5b reactions).
 
 **File map — sending half (proposed; refined at Plan):**
 
@@ -972,57 +1115,111 @@ lives in Потенциальные, so the whole feature ships in the wiring ph
 for it.
 
 **FINAL decision (supersedes the early "Q&A passthrough, NOT normalized"):** the manager's QUESTION text
-is normalized (cleaned + UZ for the lab, RU for history); the lab's ANSWER text is translated to the
-MANAGER's language (both RU+UZ stored); MEDIA (photo / document / video) passes through as-is by
-`file_id`. So both directions go through the normalizer; only media is raw. A manager's question is shown
-to the lab in UZ.
+is normalized (cleaned + translated to the partner's language); the partner's ANSWER text is translated
+to the MANAGER's language (both RU+UZ stored); MEDIA (photo / document / video) passes through as-is by
+`file_id`. So both directions go through the normalizer; only media is raw. (Lab = UZ; doctor = RU.)
 
 **Entry — `✍️ Написать` button:**
 - Program-choice screen: `[✍️ Написать]`.
-- Active 🧪 sub-card: `[✍️ Написать]` / `[◀ Назад]`.
+- Active 🧪 sub-card: `[✍️ Написать] [📜 История]` / `[◀ Назад]`.
 
-**Routing:**
-- girl NOT dispatched yet (no active send / no topic) → the question goes to the board `🧪 Анализы`
-  (general; no topic is created for her).
-- girl dispatched (active send) → the question goes to HER per-send topic. If that topic doesn't exist
-  yet, the bot creates it on this message and the round's whole history lives there.
+**Routing (the question's destination):**
+- ABOUT this girl, **already dispatched** (active send) → HER per-send topic. If the topic doesn't exist
+  yet, the bot creates it on this message.
+- ABOUT a girl **NOT yet dispatched** (no send/topic exists) → **`❓ Общие вопросы`** (there is no send to
+  attach to; owner 2026-06-18). A topic is born only on dispatch.
+- GENERAL (not about a specific girl) → the partner group's permanent **`❓ Общие вопросы`** topic
+  (NOT the board — the board is cards only). The agent routes by meaning; `✍️ Написать` from a dispatched
+  card → her topic, from the program screen / a not-yet-dispatched girl / general entry → «Общие вопросы».
 
-**Composer (the SHARED libs mechanism, used by BOTH the manager's `✍️ Написать` AND the lab's
-`Ответить`):**
-- Press `✍️ Написать` → card redraws normalizer-style: «Напишите лаборатории» + `[◀ Отмена]`.
-- Content rule (same `ContentFilterMiddleware`, NEW state): `allowed = {text, photo, document, video}`;
-  anything else (sticker / voice / gif / гео) → delete + hint «✍️ Можно текст, фото, документ или видео».
-  (Today the normalizer state allows `text` ONLY — this EXTENDS it to media; confirm/edit/cancel UI is
-  reused, media handling is added.)
-- Manager sends text and/or media → the TEXT is normalized (clean + RU+UZ), the MEDIA is kept as-is by
-  `file_id` → confirm card shows the media + normalized text + «Подтверждаешь?» +
-  `[✅ Подтверждаю] [✏️ Исправить] [◀ Отмена]`:
-  - text only → text + «Подтверждаешь?»;
-  - photo+text → photo (top) + text (below) + «Подтверждаешь?»;
-  - photo only → photo + «Подтверждаешь?».
-- `✏️ Исправить` → buttons disappear → manager adds/changes (add text to a photo, swap the photo) → the
-  accumulated media+text shows on the next confirm.
-- `✅ Подтверждаю` → sent to the lab (board / her topic per routing): media by `file_id` + the cleaned
-  text (the lab sees the UZ side).
-- `◀ Отмена` → card.
+**Manager → lab composer (the SHARED libs mechanism):**
+- `✍️ Написать` → normalizer-style: «Напишите лаборатории» + `[◀ Отмена]`.
+- Content rule (`ContentFilterMiddleware`, state allows `{text, photo, document, video}`); anything else
+  (sticker / voice / gif / гео) → delete + hint «✍️ Можно текст, фото, документ или видео».
+- Manager sends text and/or media → the TEXT is normalized (clean + RU+UZ), MEDIA kept as-is by
+  `file_id` → confirm card (media + normalized text + «Подтверждаешь?» + `[✅ Подтверждаю] [✏️ Исправить]
+  [◀ Отмена]`). `✏️` → adjust → re-confirm. `✅` → posted to the lab (her topic / «Общие вопросы»),
+  prefixed with the **manager's name only**; the lab sees the UZ side. `◀ Отмена` → card.
 
-**Question message posted by the bot** (lab side): starts with the manager's **name only** (e.g.
-«Айнура» — no «❓ Вопрос от» label; the bot is the Telegram sender, so the name goes in the text/caption)
-+ the question (ANY content) + a blue `Ответить` button (only the `laboratory` user can press it).
+**SYMMETRIC composer — SAME `✅ Подтверждаю / ✏️ Исправить / ◀ Отмена` on BOTH sides.** The key that
+makes a confirm useful for the lab: **the confirm card shows the cleaned text in the SENDER's OWN
+language** (manager confirms RU/UZ per his UI; lab confirms the cleaned **Uzbek** — its own language, so
+it CAN verify it). Translation to the recipient's language happens AFTER `✅`. One composer for everyone
+(manager, lab, later doctor) — only the language differs. (This SUPERSEDES the earlier "no buttons on the
+lab side" idea — buttons return, because the confirm is in the lab's own language.)
 
-**Answering:** lab taps `Ответить` → a **Redis-backed FSM** "answering" (survives bot restart) → sends
-ANY content (text/video/photo/doc/sticker; soft validation = non-empty) → the bot posts it as a **native
-reply** (`reply_to_message`) to the question (the grey quote-block renders) → **answer text only, no
-«Лаборатория» signature**; the answer text is translated to the MANAGER's language (RU+UZ stored), media
-as-is → it **stays in the topic** (history) AND is **delivered to Потенциальные**. After the answer the
-`Ответить` button **disappears** (that exchange is closed).
+**Lab → manager answer — native reply (binding) + the symmetric composer:**
+- The bot posts the question as a normal message in the topic (manager's name + the question).
+- The lab answers by a **native Telegram reply** (swipe-reply) on that question — this is how it binds
+  «which question» (Telegram delivers `reply_to_message`, zero guessing, no extra button). A message with
+  no reply = a free note/comment to the manager.
+- The composer then cleans the answer → **confirm card in Uzbek** (`✅/✏️/◀`) → on `✅` the bot
+  **translates to the MANAGER's language** (RU+UZ stored), media as-is → delivers to Потенциальные
+  (passively, no ping), posting it as a reply to the original question. The exchange stays in the topic.
+- **Smart router (Opus, fed the open-questions list + which analyses arrived):** if the lab packs a
+  verdict/comment AND answers to 2 questions in ONE message, the agent **splits it into N parts** and
+  delivers each to the manager **as a reply to its own question**; if unsure which question → it asks
+  the lab a short «Это ответ на «…»?»; it can also **remind** the lab of still-unanswered questions
+  (the lab decides whether to answer). Two deterministic anchors keep this safe: native reply (binding)
+  and — on the doctor side — a confirm before any irreversible verdict (§12).
 
-**Dialog = a sequence of independent one-shot Q→A pairs.** A follow-up is a NEW question message with its
-own `Ответить` button (not a persistent multi-turn thread). The whole exchange is delivered to the
-manager passively — no ping.
+**Lab-INITIATED message (lab → manager, not an answer):**
+- **About a specific girl** — the lab writes a free message in HER topic → the composer cleans it
+  (confirm in Uzbek) → delivered to the girl's OWNING manager (the addressee is unambiguous — every girl
+  has an assigned manager). No routing question.
+- **General / to a manager (in `❓ Общие вопросы`)** — after the composer, if the addressee is unclear the
+  **agent asks «Кому передать — всем менеджерам или кому-то конкретно?»**: «всем» → all active managers'
+  inboxes; a name («Айнуре») → the agent resolves the manager by name → her inbox. (The manager-side
+  inbox surface is a DEFERRED sub-phase — same one as the manager's general questions; routing logic =
+  the agent's clarification.)
+
+**Dialog = independent Q→A pairs.** A follow-up is a NEW question message; the lab replies to whichever
+it wants. Whole exchange delivered passively — no ping.
+
+**Composer cleanup — UNIVERSAL, every surface (manager DM, lab topic, later doctor):**
+- The **raw typed input + the confirm card** (`✅/✏️/◀`) are TRANSIENT — deleted once the action ends.
+- On `✅` → delete the raw input + confirm card; **leave ONLY the final normalized message** (posted as a
+  native reply to the question if it was an answer, or as a standalone message if not).
+- On `◀ Отмена` → delete EVERYTHING (raw + confirm); nothing remains (a question, if any, stays
+  unanswered).
+- Manager side: the whole composer exchange is in his DM → deleted, only the clean card remains.
+  Lab/doctor side: drafts + confirm are deleted IN the topic → only the final clean message stays.
+- **DB stores ONLY the final normalized message** (with `file_id`s) — never the drafts. So a later
+  history rebuild / `📂 Топик` re-posts only the clean final messages.
 
 **Shared libs (DRY):** the composer (compose text+media → normalize/translate → confirm/edit/cancel →
-send by `file_id`) is built in `libs/` (§2.2) and reused by Потенциальные.
+send by `file_id`) + the reply-router are built in `libs/` (§2.2) and reused by BOTH partner groups
+(lab + doctor) AND the manager side.
+
+**Conversation discipline — MASTER principle (everywhere: analyses, doctor, treatment, lab Q&A).**
+The bot is a smart human-like controller. On every action:
+- It asks UPFRONT, in ONE conversation, everything it must know (dates, documents, missing pieces) — it
+  does NOT wait for a separate «step 2» (the old compound text→calendar 2-stage is GONE; dates come from
+  text).
+- If the manager's input is unclear / incomplete → the bot returns a **`❓` question**, buttons are ONLY
+  `[✏️ Исправить] [◀ Отмена]` — **NO `✅ Подтверждаю`** (you cannot confirm a hanging question).
+- If everything is clear → the bot returns the **final normalized text**, buttons
+  `[✅ Подтверждаю] [✏️ Исправить] [◀ Отмена]`.
+- **`✅ Подтверждаю` appears ONLY when everything is resolved.** Pressing it is impossible while a `❓`
+  is open. The bot records the normalized text ONLY when all questions are answered.
+- This is the EXISTING normalizer output discipline (3 outputs: `❓` / final text / translation) — reused,
+  not invented. It applies identically to the analyses program-choice + date, the doctor verdict, the
+  treatment activation + documents, and lab/doctor Q&A.
+
+**Normalizer reuse — DO NOT redesign the brain; only extend it.** The existing Потенциальные normalizer
+(`docs/potential/system/normalizer/potential-normalizer-claude.md`) ALREADY does everything we need —
+verified 2026-06-18, не переделываем, только совершенствуем:
+- **VALIDATE → NORMALIZE in order:** it checks the input is sufficient/complete (a reader must understand
+  WHAT, WHY, what it means) and, if not, replies with a single focused **`❓` question** — a real dialog,
+  it never guesses. Then it writes the full clean text.
+- **Faithful, invents nothing:** "know ONLY what's in the blocks; do NOT invent/guess"; a `TRANSLATE`
+  request → the translation ONLY; "NEVER lose a medical detail — verbatim". Translation between languages
+  is exact (no embellishment).
+- **Bolds what IT deems key** (`**bold** for key terms`) — not a fixed field.
+- **OUTPUT-LANGUAGE directive wins** (ru|uz); Uzbek is 100% Latin.
+- **What we ADD per surface (not change):** the `OUTPUT-LANGUAGE` per group (lab→uz, doctor→ru, answer→
+  manager's lang), and domain skills (lab analysis names / doctor verdict) as extra rules files. The core
+  validate→❓→normalize→bold→faithful-translate behaviour is identical across Потенциальные, lab, doctor.
 
 ---
 
@@ -1033,21 +1230,23 @@ confirm, загрузить, топик), per-send topic create + navigate, even
 sweep + restore, mock-server topic routes (`deleteForumTopic` + `hideGeneralForumTopic`), spec pair.
 Includes a TEMPORARY owner-only command `/lab_test` to seed a test send (removed in the wiring phase).
 
-**LAB2 — topic internals (§3.6/§3.7):** ONE upload toggle (📎/⏹, Redis flag, blue/green, auto-off on
-collected); passive intake (Opus 4.8 vision direct — no Textract, no conversion); validation (which
-analysis · ФИО · 2 freshness thresholds · is-a-result · completeness; reject = keep+flag, never delete);
-NO manual picker — AI-down → queue + auto-retry; values + deviation flags → JSONB; full validation trail
-in JSONB; signalling (animated header N/M synced board↔topic + per-file reply stages); video УЗИ
-validation via a local Bot API server (2 GB) + ffmpeg → frames → Opus; infra (separate lab Claude pool=2
-+ NODE_OPTIONS/zombie-watchdog + 8 GB instance + api `mem_limit` 4 GB).
+**LAB2 — topic internals (§3.6/§3.7):** NO upload toggle — files dropped directly, agent-orchestrator
+classifies by content type; passive intake (Opus 4.8 vision direct — no Textract, no conversion);
+validation (which analysis · ФИО · 2 freshness thresholds · is-a-result · completeness; reject =
+keep+flag, never delete); NO manual picker — AI-down → queue + auto-retry; values + deviation flags →
+JSONB; full validation trail in JSONB; **hybrid per-file reply (fixed status line + model «what I saw»),
+native reply on the file**; AUTO «Собрано» at N/N (no button); signalling (animated header N/M synced
+board↔topic); video УЗИ via a local Bot API server (2 GB) + ffmpeg → frames → Opus; infra (separate lab
+Claude pool=2 + NODE_OPTIONS/zombie-watchdog + 8 GB instance + api `mem_limit` 4 GB).
 
 **LAB3 — wire to Потенциальные 🧪 (the whole manager side §4 + the contract §2 + Q&A §5):** D1 program-
-choice change; D2 producer flow (passport vision, confirm, apply-passport, lab message); D3 identity
-matching; D4 lab-unavailable; D5 receive (lab events drive the stage, 🔵/🔴 circles, deviations
-expandable, no-show signal); D7/§5 Q&A (managers as observers, ask-from-card →
-candidate topic / general → board, `Ответить` Redis-FSM, native-reply dialog, deliver to Потенциальные,
-header amendment); board auto-cleanup once the card is the entry point. **Manager comfort:** no
-notifications to anyone (no pings); the manager sees everything passively on his card.
+choice change (+ `✍️ Написать`); D2 producer flow (passport vision, combined photo+date request, date
+from text NO calendar, confirm, apply-passport, lab message); D3 identity matching; D4 lab-unavailable;
+D5 receive (lab events drive the stage, 🔵/🔴 circles, deviations expandable, no-show signal; manager
+reschedule/no-show via normalizer text, NO buttons); §5 Q&A (managers as observers, 3 topics incl.
+`❓ Общие вопросы`, native-reply + agent router, deliver to Потенциальные, header amendment); board
+auto-cleanup once the card is the entry point. **Manager comfort:** no notifications to anyone (no
+pings); the manager sees everything passively on his card. (📜 История — a button, §4.6.)
 
 **LAB4 — doctor forwarding** (the 🥼 doctor conduit — see §12; NOT yet designed).
 
@@ -1088,9 +1287,10 @@ manager side — producer dispatch `*_started`/`*_completed`, lab-milestone-appl
 
 **Lab side:**
 1. `Пришла` mis-tap — covered by the mandatory yes/no confirm.
-2. Abandoned (came but didn't finish) — card stays in its LAST state; never auto-deleted (auto-delete
-   only 24 h after collected). **No `Пришла → Не пришла` rollback** (owner 2026-06-17).
-3. Wrong slot / Claude error — no manual re-assignment; re-send via `📎` (newest by form date replaces);
+2. Abandoned (came but didn't finish) — card stays in its LAST state `🟡 Собираем N/M`; **never
+   auto-deleted** (the delete timer starts only once collected; §3.4). **No `Пришла → Не пришла`
+   rollback** (owner 2026-06-17).
+3. Wrong slot / Claude error — no manual re-assignment; re-send the file (newest by form date replaces);
    a Claude error queues the file for auto-retry.
 4. Extra files not in the panel — a WHOLE foreign file is `⛔ не зачтено` but KEPT; extra PARAMETERS
    inside a valid file are stored. Neither affects "collected".
@@ -1111,11 +1311,11 @@ manager side — producer dispatch `*_started`/`*_completed`, lab-milestone-appl
 16. Claude down — file queued (`⏳ ждёт распознавания`), auto-retry; error throttled ~1/hour.
 17. Video server down — video accepted by `file_id`; УЗИ-check queued.
 18. Fuzzy name — transliteration/typo ≠ a false `⛔ чужой`.
-19. Replace a wrong file — re-send via `📎` (stays after collected); newest replaces by form date; atomic
-    upsert.
+19. Replace a wrong file — just drop the new file into the topic (works after collected); newest replaces
+    by form date; atomic upsert.
 20. Lab surface in Uzbek; manager Q&A normalized to UZ for the lab.
-21. Same employee answering + uploading — the only FSM is per-user `answering`; a file they drop while
-    answering becomes the answer (rare, accepted). Other members' uploads run in parallel.
+21. Answer vs file — distinguished by content type + native reply, no FSM/mode: a file is parsed, a
+    reply-to-a-question is an answer. If a message is ambiguous the agent asks «Это ответ на «…»?».
 22. Bot restart mid-recognition — the file stays in the Redis/DB queue; the worker resumes on startup;
     atomic upsert keyed by (round, analysis) makes a re-run idempotent.
 
@@ -1184,3 +1384,674 @@ maximum reuse of the LAB engine, the shared `libs/` composer/renderer/rebuild (�
 (`[✅ Подтверждаю] [✏️ Исправить] [◀ Отмена]`, no custom labels); no pings / fully passive; managers
 read-only in any partner group; partner surfaces in Uzbek; no `potential↔lab`/`potential↔doctor`
 imports (drift-lock greps); a spec pair per touched feature.
+
+---
+
+# 13. Doctor-1 conduit (🥼) — DESIGN IN PROGRESS (2026-06-18)
+
+The 1st-doctor stage becomes a conduit to a SEPARATE **Russian** doctor group, mirroring the lab system.
+**Only the parts below are DECIDED so far — everything else is NOT yet designed (§13.3).**
+
+## 13.1. Auto-transition: analyses collected → doctor-1 active (manager-independent)
+
+When analyses reach 🟢 «собрано», the 🥼 doctor-1 stage **auto-opens** and the girl is auto-dispatched to
+the doctor group. **ONLY for Сурмама / Сурмама+донор** (a pure Донор does NOT open doctor-1). The manager
+presses nothing.
+
+## 13.2. Doctor-1 line while at the doctor — 🔵 BLUE «ждём заключение» (manager-independent)
+
+The "at the doctor, awaiting the verdict" phase is **🔵 blue** (manager-independent, like the lab's 🔵).
+Day 0 = «сегодня» (no counter); from the next day = arrival date + days waiting:
+```
+🔵 🥼 сегодня ждём заключение           🔵 синий — отправлен врачу сегодня
+🔵 🥼 25 мая ждём заключение 2 дн.       🔵 синий — у врача, ждём заключение 2 дн.
+```
+
+## 13.3. Doctor group — three topics (mirror of the lab group)
+
+Same 3-topic structure as the lab group:
+- board (cards land here) = **`🥼 Заключения`**
+- per-girl personal topic = `<circle> 🤰 Фамилия Имя Отчество <дата>` (e.g. `🤰 Каримова Камила 28 мая`)
+- general = **`❓ Общие вопросы`**
+
+## 13.4. Doctor board card (`🥼 Заключения`)
+
+When analyses are collected, a card lands on the doctor board:
+```
+[фото паспорта]
+🤰 Каримова Камила · 28 мая
+
+[📂 Топик]                       ← синяя
+```
+- passport photo + caption (program icon 🤰 + ФИО + dispatch date);
+- ONE button `📂 Топик` (blue);
+- the personal topic is **created immediately** when the analyses arrive (not on press) — the button just
+  opens it. No «пришла/не пришла» (no arrival step; the analyses are already here).
+
+## 13.5. Doctor per-girl topic (`🤰 Каримова Камила 28 мая`) — forwarded analyses
+
+The personal topic is created immediately on dispatch. Its content (the board card caption and the
+pinned passport in the topic are DUPLICATED — same render, synced):
+```
+[фото паспорта] (pinned)
+🤰 Каримова Камила · 28 мая          ← same caption as the board card (program icon + ФИО + dispatch date, NO DOB)
+
+[файлы анализов — медиа-группами ≤10]   ← all analysis files re-posted by file_id; PDFs and photos in
+                                          separate groups (Telegram rule); ~15 files → 2+ groups
+
+⚠️ Отклонения от нормы:               ← SEPARATE message at the bottom
+• Гемоглобин: 180 (норма ≤150) ↑
+• ТТГ: 0.2 (норма 0.4–4.0) ↓
+• Пролактин: 850 (норма ≤500) ↑
+```
+- Deviations are ONE separate message: header `⚠️ Отклонения от нормы:`, one line per deviation
+  `название: значение (норма …) ↑/↓` (↑ above, ↓ below). No deviations → `✅ Отклонений нет — все
+  показатели в норме`.
+
+## 13.6. Verdict «Подходит» (doctor writes it in his topic → normalizer → confirm)
+
+The doctor writes his decision as free text in the girl's topic; the reused normalizer cleans it and shows
+the confirm (Russian). For «подходит» the confirm replaces «Подтверждаешь?» with a SHORT question
+inviting an optional extra prescription:
+
+1. Doctor types e.g. `подходит`.
+2. Confirm screen:
+   ```
+   Подходит.
+
+   Назначить что-то дополнительно?
+
+   [✅ Подтверждаю] [✏️ Исправить]
+   [◀ Отмена]
+   ```
+3. `✅` with nothing added → clean approval. Manager card:
+   ```
+   🟢 🥼 28 мая
+   ```
+4. `✏️` → buttons vanish, doctor writes the extra (e.g. `пропить железо месяц`) → normalizer elaborates →
+   re-confirm with «Подтверждаешь?» → `✅`. Manager card:
+   ```
+   🟢 🥼 28 мая
+     ▸ препараты железа, курс 1 месяц
+   ```
+   The doctor's prescription/recommendation stays in the 🥼 `▸` expandable PERMANENTLY (the doctor's
+   record). Circle: 🟢 green = doctor approved.
+
+## 13.7. Treatment (🤒) — NO auto-open, manager runs it; all via `✍️` normalizer (no buttons)
+
+**No auto-chain (owner 2026-06-18).** The doctor closing «подходит» with a prescription does NOT auto-open
+treatment. The manager must contact the girl first (will she buy the meds, when she starts), so opening
+treatment is a MANUAL manager action.
+
+- If the manager does nothing → the card goes to **idle** (existing idle behaviour; the card sinks in the
+  list as inactive) until he acts.
+- The manager opens **🤒 Лечение** (the submenu button) and writes the timing via the normalizer (text, NO
+  calendar): e.g. `начнёт 1 июня, жду пока купит препараты`. **Convenience:** the doctor's prescription
+  text is PRE-FILLED when treatment opens, so the manager doesn't retype it — he only adds timing.
+- Confirm (normalizer elaborates):
+  ```
+  Лечение: препараты железа, курс 1 месяц. Начнёт 1 июня, ждём пока купит препараты.
+
+  Подтверждаешь?
+
+  [✅ Подтверждаю] [✏️ Исправить]
+  [◀ Отмена]
+  ```
+- `✅` → treatment ACTIVE. Manager card (the doctor's 🥼 `▸` stays; treatment has its OWN `▸`):
+  ```
+  🟢 🥼 28 мая
+    ▸ препараты железа, курс 1 месяц
+  🟡 🤒 1 июля через 34 дн.
+    ▸ препараты железа, курс 1 месяц. Начнёт 1 июня, ждём пока купит препараты.
+  ```
+  Circle: 🟡 yellow. The 🤒 line date = the **END date** of treatment (1 июля = «до какой даты лечится»,
+  as in the current code), NOT the start; the start/details live in the `▸`.
+- **Treatment has NO buttons** (`📅 Перенести` / `🟢 Готова` / `❌ Не лечится` removed) — like analyses
+  and the doctor, the manager runs it via `✍️ Написать` → normalizer (reschedule / done / not-treated all
+  by text). Sub-card = `[✍️ Написать] [◀ Назад]`.
+- The treatment-hides-🥼 rule of the OLD auto-chain does NOT apply here: the doctor verdict is «ok», so the
+  🟢 🥼 line stays visible alongside the 🤒 line (both shown).
+
+## 13.7a. Treatment management via `✍️` — reschedule / not-treated (reuse the existing normalizer modes)
+
+The normalizer ALREADY handles treatment fully (`treatment.md`: modes new / addition / modification, set
+by `event_context`; pure reschedule keeps the text verbatim and only the date changes; composition change
+rewrites the full text; ambiguous removal → `❓ which`; everything verbatim). In the conduit we reuse it
+as-is — only the entry is `✍️` and the date comes from text (no calendar).
+
+**Reschedule — ask the reason, then trivial vs serious:**
+1. Manager: `перенести на 1 августа`.
+2. Normalizer asks the reason (its `❓` behaviour): **`❓ Почему переносим лечение?`** + `[◀ Отмена]`.
+3a. **Trivial** (`занята, попросила позже`) → keep the treatment text UNCHANGED, change only the date:
+    ```
+    🟡 🤒 1 августа через 65 дн.
+      ▸ препараты железа, курс 1 месяц
+    ```
+3b. **Serious** (`началась тошнота от таблеток, врач сказал паузу`) → change the date AND append the
+    serious note to the `▸` (composition change / addition):
+    ```
+    🟡 🤒 1 августа через 65 дн.
+      ▸ препараты железа, курс 1 месяц. Тошнота от таблеток — пауза по рекомендации врача.
+    ```
+    The normalizer itself decides trivial (date only) vs material (record in `▸`) — existing behaviour.
+
+**Not-treated / refuses:**
+1. Manager: `не хочет лечиться, передумала`.
+2. Normalizer → confirm `Не лечится — **передумала**. Подтверждаешь?` `[✅/✏️/◀]`.
+3. `✅` → card:
+   ```
+   ❌ 🤒 3 июня
+     ▸ передумала
+   ```
+   ❌ = not treated; date = when she dropped it; reason in `▸`.
+
+(«Готова»/completed works the same way via `✍️` text → `🟢 🤒 <date>`.)
+
+## 13.7b. Normalizer reuse — engine, brain, and how the action is selected (no new big skills)
+
+**How the bot knows what to do — CODE, not AI.** The ACTION and the ROUTING are decided by the button +
+where it was pressed + whose send exists in the DB, BEFORE the normalizer runs. The normalizer never
+guesses «is this treatment or analyses» or «where to send» — it only cleans/translates the text per the
+ACTION key it is handed. (The only place AI classifies is a partner writing FREE text in a topic — file
+vs reply vs note; on the manager side everything is button-driven.)
+
+**One engine, one brain, one skill set per surface; the ACTION key routes behaviour:**
+- Shared ENGINE code (every text flow): `text_input_cli.py` (`start_cli_normalization`,
+  `handle_confirm_callback`) + `create_text_input_llm_router`. Reused by analyses / treatment / coke /
+  doctor verdicts — same code.
+- Within Потенциальные: ONE brain (same rules files), the **ACTION key (`event_context`)** selects the
+  rule — NOT different skill files per action. Session/history reset is identical (cleared on entry/exit).
+- DI nuance: treatment uses a separate process-manager instance (`TreatmentNormalizerProcessManager`) —
+  same Opus, same rules, only a different DI key (pool separation), NOT different behaviour.
+- Lab / doctor are different SURFACES (other group + language) → their OWN `CLAUDE.md` brain + the SAME
+  shared skills, with `OUTPUT-LANGUAGE` per surface (lab→uz, doctor→ru).
+
+**Skills — REUSE, do NOT plod new big ones (verified `actions.md` 2026-06-18):**
+- Already covered, reuse as-is: `new treatment` / `treatment addition` / `treatment modification` /
+  `cancel treatment` → `treatment.md`; `doctor rejected the candidate` (1st-doctor «не подходит» → global
+  stop); `reschedule doctor visit`; `reschedule analyses`; `missed analyses appointment`;
+  `second doctor rejected`; `reschedule second doctor visit`. Plus `reason-quality.md`, glossary,
+  formatting, `pipeline-knowledge.md` — all reused.
+- **ADD (just rows in `actions.md`, not new files):** `lab message` / `doctor message` (Q&A text to the
+  partner — clean + translate, no medical logic); `doctor approval` («подходит» + optional extra
+  prescription — the prescription part delegates to `treatment.md` / `new treatment`).
+- **NEW tiny per-surface skills only:** lab — analysis names / form recognition; doctor — verdict
+  phrasing. Everything else is reused.
+
+## 13.7c. Verdict written into the passport caption — board ↔ topic synced (like the lab)
+
+When the doctor confirms his verdict, it is written into the **passport caption BOTH on the board
+`🥼 Заключения` AND on the pinned passport in the girl's topic** — synchronously (same render, one source,
+like the lab board↔topic sync). The verdict word is appended to the caption; any prescription / detail
+goes into an expandable `▸` under it.
+
+Before the verdict (just dispatched):
+```
+[фото паспорта]
+🤰 Каримова Камила · 28 мая
+```
+After the verdict (caption tail = the verdict word; same on board + topic):
+```
+🤰 Каримова Камила · 28 мая · ✅ Подходит        врач одобрил
+🤰 Каримова Камила · 28 мая · 🤒 Лечение         врач назначил лечение
+🤰 Каримова Камила · 28 мая · ⛔ Не подходит      врач отклонил
+```
+With an extra prescription (e.g. «подходит + железо»), it rides in an expandable under the caption (board
+AND topic):
+```
+[фото паспорта]
+🤰 Каримова Камила · 28 мая · ✅ Подходит
+  ▸ препараты железа, курс 1 месяц
+```
+The caption stays short (the verdict word); the prescription / reason lives in `▸`.
+
+## 13.7d. Treatment purchase control (паспорт+карта / оплата / чеки) — anti-fraud, all via `✍️`
+
+When treatment runs, the girl needs money for the meds. Anti-fraud control is woven into the SAME `✍️`
+normalizer conversation (no separate `💳 Оплата` button). Data slots: **назначение** (from the doctor),
+**карта+паспорт девушки** (one photo — proves WHERE the money goes, not the manager's card; not always
+her own card but clearly visible), **оплата бухгалтера** (payment screenshot), **чеки девушки**
+(receipts). Two payment scenarios: (А) we pay first → receipt later; (Б) she buys → receipt → we pay.
+
+**Conversation = the master normalizer discipline (§5).** The bot KNOWS what's needed; the manager just
+writes/sends via `✍️`:
+- It asks UPFRONT what it must know; while a `❓` is open → buttons `[✏️ Исправить] [◀ Отмена]` ONLY (no
+  `✅`); when clear → final treatment text + `[✅ Подтверждаю] [✏️ Исправить] [◀ Отмена]`. `✅` only when
+  resolved; the CONFIRM SCREEN IS the final treatment text that lands in the card's `▸`.
+- The doctor's prescription is PRE-FILLED (known) — the bot does NOT re-ask the drugs, only what it
+  doesn't know.
+- Data accumulates INCREMENTALLY in any order over time (карта+паспорт / оплата / чеки); the bot writes
+  into the text what is still missing and reminds; the manager may defer («дай 2 дня»).
+
+**Verification (STRICT, code+normalizer, NO doctor query):**
+- Receipts compared to the prescription (+ doctor-approved substitutions from the doctor Q&A history).
+- **Missing a prescribed item's receipt** (e.g. фолиевая not bought yet, «остальное потом») → NOT a
+  violation, just a pending note «ждём чек на …».
+- **Extra item in receipts** the doctor did NOT prescribe (e.g. витамин С) → **грубое нарушение**:
+  recorded in the DB, **NOT erasable**. The accountant pays ONLY the prescription (extras unpaid). If
+  the manager presses `✏️` and gives a justification → the justification is APPENDED but the violation
+  STAYS recorded.
+- **Overpayment** (more money sent than the prescription costs) → the excess is **charged to the
+  manager**, recorded in the DB. If paid later with the extra → «эту сумму с тебя вычтем» + DB flag.
+- Price/availability checks (pharmacy apps like ArzonApteka) are the MANAGER's own job — NOT given to the
+  normalizer.
+
+**Closing gate (general rule):**
+- Treatment ACTIVATES without documents (deferrable) — но **ЗАКРЫТЬ (complete) the action is IMPOSSIBLE
+  while anything required is missing** (паспорт+карта / оплата / чеки, or a receipt mismatch). The
+  normalizer NEVER lets you close with gaps — it keeps it open and lists what's missing (bold). `✅`
+  (close) appears only when everything is present. This is the general principle: an action does not
+  close until its required data is complete.
+
+**Where it shows — the treatment `▸` on the manager card.** The `▸` carries: the medical essence
+(препараты/дозы/что пересдать) + payment/receipt status + warnings, accumulated. **The bot writes plain
+human paragraphs (no labels with colons, no emoji), and bolds whatever IT (Claude) deems key** — what's
+missing / the violation. Examples (bold shown by «← жирным»):
+```
+🤒 1 июля через 30 дн.
+  ▸ Антибиотик 500 мг 2 раза в день 10 дней и фолиевая, пересдать мазок. Начнёт 1 июня.
+    Нет карты с паспортом, оплаты и чеков.            ← жирным
+```
+```
+🤒 1 июля через 30 дн.
+  ▸ По чеку куплен антибиотик. Ждём чек на фолиевую.   ← жирным
+    Карта с паспортом и оплата получены.
+```
+```
+🤒 1 июля через 30 дн.
+  ▸ Лишний витамин С, письменного назначения нет — нарушение остаётся.   ← жирным
+    Антибиотик и фолиевая по назначению. Менеджер пояснил: врач устно разрешил для иммунитета.
+```
+
+**Owner/manager review = a daily batched audit by the assistant (its own MCP, separate phase).** All
+flags (нарушение / переплата / нет чека при ушедших деньгах) are collected and the assistant surfaces a
+daily summary to the owner — batched nightly (Agent-SDK budget guard), fits the existing MCP platform
+(«MCP6 — Advisor quality, batched nightly»). Designed later; here we record the flags + the intent.
+
+> All this is conversational `✍️` (§5 master discipline). It will be sliced into its OWN implementation
+> phase (financial control + accountant role + receipt vision + nightly audit) — big, much reused code —
+> but it is part of the treatment design, not a separate feature.
+
+## 13.8. Verdict «Не подходит» → global stop (reuse existing) + `🔄 Передать` now red too
+
+The doctor writes the rejection; reuses the EXISTING global-stop behaviour (1st-doctor rejection) 1:1 —
+only the TRIGGER moves to the doctor group.
+
+1. Doctor types e.g. `не подходит, низкий АМГ`.
+2. Normalizer → confirm (mandatory, irreversible): `Не подходит. Низкий АМГ. Подтверждаешь?` `[✅/✏️/◀]`.
+3. `✅` → passport caption (board `🥼 Заключения` + topic, synced): `… · ⛔ Не подходит` + `▸ низкий АМГ`.
+4. Manager card (passive) — GLOBAL STOP, exactly as today:
+   ```
+   🔴 🥼 28 мая
+     ▸ низкий АМГ
+
+   [🌙💊]🔴            [🧪🥼🤒]🔴
+   [🔖 Другое]🔴       [💉 ДИФ]🔴
+   [✈️ Вылет]🔴       [✏️ Изменить]
+   [↩️ В обзвон]🔴    [🗑 В архив]
+   [◀ К списку]       [🔄 Передать]🔴
+   ```
+   - `🔴 🥼` red, reason in `▸`; all action buttons red (tap → «врач отказал — действия заблокированы»);
+     `↩️ В обзвон` blocked. Blue only: `✏️ Изменить`, `◀ К списку`, `🗑 В архив` (the correct exit).
+   - **CHANGE to the existing global stop: `🔄 Передать` is now RED too** (today it is always blue). A
+     rejected girl is a dead end → there is nobody to transfer her to. Otherwise the card is unchanged
+     (reuse the existing global-stop render).
+
+## 13.8a. Verdict «Только лечение» (must cure first, NOT approved) — 🟣 PURPLE
+
+NOTE: colour names are written out in words everywhere (the owner is red-green colourblind — every circle
+MUST carry its colour word in the spec).
+
+Distinct from «подходит + минор лечение»: here the doctor does NOT approve — she must be cured first. Uses
+a NEW **🟣 PURPLE** circle on the doctor line (free colour, added). The doctor closes the stage (like
+подходит) but purple = «treatment required before she can move on».
+
+1. Doctor types e.g. `лечение, антибиотик 10 дней, пересдать мазок`.
+2. Confirm: `Лечение: антибиотик 10 дней, пересдать мазок. Подтверждаешь?` `[✅/✏️/◀]`.
+3. `✅` → passport caption (board `🥼 Заключения` + topic, synced) — with the TREATMENT smiley 🤒:
+   ```
+   🤰 Каримова Камила · 28 мая · 🤒 Лечение
+     ▸ антибиотик 10 дней, пересдать мазок
+   ```
+4. Manager card — doctor line gets the **🟣 (PURPLE)** circle:
+   ```
+   🟣 🥼 28 мая          (🟣 = PURPLE — «только лечение», manager must activate treatment)
+     ▸ антибиотик 10 дней, пересдать мазок
+   ```
+5. Manager activates treatment the SAME way as the подходит case (§13.7): opens 🤒, prescription
+   pre-filled, sets timing via `✍️` (no calendar) → treatment active:
+   ```
+   🟣 🥼 28 мая
+     ▸ антибиотик 10 дней, пересдать мазок
+   🟡 🤒 8 июня через 10 дн.       (🟡 = YELLOW — treatment running)
+     ▸ антибиотик 10 дней, пересдать мазок. Начнёт 29 мая.
+   ```
+
+**Doctor verdict circles (colour words written out):**
+- 🟢 🥼 — GREEN — подходит (approved; + optional minor prescription).
+- 🟣 🥼 — PURPLE — только лечение (must be cured first; manager activates treatment).
+- 🔴 🥼 — RED — не подходит (global stop, §13.8).
+- 🔵 🥼 — BLUE — ждём заключение (girl is at the doctor, §13.2).
+
+## 13.9. RULE — always write the colour name in words
+
+The owner is red-green colourblind. In this design (and the specs), EVERY circle emoji MUST be followed
+by its colour name in words (e.g. `🟣 (PURPLE)`), so colours are never ambiguous on paper.
+
+## 13.9a. Doctor topic = per-GIRL, full history, NEWEST round pinned; deletion lifecycle
+
+UNLIKE the lab (per-send, ephemeral), the **doctor topic is per-GIRL and keeps the full history** of what
+was done **within the current pipeline cycle** (all rounds / verdicts / treatment / Q&A), chronological
+**OLD at top, NEW at bottom**. The **newest analyses round is the pinned passport** (anchor); older rounds
+sit above in the history flow. Scope = current cycle only (a previous cycle is not shown).
+
+**`📜 История` button at the doctor stage (manager side)** mirrors this full doctor history to the manager
+— same button + states + cleanup as analyses (§4.6: 🔴 RED+toast empty / 🔵 BLUE present / 🟢 GREEN open;
+deleted on toggle / `✍️` / `◀ Назад`).
+
+**Topic deletion (doctor group):**
+- After a verdict (подходит / только лечение / не подходит) → topic deleted **24 h after the last
+  activity**.
+- **An UNANSWERED manager question keeps the topic ALIVE** — the 24 h timer does NOT run while a question
+  is pending; once the doctor answers, the 24 h timer (re)starts from that answer.
+- So the rule = **24 h after the last activity, provided there is no pending unanswered question**.
+- Recreated from the DB (full history) via the `📂 Топик` button OR when the manager writes again.
+
+## 13.9b. Verdict circles in the doctor group — caption on board `🥼 Заключения` + topic, synced
+
+The doctor verdict is written into the passport caption on BOTH the board `🥼 Заключения` AND the pinned
+passport in the girl's topic (synced, §13.7c), using a COLOURED circle (colour names written out):
+```
+🤰 Каримова Камила · 28 мая · 🟢 Подходит        🟢 = GREEN (approved)
+🤰 Каримова Камила · 28 мая · 🟣 Лечение          🟣 = PURPLE (must cure first)
+🤰 Каримова Камила · 28 мая · 🔴 Не подходит      🔴 = RED (rejected)
+  ▸ низкий АМГ
+```
+Before the verdict the caption is just `🤰 Каримова Камила · 28 мая` (no tail). Detail / reason / extra
+prescription rides in the `▸` expandable under the caption.
+
+## 13.9c. Treatment line circle on the manager card — 🔴 RED while it can't be closed
+
+On the manager card the treatment 🤒 line carries (colour names written out):
+- **🔴 RED** — something is missing (паспорт+карта / оплата / чеки) OR a violation → **cannot be closed**;
+- **🟡 YELLOW** — everything collected, treatment is running;
+- **🟢 GREEN** — completed (closed; only possible when nothing was missing).
+Closing (🟢) is impossible while the line is 🔴 (§13.7d closing gate).
+
+## 13.9d. Translation of partner documents (заключения / analyses) → Russian for our doctor
+
+Anything the partner sends in Uzbek is delivered to OUR doctor in Russian (he is RU; faithful translation,
+nothing invented):
+- A doctor's заключение in Uzbek → send the **PHOTO of the заключение + the Russian translation right
+  BELOW it** (caption/reply under the photo).
+- Analyses in Uzbek → the **analyses file + the values and norms in Russian below**.
+- Reuses the shared vision + faithful-translation (the normalizer's `TRANSLATE` discipline). OUTPUT-LANGUAGE
+  = RU for our doctor.
+
+## 13.9e. Receipt anti-fraud (everywhere there are receipts — treatment AND «Другое»)
+
+Opus is NOT a forensic forgery detector — we do a LIGHT «suspicious?» check, never a hard "proven fake":
+- **Vision (Opus):** signs of editing — font/alignment/DPI mismatch, photoshop artifacts, smudged/erased
+  spots, malformed form → flag «подозрительно».
+- **Deterministic (code, reliable):** **duplicate** (same image / receipt number reused — by hash/number);
+  **math** (line items ≠ total); **date** (future / too old); **card match** (card on the payment screenshot
+  ≠ card on the «паспорт+карта» photo); **amount** (paid ≠ receipt total).
+- Result = a **flag «подозрительно» in the DB + nightly audit** (NOT a block). Like a violation: recorded,
+  surfaced to the owner, not stopping the flow. Honest limit: no guarantee — we catch the obvious.
+
+## 13.10. «Другое» — re-take analyses / outside consult (DESIGN IN PROGRESS)
+
+«Другое» = our doctor's заключение needs MORE than treatment (e.g. liver/pancreas issues on УЗИ+analyses
+→ re-take some analyses, consult an outside doctor, warn the girl of risks). Entered from the
+program-choice screen via `❓ Другое` (§4.1 — blue only when a program AND an active treatment exist).
+Single `✍️` text entry — the agent reads intent (re-take / consult / both). The card icon is 🧪 (NOT
+🔖 OTHER — that is the separate legacy NON-medical blocker, untouched). In the normalizer this is "a
+repeat analyses round" — already normal per `reason-quality.md` §3, NOT the old non-medical Other-blocker.
+
+### 13.10.0. Cross-cutting principles (apply to EVERY «Другое» branch)
+
+- **This is a GUIDE (logic), not a script.** The spec — and the server-side skill generated from it —
+  describes the LOGIC the bot must follow; the bot (Opus) formulates its OWN wording every time. The
+  mockups below are ILLUSTRATIVE guidance, NEVER strings to reproduce verbatim. What is binding is the
+  logic (what to gather, what each entity sees, when a popup fires), not the exact phrasing.
+- **THREE entities — each gets only its own slice.**
+  1. **MANAGER** (card + `▸`): only what he needs to ACT — which analyses, the date, the circle, and (when
+     money is involved) a plain-words «what's still pending» line. Never card numbers / reconciliation.
+  2. **BOT** (under the hood = the event payload it reads back + the nightly owner audit): EVERYTHING it
+     needs to control — payment scenario, price, lab + web reputation, passport/card/receipts, amount
+     reconciliations, anti-fraud flags, reschedule/cancel reasons.
+  3. **DOCTOR**: medicine only — the result бланк photo + RU translation (if Uzbek) + deviations; never money.
+- **Manager `▸` hierarchy.** Line 1 = which analyses (top priority). Then a blank line. Then, **bold**,
+  what is still pending / needed from the manager (e.g. «ждём результат», or in paid scenarios «ждём
+  прайс» → «ждём результат и чек» → «ждём возврат бухгалтера» → done). Plain human words.
+- **Date → status line; everything else → under the hood.** The normalizer returns the **date as a
+  SEPARATE field** → the `{circle} 🧪 {date}` line (`format_date_with_relative`); reason / lab / assessment
+  never appear on the line.
+- **Gather-missing (master discipline §5).** On EVERY manager arrival the bot collects, in SHORT clear
+  SEPARATE questions, everything NEEDED for this action (payment, lab + city, date…), and keeps asking on
+  later arrivals until obtained — but only what is actually needed for THIS action (a cancel needs no lab).
+  Max-effort: if it can't be obtained, normalize what there is and record it as missing. The lab is NOT a
+  blocking condition for creating the card.
+- **Normalizer reuse + reason-quality (no new brain).** Reuses the existing engine (`text_input_cli.py` +
+  `create_text_input_llm_router`) and the same brain. 3 outputs only (`❓` / normalized text / translation),
+  never mixed; a saved reason must stand alone (WHAT / WHY / what it means — «отказалась» fails → ask ONE
+  focused `❓` for the explicit reason, then write it in full). Confirm text = concrete facts only, NO
+  meta-phrases about the bot's own actions, and never the always-true constant «сдаёт сама».
+- **Everything goes through `✅`.** No branch auto-commits — result acceptance included. The bot returns
+  the normalized text, then `[✅ Подтверждаю] [✏️ Исправить] [◀ Отмена]`; only `✅` writes the event +
+  fires the action. The confirm QUESTION line is **bold** and names the destination of the action
+  («**Подтверждаете отправку врачу?**» / «**…перенос?**» / «**…отмену?**»), keeping the medical text clean.
+- **Popup ONLY when something leaves to the doctor.** Sending the result to the doctor → a disappearing
+  toast «Результат отправлен врачу». Activation / reschedule / cancel → NO popup (the refreshed card IS
+  the confirmation).
+- **Everything is recorded for analytics — rejections and flags included.** TWO layers: (1) the project's
+  100% behavioural log — every message / photo / button / bot reply / rejection (`BehaviourLogMiddleware`,
+  `logging.md`); (2) the «Другое» events in `candidate_events` (activation / reschedule / cancel / result
+  / money) + EVERY flag (suspicious / overpay / extra-item / rejected-or-invalid receipt). A `❓` BLOCK
+  changes no business STATE, but the ATTEMPT + reason is recorded **at the moment of rejection — NOT
+  gated on `✅`** (the behavioural log captures every message/photo + the bot's `❓` automatically; the
+  rejection flag is written right then). So even an ABANDONED attempt (manager sent a bad/wrong receipt,
+  got `❓`, walked away without `✅`) is visible — a manager who repeatedly submits bad / wrong / invalid
+  receipts shows up in analytics + the nightly owner audit. Only the business STATE waits for `✅`;
+  recording the fact does not. Nothing is silently dropped.
+- **Capability + validate-first (precision, 2026-06-22).** This «Другое» surface runs the normalizer WITH
+  **vision** (read бланк / прайс / чек / card+passport) and **web** (lab reputation, analysis/receipt
+  criteria) — the BASE text normalizer (`potential-normalizer-claude.md`) forbids tools, so «Другое» is a
+  normalizer VARIANT with these enabled, not a drop-in rules file. Web spends the Agent-SDK budget →
+  knowledge first, web only when unsure. The brain still **VALIDATES against HISTORY/CURRENT STATE before
+  normalizing** (doctor verdict + active treatment present; the result's analyses match the agreed scope;
+  dates don't contradict HISTORY), **pre-fills what to re-take from the doctor's verdict** (don't re-ask),
+  asks missing slots in ONE `❓` (not a multi-turn interrogation), REUSES existing actions where they fit
+  (`reschedule analyses (… retake)`) instead of duplicating, and shares the money skeleton via a new
+  `purchase-control.md` (treatment + «Другое» each define only their own «agreed set» — drugs vs analyses).
+
+### 13.10.1. Payment scenarios — the girl ALWAYS submits herself (not written; the VARIABLE is who pays)
+
+- **В — за свой счёт** (we don't pay): only the result comes back; no money control.
+- **Б — she pays, we reimburse по факту:** lab receipt → we reimburse PER THE PRICE LIST.
+- **А — no money, we pay first:** transfer per the price list → she submits → receipt.
+
+The bot first nudges toward the cheapest path (В) — paying is optional, we are not obliged to pay. Money
+control for Б / А reuses the treatment purchase-control pattern (§13.7d) + receipt anti-fraud (§13.9e).
+
+### 13.10.2. Scenario В — за свой счёт (CLOSED 2026-06-22)
+
+**The only anti-fraud lever in В (we pay nothing) is trust in the result.** The girl submits herself and
+in UZ often brings a fake «improved» result, so the result is guarded by: a known/trusted lab (the bot
+judges it — its own knowledge + an internet look-up, BEST EFFORT, small UZ labs often have no trace,
+spends the Agent-SDK budget — and it SHOWS the manager a short verdict known/sketchy/not-found), a VALID
+form, ФИО = passport (anti-substitution), and finally our doctor's judgement.
+
+**Valid-form check (grounded, NOT «a stamp» — researched 2026-06-22).** A genuine result is issued ON THE
+LAB'S OWN form, so the real markers are: the **lab is identified** on the form (name + contacts/address —
+this IS the «officialness»); the **patient ФИО matches the passport** (+ often age/sex, order №); a
+**date** (collection/issue), fresh; and PER analysis a **value + units + reference range (norm)**. Bonus
+authenticity signal: a **QR / link to verify the result on the lab's site**. A stamp/signature is OPTIONAL
+(many labs issue electronic or plain printed forms without one) — its absence is NOT grounds to reject. A
+form FAILS only if: no lab identity, ФИО ≠ passport, no values-with-norms, or visible signs of editing.
+
+**Activation (logic).** `❓ Другое` opens one `✍️` prompt asking, plainly, what to re-take, who pays, and
+the approximate date (no mention of «Другое»). The bot then gathers, in short separate questions, the
+three things it needs: **за свой счёт или платим мы**, **лаборатория + город**, **дата**. When the core
+is clear (analyses + date; payment = self) it returns the normalized text + `[✅] [✏️] [◀]` (no popup on
+`✅`). Illustrative only:
+```
+Бот:  Опишите, какие анализы пересдать, кто оплачивает и примерную дату.
+Мен.: врач велел пересдать печёночные пробы
+Бот:  ❓ Сдаёт за свой счёт?
+       В какой лаборатории, какой город?
+       Какого числа планирует сдать?
+Мен.: за свой счёт, Sinolab Самарканд, примерно 10 июня
+Бот:  Пересдаёт печёночные пробы за свой счёт. Примерно 10 июня.
+       Подтверждаете?  [✅] [✏️] [◀]
+```
+`✅` → card (lab unknown does NOT block; the `▸` carries the pending line):
+```
+🔵 🧪 10 июня через 5 дн.
+  ▸ Печёночные пробы.
+
+    Ждём результат — официальный бланк.   ← bold
+```
+The bot stays silent afterwards (no proactive pings). The manager returns to do ONE of three things:
+
+**Arrival — РЕЗУЛЬТАТ (the only branch with a popup).** Bot reads the бланк first: lab name + city ON the
+бланк → it extracts them and looks them up ITSELF; absent → it asks. It reads values + norms (vision →
+deviations), runs the valid-form check (lab identity / ФИО = passport / date / values-with-norms; stamp
+NOT required), looks up the lab, then returns the normalized result +
+bold **«Подтверждаете отправку врачу?»** + `[✅] [✏️] [◀]`. `✅` → toast «Результат отправлен врачу» →
+card `🔵 → 🟢` with the §4.5 deviations expandable, and the result goes to the doctor group (§13.9d: photo
++ RU translation if the бланк is Uzbek; Russian бланк → photo + verdict only). Illustrative:
+```
+🟢 🧪 10 июня
+  ▸ Печёночные пробы.
+
+    ✅ Отклонений не обнаружено — все показатели в норме.
+   (превышение → ⚠️ Отклонения по анализам: • АЛТ 80 (норма ≤40) ↑ ; circle stays 🟢; same popup)
+```
+*Bad form* (no lab identity, ФИО ≠ passport, no values-with-norms, or signs of editing) → bot asks for a
+proper lab form, nothing committed,
+no popup, card stays 🔵.
+
+**Arrival — ПЕРЕНОС (no popup).** Bot asks ONE focused `❓` for the reason and, since the lab slot is still
+empty and needed, also the lab (gather-missing) → normalized text + bold «**Подтверждаете перенос?**» →
+`✅`. The **date** becomes the new line date; the **reason** + lab go under the hood; the `▸` keeps the
+analyses + the bold pending line.
+
+**Arrival — ОТМЕНА (no popup).** Bot asks ONE focused `❓` for the EXPLICIT reason (the lab is not needed)
+→ normalized full reason + bold «**Подтверждаете отмену?**» → `✅` → card `❌ 🧪 <date>`. **Cancel is
+terminal, so the reason IS shown in the `▸`** (e.g. «Отказалась: дорого, нет времени ездить») — UNLIKE a
+reschedule, where the reason stays under the hood and only the new date shows.
+
+### 13.10.3. Still to draw (NOT decided yet)
+
+- **Scenario Б** (she pays, we reimburse по факту) and **Scenario А** (we pay first) — the money-control
+  document set (price list / receipt / паспорт+карта / our transfer), the reimburse-PER-PRICE rule, the
+  closing gate, all reusing §13.7d + §13.9e. Manager card stays minimal exactly as in В.
+- **Consult an outside doctor** (therapist…) — approximate prices + паспорт+карта + оплата; the external
+  заключение comes back → translated RU → our doctor; that doctor may prescribe NEW analyses.
+- **Can combine** (re-analyses + outside doctor); our lab as a re-take venue = EXCEPTION → the bot
+  re-asks «точно уверена?» (Tashkent travel costs more than a couple of analyses).
+- **Everything routes back to OUR treating doctor** — he learns about and CONFIRMS every new
+  prescription/analysis; foreign-language documents → RU (§13.9d); receipts → anti-fraud (§13.9e).
+- Plus the after-treatment flow and the 2nd-doctor / donor routing.
+
+### 13.10.4. Proposed normalizer brain file — `other.md` (logic guide, NOT scripts)
+
+Sibling of `treatment.md`, selected by the «Другое» ACTION key; same engine, same buttons. Capability +
+reuse as in §13.10.0 (vision + web; reasons → `reason-quality.md`; money → shared `purchase-control.md`;
+rendering/popup/circle/doctor-timing = handler, not this file). English, like the rest of the brain:
+
+```
+# Other — what the doctor's verdict needs beyond treatment
+
+YOUR JOB: read our doctor's verdict and drive whatever it requires — re-take analyses, an outside
+consult, a certificate, a warning to the girl — funnelling every result back to the right doctor.
+
+TWO NON-NEGOTIABLES
+1. BUILD THE CHAIN FROM THE VERDICT. "Other" is not a fixed action. Read our doctor's verdict in
+   HISTORY and derive, from its medical logic, the steps it needs, in any mix and order. Worked
+   example: "liver/pancreas issues on the ultrasound and analyses → see a therapist, get a
+   pregnancy-permission certificate, warn her of the risks" → drive a therapist consult + obtain the
+   certificate + tell the manager to warn her; if the therapist then orders analyses or treatment,
+   drive those too.
+2. EVERYTHING ENDS AT OUR DOCTOR(S). Route every result, conclusion, certificate, and anything an
+   external doctor newly prescribes to the program's doctor(s). Anything that was NOT in the original
+   verdict does NOT proceed on its own — our doctor decides go/no-go FIRST, and his decision drives
+   the next step or closes Other.
+
+WHICH DOCTOR — from the PROGRAM in CURRENT STATE (1st doctor = general/surrogate suitability, 2nd =
+egg-donor): surrogate → 1st only · egg donor → strictly the 2nd only · surrogate + donor → both (send
+to both, wait for both). On a split the two are NOT symmetric — each rejection keeps its own existing
+consequence: a 1st-doctor rejection = global stop; a 2nd-doctor rejection = she stays an ordinary
+surrogate (not a donor), the surrogate track continues. Before sending, tell the manager which doctor
+it goes to; the confirm line names that doctor; he confirms.
+
+PRECONDITIONS: a program is chosen and a treatment is active (not closed). You are given the FULL
+HISTORY.
+TOOLS: this surface has vision (read forms, price lists, receipts, card+passport) and web (lab
+reputation, criteria) — the base text normalizer has none. Web costs budget: use your knowledge
+first, the web only when unsure.
+REUSE: reasons → reason-quality.md; money → purchase-control.md. Three outputs only (❓ / final text /
+translation), never mixed. Validate against HISTORY / CURRENT STATE before you normalize.
+
+WHO PAYS — the girl ALWAYS submits / attends herself (never write that); nudge to SELF first (paying
+is optional). SELF → she pays, we don't (no money control). REIMBURSE → she pays, we repay her after.
+PREPAY → we transfer first, then she goes. Money always goes TO THE GIRL (card+passport + our
+transfer); the mechanics are §5. Work the scenario out from the manager's words; if unclear, ask.
+
+## 1. ACTIVATION
+Take from the verdict what is already there (analyses, specialist, certificate, warning) — do not
+re-ask it. Ask only what is missing in ONE ❓, one item per line: who pays · lab/clinic + city · date.
+Money input: re-take analyses → a price-list FILE (the reference amount); a consult → usually no price
+file and no receipt (cheap, often free) — take the manager's stated amount. Produce the final text
+only when the step, the date and who-pays are clear; the date is a SEPARATE field.
+
+## 2. INCOMING (analyses form / conclusion / certificate)
+Analyses form (vision): valid if the lab is named on it, the name matches the passport, it carries a
+date, and every analysis has a value with its reference range (a stamp is NOT required; a QR is a
+bonus). Invalid → ❓, don't accept. Extract values + ranges → deviations; web-check the lab only when
+unsure → a short verdict to the manager.
+Conclusion / certificate (e.g. pregnancy-permission): a document → translate to RU if foreign.
+Always cross-check against the verdict (did the right thing come back?) and flag a mismatch. For the
+doctor, send the photo + an exact RU translation (if foreign) + the values / norms / deviations,
+verbatim, inventing nothing.
+
+## 3. RELAY-TO-GIRL
+A verdict piece that is an instruction, not a document (e.g. warn her of the risks) → tell the manager
+to relay it to the girl, and record it. It is not a collectible document.
+
+## 4. RESCHEDULE / CANCEL (reason-quality.md)
+RESCHEDULE: one focused ❓ for the reason if vague; the date is a separate field; collect the
+lab/clinic if still unknown; the reason stays under the hood (the card shows only the new date).
+CANCEL: an explicit, complete reason (what / why); terminal → the reason IS shown.
+
+## 5. MONEY — REIMBURSE / PREPAY only (engine: purchase-control.md)
+Documents accumulate in any order; a piece closes only when all are present and reconciled.
+RE-TAKE ANALYSES (price + receipt): REIMBURSE order = price list → she submits + receipt →
+card+passport → our reimbursement (= price); PREPAY order = price list → card+passport → our transfer
+(= price) → she submits + receipt. Pay ONLY the agreed analyses; before calling a receipt line "extra"
+check whether it is part of the agreed PANEL (e.g. a liver panel = ALT, AST, bilirubin, GGT, ALP…) —
+knowledge, web if unsure; truly other analyses → pay only the agreed. If the manager says the extra
+"is included", check (knowledge → web): right → no flag; wrong → record the violation (append the
+justification; the flag stays).
+CONSULT (light): no price file / no receipt in ~90% — take the manager's amount (often $10–15,
+sometimes FREE → no money); the conclusion/certificate arriving is the proof of the visit.
+ANTI-FRAUD (both): a suspicious document (edits, duplicate, bad math, wrong date) → you MAY web-check
+the criteria, STATE the suspicion in the chat, and still pass with a flag; overpay (our transfer >
+price) → the excess is charged to the manager, flag; transfer card ≠ card+passport card → violation.
+
+## 6. GATING, CLOSING, RECORDING
+NO ✅ (only ❓) when the fact can't be recorded: unreadable, no amount/analyses, no agreed item, an
+invalid form. ✅ WITH A FLAG when it is clear but a rule is broken: accept, pay only the agreed, audit
+the flag. A piece CLOSES when its items are present and reconciled AND the program's doctor(s) have it
+and approve (SELF analyses reach the doctor as soon as accepted; paid pieces once result AND money are
+both complete). Record every attempt the moment it happens, NOT only on ✅ — even an abandoned bad
+attempt is logged with its reason (analytics + nightly audit). Nothing is silently dropped.
+
+## 7. OUTPUT — three audiences
+MANAGER: the step + (if money) what is still missing + any warning to relay + which doctor it goes to
+— plain words, no card numbers / reconciliations, no emoji, key term bold.
+DOCTOR(S): medicine only — photo + RU translation + deviations / conclusion / certificate.
+UNDER THE HOOD (fed back via HISTORY): everything — payment scenario, price, lab + web verdict,
+documents, reconciliations, flags, reasons, which doctor(s) + their decisions.
+```
