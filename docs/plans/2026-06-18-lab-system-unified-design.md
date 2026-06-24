@@ -1097,33 +1097,35 @@ download, no LLM) but is real Telegram traffic on rapid toggling — acceptable,
 Covered in the consolidated §5 (Q&A). The manager's entry point: the `✍️ Написать` button on the active
 🧪 sub-card (and the 🧪 entry screen, §4.1).
 
-## 4.7a. Tab badge — unseen lab messages on the 💎 tab (3-row layout)
+## 4.7a. Tab badge — unseen partner messages on the 💎 tab (3-row layout)
 
 The bottom tab row (`build_tab_row` in `libs/templates/main_keyboard.py`) changes from **one row of three
 emoji** to **three rows** (still emoji-only, no words), and the 💎 (Потенциальные) tab carries a badge
-when the lab has written to the manager and he has not yet looked:
+when a partner (the lab now, the doctor later) has written to the manager and he has not yet looked:
 
 ```
-no unseen lab messages          3 girls with an unseen lab message
+no unseen messages              3 girls with an unseen message
 [📞]                            [📞]
-[💎]                            [💎 🧪3]
+[💎]                            [💎 💬3]
 [❓]                            [❓]
 ```
 
-- **`🧪N`** = the number of GIRLS for whom the lab sent a message (an answer to the manager's question
-  OR a lab-initiated message) that the manager has NOT yet opened. It is about MESSAGES (Q&A) only —
-  analysis statuses (пришла / собрано / не пришла) do NOT touch the badge (those are seen passively on
-  the card). **No `❌` / no-show icon** on the tab (owner decision 2026-06-18).
-- **Reset = per girl, on opening her card.** When the manager opens a girl's card and sees the lab
-  message, her contribution drops off `N`; all seen → the badge disappears (just `[💎]`).
+- **`💬N`** (chat-bubble + count, owner-chosen 2026-06-24) = the number of GIRLS with an unseen message
+  from a partner (an answer to the manager's question OR a partner-initiated message) that the manager has
+  NOT yet opened. **ONE generic "you have a message" icon** covers every partner group — lab now, doctor
+  later — deliberately NOT `🧪` / not per-group (so a second icon is never needed). It is about MESSAGES
+  (Q&A) only — analysis / verdict statuses (пришла / собрано / не пришла / подходит …) do NOT touch the
+  badge (those are seen passively on the card). **No `❌` / no-show icon** on the tab (owner 2026-06-18).
+- **Reset = per girl, on opening her card.** When the manager opens a girl's card and sees the message,
+  her contribution drops off `N`; all seen → the badge disappears (just `[💎]`).
 - **Pull, not push** — the badge is only visible when the manager himself opens the bot; nothing is
-  pushed to him (the no-pings invariant holds).
+  pushed to him (the no-pings invariant holds — owner re-confirmed 2026-06-24, option (a)).
 - **Colours/blocking unchanged** — active tab green, inactive blue, blocked red (`build_tab_row` logic);
-  only the layout (1→3 rows) + the `🧪N` badge on 💎 are new.
+  only the layout (1→3 rows) + the `💬N` badge on 💎 are new.
 - **Shared surface** — `build_tab_row` is in `libs/` and shared by обзвон + потенциальные + qa; the
   1→3-row change affects all three surfaces (intended).
-- **State** — the per-manager "unseen lab messages" set (which girls) lives in Redis/DB so it survives a
-  restart; the producer/Q&A sink adds a girl on a new lab message, the card-open handler removes her.
+- **State** — the per-manager "unseen partner messages" set (which girls) lives in Redis/DB so it survives
+  a restart; the lab/doctor Q&A sink adds a girl on a new message, the card-open handler removes her.
 
 ## 4.8. D8 — Cross-project edge cases (from existing Потенциальные mechanics)
 
