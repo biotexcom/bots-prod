@@ -104,7 +104,11 @@ lab-side, and reused by Потенциальные verbatim:
   returns structured fields. The passport variant returns ФИО / DOB / passport number / doc type; the
   lab-form variant returns analysis · ФИО · date · values + deviation flags. Defensive JSON parse
   (strip ```json fences + `json.loads` + one retry). The passport recognition uses its OWN vision
-  brain (prompt), NOT the medical-note text normalizer.
+  brain (prompt), NOT the medical-note text normalizer. The operator brain (§3.16) calls it as a
+  READ-FILE tool that opens a FRESH isolated session per file (parallel for many, lab pool §3.10) and
+  returns structured TEXT — the operator never holds raw images in its own context (cheap: each image
+  read once; accurate: no cross-file value mix-ups). Shared across surfaces: manager passport/receipts,
+  lab бланки, doctor documents.
 - **Q&A composer** — compose text+media → normalize/translate the text → confirm/edit/cancel → send
   by `file_id`. Used by BOTH the manager's `✍️ Написать` and the lab's native-reply answer (§5).
 - **Passport + status-caption renderer** — the "passport photo + 5-state status caption + N/M counter"
@@ -672,6 +676,79 @@ Brand-new (must build):
 | Mock-server | add ONLY `deleteForumTopic` + `hideGeneralForumTopic` (the rest already exist) |
 | `tests/lab/...` | unit + handler (MockTelegramBot) + E2E happy/no-show |
 | `docs/lab/general-board.md` + `docs/lab/system/general-board.md` | spec pair |
+
+## 3.16. Lab operator (the lab normalizer) — architecture (2026-06-24)
+
+The AI that runs inside the lab group. Consolidates the pieces scattered in §3.6 (intake), §3.7 (per-file
+replies), §3.8 (content guard) and §5 (Q&A) into one operator model — they are cross-referenced, not
+re-described.
+
+**One brain, a SEPARATE session per topic.** One rule set (one brain); each girl's personal topic and the
+`❓ Общие вопросы` topic is its OWN seat (its own session). The SAME brain pattern is reused by the doctor
+group later — only the surface/context + `OUTPUT-LANGUAGE` differ (lab = uz). Reuses the existing Opus
+engine (`claude_process_manager` / `claude_agent_sdk`); the brain file is English-only.
+
+**Reading files = a TOOL the operator calls, never inline.** The operator never reads images in its own
+growing context. When files arrive it calls a **read-file tool** that opens a **fresh isolated session per
+file** (parallel for many, from the lab pool §3.10) and returns the structured result as TEXT. Two wins:
+cheap (each image read exactly once, never re-sent in the operator's context) and accurate (no cross-file
+value mix-ups — «гемоглобин 180 — на этом бланке или на прошлом?»). This is §3.6's "one stateless Opus
+call per file, run in parallel" re-framed as an operator-callable tool — it IS the §2.2 shared vision
+service, and the SAME tool serves every surface (manager passport/receipts §4.2, lab бланки, doctor
+documents §13.9d).
+
+**Acting = tools too.** `record-analysis` (slot a recognized form into the panel) · `deliver-to-topic`
+(post a cleaned message into a topic / as a native reply). Vision = the model's eyes (inside the spawned
+read sessions); the tools = its hands.
+
+**Confirmation rule.** A recognized **analysis form is the ONLY thing that commits WITHOUT confirmation** —
+it is auto-slotted and the operator posts a per-file reply under it (`🟢 принял: гормоны Пролактин, Т4,
+ТТГ`, §3.7); reading is parallel/bulk, so a blocking confirm is impossible AND unwanted — the per-file
+reply IS the feedback (misread → re-send). **Everything else is a message → it goes through the normalizer
+confirm** (`✅ Подтверждаю / ✏️ Исправить / ◀ Отмена`).
+
+**The dispatcher — one path, no second machine (owner 2026-06-24).** The operator judges each arrival:
+- **Files alone** → read-file tool. A **form** → slot (no confirm). **Not a form** (receipt / selfie /
+  document) → NEVER a verdict «это не анализ»; instead the operator asks «Для менеджера? Что передать?» or
+  waits briefly for an explanation.
+- **File then text arriving separately** → **bundle** (склейка) the file + the text into ONE message; the
+  confirm screen shows the bundle so the human verifies it joined correctly.
+- **swipe-reply = «вот к этому»** — binds the message to whatever it points at, a question OR a document
+  (e.g. the doctor swipe-replies a forwarded form with «что это значит?»).
+- **Genuinely unsure** → ONE short question, never a wrong "not an analysis" verdict.
+
+**Two seats:**
+- **Girl's personal topic** — memory = THIS girl's topic history (uploads, Q&A, statuses), TEXT only (no
+  raw images). Reads + slots her бланки; answers HER manager.
+- **`❓ Общие вопросы`** — no specific girl → no slotting. Memory = ALL managers' general questions (each
+  carrying the asker's name) + their answers, so the operator routes an answer back to the manager who
+  asked. A lab-initiated general message (not an answer) → the operator asks «Кому передать — всем
+  менеджерам или конкретному?» → all / by name.
+
+**Answer ↔ manager binding:** swipe-reply (strong) → the exact question + its manager; else match against
+the topic history; unsure → «Это ответ на вопрос Айнуры “…”?»; the operator may also remind the lab of
+still-unanswered questions.
+
+**Cleanup (like Потенциальные §5).** The draft input + the confirm card are transient — deleted after `✅`;
+only the clean final message (a native reply in the topic) stays. The DB stores ONLY the final normalized
+message (+ `file_id`s), never the drafts.
+
+**Brain files (written 2026-06-24, English, tools-on setup):**
+`docs/lab/system/normalizer/lab-operator.md` (the operator) + `docs/lab/system/normalizer/lab-form-reader.md`
+(the read-file tool's per-file prompt). A non-form file → the operator asks immediately «For the manager?
+What to pass on?» (no wait-timer); the lab's reply bundles into one message.
+
+**Plan requirements the brain DEPENDS on (plumbing — not brain logic, must be built right):**
+1. **STATE carries the passport full name + today's date** (girl's topic) — else name-match and freshness
+   cannot run.
+2. **HISTORY marks each manager question open/answered** — else answer-vs-new-message is guessed for
+   free text (a swipe-reply is the reliable anchor; free text is not).
+3. **Name→panel-slot matching** — the form may name an analysis differently than the panel; the panel must
+   be in the operator's context and matching is fuzzy. The main slotting-accuracy point.
+4. **Confirm ownership in a shared group** — several lab members; a message's confirm belongs to the
+   member who started it, so another can't press `✅`.
+5. **Vision form/not-form is best-effort** — a foreign/odd form may be misjudged → the operator asks «for
+   the manager?» instead of slotting. Mitigated by the per-file reply + re-send. An honest limit, not a bug.
 
 ---
 
@@ -1390,6 +1467,16 @@ The 1st-doctor stage becomes a conduit to a SEPARATE **Russian** doctor group, m
 When analyses reach 🟢 «собрано», the 🥼 doctor-1 stage **auto-opens** and the girl is auto-dispatched to
 the doctor group. **ONLY for Сурмама / Сурмама+донор** (a pure Донор does NOT open doctor-1). The manager
 presses nothing.
+
+**Send gating by program (confirmed 2026-06-24).** The forward to the doctor carries the COMBINED full set
+(all collected analyses of the current cycle, not just the latest file) and fires only when that set is
+COMPLETE for the program:
+- **Сурмама** — no fluorography needed → forward as soon as the lab list is collected → **1st doctor**.
+- **Донор** — also needs the EXTERNAL fluorography (it comes from the manager, not our lab) → forward only
+  when the lab set AND the fluorography are both in → **2nd doctor** (the 1st doctor is not involved).
+- **Сурмама+донор** — lab set + fluorography → **both** doctors.
+All automatic (manager- and lab-independent); the lab only closes its list (§3.16), the
+combine-and-send-to-the-right-doctor happens downstream.
 
 ## 13.2. Doctor-1 line while at the doctor — 🔵 BLUE «ждём заключение» (manager-independent)
 
