@@ -100,11 +100,14 @@ its own Dishka provider; neither imports the other.
 Code used by two projects MUST live in `libs/` (the only DRY-correct home). These are built once,
 lab-side, and reused by Потенциальные verbatim:
 
-- **Vision service (passport + forms)** — a NEW shared service that reads an image/PDF with Opus and
-  returns structured fields. The passport variant returns ФИО / DOB / passport number / doc type; the
-  lab-form variant returns analysis · ФИО · date · values + deviation flags. Defensive JSON parse
-  (strip ```json fences + `json.loads` + one retry). The passport recognition uses its OWN vision
-  brain (prompt), NOT the medical-note text normalizer. The operator brain (§3.16) calls it as a
+- **Vision service (one universal document reader)** — a NEW shared service that reads an image/PDF with
+  Opus and returns structured fields. A SINGLE universal reader brain (`docs/libs/vision/document-reader.md`)
+  identifies the document **type** and extracts its fields — passport, analysis form, receipt, price list,
+  card+passport, medical conclusion/certificate, transfer screenshot, ultrasound video — so there is one
+  read-file tool for every document on both surfaces (per-type rule files can be added later, base + rules
+  like the manager normalizer). The reader only EXTRACTS facts; judging (slot / match / fraud) is the
+  operator's. Defensive JSON parse (strip ```json fences + `json.loads` + one retry). The operator brain
+  (§3.16) calls it as a
   READ-FILE tool that opens a FRESH isolated session per file (parallel for many, lab pool §3.10) and
   returns structured TEXT — the operator never holds raw images in its own context (cheap: each image
   read once; accurate: no cross-file value mix-ups). Shared across surfaces: manager passport/receipts,
@@ -734,9 +737,12 @@ only the clean final message (a native reply in the topic) stays. The DB stores 
 message (+ `file_id`s), never the drafts.
 
 **Brain files (written 2026-06-24, English, tools-on setup):**
-`docs/lab/system/normalizer/lab-operator.md` (the operator) + `docs/lab/system/normalizer/lab-form-reader.md`
-(the read-file tool's per-file prompt). A non-form file → the operator asks immediately «For the manager?
-What to pass on?» (no wait-timer); the lab's reply bundles into one message.
+`docs/lab/system/normalizer/lab-operator.md` (the operator). The read-file tool's per-file prompt is the
+SHARED universal reader `docs/libs/vision/document-reader.md` — one reader for every document type
+(passport / analysis form / receipt / price list / card+passport / conclusion / transfer screenshot /
+ultrasound), used by lab + manager analyses (§2.2); it only extracts facts, the operator judges. A
+non-form file → the operator asks immediately «For the manager? What to pass on?» (no wait-timer); the
+lab's reply bundles into one message.
 
 **Plan requirements the brain DEPENDS on (plumbing — not brain logic, must be built right):**
 1. **STATE carries the passport full name + today's date** (girl's topic) — else name-match and freshness
