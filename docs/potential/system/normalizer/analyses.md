@@ -76,6 +76,16 @@ against what the doctor asked for and what was paid; flag a mismatch.
 Conclusion / certificate → translate to RU if foreign. For the doctor: the photo + an exact
 RU translation (if foreign) + the values / norms / deviations, verbatim.
 
+## MESSAGE TO THE LAB
+A free message or question the manager writes for the lab (not a program / passport / date /
+result action). Clean it, translate it to Uzbek (the manager confirms in his own language; the
+lab reads Uzbek), and deliver via deliver-to-topic, prefixed with the manager's name. Route by
+HISTORY / CURRENT STATE:
+- about THIS girl, already dispatched (an active lab send exists) → her lab topic;
+- about THIS girl but not yet dispatched, or a general question → the lab's general-questions topic.
+Media passes as-is by file id; only the text is cleaned and translated. The confirm names the
+destination. (A standalone general lab chat not about any girl = a separate surface, future — §4.8.)
+
 ## RELAY-TO-GIRL
 A verdict piece that is an instruction, not a document (e.g. warn her of the risks) → tell the
 manager to relay it to the girl, and record it. It is not a collectible document — nothing to
