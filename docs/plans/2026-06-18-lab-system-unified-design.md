@@ -1097,7 +1097,7 @@ download, no LLM) but is real Telegram traffic on rapid toggling — acceptable,
 Covered in the consolidated §5 (Q&A). The manager's entry point: the `✍️ Написать` button on the active
 🧪 sub-card (and the 🧪 entry screen, §4.1).
 
-## 4.7a. Tab badge — unseen partner messages on the 💎 tab (3-row layout)
+## 4.7a. Unseen-message indicator (💬) — tab + list + card (3-row tab layout)
 
 The bottom tab row (`build_tab_row` in `libs/templates/main_keyboard.py`) changes from **one row of three
 emoji** to **three rows** (still emoji-only, no words), and the 💎 (Потенциальные) tab carries a badge
@@ -1116,8 +1116,20 @@ no unseen messages              3 girls with an unseen message
   later — deliberately NOT `🧪` / not per-group (so a second icon is never needed). It is about MESSAGES
   (Q&A) only — analysis / verdict statuses (пришла / собрано / не пришла / подходит …) do NOT touch the
   badge (those are seen passively on the card). **No `❌` / no-show icon** on the tab (owner 2026-06-18).
-- **Reset = per girl, on opening her card.** When the manager opens a girl's card and sees the message,
-  her contribution drops off `N`; all seen → the badge disappears (just `[💎]`).
+**Per-girl indicator (the SAME 💬, propagated down every level so the manager always sees where to drill,
+owner 2026-06-24):**
+- **List row** — right of the name, space-separated: `👩 Камила Каримова 💬2`.
+- **Card — main button** — analyses / doctor / treatment sit behind the track-B button `🧪🥼🤒`; if any of
+  them has an unseen message, that button carries the bubble: `🧪🥼🤒 💬2`.
+- **Card — sub-card** — inside, the specific section's button carries it: `🧪 💬` (analyses) / `🥼 💬`
+  (doctor) / `🤒 💬` (treatment) — so he opens the right section, then `✍️ Написать` / `📜 История`.
+- **Count rule everywhere:** one unseen → `💬` (no number), two+ → `💬N`. (On the tab N = number of
+  GIRLS; on a girl's row/buttons N = her own unseen messages.)
+
+- **Reset = on READING, NOT on opening the card** (supersedes the earlier "reset on opening her card").
+  Reading a section's message (opening its `📜 История` / the section where it shows) clears that
+  section's bubble; when all of a girl's sections are read → her list bubble disappears and she drops from
+  the tab count `N`.
 - **Pull, not push** — the badge is only visible when the manager himself opens the bot; nothing is
   pushed to him (the no-pings invariant holds — owner re-confirmed 2026-06-24, option (a)).
 - **Colours/blocking unchanged** — active tab green, inactive blue, blocked red (`build_tab_row` logic);
