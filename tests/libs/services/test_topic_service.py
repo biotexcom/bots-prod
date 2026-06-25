@@ -70,3 +70,40 @@ async def test_rebuild_skips_stale_file_without_crashing(
         files=[FileRef("stale", "document", "a"), FileRef("ok", "document", "b")],
     )
     assert calls["n"] == 2  # both attempted; stale handled
+
+
+# ---- MED0 D6: sweep ------------------------------------------------------------
+
+from datetime import datetime  # noqa: E402
+
+from libs.services.topic_service import OverdueTopic  # noqa: E402
+
+
+class _FakeSource:
+    def __init__(self, items):
+        self._items = items
+
+    async def overdue(self, now):
+        return self._items
+
+
+async def test_sweep_deletes_only_deletable(redis_client, mock_bot):
+    svc = TopicService(mock_bot.bot, redis_client)
+    keep = await svc.ensure_personal_topic(group_id=GROUP_ID, key="send:open", name="open")
+    drop = await svc.ensure_personal_topic(group_id=GROUP_ID, key="send:done", name="done")
+    source = _FakeSource(
+        [
+            OverdueTopic(
+                group_id=GROUP_ID, thread_id=keep, key="send:open", is_deletable=False
+            ),
+            OverdueTopic(
+                group_id=GROUP_ID, thread_id=drop, key="send:done", is_deletable=True
+            ),
+        ]
+    )
+    deleted = await svc.sweep(source, now=datetime(2026, 6, 25, 12))
+    assert deleted == 1
+    # the kept (round still open) topic is untouched
+    assert await redis_client.get(svc._thread_key(GROUP_ID, "send:open")) is not None
+    # the deleted topic's thread cache is cleared
+    assert await redis_client.get(svc._thread_key(GROUP_ID, "send:done")) is None

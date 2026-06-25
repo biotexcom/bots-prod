@@ -11,6 +11,8 @@ the asyncpg-backed adapter lands with the lab project — no cross-project impor
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import datetime
+from typing import Protocol
 
 import structlog
 from aiogram import Bot
@@ -28,6 +30,23 @@ class FileRef:
     file_id: str
     kind: str  # "document" | "photo" | "video"
     caption: str
+
+
+@dataclass(frozen=True, slots=True)
+class OverdueTopic:
+    group_id: int
+    thread_id: int
+    key: str
+    # caller already applied round-open / unanswered-question / 24h gating
+    is_deletable: bool
+
+
+class OverdueTopicSource(Protocol):
+    """The DB-fallback sweep source (design §3.4). LAB1 supplies the asyncpg
+    adapter; MED0 tests with an in-memory fake. DB is the truth, Redis only
+    accelerates."""
+
+    async def overdue(self, now: datetime) -> list[OverdueTopic]: ...
 
 
 def _is_thread_gone(exc: TelegramBadRequest) -> bool:
@@ -143,6 +162,28 @@ class TopicService:
         logger.info(
             "topic_restored", group_id=group_id, thread_id=thread_id, files=len(files)
         )
+
+    async def arm_delete_timer(self, *, group_id: int, key: str, seconds: int) -> None:
+        """Redis fast-path marker (design §3.4). The sweep is the DB-fallback +
+        startup safety net, so a lost Redis key never litters the group."""
+        await self._redis.set(f"topic:dueat:{group_id}:{key}", "1", ex=seconds)
+
+    async def sweep(self, source: OverdueTopicSource, *, now: datetime) -> int:
+        """Delete every overdue + deletable topic; clear its thread cache. A
+        non-deletable topic (round open / unanswered question) is skipped. A
+        topic whose delete FAILED keeps its mark for the next sweep."""
+        deleted = 0
+        for item in await source.overdue(now):
+            if not item.is_deletable:
+                continue
+            ok = await self.delete_topic(
+                group_id=item.group_id, thread_id=item.thread_id
+            )
+            if ok:
+                await self._redis.delete(self._thread_key(item.group_id, item.key))
+                deleted += 1
+        logger.info("topic_sweep_run", deleted=deleted, now=now.isoformat())
+        return deleted
 
     async def _send_one(self, group_id: int, thread_id: int, ref: FileRef) -> None:
         common = {
