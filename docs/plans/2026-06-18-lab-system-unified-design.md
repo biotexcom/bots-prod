@@ -71,6 +71,15 @@
     (единообразно обе доски — `🧪 Анализы` и `🥼 Заключения`) → на доске видна цепочка раундов
     (хронология). `📂 Топик` открывает тот же топик девушки/отправки. (Вариант A — новая карточка =
     сигнал «заметь новые анализы».)
+14. **ЕДИНЫЙ формат карточки ▸ + меньше цвета (2026-06-25).** Текст в ▸ форматируется ОДИНАКОВО на всех
+    поверхностях (врач / анализы / лечение / деньги) — структура как у экрана подтверждения: жирные
+    заголовки (вердикт / «Лечение» / «Анализы»), каждое со своей строки, в конце жирная строка «что
+    сделать/собрать» (для денег — куски для СВЕРКИ: фото карта+паспорт + скрин перевода бухгалтера, не
+    «сколько переведём»); простыми словами, БЕЗ внутренних ярлыков (сценарии оплаты, имена флагов, «ночной
+    аудит»). Канон — `formatting.md §8`. **Линия лечения 🤒 — БЕЗ красного:** 🟡 ЖЁЛТЫЙ пока активно
+    (деньги в процессе — норма), 🟢 ЗЕЛЁНЫЙ когда завершено; что не хватает — в жирном тексте ▸, не цветом
+    (владелец дальтоник). Красный остаётся только для терминального (отказ врача = глобальный стоп, не
+    пришла). На менеджера ничего не вешается, пока реальный перевод не уйдёт сверх назначенного.
 
 **Статус (правда):** лаборатория (LAB1/LAB2) + проводка менеджера (D1–D8) + врачебный конвейер (§13) +
 «Другое» (§13.10) — **СПРОЕКТИРОВАНЫ на бумаге** (этот док + мозг-файлы). **В КОДЕ НЕ ПОСТРОЕНО.** Осталось
@@ -1941,13 +1950,16 @@ passport in the girl's topic (synced, §13.7c), using a COLOURED circle (colour 
 Before the verdict the caption is just `🤰 Каримова Камила · 28 мая` (no tail). Detail / reason / extra
 prescription rides in the `▸` expandable under the caption.
 
-## 13.9c. Treatment line circle on the manager card — 🔴 RED while it can't be closed
+## 13.9c. Treatment line circle on the manager card — 🟡 YELLOW active, 🟢 GREEN done (NO red)
 
-On the manager card the treatment 🤒 line carries (colour names written out):
-- **🔴 RED** — something is missing (паспорт+карта / оплата / чеки) OR a violation → **cannot be closed**;
-- **🟡 YELLOW** — everything collected, treatment is running;
-- **🟢 GREEN** — completed (closed; only possible when nothing was missing).
-Closing (🟢) is impossible while the line is 🔴 (§13.7d closing gate).
+Owner decision 2026-06-25: **the treatment line has NO red** (the owner is red-green colourblind — an
+extra colour only hurts; what is missing is shown in the **bold ▸ text**, which he reads). Just:
+- **🟡 YELLOW** — treatment ACTIVE (running; money may still be pending — that's normal, the ▸ lists what
+  is still needed in bold);
+- **🟢 GREEN** — completed (closed; only possible when nothing is missing and the money is reconciled).
+Closing (🟢) is still blocked while anything required is missing (§13.7d closing gate) — but the block is
+conveyed by the **bold ▸ «нужно …» line**, NOT by a red circle. (Red stays ONLY for genuinely terminal /
+blocking states elsewhere — a doctor reject = global stop, a lab no-show.)
 
 ## 13.9d. Translation of partner documents (заключения / analyses) → Russian for our doctor
 

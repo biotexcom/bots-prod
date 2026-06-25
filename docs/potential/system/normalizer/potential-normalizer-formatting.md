@@ -39,3 +39,16 @@ wording as-is.
   Before returning, scan every character; rewrite any Cyrillic word in
   Latin script.
 - Both languages must convey identical meaning.
+
+## 8. Manager card ▸ — ONE unified format (all surfaces)
+The expandable ▸ on the manager card is formatted IDENTICALLY whoever wrote it —
+doctor verdict, treatment, analyses, money. Structured like the confirm screen:
+- each item on its OWN line; **bold headers** — the verdict word, the treatment
+  header, the analyses/re-take header (in the manager's language);
+- then the status / details (human prose, every medical detail verbatim);
+- then a final **bold line of what the manager must still DO or collect next**
+  (e.g. the pieces to RECONCILE: the card+passport photo + the accountant's
+  transfer screenshot — named so they can be matched, not "how much we send");
+- plain human words, understood on the FIRST read. **NO internal labels** —
+  scenario tags (SELF / REIMBURSE / PREPAY or their translations), flag names,
+  the "nightly audit" — those are under-the-hood, NEVER on the card.
