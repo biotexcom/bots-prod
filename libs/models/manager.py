@@ -26,4 +26,7 @@ class Manager(BaseModel):
     sip_line: str | None = None
     role: ManagerRole
     is_active: bool
+    # Lab scoping (design §8): the lab this `laboratory` operator is bound to.
+    # NULL for every non-lab manager. Multi-lab ready (key into LAB_REGISTRY).
+    lab_id: int | None = None
     created_at: datetime
