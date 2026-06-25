@@ -90,7 +90,14 @@ Concrete extraction principles for the build — keep these, they prevent duplic
    `⏳ ждёт распознавания` + APScheduler auto-retry + throttled error-topic from §3.10) — do NOT build a new
    mechanism; the auto-send is the same "fire, queue on failure, retry, surface to error-topic" shape.
 5. **`libs/lab_link` ports are the ONLY cross-project seam** (monorepo boundary, drift-locked): potential
-   and lab/doctor never import each other; coupling is the `LabDispatcher` / `CandidateLabSink` Protocols.
+   and lab/doctor never import each other; coupling is the `LabDispatcher` / `CandidateLabSink` Protocols
+   (an analogous doctor-link port pair covers the doctor side).
+6. **`lab/` and `doctor/` are SEPARATE projects** (distinct entities — each holds its OWN specifics; the
+   owner can add lab-only or doctor-only logic to its project). `potential/` = the manager side. The COMMON
+   machinery (topic engine, `TopicGroupGuard`, `read_file`, composer, surface registry, passport/caption
+   renderer) lives in `libs/` and is reused by BOTH — so a partner group = a thin project (its own
+   specifics) + a brain + a registry row, NEVER a copy of the other. No cross-project imports; all coupling
+   via `libs/` ports.
 
 ## 0d. Per-phase acceptance test — MANDATORY (after post-work, fresh session)
 
