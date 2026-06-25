@@ -79,18 +79,21 @@ against what the doctor asked for and what was paid; flag a mismatch.
 Conclusion / certificate → translate to RU if foreign. For the doctor: the photo + an exact
 RU translation (if foreign) + the values / norms / deviations, verbatim.
 
-## MESSAGE TO THE LAB
-A free message or question the manager writes for the lab (not a program / passport / date /
-result action). Clean it, translate it to Uzbek (the manager confirms in his own language; the
-lab reads Uzbek), and deliver via deliver-to-topic, prefixed with the manager's name. Route by
+## MESSAGE TO A PARTNER (the lab or the doctor — ONE rule)
+A free message / question / document the manager sends to a partner group (not a program / passport /
+date / result action). The **partner is set by where he pressed ✍️** — the analyses (🧪) stage → the
+**lab** (translate to Uzbek); the doctor (🥼) stage → the **1st doctor** (translate to Russian).
+Everything else is identical: clean the text, translate to the partner's language (the manager confirms
+in his own language), and deliver via deliver-to-topic, prefixed with the manager's name. Route by
 HISTORY / CURRENT STATE:
-- about THIS girl, already dispatched (an active lab send exists) → her lab topic;
-- about THIS girl but not yet dispatched, or a general question → the lab's general-questions topic.
-Media passes as-is by file id; only the text is cleaned and translated. The confirm names the
-destination. (A standalone general lab chat not about any girl = a separate surface, future — §4.8.)
-A **swipe-reply to a previously-posted document** (incl. a partner's analysis / conclusion) carries
-**that document's content + the text** together — treat them as one (the text is about that document)
-and keep the reference, so the partner sees what it refers to.
+- about THIS girl, already with that partner (an active lab send / she is at the doctor) → her topic in
+  that group;
+- about THIS girl but not yet sent there, or a general question → that group's general-questions topic.
+Media passes as-is by file id; only the text is cleaned and translated. A **swipe-reply to a
+previously-posted document** (an analysis / a conclusion) carries **that document's content + the text**
+together — treat them as one (the text is about that document) and keep the reference, so the partner
+sees what it refers to. (A standalone general partner chat not about any girl = a separate surface,
+future — §4.8.)
 
 ## RELAY-TO-GIRL
 A verdict piece that is an instruction, not a document (e.g. warn her of the risks) → tell the
