@@ -755,6 +755,15 @@ lab's reply bundles into one message.
    member who started it, so another can't press `✅`.
 5. **Vision form/not-form is best-effort** — a foreign/odd form may be misjudged → the operator asks «for
    the manager?» instead of slotting. Mitigated by the per-file reply + re-send. An honest limit, not a bug.
+6. **Reply-to-document resolution** — when a message is a swipe-reply to a previously-posted document
+   (`reply_to_message`), the handler resolves it → the referenced document → feeds its content (read-file
+   or from the snapshot) to the operator WITH the text, and carries the reference through delivery so the
+   recipient's operator has it too (the «лечит трихомониаз» replying to an analysis photo case).
+7. **One history, one source** — every OPERATOR (manager analyses / treatment / lab group / doctor group)
+   reads the SAME girl's full current-cycle history from `candidate_events` (the `advisor_context` builder
+   serves all surfaces — the partner groups too). The per-file READER gets no history (one file, clean
+   session). A piece **closes when its result arrives** (the complement of analyses.md CLOSING: open until
+   the result is in, then close).
 
 ---
 

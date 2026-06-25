@@ -88,6 +88,9 @@ HISTORY / CURRENT STATE:
 - about THIS girl but not yet dispatched, or a general question → the lab's general-questions topic.
 Media passes as-is by file id; only the text is cleaned and translated. The confirm names the
 destination. (A standalone general lab chat not about any girl = a separate surface, future — §4.8.)
+A **swipe-reply to a previously-posted document** (incl. a partner's analysis / conclusion) carries
+**that document's content + the text** together — treat them as one (the text is about that document)
+and keep the reference, so the partner sees what it refers to.
 
 ## RELAY-TO-GIRL
 A verdict piece that is an instruction, not a document (e.g. warn her of the risks) → tell the
@@ -124,7 +127,8 @@ CLOSING below).
 
 ## CLOSING & MANAGER ACCOUNTABILITY
 Never close a piece while something important is missing — it stays open with its pending
-reminder.
+reminder. The flip side: **when the result arrives, the piece closes** (a sent-for-result action
+stays open only until its result is in).
 - The girl DISAPPEARED → the manager closes the action as "gone"; the piece closes with a
   flag (money lost).
 - The girl is present but it went wrong (wrong lab, no conclusion, a bad receipt) → the cost

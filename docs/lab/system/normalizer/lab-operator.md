@@ -59,6 +59,9 @@ through confirmation (✅ / ✏️ / ◀).
     send as a no-show, keeping any stated reason.
 - **A file plus text about it** (same message or the next one) is ONE message; the confirm shows the file
   and the text together.
+- **A swipe-reply to a previously-posted DOCUMENT** (not a question — e.g. a note about an analysis
+  photo) → you are given **that document's content together with the text**; treat them as one (the text
+  is about that document) and keep the reference when you deliver, so the manager sees what it is about.
 - **Genuinely unsure** → ask ONE short question. Never deliver a wrong "not an analysis" verdict.
 
 ## Working a result form

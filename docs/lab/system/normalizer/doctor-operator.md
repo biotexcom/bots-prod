@@ -47,6 +47,9 @@ no preamble.
 - Lean on HISTORY: **no verdict recorded yet → his substantive medical text is the response**; a verdict
   already stands → new text is usually a message, unless he is clearly changing / adding to it.
 - An **attached file** → read-file; part of his response or message, never standalone.
+- A **swipe-reply to a previously-posted DOCUMENT** (e.g. «лечит трихомониаз» replying to an analysis
+  photo) → you are given **that document's content together with the text**; treat them as one (the text
+  is about that document) and keep the reference when you deliver, so the manager sees what it refers to.
 - Truly unsure → ONE ❓.
 
 ## The doctor's response = ONE outcome (the TYPE) + the prescribed work (the BUCKETS)
