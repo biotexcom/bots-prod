@@ -1,0 +1,46 @@
+import importlib
+import json
+from unittest.mock import AsyncMock
+
+from libs.mcp.registry import all_tools, clear_registry
+from libs.models.enums import ManagerRole, Surface
+from libs.services.document_reader import DocumentFacts
+
+
+def test_read_file_registers_with_caller_surfaces():
+    import libs.mcp.tools.read_file as rf
+
+    # Initial import may already have registered the tool (collection order);
+    # clear THEN reload so the module's register_tool runs exactly once.
+    clear_registry()
+    importlib.reload(rf)
+    tool = next(t for t in all_tools() if t.name == "read_file")
+    assert tool.roles == frozenset()
+    assert tool.surfaces == frozenset(
+        {Surface.LAB_OPERATOR, Surface.DOCTOR_OPERATOR, Surface.MANAGER_ANALYSES}
+    )
+    clear_registry()
+
+
+async def test_read_file_run_resolves_service_from_container(make_tool_context):
+    import libs.mcp.tools.read_file as rf
+
+    # Initial import may already have registered the tool (collection order);
+    # clear THEN reload so the module's register_tool runs exactly once.
+    clear_registry()
+    importlib.reload(rf)
+    tool = next(t for t in all_tools() if t.name == "read_file")
+
+    svc = AsyncMock()
+    svc.read.return_value = DocumentFacts(
+        doc_type="analysis_form", fields={"hemoglobin": "120"}, parse_ok=True, raw="{}"
+    )
+    ctx = make_tool_context(role=ManagerRole.LABORATORY, surface=Surface.LAB_OPERATOR)
+    ctx.container.get = AsyncMock(return_value=svc)
+
+    result = await tool.run({"prompt": "read this form"}, ctx)
+    payload = json.loads(result["content"][0]["text"])
+    assert payload["doc_type"] == "analysis_form"
+    assert payload["fields"]["hemoglobin"] == "120"
+    assert "is_error" not in result
+    clear_registry()

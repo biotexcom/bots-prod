@@ -1,0 +1,71 @@
+"""The `read_file` MCP tool — the operators' hands for reading documents
+(design §4 / reuse §1.4). Self-registers at import (like potential/mcp_tools.py).
+
+Gated to the CALLER surfaces (the operators that read documents), NOT to
+DOCUMENT_READER itself (that is the spawn TARGET — it does not call the tool).
+In MED0 none of these surfaces ship, so the tool is registered + surface-gated
+but UNREACHABLE in prod; LAB2's lab_operator is the first caller. The service is
+tested directly (Task 7); the gate via the synthetic surface set (Task 5).
+"""
+
+from __future__ import annotations
+
+import json
+from typing import Any
+
+import structlog
+
+from libs.mcp.registry import AssistantTool, ToolContext, ToolResult, register_tool
+from libs.models.enums import Surface
+from libs.services.document_reader import DocumentReaderService
+
+logger = structlog.get_logger(__name__)
+
+_INPUT_SCHEMA: dict[str, Any] = {
+    "type": "object",
+    "properties": {
+        "prompt": {
+            "type": "string",
+            "description": "What to read + which document is attached this turn.",
+        }
+    },
+    "required": ["prompt"],
+}
+
+
+async def _run(args: dict[str, Any], ctx: ToolContext) -> ToolResult:
+    # Resolve from the APP parent container — NEVER the closed REQUEST
+    # sub-container (the MCP1 lesson; reuse §8).
+    service = await ctx.container.get(DocumentReaderService)
+    facts = await service.read(
+        telegram_id=ctx.telegram_id, prompt=str(args.get("prompt", ""))
+    )
+    return {
+        "content": [
+            {
+                "type": "text",
+                "text": json.dumps(
+                    {
+                        "doc_type": facts.doc_type,
+                        "fields": facts.fields,
+                        "parse_ok": facts.parse_ok,
+                    },
+                    ensure_ascii=False,
+                ),
+            }
+        ]
+    }
+
+
+register_tool(
+    AssistantTool(
+        name="read_file",
+        description="Read an attached document (passport / analysis form / receipt / conclusion) and return structured facts.",
+        input_schema=_INPUT_SCHEMA,
+        roles=frozenset(),  # not role-gated — surface-gated only
+        run=_run,
+        surfaces=frozenset(
+            {Surface.LAB_OPERATOR, Surface.DOCTOR_OPERATOR, Surface.MANAGER_ANALYSES}
+        ),
+    )
+)
