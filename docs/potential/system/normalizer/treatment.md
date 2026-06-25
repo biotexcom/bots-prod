@@ -40,6 +40,7 @@ Treatment done → she **re-takes analyses** (the analyses surface) → the resu
 for a new verdict. The manager runs the re-take via analyses; the loop continues there.
 
 ## Output — the manager card 🤒 ▸
-Plain human paragraphs, **bold** whatever is missing / a violation: the medical essence (drugs / what to
-re-take) + the timing + the money & receipt status + warnings, accumulated. No labels with colons, no meta,
-nothing invented, nothing dropped.
+Plain human paragraphs: the medical essence (drugs / what to re-take) + the timing + the money & receipt
+status, accumulated. **Bold = what the manager must still DO or collect next** (e.g. card+passport still
+needed, waiting for the receipt for X, waiting for our refund) — or a violation. No labels with colons, no
+meta, nothing invented, nothing dropped.
