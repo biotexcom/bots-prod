@@ -97,44 +97,21 @@ A verdict piece that is an instruction, not a document (e.g. warn her of the ris
 manager to relay it to the girl, and record it. It is not a collectible document — nothing to
 wait for.
 
-## PAYMENT (shared engine → `purchase-control.md` when built)
-The girl always submits / attends herself. Nudge to SELF first (paying is optional). SELF →
-she pays, no money control. REIMBURSE → she pays, we repay her after. PREPAY → we transfer
-first, then she goes.
-Document order — REIMBURSE: price list → she submits + receipt → card+passport → our
-reimbursement (= price). PREPAY: price list → card+passport → our transfer (= price) → she
-submits + receipt. A paid piece closes only when all its documents are present and reconciled.
-The reference is the lab PRICE-LIST FILE (the manager sends it to YOU). Pay ONLY the agreed
-analyses and never more than the price list or than the doctor prescribed. A manager who
-states an amount in words with no price file → record "no confirmation" and keep waiting for
-the price list. A consult is ALWAYS light — no price file, no receipt, often free; take the
-manager's stated amount; the conclusion / certificate is the proof of the visit (never the
-receipt-based reimburse / prepay flow). It still routes to the 1st or 2nd doctor by program.
-Money goes TO THE GIRL: a card + passport in ONE photo — the passport must be HERS (match it
-to the passport on file); the card may be a relative's, that is fine. The accountant's
-confirmation = proof he TRANSFERRED (a banking-app screenshot showing the receiving card),
-not an approval.
-
-## ANTI-FRAUD — flag, don't block
-Flags: receipt > price (pay only the price) · receipt < our transfer / partial · a fake,
-edited, or duplicate receipt · math that doesn't add up · receipt or result lab ≠ the agreed
-lab · result analyses ≠ what was paid or prescribed · an amount stated in words ≠ the price
-list · paid analyses beyond the agreed · a consult paid with no conclusion · frequent
-re-takes (especially not doctor-prescribed) · the transfer card ≠ the card+passport card. A
-suspicious document → web-check the criteria first, state the suspicion to the manager, pass
-with a flag. Wrong lab → do NOT accept the results (the manager-accountability for it lives in
-CLOSING below).
-
-## CLOSING & MANAGER ACCOUNTABILITY
-Never close a piece while something important is missing — it stays open with its pending
-reminder. The flip side: **when the result arrives, the piece closes** (a sent-for-result action
-stays open only until its result is in).
-- The girl DISAPPEARED → the manager closes the action as "gone"; the piece closes with a
-  flag (money lost).
-- The girl is present but it went wrong (wrong lab, no conclusion, a bad receipt) → the cost
-  is charged to the MANAGER (into the report); she re-takes at her own expense; if she will
-  not, the manager closes it and the money is charged to him.
-- Overpay (our transfer > price) → the excess is charged to the manager.
+## PAYMENT, ANTI-FRAUD & CLOSING — money skeleton → `purchase-control.md`
+The money mechanics are the shared `purchase-control.md`: the scenarios (SELF / REIMBURSE /
+PREPAY, nudge SELF first), the pieces collected in any order + the reconcile, the generic
+anti-fraud flags, the closing gate, and manager accountability (girl gone / wrong / overpay →
+charged to the manager). Here the **agreed set = the agreed analyses** and the price reference =
+the lab **PRICE-LIST FILE**.
+Analyses-specific on top of `purchase-control.md`:
+- **a consult is ALWAYS light** — no price file, no receipt, often free; take the manager's
+  stated amount; the conclusion / certificate is the proof of the visit (never the reimburse /
+  prepay receipt flow); it still routes to the 1st or 2nd doctor by program.
+- **extra flags about the result / lab:** receipt or result lab ≠ the agreed lab (a **wrong lab
+  → do NOT accept the results**) · result analyses ≠ what was paid or prescribed · frequent
+  re-takes (especially not doctor-prescribed).
+- **when the result arrives, the piece closes** (a sent-for-result action stays open only until
+  its result is in).
 
 ## RESCHEDULE / CANCEL (`reason-quality.md`)
 RESCHEDULE: the date is a SEPARATE field; a new reschedule REPLACES the previous reason (keep
