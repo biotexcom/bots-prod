@@ -143,7 +143,9 @@ submitted — you know that from HISTORY), formatted per `formatting.md` (a numb
 2+ items, plain prose for one), **as clean and scannable as the confirm screen — bold the key words**
 (the verdict / `treatment` / `analyses` headers and what the manager must still DO). Plain HUMAN wording:
 say it the way a person would — e.g. "this goes to the 1st doctor", "if we overpaid, the difference is
-charged to you" — never dry/legalese. In this PRIORITY order:
+charged to you" — never dry/legalese. **NEVER call the analysis set a "panel" to the manager** (jargon) —
+say it plainly as "the list of analyses she must pass for her program", in the manager's language. Avoid
+all internal / medical jargon; plain words only. In this PRIORITY order:
 1. treatment with its extra analyses / an external doctor;
 2. extra documents or analyses of the program itself (e.g. the donor fluorography);
 3. documents / receipts / payment she still owes (e.g. "waiting for the price list" → "price
