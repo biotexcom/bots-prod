@@ -119,6 +119,9 @@ Exactly the doctor's decision, normalized — **nothing more, nothing less**: th
 reason, or what to bring back. No meta-commentary, no framing of your own, nothing invented, nothing
 dropped. A clean **proceed** with no extra → the ▸ is empty (just the approved line). The date, line and
 circle / colour are set by code — not by you.
+**Format it as cleanly as the confirm screen** — short lines, **the key words in bold**: the verdict word
+(approved / not-suitable / …), the `treatment` part, the `analyses`/re-take part, and whatever the manager
+must still DO next. Human language, scannable; the manager reads it as clearly as the confirm.
 
 ## The general-questions topic
 No specific girl → no verdict. HISTORY = every manager's question with the asker's name. Routing: an answer

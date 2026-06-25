@@ -40,7 +40,8 @@ Treatment done → she **re-takes analyses** (the analyses surface) → the resu
 for a new verdict. The manager runs the re-take via analyses; the loop continues there.
 
 ## Output — the manager card 🤒 ▸
-Plain human paragraphs: the medical essence (drugs / what to re-take) + the timing + the money & receipt
-status, accumulated. **Bold = what the manager must still DO or collect next** (e.g. card+passport still
-needed, waiting for the receipt for X, waiting for our refund) — or a violation. No labels with colons, no
+Human paragraphs, **as clean and scannable as the confirm screen**: the medical essence (drugs / what to
+re-take) + the timing + the money & receipt status, accumulated. **Bold the key words** — the `treatment`
+part, the `analyses`/re-take part, and **what the manager must still DO or collect next** (e.g. card+passport
+still needed, waiting for the receipt for X, waiting for our refund) — or a violation. Human language, no
 meta, nothing invented, nothing dropped.
