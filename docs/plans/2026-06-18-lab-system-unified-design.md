@@ -762,11 +762,19 @@ lab's reply bundles into one message.
    (`reply_to_message`), the handler resolves it → the referenced document → feeds its content (read-file
    or from the snapshot) to the operator WITH the text, and carries the reference through delivery so the
    recipient's operator has it too (the «лечит трихомониаз» replying to an analysis photo case).
-7. **One history, one source** — every OPERATOR (manager analyses / treatment / lab group / doctor group)
-   reads the SAME girl's full current-cycle history from `candidate_events` (the `advisor_context` builder
-   serves all surfaces — the partner groups too). The per-file READER gets no history (one file, clean
-   session). A piece **closes when its result arrives** (the complement of analyses.md CLOSING: open until
-   the result is in, then close).
+7. **One history source, role-scoped slices** — ONE source (`candidate_events`, current cycle), but each
+   OPERATOR gets the slice for its ROLE: the **manager** — everything; the **doctor** — the medical
+   history (analyses values/deviations, verdicts, treatment, his Q&A); the **lab** — ONLY its own part
+   (its uploads + its Q&A). The lab is an EXTERNAL partner (not our staff) and **must not see onward
+   routing or the doctor's decisions** — it knows only: upload analyses, answer questions, ask questions.
+   The per-file READER gets no history (one file, clean session). A piece **closes when its result
+   arrives** (the complement of analyses.md CLOSING).
+8. **Old manager-entered doctor actions are superseded by the conduit** — `actions.md` («doctor rejected
+   the candidate» / «reschedule doctor visit» / «second doctor rejected» / «reschedule second doctor
+   visit») and `pipeline-knowledge.md` §6–7 describe the manager ENTERING the verdict. In the conduit the
+   manager enters nothing — the doctor GROUP produces the verdict and the partner-group events set the
+   statuses (came / no-show / collecting / awaiting-verdict). Reconcile (trim/rewrite those) **at build /
+   Execute**, NOT now — the old flow still runs in production until the conduit ships.
 
 ---
 
