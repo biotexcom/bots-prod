@@ -20,6 +20,7 @@ from tests.mock_server.methods import (
     handle_answer_callback_query,
     handle_close_forum_topic,
     handle_create_forum_topic,
+    handle_delete_forum_topic,
     handle_delete_message,
     handle_delete_messages,
     handle_edit_forum_topic,
@@ -31,6 +32,7 @@ from tests.mock_server.methods import (
     handle_get_my_description,
     handle_get_my_name,
     handle_get_my_short_description,
+    handle_hide_general_forum_topic,
     handle_pin_chat_message,
     handle_reopen_forum_topic,
     handle_send_chat_action,
@@ -177,6 +179,10 @@ class FakeTelegramServer:
             "editForumTopic": lambda d: handle_edit_forum_topic(d, chat_state),
             "closeForumTopic": lambda d: handle_close_forum_topic(d, chat_state),
             "reopenForumTopic": lambda d: handle_reopen_forum_topic(d, chat_state),
+            "deleteForumTopic": lambda d: handle_delete_forum_topic(d, chat_state),
+            "hideGeneralForumTopic": lambda d: handle_hide_general_forum_topic(
+                d, chat_state
+            ),
             # Chat operations
             "pinChatMessage": lambda d: handle_pin_chat_message(d, chat_state),
             # Bot profile (Phase S8) — set + get pairs share BotProfile state

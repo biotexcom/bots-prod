@@ -2,12 +2,14 @@
 Forum topic and chat-related API method handlers.
 
 Handles: createForumTopic, editForumTopic, closeForumTopic, reopenForumTopic,
-         pinChatMessage, getFile
+         deleteForumTopic, hideGeneralForumTopic, pinChatMessage, getFile
 
 Telegram Bot API v9.4 (2026):
 - createForumTopic returns ForumTopic object
   {message_thread_id, name, icon_color, icon_custom_emoji_id}
 - editForumTopic, closeForumTopic, reopenForumTopic return True
+- deleteForumTopic returns True; unknown thread → "message thread not found"
+- hideGeneralForumTopic returns True
 - pinChatMessage returns True
 - getFile returns File object {file_id, file_unique_id, file_size, file_path}
 """
@@ -170,6 +172,52 @@ def handle_reopen_forum_topic(
         chat_id,
         message_thread_id,
     )
+
+    return make_true_response()
+
+
+def handle_delete_forum_topic(
+    data: dict[str, Any],
+    chat_state: ChatState,
+) -> dict[str, Any]:
+    """Handle deleteForumTopic API call.
+
+    Telegram API: https://core.telegram.org/bots/api#deleteforumtopic
+    Returns True on success; unknown thread → "message thread not found".
+    """
+    chat_id = _safe_int(data.get("chat_id"))
+    message_thread_id = _safe_int(data.get("message_thread_id"))
+
+    if chat_id is None or message_thread_id is None:
+        return make_error_response(
+            "Bad Request: chat_id and message_thread_id are required"
+        )
+
+    if not chat_state.delete_forum_topic(chat_id, message_thread_id):
+        return make_error_response("Bad Request: message thread not found")
+
+    logger.debug("deleteForumTopic: chat=%d, thread=%d", chat_id, message_thread_id)
+
+    return make_true_response()
+
+
+def handle_hide_general_forum_topic(
+    data: dict[str, Any],
+    chat_state: ChatState,
+) -> dict[str, Any]:
+    """Handle hideGeneralForumTopic API call.
+
+    Telegram API: https://core.telegram.org/bots/api#hidegeneralforumtopic
+    Returns True on success.
+    """
+    chat_id = _safe_int(data.get("chat_id"))
+
+    if chat_id is None:
+        return make_error_response("Bad Request: chat_id is required")
+
+    chat_state.hide_general_forum_topic(chat_id)
+
+    logger.debug("hideGeneralForumTopic: chat=%d", chat_id)
 
     return make_true_response()
 

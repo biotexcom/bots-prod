@@ -9,8 +9,10 @@ from tests.mock_server.methods.chat_action import handle_send_chat_action
 from tests.mock_server.methods.forum import (
     handle_close_forum_topic,
     handle_create_forum_topic,
+    handle_delete_forum_topic,
     handle_edit_forum_topic,
     handle_get_file,
+    handle_hide_general_forum_topic,
     handle_pin_chat_message,
     handle_reopen_forum_topic,
 )
@@ -44,9 +46,11 @@ __all__ = [
     "handle_answer_callback_query",
     "handle_close_forum_topic",
     "handle_create_forum_topic",
+    "handle_delete_forum_topic",
     "handle_delete_message",
     "handle_delete_messages",
     "handle_edit_forum_topic",
+    "handle_hide_general_forum_topic",
     "handle_edit_message_caption",
     "handle_edit_message_media",
     "handle_edit_message_reply_markup",

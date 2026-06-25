@@ -121,6 +121,8 @@ class ChatState:
         self._chats: dict[int, dict[int, StoredMessage]] = {}
         # chat_id -> message_thread_id -> ForumTopic
         self._forum_topics: dict[int, dict[int, ForumTopic]] = {}
+        # chat_ids whose General topic has been hidden (hideGeneralForumTopic)
+        self._hidden_general: set[int] = set()
         # chat_id -> draft_id -> MessageDraft (sendMessageDraft streaming previews)
         self._drafts: dict[int, dict[int, MessageDraft]] = {}
         # Use random base to avoid collisions in parallel tests
@@ -441,6 +443,21 @@ class ChatState:
             )
         return True
 
+    def delete_forum_topic(self, chat_id: int, message_thread_id: int) -> bool:
+        """Delete a forum topic. False when the thread does not exist."""
+        topics = self._forum_topics.get(chat_id)
+        if topics is None or message_thread_id not in topics:
+            return False
+        del topics[message_thread_id]
+        logger.debug("Deleted forum topic %d in chat %d", message_thread_id, chat_id)
+        return True
+
+    def hide_general_forum_topic(self, chat_id: int) -> bool:
+        """Hide the General forum topic for a chat."""
+        self._hidden_general.add(chat_id)
+        logger.debug("Hid General forum topic in chat %d", chat_id)
+        return True
+
     def get_forum_topic(
         self, chat_id: int, message_thread_id: int
     ) -> ForumTopic | None:
@@ -538,11 +555,13 @@ class ChatState:
                 self._forum_topics[chat_id].clear()
             if chat_id in self._drafts:
                 self._drafts[chat_id].clear()
+            self._hidden_general.discard(chat_id)
             logger.debug("Cleared chat %d", chat_id)
         else:
             self._chats.clear()
             self._forum_topics.clear()
             self._drafts.clear()
+            self._hidden_general.clear()
             self._message_id_counter = random.randint(100000, 900000000)
             self._thread_id_counter = random.randint(1000, 9000)
             logger.debug("Cleared all chats")
