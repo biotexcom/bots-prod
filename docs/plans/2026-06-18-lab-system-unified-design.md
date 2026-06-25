@@ -1515,8 +1515,14 @@ COMPLETE for the program:
 - **Донор** — also needs the EXTERNAL fluorography (it comes from the manager, not our lab) → forward only
   when the lab set AND the fluorography are both in → **2nd doctor** (the 1st doctor is not involved).
 - **Сурмама+донор** — lab set + fluorography → **both** doctors.
-All automatic (manager- and lab-independent); the lab only closes its list (§3.16), the
-combine-and-send-to-the-right-doctor happens downstream.
+**Who decides the send (owner 2026-06-24).** The SEND is the **manager's analyses normalizer calling a
+`send-to-doctor` MCP** — it has the full context (program, the collected analyses, the donor's external
+fluorography) and the judgment (is the program set complete? which doctor?). It is **invoked on a
+completeness event** — the lab's «collected», or the manager adding the fluorography — checks the set, and
+sends only when complete (e.g. «no fluorography → don't send yet; fluorography in → send»). The manager
+presses no button; the LAB never sends (it is role-restricted, §3.16) — only the analyses normalizer, which
+is allowed full context, does. The send/combine = the AI's call (judgment); only the **DIF + flight block**
+stays pure code (a mechanical consequence of the verdict type, no judgment).
 
 ## 13.2. Doctor-1 line while at the doctor — 🔵 BLUE «ждём заключение» (manager-independent)
 
