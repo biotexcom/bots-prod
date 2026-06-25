@@ -10,15 +10,42 @@ All labels English — the model translates per OUTPUT-LANGUAGE.
 
 from __future__ import annotations
 
+from enum import StrEnum
 from typing import TYPE_CHECKING, Any
 
 import structlog
 
 from potential.models.enums import EventType, TrackBStageKind
 
+
+class HistoryScope(StrEnum):
+    """Whose slice of the SAME source (candidate_events, current cycle). The
+    reader (document_reader) gets NO history and never calls the builder."""
+
+    MANAGER = "manager"  # everything — today's behaviour (default → zero change)
+    DOCTOR = "doctor"  # medical only: analyses values/verdicts/treatment/his Q&A
+    LAB = "lab"  # ONLY its own uploads + its Q&A; NEVER routing / doctor decisions
+
+
+# Per-scope event-type allow-lists (design §6). None = MANAGER = no filter.
+# Conduit events (analyses_collected / sent_to_doctor / awaiting_more / Q&A) join
+# the right set as their surfaces ship (LAB2 / MED-DOC).
+_DOCTOR_EVENTS: frozenset[EventType] = frozenset(
+    {
+        EventType.ANALYSIS_SUBMITTED,
+        EventType.ANALYSIS_RESULT,
+        EventType.ANALYSIS_DONOR_RESULT,
+        EventType.CONTACT_REJECTED,
+    }
+)
+_LAB_EVENTS: frozenset[EventType] = frozenset({EventType.ANALYSIS_SUBMITTED})
+_SCOPE_EVENTS: dict[HistoryScope, frozenset[EventType]] = {
+    HistoryScope.DOCTOR: _DOCTOR_EVENTS,
+    HistoryScope.LAB: _LAB_EVENTS,
+}
+
 if TYPE_CHECKING:
     from collections.abc import Callable
-    from enum import StrEnum
 
     from potential.models.candidate_event import CandidateEvent
     from potential.models.card_data import PotentialCardData
@@ -183,16 +210,49 @@ def _render_current_state(card: PotentialCardData) -> str:
     return "; ".join(parts)
 
 
+def _render_state_for_scope(card: PotentialCardData, scope: HistoryScope) -> str:
+    if scope is HistoryScope.MANAGER:
+        return _render_current_state(card)  # byte-identical to today
+    parts: list[str] = []
+    an = card.analyses
+    an_detail = ""
+    if an.kind == TrackBStageKind.ACTIVE and an.appointment_date:
+        an_detail = f" (appointment {an.appointment_date})"
+    elif an.submitted_at:
+        an_detail = f" (submitted {an.submitted_at})"
+    parts.append(_stage("analyses", an.kind, an_detail))
+    if scope is HistoryScope.DOCTOR:
+        # medical: + doctor verdicts + treatment, NO period/coke/money/DIF-flight
+        parts.append(_stage("doctor 1st", card.doctor_1st.kind))
+        tr = card.treatment
+        if tr.kind == TrackBStageKind.ACTIVE and tr.treatment_end_date:
+            parts.append(f"treatment: active until {tr.treatment_end_date}")
+        else:
+            parts.append(_stage("treatment", tr.kind))
+        parts.append(_stage("doctor 2nd", card.doctor_2nd.kind))
+    return "; ".join(parts)
+
+
 class AdvisorContextBuilder:
     __slots__ = ("_card_fetcher",)
 
     def __init__(self, card_fetcher: CardFetcher) -> None:
         self._card_fetcher = card_fetcher
 
-    async def build_advisor_context(self, *, contact_id: int, telegram_id: int) -> str:
+    async def build_advisor_context(
+        self,
+        *,
+        contact_id: int,
+        telegram_id: int,
+        scope: HistoryScope = HistoryScope.MANAGER,
+    ) -> str:
         card = await self._card_fetcher.fetch_card(
             contact_id=contact_id, telegram_id=telegram_id
         )
         events = _current_cycle(card.events)
+        allowed = _SCOPE_EVENTS.get(scope)
+        if allowed is not None:
+            events = [ev for ev in events if ev.event_type in allowed]
         history = "\n".join(_render_event(ev) for ev in events) or "(no events)"
-        return f"HISTORY:\n{history}\nCURRENT STATE:\n{_render_current_state(card)}"
+        state = _render_state_for_scope(card, scope)
+        return f"HISTORY:\n{history}\nCURRENT STATE:\n{state}"

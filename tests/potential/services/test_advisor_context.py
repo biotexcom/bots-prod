@@ -457,3 +457,73 @@ async def test_current_state_period_and_coke_details() -> None:
 
     assert "period: waiting (expected 2026-05-30)" in result
     assert "coke: active (day 5/21)" in result
+
+
+# ---- MED0 D5: role-scoped history ----------------------------------------------
+
+
+async def test_manager_scope_byte_identical_to_default() -> None:
+    from potential.services.advisor_context import HistoryScope
+
+    card = _card(
+        events=[_event(id_=1, event_type=EventType.ADDED_TO_PIPELINE)],
+        treatment=TreatmentState(
+            kind=TrackBStageKind.ACTIVE, treatment_end_date=date(2026, 6, 19)
+        ),
+    )
+    builder = _builder_for(card)
+    default = await builder.build_advisor_context(contact_id=1, telegram_id=9)
+    manager = await builder.build_advisor_context(
+        contact_id=1, telegram_id=9, scope=HistoryScope.MANAGER
+    )
+    assert manager == default
+
+
+async def test_lab_scope_keeps_only_uploads() -> None:
+    from potential.services.advisor_context import HistoryScope
+
+    events = [
+        _event(id_=1, event_type=EventType.ADDED_TO_PIPELINE),
+        _event(id_=2, event_type=EventType.ANALYSIS_SUBMITTED),
+        _event(id_=3, event_type=EventType.CONTACT_REJECTED),  # doctor decision — no
+        _event(
+            id_=4,
+            event_type=EventType.CONTACT_REASSIGNED,
+            payload={"to_manager_name": "Aynura"},
+        ),
+    ]
+    builder = _builder_for(_card(events=events))
+    out = await builder.build_advisor_context(
+        contact_id=1, telegram_id=9, scope=HistoryScope.LAB
+    )
+    assert "analyses submitted" in out
+    assert "transferred to manager" not in out
+    assert "added to pipeline" not in out
+    assert "doctor rejected" not in out
+
+
+async def test_doctor_scope_keeps_medical_drops_routing() -> None:
+    from potential.services.advisor_context import HistoryScope
+
+    events = [
+        _event(id_=1, event_type=EventType.ADDED_TO_PIPELINE),
+        _event(
+            id_=2,
+            event_type=EventType.ANALYSIS_RESULT,
+            payload={"verdict": "treatment_needed"},
+        ),
+        _event(id_=3, event_type=EventType.CONTACT_REJECTED),
+        _event(
+            id_=4,
+            event_type=EventType.CONTACT_REASSIGNED,  # manager internal — drop
+            payload={"to_manager_name": "Aynura"},
+        ),
+    ]
+    builder = _builder_for(_card(events=events))
+    out = await builder.build_advisor_context(
+        contact_id=1, telegram_id=9, scope=HistoryScope.DOCTOR
+    )
+    assert "doctor's verdict: treatment_needed" in out  # medical kept
+    assert "doctor rejected the candidate" in out
+    assert "transferred to manager" not in out  # routing dropped
+    assert "added to pipeline" not in out  # manager-internal dropped
