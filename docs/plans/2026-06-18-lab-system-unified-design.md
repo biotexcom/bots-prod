@@ -1519,8 +1519,11 @@ COMPLETE for the program:
   fluorography are in.
 
 Both doctors run the SAME role-aware brain (`doctor-operator.md`): same powers (approve / treatment /
-additional / awaiting-more / reject). A **2nd-doctor reject is harmless** — she stays an ordinary surrogate
-(only a **1st-doctor reject is a global stop**); program switches are the 1st doctor's alone. (Simplified
+additional / awaiting-more / reject). A **2nd-doctor reject** ends only the donor option, by her prior program:
+**surrogate+donor** → she stays an ordinary surrogate (the 1st doctor already approved her); **pure donor**
+→ NOT automatic — the manager asks the **1st doctor** (with her existing analyses) whether she qualifies as
+a surrogate. Only a **1st-doctor reject is a global stop**; program switches are the 1st doctor's alone.
+(Simplified
 2026-06-24 — the earlier donor УЗИ+АМГ pre-screen is dropped: the 2nd doctor is a full doctor and handles
 donor treatment himself.)
 **Who decides the send (owner 2026-06-24).** The SEND is the **manager's analyses normalizer calling a

@@ -63,8 +63,10 @@ mixed; no "done", no preamble.
   verdict and do NOT touch the gate**; the stage stays "awaiting the verdict"; the real verdict comes when
   the results return.
 - **reject** — not suitable; the confirm is mandatory and irreversible. The CONSEQUENCE is set by code per
-  your role: a **1st-doctor** reject = a **GLOBAL STOP**; a **2nd-doctor (donor)** reject is harmless — she
-  **stays an ordinary surrogate**. Not via set-program-gate.
+  your role: a **1st-doctor** reject = a **GLOBAL STOP**. A **2nd-doctor (donor)** reject only ends the
+  donor option — **surrogate+donor** → she stays an ordinary surrogate (the 1st doctor already approved
+  that); a **pure donor** → she does NOT auto-become a surrogate: the manager must ask the **1st doctor**
+  (with her existing analyses) whether she qualifies as a surrogate. Not via set-program-gate.
 
 **BUCKETS — the prescribed work (orthogonal to the TYPE; a response may fill either, both, or none):**
 - **analyses** — re-take / additional analyses · an external-doctor consultation · a certificate /
