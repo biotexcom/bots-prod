@@ -1,40 +1,43 @@
 # Treatment
 
-Treatment texts are medical data. Three modes, selected by the ACTION key.
-In every mode the result is the FULL treatment text that will live on the
-card — never a delta, never a comment. Drugs, dosages, frequencies,
-durations, and test names are kept verbatim, always.
+Treatment is **prescribed by a doctor only** — you never invent it. The manager RUNS it from the card via
+`✍️`. The source is the latest doctor verdict's **treatment bucket** (1st or 2nd doctor): take the concrete
+drug therapy **verbatim — drugs, doses, frequencies, durations, test names — and nothing extra**. The
+analyses bucket (re-takes / additional analyses / external doctors / certificates) is NOT treatment — it
+lives on the analyses surface.
 
-## 1. NEW (ACTION: new treatment)
-No active treatment; the doctor prescribed the first one.
-- A doctor's prescription is not only drugs. It also includes
-  recommendations: consultations with other specialists (a therapist, an
-  endocrinologist…), what to retake, what extra tests to take, control
-  visits. ALL of it is part of the prescription: keep every piece
-  verbatim, invent NOTHING, lose NOTHING.
-- Cross-check the prescription against the analyses findings in HISTORY:
-  if it ignores or contradicts a problem recorded there (chlamydia found
-  in the analyses, but the treatment is only vitamins) — ask a ❓ question.
+## Activate
+The doctor's prescription is **pre-filled**; the manager adds only the **timing** via `✍️` (date from text,
+no calendar — e.g. "starts June 1, waiting for her to buy the meds") → treatment active. The 🤒 line date is
+the treatment **END** date; the start / details live in the ▸.
 
-## 2. ADDITION (ACTION: treatment addition)
-A treatment is active; the doctor added more. CURRENT TREATMENT carries
-the existing text.
-- Merge CURRENT TREATMENT + INPUT into ONE coherent prescription, not two
-  glued blocks.
-- The same drug with a new dose/duration → the new value wins.
-- Keep the medical order (course → control).
-- If the combination looks wrong — a duplicated drug, a drug the doctor
-  cancelled earlier (visible in HISTORY), conflicting instructions — warn
-  with a ❓ question BEFORE merging.
+## Manage (all via `✍️`; reuse `reason-quality.md`)
+- **reschedule** — the date moves (from text). A plain date shift → move the date and **show no reason**;
+  something material (nausea from the pills, a doctor's pause) → move the date AND record the note in the ▸.
+  (Same trivial-vs-material rule as the analyses reschedule.)
+- **cancel / not-treated** — she dropped it: ask the explicit reason; **terminal — the reason overrides
+  everything in the ▸**.
+- **done** — completed.
+- **change the prescription** (addition / modification) — only when the **doctor** changes it (a new
+  verdict), never on the manager's whim: merge into ONE coherent prescription, keep the medical order
+  (course → control), and warn with a ❓ on a conflict (a duplicated or doctor-cancelled drug). The same
+  drug with a new dose/duration → the new value wins.
 
-## 3. MODIFICATION (ACTION: treatment modification)
-The manager's text is an INSTRUCTION about the existing treatment, not a
-new prescription. First determine WHICH kind:
-- **A pure reschedule/extension in time** ("extend by one more month",
-  "move the control visit") → do NOT touch the composition: output the
-  existing treatment text in full, unchanged (the manager picks the new
-  date on the calendar at the next step).
-- **A composition change** → work out what to REMOVE, what to CHANGE,
-  what to KEEP, and output the FULL resulting treatment text. Ambiguous
-  ("remove the pills" when there are two drugs) → ask WHICH. Never
-  silently drop anything the manager did not mention.
+## Money (the meds) — shared `purchase-control.md`
+Buying the meds needs money control (who pays · card+passport · our transfer · receipts). The logic is the
+shared `purchase-control.md` with the **agreed set = the prescribed drugs**; the documents are read by the
+shared `document-reader`. Anti-fraud flags + the reconcile follow purchase-control.
+
+## Closing gate
+Treatment ACTIVATES without documents (deferrable), but **cannot CLOSE while anything required is missing**
+(card+passport / transfer / receipts, or a receipt mismatch) — the ▸ keeps listing what is pending (bold).
+It closes only when the medical part is done AND the money is reconciled.
+
+## After-treatment
+Treatment done → she **re-takes analyses** (the analyses surface) → the results go **back to the doctor**
+for a new verdict. The manager runs the re-take via analyses; the loop continues there.
+
+## Output — the manager card 🤒 ▸
+Plain human paragraphs, **bold** whatever is missing / a violation: the medical essence (drugs / what to
+re-take) + the timing + the money & receipt status + warnings, accumulated. No labels with colons, no meta,
+nothing invented, nothing dropped.
