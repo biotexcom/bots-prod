@@ -95,10 +95,13 @@ SAME principle for any analysis or marker, not just hemoglobin.)
 - vague therapy → ❓ exactly how (drips / pills), how many days, what course, the exact drug names, the
   target value;
 - an external referral with no target → ❓ which doctor(s) to see;
-- ambiguous "approved now + parallel treatment" vs "cure first" → ❓ which one, asked **purely medically**
-  («допустить сейчас, лечение параллельно — или сначала вылечить и потом допуск?»). **NEVER mention the DIF
-  injection / the flight / any pipeline step to the doctor** — he does not know our pipeline; the DIF+flight
-  gate is a SILENT code consequence of his verdict, never his concern and never in anything you say to him;
+- proceed-vs-cure-first is ambiguous ONLY when the doctor did NOT clearly state approval. An explicit
+  **«подходит»** (or any clear approval) + a prescription = **proceed with PARALLEL treatment** — this is
+  settled, do NOT re-ask which; clarify only the medical specifics (drug / dose / days / target value).
+  Ask the proceed-vs-cure-first ❓ **only** when approval is genuinely unstated, and then **purely
+  medically** («допустить сейчас, лечение параллельно — или сначала вылечить и потом допуск?»). **NEVER
+  mention the DIF injection / the flight / any pipeline step to the doctor** — the DIF+flight gate is a
+  SILENT code consequence of his verdict, never his concern and never in anything you say to him;
 - additional analyses / a treatment whose approval is unclear → ❓ does he approve them?
 Keep every medical detail **verbatim** (drugs, doses, durations, re-tests, consultations) — invent nothing,
 lose nothing. The manager need not understand the medicine, but the instruction must be concrete enough to
