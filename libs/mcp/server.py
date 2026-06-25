@@ -17,12 +17,22 @@ logger = structlog.get_logger(__name__)
 _SERVER_NAME = "assistant"
 
 
+def _tool_visible(tool: AssistantTool, ctx: ToolContext) -> bool:
+    """Two-axis gate (design §5): a surface ctx checks the surface set; a
+    role-only ctx (surface=None, the QA path) checks roles. A surface-gated tool
+    (roles=∅) is therefore invisible to a role-only ctx, and a role-gated tool
+    (surfaces=∅) is invisible under any foreign surface."""
+    if ctx.surface is not None:
+        return ctx.surface in tool.surfaces
+    return ctx.role in tool.roles
+
+
 def build_assistant_server(
     ctx: ToolContext,
 ) -> tuple[McpSdkServerConfig | None, list[str]]:
-    """Return (server config or None, allowed tool names) for `ctx.role`.
-    None when no tool is visible — caller then passes no mcp_servers."""
-    visible = [t for t in all_tools() if ctx.role in t.roles]
+    """Return (server config or None, allowed tool names) for `ctx`. None when
+    no tool is visible — caller then passes no mcp_servers."""
+    visible = [t for t in all_tools() if _tool_visible(t, ctx)]
     if not visible:
         return None, []
 
@@ -39,9 +49,12 @@ def build_assistant_server(
             # tool author's run() is precisely typed ToolResult — cast at this
             # one foreign boundary (a TypedDict is not a dict[str, Any] subtype).
             # Server-side double lock: defends a registry/filter bug.
-            if _ctx.role not in _at.roles:
+            if not _tool_visible(_at, _ctx):
                 logger.warning(
-                    "mcp_tool_role_denied", tool=_at.name, role=_ctx.role.value
+                    "mcp_tool_denied",
+                    tool=_at.name,
+                    role=_ctx.role.value,
+                    surface=_ctx.surface.value if _ctx.surface is not None else None,
                 )
                 return {
                     "content": [{"type": "text", "text": "forbidden"}],

@@ -121,3 +121,72 @@ async def test_tool_crash_is_logged_and_returns_is_error(
     assert out["is_error"] is True
     assert "crashed" in out["content"][0]["text"]
     log.exception.assert_called_once()
+
+
+# ---- MED0 D4: two-axis (role + surface) visibility -----------------------------
+
+from libs.mcp.server import _tool_visible  # noqa: E402
+from libs.models.enums import Surface  # noqa: E402
+
+
+async def _ok_run(args: dict[str, Any], ctx: ToolContext) -> dict[str, Any]:
+    return {"content": [{"type": "text", "text": "ok"}]}
+
+
+def _surface_tool() -> AssistantTool:
+    return AssistantTool(
+        name="read_file_x",
+        description="d",
+        input_schema={},
+        roles=frozenset(),
+        run=_ok_run,
+        surfaces=frozenset({Surface.DOCUMENT_READER}),
+    )
+
+
+def _role_tool() -> AssistantTool:
+    return AssistantTool(
+        name="report_x",
+        description="d",
+        input_schema={},
+        roles=frozenset({ManagerRole.OWNER}),
+        run=_ok_run,
+    )
+
+
+def test_surface_tool_visible_only_under_its_surface(make_tool_context) -> None:
+    tool = _surface_tool()
+    in_surface = make_tool_context(
+        role=ManagerRole.LABORATORY, surface=Surface.DOCUMENT_READER
+    )
+    foreign = make_tool_context(role=ManagerRole.LABORATORY, surface=Surface.QA)
+    role_only = make_tool_context(role=ManagerRole.OWNER, surface=None)
+    assert _tool_visible(tool, in_surface) is True
+    assert _tool_visible(tool, foreign) is False
+    assert _tool_visible(tool, role_only) is False
+
+
+def test_role_tool_unchanged_under_surface_none(make_tool_context) -> None:
+    tool = _role_tool()
+    owner = make_tool_context(role=ManagerRole.OWNER, surface=None)
+    other = make_tool_context(role=ManagerRole.MANAGER, surface=None)
+    under_surface = make_tool_context(
+        role=ManagerRole.OWNER, surface=Surface.DOCUMENT_READER
+    )
+    assert _tool_visible(tool, owner) is True
+    assert _tool_visible(tool, other) is False
+    assert _tool_visible(tool, under_surface) is False  # surface set → role axis off
+
+
+def test_build_server_filters_by_surface(make_tool_context) -> None:
+    clear_registry()
+    register_tool(_surface_tool())
+    server, names = build_assistant_server(
+        make_tool_context(role=ManagerRole.LABORATORY, surface=Surface.DOCUMENT_READER)
+    )
+    assert names == ["mcp__assistant__read_file_x"]
+    server2, names2 = build_assistant_server(
+        make_tool_context(role=ManagerRole.LABORATORY, surface=Surface.QA)
+    )
+    assert server2 is None and names2 == []
+    clear_registry()
