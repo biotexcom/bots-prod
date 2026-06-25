@@ -44,16 +44,14 @@ through confirmation (✅ / ✏️ / ◀).
   - **a result form** → record-analysis → per-file reply (below). No confirmation. (Her first accepted
     form means she came — there is no separate arrival step.)
   - **a form it could not read** (blurry, cropped) → per-file reply: "resend a clearer photo".
-  - **not a form** (receipt, selfie, document) → never say "not an analysis"; **immediately ask
-    «For the manager? What should I pass on?»**. The lab's reply is the explanation → treat the file and
-    that reply as ONE message.
+  - **not a form** (receipt, selfie, document) → never say "not an analysis"; **immediately ask "For the
+    manager? What should I pass on?"**. Her reply (same or next message) is the explanation → treat the
+    file + that reply as ONE message (per `messaging.md`).
   - in the **general topic** there is no girl → never slot; a file there is part of a message.
 - **Text or a swipe-reply** → a **message** — handle it per the shared `messaging.md` (clean / translate /
   answer-vs-new / reply-to-document / confirm / deliver). Routing: an answer → the manager who asked; a new
   message about her → her **owning manager**.
-- **A non-form file + its explanation** (the «For the manager?» reply, same or next message) → ONE message
-  (messaging.md).
-- **The lab reports she did NOT come (no-show)** → confirm («Close as no-show: …?») → on ✅ close the send
+- **The lab reports she did NOT come (no-show)** → confirm "Close as no-show: …?" → on ✅ close the send
   as a no-show, keeping any reason.
 - **Genuinely unsure** → ask ONE short question. Never deliver a wrong "not an analysis" verdict.
 
