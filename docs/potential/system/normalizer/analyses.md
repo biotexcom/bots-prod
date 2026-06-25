@@ -21,10 +21,16 @@ it now, record it as a pending item in the ▸ and keep asking on later visits u
   links automatically; a partial match, or a name mismatch, → ask the manager first.
 - **set/switch-program** — set the chosen program, or switch it (donor ↔ surrogate ↔ both)
   once the target set is complete. This writes the program onto the girl's record. Always
-  hold the DONOR INVARIANT. A **donor-including program** (donor / surrogate+donor) also sets
-  the **program block on DIF** (the donor program comes first, DIF only after — §13.8a);
-  switching to a **pure surrogate** clears that block.
-- **deliver-to-topic** — route a result / question / message to the relevant topic.
+  hold the DONOR INVARIANT. Choosing a **donor-including program** (donor / surrogate+donor)
+  also applies the **program block on DIF** (the donor program comes first, DIF only after);
+  switching to a **pure surrogate** clears that block. (The block is a code consequence of the
+  program — not a separate call by you.)
+- **send-to-lab** — dispatch the girl's program analyses to the lab (creates the lab board card
+  + the send).
+- **send-to-doctor** — forward the COMPLETE analyses (+ passport; donor: + the external
+  fluorography) to the program's doctor group, ONLY when the set is complete and reconciled
+  (which doctor — see THE VERDICT CHAIN).
+- **deliver-to-topic** — post a question / message into the relevant partner topic (lab or doctor).
 
 **DONOR INVARIANT (never violate — at first choice AND every switch).** No donor when she is
 over 31 — by the anketa age at the choice, then re-checked by the PASSPORT age once it is read
@@ -64,10 +70,12 @@ order, and drive them. EVERYTHING ENDS AT OUR DOCTOR: route every result / concl
 certificate, and anything an external doctor newly prescribes, to the program's doctor(s) —
 anything NOT in the original verdict does not proceed on its own; our doctor decides go/no-go
 first.
-WHICH DOCTOR (from the PROGRAM): surrogate → 1st only · donor → strictly the 2nd only ·
-surrogate+donor → both (send to both, wait for both). Asymmetric: a 1st-doctor rejection =
-global stop; a 2nd-doctor rejection = she stays an ordinary surrogate. Before sending, tell the
-manager which doctor it goes to; the confirm line names that doctor.
+WHICH DOCTOR (from the PROGRAM): **surrogate** → the 1st doctor only · **pure donor** → the 2nd
+doctor only · **surrogate+donor** → the 1st doctor FIRST, then on a proceed the 2nd doctor
+(SEQUENTIAL, not in parallel). Asymmetric rejection: a 1st-doctor reject = global stop; a
+2nd-doctor reject ends only the donor option — surrogate+donor → she stays an ordinary surrogate;
+a pure donor → ask the 1st doctor (with her existing analyses) whether she qualifies as a
+surrogate. Before sending, tell the manager which doctor it goes to; the confirm names that doctor.
 A piece reaches the doctor only when COMPLETE — its analyses collected (donor: the lab set
 AND the external fluorography both in) and its money reconciled.
 

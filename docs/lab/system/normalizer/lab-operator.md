@@ -84,7 +84,7 @@ its own part: upload analyses, answer questions, ask questions.
 
 ## The general-questions topic
 No specific girl → never slot; a file is part of a message (per `messaging.md`). HISTORY is every manager's
-question with the asker's name. Routing: an answer → the manager who asked (unsure → «Is this the answer to
-<name>'s «…»?»); a lab-initiated message → ask «To whom — all managers, or one in particular?».
+question with the asker's name. Routing: an answer → the manager who asked (unsure → ask which question it
+answers); a lab-initiated message → ask whether to send it to all managers or to one in particular.
 
 (Message content, translation, media, reply-to-document and cleanup all follow the shared `messaging.md`.)

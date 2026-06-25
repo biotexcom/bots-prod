@@ -1872,15 +1872,14 @@ a NEW **🟣 PURPLE** circle on the doctor line (free colour, added). The doctor
 
 **ДИФ + flight GATE — TWO block sources (owner 2026-06-24).** The ДИФ injection and the flight can be
 blocked on the manager's card; a tap on a blocked button shows a disappearing toast with the matching
-reason. Both sources are CODE (deterministic — a hard gate is never left to the AI); the same
-`set-program-gate` MCP is the entry, called from two places.
+reason. Both sources are CODE (deterministic — a hard gate is never left to the AI), with two entries.
 
-**(1) Program block on ДИФ — set at PROGRAM CHOICE** (the analyses surface calls `set-program-gate`). Any
-program that includes **donor** (pure **донор** OR **сурмама+донор**) blocks **ДИФ** — the donor program
-comes first, ДИФ only after. Toast: «Донорская программа — ДИФ пока недоступен». A pure **сурмама** has no
-program block. **Switching донор → сурмама clears it.**
+**(1) Program block on ДИФ — at PROGRAM CHOICE, a code consequence of `set/switch-program`** (NOT a
+separate AI call). Any program that includes **donor** (pure **донор** OR **сурмама+донор**) blocks **ДИФ**
+— the donor program comes first, ДИФ only after. Toast: «Донорская программа — ДИФ пока недоступен». A pure
+**сурмама** has no program block. **Switching донор → сурмама clears it.**
 
-**(2) Verdict block on ДИФ + flight — set by the doctor** (`set-program-gate` on the verdict). A
+**(2) Verdict block on ДИФ + flight — the doctor calls `set-program-gate`** on the verdict. A
 **cure-first** («только лечение») verdict blocks **ДИФ + the flight**. Toast: «Сначала лечение — ДИФ и
 вылет недоступны». On a later **proceed** («подходит») it clears: for a **сурмама** both ДИФ + flight; for
 a **донор** only the flight (the program block on ДИФ stays). A **proceed + parallel treatment** blocks

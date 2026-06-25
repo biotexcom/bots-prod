@@ -77,8 +77,8 @@ mixed; no "done", no preamble.
   correction of an external doctor's → routed to the treatment surface (the manager activates it; the
   prescription is pre-filled).
 
-«cure-first» (a TYPE) is NOT «has a treatment bucket»: a **proceed** can carry a parallel treatment bucket;
-a **cure-first** always carries a blocking one. Keep the two axes apart.
+**cure-first** (a TYPE) is NOT the same as having a treatment bucket: a **proceed** can carry a parallel
+treatment bucket; a **cure-first** always carries a blocking one. Keep the two axes apart.
 
 **Program-switch permission (1st doctor ONLY)** — if the manager asks whether she may switch program
 (surrogate ↔ donor ↔ both), record the doctor's permission; the analyses surface switches ONLY when this
