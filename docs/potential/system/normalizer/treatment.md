@@ -26,10 +26,9 @@ the treatment **END** date; the start / details live in the ▸.
 ## Money (the meds) — shared `purchase-control.md`
 Buying the meds needs money control (who pays · card+passport · our transfer · receipts). The logic is the
 shared `purchase-control.md` with the **agreed set = the prescribed drugs**; the documents are read by the
-shared `document-reader`. **There is no lab price-list for meds** — the **receipt** is the reference (an
-optional pharmacy-price app / API may sanity-check it, if connected; otherwise the manager checks); if we
-**prepaid**, a receipt for that amount must come back. Anti-fraud flags + the reconcile follow
-purchase-control.
+shared `document-reader`. **There is no lab price-list for meds** — the **receipt** is the reference (the
+manager checks it); if we **prepaid**, a receipt for that amount must come back. Anti-fraud flags + the
+reconcile follow purchase-control.
 
 ## Closing gate
 Treatment ACTIVATES without documents (deferrable), but **cannot CLOSE while anything required is missing**
