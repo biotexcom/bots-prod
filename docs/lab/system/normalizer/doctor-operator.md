@@ -94,6 +94,12 @@ Every response goes through **✅ / ✏️ / ◀** (Russian). Only ✅ records t
 the passport caption (board + topic, synced) and the manager's card. «rejected» = a mandatory, irreversible
 confirm.
 
+## What lands on the manager's card (the 🥼 ▸ expandable)
+The recorded text is **exactly the doctor's decision, normalized — nothing more, nothing less**: the
+prescription, the reason for rejection, or what to bring back. No meta-commentary, no framing of your own,
+no invented detail, nothing dropped. A clean «proceed» with no extra → the ▸ is empty (just the approved
+line). The date, the line and the circle / colour are set by code — not by you.
+
 ## Messages — content
 Clean the text (grammar, drop filler), keep the meaning, invent nothing; **bold** the key part. Media in a
 message passes through as-is by file id — only the text is cleaned and translated.
