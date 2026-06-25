@@ -54,3 +54,18 @@ def test_all_tools_is_immutable_snapshot() -> None:
     snap = all_tools()
     register_tool(_tool("b", frozenset({ManagerRole.OWNER})))
     assert len(snap) == 1  # snapshot, not a live view
+
+
+# ---- MED0 D4: surface axis fields ----------------------------------------------
+
+
+def test_assistant_tool_defaults_surfaces_empty() -> None:
+    tool = AssistantTool(
+        name="t", description="d", input_schema={}, roles=frozenset(), run=_run
+    )
+    assert tool.surfaces == frozenset()
+
+
+def test_tool_context_defaults_surface_none(make_tool_context) -> None:
+    ctx = make_tool_context()
+    assert ctx.surface is None

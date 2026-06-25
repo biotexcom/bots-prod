@@ -15,7 +15,7 @@ if TYPE_CHECKING:
     from aiogram import Bot
     from dishka import AsyncContainer
 
-    from libs.models.enums import ManagerRole
+    from libs.models.enums import ManagerRole, Surface
 
 
 class ToolResult(TypedDict):
@@ -51,6 +51,9 @@ class ToolContext:
     bot: Bot
     container: AsyncContainer
     signals: ToolSignals = field(default_factory=ToolSignals)
+    # Second gate axis (design §5): which BRAIN is running. None = the QA path
+    # (role-gated). A conduit surface sets it; the gate then checks `surfaces`.
+    surface: Surface | None = None
 
 
 type ToolRun = Callable[[dict[str, Any], ToolContext], Awaitable[ToolResult]]
@@ -67,6 +70,9 @@ class AssistantTool:
     input_schema: dict[str, Any]
     roles: frozenset[ManagerRole]
     run: ToolRun
+    # Surface gate (design §5): empty = NOT surface-gated (role-gated QA tools).
+    # A conduit tool lists the CALLER surfaces that may see it.
+    surfaces: frozenset[Surface] = frozenset()
 
 
 _REGISTRY: dict[str, AssistantTool] = {}

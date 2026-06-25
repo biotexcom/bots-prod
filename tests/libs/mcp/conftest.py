@@ -1,0 +1,32 @@
+from __future__ import annotations
+
+from collections.abc import Callable
+from unittest.mock import MagicMock
+
+import pytest
+
+from libs.mcp.registry import ToolContext
+from libs.models.enums import ManagerRole, Surface
+
+
+@pytest.fixture
+def make_tool_context() -> Callable[..., ToolContext]:
+    """Factory for a `ToolContext` with mocked bot + container. Accepts
+    `role=` and `surface=` overrides; the container is a MagicMock so a test
+    can set `.get = AsyncMock(...)` to stub Dishka resolution."""
+
+    def _make(
+        *,
+        role: ManagerRole = ManagerRole.OWNER,
+        surface: Surface | None = None,
+        telegram_id: int = 1,
+    ) -> ToolContext:
+        return ToolContext(
+            telegram_id=telegram_id,
+            role=role,
+            bot=MagicMock(),
+            container=MagicMock(),
+            surface=surface,
+        )
+
+    return _make
