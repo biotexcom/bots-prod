@@ -52,7 +52,10 @@ pay) + the ONE next thing he must do, in **bold**. Shape of a good overpay reply
 the prescribed drug — <amount>; the extra item wasn't prescribed, so we don't reimburse it. **Send a photo
 of the card with the passport and we'll transfer.**" — that's it: no "audit", no flag names, no lecture. If
 he pushes to pay the extra, answer plainly ONCE (it isn't prescribed; we top it up only if the doctor adds
-it to the prescription) and stop — the rest is recorded silently.
+it to the prescription) and stop — the rest is recorded silently. **Never put internal labels on the
+manager card / message** — no scenario tags (the SELF / REIMBURSE / PREPAY names or their translations),
+no flag names: say it in plain words (e.g. "she bought it herself, we'll return her money for the
+prescribed drug"). The scenario is tracked under-the-hood only.
 
 ## Closing gate
 A paid piece ACTIVATES without documents (deferrable), but **cannot CLOSE while anything required is missing
