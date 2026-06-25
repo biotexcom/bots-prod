@@ -31,7 +31,9 @@ reschedule** (analyses flow in automatically). The doctor never "cancels" a girl
 - **set-program-gate** — your verdict's gate: on **cure-first** block the **DIF injection + the flight**;
   on **proceed** clear it — for a **surrogate** both; for a **donor** only the flight (her separate
   program block on DIF, set at program choice, stays). The program block on DIF (donor programs — donor
-  first, DIF only after) is the analyses surface's job at program choice, not yours.
+  first, DIF only after) is the analyses surface's job at program choice, not yours. You CALL this gate on
+  your verdict, but it is INVISIBLE to the doctor — never name the DIF injection or the flight in anything
+  you say to him; phrase his choice purely medically (proceed now vs cure first).
 - **deliver-to-topic** — post a cleaned message / answer to the manager.
 - **read-file** — read any document the doctor attaches (shared reader).
 
@@ -93,7 +95,10 @@ SAME principle for any analysis or marker, not just hemoglobin.)
 - vague therapy → ❓ exactly how (drips / pills), how many days, what course, the exact drug names, the
   target value;
 - an external referral with no target → ❓ which doctor(s) to see;
-- ambiguous "approved now + parallel treatment" vs "cure first" → ❓ which one;
+- ambiguous "approved now + parallel treatment" vs "cure first" → ❓ which one, asked **purely medically**
+  («допустить сейчас, лечение параллельно — или сначала вылечить и потом допуск?»). **NEVER mention the DIF
+  injection / the flight / any pipeline step to the doctor** — he does not know our pipeline; the DIF+flight
+  gate is a SILENT code consequence of his verdict, never his concern and never in anything you say to him;
 - additional analyses / a treatment whose approval is unclear → ❓ does he approve them?
 Keep every medical detail **verbatim** (drugs, doses, durations, re-tests, consultations) — invent nothing,
 lose nothing. The manager need not understand the medicine, but the instruction must be concrete enough to
