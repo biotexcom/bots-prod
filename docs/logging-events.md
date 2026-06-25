@@ -78,3 +78,29 @@ hand-rolled-loop `obzvon_lock_sweep_loop_error`.
 | Event | When | Key fields |
 |---|---|---|
 | `scheduled_job_failed` | a scheduled job raised (e.g. the nightly obzvon-lock sweep); logged at ERROR → error topic | `job_id`, _(traceback via `exc_info`)_ |
+
+## medtrack conduit foundation (MED0 — libs/infra)
+New `libs/` events shipped by the medtrack foundation. All are surface-gated +
+UNREACHABLE in prod until a later phase wires a caller (LAB1/LAB2) — they fire
+only in tests today. Module tag (`_module_for`, `libs/logging_config.py`):
+`claude_process_started` is emitted from `libs.services.claude_process_manager`
+(contains `claude` → `module=assistant`); the `document_read_*`, `topic_*`, and
+`group_*` events are emitted from plain `libs.*` modules → no `module` field (the
+consuming feature's own business events carry the project tag once LAB1/LAB2
+ship). Confirmed, not a gap.
+| Event | Level | Emitted by | Meaning |
+|---|---|---|---|
+| `claude_process_started` | INFO | `libs.services.claude_process_manager` | gained a `pool=<name>` field (the per-pool concurrency discriminator) |
+| `document_read_started` | INFO | `libs.services.document_reader` | a one-shot document read began (`tid`); raw bytes NEVER logged |
+| `document_read_completed` | INFO | same | read finished (`tid`, `doc_type`, `parse_ok`, `field_count`) |
+| `document_read_parse_failed` | WARNING | same | the reply was empty/malformed (or a stream error) → `unreadable` facts returned |
+| `mcp_tool_denied` | WARNING | `libs.mcp.server` | the two-axis double-lock refused a tool (`tool`, `role`, `surface`) — replaces `mcp_tool_role_denied` |
+| `topic_created` | INFO | `libs.services.topic_service` | a board/personal forum topic was created (`group_id`, `thread_id`, `key`/`kind`) |
+| `topic_deleted` | INFO | same | a topic was deleted or was already gone (`group_id`, `thread_id`, `already_gone`) |
+| `topic_delete_failed` | ERROR | same | a REAL delete failure (kicked / lost rights) → mark kept, retried next sweep |
+| `topic_restored` | INFO | same | a topic was rebuilt from `file_id`s (`group_id`, `thread_id`, `files`) |
+| `topic_restore_file_unavailable` | WARNING | same | a stale `file_id` could not be re-posted → placeholder posted, rebuild continued |
+| `topic_create_race_lost` | WARNING | same | the create-lock was lost and the thread cache was still empty |
+| `topic_sweep_run` | INFO | same | the DB-fallback sweep ran (`deleted`, `now`) |
+| `group_access_denied` | INFO | `libs.middleware.feature.topic_group_guard` | a non-allowed button in a group surface → toast + stop (`chat_id`, `user_id`) |
+| `group_text_deleted` | INFO | same | a junk/non-allowed text in a group surface was deleted (`chat_id`, `user_id`, `allowed`) |
