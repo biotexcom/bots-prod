@@ -1842,6 +1842,15 @@ a partial version of the global-stop (only ДИФ + flight; treatment itself pro
   AI alone): the ДИФ / ✈️ buttons go blocked, and a tap shows a **disappearing toast with clear text**
   («Сначала лечение — ДИФ и вылет пока недоступны»). Cleared the moment an «подходит» verdict lands.
 
+**Fourth outcome — «ждём ещё» (awaiting-more, owner 2026-06-24).** The doctor often does NOT decide yet —
+he asks for more first (re-take ТТГ, an external consult, a certificate). This is neither approve / cure /
+reject: the brain records the requested work (the **analyses bucket** → the analyses surface re-opens),
+writes **no final verdict**, and leaves the gate untouched; the manager's 🥼 line shows a distinct
+«запросил досдать / ждём» state (NOT a verdict colour). When the results return to the doctor he gives the
+real verdict. The **after-treatment loop** is the same shape: treatment ends → repeat analyses → back to
+the doctor for a new verdict (flow detail in §13.10.3). Every doctor response / verdict text is stored
+**RU + UZ** (the manager's card renders his own language), like every normalized note.
+
 ## 13.9. RULE — always write the colour name in words
 
 The owner is red-green colourblind. In this design (and the specs), EVERY circle emoji MUST be followed
