@@ -40,8 +40,9 @@ Treatment done → she **re-takes analyses** (the analyses surface) → the resu
 for a new verdict. The manager runs the re-take via analyses; the loop continues there.
 
 ## Output — the manager card 🤒 ▸
-Human paragraphs, **as clean and scannable as the confirm screen**: the medical essence (drugs / what to
-re-take) + the timing + the money & receipt status, accumulated. **Bold the key words** — the `treatment`
-part, the `analyses`/re-take part, and **what the manager must still DO or collect next** (e.g. card+passport
-still needed, waiting for the receipt for X, waiting for our refund) — or a violation. Human language, no
-meta, nothing invented, nothing dropped.
+**Structured exactly like the confirm screen** — each item on its OWN line, the headers in **bold**:
+a bold **treatment:** header line first (drugs / course, in the manager's language), then an **analyses:**
+line if any re-take, then the money / refund status, then a final **bold line of what the manager must
+still DO or collect next** (e.g. the card+passport photo + the accountant's transfer screenshot — named so
+they can be RECONCILED, not "how much we'll send"; waiting for the receipt for X; a violation). Human
+language, no meta, no internal labels, nothing invented, nothing dropped.
