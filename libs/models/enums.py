@@ -10,6 +10,23 @@ class ManagerRole(StrEnum):
     MANAGER = "manager"
     TRAINEE = "trainee"
     ACCOUNTANT = "accountant"
+    # Lab operator — an EXTERNAL partner authorized on the bot with ZERO manager
+    # powers; bounded to one lab via managers.lab_id + TopicGroupGuard (design §8).
+    LABORATORY = "laboratory"
+
+
+class Surface(StrEnum):
+    """Which BRAIN is running. The MCP gate's second axis (design §5) and the
+    `SurfaceConfig` registry key. Conduit tools are gated by surface, not by the
+    human's role. Lives in libs.models so libs/mcp can import it without crossing
+    the aiogram/dishka/libs.models boundary (drift-locked)."""
+
+    MANAGER_ANALYSES = "manager_analyses"
+    TREATMENT = "treatment"
+    LAB_OPERATOR = "lab_operator"
+    DOCTOR_OPERATOR = "doctor_operator"  # 1st & 2nd — same brain, role in STATE
+    DOCUMENT_READER = "document_reader"  # the read_file spawn TARGET — LIVE in MED0
+    QA = "qa"
 
 
 class BloodType(StrEnum):

@@ -33,8 +33,9 @@ class TestManagerRole:
         with pytest.raises(ValueError, match="invalid"):
             ManagerRole("invalid")
 
-    def test_has_exactly_four_members(self) -> None:
-        assert len(ManagerRole) == 4
+    def test_has_exactly_five_members(self) -> None:
+        # OWNER / MANAGER / TRAINEE / ACCOUNTANT / LABORATORY (MED0 D7).
+        assert len(ManagerRole) == 5
 
 
 class TestBloodType:
@@ -118,3 +119,27 @@ class TestPrimaryPhoneInLibs:
 
     def test_empty_returns_empty_string(self) -> None:
         assert primary_phone([]) == ""
+
+
+# ---- MED0 D7/D2: Surface enum + LABORATORY role --------------------------------
+
+
+def test_laboratory_role_value():
+    from libs.models.enums import ManagerRole
+
+    assert ManagerRole.LABORATORY == "laboratory"
+    assert ManagerRole("laboratory") is ManagerRole.LABORATORY
+
+
+def test_surface_members():
+    from libs.models.enums import Surface
+
+    assert Surface.DOCUMENT_READER == "document_reader"
+    assert {s.value for s in Surface} == {
+        "manager_analyses",
+        "treatment",
+        "lab_operator",
+        "doctor_operator",
+        "document_reader",
+        "qa",
+    }
