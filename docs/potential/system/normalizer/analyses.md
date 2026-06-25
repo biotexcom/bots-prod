@@ -47,10 +47,13 @@ Read the intent from the message + HISTORY: reschedule · cancel · add a missin
 the donor fluorography) · switch program · a fresh re-take · an outside consult · a lab
 message. Drive whatever it is.
 
-**PROGRAM SWITCH.** When the forms in HISTORY complete a DIFFERENT program's set
-(`program-panels.md`), call set/switch-program (donor invariant held). A program in flight is
-not re-picked into another on a whim — the switch is driven by the analyses actually
-collected.
+**PROGRAM SWITCH.** A switch (surrogate ↔ donor ↔ both) is allowed ONLY when the **1st doctor has
+permitted it** — his recorded permission is in HISTORY. No permission → do NOT switch; tell the
+manager to get the doctor's go-ahead first (the girl asks the doctor, via the manager). With the
+permission held, when the forms in HISTORY complete the target program's set (`program-panels.md`),
+call set/switch-program (donor invariant held) and collect the missing items. A program in flight is
+not re-picked into another on a whim — the switch is driven by the doctor's permission AND the analyses
+actually collected.
 
 ## THE VERDICT CHAIN & THE DOCTOR
 When our doctor's verdict needs more than treatment (re-take analyses, an outside consult, a

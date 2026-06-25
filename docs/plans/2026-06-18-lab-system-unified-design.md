@@ -1833,6 +1833,15 @@ a NEW **🟣 PURPLE** circle on the doctor line (free colour, added). The doctor
 - 🔴 🥼 — RED — не подходит (global stop, §13.8).
 - 🔵 🥼 — BLUE — ждём заключение (girl is at the doctor, §13.2).
 
+**ДИФ + flight GATE while «только лечение» (owner 2026-06-24).** A `treatment required` verdict (🟣
+PURPLE) BLOCKS **ДИФ injection AND the flight** on the manager card until a later «подходит» clears it —
+a partial version of the global-stop (only ДИФ + flight; treatment itself proceeds). **Two layers:**
+- **Brain** (doctor-operator) — on the verdict it calls the `set-program-gate` MCP tool (block on
+  `treatment required`, clear on `approved`).
+- **Code** — enforces the block deterministically from the verdict type (a hard gate is never left to the
+  AI alone): the ДИФ / ✈️ buttons go blocked, and a tap shows a **disappearing toast with clear text**
+  («Сначала лечение — ДИФ и вылет пока недоступны»). Cleared the moment an «подходит» verdict lands.
+
 ## 13.9. RULE — always write the colour name in words
 
 The owner is red-green colourblind. In this design (and the specs), EVERY circle emoji MUST be followed
