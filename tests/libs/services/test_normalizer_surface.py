@@ -1,0 +1,39 @@
+import asyncio
+
+import pytest
+
+from libs.models.enums import Surface
+from libs.services.claude_pool import ClaudePool
+from libs.services.normalizer_surface import (
+    build_document_reader_config,
+    surface_config,
+)
+
+
+def test_document_reader_config_shape():
+    lab = ClaudePool("lab", asyncio.Semaphore(2))
+    cfg = build_document_reader_config(bundle_dir="/srv/document-reader", lab_pool=lab)
+    assert cfg.surface is Surface.DOCUMENT_READER
+    assert cfg.bundle_dir == "/srv/document-reader"
+    assert cfg.pool is lab
+    assert cfg.memory is False  # one-shot, no session store
+    assert cfg.output_language is None  # facts only; language is irrelevant
+    assert cfg.tools == "default"  # SDK built-in vision (file read)
+
+
+def test_registry_resolves_registered_surface():
+    lab = ClaudePool("lab", asyncio.Semaphore(2))
+    cfg = build_document_reader_config(bundle_dir="/d", lab_pool=lab)
+    from libs.services import normalizer_surface as ns
+
+    ns.SURFACES.clear()
+    ns.register_surface(cfg)
+    assert surface_config(Surface.DOCUMENT_READER) is cfg
+
+
+def test_unregistered_surface_raises():
+    from libs.services import normalizer_surface as ns
+
+    ns.SURFACES.clear()
+    with pytest.raises(KeyError):
+        surface_config(Surface.LAB_OPERATOR)
