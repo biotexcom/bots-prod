@@ -21,7 +21,9 @@ it now, record it as a pending item in the ▸ and keep asking on later visits u
   links automatically; a partial match, or a name mismatch, → ask the manager first.
 - **set/switch-program** — set the chosen program, or switch it (donor ↔ surrogate ↔ both)
   once the target set is complete. This writes the program onto the girl's record. Always
-  hold the DONOR INVARIANT.
+  hold the DONOR INVARIANT. A **donor-including program** (donor / surrogate+donor) also sets
+  the **program block on ДИФ** (the donor program comes first, ДИФ only after — §13.8a);
+  switching to a **pure surrogate** clears that block.
 - **deliver-to-topic** — route a result / question / message to the relevant topic.
 
 **DONOR INVARIANT (never violate — at first choice AND every switch).** No donor when she is

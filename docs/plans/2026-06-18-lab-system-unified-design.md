@@ -1870,14 +1870,24 @@ a NEW **🟣 PURPLE** circle on the doctor line (free colour, added). The doctor
 - 🔴 🥼 — RED — не подходит (global stop, §13.8).
 - 🔵 🥼 — BLUE — ждём заключение (girl is at the doctor, §13.2).
 
-**ДИФ + flight GATE while «только лечение» (owner 2026-06-24).** A `treatment required` verdict (🟣
-PURPLE) BLOCKS **ДИФ injection AND the flight** on the manager card until a later «подходит» clears it —
-a partial version of the global-stop (only ДИФ + flight; treatment itself proceeds). **Two layers:**
-- **Brain** (doctor-operator) — on the verdict it calls the `set-program-gate` MCP tool (block on
-  `treatment required`, clear on `approved`).
-- **Code** — enforces the block deterministically from the verdict type (a hard gate is never left to the
-  AI alone): the ДИФ / ✈️ buttons go blocked, and a tap shows a **disappearing toast with clear text**
-  («Сначала лечение — ДИФ и вылет пока недоступны»). Cleared the moment an «подходит» verdict lands.
+**ДИФ + flight GATE — TWO block sources (owner 2026-06-24).** The ДИФ injection and the flight can be
+blocked on the manager's card; a tap on a blocked button shows a disappearing toast with the matching
+reason. Both sources are CODE (deterministic — a hard gate is never left to the AI); the same
+`set-program-gate` MCP is the entry, called from two places.
+
+**(1) Program block on ДИФ — set at PROGRAM CHOICE** (the analyses surface calls `set-program-gate`). Any
+program that includes **donor** (pure **донор** OR **сурмама+донор**) blocks **ДИФ** — the donor program
+comes first, ДИФ only after. Toast: «Донорская программа — ДИФ пока недоступен». A pure **сурмама** has no
+program block. **Switching донор → сурмама clears it.**
+
+**(2) Verdict block on ДИФ + flight — set by the doctor** (`set-program-gate` on the verdict). A
+**cure-first** («только лечение») verdict blocks **ДИФ + the flight**. Toast: «Сначала лечение — ДИФ и
+вылет недоступны». On a later **proceed** («подходит») it clears: for a **сурмама** both ДИФ + flight; for
+a **донор** only the flight (the program block on ДИФ stays). A **proceed + parallel treatment** blocks
+nothing by verdict (only the program ДИФ block, if any, remains).
+
+The doctor brain only calls block/clear on its verdict (source 2); the program block (source 1) is the
+analyses surface's at program choice. Two distinct toasts (donor-program reason vs cure-first reason).
 
 **Fourth outcome — «ждём ещё» (awaiting-more, owner 2026-06-24).** The doctor often does NOT decide yet —
 he asks for more first (re-take ТТГ, an external consult, a certificate). This is neither approve / cure /

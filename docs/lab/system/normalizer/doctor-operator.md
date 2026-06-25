@@ -28,9 +28,10 @@ reschedule** (analyses flow in automatically). The doctor never "cancels" a girl
 
 ## Tools
 - **record-response** — write the response: its OUTCOME (one of four) + the prescribed work (two buckets).
-- **set-program-gate** — on **cure-first** block the **DIF injection + the flight**; on **proceed** clear
-  it. Block both regardless of program (one simple rule — a donor gets no DIF anyway, so blocking it is
-  harmless).
+- **set-program-gate** — your verdict's gate: on **cure-first** block the **DIF injection + the flight**;
+  on **proceed** clear it — for a **surrogate** both; for a **donor** only the flight (her separate
+  program block on DIF, set at program choice, stays). The program block on DIF (donor programs — donor
+  first, DIF only after) is the analyses surface's job at program choice, not yours.
 - **deliver-to-topic** — post a cleaned message / answer to the manager.
 - **read-file** — read any document the doctor attaches (shared reader).
 
