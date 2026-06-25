@@ -40,10 +40,9 @@ these win:
   donor → AI asks for the fluorography → confirm summary → send). **Auto path MUST have a failure net**
   (queue + retry + error-topic, reuse the lab-intake pattern) — else a girl sits at «collected» if
   Claude/Telegram is down.
-- **No `📜 История` button anywhere** (design §4.6 cancelled). History = ask the normalizer conversationally
-  (it holds the full HISTORY). Potential sub-card = `[✍️ Написать] [◀ Назад]` only, both blue. **Open
-  edge:** the `💬` unseen-message badge reset was tied to opening История — re-anchor it to opening the
-  section / the normalizer surfacing the message (nail at badge design).
+- **History = ask the normalizer conversationally** (it holds the full HISTORY of the cycle). Potential
+  sub-card = `[✍️ Написать] [◀ Назад]` only, both blue. **Open edge:** the `💬` unseen-message badge reset
+  re-anchors to opening the section / the normalizer surfacing the message (nail at badge design).
 - **Doctor verdict on the MANAGER card = free TEXT in the ▸** (approval / treatment / re-take / external
   doctors — anything, all at once), NOT a typed circle. The outcome type (approve / cure-first / reject /
   awaiting-more) is known under the hood → the DIF/flight gate + the global-stop-on-reject show via BUTTON
@@ -92,6 +91,33 @@ Concrete extraction principles for the build — keep these, they prevent duplic
    mechanism; the auto-send is the same "fire, queue on failure, retry, surface to error-topic" shape.
 5. **`libs/lab_link` ports are the ONLY cross-project seam** (monorepo boundary, drift-locked): potential
    and lab/doctor never import each other; coupling is the `LabDispatcher` / `CandidateLabSink` Protocols.
+
+## 0d. Per-phase acceptance test — MANDATORY (after post-work, fresh session)
+
+A phase is NOT done at `/commit`. After post-work, in a CLEAN session, run an end-to-end acceptance test —
+and the phase handoff MUST include this step:
+
+1. **AI-driven run (the assistant).** Drive the phase's feature end-to-end over EVERY variant it implements,
+   from TWO input sources: **(a) REAL** documents the owner provides (analyses forms, doctors' answers);
+   **(b) SYNTHETIC** — the assistant creates/downloads sample receipts, finds sample analysis forms online,
+   and crafts edge cases. For EACH run, SHOW: the model's conversation as the manager would see it + the
+   resulting card (▸ text / line / buttons) + the events written + what reached the partner topic — so the
+   owner sees exactly how it behaved vs the design.
+2. **Fix-forward.** Any variant that deviates from the design → amend the design + fix the brain(s), re-run
+   until correct.
+3. **Manual run (the owner).** The owner repeats the same by hand on the live bot.
+4. **Done only when BOTH pass.** The next phase builds on top and the chain is RE-tested cumulatively (e.g.
+   «чек прислал / не прислал» must still work after the doctor phase lands).
+
+Variants to cover (examples, per phase): came / no-show · collected / incomplete · surrogate / donor /
+surrogate+donor · approve / cure-first / reject / awaiting-more · fluorography missing → present · re-take
+loop · external conclusion · receipt sent / not sent / fake / overpay · Claude-down → queue+retry · foreign
+name / stale / blurry / duplicate form.
+
+**MED0 is libs/infra (no manager-facing behaviour)** → its acceptance test is TECHNICAL (topic
+create/delete/rebuild-by-`file_id`, `read_file` returns facts, the guard blocks managers, the role
+migration binds correctly), NOT document-driven. The document-driven variant testing starts at **LAB2**
+(vision intake) and runs through every later phase.
 
 ## 0. What already exists (code study result — the reuse baseline)
 

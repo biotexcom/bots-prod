@@ -46,10 +46,10 @@
 6. **Перевод узбекских бланков/заключений → русский** делается под капотом ВНУТРИ отправки врачу (§13.9d).
 7. **Подписи анализов конкретные**; **УЗИ — по 5 типам** (малого таза / брюшной / почек+мочевой /
    щитовидки / молочных), НЕ общий «УЗИ». Видео матчится к конкретному(ым) слот(ам).
-8. **Кнопки `📜 История` НЕТ нигде** (вся §4.6 + все упоминания отменены). Историю менеджер узнаёт, спросив
-   нормализатора (`✍️ Написать`: «что было по анализам?») — он помнит всё. Под-карточка Потенциальных =
-   **только `[✍️ Написать] [◀ Назад]`, обе СИНИЕ**. (Открытый край: сброс бейджа 💬 теперь привязан к
-   открытию секции / ответу нормализатора, а не к Истории — уточнить при дизайне бейджа.)
+8. **Историю менеджер узнаёт у нормализатора** (`✍️ Написать`: «что было по анализам / у врача?») — у него
+   полный HISTORY текущего цикла, он расскажет. Под-карточка Потенциальных = **только `[✍️ Написать]
+   [◀ Назад]`, обе СИНИЕ**. (Открытый край: сброс бейджа 💬 привязан к открытию секции / ответу
+   нормализатора — уточнить при дизайне бейджа.)
 9. **Вердикт врача на КАРТОЧКЕ МЕНЕДЖЕРА (Потенциальные) = свободный ТЕКСТ в ▸**, БЕЗ типизированных
    кружков. Врач мог сказать что угодно и всё сразу (одобрение + лечение + пересдача анализов + внешний
    врач) — один кружок это не вмещает, поэтому это просто текст в ▸. Тип исхода (одобрил / лечить / отказ
@@ -849,7 +849,7 @@ above. The whole manager-facing flow (D1–D8) is DONE.
 
 The program-choice screen's program buttons are REMOVED. Tapping `[🧪 Анализы]` opens a single text
 surface: a slim header (`👩 name`, age, city, `🎯 program` if set) + one bold prompt +
-`[✍️ Написать] [◀ Назад]` — no other buttons (no program buttons, no `❓ Другое`, no `📜 История` here).
+`[✍️ Написать] [◀ Назад]` — no other buttons (no program buttons, no `❓ Другое`).
 
 Everything — choosing the program, the passport, the date, re-takes, switches, outside consults,
 reschedules, cancels, lab messages, and the money around them — is driven by ONE unified **analyses
@@ -1052,7 +1052,7 @@ text-normalizer entry (the agent routes by meaning; D5b below). Sub-card grid:
 ```
 [ ✍️ Написать ]   [ ◀ Назад ]
 ```
-(Обе синие. §0a #8 — кнопки `📜 История` НЕТ; историю менеджер узнаёт у нормализатора через `✍️`.)
+(Обе синие. Историю менеджер узнаёт у нормализатора через `✍️`.)
 
 **Colour rule of the 🧪 line after dispatch** (line is `{circle} 🧪 {date} {suffix}`, space-joined, no `·`):
 
@@ -1133,12 +1133,11 @@ card + CLI clutter deleted, a FRESH card re-posted at the bottom = "last message
   reschedule at ANY time; there is no «лаборатория ещё не отметила неявку» block. The confirm step is the
   safety net; a rare conflict with a lab «собрано» is acceptable (the agent still shows the confirm).
 
-## 4.6. История менеджеру — через нормализатора (кнопки НЕТ)
+## 4.6. История менеджеру — у нормализатора
 
-Кнопки `📜 История` нет (§0a #8). Менеджер узнаёт, что было, спросив нормализатора (`✍️ Написать`:
-«что было по анализам / у врача?») — у него полный HISTORY текущего цикла, он расскажет. Под-карточка =
-только `[✍️ Написать] [◀ Назад]` (синие). Восстановление удалённого топика партнёра по `file_id` —
-отдельный `libs/` механизм (§2.2), к этому отношения не имеет.
+Менеджер узнаёт, что было, спросив нормализатора (`✍️ Написать`: «что было по анализам / у врача?») — у
+него полный HISTORY текущего цикла, он расскажет. Под-карточка = `[✍️ Написать] [◀ Назад]` (синие).
+Восстановление удалённого топика партнёра по `file_id` — отдельный `libs/` механизм (§2.2).
 
 ## 4.7. D7 — Q&A entry on the manager side
 
@@ -1170,15 +1169,14 @@ owner 2026-06-24):**
 - **Card — main button** — analyses / doctor / treatment sit behind the track-B button `🧪🥼🤒`; if any of
   them has an unseen message, that button carries the bubble: `🧪🥼🤒 💬2`.
 - **Card — sub-card** — inside, the specific section's button carries it: `🧪 💬` (analyses) / `🥼 💬`
-  (doctor) / `🤒 💬` (treatment) — so he opens the right section, then `✍️ Написать` (no `📜 История`, §0a #8).
+  (doctor) / `🤒 💬` (treatment) — so he opens the right section, then `✍️ Написать`.
 - **Count rule everywhere:** one unseen → `💬` (no number), two+ → `💬N`. (On the tab N = number of
   GIRLS; on a girl's row/buttons N = her own unseen messages.)
 
 - **Reset = on READING, NOT on opening the card** (supersedes the earlier "reset on opening her card").
-  Since there is no `📜 История` (§0a #8), "reading" = **opening that section's sub-card** (where the
-  message is shown) OR the normalizer surfacing it in a `✍️` conversation; that clears the section's
-  bubble; when all of a girl's sections are read → her list bubble disappears and she drops from the tab
-  count `N`. (Exact read-trigger finalized at badge design.)
+  "Reading" = **opening that section's sub-card** (where the message is shown) OR the normalizer surfacing
+  it in a `✍️` conversation; that clears the section's bubble; when all of a girl's sections are read → her
+  list bubble disappears and she drops from the tab count `N`. (Exact read-trigger finalized at badge design.)
 - **Pull, not push** — the badge is only visible when the manager himself opens the bot; nothing is
   pushed to him (the no-pings invariant holds — owner re-confirmed 2026-06-24, option (a)).
 - **Colours/blocking unchanged** — active tab green, inactive blue, blocked red (`build_tab_row` logic);
@@ -1260,7 +1258,7 @@ to the MANAGER's language (both RU+UZ stored); MEDIA (photo / document / video) 
 
 **Entry — `✍️ Написать` button:**
 - Program-choice screen: `[✍️ Написать]`.
-- Active 🧪 sub-card: `[✍️ Написать] [◀ Назад]` (обе синие; §0a #8 — без `📜 История`).
+- Active 🧪 sub-card: `[✍️ Написать] [◀ Назад]` (обе синие).
 
 **Routing (the question's destination):**
 - ABOUT this girl, **already dispatched** (active send) → HER per-send topic. If the topic doesn't exist
@@ -1385,8 +1383,7 @@ D5 receive (lab events drive the stage, 🔵/🔴 circles, deviations expandable
 reschedule/no-show via normalizer text, NO buttons); §5 Q&A (managers as observers, 3 topics incl.
 `❓ Общие вопросы`, native-reply + agent router, deliver to Потенциальные, header amendment); board
 auto-cleanup once the card is the entry point. **Manager comfort:** no notifications to anyone (no
-pings); the manager sees everything passively on his card. (No `📜 История` button — history via the
-normalizer, §0a #8.)
+pings); the manager sees everything passively on his card. (History is obtained by asking the normalizer.)
 
 **LAB4 — doctor forwarding** (the 🥼 1st & 2nd doctor conduit — designed §13).
 
@@ -1920,8 +1917,8 @@ history above** (scroll up): their analyses / Q&A / verdicts stay in the flow. W
 pin moves to it and the prior round drops into the history above. Scope = current cycle only (a previous
 cycle is not shown).
 
-**Doctor-stage history (manager side) — NO button (§0a #8).** There is no `📜 История`; the manager asks
-the normalizer (`✍️ Написать`: «что было у врача?») and it recounts the full doctor history from HISTORY.
+**Doctor-stage history (manager side).** The manager asks the normalizer (`✍️ Написать`: «что было у
+врача?») and it recounts the full doctor history from HISTORY.
 
 **Topic deletion (doctor group):**
 - After a verdict (подходит / только лечение / не подходит) → topic deleted **24 h after the last
