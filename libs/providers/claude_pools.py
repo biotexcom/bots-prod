@@ -1,0 +1,60 @@
+"""DI for per-pool Claude concurrency + the shared document-reader
+(design §2/§3/§4).
+
+The `default` pool IS the module-level DEFAULT_POOL so every direct
+ClaudeProcessManager construction shares one cap (behaviour-identical). The lab
+pool is a distinct Semaphore(2) handed to the DOCUMENT_READER manager so bulk
+reads never starve the manager normalizer. The lab pool is INTERNAL to
+DocumentReaderProvider (decision §0.4, option b): Dishka cannot key two values of
+the SAME type without extra machinery, so MED0 exposes only DEFAULT_POOL as an
+injectable ClaudePool. A later phase that needs the lab pool on its own can add a
+thin LabPool(ClaudePool) subclass (its own DI key) — not now (YAGNI).
+"""
+
+from __future__ import annotations
+
+import asyncio
+
+from dishka import Provider, Scope, provide
+
+from libs.config import Settings
+from libs.models.enums import Surface
+from libs.services.claude_pool import DEFAULT_CONCURRENCY, DEFAULT_POOL, ClaudePool
+from libs.services.claude_process_manager import ClaudeProcessManager
+from libs.services.document_reader import DocumentReaderService
+from libs.services.normalizer_surface import (
+    SURFACES,
+    build_document_reader_config,
+    register_surface,
+)
+
+
+class ClaudePoolProvider(Provider):
+    scope = Scope.APP
+
+    @provide
+    def default_pool(self) -> ClaudePool:
+        # The shared default cap — same object every direct caller already uses.
+        return DEFAULT_POOL
+
+
+class DocumentReaderProvider(Provider):
+    scope = Scope.APP
+
+    @provide
+    def document_reader_service(self, settings: Settings) -> DocumentReaderService:
+        lab_pool = ClaudePool("lab", asyncio.Semaphore(DEFAULT_CONCURRENCY))
+        cfg = build_document_reader_config(
+            bundle_dir=settings.document_reader_project_path, lab_pool=lab_pool
+        )
+        # Register the surface row (idempotent guard) so SURFACES is exercised;
+        # MED0 ships exactly this one live row.
+        if Surface.DOCUMENT_READER not in SURFACES:
+            register_surface(cfg)
+        reader = ClaudeProcessManager(
+            cwd=cfg.bundle_dir,
+            tools=cfg.tools,
+            session_store=None,  # memory-less one-shot (cfg.memory is False)
+            pool=cfg.pool,
+        )
+        return DocumentReaderService(reader)

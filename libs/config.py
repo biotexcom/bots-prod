@@ -67,6 +67,9 @@ class Settings(BaseSettings):
     # Potential normalizer — Claude Code project path
     potential_normalizer_project_path: str = ""
 
+    # Document-reader surface — Claude Code project path (read_file bundle).
+    document_reader_project_path: str = ""
+
     # Error topic for error alerts → Telegram
     error_topic_group_id: int = 0
     error_topic_id: int = 0
