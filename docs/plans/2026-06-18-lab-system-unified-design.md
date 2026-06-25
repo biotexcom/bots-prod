@@ -1511,10 +1511,18 @@ presses nothing.
 **Send gating by program (confirmed 2026-06-24).** The forward to the doctor carries the COMBINED full set
 (all collected analyses of the current cycle, not just the latest file) and fires only when that set is
 COMPLETE for the program:
-- **Сурмама** — no fluorography needed → forward as soon as the lab list is collected → **1st doctor**.
-- **Донор** — also needs the EXTERNAL fluorography (it comes from the manager, not our lab) → forward only
-  when the lab set AND the fluorography are both in → **2nd doctor** (the 1st doctor is not involved).
-- **Сурмама+донор** — lab set + fluorography → **both** doctors.
+- **Сурмама** → the **1st doctor only**, sent as soon as the lab list is collected.
+- **Сурмама+донор** → the **1st doctor FIRST**; on a **proceed**, the analyses normalizer sends ALL
+  analyses (+ the donor's external fluorography) to the **2nd doctor** for the donor verdict — sequential
+  (1st, then 2nd), not in parallel.
+- **Донор (pure)** → the **2nd doctor only** (no 1st doctor), once the donor set + the external
+  fluorography are in.
+
+Both doctors run the SAME role-aware brain (`doctor-operator.md`): same powers (approve / treatment /
+additional / awaiting-more / reject). A **2nd-doctor reject is harmless** — she stays an ordinary surrogate
+(only a **1st-doctor reject is a global stop**); program switches are the 1st doctor's alone. (Simplified
+2026-06-24 — the earlier donor УЗИ+АМГ pre-screen is dropped: the 2nd doctor is a full doctor and handles
+donor treatment himself.)
 **Who decides the send (owner 2026-06-24).** The SEND is the **manager's analyses normalizer calling a
 `send-to-doctor` MCP** — it has the full context (program, the collected analyses, the donor's external
 fluorography) and the judgment (is the program set complete? which doctor?). It is **invoked on a
