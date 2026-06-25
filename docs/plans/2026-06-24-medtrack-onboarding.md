@@ -1,90 +1,93 @@
-# Medical track — onboarding for the next session (2026-06-24)
+# Medtrack — onboarding / handoff for the next session (updated 2026-06-24 eve)
 
-Read this FIRST, then the files in the order below. Everything the previous session knew came
-from these files + the owner's decisions (all recorded here / in memory). Read in main context,
-NOT via subagents (they summarize and lose the nuances). This is a DESIGN/brainstorm phase.
+Read this FIRST, in the main context (NOT subagents — they summarize and lose nuance). This is a
+DESIGN/PLAN phase, not Execute. `master` = dev; everything below is committed there.
 
-## STATUS
-- **DONE & committed (master `7472bfd7`):** program-choice + «Другое» MERGED into ONE unified
-  analyses normalizer behind a single `✍️ Написать` entry — NO program buttons. Brain files
-  `analyses.md` + `program-panels.md` written; design doc updated + de-staled.
-- **NEXT block (agreed):** the DOCTOR CONDUIT (§13 of the design). Everything in §13.10.3
-  (outside consult, certificate, money Б/А detail, after-treatment, 2nd-doctor) funnels through
-  it, so it comes first.
+## STATUS — the medical-conduit DESIGN is DONE (this session)
+The whole conduit (lab + doctor 1st/2nd + treatment + money + the manager wiring) is now drafted as
+**brain files + design-doc sections**, all English (0 Cyrillic), DRY. **Nothing is built yet.** ~30 commits
+on master this session (from `b3915389`).
 
-## READING LIST (in order, why)
-1. `CLAUDE.md` + `.claude/rules/development-plan.md` — the mandatory dev cycle, spec rules,
-   phase backlog (LAB1–5 + the medtrack).
-2. The normalizer engine: `potential/flows/text_input_cli.py`,
-   `libs/services/claude_process_manager.py`, `potential/providers/normalizer.py`,
-   `scripts/setup_potential_normalizer.sh` (how the brain `.md` files reach the runtime CLI).
-3. The brain files in `docs/potential/system/normalizer/`:
-   `potential-normalizer-claude.md` (Role), `reason-quality.md`, `pipeline-knowledge.md`,
-   `formatting.md`, `actions.md`, `glossary.md`, `treatment.md`, `lifecycle.md`, `examples.md`
-   — then the NEW `analyses.md` (unified program+«Другое» brain) and `program-panels.md`.
-4. The design doc `docs/plans/2026-06-18-lab-system-unified-design.md`: §3 (lab), §4 (producer,
-   identity matching, receive), §5 (Q&A), and §13 (DOCTOR conduit — the next block) + §13.10
-   («Другое», now pointing to `analyses.md`).
-5. The history builder `potential/services/advisor_context.py` (what HISTORY the normalizer
-   actually gets), `potential/repositories/candidate_events_repo.py` (events store / cycles).
-6. Memory file `project_other_retest_design.md` — the full decision log of the medtrack design.
+## NEXT SESSION = study the CURRENT code → a reuse/consistency plan → then build
+Owner's directive: **study the current code as-is, then write what to build, extracting MAXIMALLY into
+`libs/` (or standalone reusable functions) so every partner group/surface reuses ONE codebase and scales
+easily.** Confirmed: by-and-large ALL the code is reusable. Concretely, the next session must produce
+(Design/Plan, not Execute):
+1. **Reuse map** — what is shared (`libs/`) vs per-surface (brain/config). Almost everything shared.
+2. **MCP registry** — ONE list of tools, role-gated per surface (who may call what).
+3. **Popup / toast policy** — consistent across all surfaces (e.g. toast "sent to the doctor"; NO popup on
+   reschedule/cancel — the refreshed card IS the confirmation; the blocked-button toasts).
+4. **Auto-transition graph** — which events auto-trigger which (all CODE): DIF/flight stop the coke course ·
+   collected → send-to-doctor · cure-first → gate block · proceed → gate clear · treatment done → re-take →
+   doctor · came → awaiting result · sent-to-doctor → awaiting verdict (1st / 2nd).
+5. **MCP-vs-code split (the principle):** the AI writes EVENTS where judgment is needed, via MCP
+   (`record-analysis`, `record-response`=verdict, `send-to-doctor`, no-show); the STATUS lines + the
+   auto-transitions are CODE (the `candidate_events` fold). "пришла/ждём/собрано", DIF-stops-coke, the
+   gate = code; the verdict/slot/send = MCP.
 
-## KEY DECISIONS & NUANCES (the «tonkosti»)
-- **Three brains, one per SURFACE:** manager-normalizer (exists), doctor-group (NEW, RU),
-  lab-group (NEW, UZ). Within each: ONE brain + per-ACTION skill files. Engine + the 3 buttons
-  (✅/✏️/◀) UNCHANGED. OUTPUT-LANGUAGE per surface.
-- **Eager rules, NOT Skills:** the normalizer loads its brain as eager `.claude/rules/*.md`
-  (tools=""); it does NOT use the Skill tool. The QA assistant is the one that uses Skills.
-- **Tools = a per-flow allow-list dial:** vision = default everywhere (managers drop files in
-  any flow); web = by condition (ignore the $200 budget for the analyses surface; knowledge
-  first); MCP = allow-list per flow (video-УЗИ IS an MCP tool). The analyses/«Другое» surface
-  needs a SEPARATE setup with tools ON (vision+web+MCP) — the base `setup_potential_normalizer.sh`
-  has tools="". This separate setup is NOT built yet.
-- **Unified analyses entry:** screen = `✍️ Написать` + `◀ Назад` only. No program buttons, no
-  `❓ Другое`, no `📜 История` there. The normalizer infers the action from the first message +
-  HISTORY + CURRENT STATE. Donor invariant + program lock + donor-block are TEXT RULES now (the
-  instant visual donor red-button guard was deliberately dropped).
-- **MCP tools the analyses brain calls:** link-by-passport · set/switch-program · deliver-to-topic.
-  set/switch-program writes the program onto the girl's record (first choice AND switch).
-- **Funnel to OUR doctor:** everything new → our doctor go/no-go FIRST; which doctor by program
-  (surrogate→1st, donor→2nd, both→both; asymmetric rejections: 1st=global stop, 2nd=stays
-  ordinary surrogate). This is WHY the doctor conduit must come next.
-- **History invariant (confirmed in code, do NOT change):** the normalizer gets HISTORY = the
-  CURRENT pipeline entry only (since the latest `added_to_pipeline`; prior entries cut by D13;
-  re-entry fires a new `added_to_pipeline`, retakes don't) + CURRENT STATE, on the first input.
-  For the medtrack: lab + doctor must WRITE events into `candidate_events` + add renderers in
-  `advisor_context.py` so their events appear.
-- **Anti-fraud + manager accountability (in `analyses.md`):** pay only per the price-list FILE,
-  not more than that or than the doctor prescribed; card+passport in ONE photo (the passport
-  must be HERS, the card may be a relative's); accountant confirmation = proof of TRANSFER, not
-  approval; unknown marker on a form → web-check before calling it extra; flags recorded at the
-  moment (not gated on ✅); wrong-lab / lost money / unproven consult → cost charged to the
-  MANAGER (in the report); girl disappeared → manager closes "gone" + flag; never close a piece
-  while something important is missing.
-- **▸ priority hierarchy (manager):** 1) treatment + extra analyses / external doctor · 2) extra
-  docs/analyses of the program (e.g. donor fluorography) · 3) docs/receipts/payment owed · 4)
-  reschedule reason ONLY if important (a pure date move shows nothing, but the reason is ALWAYS
-  asked + kept for analytics). Cancel overrides all. Write only WHAT'S TO DO (not what's
-  submitted — known from HISTORY); format per `formatting.md` (numbered list 2+ / prose 1).
-- **`program-panels.md`:** surrogate / donor / union sets + SHARED-carries-over + transition
-  deltas; donor age ≤31; fluorography EXTERNAL (place of residence, not our lab); karyotype
-  excluded; donor smears ≠ surrogate STI PCR. Analyses lists STILL to confirm with the clinic.
-- **Consult money = ALWAYS light** (manager's word, often free, no receipt, conclusion = proof);
-  routes to the 1st/2nd doctor by program. Detailed consult/after-treatment FLOW = with the
-  doctor conduit.
+## CORE PRINCIPLES (decided this session — do NOT re-litigate)
+- **One engine** (`claude_process_manager`); **per-surface brain (rules) + language + tools allow-list**.
+  "One normalizer, rules by place." A focused prompt per surface — NOT one mega-prompt.
+- **3 SHARED brain files** (copied into each surface's bundle by its setup script): `messaging.md` ·
+  `document-reader.md` · `purchase-control.md`. Plus the per-surface operator brains.
+- **Reading files = a `read-file` tool** → a FRESH isolated session PER FILE (cheap: read once; accurate:
+  no cross-file mix-ups). Shared by ALL surfaces (passport / forms / receipts / video).
+- **Hard gates = CODE/deterministic; AI = judgment.** DIF/flight block, send-to-doctor completeness, the
+  fold/statuses = code. The AI slots, reads, verdicts, composes, clarifies.
+- **Lab ≈ doctor ≈ 2nd-doctor groups behave identically** — one `TopicGroupGuard`, one topic engine
+  (create/delete/rebuild-by-`file_id`), one passport/caption renderer; only brain + language + tools differ.
+- **One history source** (`candidate_events`), **role-scoped slices** — the lab sees ONLY its part (uploads
+  + its Q&A), never onward routing or doctor decisions (it is an external partner).
+- **No pings** — pull badge `💬N` (tab / list row / card section button); manager↔partner via `messaging.md`
+  + `deliver-to-topic`.
+- **Send-to-doctor lives on the MANAGER side** (the analyses normalizer has full context), NOT the lab.
 
-## STILL TODO (after / with the doctor conduit)
-- §13.10.3: outside-consult flow + certificate + money Б/А document detail + after-treatment +
-  2nd-doctor/donor — design WITH the doctor conduit (they funnel to our doctor).
-- Naming cleanup: drop the `potential-normalizer-` prefix from the brain files (redundant inside
-  `normalizer/`); update the cp-list in `scripts/setup_potential_normalizer.sh`. Separate
-  mechanical task.
-- Build the analyses/«Другое» surface's own normalizer setup (tools ON).
+## DONE — the artifacts to read
+Brain files (English, 0 Cyrillic):
+- `docs/lab/system/normalizer/lab-operator.md` — lab group operator (UZ): read forms, slot, deviations;
+  no-show; lab knows only its part.
+- `docs/lab/system/normalizer/doctor-operator.md` — 1st+2nd doctor (RU, role-aware): verdict = ONE of four
+  outcomes (proceed / cure-first / awaiting-more / reject) + TWO buckets (analyses / treatment); gate;
+  reject-by-role/program; clarify-from-the-numbers; switch = 1st only.
+- `docs/libs/vision/document-reader.md` — shared universal reader (9 doc types) — extracts facts only.
+- `docs/libs/normalizer/messaging.md` — shared composer (clean / translate-to-recipient / answer-vs-new /
+  reply-to-document / media / confirm / cleanup).
+- `docs/libs/normalizer/purchase-control.md` — shared money (SELF/REIMBURSE/PREPAY; pieces in ANY order;
+  reconcile; flags; closing gate; accountability; agreed-set per surface).
+- `docs/potential/system/normalizer/treatment.md` — conduit treatment (doctor-prescribed, ✍️ timing+money,
+  reschedule/cancel/done, after-treatment loop).
+- `docs/potential/system/normalizer/analyses.md` — manager analyses (program/passport/date, partner
+  messaging, switch-permission gate, money→purchase-control, tools incl. send-to-lab/send-to-doctor,
+  sequential doctor routing).
+- `docs/potential/system/normalizer/program-panels.md` — panels (donor age ≤ 31).
+Design doc `docs/plans/2026-06-18-lab-system-unified-design.md`: §3 (lab) · **§3.16** (lab-operator
+architecture + plumbing #1–8) · §4 (producer / receive / **§4.7a badge**) · §5 (Q&A) · **§13** (doctor
+conduit — verdict, buckets, **§13.8a** two-source gate, 2nd doctor, send-to-doctor MCP, awaiting-more).
+Decision log: memory `project_other_retest_design.md` + `project_medtrack_conduit_design.md` (new).
 
-## PROCESS REMINDERS
-- Record only on the owner's «записывай»; small pieces; confirm before writing.
-- Brain/skill files are ENGLISH only (the model is multilingual, matches RU/UZ forms itself);
-  RU strings only where a design mockup needs them.
-- Do NOT edit `CLAUDE.md` / `.claude/rules/*` (except removing a finished phase row from
-  `development-plan.md`). Subagents forbidden in Design.
-- `master` = dev branch; commit there, never `main` directly.
+## BUILD TODOs (after the reuse plan)
+- **Infra:** lab / doctor / 2nd-doctor = separate PRIVATE forum groups; forum topic create/delete/rebuild
+  (NEW in prod — only read today); local Bot API server (`--local`, 2GB video УЗИ) + ffmpeg; 8 GB instance;
+  separate lab Claude pool.
+- **MCP tools** (`libs/mcp`): read-file · record-analysis · record-response · set-program-gate ·
+  deliver-to-topic · send-to-lab · send-to-doctor · link-by-passport · set/switch-program.
+- **Setup scripts per surface, tools-ON** (vision+web+MCP) — the base `setup_potential_normalizer.sh` has
+  `tools=""`; each surface copies the 3 shared files + its operator brain.
+- **`libs/lab_link`** contract (LabDispatcher out / CandidateLabSink in) + an analogous doctor contract.
+- **`candidate_events`** new events (came / no-show / collected+deviations / verdict outcomes /
+  program-gate / money flags) + `advisor_context` renderers + ROLE-SCOPED slices + DOB/age model + passport
+  JSONB + apply-passport.
+- **Badge** (`build_tab_row` 3-row + `💬N` tab/list/card-section) + reset-on-read.
+- **RECONCILE at build (do NOT now — would break prod):** `actions.md` + `pipeline-knowledge.md` describe
+  the manager ENTERING doctor verdicts — superseded by the conduit (§3.16 #8). `treatment.md` + the money
+  trims in `analyses.md` are LIVE files now changed for the conduit — they ship WITH the conduit, not in a
+  stray deploy.
+- **Tests on real forms** — `…/scratchpad/lab-test/` is ready; the owner will drop real manager files; tune
+  `document-reader` + the operators on real data (run via the bot CLI or Read-as-Opus proxy).
+
+## PROCESS / GOTCHAS
+- Brain files **English only** (0 Cyrillic) — the model matches RU/UZ at runtime; drift-lockable.
+- **Do NOT deploy** master→main until the conduit is built — `treatment.md`/`analyses.md` already carry
+  conduit behaviour the running bot's wiring does not yet support.
+- Record on the owner's «записывай»; SMALL pieces; the owner reviews drafts and wants simple words.
+- Don't touch `CLAUDE.md` / `.claude/rules/*` (except a finished backlog row).
