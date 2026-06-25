@@ -29,7 +29,11 @@ it now, record it as a pending item in the ▸ and keep asking on later visits u
   + the send).
 - **send-to-doctor** — forward the COMPLETE analyses (+ passport; donor: + the external
   fluorography) to the program's doctor group, ONLY when the set is complete and reconciled
-  (which doctor — see THE VERDICT CHAIN).
+  (which doctor — see THE VERDICT CHAIN). **WHO triggers it:** when the WHOLE set is collected at
+  OUR lab with nothing external needed (pure surrogate), the send is AUTOMATIC (code, on the lab's
+  approved «collected»; NO manager confirm — you are not running interactively then). You
+  confirm-naming-the-doctor ONLY for a MANAGER-driven send — when he adds an external piece (donor
+  fluorography / a re-take result / an outside conclusion).
 - **deliver-to-topic** — post a question / message into the relevant partner topic (lab or doctor).
 
 **DONOR INVARIANT (never violate — at first choice AND every switch).** No donor when she is

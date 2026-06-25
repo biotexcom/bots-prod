@@ -11,10 +11,71 @@
 > consolidated ONCE in §2. **Both original files have been DELETED (2026-06-18) now that this is the
 > single source** for the whole lab system; their history remains in `git log`.
 >
-> **STATUS: living design.** The manager-facing analyses flow (Потенциальные D1–D8) and the lab-side
-> mechanics (LAB1/LAB2) are DESIGNED. The medical-track extension — **🥼 doctor-1 conduit, «Другое»
-> tied to the doctor-1 verdict, and 🥼🥼 doctor-2 / donor routing** — is **NOT yet designed** (§12);
-> it will be brainstormed screen-by-screen in a follow-up session, reusing the same engine.
+> **STATUS: living design.** The manager analyses flow (D1–D8), the lab side (LAB1/LAB2), the **🥼 doctor
+> conduit (1st + 2nd, §13)** and **«Другое» (§13.10)** are now **DESIGNED on paper** (this doc + the brain
+> files). **NOTHING is built in code yet.** The only design gaps left (§13.10.3): the Б/А money scenarios,
+> the outside consult, the after-treatment loop, and the exact 2nd-doctor screens. See the **DECISIONS LOG
+> (§0a, 2026-06-25)** — it overrides anything below that conflicts.
+
+## 0a. ЖУРНАЛ РЕШЕНИЙ (2026-06-25) — ПЕРЕОПРЕДЕЛЯЕТ всё ниже, что противоречит
+
+Эти решения приняты с владельцем 2026-06-25 при разборе противоречий. Где текст ниже спорит с этим
+журналом — **верен журнал**. (Полная инженерная раскладка: `docs/plans/2026-06-25-medtrack-conduit-reuse-plan.md`.)
+
+1. **Приход = явные кнопки лаборатории** `✅ Пришла` / `❌ Не пришла` (НЕ авто из первого бланка).
+   Бланк-результат, брошенный ДО «Пришла» → ИИ отвечает «сначала отметьте Пришла» (не слотит, файл не
+   теряется). Не-результат (чек/селфи/документ) → ИИ спрашивает «Для менеджера? Что передать?».
+2. **Личный топик создаёт ЛЮБАЯ сторона**; `📂 Топик` на карточке доски = кнопка создания (создаёт, если
+   нет; открывает, если есть). Лаборант может открыть топик девушки и написать личный вопрос по ней → её
+   менеджеру. Нет карточки (не отправляли) → «❓ Общие вопросы».
+3. **`send_to_doctor` = MCP-инструмент.** Лаборатория его НЕ видит (внешний партнёр, только своя часть).
+   Внутри — детерминированный КОД: какой врач (суррогат→1й · донор→2й · оба→1й, потом на «подходит»→2й) +
+   собрать все анализы + перевести узбекские бланки на RU + создать карточку у врача. КТО его запускает —
+   см. #5.
+4. **«Собрано» одобряет ИИ** (не голый счётчик): счётчик N/M считает код живьём, но финальное 🟢 «Собрано»
+   ставит ИИ лаборатории, проверив, что набор реально полный и корректный (отметка одобрения → в аудит).
+5. **Когда отправлять врачу:**
+   - **Лаборатория собрала ВСЁ, ничего внешнего не нужно (чистый суррогат)** → отправка **АВТО** (триггер
+     — одобренное лабораторией «собрано»), менеджера НЕ беспокоим. Делает НАША сторона (код + под-вызов
+     перевода узбекских бланков), не сама лаборатория.
+   - **Нужен ВНЕШНИЙ кусок** (нет флюорографии донора / менеджер догружает доп. анализы / заключения
+     других врачей) → **менеджер ПОДТВЕРЖДАЕТ отправку** в нормализаторе (он и так в контуре — сам
+     добавляет этот кусок); для донора ИИ просит флюорографию → сводка-подтверждение → отправка.
+   - Авто-путь обязан иметь страховку от сбоя (очередь + ретрай + error-topic), иначе при падении
+     Claude/Telegram девушка зависнет в «собрано» — детали в reuse-плане.
+6. **Перевод узбекских бланков/заключений → русский** делается под капотом ВНУТРИ отправки врачу (§13.9d).
+7. **Подписи анализов конкретные**; **УЗИ — по 5 типам** (малого таза / брюшной / почек+мочевой /
+   щитовидки / молочных), НЕ общий «УЗИ». Видео матчится к конкретному(ым) слот(ам).
+8. **Кнопки `📜 История` НЕТ нигде** (вся §4.6 + все упоминания отменены). Историю менеджер узнаёт, спросив
+   нормализатора (`✍️ Написать`: «что было по анализам?») — он помнит всё. Под-карточка Потенциальных =
+   **только `[✍️ Написать] [◀ Назад]`, обе СИНИЕ**. (Открытый край: сброс бейджа 💬 теперь привязан к
+   открытию секции / ответу нормализатора, а не к Истории — уточнить при дизайне бейджа.)
+9. **Вердикт врача на КАРТОЧКЕ МЕНЕДЖЕРА (Потенциальные) = свободный ТЕКСТ в ▸**, БЕЗ типизированных
+   кружков. Врач мог сказать что угодно и всё сразу (одобрение + лечение + пересдача анализов + внешний
+   врач) — один кружок это не вмещает, поэтому это просто текст в ▸. Тип исхода (одобрил / лечить / отказ
+   / ждём ещё) машина знает ПОД КАПОТОМ → ДИФ/вылет-гейт + глобальный СТОП при отказе показываются
+   **СОСТОЯНИЕМ КНОПОК** (красные), НЕ кружком на 🥼. Стадия «у врача, ждём заключение» = 🔵 СИНИЙ (как у
+   анализов). В списке (компактном) — 🥼 + дата (красный глобальный-стоп при отказе виден и там).
+   **🟣 ФИОЛЕТОВЫЙ и ярлыки 🟢/🤒/🔴 на карточке менеджера УБРАНЫ.** (Подпись паспорта в ГРУППЕ ВРАЧА —
+   отдельная партнёрская поверхность; короткое слово вердикта там остаётся, §13.7c/§13.9b.)
+10. **Менеджеры в партнёрских группах = только наблюдатели** (`TopicGroupGuard`): кнопка → пропадающий
+    тост «нет доступа»; текст → мидлвара удаляет + пропадающая подсказка.
+11. **Тумблер `📎 Загрузить` УБРАН** — файлы кидаются напрямую, агент сам разбирает (§3.6).
+12. **ЕДИНЫЙ принцип удаления топиков во ВСЕХ группах** (лаборатория + врач + будущие; один `libs/`
+    движок топиков): личный топик удаляется **через 24 ч после последней активности**, но **НЕ пока раунд
+    открыт** (лаборатория собирает / врач ждёт вердикт) и **НЕ пока есть неотвеченный вопрос менеджера**;
+    восстанавливается 1:1 из БД по `file_id` (`📂 Топик` или новое сообщение). Лаборатория — топик на
+    ОТПРАВКУ; врач — топик на ДЕВУШКУ (один на цикл, полная история, новейший раунд закреплён, имена только
+    на переписке менеджеров, НЕ на файлах анализов). Цель — топики не накапливаются.
+13. **Новый раунд = свежая карточка на доске, отправленная РЕПЛАЕМ на предыдущую карточку девушки**
+    (единообразно обе доски — `🧪 Анализы` и `🥼 Заключения`) → на доске видна цепочка раундов
+    (хронология). `📂 Топик` открывает тот же топик девушки/отправки. (Вариант A — новая карточка =
+    сигнал «заметь новые анализы».)
+
+**Статус (правда):** лаборатория (LAB1/LAB2) + проводка менеджера (D1–D8) + врачебный конвейер (§13) +
+«Другое» (§13.10) — **СПРОЕКТИРОВАНЫ на бумаге** (этот док + мозг-файлы). **В КОДЕ НЕ ПОСТРОЕНО.** Осталось
+доспроектировать только §13.10.3 (денежные сценарии Б/А, внешний консультант, after-treatment, точные
+экраны 2-го врача).
 
 ## 0. TL;DR / orientation
 
@@ -36,9 +97,10 @@ partner lab without either side leaving its own surface:
 - **Topics are ephemeral** (deleted 24 h after collected / on no-show) and rebuilt 1:1 from the DB on
   demand by `file_id`. **DB is the single source of truth.**
 
-**Already designed:** the manager analyses flow (D1–D8) + the lab board/topics/validation/Q&A. **Not
-yet designed:** extending the same conduit to the **1st doctor**, the **«Другое»** path, and the
-**2nd doctor / donor** routing (§12).
+**Designed (on paper):** the manager analyses flow (D1–D8) + the lab board/topics/validation/Q&A + the
+**1st & 2nd doctor conduit** (§13) + **«Другое»** (§13.10). **Not built in code yet.** Remaining design
+gaps: §13.10.3 (Б/А money scenarios, outside consult, after-treatment, exact 2nd-doctor screens). The
+**DECISIONS LOG (§0a)** is authoritative where the older body text conflicts.
 
 ## 1. Locked givens (cross-project — carried as facts, not re-decided)
 
@@ -988,10 +1050,9 @@ list update from that ONE fold — passively. All milestones are stored for hist
 (reschedule / close-no-show / question to the lab) now goes through the single **`✍️ Написать`**
 text-normalizer entry (the agent routes by meaning; D5b below). Sub-card grid:
 ```
-[ ✍️ Написать ]   [ 📜 История ]
-[ ◀ Назад ]
+[ ✍️ Написать ]   [ ◀ Назад ]
 ```
-(`📜 История` — §4.6: 🔴 RED + toast when empty, 🔵 BLUE when present, 🟢 GREEN when open.)
+(Обе синие. §0a #8 — кнопки `📜 История` НЕТ; историю менеджер узнаёт у нормализатора через `✍️`.)
 
 **Colour rule of the 🧪 line after dispatch** (line is `{circle} 🧪 {date} {suffix}`, space-joined, no `·`):
 
@@ -1072,45 +1133,12 @@ card + CLI clutter deleted, a FRESH card re-posted at the bottom = "last message
   reschedule at ANY time; there is no «лаборатория ещё не отметила неявку» block. The confirm step is the
   safety net; a rare conflict with a lab «собрано» is acceptable (the agent still shows the confirm).
 
-## 4.6. История — a `📜 История` BUTTON (analyses AND doctor), full mirror, current cycle only
+## 4.6. История менеджеру — через нормализатора (кнопки НЕТ)
 
-**Decision (owner, 2026-06-18): история is a BUTTON `📜 История`** (NOT auto-shown). Present in BOTH the
-analyses (🧪) area AND the doctor (🥼) area. Pressing it posts, below the card, a 100% mirror of what
-happened — files, per-file replies, Q&A, verdicts — exactly as they appeared on the partner side.
-
-**Button states (colour names written out):**
-- **🔴 RED + disappearing toast «история пуста»** — nothing happened yet (empty).
-- **🔵 BLUE** — history exists (not opened).
-- **🟢 GREEN** — pressed / open (the timeline is shown below).
-- Press again (toggle) / start writing via `✍️` (normalize) / `◀ Назад` → **the history messages are
-  DELETED** (the card stays). Same cleanup pattern for both analyses and doctor.
-
-**Scope = the CURRENT pipeline cycle ONLY** (bounded by her latest pipeline entry, `compute_is_fresh_cycle`)
-— for BOTH analyses and doctor. A previous cycle (before she was returned-to-queue and re-entered) is NOT
-shown. Within the current cycle, ALL rounds are shown.
-
-**Order = chronological, OLD at the TOP, NEW at the BOTTOM** (a normal chat scroll; the latest round is
-at the bottom).
-
-**Content (full, not compact):** per round, in chronological order —
-1. Passport + status caption (the §2.2 renderer).
-2. **Every file re-posted by `file_id`** (media groups ≤10) — exactly as uploaded, with the bot's per-file
-   reply under it (🟢/⚠️/⛔ + the model's «what I saw»).
-3. Q&A messages (manager Q + partner A) interleaved chronologically (manager's language).
-4. Deviations / verdict summary at the bottom of the round.
-
-**Implementation — DYNAMIC, rebuilt from the DB on each press (not stored messages):** query the girl's
-events for the current cycle (events + `file_id`) → render → re-post files by `file_id`. REUSES the same
-`libs/` «rebuild-by-`file_id`» component that restores a deleted partner topic (§2.2) — one code path,
-several surfaces. `file_id` re-post needs no download (cheap); runs fire-and-forget.
-
-**Cleanup via Redis.** The history is a set of separate messages (not part of the card); their message ids
-are tracked in Redis and deleted on exit (toggle / `✍️` / `◀ Назад` / opens another card / `/start` / tab
-switch). Redis so it survives a bot restart (else orphan messages linger). Deletion is fire-and-forget
-with "already deleted" suppression.
-
-**Cost note ($200 pool / Telegram):** re-posting ~15 files + video on each open is `file_id`-cheap (no
-download, no LLM) but is real Telegram traffic on rapid toggling — acceptable, flagged.
+Кнопки `📜 История` нет (§0a #8). Менеджер узнаёт, что было, спросив нормализатора (`✍️ Написать`:
+«что было по анализам / у врача?») — у него полный HISTORY текущего цикла, он расскажет. Под-карточка =
+только `[✍️ Написать] [◀ Назад]` (синие). Восстановление удалённого топика партнёра по `file_id` —
+отдельный `libs/` механизм (§2.2), к этому отношения не имеет.
 
 ## 4.7. D7 — Q&A entry on the manager side
 
@@ -1142,14 +1170,15 @@ owner 2026-06-24):**
 - **Card — main button** — analyses / doctor / treatment sit behind the track-B button `🧪🥼🤒`; if any of
   them has an unseen message, that button carries the bubble: `🧪🥼🤒 💬2`.
 - **Card — sub-card** — inside, the specific section's button carries it: `🧪 💬` (analyses) / `🥼 💬`
-  (doctor) / `🤒 💬` (treatment) — so he opens the right section, then `✍️ Написать` / `📜 История`.
+  (doctor) / `🤒 💬` (treatment) — so he opens the right section, then `✍️ Написать` (no `📜 История`, §0a #8).
 - **Count rule everywhere:** one unseen → `💬` (no number), two+ → `💬N`. (On the tab N = number of
   GIRLS; on a girl's row/buttons N = her own unseen messages.)
 
 - **Reset = on READING, NOT on opening the card** (supersedes the earlier "reset on opening her card").
-  Reading a section's message (opening its `📜 История` / the section where it shows) clears that
-  section's bubble; when all of a girl's sections are read → her list bubble disappears and she drops from
-  the tab count `N`.
+  Since there is no `📜 История` (§0a #8), "reading" = **opening that section's sub-card** (where the
+  message is shown) OR the normalizer surfacing it in a `✍️` conversation; that clears the section's
+  bubble; when all of a girl's sections are read → her list bubble disappears and she drops from the tab
+  count `N`. (Exact read-trigger finalized at badge design.)
 - **Pull, not push** — the badge is only visible when the manager himself opens the bot; nothing is
   pushed to him (the no-pings invariant holds — owner re-confirmed 2026-06-24, option (a)).
 - **Colours/blocking unchanged** — active tab green, inactive blue, blocked red (`build_tab_row` logic);
@@ -1231,7 +1260,7 @@ to the MANAGER's language (both RU+UZ stored); MEDIA (photo / document / video) 
 
 **Entry — `✍️ Написать` button:**
 - Program-choice screen: `[✍️ Написать]`.
-- Active 🧪 sub-card: `[✍️ Написать] [📜 История]` / `[◀ Назад]`.
+- Active 🧪 sub-card: `[✍️ Написать] [◀ Назад]` (обе синие; §0a #8 — без `📜 История`).
 
 **Routing (the question's destination):**
 - ABOUT this girl, **already dispatched** (active send) → HER per-send topic. If the topic doesn't exist
@@ -1336,7 +1365,7 @@ verified 2026-06-18, не переделываем, только соверше�
 # 6. Phasing (LAB1 → LAB5)
 
 **LAB1 (now):** project skeleton, lab config, General board (cards, list toggle, пришла/не пришла
-confirm, загрузить, топик), per-send topic create + navigate, event+snapshot storage skeleton, 24 h
+confirm, топик — NO upload toggle, files dropped directly §3.6), per-send topic create + navigate, event+snapshot storage skeleton, 24 h
 sweep + restore, mock-server topic routes (`deleteForumTopic` + `hideGeneralForumTopic`), spec pair.
 Includes a TEMPORARY owner-only command `/lab_test` to seed a test send (removed in the wiring phase).
 
@@ -1356,11 +1385,12 @@ D5 receive (lab events drive the stage, 🔵/🔴 circles, deviations expandable
 reschedule/no-show via normalizer text, NO buttons); §5 Q&A (managers as observers, 3 topics incl.
 `❓ Общие вопросы`, native-reply + agent router, deliver to Потенциальные, header amendment); board
 auto-cleanup once the card is the entry point. **Manager comfort:** no notifications to anyone (no
-pings); the manager sees everything passively on his card. (📜 История — a button, §4.6.)
+pings); the manager sees everything passively on his card. (No `📜 История` button — history via the
+normalizer, §0a #8.)
 
-**LAB4 — doctor forwarding** (the 🥼 doctor conduit — see §12; NOT yet designed).
+**LAB4 — doctor forwarding** (the 🥼 1st & 2nd doctor conduit — designed §13).
 
-**LAB5 — `Другое`** (custom panels, analyses split across multiple labs — see §12; NOT yet designed).
+**LAB5 — `Другое`** (re-take / outside consult — designed §13.10; gaps: Б/А money + consult, §13.10.3).
 
 **Later/maybe — ultrasound video analysis (Tier B reading/measuring).**
 
@@ -1467,40 +1497,28 @@ manager side — producer dispatch `*_started`/`*_completed`, lab-milestone-appl
 
 ---
 
-# 12. NEW scope — NOT yet designed (next brainstorm session)
+# 12. Medical-track extension — DESIGNED in §13 (+ the brain files)
 
-The owner flagged that the lab conduit must extend from analyses to the whole medical track. This is
-**real new volume, not cosmetics**, and is **deliberately NOT designed here** — it will be brainstormed
-screen-by-screen (like the analyses flow), reusing the same engine (one topic-movement engine, one
-composer, one passport/caption renderer, one contract for all medical stages — analyses / doctor-1 /
-doctor-2 / «Другое»).
+The whole medical track beyond analyses — **🥼 1st & 2nd doctor + «Другое»** — is **DESIGNED** in §13
+(screens) and the brain files (`doctor-operator.md`, `treatment.md`, `analyses.md`, `program-panels.md`).
+Remaining design gaps: §13.10.3 (Б/А money scenarios, outside consult, after-treatment, exact 2nd-doctor
+screens).
 
-Open areas to brainstorm next (carried verbatim from the owner's flag — none decided):
-- **🥼 Doctor-1** — a SEPARATE topic for the 1st doctor, behaving SIMILARLY to analyses (passport /
-  send / receive / Q&A / files) → much code reused. How the doctor receives the girl (and
-  her analyses?), how he returns a verdict (suitable / treatment / not-suitable), and how that drives
-  the existing 🥼 stage — all to be decided. (Was LAB4 "doctor forwarding".)
-- **«Другое»** — its logic is tied to the **1st doctor's verdict**. Exact meaning + screens TBD.
-  (Overlaps the old LAB5 «Другое» = custom panels / analyses split across multiple labs — reconcile
-  which «Другое» this is during the brainstorm.)
-- **🥼🥼 Doctor-2 / donor** — the donor is sent ONLY to the 2nd doctor; the 2nd-doctor changes. Screens
-  + routing TBD.
+**Reuse is the prime directive:** the doctor topic ≈ the analyses topic — one topic engine, one composer,
+one passport/caption renderer, one `libs/lab_link` contract (§2.1/§2.2), extended to doctor stages, never
+duplicated.
 
-**Reuse is the prime directive** for §12: the doctor topic ≈ the analyses topic, so design it with
-maximum reuse of the LAB engine, the shared `libs/` composer/renderer/rebuild (§2.2), and the
-`libs/lab_link` contract (§2.1) — extended to cover doctor stages, not duplicated.
-
-**Hard invariants that carry into §12** (do NOT break): the three-button confirm vocabulary
-(`[✅ Подтверждаю] [✏️ Исправить] [◀ Отмена]`, no custom labels); no pings / fully passive; managers
-read-only in any partner group; partner surfaces in Uzbek; no `potential↔lab`/`potential↔doctor`
-imports (drift-lock greps); a spec pair per touched feature.
+**Hard invariants (do NOT break):** the three-button confirm vocabulary (`[✅ Подтверждаю] [✏️ Исправить]
+[◀ Отмена]`, no custom labels); no pings / fully passive; managers read-only in any partner group; partner
+surfaces in Uzbek (the doctor group in Russian); no `potential↔lab` / `potential↔doctor` imports
+(drift-locked); a spec pair per touched feature.
 
 ---
 
-# 13. Doctor-1 conduit (🥼) — DESIGN IN PROGRESS (2026-06-18)
+# 13. Doctor conduit (🥼 1st + 2nd) — DESIGNED
 
-The 1st-doctor stage becomes a conduit to a SEPARATE **Russian** doctor group, mirroring the lab system.
-**Only the parts below are DECIDED so far — everything else is NOT yet designed (§13.3).**
+The doctor stage is a conduit to a SEPARATE **Russian** doctor group, mirroring the lab system. Both
+doctors run the SAME role-aware brain (`doctor-operator.md`). Remaining gaps: §13.10.3.
 
 ## 13.1. Auto-transition: analyses collected → doctor-1 active (manager-independent)
 
@@ -1729,15 +1747,15 @@ Before the verdict (just dispatched):
 ```
 After the verdict (caption tail = the verdict word; same on board + topic):
 ```
-🤰 Каримова Камила · 28 мая · ✅ Подходит        врач одобрил
+🤰 Каримова Камила · 28 мая · 🟢 Подходит        🟢 ЗЕЛЁНЫЙ — врач одобрил
 🤰 Каримова Камила · 28 мая · 🤒 Лечение         врач назначил лечение
-🤰 Каримова Камила · 28 мая · ⛔ Не подходит      врач отклонил
+🤰 Каримова Камила · 28 мая · 🔴 Не подходит      🔴 КРАСНЫЙ — врач отклонил
 ```
 With an extra prescription (e.g. «подходит + железо»), it rides in an expandable under the caption (board
 AND topic):
 ```
 [фото паспорта]
-🤰 Каримова Камила · 28 мая · ✅ Подходит
+🤰 Каримова Камила · 28 мая · 🟢 Подходит
   ▸ препараты железа, курс 1 месяц
 ```
 The caption stays short (the verdict word); the prescription / reason lives in `▸`.
@@ -1770,8 +1788,8 @@ writes/sends via `✍️`:
   STAYS recorded.
 - **Overpayment** (more money sent than the prescription costs) → the excess is **charged to the
   manager**, recorded in the DB. If paid later with the extra → «эту сумму с тебя вычтем» + DB flag.
-- Price/availability checks (pharmacy apps like ArzonApteka) are the MANAGER's own job — NOT given to the
-  normalizer.
+- Price/availability checks are the MANAGER's own job — NOT given to the normalizer (treatment money =
+  the receipt is the reference, the manager checks it; `purchase-control.md`).
 
 **Closing gate (general rule):**
 - Treatment ACTIVATES without documents (deferrable) — но **ЗАКРЫТЬ (complete) the action is IMPOSSIBLE
@@ -1816,7 +1834,7 @@ only the TRIGGER moves to the doctor group.
 
 1. Doctor types e.g. `не подходит, низкий АМГ`.
 2. Normalizer → confirm (mandatory, irreversible): `Не подходит. Низкий АМГ. Подтверждаешь?` `[✅/✏️/◀]`.
-3. `✅` → passport caption (board `🥼 Заключения` + topic, synced): `… · ⛔ Не подходит` + `▸ низкий АМГ`.
+3. `✅` → passport caption (board `🥼 Заключения` + topic, synced): `… · 🔴 Не подходит` + `▸ низкий АМГ`.
 4. Manager card (passive) — GLOBAL STOP, exactly as today:
    ```
    🔴 🥼 28 мая
@@ -1834,41 +1852,31 @@ only the TRIGGER moves to the doctor group.
      rejected girl is a dead end → there is nobody to transfer her to. Otherwise the card is unchanged
      (reuse the existing global-stop render).
 
-## 13.8a. Verdict «Только лечение» (must cure first, NOT approved) — 🟣 PURPLE
+## 13.8a. Verdict «Только лечение» (must cure first, NOT approved) — 🤒
 
-NOTE: colour names are written out in words everywhere (the owner is red-green colourblind — every circle
-MUST carry its colour word in the spec).
-
-Distinct from «подходит + минор лечение»: here the doctor does NOT approve — she must be cured first. Uses
-a NEW **🟣 PURPLE** circle on the doctor line (free colour, added). The doctor closes the stage (like
-подходит) but purple = «treatment required before she can move on».
+The doctor does NOT approve — she must be cured first. Glyph = **🤒** (no purple; §0a #9). Distinct from
+«подходит + лёгкое лечение» (which keeps a 🟢 🥼 line + a 🤒 line and blocks nothing).
 
 1. Doctor types e.g. `лечение, антибиотик 10 дней, пересдать мазок`.
 2. Confirm: `Лечение: антибиотик 10 дней, пересдать мазок. Подтверждаешь?` `[✅/✏️/◀]`.
-3. `✅` → passport caption (board `🥼 Заключения` + topic, synced) — with the TREATMENT smiley 🤒:
+3. `✅` → passport caption (board `🥼 Заключения` + topic, synced):
    ```
    🤰 Каримова Камила · 28 мая · 🤒 Лечение
      ▸ антибиотик 10 дней, пересдать мазок
    ```
-4. Manager card — doctor line gets the **🟣 (PURPLE)** circle:
-   ```
-   🟣 🥼 28 мая          (🟣 = PURPLE — «только лечение», manager must activate treatment)
-     ▸ антибиотик 10 дней, пересдать мазок
-   ```
+4. Manager card: the doctor's prescription shows as a **🤒 requirement**, and **ДИФ + вылет are BLOCKED**
+   (red, tap → toast «сначала лечение»). **No 🟢 🥼 line** (she is NOT approved) — that absence + the block
+   is exactly what distinguishes «только лечение» from «подходит + лёгкое лечение».
 5. Manager activates treatment the SAME way as the подходит case (§13.7): opens 🤒, prescription
-   pre-filled, sets timing via `✍️` (no calendar) → treatment active:
-   ```
-   🟣 🥼 28 мая
-     ▸ антибиотик 10 дней, пересдать мазок
-   🟡 🤒 8 июня через 10 дн.       (🟡 = YELLOW — treatment running)
-     ▸ антибиотик 10 дней, пересдать мазок. Начнёт 29 мая.
-   ```
+   pre-filled, sets timing via `✍️` → treatment running (🟡 YELLOW 🤒, end date on the line, details in ▸).
 
-**Doctor verdict circles (colour words written out):**
-- 🟢 🥼 — GREEN — подходит (approved; + optional minor prescription).
-- 🟣 🥼 — PURPLE — только лечение (must be cured first; manager activates treatment).
+(Exact pre-activation vs running layout of the 🤒 doctor-requirement = finalized at the doctor screens.)
+
+**Doctor verdict glyphs (colour names in words — the owner is red-green colourblind):**
+- 🟢 🥼 — GREEN — подходит (approved; optional minor prescription in ▸).
+- 🤒 — лечение — только лечение (cure first; ДИФ + вылет blocked until a later подходит).
 - 🔴 🥼 — RED — не подходит (global stop, §13.8).
-- 🔵 🥼 — BLUE — ждём заключение (girl is at the doctor, §13.2).
+- 🔵 🥼 — BLUE — ждём заключение (at the doctor, §13.2).
 
 **ДИФ + flight GATE — TWO block sources (owner 2026-06-24).** The ДИФ injection and the flight can be
 blocked on the manager's card; a tap on a blocked button shows a disappearing toast with the matching
@@ -1900,18 +1908,20 @@ the doctor for a new verdict (flow detail in §13.10.3). Every doctor response /
 ## 13.9. RULE — always write the colour name in words
 
 The owner is red-green colourblind. In this design (and the specs), EVERY circle emoji MUST be followed
-by its colour name in words (e.g. `🟣 (PURPLE)`), so colours are never ambiguous on paper.
+by its colour name in words (e.g. `🟢 (GREEN)`), so colours are never ambiguous on paper.
 
 ## 13.9a. Doctor topic = per-GIRL, full history, NEWEST round pinned; deletion lifecycle
 
 UNLIKE the lab (per-send, ephemeral), the **doctor topic is per-GIRL and keeps the full history** of what
 was done **within the current pipeline cycle** (all rounds / verdicts / treatment / Q&A), chronological
-**OLD at top, NEW at bottom**. The **newest analyses round is the pinned passport** (anchor); older rounds
-sit above in the history flow. Scope = current cycle only (a previous cycle is not shown).
+**OLD at top, NEW at bottom**. **Pinned (the top anchor) = the LATEST round** — its passport + its
+analyses are the bottom-most (newest) messages; the pin jumps straight to them. **Previous rounds =
+history above** (scroll up): their analyses / Q&A / verdicts stay in the flow. When a new round arrives the
+pin moves to it and the prior round drops into the history above. Scope = current cycle only (a previous
+cycle is not shown).
 
-**`📜 История` button at the doctor stage (manager side)** mirrors this full doctor history to the manager
-— same button + states + cleanup as analyses (§4.6: 🔴 RED+toast empty / 🔵 BLUE present / 🟢 GREEN open;
-deleted on toggle / `✍️` / `◀ Назад`).
+**Doctor-stage history (manager side) — NO button (§0a #8).** There is no `📜 История`; the manager asks
+the normalizer (`✍️ Написать`: «что было у врача?») and it recounts the full doctor history from HISTORY.
 
 **Topic deletion (doctor group):**
 - After a verdict (подходит / только лечение / не подходит) → topic deleted **24 h after the last
@@ -1927,7 +1937,7 @@ The doctor verdict is written into the passport caption on BOTH the board `🥼 
 passport in the girl's topic (synced, §13.7c), using a COLOURED circle (colour names written out):
 ```
 🤰 Каримова Камила · 28 мая · 🟢 Подходит        🟢 = GREEN (approved)
-🤰 Каримова Камила · 28 мая · 🟣 Лечение          🟣 = PURPLE (must cure first)
+🤰 Каримова Камила · 28 мая · 🤒 Лечение          🤒 = только лечение (§0a #9 — 🟣 убран)
 🤰 Каримова Камила · 28 мая · 🔴 Не подходит      🔴 = RED (rejected)
   ▸ низкий АМГ
 ```
@@ -1963,7 +1973,7 @@ Opus is NOT a forensic forgery detector — we do a LIGHT «suspicious?» check,
 - Result = a **flag «подозрительно» in the DB + nightly audit** (NOT a block). Like a violation: recorded,
   surfaced to the owner, not stopping the flow. Honest limit: no guarantee — we catch the obvious.
 
-## 13.10. «Другое» — re-take analyses / outside consult (DESIGN IN PROGRESS)
+## 13.10. «Другое» — re-take analyses / outside consult (designed; gaps in §13.10.3)
 
 «Другое» = our doctor's заключение needs MORE than treatment (e.g. liver/pancreas issues on УЗИ+analyses
 → re-take some analyses, consult an outside doctor, warn the girl of risks). Entered via the single
