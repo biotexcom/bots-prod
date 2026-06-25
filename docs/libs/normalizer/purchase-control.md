@@ -14,8 +14,12 @@ analyses. Pay ONLY that set.
 - **PREPAY** — we transfer first, then she buys: our transfer comes EARLY (before her receipt).
 
 ## The pieces — collected in ANY order, over time (NOT a fixed sequence)
-- a **price reference** — the price-list FILE (what the agreed set costs); an amount stated in words with no
-  file → record "no confirmation" and keep waiting for the price list.
+- a **price reference** — needed ONLY when WE pay (reimburse / prepay); how you know it is
+  surface-specific: **analyses** → the lab **price-list FILE** (when there is one); **treatment** → there
+  is no price list — the **receipt** is what we pay against, optionally sanity-checked by average pharmacy
+  prices (a price app / API, if connected — otherwise the manager checks). An amount stated in words with
+  no basis → record "no confirmation" and keep waiting. Under **PREPAY**, a receipt for the prepaid amount
+  must come back.
 - **card + passport** in ONE photo — where the money goes: the passport must be HERS (match the one on
   file); the card may be a relative's.
 - her **receipt(s)** — proof she bought the agreed set.
