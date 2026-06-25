@@ -1,0 +1,105 @@
+"""Generic group-surface guard (design §3.12 / §7.2). A fusion of
+ManagerAccessMiddleware (toast-on-deny + access log) and ContentFilterMiddleware
+(delete junk + self-deleting hint) — but for a forum group, not DM/FSM. The
+board is deliberately NOT a Telegram-closed topic (a closed topic can't exempt
+the answering employee) — NEVER "improve" it to a closed topic.
+
+Constructed by the feature with `is_allowed(chat_id, user_id)` + board topic id.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Awaitable, Callable
+from typing import Any
+
+import structlog
+from aiogram import BaseMiddleware
+from aiogram.types import CallbackQuery, Message, TelegramObject
+
+from libs.common.schedule_delete import schedule_delete
+from libs.templates.topic_group import TopicGroupTemplates
+
+logger = structlog.get_logger(__name__)
+
+
+class TopicGroupGuard(BaseMiddleware):
+    __slots__ = ("_board_topic_id", "_is_allowed")
+
+    def __init__(
+        self,
+        is_allowed: Callable[[int, int], Awaitable[bool]],
+        *,
+        board_topic_id: int,
+    ) -> None:
+        self._is_allowed = is_allowed
+        self._board_topic_id = board_topic_id
+        super().__init__()
+
+    async def __call__(
+        self,
+        handler: Callable[[TelegramObject, dict[str, Any]], Awaitable[Any]],
+        event: TelegramObject,
+        data: dict[str, Any],
+    ) -> Any:
+        if isinstance(event, CallbackQuery):
+            return await self._on_button(handler, event, data)
+        if isinstance(event, Message):
+            return await self._on_message(handler, event, data)
+        return await handler(event, data)
+
+    async def _on_button(
+        self,
+        handler: Callable[[TelegramObject, dict[str, Any]], Awaitable[Any]],
+        cb: CallbackQuery,
+        data: dict[str, Any],
+    ) -> Any:
+        chat_id = cb.message.chat.id if cb.message else 0
+        user_id = cb.from_user.id
+        if await self._is_allowed(chat_id, user_id):
+            return await handler(cb, data)
+        await cb.answer(TopicGroupTemplates.no_access(), show_alert=False)
+        logger.info(
+            "group_access_denied", chat_id=chat_id, user_id=user_id, surface="group"
+        )
+        return None
+
+    async def _on_message(
+        self,
+        handler: Callable[[TelegramObject, dict[str, Any]], Awaitable[Any]],
+        msg: Message,
+        data: dict[str, Any],
+    ) -> Any:
+        chat_id = msg.chat.id
+        user_id = msg.from_user.id if msg.from_user else 0
+        allowed = await self._is_allowed(chat_id, user_id)
+        # Board topic is bot-cards only → delete every text. (Personal-topic
+        # content is agent-classified elsewhere — not this guard's job.)
+        if msg.message_thread_id == self._board_topic_id:
+            hint = (
+                TopicGroupTemplates.use_buttons()
+                if allowed
+                else TopicGroupTemplates.no_access()
+            )
+            await self._delete_with_hint(msg, hint)
+            logger.info(
+                "group_text_deleted",
+                chat_id=chat_id,
+                user_id=user_id,
+                allowed=allowed,
+            )
+            return None
+        if not allowed:
+            await self._delete_with_hint(msg, TopicGroupTemplates.no_access())
+            logger.info(
+                "group_text_deleted", chat_id=chat_id, user_id=user_id, allowed=False
+            )
+            return None
+        return await handler(msg, data)
+
+    async def _delete_with_hint(self, msg: Message, hint: str) -> None:
+        # delete the offending message + a self-deleting hint (3 s, like the
+        # content filter). schedule_delete is fire-and-forget + error-suppressed.
+        await msg.delete()
+        reply = await msg.answer(hint)
+        assert msg.bot is not None  # noqa: S101 — aiogram dynamic type narrowing
+        schedule_delete(msg.bot, msg.chat.id, [reply.message_id])
