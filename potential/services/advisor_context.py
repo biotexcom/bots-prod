@@ -23,7 +23,9 @@ class HistoryScope(StrEnum):
     reader (document_reader) gets NO history and never calls the builder."""
 
     MANAGER = "manager"  # everything — today's behaviour (default → zero change)
-    DOCTOR = "doctor"  # medical only: analyses values/verdicts/treatment/his Q&A
+    # medical slice; conduit events (treatment/verdicts/Q&A) join _DOCTOR_EVENTS
+    # as their surfaces ship (LAB2/MED-DOC). NEVER routing / manager-internal.
+    DOCTOR = "doctor"
     LAB = "lab"  # ONLY its own uploads + its Q&A; NEVER routing / doctor decisions
 
 
@@ -171,6 +173,25 @@ def _stage(label: str, kind: StrEnum, detail: str = "") -> str:
     return f"{label}: {status}{detail}"
 
 
+def _analyses_part(card: PotentialCardData) -> str:
+    """The `analyses` state line — shared by the MANAGER and conduit scopes."""
+    an = card.analyses
+    an_detail = ""
+    if an.kind == TrackBStageKind.ACTIVE and an.appointment_date:
+        an_detail = f" (appointment {an.appointment_date})"
+    elif an.submitted_at:
+        an_detail = f" (submitted {an.submitted_at})"
+    return _stage("analyses", an.kind, an_detail)
+
+
+def _treatment_part(card: PotentialCardData) -> str:
+    """The `treatment` state line — shared by the MANAGER and DOCTOR scopes."""
+    tr = card.treatment
+    if tr.kind == TrackBStageKind.ACTIVE and tr.treatment_end_date:
+        return f"treatment: active until {tr.treatment_end_date}"
+    return _stage("treatment", tr.kind)
+
+
 def _render_current_state(card: PotentialCardData) -> str:
     parts: list[str] = []
     period_detail = (
@@ -183,24 +204,14 @@ def _render_current_state(card: PotentialCardData) -> str:
         else ""
     )
     parts.append(_stage("coke", card.coke.kind, coke_detail))
-    an = card.analyses
-    an_detail = ""
-    if an.kind == TrackBStageKind.ACTIVE and an.appointment_date:
-        an_detail = f" (appointment {an.appointment_date})"
-    elif an.submitted_at:
-        an_detail = f" (submitted {an.submitted_at})"
-    parts.append(_stage("analyses", an.kind, an_detail))
+    parts.append(_analyses_part(card))
     d1_detail = (
         f" (visit {card.doctor_1st.scheduled_date})"
         if card.doctor_1st.scheduled_date
         else ""
     )
     parts.append(_stage("doctor 1st", card.doctor_1st.kind, d1_detail))
-    tr = card.treatment
-    if tr.kind == TrackBStageKind.ACTIVE and tr.treatment_end_date:
-        parts.append(f"treatment: active until {tr.treatment_end_date}")
-    else:
-        parts.append(_stage("treatment", tr.kind))
+    parts.append(_treatment_part(card))
     parts.append(_stage("doctor 2nd", card.doctor_2nd.kind))
     parts.append(_stage("Other blocker", card.track_c.kind))
     if card.track_d.dif_date:
@@ -213,22 +224,13 @@ def _render_current_state(card: PotentialCardData) -> str:
 def _render_state_for_scope(card: PotentialCardData, scope: HistoryScope) -> str:
     if scope is HistoryScope.MANAGER:
         return _render_current_state(card)  # byte-identical to today
-    parts: list[str] = []
-    an = card.analyses
-    an_detail = ""
-    if an.kind == TrackBStageKind.ACTIVE and an.appointment_date:
-        an_detail = f" (appointment {an.appointment_date})"
-    elif an.submitted_at:
-        an_detail = f" (submitted {an.submitted_at})"
-    parts.append(_stage("analyses", an.kind, an_detail))
+    parts: list[str] = [_analyses_part(card)]
     if scope is HistoryScope.DOCTOR:
-        # medical: + doctor verdicts + treatment, NO period/coke/money/DIF-flight
+        # medical: analyses + doctor stages + treatment; NO period/coke/money/
+        # DIF-flight. (Stages render their *kind*, e.g. "doctor 1st: done"; the
+        # verdict *text* surfaces via the history events, not this state line.)
         parts.append(_stage("doctor 1st", card.doctor_1st.kind))
-        tr = card.treatment
-        if tr.kind == TrackBStageKind.ACTIVE and tr.treatment_end_date:
-            parts.append(f"treatment: active until {tr.treatment_end_date}")
-        else:
-            parts.append(_stage("treatment", tr.kind))
+        parts.append(_treatment_part(card))
         parts.append(_stage("doctor 2nd", card.doctor_2nd.kind))
     return "; ".join(parts)
 

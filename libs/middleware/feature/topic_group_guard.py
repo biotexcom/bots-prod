@@ -14,6 +14,11 @@ from typing import Any
 
 import structlog
 from aiogram import BaseMiddleware
+from aiogram.exceptions import (
+    TelegramBadRequest,
+    TelegramForbiddenError,
+    TelegramNotFound,
+)
 from aiogram.types import CallbackQuery, Message, TelegramObject
 
 from libs.common.schedule_delete import schedule_delete
@@ -99,7 +104,13 @@ class TopicGroupGuard(BaseMiddleware):
     async def _delete_with_hint(self, msg: Message, hint: str) -> None:
         # delete the offending message + a self-deleting hint (3 s, like the
         # content filter). schedule_delete is fire-and-forget + error-suppressed.
-        await msg.delete()
+        try:
+            await msg.delete()
+        except (TelegramBadRequest, TelegramForbiddenError, TelegramNotFound) as exc:
+            # already gone / too old / lost rights — same defensive stance as
+            # delete_topic + schedule_delete (handlers.md §18); never spam the
+            # error topic on a routine junk delete.
+            logger.info("group_delete_skipped", chat_id=msg.chat.id, error=exc.message)
         reply = await msg.answer(hint)
-        assert msg.bot is not None  # noqa: S101 — aiogram dynamic type narrowing
+        assert msg.bot is not None
         schedule_delete(msg.bot, msg.chat.id, [reply.message_id])

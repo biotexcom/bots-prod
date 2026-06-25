@@ -198,7 +198,7 @@ class ClaudeProcessManager:
         # resume, no pointer write — a self-contained one-shot.
         self._active.add(telegram_id)
         try:
-            async with self._pool._sem:
+            async with self._pool.slot():
                 resume_sid = (
                     await self._store.get_pointer(telegram_id)
                     if remember and self._store is not None

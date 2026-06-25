@@ -107,14 +107,14 @@ def _mk_lab(**kw: object):
     from libs.models.enums import ManagerRole
     from libs.models.manager import Manager
 
-    base: dict[str, object] = dict(
-        id=1,
-        telegram_id=10,
-        pseudonym="X",
-        role=ManagerRole.LABORATORY,
-        is_active=True,
-        created_at=datetime(2026, 1, 1),
-    )
+    base: dict[str, object] = {
+        "id": 1,
+        "telegram_id": 10,
+        "pseudonym": "X",
+        "role": ManagerRole.LABORATORY,
+        "is_active": True,
+        "created_at": datetime(2026, 1, 1),
+    }
     base.update(kw)
     return Manager.model_validate(base)
 

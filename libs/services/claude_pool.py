@@ -27,6 +27,12 @@ class ClaudePool:
     name: str
     _sem: asyncio.Semaphore
 
+    def slot(self) -> asyncio.Semaphore:
+        """The bounded semaphore to hold for one CLI call:
+        `async with pool.slot(): ...`. Keeps `_sem` private to the value object
+        instead of consumers reaching into the underscore field."""
+        return self._sem
+
 
 # The single shared "default" pool. EVERY direct `ClaudeProcessManager(...)`
 # construction (qa, normalizer providers, tests) defaults to THIS instance, so

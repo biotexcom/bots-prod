@@ -49,6 +49,13 @@ def test_duplicate_name_rejected() -> None:
         register_tool(_tool("x", frozenset({ManagerRole.OWNER})))
 
 
+def test_dead_tool_gated_to_nobody_rejected() -> None:
+    # roles=∅ AND surfaces=∅ → invisible to every context (a dead registration);
+    # the two-axis gate checks one set or the other, so neither ever matches.
+    with pytest.raises(ValueError, match="gated to nobody"):
+        register_tool(_tool("ghost", frozenset()))
+
+
 def test_all_tools_is_immutable_snapshot() -> None:
     register_tool(_tool("a", frozenset({ManagerRole.OWNER})))
     snap = all_tools()

@@ -10,25 +10,39 @@ the asyncpg-backed adapter lands with the lab project — no cross-project impor
 
 from __future__ import annotations
 
+import asyncio
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Protocol
+from typing import Literal, Protocol
 
 import structlog
 from aiogram import Bot
-from aiogram.exceptions import TelegramBadRequest
+from aiogram.exceptions import (
+    TelegramAPIError,
+    TelegramBadRequest,
+    TelegramForbiddenError,
+    TelegramNotFound,
+)
 from redis.asyncio import Redis
+
+from libs.templates.topic_group import TopicGroupTemplates
 
 logger = structlog.get_logger(__name__)
 
 # "thread not found" substrings (telegram-features error matrix) → already-deleted.
 _THREAD_GONE = ("thread not found", "message thread not found", "THREAD_NOT_FOUND")
 
+# Race-loss poll: when the SET NX lock is lost, wait for the winner's cache write
+# (a create_forum_topic round-trip is ~hundreds of ms) before creating ourselves.
+# 5 × 0.2s = 1s, well within the default 10s lock TTL.
+_RACE_POLL_ATTEMPTS = 5
+_RACE_POLL_INTERVAL = 0.2
+
 
 @dataclass(frozen=True, slots=True)
 class FileRef:
     file_id: str
-    kind: str  # "document" | "photo" | "video"
+    kind: Literal["document", "photo", "video"]
     caption: str
 
 
@@ -49,7 +63,7 @@ class OverdueTopicSource(Protocol):
     async def overdue(self, now: datetime) -> list[OverdueTopic]: ...
 
 
-def _is_thread_gone(exc: TelegramBadRequest) -> bool:
+def _is_thread_gone(exc: TelegramAPIError) -> bool:
     msg = (exc.message or "").lower()
     return any(s.lower() in msg for s in _THREAD_GONE)
 
@@ -81,26 +95,29 @@ class TopicService:
         )
         return topic.message_thread_id
 
-    async def ensure_personal_topic(
-        self, *, group_id: int, key: str, name: str
-    ) -> int:
+    async def ensure_personal_topic(self, *, group_id: int, key: str, name: str) -> int:
         cached = await self._redis.get(self._thread_key(group_id, key))
         if cached is not None:
             return int(cached)
-        # Race guard (design §3.4): SET NX serializes create-vs-create/delete.
+        # Race guard (design §3.4): SET NX is a best-effort lock against a
+        # concurrent create for the same key. The winner creates; a loser polls
+        # the cache for the winner's write (below) rather than racing it to a
+        # duplicate topic.
         got_lock = await self._redis.set(
             self._lock_key(group_id, key), "1", nx=True, ex=self._lock_ttl
         )
         if not got_lock:
-            # someone else is creating — re-read after the lock holder finishes
-            cached = await self._redis.get(self._thread_key(group_id, key))
-            if cached is not None:
-                return int(cached)
+            # Another caller is mid-create. Poll briefly for its cache write
+            # instead of immediately creating a duplicate; only create as a
+            # last resort (logged) if the winner never lands within the window.
+            for _ in range(_RACE_POLL_ATTEMPTS):
+                await asyncio.sleep(_RACE_POLL_INTERVAL)
+                cached = await self._redis.get(self._thread_key(group_id, key))
+                if cached is not None:
+                    return int(cached)
             logger.warning("topic_create_race_lost", group_id=group_id, key=key)
         topic = await self._bot.create_forum_topic(chat_id=group_id, name=name)
-        await self._redis.set(
-            self._thread_key(group_id, key), topic.message_thread_id
-        )
+        await self._redis.set(self._thread_key(group_id, key), topic.message_thread_id)
         logger.info(
             "topic_created",
             group_id=group_id,
@@ -112,12 +129,17 @@ class TopicService:
     async def delete_topic(self, *, group_id: int, thread_id: int) -> bool:
         """True = deleted (or already gone) + caller may clear the mark.
         False = a real delete failure (kicked / lost rights) → KEEP the mark,
-        retry next sweep (design §3.4 delete-fail handling)."""
+        retry next sweep (design §3.4 delete-fail handling).
+
+        Catches the full edit/delete suppression set (handlers.md §18): a kicked
+        bot raises TelegramForbiddenError, NOT TelegramBadRequest — without it
+        that 403 would propagate out of `sweep` and starve every later group's
+        cleanup."""
         try:
             await self._bot.delete_forum_topic(
                 chat_id=group_id, message_thread_id=thread_id
             )
-        except TelegramBadRequest as exc:
+        except (TelegramBadRequest, TelegramForbiddenError, TelegramNotFound) as exc:
             if _is_thread_gone(exc):
                 logger.info(
                     "topic_deleted",
@@ -141,8 +163,9 @@ class TopicService:
     async def rebuild_from_files(
         self, *, group_id: int, thread_id: int, files: list[FileRef]
     ) -> None:
-        """Re-post each file by `file_id`. A stale id → "файл недоступен"
-        placeholder + log; never crash the rebuild (design §3.4)."""
+        """Re-post each file by `file_id`. A stale id → a
+        `TopicGroupTemplates.file_unavailable()` placeholder + log; never crash
+        the rebuild (design §3.4)."""
         for ref in files:
             try:
                 await self._send_one(group_id, thread_id, ref)
@@ -157,7 +180,7 @@ class TopicService:
                 await self._bot.send_message(
                     chat_id=group_id,
                     message_thread_id=thread_id,
-                    text="⚠️ файл недоступен / fayl mavjud emas",
+                    text=TopicGroupTemplates.file_unavailable(),
                 )
         logger.info(
             "topic_restored", group_id=group_id, thread_id=thread_id, files=len(files)
@@ -186,14 +209,24 @@ class TopicService:
         return deleted
 
     async def _send_one(self, group_id: int, thread_id: int, ref: FileRef) -> None:
-        common = {
-            "chat_id": group_id,
-            "message_thread_id": thread_id,
-            "caption": ref.caption,
-        }
         if ref.kind == "photo":
-            await self._bot.send_photo(photo=ref.file_id, **common)
+            await self._bot.send_photo(
+                chat_id=group_id,
+                message_thread_id=thread_id,
+                caption=ref.caption,
+                photo=ref.file_id,
+            )
         elif ref.kind == "video":
-            await self._bot.send_video(video=ref.file_id, **common)
+            await self._bot.send_video(
+                chat_id=group_id,
+                message_thread_id=thread_id,
+                caption=ref.caption,
+                video=ref.file_id,
+            )
         else:
-            await self._bot.send_document(document=ref.file_id, **common)
+            await self._bot.send_document(
+                chat_id=group_id,
+                message_thread_id=thread_id,
+                caption=ref.caption,
+                document=ref.file_id,
+            )

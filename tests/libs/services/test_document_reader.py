@@ -13,9 +13,13 @@ from libs.services.document_reader import (
 @pytest.mark.parametrize(
     "raw",
     [
-        '{"doc_type": "analysis_form", "fields": {"name": "Karimova", "hemoglobin": "120"}}',
-        '```json\n{"doc_type": "analysis_form", "fields": {"name": "Karimova", "hemoglobin": "120"}}\n```',
-        'Here is the result:\n```\n{"doc_type":"analysis_form","fields":{"name":"Karimova","hemoglobin":"120"}}\n```',
+        '{"doc_type": "analysis_form", '
+        '"fields": {"name": "Karimova", "hemoglobin": "120"}}',
+        '```json\n{"doc_type": "analysis_form", '
+        '"fields": {"name": "Karimova", "hemoglobin": "120"}}\n```',
+        "Here is the result:\n```\n"
+        '{"doc_type":"analysis_form",'
+        '"fields":{"name":"Karimova","hemoglobin":"120"}}\n```',
     ],
 )
 def test_parse_recovers_fenced_and_prefixed_json(raw):
@@ -32,6 +36,48 @@ def test_parse_survives_malformed_reply(raw):
     assert facts.doc_type == "unreadable"
     assert facts.fields == {}
     assert facts.raw == raw
+
+
+def test_parse_valid_dict_without_doc_type_defaults_to_unknown():
+    # A well-formed JSON object that simply omits doc_type still parses OK; the
+    # type defaults to "unknown" (NOT "unreadable" — the doc WAS read).
+    facts = parse_document_reply('{"fields": {"name": "Karimova"}}')
+    assert facts.parse_ok is True
+    assert facts.doc_type == "unknown"
+    assert facts.fields == {"name": "Karimova"}
+
+
+@pytest.mark.parametrize(
+    "raw",
+    [
+        '{"doc_type": "passport"}',  # fields key absent
+        '{"doc_type": "passport", "fields": "oops"}',  # fields not an object
+        '{"doc_type": "passport", "fields": [1, 2]}',  # fields a list
+    ],
+)
+def test_parse_valid_dict_with_bad_fields_yields_empty_fields(raw):
+    # Missing or wrongly-typed "fields" → parse still succeeds with no fields,
+    # never a crash and never a silent "unreadable".
+    facts = parse_document_reply(raw)
+    assert facts.parse_ok is True
+    assert facts.doc_type == "passport"
+    assert facts.fields == {}
+
+
+async def test_read_keeps_answer_when_error_event_trails_a_valid_end():
+    # A stream that yields a valid result then an error event must still parse
+    # the answer we already got — `errored` alone must not discard a good reply.
+    mgr = AsyncMock(spec=ClaudeProcessManager)
+
+    async def _gen(*_a, **_k):
+        yield StreamEvent(kind="end", text='{"doc_type": "passport", "fields": {}}')
+        yield StreamEvent(kind="error", text="late timeout")
+
+    mgr.send.side_effect = _gen
+    svc = DocumentReaderService(mgr)
+    facts = await svc.read(telegram_id=111, prompt="x")
+    assert facts.parse_ok is True
+    assert facts.doc_type == "passport"
 
 
 async def test_read_streams_then_parses():

@@ -7,15 +7,15 @@ from libs.models.manager import Manager
 
 def _mgr(role, lab_id=None):
     return Manager.model_validate(
-        dict(
-            id=1,
-            telegram_id=10,
-            pseudonym="X",
-            role=role,
-            is_active=True,
-            lab_id=lab_id,
-            created_at=datetime(2026, 1, 1),
-        )
+        {
+            "id": 1,
+            "telegram_id": 10,
+            "pseudonym": "X",
+            "role": role,
+            "is_active": True,
+            "lab_id": lab_id,
+            "created_at": datetime(2026, 1, 1),
+        }
     )
 
 
@@ -31,11 +31,20 @@ def test_bound_lab_operator_allowed_for_its_lab():
 
 
 def test_lab_operator_denied_for_other_lab():
-    assert lab_surface_allowed(_mgr(ManagerRole.LABORATORY, lab_id=1), lab_id=2) is False
+    mgr = _mgr(ManagerRole.LABORATORY, lab_id=1)
+    assert lab_surface_allowed(mgr, lab_id=2) is False
 
 
 def test_manager_role_denied_lab_surface():
     assert lab_surface_allowed(_mgr(ManagerRole.MANAGER), lab_id=1) is False
+
+
+def test_non_lab_role_with_matching_lab_id_still_denied():
+    # A non-laboratory manager that happens to carry a lab_id equal to the
+    # queried lab must STILL be denied — the role check is conjunctive, not a
+    # lab_id match alone (guards against the role gate degrading to `or`).
+    mgr = _mgr(ManagerRole.MANAGER, lab_id=1)
+    assert lab_surface_allowed(mgr, lab_id=1) is False
 
 
 def test_owner_bypasses():

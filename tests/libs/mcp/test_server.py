@@ -181,7 +181,7 @@ def test_role_tool_unchanged_under_surface_none(make_tool_context) -> None:
 def test_build_server_filters_by_surface(make_tool_context) -> None:
     clear_registry()
     register_tool(_surface_tool())
-    server, names = build_assistant_server(
+    _server, names = build_assistant_server(
         make_tool_context(role=ManagerRole.LABORATORY, surface=Surface.DOCUMENT_READER)
     )
     assert names == ["mcp__assistant__read_file_x"]

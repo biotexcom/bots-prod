@@ -43,10 +43,17 @@ class DocumentReaderProvider(Provider):
 
     @provide
     def document_reader_service(self, settings: Settings) -> DocumentReaderService:
+        bundle_dir = settings.document_reader_project_path
+        if not bundle_dir:
+            # Fail loudly at resolution (cf. ClaudeSonnet46LLMNormalizer, DI §15)
+            # — an empty cwd would silently run the Claude CLI in the process
+            # working dir instead of the document-reader brain bundle.
+            raise ValueError(
+                "document_reader_project_path is empty — set "
+                "DOCUMENT_READER_PROJECT_PATH to the document-reader brain bundle"
+            )
         lab_pool = ClaudePool("lab", asyncio.Semaphore(DEFAULT_CONCURRENCY))
-        cfg = build_document_reader_config(
-            bundle_dir=settings.document_reader_project_path, lab_pool=lab_pool
-        )
+        cfg = build_document_reader_config(bundle_dir=bundle_dir, lab_pool=lab_pool)
         # Register the surface row (idempotent guard) so SURFACES is exercised;
         # MED0 ships exactly this one live row.
         if Surface.DOCUMENT_READER not in SURFACES:

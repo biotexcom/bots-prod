@@ -1,11 +1,15 @@
 """The `read_file` MCP tool — the operators' hands for reading documents
-(design §4 / reuse §1.4). Self-registers at import (like potential/mcp_tools.py).
+(design §4 / reuse §1.4). Self-registers on import (like potential/mcp_tools.py).
 
 Gated to the CALLER surfaces (the operators that read documents), NOT to
 DOCUMENT_READER itself (that is the spawn TARGET — it does not call the tool).
-In MED0 none of these surfaces ship, so the tool is registered + surface-gated
-but UNREACHABLE in prod; LAB2's lab_operator is the first caller. The service is
-tested directly (Task 7); the gate via the synthetic surface set (Task 5).
+In MED0 NO production code imports this module, so it is unregistered in prod
+(the only importer is its test). LAB2 — the first caller surface — MUST both
+import it (to trigger register_tool, cf. potential/providers/pipeline_report.py's
+`import potential.mcp_tools  # noqa: F401`) AND ship the lab_operator surface;
+the surface gate then keeps it scoped to lab_operator/doctor_operator/
+manager_analyses. The service is tested directly (Task 7); the gate via the
+synthetic surface set (Task 5).
 """
 
 from __future__ import annotations
@@ -60,7 +64,10 @@ async def _run(args: dict[str, Any], ctx: ToolContext) -> ToolResult:
 register_tool(
     AssistantTool(
         name="read_file",
-        description="Read an attached document (passport / analysis form / receipt / conclusion) and return structured facts.",
+        description=(
+            "Read an attached document (passport / analysis form / receipt / "
+            "conclusion) and return structured facts."
+        ),
         input_schema=_INPUT_SCHEMA,
         roles=frozenset(),  # not role-gated — surface-gated only
         run=_run,

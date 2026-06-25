@@ -500,6 +500,12 @@ async def test_lab_scope_keeps_only_uploads() -> None:
     assert "transferred to manager" not in out
     assert "added to pipeline" not in out
     assert "doctor rejected" not in out
+    # the CURRENT STATE block for LAB is analyses-only — no period/coke/doctor
+    state = out.split("CURRENT STATE:\n", 1)[1]
+    assert "period" not in state
+    assert "coke" not in state
+    assert "doctor" not in state
+    assert "treatment" not in state
 
 
 async def test_doctor_scope_keeps_medical_drops_routing() -> None:
@@ -527,3 +533,9 @@ async def test_doctor_scope_keeps_medical_drops_routing() -> None:
     assert "doctor rejected the candidate" in out
     assert "transferred to manager" not in out  # routing dropped
     assert "added to pipeline" not in out  # manager-internal dropped
+    # the CURRENT STATE block for DOCTOR excludes period/coke/DIF/flight
+    state = out.split("CURRENT STATE:\n", 1)[1]
+    assert "period" not in state
+    assert "coke" not in state
+    assert "DIF" not in state
+    assert "flight" not in state

@@ -81,6 +81,13 @@ _REGISTRY: dict[str, AssistantTool] = {}
 def register_tool(tool: AssistantTool) -> None:
     if tool.name in _REGISTRY:
         raise ValueError(f"tool {tool.name!r} already registered")
+    if not tool.roles and not tool.surfaces:
+        # A tool gated to neither a role NOR a surface is invisible to every
+        # context (the two-axis gate in server.py checks one set or the other),
+        # i.e. a dead registration. Fail at the one boundary every tool passes.
+        raise ValueError(
+            f"tool {tool.name!r} is gated to nobody (no roles, no surfaces)"
+        )
     _REGISTRY[tool.name] = tool
 
 

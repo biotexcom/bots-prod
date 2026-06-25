@@ -19,6 +19,8 @@ from typing import TYPE_CHECKING
 
 import structlog
 
+from libs.templates.claude_banners import ClaudeBannerTemplates, log_claude_error
+
 if TYPE_CHECKING:
     from libs.services.claude_process_manager import ClaudeProcessManager
 
@@ -82,17 +84,27 @@ class DocumentReaderService:
         # design §10: NEVER log raw bytes; log a facts summary + parse flag.
         logger.info("document_read_started", tid=telegram_id)
         answer = ""
-        errored = False
+        error_text = ""
         async for ev in self._mgr.send(telegram_id, prompt, remember=False):
             if ev.kind == "end":
                 answer = ev.text
             elif ev.kind == "error":
-                errored = True
-        if errored and not answer:
-            logger.warning(
-                "document_read_parse_failed", tid=telegram_id, reason="stream_error"
+                error_text = ev.text
+        if error_text and not answer:
+            # A stream error with no answer is an INFRA failure (Claude down,
+            # idle timeout, or the $200/mo Agent-SDK credit exhausted) — NOT a
+            # genuinely-unreadable document. Route it through the shared choke
+            # point so it reaches the error topic + is classified (credit_limit
+            # etc.); never swallow it as a silent "unreadable". (error-handling
+            # §3, CLAUDE.md Claude budget.) The caller surface still sees
+            # `unreadable` until LAB2 gives it a service-error banner.
+            log_claude_error(
+                ClaudeBannerTemplates.classify_error(error_text),
+                "document_read_failed",
+                tid=telegram_id,
+                error=error_text,
             )
-            return DocumentFacts(doc_type="unreadable", parse_ok=False, raw="")
+            return DocumentFacts(doc_type="unreadable", parse_ok=False, raw=error_text)
         facts = parse_document_reply(answer)
         if not facts.parse_ok:
             logger.warning(

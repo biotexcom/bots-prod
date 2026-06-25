@@ -11,6 +11,7 @@ subclasses are NOT migrated here (decision §0.4) — they keep running unchange
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import Literal
 
 from libs.models.enums import Surface
 from libs.services.claude_pool import ClaudePool
@@ -20,7 +21,9 @@ from libs.services.claude_pool import ClaudePool
 class SurfaceConfig:
     surface: Surface
     bundle_dir: str  # cwd = the brain bundle the setup-script built
-    output_language: str | None  # "uz" lab · "ru" doctor · None = per UI lang
+    # "uz" lab · "ru" doctor · None = per UI lang. Closed set (brain language is
+    # fixed per surface) so a typo can't silently mis-drive the brain.
+    output_language: Literal["ru", "uz"] | None
     tools: str  # SDK built-in preset: "" none · "default" all · "WebSearch"
     pool: ClaudePool  # default vs lab
     memory: bool  # session_store on? (read_file = memory-less one-shot)

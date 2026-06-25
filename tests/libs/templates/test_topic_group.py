@@ -13,3 +13,16 @@ def test_uz_branch():
     assert TopicGroupTemplates.no_access() == "🔴 Sizda ruxsat yo'q"
     assert TopicGroupTemplates.use_buttons() == "Tugmalardan foydalaning 👇"
     _lang_var.set("ru")  # restore default for other tests
+
+
+def test_file_unavailable_shows_both_languages_regardless_of_lang():
+    # System rebuild has no per-user lang context → both languages, always.
+    _lang_var.set("ru")
+    assert (
+        TopicGroupTemplates.file_unavailable() == "⚠️ файл недоступен / fayl mavjud emas"
+    )
+    _lang_var.set("uz")
+    assert (
+        TopicGroupTemplates.file_unavailable() == "⚠️ файл недоступен / fayl mavjud emas"
+    )
+    _lang_var.set("ru")
