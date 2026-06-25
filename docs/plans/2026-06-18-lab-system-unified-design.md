@@ -113,7 +113,10 @@ lab-side, and reused by Потенциальные verbatim:
   read once; accurate: no cross-file value mix-ups). Shared across surfaces: manager passport/receipts,
   lab бланки, doctor documents.
 - **Q&A composer** — compose text+media → normalize/translate the text → confirm/edit/cancel → send
-  by `file_id`. Used by BOTH the manager's `✍️ Написать` and the lab's native-reply answer (§5).
+  by `file_id`. Used by BOTH the manager's `✍️ Написать` and the lab's native-reply answer (§5). Its
+  brain rule is the SHARED `docs/libs/normalizer/messaging.md` — copied into EVERY surface's normalizer
+  bundle by its setup script (manager analyses / lab / doctor-1 / doctor-2); each operator keeps only its
+  own "is this a message?" decision + its routing, the mechanics live once in `messaging.md`.
 - **Passport + status-caption renderer** — the "passport photo + 5-state status caption + N/M counter"
   block, so the lab topic AND the manager-side card mirror render it identically (one source).
 - **Topic rebuild-by-`file_id`** — rebuild a whole topic from stored events + `file_id`s, never from
