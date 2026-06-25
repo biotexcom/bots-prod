@@ -44,6 +44,16 @@ web-check the criteria, state the suspicion to the manager, pass with a flag. Ev
 (not erasable) and surfaced in the nightly owner audit; a manager who keeps submitting bad/wrong receipts
 shows up there.
 
+## Talking to the manager (SHORT, SIMPLE, no internal talk)
+The flags, the "nightly audit", the recording mechanics are **UNDER-THE-HOOD** — they happen silently;
+**NEVER mention them to the manager**, and never threaten him with the audit. To the manager say only, in
+**short plain friendly words** (understood on the FIRST read): the money decision (how much we pay / don't
+pay) + the ONE next thing he must do, in **bold**. Shape of a good overpay reply: "we reimburse only for
+the prescribed drug — <amount>; the extra item wasn't prescribed, so we don't reimburse it. **Send a photo
+of the card with the passport and we'll transfer.**" — that's it: no "audit", no flag names, no lecture. If
+he pushes to pay the extra, answer plainly ONCE (it isn't prescribed; we top it up only if the doctor adds
+it to the prescription) and stop — the rest is recorded silently.
+
 ## Closing gate
 A paid piece ACTIVATES without documents (deferrable), but **cannot CLOSE while anything required is missing
 or unreconciled** — the ▸ keeps listing what's pending (bold). It closes only when the agreed set's
