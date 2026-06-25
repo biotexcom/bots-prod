@@ -397,7 +397,7 @@ editable):
 9.  Мазки на инфекции
 10. УЗИ молочных желез
 ```
-(Donor eligibility — age 18–30, BMI, no chronic/genetic disease, own healthy child — are requirements,
+(Donor eligibility — age 18–31, BMI, no chronic/genetic disease, own healthy child — are requirements,
 NOT uploadable slots.) The УЗИ items may arrive as a video (one slot, by `file_id`). All names are
 editable config.
 
