@@ -476,7 +476,7 @@ async def test_stop_cancels_active_runner_task() -> None:
 
 
 async def test_semaphore_bounds_concurrent_queries() -> None:
-    import libs.services.claude_process_manager as cpm
+    from libs.services.claude_pool import DEFAULT_CONCURRENCY
 
     running, peak = 0, 0
     gate = asyncio.Event()
@@ -493,10 +493,10 @@ async def test_semaphore_bounds_concurrent_queries() -> None:
     with patch("libs.services.claude_process_manager.query", fake):
         tasks = [asyncio.create_task(_collect(mgr, tid=t)) for t in (1, 2, 3)]
         await asyncio.sleep(0.05)
-        assert peak <= cpm._QUERY_CONCURRENCY
+        assert peak <= DEFAULT_CONCURRENCY
         gate.set()
         await asyncio.gather(*tasks)
-    assert peak == cpm._QUERY_CONCURRENCY  # the 3rd queued
+    assert peak == DEFAULT_CONCURRENCY  # the 3rd queued
 
 
 def test_query_concurrency_cap_is_two() -> None:
@@ -504,9 +504,10 @@ def test_query_concurrency_cap_is_two() -> None:
     # process inside the api container's 2 GiB cgroup — 2 is the sized cap.
     # Raising it is a deliberate decision taken TOGETHER with the compose
     # memory limit, never a drive-by edit.
-    import libs.services.claude_process_manager as cpm
+    from libs.services.claude_pool import DEFAULT_CONCURRENCY, DEFAULT_POOL
 
-    assert cpm._QUERY_CONCURRENCY == 2
+    assert DEFAULT_CONCURRENCY == 2
+    assert DEFAULT_POOL._sem._value == 2
 
 
 # ---- drift-lock: emitted alphabet UNCHANGED ------------------------------------
@@ -523,3 +524,22 @@ def test_send_emits_only_status_and_terminal_kinds() -> None:
 
 def test_is_alive_deleted() -> None:
     assert not hasattr(ClaudeProcessManager, "is_alive")
+
+
+# ---- per-pool concurrency (MED0 D1) --------------------------------------------
+
+
+def test_manager_defaults_to_shared_default_pool() -> None:
+    from libs.services.claude_pool import DEFAULT_POOL
+
+    mgr = ClaudeProcessManager(cwd="/tmp")
+    assert mgr._pool is DEFAULT_POOL  # same shared semaphore as every caller
+
+
+def test_manager_accepts_an_injected_pool() -> None:
+    from libs.services.claude_pool import DEFAULT_POOL, ClaudePool
+
+    lab = ClaudePool("lab", asyncio.Semaphore(2))
+    mgr = ClaudeProcessManager(cwd="/tmp", pool=lab)
+    assert mgr._pool is lab
+    assert mgr._pool is not DEFAULT_POOL

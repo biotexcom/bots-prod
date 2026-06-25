@@ -18,6 +18,7 @@ from claude_agent_sdk.types import (
 )
 
 from libs.mcp import build_assistant_server
+from libs.services.claude_pool import DEFAULT_POOL, ClaudePool
 from libs.services.redis_session_store import RedisSessionStore
 
 if TYPE_CHECKING:
@@ -37,12 +38,6 @@ _STREAM_IDLE_TIMEOUT: float = 120.0
 # `result` frame carries the whole answer as one JSON line; an upstream default
 # change must not silently start rejecting long Opus answers.
 _MAX_BUFFER_SIZE: int = 1024 * 1024
-
-# RAM cap (design §9.1/§11): each CLI is a ~200-400 MB process inside a 2 GiB
-# cgroup — bound the fleet across ALL managers; the 3rd simultaneous question
-# queues behind the waiting animation for a few seconds.
-_QUERY_CONCURRENCY: int = 2
-_QUERY_SEMAPHORE = asyncio.Semaphore(_QUERY_CONCURRENCY)
 
 type ClaudeModel = Literal["sonnet", "opus"]
 type StopReason = Literal["fresh_start", "confirm", "cancel", "error"]
@@ -75,6 +70,7 @@ class ClaudeProcessManager:
         "_max_turns",
         "_model",
         "_pending_stops",
+        "_pool",
         "_store",
         "_tools",
     )
@@ -87,16 +83,21 @@ class ClaudeProcessManager:
         tools: str = "",
         model: ClaudeModel = MODEL_SONNET,
         session_store: RedisSessionStore | None = None,
+        pool: ClaudePool = DEFAULT_POOL,
     ) -> None:
         # `tools`: "" disables all tools (the eager-rules normalizer needs none),
         # "default" enables all, or a name list like "Skill". `max_turns=None`
         # drops the cap — required by the QA assistant's multi-turn Skills flow.
         # `session_store=None` → memory-less manager (no resume, no mirror).
+        # `pool` caps the CLI fleet for this surface group (design §2). The
+        # DEFAULT_POOL default keeps every existing caller on the one shared cap
+        # — behaviour-identical to the old module-global semaphore.
         self._cwd = cwd
         self._max_turns = max_turns
         self._tools = tools
         self._model = model
         self._store = session_store
+        self._pool = pool
         self._active: set[int] = set()
         self._pending_stops: set[asyncio.Task[None]] = set()
 
@@ -197,7 +198,7 @@ class ClaudeProcessManager:
         # resume, no pointer write — a self-contained one-shot.
         self._active.add(telegram_id)
         try:
-            async with _QUERY_SEMAPHORE:
+            async with self._pool._sem:
                 resume_sid = (
                     await self._store.get_pointer(telegram_id)
                     if remember and self._store is not None
@@ -207,6 +208,7 @@ class ClaudeProcessManager:
                     "claude_process_started",
                     tid=telegram_id,
                     model=self._model,
+                    pool=self._pool.name,
                     resumed=resume_sid is not None,
                     sid=resume_sid,
                     question=question,
