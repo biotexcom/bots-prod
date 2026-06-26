@@ -3,8 +3,10 @@ the RU half is kept only so the manager-spec "All strings" table has the pair.
 This file is the SINGLE source the spec table is built from — keep UZ correct.
 """
 
+from collections.abc import Callable
 from dataclasses import dataclass
 
+from lab.models.enums import FileVerdict
 from libs.i18n import _t
 
 
@@ -86,8 +88,65 @@ class BoardTemplates:
             ),
         )
 
+    # ---- intake: per-file status lines (design §3) ----------------------
+    @staticmethod
+    def status_line(verdict: FileVerdict) -> str:
+        """The fixed code-set first line of a per-file reply (hard-UZ on screen)."""
+        return _STATUS_LINES[verdict]()
+
+    @staticmethod
+    def uploading() -> str:
+        return _t(ru="⏳ Загружаю", uz="⏳ Yuklanmoqda")
+
+    @staticmethod
+    def recognizing() -> str:
+        return _t(ru="🔎 Проверяю", uz="🔎 Tekshiryapman")
+
+    @staticmethod
+    def queued_line() -> str:
+        # Same string as the QUEUED status line (one source — no spec drift).
+        return BoardTemplates.status_line(FileVerdict.QUEUED)
+
+    # ---- intake: aggregate header states (board caption ↔ topic header) --
+    @staticmethod
+    def checking_header(n: int, m: int) -> str:
+        return _t(ru=f"⏳ Проверяю {n}/{m}", uz=f"⏳ Tekshiraman {n}/{m}")
+
+    @staticmethod
+    def collecting_header(n: int, m: int) -> str:
+        return _t(ru=f"🟡 Собираю {n}/{m}", uz=f"🟡 Yig'yapman {n}/{m}")
+
+    @staticmethod
+    def collected_header(m: int) -> str:
+        return _t(ru=f"🟢 Собрано {m}/{m}", uz=f"🟢 Yig'ildi {m}/{m}")
+
     # ---- formatter -------------------------------------------------------
     @staticmethod
     def card_line(*parts: str) -> str:
         """Join non-empty caption parts with the ` · ` separator."""
         return " · ".join(p for p in parts if p)
+
+
+# Per-verdict status lines. Kept as a dispatch dict so `status_line` is total over
+# FileVerdict (a new verdict without a line fails the verdict-coverage test).
+_STATUS_LINES: dict[FileVerdict, Callable[[], str]] = {
+    FileVerdict.ACCEPTED: lambda: _t(ru="🟢 Принято", uz="🟢 Qabul qilindi"),
+    FileVerdict.ACCEPTED_STALE: lambda: _t(
+        ru="🟢 Принято, старше недели", uz="🟢 Qabul qilindi, bir haftadan eski"
+    ),
+    FileVerdict.REJECTED_FOREIGN: lambda: _t(ru="⛔ Другое имя", uz="⛔ Boshqa ism"),
+    FileVerdict.REJECTED_OLD: lambda: _t(
+        ru="⛔ Старше 2 месяцев", uz="⛔ 2 oydan eski"
+    ),
+    FileVerdict.NOT_IN_PANEL: lambda: _t(ru="⛔ Нет в списке", uz="⛔ Ro'yxatda yo'q"),
+    FileVerdict.DUPLICATE: lambda: _t(ru="🔁 Дубликат", uz="🔁 Dublikat"),
+    FileVerdict.NOT_A_FORM: lambda: _t(
+        ru="⚠️ Не результат анализа", uz="⚠️ Tahlil natijasi emas"
+    ),
+    FileVerdict.UNREADABLE: lambda: _t(
+        ru="⚠️ Не удалось прочитать", uz="⚠️ O'qib bo'lmadi"
+    ),
+    FileVerdict.QUEUED: lambda: _t(
+        ru="⏳ Ожидает обработки", uz="⏳ Tanishishni kutmoqda"
+    ),
+}
