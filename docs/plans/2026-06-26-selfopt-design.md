@@ -240,6 +240,20 @@ What to send to LAB vs not:
 - **Do NOT send / must differ:** the live Telegram webhook, live Unitalk tokens, prod secrets that make LAB act as prod, raw PII.
 - **Installed fresh on LAB (not "sent"):** Langfuse, the optimizer project, Claude CLI auth, the systemd timer.
 
+### 10.6b Concrete sync map (verified against `.gitignore` / `.dockerignore`)
+You do NOT hand-pick folders — `git pull` brings every tracked file; gitignored things are regenerated or skipped.
+| Folder / type | In git? | How it reaches LAB |
+|---|---|---|
+| Code: `ad_telegram/ call_bot/ db/ deployment/ docs/ lab/ libs/ potential/ qa/ scripts/ tests/ webapp/` + `.claude/ .github/` + root files | **yes** | `git pull` (one shot) |
+| Generated brains: `potential-normalizer/ qa-assistant/ lab-operator/ document-reader/` | no (gitignored) | rebuild via `scripts/setup_*.sh` on LAB |
+| Secrets: `.env`, `.env.test`, `*credentials*.json` | no | provision a LAB-only `.env` (test-bot token, no prod secrets) |
+| PII data: `contacts/` | no | NOT copied (PII; real data rides the PII-stripped `pg_dump`) |
+| Caches / venv: `__pycache__ .venv .mypy_cache .ruff_cache .pytest_cache` | no | recreated (`uv sync` for `.venv`) |
+
+LAB bring-up: `git pull` (main) → `uv sync` → `scripts/setup_*.sh` → LAB `.env` → DB+logs via §10.5 → `contacts/` skipped.
+
+**LAB tracks PROD (`main`), NOT the dev laptop.** LAB mirrors what is actually deployed (branch `main`), so the optimizer improves the REAL running system — never half-finished local work. Local edits live on `master`/uncommitted and are NOT pulled to LAB. They reach LAB only after the normal flow: local `master` → merge to `main` (= deploy) → next nightly `git pull main` on LAB picks them up. No laptop→LAB copy exists or is wanted.
+
 ### 10.6 What lives on LAB: the FULL repo (git), not the prod image
 PROD deploys only a **Docker image** — the runtime subset (Python code + deps); it does NOT contain tests, `docs/`, `.claude/`, or dev tooling. The optimizer needs the WHOLE development environment (run `pytest`, read brains in `docs/`, read rules/skills in `.claude/`, write Design→Plan→Execute, open PRs). So LAB holds a **full git clone of the repo — everything, exactly like the dev machine** — and the prod-equal bot container is built/run FROM that clone per experiment (see §10.6a), not kept up 24/7. One clone serves both: the full tree the optimizer edits/tests, and the source the test container is built from.
 
