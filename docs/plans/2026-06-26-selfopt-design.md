@@ -110,6 +110,7 @@ Same engine (§2), different gate. Build only after Axis A is proven and trusted
 - **PII-secure clone** — strip names/phones before any optimization run on the LAB copy.
 - **Every fixed case → a permanent regression test.**
 - **Brains/prompts first; code changes gated harder.**
+- **Build to the latest standard (do NOT trust frozen knowledge).** At build time, verify the current versions/APIs of Langfuse, DeepEval, GEPA via their live docs (context7 / web) before wiring. Author every optimizer brain and rule as a **skill** per the current (2026-06) `superpowers:writing-skills` / `skill-creator` standard — skills ARE the on-demand progressive-disclosure mechanism the optimizer needs.
 
 ## 8. Open questions — still open
 Resolved on 2026-06-26 (now in §10): start brick = logging-timings (§10.2); optimizer brain layers + on-demand loading (§10.3); server choice (§10.1); storage (§10.4).
@@ -157,7 +158,7 @@ LAB-server/
 | ② Target brain | the thing being improved: the normalizer brain (`docs/.../normalizer/`) or logging rules | reads the target brain + judge findings + the failure diary; GEPA rewrites it |
 | ③ Builder | writes Design→Plan→Execute to actually SHIP a change (e.g. add timing logs = a code change) | the PROJECT's own dev rules — root `CLAUDE.md` + `.claude/rules/*` + the touched feature's `docs/` specs |
 
-All three load rules **on demand** (only the slice the current task needs), reusing the project's existing progressive-disclosure (skill) pattern — never the whole rule-set into context at once.
+All three load rules **on demand** (only the slice the current task needs), reusing the project's existing progressive-disclosure (skill) pattern — never the whole rule-set into context at once. The rules are now authored AS **skills** (per the 2026-06 `writing-skills` standard): a skill's description loads at session start, its body only when the task touches it — this IS the on-demand loading, no custom machinery needed.
 
 **Adding a new axis = a policy file in the conductor + REUSE, not new brains.** Each new axis is mostly one new `optimizer/.claude/rules/axis-*.md` policy (which slices, which gate) — the brains and judges are reused:
 | Axis | New brain? | Reuses |
@@ -184,7 +185,21 @@ Why a separate store (not the prod DB): the prod DB serves managers live and mus
 
 **Fact that drives Axis A:** the raw dialogue is in **logs only** for BOTH projects (verified: `candidate_events` / `lab_events` store only the normalized result + snapshots; a grep for raw manager text is empty). So the source of truth for the "human phrasing" axis is **logs / Langfuse, never the DB.**
 
-## 11. References
+## 11. Build phases (each its own Design→Plan→Execute→Post-work)
+Yes — the build runs through the normal project cycle. Estimated **~5–6 phases** for the first build (Axis A + infra); the exact split is locked at the first Design step.
+1. **LAB infra** — raise the Hetzner server, deploy a 100% prod-mirror (same Docker/compose), daily PII-stripped DB sync. (ops; little/no main-repo code)
+2. **Logging-first** — add timings to behaviour capture (`BehaviourLogMiddleware`) so the judge has time-on-action data. (main-repo code phase)
+3. **Capture** — stand up Langfuse on LAB; wire the normalizer calls to emit traces; build the eval dataset (the diary).
+4. **Judge** — DeepEval + Opus 4.8 scoring (correctness + human-phrasing); auto-generate a regression test from every fixed case.
+5. **Optimizer + conductor** — GEPA loop + tournament; the `optimizer/` project (conductor, on-demand skills, axis-a policy); summary-to-Ruslan + auto-promote-DEV/rollback + human PROD gate. (may split into 5a optimizer / 5b conductor → 6 phases)
+
+## 12. Where the optimizer lives (separate entity, LAB-only)
+- The optimizer is a **separate entity** — its own project/repo (`optimizer/`), NOT part of the prod bot.
+- It lives and runs **only on the LAB server**, never deployed to PROD. The prod image never contains optimizer code.
+- It operates ON a checkout/copy of the main project on LAB (reads brains, runs the cycle in sandboxes, opens PRs for Ruslan).
+- We develop it ourselves, but its only deploy target is LAB. It is an operator tool, not a bot feature — keeping it out of the prod image keeps prod lean and respects the monorepo concern split.
+
+## 13. References
 - GEPA: https://arxiv.org/pdf/2507.19457 · https://github.com/gepa-ai/gepa · https://mlflow.org/blog/mlflow-prompt-optimization/
 - Langfuse: https://langfuse.com/ · https://github.com/langfuse/langfuse
 - DeepEval (judge harness): https://deepeval.com/guides/guides-llm-as-a-judge
