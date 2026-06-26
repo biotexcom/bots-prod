@@ -30,6 +30,45 @@
 |---|---|---|
 | `lab_send_row_created` | INFO | `send_id`, `lab_id` |
 
+## Intake (LAB2 — `lab/services/lab_intake_service.py`)
+
+Per-file flow (one `flow_run_id` per file). `lab_intake_started` / `lab_intake_completed` bracket every intake; `outcome` ∈ `accepted` / `accepted_stale` / `rejected_*` / `duplicate` / `not_a_form` / `queued`.
+
+| Event | Level | Keys |
+|---|---|---|
+| `lab_intake_started` | INFO | `file_kind`, `attempt`, `flow_run_id`, `lab_send_id` |
+| `lab_intake_completed` | INFO | `outcome`, `flow_run_id`, `lab_send_id` |
+| `lab_analysis_recorded` | INFO | `send_id`, `verdict`, `filled`, `total` |
+| `lab_collected` | INFO | `send_id` — the AI «collected» approval landed (writes the `collected` lab_event) |
+| `lab_collected_confirmed` | INFO | `send_id` — the final-check operator run confirmed completeness, green header rendered |
+| `lab_intake_no_trail` | WARNING | the operator ended without recording — the file is parked for a retry |
+| `lab_intake_error` | ERROR | `category`, `error` — a Claude failure, throttled ~1/h per category before the error topic |
+| `lab_intake_error_throttled` | WARNING | `category` — a Claude failure suppressed by the 1/h throttle |
+| `lab_final_check_error` | WARNING | `error` — the «collected» final-check operator run failed (retried next intake) |
+| `lab_header_post_failed` | WARNING | `error` — the topic N/M header message could not be posted |
+| `lab_header_anim_failed` | WARNING | `error` — the cosmetic header animator stopped on an edit error |
+| `lab_intake_edit_failed` | WARNING | `error` — a per-file reply / header edit hit a stale message |
+
+`lab_events` DB types written here (append-only, `lab_events.event_type`): `analysis_slotted` (one per filled slot), `analysis_rejected` (a non-accepted verdict), `file_queued` (Claude down → parked), `collected` (the final approval).
+
+## Intake retry poller (LAB2 — `lab/services/intake_queue_poller.py`)
+
+| Event | Level | Keys |
+|---|---|---|
+| `lab_intake_poller_started` | INFO | — |
+| `lab_intake_poller_completed` | INFO | — |
+| `lab_intake_retry` | INFO | `queue_id`, `outcome` (`done` / `bumped`), `attempts` |
+| `lab_intake_retry_dead` | ERROR | `queue_id`, `file_id`, `attempts` — the retry cap is exhausted; reaches the error topic |
+| `lab_intake_retry_orphan` | WARNING | `queue_id` — the send / lab binding vanished; the row is marked dead |
+| `lab_intake_retry_failed` | ERROR | `queue_id` — one row's retry raised; isolated, the batch continues |
+
+## Intake handler (LAB2 — `lab/features/board/handlers.py`)
+
+| Event | Level | Keys |
+|---|---|---|
+| `lab_intake_file_received` | INFO | `send_id`, `file_kind`, `thread_id` — a post-arrival file routed into intake |
+| `lab_intake_task_failed` | ERROR | `error` — a fire-and-forget intake task died |
+
 ## Board handlers (`lab/features/board/handlers.py`)
 
 | Event | Level | Keys |

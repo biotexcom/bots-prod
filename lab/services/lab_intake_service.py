@@ -180,7 +180,7 @@ class LabIntakeService:
                         base_text=header_caption(await self._send(send_id), snapshot),
                     )
                 error_text = await self._run_operator(
-                    send_id, scratch, file_kind, operator_id
+                    send_id, scratch, file_kind, operator_id, file_id=file_id
                 )
                 self._animator.stop(send_id)
                 if error_text:
@@ -278,10 +278,18 @@ class LabIntakeService:
         return msg.message_id
 
     async def _run_operator(
-        self, send_id: int, scratch: Path | None, file_kind: str, operator_id: int
+        self,
+        send_id: int,
+        scratch: Path | None,
+        file_kind: str,
+        operator_id: int,
+        *,
+        file_id: str | None = None,
     ) -> str:
         snapshot = await self._repo.read_snapshot(send_id)
-        prompt = _build_prompt(await self._send(send_id), snapshot, scratch, file_kind)
+        prompt = _build_prompt(
+            await self._send(send_id), snapshot, scratch, file_kind, file_id
+        )
         ctx = ToolContext(
             telegram_id=operator_id,
             role=ManagerRole.LABORATORY,
@@ -390,7 +398,11 @@ def _last_trail(snapshot: LabSnapshot, file_id: str) -> FileTrail | None:
 
 
 def _build_prompt(
-    send: object, snapshot: LabSnapshot, scratch: Path | None, file_kind: str
+    send: object,
+    snapshot: LabSnapshot,
+    scratch: Path | None,
+    file_kind: str,
+    file_id: str | None,
 ) -> str:
     filled = [
         f"{slot.panel_item} ({slot.analysis_name})"
@@ -411,8 +423,10 @@ def _build_prompt(
     if scratch is not None:
         lines += [
             "INPUT:",
-            f"A {file_kind} file arrived at {scratch}. Read it with read_file, then "
-            f"record your slotting with record_analysis (send_id={getattr(send, 'id', '?')}).",
+            f"A {file_kind} file (file_id={file_id}) arrived at {scratch}. Read it "
+            f"with read_file, then call record_analysis with "
+            f"send_id={getattr(send, 'id', '?')} and file_id={file_id} (echo this "
+            f"exact file_id so the reply attaches to the right file).",
         ]
     else:
         lines += [

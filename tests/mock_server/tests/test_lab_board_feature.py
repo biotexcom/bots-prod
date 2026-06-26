@@ -7,6 +7,7 @@ directly (no dispatcher) — the gate for the testing.md mock-parity rule.
 """
 
 from collections.abc import AsyncIterator
+from pathlib import Path
 
 import pytest
 from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
@@ -76,3 +77,14 @@ async def test_forum_topic_lifecycle(lab_bot: MockTelegramBot) -> None:
 
     with pytest.raises(TelegramBadRequest):
         await lab_bot.bot.delete_forum_topic(chat_id=GROUP_ID, message_thread_id=thread)
+
+
+async def test_bot_download_photo_and_document_returns_bytes(
+    lab_bot: MockTelegramBot, tmp_path: "Path"
+) -> None:
+    """LAB2 intake downloads photo/PDF via `bot.download` (getFile → file bytes).
+    The mock must serve bytes for any file_id, not just .mp4 video paths."""
+    for kind, file_id in (("photo", "photo-f1"), ("document", "doc-f1")):
+        dest = tmp_path / f"{kind}.bin"
+        await lab_bot.bot.download(file_id, destination=str(dest))
+        assert dest.read_bytes(), f"{kind} download returned no bytes"

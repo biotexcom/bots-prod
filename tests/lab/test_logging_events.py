@@ -6,9 +6,24 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
+
+from lab.models.enums import LabEventType
+
 _SEND_SERVICE = Path("lab/services/send_service.py")
 _BOARD_SERVICE = Path("lab/services/board_service.py")
 _SCHEDULED = Path("scheduled_jobs.py")
+_INTAKE_SERVICE = Path("lab/services/lab_intake_service.py")
+_INTAKE_POLLER = Path("lab/services/intake_queue_poller.py")
+_LOGGING_EVENTS = Path("docs/lab/system/logging-events.md")
+
+# LAB2 lab_events DB types — each MUST be documented in logging-events.md.
+_LAB2_EVENTS = (
+    LabEventType.ANALYSIS_SLOTTED,
+    LabEventType.ANALYSIS_REJECTED,
+    LabEventType.FILE_QUEUED,
+    LabEventType.COLLECTED,
+)
 
 
 def test_send_service_flows_have_start_and_complete() -> None:
@@ -28,3 +43,21 @@ def test_sweep_flow_has_start_and_complete() -> None:
     src = _SCHEDULED.read_text(encoding="utf-8")
     assert "lab_topic_sweep_started" in src
     assert "lab_topic_sweep_completed" in src
+
+
+def test_intake_flow_has_start_and_complete() -> None:
+    src = _INTAKE_SERVICE.read_text(encoding="utf-8")
+    assert "lab_intake_started" in src
+    assert "lab_intake_completed" in src
+
+
+def test_intake_poller_flow_has_start_and_complete() -> None:
+    src = _INTAKE_POLLER.read_text(encoding="utf-8")
+    assert "lab_intake_poller_started" in src
+    assert "lab_intake_poller_completed" in src
+
+
+@pytest.mark.parametrize("event", _LAB2_EVENTS)
+def test_new_lab_events_documented(event: LabEventType) -> None:
+    doc = _LOGGING_EVENTS.read_text(encoding="utf-8")
+    assert event.value in doc, f"{event.value} missing from logging-events.md"
