@@ -128,10 +128,11 @@ Genuinely still open:
 ## 10. Decisions taken (2026-06-26, discussion with Ruslan)
 
 ### 10.1 LAB server
-- **Chosen (cheaper):** Hetzner Cloud **CPX41** — 8 vCPU / 16 GB RAM / 240 GB SSD, ~€30/mo. EU, no SLA needed (batch box, no live managers).
-- **16 GB is NOT enough for everything together (verified, §13.3).** Langfuse v3 alone = 6 containers (web, worker, Postgres, ClickHouse, Redis, MinIO) wanting ~8–16 GB (ClickHouse is heavy). CPX41/16 GB fits the optimizer + prod-copy only. Decide: Langfuse on its OWN small box, OR bump LAB to ≥32 GB (CPX51, ~€55/mo), OR a lighter trace store.
-- **Why not AWS:** AWS price is for SLA / managed services / global redundancy that a nightly batch box does not need. PROD stays on AWS (managers depend on it); LAB does not.
-- **Cost reality:** hardware (~€30–60/mo) is the SMALL part. The real, variable cost is **Claude API tokens** (Opus 4.8 judge + GEPA) — they hit the $200/mo Agent-SDK pool and must be capped (sample, not full-day replay).
+- **Decided (2026-06-26): take a proper box up front, budget ~$100/mo.** One server hosts EVERYTHING: full repo + prod-copy stores + Langfuse + Claude sessions + the PyCharm remote backend (Ruslan develops ON it — §10.12). No home computer needed.
+- **Target ≥32 GB RAM** so it all fits (Langfuse v3 alone = 6 containers incl. ClickHouse, ~8–16 GB; plus prod-copy postgres/redis, per-experiment bot container, ~3–4 Claude sessions, and the PyCharm backend ~2–4 GB). 16 GB is NOT enough (§13.3).
+- **Concrete pick:** Hetzner **CPX51** (16 vCPU / 32 GB / 360 GB, ~€54/mo) as the baseline, OR a Hetzner **dedicated AX-line** (Ryzen, 64 GB, ~€50–60/mo) for more headroom — both inside the $100 budget with room for the token spend. Final SKU locked at the infra Design step.
+- **Why not AWS:** AWS price is for SLA / managed services / global redundancy that this batch+dev box does not need. PROD stays on AWS (managers depend on it); LAB does not.
+- **Cost reality:** hardware (~$60–100/mo) is the SMALL part. The real, variable cost is **Claude API tokens** (Opus judge + optimizer) — they hit the $200/mo Agent-SDK pool and must be capped (sample, not full-day replay).
 - Provider need not match PROD — the Docker image is portable.
 
 ### 10.2 Timing — parallel track
@@ -200,7 +201,7 @@ Two flows, different mechanisms:
 
 One nightly job on LAB does all three: `git pull` (code/tests/docs/.claude) → fetch latest `pg_dump` → restore+PII-strip; `journalctl --after-cursor` → append new logs → save cursor; (dialogues already streamed into Langfuse).
 
-**Scheduler & reliability:** run it via a **systemd timer** on LAB (more reliable than plain cron: `Persistent=true` catches up if the box was off; logs to journald; failures visible). **Time = Ruslan's deep night in Kyiv** so it never overlaps with his dev sessions — e.g. `OnCalendar=*-*-* 02:00 Europe/Kyiv` (the timer is pinned to the Kyiv zone so it tracks DST automatically). LAB takes its OWN `pg_dump` from prod at that moment (a light read) — so it does NOT depend on prod's 03:00 UTC backup schedule. Make it robust: idempotent (safe to re-run), `flock` lock (no overlapping runs), save the journald cursor ONLY after a successful import (a failure loses nothing; the re-run resumes from the last good cursor), and on error send a message to the Telegram error topic (same channel as the bot's errors).
+**Trigger model — Ruslan-controlled, not a blind cron (decided 2026-06-26).** Ruslan **manually starts/stops** the optimizer from his remote access (a `selfopt on` / `selfopt off` command or a Telegram button that sets an "enabled" flag) — typically when he finishes his day and pushes. While enabled it runs **autonomously**; he is not in the loop until the morning review. He controls when it runs because HE is the one who knows he is done editing — this human start IS the primary conflict separation (§10.10), stronger than guessing a quiet hour. **Notifications → Telegram:** progress + per-PR summary + "ready to merge" links, so he reads on his phone and decides what to merge. The **data-sync job** (§10.5 ① ② ③: `git pull`, `pg_dump`→restore+strip, journald cursor) still runs on a plain **systemd timer** (e.g. nightly, `Persistent=true`) independent of the optimizer — keeping the prod-copy fresh is mechanical and always-on; only the *optimization* run is gated by Ruslan's switch. The sync job stays robust: idempotent, `flock` lock (no overlap), save the journald cursor ONLY after a successful import, errors → Telegram error topic.
 
 ### 10.6 Supervision & failure recovery (who watches the sessions)
 The **conductor is the supervisor** (+ a watchdog loop) — it launches workers AND tracks them, not fire-and-forget.
@@ -253,7 +254,7 @@ Only the **stores** (postgres copy + redis + Langfuse) run continuously. The **b
 2. Applies the change on that branch.
 3. Tests it: a **brain** change (Axis A) needs NO image rebuild — the brain is text files, so it just re-runs the setup script + the normalizer + `pytest`; a **code** change (Axis B) builds a container from the branch and runs it.
 4. Runs against the 24/7 stores + recorded dialogues → `pytest` + judge.
-5. Wins → summary to Ruslan → **Ruslan merges the branch to `main`** (PR) → prod CI rebuilds the prod image from `main` and deploys.
+5. Wins → summary to Ruslan → **Ruslan merges the PR into `master`** (NOT `main` — `main` is touched only by his own `master → main` deploy) → the change reaches prod on his next normal `master → main` deploy. The optimizer only touches "quiet" files not in `main..master` (§10.10), so the merge into `master` is clean.
 
 The per-experiment bot is ephemeral (built → run → torn down); only the stores stay up.
 
@@ -299,7 +300,7 @@ So the optimizer only works in "quiet" areas Ruslan is not touching and that are
 **It sees `master` via `git fetch` from the REMOTE — never by reaching into the dev laptop** (laptop off / NAT / security make that unreliable; do not do it). Only committed/pushed `master` work is visible.
 
 **Defense in depth (to make conflict-safety reliable, not reliant on one trick):**
-1. **Night-only** — the optimizer runs at 02:00 Europe/Kyiv (§10.5); Ruslan works daytime → they are separated in time (no overlap while he's in a plan/post-work session).
+1. **Ruslan-started** — the optimizer runs only when Ruslan flips it ON (§10.5), normally after he finishes his day and pushes → by construction it never overlaps his editing. This human start is the primary separation; a quiet-hour guess is not needed.
 2. **Reads `master` + backlog** — respects everything pushed + planned (via `git fetch`, not the laptop).
 3. **Push-at-end-of-session hygiene** — because it runs at night, `master` only needs to be current BY NIGHT: push WIP at the end of a working session / by evening. This is the realistic rule — NOT "commit every change instantly" (too heavy). It lives in this SELFOPT design, not as a CLAUDE.md mandate.
 4. **Recent-activity guard** — before working, the optimizer checks: any push to `master` in the last N hours, or a "dev-session-active" flag set? If so → skip those areas (or skip the night). Automated safety even if a push was forgotten.
@@ -310,7 +311,7 @@ Any single layer can slip and the next one catches it. Summary: `main` = what to
 ### 10.11 What lives on LAB: the FULL repo (git), not the prod image
 PROD deploys only a **Docker image** — the runtime subset (Python code + deps); it does NOT contain tests, `docs/`, `.claude/`, or dev tooling. The optimizer needs the WHOLE development environment (run `pytest`, read brains in `docs/`, read rules/skills in `.claude/`, write Design→Plan→Execute, open PRs). So LAB holds a **full git clone of the repo — everything, exactly like the dev machine** — and the prod-equal bot container is built/run FROM that clone per experiment (see §10.8), not kept up 24/7. One clone serves both: the full tree the optimizer edits/tests, and the source the test container is built from.
 
-"Equal to PROD" = the LAB clone sits on the **same commit PROD runs** (the `main` branch / deployed tag). The optimizer experiments on branches off `main`; "merge to PROD" = open a PR into `main`. (Dev machine is on `master`; PROD on `main`; the LAB prod-copy tracks `main`.)
+"Equal to PROD" = the LAB clone sits on the **same commit PROD runs** (the `main` branch / deployed tag). The optimizer experiments on **its own branches off `main`** (one per slice, in a worktree — `main` itself is never committed to). An accepted change is merged into **`master`** (the dev branch) and reaches prod via Ruslan's normal `master → main` deploy — so `main` keeps its single gate. (Dev machine is on `master`; PROD on `main`; the LAB prod-copy tracks `main`.)
 
 Sync by file type:
 | What | Same as | Sync mechanism |
@@ -322,6 +323,13 @@ Sync by file type:
 | DB data + logs | PROD data | the §10.5 pipeline (`pg_dump` + journald cursor + Langfuse) |
 
 All source files sync via **git** (already version-controlled — nothing custom). Generated files are rebuilt by the setup script. Secrets are provisioned separately. Data/logs use §10.5.
+
+### 10.12 Remote dev environment (Ruslan develops ON the LAB server — no home computer)
+Decided 2026-06-26: the same box is **both** the night optimizer **and** Ruslan's daytime dev machine. The home computer becomes just a screen; he connects from any device (laptop, browser, phone).
+- **PyCharm via JetBrains Gateway (SSH).** Gateway deploys the IDE backend ON the server; locally (or on any device) runs a thin client. He sees all files, terminal, runs `pytest`/debug — everything executes on the server, not on his machine. Only Linux backends are supported → our Hetzner Linux fits. Traffic is TLS 1.3.
+- **Phone / browser fallback:** Anthropic's own `claude.ai/code` + the Claude iOS/Android app give cloud Claude Code sessions for light edits on the go. **Caveat:** those run on Anthropic's infra (private prod code/PII would leave our boundary), so use them only for light work — the serious, data-touching development stays on OUR server (path A). No official Telegram Claude bot exists; ignore third-party wrappers.
+- **Coexistence with the night optimizer:** Ruslan works on `master` (his own worktree); the optimizer works on `selfopt/*` worktrees off `main`. Different branches + different worktrees = no collision. And since HE starts the optimizer when he's done (§10.5), they don't even run at the same time.
+- **Access hardening:** SSH key-only (no password), non-root user, `fail2ban`, firewall (22 + 80/443 only). Persistent Claude CLI creds in a volume (`CLAUDE_CONFIG_DIR`, per the prod auth fix) so unattended runs don't hit re-auth.
 
 ## 11. Build phases (each its own Design→Plan→Execute→Post-work)
 Yes — the build runs through the normal project cycle. Estimated **~5–6 phases** for the first build (Axis A + infra); the exact split is locked at the first Design step.
@@ -344,7 +352,7 @@ Architecture/ops are solid; these are the genuine holes a fresh web check surfac
 
 2. **PII — a DECISION, not "stripped".** Scope: the structured DB columns (name/phone) are stripped either way (cheap, no judge signal lost — `backup.sh` already does it). The open decision is only the **free-text dialogue** the judge reads (logs → Langfuse). Two facts collide: `logging.md` rule #2 deliberately logs PII in full, and that dialogue is free-text medical prose where reliable stripping is hard AND degrades the dialogue the judge learns from. Options: **(A) keep PII, secure the LAB** (private box, disk encryption, no public access beyond the webhook, short retention) — consistent with the logging stance; **(B) Langfuse client-side masking** (regex inline + NER worker, `mask_otel_spans`, before data leaves the app) + keep-within-boundary + auto-delete ~4 weeks — industry standard, risks fidelity. Pick A or B before any prod data reaches LAB.
 
-3. **Langfuse v3 does NOT fit on the 16 GB box (verified).** It is 6 containers (web, worker, Postgres, ClickHouse, Redis, MinIO) wanting ~8–16 GB alone (ClickHouse heavy). CPX41/16 GB fits optimizer + prod-copy only. Decide: Langfuse on its OWN small box, OR LAB ≥32 GB (CPX51), OR a lighter trace store (Langfuse v2 / Postgres-jsonb) for the MVP. Corrects §10.1.
+3. **Langfuse v3 is RAM-heavy — RESOLVED by sizing (§10.1).** It is 6 containers (web, worker, Postgres, ClickHouse, Redis, MinIO) wanting ~8–16 GB alone (ClickHouse heavy), which is why 16 GB was too tight. Decision: take a ≥32 GB box (~$100 budget) so Langfuse + prod-copy + Claude sessions + PyCharm backend all co-locate. Fallback if memory still bites: Langfuse on its own box, or a lighter trace store (Langfuse v2 / Postgres-jsonb) for the MVP.
 
 4. **The first build is leaner than the full mirror.** Axis A replays recorded dialogues straight into the normalizer code → NO live bot, Telegram webhook, test-bot, separate domain, or Unitalk. That isolation apparatus (§10.8 🔴, §10.11) is only for the OPTIONAL live-bot scenario / Axis B. Dropping it from phase 1 removes the prod-hijack risk class entirely and shrinks phase 1 to: trace store + judge + normalizer-replay + optimizer.
 
