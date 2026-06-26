@@ -146,17 +146,17 @@ async def test_access_denied_for_non_operator(
 @pytest.mark.parametrize(
     ("program", "expected"),
     [
-        (LabProgram.SURROGATE, 29),
-        (LabProgram.SURROGATE_DONOR, 32),
+        (LabProgram.SURROGATE, 33),
+        (LabProgram.SURROGATE_DONOR, 36),
         (LabProgram.DONOR, 11),
     ],
 )
 async def test_program_variants_list(
     lab_e2e_bot: MockTelegramBot, program: LabProgram, expected: int
 ) -> None:
-    from lab.features.board.panels import PANELS
+    from lab.features.board.panels import panel_items
 
-    assert len(PANELS[program]) == expected
+    assert len(panel_items(program)) == expected
     await _create_send(lab_e2e_bot, program)
     await lab_e2e_bot.click_button_by_text("📋 Ro'yxat")
     card = lab_e2e_bot.get_last_bot_message()

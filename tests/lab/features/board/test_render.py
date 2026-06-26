@@ -3,7 +3,7 @@
 from collections.abc import Callable
 
 from lab.features.board.callbacks import LabCardCb
-from lab.features.board.panels import PANELS
+from lab.features.board.panels import panel_items
 from lab.features.board.render import base_caption, caption, confirm_keyboard, keyboard
 from lab.features.board.templates import BoardTemplates
 from lab.models.enums import LabProgram
@@ -13,11 +13,13 @@ from libs.i18n import _lang_var
 
 def test_panel_counts() -> None:
     # Transcribed from docs/potential/system/normalizer/program-panels.md at
-    # individual-analysis granularity (ultrasound as one grouped line). The
-    # design's "≈28/29/10" estimate is reconciled to these exact counts.
-    assert len(PANELS[LabProgram.SURROGATE]) == 29
-    assert len(PANELS[LabProgram.SURROGATE_DONOR]) == 32
-    assert len(PANELS[LabProgram.DONOR]) == 11
+    # individual-analysis granularity. LAB2 (design §2.2) splits the surrogate
+    # ultrasound battery into 5 specific УЗИ sub-slots (was one grouped line),
+    # so surrogate +4 (29→33) and surrogate_donor +4 (32→36); donor's 2
+    # ultrasounds were already separate lines (count unchanged).
+    assert len(panel_items(LabProgram.SURROGATE)) == 33
+    assert len(panel_items(LabProgram.SURROGATE_DONOR)) == 36
+    assert len(panel_items(LabProgram.DONOR)) == 11
 
 
 def test_caption_with_largest_panel_fits_1024(
