@@ -262,7 +262,18 @@ LAB optimizes `main` (prod truth), but it must also be AWARE of what Ruslan is d
   - read the backlog (`.claude/rules/development-plan.md`) = planned phases → do not propose already-planned/in-progress work.
   - before opening a PR, check the candidate change against `master` — if it overlaps Ruslan's in-flight diff, **drop the proposal** rather than create a conflict.
 
-So the optimizer only works in "quiet" areas Ruslan is not touching and that are not already planned; the human gate is the final backstop. **Caveat:** it can only see work that is committed/pushed to `master` — purely local uncommitted edits are invisible, so keep active work on `master` for the optimizer to respect it. Summary: `main` = what to fix; `master` + backlog = the "do not touch" map.
+So the optimizer only works in "quiet" areas Ruslan is not touching and that are not already planned; the human gate is the final backstop.
+
+**It sees `master` via `git fetch` from the REMOTE — never by reaching into the dev laptop** (laptop off / NAT / security make that unreliable; do not do it). Only committed/pushed `master` work is visible.
+
+**Defense in depth (to make conflict-safety reliable, not reliant on one trick):**
+1. **Night-only** — the optimizer runs at 04:00 UTC; Ruslan works daytime → they are separated in time (no overlap while he's in a plan/post-work session).
+2. **Reads `master` + backlog** — respects everything pushed + planned (via `git fetch`, not the laptop).
+3. **Push-at-end-of-session hygiene** — because it runs at night, `master` only needs to be current BY NIGHT: push WIP at the end of a working session / by evening. This is the realistic rule — NOT "commit every change instantly" (too heavy). It lives in this SELFOPT design, not as a CLAUDE.md mandate.
+4. **Recent-activity guard** — before working, the optimizer checks: any push to `master` in the last N hours, or a "dev-session-active" flag set? If so → skip those areas (or skip the night). Automated safety even if a push was forgotten.
+5. **Human gate** — Ruslan reviews every PR before merge; the final catch.
+
+Any single layer can slip and the next one catches it. Summary: `main` = what to fix; `master` + backlog = the "do not touch" map; night window + activity guard + push-by-evening + human gate = reliable separation.
 
 ### 10.6 What lives on LAB: the FULL repo (git), not the prod image
 PROD deploys only a **Docker image** — the runtime subset (Python code + deps); it does NOT contain tests, `docs/`, `.claude/`, or dev tooling. The optimizer needs the WHOLE development environment (run `pytest`, read brains in `docs/`, read rules/skills in `.claude/`, write Design→Plan→Execute, open PRs). So LAB holds a **full git clone of the repo — everything, exactly like the dev machine** — and the prod-equal bot container is built/run FROM that clone per experiment (see §10.6a), not kept up 24/7. One clone serves both: the full tree the optimizer edits/tests, and the source the test container is built from.
