@@ -1,0 +1,197 @@
+from datetime import date, datetime, timedelta
+
+import pytest
+from hypothesis import given, settings
+from hypothesis import strategies as st
+
+from lab.models.enums import FileVerdict, Freshness, LabProgram
+from lab.models.snapshot import build_initial_snapshot
+from lab.services.slotting import (
+    SlotDecision,
+    SlottingInput,
+    apply_slotting,
+    classify_freshness,
+    is_complete,
+)
+
+T = date(2026, 6, 26)
+NOW = datetime(2026, 6, 26)
+
+
+@pytest.mark.parametrize(
+    "delta,expected",
+    [
+        (0, Freshness.FRESH),
+        (7, Freshness.FRESH),
+        (8, Freshness.STALE),
+        (60, Freshness.STALE),
+        (61, Freshness.TOO_OLD),
+    ],
+)
+def test_freshness_boundaries(delta: int, expected: Freshness) -> None:
+    assert classify_freshness(T - timedelta(days=delta), T) is expected
+
+
+def _input(**kw: object) -> SlottingInput:
+    base: dict[str, object] = dict(
+        file_id="f1",
+        name_match=True,
+        is_form=True,
+        in_panel=True,
+        form_date=T,
+        decisions=[],
+        seen_description="qon tahlili",
+    )
+    base.update(kw)
+    return SlottingInput(**base)  # type: ignore[arg-type]
+
+
+def _snap():
+    return build_initial_snapshot(LabProgram.DONOR, passport_name="X")
+
+
+def test_foreign_name_rejected_kept_in_trail() -> None:
+    snap, verdict = apply_slotting(
+        _snap(), _input(name_match=False), today=T, operator_id=1, now=NOW
+    )
+    assert verdict is FileVerdict.REJECTED_FOREIGN
+    assert snap.trail[-1].verdict is FileVerdict.REJECTED_FOREIGN
+    assert all(not s.filled for s in snap.slots)
+
+
+def test_not_a_form_rejected() -> None:
+    snap, verdict = apply_slotting(
+        _snap(), _input(is_form=False), today=T, operator_id=1, now=NOW
+    )
+    assert verdict is FileVerdict.NOT_A_FORM
+    assert all(not s.filled for s in snap.slots)
+
+
+def test_accepted_fills_slot() -> None:
+    item = next(s.panel_item for s in _snap().slots)
+    snap, verdict = apply_slotting(
+        _snap(),
+        _input(
+            decisions=[SlotDecision(panel_item=item, analysis_name="AMH", parameters=[])]
+        ),
+        today=T,
+        operator_id=1,
+        now=NOW,
+    )
+    assert verdict is FileVerdict.ACCEPTED
+    assert any(s.filled and s.panel_item == item for s in snap.slots)
+
+
+def test_stale_marks_slot() -> None:
+    item = next(s.panel_item for s in _snap().slots)
+    snap, verdict = apply_slotting(
+        _snap(),
+        _input(
+            form_date=T - timedelta(days=30),
+            decisions=[SlotDecision(panel_item=item, analysis_name="AMH", parameters=[])],
+        ),
+        today=T,
+        operator_id=1,
+        now=NOW,
+    )
+    assert verdict is FileVerdict.ACCEPTED_STALE
+    slot = next(s for s in snap.slots if s.panel_item == item)
+    assert slot.filled and slot.stale
+
+
+def test_older_duplicate_does_not_replace() -> None:
+    item = next(s.panel_item for s in _snap().slots)
+    d = [SlotDecision(panel_item=item, analysis_name="AMH", parameters=[])]
+    snap1, _ = apply_slotting(
+        _snap(), _input(form_date=T, decisions=d), today=T, operator_id=1, now=NOW
+    )
+    snap2, verdict = apply_slotting(
+        snap1,
+        _input(file_id="f2", form_date=T - timedelta(days=5), decisions=d),
+        today=T,
+        operator_id=1,
+        now=NOW,
+    )
+    assert verdict is FileVerdict.DUPLICATE
+    slot = next(s for s in snap2.slots if s.panel_item == item)
+    assert slot.file_id == "f1"  # kept the newer original
+
+
+def test_same_date_is_duplicate() -> None:
+    item = next(s.panel_item for s in _snap().slots)
+    d = [SlotDecision(panel_item=item, analysis_name="AMH", parameters=[])]
+    snap1, _ = apply_slotting(
+        _snap(), _input(file_id="f1", form_date=T, decisions=d), today=T, operator_id=1, now=NOW
+    )
+    snap2, verdict = apply_slotting(
+        snap1, _input(file_id="f2", form_date=T, decisions=d), today=T, operator_id=1, now=NOW
+    )
+    assert verdict is FileVerdict.DUPLICATE
+    slot = next(s for s in snap2.slots if s.panel_item == item)
+    assert slot.file_id == "f1"  # same date does NOT replace
+
+
+def test_newer_replaces() -> None:
+    item = next(s.panel_item for s in _snap().slots)
+    d = [SlotDecision(panel_item=item, analysis_name="AMH", parameters=[])]
+    snap1, _ = apply_slotting(
+        _snap(),
+        _input(file_id="f1", form_date=T - timedelta(days=5), decisions=d),
+        today=T,
+        operator_id=1,
+        now=NOW,
+    )
+    snap2, verdict = apply_slotting(
+        snap1, _input(file_id="f2", form_date=T, decisions=d), today=T, operator_id=1, now=NOW
+    )
+    assert verdict is FileVerdict.ACCEPTED
+    slot = next(s for s in snap2.slots if s.panel_item == item)
+    assert slot.file_id == "f2"
+
+
+def test_too_old_rejected() -> None:
+    item = next(s.panel_item for s in _snap().slots)
+    snap, verdict = apply_slotting(
+        _snap(),
+        _input(
+            form_date=T - timedelta(days=90),
+            decisions=[SlotDecision(panel_item=item, analysis_name="AMH", parameters=[])],
+        ),
+        today=T,
+        operator_id=1,
+        now=NOW,
+    )
+    assert verdict is FileVerdict.REJECTED_OLD
+    assert all(not s.filled for s in snap.slots)
+
+
+def test_not_in_panel_rejected() -> None:
+    snap, verdict = apply_slotting(
+        _snap(), _input(in_panel=False), today=T, operator_id=1, now=NOW
+    )
+    assert verdict is FileVerdict.NOT_IN_PANEL
+    assert all(not s.filled for s in snap.slots)
+
+
+def test_is_complete_true_only_when_all_filled() -> None:
+    snap = build_initial_snapshot(LabProgram.DONOR, passport_name=None)
+    assert not is_complete(snap)
+    slots = [s.model_copy(update={"filled": True}) for s in snap.slots]
+    assert is_complete(snap.model_copy(update={"slots": slots}))
+
+
+@settings(max_examples=80)
+@given(delta=st.integers(min_value=0, max_value=400))
+def test_apply_slotting_always_appends_exactly_one_trail_entry(delta: int) -> None:
+    item = next(s.panel_item for s in _snap().slots)
+    snap, _ = apply_slotting(
+        _snap(),
+        _input(
+            form_date=T - timedelta(days=delta),
+            decisions=[SlotDecision(panel_item=item, analysis_name="AMH", parameters=[])],
+        ),
+        today=T,
+        operator_id=1,
+        now=NOW,
+    )
+    assert len(snap.trail) == 1
