@@ -83,6 +83,11 @@ class ContentFilterMiddleware(BaseMiddleware):
         if not isinstance(event, Message):
             return await handler(event, data)
 
+        # The content filter is a DM/FSM-flow concept. Group surfaces (the lab
+        # board) own their own guard (TopicGroupGuard); never block their text.
+        if event.chat.type != "private":
+            return await handler(event, data)
+
         # Telegram service messages (pinned message, chat-photo changes) are not
         # user content — let them through untouched.
         if event.content_type in _SERVICE_TYPES:

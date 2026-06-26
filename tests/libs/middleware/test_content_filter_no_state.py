@@ -20,6 +20,7 @@ def _make_message(
     msg.text = text
     msg.caption = caption
     msg.chat.id = 123
+    msg.chat.type = "private"
     msg.message_id = 100
     msg.answer = AsyncMock(return_value=MagicMock(message_id=200))
     msg.bot = MagicMock()

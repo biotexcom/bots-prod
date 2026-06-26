@@ -18,6 +18,7 @@ def _make_message(content_type: str = "text") -> MagicMock:
     msg.text = "hello" if content_type == "text" else None
     msg.caption = None
     msg.chat.id = 123
+    msg.chat.type = "private"
     msg.message_id = 456
     msg.bot = MagicMock()
     msg.answer = AsyncMock(return_value=MagicMock(message_id=789))
