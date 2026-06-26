@@ -200,6 +200,22 @@ One nightly cron on LAB does all three: fetch latest `pg_dump` → restore+PII-s
 
 **LAB log storage is NOT a 10 GB cap.** PROD's 10 GB is a rotating buffer; the LAB history store is **append-only and grows forever** (it IS the diary). Size LAB disk for growth (CPX41's 240 GB SSD has headroom), not for a fixed 10 GB.
 
+### 10.6 What lives on LAB: the FULL repo (git), not the prod image
+PROD deploys only a **Docker image** — the runtime subset (Python code + deps); it does NOT contain tests, `docs/`, `.claude/`, or dev tooling. The optimizer needs the WHOLE development environment (run `pytest`, read brains in `docs/`, read rules/skills in `.claude/`, write Design→Plan→Execute, open PRs). So LAB holds a **full git clone of the repo — everything, exactly like the dev machine** — and the prod-equal bot is brought up FROM that same clone (`docker compose up`). One clone serves both: the full tree for the optimizer AND the running prod-equal bot.
+
+"Equal to PROD" = the LAB clone sits on the **same commit PROD runs** (the `main` branch / deployed tag). The optimizer experiments on branches off `main`; "merge to PROD" = open a PR into `main`. (Dev machine is on `master`; PROD on `main`; the LAB prod-copy tracks `main`.)
+
+Sync by file type:
+| What | Same as | Sync mechanism |
+|---|---|---|
+| Source (code + tests + `docs/` + `.claude/`) | the dev machine (full repo) | **git** — `git clone` / `git pull`, checkout PROD's commit (`main`) |
+| Running prod-equal bot | PROD runtime | `docker compose up` FROM that clone |
+| Generated files (`potential-normalizer/` etc., gitignored) | — | run the **setup script** on LAB (regenerated, not synced) |
+| Secrets (`.env`) | PROD | provisioned out-of-band, never in git |
+| DB data + logs | PROD data | the §10.5 pipeline (`pg_dump` + journald cursor + Langfuse) |
+
+All source files sync via **git** (already version-controlled — nothing custom). Generated files are rebuilt by the setup script. Secrets are provisioned separately. Data/logs use §10.5.
+
 ## 11. Build phases (each its own Design→Plan→Execute→Post-work)
 Yes — the build runs through the normal project cycle. Estimated **~5–6 phases** for the first build (Axis A + infra); the exact split is locked at the first Design step.
 1. **LAB infra** — raise the Hetzner server, deploy a 100% prod-mirror (same Docker/compose), daily PII-stripped DB sync. (ops; little/no main-repo code)
