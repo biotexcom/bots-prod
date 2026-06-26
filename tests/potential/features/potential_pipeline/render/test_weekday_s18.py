@@ -57,7 +57,7 @@ def test_uz_different_year() -> None:
 
 def test_no_today_defaults_to_business_today(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(
-        "potential.features.potential_pipeline.render.weekday.business_today",
+        "libs.common.date_format.business_today",
         lambda: date(2026, 5, 6),
     )
     assert format_day_month(date(2026, 5, 12)) == "12 мая"
