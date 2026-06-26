@@ -1,0 +1,13 @@
+from lab.models.enums import FileVerdict, Freshness, LabEventType
+
+
+def test_new_event_types_present() -> None:
+    assert LabEventType.ANALYSIS_SLOTTED.value == "analysis_slotted"
+    assert LabEventType.ANALYSIS_REJECTED.value == "analysis_rejected"
+    assert LabEventType.FILE_QUEUED.value == "file_queued"
+    assert LabEventType.COLLECTED.value == "collected"
+
+
+def test_verdict_values_stable() -> None:
+    assert FileVerdict.ACCEPTED_STALE.value == "accepted_stale"
+    assert Freshness.TOO_OLD.value == "too_old"
