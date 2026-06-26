@@ -64,6 +64,9 @@ class LabSnapshot(BaseModel):
     collected: bool = False
     collected_by: int | None = None
     collected_at: datetime | None = None
+    # the live topic-header message (the animated N/M counter) — process-agnostic
+    # so the poller / a restart edits the same message instead of re-posting.
+    header_message_id: int | None = None
 
 
 def build_initial_snapshot(

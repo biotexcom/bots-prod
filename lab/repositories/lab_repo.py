@@ -193,6 +193,17 @@ class LabRepository:
             snapshot.model_dump(mode="json"),
         )
 
+    async def set_header_message_id(self, send_id: int, message_id: int) -> None:
+        """Surgically set ONE snapshot key (jsonb_set) — never clobbers slots a
+        concurrent record_analysis just filled (the header is posted once)."""
+        await self._pool.execute(
+            "UPDATE call_bot.lab_sends "
+            "SET snapshot = jsonb_set(snapshot, '{header_message_id}', "
+            "to_jsonb($2::bigint)) WHERE id=$1",
+            send_id,
+            message_id,
+        )
+
     async def read_snapshot(self, send_id: int) -> LabSnapshot:
         """Validate the typed snapshot off the jsonb column (DB = source of truth)."""
         row = await self._pool.fetchrow(
