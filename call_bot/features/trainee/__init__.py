@@ -18,6 +18,7 @@ import structlog
 from aiogram import Router
 
 from libs.middleware.feature.manager_access import ManagerAccessMiddleware
+from libs.models.enums import ManagerRole
 from libs.telegram.filters import PrivateChatFilter
 from libs.templates.manager_access import ManagerAccessTemplates
 
@@ -42,6 +43,7 @@ def setup(content_mw: ContentFilterMiddleware | None = None) -> Router:
     access_mw = ManagerAccessMiddleware(
         no_access_text=ManagerAccessTemplates.no_access,
         deactivated_text=ManagerAccessTemplates.deactivated,
+        allowed_roles=frozenset({ManagerRole.TRAINEE}),
         data_key="trainee",
     )
     router.message.outer_middleware(access_mw)
