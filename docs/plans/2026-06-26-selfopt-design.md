@@ -254,6 +254,16 @@ LAB bring-up: `git pull` (main) → `uv sync` → `scripts/setup_*.sh` → LAB `
 
 **LAB tracks PROD (`main`), NOT the dev laptop.** LAB mirrors what is actually deployed (branch `main`), so the optimizer improves the REAL running system — never half-finished local work. Local edits live on `master`/uncommitted and are NOT pulled to LAB. They reach LAB only after the normal flow: local `master` → merge to `main` (= deploy) → next nightly `git pull main` on LAB picks them up. No laptop→LAB copy exists or is wanted.
 
+### 10.6c Avoiding conflicts with the dev's in-flight work
+LAB optimizes `main` (prod truth), but it must also be AWARE of what Ruslan is developing on `master` so it never collides. Two roles for the branches:
+- **What to improve/test = `main`** (the deployed code) — unchanged.
+- **What NOT to touch = read `master` + the backlog:**
+  - `git diff main..master` = "developed but not yet shipped to prod" → the optimizer marks those files/areas **off-limits** for the night and proposes nothing there.
+  - read the backlog (`.claude/rules/development-plan.md`) = planned phases → do not propose already-planned/in-progress work.
+  - before opening a PR, check the candidate change against `master` — if it overlaps Ruslan's in-flight diff, **drop the proposal** rather than create a conflict.
+
+So the optimizer only works in "quiet" areas Ruslan is not touching and that are not already planned; the human gate is the final backstop. **Caveat:** it can only see work that is committed/pushed to `master` — purely local uncommitted edits are invisible, so keep active work on `master` for the optimizer to respect it. Summary: `main` = what to fix; `master` + backlog = the "do not touch" map.
+
 ### 10.6 What lives on LAB: the FULL repo (git), not the prod image
 PROD deploys only a **Docker image** — the runtime subset (Python code + deps); it does NOT contain tests, `docs/`, `.claude/`, or dev tooling. The optimizer needs the WHOLE development environment (run `pytest`, read brains in `docs/`, read rules/skills in `.claude/`, write Design→Plan→Execute, open PRs). So LAB holds a **full git clone of the repo — everything, exactly like the dev machine** — and the prod-equal bot container is built/run FROM that clone per experiment (see §10.6a), not kept up 24/7. One clone serves both: the full tree the optimizer edits/tests, and the source the test container is built from.
 
