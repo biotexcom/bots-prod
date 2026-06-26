@@ -207,12 +207,23 @@ One nightly job on LAB does all three: `git pull` (code/tests/docs/.claude) → 
 LAB server (Hetzner)
 ├── 1) FULL repo (git clone, like the dev machine): code + tests + docs/ + .claude/ + deployment/
 │        └─ the bot stack is brought up FROM this clone
-├── 2) Bot Docker stack — REAL, same as prod (postgres+redis+api+caddy, same compose.yaml)
-│        • own journald logs, own copy of prod's DB
-│        • ISOLATED — NO Telegram webhook, NO Unitalk (see below)
-├── 3) Langfuse — its own separate Docker stack (the dialogue store)
-└── 4) optimizer/ — separate project (conductor + judge + GEPA)
+├── 2) Stores running 24/7 (the data tests run against): postgres (daily PII-stripped copy of prod's DB) + redis
+├── 3) Langfuse — its own Docker stack (dialogues shipped live from prod)
+├── 4) optimizer/ — separate project (conductor + judge + GEPA)
+└── (per experiment) bot container (api) — built & run FROM A BRANCH to test, then torn down; ISOLATED (see below)
 ```
+Only the **stores** (postgres copy + redis + Langfuse) run continuously. The **bot itself is NOT a 24/7 service** — it is built & run per experiment to test a candidate, then torn down. Test dialogues come from Langfuse (shipped from prod), so LAB needs no always-on bot to generate them.
+
+**LAB needs the repo AND containers — not "only a container".** The container is just how the bot is RUN for a test; you still need the repo on disk (to edit, `git`, `pytest`, and build from) plus the running stores (the test data). One repo clone; containers are build artifacts of it.
+
+**Build → branch → merge flow (yes — it builds in a branch, then we merge):**
+1. Optimizer creates a NEW git branch off `main` (a worktree).
+2. Applies the change on that branch.
+3. Tests it: a **brain** change (Axis A) needs NO image rebuild — the brain is text files, so it just re-runs the setup script + the normalizer + `pytest`; a **code** change (Axis B) builds a container from the branch and runs it.
+4. Runs against the 24/7 stores + recorded dialogues → `pytest` + judge.
+5. Wins → summary to Ruslan → **Ruslan merges the branch to `main`** (PR) → prod CI rebuilds the prod image from `main` and deploys.
+
+The per-experiment bot is ephemeral (built → run → torn down); only the stores stay up.
 
 **🔴 CRITICAL — the LAB bot must be ISOLATED (or it breaks PROD):**
 - **NO Telegram webhook registration.** Telegram delivers updates to whichever endpoint registered the webhook LAST — if LAB calls `set_webhook`, it HIJACKS prod's updates and the prod bot stops receiving managers' messages. The LAB bot runs WITHOUT registering a webhook (or with a separate throwaway test-bot token).
@@ -228,7 +239,7 @@ What to send to LAB vs not:
 - **Installed fresh on LAB (not "sent"):** Langfuse, the optimizer project, Claude CLI auth, the systemd timer.
 
 ### 10.6 What lives on LAB: the FULL repo (git), not the prod image
-PROD deploys only a **Docker image** — the runtime subset (Python code + deps); it does NOT contain tests, `docs/`, `.claude/`, or dev tooling. The optimizer needs the WHOLE development environment (run `pytest`, read brains in `docs/`, read rules/skills in `.claude/`, write Design→Plan→Execute, open PRs). So LAB holds a **full git clone of the repo — everything, exactly like the dev machine** — and the prod-equal bot is brought up FROM that same clone (`docker compose up`). One clone serves both: the full tree for the optimizer AND the running prod-equal bot.
+PROD deploys only a **Docker image** — the runtime subset (Python code + deps); it does NOT contain tests, `docs/`, `.claude/`, or dev tooling. The optimizer needs the WHOLE development environment (run `pytest`, read brains in `docs/`, read rules/skills in `.claude/`, write Design→Plan→Execute, open PRs). So LAB holds a **full git clone of the repo — everything, exactly like the dev machine** — and the prod-equal bot container is built/run FROM that clone per experiment (see §10.6a), not kept up 24/7. One clone serves both: the full tree the optimizer edits/tests, and the source the test container is built from.
 
 "Equal to PROD" = the LAB clone sits on the **same commit PROD runs** (the `main` branch / deployed tag). The optimizer experiments on branches off `main`; "merge to PROD" = open a PR into `main`. (Dev machine is on `master`; PROD on `main`; the LAB prod-copy tracks `main`.)
 
