@@ -20,5 +20,7 @@ class LabGroupFilter(BaseFilter):
         if isinstance(event, Message):
             return event.chat.id in self._group_ids
         if isinstance(event, CallbackQuery):
-            return event.message is not None and event.message.chat.id in self._group_ids
+            return (
+                event.message is not None and event.message.chat.id in self._group_ids
+            )
         return False

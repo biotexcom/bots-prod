@@ -12,16 +12,14 @@ from typing import Literal
 
 from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
 
-from libs.common.date_format import format_day_month
-from libs.i18n import _lang_var
-from libs.telegram.colored_button import styled_button
 from lab.features.board.callbacks import LabCardCb
 from lab.features.board.panels import panel_block
 from lab.features.board.templates import BoardTemplates
 from lab.models.enums import LabProgram, LabSendStatus
 from lab.models.send import LabSend
-
-type ConfirmKind = Literal["none", "came", "no_show"]
+from libs.common.date_format import format_day_month
+from libs.i18n import _lang_var
+from libs.telegram.colored_button import styled_button
 
 
 def force_uz() -> None:
@@ -68,9 +66,7 @@ def base_caption(send: LabSend) -> str:
         )
     if send.status is LabSendStatus.NO_SHOW:
         return BoardTemplates.card_line(emoji, BoardTemplates.not_came(), date)
-    return BoardTemplates.card_line(
-        emoji, f"📅 {date}", BoardTemplates.waiting()
-    )
+    return BoardTemplates.card_line(emoji, f"📅 {date}", BoardTemplates.waiting())
 
 
 def caption(send: LabSend, *, show_panel: bool) -> str:
@@ -84,7 +80,9 @@ def _btn(text: str, act: str, sid: int) -> InlineKeyboardButton:
     return styled_button(text, LabCardCb(act=act, sid=sid).pack(), style="primary")
 
 
-def confirm_keyboard(sid: int, kind: Literal["came", "no_show"]) -> InlineKeyboardMarkup:
+def confirm_keyboard(
+    sid: int, kind: Literal["came", "no_show"]
+) -> InlineKeyboardMarkup:
     """The yes/no confirm row (blue) — needs only the send id, no DB read."""
     force_uz()
     if kind == "came":
@@ -110,16 +108,10 @@ def keyboard(
     send: LabSend,
     *,
     show_panel: bool,
-    confirm: ConfirmKind = "none",
     has_topic: bool = False,
 ) -> InlineKeyboardMarkup:
     force_uz()
     sid = send.id
-
-    if confirm == "came":
-        return confirm_keyboard(sid, "came")
-    if confirm == "no_show":
-        return confirm_keyboard(sid, "no_show")
 
     list_btn = (
         _btn(BoardTemplates.list_hide(), "lhide", sid)

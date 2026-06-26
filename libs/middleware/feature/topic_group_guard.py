@@ -27,16 +27,27 @@ from libs.templates.topic_group import TopicGroupTemplates
 logger = structlog.get_logger(__name__)
 
 
+def _chat_id(event: TelegramObject) -> int | None:
+    """The chat id an update belongs to, or None when it carries no chat."""
+    if isinstance(event, CallbackQuery):
+        return event.message.chat.id if event.message else None
+    if isinstance(event, Message):
+        return event.chat.id
+    return None
+
+
 class TopicGroupGuard(BaseMiddleware):
-    __slots__ = ("_board_topic_id", "_is_allowed")
+    __slots__ = ("_board_topic_id", "_group_id", "_is_allowed")
 
     def __init__(
         self,
         is_allowed: Callable[[int, int], Awaitable[bool]],
         *,
+        group_id: int,
         board_topic_id: int,
     ) -> None:
         self._is_allowed = is_allowed
+        self._group_id = group_id
         self._board_topic_id = board_topic_id
         super().__init__()
 
@@ -46,6 +57,12 @@ class TopicGroupGuard(BaseMiddleware):
         event: TelegramObject,
         data: dict[str, Any],
     ) -> Any:
+        # This guard is an OUTER middleware, so it runs BEFORE the router's
+        # LabGroupFilter. It must therefore only act on its OWN group — any other
+        # chat (a DM, another group) is passed straight through so the filter (and
+        # other routers) can decide, never denied with a wrong-surface toast.
+        if _chat_id(event) != self._group_id:
+            return await handler(event, data)
         if isinstance(event, CallbackQuery):
             return await self._on_button(handler, event, data)
         if isinstance(event, Message):

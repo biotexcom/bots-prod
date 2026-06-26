@@ -10,14 +10,14 @@ pytestmark = pytest.mark.asyncio
 
 
 @pytest.fixture
-def settings(monkeypatch):
+def settings(monkeypatch: pytest.MonkeyPatch) -> Settings:
     monkeypatch.setenv("BOT_TOKEN", "x")
     monkeypatch.setenv("DATABASE_URL", "postgresql://x/x")
     monkeypatch.setenv("DOCUMENT_READER_PROJECT_PATH", "/srv/document-reader")
-    return Settings()  # type: ignore[call-arg]
+    return Settings()
 
 
-async def test_default_pool_is_the_shared_singleton(settings):
+async def test_default_pool_is_the_shared_singleton(settings: Settings) -> None:
     container = make_async_container(ClaudePoolProvider(), context={Settings: settings})
     # the DI ClaudePool must BE the module DEFAULT_POOL (shared semaphore) so
     # everything resolved on the default pool shares the cap with direct callers.
@@ -26,7 +26,7 @@ async def test_default_pool_is_the_shared_singleton(settings):
     await container.close()
 
 
-async def test_document_reader_service_resolves_on_lab_pool(settings):
+async def test_document_reader_service_resolves_on_lab_pool(settings: Settings) -> None:
     container = make_async_container(
         ClaudePoolProvider(), DocumentReaderProvider(), context={Settings: settings}
     )

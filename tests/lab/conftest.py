@@ -11,6 +11,7 @@ from __future__ import annotations
 
 from collections.abc import AsyncIterator, Callable
 from datetime import UTC, datetime
+from typing import Any
 
 import asyncpg
 import pytest
@@ -28,19 +29,19 @@ def make_lab_send() -> Callable[..., LabSend]:
 
     def _make(
         *,
-        id: int = 1,
+        send_id: int = 1,
         lab_id: int = 7,
         program: str = "surrogate",
         passport_file_id: str = "passport-file",
         status: str = "announced",
         board_message_id: int | None = 100,
         topic_thread_id: int | None = None,
-        snapshot: dict | None = None,
+        snapshot: dict[str, Any] | None = None,
     ) -> LabSend:
         created = datetime(2026, 6, 12, 9, 0, tzinfo=UTC)
         return LabSend.model_validate(
             {
-                "id": id,
+                "id": send_id,
                 "lab_id": lab_id,
                 "program": program,
                 "passport_file_id": passport_file_id,

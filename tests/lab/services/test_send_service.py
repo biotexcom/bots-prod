@@ -1,16 +1,18 @@
 """SendService — create_send + came/no_show transitions."""
 
+from collections.abc import Callable
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 import structlog
-
 from aiogram import Bot
-from libs.lab_registry import LabConfig
-from libs.services.topic_service import TopicService
+
 from lab.models.enums import LabProgram
+from lab.models.send import LabSend
 from lab.repositories.lab_repo import LabRepository
 from lab.services.send_service import SendService
+from libs.lab_registry import LabConfig
+from libs.services.topic_service import TopicService
 
 LAB_ID = 7
 GROUP_ID = -1001234567890
@@ -30,14 +32,21 @@ def registry() -> dict[int, LabConfig]:
     }
 
 
-def _service(registry, repo, bot, topics) -> SendService:
+def _service(
+    registry: dict[int, LabConfig],
+    repo: LabRepository,
+    bot: Bot,
+    topics: TopicService,
+) -> SendService:
     return SendService(repo=repo, bot=bot, registry=registry, topic_service=topics)
 
 
-async def test_create_send_posts_board_photo(registry, make_lab_send) -> None:
+async def test_create_send_posts_board_photo(
+    registry: dict[int, LabConfig], make_lab_send: Callable[..., LabSend]
+) -> None:
     repo = AsyncMock(spec=LabRepository)
     repo.create_send.return_value = 5
-    repo.get.return_value = make_lab_send(id=5, lab_id=LAB_ID, status="announced")
+    repo.get.return_value = make_lab_send(send_id=5, lab_id=LAB_ID, status="announced")
     bot = AsyncMock(spec=Bot)
     bot.send_photo.return_value = MagicMock(message_id=42)
     topics = AsyncMock(spec=TopicService)
@@ -56,10 +65,12 @@ async def test_create_send_posts_board_photo(registry, make_lab_send) -> None:
     repo.set_board_message_id.assert_awaited_once_with(5, 42)
 
 
-async def test_create_send_logs_started_and_completed(registry, make_lab_send) -> None:
+async def test_create_send_logs_started_and_completed(
+    registry: dict[int, LabConfig], make_lab_send: Callable[..., LabSend]
+) -> None:
     repo = AsyncMock(spec=LabRepository)
     repo.create_send.return_value = 5
-    repo.get.return_value = make_lab_send(id=5, lab_id=LAB_ID, status="announced")
+    repo.get.return_value = make_lab_send(send_id=5, lab_id=LAB_ID, status="announced")
     bot = AsyncMock(spec=Bot)
     bot.send_photo.return_value = MagicMock(message_id=42)
     topics = AsyncMock(spec=TopicService)
@@ -74,10 +85,16 @@ async def test_create_send_logs_started_and_completed(registry, make_lab_send) -
     assert "lab_send_created_completed" in events
 
 
-async def test_mark_came_edits_board_card(registry, make_lab_send) -> None:
+async def test_mark_came_edits_board_card(
+    registry: dict[int, LabConfig], make_lab_send: Callable[..., LabSend]
+) -> None:
     repo = AsyncMock(spec=LabRepository)
     repo.get.return_value = make_lab_send(
-        id=5, lab_id=LAB_ID, status="arrived", board_message_id=42, topic_thread_id=None
+        send_id=5,
+        lab_id=LAB_ID,
+        status="arrived",
+        board_message_id=42,
+        topic_thread_id=None,
     )
     bot = AsyncMock(spec=Bot)
     topics = AsyncMock(spec=TopicService)
@@ -91,10 +108,16 @@ async def test_mark_came_edits_board_card(registry, make_lab_send) -> None:
     topics.delete_topic.assert_not_awaited()
 
 
-async def test_mark_came_syncs_existing_topic(registry, make_lab_send) -> None:
+async def test_mark_came_syncs_existing_topic(
+    registry: dict[int, LabConfig], make_lab_send: Callable[..., LabSend]
+) -> None:
     repo = AsyncMock(spec=LabRepository)
     repo.get.return_value = make_lab_send(
-        id=5, lab_id=LAB_ID, status="arrived", board_message_id=42, topic_thread_id=88
+        send_id=5,
+        lab_id=LAB_ID,
+        status="arrived",
+        board_message_id=42,
+        topic_thread_id=88,
     )
     bot = AsyncMock(spec=Bot)
     topics = AsyncMock(spec=TopicService)
@@ -105,10 +128,16 @@ async def test_mark_came_syncs_existing_topic(registry, make_lab_send) -> None:
     bot.edit_forum_topic.assert_awaited_once()
 
 
-async def test_mark_no_show_deletes_live_topic(registry, make_lab_send) -> None:
+async def test_mark_no_show_deletes_live_topic(
+    registry: dict[int, LabConfig], make_lab_send: Callable[..., LabSend]
+) -> None:
     repo = AsyncMock(spec=LabRepository)
     repo.get.return_value = make_lab_send(
-        id=5, lab_id=LAB_ID, status="no_show", board_message_id=42, topic_thread_id=88
+        send_id=5,
+        lab_id=LAB_ID,
+        status="no_show",
+        board_message_id=42,
+        topic_thread_id=88,
     )
     repo.has_event.return_value = True
     bot = AsyncMock(spec=Bot)
@@ -123,10 +152,16 @@ async def test_mark_no_show_deletes_live_topic(registry, make_lab_send) -> None:
     repo.mark_topic_swept.assert_awaited_once_with(5)
 
 
-async def test_mark_no_show_no_topic_no_delete(registry, make_lab_send) -> None:
+async def test_mark_no_show_no_topic_no_delete(
+    registry: dict[int, LabConfig], make_lab_send: Callable[..., LabSend]
+) -> None:
     repo = AsyncMock(spec=LabRepository)
     repo.get.return_value = make_lab_send(
-        id=5, lab_id=LAB_ID, status="no_show", board_message_id=42, topic_thread_id=None
+        send_id=5,
+        lab_id=LAB_ID,
+        status="no_show",
+        board_message_id=42,
+        topic_thread_id=None,
     )
     repo.has_event.return_value = False
     bot = AsyncMock(spec=Bot)
@@ -137,3 +172,35 @@ async def test_mark_no_show_no_topic_no_delete(registry, make_lab_send) -> None:
 
     topics.delete_topic.assert_not_awaited()
     repo.mark_topic_swept.assert_not_awaited()
+
+
+async def test_mark_no_show_delete_failure_keeps_topic_and_button(
+    registry: dict[int, LabConfig], make_lab_send: Callable[..., LabSend]
+) -> None:
+    # When the immediate topic delete FAILS (bot kicked / lost rights), the mark
+    # is kept: no forget_thread, no mark_topic_swept, and the no-show card still
+    # carries 📂 (has_topic=True from the surviving topic_created event) so the
+    # operator can rebuild — the sweep won't reclaim a no-show row.
+    repo = AsyncMock(spec=LabRepository)
+    repo.get.return_value = make_lab_send(
+        send_id=5,
+        lab_id=LAB_ID,
+        status="no_show",
+        board_message_id=42,
+        topic_thread_id=88,
+    )
+    repo.has_event.return_value = True
+    bot = AsyncMock(spec=Bot)
+    topics = AsyncMock(spec=TopicService)
+    topics.delete_topic.return_value = False  # delete failed
+
+    svc = _service(registry, repo, bot, topics)
+    await svc.mark_no_show(5, operator_id=111)
+
+    topics.delete_topic.assert_awaited_once_with(group_id=GROUP_ID, thread_id=88)
+    topics.forget_thread.assert_not_awaited()
+    repo.mark_topic_swept.assert_not_awaited()
+    # card re-rendered with the 📂 rebuild button still present
+    _, kwargs = bot.edit_message_reply_markup.await_args
+    texts = [b.text for row in kwargs["reply_markup"].inline_keyboard for b in row]
+    assert any("📂" in t for t in texts)

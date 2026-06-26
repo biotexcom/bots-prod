@@ -1,13 +1,14 @@
 import importlib
 import json
-from unittest.mock import AsyncMock
+from collections.abc import Callable
+from unittest.mock import AsyncMock, MagicMock
 
-from libs.mcp.registry import all_tools, clear_registry
+from libs.mcp.registry import ToolContext, all_tools, clear_registry
 from libs.models.enums import ManagerRole, Surface
 from libs.services.document_reader import DocumentFacts
 
 
-def test_read_file_registers_with_caller_surfaces():
+def test_read_file_registers_with_caller_surfaces() -> None:
     import libs.mcp.tools.read_file as rf
 
     # Initial import may already have registered the tool (collection order);
@@ -22,7 +23,9 @@ def test_read_file_registers_with_caller_surfaces():
     clear_registry()
 
 
-async def test_read_file_run_resolves_service_from_container(make_tool_context):
+async def test_read_file_run_resolves_service_from_container(
+    make_tool_context: Callable[..., ToolContext],
+) -> None:
     import libs.mcp.tools.read_file as rf
 
     # Initial import may already have registered the tool (collection order);
@@ -36,6 +39,7 @@ async def test_read_file_run_resolves_service_from_container(make_tool_context):
         doc_type="analysis_form", fields={"hemoglobin": "120"}, parse_ok=True, raw="{}"
     )
     ctx = make_tool_context(role=ManagerRole.LABORATORY, surface=Surface.LAB_OPERATOR)
+    assert isinstance(ctx.container, MagicMock)  # conftest builds a MagicMock container
     ctx.container.get = AsyncMock(return_value=svc)
 
     result = await tool.run({"prompt": "read this form"}, ctx)

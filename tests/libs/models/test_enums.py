@@ -124,17 +124,17 @@ class TestPrimaryPhoneInLibs:
 # ---- MED0 D7/D2: Surface enum + LABORATORY role --------------------------------
 
 
-def test_laboratory_role_value():
+def test_laboratory_role_value() -> None:
     from libs.models.enums import ManagerRole
 
-    assert ManagerRole.LABORATORY == "laboratory"
+    assert ManagerRole.LABORATORY.value == "laboratory"
     assert ManagerRole("laboratory") is ManagerRole.LABORATORY
 
 
-def test_surface_members():
+def test_surface_members() -> None:
     from libs.models.enums import Surface
 
-    assert Surface.DOCUMENT_READER == "document_reader"
+    assert Surface.DOCUMENT_READER.value == "document_reader"
     assert {s.value for s in Surface} == {
         "manager_analyses",
         "treatment",

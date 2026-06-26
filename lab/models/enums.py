@@ -5,7 +5,8 @@ from enum import StrEnum
 
 
 class LabProgram(StrEnum):
-    """The girl's program — drives the board panel (28 / 29 / 10 items)."""
+    """The girl's program — selects which required-analyses panel the board
+    renders (item counts live in lab/features/board/panels.py)."""
 
     SURROGATE = "surrogate"
     SURROGATE_DONOR = "surrogate_donor"

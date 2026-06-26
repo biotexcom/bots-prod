@@ -1,3 +1,7 @@
+from collections.abc import AsyncIterator
+from typing import Any
+from unittest.mock import MagicMock
+
 import pytest
 import pytest_asyncio
 from aiogram.exceptions import TelegramBadRequest, TelegramForbiddenError
@@ -10,19 +14,21 @@ GROUP_ID = -1001234567890
 
 
 @pytest_asyncio.fixture
-async def redis_client():
+async def redis_client() -> AsyncIterator[FakeRedis]:
     r = FakeRedis(decode_responses=True)
     yield r
     await r.aclose()
 
 
 @pytest_asyncio.fixture
-async def mock_bot():
+async def mock_bot() -> AsyncIterator[MockBot]:
     async with MockBot() as mock:
         yield mock
 
 
-async def test_ensure_personal_topic_creates_once(redis_client, mock_bot):
+async def test_ensure_personal_topic_creates_once(
+    redis_client: FakeRedis, mock_bot: MockBot
+) -> None:
     svc = TopicService(mock_bot.bot, redis_client)
     t1 = await svc.ensure_personal_topic(
         group_id=GROUP_ID, key="send:1", name="Karimova 25 May"
@@ -33,7 +39,9 @@ async def test_ensure_personal_topic_creates_once(redis_client, mock_bot):
     assert t1 == t2  # second call returns the cached thread, no duplicate create
 
 
-async def test_delete_topic_handles_already_gone(redis_client, mock_bot):
+async def test_delete_topic_handles_already_gone(
+    redis_client: FakeRedis, mock_bot: MockBot
+) -> None:
     svc = TopicService(mock_bot.bot, redis_client)
     tid = await svc.ensure_personal_topic(group_id=GROUP_ID, key="send:2", name="x")
     assert await svc.delete_topic(group_id=GROUP_ID, thread_id=tid) is True
@@ -44,19 +52,24 @@ async def test_delete_topic_handles_already_gone(redis_client, mock_bot):
 @pytest.mark.parametrize(
     "exc",
     [
-        TelegramBadRequest(method=None, message="Bad Request: CHAT_ADMIN_REQUIRED"),
+        TelegramBadRequest(
+            method=MagicMock(), message="Bad Request: CHAT_ADMIN_REQUIRED"
+        ),
         # kicked / lost rights raises 403, NOT BadRequest — the docstring's
         # "keep the mark, retry" case; must be caught, not propagated.
-        TelegramForbiddenError(method=None, message="Forbidden: bot was kicked"),
+        TelegramForbiddenError(method=MagicMock(), message="Forbidden: bot was kicked"),
     ],
 )
 async def test_delete_topic_real_failure_keeps_mark(
-    redis_client, mock_bot, monkeypatch, exc
-):
+    redis_client: FakeRedis,
+    mock_bot: MockBot,
+    monkeypatch: pytest.MonkeyPatch,
+    exc: Exception,
+) -> None:
     svc = TopicService(mock_bot.bot, redis_client)
     tid = await svc.ensure_personal_topic(group_id=GROUP_ID, key="send:f", name="x")
 
-    async def boom(*a, **k):
+    async def boom(*a: object, **k: object) -> None:
         raise exc
 
     monkeypatch.setattr(mock_bot.bot, "delete_forum_topic", boom)
@@ -64,12 +77,16 @@ async def test_delete_topic_real_failure_keeps_mark(
     assert await svc.delete_topic(group_id=GROUP_ID, thread_id=tid) is False
 
 
-async def test_sweep_keeps_mark_when_delete_fails(redis_client, mock_bot, monkeypatch):
+async def test_sweep_keeps_mark_when_delete_fails(
+    redis_client: FakeRedis, mock_bot: MockBot, monkeypatch: pytest.MonkeyPatch
+) -> None:
     svc = TopicService(mock_bot.bot, redis_client)
     tid = await svc.ensure_personal_topic(group_id=GROUP_ID, key="send:x", name="x")
 
-    async def boom(*a, **k):
-        raise TelegramForbiddenError(method=None, message="Forbidden: bot was kicked")
+    async def boom(*a: object, **k: object) -> None:
+        raise TelegramForbiddenError(
+            method=MagicMock(), message="Forbidden: bot was kicked"
+        )
 
     monkeypatch.setattr(mock_bot.bot, "delete_forum_topic", boom)
     source = _FakeSource(
@@ -85,7 +102,9 @@ async def test_sweep_keeps_mark_when_delete_fails(redis_client, mock_bot, monkey
     assert await redis_client.get(svc._thread_key(GROUP_ID, "send:x")) is not None
 
 
-async def test_ensure_personal_topic_race_returns_winner_thread(redis_client, mock_bot):
+async def test_ensure_personal_topic_race_returns_winner_thread(
+    redis_client: FakeRedis, mock_bot: MockBot
+) -> None:
     svc = TopicService(mock_bot.bot, redis_client)
     # simulate a concurrent create: lock already held + the winner's thread write
     # already landed → the loser must return the existing thread, never create.
@@ -96,8 +115,8 @@ async def test_ensure_personal_topic_race_returns_winner_thread(redis_client, mo
 
 
 async def test_ensure_personal_topic_race_lost_falls_back_to_create(
-    redis_client, mock_bot, monkeypatch
-):
+    redis_client: FakeRedis, mock_bot: MockBot, monkeypatch: pytest.MonkeyPatch
+) -> None:
     import libs.services.topic_service as ts
 
     monkeypatch.setattr(ts, "_RACE_POLL_INTERVAL", 0.0)
@@ -111,18 +130,18 @@ async def test_ensure_personal_topic_race_lost_falls_back_to_create(
 
 
 async def test_bootstrap_board_hides_general_and_creates_board(
-    redis_client, mock_bot, monkeypatch
-):
+    redis_client: FakeRedis, mock_bot: MockBot, monkeypatch: pytest.MonkeyPatch
+) -> None:
     svc = TopicService(mock_bot.bot, redis_client)
     order: list[str] = []
     real_hide = mock_bot.bot.hide_general_forum_topic
     real_create = mock_bot.bot.create_forum_topic
 
-    async def hide(*a, **k):
+    async def hide(*a: Any, **k: Any) -> Any:
         order.append("hide")
         return await real_hide(*a, **k)
 
-    async def create(*a, **k):
+    async def create(*a: Any, **k: Any) -> Any:
         order.append("create")
         return await real_create(*a, **k)
 
@@ -133,7 +152,9 @@ async def test_bootstrap_board_hides_general_and_creates_board(
     assert order == ["hide", "create"]  # hide General BEFORE creating the board
 
 
-async def test_arm_delete_timer_sets_marker_with_ttl(redis_client, mock_bot):
+async def test_arm_delete_timer_sets_marker_with_ttl(
+    redis_client: FakeRedis, mock_bot: MockBot
+) -> None:
     svc = TopicService(mock_bot.bot, redis_client)
     await svc.arm_delete_timer(group_id=GROUP_ID, key="send:t", seconds=60)
     marker = f"topic:dueat:{GROUP_ID}:send:t"
@@ -143,19 +164,19 @@ async def test_arm_delete_timer_sets_marker_with_ttl(redis_client, mock_bot):
 
 
 async def test_rebuild_skips_stale_file_without_crashing(
-    redis_client, mock_bot, monkeypatch
-):
+    redis_client: FakeRedis, mock_bot: MockBot, monkeypatch: pytest.MonkeyPatch
+) -> None:
     svc = TopicService(mock_bot.bot, redis_client)
     tid = await svc.ensure_personal_topic(group_id=GROUP_ID, key="send:3", name="x")
     # one good, one stale: stale send_document raises, must NOT crash the rebuild
     calls = {"n": 0}
     real = mock_bot.bot.send_document
 
-    async def flaky(*a, **k):
+    async def flaky(*a: Any, **k: Any) -> Any:
         calls["n"] += 1
         if calls["n"] == 1:
             raise TelegramBadRequest(
-                method=None, message="Bad Request: wrong file identifier"
+                method=MagicMock(), message="Bad Request: wrong file identifier"
             )
         return await real(*a, **k)
 
@@ -176,14 +197,16 @@ from libs.services.topic_service import OverdueTopic  # noqa: E402
 
 
 class _FakeSource:
-    def __init__(self, items):
+    def __init__(self, items: list[OverdueTopic]) -> None:
         self._items = items
 
-    async def overdue(self, now):
+    async def overdue(self, now: datetime) -> list[OverdueTopic]:
         return self._items
 
 
-async def test_sweep_deletes_only_deletable(redis_client, mock_bot):
+async def test_sweep_deletes_only_deletable(
+    redis_client: FakeRedis, mock_bot: MockBot
+) -> None:
     svc = TopicService(mock_bot.bot, redis_client)
     keep = await svc.ensure_personal_topic(
         group_id=GROUP_ID, key="send:open", name="open"
@@ -209,11 +232,17 @@ async def test_sweep_deletes_only_deletable(redis_client, mock_bot):
     assert await redis_client.get(svc._thread_key(GROUP_ID, "send:done")) is None
 
 
-async def test_sweep_invokes_on_deleted_per_deletion(redis_client, mock_bot):
+async def test_sweep_invokes_on_deleted_per_deletion(
+    redis_client: FakeRedis, mock_bot: MockBot
+) -> None:
     svc = TopicService(mock_bot.bot, redis_client)
     tid = await svc.ensure_personal_topic(group_id=GROUP_ID, key="send:1", name="x")
     source = _FakeSource(
-        [OverdueTopic(group_id=GROUP_ID, thread_id=tid, key="send:1", is_deletable=True)]
+        [
+            OverdueTopic(
+                group_id=GROUP_ID, thread_id=tid, key="send:1", is_deletable=True
+            )
+        ]
     )
     seen: list[str] = []
 
@@ -225,7 +254,9 @@ async def test_sweep_invokes_on_deleted_per_deletion(redis_client, mock_bot):
     assert seen == ["send:1"]
 
 
-async def test_sweep_no_callback_when_not_deletable(redis_client, mock_bot):
+async def test_sweep_no_callback_when_not_deletable(
+    redis_client: FakeRedis, mock_bot: MockBot
+) -> None:
     svc = TopicService(mock_bot.bot, redis_client)
     source = _FakeSource(
         [OverdueTopic(group_id=GROUP_ID, thread_id=7, key="send:1", is_deletable=False)]
@@ -239,7 +270,9 @@ async def test_sweep_no_callback_when_not_deletable(redis_client, mock_bot):
     assert seen == []
 
 
-async def test_forget_thread_clears_cache(redis_client, mock_bot):
+async def test_forget_thread_clears_cache(
+    redis_client: FakeRedis, mock_bot: MockBot
+) -> None:
     svc = TopicService(mock_bot.bot, redis_client)
     await svc.ensure_personal_topic(group_id=GROUP_ID, key="send:9", name="x")
     assert await redis_client.get(svc._thread_key(GROUP_ID, "send:9")) is not None

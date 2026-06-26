@@ -6,8 +6,9 @@ deleting a forum topic, pinning the passport, hiding General. Drives the mock
 directly (no dispatcher) — the gate for the testing.md mock-parity rule.
 """
 
-import pytest
+from collections.abc import AsyncIterator
 
+import pytest
 from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
 
 from tests.mock_server import MockTelegramBot
@@ -17,7 +18,7 @@ BOARD_TOPIC_ID = 2
 
 
 @pytest.fixture
-async def lab_bot():
+async def lab_bot() -> AsyncIterator[MockTelegramBot]:
     async with MockTelegramBot(
         None,  # type: ignore[arg-type]  # no dispatcher — drive the API directly
         user_id=999,
@@ -28,9 +29,11 @@ async def lab_bot():
         yield bot
 
 
-async def test_board_card_post_and_edit(lab_bot) -> None:
+async def test_board_card_post_and_edit(lab_bot: MockTelegramBot) -> None:
     kb = InlineKeyboardMarkup(
-        inline_keyboard=[[InlineKeyboardButton(text="✅ Keldi", callback_data="labc:arr:5")]]
+        inline_keyboard=[
+            [InlineKeyboardButton(text="✅ Keldi", callback_data="labc:arr:5")]
+        ]
     )
     msg = await lab_bot.bot.send_photo(
         chat_id=GROUP_ID,
@@ -52,10 +55,10 @@ async def test_board_card_post_and_edit(lab_bot) -> None:
         reply_markup=InlineKeyboardMarkup(inline_keyboard=[]),
     )
     stored = lab_bot.get_message(msg.message_id)
-    assert stored is not None and "Keldi" in stored.text
+    assert stored is not None and stored.text is not None and "Keldi" in stored.text
 
 
-async def test_forum_topic_lifecycle(lab_bot) -> None:
+async def test_forum_topic_lifecycle(lab_bot: MockTelegramBot) -> None:
     await lab_bot.bot.hide_general_forum_topic(chat_id=GROUP_ID)
     topic = await lab_bot.bot.create_forum_topic(chat_id=GROUP_ID, name="✅ 🤰 12 iyun")
     thread = topic.message_thread_id
@@ -72,6 +75,4 @@ async def test_forum_topic_lifecycle(lab_bot) -> None:
     from aiogram.exceptions import TelegramBadRequest
 
     with pytest.raises(TelegramBadRequest):
-        await lab_bot.bot.delete_forum_topic(
-            chat_id=GROUP_ID, message_thread_id=thread
-        )
+        await lab_bot.bot.delete_forum_topic(chat_id=GROUP_ID, message_thread_id=thread)

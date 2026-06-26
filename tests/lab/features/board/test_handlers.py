@@ -1,21 +1,24 @@
 """Board callback handlers — integration via MockTelegramBot (supergroup)."""
 
+from collections.abc import AsyncIterator, Callable
 from unittest.mock import AsyncMock
 
 import pytest
 import pytest_asyncio
 from aiogram import Dispatcher
 from aiogram.fsm.storage.memory import MemoryStorage
+from aiogram.types import InlineKeyboardMarkup
 from dishka import Provider, Scope, make_async_container, provide
 from dishka.integrations.aiogram import setup_dishka
 
-from libs.i18n import _lang_var
-from libs.lab_registry import LabConfig
 from lab.features.board.handlers import create_board_router
 from lab.features.board.render import keyboard
 from lab.models.enums import LabProgram
+from lab.models.send import LabSend
 from lab.services.board_service import BoardService
 from lab.services.send_service import SendService
+from libs.i18n import _lang_var
+from libs.lab_registry import LabConfig
 from tests.mock_server import MockTelegramBot
 
 OPERATOR = 555
@@ -64,7 +67,7 @@ def holder() -> MockHolder:
 
 
 @pytest_asyncio.fixture
-async def dp(holder: MockHolder):
+async def dp(holder: MockHolder) -> AsyncIterator[Dispatcher]:
     dp = Dispatcher(storage=MemoryStorage())
     dp.include_router(create_board_router())
     container = make_async_container(_MockProvider(holder))
@@ -73,13 +76,18 @@ async def dp(holder: MockHolder):
     await container.close()
 
 
-def _board_kb(make_lab_send, *, status="announced", program=LabProgram.DONOR):
+def _board_kb(
+    make_lab_send: Callable[..., LabSend],
+    *,
+    status: str = "announced",
+    program: LabProgram = LabProgram.DONOR,
+) -> tuple[LabSend, InlineKeyboardMarkup]:
     _lang_var.set("uz")
-    send = make_lab_send(id=5, lab_id=7, status=status, program=program)
+    send = make_lab_send(send_id=5, lab_id=7, status=status, program=program)
     return send, keyboard(send, show_panel=False)
 
 
-async def _seed_card(bot: MockTelegramBot, kb) -> int:
+async def _seed_card(bot: MockTelegramBot, kb: InlineKeyboardMarkup) -> int:
     msg = await bot.bot.send_photo(
         chat_id=GROUP_ID,
         message_thread_id=BOARD_TOPIC_ID,
@@ -90,7 +98,9 @@ async def _seed_card(bot: MockTelegramBot, kb) -> int:
     return msg.message_id
 
 
-async def test_arrive_shows_confirm_row(dp, holder, make_lab_send) -> None:
+async def test_arrive_shows_confirm_row(
+    dp: Dispatcher, holder: MockHolder, make_lab_send: Callable[..., LabSend]
+) -> None:
     _send, kb = _board_kb(make_lab_send)
     async with MockTelegramBot(
         dp,
@@ -102,18 +112,17 @@ async def test_arrive_shows_confirm_row(dp, holder, make_lab_send) -> None:
         await _seed_card(bot, kb)
         await bot.click_button_by_text("✅ Keldi")
         last = bot.get_last_bot_message()
-        texts = [
-            b["text"]
-            for row in last.reply_markup["inline_keyboard"]
-            for b in row
-        ]
+        assert last is not None and last.reply_markup is not None
+        texts = [b["text"] for row in last.reply_markup["inline_keyboard"] for b in row]
         assert any("Ha" in t for t in texts)  # confirm row appeared
     holder.send_svc.mark_came.assert_not_awaited()  # no DB write on the swap
 
 
-async def test_confirm_came_calls_mark_came(dp, holder, make_lab_send) -> None:
+async def test_confirm_came_calls_mark_came(
+    dp: Dispatcher, holder: MockHolder, make_lab_send: Callable[..., LabSend]
+) -> None:
     _lang_var.set("uz")
-    send = make_lab_send(id=5, lab_id=7, status="announced")
+    send = make_lab_send(send_id=5, lab_id=7, status="announced")
     from lab.features.board.render import confirm_keyboard
 
     kb = confirm_keyboard(send.id, "came")
@@ -129,7 +138,34 @@ async def test_confirm_came_calls_mark_came(dp, holder, make_lab_send) -> None:
     holder.send_svc.mark_came.assert_awaited_once_with(5, operator_id=OPERATOR)
 
 
-async def test_list_toggle_calls_service(dp, holder, make_lab_send) -> None:
+async def test_cancel_restores_action_row_without_db_write(
+    dp: Dispatcher, holder: MockHolder, make_lab_send: Callable[..., LabSend]
+) -> None:
+    # ◀ Yo'q backs out of the confirm row: it re-renders the action keyboard via
+    # toggle_list(show=False) and writes NOTHING to the DB.
+    _lang_var.set("uz")
+    send, action_kb = _board_kb(make_lab_send)
+    from lab.features.board.render import confirm_keyboard
+
+    holder.board.toggle_list.return_value = ("🤰 · card", action_kb)
+    confirm_kb = confirm_keyboard(send.id, "came")
+    async with MockTelegramBot(
+        dp,
+        user_id=OPERATOR,
+        chat_id=GROUP_ID,
+        chat_type="supergroup",
+        message_thread_id=BOARD_TOPIC_ID,
+    ) as bot:
+        await _seed_card(bot, confirm_kb)
+        await bot.click_button_by_text("◀ Yo'q")
+    holder.board.toggle_list.assert_awaited_once_with(5, show=False)
+    holder.send_svc.mark_came.assert_not_awaited()
+    holder.send_svc.mark_no_show.assert_not_awaited()
+
+
+async def test_list_toggle_calls_service(
+    dp: Dispatcher, holder: MockHolder, make_lab_send: Callable[..., LabSend]
+) -> None:
     _send, kb = _board_kb(make_lab_send)
     holder.board.toggle_list.return_value = ("🤰 · card\n\n⬜ AMH", kb)
     async with MockTelegramBot(
@@ -144,7 +180,9 @@ async def test_list_toggle_calls_service(dp, holder, make_lab_send) -> None:
     holder.board.toggle_list.assert_awaited_once_with(5, show=True)
 
 
-async def test_topic_posts_jump_link(dp, holder, make_lab_send) -> None:
+async def test_topic_posts_jump_link(
+    dp: Dispatcher, holder: MockHolder, make_lab_send: Callable[..., LabSend]
+) -> None:
     _send, kb = _board_kb(make_lab_send, status="arrived")
     holder.board.open_topic.return_value = 88
     holder.board.jump_link.return_value = "https://t.me/c/1234567890/88"
@@ -162,7 +200,9 @@ async def test_topic_posts_jump_link(dp, holder, make_lab_send) -> None:
     holder.board.open_topic.assert_awaited_once_with(5, operator_id=OPERATOR)
 
 
-async def test_premature_file_replies_not_arrived(dp, holder) -> None:
+async def test_premature_file_replies_not_arrived(
+    dp: Dispatcher, holder: MockHolder
+) -> None:
     async with MockTelegramBot(
         dp,
         user_id=OPERATOR,
@@ -172,4 +212,4 @@ async def test_premature_file_replies_not_arrived(dp, holder) -> None:
     ) as bot:
         await bot.send_photo("some-file")
         last = bot.get_last_bot_message()
-        assert last is not None and "🔴" in last.text
+        assert last is not None and last.text is not None and "🔴" in last.text

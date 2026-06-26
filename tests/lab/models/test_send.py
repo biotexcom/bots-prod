@@ -7,8 +7,8 @@ from lab.models.send import LabSend
 
 
 def test_enums_values() -> None:
-    assert LabProgram.SURROGATE_DONOR == "surrogate_donor"
-    assert LabSendStatus.NO_SHOW == "no_show"
+    assert LabProgram.SURROGATE_DONOR.value == "surrogate_donor"
+    assert LabSendStatus.NO_SHOW.value == "no_show"
     assert set(LabEventType) >= {LabEventType.CAME, LabEventType.TOPIC_RESTORED}
 
 

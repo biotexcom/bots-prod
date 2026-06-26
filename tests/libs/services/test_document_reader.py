@@ -1,3 +1,4 @@
+from collections.abc import AsyncIterator
 from unittest.mock import AsyncMock
 
 import pytest
@@ -22,7 +23,7 @@ from libs.services.document_reader import (
         '"fields":{"name":"Karimova","hemoglobin":"120"}}\n```',
     ],
 )
-def test_parse_recovers_fenced_and_prefixed_json(raw):
+def test_parse_recovers_fenced_and_prefixed_json(raw: str) -> None:
     facts = parse_document_reply(raw)
     assert facts.parse_ok is True
     assert facts.doc_type == "analysis_form"
@@ -30,7 +31,7 @@ def test_parse_recovers_fenced_and_prefixed_json(raw):
 
 
 @pytest.mark.parametrize("raw", ["", "not json at all", "{broken", "[]", "null"])
-def test_parse_survives_malformed_reply(raw):
+def test_parse_survives_malformed_reply(raw: str) -> None:
     facts = parse_document_reply(raw)
     assert facts.parse_ok is False
     assert facts.doc_type == "unreadable"
@@ -38,7 +39,7 @@ def test_parse_survives_malformed_reply(raw):
     assert facts.raw == raw
 
 
-def test_parse_valid_dict_without_doc_type_defaults_to_unknown():
+def test_parse_valid_dict_without_doc_type_defaults_to_unknown() -> None:
     # A well-formed JSON object that simply omits doc_type still parses OK; the
     # type defaults to "unknown" (NOT "unreadable" — the doc WAS read).
     facts = parse_document_reply('{"fields": {"name": "Karimova"}}')
@@ -55,7 +56,7 @@ def test_parse_valid_dict_without_doc_type_defaults_to_unknown():
         '{"doc_type": "passport", "fields": [1, 2]}',  # fields a list
     ],
 )
-def test_parse_valid_dict_with_bad_fields_yields_empty_fields(raw):
+def test_parse_valid_dict_with_bad_fields_yields_empty_fields(raw: str) -> None:
     # Missing or wrongly-typed "fields" → parse still succeeds with no fields,
     # never a crash and never a silent "unreadable".
     facts = parse_document_reply(raw)
@@ -64,12 +65,12 @@ def test_parse_valid_dict_with_bad_fields_yields_empty_fields(raw):
     assert facts.fields == {}
 
 
-async def test_read_keeps_answer_when_error_event_trails_a_valid_end():
+async def test_read_keeps_answer_when_error_event_trails_a_valid_end() -> None:
     # A stream that yields a valid result then an error event must still parse
     # the answer we already got — `errored` alone must not discard a good reply.
     mgr = AsyncMock(spec=ClaudeProcessManager)
 
-    async def _gen(*_a, **_k):
+    async def _gen(*_a: object, **_k: object) -> AsyncIterator[StreamEvent]:
         yield StreamEvent(kind="end", text='{"doc_type": "passport", "fields": {}}')
         yield StreamEvent(kind="error", text="late timeout")
 
@@ -80,10 +81,10 @@ async def test_read_keeps_answer_when_error_event_trails_a_valid_end():
     assert facts.doc_type == "passport"
 
 
-async def test_read_streams_then_parses():
+async def test_read_streams_then_parses() -> None:
     mgr = AsyncMock(spec=ClaudeProcessManager)
 
-    async def _gen(*_a, **_k):
+    async def _gen(*_a: object, **_k: object) -> AsyncIterator[StreamEvent]:
         yield StreamEvent(
             kind="end", text='{"doc_type": "passport", "fields": {"dob": "1998-05-25"}}'
         )
@@ -103,10 +104,10 @@ async def test_read_streams_then_parses():
     assert kwargs["remember"] is False
 
 
-async def test_read_on_stream_error_returns_unreadable():
+async def test_read_on_stream_error_returns_unreadable() -> None:
     mgr = AsyncMock(spec=ClaudeProcessManager)
 
-    async def _gen(*_a, **_k):
+    async def _gen(*_a: object, **_k: object) -> AsyncIterator[StreamEvent]:
         yield StreamEvent(kind="error", text="timeout")
 
     mgr.send.side_effect = _gen

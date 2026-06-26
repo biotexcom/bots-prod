@@ -4,14 +4,14 @@ from unittest.mock import AsyncMock
 
 import asyncpg
 from aiogram import Bot
-from dishka import Provider, Scope, make_async_container, provide
+from dishka import AsyncContainer, Provider, Scope, make_async_container, provide
 from fakeredis.aioredis import FakeRedis
 from redis.asyncio import Redis
 
-from libs.config import LabBindingConfig, Settings
-from libs.middleware.feature.topic_group_guard import TopicGroupGuard
 from lab.features.board import setup
 from lab.providers import get_all_providers
+from libs.config import LabBindingConfig, Settings
+from libs.middleware.feature.topic_group_guard import TopicGroupGuard
 
 
 class _TestInfra(Provider):
@@ -36,7 +36,7 @@ class _TestInfra(Provider):
         return AsyncMock(spec=asyncpg.Pool)
 
 
-def _container(settings: Settings):
+def _container(settings: Settings) -> AsyncContainer:
     return make_async_container(_TestInfra(settings), *get_all_providers())
 
 
@@ -44,7 +44,11 @@ async def test_setup_bound_lab_has_guard(settings: Settings) -> None:
     bound = settings.model_copy(
         update={
             "lab": LabBindingConfig(
-                lab_id=7, name="Lab", group_id=-100123, board_topic_id=2, panel="surrogate"
+                lab_id=7,
+                name="Lab",
+                group_id=-100123,
+                board_topic_id=2,
+                panel="surrogate",
             )
         }
     )
@@ -53,9 +57,7 @@ async def test_setup_bound_lab_has_guard(settings: Settings) -> None:
         router = await setup(container)
         assert router.name == "lab_board"
         guards = [
-            m
-            for m in router.message.outer_middleware
-            if isinstance(m, TopicGroupGuard)
+            m for m in router.message.outer_middleware if isinstance(m, TopicGroupGuard)
         ]
         assert len(guards) == 1
     finally:
@@ -68,9 +70,7 @@ async def test_setup_unbound_builds_without_guard(settings: Settings) -> None:
         router = await setup(container)
         assert router.name == "lab_board"
         guards = [
-            m
-            for m in router.message.outer_middleware
-            if isinstance(m, TopicGroupGuard)
+            m for m in router.message.outer_middleware if isinstance(m, TopicGroupGuard)
         ]
         assert guards == []
     finally:

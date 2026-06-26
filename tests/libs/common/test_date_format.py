@@ -20,4 +20,6 @@ def test_format_day_month_other_year_adds_year() -> None:
 
 def test_format_day_month_short_ru() -> None:
     _lang_var.set("ru")
-    assert format_day_month_short(date(2026, 6, 12), today=date(2026, 6, 1)) == "12 июн."
+    assert (
+        format_day_month_short(date(2026, 6, 12), today=date(2026, 6, 1)) == "12 июн."
+    )

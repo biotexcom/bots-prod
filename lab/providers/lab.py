@@ -11,14 +11,14 @@ from aiogram import Bot
 from dishka import Provider, Scope, provide
 from redis.asyncio import Redis
 
-from libs.config import Settings
-from libs.lab_registry import LabConfig
-from libs.services.topic_service import TopicService
 from lab.config import build_lab_registry
 from lab.repositories.lab_repo import LabRepository
 from lab.services.board_service import BoardService
 from lab.services.send_service import SendService
 from lab.services.topic_sweep_source import LabOverdueTopicSource
+from libs.config import Settings
+from libs.lab_registry import LabConfig
+from libs.services.topic_service import TopicService
 
 
 class LabProvider(Provider):

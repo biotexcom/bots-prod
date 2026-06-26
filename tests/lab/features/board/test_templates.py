@@ -1,7 +1,7 @@
 """Bilingual board templates — UZ branch is mandatory (templates.md §11)."""
 
-from libs.i18n import _lang_var
 from lab.features.board.templates import BoardTemplates
+from libs.i18n import _lang_var
 
 
 def test_button_labels_uz_branch() -> None:
@@ -26,7 +26,9 @@ def test_button_labels_ru_branch() -> None:
 def test_caption_fragments_uz() -> None:
     _lang_var.set("uz")
     assert BoardTemplates.waiting() == "⏳ Kutyapmiz"
-    assert BoardTemplates.arrived_waiting_results() == "✅ Keldi · ⏳ natijani kutyapmiz"
+    assert (
+        BoardTemplates.arrived_waiting_results() == "✅ Keldi · ⏳ natijani kutyapmiz"
+    )
     assert BoardTemplates.not_arrived_yet() == "🔴 Qiz hali kelmadi"
 
 

@@ -98,12 +98,12 @@ async def _run_lab_topic_sweep_once(app: FastAPI) -> None:
     overdue + deletable topic via the libs TopicService and NULLs its DB thread
     through the `on_deleted` write-port so the next sweep cannot re-find it.
     Per-topic delete failures are isolated inside TopicService.sweep."""
-    from libs.services.topic_service import TopicService
     from lab.repositories.lab_repo import LabRepository
     from lab.services.topic_sweep_source import (
         LabOverdueTopicSource,
         send_id_from_key,
     )
+    from libs.services.topic_service import TopicService
 
     logger.info("lab_topic_sweep_started")
     container = app.state.dishka_container

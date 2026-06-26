@@ -12,7 +12,11 @@ from __future__ import annotations
 
 import structlog
 from aiogram import F, Router
-from aiogram.exceptions import TelegramBadRequest, TelegramForbiddenError, TelegramNotFound
+from aiogram.exceptions import (
+    TelegramBadRequest,
+    TelegramForbiddenError,
+    TelegramNotFound,
+)
 from aiogram.types import (
     CallbackQuery,
     InlineKeyboardButton,
@@ -21,13 +25,13 @@ from aiogram.types import (
 )
 from dishka.integrations.aiogram import FromDishka, inject
 
-from libs.common.schedule_delete import schedule_delete
-from libs.lab_registry import LabConfig
 from lab.features.board.callbacks import LabCardCb
 from lab.features.board.render import confirm_keyboard, force_uz
 from lab.features.board.templates import BoardTemplates
 from lab.services.board_service import BoardService
 from lab.services.send_service import SendService
+from libs.common.schedule_delete import schedule_delete
+from libs.lab_registry import LabConfig
 
 logger = structlog.get_logger(__name__)
 

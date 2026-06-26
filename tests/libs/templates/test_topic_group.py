@@ -2,20 +2,20 @@ from libs.i18n import _lang_var
 from libs.templates.topic_group import TopicGroupTemplates
 
 
-def test_ru_branch():
+def test_ru_branch() -> None:
     _lang_var.set("ru")
     assert TopicGroupTemplates.no_access() == "🔴 У вас нет доступа"
     assert TopicGroupTemplates.use_buttons() == "Пользуйтесь кнопками 👇"
 
 
-def test_uz_branch():
+def test_uz_branch() -> None:
     _lang_var.set("uz")
     assert TopicGroupTemplates.no_access() == "🔴 Sizda ruxsat yo'q"
     assert TopicGroupTemplates.use_buttons() == "Tugmalardan foydalaning 👇"
     _lang_var.set("ru")  # restore default for other tests
 
 
-def test_file_unavailable_shows_both_languages_regardless_of_lang():
+def test_file_unavailable_shows_both_languages_regardless_of_lang() -> None:
     # System rebuild has no per-user lang context → both languages, always.
     _lang_var.set("ru")
     assert (

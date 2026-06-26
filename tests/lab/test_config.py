@@ -1,10 +1,14 @@
 """build_lab_registry — empty when unbound, one row when a group is set."""
 
-from libs.config import LabBindingConfig, Settings
+from typing import Any
+
+import pytest
+
 from lab.config import build_lab_registry
+from libs.config import LabBindingConfig, Settings
 
 
-def _settings(settings: Settings, **lab) -> Settings:
+def _settings(settings: Settings, **lab: Any) -> Settings:
     return settings.model_copy(update={"lab": LabBindingConfig(**lab)})
 
 
@@ -26,3 +30,12 @@ def test_one_row_when_group_set(settings: Settings) -> None:
     assert set(reg) == {7}
     assert reg[7].group_id == -1001234567890
     assert reg[7].board_topic_id == 2
+
+
+def test_partial_binding_fails_fast(settings: Settings) -> None:
+    # group set but board_topic_id left 0 → must raise at boot, never run with a
+    # zero board topic that would post into the General topic.
+    with pytest.raises(ValueError, match="partial"):
+        build_lab_registry(
+            _settings(settings, lab_id=7, group_id=-1001234567890, board_topic_id=0)
+        )

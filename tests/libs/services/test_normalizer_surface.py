@@ -10,7 +10,7 @@ from libs.services.normalizer_surface import (
 )
 
 
-def test_document_reader_config_shape():
+def test_document_reader_config_shape() -> None:
     lab = ClaudePool("lab", asyncio.Semaphore(2))
     cfg = build_document_reader_config(bundle_dir="/srv/document-reader", lab_pool=lab)
     assert cfg.surface is Surface.DOCUMENT_READER
@@ -21,7 +21,7 @@ def test_document_reader_config_shape():
     assert cfg.tools == "default"  # SDK built-in vision (file read)
 
 
-def test_registry_resolves_registered_surface():
+def test_registry_resolves_registered_surface() -> None:
     lab = ClaudePool("lab", asyncio.Semaphore(2))
     cfg = build_document_reader_config(bundle_dir="/d", lab_pool=lab)
     from libs.services import normalizer_surface as ns
@@ -31,7 +31,7 @@ def test_registry_resolves_registered_surface():
     assert surface_config(Surface.DOCUMENT_READER) is cfg
 
 
-def test_unregistered_surface_raises():
+def test_unregistered_surface_raises() -> None:
     from libs.services import normalizer_surface as ns
 
     ns.SURFACES.clear()

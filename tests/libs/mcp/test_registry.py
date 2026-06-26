@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from typing import Any
 
 import pytest
@@ -73,6 +73,8 @@ def test_assistant_tool_defaults_surfaces_empty() -> None:
     assert tool.surfaces == frozenset()
 
 
-def test_tool_context_defaults_surface_none(make_tool_context) -> None:
+def test_tool_context_defaults_surface_none(
+    make_tool_context: Callable[..., ToolContext],
+) -> None:
     ctx = make_tool_context()
     assert ctx.surface is None

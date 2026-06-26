@@ -1,15 +1,17 @@
 """BoardService — topic open/rebuild, jump-link, list toggle."""
 
+from collections.abc import Callable
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 from aiogram import Bot
 
-from libs.lab_registry import LabConfig
-from libs.services.topic_service import TopicService
 from lab.models.enums import LabProgram
+from lab.models.send import LabSend
 from lab.repositories.lab_repo import LabRepository
 from lab.services.board_service import BoardService
+from libs.lab_registry import LabConfig
+from libs.services.topic_service import TopicService
 
 LAB_ID = 7
 GROUP_ID = -1001234567890
@@ -29,14 +31,21 @@ def registry() -> dict[int, LabConfig]:
     }
 
 
-def _service(registry, repo, bot, topics) -> BoardService:
+def _service(
+    registry: dict[int, LabConfig],
+    repo: LabRepository,
+    bot: Bot,
+    topics: TopicService,
+) -> BoardService:
     return BoardService(repo=repo, topic_service=topics, bot=bot, registry=registry)
 
 
-async def test_first_open_posts_and_pins_passport(registry, make_lab_send) -> None:
+async def test_first_open_posts_and_pins_passport(
+    registry: dict[int, LabConfig], make_lab_send: Callable[..., LabSend]
+) -> None:
     repo = AsyncMock(spec=LabRepository)
     repo.get.return_value = make_lab_send(
-        id=5, lab_id=LAB_ID, status="arrived", topic_thread_id=None
+        send_id=5, lab_id=LAB_ID, status="arrived", topic_thread_id=None
     )
     repo.has_event.return_value = False  # no prior topic_created → first create
     bot = AsyncMock(spec=Bot)
@@ -55,10 +64,12 @@ async def test_first_open_posts_and_pins_passport(registry, make_lab_send) -> No
     )
 
 
-async def test_open_existing_live_topic_does_not_repost(registry, make_lab_send) -> None:
+async def test_open_existing_live_topic_does_not_repost(
+    registry: dict[int, LabConfig], make_lab_send: Callable[..., LabSend]
+) -> None:
     repo = AsyncMock(spec=LabRepository)
     repo.get.return_value = make_lab_send(
-        id=5, lab_id=LAB_ID, status="arrived", topic_thread_id=88
+        send_id=5, lab_id=LAB_ID, status="arrived", topic_thread_id=88
     )
     bot = AsyncMock(spec=Bot)
     topics = AsyncMock(spec=TopicService)
@@ -74,11 +85,11 @@ async def test_open_existing_live_topic_does_not_repost(registry, make_lab_send)
 
 
 async def test_open_after_sweep_rebuilds_and_marks_restored(
-    registry, make_lab_send
+    registry: dict[int, LabConfig], make_lab_send: Callable[..., LabSend]
 ) -> None:
     repo = AsyncMock(spec=LabRepository)
     repo.get.return_value = make_lab_send(
-        id=5, lab_id=LAB_ID, status="arrived", topic_thread_id=None
+        send_id=5, lab_id=LAB_ID, status="arrived", topic_thread_id=None
     )
     repo.has_event.return_value = True  # prior topic_created exists → rebuild
     repo.passport_files.return_value = []
@@ -95,15 +106,17 @@ async def test_open_after_sweep_rebuilds_and_marks_restored(
     repo.set_topic_thread.assert_awaited_once_with(5, 99, restored=True, created_by=111)
 
 
-def test_jump_link(registry) -> None:
+def test_jump_link(registry: dict[int, LabConfig]) -> None:
     svc = _service(registry, AsyncMock(), AsyncMock(), AsyncMock())
     assert svc.jump_link(GROUP_ID, 55) == "https://t.me/c/1234567890/55"
 
 
-async def test_toggle_list_reveals_panel_item(registry, make_lab_send) -> None:
+async def test_toggle_list_reveals_panel_item(
+    registry: dict[int, LabConfig], make_lab_send: Callable[..., LabSend]
+) -> None:
     repo = AsyncMock(spec=LabRepository)
     repo.get.return_value = make_lab_send(
-        id=5, lab_id=LAB_ID, status="announced", program=LabProgram.DONOR
+        send_id=5, lab_id=LAB_ID, status="announced", program=LabProgram.DONOR
     )
     repo.has_event.return_value = False
     svc = _service(registry, repo, AsyncMock(), AsyncMock())

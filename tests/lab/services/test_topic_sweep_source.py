@@ -3,10 +3,13 @@
 from datetime import UTC, datetime
 from unittest.mock import AsyncMock
 
-from libs.lab_registry import LabConfig
-from libs.services.topic_service import OverdueTopic
+from hypothesis import given
+from hypothesis import strategies as st
+
 from lab.repositories.lab_repo import LabRepository, OverdueTopicRow
 from lab.services.topic_sweep_source import LabOverdueTopicSource, send_id_from_key
+from libs.lab_registry import LabConfig
+from libs.services.topic_service import OverdueTopic
 
 KNOWN_LAB = 7
 GROUP_ID = -1001234567890
@@ -41,3 +44,11 @@ async def test_overdue_maps_known_lab_skips_unknown() -> None:
 
 def test_send_id_from_key() -> None:
     assert send_id_from_key("send:42") == 42
+
+
+@given(send_id=st.integers(min_value=1, max_value=2**63 - 1))
+def test_send_key_roundtrips_any_id(send_id: int) -> None:
+    # The sweep writeback NULLs the row identified by `send_id_from_key`; the
+    # key the source emits (`send:{id}`) MUST round-trip to the same id for
+    # every possible send id, or the wrong topic is forgotten.
+    assert send_id_from_key(f"send:{send_id}") == send_id

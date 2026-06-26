@@ -8,11 +8,11 @@ from dishka import Provider, Scope, make_async_container, provide
 from fakeredis.aioredis import FakeRedis
 from redis.asyncio import Redis
 
-from libs.config import LabBindingConfig, Settings
-from libs.lab_registry import LabConfig
 from lab.providers import get_all_providers
 from lab.services.board_service import BoardService
 from lab.services.send_service import SendService
+from libs.config import LabBindingConfig, Settings
+from libs.lab_registry import LabConfig
 
 
 class _TestInfra(Provider):
@@ -41,7 +41,11 @@ async def test_container_resolves_lab_services(settings: Settings) -> None:
     bound = settings.model_copy(
         update={
             "lab": LabBindingConfig(
-                lab_id=7, name="Lab", group_id=-100123, board_topic_id=2, panel="surrogate"
+                lab_id=7,
+                name="Lab",
+                group_id=-100123,
+                board_topic_id=2,
+                panel="surrogate",
             )
         }
     )

@@ -206,19 +206,29 @@ class TopicService:
         `on_deleted` (optional) is the DB write-port: invoked once per successful
         delete + cache-clear so the surface can persist the deletion (NULL the
         thread + append an event) and the next sweep cannot re-find the topic.
+
+        Each topic is isolated: a failure in the delete, the Redis cache-clear, or
+        the `on_deleted` write-back logs and skips that one item, never aborting the
+        remaining overdue topics in the run (a broad except is correct at this
+        per-item batch boundary). A skipped item is retried on the next sweep.
         """
         deleted = 0
         for item in await source.overdue(now):
             if not item.is_deletable:
                 continue
-            ok = await self.delete_topic(
-                group_id=item.group_id, thread_id=item.thread_id
-            )
-            if ok:
-                await self.forget_thread(group_id=item.group_id, key=item.key)
-                if on_deleted is not None:
-                    await on_deleted(item)
-                deleted += 1
+            try:
+                ok = await self.delete_topic(
+                    group_id=item.group_id, thread_id=item.thread_id
+                )
+                if ok:
+                    await self.forget_thread(group_id=item.group_id, key=item.key)
+                    if on_deleted is not None:
+                        await on_deleted(item)
+                    deleted += 1
+            except Exception:
+                logger.exception(
+                    "topic_sweep_item_failed", group_id=item.group_id, key=item.key
+                )
         logger.info("topic_sweep_run", deleted=deleted, now=now.isoformat())
         return deleted
 

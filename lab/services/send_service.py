@@ -12,14 +12,19 @@ from uuid import uuid4
 
 import structlog
 from aiogram import Bot
+from aiogram.exceptions import (
+    TelegramBadRequest,
+    TelegramForbiddenError,
+    TelegramNotFound,
+)
 from structlog.contextvars import bound_contextvars
 
-from libs.lab_registry import LabConfig
-from libs.services.topic_service import TopicService
 from lab.features.board.render import caption, force_uz, keyboard, topic_title
 from lab.models.enums import LabEventType, LabProgram
 from lab.models.send import LabSend
 from lab.repositories.lab_repo import LabRepository
+from libs.lab_registry import LabConfig
+from libs.services.topic_service import TopicService
 
 logger = structlog.get_logger(__name__)
 
@@ -75,11 +80,20 @@ class SendService:
         if send.topic_thread_id is not None:
             # board ↔ topic sync: reflect arrival in the personal topic title.
             force_uz()
-            await self._bot.edit_forum_topic(
-                chat_id=cfg.group_id,
-                message_thread_id=send.topic_thread_id,
-                name=topic_title(send),
-            )
+            try:
+                await self._bot.edit_forum_topic(
+                    chat_id=cfg.group_id,
+                    message_thread_id=send.topic_thread_id,
+                    name=topic_title(send),
+                )
+            except (
+                TelegramBadRequest,
+                TelegramNotFound,
+                TelegramForbiddenError,
+            ) as exc:
+                # The topic may have been swept between fetch and edit — the DB
+                # transition already landed, so a lost title repaint is non-fatal.
+                logger.warning("lab_board_edit_failed", error=exc.message)
         logger.info("lab_came_completed", send_id=send_id)
 
     async def mark_no_show(self, send_id: int, *, operator_id: int) -> None:
@@ -108,16 +122,24 @@ class SendService:
         self, group_id: int, send: LabSend, *, has_topic: bool = False
     ) -> None:
         if send.board_message_id is None:
+            # A send whose card was never persisted (half-completed create_send) —
+            # nothing to repaint; surface the inconsistency rather than no-op.
+            logger.warning("lab_board_card_missing_id", send_id=send.id)
             return
         force_uz()
-        await self._bot.edit_message_caption(
-            chat_id=group_id,
-            message_id=send.board_message_id,
-            caption=caption(send, show_panel=False),
-            parse_mode=None,
-        )
-        await self._bot.edit_message_reply_markup(
-            chat_id=group_id,
-            message_id=send.board_message_id,
-            reply_markup=keyboard(send, show_panel=False, has_topic=has_topic),
-        )
+        # The board card is a disposable rendering; a stale/deleted card must not
+        # turn a committed status transition into error-topic noise (handlers.md §18).
+        try:
+            await self._bot.edit_message_caption(
+                chat_id=group_id,
+                message_id=send.board_message_id,
+                caption=caption(send, show_panel=False),
+                parse_mode=None,
+            )
+            await self._bot.edit_message_reply_markup(
+                chat_id=group_id,
+                message_id=send.board_message_id,
+                reply_markup=keyboard(send, show_panel=False, has_topic=has_topic),
+            )
+        except (TelegramBadRequest, TelegramNotFound, TelegramForbiddenError) as exc:
+            logger.warning("lab_board_edit_failed", error=exc.message)

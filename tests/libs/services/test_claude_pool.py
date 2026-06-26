@@ -5,19 +5,19 @@ import pytest
 from libs.services.claude_pool import DEFAULT_CONCURRENCY, DEFAULT_POOL, ClaudePool
 
 
-def test_default_pool_named_and_capped():
+def test_default_pool_named_and_capped() -> None:
     assert DEFAULT_POOL.name == "default"
     assert DEFAULT_CONCURRENCY == 2
     assert DEFAULT_POOL._sem._value == 2
 
 
-def test_pool_is_frozen():
+def test_pool_is_frozen() -> None:
     pool = ClaudePool("lab", asyncio.Semaphore(2))
     with pytest.raises(AttributeError):
         pool.name = "x"  # type: ignore[misc]
 
 
-async def test_cap_one_pool_serializes_under_barrier():
+async def test_cap_one_pool_serializes_under_barrier() -> None:
     """Acceptance §1: same pool at cap serializes; the second waiter blocks
     until the first releases."""
     pool = ClaudePool("t", asyncio.Semaphore(1))
@@ -49,7 +49,7 @@ async def test_cap_one_pool_serializes_under_barrier():
     assert order == ["first-in", "first-out", "second-in"]
 
 
-async def test_two_pools_run_concurrently():
+async def test_two_pools_run_concurrently() -> None:
     """Acceptance §1: distinct pools do NOT block each other."""
     a = ClaudePool("a", asyncio.Semaphore(1))
     b = ClaudePool("b", asyncio.Semaphore(1))

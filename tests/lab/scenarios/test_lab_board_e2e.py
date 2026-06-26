@@ -15,7 +15,7 @@ from lab.models.enums import LabProgram
 from lab.repositories.lab_repo import LabRepository
 from lab.services.send_service import SendService
 from libs.services.topic_service import TopicService
-from tests.lab.scenarios.conftest import GROUP_ID, OPERATOR_ID
+from tests.lab.scenarios.conftest import GROUP_ID
 from tests.mock_server import MockTelegramBot
 
 pytestmark = [
@@ -28,7 +28,7 @@ pytestmark = [
 async def _create_send(bot: MockTelegramBot, program: LabProgram) -> int:
     container = bot._lab_container  # type: ignore[attr-defined]
     async with container() as rc:
-        svc = await rc.get(SendService)
+        svc: SendService = await rc.get(SendService)
         return await svc.create_send(
             lab_id=7, program=program, passport_file_id="passport-file"
         )
@@ -47,7 +47,7 @@ async def test_lifecycle_came(
 ) -> None:
     sid = await _create_send(lab_e2e_bot, LabProgram.SURROGATE)
     card = lab_e2e_bot.get_last_bot_message()
-    assert card is not None
+    assert card is not None and card.reply_markup is not None
     flat = [b for row in card.reply_markup["inline_keyboard"] for b in row]
     assert len(flat) == 3  # 📋 + ✅ + ❌
 

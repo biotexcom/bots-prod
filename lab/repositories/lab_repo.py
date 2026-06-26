@@ -16,9 +16,9 @@ from typing import Any
 import asyncpg
 import structlog
 
-from libs.services.topic_service import FileRef
-from lab.models.enums import LabEventType
+from lab.models.enums import LabEventType, LabSendStatus
 from lab.models.send import LabSend
+from libs.services.topic_service import FileRef
 
 logger = structlog.get_logger(__name__)
 
@@ -74,31 +74,20 @@ class LabRepository:
             message_id,
         )
 
-    async def record_event(
-        self,
-        *,
-        send_id: int,
-        event_type: LabEventType,
-        created_by: int | None,
-        payload: dict[str, Any] | None = None,
-    ) -> None:
-        async with self._pool.acquire() as conn:
-            await self._insert_event(
-                conn,
-                send_id=send_id,
-                event_type=event_type,
-                created_by=created_by,
-                payload=payload,
-            )
-
     async def mark_came(self, send_id: int, *, created_by: int) -> None:
         await self._transition(
-            send_id, status="arrived", event=LabEventType.CAME, created_by=created_by
+            send_id,
+            status=LabSendStatus.ARRIVED,
+            event=LabEventType.CAME,
+            created_by=created_by,
         )
 
     async def mark_no_show(self, send_id: int, *, created_by: int) -> None:
         await self._transition(
-            send_id, status="no_show", event=LabEventType.NO_SHOW, created_by=created_by
+            send_id,
+            status=LabSendStatus.NO_SHOW,
+            event=LabEventType.NO_SHOW,
+            created_by=created_by,
         )
 
     async def set_topic_thread(
@@ -175,14 +164,19 @@ class LabRepository:
             )
 
     async def _transition(
-        self, send_id: int, *, status: str, event: LabEventType, created_by: int
+        self,
+        send_id: int,
+        *,
+        status: LabSendStatus,
+        event: LabEventType,
+        created_by: int,
     ) -> None:
         async with self._pool.acquire() as conn, conn.transaction():
             await conn.execute(
                 "UPDATE call_bot.lab_sends "
                 "SET status=$2, last_activity_at=now() WHERE id=$1",
                 send_id,
-                status,
+                status.value,
             )
             await self._insert_event(
                 conn, send_id=send_id, event_type=event, created_by=created_by

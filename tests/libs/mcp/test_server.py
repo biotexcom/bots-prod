@@ -1,12 +1,18 @@
 from __future__ import annotations
 
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
-from libs.mcp.registry import AssistantTool, ToolContext, clear_registry, register_tool
+from libs.mcp.registry import (
+    AssistantTool,
+    ToolContext,
+    ToolResult,
+    clear_registry,
+    register_tool,
+)
 from libs.mcp.server import build_assistant_server
 from libs.models.enums import ManagerRole
 
@@ -129,7 +135,7 @@ from libs.mcp.server import _tool_visible  # noqa: E402
 from libs.models.enums import Surface  # noqa: E402
 
 
-async def _ok_run(args: dict[str, Any], ctx: ToolContext) -> dict[str, Any]:
+async def _ok_run(args: dict[str, Any], ctx: ToolContext) -> ToolResult:
     return {"content": [{"type": "text", "text": "ok"}]}
 
 
@@ -154,7 +160,9 @@ def _role_tool() -> AssistantTool:
     )
 
 
-def test_surface_tool_visible_only_under_its_surface(make_tool_context) -> None:
+def test_surface_tool_visible_only_under_its_surface(
+    make_tool_context: Callable[..., ToolContext],
+) -> None:
     tool = _surface_tool()
     in_surface = make_tool_context(
         role=ManagerRole.LABORATORY, surface=Surface.DOCUMENT_READER
@@ -166,7 +174,9 @@ def test_surface_tool_visible_only_under_its_surface(make_tool_context) -> None:
     assert _tool_visible(tool, role_only) is False
 
 
-def test_role_tool_unchanged_under_surface_none(make_tool_context) -> None:
+def test_role_tool_unchanged_under_surface_none(
+    make_tool_context: Callable[..., ToolContext],
+) -> None:
     tool = _role_tool()
     owner = make_tool_context(role=ManagerRole.OWNER, surface=None)
     other = make_tool_context(role=ManagerRole.MANAGER, surface=None)
@@ -178,7 +188,9 @@ def test_role_tool_unchanged_under_surface_none(make_tool_context) -> None:
     assert _tool_visible(tool, under_surface) is False  # surface set → role axis off
 
 
-def test_build_server_filters_by_surface(make_tool_context) -> None:
+def test_build_server_filters_by_surface(
+    make_tool_context: Callable[..., ToolContext],
+) -> None:
     clear_registry()
     register_tool(_surface_tool())
     _server, names = build_assistant_server(

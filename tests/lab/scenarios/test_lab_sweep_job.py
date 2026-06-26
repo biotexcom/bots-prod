@@ -1,8 +1,7 @@
 """Lab topic sweep job — deletes idle topics + writes back (real PG + fakeredis)."""
 
 from datetime import timedelta
-from types import SimpleNamespace
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, MagicMock
 
 import asyncpg
 import pytest
@@ -11,10 +10,10 @@ from dishka import Provider, Scope, make_async_container, provide
 from fakeredis.aioredis import FakeRedis
 from redis.asyncio import Redis
 
-from libs.common.timezone import now_tashkent
-from libs.config import LabBindingConfig, Settings
 from lab.providers import get_all_providers as get_lab_providers
 from lab.repositories.lab_repo import LabRepository
+from libs.common.timezone import now_tashkent
+from libs.config import LabBindingConfig, Settings
 from scheduled_jobs import _run_lab_topic_sweep_once
 
 pytestmark = [
@@ -52,7 +51,7 @@ class _Infra(Provider):
 
 
 async def test_sweep_deletes_idle_writes_back_skips_fresh_and_noshow(
-    settings: Settings, test_pool: asyncpg.Pool, cleanup_lab
+    settings: Settings, test_pool: asyncpg.Pool, cleanup_lab: None
 ) -> None:
     repo = LabRepository(test_pool)
 
@@ -62,12 +61,16 @@ async def test_sweep_deletes_idle_writes_back_skips_fresh_and_noshow(
     await repo.set_topic_thread(idle, 55, restored=False, created_by=1)
 
     # fresh (idle 1h) with a topic → untouched
-    fresh = await repo.create_send(lab_id=LAB_ID, program="donor", passport_file_id="p2")
+    fresh = await repo.create_send(
+        lab_id=LAB_ID, program="donor", passport_file_id="p2"
+    )
     await repo.mark_came(fresh, created_by=1)
     await repo.set_topic_thread(fresh, 56, restored=False, created_by=1)
 
     # no-show with a (stale) topic id → excluded by the overdue query
-    noshow = await repo.create_send(lab_id=LAB_ID, program="donor", passport_file_id="p3")
+    noshow = await repo.create_send(
+        lab_id=LAB_ID, program="donor", passport_file_id="p3"
+    )
     await repo.set_topic_thread(noshow, 57, restored=False, created_by=1)
     await repo.mark_no_show(noshow, created_by=1)
 
@@ -97,7 +100,8 @@ async def test_sweep_deletes_idle_writes_back_skips_fresh_and_noshow(
     container = make_async_container(
         _Infra(bound, test_pool, bot), *get_lab_providers()
     )
-    app = SimpleNamespace(state=SimpleNamespace(dishka_container=container))
+    app = MagicMock()
+    app.state.dishka_container = container
     try:
         await _run_lab_topic_sweep_once(app)
     finally:
@@ -107,6 +111,8 @@ async def test_sweep_deletes_idle_writes_back_skips_fresh_and_noshow(
     bot.delete_forum_topic.assert_awaited_once_with(
         chat_id=GROUP_ID, message_thread_id=55
     )
-    assert (await repo.get(idle)).topic_thread_id is None
+    swept = await repo.get(idle)
+    assert swept is not None and swept.topic_thread_id is None
     # fresh untouched; no-show never had its (excluded) topic touched
-    assert (await repo.get(fresh)).topic_thread_id == 56
+    fresh_send = await repo.get(fresh)
+    assert fresh_send is not None and fresh_send.topic_thread_id == 56

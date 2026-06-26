@@ -8,11 +8,11 @@ from dishka import Provider, Scope, make_async_container, provide
 from fakeredis.aioredis import FakeRedis
 from redis.asyncio import Redis
 
-from libs.config import LabBindingConfig, Settings
-from libs.providers import get_libs_providers
 from lab.features import auto_discover as discover_lab_features
 from lab.providers import get_all_providers as get_lab_providers
 from lab.services.send_service import SendService
+from libs.config import LabBindingConfig, Settings
+from libs.providers import get_libs_providers
 
 
 class _Infra(Provider):
@@ -41,7 +41,11 @@ async def test_lab_providers_resolve_in_container(settings: Settings) -> None:
     bound = settings.model_copy(
         update={
             "lab": LabBindingConfig(
-                lab_id=7, name="Lab", group_id=-100123, board_topic_id=2, panel="surrogate"
+                lab_id=7,
+                name="Lab",
+                group_id=-100123,
+                board_topic_id=2,
+                panel="surrogate",
             )
         }
     )
@@ -59,7 +63,11 @@ async def test_discover_lab_features_returns_board_router(settings: Settings) ->
     bound = settings.model_copy(
         update={
             "lab": LabBindingConfig(
-                lab_id=7, name="Lab", group_id=-100123, board_topic_id=2, panel="surrogate"
+                lab_id=7,
+                name="Lab",
+                group_id=-100123,
+                board_topic_id=2,
+                panel="surrogate",
             )
         }
     )

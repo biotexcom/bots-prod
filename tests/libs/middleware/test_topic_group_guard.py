@@ -1,3 +1,4 @@
+from collections.abc import Awaitable, Callable
 from unittest.mock import AsyncMock, MagicMock
 
 from aiogram.exceptions import TelegramBadRequest
@@ -7,7 +8,7 @@ from libs.middleware.feature.topic_group_guard import TopicGroupGuard
 from libs.templates.topic_group import TopicGroupTemplates
 
 
-def _allow(result: bool):
+def _allow(result: bool) -> Callable[[int, int], Awaitable[bool]]:
     async def _is_allowed(chat_id: int, user_id: int) -> bool:
         return result
 
@@ -41,8 +42,35 @@ def _message() -> AsyncMock:
     return msg
 
 
-async def test_denied_button_toasts_and_stops():
-    guard = TopicGroupGuard(_allow(False), board_topic_id=2)
+async def test_other_chat_passes_through_untouched() -> None:
+    # CRITICAL: the guard is an OUTER middleware running before LabGroupFilter.
+    # An update from a DIFFERENT chat (a DM, another group) that merely reaches
+    # this router must pass straight through — never a spurious "no access" toast,
+    # even when is_allowed would say False. Guards the cross-surface denial bug.
+    guard = TopicGroupGuard(_allow(False), group_id=-100500, board_topic_id=2)
+    cb = _callback()
+    cb.message.chat.id = 424242  # a private/other chat, NOT the lab group
+    handler = AsyncMock(return_value="ok")
+    result = await guard(handler, cb, {})
+    assert result == "ok"
+    cb.answer.assert_not_called()  # no wrong-surface toast
+    handler.assert_awaited_once()
+
+
+async def test_other_chat_message_passes_through_untouched() -> None:
+    guard = TopicGroupGuard(_allow(False), group_id=-100500, board_topic_id=2)
+    msg = _message()
+    msg.chat.id = 424242  # a DM / other group
+    msg.message_thread_id = None
+    handler = AsyncMock(return_value="ok")
+    result = await guard(handler, msg, {})
+    assert result == "ok"
+    msg.delete.assert_not_awaited()  # never deletes a foreign chat's message
+    handler.assert_awaited_once()
+
+
+async def test_denied_button_toasts_and_stops() -> None:
+    guard = TopicGroupGuard(_allow(False), group_id=-100500, board_topic_id=2)
     cb = _callback()
     handler = AsyncMock()
     await guard(handler, cb, {})
@@ -50,16 +78,16 @@ async def test_denied_button_toasts_and_stops():
     handler.assert_not_called()  # stopped
 
 
-async def test_allowed_button_passes_through():
-    guard = TopicGroupGuard(_allow(True), board_topic_id=2)
+async def test_allowed_button_passes_through() -> None:
+    guard = TopicGroupGuard(_allow(True), group_id=-100500, board_topic_id=2)
     cb = _callback()
     handler = AsyncMock(return_value="ok")
     result = await guard(handler, cb, {})
     assert result == "ok"
 
 
-async def test_text_in_board_topic_deleted_for_outsider():
-    guard = TopicGroupGuard(_allow(False), board_topic_id=2)
+async def test_text_in_board_topic_deleted_for_outsider() -> None:
+    guard = TopicGroupGuard(_allow(False), group_id=-100500, board_topic_id=2)
     msg = _message()
     msg.message_thread_id = 2  # the board topic
     handler = AsyncMock()
@@ -68,10 +96,10 @@ async def test_text_in_board_topic_deleted_for_outsider():
     handler.assert_not_called()
 
 
-async def test_allowed_user_in_personal_topic_passes_through():
+async def test_allowed_user_in_personal_topic_passes_through() -> None:
     # The core "let real work through" path: an allowed operator in a non-board
     # topic reaches the handler.
-    guard = TopicGroupGuard(_allow(True), board_topic_id=2)
+    guard = TopicGroupGuard(_allow(True), group_id=-100500, board_topic_id=2)
     msg = _message()
     msg.message_thread_id = 99  # a personal topic, not the board
     handler = AsyncMock(return_value="ok")
@@ -80,10 +108,10 @@ async def test_allowed_user_in_personal_topic_passes_through():
     msg.delete.assert_not_awaited()
 
 
-async def test_allowed_user_in_board_topic_gets_use_buttons_hint():
+async def test_allowed_user_in_board_topic_gets_use_buttons_hint() -> None:
     # Board topic is bot-cards only → even an allowed member's text is deleted,
     # but with the softer "use the buttons" hint, NOT "no access".
-    guard = TopicGroupGuard(_allow(True), board_topic_id=2)
+    guard = TopicGroupGuard(_allow(True), group_id=-100500, board_topic_id=2)
     msg = _message()
     msg.message_thread_id = 2  # the board
     handler = AsyncMock()
@@ -93,8 +121,8 @@ async def test_allowed_user_in_board_topic_gets_use_buttons_hint():
     handler.assert_not_called()
 
 
-async def test_denied_user_in_personal_topic_deleted_with_no_access():
-    guard = TopicGroupGuard(_allow(False), board_topic_id=2)
+async def test_denied_user_in_personal_topic_deleted_with_no_access() -> None:
+    guard = TopicGroupGuard(_allow(False), group_id=-100500, board_topic_id=2)
     msg = _message()
     msg.message_thread_id = 99  # non-board topic
     handler = AsyncMock()
@@ -104,11 +132,11 @@ async def test_denied_user_in_personal_topic_deleted_with_no_access():
     handler.assert_not_called()
 
 
-async def test_delete_failure_is_suppressed_and_hint_still_sent():
+async def test_delete_failure_is_suppressed_and_hint_still_sent() -> None:
     # A routine delete failure (already gone / too old / lost rights) must NOT
     # propagate to the error topic — the guard swallows it and still posts the
     # self-deleting hint.
-    guard = TopicGroupGuard(_allow(False), board_topic_id=2)
+    guard = TopicGroupGuard(_allow(False), group_id=-100500, board_topic_id=2)
     msg = _message()
     msg.message_thread_id = 2
     msg.delete = AsyncMock(

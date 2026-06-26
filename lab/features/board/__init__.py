@@ -38,7 +38,9 @@ async def setup(container: AsyncContainer) -> Router:
 
     is_allowed = _make_is_allowed(container, registry)
     for cfg in registry.values():
-        guard = TopicGroupGuard(is_allowed, board_topic_id=cfg.board_topic_id)
+        guard = TopicGroupGuard(
+            is_allowed, group_id=cfg.group_id, board_topic_id=cfg.board_topic_id
+        )
         router.message.outer_middleware(guard)
         router.callback_query.outer_middleware(guard)
 

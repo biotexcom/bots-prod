@@ -26,10 +26,10 @@ from redis.asyncio import Redis
 
 from call_bot.providers.manager import ManagerProvider
 from db.migrate import run_migrations
-from libs.config import LabBindingConfig, Settings, get_settings
-from libs.providers import get_libs_providers
 from lab.features import auto_discover as discover_lab
 from lab.providers import get_all_providers as get_lab_providers
+from libs.config import LabBindingConfig, Settings, get_settings
+from libs.providers import get_libs_providers
 from main import create_dp
 from tests.conftest import create_test_manager_pg
 from tests.mock_server import MockTelegramBot

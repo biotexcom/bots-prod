@@ -2,11 +2,12 @@
 
 from datetime import timedelta
 
+import asyncpg
 import pytest
 
-from libs.common.timezone import now_tashkent
 from lab.models.enums import LabSendStatus
 from lab.repositories.lab_repo import LabRepository
+from libs.common.timezone import now_tashkent
 
 pytestmark = [
     pytest.mark.xdist_group("call_bot_db"),
@@ -14,7 +15,9 @@ pytestmark = [
 ]
 
 
-async def test_create_send_writes_announced_event(db_pool, cleanup_lab) -> None:
+async def test_create_send_writes_announced_event(
+    db_pool: asyncpg.Pool, cleanup_lab: None
+) -> None:
     repo = LabRepository(db_pool)
     sid = await repo.create_send(lab_id=7, program="surrogate", passport_file_id="p1")
     send = await repo.get(sid)
@@ -29,7 +32,9 @@ async def test_create_send_writes_announced_event(db_pool, cleanup_lab) -> None:
     assert types == ["announced"]
 
 
-async def test_mark_came_flips_status_and_writes_event(db_pool, cleanup_lab) -> None:
+async def test_mark_came_flips_status_and_writes_event(
+    db_pool: asyncpg.Pool, cleanup_lab: None
+) -> None:
     repo = LabRepository(db_pool)
     sid = await repo.create_send(lab_id=7, program="donor", passport_file_id="p1")
     await repo.mark_came(sid, created_by=111)
@@ -41,7 +46,9 @@ async def test_mark_came_flips_status_and_writes_event(db_pool, cleanup_lab) -> 
     assert [r["event_type"] for r in types] == ["announced", "came"]
 
 
-async def test_mark_no_show_flips_status_and_writes_event(db_pool, cleanup_lab) -> None:
+async def test_mark_no_show_flips_status_and_writes_event(
+    db_pool: asyncpg.Pool, cleanup_lab: None
+) -> None:
     repo = LabRepository(db_pool)
     sid = await repo.create_send(lab_id=7, program="donor", passport_file_id="p1")
     await repo.mark_no_show(sid, created_by=111)
@@ -49,7 +56,9 @@ async def test_mark_no_show_flips_status_and_writes_event(db_pool, cleanup_lab) 
     assert send is not None and send.status is LabSendStatus.NO_SHOW
 
 
-async def test_set_topic_thread_writes_topic_created(db_pool, cleanup_lab) -> None:
+async def test_set_topic_thread_writes_topic_created(
+    db_pool: asyncpg.Pool, cleanup_lab: None
+) -> None:
     repo = LabRepository(db_pool)
     sid = await repo.create_send(lab_id=7, program="donor", passport_file_id="p1")
     await repo.set_topic_thread(sid, 55, restored=False, created_by=111)
@@ -63,7 +72,9 @@ async def test_set_topic_thread_writes_topic_created(db_pool, cleanup_lab) -> No
     assert last == "topic_created"
 
 
-async def test_passport_files_returns_passport_ref(db_pool, cleanup_lab) -> None:
+async def test_passport_files_returns_passport_ref(
+    db_pool: asyncpg.Pool, cleanup_lab: None
+) -> None:
     repo = LabRepository(db_pool)
     sid = await repo.create_send(lab_id=7, program="donor", passport_file_id="pX")
     files = await repo.passport_files(sid)
@@ -72,7 +83,9 @@ async def test_passport_files_returns_passport_ref(db_pool, cleanup_lab) -> None
     assert files[0].kind == "photo"
 
 
-async def test_overdue_and_sweep_writeback_idempotent(db_pool, cleanup_lab) -> None:
+async def test_overdue_and_sweep_writeback_idempotent(
+    db_pool: asyncpg.Pool, cleanup_lab: None
+) -> None:
     repo = LabRepository(db_pool)
     sid = await repo.create_send(lab_id=7, program="donor", passport_file_id="p1")
     await repo.mark_came(sid, created_by=111)
@@ -101,7 +114,9 @@ async def test_overdue_and_sweep_writeback_idempotent(db_pool, cleanup_lab) -> N
     assert last == "topic_deleted"
 
 
-async def test_overdue_excludes_no_show_and_no_thread(db_pool, cleanup_lab) -> None:
+async def test_overdue_excludes_no_show_and_no_thread(
+    db_pool: asyncpg.Pool, cleanup_lab: None
+) -> None:
     repo = LabRepository(db_pool)
     # no thread → excluded
     s1 = await repo.create_send(lab_id=7, program="donor", passport_file_id="p1")

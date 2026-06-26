@@ -82,8 +82,7 @@ async def run_migrations(pool: asyncpg.Pool) -> None:
                 files = sorted(
                     f
                     for f in directory.iterdir()
-                    if f.suffix == ".sql"
-                    and (namespace, f.name) not in applied
+                    if f.suffix == ".sql" and (namespace, f.name) not in applied
                 )
                 for sql_file in files:
                     sql = sql_file.read_text(encoding="utf-8")

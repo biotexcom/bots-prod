@@ -101,7 +101,7 @@ class TestManagerModel:
 # ---- MED0 D7: lab_id field -----------------------------------------------------
 
 
-def _mk_lab(**kw: object):
+def _mk_lab(**kw: object) -> Manager:
     from datetime import datetime
 
     from libs.models.enums import ManagerRole
@@ -119,9 +119,9 @@ def _mk_lab(**kw: object):
     return Manager.model_validate(base)
 
 
-def test_manager_lab_id_defaults_none():
+def test_manager_lab_id_defaults_none() -> None:
     assert _mk_lab().lab_id is None
 
 
-def test_manager_round_trips_lab_id():
+def test_manager_round_trips_lab_id() -> None:
     assert _mk_lab(lab_id=42).lab_id == 42

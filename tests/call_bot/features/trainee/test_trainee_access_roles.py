@@ -4,9 +4,9 @@ Regression for the MED0 #1 leak: without `allowed_roles`, a `laboratory`
 operator would be admitted to the trainee dialing surface.
 """
 
+from call_bot.features.trainee import setup
 from libs.middleware.feature.manager_access import ManagerAccessMiddleware
 from libs.models.enums import ManagerRole
-from call_bot.features.trainee import setup
 
 
 def test_trainee_router_restricts_to_trainee_role() -> None:
