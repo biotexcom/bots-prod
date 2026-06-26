@@ -31,6 +31,8 @@ from call_bot.api.routes.webapp.page import router as webapp_page_router
 from call_bot.features import auto_discover as discover_call_features
 from call_bot.providers import get_all_providers as get_call_providers
 from db.migrate import run_migrations
+from lab.features import auto_discover as discover_lab_features
+from lab.providers import get_all_providers as get_lab_providers
 from libs.api.routes import health
 from libs.api.routes.telegram import router as telegram_router
 from libs.bot_info import setup_bot_info
@@ -272,19 +274,25 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         call_routers = await discover_call_features(container, content_mw)
         potential_routers = await discover_potential_features(container, content_mw)
         qa_routers = await discover_qa_features(container, content_mw)
+        lab_routers = await discover_lab_features(container, content_mw)
         logger.info(
             "features_discovered",
             ad=len(ad_routers),
             call=len(call_routers),
             potential=len(potential_routers),
             qa=len(qa_routers),
+            lab=len(lab_routers),
         )
         # qa BEFORE potential: the assistant is the UNIVERSAL surface (every
         # role uses it), so an owner's qa callbacks reach it before the
         # trainee-only potential router denies-and-swallows them (the owner is
         # not a trainee). ad stays first (public NotManager gate), call keeps
         # /start ownership.
-        for r in chain(ad_routers, call_routers, qa_routers, potential_routers):
+        # lab is group-filtered (LabGroupFilter) to its own supergroup, so it
+        # never collides with the private-DM surfaces; placed last.
+        for r in chain(
+            ad_routers, call_routers, qa_routers, potential_routers, lab_routers
+        ):
             dp.include_router(r)
 
         app.state.dp = dp
@@ -410,6 +418,7 @@ def create_app() -> FastAPI:
         *get_libs_providers(),
         *get_ad_providers(),
         *get_call_providers(),
+        *get_lab_providers(),
         *get_potential_providers(),
         *get_qa_providers(),
         FastapiProvider(),
