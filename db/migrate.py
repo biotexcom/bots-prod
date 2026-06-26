@@ -21,6 +21,7 @@ _ROOT = Path(__file__).parent / "migrations"
 MIGRATION_NAMESPACES: dict[str, Path] = {
     "call_bot": _ROOT / "call_bot",
     "potential": _ROOT / "potential",
+    "lab": _ROOT / "lab",
 }
 
 _CREATE_TRACKING_TABLE = """\
