@@ -52,6 +52,7 @@ async def _run(args: dict[str, Any], ctx: ToolContext) -> ToolResult:
                     {
                         "doc_type": facts.doc_type,
                         "fields": facts.fields,
+                        "structured": facts.structured,
                         "parse_ok": facts.parse_ok,
                     },
                     ensure_ascii=False,

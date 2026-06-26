@@ -96,6 +96,7 @@ async def test_read_streams_then_parses() -> None:
     assert facts == DocumentFacts(
         doc_type="passport",
         fields={"dob": "1998-05-25"},
+        structured={"doc_type": "passport", "fields": {"dob": "1998-05-25"}},
         parse_ok=True,
         raw='{"doc_type": "passport", "fields": {"dob": "1998-05-25"}}',
     )
@@ -115,3 +116,16 @@ async def test_read_on_stream_error_returns_unreadable() -> None:
     facts = await svc.read(telegram_id=111, prompt="x")
     assert facts.parse_ok is False
     assert facts.doc_type == "unreadable"
+
+
+def test_parse_keeps_full_structured_object() -> None:
+    raw = (
+        '```json\n{"doc_type":"analysis_form","patient":"Rahmonova",'
+        '"form_date":"2026-06-20","is_result":true,'
+        '"analyses":[{"name":"TSH","value":"2.1","unit":"mIU/L",'
+        '"reference":"0.4-4.0","flag":"normal"}]}\n```'
+    )
+    facts = parse_document_reply(raw)
+    assert facts.parse_ok
+    assert facts.structured["patient"] == "Rahmonova"
+    assert facts.structured["analyses"][0]["flag"] == "normal"

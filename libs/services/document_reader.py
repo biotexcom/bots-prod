@@ -15,7 +15,7 @@ from __future__ import annotations
 
 import json
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 import structlog
 
@@ -31,6 +31,7 @@ logger = structlog.get_logger(__name__)
 class DocumentFacts:
     doc_type: str
     fields: dict[str, str] = field(default_factory=dict)
+    structured: dict[str, Any] = field(default_factory=dict)  # full parsed object
     parse_ok: bool = False
     raw: str = ""
 
@@ -69,7 +70,11 @@ def parse_document_reply(text: str) -> DocumentFacts:
                 else {}
             )
             return DocumentFacts(
-                doc_type=doc_type, fields=fields, parse_ok=True, raw=text
+                doc_type=doc_type,
+                fields=fields,
+                structured=data,  # the full object — forms need nested analyses[]
+                parse_ok=True,
+                raw=text,
             )
     return DocumentFacts(doc_type="unreadable", fields={}, parse_ok=False, raw=text)
 
