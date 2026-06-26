@@ -1,0 +1,112 @@
+"""Lab topic sweep job — deletes idle topics + writes back (real PG + fakeredis)."""
+
+from datetime import timedelta
+from types import SimpleNamespace
+from unittest.mock import AsyncMock
+
+import asyncpg
+import pytest
+from aiogram import Bot
+from dishka import Provider, Scope, make_async_container, provide
+from fakeredis.aioredis import FakeRedis
+from redis.asyncio import Redis
+
+from libs.common.timezone import now_tashkent
+from libs.config import LabBindingConfig, Settings
+from lab.providers import get_all_providers as get_lab_providers
+from lab.repositories.lab_repo import LabRepository
+from scheduled_jobs import _run_lab_topic_sweep_once
+
+pytestmark = [
+    pytest.mark.xdist_group("call_bot_db"),
+    pytest.mark.asyncio(loop_scope="session"),
+    pytest.mark.timeout(30),
+]
+
+LAB_ID = 7
+GROUP_ID = -1001234567890
+
+
+class _Infra(Provider):
+    def __init__(self, settings: Settings, pool: asyncpg.Pool, bot: Bot) -> None:
+        super().__init__()
+        self._settings = settings
+        self._pool = pool
+        self._bot = bot
+
+    @provide(scope=Scope.APP)
+    def settings(self) -> Settings:
+        return self._settings
+
+    @provide(scope=Scope.APP)
+    def bot(self) -> Bot:
+        return self._bot
+
+    @provide(scope=Scope.APP)
+    def redis(self) -> Redis:
+        return FakeRedis(decode_responses=True)
+
+    @provide(scope=Scope.APP)
+    def pool(self) -> asyncpg.Pool:
+        return self._pool
+
+
+async def test_sweep_deletes_idle_writes_back_skips_fresh_and_noshow(
+    settings: Settings, test_pool: asyncpg.Pool, cleanup_lab
+) -> None:
+    repo = LabRepository(test_pool)
+
+    # idle 25h, arrived, with a live topic → swept
+    idle = await repo.create_send(lab_id=LAB_ID, program="donor", passport_file_id="p1")
+    await repo.mark_came(idle, created_by=1)
+    await repo.set_topic_thread(idle, 55, restored=False, created_by=1)
+
+    # fresh (idle 1h) with a topic → untouched
+    fresh = await repo.create_send(lab_id=LAB_ID, program="donor", passport_file_id="p2")
+    await repo.mark_came(fresh, created_by=1)
+    await repo.set_topic_thread(fresh, 56, restored=False, created_by=1)
+
+    # no-show with a (stale) topic id → excluded by the overdue query
+    noshow = await repo.create_send(lab_id=LAB_ID, program="donor", passport_file_id="p3")
+    await repo.set_topic_thread(noshow, 57, restored=False, created_by=1)
+    await repo.mark_no_show(noshow, created_by=1)
+
+    await test_pool.execute(
+        "UPDATE call_bot.lab_sends SET last_activity_at=$2 WHERE id=$1",
+        idle,
+        now_tashkent() - timedelta(hours=25),
+    )
+    await test_pool.execute(
+        "UPDATE call_bot.lab_sends SET last_activity_at=$2 WHERE id=ANY($1::bigint[])",
+        [fresh, noshow],
+        now_tashkent() - timedelta(hours=1),
+    )
+
+    bound = settings.model_copy(
+        update={
+            "lab": LabBindingConfig(
+                lab_id=LAB_ID,
+                name="Lab",
+                group_id=GROUP_ID,
+                board_topic_id=2,
+                panel="surrogate",
+            )
+        }
+    )
+    bot = AsyncMock(spec=Bot)
+    container = make_async_container(
+        _Infra(bound, test_pool, bot), *get_lab_providers()
+    )
+    app = SimpleNamespace(state=SimpleNamespace(dishka_container=container))
+    try:
+        await _run_lab_topic_sweep_once(app)
+    finally:
+        await container.close()
+
+    # the idle topic was deleted on Telegram + its DB thread NULLed
+    bot.delete_forum_topic.assert_awaited_once_with(
+        chat_id=GROUP_ID, message_thread_id=55
+    )
+    assert (await repo.get(idle)).topic_thread_id is None
+    # fresh untouched; no-show never had its (excluded) topic touched
+    assert (await repo.get(fresh)).topic_thread_id == 56

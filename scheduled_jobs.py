@@ -93,6 +93,33 @@ async def _run_owner_chat_sweep_once(app: FastAPI) -> None:
     logger.info("owner_chat_sweep_completed", swept=swept)
 
 
+async def _run_lab_topic_sweep_once(app: FastAPI) -> None:
+    """One pass of the 24 h-idle lab personal-topic sweep (LAB1). Deletes every
+    overdue + deletable topic via the libs TopicService and NULLs its DB thread
+    through the `on_deleted` write-port so the next sweep cannot re-find it.
+    Per-topic delete failures are isolated inside TopicService.sweep."""
+    from libs.services.topic_service import TopicService
+    from lab.repositories.lab_repo import LabRepository
+    from lab.services.topic_sweep_source import (
+        LabOverdueTopicSource,
+        send_id_from_key,
+    )
+
+    logger.info("lab_topic_sweep_started")
+    container = app.state.dishka_container
+    deleted = 0
+    async with container() as request:
+        topics = await request.get(TopicService)
+        repo = await request.get(LabRepository)
+        source = await request.get(LabOverdueTopicSource)
+        deleted = await topics.sweep(
+            source,
+            now=now_tashkent(),
+            on_deleted=lambda item: repo.mark_topic_swept(send_id_from_key(item.key)),
+        )
+    logger.info("lab_topic_sweep_completed", deleted=deleted)
+
+
 def all_jobs(app: FastAPI) -> list[ScheduledJob]:
     return [
         ScheduledJob(
@@ -104,6 +131,12 @@ def all_jobs(app: FastAPI) -> list[ScheduledJob]:
         ScheduledJob(
             id="owner-chat-sweep",
             func=_run_owner_chat_sweep_once,
+            trigger=CronTrigger(minute="*/15", timezone=TASHKENT),
+            args=(app,),
+        ),
+        ScheduledJob(
+            id="lab-topic-sweep",
+            func=_run_lab_topic_sweep_once,
             trigger=CronTrigger(minute="*/15", timezone=TASHKENT),
             args=(app,),
         ),

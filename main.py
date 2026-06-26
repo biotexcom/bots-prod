@@ -48,7 +48,7 @@ from potential.features import auto_discover as discover_potential_features
 from potential.providers import get_all_providers as get_potential_providers
 from qa.features import auto_discover as discover_qa_features
 from qa.providers import get_all_providers as get_qa_providers
-from scheduled_jobs import all_jobs
+from scheduled_jobs import _run_lab_topic_sweep_once, all_jobs
 
 logger = structlog.get_logger(__name__)
 
@@ -324,6 +324,14 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         )
 
         await dp.emit_startup(bot=bot, dispatcher=dp)
+
+        # One-shot catch-up: clean lab topics that came due while the bot was down
+        # (the */15 cron handles steady state). Wrapped so a sweep failure logs
+        # but never crashes startup.
+        try:
+            await _run_lab_topic_sweep_once(app)
+        except Exception:
+            logger.exception("lab_topic_sweep_startup_failed")
 
         # Timed jobs (nightly Tashkent-midnight obzvon-lock sweep + any future
         # ScheduledJob in scheduled_jobs.all_jobs). Started AFTER emit_startup so
