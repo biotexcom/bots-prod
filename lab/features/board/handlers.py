@@ -10,6 +10,8 @@ answers every callback, so handlers need no explicit `callback.answer()`.
 
 from __future__ import annotations
 
+import asyncio
+
 import structlog
 from aiogram import F, Router
 from aiogram.exceptions import (
@@ -23,44 +25,80 @@ from aiogram.types import (
     InlineKeyboardMarkup,
     Message,
 )
+from dishka import AsyncContainer
 from dishka.integrations.aiogram import FromDishka, inject
 
-from lab.features.board.callbacks import LabCardCb
+from lab.features.board.callbacks import LabCardAction, LabCardCb
 from lab.features.board.render import confirm_keyboard, force_uz
 from lab.features.board.templates import BoardTemplates
+from lab.models.enums import LabSendStatus
+from lab.repositories.lab_repo import LabRepository
 from lab.services.board_service import BoardService
+from lab.services.lab_intake_service import LabIntakeService
 from lab.services.send_service import SendService
 from libs.common.schedule_delete import schedule_delete
 from libs.lab_registry import LabConfig
 
 logger = structlog.get_logger(__name__)
 
+# Strong-ref set so fire-and-forget intake tasks aren't GC'd mid-flight
+# (async-python-patterns); the done-callback discards + logs failures.
+_INTAKE_TASKS: set[asyncio.Task[None]] = set()
+
+
+def _fire_and_forget_intake(intake: LabIntakeService, **kwargs: object) -> None:
+    task = asyncio.create_task(intake.intake_file(**kwargs))  # type: ignore[arg-type]
+    _INTAKE_TASKS.add(task)
+    task.add_done_callback(_INTAKE_TASKS.discard)
+    task.add_done_callback(_log_intake_task)
+
+
+def _log_intake_task(task: asyncio.Task[None]) -> None:
+    if task.cancelled():
+        return
+    exc = task.exception()
+    if exc is not None:
+        logger.error("lab_intake_task_failed", error=str(exc))
+
+
+def _extract_file(message: Message) -> tuple[str, str] | None:
+    """The downloadable file + its kind, or None for an unsupported type."""
+    if message.photo:
+        return message.photo[-1].file_id, "photo"
+    if message.document is not None:
+        return message.document.file_id, "document"
+    return None  # video is LAB2b (local Bot API + ffmpeg)
+
 
 def create_board_router() -> Router:
     router = Router(name="lab_board")
 
-    @router.callback_query(LabCardCb.filter(F.act.in_({"lshow", "lhide"})))
+    @router.callback_query(
+        LabCardCb.filter(F.act.in_({LabCardAction.LIST_SHOW, LabCardAction.LIST_HIDE}))
+    )
     @inject
     async def on_list_toggle(
         callback: CallbackQuery, board: FromDishka[BoardService]
     ) -> None:
         data = LabCardCb.unpack(_data(callback))
-        cap, kb = await board.toggle_list(data.sid, show=data.act == "lshow")
+        cap, kb = await board.toggle_list(
+            data.sid, show=data.act == LabCardAction.LIST_SHOW
+        )
         await _edit_card(callback, cap, kb)
 
-    @router.callback_query(LabCardCb.filter(F.act == "arr"))
+    @router.callback_query(LabCardCb.filter(F.act == LabCardAction.ARRIVE))
     @inject
     async def on_arrive(callback: CallbackQuery) -> None:
         data = LabCardCb.unpack(_data(callback))
         await _edit_markup(callback, confirm_keyboard(data.sid, "came"))
 
-    @router.callback_query(LabCardCb.filter(F.act == "nsh"))
+    @router.callback_query(LabCardCb.filter(F.act == LabCardAction.NO_SHOW))
     @inject
     async def on_no_show(callback: CallbackQuery) -> None:
         data = LabCardCb.unpack(_data(callback))
         await _edit_markup(callback, confirm_keyboard(data.sid, "no_show"))
 
-    @router.callback_query(LabCardCb.filter(F.act == "cxl"))
+    @router.callback_query(LabCardCb.filter(F.act == LabCardAction.CANCEL))
     @inject
     async def on_cancel(
         callback: CallbackQuery, board: FromDishka[BoardService]
@@ -70,7 +108,7 @@ def create_board_router() -> Router:
         _cap, kb = await board.toggle_list(data.sid, show=False)
         await _edit_markup(callback, kb)
 
-    @router.callback_query(LabCardCb.filter(F.act == "arr_ok"))
+    @router.callback_query(LabCardCb.filter(F.act == LabCardAction.ARRIVE_OK))
     @inject
     async def on_arrive_confirm(
         callback: CallbackQuery, send_svc: FromDishka[SendService]
@@ -79,7 +117,7 @@ def create_board_router() -> Router:
         assert callback.from_user is not None
         await send_svc.mark_came(data.sid, operator_id=callback.from_user.id)
 
-    @router.callback_query(LabCardCb.filter(F.act == "nsh_ok"))
+    @router.callback_query(LabCardCb.filter(F.act == LabCardAction.NO_SHOW_OK))
     @inject
     async def on_no_show_confirm(
         callback: CallbackQuery, send_svc: FromDishka[SendService]
@@ -88,7 +126,7 @@ def create_board_router() -> Router:
         assert callback.from_user is not None
         await send_svc.mark_no_show(data.sid, operator_id=callback.from_user.id)
 
-    @router.callback_query(LabCardCb.filter(F.act == "topic"))
+    @router.callback_query(LabCardCb.filter(F.act == LabCardAction.TOPIC))
     @inject
     async def on_topic(
         callback: CallbackQuery, board: FromDishka[BoardService]
@@ -115,18 +153,50 @@ def create_board_router() -> Router:
     @router.message(F.photo | F.document | F.video)
     @inject
     async def on_premature_file(
-        message: Message, registry: FromDishka[dict[int, LabConfig]]
+        message: Message,
+        registry: FromDishka[dict[int, LabConfig]],
+        repo: FromDishka[LabRepository],
+        container: FromDishka[AsyncContainer],
     ) -> None:
-        # A file landed in a personal topic before «Пришла» (LAB1 has no intake —
-        # that is LAB2). The board topic itself only ever holds bot cards and is
-        # owned by the guard, so skip it here.
+        # A file in a personal topic: BEFORE arrival → «mark her arrived first»;
+        # AFTER arrival → route into the lab-operator intake (fire-and-forget, the
+        # UI answers instantly). The board topic holds only bot cards (guard-owned).
+        # LabIntakeService is resolved LAZILY (only post-arrival): it is APP-scoped
+        # and fails loud if the operator bundle path is unset, so a pre-arrival drop
+        # must not trigger its resolution.
         cfg = next(
             (c for c in registry.values() if c.group_id == message.chat.id), None
         )
-        if cfg is None or message.message_thread_id == cfg.board_topic_id:
+        thread_id = message.message_thread_id
+        if cfg is None or thread_id is None or thread_id == cfg.board_topic_id:
             return
+        send = await repo.by_thread(thread_id)
         force_uz()
-        await message.reply(BoardTemplates.not_arrived_yet())
+        if send is None or send.status is not LabSendStatus.ARRIVED:
+            await message.reply(BoardTemplates.not_arrived_yet())
+            return
+        extracted = _extract_file(message)
+        if extracted is None:  # video → LAB2b
+            await message.reply(BoardTemplates.send_photo_not_video())
+            return
+        file_id, file_kind = extracted
+        assert message.from_user is not None
+        logger.info(
+            "lab_intake_file_received",
+            send_id=send.id,
+            file_kind=file_kind,
+            thread_id=thread_id,
+        )
+        intake = await container.get(LabIntakeService)
+        _fire_and_forget_intake(
+            intake,
+            send_id=send.id,
+            file_id=file_id,
+            file_kind=file_kind,
+            group_id=message.chat.id,
+            thread_id=thread_id,
+            operator_id=message.from_user.id,
+        )
 
     return router
 

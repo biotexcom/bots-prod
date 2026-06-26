@@ -12,7 +12,7 @@ from typing import Literal
 
 from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
 
-from lab.features.board.callbacks import LabCardCb
+from lab.features.board.callbacks import LabCardAction, LabCardCb
 from lab.features.board.panels import panel_block
 from lab.features.board.templates import BoardTemplates
 from lab.models.enums import LabProgram, LabSendStatus
@@ -76,7 +76,7 @@ def caption(send: LabSend, *, show_panel: bool) -> str:
     return f"{base}\n\n{panel_block(send.program)}"
 
 
-def _btn(text: str, act: str, sid: int) -> InlineKeyboardButton:
+def _btn(text: str, act: LabCardAction, sid: int) -> InlineKeyboardButton:
     return styled_button(text, LabCardCb(act=act, sid=sid).pack(), style="primary")
 
 
@@ -89,16 +89,16 @@ def confirm_keyboard(
         return InlineKeyboardMarkup(
             inline_keyboard=[
                 [
-                    _btn(BoardTemplates.confirm_came(), "arr_ok", sid),
-                    _btn(BoardTemplates.back_no(), "cxl", sid),
+                    _btn(BoardTemplates.confirm_came(), LabCardAction.ARRIVE_OK, sid),
+                    _btn(BoardTemplates.back_no(), LabCardAction.CANCEL, sid),
                 ]
             ]
         )
     return InlineKeyboardMarkup(
         inline_keyboard=[
             [
-                _btn(BoardTemplates.confirm_not_came(), "nsh_ok", sid),
-                _btn(BoardTemplates.back_no(), "cxl", sid),
+                _btn(BoardTemplates.confirm_not_came(), LabCardAction.NO_SHOW_OK, sid),
+                _btn(BoardTemplates.back_no(), LabCardAction.CANCEL, sid),
             ]
         ]
     )
@@ -114,9 +114,9 @@ def keyboard(
     sid = send.id
 
     list_btn = (
-        _btn(BoardTemplates.list_hide(), "lhide", sid)
+        _btn(BoardTemplates.list_hide(), LabCardAction.LIST_HIDE, sid)
         if show_panel
-        else _btn(BoardTemplates.list_show(), "lshow", sid)
+        else _btn(BoardTemplates.list_show(), LabCardAction.LIST_SHOW, sid)
     )
 
     if send.status is LabSendStatus.ANNOUNCED:
@@ -124,18 +124,18 @@ def keyboard(
             inline_keyboard=[
                 [list_btn],
                 [
-                    _btn(BoardTemplates.came(), "arr", sid),
-                    _btn(BoardTemplates.not_came(), "nsh", sid),
+                    _btn(BoardTemplates.came(), LabCardAction.ARRIVE, sid),
+                    _btn(BoardTemplates.not_came(), LabCardAction.NO_SHOW, sid),
                 ],
             ]
         )
     if send.status is LabSendStatus.ARRIVED:
         return InlineKeyboardMarkup(
-            inline_keyboard=[[list_btn, _btn(BoardTemplates.topic(), "topic", sid)]]
+            inline_keyboard=[[list_btn, _btn(BoardTemplates.topic(), LabCardAction.TOPIC, sid)]]
         )
     # NO_SHOW (terminal): 📂 only if a topic existed (rebuild history); else none.
     if has_topic:
         return InlineKeyboardMarkup(
-            inline_keyboard=[[_btn(BoardTemplates.topic(), "topic", sid)]]
+            inline_keyboard=[[_btn(BoardTemplates.topic(), LabCardAction.TOPIC, sid)]]
         )
     return InlineKeyboardMarkup(inline_keyboard=[])

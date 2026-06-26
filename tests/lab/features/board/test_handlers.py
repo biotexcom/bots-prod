@@ -1,5 +1,6 @@
 """Board callback handlers — integration via MockTelegramBot (supergroup)."""
 
+import asyncio
 from collections.abc import AsyncIterator, Callable
 from unittest.mock import AsyncMock
 
@@ -13,9 +14,11 @@ from dishka.integrations.aiogram import setup_dishka
 
 from lab.features.board.handlers import create_board_router
 from lab.features.board.render import keyboard
-from lab.models.enums import LabProgram
+from lab.models.enums import LabProgram, LabSendStatus
 from lab.models.send import LabSend
+from lab.repositories.lab_repo import LabRepository
 from lab.services.board_service import BoardService
+from lab.services.lab_intake_service import LabIntakeService
 from lab.services.send_service import SendService
 from libs.i18n import _lang_var
 from libs.lab_registry import LabConfig
@@ -30,6 +33,9 @@ class MockHolder:
     def __init__(self) -> None:
         self.board = AsyncMock(spec=BoardService)
         self.send_svc = AsyncMock(spec=SendService)
+        self.repo = AsyncMock(spec=LabRepository)
+        self.repo.by_thread.return_value = None  # default: no live send
+        self.intake = AsyncMock(spec=LabIntakeService)
         self.registry = {
             7: LabConfig(
                 lab_id=7,
@@ -59,6 +65,14 @@ class _MockProvider(Provider):
     @provide
     def registry(self) -> dict[int, LabConfig]:
         return self._holder.registry
+
+    @provide
+    def repo(self) -> LabRepository:
+        return self._holder.repo
+
+    @provide
+    def intake(self) -> LabIntakeService:
+        return self._holder.intake
 
 
 @pytest.fixture
@@ -213,3 +227,42 @@ async def test_premature_file_replies_not_arrived(
         await bot.send_photo("some-file")
         last = bot.get_last_bot_message()
         assert last is not None and last.text is not None and "🔴" in last.text
+    holder.intake.intake_file.assert_not_called()
+
+
+async def test_file_in_arrived_topic_routes_to_intake(
+    dp: Dispatcher, holder: MockHolder, make_lab_send: Callable[..., LabSend]
+) -> None:
+    holder.repo.by_thread.return_value = make_lab_send(
+        send_id=5, lab_id=7, status=LabSendStatus.ARRIVED.value
+    )
+    async with MockTelegramBot(
+        dp,
+        user_id=OPERATOR,
+        chat_id=GROUP_ID,
+        chat_type="supergroup",
+        message_thread_id=99,
+    ) as bot:
+        await bot.send_photo("some-file")
+        await asyncio.sleep(0)  # let the fire-and-forget intake task run
+    holder.intake.intake_file.assert_called_once()
+    assert holder.intake.intake_file.call_args.kwargs["send_id"] == 5
+
+
+async def test_video_in_arrived_topic_asks_for_photo(
+    dp: Dispatcher, holder: MockHolder, make_lab_send: Callable[..., LabSend]
+) -> None:
+    holder.repo.by_thread.return_value = make_lab_send(
+        send_id=5, lab_id=7, status=LabSendStatus.ARRIVED.value
+    )
+    async with MockTelegramBot(
+        dp,
+        user_id=OPERATOR,
+        chat_id=GROUP_ID,
+        chat_type="supergroup",
+        message_thread_id=99,
+    ) as bot:
+        await bot.send_video("vid-file")
+        last = bot.get_last_bot_message()
+        assert last is not None and last.text is not None and "🎞" in last.text
+    holder.intake.intake_file.assert_not_called()

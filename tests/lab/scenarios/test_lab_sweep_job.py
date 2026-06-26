@@ -11,6 +11,7 @@ from fakeredis.aioredis import FakeRedis
 from redis.asyncio import Redis
 
 from lab.providers import get_all_providers as get_lab_providers
+from libs.providers.claude_pools import ClaudePoolProvider
 from lab.repositories.lab_repo import LabRepository
 from libs.common.timezone import now_tashkent
 from libs.config import LabBindingConfig, Settings
@@ -98,7 +99,7 @@ async def test_sweep_deletes_idle_writes_back_skips_fresh_and_noshow(
     )
     bot = AsyncMock(spec=Bot)
     container = make_async_container(
-        _Infra(bound, test_pool, bot), *get_lab_providers()
+        _Infra(bound, test_pool, bot), ClaudePoolProvider(), *get_lab_providers()
     )
     app = MagicMock()
     app.state.dishka_container = container

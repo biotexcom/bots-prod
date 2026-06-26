@@ -10,6 +10,7 @@ from redis.asyncio import Redis
 
 from lab.features.board import setup
 from lab.providers import get_all_providers
+from libs.providers.claude_pools import ClaudePoolProvider
 from libs.config import LabBindingConfig, Settings
 from libs.middleware.feature.topic_group_guard import TopicGroupGuard
 
@@ -37,7 +38,7 @@ class _TestInfra(Provider):
 
 
 def _container(settings: Settings) -> AsyncContainer:
-    return make_async_container(_TestInfra(settings), *get_all_providers())
+    return make_async_container(_TestInfra(settings), ClaudePoolProvider(), *get_all_providers())
 
 
 async def test_setup_bound_lab_has_guard(settings: Settings) -> None:
