@@ -84,6 +84,28 @@ def _btn(text: str, act: str, sid: int) -> InlineKeyboardButton:
     return styled_button(text, LabCardCb(act=act, sid=sid).pack(), style="primary")
 
 
+def confirm_keyboard(sid: int, kind: Literal["came", "no_show"]) -> InlineKeyboardMarkup:
+    """The yes/no confirm row (blue) — needs only the send id, no DB read."""
+    force_uz()
+    if kind == "came":
+        return InlineKeyboardMarkup(
+            inline_keyboard=[
+                [
+                    _btn(BoardTemplates.confirm_came(), "arr_ok", sid),
+                    _btn(BoardTemplates.back_no(), "cxl", sid),
+                ]
+            ]
+        )
+    return InlineKeyboardMarkup(
+        inline_keyboard=[
+            [
+                _btn(BoardTemplates.confirm_not_came(), "nsh_ok", sid),
+                _btn(BoardTemplates.back_no(), "cxl", sid),
+            ]
+        ]
+    )
+
+
 def keyboard(
     send: LabSend,
     *,
@@ -95,23 +117,9 @@ def keyboard(
     sid = send.id
 
     if confirm == "came":
-        return InlineKeyboardMarkup(
-            inline_keyboard=[
-                [
-                    _btn(BoardTemplates.confirm_came(), "arr_ok", sid),
-                    _btn(BoardTemplates.back_no(), "cxl", sid),
-                ]
-            ]
-        )
+        return confirm_keyboard(sid, "came")
     if confirm == "no_show":
-        return InlineKeyboardMarkup(
-            inline_keyboard=[
-                [
-                    _btn(BoardTemplates.confirm_not_came(), "nsh_ok", sid),
-                    _btn(BoardTemplates.back_no(), "cxl", sid),
-                ]
-            ]
-        )
+        return confirm_keyboard(sid, "no_show")
 
     list_btn = (
         _btn(BoardTemplates.list_hide(), "lhide", sid)

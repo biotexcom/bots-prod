@@ -47,6 +47,11 @@ class BoardTemplates:
     def open_topic() -> str:
         return _t(ru="📂 Открыть топик →", uz="📂 Mavzuni ochish →")
 
+    @staticmethod
+    def topic_ready() -> str:
+        # Text of the transient self-deleting jump message (carries the URL button).
+        return _t(ru="📂 Топик готов", uz="📂 Mavzu tayyor")
+
     # ---- caption fragments ----------------------------------------------
     @staticmethod
     def waiting() -> str:
