@@ -18,6 +18,7 @@ import structlog
 
 from lab.models.enums import LabEventType, LabSendStatus
 from lab.models.send import LabSend
+from lab.models.snapshot import LabSnapshot
 from libs.services.topic_service import FileRef
 
 logger = structlog.get_logger(__name__)
@@ -30,6 +31,20 @@ class OverdueTopicRow:
     id: int
     lab_id: int
     topic_thread_id: int
+
+
+@dataclass(frozen=True, slots=True)
+class QueueRow:
+    """A claimed intake-queue row the poller re-runs (Tasks 8/16)."""
+
+    id: int
+    send_id: int
+    file_id: str
+    file_kind: str
+    thread_id: int
+    reply_message_id: int
+    attempts: int
+    category: str
 
 
 class LabRepository:
@@ -162,6 +177,111 @@ class LabRepository:
                 event_type=LabEventType.TOPIC_DELETED,
                 created_by=None,
             )
+
+    async def by_thread(self, thread_id: int) -> LabSend | None:
+        """Reverse lookup a live send by its bound topic thread (the intake seam)."""
+        row = await self._pool.fetchrow(
+            "SELECT * FROM call_bot.lab_sends WHERE topic_thread_id=$1", thread_id
+        )
+        return LabSend.model_validate(dict(row)) if row is not None else None
+
+    async def read_snapshot(self, send_id: int) -> LabSnapshot:
+        """Validate the typed snapshot off the jsonb column (DB = source of truth)."""
+        row = await self._pool.fetchrow(
+            "SELECT snapshot FROM call_bot.lab_sends WHERE id=$1", send_id
+        )
+        if row is None:
+            msg = f"lab_send {send_id} not found"
+            raise ValueError(msg)
+        return LabSnapshot.model_validate(row["snapshot"])
+
+    async def write_intake(
+        self,
+        send_id: int,
+        snapshot: LabSnapshot,
+        events: list[tuple[LabEventType, dict[str, Any], int | None]],
+    ) -> None:
+        """ONE txn: lock the send row (serialize concurrent record_analysis for the
+        same send), persist the new snapshot, append each event."""
+        async with self._pool.acquire() as conn, conn.transaction():
+            await conn.fetchval(
+                "SELECT id FROM call_bot.lab_sends WHERE id=$1 FOR UPDATE", send_id
+            )
+            await conn.execute(
+                "UPDATE call_bot.lab_sends "
+                "SET snapshot=$2, last_activity_at=now() WHERE id=$1",
+                send_id,
+                snapshot.model_dump(mode="json"),
+            )
+            for event_type, payload, created_by in events:
+                await self._insert_event(
+                    conn,
+                    send_id=send_id,
+                    event_type=event_type,
+                    created_by=created_by,
+                    payload=payload,
+                )
+
+    async def enqueue(
+        self,
+        *,
+        send_id: int,
+        file_id: str,
+        file_kind: str,
+        thread_id: int,
+        reply_message_id: int,
+        category: str,
+    ) -> int:
+        """Park a file for retry (Claude down). Returns the queue row id."""
+        return await self._pool.fetchval(
+            """
+            INSERT INTO call_bot.lab_intake_queue
+                (send_id, file_id, file_kind, thread_id, reply_message_id, category)
+            VALUES ($1, $2, $3, $4, $5, $6)
+            RETURNING id
+            """,
+            send_id,
+            file_id,
+            file_kind,
+            thread_id,
+            reply_message_id,
+            category,
+        )
+
+    async def claim_due(self, *, now: datetime, limit: int = 5) -> list[QueueRow]:
+        """Due queued rows, skipping rows another poller already holds."""
+        rows = await self._pool.fetch(
+            """
+            SELECT id, send_id, file_id, file_kind, thread_id,
+                   reply_message_id, attempts, category
+            FROM call_bot.lab_intake_queue
+            WHERE status='queued' AND next_attempt_at <= $1
+            ORDER BY next_attempt_at
+            LIMIT $2
+            FOR UPDATE SKIP LOCKED
+            """,
+            now,
+            limit,
+        )
+        return [QueueRow(**dict(r)) for r in rows]
+
+    async def bump_attempt(self, queue_id: int, next_attempt_at: datetime) -> None:
+        await self._pool.execute(
+            "UPDATE call_bot.lab_intake_queue "
+            "SET attempts=attempts+1, next_attempt_at=$2 WHERE id=$1",
+            queue_id,
+            next_attempt_at,
+        )
+
+    async def mark_done(self, queue_id: int) -> None:
+        await self._pool.execute(
+            "UPDATE call_bot.lab_intake_queue SET status='done' WHERE id=$1", queue_id
+        )
+
+    async def mark_dead(self, queue_id: int) -> None:
+        await self._pool.execute(
+            "UPDATE call_bot.lab_intake_queue SET status='dead' WHERE id=$1", queue_id
+        )
 
     async def _transition(
         self,

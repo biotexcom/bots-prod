@@ -72,6 +72,7 @@ async def db_pool(test_pool: asyncpg.Pool) -> asyncpg.Pool:
 async def _delete_lab_data(pool: asyncpg.Pool) -> None:
     """Delete lab test data in FK-safe order (events reference sends)."""
     async with pool.acquire() as conn:
+        await conn.execute("DELETE FROM call_bot.lab_intake_queue")
         await conn.execute("DELETE FROM call_bot.lab_events")
         await conn.execute("DELETE FROM call_bot.lab_sends")
 
