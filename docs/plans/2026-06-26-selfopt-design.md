@@ -1,7 +1,7 @@
 # SELFOPT — nightly self-optimization on a prod-clone — Design
 
 **Date:** 2026-06-26
-**Status:** concept (discussion with Ruslan 2026-06-26). Infrastructure (LAB server, prod-mirror deploy, Langfuse, logging-timings) can start in PARALLEL now — it needs no conduit, and real data already exists (the potential normalizer is live in prod). The optimization coverage matures as the conduit adds more brains. Decisions taken 2026-06-26 are in §10.
+**Status:** concept (discussion with Ruslan 2026-06-26). Infrastructure (LAB server, dev-env lift, Langfuse, logging-timings) can start in PARALLEL now — it needs no conduit, and real data already exists (the potential normalizer is live in prod). The optimization coverage matures as the conduit adds more brains. Decisions taken 2026-06-26 are in §10.
 **Owner gate:** nothing reaches PROD without Ruslan's explicit "yes". This is absolute, on every axis.
 
 > **For a fresh session:** this file is the agreed concept, cleaned of duplicates and vague wording.
@@ -10,7 +10,7 @@
 
 ## 1. What SELFOPT is
 
-A second server (**LAB**) that is a **full copy of PROD** (same code build, same setup, fresh prod data copied daily). Next to the running copy sits an **optimizer project**: a Claude **conductor** that wakes up nightly, looks at real production data, finds one concrete thing to improve, fixes it in an isolated sandbox, **proves the fix on the prod-copy with real data**, and brings Ruslan a summary with real examples. Ruslan is the only one who decides whether it goes to PROD.
+A second server (**LAB**) that runs **PROD's code** (the `main` build) as Ruslan's remote dev environment and ingests **real production dialogues** (streamed in continuously). Next to it sits an **optimizer project**: a Claude **conductor** that wakes nightly, looks at the real dialogues, finds one concrete thing to improve, fixes it in an isolated sandbox, **proves the fix by replaying real recorded cases**, and brings Ruslan a summary with real examples. Ruslan is the only one who decides whether it goes to PROD. (A full prod-DATA replica + end-to-end stack is added later for Axis B, §10.8.)
 
 The conductor reuses the project's own development cycle (Design→Plan→Execute→Post-work) and the project's own skills/rules as its operating manual. The only thing it cannot do is merge to PROD — that is always a human click.
 
@@ -18,18 +18,18 @@ The conductor reuses the project's own development cycle (Design→Plan→Execut
 
 ```
 PROD (source of truth)
-  → LAB = full copy of PROD (code build identical; prod DATA copied every day; PII handling = open decision, §13.2)
+  → LAB = PROD's code (`main`) as a dev env + real prod dialogues (via Langfuse); a prod-DATA DB replica is Axis-B; PII handling = open decision, §13.2
   → conductor (Claude) picks ONE improvement slice for the night
   → isolated git-worktree sandbox: runs Design→Plan→Execute→Post-work on that one slice
       (or a tournament: several variants, judge picks the best)
-  → prove it on the prod-copy: real data, full assembled build, all tests green
+  → prove it by replaying real recorded dialogues, full assembled build, all tests green
   → winners stay on the LAB/DEV branch automatically; losers are git-rolled-back
   → ONE message to Ruslan: "fixed X, here is why, here are real examples, all tests green — merge? [yes/no]"
   → Ruslan says yes → merge to PROD (human, by hand). Next daily sync → LAB == PROD again.
 ```
 
 Key properties:
-- **LAB == PROD.** Same code, same build. Only the data is refreshed daily. So a fix proven on LAB behaves identically on PROD — no "works in test, breaks in prod" gap.
+- **LAB code == PROD code.** LAB runs PROD's `main` build; real dialogues stream in continuously (a prod-DATA DB replica is Axis-B). So a fix proven by replaying real cases on LAB behaves identically on PROD — no "works in test, breaks in prod" gap.
 - **One human touch per cycle:** the final yes/no. Everything else is automatic.
 - **Isolation:** each night's work happens in its own sandbox (git worktree); a bad attempt cannot touch the running copy or other slices.
 
@@ -37,7 +37,7 @@ Key properties:
 
 This is the only thing we implement first. It is the safe polygon: it changes **words the bot says** (the normalizer brain), not the running code, and it has a real, measurable metric.
 
-**The first build is LEANER than the full mirror:** Axis A **replays recorded dialogues straight into the normalizer code** → it needs NO live bot, Telegram webhook, test-bot, separate domain, or Unitalk. That isolation apparatus (§10.8 🔴, §10.11 endpoint) is only for the OPTIONAL live-bot scenario and Axis B. So phase 1 = trace store + judge + normalizer-replay + optimizer. See §13.4.
+**The first build is LEANER than a prod replica:** the optimizer **replays recorded dialogues straight into the normalizer code** → its testing needs no live bot at all. Phase 1 still lifts Ruslan's existing **dev** stack to the server (dev bot + DuckDNS for the webapp form, §10.8) — but with NO prod-DATA replica and NO prod token; that end-to-end prod mirror is Axis-B. So phase 1 = dev env + (later) trace store + judge + normalizer-replay + optimizer. See §13.4.
 
 ### 3.0 Logging-first (precondition — do this before optimizing anything)
 Rule: **if the system cannot see something, the first improvement is always to add logging for it.** Logging must be convenient for both Ruslan (read it, pull it, understand it) and the LAB conductor (see every button, every reply, timings). More information is never a problem.
@@ -96,7 +96,7 @@ Because LAB is a **full prod build** (same Docker, setup script assembles the br
 - on real manager dialogues;
 - in the real environment (same DB, same ACTION/HISTORY/CURRENT STATE blocks).
 
-What passes on LAB will behave identically on PROD. This is what makes the human gate reliable: Ruslan approves a result already proven on a prod-copy with real examples, not a promise.
+What passes on LAB will behave identically on PROD. This is what makes the human gate reliable: Ruslan approves a result already proven by replaying real recorded examples, not a promise.
 
 ## 6. PARKED for later (kept on purpose — do NOT build first)
 
@@ -128,22 +128,22 @@ Genuinely still open:
 ## 10. Decisions taken (2026-06-26, discussion with Ruslan)
 
 ### 10.1 LAB server
-- **Decided (2026-06-26): take a proper box up front, budget ~$100/mo.** One server hosts EVERYTHING: full repo + prod-copy stores + Langfuse + Claude sessions + the PyCharm remote backend (Ruslan develops ON it — §10.12). No home computer needed.
-- **Target ≥32 GB RAM** so it all fits (Langfuse v3 alone = 6 containers incl. ClickHouse, ~8–16 GB; plus prod-copy postgres/redis, per-experiment bot container, ~3–4 Claude sessions, and the PyCharm backend ~2–4 GB). 16 GB is NOT enough (§13.3).
+- **Decided (2026-06-26): take a proper box up front, budget ~$100/mo.** One server hosts EVERYTHING: full repo + dev stores + Langfuse + Claude sessions + the PyCharm remote backend (Ruslan develops ON it — §10.12). No home computer needed.
+- **Target ≥32 GB RAM** so it all fits (Langfuse v3 alone = 6 containers incl. ClickHouse, ~8–16 GB; plus dev postgres/redis + the dev bot, ~3–4 Claude sessions, and the PyCharm backend ~2–4 GB). 16 GB is NOT enough (§13.3).
 - **Concrete pick:** Hetzner **CPX51** (16 vCPU / 32 GB / 360 GB, ~€54/mo) as the baseline, OR a Hetzner **dedicated AX-line** (Ryzen, 64 GB, ~€50–60/mo) for more headroom — both inside the $100 budget with room for the token spend. Final SKU locked at the infra Design step.
 - **Why not AWS:** AWS price is for SLA / managed services / global redundancy that this batch+dev box does not need. PROD stays on AWS (managers depend on it); LAB does not.
 - **Cost reality:** hardware (~$60–100/mo) is the SMALL part. The real, variable cost is **Claude API tokens** (Opus judge + optimizer) — they hit the $200/mo Agent-SDK pool and must be capped (sample, not full-day replay).
 - Provider need not match PROD — the Docker image is portable.
 
 ### 10.2 Timing — parallel track
-Infra can start now, in parallel with the medtrack work, because it needs no conduit data and the potential normalizer is already live (so the diary grows from day one). Build order: raise LAB server → deploy a 100% prod-mirror (same Docker, setup script, daily DB copy) → stand up Langfuse (captures live dialogues immediately) → add logging-timings. Then the Axis-A optimization loop starts, beginning with logs.
+Infra can start now, in parallel with the medtrack work, because it needs no conduit data and the potential normalizer is already live (so the diary grows from day one). Build order: raise LAB server → lift the local dev env (dev stack, same Docker/setup; NO prod-data copy) → stand up Langfuse (captures live dialogues immediately) → add logging-timings. Then the Axis-A optimization loop starts, beginning with logs.
 
 ### 10.3 Optimizer brain layers (three roles)
 
-Folder layout on the LAB server — the prod copy plus a NEW optimizer project beside it:
+Folder layout on the LAB server — the repo clone plus a NEW optimizer project beside it:
 ```
 LAB-server/
-├── bots-prod-copy/                  # full copy of PROD (identical code)
+├── bots/                            # git clone, code identical to PROD (`main`); runs as the DEV stack
 │   ├── CLAUDE.md                    # project DEV rules            → read by BUILDER ③
 │   ├── .claude/rules/*              # (how to write code)          → read by BUILDER ③
 │   ├── docs/.../system/normalizer/* # normalizer brain SOURCE      → rewritten by GEPA (TARGET ②)
@@ -193,15 +193,15 @@ Why a separate store (not the prod DB): the prod DB serves managers live and mus
 ### 10.5 Data sync mechanism: PROD → LAB (two separate flows)
 PROD logs use the **journald** driver, capped at **~10 GB** on the host (`SystemMaxUse=10G`; queried via `journalctl -t bots-api`). Crucially that journal is a **ring buffer** — once full, old entries are overwritten, so PROD keeps only a short recent window. Therefore "copy it once" does NOT work; data must be shipped OUT before it rotates and accumulated on LAB.
 
-Two flows, different mechanisms:
-- **① DB (events + snapshots) → full daily dump (no deltas needed).** The DB is small, so each nightly `pg_dump` is a COMPLETE snapshot — no "initial full + daily delta" needed; every dump stands alone. Already exists: `deployment/backup/backup.sh` → `pg_restore` on LAB, PII-strip on import. (Switch to streaming/logical replication only if the DB ever grows large.)
-- **② Logs (dialogue + behaviour + timings) → ship out, do not snapshot the ring buffer.**
-  - Normalizer dialogues → emitted **live to Langfuse** at each call → already present on LAB, no copy job at all (the primary path for the human-phrasing axis).
-  - Behaviour / timings → **initial backfill + daily incremental via a journald CURSOR** (not `--since yesterday`, which can drop/duplicate at day boundaries): first run takes whatever is in the buffer and saves the cursor; each night `journalctl --after-cursor=<saved> -o json` returns ONLY new entries since last time → append to the LAB store → save the new cursor. Alternative: a continuous shipper (Vector/Loki) streaming journald into the LAB store.
+What Axis A (the first build) needs from PROD = **the real normalizer dialogues + timings**, NOT a DB copy:
+- **Normalizer dialogues → emitted live to Langfuse** at each call → present on LAB, no copy job at all (the primary path for the human-phrasing axis).
+- **Behaviour / timings → initial backfill + daily incremental via a journald CURSOR** (not `--since yesterday`, which can drop/duplicate at day boundaries): first run takes whatever is in the buffer and saves the cursor; each night `journalctl --after-cursor=<saved> -o json` returns ONLY new entries → append to the LAB store → save the new cursor. Alternative: a continuous shipper (Vector/Loki).
 
-One nightly job on LAB does all three: `git pull` (code/tests/docs/.claude) → fetch latest `pg_dump` → restore+PII-strip; `journalctl --after-cursor` → append new logs → save cursor; (dialogues already streamed into Langfuse).
+**Prod DB copy = Axis-B only (not phase 1).** When the optimizer starts changing CODE (Axis B), add the nightly full `pg_dump` → `pg_restore` + PII-strip on LAB (already exists: `deployment/backup/backup.sh`; the DB is small so each dump stands alone, no deltas). Phase 1 / Axis A runs on dev/test data and never imports prod rows.
 
-**Trigger model — Ruslan-controlled, not a blind cron (decided 2026-06-26).** Ruslan **manually starts/stops** the optimizer from his remote access (a `selfopt on` / `selfopt off` command or a Telegram button that sets an "enabled" flag) — typically when he finishes his day and pushes. While enabled it runs **autonomously**; he is not in the loop until the morning review. He controls when it runs because HE is the one who knows he is done editing — this human start IS the primary conflict separation (§10.10), stronger than guessing a quiet hour. **Notifications → Telegram:** progress + per-PR summary + "ready to merge" links, so he reads on his phone and decides what to merge. The **data-sync job** (§10.5 ① ② ③: `git pull`, `pg_dump`→restore+strip, journald cursor) still runs on a plain **systemd timer** (e.g. nightly, `Persistent=true`) independent of the optimizer — keeping the prod-copy fresh is mechanical and always-on; only the *optimization* run is gated by Ruslan's switch. The sync job stays robust: idempotent, `flock` lock (no overlap), save the journald cursor ONLY after a successful import, errors → Telegram error topic.
+So the nightly sync job does: `git pull` (code/tests/docs/.claude) → `journalctl --after-cursor` → append new logs → save cursor; (dialogues already streamed into Langfuse). The `pg_dump` step joins only when Axis B begins.
+
+**Trigger model — Ruslan-controlled, not a blind cron (decided 2026-06-26).** Ruslan **manually starts/stops** the optimizer from his remote access (a `selfopt on` / `selfopt off` command or a Telegram button that sets an "enabled" flag) — typically when he finishes his day and pushes. While enabled it runs **autonomously**; he is not in the loop until the morning review. He controls when it runs because HE is the one who knows he is done editing — this human start IS the primary conflict separation (§10.10), stronger than guessing a quiet hour. **Notifications → Telegram:** progress + per-PR summary + "ready to merge" links, so he reads on his phone and decides what to merge. The **data-sync job** (`git pull` + journald cursor; the `pg_dump` joins at Axis B) still runs on a plain **systemd timer** (e.g. nightly, `Persistent=true`) independent of the optimizer — keeping the LAB data fresh is mechanical and always-on; only the *optimization* run is gated by Ruslan's switch. The sync job stays robust: idempotent, `flock` lock (no overlap), save the journald cursor ONLY after a successful import, errors → Telegram error topic.
 
 ### 10.6 Supervision & failure recovery (who watches the sessions)
 The **conductor is the supervisor** (+ a watchdog loop) — it launches workers AND tracks them, not fire-and-forget.
@@ -229,49 +229,34 @@ The **conductor is the supervisor** (+ a watchdog loop) — it launches workers 
   - Claude transcripts in `~/.claude/projects/*.jsonl` accumulate → set `cleanupPeriodDays` low (e.g. 7) + periodic `rm` (the existing claude-sdk-memory practice: `rm /app/.claude/projects` + `cleanupPeriodDays:7`).
   - Docker build artifacts from per-experiment images/containers → `docker system prune -f`.
   - Stale worktrees → remove; per-worktree `.venv`/caches → drop.
-  - **KEEP only the value:** the diary (Langfuse) + the DB copy. Everything else is disposable.
+  - **KEEP only the value:** the diary (Langfuse) + the dev stores. Everything else is disposable.
 
 **Honest caveat:** PROD's journal is a 10 GB ring buffer, so the first backfill can only grab what is CURRENTLY in the buffer (the recent window) — logs older than that are already overwritten and unrecoverable. The diary therefore starts "from go-live" and grows forward; deep history cannot be back-filled.
 
 **LAB log storage is NOT a 10 GB cap.** PROD's 10 GB is a rotating buffer; the LAB history store is **append-only and grows forever** (it IS the diary). Size LAB disk for growth (CPX41's 240 GB SSD has headroom), not for a fixed 10 GB.
 
-### 10.8 What runs on the LAB server (three things side by side)
+### 10.8 What runs on the LAB server
+**Phase 1 = lift-and-shift the CURRENT local dev environment onto the server (1:1), THEN build SELFOPT on top.** Nothing new is invented for phase 1 — it is exactly what Ruslan runs locally today (`ENV=test`: `bots_dev` Postgres, local Redis, the bot via uvicorn), just on a persistent box he reaches remotely (PyCharm Gateway, §10.12). "First transfer everything that's here; then write the rest above it."
 ```
 LAB server (Hetzner)
-├── 1) FULL repo (git clone, like the dev machine): code + tests + docs/ + .claude/ + deployment/
-│        └─ the bot stack is brought up FROM this clone
-├── 2) Stores running 24/7 (the data tests run against): postgres (daily PII-stripped copy of prod's DB) + redis
-├── 3) Langfuse — its own Docker stack (dialogues shipped live from prod)
-├── 4) optimizer/ — separate project (conductor + judge + GEPA)
-└── (per experiment) bot container (api) — built & run FROM A BRANCH to test, then torn down; ISOLATED (see below)
+├── 1) FULL repo (git clone of `main`): code + tests + docs/ + .claude/ + deployment/
+├── 2) Dev stores: Postgres (`bots_dev`, TEST data — NOT a prod-data copy) + Redis
+├── 3) The DEV bot running (like the local `.env.test` run) — Ruslan develops AND sees the webapp form
+├── 4) Langfuse — its own Docker stack (real prod dialogues stream in)   ← added at the capture phase
+└── 5) optimizer/ — separate project (conductor + judge + loop)          ← the SELFOPT build, on top
 ```
-Only the **stores** (postgres copy + redis + Langfuse) run continuously. The **bot itself is NOT a 24/7 service** — it is built & run per experiment to test a candidate, then torn down. Test dialogues come from Langfuse (shipped from prod), so LAB needs no always-on bot to generate them.
+**ngrok → DuckDNS + Caddy (the ONE external piece Ruslan wants).** Local dev uses ngrok for the public HTTPS that the Telegram webhook + the webapp Mini App form need. On the persistent server, swap ngrok for a **DuckDNS subdomain + its own Caddy** (auto-SSL) — a stable URL to open the form. Same routes as local: `/webhook/telegram`, `/webhook/unitalk`, `/webapp`, optionally the Langfuse UI. Open 80/443 on the firewall.
 
-**LAB needs the repo AND containers — not "only a container".** The container is just how the bot is RUN for a test; you still need the repo on disk (to edit, `git`, `pytest`, and build from) plus the running stores (the test data). One repo clone; containers are build artifacts of it.
+**Isolation is ALREADY solved — reuse the EXISTING dev bot, no new BotFather bot.** Ruslan's local dev already runs a separate **dev bot token** + a `CALL_END_TEST` Unitalk action (see `dev-setup.md`). LAB reuses THAT dev config, so it can never steal prod's Telegram delivery (different token) and Unitalk already fans out to multiple destinations. The only hard rules: **never put the PROD bot token / prod secrets on LAB** (booting with the prod token would re-point Telegram via `set_webhook` and starve prod), and never give LAB credentials to PLACE real calls.
 
 **Build → branch → merge flow (yes — it builds in a branch, then we merge):**
 1. Optimizer creates a NEW git branch off `main` (a worktree).
 2. Applies the change on that branch.
 3. Tests it: a **brain** change (Axis A) needs NO image rebuild — the brain is text files, so it just re-runs the setup script + the normalizer + `pytest`; a **code** change (Axis B) builds a container from the branch and runs it.
-4. Runs against the 24/7 stores + recorded dialogues → `pytest` + judge.
+4. Runs against the recorded dialogues (Langfuse) + the dev stores → `pytest` + judge. (A brain change needs no running bot at all — it replays into the normalizer; the dev bot stays up only for Ruslan's own development + form.)
 5. Wins → summary to Ruslan → **Ruslan merges the PR into `master`** (NOT `main` — `main` is touched only by his own `master → main` deploy) → the change reaches prod on his next normal `master → main` deploy. The optimizer only touches "quiet" files not in `main..master` (§10.10), so the merge into `master` is clean.
 
-The per-experiment bot is ephemeral (built → run → torn down); only the stores stay up.
-
-**🔴 CRITICAL — the LAB bot must be ISOLATED (or it breaks PROD):**
-- **Telegram webhook / token.** One bot token has exactly ONE delivery address; `setWebhook(url)` OVERWRITES it (no two addresses). The bot's own startup auto-calls `bot.set_webhook(...)` (`main.py` lifespan step 7), so simply booting LAB with the PROD token would re-point Telegram to LAB and starve prod (managers' messages go silent on prod). **Fix (recommended): create a separate throwaway test bot via BotFather — its OWN token.** Different token = fully independent; LAB cannot touch prod's delivery even by accident, and can register its own webhook / be poked interactively. (Weaker alternative: same token but never call `set_webhook` on LAB — fragile, one accidental call kills prod.) Note: core SELFOPT testing replays recorded dialogues straight into the code, so it may not need a live bot at all — but a separate test bot removes the whole risk class for ~0 cost.
-- **Unitalk — receiving is safe (it fans out); only block OUTBOUND calls.** Unlike Telegram, Unitalk supports MULTIPLE webhook destinations: prod already has `CALL_END` → prod and `CALL_END_TEST` → an ngrok dev URL, both firing. So LAB just adds a third action `CALL_END_LAB` → LAB's `/webhook/unitalk` — both prod and LAB receive, no conflict. The only risk is giving LAB credentials to PLACE real calls — do NOT.
-- **NO prod secrets** that would let LAB act as prod.
-- **PII stripped** from the copied data.
-
-**Public endpoint for the LAB test bot.** A Telegram webhook needs a public HTTPS URL with a valid cert → LAB needs **one separate subdomain** (e.g. `bots-lab.duckdns.org`) served by its **own Caddy** (same auto-SSL pattern as prod's `caddy-duckdns`). That single LAB domain serves everything via Caddy routes: Telegram (`/webhook/telegram`), Unitalk (`/webhook/unitalk`), optionally the Langfuse UI. Open ports 80/443 on the Hetzner firewall. Caveat: prod's DuckDNS has been flaky (see the DNS crash-loop incident) — a cheap real domain is more reliable for LAB, though a DuckDNS subdomain works to start. (ngrok works too, like the current local dev, but a subdomain+Caddy is cleaner for a persistent box.)
-
-The LAB bot exists so the optimizer can run the REAL code on REAL data end-to-end — not to serve managers. It is "like prod" but in **sandbox mode**.
-
-What to send to LAB vs not:
-- **Send:** the whole repo (git); the daily PII-stripped DB dump; the daily log delta.
-- **Do NOT send / must differ:** the live Telegram webhook, live Unitalk tokens, prod secrets that make LAB act as prod, raw PII.
-- **Installed fresh on LAB (not "sent"):** Langfuse, the optimizer project, Claude CLI auth, the systemd timer.
+**No prod-DATA mirror in phase 1 (it is an Axis-B concern, parked §6).** Copying the real prod Postgres and running a prod-equal stack buys end-to-end testing of CODE changes on realistic data — that is Axis B. Axis A (the first build) needs only the **real prod dialogues** (streamed to Langfuse, independent of any DB copy) + the code + `pytest`, run on dev/test data exactly like local. So phase 1 carries no `pg_dump` of prod, no PII import, no per-experiment prod-mirror. DuckDNS caveat: prod's DuckDNS has been flaky (DNS crash-loop incident) — a cheap real domain is steadier for a persistent box, but a DuckDNS subdomain works to start.
 
 ### 10.9 Concrete sync map (verified against `.gitignore` / `.dockerignore`)
 You do NOT hand-pick folders — `git pull` brings every tracked file; gitignored things are regenerated or skipped.
@@ -279,11 +264,11 @@ You do NOT hand-pick folders — `git pull` brings every tracked file; gitignore
 |---|---|---|
 | Code: `ad_telegram/ call_bot/ db/ deployment/ docs/ lab/ libs/ potential/ qa/ scripts/ tests/ webapp/` + `.claude/ .github/` + root files | **yes** | `git pull` (one shot) |
 | Generated brains: `potential-normalizer/ qa-assistant/ lab-operator/ document-reader/` | no (gitignored) | rebuild via `scripts/setup_*.sh` on LAB |
-| Secrets: `.env`, `.env.test`, `*credentials*.json` | no | provision a LAB-only `.env` (test-bot token, no prod secrets) |
-| PII data: `contacts/` | no | NOT copied (PII; real data rides the PII-stripped `pg_dump`) |
+| Secrets: `.env`, `.env.test`, `*credentials*.json` | no | provision a LAB-only `.env` (reuse the existing DEV bot token, no prod secrets) |
+| PII data: `contacts/` | no | NOT copied (PII). Phase 1 runs on dev/test data; a prod-data `pg_dump` is Axis-B only |
 | Caches / venv: `__pycache__ .venv .mypy_cache .ruff_cache .pytest_cache` | no | recreated (`uv sync` for `.venv`) |
 
-LAB bring-up: `git pull` (main) → `uv sync` → `scripts/setup_*.sh` → LAB `.env` → DB+logs via §10.5 → `contacts/` skipped.
+LAB bring-up (phase 1): `git pull` (main) → `uv sync` → `scripts/setup_*.sh` → LAB `.env` (dev) → dev Postgres via migrations + Redis → DuckDNS+Caddy (replaces ngrok). Real prod dialogues arrive later via Langfuse (§10.5); a prod-DB `pg_dump` is Axis-B only.
 
 **LAB tracks PROD (`main`), NOT the dev laptop.** LAB mirrors what is actually deployed (branch `main`), so the optimizer improves the REAL running system — never half-finished local work. Local edits live on `master`/uncommitted and are NOT pulled to LAB. They reach LAB only after the normal flow: local `master` → merge to `main` (= deploy) → next nightly `git pull main` on LAB picks them up. No laptop→LAB copy exists or is wanted.
 
@@ -309,7 +294,7 @@ So the optimizer only works in "quiet" areas Ruslan is not touching and that are
 Any single layer can slip and the next one catches it. Summary: `main` = what to fix; `master` + backlog = the "do not touch" map; night window + activity guard + push-by-evening + human gate = reliable separation.
 
 ### 10.11 What lives on LAB: the FULL repo (git), not the prod image
-PROD deploys only a **Docker image** — the runtime subset (Python code + deps); it does NOT contain tests, `docs/`, `.claude/`, or dev tooling. The optimizer needs the WHOLE development environment (run `pytest`, read brains in `docs/`, read rules/skills in `.claude/`, write Design→Plan→Execute, open PRs). So LAB holds a **full git clone of the repo — everything, exactly like the dev machine** — and the prod-equal bot container is built/run FROM that clone per experiment (see §10.8), not kept up 24/7. One clone serves both: the full tree the optimizer edits/tests, and the source the test container is built from.
+PROD deploys only a **Docker image** — the runtime subset (Python code + deps); it does NOT contain tests, `docs/`, `.claude/`, or dev tooling. The optimizer needs the WHOLE development environment (run `pytest`, read brains in `docs/`, read rules/skills in `.claude/`, write Design→Plan→Execute, open PRs). So LAB holds a **full git clone of the repo — everything, exactly like the dev machine**. The bot that runs from it is Ruslan's **dev** instance (§10.8); a prod-equal end-to-end container is an Axis-B add-on, not phase 1. One clone serves both: the full tree the optimizer edits/tests, and the source any container is built from.
 
 "Equal to PROD" = the LAB clone sits on the **same commit PROD runs** (the `main` branch / deployed tag). The optimizer experiments on **its own branches off `main`** (one per slice, in a worktree — `main` itself is never committed to). An accepted change is merged into **`master`** (the dev branch) and reaches prod via Ruslan's normal `master → main` deploy — so `main` keeps its single gate. (Dev machine is on `master`; PROD on `main`; the LAB prod-copy tracks `main`.)
 
@@ -317,10 +302,10 @@ Sync by file type:
 | What | Same as | Sync mechanism |
 |---|---|---|
 | Source (code + tests + `docs/` + `.claude/`) | the dev machine (full repo) | **git** — `git clone` / `git pull`, checkout PROD's commit (`main`) |
-| Running prod-equal bot | PROD runtime | `docker compose up` FROM that clone |
+| Running bot | local DEV stack (phase 1); prod-equal end-to-end = Axis-B | `docker compose up` FROM that clone |
 | Generated files (`potential-normalizer/` etc., gitignored) | — | run the **setup script** on LAB (regenerated, not synced) |
-| Secrets (`.env`) | PROD | provisioned out-of-band, never in git |
-| DB data + logs | PROD data | the §10.5 pipeline (`pg_dump` + journald cursor + Langfuse) |
+| Secrets (`.env`) | dev (reuse dev bot token, no prod secrets) | provisioned out-of-band, never in git |
+| Logs + dialogues | PROD | journald cursor + Langfuse (§10.5); prod-DB `pg_dump` = Axis-B |
 
 All source files sync via **git** (already version-controlled — nothing custom). Generated files are rebuilt by the setup script. Secrets are provisioned separately. Data/logs use §10.5.
 
@@ -333,7 +318,7 @@ Decided 2026-06-26: the same box is **both** the night optimizer **and** Ruslan'
 
 ## 11. Build phases (each its own Design→Plan→Execute→Post-work)
 Yes — the build runs through the normal project cycle. Estimated **~5–6 phases** for the first build (Axis A + infra); the exact split is locked at the first Design step.
-1. **LAB infra** — raise the Hetzner server, deploy a 100% prod-mirror (same Docker/compose), daily PII-stripped DB sync. (ops; little/no main-repo code)
+1. **LAB infra = lift the local dev env to the server (1:1)** — raise the Hetzner box, `git clone` (`main`) + `uv sync` + setup scripts + LAB `.env` (reuse the dev bot token), bring up the dev stack (dev Postgres + Redis + the dev bot) exactly like local, swap **ngrok → DuckDNS + Caddy** so the webapp form is reachable, harden access (SSH key-only, firewall). No prod-data mirror (that is Axis B). (ops; little/no main-repo code)
 2. **Logging-first** — add timings to behaviour capture (`BehaviourLogMiddleware`) so the judge has time-on-action data. (main-repo code phase)
 3. **Capture** — stand up Langfuse on LAB; wire the normalizer calls to emit traces; build the eval dataset (the diary).
 4. **Judge** — DeepEval + Opus 4.8 scoring (correctness + human-phrasing); auto-generate a regression test from every fixed case.
@@ -352,9 +337,9 @@ Architecture/ops are solid; these are the genuine holes a fresh web check surfac
 
 2. **PII — a DECISION, not "stripped".** Scope: the structured DB columns (name/phone) are stripped either way (cheap, no judge signal lost — `backup.sh` already does it). The open decision is only the **free-text dialogue** the judge reads (logs → Langfuse). Two facts collide: `logging.md` rule #2 deliberately logs PII in full, and that dialogue is free-text medical prose where reliable stripping is hard AND degrades the dialogue the judge learns from. Options: **(A) keep PII, secure the LAB** (private box, disk encryption, no public access beyond the webhook, short retention) — consistent with the logging stance; **(B) Langfuse client-side masking** (regex inline + NER worker, `mask_otel_spans`, before data leaves the app) + keep-within-boundary + auto-delete ~4 weeks — industry standard, risks fidelity. Pick A or B before any prod data reaches LAB.
 
-3. **Langfuse v3 is RAM-heavy — RESOLVED by sizing (§10.1).** It is 6 containers (web, worker, Postgres, ClickHouse, Redis, MinIO) wanting ~8–16 GB alone (ClickHouse heavy), which is why 16 GB was too tight. Decision: take a ≥32 GB box (~$100 budget) so Langfuse + prod-copy + Claude sessions + PyCharm backend all co-locate. Fallback if memory still bites: Langfuse on its own box, or a lighter trace store (Langfuse v2 / Postgres-jsonb) for the MVP.
+3. **Langfuse v3 is RAM-heavy — RESOLVED by sizing (§10.1).** It is 6 containers (web, worker, Postgres, ClickHouse, Redis, MinIO) wanting ~8–16 GB alone (ClickHouse heavy), which is why 16 GB was too tight. Decision: take a ≥32 GB box (~$100 budget) so Langfuse + dev stores + Claude sessions + PyCharm backend all co-locate. Fallback if memory still bites: Langfuse on its own box, or a lighter trace store (Langfuse v2 / Postgres-jsonb) for the MVP.
 
-4. **The first build is leaner than the full mirror.** Axis A replays recorded dialogues straight into the normalizer code → NO live bot, Telegram webhook, test-bot, separate domain, or Unitalk. That isolation apparatus (§10.8 🔴, §10.11) is only for the OPTIONAL live-bot scenario / Axis B. Dropping it from phase 1 removes the prod-hijack risk class entirely and shrinks phase 1 to: trace store + judge + normalizer-replay + optimizer.
+4. **First build ≠ prod mirror.** The optimizer's OWN testing needs no live bot — it replays recorded dialogues into the normalizer code. The bot that runs on LAB is Ruslan's **dev instance** (reused existing dev token + DuckDNS for the webapp form, §10.8), NOT a prod-data mirror. So phase 1 = lift the local dev env (§11.1) + later Langfuse + optimizer; the prod-DATA copy and prod-equal end-to-end stack are Axis-B (§6). The prod-hijack risk is gone by construction (dev token ≠ prod token).
 
 5. **GEPA is optional for the MVP.** The 2026-06-25 manual proof did reflective rewrite with plain `claude -p` and found+fixed 4 issues — that IS the loop. GEPA (still SOTA 2026, ~35× fewer rollouts, best when rollouts are expensive) formalizes/scales it (Pareto multi-candidate) and its proven envelope is single-module/DSPy programs — a multi-file assembled brain is at its edge. So start with the conductor's native reflective rewrite; adopt GEPA as the scale-up. The dominant lever is judge quality, not the optimizer library.
 
