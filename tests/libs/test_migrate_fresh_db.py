@@ -76,7 +76,7 @@ async def test_fresh_db_migrations_complete(fresh_db_pool: asyncpg.Pool) -> None
     applied = await fresh_db_pool.fetchval(
         "SELECT count(*) FROM call_bot.applied_migrations"
     )
-    assert applied == 20  # 17 call_bot + 2 potential + 1 lab
+    assert applied == 21  # 17 call_bot + 2 potential + 2 lab
 
     for table in (
         "contacts",
@@ -87,6 +87,7 @@ async def test_fresh_db_migrations_complete(fresh_db_pool: asyncpg.Pool) -> None
         "candidate_events",
         "lab_sends",
         "lab_events",
+        "lab_intake_queue",
     ):
         exists = await fresh_db_pool.fetchval(
             "SELECT EXISTS(SELECT 1 FROM information_schema.tables "
