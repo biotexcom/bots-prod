@@ -318,6 +318,14 @@ Decided 2026-06-26: the same box is **both** the night optimizer **and** Ruslan'
 
 ## 11. Build phases (each its own Design→Plan→Execute→Post-work)
 Yes — the build runs through the normal project cycle. Estimated **~5–6 phases** for the first build (Axis A + infra); the exact split is locked at the first Design step.
+
+**Plain-language map — 4 bricks in order, each needs the previous: SEE → COLLECT → JUDGE → FIX.** Right now NONE of them exist; this is the future work, on top of phase 1.
+- **Phase 2 = SEE** — add "stopwatch" timing to the logs (today the bot logs which button + what it replied, but not how long the manager hesitated / where they got stuck). Lets us spot where the normalizer answers badly.
+- **Phase 3 = COLLECT** — stand up Langfuse (a "diary" app): every manager↔normalizer exchange (what came in → what the bot answered) is filed into a searchable store, instead of being scattered across raw logs.
+- **Phase 4 = JUDGE** — a program (DeepEval) that asks Opus of each answer "understood correctly? phrased like a human? RU→UZ translation right?" and marks pass/fail, dropping the bad ones into an error list. ~50 examples hand-labeled by Ruslan calibrate it so it grades like he would.
+- **Phase 5 = FIX (the heart)** — at night the conductor takes one error from the list, rewrites a slice of the normalizer brain, re-runs it, the judge compares old vs new; if better → "fixed X, here are examples, merge?" → Ruslan clicks yes.
+
+Phase 1 (lift the dev env) is the foundation all four sit on. The numbered list below is the same four bricks plus that foundation:
 1. **LAB infra = lift the local dev env to the server (1:1)** — raise the Hetzner box, `git clone` (`main`) + `uv sync` + setup scripts + LAB `.env` (reuse the dev bot token), bring up the dev stack (dev Postgres + Redis + the dev bot) exactly like local, swap **ngrok → DuckDNS + Caddy** so the webapp form is reachable, harden access (SSH key-only, firewall). No prod-data mirror (that is Axis B). (ops; little/no main-repo code)
 2. **Logging-first** — add timings to behaviour capture (`BehaviourLogMiddleware`) so the judge has time-on-action data. (main-repo code phase)
 3. **Capture** — stand up Langfuse on LAB; wire the normalizer calls to emit traces; build the eval dataset (the diary).
