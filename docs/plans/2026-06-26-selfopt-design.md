@@ -51,9 +51,9 @@ The **normalizer brain** — its source files, NOT the project's dev rules. Conc
 ### 3.2 The three building blocks (all open-source, all best-in-class as of 2026)
 | Role | Tool | What it does |
 |---|---|---|
-| **Store / "diary"** | **Langfuse** (self-hosted via Docker, MIT) | Captures every manager↔normalizer dialogue (input, output, prompt version, tokens, latency, session id) into its own DB. Groups hard cases into a growing **dataset** = the regression set. The judge writes scores here automatically — Ruslan does NOT browse/tag by hand (the web UI is an optional peek). |
+| **Store / "diary"** | **Langfuse** (self-hosted via Docker, MIT) | Captures every manager↔normalizer dialogue (input, output, prompt version, tokens, latency, session id) into its own DB. Groups hard cases into a growing **dataset** = the regression set. The judge writes its scores here automatically; humans review only the uncertain cases via Telegram (§3.5), not the web UI. |
 | **Judge** | **DeepEval** harness + **Claude Opus 4.8** as the judge model (Python; fits the stack) | Scores each normalizer answer on two axes: (a) correctness — misunderstandings + RU→UZ translation (verified vs web); (b) human phrasing — plain words, no jargon, bold-on-actions. Free signal: the manager re-asking or correcting in the logs = "not human enough". Opus 4.8 is the BEST judge; "cheap judge model" was only a budget lever, not a quality one. |
-| **Optimizer** | **GEPA** (`gepa-ai/gepa`, also in DSPy; ICLR 2026) | Reads failure traces, explains in plain language WHY the brain failed, rewrites the failing brain slice, keeps a Pareto set of diverse good candidates, repeats. Beats DSPy/MIPRO by ~13% and RL by ~20% with **35× fewer runs** → directly cheaper on the Agent-SDK pool. Replaces DSPy/TextGrad/Trace — we do not use those. |
+| **Optimizer** | **GEPA** (`gepa-ai/gepa`, also in DSPy; ICLR 2026) | Reads failure traces, explains in plain language WHY the brain failed, rewrites the failing brain slice, keeps a Pareto set of diverse good candidates, repeats. Beats DSPy/MIPRO by ~13% and RL by ~20% with **35× fewer runs** → directly cheaper on the Agent-SDK pool. **MVP note:** start with the conductor's native reflective rewrite (already proven 2026-06-25); adopt GEPA as the scale-up (§13.5). |
 
 **Judge calibration is the quality bottleneck (§13.1):** the optimizer maximizes the judge's score, so a weak judge gets gamed. Calibrate against a small human-labeled golden set, use **binary pass/fail + critique (not 1–5 Likert)**, and watch **family bias** — an Opus judge over-rewards Claude-family normalizer output → consider a different-family judge (GPT/Gemini) or a mixed panel.
 
@@ -86,7 +86,7 @@ The judge first-passes everything; humans review only the **uncertain frontier**
 ## 4. Brain architecture (source split, runtime assembled)
 
 The normalizer brain is itself a `CLAUDE.md` + a `.claude/rules/` set — separate from the project-root dev rules. Two sets, same shape, different readers:
-- **Normalizer brain** — read by the live bot to understand managers and reply. Optimized by GEPA (Axis A).
+- **Normalizer brain** — read by the live bot to understand managers and reply. Optimized by the Axis-A loop (native reflective rewrite first, GEPA at scale — §13.5).
 - **Project dev rules** (`/CLAUDE.md`, `/.claude/rules/*`) — read by the developer/Claude that writes code. Touched only by Axis B (future).
 
 Source is kept **split by ownership** (mirrors the monorepo "shared → `libs/`, own → project" rule):
@@ -104,10 +104,10 @@ Do NOT merge the sources into one folder. Keep shared core + per-project specifi
 
 ## 5. Why LAB testing is trustworthy
 
-Because LAB is a **full prod build** (same Docker, setup script assembles the brain, same code, fresh data), the normalizer is tested **end-to-end exactly as in prod**, not in pieces:
+Because LAB runs the **same code as prod** (same Docker, the setup script assembles the full brain) and **replays the real recorded dialogues**, the normalizer is tested **end-to-end exactly as in prod**, not in pieces:
 - the whole assembled brain, as it really runs;
-- on real manager dialogues;
-- in the real environment (same DB, same ACTION/HISTORY/CURRENT STATE blocks).
+- on real manager dialogues (replayed from the captured input);
+- with the same ACTION/HISTORY/CURRENT STATE blocks the real bot builds.
 
 What passes on LAB will behave identically on PROD. This is what makes the human gate reliable: Ruslan approves a result already proven by replaying real recorded examples, not a promise.
 
@@ -123,16 +123,16 @@ Same engine (§2), different gate. Build only after Axis A is proven and trusted
 ## 7. Guardrails (all axes)
 - **Human PROD gate** — absolute, every axis.
 - **Real metric/judge** — never vibes; the judge + the "manager re-asked" signal.
-- **Budget cap** — the Agent-SDK $200/mo pool is shared and hard-capped. Sample dialogues (not the whole day). Note honestly: best judge (Opus 4.8) + nightly GEPA on real data is **expensive** — "best" costs more; the pool may need raising or a separate budget. Surface the cost before scaling.
-- **PII — an open DECISION (§13.2), not a settled "strip"** — naive free-text stripping degrades the dialogue the judge learns from; choose keep-PII-and-secure-LAB or Langfuse client-side masking.
+- **Budget cap** — the Agent-SDK $200/mo pool is shared and hard-capped. Sample dialogues (not the whole day). Note honestly: best judge (Opus 4.8) + nightly optimization on real data is **expensive** — "best" costs more; the pool may need raising or a separate budget. Surface the cost before scaling.
+- **PII — RESOLVED (§13.2 = option A):** keep PII + lock the box (private, encrypted, SSH-key-only, no public entry, short retention); do NOT mask. Mask only on a path to a NEW external vendor (e.g. a GPT/Gemini second judge).
 - **Every fixed case → a permanent regression test.**
 - **Brains/prompts first; code changes gated harder.**
 - **Build to the latest standard (do NOT trust frozen knowledge).** At build time, verify the current versions/APIs of Langfuse, DeepEval, GEPA via their live docs (context7 / web) before wiring. Author every optimizer brain and rule as a **skill** per the current (2026-06) `superpowers:writing-skills` / `skill-creator` standard — skills ARE the on-demand progressive-disclosure mechanism the optimizer needs.
 
 ## 8. Open questions — still open
 Resolved on 2026-06-26 (now in §10): start brick = logging-timings (§10.2); optimizer brain layers + on-demand loading (§10.3); server choice (§10.1); storage (§10.4).
-Genuinely still open:
-1. **Budget ceiling** — cap the nightly Opus-judge + GEPA spend; decide whether to lift the $200/mo Agent-SDK pool or run SELFOPT on a separate budget.
+Genuinely still open (the full resolved/open list is §13; only these two remain truly open):
+1. **Budget ceiling** — see §13.6 (cap the nightly judge + optimizer spend; lift the $200/mo Agent-SDK pool or bill SELFOPT separately).
 2. **journald → queryable** — the exact mechanism to ship behaviour/timing logs into a durable, query-friendly store (ties to the parked MCP4 «query_logs + log retention»).
 
 ## 9. Manual proof (already done)
