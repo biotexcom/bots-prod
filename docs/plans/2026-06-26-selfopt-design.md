@@ -227,9 +227,11 @@ The per-experiment bot is ephemeral (built → run → torn down); only the stor
 
 **🔴 CRITICAL — the LAB bot must be ISOLATED (or it breaks PROD):**
 - **Telegram webhook / token.** One bot token has exactly ONE delivery address; `setWebhook(url)` OVERWRITES it (no two addresses). The bot's own startup auto-calls `bot.set_webhook(...)` (`main.py` lifespan step 7), so simply booting LAB with the PROD token would re-point Telegram to LAB and starve prod (managers' messages go silent on prod). **Fix (recommended): create a separate throwaway test bot via BotFather — its OWN token.** Different token = fully independent; LAB cannot touch prod's delivery even by accident, and can register its own webhook / be poked interactively. (Weaker alternative: same token but never call `set_webhook` on LAB — fragile, one accidental call kills prod.) Note: core SELFOPT testing replays recorded dialogues straight into the code, so it may not need a live bot at all — but a separate test bot removes the whole risk class for ~0 cost.
-- **NO live Unitalk** (no real calls to real people).
+- **Unitalk — receiving is safe (it fans out); only block OUTBOUND calls.** Unlike Telegram, Unitalk supports MULTIPLE webhook destinations: prod already has `CALL_END` → prod and `CALL_END_TEST` → an ngrok dev URL, both firing. So LAB just adds a third action `CALL_END_LAB` → LAB's `/webhook/unitalk` — both prod and LAB receive, no conflict. The only risk is giving LAB credentials to PLACE real calls — do NOT.
 - **NO prod secrets** that would let LAB act as prod.
 - **PII stripped** from the copied data.
+
+**Public endpoint for the LAB test bot.** A Telegram webhook needs a public HTTPS URL with a valid cert → LAB needs **one separate subdomain** (e.g. `bots-lab.duckdns.org`) served by its **own Caddy** (same auto-SSL pattern as prod's `caddy-duckdns`). That single LAB domain serves everything via Caddy routes: Telegram (`/webhook/telegram`), Unitalk (`/webhook/unitalk`), optionally the Langfuse UI. Open ports 80/443 on the Hetzner firewall. Caveat: prod's DuckDNS has been flaky (see the DNS crash-loop incident) — a cheap real domain is more reliable for LAB, though a DuckDNS subdomain works to start. (ngrok works too, like the current local dev, but a subdomain+Caddy is cleaner for a persistent box.)
 
 The LAB bot exists so the optimizer can run the REAL code on REAL data end-to-end — not to serve managers. It is "like prod" but in **sandbox mode**.
 
