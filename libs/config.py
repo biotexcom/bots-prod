@@ -30,6 +30,21 @@ class CallBotConfig(BaseModel):
     webapp_url: str = ""
 
 
+class LabBindingConfig(BaseModel):
+    """Lab group binding (env prefix: LAB__). All-zero by default → no lab bound
+    (the registry is empty, the lab router matches no chats). A real lab is bound
+    post-phase by setting these in `.env` + enrolling the operator manager row."""
+
+    model_config = ConfigDict(frozen=True)
+
+    lab_id: int = 0
+    name: str = ""
+    group_id: int = 0
+    board_topic_id: int = 0
+    operator_telegram_id: int = 0
+    panel: str = ""
+
+
 class Settings(BaseSettings):
     """Application settings loaded from environment variables."""
 
@@ -76,6 +91,9 @@ class Settings(BaseSettings):
 
     # Call-bot domain config
     call: CallBotConfig = CallBotConfig()
+
+    # Lab group binding (medtrack lab side)
+    lab: LabBindingConfig = LabBindingConfig()
 
     @model_validator(mode="after")
     def _check_prod_required(self) -> Self:
