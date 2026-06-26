@@ -18,7 +18,7 @@ The conductor reuses the project's own development cycle (Design→Plan→Execut
 
 ```
 PROD (source of truth)
-  → LAB = full copy of PROD (code build identical; prod DATA copied every day, PII-stripped)
+  → LAB = full copy of PROD (code build identical; prod DATA copied every day; PII handling = open decision, §13.2)
   → conductor (Claude) picks ONE improvement slice for the night
   → isolated git-worktree sandbox: runs Design→Plan→Execute→Post-work on that one slice
       (or a tournament: several variants, judge picks the best)
@@ -37,6 +37,8 @@ Key properties:
 
 This is the only thing we implement first. It is the safe polygon: it changes **words the bot says** (the normalizer brain), not the running code, and it has a real, measurable metric.
 
+**The first build is LEANER than the full mirror:** Axis A **replays recorded dialogues straight into the normalizer code** → it needs NO live bot, Telegram webhook, test-bot, separate domain, or Unitalk. That isolation apparatus (§10.8 🔴, §10.11 endpoint) is only for the OPTIONAL live-bot scenario and Axis B. So phase 1 = trace store + judge + normalizer-replay + optimizer. See §13.4.
+
 ### 3.0 Logging-first (precondition — do this before optimizing anything)
 Rule: **if the system cannot see something, the first improvement is always to add logging for it.** Logging must be convenient for both Ruslan (read it, pull it, understand it) and the LAB conductor (see every button, every reply, timings). More information is never a problem.
 - The project already has 100% behavioural capture (`BehaviourLogMiddleware`): buttons, messages, popups.
@@ -52,6 +54,8 @@ The **normalizer brain** — its source files, NOT the project's dev rules. Conc
 | **Store / "diary"** | **Langfuse** (self-hosted via Docker, MIT) | Captures every manager↔normalizer dialogue (input, output, prompt version, tokens, latency, session id) into its own DB. Groups hard cases into a growing **dataset** = the regression set. The judge writes scores here automatically — Ruslan does NOT browse/tag by hand (the web UI is an optional peek). |
 | **Judge** | **DeepEval** harness + **Claude Opus 4.8** as the judge model (Python; fits the stack) | Scores each normalizer answer on two axes: (a) correctness — misunderstandings + RU→UZ translation (verified vs web); (b) human phrasing — plain words, no jargon, bold-on-actions. Free signal: the manager re-asking or correcting in the logs = "not human enough". Opus 4.8 is the BEST judge; "cheap judge model" was only a budget lever, not a quality one. |
 | **Optimizer** | **GEPA** (`gepa-ai/gepa`, also in DSPy; ICLR 2026) | Reads failure traces, explains in plain language WHY the brain failed, rewrites the failing brain slice, keeps a Pareto set of diverse good candidates, repeats. Beats DSPy/MIPRO by ~13% and RL by ~20% with **35× fewer runs** → directly cheaper on the Agent-SDK pool. Replaces DSPy/TextGrad/Trace — we do not use those. |
+
+**Judge calibration is the quality bottleneck (§13.1):** the optimizer maximizes the judge's score, so a weak judge gets gamed. Calibrate against a small human-labeled golden set, use **binary pass/fail + critique (not 1–5 Likert)**, and watch **family bias** — an Opus judge over-rewards Claude-family normalizer output → consider a different-family judge (GPT/Gemini) or a mixed panel.
 
 ### 3.3 The Axis-A loop (fully automatic until the gate)
 ```
@@ -107,7 +111,7 @@ Same engine (§2), different gate. Build only after Axis A is proven and trusted
 - **Human PROD gate** — absolute, every axis.
 - **Real metric/judge** — never vibes; the judge + the "manager re-asked" signal.
 - **Budget cap** — the Agent-SDK $200/mo pool is shared and hard-capped. Sample dialogues (not the whole day). Note honestly: best judge (Opus 4.8) + nightly GEPA on real data is **expensive** — "best" costs more; the pool may need raising or a separate budget. Surface the cost before scaling.
-- **PII-secure clone** — strip names/phones before any optimization run on the LAB copy.
+- **PII — an open DECISION (§13.2), not a settled "strip"** — naive free-text stripping degrades the dialogue the judge learns from; choose keep-PII-and-secure-LAB or Langfuse client-side masking.
 - **Every fixed case → a permanent regression test.**
 - **Brains/prompts first; code changes gated harder.**
 - **Build to the latest standard (do NOT trust frozen knowledge).** At build time, verify the current versions/APIs of Langfuse, DeepEval, GEPA via their live docs (context7 / web) before wiring. Author every optimizer brain and rule as a **skill** per the current (2026-06) `superpowers:writing-skills` / `skill-creator` standard — skills ARE the on-demand progressive-disclosure mechanism the optimizer needs.
@@ -125,7 +129,7 @@ Genuinely still open:
 
 ### 10.1 LAB server
 - **Chosen (cheaper):** Hetzner Cloud **CPX41** — 8 vCPU / 16 GB RAM / 240 GB SSD, ~€30/mo. EU, no SLA needed (batch box, no live managers).
-- **If 16 GB is tight** (prod-copy + optimizer + Langfuse together): move Langfuse to a separate small box, or scale to **CPX51** (16 vCPU / 32 GB, ~€55/mo).
+- **16 GB is NOT enough for everything together (verified, §13.3).** Langfuse v3 alone = 6 containers (web, worker, Postgres, ClickHouse, Redis, MinIO) wanting ~8–16 GB (ClickHouse is heavy). CPX41/16 GB fits the optimizer + prod-copy only. Decide: Langfuse on its OWN small box, OR bump LAB to ≥32 GB (CPX51, ~€55/mo), OR a lighter trace store.
 - **Why not AWS:** AWS price is for SLA / managed services / global redundancy that a nightly batch box does not need. PROD stays on AWS (managers depend on it); LAB does not.
 - **Cost reality:** hardware (~€30–60/mo) is the SMALL part. The real, variable cost is **Claude API tokens** (Opus 4.8 judge + GEPA) — they hit the $200/mo Agent-SDK pool and must be capped (sample, not full-day replay).
 - Provider need not match PROD — the Docker image is portable.
@@ -198,7 +202,7 @@ One nightly job on LAB does all three: `git pull` (code/tests/docs/.claude) → 
 
 **Scheduler & reliability:** run it via a **systemd timer** on LAB (more reliable than plain cron: `Persistent=true` catches up if the box was off; logs to journald; failures visible). **Time = Ruslan's deep night in Kyiv** so it never overlaps with his dev sessions — e.g. `OnCalendar=*-*-* 02:00 Europe/Kyiv` (the timer is pinned to the Kyiv zone so it tracks DST automatically). LAB takes its OWN `pg_dump` from prod at that moment (a light read) — so it does NOT depend on prod's 03:00 UTC backup schedule. Make it robust: idempotent (safe to re-run), `flock` lock (no overlapping runs), save the journald cursor ONLY after a successful import (a failure loses nothing; the re-run resumes from the last good cursor), and on error send a message to the Telegram error topic (same channel as the bot's errors).
 
-### 10.5b Supervision & failure recovery (who watches the sessions)
+### 10.6 Supervision & failure recovery (who watches the sessions)
 The **conductor is the supervisor** (+ a watchdog loop) — it launches workers AND tracks them, not fire-and-forget.
 - **State tracking:** per worker — status (running/done/failed), **session-id**, branch/worktree, last heartbeat.
 - **Health:** heartbeat/progress + a wall-clock timeout per worker (hung > X → kill).
@@ -212,7 +216,7 @@ The **conductor is the supervisor** (+ a watchdog loop) — it launches workers 
 - **Reporting:** every failure → the Telegram error topic; the morning summary lists "N ok, M failed/skipped + reasons".
 - **Who watches the conductor:** the top nightly job runs under a **systemd service** with restart-on-failure, so if the orchestrator itself dies it is brought back.
 
-### 10.5a Claude sessions on LAB & housekeeping (keep the box clean)
+### 10.7 Claude sessions on LAB & housekeeping (keep the box clean)
 - **How many sessions:** the conductor fans out parallel **git-worktree** Claude sessions — one per slice / tournament variant — capped by cores (≈ cores−2 → ~6 max on CPX41) and by the token budget. Each is a **FULL Claude Code session (like a dev's own `claude -p`), NOT a subagent** — own context, full tools, runs the whole Design→Plan→Execute→Post-work on its slice. Three levels: the **conductor** (1, orchestrator) launches the **workers** (up to ~6, full sessions); a worker may itself spawn **subagents** internally (e.g. post-work `/pr-review-toolkit` review). The 6 is a CEILING, hit only when there is enough independent work — a wide tournament of variants on one slice, or several independent "quiet" slices the same night, or many judge-found problems. Usually FEWER: 1–3 early on (Axis A only), throttled further by budget. Realistically **~3–4 comfortable** (each session also runs `pytest` + builds, which eat cores); 6 is the theoretical max — lower the cap if the box is tight.
 - **Per-session guards (standard for unattended Claude):** `--max-turns` (cap actions), a per-run budget cap, and an exit/cleanup **trap** so a crashed session still tidies up. Prevents runaways in cost and disk.
 - **Worktree cleanup is BUILT IN to Claude Code:** a worktree auto-removes when its session ends with no uncommitted/untracked/unpushed changes; background/subagent worktrees older than `cleanupPeriodDays` are swept; a live agent holds `git worktree lock` so cleanup can't remove it; stuck ones → `git worktree remove --force`.
@@ -230,7 +234,7 @@ The **conductor is the supervisor** (+ a watchdog loop) — it launches workers 
 
 **LAB log storage is NOT a 10 GB cap.** PROD's 10 GB is a rotating buffer; the LAB history store is **append-only and grows forever** (it IS the diary). Size LAB disk for growth (CPX41's 240 GB SSD has headroom), not for a fixed 10 GB.
 
-### 10.6a What runs on the LAB server (three things side by side)
+### 10.8 What runs on the LAB server (three things side by side)
 ```
 LAB server (Hetzner)
 ├── 1) FULL repo (git clone, like the dev machine): code + tests + docs/ + .claude/ + deployment/
@@ -268,7 +272,7 @@ What to send to LAB vs not:
 - **Do NOT send / must differ:** the live Telegram webhook, live Unitalk tokens, prod secrets that make LAB act as prod, raw PII.
 - **Installed fresh on LAB (not "sent"):** Langfuse, the optimizer project, Claude CLI auth, the systemd timer.
 
-### 10.6b Concrete sync map (verified against `.gitignore` / `.dockerignore`)
+### 10.9 Concrete sync map (verified against `.gitignore` / `.dockerignore`)
 You do NOT hand-pick folders — `git pull` brings every tracked file; gitignored things are regenerated or skipped.
 | Folder / type | In git? | How it reaches LAB |
 |---|---|---|
@@ -282,7 +286,7 @@ LAB bring-up: `git pull` (main) → `uv sync` → `scripts/setup_*.sh` → LAB `
 
 **LAB tracks PROD (`main`), NOT the dev laptop.** LAB mirrors what is actually deployed (branch `main`), so the optimizer improves the REAL running system — never half-finished local work. Local edits live on `master`/uncommitted and are NOT pulled to LAB. They reach LAB only after the normal flow: local `master` → merge to `main` (= deploy) → next nightly `git pull main` on LAB picks them up. No laptop→LAB copy exists or is wanted.
 
-### 10.6c Avoiding conflicts with the dev's in-flight work
+### 10.10 Avoiding conflicts with the dev's in-flight work
 LAB optimizes `main` (prod truth), but it must also be AWARE of what Ruslan is developing on `master` so it never collides. Two roles for the branches:
 - **What to improve/test = `main`** (the deployed code) — unchanged.
 - **What NOT to touch = read `master` + the backlog:**
@@ -295,7 +299,7 @@ So the optimizer only works in "quiet" areas Ruslan is not touching and that are
 **It sees `master` via `git fetch` from the REMOTE — never by reaching into the dev laptop** (laptop off / NAT / security make that unreliable; do not do it). Only committed/pushed `master` work is visible.
 
 **Defense in depth (to make conflict-safety reliable, not reliant on one trick):**
-1. **Night-only** — the optimizer runs at 04:00 UTC; Ruslan works daytime → they are separated in time (no overlap while he's in a plan/post-work session).
+1. **Night-only** — the optimizer runs at 02:00 Europe/Kyiv (§10.5); Ruslan works daytime → they are separated in time (no overlap while he's in a plan/post-work session).
 2. **Reads `master` + backlog** — respects everything pushed + planned (via `git fetch`, not the laptop).
 3. **Push-at-end-of-session hygiene** — because it runs at night, `master` only needs to be current BY NIGHT: push WIP at the end of a working session / by evening. This is the realistic rule — NOT "commit every change instantly" (too heavy). It lives in this SELFOPT design, not as a CLAUDE.md mandate.
 4. **Recent-activity guard** — before working, the optimizer checks: any push to `master` in the last N hours, or a "dev-session-active" flag set? If so → skip those areas (or skip the night). Automated safety even if a push was forgotten.
@@ -303,8 +307,8 @@ So the optimizer only works in "quiet" areas Ruslan is not touching and that are
 
 Any single layer can slip and the next one catches it. Summary: `main` = what to fix; `master` + backlog = the "do not touch" map; night window + activity guard + push-by-evening + human gate = reliable separation.
 
-### 10.6 What lives on LAB: the FULL repo (git), not the prod image
-PROD deploys only a **Docker image** — the runtime subset (Python code + deps); it does NOT contain tests, `docs/`, `.claude/`, or dev tooling. The optimizer needs the WHOLE development environment (run `pytest`, read brains in `docs/`, read rules/skills in `.claude/`, write Design→Plan→Execute, open PRs). So LAB holds a **full git clone of the repo — everything, exactly like the dev machine** — and the prod-equal bot container is built/run FROM that clone per experiment (see §10.6a), not kept up 24/7. One clone serves both: the full tree the optimizer edits/tests, and the source the test container is built from.
+### 10.11 What lives on LAB: the FULL repo (git), not the prod image
+PROD deploys only a **Docker image** — the runtime subset (Python code + deps); it does NOT contain tests, `docs/`, `.claude/`, or dev tooling. The optimizer needs the WHOLE development environment (run `pytest`, read brains in `docs/`, read rules/skills in `.claude/`, write Design→Plan→Execute, open PRs). So LAB holds a **full git clone of the repo — everything, exactly like the dev machine** — and the prod-equal bot container is built/run FROM that clone per experiment (see §10.8), not kept up 24/7. One clone serves both: the full tree the optimizer edits/tests, and the source the test container is built from.
 
 "Equal to PROD" = the LAB clone sits on the **same commit PROD runs** (the `main` branch / deployed tag). The optimizer experiments on branches off `main`; "merge to PROD" = open a PR into `main`. (Dev machine is on `master`; PROD on `main`; the LAB prod-copy tracks `main`.)
 
@@ -333,8 +337,27 @@ Yes — the build runs through the normal project cycle. Estimated **~5–6 phas
 - It operates ON a checkout/copy of the main project on LAB (reads brains, runs the cycle in sandboxes, opens PRs for Ruslan).
 - We develop it ourselves, but its only deploy target is LAB. It is an operator tool, not a bot feature — keeping it out of the prod image keeps prod lean and respects the monorepo concern split.
 
-## 13. References
+## 13. Open decisions & risks to resolve at the first Design step (web-verified 2026-06-26)
+Architecture/ops are solid; these are the genuine holes a fresh web check surfaced. They do NOT block starting infra — they must be answered before the judge/optimizer phases ship data.
+
+1. **The judge is THE quality bottleneck (anti-Goodhart).** GEPA/the loop maximizes the judge's score → a weak judge gets gamed (score up, output not actually better). LLM-as-judge best practice (2026): (a) a small **human-labeled golden set** — start ~50 real failures graded **binary pass/fail + written critiques**; (b) **calibrate** the judge to **>0.7 Pearson** vs Ruslan's labels and re-run the golden set on every judge/brain change; (c) **binary pass/fail + critique, NOT 1–5 Likert** (Likert clusters at 3–4, low signal); (d) **family bias** — an Opus judge over-rewards Claude-family normalizer output → use a **different-family judge (GPT/Gemini) or a mixed panel**, or explicit bias controls. The human gate is the backstop; proposal quality still rides on the judge.
+
+2. **PII — a DECISION, not "stripped".** Scope: the structured DB columns (name/phone) are stripped either way (cheap, no judge signal lost — `backup.sh` already does it). The open decision is only the **free-text dialogue** the judge reads (logs → Langfuse). Two facts collide: `logging.md` rule #2 deliberately logs PII in full, and that dialogue is free-text medical prose where reliable stripping is hard AND degrades the dialogue the judge learns from. Options: **(A) keep PII, secure the LAB** (private box, disk encryption, no public access beyond the webhook, short retention) — consistent with the logging stance; **(B) Langfuse client-side masking** (regex inline + NER worker, `mask_otel_spans`, before data leaves the app) + keep-within-boundary + auto-delete ~4 weeks — industry standard, risks fidelity. Pick A or B before any prod data reaches LAB.
+
+3. **Langfuse v3 does NOT fit on the 16 GB box (verified).** It is 6 containers (web, worker, Postgres, ClickHouse, Redis, MinIO) wanting ~8–16 GB alone (ClickHouse heavy). CPX41/16 GB fits optimizer + prod-copy only. Decide: Langfuse on its OWN small box, OR LAB ≥32 GB (CPX51), OR a lighter trace store (Langfuse v2 / Postgres-jsonb) for the MVP. Corrects §10.1.
+
+4. **The first build is leaner than the full mirror.** Axis A replays recorded dialogues straight into the normalizer code → NO live bot, Telegram webhook, test-bot, separate domain, or Unitalk. That isolation apparatus (§10.8 🔴, §10.11) is only for the OPTIONAL live-bot scenario / Axis B. Dropping it from phase 1 removes the prod-hijack risk class entirely and shrinks phase 1 to: trace store + judge + normalizer-replay + optimizer.
+
+5. **GEPA is optional for the MVP.** The 2026-06-25 manual proof did reflective rewrite with plain `claude -p` and found+fixed 4 issues — that IS the loop. GEPA (still SOTA 2026, ~35× fewer rollouts, best when rollouts are expensive) formalizes/scales it (Pareto multi-candidate) and its proven envelope is single-module/DSPy programs — a multi-file assembled brain is at its edge. So start with the conductor's native reflective rewrite; adopt GEPA as the scale-up. The dominant lever is judge quality, not the optimizer library.
+
+6. **Budget cap — still open (§8).** A nightly Opus-judge over a sampled set + GEPA/Claude rewrites can exceed the $200/mo Agent-SDK pool. Decide the cap + whether to lift the pool or bill SELFOPT separately. Estimate concretely at build (1-day dry run × 30).
+
+## 14. References
 - GEPA: https://arxiv.org/pdf/2507.19457 · https://github.com/gepa-ai/gepa · https://mlflow.org/blog/mlflow-prompt-optimization/
+- Langfuse self-hosting (v3 resource needs): https://langfuse.com/self-hosting · https://github.com/orgs/langfuse/discussions/5785
+- LLM-as-judge best practice (golden set, binary scoring, biases): https://futureagi.com/blogs/llm-as-judge-best-practices-2026
+- Langfuse PII masking: https://langfuse.com/docs/observability/features/masking
+- Claude Code unattended/resume (529 halt, session resume): anthropics/claude-code#60577 · `claude-auto-resume` · `cc-session-recover`
 - Langfuse: https://langfuse.com/ · https://github.com/langfuse/langfuse
 - DeepEval (judge harness): https://deepeval.com/guides/guides-llm-as-a-judge
 - BerriAI/self-improving-agent: https://github.com/BerriAI/self-improving-agent
