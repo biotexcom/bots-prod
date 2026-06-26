@@ -1,7 +1,7 @@
 # SELFOPT — nightly self-optimization on a prod-clone — Design
 
 **Date:** 2026-06-26
-**Status:** concept (discussion with Ruslan 2026-06-26). Infrastructure (LAB server, prod-mirror deploy, Langfuse, logging-timings) can start in PARALLEL now — it needs no conduit, and real data already exists (the potential normalizer is live in prod). The optimization coverage matures as the conduit adds more brains. Decisions taken 2026-06-26 are in §12.
+**Status:** concept (discussion with Ruslan 2026-06-26). Infrastructure (LAB server, prod-mirror deploy, Langfuse, logging-timings) can start in PARALLEL now — it needs no conduit, and real data already exists (the potential normalizer is live in prod). The optimization coverage matures as the conduit adds more brains. Decisions taken 2026-06-26 are in §10.
 **Owner gate:** nothing reaches PROD without Ruslan's explicit "yes". This is absolute, on every axis.
 
 > **For a fresh session:** this file is the agreed concept, cleaned of duplicates and vague wording.
@@ -111,47 +111,80 @@ Same engine (§2), different gate. Build only after Axis A is proven and trusted
 - **Every fixed case → a permanent regression test.**
 - **Brains/prompts first; code changes gated harder.**
 
-## 8. Open questions — discuss before build
-1. **Where to start inside Axis A** — logging-first (timings) vs standing up Langfuse capture first.
-2. **Optimizer agent's own brain + on-demand rule loading** — the conductor/optimizer project has its OWN brain and OWN rules, chosen per task. Today such rules are written as skills. Confirm the intent: rules must **load on demand (only the slice needed for the current task), not all eagerly into the brain at once** — the skills-style progressive-disclosure pattern the project already uses (descriptions at start, body when the task runs). Decide how the optimizer selects which brain/rule slice to load per night.
-3. **Budget ceiling** for nightly runs and whether to lift the $200/mo pool or isolate it.
+## 8. Open questions — still open
+Resolved on 2026-06-26 (now in §10): start brick = logging-timings (§10.2); optimizer brain layers + on-demand loading (§10.3); server choice (§10.1); storage (§10.4).
+Genuinely still open:
+1. **Budget ceiling** — cap the nightly Opus-judge + GEPA spend; decide whether to lift the $200/mo Agent-SDK pool or run SELFOPT on a separate budget.
+2. **journald → queryable** — the exact mechanism to ship behaviour/timing logs into a durable, query-friendly store (ties to the parked MCP4 «query_logs + log retention»).
 
 ## 9. Manual proof (already done)
 2026-06-25: real `claude -p` dry-runs of the brains found and fixed 4 issues, including humanizing manager-facing phrasing (no jargon, bold actions). The approach works; SELFOPT automates it.
 
-## 12. Decisions taken (2026-06-26, discussion with Ruslan)
+## 10. Decisions taken (2026-06-26, discussion with Ruslan)
 
-### 12.1 LAB server
+### 10.1 LAB server
 - **Chosen (cheaper):** Hetzner Cloud **CPX41** — 8 vCPU / 16 GB RAM / 240 GB SSD, ~€30/mo. EU, no SLA needed (batch box, no live managers).
 - **If 16 GB is tight** (prod-copy + optimizer + Langfuse together): move Langfuse to a separate small box, or scale to **CPX51** (16 vCPU / 32 GB, ~€55/mo).
 - **Why not AWS:** AWS price is for SLA / managed services / global redundancy that a nightly batch box does not need. PROD stays on AWS (managers depend on it); LAB does not.
 - **Cost reality:** hardware (~€30–60/mo) is the SMALL part. The real, variable cost is **Claude API tokens** (Opus 4.8 judge + GEPA) — they hit the $200/mo Agent-SDK pool and must be capped (sample, not full-day replay).
 - Provider need not match PROD — the Docker image is portable.
 
-### 12.2 Timing — parallel track
+### 10.2 Timing — parallel track
 Infra can start now, in parallel with the medtrack work, because it needs no conduit data and the potential normalizer is already live (so the diary grows from day one). Build order: raise LAB server → deploy a 100% prod-mirror (same Docker, setup script, daily DB copy) → stand up Langfuse (captures live dialogues immediately) → add logging-timings. Then the Axis-A optimization loop starts, beginning with logs.
 
-### 12.3 Optimizer brain layers (three roles)
+### 10.3 Optimizer brain layers (three roles)
+
+Folder layout on the LAB server — the prod copy plus a NEW optimizer project beside it:
+```
+LAB-server/
+├── bots-prod-copy/                  # full copy of PROD (identical code)
+│   ├── CLAUDE.md                    # project DEV rules            → read by BUILDER ③
+│   ├── .claude/rules/*              # (how to write code)          → read by BUILDER ③
+│   ├── docs/.../system/normalizer/* # normalizer brain SOURCE      → rewritten by GEPA (TARGET ②)
+│   ├── docs/libs/normalizer/*       # shared normalizer brain      → rewritten by GEPA (TARGET ②)
+│   └── potential-normalizer/        # assembled runtime brain (generated from docs/ by setup script)
+│
+└── optimizer/                       # NEW project (did not exist before)
+    ├── CLAUDE.md                    # CONDUCTOR ① brain
+    └── .claude/rules/
+        ├── axis-a-normalizer.md     # Axis-A policy: judge=Opus, optimizer=GEPA, gate=score↑ + tests green
+        └── (axis-b-code.md … later) # one policy file per future axis
+```
+
 | Role | What it is | Works on the basis of |
 |---|---|---|
-| ① Conductor | the optimizer project's own orchestrator brain; picks ONE slice per night, dispatches | small orchestrator prompt + an INDEX of available slices (loads no full rule eagerly) |
+| ① Conductor | the optimizer project's own orchestrator brain (`optimizer/CLAUDE.md`); picks ONE slice per night, dispatches | small orchestrator prompt + an INDEX of available slices (loads no full rule eagerly) |
 | ② Target brain | the thing being improved: the normalizer brain (`docs/.../normalizer/`) or logging rules | reads the target brain + judge findings + the failure diary; GEPA rewrites it |
 | ③ Builder | writes Design→Plan→Execute to actually SHIP a change (e.g. add timing logs = a code change) | the PROJECT's own dev rules — root `CLAUDE.md` + `.claude/rules/*` + the touched feature's `docs/` specs |
+
 All three load rules **on demand** (only the slice the current task needs), reusing the project's existing progressive-disclosure (skill) pattern — never the whole rule-set into context at once.
 
-### 12.4 Capture & storage architecture
-Capture **everything, categorized** — but in a dedicated **history store on LAB** (fed from prod), NOT the live prod DB.
+**Adding a new axis = a policy file in the conductor + REUSE, not new brains.** Each new axis is mostly one new `optimizer/.claude/rules/axis-*.md` policy (which slices, which gate) — the brains and judges are reused:
+| Axis | New brain? | Reuses |
+|---|---|---|
+| A — normalizer | no | Langfuse store + Opus judge + GEPA |
+| B — code health | no (only `axis-b-code.md` policy) | the **project's own dev rules** (as the builder's brain) + `/lint` `/audit` `/pr-review-toolkit` (as the judge) + `pytest` (as the gate) |
+| C — product proposals | no | conductor proposes with examples; design + decision are Ruslan's |
+
+### 10.4 Capture & storage architecture
+
+**NOW (first build) — PROD storage is UNCHANGED. The only new thing is Langfuse on LAB.**
+- Business events + result snapshots → **prod DB jsonb** (`candidate_events`, `lab_events`) — exactly as today, untouched.
+- Manager↔normalizer dialogue + behaviour → **journald logs** — exactly as today.
+- **The one addition:** **Langfuse on the LAB server** captures the same live dialogues (which already flow) into a query-friendly store for the optimizer. It is additive, sits beside, takes nothing out of prod, changes nothing in prod.
+
+**FUTURE (optional, not first) — "store everything, categorized, in a dedicated history store."** Only if/when wanted later:
 | Data | Home | Category key |
 |---|---|---|
 | Business events + result snapshots | prod DB jsonb (already: `candidate_events`, `lab_events`) | `event_type` |
 | Raw manager↔normalizer dialogue (input, ❓ re-asks, corrections, each LLM turn) | **Langfuse** | turn type |
 | Behaviour / steps / timings (buttons, time-on-action) | durable log store (journald → queryable), not prod DB | action type |
 
-Why not the prod DB: it serves managers live and must stay small/fast; full dialogue + every step grows forever → bloats tables, indexes, backups, and risks slowing the live bot; raw dialogue is PII (names + medical) and needs independent retention/anonymization. "Separate store" need not mean "not Postgres" — a separate Postgres instance/schema is fine; the principle is to keep the LIVE operational DB lean and host the big append-only history elsewhere (on LAB), still query-retrievable.
+Why a separate store (not the prod DB): the prod DB serves managers live and must stay small/fast; full dialogue + every step grows forever → bloats tables, indexes, backups, risks slowing the live bot; raw dialogue is PII (names + medical) needing independent retention/anonymization. "Separate store" need not mean "not Postgres" — a separate Postgres instance/schema is fine; the principle is to keep the LIVE operational DB lean and host the big append-only history elsewhere (on LAB), still query-retrievable.
 
 **Fact that drives Axis A:** the raw dialogue is in **logs only** for BOTH projects (verified: `candidate_events` / `lab_events` store only the normalized result + snapshots; a grep for raw manager text is empty). So the source of truth for the "human phrasing" axis is **logs / Langfuse, never the DB.**
 
-## 10. References
+## 11. References
 - GEPA: https://arxiv.org/pdf/2507.19457 · https://github.com/gepa-ai/gepa · https://mlflow.org/blog/mlflow-prompt-optimization/
 - Langfuse: https://langfuse.com/ · https://github.com/langfuse/langfuse
 - DeepEval (judge harness): https://deepeval.com/guides/guides-llm-as-a-judge
