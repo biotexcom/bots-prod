@@ -14,11 +14,10 @@ import structlog
 from aiogram import Bot
 from structlog.contextvars import bound_contextvars
 
-from libs.common.date_format import format_day_month
 from libs.lab_registry import LabConfig
 from libs.services.topic_service import TopicService
-from lab.features.board.render import caption, force_uz, keyboard, program_emoji
-from lab.models.enums import LabEventType, LabProgram, LabSendStatus
+from lab.features.board.render import caption, force_uz, keyboard, topic_title
+from lab.models.enums import LabEventType, LabProgram
 from lab.models.send import LabSend
 from lab.repositories.lab_repo import LabRepository
 
@@ -79,7 +78,7 @@ class SendService:
             await self._bot.edit_forum_topic(
                 chat_id=cfg.group_id,
                 message_thread_id=send.topic_thread_id,
-                name=_topic_title(send),
+                name=topic_title(send),
             )
         logger.info("lab_came_completed", send_id=send_id)
 
@@ -122,14 +121,3 @@ class SendService:
             message_id=send.board_message_id,
             reply_markup=keyboard(send, show_panel=False, has_topic=has_topic),
         )
-
-
-def _topic_title(send: LabSend) -> str:
-    """Topic title (plain). LAB1 has no name (vision = LAB2): status + glyph + date."""
-    force_uz()
-    prefix = {
-        LabSendStatus.ARRIVED: "✅ ",
-        LabSendStatus.NO_SHOW: "❌ ",
-        LabSendStatus.ANNOUNCED: "",
-    }[send.status]
-    return f"{prefix}{program_emoji(send.program)} {format_day_month(send.created_at.date())}"

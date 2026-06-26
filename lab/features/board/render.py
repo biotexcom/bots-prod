@@ -29,6 +29,21 @@ def force_uz() -> None:
     _lang_var.set("uz")
 
 
+def topic_title(send: LabSend) -> str:
+    """Personal-topic title (plain text). LAB1 has no name (vision = LAB2):
+    status glyph + program glyph + round date."""
+    force_uz()
+    prefix = {
+        LabSendStatus.ARRIVED: "✅ ",
+        LabSendStatus.NO_SHOW: "❌ ",
+        LabSendStatus.ANNOUNCED: "",
+    }[send.status]
+    return (
+        f"{prefix}{program_emoji(send.program)} "
+        f"{format_day_month(send.created_at.date())}"
+    )
+
+
 def program_emoji(program: LabProgram) -> str:
     # LAB1 placeholder — one glyph for every program; per-program glyphs land
     # later. The dict marks where they will diverge.
