@@ -3,7 +3,8 @@ and a best-effort walking-dots animator for the actively-collecting topic.
 
 Hard-UZ: every entrypoint relies on the caller having set `force_uz()` (the lab
 group renders Uzbek for everyone). The DB snapshot is the source of truth — the
-animator is purely cosmetic and silently stops on any edit error.
+animator is purely cosmetic, never raises into the orchestration, and is normally
+ended by an explicit `stop()`.
 """
 
 from __future__ import annotations
@@ -50,7 +51,7 @@ def _counts(snapshot: LabSnapshot) -> tuple[int, int]:
 
 
 def header_state(snapshot: LabSnapshot) -> str:
-    """The aggregate header's state line (no program emoji), derived from the snapshot."""
+    """The aggregate header's state line (no program emoji), from the snapshot."""
     filled, total = _counts(snapshot)
     if snapshot.collected:
         return BoardTemplates.collected_header(total)
@@ -67,8 +68,10 @@ def header_caption(send: LabSend, snapshot: LabSnapshot) -> str:
 class HeaderAnimator:
     """ONE walking-dots task per actively-collecting topic (design §3). Process-
     local — a post-restart cache miss is acceptable (the snapshot is the truth, a
-    static header self-heals on the next counter change). Best-effort: any edit
-    error silently stops the task; it NEVER raises into the orchestration."""
+    static header self-heals on the next counter change). Best-effort: transient
+    edit errors are swallowed and the loop keeps retrying until `stop()`; an
+    unexpected API error logs a warning and ends the task. NEVER raises into the
+    orchestration."""
 
     __slots__ = ("_bot", "_tasks")
 

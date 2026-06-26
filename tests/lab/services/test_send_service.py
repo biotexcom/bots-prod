@@ -227,7 +227,10 @@ async def test_create_send_writes_initial_snapshot(
         )
     }
     svc = SendService(
-        repo=repo, bot=bot, registry=registry, topic_service=AsyncMock(spec=TopicService)
+        repo=repo,
+        bot=bot,
+        registry=registry,
+        topic_service=AsyncMock(spec=TopicService),
     )
     sid = await svc.create_send(
         lab_id=1,

@@ -159,10 +159,8 @@ async def test_happy_path_slots_and_edits_reply(
     assert any("🟢" in t for t in edits)  # accepted status line shown
 
 
-async def test_foreign_name_rejected(
-    db_pool: asyncpg.Pool, cleanup_lab: None
-) -> None:
-    svc, repo, bot, _op, send_id = await _harness(db_pool, "foreign")
+async def test_foreign_name_rejected(db_pool: asyncpg.Pool, cleanup_lab: None) -> None:
+    svc, repo, _bot, _op, send_id = await _harness(db_pool, "foreign")
     await svc.intake_file(
         send_id=send_id,
         file_id="f1",

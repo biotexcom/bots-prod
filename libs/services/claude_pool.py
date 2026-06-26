@@ -46,6 +46,6 @@ class LabPool(ClaudePool):
 
 
 class LabOperatorPool(ClaudePool):
-    """The lab-operator pool (Sonnet). MUST be a different semaphore than LabPool:
+    """The lab-operator pool (Opus). MUST be a different semaphore than LabPool:
     the operator calls read_file inside its agentic loop; one shared semaphore
     would deadlock when both operator slots are held."""

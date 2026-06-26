@@ -1,5 +1,6 @@
 """LabIntakeService orchestration — record write-path + intake_file flow."""
 
+import asyncio
 from collections.abc import AsyncIterator, Callable
 from unittest.mock import AsyncMock, MagicMock
 
@@ -10,7 +11,8 @@ from aiogram import Bot
 from fakeredis import FakeServer
 from fakeredis.aioredis import FakeRedis
 
-from lab.models.enums import FileVerdict, LabProgram
+from lab.models.enums import FileVerdict, LabEventType, LabProgram
+from lab.models.snapshot import build_initial_snapshot
 from lab.repositories.lab_repo import LabRepository
 from lab.services.lab_intake_service import LabIntakeService
 from lab.services.slotting import SlotDecision, SlottingInput
@@ -132,4 +134,102 @@ async def test_intake_file_success_edits_reply_and_header(
     )
     snap = await repo.read_snapshot(sid)
     assert any(s.filled and s.file_id == "f1" for s in snap.slots)
-    assert svc._bot.edit_message_text.await_count >= 1  # reply edited
+    # the reply was edited to the accepted status line (green), not a queue line
+    edits = [c.kwargs["text"] for c in svc._bot.edit_message_text.await_args_list]
+    assert any("🟢" in text for text in edits)
+
+
+def _decision(item: str) -> SlottingInput:
+    return SlottingInput(
+        file_id=item,
+        name_match=True,
+        is_form=True,
+        in_panel=True,
+        form_date=None,
+        decisions=[SlotDecision(panel_item=item, analysis_name="x", parameters=[])],
+        seen_description="x",
+    )
+
+
+async def test_concurrent_records_on_same_send_keep_both_fills(
+    make_intake_service: Callable[..., object],
+) -> None:
+    # Regression for the lost-update: two files for the SAME send fill DIFFERENT
+    # slots concurrently. The atomic read-under-lock must preserve BOTH fills.
+    svc, repo, sid = await make_intake_service(LabProgram.DONOR)
+    slots = (await repo.read_snapshot(sid)).slots
+    item_a, item_b = slots[0].panel_item, slots[1].panel_item
+    await asyncio.gather(
+        svc.record(send_id=sid, inp=_decision(item_a), operator_id=1),
+        svc.record(send_id=sid, inp=_decision(item_b), operator_id=2),
+    )
+    filled = {s.panel_item for s in (await repo.read_snapshot(sid)).slots if s.filled}
+    assert {item_a, item_b} <= filled  # neither fill was clobbered
+
+
+async def test_mark_collected_gating(
+    make_intake_service: Callable[..., object], db_pool: asyncpg.Pool
+) -> None:
+    svc, repo, sid = await make_intake_service(LabProgram.DONOR)
+    # incomplete panel → refused, no COLLECTED event
+    out = await svc.mark_collected(sid, operator_id=9)
+    assert out == {"ok": False, "reason": "not_all_slots_filled"}
+    assert not await repo.has_event(sid, LabEventType.COLLECTED)
+    # fill every slot, then collect → ok
+    snap = build_initial_snapshot(LabProgram.DONOR, "X")
+    full = snap.model_copy(
+        update={"slots": [s.model_copy(update={"filled": True}) for s in snap.slots]}
+    )
+    await repo.set_snapshot(sid, full)
+    assert (await svc.mark_collected(sid, operator_id=9)) == {"ok": True}
+    # second call is idempotent — no duplicate COLLECTED event
+    assert (await svc.mark_collected(sid, operator_id=9)) == {
+        "ok": True,
+        "reason": "already_collected",
+    }
+    count = await db_pool.fetchval(
+        "SELECT count(*) FROM call_bot.lab_events WHERE send_id=$1 AND event_type=$2",
+        sid,
+        LabEventType.COLLECTED.value,
+    )
+    assert count == 1
+
+
+async def test_intake_file_queues_when_operator_ends_without_recording(
+    make_intake_service: Callable[..., object],
+) -> None:
+    # no_trail defensive path: operator ends cleanly but never called
+    # record_analysis → the file must be parked, never silently dropped.
+    svc, repo, sid = await make_intake_service(LabProgram.DONOR)
+    svc._operator.send = lambda *a, **k: _aiter([StreamEvent(kind="end", text="ok")])
+    resolved = await svc.intake_file(
+        send_id=sid,
+        file_id="f1",
+        file_kind="photo",
+        group_id=-100,
+        thread_id=5,
+        operator_id=9,
+    )
+    assert resolved is False
+    assert any(r.file_id == "f1" for r in await repo.claim_due(now=now_tashkent()))
+    assert await repo.has_event(sid, LabEventType.FILE_QUEUED)
+
+
+async def test_intake_file_parks_on_unexpected_error(
+    make_intake_service: Callable[..., object],
+) -> None:
+    # An unexpected infra error (download blows up) must NOT raise, NOT leave a
+    # stuck reply, and NOT lose the file — it is parked for the poller.
+    svc, repo, sid = await make_intake_service(LabProgram.DONOR)
+    svc._bot.download.side_effect = RuntimeError("network blip")
+    resolved = await svc.intake_file(
+        send_id=sid,
+        file_id="f1",
+        file_kind="photo",
+        group_id=-100,
+        thread_id=5,
+        operator_id=9,
+    )
+    assert resolved is False  # never raised
+    rows = await repo.claim_due(now=now_tashkent())
+    assert any(r.file_id == "f1" and r.category == "transient" for r in rows)

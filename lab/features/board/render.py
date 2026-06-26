@@ -131,7 +131,9 @@ def keyboard(
         )
     if send.status is LabSendStatus.ARRIVED:
         return InlineKeyboardMarkup(
-            inline_keyboard=[[list_btn, _btn(BoardTemplates.topic(), LabCardAction.TOPIC, sid)]]
+            inline_keyboard=[
+                [list_btn, _btn(BoardTemplates.topic(), LabCardAction.TOPIC, sid)]
+            ]
         )
     # NO_SHOW (terminal): 📂 only if a topic existed (rebuild history); else none.
     if has_topic:

@@ -24,12 +24,12 @@ class PanelItem:
     kind: Literal["analysis", "ultrasound"]
 
 
-def _a(id: str, display: str) -> PanelItem:
-    return PanelItem(id=id, display=display, kind="analysis")
+def _a(slot_id: str, display: str) -> PanelItem:
+    return PanelItem(id=slot_id, display=display, kind="analysis")
 
 
-def _us(id: str, display: str) -> PanelItem:
-    return PanelItem(id=id, display=display, kind="ultrasound")
+def _us(slot_id: str, display: str) -> PanelItem:
+    return PanelItem(id=slot_id, display=display, kind="ultrasound")
 
 
 _SURROGATE: tuple[PanelItem, ...] = (

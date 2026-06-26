@@ -55,23 +55,35 @@ reply_message_id=None, attempt=0) -> bool`:
    (passport name, today, filled/missing panel) and the INPUT (the scratch path +
    the telegram `file_id` to echo back to `record_analysis`). `contextlib.aclosing`
    on the stream.
-4. On an `error` StreamEvent → `_on_failure(enqueue=attempt==0)`: classify
-   (`ClaudeBannerTemplates.classify_error` → `credit_limit` vs `transient`), on the
-   first attempt `enqueue` + write the `file_queued` event (the poller owns the row
-   on re-runs), throttle the error topic (`SET lab:err_throttle:{category} NX EX
-   3600`), edit the reply to `queued_line()`; return `False`.
-5. On `end` → read the snapshot, find the file's `FileTrail` entry, edit the reply
-   via `file_reply(verdict, seen_description)`, sync the header (topic message + board
-   card caption), and if `is_complete` → `final_check`; return `True`. A missing trail
-   entry is treated as a failure (parked + warned), never a silent loss.
-6. `finally` — stop the animator; delete the scratch file.
+4. After the operator run, read the snapshot and look for the file's `FileTrail`
+   entry FIRST. If it exists the file IS slotted (even if a non-terminal `error`
+   StreamEvent was seen) → edit the reply via `file_reply(verdict, seen_description)`,
+   sync the header (topic message + board card caption), and if `is_complete` →
+   `final_check`; return `True`.
+5. No trail entry → the file was not recorded (Claude down, or the operator ended
+   without recording) → `_on_failure(error_text or "no_trail", enqueue=attempt==0)`:
+   classify (`ClaudeBannerTemplates.classify_error` → `credit_limit` vs `transient`),
+   on the first attempt `enqueue` + append the `file_queued` event (the poller owns
+   the row on re-runs), throttle the error topic (`SET lab:err_throttle:{category} NX
+   EX 3600`), edit the reply to `queued_line()`; return `False`. A missing trail is
+   parked, never a silent loss.
+6. `except Exception` (last resort) — an unexpected infra error/bug must never lose
+   the file or freeze the reply: `logger.exception` (→ error topic with traceback),
+   `_park_unexpected` (best-effort `enqueue(category=transient)` + `queued_line()`,
+   each suppressed), return `False`. `intake_file` therefore NEVER raises into its
+   supervising caller; the poller retries and dead-letters at `MAX_ATTEMPTS`.
+7. `finally` — stop the animator; delete the scratch file.
 
 `record(*, send_id, inp: SlottingInput, operator_id) -> dict` — the tool's CODE
-write-path: `read_snapshot` → `apply_slotting` → `write_intake` (events:
-`analysis_slotted` per filled slot, else `analysis_rejected`) → `{verdict, filled,
-total}`. `mark_collected(send_id, *, operator_id)` — verify `is_complete`, write the
-`collected` event + flip the snapshot flag (idempotent). `final_check` — a second
-operator turn that may call `mark_collected`; green header on success.
+write-path, run through `LabRepository.apply_to_snapshot` (ONE txn: `SELECT … FOR
+UPDATE` → read the CURRENT snapshot under that lock → `apply_slotting` → UPDATE +
+append events: `analysis_slotted` per filled slot, else `analysis_rejected`) →
+`{verdict, filled, total}`. Reading under the same lock that gates the write
+serializes concurrent file drops on one send — no fill is lost to a stale read.
+`mark_collected(send_id, *, operator_id)` — the same atomic mutate: verify
+`is_complete`, write the `collected` event + flip the snapshot flag (idempotent;
+returns `{ok, reason?}`). `final_check` — a second operator turn that may call
+`mark_collected`; green header on success.
 
 ## 4. MCP tools — `lab/mcp_tools.py` (surface-gated `{LAB_OPERATOR}`, roles=∅)
 

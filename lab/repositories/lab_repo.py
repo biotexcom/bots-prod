@@ -9,9 +9,10 @@ dict payloads pass through without manual json.dumps.
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Any
+from typing import Any, Literal
 
 import asyncpg
 import structlog
@@ -22,6 +23,9 @@ from lab.models.snapshot import LabSnapshot
 from libs.services.topic_service import FileRef
 
 logger = structlog.get_logger(__name__)
+
+# One appended lab event: (type, jsonb payload, created_by telegram_id | None).
+type LabEventRow = tuple[LabEventType, dict[str, Any], int | None]
 
 
 @dataclass(frozen=True, slots=True)
@@ -40,11 +44,11 @@ class QueueRow:
     id: int
     send_id: int
     file_id: str
-    file_kind: str
+    file_kind: Literal["photo", "document", "video"]
     thread_id: int
     reply_message_id: int
     attempts: int
-    category: str
+    category: Literal["transient", "credit_limit"]
 
 
 class LabRepository:
@@ -214,23 +218,31 @@ class LabRepository:
             raise ValueError(msg)
         return LabSnapshot.model_validate(row["snapshot"])
 
-    async def write_intake(
+    async def apply_to_snapshot(
         self,
         send_id: int,
-        snapshot: LabSnapshot,
-        events: list[tuple[LabEventType, dict[str, Any], int | None]],
-    ) -> None:
-        """ONE txn: lock the send row (serialize concurrent record_analysis for the
-        same send), persist the new snapshot, append each event."""
+        mutate: Callable[[LabSnapshot], tuple[LabSnapshot, list[LabEventRow]]],
+    ) -> LabSnapshot:
+        """Atomic read-modify-write in ONE txn: take the row's `FOR UPDATE` lock,
+        read the CURRENT snapshot UNDER that lock, let `mutate` compute the new
+        snapshot + events, then persist both. Reading under the same lock that gates
+        the write is what serializes concurrent record_analysis on the same send —
+        a stale read can no longer clobber a fill another file just made. `mutate`
+        MUST be pure (no I/O — it runs inside the open transaction)."""
         async with self._pool.acquire() as conn, conn.transaction():
-            await conn.fetchval(
-                "SELECT id FROM call_bot.lab_sends WHERE id=$1 FOR UPDATE", send_id
+            row = await conn.fetchrow(
+                "SELECT snapshot FROM call_bot.lab_sends WHERE id=$1 FOR UPDATE",
+                send_id,
             )
+            if row is None:
+                msg = f"lab_send {send_id} not found"
+                raise ValueError(msg)
+            new_snapshot, events = mutate(LabSnapshot.model_validate(row["snapshot"]))
             await conn.execute(
                 "UPDATE call_bot.lab_sends "
                 "SET snapshot=$2, last_activity_at=now() WHERE id=$1",
                 send_id,
-                snapshot.model_dump(mode="json"),
+                new_snapshot.model_dump(mode="json"),
             )
             for event_type, payload, created_by in events:
                 await self._insert_event(
@@ -240,6 +252,7 @@ class LabRepository:
                     created_by=created_by,
                     payload=payload,
                 )
+        return new_snapshot
 
     async def enqueue(
         self,
@@ -252,7 +265,7 @@ class LabRepository:
         category: str,
     ) -> int:
         """Park a file for retry (Claude down). Returns the queue row id."""
-        return await self._pool.fetchval(
+        queue_id: int = await self._pool.fetchval(
             """
             INSERT INTO call_bot.lab_intake_queue
                 (send_id, file_id, file_kind, thread_id, reply_message_id, category)
@@ -266,6 +279,7 @@ class LabRepository:
             reply_message_id,
             category,
         )
+        return queue_id
 
     async def claim_due(self, *, now: datetime, limit: int = 5) -> list[QueueRow]:
         """Due queued rows, skipping rows another poller already holds."""

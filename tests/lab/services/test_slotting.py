@@ -33,15 +33,15 @@ def test_freshness_boundaries(delta: int, expected: Freshness) -> None:
 
 
 def _input(**kw: object) -> SlottingInput:
-    base: dict[str, object] = dict(
-        file_id="f1",
-        name_match=True,
-        is_form=True,
-        in_panel=True,
-        form_date=T,
-        decisions=[],
-        seen_description="qon tahlili",
-    )
+    base: dict[str, object] = {
+        "file_id": "f1",
+        "name_match": True,
+        "is_form": True,
+        "in_panel": True,
+        "form_date": T,
+        "decisions": [],
+        "seen_description": "qon tahlili",
+    }
     base.update(kw)
     return SlottingInput(**base)  # type: ignore[arg-type]
 
@@ -72,7 +72,9 @@ def test_accepted_fills_slot() -> None:
     snap, verdict = apply_slotting(
         _snap(),
         _input(
-            decisions=[SlotDecision(panel_item=item, analysis_name="AMH", parameters=[])]
+            decisions=[
+                SlotDecision(panel_item=item, analysis_name="AMH", parameters=[])
+            ]
         ),
         today=T,
         operator_id=1,
@@ -88,7 +90,9 @@ def test_stale_marks_slot() -> None:
         _snap(),
         _input(
             form_date=T - timedelta(days=30),
-            decisions=[SlotDecision(panel_item=item, analysis_name="AMH", parameters=[])],
+            decisions=[
+                SlotDecision(panel_item=item, analysis_name="AMH", parameters=[])
+            ],
         ),
         today=T,
         operator_id=1,
@@ -121,10 +125,18 @@ def test_same_date_is_duplicate() -> None:
     item = next(s.panel_item for s in _snap().slots)
     d = [SlotDecision(panel_item=item, analysis_name="AMH", parameters=[])]
     snap1, _ = apply_slotting(
-        _snap(), _input(file_id="f1", form_date=T, decisions=d), today=T, operator_id=1, now=NOW
+        _snap(),
+        _input(file_id="f1", form_date=T, decisions=d),
+        today=T,
+        operator_id=1,
+        now=NOW,
     )
     snap2, verdict = apply_slotting(
-        snap1, _input(file_id="f2", form_date=T, decisions=d), today=T, operator_id=1, now=NOW
+        snap1,
+        _input(file_id="f2", form_date=T, decisions=d),
+        today=T,
+        operator_id=1,
+        now=NOW,
     )
     assert verdict is FileVerdict.DUPLICATE
     slot = next(s for s in snap2.slots if s.panel_item == item)
@@ -142,7 +154,11 @@ def test_newer_replaces() -> None:
         now=NOW,
     )
     snap2, verdict = apply_slotting(
-        snap1, _input(file_id="f2", form_date=T, decisions=d), today=T, operator_id=1, now=NOW
+        snap1,
+        _input(file_id="f2", form_date=T, decisions=d),
+        today=T,
+        operator_id=1,
+        now=NOW,
     )
     assert verdict is FileVerdict.ACCEPTED
     slot = next(s for s in snap2.slots if s.panel_item == item)
@@ -155,7 +171,9 @@ def test_too_old_rejected() -> None:
         _snap(),
         _input(
             form_date=T - timedelta(days=90),
-            decisions=[SlotDecision(panel_item=item, analysis_name="AMH", parameters=[])],
+            decisions=[
+                SlotDecision(panel_item=item, analysis_name="AMH", parameters=[])
+            ],
         ),
         today=T,
         operator_id=1,
@@ -180,6 +198,28 @@ def test_is_complete_true_only_when_all_filled() -> None:
     assert is_complete(snap.model_copy(update={"slots": slots}))
 
 
+def test_is_complete_false_when_partially_filled() -> None:
+    # Distinguishes all() from any(): one filled, the rest empty → NOT complete.
+    snap = build_initial_snapshot(LabProgram.DONOR, passport_name=None)
+    slots = list(snap.slots)
+    slots[0] = slots[0].model_copy(update={"filled": True})
+    assert not is_complete(snap.model_copy(update={"slots": slots}))
+
+
+def test_in_panel_but_no_decisions_rejected_not_in_panel() -> None:
+    # in_panel=True yet the operator supplied zero slot decisions → NOT_IN_PANEL
+    # (exercises the `or not inp.decisions` clause independently of in_panel).
+    snap, verdict = apply_slotting(
+        _snap(),
+        _input(in_panel=True, decisions=[]),
+        today=T,
+        operator_id=1,
+        now=NOW,
+    )
+    assert verdict is FileVerdict.NOT_IN_PANEL
+    assert all(not s.filled for s in snap.slots)
+
+
 @settings(max_examples=80)
 @given(delta=st.integers(min_value=0, max_value=400))
 def test_apply_slotting_always_appends_exactly_one_trail_entry(delta: int) -> None:
@@ -188,7 +228,9 @@ def test_apply_slotting_always_appends_exactly_one_trail_entry(delta: int) -> No
         _snap(),
         _input(
             form_date=T - timedelta(days=delta),
-            decisions=[SlotDecision(panel_item=item, analysis_name="AMH", parameters=[])],
+            decisions=[
+                SlotDecision(panel_item=item, analysis_name="AMH", parameters=[])
+            ],
         ),
         today=T,
         operator_id=1,

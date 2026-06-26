@@ -72,6 +72,9 @@ ignore = [
     "RUF003", # ambiguous unicode in comments — same Cyrillic false positive
 ]
 
+[tool.ruff.lint.per-file-ignores]
+"scripts/*" = ["T201"] # CLI probe/debug tools print to stdout by design
+
 [tool.mypy]
 python_version = "3.13"
 strict = true

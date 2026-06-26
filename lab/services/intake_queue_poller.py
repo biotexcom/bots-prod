@@ -80,9 +80,7 @@ async def _poll_due(
                     if row.category == "credit_limit"
                     else RETRY_TRANSIENT_S
                 )
-                await repo.bump_attempt(
-                    row.id, now + timedelta(seconds=seconds)
-                )
+                await repo.bump_attempt(row.id, now + timedelta(seconds=seconds))
                 logger.info(
                     "lab_intake_retry",
                     queue_id=row.id,

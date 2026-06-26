@@ -1,14 +1,14 @@
 """DI for per-pool Claude concurrency + the shared document-reader
 (design §2/§3/§4).
 
-The `default` pool IS the module-level DEFAULT_POOL so every direct
-ClaudeProcessManager construction shares one cap (behaviour-identical). The lab
-pool is a distinct Semaphore(2) handed to the DOCUMENT_READER manager so bulk
-reads never starve the manager normalizer. The lab pool is INTERNAL to
-DocumentReaderProvider (decision §0.4, option b): Dishka cannot key two values of
-the SAME type without extra machinery, so MED0 exposes only DEFAULT_POOL as an
-injectable ClaudePool. A later phase that needs the lab pool on its own can add a
-thin LabPool(ClaudePool) subclass (its own DI key) — not now (YAGNI).
+Three injectable pools, each a distinct Semaphore(2) keyed by its own type so
+Dishka can resolve them independently:
+- `default` (DEFAULT_POOL) — every direct ClaudeProcessManager shares one cap.
+- `lab` (LabPool) — the read_file / document-reader (Opus vision) spawn pool, so
+  bulk reads never starve the manager normalizer.
+- `lab_operator` (LabOperatorPool) — the lab-operator; MUST be a separate
+  semaphore from LabPool because the operator calls read_file inside its loop
+  (one shared semaphore would deadlock when both operator slots are held).
 """
 
 from __future__ import annotations
@@ -52,9 +52,7 @@ class ClaudePoolProvider(Provider):
     @provide
     def lab_operator_pool(self) -> LabOperatorPool:
         # The lab-operator pool — distinct from LabPool (read_file nesting).
-        return LabOperatorPool(
-            "lab_operator", asyncio.Semaphore(DEFAULT_CONCURRENCY)
-        )
+        return LabOperatorPool("lab_operator", asyncio.Semaphore(DEFAULT_CONCURRENCY))
 
 
 class DocumentReaderProvider(Provider):

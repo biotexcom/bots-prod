@@ -43,7 +43,7 @@ logger = structlog.get_logger(__name__)
 
 # Strong-ref set so fire-and-forget intake tasks aren't GC'd mid-flight
 # (async-python-patterns); the done-callback discards + logs failures.
-_INTAKE_TASKS: set[asyncio.Task[None]] = set()
+_INTAKE_TASKS: set[asyncio.Task[bool]] = set()
 
 
 def _fire_and_forget_intake(intake: LabIntakeService, **kwargs: object) -> None:
@@ -53,12 +53,15 @@ def _fire_and_forget_intake(intake: LabIntakeService, **kwargs: object) -> None:
     task.add_done_callback(_log_intake_task)
 
 
-def _log_intake_task(task: asyncio.Task[None]) -> None:
+def _log_intake_task(task: asyncio.Task[bool]) -> None:
     if task.cancelled():
         return
     exc = task.exception()
     if exc is not None:
-        logger.error("lab_intake_task_failed", error=str(exc))
+        # intake_file is designed never to raise; this is a defensive net (a bug in
+        # its own catch-all, or task cancellation). Attach the traceback so the sole
+        # error-topic line is debuggable.
+        logger.error("lab_intake_task_failed", error=str(exc), exc_info=exc)
 
 
 def _extract_file(message: Message) -> tuple[str, str] | None:

@@ -3,7 +3,7 @@
 NO I/O — every decision here is deterministic given the operator's structured
 input + the current snapshot + today's date. This is the determinism guarantee:
 freshness, duplicate/replace, the per-file verdict, and completeness never depend
-on a model. The operator (Sonnet) decides name-match / is-form / which slot; CODE
+on a model. The operator (Opus) decides name-match / is-form / which slot; CODE
 decides everything age- and dedup-related. Property/mutation tested.
 """
 

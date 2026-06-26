@@ -41,7 +41,7 @@ Per-file flow (one `flow_run_id` per file). `lab_intake_started` / `lab_intake_c
 | `lab_analysis_recorded` | INFO | `send_id`, `verdict`, `filled`, `total` |
 | `lab_collected` | INFO | `send_id` — the AI «collected» approval landed (writes the `collected` lab_event) |
 | `lab_collected_confirmed` | INFO | `send_id` — the final-check operator run confirmed completeness, green header rendered |
-| `lab_intake_no_trail` | WARNING | the operator ended without recording — the file is parked for a retry |
+| `lab_intake_unexpected` | ERROR | `attempt` — an unexpected infra error/bug mid-intake; the file is parked + the traceback reaches the error topic (the operator-ended-without-recording case is now a `lab_intake_completed` `outcome=queued`) |
 | `lab_intake_error` | ERROR | `category`, `error` — a Claude failure, throttled ~1/h per category before the error topic |
 | `lab_intake_error_throttled` | WARNING | `category` — a Claude failure suppressed by the 1/h throttle |
 | `lab_final_check_error` | WARNING | `error` — the «collected» final-check operator run failed (retried next intake) |

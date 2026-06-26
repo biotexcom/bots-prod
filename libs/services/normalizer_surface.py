@@ -28,7 +28,7 @@ class SurfaceConfig:
     tools: str  # SDK built-in preset: "" none · "default" all · "WebSearch"
     pool: ClaudePool  # default vs lab
     memory: bool  # session_store on? (read_file = memory-less one-shot)
-    model: ClaudeModel = "sonnet"  # vision reader overrides to opus
+    model: ClaudeModel = "sonnet"  # lab surfaces → opus; sonnet = text-only default
 
 
 SURFACES: dict[Surface, SurfaceConfig] = {}

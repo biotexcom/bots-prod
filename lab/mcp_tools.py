@@ -42,7 +42,7 @@ _RECORD_SCHEMA: dict[str, Any] = {
         },
         "is_form": {
             "type": "boolean",
-            "description": "is this a real analysis result form (not a selfie/receipt)?",
+            "description": "a real analysis result form (not a selfie/receipt)?",
         },
         "in_panel": {
             "type": "boolean",
@@ -125,7 +125,7 @@ def _parameter(raw: dict[str, Any]) -> Parameter:
         value=str(raw.get("value", "")),
         unit=str(raw.get("unit", "")),
         reference=str(raw.get("reference", "")),
-        flag=flag,  # type: ignore[arg-type]
+        flag=flag,
     )
 
 
@@ -166,7 +166,9 @@ async def _run_record(args: dict[str, Any], ctx: ToolContext) -> ToolResult:
 
 async def _run_collected(args: dict[str, Any], ctx: ToolContext) -> ToolResult:
     service = await ctx.container.get(LabIntakeService)
-    out = await service.mark_collected(int(args["send_id"]), operator_id=ctx.telegram_id)
+    out = await service.mark_collected(
+        int(args["send_id"]), operator_id=ctx.telegram_id
+    )
     if out.get("ok"):
         return _text("collected")
     return _text(f"not collected: {out.get('reason', 'unknown')}")
@@ -179,9 +181,9 @@ def register() -> None:
                 name="record_analysis",
                 description=(
                     "Record your slotting decision for one analysis file. You decide "
-                    "name-match / is-form / which panel slot; the code decides freshness "
-                    "and duplicates and returns the per-file verdict + how many of the "
-                    "panel are now collected."
+                    "name-match / is-form / which panel slot; the code decides "
+                    "freshness and duplicates and returns the per-file verdict + how "
+                    "many of the panel are now collected."
                 ),
                 input_schema=_RECORD_SCHEMA,
                 roles=frozenset(),

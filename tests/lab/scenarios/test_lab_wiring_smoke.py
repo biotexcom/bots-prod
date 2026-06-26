@@ -10,10 +10,10 @@ from redis.asyncio import Redis
 
 from lab.features import auto_discover as discover_lab_features
 from lab.providers import get_all_providers as get_lab_providers
-from libs.providers.claude_pools import ClaudePoolProvider
 from lab.services.send_service import SendService
 from libs.config import LabBindingConfig, Settings
 from libs.providers import get_libs_providers
+from libs.providers.claude_pools import ClaudePoolProvider
 
 
 class _Infra(Provider):
@@ -52,7 +52,9 @@ async def test_lab_providers_resolve_in_container(settings: Settings) -> None:
     )
     # _Infra overrides the four infra deps that get_libs_providers would build
     # for real; lab providers ride on top.
-    container = make_async_container(_Infra(bound), ClaudePoolProvider(), *get_lab_providers())
+    container = make_async_container(
+        _Infra(bound), ClaudePoolProvider(), *get_lab_providers()
+    )
     try:
         async with container() as rc:
             assert isinstance(await rc.get(SendService), SendService)

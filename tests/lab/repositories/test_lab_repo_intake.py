@@ -14,19 +14,25 @@ pytestmark = [
 ]
 
 
-async def test_write_intake_persists_snapshot_and_events(
+async def test_apply_to_snapshot_persists_snapshot_and_events(
     db_pool: asyncpg.Pool, cleanup_lab: None
 ) -> None:
     repo = LabRepository(db_pool)
     sid = await repo.create_send(
         lab_id=1, program=LabProgram.DONOR, passport_file_id="p"
     )
-    snap = build_initial_snapshot(LabProgram.DONOR, passport_name="X")
-    await repo.write_intake(
-        sid, snap, [(LabEventType.ANALYSIS_SLOTTED, {"file_id": "f1"}, 99)]
-    )
-    again = await repo.read_snapshot(sid)
-    assert again.program is LabProgram.DONOR
+    # Production seeds the initial snapshot at create (SendService.create_send);
+    # apply_to_snapshot reads it under the row lock before mutating.
+    await repo.set_snapshot(sid, build_initial_snapshot(LabProgram.DONOR, None))
+
+    def mutate(snapshot):  # type: ignore[no-untyped-def]
+        new = snapshot.model_copy(update={"passport_name": "X"})
+        return new, [(LabEventType.ANALYSIS_SLOTTED, {"file_id": "f1"}, 99)]
+
+    again = await repo.apply_to_snapshot(sid, mutate)
+    assert again.passport_name == "X"
+    persisted = await repo.read_snapshot(sid)
+    assert persisted.passport_name == "X"
     assert await repo.has_event(sid, LabEventType.ANALYSIS_SLOTTED)
 
 
