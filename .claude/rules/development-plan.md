@@ -104,7 +104,6 @@ Design doc = `docs/plans/2026-06-18-lab-system-unified-design.md` (cited as `des
 
 | Phase | Status | Design | Plan |
 |---|---|---|---|
-| LAB1 — General board: cards, list toggle, пришла/не пришла confirm, 📂 per-send topic (create/navigate), event+JSONB snapshot, 24h ephemeral-topic sweep & restore-by-file_id, reply-chain card, spec pair | scoped | design §3 + §6 | — |
 | LAB2 — topic intake + lab-operator: passive intake (Opus vision DIRECT via `read_file`), slot/match, 2 freshness thresholds, deviations→JSONB, AI «collected» approval, no-show, NO picker (AI-down→queue+auto-retry), УЗИ by specific type, video via local Bot API + ffmpeg, lab Claude pool | scoped | design §3.6 + §3.7 + §3.16 | — |
 | LAB3 — manager wiring 🧪: producer (passport vision, combined photo+date, send-to-lab), receive states (🟡/🟠/🔵/🟢/🔴 + deviations), reschedule/no-show via ✍️, Q&A (observers, native-reply, deliver), 💬 badge (3-row tab + list + card), board auto-cleanup, history via the normalizer | scoped | design §4 + §5 + §4.7a | — |
 | MED-DOC — doctor conduit (NEW `doctor/` project; 1st+2nd, one role-aware brain): doctor groups + topics, record-response (4 outcomes/2 buckets), set-program-gate (DIF/flight), send-to-doctor (auto when all-ours / manager-confirm when external), auto-transitions (collected→doctor, verdict→close), verdict = text in ▸ (no circles), donor routing | scoped | design §13 (§13.1/§13.8a) | — |
