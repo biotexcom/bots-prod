@@ -61,6 +61,7 @@ class DocumentReaderProvider(Provider):
         reader = ClaudeProcessManager(
             cwd=cfg.bundle_dir,
             tools=cfg.tools,
+            model=cfg.model,  # opus — vision reads photos / multi-page PDFs
             session_store=None,  # memory-less one-shot (cfg.memory is False)
             pool=cfg.pool,
         )

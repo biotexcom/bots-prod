@@ -37,3 +37,11 @@ def test_unregistered_surface_raises() -> None:
     ns.SURFACES.clear()
     with pytest.raises(KeyError):
         surface_config(Surface.LAB_OPERATOR)
+
+
+def test_document_reader_config_uses_opus() -> None:
+    pool = ClaudePool("lab", asyncio.Semaphore(2))
+    cfg = build_document_reader_config(bundle_dir="/x", lab_pool=pool)
+    assert cfg.model == "opus"
+    assert cfg.surface is Surface.DOCUMENT_READER
+    assert cfg.memory is False

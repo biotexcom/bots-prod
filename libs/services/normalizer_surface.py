@@ -15,6 +15,7 @@ from typing import Literal
 
 from libs.models.enums import Surface
 from libs.services.claude_pool import ClaudePool
+from libs.services.claude_process_manager import ClaudeModel
 
 
 @dataclass(frozen=True, slots=True)
@@ -27,6 +28,7 @@ class SurfaceConfig:
     tools: str  # SDK built-in preset: "" none · "default" all · "WebSearch"
     pool: ClaudePool  # default vs lab
     memory: bool  # session_store on? (read_file = memory-less one-shot)
+    model: ClaudeModel = "sonnet"  # vision reader overrides to opus
 
 
 SURFACES: dict[Surface, SurfaceConfig] = {}
@@ -55,4 +57,5 @@ def build_document_reader_config(
         tools="default",
         pool=lab_pool,
         memory=False,
+        model="opus",  # design §1.1: vision reads phone photos / multi-page PDFs
     )
