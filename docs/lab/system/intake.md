@@ -19,7 +19,7 @@ the queue/retry, and the invariants. English-only; never shipped as a skill.
 
 ## 2. AI / code / vision split (reuse §5 determinism)
 
-- **AI — lab-operator (Sonnet, `Surface.LAB_OPERATOR`, memory-less):** name-match,
+- **AI — lab-operator (Opus, `Surface.LAB_OPERATOR`, memory-less):** name-match,
   is-form, analysis→panel-slot mapping, the UZ "what I saw" line, the final
   «collected» check. Its hands are the MCP tools `read_file` + `record_analysis`
   (+ `mark_collected`); `tools=""` (no SDK built-ins). STATE/HISTORY are rebuilt
@@ -37,8 +37,9 @@ the queue/retry, and the invariants. English-only; never shipped as a skill.
 reader pool: the operator holds an operator slot then acquires a *separate* reader
 slot inside `read_file`; one shared semaphore deadlocks when both operator slots are
 held. `ClaudePoolProvider` provides all three; `DocumentReaderProvider` injects
-`LabPool`. `SurfaceConfig.model` (added LAB2) → `opus` for the reader, `sonnet` for
-the operator.
+`LabPool`. `SurfaceConfig.model` (added LAB2) → `opus` for both the reader and the
+operator (medical forms are hard vision + the operator's slot/name reasoning is
+worth the flagship; revisit against the $200/mo Agent-SDK pool after deploy).
 
 ## 3. Orchestration — `lab/services/lab_intake_service.py`
 
@@ -161,7 +162,7 @@ project exception.
 Default suite mocks `DocumentReaderService`; the real-Opus bank is opt-in
 (`@pytest.mark.vision`, excluded via `-m 'not vision'`). `scripts/
 probe_lab_document_reader.py` is the manual probe. LAB2 is the first lab phase to
-spend the $200/mo Agent-SDK pool (one Opus vision read + one Sonnet turn per file;
-bulk drops are the biggest draw) — check the Usage "Agent SDK" line after a probe
+spend the $200/mo Agent-SDK pool (one Opus vision read + one Opus operator turn per
+file; bulk drops are the biggest draw) — check the Usage "Agent SDK" line after a probe
 loop AND after deploy. **Do NOT deploy `master`→`main` this phase** (treatment.md /
 analyses.md brains are changed-but-unwired, reuse §8).

@@ -59,4 +59,4 @@ def test_lab_operator_config() -> None:
     assert cfg.output_language == "uz"
     assert cfg.tools == ""  # no SDK built-ins; MCP tools only
     assert cfg.memory is False  # context rebuilt from the DB snapshot each call
-    assert cfg.model == "sonnet"
+    assert cfg.model == "opus"
