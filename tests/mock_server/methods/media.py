@@ -361,6 +361,11 @@ def handle_edit_message_caption(
             error_code=400,
         )
 
+    # Persist the new caption so "what the operator sees" assertions hold. Media
+    # captions are stored in StoredMessage.text (mirrors sendPhoto), so reuse the
+    # text-edit path; an absent reply_markup leaves the keyboard untouched.
+    chat_state.edit_message_text(chat_id, message_id, caption or "", reply_markup)
+
     message = _build_media_message(
         message_id,
         stored.created_at,

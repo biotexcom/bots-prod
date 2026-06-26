@@ -19,7 +19,7 @@ BOARD_TOPIC_ID = 2
 @pytest.fixture
 async def lab_bot():
     async with MockTelegramBot(
-        None,  # no dispatcher — we drive the API surface directly
+        None,  # type: ignore[arg-type]  # no dispatcher — drive the API directly
         user_id=999,
         chat_id=GROUP_ID,
         chat_type="supergroup",
@@ -41,17 +41,18 @@ async def test_board_card_post_and_edit(lab_bot) -> None:
     )
     assert msg.message_id
 
-    # Both edits the board card uses must be served by the mock (no exception).
-    edited = await lab_bot.bot.edit_message_caption(
+    # Both edits the board card uses must be served by the mock AND persist to
+    # ChatState (so "what the operator sees" assertions hold).
+    await lab_bot.bot.edit_message_caption(
         chat_id=GROUP_ID, message_id=msg.message_id, caption="🤰 · ✅ Keldi"
     )
-    assert edited is not False
     await lab_bot.bot.edit_message_reply_markup(
         chat_id=GROUP_ID,
         message_id=msg.message_id,
         reply_markup=InlineKeyboardMarkup(inline_keyboard=[]),
     )
-    assert lab_bot.get_message(msg.message_id) is not None
+    stored = lab_bot.get_message(msg.message_id)
+    assert stored is not None and "Keldi" in stored.text
 
 
 async def test_forum_topic_lifecycle(lab_bot) -> None:
