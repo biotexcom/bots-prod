@@ -59,3 +59,20 @@ def build_document_reader_config(
         memory=False,
         model="opus",  # design §1.1: vision reads phone photos / multi-page PDFs
     )
+
+
+def build_lab_operator_config(
+    *, bundle_dir: str, operator_pool: ClaudePool
+) -> SurfaceConfig:
+    """The lab-operator surface (design §1.2). Sonnet text-reasoning over the
+    reader's facts; UZ output; no SDK built-ins (its hands are the MCP read_file +
+    record_analysis); memory-less — STATE/HISTORY rebuilt from the DB each call."""
+    return SurfaceConfig(
+        surface=Surface.LAB_OPERATOR,
+        bundle_dir=bundle_dir,
+        output_language="uz",
+        tools="",
+        pool=operator_pool,
+        memory=False,
+        model="sonnet",
+    )

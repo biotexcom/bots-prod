@@ -45,3 +45,18 @@ def test_document_reader_config_uses_opus() -> None:
     assert cfg.model == "opus"
     assert cfg.surface is Surface.DOCUMENT_READER
     assert cfg.memory is False
+
+
+def test_lab_operator_config() -> None:
+    from libs.services.claude_pool import LabOperatorPool
+    from libs.services.normalizer_surface import build_lab_operator_config
+
+    cfg = build_lab_operator_config(
+        bundle_dir="/x",
+        operator_pool=LabOperatorPool("lab_operator", asyncio.Semaphore(2)),
+    )
+    assert cfg.surface is Surface.LAB_OPERATOR
+    assert cfg.output_language == "uz"
+    assert cfg.tools == ""  # no SDK built-ins; MCP tools only
+    assert cfg.memory is False  # context rebuilt from the DB snapshot each call
+    assert cfg.model == "sonnet"
