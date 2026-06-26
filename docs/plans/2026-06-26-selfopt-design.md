@@ -196,7 +196,17 @@ Two flows, different mechanisms:
 
 One nightly job on LAB does all three: `git pull` (code/tests/docs/.claude) → fetch latest `pg_dump` → restore+PII-strip; `journalctl --after-cursor` → append new logs → save cursor; (dialogues already streamed into Langfuse).
 
-**Scheduler & reliability:** run it via a **systemd timer** on LAB (more reliable than plain cron: `Persistent=true` catches up if the box was off; logs to journald; failures visible). Time: **04:00 UTC** — after PROD's 03:00 UTC `pg_dump` is ready; the heavy optimizer then runs through the rest of the night on LAB (never touches PROD). Make it robust: idempotent (safe to re-run), `flock` lock (no overlapping runs), save the journald cursor ONLY after a successful import (a failure loses nothing; the re-run resumes from the last good cursor), and on error send a message to the Telegram error topic (same channel as the bot's errors). Server clocks are UTC (per `.claude/rules/timezone.md`); pin the timer explicitly to UTC.
+**Scheduler & reliability:** run it via a **systemd timer** on LAB (more reliable than plain cron: `Persistent=true` catches up if the box was off; logs to journald; failures visible). **Time = Ruslan's deep night in Kyiv** so it never overlaps with his dev sessions — e.g. `OnCalendar=*-*-* 02:00 Europe/Kyiv` (the timer is pinned to the Kyiv zone so it tracks DST automatically). LAB takes its OWN `pg_dump` from prod at that moment (a light read) — so it does NOT depend on prod's 03:00 UTC backup schedule. Make it robust: idempotent (safe to re-run), `flock` lock (no overlapping runs), save the journald cursor ONLY after a successful import (a failure loses nothing; the re-run resumes from the last good cursor), and on error send a message to the Telegram error topic (same channel as the bot's errors).
+
+### 10.5a Claude sessions on LAB & housekeeping (keep the box clean)
+- **How many sessions:** the conductor fans out parallel **git-worktree** Claude sessions — one per slice / tournament variant — capped by cores (≈ cores−2 → ~6 parallel on CPX41) and by the token budget. A handful run concurrently; dozens may run across a night. Each is an isolated `claude -p` process in its own worktree (isolation is the whole point — sessions never touch each other's files).
+- **Per-session guards (standard for unattended Claude):** `--max-turns` (cap actions), a per-run budget cap, and an exit/cleanup **trap** so a crashed session still tidies up. Prevents runaways in cost and disk.
+- **Worktree cleanup is BUILT IN to Claude Code:** a worktree auto-removes when its session ends with no uncommitted/untracked/unpushed changes; background/subagent worktrees older than `cleanupPeriodDays` are swept; a live agent holds `git worktree lock` so cleanup can't remove it; stuck ones → `git worktree remove --force`.
+- **Nightly disk housekeeping (end of run) — what pollutes and how to clear it:**
+  - Claude transcripts in `~/.claude/projects/*.jsonl` accumulate → set `cleanupPeriodDays` low (e.g. 7) + periodic `rm` (the existing claude-sdk-memory practice: `rm /app/.claude/projects` + `cleanupPeriodDays:7`).
+  - Docker build artifacts from per-experiment images/containers → `docker system prune -f`.
+  - Stale worktrees → remove; per-worktree `.venv`/caches → drop.
+  - **KEEP only the value:** the diary (Langfuse) + the DB copy. Everything else is disposable.
 
 **Honest caveat:** PROD's journal is a 10 GB ring buffer, so the first backfill can only grab what is CURRENTLY in the buffer (the recent window) — logs older than that are already overwritten and unrecoverable. The diary therefore starts "from go-live" and grows forward; deep history cannot be back-filled.
 
