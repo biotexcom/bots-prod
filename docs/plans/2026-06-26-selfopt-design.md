@@ -189,10 +189,14 @@ Why a separate store (not the prod DB): the prod DB serves managers live and mus
 PROD logs use the **journald** driver, capped at **~10 GB** on the host (`SystemMaxUse=10G`; queried via `journalctl -t bots-api`). Crucially that journal is a **ring buffer** — once full, old entries are overwritten, so PROD keeps only a short recent window. Therefore "copy it once" does NOT work; data must be shipped OUT before it rotates and accumulated on LAB.
 
 Two flows, different mechanisms:
-- **① DB (events + snapshots) → full daily copy.** Already exists: `deployment/backup/backup.sh` runs `pg_dump` nightly → `pg_restore` on LAB. PII-strip on import.
+- **① DB (events + snapshots) → full daily dump (no deltas needed).** The DB is small, so each nightly `pg_dump` is a COMPLETE snapshot — no "initial full + daily delta" needed; every dump stands alone. Already exists: `deployment/backup/backup.sh` → `pg_restore` on LAB, PII-strip on import. (Switch to streaming/logical replication only if the DB ever grows large.)
 - **② Logs (dialogue + behaviour + timings) → ship out, do not snapshot the ring buffer.**
-  - Normalizer dialogues → emitted **live to Langfuse** at each call → already present on LAB, no journald copy needed (the primary path for the human-phrasing axis).
-  - Behaviour / timings → daily export (`journalctl -t bots-api -o json --since yesterday` → rsync to LAB → import), or a continuous shipper (Vector/Loki) streaming journald into the LAB store.
+  - Normalizer dialogues → emitted **live to Langfuse** at each call → already present on LAB, no copy job at all (the primary path for the human-phrasing axis).
+  - Behaviour / timings → **initial backfill + daily incremental via a journald CURSOR** (not `--since yesterday`, which can drop/duplicate at day boundaries): first run takes whatever is in the buffer and saves the cursor; each night `journalctl --after-cursor=<saved> -o json` returns ONLY new entries since last time → append to the LAB store → save the new cursor. Alternative: a continuous shipper (Vector/Loki) streaming journald into the LAB store.
+
+One nightly cron on LAB does all three: fetch latest `pg_dump` → restore+PII-strip; `journalctl --after-cursor` → append new logs → save cursor; (dialogues already streamed into Langfuse).
+
+**Honest caveat:** PROD's journal is a 10 GB ring buffer, so the first backfill can only grab what is CURRENTLY in the buffer (the recent window) — logs older than that are already overwritten and unrecoverable. The diary therefore starts "from go-live" and grows forward; deep history cannot be back-filled.
 
 **LAB log storage is NOT a 10 GB cap.** PROD's 10 GB is a rotating buffer; the LAB history store is **append-only and grows forever** (it IS the diary). Size LAB disk for growth (CPX41's 240 GB SSD has headroom), not for a fixed 10 GB.
 
