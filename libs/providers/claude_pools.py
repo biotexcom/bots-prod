@@ -19,7 +19,13 @@ from dishka import Provider, Scope, provide
 
 from libs.config import Settings
 from libs.models.enums import Surface
-from libs.services.claude_pool import DEFAULT_CONCURRENCY, DEFAULT_POOL, ClaudePool
+from libs.services.claude_pool import (
+    DEFAULT_CONCURRENCY,
+    DEFAULT_POOL,
+    ClaudePool,
+    LabOperatorPool,
+    LabPool,
+)
 from libs.services.claude_process_manager import ClaudeProcessManager
 from libs.services.document_reader import DocumentReaderService
 from libs.services.normalizer_surface import (
@@ -37,12 +43,27 @@ class ClaudePoolProvider(Provider):
         # The shared default cap — same object every direct caller already uses.
         return DEFAULT_POOL
 
+    @provide
+    def lab_pool(self) -> LabPool:
+        # The reader pool (Opus read_file spawns). Bulk reads never starve the
+        # manager normalizer (separate semaphore).
+        return LabPool("lab", asyncio.Semaphore(DEFAULT_CONCURRENCY))
+
+    @provide
+    def lab_operator_pool(self) -> LabOperatorPool:
+        # The lab-operator pool — distinct from LabPool (read_file nesting).
+        return LabOperatorPool(
+            "lab_operator", asyncio.Semaphore(DEFAULT_CONCURRENCY)
+        )
+
 
 class DocumentReaderProvider(Provider):
     scope = Scope.APP
 
     @provide
-    def document_reader_service(self, settings: Settings) -> DocumentReaderService:
+    def document_reader_service(
+        self, settings: Settings, lab_pool: LabPool
+    ) -> DocumentReaderService:
         bundle_dir = settings.document_reader_project_path
         if not bundle_dir:
             # Fail loudly at resolution (cf. ClaudeSonnet46LLMNormalizer, DI §15)
@@ -52,7 +73,6 @@ class DocumentReaderProvider(Provider):
                 "document_reader_project_path is empty — set "
                 "DOCUMENT_READER_PROJECT_PATH to the document-reader brain bundle"
             )
-        lab_pool = ClaudePool("lab", asyncio.Semaphore(DEFAULT_CONCURRENCY))
         cfg = build_document_reader_config(bundle_dir=bundle_dir, lab_pool=lab_pool)
         # Register the surface row (idempotent guard) so SURFACES is exercised;
         # MED0 ships exactly this one live row.
