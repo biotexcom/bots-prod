@@ -3,6 +3,7 @@
 from collections.abc import Callable
 from unittest.mock import AsyncMock, MagicMock
 
+import asyncpg
 import pytest
 import structlog
 from aiogram import Bot
@@ -204,3 +205,36 @@ async def test_mark_no_show_delete_failure_keeps_topic_and_button(
     _, kwargs = bot.edit_message_reply_markup.await_args
     texts = [b.text for row in kwargs["reply_markup"].inline_keyboard for b in row]
     assert any("📂" in t for t in texts)
+
+
+@pytest.mark.xdist_group("call_bot_db")
+@pytest.mark.asyncio(loop_scope="session")
+async def test_create_send_writes_initial_snapshot(
+    db_pool: asyncpg.Pool, cleanup_lab: None
+) -> None:
+    from lab.features.board.panels import panel_items
+
+    repo = LabRepository(db_pool)
+    bot = AsyncMock(spec=Bot)
+    bot.send_photo.return_value = MagicMock(message_id=99)
+    registry = {
+        1: LabConfig(
+            lab_id=1,
+            name="Lab",
+            group_id=GROUP_ID,
+            board_topic_id=BOARD_TOPIC_ID,
+            panel="donor",
+        )
+    }
+    svc = SendService(
+        repo=repo, bot=bot, registry=registry, topic_service=AsyncMock(spec=TopicService)
+    )
+    sid = await svc.create_send(
+        lab_id=1,
+        program=LabProgram.DONOR,
+        passport_file_id="p",
+        passport_name="Rahmonova M.",
+    )
+    snap = await repo.read_snapshot(sid)
+    assert snap.passport_name == "Rahmonova M."
+    assert len(snap.slots) == len(panel_items(LabProgram.DONOR))

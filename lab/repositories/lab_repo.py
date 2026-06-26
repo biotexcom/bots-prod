@@ -185,6 +185,14 @@ class LabRepository:
         )
         return LabSend.model_validate(dict(row)) if row is not None else None
 
+    async def set_snapshot(self, send_id: int, snapshot: LabSnapshot) -> None:
+        """Overwrite the typed snapshot (1-statement UPDATE — the create-time seed)."""
+        await self._pool.execute(
+            "UPDATE call_bot.lab_sends SET snapshot=$2 WHERE id=$1",
+            send_id,
+            snapshot.model_dump(mode="json"),
+        )
+
     async def read_snapshot(self, send_id: int) -> LabSnapshot:
         """Validate the typed snapshot off the jsonb column (DB = source of truth)."""
         row = await self._pool.fetchrow(

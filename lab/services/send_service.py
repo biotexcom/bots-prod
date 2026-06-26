@@ -22,6 +22,7 @@ from structlog.contextvars import bound_contextvars
 from lab.features.board.render import caption, force_uz, keyboard, topic_title
 from lab.models.enums import LabEventType, LabProgram
 from lab.models.send import LabSend
+from lab.models.snapshot import build_initial_snapshot
 from lab.repositories.lab_repo import LabRepository
 from libs.lab_registry import LabConfig
 from libs.services.topic_service import TopicService
@@ -46,14 +47,24 @@ class SendService:
         self._topics = topic_service
 
     async def create_send(
-        self, *, lab_id: int, program: LabProgram, passport_file_id: str
+        self,
+        *,
+        lab_id: int,
+        program: LabProgram,
+        passport_file_id: str,
+        passport_name: str | None = None,
     ) -> int:
-        """Insert a send and post its state-1 card into the lab board topic."""
+        """Insert a send and post its state-1 card into the lab board topic. Seeds
+        the typed snapshot (program + passport_name + one empty slot per panel item)
+        so the first intake's STATE is complete (design §2.1)."""
         with bound_contextvars(flow_run_id=str(uuid4())):
             logger.info("lab_send_created_started", lab_id=lab_id, program=program)
             cfg = self._registry[lab_id]
             send_id = await self._repo.create_send(
                 lab_id=lab_id, program=program, passport_file_id=passport_file_id
+            )
+            await self._repo.set_snapshot(
+                send_id, build_initial_snapshot(program, passport_name)
             )
             send = await self._repo.get(send_id)
             assert send is not None
