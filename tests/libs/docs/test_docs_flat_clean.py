@@ -60,7 +60,7 @@ _FORBIDDEN = re.compile(
 # frontmatter. Covers every project that ships as Skills. New SKILL_PROJECTS
 # add themselves here.
 _FRONTMATTER = re.compile(r"\A---\n(.*?)\n---\n", re.DOTALL)
-_SKILL_PROJECTS = ("call", "potential", "qa", "webapp", "ad_telegram")
+_SKILL_PROJECTS = ("call", "potential", "qa", "webapp", "ad_telegram", "lab")
 
 
 def _flat_md_files() -> Iterator[Path]:

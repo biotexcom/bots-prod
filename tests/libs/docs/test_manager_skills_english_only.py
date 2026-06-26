@@ -35,7 +35,7 @@ import pytest
 _CYRILLIC = re.compile(r"[Ѐ-ӿ]")
 _DOCS_DIR = Path(__file__).resolve().parents[3] / "docs"
 # Every project whose flat manager specs ship as assistant skills.
-SKILL_PROJECTS = ("potential", "call", "qa", "webapp", "ad_telegram")
+SKILL_PROJECTS = ("potential", "call", "qa", "webapp", "ad_telegram", "lab")
 # Code-literal labels that are byte-identical in RU and UZ (so they appear in
 # English mock-ups verbatim). Keep this list TINY and justified.
 _ALLOWED_LITERALS = ("ИМТ",)

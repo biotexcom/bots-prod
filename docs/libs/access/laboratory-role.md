@@ -19,7 +19,8 @@ is the 5th role (OWNER / MANAGER / TRAINEE / ACCOUNTANT / LABORATORY).
 partial index `idx_managers_lab_id ON (lab_id) WHERE lab_id IS NOT NULL`. The add
 is nullable → still-deployed code reads the new schema without crashing
 (database.md #19); every non-lab manager's `lab_id` stays NULL. The fresh-DB
-migration count is now 19 (17 call_bot + 2 potential).
+migration count is now 20 (17 call_bot + 2 potential + 1 lab — the LAB1
+`lab_sends`/`lab_events` namespace).
 
 ## Lab registry = config, not a table
 `LabConfig(lab_id, name, group_id, board_topic_id, panel)` is a frozen config row;

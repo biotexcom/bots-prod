@@ -8,7 +8,7 @@ import re
 from pathlib import Path
 
 _ROOT = Path(__file__).resolve().parents[3]
-_SKILL_PROJECTS = ("call", "potential", "qa", "webapp", "ad_telegram")
+_SKILL_PROJECTS = ("call", "potential", "qa", "webapp", "ad_telegram", "lab")
 _WORD = re.compile(r"\b(trainee|тренер\w*)\b", re.IGNORECASE)
 
 
