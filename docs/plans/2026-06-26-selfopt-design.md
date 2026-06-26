@@ -185,6 +185,17 @@ Why a separate store (not the prod DB): the prod DB serves managers live and mus
 
 **Fact that drives Axis A:** the raw dialogue is in **logs only** for BOTH projects (verified: `candidate_events` / `lab_events` store only the normalized result + snapshots; a grep for raw manager text is empty). So the source of truth for the "human phrasing" axis is **logs / Langfuse, never the DB.**
 
+### 10.5 Data sync mechanism: PROD → LAB (two separate flows)
+PROD logs use the **journald** driver, capped at **~10 GB** on the host (`SystemMaxUse=10G`; queried via `journalctl -t bots-api`). Crucially that journal is a **ring buffer** — once full, old entries are overwritten, so PROD keeps only a short recent window. Therefore "copy it once" does NOT work; data must be shipped OUT before it rotates and accumulated on LAB.
+
+Two flows, different mechanisms:
+- **① DB (events + snapshots) → full daily copy.** Already exists: `deployment/backup/backup.sh` runs `pg_dump` nightly → `pg_restore` on LAB. PII-strip on import.
+- **② Logs (dialogue + behaviour + timings) → ship out, do not snapshot the ring buffer.**
+  - Normalizer dialogues → emitted **live to Langfuse** at each call → already present on LAB, no journald copy needed (the primary path for the human-phrasing axis).
+  - Behaviour / timings → daily export (`journalctl -t bots-api -o json --since yesterday` → rsync to LAB → import), or a continuous shipper (Vector/Loki) streaming journald into the LAB store.
+
+**LAB log storage is NOT a 10 GB cap.** PROD's 10 GB is a rotating buffer; the LAB history store is **append-only and grows forever** (it IS the diary). Size LAB disk for growth (CPX41's 240 GB SSD has headroom), not for a fixed 10 GB.
+
 ## 11. Build phases (each its own Design→Plan→Execute→Post-work)
 Yes — the build runs through the normal project cycle. Estimated **~5–6 phases** for the first build (Axis A + infra); the exact split is locked at the first Design step.
 1. **LAB infra** — raise the Hetzner server, deploy a 100% prod-mirror (same Docker/compose), daily PII-stripped DB sync. (ops; little/no main-repo code)
