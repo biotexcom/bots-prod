@@ -194,7 +194,9 @@ Two flows, different mechanisms:
   - Normalizer dialogues → emitted **live to Langfuse** at each call → already present on LAB, no copy job at all (the primary path for the human-phrasing axis).
   - Behaviour / timings → **initial backfill + daily incremental via a journald CURSOR** (not `--since yesterday`, which can drop/duplicate at day boundaries): first run takes whatever is in the buffer and saves the cursor; each night `journalctl --after-cursor=<saved> -o json` returns ONLY new entries since last time → append to the LAB store → save the new cursor. Alternative: a continuous shipper (Vector/Loki) streaming journald into the LAB store.
 
-One nightly cron on LAB does all three: fetch latest `pg_dump` → restore+PII-strip; `journalctl --after-cursor` → append new logs → save cursor; (dialogues already streamed into Langfuse).
+One nightly job on LAB does all three: `git pull` (code/tests/docs/.claude) → fetch latest `pg_dump` → restore+PII-strip; `journalctl --after-cursor` → append new logs → save cursor; (dialogues already streamed into Langfuse).
+
+**Scheduler & reliability:** run it via a **systemd timer** on LAB (more reliable than plain cron: `Persistent=true` catches up if the box was off; logs to journald; failures visible). Time: **04:00 UTC** — after PROD's 03:00 UTC `pg_dump` is ready; the heavy optimizer then runs through the rest of the night on LAB (never touches PROD). Make it robust: idempotent (safe to re-run), `flock` lock (no overlapping runs), save the journald cursor ONLY after a successful import (a failure loses nothing; the re-run resumes from the last good cursor), and on error send a message to the Telegram error topic (same channel as the bot's errors). Server clocks are UTC (per `.claude/rules/timezone.md`); pin the timer explicitly to UTC.
 
 **Honest caveat:** PROD's journal is a 10 GB ring buffer, so the first backfill can only grab what is CURRENTLY in the buffer (the recent window) — logs older than that are already overwritten and unrecoverable. The diary therefore starts "from go-live" and grows forward; deep history cannot be back-filled.
 
