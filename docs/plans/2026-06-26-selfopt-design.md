@@ -226,7 +226,7 @@ Only the **stores** (postgres copy + redis + Langfuse) run continuously. The **b
 The per-experiment bot is ephemeral (built → run → torn down); only the stores stay up.
 
 **🔴 CRITICAL — the LAB bot must be ISOLATED (or it breaks PROD):**
-- **NO Telegram webhook registration.** Telegram delivers updates to whichever endpoint registered the webhook LAST — if LAB calls `set_webhook`, it HIJACKS prod's updates and the prod bot stops receiving managers' messages. The LAB bot runs WITHOUT registering a webhook (or with a separate throwaway test-bot token).
+- **Telegram webhook / token.** One bot token has exactly ONE delivery address; `setWebhook(url)` OVERWRITES it (no two addresses). The bot's own startup auto-calls `bot.set_webhook(...)` (`main.py` lifespan step 7), so simply booting LAB with the PROD token would re-point Telegram to LAB and starve prod (managers' messages go silent on prod). **Fix (recommended): create a separate throwaway test bot via BotFather — its OWN token.** Different token = fully independent; LAB cannot touch prod's delivery even by accident, and can register its own webhook / be poked interactively. (Weaker alternative: same token but never call `set_webhook` on LAB — fragile, one accidental call kills prod.) Note: core SELFOPT testing replays recorded dialogues straight into the code, so it may not need a live bot at all — but a separate test bot removes the whole risk class for ~0 cost.
 - **NO live Unitalk** (no real calls to real people).
 - **NO prod secrets** that would let LAB act as prod.
 - **PII stripped** from the copied data.
