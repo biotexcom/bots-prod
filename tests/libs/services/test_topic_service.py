@@ -207,3 +207,41 @@ async def test_sweep_deletes_only_deletable(redis_client, mock_bot):
     assert await redis_client.get(svc._thread_key(GROUP_ID, "send:open")) is not None
     # the deleted topic's thread cache is cleared
     assert await redis_client.get(svc._thread_key(GROUP_ID, "send:done")) is None
+
+
+async def test_sweep_invokes_on_deleted_per_deletion(redis_client, mock_bot):
+    svc = TopicService(mock_bot.bot, redis_client)
+    tid = await svc.ensure_personal_topic(group_id=GROUP_ID, key="send:1", name="x")
+    source = _FakeSource(
+        [OverdueTopic(group_id=GROUP_ID, thread_id=tid, key="send:1", is_deletable=True)]
+    )
+    seen: list[str] = []
+
+    async def cb(item: OverdueTopic) -> None:
+        seen.append(item.key)
+
+    n = await svc.sweep(source, now=datetime(2026, 6, 25, 12), on_deleted=cb)
+    assert n == 1
+    assert seen == ["send:1"]
+
+
+async def test_sweep_no_callback_when_not_deletable(redis_client, mock_bot):
+    svc = TopicService(mock_bot.bot, redis_client)
+    source = _FakeSource(
+        [OverdueTopic(group_id=GROUP_ID, thread_id=7, key="send:1", is_deletable=False)]
+    )
+    seen: list[str] = []
+
+    async def cb(item: OverdueTopic) -> None:
+        seen.append(item.key)
+
+    await svc.sweep(source, now=datetime(2026, 6, 25, 12), on_deleted=cb)
+    assert seen == []
+
+
+async def test_forget_thread_clears_cache(redis_client, mock_bot):
+    svc = TopicService(mock_bot.bot, redis_client)
+    await svc.ensure_personal_topic(group_id=GROUP_ID, key="send:9", name="x")
+    assert await redis_client.get(svc._thread_key(GROUP_ID, "send:9")) is not None
+    await svc.forget_thread(group_id=GROUP_ID, key="send:9")
+    assert await redis_client.get(svc._thread_key(GROUP_ID, "send:9")) is None

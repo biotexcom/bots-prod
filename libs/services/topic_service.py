@@ -11,6 +11,7 @@ the asyncpg-backed adapter lands with the lab project — no cross-project impor
 from __future__ import annotations
 
 import asyncio
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Literal, Protocol
@@ -191,10 +192,21 @@ class TopicService:
         startup safety net, so a lost Redis key never litters the group."""
         await self._redis.set(f"topic:dueat:{group_id}:{key}", "1", ex=seconds)
 
-    async def sweep(self, source: OverdueTopicSource, *, now: datetime) -> int:
+    async def sweep(
+        self,
+        source: OverdueTopicSource,
+        *,
+        now: datetime,
+        on_deleted: Callable[[OverdueTopic], Awaitable[None]] | None = None,
+    ) -> int:
         """Delete every overdue + deletable topic; clear its thread cache. A
         non-deletable topic (round open / unanswered question) is skipped. A
-        topic whose delete FAILED keeps its mark for the next sweep."""
+        topic whose delete FAILED keeps its mark for the next sweep.
+
+        `on_deleted` (optional) is the DB write-port: invoked once per successful
+        delete + cache-clear so the surface can persist the deletion (NULL the
+        thread + append an event) and the next sweep cannot re-find the topic.
+        """
         deleted = 0
         for item in await source.overdue(now):
             if not item.is_deletable:
@@ -203,10 +215,16 @@ class TopicService:
                 group_id=item.group_id, thread_id=item.thread_id
             )
             if ok:
-                await self._redis.delete(self._thread_key(item.group_id, item.key))
+                await self.forget_thread(group_id=item.group_id, key=item.key)
+                if on_deleted is not None:
+                    await on_deleted(item)
                 deleted += 1
         logger.info("topic_sweep_run", deleted=deleted, now=now.isoformat())
         return deleted
+
+    async def forget_thread(self, *, group_id: int, key: str) -> None:
+        """Clear the Redis thread cache for a key (after a delete / sweep)."""
+        await self._redis.delete(self._thread_key(group_id, key))
 
     async def _send_one(self, group_id: int, thread_id: int, ref: FileRef) -> None:
         if ref.kind == "photo":
