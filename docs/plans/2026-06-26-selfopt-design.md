@@ -1,7 +1,7 @@
 # SELFOPT — nightly self-optimization on a prod-clone — Design
 
 **Date:** 2026-06-26
-**Status:** concept (discussion with Ruslan 2026-06-26). Build AFTER the medtrack conduit is live (needs real prod data).
+**Status:** concept (discussion with Ruslan 2026-06-26). Infrastructure (LAB server, prod-mirror deploy, Langfuse, logging-timings) can start in PARALLEL now — it needs no conduit, and real data already exists (the potential normalizer is live in prod). The optimization coverage matures as the conduit adds more brains. Decisions taken 2026-06-26 are in §12.
 **Owner gate:** nothing reaches PROD without Ruslan's explicit "yes". This is absolute, on every axis.
 
 > **For a fresh session:** this file is the agreed concept, cleaned of duplicates and vague wording.
@@ -118,6 +118,38 @@ Same engine (§2), different gate. Build only after Axis A is proven and trusted
 
 ## 9. Manual proof (already done)
 2026-06-25: real `claude -p` dry-runs of the brains found and fixed 4 issues, including humanizing manager-facing phrasing (no jargon, bold actions). The approach works; SELFOPT automates it.
+
+## 12. Decisions taken (2026-06-26, discussion with Ruslan)
+
+### 12.1 LAB server
+- **Chosen (cheaper):** Hetzner Cloud **CPX41** — 8 vCPU / 16 GB RAM / 240 GB SSD, ~€30/mo. EU, no SLA needed (batch box, no live managers).
+- **If 16 GB is tight** (prod-copy + optimizer + Langfuse together): move Langfuse to a separate small box, or scale to **CPX51** (16 vCPU / 32 GB, ~€55/mo).
+- **Why not AWS:** AWS price is for SLA / managed services / global redundancy that a nightly batch box does not need. PROD stays on AWS (managers depend on it); LAB does not.
+- **Cost reality:** hardware (~€30–60/mo) is the SMALL part. The real, variable cost is **Claude API tokens** (Opus 4.8 judge + GEPA) — they hit the $200/mo Agent-SDK pool and must be capped (sample, not full-day replay).
+- Provider need not match PROD — the Docker image is portable.
+
+### 12.2 Timing — parallel track
+Infra can start now, in parallel with the medtrack work, because it needs no conduit data and the potential normalizer is already live (so the diary grows from day one). Build order: raise LAB server → deploy a 100% prod-mirror (same Docker, setup script, daily DB copy) → stand up Langfuse (captures live dialogues immediately) → add logging-timings. Then the Axis-A optimization loop starts, beginning with logs.
+
+### 12.3 Optimizer brain layers (three roles)
+| Role | What it is | Works on the basis of |
+|---|---|---|
+| ① Conductor | the optimizer project's own orchestrator brain; picks ONE slice per night, dispatches | small orchestrator prompt + an INDEX of available slices (loads no full rule eagerly) |
+| ② Target brain | the thing being improved: the normalizer brain (`docs/.../normalizer/`) or logging rules | reads the target brain + judge findings + the failure diary; GEPA rewrites it |
+| ③ Builder | writes Design→Plan→Execute to actually SHIP a change (e.g. add timing logs = a code change) | the PROJECT's own dev rules — root `CLAUDE.md` + `.claude/rules/*` + the touched feature's `docs/` specs |
+All three load rules **on demand** (only the slice the current task needs), reusing the project's existing progressive-disclosure (skill) pattern — never the whole rule-set into context at once.
+
+### 12.4 Capture & storage architecture
+Capture **everything, categorized** — but in a dedicated **history store on LAB** (fed from prod), NOT the live prod DB.
+| Data | Home | Category key |
+|---|---|---|
+| Business events + result snapshots | prod DB jsonb (already: `candidate_events`, `lab_events`) | `event_type` |
+| Raw manager↔normalizer dialogue (input, ❓ re-asks, corrections, each LLM turn) | **Langfuse** | turn type |
+| Behaviour / steps / timings (buttons, time-on-action) | durable log store (journald → queryable), not prod DB | action type |
+
+Why not the prod DB: it serves managers live and must stay small/fast; full dialogue + every step grows forever → bloats tables, indexes, backups, and risks slowing the live bot; raw dialogue is PII (names + medical) and needs independent retention/anonymization. "Separate store" need not mean "not Postgres" — a separate Postgres instance/schema is fine; the principle is to keep the LIVE operational DB lean and host the big append-only history elsewhere (on LAB), still query-retrievable.
+
+**Fact that drives Axis A:** the raw dialogue is in **logs only** for BOTH projects (verified: `candidate_events` / `lab_events` store only the normalized result + snapshots; a grep for raw manager text is empty). So the source of truth for the "human phrasing" axis is **logs / Langfuse, never the DB.**
 
 ## 10. References
 - GEPA: https://arxiv.org/pdf/2507.19457 · https://github.com/gepa-ai/gepa · https://mlflow.org/blog/mlflow-prompt-optimization/
