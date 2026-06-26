@@ -23,7 +23,7 @@ _EXPECTED_DENY = {"Edit", "Write", "Bash", "NotebookEdit", "Read"}
 
 # Projects whose flat manager specs ship as Skills (mirror of the script's
 # SKILL_PROJECTS). Adding a project here + in the script is the only edit needed.
-_SKILL_PROJECTS = ("call", "potential", "qa", "webapp", "ad_telegram")
+_SKILL_PROJECTS = ("call", "potential", "qa", "webapp", "ad_telegram", "lab")
 
 
 def _copy_sandbox(tmp_path: Path) -> None:
