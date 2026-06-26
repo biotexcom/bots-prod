@@ -1,0 +1,139 @@
+"""SendService — create_send + came/no_show transitions."""
+
+from unittest.mock import AsyncMock, MagicMock
+
+import pytest
+import structlog
+
+from aiogram import Bot
+from libs.lab_registry import LabConfig
+from libs.services.topic_service import TopicService
+from lab.models.enums import LabProgram
+from lab.repositories.lab_repo import LabRepository
+from lab.services.send_service import SendService
+
+LAB_ID = 7
+GROUP_ID = -1001234567890
+BOARD_TOPIC_ID = 2
+
+
+@pytest.fixture
+def registry() -> dict[int, LabConfig]:
+    return {
+        LAB_ID: LabConfig(
+            lab_id=LAB_ID,
+            name="Lab",
+            group_id=GROUP_ID,
+            board_topic_id=BOARD_TOPIC_ID,
+            panel="surrogate",
+        )
+    }
+
+
+def _service(registry, repo, bot, topics) -> SendService:
+    return SendService(repo=repo, bot=bot, registry=registry, topic_service=topics)
+
+
+async def test_create_send_posts_board_photo(registry, make_lab_send) -> None:
+    repo = AsyncMock(spec=LabRepository)
+    repo.create_send.return_value = 5
+    repo.get.return_value = make_lab_send(id=5, lab_id=LAB_ID, status="announced")
+    bot = AsyncMock(spec=Bot)
+    bot.send_photo.return_value = MagicMock(message_id=42)
+    topics = AsyncMock(spec=TopicService)
+
+    svc = _service(registry, repo, bot, topics)
+    sid = await svc.create_send(
+        lab_id=LAB_ID, program=LabProgram.SURROGATE, passport_file_id="pX"
+    )
+
+    assert sid == 5
+    repo.create_send.assert_awaited_once()
+    kwargs = bot.send_photo.await_args.kwargs
+    assert kwargs["chat_id"] == GROUP_ID
+    assert kwargs["message_thread_id"] == BOARD_TOPIC_ID
+    assert kwargs["photo"] == "pX"
+    repo.set_board_message_id.assert_awaited_once_with(5, 42)
+
+
+async def test_create_send_logs_started_and_completed(registry, make_lab_send) -> None:
+    repo = AsyncMock(spec=LabRepository)
+    repo.create_send.return_value = 5
+    repo.get.return_value = make_lab_send(id=5, lab_id=LAB_ID, status="announced")
+    bot = AsyncMock(spec=Bot)
+    bot.send_photo.return_value = MagicMock(message_id=42)
+    topics = AsyncMock(spec=TopicService)
+
+    svc = _service(registry, repo, bot, topics)
+    with structlog.testing.capture_logs() as logs:
+        await svc.create_send(
+            lab_id=LAB_ID, program=LabProgram.SURROGATE, passport_file_id="pX"
+        )
+    events = {entry["event"] for entry in logs}
+    assert "lab_send_created_started" in events
+    assert "lab_send_created_completed" in events
+
+
+async def test_mark_came_edits_board_card(registry, make_lab_send) -> None:
+    repo = AsyncMock(spec=LabRepository)
+    repo.get.return_value = make_lab_send(
+        id=5, lab_id=LAB_ID, status="arrived", board_message_id=42, topic_thread_id=None
+    )
+    bot = AsyncMock(spec=Bot)
+    topics = AsyncMock(spec=TopicService)
+
+    svc = _service(registry, repo, bot, topics)
+    await svc.mark_came(5, operator_id=111)
+
+    repo.mark_came.assert_awaited_once_with(5, created_by=111)
+    bot.edit_message_caption.assert_awaited_once()
+    bot.edit_message_reply_markup.assert_awaited_once()
+    topics.delete_topic.assert_not_awaited()
+
+
+async def test_mark_came_syncs_existing_topic(registry, make_lab_send) -> None:
+    repo = AsyncMock(spec=LabRepository)
+    repo.get.return_value = make_lab_send(
+        id=5, lab_id=LAB_ID, status="arrived", board_message_id=42, topic_thread_id=88
+    )
+    bot = AsyncMock(spec=Bot)
+    topics = AsyncMock(spec=TopicService)
+
+    svc = _service(registry, repo, bot, topics)
+    await svc.mark_came(5, operator_id=111)
+
+    bot.edit_forum_topic.assert_awaited_once()
+
+
+async def test_mark_no_show_deletes_live_topic(registry, make_lab_send) -> None:
+    repo = AsyncMock(spec=LabRepository)
+    repo.get.return_value = make_lab_send(
+        id=5, lab_id=LAB_ID, status="no_show", board_message_id=42, topic_thread_id=88
+    )
+    repo.has_event.return_value = True
+    bot = AsyncMock(spec=Bot)
+    topics = AsyncMock(spec=TopicService)
+    topics.delete_topic.return_value = True
+
+    svc = _service(registry, repo, bot, topics)
+    await svc.mark_no_show(5, operator_id=111)
+
+    repo.mark_no_show.assert_awaited_once_with(5, created_by=111)
+    topics.delete_topic.assert_awaited_once_with(group_id=GROUP_ID, thread_id=88)
+    repo.mark_topic_swept.assert_awaited_once_with(5)
+
+
+async def test_mark_no_show_no_topic_no_delete(registry, make_lab_send) -> None:
+    repo = AsyncMock(spec=LabRepository)
+    repo.get.return_value = make_lab_send(
+        id=5, lab_id=LAB_ID, status="no_show", board_message_id=42, topic_thread_id=None
+    )
+    repo.has_event.return_value = False
+    bot = AsyncMock(spec=Bot)
+    topics = AsyncMock(spec=TopicService)
+
+    svc = _service(registry, repo, bot, topics)
+    await svc.mark_no_show(5, operator_id=111)
+
+    topics.delete_topic.assert_not_awaited()
+    repo.mark_topic_swept.assert_not_awaited()
