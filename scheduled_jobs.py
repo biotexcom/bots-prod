@@ -120,6 +120,13 @@ async def _run_lab_topic_sweep_once(app: FastAPI) -> None:
     logger.info("lab_topic_sweep_completed", deleted=deleted)
 
 
+async def _run_lab_intake_poller_once(app: FastAPI) -> None:
+    """One pass of the LAB2 intake retry poller (Claude-down files → re-run)."""
+    from lab.services.intake_queue_poller import run_intake_poller_once
+
+    await run_intake_poller_once(app)
+
+
 def all_jobs(app: FastAPI) -> list[ScheduledJob]:
     return [
         ScheduledJob(
@@ -138,6 +145,12 @@ def all_jobs(app: FastAPI) -> list[ScheduledJob]:
             id="lab-topic-sweep",
             func=_run_lab_topic_sweep_once,
             trigger=CronTrigger(minute="*/15", timezone=TASHKENT),
+            args=(app,),
+        ),
+        ScheduledJob(
+            id="lab-intake-poller",
+            func=_run_lab_intake_poller_once,
+            trigger=CronTrigger(minute="*", timezone=TASHKENT),
             args=(app,),
         ),
     ]

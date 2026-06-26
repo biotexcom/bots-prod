@@ -1,0 +1,110 @@
+"""Intake retry poller (design §4) — the no-picker safety net.
+
+When Claude is down the file is parked in `lab_intake_queue`; this APScheduler job
+(mirror of the LAB1 topic sweep) claims due rows and re-runs the operator. Two
+retry intervals by error category — transient (~60 s) vs the $200/mo credit pool
+(~1 h, won't recover for a while). A row that exhausts the attempt cap is marked
+dead with a one-time error-topic line (never silent). Single uvicorn worker +
+APScheduler `max_instances=1` → only one poller runs, so `claim_due`'s
+`FOR UPDATE SKIP LOCKED` is belt-and-suspenders, not load-bearing.
+"""
+
+from __future__ import annotations
+
+from datetime import datetime, timedelta
+from typing import TYPE_CHECKING
+
+import structlog
+
+from libs.common.timezone import now_tashkent
+
+if TYPE_CHECKING:
+    from fastapi import FastAPI
+
+    from lab.repositories.lab_repo import LabRepository
+    from lab.services.lab_intake_service import LabIntakeService
+    from libs.lab_registry import LabConfig
+
+logger = structlog.get_logger(__name__)
+
+RETRY_TRANSIENT_S = 60  # server overloaded / timeout / rate limit — recovers fast
+RETRY_CREDIT_S = 3600  # the $200/mo Agent-SDK pool — won't recover for a while
+MAX_ATTEMPTS = 5
+POLL_BATCH = 5
+# The lab worker who dropped the file is not stored on the queue row; a retry is a
+# system action, attributed to this sentinel.
+_SYSTEM_OPERATOR = 0
+
+
+async def _poll_due(
+    repo: LabRepository,
+    registry: dict[int, LabConfig],
+    intake: LabIntakeService,
+    *,
+    now: datetime,
+) -> None:
+    rows = await repo.claim_due(now=now, limit=POLL_BATCH)
+    for row in rows:
+        try:
+            send = await repo.get(row.send_id)
+            cfg = registry.get(send.lab_id) if send is not None else None
+            if send is None or cfg is None:
+                await repo.mark_dead(row.id)
+                logger.warning("lab_intake_retry_orphan", queue_id=row.id)
+                continue
+            resolved = await intake.intake_file(
+                send_id=row.send_id,
+                file_id=row.file_id,
+                file_kind=row.file_kind,
+                group_id=cfg.group_id,
+                thread_id=row.thread_id,
+                operator_id=_SYSTEM_OPERATOR,
+                reply_message_id=row.reply_message_id,
+                attempt=row.attempts + 1,
+            )
+            if resolved:
+                await repo.mark_done(row.id)
+                logger.info("lab_intake_retry", queue_id=row.id, outcome="done")
+            elif row.attempts + 1 >= MAX_ATTEMPTS:
+                await repo.mark_dead(row.id)
+                # never silent: ERROR reaches the error topic via TelegramErrorHandler
+                logger.error(
+                    "lab_intake_retry_dead",
+                    queue_id=row.id,
+                    file_id=row.file_id,
+                    attempts=row.attempts + 1,
+                )
+            else:
+                seconds = (
+                    RETRY_CREDIT_S
+                    if row.category == "credit_limit"
+                    else RETRY_TRANSIENT_S
+                )
+                await repo.bump_attempt(
+                    row.id, now + timedelta(seconds=seconds)
+                )
+                logger.info(
+                    "lab_intake_retry",
+                    queue_id=row.id,
+                    outcome="bumped",
+                    attempts=row.attempts + 1,
+                )
+        except Exception:
+            # Per-row isolation: one row's failure never aborts the batch.
+            logger.exception("lab_intake_retry_failed", queue_id=row.id)
+
+
+async def run_intake_poller_once(app: FastAPI) -> None:
+    """One pass of the intake retry poller (registered in scheduled_jobs.py)."""
+    from lab.repositories.lab_repo import LabRepository
+    from lab.services.lab_intake_service import LabIntakeService
+    from libs.lab_registry import LabConfig
+
+    logger.info("lab_intake_poller_started")
+    container = app.state.dishka_container
+    async with container() as request:
+        repo = await request.get(LabRepository)
+        registry = await request.get(dict[int, LabConfig])
+        intake = await request.get(LabIntakeService)
+        await _poll_due(repo, registry, intake, now=now_tashkent())
+    logger.info("lab_intake_poller_completed")

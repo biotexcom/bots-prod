@@ -154,11 +154,13 @@ class LabIntakeService:
         operator_id: int,
         reply_message_id: int | None = None,
         attempt: int = 0,
-    ) -> None:
+    ) -> bool:
         """Download → placeholder reply → operator run → reply edit → header sync →
-        completeness check. On a Claude failure the file is parked in the queue (NO
-        banner to the lab) and a throttled error-topic line is emitted. Never raises
-        into the fire-and-forget caller."""
+        completeness check. Returns True when the file was RESOLVED (accepted or a
+        terminal rejection), False when Claude was unavailable. On the first attempt
+        a False result parks the file in the queue (NO banner to the lab); on a
+        poller re-run (`attempt > 0`) the poller owns the queue row, so this only
+        edits the reply. Never raises into the fire-and-forget caller."""
         force_uz()
         scratch = _scratch_path(file_id)
         reply_id = reply_message_id
@@ -182,21 +184,23 @@ class LabIntakeService:
                 )
                 self._animator.stop(send_id)
                 if error_text:
-                    await self._park(
-                        send_id, file_id, file_kind, group_id, thread_id, reply_id, error_text
+                    await self._on_failure(
+                        send_id, file_id, file_kind, group_id, thread_id, reply_id,
+                        error_text, enqueue=attempt == 0,
                     )
                     logger.info("lab_intake_completed", outcome="queued")
-                    return
+                    return False
                 snapshot = await self._repo.read_snapshot(send_id)
                 trail = _last_trail(snapshot, file_id)
                 if trail is None:
                     # Operator ended without recording — never silently lose the
                     # file: park it for a retry + warn (no error topic spam).
-                    await self._park(
-                        send_id, file_id, file_kind, group_id, thread_id, reply_id, "no_trail"
+                    await self._on_failure(
+                        send_id, file_id, file_kind, group_id, thread_id, reply_id,
+                        "no_trail", enqueue=attempt == 0,
                     )
                     logger.warning("lab_intake_no_trail")
-                    return
+                    return False
                 await self._edit(
                     group_id, reply_id, file_reply(trail.verdict, trail.seen_description)
                 )
@@ -206,6 +210,7 @@ class LabIntakeService:
                         send_id, group_id=group_id, operator_id=operator_id
                     )
                 logger.info("lab_intake_completed", outcome=trail.verdict.value)
+                return True
             finally:
                 self._animator.stop(send_id)
                 with contextlib.suppress(OSError):
@@ -293,7 +298,7 @@ class LabIntakeService:
                     error_text = ev.text
         return error_text
 
-    async def _park(
+    async def _on_failure(
         self,
         send_id: int,
         file_id: str,
@@ -302,22 +307,32 @@ class LabIntakeService:
         thread_id: int,
         reply_id: int,
         error_text: str,
+        *,
+        enqueue: bool,
     ) -> None:
         classified = ClaudeBannerTemplates.classify_error(error_text)
         category = "credit_limit" if classified.category == "credit_limit" else "transient"
-        await self._repo.enqueue(
-            send_id=send_id,
-            file_id=file_id,
-            file_kind=file_kind,
-            thread_id=thread_id,
-            reply_message_id=reply_id,
-            category=category,
-        )
-        await self._repo.write_intake(
-            send_id,
-            await self._repo.read_snapshot(send_id),
-            [(LabEventType.FILE_QUEUED, {"file_id": file_id, "category": category}, None)],
-        )
+        if enqueue:
+            # First attempt: park the file (the poller owns the row on re-runs).
+            await self._repo.enqueue(
+                send_id=send_id,
+                file_id=file_id,
+                file_kind=file_kind,
+                thread_id=thread_id,
+                reply_message_id=reply_id,
+                category=category,
+            )
+            await self._repo.write_intake(
+                send_id,
+                await self._repo.read_snapshot(send_id),
+                [
+                    (
+                        LabEventType.FILE_QUEUED,
+                        {"file_id": file_id, "category": category},
+                        None,
+                    )
+                ],
+            )
         await self._throttled_error_topic(classified, error_text)
         await self._edit(group_id, reply_id, BoardTemplates.queued_line())
 
