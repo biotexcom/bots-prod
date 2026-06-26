@@ -1,0 +1,88 @@
+"""Bilingual board strings (RU / UZ via `_t`). The lab group renders hard-UZ;
+the RU half is kept only so the manager-spec "All strings" table has the pair.
+This file is the SINGLE source the spec table is built from — keep UZ correct.
+"""
+
+from dataclasses import dataclass
+
+from libs.i18n import _t
+
+
+@dataclass(frozen=True, slots=True)
+class BoardTemplates:
+    # ---- buttons ---------------------------------------------------------
+    @staticmethod
+    def list_show() -> str:
+        return _t(ru="📋 Список", uz="📋 Ro'yxat")
+
+    @staticmethod
+    def list_hide() -> str:
+        return _t(ru="📋 Скрыть", uz="📋 Yashirish")
+
+    @staticmethod
+    def came() -> str:
+        return _t(ru="✅ Пришла", uz="✅ Keldi")
+
+    @staticmethod
+    def not_came() -> str:
+        return _t(ru="❌ Не пришла", uz="❌ Kelmadi")
+
+    @staticmethod
+    def confirm_came() -> str:
+        return _t(ru="✅ Да, пришла", uz="✅ Ha, keldi")
+
+    @staticmethod
+    def confirm_not_came() -> str:
+        return _t(ru="❌ Да, не пришла", uz="❌ Ha, kelmadi")
+
+    @staticmethod
+    def back_no() -> str:
+        return _t(ru="◀ Нет", uz="◀ Yo'q")
+
+    @staticmethod
+    def topic() -> str:
+        return _t(ru="📂 Топик", uz="📂 Mavzu")
+
+    @staticmethod
+    def open_topic() -> str:
+        return _t(ru="📂 Открыть топик →", uz="📂 Mavzuni ochish →")
+
+    # ---- caption fragments ----------------------------------------------
+    @staticmethod
+    def waiting() -> str:
+        return _t(ru="⏳ Ждём", uz="⏳ Kutyapmiz")
+
+    @staticmethod
+    def arrived_waiting_results() -> str:
+        return _t(
+            ru="✅ Пришла · ⏳ ждём результаты",
+            uz="✅ Keldi · ⏳ natijani kutyapmiz",
+        )
+
+    @staticmethod
+    def not_arrived_yet() -> str:
+        # 🔴 reply when a file is dropped in a personal topic before arrival.
+        return _t(ru="🔴 Девушка ещё не пришла", uz="🔴 Qiz hali kelmadi")
+
+    @staticmethod
+    def board_header() -> str:
+        return _t(
+            ru=(
+                "🧪 <b>Анализы</b>\n\n"
+                "Здесь появляется карточка на каждую девушку, отправленную "
+                "на анализы. Отметьте «✅ Пришла» или «❌ Не пришла» и "
+                "откройте топик кнопкой «📂 Топик»."
+            ),
+            uz=(
+                "🧪 <b>Tahlillar</b>\n\n"
+                "Bu yerda tahlilga yuborilgan har bir qiz uchun karta "
+                "paydo bo'ladi. «✅ Keldi» yoki «❌ Kelmadi» deb belgilang "
+                "va «📂 Mavzu» tugmasi bilan mavzuni oching."
+            ),
+        )
+
+    # ---- formatter -------------------------------------------------------
+    @staticmethod
+    def card_line(*parts: str) -> str:
+        """Join non-empty caption parts with the ` · ` separator."""
+        return " · ".join(p for p in parts if p)
