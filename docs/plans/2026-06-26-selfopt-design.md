@@ -202,6 +202,31 @@ One nightly job on LAB does all three: `git pull` (code/tests/docs/.claude) → 
 
 **LAB log storage is NOT a 10 GB cap.** PROD's 10 GB is a rotating buffer; the LAB history store is **append-only and grows forever** (it IS the diary). Size LAB disk for growth (CPX41's 240 GB SSD has headroom), not for a fixed 10 GB.
 
+### 10.6a What runs on the LAB server (three things side by side)
+```
+LAB server (Hetzner)
+├── 1) FULL repo (git clone, like the dev machine): code + tests + docs/ + .claude/ + deployment/
+│        └─ the bot stack is brought up FROM this clone
+├── 2) Bot Docker stack — REAL, same as prod (postgres+redis+api+caddy, same compose.yaml)
+│        • own journald logs, own copy of prod's DB
+│        • ISOLATED — NO Telegram webhook, NO Unitalk (see below)
+├── 3) Langfuse — its own separate Docker stack (the dialogue store)
+└── 4) optimizer/ — separate project (conductor + judge + GEPA)
+```
+
+**🔴 CRITICAL — the LAB bot must be ISOLATED (or it breaks PROD):**
+- **NO Telegram webhook registration.** Telegram delivers updates to whichever endpoint registered the webhook LAST — if LAB calls `set_webhook`, it HIJACKS prod's updates and the prod bot stops receiving managers' messages. The LAB bot runs WITHOUT registering a webhook (or with a separate throwaway test-bot token).
+- **NO live Unitalk** (no real calls to real people).
+- **NO prod secrets** that would let LAB act as prod.
+- **PII stripped** from the copied data.
+
+The LAB bot exists so the optimizer can run the REAL code on REAL data end-to-end — not to serve managers. It is "like prod" but in **sandbox mode**.
+
+What to send to LAB vs not:
+- **Send:** the whole repo (git); the daily PII-stripped DB dump; the daily log delta.
+- **Do NOT send / must differ:** the live Telegram webhook, live Unitalk tokens, prod secrets that make LAB act as prod, raw PII.
+- **Installed fresh on LAB (not "sent"):** Langfuse, the optimizer project, Claude CLI auth, the systemd timer.
+
 ### 10.6 What lives on LAB: the FULL repo (git), not the prod image
 PROD deploys only a **Docker image** — the runtime subset (Python code + deps); it does NOT contain tests, `docs/`, `.claude/`, or dev tooling. The optimizer needs the WHOLE development environment (run `pytest`, read brains in `docs/`, read rules/skills in `.claude/`, write Design→Plan→Execute, open PRs). So LAB holds a **full git clone of the repo — everything, exactly like the dev machine** — and the prod-equal bot is brought up FROM that same clone (`docker compose up`). One clone serves both: the full tree for the optimizer AND the running prod-equal bot.
 
