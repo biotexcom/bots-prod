@@ -13,6 +13,7 @@ from lab.services.board_service import BoardService
 from lab.services.send_service import SendService
 from libs.config import LabBindingConfig, Settings
 from libs.lab_registry import LabConfig
+from libs.providers.claude_pools import ClaudePoolProvider
 
 
 class _TestInfra(Provider):
@@ -49,7 +50,9 @@ async def test_container_resolves_lab_services(settings: Settings) -> None:
             )
         }
     )
-    container = make_async_container(_TestInfra(bound), *get_all_providers())
+    container = make_async_container(
+        _TestInfra(bound), ClaudePoolProvider(), *get_all_providers()
+    )
     try:
         registry = await container.get(dict[int, LabConfig])
         assert set(registry) == {7}

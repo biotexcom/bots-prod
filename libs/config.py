@@ -85,6 +85,9 @@ class Settings(BaseSettings):
     # Document-reader surface — Claude Code project path (read_file bundle).
     document_reader_project_path: str = ""
 
+    # Lab-operator surface — Claude Code project path (lab-operator brain bundle).
+    lab_operator_project_path: str = ""
+
     # Error topic for error alerts → Telegram
     error_topic_group_id: int = 0
     error_topic_id: int = 0
