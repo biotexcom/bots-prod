@@ -5,13 +5,13 @@ All content in this file MUST be in English.
 Each phase in the backlog below is 1-2 lines maximum: title + status + design + plan paths. Full scope, motivation, decisions, pre-mortems, evidence tables live in `docs/plans/YYYY-MM-DD-<phase>-design.md`. The TDD-step plan lives in `docs/plans/YYYY-MM-DD-<phase>.md`.
 
 ## Phase completion — MANDATORY
-**WHEN A PHASE IS DONE, YOU MUST DELETE ITS ROW FROM THE BACKLOG TABLE BELOW AND DELETE ITS SECTION FROM `docs/HANDOFF.md` (per §"Hand-off file — MANDATORY"). NO EXCEPTIONS.** The backlog tracks ONLY pending work — completed phases live in `git log` + `docs/plans/`. Skipping this step is FORBIDDEN.
+**WHEN A PHASE IS DONE, YOU MUST DELETE ITS ROW FROM THE BACKLOG TABLE BELOW AND DELETE ITS HAND-OFF FILE `docs/handoff/<phase>.md` (per §"Hand-off file — MANDATORY"). NO EXCEPTIONS.** The backlog tracks ONLY pending work — completed phases live in `git log` + `docs/plans/`. Skipping this step is FORBIDDEN.
 
 ## Read before every step — MANDATORY
 **BEFORE STARTING ANY STEP (Design / Plan / Execute / Post-work), YOU MUST FULLY READ THIS FILE END TO END AND FOLLOW IT EXACTLY.** NO SKIMMING. NO ASSUMPTIONS FROM PRIOR SESSIONS. The cycle order, post-work order, skill checklists, and persistent project rules below are MANDATORY — not suggestions.
 
 ## Cycle — MANDATORY (mirror of root `CLAUDE.md`)
-Each step runs in a FRESH session. At the end of every step, write the hand-off into `docs/HANDOFF.md` (see §"Hand-off file — MANDATORY") and commit it. The user runs `/clear`; the next session reads `docs/HANDOFF.md` to continue.
+Each step runs in a FRESH session. At the end of every step, write the hand-off into the phase's `docs/handoff/<phase>.md` (see §"Hand-off file — MANDATORY") and commit it. The user runs `/clear`; the next session reads `docs/handoff/<phase>.md` to continue.
 
 1. **Design** — `superpowers:brainstorming` → write `docs/plans/YYYY-MM-DD-<feature>-design.md` → handoff → `/clear`. The design MUST already draft BOTH specs of every touched feature — the manager-facing behaviour (every screen + EVERY possible outcome) AND the system changes — so nothing is invented later.
 2. **Plan** — read `CLAUDE.md` + this file + the design + the skill checklists below IN MAIN CONTEXT. Then `superpowers:writing-plans` → write `docs/plans/YYYY-MM-DD-<feature>.md` → handoff → `/clear`. The plan MUST re-review both drafted specs ("what did we miss — is every possible result covered?") and make its FINAL task write/refresh the PAIR: `docs/<project>/<feature>.md` (manager, clean) + `docs/<project>/system/<feature>.md` (technical).
