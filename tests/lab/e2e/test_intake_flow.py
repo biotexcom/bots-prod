@@ -290,14 +290,16 @@ async def test_video_queue_then_retry_resolves(
 ) -> None:
     from lab.services.video_frames import VideoExtractError
 
-    svc, repo, _bot, operator, send_id = await _harness(
+    svc, repo, _bot, _op, send_id = await _harness(
         db_pool, "video_accept", video_enabled=True
     )
     _bot.get_file = AsyncMock(return_value=SimpleNamespace(file_path="/data/v1.mp4"))
     # First pass: ffmpeg fails → parked. Retry: succeeds → slotted.
     monkeypatch.setattr(
         "lab.services.lab_intake_service.extract_montage",
-        AsyncMock(side_effect=[VideoExtractError("ffmpeg exit 1"), _montage_file(tmp_path)]),
+        AsyncMock(
+            side_effect=[VideoExtractError("ffmpeg exit 1"), _montage_file(tmp_path)]
+        ),
     )
     await svc.intake_file(
         send_id=send_id,
