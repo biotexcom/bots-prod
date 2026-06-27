@@ -14,7 +14,20 @@
       "mcp__google-sheets__search_spreadsheets",
       "Bash(ssh -o BatchMode=yes -o ConnectTimeout=5 bots-prod \"echo OK; docker ps --format '{{.Names}}' | grep -i postgres\")",
       "Bash(ssh bots-prod *)",
-      "Bash(scp /tmp/leeds_phones.txt bots-prod:/tmp/leeds_phones.txt)"
+      "Bash(scp /tmp/leeds_phones.txt bots-prod:/tmp/leeds_phones.txt)",
+      "Bash(echo \"=== rc=$? \\(124=таймаут/работает, 0=ок, иное=ошибка\\) ===\")",
+      "Bash(curl -fsSL https://bun.sh/install)",
+      "Bash(bash)",
+      "Read(//root/.bun/bin/**)",
+      "Bash(/root/.bun/bin/bun --version)",
+      "Bash(bash -lc 'command -v bun')",
+      "Bash(bash -lic 'echo \"fresh login shell → IS_SANDBOX=$IS_SANDBOX\"; type ccd')",
+      "Bash(IS_SANDBOX=1 claude --dangerously-skip-permissions --version)",
+      "Bash(echo \"exit=$?\")",
+      "Read(//root/**)",
+      "Bash(bash -lc 'echo \"IS_SANDBOX=$IS_SANDBOX\"; type ccd')",
+      "Bash(bash -lic 'echo \"IS_SANDBOX=$IS_SANDBOX\"; type ccd')",
+      "Bash(bash -lic 'claude --dangerously-skip-permissions --version')"
     ]
   }
 }
