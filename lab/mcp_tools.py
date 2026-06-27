@@ -56,6 +56,12 @@ _RECORD_SCHEMA: dict[str, Any] = {
             "type": "string",
             "description": "your one-line UZ 'what I saw' summary for the reply",
         },
+        "is_ultrasound": {
+            "type": "boolean",
+            "description": (
+                "VIDEO ONLY: is this clip an ultrasound (УЗИ)? Omit for photos/PDFs."
+            ),
+        },
         "slots": {
             "type": "array",
             "description": "the panel slot(s) this file fills",
@@ -156,6 +162,9 @@ async def _run_record(args: dict[str, Any], ctx: ToolContext) -> ToolResult:
         form_date=_parse_date(args.get("form_date")),
         decisions=_decisions(args.get("slots")),
         seen_description=str(args.get("seen_description", "")),
+        is_ultrasound=(
+            bool(args["is_ultrasound"]) if "is_ultrasound" in args else None
+        ),
     )
     service = await ctx.container.get(LabIntakeService)
     out = await service.record(

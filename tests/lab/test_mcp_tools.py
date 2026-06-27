@@ -69,3 +69,45 @@ async def test_mark_collected_calls_service() -> None:
     out = await tool.run({"send_id": 1}, ctx)
     svc.mark_collected.assert_awaited_once()
     assert "content" in out
+
+
+@pytest.mark.asyncio
+async def test_record_analysis_threads_is_ultrasound() -> None:
+    clear_registry()
+    import lab.mcp_tools
+
+    importlib.reload(lab.mcp_tools)
+    tool = next(t for t in all_tools() if t.name == "record_analysis")
+
+    captured: dict[str, object] = {}
+
+    async def fake_record(*, send_id: int, inp: object, operator_id: int) -> dict:
+        captured["is_ultrasound"] = inp.is_ultrasound  # type: ignore[attr-defined]
+        return {"verdict": "not_an_ultrasound", "filled": 0, "total": 5}
+
+    svc = AsyncMock()
+    svc.record.side_effect = fake_record
+    container = AsyncMock()
+    container.get.return_value = svc
+    ctx = ToolContext(
+        telegram_id=5,
+        role=ManagerRole.LABORATORY,
+        bot=AsyncMock(),
+        container=container,
+        surface=Surface.LAB_OPERATOR,
+    )
+
+    await tool.run(
+        {
+            "send_id": 1,
+            "file_id": "v1",
+            "name_match": True,
+            "is_form": True,
+            "in_panel": True,
+            "is_ultrasound": False,
+            "seen_description": "selfi",
+            "slots": [],
+        },
+        ctx,
+    )
+    assert captured["is_ultrasound"] is False
