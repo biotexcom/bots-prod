@@ -104,7 +104,6 @@ Design doc = `docs/plans/2026-06-18-lab-system-unified-design.md` (cited as `des
 
 | Phase | Status | Design | Plan |
 |---|---|---|---|
-| LAB2b — video УЗИ intake: local telegram-bot-api (`--local`, >20MB → `getFile` disk path), ffmpeg frame-extract (uniform fps + mpdecimate, ≤2576px), УЗИ-verify via `read_file` («is this an ultrasound?»), Docker + `API_ID`/`API_HASH`, instance 4→8GB + api `mem_limit` 2→4GB | scoped | design §3.6(video) + §3.10 + §3.14 | — |
 | LAB3 — manager wiring 🧪: producer (passport vision, combined photo+date, send-to-lab), receive states (🟡/🟠/🔵/🟢/🔴 + deviations), reschedule/no-show via ✍️, Q&A (observers, native-reply, deliver), 💬 badge (3-row tab + list + card), board auto-cleanup, history via the normalizer | scoped | design §4 + §5 + §4.7a | — |
 | MED-DOC — doctor conduit (NEW `doctor/` project; 1st+2nd, one role-aware brain): doctor groups + topics, record-response (4 outcomes/2 buckets), set-program-gate (DIF/flight), send-to-doctor (auto when all-ours / manager-confirm when external), auto-transitions (collected→doctor, verdict→close), verdict = text in ▸ (no circles), donor routing | scoped | design §13 (§13.1/§13.8a) | — |
 | MED-TREAT — treatment + purchase-control: ✍️ activation (timing), money (SELF/REIMBURSE/PREPAY), anti-fraud flags, closing gate, after-treatment loop | scoped | design §13.7/§13.7d + `docs/libs/normalizer/purchase-control.md` | — |
