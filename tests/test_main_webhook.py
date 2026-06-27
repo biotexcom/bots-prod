@@ -74,23 +74,18 @@ async def test_set_webhook_forever_is_cancellable(
 
 def test_resolve_webhook_ip_prod_returns_pin() -> None:
     s = SimpleNamespace(telegram_webhook_ip="3.66.137.254")
-    assert main._resolve_webhook_ip(s, use_ngrok=False) == "3.66.137.254"
+    assert main._resolve_webhook_ip(s) == "3.66.137.254"
 
 
 def test_resolve_webhook_ip_empty_returns_none() -> None:
     s = SimpleNamespace(telegram_webhook_ip="")
-    assert main._resolve_webhook_ip(s, use_ngrok=False) is None
-
-
-def test_resolve_webhook_ip_ngrok_forces_none() -> None:
-    s = SimpleNamespace(telegram_webhook_ip="3.66.137.254")
-    assert main._resolve_webhook_ip(s, use_ngrok=True) is None
+    assert main._resolve_webhook_ip(s) is None
 
 
 def test_resolve_webhook_ip_missing_attr_falls_back_to_none() -> None:
     # The duck-typed getattr default the docstring advertises: a settings object
     # without the attribute degrades safely to None (DNS fallback), never raises.
-    assert main._resolve_webhook_ip(object(), use_ngrok=False) is None
+    assert main._resolve_webhook_ip(object()) is None
 
 
 async def test_setup_webhook_passes_ip_address() -> None:

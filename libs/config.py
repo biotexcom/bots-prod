@@ -22,10 +22,6 @@ class CallBotConfig(BaseModel):
     unitalk_webhook_secret: str = ""
     webhook_port: int = 8080
 
-    # ngrok dev tunnel
-    ngrok_auth_token: str | None = None
-    ngrok_domain: str | None = None
-
     # Mini App URL (webapp served by FastAPI StaticFiles)
     webapp_url: str = ""
 

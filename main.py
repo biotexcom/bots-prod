@@ -145,16 +145,14 @@ def create_dp(
     return dp
 
 
-def _resolve_webhook_ip(settings: object, *, use_ngrok: bool) -> str | None:
-    """Pin the webhook to a fixed IPv4 in prod; never in dev (ngrok).
+def _resolve_webhook_ip(settings: object) -> str | None:
+    """Pin the webhook to a fixed IPv4 in prod; None elsewhere.
 
     Prod with TELEGRAM_WEBHOOK_IP set → that IP (Telegram talks straight to EC2,
-    skipping DuckDNS resolution; TLS still validated by SNI hostname). Empty →
-    None → today's DNS behaviour. Dev/ngrok → always None (the pin never applies
-    in dev). `settings` is duck-typed on `.telegram_webhook_ip` for testability.
+    skipping DuckDNS resolution; TLS still validated by SNI hostname). Empty or
+    missing → None → today's DNS behaviour (dev has no TELEGRAM_WEBHOOK_IP).
+    `settings` is duck-typed on `.telegram_webhook_ip` for testability.
     """
-    if use_ngrok:
-        return None
     return getattr(settings, "telegram_webhook_ip", "") or None
 
 
@@ -303,22 +301,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
             register_redis_hook_globally(dp, storage)
 
-        if settings.debug and settings.call.ngrok_auth_token:
-            from call_bot.ngrok_tunnel import start_tunnel
-
-            await asyncio.to_thread(
-                start_tunnel,
-                port=settings.call.webhook_port,
-                auth_token=settings.call.ngrok_auth_token,
-                domain=settings.call.ngrok_domain,
-            )
-
-        # In dev: use ngrok domain for webhook URL (Telegram rejects localhost)
-        # In prod: use settings.domain (e.g. bots-prod.duckdns.org)
-        use_ngrok = settings.debug and settings.call.ngrok_domain
-        domain = settings.call.ngrok_domain if use_ngrok else settings.domain
-        webhook_url = f"https://{domain}/webhook/telegram"
-        webhook_ip = _resolve_webhook_ip(settings, use_ngrok=bool(use_ngrok))
+        webhook_url = f"https://{settings.domain}/webhook/telegram"
+        webhook_ip = _resolve_webhook_ip(settings)
         await _setup_webhook(
             app, bot, webhook_url, settings.telegram_webhook_secret, ip=webhook_ip
         )
@@ -379,13 +363,6 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         await bot.session.close()
     except Exception:
         logger.exception("shutdown_error", step="bot_session_close")
-    if settings.debug and settings.call.ngrok_auth_token:
-        try:
-            from call_bot.ngrok_tunnel import stop_tunnel
-
-            await asyncio.to_thread(stop_tunnel)
-        except Exception:
-            logger.exception("shutdown_error", step="stop_tunnel")
     try:
         await container.close()
     except Exception:

@@ -43,7 +43,6 @@ dev = [
     "hypothesis>=6.130.0",
     "python-dotenv>=1.1.0",
     "types-cachetools>=6.2.0.20251022",
-    "pyngrok>=6.2.0",
     "fakeredis[lua]>=2.34.1",
     "stamina>=25.2.0",
 ]
