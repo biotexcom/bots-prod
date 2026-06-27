@@ -142,6 +142,20 @@ class TestSettings:
         assert cfg.webapp_url == "https://example.com/webapp"
 
 
+def test_lab_binding_has_bot_api_base_url_default_empty():
+    from libs.config import LabBindingConfig
+
+    cfg = LabBindingConfig()
+    assert cfg.bot_api_base_url == ""
+
+
+def test_lab_binding_reads_bot_api_base_url():
+    from libs.config import LabBindingConfig
+
+    cfg = LabBindingConfig(bot_api_base_url="http://telegram-bot-api:8081")
+    assert cfg.bot_api_base_url == "http://telegram-bot-api:8081"
+
+
 class TestProdConfigValidation:
     def test_prod_rejects_empty_redis_url(
         self, monkeypatch: pytest.MonkeyPatch

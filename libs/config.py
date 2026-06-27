@@ -43,6 +43,11 @@ class LabBindingConfig(BaseModel):
     board_topic_id: int = 0
     operator_telegram_id: int = 0
     panel: str = ""
+    # LAB2b: base URL of the self-hosted local Bot API server (env
+    # LAB__BOT_API_BASE_URL). Empty → cloud session, video intake refused
+    # gracefully (dev). Set → Bot uses TelegramAPIServer(is_local=True) so УЗИ
+    # videos download past the 20 MB cap and ffmpeg reads the on-disk path.
+    bot_api_base_url: str = ""
 
 
 class Settings(BaseSettings):
