@@ -98,11 +98,13 @@ Multiple frame files would force the operator/reader prompt + brain to handle mu
   with `AiohttpSession(api=TelegramAPIServer.from_base(base_url, is_local=True))`. `is_local=True` makes
   `bot.download` / `get_file` treat `file_path` as a local path (read from disk, no HTTP fetch). Empty base url →
   today's cloud session (dev default — video stays refused; §6). The 28 s session timeout is kept.
-- **Webhook** (`main.py` lifespan): with a local server, the server itself POSTs updates to our webhook URL and HTTP
-  is allowed. Set the webhook to the INTERNAL `http://api:8080/webhook/telegram` (local-server → api over the backend
-  network) — removing Caddy/TLS from the Telegram-update path (Caddy still serves the Mini App + Unitalk over HTTPS).
-  `secret_token` is still sent + validated. Decision recorded in the system spec + `.claude/rules/main.md` mirror at
-  Execute (the webhook-flow row changes).
+- **Webhook — KEEP unchanged (lowest risk).** With a local server the server itself POSTs updates to whatever
+  webhook URL is set, so the EXISTING `https://{domain}/webhook/telegram` (Caddy, `secret_token`, `ip_address`
+  pinning) keeps working verbatim — the local server POSTs to the same public URL the cloud did. NO `main.py`
+  webhook change is required for LAB2b. (An internal `http://api:8080/webhook/telegram` over the backend network —
+  the local server allows HTTP — is a possible LATER optimisation that drops the Caddy hairpin for updates; it is
+  explicitly DEFERRED, not done here.) NOTE: `.claude/rules/main.md` documents the webhook flow but **must NOT be
+  edited** (CLAUDE.md forbids touching `.claude/rules/*`); since the flow is unchanged, no mirror edit is needed.
 - **Boot order note:** the local server must be healthy before `bot.set_webhook` (lifespan step 7) — add a
   `depends_on: telegram-bot-api: service_healthy` on `api`, and the `bot.delete_webhook` shutdown step is unchanged.
 
@@ -175,9 +177,10 @@ The §3.10 line «video infra down → queue» is split into TWO distinct failur
   category intervals (transient ~60 s; `credit_limit` ~1 h), throttled error-topic, `dead` at the cap. The intake
   catch-all already guarantees «never lose the file, never freeze the reply». ffmpeg timeout / non-zero exit raises
   → caught → parked (transient).
-- **Disk hygiene:** processed/failed video files on the shared volume are deleted best-effort in `finally`; a
-  periodic safety sweep (extend the existing APScheduler lab sweep, or a TTL) clears orphans so a 2 GB-cap volume
-  never fills. Sized at Plan (volume size + sweep age).
+- **Disk hygiene:** processed/failed video files on the shared volume are deleted best-effort in `finally` (subject
+  to the cross-uid constraint, §5.2 — the deleter must share the gid or a bot-api-side sweep does it); a periodic
+  safety sweep (extend the existing APScheduler lab sweep, or a TTL) clears orphans so a 2 GB-cap volume never fills.
+  Sized at Plan (volume size + sweep age + who owns the delete).
 
 ## 5. Infra
 
@@ -192,6 +195,12 @@ The §3.10 line «video infra down → queue» is split into TWO distinct failur
   `deploy.resources.limits.memory` 2048M→4096M (design §3.10); env adds `LAB__TG_API_ID`/`HASH`/`BOT_API_BASE_URL`.
   tmpfs `/tmp` (montage scratch, small) stays 64m (video lives on the shared volume, not /tmp).
 - New named volume `tg-bot-api-data`.
+- **Cross-uid ownership (must solve at Plan).** The `aiogram/telegram-bot-api` image writes files as **uid 101 /
+  gid 101**, while `api` runs as **uid 1001**. The app can READ the video (files are world-readable) but **cannot
+  DELETE** it (no write on a dir owned by 101) — so the `finally` cleanup (§4) needs a shared-group / group-writable
+  volume (e.g. run `api` with a supplementary gid 101 + group-writable umask on the bot-api side, or override the
+  bot-api service `user:` to 1001), OR delegate cleanup to a bot-api-side sweep. Pick one at Plan; without it the
+  shared volume bloats. Reading the path for ffmpeg is unaffected.
 
 ### 5.3 `.env` / `.env.test`
 - `LAB__TG_API_ID`, `LAB__TG_API_HASH` (owner, my.telegram.org), `LAB__BOT_API_BASE_URL` (e.g.
@@ -200,7 +209,7 @@ The §3.10 line «video infra down → queue» is split into TWO distinct failur
 
 ### 5.4 Migration script + deploy note (owner-gated)
 - `scripts/migrate_to_local_bot_api.md` (or a small script): the one-time `logOut`-from-cloud → bring up
-  `telegram-bot-api` → re-`set_webhook` to the internal URL. Document the rollback (logOut from local + 10-min cloud
+  `telegram-bot-api` → re-`set_webhook` to the EXISTING public URL (unchanged, §1.1). Document the rollback (logOut from local + 10-min cloud
   lockout). This runs ONLY at the owner-triggered prod deploy, AFTER post-work — never during Execute. Instance
   resize 4→8 GB (design §3.10) is an owner action recorded in `reference_deploy_server` memory.
 
@@ -244,7 +253,7 @@ LAB2b UPDATES the existing pair (does NOT create a new file). Below = the diffs 
 - §1 The seam: `_extract_file` now returns `(file_id,"video")`; the video branch in `intake_file` (get_file → local
   path → `extract_montage` → operator). §9 «video is LAB2b» note replaced by the shipped behaviour.
 - New subsection «Transport (LAB2b)»: the whole bot runs on the local `telegram-bot-api` (the logOut constraint, the
-  shared volume, the internal HTTP webhook, the migration/rollback). New `lab/services/video_frames.py` (filtergraph,
+  shared volume, the UNCHANGED public webhook + cross-uid file ownership, the migration/rollback). New `lab/services/video_frames.py` (filtergraph,
   off-loop, montage, FRAME_COUNT). The `NOT_AN_ULTRASOUND` verdict + freshness-for-video note. Resilience §4 split
   (transport vs processing). Disk hygiene (file cleanup + sweep). Mem/instance/secrets.
 - §11 Events: add `lab_video_extract_started`/`lab_video_extract_completed` (frame pipeline, `flow_run_id`) +
@@ -262,10 +271,9 @@ LAB2b UPDATES the existing pair (does NOT create a new file). Below = the diffs 
 | `lab/features/board/templates.py` + `intake_render.py` | Modify | video stage strings + not-an-ultrasound status line (hard-UZ) |
 | `libs/providers/infra.py` | Modify | `Bot` with `TelegramAPIServer(is_local=True)` when base url set |
 | `libs/config.py` | Modify | `LabBindingConfig`: `tg_api_id`/`tg_api_hash`/`bot_api_base_url` |
-| `main.py` | Modify | webhook → internal HTTP URL when local; `depends_on` healthy |
-| `.claude/rules/main.md` + `.claude/rules/timezone.md`? | Modify | webhook-flow row (main.md only); NOT timezone — confirm at Plan |
+| `main.py` | (likely NO change) | webhook URL UNCHANGED (§1.1); only verify boot order vs the new `depends_on` |
 | `deployment/Dockerfile` | Modify | `ffmpeg` |
-| `deployment/compose.yaml` | Modify | `telegram-bot-api` service + shared volume + api mem 4 GB + depends_on |
+| `deployment/compose.yaml` | Modify | `telegram-bot-api` service + shared volume (+ cross-uid perms) + api mem 4 GB + depends_on |
 | `scripts/migrate_to_local_bot_api.md` | Create | owner migration + rollback runbook |
 | `tests/mock_server/...` | Modify | kind-aware `getFile` local-path + mock-feature test + `/mock-sync` |
 | `tests/lab/...` | Create | video branch unit/handler/E2E (mocked ffmpeg+reader) + opt-in `@pytest.mark.video` real-ffmpeg + vision-bank case |
@@ -290,7 +298,7 @@ volume, healthcheck, depends_on, mem limits, read-only/tmpfs, internal webhook n
 `error-handling-patterns` (ffmpeg failure → park, narrow excepts, no silent loss), `structured-logging` (new video
 events + drift-lock, no raw bytes), `python-testing-strategies` + `test-quality` (mocked-ffmpeg unit + opt-in real
 ffmpeg + mock parity). Likely SKIP (justify at Plan): `postgres-patterns` (no new table/column — `file_kind` exists),
-`fastapi-patterns` (no new route — webhook URL change only), `redis-patterns` (reuses the LAB2 throttle), webapp/ios
+`fastapi-patterns` (no new route, webhook URL unchanged), `redis-patterns` (reuses the LAB2 throttle), webapp/ios
 skills (no Mini App).
 
 ## 12. What the owner must provide
