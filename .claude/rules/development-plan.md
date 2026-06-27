@@ -5,13 +5,13 @@ All content in this file MUST be in English.
 Each phase in the backlog below is 1-2 lines maximum: title + status + design + plan paths. Full scope, motivation, decisions, pre-mortems, evidence tables live in `docs/plans/YYYY-MM-DD-<phase>-design.md`. The TDD-step plan lives in `docs/plans/YYYY-MM-DD-<phase>.md`.
 
 ## Phase completion — MANDATORY
-**WHEN A PHASE IS DONE, YOU MUST DELETE ITS ROW FROM THE BACKLOG TABLE BELOW. NO EXCEPTIONS.** The backlog tracks ONLY pending work — completed phases live in `git log` + `docs/plans/`. Skipping this step is FORBIDDEN.
+**WHEN A PHASE IS DONE, YOU MUST DELETE ITS ROW FROM THE BACKLOG TABLE BELOW AND DELETE ITS SECTION FROM `docs/HANDOFF.md` (per §"Hand-off file — MANDATORY"). NO EXCEPTIONS.** The backlog tracks ONLY pending work — completed phases live in `git log` + `docs/plans/`. Skipping this step is FORBIDDEN.
 
 ## Read before every step — MANDATORY
 **BEFORE STARTING ANY STEP (Design / Plan / Execute / Post-work), YOU MUST FULLY READ THIS FILE END TO END AND FOLLOW IT EXACTLY.** NO SKIMMING. NO ASSUMPTIONS FROM PRIOR SESSIONS. The cycle order, post-work order, skill checklists, and persistent project rules below are MANDATORY — not suggestions.
 
 ## Cycle — MANDATORY (mirror of root `CLAUDE.md`)
-Each step runs in a FRESH session. At the end of every step, output a handoff message describing what to do next. The user reads it, runs `/clear`, starts a new session, and pastes the message to continue.
+Each step runs in a FRESH session. At the end of every step, write the hand-off into `docs/HANDOFF.md` (see §"Hand-off file — MANDATORY") and commit it. The user runs `/clear`; the next session reads `docs/HANDOFF.md` to continue.
 
 1. **Design** — `superpowers:brainstorming` → write `docs/plans/YYYY-MM-DD-<feature>-design.md` → handoff → `/clear`. The design MUST already draft BOTH specs of every touched feature — the manager-facing behaviour (every screen + EVERY possible outcome) AND the system changes — so nothing is invented later.
 2. **Plan** — read `CLAUDE.md` + this file + the design + the skill checklists below IN MAIN CONTEXT. Then `superpowers:writing-plans` → write `docs/plans/YYYY-MM-DD-<feature>.md` → handoff → `/clear`. The plan MUST re-review both drafted specs ("what did we miss — is every possible result covered?") and make its FINAL task write/refresh the PAIR: `docs/<project>/<feature>.md` (manager, clean) + `docs/<project>/system/<feature>.md` (technical).
@@ -19,6 +19,16 @@ Each step runs in a FRESH session. At the end of every step, output a handoff me
 4. **Post-work** — clean session. See section below.
 
 Subagents are FORBIDDEN in steps 1, 2, 3, and in every post-work step EXCEPT `/pr-review-toolkit:review-pr`. The whole cycle is a strict mandate, not a recommendation.
+
+## Hand-off file — MANDATORY (mirror of CLAUDE.md §"Hand-off file")
+Cross-session hand-off = `docs/HANDOFF.md` — ONE permanent file holding a small cursor per phase in flight (normally one): link to the backlog row, link to the design/plan docs (ALL nuances), a 4-stage checklist (Design / Plan / Execute / Post-work, each ticked with its commit hash), and `NEXT:` (the exact next action). No detail inline — only links. The file is permanent; only a phase's section is created/deleted.
+- Start of every `/clear` session: read `docs/HANDOFF.md` FIRST, find the section, read `NEXT:`, open the linked doc, then act.
+- Create the section when a phase starts (end of Design, or when picked up); tick only done stages; you do NOT need all four.
+- End of EVERY step: tick the finished stage (+ commit hash), rewrite `NEXT:`, COMMIT `docs/HANDOFF.md`. Design ALSO adds the phase's backlog row here; Post-work DELETES the section AND the backlog row (unless a continuation phase starts, then rewrite for it).
+- Only the session that did the work writes its hand-off; a fresh session reads + continues, never fabricates one.
+- Switch phases only after Post-work, OR earlier only if pausing breaks nothing (a parked section keeps its progress + a resume `NEXT:`).
+- Deleting a section loses nothing — git + the design/plan docs are the archive.
+Permitted edits to THIS file: add/update a phase's backlog row through the cycle, delete it at Post-work — nothing else. `docs/HANDOFF.md` is freely editable. Refs: `docs/HANDOFF.md` ↔ `CLAUDE.md` ↔ this file.
 
 ## Skill checklist — BEFORE writing a plan
 Read skills IN MAIN CONTEXT using the Read tool (subagents FORBIDDEN — they summarize and lose details).
