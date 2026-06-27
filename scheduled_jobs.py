@@ -127,6 +127,23 @@ async def _run_lab_intake_poller_once(app: FastAPI) -> None:
     await run_intake_poller_once(app)
 
 
+async def _run_lab_video_sweep_once(app: FastAPI) -> None:
+    """One pass of the LAB2b shared-volume orphan-video sweep (disk hygiene). The
+    per-file `finally` already deletes each video; this prunes orphans a crash or a
+    dead-lettered row leaves behind so the capped shared volume never fills."""
+    from pathlib import Path
+
+    from lab.services.lab_video_sweep import run_video_sweep_once
+    from libs.config import Settings
+
+    container = app.state.dishka_container
+    async with container() as request:
+        settings = await request.get(Settings)
+    if not settings.lab.bot_api_base_url:
+        return  # no local server → no shared volume to sweep
+    await run_video_sweep_once(root=Path("/var/lib/telegram-bot-api"))
+
+
 def all_jobs(app: FastAPI) -> list[ScheduledJob]:
     return [
         ScheduledJob(
@@ -151,6 +168,12 @@ def all_jobs(app: FastAPI) -> list[ScheduledJob]:
             id="lab-intake-poller",
             func=_run_lab_intake_poller_once,
             trigger=CronTrigger(minute="*", timezone=TASHKENT),
+            args=(app,),
+        ),
+        ScheduledJob(
+            id="lab-video-sweep",
+            func=_run_lab_video_sweep_once,
+            trigger=CronTrigger(minute="*/30", timezone=TASHKENT),
             args=(app,),
         ),
     ]
