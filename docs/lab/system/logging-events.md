@@ -37,7 +37,9 @@ Per-file flow (one `flow_run_id` per file). `lab_intake_started` / `lab_intake_c
 | Event | Level | Keys |
 |---|---|---|
 | `lab_intake_started` | INFO | `file_kind`, `attempt`, `flow_run_id`, `lab_send_id` |
-| `lab_intake_completed` | INFO | `outcome`, `flow_run_id`, `lab_send_id` |
+| `lab_intake_completed` | INFO | `outcome` (+ `video_disabled` for a dev video drop), `flow_run_id`, `lab_send_id` |
+| `lab_video_extract_started` | INFO | (LAB2b) `flow_run_id`, `lab_send_id` — ffmpeg montage extraction begins |
+| `lab_video_extract_completed` | INFO | (LAB2b) `montage_bytes` (NEVER raw frames/bytes), `flow_run_id`, `lab_send_id` |
 | `lab_analysis_recorded` | INFO | `send_id`, `verdict`, `filled`, `total` |
 | `lab_collected` | INFO | `send_id` — the AI «collected» approval landed (writes the `collected` lab_event) |
 | `lab_collected_confirmed` | INFO | `send_id` — the final-check operator run confirmed completeness, green header rendered |
@@ -82,6 +84,19 @@ Per-file flow (one `flow_run_id` per file). `lab_intake_started` / `lab_intake_c
 | `lab_topic_sweep_started` | INFO | — |
 | `lab_topic_sweep_completed` | INFO | `deleted` |
 | `lab_topic_sweep_startup_failed` | ERROR | (in `main.py`) the one-shot startup catch-up pass failed — logged, startup continues |
+
+## Video sweep (LAB2b — `lab/services/lab_video_sweep.py`, every 30 min via `scheduled_jobs.py`; skipped when no local server)
+
+| Event | Level | Keys |
+|---|---|---|
+| `lab_video_sweep_started` | INFO | — |
+| `lab_video_sweep_completed` | INFO | `deleted` — orphan shared-volume videos pruned |
+
+## Transport — local Bot API server (LAB2b — `libs/providers/infra.py`)
+
+| Event | Level | Keys |
+|---|---|---|
+| `bot_local_api_server` | INFO | `base_url` — the bot session was built against the self-hosted local Bot API server (`is_local=True`); absent → today's cloud session |
 
 ## Inherited — topic engine (`libs/services/topic_service.py`, `module=lab` in this surface)
 

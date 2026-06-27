@@ -1,6 +1,6 @@
 ---
 name: lab-intake
-description: Use when the lab operator (or the owner) asks about uploading analysis RESULT FORMS into a woman's topic — what the short reply under each file means, the Uploading / Checking stages, why a form is accepted / accepted-as-old / rejected (different name, older than two months, not in her list) / duplicate / not-a-result, the N/M progress counter, when the list turns green "Collected", why a video is refused, and what happens when the reader is busy and the file waits.
+description: Use when the lab operator (or the owner) asks about uploading analysis RESULT FORMS or an ultrasound VIDEO into a woman's topic — what the short reply under each file means, the Uploading / Checking stages, why a form is accepted / accepted-as-old / rejected (different name, older than two months, not in her list) / duplicate / not-a-result, why a video is filed into the ultrasound slot or rejected as not-an-ultrasound, the N/M progress counter, when the list turns green "Collected", and what happens when the reader is busy and the file waits.
 ---
 
 # Uploading analysis results (lab side)
@@ -22,7 +22,7 @@ After a woman is marked **🟢 Came** on the board, the lab collects her results
 | Her personal topic, BEFORE 🟢 Came | A reply «🔴 She has not arrived yet» — mark her Came first, then upload |
 | The board topic (the 🧪 Analyses card list) | Nothing — that topic holds only cards |
 
-A **photo** or a **PDF** is read. A **video** is NOT read yet — the bot replies «🎞 Video not accepted» and asks for a photo or a screenshot of the ultrasound instead.
+A **photo**, a **PDF**, or an ultrasound **video** is read. For a video the bot pulls it, builds a montage of a few frames, and checks whether it is an ultrasound: if it is, it files it into the ultrasound slot exactly like a photo; if it is not, it replies «⚠️ Not an ultrasound video» and files nothing. The operator does nothing extra — a video is dropped into the topic the same way as a photo.
 
 ---
 
@@ -41,6 +41,8 @@ Every uploaded file gets ONE short reply that updates in place:
 - **Checking** — the bot is reading it.
 - **Result** — a **fixed status line** (set by the bot) plus the operator's own one-line note of **what was seen** (e.g. «blood count, hormones»). The medical values are never shown here — they go to the manager elsewhere.
 
+For an ultrasound **video** the first two stages read «Uploading video…» → «Checking ultrasound…», then the same result line (e.g. 🟢 Accepted, or ⚠️ Not an ultrasound video).
+
 You do not press anything. One file in → one reply out.
 
 ---
@@ -51,7 +53,8 @@ The status is the bot's verdict on that one file:
 
 | Status (top line) | Meaning |
 |---|---|
-| 🟢 Accepted | A valid result for her list; filed |
+| 🟢 Accepted | A valid result for her list; filed (also an accepted ultrasound video) |
+| ⚠️ Not an ultrasound video | A video that is not an ultrasound — nothing filed |
 | 🟢 Accepted, older than a week | Valid and filed, but the form is more than a week old (still counts) |
 | 🔁 Duplicate | The same slot already holds a newer form; this one is kept for history, not counted |
 | ⛔ Different name | The form's name is not hers — not filed |
@@ -103,6 +106,8 @@ The same counter is mirrored on her board card, so the board shows progress at a
 
 If the reader cannot run at the moment (it is overloaded, or the monthly reading allowance is spent), the file is **not lost**: the reply shows **⏳ Waiting to be processed**, and the bot retries on its own — every minute or so for a short outage, less often if the allowance is spent. When it succeeds, the same reply turns into the real result. The operator does nothing and sees no error.
 
+A heavy ultrasound **video** that cannot be processed right now (the reader is busy, or the frame extraction could not run for a moment) waits the same way — the reply shows **⏳ Waiting to be processed** and the bot retries on its own until it succeeds.
+
 If, after many automatic tries, a file still cannot be read, the team is notified once behind the scenes — the operator is never spammed.
 
 ---
@@ -129,6 +134,8 @@ Every on-screen word lives here once. Body sections above refer to them by emoji
 |---|---|---|
 | Uploading | `⏳ Загружаю` | `⏳ Yuklanmoqda` |
 | Checking the file | `🔎 Проверяю` | `🔎 Tekshiryapman` |
+| Uploading video | `⏳ Загружаю видео` | `⏳ Video yuklanmoqda` |
+| Checking ultrasound | `🔎 Проверяю УЗИ` | `🔎 UZI tekshirilmoqda` |
 
 ### Per-file status lines
 
@@ -141,6 +148,7 @@ Every on-screen word lives here once. Body sections above refer to them by emoji
 | Not in the list (rejected) | `⛔ Нет в списке` | `⛔ Ro'yxatda yo'q` |
 | Duplicate | `🔁 Дубликат` | `🔁 Dublikat` |
 | Not an analysis result | `⚠️ Не результат анализа` | `⚠️ Tahlil natijasi emas` |
+| Not an ultrasound video | `⚠️ Это не видео УЗИ` | `⚠️ Bu UZI videosi emas` |
 | Could not read | `⚠️ Не удалось прочитать` | `⚠️ O'qib bo'lmadi` |
 | Waiting to be processed (queued) | `⏳ Ожидает обработки` | `⏳ Tanishishni kutmoqda` |
 
@@ -157,4 +165,4 @@ Every on-screen word lives here once. Body sections above refer to them by emoji
 | Meaning | RU | UZ |
 |---|---|---|
 | She has not arrived yet | `🔴 Девушка ещё не пришла` | `🔴 Qiz hali kelmadi` |
-| Video not accepted, send a photo | `🎞 Видео пока не принимается — пришлите фото или скриншот` | `🎞 Video hozircha qabul qilinmaydi — rasm yoki skrinshot yuboring` |
+| Video needs the local server (dev only — never shown in prod) | `🎞 Видео обрабатывается только на сервере — недоступно в этом окружении` | `🎞 Video faqat serverda qayta ishlanadi — bu muhitda mavjud emas` |

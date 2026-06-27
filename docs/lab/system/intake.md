@@ -10,8 +10,11 @@ the queue/retry, and the invariants. English-only; never shipped as a skill.
 1. Resolve the lab by `chat.id`; ignore the board topic and the General topic.
 2. `LabRepository.by_thread(message_thread_id)` → the live send.
 3. Send not found / not `ARRIVED` → LAB1 `not_arrived_yet()` reply.
-4. `video` → `send_photo_not_video()` reply (video is LAB2b).
-5. photo/document + ARRIVED → resolve `LabIntakeService` LAZILY from the request
+4. `_extract_file` returns `(file_id, "photo"|"document"|"video")` — `video` →
+   `(message.video.file_id, "video")` (LAB2b; the refusal is gone). `None` is now
+   dead (the `F.photo|F.document|F.video` filter guarantees one), kept as a
+   defensive bare `return`.
+5. photo/document/video + ARRIVED → resolve `LabIntakeService` LAZILY from the request
    container (`container.get(...)`, NOT a direct `FromDishka` param — the APP-scoped
    service fails loud on an empty bundle path, so a pre-arrival drop must not trigger
    its resolution) → `fire_and_forget_intake(...)` (module-level strong-ref `set`
@@ -45,8 +48,15 @@ worth the flagship; revisit against the $200/mo Agent-SDK pool after deploy).
 
 `intake_file(*, send_id, file_id, file_kind, group_id, thread_id, operator_id,
 reply_message_id=None, attempt=0) -> bool`:
-1. `_ensure_reply` — post the placeholder reply (`uploading()`) in the topic, or edit
-   the existing one (poller re-run); then `download` → edit to `recognizing()`.
+1. `_ensure_reply` — post the placeholder reply in the topic, or edit the existing
+   one (poller re-run). Photo/PDF: `uploading()` → `download` → `recognizing()`.
+   **Video (LAB2b):** if `video_enabled` is false (no local Bot API server — dev)
+   reply `video_needs_local_server()` and return `True` (never queued). Else
+   `video_uploading()` → `bot.get_file(file_id)` (the local server returns an
+   absolute on-disk `file_path` on the shared volume — no byte streaming) →
+   `video_checking()` → `extract_montage(local_video)` (one contact-sheet JPEG;
+   emits `lab_video_extract_started`/`_completed` with the montage byte size). The
+   montage path is the operator INPUT; the stored `file_id` stays the VIDEO's.
 2. `_ensure_header` — post the N/M header message once (persisted surgically via
    `jsonb_set` on `snapshot.header_message_id`, so a concurrent `record_analysis`
    write is never clobbered); start the best-effort walking-dots `HeaderAnimator`.
@@ -72,7 +82,10 @@ reply_message_id=None, attempt=0) -> bool`:
    `_park_unexpected` (best-effort `enqueue(category=transient)` + `queued_line()`,
    each suppressed), return `False`. `intake_file` therefore NEVER raises into its
    supervising caller; the poller retries and dead-letters at `MAX_ATTEMPTS`.
-7. `finally` — stop the animator; delete the scratch file.
+7. `finally` — stop the animator; delete the scratch file AND (video) the montage
+   JPEG AND the shared-volume video (best-effort, `OSError` suppressed). A
+   `VideoExtractError` (or any error) falls through the existing `except Exception`
+   catch-all → parked for retry (the video branch never raises into its caller).
 
 `record(*, send_id, inp: SlottingInput, operator_id) -> dict` — the tool's CODE
 write-path, run through `LabRepository.apply_to_snapshot` (ONE txn: `SELECT … FOR
@@ -143,12 +156,71 @@ Collected M/M`. The `HeaderAnimator` (reuses the `with_dots` walking-dots primit
 runs only on the topic header, best-effort; the board mirrors on counter change. All
 renders go through `force_uz()` (hard-UZ).
 
-## 9. Access / video
+## 9. Access / video (LAB2b shipped)
 
 `TopicGroupGuard` already gates the lab group (operator-or-owner). Intake rides the
-existing handler — no new guard. Video > 20 MB is LAB2b (local Bot API + ffmpeg);
-LAB2 refuses video with `send_photo_not_video()`. The ultrasound slots exist in LAB2
-and are filled by photo/screenshot.
+existing handler — no new guard. **Video is now accepted** (the LAB2 refusal
+`send_photo_not_video()` is removed): the video branch in `intake_file` acquires the
+file via `bot.get_file` (on-disk path, local server), extracts ONE ffmpeg montage,
+and runs the EXISTING operator/`read_file`/slotting pipeline with the montage as
+input. The ultrasound sub-slots (surrogate 5, donor 2) are filled by photo OR video.
+
+### 9a. Frame pipeline — `lab/services/video_frames.py`
+
+`build_ffmpeg_args(in, out, *, frames=FRAME_COUNT, max_edge=MAX_FRAME_EDGE)` is a
+PURE injection-safe arg LIST (no shell): `mpdecimate` (drop near-dupe frames — an
+ultrasound sweep is continuous) + a ≥1 s `select` cadence + `scale` (long edge ≤
+`MAX_FRAME_EDGE=1024`) + `tile=COLSxROWS` (6→3×2) + `-frames:v 1 -q:v 2` → ONE JPEG.
+`extract_montage(in, *, frames, timeout_s)` runs it OFF the loop via
+`asyncio.create_subprocess_exec` + `asyncio.timeout(FFMPEG_TIMEOUT_S=60)`; non-zero
+exit / timeout / empty output → `VideoExtractError`. `FRAME_COUNT=6` is a default
+constant, owner-tuned by probing real УЗИ clips at the acceptance test. ONE montage
+(not N frame files) keeps the video «just an image» so the whole downstream pipeline
+is reused unchanged and the draw on the $200/mo pool is one Opus vision read.
+
+### 9b. New verdict + freshness-for-video
+
+The operator passes `is_ultrasound: bool` for video files only (via `record_analysis`
+→ `SlottingInput.is_ultrasound`). `apply_slotting` gains a FIRST branch: not an
+ultrasound → `FileVerdict.NOT_AN_ULTRASOUND` (+ `analysis_rejected` event, reply
+`⚠️ Bu UZI videosi emas`). `is_ultrasound is None` (photo/PDF) leaves the photo path
+byte-for-byte unchanged. УЗИ videos rarely carry a printed date → `form_date=None` is
+normal; a dateless first fill is ACCEPTED (the existing «missing date never replaces a
+dated fill» rule applies). No new freshness logic.
+
+### 9c. Transport — the whole bot on a local Bot API server
+
+To download >20 MB, the bot's whole transport moves onto a self-hosted
+`telegram-bot-api --local` container (the keystone constraint: a bot must `logOut`
+from the cloud first, then the SAME token works ONLY through the local server; no
+MTProto, no second download-only token). `libs/providers/infra.py::bot` builds the
+session with `TelegramAPIServer.from_base(settings.lab.bot_api_base_url, is_local=True)`
+when the base url is set; empty → today's cloud session (dev — video refused
+gracefully). The **public HTTPS webhook is UNCHANGED** — the local server POSTs
+updates to the same `https://{domain}/webhook/telegram` URL the cloud did; no
+`main.py` change. A **shared named volume** `tg-bot-api-data:/var/lib/telegram-bot-api`
+is mounted on BOTH the `telegram-bot-api` and `api` containers at the same path so
+the app reads the on-disk `file_path` directly; the server runs as `user 1001:1001`
+(= the app uid, Option A) so the app both reads (ffmpeg) AND deletes the videos.
+`api` gains `depends_on: telegram-bot-api: service_healthy`, mem 2048M→4096M (ffmpeg
++ local-server headroom; instance 4→8 GB owner action). Migration + rollback:
+`scripts/migrate_to_local_bot_api.md` (owner-gated, AFTER post-work).
+
+### 9d. Resilience — transport vs processing (reconciles design §3.10)
+
+- **Transport down** (the local server itself) = the WHOLE bot is silent (it is the
+  only transport now) — NOT a queue case; recovery is `restart: unless-stopped` +
+  the container healthcheck. Nothing the app can do.
+- **Processing failure** (get_file / ffmpeg / vision) with transport UP → the
+  EXISTING LAB2 park/retry: `VideoExtractError` falls to the `except Exception`
+  catch-all → enqueued (`file_kind="video"`, `file_queued` event, `⏳ queued` line),
+  the poller re-runs the video branch (re-`get_file` re-downloads, re-extract),
+  `dead` at the cap. The intake catch-all still guarantees «never lose the file,
+  never freeze the reply».
+- **Disk hygiene:** the per-file `finally` deletes the montage + the shared-volume
+  video best-effort; `lab/services/lab_video_sweep.py::prune_orphan_videos` (the
+  `lab-video-sweep` ScheduledJob, every 30 min, skipped when no local server) prunes
+  orphans a crash or a dead-lettered row leaves behind so the volume never fills.
 
 ## 10. Prompt-injection accepted limit
 
@@ -162,19 +234,24 @@ deviations in LAB3, and no irreversible action is taken in the lab.
 
 ## 11. Events
 
-`lab_events` DB types: `analysis_slotted`, `analysis_rejected`, `file_queued`,
-`collected`. Structlog events + keys: see `docs/lab/system/logging-events.md`
-(intake service / poller / handler sections). Per-file flow carries `flow_run_id`;
-behavioural capture is inherited from `BehaviourLogMiddleware`. Raw bytes are NEVER
-logged (facts summary + parse flag only); PII (name) is logged in full per the
-project exception.
+`lab_events` DB types: `analysis_slotted`, `analysis_rejected` (the not-an-ultrasound
+outcome reuses `analysis_rejected` — no new DB type), `file_queued`, `collected`.
+Structlog events + keys: see `docs/lab/system/logging-events.md` (intake service /
+poller / handler sections). LAB2b adds `lab_video_extract_started` /
+`lab_video_extract_completed` (montage byte size only — NEVER raw frames/bytes) and
+`lab_video_sweep_started` / `lab_video_sweep_completed`. Per-file flow carries
+`flow_run_id`; behavioural capture is inherited from `BehaviourLogMiddleware`. Raw
+bytes are NEVER logged (facts summary + parse flag only); PII (name) is logged in
+full per the project exception.
 
 ## 12. Tests + budget
 
-Default suite mocks `DocumentReaderService`; the real-Opus bank is opt-in
-(`@pytest.mark.vision`, excluded via `-m 'not vision'`). `scripts/
-probe_lab_document_reader.py` is the manual probe. LAB2 is the first lab phase to
-spend the $200/mo Agent-SDK pool (one Opus vision read + one Opus operator turn per
-file; bulk drops are the biggest draw) — check the Usage "Agent SDK" line after a probe
-loop AND after deploy. **Do NOT deploy `master`→`main` this phase** (treatment.md /
-analyses.md brains are changed-but-unwired, reuse §8).
+Default suite mocks `DocumentReaderService` + `extract_montage`; the real-Opus bank
+is opt-in (`@pytest.mark.vision`) and the real-ffmpeg case is opt-in
+(`@pytest.mark.video`) — both excluded via `-m 'not vision and not video'`. `scripts/
+probe_lab_document_reader.py` is the manual probe. A video costs the same $200/mo
+Agent-SDK pool as a photo (one Opus vision read of the montage + one operator turn) —
+check the Usage "Agent SDK" line after the FRAME_COUNT probe loop AND after deploy.
+**Do NOT deploy `master`→`main` this phase** (treatment.md / analyses.md brains are
+changed-but-unwired, reuse §8); the prod `logOut` transport migration is a separate,
+owner-gated step AFTER post-work (`scripts/migrate_to_local_bot_api.md`).

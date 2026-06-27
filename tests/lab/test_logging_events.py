@@ -15,6 +15,7 @@ _BOARD_SERVICE = Path("lab/services/board_service.py")
 _SCHEDULED = Path("scheduled_jobs.py")
 _INTAKE_SERVICE = Path("lab/services/lab_intake_service.py")
 _INTAKE_POLLER = Path("lab/services/intake_queue_poller.py")
+_VIDEO_SWEEP = Path("lab/services/lab_video_sweep.py")
 _LOGGING_EVENTS = Path("docs/lab/system/logging-events.md")
 
 # LAB2 lab_events DB types — each MUST be documented in logging-events.md.
@@ -55,6 +56,29 @@ def test_intake_poller_flow_has_start_and_complete() -> None:
     src = _INTAKE_POLLER.read_text(encoding="utf-8")
     assert "lab_intake_poller_started" in src
     assert "lab_intake_poller_completed" in src
+
+
+def test_video_extract_flow_has_start_and_complete() -> None:
+    src = _INTAKE_SERVICE.read_text(encoding="utf-8")
+    assert "lab_video_extract_started" in src
+    assert "lab_video_extract_completed" in src
+
+
+def test_video_sweep_flow_has_start_and_complete() -> None:
+    src = _VIDEO_SWEEP.read_text(encoding="utf-8")
+    assert "lab_video_sweep_started" in src
+    assert "lab_video_sweep_completed" in src
+
+
+def test_video_events_documented() -> None:
+    doc = _LOGGING_EVENTS.read_text(encoding="utf-8")
+    for event in (
+        "lab_video_extract_started",
+        "lab_video_extract_completed",
+        "lab_video_sweep_started",
+        "lab_video_sweep_completed",
+    ):
+        assert event in doc, f"{event} missing from logging-events.md"
 
 
 @pytest.mark.parametrize("event", _LAB2_EVENTS)
