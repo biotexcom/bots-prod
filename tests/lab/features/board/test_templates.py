@@ -59,3 +59,8 @@ def test_video_needs_local_server_has_both_languages() -> None:
     assert BoardTemplates.video_needs_local_server()
     _lang_var.set("uz")
     assert BoardTemplates.video_needs_local_server()
+
+
+def test_send_photo_not_video_removed() -> None:
+    # Video is now accepted (LAB2b) — the refusal string is gone.
+    assert not hasattr(BoardTemplates, "send_photo_not_video")

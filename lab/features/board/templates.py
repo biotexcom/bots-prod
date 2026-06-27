@@ -72,14 +72,6 @@ class BoardTemplates:
         return _t(ru="🔴 Девушка ещё не пришла", uz="🔴 Qiz hali kelmadi")
 
     @staticmethod
-    def send_photo_not_video() -> str:
-        # Video intake is LAB2b — until then a УЗИ is slotted by photo/screenshot.
-        return _t(
-            ru="🎞 Видео пока не принимается — пришлите фото или скриншот",
-            uz="🎞 Video hozircha qabul qilinmaydi — rasm yoki skrinshot yuboring",
-        )
-
-    @staticmethod
     def board_header() -> str:
         return _t(
             ru=(

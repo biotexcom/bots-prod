@@ -249,7 +249,7 @@ async def test_file_in_arrived_topic_routes_to_intake(
     assert holder.intake.intake_file.call_args.kwargs["send_id"] == 5
 
 
-async def test_video_in_arrived_topic_asks_for_photo(
+async def test_video_in_arrived_topic_routes_to_intake(
     dp: Dispatcher, holder: MockHolder, make_lab_send: Callable[..., LabSend]
 ) -> None:
     holder.repo.by_thread.return_value = make_lab_send(
@@ -263,6 +263,26 @@ async def test_video_in_arrived_topic_asks_for_photo(
         message_thread_id=99,
     ) as bot:
         await bot.send_video("vid-file")
+        await asyncio.sleep(0)  # let the fire-and-forget intake task run
+    holder.intake.intake_file.assert_called_once()
+    assert holder.intake.intake_file.call_args.kwargs["file_kind"] == "video"
+
+
+async def test_video_no_longer_refused(
+    dp: Dispatcher, holder: MockHolder, make_lab_send: Callable[..., LabSend]
+) -> None:
+    holder.repo.by_thread.return_value = make_lab_send(
+        send_id=5, lab_id=7, status=LabSendStatus.ARRIVED.value
+    )
+    async with MockTelegramBot(
+        dp,
+        user_id=OPERATOR,
+        chat_id=GROUP_ID,
+        chat_type="supergroup",
+        message_thread_id=99,
+    ) as bot:
+        await bot.send_video("vid-file")
+        await asyncio.sleep(0)
         last = bot.get_last_bot_message()
-        assert last is not None and last.text is not None and "🎞" in last.text
-    holder.intake.intake_file.assert_not_called()
+        # the old "🎞 Video not accepted" refusal must NOT appear
+        assert "hozircha qabul qilinmaydi" not in ((last and last.text) or "")

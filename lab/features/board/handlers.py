@@ -70,7 +70,9 @@ def _extract_file(message: Message) -> tuple[str, str] | None:
         return message.photo[-1].file_id, "photo"
     if message.document is not None:
         return message.document.file_id, "document"
-    return None  # video is LAB2b (local Bot API + ffmpeg)
+    if message.video is not None:
+        return message.video.file_id, "video"  # LAB2b: local Bot API + ffmpeg
+    return None
 
 
 def create_board_router() -> Router:
@@ -179,9 +181,8 @@ def create_board_router() -> Router:
             await message.reply(BoardTemplates.not_arrived_yet())
             return
         extracted = _extract_file(message)
-        if extracted is None:  # video → LAB2b
-            await message.reply(BoardTemplates.send_photo_not_video())
-            return
+        if extracted is None:
+            return  # defensive: the F.photo|F.document|F.video filter excludes this
         file_id, file_kind = extracted
         assert message.from_user is not None
         logger.info(
