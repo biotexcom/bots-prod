@@ -9,6 +9,8 @@ from __future__ import annotations
 import re
 from collections.abc import AsyncIterator
 from datetime import timedelta
+from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock
 
 import asyncpg
@@ -72,6 +74,11 @@ class _StubOperator:
             (s.panel_item for s in snap.slots if not s.filled),
             snap.slots[0].panel_item,
         )
+        # LAB2b: a video prompt carries an is_ultrasound judgment. "video_reject"
+        # records is_ultrasound=False → CODE gate rejects as NOT_AN_ULTRASOUND.
+        is_ultrasound: bool | None = None
+        if self.mode in ("video_accept", "video_reject"):
+            is_ultrasound = self.mode == "video_accept"
         await svc.record(
             send_id=send_id,
             inp=SlottingInput(
@@ -84,6 +91,7 @@ class _StubOperator:
                     SlotDecision(panel_item=target, analysis_name="AMH", parameters=[])
                 ],
                 seen_description="AMH ko'rdim",
+                is_ultrasound=is_ultrasound,
             ),
             operator_id=tid,
         )
@@ -92,13 +100,20 @@ class _StubOperator:
 
 class _IntakeProvider(Provider):
     def __init__(
-        self, *, pool: asyncpg.Pool, operator: _StubOperator, bot: Bot, redis: object
+        self,
+        *,
+        pool: asyncpg.Pool,
+        operator: _StubOperator,
+        bot: Bot,
+        redis: object,
+        video_enabled: bool = False,
     ) -> None:
         super().__init__()
         self._pool = pool
         self._operator = operator
         self._bot = bot
         self._redis = redis
+        self._video_enabled = video_enabled
 
     @provide(scope=Scope.APP)
     def intake(self, container: AsyncContainer) -> LabIntakeService:
@@ -108,11 +123,12 @@ class _IntakeProvider(Provider):
             bot=self._bot,
             redis=self._redis,  # type: ignore[arg-type]
             container=container,
+            video_enabled=self._video_enabled,
         )
 
 
 async def _harness(
-    db_pool: asyncpg.Pool, mode: str
+    db_pool: asyncpg.Pool, mode: str, *, video_enabled: bool = False
 ) -> tuple[LabIntakeService, LabRepository, AsyncMock, _StubOperator, int]:
     from lab.models.snapshot import build_initial_snapshot
 
@@ -134,6 +150,7 @@ async def _harness(
             operator=operator,
             bot=bot,
             redis=FakeRedis(server=FakeServer(), decode_responses=True),
+            video_enabled=video_enabled,
         )
     )
     svc = await container.get(LabIntakeService)
@@ -196,4 +213,104 @@ async def test_queue_then_retry_resolves(
     await _poll_due(repo, REGISTRY, svc, now=now_tashkent())
     snap = await repo.read_snapshot(send_id)
     assert any(s.filled and s.file_id == "f1" for s in snap.slots)
+    assert not await repo.claim_due(now=now_tashkent() + timedelta(days=1))
+
+
+def _montage_file(tmp_path: Path) -> Path:
+    """A real on-disk montage (extract_montage always writes one) so the byte-size
+    log can stat it; the service deletes it in `finally`."""
+    montage = tmp_path / "montage.jpg"
+    montage.write_bytes(b"\xff\xd8\xff montage")
+    return montage
+
+
+async def test_video_happy_path_slots_and_stores_video_id(
+    db_pool: asyncpg.Pool,
+    cleanup_lab: None,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    svc, repo, bot, _op, send_id = await _harness(
+        db_pool, "video_accept", video_enabled=True
+    )
+    bot.get_file = AsyncMock(return_value=SimpleNamespace(file_path="/data/v1.mp4"))
+    monkeypatch.setattr(
+        "lab.services.lab_intake_service.extract_montage",
+        AsyncMock(return_value=_montage_file(tmp_path)),
+    )
+    await svc.intake_file(
+        send_id=send_id,
+        file_id="v1",
+        file_kind="video",
+        group_id=GROUP_ID,
+        thread_id=THREAD_ID,
+        operator_id=9,
+    )
+    snap = await repo.read_snapshot(send_id)
+    assert any(s.filled and s.file_id == "v1" for s in snap.slots)
+    assert snap.trail[-1].file_id == "v1"  # the VIDEO id stored, not the montage
+    assert await repo.has_event(send_id, LabEventType.ANALYSIS_SLOTTED)
+    edits = [c.kwargs.get("text", "") for c in bot.edit_message_text.await_args_list]
+    assert any("🟢" in t for t in edits)  # accepted status line
+
+
+async def test_video_not_an_ultrasound_rejected(
+    db_pool: asyncpg.Pool,
+    cleanup_lab: None,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    svc, repo, bot, _op, send_id = await _harness(
+        db_pool, "video_reject", video_enabled=True
+    )
+    bot.get_file = AsyncMock(return_value=SimpleNamespace(file_path="/data/v1.mp4"))
+    monkeypatch.setattr(
+        "lab.services.lab_intake_service.extract_montage",
+        AsyncMock(return_value=_montage_file(tmp_path)),
+    )
+    await svc.intake_file(
+        send_id=send_id,
+        file_id="v1",
+        file_kind="video",
+        group_id=GROUP_ID,
+        thread_id=THREAD_ID,
+        operator_id=9,
+    )
+    snap = await repo.read_snapshot(send_id)
+    assert all(not s.filled for s in snap.slots)
+    assert snap.trail[-1].verdict is FileVerdict.NOT_AN_ULTRASOUND
+    assert await repo.has_event(send_id, LabEventType.ANALYSIS_REJECTED)
+
+
+async def test_video_queue_then_retry_resolves(
+    db_pool: asyncpg.Pool,
+    cleanup_lab: None,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    from lab.services.video_frames import VideoExtractError
+
+    svc, repo, _bot, operator, send_id = await _harness(
+        db_pool, "video_accept", video_enabled=True
+    )
+    _bot.get_file = AsyncMock(return_value=SimpleNamespace(file_path="/data/v1.mp4"))
+    # First pass: ffmpeg fails → parked. Retry: succeeds → slotted.
+    monkeypatch.setattr(
+        "lab.services.lab_intake_service.extract_montage",
+        AsyncMock(side_effect=[VideoExtractError("ffmpeg exit 1"), _montage_file(tmp_path)]),
+    )
+    await svc.intake_file(
+        send_id=send_id,
+        file_id="v1",
+        file_kind="video",
+        group_id=GROUP_ID,
+        thread_id=THREAD_ID,
+        operator_id=9,
+    )
+    queued = await repo.claim_due(now=now_tashkent())
+    assert any(r.file_id == "v1" and r.file_kind == "video" for r in queued)
+    # The poller re-runs the video branch with a now-healthy ffmpeg → resolved.
+    await _poll_due(repo, REGISTRY, svc, now=now_tashkent())
+    snap = await repo.read_snapshot(send_id)
+    assert any(s.filled and s.file_id == "v1" for s in snap.slots)
     assert not await repo.claim_due(now=now_tashkent() + timedelta(days=1))
