@@ -41,6 +41,7 @@ def _input(**kw: object) -> SlottingInput:
         "form_date": T,
         "decisions": [],
         "seen_description": "qon tahlili",
+        "is_ultrasound": None,
     }
     base.update(kw)
     return SlottingInput(**base)  # type: ignore[arg-type]
@@ -237,3 +238,76 @@ def test_apply_slotting_always_appends_exactly_one_trail_entry(delta: int) -> No
         now=NOW,
     )
     assert len(snap.trail) == 1
+
+
+def test_video_not_an_ultrasound_rejected_kept_in_trail() -> None:
+    snap, verdict = apply_slotting(
+        _snap(),
+        _input(is_ultrasound=False),
+        today=T,
+        operator_id=1,
+        now=NOW,
+    )
+    assert verdict is FileVerdict.NOT_AN_ULTRASOUND
+    assert snap.trail[-1].verdict is FileVerdict.NOT_AN_ULTRASOUND
+    assert all(not s.filled for s in snap.slots)
+
+
+def test_video_that_is_an_ultrasound_fills_slot() -> None:
+    item = next(s.panel_item for s in _snap().slots)
+    snap, verdict = apply_slotting(
+        _snap(),
+        _input(
+            is_ultrasound=True,
+            form_date=None,
+            decisions=[
+                SlotDecision(panel_item=item, analysis_name="US", parameters=[])
+            ],
+        ),
+        today=T,
+        operator_id=1,
+        now=NOW,
+    )
+    assert verdict is FileVerdict.ACCEPTED
+    assert any(s.filled and s.panel_item == item for s in snap.slots)
+
+
+def test_photo_path_unaffected_when_is_ultrasound_none() -> None:
+    # is_ultrasound defaults to None for photo/PDF → the gate never fires.
+    item = next(s.panel_item for s in _snap().slots)
+    snap, verdict = apply_slotting(
+        _snap(),
+        _input(
+            decisions=[
+                SlotDecision(panel_item=item, analysis_name="AMH", parameters=[])
+            ]
+        ),
+        today=T,
+        operator_id=1,
+        now=NOW,
+    )
+    assert verdict is FileVerdict.ACCEPTED
+
+
+@settings(max_examples=60)
+@given(is_us=st.booleans())
+def test_video_gate_is_decisive(is_us: bool) -> None:
+    item = next(s.panel_item for s in _snap().slots)
+    snap, verdict = apply_slotting(
+        _snap(),
+        _input(
+            is_ultrasound=is_us,
+            form_date=None,
+            decisions=[
+                SlotDecision(panel_item=item, analysis_name="US", parameters=[])
+            ],
+        ),
+        today=T,
+        operator_id=1,
+        now=NOW,
+    )
+    if is_us:
+        assert verdict is FileVerdict.ACCEPTED
+    else:
+        assert verdict is FileVerdict.NOT_AN_ULTRASOUND
+        assert all(not s.filled for s in snap.slots)

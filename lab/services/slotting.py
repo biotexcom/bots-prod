@@ -49,6 +49,10 @@ class SlottingInput:
     form_date: date | None
     decisions: list[SlotDecision]
     seen_description: str
+    # LAB2b: set ONLY for video files (the operator's «is this a УЗИ?» judgment).
+    # None for photo/PDF — the gate below never fires, so the photo path is
+    # unchanged.
+    is_ultrasound: bool | None = None
 
 
 def is_complete(snapshot: LabSnapshot) -> bool:
@@ -103,6 +107,8 @@ def apply_slotting(
             verdict,
         )
 
+    if inp.is_ultrasound is not None and not inp.is_ultrasound:
+        return reject(FileVerdict.NOT_AN_ULTRASOUND)
     if not inp.is_form:
         return reject(FileVerdict.NOT_A_FORM)
     if not inp.name_match:
