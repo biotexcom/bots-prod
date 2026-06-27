@@ -110,6 +110,24 @@ class BoardTemplates:
     def recognizing() -> str:
         return _t(ru="🔎 Проверяю", uz="🔎 Tekshiryapman")
 
+    # ---- intake: video stage placeholders (LAB2b) -----------------------
+    @staticmethod
+    def video_uploading() -> str:
+        return _t(ru="⏳ Загружаю видео", uz="⏳ Video yuklanmoqda")
+
+    @staticmethod
+    def video_checking() -> str:
+        return _t(ru="🔎 Проверяю УЗИ", uz="🔎 UZI tekshirilmoqda")
+
+    @staticmethod
+    def video_needs_local_server() -> str:
+        # Dev-only: shown when LAB__BOT_API_BASE_URL is unset (no local Bot API
+        # server). In prod the server is always configured, so this never appears.
+        return _t(
+            ru="🎞 Видео обрабатывается только на сервере — недоступно в этом окружении",
+            uz="🎞 Video faqat serverda qayta ishlanadi — bu muhitda mavjud emas",
+        )
+
     @staticmethod
     def queued_line() -> str:
         # Same string as the QUEUED status line (one source — no spec drift).
@@ -156,5 +174,8 @@ _STATUS_LINES: dict[FileVerdict, Callable[[], str]] = {
     ),
     FileVerdict.QUEUED: lambda: _t(
         ru="⏳ Ожидает обработки", uz="⏳ Tanishishni kutmoqda"
+    ),
+    FileVerdict.NOT_AN_ULTRASOUND: lambda: _t(
+        ru="⚠️ Это не видео УЗИ", uz="⚠️ Bu UZI videosi emas"
     ),
 }

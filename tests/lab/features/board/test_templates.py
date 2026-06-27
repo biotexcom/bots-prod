@@ -37,3 +37,25 @@ def test_card_line_joins_nonempty_parts() -> None:
         "🤰 · 12 iyun · ⏳ Kutyapmiz"
     )
     assert BoardTemplates.card_line("🤰", "", "❌ Kelmadi") == "🤰 · ❌ Kelmadi"
+
+
+def test_video_stage_strings_uz() -> None:
+    _lang_var.set("uz")
+    assert "Video" in BoardTemplates.video_uploading()
+    assert "UZI" in BoardTemplates.video_checking()
+
+
+def test_not_an_ultrasound_status_line_uz() -> None:
+    from lab.models.enums import FileVerdict
+
+    _lang_var.set("uz")
+    line = BoardTemplates.status_line(FileVerdict.NOT_AN_ULTRASOUND)
+    assert line  # non-empty, no KeyError
+    assert "UZI" in line
+
+
+def test_video_needs_local_server_has_both_languages() -> None:
+    _lang_var.set("ru")
+    assert BoardTemplates.video_needs_local_server()
+    _lang_var.set("uz")
+    assert BoardTemplates.video_needs_local_server()
