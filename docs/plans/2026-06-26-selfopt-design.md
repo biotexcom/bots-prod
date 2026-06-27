@@ -135,9 +135,6 @@ Genuinely still open (the full resolved/open list is §13; only these two remain
 1. **Budget ceiling** — see §13.6 (cap the nightly judge + optimizer spend; lift the $200/mo Agent-SDK pool or bill SELFOPT separately).
 2. **journald → queryable** — the exact mechanism to ship behaviour/timing logs into a durable, query-friendly store (ties to the parked MCP4 «query_logs + log retention»).
 
-## 9. Manual proof (already done)
-2026-06-25: real `claude -p` dry-runs of the brains found and fixed 4 issues, including humanizing manager-facing phrasing (no jargon, bold actions). The approach works; SELFOPT automates it.
-
 ## 10. Decisions taken (2026-06-26, discussion with Ruslan)
 
 ### 10.1 LAB server
