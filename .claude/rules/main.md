@@ -13,7 +13,7 @@
 4. `setup_bot_info(bot, ...)` — bot name, description, commands.
 5. `create_dp(storage)` → `dp["dishka_container"] = container` → `setup_dishka_aiogram()`.
 5a. `for r in await auto_discover_X(container): dp.include_router(r)` for every feature package (call_bot, potential). `auto_discover` stays ASYNC for forward-compat (APP-scope deps may be resolved inside `setup(container)`). MUST happen AFTER `setup_dishka_aiogram` so Dishka context is ready for `@inject` handlers.
-6. Dev-only: `register_redis_hook_globally`, `run_seed`, `start_tunnel` (ngrok).
+6. Dev-only: `register_redis_hook_globally`, `run_seed`.
 7. `bot.set_webhook(url, secret_token=...)` — registers webhook with Telegram.
 8. `dp.emit_startup()` — fires startup hooks on all routers (bot_info, menus).
 ## Lifespan shutdown (CRITICAL)
@@ -21,15 +21,14 @@ Each step in own try/except — ensures all run even if one fails:
 1. `dp.emit_shutdown()` — fires shutdown hooks.
 2. `bot.delete_webhook()` — deregisters with `asyncio.timeout(10)`.
 3. `bot.session.close()` — close aiohttp session (`InfraProvider.bot()` is non-yield).
-4. `stop_tunnel()` — if dev ngrok was started, via `asyncio.to_thread`.
-5. `container.close()` — Dishka cleanup (Pool, Redis).
+4. `container.close()` — Dishka cleanup (Pool, Redis).
 ## Single process, single worker
 - One uvicorn process with `--loop uvloop`.
 - No `--workers N` — Dispatcher holds in-memory state (router tree, middleware, ThrottleMiddleware cache).
 - `docker compose` runs one `api` container.
 ## Webhook flow
 - Telegram → HTTPS → Caddy → `POST /webhook/telegram` → validate secret → `dp.feed_webhook_update()`.
-- No polling fallback. Dev uses ngrok for webhook delivery.
+- No polling fallback. Dev serves the webhook via a public HTTPS domain (sslip.io + Caddy), same as prod.
 ## Mount order (CRITICAL)
 - `webapp_page_router` BEFORE `StaticFiles("/webapp")` — dynamic endpoint catches `GET /webapp`, StaticFiles serves `/webapp/css/`, `/webapp/src/`, etc.
 ## Webhook API routes
