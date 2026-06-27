@@ -21,14 +21,14 @@ Each step runs in a FRESH session. At the end of every step, write the hand-off 
 Subagents are FORBIDDEN in steps 1, 2, 3, and in every post-work step EXCEPT `/pr-review-toolkit:review-pr`. The whole cycle is a strict mandate, not a recommendation.
 
 ## Hand-off file — MANDATORY (mirror of CLAUDE.md §"Hand-off file")
-Cross-session hand-off = `docs/HANDOFF.md` — ONE permanent file holding a small cursor per phase in flight (normally one): link to the backlog row, link to the design/plan docs (ALL nuances), a 4-stage checklist (Design / Plan / Execute / Post-work, each ticked with its commit hash), and `NEXT:` (the exact next action). No detail inline — only links. The file is permanent; only a phase's section is created/deleted.
-- Start of every `/clear` session: read `docs/HANDOFF.md` FIRST, find the section, read `NEXT:`, open the linked doc, then act.
-- Create the section when a phase starts (end of Design, or when picked up); tick only done stages; you do NOT need all four.
-- End of EVERY step: tick the finished stage (+ commit hash), rewrite `NEXT:`, COMMIT `docs/HANDOFF.md`. Design ALSO adds the phase's backlog row here; Post-work DELETES the section AND the backlog row (unless a continuation phase starts, then rewrite for it).
+Every phase's cross-session hand-off is its OWN file `docs/handoff/<phase>.md`, linked from the phase's backlog row below. **Each file is a COMPLETE, self-sufficient briefing (STRONG, never a thin stub)**: backlog + design/plan links; a 4-stage checklist (Design / Plan / Execute / Post-work, each with its commit hash); WHAT the phase is + LOCKED decisions; the SCOPE/files of the next step; a READ-FIRST list; GOTCHAS; a precise `NEXT:` (skill + deliverable path); and what is OUT of scope — rich enough that a fresh session needs only this file + the linked docs. A weak hand-off is a defect. Deepest detail lives in the linked docs.
+- Start of every `/clear` session: open the phase's `docs/handoff/<phase>.md` FIRST (linked from its backlog row), read `NEXT:`, open the linked docs, then act.
+- Create the file when a phase starts (end of Design, or when picked up) + add the backlog row (with the hand-off link) here; tick only done stages.
+- End of EVERY step: rewrite the briefing for the next step (tick the stage + commit hash, refresh SCOPE/READ-FIRST/GOTCHAS/`NEXT:`), COMMIT the file. Post-work DELETES the file AND the backlog row (a continuation phase gets its OWN new file).
 - Only the session that did the work writes its hand-off; a fresh session reads + continues, never fabricates one.
-- Switch phases only after Post-work, OR earlier only if pausing breaks nothing (a parked section keeps its progress + a resume `NEXT:`).
-- Deleting a section loses nothing — git + the design/plan docs are the archive.
-Permitted edits to THIS file: add/update a phase's backlog row through the cycle, delete it at Post-work — nothing else. `docs/HANDOFF.md` is freely editable. **These hand-off edits + commits are pre-authorized — every session does them AUTOMATICALLY at each step and NEVER asks the user.** Refs: `docs/HANDOFF.md` ↔ `CLAUDE.md` ↔ this file.
+- Switch phases only after Post-work, OR earlier only if pausing breaks nothing (the parked file keeps its progress + a resume `NEXT:`).
+- Deleting the file loses nothing — git + the design/plan docs are the archive.
+Permitted edits to THIS file: add/update a phase's backlog row (with its hand-off link) through the cycle, delete it at Post-work — nothing else. `docs/handoff/` is freely editable. **These hand-off edits + commits are pre-authorized — every session does them AUTOMATICALLY at each step and NEVER asks the user.** Refs: `docs/handoff/<phase>.md` ↔ `CLAUDE.md` ↔ this file.
 
 ## Skill checklist — BEFORE writing a plan
 Read skills IN MAIN CONTEXT using the Read tool (subagents FORBIDDEN — they summarize and lose details).
@@ -79,6 +79,7 @@ Strict order. No skip. No reorder. No parallel. The whole post-work runs in a fr
 | Phase | Status | Design | Plan |
 |---|---|---|---|
 | 83 — SIP cause codes (FAIL/18, FAIL/31, FAIL/65) + retry card + auto-trash | scoped | `docs/plans/2026-05-05-phase-83-design.md` | — |
+| ngrok-removal — delete the dead ngrok dev-tunnel (code/config/dep); dev domain stays sslip.io | designed · hand-off: `docs/handoff/ngrok-removal.md` | `docs/plans/2026-06-27-ngrok-removal-design.md` | — |
 
 ### potential
 
@@ -114,7 +115,7 @@ Design doc = `docs/plans/2026-06-18-lab-system-unified-design.md` (cited as `des
 
 | Phase | Status | Design | Plan |
 |---|---|---|---|
-| LAB2c — dev parity + disk hygiene: remove the LAB2b dev video gate (`video_enabled` flag/branch/template/test «нафиг») + run a local `telegram-bot-api` container in dev like prod (Variant A: beside `uvicorn`+ngrok, `compose.dev.yaml`, `TELEGRAM_API_ID/HASH` + `LAB__BOT_API_BASE_URL=localhost:8081`, dev-bot `logOut`, folder-to-folder path bind-mount) + delete EVERY downloaded file regardless of type, dev AND prod (sweep ALL types under the server work dir, not just video; delete the server copy on the photo/PDF path too — safe, file_id in DB re-fetches via getFile) | designed | `docs/plans/2026-06-27-lab2c-dev-parity-design.md` | — |
+| LAB2c — dev parity + disk hygiene: remove the LAB2b dev video gate (`video_enabled` flag/branch/template/test «нафиг») + run a local `telegram-bot-api` container in dev like prod (Variant A: beside `uvicorn`+ngrok, `compose.dev.yaml`, `TELEGRAM_API_ID/HASH` + `LAB__BOT_API_BASE_URL=localhost:8081`, dev-bot `logOut`, folder-to-folder path bind-mount) + delete EVERY downloaded file regardless of type, dev AND prod (sweep ALL types under the server work dir, not just video; delete the server copy on the photo/PDF path too — safe, file_id in DB re-fetches via getFile) | designed · hand-off: `docs/handoff/lab2c-dev-parity.md` | `docs/plans/2026-06-27-lab2c-dev-parity-design.md` | — |
 | LAB2d — УЗИ slotting brain (Tier-A, VIDEO routing only): KEY fix = teach `read_file` (`docs/libs/vision/document-reader.md`) to report the УЗИ REGION for a video (today only yes/no; operator is denied Read so it can't pick the slot) → operator already mandated to slot the specific type; + deterministic gate (`is_ultrasound` REQUIRED in `record_analysis` + `file_kind` threaded into slotting → reject when `is_ultrasound is not True`); + drop `is_form` gating on the raw VIDEO path (keep for DOCUMENTS). Documents already work. Closes the two LAB2b post-work slotting findings | designed | `docs/plans/2026-06-27-lab2d-uzi-slotting-brain-design.md` | — |
 | TIER-B-POT — analysis reader in потенциальные (manager surface) — the ONLY new Tier-B phase (lab Tier-B already built end-to-end: brain + `record_analysis parameters` + `Slot.parameters` + `deviations()`; lab DISPLAY folds into LAB3). New trigger on manager file-drop → reuse the existing `read_file` brain (`document-reader.md`) → extract values + deviations → show manager + persist to `candidate_events`; budget guard (read-once/dedup, $200/mo Agent-SDK pool) + kill-switch | concept | `docs/plans/2026-06-27-tier-b-analysis-reader-design.md` (umbrella) | — |
 | LAB3 — manager wiring 🧪: producer (passport vision, combined photo+date, send-to-lab), receive states (🟡/🟠/🔵/🟢/🔴 + deviations), reschedule/no-show via ✍️, Q&A (observers, native-reply, deliver), 💬 badge (3-row tab + list + card), board auto-cleanup, history via the normalizer | scoped | design §4 + §5 + §4.7a | — |
