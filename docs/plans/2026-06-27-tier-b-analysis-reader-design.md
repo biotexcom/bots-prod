@@ -48,10 +48,22 @@ This is the dominant risk, NOT memory (process lifecycle is already managed). Ti
 - **Lab deviation DISPLAY — folds into LAB3** (the board already plans to surface `deviations()`). Not a Tier-B phase; tracked under LAB3.
 - **TIER-B-POT — потенциальные analysis reader (the ONLY genuinely new Tier-B phase).** New trigger on manager file-drop on a contact → reuse the existing `read_file` brain (`document-reader.md`) → extract values + deviations → show the manager what is out of range → persist to `candidate_events`. New UI + wiring + budget guard + kill-switch. Gets its own design→plan→execute→post-work.
 
+## Level A presentation — owner decision 2026-06-27 (decision-support: bot SUPPLIES, the live doctor DECIDES)
+
+Each УЗИ slot is presented to the doctor/manager so they need not open the raw file. Three cases:
+1. **Video + узист conclusion exists** → show the **full conclusion text translated to Russian** directly under the video (the reader already extracts «medical conclusion → verdict/text verbatim + language» per `document-reader.md`; translation via `messaging.md`).
+2. **Video only, no conclusion** → **caption the video with what it is** (the УЗИ region: pelvis / thyroid / …). **Depends on LAB2d** (the region must come from `read_file`).
+3. **Conclusion document only, no video** → **label the file correctly** (the right analysis type). **Already works today** (the operator reads the бланк and names/slots it).
+
+This is presentation on the doctor surface (MED-DOC) / LAB3 board, built on the already-done Tier-B reading — NOT LAB2d itself (LAB2d only supplies the region for case 2).
+
+**Level Б — PARKED (separate future initiative):** the bot adding its OWN observations from the video and stating agree/disagree with the узист. Needs real УЗИ vision on more frames, a compare step, accuracy guards, and mandatory real-clip validation before it can be trusted. Not built until Level A is trusted and Level Б has its own design + validation.
+
 ## Out of scope
 
 - Tier-A routing (which analysis → slot) — already works for documents; video routing = LAB2d.
 - Acting on deviations (advice / escalation) — a later concern; Tier-B only EXTRACTS + SHOWS.
+- Level Б (bot's own video opinion) — parked (see above).
 - Dev parity / disk hygiene — LAB2c.
 
 ## Pre-mortem
