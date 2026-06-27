@@ -1,0 +1,116 @@
+"""LAB2b video branch of LabIntakeService — dev-disabled refusal, montage feeds
+the operator (video file_id stored, not the montage), ffmpeg-failure parks."""
+
+from collections.abc import AsyncIterator, Callable
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import AsyncMock
+
+import pytest
+
+from lab.models.enums import FileVerdict, LabProgram
+from lab.services.slotting import SlotDecision, SlottingInput
+from libs.common.timezone import now_tashkent
+from libs.services.claude_process_manager import StreamEvent
+
+pytestmark = [
+    pytest.mark.xdist_group("call_bot_db"),
+    pytest.mark.asyncio(loop_scope="session"),
+]
+
+
+def _file(path: str) -> SimpleNamespace:
+    """Stand-in for aiogram's File (local mode): only `.file_path` is read."""
+    return SimpleNamespace(file_path=path)
+
+
+async def test_video_disabled_replies_without_queue(
+    make_intake_service: Callable[..., object],
+) -> None:
+    svc, repo, sid = await make_intake_service(LabProgram.DONOR, video_enabled=False)
+    ok = await svc.intake_file(
+        send_id=sid,
+        file_id="v1",
+        file_kind="video",
+        group_id=-100,
+        thread_id=5,
+        operator_id=9,
+    )
+    assert ok is True
+    rows = await repo.claim_due(now=now_tashkent())
+    assert not any(r.file_id == "v1" for r in rows)  # never queued in dev
+
+
+async def test_video_montage_feeds_operator(
+    make_intake_service: Callable[..., object],
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    svc, repo, sid = await make_intake_service(LabProgram.DONOR, video_enabled=True)
+    item = (await repo.read_snapshot(sid)).slots[0].panel_item
+    # A real on-disk montage (extract_montage always writes one) so the byte-size
+    # log line can stat it; the service deletes it in `finally`.
+    montage = tmp_path / "lab_montage_test.jpg"
+    montage.write_bytes(b"\xff\xd8\xff montage")
+    monkeypatch.setattr(
+        "lab.services.lab_intake_service.extract_montage",
+        AsyncMock(return_value=montage),
+    )
+    svc._bot.get_file = AsyncMock(return_value=_file("/data/videos/v1.mp4"))
+
+    async def _op(*_a: object, **_k: object) -> AsyncIterator[StreamEvent]:
+        await svc.record(
+            send_id=sid,
+            inp=SlottingInput(
+                file_id="v1",
+                name_match=True,
+                is_form=True,
+                in_panel=True,
+                form_date=None,
+                seen_description="UZI",
+                is_ultrasound=True,
+                decisions=[
+                    SlotDecision(panel_item=item, analysis_name="US", parameters=[])
+                ],
+            ),
+            operator_id=9,
+        )
+        yield StreamEvent(kind="end", text="done")
+
+    svc._operator.send = lambda *a, **k: _op()
+    ok = await svc.intake_file(
+        send_id=sid,
+        file_id="v1",
+        file_kind="video",
+        group_id=-100,
+        thread_id=5,
+        operator_id=9,
+    )
+    assert ok is True
+    snap = await repo.read_snapshot(sid)
+    assert snap.trail[-1].verdict is FileVerdict.ACCEPTED
+    assert snap.trail[-1].file_id == "v1"  # the VIDEO id is stored, not the montage
+
+
+async def test_ffmpeg_failure_parks_for_retry(
+    make_intake_service: Callable[..., object], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from lab.services.video_frames import VideoExtractError
+
+    svc, repo, sid = await make_intake_service(LabProgram.DONOR, video_enabled=True)
+    svc._bot.get_file = AsyncMock(return_value=_file("/data/videos/v1.mp4"))
+    monkeypatch.setattr(
+        "lab.services.lab_intake_service.extract_montage",
+        AsyncMock(side_effect=VideoExtractError("ffmpeg exit 1")),
+    )
+    ok = await svc.intake_file(
+        send_id=sid,
+        file_id="v1",
+        file_kind="video",
+        group_id=-100,
+        thread_id=5,
+        operator_id=9,
+    )
+    assert ok is False
+    rows = await repo.claim_due(now=now_tashkent())
+    assert any(r.file_id == "v1" for r in rows)  # parked, not crashed

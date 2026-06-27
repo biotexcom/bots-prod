@@ -32,6 +32,7 @@ from lab.features.board.render import force_uz
 from lab.features.board.templates import BoardTemplates
 from lab.models.enums import FileVerdict, LabEventType
 from lab.services.slotting import SlottingInput, apply_slotting, is_complete
+from lab.services.video_frames import extract_montage
 from libs.common.timezone import business_today, now_tashkent
 from libs.mcp.registry import ToolContext
 from libs.models.enums import ManagerRole, Surface
@@ -56,7 +57,15 @@ _ERR_THROTTLE_TTL = 3600  # one error-topic line per category per hour (design �
 
 
 class LabIntakeService:
-    __slots__ = ("_animator", "_bot", "_container", "_operator", "_redis", "_repo")
+    __slots__ = (
+        "_animator",
+        "_bot",
+        "_container",
+        "_operator",
+        "_redis",
+        "_repo",
+        "_video_enabled",
+    )
 
     def __init__(
         self,
@@ -66,12 +75,14 @@ class LabIntakeService:
         bot: Bot,
         redis: Redis,
         container: AsyncContainer,
+        video_enabled: bool = False,
     ) -> None:
         self._repo = repo
         self._operator = operator
         self._bot = bot
         self._redis = redis
         self._container = container
+        self._video_enabled = video_enabled
         self._animator = HeaderAnimator(bot)
 
     async def record(
@@ -186,14 +197,55 @@ class LabIntakeService:
         reply."""
         force_uz()
         scratch = _scratch_path(file_id)
+        montage: Path | None = None
+        local_video: Path | None = None
         reply_id = reply_message_id
         header_id: int | None = None
         with bound_contextvars(flow_run_id=str(uuid4()), lab_send_id=send_id):
             logger.info("lab_intake_started", file_kind=file_kind, attempt=attempt)
             try:
-                reply_id = await self._ensure_reply(group_id, thread_id, reply_id)
-                await self._bot.download(file_id, destination=str(scratch))
-                await self._edit(group_id, reply_id, BoardTemplates.recognizing())
+                if file_kind == "video" and not self._video_enabled:
+                    # Dev (no local Bot API server): the >20 MB download is
+                    # impossible, so refuse gracefully — never queue, never crash.
+                    reply_id = await self._ensure_reply(
+                        group_id,
+                        thread_id,
+                        reply_id,
+                        uploading_text=BoardTemplates.video_needs_local_server(),
+                    )
+                    logger.info("lab_intake_completed", outcome="video_disabled")
+                    return True
+                if file_kind == "video":
+                    reply_id = await self._ensure_reply(
+                        group_id,
+                        thread_id,
+                        reply_id,
+                        uploading_text=BoardTemplates.video_uploading(),
+                    )
+                    # Local Bot API server: get_file returns an absolute on-disk
+                    # path on the shared volume; the bytes never stream through us.
+                    file = await self._bot.get_file(file_id)
+                    local_video = Path(file.file_path or "")
+                    await self._edit(
+                        group_id, reply_id, BoardTemplates.video_checking()
+                    )
+                    logger.info("lab_video_extract_started")
+                    montage = await extract_montage(local_video)
+                    logger.info(
+                        "lab_video_extract_completed",
+                        montage_bytes=montage.stat().st_size,
+                    )
+                    input_path = montage
+                else:
+                    reply_id = await self._ensure_reply(
+                        group_id,
+                        thread_id,
+                        reply_id,
+                        uploading_text=BoardTemplates.uploading(),
+                    )
+                    await self._bot.download(file_id, destination=str(scratch))
+                    await self._edit(group_id, reply_id, BoardTemplates.recognizing())
+                    input_path = scratch
                 snapshot = await self._repo.read_snapshot(send_id)
                 header_id = await self._ensure_header(
                     send_id, group_id, thread_id, snapshot
@@ -206,7 +258,7 @@ class LabIntakeService:
                         base_text=header_caption(await self._send(send_id), snapshot),
                     )
                 error_text = await self._run_operator(
-                    send_id, scratch, file_kind, operator_id, file_id=file_id
+                    send_id, input_path, file_kind, operator_id, file_id=file_id
                 )
                 self._animator.stop(send_id)
                 snapshot = await self._repo.read_snapshot(send_id)
@@ -259,6 +311,16 @@ class LabIntakeService:
                 self._animator.stop(send_id)
                 with contextlib.suppress(OSError):
                     scratch.unlink(missing_ok=True)
+                if montage is not None:
+                    with contextlib.suppress(OSError):
+                        montage.unlink(missing_ok=True)
+                if local_video is not None:
+                    # The shared-volume video, owned by the bot-api uid (matched to
+                    # the app uid in compose). Best-effort delete: the poller
+                    # re-get_file re-downloads on retry; the sweep (Task 10) is the
+                    # safety net for orphans a crash leaves behind.
+                    with contextlib.suppress(OSError):
+                        local_video.unlink(missing_ok=True)
 
     async def final_check(
         self, send_id: int, *, group_id: int, operator_id: int
@@ -288,15 +350,20 @@ class LabIntakeService:
         return send
 
     async def _ensure_reply(
-        self, group_id: int, thread_id: int, reply_id: int | None
+        self,
+        group_id: int,
+        thread_id: int,
+        reply_id: int | None,
+        *,
+        uploading_text: str,
     ) -> int:
         if reply_id is not None:
-            await self._edit(group_id, reply_id, BoardTemplates.uploading())
+            await self._edit(group_id, reply_id, uploading_text)
             return reply_id
         msg = await self._bot.send_message(
             chat_id=group_id,
             message_thread_id=thread_id,
-            text=BoardTemplates.uploading(),
+            text=uploading_text,
             parse_mode=None,
         )
         return msg.message_id
@@ -502,7 +569,18 @@ def _build_prompt(
         f"{', '.join(filled) or '—'}",
         f"- missing: {', '.join(missing) or '—'}",
     ]
-    if scratch is not None:
+    if scratch is not None and file_kind == "video":
+        lines += [
+            "INPUT:",
+            f"Ultrasound video frames (a montage) at {scratch} "
+            f"(file_id={file_id}). Read it with read_file: is this an ultrasound, "
+            "and which region? Then call record_analysis with "
+            f"send_id={send.id}, file_id={file_id} (echo this exact id so the "
+            "reply attaches to the video), is_ultrasound=<your judgment>, and the "
+            "matching УЗИ slot(s). If it is NOT an ultrasound, set "
+            "is_ultrasound=false.",
+        ]
+    elif scratch is not None:
         lines += [
             "INPUT:",
             f"A {file_kind} file (file_id={file_id}) arrived at {scratch}. Read it "

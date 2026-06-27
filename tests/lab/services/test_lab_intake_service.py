@@ -2,22 +2,15 @@
 
 import asyncio
 from collections.abc import AsyncIterator, Callable
-from unittest.mock import AsyncMock, MagicMock
 
 import asyncpg
 import pytest
-import pytest_asyncio
-from aiogram import Bot
-from fakeredis import FakeServer
-from fakeredis.aioredis import FakeRedis
 
 from lab.models.enums import FileVerdict, LabEventType, LabProgram
 from lab.models.snapshot import build_initial_snapshot
-from lab.repositories.lab_repo import LabRepository
-from lab.services.lab_intake_service import LabIntakeService
 from lab.services.slotting import SlotDecision, SlottingInput
 from libs.common.timezone import now_tashkent
-from libs.services.claude_process_manager import ClaudeProcessManager, StreamEvent
+from libs.services.claude_process_manager import StreamEvent
 
 pytestmark = [
     pytest.mark.xdist_group("call_bot_db"),
@@ -28,32 +21,6 @@ pytestmark = [
 async def _aiter(events: list[StreamEvent]) -> AsyncIterator[StreamEvent]:
     for e in events:
         yield e
-
-
-@pytest_asyncio.fixture(loop_scope="session")
-async def make_intake_service(
-    db_pool: asyncpg.Pool, cleanup_lab: None
-) -> Callable[[LabProgram], object]:
-    async def _make(program: LabProgram) -> tuple[LabIntakeService, LabRepository, int]:
-        repo = LabRepository(db_pool)
-        send_id = await repo.create_send(
-            lab_id=1, program=program, passport_file_id="p"
-        )
-        from lab.models.snapshot import build_initial_snapshot
-
-        await repo.set_snapshot(send_id, build_initial_snapshot(program, "X"))
-        bot = AsyncMock(spec=Bot)
-        bot.send_message.return_value = MagicMock(message_id=555)
-        svc = LabIntakeService(
-            repo=repo,
-            operator=AsyncMock(spec=ClaudeProcessManager),
-            bot=bot,
-            redis=FakeRedis(server=FakeServer(), decode_responses=True),
-            container=AsyncMock(),
-        )
-        return svc, repo, send_id
-
-    return _make
 
 
 async def test_record_writes_snapshot_and_returns_counts(

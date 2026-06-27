@@ -67,4 +67,8 @@ class LabIntakeProvider(Provider):
             bot=bot,
             redis=redis,
             container=container,
+            # LAB2b: video intake runs only when the local Bot API server is wired
+            # (>20 MB downloads + on-disk paths). Empty base url (dev) → video is
+            # refused gracefully in intake_file.
+            video_enabled=bool(settings.lab.bot_api_base_url),
         )
