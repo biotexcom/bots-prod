@@ -114,3 +114,27 @@ async def test_ffmpeg_failure_parks_for_retry(
     assert ok is False
     rows = await repo.claim_due(now=now_tashkent())
     assert any(r.file_id == "v1" for r in rows)  # parked, not crashed
+
+
+async def test_empty_file_path_parks_not_crashes(
+    make_intake_service: Callable[..., object], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # get_file with no on-disk path (local server misconfigured) must fail fast
+    # into the catch-all → parked, never fed as Path("") to ffmpeg.
+    svc, _repo, sid = await make_intake_service(LabProgram.DONOR, video_enabled=True)
+    svc._bot.get_file = AsyncMock(return_value=_file(""))
+    extract = AsyncMock()
+    monkeypatch.setattr("lab.services.lab_intake_service.extract_montage", extract)
+    ok = await svc.intake_file(
+        send_id=sid,
+        file_id="v1",
+        file_kind="video",
+        group_id=-100,
+        thread_id=5,
+        operator_id=9,
+    )
+    # ok is False = parked for retry (the catch-all → _park_unexpected path is
+    # DB-asserted by test_ffmpeg_failure_parks_for_retry — same exit). The unique
+    # claim here is the fail-fast: ffmpeg is never reached with an empty path.
+    assert ok is False
+    extract.assert_not_awaited()

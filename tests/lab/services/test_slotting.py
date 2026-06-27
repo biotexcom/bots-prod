@@ -275,7 +275,7 @@ def test_video_that_is_an_ultrasound_fills_slot() -> None:
 def test_photo_path_unaffected_when_is_ultrasound_none() -> None:
     # is_ultrasound defaults to None for photo/PDF → the gate never fires.
     item = next(s.panel_item for s in _snap().slots)
-    snap, verdict = apply_slotting(
+    _, verdict = apply_slotting(
         _snap(),
         _input(
             decisions=[

@@ -3,13 +3,13 @@ LabIntakeService over the real test-DB repo with a mocked Bot + operator + Redis
 returning (service, repo, send_id). `video_enabled` toggles the LAB2b video path."""
 
 from collections.abc import Callable
+from unittest.mock import AsyncMock, MagicMock
 
 import asyncpg
 import pytest_asyncio
 from aiogram import Bot
 from fakeredis import FakeServer
 from fakeredis.aioredis import FakeRedis
-from unittest.mock import AsyncMock, MagicMock
 
 from lab.models.enums import LabProgram
 from lab.models.snapshot import build_initial_snapshot

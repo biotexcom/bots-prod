@@ -18,12 +18,12 @@ def _settings(base_url: str) -> Settings:
     )
 
 
-def test_bot_uses_local_api_server_when_base_url_set():
+def test_bot_uses_local_api_server_when_base_url_set() -> None:
     bot = InfraProvider().bot(_settings("http://telegram-bot-api:8081"))
     assert bot.session.api.is_local is True
     assert "telegram-bot-api:8081" in bot.session.api.base
 
 
-def test_bot_uses_cloud_session_when_base_url_empty():
+def test_bot_uses_cloud_session_when_base_url_empty() -> None:
     bot = InfraProvider().bot(_settings(""))
     assert bot.session.api.is_local is False

@@ -23,6 +23,74 @@ def test_build_ffmpeg_args_respects_frame_count() -> None:
     assert any("tile=2x2" in a for a in args)
 
 
+class _FakeProc:
+    """Stand-in for the ffmpeg subprocess so the three error branches of
+    extract_montage are covered WITHOUT a real ffmpeg (the happy path is the
+    opt-in @pytest.mark.video test)."""
+
+    def __init__(
+        self, *, returncode: int = 0, stderr: bytes = b"", raise_timeout: bool = False
+    ) -> None:
+        self.returncode = returncode
+        self._stderr = stderr
+        self._raise_timeout = raise_timeout
+        self.killed = False
+
+    async def communicate(self) -> tuple[bytes, bytes]:
+        if self._raise_timeout:
+            raise TimeoutError  # propagates out of the asyncio.timeout context
+        return b"", self._stderr
+
+    def kill(self) -> None:
+        self.killed = True
+
+    async def wait(self) -> int:
+        return self.returncode
+
+
+def _patch_proc(monkeypatch: pytest.MonkeyPatch, proc: _FakeProc) -> None:
+    async def _fake_exec(*_args: object, **_kw: object) -> _FakeProc:
+        return proc
+
+    monkeypatch.setattr("asyncio.create_subprocess_exec", _fake_exec)
+
+
+@pytest.mark.asyncio
+async def test_extract_montage_timeout_kills_and_raises(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from lab.services.video_frames import VideoExtractError, extract_montage
+
+    proc = _FakeProc(raise_timeout=True)
+    _patch_proc(monkeypatch, proc)
+    with pytest.raises(VideoExtractError, match="timed out"):
+        await extract_montage(Path("/data/clip.mp4"))
+    assert proc.killed is True  # the hung subprocess was reaped
+
+
+@pytest.mark.asyncio
+async def test_extract_montage_nonzero_exit_raises(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from lab.services.video_frames import VideoExtractError, extract_montage
+
+    _patch_proc(monkeypatch, _FakeProc(returncode=1, stderr=b"boom"))
+    with pytest.raises(VideoExtractError, match="exit 1"):
+        await extract_montage(Path("/data/clip.mp4"))
+
+
+@pytest.mark.asyncio
+async def test_extract_montage_empty_output_raises(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # returncode 0 but the mock never writes the montage → the no-output guard.
+    from lab.services.video_frames import VideoExtractError, extract_montage
+
+    _patch_proc(monkeypatch, _FakeProc(returncode=0))
+    with pytest.raises(VideoExtractError, match="no montage"):
+        await extract_montage(Path("/data/clip.mp4"))
+
+
 @pytest.mark.video
 @pytest.mark.asyncio
 async def test_extract_montage_real_ffmpeg_produces_jpeg() -> None:

@@ -81,7 +81,9 @@ async def test_record_analysis_threads_is_ultrasound() -> None:
 
     captured: dict[str, object] = {}
 
-    async def fake_record(*, send_id: int, inp: object, operator_id: int) -> dict:
+    async def fake_record(
+        *, send_id: int, inp: object, operator_id: int
+    ) -> dict[str, object]:
         captured["is_ultrasound"] = inp.is_ultrasound  # type: ignore[attr-defined]
         return {"verdict": "not_an_ultrasound", "filled": 0, "total": 5}
 
