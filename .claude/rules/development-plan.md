@@ -28,7 +28,7 @@ Cross-session hand-off = `docs/HANDOFF.md` — ONE permanent file holding a smal
 - Only the session that did the work writes its hand-off; a fresh session reads + continues, never fabricates one.
 - Switch phases only after Post-work, OR earlier only if pausing breaks nothing (a parked section keeps its progress + a resume `NEXT:`).
 - Deleting a section loses nothing — git + the design/plan docs are the archive.
-Permitted edits to THIS file: add/update a phase's backlog row through the cycle, delete it at Post-work — nothing else. `docs/HANDOFF.md` is freely editable. Refs: `docs/HANDOFF.md` ↔ `CLAUDE.md` ↔ this file.
+Permitted edits to THIS file: add/update a phase's backlog row through the cycle, delete it at Post-work — nothing else. `docs/HANDOFF.md` is freely editable. **These hand-off edits + commits are pre-authorized — every session does them AUTOMATICALLY at each step and NEVER asks the user.** Refs: `docs/HANDOFF.md` ↔ `CLAUDE.md` ↔ this file.
 
 ## Skill checklist — BEFORE writing a plan
 Read skills IN MAIN CONTEXT using the Read tool (subagents FORBIDDEN — they summarize and lose details).

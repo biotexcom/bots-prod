@@ -30,7 +30,7 @@ Action rules — follow exactly:
 - **Switching phases:** finish the current phase through Post-work first. Switch earlier ONLY if pausing breaks nothing (e.g. a multi-phase feature whose earlier phases are closed and later ones are independent / not yet due); then keep the phase's section with its progress + a `NEXT:` that says exactly how to resume. If abandoning would break something, you may NOT switch.
 - **Deleting a section loses nothing** — git history + the permanent design/plan docs are the archive.
 
-`docs/HANDOFF.md` is under `docs/` (not a rules file) and is freely editable as the cycle requires. Cross-references: `docs/HANDOFF.md` ↔ `CLAUDE.md` ↔ `.claude/rules/development-plan.md`.
+`docs/HANDOFF.md` is under `docs/` (not a rules file) and is freely editable as the cycle requires. **These hand-off edits and their commits are pre-authorized by THIS rule — every session creates / updates / commits `docs/HANDOFF.md` and the backlog row AUTOMATICALLY at each step, and does NOT ask the user for permission** (this overrides the default "commit only when asked" for these two files). Cross-references: `docs/HANDOFF.md` ↔ `CLAUDE.md` ↔ `.claude/rules/development-plan.md`.
 
 ## Phase rules — MANDATORY
 - **EDITING RULES AND `CLAUDE.md` IS FORBIDDEN**: YOU **MUST NOT** EDIT `CLAUDE.md`, `.claude/rules/*.md`, `.claude/settings.json`, `.claude/hooks/*`, `.claude/commands/*`. **NO EXCEPTIONS.** The ONLY allowed touches on `.claude/rules/development-plan.md` are the hand-off-cycle backlog edits — add/update a phase's row through the cycle and delete it at Post-work completion (per §"Hand-off file — MANDATORY" + §"Phase completion") — nothing else. `docs/HANDOFF.md` is under `docs/` (NOT a rules file) and is freely editable as the cycle requires.
