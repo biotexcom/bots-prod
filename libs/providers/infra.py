@@ -7,6 +7,7 @@ import structlog
 from aiogram import Bot
 from aiogram.client.default import DefaultBotProperties
 from aiogram.client.session.aiohttp import AiohttpSession
+from aiogram.client.telegram import TelegramAPIServer
 from aiogram.enums import ParseMode
 from dishka import Provider, Scope, provide
 from redis.asyncio import Redis
@@ -69,7 +70,21 @@ class InfraProvider(Provider):
         cannot occur. Covers the card edit too (supersedes a per-call timeout). 28s
         is well above any legitimate call incl. the ~30 KB xlsx send_document.
         """
-        session = AiohttpSession(timeout=28)
+        base_url = settings.lab.bot_api_base_url
+        if base_url:
+            # LAB2b: route the whole bot through the self-hosted local Bot API
+            # server. is_local=True → get_file returns an absolute on-disk path
+            # (shared volume) and download reads from disk, lifting the 20 MB cap
+            # so УЗИ videos can be pulled. Configuring the base URL does NOT open a
+            # connection here (boot-safe); set_webhook (prod lifespan) is the first
+            # call to hit it.
+            session = AiohttpSession(
+                api=TelegramAPIServer.from_base(base_url, is_local=True),
+                timeout=28,
+            )
+            logger.info("bot_local_api_server", base_url=base_url)
+        else:
+            session = AiohttpSession(timeout=28)
         logger.info("bot_session_timeout_set", timeout_s=28)
         return Bot(
             token=settings.bot_token,
