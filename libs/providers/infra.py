@@ -76,8 +76,8 @@ class InfraProvider(Provider):
             # server. is_local=True → get_file returns an absolute on-disk path
             # (shared volume) and download reads from disk, lifting the 20 MB cap
             # so УЗИ videos can be pulled. Configuring the base URL does NOT open a
-            # connection here (boot-safe); set_webhook (prod lifespan) is the first
-            # call to hit it.
+            # connection here (the session is lazy → boot-safe); the first real API
+            # call in the lifespan (setup_bot_info) is what actually hits it.
             session = AiohttpSession(
                 api=TelegramAPIServer.from_base(base_url, is_local=True),
                 timeout=28,

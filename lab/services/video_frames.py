@@ -19,12 +19,11 @@ import tempfile
 from pathlib import Path
 from uuid import uuid4
 
-import structlog
-
-logger = structlog.get_logger(__name__)
-
 FRAME_COUNT = 6  # owner-tunable; confirmed by probing real УЗИ clips at acceptance
-MAX_FRAME_EDGE = 1024  # per-frame long edge (Opus vision; speckle + probe UI help)
+# Per-frame WIDTH cap (px). The scale filter bounds width only; height follows
+# the source aspect ratio (-2). For the usual landscape УЗИ capture this is the
+# long edge; a portrait clip's height is left unbounded by design (rare).
+MAX_FRAME_WIDTH = 1024  # Opus vision; speckle + probe UI stay legible
 FFMPEG_TIMEOUT_S = 60
 
 # frame count → (cols, rows) tile grid (kept square-ish, cols ≥ rows)
@@ -44,20 +43,20 @@ def build_ffmpeg_args(
     out_path: Path,
     *,
     frames: int = FRAME_COUNT,
-    max_edge: int = MAX_FRAME_EDGE,
+    max_width: int = MAX_FRAME_WIDTH,
 ) -> list[str]:
     """The injection-safe ffmpeg arg list for ONE montage JPEG. Pure.
 
     Filtergraph (tuned in Execute against a real clip):
     mpdecimate drops near-duplicate frames; the select keeps frames ≥1 s apart
-    after dedup; scale caps the per-frame long edge; tile lays them on a grid;
-    -frames:v 1 emits exactly one montage image.
+    after dedup; scale caps the per-frame width (height follows aspect, -2); tile
+    lays them on a grid; -frames:v 1 emits exactly one montage image.
     """
     cols, rows = _tile_dims(frames)
     vf = (
         "mpdecimate,"
         "select='isnan(prev_selected_t)+gte(t-prev_selected_t\\,1)',"
-        f"scale='min({max_edge}\\,iw)':-2,"
+        f"scale='min({max_width}\\,iw)':-2,"
         f"tile={cols}x{rows}"
     )
     return [

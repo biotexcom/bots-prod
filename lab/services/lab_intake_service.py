@@ -32,7 +32,7 @@ from lab.features.board.render import force_uz
 from lab.features.board.templates import BoardTemplates
 from lab.models.enums import FileVerdict, LabEventType
 from lab.services.slotting import SlottingInput, apply_slotting, is_complete
-from lab.services.video_frames import extract_montage
+from lab.services.video_frames import VideoExtractError, extract_montage
 from libs.common.timezone import business_today, now_tashkent
 from libs.mcp.registry import ToolContext
 from libs.models.enums import ManagerRole, Surface
@@ -187,9 +187,10 @@ class LabIntakeService:
         attempt: int = 0,
     ) -> bool:
         """Download → placeholder reply → operator run → reply edit → header sync →
-        completeness check. Returns True when the file was RESOLVED (slotted or a
-        terminal rejection — a `FileTrail` entry exists), False when it was parked
-        for retry. NEVER raises into the supervising caller: any failure (Claude
+        completeness check. Returns True when the file needs no retry — slotted, a
+        terminal rejection (a `FileTrail` entry exists), or video refused in dev
+        (no local Bot API server) — and False when it was parked for retry. NEVER
+        raises into the supervising caller: any failure (Claude
         down, infra error, a bug) parks the file (on `attempt == 0`) and shows the
         queued line — the file is never lost and the worker is never left in
         silence; the traceback still reaches the error topic. On a poller re-run
@@ -225,7 +226,13 @@ class LabIntakeService:
                     # Local Bot API server: get_file returns an absolute on-disk
                     # path on the shared volume; the bytes never stream through us.
                     file = await self._bot.get_file(file_id)
-                    local_video = Path(file.file_path or "")
+                    if not file.file_path:
+                        # No on-disk path means the local server is misconfigured
+                        # (or we are wrongly on the cloud session). Fail fast with a
+                        # clear cause instead of feeding Path("") → "." to ffmpeg and
+                        # parking an opaque, perpetually-retried error.
+                        raise VideoExtractError("get_file returned no file_path")
+                    local_video = Path(file.file_path)
                     await self._edit(
                         group_id, reply_id, BoardTemplates.video_checking()
                     )
@@ -309,18 +316,16 @@ class LabIntakeService:
                 return False
             finally:
                 self._animator.stop(send_id)
-                with contextlib.suppress(OSError):
-                    scratch.unlink(missing_ok=True)
+                _best_effort_unlink(scratch)
                 if montage is not None:
-                    with contextlib.suppress(OSError):
-                        montage.unlink(missing_ok=True)
+                    _best_effort_unlink(montage)
                 if local_video is not None:
                     # The shared-volume video, owned by the bot-api uid (matched to
                     # the app uid in compose). Best-effort delete: the poller
-                    # re-get_file re-downloads on retry; the sweep (Task 10) is the
-                    # safety net for orphans a crash leaves behind.
-                    with contextlib.suppress(OSError):
-                        local_video.unlink(missing_ok=True)
+                    # re-get_file re-downloads on retry; the periodic sweep
+                    # (lab_video_sweep.run_video_sweep_once) is the safety net for
+                    # orphans a crash leaves behind.
+                    _best_effort_unlink(local_video)
 
     async def final_check(
         self, send_id: int, *, group_id: int, operator_id: int
@@ -531,6 +536,18 @@ class LabIntakeService:
             )
         except _EDIT_ERRORS as exc:
             logger.warning("lab_intake_edit_failed", error=exc.message)
+
+
+def _best_effort_unlink(path: Path) -> None:
+    """Delete a scratch / shared-volume file, NEVER raising (called from `finally`).
+    A vanished file is fine (`missing_ok`); any OTHER OSError — e.g. the
+    bot-api-uid ≠ app-uid permission error the video-cleanup comment warns about,
+    which would silently orphan files on the capped volume — is logged at WARNING
+    so the misconfiguration surfaces in the logs instead of only as a full disk."""
+    try:
+        path.unlink(missing_ok=True)
+    except OSError as exc:
+        logger.warning("lab_intake_cleanup_failed", path=str(path), error=str(exc))
 
 
 def _scratch_path(file_id: str) -> Path:

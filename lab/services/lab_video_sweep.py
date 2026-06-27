@@ -5,7 +5,6 @@ a capped shared volume never fills. Filesystem only — no Telegram/DB."""
 
 from __future__ import annotations
 
-import contextlib
 from pathlib import Path
 
 import structlog
@@ -27,10 +26,22 @@ def prune_orphan_videos(
     for path in root.rglob("*"):
         if not path.is_file() or path.suffix.lower() not in _VIDEO_SUFFIXES:
             continue
-        with contextlib.suppress(OSError):
-            if now_ts - path.stat().st_mtime > max_age_s:
-                path.unlink(missing_ok=True)
-                deleted += 1
+        try:
+            stale = now_ts - path.stat().st_mtime > max_age_s
+        except OSError:
+            continue  # vanished between rglob and stat — genuinely ignorable
+        if not stale:
+            continue
+        try:
+            path.unlink(missing_ok=True)
+            deleted += 1
+        except OSError as exc:
+            # Not FileNotFound (missing_ok absorbs that): a real problem such as a
+            # bot-api-uid ≠ app-uid permission error would otherwise leave the
+            # capped volume filling with no trace. Surface it.
+            logger.warning(
+                "lab_video_sweep_unlink_failed", path=str(path), error=str(exc)
+            )
     return deleted
 
 
