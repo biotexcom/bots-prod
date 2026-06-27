@@ -8,32 +8,34 @@
 
 Make a raw УЗИ **video** clip route as reliably as a УЗИ **document** already does. Today a PDF/photo УЗИ заключение already works through the normal photo path: the operator reads «УЗД матки», fills the `us_pelvis` slot, `is_form=true`, accepted. The video path (LAB2b) is rougher. LAB2d fixes three brain/rules gaps for video. **Tier-A only — which УЗИ → which slot. No values/deviations.**
 
-## Background (verified in code)
+## Background (verified in code — the brains are already written + script-assembled)
 
 - The panel already has SPECIFIC УЗИ sub-slots (`lab/features/board/panels.py`): `us_pelvis`, `us_abdomen`, `us_kidneys_bladder`, `us_thyroid`, `us_breast` (+ `us_pelvis_afc` donor). These map 1:1 to the real УЗИ forms (`reference_uzi_delivery_forms`).
-- УЗИ DOCUMENTS already route correctly via the operator reading the text → not touched here.
-- `record_analysis` (`lab/mcp_tools.py`) currently has `is_ultrasound` OPTIONAL and `is_form` REQUIRED; `apply_slotting` (`lab/services/slotting.py`) gate fires only on an explicit `is_ultrasound=False`, and `file_kind` is never passed into slotting.
+- **The operator brain already mandates video→specific slot:** `docs/lab/system/normalizer/lab-operator.md` line 71 — «a video is matched to the SPECIFIC ultrasound type(s) it shows … NEVER a generic ultrasound». The brain is a FILE assembled by `scripts/setup_surface.sh lab_operator` → `lab-operator/CLAUDE.md`. So the BEHAVIOUR is already written — LAB2d is about the wiring it depends on, not teaching the operator.
+- **The real brain gap:** the operator is DENIED `Read` (`setup_surface.sh` settings → it never sees frames itself) and gets everything via `read_file`. But `read_file`'s brain `docs/libs/vision/document-reader.md` line 25 returns for a video **only** «is this an ultrasound? yes/no» — NOT the region. So the operator physically cannot pick `us_*` for a video. This is the core fix.
+- `record_analysis` (`lab/mcp_tools.py`) has `is_ultrasound` OPTIONAL and `is_form` REQUIRED; `apply_slotting` (`lab/services/slotting.py`) gate fires only on an explicit `is_ultrasound=False`, and `file_kind` is never passed in.
 
-## The three fixes (video path only)
+## The fixes (video path only)
 
-### 1. Deterministic УЗИ gate (close the model-omission bypass)
+### 1. Teach `read_file` to report the УЗИ region for a video (the brain gap)
+Edit `docs/libs/vision/document-reader.md`: for an **ultrasound video**, return not just yes/no but the **region(s) it shows** (pelvis / abdomen / kidneys+bladder / thyroid / breast) — or «ultrasound, region unclear» when the frames don't reveal it. Then the operator (already instructed to slot the specific type) has the input it needs. Re-run `setup_surface.sh document_reader` to rebuild the bundle. **If the region is unclear → the operator does NOT guess (reject / re-ask)** rather than mis-slot. Real-clip accuracy is confirmed at the LAB2b acceptance (opt-in `-m vision` with a real montage fixture).
+
+### 2. Deterministic УЗИ gate (close the model-omission bypass) — CODE
 Belt-and-suspenders, owner-chosen:
 - Make `is_ultrasound` a **REQUIRED** field of `record_analysis` (the operator must always answer) — owner's preferred lever.
 - AND thread `file_kind` into `record()` / `apply_slotting` so CODE knows it is a video and rejects when `is_ultrasound is not True` (covers `False` AND a still-omitted `None`). CODE stays the authority, honoring the slotting docstring.
 
-### 2. `is_form` must not gate the raw VIDEO
+### 3. `is_form` must not gate the raw VIDEO — CODE
 A clip is not a paper form. For `file_kind == "video"`, CODE skips the `is_form` check (the УЗИ gate already established the content is right). For DOCUMENTS `is_form` stays — a PDF заключение IS a form (`reference_uzi_delivery_forms`).
-
-### 3. Which УЗИ region from the montage (visual)
-The operator picks the `us_*` slot from the montage frames. The video prompt teaches: identify the organ/region (pelvis / abdomen / kidneys+bladder / thyroid / breast). **If the region is not visually clear, do NOT guess — reject** (better to re-ask than mis-slot). Real-clip accuracy is confirmed at the LAB2b acceptance (opt-in `-m vision` with a real montage fixture).
 
 ## File map (Execute)
 
 | Path | Change |
 |---|---|
+| `docs/libs/vision/document-reader.md` | video → report the УЗИ region(s), not just yes/no (the brain gap); rebuild via `setup_surface.sh document_reader` |
 | `lab/mcp_tools.py` | `is_ultrasound` → REQUIRED in `_RECORD_SCHEMA`; thread `file_kind` to `record()` |
 | `lab/services/slotting.py` | `apply_slotting` takes `file_kind`; deterministic video gate (`is_ultrasound is not True` → reject); skip `is_form` when video |
-| `lab/services/lab_intake_service.py` | `_build_prompt` video branch: identify region + reject-if-unclear; pass `file_kind` into the record path |
+| `lab/services/lab_intake_service.py` | pass `file_kind` into the record path |
 | tests | gate deterministic (video w/ omitted is_ultrasound → reject); is_form irrelevant for video; document path unchanged; property test |
 | `docs/lab/intake.md` + `system/intake.md` | finalize the video slotting behaviour |
 

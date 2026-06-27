@@ -6,24 +6,32 @@
 
 ## Goal
 
-A single intelligent "analysis reader" that, given an uploaded analysis (PDF / photo / the узист's УЗИ заключение / a lab-values table), **extracts the values and flags deviations from the norm** (above / below) — and works **everywhere analyses are submitted**: the lab conduit AND the потенциальные manager surface. Today the brain only ROUTES (Tier-A: which analysis → which slot); it never reads the actual values or the doctor's conclusion (Tier-B).
+A single intelligent "analysis reader" that, given an uploaded analysis (PDF / photo / the узист's УЗИ заключение / a lab-values table), **extracts the values and flags deviations from the norm** (above / below) — and works **everywhere analyses are submitted**: the lab conduit AND the потенциальные manager surface.
 
-## Why now / what already exists (verified in code)
+## CRITICAL re-scope (verified in code 2026-06-27) — Tier-B in LAB is ALREADY BUILT
 
-- **Lab already has the deviation plumbing, unused:** `lab/models/snapshot.py` has `Parameter(name, value, unit, reference, flag: normal|above|below)`, `Slot.parameters`, and a `deviations(snap)` view («every parameter whose flag ≠ normal — surfaced to the manager in LAB3»). The brain just isn't asked to populate it. So Tier-B in lab is mostly a PROMPT + schema change over existing storage.
-- **Potential does NOT read analyses at all:** `AnalysesState` (🧪) only tracks the STAGE (appointment / submitted / closed / reschedule). When a manager drops an analysis file, nothing reads it. So Tier-B there is net-new wiring.
-- **The engine pattern already exists and is safe:** the brain runs as a separate Claude CLI session via `ClaudeProcessManager` (spawn per file; `finally: await query.close()` kills the subprocess; `_active.discard()` cleans tracking). Results persist to Postgres as **jsonb** (lab `lab_sends.snapshot` / `lab_events.payload`; potential `candidate_events.payload`). Tier-B reuses this verbatim.
+The brains are written FILES, assembled by `scripts/setup_surface.sh`, and the code plumbing is already end-to-end:
+- **read_file brain** (`docs/libs/vision/document-reader.md` line 16): analysis form → «per parameter: name · value · unit · the reference printed on the form · a flag (in range / above ↑ / below ↓)». Already extracts deviations.
+- **operator brain** (`docs/lab/system/normalizer/lab-operator.md` lines 76, 80-81): «collect the deviations (above/below the printed norm) for the manager … Values and deviations go to the manager only». Already instructed.
+- **CODE** (`lab/mcp_tools.py`): `record_analysis` schema already has a `parameters` array with `value/reference/flag` (lines 73-82); `_parameter`/`_decisions` parse them into `SlotDecision(parameters=…)` → stored in `Slot.parameters` (jsonb in `lab_sends.snapshot`). `deviations(snap)` (`lab/models/snapshot.py`) already derives the non-normal ones.
+
+→ **The ONLY missing piece in lab is SHOWING the deviations to the manager — and that is the already-planned LAB3 board.** So there is **no separate "Tier-B lab" phase**: deviation DISPLAY folds into LAB3. The genuinely NEW Tier-B work is **only the потенциальные surface**.
+
+## Why потенциальные is net-new
+
+- **Potential does NOT read analyses at all:** `AnalysesState` (🧪) only tracks the STAGE (appointment / submitted / closed / reschedule). When a manager drops an analysis file, nothing reads it. So Tier-B there is net-new wiring — but it REUSES the existing `read_file` brain (`document-reader.md`) verbatim.
+- **The engine pattern already exists and is safe:** the brain runs as a separate Claude CLI session via `ClaudeProcessManager` (spawn per file; `finally: await query.close()` kills the subprocess; `_active.discard()` cleans tracking). Results persist to Postgres as **jsonb** (potential `candidate_events.payload`). Reused verbatim.
 
 ## Architecture
 
-- **Shared reader in `libs/`** (monorepo rule: shared code → `libs/`, no cross-project imports). It holds: a common deviation model (value / unit / reference / flag), the "compare to reference → flag above/below" contract, and the prompt fragment that teaches extraction. Both the lab operator and the (new) potential reader consume this one contract.
-- **Invocation = the normalizer/brain calling MCP** (NOT a new service): `read_file` (Opus vision) to read the document, then a record tool to store the extracted parameters + deviations. Confirmed this is the existing mechanism.
-- **Storage = jsonb:** lab → `Slot.parameters` inside `lab_sends.snapshot`; potential → `candidate_events.payload`.
+- **The shared reader already exists:** `docs/libs/vision/document-reader.md` IS the universal vision reader (assembled by `scripts/setup_surface.sh document_reader`). It already extracts per-parameter value/reference/deviation-flag. Potential does NOT build a new reader — it calls this same `read_file` brain.
+- **Invocation = the brain calling MCP** (NOT a new service): `read_file` (Opus vision) to read the document, then a record/store step. The lab operator already does this; potential adds its own thin caller.
+- **Storage = jsonb:** lab → `Slot.parameters` inside `lab_sends.snapshot` (already wired); potential → `candidate_events.payload` (new).
 
 ## Behavior + when
 
-- **Lab (same intake trigger):** a file (video or document) is dropped in the arrived topic → the operator routes (Tier-A) AND extracts values / the узист conclusion + flags deviations → stored in `Slot.parameters` → `deviations()` surfaces to the manager (LAB3 board).
-- **Potential (new trigger):** a manager drops an analysis file on a contact → the shared reader reads it → extracts deviations → shows the manager the values / what is out of range, persisted in `candidate_events`.
+- **Lab — already built (display = LAB3):** a file dropped in the arrived topic → the operator routes AND extracts values + flags deviations → stored in `Slot.parameters` → `deviations()` derives them. Remaining = SHOW them on the LAB3 board (not a Tier-B phase — it is LAB3's display task).
+- **Potential — NEW (this initiative):** a manager drops an analysis file on a contact → call the existing `read_file` brain → extract values + deviations → show the manager what is out of range, persisted in `candidate_events`.
 
 ## THE key constraint — token budget ($200/mo Agent-SDK pool)
 
@@ -34,12 +42,11 @@ This is the dominant risk, NOT memory (process lifecycle is already managed). Ti
 - check the "Agent SDK" line in Usage after each surface goes live (lab, then potential);
 - have a kill-switch / setting to disable Tier-B per surface if the pool burns too fast.
 
-## Decomposition (each = its own design→plan→execute→post-work)
+## Decomposition (corrected)
 
-1. **TIER-B-1 — shared reader in `libs/` + lab.** Build the `libs/` reader contract (deviation model + extraction prompt + flag logic); wire the lab operator to populate `Slot.parameters`; surface via the existing `deviations()` (and the LAB3 board). Smallest blast radius (plumbing exists). Includes the budget guard (read-once / dedup).
-2. **TIER-B-2 — potential (manager surface).** New trigger on manager file-drop; reuse the `libs/` reader; extract + show deviations; persist to `candidate_events`. New UI + wiring; per-surface budget guard + kill-switch.
-
-(Order: TIER-B-1 first — it proves the `libs/` reader cheaply where the storage already exists.)
+- **Lab deviation extraction — DONE** (brain + code + storage). No phase needed.
+- **Lab deviation DISPLAY — folds into LAB3** (the board already plans to surface `deviations()`). Not a Tier-B phase; tracked under LAB3.
+- **TIER-B-POT — потенциальные analysis reader (the ONLY genuinely new Tier-B phase).** New trigger on manager file-drop on a contact → reuse the existing `read_file` brain (`document-reader.md`) → extract values + deviations → show the manager what is out of range → persist to `candidate_events`. New UI + wiring + budget guard + kill-switch. Gets its own design→plan→execute→post-work.
 
 ## Out of scope
 
@@ -56,4 +63,4 @@ This is the dominant risk, NOT memory (process lifecycle is already managed). Ti
 
 ## Cycle
 
-This umbrella → write TIER-B-1 design when starting it → Plan → Execute → Post-work; then TIER-B-2. No deploy master→main while dependent brains are unwired.
+This umbrella → the lab side is already built (display = LAB3) → the one new phase is **TIER-B-POT**: write its design when starting it → Plan → Execute → Post-work. No deploy master→main while dependent brains are unwired.
