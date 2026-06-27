@@ -25,7 +25,8 @@ The brains are written FILES, assembled by `scripts/setup_surface.sh`, and the c
 ## Architecture
 
 - **The shared reader already exists:** `docs/libs/vision/document-reader.md` IS the universal vision reader (assembled by `scripts/setup_surface.sh document_reader`). It already extracts per-parameter value/reference/deviation-flag. Potential does NOT build a new reader — it calls this same `read_file` brain.
-- **Invocation = the brain calling MCP** (NOT a new service): `read_file` (Opus vision) to read the document, then a record/store step. The lab operator already does this; potential adds its own thin caller.
+- **Invocation = the brain calling MCP** (NOT a new service): `read_file` (Opus vision) to read the document, then a record/store step. The lab operator already does this.
+- **OWNER DECISION 2026-06-27 — normalizer = single SMART entry (potential surface).** Instead of a separate deterministic file-drop caller, the **normalizer is the one front door** and `read_file` is ALWAYS one of its MCP tools — the normalizer is smart and DECIDES ITSELF whether to call it. Flow: input (text and/or 1-2 files) → normalizer triages from CHEAP signals (caption/context): a question/note → it answers; looks like an analysis → it calls `read_file`; UNSURE → it asks the manager (cheap, safe guard). **Budget guard — never two vision passes on one file:** "glance" and "deep read" are the SAME single `read_file` call (it classifies «analysis / not» AND extracts in one pass); the decide-to-call is from cheap context, not a separate peek. read-once/dedup + 1-2 files ok / many → batch+cap + per-surface kill-switch all still apply (§budget). Same principle for both smart brains: lab-operator already calls read_file; potential-normalizer gains it here.
 - **Storage = jsonb:** lab → `Slot.parameters` inside `lab_sends.snapshot` (already wired); potential → `candidate_events.payload` (new).
 
 ## Behavior + when
