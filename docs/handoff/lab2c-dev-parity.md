@@ -7,47 +7,45 @@
 
 ## Progress
 - [x] Design     → 68e0b986
-- [ ] Plan
+- [x] Plan       → d660976e
 - [ ] Execute
 - [ ] Post-work
 - Backlog: `.claude/rules/development-plan.md` → ### medtrack (READ the whole file per its mandate)
-- Details (LOCKED decisions, 3 parts, gotchas): `docs/plans/2026-06-27-lab2c-dev-parity-design.md`
+- Design (LOCKED decisions, 3 parts, gotchas): `docs/plans/2026-06-27-lab2c-dev-parity-design.md`
+- Plan (TDD steps, 6 tasks, skill audit trail): `docs/plans/2026-06-27-lab2c-dev-parity.md`
 
-## NEXT — Plan
-`superpowers:writing-plans` (FRESH session, main context, subagents FORBIDDEN) → `docs/plans/2026-06-27-lab2c-dev-parity.md`: TDD step plan + the «Read before executing» skill audit trail (skills READ + one-line why; skills SKIPPED + one-line proof); FINAL task refreshes `docs/lab/system/intake.md`. INFRA only → NO manager skill spec, NO new RU/UZ strings.
+## NEXT — Execute
+`superpowers:executing-plans` (or `superpowers:subagent-driven-development`) → work
+`docs/plans/2026-06-27-lab2c-dev-parity.md` TASK BY TASK in main context (subagents
+allowed ONLY via subagent-driven-development; otherwise FORBIDDEN). The plan is
+self-contained: 6 tasks, each TDD with exact files / code / commands / commit. Run
+the green gate after Task 6: `pytest tests/call_bot/ tests/libs/ tests/potential/
+tests/lab/ -q`. INFRA only → NO new manager behaviour, NO new RU/UZ strings.
+
+## TASK MAP (full detail in the plan)
+1. **Sweep → all types** — rename `lab_video_sweep.py`→`lab_orphan_sweep.py`; `prune_orphan_files` prunes EVERY file type (drop `_VIDEO_SUFFIXES`); `to_thread` the scan.
+2. **Configurable sweep root** — add `Settings.lab.bot_api_work_dir` (prod `/var/lib/telegram-bot-api`); rename ScheduledJob `lab-orphan-sweep`; rewire `scheduled_jobs.py`.
+3. **Remove the `video_enabled` gate** — service branch + `__slots__`/ctor param + `video_needs_local_server()` template + provider wiring + test plumbing; delete `test_video_disabled_replies_without_queue`. Video path then ALWAYS runs.
+4. **Delete the server copy on the photo/PDF path** — `get_file`-first photo branch captures the absolute `file_path`; unify `local_video`→`local_file`; `finally` unlinks it. Harness gains a cloud-shaped `bot.get_file` default.
+5. **`compose.dev.yaml` + env + runbook** — one `telegram-bot-api --local` container (Variant A), identical-path bind mount, host uid, `127.0.0.1:8081`; `.env.test`/`.env.example` keys; `scripts/dev_local_bot_api.md` (logOut + path verify + fallback).
+6. **FINAL spec sync** — `docs/lab/system/intake.md` (dev parity + universal cleanup + configurable root), `docs/lab/system/logging-events.md` (rename sweep events, drop `video_disabled`), `docs/lab/intake.md` (remove the dead «Video needs the local server» string).
 
 ## READ FIRST (main context, no subagents — they summarize)
-- `CLAUDE.md`
-- `.claude/rules/development-plan.md` (LAB2c row under ### medtrack; read whole file)
-- `docs/plans/2026-06-27-lab2c-dev-parity-design.md` (the design — 3 parts)
-- `.claude/rules/dev-setup.md` (context only — FORBIDDEN to edit, it's a rules file)
-- `.claude/rules/timezone.md` (the sweep uses business time)
-- Skill checklist (decide relevant/skip, write the audit trail): `docker-patterns` (new `compose.dev.yaml` + telegram-bot-api container), `docker-networking-images` (local Bot API service + healthcheck + volume), `async-python-patterns` (the generalized file sweep / unlink); skim the rest, SKIP each with a one-line proof.
+- `CLAUDE.md` + `.claude/rules/development-plan.md` (LAB2c row under ### medtrack; read whole file)
+- `docs/plans/2026-06-27-lab2c-dev-parity.md` (the PLAN — execute this) + its design parent
+- `.claude/rules/testing.md` (xdist `loadgroup`, session-loop trap, fakeredis, `MockTelegramBot`)
+- `.claude/rules/timezone.md` (the sweep uses `now_tashkent()`)
+- The plan already embeds the skill audit trail — no re-read needed for Execute.
 
-## WHAT IT IS — 3 LOCKED parts (do not re-litigate)
-1. **Remove the LAB2b dev video gate entirely («нафиг»):** the `video_enabled` flag + its branch + template line + its test. In dev, video intake then behaves exactly like prod.
-2. **Run a local `telegram-bot-api` container in dev like prod — Variant A:** ONE telegram-bot-api container beside the host uvicorn+ngrok. Add `compose.dev.yaml`. Env `TELEGRAM_API_ID` / `TELEGRAM_API_HASH` + `LAB__BOT_API_BASE_URL=http://localhost:8081`. The dev bot must be `logOut`-ed from the cloud Bot API once before it can use the local server. Use a FOLDER-TO-FOLDER bind mount with an IDENTICAL path inside the container and on the host, so the `is_local` getFile on-disk paths resolve from the bot process.
-3. **Disk hygiene — delete EVERY downloaded file regardless of type, dev AND prod:** the local Bot API server downloads every file to the shared volume and NEVER auto-deletes (today only video is cleaned). Generalize: (a) the per-file path deletes the SERVER copy for photo/PDF too (not just /tmp scratch + video); (b) the orphan SWEEP prunes ALL suffixes under the server work dir, not just `_VIDEO_SUFFIXES`. Safe — the DB stores file_id → getFile re-fetches if ever needed.
-
-## KEY FILES (verify in code, don't trust this list blindly)
-- `lab/services/lab_video_sweep.py` — generalize `_VIDEO_SUFFIXES` → all types; keep now_ts/max_age_s orphan logic + the OSError-logging unlink from LAB2b post-work.
-- `lab/services/lab_intake_service.py` — drop the `video_enabled` dev branch; unlink the server copy on the photo/PDF path too.
-- `libs/config.py` — `lab.bot_api_base_url`; add `TELEGRAM_API_ID` / `TELEGRAM_API_HASH` if missing.
-- `libs/providers/infra.py` — `bot()` already does `TelegramAPIServer.from_base(base_url, is_local=True)`; verify dev wiring.
-- `compose.yaml` (prod, reference) → new `compose.dev.yaml` (dev local Bot API service).
-- the `video_enabled` template line + its test (grep `video_enabled`).
-- `docs/lab/system/intake.md` — update the file-lifecycle section (system spec).
-
-## SPEC SYNC
-INFRA only — NO manager-facing behaviour, NO new RU/UZ strings → NO manager skill spec. Update the SYSTEM doc only (`docs/lab/system/intake.md`: file-lifecycle + a dev local-server parity note). Do NOT touch `CLAUDE.md` / `.claude/rules/*`.
-
-## GOTCHAS
-- Local Bot API requires the bot logged OUT of the cloud API first (`logOut`); one-time ops step, dev bot is separate from prod. Note it in the plan — it is NOT a handler.
-- `is_local` getFile returns an on-disk PATH — the telegram-bot-api container path and the bot-process path MUST be identical (folder-to-folder mount). A path mismatch = file-not-found.
-- The server NEVER auto-deletes; cleanup is entirely ours (part 3).
-- The sweep uses business time — source now/today from `libs/common/timezone.py` (`now_tashkent`/`business_today`), never a naive clock or inline `ZoneInfo` (`timezone.md`).
-- Test-infra: in modules with `pytestmark = asyncio(loop_scope="session")`, do NOT add a per-test `@pytest.mark.asyncio` — it overrides the session loop → "Future attached to a different loop" at the session-scoped db_pool.
-- Mock parity: `logOut` is an ops action, not in the bot's handler path → no mock-server route needed; confirm and state so.
+## GOTCHAS (verified in code during Plan)
+- `.env.test` is GITIGNORED → never committed; owner fills `TELEGRAM_API_ID/HASH` + `TG_BOT_API_DIR` + `HOST_UID/GID` locally. `.env.example` (tracked) documents the keys, no secrets.
+- Photo E2E tests (`accept`/`foreign`/`error`) do NOT mock `get_file`; Task 4 adds the photo-path `get_file` call → MUST add the cloud-shaped `bot.get_file` default to BOTH `tests/lab/services/conftest.py` AND `tests/lab/e2e/test_intake_flow.py::_harness` (relative `file_path` → `local_file` stays `None` → existing tests unaffected). Video tests already mock `get_file` with an absolute path.
+- Sweep rename touches FOUR non-obvious sites beyond the module: `scheduled_jobs.py`, `tests/test_scheduled_jobs.py`, `tests/lab/test_logging_events.py`, `docs/lab/system/logging-events.md`. Lab is NOT in prod → renaming the logged events is safe, but update the registry + drift-lock in the same commit.
+- `is_local` getFile returns an ABSOLUTE on-disk PATH — the container path and the host path MUST be identical (`${TG_BOT_API_DIR}:${TG_BOT_API_DIR}` + `--dir`). A mismatch = file-not-found → every intake parks. Verify with a REAL video before closing (runbook §4).
+- The server NEVER auto-deletes; cleanup is entirely ours — fast path (`finally` unlink, now incl. photo/PDF) + the orphan sweep safety net.
+- Test-infra: in modules with `pytestmark = asyncio(loop_scope="session")`, do NOT add a per-test `@pytest.mark.asyncio` (→ "Future attached to a different loop").
+- Mock parity: `logOut` is an ops `curl`, not a handler → no `tests/mock_server/` route; no new production `bot.<method>` is introduced (the `is_local` + `get_file`/`download` surface already shipped in LAB2b). State so in Post-work.
+- The `bot.download(file, ...)` change passes the `File` object (not `file_id`) to skip a second `get_file`; works in both local + cloud mode.
 
 ## NOT in this phase
-LAB2d (video→slot brain), Tier-B, Level-A presentation. No deploy master→main. Context: branch master; LAB2b shipped + post-worked, NOT deployed; the whole bot already routes through the local Bot API server in PROD — LAB2c brings DEV to parity.
+LAB2d (УЗИ slotting brain: operator prompt + `apply_slotting` + `record_analysis is_ultrasound`), Tier-B, Level-A presentation. No deploy master→main. Context: branch master; LAB2b shipped + post-worked, NOT deployed; the whole bot already routes through the local Bot API server in PROD — LAB2c brings DEV to parity.
