@@ -111,6 +111,52 @@ services:
       - backend
 
   # -----------------------------------------
+  # Telegram Bot API — self-hosted local server (LAB2b)
+  # Lifts the 20 MB download cap + returns on-disk file paths so ffmpeg can read
+  # УЗИ videos directly off the shared volume. The whole bot's transport runs
+  # through it (the logOut constraint — see scripts/migrate_to_local_bot_api.md).
+  # On the `web` network: it needs OUTBOUND to Telegram DCs (backend is internal).
+  # Cross-uid (Option A): runs as 1001:1001 = the app uid so `api` reads AND
+  # deletes the on-disk videos. If a fresh root-owned volume blocks 1001, fall
+  # back to the default user + group_add on `api` (verified on the real host).
+  # -----------------------------------------
+  telegram-bot-api:
+    image: aiogram/telegram-bot-api:latest
+    restart: unless-stopped
+    init: true
+    user: "1001:1001"
+    stop_grace_period: 15s
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    environment:
+      TELEGRAM_API_ID: ${TELEGRAM_API_ID}
+      TELEGRAM_API_HASH: ${TELEGRAM_API_HASH}
+      TELEGRAM_LOCAL: "1"
+    volumes:
+      - tg-bot-api-data:/var/lib/telegram-bot-api
+    healthcheck:
+      # Owner-tuned on the real host (Task 14 §4): the server answers on :8081.
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8081/ >/dev/null 2>&1 || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+        reservations:
+          memory: 64M
+    logging:
+      driver: journald
+      options:
+        tag: "bots-telegram-bot-api"
+    networks:
+      - web
+
+  # -----------------------------------------
   # API — FastAPI + Telegram webhook + Unitalk webhook
   # -----------------------------------------
   api:
@@ -128,6 +174,9 @@ services:
     env_file: .env
     volumes:
       - claude-auth:/app/.claude
+      # LAB2b: same mount path as telegram-bot-api → the app reads the on-disk
+      # video file_path directly (no byte streaming) and deletes it after intake.
+      - tg-bot-api-data:/var/lib/telegram-bot-api
     dns:
       - 8.8.8.8
       - 8.8.4.4
@@ -135,6 +184,8 @@ services:
       postgres:
         condition: service_healthy
       redis:
+        condition: service_healthy
+      telegram-bot-api:
         condition: service_healthy
     healthcheck:
       test: ["CMD-SHELL", "python -c 'import urllib.request; urllib.request.urlopen(\"http://localhost:8080/health\")'"]
@@ -147,8 +198,10 @@ services:
       resources:
         limits:
           # 488 MiB app baseline + 2 × ~400 MB SDK-bundled Claude CLI processes
-          # under the engine's Semaphore(2) (design §11); host has ~2.8 GB free.
-          memory: 2048M
+          # under the engine's Semaphore(2) (design §11). LAB2b raises this
+          # 2048M→4096M for ffmpeg + the local Bot API headroom; the instance goes
+          # 4→8 GB (owner action, see scripts/migrate_to_local_bot_api.md).
+          memory: 4096M
         reservations:
           memory: 128M
     logging:
@@ -214,6 +267,7 @@ volumes:
   caddy_config:
   pgdata:
   redis-data:
+  tg-bot-api-data:  # LAB2b: shared on-disk store for the local Bot API server
 
 networks:
   web:
