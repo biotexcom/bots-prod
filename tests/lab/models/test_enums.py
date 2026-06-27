@@ -11,3 +11,7 @@ def test_new_event_types_present() -> None:
 def test_verdict_values_stable() -> None:
     assert FileVerdict.ACCEPTED_STALE.value == "accepted_stale"
     assert Freshness.TOO_OLD.value == "too_old"
+
+
+def test_not_an_ultrasound_verdict_present_and_stable() -> None:
+    assert FileVerdict.NOT_AN_ULTRASOUND.value == "not_an_ultrasound"

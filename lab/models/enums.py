@@ -58,3 +58,4 @@ class FileVerdict(StrEnum):
     NOT_A_FORM = "not_a_form"  # not a recognized analysis result
     UNREADABLE = "unreadable"  # vision could not parse it
     QUEUED = "queued"  # Claude down — accepted by file_id, awaiting retry
+    NOT_AN_ULTRASOUND = "not_an_ultrasound"  # a video that is not a УЗИ (LAB2b)
