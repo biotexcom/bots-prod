@@ -42,9 +42,10 @@ ENV PYTHONUNBUFFERED=1
 # (aiogram_calendar.SimpleCalendar reads month/weekday names via system
 # locale; without ru_RU.UTF-8 / uz_UZ.UTF-8 the calendar falls back to
 # English labels even when the trainee's UI language is ru/uz).
+# ffmpeg (LAB2b): extracts the УЗИ-video frame montage off the event loop.
 RUN <<EOF
 apt-get update
-apt-get install -y --no-install-recommends libjpeg62-turbo libwebp7 procps locales git
+apt-get install -y --no-install-recommends libjpeg62-turbo libwebp7 procps locales git ffmpeg
 sed -i 's/^# *\(ru_RU.UTF-8 UTF-8\)/\1/' /etc/locale.gen
 sed -i 's/^# *\(uz_UZ.UTF-8 UTF-8\)/\1/' /etc/locale.gen
 locale-gen
