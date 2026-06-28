@@ -70,13 +70,13 @@ def test_orphan_sweep_flow_has_start_and_complete() -> None:
     assert "lab_orphan_sweep_completed" in src
 
 
-def test_video_events_documented() -> None:
+def test_video_extract_and_orphan_sweep_events_documented() -> None:
     doc = _LOGGING_EVENTS.read_text(encoding="utf-8")
     for event in (
         "lab_video_extract_started",
         "lab_video_extract_completed",
-        "lab_video_sweep_started",
-        "lab_video_sweep_completed",
+        "lab_orphan_sweep_started",
+        "lab_orphan_sweep_completed",
     ):
         assert event in doc, f"{event} missing from logging-events.md"
 

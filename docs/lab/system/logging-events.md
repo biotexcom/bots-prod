@@ -37,7 +37,7 @@ Per-file flow (one `flow_run_id` per file). `lab_intake_started` / `lab_intake_c
 | Event | Level | Keys |
 |---|---|---|
 | `lab_intake_started` | INFO | `file_kind`, `attempt`, `flow_run_id`, `lab_send_id` |
-| `lab_intake_completed` | INFO | `outcome` (+ `video_disabled` for a dev video drop), `flow_run_id`, `lab_send_id` |
+| `lab_intake_completed` | INFO | `outcome`, `flow_run_id`, `lab_send_id` |
 | `lab_video_extract_started` | INFO | (LAB2b) `flow_run_id`, `lab_send_id` — ffmpeg montage extraction begins |
 | `lab_video_extract_completed` | INFO | (LAB2b) `montage_bytes` (NEVER raw frames/bytes), `flow_run_id`, `lab_send_id` |
 | `lab_analysis_recorded` | INFO | `send_id`, `verdict`, `filled`, `total` |
@@ -85,12 +85,13 @@ Per-file flow (one `flow_run_id` per file). `lab_intake_started` / `lab_intake_c
 | `lab_topic_sweep_completed` | INFO | `deleted` |
 | `lab_topic_sweep_startup_failed` | ERROR | (in `main.py`) the one-shot startup catch-up pass failed — logged, startup continues |
 
-## Video sweep (LAB2b — `lab/services/lab_video_sweep.py`, every 30 min via `scheduled_jobs.py`; skipped when no local server)
+## Orphan sweep (LAB2c — `lab/services/lab_orphan_sweep.py`, every 30 min via `scheduled_jobs.py`; skipped when no local server)
 
 | Event | Level | Keys |
 |---|---|---|
-| `lab_video_sweep_started` | INFO | — |
-| `lab_video_sweep_completed` | INFO | `deleted` — orphan shared-volume videos pruned |
+| `lab_orphan_sweep_started` | INFO | — |
+| `lab_orphan_sweep_completed` | INFO | `deleted` — orphan files of ANY type pruned under the work dir |
+| `lab_orphan_sweep_unlink_failed` | WARNING | `path`, `error` — one file's unexpected unlink failure (e.g. bot-api-uid ≠ app-uid permission); the sweep continues |
 
 ## Transport — local Bot API server (LAB2b — `libs/providers/infra.py`)
 

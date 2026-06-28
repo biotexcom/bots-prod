@@ -49,12 +49,16 @@ worth the flagship; revisit against the $200/mo Agent-SDK pool after deploy).
 `intake_file(*, send_id, file_id, file_kind, group_id, thread_id, operator_id,
 reply_message_id=None, attempt=0) -> bool`:
 1. `_ensure_reply` — post the placeholder reply in the topic, or edit the existing
-   one (poller re-run). Photo/PDF: `uploading()` → `download` → `recognizing()`.
-   **Video (LAB2b):** if `video_enabled` is false (no local Bot API server — dev)
-   reply `video_needs_local_server()` and return `True` (never queued). Else
+   one (poller re-run). **Photo/PDF:** `uploading()` → `bot.get_file(file_id)` →
+   `bot.download(file, …)` (writes the /tmp scratch) → `recognizing()`. When the
+   local server returns an ABSOLUTE `file_path` (LAB2c) that on-disk server copy is
+   captured as `local_file` and deleted in `finally` (cloud mode returns a RELATIVE
+   path → no on-disk copy to clean).
+   **Video (LAB2b+):** the video path ALWAYS runs — the dev `video_enabled` gate was
+   removed in LAB2c (dev now runs a local Bot API server like prod):
    `video_uploading()` → `bot.get_file(file_id)` (the local server returns an
    absolute on-disk `file_path` on the shared volume — no byte streaming) →
-   `video_checking()` → `extract_montage(local_video)` (one contact-sheet JPEG;
+   `video_checking()` → `extract_montage(local_file)` (one contact-sheet JPEG;
    emits `lab_video_extract_started`/`_completed` with the montage byte size). The
    montage path is the operator INPUT; the stored `file_id` stays the VIDEO's.
 2. `_ensure_header` — post the N/M header message once (persisted surgically via
@@ -217,10 +221,27 @@ the app reads the on-disk `file_path` directly; the server runs as `user 1001:10
   the poller re-runs the video branch (re-`get_file` re-downloads, re-extract),
   `dead` at the cap. The intake catch-all still guarantees «never lose the file,
   never freeze the reply».
-- **Disk hygiene:** the per-file `finally` deletes the montage + the shared-volume
-  video best-effort; `lab/services/lab_video_sweep.py::prune_orphan_videos` (the
-  `lab-video-sweep` ScheduledJob, every 30 min, skipped when no local server) prunes
-  orphans a crash or a dead-lettered row leaves behind so the volume never fills.
+- **Disk hygiene (LAB2c — all file types):** the per-file `finally` deletes the
+  montage + the shared-volume server copy of EVERY processed file (video, photo,
+  PDF) best-effort; `lab/services/lab_orphan_sweep.py::prune_orphan_files` (the
+  `lab-orphan-sweep` ScheduledJob, every 30 min, skipped when no local server)
+  prunes orphans of ANY type a crash or a dead-lettered row leaves behind so the
+  volume never fills. The sweep root is configurable via `LAB__BOT_API_WORK_DIR`
+  (`Settings.lab.bot_api_work_dir`, prod default `/var/lib/telegram-bot-api`, dev
+  the home-dir bind path).
+
+## Dev local-server parity (LAB2c)
+
+Dev runs ONE `telegram-bot-api --local` container via `deployment/compose.dev.yaml`
+beside the host `uvicorn --reload`, so dev handles files exactly like prod. Env:
+`TELEGRAM_API_ID`/`TELEGRAM_API_HASH` (my.telegram.org, owner) +
+`LAB__BOT_API_BASE_URL=http://localhost:8081` + `LAB__BOT_API_WORK_DIR`. One-time
+DEV-bot `logOut` from the cloud (separate dev token); the webhook keeps arriving
+over the public sslip.io domain → Caddy → host uvicorn (unchanged). Path-sharing
+crux: an identical-path folder-to-folder bind-mount (`${TG_BOT_API_DIR}` host ==
+container) + `--dir`, run as the host uid so the app can read AND unlink. The
+`video_enabled` flag no longer exists — dev video behaves like prod. Runbook:
+`scripts/dev_local_bot_api.md`.
 
 ## 10. Prompt-injection accepted limit
 
@@ -239,7 +260,7 @@ outcome reuses `analysis_rejected` — no new DB type), `file_queued`, `collecte
 Structlog events + keys: see `docs/lab/system/logging-events.md` (intake service /
 poller / handler sections). LAB2b adds `lab_video_extract_started` /
 `lab_video_extract_completed` (montage byte size only — NEVER raw frames/bytes) and
-`lab_video_sweep_started` / `lab_video_sweep_completed`. Per-file flow carries
+`lab_orphan_sweep_started` / `lab_orphan_sweep_completed` (+ `lab_orphan_sweep_unlink_failed`). Per-file flow carries
 `flow_run_id`; behavioural capture is inherited from `BehaviourLogMiddleware`. Raw
 bytes are NEVER logged (facts summary + parse flag only); PII (name) is logged in
 full per the project exception.

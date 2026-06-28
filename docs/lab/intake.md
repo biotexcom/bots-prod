@@ -165,4 +165,3 @@ Every on-screen word lives here once. Body sections above refer to them by emoji
 | Meaning | RU | UZ |
 |---|---|---|
 | She has not arrived yet | `🔴 Девушка ещё не пришла` | `🔴 Qiz hali kelmadi` |
-| Video needs the local server (dev only — never shown in prod) | `🎞 Видео обрабатывается только на сервере — недоступно в этом окружении` | `🎞 Video faqat serverda qayta ishlanadi — bu muhitda mavjud emas` |
