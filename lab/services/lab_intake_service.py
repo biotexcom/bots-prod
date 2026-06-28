@@ -196,7 +196,7 @@ class LabIntakeService:
         force_uz()
         scratch = _scratch_path(file_id)
         montage: Path | None = None
-        local_video: Path | None = None
+        local_file: Path | None = None
         reply_id = reply_message_id
         header_id: int | None = None
         with bound_contextvars(flow_run_id=str(uuid4()), lab_send_id=send_id):
@@ -218,12 +218,12 @@ class LabIntakeService:
                         # clear cause instead of feeding Path("") → "." to ffmpeg and
                         # parking an opaque, perpetually-retried error.
                         raise VideoExtractError("get_file returned no file_path")
-                    local_video = Path(file.file_path)
+                    local_file = Path(file.file_path)
                     await self._edit(
                         group_id, reply_id, BoardTemplates.video_checking()
                     )
                     logger.info("lab_video_extract_started")
-                    montage = await extract_montage(local_video)
+                    montage = await extract_montage(local_file)
                     logger.info(
                         "lab_video_extract_completed",
                         montage_bytes=montage.stat().st_size,
@@ -236,7 +236,14 @@ class LabIntakeService:
                         reply_id,
                         uploading_text=BoardTemplates.uploading(),
                     )
-                    await self._bot.download(file_id, destination=str(scratch))
+                    file = await self._bot.get_file(file_id)
+                    if file.file_path and Path(file.file_path).is_absolute():
+                        # Local Bot API server: the file already sits on the shared
+                        # volume at an absolute path. Capture it so `finally` deletes
+                        # the server copy (cloud mode returns a RELATIVE path → no
+                        # on-disk copy to clean).
+                        local_file = Path(file.file_path)
+                    await self._bot.download(file, destination=str(scratch))
                     await self._edit(group_id, reply_id, BoardTemplates.recognizing())
                     input_path = scratch
                 snapshot = await self._repo.read_snapshot(send_id)
@@ -305,13 +312,13 @@ class LabIntakeService:
                 _best_effort_unlink(scratch)
                 if montage is not None:
                     _best_effort_unlink(montage)
-                if local_video is not None:
-                    # The shared-volume video, owned by the bot-api uid (matched to
-                    # the app uid in compose). Best-effort delete: the poller
-                    # re-get_file re-downloads on retry; the periodic sweep
-                    # (lab_video_sweep.run_video_sweep_once) is the safety net for
-                    # orphans a crash leaves behind.
-                    _best_effort_unlink(local_video)
+                if local_file is not None:
+                    # The shared-volume copy the local Bot API server wrote (video,
+                    # photo, or PDF), owned by the bot-api uid (matched to the app
+                    # uid in compose). Best-effort delete: getFile re-downloads on a
+                    # poller retry; lab_orphan_sweep is the safety net for orphans a
+                    # crash leaves behind.
+                    _best_effort_unlink(local_file)
 
     async def final_check(
         self, send_id: int, *, group_id: int, operator_id: int

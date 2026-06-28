@@ -141,6 +141,9 @@ async def _harness(
     operator = _StubOperator(mode)
     bot = AsyncMock(spec=Bot)
     bot.send_message.return_value = MagicMock(message_id=999)
+    # Default cloud-shaped (relative) file_path → the photo/PDF path captures no
+    # server copy; video tests override this with an absolute path.
+    bot.get_file = AsyncMock(return_value=SimpleNamespace(file_path="photos/rel.jpg"))
     container = make_async_container(
         _IntakeProvider(
             pool=db_pool,

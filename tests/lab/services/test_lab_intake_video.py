@@ -121,3 +121,48 @@ async def test_empty_file_path_parks_not_crashes(
     # claim here is the fail-fast: ffmpeg is never reached with an empty path.
     assert ok is False
     extract.assert_not_awaited()
+
+
+async def test_photo_server_copy_deleted(
+    make_intake_service: Callable[..., object],
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    svc, _repo, sid = await make_intake_service(LabProgram.DONOR)
+    item = (await svc._repo.read_snapshot(sid)).slots[0].panel_item
+    # The local server's on-disk copy on the shared volume (absolute path).
+    server_copy = tmp_path / "tok" / "photos" / "p1.jpg"
+    server_copy.parent.mkdir(parents=True)
+    server_copy.write_bytes(b"\xff\xd8 photo")
+    svc._bot.get_file = AsyncMock(return_value=_file(str(server_copy)))
+
+    async def _op(*_a: object, **_k: object):
+        await svc.record(
+            send_id=sid,
+            inp=SlottingInput(
+                file_id="p1",
+                name_match=True,
+                is_form=True,
+                in_panel=True,
+                form_date=None,
+                seen_description="blood",
+                is_ultrasound=False,
+                decisions=[
+                    SlotDecision(panel_item=item, analysis_name="CBC", parameters=[])
+                ],
+            ),
+            operator_id=9,
+        )
+        yield StreamEvent(kind="end", text="done")
+
+    svc._operator.send = lambda *a, **k: _op()
+    ok = await svc.intake_file(
+        send_id=sid,
+        file_id="p1",
+        file_kind="photo",
+        group_id=-100,
+        thread_id=5,
+        operator_id=9,
+    )
+    assert ok is True
+    assert not server_copy.exists()  # the server copy was unlinked

@@ -3,6 +3,7 @@ LabIntakeService over the real test-DB repo with a mocked Bot + operator + Redis
 returning (service, repo, send_id)."""
 
 from collections.abc import Callable
+from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock
 
 import asyncpg
@@ -32,6 +33,10 @@ async def make_intake_service(
         await repo.set_snapshot(send_id, build_initial_snapshot(program, "X"))
         bot = AsyncMock(spec=Bot)
         bot.send_message.return_value = MagicMock(message_id=555)
+        # Default: a RELATIVE file_path (cloud-shaped) → not an absolute on-disk
+        # copy → the photo/PDF path captures no server copy. Video tests + the
+        # server-copy test override this with an absolute path.
+        bot.get_file = AsyncMock(return_value=SimpleNamespace(file_path="photos/rel.jpg"))
         svc = LabIntakeService(
             repo=repo,
             operator=AsyncMock(spec=ClaudeProcessManager),
