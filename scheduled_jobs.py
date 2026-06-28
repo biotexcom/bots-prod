@@ -127,21 +127,22 @@ async def _run_lab_intake_poller_once(app: FastAPI) -> None:
     await run_intake_poller_once(app)
 
 
-async def _run_lab_video_sweep_once(app: FastAPI) -> None:
-    """One pass of the LAB2b shared-volume orphan-video sweep (disk hygiene). The
-    per-file `finally` already deletes each video; this prunes orphans a crash or a
-    dead-lettered row leaves behind so the capped shared volume never fills."""
+async def _run_lab_orphan_sweep_once(app: FastAPI) -> None:
+    """One pass of the local-server orphan-file sweep (disk hygiene, all file
+    types). The per-file `finally` already deletes each processed copy; this prunes
+    orphans a crash or a dead-lettered row leaves behind so the capped work dir
+    never fills."""
     from pathlib import Path
 
-    from lab.services.lab_video_sweep import run_video_sweep_once
+    from lab.services.lab_orphan_sweep import run_orphan_sweep_once
     from libs.config import Settings
 
     container = app.state.dishka_container
     async with container() as request:
         settings = await request.get(Settings)
     if not settings.lab.bot_api_base_url:
-        return  # no local server → no shared volume to sweep
-    await run_video_sweep_once(root=Path("/var/lib/telegram-bot-api"))
+        return  # no local server → no work dir to sweep
+    await run_orphan_sweep_once(root=Path(settings.lab.bot_api_work_dir))
 
 
 def all_jobs(app: FastAPI) -> list[ScheduledJob]:
@@ -171,8 +172,8 @@ def all_jobs(app: FastAPI) -> list[ScheduledJob]:
             args=(app,),
         ),
         ScheduledJob(
-            id="lab-video-sweep",
-            func=_run_lab_video_sweep_once,
+            id="lab-orphan-sweep",
+            func=_run_lab_orphan_sweep_once,
             trigger=CronTrigger(minute="*/30", timezone=TASHKENT),
             args=(app,),
         ),

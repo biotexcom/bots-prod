@@ -44,6 +44,11 @@ class LabBindingConfig(BaseModel):
     # gracefully (dev). Set → Bot uses TelegramAPIServer(is_local=True) so УЗИ
     # videos download past the 20 MB cap and ffmpeg reads the on-disk path.
     bot_api_base_url: str = ""
+    # LAB2c: the local Bot API server's work dir (where it stores downloaded
+    # files). Prod = the shared-volume path; dev overrides via LAB__BOT_API_WORK_DIR
+    # to the identical home-dir bind-mount path (see deployment/compose.dev.yaml).
+    # The orphan sweep prunes stale files under this root.
+    bot_api_work_dir: str = "/var/lib/telegram-bot-api"
 
 
 class Settings(BaseSettings):
