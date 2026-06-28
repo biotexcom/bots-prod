@@ -92,6 +92,7 @@ Per-file flow (one `flow_run_id` per file). `lab_intake_started` / `lab_intake_c
 | `lab_orphan_sweep_started` | INFO | — |
 | `lab_orphan_sweep_completed` | INFO | `deleted` — orphan files of ANY type pruned under the work dir |
 | `lab_orphan_sweep_unlink_failed` | WARNING | `path`, `error` — one file's unexpected unlink failure (e.g. bot-api-uid ≠ app-uid permission); the sweep continues |
+| `lab_orphan_sweep_unlink_failures` | ERROR | `failed` — count of unlink failures this run; one ERROR per run (not per file) so a persistent permission/mount misconfig reaches the error topic before the capped volume fills |
 
 ## Transport — local Bot API server (LAB2b — `libs/providers/infra.py`)
 

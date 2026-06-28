@@ -36,7 +36,9 @@ async def make_intake_service(
         # Default: a RELATIVE file_path (cloud-shaped) → not an absolute on-disk
         # copy → the photo/PDF path captures no server copy. Video tests + the
         # server-copy test override this with an absolute path.
-        bot.get_file = AsyncMock(return_value=SimpleNamespace(file_path="photos/rel.jpg"))
+        bot.get_file = AsyncMock(
+            return_value=SimpleNamespace(file_path="photos/rel.jpg")
+        )
         svc = LabIntakeService(
             repo=repo,
             operator=AsyncMock(spec=ClaudeProcessManager),

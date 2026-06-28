@@ -40,15 +40,18 @@ class LabBindingConfig(BaseModel):
     operator_telegram_id: int = 0
     panel: str = ""
     # LAB2b: base URL of the self-hosted local Bot API server (env
-    # LAB__BOT_API_BASE_URL). Empty → cloud session, video intake refused
-    # gracefully (dev). Set → Bot uses TelegramAPIServer(is_local=True) so УЗИ
-    # videos download past the 20 MB cap and ffmpeg reads the on-disk path.
+    # LAB__BOT_API_BASE_URL). Empty → cloud Bot API session (20 MB download cap; a
+    # video would fail get_file and park). Set → Bot uses TelegramAPIServer(
+    # is_local=True) so УЗИ videos download past the 20 MB cap and ffmpeg reads the
+    # on-disk path. LAB2c runs a local server in dev too (parity), so dev normally
+    # sets this.
     bot_api_base_url: str = ""
     # LAB2c: the local Bot API server's work dir (where it stores downloaded
     # files). Prod = the shared-volume path; dev overrides via LAB__BOT_API_WORK_DIR
     # to the identical home-dir bind-mount path (see deployment/compose.dev.yaml).
-    # The orphan sweep prunes stale files under this root.
-    bot_api_work_dir: str = "/var/lib/telegram-bot-api"
+    # The orphan sweep prunes stale files under this root. Pydantic coerces the env
+    # string to Path (no existence check — the dir is absent in cloud/test).
+    bot_api_work_dir: Path = Path("/var/lib/telegram-bot-api")
 
 
 class Settings(BaseSettings):

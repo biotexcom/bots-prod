@@ -28,6 +28,7 @@ def prune_orphan_files(
     if not root.exists():
         return 0
     deleted = 0
+    failed = 0
     for path in root.rglob("*"):
         if not path.is_file():
             continue
@@ -43,10 +44,16 @@ def prune_orphan_files(
         except OSError as exc:
             # Not FileNotFound (missing_ok absorbs that): a real problem such as a
             # bot-api-uid ≠ app-uid permission error would otherwise leave the
-            # capped volume filling with no trace. Surface it.
+            # capped volume filling with no trace. Per-file detail at WARNING.
+            failed += 1
             logger.warning(
                 "lab_orphan_sweep_unlink_failed", path=str(path), error=str(exc)
             )
+    if failed:
+        # One ERROR per run (not per file — a uid mismatch fails EVERY orphan and
+        # would flood the topic) so a persistent permission/mount misconfig reaches
+        # the error topic (ERROR+) before the capped volume fills (error-handling §3).
+        logger.error("lab_orphan_sweep_unlink_failures", failed=failed)
     return deleted
 
 

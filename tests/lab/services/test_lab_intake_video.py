@@ -1,9 +1,10 @@
 """LAB2b video branch of LabIntakeService — montage feeds the operator (video
 file_id stored, not the montage), ffmpeg-failure parks."""
 
-from collections.abc import AsyncIterator, Callable
+from collections.abc import AsyncIterator, Awaitable, Callable
 from pathlib import Path
 from types import SimpleNamespace
+from typing import Any
 from unittest.mock import AsyncMock
 
 import pytest
@@ -25,7 +26,7 @@ def _file(path: str) -> SimpleNamespace:
 
 
 async def test_video_montage_feeds_operator(
-    make_intake_service: Callable[..., object],
+    make_intake_service: Callable[..., Awaitable[Any]],
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
 ) -> None:
@@ -76,7 +77,7 @@ async def test_video_montage_feeds_operator(
 
 
 async def test_ffmpeg_failure_parks_for_retry(
-    make_intake_service: Callable[..., object], monkeypatch: pytest.MonkeyPatch
+    make_intake_service: Callable[..., Awaitable[Any]], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     from lab.services.video_frames import VideoExtractError
 
@@ -100,7 +101,7 @@ async def test_ffmpeg_failure_parks_for_retry(
 
 
 async def test_empty_file_path_parks_not_crashes(
-    make_intake_service: Callable[..., object], monkeypatch: pytest.MonkeyPatch
+    make_intake_service: Callable[..., Awaitable[Any]], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     # get_file with no on-disk path (local server misconfigured) must fail fast
     # into the catch-all → parked, never fed as Path("") to ffmpeg.
@@ -124,7 +125,7 @@ async def test_empty_file_path_parks_not_crashes(
 
 
 async def test_photo_server_copy_deleted(
-    make_intake_service: Callable[..., object],
+    make_intake_service: Callable[..., Awaitable[Any]],
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
 ) -> None:
@@ -136,7 +137,7 @@ async def test_photo_server_copy_deleted(
     server_copy.write_bytes(b"\xff\xd8 photo")
     svc._bot.get_file = AsyncMock(return_value=_file(str(server_copy)))
 
-    async def _op(*_a: object, **_k: object):
+    async def _op(*_a: object, **_k: object) -> AsyncIterator[StreamEvent]:
         await svc.record(
             send_id=sid,
             inp=SlottingInput(
@@ -166,3 +167,54 @@ async def test_photo_server_copy_deleted(
     )
     assert ok is True
     assert not server_copy.exists()  # the server copy was unlinked
+
+
+async def test_relative_path_server_copy_not_captured(
+    make_intake_service: Callable[..., Awaitable[Any]],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # Cloud mode: get_file returns a RELATIVE path (the conftest default) → there is
+    # no on-disk server copy, so the unified `finally` must NEVER unlink it. Pins the
+    # `is_absolute()` guard against a removal that would capture + unlink a
+    # CWD-relative path (only the scratch download is cleaned).
+    svc, _repo, sid = await make_intake_service(LabProgram.DONOR)
+    item = (await svc._repo.read_snapshot(sid)).slots[0].panel_item
+    unlinked: list[str] = []
+    monkeypatch.setattr(
+        "lab.services.lab_intake_service._best_effort_unlink",
+        lambda p: unlinked.append(str(p)),
+    )
+
+    async def _op(*_a: object, **_k: object) -> AsyncIterator[StreamEvent]:
+        await svc.record(
+            send_id=sid,
+            inp=SlottingInput(
+                file_id="p1",
+                name_match=True,
+                is_form=True,
+                in_panel=True,
+                form_date=None,
+                seen_description="blood",
+                is_ultrasound=False,
+                decisions=[
+                    SlotDecision(panel_item=item, analysis_name="CBC", parameters=[])
+                ],
+            ),
+            operator_id=9,
+        )
+        yield StreamEvent(kind="end", text="done")
+
+    svc._operator.send = lambda *a, **k: _op()
+    ok = await svc.intake_file(
+        send_id=sid,
+        file_id="p1",
+        file_kind="photo",
+        group_id=-100,
+        thread_id=5,
+        operator_id=9,
+    )
+    assert ok is True
+    # the relative cloud path was NEVER captured as a server copy to delete...
+    assert not any("rel.jpg" in p for p in unlinked)
+    # ...but the scratch download WAS cleaned.
+    assert any("lab_intake_" in p for p in unlinked)

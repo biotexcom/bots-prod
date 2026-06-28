@@ -186,11 +186,10 @@ class LabIntakeService:
         """Download → placeholder reply → operator run → reply edit → header sync →
         completeness check. Returns True when the file needs no retry — slotted or a
         terminal rejection (a `FileTrail` entry exists) — and False when it was
-        parked for retry. NEVER
-        raises into the supervising caller: any failure (Claude
-        down, infra error, a bug) parks the file (on `attempt == 0`) and shows the
-        queued line — the file is never lost and the worker is never left in
-        silence; the traceback still reaches the error topic. On a poller re-run
+        parked for retry. NEVER raises into the supervising caller: any failure
+        (Claude down, infra error, a bug) parks the file (on `attempt == 0`) and
+        shows the queued line — the file is never lost and the worker is never left
+        in silence; the traceback still reaches the error topic. On a poller re-run
         (`attempt > 0`) the poller owns the queue row, so this only edits the
         reply."""
         force_uz()

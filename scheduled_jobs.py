@@ -132,8 +132,6 @@ async def _run_lab_orphan_sweep_once(app: FastAPI) -> None:
     types). The per-file `finally` already deletes each processed copy; this prunes
     orphans a crash or a dead-lettered row leaves behind so the capped work dir
     never fills."""
-    from pathlib import Path
-
     from lab.services.lab_orphan_sweep import run_orphan_sweep_once
     from libs.config import Settings
 
@@ -142,7 +140,7 @@ async def _run_lab_orphan_sweep_once(app: FastAPI) -> None:
         settings = await request.get(Settings)
     if not settings.lab.bot_api_base_url:
         return  # no local server → no work dir to sweep
-    await run_orphan_sweep_once(root=Path(settings.lab.bot_api_work_dir))
+    await run_orphan_sweep_once(root=settings.lab.bot_api_work_dir)
 
 
 def all_jobs(app: FastAPI) -> list[ScheduledJob]:
