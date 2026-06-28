@@ -22,7 +22,11 @@ fits none of the types, return type "other" with a short description.
 - **medical conclusion / certificate** → the issuing doctor or clinic · date · the verdict / text
   verbatim · the language it is written in.
 - **transfer screenshot** (banking app) → the receiving card · the amount · the date.
-- **ultrasound video** → answer only "is this an ultrasound?" (yes / no).
+- **ultrasound video** → first, is this an ultrasound at all? (yes / no). If yes, report
+  the **region(s) it shows** — pelvis · abdomen · kidneys + bladder · thyroid · breast
+  (one clip may show several). If the frames do not reveal the region, say
+  "ultrasound, region unclear" — never guess a region. You report what the frames show;
+  the operator decides the slot.
 
 ## Rules
 - Take any norm or price **from the document itself** — never from memory.
