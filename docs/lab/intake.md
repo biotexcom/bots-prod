@@ -1,6 +1,6 @@
 ---
 name: lab-intake
-description: Use when the lab operator (or the owner) asks about uploading analysis RESULT FORMS or an ultrasound VIDEO into a woman's topic — what the short reply under each file means, the Uploading / Checking stages, why a form is accepted / accepted-as-old / rejected (different name, older than two months, not in her list) / duplicate / not-a-result, why a video is filed into the ultrasound slot or rejected as not-an-ultrasound, the N/M progress counter, when the list turns green "Collected", and what happens when the reader is busy and the file waits.
+description: Use when the lab operator (or the owner) asks about uploading analysis RESULT FORMS or an ultrasound VIDEO into a woman's topic — what the short reply under each file means, the Uploading / Checking stages, why a form is accepted / accepted-as-old / rejected (different name, older than two months, not in her list) / duplicate / not-a-result, why a video is filed into the SPECIFIC ultrasound slot for the region it shows (or asked to be resent when the region is unclear) or rejected as not-an-ultrasound, the N/M progress counter, when the list turns green "Collected", and what happens when the reader is busy and the file waits.
 ---
 
 # Uploading analysis results (lab side)
@@ -22,7 +22,7 @@ After a woman is marked **🟢 Came** on the board, the lab collects her results
 | Her personal topic, BEFORE 🟢 Came | A reply «🔴 She has not arrived yet» — mark her Came first, then upload |
 | The board topic (the 🧪 Analyses card list) | Nothing — that topic holds only cards |
 
-A **photo**, a **PDF**, or an ultrasound **video** is read. For a video the bot pulls it, builds a montage of a few frames, and checks whether it is an ultrasound: if it is, it files it into the ultrasound slot exactly like a photo; if it is not, it replies «⚠️ Not an ultrasound video» and files nothing. The operator does nothing extra — a video is dropped into the topic the same way as a photo.
+A **photo**, a **PDF**, or an ultrasound **video** is read. For a video the bot pulls it, builds a montage of a few frames, and checks whether it is an ultrasound. If it is, it files it into the **specific** ultrasound slot(s) for the region(s) the clip shows — pelvis, abdomen, kidneys + bladder, thyroid, breast (one clip may fill several) — exactly like a photo, never a generic "ultrasound". If the frames do not make the region clear, the bot does **not** guess: it asks for a clearer clip (or which region it is) and files nothing until that is clear, so a video is never put in the wrong slot. If it is not an ultrasound at all, it replies «⚠️ Not an ultrasound video» and files nothing. The operator does nothing extra — a video is dropped into the topic the same way as a photo.
 
 ---
 
@@ -84,7 +84,7 @@ The operator never has to compute this — it is automatic and always the same.
 
 If a slot is already filled and a **newer** form for the same analysis arrives, the newer one **replaces** the old (the old stays in history). If the new form is the **same date or older**, the reply is 🔁 Duplicate and nothing changes. So re-sending an older copy never overwrites a fresh result.
 
-One form may also fill **several** slots at once (e.g. one ultrasound image covering several specific ultrasound types) — each gets filed to its own slot.
+One form may also fill **several** slots at once (e.g. one ultrasound photo or video covering several specific ultrasound types) — each gets filed to its own specific slot.
 
 ---
 

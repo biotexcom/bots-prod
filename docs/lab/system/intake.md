@@ -28,7 +28,10 @@ the queue/retry, and the invariants. English-only; never shipped as a skill.
   (+ `mark_collected`); `tools=""` (no SDK built-ins). STATE/HISTORY are rebuilt
   from the DB snapshot each call (no SDK resume — the $200/mo budget).
 - **VISION — document-reader (Opus, `Surface.DOCUMENT_READER`, vision-on):** reads
-  the file at a scratch path → structured facts as text. Never judges/slots.
+  the file at a scratch path → structured facts as text. Never judges/slots. For an
+  ultrasound video it reports the **region(s)** the frames show (pelvis · abdomen ·
+  kidneys + bladder · thyroid · breast) or "ultrasound, region unclear" — the input
+  the operator (denied `Read`) needs to pick the specific `us_*` slot (LAB2d).
 - **CODE — `lab/services/slotting.py` (pure, no I/O):** freshness, duplicate/replace,
   the per-file `FileVerdict`, completeness. The determinism guarantee; property +
   mutation tested.
@@ -65,7 +68,9 @@ reply_message_id=None, attempt=0) -> bool`:
    `jsonb_set` on `snapshot.header_message_id`, so a concurrent `record_analysis`
    write is never clobbered); start the best-effort walking-dots `HeaderAnimator`.
 3. `_run_operator` — run the operator with `ToolContext(surface=LAB_OPERATOR,
-   container=self._container = the APP parent)`; the prompt carries the STATE
+   container=self._container = the APP parent, file_kind=<the seam's file kind>)`
+   (LAB2d: `file_kind` is the deterministic carrier the УЗИ gate keys on); the prompt
+   carries the STATE
    (passport name, today, filled/missing panel) and the INPUT (the scratch path +
    the telegram `file_id` to echo back to `record_analysis`). `contextlib.aclosing`
    on the stream.
@@ -91,9 +96,10 @@ reply_message_id=None, attempt=0) -> bool`:
    `VideoExtractError` (or any error) falls through the existing `except Exception`
    catch-all → parked for retry (the video branch never raises into its caller).
 
-`record(*, send_id, inp: SlottingInput, operator_id) -> dict` — the tool's CODE
-write-path, run through `LabRepository.apply_to_snapshot` (ONE txn: `SELECT … FOR
-UPDATE` → read the CURRENT snapshot under that lock → `apply_slotting` → UPDATE +
+`record(*, send_id, inp: SlottingInput, operator_id, file_kind=None) -> dict` — the
+tool's CODE write-path, run through `LabRepository.apply_to_snapshot` (ONE txn:
+`SELECT … FOR UPDATE` → read the CURRENT snapshot under that lock → `apply_slotting`
+(`file_kind` forwarded into the УЗИ gate, §9b) → UPDATE +
 append events: `analysis_slotted` per filled slot, else `analysis_rejected`) →
 `{verdict, filled, total}`. Reading under the same lock that gates the write
 serializes concurrent file drops on one send — no fill is lost to a stale read.
@@ -182,15 +188,39 @@ constant, owner-tuned by probing real УЗИ clips at the acceptance test. ONE m
 (not N frame files) keeps the video «just an image» so the whole downstream pipeline
 is reused unchanged and the draw on the $200/mo pool is one Opus vision read.
 
-### 9b. New verdict + freshness-for-video
+### 9b. УЗИ gate (deterministic), file_kind threading, region routing (LAB2d)
 
-The operator passes `is_ultrasound: bool` for video files only (via `record_analysis`
-→ `SlottingInput.is_ultrasound`). `apply_slotting` gains a FIRST branch: not an
-ultrasound → `FileVerdict.NOT_AN_ULTRASOUND` (+ `analysis_rejected` event, reply
-`⚠️ Bu UZI videosi emas`). `is_ultrasound is None` (photo/PDF) leaves the photo path
-byte-for-byte unchanged. УЗИ videos rarely carry a printed date → `form_date=None` is
-normal; a dateless first fill is ACCEPTED (the existing «missing date never replaces a
-dated fill» rule applies). No new freshness logic.
+**Belt — `is_ultrasound` REQUIRED.** `is_ultrasound: bool` is now a REQUIRED field of
+`record_analysis` (`_RECORD_SCHEMA.required`): the operator answers it for EVERY file
+(a УЗИ photo/PDF/video → true, a blood test / non-ultrasound video → false). The
+`_run_record` parse still tolerates a missing key (→ `None`) so CODE stays the
+authority.
+**Suspenders — CODE-supplied `file_kind`.** `file_kind` ("video"/"photo"/"document")
+is the Telegram message type known at the seam, NEVER a model arg. It is threaded
+`on_premature_file → intake_file → _run_operator → ToolContext.file_kind →
+_run_record → record() → apply_slotting`. `ToolContext.file_kind: str | None = None`
+(additive in shared `libs/mcp/registry.py`; other surfaces leave it None).
+**The gate (`apply_slotting`).** Reject `FileVerdict.NOT_AN_ULTRASOUND` when
+`is_ultrasound is False` OR (the file is a video AND `is_ultrasound is None`) — so a
+video whose `is_ultrasound` the model OMITTED is rejected too, closing the omission
+bypass (the model proposes, CODE decides). The not-an-ultrasound outcome emits the
+existing `analysis_rejected` event, reply `⚠️ Bu UZI videosi emas`.
+**`is_form` skipped for video.** For `file_kind == "video"` the `is_form` gate is
+skipped (a clip is not a paper form); DOCUMENTS keep it (a PDF conclusion IS a form).
+`is_ultrasound is None` on a non-video (photo/PDF) leaves the photo path
+byte-for-byte unchanged.
+**Region routing.** An accepted УЗИ video routes to the SPECIFIC ultrasound sub-slot(s)
+for the region(s) the clip shows (pelvis/abdomen/kidneys+bladder/thyroid/breast — one
+clip may fill several), never a generic slot: the vision brain (`read_file`/
+document-reader, §2) reports the region(s); the operator (already mandated to slot the
+specific type, `lab-operator.md` — NOT re-taught here) picks the matching `us_*` slot(s).
+**Region unclear.** When the frames do not reveal the region, the brain says
+"ultrasound, region unclear"; the operator asks for a clearer clip / which region
+rather than guessing — no new verdict, no new event, no new on-screen status string (it
+reuses the operator's existing clarifying-question behaviour). Never a silent mis-slot.
+**Freshness.** УЗИ videos rarely carry a printed date → `form_date=None` is normal; a
+dateless first fill is ACCEPTED (the existing «missing date never replaces a dated fill»
+rule applies). No new freshness logic.
 
 ### 9c. Transport — the whole bot on a local Bot API server
 
