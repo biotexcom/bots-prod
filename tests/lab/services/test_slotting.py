@@ -311,3 +311,79 @@ def test_video_gate_is_decisive(is_us: bool) -> None:
     else:
         assert verdict is FileVerdict.NOT_AN_ULTRASOUND
         assert all(not s.filled for s in snap.slots)
+
+
+def test_video_with_omitted_is_ultrasound_rejected() -> None:
+    # The core fix: a video whose is_ultrasound the model OMITTED (None) is
+    # rejected — file_kind tells CODE it is a video that must be positively a УЗИ.
+    snap, verdict = apply_slotting(
+        _snap(),
+        _input(is_ultrasound=None, form_date=None),
+        today=T,
+        operator_id=1,
+        now=NOW,
+        file_kind="video",
+    )
+    assert verdict is FileVerdict.NOT_AN_ULTRASOUND
+    assert snap.trail[-1].verdict is FileVerdict.NOT_AN_ULTRASOUND
+    assert all(not s.filled for s in snap.slots)
+
+
+def test_video_is_form_false_still_accepted() -> None:
+    # is_form does NOT gate a raw video clip (it is not a paper form). A УЗИ video
+    # with is_form=False is accepted once the УЗИ gate passes.
+    item = next(s.panel_item for s in _snap().slots)
+    _, verdict = apply_slotting(
+        _snap(),
+        _input(
+            is_ultrasound=True,
+            is_form=False,
+            form_date=None,
+            decisions=[
+                SlotDecision(panel_item=item, analysis_name="US", parameters=[])
+            ],
+        ),
+        today=T,
+        operator_id=1,
+        now=NOW,
+        file_kind="video",
+    )
+    assert verdict is FileVerdict.ACCEPTED
+
+
+def test_document_is_form_false_still_rejected() -> None:
+    # DOCUMENTS keep the is_form gate — a PDF заключение IS a form.
+    _, verdict = apply_slotting(
+        _snap(),
+        _input(is_form=False),
+        today=T,
+        operator_id=1,
+        now=NOW,
+        file_kind="document",
+    )
+    assert verdict is FileVerdict.NOT_A_FORM
+
+
+@settings(max_examples=60)
+@given(is_us=st.sampled_from([True, False, None]))
+def test_video_gate_accepts_iff_ultrasound(is_us: bool | None) -> None:
+    item = next(s.panel_item for s in _snap().slots)
+    snap, verdict = apply_slotting(
+        _snap(),
+        _input(
+            is_ultrasound=is_us,
+            form_date=None,
+            decisions=[
+                SlotDecision(panel_item=item, analysis_name="US", parameters=[])
+            ],
+        ),
+        today=T,
+        operator_id=1,
+        now=NOW,
+        file_kind="video",
+    )
+    if is_us is True:
+        assert verdict is FileVerdict.ACCEPTED
+    else:
+        assert verdict is FileVerdict.NOT_AN_ULTRASOUND
+        assert all(not s.filled for s in snap.slots)

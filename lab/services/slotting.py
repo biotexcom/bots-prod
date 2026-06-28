@@ -90,6 +90,7 @@ def apply_slotting(
     today: date,
     operator_id: int,
     now: datetime,
+    file_kind: str | None = None,
 ) -> tuple[LabSnapshot, FileVerdict]:
     """The whole code rulebook. Returns the NEW snapshot + the file verdict, and
     ALWAYS appends exactly one FileTrail entry (the file is never lost)."""
@@ -107,9 +108,16 @@ def apply_slotting(
             verdict,
         )
 
-    if inp.is_ultrasound is not None and not inp.is_ultrasound:
+    is_video = file_kind == "video"
+    # УЗИ gate (design §"The fixes" #2, deterministic): an explicitly non-ultrasound
+    # file is always rejected; a VIDEO must POSITIVELY be a УЗИ — a still-omitted
+    # is_ultrasound (None) on a video is rejected too, closing the model-omission
+    # bypass. Photo/PDF (is_ultrasound None, not a video) skip this branch unchanged.
+    if inp.is_ultrasound is False or (is_video and inp.is_ultrasound is None):
         return reject(FileVerdict.NOT_AN_ULTRASOUND)
-    if not inp.is_form:
+    # is_form does NOT gate a raw video clip — a clip is not a paper form (#3).
+    # DOCUMENTS keep the is_form gate (a PDF заключение IS a form).
+    if not is_video and not inp.is_form:
         return reject(FileVerdict.NOT_A_FORM)
     if not inp.name_match:
         return reject(FileVerdict.REJECTED_FOREIGN)
