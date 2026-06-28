@@ -1,5 +1,5 @@
-"""LAB2b video branch of LabIntakeService — dev-disabled refusal, montage feeds
-the operator (video file_id stored, not the montage), ffmpeg-failure parks."""
+"""LAB2b video branch of LabIntakeService — montage feeds the operator (video
+file_id stored, not the montage), ffmpeg-failure parks."""
 
 from collections.abc import AsyncIterator, Callable
 from pathlib import Path
@@ -24,29 +24,12 @@ def _file(path: str) -> SimpleNamespace:
     return SimpleNamespace(file_path=path)
 
 
-async def test_video_disabled_replies_without_queue(
-    make_intake_service: Callable[..., object],
-) -> None:
-    svc, repo, sid = await make_intake_service(LabProgram.DONOR, video_enabled=False)
-    ok = await svc.intake_file(
-        send_id=sid,
-        file_id="v1",
-        file_kind="video",
-        group_id=-100,
-        thread_id=5,
-        operator_id=9,
-    )
-    assert ok is True
-    rows = await repo.claim_due(now=now_tashkent())
-    assert not any(r.file_id == "v1" for r in rows)  # never queued in dev
-
-
 async def test_video_montage_feeds_operator(
     make_intake_service: Callable[..., object],
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
 ) -> None:
-    svc, repo, sid = await make_intake_service(LabProgram.DONOR, video_enabled=True)
+    svc, repo, sid = await make_intake_service(LabProgram.DONOR)
     item = (await repo.read_snapshot(sid)).slots[0].panel_item
     # A real on-disk montage (extract_montage always writes one) so the byte-size
     # log line can stat it; the service deletes it in `finally`.
@@ -97,7 +80,7 @@ async def test_ffmpeg_failure_parks_for_retry(
 ) -> None:
     from lab.services.video_frames import VideoExtractError
 
-    svc, repo, sid = await make_intake_service(LabProgram.DONOR, video_enabled=True)
+    svc, repo, sid = await make_intake_service(LabProgram.DONOR)
     svc._bot.get_file = AsyncMock(return_value=_file("/data/videos/v1.mp4"))
     monkeypatch.setattr(
         "lab.services.lab_intake_service.extract_montage",
@@ -121,7 +104,7 @@ async def test_empty_file_path_parks_not_crashes(
 ) -> None:
     # get_file with no on-disk path (local server misconfigured) must fail fast
     # into the catch-all → parked, never fed as Path("") to ffmpeg.
-    svc, _repo, sid = await make_intake_service(LabProgram.DONOR, video_enabled=True)
+    svc, _repo, sid = await make_intake_service(LabProgram.DONOR)
     svc._bot.get_file = AsyncMock(return_value=_file(""))
     extract = AsyncMock()
     monkeypatch.setattr("lab.services.lab_intake_service.extract_montage", extract)

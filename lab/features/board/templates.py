@@ -112,15 +112,6 @@ class BoardTemplates:
         return _t(ru="🔎 Проверяю УЗИ", uz="🔎 UZI tekshirilmoqda")
 
     @staticmethod
-    def video_needs_local_server() -> str:
-        # Dev-only: shown when LAB__BOT_API_BASE_URL is unset (no local Bot API
-        # server). In prod the server is always configured, so this never appears.
-        return _t(
-            ru="🎞 Видео обрабатывается только на сервере — недоступно в этом окружении",
-            uz="🎞 Video faqat serverda qayta ishlanadi — bu muhitda mavjud emas",
-        )
-
-    @staticmethod
     def queued_line() -> str:
         # Same string as the QUEUED status line (one source — no spec drift).
         return BoardTemplates.status_line(FileVerdict.QUEUED)

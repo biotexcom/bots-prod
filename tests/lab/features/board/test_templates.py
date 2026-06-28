@@ -54,11 +54,9 @@ def test_not_an_ultrasound_status_line_uz() -> None:
     assert "UZI" in line
 
 
-def test_video_needs_local_server_has_both_languages() -> None:
-    _lang_var.set("ru")
-    assert BoardTemplates.video_needs_local_server()
-    _lang_var.set("uz")
-    assert BoardTemplates.video_needs_local_server()
+def test_video_needs_local_server_removed() -> None:
+    # LAB2c: the dev video gate is gone — the refusal string no longer exists.
+    assert not hasattr(BoardTemplates, "video_needs_local_server")
 
 
 def test_send_photo_not_video_removed() -> None:

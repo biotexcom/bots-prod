@@ -106,14 +106,12 @@ class _IntakeProvider(Provider):
         operator: _StubOperator,
         bot: Bot,
         redis: object,
-        video_enabled: bool = False,
     ) -> None:
         super().__init__()
         self._pool = pool
         self._operator = operator
         self._bot = bot
         self._redis = redis
-        self._video_enabled = video_enabled
 
     @provide(scope=Scope.APP)
     def intake(self, container: AsyncContainer) -> LabIntakeService:
@@ -123,12 +121,11 @@ class _IntakeProvider(Provider):
             bot=self._bot,
             redis=self._redis,  # type: ignore[arg-type]
             container=container,
-            video_enabled=self._video_enabled,
         )
 
 
 async def _harness(
-    db_pool: asyncpg.Pool, mode: str, *, video_enabled: bool = False
+    db_pool: asyncpg.Pool, mode: str
 ) -> tuple[LabIntakeService, LabRepository, AsyncMock, _StubOperator, int]:
     from lab.models.snapshot import build_initial_snapshot
 
@@ -150,7 +147,6 @@ async def _harness(
             operator=operator,
             bot=bot,
             redis=FakeRedis(server=FakeServer(), decode_responses=True),
-            video_enabled=video_enabled,
         )
     )
     svc = await container.get(LabIntakeService)
@@ -230,9 +226,7 @@ async def test_video_happy_path_slots_and_stores_video_id(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
 ) -> None:
-    svc, repo, bot, _op, send_id = await _harness(
-        db_pool, "video_accept", video_enabled=True
-    )
+    svc, repo, bot, _op, send_id = await _harness(db_pool, "video_accept")
     bot.get_file = AsyncMock(return_value=SimpleNamespace(file_path="/data/v1.mp4"))
     monkeypatch.setattr(
         "lab.services.lab_intake_service.extract_montage",
@@ -260,9 +254,7 @@ async def test_video_not_an_ultrasound_rejected(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
 ) -> None:
-    svc, repo, bot, _op, send_id = await _harness(
-        db_pool, "video_reject", video_enabled=True
-    )
+    svc, repo, bot, _op, send_id = await _harness(db_pool, "video_reject")
     bot.get_file = AsyncMock(return_value=SimpleNamespace(file_path="/data/v1.mp4"))
     monkeypatch.setattr(
         "lab.services.lab_intake_service.extract_montage",
@@ -290,9 +282,7 @@ async def test_video_queue_then_retry_resolves(
 ) -> None:
     from lab.services.video_frames import VideoExtractError
 
-    svc, repo, _bot, _op, send_id = await _harness(
-        db_pool, "video_accept", video_enabled=True
-    )
+    svc, repo, _bot, _op, send_id = await _harness(db_pool, "video_accept")
     _bot.get_file = AsyncMock(return_value=SimpleNamespace(file_path="/data/v1.mp4"))
     # First pass: ffmpeg fails → parked. Retry: succeeds → slotted.
     monkeypatch.setattr(

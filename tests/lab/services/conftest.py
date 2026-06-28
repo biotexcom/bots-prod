@@ -1,6 +1,6 @@
 """Shared lab-service test fixtures. `make_intake_service` builds a real
 LabIntakeService over the real test-DB repo with a mocked Bot + operator + Redis,
-returning (service, repo, send_id). `video_enabled` toggles the LAB2b video path."""
+returning (service, repo, send_id)."""
 
 from collections.abc import Callable
 from unittest.mock import AsyncMock, MagicMock
@@ -23,7 +23,7 @@ async def make_intake_service(
     db_pool: asyncpg.Pool, cleanup_lab: None
 ) -> Callable[..., object]:
     async def _make(
-        program: LabProgram, *, video_enabled: bool = False
+        program: LabProgram,
     ) -> tuple[LabIntakeService, LabRepository, int]:
         repo = LabRepository(db_pool)
         send_id = await repo.create_send(
@@ -38,7 +38,6 @@ async def make_intake_service(
             bot=bot,
             redis=FakeRedis(server=FakeServer(), decode_responses=True),
             container=AsyncMock(),
-            video_enabled=video_enabled,
         )
         return svc, repo, send_id
 

@@ -64,7 +64,6 @@ class LabIntakeService:
         "_operator",
         "_redis",
         "_repo",
-        "_video_enabled",
     )
 
     def __init__(
@@ -75,14 +74,12 @@ class LabIntakeService:
         bot: Bot,
         redis: Redis,
         container: AsyncContainer,
-        video_enabled: bool = False,
     ) -> None:
         self._repo = repo
         self._operator = operator
         self._bot = bot
         self._redis = redis
         self._container = container
-        self._video_enabled = video_enabled
         self._animator = HeaderAnimator(bot)
 
     async def record(
@@ -187,9 +184,9 @@ class LabIntakeService:
         attempt: int = 0,
     ) -> bool:
         """Download → placeholder reply → operator run → reply edit → header sync →
-        completeness check. Returns True when the file needs no retry — slotted, a
-        terminal rejection (a `FileTrail` entry exists), or video refused in dev
-        (no local Bot API server) — and False when it was parked for retry. NEVER
+        completeness check. Returns True when the file needs no retry — slotted or a
+        terminal rejection (a `FileTrail` entry exists) — and False when it was
+        parked for retry. NEVER
         raises into the supervising caller: any failure (Claude
         down, infra error, a bug) parks the file (on `attempt == 0`) and shows the
         queued line — the file is never lost and the worker is never left in
@@ -205,17 +202,6 @@ class LabIntakeService:
         with bound_contextvars(flow_run_id=str(uuid4()), lab_send_id=send_id):
             logger.info("lab_intake_started", file_kind=file_kind, attempt=attempt)
             try:
-                if file_kind == "video" and not self._video_enabled:
-                    # Dev (no local Bot API server): the >20 MB download is
-                    # impossible, so refuse gracefully — never queue, never crash.
-                    reply_id = await self._ensure_reply(
-                        group_id,
-                        thread_id,
-                        reply_id,
-                        uploading_text=BoardTemplates.video_needs_local_server(),
-                    )
-                    logger.info("lab_intake_completed", outcome="video_disabled")
-                    return True
                 if file_kind == "video":
                     reply_id = await self._ensure_reply(
                         group_id,
