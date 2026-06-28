@@ -47,6 +47,31 @@ async def test_record_writes_snapshot_and_returns_counts(
     assert out["filled"] == 1
 
 
+async def test_record_video_omitted_is_ultrasound_rejected_via_file_kind(
+    make_intake_service: Callable[..., object],
+) -> None:
+    # Proves file_kind="video" reaches apply_slotting: a video with an OMITTED
+    # is_ultrasound (None) is rejected NOT_AN_ULTRASOUND — only the video gate,
+    # keyed on the CODE-supplied file_kind, produces that verdict for None.
+    svc, repo, sid = await make_intake_service(LabProgram.DONOR)
+    out = await svc.record(
+        send_id=sid,
+        inp=SlottingInput(
+            file_id="v1",
+            name_match=True,
+            is_form=False,
+            in_panel=True,
+            form_date=None,
+            decisions=[],
+            seen_description="uzi",
+            is_ultrasound=None,
+        ),
+        operator_id=7,
+        file_kind="video",
+    )
+    assert out["verdict"] == FileVerdict.NOT_AN_ULTRASOUND.value
+
+
 async def test_intake_file_queues_on_claude_error(
     make_intake_service: Callable[..., object],
 ) -> None:

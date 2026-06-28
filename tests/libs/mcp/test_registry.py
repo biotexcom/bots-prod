@@ -78,3 +78,19 @@ def test_tool_context_defaults_surface_none(
 ) -> None:
     ctx = make_tool_context()
     assert ctx.surface is None
+
+
+def test_tool_context_file_kind_defaults_none_and_is_settable() -> None:
+    from unittest.mock import AsyncMock
+
+    from libs.models.enums import Surface
+
+    base = dict(
+        telegram_id=1,
+        role=ManagerRole.LABORATORY,
+        bot=AsyncMock(),
+        container=AsyncMock(),
+        surface=Surface.LAB_OPERATOR,
+    )
+    assert ToolContext(**base).file_kind is None
+    assert ToolContext(**base, file_kind="video").file_kind == "video"

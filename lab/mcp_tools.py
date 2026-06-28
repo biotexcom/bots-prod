@@ -170,7 +170,10 @@ async def _run_record(args: dict[str, Any], ctx: ToolContext) -> ToolResult:
     )
     service = await ctx.container.get(LabIntakeService)
     out = await service.record(
-        send_id=int(args["send_id"]), inp=inp, operator_id=ctx.telegram_id
+        send_id=int(args["send_id"]),
+        inp=inp,
+        operator_id=ctx.telegram_id,
+        file_kind=ctx.file_kind,
     )
     return _text(f"{out['verdict']}: {out['filled']}/{out['total']}")
 

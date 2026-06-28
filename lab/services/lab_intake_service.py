@@ -83,7 +83,12 @@ class LabIntakeService:
         self._animator = HeaderAnimator(bot)
 
     async def record(
-        self, *, send_id: int, inp: SlottingInput, operator_id: int
+        self,
+        *,
+        send_id: int,
+        inp: SlottingInput,
+        operator_id: int,
+        file_kind: str | None = None,
     ) -> dict[str, Any]:
         """The tool's write path (CODE authority): atomically read the snapshot
         under the row lock → apply_slotting → persist (analysis_slotted per filled
@@ -98,6 +103,7 @@ class LabIntakeService:
                 today=business_today(),
                 operator_id=operator_id,
                 now=now_tashkent(),
+                file_kind=file_kind,
             )
             captured["verdict"] = verdict
             if verdict in _ACCEPT_VERDICTS:
@@ -402,6 +408,7 @@ class LabIntakeService:
             bot=self._bot,
             container=self._container,
             surface=Surface.LAB_OPERATOR,
+            file_kind=file_kind,
         )
         error_text = ""
         async with contextlib.aclosing(

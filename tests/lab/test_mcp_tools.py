@@ -90,7 +90,7 @@ async def test_record_analysis_threads_is_ultrasound() -> None:
     captured: dict[str, object] = {}
 
     async def fake_record(
-        *, send_id: int, inp: object, operator_id: int
+        *, send_id: int, inp: object, operator_id: int, file_kind: str | None
     ) -> dict[str, object]:
         captured["is_ultrasound"] = inp.is_ultrasound  # type: ignore[attr-defined]
         return {"verdict": "not_an_ultrasound", "filled": 0, "total": 5}
@@ -121,3 +121,48 @@ async def test_record_analysis_threads_is_ultrasound() -> None:
         ctx,
     )
     assert captured["is_ultrasound"] is False
+
+
+@pytest.mark.asyncio
+async def test_record_analysis_threads_file_kind_from_ctx() -> None:
+    clear_registry()
+    import lab.mcp_tools
+
+    importlib.reload(lab.mcp_tools)
+    tool = next(t for t in all_tools() if t.name == "record_analysis")
+
+    captured: dict[str, object] = {}
+
+    async def fake_record(
+        *, send_id: int, inp: object, operator_id: int, file_kind: str | None
+    ) -> dict[str, object]:
+        captured["file_kind"] = file_kind
+        return {"verdict": "accepted", "filled": 1, "total": 5}
+
+    svc = AsyncMock()
+    svc.record.side_effect = fake_record
+    container = AsyncMock()
+    container.get.return_value = svc
+    ctx = ToolContext(
+        telegram_id=5,
+        role=ManagerRole.LABORATORY,
+        bot=AsyncMock(),
+        container=container,
+        surface=Surface.LAB_OPERATOR,
+        file_kind="video",
+    )
+
+    await tool.run(
+        {
+            "send_id": 1,
+            "file_id": "v1",
+            "name_match": True,
+            "is_form": False,
+            "in_panel": True,
+            "is_ultrasound": True,
+            "seen_description": "uzi",
+            "slots": [{"panel_item": "us_breast", "analysis_name": "US"}],
+        },
+        ctx,
+    )
+    assert captured["file_kind"] == "video"

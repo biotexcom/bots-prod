@@ -54,6 +54,10 @@ class ToolContext:
     # Second gate axis (design §5): which BRAIN is running. None = the QA path
     # (role-gated). A conduit surface sets it; the gate then checks `surfaces`.
     surface: Surface | None = None
+    # The CODE-supplied file kind ("video"/"photo"/"document") set by the conduit
+    # orchestrator at the seam — deterministic, never a model arg. The lab video
+    # УЗИ gate (slotting.py) keys on it; other surfaces leave it None.
+    file_kind: str | None = None
 
 
 type ToolRun = Callable[[dict[str, Any], ToolContext], Awaitable[ToolResult]]
