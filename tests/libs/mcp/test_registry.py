@@ -80,17 +80,20 @@ def test_tool_context_defaults_surface_none(
     assert ctx.surface is None
 
 
-def test_tool_context_file_kind_defaults_none_and_is_settable() -> None:
-    from unittest.mock import AsyncMock
+def test_tool_context_file_kind_defaults_none_and_is_settable(
+    make_tool_context: Callable[..., ToolContext],
+) -> None:
+    from unittest.mock import MagicMock
 
     from libs.models.enums import Surface
 
-    base = dict(
+    assert make_tool_context().file_kind is None
+    ctx = ToolContext(
         telegram_id=1,
         role=ManagerRole.LABORATORY,
-        bot=AsyncMock(),
-        container=AsyncMock(),
+        bot=MagicMock(),
+        container=MagicMock(),
         surface=Surface.LAB_OPERATOR,
+        file_kind="video",
     )
-    assert ToolContext(**base).file_kind is None
-    assert ToolContext(**base, file_kind="video").file_kind == "video"
+    assert ctx.file_kind == "video"

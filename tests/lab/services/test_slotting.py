@@ -241,12 +241,15 @@ def test_apply_slotting_always_appends_exactly_one_trail_entry(delta: int) -> No
 
 
 def test_video_not_an_ultrasound_rejected_kept_in_trail() -> None:
+    # A VIDEO the operator marks not-ultrasound (is_ultrasound=False) is rejected.
+    # The gate is video-only, so file_kind="video" is required to exercise it.
     snap, verdict = apply_slotting(
         _snap(),
         _input(is_ultrasound=False),
         today=T,
         operator_id=1,
         now=NOW,
+        file_kind="video",
     )
     assert verdict is FileVerdict.NOT_AN_ULTRASOUND
     assert snap.trail[-1].verdict is FileVerdict.NOT_AN_ULTRASOUND
@@ -305,6 +308,7 @@ def test_video_gate_is_decisive(is_us: bool) -> None:
         today=T,
         operator_id=1,
         now=NOW,
+        file_kind="video",
     )
     if is_us:
         assert verdict is FileVerdict.ACCEPTED
@@ -362,6 +366,30 @@ def test_document_is_form_false_still_rejected() -> None:
         file_kind="document",
     )
     assert verdict is FileVerdict.NOT_A_FORM
+
+
+def test_document_is_ultrasound_false_still_slots() -> None:
+    # Regression (LAB2d post-work): a blood-test DOCUMENT answers is_ultrasound=False
+    # under the required-field schema. The УЗИ gate is VIDEO-ONLY, so a non-video
+    # is_ultrasound=False must NOT be rejected — it slots normally (design pre-mortem:
+    # required-for-all must not break the already-working document path).
+    item = next(s.panel_item for s in _snap().slots)
+    snap, verdict = apply_slotting(
+        _snap(),
+        _input(
+            is_ultrasound=False,
+            is_form=True,
+            decisions=[
+                SlotDecision(panel_item=item, analysis_name="CBC", parameters=[])
+            ],
+        ),
+        today=T,
+        operator_id=1,
+        now=NOW,
+        file_kind="document",
+    )
+    assert verdict is FileVerdict.ACCEPTED
+    assert any(s.filled and s.panel_item == item for s in snap.slots)
 
 
 @settings(max_examples=60)

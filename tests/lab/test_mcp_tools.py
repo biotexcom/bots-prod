@@ -124,7 +124,58 @@ async def test_record_analysis_threads_is_ultrasound() -> None:
 
 
 @pytest.mark.asyncio
-async def test_record_analysis_threads_file_kind_from_ctx() -> None:
+async def test_record_analysis_omitted_is_ultrasound_parsed_as_none() -> None:
+    # Defensive parse guard: if the model omits is_ultrasound entirely, the tool
+    # must thread None into the service (so the video gate can reject it), never
+    # raise KeyError on the missing key.
+    clear_registry()
+    import lab.mcp_tools
+
+    importlib.reload(lab.mcp_tools)
+    tool = next(t for t in all_tools() if t.name == "record_analysis")
+
+    captured: dict[str, object] = {}
+
+    async def fake_record(
+        *, send_id: int, inp: object, operator_id: int, file_kind: str | None
+    ) -> dict[str, object]:
+        captured["is_ultrasound"] = inp.is_ultrasound  # type: ignore[attr-defined]
+        return {"verdict": "not_an_ultrasound", "filled": 0, "total": 5}
+
+    svc = AsyncMock()
+    svc.record.side_effect = fake_record
+    container = AsyncMock()
+    container.get.return_value = svc
+    ctx = ToolContext(
+        telegram_id=5,
+        role=ManagerRole.LABORATORY,
+        bot=AsyncMock(),
+        container=container,
+        surface=Surface.LAB_OPERATOR,
+        file_kind="video",
+    )
+
+    await tool.run(
+        {
+            "send_id": 1,
+            "file_id": "v1",
+            "name_match": True,
+            "is_form": False,
+            "in_panel": True,
+            "seen_description": "uzi",
+            "slots": [],
+        },
+        ctx,
+    )
+    assert captured["is_ultrasound"] is None
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("kind", ["video", "photo", None])
+async def test_record_analysis_threads_file_kind_from_ctx(kind: str | None) -> None:
+    # The CODE-supplied ctx.file_kind (not a hardcoded value) must reach record():
+    # parametrizing over distinct kinds pins the passthrough — a regression to a
+    # literal "video" would fail the "photo"/None cases.
     clear_registry()
     import lab.mcp_tools
 
@@ -149,7 +200,7 @@ async def test_record_analysis_threads_file_kind_from_ctx() -> None:
         bot=AsyncMock(),
         container=container,
         surface=Surface.LAB_OPERATOR,
-        file_kind="video",
+        file_kind=kind,
     )
 
     await tool.run(
@@ -165,4 +216,4 @@ async def test_record_analysis_threads_file_kind_from_ctx() -> None:
         },
         ctx,
     )
-    assert captured["file_kind"] == "video"
+    assert captured["file_kind"] == kind

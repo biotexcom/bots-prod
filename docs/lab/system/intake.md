@@ -200,15 +200,18 @@ is the Telegram message type known at the seam, NEVER a model arg. It is threade
 `on_premature_file → intake_file → _run_operator → ToolContext.file_kind →
 _run_record → record() → apply_slotting`. `ToolContext.file_kind: str | None = None`
 (additive in shared `libs/mcp/registry.py`; other surfaces leave it None).
-**The gate (`apply_slotting`).** Reject `FileVerdict.NOT_AN_ULTRASOUND` when
-`is_ultrasound is False` OR (the file is a video AND `is_ultrasound is None`) — so a
-video whose `is_ultrasound` the model OMITTED is rejected too, closing the omission
-bypass (the model proposes, CODE decides). The not-an-ultrasound outcome emits the
+**The gate (`apply_slotting`) — VIDEO-ONLY.** Reject `FileVerdict.NOT_AN_ULTRASOUND` when
+the file is a video AND `is_ultrasound is not True` — a video must POSITIVELY be a УЗИ, so
+both an explicit `is_ultrasound=False` and a still-omitted `None` reject, closing the
+model-omission bypass (the model proposes, CODE decides). A non-video (photo/PDF) is NEVER
+УЗИ-gated: a blood-test document answers `is_ultrasound=False` under the required-field
+schema and MUST still slot normally — the document path stays unchanged (design pre-mortem:
+required-for-all must not break the document path). The not-an-ultrasound outcome emits the
 existing `analysis_rejected` event, reply `⚠️ Bu UZI videosi emas`.
 **`is_form` skipped for video.** For `file_kind == "video"` the `is_form` gate is
 skipped (a clip is not a paper form); DOCUMENTS keep it (a PDF conclusion IS a form).
-`is_ultrasound is None` on a non-video (photo/PDF) leaves the photo path
-byte-for-byte unchanged.
+Since a non-video is never УЗИ-gated, the photo/document path is byte-for-byte unchanged
+regardless of the operator's `is_ultrasound` answer.
 **Region routing.** An accepted УЗИ video routes to the SPECIFIC ultrasound sub-slot(s)
 for the region(s) the clip shows (pelvis/abdomen/kidneys+bladder/thyroid/breast — one
 clip may fill several), never a generic slot: the vision brain (`read_file`/

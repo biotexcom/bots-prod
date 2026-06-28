@@ -109,11 +109,13 @@ def apply_slotting(
         )
 
     is_video = file_kind == "video"
-    # УЗИ gate (design §"The fixes" #2, deterministic): an explicitly non-ultrasound
-    # file is always rejected; a VIDEO must POSITIVELY be a УЗИ — a still-omitted
-    # is_ultrasound (None) on a video is rejected too, closing the model-omission
-    # bypass. Photo/PDF (is_ultrasound None, not a video) skip this branch unchanged.
-    if inp.is_ultrasound is False or (is_video and inp.is_ultrasound is None):
+    # УЗИ gate (design §"The fixes" #2, deterministic): VIDEO-ONLY. A video must
+    # POSITIVELY be a УЗИ, so both an explicit is_ultrasound=False AND a still-omitted
+    # None reject — closing the model-omission bypass. A non-video (photo/PDF) is
+    # NEVER gated here: a blood-test document answers is_ultrasound=False under the
+    # required-field schema and MUST still slot normally (design pre-mortem:
+    # required-for-all must not break the document path; that path stays unchanged).
+    if is_video and inp.is_ultrasound is not True:
         return reject(FileVerdict.NOT_AN_ULTRASOUND)
     # is_form does NOT gate a raw video clip — a clip is not a paper form (#3).
     # DOCUMENTS keep the is_form gate (a PDF заключение IS a form).

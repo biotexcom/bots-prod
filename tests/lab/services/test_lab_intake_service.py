@@ -53,7 +53,7 @@ async def test_record_video_omitted_is_ultrasound_rejected_via_file_kind(
     # Proves file_kind="video" reaches apply_slotting: a video with an OMITTED
     # is_ultrasound (None) is rejected NOT_AN_ULTRASOUND — only the video gate,
     # keyed on the CODE-supplied file_kind, produces that verdict for None.
-    svc, repo, sid = await make_intake_service(LabProgram.DONOR)
+    svc, _repo, sid = await make_intake_service(LabProgram.DONOR)
     out = await svc.record(
         send_id=sid,
         inp=SlottingInput(

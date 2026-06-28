@@ -75,7 +75,9 @@ class _StubOperator:
             snap.slots[0].panel_item,
         )
         # LAB2b: a video prompt carries an is_ultrasound judgment. "video_reject"
-        # records is_ultrasound=False → CODE gate rejects as NOT_AN_ULTRASOUND.
+        # records is_ultrasound=False → the VIDEO-only CODE gate rejects as
+        # NOT_AN_ULTRASOUND. Thread ctx.file_kind exactly as production `_run_record`
+        # does, so the file_kind-keyed gate is exercised faithfully.
         is_ultrasound: bool | None = None
         if self.mode in ("video_accept", "video_reject"):
             is_ultrasound = self.mode == "video_accept"
@@ -94,6 +96,7 @@ class _StubOperator:
                 is_ultrasound=is_ultrasound,
             ),
             operator_id=tid,
+            file_kind=ctx.file_kind,  # type: ignore[attr-defined]
         )
         yield StreamEvent(kind="end", text="done")
 
