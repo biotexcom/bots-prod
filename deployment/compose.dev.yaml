@@ -1,0 +1,54 @@
+# ===========================================
+# LAB2c — DEV-only local Telegram Bot API server (Variant A)
+# Runs ONE telegram-bot-api --local container BESIDE the host-run
+# `uvicorn --reload`, so dev handles УЗИ videos exactly like prod
+# (>20 MB downloads + on-disk file paths). The Telegram webhook still arrives
+# over the public HTTPS domain (sslip.io → Caddy → host uvicorn), unchanged.
+#
+# Path-sharing crux: in --local mode getFile returns an ABSOLUTE on-disk path
+# inside the container; the HOST uvicorn must see the same bytes at the SAME path
+# → bind-mount the host dir onto the IDENTICAL container path (${TG_BOT_API_DIR})
+# and point the server at it with --dir. Run as the host uid so the host app can
+# read AND unlink the files.
+#
+# Bring up:   docker compose --env-file .env.test -f deployment/compose.dev.yaml up -d
+# One-time dev-bot logOut + full runbook + fallback: scripts/dev_local_bot_api.md
+# ===========================================
+services:
+  telegram-bot-api:
+    image: aiogram/telegram-bot-api:latest
+    restart: unless-stopped
+    init: true
+    # Host uid:gid so the file the server writes is readable AND unlink-able by the
+    # host-run app (avoids the uid-mismatch silent-orphan trap).
+    user: "${HOST_UID}:${HOST_GID}"
+    environment:
+      TELEGRAM_API_ID: ${TELEGRAM_API_ID}
+      TELEGRAM_API_HASH: ${TELEGRAM_API_HASH}
+      TELEGRAM_LOCAL: "1"
+    # Identical-path work dir (home-dir → no sudo). If this image ignores --dir,
+    # fall back to the default /var/lib/telegram-bot-api + a one-time chown to
+    # ${HOST_UID} and set TG_BOT_API_DIR=/var/lib/telegram-bot-api
+    # (see scripts/dev_local_bot_api.md → Fallback).
+    command: ["--dir=${TG_BOT_API_DIR}", "--temp-dir=${TG_BOT_API_DIR}/temp"]
+    volumes:
+      - "${TG_BOT_API_DIR}:${TG_BOT_API_DIR}"
+    ports:
+      - "127.0.0.1:8081:8081"  # only the host uvicorn consumes it
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8081/ >/dev/null 2>&1 || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+        reservations:
+          memory: 64M
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
