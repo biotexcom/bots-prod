@@ -7,6 +7,13 @@ from libs.mcp.registry import ToolContext, all_tools, clear_registry
 from libs.models.enums import ManagerRole, Surface
 
 
+def test_record_schema_requires_is_ultrasound() -> None:
+    import lab.mcp_tools
+
+    importlib.reload(lab.mcp_tools)
+    assert "is_ultrasound" in lab.mcp_tools._RECORD_SCHEMA["required"]
+
+
 @pytest.mark.asyncio
 async def test_record_analysis_calls_service_and_returns_verdict() -> None:
     clear_registry()
@@ -35,6 +42,7 @@ async def test_record_analysis_calls_service_and_returns_verdict() -> None:
             "name_match": True,
             "is_form": True,
             "in_panel": True,
+            "is_ultrasound": False,
             "form_date": "2026-06-20",
             "seen_description": "AMH",
             "slots": [{"panel_item": "amh", "analysis_name": "AMH", "parameters": []}],

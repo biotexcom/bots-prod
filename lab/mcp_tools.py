@@ -59,7 +59,8 @@ _RECORD_SCHEMA: dict[str, Any] = {
         "is_ultrasound": {
             "type": "boolean",
             "description": (
-                "VIDEO ONLY: is this clip an ultrasound (УЗИ)? Omit for photos/PDFs."
+                "Is this file an ultrasound (УЗИ)? true for a УЗИ photo/PDF/video, "
+                "false otherwise (e.g. a blood test or a non-ultrasound video)."
             ),
         },
         "slots": {
@@ -97,6 +98,7 @@ _RECORD_SCHEMA: dict[str, Any] = {
         "name_match",
         "is_form",
         "in_panel",
+        "is_ultrasound",
         "seen_description",
         "slots",
     ],
