@@ -124,7 +124,7 @@ and `/clear`. For the exact format + integrity rules, invoke `dev-hand-off`.
 ### 4.3 `.claude/skills/dev-*/SKILL.md` (stage SKILLS — body loads on invocation)
 Each is a folder `.claude/skills/dev-<stage>/SKILL.md` with YAML frontmatter (`name`, a precise `description` that drives auto-discovery + names the stage) + the body below. Invoked by the route (`process.md`) at session start.
 - **`dev-design`** — front-of-process chain: Triage (Cynefin) → Appetite (timebox) → Discover (MANDATORY research — prior-art / today's best-practice / pitfalls via owner-confirmed parallel agents) → Define (MADR) → Clarify → Brainstorm (`superpowers:brainstorming`, options only) → Decide (weighted matrix) → Grill (`pre-mortem` + red-team + inversion) → write design doc (fixed structure + self-review) → owner approval → seed hand-off (`dev-hand-off`), `NEXT: Plan`, `/clear`. NO specs (deferred to the future specs phase). FULL content §4.3.2.
-- **`dev-plan`** — read `CLAUDE.md` + `process.md` + the design + the skill checklist IN MAIN CONTEXT (subagents forbidden); the FULL skill checklist + the **audit-trail** requirement (skills READ vs SKIPPED with one-line proof) live here; `superpowers:writing-plans` → `docs/development/plans/YYYY-MM-DD-<feature>.md` with TDD steps; re-review both specs; final task = write/refresh the spec PAIR; test-scope note (`pytest tests/call_bot tests/libs tests/potential`).
+- **`dev-plan`** — read everything IN MAIN CONTEXT in full (subagents forbidden at Plan) → skill-checklist + **audit-trail** (read/skip with one-line proof, recorded in the plan doc; approach **A** — lean mandate, not a hardcoded list) → find best library + cross-project reuse/extract-to-`libs/` (no premature abstraction) → re-review design completeness → `superpowers:writing-plans` → `docs/development/plans/<date>-<feature>.md` (zero-context TDD tasks + shift-left: typing/lint/errors/tests/logging/security/migrations/perf baked in) → self-verify the written plan against the gate checklist → test-scope → finish `NEXT: Execute`. NO specs (decision A — stay in `CLAUDE.md` until the specs phase). FULL content §4.3.3.
 - **`dev-execute`** — `superpowers:executing-plans`; task-by-task in main context; FINAL task finalizes the spec pair to match shipped code.
 - **`dev-post-work`** — STRICTLY SEQUENTIAL clean session: `/lint` → `/test-quality` → `/audit` → `/pr-review-toolkit:review-pr` → (process the review findings via `superpowers:receiving-code-review` — triage each: fix / reasoned push-back / defer) → `/commit`; subagents allowed ONLY in `review-pr` (skip+report if unavailable); then DELETE the plan + the hand-off + the backlog row (+ the design if this was its LAST phase); THEN seed the next phase's hand-off (invoke `dev-hand-off`) if one exists.
 - **`dev-hand-off`** (helper, not a stage) — the full hand-off contract (currently the most-duplicated block): what a STRONG hand-off must carry (links, 4-stage checklist + commit hashes, WHAT/LOCKED decisions, SCOPE, READ-FIRST, GOTCHAS, precise `NEXT:`, OUT-of-scope); the action rules (create / update / delete, when, by whom, the grounded Post-work seed exception); the «write only what you have context for» rule; phase-switch rules. The 4 stage skills invoke this whenever they write/update a hand-off (DRY — one source).
@@ -319,6 +319,107 @@ every outcome / edge case covered · unproven assumptions. Fix inline.
   requested).
 - Then seed the phase hand-off (invoke `dev-hand-off`), set `NEXT: Plan`, add/update the backlog
   row, commit (pre-authorized — never ask), `/clear`.
+````
+
+#### 4.3.3 `dev-plan` — FINAL SKILL.md content
+
+````markdown
+---
+name: dev-plan
+description: Run the Plan stage of the dev cycle — read everything in full, weigh the skills, study the codebase for reuse, then write a zero-context TDD plan and self-verify it before handoff. Invoke when the phase hand-off's NEXT says Plan.
+---
+
+# Plan — turn an approved design into a zero-context, verified TDD plan
+
+Runs in ONE main-context session. Subagents are FORBIDDEN at Plan (they summarize and lose
+detail) — every step here, including the plan self-review (§6), is done in main context.
+
+## 1. Read EVERYTHING first — in full, understand 100%
+READ (never skim): `CLAUDE.md` · `.claude/rules/process.md` · the design doc · every
+`.claude/rules/*.md` the design touches · the related SOURCE code + tests you will change.
+Misunderstood existing behaviour is the top cause of broken plans.
+
+## 2. Skill-checklist + audit trail (MANDATORY)
+Weigh EVERY skill relevant to the design's File Map: if relevant, READ IT IN FULL (one line —
+why); if not, skip (one line — proof). Record this audit trail in the plan doc. A plan WITHOUT
+it is REJECTED.
+- ALWAYS weigh these three (they apply to almost any code change): `context7` (current library
+  docs), `tighten-types`, `try-except`.
+- Weigh by File Map: `python-layered-architecture` + `python-design-patterns` (boundaries /
+  new abstractions), `postgres-patterns` (SQL / migrations), `async-python-patterns`
+  (gather / TaskGroup / background), `structured-logging` (events), `python-testing-strategies`
+  + `test-quality` (edge cases), `fastapi-patterns` (api/), `python-performance`,
+  `python-idioms`, `error-handling-patterns` — and ANY other relevant skill.
+
+## 3. Find the best solution + study the codebase — reuse before reinvent
+(Design picked the APPROACH; Plan picks the concrete LIBRARY / tools + the reuse strategy.)
+- **Best library first:** for any non-trivial capability, SEARCH for a maintained, best-in-class
+  library before hand-writing; evaluate it (maintained? popular / mature? secure — CVEs?
+  license? size-vs-use fit?). Security-sensitive work (crypto / auth / hashing) ALWAYS uses a
+  vetted lib. Verify the chosen lib's CURRENT API via `context7` (not model memory — it lags
+  releases).
+- **Reuse our own code:** grep the repo (the concept / verb) before authoring — reuse > rewrite.
+- **Cross-project DRY scan:** check whether another project already has this logic. If 2+
+  projects now need it (Rule of Three — the 3rd copy sharing the SAME reason to change), plan
+  the EXTRACTION to `libs/` as a task. NO premature abstraction (no speculative `libs/` move).
+- **Design for extraction:** write a NEW service behind a CLEAN interface so moving it to
+  `libs/` later is trivial — but keep it in-project until a 2nd consumer actually exists.
+
+## 4. Re-review the design — completeness
+Against the design: "what did we miss — is EVERY outcome / branch / error path covered?" Close
+every gap or open question NOW (ask the owner, one at a time) — leave NOTHING for the executor
+to guess. If planning reveals the design ITSELF is wrong, STOP and return to Design — do not
+patch around it.
+
+## 5. Write the plan — `superpowers:writing-plans`
+Invoke `superpowers:writing-plans`; write to
+`docs/development/plans/<YYYY-MM-DD>-<feature>.md` (same `<feature>` slug as the design /
+hand-off). Plan for a ZERO-CONTEXT executor — every task names exact files, the test, the run
+command, the expected output. NO placeholders ("TBD" / "handle errors" / "etc."). Structure:
+- **Context briefing** — architecture + stack; links to design / rules to read FIRST; global
+  constraints (exact limit values); the §2 skill audit trail (read / skip); out of scope.
+- **Norms & Safeguards** — naming / logging / error conventions; invariants that must never break.
+- **Clarify log** — every ambiguity → its resolution (must end with NOTHING open).
+- **Task graph** — order by dependency; mark `[P]` truly-independent tasks.
+- **Per task:** files (exact paths) · interfaces (consumes / produces, with signatures) ·
+  TDD steps (failing test in full → run cmd → expect FAIL → minimal impl → run → expect PASS →
+  commit cmd) · Definition of Done (observable, concrete example values) · risk / rollback.
+- **Spec-coverage map** — requirement → task(s); no orphan requirement, no orphan task.
+
+Shift-left — bake quality into each task so Post-work only CONFIRMS (does not repair):
+- TYPING: name the types / Protocols / signatures (passes `mypy --strict` first time; no `Any`,
+  no bare generics).
+- LINT: target the ruff families for the touched files (F E W I UP B C4 SIM RET PTH TC; +ANN/S).
+- ERRORS: per task — which exceptions it raises (hierarchy slot), narrow catches, retry policy
+  (backoff+jitter, transient-only) per outbound I/O, bilingual fallback + logger.exception
+  (no silent failure).
+- TESTS: per task name the test(s) at the right layer (unit / integration / E2E), happy AND
+  failure path, edge cases parametrized.
+- LOGGING: name the structured events (flow_run_id + *_started / *_completed).
+- SECURITY: input validation, no SQL interpolation, secrets only in env.
+- MIGRATIONS: backward-compatible (expand→migrate→contract; two deploys for rename/drop) +
+  tested rollback.
+- PERFORMANCE: explicit budget on perf-sensitive paths (≤500ms UI; no O(n²)).
+
+## 6. Self-verify the WRITTEN plan (gate — before handoff)
+Re-read the finished plan yourself, with fresh eyes, against this checklist (main context — no
+subagent):
+- CONSISTENCY: every design decision → a task; terminology matches the design + existing code.
+- COMPLETENESS: coverage map has no orphans; every branch / error has a task + test; nothing open.
+- GRANULARITY: each task independently testable + reviewer-rejectable; no mega-step; no placeholder.
+- DEPENDENCY: topological order valid; every `[P]` truly independent; two-deploy migrations split.
+- TESTABILITY: each task states exact test + run cmd + expected output; tests pin the requirement.
+- FRESH-EXECUTOR: a zero-context engineer could follow it without a question.
+- SAFETY: each risky task has a rollback; irreversible actions flagged for a human checkpoint.
+Fix every finding before handoff.
+
+## 7. Test scope
+Default `pytest tests/call_bot tests/libs tests/potential` (~15s); full `pytest tests/` when the
+change is cross-cutting.
+
+## 8. Finish
+Seed / refresh the phase hand-off (invoke `dev-hand-off`), set `NEXT: Execute`, update the
+backlog row, commit (pre-authorized — never ask), `/clear`.
 ````
 
 ### 4.4 `docs/development/backlog.md` (data)
