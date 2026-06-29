@@ -305,6 +305,9 @@ and list the rest as follow-up phases.
 package, and what is SHARED (2+ projects → `libs/`). Think the scaling path; read
 `python-layered-architecture` + `python-design-patterns` BEFORE settling boundaries or new
 abstractions. Scalable patterns up front (no later rewrite); NO speculative abstraction (YAGNI).
+**PROPOSE the folder / package layout to the OWNER and get approval (research current
+best-practice layouts per §3 BEFORE proposing). Never scaffold a folder/package unconfirmed —
+Design only proposes; the structure is created later (Execute) per the approved plan.**
 
 ## 10. Self-review (you do it; a subagent may do it independently on big designs)
 Check the doc for: duplication · bottlenecks (perf / contention / single point of failure) ·
