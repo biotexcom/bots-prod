@@ -123,7 +123,7 @@ and `/clear`. For the exact format + integrity rules, invoke `dev-hand-off`.
 
 ### 4.3 `.claude/skills/dev-*/SKILL.md` (stage SKILLS — body loads on invocation)
 Each is a folder `.claude/skills/dev-<stage>/SKILL.md` with YAML frontmatter (`name`, a precise `description` that drives auto-discovery + names the stage) + the body below. Invoked by the route (`process.md`) at session start.
-- **`dev-design`** — `superpowers:brainstorming`; draft BOTH specs (manager behaviour + system) of every touched feature; write `docs/development/plans/YYYY-MM-DD-<feature>-design.md`; seed hand-off (invoke `dev-hand-off`); `/clear`.
+- **`dev-design`** — front-of-process chain: Triage (Cynefin) → Appetite (timebox) → Discover (prior-art incl. web + scale-vs-YAGNI) → Define (MADR) → Clarify → Brainstorm (`superpowers:brainstorming`, options only) → Decide (weighted matrix) → Grill (`pre-mortem` + red-team + inversion) → write design doc (fixed structure + self-review) → owner approval → seed hand-off (`dev-hand-off`), `NEXT: Plan`, `/clear`. NO specs (deferred to the future specs phase). FULL content §4.3.2.
 - **`dev-plan`** — read `CLAUDE.md` + `process.md` + the design + the skill checklist IN MAIN CONTEXT (subagents forbidden); the FULL skill checklist + the **audit-trail** requirement (skills READ vs SKIPPED with one-line proof) live here; `superpowers:writing-plans` → `docs/development/plans/YYYY-MM-DD-<feature>.md` with TDD steps; re-review both specs; final task = write/refresh the spec PAIR; test-scope note (`pytest tests/call_bot tests/libs tests/potential`).
 - **`dev-execute`** — `superpowers:executing-plans`; task-by-task in main context; FINAL task finalizes the spec pair to match shipped code.
 - **`dev-post-work`** — STRICTLY SEQUENTIAL clean session: `/lint` → `/test-quality` → `/audit` → `/pr-review-toolkit:review-pr` → `/commit`; subagents allowed ONLY in `review-pr` (skip+report if unavailable); then DELETE the plan + the hand-off + the backlog row; THEN seed the next phase's hand-off (invoke `dev-hand-off`) if one exists.
@@ -210,6 +210,96 @@ Open the EXISTING file (do not recreate it):
 WHEN to create (end of Design) → `dev-design`. WHEN to delete + seed the next phase (Post-work)
 → `dev-post-work`. This skill owns the FORMAT (including how a seeded hand-off looks) + integrity.
 ```
+
+#### 4.3.2 `dev-design` — FINAL SKILL.md content
+
+````markdown
+---
+name: dev-design
+description: Run the Design stage of the dev cycle — frame the problem, choose an approach, pressure-test it, and write the design doc. Invoke at the start of a Design session (the phase hand-off's NEXT says Design, or it is a new un-seeded phase).
+---
+
+# Design — frame the problem, choose, pressure-test, write the doc
+
+Run all steps in ONE session (no `/clear` between them — they share context).
+SCALE every step to the problem (see Triage): a trivial change runs this in minutes; a big one
+earns the full chain. Do NOT ritualize small work.
+
+## 1. Triage — one line (Cynefin lens)
+Is this TRIVIAL (obvious, one clear way) or NON-TRIVIAL?
+- TRIVIAL → short path: Define (§4) + a one-paragraph approach → brief doc (§9) → finish (§11).
+  Skip Discover depth / matrix / Grill.
+- NON-TRIVIAL → run the full chain below.
+
+## 2. Appetite — set the timebox FIRST
+Decide how much this problem is worth (a few hours / a day) BEFORE researching. That budget
+caps Discover so it cannot balloon.
+
+## 3. Discover (within the timebox)
+- Prior art (MANDATORY on the full chain; only the TRIVIAL short-path skips it): search the
+  WEB / OSS for how others solved this AND our own codebase. For each near-miss: how close?
+  why insufficient? reuse or build? Depth is capped by the appetite.
+- Constraints: hard (must) vs soft (nice) — tech, time, data, deps.
+- Scale: tag each design pressure FOUNDATIONAL (build the seam now) or SPECULATIVE (defer — YAGNI).
+- Stop at the timebox; carry open questions to Define.
+
+## 4. Define — compress to one problem statement (MADR shape)
+- Context: 2-3 sentences (or a question).
+- Decision drivers: the qualities / constraints / forces (these become the scoring criteria).
+- Success criteria: how we will know it worked.
+- Out of scope: what we are NOT solving.
+
+## 5. Clarify — resolve ambiguity BEFORE brainstorming
+List every unclear / open point in the statement. Resolve each: ASK the owner (one question at a
+time) or dig back into Discover. Never brainstorm on a fuzzy problem.
+
+## 6. Brainstorm — generate options ONLY
+The problem is already framed (§3-5) — do NOT re-run problem discovery. Invoke
+`superpowers:brainstorming` solely for its solution work: propose 2-3 approaches to the DEFINED
+problem and use its approval discipline. (Write the doc yourself per §9 — our path + structure.)
+
+## 7. Decide — weighted matrix (when ≥3 options AND ≥4 criteria)
+Criteria (from the decision drivers) + weights summing to 100, SET BEFORE scoring. Score each
+option 1-5, multiply, sum, sensitivity-check the top weights. For a 2-option or one-dominant-
+criterion call, skip the matrix — just state the reason.
+
+## 8. Grill — pressure-test the CHOSEN option (before writing the doc)
+Invoke `pre-mortem` (failure-imagination: "it is 3 months later and this failed — why?", ≥5 causes).
+Then add:
+- Red-team: argue as a hostile reviewer / future maintainer — "what happens when
+  <concurrency / scale / bad input / partial failure>?"
+- Inversion: what would guarantee failure? are we doing any of it?
+For each risk: mitigate now / accept / defer. If something is unanswerable → loop back to
+Define; do NOT proceed.
+
+## 9. Write the design doc
+Path: `docs/development/plans/<YYYY-MM-DD>-<feature>-design.md` (date = today; `<feature>` =
+short kebab-case slug, reused as the hand-off filename stem). Structure:
+```
+# <feature> — design
+## 1. Problem            (Define: context + drivers + success + out-of-scope)
+## 2. Decision           (options + weighted matrix → chosen, with the "why")
+## 3. Changes — overview  (TABLE: №, what changes, files)
+## 4. Detail             (per change: 4.1, 4.2, 4.3 …)
+## 5. Grill results      (pre-mortem / red-team findings + mitigations)
+## 6. Self-review        (record that the self-review passed)
+## 7. Out of scope
+```
+**MANDATORY: split big work into clear medium phases. A super-large monolithic design is
+FORBIDDEN.** If §3 spans many independent changes, decompose into phases, design the FIRST,
+and list the rest as follow-up phases.
+
+## 10. Self-review (you do it; a subagent may do it independently on big designs)
+Check the doc for: duplication · bottlenecks (perf / contention / single point of failure) ·
+ambiguous wording · contradictions between sections · scope (too big? → split into phases) ·
+every outcome / edge case covered · unproven assumptions. Fix inline.
+
+## 11. Finish
+- Present the design doc to the OWNER; proceed ONLY after approval (revise + re-review if changes
+  requested).
+- Then seed the phase hand-off (invoke `dev-hand-off`), set `NEXT: Plan`, add/update the backlog
+  row, commit (pre-authorized — never ask), `/clear`.
+````
 
 ### 4.4 `docs/development/backlog.md` (data)
 - The per-area tables verbatim from today's `development-plan.md` §Backlog: `call_bot`, `potential`, `ad_telegram`, `ad_whatsapp`, `qa`, `infra`, `medtrack` (with their group headers/notes).
