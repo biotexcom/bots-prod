@@ -10,7 +10,7 @@ import structlog
 from claude_agent_sdk import create_sdk_mcp_server, tool
 from claude_agent_sdk.types import McpSdkServerConfig
 
-from libs.mcp.registry import AssistantTool, ToolContext, all_tools
+from libs.llm.mcp.registry import AssistantTool, ToolContext, all_tools
 
 logger = structlog.get_logger(__name__)
 

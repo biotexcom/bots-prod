@@ -5,7 +5,7 @@ from typing import Any
 
 import pytest
 
-from libs.mcp.registry import (
+from libs.llm.mcp.registry import (
     AssistantTool,
     ToolContext,
     ToolResult,

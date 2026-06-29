@@ -3,7 +3,7 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-from libs.mcp.registry import ToolContext, all_tools, clear_registry
+from libs.llm.mcp.registry import ToolContext, all_tools, clear_registry
 from libs.models.enums import ManagerRole, Surface
 
 

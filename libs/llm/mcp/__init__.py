@@ -1,4 +1,4 @@
-from libs.mcp.registry import (
+from libs.llm.mcp.registry import (
     AssistantTool,
     ToolContext,
     ToolResult,
@@ -6,7 +6,7 @@ from libs.mcp.registry import (
     all_tools,
     register_tool,
 )
-from libs.mcp.server import build_assistant_server
+from libs.llm.mcp.server import build_assistant_server
 
 __all__ = [
     "AssistantTool",

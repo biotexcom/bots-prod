@@ -6,14 +6,14 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
-from libs.mcp.registry import (
+from libs.llm.mcp.registry import (
     AssistantTool,
     ToolContext,
     ToolResult,
     clear_registry,
     register_tool,
 )
-from libs.mcp.server import build_assistant_server
+from libs.llm.mcp.server import build_assistant_server
 from libs.models.enums import ManagerRole
 
 
@@ -62,7 +62,7 @@ async def test_server_side_role_recheck_blocks(
     _tool("report_potential", frozenset({ManagerRole.OWNER}), run)
     # Build for OWNER (tool visible), then invoke its handler with the OWNER ctx
     # to prove the in-handler re-check (double lock) allows the legitimate role.
-    from libs.mcp import server as srv
+    from libs.llm.mcp import server as srv
 
     captured: dict[str, Any] = {}
     monkeypatch.setattr(
@@ -83,7 +83,7 @@ async def test_server_side_role_recheck_denies(monkeypatch: pytest.MonkeyPatch) 
     # the handler, the in-handler re-check refuses and never calls run().
     run = AsyncMock(return_value={"content": [{"type": "text", "text": "ok"}]})
     _tool("owner_only", frozenset({ManagerRole.OWNER}), run)
-    from libs.mcp import server as srv
+    from libs.llm.mcp import server as srv
 
     captured: dict[str, Any] = {}
     monkeypatch.setattr(
@@ -110,7 +110,7 @@ async def test_tool_crash_is_logged_and_returns_is_error(
     # return is_error, else the bot fails silently (error-handling.md §3).
     run = AsyncMock(side_effect=KeyError("boom"))
     _tool("report_potential", frozenset(ManagerRole), run)
-    from libs.mcp import server as srv
+    from libs.llm.mcp import server as srv
 
     captured: dict[str, Any] = {}
     monkeypatch.setattr(
@@ -131,7 +131,7 @@ async def test_tool_crash_is_logged_and_returns_is_error(
 
 # ---- MED0 D4: two-axis (role + surface) visibility -----------------------------
 
-from libs.mcp.server import _tool_visible  # noqa: E402
+from libs.llm.mcp.server import _tool_visible  # noqa: E402
 from libs.models.enums import Surface  # noqa: E402
 
 

@@ -4,12 +4,12 @@ from collections.abc import Callable
 from unittest.mock import AsyncMock, MagicMock
 
 from libs.llm.engine.document_reader import DocumentFacts
-from libs.mcp.registry import ToolContext, all_tools, clear_registry
+from libs.llm.mcp.registry import ToolContext, all_tools, clear_registry
 from libs.models.enums import ManagerRole, Surface
 
 
 def test_read_file_registers_with_caller_surfaces() -> None:
-    import libs.mcp.tools.read_file as rf
+    import libs.llm.mcp.tools.read_file as rf
 
     # Initial import may already have registered the tool (collection order);
     # clear THEN reload so the module's register_tool runs exactly once.
@@ -26,7 +26,7 @@ def test_read_file_registers_with_caller_surfaces() -> None:
 async def test_read_file_run_resolves_service_from_container(
     make_tool_context: Callable[..., ToolContext],
 ) -> None:
-    import libs.mcp.tools.read_file as rf
+    import libs.llm.mcp.tools.read_file as rf
 
     # Initial import may already have registered the tool (collection order);
     # clear THEN reload so the module's register_tool runs exactly once.

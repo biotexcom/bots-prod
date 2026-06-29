@@ -18,7 +18,7 @@ import structlog
 from lab.models.snapshot import Parameter
 from lab.services.lab_intake_service import LabIntakeService
 from lab.services.slotting import SlotDecision, SlottingInput
-from libs.mcp.registry import (
+from libs.llm.mcp.registry import (
     AssistantTool,
     ToolContext,
     ToolResult,

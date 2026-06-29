@@ -7,11 +7,11 @@ def test_importing_intake_provider_registers_tools() -> None:
     # registry regardless of what other tests already imported.
     import lab.mcp_tools
     import lab.providers.intake
-    import libs.mcp.tools.read_file
-    from libs.mcp.registry import all_tools, clear_registry
+    import libs.llm.mcp.tools.read_file
+    from libs.llm.mcp.registry import all_tools, clear_registry
 
     clear_registry()
-    importlib.reload(libs.mcp.tools.read_file)
+    importlib.reload(libs.llm.mcp.tools.read_file)
     importlib.reload(lab.mcp_tools)
 
     names = {t.name for t in all_tools()}

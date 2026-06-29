@@ -14,7 +14,7 @@ from aiogram.exceptions import TelegramAPIError
 from aiogram.types import BufferedInputFile
 
 from libs.common.report_window import validate_window
-from libs.mcp.registry import (
+from libs.llm.mcp.registry import (
     AssistantTool,
     ToolContext,
     ToolResult,

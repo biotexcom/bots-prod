@@ -5,7 +5,7 @@ from unittest.mock import MagicMock
 import pytest
 
 from libs.llm.engine.claude_process_manager import ClaudeProcessManager
-from libs.mcp.registry import ToolContext, clear_registry
+from libs.llm.mcp.registry import ToolContext, clear_registry
 from libs.models.enums import ManagerRole
 
 

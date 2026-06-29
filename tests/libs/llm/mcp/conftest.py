@@ -5,7 +5,7 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from libs.mcp.registry import ToolContext
+from libs.llm.mcp.registry import ToolContext
 from libs.models.enums import ManagerRole, Surface
 
 

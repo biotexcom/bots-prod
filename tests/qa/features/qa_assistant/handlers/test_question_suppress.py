@@ -8,7 +8,7 @@ from unittest.mock import AsyncMock, patch
 
 import pytest
 
-from libs.mcp.registry import ToolContext, ToolSignals
+from libs.llm.mcp.registry import ToolContext, ToolSignals
 from libs.models.enums import ManagerRole
 from qa.features.qa_assistant.handlers.handler import on_question_logic
 from qa.features.qa_assistant.states import QASg

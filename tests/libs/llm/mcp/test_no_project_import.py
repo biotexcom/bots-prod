@@ -10,7 +10,7 @@ _FORBIDDEN = re.compile(
 
 
 def test_libs_mcp_has_no_feature_project_import() -> None:
-    mcp_dir = pathlib.Path(__file__).resolve().parents[3] / "libs" / "mcp"
+    mcp_dir = pathlib.Path(__file__).resolve().parents[4] / "libs" / "llm" / "mcp"
     offenders = [
         p.name
         for p in mcp_dir.glob("*.py")

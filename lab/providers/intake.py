@@ -1,7 +1,7 @@
 """Lab-operator intake DI (design §1.2) — the operator manager + LabIntakeService,
 plus the LIVE tool registration MED0 deferred.
 
-The module-top imports of `lab.mcp_tools` and `libs.mcp.tools.read_file` trigger
+The module-top imports of `lab.mcp_tools` and `libs.llm.mcp.tools.read_file` trigger
 their self-registration (MED0 ships neither live in prod; LAB2 is the first caller
 surface). `LabIntakeService` is APP-scoped because the MCP `record_analysis` tool
 resolves it from `ctx.container` = the APP parent AFTER the request closed (the
@@ -16,7 +16,7 @@ from dishka import AsyncContainer, Provider, Scope, provide
 from redis.asyncio import Redis
 
 import lab.mcp_tools  # noqa: F401 — triggers record_analysis + mark_collected
-import libs.mcp.tools.read_file  # noqa: F401 — triggers read_file (unregistered in MED0)
+import libs.llm.mcp.tools.read_file  # noqa: F401 — triggers read_file (unregistered in MED0)
 from lab.repositories.lab_repo import LabRepository
 from lab.services.lab_intake_service import LabIntakeService
 from libs.core.config import Settings

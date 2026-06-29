@@ -19,12 +19,12 @@ from claude_agent_sdk.types import (
 
 from libs.llm.engine.claude_pool import DEFAULT_POOL, ClaudePool
 from libs.llm.engine.redis_session_store import RedisSessionStore
-from libs.mcp import build_assistant_server
+from libs.llm.mcp import build_assistant_server
 
 if TYPE_CHECKING:
     from claude_agent_sdk.types import SessionStore
 
-    from libs.mcp import ToolContext
+    from libs.llm.mcp import ToolContext
 
 logger = structlog.get_logger(__name__)
 

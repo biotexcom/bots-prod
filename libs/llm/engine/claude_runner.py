@@ -26,7 +26,7 @@ from libs.templates.waiting_phrases import (
 
 if TYPE_CHECKING:
     from libs.llm.engine.claude_process_manager import ClaudeProcessManager
-    from libs.mcp import ToolContext
+    from libs.llm.mcp import ToolContext
 
 logger = structlog.get_logger(__name__)
 

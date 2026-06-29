@@ -20,7 +20,7 @@ from typing import Any
 import structlog
 
 from libs.llm.engine.document_reader import DocumentReaderService
-from libs.mcp.registry import AssistantTool, ToolContext, ToolResult, register_tool
+from libs.llm.mcp.registry import AssistantTool, ToolContext, ToolResult, register_tool
 from libs.models.enums import Surface
 
 logger = structlog.get_logger(__name__)

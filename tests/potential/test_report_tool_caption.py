@@ -10,7 +10,7 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
-from libs.mcp.registry import ToolContext, ToolSignals
+from libs.llm.mcp.registry import ToolContext, ToolSignals
 from libs.models.enums import ManagerRole
 from potential.errors import ReportBuildError
 from potential.mcp_tools import _run

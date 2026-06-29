@@ -7,7 +7,7 @@ from unittest.mock import AsyncMock, MagicMock
 import pytest
 
 from libs.llm.engine import claude_runner
-from libs.mcp.registry import ToolContext
+from libs.llm.mcp.registry import ToolContext
 from libs.models.enums import ManagerRole
 
 
