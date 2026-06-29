@@ -4,7 +4,7 @@
 **Date:** 2026-06-29
 **Sequence:** phase 4 of the repo restructure (after `libs/` reorg → `apps/` move → `docs/`+process-rules). Do AFTER `libs/` reorg to avoid editing `libs/config.py` + the engine twice; otherwise independent.
 **Scope:** give every LLM brain ONE repo-root home `ai/`, simplify the engine to load brains by path (no build script, no per-bundle `.git`, no generated bundles). Move ALL current brains — incl. the qa assistant. The brains' CONTENT is unchanged (pure relocation + engine wiring).
-**Out of scope:** `docs/` inversion to `docs/system/<proj>/`; dissolving the (now-deleted) spec rules into the `dev-*` stage skills + a path-map rule; the `others/` repo-root catch-all; `doctor-operator` (unwired draft — moves with MED-DOC). See §11.
+**Out of scope:** `docs/` inversion to `docs/system/<proj>/`; dissolving the spec rules (KEPT in `CLAUDE.md`, NOT deleted — owner reversal 2026-06-29) into the `dev-*` stage skills + a path-map rule (future `specs.md` pass); the `others/` repo-root catch-all; `doctor-operator` (unwired draft — moves with MED-DOC). See §11.
 
 ---
 
@@ -24,7 +24,7 @@ Today: brain sources scattered across `docs/**/system/normalizer/`, `docs/libs/v
 - **Canonical layout per surface:** `CLAUDE.md` (main prompt) + `.claude/rules/*.md` (extra fragments). qa adds per-project skill folders (below). No `settings.json` in `ai/` — permissions are programmatic (§5).
 - **No build, no `.git`, no bundles.** The engine reads the source folder and injects it: `system_prompt` from the brain files + `setting_sources=[]` (isolation) — verified §6. All 3 scripts deleted.
 - **qa is IN this phase.** Its skills are authored directly in `ai/surfaces/qa-assistant/<proj>/skills/<feature>/SKILL.md` (one folder per project = one local PLUGIN, loaded via the SDK `plugins` option, auto-namespaced `<proj>:<feature>`). NO `plugins/` folder in the path, NO `specs-index` (skill descriptions ARE the table of contents). `setup_qa_assistant.sh` deleted.
-- **The CLAUDE.md spec-sync block (§37 SPEC SYNC / §39 ENGLISH SKILLS / §40 ASSISTANT DELIVERY) is DELETED entirely** (owner: it is redundant as an eager block). Its mechanical enforcement survives in the drift-lock tests (repointed to `ai/`, §7). Re-homing its authoring guidance into the `dev-*` stage skills = the docs pass (out of scope).
+- **The CLAUDE.md spec-sync block is KEPT — DO NOT DELETE it** (owner DECISION REVERSED 2026-06-29; supersedes the earlier "delete entirely / option B"). The docs-process-rules phase moved these blocks into `CLAUDE.md` `## Spec sync` (deferred to a future `.claude/rules/specs.md`); ai/ brain bundles leaves the spec governance in place. CAVEAT: the **ASSISTANT DELIVERY** block describes `setup_qa_assistant.sh`, which THIS phase deletes — so UPDATE that block's mechanics wording (point it at the `ai/surfaces/qa-assistant/` loader) rather than delete the spec rules. SPEC SYNC + ENGLISH SKILLS prose stays as-is.
 - **Engine is ONE class** (`ClaudeProcessManager`), already parametrized per surface by `cwd` + flags. Only `_build_options` + `SurfaceConfig` change. No second engine.
 - **Shared fragments** live once in `ai/common/rules/` and are referenced by path in each surface's config (concatenated into the prompt). `messaging.md` + `purchase-control.md` move now.
 
@@ -125,10 +125,10 @@ One impl detail to confirm with a 10-min LAB spike at Execute: per-project plugi
 
 ## 7. CLAUDE.md + tests
 
-- **`CLAUDE.md`:** DELETE the spec-sync block — §37 (SPEC SYNC), §39 (ENGLISH SKILLS + RU/UZ), §40 (ASSISTANT DELIVERY). Nothing replaces it in `CLAUDE.md` this phase. (Consequence: the "manager+system spec pair" + skill-authoring-style prose leaves governance until the docs pass re-homes it into `dev-*` — flagged in §9.)
-- **Drift-lock tests `tests/libs/docs/*`:** repoint from `docs/<proj>/*.md` to `ai/surfaces/qa-assistant/<proj>/skills/*/SKILL.md` (the English-only / banner / no-dup checks keep enforcing the style mechanically). Update `SKILL_PROJECTS` source if it points at `docs/`.
+- **`CLAUDE.md`:** KEEP the spec-sync block (owner reversal 2026-06-29 — see §2). The SPEC SYNC + ENGLISH SKILLS governance stays in `CLAUDE.md` `## Spec sync`. The ONLY edit allowed here is UPDATING the **ASSISTANT DELIVERY** block's mechanics wording (it references `setup_qa_assistant.sh`, which this phase deletes) to describe the new `ai/surfaces/qa-assistant/` loader — NOT deleting the spec rules. Full re-homing into `dev-*` / a `specs.md` is still the docs pass (out of scope).
+- **Drift-lock tests `tests/libs/docs/*`:** repoint the qa skill paths from the generated `qa-assistant/.claude/skills/*` to `ai/surfaces/qa-assistant/<proj>/skills/*/SKILL.md` if/where they assert on the moved skill files (the English-only / banner / no-dup checks keep enforcing the style mechanically). The manager-spec sources in `docs/<proj>/*.md` do NOT move; `SKILL_PROJECTS` over `docs/` is unaffected. This repoint is independent of the (now-cancelled) spec-block deletion.
 
-This is the only `CLAUDE.md` touch + the test repoint — both required because qa physically moves.
+This is the test repoint + the ASSISTANT-DELIVERY mechanics wording update — both because qa physically moves. The spec-sync governance itself is NOT removed.
 
 ---
 
@@ -149,7 +149,7 @@ libs/config.py                          → brain paths → ai/…
 ## 9. Risks / gotchas
 
 - **Delivery mechanism change is behaviour-adjacent.** Filesystem auto-load → explicit `system_prompt`/`plugins` must reproduce the exact effective prompt + tools. Mitigation: a per-surface test asserting the assembled `system_prompt` equals the old concatenation and the tool set matches.
-- **Deleting the spec block drops governance prose** (the manager/system pair mandate + English-skills/RU-UZ authoring rules) from `CLAUDE.md`. The drift-lock TESTS still enforce the style mechanically; the prose re-homes into `dev-*` in the docs pass. Owner-accepted (option B). Flagged so it is not a silent loss.
+- **Spec block is KEPT, not deleted** (owner reversal 2026-06-29). The manager/system pair mandate + English-skills/RU-UZ authoring rules stay in `CLAUDE.md` `## Spec sync`; the drift-lock TESTS still enforce the style. Watch-out: the ASSISTANT-DELIVERY block names `setup_qa_assistant.sh` (deleted this phase) — update that block's mechanics wording to the `ai/` loader so it does not go stale; do NOT remove the spec governance.
 - **`setting_sources=[]` does not block everything** — managed policy, `~/.claude.json`, auto-memory still load. Set `CLAUDE_CODE_DISABLE_AUTO_MEMORY=1` in the bot env. ([SDK page](https://code.claude.com/docs/en/agent-sdk/claude-code-features))
 - **Old gitignored bundles** (`potential-normalizer/` etc. at repo root) must be removed on LAB/prod after the move — the deploy no longer creates them.
 - **Normalizer rule order** preserved by the `1-…7-` prefix; verify the concatenated prompt matches today's CLAUDE.md + rules order.
@@ -163,7 +163,7 @@ libs/config.py                          → brain paths → ai/…
 - `ai/{common,surfaces,mcp}` exists, tracked in git; all brains (incl. qa) moved per §4.
 - Each surface loads via the engine's `system_prompt` + `setting_sources=[]` (qa adds `plugins`); a per-surface test asserts prompt + tools match the pre-move behaviour.
 - All 3 `setup_*.sh` deleted; Dockerfile runs no build step; no per-bundle `.git`.
-- `CLAUDE.md` spec-sync block (§37/39/40) gone; drift-lock tests repointed to `ai/` and green.
+- `CLAUDE.md` spec-sync block KEPT (owner reversal — not deleted); only the ASSISTANT-DELIVERY mechanics wording updated to the `ai/` loader; drift-lock tests repointed where qa skills physically moved and green.
 - `libs/config.py` / `.env.test` / `.gitignore` re-pointed; full suite green (`pytest tests/`).
 - No brain CONTENT changed (diff = relocation + engine wiring + the deletions/repoints above).
 
@@ -172,7 +172,7 @@ libs/config.py                          → brain paths → ai/…
 ## 11. Out of scope
 
 - `docs/` inversion to two roots `development/` + `system/<proj>/**` (+ `docs/system/libs/logging/logging-events.md`) — docs pass.
-- Re-homing the deleted spec-sync guidance into the `dev-*` stage skills (Design forms → Plan expands → Execute writes → Post-work verifies) + a path-map rule — docs pass.
+- Re-homing the (KEPT, not deleted) spec-sync guidance into the `dev-*` stage skills (Design forms → Plan expands → Execute writes → Post-work verifies) + a path-map rule — future `specs.md` docs pass.
 - The `others/` repo-root catch-all (e.g. `contacts/`) — separate restructure item.
 - `doctor-operator` (unwired draft `docs/lab/system/normalizer/doctor-operator.md`) — moves with MED-DOC.
 - Any change to brain CONTENT, the report builder, or MCP tools.
