@@ -84,10 +84,11 @@ loaded only when that stage runs — invoke it.
 ## Cycle (MANDATORY)
 Every feature moves through four stages, each in a FRESH `/clear`'d session:
 **Design → Plan → Execute → Post-work.**
-End EVERY stage by updating the phase hand-off and committing it — pre-authorized, never ask.
 
-## At session start (MANDATORY, in order)
+## At session START (MANDATORY, in order)
 1. Open the phase hand-off `docs/development/handoff/<phase>.md` (unsure which? list that dir).
+   No hand-off yet → it's a NEW, un-seeded phase: read `docs/development/backlog.md`, then
+   invoke `dev-design`. The hand-off is created WHEN Design completes (not before).
 2. Read its `NEXT:` line → that is your stage.
 3. Invoke the matching Skill below and follow it EXACTLY before acting.
 
@@ -99,14 +100,19 @@ End EVERY stage by updating the phase hand-off and committing it — pre-authori
 | Execute | `dev-execute` |
 | Post-work | `dev-post-work` |
 
-Every stage ENDS by updating the phase hand-off `docs/development/handoff/<phase>.md`.
-For its required format + create/update/delete rules, invoke `dev-hand-off`.
+## At session END (MANDATORY)
+Update the phase hand-off — invoke `dev-hand-off` for the exact format: tick the finished
+stage + its commit hash, set `NEXT:` to the next stage, refresh the backlog row. Commit —
+pre-authorized, never ask. Then `/clear`.
 
 ## Where things live
 - Backlog (pending work ONLY): `docs/development/backlog.md`
 - Active designs + plans: `docs/development/plans/`
 - Active hand-offs: `docs/development/handoff/`
-- Completed phases: `git log` — no backlog row, no hand-off file.
+- Lifecycle: design / plan / hand-off are EPHEMERAL — at a phase's Post-work, its
+  plan + hand-off + backlog row are deleted; a design is deleted at its LAST phase's
+  Post-work (multi-phase designs survive until every phase is done). Completed work
+  = `git log` — no files kept.
 
 ## Hard boundaries (MANDATORY)
 - `.claude/rules/*`, `CLAUDE.md`, `.claude/settings.json`, `.claude/hooks/*` are READ-ONLY.
