@@ -1,0 +1,52 @@
+# Development Process — route (read FIRST, every session)
+
+Thin, always-loaded spine of the dev cycle. Per-stage detail lives in a Skill,
+loaded only when that stage runs — invoke it.
+
+## Cycle (MANDATORY)
+Every feature moves through four stages, each in a FRESH `/clear`'d session:
+**Design → Plan → Execute → Post-work.**
+
+## At session START (MANDATORY, in order)
+1. Open the phase hand-off `docs/development/handoff/<phase>.md` (unsure which? list that dir).
+   No hand-off yet → it's a NEW, un-seeded phase: read `docs/development/backlog.md`, then
+   invoke `dev-design`. The hand-off is created WHEN Design completes (not before).
+2. Read its `NEXT:` line → that is your stage.
+3. Invoke the matching Skill below and follow it EXACTLY before acting.
+
+## Stage → Skill
+| Your stage | Invoke |
+|---|---|
+| Design | `dev-design` |
+| Plan | `dev-plan` |
+| Execute | `dev-execute` |
+| Post-work | `dev-post-work` |
+
+## At session END (MANDATORY)
+Update the phase hand-off and its backlog row — at Post-work, DELETE them + seed the next phase
+instead — then commit (pre-authorized — never ask) and `/clear`. For the exact create / update /
+delete + integrity rules, invoke `dev-hand-off`.
+Also surface to the owner any rule/skill improvement you noticed this stage (unused / stale /
+contradictory / would-help-adherence) — PROPOSE it, never apply (see `CLAUDE.md` «owner-governed»).
+
+## Where things live
+- Backlog (pending work ONLY): `docs/development/backlog.md`
+- Active designs + plans: `docs/development/plans/`
+- Active hand-offs: `docs/development/handoff/`
+- Lifecycle: design / plan / hand-off are EPHEMERAL — at a phase's Post-work, its
+  plan + hand-off + backlog row are deleted; a design is deleted at its LAST phase's
+  Post-work (multi-phase designs survive until every phase is done). Completed work
+  = `git log` — no files kept.
+- **Orphan sweep (keep the tree clean):** every file in `docs/development/plans/` +
+  `docs/development/handoff/` MUST be reachable from a `backlog.md` row. A design / plan /
+  hand-off with NO backlog row referencing it is an ORPHAN (its phase finished but the file
+  was not deleted) → DELETE it; `git log` is the archive. Post-work runs this sweep; a fresh
+  session may also delete any orphan it spots.
+
+## Hard boundaries (MANDATORY)
+- `.claude/rules/*`, `CLAUDE.md`, `.claude/settings.json`, `.claude/hooks/*` are READ-ONLY.
+  The cycle edits ONLY `docs/development/**` (pre-authorized). Exception: an owner-authorized
+  restructure phase may edit rules — by explicit owner sign-off only, never routine.
+- Subagents FORBIDDEN for the WORK of Design / Plan / Execute (they summarize + lose detail) —
+  author and self-review in main context. EXCEPTIONS: read-only RESEARCH agents at Design
+  (`dev-design §3` Discover), and `/pr-review-toolkit:review-pr` at Post-work.
