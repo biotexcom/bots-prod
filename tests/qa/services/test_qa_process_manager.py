@@ -1,6 +1,6 @@
 """QA-side contract of the shared Claude engine (SDK boundary).
 
-The engine internals are locked in tests/libs/services/test_claude_process_manager.py;
+The engine internals are locked in tests/libs/llm/engine/test_claude_process_manager.py;
 here only the QA-specific configuration mapping (Skill tool, uncapped turns) and
 the StreamEvent value-object contract are asserted.
 """

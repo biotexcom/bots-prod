@@ -7,7 +7,7 @@ from qa.features.qa_assistant.handlers.handler import on_question_logic
 from qa.features.qa_assistant.states import QASg
 
 # run_once owns the transient placeholder + animation (covered by
-# tests/libs/services/test_claude_runner.py). These tests patch it to return a
+# tests/libs/llm/engine/test_claude_runner.py). These tests patch it to return a
 # canned (text, error) so on_question_logic's render/lock logic is isolated.
 _RUN_ONCE = "qa.features.qa_assistant.handlers.handler.run_once"
 

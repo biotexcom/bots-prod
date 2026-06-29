@@ -1,4 +1,4 @@
-"""Tests for libs/bot_info.py::setup_bot_info — get+compare before set."""
+"""Tests for libs/telegram/bot_info.py::setup_bot_info — get+compare before set."""
 
 from unittest.mock import AsyncMock, MagicMock
 

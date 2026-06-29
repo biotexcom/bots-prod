@@ -16,4 +16,6 @@ def test_libs_mcp_has_no_feature_project_import() -> None:
         for p in mcp_dir.glob("*.py")
         if _FORBIDDEN.search(p.read_text(encoding="utf-8"))
     ]
-    assert offenders == [], f"libs/mcp must not import feature projects: {offenders}"
+    assert offenders == [], (
+        f"libs/llm/mcp must not import feature projects: {offenders}"
+    )

@@ -83,7 +83,7 @@ async def test_qa_question_answer_and_memory_chain(
 
     # --- Second question → still a bare question: memory is SDK-side --------
     # (design §2.1; the resume/session-store mechanism is unit-locked in
-    # tests/libs/services/test_claude_process_manager.py — at this mocked-
+    # tests/libs/llm/engine/test_claude_process_manager.py — at this mocked-
     # manager boundary it is invisible by design).
     await e2e_bot.send_message("А на какой день врач?")
     assert len(fake.prompts) == 2

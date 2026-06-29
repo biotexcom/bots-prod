@@ -18,7 +18,7 @@ class ManagerRole(StrEnum):
 class Surface(StrEnum):
     """Which BRAIN is running. The MCP gate's second axis (design §5) and the
     `SurfaceConfig` registry key. Conduit tools are gated by surface, not by the
-    human's role. Lives in libs.models so libs/mcp can import it without crossing
+    human's role. Lives in libs.models so libs/llm/mcp can import it without crossing
     the aiogram/dishka/libs.models boundary (drift-locked)."""
 
     MANAGER_ANALYSES = "manager_analyses"

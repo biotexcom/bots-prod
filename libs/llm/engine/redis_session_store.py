@@ -1,4 +1,4 @@
-# libs/services/redis_session_store.py
+# libs/llm/engine/redis_session_store.py
 """Redis adapter for the Agent SDK SessionStore + per-surface session pointer.
 
 Transcript memory (design §2.1/§4): the SDK mirrors every transcript line here

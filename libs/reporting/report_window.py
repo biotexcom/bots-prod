@@ -1,6 +1,6 @@
 """Fixed report windows in Asia/Tashkent. Shared by every report tool
 (Потенциальные now, Обзвон in MCP2). NEVER a naive clock — boundaries come from
-libs/common/timezone (see .claude/rules/timezone.md). The clock is reached via the
+libs/core/timezone (see .claude/rules/timezone.md). The clock is reached via the
 `timezone` module (not a direct import) so tests can patch the single shared clock."""
 
 from __future__ import annotations

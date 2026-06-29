@@ -3,7 +3,7 @@
 Frozen after MCP1 (umbrella design): later phases ADD a tool file that calls
 `register_tool` at import — zero edits here. This module imports ONLY aiogram,
 dishka, and libs.models — NEVER a feature project (monorepo boundary; drift-locked
-in tests/libs/mcp/test_no_project_import.py)."""
+in tests/libs/llm/mcp/test_no_project_import.py)."""
 
 from __future__ import annotations
 

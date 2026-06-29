@@ -13,7 +13,7 @@ _KEY_PREFIX: str = "qa"
 
 class RedisQASession:
     """Tracks the visit's message ids for tab-leave cleanup. Conversational
-    memory lives in the SDK session store (libs/services/redis_session_store.py),
+    memory lives in the SDK session store (libs/llm/engine/redis_session_store.py),
     not here (design §2.1)."""
 
     __slots__ = ("_redis",)

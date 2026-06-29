@@ -19,9 +19,7 @@ def test_window_kinds_tuple_matches_literal() -> None:
 
 
 def test_last_month_january_rolls_to_december(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(
-        "libs.core.timezone.business_today", lambda: date(2026, 1, 10)
-    )
+    monkeypatch.setattr("libs.core.timezone.business_today", lambda: date(2026, 1, 10))
     assert report_window("last_month") == (date(2025, 12, 1), date(2025, 12, 31))
 
 
@@ -39,9 +37,7 @@ def test_last_month_march_leap_february(monkeypatch: pytest.MonkeyPatch) -> None
 
 @pytest.fixture
 def _today(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(
-        "libs.core.timezone.business_today", lambda: date(2026, 6, 15)
-    )
+    monkeypatch.setattr("libs.core.timezone.business_today", lambda: date(2026, 6, 15))
 
 
 @pytest.mark.parametrize(

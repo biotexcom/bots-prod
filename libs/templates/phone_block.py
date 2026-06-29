@@ -5,7 +5,7 @@ hold "+998…", some "998…"; CSV imports may lack the "+"). Display text alway
 carries a leading "+" (E.164): the stored string is shown HTML-escaped with a
 "+" prepended only when absent, so Telegram auto-links the number (Copy phone /
 Add contact) identically on both cards regardless of how the row was stored.
-Storage stays digit-only by contract (see libs/common/phone.normalize_phone) —
+Storage stays digit-only by contract (see libs/core/phone.normalize_phone) —
 this is a DISPLAY-only normalization and never touches the digit-only lookup /
 dedup paths. Link hrefs are built from digits-only (except the username-based
 t.me link, which uses the username).
@@ -70,7 +70,7 @@ def _telegram_href(phone: ContactPhone) -> str:
 def format_phone_markers(phone: ContactPhone, *, show_star: bool = True) -> str:
     """Clickable channel markers for one phone: ⭐ (primary) 💬 (wa.me) 📣 (t.me).
 
-    Shared by both cards. The emoji literals come from libs/common/channel_icons
+    Shared by both cards. The emoji literals come from libs/templates/channel_icons
     (no inline literal). Custom <tg-emoji> cannot nest in <a href>, so the marks
     are plain unicode inside the link. `show_star` lets a caller suppress the ⭐
     (the list uses it conditionally on has_uz_phone).
