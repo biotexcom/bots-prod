@@ -21,7 +21,9 @@
 ## 2. Locked decisions
 
 - **3-tier layout** (below) — confirmed by owner.
-- **On-demand stage files are PLAIN FILES under `docs/development/process/`** (NOT skills) — read just-in-time by the cycle. (Skills-as-stages considered and rejected: extra machinery for internal docs that are always read in a known order.)
+- **The 5 per-stage instruction files are SKILLS** (`.claude/skills/dev-{design,plan,execute,post-work,hand-off}/SKILL.md`) — progressive disclosure (description ~100 tokens eager, body on invocation); explicit `/dev-<stage>` invocation ≈ 95% adherence vs ~70% for advisory prose. Confirmed against Claude Code 2026 docs: skills are the recommended home for procedural, situationally-invoked workflows. (Supersedes the earlier "plain files under `docs/`" choice.)
+- **`process.md` is an eager RULE, not a skill** — it is the DISPATCHER; it MUST be in context to tell the session which `dev-*` skill to invoke (a skill cannot auto-launch itself).
+- **`dev-hand-off` is a helper skill, not a 5th stage** — it carries the hand-off file's format + create/update/delete rules; all 4 stage skills reference it (DRY), since every stage ends by updating the ONE phase hand-off file.
 - **Backlog → `docs/development/backlog.md`** (one FILE, not a folder — it is one table-set; a folder is YAGNI). Co-located with the `plans/`+`handoff/` it indexes.
 - **Consequence — `.claude/rules/` becomes fully read-only.** Moving the backlog table out removes the current sole exception («the only allowed touch on `development-plan.md` is the backlog row»). After this phase, `.claude/rules/*` is never edited by the cycle.
 - **`development-plan.md` is DISSOLVED** — its content splits into the route + stage files + `backlog.md`. No file by that name remains.
@@ -33,21 +35,24 @@
 ## 3. Target layout
 
 ```
-CLAUDE.md                         # THIN — eager (see §4.1)
+CLAUDE.md                         # THIN — eager RULE (see §4.1)
 .claude/rules/
-  process.md                      # NEW — the route, eager, ~30 lines (§4.2)
+  process.md                      # NEW — the route/dispatcher, eager RULE, ~30 lines (§4.2)
   {logging,handlers,database,middleware,error-handling,
    templates,timezone,testing,security,dependency-injection,
    dev-setup,main}.md             # UNCHANGED domain rules — stay eager
   development-plan.md             # DELETED (dissolved)
-docs/development/                 # NEW home for all process artifacts
-  process/                        # on-demand stage rules (§4.3)
-    design.md  plan.md  execute.md  post-work.md  hand-off.md
+.claude/skills/                   # NEW — stage SKILLS (progressive disclosure; §4.3)
+  dev-design/SKILL.md   dev-plan/SKILL.md   dev-execute/SKILL.md
+  dev-post-work/SKILL.md   dev-hand-off/SKILL.md
+docs/development/                 # NEW home for process DATA artifacts
   backlog.md                      # the tables (§4.4) — freely editable data
   plans/      <feature>-design.md · <feature>.md   (was docs/plans/, 376 files)
   handoff/    <phase>.md                            (was docs/handoff/)
 docs/<project>/ … docs/<project>/system/ …         # product/brain specs — UNTOUCHED
 ```
+
+Three buckets: **eager RULES** (`CLAUDE.md` + `process.md` + domain rules) · **SKILLS** (`.claude/skills/dev-*`, loaded on invocation) · **DATA** (`docs/development/*`, read on access).
 
 ---
 
@@ -68,28 +73,56 @@ KEEPS (clean prose, no cycle mechanics):
 REMOVES (moves out): the whole `## Development cycle`, `## Hand-off file`, and the cycle parts of `## Phase rules` (phase-completion, read-before-step).
 TEMPORARILY RETAINS (deferred): the spec-sync / assistant-delivery=Skills / English-skills bullets — untouched until the spec-rule phase.
 
-### 4.2 `.claude/rules/process.md` (route, eager, ~30 lines)
-The always-on switch. Sections:
-1. **The cycle** — Design → Plan → Execute → Post-work, each a FRESH session; end every step by writing the hand-off + committing.
-2. **Stage → file table:**
+### 4.2 `.claude/rules/process.md` (route/dispatcher, eager RULE, ~30 lines) — FINAL content
 
-   | Stage | Read FIRST |
-   |---|---|
-   | Design | `docs/development/process/design.md` |
-   | Plan | `docs/development/process/plan.md` |
-   | Execute | `docs/development/process/execute.md` |
-   | Post-work | `docs/development/process/post-work.md` |
-   | (writing any hand-off) | `docs/development/process/hand-off.md` |
-3. **Where artifacts live** — backlog `docs/development/backlog.md`; active plans `docs/development/plans/`; active hand-offs `docs/development/handoff/`.
-4. **Iron mandate** — at session start: open the phase's `docs/development/handoff/<phase>.md`, identify your stage, FULLY read the matching `process/<stage>.md`, then act. (Same force as today's «READ BEFORE EVERY STEP», but pulls ONE stage file, not the monolith.)
-5. **`.claude/rules/*` is read-only** — the cycle edits only `docs/development/**` (pre-authorized); never a rules file.
+```markdown
+# Development Process — route (read FIRST, every session)
 
-### 4.3 `docs/development/process/*.md` (on-demand stage detail)
-- **`design.md`** — `superpowers:brainstorming`; draft BOTH specs (manager behaviour + system) of every touched feature; write `docs/development/plans/YYYY-MM-DD-<feature>-design.md`; seed hand-off; `/clear`.
-- **`plan.md`** — read `CLAUDE.md` + `process.md` + the design + the skill checklist IN MAIN CONTEXT (subagents forbidden); the FULL skill checklist + the **audit-trail** requirement (skills READ vs SKIPPED with one-line proof) live here; `superpowers:writing-plans` → `docs/development/plans/YYYY-MM-DD-<feature>.md` with TDD steps; re-review both specs; final task = write/refresh the spec PAIR; test-scope note (`pytest tests/call_bot tests/libs tests/potential`).
-- **`execute.md`** — `superpowers:executing-plans`; task-by-task in main context; FINAL task finalizes the spec pair to match shipped code.
-- **`post-work.md`** — STRICTLY SEQUENTIAL clean session: `/lint` → `/test-quality` → `/audit` → `/pr-review-toolkit:review-pr` → `/commit`; subagents allowed ONLY in `review-pr` (skip+report if unavailable); then DELETE the plan + the hand-off + the backlog row; THEN seed the next phase's hand-off if one exists.
-- **`hand-off.md`** — the full hand-off contract (currently the most-duplicated block): what a STRONG hand-off must carry (links, 4-stage checklist + commit hashes, WHAT/LOCKED decisions, SCOPE, READ-FIRST, GOTCHAS, precise `NEXT:`, OUT-of-scope); the action rules (create / update / delete, when, by whom, the grounded Post-work seed exception); the «write only what you have context for» rule; phase-switch rules. Read whenever a session writes/updates a hand-off.
+Thin, always-loaded spine of the dev cycle. Per-stage detail lives in a Skill,
+loaded only when that stage runs — invoke it.
+
+## Cycle (MANDATORY)
+Every feature moves through four stages, each in a FRESH `/clear`'d session:
+**Design → Plan → Execute → Post-work.**
+End EVERY stage by updating the phase hand-off and committing it — pre-authorized, never ask.
+
+## At session start (MANDATORY, in order)
+1. Open the phase hand-off `docs/development/handoff/<phase>.md` (unsure which? list that dir).
+2. Read its `NEXT:` line → that is your stage.
+3. Invoke the matching Skill below and follow it EXACTLY before acting.
+
+## Stage → Skill
+| Your stage | Invoke |
+|---|---|
+| Design | `dev-design` |
+| Plan | `dev-plan` |
+| Execute | `dev-execute` |
+| Post-work | `dev-post-work` |
+
+Every stage ENDS by updating the phase hand-off `docs/development/handoff/<phase>.md`.
+For its required format + create/update/delete rules, invoke `dev-hand-off`.
+
+## Where things live
+- Backlog (pending work ONLY): `docs/development/backlog.md`
+- Active designs + plans: `docs/development/plans/`
+- Active hand-offs: `docs/development/handoff/`
+- Completed phases: `git log` — no backlog row, no hand-off file.
+
+## Hard boundaries (MANDATORY)
+- `.claude/rules/*`, `CLAUDE.md`, `.claude/settings.json`, `.claude/hooks/*` are READ-ONLY.
+  The cycle edits ONLY `docs/development/**` (pre-authorized). Exception: an owner-authorized
+  restructure phase may edit rules — by explicit owner sign-off only, never routine.
+- Subagents FORBIDDEN in Design / Plan / Execute, and in every Post-work step
+  EXCEPT `/pr-review-toolkit:review-pr`.
+```
+
+### 4.3 `.claude/skills/dev-*/SKILL.md` (stage SKILLS — body loads on invocation)
+Each is a folder `.claude/skills/dev-<stage>/SKILL.md` with YAML frontmatter (`name`, a precise `description` that drives auto-discovery + names the stage) + the body below. Invoked by the route (`process.md`) at session start.
+- **`dev-design`** — `superpowers:brainstorming`; draft BOTH specs (manager behaviour + system) of every touched feature; write `docs/development/plans/YYYY-MM-DD-<feature>-design.md`; seed hand-off (invoke `dev-hand-off`); `/clear`.
+- **`dev-plan`** — read `CLAUDE.md` + `process.md` + the design + the skill checklist IN MAIN CONTEXT (subagents forbidden); the FULL skill checklist + the **audit-trail** requirement (skills READ vs SKIPPED with one-line proof) live here; `superpowers:writing-plans` → `docs/development/plans/YYYY-MM-DD-<feature>.md` with TDD steps; re-review both specs; final task = write/refresh the spec PAIR; test-scope note (`pytest tests/call_bot tests/libs tests/potential`).
+- **`dev-execute`** — `superpowers:executing-plans`; task-by-task in main context; FINAL task finalizes the spec pair to match shipped code.
+- **`dev-post-work`** — STRICTLY SEQUENTIAL clean session: `/lint` → `/test-quality` → `/audit` → `/pr-review-toolkit:review-pr` → `/commit`; subagents allowed ONLY in `review-pr` (skip+report if unavailable); then DELETE the plan + the hand-off + the backlog row; THEN seed the next phase's hand-off (invoke `dev-hand-off`) if one exists.
+- **`dev-hand-off`** (helper, not a stage) — the full hand-off contract (currently the most-duplicated block): what a STRONG hand-off must carry (links, 4-stage checklist + commit hashes, WHAT/LOCKED decisions, SCOPE, READ-FIRST, GOTCHAS, precise `NEXT:`, OUT-of-scope); the action rules (create / update / delete, when, by whom, the grounded Post-work seed exception); the «write only what you have context for» rule; phase-switch rules. The 4 stage skills invoke this whenever they write/update a hand-off (DRY — one source).
 
 ### 4.4 `docs/development/backlog.md` (data)
 - The per-area tables verbatim from today's `development-plan.md` §Backlog: `call_bot`, `potential`, `ad_telegram`, `ad_whatsapp`, `qa`, `infra`, `medtrack` (with their group headers/notes).
@@ -102,17 +135,18 @@ The always-on switch. Sections:
 
 | Current location | Block | New home |
 |---|---|---|
-| `CLAUDE.md` | Development cycle (4 steps) | `process.md` §1 (brief) + `process/*.md` (detail) |
-| `CLAUDE.md` | Hand-off file — MANDATORY | `process/hand-off.md` |
-| `CLAUDE.md` | Phase rules → phase-completion | `process/post-work.md` |
-| `CLAUDE.md` | Phase rules → read-before-step | `process.md` §4 |
-| `CLAUDE.md` | Phase rules → editing-rules-forbidden | `process.md` §5 + thin CLAUDE.md |
+| `CLAUDE.md` | Development cycle (4 steps) | `process.md` (brief) + `dev-*` skills (detail) |
+| `CLAUDE.md` | Hand-off file — MANDATORY | `dev-hand-off` skill |
+| `CLAUDE.md` | Phase rules → phase-completion | `dev-post-work` skill |
+| `CLAUDE.md` | Phase rules → read-before-step | `process.md` §"At session start" |
+| `CLAUDE.md` | Phase rules → editing-rules-forbidden | `process.md` §"Hard boundaries" + thin CLAUDE.md |
 | `CLAUDE.md` | spec-sync / assistant-delivery / English-skills | **STAY (deferred)** |
 | `CLAUDE.md` | identity / stack / budget / monorepo / git / pre-deploy / refs / md-style | **STAY (thin CLAUDE.md)** |
-| `development-plan.md` | Cycle / Hand-off file | `process.md` + `process/hand-off.md` |
-| `development-plan.md` | Skill checklist + Audit trail | `process/plan.md` |
-| `development-plan.md` | Post-work (strict order) | `process/post-work.md` |
-| `development-plan.md` | Test scope | `process/plan.md` + `process/execute.md` |
+| `development-plan.md` | Cycle | `process.md` + the `dev-*` skills |
+| `development-plan.md` | Hand-off file | `dev-hand-off` skill |
+| `development-plan.md` | Skill checklist + Audit trail | `dev-plan` skill |
+| `development-plan.md` | Post-work (strict order) | `dev-post-work` skill |
+| `development-plan.md` | Test scope | `dev-plan` + `dev-execute` skills |
 | `development-plan.md` | Phase entry format / completion | `process.md` + `backlog.md` header |
 | `development-plan.md` | Backlog tables | `docs/development/backlog.md` |
 | `development-plan.md` | Persistent project rules | spec-style/English-skills → **STAY (deferred)**; budget/bilingual/state/behavioural-log → folded into thin `CLAUDE.md` pointers / existing domain rules (no duplication) |
@@ -125,10 +159,10 @@ De-duplication is the rule: each fact lands in EXACTLY ONE file; the «mirror of
 |---|---|
 | `docs/plans/` (376 `.md`) | `docs/development/plans/` |
 | `docs/handoff/` (`<phase>.md`) | `docs/development/handoff/` |
-| (new) | `docs/development/process/{design,plan,execute,post-work,hand-off}.md` |
+| (new) | `.claude/skills/dev-{design,plan,execute,post-work,hand-off}/SKILL.md` |
 | (new) | `docs/development/backlog.md` |
 | `.claude/rules/development-plan.md` | DELETED |
-| (new) | `.claude/rules/process.md` |
+| (new) | `.claude/rules/process.md` (route/dispatcher) |
 
 `git mv` preserves history. The two stray `scripts/*.md` dev how-tos are NOT handled here (→ `deployment/dev/`, apps phase).
 
@@ -138,13 +172,14 @@ De-duplication is the rule: each fact lands in EXACTLY ONE file; the «mirror of
 
 The in-flight hand-offs (`libs-reorg.md`, `lab3-manager-wiring.md`) + their backlog rows move with the rest; their internal links re-point to `docs/development/…`.
 
-## 8. Mini-research (confirm before Execute)
+## 8. Loading model (researched 2026-06-29 against Claude Code docs)
 
-A ~10-min check (claude-code-guide / Claude Code docs) to confirm the loading model the tiers rely on:
-1. Claude Code eager-loads `CLAUDE.md` + `.claude/rules/*.md` (already strongly evidenced — they appear as instructions; `session-start.sh` doesn't load them).
-2. Claude Code does NOT eager-load `docs/**` (evidenced — no `docs/` file is in-session).
-3. Whether `.claude/rules/` is loaded RECURSIVELY (sub-folders) — only matters if someone later nests rules; we sidestep it by putting stage files under `docs/`.
-If (1)/(2) somehow differ, revisit before Execute. No code depends on this — pure loading behaviour.
+Confirmed by the claude-code-guide research:
+1. Claude Code eager-loads `CLAUDE.md` + `.claude/rules/*.md` (native; `session-start.sh` does not — it only prints the date). Path-scoped rules (`paths:` frontmatter) and eager `@path` imports exist (noted for a future domain-rule slimming — out of scope here).
+2. `docs/**` is NOT eager-loaded (evidenced — no `docs/` file is ever in-session).
+3. **Skills** = progressive disclosure: the `description` (~100 tokens) loads at session start; the SKILL.md body loads only on invocation. Explicit `/dev-<stage>` invocation ≈ 95% adherence; description-driven auto-invocation ≈ 70%. → the route MANDATES explicit invocation.
+4. Instructions are ~70% advisory; 100%-must actions belong in HOOKS (we already have `block-git-push.sh`). The process files use imperative MANDATORY/FORBIDDEN phrasing + consequences; truly non-negotiable gates stay hook-enforced.
+No code depends on any of this — pure loading behaviour.
 
 ## 9. Risks / gotchas
 
@@ -156,7 +191,7 @@ If (1)/(2) somehow differ, revisit before Execute. No code depends on this — p
 
 ## 10. Acceptance
 
-- A fresh session, reading only the EAGER tier (thin `CLAUDE.md` + `process.md` + domain rules), can correctly start ANY stage by following the route to the right `process/<stage>.md`.
+- A fresh session, reading only the EAGER tier (thin `CLAUDE.md` + `process.md` + domain rules), can correctly start ANY stage by following the route to invoke the right `dev-*` skill.
 - Every MANDATORY clause from today's `CLAUDE.md` + `development-plan.md` exists in exactly one new home (no loss, no duplication) — verified by a migration checklist.
 - `docs/development/{process,plans,handoff}/` + `backlog.md` populated; `docs/plans/` + `docs/handoff/` + `.claude/rules/development-plan.md` gone.
 - Grep: no stale `docs/plans/` / `docs/handoff/` / `development-plan.md` references outside `docs/development/` (and git history).
@@ -165,4 +200,4 @@ If (1)/(2) somehow differ, revisit before Execute. No code depends on this — p
 
 ## 11. Out of scope (explicit)
 
-Spec-sync / English-skills / RU/UZ-table / drift-lock rule consolidation into `.claude/rules/specs.md` (its OWN later design — stays in `CLAUDE.md` here) · brain specs → `ai/skills/` (ai phase) · product & system specs (untouched) · `scripts/` (ai phase) · `apps/`+`deployment/` (phase 2) · the two stray `scripts/*.md` dev how-tos (→ `deployment/dev/`, apps phase) · any code or behaviour change · making stage rules into Skills (rejected — plain files).
+Spec-sync / English-skills / RU/UZ-table / drift-lock rule consolidation into `.claude/rules/specs.md` (its OWN later design — stays in `CLAUDE.md` here) · brain specs → `ai/skills/` (ai phase) · product & system specs (untouched) · `scripts/` (ai phase) · `apps/`+`deployment/` (phase 2) · the two stray `scripts/*.md` dev how-tos (→ `deployment/dev/`, apps phase) · any code or behaviour change · path-scoping the 12 domain rules (a future slimming, not now).

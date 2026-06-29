@@ -13,8 +13,8 @@
 Pure docs/governance refactor — **zero code**. (1) Move PROCESS artifacts into `docs/development/` (`plans/` + `handoff/` + new `process/` + new `backlog.md`). (2) Decompose the duplicated `CLAUDE.md` + `development-plan.md` governance into a thin always-loaded route + on-demand per-stage files (tiered loading). (3) Backlog tables → a freely-editable data file, making `.claude/rules/*` fully read-only.
 
 ## LOCKED decisions
-- **3 tiers:** EAGER = thin `CLAUDE.md` + `.claude/rules/process.md` (route) + unchanged domain rules. ON-DEMAND = `docs/development/process/{design,plan,execute,post-work,hand-off}.md` (plain files, read just-in-time). DATA = `docs/development/{backlog.md,plans/,handoff/}`.
-- Stage files are PLAIN FILES under `docs/` (NOT skills) — `docs/` is not eager-loaded; that is the slimming lever.
+- **3 buckets:** EAGER RULES = thin `CLAUDE.md` + `.claude/rules/process.md` (route/dispatcher) + unchanged domain rules. SKILLS = `.claude/skills/dev-{design,plan,execute,post-work,hand-off}/SKILL.md` (progressive disclosure, body on invocation). DATA = `docs/development/{backlog.md,plans/,handoff/}`.
+- **Stages = SKILLS** (not plain files) — Claude Code 2026 docs recommend skills for procedural, situationally-invoked workflows; explicit `/dev-<stage>` ≈ 95% adherence. `process.md` stays an eager RULE = the DISPATCHER (a skill can't auto-launch itself). `dev-hand-off` is a helper skill (not a 5th stage), referenced by the 4 stage skills (DRY).
 - `backlog.md` = one FILE (not a folder); lives in `docs/development/`. → `.claude/rules/` becomes fully read-only (backlog exception removed).
 - `development-plan.md` is DISSOLVED (split into route + stage files + backlog.md).
 - `notes/` NOT created; the two `scripts/*.md` dev how-tos go to `deployment/dev/` in the apps phase.
@@ -23,7 +23,8 @@ Pure docs/governance refactor — **zero code**. (1) Move PROCESS artifacts into
 ## SCOPE of next step (Plan)
 Write TDD step-plan `docs/plans/2026-06-29-docs-process-rules.md`:
 - A migration CHECKLIST: enumerate every MANDATORY clause in today's `CLAUDE.md` + `development-plan.md` → its single new home (proves no loss, no duplication). Use design §5.
-- Batches: (a) `git mv docs/plans → docs/development/plans`, `docs/handoff → docs/development/handoff`; (b) author `process.md` route + the 5 `process/*.md` stage files from §4; (c) author `backlog.md` from the current §Backlog tables; (d) slim `CLAUDE.md` + delete `development-plan.md`; (e) re-point path citations + in-flight hand-off links; (f) the mini-research (§8) confirming the loading model.
+- Batches: (a) `git mv docs/plans → docs/development/plans`, `docs/handoff → docs/development/handoff`; (b) author `.claude/rules/process.md` (route/dispatcher) + the 5 `.claude/skills/dev-*/SKILL.md` stage skills from design §4.2–4.3; (c) author `backlog.md` from the current §Backlog tables; (d) slim `CLAUDE.md` + delete `development-plan.md`; (e) re-point path citations + in-flight hand-off links; (f) verify the loading model (design §8 — largely done).
+- ATOMICITY: `process.md` + the skills + deleting `development-plan.md` land in ONE pass — never leave both the new route AND the old monolith loaded together (dual route = conflicting cycle instructions).
 - This phase has NO pytest target (docs only) — acceptance is grep + a fresh-session read-through (design §10). Note that in the plan.
 - Carry the skill audit trail (most skills SKIP — no code; prove each).
 
