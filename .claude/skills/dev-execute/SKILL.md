@@ -55,6 +55,11 @@ is the costliest failure.
 Run the per-file audit skills over everything you changed: `tighten-types`, then `try-except`.
 Re-run the suite → green; commit the cleanups. This is the shift-left pass so Post-work's
 `/lint` → `/test-quality` → `/audit` CONFIRM rather than repair.
+If this phase is a PURE MECHANICAL MOVE (git mv + import rewrite, zero intended logic change),
+ALSO run `/prove-pure-move <pre-phase commit>` and confirm only expected-noise differences
+(path-strings in docstrings/patch literals · cosmetic line-wraps · intended shim/re-export
+deletions). This guard is mandatory ONLY for mechanical-move phases — on a normal logic-changing
+phase the diff is large BY DESIGN, so a big diff there is expected, not a signal.
 
 ## 7. Finish
 All tasks done and the suite green (from §6). Update the phase hand-off (`dev-hand-off`)
