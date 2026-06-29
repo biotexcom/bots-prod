@@ -224,6 +224,8 @@ description: Run the Design stage of the dev cycle — frame the problem, choose
 Run all steps in ONE session (no `/clear` between them — they share context).
 SCALE every step to the problem (see Triage): a trivial change runs this in minutes; a big one
 earns the full chain. Do NOT ritualize small work.
+**HARD RULE — if you are EVER unsure, STOP and ASK the owner. NEVER invent or guess** a fact,
+file, name, behaviour, or decision. Uncertainty is resolved by asking, not by assuming.
 
 ## 1. Triage — one line (Cynefin lens)
 Is this TRIVIAL (obvious, one clear way) or NON-TRIVIAL?
@@ -337,6 +339,8 @@ description: Run the Plan stage of the dev cycle — read everything in full, we
 
 Runs in ONE main-context session. Subagents are FORBIDDEN at Plan (they summarize and lose
 detail) — every step here, including the plan self-review (§6), is done in main context.
+**HARD RULE — if you are EVER unsure, STOP and ASK the owner. NEVER invent or guess** a fact,
+file, name, behaviour, or decision. Uncertainty is resolved by asking, not by assuming.
 
 ## 1. Read EVERYTHING first — in full, understand 100%
 READ (never skim): `CLAUDE.md` · `.claude/rules/process.md` · the design doc · every
@@ -362,6 +366,9 @@ line — proof). A plan WITHOUT it is REJECTED.
 - `context7` — trigger: whenever a task NAMES a library / external API → verify its CURRENT API (§3).
 - `tighten-types` and `try-except` are EXECUTE-time audit commands (they edit + verify code) —
   run on the code you write (see `dev-execute`), NOT plan-reading skills.
+- If a skill / rule description seems unclear or stale, NOTE it for the owner in the plan doc
+  ("suggested skill/rule improvements") — do NOT edit it (rules are read-only; the global skills
+  are shared across all projects). When unsure whether it should change, ASK — never assume.
 
 ## 3. Find the best solution + study the codebase — reuse before reinvent
 (Design picked the APPROACH; Plan picks the concrete LIBRARY / tools + the reuse strategy.)
