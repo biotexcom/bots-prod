@@ -795,11 +795,22 @@ Expected: empty greps + "No such file or directory" for the three dirs.
 
 ```bash
 pytest tests/ -q              # Expected: PASS (same count as phase start; 0 new failures/errors)
-mypy .                        # Expected: clean (Success / 0 errors)
+mypy .                        # See DIVERGENCE note below — expect ZERO NEW errors vs baseline, not absolute-clean
 ruff check .                  # Expected: clean (All checks passed)
 python -Ic "import main"      # Expected: exit 0, no output
 ```
-(Run via the project's `/lint` for the mypy+ruff+PyCharm combination if preferred; all must be clean.)
+(Run via the project's `/lint` for the mypy+ruff+PyCharm combination if preferred; ruff must be clean.)
+
+**DIVERGENCE (found at Execute, 2026-06-29) — whole-repo `mypy .` is NOT absolute-clean at baseline.**
+The plan's "mypy clean" acceptance assumed a green baseline; it is not. `mypy .` reports **45 pre-existing
+errors in 4 test files** (`tests/lab/services/test_lab_intake_service.py`,
+`tests/lab/services/test_slotting.py`, `tests/libs/.../test_claude_pools_di.py`, `tests/libs/test_config.py`)
+— all `no-untyped-def` / `await object` (AsyncMock) typing debt, NONE on import lines. Verified IDENTICAL
+(same 45, same 4 files) at the pre-phase commit `c96391da` via a throwaway worktree → **this refactor
+introduces ZERO new mypy errors** (a pure import-path move is type-neutral). The project's `/lint` checks
+CHANGED files only, so this whole-repo debt is normally invisible. Acceptance is therefore "0 NEW mypy
+errors vs baseline" (met), not absolute-clean. Fixing the 45 is OUT of scope (pre-existing, unrelated
+test-typing debt) → recorded as a hand-off observation for the owner.
 
 - [ ] **Step 5: Commit**
 

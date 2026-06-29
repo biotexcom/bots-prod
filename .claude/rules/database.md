@@ -11,7 +11,7 @@
 1. **Indexes on all WHERE/JOIN/FK columns** — Postgres does NOT auto-create indexes on foreign keys.
 2. **Connection pooling** — asyncpg Pool (min=2, max=10).
 3. **Data types** — `bigint` not `int`, `text` not `varchar(n)`, `timestamptz` not `timestamp`, `numeric` not `float`.
-4. **Enum values stored in Russian.** City enum: 14 Russian region names. BloodType: standard values + "Не знаю". CesareanCount: integer 0–5. Uzbek display via `_city_display()` / `_blood_type_display()` in `libs/i18n.py`.
+4. **Enum values stored in Russian.** City enum: 14 Russian region names. BloodType: standard values + "Не знаю". CesareanCount: integer 0–5. Uzbek display via `_city_display()` / `_blood_type_display()` in `libs/core/i18n.py`.
 5. **`contact_phones` table** — exclusive phone storage for contacts (no phone column on contacts). `country_code` ISO 3166 alpha-2. Max 5 per contact (trigger). Atomic replace via `replace_contact_phones` RPC. Trash copy via `move_to_trash` RPC.
 6. **`last_call_cause` (`integer`, nullable)** in `contacts` and `contacts_trash` — SIP cause code (Q.850) for analytics. Saved alongside `last_call_status` in `mark_called`.
 ## HIGH

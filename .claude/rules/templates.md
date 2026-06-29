@@ -3,7 +3,7 @@
 1. **Per-feature `templates.py`** — each feature keeps its own templates in `features/<name>/templates.py`. Never hardcode strings in handlers, dialogs, or services.
 2. **Frozen dataclass** — `@dataclass(frozen=True, slots=True)` per template class.
 3. **Methods are `@staticmethod`** — return `str`, accept only primitives as arguments.
-4. **`i18n.py` for bilingual** — `_t(ru, uz)`, `_plural_ru()`, `_plural_uz()` in `libs/i18n.py`. Language determined per-user via `_lang_var` ContextVar (set by `LangMiddleware`, default `"ru"`).
+4. **`i18n.py` for bilingual** — `_t(ru, uz)`, `_plural_ru()`, `_plural_uz()` in `libs/core/i18n.py`. Language determined per-user via `_lang_var` ContextVar (set by `LangMiddleware`, default `"ru"`).
 ## HIGH
 5. **f-string substitution** — use f-strings, not `.format()` or `%`.
 6. **Separation by feature** — each feature keeps its own `templates.py`. Shared texts live in `libs/templates/` per middleware.
@@ -22,6 +22,6 @@
 | `libs/templates/main_keyboard.py` | `build_tab_row`, `TabSwitch`, `tab_already_active_popup`, `*_LABELS` | inline-tab anchor row |
 | `libs/templates/flows.py` | `flow_prompt_text_input` | generic FALLBACK prompt; each flow normally supplies its own per-action text (see handlers.md §39) |
 
-All bilingual via `libs.i18n._t(ru, uz)`. Features import from `libs.templates.<file>`; per-feature duplicates are FORBIDDEN. Default fallback for `ContentFilterMiddleware` is `use_menu_buttons` (softer UX).
+All bilingual via `libs.core.i18n._t(ru, uz)`. Features import from `libs.templates.<file>`; per-feature duplicates are FORBIDDEN. Default fallback for `ContentFilterMiddleware` is `use_menu_buttons` (softer UX).
 13. **`«short»` + `<blockquote expandable>` accordion.** Track-state lines (track-A / track-B / sub-treatment / sub-other / mode banners) embed `«{short_ru/uz}»` from the latest LLM event's `short_*` field. After every line with non-empty `full_ru/full_uz`, append `<blockquote expandable>{full_*}</blockquote>` with HTML-escape at the embedding boundary. `parse_mode="HTML"` is mandatory on every render that emits the accordion. Helper `format_full_text_block(full_ru, full_uz)` does cross-lang fallback + escape.
 14. **LLM / Claude error banners** — `ClaudeBannerTemplates` in `libs/templates/claude_banners.py` holds the bilingual `⚠️` banner strings; `classify_error(text)` returns a frozen `ClassifiedError(text=…, category=…)` (kw_only; `category` is a 6-member Literal). The transient/serious severity split is REMOVED — EVERY category routes through the single choke point `log_claude_error()` → `logger.error` → error topic; `category` stays as a log field. User-facing banners go ONLY through `classified.banner_or(<surface fallback>)` — for `unknown` it substitutes the surface's own «could not …» wording (a direct `.text` read is a drift-locked violation). `rate_limit` requires a rate-limit-shaped substring (`rate limit` / `rate_limit` / `ratelimit` / `429`); bare `limit`/`rate` falls to `unknown`; `credit`/`usage limit` → `credit_limit` (the $200/mo Agent-SDK pool banner). Shared by every Claude surface (potential normalizer + QA assistant).
