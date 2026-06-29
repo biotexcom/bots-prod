@@ -123,7 +123,7 @@ and `/clear`. For the exact format + integrity rules, invoke `dev-hand-off`.
 
 ### 4.3 `.claude/skills/dev-*/SKILL.md` (stage SKILLS — body loads on invocation)
 Each is a folder `.claude/skills/dev-<stage>/SKILL.md` with YAML frontmatter (`name`, a precise `description` that drives auto-discovery + names the stage) + the body below. Invoked by the route (`process.md`) at session start.
-- **`dev-design`** — front-of-process chain: Triage (Cynefin) → Appetite (timebox) → Discover (prior-art incl. web + scale-vs-YAGNI) → Define (MADR) → Clarify → Brainstorm (`superpowers:brainstorming`, options only) → Decide (weighted matrix) → Grill (`pre-mortem` + red-team + inversion) → write design doc (fixed structure + self-review) → owner approval → seed hand-off (`dev-hand-off`), `NEXT: Plan`, `/clear`. NO specs (deferred to the future specs phase). FULL content §4.3.2.
+- **`dev-design`** — front-of-process chain: Triage (Cynefin) → Appetite (timebox) → Discover (MANDATORY research — prior-art / today's best-practice / pitfalls via owner-confirmed parallel agents) → Define (MADR) → Clarify → Brainstorm (`superpowers:brainstorming`, options only) → Decide (weighted matrix) → Grill (`pre-mortem` + red-team + inversion) → write design doc (fixed structure + self-review) → owner approval → seed hand-off (`dev-hand-off`), `NEXT: Plan`, `/clear`. NO specs (deferred to the future specs phase). FULL content §4.3.2.
 - **`dev-plan`** — read `CLAUDE.md` + `process.md` + the design + the skill checklist IN MAIN CONTEXT (subagents forbidden); the FULL skill checklist + the **audit-trail** requirement (skills READ vs SKIPPED with one-line proof) live here; `superpowers:writing-plans` → `docs/development/plans/YYYY-MM-DD-<feature>.md` with TDD steps; re-review both specs; final task = write/refresh the spec PAIR; test-scope note (`pytest tests/call_bot tests/libs tests/potential`).
 - **`dev-execute`** — `superpowers:executing-plans`; task-by-task in main context; FINAL task finalizes the spec pair to match shipped code.
 - **`dev-post-work`** — STRICTLY SEQUENTIAL clean session: `/lint` → `/test-quality` → `/audit` → `/pr-review-toolkit:review-pr` → `/commit`; subagents allowed ONLY in `review-pr` (skip+report if unavailable); then DELETE the plan + the hand-off + the backlog row; THEN seed the next phase's hand-off (invoke `dev-hand-off`) if one exists.
@@ -228,20 +228,30 @@ earns the full chain. Do NOT ritualize small work.
 ## 1. Triage — one line (Cynefin lens)
 Is this TRIVIAL (obvious, one clear way) or NON-TRIVIAL?
 - TRIVIAL → short path: Define (§4) + a one-paragraph approach → brief doc (§9) → finish (§11).
-  Skip Discover depth / matrix / Grill.
+  Skip research / matrix / Grill (a purely mechanical change has nothing to research).
 - NON-TRIVIAL → run the full chain below.
 
 ## 2. Appetite — set the timebox FIRST
 Decide how much this problem is worth (a few hours / a day) BEFORE researching. That budget
 caps Discover so it cannot balloon.
 
-## 3. Discover (within the timebox)
-- Prior art (MANDATORY on the full chain; only the TRIVIAL short-path skips it): search the
-  WEB / OSS for how others solved this AND our own codebase. For each near-miss: how close?
-  why insufficient? reuse or build? Depth is capped by the appetite.
-- Constraints: hard (must) vs soft (nice) — tech, time, data, deps.
-- Scale: tag each design pressure FOUNDATIONAL (build the seam now) or SPECULATIVE (defer — YAGNI).
-- Stop at the timebox; carry open questions to Define.
+## 3. Discover — research (MANDATORY by default; timeboxed by the appetite)
+Always research a design decision. Skip ONLY a purely mechanical change with ZERO design
+decision (rename / typo / obvious one-liner) — and state why you skipped.
+1. Draft the research questions across the standard angles:
+   - Prior art / reuse: has someone built this? OSS / libraries / products to reuse or adapt?
+   - Current best practice: the up-to-date recommended approach / API / pattern AS OF TODAY's
+     date (use the session date — NEVER hardcode a year).
+   - Pitfalls: what others report going wrong.
+   - Our codebase (local): existing patterns to reuse.
+2. Show the OWNER the research plan (the questions + how many agents); get confirmation
+   BEFORE launching.
+3. Launch one agent per angle (parallel / background); each MUST cite sources.
+4. Synthesize: what exists, how close, reuse-or-build; capture constraints (hard=must /
+   soft=nice); tag each scale pressure FOUNDATIONAL (build the seam now) or SPECULATIVE
+   (defer — YAGNI).
+Depth (agent count / rounds) is capped by the appetite. Stop at the timebox; carry open
+questions to Define.
 
 ## 4. Define — compress to one problem statement (MADR shape)
 - Context: 2-3 sentences (or a question).
