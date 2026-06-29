@@ -25,7 +25,7 @@ from lab.models.send import LabSend
 from lab.models.snapshot import build_initial_snapshot
 from lab.repositories.lab_repo import LabRepository
 from libs.core.lab_registry import LabConfig
-from libs.services.topic_service import TopicService
+from libs.topics.topic_service import TopicService
 
 logger = structlog.get_logger(__name__)
 

@@ -7,7 +7,7 @@ import pytest_asyncio
 from aiogram.exceptions import TelegramBadRequest, TelegramForbiddenError
 from fakeredis.aioredis import FakeRedis
 
-from libs.services.topic_service import FileRef, TopicService
+from libs.topics.topic_service import FileRef, TopicService
 from tests.mock_server import MockBot
 
 GROUP_ID = -1001234567890
@@ -117,7 +117,7 @@ async def test_ensure_personal_topic_race_returns_winner_thread(
 async def test_ensure_personal_topic_race_lost_falls_back_to_create(
     redis_client: FakeRedis, mock_bot: MockBot, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    import libs.services.topic_service as ts
+    import libs.topics.topic_service as ts
 
     monkeypatch.setattr(ts, "_RACE_POLL_INTERVAL", 0.0)
     monkeypatch.setattr(ts, "_RACE_POLL_ATTEMPTS", 2)
@@ -193,7 +193,7 @@ async def test_rebuild_skips_stale_file_without_crashing(
 
 from datetime import datetime  # noqa: E402
 
-from libs.services.topic_service import OverdueTopic  # noqa: E402
+from libs.topics.topic_service import OverdueTopic  # noqa: E402
 
 
 class _FakeSource:

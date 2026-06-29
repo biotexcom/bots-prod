@@ -13,7 +13,7 @@ from lab.models.send import LabSend
 from lab.repositories.lab_repo import LabRepository
 from lab.services.send_service import SendService
 from libs.core.lab_registry import LabConfig
-from libs.services.topic_service import TopicService
+from libs.topics.topic_service import TopicService
 
 LAB_ID = 7
 GROUP_ID = -1001234567890

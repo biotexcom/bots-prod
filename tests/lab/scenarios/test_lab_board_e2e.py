@@ -14,7 +14,7 @@ import pytest
 from lab.models.enums import LabProgram
 from lab.repositories.lab_repo import LabRepository
 from lab.services.send_service import SendService
-from libs.services.topic_service import TopicService
+from libs.topics.topic_service import TopicService
 from tests.lab.scenarios.conftest import GROUP_ID
 from tests.mock_server import MockTelegramBot
 

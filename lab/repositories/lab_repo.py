@@ -20,7 +20,7 @@ import structlog
 from lab.models.enums import LabEventType, LabSendStatus
 from lab.models.send import LabSend
 from lab.models.snapshot import LabSnapshot
-from libs.services.topic_service import FileRef
+from libs.topics.topic_service import FileRef
 
 logger = structlog.get_logger(__name__)
 

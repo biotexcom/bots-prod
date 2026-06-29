@@ -103,7 +103,7 @@ async def _run_lab_topic_sweep_once(app: FastAPI) -> None:
         LabOverdueTopicSource,
         send_id_from_key,
     )
-    from libs.services.topic_service import TopicService
+    from libs.topics.topic_service import TopicService
 
     logger.info("lab_topic_sweep_started")
     container = app.state.dishka_container
