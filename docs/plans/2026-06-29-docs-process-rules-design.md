@@ -308,6 +308,10 @@ abstractions. Scalable patterns up front (no later rewrite); NO speculative abst
 **PROPOSE the folder / package layout to the OWNER and get approval (research current
 best-practice layouts per §3 BEFORE proposing). Never scaffold a folder/package unconfirmed —
 Design only proposes; the structure is created later (Execute) per the approved plan.**
+**Number everything** — all sections AND the §3 changes list (1, 2, 3 …). §3 is the completeness
+gate: present that numbered overview to the OWNER FIRST ("anything missing?") before writing the
+§4 detail, so nothing is dropped — then the owner reviews the full doc (§11) and can request a
+change by section / item number.
 
 ## 10. Self-review (author, main context — Claude subagents are forbidden at Design)
 Check the doc for: duplication · bottlenecks (perf / contention / single point of failure) ·
