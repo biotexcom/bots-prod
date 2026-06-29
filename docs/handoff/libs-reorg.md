@@ -5,7 +5,7 @@
 **Plan:** — (not written yet).
 
 ## 4-stage checklist
-- [x] **Design** — `docs/plans/2026-06-29-libs-reorg-design.md` · commit `1511531a`
+- [x] **Design** — `docs/plans/2026-06-29-libs-reorg-design.md` · commit `411c3fe1`
 - [ ] **Plan** — `superpowers:writing-plans` → `docs/plans/2026-06-29-libs-reorg.md`
 - [ ] **Execute**
 - [ ] **Post-work** — `/lint` → `/test-quality` → `/audit` → `/pr-review-toolkit:review-pr` → `/commit`
