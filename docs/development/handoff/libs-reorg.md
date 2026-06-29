@@ -2,84 +2,99 @@
 
 **Backlog row:** `docs/development/backlog.md` → §infra → "REPO-ARCH: libs/ reorg".
 **Design:** `docs/development/plans/2026-06-29-libs-reorg-design.md` (READ FIRST — complete spec).
-**Plan:** `docs/development/plans/2026-06-29-libs-reorg.md` (READ — 7 batch-tasks, zero-context).
+**Plan:** `docs/development/plans/2026-06-29-libs-reorg.md` (READ — 7 batch-tasks + 3 Execute divergence notes).
 
 ## 4-stage checklist
 - [x] **Design** — `docs/development/plans/2026-06-29-libs-reorg-design.md` · commit `411c3fe1`
 - [x] **Plan** — `docs/development/plans/2026-06-29-libs-reorg.md` · commit `25ca216c`
-- [ ] **Execute**
+- [x] **Execute** — Tasks 1–7 done · final work commit `705dad5c` (range `a4430ce7..705dad5c`)
 - [ ] **Post-work** — `/lint` → `/test-quality` → `/audit` → `/pr-review-toolkit:review-pr` → `/commit`
 
 ## WHAT this phase is
-Pure refactor-move of `libs/` into pragmatic layout **A**. **Zero behaviour change.** First slice of the broader repo restructure (apps/ · ai/ · scripts/ · docs/ come as separate later phases — OUT of scope here).
+Pure refactor-move of `libs/` into pragmatic layout **A**. **Zero behaviour change** (proven — see
+GOTCHAS). First slice of the broader repo restructure (apps/ · ai/ · scripts/ · docs/ are separate
+later phases — OUT of scope here).
 
 ## LOCKED decisions
-- Layout **A (pragmatic)**: keep familiar flat names `models/ templates/ providers/ scheduler/ repositories/ middleware/ flows/ api/`.
-- New groupings: **`core/`** (dissolves `common/` + 6 root files incl. `i18n.py`), **`llm/`** (= `engine/` [was `services/claude_*`] + `mcp/`), **`reporting/`** (= `services/report_builder` + `excel/workbook` + `common/report_window`).
-- Engine folder = **`llm/`** (NOT `ai/` — repo-root `ai/` is the later brain-bundle phase; distinct names avoid confusion).
-- **`reporting/` stays in `libs/`** (2 consumers: potential + QA).
-- **`i18n.py` → `core/i18n.py`** confirmed (largest churn: 229 files).
-- `common/`, `services/`, `excel/` packages disappear. **No compat shims** — rewrite every import site.
+- Layout **A**: flat names kept (`models/ templates/ providers/ scheduler/ repositories/ middleware/
+  flows/ api/`); new groupings **`core/`** · **`telegram/`** (absorbed bot_info + 4 helpers) ·
+  **`topics/`** (topic_service) · **`llm/{engine,mcp}`** · **`reporting/`**.
+- `common/`, `services/`, `excel/` packages **deleted**. **No compat shims** — every import site rewritten.
+- `i18n.py → core/i18n.py` (229 sites). `reporting/` stays in `libs/` (potential + QA consumers).
+- `libs/llm/mcp/__init__.py` KEEPS its re-exports (package API, not a shim). All other new `__init__.py`
+  empty; `libs/telegram/__init__.py` stayed bare.
 
-## SCOPE of next step (Execute)
-Execute the 7 batch-tasks in `docs/development/plans/2026-06-29-libs-reorg.md` IN ORDER, in a fresh
-main-context session (NO subagents — Execute work is main-context only). Each task is self-contained:
-`git mv` modules → grep-driven import rewrite (recipe in the plan's "Norms") → mirror-move tests →
-re-point any drift-lock → green FULL suite + grep==0 → commit. Order is LOCKED: **core/ first**, then
-telegram/ · topics/ · llm/engine/ · llm/mcp/ · reporting/, then cleanup (Task 7: delete emptied
-`common/ services/ excel/` + edit 4 rule files + final acceptance greps).
+## WHAT EXECUTE ACTUALLY DID (verified)
+All 7 tasks committed, each gated on a green FULL `pytest tests/` + `grep==0` + `import main`:
+1. `core/` (a4430ce7) · 2. `telegram/` (ed25686b) · 3. `topics/` (c5968c33) · 4. `llm/engine/`
+(63fbf0c7) · 5. `llm/mcp/` (47485e5f) · 6. `reporting/` + `channel_icons→templates/` (f11dd718) ·
+7. delete empty pkgs + 4 rule files (705dad5c). Plus 2 plan-amend commits for divergences (e1bc3722,
+00083f3e). **Final state:** 5332 passed (= baseline), ruff clean, `import main` OK.
 
-## READ-FIRST (Execute session)
-1. `docs/development/plans/2026-06-29-libs-reorg.md` — THE plan: Norms (canonical move recipe — read it,
-   every batch parameterizes it), Clarify log, Tasks 1–7 with literal `git mv`/`sed`/`grep`/`pytest`
-   blocks, spec-coverage map.
-2. `docs/development/plans/2026-06-29-libs-reorg-design.md` — move table §5, target tree §4, rule edits §8.
-3. `.claude/rules/process.md` + the `dev-execute` skill — TDD + commit-each-green-task discipline.
+## SCOPE of next step (Post-work)
+Run the strict sequential quality gate via `dev-post-work`: `/lint` → `/test-quality` → `/audit` →
+`/pr-review-toolkit:review-pr` → `/commit`. Then DELETE this hand-off + plan + design + backlog row,
+run the orphan sweep, seed nothing new (this is the only phase of this design). Do NOT deploy.
 
-## GOTCHAS (verified this Plan session — trust these)
-- **Test scope is FULL `pytest tests/`**, NOT the 3-dir default — import sites live in `lab/ ad_telegram/
-  qa/ scripts/ main.py scheduled_jobs.py` + tests in `tests/{lab,ad_telegram,qa,mock_server}` + root
-  `tests/test_*.py`. The default ~15s run will miss broken `lab/` imports.
-- **`topic_service` was OMITTED from design §5.** Owner-resolved (this session): → `libs/topics/`
-  (Task 3, its own folder). `templates/topic_group.py` STAYS in `templates/` (do not move it).
-- **TDD framing for a pure move:** the existing suite IS the test. `git mv` makes it RED
-  (ModuleNotFoundError on the old path); rewriting imports makes it GREEN. Do NOT author new assertion
-  tests for relocation. Every batch ends on a green FULL suite + `python -Ic "import main"`.
-- **Both import forms must be rewritten:** dotted (`libs.X.mod`) AND package (`from libs.X import mod`).
-  Grep-enumerated package-form sites: `from libs.common import timezone` ×1 (report_window),
-  `from libs.services import …` ×5 (tests), `from libs.mcp import …` ×7, `from libs.excel import …` ×2.
-  Zero `from libs import <root-mod>` forms exist.
-- **2 genuine drift-locks need a HAND-EDIT, not just an import rewrite:**
-  (a) `tests/libs/llm/mcp/test_no_project_import.py` — `parents[3]`→`parents[4]` AND
-  `/ "libs" / "mcp"` → `/ "libs" / "llm" / "mcp"` (Task 5 Step 4). Verify it PASSES at the new path.
-  (b) mock drain imports: `tests/mock_server/e2e_harness.py:40` (claude_process_manager) +
-  `client.py:122` (claude_runner) → `libs.llm.engine.*` (Task 4) — miss them and E2E renders die with
-  `ServerDisconnectedError`.
-- `test_country_source_drift.py` asserts on `libs.common.phone.SUPPORTED_COUNTRIES` (NOT ad_sources) —
-  import-only rewrite, moves to `tests/libs/core/` (Task 1).
-- **String-literal targets (≈40) ARE rewritten by the recipe — intended.** `patch("libs.services.
-  claude_process_manager.query")`, `monkeypatch.setattr("libs.common.timezone.business_today", …)`,
-  `makeLogRecord({"name": "libs.services.claude_process_manager"})` etc. The sed is text-based so it
-  rewrites these too (a stale patch string → `ModuleNotFoundError`); `grep==0` catches misses.
-- **Logging `module` tag is move-neutral (verified):** `logging_config._module_for` keys on the
-  `"claude"` substring → `libs.llm.engine.claude_*` still tags `assistant`; non-claude `libs.*` stay
-  untagged. NO `logging_config.py` edit needed (its `libs.*.claude_*` wildcard already covers it).
-- **No `test_report_builder.py` exists** — design §7 is wrong on this; nothing to move (Clarify #2).
-- **Cycle-safety VERIFIED:** `models/` imports only `models.enums` (leaf) → `core→models` is one-way,
-  acyclic; `core/discovery`→`middleware` is TYPE_CHECKING-only. So core/ lands first cleanly.
-- **`libs/llm/mcp/__init__.py` KEEPS its re-exports** (package public API, not a compat shim) — 7
-  package-form sites rely on it. All OTHER new `__init__.py` are empty. `libs/telegram/__init__.py`
-  stays bare (no re-exports — would risk telegram↔templates package-load cycles).
-- **CLAUDE.md NOT editable this phase.** `CLAUDE.md:30` cites stale `libs.i18n._t` → the plan PROPOSES
-  the edit to the owner (Task 7 / "Suggested improvements"), does not apply it. Only the 4 rule files
-  (`timezone.md · templates.md · testing.md · database.md`) are owner-authorized to edit here.
-- Standalone bundles (`potential-normalizer/ document-reader/ qa-assistant/ lab-operator/ contacts/`)
-  import 0 moved paths — leave untouched.
+## READ-FIRST (Post-work session)
+1. `docs/development/plans/2026-06-29-libs-reorg.md` — the 3 **DIVERGENCE** blocks (Task 4 slash-path
+   drift-lock, Task 6 channel_icons, Task 7 mypy-baseline) explain every non-obvious edit.
+2. This hand-off's GOTCHAS — the mypy-baseline + zero-behaviour-change proofs the audits will re-confirm.
+
+## GOTCHAS (discovered this Execute session — TRUST THESE)
+- **3 pre-existing qa failures are the GREEN baseline, NOT regressions.**
+  `tests/qa/scenarios/test_owner_report_e2e.py` (happy_path / empty_window / build_failure) fail at the
+  pre-phase commit too — unrelated to this move. Target = **5332 passed, those 3 failed, 1 xfailed**.
+- **`mypy .` is NOT absolute-clean — and that is fine.** Whole-repo mypy reports **45 pre-existing errors
+  in 4 test files** (`tests/lab/services/test_lab_intake_service.py`, `.../test_slotting.py`,
+  `tests/libs/llm/engine/test_claude_pools_di.py`, `tests/libs/test_config.py`) — all `no-untyped-def` /
+  `await object` (AsyncMock) typing debt on NON-import lines. Verified IDENTICAL (same 45, same 4 files)
+  at pre-phase `c96391da` via a throwaway worktree → **this move introduced ZERO new mypy errors.** The
+  project `/lint` checks CHANGED files only, so Post-work's `/lint` on the touched test files WILL surface
+  some of these 45 — they are PRE-EXISTING, do NOT "fix" them as part of this phase (out of scope: files
+  the plan never named; fixing AsyncMock typing is unrelated debt). Acceptance = "0 NEW mypy errors", met.
+- **Zero-behaviour-change is PROVEN, not assumed.** A path-independent multiset diff of all 118,804
+  non-import code lines (baseline vs HEAD) differs in only 57 entries, EVERY one being: a path-string
+  rewrite inside a docstring/patch-literal (`"libs.common.timezone…"`→`"libs.core…"`,
+  `importlib.reload(libs.mcp…)`→`libs.llm.mcp…`), or the 2 cosmetic line-wraps (+2 parens), or the intended
+  deletion of `excel/__init__.py`'s re-export `__all__`. No condition / assertion-value / function body
+  changed. The §6 self-audit (`tighten-types`, `try-except`) therefore had ZERO new surface — no cleanup
+  commit was needed.
+- **TWO plan gaps were found at Execute + fixed (plan amended first, then code — commits e1bc3722,
+  00083f3e):**
+  (a) A **2nd source-path drift-lock** the recipe's dotted grep can't see: `test_send_emits_only_status_
+  and_terminal_kinds` reads source via a SLASH path string `Path("libs/services/claude_process_manager.py")`.
+  Hand-edited → `libs/llm/engine/...`. A repo-wide audit confirmed it was the ONLY *executable* slash-path
+  site (the rest are comments/docstrings, left untouched per scope). A `Path("libs/…")` grep is now in Task 7
+  acceptance.
+  (b) **`channel_icons.py → templates/`** (design §5 line 90) was missed by all 7 task file-lists. Folded
+  into Task 6 (common/ had to be emptied before Task 7's delete). Its drift-lock
+  `tests/libs/test_channel_icons_drift.py` does NOT import the module → stayed in place, unedited.
+- **Move-induced lint, all handled:** every batch reintroduced `ruff I001` (import re-sort, because
+  `libs.common.X`→`libs.core.X` changes alphabetical order) — fixed with `ruff check --fix --select I`
+  (verified all flagged files were touched-by-move + all codes were I001, never a stray autofix). Two
+  `E501`s appeared where a lengthened path-string overran 88 chars (`test_text_step.py`,
+  `test_logging_config.py`) — wrapped the call (behaviour-neutral).
+- **Logging tag stayed `assistant`** for `libs.llm.engine.claude_*` (the `"claude"` substring survives) —
+  the `test_add_module_tags_claude_substring_as_assistant` assert still passes. No `logging_config.py` edit.
+- **CLAUDE.md NOT edited** (owner-governed) — `CLAUDE.md:30` still cites stale `libs.i18n._t`; recorded as
+  an owner PROPOSAL (below), not applied. Only the 4 rule files (timezone/templates/testing/database.md)
+  were edited (owner-authorized).
+
+## OPEN PROPOSALS for the owner (NOT applied — surface at Post-work hand-off)
+1. **`CLAUDE.md:30`** cites `libs.i18n._t(ru, uz)` → correct path is now `libs.core.i18n._t`. Propose the
+   1-line update (owner-governed file; deferred).
+2. **45 pre-existing mypy errors** in 4 test files (AsyncMock / missing-return-type debt, see GOTCHAS) —
+   pre-date this phase; propose a separate typing-cleanup phase if desired.
+3. **Design §7 inaccuracy** (informational): claims a `report_builder` test moves to `tests/libs/reporting/`,
+   but none exists. Harmless; noted in plan Clarify-log #2.
 
 ## NEXT
-**Execute** — fresh `/clear`'d main-context session, invoke the `dev-execute` skill, work
-`docs/development/plans/2026-06-29-libs-reorg.md` Task 1→7, committing each green task. Then update this
-hand-off (tick Execute + commit hash) and commit.
+**Post-work** — fresh `/clear`'d session, invoke `dev-post-work`, run the quality-gate chain. This is the
+ONLY phase of this design → at completion DELETE plan + design + hand-off + backlog row + orphan-sweep.
+Do NOT deploy (master only).
 
 ## OUT of scope
-Any behaviour change · `apps/` move · repo-root `ai/` brain bundles + `ai/skills/` · `docs/` reorg · `scripts/` reorg · renaming `models/`→`domain/` / `templates/`→`presentation/`.
+Any behaviour change · fixing the 45 pre-existing mypy errors · `apps/` move · repo-root `ai/` brain
+bundles + `ai/skills/` · `docs/` reorg · `scripts/` reorg · renaming `models/`→`domain/` /
+`templates/`→`presentation/` · editing `CLAUDE.md`.

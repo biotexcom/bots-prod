@@ -36,7 +36,7 @@ Row format: title · Status (`NEXT: <step> · hand-off: …`) · Design · Plan.
 ### infra
 | Phase | Status | Design | Plan |
 |---|---|---|---|
-| REPO-ARCH: libs/ reorg (layout A — core/llm/reporting; dissolve common/ + root files) | NEXT: Execute · hand-off: `docs/development/handoff/libs-reorg.md` | `docs/development/plans/2026-06-29-libs-reorg-design.md` · plan `2026-06-29-libs-reorg.md` | — |
+| REPO-ARCH: libs/ reorg (layout A — core/llm/reporting; dissolve common/ + root files) | NEXT: Post-work · hand-off: `docs/development/handoff/libs-reorg.md` | `docs/development/plans/2026-06-29-libs-reorg-design.md` · plan `2026-06-29-libs-reorg.md` | — |
 | REPO-ARCH: apps/ move + deployment prod/dev split (next AFTER libs) | NEXT: Plan · hand-off: `docs/development/handoff/apps-move.md` | `docs/development/plans/2026-06-29-apps-move-design.md` | — |
 | REPO-ARCH: ai/ brain bundles (4th phase — move every LLM brain into repo-root `ai/`, simplify engine to load by path, delete the 3 setup scripts; qa IN) | NEXT: Plan · hand-off: `docs/development/handoff/ai-brain-bundles.md` | `docs/development/plans/2026-06-29-ai-brain-bundles-design.md` | — |
 | SELFOPT — nightly self-optimization on a prod-clone (LAB), human PROD gate. FIRST build = Axis A only (logging-first + normalizer-brain testing: Langfuse + DeepEval/Opus 4.8 judge + GEPA). Code-health (Axis B = 100% code check) + product proposals (Axis C) + Splink identity-resolution parked in design §6. Build AFTER conduit is live. | concept | `docs/development/plans/2026-06-26-selfopt-design.md` | — |
