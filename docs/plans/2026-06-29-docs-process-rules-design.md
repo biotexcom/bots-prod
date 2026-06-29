@@ -243,7 +243,10 @@ decision (rename / typo / obvious one-liner) — and state why you skipped.
    - Current best practice: the up-to-date recommended approach / API / pattern AS OF TODAY's
      date (use the session date — NEVER hardcode a year).
    - Pitfalls: what others report going wrong.
-   - Our codebase (local): existing patterns to reuse.
+   - Our codebase (local): READ the related code + prior designs IN FULL — understand 100% how
+     it works, never skim (misreading existing behaviour is the top cause of wrong designs).
+     Find existing patterns to REUSE and duplication to EXTRACT to a shared module
+     (`libs/` when 2+ projects use it; rule of three).
 2. Show the OWNER the research plan (the questions + how many agents); get confirmation
    BEFORE launching.
 3. Launch one agent per angle (parallel / background); each MUST cite sources.
@@ -298,6 +301,10 @@ short kebab-case slug, reused as the hand-off filename stem). Structure:
 **MANDATORY: split big work into clear medium phases. A super-large monolithic design is
 FORBIDDEN.** If §3 spans many independent changes, decompose into phases, design the FIRST,
 and list the rest as follow-up phases.
+**Decide architecture & placement explicitly** — module boundaries, where code lives, any NEW
+package, and what is SHARED (2+ projects → `libs/`). Think the scaling path; read
+`python-layered-architecture` + `python-design-patterns` BEFORE settling boundaries or new
+abstractions. Scalable patterns up front (no later rewrite); NO speculative abstraction (YAGNI).
 
 ## 10. Self-review (you do it; a subagent may do it independently on big designs)
 Check the doc for: duplication · bottlenecks (perf / contention / single point of failure) ·
