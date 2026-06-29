@@ -57,6 +57,13 @@ telegram/ · topics/ · llm/engine/ · llm/mcp/ · reporting/, then cleanup (Tas
   `ServerDisconnectedError`.
 - `test_country_source_drift.py` asserts on `libs.common.phone.SUPPORTED_COUNTRIES` (NOT ad_sources) —
   import-only rewrite, moves to `tests/libs/core/` (Task 1).
+- **String-literal targets (≈40) ARE rewritten by the recipe — intended.** `patch("libs.services.
+  claude_process_manager.query")`, `monkeypatch.setattr("libs.common.timezone.business_today", …)`,
+  `makeLogRecord({"name": "libs.services.claude_process_manager"})` etc. The sed is text-based so it
+  rewrites these too (a stale patch string → `ModuleNotFoundError`); `grep==0` catches misses.
+- **Logging `module` tag is move-neutral (verified):** `logging_config._module_for` keys on the
+  `"claude"` substring → `libs.llm.engine.claude_*` still tags `assistant`; non-claude `libs.*` stay
+  untagged. NO `logging_config.py` edit needed (its `libs.*.claude_*` wildcard already covers it).
 - **No `test_report_builder.py` exists** — design §7 is wrong on this; nothing to move (Clarify #2).
 - **Cycle-safety VERIFIED:** `models/` imports only `models.enums` (leaf) → `core→models` is one-way,
   acyclic; `core/discovery`→`middleware` is TYPE_CHECKING-only. So core/ lands first cleanly.

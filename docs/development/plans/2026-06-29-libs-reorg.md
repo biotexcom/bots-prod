@@ -93,6 +93,27 @@ For the **6 root modules** (`libs/<mod>.py`, no `<OLD>` package): the token is `
 applies (pattern `\blibs\.<mod>\b`). Verify the rename did not collide with a submodule name first
 (none do: `i18n config errors logging_config lab_registry bot_info` are unique tokens).
 
+**String-literal targets are rewritten BY THE SAME recipe — this is correct, not a bug.** The dotted
+pattern is a TEXT substitution, so it also rewrites the dotted paths that live inside string literals:
+`patch("libs.services.claude_process_manager.query", …)`, `monkeypatch.setattr("libs.common.timezone.business_today", …)`,
+`monkeypatch.setattr("libs.common.autodelete.schedule_delete", …)`, and the logger-name in
+`makeLogRecord({"name": "libs.services.claude_process_manager"})` (≈40 such sites across
+`tests/libs/services/test_claude_process_manager.py`, `test_claude_runner.py`, `test_process_manager_mcp.py`,
+`tests/qa/services/test_qa_process_manager.py`, `tests/libs/{common,reporting}/test_*`). These MUST be
+rewritten — a stale `patch("libs.services.…")` string raises `ModuleNotFoundError` at patch time. The
+per-batch `grep == 0` (step 3) finds any missed string because it searches raw text. **Do not hand-skip
+or special-case them — let the recipe rewrite them.**
+
+**Logging `module` tag is PRESERVED (verified).** `libs/logging_config.py::_module_for` maps a logger
+name to `module` via `"claude" in name` (substring) — its docstring explicitly covers `libs.*.claude_*`.
+So `libs.services.claude_*` (→ `assistant`) STAYS `→ assistant` as `libs.llm.engine.claude_*` (the
+"claude" substring survives the path change). Non-claude moved modules (`document_reader`,
+`normalizer_surface`, `redis_session_store`, all `core/`/`telegram/`/`reporting/`/`topics/` modules)
+were untagged (`None`) under `libs.*` before and remain untagged under `libs.*` after. The
+`test_add_module_tags_claude_substring_as_assistant` assertion (`== "assistant"`) therefore still holds
+after its hardcoded string is rewritten. No `logging_config.py` edit is needed (the `libs.*` wildcard
+already covers the new paths). This is the proof that the move is logging-behaviour-neutral.
+
 ### Per-batch invariants (every batch ends GREEN)
 
 1. **Move every module in the batch** (recipe step 1) + create the destination package's
@@ -811,4 +832,9 @@ No orphan requirement; no orphan task.
 - **SAFETY:** the only irreversible step (Task 7 delete) is guarded by an explicit empty-check; every
   task's rollback is `git reset --hard HEAD` (un-pushed); `git mv` preserves recoverable history. ✓
 
-All checks pass — no findings to fix.
+**Finding fixed on re-review (string-literal targets + logging tag):** the first pass under-specified
+the ≈40 string-literal `patch(...)`/`monkeypatch.setattr(...)`/logger-name targets that embed the old
+dotted paths. Verified the text-based recipe rewrites them correctly (required — a stale patch string
+`ModuleNotFoundError`s) and that `logging_config._module_for` keys on the `"claude"` substring, so the
+`module` log tag is unchanged (proof the move is logging-behaviour-neutral). Added an explicit
+"String-literal targets" + "Logging tag preserved" block to Norms. No other findings; re-check clean.
