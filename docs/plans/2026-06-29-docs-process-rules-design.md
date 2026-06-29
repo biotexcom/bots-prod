@@ -316,10 +316,7 @@ change by section / item number.
 ## 10. Self-review (author, main context — Claude subagents are forbidden at Design)
 Check the doc for: duplication · bottlenecks (perf / contention / single point of failure) ·
 ambiguous wording · contradictions between sections · scope (too big? → split into phases) ·
-every outcome / edge case covered · unproven assumptions. Fix inline. If an external
-DIFFERENT-MODEL reviewer is available (e.g. the `gemini` CLI on a Pro plan), also feed it the
-full doc + this list as the rubric and triage its findings (advisory) — a genuine independent
-reviewer the no-Claude-subagent rule otherwise precludes.
+every outcome / edge case covered · unproven assumptions. Fix inline.
 
 ## 11. Finish
 - Present the design doc to the OWNER; proceed ONLY after approval (revise + re-review if changes
@@ -426,9 +423,6 @@ subagent):
 - TESTABILITY: each task states exact test + run cmd + expected output; tests pin the requirement.
 - FRESH-EXECUTOR: a zero-context engineer could follow it without a question.
 - SAFETY: each risky task has a rollback; irreversible actions flagged for a human checkpoint.
-If an external DIFFERENT-MODEL reviewer is available (e.g. the `gemini` CLI on a Pro plan), feed
-it the FULL plan + this checklist as the rubric and triage its findings (advisory) — a genuine
-independent reviewer the no-Claude-subagent rule otherwise precludes.
 Fix every finding before handoff.
 
 ## 7. Test scope
