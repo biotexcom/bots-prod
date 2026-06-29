@@ -130,7 +130,7 @@ and `/clear`. For the exact format + integrity rules, invoke `dev-hand-off`.
 Each is a folder `.claude/skills/dev-<stage>/SKILL.md` with YAML frontmatter (`name`, a precise `description` that drives auto-discovery + names the stage) + the body below. Invoked by the route (`process.md`) at session start.
 - **`dev-design`** — front-of-process chain: Triage (Cynefin) → Appetite (timebox) → Discover (MANDATORY research — prior-art / today's best-practice / pitfalls via owner-confirmed parallel agents) → Define (MADR) → Clarify → Brainstorm (`superpowers:brainstorming`, options only) → Decide (weighted matrix) → Grill (`pre-mortem` + red-team + inversion) → write design doc (fixed structure + self-review) → owner approval → seed hand-off (`dev-hand-off`), `NEXT: Plan`, `/clear`. NO specs (deferred to the future specs phase). FULL content §4.3.2.
 - **`dev-plan`** — read everything IN MAIN CONTEXT in full (subagents forbidden at Plan) → skill-checklist + **audit-trail** (read/skip with one-line proof, recorded in the plan doc; approach **A** — lean mandate, not a hardcoded list) → find best library + cross-project reuse/extract-to-`libs/` (no premature abstraction) → re-review design completeness → `superpowers:writing-plans` → `docs/development/plans/<date>-<feature>.md` (zero-context TDD tasks + shift-left: typing/lint/errors/tests/logging/security/migrations/perf baked in) → self-verify the written plan against the gate checklist → test-scope → finish `NEXT: Execute`. NO specs (decision A — stay in `CLAUDE.md` until the specs phase). FULL content §4.3.3.
-- **`dev-execute`** — `superpowers:executing-plans`; task-by-task in main context; FINAL task finalizes the spec pair to match shipped code.
+- **`dev-execute`** — `superpowers:executing-plans` driver → per task: TDD (`superpowers:test-driven-development`) + write shift-left-clean (context7 + domain skill) → verify gate (`/lint` + `superpowers:verification-before-completion`; failures → `superpowers:systematic-debugging`) → checkpoint-commit (cycle-authorized) → pre-hand-off self-audit (`tighten-types` + `try-except` on the diff) → finish `NEXT: Post-work`. Main context, NO subagents, all on `master`; hard-rule (unsure→ask) + ground-in-skills-not-memory. NO specs (decision A). FULL content §4.3.4.
 - **`dev-post-work`** — STRICTLY SEQUENTIAL clean session: `/lint` → `/test-quality` → `/audit` → `/pr-review-toolkit:review-pr` → (process the review findings via `superpowers:receiving-code-review` — triage each: fix / reasoned push-back / defer) → `/commit`; subagents allowed ONLY in `review-pr` (skip+report if unavailable); then DELETE the plan + the hand-off + the backlog row (+ the design if this was its LAST phase); THEN seed the next phase's hand-off (invoke `dev-hand-off`) if one exists.
 - **`dev-hand-off`** (helper, not a stage) — the full hand-off contract (currently the most-duplicated block): what a STRONG hand-off must carry (links, 4-stage checklist + commit hashes, WHAT/LOCKED decisions, SCOPE, READ-FIRST, GOTCHAS, precise `NEXT:`, OUT-of-scope); the action rules (create / update / delete, when, by whom, the grounded Post-work seed exception); the «write only what you have context for» rule; phase-switch rules. The 4 stage skills invoke this whenever they write/update a hand-off (DRY — one source).
 
@@ -447,6 +447,67 @@ change is cross-cutting.
 ## 8. Finish
 Seed / refresh the phase hand-off (invoke `dev-hand-off`), set `NEXT: Execute`, update the
 backlog row, commit (pre-authorized — never ask), `/clear`.
+````
+
+#### 4.3.4 `dev-execute` — FINAL SKILL.md content
+
+````markdown
+---
+name: dev-execute
+description: Run the Execute stage — implement the approved plan task-by-task with TDD, verify every change, commit each green task. Invoke when the phase hand-off's NEXT says Execute.
+---
+
+# Execute — implement the plan task-by-task, TDD, verified
+
+Runs in ONE main-context session. Subagents FORBIDDEN at Execute (house rule); all work on
+`master` (no feature branches / worktrees).
+**HARD RULE — if you are EVER unsure, STOP and ASK the owner. NEVER invent or guess** a fact,
+file, name, behaviour, or decision. Ground every line in the plan + design + the actual code +
+the relevant skill — never model memory.
+
+## 1. Start — `superpowers:executing-plans`
+Load the plan, review it critically, build one todo per task. Check `git log` + the plan for
+already-done tasks — NEVER redo completed work (the §4 checkpoint commits are your resume point).
+Skip that skill's worktree / subagent / merge sub-steps — house rules.
+
+## 2. Each task — TDD (`superpowers:test-driven-development`)
+- RED: write ONE failing test for the behaviour; run it; confirm it fails for the RIGHT reason.
+- GREEN: the MINIMAL code to pass (YAGNI — no extra features). Run the test → pass; run the
+  suite (the plan's test-scope) → still green.
+- REFACTOR: clean up while green; no new behaviour.
+Write strict-typed / narrow-except / logged code AS YOU GO — per the plan's per-task shift-left
+spec; read the relevant domain skill for the file you touch (the plan's skill list says which:
+postgres / async / fastapi / structured-logging …). Unfamiliar library / API → `context7`
+(current signatures, not memory).
+
+## 3. Verify before claiming "done" (`superpowers:verification-before-completion`)
+The completion GATE (distinct from the TDD loop's iterative runs):
+- `/lint` the CHANGED files (ruff + mypy) → fix to green.
+- Run the task's proving command FRESH + FULL; read output + exit code — claim done ONLY on that
+  evidence, never "should pass". (TDD's RED step already proved the test catches the behaviour.)
+- Any failure / surprise → `superpowers:systematic-debugging` (root cause FIRST; NEVER edit the
+  test to go green; never guess-patch).
+
+## 4. Checkpoint commit (cycle-authorized — do NOT ask)
+Commit each green task as a small, single-purpose commit. `git log` is the durable progress
+ledger — it (plus the plan) is what you trust after a context compaction; re-running done tasks
+is the costliest failure.
+
+## 5. Divergence / scope
+- Plan step wrong, or reality differs → STOP. Amend the PLAN first (say so, commit it), then the
+  code — never drift silently. If the DESIGN itself is wrong → STOP, return to Design.
+- Touching files the plan did NOT name (esp. config / deploy / deps / security) → STOP, confirm
+  scope with the owner.
+
+## 6. Pre-hand-off self-audit (once, on the whole diff)
+Run the per-file audit commands over everything you changed: `tighten-types`, then `try-except`.
+Re-run the suite → green; commit the cleanups. This is the shift-left pass so Post-work's
+`/lint` → `/test-quality` → `/audit` CONFIRM rather than repair.
+
+## 7. Finish
+All tasks done and the suite green (from §6). Update the phase hand-off (`dev-hand-off`)
+`NEXT: Post-work` + the backlog row, commit them (cycle-authorized), `/clear`. Do NOT merge / PR
+— the Post-work chain owns that.
 ````
 
 ### 4.4 `docs/development/backlog.md` (data)
