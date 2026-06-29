@@ -89,8 +89,8 @@ class ClaudeBannerTemplates:
     @staticmethod
     def error_auth() -> str:
         return _t(
-            ru="⚠️ Сбой доступа.\nСообщите разработчику.",
-            uz="⚠️ Kirishda xatolik.\nDasturchiga xabar bering.",
+            ru="⚠️ Технические неполадки.\nСообщите разработчику.",
+            uz="⚠️ Texnik nosozlik.\nDasturchiga xabar bering.",
         )
 
     @staticmethod

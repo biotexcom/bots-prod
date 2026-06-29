@@ -103,7 +103,7 @@ SURFACE's own fallback (QA: "⚠️ Не получилось ответить. 
 |---|---|---|---|
 | `rate_limit` | 429 | Max-subscription request limit | "⚠️ Лимит запросов исчерпан. Попробуйте позже." |
 | `server_error` | 500/529 | Anthropic server unavailable | "⚠️ Сервер временно недоступен. Попробуйте через пару минут." |
-| `authentication_failed` | 401 | Invalid token/key | "⚠️ Сбой доступа. Сообщите разработчику." |
+| `authentication_failed` | 401 | Invalid token/key | "⚠️ Технические неполадки. Сообщите разработчику." |
 | `billing_error` | — | Credit / usage-limit problems | "⚠️ Дневной лимит исчерпан. Сообщите разработчику." |
 | `max_output_tokens` | — | Answer too long | Finalize the accumulated text as is |
 | `unknown` | — | Unknown error | the surface's "could not answer" fallback banner |

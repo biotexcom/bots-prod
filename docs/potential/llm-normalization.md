@@ -197,7 +197,7 @@ Complete reference of every on-screen string this flow can show. Uzbek is verbat
 | `⚠️ Claude не ответил. Попробуйте ещё раз.` | `⚠️ Claude javob bermadi. Qaytadan urinib ko'ring.` |
 | `⚠️ Лимит запросов исчерпан. Попробуйте позже.` | `⚠️ So'rovlar limiti tugadi. Keyinroq urinib ko'ring.` |
 | `⚠️ Дневной лимит исчерпан. Сообщите разработчику.` | `⚠️ Kunlik limit tugadi. Dasturchiga xabar bering.` |
-| `⚠️ Сбой доступа. Сообщите разработчику.` | `⚠️ Kirishda xatolik. Dasturchiga xabar bering.` |
+| `⚠️ Технические неполадки. Сообщите разработчику.` | `⚠️ Texnik nosozlik. Dasturchiga xabar bering.` |
 
 **Status**
 
