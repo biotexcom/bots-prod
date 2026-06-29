@@ -1,49 +1,52 @@
 # Hand-off — docs/ + process-rules restructure (repo phase 3)
 
 **Backlog row:** `docs/development/backlog.md` → §infra → "REPO-ARCH: docs/ + process-rules".
-**Design:** `docs/development/plans/2026-06-29-docs-process-rules-design.md` (READ FIRST — complete spec, per-file content in §4).
+**Design:** `docs/development/plans/2026-06-29-docs-process-rules-design.md` (full per-file content §4).
+**Plan:** `docs/development/plans/2026-06-29-docs-process-rules.md` (8-task TDD step-plan).
 
 ## 4-stage checklist
-- [x] **Design** — `docs/development/plans/2026-06-29-docs-process-rules-design.md` · commit `9cf98f19` (full per-file content in §4.1.1 CLAUDE.md · §4.2 process.md · §4.3 skills · §4.4.1 backlog · §4.5 /audit)
-- [x] **Plan** — `docs/development/plans/2026-06-29-docs-process-rules.md` · commit `744af974` (8-task TDD step-plan + migration checklist + live-backlog/atomicity safeguards)
-- [ ] **Execute** — `superpowers:executing-plans`, tasks T1–T8 in main context on `master`
-- [ ] **Post-work** — `/lint` → `/test-quality` → `/audit` → `/pr-review-toolkit:review-pr` → `/commit`
+- [x] **Design** — `docs/development/plans/2026-06-29-docs-process-rules-design.md` · commit `9cf98f19`
+- [x] **Plan** — `docs/development/plans/2026-06-29-docs-process-rules.md` · commit `744af974`
+- [x] **Execute** — tasks T1–T8 on `master` · commits `b0c1aab1` (T1 move) · `b6bae11d` (T2 skills) · `2d5ddce7` (T3 backlog) · `075242a5` (T4 ATOMIC swap) · `584ad985` (T5 re-point) · `329a7777` (T6 /audit tooling) · this hand-off update (T8)
+- [ ] **Post-work** — `dev-post-work`: 0 verify → 1 `/lint` → 2 conditional gates → 3 `/test-quality` → 4 `/audit` → 5 `/pr-review-toolkit:review-pr` → 6 final verify → 7 `/commit` → 8 close phase
 
 ## WHAT this phase is
-Pure docs/governance refactor — **zero code** (one exception: the §4.5 `/audit` tooling task). (1) Move PROCESS artifacts into `docs/development/` (`plans/` + `handoff/` + new `backlog.md`) + author the 5 stage SKILLS under `.claude/skills/dev-*`. (2) Decompose the duplicated `CLAUDE.md` + `development-plan.md` governance into a thin always-loaded route (`process.md`) + on-demand stage skills (tiered loading). (3) Backlog tables → a freely-editable data file, making `.claude/rules/*` fully read-only.
+Pure docs/governance refactor (one tooling exception: `/audit` got `pip-audit` + `gitleaks`). DONE in Execute: (1) moved PROCESS artifacts into `docs/development/` (`plans/` + `handoff/` + new `backlog.md`); (2) authored the 5 `.claude/skills/dev-*` stage skills; (3) dissolved `development-plan.md` → thin `CLAUDE.md` + `.claude/rules/process.md` route (tiered loading); (4) `.claude/rules/*` is now fully read-only (backlog moved out).
 
 ## LOCKED decisions
-- **3 buckets:** EAGER RULES = thin `CLAUDE.md` + `.claude/rules/process.md` (route/dispatcher) + unchanged domain rules. SKILLS = `.claude/skills/dev-{design,plan,execute,post-work,hand-off}/SKILL.md` (progressive disclosure, body on invocation). DATA = `docs/development/{backlog.md,plans/,handoff/}`.
-- **Stages = SKILLS** (not plain files) — Claude Code 2026 docs recommend skills for procedural, situationally-invoked workflows; explicit `/dev-<stage>` ≈ 95% adherence. `process.md` stays an eager RULE = the DISPATCHER (a skill can't auto-launch itself). `dev-hand-off` is a helper skill (not a 5th stage), referenced by the 4 stage skills (DRY).
-- `backlog.md` = one FILE (not a folder); lives in `docs/development/`. → `.claude/rules/` becomes fully read-only (backlog exception removed).
-- `development-plan.md` is DISSOLVED (split into route + stage files + backlog.md).
-- `notes/` NOT created; the two `scripts/*.md` dev how-tos go to `deployment/dev/` in the apps phase.
-- **DEFERRED (NOT this phase):** spec-sync / English-skills / RU/UZ / drift-lock rules → a FUTURE `.claude/rules/specs.md` design. They STAY verbatim in `CLAUDE.md` through this phase (do not orphan).
+- **3 buckets:** EAGER RULES = thin `CLAUDE.md` + `process.md` route + unchanged domain rules. SKILLS = `dev-{design,plan,execute,post-work,hand-off}`. DATA = `docs/development/{backlog.md,plans/,handoff/}`.
+- `dev-hand-off` is a helper skill (not a 5th stage), referenced by the 4 stage skills (DRY).
+- `development-plan.md` DISSOLVED; `backlog.md` = one FILE.
+- **DEFERRED (NOT this phase):** spec-sync / English-skills / RU/UZ / drift-lock rules → a FUTURE `.claude/rules/specs.md`. They STAY verbatim in `CLAUDE.md` `## Spec sync` now.
 
-## SCOPE of next step (Execute)
-`superpowers:executing-plans` → run the 8 tasks in `docs/development/plans/2026-06-29-docs-process-rules.md` (main context, `master`, no subagents):
-- **T1** `git mv docs/plans → docs/development/plans` + `docs/handoff → docs/development/handoff` (this hand-off file moves with it). **T2** author the 5 `.claude/skills/dev-*/SKILL.md` verbatim (§4.3.1–§4.3.5). **T3** `backlog.md` from the **LIVE** `development-plan.md §Backlog` (NOT snapshot §4.4.1). **T4** ATOMIC swap: `process.md` (§4.2) + slim `CLAUDE.md` (§4.1.1 + paste 3 spec blocks verbatim) + `git rm development-plan.md` — ONE commit. **T5** re-point active citations (5 hand-offs + `ad_telegram/system/ad-intake.md` + 2 test comments). **T6** `/audit` tooling (pip-audit + gitleaks + `audit.md`). **T7** acceptance greps + suite-green. **T8** close Execute on post-move paths.
-- The plan carries the full migration checklist (every MANDATORY clause → its one new home) + the skill audit trail (all code skills SKIP, proven).
-- NO pytest target (docs only) — acceptance = grep + fresh-session read-through (design §10); T4/T7 still run `pytest tests/libs/docs` + the main suite to PROVE nothing broke.
+## SCOPE of next step (Post-work)
+Run `dev-post-work` (clean session, strict sequential, each step BLOCKING). This phase touched **almost no code**, so most code gates are "not triggered" — state that, don't skip silently:
+- **0 verify-gate** — `pytest tests/` (full). Execute already proved `tests/call_bot tests/libs tests/potential` green = 4814 passed, 1 pre-existing xfail. Run full once more.
+- **1 `/lint`** — only TWO `.py` files changed, both COMMENT-only edits in `tests/` (`test_card_actions_after_save.py`, `test_docs_system_structure.py`). No production `.py` changed. Expect clean.
+- **2 conditional gates** — NONE triggered (no migrations/repo/SQL, no `bot.*`/aiogram, no feature flow, no hot path). State so.
+- **3 `/test-quality`** — no business logic changed → nothing to mutate; state so.
+- **4 `/audit`** — now includes the NEW `pip-audit` + `gitleaks` steps added THIS phase. See GOTCHAS for the pre-existing findings (advisory CVEs + 3 historical secrets) — none introduced by this change; branch scan `main..HEAD` is clean.
+- **5 `/pr-review-toolkit:review-pr`** — subagents on the `main..HEAD` diff (mostly markdown + the move). If subagents unavailable → SKIP + report (never single-context self-review).
+- **6 final verify** + **7 `/commit`** (post-work fixes only; if nothing changed → no-op).
+- **8 close phase** — DELETE this hand-off + the plan (`2026-06-29-docs-process-rules.md`) + the design (`...-design.md` — this is its ONLY phase) + the backlog row; run the orphan sweep; seed NO next phase (the other infra/medtrack phases already have their own hand-offs). NO deploy.
 
-## READ-FIRST (Plan session)
-1. `docs/development/plans/2026-06-29-docs-process-rules-design.md` — per-file content (§4), migration map (§5), moves (§6), acceptance (§10).
-2. `.claude/rules/development-plan.md` — the CURRENT cycle + the exact backlog tables to extract (you are dissolving this file).
-3. `CLAUDE.md` — the CURRENT governance prose to split/slim (and the spec rules to LEAVE).
+## READ-FIRST (Post-work session)
+1. `.claude/rules/process.md` + `dev-post-work` skill — the post-work chain you execute.
+2. This hand-off's GOTCHAS — the pre-existing findings `/audit` will surface (so you don't mistake them for regressions).
+3. `git diff main..HEAD --stat` — see the full phase footprint (move + skills + process.md + thin CLAUDE.md + backlog + audit tooling).
 
-## GOTCHAS (Plan session VERIFIED — read before Execute)
-- **GOTCHA-1 — design §4.4.1 backlog snapshot is STALE; use the LIVE file.** Live `development-plan.md §Backlog` has a 5th infra row `ai-brain-bundles` the snapshot DROPS, and shows `apps-move` as `NEXT: Plan` (snapshot wrongly says `scoped`). Copying §4.4.1 = lost planned work. T3 sources EVERY row from the live file + verifies row-count equality. §4.4.1 is only the header/path-rewrite model.
-- **GOTCHA-2 — in-flight hand-offs = 5, not 2.** `ai-brain-bundles.md`, `apps-move.md`, `docs-process-rules.md`, `lab3-manager-wiring.md`, `libs-reorg.md` — all move (T1) + all internal links re-point (T5). Design §7 named only 2.
-- **GOTCHA-3 — citation footprint is bigger than design §7's "2 files", but no CODE reads these paths (grep-verified across .py/.sh/.json/.yaml/.toml).** ACTIVE refs outside `docs/development/` to fix in T5: the 5 hand-offs, `docs/ad_telegram/system/ad-intake.md`, 2 test COMMENTS (`tests/potential/scenarios/test_card_actions_after_save.py`, `tests/libs/docs/test_docs_system_structure.py`). The ~120 historical plan files' cross-refs are frozen archives INSIDE `docs/development/` → out of scope (acceptance only flags refs OUTSIDE). **`webapp/` is OUT OF SCOPE — separate domain, NOT part of this design; do NOT touch, do NOT ask; the acceptance grep excludes it.**
-- **`tests/libs/docs/` is SAFE** — it asserts only on `docs/<project>/system/` (don't move) + parametrizes `docs/potential`+`docs/call` (don't move); it only MENTIONS `development-plan.md` in a comment. Moving plans/handoff + deleting development-plan.md breaks NO test (proven by reading the file). T4/T7 re-run it to confirm.
-- **ATOMICITY (T4)** — `process.md` create + `CLAUDE.md` slim + `development-plan.md` delete = ONE commit. Never a committed state with both routes (dual route) or a CLAUDE.md pointing at a not-yet-existing process.md (dangling route).
-- **Clarify #7 — state-persistence + behavioural-log** persistent rules STAY via domain rules (`middleware.md §16`+`handlers.md §7`; `logging.md §4/§10`). T4 Step 4 verifies coverage; flag owner if a gap — don't silently drop.
-- **Rule edits pre-authorized for THIS phase ONLY** (owner-authorized restructure); `.claude/rules/*` read-only after.
-- **Spec rules stay verbatim in `CLAUDE.md`** — intentional deferral; paste, don't half-move.
-- **This phase's OWN hand-off path flips** — moves to `docs/development/handoff/docs-process-rules.md` in T1; the T8 end-of-Execute update edits it THERE + the row in the new `backlog.md` (NOT `development-plan.md`, which is gone).
+## GOTCHAS / findings (Execute-verified — READ before Post-work)
+- **SECURITY — owner action (NOT a per-change blocker).** The new `gitleaks` full-history scan (2752 commits) surfaced **3 pre-existing secrets in git history**: a Unitalk History-API key in an OLD version of `docs/call/system/sip-cause-codes.md` (today's line 18 is harmless), a `generic-api-key` in `unitalk_recorder/install.sh` (not in the current tree), + 1 more. Links point at the `bots-prod` GitHub history. **Recommend: rotate those keys + decide on history rewrite.** The `/audit` gitleaks step is deliberately scoped to `gitleaks git --log-opts="main..HEAD"` (secrets the CHANGE adds) — that branch scan is CLEAN — so it does NOT permanently block on these historical findings.
+- **`.env` secrets are expected** — a `gitleaks --no-git` working-tree scan flags `.env` (CHAKRA tokens etc.), but `.env` is gitignored / never committed → not a leak. The audit gate (git mode) ignores it.
+- **pip-audit advisory CVEs (pre-existing):** `starlette 0.52.1` → PYSEC-2026-248/249 + CVE-2026-48817/48818. Advisory; not introduced here; owner/separate dependency-bump decision.
+- **CROSS-PHASE — ai-brain-bundles conflict (flag to owner).** That phase's design §2 assumed it would DELETE the CLAUDE.md spec blocks (called §37/39/40). THIS phase KEPT them (deferred to a future `specs.md`), now under thin `CLAUDE.md` `## Spec sync` (no longer numbered §37/39/40). When ai-brain-bundles runs it must reconcile this (its hand-off still cites "§37/39/40" — stale section numbers). Its + apps-move's "NEW process NOT live yet" GOTCHAs were UPDATED this phase (the process IS live now).
+- **3 unrelated modified files kept OUT of every phase commit** (deliberate): `docs/potential/llm-normalization.md`, `docs/qa/system/claude-code-errors-and-compaction.md`, `libs/templates/claude_banners.py` were already modified-uncommitted at session start. Used targeted `git add` (never `git add -A`) so they stayed untouched. They remain unstaged — owner decides their fate (NOT this phase).
+- **Spec-pointer fix (owner-approved live):** the SPEC SYNC block's dangling "Details + per-step duties in `.claude/rules/development-plan.md`." was REMOVED (owner said «убирай») — the duties are already in the next sentence; nothing lost; acceptance clean.
+- **Acceptance grep filter:** the design/plan greps anchor `^\./` but this `grep -rn` emits paths WITHOUT `./` — use `grep -vE '(^\./|^)(docs/development/|webapp/)'`. Re-verified: 0 stale refs outside `docs/development/` + `webapp/`.
+- **`webapp/` OUT OF SCOPE** — separate domain; its `docs/plans/` citations are webapp's own concern; do NOT touch, do NOT ask.
 
 ## NEXT
-**Execute** — `superpowers:executing-plans` → run T1–T8 of `docs/development/plans/2026-06-29-docs-process-rules.md` (main context, `master`, no subagents). Honor ATOMICITY (T4 = one commit) + GOTCHA-1 (live backlog, not snapshot). Commit each task; re-run `pytest tests/libs/docs` + the main suite at T4/T7 to prove no breakage. At T8 update THIS file (moved to `docs/development/handoff/`) + the new `backlog.md` row → `NEXT: Post-work`, then `/clear`.
+**Post-work** — invoke `dev-post-work`; run steps 0→8 in order, each BLOCKING. Most code gates report "not triggered" (docs-only). At step 8, DELETE this hand-off + the plan + the design + the backlog row + orphan-sweep; NO next-phase seed; NO deploy. Then `/clear`.
 
 ## OUT of scope
-`.claude/rules/specs.md` (spec rules — future design) · brain specs → `ai/skills/` (ai phase) · product/system specs · `scripts/` (ai phase) · `apps/`+`deployment/` (phase 2) · any code/behaviour change.
+`.claude/rules/specs.md` (spec rules — future design) · brain specs → `ai/skills/` (ai phase) · product/system specs · `scripts/` (ai phase) · `apps/`+`deployment/` (phase 2) · the 3 unrelated uncommitted files · remediating the historical secrets / dependency CVEs (owner-driven) · any code/behaviour change.
