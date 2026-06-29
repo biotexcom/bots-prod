@@ -101,9 +101,8 @@ Every feature moves through four stages, each in a FRESH `/clear`'d session:
 | Post-work | `dev-post-work` |
 
 ## At session END (MANDATORY)
-Update the phase hand-off — invoke `dev-hand-off` for the exact format: tick the finished
-stage + its commit hash, set `NEXT:` to the next stage, refresh the backlog row. Commit —
-pre-authorized, never ask. Then `/clear`.
+Update the phase hand-off and its backlog row, then commit (pre-authorized — never ask)
+and `/clear`. For the exact format + integrity rules, invoke `dev-hand-off`.
 
 ## Where things live
 - Backlog (pending work ONLY): `docs/development/backlog.md`
@@ -129,6 +128,88 @@ Each is a folder `.claude/skills/dev-<stage>/SKILL.md` with YAML frontmatter (`n
 - **`dev-execute`** — `superpowers:executing-plans`; task-by-task in main context; FINAL task finalizes the spec pair to match shipped code.
 - **`dev-post-work`** — STRICTLY SEQUENTIAL clean session: `/lint` → `/test-quality` → `/audit` → `/pr-review-toolkit:review-pr` → `/commit`; subagents allowed ONLY in `review-pr` (skip+report if unavailable); then DELETE the plan + the hand-off + the backlog row; THEN seed the next phase's hand-off (invoke `dev-hand-off`) if one exists.
 - **`dev-hand-off`** (helper, not a stage) — the full hand-off contract (currently the most-duplicated block): what a STRONG hand-off must carry (links, 4-stage checklist + commit hashes, WHAT/LOCKED decisions, SCOPE, READ-FIRST, GOTCHAS, precise `NEXT:`, OUT-of-scope); the action rules (create / update / delete, when, by whom, the grounded Post-work seed exception); the «write only what you have context for» rule; phase-switch rules. The 4 stage skills invoke this whenever they write/update a hand-off (DRY — one source).
+
+#### 4.3.1 `dev-hand-off` — FINAL SKILL.md content
+
+```markdown
+---
+name: dev-hand-off
+description: Format and integrity rules for the per-phase hand-off file docs/development/handoff/<phase>.md. Invoke whenever you write or update a hand-off — at the end of every cycle stage — so the next session inherits a complete briefing plus every subtlety you discovered.
+---
+
+# Hand-off — write the phase briefing
+
+## What it is (and why it matters)
+- ONE file per phase: `docs/development/handoff/<phase>.md`. `<phase>` = the phase's kebab-case
+  slug, SAME stem as its design doc (design `2026-06-29-docs-process-rules-design.md`
+  → hand-off `docs-process-rules.md`).
+- It is the COMPLETE briefing for the NEXT session: reading ONLY this file + the docs it links,
+  that session does the next step without guessing.
+- It must carry not just the skeleton but EVERY subtlety you discovered this session — gotchas,
+  dead ends, decisions, "watch out for X". If you noticed it and did not write it, it is LOST at
+  `/clear`. Add such notes the moment you learn them; never trust memory across `/clear`.
+- A thin or vague hand-off is a DEFECT — it makes the next session hallucinate.
+
+## The file — copy this template, fill EVERY field, delete the hints
+```markdown
+# Hand-off — <phase name>
+
+**Backlog row:** `docs/development/backlog.md` → <section> → "<phase>".
+**Design:** `docs/development/plans/<...>-design.md` (READ FIRST — the full spec).
+**Plan:** `docs/development/plans/<...>.md`  (or: — not written yet)
+
+## Checklist
+- [ ] Design · commit `<hash>`
+- [ ] Plan · commit `<hash>`
+- [ ] Execute · commit `<hash>`
+- [ ] Post-work · commit `<hash>`
+
+## WHAT this phase is
+<one short paragraph: the goal>
+
+## LOCKED decisions
+- <decision already settled — never re-litigate> — <why>
+
+## SCOPE of next step
+<the concrete files / changes for the NEXT stage only>
+
+## READ-FIRST
+1. <exact doc / spec / source the next session must open, + why> (phase-specific, not generic)
+
+## GOTCHAS
+- <every trap, edge case, dead end, subtlety you hit or foresee>
+
+## NEXT
+<stage> — invoke `dev-<stage>` → <deliverable path>.
+
+## OUT of scope
+<what the next session must NOT touch>
+```
+
+## Updating at the end of a stage
+Open the EXISTING file (do not recreate it):
+- Tick the finished stage with its work-commit hash (see the hash rule below).
+- Re-aim SCOPE / READ-FIRST / GOTCHAS / NEXT at the UPCOMING stage.
+- Keep prior LOCKED decisions; append any new ones.
+- Fold in everything you learned this session (especially GOTCHAS).
+- Sync the backlog row's Status to the new `NEXT:`.
+
+## Integrity rules (MANDATORY)
+- Write ONLY what you have context for. Tick a stage ONLY if YOU completed it. Never invent
+  progress or decisions.
+- Commit hash = the stage's WORK commit. Commit the work FIRST, read its short hash, write it
+  into the checklist, THEN commit the hand-off — never tick a hash you have not created yet.
+- Keep the hand-off and its backlog row in SYNC — update BOTH together; the row's Status = the
+  new `NEXT:`.
+- These edits + their commits are PRE-AUTHORIZED — do them automatically, never ask.
+- SEED exception (at Post-work, creating the NEXT phase's hand-off): fill Links / WHAT / SCOPE /
+  READ-FIRST / NEXT from that phase's DESIGN + backlog row, and tick NO stage. This is grounded
+  from existing docs — not invented progress.
+
+## Not here (other skills own the TIMING)
+WHEN to create (end of Design) → `dev-design`. WHEN to delete + seed the next phase (Post-work)
+→ `dev-post-work`. This skill owns the FORMAT (including how a seeded hand-off looks) + integrity.
+```
 
 ### 4.4 `docs/development/backlog.md` (data)
 - The per-area tables verbatim from today's `development-plan.md` §Backlog: `call_bot`, `potential`, `ad_telegram`, `ad_whatsapp`, `qa`, `infra`, `medtrack` (with their group headers/notes).
