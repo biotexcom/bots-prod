@@ -22,7 +22,7 @@ import structlog
 from libs.templates.claude_banners import ClaudeBannerTemplates, log_claude_error
 
 if TYPE_CHECKING:
-    from libs.services.claude_process_manager import ClaudeProcessManager
+    from libs.llm.engine.claude_process_manager import ClaudeProcessManager
 
 logger = structlog.get_logger(__name__)
 

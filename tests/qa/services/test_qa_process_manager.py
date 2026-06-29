@@ -14,7 +14,7 @@ from unittest.mock import patch
 import pytest
 from claude_agent_sdk.types import ResultMessage
 
-from libs.services.claude_process_manager import ClaudeProcessManager, StreamEvent
+from libs.llm.engine.claude_process_manager import ClaudeProcessManager, StreamEvent
 
 
 class TestStreamEvent:
@@ -47,7 +47,7 @@ async def test_qa_configuration_maps_to_sdk_options() -> None:
         )
 
     mgr = ClaudeProcessManager(cwd="/tmp/qa", max_turns=None, tools="Skill")
-    with patch("libs.services.claude_process_manager.query", fake):
+    with patch("libs.llm.engine.claude_process_manager.query", fake):
         events = [ev async for ev in mgr.send(42, "q")]
 
     assert events[-1] == StreamEvent(kind="end", text="ok")

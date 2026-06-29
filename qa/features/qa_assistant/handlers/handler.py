@@ -10,10 +10,10 @@ from aiogram.types import Message
 from dishka import AsyncContainer
 from dishka.integrations.aiogram import FromDishka, inject
 
+from libs.llm.engine.claude_process_manager import ClaudeProcessManager
+from libs.llm.engine.claude_runner import fire_and_forget_stream, run_once
 from libs.mcp import ToolContext, ToolSignals
 from libs.models.manager import Manager
-from libs.services.claude_process_manager import ClaudeProcessManager
-from libs.services.claude_runner import fire_and_forget_stream, run_once
 from libs.telegram.llm_message import send_llm_text
 from libs.templates.claude_banners import ClaudeBannerTemplates, log_claude_error
 from qa.features.qa_assistant.states import QASg

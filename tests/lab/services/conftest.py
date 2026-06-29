@@ -16,7 +16,7 @@ from lab.models.enums import LabProgram
 from lab.models.snapshot import build_initial_snapshot
 from lab.repositories.lab_repo import LabRepository
 from lab.services.lab_intake_service import LabIntakeService
-from libs.services.claude_process_manager import ClaudeProcessManager
+from libs.llm.engine.claude_process_manager import ClaudeProcessManager
 
 
 @pytest_asyncio.fixture(loop_scope="session")

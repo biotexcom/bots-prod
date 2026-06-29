@@ -6,8 +6,8 @@ import redis.asyncio as redis
 from dishka import Provider, Scope, provide
 
 from libs.core.config import Settings
-from libs.services.claude_process_manager import MODEL_OPUS, ClaudeProcessManager
-from libs.services.redis_session_store import RedisSessionStore
+from libs.llm.engine.claude_process_manager import MODEL_OPUS, ClaudeProcessManager
+from libs.llm.engine.redis_session_store import RedisSessionStore
 
 
 class NormalizerProcessManager(ClaudeProcessManager):

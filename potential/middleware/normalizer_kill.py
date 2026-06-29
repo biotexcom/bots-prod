@@ -24,7 +24,7 @@ from aiogram.types import CallbackQuery, TelegramObject
 from redis.exceptions import RedisError
 
 from libs.flows.text_input_llm import FlowStepAction, FlowStepCb
-from libs.services.claude_process_manager import ClaudeProcessManager
+from libs.llm.engine.claude_process_manager import ClaudeProcessManager
 
 logger = structlog.get_logger(__name__)
 

@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from unittest.mock import AsyncMock
 
-from libs.services.claude_process_manager import ClaudeProcessManager
+from libs.llm.engine.claude_process_manager import ClaudeProcessManager
 from qa.repositories.redis_qa_session import RedisQASession
 from qa.services.qa_tab_service import QATabService
 

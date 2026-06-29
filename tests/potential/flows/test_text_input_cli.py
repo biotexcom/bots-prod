@@ -12,7 +12,7 @@ from structlog.testing import capture_logs
 
 from libs.core.i18n import _lang_var
 from libs.flows.text_input_llm import FlowStepAction, FlowStepCb
-from libs.services.claude_process_manager import StreamEvent
+from libs.llm.engine.claude_process_manager import StreamEvent
 from potential.flows.normalizer_templates import NormalizerBannerTemplates
 from potential.flows.text_input_cli import (
     CliSaveContext,

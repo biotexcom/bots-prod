@@ -18,21 +18,21 @@ import asyncio
 from dishka import Provider, Scope, provide
 
 from libs.core.config import Settings
-from libs.models.enums import Surface
-from libs.services.claude_pool import (
+from libs.llm.engine.claude_pool import (
     DEFAULT_CONCURRENCY,
     DEFAULT_POOL,
     ClaudePool,
     LabOperatorPool,
     LabPool,
 )
-from libs.services.claude_process_manager import ClaudeProcessManager
-from libs.services.document_reader import DocumentReaderService
-from libs.services.normalizer_surface import (
+from libs.llm.engine.claude_process_manager import ClaudeProcessManager
+from libs.llm.engine.document_reader import DocumentReaderService
+from libs.llm.engine.normalizer_surface import (
     SURFACES,
     build_document_reader_config,
     register_surface,
 )
+from libs.models.enums import Surface
 
 
 class ClaudePoolProvider(Provider):

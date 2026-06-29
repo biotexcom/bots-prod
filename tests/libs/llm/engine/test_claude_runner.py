@@ -10,9 +10,9 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import pytest
 from aiogram.exceptions import TelegramForbiddenError, TelegramNetworkError
 
-from libs.services import claude_runner
-from libs.services.claude_process_manager import ClaudeProcessManager
-from libs.services.claude_runner import (
+from libs.llm.engine import claude_runner
+from libs.llm.engine.claude_process_manager import ClaudeProcessManager
+from libs.llm.engine.claude_runner import (
     cancel_pending,
     drain_pending_streams,
     fire_and_forget_stream,
@@ -185,7 +185,7 @@ async def test_anim_edit_failure_does_not_destroy_answer() -> None:
     # must NOT become a stored exception that re-raises at the finally's
     # `await anim`, skipping the placeholder delete and discarding a fully
     # received answer.
-    import libs.services.claude_runner as cr
+    import libs.llm.engine.claude_runner as cr
 
     bot = AsyncMock()
     bot.send_message.return_value = MagicMock(message_id=42)
@@ -249,7 +249,7 @@ async def test_animation_phase1_until_init_then_phrases(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     # Faked clock: capture the texts the animator edits; init flips the phase.
-    import libs.services.claude_runner as cr
+    import libs.llm.engine.claude_runner as cr
 
     edits: list[str] = []
     sleeps: list[float] = []
@@ -268,7 +268,7 @@ async def test_animation_phase1_until_init_then_phrases(
         edits.append(kw["text"])
 
     bot.edit_message_text.side_effect = record_edit
-    monkeypatch.setattr("libs.services.claude_runner.asyncio.sleep", fake_sleep)
+    monkeypatch.setattr("libs.llm.engine.claude_runner.asyncio.sleep", fake_sleep)
     with contextlib.suppress(asyncio.CancelledError):
         await cr._animate(bot, 1, 10, started)
     launch = get_launch_phrase()
@@ -286,7 +286,7 @@ async def test_animation_phase2_phrase_advances_every_4th_tick(
 ) -> None:
     # Mutation lock on the cadence (design §2.7): the phrase holds for 4 ticks
     # (dots keep walking), then advances — not every tick, not every 5th.
-    import libs.services.claude_runner as cr
+    import libs.llm.engine.claude_runner as cr
 
     counter = iter(range(100))
     monkeypatch.setattr(cr, "get_random_phrase", lambda: f"P{next(counter)}")
@@ -298,7 +298,7 @@ async def test_animation_phase2_phrase_advances_every_4th_tick(
         if len(sleeps) > 9:
             raise asyncio.CancelledError
 
-    monkeypatch.setattr("libs.services.claude_runner.asyncio.sleep", fake_sleep)
+    monkeypatch.setattr("libs.llm.engine.claude_runner.asyncio.sleep", fake_sleep)
     edits: list[str] = []
     bot = AsyncMock()
 
@@ -317,7 +317,7 @@ async def test_animation_phase2_phrase_advances_every_4th_tick(
 
 @pytest.mark.asyncio
 async def test_run_once_passes_remember_and_on_init() -> None:
-    import libs.services.claude_runner as cr
+    import libs.llm.engine.claude_runner as cr
 
     bot = AsyncMock()
     bot.send_message.return_value = SimpleNamespace(message_id=10)
@@ -337,7 +337,7 @@ async def test_run_once_passes_remember_and_on_init() -> None:
 
 @pytest.mark.asyncio
 async def test_leave_claude_surface_clears_manager_memory() -> None:
-    from libs.services.claude_runner import leave_claude_surface
+    from libs.llm.engine.claude_runner import leave_claude_surface
 
     pm = AsyncMock()
     await leave_claude_surface(7, (pm,))
@@ -350,7 +350,7 @@ async def test_run_once_cancelled_mid_stream_still_deletes_placeholder() -> None
     # cancel_pending the runner while run_once awaits the stream). The finally
     # MUST still run under CancelledError: anim cancelled, placeholder deleted —
     # otherwise every Cancel press leaves a frozen «⏳ ...» bubble on screen.
-    import libs.services.claude_runner as cr
+    import libs.llm.engine.claude_runner as cr
 
     bot = AsyncMock()
     bot.send_message.return_value = SimpleNamespace(message_id=77)
@@ -380,7 +380,7 @@ async def test_run_once_placeholder_send_forbidden_returns_error() -> None:
     # Bot blocked before the placeholder exists: run_once must RETURN the
     # error (never raise) so the caller's banner path stays in control, and
     # must not try to delete a message that was never sent.
-    import libs.services.claude_runner as cr
+    import libs.llm.engine.claude_runner as cr
 
     bot = AsyncMock()
     bot.send_message.side_effect = TelegramForbiddenError(

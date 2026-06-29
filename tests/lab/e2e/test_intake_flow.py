@@ -27,7 +27,7 @@ from lab.services.lab_intake_service import LabIntakeService
 from lab.services.slotting import SlotDecision, SlottingInput
 from libs.core.lab_registry import LabConfig
 from libs.core.timezone import now_tashkent
-from libs.services.claude_process_manager import StreamEvent
+from libs.llm.engine.claude_process_manager import StreamEvent
 
 pytestmark = [
     pytest.mark.xdist_group("call_bot_db"),

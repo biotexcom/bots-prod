@@ -17,10 +17,10 @@ from datetime import date
 from lab.services.slotting import classify_freshness
 from libs.core.config import get_settings
 from libs.core.timezone import business_today
-from libs.services.claude_pool import DEFAULT_CONCURRENCY, LabPool
-from libs.services.claude_process_manager import ClaudeProcessManager
-from libs.services.document_reader import DocumentReaderService
-from libs.services.normalizer_surface import build_document_reader_config
+from libs.llm.engine.claude_pool import DEFAULT_CONCURRENCY, LabPool
+from libs.llm.engine.claude_process_manager import ClaudeProcessManager
+from libs.llm.engine.document_reader import DocumentReaderService
+from libs.llm.engine.normalizer_surface import build_document_reader_config
 
 
 async def _run(path: str) -> None:

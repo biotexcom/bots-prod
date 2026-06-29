@@ -20,14 +20,14 @@ import libs.mcp.tools.read_file  # noqa: F401 — triggers read_file (unregister
 from lab.repositories.lab_repo import LabRepository
 from lab.services.lab_intake_service import LabIntakeService
 from libs.core.config import Settings
-from libs.models.enums import Surface
-from libs.services.claude_pool import LabOperatorPool
-from libs.services.claude_process_manager import ClaudeProcessManager
-from libs.services.normalizer_surface import (
+from libs.llm.engine.claude_pool import LabOperatorPool
+from libs.llm.engine.claude_process_manager import ClaudeProcessManager
+from libs.llm.engine.normalizer_surface import (
     SURFACES,
     build_lab_operator_config,
     register_surface,
 )
+from libs.models.enums import Surface
 
 
 class LabIntakeProvider(Provider):

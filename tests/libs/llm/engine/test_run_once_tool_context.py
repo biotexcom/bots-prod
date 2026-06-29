@@ -6,9 +6,9 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
+from libs.llm.engine import claude_runner
 from libs.mcp.registry import ToolContext
 from libs.models.enums import ManagerRole
-from libs.services import claude_runner
 
 
 @pytest.mark.asyncio
@@ -17,7 +17,7 @@ async def test_run_once_passes_tool_context_to_send() -> None:
 
     def gen(*_a: Any, **k: Any) -> Any:
         captured["tool_context"] = k.get("tool_context")
-        from libs.services.claude_process_manager import StreamEvent
+        from libs.llm.engine.claude_process_manager import StreamEvent
 
         async def _inner() -> AsyncIterator[StreamEvent]:
             if k.get("on_init"):

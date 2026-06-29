@@ -17,7 +17,7 @@ from typing import Any
 import asyncpg
 import pytest
 
-from libs.services.claude_process_manager import ClaudeProcessManager, StreamEvent
+from libs.llm.engine.claude_process_manager import ClaudeProcessManager, StreamEvent
 from libs.templates.main_keyboard import TabSwitch
 from libs.templates.waiting_phrases import _PHRASES
 from tests.mock_server import MockTelegramBot

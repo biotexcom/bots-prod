@@ -2,12 +2,12 @@ import asyncio
 
 import pytest
 
-from libs.models.enums import Surface
-from libs.services.claude_pool import ClaudePool
-from libs.services.normalizer_surface import (
+from libs.llm.engine.claude_pool import ClaudePool
+from libs.llm.engine.normalizer_surface import (
     build_document_reader_config,
     surface_config,
 )
+from libs.models.enums import Surface
 
 
 def test_document_reader_config_shape() -> None:
@@ -24,7 +24,7 @@ def test_document_reader_config_shape() -> None:
 def test_registry_resolves_registered_surface() -> None:
     lab = ClaudePool("lab", asyncio.Semaphore(2))
     cfg = build_document_reader_config(bundle_dir="/d", lab_pool=lab)
-    from libs.services import normalizer_surface as ns
+    from libs.llm.engine import normalizer_surface as ns
 
     ns.SURFACES.clear()
     ns.register_surface(cfg)
@@ -32,7 +32,7 @@ def test_registry_resolves_registered_surface() -> None:
 
 
 def test_unregistered_surface_raises() -> None:
-    from libs.services import normalizer_surface as ns
+    from libs.llm.engine import normalizer_surface as ns
 
     ns.SURFACES.clear()
     with pytest.raises(KeyError):
@@ -48,8 +48,8 @@ def test_document_reader_config_uses_opus() -> None:
 
 
 def test_lab_operator_config() -> None:
-    from libs.services.claude_pool import LabOperatorPool
-    from libs.services.normalizer_surface import build_lab_operator_config
+    from libs.llm.engine.claude_pool import LabOperatorPool
+    from libs.llm.engine.normalizer_surface import build_lab_operator_config
 
     cfg = build_lab_operator_config(
         bundle_dir="/x",

@@ -44,10 +44,10 @@ from call_bot.services.main_message_service import MainMessageService
 from call_bot.services.protocols import BatchFetcher, QATabHandler
 from libs.core.config import Settings
 from libs.core.i18n import _t
+from libs.llm.engine.claude_runner import cancel_pending
 from libs.models.enums import ManagerRole
 from libs.models.manager import Manager
 from libs.repositories.protocols import ObzvonGateReader
-from libs.services.claude_runner import cancel_pending
 from libs.telegram.delete_messages import delete_messages_chunked
 from qa.features.qa_assistant.states import QASg
 

@@ -350,7 +350,7 @@ async def test_start_frees_stranded_claude_lock(
     # OS process) and reset the shared FSM busy flag — the self-healing lock.
     import asyncio
 
-    from libs.services import claude_runner
+    from libs.llm.engine import claude_runner
 
     tid = 222
     bot = _make_bot()

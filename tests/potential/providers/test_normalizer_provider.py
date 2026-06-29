@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from libs.services.claude_process_manager import (
+from libs.llm.engine.claude_process_manager import (
     MODEL_OPUS,
     MODEL_SONNET,
     ClaudeProcessManager,

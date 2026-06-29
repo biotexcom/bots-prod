@@ -1,8 +1,8 @@
 import pytest
 from dishka import make_async_container
 
+from libs.llm.engine.claude_pool import ClaudePool, LabOperatorPool, LabPool
 from libs.providers.claude_pools import ClaudePoolProvider
-from libs.services.claude_pool import ClaudePool, LabOperatorPool, LabPool
 
 
 @pytest.mark.asyncio

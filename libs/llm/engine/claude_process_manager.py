@@ -17,9 +17,9 @@ from claude_agent_sdk.types import (
     ToolsPreset,
 )
 
+from libs.llm.engine.claude_pool import DEFAULT_POOL, ClaudePool
+from libs.llm.engine.redis_session_store import RedisSessionStore
 from libs.mcp import build_assistant_server
-from libs.services.claude_pool import DEFAULT_POOL, ClaudePool
-from libs.services.redis_session_store import RedisSessionStore
 
 if TYPE_CHECKING:
     from claude_agent_sdk.types import SessionStore
@@ -116,7 +116,7 @@ class ClaudeProcessManager:
         # `finally: await query.close()` terminates the CLI subprocess.
         if telegram_id not in self._active:
             return
-        from libs.services.claude_runner import cancel_pending
+        from libs.llm.engine.claude_runner import cancel_pending
 
         cancel_pending(telegram_id)
         logger.info("claude_process_stopped", tid=telegram_id)

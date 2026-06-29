@@ -36,8 +36,8 @@ from call_bot.services.protocols import (
 )
 from call_bot.services.unitalk_service import UnitalkService
 from libs.core.config import Settings
+from libs.llm.engine.claude_process_manager import ClaudeProcessManager
 from libs.providers import get_libs_providers
-from libs.services.claude_process_manager import ClaudeProcessManager
 from main import create_dp
 from potential.features import auto_discover as auto_discover_potential
 from potential.providers import get_all_providers as get_potential_providers

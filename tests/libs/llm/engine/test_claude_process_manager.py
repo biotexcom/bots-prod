@@ -19,12 +19,12 @@ from claude_agent_sdk.types import (
 )
 from fakeredis.aioredis import FakeRedis
 
-from libs.services.claude_process_manager import (
+from libs.llm.engine.claude_process_manager import (
     MODEL_OPUS,
     ClaudeProcessManager,
     StreamEvent,
 )
-from libs.services.redis_session_store import RedisSessionStore
+from libs.llm.engine.redis_session_store import RedisSessionStore
 
 # ---- fakes (build REAL SDK message types — the engine matches on them) ------
 
@@ -81,7 +81,7 @@ async def test_options_map_model_cwd_turns_and_tools_empty() -> None:
     fake, cap = _fake_query([_result()])
     # defaults: tools="", 3 turns
     mgr = ClaudeProcessManager(cwd="/x", model=MODEL_OPUS)
-    with patch("libs.services.claude_process_manager.query", fake):
+    with patch("libs.llm.engine.claude_process_manager.query", fake):
         await _collect(mgr)
     opts = cap["options"]
     assert opts.model == "opus" and str(opts.cwd) == "/x"
@@ -92,7 +92,7 @@ async def test_options_map_model_cwd_turns_and_tools_empty() -> None:
 async def test_options_map_skill_tools_and_no_turn_cap() -> None:
     fake, cap = _fake_query([_result()])
     mgr = ClaudeProcessManager(cwd="/x", max_turns=None, tools="Skill")
-    with patch("libs.services.claude_process_manager.query", fake):
+    with patch("libs.llm.engine.claude_process_manager.query", fake):
         await _collect(mgr)
     assert cap["options"].tools == ["Skill"] and cap["options"].max_turns is None
 
@@ -108,7 +108,7 @@ async def test_end_event_carries_result_text() -> None:
         ]
     )
     mgr = ClaudeProcessManager(cwd="/x")
-    with patch("libs.services.claude_process_manager.query", fake):
+    with patch("libs.llm.engine.claude_process_manager.query", fake):
         events = await _collect(mgr)
     assert events[-1] == StreamEvent(kind="end", text="answer")
 
@@ -121,7 +121,7 @@ async def test_assistant_text_is_fallback_when_result_field_empty() -> None:
         ]
     )
     mgr = ClaudeProcessManager(cwd="/x")
-    with patch("libs.services.claude_process_manager.query", fake):
+    with patch("libs.llm.engine.claude_process_manager.query", fake):
         events = await _collect(mgr)
     assert events[-1] == StreamEvent(kind="end", text="from blocks")
 
@@ -136,7 +136,7 @@ async def test_result_field_wins_over_assistant_blocks() -> None:
         ]
     )
     mgr = ClaudeProcessManager(cwd="/x")
-    with patch("libs.services.claude_process_manager.query", fake):
+    with patch("libs.llm.engine.claude_process_manager.query", fake):
         events = await _collect(mgr)
     assert events[-1] == StreamEvent(kind="end", text="final from result")
 
@@ -150,7 +150,7 @@ async def test_api_retry_and_compact_boundary_become_status_events() -> None:
         ]
     )
     mgr = ClaudeProcessManager(cwd="/x")
-    with patch("libs.services.claude_process_manager.query", fake):
+    with patch("libs.llm.engine.claude_process_manager.query", fake):
         events = await _collect(mgr)
     assert events[0] == StreamEvent(kind="retry", text="2/10")
     assert events[1] == StreamEvent(kind="compacting", text="")
@@ -161,7 +161,7 @@ async def test_error_result_yields_error_event() -> None:
         [_result(is_error=True, result=None, subtype="error_during_execution")]
     )
     mgr = ClaudeProcessManager(cwd="/x")
-    with patch("libs.services.claude_process_manager.query", fake):
+    with patch("libs.llm.engine.claude_process_manager.query", fake):
         events = await _collect(mgr)
     assert events[-1].kind == "error"
     assert "error_during_execution" in events[-1].text
@@ -171,7 +171,7 @@ async def test_on_init_fires_on_init_system_message() -> None:
     fake, _ = _fake_query([SystemMessage(subtype="init", data={}), _result()])
     mgr = ClaudeProcessManager(cwd="/x")
     flag = asyncio.Event()
-    with patch("libs.services.claude_process_manager.query", fake):
+    with patch("libs.llm.engine.claude_process_manager.query", fake):
         await _collect(mgr, on_init=flag.set)
     assert flag.is_set()
 
@@ -185,7 +185,7 @@ async def test_mirror_error_logged_warning_not_yielded() -> None:
     )
     mgr = ClaudeProcessManager(cwd="/x")
     with (
-        patch("libs.services.claude_process_manager.query", fake),
+        patch("libs.llm.engine.claude_process_manager.query", fake),
         structlog.testing.capture_logs() as logs,
     ):
         events = await _collect(mgr)
@@ -204,7 +204,7 @@ async def test_resume_passed_when_pointer_exists_and_store_wired() -> None:
     await store.set_pointer(1, "sid-old")
     fake, cap = _fake_query([_result(sid="sid-new")])
     mgr = ClaudeProcessManager(cwd="/x", session_store=store)
-    with patch("libs.services.claude_process_manager.query", fake):
+    with patch("libs.llm.engine.claude_process_manager.query", fake):
         await _collect(mgr)
     assert cap["options"].resume == "sid-old"
     assert cap["options"].session_store is store
@@ -215,7 +215,7 @@ async def test_fresh_session_when_no_pointer() -> None:
     fake, cap = _fake_query([_result(sid="sid-1")])
     store = _store()
     mgr = ClaudeProcessManager(cwd="/x", session_store=store)
-    with patch("libs.services.claude_process_manager.query", fake):
+    with patch("libs.llm.engine.claude_process_manager.query", fake):
         await _collect(mgr)
     assert cap["options"].resume is None
     assert await store.get_pointer(1) == "sid-1"
@@ -226,7 +226,7 @@ async def test_remember_false_disables_store_resume_and_pointer() -> None:
     await store.set_pointer(1, "sid-old")
     fake, cap = _fake_query([_result(sid="sid-translate")])
     mgr = ClaudeProcessManager(cwd="/x", session_store=store)
-    with patch("libs.services.claude_process_manager.query", fake):
+    with patch("libs.llm.engine.claude_process_manager.query", fake):
         await _collect(mgr, remember=False)
     assert cap["options"].resume is None
     assert cap["options"].session_store is None
@@ -247,7 +247,7 @@ async def test_resume_failure_retries_once_fresh_with_warning() -> None:
 
     mgr = ClaudeProcessManager(cwd="/x", session_store=store)
     with (
-        patch("libs.services.claude_process_manager.query", fake),
+        patch("libs.llm.engine.claude_process_manager.query", fake),
         structlog.testing.capture_logs() as logs,
     ):
         events = await _collect(mgr)
@@ -268,7 +268,7 @@ async def test_fresh_attempt_error_yields_error_no_retry() -> None:
         yield _result(is_error=True, result="credit limit reached")
 
     mgr = ClaudeProcessManager(cwd="/x", session_store=_store())
-    with patch("libs.services.claude_process_manager.query", fake):
+    with patch("libs.llm.engine.claude_process_manager.query", fake):
         events = await _collect(mgr)
     assert len(calls) == 1
     assert events[-1].kind == "error"
@@ -288,7 +288,7 @@ async def test_sdk_exception_on_resumed_attempt_falls_back_fresh() -> None:
         yield _result(sid="sid-fresh")
 
     mgr = ClaudeProcessManager(cwd="/x", session_store=store)
-    with patch("libs.services.claude_process_manager.query", fake):
+    with patch("libs.llm.engine.claude_process_manager.query", fake):
         events = await _collect(mgr)
     assert [c.resume for c in calls] == ["sid-bad", None]
     assert events[-1].kind == "end"
@@ -299,7 +299,7 @@ async def test_sdk_exception_on_fresh_attempt_yields_error() -> None:
 
     fake, _ = _fake_query(CLIConnectionError("no CLI"))
     mgr = ClaudeProcessManager(cwd="/x")
-    with patch("libs.services.claude_process_manager.query", fake):
+    with patch("libs.llm.engine.claude_process_manager.query", fake):
         events = await _collect(mgr)
     assert events[-1].kind == "error"
     assert "no CLI" in events[-1].text
@@ -320,7 +320,7 @@ async def test_both_attempts_fail_bounded_at_two_attempts() -> None:
 
     mgr = ClaudeProcessManager(cwd="/x", session_store=store)
     with (
-        patch("libs.services.claude_process_manager.query", fake),
+        patch("libs.llm.engine.claude_process_manager.query", fake),
         structlog.testing.capture_logs() as logs,
     ):
         events = await _collect(mgr)
@@ -338,7 +338,7 @@ async def test_error_result_does_not_overwrite_pointer() -> None:
     store = _store()
     fake, _ = _fake_query([_result(sid="sid-failed", is_error=True, result="boom")])
     mgr = ClaudeProcessManager(cwd="/x", session_store=store)
-    with patch("libs.services.claude_process_manager.query", fake):
+    with patch("libs.llm.engine.claude_process_manager.query", fake):
         events = await _collect(mgr)
     assert events[-1].kind == "error"
     assert await store.get_pointer(1) is None  # never captured the failed sid
@@ -352,7 +352,7 @@ async def test_stream_closed_without_result_fresh_yields_partial_answer() -> Non
     )
     mgr = ClaudeProcessManager(cwd="/x")
     with (
-        patch("libs.services.claude_process_manager.query", fake),
+        patch("libs.llm.engine.claude_process_manager.query", fake),
         structlog.testing.capture_logs() as logs,
     ):
         events = await _collect(mgr)
@@ -376,7 +376,7 @@ async def test_stream_closed_without_result_on_resumed_attempt_retries_fresh() -
         yield _result(sid="sid-fresh", result="full answer")
 
     mgr = ClaudeProcessManager(cwd="/x", session_store=store)
-    with patch("libs.services.claude_process_manager.query", fake):
+    with patch("libs.llm.engine.claude_process_manager.query", fake):
         events = await _collect(mgr)
     assert [c.resume for c in calls] == ["sid-bad", None]
     assert events[-1] == StreamEvent(kind="end", text="full answer")
@@ -388,7 +388,7 @@ async def test_stream_closed_without_result_on_resumed_attempt_retries_fresh() -
 async def test_idle_timeout_yields_timeout_error(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    import libs.services.claude_process_manager as cpm
+    import libs.llm.engine.claude_process_manager as cpm
 
     monkeypatch.setattr(cpm, "_STREAM_IDLE_TIMEOUT", 0.05)
 
@@ -399,7 +399,7 @@ async def test_idle_timeout_yields_timeout_error(
 
     mgr = ClaudeProcessManager(cwd="/x")
     with (
-        patch("libs.services.claude_process_manager.query", fake),
+        patch("libs.llm.engine.claude_process_manager.query", fake),
         structlog.testing.capture_logs() as logs,
     ):
         events = await _collect(mgr)
@@ -411,7 +411,7 @@ async def test_idle_timeout_on_resumed_session_does_not_retry(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     # A slow model is NOT a resume failure — no second (paid) attempt.
-    import libs.services.claude_process_manager as cpm
+    import libs.llm.engine.claude_process_manager as cpm
 
     monkeypatch.setattr(cpm, "_STREAM_IDLE_TIMEOUT", 0.05)
     store = _store()
@@ -424,7 +424,7 @@ async def test_idle_timeout_on_resumed_session_does_not_retry(
         yield _result()
 
     mgr = ClaudeProcessManager(cwd="/x", session_store=store)
-    with patch("libs.services.claude_process_manager.query", fake):
+    with patch("libs.llm.engine.claude_process_manager.query", fake):
         events = await _collect(mgr)
     assert len(calls) == 1
     assert events[-1] == StreamEvent(kind="error", text="timeout")
@@ -447,7 +447,7 @@ async def test_clear_memory_without_store_is_noop() -> None:
 
 
 async def test_stop_cancels_active_runner_task() -> None:
-    from libs.services.claude_runner import (
+    from libs.llm.engine.claude_runner import (
         drain_pending_streams,
         fire_and_forget_stream,
     )
@@ -465,7 +465,7 @@ async def test_stop_cancels_active_runner_task() -> None:
         async for _ in mgr.send(1, "q"):
             pass
 
-    with patch("libs.services.claude_process_manager.query", fake):
+    with patch("libs.llm.engine.claude_process_manager.query", fake):
         fire_and_forget_stream(consume(), tid=1, name="t-stop")
         await asyncio.wait_for(started.wait(), 2)
         await mgr.stop(1)
@@ -476,7 +476,7 @@ async def test_stop_cancels_active_runner_task() -> None:
 
 
 async def test_semaphore_bounds_concurrent_queries() -> None:
-    from libs.services.claude_pool import DEFAULT_CONCURRENCY
+    from libs.llm.engine.claude_pool import DEFAULT_CONCURRENCY
 
     running, peak = 0, 0
     gate = asyncio.Event()
@@ -490,7 +490,7 @@ async def test_semaphore_bounds_concurrent_queries() -> None:
         yield _result()
 
     mgr = ClaudeProcessManager(cwd="/x")
-    with patch("libs.services.claude_process_manager.query", fake):
+    with patch("libs.llm.engine.claude_process_manager.query", fake):
         tasks = [asyncio.create_task(_collect(mgr, tid=t)) for t in (1, 2, 3)]
         await asyncio.sleep(0.05)
         assert peak <= DEFAULT_CONCURRENCY
@@ -504,7 +504,7 @@ def test_query_concurrency_cap_is_two() -> None:
     # process inside the api container's 2 GiB cgroup — 2 is the sized cap.
     # Raising it is a deliberate decision taken TOGETHER with the compose
     # memory limit, never a drive-by edit.
-    from libs.services.claude_pool import DEFAULT_CONCURRENCY, DEFAULT_POOL
+    from libs.llm.engine.claude_pool import DEFAULT_CONCURRENCY, DEFAULT_POOL
 
     assert DEFAULT_CONCURRENCY == 2
     assert DEFAULT_POOL._sem._value == 2
@@ -517,7 +517,7 @@ def test_send_emits_only_status_and_terminal_kinds() -> None:
     # Drift-lock (post-work 5180d1ea, design §2.2: MUST stay green through the
     # SDK rewrite): consumers' if/elif chains silently DROP unknown kinds — a
     # refactor leaking a raw kind out of send() would lose data invisibly.
-    src = Path("libs/services/claude_process_manager.py").read_text()
+    src = Path("libs/llm/engine/claude_process_manager.py").read_text()
     emitted = set(re.findall(r'yield StreamEvent\(kind="(\w+)"', src))
     assert emitted == {"retry", "compacting", "end", "error"}
 
@@ -530,14 +530,14 @@ def test_is_alive_deleted() -> None:
 
 
 def test_manager_defaults_to_shared_default_pool() -> None:
-    from libs.services.claude_pool import DEFAULT_POOL
+    from libs.llm.engine.claude_pool import DEFAULT_POOL
 
     mgr = ClaudeProcessManager(cwd="/tmp")
     assert mgr._pool is DEFAULT_POOL  # same shared semaphore as every caller
 
 
 def test_manager_accepts_an_injected_pool() -> None:
-    from libs.services.claude_pool import DEFAULT_POOL, ClaudePool
+    from libs.llm.engine.claude_pool import DEFAULT_POOL, ClaudePool
 
     lab = ClaudePool("lab", asyncio.Semaphore(2))
     mgr = ClaudeProcessManager(cwd="/tmp", pool=lab)

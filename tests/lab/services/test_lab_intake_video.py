@@ -12,7 +12,7 @@ import pytest
 from lab.models.enums import FileVerdict, LabProgram
 from lab.services.slotting import SlotDecision, SlottingInput
 from libs.core.timezone import now_tashkent
-from libs.services.claude_process_manager import StreamEvent
+from libs.llm.engine.claude_process_manager import StreamEvent
 
 pytestmark = [
     pytest.mark.xdist_group("call_bot_db"),

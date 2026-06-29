@@ -2,9 +2,9 @@ import pytest
 from dishka import make_async_container
 
 from libs.core.config import Settings
+from libs.llm.engine.claude_pool import DEFAULT_POOL, ClaudePool
+from libs.llm.engine.document_reader import DocumentReaderService
 from libs.providers.claude_pools import ClaudePoolProvider, DocumentReaderProvider
-from libs.services.claude_pool import DEFAULT_POOL, ClaudePool
-from libs.services.document_reader import DocumentReaderService
 
 pytestmark = pytest.mark.asyncio
 

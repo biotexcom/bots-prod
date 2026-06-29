@@ -22,7 +22,7 @@ import pytest
 
 from db.migrate import run_migrations
 from libs.flows.text_input_llm import FlowStepAction, FlowStepCb
-from libs.services.claude_process_manager import StreamEvent
+from libs.llm.engine.claude_process_manager import StreamEvent
 from libs.templates.main_keyboard import TabSwitch
 from libs.templates.waiting_phrases import _PHRASES
 from potential.features.potential_pipeline.callbacks import (

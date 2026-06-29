@@ -36,8 +36,8 @@ from redis.exceptions import RedisError
 
 from libs.core.i18n import current_lang
 from libs.flows.text_input_llm import FlowStepAction, FlowStepCb
-from libs.services.claude_process_manager import ClaudeProcessManager
-from libs.services.claude_runner import (
+from libs.llm.engine.claude_process_manager import ClaudeProcessManager
+from libs.llm.engine.claude_runner import (
     fire_and_forget_stream,
     leave_claude_surface,
     run_once,

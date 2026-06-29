@@ -1,8 +1,8 @@
 from __future__ import annotations
 
+from libs.llm.engine.claude_process_manager import ClaudeProcessManager
+from libs.llm.engine.claude_runner import leave_claude_surface
 from libs.models.qa_surface import QaSurface
-from libs.services.claude_process_manager import ClaudeProcessManager
-from libs.services.claude_runner import leave_claude_surface
 from qa.features.qa_assistant.report_view import build_home_keyboard
 from qa.features.qa_assistant.templates import QATemplates
 from qa.repositories.redis_qa_session import RedisQASession

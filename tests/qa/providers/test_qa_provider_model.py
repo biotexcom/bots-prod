@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from unittest.mock import MagicMock
 
-from libs.services.claude_process_manager import MODEL_OPUS
+from libs.llm.engine.claude_process_manager import MODEL_OPUS
 from qa.providers.qa_provider import QAProvider
 
 

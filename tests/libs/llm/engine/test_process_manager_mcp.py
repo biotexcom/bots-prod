@@ -4,9 +4,9 @@ from unittest.mock import MagicMock
 
 import pytest
 
+from libs.llm.engine.claude_process_manager import ClaudeProcessManager
 from libs.mcp.registry import ToolContext, clear_registry
 from libs.models.enums import ManagerRole
-from libs.services.claude_process_manager import ClaudeProcessManager
 
 
 def _ctx() -> ToolContext:
@@ -31,7 +31,7 @@ def test_build_options_with_context_wires_server(
     clear_registry()
     fake_server = MagicMock()
     monkeypatch.setattr(
-        "libs.services.claude_process_manager.build_assistant_server",
+        "libs.llm.engine.claude_process_manager.build_assistant_server",
         lambda ctx: (fake_server, ["mcp__assistant__report_potential"]),
     )
     pm = ClaudeProcessManager(cwd="/tmp", tools="Skill")

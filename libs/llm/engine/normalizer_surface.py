@@ -13,9 +13,9 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Literal
 
+from libs.llm.engine.claude_pool import ClaudePool
+from libs.llm.engine.claude_process_manager import ClaudeModel
 from libs.models.enums import Surface
-from libs.services.claude_pool import ClaudePool
-from libs.services.claude_process_manager import ClaudeModel
 
 
 @dataclass(frozen=True, slots=True)

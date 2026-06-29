@@ -24,7 +24,7 @@ import pytest
 
 from db.migrate import run_migrations
 from libs.flows.text_input_llm import FlowStepAction, FlowStepCb
-from libs.services.claude_process_manager import StreamEvent
+from libs.llm.engine.claude_process_manager import StreamEvent
 from libs.telegram.calendar import CalendarAct, CalendarCallback
 from libs.templates.main_keyboard import TabSwitch
 from potential.features.potential_pipeline.callbacks import (

@@ -3,8 +3,8 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-from libs.services.claude_process_manager import ClaudeProcessManager, StreamEvent
-from libs.services.document_reader import (
+from libs.llm.engine.claude_process_manager import ClaudeProcessManager, StreamEvent
+from libs.llm.engine.document_reader import (
     DocumentFacts,
     DocumentReaderService,
     parse_document_reply,

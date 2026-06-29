@@ -5,8 +5,8 @@ from dishka import AnyOf, Provider, Scope, provide
 
 from call_bot.services.protocols import QATabHandler
 from libs.core.config import Settings
-from libs.services.claude_process_manager import MODEL_OPUS, ClaudeProcessManager
-from libs.services.redis_session_store import RedisSessionStore
+from libs.llm.engine.claude_process_manager import MODEL_OPUS, ClaudeProcessManager
+from libs.llm.engine.redis_session_store import RedisSessionStore
 from qa.repositories.redis_qa_session import RedisQASession
 from qa.services.qa_tab_service import QATabService
 

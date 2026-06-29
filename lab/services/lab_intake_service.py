@@ -46,7 +46,7 @@ if TYPE_CHECKING:
     from lab.models.send import LabSend
     from lab.models.snapshot import FileTrail, LabSnapshot
     from lab.repositories.lab_repo import LabEventRow, LabRepository
-    from libs.services.claude_process_manager import ClaudeProcessManager
+    from libs.llm.engine.claude_process_manager import ClaudeProcessManager
     from libs.templates.claude_banners import ClassifiedError
 
 logger = structlog.get_logger(__name__)

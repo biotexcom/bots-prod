@@ -2,7 +2,7 @@ import asyncio
 
 import pytest
 
-from libs.services.claude_pool import DEFAULT_CONCURRENCY, DEFAULT_POOL, ClaudePool
+from libs.llm.engine.claude_pool import DEFAULT_CONCURRENCY, DEFAULT_POOL, ClaudePool
 
 
 def test_default_pool_named_and_capped() -> None:

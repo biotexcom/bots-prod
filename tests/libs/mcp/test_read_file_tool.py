@@ -3,9 +3,9 @@ import json
 from collections.abc import Callable
 from unittest.mock import AsyncMock, MagicMock
 
+from libs.llm.engine.document_reader import DocumentFacts
 from libs.mcp.registry import ToolContext, all_tools, clear_registry
 from libs.models.enums import ManagerRole, Surface
-from libs.services.document_reader import DocumentFacts
 
 
 def test_read_file_registers_with_caller_surfaces() -> None:

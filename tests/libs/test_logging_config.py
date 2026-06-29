@@ -109,7 +109,9 @@ class TestSetupLogging:
         assert event_dict["module"] == "assistant"
 
     def test_add_module_tags_claude_substring_as_assistant(self) -> None:
-        record = logging.makeLogRecord({"name": "libs.services.claude_process_manager"})
+        record = logging.makeLogRecord(
+            {"name": "libs.llm.engine.claude_process_manager"}
+        )
         event_dict = _add_module(None, "", {"_record": record})
         assert event_dict["module"] == "assistant"
 

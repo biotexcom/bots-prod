@@ -8,7 +8,7 @@ from fakeredis.aioredis import FakeRedis
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from libs.services.redis_session_store import _TTL, RedisSessionStore
+from libs.llm.engine.redis_session_store import _TTL, RedisSessionStore
 
 
 def _store() -> tuple[RedisSessionStore, FakeRedis]:
