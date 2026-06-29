@@ -26,6 +26,7 @@ Bot's Claude features (`claude -p` / Agent SDK — potential normalizer + QA ass
 - **Performance** — read `python-performance` BEFORE perf-sensitive code.
 - **Database** — read `postgres-patterns` BEFORE SQL / query code.
 - **Async** — `asyncio.gather` / `TaskGroup`; heavy work via `fire_and_forget_*`; trainee MUST NOT wait >500ms for any UI response.
+- **State** — every per-user / per-session state lives in Redis; a bot restart MUST NOT lose any in-progress flow. Only truly process-local state (asyncio.Task strong-reference sets, lossy TTLCaches with acceptable post-restart cache miss) may live in memory.
 - **Bilingual UI** — every trainee-facing string via `libs.i18n._t(ru, uz)` (hardcoded RU only for persisted enums, log names, exception messages, comments).
 - **Structured logging** — every new/changed path MUST emit `structlog` events. Full rules: `.claude/rules/logging.md`.
 - **Monorepo boundaries** — cross-project imports (`call_bot` ↔ `potential` ↔ `qa` ↔ `visa`) FORBIDDEN; shared → `libs/` (drift-locked).
