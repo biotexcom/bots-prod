@@ -73,6 +73,66 @@ KEEPS (clean prose, no cycle mechanics):
 REMOVES (moves out): the whole `## Development cycle`, `## Hand-off file`, and the cycle parts of `## Phase rules` (phase-completion, read-before-step).
 TEMPORARILY RETAINS (deferred): the spec-sync / assistant-delivery=Skills / English-skills bullets — untouched until the spec-rule phase.
 
+#### 4.1.1 FINAL `CLAUDE.md` content
+The `## Spec sync` block stays VERBATIM from today's `CLAUDE.md` (shown as a placeholder — deferred
+to the future `.claude/rules/specs.md` phase, untouched now). `<200`-line target lands only after
+that phase extracts the spec rules; THIS phase removes the cycle / hand-off / phase / backlog bulk.
+
+````markdown
+# Call Bot
+
+Telegram bot. Two surfaces: trainee dialing flow (`call_bot/`) + потенциальные pipeline (`potential/`). Webapp Mini App (`webapp/`).
+
+## Stack
+- Python 3.13+ (PEP 695 generics, modern type syntax). Dependencies via `uv`.
+- `.env` mirrors prod; `.env.test` for local dev (`ENV=test`).
+- Run: `ENV=test uvicorn main:create_app --factory --port 8080 --reload`
+- Test: `pytest tests/call_bot tests/libs tests/potential` (~15s); full `pytest tests/`.
+- Lint/types: `/lint` (ruff + mypy + PyCharm).
+
+## Development process — MANDATORY
+Every feature moves through **Design → Plan → Execute → Post-work**, each a FRESH `/clear`'d session.
+**The cycle, hand-off rules, stage detail + backlog live in `.claude/rules/process.md` (the route) + the `dev-*` skills it invokes. At the START of every session, read `process.md` and follow it EXACTLY.**
+
+## Rules, skills & config are owner-governed — IMPORTANT
+You MUST NOT create or edit `CLAUDE.md`, any `.claude/rules/*`, any skill (`.claude/skills/*` and the global `~/.claude/skills/*`), `.claude/settings.json`, `.claude/hooks/*`, or `.claude/commands/*` WITHOUT the owner's EXPLICIT permission for that specific change — even when you spot a genuine improvement. Do NOT apply it yourself; these files get better ONLY through the owner.
+**Actively notice & propose:** at ANY stage, if a rule/skill is unused, stale, contradictory, or could be improved so the rules are followed better, NOTE it and PROPOSE it to the owner at the END of that stage (with the hand-off). Propose — NEVER apply; wait for the owner's decision. Sole exception: an owner-authorized restructure phase (explicit sign-off).
+
+## Claude budget — bot surfaces (since 2026-06-15)
+Bot's Claude features (`claude -p` / Agent SDK — potential normalizer + QA assistant) bill from a SEPARATE **$200/mo credit (Max 20x, API rates)** — NOT the subscription weekly limit. Exhaustion stops the bot's Claude features till refresh (managers see «Лимит запросов»; bot keeps running). Any change raising per-question token draw → check the "Agent SDK" line in Usage after deploy (levers if burning fast: lean memory · extra-usage top-up · cap history length).
+
+## During development — MANDATORY
+- **Architecture** — read `python-layered-architecture` BEFORE layer boundaries / placement / new services.
+- **Design patterns** — read `python-design-patterns` BEFORE new abstractions or class hierarchies.
+- **Performance** — read `python-performance` BEFORE perf-sensitive code.
+- **Database** — read `postgres-patterns` BEFORE SQL / query code.
+- **Async** — `asyncio.gather` / `TaskGroup`; heavy work via `fire_and_forget_*`; trainee MUST NOT wait >500ms for any UI response.
+- **Bilingual UI** — every trainee-facing string via `libs.i18n._t(ru, uz)` (hardcoded RU only for persisted enums, log names, exception messages, comments).
+- **Structured logging** — every new/changed path MUST emit `structlog` events. Full rules: `.claude/rules/logging.md`.
+- **Monorepo boundaries** — cross-project imports (`call_bot` ↔ `potential` ↔ `qa` ↔ `visa`) FORBIDDEN; shared → `libs/` (drift-locked).
+- **DRY** — extract duplication (in-project → `common/`; across → `libs/`; rule of three).
+- **Architecture up front** — scalable patterns from the start, NO speculative abstraction (YAGNI). Stack LOCKED: modular monolith, layered via Dishka, in-process — NO microservices / broker / CQRS without sign-off.
+
+## Spec sync — MANDATORY
+[SPEC SYNC + assistant-delivery + English-skills + RU/UZ-table blocks — kept VERBATIM from today's CLAUDE.md. DEFERRED: they move to `.claude/rules/specs.md` in a future phase; unchanged until then.]
+
+## Pre-deploy gate — MANDATORY
+Before `git merge master → main`, run code-quality audits via the slash commands. Fix every finding. No deploy without a clean audit.
+
+## Git workflow
+- `master` = dev (all work here). `main` = prod (deploy via `git merge master` → push).
+- Direct commits to `main` FORBIDDEN. No feature branches. Rollback via `git revert` / `git reset`.
+- **Commits & deploys:** only the dev cycle's OWN commits are pre-authorized (Execute checkpoint, Post-work fix, every stage's hand-off/backlog). Any OTHER commit, any PUSH, any DEPLOY → owner's explicit ask.
+
+## Reference paths
+- Dev-process route: `.claude/rules/process.md`; stage skills: `.claude/skills/dev-*`.
+- Backlog: `docs/development/backlog.md`. Designs+plans: `docs/development/plans/`. Hand-offs: `docs/development/handoff/`.
+- Business specs: `docs/call/`, `docs/potential/`, `docs/visa/`, `docs/webapp/`. Project rules (auto-loaded): `.claude/rules/*.md`.
+
+## Markdown style
+No blank lines between bullet items. One blank line before tables and headings only.
+````
+
 ### 4.2 `.claude/rules/process.md` (route/dispatcher, eager RULE, ~30 lines) — FINAL content
 
 ```markdown
@@ -104,6 +164,8 @@ Every feature moves through four stages, each in a FRESH `/clear`'d session:
 Update the phase hand-off and its backlog row — at Post-work, DELETE them + seed the next phase
 instead — then commit (pre-authorized — never ask) and `/clear`. For the exact create / update /
 delete + integrity rules, invoke `dev-hand-off`.
+Also surface to the owner any rule/skill improvement you noticed this stage (unused / stale /
+contradictory / would-help-adherence) — PROPOSE it, never apply (see `CLAUDE.md` «owner-governed»).
 
 ## Where things live
 - Backlog (pending work ONLY): `docs/development/backlog.md`
