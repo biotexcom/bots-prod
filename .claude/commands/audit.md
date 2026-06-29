@@ -72,6 +72,25 @@ Read skill `~/.claude/skills/pre-mortem/SKILL.md` and apply to the file:
 - Implicit assumptions (call order, state, types)
 - Likely failure scenarios
 
+The next two steps are REPO-LEVEL — run them ONCE for the whole audit (not per file).
+
+### 7. Dependency CVEs (pip-audit) — ADVISORY
+
+```bash
+uv run pip-audit
+```
+
+Advisory: record findings, fix the real ones; don't hard-block on transitive low-severity CVEs.
+
+### 8. Secret scan (gitleaks) — BLOCKING
+
+```bash
+# secrets introduced by the current branch (does NOT re-flag pre-existing history)
+gitleaks git --no-banner --redact --log-opts="main..HEAD"
+```
+
+BLOCKING: any leaked secret in the change always stops the gate. The deeper periodic sweep is the full-history scan `gitleaks git --no-banner --redact`; any known pre-existing history finding it reports is an owner-remediation item (rotate the key + decide on history rewrite), not a per-change blocker.
+
 ## Report Format
 
 For each file:

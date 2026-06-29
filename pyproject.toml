@@ -45,6 +45,7 @@ dev = [
     "types-cachetools>=6.2.0.20251022",
     "fakeredis[lua]>=2.34.1",
     "stamina>=25.2.0",
+    "pip-audit>=2.10.1",
 ]
 
 [tool.ruff]
