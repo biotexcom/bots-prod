@@ -648,6 +648,14 @@ if red.
 - `libs/common/report_window.py` → `libs/reporting/report_window.py`
 - `libs/excel/workbook.py` → `libs/reporting/workbook.py`
 - `libs/services/report_builder.py` → `libs/reporting/builder.py`  *(note rename `report_builder`→`builder`)*
+- `libs/common/channel_icons.py` → `libs/templates/channel_icons.py`  *(**DIVERGENCE found at Execute,
+  2026-06-29**: design §5 line 90 mandates `channel_icons.py → templates/`, but NO task listed the move.
+  Folded into Task 6 because `common/` must be empty before Task 7 deletes it. It is a pure-constants
+  leaf (`from __future__` only) → no cycle into `templates/`. Importers use the dotted form only
+  `libs.common.channel_icons` (no package-form, no slash-path). Its drift-lock
+  `tests/libs/test_channel_icons_drift.py` does NOT import the module — it is a repo-wide custom-emoji
+  scan whose `parents[2]` + `_MARKER_FILES` are independent of this move → stays in place, unedited;
+  no unit test exists to mirror-move.)*
 
 **Files (create):** `libs/reporting/__init__.py` (empty) · `tests/libs/reporting/__init__.py` (empty)
 
@@ -672,6 +680,7 @@ touch libs/reporting/__init__.py tests/libs/reporting/__init__.py
 git mv libs/common/report_window.py libs/reporting/report_window.py
 git mv libs/excel/workbook.py libs/reporting/workbook.py
 git mv libs/services/report_builder.py libs/reporting/builder.py
+git mv libs/common/channel_icons.py libs/templates/channel_icons.py   # divergence: design §5 move missed by all tasks
 git mv tests/libs/common/test_report_window.py tests/libs/reporting/test_report_window.py
 git mv tests/libs/excel/test_workbook.py tests/libs/reporting/test_workbook.py
 ```
@@ -696,12 +705,15 @@ grep -rlZ --include='*.py' 'libs\.services\.report_builder\b' . | grep -vz __pyc
   | xargs -0 -r sed -i -E 's/\blibs\.services\.report_builder\b/libs.reporting.builder/g'
 grep -rlZ --include='*.py' 'from libs\.services import report_builder\b' . | grep -vz __pycache__ \
   | xargs -0 -r sed -i -E 's/from libs\.services import report_builder\b/from libs.reporting import builder/g'
+# channel_icons → templates (divergence move; dotted form only):
+grep -rlZ --include='*.py' 'libs\.common\.channel_icons\b' . | grep -vz __pycache__ \
+  | xargs -0 -r sed -i -E 's/\blibs\.common\.channel_icons\b/libs.templates.channel_icons/g'
 ```
 
 - [ ] **Step 4: Confirm zero old refs (must print nothing)**
 
 ```bash
-grep -rn --include='*.py' 'libs\.common\.report_window\b\|libs\.excel\b\|libs\.services\.report_builder\b\|from libs\.services import report_builder\b' . | grep -v __pycache__
+grep -rn --include='*.py' 'libs\.common\.report_window\b\|libs\.excel\b\|libs\.services\.report_builder\b\|from libs\.services import report_builder\b\|libs\.common\.channel_icons\b' . | grep -v __pycache__
 ```
 Expected: empty.
 
