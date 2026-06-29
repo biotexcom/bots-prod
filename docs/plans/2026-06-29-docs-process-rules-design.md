@@ -724,7 +724,7 @@ No code depends on any of this — pure loading behaviour.
 
 ## 9. Risks / gotchas
 
-- **We rewrite the cycle rules while using them.** The hand-off cycle is governed by the very files being moved. Mitigation: do it in ONE Execute pass, and the NEW `process.md` + `process/*.md` must be self-consistent and complete before deleting `development-plan.md`. A fresh session reading only `process.md` must be able to run any stage.
+- **We rewrite the cycle rules while using them.** The hand-off cycle is governed by the very files being moved. Mitigation: do it in ONE Execute pass, and the NEW `process.md` + the `dev-*` skills must be self-consistent and complete before deleting `development-plan.md`. A fresh session reading only `process.md` must be able to run any stage.
 - **No fact lost in de-dup.** Because content is duplicated today, the migration must verify every MANDATORY clause survives in exactly one new home (checklist in the plan: enumerate each current bullet → new file).
 - **Rule edits are pre-authorized for THIS phase** (owner-authorized restructure). After it, `.claude/rules/*` is read-only again.
 - **Deferred spec rules must stay valid** — leaving them in `CLAUDE.md` is intentional; do not orphan or half-move them.
@@ -734,7 +734,7 @@ No code depends on any of this — pure loading behaviour.
 
 - A fresh session, reading only the EAGER tier (thin `CLAUDE.md` + `process.md` + domain rules), can correctly start ANY stage by following the route to invoke the right `dev-*` skill.
 - Every MANDATORY clause from today's `CLAUDE.md` + `development-plan.md` exists in exactly one new home (no loss, no duplication) — verified by a migration checklist.
-- `docs/development/{process,plans,handoff}/` + `backlog.md` populated; `docs/plans/` + `docs/handoff/` + `.claude/rules/development-plan.md` gone.
+- `docs/development/{plans,handoff}/` + `backlog.md` + `.claude/skills/dev-*/` populated; `docs/plans/` + `docs/handoff/` + `.claude/rules/development-plan.md` gone.
 - Grep: no stale `docs/plans/` / `docs/handoff/` / `development-plan.md` references outside `docs/development/` (and git history).
 - `.claude/rules/` contains no file the cycle needs to edit (backlog lives under `docs/`).
 - Eager per-session governance weight drops materially (thin `CLAUDE.md` + ~30-line `process.md` vs today's ~34 KB pair).
