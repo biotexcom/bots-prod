@@ -1,7 +1,7 @@
 from __future__ import annotations
 
-from libs.common.report_window import WINDOW_KINDS
 from libs.core.i18n import _lang_var
+from libs.reporting.report_window import WINDOW_KINDS
 from libs.templates.report_picker import (
     ReportPeriodCb,
     build_period_keyboard,

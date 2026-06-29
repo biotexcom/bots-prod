@@ -11,7 +11,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date
 
-from libs.excel import SheetSpec
+from libs.reporting.workbook import SheetSpec
 from potential.models.candidate_event import CandidateEvent
 from potential.models.enums import (
     CardMode,

@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import datetime
 
 from call_bot.models.contact_phone import ContactPhone
-from libs.common.channel_icons import TELEGRAM_ICON, WHATSAPP_ICON
+from libs.templates.channel_icons import TELEGRAM_ICON, WHATSAPP_ICON
 from potential.features.potential_pipeline.render.formatting import _format_phone_row
 
 

@@ -4,7 +4,7 @@ import io
 
 import openpyxl
 
-from libs.excel.workbook import ReportWorkbook, SheetSpec
+from libs.reporting.workbook import ReportWorkbook, SheetSpec
 
 
 def _read(data: bytes) -> openpyxl.Workbook:

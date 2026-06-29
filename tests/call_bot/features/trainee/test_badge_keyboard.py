@@ -5,7 +5,7 @@ from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
 from call_bot.features.trainee.render_batch import build_batch_keyboard
 from call_bot.models.call_state import ContactState
 from call_bot.models.enums import CallResult
-from libs.common.channel_icons import TELEGRAM_ICON
+from libs.templates.channel_icons import TELEGRAM_ICON
 
 
 def _flatten(kb: InlineKeyboardMarkup) -> list[InlineKeyboardButton]:

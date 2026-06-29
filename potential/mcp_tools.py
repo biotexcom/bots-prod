@@ -13,7 +13,6 @@ import structlog
 from aiogram.exceptions import TelegramAPIError
 from aiogram.types import BufferedInputFile
 
-from libs.common.report_window import validate_window
 from libs.llm.mcp.registry import (
     AssistantTool,
     ToolContext,
@@ -22,6 +21,7 @@ from libs.llm.mcp.registry import (
     register_tool,
 )
 from libs.models.enums import ManagerRole
+from libs.reporting.report_window import validate_window
 from libs.templates.report import ReportTemplates
 from potential.errors import ReportBuildError
 from potential.services.pipeline_report_service import PipelineReportService

@@ -6,7 +6,7 @@ import asyncpg
 from dishka import AnyOf, Provider, Scope, provide
 
 import potential.mcp_tools  # noqa: F401 — import triggers register()
-from libs.services.report_builder import ReportFileBuilder
+from libs.reporting.builder import ReportFileBuilder
 from potential.repositories.candidate_events_repo import CandidateEventsRepository
 from potential.repositories.report_repo import ReportContactsRepository
 from potential.services.pipeline_report_service import PipelineReportService

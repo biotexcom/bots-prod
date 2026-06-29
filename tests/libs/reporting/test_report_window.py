@@ -5,7 +5,7 @@ from typing import get_args
 
 import pytest
 
-from libs.common.report_window import (
+from libs.reporting.report_window import (
     WINDOW_KINDS,
     WindowKind,
     report_window,

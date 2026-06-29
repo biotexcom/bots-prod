@@ -10,8 +10,8 @@ from typing import Literal
 from aiogram.filters.callback_data import CallbackData
 from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
 
-from libs.common.report_window import WindowKind
 from libs.core.i18n import _t
+from libs.reporting.report_window import WindowKind
 from libs.telegram.colored_button import styled_button
 
 type PickerKind = WindowKind | Literal["back"]

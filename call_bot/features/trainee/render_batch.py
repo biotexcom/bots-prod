@@ -12,8 +12,8 @@ from call_bot.features.trainee.render_card import _edit_message
 from call_bot.features.trainee.templates import BatchListTemplates
 from call_bot.models.call_state import ContactState
 from call_bot.models.render_flags import BatchFlags
-from libs.common.channel_icons import TELEGRAM_ICON
 from libs.telegram.colored_button import styled_button
+from libs.templates.channel_icons import TELEGRAM_ICON
 
 _DEFAULT_STATE = ContactState()  # shared immutable instance
 

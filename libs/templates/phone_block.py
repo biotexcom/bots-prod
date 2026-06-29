@@ -32,8 +32,8 @@ from __future__ import annotations
 import html as _html
 import re
 
-from libs.common.channel_icons import TELEGRAM_ICON, WHATSAPP_ICON
 from libs.models.contact_phone import ContactPhone
+from libs.templates.channel_icons import TELEGRAM_ICON, WHATSAPP_ICON
 
 _NON_DIGIT = re.compile(r"\D")
 

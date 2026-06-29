@@ -3,8 +3,8 @@
 from __future__ import annotations
 
 from libs.ad_intake import Channel
-from libs.common.channel_icons import TELEGRAM_ICON
 from libs.core.ad_sources import TELEGRAM_AD
+from libs.templates.channel_icons import TELEGRAM_ICON
 
 TELEGRAM_CHANNEL = Channel(
     source=TELEGRAM_AD,

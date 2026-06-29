@@ -4,8 +4,8 @@ from __future__ import annotations
 
 from datetime import UTC, datetime
 
-from libs.common.channel_icons import TELEGRAM_ICON, WHATSAPP_ICON
 from libs.models.contact_phone import ContactPhone
+from libs.templates.channel_icons import TELEGRAM_ICON, WHATSAPP_ICON
 from libs.templates.phone_block import format_phone_block, format_phone_markers
 
 

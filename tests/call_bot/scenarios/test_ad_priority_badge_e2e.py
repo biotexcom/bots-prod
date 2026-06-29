@@ -10,7 +10,7 @@ import pytest
 
 from call_bot.features.trainee.callbacks import TraineeAction
 from call_bot.repositories.redis_call_state import RedisCallState
-from libs.common.channel_icons import TELEGRAM_ICON
+from libs.templates.channel_icons import TELEGRAM_ICON
 
 pytestmark = [
     pytest.mark.xdist_group("call_bot_db"),
