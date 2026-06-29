@@ -350,12 +350,15 @@ Misunderstood existing behaviour is the top cause of broken plans.
 ## 2. Skill-checklist + audit trail (MANDATORY)
 Record the audit trail in the plan doc — for every skill: read (one line — why) or skip (one
 line — proof). A plan WITHOUT it is REJECTED.
+**Ground EVERY technical choice in the READ skill + the design + the actual code — NEVER model
+memory (it lags releases and hallucinates). The skills are the source of truth for HOW we build.**
 - ALWAYS READ IN FULL (apply to ~every code change here, and the project's own rules mandate
   them): `python-idioms` (how every line is written), `error-handling-patterns` (every path has
   error / except concerns + the handler matrix), `structured-logging` (logging.md mandates 100%
   behavioural capture on EVERY new code path — drift-locked), `python-testing-strategies` (TDD —
   every task writes tests).
-- WEIGH by File Map (read in full if the change touches it): `python-layered-architecture`
+- MANDATORY by File Map (MUST read in full when the change touches that topic; skip only with
+  proof the topic is absent): `python-layered-architecture`
   (new modules / layer placement), `python-design-patterns` (new abstraction / class / service),
   `async-python-patterns` (TaskGroup / background / blocking / cancellation), `telegram-features`
   (bot handlers / keyboards / FSM / webhooks), `postgres-patterns` (SQL / migrations),
