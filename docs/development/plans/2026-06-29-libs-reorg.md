@@ -481,6 +481,17 @@ a missed site fast. `git reset --hard HEAD` if red.
 `libs.llm.engine...`). Package-form `from libs.services import claude_runner|normalizer_surface`
 (5 test sites) handled by recipe step 2b.
 
+**DIVERGENCE (found at Execute, 2026-06-29) — a 2nd source-path drift-lock the recipe's dotted
+grep does NOT catch.** `test_send_emits_only_status_and_terminal_kinds` (in the moved
+`test_claude_process_manager.py`, line ~520) reads the source via a **filesystem SLASH path string**:
+`Path("libs/services/claude_process_manager.py").read_text()`. The recipe's sed + `grep==0` match the
+DOTTED form (`libs\.services\.…`); a slash path (`libs/services/…`) is invisible to them, so this
+drift-lock breaks with `FileNotFoundError` after the `git mv`. **HAND-EDIT required** (Step 3a below):
+`Path("libs/services/claude_process_manager.py")` → `Path("libs/llm/engine/claude_process_manager.py")`.
+A repo-wide audit of slash-path string refs to moved modules confirmed this is the ONLY *executable*
+slash-path site; the rest are comments/docstrings (out of scope per Global Constraint — not touched).
+A slash-path grep is added to Task 7 acceptance so this class can never silently regress again.
+
 - [ ] **Step 1: Create packages + move sources + tests**
 
 ```bash
@@ -507,10 +518,21 @@ for tok in claude_pool claude_process_manager claude_runner document_reader norm
 done
 ```
 
+- [ ] **Step 3a: Hand-edit the slash-path drift-lock (DIVERGENCE — see above)**
+
+In `tests/libs/llm/engine/test_claude_process_manager.py` (~line 520):
+```python
+# BEFORE: src = Path("libs/services/claude_process_manager.py").read_text()
+# AFTER:
+    src = Path("libs/llm/engine/claude_process_manager.py").read_text()
+```
+
 - [ ] **Step 4: Confirm zero old refs (must print nothing)**
 
 ```bash
 grep -rn --include='*.py' 'libs\.services\.claude_pool\b\|libs\.services\.claude_process_manager\b\|libs\.services\.claude_runner\b\|libs\.services\.document_reader\b\|libs\.services\.normalizer_surface\b\|libs\.services\.redis_session_store\b\|from libs\.services import \(claude_runner\|normalizer_surface\|claude_pool\|claude_process_manager\|document_reader\|redis_session_store\)' . | grep -v __pycache__
+# slash-path (executable string literal) check for the moved engine source:
+grep -rn --include='*.py' 'Path("libs/services/' . | grep -v __pycache__
 ```
 Expected: empty.
 
@@ -750,6 +772,8 @@ cd /root/clinic-bot
 echo "--- source/test old-path refs (expect empty) ---"
 grep -rn --include='*.py' 'libs\.common\b\|libs\.services\b\|libs\.excel\b' . | grep -v __pycache__
 grep -rn --include='*.py' 'libs\.i18n\b\|libs\.config\b\|libs\.errors\b\|libs\.logging_config\b\|libs\.lab_registry\b\|libs\.bot_info\b\|libs\.mcp\b' . | grep -v __pycache__
+echo "--- executable slash-path string literals to moved homes (expect empty) ---"
+grep -rn --include='*.py' 'Path("libs/services/\|Path("libs/common/\|Path("libs/excel/\|Path("libs/mcp/' . | grep -v __pycache__
 echo "--- dirs gone (expect 'No such file') ---"
 ls libs/common libs/services libs/excel 2>&1
 ```
