@@ -744,7 +744,7 @@ small tooling task into THIS phase's Execute (owner-authorized — the only non-
 | `CLAUDE.md` | Phase rules → read-before-step | `process.md` §"At session start" |
 | `CLAUDE.md` | Phase rules → editing-rules-forbidden | `process.md` §"Hard boundaries" + thin CLAUDE.md |
 | `CLAUDE.md` | spec-sync / assistant-delivery / English-skills | **STAY (deferred)** |
-| `CLAUDE.md` | identity / stack / budget / monorepo / git / pre-deploy / refs / md-style | **STAY (thin CLAUDE.md)** |
+| `CLAUDE.md` | identity / stack / budget / `## During development` (architecture / design-patterns / performance / database / async / bilingual / structured-logging / monorepo / DRY / arch-up-front — kept as SHORT pointers) / git / pre-deploy / refs / md-style | **STAY (thin CLAUDE.md, §4.1.1)** |
 | `development-plan.md` | Cycle | `process.md` + the `dev-*` skills |
 | `development-plan.md` | Hand-off file | `dev-hand-off` skill |
 | `development-plan.md` | Skill checklist + Audit trail | `dev-plan` skill |
@@ -755,6 +755,8 @@ small tooling task into THIS phase's Execute (owner-authorized — the only non-
 | `development-plan.md` | Persistent project rules | spec-style/English-skills → **STAY (deferred)**; budget/bilingual/state/behavioural-log → folded into thin `CLAUDE.md` pointers / existing domain rules (no duplication) |
 
 De-duplication is the rule: each fact lands in EXACTLY ONE file; the «mirror of CLAUDE.md» copies are collapsed, not moved twice.
+
+**Split-not-wholesale GOTCHA (read before slimming `CLAUDE.md`):** today's `## Phase rules` section INTERLEAVES keep with remove. KEEP (deferred): spec-sync / assistant-delivery / English-skills. MOVE OUT: editing-rules-forbidden (→ thin CLAUDE.md «owner-governed» + `process.md` Hard boundaries), phase-completion (→ `dev-post-work`), read-before-step (→ `process.md`). Migrate bullet-by-bullet — NEVER move the section wholesale. The FINAL thin-CLAUDE.md text is **§4.1.1**: take it verbatim and paste today's spec-sync / assistant-delivery / English-skills blocks unchanged into its `## Spec sync` placeholder. Likewise the backlog body is **§4.4.1** and the `/audit` tooling task is **§4.5**.
 
 ## 6. File moves (process artifacts)
 
