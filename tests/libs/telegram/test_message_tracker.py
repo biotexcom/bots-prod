@@ -6,7 +6,7 @@ import pytest
 from aiogram.exceptions import TelegramAPIError
 from aiogram.fsm.context import FSMContext
 
-from libs.common.message_tracker import FSMMessageTracker
+from libs.telegram.message_tracker import FSMMessageTracker
 
 
 @pytest.fixture

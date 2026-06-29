@@ -21,7 +21,7 @@ from aiogram.exceptions import (
 )
 from aiogram.types import CallbackQuery, Message, TelegramObject
 
-from libs.common.schedule_delete import schedule_delete
+from libs.telegram.schedule_delete import schedule_delete
 from libs.templates.topic_group import TopicGroupTemplates
 
 logger = structlog.get_logger(__name__)

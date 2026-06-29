@@ -24,7 +24,7 @@ from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State
 from aiogram.types import InlineKeyboardMarkup, Message
 
-from libs.common.autodelete import reply_and_autodelete
+from libs.telegram.autodelete import reply_and_autodelete
 from libs.telegram.edit_message import edit_message
 
 logger = structlog.get_logger(__name__)

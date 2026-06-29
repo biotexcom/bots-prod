@@ -35,14 +35,14 @@ from lab.features import auto_discover as discover_lab_features
 from lab.providers import get_all_providers as get_lab_providers
 from libs.api.routes import health
 from libs.api.routes.telegram import router as telegram_router
-from libs.bot_info import setup_bot_info
-from libs.common.telegram_error_handler import setup_telegram_error_handler
 from libs.core.config import get_settings
 from libs.core.logging_config import setup_logging
 from libs.middleware import ContactResolver, get_global_middleware
 from libs.middleware.dispatcher.throttle import ThrottleMiddleware
 from libs.providers import get_libs_providers
 from libs.scheduler.scheduler import create_scheduler, register
+from libs.telegram.bot_info import setup_bot_info
+from libs.telegram.telegram_error_handler import setup_telegram_error_handler
 from libs.templates.bot_description import BotDescriptionTemplates as t
 from potential.features import auto_discover as discover_potential_features
 from potential.providers import get_all_providers as get_potential_providers

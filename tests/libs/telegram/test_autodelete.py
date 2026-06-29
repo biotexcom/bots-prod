@@ -1,4 +1,4 @@
-"""Unit tests for libs.common.autodelete.reply_and_autodelete."""
+"""Unit tests for libs.telegram.autodelete.reply_and_autodelete."""
 
 from __future__ import annotations
 
@@ -7,8 +7,8 @@ from unittest.mock import AsyncMock, MagicMock
 import pytest
 from aiogram.exceptions import TelegramForbiddenError
 
-import libs.common.autodelete as autodelete_mod
-from libs.common.autodelete import reply_and_autodelete
+import libs.telegram.autodelete as autodelete_mod
+from libs.telegram.autodelete import reply_and_autodelete
 
 
 def _make_message(

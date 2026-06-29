@@ -79,7 +79,9 @@ def _no_background_delete(monkeypatch: pytest.MonkeyPatch) -> None:
     that would fire against a closed FakeServer session after teardown
     (testing.md §21). The real scheduling is covered by test_autodelete.py.
     """
-    monkeypatch.setattr("libs.common.autodelete.schedule_delete", lambda *a, **k: None)
+    monkeypatch.setattr(
+        "libs.telegram.autodelete.schedule_delete", lambda *a, **k: None
+    )
 
 
 def _name_validator(raw: str) -> StepValue:

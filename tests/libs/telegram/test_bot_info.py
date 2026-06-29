@@ -5,7 +5,7 @@ from unittest.mock import AsyncMock, MagicMock
 import pytest
 from aiogram import Bot
 
-from libs.bot_info import setup_bot_info
+from libs.telegram.bot_info import setup_bot_info
 
 NAME = "TestBot"
 DESC_RU = "Description RU"

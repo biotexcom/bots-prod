@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import pytest
 
-from libs.bot_info import setup_bot_info
+from libs.telegram.bot_info import setup_bot_info
 from tests.mock_server import MockBot
 
 

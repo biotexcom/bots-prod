@@ -6,7 +6,7 @@ from unittest.mock import AsyncMock
 import pytest
 from aiogram import Bot
 
-from libs.common.telegram_error_handler import (
+from libs.telegram.telegram_error_handler import (
     TelegramErrorHandler,
     setup_telegram_error_handler,
 )

@@ -14,7 +14,7 @@ from aiogram import BaseMiddleware
 from aiogram.fsm.context import FSMContext
 from aiogram.types import Message, TelegramObject
 
-from libs.common.schedule_delete import schedule_delete
+from libs.telegram.schedule_delete import schedule_delete
 
 logger = structlog.get_logger(__name__)
 

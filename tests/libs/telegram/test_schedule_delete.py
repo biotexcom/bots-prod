@@ -3,7 +3,7 @@
 import asyncio
 from unittest.mock import AsyncMock, MagicMock
 
-from libs.common.schedule_delete import schedule_delete
+from libs.telegram.schedule_delete import schedule_delete
 
 
 class TestScheduleDelete:

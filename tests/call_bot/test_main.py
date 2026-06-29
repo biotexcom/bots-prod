@@ -59,14 +59,14 @@ _BOT_INFO_KWARGS = {
 
 class TestSetupBotInfo:
     async def test_sets_bot_name(self) -> None:
-        from libs.bot_info import setup_bot_info
+        from libs.telegram.bot_info import setup_bot_info
 
         mock_bot = AsyncMock()
         await setup_bot_info(mock_bot, **_BOT_INFO_KWARGS)
         mock_bot.set_my_name.assert_called_once_with("Test Bot")
 
     async def test_sets_description_both_languages(self) -> None:
-        from libs.bot_info import setup_bot_info
+        from libs.telegram.bot_info import setup_bot_info
 
         mock_bot = AsyncMock()
         await setup_bot_info(mock_bot, **_BOT_INFO_KWARGS)
@@ -75,7 +75,7 @@ class TestSetupBotInfo:
         mock_bot.set_my_description.assert_any_call("desc uz", language_code="uz")
 
     async def test_sets_short_description_both_languages(self) -> None:
-        from libs.bot_info import setup_bot_info
+        from libs.telegram.bot_info import setup_bot_info
 
         mock_bot = AsyncMock()
         await setup_bot_info(mock_bot, **_BOT_INFO_KWARGS)
@@ -87,7 +87,7 @@ class TestSetupBotInfo:
         )
 
     async def test_deletes_commands(self) -> None:
-        from libs.bot_info import setup_bot_info
+        from libs.telegram.bot_info import setup_bot_info
 
         mock_bot = AsyncMock()
         await setup_bot_info(mock_bot, **_BOT_INFO_KWARGS)

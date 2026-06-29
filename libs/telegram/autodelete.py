@@ -12,7 +12,7 @@ import structlog
 from aiogram.exceptions import TelegramForbiddenError
 from aiogram.types import Message
 
-from libs.common.schedule_delete import schedule_delete
+from libs.telegram.schedule_delete import schedule_delete
 
 logger = structlog.get_logger(__name__)
 
