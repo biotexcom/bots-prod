@@ -89,10 +89,46 @@ run the orphan sweep, seed nothing new (this is the only phase of this design). 
 3. **Design §7 inaccuracy** (informational): claims a `report_builder` test moves to `tests/libs/reporting/`,
    but none exists. Harmless; noted in plan Clarify-log #2.
 
+## OWNER-AUTHORIZED FOLLOW-UP — do AFTER the Post-work gate, in THIS SAME Post-work session
+Owner (Ruslan) EXPLICITLY authorized (2026-06-29, this conversation) editing `.claude/commands/` AND
+`.claude/skills/dev-execute/SKILL.md` for THIS specific change. Do it RIGHT AFTER the `/lint →
+/test-quality → /audit → /pr-review-toolkit:review-pr → /commit` gate passes, BEFORE deleting the phase
+artifacts. Three items, each its own commit (master only, NO deploy):
+
+1. **Create `.claude/commands/prove-pure-move.md`** — a slash command holding the multiset purity-proof
+   recipe inline (NO separate `.sh` — owner chose command-not-script). Takes the pre-phase baseline commit
+   as `$ARGUMENTS`. Canonical recipe (POSIX-portable; `[[:space:]]` not `\s`):
+   ```bash
+   set -euo pipefail
+   BASE="${ARGUMENTS:?usage: /prove-pure-move <baseline-commit-ref>}"
+   SP="$(mktemp -d)"; WT="$SP/wt"
+   git worktree add -q --detach "$WT" "$BASE"
+   extract() { find "$1" -name '*.py' -not -path '*/.venv/*' -not -path '*/__pycache__/*' -not -path '*/.git/*' -print0 \
+     | xargs -0 grep -hE '.' 2>/dev/null \
+     | grep -vE '^[[:space:]]*(from|import)[[:space:]]' \
+     | sed -E 's/^[[:space:]]+//; s/[[:space:]]+$//' | grep -vE '^$' | LC_ALL=C sort; }
+   extract "$WT" > "$SP/base.txt"; extract "$PWD" > "$SP/head.txt"
+   echo "baseline=$(wc -l <"$SP/base.txt")  head=$(wc -l <"$SP/head.txt")"
+   diff <(LC_ALL=C uniq -c "$SP/base.txt") <(LC_ALL=C uniq -c "$SP/head.txt") | grep -E '^[<>]' \
+     || echo "IDENTICAL — provably zero logic change"
+   git worktree remove --force "$WT"; git worktree prune; rm -rf "$SP"
+   ```
+   The command's prose MUST carry: (i) **only for pure mechanical-move phases** (git mv + import rewrite,
+   zero intended logic change) — useless elsewhere; (ii) **complement, NOT replacement** for tests+lint
+   (catches silent logic edits on untested lines that both miss); (iii) **blind spots** — ignores indent
+   LEVEL (trim) + line ORDER (multiset); (iv) **expected non-violations** to eyeball-pass: path-strings in
+   docstrings/`patch(...)` literals, cosmetic line-wraps (extra `)`), intended re-export/shim deletions.
+2. **Add a guarded line to `dev-execute` §6 self-audit:** "If this phase is a pure mechanical move (git
+   mv + import rewrite, zero intended logic change), ALSO run `/prove-pure-move <pre-phase commit>` and
+   confirm only expected-noise differences (path-strings / line-wraps / intended shim deletions)." The
+   guard is mandatory — on a normal logic-changing phase the diff is large by design, not a signal.
+3. **Write a `reference` memory** (+ `MEMORY.md` pointer) recording the technique + that the command now
+   exists + when to invoke it. (Update/replace the placeholder memory if one was seeded this session.)
+
 ## NEXT
-**Post-work** — fresh `/clear`'d session, invoke `dev-post-work`, run the quality-gate chain. This is the
-ONLY phase of this design → at completion DELETE plan + design + hand-off + backlog row + orphan-sweep.
-Do NOT deploy (master only).
+**Post-work** — fresh `/clear`'d session, invoke `dev-post-work`, run the quality-gate chain, THEN execute
+the OWNER-AUTHORIZED FOLLOW-UP above. This is the ONLY phase of this design → at completion DELETE plan +
+design + hand-off + backlog row + orphan-sweep. Do NOT deploy (master only).
 
 ## OUT of scope
 Any behaviour change · fixing the 45 pre-existing mypy errors · `apps/` move · repo-root `ai/` brain
