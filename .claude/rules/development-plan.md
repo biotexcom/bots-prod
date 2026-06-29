@@ -109,6 +109,7 @@ Strict order. No skip. No reorder. No parallel. The whole post-work runs in a fr
 |---|---|---|---|
 | REPO-ARCH: libs/ reorg (layout A — core/llm/reporting; dissolve common/ + root files) | NEXT: Plan · hand-off: `docs/handoff/libs-reorg.md` | `docs/plans/2026-06-29-libs-reorg-design.md` | — |
 | REPO-ARCH: apps/ move + deployment prod/dev split (next AFTER libs) | scoped | `docs/plans/2026-06-29-apps-move-design.md` | — |
+| REPO-ARCH: docs/ + process-rules (tiered loading — thin CLAUDE.md + `process.md` route + on-demand `docs/development/process/*`; backlog→`docs/development/backlog.md`; dissolve development-plan.md) | NEXT: Plan · hand-off: `docs/handoff/docs-process-rules.md` | `docs/plans/2026-06-29-docs-process-rules-design.md` | — |
 | SELFOPT — nightly self-optimization on a prod-clone (LAB), human PROD gate. FIRST build = Axis A only (logging-first + normalizer-brain testing: Langfuse + DeepEval/Opus 4.8 judge + GEPA). Code-health (Axis B = 100% code check) + product proposals (Axis C) + Splink identity-resolution parked in design §6. Build AFTER conduit is live. | concept | `docs/plans/2026-06-26-selfopt-design.md` | — |
 
 ### medtrack (medical conduit — SEPARATE projects `lab/` + `doctor/` (distinct entities) + `potential/` manager wiring; common machinery in `libs/`, no cross-project imports; re-sliced 2026-06-25 per design §0a)
