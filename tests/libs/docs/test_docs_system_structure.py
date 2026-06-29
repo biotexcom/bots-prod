@@ -51,8 +51,9 @@ def test_normalizer_prompt_files_relocated() -> None:
 
 def test_call_rules_removed() -> None:
     # docs/call/system/rules.md was a meta "how to write a spec" doc that merely
-    # duplicated CLAUDE.md + the dev-cycle rules (development-plan.md, since dissolved).
-    # Deleted in the call-skills-rewrite phase. It must not reappear at the flat OR system level.
+    # duplicated CLAUDE.md + the dev-cycle rules (development-plan.md, since
+    # dissolved). Deleted in the call-skills-rewrite phase. It must not reappear
+    # at the flat OR system level.
     assert not (_DOCS / "call" / "rules.md").exists()
     assert not (_DOCS / "call" / "system" / "rules.md").exists()
 
