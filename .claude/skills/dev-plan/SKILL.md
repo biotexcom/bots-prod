@@ -35,7 +35,7 @@ memory (it lags releases and hallucinates). The skills are the source of truth f
   (perf-sensitive / hot paths), `docker-patterns` + `docker-networking-images` (deployment /
   compose) — and ANY other relevant skill.
 - `context7` — trigger: whenever a task NAMES a library / external API → verify its CURRENT API (§3).
-- `tighten-types` and `try-except` are EXECUTE-time audit commands (they edit + verify code) —
+- `tighten-types` and `try-except` are EXECUTE-time audit skills (they edit + verify code) —
   run on the code you write (see `dev-execute`), NOT plan-reading skills.
 - If a skill / rule description seems unclear or stale, NOTE it for the owner in the plan doc
   ("suggested skill/rule improvements") — do NOT edit it (rules are read-only; the global skills

@@ -84,6 +84,8 @@ Advisory: record findings, fix the real ones; don't hard-block on transitive low
 
 ### 8. Secret scan (gitleaks) — BLOCKING
 
+Requires `gitleaks` on `PATH` (a Go binary, NOT a pip dep — `brew install gitleaks` or grab a release binary). If it is missing, install it — do NOT skip this gate.
+
 ```bash
 # secrets introduced by the current branch (does NOT re-flag pre-existing history)
 gitleaks git --no-banner --redact --log-opts="main..HEAD"

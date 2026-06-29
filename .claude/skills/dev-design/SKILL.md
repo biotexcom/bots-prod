@@ -107,5 +107,6 @@ every outcome / edge case covered · unproven assumptions. Fix inline.
 ## 11. Finish
 - Present the design doc to the OWNER; proceed ONLY after approval (revise + re-review if changes
   requested).
-- Then CREATE the phase hand-off (invoke `dev-hand-off`), set `NEXT: Plan`, add/update the backlog
+- Then create OR update the phase hand-off (invoke `dev-hand-off` — a seeded phase already has the
+  file), set `NEXT: Plan`, add/update the backlog
   row, commit (pre-authorized — never ask), `/clear`.

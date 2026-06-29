@@ -52,7 +52,7 @@ is the costliest failure.
   scope with the owner.
 
 ## 6. Pre-hand-off self-audit (once, on the whole diff)
-Run the per-file audit commands over everything you changed: `tighten-types`, then `try-except`.
+Run the per-file audit skills over everything you changed: `tighten-types`, then `try-except`.
 Re-run the suite → green; commit the cleanups. This is the shift-left pass so Post-work's
 `/lint` → `/test-quality` → `/audit` CONFIRM rather than repair.
 
