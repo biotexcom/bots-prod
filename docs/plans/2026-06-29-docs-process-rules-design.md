@@ -112,6 +112,11 @@ and `/clear`. For the exact format + integrity rules, invoke `dev-hand-off`.
   plan + hand-off + backlog row are deleted; a design is deleted at its LAST phase's
   Post-work (multi-phase designs survive until every phase is done). Completed work
   = `git log` — no files kept.
+- **Orphan sweep (keep the tree clean):** every file in `docs/development/plans/` +
+  `docs/development/handoff/` MUST be reachable from a `backlog.md` row. A design / plan /
+  hand-off with NO backlog row referencing it is an ORPHAN (its phase finished but the file
+  was not deleted) → DELETE it; `git log` is the archive. Post-work runs this sweep; a fresh
+  session may also delete any orphan it spots.
 
 ## Hard boundaries (MANDATORY)
 - `.claude/rules/*`, `CLAUDE.md`, `.claude/settings.json`, `.claude/hooks/*` are READ-ONLY.
