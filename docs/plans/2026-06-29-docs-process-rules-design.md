@@ -101,8 +101,9 @@ Every feature moves through four stages, each in a FRESH `/clear`'d session:
 | Post-work | `dev-post-work` |
 
 ## At session END (MANDATORY)
-Update the phase hand-off and its backlog row, then commit (pre-authorized — never ask)
-and `/clear`. For the exact format + integrity rules, invoke `dev-hand-off`.
+Update the phase hand-off and its backlog row — at Post-work, DELETE them + seed the next phase
+instead — then commit (pre-authorized — never ask) and `/clear`. For the exact create / update /
+delete + integrity rules, invoke `dev-hand-off`.
 
 ## Where things live
 - Backlog (pending work ONLY): `docs/development/backlog.md`
@@ -129,9 +130,9 @@ and `/clear`. For the exact format + integrity rules, invoke `dev-hand-off`.
 
 ### 4.3 `.claude/skills/dev-*/SKILL.md` (stage SKILLS — body loads on invocation)
 Each is a folder `.claude/skills/dev-<stage>/SKILL.md` with YAML frontmatter (`name`, a precise `description` that drives auto-discovery + names the stage) + the body below. Invoked by the route (`process.md`) at session start.
-- **`dev-design`** — front-of-process chain: Triage (Cynefin) → Appetite (timebox) → Discover (MANDATORY research — prior-art / today's best-practice / pitfalls via owner-confirmed parallel agents) → Define (MADR) → Clarify → Brainstorm (`superpowers:brainstorming`, options only) → Decide (weighted matrix) → Grill (`pre-mortem` + red-team + inversion) → write design doc (fixed structure + self-review) → owner approval → seed hand-off (`dev-hand-off`), `NEXT: Plan`, `/clear`. NO specs (deferred to the future specs phase). FULL content §4.3.2.
+- **`dev-design`** — front-of-process chain: Triage (Cynefin) → Appetite (timebox) → Discover (MANDATORY research — prior-art / today's best-practice / pitfalls via owner-confirmed parallel agents) → Define (MADR) → Clarify → Brainstorm (`superpowers:brainstorming`, options only) → Decide (weighted matrix) → Grill (`pre-mortem` + red-team + inversion) → write design doc (fixed structure + self-review) → owner approval → CREATE the hand-off (`dev-hand-off`), `NEXT: Plan`, `/clear`. NO specs (deferred to the future specs phase). FULL content §4.3.2.
 - **`dev-plan`** — read everything IN MAIN CONTEXT in full (subagents forbidden at Plan) → skill-checklist + **audit-trail** (read/skip with one-line proof, recorded in the plan doc; approach **A** — lean mandate, not a hardcoded list) → find best library + cross-project reuse/extract-to-`libs/` (no premature abstraction) → re-review design completeness → `superpowers:writing-plans` → `docs/development/plans/<date>-<feature>.md` (zero-context TDD tasks + shift-left: typing/lint/errors/tests/logging/security/migrations/perf baked in) → self-verify the written plan against the gate checklist → test-scope → finish `NEXT: Execute`. NO specs (decision A — stay in `CLAUDE.md` until the specs phase). FULL content §4.3.3.
-- **`dev-execute`** — `superpowers:executing-plans` driver → per task: TDD (`superpowers:test-driven-development`) + write shift-left-clean (context7 + domain skill) → verify gate (`/lint` + `superpowers:verification-before-completion`; failures → `superpowers:systematic-debugging`) → checkpoint-commit (cycle-authorized) → pre-hand-off self-audit (`tighten-types` + `try-except` on the diff) → finish `NEXT: Post-work`. Main context, NO subagents, all on `master`; hard-rule (unsure→ask) + ground-in-skills-not-memory. NO specs (decision A). FULL content §4.3.4.
+- **`dev-execute`** — `superpowers:executing-plans` driver → per task: TDD (`superpowers:test-driven-development`) + write shift-left-clean (context7 + domain skill) → verify gate (`/lint` + `superpowers:verification-before-completion`; failures → `superpowers:systematic-debugging`) → checkpoint-commit (pre-authorized) → pre-hand-off self-audit (`tighten-types` + `try-except` on the diff) → finish `NEXT: Post-work`. Main context, NO subagents, all on `master`; hard-rule (unsure→ask) + ground-in-skills-not-memory. NO specs (decision A). FULL content §4.3.4.
 - **`dev-post-work`** — STRICTLY SEQUENTIAL clean session, EVERY step BLOCKING (no skip / reorder / parallel): 0 verify-gate (`superpowers:verification-before-completion` — full suite green + anti-reward-hacking test-diff check) → 1 `/lint` → 2 conditional gates (`/db-audit` / `/mock-sync` / `/e2e` / `/perf` by what the diff touched) → 3 `/test-quality` → 4 `/audit` (incl. `pip-audit` dep-CVE + secret-scan) → 5 `/pr-review-toolkit:review-pr` (subagents — orthogonal reviewers, the ONLY step allowed; skip+report if unavailable) + process findings via `superpowers:receiving-code-review` (triage fix / push-back / defer) → 6 final verify → 7 `/commit` (post-work fixes only) → 8 close phase: DELETE plan + hand-off + backlog row (+ design at its LAST phase) + orphan sweep, then seed the next phase's hand-off if one exists; NO deploy. FULL content §4.3.5.
 - **`dev-hand-off`** (helper, not a stage) — the full hand-off contract (currently the most-duplicated block): what a STRONG hand-off must carry (links, 4-stage checklist + commit hashes, WHAT/LOCKED decisions, SCOPE, READ-FIRST, GOTCHAS, precise `NEXT:`, OUT-of-scope); the action rules (create / update / delete, when, by whom, the grounded Post-work seed exception); the «write only what you have context for» rule; phase-switch rules. The 4 stage skills invoke this whenever they write/update a hand-off (DRY — one source).
 
@@ -321,7 +322,7 @@ gate: present that numbered overview to the OWNER FIRST ("anything missing?") be
 §4 detail, so nothing is dropped — then the owner reviews the full doc (§11) and can request a
 change by section / item number.
 
-## 10. Self-review (author, main context — Claude subagents are forbidden at Design)
+## 10. Self-review (author-only, main context — no subagent; the §3 research agents are read-only discovery, never reviewers)
 Check the doc for: duplication · bottlenecks (perf / contention / single point of failure) ·
 ambiguous wording · contradictions between sections · scope (too big? → split into phases) ·
 every outcome / edge case covered · unproven assumptions. Fix inline.
@@ -329,7 +330,7 @@ every outcome / edge case covered · unproven assumptions. Fix inline.
 ## 11. Finish
 - Present the design doc to the OWNER; proceed ONLY after approval (revise + re-review if changes
   requested).
-- Then seed the phase hand-off (invoke `dev-hand-off`), set `NEXT: Plan`, add/update the backlog
+- Then CREATE the phase hand-off (invoke `dev-hand-off`), set `NEXT: Plan`, add/update the backlog
   row, commit (pre-authorized — never ask), `/clear`.
 ````
 
@@ -446,7 +447,7 @@ Default `pytest tests/call_bot tests/libs tests/potential` (~15s); full `pytest 
 change is cross-cutting.
 
 ## 8. Finish
-Seed / refresh the phase hand-off (invoke `dev-hand-off`), set `NEXT: Execute`, update the
+UPDATE the phase hand-off (invoke `dev-hand-off`), set `NEXT: Execute`, update the
 backlog row, commit (pre-authorized — never ask), `/clear`.
 ````
 
@@ -593,6 +594,7 @@ task-by-task; this commits only what Post-work repaired.)
   first undone stage) from its design + backlog row. If none → create nothing.
 - Commit these deletions + the seed as a SEPARATE docs commit (pre-authorized — never ask).
 - Do NOT deploy — deployment is a separate, owner-authorised step.
+- Then `/clear` — the next phase starts in a fresh session.
 ````
 
 ### 4.4 `docs/development/backlog.md` (data)
