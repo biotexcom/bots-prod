@@ -1,12 +1,12 @@
 # Hand-off — libs/ reorganization (layout A)
 
-**Backlog row:** `.claude/rules/development-plan.md` → §infra → "REPO-ARCH: libs/ reorg".
-**Design:** `docs/plans/2026-06-29-libs-reorg-design.md` (READ FIRST — complete spec).
+**Backlog row:** `docs/development/backlog.md` → §infra → "REPO-ARCH: libs/ reorg".
+**Design:** `docs/development/plans/2026-06-29-libs-reorg-design.md` (READ FIRST — complete spec).
 **Plan:** — (not written yet).
 
 ## 4-stage checklist
-- [x] **Design** — `docs/plans/2026-06-29-libs-reorg-design.md` · commit `411c3fe1`
-- [ ] **Plan** — `superpowers:writing-plans` → `docs/plans/2026-06-29-libs-reorg.md`
+- [x] **Design** — `docs/development/plans/2026-06-29-libs-reorg-design.md` · commit `411c3fe1`
+- [ ] **Plan** — `superpowers:writing-plans` → `docs/development/plans/2026-06-29-libs-reorg.md`
 - [ ] **Execute**
 - [ ] **Post-work** — `/lint` → `/test-quality` → `/audit` → `/pr-review-toolkit:review-pr` → `/commit`
 
@@ -22,15 +22,15 @@ Pure refactor-move of `libs/` into pragmatic layout **A**. **Zero behaviour chan
 - `common/`, `services/`, `excel/` packages disappear. **No compat shims** — rewrite every import site.
 
 ## SCOPE of next step (Plan)
-Write TDD step-plan `docs/plans/2026-06-29-libs-reorg.md`:
+Write TDD step-plan `docs/development/plans/2026-06-29-libs-reorg.md`:
 - Order batches so **`core/` lands first** (others depend on it; avoids import cycles).
 - One batch per old-path group (core, telegram, llm/engine, llm/mcp, reporting), each: move modules → rewrite imports → mirror-move tests → green suite.
 - Final batch: edit the 4 rule files + delete empty `common/ services/ excel/` + grep==0 assertion.
-- Plan MUST carry the skill audit trail (read/skip per skill) per development-plan.md.
+- Plan MUST carry the skill audit trail (read/skip per skill) per the `dev-plan` skill.
 
 ## READ-FIRST (Plan session)
-1. `docs/plans/2026-06-29-libs-reorg-design.md` — full move table (§5), churn numbers (§6), test-mirror (§7), rule edits (§8), acceptance (§10).
-2. `.claude/rules/development-plan.md` — cycle + skill checklist + audit-trail requirement (read END TO END).
+1. `docs/development/plans/2026-06-29-libs-reorg-design.md` — full move table (§5), churn numbers (§6), test-mirror (§7), rule edits (§8), acceptance (§10).
+2. `.claude/rules/process.md` (the dev-cycle route) + the `dev-plan` skill — cycle + skill checklist + audit-trail requirement (read in full).
 3. `CLAUDE.md` — monorepo/layering rules.
 4. Skills to weigh: `python-layered-architecture` (placement + import direction — RELEVANT), `python-idioms`, `python-testing-strategies` (test mirror). Most others likely SKIP (no behaviour change) — prove each in the audit trail.
 
@@ -42,7 +42,7 @@ Write TDD step-plan `docs/plans/2026-06-29-libs-reorg.md`:
 - Tests mirror source → ~85 test files rewritten; re-point genuine drift-locks (`test_no_project_import.py`, `test_country_source_drift.py`, `mock_server/client.py`+`e2e_harness.py` drain lists, content-filter + behaviour-capture locks).
 
 ## NEXT
-**Plan** — read the design + development-plan.md in main context (no subagents), then `superpowers:writing-plans` → `docs/plans/2026-06-29-libs-reorg.md` with TDD batches + skill audit trail. Then update this hand-off (tick Plan + commit hash) and commit.
+**Plan** — read the design + `.claude/rules/process.md` in main context (no subagents), then invoke the `dev-plan` skill (`superpowers:writing-plans`) → `docs/development/plans/2026-06-29-libs-reorg.md` with TDD batches + skill audit trail. Then update this hand-off (tick Plan + commit hash) and commit.
 
 ## OUT of scope
 Any behaviour change · `apps/` move · repo-root `ai/` brain bundles + `ai/skills/` · `docs/` reorg · `scripts/` reorg · renaming `models/`→`domain/` / `templates/`→`presentation/`.

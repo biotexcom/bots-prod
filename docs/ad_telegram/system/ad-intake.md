@@ -82,4 +82,4 @@ Foreign numbers are excluded from обзвон by `has_uz_phone=false` (migratio
 
 ## Cross-links
 
-`docs/ad_telegram/ad-intake.md` (applicant view), `docs/call/batch-list.md` (📣 badge + top placement), `docs/call/calling.md` (archive note on the card), `docs/call/system/contact-phones.md` (dialability + queue filter), `docs/call/system/batch-distribution.md` (`assign_priority_batch`). Umbrella: `docs/plans/2026-05-31-ad-whatsapp-intake-design.md`.
+`docs/ad_telegram/ad-intake.md` (applicant view), `docs/call/batch-list.md` (📣 badge + top placement), `docs/call/calling.md` (archive note on the card), `docs/call/system/contact-phones.md` (dialability + queue filter), `docs/call/system/batch-distribution.md` (`assign_priority_batch`). Umbrella: `docs/development/plans/2026-05-31-ad-whatsapp-intake-design.md`.

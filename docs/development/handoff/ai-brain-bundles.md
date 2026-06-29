@@ -1,11 +1,11 @@
 # Hand-off — ai/ brain bundles (repo restructure phase 4)
 
-**Backlog row:** `.claude/rules/development-plan.md` → §infra → "REPO-ARCH: ai/ brain bundles".
-**Design:** `docs/plans/2026-06-29-ai-brain-bundles-design.md` — DONE (commit `d015d559`).
+**Backlog row:** `docs/development/backlog.md` → §infra → "REPO-ARCH: ai/ brain bundles".
+**Design:** `docs/development/plans/2026-06-29-ai-brain-bundles-design.md` — DONE (commit `d015d559`).
 **Plan:** — not written yet (NEXT).
 
 ## 4-stage checklist
-- [x] **Design** — `superpowers:brainstorming` → `docs/plans/2026-06-29-ai-brain-bundles-design.md` (commit `d015d559`)
+- [x] **Design** — `superpowers:brainstorming` → `docs/development/plans/2026-06-29-ai-brain-bundles-design.md` (commit `d015d559`)
 - [ ] **Plan**
 - [ ] **Execute**
 - [ ] **Post-work**
@@ -24,15 +24,15 @@ Restructure order: `libs/` reorg → `apps/` move → `docs/`+process-rules → 
 - `messaging.md` + `purchase-control.md` → `ai/common/rules/` now (update the 1 backlog citation in MED-TREAT row).
 
 ## SCOPE of next step (Plan)
-Run the CURRENT cycle's Plan (CLAUDE.md §"Development cycle" step 2 — the NEW `dev-*` skills are DESIGNED only, NOT live):
-- Read `CLAUDE.md` + `.claude/rules/development-plan.md` + the design + every relevant global skill IN MAIN CONTEXT (subagents forbidden). Skill checklist per `development-plan.md` (likely: python-layered-architecture, python-design-patterns, async-python-patterns, error-handling, testing-strategies, telegram-features SKIP — decide each, with the audit trail).
-- `superpowers:writing-plans` → `docs/plans/2026-06-29-ai-brain-bundles.md` with TDD steps.
+Run the Plan stage via the now-live cycle (`.claude/rules/process.md` route → invoke the `dev-plan` skill):
+- Read `CLAUDE.md` + `.claude/rules/process.md` + the design + every relevant global skill IN MAIN CONTEXT (subagents forbidden). Skill checklist per the `dev-plan` skill (likely: python-layered-architecture, python-design-patterns, async-python-patterns, error-handling, testing-strategies, telegram-features SKIP — decide each, with the audit trail).
+- `superpowers:writing-plans` → `docs/development/plans/2026-06-29-ai-brain-bundles.md` with TDD steps.
 - The plan re-reviews scope ("what did we miss?") and makes its FINAL task: confirm no brain CONTENT changed + suite green.
 - Plan covers, in order: create `ai/` tree → `git mv` brains per design §4 → engine `_build_options`/`SurfaceConfig`/`claude_pools.py`/`config.py` (design §5) → delete 3 scripts + Dockerfile RUN lines → re-point `.env.test`/`.gitignore` → DELETE CLAUDE.md §37/39/40 → repoint drift-lock tests `tests/libs/docs/*` to `ai/` → per-surface prompt+tools parity test (design §9/§10).
 
 ## READ-FIRST (Plan session)
-1. `.claude/rules/development-plan.md` — CURRENT cycle end-to-end + skill checklist + audit-trail requirement.
-2. `docs/plans/2026-06-29-ai-brain-bundles-design.md` — THIS design (scope, move table §4, engine §5, SDK facts §6, CLAUDE.md/tests §7, risks §9, acceptance §10).
+1. `.claude/rules/process.md` (the dev-cycle route) + the `dev-plan` skill — cycle + skill checklist + audit-trail requirement.
+2. `docs/development/plans/2026-06-29-ai-brain-bundles-design.md` — THIS design (scope, move table §4, engine §5, SDK facts §6, CLAUDE.md/tests §7, risks §9, acceptance §10).
 3. `CLAUDE.md` §37/39/40 (the block being deleted) — to know exactly what leaves.
 4. Engine code: `libs/services/claude_process_manager.py` (`_build_options`), `libs/services/normalizer_surface.py` (`SurfaceConfig`/`SURFACES`), `libs/providers/claude_pools.py`, `libs/config.py`.
 5. Scripts to delete: `scripts/setup_qa_assistant.sh`, `setup_surface.sh`, `setup_potential_normalizer.sh`; `deployment/Dockerfile` RUN lines.
@@ -40,7 +40,7 @@ Run the CURRENT cycle's Plan (CLAUDE.md §"Development cycle" step 2 — the NEW
 7. Memory: `project_potential_normalizer_local_setup`, `project_s49_architecture`, `reference_agent_sdk_billing_june15`.
 
 ## GOTCHAS
-- **NEW process NOT live yet** — `process.md` + `dev-*` skills are DESIGN only. Follow the CURRENT cycle (CLAUDE.md + development-plan.md + `superpowers:*`).
+- **New process IS live** — `.claude/rules/process.md` (route) + the `dev-*` skills now govern the cycle (the docs-process-rules phase shipped). Follow process.md's route; invoke `dev-plan` for the Plan stage.
 - **Editing CLAUDE.md is normally FORBIDDEN** — allowed here ONLY because this is the owner-authorized restructure (deleting §37/39/40 is in design §7, owner-confirmed). Do not touch anything else in CLAUDE.md.
 - `potential-normalizer/` is GITIGNORED today — after the move it becomes tracked `ai/surfaces/potential-normalizer/`; drop it from `.gitignore`.
 - `setting_sources=[]` does NOT block auto-memory / `~/.claude.json` — set `CLAUDE_CODE_DISABLE_AUTO_MEMORY=1` in the bot env (design §9).
@@ -50,7 +50,7 @@ Run the CURRENT cycle's Plan (CLAUDE.md §"Development cycle" step 2 — the NEW
 - Deleting §37/39/40 drops the spec-pair + English-skills PROSE from governance; the drift TESTS still enforce style. Re-homing = docs pass. Flag, don't silently lose.
 
 ## NEXT
-**Plan** — read context in main context (skill audit trail) → `superpowers:writing-plans` → `docs/plans/2026-06-29-ai-brain-bundles.md` (TDD steps) → owner review → tick Plan here (+ commit hash) + refresh this hand-off for Execute.
+**Plan** — read context in main context (skill audit trail) → `superpowers:writing-plans` → `docs/development/plans/2026-06-29-ai-brain-bundles.md` (TDD steps) → owner review → tick Plan here (+ commit hash) + refresh this hand-off for Execute.
 
 ## OUT of scope
 `docs/` inversion to `development/` + `system/<proj>/` · re-homing the deleted spec guidance into `dev-*` + a path-map rule · the `others/` catch-all · `doctor-operator` (moves with MED-DOC) · SELFOPT · any brain CONTENT / report / MCP-tool change · Gemini external-review.

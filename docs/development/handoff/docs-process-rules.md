@@ -1,11 +1,11 @@
 # Hand-off — docs/ + process-rules restructure (repo phase 3)
 
-**Backlog row:** `.claude/rules/development-plan.md` → §infra → "REPO-ARCH: docs/ + process-rules".
-**Design:** `docs/plans/2026-06-29-docs-process-rules-design.md` (READ FIRST — complete spec, per-file content in §4).
+**Backlog row:** `docs/development/backlog.md` → §infra → "REPO-ARCH: docs/ + process-rules".
+**Design:** `docs/development/plans/2026-06-29-docs-process-rules-design.md` (READ FIRST — complete spec, per-file content in §4).
 
 ## 4-stage checklist
-- [x] **Design** — `docs/plans/2026-06-29-docs-process-rules-design.md` · commit `9cf98f19` (full per-file content in §4.1.1 CLAUDE.md · §4.2 process.md · §4.3 skills · §4.4.1 backlog · §4.5 /audit)
-- [x] **Plan** — `docs/plans/2026-06-29-docs-process-rules.md` · commit `744af974` (8-task TDD step-plan + migration checklist + live-backlog/atomicity safeguards)
+- [x] **Design** — `docs/development/plans/2026-06-29-docs-process-rules-design.md` · commit `9cf98f19` (full per-file content in §4.1.1 CLAUDE.md · §4.2 process.md · §4.3 skills · §4.4.1 backlog · §4.5 /audit)
+- [x] **Plan** — `docs/development/plans/2026-06-29-docs-process-rules.md` · commit `744af974` (8-task TDD step-plan + migration checklist + live-backlog/atomicity safeguards)
 - [ ] **Execute** — `superpowers:executing-plans`, tasks T1–T8 in main context on `master`
 - [ ] **Post-work** — `/lint` → `/test-quality` → `/audit` → `/pr-review-toolkit:review-pr` → `/commit`
 
@@ -21,13 +21,13 @@ Pure docs/governance refactor — **zero code** (one exception: the §4.5 `/audi
 - **DEFERRED (NOT this phase):** spec-sync / English-skills / RU/UZ / drift-lock rules → a FUTURE `.claude/rules/specs.md` design. They STAY verbatim in `CLAUDE.md` through this phase (do not orphan).
 
 ## SCOPE of next step (Execute)
-`superpowers:executing-plans` → run the 8 tasks in `docs/plans/2026-06-29-docs-process-rules.md` (main context, `master`, no subagents):
+`superpowers:executing-plans` → run the 8 tasks in `docs/development/plans/2026-06-29-docs-process-rules.md` (main context, `master`, no subagents):
 - **T1** `git mv docs/plans → docs/development/plans` + `docs/handoff → docs/development/handoff` (this hand-off file moves with it). **T2** author the 5 `.claude/skills/dev-*/SKILL.md` verbatim (§4.3.1–§4.3.5). **T3** `backlog.md` from the **LIVE** `development-plan.md §Backlog` (NOT snapshot §4.4.1). **T4** ATOMIC swap: `process.md` (§4.2) + slim `CLAUDE.md` (§4.1.1 + paste 3 spec blocks verbatim) + `git rm development-plan.md` — ONE commit. **T5** re-point active citations (5 hand-offs + `ad_telegram/system/ad-intake.md` + 2 test comments). **T6** `/audit` tooling (pip-audit + gitleaks + `audit.md`). **T7** acceptance greps + suite-green. **T8** close Execute on post-move paths.
 - The plan carries the full migration checklist (every MANDATORY clause → its one new home) + the skill audit trail (all code skills SKIP, proven).
 - NO pytest target (docs only) — acceptance = grep + fresh-session read-through (design §10); T4/T7 still run `pytest tests/libs/docs` + the main suite to PROVE nothing broke.
 
 ## READ-FIRST (Plan session)
-1. `docs/plans/2026-06-29-docs-process-rules-design.md` — per-file content (§4), migration map (§5), moves (§6), acceptance (§10).
+1. `docs/development/plans/2026-06-29-docs-process-rules-design.md` — per-file content (§4), migration map (§5), moves (§6), acceptance (§10).
 2. `.claude/rules/development-plan.md` — the CURRENT cycle + the exact backlog tables to extract (you are dissolving this file).
 3. `CLAUDE.md` — the CURRENT governance prose to split/slim (and the spec rules to LEAVE).
 
@@ -43,7 +43,7 @@ Pure docs/governance refactor — **zero code** (one exception: the §4.5 `/audi
 - **This phase's OWN hand-off path flips** — moves to `docs/development/handoff/docs-process-rules.md` in T1; the T8 end-of-Execute update edits it THERE + the row in the new `backlog.md` (NOT `development-plan.md`, which is gone).
 
 ## NEXT
-**Execute** — `superpowers:executing-plans` → run T1–T8 of `docs/plans/2026-06-29-docs-process-rules.md` (main context, `master`, no subagents). Honor ATOMICITY (T4 = one commit) + GOTCHA-1 (live backlog, not snapshot). Commit each task; re-run `pytest tests/libs/docs` + the main suite at T4/T7 to prove no breakage. At T8 update THIS file (moved to `docs/development/handoff/`) + the new `backlog.md` row → `NEXT: Post-work`, then `/clear`.
+**Execute** — `superpowers:executing-plans` → run T1–T8 of `docs/development/plans/2026-06-29-docs-process-rules.md` (main context, `master`, no subagents). Honor ATOMICITY (T4 = one commit) + GOTCHA-1 (live backlog, not snapshot). Commit each task; re-run `pytest tests/libs/docs` + the main suite at T4/T7 to prove no breakage. At T8 update THIS file (moved to `docs/development/handoff/`) + the new `backlog.md` row → `NEXT: Post-work`, then `/clear`.
 
 ## OUT of scope
 `.claude/rules/specs.md` (spec rules — future design) · brain specs → `ai/skills/` (ai phase) · product/system specs · `scripts/` (ai phase) · `apps/`+`deployment/` (phase 2) · any code/behaviour change.

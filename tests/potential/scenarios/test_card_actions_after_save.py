@@ -17,7 +17,7 @@ Originally exercised via [📜 История] (deleted in S14 Phase 6); now use
 [🗑 В архив] which hits the same `popup_session_expired` guard at
 `handlers/card.py::handle_pot_card_action` line 155.
 
-Phase S10 spec: `.claude/rules/development-plan.md` §"Phase S10".
+Phase S10 spec: see git history (development-plan.md dissolved 2026-06-29).
 """
 
 from __future__ import annotations
