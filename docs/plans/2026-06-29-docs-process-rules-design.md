@@ -309,10 +309,13 @@ abstractions. Scalable patterns up front (no later rewrite); NO speculative abst
 best-practice layouts per §3 BEFORE proposing). Never scaffold a folder/package unconfirmed —
 Design only proposes; the structure is created later (Execute) per the approved plan.**
 
-## 10. Self-review (you do it; a subagent may do it independently on big designs)
+## 10. Self-review (author, main context — Claude subagents are forbidden at Design)
 Check the doc for: duplication · bottlenecks (perf / contention / single point of failure) ·
 ambiguous wording · contradictions between sections · scope (too big? → split into phases) ·
-every outcome / edge case covered · unproven assumptions. Fix inline.
+every outcome / edge case covered · unproven assumptions. Fix inline. If an external
+DIFFERENT-MODEL reviewer is available (e.g. the `gemini` CLI on a Pro plan), also feed it the
+full doc + this list as the rubric and triage its findings (advisory) — a genuine independent
+reviewer the no-Claude-subagent rule otherwise precludes.
 
 ## 11. Finish
 - Present the design doc to the OWNER; proceed ONLY after approval (revise + re-review if changes
@@ -340,16 +343,24 @@ READ (never skim): `CLAUDE.md` · `.claude/rules/process.md` · the design doc �
 Misunderstood existing behaviour is the top cause of broken plans.
 
 ## 2. Skill-checklist + audit trail (MANDATORY)
-Weigh EVERY skill relevant to the design's File Map: if relevant, READ IT IN FULL (one line —
-why); if not, skip (one line — proof). Record this audit trail in the plan doc. A plan WITHOUT
-it is REJECTED.
-- ALWAYS weigh these three (they apply to almost any code change): `context7` (current library
-  docs), `tighten-types`, `try-except`.
-- Weigh by File Map: `python-layered-architecture` + `python-design-patterns` (boundaries /
-  new abstractions), `postgres-patterns` (SQL / migrations), `async-python-patterns`
-  (gather / TaskGroup / background), `structured-logging` (events), `python-testing-strategies`
-  + `test-quality` (edge cases), `fastapi-patterns` (api/), `python-performance`,
-  `python-idioms`, `error-handling-patterns` — and ANY other relevant skill.
+Record the audit trail in the plan doc — for every skill: read (one line — why) or skip (one
+line — proof). A plan WITHOUT it is REJECTED.
+- ALWAYS READ IN FULL (apply to ~every code change here, and the project's own rules mandate
+  them): `python-idioms` (how every line is written), `error-handling-patterns` (every path has
+  error / except concerns + the handler matrix), `structured-logging` (logging.md mandates 100%
+  behavioural capture on EVERY new code path — drift-locked), `python-testing-strategies` (TDD —
+  every task writes tests).
+- WEIGH by File Map (read in full if the change touches it): `python-layered-architecture`
+  (new modules / layer placement), `python-design-patterns` (new abstraction / class / service),
+  `async-python-patterns` (TaskGroup / background / blocking / cancellation), `telegram-features`
+  (bot handlers / keyboards / FSM / webhooks), `postgres-patterns` (SQL / migrations),
+  `redis-patterns` (Redis state), `fastapi-patterns` (api/ routes), `test-quality` (complex
+  business logic — its own "when NOT" excludes thin CRUD / handlers / repos), `python-performance`
+  (perf-sensitive / hot paths), `docker-patterns` + `docker-networking-images` (deployment /
+  compose) — and ANY other relevant skill.
+- `context7` — trigger: whenever a task NAMES a library / external API → verify its CURRENT API (§3).
+- `tighten-types` and `try-except` are EXECUTE-time audit commands (they edit + verify code) —
+  run on the code you write (see `dev-execute`), NOT plan-reading skills.
 
 ## 3. Find the best solution + study the codebase — reuse before reinvent
 (Design picked the APPROACH; Plan picks the concrete LIBRARY / tools + the reuse strategy.)
@@ -411,6 +422,9 @@ subagent):
 - TESTABILITY: each task states exact test + run cmd + expected output; tests pin the requirement.
 - FRESH-EXECUTOR: a zero-context engineer could follow it without a question.
 - SAFETY: each risky task has a rollback; irreversible actions flagged for a human checkpoint.
+If an external DIFFERENT-MODEL reviewer is available (e.g. the `gemini` CLI on a Pro plan), feed
+it the FULL plan + this checklist as the rubric and triage its findings (advisory) — a genuine
+independent reviewer the no-Claude-subagent rule otherwise precludes.
 Fix every finding before handoff.
 
 ## 7. Test scope
