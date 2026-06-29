@@ -19,7 +19,8 @@ from aiogram.types import CallbackQuery, Message
 from dishka import FromDishka
 from dishka.integrations.aiogram import inject
 
-from libs.config import Settings
+from libs.core.config import Settings
+from libs.core.i18n import _lang_var, current_lang
 from libs.flows.date_picker import build_calendar
 from libs.flows.text_input_llm import (
     FlowStepAction,
@@ -27,7 +28,6 @@ from libs.flows.text_input_llm import (
     TextInputLLMConfig,
     create_text_input_llm_router,
 )
-from libs.i18n import _lang_var, current_lang
 from libs.telegram.calendar import CalendarCallback
 from libs.templates.flows import FlowPrompts, static_prompt
 from potential.features.potential_pipeline.callbacks import (

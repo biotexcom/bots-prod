@@ -1,4 +1,4 @@
-from libs.i18n import _lang_var
+from libs.core.i18n import _lang_var
 from libs.templates.topic_group import TopicGroupTemplates
 
 

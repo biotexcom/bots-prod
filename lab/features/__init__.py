@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING
 
 from aiogram import Router
 
-from libs.common.discovery import discover_routers
+from libs.core.discovery import discover_routers
 
 if TYPE_CHECKING:
     from dishka import AsyncContainer

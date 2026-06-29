@@ -14,7 +14,7 @@ from unittest.mock import AsyncMock
 import openpyxl
 import pytest
 
-from libs.i18n import _lang_var
+from libs.core.i18n import _lang_var
 from potential.models.candidate_event import CandidateEvent
 from potential.models.enums import EventType, ProgramType
 from potential.models.report import ReportContactRow

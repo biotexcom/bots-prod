@@ -5,7 +5,7 @@ from __future__ import annotations
 from apscheduler.triggers.cron import CronTrigger
 from structlog.testing import capture_logs
 
-from libs.common.timezone import TASHKENT
+from libs.core.timezone import TASHKENT
 from libs.scheduler.scheduler import (
     ScheduledJob,
     _log_job_error,

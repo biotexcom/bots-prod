@@ -25,8 +25,8 @@ from call_bot.services.protocols import (
     FormReader,
     FormWriter,
 )
-from libs.config import Settings
-from libs.i18n import _lang_var
+from libs.core.config import Settings
+from libs.core.i18n import _lang_var
 
 BOT_TOKEN = "123456:ABC-DEF1234ghIkl-zyx57W2v1u123ew11"
 

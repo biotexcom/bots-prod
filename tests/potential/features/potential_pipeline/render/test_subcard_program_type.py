@@ -7,7 +7,7 @@ from datetime import date, datetime
 
 import pytest
 
-from libs.i18n import _lang_var
+from libs.core.i18n import _lang_var
 from potential.features.potential_pipeline.render.sub_analyses_waiting import (
     build_sub_analyses_waiting_text,
 )

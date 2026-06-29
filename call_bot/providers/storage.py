@@ -9,7 +9,7 @@ from dishka import AnyOf, Provider, Scope, provide
 from redis.backoff import ExponentialBackoff
 from redis.retry import Retry
 
-from libs.config import Settings
+from libs.core.config import Settings
 
 
 class StorageProvider(Provider):

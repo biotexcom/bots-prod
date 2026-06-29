@@ -5,8 +5,8 @@ router matches no chats and the bot runs untouched."""
 
 from __future__ import annotations
 
-from libs.config import Settings
-from libs.lab_registry import LabConfig
+from libs.core.config import Settings
+from libs.core.lab_registry import LabConfig
 
 type LabRegistry = dict[int, LabConfig]
 

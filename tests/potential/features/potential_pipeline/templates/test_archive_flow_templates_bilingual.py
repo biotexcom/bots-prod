@@ -11,7 +11,7 @@ from collections.abc import Iterator
 
 import pytest
 
-from libs.i18n import _lang_var
+from libs.core.i18n import _lang_var
 from potential.features.potential_pipeline.templates.archive_flow import (
     ArchiveFlowTemplates,
 )

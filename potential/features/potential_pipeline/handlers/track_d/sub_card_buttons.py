@@ -7,7 +7,7 @@ from aiogram import F, Router
 from aiogram.types import CallbackQuery
 from dishka.integrations.aiogram import FromDishka, inject
 
-from libs.config import Settings
+from libs.core.config import Settings
 from potential.features.potential_pipeline.callbacks import (
     TrackDSub,
     TrackDSubAction,

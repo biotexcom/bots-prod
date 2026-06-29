@@ -9,7 +9,7 @@ import pytest
 from dishka import Provider, Scope, make_async_container, provide
 
 import lab.services.lab_orphan_sweep as sweep_mod
-from libs.config import LabBindingConfig, Settings
+from libs.core.config import LabBindingConfig, Settings
 from scheduled_jobs import _run_lab_orphan_sweep_once
 
 pytestmark = [

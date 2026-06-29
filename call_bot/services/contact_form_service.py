@@ -21,7 +21,7 @@ from call_bot.repositories.protocols import (
 from call_bot.repositories.protocols import (
     ContactCreator as RepoContactCreator,
 )
-from libs.common.phone import (
+from libs.core.phone import (
     ParsedPhone,
     PhoneFormError,
     parse_phone_for_form,
@@ -222,7 +222,7 @@ def normalize_phones(phones: list[PhoneUpdate]) -> NormalizedPhones:
     """Validate phones, enforce the ⭐-on-Uzbek invariant, compute has_uz_phone.
 
     Per-number parsing AND the 7-country whitelist (the UNSUPPORTED_COUNTRY
-    decision) live in libs.common.phone.parse_phone_for_form; this service owns
+    decision) live in libs.core.phone.parse_phone_for_form; this service owns
     only the cross-phone business rules — ⭐-on-Uzbek placement and the
     has_uz_phone aggregation. Returns NormalizedPhones(phones, has_uz_phone).
     Raises PhoneValidationError with a code the webapp maps to a bilingual

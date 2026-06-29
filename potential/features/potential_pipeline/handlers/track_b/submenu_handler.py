@@ -14,7 +14,7 @@ from aiogram.utils.callback_answer import CallbackAnswer
 from dishka import FromDishka
 from dishka.integrations.aiogram import inject
 
-from libs.config import Settings
+from libs.core.config import Settings
 from potential.common.constants import DONOR_AGE_MAX_INCLUSIVE
 from potential.features.potential_pipeline.callbacks import (
     AnalysesMenuAction,

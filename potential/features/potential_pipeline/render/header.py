@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import html as _html
 
-from libs.i18n import _city_display, _t
+from libs.core.i18n import _city_display, _t
 from libs.templates.anketa_block import format_anketa_block
 from potential.models.card_data import PotentialCardData
 

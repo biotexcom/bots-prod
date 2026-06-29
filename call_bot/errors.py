@@ -1,6 +1,6 @@
 """Exception hierarchy for call-bot project."""
 
-from libs.errors import (
+from libs.core.errors import (
     AccessDeniedError,
     BaseAppError,
     ContactNotFoundError,

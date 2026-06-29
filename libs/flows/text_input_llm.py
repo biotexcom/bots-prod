@@ -30,7 +30,7 @@ from aiogram.types import (
     Message,
 )
 
-from libs.i18n import _lang_var
+from libs.core.i18n import _lang_var
 from libs.telegram.colored_button import styled_button
 from libs.telegram.edit_message import edit_message
 

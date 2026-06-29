@@ -234,7 +234,7 @@ def test_with_dots_cycles_one_to_three() -> None:
 
 
 def test_launch_phrase_uz_branch() -> None:
-    from libs.i18n import _lang_var
+    from libs.core.i18n import _lang_var
 
     token = _lang_var.set("uz")
     try:

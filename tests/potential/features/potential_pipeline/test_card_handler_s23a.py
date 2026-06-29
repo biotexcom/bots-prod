@@ -6,7 +6,7 @@ from datetime import date, datetime
 import pytest
 
 from call_bot.models.contact import Contact
-from libs.i18n import _lang_var
+from libs.core.i18n import _lang_var
 from potential.features.potential_pipeline.callbacks import CardAction
 from potential.features.potential_pipeline.handlers.card import _blocking_popup
 from potential.models.analyses_state import AnalysesState

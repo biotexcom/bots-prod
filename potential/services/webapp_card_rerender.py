@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING
 import structlog
 from redis.exceptions import RedisError
 
-from libs.errors import ContactNotFoundError
+from libs.core.errors import ContactNotFoundError
 from potential.features.potential_pipeline.render.main_card import (
     fire_and_forget_card_render,
 )

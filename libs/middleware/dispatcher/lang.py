@@ -7,7 +7,7 @@ import structlog
 from aiogram import BaseMiddleware
 from aiogram.types import TelegramObject
 
-from libs.i18n import _lang_var, detect_lang
+from libs.core.i18n import _lang_var, detect_lang
 
 logger = structlog.get_logger(__name__)
 

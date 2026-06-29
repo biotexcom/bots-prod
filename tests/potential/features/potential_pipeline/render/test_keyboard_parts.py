@@ -7,7 +7,7 @@ from datetime import datetime
 
 import pytest
 
-from libs.i18n import _lang_var
+from libs.core.i18n import _lang_var
 from potential.features.potential_pipeline.render.keyboard_parts import (
     build_card_selection_row,
     build_pagination_row,

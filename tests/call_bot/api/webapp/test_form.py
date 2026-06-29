@@ -21,8 +21,8 @@ from call_bot.errors import (
     PhoneValidationError,
 )
 from call_bot.services.protocols import CardDataFetcher, FormReader, FormWriter
-from libs.config import Settings
-from libs.i18n import _lang_var
+from libs.core.config import Settings
+from libs.core.i18n import _lang_var
 from potential.repositories.redis_potential_session import RedisPotentialSession
 from potential.services.protocols import CardFetcher as PotCardFetcher
 

@@ -13,7 +13,7 @@ from aiogram import Bot
 from apscheduler.triggers.cron import CronTrigger
 from fastapi import FastAPI
 
-from libs.common.timezone import TASHKENT, now_tashkent
+from libs.core.timezone import TASHKENT, now_tashkent
 from libs.scheduler.scheduler import ScheduledJob
 
 logger = structlog.get_logger(__name__)
@@ -29,7 +29,7 @@ async def _run_lock_sweep_once(app: FastAPI) -> None:
     from call_bot.repositories.redis_call_state import RedisCallState
     from call_bot.repositories.redis_session import RedisTraineeSession
     from call_bot.services.lock_sweep import make_obzvon_rerender, run_lock_sweep
-    from libs.config import Settings
+    from libs.core.config import Settings
     from libs.models.enums import ManagerRole
     from libs.repositories.protocols import ManagerRoleReader, ObzvonGateReader
 
@@ -133,7 +133,7 @@ async def _run_lab_orphan_sweep_once(app: FastAPI) -> None:
     orphans a crash or a dead-lettered row leaves behind so the capped work dir
     never fills."""
     from lab.services.lab_orphan_sweep import run_orphan_sweep_once
-    from libs.config import Settings
+    from libs.core.config import Settings
 
     container = app.state.dishka_container
     async with container() as request:

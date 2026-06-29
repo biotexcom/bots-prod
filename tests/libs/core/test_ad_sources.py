@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from libs.common.ad_sources import AD_SOURCES, TELEGRAM_AD, is_ad_source
+from libs.core.ad_sources import AD_SOURCES, TELEGRAM_AD, is_ad_source
 
 
 def test_telegram_ad_is_registered() -> None:

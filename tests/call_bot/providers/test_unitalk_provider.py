@@ -5,7 +5,7 @@ from dishka import Provider, Scope, make_async_container, provide
 from call_bot.providers.unitalk import UnitalkProvider
 from call_bot.services.protocols import CallInitiator
 from call_bot.services.unitalk_service import UnitalkService
-from libs.config import Settings
+from libs.core.config import Settings
 
 
 class _TestInfra(Provider):

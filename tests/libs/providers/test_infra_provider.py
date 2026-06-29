@@ -6,7 +6,7 @@ from aiogram import Bot
 from dishka import make_async_container
 from redis.asyncio import Redis
 
-from libs.config import Settings
+from libs.core.config import Settings
 from libs.providers.infra import InfraProvider
 
 

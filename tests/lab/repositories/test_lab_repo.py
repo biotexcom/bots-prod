@@ -7,7 +7,7 @@ import pytest
 
 from lab.models.enums import LabSendStatus
 from lab.repositories.lab_repo import LabRepository
-from libs.common.timezone import now_tashkent
+from libs.core.timezone import now_tashkent
 
 pytestmark = [
     pytest.mark.xdist_group("call_bot_db"),

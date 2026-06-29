@@ -8,7 +8,7 @@ from datetime import date, datetime
 import pytest
 
 from call_bot.models.contact import Contact
-from libs.i18n import _lang_var
+from libs.core.i18n import _lang_var
 from potential.models.analyses_state import AnalysesState
 from potential.models.card_data import PotentialCardData
 from potential.models.enums import TrackBStageKind, TrackStateKind

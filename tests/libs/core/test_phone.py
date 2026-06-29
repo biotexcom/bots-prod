@@ -1,4 +1,4 @@
-"""Unit + property tests for libs.common.phone."""
+"""Unit + property tests for libs.core.phone."""
 
 from __future__ import annotations
 
@@ -6,7 +6,7 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from libs.common.phone import (
+from libs.core.phone import (
     SUPPORTED_COUNTRIES,
     ParsedPhone,
     PhoneFormError,

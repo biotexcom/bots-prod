@@ -6,7 +6,7 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from libs.i18n import _lang_var
+from libs.core.i18n import _lang_var
 from potential.features.potential_pipeline.render.name_format import format_list_name
 
 

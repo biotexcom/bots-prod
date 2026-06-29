@@ -6,7 +6,7 @@ import calendar as cal_mod
 
 from aiogram.types import InlineKeyboardButton
 
-from libs.common.timezone import business_today
+from libs.core.timezone import business_today
 from libs.telegram.calendar import CalendarCallback
 
 _WEEKDAYS_RU = ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"]

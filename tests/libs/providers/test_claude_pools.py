@@ -1,7 +1,7 @@
 import pytest
 from dishka import make_async_container
 
-from libs.config import Settings
+from libs.core.config import Settings
 from libs.providers.claude_pools import ClaudePoolProvider, DocumentReaderProvider
 from libs.services.claude_pool import DEFAULT_POOL, ClaudePool
 from libs.services.document_reader import DocumentReaderService

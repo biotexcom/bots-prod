@@ -15,7 +15,7 @@ from unittest.mock import AsyncMock
 import pytest
 from fakeredis.aioredis import FakeRedis
 
-from libs.common.timezone import TASHKENT
+from libs.core.timezone import TASHKENT
 from potential.models.analyses_state import AnalysesState
 from potential.models.candidate_event import CandidateEvent
 from potential.models.doctor_1st_state import Doctor1stState

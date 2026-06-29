@@ -5,7 +5,7 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
-from libs.i18n import _lang_var, _t
+from libs.core.i18n import _lang_var, _t
 from libs.middleware.dispatcher.lang import LangMiddleware
 
 

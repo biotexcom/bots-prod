@@ -22,7 +22,7 @@ from dataclasses import dataclass, field
 from datetime import date
 from typing import Any
 
-from libs.i18n import _t, current_lang
+from libs.core.i18n import _t, current_lang
 from potential.features.potential_pipeline.render.action_icon import ActionIcon
 from potential.models.candidate_event import CandidateEvent
 from potential.models.enums import CardMode, EventType, PriorityGroup

@@ -11,7 +11,7 @@ from datetime import UTC, datetime
 from call_bot.features.trainee.templates.contact_card import ContactCardTemplates
 from call_bot.models.contact import Contact
 from call_bot.models.enums import ContactStatus
-from libs.i18n import _lang_var
+from libs.core.i18n import _lang_var
 from libs.models.contact_phone import ContactPhone
 from libs.templates.phone_block import format_phone_block
 from potential.features.potential_pipeline.render.header import (

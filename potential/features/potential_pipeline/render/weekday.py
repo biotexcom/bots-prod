@@ -8,13 +8,13 @@ from __future__ import annotations
 from datetime import date
 from typing import Final
 
-from libs.common.date_format import (  # re-export (back-compat for potential)
+from libs.core.date_format import (  # re-export (back-compat for potential)
     _MONTH_RU,
     _MONTH_UZ,
     format_day_month,
     format_day_month_short,
 )
-from libs.i18n import _lang_var, _t
+from libs.core.i18n import _lang_var, _t
 
 __all__ = [
     "format_date_with_relative",

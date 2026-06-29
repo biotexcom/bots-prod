@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from libs.i18n import _t
+from libs.core.i18n import _t
 from potential.models.enums import FilterCategory, SubFilterKind
 
 _SUB_ICON: dict[SubFilterKind, str] = {

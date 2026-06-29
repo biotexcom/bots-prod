@@ -5,7 +5,7 @@ from typing import Any
 import pytest
 
 from lab.config import build_lab_registry
-from libs.config import LabBindingConfig, Settings
+from libs.core.config import LabBindingConfig, Settings
 
 
 def _settings(settings: Settings, **lab: Any) -> Settings:

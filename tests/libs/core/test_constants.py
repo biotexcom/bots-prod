@@ -1,5 +1,5 @@
 from call_bot.common.constants import BATCH_SIZE as CALL_BATCH_SIZE
-from libs.common.constants import AD_ASSIGN_ADVISORY_LOCK_KEY, BATCH_SIZE
+from libs.core.constants import AD_ASSIGN_ADVISORY_LOCK_KEY, BATCH_SIZE
 
 
 def test_cap_is_ten_and_single_sourced() -> None:

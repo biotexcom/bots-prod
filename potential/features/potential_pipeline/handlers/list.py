@@ -16,8 +16,8 @@ from dishka.integrations.aiogram import FromDishka, inject
 
 from call_bot.repositories.redis_session import RedisTraineeSession
 from call_bot.services.main_message_service import MainMessageService
-from libs.config import Settings
-from libs.errors import ContactNotFoundError
+from libs.core.config import Settings
+from libs.core.errors import ContactNotFoundError
 from potential.features.potential_pipeline.callbacks import (
     PotListOpen,
     PotListPage,
@@ -161,7 +161,7 @@ async def handle_pot_refresh(
         msg_id=msg_id,
     )
 
-    from libs.common.timezone import now_tashkent
+    from libs.core.timezone import now_tashkent
 
     time_str = now_tashkent().strftime("%H:%M")
     callback_answer.text = ListTemplates.popup_refreshed(time_str=time_str)

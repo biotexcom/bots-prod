@@ -6,8 +6,8 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import date
 
-from libs.common.timezone import business_today
-from libs.i18n import _blood_type_display, _city_display, _t
+from libs.core.i18n import _blood_type_display, _city_display, _t
+from libs.core.timezone import business_today
 from libs.models.contact import Contact
 from libs.models.contact_phone import ContactPhone
 from potential.common.constants import COKE_COURSE_DAYS

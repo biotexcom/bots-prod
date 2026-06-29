@@ -38,7 +38,7 @@ from call_bot.repositories.redis_session import RedisTraineeSession
 from call_bot.services.lock_sweep import make_obzvon_rerender
 from call_bot.services.main_message_service import MainMessageService
 from call_bot.services.protocols import CardDataFetcher
-from libs.config import Settings
+from libs.core.config import Settings
 from libs.repositories.protocols import ObzvonGateReader
 from libs.templates.main_keyboard import (
     ActiveTab,

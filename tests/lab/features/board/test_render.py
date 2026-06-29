@@ -8,7 +8,7 @@ from lab.features.board.render import base_caption, caption, confirm_keyboard, k
 from lab.features.board.templates import BoardTemplates
 from lab.models.enums import LabProgram
 from lab.models.send import LabSend
-from libs.i18n import _lang_var
+from libs.core.i18n import _lang_var
 
 
 def test_panel_counts() -> None:

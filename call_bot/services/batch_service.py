@@ -15,7 +15,7 @@ from call_bot.repositories.protocols import (
 )
 from call_bot.repositories.redis_call_state import RedisCallState
 from call_bot.repositories.redis_session import RedisTraineeSession
-from libs.common.ad_sources import is_ad_source
+from libs.core.ad_sources import is_ad_source
 from libs.models.enums import ManagerRole
 from libs.repositories.protocols import AdPoolSourcesReader, ManagerRoleReader
 

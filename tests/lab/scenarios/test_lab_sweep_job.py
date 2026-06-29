@@ -12,8 +12,8 @@ from redis.asyncio import Redis
 
 from lab.providers import get_all_providers as get_lab_providers
 from lab.repositories.lab_repo import LabRepository
-from libs.common.timezone import now_tashkent
-from libs.config import LabBindingConfig, Settings
+from libs.core.config import LabBindingConfig, Settings
+from libs.core.timezone import now_tashkent
 from libs.providers.claude_pools import ClaudePoolProvider
 from scheduled_jobs import _run_lab_topic_sweep_once
 

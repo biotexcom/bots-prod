@@ -16,7 +16,7 @@ from apscheduler.events import EVENT_JOB_ERROR, JobExecutionEvent
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from apscheduler.triggers.cron import CronTrigger
 
-from libs.common.timezone import TASHKENT
+from libs.core.timezone import TASHKENT
 
 logger = structlog.get_logger(__name__)
 

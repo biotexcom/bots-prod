@@ -12,7 +12,7 @@ from call_bot.models.unitalk import CallEndPayload
 from call_bot.repositories.protocols import ContactCallMarker
 from call_bot.repositories.redis_call_state import RedisCallState
 from call_bot.services.webhook_card_renderer import WebhookCardRenderer
-from libs.config import Settings
+from libs.core.config import Settings
 
 logger = structlog.get_logger(__name__)
 

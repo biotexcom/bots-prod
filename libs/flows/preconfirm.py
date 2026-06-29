@@ -34,6 +34,7 @@ from aiogram.types import (
     Message,
 )
 
+from libs.core.i18n import _lang_var
 from libs.flows.text_input_llm import (
     AsyncScreenBuilder,
     FlowStepAction,
@@ -43,7 +44,6 @@ from libs.flows.text_input_llm import (
     _prepend_screen_header,
     create_text_input_llm_router,
 )
-from libs.i18n import _lang_var
 from libs.telegram.colored_button import styled_button
 from libs.telegram.edit_message import edit_message
 

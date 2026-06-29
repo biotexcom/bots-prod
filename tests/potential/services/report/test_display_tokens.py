@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from libs.i18n import _lang_var
+from libs.core.i18n import _lang_var
 from potential.models.enums import ProgramType
 from potential.services.report.display_tokens import (
     column_headers,

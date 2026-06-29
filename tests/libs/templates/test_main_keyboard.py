@@ -7,7 +7,7 @@ from aiogram.types import InlineKeyboardButton
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from libs.i18n import _lang_var
+from libs.core.i18n import _lang_var
 from libs.templates.main_keyboard import (
     ALL_TAB_LABELS,
     OBZVON_LABELS,

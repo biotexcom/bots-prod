@@ -16,14 +16,14 @@ from typing import TYPE_CHECKING
 
 import structlog
 
-from libs.common.timezone import now_tashkent
+from libs.core.timezone import now_tashkent
 
 if TYPE_CHECKING:
     from fastapi import FastAPI
 
     from lab.repositories.lab_repo import LabRepository
     from lab.services.lab_intake_service import LabIntakeService
-    from libs.lab_registry import LabConfig
+    from libs.core.lab_registry import LabConfig
 
 logger = structlog.get_logger(__name__)
 
@@ -96,7 +96,7 @@ async def run_intake_poller_once(app: FastAPI) -> None:
     """One pass of the intake retry poller (registered in scheduled_jobs.py)."""
     from lab.repositories.lab_repo import LabRepository
     from lab.services.lab_intake_service import LabIntakeService
-    from libs.lab_registry import LabConfig
+    from libs.core.lab_registry import LabConfig
 
     logger.info("lab_intake_poller_started")
     container = app.state.dishka_container

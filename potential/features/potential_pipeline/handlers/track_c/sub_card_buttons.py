@@ -8,7 +8,7 @@ from aiogram.types import CallbackQuery
 from dishka import FromDishka
 from dishka.integrations.aiogram import inject
 
-from libs.config import Settings
+from libs.core.config import Settings
 from potential.features.potential_pipeline.callbacks import (
     TrackCSub,
     TrackCSubAction,

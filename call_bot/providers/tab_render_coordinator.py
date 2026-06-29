@@ -10,7 +10,7 @@ from call_bot.repositories.redis_session import RedisTraineeSession
 from call_bot.services.main_message_service import MainMessageService
 from call_bot.services.protocols import CardDataFetcher, QATabHandler
 from call_bot.services.tab_render_coordinator import TabRenderCoordinator
-from libs.config import Settings
+from libs.core.config import Settings
 from libs.repositories.protocols import ObzvonGateReader
 from potential.repositories.redis_potential_session import RedisPotentialSession
 from potential.services.protocols import ListPageFetcher

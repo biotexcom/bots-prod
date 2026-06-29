@@ -7,7 +7,7 @@ import pytest
 from aiogram.types import InlineKeyboardMarkup
 
 from call_bot.models.contact import Contact
-from libs.i18n import _lang_var
+from libs.core.i18n import _lang_var
 from potential.features.potential_pipeline.render.main_card import (
     _action_btn_style,
     _compute_other_style,

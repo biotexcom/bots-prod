@@ -4,7 +4,7 @@ otherwise it uses today's cloud session."""
 
 from __future__ import annotations
 
-from libs.config import LabBindingConfig, Settings
+from libs.core.config import LabBindingConfig, Settings
 from libs.providers.infra import InfraProvider
 
 

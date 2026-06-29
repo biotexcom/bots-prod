@@ -1,7 +1,7 @@
 import pytest
 from pydantic import ValidationError
 
-from libs.config import CallBotConfig, Settings, get_settings
+from libs.core.config import CallBotConfig, Settings, get_settings
 
 
 def _env_vars(monkeypatch: pytest.MonkeyPatch, **overrides: str) -> None:
@@ -143,14 +143,14 @@ class TestSettings:
 
 
 def test_lab_binding_has_bot_api_base_url_default_empty():
-    from libs.config import LabBindingConfig
+    from libs.core.config import LabBindingConfig
 
     cfg = LabBindingConfig()
     assert cfg.bot_api_base_url == ""
 
 
 def test_lab_binding_reads_bot_api_base_url():
-    from libs.config import LabBindingConfig
+    from libs.core.config import LabBindingConfig
 
     cfg = LabBindingConfig(bot_api_base_url="http://telegram-bot-api:8081")
     assert cfg.bot_api_base_url == "http://telegram-bot-api:8081"

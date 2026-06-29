@@ -9,7 +9,7 @@ import structlog
 
 from call_bot.errors import ContactNotFoundError
 from call_bot.models.contact import Contact
-from libs.common.ad_sources import AD_SOURCES, is_ad_source
+from libs.core.ad_sources import AD_SOURCES, is_ad_source
 
 logger = structlog.get_logger(__name__)
 

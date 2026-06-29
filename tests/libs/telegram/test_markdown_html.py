@@ -10,7 +10,7 @@ import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from libs.i18n import _lang_var
+from libs.core.i18n import _lang_var
 from libs.telegram.markdown_html import md_to_telegram_html
 
 

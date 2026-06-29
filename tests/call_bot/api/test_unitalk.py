@@ -15,7 +15,7 @@ from call_bot.repositories.protocols import ContactCallMarker
 from call_bot.repositories.redis_call_state import RedisCallState
 from call_bot.services.webhook_card_renderer import WebhookCardRenderer
 from libs.api.routes import health
-from libs.config import CallBotConfig, Settings
+from libs.core.config import CallBotConfig, Settings
 
 VALID_PAYLOAD: dict[str, Any] = {
     "event": "CALL_END",

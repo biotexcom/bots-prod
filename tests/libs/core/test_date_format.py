@@ -2,8 +2,8 @@
 
 from datetime import date
 
-from libs.common.date_format import format_day_month, format_day_month_short
-from libs.i18n import _lang_var
+from libs.core.date_format import format_day_month, format_day_month_short
+from libs.core.i18n import _lang_var
 
 
 def test_format_day_month_ru_uz() -> None:

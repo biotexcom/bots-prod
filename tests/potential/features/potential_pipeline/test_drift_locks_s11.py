@@ -10,7 +10,7 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-from libs.i18n import _lang_var
+from libs.core.i18n import _lang_var
 from potential.features.potential_pipeline.render.keyboard_parts import _GROUP_ICON
 from potential.features.potential_pipeline.templates.filter_menu import (
     FilterMenuTemplates,

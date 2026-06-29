@@ -26,7 +26,7 @@ from call_bot.features.trainee.render_card import render_card
 from call_bot.models.form_data import FormData
 from call_bot.services.contact_form_service import PhoneUpdate
 from call_bot.services.protocols import CardDataFetcher, FormReader, FormWriter
-from libs.config import Settings
+from libs.core.config import Settings
 from potential.repositories.redis_potential_session import RedisPotentialSession
 from potential.services.protocols import CardFetcher as PotCardFetcher
 from potential.services.webapp_card_rerender import try_rerender_potential_card

@@ -20,7 +20,7 @@ import pytest
 
 from call_bot.models.contact import Contact
 from db.migrate import run_migrations
-from libs.i18n import _lang_var
+from libs.core.i18n import _lang_var
 from potential.features.potential_pipeline.render.main_card import (
     build_main_card_text,
 )

@@ -33,7 +33,7 @@ from lab.features.board.templates import BoardTemplates
 from lab.models.enums import FileVerdict, LabEventType
 from lab.services.slotting import SlottingInput, apply_slotting, is_complete
 from lab.services.video_frames import VideoExtractError, extract_montage
-from libs.common.timezone import business_today, now_tashkent
+from libs.core.timezone import business_today, now_tashkent
 from libs.mcp.registry import ToolContext
 from libs.models.enums import ManagerRole, Surface
 from libs.templates.claude_banners import ClaudeBannerTemplates, log_claude_error

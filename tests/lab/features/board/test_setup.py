@@ -10,7 +10,7 @@ from redis.asyncio import Redis
 
 from lab.features.board import setup
 from lab.providers import get_all_providers
-from libs.config import LabBindingConfig, Settings
+from libs.core.config import LabBindingConfig, Settings
 from libs.middleware.feature.topic_group_guard import TopicGroupGuard
 from libs.providers.claude_pools import ClaudePoolProvider
 

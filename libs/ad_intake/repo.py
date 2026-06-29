@@ -12,7 +12,7 @@ import structlog
 
 from libs.ad_intake.models import AdDedupMatch, ManagerSeat
 from libs.ad_intake.pool_flags import POOL_FLAG_SOURCES
-from libs.common.constants import AD_ASSIGN_ADVISORY_LOCK_KEY
+from libs.core.constants import AD_ASSIGN_ADVISORY_LOCK_KEY
 
 logger = structlog.get_logger(__name__)
 

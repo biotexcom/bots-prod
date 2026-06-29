@@ -171,7 +171,7 @@ class TestOnContactHandler:
         from call_bot.repositories.redis_session import RedisTraineeSession
         from call_bot.services.main_message_service import MainMessageService
         from call_bot.services.protocols import CardDataFetcher
-        from libs.config import CallBotConfig, Settings
+        from libs.core.config import CallBotConfig, Settings
 
         settings = Settings(
             bot_token="x",
@@ -207,7 +207,7 @@ class TestOnContactHandler:
         from call_bot.repositories.redis_session import RedisTraineeSession
         from call_bot.services.main_message_service import MainMessageService
         from call_bot.services.protocols import CardDataFetcher
-        from libs.config import CallBotConfig, Settings
+        from libs.core.config import CallBotConfig, Settings
 
         settings = Settings(
             bot_token="x",
@@ -251,7 +251,7 @@ class TestOnContactHandler:
         from call_bot.repositories.redis_session import RedisTraineeSession
         from call_bot.services.main_message_service import MainMessageService
         from call_bot.services.protocols import CardDataFetcher
-        from libs.config import CallBotConfig, Settings
+        from libs.core.config import CallBotConfig, Settings
 
         settings = Settings(
             bot_token="x",
@@ -288,7 +288,7 @@ class TestOnContactHandler:
         from call_bot.repositories.redis_session import RedisTraineeSession
         from call_bot.services.main_message_service import MainMessageService
         from call_bot.services.protocols import CardDataFetcher
-        from libs.config import CallBotConfig, Settings
+        from libs.core.config import CallBotConfig, Settings
 
         settings = Settings(
             bot_token="x",

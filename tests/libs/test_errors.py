@@ -11,13 +11,13 @@ from call_bot.errors import (
     UnitalkError,
     WrongPhoneError,
 )
-from libs.errors import (
+from libs.core.errors import (
     AccessDeniedError,
     BaseAppError,
     InfraError,
     UserError,
 )
-from libs.errors import (
+from libs.core.errors import (
     ContactNotFoundError as LibsContactNotFoundError,
 )
 

@@ -6,7 +6,7 @@ from datetime import UTC, datetime
 
 import pytest
 
-from libs.i18n import _lang_var
+from libs.core.i18n import _lang_var
 from potential.features.potential_pipeline.render.header import _program_label
 from potential.models.candidate_event import CandidateEvent
 from potential.models.enums import EventType

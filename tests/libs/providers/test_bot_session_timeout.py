@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import os
 
-from libs.config import Settings
+from libs.core.config import Settings
 from libs.providers.infra import InfraProvider
 
 

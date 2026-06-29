@@ -2,7 +2,7 @@
 
 from dataclasses import dataclass
 
-from libs.i18n import _t
+from libs.core.i18n import _t
 
 
 @dataclass(frozen=True, slots=True)
@@ -92,7 +92,7 @@ class BatchListTemplates:
 
     @staticmethod
     def phone_unsupported_country() -> str:
-        from libs.common.phone import SUPPORTED_COUNTRY_FLAGS
+        from libs.core.phone import SUPPORTED_COUNTRY_FLAGS
 
         return _t(
             ru=(

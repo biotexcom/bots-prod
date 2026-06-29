@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from libs.logging_config import _module_for
+from libs.core.logging_config import _module_for
 
 
 def test_ad_telegram_logger_tagged() -> None:

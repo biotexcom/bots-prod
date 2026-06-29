@@ -27,7 +27,7 @@ from ad_telegram.features.intake.templates import AdIntakeTemplates as T
 from ad_telegram.repositories.redis_ad_session import RedisAdSession
 from libs.ad_intake import IntakeService
 from libs.common.autodelete import reply_and_autodelete
-from libs.common.phone import parse_uz_phone
+from libs.core.phone import parse_uz_phone
 from libs.flows.text_step import StepValue, TextStep, register_text_step
 from libs.telegram.colored_button import styled_button
 from libs.telegram.edit_message import edit_message

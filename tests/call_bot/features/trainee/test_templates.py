@@ -6,7 +6,7 @@ from call_bot.features.trainee.templates import (
     BatchListTemplates,
     ContactCardTemplates,
 )
-from libs.i18n import _lang_var
+from libs.core.i18n import _lang_var
 
 
 class TestBatchListTemplates:

@@ -17,7 +17,7 @@ from aiogram import Bot
 from call_bot.features.trainee.render_batch import render_batch_list
 from call_bot.repositories.redis_call_state import RedisCallState
 from call_bot.repositories.redis_session import RedisTraineeSession
-from libs.config import Settings
+from libs.core.config import Settings
 from libs.repositories.protocols import ObzvonGateReader
 from libs.templates.main_keyboard import ActiveTab
 

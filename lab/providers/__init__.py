@@ -4,7 +4,7 @@ from pathlib import Path
 
 from dishka import Provider
 
-from libs.common.discovery import discover_providers
+from libs.core.discovery import discover_providers
 
 
 def get_all_providers() -> list[Provider]:

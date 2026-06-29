@@ -27,9 +27,9 @@ from call_bot.repositories.contact_phone_repo import ContactPhoneRepository
 from call_bot.repositories.redis_call_state import RedisCallState
 from call_bot.repositories.redis_session import RedisTraineeSession
 from call_bot.services.main_message_service import MainMessageService
-from libs.common.phone import ParsedPhone, PhoneFormError, parse_phone_for_form
 from libs.common.schedule_delete import schedule_delete
-from libs.config import Settings
+from libs.core.config import Settings
+from libs.core.phone import ParsedPhone, PhoneFormError, parse_phone_for_form
 from libs.repositories.protocols import ObzvonGateReader
 from libs.telegram.colored_button import styled_button
 from libs.telegram.edit_message import edit_message

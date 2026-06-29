@@ -7,7 +7,7 @@ from datetime import date
 
 import pytest
 
-from libs.i18n import _lang_var
+from libs.core.i18n import _lang_var
 from potential.features.potential_pipeline.render.weekday import (
     format_day_month,
     format_day_month_short,
@@ -57,7 +57,7 @@ def test_uz_different_year() -> None:
 
 def test_no_today_defaults_to_business_today(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(
-        "libs.common.date_format.business_today",
+        "libs.core.date_format.business_today",
         lambda: date(2026, 5, 6),
     )
     assert format_day_month(date(2026, 5, 12)) == "12 мая"

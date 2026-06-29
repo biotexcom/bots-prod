@@ -15,8 +15,8 @@ import asyncpg
 import structlog
 from openpyxl.utils.exceptions import IllegalCharacterError
 
+from libs.core.i18n import _t
 from libs.excel import ReportWorkbook, SheetSpec
-from libs.i18n import _t
 from potential.errors import ReportBuildError
 from potential.models.candidate_event import CandidateEvent
 from potential.models.enums import ProgramType

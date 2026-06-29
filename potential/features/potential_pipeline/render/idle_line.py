@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import date
 from typing import Final, NamedTuple
 
-from libs.i18n import _t
+from libs.core.i18n import _t
 from potential.common.constants import COKE_COURSE_DAYS
 from potential.features.potential_pipeline.render.action_icon import ActionIcon
 from potential.features.potential_pipeline.render.full_text_block import (

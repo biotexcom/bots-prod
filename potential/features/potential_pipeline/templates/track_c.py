@@ -2,14 +2,14 @@
 sub-card, cancel flow.
 
 Bilingual via `_t(ru, uz)` per `.claude/rules/templates.md`. Plurals via
-`libs.i18n._plural_ru` (Russian).
+`libs.core.i18n._plural_ru` (Russian).
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass
 
-from libs.i18n import _lang_var, _plural_ru, _t
+from libs.core.i18n import _lang_var, _plural_ru, _t
 
 # --- Sub-card "Другое" templates ---
 

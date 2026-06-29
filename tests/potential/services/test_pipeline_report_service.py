@@ -125,7 +125,7 @@ async def test_uzbek_report_renders_in_uzbek(
     # The report builds inside asyncio.to_thread; contextvars (the language set
     # by LangMiddleware) propagate into the thread, so an Uzbek manager gets an
     # all-Uzbek file — filename stem + sheet titles + column headers.
-    from libs.i18n import _lang_var
+    from libs.core.i18n import _lang_var
 
     token = _lang_var.set("uz")
     try:

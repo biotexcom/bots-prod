@@ -13,7 +13,7 @@ from aiogram.utils.callback_answer import CallbackAnswer
 from dishka.integrations.aiogram import FromDishka, inject
 
 from call_bot.services.main_message_service import MainMessageService
-from libs.config import Settings
+from libs.core.config import Settings
 from libs.models.enums import ManagerRole
 from libs.repositories.protocols import ManagerRoleReader
 from libs.telegram.colored_button import styled_button

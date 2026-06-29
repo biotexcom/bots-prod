@@ -11,8 +11,8 @@ from __future__ import annotations
 from datetime import date
 from typing import Final
 
-from libs.common.timezone import business_today
-from libs.i18n import _lang_var
+from libs.core.i18n import _lang_var
+from libs.core.timezone import business_today
 
 _MONTH_RU: Final[tuple[str, ...]] = (
     "",

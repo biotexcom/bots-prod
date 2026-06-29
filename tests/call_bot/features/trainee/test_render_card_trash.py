@@ -7,7 +7,7 @@ from hypothesis import strategies as st
 
 from call_bot.features.trainee.render_card_trash import render_trash_block
 from call_bot.models.archive_history import ArchiveHistory
-from libs.i18n import _lang_var
+from libs.core.i18n import _lang_var
 
 
 def _hist(reason: str, count: int = 1) -> ArchiveHistory:

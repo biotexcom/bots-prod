@@ -11,8 +11,8 @@ import structlog
 from fastapi import HTTPException, Request
 
 from call_bot.api.routes.webapp.schemas import TelegramUser
-from libs.config import Settings
-from libs.i18n import _lang_var, detect_lang
+from libs.core.config import Settings
+from libs.core.i18n import _lang_var, detect_lang
 
 logger = structlog.get_logger(__name__)
 

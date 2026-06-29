@@ -5,7 +5,7 @@ from __future__ import annotations
 import pytest
 
 from ad_telegram.features.intake.templates import AdIntakeTemplates as T
-from libs.i18n import _lang_var
+from libs.core.i18n import _lang_var
 
 
 @pytest.mark.parametrize(

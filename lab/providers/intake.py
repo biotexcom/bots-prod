@@ -19,7 +19,7 @@ import lab.mcp_tools  # noqa: F401 — triggers record_analysis + mark_collected
 import libs.mcp.tools.read_file  # noqa: F401 — triggers read_file (unregistered in MED0)
 from lab.repositories.lab_repo import LabRepository
 from lab.services.lab_intake_service import LabIntakeService
-from libs.config import Settings
+from libs.core.config import Settings
 from libs.models.enums import Surface
 from libs.services.claude_pool import LabOperatorPool
 from libs.services.claude_process_manager import ClaudeProcessManager

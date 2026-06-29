@@ -5,7 +5,7 @@ import sys
 
 import structlog
 
-from libs.logging_config import _add_module, setup_logging
+from libs.core.logging_config import _add_module, setup_logging
 
 
 class TestSetupLogging:

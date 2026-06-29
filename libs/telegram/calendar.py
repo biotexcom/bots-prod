@@ -23,7 +23,7 @@ from aiogram.types import (
     InlineKeyboardMarkup,
 )
 
-from libs.common.timezone import business_today
+from libs.core.timezone import business_today
 from libs.telegram.colored_button import ButtonStyle, styled_button
 
 logger = structlog.get_logger(__name__)

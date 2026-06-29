@@ -13,7 +13,7 @@ import pytest
 
 from call_bot.api.routes.webapp.auth import get_telegram_user, validate_init_data
 from call_bot.api.routes.webapp.schemas import TelegramUser
-from libs.i18n import _lang_var
+from libs.core.i18n import _lang_var
 
 BOT_TOKEN = "123456:ABC-DEF1234ghIkl-zyx57W2v1u123ew11"
 

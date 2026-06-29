@@ -43,15 +43,15 @@ from dishka.integrations.aiogram import inject
 from redis.asyncio import Redis
 
 from call_bot.services.main_message_service import MainMessageService
-from libs.config import Settings
-from libs.errors import ContactNotFoundError
+from libs.core.config import Settings
+from libs.core.errors import ContactNotFoundError
+from libs.core.i18n import _lang_var
 from libs.flows.text_input_llm import (
     FlowStepAction,
     FlowStepCb,
     TextInputLLMConfig,
     create_text_input_llm_router,
 )
-from libs.i18n import _lang_var
 from libs.telegram.colored_button import styled_button
 from libs.telegram.edit_message import edit_message
 from libs.templates.flows import FlowPrompts, static_prompt

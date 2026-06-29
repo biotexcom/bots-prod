@@ -22,8 +22,8 @@ from call_bot.features.trainee.render_card import render_card
 from call_bot.repositories.redis_session import RedisTraineeSession
 from call_bot.services.main_message_service import MainMessageService
 from call_bot.services.protocols import CardDataFetcher
-from libs.config import Settings
-from libs.i18n import _lang_var
+from libs.core.config import Settings
+from libs.core.i18n import _lang_var
 
 logger = structlog.get_logger(__name__)
 

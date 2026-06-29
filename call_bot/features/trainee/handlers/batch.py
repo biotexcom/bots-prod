@@ -28,7 +28,7 @@ from call_bot.services.batch_service import BatchService
 from call_bot.services.lock_sweep import make_obzvon_rerender
 from call_bot.services.main_message_service import MainMessageService
 from call_bot.services.protocols import BatchFetcher
-from libs.config import Settings
+from libs.core.config import Settings
 from libs.repositories.protocols import ObzvonGateReader
 
 logger = structlog.get_logger(__name__)

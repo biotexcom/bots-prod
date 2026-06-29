@@ -1,7 +1,7 @@
 from lab.features.board.intake_render import file_reply
 from lab.features.board.templates import BoardTemplates
 from lab.models.enums import FileVerdict
-from libs.i18n import _lang_var
+from libs.core.i18n import _lang_var
 
 
 def test_file_reply_two_lines_uz() -> None:

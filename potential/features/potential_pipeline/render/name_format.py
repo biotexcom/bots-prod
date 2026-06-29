@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from libs.i18n import _t
+from libs.core.i18n import _t
 
 
 def format_list_name(raw: str | None) -> str:

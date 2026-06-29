@@ -5,8 +5,8 @@ from __future__ import annotations
 import pytest
 
 from call_bot.features.trainee.handlers.add_contact import classify_phone
-from libs.common.phone import ParsedPhone, PhoneFormError
-from libs.i18n import _lang_var
+from libs.core.i18n import _lang_var
+from libs.core.phone import ParsedPhone, PhoneFormError
 
 
 def test_accepts_uz_without_plus() -> None:

@@ -8,7 +8,7 @@ renders the Markdown subset (**bold**, *italic*, `code`) the model emits.
 
 from __future__ import annotations
 
-from libs.i18n import _lang_var
+from libs.core.i18n import _lang_var
 from libs.telegram.markdown_html import md_to_telegram_html
 
 

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from libs.i18n import _lang_var
+from libs.core.i18n import _lang_var
 from potential.features.potential_pipeline.templates.track_c import (
     OtherCancelTemplates,
     OtherFlowTemplates,

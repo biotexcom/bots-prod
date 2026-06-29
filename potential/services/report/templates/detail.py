@@ -12,7 +12,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from libs.i18n import _t
+from libs.core.i18n import _t
 from potential.features.potential_pipeline.render.action_icon import ActionIcon
 from potential.models.enums import ProgramType
 

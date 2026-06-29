@@ -21,7 +21,7 @@ from call_bot.repositories.redis_session import RedisTraineeSession
 from call_bot.services.contact_form_service import PhoneUpdate
 from call_bot.services.main_message_service import MainMessageService
 from call_bot.services.protocols import ContactCreator
-from libs.config import Settings
+from libs.core.config import Settings
 
 logger = structlog.get_logger(__name__)
 

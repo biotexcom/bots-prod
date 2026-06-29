@@ -16,8 +16,8 @@ from call_bot.repositories.redis_session import RedisTraineeSession
 from call_bot.services.main_message_service import MainMessageService
 from call_bot.services.protocols import CardDataFetcher
 from call_bot.services.webhook_card_renderer import WebhookCardRenderer
-from libs.config import CallBotConfig, Settings
-from libs.i18n import _lang_var
+from libs.core.config import CallBotConfig, Settings
+from libs.core.i18n import _lang_var
 
 
 def _net_error() -> TelegramNetworkError:

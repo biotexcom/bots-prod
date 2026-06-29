@@ -18,8 +18,8 @@ from call_bot.models.refresh_result import RefreshResult
 from call_bot.repositories.protocols import ContactCallMarker, ContactDispositionWriter
 from call_bot.repositories.redis_call_state import RedisCallState
 from call_bot.services.protocols import CallHistoryReader, CallInitiator
-from libs.common.timezone import KYIV, now_kyiv
-from libs.i18n import _lang_var
+from libs.core.i18n import _lang_var
+from libs.core.timezone import KYIV, now_kyiv
 from libs.repositories.protocols import ManagerAuthChecker
 
 logger = structlog.get_logger(__name__)

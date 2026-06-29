@@ -1,6 +1,6 @@
 """S18a — format_list_name returns full name (no abbreviation)."""
 
-from libs.i18n import _lang_var
+from libs.core.i18n import _lang_var
 from potential.features.potential_pipeline.render.name_format import format_list_name
 
 

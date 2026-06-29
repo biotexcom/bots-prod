@@ -16,7 +16,7 @@ from typing import TYPE_CHECKING, Final, Literal
 from aiogram.filters.callback_data import CallbackData
 from aiogram.types import InlineKeyboardButton
 
-from libs.i18n import _t
+from libs.core.i18n import _t
 from libs.telegram.colored_button import styled_button
 
 if TYPE_CHECKING:

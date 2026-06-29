@@ -8,7 +8,7 @@ from hypothesis import strategies as st
 
 from lab.repositories.lab_repo import LabRepository, OverdueTopicRow
 from lab.services.topic_sweep_source import LabOverdueTopicSource, send_id_from_key
-from libs.lab_registry import LabConfig
+from libs.core.lab_registry import LabConfig
 from libs.services.topic_service import OverdueTopic
 
 KNOWN_LAB = 7

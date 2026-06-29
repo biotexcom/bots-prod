@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from libs.i18n import _lang_var, _plural_ru, _plural_uz, _t
+from libs.core.i18n import _lang_var, _plural_ru, _plural_uz, _t
 
 
 def days_word(n: int) -> str:

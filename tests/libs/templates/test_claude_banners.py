@@ -9,7 +9,7 @@ import structlog.testing
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from libs.i18n import _lang_var
+from libs.core.i18n import _lang_var
 from libs.templates.claude_banners import (
     ClassifiedError,
     ClaudeBannerTemplates,

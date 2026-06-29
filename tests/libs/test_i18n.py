@@ -2,7 +2,7 @@
 
 import pytest
 
-from libs.i18n import (
+from libs.core.i18n import (
     _blood_type_display,
     _city_display,
     _lang_var,

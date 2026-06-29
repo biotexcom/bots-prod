@@ -18,7 +18,7 @@ from typing import Any
 import pytest
 
 from call_bot.models.contact import Contact
-from libs.i18n import _lang_var
+from libs.core.i18n import _lang_var
 from potential.features.potential_pipeline.callbacks import CardAction, PotCard
 from potential.features.potential_pipeline.render.callback_confirm import (
     build_callback_confirm_keyboard,

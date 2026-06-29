@@ -1,7 +1,7 @@
 """Bilingual templates for the potential list view (Phase S11).
 
 Pattern: frozen dataclass + @staticmethod. Every user-visible string goes
-through libs.i18n._t(ru, uz). Test asserts both branches (architecture §0).
+through libs.core.i18n._t(ru, uz). Test asserts both branches (architecture §0).
 
 S11 changes (spec §1):
 - Header replaces «📋 Потенциальные (N)» with weekday + relative count
@@ -17,7 +17,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Final
 
-from libs.i18n import _t
+from libs.core.i18n import _t
 from libs.telegram.markdown_html import md_to_telegram_html
 from potential.models.enums import FilterCategory
 
@@ -117,7 +117,7 @@ class ListTemplates:
     ) -> str:
         import html as _html
 
-        from libs.i18n import _lang_var
+        from libs.core.i18n import _lang_var
 
         display_name = name or _t(ru="без имени", uz="ismsiz")
         escaped = _html.escape(display_name)

@@ -9,7 +9,7 @@ from unittest.mock import AsyncMock, MagicMock
 import pytest
 
 from call_bot.models.contact import Contact
-from libs.i18n import _lang_var
+from libs.core.i18n import _lang_var
 from potential.features.potential_pipeline.render.flow_screen import (
     build_flow_screen_text,
     make_flow_screen_builder,

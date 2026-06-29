@@ -6,7 +6,7 @@ from datetime import date
 
 import pytest
 
-from libs.i18n import _lang_var
+from libs.core.i18n import _lang_var
 from potential.features.potential_pipeline.render.weekday import (
     format_relative_suffix,
     header_date_phrase,

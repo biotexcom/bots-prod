@@ -11,7 +11,7 @@ from aiogram.filters.callback_data import CallbackData
 from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
 
 from libs.common.report_window import WindowKind
-from libs.i18n import _t
+from libs.core.i18n import _t
 from libs.telegram.colored_button import styled_button
 
 type PickerKind = WindowKind | Literal["back"]

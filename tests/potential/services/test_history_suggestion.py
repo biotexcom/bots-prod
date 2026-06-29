@@ -9,7 +9,7 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from libs.i18n import _lang_var
+from libs.core.i18n import _lang_var
 from potential.models.candidate_event import CandidateEvent
 from potential.models.enums import EventType
 from potential.services.history_suggestion import build_history_suggestion

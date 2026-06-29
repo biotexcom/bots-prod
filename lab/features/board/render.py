@@ -17,8 +17,8 @@ from lab.features.board.panels import panel_block
 from lab.features.board.templates import BoardTemplates
 from lab.models.enums import LabProgram, LabSendStatus
 from lab.models.send import LabSend
-from libs.common.date_format import format_day_month
-from libs.i18n import _lang_var
+from libs.core.date_format import format_day_month
+from libs.core.i18n import _lang_var
 from libs.telegram.colored_button import styled_button
 
 

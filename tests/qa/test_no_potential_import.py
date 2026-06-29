@@ -1,6 +1,6 @@
 """Drift-lock (monorepo boundary, CLAUDE.md): qa/ production code must not import
 a sibling FEATURE project. Shared code lives in libs/ — the report surface injects
-the libs `ReportFileBuilder` Protocol and catches `libs.errors.ReportBuildError`,
+the libs `ReportFileBuilder` Protocol and catches `libs.core.errors.ReportBuildError`,
 NOT `potential.*`.
 
 ONE grandfathered exception: `call_bot.services.protocols` (the `QATabHandler`

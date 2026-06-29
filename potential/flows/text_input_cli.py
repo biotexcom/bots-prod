@@ -34,8 +34,8 @@ from aiogram.types import (
 )
 from redis.exceptions import RedisError
 
+from libs.core.i18n import current_lang
 from libs.flows.text_input_llm import FlowStepAction, FlowStepCb
-from libs.i18n import current_lang
 from libs.services.claude_process_manager import ClaudeProcessManager
 from libs.services.claude_runner import (
     fire_and_forget_stream,

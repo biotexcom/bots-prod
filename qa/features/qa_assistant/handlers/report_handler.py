@@ -19,8 +19,8 @@ from dishka.integrations.aiogram import FromDishka, inject
 from redis.exceptions import RedisError
 
 from libs.common.report_window import WindowKind, report_window
-from libs.errors import ReportBuildError
-from libs.i18n import _t
+from libs.core.errors import ReportBuildError
+from libs.core.i18n import _t
 from libs.services.report_builder import ReportFileBuilder
 from libs.telegram.edit_message import edit_message
 from libs.telegram.llm_message import send_llm_text

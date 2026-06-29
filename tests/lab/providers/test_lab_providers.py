@@ -11,8 +11,8 @@ from redis.asyncio import Redis
 from lab.providers import get_all_providers
 from lab.services.board_service import BoardService
 from lab.services.send_service import SendService
-from libs.config import LabBindingConfig, Settings
-from libs.lab_registry import LabConfig
+from libs.core.config import LabBindingConfig, Settings
+from libs.core.lab_registry import LabConfig
 from libs.providers.claude_pools import ClaudePoolProvider
 
 

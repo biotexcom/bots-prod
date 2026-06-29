@@ -20,7 +20,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from libs.i18n import _t
+from libs.core.i18n import _t
 
 
 def _b(text: str) -> str:

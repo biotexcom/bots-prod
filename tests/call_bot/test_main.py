@@ -100,7 +100,7 @@ class TestStorageDestiny:
         from aiogram.fsm.storage.base import DefaultKeyBuilder, StorageKey
         from aiogram.fsm.storage.redis import RedisStorage
 
-        from libs.config import get_settings
+        from libs.core.config import get_settings
 
         storage = RedisStorage.from_url(
             get_settings().redis_url,

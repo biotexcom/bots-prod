@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from datetime import datetime
 
-from libs.i18n import _plural_ru, _t
+from libs.core.i18n import _plural_ru, _t
 
 
 class ArchiveHistoryTemplates:

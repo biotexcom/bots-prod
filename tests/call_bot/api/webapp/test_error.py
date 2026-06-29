@@ -14,7 +14,7 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from call_bot.api.routes.webapp import router as webapp_router
-from libs.config import Settings
+from libs.core.config import Settings
 
 BOT_TOKEN = "123456:ABC-DEF1234ghIkl-zyx57W2v1u123ew11"
 

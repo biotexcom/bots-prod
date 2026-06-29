@@ -4,7 +4,7 @@ lab surface is UZ."""
 
 from dataclasses import dataclass
 
-from libs.i18n import _t
+from libs.core.i18n import _t
 
 
 @dataclass(frozen=True, slots=True)

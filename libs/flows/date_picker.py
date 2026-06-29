@@ -30,13 +30,13 @@ from aiogram.types import (
     Message,
 )
 
+from libs.core.i18n import _lang_var
 from libs.flows.text_input_llm import (
     AsyncScreenBuilder,
     FlowStepAction,
     FlowStepCb,
     _prepend_screen_header,
 )
-from libs.i18n import _lang_var
 from libs.telegram.calendar import StyledCalendar
 from libs.telegram.colored_button import styled_button
 from libs.telegram.edit_message import edit_message

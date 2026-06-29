@@ -11,7 +11,7 @@ from redis.asyncio import Redis
 from lab.features import auto_discover as discover_lab_features
 from lab.providers import get_all_providers as get_lab_providers
 from lab.services.send_service import SendService
-from libs.config import LabBindingConfig, Settings
+from libs.core.config import LabBindingConfig, Settings
 from libs.providers import get_libs_providers
 from libs.providers.claude_pools import ClaudePoolProvider
 

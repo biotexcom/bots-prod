@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from libs.config import LabBindingConfig
+from libs.core.config import LabBindingConfig
 
 
 def test_bot_api_work_dir_defaults_to_prod_path() -> None:

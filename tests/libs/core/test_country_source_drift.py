@@ -11,7 +11,7 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-from libs.common.phone import SUPPORTED_COUNTRIES
+from libs.core.phone import SUPPORTED_COUNTRIES
 
 _ROOT = Path(__file__).resolve().parents[3]
 

@@ -25,8 +25,8 @@ from lab.repositories.lab_repo import LabRepository
 from lab.services.intake_queue_poller import _poll_due
 from lab.services.lab_intake_service import LabIntakeService
 from lab.services.slotting import SlotDecision, SlottingInput
-from libs.common.timezone import now_tashkent
-from libs.lab_registry import LabConfig
+from libs.core.lab_registry import LabConfig
+from libs.core.timezone import now_tashkent
 from libs.services.claude_process_manager import StreamEvent
 
 pytestmark = [

@@ -6,7 +6,7 @@ from collections.abc import Generator
 
 import pytest
 
-from libs.i18n import _lang_var
+from libs.core.i18n import _lang_var
 from potential.features.potential_pipeline.render.formatting import (
     CandidateListView,
     ListExpandable,

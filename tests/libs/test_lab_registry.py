@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from libs.lab_registry import LabConfig, lab_surface_allowed
+from libs.core.lab_registry import LabConfig, lab_surface_allowed
 from libs.models.enums import ManagerRole
 from libs.models.manager import Manager
 

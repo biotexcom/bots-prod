@@ -7,7 +7,7 @@ from dishka import AnyOf, Provider, Scope, provide
 
 from call_bot.services.protocols import CallHistoryReader, CallInitiator
 from call_bot.services.unitalk_service import UnitalkService
-from libs.config import Settings
+from libs.core.config import Settings
 
 
 class UnitalkProvider(Provider):

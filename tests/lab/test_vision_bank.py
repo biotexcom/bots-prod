@@ -13,7 +13,7 @@ from pathlib import Path
 
 import pytest
 
-from libs.config import get_settings
+from libs.core.config import get_settings
 from libs.services.claude_pool import DEFAULT_CONCURRENCY, LabPool
 from libs.services.claude_process_manager import ClaudeProcessManager
 from libs.services.document_reader import DocumentReaderService

@@ -7,7 +7,7 @@ from call_bot.repositories.redis_session import RedisTraineeSession
 from call_bot.services.main_message_service import MainMessageService
 from call_bot.services.protocols import CardDataFetcher
 from call_bot.services.webhook_card_renderer import WebhookCardRenderer
-from libs.config import Settings
+from libs.core.config import Settings
 
 
 class WebhookCardRendererProvider(Provider):

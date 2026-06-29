@@ -9,7 +9,7 @@ from call_bot.models.call_state import ContactState
 from call_bot.models.card_data import CardData
 from call_bot.models.contact import Contact
 from call_bot.models.refresh_result import RefreshResult
-from libs.i18n import _lang_var
+from libs.core.i18n import _lang_var
 
 
 def _make_card_data(

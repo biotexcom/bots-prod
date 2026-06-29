@@ -14,8 +14,8 @@ import structlog
 from aiogram import Bot
 from aiogram.types import InlineKeyboardMarkup, Message
 
-from libs.common.timezone import business_today
-from libs.errors import ContactNotFoundError
+from libs.core.errors import ContactNotFoundError
+from libs.core.timezone import business_today
 from libs.flows.text_input_llm import FlowStepAction, FlowStepCb, SaveContext
 from libs.telegram.colored_button import styled_button
 from libs.telegram.edit_message import edit_message

@@ -15,7 +15,7 @@ from call_bot.services.tab_render_coordinator import (
     SwitchResult,
     TabRenderCoordinator,
 )
-from libs.config import CallBotConfig, Settings
+from libs.core.config import CallBotConfig, Settings
 from libs.templates.main_keyboard import tab_already_active_popup
 from potential.models.list_page import ListPageData
 from potential.repositories.redis_potential_session import RedisPotentialSession

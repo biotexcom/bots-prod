@@ -8,7 +8,7 @@ from call_bot.features.trainee.templates import DispositionTemplates
 from call_bot.features.trainee.templates.archive import ArchiveHistoryTemplates
 from call_bot.models.archive_history import ArchiveHistory
 from call_bot.models.enums import TRASH_DISPOSITIONS
-from libs.i18n import _lang_var, _t
+from libs.core.i18n import _lang_var, _t
 
 # trash_reason is the raw disposition VALUE (one of TRASH_DISPOSITIONS) or the
 # literal "dead_number" (call_service). DispositionTemplates.selected_text maps

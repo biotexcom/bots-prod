@@ -9,7 +9,7 @@ import pytest
 from lab.models.enums import FileVerdict, LabEventType, LabProgram
 from lab.models.snapshot import build_initial_snapshot
 from lab.services.slotting import SlotDecision, SlottingInput
-from libs.common.timezone import now_tashkent
+from libs.core.timezone import now_tashkent
 from libs.services.claude_process_manager import StreamEvent
 
 pytestmark = [

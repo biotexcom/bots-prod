@@ -25,7 +25,7 @@ from aiogram.utils.callback_answer import CallbackAnswer
 from dishka import FromDishka
 from dishka.integrations.aiogram import inject
 
-from libs.config import Settings
+from libs.core.config import Settings
 from libs.telegram.colored_button import ButtonStyle, styled_button
 from libs.telegram.edit_message import edit_message as _edit_message_default
 from potential.common.constants import DONOR_AGE_MAX_INCLUSIVE

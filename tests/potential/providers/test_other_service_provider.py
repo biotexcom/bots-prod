@@ -11,7 +11,7 @@ from aiogram import Bot
 from dishka import AsyncContainer, Provider, Scope, make_async_container, provide
 from redis.asyncio import Redis
 
-from libs.config import Settings
+from libs.core.config import Settings
 from libs.repositories.protocols import (
     ContactArchiveWriter,
     ContactByIdReader,

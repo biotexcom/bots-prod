@@ -5,7 +5,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import pytest
 from aiogram.types import Message
 
-from libs.i18n import _lang_var
+from libs.core.i18n import _lang_var
 from libs.middleware import ContentFilterMiddleware, ContentRule
 from libs.templates.content_filter import ContentFilterTemplates
 

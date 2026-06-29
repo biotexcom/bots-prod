@@ -14,8 +14,8 @@ from call_bot.features.trainee.gate_recompute import (
 )
 from call_bot.features.trainee.templates import BatchListTemplates
 from call_bot.services.lock_sweep import make_obzvon_rerender
-from libs.config import Settings
-from libs.i18n import _lang_var
+from libs.core.config import Settings
+from libs.core.i18n import _lang_var
 
 
 def _fake_session(

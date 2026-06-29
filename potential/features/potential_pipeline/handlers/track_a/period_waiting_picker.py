@@ -17,7 +17,8 @@ from aiogram.types import CallbackQuery
 from dishka import FromDishka
 from dishka.integrations.aiogram import inject
 
-from libs.config import Settings
+from libs.core.config import Settings
+from libs.core.i18n import _lang_var
 from libs.flows.date_picker import (
     DatePickerConfig,
     build_calendar,
@@ -25,7 +26,6 @@ from libs.flows.date_picker import (
     create_date_picker_router,
 )
 from libs.flows.text_input_llm import FlowStepAction, FlowStepCb
-from libs.i18n import _lang_var
 from libs.telegram.calendar import CalendarCallback
 from libs.telegram.colored_button import styled_button
 from libs.telegram.edit_message import edit_message

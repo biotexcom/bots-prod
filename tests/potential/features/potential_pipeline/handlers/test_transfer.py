@@ -7,7 +7,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import pytest
 from structlog.testing import capture_logs
 
-from libs.errors import BaseAppError
+from libs.core.errors import BaseAppError
 from libs.models.enums import ManagerRole
 from potential.errors import ReassignTargetMissingError, ReassignWriteError
 from potential.features.potential_pipeline.callbacks import TransferCb

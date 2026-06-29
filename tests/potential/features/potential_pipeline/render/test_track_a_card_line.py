@@ -4,7 +4,7 @@ from datetime import date
 
 import pytest
 
-from libs.i18n import _lang_var
+from libs.core.i18n import _lang_var
 from potential.features.potential_pipeline.render.track_a_line import (
     build_coke_lines,
     build_coke_track_line,

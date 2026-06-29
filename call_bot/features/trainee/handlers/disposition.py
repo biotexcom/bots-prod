@@ -16,7 +16,7 @@ from call_bot.features.trainee.render_card import fire_and_forget_render
 from call_bot.features.trainee.templates.disposition import DispositionTemplates
 from call_bot.repositories.redis_call_state import RedisCallState
 from call_bot.services.protocols import CardDataFetcher, DispositionApplier
-from libs.config import Settings
+from libs.core.config import Settings
 
 logger = structlog.get_logger(__name__)
 

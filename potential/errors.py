@@ -2,7 +2,7 @@
 
 # ReportBuildError now lives in libs/ (generic across report tools — see MCP2)
 # and is re-exported here so existing `potential` imports keep their path.
-from libs.errors import BaseAppError, InfraError, ReportBuildError, UserError
+from libs.core.errors import BaseAppError, InfraError, ReportBuildError, UserError
 
 __all__ = [
     "ArchiveWriteError",

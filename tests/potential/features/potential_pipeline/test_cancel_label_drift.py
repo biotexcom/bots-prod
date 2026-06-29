@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-from libs.i18n import _lang_var
+from libs.core.i18n import _lang_var
 from libs.templates.flows import FlowPrompts
 
 _HANDLERS_DIR = Path("potential/features/potential_pipeline/handlers")

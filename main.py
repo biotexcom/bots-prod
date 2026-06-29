@@ -37,8 +37,8 @@ from libs.api.routes import health
 from libs.api.routes.telegram import router as telegram_router
 from libs.bot_info import setup_bot_info
 from libs.common.telegram_error_handler import setup_telegram_error_handler
-from libs.config import get_settings
-from libs.logging_config import setup_logging
+from libs.core.config import get_settings
+from libs.core.logging_config import setup_logging
 from libs.middleware import ContactResolver, get_global_middleware
 from libs.middleware.dispatcher.throttle import ThrottleMiddleware
 from libs.providers import get_libs_providers

@@ -17,7 +17,7 @@ import asyncio
 
 from dishka import Provider, Scope, provide
 
-from libs.config import Settings
+from libs.core.config import Settings
 from libs.models.enums import Surface
 from libs.services.claude_pool import (
     DEFAULT_CONCURRENCY,

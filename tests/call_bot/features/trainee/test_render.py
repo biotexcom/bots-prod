@@ -731,7 +731,7 @@ class TestCardFlagsShowEdit:
 
 class TestBtnEditTemplate:
     def test_btn_edit_russian(self) -> None:
-        from libs.i18n import _lang_var
+        from libs.core.i18n import _lang_var
 
         _lang_var.set("ru")
         text = ContactCardTemplates.btn_edit()
@@ -739,7 +739,7 @@ class TestBtnEditTemplate:
         assert "✏️" in text
 
     def test_btn_edit_uzbek(self) -> None:
-        from libs.i18n import _lang_var
+        from libs.core.i18n import _lang_var
 
         _lang_var.set("uz")
         text = ContactCardTemplates.btn_edit()

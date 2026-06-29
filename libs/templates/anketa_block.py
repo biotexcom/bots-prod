@@ -15,7 +15,7 @@ from __future__ import annotations
 import html as _html
 from typing import Final
 
-from libs.i18n import _blood_type_display, _city_display, _t
+from libs.core.i18n import _blood_type_display, _city_display, _t
 from libs.models.contact_phone import ContactPhone
 from libs.templates.phone_block import format_phone_block
 

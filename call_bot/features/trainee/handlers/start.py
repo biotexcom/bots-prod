@@ -42,8 +42,8 @@ from call_bot.services.batch_service import BatchService
 from call_bot.services.lock_sweep import make_obzvon_rerender
 from call_bot.services.main_message_service import MainMessageService
 from call_bot.services.protocols import BatchFetcher, QATabHandler
-from libs.config import Settings
-from libs.i18n import _t
+from libs.core.config import Settings
+from libs.core.i18n import _t
 from libs.models.enums import ManagerRole
 from libs.models.manager import Manager
 from libs.repositories.protocols import ObzvonGateReader

@@ -15,8 +15,8 @@ from __future__ import annotations
 from collections.abc import Iterable
 from typing import Any, Final
 
+from libs.core.i18n import _lang_var, _t
 from libs.flows.preconfirm import Suggestion
-from libs.i18n import _lang_var, _t
 from potential.models.candidate_event import CandidateEvent
 from potential.models.enums import EventType
 

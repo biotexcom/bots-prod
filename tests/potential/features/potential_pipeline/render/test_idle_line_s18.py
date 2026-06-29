@@ -10,7 +10,7 @@ from datetime import date, datetime
 
 import pytest
 
-from libs.i18n import _lang_var
+from libs.core.i18n import _lang_var
 from potential.features.potential_pipeline.render.idle_line import build_idle_line
 from potential.models.analyses_state import AnalysesState
 from potential.models.doctor_1st_state import Doctor1stState

@@ -8,7 +8,7 @@ from typing import Final, Literal
 
 import structlog
 
-from libs.i18n import _t
+from libs.core.i18n import _t
 
 logger = structlog.get_logger(__name__)
 

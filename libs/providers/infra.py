@@ -12,7 +12,7 @@ from aiogram.enums import ParseMode
 from dishka import Provider, Scope, provide
 from redis.asyncio import Redis
 
-from libs.config import Settings, get_settings
+from libs.core.config import Settings, get_settings
 
 logger = structlog.get_logger(__name__)
 

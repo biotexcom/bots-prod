@@ -5,7 +5,7 @@ from datetime import datetime
 
 import redis.asyncio as redis
 
-from libs.common.timezone import now_tashkent
+from libs.core.timezone import now_tashkent
 
 _TTL: int = 86400
 _KEY_PREFIX: str = "qa"

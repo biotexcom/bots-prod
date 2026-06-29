@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from libs.i18n import _lang_var
+from libs.core.i18n import _lang_var
 from libs.templates.claude_banners import ClaudeBannerTemplates
 from qa.features.qa_assistant.templates import QATemplates
 

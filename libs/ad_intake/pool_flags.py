@@ -12,7 +12,7 @@ from collections.abc import Mapping
 from types import MappingProxyType
 from typing import Final
 
-from libs.common.ad_sources import TELEGRAM_AD
+from libs.core.ad_sources import TELEGRAM_AD
 
 POOL_FLAG_SOURCES: Final[Mapping[str, frozenset[str]]] = MappingProxyType(
     {"receives_ad_leads": frozenset({TELEGRAM_AD})}

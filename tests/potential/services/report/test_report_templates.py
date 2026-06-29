@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from libs.i18n import _lang_var
+from libs.core.i18n import _lang_var
 from potential.features.potential_pipeline.render.action_icon import ActionIcon
 from potential.services.report.templates.detail import DetailTemplates
 from potential.services.report.templates.headers import HeaderTemplates

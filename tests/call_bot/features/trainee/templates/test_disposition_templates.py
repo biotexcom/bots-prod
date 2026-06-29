@@ -4,7 +4,7 @@ import pytest
 
 from call_bot.features.trainee.templates.disposition import DispositionTemplates
 from call_bot.models.enums import Disposition
-from libs.i18n import _lang_var
+from libs.core.i18n import _lang_var
 
 
 class TestDispositionTemplates:

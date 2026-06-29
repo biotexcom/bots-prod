@@ -21,7 +21,7 @@ from call_bot.services.protocols import (
     CardDataFetcher,
     ContactCaller,
 )
-from libs.config import Settings
+from libs.core.config import Settings
 from libs.repositories.protocols import ObzvonGateReader
 
 logger = structlog.get_logger(__name__)

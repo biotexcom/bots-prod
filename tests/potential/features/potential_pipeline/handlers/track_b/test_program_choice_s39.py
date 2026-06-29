@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from libs.i18n import _lang_var
+from libs.core.i18n import _lang_var
 from potential.features.potential_pipeline.callbacks import ProgramChoiceAction
 from potential.features.potential_pipeline.handlers.track_b.program_choice import (
     _build_keyboard,

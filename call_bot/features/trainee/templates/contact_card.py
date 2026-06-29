@@ -6,7 +6,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
-from libs.i18n import _t
+from libs.core.i18n import _t
 
 if TYPE_CHECKING:
     from call_bot.models.contact_phone import ContactPhone

@@ -8,7 +8,7 @@ from datetime import date, datetime
 import pytest
 
 from call_bot.models.contact import Contact
-from libs.i18n import _lang_var
+from libs.core.i18n import _lang_var
 from potential.features.potential_pipeline.render.sub_treatment import (
     build_sub_treatment_keyboard,
     build_sub_treatment_text,

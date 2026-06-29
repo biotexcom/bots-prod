@@ -11,7 +11,7 @@ import pytest
 from aiogram import Bot
 
 from call_bot.repositories.redis_session import RedisTraineeSession
-from libs.common.timezone import TASHKENT
+from libs.core.timezone import TASHKENT
 from libs.repositories.protocols import ManagerRoleReader
 from qa.repositories.redis_qa_session import RedisQASession
 

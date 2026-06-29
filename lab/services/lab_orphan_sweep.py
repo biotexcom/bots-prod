@@ -58,7 +58,7 @@ def prune_orphan_files(
 
 
 async def run_orphan_sweep_once(*, root: Path) -> None:
-    from libs.common.timezone import now_tashkent
+    from libs.core.timezone import now_tashkent
 
     logger.info("lab_orphan_sweep_started")
     now_ts = now_tashkent().timestamp()

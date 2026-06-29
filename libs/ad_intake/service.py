@@ -9,7 +9,7 @@ from libs.ad_intake.channel import Channel
 from libs.ad_intake.models import IntakeOutcome, ManagerSeat
 from libs.ad_intake.protocols import AdIntakeRepo
 from libs.ad_intake.round_robin import pick_least_recently_assigned
-from libs.common.phone import has_uz_number, normalize_phone
+from libs.core.phone import has_uz_number, normalize_phone
 
 logger = structlog.get_logger(__name__)
 

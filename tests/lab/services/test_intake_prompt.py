@@ -8,7 +8,7 @@ from lab.models.enums import LabProgram, LabSendStatus
 from lab.models.send import LabSend
 from lab.models.snapshot import build_initial_snapshot
 from lab.services.lab_intake_service import _build_prompt
-from libs.common.timezone import now_tashkent
+from libs.core.timezone import now_tashkent
 
 
 def _send() -> LabSend:

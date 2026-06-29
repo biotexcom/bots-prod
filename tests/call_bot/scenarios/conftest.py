@@ -14,7 +14,7 @@ import pytest
 import pytest_asyncio
 
 from db.migrate import run_migrations
-from libs.config import Settings, get_settings
+from libs.core.config import Settings, get_settings
 from tests.conftest import create_test_manager_pg
 from tests.mock_server import MockTelegramBot
 from tests.mock_server.e2e_harness import build_e2e_bot

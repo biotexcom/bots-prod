@@ -1,7 +1,7 @@
 """Universal prompts for `libs/flows/` consumers.
 
 Single source of truth for text-input + date-picker flow strings.
-Bilingual via `libs.i18n._t(ru, uz)` resolved at call time per the
+Bilingual via `libs.core.i18n._t(ru, uz)` resolved at call time per the
 user's `_lang_var`.
 """
 
@@ -10,7 +10,7 @@ from __future__ import annotations
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 
-from libs.i18n import _t
+from libs.core.i18n import _t
 
 # Mirrors `AsyncStrGetter` / `AsyncTitleGetter` in `libs.flows.*` — declared
 # here (a plain alias, no runtime import) to avoid a libs.templates ↔ libs.flows

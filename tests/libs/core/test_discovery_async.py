@@ -10,7 +10,7 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from libs.common.discovery import discover_routers
+from libs.core.discovery import discover_routers
 
 
 def _write_feature(root: Path, name: str, body: str) -> None:

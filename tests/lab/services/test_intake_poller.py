@@ -13,8 +13,8 @@ from lab.services.intake_queue_poller import (
     RETRY_TRANSIENT_S,
     _poll_due,
 )
-from libs.common.timezone import now_tashkent
-from libs.lab_registry import LabConfig
+from libs.core.lab_registry import LabConfig
+from libs.core.timezone import now_tashkent
 
 pytestmark = [
     pytest.mark.xdist_group("call_bot_db"),

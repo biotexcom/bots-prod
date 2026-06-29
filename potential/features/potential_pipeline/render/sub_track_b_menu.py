@@ -12,7 +12,7 @@ import structlog
 from aiogram import Bot
 from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
 
-from libs.common.timezone import business_today
+from libs.core.timezone import business_today
 from libs.telegram.colored_button import ButtonStyle, styled_button
 from libs.telegram.edit_message import edit_message
 from potential.common.constants import DONOR_AGE_MAX_INCLUSIVE

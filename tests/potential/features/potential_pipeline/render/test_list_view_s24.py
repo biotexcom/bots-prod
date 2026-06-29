@@ -7,7 +7,7 @@ from datetime import datetime
 
 import pytest
 
-from libs.i18n import _lang_var
+from libs.core.i18n import _lang_var
 from potential.features.potential_pipeline.render.list_view import build_list_keyboard
 from potential.models.enums import (
     CardMode,

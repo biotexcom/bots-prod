@@ -18,7 +18,7 @@ import pytest_asyncio
 
 from call_bot.repositories.redis_session import RedisTraineeSession
 from db.migrate import run_migrations
-from libs.config import Settings
+from libs.core.config import Settings
 from libs.templates.main_keyboard import TabSwitch
 from tests.mock_server import MockTelegramBot
 from tests.mock_server.e2e_harness import build_e2e_bot

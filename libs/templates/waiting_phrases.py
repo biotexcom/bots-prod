@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import random
 
-from libs.i18n import _t
+from libs.core.i18n import _t
 
 _PHRASES: list[tuple[str, str]] = [
     ("🔍 Ищу в документации", "🔍 Hujjatlardan qidiraman"),

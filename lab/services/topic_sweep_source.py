@@ -12,7 +12,7 @@ from __future__ import annotations
 from datetime import datetime, timedelta
 
 from lab.repositories.lab_repo import LabRepository
-from libs.lab_registry import LabConfig
+from libs.core.lab_registry import LabConfig
 from libs.services.topic_service import OverdueTopic
 
 _IDLE_HOURS = 24

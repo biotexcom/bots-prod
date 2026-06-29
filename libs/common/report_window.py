@@ -8,7 +8,7 @@ from __future__ import annotations
 from datetime import date, timedelta
 from typing import Literal
 
-from libs.common import timezone
+from libs.core import timezone
 
 type WindowKind = Literal[
     "today", "yesterday", "last_7d", "last_14d", "this_month", "last_month"

@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from libs.i18n import _lang_var
+from libs.core.i18n import _lang_var
 from libs.templates.waiting_phrases import _PHRASES, get_random_phrase
 
 

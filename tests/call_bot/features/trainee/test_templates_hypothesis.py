@@ -6,7 +6,7 @@ from hypothesis import given, settings
 
 from call_bot.features.trainee.templates import ContactCardTemplates
 from call_bot.models.contact_phone import ContactPhone
-from libs.i18n import _lang_var
+from libs.core.i18n import _lang_var
 from tests.strategies import (
     ages,
     blood_types,

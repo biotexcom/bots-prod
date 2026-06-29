@@ -16,7 +16,7 @@ from datetime import date
 
 import structlog
 
-from libs.common.timezone import TASHKENT, business_today
+from libs.core.timezone import TASHKENT, business_today
 from potential.models.candidate_event import CandidateEvent
 from potential.models.list_page import ContactRow
 from potential.repositories.protocols import ContactPotentialReader, EventBulkReader

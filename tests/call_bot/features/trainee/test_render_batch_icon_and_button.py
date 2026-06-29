@@ -10,7 +10,7 @@ from call_bot.features.trainee.templates import BatchListTemplates
 from call_bot.models.call_state import ContactState
 from call_bot.models.enums import CallResult, Disposition
 from libs.common.channel_icons import TELEGRAM_ICON
-from libs.i18n import _lang_var
+from libs.core.i18n import _lang_var
 
 
 def _all_buttons(kb: InlineKeyboardMarkup) -> list[InlineKeyboardButton]:

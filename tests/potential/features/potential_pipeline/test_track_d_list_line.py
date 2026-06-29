@@ -7,7 +7,7 @@ from datetime import date
 
 import pytest
 
-from libs.i18n import _lang_var
+from libs.core.i18n import _lang_var
 from potential.features.potential_pipeline.render.track_d_list_line import (
     build_track_d_list_line,
 )

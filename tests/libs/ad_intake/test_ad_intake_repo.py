@@ -12,7 +12,7 @@ pytestmark = [
 
 from db.migrate import run_migrations  # noqa: E402
 from libs.ad_intake import AdIntakeRepository  # noqa: E402
-from libs.common.phone import normalize_phone, parse_uz_phone  # noqa: E402
+from libs.core.phone import normalize_phone, parse_uz_phone  # noqa: E402
 
 
 async def _mk_manager(

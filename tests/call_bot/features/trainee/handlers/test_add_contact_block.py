@@ -13,7 +13,7 @@ from call_bot.models.call_state import ContactState
 from call_bot.repositories.redis_call_state import RedisCallState
 from call_bot.repositories.redis_session import RedisTraineeSession
 from call_bot.services.main_message_service import MainMessageService
-from libs.config import CallBotConfig, Settings
+from libs.core.config import CallBotConfig, Settings
 
 
 def _settings() -> Settings:

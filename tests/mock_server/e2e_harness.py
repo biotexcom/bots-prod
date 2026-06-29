@@ -35,7 +35,7 @@ from call_bot.services.protocols import (
     QATabHandler,
 )
 from call_bot.services.unitalk_service import UnitalkService
-from libs.config import Settings
+from libs.core.config import Settings
 from libs.providers import get_libs_providers
 from libs.services.claude_process_manager import ClaudeProcessManager
 from main import create_dp

@@ -1,7 +1,7 @@
 """Bilingual board templates — UZ branch is mandatory (templates.md §11)."""
 
 from lab.features.board.templates import BoardTemplates
-from libs.i18n import _lang_var
+from libs.core.i18n import _lang_var
 
 
 def test_button_labels_uz_branch() -> None:
