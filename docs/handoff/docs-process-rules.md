@@ -4,13 +4,13 @@
 **Design:** `docs/plans/2026-06-29-docs-process-rules-design.md` (READ FIRST — complete spec, per-file content in §4).
 
 ## 4-stage checklist
-- [x] **Design** — `docs/plans/2026-06-29-docs-process-rules-design.md` · commit `823237ae`
+- [x] **Design** — `docs/plans/2026-06-29-docs-process-rules-design.md` · commit `9cf98f19` (full per-file content in §4.1.1 CLAUDE.md · §4.2 process.md · §4.3 skills · §4.4.1 backlog · §4.5 /audit)
 - [ ] **Plan** — `superpowers:writing-plans` → `docs/plans/2026-06-29-docs-process-rules.md`
 - [ ] **Execute**
 - [ ] **Post-work** — `/lint` → `/test-quality` → `/audit` → `/pr-review-toolkit:review-pr` → `/commit`
 
 ## WHAT this phase is
-Pure docs/governance refactor — **zero code**. (1) Move PROCESS artifacts into `docs/development/` (`plans/` + `handoff/` + new `process/` + new `backlog.md`). (2) Decompose the duplicated `CLAUDE.md` + `development-plan.md` governance into a thin always-loaded route + on-demand per-stage files (tiered loading). (3) Backlog tables → a freely-editable data file, making `.claude/rules/*` fully read-only.
+Pure docs/governance refactor — **zero code** (one exception: the §4.5 `/audit` tooling task). (1) Move PROCESS artifacts into `docs/development/` (`plans/` + `handoff/` + new `backlog.md`) + author the 5 stage SKILLS under `.claude/skills/dev-*`. (2) Decompose the duplicated `CLAUDE.md` + `development-plan.md` governance into a thin always-loaded route (`process.md`) + on-demand stage skills (tiered loading). (3) Backlog tables → a freely-editable data file, making `.claude/rules/*` fully read-only.
 
 ## LOCKED decisions
 - **3 buckets:** EAGER RULES = thin `CLAUDE.md` + `.claude/rules/process.md` (route/dispatcher) + unchanged domain rules. SKILLS = `.claude/skills/dev-{design,plan,execute,post-work,hand-off}/SKILL.md` (progressive disclosure, body on invocation). DATA = `docs/development/{backlog.md,plans/,handoff/}`.
@@ -23,7 +23,7 @@ Pure docs/governance refactor — **zero code**. (1) Move PROCESS artifacts into
 ## SCOPE of next step (Plan)
 Write TDD step-plan `docs/plans/2026-06-29-docs-process-rules.md`:
 - A migration CHECKLIST: enumerate every MANDATORY clause in today's `CLAUDE.md` + `development-plan.md` → its single new home (proves no loss, no duplication). Use design §5.
-- Batches: (a) `git mv docs/plans → docs/development/plans`, `docs/handoff → docs/development/handoff`; (b) author `.claude/rules/process.md` (route/dispatcher) + the 5 `.claude/skills/dev-*/SKILL.md` stage skills from design §4.2–4.3; (c) author `backlog.md` from the current §Backlog tables; (d) slim `CLAUDE.md` + delete `development-plan.md`; (e) re-point path citations + in-flight hand-off links; (f) verify the loading model (design §8 — largely done).
+- Batches: (a) `git mv docs/plans → docs/development/plans`, `docs/handoff → docs/development/handoff`; (b) author `.claude/rules/process.md` (§4.2) + the 5 `.claude/skills/dev-*/SKILL.md` (§4.3) verbatim; (c) author `backlog.md` from the verbatim snapshot §4.4.1 (re-point paths) — verify 23/23 rows vs `development-plan.md §Backlog`; (d) slim `CLAUDE.md` to the §4.1.1 text — paste today's spec-sync / assistant-delivery / English-skills blocks UNCHANGED into its `## Spec sync` placeholder (split-not-wholesale, design §5) — then DELETE `development-plan.md`; (d2) the §4.5 `/audit` tooling task (install `pip-audit` + `gitleaks`, edit `.claude/commands/audit.md`) — has its OWN acceptance; (e) re-point path citations + in-flight hand-off links; (f) verify the loading model (design §8).
 - ATOMICITY: `process.md` + the skills + deleting `development-plan.md` land in ONE pass — never leave both the new route AND the old monolith loaded together (dual route = conflicting cycle instructions).
 - This phase has NO pytest target (docs only) — acceptance is grep + a fresh-session read-through (design §10). Note that in the plan.
 - Carry the skill audit trail (most skills SKIP — no code; prove each).
@@ -34,8 +34,9 @@ Write TDD step-plan `docs/plans/2026-06-29-docs-process-rules.md`:
 3. `CLAUDE.md` — the CURRENT governance prose to split/slim (and the spec rules to LEAVE).
 
 ## GOTCHAS
-- **Rewriting the cycle while using it** — the new `process.md` + `process/*.md` must be self-consistent BEFORE deleting `development-plan.md`; a fresh session reading only `process.md` must be able to run any stage.
+- **Rewriting the cycle while using it** — the new `process.md` + the `dev-*` skills must be self-consistent BEFORE deleting `development-plan.md`; a fresh session reading only `process.md` must be able to run any stage.
 - **De-dup, don't double-move** — content is duplicated across the two files today; each fact lands in exactly ONE new home.
+- **Split-not-wholesale (design §5)** — today's `## Phase rules` INTERLEAVES keep (spec-sync/assistant/English → STAY) with move-out (editing-forbidden → owner-governed+process.md, phase-completion → dev-post-work, read-before-step → process.md). Migrate bullet-by-bullet. The final CLAUDE.md text is §4.1.1; `## During development` STAYS as short pointers.
 - **Rule edits pre-authorized for THIS phase only** (owner-authorized restructure); after it `.claude/rules/*` is read-only.
 - **Spec rules stay in `CLAUDE.md`** — intentional deferral; do not half-move them.
 - **This phase's OWN hand-off paths flip** — until the move lands, this file lives at `docs/handoff/docs-process-rules.md`; the Execute step moves it under `docs/development/handoff/` and updates the backlog link.
