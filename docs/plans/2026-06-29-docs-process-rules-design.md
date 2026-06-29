@@ -601,7 +601,18 @@ task-by-task; this commits only what Post-work repaired.)
 - A 2-line header: «pending work only; completed phases live in `git log` (their design/plan files are deleted at Post-work — git log is the archive); row format = title · Status (`NEXT: <step> · hand-off: …`) · Design · Plan».
 - Freely editable (under `docs/`). The cycle adds/updates/deletes rows here — no longer in a rules file.
 
----
+### 4.5 Tooling: `/audit` extension (the ONLY code/tool change in this phase)
+`dev-post-work §4` references `pip-audit` + secret-scan, which `/audit` does not yet run. Fold a
+small tooling task into THIS phase's Execute (owner-authorized — the only non-docs work here):
+- Install `pip-audit` (dependency-CVE scan) + `gitleaks` (secret scan beyond bandit's in-`.py`
+  hardcoded-secret check — covers `.env` / history / non-`.py`); pin in the dev dependency group.
+- Verify both actually RUN on the LAB box (`pip-audit` against the lockfile; `gitleaks detect`).
+- Edit `.claude/commands/audit.md` (read-only normally; permitted here by owner sign-off): add a
+  step «Dependency CVEs (`pip-audit`)» (advisory — record, don't hard-block) and a step «Secret
+  scan (`gitleaks`)» (BLOCKING — a leaked secret always stops the gate).
+- Optional: a pre-commit hook for `gitleaks`.
+- This task has its OWN acceptance (the two tools run + `/audit` invokes them) — separate from the
+  docs-only grep/read-through acceptance (§10). Note it in the Plan.
 
 ## 5. Content-migration map (where each current block goes)
 
