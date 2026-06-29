@@ -78,8 +78,7 @@ This phase writes NO Python and has NO test suite, so the code-and-test skills d
 1. **Backlog source — snapshot vs live?** → RESOLVED: **live** `development-plan.md §Backlog`. Design §4.4.1 is a stale guide for header/format/path-rewrite ONLY (GOTCHA-1).
 2. **How many in-flight hand-offs move?** → RESOLVED: **5** (`ai-brain-bundles`, `apps-move`, `docs-process-rules`, `lab3-manager-wiring`, `libs-reorg`) — design §7 named only 2; all move, all internal links re-point.
 3. **Historical plan files' internal `docs/plans/` cross-refs (~120 files)?** → RESOLVED: NOT rewritten. They move INTO `docs/development/plans/`; their stale refs are then INSIDE `docs/development/`, which the acceptance grep ("0 stale refs *outside* `docs/development/`") does not flag. They are frozen archives; bulk rewrite is out of scope and risky.
-4. **The 3 stragglers outside `docs/development/` (`docs/ad_telegram/system/ad-intake.md`, `webapp/.claude/rules/webapp-dev-plan.md`, `webapp/PROGRESS.md`)?** → PARTIALLY RESOLVED: `ad_telegram/system/ad-intake.md` is a main-bot system spec → re-point its umbrella link (Task 5). The two **webapp/** files belong to webapp's SEPARATE governance domain (its own `.claude/rules/`, its own cycle).
-   - **OWNER QUESTION (Task 5 carries a default):** re-point the webapp files too, or leave webapp out of scope? **Recommended default: leave webapp OUT of scope** (do not edit another domain's rule file under this phase's authorization) and exclude `webapp/` from the acceptance grep, noting the deferral. Editing `webapp/.claude/rules/webapp-dev-plan.md` would need webapp-owner sign-off. Ask before touching webapp.
+4. **The stragglers outside `docs/development/`?** → RESOLVED: only `docs/ad_telegram/system/ad-intake.md` (a main-bot system spec) is in scope → re-point its umbrella link (Task 5). **`webapp/` is OUT OF SCOPE — it is NOT part of this design** (separate surface, its own `.claude/rules/`, its own dev cycle). Do NOT touch `webapp/.claude/rules/webapp-dev-plan.md` or `webapp/PROGRESS.md`, and do NOT ask about them; the acceptance grep excludes `webapp/`. Webapp's own path citations are webapp's concern, handled (if ever) under webapp's own governance.
 5. **Two test-file comments mention `development-plan.md`** (`tests/potential/scenarios/test_card_actions_after_save.py:20`, `tests/libs/docs/test_docs_system_structure.py:54`). → RESOLVED: neutralize/redirect the dead path in both (comment-only edits, zero execution risk) so the acceptance grep is literally clean (Task 5).
 6. **`apps-move` row status after the snapshot drift?** → RESOLVED: preserve the LIVE status (`NEXT: Plan · hand-off: …`), do not regress to `scoped` (GOTCHA-1).
 7. **State-persistence + behavioural-log persistent rules — do they survive the slim?** → RESOLVED: behavioural-log is carried by the thin `## During development` → "Structured logging — Full rules: `.claude/rules/logging.md`" (logging.md §4/§10 hold 100% behavioural capture). State-persistence is carried by domain rules `middleware.md §16` (RedisStorage 7-day TTL) + `handlers.md §7` (FSM storage = Redis). The migration checklist records both as STAY-via-domain-rule; if the executor judges either inadequately covered, FLAG to owner — do NOT silently drop (design §5 intent: "fold into existing domain rules, no duplication").
@@ -406,7 +405,7 @@ git commit -m "docs(repo-arch): dissolve development-plan.md → thin CLAUDE.md 
 - Modify: `docs/ad_telegram/system/ad-intake.md` (umbrella link `docs/plans/` → `docs/development/plans/`)
 - Modify: `tests/potential/scenarios/test_card_actions_after_save.py` (neutralize the dead `development-plan.md` comment ref)
 - Modify: `tests/libs/docs/test_docs_system_structure.py` (neutralize the dead `development-plan.md` comment ref)
-- **DEFER (owner question, Clarify #4):** `webapp/.claude/rules/webapp-dev-plan.md`, `webapp/PROGRESS.md`
+- **OUT OF SCOPE (Clarify #4):** `webapp/…` — separate domain, NOT part of this design; do not touch, do not ask.
 
 **Interfaces:**
 - Consumes: the new `docs/development/` tree (Task 1) + `backlog.md` (Task 3).
@@ -452,9 +451,7 @@ grep -rnE 'docs/plans/|docs/handoff/|\.claude/rules/development-plan' \
   --include='*.md' --include='*.py' . 2>/dev/null \
   | grep -v '\.git/' | grep -v '^\./docs/development/' | grep -v '^\./webapp/'
 ```
-Expected: EMPTY. (Refs INSIDE `docs/development/` are frozen archives — out of scope, Clarify #3. `webapp/` is the deferred owner-decision — Clarify #4.)
-
-> **OWNER QUESTION before committing:** ask whether to also re-point `webapp/.claude/rules/webapp-dev-plan.md` + `webapp/PROGRESS.md` (webapp's own governance domain) or leave them. Default = leave (do not edit webapp's rule file without webapp-owner sign-off). Record the answer in the hand-off.
+Expected: EMPTY. (Refs INSIDE `docs/development/` are frozen archives — out of scope, Clarify #3. `webapp/` is OUT OF SCOPE — a separate domain not part of this design, Clarify #4 — so the grep excludes it; do not touch webapp.)
 
 - [ ] **Step 5: Commit**
 
@@ -619,7 +616,7 @@ No orphan requirement; no orphan task.
 
 ## Out of scope (do NOT touch)
 
-Spec-sync / English-skills / RU/UZ / drift-lock rules (stay verbatim in `CLAUDE.md`; future `.claude/rules/specs.md`) · brain specs → `ai/skills/` (ai phase) · product & system specs beyond the single `ad-intake.md` link · `scripts/` + the two stray `scripts/*.md` how-tos (apps phase) · `apps/` + `deployment/` (phase 2) · the ~120 historical plan files' internal cross-refs (frozen archives, inside `docs/development/`) · `webapp/` governance (owner-decision, Clarify #4) · path-scoping the 12 domain rules (future) · ANY Python / behaviour change (Task 6 is deps + a command file only).
+Spec-sync / English-skills / RU/UZ / drift-lock rules (stay verbatim in `CLAUDE.md`; future `.claude/rules/specs.md`) · brain specs → `ai/skills/` (ai phase) · product & system specs beyond the single `ad-intake.md` link · `scripts/` + the two stray `scripts/*.md` how-tos (apps phase) · `apps/` + `deployment/` (phase 2) · the ~120 historical plan files' internal cross-refs (frozen archives, inside `docs/development/`) · **`webapp/` — separate domain, NOT part of this design; do not touch, do not ask (Clarify #4)** · path-scoping the 12 domain rules (future) · ANY Python / behaviour change (Task 6 is deps + a command file only).
 
 ## Self-review (author checklist — run against the design)
 
