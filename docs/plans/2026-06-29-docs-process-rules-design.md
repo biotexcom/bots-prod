@@ -451,6 +451,7 @@ backlog row, commit (pre-authorized — never ask), `/clear`.
 
 ### 4.4 `docs/development/backlog.md` (data)
 - The per-area tables verbatim from today's `development-plan.md` §Backlog: `call_bot`, `potential`, `ad_telegram`, `ad_whatsapp`, `qa`, `infra`, `medtrack` (with their group headers/notes).
+- **MIGRATE EVERY ROW — lose nothing.** When the Plan/Execute step writes `backlog.md`, it copies ALL pending rows (every area + its group headers + notes) out of `development-plan.md` §Backlog FIRST, verifies the new file is row-for-row complete, and only THEN deletes `development-plan.md`. A dropped row = lost planned work = defect.
 - A 2-line header: «pending work only; completed phases live in `git log` + `docs/development/plans/`; row format = title · Status (`NEXT: <step> · hand-off: …`) · Design · Plan».
 - Freely editable (under `docs/`). The cycle adds/updates/deletes rows here — no longer in a rules file.
 
