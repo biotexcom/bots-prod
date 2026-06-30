@@ -1,0 +1,187 @@
+"""The pure CODE authority for intake (design §1 AI/code split, reuse §5).
+
+NO I/O — every decision here is deterministic given the operator's structured
+input + the current snapshot + today's date. This is the determinism guarantee:
+freshness, duplicate/replace, the per-file verdict, and completeness never depend
+on a model. The operator (Opus) decides name-match / is-form / which slot; CODE
+decides everything age- and dedup-related. Property/mutation tested.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from datetime import date, datetime
+
+from apps.lab.models.enums import FileVerdict, Freshness
+from apps.lab.models.snapshot import FileTrail, LabSnapshot, Parameter, Slot
+
+FRESH_DAYS = 7
+STALE_DAYS = 60
+
+
+def classify_freshness(form_date: date, today: date) -> Freshness:
+    """≤7d FRESH · ≤60d STALE (accepted, flagged old) · else TOO_OLD (rejected)."""
+    age = (today - form_date).days
+    if age <= FRESH_DAYS:
+        return Freshness.FRESH
+    if age <= STALE_DAYS:
+        return Freshness.STALE
+    return Freshness.TOO_OLD
+
+
+@dataclass(frozen=True, slots=True)
+class SlotDecision:
+    """One operator-decided slot fill (which panel item, the analysis, its rows)."""
+
+    panel_item: str
+    analysis_name: str
+    parameters: list[Parameter] = field(default_factory=list)
+
+
+@dataclass(frozen=True, slots=True)
+class SlottingInput:
+    """The operator's judgment about one file, fed to the code authority."""
+
+    file_id: str
+    name_match: bool
+    is_form: bool
+    in_panel: bool
+    form_date: date | None
+    decisions: list[SlotDecision]
+    seen_description: str
+    # LAB2b: set ONLY for video files (the operator's «is this a УЗИ?» judgment).
+    # None for photo/PDF — the gate below never fires, so the photo path is
+    # unchanged.
+    is_ultrasound: bool | None = None
+
+
+def is_complete(snapshot: LabSnapshot) -> bool:
+    """Every panel slot filled — the trigger for the AI «collected» check."""
+    return all(slot.filled for slot in snapshot.slots)
+
+
+def _with_trail(
+    snapshot: LabSnapshot,
+    *,
+    file_id: str,
+    verdict: FileVerdict,
+    form_date: date | None,
+    seen_description: str,
+    now: datetime,
+    slots: list[Slot] | None = None,
+) -> LabSnapshot:
+    entry = FileTrail(
+        file_id=file_id,
+        verdict=verdict,
+        form_date=form_date,
+        seen_description=seen_description,
+        processed_at=now,
+    )
+    update: dict[str, object] = {"trail": [*snapshot.trail, entry]}
+    if slots is not None:
+        update["slots"] = slots
+    return snapshot.model_copy(update=update)
+
+
+def apply_slotting(
+    snapshot: LabSnapshot,
+    inp: SlottingInput,
+    *,
+    today: date,
+    operator_id: int,
+    now: datetime,
+    file_kind: str | None = None,
+) -> tuple[LabSnapshot, FileVerdict]:
+    """The whole code rulebook. Returns the NEW snapshot + the file verdict, and
+    ALWAYS appends exactly one FileTrail entry (the file is never lost)."""
+
+    def reject(verdict: FileVerdict) -> tuple[LabSnapshot, FileVerdict]:
+        return (
+            _with_trail(
+                snapshot,
+                file_id=inp.file_id,
+                verdict=verdict,
+                form_date=inp.form_date,
+                seen_description=inp.seen_description,
+                now=now,
+            ),
+            verdict,
+        )
+
+    is_video = file_kind == "video"
+    # УЗИ gate (design §"The fixes" #2, deterministic): VIDEO-ONLY. A video must
+    # POSITIVELY be a УЗИ, so both an explicit is_ultrasound=False AND a still-omitted
+    # None reject — closing the model-omission bypass. A non-video (photo/PDF) is
+    # NEVER gated here: a blood-test document answers is_ultrasound=False under the
+    # required-field schema and MUST still slot normally (design pre-mortem:
+    # required-for-all must not break the document path; that path stays unchanged).
+    if is_video and inp.is_ultrasound is not True:
+        return reject(FileVerdict.NOT_AN_ULTRASOUND)
+    # is_form does NOT gate a raw video clip — a clip is not a paper form (#3).
+    # DOCUMENTS keep the is_form gate (a PDF заключение IS a form).
+    if not is_video and not inp.is_form:
+        return reject(FileVerdict.NOT_A_FORM)
+    if not inp.name_match:
+        return reject(FileVerdict.REJECTED_FOREIGN)
+    if not inp.in_panel or not inp.decisions:
+        return reject(FileVerdict.NOT_IN_PANEL)
+
+    freshness = (
+        classify_freshness(inp.form_date, today)
+        if inp.form_date is not None
+        else Freshness.FRESH
+    )
+    if freshness is Freshness.TOO_OLD:
+        return reject(FileVerdict.REJECTED_OLD)
+
+    stale = freshness is Freshness.STALE
+    slots = list(snapshot.slots)
+    by_item = {slot.panel_item: idx for idx, slot in enumerate(slots)}
+    filled_any = False
+    for decision in inp.decisions:
+        idx = by_item.get(decision.panel_item)
+        if idx is None:
+            continue  # operator named a slot not in this program — skip defensively
+        slot = slots[idx]
+        if slot.filled and not _is_newer(inp.form_date, slot.form_date):
+            continue  # same-or-older than the current fill → keep it (duplicate)
+        slots[idx] = slot.model_copy(
+            update={
+                "filled": True,
+                "stale": stale,
+                "file_id": inp.file_id,
+                "form_date": inp.form_date,
+                "analysis_name": decision.analysis_name,
+                "parameters": decision.parameters,
+                "filled_by": operator_id,
+                "filled_at": now,
+            }
+        )
+        filled_any = True
+
+    if not filled_any:
+        return reject(FileVerdict.DUPLICATE)
+
+    verdict = FileVerdict.ACCEPTED_STALE if stale else FileVerdict.ACCEPTED
+    return (
+        _with_trail(
+            snapshot,
+            file_id=inp.file_id,
+            verdict=verdict,
+            form_date=inp.form_date,
+            seen_description=inp.seen_description,
+            now=now,
+            slots=slots,
+        ),
+        verdict,
+    )
+
+
+def _is_newer(candidate: date | None, existing: date | None) -> bool:
+    """A candidate replaces an existing fill only if strictly newer. Missing dates
+    never replace a dated fill (and never replace each other)."""
+    if candidate is None:
+        return False
+    if existing is None:
+        return True
+    return candidate > existing

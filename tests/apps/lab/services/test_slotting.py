@@ -1,0 +1,417 @@
+from datetime import date, datetime, timedelta
+
+import pytest
+from hypothesis import given, settings
+from hypothesis import strategies as st
+
+from apps.lab.models.enums import FileVerdict, Freshness, LabProgram
+from apps.lab.models.snapshot import build_initial_snapshot
+from apps.lab.services.slotting import (
+    SlotDecision,
+    SlottingInput,
+    apply_slotting,
+    classify_freshness,
+    is_complete,
+)
+
+T = date(2026, 6, 26)
+NOW = datetime(2026, 6, 26)
+
+
+@pytest.mark.parametrize(
+    "delta,expected",
+    [
+        (0, Freshness.FRESH),
+        (7, Freshness.FRESH),
+        (8, Freshness.STALE),
+        (60, Freshness.STALE),
+        (61, Freshness.TOO_OLD),
+    ],
+)
+def test_freshness_boundaries(delta: int, expected: Freshness) -> None:
+    assert classify_freshness(T - timedelta(days=delta), T) is expected
+
+
+def _input(**kw: object) -> SlottingInput:
+    base: dict[str, object] = {
+        "file_id": "f1",
+        "name_match": True,
+        "is_form": True,
+        "in_panel": True,
+        "form_date": T,
+        "decisions": [],
+        "seen_description": "qon tahlili",
+        "is_ultrasound": None,
+    }
+    base.update(kw)
+    return SlottingInput(**base)  # type: ignore[arg-type]
+
+
+def _snap():
+    return build_initial_snapshot(LabProgram.DONOR, passport_name="X")
+
+
+def test_foreign_name_rejected_kept_in_trail() -> None:
+    snap, verdict = apply_slotting(
+        _snap(), _input(name_match=False), today=T, operator_id=1, now=NOW
+    )
+    assert verdict is FileVerdict.REJECTED_FOREIGN
+    assert snap.trail[-1].verdict is FileVerdict.REJECTED_FOREIGN
+    assert all(not s.filled for s in snap.slots)
+
+
+def test_not_a_form_rejected() -> None:
+    snap, verdict = apply_slotting(
+        _snap(), _input(is_form=False), today=T, operator_id=1, now=NOW
+    )
+    assert verdict is FileVerdict.NOT_A_FORM
+    assert all(not s.filled for s in snap.slots)
+
+
+def test_accepted_fills_slot() -> None:
+    item = next(s.panel_item for s in _snap().slots)
+    snap, verdict = apply_slotting(
+        _snap(),
+        _input(
+            decisions=[
+                SlotDecision(panel_item=item, analysis_name="AMH", parameters=[])
+            ]
+        ),
+        today=T,
+        operator_id=1,
+        now=NOW,
+    )
+    assert verdict is FileVerdict.ACCEPTED
+    assert any(s.filled and s.panel_item == item for s in snap.slots)
+
+
+def test_stale_marks_slot() -> None:
+    item = next(s.panel_item for s in _snap().slots)
+    snap, verdict = apply_slotting(
+        _snap(),
+        _input(
+            form_date=T - timedelta(days=30),
+            decisions=[
+                SlotDecision(panel_item=item, analysis_name="AMH", parameters=[])
+            ],
+        ),
+        today=T,
+        operator_id=1,
+        now=NOW,
+    )
+    assert verdict is FileVerdict.ACCEPTED_STALE
+    slot = next(s for s in snap.slots if s.panel_item == item)
+    assert slot.filled and slot.stale
+
+
+def test_older_duplicate_does_not_replace() -> None:
+    item = next(s.panel_item for s in _snap().slots)
+    d = [SlotDecision(panel_item=item, analysis_name="AMH", parameters=[])]
+    snap1, _ = apply_slotting(
+        _snap(), _input(form_date=T, decisions=d), today=T, operator_id=1, now=NOW
+    )
+    snap2, verdict = apply_slotting(
+        snap1,
+        _input(file_id="f2", form_date=T - timedelta(days=5), decisions=d),
+        today=T,
+        operator_id=1,
+        now=NOW,
+    )
+    assert verdict is FileVerdict.DUPLICATE
+    slot = next(s for s in snap2.slots if s.panel_item == item)
+    assert slot.file_id == "f1"  # kept the newer original
+
+
+def test_same_date_is_duplicate() -> None:
+    item = next(s.panel_item for s in _snap().slots)
+    d = [SlotDecision(panel_item=item, analysis_name="AMH", parameters=[])]
+    snap1, _ = apply_slotting(
+        _snap(),
+        _input(file_id="f1", form_date=T, decisions=d),
+        today=T,
+        operator_id=1,
+        now=NOW,
+    )
+    snap2, verdict = apply_slotting(
+        snap1,
+        _input(file_id="f2", form_date=T, decisions=d),
+        today=T,
+        operator_id=1,
+        now=NOW,
+    )
+    assert verdict is FileVerdict.DUPLICATE
+    slot = next(s for s in snap2.slots if s.panel_item == item)
+    assert slot.file_id == "f1"  # same date does NOT replace
+
+
+def test_newer_replaces() -> None:
+    item = next(s.panel_item for s in _snap().slots)
+    d = [SlotDecision(panel_item=item, analysis_name="AMH", parameters=[])]
+    snap1, _ = apply_slotting(
+        _snap(),
+        _input(file_id="f1", form_date=T - timedelta(days=5), decisions=d),
+        today=T,
+        operator_id=1,
+        now=NOW,
+    )
+    snap2, verdict = apply_slotting(
+        snap1,
+        _input(file_id="f2", form_date=T, decisions=d),
+        today=T,
+        operator_id=1,
+        now=NOW,
+    )
+    assert verdict is FileVerdict.ACCEPTED
+    slot = next(s for s in snap2.slots if s.panel_item == item)
+    assert slot.file_id == "f2"
+
+
+def test_too_old_rejected() -> None:
+    item = next(s.panel_item for s in _snap().slots)
+    snap, verdict = apply_slotting(
+        _snap(),
+        _input(
+            form_date=T - timedelta(days=90),
+            decisions=[
+                SlotDecision(panel_item=item, analysis_name="AMH", parameters=[])
+            ],
+        ),
+        today=T,
+        operator_id=1,
+        now=NOW,
+    )
+    assert verdict is FileVerdict.REJECTED_OLD
+    assert all(not s.filled for s in snap.slots)
+
+
+def test_not_in_panel_rejected() -> None:
+    snap, verdict = apply_slotting(
+        _snap(), _input(in_panel=False), today=T, operator_id=1, now=NOW
+    )
+    assert verdict is FileVerdict.NOT_IN_PANEL
+    assert all(not s.filled for s in snap.slots)
+
+
+def test_is_complete_true_only_when_all_filled() -> None:
+    snap = build_initial_snapshot(LabProgram.DONOR, passport_name=None)
+    assert not is_complete(snap)
+    slots = [s.model_copy(update={"filled": True}) for s in snap.slots]
+    assert is_complete(snap.model_copy(update={"slots": slots}))
+
+
+def test_is_complete_false_when_partially_filled() -> None:
+    # Distinguishes all() from any(): one filled, the rest empty → NOT complete.
+    snap = build_initial_snapshot(LabProgram.DONOR, passport_name=None)
+    slots = list(snap.slots)
+    slots[0] = slots[0].model_copy(update={"filled": True})
+    assert not is_complete(snap.model_copy(update={"slots": slots}))
+
+
+def test_in_panel_but_no_decisions_rejected_not_in_panel() -> None:
+    # in_panel=True yet the operator supplied zero slot decisions → NOT_IN_PANEL
+    # (exercises the `or not inp.decisions` clause independently of in_panel).
+    snap, verdict = apply_slotting(
+        _snap(),
+        _input(in_panel=True, decisions=[]),
+        today=T,
+        operator_id=1,
+        now=NOW,
+    )
+    assert verdict is FileVerdict.NOT_IN_PANEL
+    assert all(not s.filled for s in snap.slots)
+
+
+@settings(max_examples=80)
+@given(delta=st.integers(min_value=0, max_value=400))
+def test_apply_slotting_always_appends_exactly_one_trail_entry(delta: int) -> None:
+    item = next(s.panel_item for s in _snap().slots)
+    snap, _ = apply_slotting(
+        _snap(),
+        _input(
+            form_date=T - timedelta(days=delta),
+            decisions=[
+                SlotDecision(panel_item=item, analysis_name="AMH", parameters=[])
+            ],
+        ),
+        today=T,
+        operator_id=1,
+        now=NOW,
+    )
+    assert len(snap.trail) == 1
+
+
+def test_video_not_an_ultrasound_rejected_kept_in_trail() -> None:
+    # A VIDEO the operator marks not-ultrasound (is_ultrasound=False) is rejected.
+    # The gate is video-only, so file_kind="video" is required to exercise it.
+    snap, verdict = apply_slotting(
+        _snap(),
+        _input(is_ultrasound=False),
+        today=T,
+        operator_id=1,
+        now=NOW,
+        file_kind="video",
+    )
+    assert verdict is FileVerdict.NOT_AN_ULTRASOUND
+    assert snap.trail[-1].verdict is FileVerdict.NOT_AN_ULTRASOUND
+    assert all(not s.filled for s in snap.slots)
+
+
+def test_video_that_is_an_ultrasound_fills_slot() -> None:
+    item = next(s.panel_item for s in _snap().slots)
+    snap, verdict = apply_slotting(
+        _snap(),
+        _input(
+            is_ultrasound=True,
+            form_date=None,
+            decisions=[
+                SlotDecision(panel_item=item, analysis_name="US", parameters=[])
+            ],
+        ),
+        today=T,
+        operator_id=1,
+        now=NOW,
+    )
+    assert verdict is FileVerdict.ACCEPTED
+    assert any(s.filled and s.panel_item == item for s in snap.slots)
+
+
+def test_photo_path_unaffected_when_is_ultrasound_none() -> None:
+    # is_ultrasound defaults to None for photo/PDF → the gate never fires.
+    item = next(s.panel_item for s in _snap().slots)
+    _, verdict = apply_slotting(
+        _snap(),
+        _input(
+            decisions=[
+                SlotDecision(panel_item=item, analysis_name="AMH", parameters=[])
+            ]
+        ),
+        today=T,
+        operator_id=1,
+        now=NOW,
+    )
+    assert verdict is FileVerdict.ACCEPTED
+
+
+@settings(max_examples=60)
+@given(is_us=st.booleans())
+def test_video_gate_is_decisive(is_us: bool) -> None:
+    item = next(s.panel_item for s in _snap().slots)
+    snap, verdict = apply_slotting(
+        _snap(),
+        _input(
+            is_ultrasound=is_us,
+            form_date=None,
+            decisions=[
+                SlotDecision(panel_item=item, analysis_name="US", parameters=[])
+            ],
+        ),
+        today=T,
+        operator_id=1,
+        now=NOW,
+        file_kind="video",
+    )
+    if is_us:
+        assert verdict is FileVerdict.ACCEPTED
+    else:
+        assert verdict is FileVerdict.NOT_AN_ULTRASOUND
+        assert all(not s.filled for s in snap.slots)
+
+
+def test_video_with_omitted_is_ultrasound_rejected() -> None:
+    # The core fix: a video whose is_ultrasound the model OMITTED (None) is
+    # rejected — file_kind tells CODE it is a video that must be positively a УЗИ.
+    snap, verdict = apply_slotting(
+        _snap(),
+        _input(is_ultrasound=None, form_date=None),
+        today=T,
+        operator_id=1,
+        now=NOW,
+        file_kind="video",
+    )
+    assert verdict is FileVerdict.NOT_AN_ULTRASOUND
+    assert snap.trail[-1].verdict is FileVerdict.NOT_AN_ULTRASOUND
+    assert all(not s.filled for s in snap.slots)
+
+
+def test_video_is_form_false_still_accepted() -> None:
+    # is_form does NOT gate a raw video clip (it is not a paper form). A УЗИ video
+    # with is_form=False is accepted once the УЗИ gate passes.
+    item = next(s.panel_item for s in _snap().slots)
+    _, verdict = apply_slotting(
+        _snap(),
+        _input(
+            is_ultrasound=True,
+            is_form=False,
+            form_date=None,
+            decisions=[
+                SlotDecision(panel_item=item, analysis_name="US", parameters=[])
+            ],
+        ),
+        today=T,
+        operator_id=1,
+        now=NOW,
+        file_kind="video",
+    )
+    assert verdict is FileVerdict.ACCEPTED
+
+
+def test_document_is_form_false_still_rejected() -> None:
+    # DOCUMENTS keep the is_form gate — a PDF заключение IS a form.
+    _, verdict = apply_slotting(
+        _snap(),
+        _input(is_form=False),
+        today=T,
+        operator_id=1,
+        now=NOW,
+        file_kind="document",
+    )
+    assert verdict is FileVerdict.NOT_A_FORM
+
+
+def test_document_is_ultrasound_false_still_slots() -> None:
+    # Regression (LAB2d post-work): a blood-test DOCUMENT answers is_ultrasound=False
+    # under the required-field schema. The УЗИ gate is VIDEO-ONLY, so a non-video
+    # is_ultrasound=False must NOT be rejected — it slots normally (design pre-mortem:
+    # required-for-all must not break the already-working document path).
+    item = next(s.panel_item for s in _snap().slots)
+    snap, verdict = apply_slotting(
+        _snap(),
+        _input(
+            is_ultrasound=False,
+            is_form=True,
+            decisions=[
+                SlotDecision(panel_item=item, analysis_name="CBC", parameters=[])
+            ],
+        ),
+        today=T,
+        operator_id=1,
+        now=NOW,
+        file_kind="document",
+    )
+    assert verdict is FileVerdict.ACCEPTED
+    assert any(s.filled and s.panel_item == item for s in snap.slots)
+
+
+@settings(max_examples=60)
+@given(is_us=st.sampled_from([True, False, None]))
+def test_video_gate_accepts_iff_ultrasound(is_us: bool | None) -> None:
+    item = next(s.panel_item for s in _snap().slots)
+    snap, verdict = apply_slotting(
+        _snap(),
+        _input(
+            is_ultrasound=is_us,
+            form_date=None,
+            decisions=[
+                SlotDecision(panel_item=item, analysis_name="US", parameters=[])
+            ],
+        ),
+        today=T,
+        operator_id=1,
+        now=NOW,
+        file_kind="video",
+    )
+    if is_us is True:
+        assert verdict is FileVerdict.ACCEPTED
+    else:
+        assert verdict is FileVerdict.NOT_AN_ULTRASOUND
+        assert all(not s.filled for s in snap.slots)

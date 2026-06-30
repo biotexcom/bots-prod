@@ -25,6 +25,8 @@ from redis.asyncio import Redis
 
 from apps.ad_telegram.features import auto_discover as discover_ad_features
 from apps.ad_telegram.providers import get_all_providers as get_ad_providers
+from apps.lab.features import auto_discover as discover_lab_features
+from apps.lab.providers import get_all_providers as get_lab_providers
 from apps.qa.features import auto_discover as discover_qa_features
 from apps.qa.providers import get_all_providers as get_qa_providers
 from call_bot.api.routes import router as unitalk_router
@@ -33,8 +35,6 @@ from call_bot.api.routes.webapp.page import router as webapp_page_router
 from call_bot.features import auto_discover as discover_call_features
 from call_bot.providers import get_all_providers as get_call_providers
 from db.migrate import run_migrations
-from lab.features import auto_discover as discover_lab_features
-from lab.providers import get_all_providers as get_lab_providers
 from libs.api.routes import health
 from libs.api.routes.telegram import router as telegram_router
 from libs.core.config import get_settings

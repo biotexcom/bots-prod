@@ -1,0 +1,64 @@
+"""Bilingual board templates — UZ branch is mandatory (templates.md §11)."""
+
+from apps.lab.features.board.templates import BoardTemplates
+from libs.core.i18n import _lang_var
+
+
+def test_button_labels_uz_branch() -> None:
+    _lang_var.set("uz")
+    assert BoardTemplates.came() == "✅ Keldi"
+    assert BoardTemplates.not_came() == "❌ Kelmadi"
+    assert BoardTemplates.confirm_came() == "✅ Ha, keldi"
+    assert BoardTemplates.confirm_not_came() == "❌ Ha, kelmadi"
+    assert BoardTemplates.back_no() == "◀ Yo'q"
+    assert BoardTemplates.topic() == "📂 Mavzu"
+
+
+def test_button_labels_ru_branch() -> None:
+    _lang_var.set("ru")
+    assert BoardTemplates.came() == "✅ Пришла"
+    assert BoardTemplates.not_came() == "❌ Не пришла"
+    assert BoardTemplates.confirm_came() == "✅ Да, пришла"
+    assert BoardTemplates.list_show() == "📋 Список"
+    assert BoardTemplates.list_hide() == "📋 Скрыть"
+
+
+def test_caption_fragments_uz() -> None:
+    _lang_var.set("uz")
+    assert BoardTemplates.waiting() == "⏳ Kutyapmiz"
+    assert (
+        BoardTemplates.arrived_waiting_results() == "✅ Keldi · ⏳ natijani kutyapmiz"
+    )
+    assert BoardTemplates.not_arrived_yet() == "🔴 Qiz hali kelmadi"
+
+
+def test_card_line_joins_nonempty_parts() -> None:
+    assert BoardTemplates.card_line("🤰", "12 iyun", "⏳ Kutyapmiz") == (
+        "🤰 · 12 iyun · ⏳ Kutyapmiz"
+    )
+    assert BoardTemplates.card_line("🤰", "", "❌ Kelmadi") == "🤰 · ❌ Kelmadi"
+
+
+def test_video_stage_strings_uz() -> None:
+    _lang_var.set("uz")
+    assert "Video" in BoardTemplates.video_uploading()
+    assert "UZI" in BoardTemplates.video_checking()
+
+
+def test_not_an_ultrasound_status_line_uz() -> None:
+    from apps.lab.models.enums import FileVerdict
+
+    _lang_var.set("uz")
+    line = BoardTemplates.status_line(FileVerdict.NOT_AN_ULTRASOUND)
+    assert line  # non-empty, no KeyError
+    assert "UZI" in line
+
+
+def test_video_needs_local_server_removed() -> None:
+    # LAB2c: the dev video gate is gone — the refusal string no longer exists.
+    assert not hasattr(BoardTemplates, "video_needs_local_server")
+
+
+def test_send_photo_not_video_removed() -> None:
+    # Video is now accepted (LAB2b) — the refusal string is gone.
+    assert not hasattr(BoardTemplates, "send_photo_not_video")

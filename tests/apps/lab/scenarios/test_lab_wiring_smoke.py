@@ -1,0 +1,89 @@
+"""Smoke: lab providers are in main's container assembly + lab features discover."""
+
+from unittest.mock import AsyncMock
+
+import asyncpg
+from aiogram import Bot
+from dishka import Provider, Scope, make_async_container, provide
+from fakeredis.aioredis import FakeRedis
+from redis.asyncio import Redis
+
+from apps.lab.features import auto_discover as discover_lab_features
+from apps.lab.providers import get_all_providers as get_lab_providers
+from apps.lab.services.send_service import SendService
+from libs.core.config import LabBindingConfig, Settings
+from libs.providers import get_libs_providers
+from libs.providers.claude_pools import ClaudePoolProvider
+
+
+class _Infra(Provider):
+    def __init__(self, settings: Settings) -> None:
+        super().__init__()
+        self._settings = settings
+
+    @provide(scope=Scope.APP)
+    def settings(self) -> Settings:
+        return self._settings
+
+    @provide(scope=Scope.APP)
+    def bot(self) -> Bot:
+        return AsyncMock(spec=Bot)
+
+    @provide(scope=Scope.APP)
+    def redis(self) -> Redis:
+        return FakeRedis(decode_responses=True)
+
+    @provide(scope=Scope.APP)
+    def pool(self) -> asyncpg.Pool:
+        return AsyncMock(spec=asyncpg.Pool)
+
+
+async def test_lab_providers_resolve_in_container(settings: Settings) -> None:
+    bound = settings.model_copy(
+        update={
+            "lab": LabBindingConfig(
+                lab_id=7,
+                name="Lab",
+                group_id=-100123,
+                board_topic_id=2,
+                panel="surrogate",
+            )
+        }
+    )
+    # _Infra overrides the four infra deps that get_libs_providers would build
+    # for real; lab providers ride on top.
+    container = make_async_container(
+        _Infra(bound), ClaudePoolProvider(), *get_lab_providers()
+    )
+    try:
+        async with container() as rc:
+            assert isinstance(await rc.get(SendService), SendService)
+    finally:
+        await container.close()
+
+
+async def test_discover_lab_features_returns_board_router(settings: Settings) -> None:
+    bound = settings.model_copy(
+        update={
+            "lab": LabBindingConfig(
+                lab_id=7,
+                name="Lab",
+                group_id=-100123,
+                board_topic_id=2,
+                panel="surrogate",
+            )
+        }
+    )
+    container = make_async_container(
+        _Infra(bound), ClaudePoolProvider(), *get_lab_providers()
+    )
+    try:
+        routers = await discover_lab_features(container)
+        assert [r.name for r in routers] == ["lab_board"]
+    finally:
+        await container.close()
+
+
+def test_libs_providers_present() -> None:
+    # sanity: libs providers list is non-empty (main assembles lab alongside it).
+    assert get_libs_providers()

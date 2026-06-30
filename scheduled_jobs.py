@@ -98,8 +98,8 @@ async def _run_lab_topic_sweep_once(app: FastAPI) -> None:
     overdue + deletable topic via the libs TopicService and NULLs its DB thread
     through the `on_deleted` write-port so the next sweep cannot re-find it.
     Per-topic delete failures are isolated inside TopicService.sweep."""
-    from lab.repositories.lab_repo import LabRepository
-    from lab.services.topic_sweep_source import (
+    from apps.lab.repositories.lab_repo import LabRepository
+    from apps.lab.services.topic_sweep_source import (
         LabOverdueTopicSource,
         send_id_from_key,
     )
@@ -122,7 +122,7 @@ async def _run_lab_topic_sweep_once(app: FastAPI) -> None:
 
 async def _run_lab_intake_poller_once(app: FastAPI) -> None:
     """One pass of the LAB2 intake retry poller (Claude-down files → re-run)."""
-    from lab.services.intake_queue_poller import run_intake_poller_once
+    from apps.lab.services.intake_queue_poller import run_intake_poller_once
 
     await run_intake_poller_once(app)
 
@@ -132,7 +132,7 @@ async def _run_lab_orphan_sweep_once(app: FastAPI) -> None:
     types). The per-file `finally` already deletes each processed copy; this prunes
     orphans a crash or a dead-lettered row leaves behind so the capped work dir
     never fills."""
-    from lab.services.lab_orphan_sweep import run_orphan_sweep_once
+    from apps.lab.services.lab_orphan_sweep import run_orphan_sweep_once
     from libs.core.config import Settings
 
     container = app.state.dishka_container
