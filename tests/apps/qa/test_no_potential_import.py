@@ -18,7 +18,7 @@ from apps import qa
 
 _SIBLINGS = ("potential", "call_bot", "ad_telegram", "ad_whatsapp", "visa")
 _IMPORT = re.compile(
-    rf"^\s*(?:from|import)\s+(?P<mod>(?:{'|'.join(_SIBLINGS)})\b[\w.]*)",
+    rf"^\s*(?:from|import)\s+apps\.(?P<mod>(?:{'|'.join(_SIBLINGS)})\b[\w.]*)",
 )
 _ALLOWED = frozenset({"apps.call_bot.services.protocols"})
 
@@ -32,7 +32,7 @@ def test_qa_source_has_no_feature_project_imports() -> None:
             path.read_text(encoding="utf-8").splitlines(), start=1
         ):
             m = _IMPORT.match(line)
-            if m and m.group("mod") not in _ALLOWED:
+            if m and "apps." + m.group("mod") not in _ALLOWED:
                 offenders.append(f"{path.relative_to(root)}:{lineno}: {line.strip()}")
     assert offenders == [], (
         "qa/ must import only libs/ + stdlib (shared code lives in libs/); "

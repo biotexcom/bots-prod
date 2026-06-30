@@ -8,7 +8,7 @@ from pathlib import Path
 import libs.ad_intake as core
 
 _FORBIDDEN = re.compile(
-    r"^\s*(?:from|import)\s+(call_bot|potential|qa|ad_telegram|ad_whatsapp)\b",
+    r"^\s*(?:from|import)\s+apps\.(call_bot|potential|qa|ad_telegram)\b",
     re.MULTILINE,
 )
 

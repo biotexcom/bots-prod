@@ -8,7 +8,7 @@ from pathlib import Path
 from apps import ad_telegram
 
 _FORBIDDEN = re.compile(
-    r"^\s*(?:from|import)\s+(call_bot|potential|qa)\b", re.MULTILINE
+    r"^\s*(?:from|import)\s+apps\.(call_bot|potential|qa)\b", re.MULTILINE
 )
 
 
