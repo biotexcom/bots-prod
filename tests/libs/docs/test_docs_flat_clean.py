@@ -1,4 +1,4 @@
-"""Manager-level docs (flat docs/<project>/*.md) carry NO technical content.
+"""Manager skills (ai/.../<proj>/skills/*/SKILL.md) carry NO technical content.
 
 MAXIMALLY STRICT: beyond an explicit keyword list it forbids snake_case
 identifiers, function-call patterns, CamelCase identifiers, dotted code idents,
@@ -14,12 +14,13 @@ bare ``` fences (screen mock-ups), inline-backtick button labels like
 tokens WITH an underscore (SCREAMING_SNAKE) are treated as code constants —
 single-word capitals stay allowed so RU/UZ table headers never false-positive.
 
-Files are auto-discovered (glob) — new flat files are covered automatically.
-system/ is excluded by the non-recursive glob. There is NO exemption set: a
-SHRINKING `_KNOWN_DIRTY` baseline + ratchet existed only while the manager/system
-split was in progress, and was removed once every flat spec became clean (the
-potential-skills phase). Every flat spec is now held clean unconditionally; the
-per-clause probes below are the positive lock that no `_FORBIDDEN` clause was lost.
+Files are auto-discovered (glob) — new manager skills are covered automatically;
+`ai/` is their single home (the `docs/` copies were deleted in the docs-reorg
+phase). There is NO exemption set: a SHRINKING `_KNOWN_DIRTY` baseline + ratchet
+existed only while the manager/system split was in progress, and was removed once
+every spec became clean (the potential-skills phase). Every manager skill is now
+held clean unconditionally; the per-clause probes below are the positive lock
+that no `_FORBIDDEN` clause was lost.
 """
 
 import re
@@ -27,7 +28,7 @@ from collections.abc import Iterator
 from pathlib import Path
 
 _ROOT = Path(__file__).resolve().parents[3]
-_DOCS = _ROOT / "docs"
+_QA = _ROOT / "ai" / "surfaces" / "qa-assistant"
 _PROJECTS = ("potential", "call", "ad_telegram", "qa", "webapp")
 
 # Genuine manager-facing product tokens — stripped before the strict scan.
@@ -63,12 +64,12 @@ _FRONTMATTER = re.compile(r"\A---\n(.*?)\n---\n", re.DOTALL)
 _SKILL_PROJECTS = ("call", "potential", "qa", "webapp", "ad_telegram", "lab")
 
 
-def _flat_md_files() -> Iterator[Path]:
+def _skill_md_files() -> Iterator[Path]:
     for proj in _PROJECTS:
-        d = _DOCS / proj
+        d = _QA / proj / "skills"
         if not d.is_dir():
             continue
-        yield from sorted(d.glob("*.md"))  # non-recursive: system/ excluded
+        yield from sorted(d.glob("*/SKILL.md"))
 
 
 def _hits(path: Path) -> list[str]:
@@ -78,19 +79,19 @@ def _hits(path: Path) -> list[str]:
 
 def test_skill_projects_ship_flat_specs() -> None:
     # Drift-lock floor: every glob-driven test here iterates files, so an emptied
-    # or renamed docs/<proj>/ would silently iterate ZERO files and pass green.
-    # Assert each skill project actually ships flat specs so emptiness fails loud.
+    # or renamed ai/.../skills/ would silently iterate ZERO files and pass green.
+    # Assert each skill project actually ships skills so emptiness fails loud.
     for proj in _SKILL_PROJECTS:
-        d = _DOCS / proj
-        assert d.is_dir(), f"docs/{proj}/ is missing"
-        assert list(d.glob("*.md")), f"docs/{proj}/ ships no flat specs"
+        d = _QA / proj / "skills"
+        assert d.is_dir(), f"ai/.../{proj}/skills/ is missing"
+        assert list(d.glob("*/SKILL.md")), f"{proj} ships no skills"
 
 
 def test_flat_manager_specs_have_no_technical_content() -> None:
-    # Every flat manager spec is now clean (the migration ratchet emptied out in
+    # Every manager skill is now clean (the migration ratchet emptied out in
     # the potential-skills phase); there is no exemption set any more.
     offenders: dict[str, list[str]] = {}
-    for f in _flat_md_files():
+    for f in _skill_md_files():
         hits = _hits(f)
         if hits:
             offenders[str(f.relative_to(_ROOT))] = sorted(set(hits))
@@ -102,13 +103,13 @@ def test_skill_specs_under_500_lines() -> None:
     # cannot Read). An oversized spec is split into more manager skills, never
     # trimmed into system/.
     for proj in _SKILL_PROJECTS:
-        d = _DOCS / proj
+        d = _QA / proj / "skills"
         if not d.is_dir():
             continue
-        for f in sorted(d.glob("*.md")):
+        for f in sorted(d.glob("*/SKILL.md")):
             n = len(f.read_text(encoding="utf-8").splitlines())
             assert n <= 500, (
-                f"{proj}/{f.name}: {n} lines > 500 (skill limit) — split it"
+                f"{proj}/{f.parent.name}: {n} lines > 500 (skill limit) — split it"
             )
 
 
@@ -164,26 +165,28 @@ def test_forbidden_regex_allows_manager_idioms() -> None:
 
 def test_flat_specs_have_skill_frontmatter() -> None:
     for proj in _SKILL_PROJECTS:
-        proj_dir = _DOCS / proj
+        proj_dir = _QA / proj / "skills"
         if not proj_dir.is_dir():
             continue
-        for f in sorted(proj_dir.glob("*.md")):
+        for f in sorted(proj_dir.glob("*/SKILL.md")):
             text = f.read_text(encoding="utf-8")
             m = _FRONTMATTER.match(text)
-            assert m, f"{proj}/{f.name}: missing YAML frontmatter (a SKILL.md needs it)"
+            assert m, f"{proj}/{f.parent.name}: missing YAML frontmatter"
             fm = m.group(1)
             name = re.search(r"^name:\s*(\S+)\s*$", fm, re.MULTILINE)
-            assert name, f"{proj}/{f.name}: frontmatter missing 'name'"
-            assert name.group(1) == f"{proj}-{f.stem}", (
-                f"{proj}/{f.name}: name must be '{proj}-{f.stem}', "
-                f"got '{name.group(1)}'"
+            assert name, f"{proj}/{f.parent.name}: frontmatter missing 'name'"
+            expected = f.parent.name  # folder == <proj>-<stem>
+            assert name.group(1) == expected, (
+                f"{f}: name must be '{expected}', got '{name.group(1)}'"
+            )
+            assert expected.startswith(f"{proj}-"), (
+                f"{f}: folder must start '{proj}-'"
             )
             desc = re.search(r"^description:\s*(.+\S)\s*$", fm, re.MULTILINE)
             assert desc, (
-                f"{proj}/{f.name}: frontmatter missing a non-empty 'description'"
+                f"{proj}/{f.parent.name}: frontmatter missing a non-empty 'description'"
             )
-            # setup_qa_assistant.sh builds the specs-index title from the first
-            # '# ' heading under `set -euo pipefail`; no H1 aborts the deploy build.
+            # A SKILL.md needs a '# ' H1 heading (its plain-language title).
             assert re.search(r"(?m)^# \S", text), (
-                f"{proj}/{f.name}: missing a '# ' H1 heading"
+                f"{proj}/{f.parent.name}: missing a '# ' H1 heading"
             )

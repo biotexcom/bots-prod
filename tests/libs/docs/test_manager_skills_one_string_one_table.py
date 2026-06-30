@@ -1,10 +1,10 @@
-"""Drift-locks for the manager-skill structure rules (CLAUDE.md § ENGLISH SKILLS).
+"""Drift-locks for the manager-skill structure rules (`dev-manager-skill`).
 
-Two locks, both over `docs/<project>/*.md` for every SKILL_PROJECTS project
-(non-recursive — `system/` excluded):
+Two locks, both over `ai/surfaces/qa-assistant/<project>/skills/*/SKILL.md` for
+every SKILL_PROJECTS project:
 
-1. STRICT-RULE banner — every flat manager skill carries the banner block right
-   after its H1. The banner is mandated by CLAUDE.md § SPEC SYNC; 8 of 14 files
+1. STRICT-RULE banner — every manager skill carries the banner block right
+   after its H1. The banner is mandated by `dev-manager-skill`; 8 of 14 files
    had silently lost it before 2026-06-10, which no test caught.
 
 2. ONE STRING = ONE TABLE — a Cyrillic string that appears in a BODY table
@@ -31,24 +31,26 @@ from tests.libs.docs.test_manager_skills_english_only import SKILL_PROJECTS
 
 _CYRILLIC = re.compile(r"[Ѐ-ӿ]")
 _BACKTICKED = re.compile(r"`([^`]+)`")
-_DOCS_DIR = Path(__file__).resolve().parents[3] / "docs"
+_QA = Path(__file__).resolve().parents[3] / "ai" / "surfaces" / "qa-assistant"
 _BANNER_MARK = "!! STRICT RULE !!"
 _STRINGS_HEADING = "All strings"
 
 
 def _skills(project: str) -> list[Path]:
-    skills_dir = _DOCS_DIR / project
-    skills = sorted(skills_dir.glob("*.md"))
+    skills_dir = _QA / project / "skills"
+    skills = sorted(skills_dir.glob("*/SKILL.md"))
     assert skills, f"no skill files found in {skills_dir}"
     return skills
 
 
 @pytest.mark.parametrize("project", SKILL_PROJECTS)
 def test_every_manager_skill_has_strict_rule_banner(project: str) -> None:
-    missing = [md.name for md in _skills(project) if _BANNER_MARK not in md.read_text()]
+    missing = [
+        md.parent.name for md in _skills(project) if _BANNER_MARK not in md.read_text()
+    ]
     assert not missing, (
-        "manager skills missing the STRICT-RULE banner (mandated by CLAUDE.md "
-        f"§ SPEC SYNC): {missing}"
+        "manager skills missing the STRICT-RULE banner (mandated by "
+        f"`dev-manager-skill`): {missing}"
     )
 
 
@@ -74,10 +76,10 @@ def test_no_body_table_string_duplicated_in_strings_section(project: str) -> Non
                 if not _CYRILLIC.search(token):
                     continue
                 if f"`{token}`" in strings_text:
-                    offenders.append(f"{md.name}:{lineno}: `{token}`")
+                    offenders.append(f"{md.parent.name}:{lineno}: `{token}`")
     assert not offenders, (
         "ONE STRING = ONE TABLE violated — these body-table strings are "
         'duplicated inside "All strings" of the same skill; keep the canonical '
         'copy in "All strings" and reference it from the condition table by '
-        "emoji + English meaning (CLAUDE.md § ENGLISH SKILLS):\n" + "\n".join(offenders)
+        "emoji + English meaning (`dev-manager-skill`):\n" + "\n".join(offenders)
     )
