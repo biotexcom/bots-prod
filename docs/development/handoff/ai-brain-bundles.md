@@ -7,7 +7,7 @@
 ## 4-stage checklist
 - [x] **Design** — `superpowers:brainstorming` → `docs/development/plans/2026-06-29-ai-brain-bundles-design.md` (commit `d015d559`)
 - [x] **Plan** — `superpowers:writing-plans` → `docs/development/plans/2026-06-29-ai-brain-bundles.md` (commit `3ec7932e`)
-- [ ] **Execute**
+- [x] **Execute** — TDD T0→T9, commits `4b4fd16e`..`8d085694` (10 task commits; final `8d085694`)
 - [ ] **Post-work**
 
 ## WHAT this phase is
@@ -126,10 +126,70 @@ each file move (never point a provider at a missing brain).
   checklist could include "grep tests for every moved path". Both in the plan's "Suggested
   skill/rule improvements".
 
+## EXECUTE RESULTS (2026-06-30) — what shipped + what to know for Post-work
+
+**All 10 tasks done; full `pytest tests/` = 5338 passed, 1 xfailed, 3 pre-existing failures
+(see below). `/lint` (ruff + mypy --strict) clean on every changed file.** Commits
+`4b4fd16e`..`8d085694` on `master`. NOT deployed.
+
+**Brains relocated + engine wired (verified):**
+- Engine `_read_brain` + brain-injection branch in `claude_process_manager.py`
+  (`system_prompt` + `setting_sources=[]` + `plugins` + `disallowed_tools`); `brain_dir=None`
+  keeps legacy behaviour byte-identical.
+- All 4 surfaces flipped to brain injection (potential-normalizer ×2 managers, document-reader,
+  lab-operator, qa). Config defaults the 4 paths into `ai/` via `REPO_ROOT`.
+- `ai/` tree (12 brain files + 31 qa skill copies) ships in the Docker image — **verified by a
+  real `docker build`** (image built clean, `ai/**` present, `scripts/` excluded). Auto-memory
+  disabled via `CLAUDE_CODE_DISABLE_AUTO_MEMORY=1`.
+- **Pure-move proof:** all 12 moved brain markdown files are byte-IDENTICAL base→HEAD; the qa
+  brain shows ONLY the sanctioned routing-block delta; the 31 skill copies are equality-locked to
+  `docs/`. No brain CONTENT changed beyond the owner-sanctioned routing block.
+
+**Plan UNDERCOUNTED test repoints (Q8 missed 7; all fixed, plan amended in-place):**
+1. `tests/potential/flows/test_advisor_wiring_drift.py` — `_RULES_TABLE` → `ai/.../4-actions.md`.
+2. `tests/potential/test_normalizer_prompt_no_confirm_line.py` — read the STALE built bundle
+   (false-green); repointed to `ai/.../1-formatting.md` + `3-examples.md`.
+3-4. `tests/lab/test_vision_bank.py` + `test_video_vision_bank.py` — `bundle_dir`→`brain_dir` +
+   mirror new provider wiring (opt-in `@pytest.mark.vision`, excluded by default).
+5. `tests/libs/providers/test_claude_pools.py` — fixture now points at a real tmp brain dir
+   (provider reads brain at construction).
+6-7. `tests/qa/test_assistant_brain.py` + `test_assistant_brain_drift.py` — brain path → `ai/`.
+   Plus `tests/qa/providers/test_qa_provider_model.py` (real settings, not MagicMock) and a
+   freshened `specs-index` comment in `test_qa_process_manager.py`.
+   `tests/libs/docs/test_dockerignore_skill_projects.py` was REWRITTEN (it parsed the deleted
+   script) — pulled into T6 to keep tasks green.
+
+**Plan REORDERS (amended in-place, all noted in the plan file):**
+- `.gitignore` 4-bundle-line removal PULLED EARLIER (commit `2eb2a64a`, before T6) — the
+  `qa-assistant/` ignore would have blocked `git add` of the 31 new skill copies.
+- dockerignore-lock rewrite folded into T6 (deleting the qa script breaks it); T7 Step 4 = no-op.
+
+## POST-WORK NOTES / GOTCHAS
+- **3 PRE-EXISTING failures, NOT this phase:** `tests/qa/scenarios/test_owner_report_e2e.py`
+  (happy_path / empty_window / build_failure) fail with «У вас нет доступа» (owner-access seeding,
+  pre-Claude). PROVEN pre-existing by stashing all phase work and re-running on the clean tree.
+  Matches memory `project-lab2b-postwork` ("3 pre-existing qa owner_report fails unrelated").
+  Do NOT attribute them to this phase.
+- **`.env.test` is GITIGNORED** — its two `*_PROJECT_PATH` overrides were removed LOCALLY (so the
+  in-repo `ai/` defaults apply) but the file is not tracked, so that edit is local-only. Tests
+  pass because the defaults now resolve in-repo.
+- **4 stale root bundle dirs** (`./qa-assistant/`, `./potential-normalizer/`, `./document-reader/`,
+  `./lab-operator/`) are now UNTRACKED (gitignore patterns removed) and show in `git status`.
+  They each contain an embedded `.git` (so git won't recurse-commit them). They are dead build
+  output — safe to `rm -rf` on LAB/dev; left in place per the plan. Do NOT commit them.
+- **`.claude/commands/harden-skill.md`** is an untracked stray from a PRIOR session (owner-governed
+  zone) — leave untracked, do NOT commit (it is NOT part of this phase).
+- **T0 spike** consumed a few live-CLI calls on LAB (prod confirmed on a SEPARATE Claude account
+  2026-06-30 → no shared-OAuth risk). Findings recorded above.
+- **Deploy-time (owner, when this ships)** — unchanged from the plan's "Deploy notes": clear/repoint
+  the prod `.env` `*_PROJECT_PATH` vars, confirm `CLAUDE_CODE_DISABLE_AUTO_MEMORY=1` in the
+  container, delete the stale root bundle dirs on LAB/prod.
+
 ## NEXT
-**Execute** — invoke `dev-execute`; follow `docs/development/plans/2026-06-29-ai-brain-bundles.md`
-task-by-task (TDD, commit each green task, subagents forbidden, NO deploy). Start with T0 (LAB
-spike) and record its findings in the placeholder above before the qa brain edit (T6).
+**Post-work** — invoke `dev-post-work`; run the strict quality gate (`/lint` → `/test-quality` →
+`/audit` etc. per the skill) over the phase diff (base `053f3170`), fix findings, then close the
+phase (delete plan + hand-off + backlog row per `dev-post-work`). Full suite already green bar the
+3 pre-existing owner_report failures. NO deploy (owner ask required).
 
 ## OUT of scope
 `docs/` inversion to `development/` + `system/<proj>/` · re-homing the (KEPT, not deleted) spec guidance into `dev-*` + a path-map rule (future `specs.md`) · the `others/` catch-all · `doctor-operator` (moves with MED-DOC) · SELFOPT · any brain CONTENT / report / MCP-tool change · Gemini external-review.
