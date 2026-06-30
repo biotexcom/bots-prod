@@ -3,14 +3,14 @@ Database audit: indexes, query patterns, schema types, N+1 detection.
 ## Scope
 
 Always scans:
-- All migration files: `db/migrations/*.sql`
-- All repository files: `apps/call_bot/repositories/*.py`
+- All migration files: `db/migrations/*/*.sql` (namespaced per project — `call_bot`, `lab`, `potential`, …)
+- All repository files: `apps/*/repositories/*.py` (every project's repo layer — `call_bot`, `potential`, `lab`, …)
 
 $ARGUMENTS — optional focus area (e.g., "indexes", "queries", "types"). If no argument — run full audit.
 
 ## Preparation
 
-Read skill `~/.agents/skills/supabase-postgres-best-practices/SKILL.md` and key `references/` files (indexes, query-performance, schema-design) as the checklist for this audit.
+Read skill `~/.claude/skills/postgres-patterns/SKILL.md` and its key `references/` files (`schema-design.md`, `performance.md`, `queries.md`, `asyncpg-api.md`) as the checklist for this audit. This is the project's async-Postgres skill (local Postgres + asyncpg Pool — NOT Supabase).
 
 ## Steps
 
@@ -51,8 +51,8 @@ For each query in repositories:
 
 ### 4. Connection & Pooling
 
-- Verify Supabase pooler is used (not direct connection)
-- Check for connection leaks (opened but not closed/returned)
+- Verify the asyncpg `Pool` is used (Dishka APP scope, `min=2`/`max=10`) — never a per-call direct `connect()`
+- Check for connection leaks (acquired but not released — prefer `async with pool.acquire()`)
 - Verify transaction scope is minimal (no external API calls inside transactions)
 
 ## Report Format
@@ -101,7 +101,7 @@ For each query in repositories:
 
 ## Rules
 
-1. Read the global Supabase skill + references FIRST — use as checklist
+1. Read the `postgres-patterns` skill + references FIRST — use as checklist
 2. Read ALL migration files first to build schema picture, THEN read repositories
 3. Cross-reference is critical — don't analyze queries without knowing indexes
 4. Show report, DON'T apply fixes automatically
