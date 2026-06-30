@@ -34,7 +34,7 @@ Run the Plan stage via the now-live cycle (`.claude/rules/process.md` route → 
 1. `.claude/rules/process.md` (the dev-cycle route) + the `dev-plan` skill — cycle + skill checklist + audit-trail requirement.
 2. `docs/development/plans/2026-06-29-ai-brain-bundles-design.md` — THIS design (scope, move table §4, engine §5, SDK facts §6, CLAUDE.md/tests §7, risks §9, acceptance §10).
 3. `CLAUDE.md` `## Spec sync` (KEPT — owner reversal 2026-06-29) — to know exactly what STAYS; only the ASSISTANT-DELIVERY mechanics wording may be updated.
-4. Engine code: `libs/services/claude_process_manager.py` (`_build_options`), `libs/services/normalizer_surface.py` (`SurfaceConfig`/`SURFACES`), `libs/providers/claude_pools.py`, `libs/config.py`.
+4. Engine code (POST-libs-reorg paths — the design still cites the OLD ones): `libs/llm/engine/claude_process_manager.py` (`_build_options`), `libs/llm/engine/normalizer_surface.py` (`SurfaceConfig`/`SURFACES`), `libs/providers/claude_pools.py` (UNCHANGED), `libs/core/config.py`.
 5. Scripts to delete: `scripts/setup_qa_assistant.sh`, `setup_surface.sh`, `setup_potential_normalizer.sh`; `deployment/Dockerfile` RUN lines.
 6. Drift-lock tests: `tests/libs/docs/*` (incl. `test_manager_skills_english_only.py`, `SKILL_PROJECTS`).
 7. Memory: `project_potential_normalizer_local_setup`, `project_s49_architecture`, `reference_agent_sdk_billing_june15`.
@@ -46,7 +46,12 @@ Run the Plan stage via the now-live cycle (`.claude/rules/process.md` route → 
 - `setting_sources=[]` does NOT block auto-memory / `~/.claude.json` — set `CLAUDE_CODE_DISABLE_AUTO_MEMORY=1` in the bot env (design §9).
 - Normalizer rule ORDER matters — preserve via `1-…7-` prefix; assert concatenated prompt matches today's order.
 - Confirm per-project plugins resolve as `<proj>:<feature>` with a 10-min LAB spike before relying on it (design §6).
-- If `libs/` reorg landed first, engine files live under `libs/llm/engine/` — re-point.
+- **`libs/` reorg HAS LANDED (2026-06-29).** Engine files are now under `libs/llm/engine/`
+  (`claude_process_manager.py`, `normalizer_surface.py`); config is `libs/core/config.py`;
+  `libs/providers/claude_pools.py` is unchanged. The design doc (§5/§7 READ-FIRST) still cites
+  the OLD paths (`libs/services/…`, `libs/config.py`) — re-point them in Plan. NOTE: this phase
+  runs BEFORE `apps/` move (owner reordered 2026-06-30: ai before apps), so feature projects are
+  still at top-level (`qa.*`, not `apps.qa.*`).
 - Spec blocks are KEPT (owner reversal 2026-06-29) — the spec-pair + English-skills PROSE stays in `CLAUDE.md` `## Spec sync`; do NOT delete it. Only the ASSISTANT-DELIVERY mechanics wording (names `setup_qa_assistant.sh`, deleted here) gets updated to the `ai/` loader so it doesn't go stale. Full re-homing = future `specs.md` docs pass.
 
 ## NEXT
