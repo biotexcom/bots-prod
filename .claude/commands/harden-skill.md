@@ -52,7 +52,10 @@ forbid finishing until the ledger covers every step. Keep it concise: "create on
 + the ledger requirement. No red-flags table / flowchart / why-prose (those are Appendix).
 
 ## 4. Choke-point + enforcement hook
-Pick where "finishing" is interceptable, then install the matching hook (templates below):
+**No interceptable choke-point AND no artifact** (a pure style/judgment skill — no steps, no file
+output, no commit) → **STOP: not deterministically enforceable.** Do the reality audit (§2) +
+static checks (§6) only, create NO hook, report "best-effort only". Never fake a gate.
+Otherwise pick where "finishing" is interceptable, then install the matching hook (templates below):
 - **Skill ends in a `git commit`** (`dev-*` and most workflow skills) → **commit-gate**
   (PreToolUse/Bash; ledger lives in the committed file). ROBUST, proven. ← prefer this.
 - **No commit** (arbitrary skill) → **Stop-gate** (ledger in a known file
@@ -90,7 +93,7 @@ for skip-failures — Appendix-only). State anything skipped and why.
 INPUT=$(cat)
 CMD=$(printf '%s' "$INPUT" | jq -r '.tool_input.command // empty')
 printf '%s' "$CMD" | grep -qE 'git[[:space:]]+commit' || exit 0          # only commits
-ROOT=$(git -C "$(printf '%s' "$INPUT" | jq -r '.cwd // ".")" rev-parse --show-toplevel 2>/dev/null) || exit 0
+ROOT=$(git -C "$(printf '%s' "$INPUT" | jq -r '.cwd // "."')" rev-parse --show-toplevel 2>/dev/null) || exit 0
 FILES=$(git -C "$ROOT" diff --cached --name-only 2>/dev/null | grep -E '<ledger-path-glob>' || true)
 [ -z "$FILES" ] && exit 0                                                 # not a gated commit
 probs=""
