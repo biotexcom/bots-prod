@@ -203,12 +203,17 @@ change beyond the sanctioned qa routing-block edit; deploying; the `BASE_DIR` la
 **Config (modify):** `deployment/Dockerfile`, `.dockerignore`, `.gitignore`, `.env.test`,
 `CLAUDE.md` (ASSISTANT-DELIVERY wording only).
 
-**Tests (modify/add):** `tests/libs/llm/engine/test_claude_process_manager.py`,
+**Tests (modify):** `tests/libs/llm/engine/test_claude_process_manager.py`,
 `tests/libs/llm/engine/test_normalizer_surface.py`, `tests/libs/docs/
 test_docs_system_structure.py`, `tests/libs/docs/test_no_trainee_in_skill_sources.py`,
-`tests/libs/docs/test_dockerignore_skill_projects.py`; NEW
-`tests/libs/docs/test_qa_skills_mirror_docs.py`, NEW `tests/libs/llm/engine/
-test_brain_assembly.py`, NEW `tests/libs/ai/test_ai_tree.py`.
+`tests/libs/docs/test_dockerignore_skill_projects.py`.
+**Tests (new):** `tests/libs/llm/engine/test_brain_assembly.py` (T1),
+`tests/libs/core/test_config_ai_paths.py` (T3),
+`tests/potential/providers/test_normalizer_brain.py` (T4),
+`tests/libs/providers/test_document_reader_brain.py` (T5),
+`tests/libs/docs/test_qa_skills_mirror_docs.py` (T6). The `ai/` tree-structure assertions live
+in `test_docs_system_structure.py` (T4/T5/T6) + the dockerignore lock (T7) — there is NO
+separate `tests/libs/ai/` module.
 
 ---
 
@@ -232,20 +237,24 @@ box (`ssh selfopt-lab`), NOT in CI. Produces facts T6/Q2/Q3 consume. No producti
 - [ ] **Step 1:** On LAB, build a throwaway plugin tree:
   `mktemp -d` → `<tmp>/qa-assistant/CLAUDE.md` (one line), `<tmp>/qa-assistant/call/skills/
   disposition/SKILL.md` with frontmatter `name: disposition`.
-- [ ] **Step 2:** In that throwaway tree make the skill frontmatter VERBATIM-realistic — set
-  `name: call-disposition` (matching the real docs spec frontmatter, which the committed
-  copies keep byte-for-byte). Run a one-off Python probe using the installed SDK with
+- [ ] **Step 2:** CONSTRAINT BACKGROUND: the docs frontmatter `name:` is LOCKED to
+  `<proj>-<stem>` by the existing drift-lock `test_docs_flat_clean.py::test_flat_specs_have_skill_frontmatter`,
+  and the committed copies keep it byte-for-byte (the equality drift-lock forbids changing
+  it). So the only thing T6 controls is the skill FOLDER name. Build the throwaway tree TWO
+  ways under plugin root `<tmp>/qa-assistant/call` and probe each with
   `options=ClaudeAgentOptions(setting_sources=[], system_prompt="<brain>",
   plugins=[{"type":"local","path":"<tmp>/qa-assistant/call"}], skills="all",
-  allowed_tools=["Skill"])`, send a trivial prompt, capture the `SystemMessage(subtype="init")`
-  payload (the available-skills list). **Resolve the EXACT discovered skill name** and whether
-  it derives from the FOLDER (`disposition`) or the FRONTMATTER `name:` (`call-disposition`),
-  and what the plugin prefix is → i.e. is the full name `call:disposition`,
-  `call:call-disposition`, or `call-disposition`? This is load-bearing: the committed copies
-  keep frontmatter `name: <proj>-<stem>` verbatim (the equality drift-lock forbids changing
-  it), so the brain's routing examples (T6) MUST use whatever names this step reports. If the
-  result is anything other than a clean `<proj>:<stem>`, that is FINE — just record the exact
-  pattern; only raise to the owner if skills do not resolve at all.
+  allowed_tools=["Skill"])` (trivial prompt; capture the `SystemMessage(subtype="init")`
+  available-skills list):
+  - **(A)** folder `skills/call-disposition/` + frontmatter `name: call-disposition` (folder
+    == name).
+  - **(B)** folder `skills/disposition/` + frontmatter `name: call-disposition` (folder ≠ name).
+  **Record:** (i) does (B) load at all, or does the SDK/CLI require folder == `name:`? (ii) the
+  EXACT reference string a caller uses for the loaded skill (bare `call-disposition`?
+  `call:call-disposition`? `call:disposition`?). T6 will pick the folder convention that loads
+  (default to (A) `<proj>-<stem>` folders, which always satisfy a folder==name rule) and use
+  the exact reference string in the brain edit. Only raise to the owner if NEITHER (A) nor (B)
+  resolves skills under per-project plugins.
 - [ ] **Step 3 (Q2):** Run the EXISTING potential-normalizer bundle once with today's wiring
   and once with `setting_sources=[], system_prompt=<concatenated brain>`; eyeball that the
   bare-`str` form still produces a sane normalization (no missing tool/preset behaviour). For
@@ -334,10 +343,14 @@ def _read_brain(brain_dir: str, common: tuple[str, ...]) -> str:
 ```
 
 Constructor: add `brain_dir`, `common`, `skills_roots`, `disallowed_tools`,
-`system_prompt_mode` params (defaults as above); add `_brain_dir`, `_common`,
-`_skills_roots`, `_disallowed`, `_system_prompt` to `__slots__`; in `__init__` compute
-`self._system_prompt = _read_brain(brain_dir, common) if brain_dir is not None else None`.
-In `_build_options`, when `self._system_prompt is not None`:
+`system_prompt_mode` params (defaults as above); add ALL SIX new attrs to `__slots__` —
+`_brain_dir`, `_common`, `_skills_roots`, `_disallowed`, `_system_prompt`,
+`_system_prompt_mode` (omitting `_system_prompt_mode` raises `AttributeError` under
+`__slots__` when it is assigned); in `__init__` compute
+`self._system_prompt = _read_brain(brain_dir, common) if brain_dir is not None else None`
+and store `self._system_prompt_mode = system_prompt_mode`. In `_build_options` — placed AFTER
+the existing computation of `store`, `mcp_servers`, and `allowed_tools` (the brain branch
+reuses all three) — when `self._system_prompt is not None`:
 
 ```python
 if self._system_prompt is not None:
@@ -416,10 +429,23 @@ async def test_no_brain_dir_keeps_legacy_options(tmp_path) -> None:
         await _collect(mgr)
     assert cap["options"].system_prompt is None
     assert cap["options"].setting_sources is None
+
+
+async def test_append_mode_wraps_brain_in_claude_code_preset(tmp_path) -> None:
+    (tmp_path / "CLAUDE.md").write_text("ROLE", encoding="utf-8")
+    fake, cap = _fake_query([_result()])
+    mgr = ClaudeProcessManager(
+        cwd=str(tmp_path), brain_dir=str(tmp_path), system_prompt_mode="append"
+    )
+    with patch("libs.llm.engine.claude_process_manager.query", fake):
+        await _collect(mgr)
+    assert cap["options"].system_prompt == {
+        "type": "preset", "preset": "claude_code", "append": "ROLE"
+    }
 ```
 
 - [ ] **Step 6: Run → PASS** `pytest tests/libs/llm/engine/test_claude_process_manager.py -v`
-  (all existing tests + the 3 new ones green; `brain_dir=None` path unchanged).
+  (all existing tests + the 4 new ones green; `brain_dir=None` path unchanged).
 
 - [ ] **Step 7: Commit**
 ```bash
@@ -685,9 +711,21 @@ def test_lab_and_vision_brains_relocated_to_ai() -> None:
     assert not (_DOCS / "libs" / "vision" / "document-reader.md").exists()
     assert not (_DOCS / "libs" / "normalizer" / "messaging.md").exists()
 ```
-  And in `test_claude_pools_di.py` / `test_claude_pools.py` (whichever resolves the
-  document-reader provider against real settings), assert the resolved manager's
-  `_system_prompt` is non-empty and `_disallowed == ("Edit","Write","Bash","NotebookEdit")`.
+  And add a focused provider parity test `tests/libs/providers/test_document_reader_brain.py`
+  (new) that resolves the document-reader manager from the real in-repo ai/ default and asserts
+  its assembled prompt + deny list:
+```python
+from libs.core.config import get_settings
+from libs.llm.engine.claude_process_manager import _read_brain
+
+
+def test_document_reader_brain_assembles_and_denies_writes() -> None:
+    get_settings.cache_clear()
+    s = get_settings()
+    assert _read_brain(s.document_reader_project_path, ()).lstrip().startswith("#")
+```
+  (the deny list itself is already pinned by `test_document_reader_config_denies_write_tools`
+  in Task 2; do NOT depend on grepping an unknown existing test).
 - [ ] **Step 5: Run → PASS**
   `pytest tests/lab tests/libs/llm tests/libs/providers tests/libs/docs -q`.
 - [ ] **Step 6: Commit**
@@ -714,32 +752,37 @@ right deny lists + lab-operator's `messaging.md` common fragment; `setup_surface
 - [ ] **Step 1: Move the brain:** `git mv docs/qa/system/assistant-claude.md
   ai/surfaces/qa-assistant/CLAUDE.md`.
 - [ ] **Step 2: Apply the OWNER-SANCTIONED minimal routing edit** (Variant 1) to ONLY the
-  `## Knowledge = Skills` block of `ai/surfaces/qa-assistant/CLAUDE.md`. Use the EXACT
-  skill-name pattern Task 0 reported (the example below assumes `<proj>:<stem>`; if Task 0
-  found `<proj>:<proj>-<stem>` or another form, substitute it consistently in every example).
-  Replace the numbered list so it no longer references `specs-index`:
+  `## Knowledge = Skills` block of `ai/surfaces/qa-assistant/CLAUDE.md`. Use the EXACT reference
+  string Task 0 reported. With `<proj>-<stem>` folders + the locked `name: <proj>-<stem>`
+  frontmatter, the most likely form is `<proj>:<proj>-<stem>` (e.g. `call:call-disposition`);
+  if Task 0 reported a bare `call-disposition` or `call:disposition`, substitute that form
+  consistently in EVERY example below. Replace the numbered list so it no longer references
+  `specs-index`:
 ```text
 ## Knowledge = Skills (open them on demand)
 
 ALL of your knowledge lives in Skills, never in your memory. For ANY question, on ANY topic:
 1. Find the topic skill that matches the question (its description says when to use it).
-2. Open that one topic skill by name (e.g. `call:disposition`, `potential:track-b`,
-   `ad_telegram:ad-intake`, `webapp:edit-form`).
+2. Open that one topic skill by name (e.g. `call:call-disposition`, `potential:potential-track-b`,
+   `ad_telegram:ad_telegram-ad-intake`, `webapp:webapp-edit-form`).
 3. Answer strictly from that skill's content.
 
 Do NOT answer from memory — always open the matching skill first. Each area has a big-picture
-overview skill to start from when the question is general: `call:obzvon-guide` for Calling,
-`potential:pipeline-guide` for Potential.
+overview skill to start from when the question is general: `call:call-obzvon-guide` for Calling,
+`potential:potential-pipeline-guide` for Potential.
 ```
-  Change NOTHING else in the file (verify with `git diff` that only this block moved).
+  (Substitute the exact Task-0 form if it differs.) Change NOTHING else in the file (verify
+  with `git diff` that only this block moved).
 - [ ] **Step 3: Materialize the committed skill copies** (one-time, from the canonical docs/
-  specs which STAY):
+  specs which STAY). Folder name = `<proj>-<stem>` (matches the LOCKED frontmatter `name:` so
+  it satisfies a folder==name rule — see T0; if T0 proved folder `<stem>` also loads, either is
+  fine but use `<proj>-<stem>` for safety/consistency with the drift-lock below):
 ```bash
 for proj in call potential qa webapp ad_telegram lab; do
   for f in docs/$proj/*.md; do
     stem="$(basename "$f" .md)"
-    mkdir -p "ai/surfaces/qa-assistant/$proj/skills/$stem"
-    cp "$f" "ai/surfaces/qa-assistant/$proj/skills/$stem/SKILL.md"
+    mkdir -p "ai/surfaces/qa-assistant/$proj/skills/$proj-$stem"
+    cp "$f" "ai/surfaces/qa-assistant/$proj/skills/$proj-$stem/SKILL.md"
   done
 done
 git add ai/surfaces/qa-assistant
@@ -764,19 +807,19 @@ def _docs_specs(proj: str) -> set[str]:
 def test_every_docs_spec_has_a_verbatim_committed_skill_copy() -> None:
     for proj in QA_SKILL_PROJECTS:
         for stem in _docs_specs(proj):
-            skill = _QA / proj / "skills" / stem / "SKILL.md"
-            assert skill.is_file(), f"missing committed skill copy for {proj}/{stem}"
+            skill = _QA / proj / "skills" / f"{proj}-{stem}" / "SKILL.md"
+            assert skill.is_file(), f"missing committed skill copy for {proj}-{stem}"
             assert skill.read_text(encoding="utf-8") == (
                 _DOCS / proj / f"{stem}.md"
-            ).read_text(encoding="utf-8"), f"{proj}/{stem} skill drifted from docs spec"
+            ).read_text(encoding="utf-8"), f"{proj}-{stem} skill drifted from docs spec"
 
 
 def test_no_extra_skill_dirs_beyond_docs_specs() -> None:
     for proj in QA_SKILL_PROJECTS:
-        proj_root = _QA / proj / "skills"
-        committed = {p.name for p in proj_root.iterdir() if p.is_dir()}
-        assert committed == _docs_specs(proj), (
-            f"{proj} skill set drifted: {committed ^ _docs_specs(proj)}"
+        committed = {p.name for p in (_QA / proj / "skills").iterdir() if p.is_dir()}
+        expected = {f"{proj}-{stem}" for stem in _docs_specs(proj)}
+        assert committed == expected, (
+            f"{proj} skill set drifted: {committed ^ expected}"
         )
 ```
 
