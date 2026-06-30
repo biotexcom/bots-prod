@@ -2,11 +2,11 @@
 
 **Backlog row:** `docs/development/backlog.md` → §infra → "DOCS-REORG".
 **Design:** `docs/development/plans/2026-06-30-docs-reorg-design.md` (READ FIRST — the full spec; §3 is the change-list completeness gate, §4.1–4.6 the verbatim edits, §5 Grill, §6 self-review).
-**Plan:** — not written yet.
+**Plan:** `docs/development/plans/2026-06-30-docs-reorg.md` (READ FIRST — the 9-task TDD plan; §"Path mapping reference" + §"Self-verify" are the load-bearing parts).
 
 ## Checklist
 - [x] Design · commit `6e4db8b0`
-- [ ] Plan · commit `<hash>`
+- [x] Plan · commit `4e6363a8`
 - [ ] Execute · commit `<hash>`
 - [ ] Post-work · commit `<hash>`
 
@@ -36,28 +36,32 @@ runtime reads `ai/`, never `docs/`, so ZERO behaviour change.
   obligation lives in always-loaded `process.md` + the 3 skills). Also fix CLAUDE.md's stale path line ~57.
 - **skill-creator** is mandatory ONLY for triggered SKILL.md (i.e. inside `dev-manager-skill`), used narrowly
   for description + triggering; brains/rules don't trigger → no skill-creator.
+- **Cross-link repoint = IN (owner, 2026-06-30, Variant 2).** Fix the broken links INSIDE every relocated file
+  (system→system, libs→mirror, manager-twin→`ai/` skill, root logging-events→libs mirror) — plan rules 1–5 +
+  the grep gate. **`webapp/.claude/rules/webapp-dev-plan.md` = UNTOUCHED** (owner: separate concern, not even a
+  proposal). Active `lab3` hand-off cross-links ARE repointed (Task 9, pre-authorised `docs/development/`).
 
-## SCOPE of next step (Plan)
-Write the TDD step-plan `docs/development/plans/2026-06-30-docs-reorg.md`. Batch it (run the suite after each):
-1. Move system specs → `docs/system/apps/<proj>/**` (per §3 row 1 + §4.1 tree); move `docs/libs/**` →
-   `docs/system/libs/<mirror>` (§4.1 table); move root `logging-events.md` into the libs mirror.
-2. Delete the 31 flat manager specs (§4.1 list).
-3. `scripts/` (§4.2) + `dev-setup.md` (§4.3 full text) + `.gitignore` (§4.4).
-4. Create the 3 skill files from §4.5.1–4.5.3 — **UN-ESCAPE the inner fences** (see GOTCHAS).
-5. Wiring (§4.6 a–d, Variant B) + CLAUDE.md removal + line-57 fix.
-6. **Test retarget/rewrite (§4.6e + §3 row 8) — the hard part:** the 6 `tests/libs/docs/*` drift-locks +
-   the functional `tests/lab/test_logging_events.py:19` + comment refs (panels.py, report templates ×6,
-   test_render.py, test_compute_finale_preconditions.py). Retarget manager-skill locks `docs/<proj>/` →
-   `ai/surfaces/qa-assistant/**/SKILL.md`; retarget `test_docs_system_structure` paths → `docs/system/apps/`;
-   keep every lock's non-empty FLOOR (else green-on-empty); repoint "CLAUDE.md § …" citations → `dev-manager-skill`.
-7. Skill audit trail (read/skip with proof per `dev-plan`).
+## SCOPE of next step (Execute)
+Implement `docs/development/plans/2026-06-30-docs-reorg.md` task-by-task (inline TDD, subagents FORBIDDEN),
+suite green + checkpoint commit after EACH. Task order (chosen for green-after-each):
+1. Retarget the 4 manager-skill content locks `docs/<proj>/` → `ai/.../SKILL.md` (+ citation repoint). Stays green.
+2. Delete the `ai==docs` mirror lock (`test_qa_skills_mirror_docs.py`).
+3. Rewrite `test_docs_system_structure.py` to the `docs/system/{apps,libs}` tree → RED (intended).
+4. `git mv` system+libs specs into `docs/system/` + repoint internal cross-links (rules 1–5 + gate) +
+   functional test + 6 code-comment refs → structure lock GREEN, full suite green.
+5. Delete the 31 flat manager specs (+ flat-gone floor).
+6. `scripts/` fold → `dev-setup.md` (§4.3 verbatim) + compose comments + `.gitignore` + pyproject + intake.md.
+7. Create the 3 skills (§4.5.1–4.5.3) — **UN-ESCAPE fences** (grep `\x60{3}` == 0).
+8. Wiring (§4.6 a–d) + CLAUDE `## Spec sync` deletion + line-57 fix.
+9. Repoint the active `lab3` hand-off cross-links.
+Then run `/prove-pure-move <pre-phase commit> md` (this is a move WITH intended link edits, NOT a pure move —
+eyeball every diff is a path-string repoint), `dev-execute §6` self-audit, set `NEXT: Post-work`, commit, `/clear`.
 
-## READ-FIRST (Plan session)
-1. `docs/development/plans/2026-06-30-docs-reorg-design.md` — the full design (esp. §3 list, §4.1 tree,
-   §4.5 skills, §4.6 wiring, §5 Grill).
-2. `.claude/rules/process.md` + the `dev-plan` skill — the cycle + plan checklist (read in full).
-3. `tests/libs/docs/*.py` — the 6 drift-locks being rewritten (the riskiest work; understand each before planning).
-4. `ai/surfaces/qa-assistant/**/skills/*/SKILL.md` — the new target of the manager-skill locks.
+## READ-FIRST (Execute session)
+1. `docs/development/plans/2026-06-30-docs-reorg.md` — the 9-task plan (Path-mapping reference + Self-verify are load-bearing).
+2. `docs/development/plans/2026-06-30-docs-reorg-design.md` — §4.1 tree, §4.3 dev-setup text, §4.5.1–4.5.3 skill bodies (verbatim source for Task 7), §4.6 wiring.
+3. `.claude/rules/process.md` + the `dev-execute` skill — read in full before acting.
+4. A sample `ai/.../skills/call-access/SKILL.md` — the retarget target shape (frontmatter `name:` == folder name; banner present).
 
 ## GOTCHAS
 - **Fence un-escape (Execute).** The 3 skills in §4.5.1–4.5.3 sit in ` ```markdown ` blocks with inner
@@ -80,11 +84,23 @@ Write the TDD step-plan `docs/development/plans/2026-06-30-docs-reorg.md`. Batch
   `docs/<proj>` ref.
 - **Owner-authorized restructure.** This phase edits `.claude/rules/*`, `.claude/skills/*`, `CLAUDE.md` —
   allowed ONLY because the owner authorized this restructure. Stay within the §3/§4 change-list.
+- **Verified at Plan (don't re-derive):** all 31 flat specs are byte-identical to their `ai/.../SKILL.md`
+  (so retargeting locks to `ai/` stays green); every ai SKILL `name:` == its folder name (`<proj>-<stem>`) +
+  has the STRICT-RULE banner; NO build/setup `.sh` reads `docs/` (the ONLY functional doc-ref is
+  `tests/lab/test_logging_events.py:19`). Baseline `pytest tests/libs/docs` = 46 passed.
+- **Frontmatter-name lock change (Task 1, easy to miss):** retargeted `flat_clean` must compare `name:` to the
+  SKILL's PARENT FOLDER name (file is always `SKILL.md`, stem="SKILL"), NOT `f.stem`. Assert `name == f.parent.name`.
+- **Two project tuples in `flat_clean` (preserve exactly):** content scan over 5 (`_PROJECTS`, lab EXCLUDED);
+  floor/frontmatter/500-line over 6 (`_SKILL_PROJECTS`, lab included). Do NOT change coverage; only the root.
+- **lab-operator.md / document-reader.md in the lab3 hand-off were ALREADY dead** (brains live in `ai/`, never
+  existed under `docs/lab/system/normalizer/` or `docs/libs/vision/`) → Task 9 points them at `ai/...CLAUDE.md`.
+- **Stale-ref gate is the proof for Variant 2:** `grep -rnE 'docs/(…proj…)/|docs/libs/|docs/logging-events\.md'
+  docs/system/` MUST be empty; new paths read `docs/system/apps/<proj>/` (substring `apps/<proj>/`, not `docs/<proj>/`).
 
 ## NEXT
-**Plan** (owner has signed off the design) — read the design + `process.md` in main context (no subagents),
-invoke `dev-plan` → `docs/development/plans/2026-06-30-docs-reorg.md` with the batched move/skill/wiring/test
-tasks + skill audit trail. Then tick Plan here (+ commit hash) and re-aim this hand-off at Execute.
+**Execute** — invoke `dev-execute`, implement `docs/development/plans/2026-06-30-docs-reorg.md` task-by-task
+(inline TDD, suite green + commit after each), then `/prove-pure-move md` + the §6 self-audit, set
+`NEXT: Post-work`, commit, `/clear`.
 
 ## OUT of scope
 Behaviour/code-logic changes · the `apps/` code move + `deployment/{prod,dev}` split (own phase) · `libs/`
