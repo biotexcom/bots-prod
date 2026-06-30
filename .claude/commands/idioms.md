@@ -4,7 +4,7 @@ Python idioms audit: anti-patterns, non-idiomatic code, missing modern Python 3.
 
 $ARGUMENTS — file, directory, or description of what to check.
 
-If no argument — scan all production Python files (`call_bot/**/*.py`), excluding `tests/`.
+If no argument — scan all production Python files (`apps/**/*.py`), excluding `tests/`.
 
 ## Preparation
 

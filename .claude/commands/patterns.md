@@ -4,7 +4,7 @@ Audit code for design pattern anti-patterns: God classes, unnecessary abstractio
 
 $ARGUMENTS — file, directory, or description of what to check.
 
-If no argument given — check ALL production Python files (`call_bot/**/*.py`).
+If no argument given — check ALL production Python files (`apps/**/*.py`).
 
 ## Steps
 

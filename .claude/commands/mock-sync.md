@@ -4,7 +4,7 @@ Verify mock_server matches current aiogram version and Telegram Bot API. Fix dis
 
 Always checks:
 - `tests/mock_server/` — all mock server code
-- `call_bot/` — all production code using Telegram Bot API
+- `apps/call_bot/` — all production code using Telegram Bot API
 - `pyproject.toml` — current aiogram version
 
 ## Steps
@@ -25,7 +25,7 @@ If Context7 insufficient — web search for:
 
 ### 3. Collect production API usage
 
-Scan all `call_bot/**/*.py` for Telegram Bot API calls:
+Scan all `apps/call_bot/**/*.py` for Telegram Bot API calls:
 - `bot.send_message`, `bot.edit_message_text`, `bot.delete_message`
 - `bot.answer_callback_query`, `bot.send_document`, `bot.send_photo`
 - `bot.set_my_commands`, `bot.set_my_name`, `bot.set_my_description`

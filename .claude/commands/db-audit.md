@@ -4,7 +4,7 @@ Database audit: indexes, query patterns, schema types, N+1 detection.
 
 Always scans:
 - All migration files: `db/migrations/*.sql`
-- All repository files: `call_bot/repositories/*.py`
+- All repository files: `apps/call_bot/repositories/*.py`
 
 $ARGUMENTS — optional focus area (e.g., "indexes", "queries", "types"). If no argument — run full audit.
 

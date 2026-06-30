@@ -14,7 +14,7 @@ Read skill `~/.claude/skills/python-testing-strategies/SKILL.md` and the testing
 
 ```bash
 # List all features
-ls call_bot/features/
+ls apps/call_bot/features/
 
 # List existing scenario tests
 ls tests/scenarios/ 2>/dev/null || echo "No scenarios dir"
