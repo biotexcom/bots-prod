@@ -5,7 +5,7 @@ import re
 from pathlib import Path
 
 _HANDLERS = Path("potential/features/potential_pipeline/handlers")
-_RULES_TABLE = Path("docs/potential/system/normalizer/potential-normalizer-actions.md")
+_RULES_TABLE = Path("ai/surfaces/potential-normalizer/.claude/rules/4-actions.md")
 
 
 def _call_sites() -> list[Path]:

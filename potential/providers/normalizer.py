@@ -45,6 +45,8 @@ class NormalizerProvider(Provider):
         # same Opus model, one memory per manager-person.
         mgr = NormalizerProcessManager(
             cwd=settings.potential_normalizer_project_path,
+            brain_dir=settings.potential_normalizer_project_path,
+            disallowed_tools=("Edit", "Write", "Bash", "NotebookEdit", "Read"),
             model=MODEL_OPUS,
             session_store=RedisSessionStore(r, surface="norm"),
         )
@@ -61,6 +63,8 @@ class TreatmentNormalizerProvider(Provider):
     ) -> AsyncIterator[TreatmentNormalizerProcessManager]:
         mgr = TreatmentNormalizerProcessManager(
             cwd=settings.potential_normalizer_project_path,
+            brain_dir=settings.potential_normalizer_project_path,
+            disallowed_tools=("Edit", "Write", "Bash", "NotebookEdit", "Read"),
             model=MODEL_OPUS,
             session_store=RedisSessionStore(r, surface="norm"),
         )

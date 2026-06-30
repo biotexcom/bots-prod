@@ -640,6 +640,17 @@ def test_normalizer_brain_relocated_to_ai() -> None:
             session_store=RedisSessionStore(r, surface="norm"),
         )
 ```
+- [ ] **Step 3b (Execute divergence, plan undercounted — added 2026-06-30):** TWO more
+  drift-locks read the normalizer brain by its OLD path (Q8 missed both):
+  (i) `tests/potential/flows/test_advisor_wiring_drift.py` hard-codes
+  `_RULES_TABLE = Path("docs/potential/system/normalizer/potential-normalizer-actions.md")`
+  → repoint to `Path("ai/surfaces/potential-normalizer/.claude/rules/4-actions.md")`.
+  (ii) `tests/potential/test_normalizer_prompt_no_confirm_line.py` reads the stale gitignored
+  BUILT bundle `parents[2] / "potential-normalizer"` (`.claude/rules/potential-normalizer-
+  formatting.md` / `-examples.md`) — it was silently FALSE-GREEN on stale build output. Repoint
+  `_ROOT` to `parents[2] / "ai" / "surfaces" / "potential-normalizer"` and the rule files to
+  `1-formatting.md` / `3-examples.md` so it guards the real brain. Both are pure path repoints;
+  files are byte-identical (git mv), assertions unchanged.
 - [ ] **Step 4: Delete the dead script + its test:**
 ```bash
 git rm scripts/setup_potential_normalizer.sh tests/libs/scripts/test_setup_potential_normalizer.py

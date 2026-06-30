@@ -9,10 +9,10 @@ from __future__ import annotations
 
 from pathlib import Path
 
-_ROOT = Path(__file__).resolve().parents[2] / "potential-normalizer"
+_ROOT = Path(__file__).resolve().parents[2] / "ai" / "surfaces" / "potential-normalizer"
 _CLAUDE_MD = _ROOT / "CLAUDE.md"
-_FORMATTING = _ROOT / ".claude" / "rules" / "potential-normalizer-formatting.md"
-_EXAMPLES = _ROOT / ".claude" / "rules" / "potential-normalizer-examples.md"
+_FORMATTING = _ROOT / ".claude" / "rules" / "1-formatting.md"
+_EXAMPLES = _ROOT / ".claude" / "rules" / "3-examples.md"
 
 
 def test_claude_md_does_not_instruct_confirmation_suffix() -> None:
