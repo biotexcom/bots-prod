@@ -11,7 +11,7 @@
 # and point the server at it with --dir. Run as the host uid so the host app can
 # read AND unlink the files.
 #
-# Bring up:   docker compose --env-file .env.test -f deployment/compose.dev.yaml up -d
+# Bring up:   docker compose --env-file .env.test -f deployment/dev/compose.dev.yaml up -d
 # One-time dev-bot logOut + full runbook: .claude/rules/dev-setup.md
 #   (§"Local Bot API server (dev — optional)").
 # ===========================================

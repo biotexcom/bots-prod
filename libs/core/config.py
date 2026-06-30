@@ -53,7 +53,7 @@ class LabBindingConfig(BaseModel):
     bot_api_base_url: str = ""
     # LAB2c: the local Bot API server's work dir (where it stores downloaded
     # files). Prod = the shared-volume path; dev overrides via LAB__BOT_API_WORK_DIR
-    # to the identical home-dir bind-mount path (see deployment/compose.dev.yaml).
+    # to the identical home-dir bind-mount path (see deployment/dev/compose.dev.yaml).
     # The orphan sweep prunes stale files under this root. Pydantic coerces the env
     # string to Path (no existence check — the dir is absent in cloud/test).
     bot_api_work_dir: Path = Path("/var/lib/telegram-bot-api")

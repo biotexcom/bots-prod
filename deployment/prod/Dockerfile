@@ -80,6 +80,6 @@ COPY --link --from=build --chown=1001:1001 /app .
 USER app
 
 # Smoke test — catch broken imports at build time
-RUN python -V && python -Ic "import call_bot"
+RUN python -V && python -Ic "import apps.call_bot"
 
 CMD ["uvicorn", "main:create_app", "--factory", "--host", "0.0.0.0", "--port", "8080", "--loop", "uvloop", "--timeout-graceful-shutdown", "25"]

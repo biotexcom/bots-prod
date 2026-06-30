@@ -93,4 +93,4 @@ filterwarnings = [
 ]
 
 [tool.hatch.build.targets.wheel]
-packages = ["call_bot", "libs", "potential", "qa"]
+packages = ["apps", "libs"]

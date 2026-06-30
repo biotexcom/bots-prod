@@ -64,7 +64,7 @@ jobs:
         uses: docker/build-push-action@v6
         with:
           context: .
-          file: deployment/Dockerfile
+          file: deployment/prod/Dockerfile
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
@@ -94,9 +94,9 @@ jobs:
           host: ${{ secrets.EC2_HOST }}
           username: ${{ secrets.EC2_USER }}
           key: ${{ secrets.EC2_SSH_KEY }}
-          source: deployment/compose.yaml,deployment/Caddyfile,deployment/backup/backup.sh,deployment/backup/restore-test.sh
+          source: deployment/prod/compose.yaml,deployment/prod/Caddyfile,deployment/prod/backup/backup.sh,deployment/prod/backup/restore-test.sh
           target: /opt/bots-prod
-          strip_components: 1
+          strip_components: 2
 
       - name: Deploy
         uses: appleboy/ssh-action@v1.2.0
