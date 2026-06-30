@@ -2,11 +2,11 @@
 
 **Backlog row:** `docs/development/backlog.md` → §infra → "REPO-ARCH: restructure-finalize".
 **Design:** `docs/development/plans/2026-06-30-restructure-finalize-design.md` (READ FIRST — full spec: §3 17-item overview, §4 detail incl. fixture/compose/.env/rule text, §5 pre-mortem, §4.16 deploy gate).
-**Plan:** — not written yet.
+**Plan:** `docs/development/plans/2026-06-30-restructure-finalize.md` (READ FIRST — zero-context TDD step-plan; 8 tasks, exact code/commands; `## Self-verify (gate — Plan)` block = PASS).
 
 ## Checklist
 - [x] Design · commit `3e239eb9`
-- [ ] Plan · commit `<hash>`
+- [x] Plan · commit `e6a905d5`
 - [ ] Execute · commit `<hash>`
 - [ ] Post-work · commit `<hash>`
 
@@ -23,37 +23,31 @@ The LAST phase of the 5-step repo restructure (libs → apps → docs → ai →
 - **Deploy scope = the 5-phase refactor delta ONLY** — no prod hardening/secrets/scaling. "Minimal" = minimal change, FULL verification (§4.16 is the exhaustive gate).
 - `pyproject` `packages` already set to `["apps","libs"]` by owner (2026-06-30) → W2 #12 is verify-only.
 
-## SCOPE of next step — what the PLAN session must WRITE
-Write the zero-context TDD step-plan `docs/development/plans/2026-06-30-restructure-finalize.md` (via `dev-plan` / `superpowers:writing-plans`). It must task, each as a RED→GREEN step with exact files + commands:
-1. **`deployment/dev/compose.test.yaml`** (design §4.6) + `.env.test` add `DATABASE_TEST_URL`/`DATABASE_TEST_ADMIN_URL` → `:5433`.
-2. **Per-worker DB template fixture** in `tests/conftest.py` (design §4.1): `_ensure_template_built` (advisory-lock + EXISTS gate, migrate once into `bots_test_template`, close all conns), `worker_db_url` clone/drop per `worker_id` (handle `"master"` for `-n0`), pool reads it (§4.2). Drop the now-redundant `run_migrations(test_pool)` calls in the scenario/lab conftests.
-3. **`delete_call_bot_data` → `TRUNCATE … RESTART IDENTITY CASCADE`** (§4.4), keep EXISTS guard.
-4. **Delete `xdist_group("call_bot_db")`** across the 74 modules (grep the exact list at Plan: `grep -rl 'call_bot_db' tests/`) + `pyproject` `addopts`: `loadgroup → worksteal` + add `asyncio_default_fixture_loop_scope = "session"` (§4.3/§4.5).
-5. **Conftest pre-check** that skips DB tests with a clear message if `:5433` is down (§4.6).
-6. **Reliability gate** — full suite green at `-n16` ×≥5; record the 3 `owner_report` fails as pre-existing (§4.8).
-7. **W2 tree/config** — `others/` + move `contacts/other.csv` + Hypothesis-DB redirect + delete caches (§4.9); `.gitignore`/`.dockerignore` (§4.10–11); `BASE_DIR` → `parents[2]` (§4.13); verify `pyproject` packages (§4.12).
-8. **W2 deploy verify** — Dockerfile `COPY apps/` + no build-script phase + compose paths (§4.14); write `deployment/CLEANUP-ON-DEPLOY.md` (§4.15); the §4.16 cross-phase checklist as the acceptance.
-9. **Owner-governed rule edit** — add the §4.18 verbatim block to `.claude/rules/dev-setup.md` + pointer in `testing.md` (authorized 2026-06-30).
-10. **Skill audit trail** (read/skip with proof per `dev-plan`). Re-grep all reference counts against the landed `apps/` layout (the 74-count + import sites may shift).
+## SCOPE of next step — what the EXECUTE session does
+Implement `docs/development/plans/2026-06-30-restructure-finalize.md` task-by-task via `dev-execute` (main context, NO subagents). 8 tasks, each ending in an explicit gate; commit per green task (pre-authorized). Order: **T1** test-PG container + `.env.test` + pre-check → **T2 [ATOMIC, one commit]** per-worker template fixture + `test_pool` repoint + drop 7 fixture `run_migrations` + TRUNCATE + `loop_scope=session` + delete every `xdist_group` + `worksteal` → **T3** reliability gate (`-n16` ×5) + id-audit → **T4–6 [P]** `others/`+ignore files / `BASE_DIR` / packaging+deploy verify+runbook → **T7** §4.16 acceptance gate → **T8 [P]** owner-authorized `dev-setup.md` container block. The plan carries the exact code/compose/YAML/commands — follow it; do not re-derive.
 
-## READ-FIRST (Plan session)
-1. `docs/development/plans/2026-06-30-restructure-finalize-design.md` — the spec; §4 has the exact code/compose/.env/rule text to turn into steps.
-2. `.claude/rules/process.md` + the `dev-plan` skill — current cycle + plan checklist.
-3. `tests/conftest.py` (session pool, `cleanup_pg`, helpers) + `tests/apps/{call_bot,potential,lab}/scenarios/conftest.py` + `tests/apps/lab/conftest.py` (the `run_migrations` call sites that move into the template) — under the LANDED `apps/` layout.
-4. `.claude/rules/testing.md` (xdist_group / cleanup_pg / e2e contracts) + `.claude/rules/database.md` (pool min/max) + `.claude/rules/dev-setup.md` (where the container runbook goes).
+## READ-FIRST (Execute session)
+1. `docs/development/plans/2026-06-30-restructure-finalize.md` — the step-plan (READ IN FULL; it has the exact fixture code, the marker-deletion recipe, and every gate).
+2. `docs/development/plans/2026-06-30-restructure-finalize-design.md` — the spec behind it (§4 detail, §5 pre-mortem).
+3. `.claude/rules/process.md` + the `dev-execute` skill — cycle + execute checklist (TDD, commit-per-task, EXECUTE-time `tighten-types`/`try-except` audits on the code you write).
+4. **Bring the container up FIRST** — `docker compose -f deployment/dev/compose.test.yaml up -d --wait` exists only AFTER T1; until then the suite still runs on the native PG. From T2 on, every test run needs `:5433` up.
 
-## GOTCHAS
-- **Atomicity** — the `xdist_group` deletion and the per-worker-DB fixture ship in the SAME step; never split (races).
-- **`CREATE … TEMPLATE` fails if any connection is open on the template** — the builder must close its migrate/admin conns before any worker clones.
-- **Connection budget** — 16 × pool-max + e2e/admin must stay under `max_connections=300`; if a worker count > 16 is chosen, recheck.
-- **`-n0` debugging** must keep working → `worker_id=="master"` → plain `bots_test`.
-- **`asyncio_default_fixture_loop_scope="session"`** — audit for stray `asyncio.run`/`new_event_loop()` in fixtures before flipping; full-suite gate.
-- **CI tmpfs** — GitHub Actions `services:` can't cleanly tmpfs-mount; run `pg-test` as an explicit `docker run --tmpfs` step (or accept durability-off-without-tmpfs in CI). CI cores 2–4 → smaller parallel win, tmpfs multiplier still applies.
-- **3 `owner_report` fails are PRE-EXISTING** (fail at `-n0`, 1.5 s) — NOT this phase's regression; do not fix here, do not let them mask a real new failure.
-- **Apps-move must be fully landed** — if any `from call_bot…` still resolves at root, the fixture imports will break; the §4.16 grep is the guard.
+## GOTCHAS (incl. what Plan discovered)
+- **Execute precondition (LOCKED #1):** start Execute only AFTER gemini-reviewer has fully landed. As the FIRST Execute step, re-run the §4.16 grep + `grep -rln 'xdist_group' tests/` (Plan counted **74** `call_bot_db` + **1** `xdist_group("db")` on `tests/libs/test_migrate.py`, both deleted in T2) — if gemini-reviewer added DB test modules/markers, fold them into T2 before running. Reference counts are current as of 2026-06-30 against the landed `apps/` layout.
+- **Owner decision (2026-06-30): "go by the design" — NO deviations.** The broad `run_migrations` cleanup is NOT done: drop ONLY the **7** fixture-level calls T2 names; KEEP every migration-runner/assertion call (`test_migrate*`, `test_migration_*`, `test_data_migration`, `test_program_type_donor_migration`, `test_migrations_ad`) and every inline `run_migrations(test_pool)` — they are harmless idempotent no-ops on the pre-migrated clone (the advisory lock `77_000_001` is **per-database** → zero cross-worker contention; verified at Plan).
+- **Atomicity** — T2's `xdist_group` deletion + per-worker fixture + `worksteal` are ONE commit; never split (races). Verify after: `grep -rn 'xdist_group' tests/` → zero; `grep -rn 'pytestmark = \[\s*\]' tests/` → zero.
+- **Template rebuilds ONCE PER SESSION** (plan's fixture uses a `tmp_path_factory` shared marker, fresh each session + `pg_advisory_lock` race-gate) → a newly-added migration is auto-picked-up; NO "restart container after adding a migration" footgun. `-n0` (`worker_id=="master"`) always rebuilds fresh (no shared session dir) — handled explicitly in the fixture.
+- **`CREATE … TEMPLATE` needs ZERO conns on the source** — the builder closes the template pool before any clone; the per-worker clone runs inside the advisory lock (serialized, fast).
+- **TRUNCATE … CASCADE is FK-safe** — lab tables have NO FK path from `contacts` (lab_sends standalone; candidate_events' CASCADE FK dropped @005; `assigned_to` has no FK), so `cleanup_pg` cannot wipe lab data. `cleanup_lab` stays separate (DELETEs — unchanged).
+- **Connection budget** — 16 × `test_pool` max 5 = 80 + transient admin/template/fresh-db pools « `max_connections=300`. If worker count > 16, recheck.
+- **`asyncio_default_fixture_loop_scope="session"`** — if a red appears, suspect a stray `asyncio.run`/`new_event_loop()` in a fixture; the full-suite gate confirms.
+- **NO CI test job exists** (`.github/workflows/deploy.yml` = build+deploy on push `main` only). Wire NOTHING for CI; the design's CI notes are hypothetical-future (the dev-setup block in T8 records the future `docker run --tmpfs` approach).
+- **`BASE_DIR` → repo root** is behaviour-neutral (os.environ wins over `_env_file`; prod `.env` is dockerignored). Full-suite + `import main` gate (T5).
+- **3 `owner_report` fails are PRE-EXISTING** (fail at `-n0`, ~1.5 s) — NOT a regression; don't fix, don't let them mask a new red.
+- **Owner-governed edits** — T8 is the ONLY one (`dev-setup.md` + `testing.md` pointer, authorized 2026-06-30). `git diff --name-only` must show no other `.claude/**` / `CLAUDE.md` / settings change.
 
 ## NEXT
-**Plan** — invoke `dev-plan` (`superpowers:writing-plans`) → write `docs/development/plans/2026-06-30-restructure-finalize.md` per the SCOPE above, self-verify, then tick Plan here (+ commit hash) and re-aim this hand-off at Execute.
+**Execute** — invoke `dev-execute` → implement `docs/development/plans/2026-06-30-restructure-finalize.md` task-by-task (commit per green task), then tick Execute here (+ final commit hash) and re-aim this hand-off at Post-work. **Precondition: gemini-reviewer fully landed** (re-grep first).
 
 ## OUT of scope
 Bot behaviour change · the actual prod deploy + any server action (the runbook is written, not run) · the `apps/` move & gemini-reviewer builds (their own phases) · fixing the `owner_report` trio · general prod hardening/secrets/scaling · `UNLOGGED` tables · adopting testcontainers/pytest-postgresql wholesale.
