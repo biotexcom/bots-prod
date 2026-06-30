@@ -4,6 +4,7 @@ import asyncio
 import contextlib
 from collections.abc import AsyncGenerator, Callable
 from dataclasses import dataclass
+from pathlib import Path
 from typing import TYPE_CHECKING, Any, Literal, cast
 
 import structlog
@@ -22,7 +23,7 @@ from libs.llm.engine.redis_session_store import RedisSessionStore
 from libs.llm.mcp import build_assistant_server
 
 if TYPE_CHECKING:
-    from claude_agent_sdk.types import SessionStore
+    from claude_agent_sdk.types import SessionStore, SystemPromptPreset
 
     from libs.llm.mcp import ToolContext
 
@@ -63,15 +64,37 @@ def _map_tools(tools: str) -> list[str] | ToolsPreset:
     return [t.strip() for t in tools.split(",")]
 
 
+def _read_brain(brain_dir: str, common: tuple[str, ...]) -> str:
+    """Assemble a surface's brain into one system-prompt string: its
+    `CLAUDE.md`, then each `sorted(.claude/rules/*.md)`, then each named common
+    fragment — joined by blank lines. A missing `CLAUDE.md` fails loud
+    (`FileNotFoundError`); there is no silent empty-prompt fallback."""
+    base = Path(brain_dir)
+    parts = [(base / "CLAUDE.md").read_text(encoding="utf-8")]
+    rules_dir = base / ".claude" / "rules"
+    if rules_dir.is_dir():
+        parts.extend(
+            p.read_text(encoding="utf-8") for p in sorted(rules_dir.glob("*.md"))
+        )
+    parts.extend(Path(c).read_text(encoding="utf-8") for c in common)
+    return "\n\n".join(parts)
+
+
 class ClaudeProcessManager:
     __slots__ = (
         "_active",
+        "_brain_dir",
+        "_common",
         "_cwd",
+        "_disallowed",
         "_max_turns",
         "_model",
         "_pending_stops",
         "_pool",
+        "_skills_roots",
         "_store",
+        "_system_prompt",
+        "_system_prompt_mode",
         "_tools",
     )
 
@@ -84,6 +107,11 @@ class ClaudeProcessManager:
         model: ClaudeModel = MODEL_SONNET,
         session_store: RedisSessionStore | None = None,
         pool: ClaudePool = DEFAULT_POOL,
+        brain_dir: str | None = None,
+        common: tuple[str, ...] = (),
+        skills_roots: tuple[str, ...] = (),
+        disallowed_tools: tuple[str, ...] = (),
+        system_prompt_mode: Literal["replace", "append"] = "replace",
     ) -> None:
         # `tools`: "" disables all tools (the eager-rules normalizer needs none),
         # "default" enables all, or a name list like "Skill". `max_turns=None`
@@ -92,12 +120,26 @@ class ClaudeProcessManager:
         # `pool` caps the CLI fleet for this surface group (design §2). The
         # DEFAULT_POOL default keeps every existing caller on the one shared cap
         # — behaviour-identical to the old module-global semaphore.
+        # `brain_dir=None` → legacy mode: the CLI loads the brain from `cwd` via
+        # its default setting-sources (today's behaviour, byte-identical). When
+        # set, the brain markdown is read at construction and injected as
+        # `system_prompt` with `setting_sources=[]` (full disk isolation),
+        # `skills_roots` → local plugins, `disallowed_tools` reproduces the
+        # surface's old `settings.json` deny list programmatically.
         self._cwd = cwd
         self._max_turns = max_turns
         self._tools = tools
         self._model = model
         self._store = session_store
         self._pool = pool
+        self._brain_dir = brain_dir
+        self._common = common
+        self._skills_roots = skills_roots
+        self._disallowed = disallowed_tools
+        self._system_prompt = (
+            _read_brain(brain_dir, common) if brain_dir is not None else None
+        )
+        self._system_prompt_mode = system_prompt_mode
         self._active: set[int] = set()
         self._pending_stops: set[asyncio.Task[None]] = set()
 
@@ -166,6 +208,39 @@ class ClaudeProcessManager:
             if server is not None:
                 mcp_servers["assistant"] = server
                 allowed_tools = names
+        if self._system_prompt is not None:
+            # Brain-injection mode (design §5): the surface's markdown becomes the
+            # system prompt and NOTHING loads from disk (`setting_sources=[]`), so
+            # the bot's own /app/CLAUDE.md can never leak in. `replace` swaps the
+            # whole prompt; `append` keeps the Claude-Code preset + appends.
+            sp: str | SystemPromptPreset = (
+                self._system_prompt
+                if self._system_prompt_mode == "replace"
+                else cast(
+                    "SystemPromptPreset",
+                    {
+                        "type": "preset",
+                        "preset": "claude_code",
+                        "append": self._system_prompt,
+                    },
+                )
+            )
+            return ClaudeAgentOptions(
+                model=self._model,
+                cwd=self._cwd,
+                max_turns=self._max_turns,
+                tools=_map_tools(self._tools),
+                system_prompt=sp,
+                setting_sources=[],
+                plugins=[{"type": "local", "path": r} for r in self._skills_roots],
+                skills="all" if self._skills_roots else None,
+                allowed_tools=allowed_tools,
+                disallowed_tools=list(self._disallowed),
+                mcp_servers=mcp_servers,
+                session_store=store,
+                resume=resume,
+                max_buffer_size=_MAX_BUFFER_SIZE,
+            )
         return ClaudeAgentOptions(
             model=self._model,
             cwd=self._cwd,

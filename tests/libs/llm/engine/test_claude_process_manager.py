@@ -97,6 +97,71 @@ async def test_options_map_skill_tools_and_no_turn_cap() -> None:
     assert cap["options"].tools == ["Skill"] and cap["options"].max_turns is None
 
 
+# ---- brain-source injection (T1) --------------------------------------------
+
+
+async def test_brain_dir_injects_system_prompt_and_isolation(tmp_path: Path) -> None:
+    (tmp_path / ".claude" / "rules").mkdir(parents=True)
+    (tmp_path / "CLAUDE.md").write_text("ROLE", encoding="utf-8")
+    fake, cap = _fake_query([_result()])
+    mgr = ClaudeProcessManager(
+        cwd=str(tmp_path),
+        brain_dir=str(tmp_path),
+        disallowed_tools=("Edit", "Write", "Bash", "NotebookEdit", "Read"),
+    )
+    with patch("libs.llm.engine.claude_process_manager.query", fake):
+        await _collect(mgr)
+    opts = cap["options"]
+    assert opts.system_prompt == "ROLE"
+    assert opts.setting_sources == []
+    assert opts.plugins == []
+    assert opts.skills is None
+    assert opts.disallowed_tools == ["Edit", "Write", "Bash", "NotebookEdit", "Read"]
+
+
+async def test_skills_roots_set_plugins_and_skills_all(tmp_path: Path) -> None:
+    (tmp_path / "CLAUDE.md").write_text("ROLE", encoding="utf-8")
+    fake, cap = _fake_query([_result()])
+    mgr = ClaudeProcessManager(
+        cwd=str(tmp_path),
+        brain_dir=str(tmp_path),
+        tools="Skill",
+        skills_roots=("/ai/qa/call", "/ai/qa/potential"),
+    )
+    with patch("libs.llm.engine.claude_process_manager.query", fake):
+        await _collect(mgr)
+    opts = cap["options"]
+    assert opts.plugins == [
+        {"type": "local", "path": "/ai/qa/call"},
+        {"type": "local", "path": "/ai/qa/potential"},
+    ]
+    assert opts.skills == "all"
+
+
+async def test_no_brain_dir_keeps_legacy_options() -> None:
+    fake, cap = _fake_query([_result()])
+    mgr = ClaudeProcessManager(cwd="/x")  # brain_dir=None
+    with patch("libs.llm.engine.claude_process_manager.query", fake):
+        await _collect(mgr)
+    assert cap["options"].system_prompt is None
+    assert cap["options"].setting_sources is None
+
+
+async def test_append_mode_wraps_brain_in_claude_code_preset(tmp_path: Path) -> None:
+    (tmp_path / "CLAUDE.md").write_text("ROLE", encoding="utf-8")
+    fake, cap = _fake_query([_result()])
+    mgr = ClaudeProcessManager(
+        cwd=str(tmp_path), brain_dir=str(tmp_path), system_prompt_mode="append"
+    )
+    with patch("libs.llm.engine.claude_process_manager.query", fake):
+        await _collect(mgr)
+    assert cap["options"].system_prompt == {
+        "type": "preset",
+        "preset": "claude_code",
+        "append": "ROLE",
+    }
+
+
 # ---- happy path / event surface ----------------------------------------------
 
 
