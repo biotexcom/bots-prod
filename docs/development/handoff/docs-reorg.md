@@ -117,11 +117,15 @@ restructure phase per the order libs→apps→docs→ai; check the backlog).
    real dangling runbook ref this phase (caught only by Execute's repo-wide grep, not Plan's enumeration).
    *Fix:* add `.env*` (and config templates generally) to that rule's reference-site checklist. *Re-run:* none.
    *Harden:* `/harden-skill dev-design` once amended.
-2. **`/prove-pure-move` rendered script has a bug.** The proof block ran `find "md" …` (the literal ext)
-   instead of `find "$1" …` (the worktree path) — so it would scan a nonexistent `md/` dir and FALSELY
-   print `IDENTICAL` (empty == empty). I ran a corrected version by hand this phase. *Fix:* restore
-   `find "$1"` and pass the ext list only to the `-name` filter. *Harden:* `/harden-skill prove-pure-move`
-   (ties to the prior pipefail-fix flag in memory).
+2. **`/prove-pure-move` `$1`-collision bug — FIXED this session (owner-authorized 2026-06-30).** Root
+   cause: the script's `extract()` used a bash positional `$1` for the worktree path, but Claude Code
+   substitutes the slash-command placeholders `$1..$9` into the command text BEFORE bash runs — so the
+   first arg (`md`) overwrote `$1`, making it `find "md"` → scan a nonexistent `md/` dir → FALSE
+   `IDENTICAL` (empty==empty). I ran a corrected version by hand during Execute, then (with owner go)
+   patched the command: `extract()` now takes the path via a named `$ROOT` (never substituted), set on
+   its own line before each call, with a comment so nobody reverts it. Verified: re-run reads the real
+   trees (baseline=22343 / head=18393 md lines), no false IDENTICAL. *Remaining (owner):* consider
+   `/harden-skill prove-pure-move` to lock it (ties to the prior pipefail-fix flag in memory).
 3. **Plan's `test_flat_manager_specs_deleted` snippet shipped >88-col lines** (3 × E501) — verbatim-copying
    a plan code block can introduce lint debt the task's own suite run won't catch (only `/lint` does).
    Minor; fixed inline (5e1f6dca). *Consider:* a note in `dev-plan` to keep embedded code ≤88 cols.

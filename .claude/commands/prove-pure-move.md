@@ -54,11 +54,16 @@ done
 filter_imports() {
   if [ "$EXTS" = "py" ]; then grep -vE '^[[:space:]]*(from|import)[[:space:]]'; else cat; fi
 }
-extract() { find "$1" \( "${NAMEARGS[@]}" \) -not -path '*/.venv/*' -not -path '*/__pycache__/*' -not -path '*/.git/*' -print0 \
+# NB: pass the root via $ROOT, NOT a positional $1 — Claude Code substitutes the
+# slash-command placeholders $1..$9 into this script BEFORE bash runs, so a literal
+# `$1` here would be overwritten by the first command arg (e.g. become `find "md"`)
+# and silently scan a nonexistent dir → false IDENTICAL. $ROOT is never substituted.
+extract() { find "$ROOT" \( "${NAMEARGS[@]}" \) -not -path '*/.venv/*' -not -path '*/__pycache__/*' -not -path '*/.git/*' -print0 \
   | xargs -0 grep -hE '.' 2>/dev/null \
   | filter_imports \
   | sed -E 's/^[[:space:]]+//; s/[[:space:]]+$//' | grep -vE '^$' | LC_ALL=C sort; }
-extract "$WT" > "$SP/base.txt"; extract "$PWD" > "$SP/head.txt"
+ROOT="$WT"; extract > "$SP/base.txt"
+ROOT="$PWD"; extract > "$SP/head.txt"
 echo "exts=$EXTS  baseline=$(wc -l <"$SP/base.txt")  head=$(wc -l <"$SP/head.txt")"
 # Capture-then-test (NOT `diff | grep || echo`): under `set -o pipefail` a differing
 # `diff` exits 1, which would fire the `|| echo IDENTICAL` even when grep matched —
