@@ -104,6 +104,5 @@ def test_manager_skills_have_no_russian_outside_ru_uz_tables(project: str) -> No
     assert not offenders, (
         f"Russian found OUTSIDE RU/UZ tables in {project} skills "
         '(skills must be English; on-screen strings belong in the "All strings" '
-        "table — see `dev-manager-skill`):\n"
-        + "\n".join(offenders)
+        "table — see `dev-manager-skill`):\n" + "\n".join(offenders)
     )

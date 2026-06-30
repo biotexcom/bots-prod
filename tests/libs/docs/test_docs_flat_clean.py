@@ -179,9 +179,7 @@ def test_flat_specs_have_skill_frontmatter() -> None:
             assert name.group(1) == expected, (
                 f"{f}: name must be '{expected}', got '{name.group(1)}'"
             )
-            assert expected.startswith(f"{proj}-"), (
-                f"{f}: folder must start '{proj}-'"
-            )
+            assert expected.startswith(f"{proj}-"), f"{f}: folder must start '{proj}-'"
             desc = re.search(r"^description:\s*(.+\S)\s*$", fm, re.MULTILINE)
             assert desc, (
                 f"{proj}/{f.parent.name}: frontmatter missing a non-empty 'description'"
