@@ -21,8 +21,8 @@ from datetime import date, datetime
 
 import pytest
 
-from call_bot.models.contact import Contact
-from call_bot.models.enums import City
+from apps.call_bot.models.contact import Contact
+from apps.call_bot.models.enums import City
 from libs.core.i18n import _lang_var
 from potential.features.potential_pipeline.render.sub_analyses_waiting import (
     build_sub_analyses_waiting_text,

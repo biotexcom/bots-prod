@@ -128,7 +128,7 @@ async def test_dispatch_by_track_a_kind(
 
 
 async def test_dispatch_contact_deleted_race_returns_silently() -> None:
-    from call_bot.errors import ContactNotFoundError
+    from apps.call_bot.errors import ContactNotFoundError
 
     cb = _callback()
     state = await _fsm()

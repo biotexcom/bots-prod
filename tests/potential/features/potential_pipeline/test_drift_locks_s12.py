@@ -193,7 +193,7 @@ def test_main_card_body_wraps_tracks_in_blockquote() -> None:
     """
     from datetime import UTC, date, datetime
 
-    from call_bot.models.contact import Contact
+    from apps.call_bot.models.contact import Contact
     from potential.features.potential_pipeline.render.main_card import (
         build_main_card_text,
     )
@@ -249,7 +249,7 @@ def test_main_card_escapes_html_metachars_in_contact_name() -> None:
     """Trainee-supplied `contact.name` with `<`/`>`/`&` must be HTML-escaped."""
     from datetime import UTC, datetime
 
-    from call_bot.models.contact import Contact
+    from apps.call_bot.models.contact import Contact
     from potential.features.potential_pipeline.render.main_card import (
         build_main_card_text,
     )
@@ -298,7 +298,7 @@ def test_render_main_card_passes_html_parse_mode_to_edit_message() -> None:
     from datetime import UTC, datetime
     from unittest.mock import AsyncMock, MagicMock, patch
 
-    from call_bot.models.contact import Contact
+    from apps.call_bot.models.contact import Contact
     from potential.features.potential_pipeline.render.main_card import (
         render_main_card,
     )

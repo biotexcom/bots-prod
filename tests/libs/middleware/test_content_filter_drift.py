@@ -29,7 +29,7 @@ from aiogram.fsm.state import State, StatesGroup
 from aiogram.fsm.storage.memory import MemoryStorage
 
 import potential.features.potential_pipeline.handlers as handlers_pkg
-from call_bot.features import auto_discover as discover_call_features
+from apps.call_bot.features import auto_discover as discover_call_features
 from libs.middleware import ContentFilterMiddleware
 from main import create_dp
 from potential.features import auto_discover as discover_potential_features

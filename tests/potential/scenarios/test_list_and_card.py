@@ -8,9 +8,9 @@ import asyncpg
 import pytest
 from fakeredis.aioredis import FakeRedis
 
-from call_bot.repositories.contact_phone_repo import ContactPhoneRepository
-from call_bot.repositories.contact_repo import ContactRepository
-from call_bot.repositories.redis_session import RedisTraineeSession
+from apps.call_bot.repositories.contact_phone_repo import ContactPhoneRepository
+from apps.call_bot.repositories.contact_repo import ContactRepository
+from apps.call_bot.repositories.redis_session import RedisTraineeSession
 from db.migrate import run_migrations
 from potential.features.potential_pipeline.render.list_view import (
     drain_pending_list_renders,

@@ -8,8 +8,8 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-from call_bot.models.contact import Contact
-from call_bot.models.enums import ContactStatus
+from apps.call_bot.models.contact import Contact
+from apps.call_bot.models.enums import ContactStatus
 from potential.models.card_data import PotentialCardData
 from potential.models.enums import (
     ReasonCode,

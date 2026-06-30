@@ -9,7 +9,7 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from call_bot.models.contact import Contact
+from apps.call_bot.models.contact import Contact
 from potential.models.analyses_state import AnalysesState
 from potential.models.candidate_event import CandidateEvent
 from potential.models.card_data import PotentialCardData

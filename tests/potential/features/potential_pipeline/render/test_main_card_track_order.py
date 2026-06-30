@@ -7,8 +7,8 @@ from datetime import UTC, date, datetime
 
 import pytest
 
-from call_bot.models.contact import Contact
-from call_bot.models.enums import City, ContactStatus
+from apps.call_bot.models.contact import Contact
+from apps.call_bot.models.enums import City, ContactStatus
 from libs.core.i18n import _lang_var
 from potential.features.potential_pipeline.render.main_card import (
     build_main_card_text,

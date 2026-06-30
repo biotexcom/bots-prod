@@ -63,7 +63,7 @@ async def test_stop_all() -> None:
 
 
 async def test_satisfies_protocol() -> None:
-    from call_bot.services.protocols import QATabHandler
+    from apps.call_bot.services.protocols import QATabHandler
 
     svc = QATabService(
         process_manager=AsyncMock(spec=ClaudeProcessManager),

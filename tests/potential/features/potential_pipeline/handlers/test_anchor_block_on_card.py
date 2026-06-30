@@ -7,8 +7,8 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import pytest
 from fakeredis.aioredis import FakeRedis
 
-from call_bot.repositories.redis_session import RedisTraineeSession
-from call_bot.services.main_message_service import MainMessageService
+from apps.call_bot.repositories.redis_session import RedisTraineeSession
+from apps.call_bot.services.main_message_service import MainMessageService
 from potential.features.potential_pipeline.callbacks import PotListOpen
 from potential.features.potential_pipeline.handlers.card import (
     handle_pot_card_back_to_list,

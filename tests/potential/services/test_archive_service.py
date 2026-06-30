@@ -16,7 +16,7 @@ from unittest.mock import AsyncMock, MagicMock
 import asyncpg
 import pytest
 
-from call_bot.repositories.protocols import ContactArchiveWriter
+from apps.call_bot.repositories.protocols import ContactArchiveWriter
 from potential.errors import ArchiveWriteError
 from potential.models.enums import EventType
 from potential.repositories.candidate_events_repo import CandidateEventsRepository

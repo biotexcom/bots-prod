@@ -27,18 +27,18 @@ from fakeredis import FakeServer
 from fakeredis.aioredis import FakeRedis
 from redis.asyncio import Redis
 
-from apps.qa.features import auto_discover as auto_discover_qa
-from apps.qa.providers import get_all_providers as get_qa_providers
-from apps.qa.repositories.redis_qa_session import RedisQASession
-from apps.qa.services.qa_tab_service import QATabService
-from call_bot.features import auto_discover as auto_discover_call_bot
-from call_bot.providers import get_all_providers as get_call_bot_providers
-from call_bot.services.protocols import (
+from apps.call_bot.features import auto_discover as auto_discover_call_bot
+from apps.call_bot.providers import get_all_providers as get_call_bot_providers
+from apps.call_bot.services.protocols import (
     CallHistoryReader,
     CallInitiator,
     QATabHandler,
 )
-from call_bot.services.unitalk_service import UnitalkService
+from apps.call_bot.services.unitalk_service import UnitalkService
+from apps.qa.features import auto_discover as auto_discover_qa
+from apps.qa.providers import get_all_providers as get_qa_providers
+from apps.qa.repositories.redis_qa_session import RedisQASession
+from apps.qa.services.qa_tab_service import QATabService
 from libs.core.config import Settings
 from libs.llm.engine.claude_process_manager import ClaudeProcessManager
 from libs.providers import get_libs_providers

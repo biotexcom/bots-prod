@@ -12,8 +12,8 @@ from aiogram.fsm.storage.memory import MemoryStorage
 from aiogram.types import CallbackQuery, User
 from fakeredis.aioredis import FakeRedis
 
-from call_bot.models.contact import Contact
-from call_bot.repositories.redis_session import RedisTraineeSession
+from apps.call_bot.models.contact import Contact
+from apps.call_bot.repositories.redis_session import RedisTraineeSession
 from potential.features.potential_pipeline.callbacks import (
     PotListOpen,
     PotListPage,
@@ -299,7 +299,7 @@ async def test_pot_list_open_contact_not_found_shows_popup(
     fake_bot: AsyncMock,
     fsm: FSMContext,
 ) -> None:
-    from call_bot.errors import ContactNotFoundError
+    from apps.call_bot.errors import ContactNotFoundError
 
     await trainee_session.save_main_msg_id(1, 123)
     card_fetcher = AsyncMock()

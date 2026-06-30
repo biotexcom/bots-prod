@@ -12,7 +12,7 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
-from call_bot.models.contact import Contact
+from apps.call_bot.models.contact import Contact
 from potential.errors import ArchiveWriteError
 from potential.features.potential_pipeline.handlers.archive.archive_flow import (
     ArchiveConfirmAction,

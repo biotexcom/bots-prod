@@ -8,7 +8,7 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from call_bot.models.contact import Contact
+from apps.call_bot.models.contact import Contact
 from potential.features.potential_pipeline.render.sub_analyses_waiting import (
     build_sub_analyses_waiting_text,
 )

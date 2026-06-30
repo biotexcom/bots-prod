@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from datetime import UTC, datetime
 
-from call_bot.models.contact import Contact
+from apps.call_bot.models.contact import Contact
 from potential.features.potential_pipeline.render.main_card import (
     _action_btn_style,
     _is_doctor_rejected,

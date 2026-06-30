@@ -24,9 +24,9 @@ from fakeredis import FakeServer
 from fakeredis.aioredis import FakeRedis
 from redis.asyncio import Redis
 
+from apps.call_bot.providers.manager import ManagerProvider
 from apps.lab.features import auto_discover as discover_lab
 from apps.lab.providers import get_all_providers as get_lab_providers
-from call_bot.providers.manager import ManagerProvider
 from db.migrate import run_migrations
 from libs.core.config import LabBindingConfig, Settings, get_settings
 from libs.providers import get_libs_providers

@@ -7,7 +7,7 @@ import re
 from pathlib import Path
 
 _GATE_SERVICE = Path("potential/services/obzvon_gate_service.py")
-_SWEEP = Path("call_bot/services/lock_sweep.py")
+_SWEEP = Path("apps/call_bot/services/lock_sweep.py")
 
 
 def test_recompute_emits_business_events() -> None:

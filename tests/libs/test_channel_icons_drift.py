@@ -14,7 +14,7 @@ _BANNED = re.compile(
 _MARKER_FILES = [
     "libs/templates/phone_block.py",
     "potential/features/potential_pipeline/render/formatting.py",
-    "call_bot/features/trainee/render_batch.py",
+    "apps/call_bot/features/trainee/render_batch.py",
 ]
 
 

@@ -26,7 +26,7 @@ from fakeredis.aioredis import FakeRedis
 
 from apps.ad_telegram.features import auto_discover as discover_ad
 from apps.ad_telegram.providers import get_all_providers as get_ad_providers
-from call_bot.providers.manager import ManagerProvider
+from apps.call_bot.providers.manager import ManagerProvider
 from db.migrate import run_migrations
 from libs.core.config import Settings, get_settings
 from libs.providers import get_libs_providers

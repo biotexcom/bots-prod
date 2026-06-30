@@ -1,8 +1,9 @@
 """Lab-operator intake DI (design §1.2) — the operator manager + LabIntakeService,
 plus the LIVE tool registration MED0 deferred.
 
-The module-top imports of `apps.lab.mcp_tools` and `libs.llm.mcp.tools.read_file` trigger
-their self-registration (MED0 ships neither live in prod; LAB2 is the first caller
+The module-top imports of `apps.lab.mcp_tools` and
+`libs.llm.mcp.tools.read_file` trigger their self-registration (MED0 ships
+neither live in prod; LAB2 is the first caller
 surface). `LabIntakeService` is APP-scoped because the MCP `record_analysis` tool
 resolves it from `ctx.container` = the APP parent AFTER the request closed (the
 MCP1 lesson) — its repository/operator/bot/redis are all reachable at APP scope.

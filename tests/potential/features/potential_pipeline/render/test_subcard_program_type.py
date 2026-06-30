@@ -29,7 +29,7 @@ def _lang() -> Generator[None]:
 
 
 def _card_with_program_type(program_type: str = "surrogate") -> PotentialCardData:
-    from call_bot.models.contact import Contact
+    from apps.call_bot.models.contact import Contact
     from potential.models.candidate_event import CandidateEvent
     from potential.models.enums import EventType
 

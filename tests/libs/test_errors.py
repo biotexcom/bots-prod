@@ -2,7 +2,7 @@
 
 import pytest
 
-from call_bot.errors import (
+from apps.call_bot.errors import (
     BatchExhaustedError,
     CallBotError,
     ContactNotFoundError,
@@ -137,6 +137,6 @@ class TestAccessDeniedErrorInLibs:
         assert issubclass(AccessDeniedError, BaseAppError)
 
     def test_same_class_as_call_bot(self) -> None:
-        from call_bot.errors import AccessDeniedError as CbAccessDenied
+        from apps.call_bot.errors import AccessDeniedError as CbAccessDenied
 
         assert AccessDeniedError is CbAccessDenied

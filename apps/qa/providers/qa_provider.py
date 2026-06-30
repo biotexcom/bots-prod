@@ -3,9 +3,9 @@ from __future__ import annotations
 import redis.asyncio as redis
 from dishka import AnyOf, Provider, Scope, provide
 
+from apps.call_bot.services.protocols import QATabHandler
 from apps.qa.repositories.redis_qa_session import RedisQASession
 from apps.qa.services.qa_tab_service import QATabService
-from call_bot.services.protocols import QATabHandler
 from libs.core.config import Settings
 from libs.llm.engine.claude_process_manager import (
     DENY_ALL_FS,

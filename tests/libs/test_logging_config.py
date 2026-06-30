@@ -92,7 +92,7 @@ class TestSetupLogging:
         assert logging.getLogger().level == logging.INFO
 
     def test_add_module_tags_call_bot_as_obzvon(self) -> None:
-        record = logging.makeLogRecord({"name": "call_bot.features.trainee"})
+        record = logging.makeLogRecord({"name": "apps.call_bot.features.trainee"})
         event_dict = _add_module(None, "", {"_record": record})
         assert event_dict["module"] == "obzvon"
 
@@ -132,7 +132,7 @@ class TestSetupLogging:
         assert formatter is not None
         record = logging.makeLogRecord(
             {
-                "name": "call_bot.features.trainee",
+                "name": "apps.call_bot.features.trainee",
                 "msg": "ping",
                 "levelno": logging.INFO,
                 "levelname": "INFO",

@@ -16,7 +16,7 @@ from pathlib import Path
 # Repository handler dirs that contribute CANCEL handlers.
 _HANDLER_DIRS = (
     Path("potential/features/potential_pipeline/handlers"),
-    Path("call_bot/features/trainee/handlers"),
+    Path("apps/call_bot/features/trainee/handlers"),
 )
 
 # Both shapes counted (matches the audit in plan §"Recon"):

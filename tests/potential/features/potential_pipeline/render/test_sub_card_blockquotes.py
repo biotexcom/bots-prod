@@ -7,7 +7,7 @@ from datetime import date, datetime
 
 import pytest
 
-from call_bot.models.contact import Contact
+from apps.call_bot.models.contact import Contact
 from libs.core.i18n import _lang_var
 from potential.models.analyses_state import AnalysesState
 from potential.models.card_data import PotentialCardData

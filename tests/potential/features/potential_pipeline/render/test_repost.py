@@ -13,7 +13,7 @@ from aiogram.exceptions import (
     TelegramNotFound,
 )
 
-from call_bot.models.contact import Contact
+from apps.call_bot.models.contact import Contact
 from potential.features.potential_pipeline.render.repost import (
     repost_main_card_fresh,
 )

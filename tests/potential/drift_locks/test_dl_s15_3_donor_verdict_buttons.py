@@ -11,8 +11,8 @@ from datetime import UTC, date, datetime
 
 import pytest
 
-from call_bot.models.contact import Contact
-from call_bot.models.enums import ContactStatus
+from apps.call_bot.models.contact import Contact
+from apps.call_bot.models.enums import ContactStatus
 from libs.core.i18n import _lang_var
 from potential.features.potential_pipeline.callbacks import (
     TrackBSub,

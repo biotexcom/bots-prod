@@ -18,7 +18,7 @@ from unittest.mock import AsyncMock
 import asyncpg
 import pytest
 
-from call_bot.models.contact import Contact
+from apps.call_bot.models.contact import Contact
 from db.migrate import run_migrations
 from libs.core.i18n import _lang_var
 from potential.features.potential_pipeline.render.main_card import (

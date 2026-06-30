@@ -16,7 +16,7 @@ from unittest.mock import AsyncMock, MagicMock
 import asyncpg
 import pytest
 
-from call_bot.repositories.protocols import ContactReturnToQueueWriter
+from apps.call_bot.repositories.protocols import ContactReturnToQueueWriter
 from potential.errors import CallbackQueueWriteError
 from potential.models.candidate_event import CandidateEvent
 from potential.models.enums import EventType

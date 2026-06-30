@@ -179,7 +179,7 @@ def test_active_tab_source_of_truth_drift_lock() -> None:
     """Lock RedisTraineeSession._VALID_ACTIVE_TABS in sync with ActiveTab Literal."""
     from typing import get_args
 
-    from call_bot.repositories.redis_session import _VALID_ACTIVE_TABS
+    from apps.call_bot.repositories.redis_session import _VALID_ACTIVE_TABS
     from libs.templates.main_keyboard import ActiveTab
 
     # PEP 695 type-alias: unwrap via __value__

@@ -20,7 +20,7 @@ from aiogram.types import CallbackQuery, Message
 from aiogram.utils.callback_answer import CallbackAnswer
 from dishka.integrations.aiogram import FromDishka, inject
 
-from call_bot.repositories.redis_session import RedisTraineeSession
+from apps.call_bot.repositories.redis_session import RedisTraineeSession
 from potential.features.potential_pipeline.callbacks import PotSearchMeta, PotSearchPage
 from potential.features.potential_pipeline.render.keyboard_parts import DEAD_END_POPUP
 from potential.features.potential_pipeline.render.list_view import (

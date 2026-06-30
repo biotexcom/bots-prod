@@ -28,7 +28,7 @@ from unittest.mock import AsyncMock, MagicMock
 import asyncpg
 import pytest
 
-from call_bot.repositories.protocols import ContactInProgramWriter
+from apps.call_bot.repositories.protocols import ContactInProgramWriter
 from potential.errors import FinalePreconditionsNotMet, FinaleWriteError
 from potential.models.candidate_event import CandidateEvent
 from potential.models.enums import EventType, ReasonCode

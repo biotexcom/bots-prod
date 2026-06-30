@@ -5,7 +5,7 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-from call_bot.models.contact import Contact
+from apps.call_bot.models.contact import Contact
 from potential.models.enums import CardMode
 from potential.models.period_enums import PeriodKind
 from potential.services.card_service import TraineeCardService

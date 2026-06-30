@@ -20,7 +20,7 @@ _SIBLINGS = ("potential", "call_bot", "ad_telegram", "ad_whatsapp", "visa")
 _IMPORT = re.compile(
     rf"^\s*(?:from|import)\s+(?P<mod>(?:{'|'.join(_SIBLINGS)})\b[\w.]*)",
 )
-_ALLOWED = frozenset({"call_bot.services.protocols"})
+_ALLOWED = frozenset({"apps.call_bot.services.protocols"})
 
 
 def test_qa_source_has_no_feature_project_imports() -> None:

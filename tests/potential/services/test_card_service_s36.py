@@ -2,7 +2,7 @@
 
 from datetime import UTC, datetime
 
-from call_bot.models.contact import Contact
+from apps.call_bot.models.contact import Contact
 from potential.models.analyses_state import AnalysesState
 from potential.models.card_data import PotentialCardData
 from potential.models.doctor_1st_state import Doctor1stState

@@ -1,4 +1,4 @@
-from call_bot.common.constants import BATCH_SIZE as CALL_BATCH_SIZE
+from apps.call_bot.common.constants import BATCH_SIZE as CALL_BATCH_SIZE
 from libs.core.constants import AD_ASSIGN_ADVISORY_LOCK_KEY, BATCH_SIZE
 
 

@@ -75,7 +75,7 @@ def test_pm_s11_9_no_bare_filtercategory_construction_in_handlers() -> None:
         repo_root / "potential/features/potential_pipeline/handlers/list.py",
         repo_root / "potential/features/potential_pipeline/handlers/card.py",
         repo_root / "potential/features/potential_pipeline/handlers/filter_menu.py",
-        repo_root / "call_bot/services/tab_render_coordinator.py",
+        repo_root / "apps/call_bot/services/tab_render_coordinator.py",
     ]
     pattern = re.compile(r"FilterCategory\((?!self|category|self_)")
     offenders: list[str] = []

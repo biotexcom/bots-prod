@@ -5,7 +5,7 @@ from datetime import date, datetime
 
 import pytest
 
-from call_bot.models.contact import Contact
+from apps.call_bot.models.contact import Contact
 from libs.core.i18n import _lang_var
 from libs.templates.flows import FlowPrompts
 from potential.features.potential_pipeline.callbacks import CardAction, PotCard

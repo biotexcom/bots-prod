@@ -13,7 +13,7 @@ from aiogram.utils.callback_answer import CallbackAnswer
 from dishka import FromDishka
 from dishka.integrations.aiogram import inject
 
-from call_bot.services.main_message_service import MainMessageService
+from apps.call_bot.services.main_message_service import MainMessageService
 from libs.core.config import Settings
 from libs.core.i18n import _lang_var
 from libs.flows.date_picker import build_calendar

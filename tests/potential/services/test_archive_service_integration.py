@@ -30,7 +30,7 @@ pytestmark = [
 ]
 
 
-from call_bot.repositories.contact_repo import ContactRepository  # noqa: E402
+from apps.call_bot.repositories.contact_repo import ContactRepository  # noqa: E402
 
 
 @pytest_asyncio.fixture(scope="session", loop_scope="session", autouse=True)

@@ -11,7 +11,7 @@ from datetime import date, datetime
 from typing import Any
 from unittest.mock import MagicMock
 
-from call_bot.models.contact import Contact
+from apps.call_bot.models.contact import Contact
 from potential.features.potential_pipeline.render.sub_dif import build_sub_dif_text
 from potential.features.potential_pipeline.render.sub_final_new import (
     build_sub_final_new_text,

@@ -7,7 +7,7 @@ from datetime import date, datetime
 
 import pytest
 
-from call_bot.models.contact import Contact
+from apps.call_bot.models.contact import Contact
 from libs.core.i18n import _lang_var
 from potential.features.potential_pipeline.render.sub_period import (
     build_sub_period_keyboard,

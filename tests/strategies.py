@@ -4,7 +4,7 @@ from datetime import UTC, datetime
 
 from hypothesis import strategies as st
 
-from call_bot.models.enums import BloodType, City
+from apps.call_bot.models.enums import BloodType, City
 from libs.models.enums import ManagerRole
 
 # Primitives

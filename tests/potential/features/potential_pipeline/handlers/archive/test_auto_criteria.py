@@ -9,7 +9,7 @@ from datetime import datetime
 
 import pytest
 
-from call_bot.models.contact import Contact
+from apps.call_bot.models.contact import Contact
 from potential.features.potential_pipeline.handlers.archive.auto_criteria import (
     is_age_out_of_range,
     is_cesarean_too_many,

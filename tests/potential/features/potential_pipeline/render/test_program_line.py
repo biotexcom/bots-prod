@@ -10,8 +10,8 @@ from __future__ import annotations
 from datetime import UTC, datetime
 from typing import Any
 
-from call_bot.models.contact import Contact
-from call_bot.models.enums import ContactStatus
+from apps.call_bot.models.contact import Contact
+from apps.call_bot.models.enums import ContactStatus
 from potential.features.potential_pipeline.render.program_line import (
     compute_effective_program,
 )

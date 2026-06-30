@@ -24,7 +24,7 @@ import pytest  # noqa: E402
 import pytest_asyncio  # noqa: E402
 import stamina  # noqa: E402
 
-from call_bot.models.contact import Contact  # noqa: E402
+from apps.call_bot.models.contact import Contact  # noqa: E402
 from libs.core.config import Settings, get_settings  # noqa: E402
 from libs.models.manager import Manager  # noqa: E402
 from libs.providers.infra import _init_connection  # noqa: E402

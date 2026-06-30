@@ -25,15 +25,15 @@ from redis.asyncio import Redis
 
 from apps.ad_telegram.features import auto_discover as discover_ad_features
 from apps.ad_telegram.providers import get_all_providers as get_ad_providers
+from apps.call_bot.api.routes import router as unitalk_router
+from apps.call_bot.api.routes.webapp import router as webapp_router
+from apps.call_bot.api.routes.webapp.page import router as webapp_page_router
+from apps.call_bot.features import auto_discover as discover_call_features
+from apps.call_bot.providers import get_all_providers as get_call_providers
 from apps.lab.features import auto_discover as discover_lab_features
 from apps.lab.providers import get_all_providers as get_lab_providers
 from apps.qa.features import auto_discover as discover_qa_features
 from apps.qa.providers import get_all_providers as get_qa_providers
-from call_bot.api.routes import router as unitalk_router
-from call_bot.api.routes.webapp import router as webapp_router
-from call_bot.api.routes.webapp.page import router as webapp_page_router
-from call_bot.features import auto_discover as discover_call_features
-from call_bot.providers import get_all_providers as get_call_providers
 from db.migrate import run_migrations
 from libs.api.routes import health
 from libs.api.routes.telegram import router as telegram_router
@@ -67,7 +67,7 @@ def _build_open_contact_resolver(redis: Redis | None) -> ContactResolver | None:
     if redis is None:
         return None
 
-    from call_bot.repositories.redis_session import RedisTraineeSession
+    from apps.call_bot.repositories.redis_session import RedisTraineeSession
     from potential.repositories.redis_potential_session import RedisPotentialSession
 
     trainee_session = RedisTraineeSession(redis)

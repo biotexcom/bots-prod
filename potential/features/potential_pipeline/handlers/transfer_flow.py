@@ -12,7 +12,7 @@ from aiogram.types import (
 from aiogram.utils.callback_answer import CallbackAnswer
 from dishka.integrations.aiogram import FromDishka, inject
 
-from call_bot.services.main_message_service import MainMessageService
+from apps.call_bot.services.main_message_service import MainMessageService
 from libs.core.config import Settings
 from libs.models.enums import ManagerRole
 from libs.repositories.protocols import ManagerRoleReader
