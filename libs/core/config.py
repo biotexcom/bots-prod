@@ -9,6 +9,11 @@ from pydantic import BaseModel, ConfigDict, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 BASE_DIR = Path(__file__).resolve().parent.parent
+# Repository root (dev `/root/clinic-bot`, prod `/app`). `parents[2]` from
+# `libs/core/config.py` = the repo root, where the tracked `ai/` brain tree lives.
+# NOTE: BASE_DIR resolves to `libs/` post-reorg (latent quirk, out of scope here);
+# the ai/ defaults below use REPO_ROOT, not BASE_DIR.
+REPO_ROOT = Path(__file__).resolve().parents[2]
 
 
 class CallBotConfig(BaseModel):
@@ -85,17 +90,21 @@ class Settings(BaseSettings):
     # prod-required validator; operator sets TELEGRAM_WEBHOOK_IP in prod .env.
     telegram_webhook_ip: str = ""
 
-    # Q&A assistant — Claude Code project path
-    qa_project_path: str = ""
+    # Brain dirs default into the in-repo `ai/` tree (no env needed). An env var
+    # (`QA_PROJECT_PATH` etc.) still overrides — e.g. to point at a relocated tree.
+    # Q&A assistant — brain dir.
+    qa_project_path: str = str(REPO_ROOT / "ai/surfaces/qa-assistant")
 
-    # Potential normalizer — Claude Code project path
-    potential_normalizer_project_path: str = ""
+    # Potential normalizer — brain dir.
+    potential_normalizer_project_path: str = str(
+        REPO_ROOT / "ai/surfaces/potential-normalizer"
+    )
 
-    # Document-reader surface — Claude Code project path (read_file bundle).
-    document_reader_project_path: str = ""
+    # Document-reader surface — brain dir (read_file vision adapter).
+    document_reader_project_path: str = str(REPO_ROOT / "ai/mcp/document-reader")
 
-    # Lab-operator surface — Claude Code project path (lab-operator brain bundle).
-    lab_operator_project_path: str = ""
+    # Lab-operator surface — brain dir.
+    lab_operator_project_path: str = str(REPO_ROOT / "ai/surfaces/lab-operator")
 
     # Error topic for error alerts → Telegram
     error_topic_group_id: int = 0
@@ -106,6 +115,10 @@ class Settings(BaseSettings):
 
     # Lab group binding (medtrack lab side)
     lab: LabBindingConfig = LabBindingConfig()
+
+    @property
+    def ai_root(self) -> Path:
+        return REPO_ROOT / "ai"
 
     @model_validator(mode="after")
     def _check_prod_required(self) -> Self:
