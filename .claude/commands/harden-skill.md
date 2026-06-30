@@ -20,12 +20,20 @@ Create ONE todo for each Core step (1–9) below. Do not start step 1 until the
 todos exist. The unchecked todos are your visible proof that nothing was skipped.
 If `--deep` was passed, add the deep todos too.
 
-## Why this works (so you don't shortcut it)
-A gate gets skipped for three documented reasons, and each Core step kills one:
-recency (gate buried at the end) · passive framing (a heading reads as
-description, not an action) · no artifact (skipping is invisible and costless).
-The only DETERMINISTIC fix is a hook; everything else lowers probability. So a
-true gate gets BOTH a gate-form rewrite AND a hook.
+## What actually works (evidence-ranked — don't over-invest in the unproven part)
+A gate gets skipped for three documented reasons: recency (buried at the end) ·
+passive framing (a heading reads as description, not an action) · no artifact
+(skipping is invisible and costless). Ranked by what is PROVABLE:
+1. **Artifact + hook = the only proven, deterministic fix.** Make the gate emit a
+   checkable artifact, then a hook enforces it. Works regardless of session
+   length/pressure; verify it deterministically (pipe fake JSON → exit 2/0).
+2. **Text gate-form (todo-per-item, red-flags, flowchart) = best-effort, UNPROVEN.**
+   It lowers probability in theory, but a one-shot subagent rarely reproduces the
+   real (long-session) skip, so its benefit is usually unmeasurable. Apply the
+   light core (todo-per-item + the artifact instruction) always; add the heavier
+   decor (red-flags table, flowchart, why-prose) ONLY when a baseline test actually
+   reproduced a skip — otherwise it is bloat (violates anti-inflation).
+So: ALWAYS do artifact + hook; do the text decor sparingly and only on evidence.
 
 ---
 
@@ -80,19 +88,19 @@ Variance is a metric — 5 different interpretations means the wording isn't bin
 **Artifact:** baseline numbers + rationalizations, written into the report.
 
 ## 4. Rewrite the gate(s) to the chosen form
-For a discipline-skip gate, the gate-form is:
+ALWAYS (proven-core, cheap):
 - Open with "Create one todo per item below before doing anything else."
 - Require an **artifact / evidence** the gate produces (e.g. a filled PASS block
-  written to a file) — so skipping is detectable.
+  written to a file) — so skipping is detectable AND a hook can enforce it (§7).
 - Put it on the **critical path**: "<next action> is FORBIDDEN until every item is
   PASS or N/A-with-reason."
-- ONE clear BLOCKING marker + the WHY (one sentence). Do not shout elsewhere.
+- ONE clear BLOCKING marker + the WHY (one sentence). Strip `MANDATORY/ALWAYS/NEVER`
+  inflation elsewhere — emphasis everywhere = emphasis nowhere.
+
+ONLY IF step-3 baseline actually reproduced the skip (else SKIP — unproven bloat):
 - A small rationalization table (the excuses harvested in step 3 → reality).
 - A red-flags list of "you're about to skip" thoughts.
-- A 4-node flowchart ONLY at the decision point (produce → gate → all PASS? →
-  no: fix & re-run / yes: proceed). Never a flowchart for reference material.
-Strip `MANDATORY/ALWAYS/NEVER` inflation elsewhere — emphasis everywhere = emphasis
-nowhere. Explain the WHY instead of shouting.
+- A 4-node flowchart at the decision point. Never a flowchart for reference material.
 **Artifact:** the edited body (shown in the diff).
 
 ## 5. Description audit (fixes under-trigger AND a skip cause)
@@ -158,6 +166,11 @@ the full diff of every file touched, for owner review. State anything skipped an
 ---
 
 # `--deep` (only when asked; reuses skill-creator, never reinvents)
+**When it is worth it:** ONLY for a model-triggered skill whose failure reproduces
+in a subagent (under-trigger / wrong-shaped output). For process-invoked skills
+(e.g. `dev-*`) and for skip-type failures generally, `--deep` returns a null result
+at high cost (its trigger-optimizer is also N/A for non-model-triggered skills) —
+the deterministic hook test (§7) is the real verification instead.
 Locate skill-creator first; if absent, say so and skip `--deep`:
 ```bash
 SC=~/.claude/plugins/marketplaces/anthropic-agent-skills/skills/skill-creator
