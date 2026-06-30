@@ -17,7 +17,7 @@ container runs beside host uvicorn. The webhook is UNCHANGED (`DOMAIN` → Caddy
   `id -u`/`id -g`. **The two dir vars MUST match** — else every intake parks (host must open &
   unlink the exact path `getFile` returns).
 - One-time logOut (DEV token, NEVER prod): `curl ".../bot<DEV_TOKEN>/logOut"` — one-way for ~10 min.
-- Up: `docker compose --env-file .env.test -f deployment/compose.dev.yaml up -d`, then run uvicorn
+- Up: `docker compose --env-file .env.test -f deployment/dev/compose.dev.yaml up -d`, then run uvicorn
   as usual. Teardown: same with `down`.
 ## Environment
 - `.env.test` has `DEBUG=True`, local Postgres (`bots_dev`), local Redis (`localhost:6379/1`)

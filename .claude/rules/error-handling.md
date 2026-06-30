@@ -4,11 +4,11 @@ Never raise bare `Exception`. Use project-specific hierarchy:
 ```
 BaseAppError (libs/errors.py)
 ├── UserError (libs/errors.py) — user mistake → reply → return
-│   ├── WrongPhoneError (call_bot/errors.py)
-│   └── BatchExhaustedError (call_bot/errors.py)
+│   ├── WrongPhoneError (apps/call_bot/errors.py)
+│   └── BatchExhaustedError (apps/call_bot/errors.py)
 ├── InfraError (libs/errors.py) — infra down → reply → raise/notify
-│   └── UnitalkError (call_bot/errors.py) → SipNotFoundError, SipNotReadyError
-└── ContactNotFoundError (call_bot/errors.py)
+│   └── UnitalkError (apps/call_bot/errors.py) → SipNotFoundError, SipNotReadyError
+└── ContactNotFoundError (apps/call_bot/errors.py)
 ```
 `CallBotError = BaseAppError` (alias for backward compat). Each with `message` (human-readable). Add `details` dict for context when needed. Exception type itself serves as the error code for `except` blocks.
 ## 2. Handler error matrix (CRITICAL)

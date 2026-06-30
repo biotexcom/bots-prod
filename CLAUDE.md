@@ -1,6 +1,6 @@
 # Call Bot
 
-Telegram bot. Two surfaces: trainee dialing flow (`call_bot/`) + потенциальные pipeline (`potential/`). Webapp Mini App (`webapp/`).
+Telegram bot. Two surfaces: trainee dialing flow (`apps/call_bot/`) + потенциальные pipeline (`apps/potential/`). Webapp Mini App (`webapp/`).
 
 ## Stack
 - Python 3.13+ (PEP 695 generics, modern type syntax). Dependencies via `uv`.

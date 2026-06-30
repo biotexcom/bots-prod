@@ -23,7 +23,7 @@ Every top-level feature router registered via `auto_discover()` MUST install the
 
 | Surface | Access middleware | Chat filter | Content filter |
 |---|---|---|---|
-| Private DM (call_bot/trainee + potential_pipeline) | `ManagerAccessMiddleware` (role check) | `PrivateChatFilter` | `ContentFilterMiddleware` is GLOBAL — wired in `main.py::create_dp`; features only register their state-specific `ContentRule`s via `content_mw.register(...)` in `register_all` |
+| Private DM (apps/call_bot trainee + apps/potential potential_pipeline) | `ManagerAccessMiddleware` (role check) | `PrivateChatFilter` | `ContentFilterMiddleware` is GLOBAL — wired in `main.py::create_dp`; features only register their state-specific `ContentRule`s via `content_mw.register(...)` in `register_all` |
 
 Rules:
 - `ManagerAccessMiddleware` — ONCE on parent router via `router.message.outer_middleware` + `router.callback_query.outer_middleware`; sub-routers inherit.

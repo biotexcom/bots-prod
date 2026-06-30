@@ -1,6 +1,6 @@
 # Testing (pytest-asyncio)
 ## CRITICAL
-1. **pytest-asyncio auto mode + xdist parallel** — `asyncio_mode = "auto"`, `addopts = "-n auto --dist loadgroup"`, `import_mode = "importlib"`. No `@pytest.mark.asyncio` decorators needed. **DB tests:** `pytestmark = pytest.mark.xdist_group("call_bot_db")` at module level (groups into one worker — call_bot + potential share schema). **Run (SINGLE SOURCE — the project's test command lives only here; never duplicate it into `CLAUDE.md`/skills/other rules):** `pytest tests/call_bot/ tests/libs/ tests/potential/` (~15s); full `pytest tests/` for cross-cutting changes.
+1. **pytest-asyncio auto mode + xdist parallel** — `asyncio_mode = "auto"`, `addopts = "-n auto --dist loadgroup"`, `import_mode = "importlib"`. No `@pytest.mark.asyncio` decorators needed. **DB tests:** `pytestmark = pytest.mark.xdist_group("call_bot_db")` at module level (groups into one worker — call_bot + potential share schema). **Run (SINGLE SOURCE — the project's test command lives only here; never duplicate it into `CLAUDE.md`/skills/other rules):** `pytest tests/apps/call_bot/ tests/libs/ tests/apps/potential/` (~15s); full `pytest tests/` for cross-cutting changes.
 2. **Dishka test container** — `TestProvider` overrides real providers with in-memory / mock implementations.
 3. **`stamina.set_testing(active=True)`** — autouse fixture in root conftest; disables retries globally.
 4. **Testing pyramid** — unit for services / workers, integration for handlers / repos, E2E for multi-step flows.
@@ -16,9 +16,9 @@
 ## MEDIUM
 13. **Parametrize edge cases** — `@pytest.mark.parametrize` for validation boundaries, error conditions.
 14. **No sleep in tests** — use `asyncio.wait_for()` or direct `await`; sleeping makes tests slow and flaky.
-15. **conftest layering** — root (shared infra) → `call_bot/` or `libs/` conftest → per-dir conftest (repos: `_with_clean_db` autouse).
+15. **conftest layering** — root (shared infra) → `apps/call_bot/` or `libs/` conftest → per-dir conftest (repos: `_with_clean_db` autouse).
 16. **freezegun for time** — `frozen_now` fixture patches the clock where it's used (e.g. `patch("<module>.business_today")`); never `time.sleep()` or real clock. Business code MUST use the shared clock in `libs/core/`: `now_tashkent()` / `now_kyiv()` (tz-aware `datetime`) and `business_today()` (today's `date` in Tashkent) — all from `libs/core/timezone.py` (the single clock module); NEVER `datetime.now()` / `date.today()` / inline `ZoneInfo` directly (correct TZ + `frozen_now` testability). See `.claude/rules/timezone.md`.
-17. **Test directory mirrors source** — `tests/call_bot/` for `call_bot/`, `tests/libs/` for `libs/`. Shared infra at root: `conftest.py`, `strategies.py`, `mock_server/`.
+17. **Test directory mirrors source** — `tests/apps/call_bot/` for `apps/call_bot/`, `tests/libs/` for `libs/`. Shared infra at root: `conftest.py`, `strategies.py`, `mock_server/`.
 ## Mock parity — MANDATORY
 Any change that makes production call a Telegram API method, or register a handler for an update type, NOT yet supported by `tests/mock_server/` MUST, in the SAME phase: (1) add the handler/route in the mock (`tests/mock_server/methods/` + register in `server.py::_route_method`); (2) add a mock-feature test under `tests/mock_server/tests/`; (3) run `/mock-sync`. A handler whose Telegram API surface the mock cannot serve is a rejected change — the mock stays a 100% replacement for what the bot actually does. Preferred enforcement is a drift-lock test (greps production `bot.<method>` calls + registered update types, asserts each is routed in the mock) over relying on memory.
 ## E2E scenarios via mock_server

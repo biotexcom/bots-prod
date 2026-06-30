@@ -33,8 +33,8 @@ Each step in own try/except — ensures all run even if one fails:
 - `webapp_page_router` BEFORE `StaticFiles("/webapp")` — dynamic endpoint catches `GET /webapp`, StaticFiles serves `/webapp/css/`, `/webapp/src/`, etc.
 ## Webhook API routes
 - `libs/api/routes/telegram.py` — Telegram webhook.
-- `call_bot/api/routes/` — Unitalk webhook (CALL_END, CALL_ANSWER).
-- `call_bot/api/routes/webapp/` — Mini App form + error reporting + dynamic page.
+- `apps/call_bot/api/routes/` — Unitalk webhook (CALL_END, CALL_ANSWER).
+- `apps/call_bot/api/routes/webapp/` — Mini App form + error reporting + dynamic page.
 - `libs/api/routes/health.py` — liveness probe.
 - `webapp/` — static files (Mini App HTML/CSS/JS).
 ## Non-Dishka components
