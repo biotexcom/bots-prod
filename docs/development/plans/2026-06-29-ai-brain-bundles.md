@@ -907,6 +907,11 @@ script + its test gone; docs locks updated. **Rollback:** `git revert` (docs spe
   `qa-assistant` + `potential-normalizer` (root dirs gone), and the `!docs/<proj>` + `!scripts`
   re-includes + their comments (no build step reads `docs/` or `scripts/` any more). Keep
   `docs` + `*.md` ignored.
+> **Execute reorder (2026-06-30):** Step 3 below was PULLED EARLIER — done as its own commit
+> BEFORE T6, because the `.gitignore` `qa-assistant/` pattern would block `git add` of T6's 31
+> NEW skill-copy files (git mv tracks renames regardless of ignore, but `git add` of new files
+> under an ignored dir is refused). The 4 bundle lines were removed before T6; this step is a
+> no-op confirmation at T7.
 - [ ] **Step 3: `.gitignore`** — delete the 4 lines `qa-assistant/`, `potential-normalizer/`,
   `document-reader/`, `lab-operator/` (the bundles are gone; `ai/` is tracked). After this,
   `git status` may show the 4 stale untracked root bundle dirs on dev boxes — leave them

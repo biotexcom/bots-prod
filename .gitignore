@@ -22,10 +22,6 @@ dist/
 build/
 mutants/
 .superpowers/
-qa-assistant/
-potential-normalizer/
-document-reader/
-lab-operator/
 contacts
 
 .claude/scheduled_tasks.lock
