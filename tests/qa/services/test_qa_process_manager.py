@@ -29,9 +29,9 @@ class TestStreamEvent:
 
 
 async def test_qa_configuration_maps_to_sdk_options() -> None:
-    # The QA assistant's Skills flow (specs-index → topic skill → answer) needs
-    # the Skill tool and no turn cap — the provider passes tools="Skill",
-    # max_turns=None; the engine must map both onto ClaudeAgentOptions.
+    # The QA assistant's Skills flow (topic skill → answer) needs the Skill tool
+    # and no turn cap — the provider passes tools="Skill", max_turns=None; the
+    # engine must map both onto ClaudeAgentOptions.
     captured: dict[str, Any] = {}
 
     async def fake(*, prompt: str, options: Any) -> AsyncGenerator[Any]:

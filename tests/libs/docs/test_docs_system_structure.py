@@ -14,13 +14,11 @@ def test_repo_root_resolved() -> None:
     assert (_DOCS).is_dir(), f"docs/ not found from {_ROOT}"
 
 
-def test_assistant_prompt_in_qa_system() -> None:
-    # The assistant's system prompt is the qa feature's brain, not a manager
-    # spec — it lives under docs/qa/system/ (invisible to the non-recursive
-    # glob), never at the old docs/potential/ home nor at the docs/ root.
-    assert (_DOCS / "qa" / "system" / "assistant-claude.md").is_file()
-    assert not (_DOCS / "assistant-claude.md").exists()
-    assert not (_DOCS / "potential" / "qa-claude.md").exists()
+def test_assistant_prompt_relocated_to_ai() -> None:
+    # The assistant brain is now an ai/ surface (system_prompt injected by the
+    # engine), no longer a docs/ file.
+    assert (_ROOT / "ai" / "surfaces" / "qa-assistant" / "CLAUDE.md").is_file()
+    assert not (_DOCS / "qa" / "system" / "assistant-claude.md").exists()
 
 
 def test_qa_s49_spec_in_qa_system() -> None:

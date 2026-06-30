@@ -875,6 +875,20 @@ def test_assistant_prompt_relocated_to_ai() -> None:
   `_ROOT / "ai" / "surfaces" / "qa-assistant" / "CLAUDE.md"`.
 - [ ] **Step 7: Delete the dead script + its test:**
   `git rm scripts/setup_qa_assistant.sh tests/libs/scripts/test_setup_qa_assistant.py`.
+  NOTE (Execute reorder 2026-06-30): deleting `setup_qa_assistant.sh` ALSO breaks
+  `tests/libs/docs/test_dockerignore_skill_projects.py` (it parses `SKILL_PROJECTS` from the
+  script), so its rewrite (T7 Step 4) was PULLED EARLIER into this task to keep T6 green. T7
+  Step 4 is then a no-op confirmation.
+- [ ] **Step 7b (Execute divergence, plan undercounted — added 2026-06-30):** more qa-side
+  tests read the brain by its old path / construct the provider with a fake settings (the
+  brain-flip now reads the brain at construction):
+  (i) `tests/qa/test_assistant_brain.py` + `tests/qa/test_assistant_brain_drift.py` → repoint
+  `_BRAIN` from `docs/qa/system/assistant-claude.md` to `ai/surfaces/qa-assistant/CLAUDE.md`
+  (content asserts — `potential_counts`, roster/`not found`, four topics, no-Cyrillic, refusal —
+  all survive the routing-block edit).
+  (ii) `tests/qa/providers/test_qa_provider_model.py` passed `MagicMock()` settings → now
+  `_read_brain(MagicMock)` raises; switch to real `get_settings()` (ai/ default brain exists).
+  (iii) `tests/qa/services/test_qa_process_manager.py` — freshen the stale `specs-index` comment.
 - [ ] **Step 8: Add a qa parity test** to `test_claude_process_manager.py` or a qa provider
   test: resolve `QAProvider.process_manager` against real settings + `FakeRedis`; with a fake
   query assert `options.plugins` has 6 entries ending `/call`…/`/lab`, `options.skills=="all"`,

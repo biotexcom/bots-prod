@@ -16,12 +16,22 @@ class QAProvider(Provider):
     def process_manager(
         self, settings: Settings, r: redis.Redis
     ) -> ClaudeProcessManager:
-        # Обзвон knowledge ships as Claude Code Skills, so the assistant MUST be
-        # able to call the Skill tool (specs-index → topic skill → answer). Enable
-        # only Skill (settings.json still denies Read/Bash/etc) and drop the turn
-        # cap so the multi-step Skills flow can finish.
+        # Manager knowledge ships as Claude Code Skills, one LOCAL PLUGIN per
+        # project (auto-namespaced <proj>:<feature>). The assistant brain is
+        # injected as system_prompt with setting_sources=[] (disk isolation), the
+        # Skill tool is enabled, `skills="all"` exposes every plugin skill, and the
+        # deny list reproduces the old settings.json. No turn cap — the multi-step
+        # Skills flow needs the room.
+        brain_dir = settings.qa_project_path
+        skills_roots = tuple(
+            f"{brain_dir}/{proj}"
+            for proj in ("call", "potential", "qa", "webapp", "ad_telegram", "lab")
+        )
         return ClaudeProcessManager(
-            cwd=settings.qa_project_path,
+            cwd=brain_dir,
+            brain_dir=brain_dir,
+            skills_roots=skills_roots,
+            disallowed_tools=("Edit", "Write", "Bash", "NotebookEdit", "Read"),
             max_turns=None,
             tools="Skill",
             model=MODEL_OPUS,

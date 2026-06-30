@@ -16,7 +16,7 @@ def _flat_specs() -> list[Path]:
     paths: list[Path] = []
     for proj in _SKILL_PROJECTS:
         paths.extend(sorted((_ROOT / "docs" / proj).glob("*.md")))  # non-recursive
-    paths.append(_ROOT / "docs" / "qa" / "system" / "assistant-claude.md")
+    paths.append(_ROOT / "ai" / "surfaces" / "qa-assistant" / "CLAUDE.md")
     return paths
 
 
