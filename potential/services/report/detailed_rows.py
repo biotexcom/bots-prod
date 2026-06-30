@@ -1,7 +1,7 @@
 """Per-girl detailed chain rows for the .xlsx.
 
 Walks `candidate_events` chronologically into one structured row per action, with
-`↳` sub-rows for reschedules/extensions and exit rows last (docs/qa/system/
+`↳` sub-rows for reschedules/extensions and exit rows last (docs/system/apps/qa/
 report.md §«Report shape — column → event source»). The girl-level flags (💤 idle)
 come from the folded `CandidateRow` (reuse, never re-derive — the fold is the
 single source). Per-row closed status is a local per-event literal mapping
@@ -11,7 +11,7 @@ matches the screens 1:1.
 
 Known scope (MCP1): a stage shows ONE block (the current cycle); the live
 status + close sit on the block's LAST row, earlier reschedule rows keep their
-date with `Status = —` (docs/qa/system/report.md
+date with `Status = —` (docs/system/apps/qa/report.md
 §«Report shape — column → event source»). The COC `Day` + start come from the
 folded `CokeState` so they match the card exactly.
 """
@@ -566,7 +566,7 @@ def _flatten(
     exits: list[_Line],
 ) -> list[RowOut]:
     # Live status sits on the last row of each block; earlier rows keep their
-    # date with Status = — (docs/qa/system/report.md
+    # date with Status = — (docs/system/apps/qa/report.md
     # §«Report shape — column → event source»).
     lines: list[_Line] = []
     for block in blocks:

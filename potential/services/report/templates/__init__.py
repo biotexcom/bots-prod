@@ -1,4 +1,4 @@
-"""Report .xlsx string templates (docs/qa/system/report.md). All RU/UZ strings
+"""Report .xlsx string templates (docs/system/apps/qa/report.md). All RU/UZ strings
 live here (templates.md) — the report service code carries logic only."""
 
 from __future__ import annotations

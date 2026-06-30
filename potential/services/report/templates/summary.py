@@ -1,5 +1,5 @@
 """Bilingual summary-sheet titles + column labels for the .xlsx
-(docs/qa/system/report.md §«The build pipeline»). Dataclass-template style per
+(docs/system/apps/qa/report.md §«The build pipeline»). Dataclass-template style per
 templates.md CRITICAL #2/#3 — every label goes through `_t(ru=…, uz=…)`."""
 
 from __future__ import annotations

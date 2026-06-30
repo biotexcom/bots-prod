@@ -12,7 +12,7 @@ from libs.core.i18n import _lang_var
 
 
 def test_panel_counts() -> None:
-    # Transcribed from docs/potential/system/normalizer/program-panels.md at
+    # Transcribed from docs/system/apps/potential/normalizer/program-panels.md at
     # individual-analysis granularity. LAB2 (design §2.2) splits the surrogate
     # ultrasound battery into 5 specific УЗИ sub-slots (was one grouped line),
     # so surrogate +4 (29→33) and surrogate_donor +4 (32→36); donor's 2

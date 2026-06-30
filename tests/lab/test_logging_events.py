@@ -16,7 +16,7 @@ _SCHEDULED = Path("scheduled_jobs.py")
 _INTAKE_SERVICE = Path("lab/services/lab_intake_service.py")
 _INTAKE_POLLER = Path("lab/services/intake_queue_poller.py")
 _ORPHAN_SWEEP = Path("lab/services/lab_orphan_sweep.py")
-_LOGGING_EVENTS = Path("docs/lab/system/logging-events.md")
+_LOGGING_EVENTS = Path("docs/system/apps/lab/logging-events.md")
 
 # LAB2 lab_events DB types — each MUST be documented in logging-events.md.
 _LAB2_EVENTS = (

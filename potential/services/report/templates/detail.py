@@ -1,4 +1,4 @@
-"""Bilingual detail-row tokens for the .xlsx (docs/qa/system/report.md
+"""Bilingual detail-row tokens for the .xlsx (docs/system/apps/qa/report.md
 §«Report shape — column → event source»). The report renders in the REQUESTING
 manager's language — every label
 goes through `_t(ru=…, uz=…)` and reads the per-request `_lang_var` (set by

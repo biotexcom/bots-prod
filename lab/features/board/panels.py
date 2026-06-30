@@ -1,6 +1,6 @@
 """Per-program required-analyses panels — the board's `📋 Список` checklist.
 
-Transcribed from `docs/potential/system/normalizer/program-panels.md` at
+Transcribed from `docs/system/apps/potential/normalizer/program-panels.md` at
 individual-analysis granularity. LAB1 rendered the ultrasound battery as one line;
 LAB2 splits it into SPECIFIC ultrasound sub-slots (design §0b/§2.2) so each УЗИ
 type is its own slot the operator fills + completeness counts. Each `PanelItem`
