@@ -711,6 +711,17 @@ git mv docs/libs/normalizer/purchase-control.md      ai/common/rules/purchase-co
   `libs/providers/claude_pools.py`: build the document-reader manager with
   `brain_dir=cfg.brain_dir, common=cfg.common, disallowed_tools=cfg.disallowed_tools`
   (and keep `tools=cfg.tools` = `"default"`).
+- [ ] **Step 2b (Execute divergence, plan undercounted — added 2026-06-30):** two opt-in
+  `@pytest.mark.vision` tests (`tests/lab/test_vision_bank.py`,
+  `tests/lab/test_video_vision_bank.py`) construct the document-reader manager INLINE with the
+  old `build_document_reader_config(bundle_dir=…)` + `cfg.bundle_dir` + legacy manager wiring.
+  They skipped pre-T3 (empty path) so T2 didn't catch them; T3's non-empty default unskips them
+  under `-m vision`. Repoint both to `brain_dir=…`/`cfg.brain_dir` AND mirror the new provider
+  wiring (`brain_dir=cfg.brain_dir, common=cfg.common, disallowed_tools=cfg.disallowed_tools`)
+  so `-m vision` exercises the shipped configuration. (Default runs exclude `vision`/`video`.)
+  Also `tests/libs/providers/test_claude_pools.py`'s `settings` fixture set a FAKE
+  `DOCUMENT_READER_PROJECT_PATH=/srv/document-reader`; the provider now reads the brain at
+  construction (brain-flip), so point the fixture at a real tmp brain dir with a `CLAUDE.md`.
 - [ ] **Step 3: Delete the script:** `git rm scripts/setup_surface.sh`.
 - [ ] **Step 4: Add structure + parity tests** to `test_docs_system_structure.py`:
 ```python

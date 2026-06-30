@@ -52,6 +52,15 @@ def test_normalizer_brain_relocated_to_ai() -> None:
     assert not (norm / "potential-normalizer-claude.md").exists()
 
 
+def test_lab_and_vision_brains_relocated_to_ai() -> None:
+    assert (_ROOT / "ai" / "surfaces" / "lab-operator" / "CLAUDE.md").is_file()
+    assert (_ROOT / "ai" / "mcp" / "document-reader" / "CLAUDE.md").is_file()
+    assert (_ROOT / "ai" / "common" / "rules" / "messaging.md").is_file()
+    assert (_ROOT / "ai" / "common" / "rules" / "purchase-control.md").is_file()
+    assert not (_DOCS / "libs" / "vision" / "document-reader.md").exists()
+    assert not (_DOCS / "libs" / "normalizer" / "messaging.md").exists()
+
+
 def test_call_rules_removed() -> None:
     # docs/call/system/rules.md was a meta "how to write a spec" doc that merely
     # duplicated CLAUDE.md + the dev-cycle rules (development-plan.md, since

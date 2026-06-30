@@ -78,6 +78,9 @@ class DocumentReaderProvider(Provider):
             register_surface(cfg)
         reader = ClaudeProcessManager(
             cwd=cfg.brain_dir,
+            brain_dir=cfg.brain_dir,
+            common=cfg.common,
+            disallowed_tools=cfg.disallowed_tools,
             tools=cfg.tools,
             model=cfg.model,  # opus — vision reads photos / multi-page PDFs
             session_store=None,  # memory-less one-shot (cfg.memory is False)

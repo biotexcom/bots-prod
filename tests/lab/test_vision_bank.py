@@ -34,10 +34,13 @@ async def test_bank_documents_are_read() -> None:
         pytest.skip("DOCUMENT_READER_PROJECT_PATH unset — cannot run real vision")
     pool = LabPool("lab", asyncio.Semaphore(DEFAULT_CONCURRENCY))
     cfg = build_document_reader_config(
-        bundle_dir=settings.document_reader_project_path, lab_pool=pool
+        brain_dir=settings.document_reader_project_path, lab_pool=pool
     )
     reader = ClaudeProcessManager(
-        cwd=cfg.bundle_dir,
+        cwd=cfg.brain_dir,
+        brain_dir=cfg.brain_dir,
+        common=cfg.common,
+        disallowed_tools=cfg.disallowed_tools,
         tools=cfg.tools,
         model=cfg.model,
         session_store=None,

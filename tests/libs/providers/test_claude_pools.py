@@ -1,3 +1,5 @@
+from pathlib import Path
+
 import pytest
 from dishka import make_async_container
 
@@ -10,10 +12,15 @@ pytestmark = pytest.mark.asyncio
 
 
 @pytest.fixture
-def settings(monkeypatch: pytest.MonkeyPatch) -> Settings:
+def settings(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Settings:
+    # The provider now reads the brain at construction (brain-flip), so the path
+    # must point at a real brain dir with a CLAUDE.md.
+    brain = tmp_path / "document-reader"
+    brain.mkdir()
+    (brain / "CLAUDE.md").write_text("# Role\nreader", encoding="utf-8")
     monkeypatch.setenv("BOT_TOKEN", "x")
     monkeypatch.setenv("DATABASE_URL", "postgresql://x/x")
-    monkeypatch.setenv("DOCUMENT_READER_PROJECT_PATH", "/srv/document-reader")
+    monkeypatch.setenv("DOCUMENT_READER_PROJECT_PATH", str(brain))
     return Settings()
 
 

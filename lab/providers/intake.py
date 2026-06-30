@@ -50,12 +50,17 @@ class LabIntakeProvider(Provider):
                 "LAB_OPERATOR_PROJECT_PATH to the lab-operator brain bundle"
             )
         cfg = build_lab_operator_config(
-            brain_dir=brain_dir, operator_pool=operator_pool
+            brain_dir=brain_dir,
+            operator_pool=operator_pool,
+            messaging_path=str(settings.ai_root / "common/rules/messaging.md"),
         )
         if Surface.LAB_OPERATOR not in SURFACES:
             register_surface(cfg)
         operator = ClaudeProcessManager(
             cwd=cfg.brain_dir,
+            brain_dir=cfg.brain_dir,
+            common=cfg.common,
+            disallowed_tools=cfg.disallowed_tools,
             tools=cfg.tools,
             model=cfg.model,
             session_store=None,  # memory-less; STATE rebuilt from the DB snapshot
