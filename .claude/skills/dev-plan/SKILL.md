@@ -49,6 +49,13 @@ memory (it lags releases and hallucinates). The skills are the source of truth f
   vetted lib. Verify the chosen lib's CURRENT API via `context7` (not model memory — it lags
   releases).
 - **Reuse our own code:** grep the repo (the concept / verb) before authoring — reuse > rewrite.
+- **Relocation path-grep (MANDATORY when the phase moves / renames ANY file):** for EVERY file
+  the phase moves, `grep -rn` its OLD path across the WHOLE repo — `tests/` AND source AND docs
+  AND config (`.gitignore` / `.dockerignore` / Dockerfile). EVERY hit (incl. drift-locks reading
+  a brain/spec by path, fixtures pointing at a built bundle, and tests that SKIP today so the
+  stale ref is hidden) is a repoint the plan MUST list as a task/step. Undercounted test repoints
+  are the top cause of a red Execute — enumerate them at Plan, do not let the executor discover
+  them one red run at a time.
 - **Cross-project DRY scan:** check whether another project already has this logic. If 2+
   projects now need it (Rule of Three — the 3rd copy sharing the SAME reason to change), plan
   the EXTRACTION to `libs/` as a task. NO premature abstraction (no speculative `libs/` move).
@@ -101,6 +108,8 @@ subagent):
 - TESTABILITY: each task states exact test + run cmd + expected output; tests pin the requirement.
 - FRESH-EXECUTOR: a zero-context engineer could follow it without a question.
 - SAFETY: each risky task has a rollback; irreversible actions flagged for a human checkpoint.
+- RELOCATIONS: every moved/renamed path was grepped repo-wide (§3) and EVERY hit has a repoint
+  task — no test/fixture/drift-lock/config left pointing at an old path.
 Fix every finding before handoff.
 
 ## 7. Test scope

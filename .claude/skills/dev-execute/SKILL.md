@@ -60,6 +60,10 @@ ALSO run `/prove-pure-move <pre-phase commit>` and confirm only expected-noise d
 (path-strings in docstrings/patch literals · cosmetic line-wraps · intended shim/re-export
 deletions). This guard is mandatory ONLY for mechanical-move phases — on a normal logic-changing
 phase the diff is large BY DESIGN, so a big diff there is expected, not a signal.
+For a phase that moves NON-`.py` files (markdown/brain/SQL relocation), pass the extensions as a
+2nd arg, e.g. `/prove-pure-move <pre-phase commit> md` (default is `py`). If the phase also COPIES
+files rather than only moving them, the copies show as added (`>`) lines — not a violation; eyeball
+that every `>` is an intended copy.
 
 ## 7. Finish
 All tasks done and the suite green (from §6). Update the phase hand-off (`dev-hand-off`)

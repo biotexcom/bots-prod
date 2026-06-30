@@ -98,6 +98,11 @@ Design only proposes; the structure is created later (Execute) per the approved 
 gate: present that numbered overview to the OWNER FIRST ("anything missing?") before writing the
 §4 detail, so nothing is dropped — then the owner reviews the full doc (§11) and can request a
 change by section / item number.
+**Relocation completeness — when the design MOVES / renames files:** the change set is NOT just the
+moved files. `grep -rn` each OLD path repo-wide and count EVERY reference site — tests + drift-locks
++ fixtures + `.gitignore` / `.dockerignore` / Dockerfile + docs citations — as part of the change.
+Under-counting reference sites (esp. tests that SKIP today so the stale ref hides) is a recurring
+defect; surface the full count here so Plan can task each repoint (see `dev-plan` §3 path-grep).
 
 ## 10. Self-review (author-only, main context — no subagent; the §3 research agents are read-only discovery, never reviewers)
 Check the doc for: duplication · bottlenecks (perf / contention / single point of failure) ·
