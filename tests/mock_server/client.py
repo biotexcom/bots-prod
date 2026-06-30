@@ -43,7 +43,7 @@ async def _drain_all_renders() -> None:
     await drain_pending_recomputes()
     await drain_pending_potential_tab_renders()
 
-    # potential/ renders — import lazily so test suites that don't load
+    # apps/potential/ renders — import lazily so test suites that don't load
     # potential (call_bot-only) don't pull these modules.
     from apps.potential.features.potential_pipeline.render.archive_confirm import (
         drain_pending_archive_confirm_renders,

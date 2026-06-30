@@ -175,9 +175,7 @@ async def handle_cmd_start(
                 main_msg_id=main.message_id,
             )
         except (TelegramBadRequest, TelegramNotFound) as e:
-            logger.debug(
-                "owner_home_pin_failed", telegram_id=telegram_id, error=str(e)
-            )
+            logger.debug("owner_home_pin_failed", telegram_id=telegram_id, error=str(e))
         # The owner lands on ❓ directly (never via a tab switch), so set the
         # assistant's input state here — otherwise the global content filter sees
         # state=None and blocks every message he types (a manager gets this in

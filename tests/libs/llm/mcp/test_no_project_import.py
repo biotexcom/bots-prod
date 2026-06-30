@@ -4,7 +4,7 @@ import pathlib
 import re
 
 _FORBIDDEN = re.compile(
-    r"^\s*(?:from|import)\s+apps\.(call_bot|potential|qa|ad_telegram)\b",
+    r"^\s*(?:from|import)\s+apps\.(call_bot|potential|qa|ad_telegram|visa)\b",
     re.MULTILINE,
 )
 

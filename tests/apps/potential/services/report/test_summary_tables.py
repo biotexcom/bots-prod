@@ -26,6 +26,7 @@ def test_funnel_columns_have_one_label_source() -> None:
     for col in FailureColumn:
         assert SummaryTemplates.failure_label(col)
 
+
 type _Grouped = dict[str, list[tuple[ReportContactRow, list[CandidateEvent]]]]
 _WINDOW = (date(2026, 6, 1), date(2026, 6, 15))
 

@@ -265,7 +265,7 @@ the app reads the on-disk `file_path` directly; the server runs as `user 1001:10
 
 ## Dev local-server parity (LAB2c)
 
-Dev runs ONE `telegram-bot-api --local` container via `deployment/compose.dev.yaml`
+Dev runs ONE `telegram-bot-api --local` container via `deployment/dev/compose.dev.yaml`
 beside the host `uvicorn --reload`, so dev handles files exactly like prod. Env:
 `TELEGRAM_API_ID`/`TELEGRAM_API_HASH` (my.telegram.org, owner) +
 `LAB__BOT_API_BASE_URL=http://localhost:8081` + `LAB__BOT_API_WORK_DIR`. One-time

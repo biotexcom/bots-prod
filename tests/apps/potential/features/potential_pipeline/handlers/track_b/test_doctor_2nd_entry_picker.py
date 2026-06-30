@@ -17,9 +17,7 @@ from apps.potential.features.potential_pipeline.handlers.track_b.doctor_2nd_entr
 )
 from apps.potential.models.enums import TrackBStageKind
 
-_MODULE = (
-    "apps.potential.features.potential_pipeline.handlers.track_b.doctor_2nd_entry_picker"
-)
+_MODULE = "apps.potential.features.potential_pipeline.handlers.track_b.doctor_2nd_entry_picker"  # noqa: E501
 
 
 def _card(doctor_2nd_kind: TrackBStageKind = TrackBStageKind.EMPTY) -> MagicMock:

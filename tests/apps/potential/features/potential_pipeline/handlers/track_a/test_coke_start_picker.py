@@ -27,7 +27,9 @@ from apps.potential.models.track_state import (
 )
 from libs.core.i18n import _lang_var
 
-_MODULE = "apps.potential.features.potential_pipeline.handlers.track_a.coke_start_picker"  # noqa: E501
+_MODULE = (
+    "apps.potential.features.potential_pipeline.handlers.track_a.coke_start_picker"
+)
 
 
 @pytest.fixture(autouse=True)

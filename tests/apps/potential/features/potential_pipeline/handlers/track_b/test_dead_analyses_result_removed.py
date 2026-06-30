@@ -17,5 +17,7 @@ def test_result_reschedule_callback_removed() -> None:
 
 
 def test_card_has_no_bare_analyses_action_branch() -> None:
-    src = Path("apps/potential/features/potential_pipeline/handlers/card.py").read_text()  # noqa: E501
+    src = Path(
+        "apps/potential/features/potential_pipeline/handlers/card.py"
+    ).read_text()
     assert "handle_analyses_entry" not in src

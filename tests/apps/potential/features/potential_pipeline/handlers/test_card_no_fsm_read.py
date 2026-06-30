@@ -31,8 +31,10 @@ _REPO_ROOT = Path(__file__).resolve().parents[6]
 
 _SCOPE: tuple[Path, ...] = (
     _REPO_ROOT / "apps/potential/features/potential_pipeline/handlers/card.py",
-    _REPO_ROOT / "apps/potential/features/potential_pipeline/handlers/track_a/dispatcher.py",  # noqa: E501
-    _REPO_ROOT / "apps/potential/features/potential_pipeline/handlers/track_c/dispatcher.py",  # noqa: E501
+    _REPO_ROOT
+    / "apps/potential/features/potential_pipeline/handlers/track_a/dispatcher.py",
+    _REPO_ROOT
+    / "apps/potential/features/potential_pipeline/handlers/track_c/dispatcher.py",
 )
 
 # Per-line patterns. Three independent alternatives. Each pattern is

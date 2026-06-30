@@ -74,7 +74,8 @@ def test_pm_s11_9_no_bare_filtercategory_construction_in_handlers() -> None:
     locked_paths = [
         repo_root / "apps/potential/features/potential_pipeline/handlers/list.py",
         repo_root / "apps/potential/features/potential_pipeline/handlers/card.py",
-        repo_root / "apps/potential/features/potential_pipeline/handlers/filter_menu.py",  # noqa: E501
+        repo_root
+        / "apps/potential/features/potential_pipeline/handlers/filter_menu.py",
         repo_root / "apps/call_bot/services/tab_render_coordinator.py",
     ]
     pattern = re.compile(r"FilterCategory\((?!self|category|self_)")

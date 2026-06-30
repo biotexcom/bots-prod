@@ -63,9 +63,7 @@ async def test_render_retries_exhausted_raises() -> None:
 
 @pytest.mark.asyncio
 async def test_non_network_error_not_retried() -> None:
-    edit = AsyncMock(
-        side_effect=TelegramBadRequest(method=MagicMock(), message="bad")
-    )
+    edit = AsyncMock(side_effect=TelegramBadRequest(method=MagicMock(), message="bad"))
     with (
         stamina.set_testing(True, attempts=3),
         patch(

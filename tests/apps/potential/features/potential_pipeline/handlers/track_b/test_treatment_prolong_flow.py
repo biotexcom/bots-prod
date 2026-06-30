@@ -42,9 +42,7 @@ def test_parent_registers_stage_handlers() -> None:
 # style mirrors test_verdict_treatment_merge_s39.py — stage1_input is nested
 # inside the router factory, not directly invokable.
 
-_FLOW_SRC = (
-    "apps/potential/features/potential_pipeline/handlers/track_b/treatment_prolong_flow.py"
-)
+_FLOW_SRC = "apps/potential/features/potential_pipeline/handlers/track_b/treatment_prolong_flow.py"  # noqa: E501
 
 
 def _stage1_slice() -> str:
