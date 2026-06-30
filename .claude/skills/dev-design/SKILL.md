@@ -100,7 +100,8 @@ gate: present that numbered overview to the OWNER FIRST ("anything missing?") be
 change by section / item number.
 **Relocation completeness — when the design MOVES / renames files:** the change set is NOT just the
 moved files. `grep -rn` each OLD path repo-wide and count EVERY reference site — tests + drift-locks
-+ fixtures + `.gitignore` / `.dockerignore` / Dockerfile + docs citations — as part of the change.
++ fixtures + `.gitignore` / `.dockerignore` / Dockerfile + config templates (`.env.example`,
+`pyproject.toml`, compose comments) + docs citations — as part of the change.
 Under-counting reference sites (esp. tests that SKIP today so the stale ref hides) is a recurring
 defect; surface the full count here so Plan can task each repoint (see `dev-plan` §3 path-grep).
 **Spec drafting.** Draft the feature's docs with the design — system spec (`dev-system-spec`),

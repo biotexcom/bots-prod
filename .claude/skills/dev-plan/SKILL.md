@@ -89,6 +89,9 @@ Shift-left — bake quality into each task so Post-work only CONFIRMS (does not 
 - TYPING: name the types / Protocols / signatures (passes `mypy --strict` first time; no `Any`,
   no bare generics).
 - LINT: target the ruff families for the touched files (F E W I UP B C4 SIM RET PTH TC; +ANN/S).
+  Any code SNIPPET embedded in the plan that the executor will copy verbatim must already satisfy
+  the line-length limit (≤88 cols) — a long line copied from the plan becomes lint debt the task's
+  own suite run won't catch (only `/lint` does).
 - ERRORS: per task — which exceptions it raises (hierarchy slot), narrow catches, retry policy
   (backoff+jitter, transient-only) per outbound I/O, bilingual fallback + logger.exception
   (no silent failure).
