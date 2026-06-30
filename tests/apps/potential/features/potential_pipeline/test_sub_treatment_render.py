@@ -1,0 +1,152 @@
+"""sub_treatment: text with description (S14: hints removed) + 5-button keyboard."""
+
+from __future__ import annotations
+
+from collections.abc import Iterator
+from datetime import date, datetime
+
+import pytest
+
+from apps.call_bot.models.contact import Contact
+from apps.potential.features.potential_pipeline.render.sub_treatment import (
+    build_sub_treatment_keyboard,
+    build_sub_treatment_text,
+)
+from apps.potential.models.card_data import PotentialCardData
+from apps.potential.models.enums import CardMode, TrackBStageKind, TrackStateKind
+from apps.potential.models.track_state import (
+    CokeState,
+    OtherTrackState,
+    PeriodState,
+)
+from apps.potential.models.treatment_state import TreatmentState
+from libs.core.i18n import _lang_var
+
+
+@pytest.fixture
+def ru() -> Iterator[None]:
+    t = _lang_var.set("ru")
+    try:
+        yield
+    finally:
+        _lang_var.reset(t)
+
+
+@pytest.fixture
+def uz() -> Iterator[None]:
+    t = _lang_var.set("uz")
+    try:
+        yield
+    finally:
+        _lang_var.reset(t)
+
+
+def _card(
+    treatment: TreatmentState,
+    *,
+    name: str = "Маша Иванова",
+) -> PotentialCardData:
+    return PotentialCardData(
+        contact=Contact(
+            id=42,
+            name=name,
+            created_at=datetime(2026, 4, 1),
+            updated_at=datetime(2026, 4, 1),
+        ),
+        phones=[],
+        events=[],
+        period=PeriodState(),
+        coke=CokeState(),
+        treatment=treatment,
+        track_c=OtherTrackState(kind=TrackStateKind.EMPTY),
+        final=None,
+        mode=CardMode.NORMAL,
+    )
+
+
+def _state() -> TreatmentState:
+    return TreatmentState(
+        kind=TrackBStageKind.ACTIVE,
+        treatment_end_date=date(2026, 5, 2),
+    )
+
+
+def test_text_s20_format_ru(ru: None) -> None:
+    _ = ru
+    text = build_sub_treatment_text(
+        card=_card(_state()),
+        now=date(2026, 4, 25),
+    )
+    assert "🤒" in text
+    assert "2 мая" in text
+    assert "через 7 дн." in text
+    assert "Лечится до" not in text
+
+
+def test_sub_treatment_renders_expandable_when_full_text_present(ru: None) -> None:
+    """S13 §4.1: sub-treatment appends `<blockquote expandable>` after header."""
+    _ = ru
+    treatment = TreatmentState(
+        kind=TrackBStageKind.ACTIVE,
+        treatment_end_date=date(2026, 6, 14),
+        full_ru="Антибиотики азитромицин + доксициклин 14 дней.",
+        full_uz="Antibiotik 14 kun.",
+    )
+    text = build_sub_treatment_text(
+        card=_card(treatment),
+        now=date(2026, 5, 31),
+    )
+    expected_block = (
+        "<blockquote expandable>"
+        "Антибиотики азитромицин + доксициклин 14 дней."
+        "</blockquote>"
+    )
+    assert expected_block in text
+
+
+def test_sub_treatment_escapes_html_in_name(ru: None) -> None:
+    _ = ru
+    text = build_sub_treatment_text(
+        card=_card(_state(), name="Маша <test> & О'Райли"),
+        now=date(2026, 4, 25),
+    )
+    assert "Маша <test>" not in text
+    assert "Маша &lt;test&gt;" in text
+    assert "&amp;" in text
+
+
+def test_sub_treatment_omits_expandable_when_full_text_empty(ru: None) -> None:
+    """No `<blockquote expandable>` when treatment.full_ru/full_uz are empty."""
+    _ = ru
+    text = build_sub_treatment_text(
+        card=_card(_state()),  # full_ru/full_uz default to ""
+        now=date(2026, 4, 25),
+    )
+    assert "<blockquote expandable>" not in text
+
+
+def test_keyboard_2x2_layout(ru: None) -> None:
+    """S32: Готова/Продлить, Назад/Не лечится."""
+    _ = ru
+    kb = build_sub_treatment_keyboard(contact_id=42)
+    rows = kb.inline_keyboard
+    assert len(rows) == 2
+    assert [b.text for b in rows[0]] == ["🟢 Готова", "✏️ Изменить"]
+    assert [b.text for b in rows[1]] == ["◀ Назад", "❌ Не лечится"]
+
+
+def test_all_buttons_blue(ru: None) -> None:
+    _ = ru
+    kb = build_sub_treatment_keyboard(contact_id=42)
+    for row in kb.inline_keyboard:
+        for btn in row:
+            assert btn.style == "primary"
+
+
+def test_keyboard_callback_prefix(ru: None) -> None:
+    _ = ru
+    kb = build_sub_treatment_keyboard(contact_id=42)
+    flat = [b for row in kb.inline_keyboard for b in row]
+    for b in flat:
+        assert b.callback_data is not None
+        assert b.callback_data.startswith("trkb:")

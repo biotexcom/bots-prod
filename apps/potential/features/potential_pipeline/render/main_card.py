@@ -1,0 +1,408 @@
+"""Main card renderer -- text + keyboard per mode + fire-and-forget."""
+
+from __future__ import annotations
+
+import asyncio
+from datetime import date
+
+import structlog
+from aiogram import Bot
+from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup, WebAppInfo
+
+from apps.potential.features.potential_pipeline.callbacks import (
+    CardAction,
+    PotCard,
+)
+from apps.potential.features.potential_pipeline.render.action_icon import ActionIcon
+from apps.potential.features.potential_pipeline.render.full_text_block import (
+    format_full_text_block,
+)
+from apps.potential.features.potential_pipeline.render.header import (
+    build_main_card_header,
+)
+from apps.potential.features.potential_pipeline.render.program_line import (
+    compute_effective_program,
+)
+from apps.potential.features.potential_pipeline.templates.main_card import (
+    MainCardTemplates,
+)
+from apps.potential.models.card_data import PotentialCardData
+from apps.potential.models.enums import CardMode, TrackBStageKind, TrackStateKind
+from apps.potential.models.period_enums import CokeKind, PeriodKind
+from apps.potential.models.track_state import OtherTrackState
+from libs.core.timezone import business_today
+from libs.telegram.colored_button import ButtonStyle, styled_button
+from libs.telegram.edit_message import edit_message
+
+logger = structlog.get_logger(__name__)
+
+
+def _track_a_label() -> str:
+    return ActionIcon.PERIOD.value + ActionIcon.COKE.value
+
+
+def _track_b_label() -> str:
+    return (
+        ActionIcon.ANALYSES.value
+        + ActionIcon.DOCTOR_1ST.value
+        + ActionIcon.TREATMENT.value
+    )
+
+
+def build_main_card_text(card: PotentialCardData) -> str:
+    program_type = compute_effective_program(card.contact, card.events)
+    header = build_main_card_header(
+        card,
+        program_type=program_type,
+    )
+    body = _build_card_body(card)
+    return f"{header}\n\n{body}"
+
+
+def _build_card_body(card: PotentialCardData, *, today: date | None = None) -> str:
+    if today is None:
+        today = business_today()
+    from apps.potential.features.potential_pipeline.render.track_line import (
+        build_all_track_lines,
+    )
+
+    all_lines = build_all_track_lines(card, today)
+    parts: list[str] = []
+    for tl in all_lines:
+        accordion = format_full_text_block(full_ru=tl.full_ru, full_uz=tl.full_uz)
+        if accordion:
+            parts.append(f"{tl.text}\n{accordion}")
+        else:
+            parts.append(tl.text)
+    return "\n".join(parts)
+
+
+def _btn(text: str, action: CardAction) -> InlineKeyboardButton:
+    return styled_button(text, PotCard(action=action).pack(), style="primary")
+
+
+def _is_doctor_rejected(card: PotentialCardData) -> bool:
+    return card.doctor_1st.kind == TrackBStageKind.CLOSED_NEGATIVE
+
+
+def _styled_track_btn(
+    text: str,
+    action: CardAction,
+    style: ButtonStyle,
+) -> InlineKeyboardButton:
+    return styled_button(text, PotCard(action=action).pack(), style=style)
+
+
+def _edit_button(
+    contact_id: int,
+    webapp_url: str,
+) -> InlineKeyboardButton | None:
+    """Return the ✏️ Изменить WebApp button, or None when webapp_url is unset.
+
+    Mirrors call_bot's `render_card.build_card_keyboard` `if flags.show_edit
+    and webapp_url:` pattern.
+    """
+    if not webapp_url:
+        return None
+    return InlineKeyboardButton(
+        text=MainCardTemplates.btn_edit(),
+        web_app=WebAppInfo(url=f"{webapp_url}/?contact_id={contact_id}"),
+        style="primary",
+    )
+
+
+def _row(*buttons: InlineKeyboardButton | None) -> list[InlineKeyboardButton]:
+    """Drop None buttons so the keyboard stays valid when webapp_url is unset."""
+    return [b for b in buttons if b is not None]
+
+
+_CLOSED_KINDS = frozenset(
+    {TrackStateKind.CLOSED_SUCCESS, TrackStateKind.CLOSED_NEGATIVE}
+)
+
+
+_INACTIVE_KINDS = _CLOSED_KINDS | {TrackStateKind.EMPTY}
+_REQUIRED_ANKETA_FIELDS: tuple[str, ...] = (
+    "age",
+    "height",
+    "weight",
+    "children_count",
+    "cesarean_count",
+    "name",
+    "city",
+)
+
+
+def get_missing_anketa_fields(
+    contact: object,
+    *,
+    has_phones: bool,
+) -> list[str]:
+    """S32: return list of missing required fields (8-field validation)."""
+    missing: list[str] = []
+    if not has_phones:
+        missing.append("phone")
+    for field in _REQUIRED_ANKETA_FIELDS:
+        if getattr(contact, field, None) is None:
+            missing.append(field)
+    return missing
+
+
+def _is_track_a_active(card: PotentialCardData) -> bool:
+    return card.period.kind == PeriodKind.WAITING or card.coke.kind == CokeKind.ACTIVE
+
+
+def _is_track_bc_active(track: OtherTrackState) -> bool:
+    return track.kind not in _INACTIVE_KINDS
+
+
+def is_track_d_active(card: PotentialCardData) -> bool:
+    td = card.track_d
+    return td.dif_phase == "rescheduled" or td.flight_phase == "rescheduled"
+
+
+def count_active_actions(card: PotentialCardData) -> int:
+    """Count active actions among the 5 tracks (period, coke, analyses, DIF, flight).
+
+    Track C (OTHER) is exclusive — counted separately via mutual-exclusion popups.
+    """
+    count = 0
+    if card.period.kind == PeriodKind.WAITING:
+        count += 1
+    if card.coke.kind == CokeKind.ACTIVE:
+        count += 1
+    if _is_track_b_any_stage_active(card):
+        count += 1
+    if card.track_d.dif_phase == "rescheduled":
+        count += 1
+    if card.track_d.flight_phase == "rescheduled":
+        count += 1
+    return count
+
+
+def _action_btn_style(
+    card: PotentialCardData,
+    *,
+    is_active: bool,
+) -> ButtonStyle:
+    if _is_doctor_rejected(card):
+        return "danger"
+    if card.track_c.kind == TrackStateKind.OTHER_ACTIVE:
+        return "danger"
+    if is_active:
+        return "success"
+    return "primary"
+
+
+def _compute_other_style(
+    card: PotentialCardData,
+    active_count: int,
+) -> ButtonStyle:
+    if _is_doctor_rejected(card):
+        return "danger"
+    if active_count > 0:
+        return "danger"
+    if card.track_c.kind == TrackStateKind.OTHER_ACTIVE:
+        return "success"
+    return "primary"
+
+
+def _is_track_b_any_stage_active(card: PotentialCardData) -> bool:
+    return TrackBStageKind.ACTIVE in (
+        card.analyses.kind,
+        card.doctor_1st.kind,
+        card.treatment.kind,
+        card.doctor_2nd.kind,
+    )
+
+
+def compute_track_b_btn_style(
+    *,
+    card: PotentialCardData,
+    track_c: OtherTrackState,
+    is_doctor_rejected: bool,
+    anketa_incomplete: bool,
+) -> ButtonStyle:
+    """S32 color rules: rejected > other_active > own_active > anketa > blue."""
+    if is_doctor_rejected:
+        return "danger"
+    if track_c.kind == TrackStateKind.OTHER_ACTIVE:
+        return "danger"
+    if _is_track_b_any_stage_active(card):
+        return "success"
+    if anketa_incomplete:
+        return "danger"
+    return "primary"
+
+
+def is_any_track_active(card: PotentialCardData) -> bool:
+    return (
+        _is_track_a_active(card)
+        or _is_track_b_any_stage_active(card)
+        or _is_track_bc_active(card.track_c)
+        or is_track_d_active(card)
+    )
+
+
+def _archive_callback_buttons(
+    card: PotentialCardData,
+) -> tuple[InlineKeyboardButton, InlineKeyboardButton]:
+    """S17a §1 + S42 — rejected: return=danger, archive=primary."""
+    if _is_doctor_rejected(card):
+        return (
+            styled_button(
+                MainCardTemplates.btn_return_to_queue(),
+                PotCard(action=CardAction.RETURN_TO_QUEUE).pack(),
+                style="danger",
+            ),
+            _btn(MainCardTemplates.btn_archive(), CardAction.ARCHIVE),
+        )
+    if is_any_track_active(card):
+        return (
+            styled_button(
+                MainCardTemplates.btn_return_to_queue(),
+                PotCard(action=CardAction.RETURN_TO_QUEUE).pack(),
+                style="danger",
+            ),
+            styled_button(
+                MainCardTemplates.btn_archive(),
+                PotCard(action=CardAction.ARCHIVE).pack(),
+                style="danger",
+            ),
+        )
+    return (
+        _btn(MainCardTemplates.btn_return_to_queue(), CardAction.RETURN_TO_QUEUE),
+        _btn(MainCardTemplates.btn_archive(), CardAction.ARCHIVE),
+    )
+
+
+def build_main_card_keyboard(
+    card: PotentialCardData,
+    *,
+    webapp_url: str = "",
+) -> InlineKeyboardMarkup:
+    mode = card.mode
+    edit_btn = _edit_button(card.contact.id, webapp_url)
+    back_btn = _btn(MainCardTemplates.btn_back_to_list(), CardAction.BACK_TO_LIST)
+
+    if mode == CardMode.IN_PROGRAM:
+        transfer_btn = _btn(
+            MainCardTemplates.btn_transfer(),
+            CardAction.TRANSFER,
+        )
+        return InlineKeyboardMarkup(
+            inline_keyboard=[
+                _row(edit_btn),
+                _row(back_btn, transfer_btn),
+            ],
+        )
+
+    return_btn, archive_btn = _archive_callback_buttons(card)
+
+    active_count = count_active_actions(card)
+    track_a_label = _track_a_label()
+    track_b_label = _track_b_label()
+
+    style_a = _action_btn_style(card, is_active=_is_track_a_active(card))
+    anketa_incomplete = bool(
+        get_missing_anketa_fields(card.contact, has_phones=bool(card.phones))
+    )
+    style_b = compute_track_b_btn_style(
+        card=card,
+        track_c=card.track_c,
+        is_doctor_rejected=_is_doctor_rejected(card),
+        anketa_incomplete=anketa_incomplete,
+    )
+    style_c = _compute_other_style(card, active_count)
+    style_dif = _action_btn_style(
+        card,
+        is_active=card.track_d.dif_phase == "rescheduled",
+    )
+    style_flight = _action_btn_style(
+        card,
+        is_active=card.track_d.flight_phase == "rescheduled",
+    )
+
+    rows: list[list[InlineKeyboardButton]] = [
+        _row(
+            _styled_track_btn(track_a_label, CardAction.PERIOD_MENU, style_a),
+            _styled_track_btn(track_b_label, CardAction.ANALYSES_MENU, style_b),
+        ),
+        _row(
+            _styled_track_btn(MainCardTemplates.btn_other(), CardAction.OTHER, style_c),
+            _styled_track_btn(MainCardTemplates.btn_dif(), CardAction.DIF, style_dif),
+        ),
+        _row(
+            _styled_track_btn(
+                MainCardTemplates.btn_final(), CardAction.FLIGHT, style_flight
+            ),
+            edit_btn,
+        ),
+        _row(return_btn, archive_btn),
+        _row(
+            back_btn,
+            _btn(MainCardTemplates.btn_transfer(), CardAction.TRANSFER),
+        ),
+    ]
+    return InlineKeyboardMarkup(inline_keyboard=[r for r in rows if r])
+
+
+async def render_main_card(
+    bot: Bot,
+    telegram_id: int,
+    card: PotentialCardData,
+    *,
+    msg_id: int,
+    webapp_url: str = "",
+) -> None:
+    """Phase S12 §1 — render with `parse_mode=HTML` for `<blockquote>` support."""
+    text = build_main_card_text(card)
+    kb = build_main_card_keyboard(card, webapp_url=webapp_url)
+    await edit_message(
+        bot,
+        chat_id=telegram_id,
+        message_id=msg_id,
+        text=text,
+        reply_markup=kb,
+        parse_mode="HTML",
+    )
+
+
+_pending_card_renders: set[asyncio.Task[None]] = set()
+
+
+def _on_card_render_done(task: asyncio.Task[None]) -> None:
+    _pending_card_renders.discard(task)
+    if not task.cancelled() and task.exception() is not None:
+        logger.error(
+            "background_card_render_failed",
+            task_name=task.get_name(),
+            exc_info=task.exception(),
+        )
+
+
+def fire_and_forget_card_render(
+    bot: Bot,
+    telegram_id: int,
+    card: PotentialCardData,
+    *,
+    msg_id: int,
+    webapp_url: str = "",
+) -> None:
+    task = asyncio.create_task(
+        render_main_card(
+            bot,
+            telegram_id,
+            card,
+            msg_id=msg_id,
+            webapp_url=webapp_url,
+        ),
+        name=f"pot-card-render-{telegram_id}-{card.contact.id}",
+    )
+    _pending_card_renders.add(task)
+    task.add_done_callback(_on_card_render_done)
+
+
+async def drain_pending_card_renders() -> None:
+    if _pending_card_renders:
+        await asyncio.gather(*_pending_card_renders, return_exceptions=True)

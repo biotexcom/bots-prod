@@ -1,0 +1,109 @@
+"""PotCard.OTHER dispatch -- enter Track C compound flow vs render sub-card.
+
+Mirrors `track_a/dispatcher.py` shape. NOT a standalone router. The card
+handler in `handlers/card.py` calls `handle_other_entry` after the
+exclusivity guard (track A/B not active, mode is NORMAL/OTHER_ACTIVE).
+
+Branch table (`other-flow.md`):
+- EMPTY / CLOSED_SUCCESS / CLOSED_NEGATIVE -> `enter_other_flow` (compound).
+- OTHER_ACTIVE -> render sub-other.
+- Anything else -> warning log (defensive, shouldn't happen given the
+  exclusivity guard upstream).
+"""
+
+from __future__ import annotations
+
+from collections.abc import Awaitable, Callable
+
+import structlog
+from aiogram.fsm.context import FSMContext
+from aiogram.types import CallbackQuery
+
+from apps.potential.features.potential_pipeline.render.sub_other import (
+    fire_and_forget_sub_other_render,
+)
+from apps.potential.models.enums import TrackStateKind
+from apps.potential.services.protocols import CardFetcher
+
+logger = structlog.get_logger(__name__)
+
+
+# Function type for the picker entry -- imported lazily from
+# other_text_flow to avoid a circular import.
+EnterOtherFlow = Callable[..., Awaitable[None]]
+
+
+async def handle_other_entry(
+    callback: CallbackQuery,
+    state: FSMContext,
+    *,
+    contact_id: int,
+    card_fetcher: CardFetcher,
+    enter_other_flow: EnterOtherFlow,
+) -> None:
+    """Pure business-free dispatch: fetch card, branch on `track_c.kind`.
+
+    `contact_id` is resolved by the caller (`handle_pot_card_action`) from
+    `RedisPotentialSession.opened_contact_id`. Phase S10 dropped the local
+    FSM read here.
+    """
+    assert callback.from_user is not None
+    assert callback.bot is not None
+    assert callback.message is not None
+    telegram_id = callback.from_user.id
+
+    from apps.potential.services.safe_fetch import safe_fetch_card
+
+    card = await safe_fetch_card(
+        card_fetcher,
+        contact_id=contact_id,
+        telegram_id=telegram_id,
+    )
+    if card is None:
+        logger.info(
+            "track_c_dispatch_contact_deleted_race",
+            telegram_id=telegram_id,
+            contact_id=contact_id,
+        )
+        return
+    track_c = card.track_c
+    msg_id = callback.message.message_id
+
+    if track_c.kind in (
+        TrackStateKind.EMPTY,
+        TrackStateKind.CLOSED_SUCCESS,
+        TrackStateKind.CLOSED_NEGATIVE,
+    ):
+        logger.info(
+            "track_c_dispatch_picker",
+            telegram_id=telegram_id,
+            contact_id=contact_id,
+            from_kind=track_c.kind.value,
+        )
+        await enter_other_flow(callback, state, contact_id, card_fetcher=card_fetcher)
+        return
+
+    if track_c.kind == TrackStateKind.OTHER_ACTIVE:
+        logger.info(
+            "track_c_dispatch_sub_other",
+            telegram_id=telegram_id,
+            contact_id=contact_id,
+        )
+        fire_and_forget_sub_other_render(
+            callback.bot,
+            telegram_id,
+            card=card,
+            state=track_c,
+            msg_id=msg_id,
+        )
+        return
+
+    logger.warning(
+        "track_c_dispatch_unknown_kind",
+        telegram_id=telegram_id,
+        contact_id=contact_id,
+        kind=track_c.kind.value,
+    )
+
+
+__all__ = ["EnterOtherFlow", "handle_other_entry"]

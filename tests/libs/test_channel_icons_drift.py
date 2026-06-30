@@ -13,7 +13,7 @@ _BANNED = re.compile(
 # where "📱 Введите номер телефона" is a legitimate phone-input prompt).
 _MARKER_FILES = [
     "libs/templates/phone_block.py",
-    "potential/features/potential_pipeline/render/formatting.py",
+    "apps/potential/features/potential_pipeline/render/formatting.py",
     "apps/call_bot/features/trainee/render_batch.py",
 ]
 

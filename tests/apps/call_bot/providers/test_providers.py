@@ -15,6 +15,7 @@ from apps.call_bot.repositories.protocols import (
 from apps.call_bot.services.batch_service import BatchService
 from apps.call_bot.services.disposition_service import DispositionService
 from apps.call_bot.services.protocols import BatchFetcher, DispositionApplier
+from apps.potential.providers import get_all_providers as get_selection_providers
 from apps.qa.providers import get_all_providers as get_qa_providers
 from libs.providers import get_libs_providers
 from libs.repositories.protocols import (
@@ -22,7 +23,6 @@ from libs.repositories.protocols import (
     ManagerListReader,
     ManagerRoleReader,
 )
-from potential.providers import get_all_providers as get_selection_providers
 
 
 def _all_providers() -> tuple[Provider, ...]:

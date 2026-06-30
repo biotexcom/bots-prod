@@ -127,10 +127,10 @@ class TestPositiveLockOnSharedRule:
 
     async def test_period_cancel_waiting_input_rejects_photo(self) -> None:
         # Arrange
-        from libs.templates.content_filter import ContentFilterTemplates
-        from potential.features.potential_pipeline.handlers.track_a.period_cancel_flow import (  # noqa: E501
+        from apps.potential.features.potential_pipeline.handlers.track_a.period_cancel_flow import (  # noqa: E501
             PeriodCancelSG,
         )
+        from libs.templates.content_filter import ContentFilterTemplates
 
         mw = ContentFilterMiddleware(
             default_msg=ContentFilterTemplates.use_menu_buttons

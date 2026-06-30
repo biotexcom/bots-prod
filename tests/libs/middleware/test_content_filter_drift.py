@@ -5,7 +5,7 @@ Three assertions:
    potential pipeline handlers tree -- must be exactly 24.
 2. Live container: bootstrap create_dp(MemoryStorage()) + run auto_discover
    for both features with content_mw=dp["content_filter_mw"]; walk every
-   StatesGroup subclass under potential.features.potential_pipeline.handlers
+   StatesGroup subclass under apps.potential.features.potential_pipeline.handlers
    and assert each waiting_input/waiting_manual State is in
    content_mw._rules.
 3. Cross-check: the live-container registered_count must be at least the
@@ -28,11 +28,11 @@ import pytest
 from aiogram.fsm.state import State, StatesGroup
 from aiogram.fsm.storage.memory import MemoryStorage
 
-import potential.features.potential_pipeline.handlers as handlers_pkg
+import apps.potential.features.potential_pipeline.handlers as handlers_pkg
 from apps.call_bot.features import auto_discover as discover_call_features
+from apps.potential.features import auto_discover as discover_potential_features
 from libs.middleware import ContentFilterMiddleware
 from main import create_dp
-from potential.features import auto_discover as discover_potential_features
 
 pytestmark = [pytest.mark.timeout(30)]
 
@@ -110,7 +110,7 @@ async def test_every_waiting_state_is_registered_in_global_content_filter() -> N
     assert not missing, (
         f"ContentFilterMiddleware missing rules for: {missing}. "
         f"Add to _TEXT_INPUT_GROUPS in "
-        f"potential/features/potential_pipeline/handlers/__init__.py."
+        f"apps/potential/features/potential_pipeline/handlers/__init__.py."
     )
 
 

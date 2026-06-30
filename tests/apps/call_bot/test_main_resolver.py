@@ -15,8 +15,8 @@ from fakeredis import FakeServer
 from fakeredis.aioredis import FakeRedis
 
 from apps.call_bot.repositories.redis_session import RedisTraineeSession
+from apps.potential.repositories.redis_potential_session import RedisPotentialSession
 from main import _build_open_contact_resolver
-from potential.repositories.redis_potential_session import RedisPotentialSession
 
 
 @pytest.fixture

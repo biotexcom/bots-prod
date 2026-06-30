@@ -206,7 +206,7 @@ def test_no_direct_classified_text_banner_reads_in_surfaces() -> None:
     from pathlib import Path
 
     surfaces = (
-        Path("potential/flows/text_input_cli.py"),
+        Path("apps/potential/flows/text_input_cli.py"),
         Path("apps/qa/features/qa_assistant/handlers/handler.py"),
     )
     for src in surfaces:

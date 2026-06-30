@@ -32,6 +32,8 @@ from apps.call_bot.features import auto_discover as discover_call_features
 from apps.call_bot.providers import get_all_providers as get_call_providers
 from apps.lab.features import auto_discover as discover_lab_features
 from apps.lab.providers import get_all_providers as get_lab_providers
+from apps.potential.features import auto_discover as discover_potential_features
+from apps.potential.providers import get_all_providers as get_potential_providers
 from apps.qa.features import auto_discover as discover_qa_features
 from apps.qa.providers import get_all_providers as get_qa_providers
 from db.migrate import run_migrations
@@ -46,8 +48,6 @@ from libs.scheduler.scheduler import create_scheduler, register
 from libs.telegram.bot_info import setup_bot_info
 from libs.telegram.telegram_error_handler import setup_telegram_error_handler
 from libs.templates.bot_description import BotDescriptionTemplates as t
-from potential.features import auto_discover as discover_potential_features
-from potential.providers import get_all_providers as get_potential_providers
 from scheduled_jobs import _run_lab_topic_sweep_once, all_jobs
 
 logger = structlog.get_logger(__name__)
@@ -68,7 +68,9 @@ def _build_open_contact_resolver(redis: Redis | None) -> ContactResolver | None:
         return None
 
     from apps.call_bot.repositories.redis_session import RedisTraineeSession
-    from potential.repositories.redis_potential_session import RedisPotentialSession
+    from apps.potential.repositories.redis_potential_session import (
+        RedisPotentialSession,
+    )
 
     trainee_session = RedisTraineeSession(redis)
     potential_session = RedisPotentialSession(redis)

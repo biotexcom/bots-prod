@@ -21,8 +21,8 @@ from apps.call_bot.repositories.contact_phone_repo import ContactPhoneRepository
 from apps.call_bot.repositories.contact_repo import ContactRepository
 from apps.call_bot.services.contact_form_service import ContactFormService, PhoneUpdate
 from apps.call_bot.services.pipeline_entry import PipelineEntryService
+from apps.potential.repositories.candidate_events_repo import CandidateEventsRepository
 from db.migrate import run_migrations
-from potential.repositories.candidate_events_repo import CandidateEventsRepository
 
 pytestmark = [
     pytest.mark.xdist_group("call_bot_db"),

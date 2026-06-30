@@ -38,6 +38,15 @@ from apps.call_bot.repositories.redis_session import RedisTraineeSession
 from apps.call_bot.services.lock_sweep import make_obzvon_rerender
 from apps.call_bot.services.main_message_service import MainMessageService
 from apps.call_bot.services.protocols import CardDataFetcher
+from apps.potential.features.potential_pipeline.handlers.navigate_to_list import (
+    fetch_list_preserving_ui,
+)
+from apps.potential.features.potential_pipeline.render.list_view import (
+    build_list_keyboard,
+    build_list_text,
+)
+from apps.potential.repositories.redis_potential_session import RedisPotentialSession
+from apps.potential.services.protocols import ListPageFetcher
 from libs.core.config import Settings
 from libs.repositories.protocols import ObzvonGateReader
 from libs.templates.main_keyboard import (
@@ -46,15 +55,6 @@ from libs.templates.main_keyboard import (
     tab_already_active_popup,
     tab_blocked_from_card_popup,
 )
-from potential.features.potential_pipeline.handlers.navigate_to_list import (
-    fetch_list_preserving_ui,
-)
-from potential.features.potential_pipeline.render.list_view import (
-    build_list_keyboard,
-    build_list_text,
-)
-from potential.repositories.redis_potential_session import RedisPotentialSession
-from potential.services.protocols import ListPageFetcher
 
 if TYPE_CHECKING:
     from apps.call_bot.models.card_data import CardData

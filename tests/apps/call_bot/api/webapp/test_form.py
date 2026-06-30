@@ -21,10 +21,10 @@ from apps.call_bot.errors import (
     PhoneValidationError,
 )
 from apps.call_bot.services.protocols import CardDataFetcher, FormReader, FormWriter
+from apps.potential.repositories.redis_potential_session import RedisPotentialSession
+from apps.potential.services.protocols import CardFetcher as PotCardFetcher
 from libs.core.config import Settings
 from libs.core.i18n import _lang_var
-from potential.repositories.redis_potential_session import RedisPotentialSession
-from potential.services.protocols import CardFetcher as PotCardFetcher
 
 BOT_TOKEN = "123456:ABC-DEF1234ghIkl-zyx57W2v1u123ew11"
 _RERENDER = "apps.call_bot.api.routes.webapp.form._try_rerender_card"

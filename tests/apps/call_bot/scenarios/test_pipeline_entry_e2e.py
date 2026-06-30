@@ -98,7 +98,7 @@ class TestPipelineEntryRollback:
         self, e2e_bot, seeded_trainee, test_pool: asyncpg.Pool, monkeypatch
     ) -> None:
         del seeded_trainee
-        from potential.repositories.candidate_events_repo import (
+        from apps.potential.repositories.candidate_events_repo import (
             CandidateEventsRepository,
         )
 

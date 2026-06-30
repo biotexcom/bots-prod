@@ -1,0 +1,138 @@
+"""S14 §7.7 Rule 1 — doctor-rejected card uses standard 8-button keyboard
+with track-action buttons styled `danger` (no Mode 3 banner / 4-button layout).
+"""
+
+from __future__ import annotations
+
+from datetime import date
+from unittest.mock import MagicMock
+
+from apps.potential.features.potential_pipeline.render.main_card import (
+    build_main_card_keyboard,
+    build_main_card_text,
+)
+from apps.potential.features.potential_pipeline.templates.main_card import (
+    MainCardTemplates,
+)
+from apps.potential.models.analyses_state import AnalysesState
+from apps.potential.models.doctor_1st_state import Doctor1stState
+from apps.potential.models.doctor_2nd_state import Doctor2ndState
+from apps.potential.models.enums import CardMode, TrackBStageKind, TrackStateKind
+from apps.potential.models.period_enums import CokeKind, PeriodKind
+from apps.potential.models.track_state import (
+    CokeState,
+    DifTrackState,
+    OtherTrackState,
+    PeriodState,
+)
+from apps.potential.models.treatment_state import TreatmentState
+
+
+def _card(
+    mode: CardMode,
+    *,
+    contact_id: int = 42,
+    period: PeriodState | None = None,
+    coke: CokeState | None = None,
+    track_c: OtherTrackState | None = None,
+    analyses: AnalysesState | None = None,
+    treatment: TreatmentState | None = None,
+    doctor_1st: Doctor1stState | None = None,
+    doctor_2nd: Doctor2ndState | None = None,
+) -> MagicMock:
+    """Lightweight stub PotentialCardData for keyboard-build assertions."""
+    card = MagicMock()
+    card.mode = mode
+    card.final = None
+    card.period = period if period is not None else PeriodState()
+    card.coke = coke if coke is not None else CokeState()
+    card.track_c = (
+        track_c if track_c is not None else OtherTrackState(kind=TrackStateKind.EMPTY)
+    )
+    card.analyses = analyses if analyses is not None else AnalysesState()
+    card.treatment = treatment if treatment is not None else TreatmentState()
+    card.doctor_1st = doctor_1st if doctor_1st is not None else Doctor1stState()
+    card.doctor_2nd = doctor_2nd if doctor_2nd is not None else Doctor2ndState()
+    card.track_d = DifTrackState()
+    card.events = []
+    card.contact = MagicMock()
+    card.contact.id = contact_id
+    card.contact.name = "Test"
+    card.contact.age = 29
+    card.contact.city = "Ташкент"
+    card.contact.height = 158
+    card.contact.weight = 50
+    card.contact.blood_type = None
+    card.contact.children_count = 1
+    card.contact.cesarean_count = 0
+    card.contact.program_type = None
+    phone = MagicMock()
+    phone.phone = "+998901234567"
+    phone.is_primary = True
+    phone.has_whatsapp = False
+    phone.has_telegram = False
+    phone.telegram_username = None
+    card.phones = [phone]
+    return card
+
+
+def test_doctor_rejected_card_body_renders_track_b_line_no_banner() -> None:
+    card = _card(
+        CardMode.REJECTED,
+        doctor_1st=Doctor1stState(
+            kind=TrackBStageKind.CLOSED_NEGATIVE,
+            closed_at=date(2026, 4, 21),
+            verdict="rejected",
+        ),
+    )
+    text = build_main_card_text(card)
+    assert "🔴 🥼" in text
+    assert "Не подходит по анализам" not in text
+
+
+def test_doctor_rejected_card_keyboard_has_8_buttons_with_danger_track_buttons() -> (
+    None
+):
+    """S14 Rule 1 — standard 8-button keyboard, track-action buttons red.
+
+    Phase 6 retired [📜 История] — layout dropped from 9 to 8 buttons.
+    5 track + edit + return + archive + back-to-list.
+    """
+    card = _card(
+        CardMode.REJECTED,
+        doctor_1st=Doctor1stState(kind=TrackBStageKind.CLOSED_NEGATIVE),
+    )
+    kb = build_main_card_keyboard(card, webapp_url="https://example/webapp")
+    flat = [b for row in kb.inline_keyboard for b in row]
+    assert len(flat) == 10
+    by_text = {b.text: b for b in flat}
+    track_labels = [
+        "🌙💊",
+        "🧪🥼🤒",
+        MainCardTemplates.btn_other(),
+        MainCardTemplates.btn_dif(),
+        MainCardTemplates.btn_final(),
+    ]
+    for label in track_labels:
+        btn = by_text[label]
+        assert getattr(btn, "style", None) == "danger", (
+            f"track button {label!r} should be styled danger on rejected card"
+        )
+    # S25 Bug 2: all clickable buttons have explicit style (primary/danger/success).
+    # S42 Bug 10: archive primary, return_to_queue danger when doctor rejected.
+    assert by_text[MainCardTemplates.btn_archive()].style == "primary"
+    assert by_text[MainCardTemplates.btn_return_to_queue()].style == "danger"
+
+
+def test_normal_mode_track_buttons_have_no_danger_style() -> None:
+    """Sanity — normal cards with coke active must not get danger styling."""
+    card = _card(
+        CardMode.NORMAL,
+        period=PeriodState(kind=PeriodKind.STARTED),
+        coke=CokeState(kind=CokeKind.ACTIVE, coke_start=date(2026, 5, 1), coke_day=10),
+    )
+    kb = build_main_card_keyboard(card, webapp_url="https://example/webapp")
+    flat = [b for row in kb.inline_keyboard for b in row]
+    by_text = {b.text: b for b in flat}
+    for label in ("🧪🥼🤒", MainCardTemplates.btn_final()):
+        assert by_text[label].style != "danger"

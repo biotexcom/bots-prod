@@ -35,6 +35,12 @@ from apps.call_bot.services.protocols import (
     QATabHandler,
 )
 from apps.call_bot.services.unitalk_service import UnitalkService
+from apps.potential.features import auto_discover as auto_discover_potential
+from apps.potential.providers import get_all_providers as get_potential_providers
+from apps.potential.providers.normalizer import (
+    NormalizerProcessManager,
+    TreatmentNormalizerProcessManager,
+)
 from apps.qa.features import auto_discover as auto_discover_qa
 from apps.qa.providers import get_all_providers as get_qa_providers
 from apps.qa.repositories.redis_qa_session import RedisQASession
@@ -43,12 +49,6 @@ from libs.core.config import Settings
 from libs.llm.engine.claude_process_manager import ClaudeProcessManager
 from libs.providers import get_libs_providers
 from main import create_dp
-from potential.features import auto_discover as auto_discover_potential
-from potential.providers import get_all_providers as get_potential_providers
-from potential.providers.normalizer import (
-    NormalizerProcessManager,
-    TreatmentNormalizerProcessManager,
-)
 from tests.mock_server import MockTelegramBot
 
 # Provider classes whose @provide methods the harness overrides.

@@ -16,7 +16,7 @@ from apps.call_bot.services.tab_render_coordinator import (
     TabRenderCoordinator,
     drain_pending_potential_tab_renders,
 )
-from potential.repositories.redis_potential_session import RedisPotentialSession
+from apps.potential.repositories.redis_potential_session import RedisPotentialSession
 
 
 @pytest.fixture

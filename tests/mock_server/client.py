@@ -45,55 +45,55 @@ async def _drain_all_renders() -> None:
 
     # potential/ renders — import lazily so test suites that don't load
     # potential (call_bot-only) don't pull these modules.
-    from potential.features.potential_pipeline.render.archive_confirm import (
+    from apps.potential.features.potential_pipeline.render.archive_confirm import (
         drain_pending_archive_confirm_renders,
     )
-    from potential.features.potential_pipeline.render.callback_confirm import (
+    from apps.potential.features.potential_pipeline.render.callback_confirm import (
         drain_pending_callback_confirm_renders,
     )
-    from potential.features.potential_pipeline.render.filter_view import (
+    from apps.potential.features.potential_pipeline.render.filter_view import (
         drain_pending_filter_renders,
     )
-    from potential.features.potential_pipeline.render.list_view import (
+    from apps.potential.features.potential_pipeline.render.list_view import (
         drain_pending_list_renders,
     )
-    from potential.features.potential_pipeline.render.main_card import (
+    from apps.potential.features.potential_pipeline.render.main_card import (
         drain_pending_card_renders,
     )
-    from potential.features.potential_pipeline.render.search_view import (
+    from apps.potential.features.potential_pipeline.render.search_view import (
         drain_pending_search_renders,
     )
-    from potential.features.potential_pipeline.render.sub_analyses_waiting import (
+    from apps.potential.features.potential_pipeline.render.sub_analyses_waiting import (
         drain_pending_sub_analyses_waiting_renders,
     )
-    from potential.features.potential_pipeline.render.sub_coke import (
+    from apps.potential.features.potential_pipeline.render.sub_coke import (
         drain_pending_sub_coke_renders,
     )
-    from potential.features.potential_pipeline.render.sub_dif import (
+    from apps.potential.features.potential_pipeline.render.sub_dif import (
         drain_pending_sub_dif_renders,
     )
-    from potential.features.potential_pipeline.render.sub_doctor_1st import (
+    from apps.potential.features.potential_pipeline.render.sub_doctor_1st import (
         drain_pending_sub_doctor_1st_renders,
     )
-    from potential.features.potential_pipeline.render.sub_donor_verdict import (
+    from apps.potential.features.potential_pipeline.render.sub_donor_verdict import (
         drain_pending_sub_donor_verdict_renders,
     )
-    from potential.features.potential_pipeline.render.sub_final_new import (
+    from apps.potential.features.potential_pipeline.render.sub_final_new import (
         drain_pending_sub_final_new_renders,
     )
-    from potential.features.potential_pipeline.render.sub_other import (
+    from apps.potential.features.potential_pipeline.render.sub_other import (
         drain_pending_sub_other_renders,
     )
-    from potential.features.potential_pipeline.render.sub_period import (
+    from apps.potential.features.potential_pipeline.render.sub_period import (
         drain_pending_sub_period_renders,
     )
-    from potential.features.potential_pipeline.render.sub_track_a_menu import (
+    from apps.potential.features.potential_pipeline.render.sub_track_a_menu import (
         drain_pending_sub_track_a_menu_renders,
     )
-    from potential.features.potential_pipeline.render.sub_track_b_menu import (
+    from apps.potential.features.potential_pipeline.render.sub_track_b_menu import (
         drain_pending_sub_track_b_menu_renders,
     )
-    from potential.features.potential_pipeline.render.sub_treatment import (
+    from apps.potential.features.potential_pipeline.render.sub_treatment import (
         drain_pending_sub_treatment_renders,
     )
 

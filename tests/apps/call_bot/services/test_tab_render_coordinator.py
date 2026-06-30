@@ -15,11 +15,11 @@ from apps.call_bot.services.tab_render_coordinator import (
     SwitchResult,
     TabRenderCoordinator,
 )
+from apps.potential.models.list_page import ListPageData
+from apps.potential.repositories.redis_potential_session import RedisPotentialSession
+from apps.potential.services.protocols import ListPageFetcher
 from libs.core.config import CallBotConfig, Settings
 from libs.templates.main_keyboard import tab_already_active_popup
-from potential.models.list_page import ListPageData
-from potential.repositories.redis_potential_session import RedisPotentialSession
-from potential.services.protocols import ListPageFetcher
 
 TID = 42
 
@@ -268,7 +268,7 @@ async def test_switch_to_potential_applies_session_filter(
     list_fetcher_mock: AsyncMock,
 ) -> None:
     """S18b: tab switch must apply the persisted filter (migrated)."""
-    from potential.models.enums import FilterCategory
+    from apps.potential.models.enums import FilterCategory
 
     session_mock.get_active_tab = AsyncMock(return_value="obzvon")
     pot_session_mock.get_ui_state = AsyncMock(

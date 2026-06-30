@@ -1,0 +1,581 @@
+"""Card handlers -- dispatch every CardAction to its sub-flow / picker."""
+
+from __future__ import annotations
+
+import structlog
+from aiogram import F, Router, flags
+from aiogram.fsm.context import FSMContext
+from aiogram.types import CallbackQuery
+from aiogram.utils.callback_answer import CallbackAnswer
+from dishka.integrations.aiogram import FromDishka, inject
+
+from apps.call_bot.services.main_message_service import MainMessageService
+from apps.potential.features.potential_pipeline.callbacks import (
+    CardAction,
+    PeriodMenuAction,
+    PeriodMenuSub,
+    PotCard,
+)
+from apps.potential.features.potential_pipeline.handlers.navigate_to_list import (
+    fetch_list_preserving_ui,
+)
+from apps.potential.features.potential_pipeline.render.list_view import (
+    fire_and_forget_list_render,
+)
+from apps.potential.features.potential_pipeline.render.main_card import (
+    _is_doctor_rejected,
+    count_active_actions,
+    is_any_track_active,
+)
+from apps.potential.features.potential_pipeline.templates.callback_flow import (
+    CallbackFlowTemplates,
+)
+from apps.potential.features.potential_pipeline.templates.main_card import (
+    MainCardTemplates,
+)
+from apps.potential.models.card_data import PotentialCardData
+from apps.potential.models.enums import CardMode, TrackStateKind
+from apps.potential.models.period_enums import CokeKind as _CK
+from apps.potential.repositories.redis_potential_session import RedisPotentialSession
+from apps.potential.services.protocols import (
+    CardFetcher,
+    ListPageFetcher,
+)
+from apps.potential.services.safe_fetch import safe_fetch_card
+from libs.core.config import Settings
+from libs.repositories.protocols import ManagerRoleReader
+
+logger = structlog.get_logger(__name__)
+
+# Track-action callbacks that need a Mode-guard popup when card.mode is final.
+_TRACK_ACTIONS: frozenset[CardAction] = frozenset(
+    {
+        CardAction.PERIOD,
+        CardAction.PERIOD_MENU,
+        CardAction.ANALYSES,
+        CardAction.ANALYSES_MENU,
+        CardAction.OTHER,
+        CardAction.FLIGHT,
+        CardAction.DIF,
+    }
+)
+
+
+def _blocking_popup(card: PotentialCardData, action: CardAction) -> str | None:
+    if _is_doctor_rejected(card):
+        return MainCardTemplates.popup_doctor_rejected()
+    if action == CardAction.OTHER:
+        if count_active_actions(card) > 0:
+            return MainCardTemplates.popup_close_actions_for_other()
+        return None
+    if card.track_c.kind == TrackStateKind.OTHER_ACTIVE:
+        return MainCardTemplates.popup_close_other_first()
+    return None
+
+
+async def handle_pot_card_back_to_list(
+    callback: CallbackQuery,
+    state: FSMContext,
+    *,
+    session: RedisPotentialSession,
+    list_fetcher: ListPageFetcher,
+    main_msg: MainMessageService,
+) -> None:
+    assert callback.from_user is not None
+    assert callback.bot is not None
+    telegram_id = callback.from_user.id
+    msg_id, ui = await session.get_handler_state(telegram_id)
+    await state.clear()
+    if msg_id is None:
+        logger.warning("pot_back_no_msg_id", telegram_id=telegram_id)
+        return
+    page_data = await fetch_list_preserving_ui(
+        session,
+        list_fetcher,
+        telegram_id,
+        ui,
+    )
+    fire_and_forget_list_render(
+        callback.bot,
+        telegram_id,
+        page_data,
+        msg_id=msg_id,
+    )
+    await main_msg.set_anchor_block(telegram_id, blocked_tabs=frozenset())
+    logger.info("pot_card_back_to_list", telegram_id=telegram_id)
+
+
+async def handle_pot_card_action(
+    callback: CallbackQuery,
+    callback_data: PotCard,
+    callback_answer: CallbackAnswer,
+    state: FSMContext,
+    *,
+    session: RedisPotentialSession,
+    list_fetcher: ListPageFetcher,
+    card_fetcher: CardFetcher,
+) -> None:
+    assert callback.from_user is not None
+    assert callback.bot is not None
+    telegram_id = callback.from_user.id
+    action = callback_data.action
+
+    # Every action here needs the opened contact. BACK_TO_LIST is handled
+    # by a separate higher-priority router handler (on_back_to_list).
+    # Contact sourced from RedisPotentialSession, not FSM (compound flows
+    # wipe FSM via state.clear()). Drift-locked by test_card_no_fsm_read.py.
+    ui_state = await session.get_ui_state(telegram_id)
+    contact_id = ui_state["opened_contact_id"]
+    if contact_id is None:
+        logger.warning(
+            "pot_card_action_no_opened_contact",
+            telegram_id=telegram_id,
+            action=action.value,
+        )
+        callback_answer.text = MainCardTemplates.popup_session_expired()
+        return
+
+    if action in _TRACK_ACTIONS:
+        card = await safe_fetch_card(
+            card_fetcher,
+            contact_id=contact_id,
+            telegram_id=telegram_id,
+        )
+        if card is None:
+            callback_answer.text = MainCardTemplates.popup_contact_not_found()
+            return
+        popup_text = _blocking_popup(card, action)
+        if popup_text is not None:
+            logger.info(
+                "action_blocked_popup",
+                telegram_id=telegram_id,
+                contact_id=contact_id,
+                action=action.value,
+            )
+            callback_answer.text = popup_text
+            return
+
+        if action == CardAction.OTHER:
+            from apps.potential.features.potential_pipeline.handlers.track_c.dispatcher import (  # noqa: E501
+                handle_other_entry,
+            )
+            from apps.potential.features.potential_pipeline.handlers.track_c.other_text_flow import (  # noqa: E501
+                enter_other_flow,
+            )
+
+            await handle_other_entry(
+                callback,
+                state,
+                contact_id=contact_id,
+                card_fetcher=card_fetcher,
+                enter_other_flow=enter_other_flow,
+            )
+            return
+
+        if action == CardAction.DIF:
+            from apps.potential.features.potential_pipeline.handlers.track_d.dispatcher import (  # noqa: E501
+                handle_dif_entry,
+            )
+
+            await handle_dif_entry(
+                callback,
+                state,
+                contact_id=contact_id,
+                card_fetcher=card_fetcher,
+            )
+            return
+
+        if action == CardAction.FLIGHT:
+            msg_id = callback.message.message_id if callback.message else None
+            if msg_id is None:
+                logger.warning(
+                    "flight_dispatch_no_message",
+                    telegram_id=telegram_id,
+                    contact_id=contact_id,
+                )
+                return
+            if card.track_d.flight_phase != "rescheduled":
+                from apps.potential.features.potential_pipeline.handlers.track_d.flight_entry_picker import (  # noqa: E501
+                    enter_flight_entry_picker,
+                )
+
+                await enter_flight_entry_picker(
+                    callback,
+                    state,
+                    contact_id,
+                    card_fetcher=card_fetcher,
+                )
+                logger.info(
+                    "flight_dispatch_entry_picker",
+                    telegram_id=telegram_id,
+                    contact_id=contact_id,
+                )
+                return
+            from apps.potential.features.potential_pipeline.render.sub_final_new import (  # noqa: E501
+                fire_and_forget_sub_final_new_render,
+            )
+
+            fire_and_forget_sub_final_new_render(
+                callback.bot,
+                telegram_id,
+                card=card,
+                msg_id=msg_id,
+            )
+            logger.info(
+                "sub_flight_rendered",
+                telegram_id=telegram_id,
+                contact_id=contact_id,
+            )
+            return
+
+    if action == CardAction.PERIOD_MENU:
+        from apps.potential.features.potential_pipeline.render.sub_track_a_menu import (
+            fire_and_forget_sub_track_a_menu_render,
+        )
+
+        assert card is not None
+        msg_id = callback.message.message_id if callback.message else None
+        if msg_id is None:
+            logger.warning(
+                "period_menu_dispatch_no_message",
+                telegram_id=telegram_id,
+                contact_id=contact_id,
+            )
+            return
+        await session.set_current_screen(telegram_id, "submenu")
+        fire_and_forget_sub_track_a_menu_render(
+            callback.bot,
+            telegram_id,
+            card=card,
+            msg_id=msg_id,
+        )
+        logger.info(
+            "period_menu_render",
+            telegram_id=telegram_id,
+            contact_id=contact_id,
+        )
+        return
+
+    if action == CardAction.ANALYSES_MENU:
+        from apps.potential.features.potential_pipeline.render.main_card import (
+            get_missing_anketa_fields,
+        )
+        from apps.potential.features.potential_pipeline.render.sub_track_b_menu import (
+            fire_and_forget_sub_track_b_menu_render,
+        )
+
+        assert card is not None
+        msg_id = callback.message.message_id if callback.message else None
+        if msg_id is None:
+            logger.warning(
+                "analyses_menu_dispatch_no_message",
+                telegram_id=telegram_id,
+                contact_id=contact_id,
+            )
+            return
+
+        missing = get_missing_anketa_fields(card.contact, has_phones=bool(card.phones))
+        if missing:
+            from apps.potential.features.potential_pipeline.templates.main_card import (
+                MainCardTemplates as _MCT,
+            )
+
+            callback_answer.text = _MCT.popup_validation_required(missing)
+            logger.info(
+                "analyses_menu_validation_popup",
+                telegram_id=telegram_id,
+                contact_id=contact_id,
+                missing=missing,
+            )
+            return
+
+        await session.set_current_screen(telegram_id, "submenu")
+        fire_and_forget_sub_track_b_menu_render(
+            callback.bot,
+            telegram_id,
+            card=card,
+            msg_id=msg_id,
+        )
+        logger.info(
+            "analyses_menu_render",
+            telegram_id=telegram_id,
+            contact_id=contact_id,
+        )
+        return
+
+    if action == CardAction.PERIOD:
+        # Lazy imports avoid loading Track A flow modules unless PERIOD clicked.
+        from apps.potential.features.potential_pipeline.handlers.track_a.coke_start_picker import (  # noqa: E501
+            enter_coke_picker,
+        )
+        from apps.potential.features.potential_pipeline.handlers.track_a.dispatcher import (  # noqa: E501
+            handle_period_entry,
+        )
+        from apps.potential.features.potential_pipeline.handlers.track_a.period_waiting_picker import (  # noqa: E501
+            enter_period_picker,
+        )
+
+        await handle_period_entry(
+            callback,
+            state,
+            contact_id=contact_id,
+            card_fetcher=card_fetcher,
+            enter_period_picker=enter_period_picker,
+            enter_coke_picker=enter_coke_picker,
+        )
+        return
+
+    if action == CardAction.ARCHIVE:
+        card = await safe_fetch_card(
+            card_fetcher,
+            contact_id=contact_id,
+            telegram_id=telegram_id,
+        )
+        if card is None:
+            callback_answer.text = MainCardTemplates.popup_contact_not_found()
+            return
+        if is_any_track_active(card):
+            callback_answer.text = MainCardTemplates.popup_active_tracks_block_action()
+            logger.info(
+                "archive_blocked_active_tracks",
+                telegram_id=telegram_id,
+                contact_id=contact_id,
+            )
+            return
+        from apps.potential.features.potential_pipeline.handlers.archive.archive_flow import (  # noqa: E501
+            enter_archive_flow,
+        )
+
+        await enter_archive_flow(callback, state, card=card)
+        return
+
+    if action == CardAction.RETURN_TO_QUEUE:
+        card = await safe_fetch_card(
+            card_fetcher,
+            contact_id=contact_id,
+            telegram_id=telegram_id,
+        )
+        if card is None:
+            callback_answer.text = MainCardTemplates.popup_contact_not_found()
+            return
+        if _is_doctor_rejected(card):
+            callback_answer.text = MainCardTemplates.popup_doctor_rejected()
+            logger.info(
+                "return_blocked_doctor_rejected",
+                telegram_id=telegram_id,
+                contact_id=contact_id,
+            )
+            return
+        if is_any_track_active(card):
+            callback_answer.text = MainCardTemplates.popup_active_tracks_block_action()
+            logger.info(
+                "return_blocked_active_tracks",
+                telegram_id=telegram_id,
+                contact_id=contact_id,
+            )
+            return
+        if card.mode == CardMode.REJECTED:
+            callback_answer.text = CallbackFlowTemplates.popup_blocked_by_rejected()
+            logger.info(
+                "return_to_queue_blocked_by_rejected_mode",
+                telegram_id=telegram_id,
+                contact_id=contact_id,
+            )
+            return
+        # Lazy import: keeps card.py module-import cheap when RETURN not clicked.
+        from apps.potential.features.potential_pipeline.handlers.callback.return_flow import (  # noqa: E501
+            enter_return_flow,
+        )
+
+        await enter_return_flow(callback, state, card=card)
+        return
+
+
+def create_card_router() -> Router:
+    router = Router(name="potential_pipeline_card")
+
+    @router.callback_query(PotCard.filter(F.action == CardAction.TRANSFER))
+    @inject
+    async def on_transfer_screen(
+        callback: CallbackQuery,
+        session: FromDishka[RedisPotentialSession],
+        card_fetcher: FromDishka[CardFetcher],
+        manager_repo: FromDishka[ManagerRoleReader],
+    ) -> None:
+        from apps.potential.features.potential_pipeline.handlers.transfer_flow import (
+            show_transfer_screen,
+        )
+
+        assert callback.from_user is not None
+        tid = callback.from_user.id
+        ui = await session.get_ui_state(tid)
+        contact_id = ui["opened_contact_id"]
+        if contact_id is None:
+            logger.warning("pot_transfer_no_opened_contact", telegram_id=tid)
+            await callback.answer(
+                MainCardTemplates.popup_session_expired(),
+                show_alert=True,
+            )
+            return
+        card = await card_fetcher.fetch_card(
+            contact_id=contact_id,
+            telegram_id=tid,
+        )
+        await show_transfer_screen(callback, card, manager_repo, tid)
+
+    @router.callback_query(PotCard.filter(F.action == CardAction.BACK_TO_LIST))
+    @inject
+    async def on_back_to_list(
+        callback: CallbackQuery,
+        state: FSMContext,
+        session: FromDishka[RedisPotentialSession],
+        list_fetcher: FromDishka[ListPageFetcher],
+        main_msg: FromDishka[MainMessageService],
+    ) -> None:
+        await handle_pot_card_back_to_list(
+            callback,
+            state,
+            session=session,
+            list_fetcher=list_fetcher,
+            main_msg=main_msg,
+        )
+
+    @router.callback_query(PotCard.filter())
+    @flags.callback_answer(pre=False)
+    @inject
+    async def on_card_action(
+        callback: CallbackQuery,
+        callback_data: PotCard,
+        callback_answer: CallbackAnswer,
+        state: FSMContext,
+        session: FromDishka[RedisPotentialSession],
+        list_fetcher: FromDishka[ListPageFetcher],
+        card_fetcher: FromDishka[CardFetcher],
+    ) -> None:
+        await handle_pot_card_action(
+            callback,
+            callback_data,
+            callback_answer,
+            state,
+            session=session,
+            list_fetcher=list_fetcher,
+            card_fetcher=card_fetcher,
+        )
+
+    @router.callback_query(PeriodMenuSub.filter())
+    @flags.callback_answer(pre=False)
+    @inject
+    async def on_period_menu_action(
+        callback: CallbackQuery,
+        callback_data: PeriodMenuSub,
+        callback_answer: CallbackAnswer,
+        state: FSMContext,
+        session: FromDishka[RedisPotentialSession],
+        card_fetcher: FromDishka[CardFetcher],
+        settings: FromDishka[Settings],
+    ) -> None:
+        assert callback.from_user is not None
+        assert callback.bot is not None
+        telegram_id = callback.from_user.id
+        action = callback_data.action
+
+        ui_state = await session.get_ui_state(telegram_id)
+        contact_id = ui_state["opened_contact_id"]
+        if contact_id is None:
+            callback_answer.text = MainCardTemplates.popup_session_expired()
+            return
+
+        msg_id = callback.message.message_id if callback.message else None
+        if msg_id is None:
+            logger.warning(
+                "period_menu_no_message",
+                telegram_id=telegram_id,
+                action=action.value,
+            )
+            return
+
+        if action == PeriodMenuAction.BACK:
+            await session.set_current_screen(telegram_id, "main")
+            card = await safe_fetch_card(
+                card_fetcher,
+                contact_id=contact_id,
+                telegram_id=telegram_id,
+            )
+            if card is None:
+                callback_answer.text = MainCardTemplates.popup_contact_not_found()
+                return
+            from apps.potential.features.potential_pipeline.render.main_card import (
+                fire_and_forget_card_render,
+            )
+
+            fire_and_forget_card_render(
+                callback.bot,
+                telegram_id,
+                card,
+                msg_id=msg_id,
+                webapp_url=settings.call.webapp_url,
+            )
+            return
+
+        if action == PeriodMenuAction.PERIOD:
+            from apps.potential.features.potential_pipeline.handlers.track_a.period_waiting_picker import (  # noqa: E501
+                enter_period_picker,
+            )
+            from apps.potential.features.potential_pipeline.render.sub_period import (
+                fire_and_forget_sub_period_render,
+            )
+            from apps.potential.models.period_enums import PeriodKind as _PK
+
+            card = await safe_fetch_card(
+                card_fetcher,
+                contact_id=contact_id,
+                telegram_id=telegram_id,
+            )
+            if card is None:
+                callback_answer.text = MainCardTemplates.popup_contact_not_found()
+                return
+            if card.period.kind == _PK.WAITING:
+                fire_and_forget_sub_period_render(
+                    callback.bot,
+                    telegram_id,
+                    card=card,
+                    state=card.period,
+                    msg_id=msg_id,
+                )
+            else:
+                await enter_period_picker(
+                    callback, state, contact_id, card_fetcher=card_fetcher
+                )
+            return
+
+        if action == PeriodMenuAction.COKE:
+            from apps.potential.features.potential_pipeline.handlers.track_a.coke_start_picker import (  # noqa: E501
+                enter_coke_picker,
+            )
+            from apps.potential.features.potential_pipeline.render.sub_coke import (
+                fire_and_forget_sub_coke_render,
+            )
+
+            card = await safe_fetch_card(
+                card_fetcher,
+                contact_id=contact_id,
+                telegram_id=telegram_id,
+            )
+            if card is None:
+                callback_answer.text = MainCardTemplates.popup_contact_not_found()
+                return
+            if card.coke.kind == _CK.ACTIVE:
+                fire_and_forget_sub_coke_render(
+                    callback.bot,
+                    telegram_id,
+                    card=card,
+                    state=card.coke,
+                    msg_id=msg_id,
+                )
+            else:
+                await enter_coke_picker(
+                    callback, state, contact_id, card_fetcher=card_fetcher
+                )
+            return
+
+    return router

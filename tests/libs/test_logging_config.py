@@ -97,7 +97,7 @@ class TestSetupLogging:
         assert event_dict["module"] == "obzvon"
 
     def test_add_module_tags_potential_as_potential(self) -> None:
-        record = logging.makeLogRecord({"name": "potential.services.card"})
+        record = logging.makeLogRecord({"name": "apps.potential.services.card"})
         event_dict = _add_module(None, "", {"_record": record})
         assert event_dict["module"] == "potential"
 

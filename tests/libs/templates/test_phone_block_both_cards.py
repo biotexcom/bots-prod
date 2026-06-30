@@ -11,20 +11,20 @@ from datetime import UTC, datetime
 from apps.call_bot.features.trainee.templates.contact_card import ContactCardTemplates
 from apps.call_bot.models.contact import Contact
 from apps.call_bot.models.enums import ContactStatus
-from libs.core.i18n import _lang_var
-from libs.models.contact_phone import ContactPhone
-from libs.templates.phone_block import format_phone_block
-from potential.features.potential_pipeline.render.header import (
+from apps.potential.features.potential_pipeline.render.header import (
     build_main_card_header,
     build_subcard_header,
 )
-from potential.models.card_data import PotentialCardData
-from potential.models.enums import CardMode, TrackStateKind
-from potential.models.track_state import (
+from apps.potential.models.card_data import PotentialCardData
+from apps.potential.models.enums import CardMode, TrackStateKind
+from apps.potential.models.track_state import (
     CokeState,
     OtherTrackState,
     PeriodState,
 )
+from libs.core.i18n import _lang_var
+from libs.models.contact_phone import ContactPhone
+from libs.templates.phone_block import format_phone_block
 
 
 def _phones() -> list[ContactPhone]:

@@ -5,8 +5,8 @@ Gated to the CALLER surfaces (the operators that read documents), NOT to
 DOCUMENT_READER itself (that is the spawn TARGET — it does not call the tool).
 In MED0 NO production code imports this module, so it is unregistered in prod
 (the only importer is its test). LAB2 — the first caller surface — MUST both
-import it (to trigger register_tool, cf. potential/providers/pipeline_report.py's
-`import potential.mcp_tools  # noqa: F401`) AND ship the lab_operator surface;
+import it (to trigger register_tool, cf. apps/potential/providers/pipeline_report.py's
+`import apps.potential.mcp_tools  # noqa: F401`) AND ship the lab_operator surface;
 the surface gate then keeps it scoped to lab_operator/doctor_operator/
 manager_analyses. The service is tested directly (Task 7); the gate via the
 synthetic surface set (Task 5).

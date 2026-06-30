@@ -26,10 +26,10 @@ from apps.call_bot.features.trainee.render_card import render_card
 from apps.call_bot.models.form_data import FormData
 from apps.call_bot.services.contact_form_service import PhoneUpdate
 from apps.call_bot.services.protocols import CardDataFetcher, FormReader, FormWriter
+from apps.potential.repositories.redis_potential_session import RedisPotentialSession
+from apps.potential.services.protocols import CardFetcher as PotCardFetcher
+from apps.potential.services.webapp_card_rerender import try_rerender_potential_card
 from libs.core.config import Settings
-from potential.repositories.redis_potential_session import RedisPotentialSession
-from potential.services.protocols import CardFetcher as PotCardFetcher
-from potential.services.webapp_card_rerender import try_rerender_potential_card
 
 logger = structlog.get_logger(__name__)
 
