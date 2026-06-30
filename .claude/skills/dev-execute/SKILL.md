@@ -64,6 +64,9 @@ For a phase that moves NON-`.py` files (markdown/brain/SQL relocation), pass the
 2nd arg, e.g. `/prove-pure-move <pre-phase commit> md` (default is `py`). If the phase also COPIES
 files rather than only moving them, the copies show as added (`>`) lines — not a violation; eyeball
 that every `>` is an intended copy.
+**Finalize the feature's docs.** Finalize the system spec, manager skill, and any brain to 100%
+match shipped code; run each skill's self-review gate (`dev-system-spec` · `dev-manager-skill` ·
+`dev-ai-brain`).
 
 ## 7. Finish
 All tasks done and the suite green (from §6). **Step ledger (BLOCKING) — write `.harden/ledger.md`:**

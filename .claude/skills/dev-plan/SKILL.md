@@ -67,6 +67,8 @@ Against the design: "what did we miss — is EVERY outcome / branch / error path
 every gap or open question NOW (ask the owner, one at a time) — leave NOTHING for the executor
 to guess. If planning reveals the design ITSELF is wrong, STOP and return to Design — do not
 patch around it.
+- Re-review the feature's system spec / manager skill / brain — "what outcome did we miss?"
+  (`dev-system-spec` · `dev-manager-skill` · `dev-ai-brain`).
 
 ## 5. Write the plan — `superpowers:writing-plans`
 Invoke `superpowers:writing-plans`; write to

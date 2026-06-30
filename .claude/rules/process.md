@@ -28,6 +28,10 @@ instead — then commit (pre-authorized — never ask) and `/clear`. For the exa
 delete + integrity rules, invoke `dev-hand-off`.
 Also surface to the owner any rule/skill improvement you noticed this stage (unused / stale /
 contradictory / would-help-adherence) — PROPOSE it, never apply (see `CLAUDE.md` «owner-governed»).
+- **Knowledge-sync gate (before hand-off).** If this session created or changed a feature's
+  behaviour, sync its docs to the shipped code before the hand-off — the technical system spec
+  (`dev-system-spec`), the manager skill (`dev-manager-skill`), and any LLM-surface brain
+  (`dev-ai-brain`). Draft @Design · re-review @Plan · finalize @Execute.
 
 ## Where things live
 - Backlog (pending work ONLY): `docs/development/backlog.md`

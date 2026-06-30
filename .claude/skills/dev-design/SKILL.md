@@ -103,6 +103,9 @@ moved files. `grep -rn` each OLD path repo-wide and count EVERY reference site �
 + fixtures + `.gitignore` / `.dockerignore` / Dockerfile + docs citations — as part of the change.
 Under-counting reference sites (esp. tests that SKIP today so the stale ref hides) is a recurring
 defect; surface the full count here so Plan can task each repoint (see `dev-plan` §3 path-grep).
+**Spec drafting.** Draft the feature's docs with the design — system spec (`dev-system-spec`),
+manager skill (`dev-manager-skill`), LLM-surface brain (`dev-ai-brain` — discuss its logic with
+the OWNER and write it FULLY here).
 
 ## 10. Self-review (author-only, main context — no subagent; the §3 research agents are read-only discovery, never reviewers)
 Check the doc for: duplication · bottlenecks (perf / contention / single point of failure) ·
