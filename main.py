@@ -23,8 +23,8 @@ from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from redis.asyncio import Redis
 
-from ad_telegram.features import auto_discover as discover_ad_features
-from ad_telegram.providers import get_all_providers as get_ad_providers
+from apps.ad_telegram.features import auto_discover as discover_ad_features
+from apps.ad_telegram.providers import get_all_providers as get_ad_providers
 from apps.qa.features import auto_discover as discover_qa_features
 from apps.qa.providers import get_all_providers as get_qa_providers
 from call_bot.api.routes import router as unitalk_router

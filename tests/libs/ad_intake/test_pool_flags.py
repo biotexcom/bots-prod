@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from ad_telegram.channel import TELEGRAM_CHANNEL
+from apps.ad_telegram.channel import TELEGRAM_CHANNEL
 from libs.ad_intake.pool_flags import POOL_FLAG_SOURCES
 from libs.ad_intake.repo import _POOL_FLAG_COLUMNS
 from libs.core.ad_sources import AD_SOURCES, TELEGRAM_AD

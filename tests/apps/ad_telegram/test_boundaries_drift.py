@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-import ad_telegram
+from apps import ad_telegram
 
 _FORBIDDEN = re.compile(
     r"^\s*(?:from|import)\s+(call_bot|potential|qa)\b", re.MULTILINE

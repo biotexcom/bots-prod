@@ -6,7 +6,7 @@ from libs.core.logging_config import _module_for
 
 
 def test_ad_telegram_logger_tagged() -> None:
-    assert _module_for("ad_telegram.features.intake.handlers") == "ad_telegram"
+    assert _module_for("apps.ad_telegram.features.intake.handlers") == "ad_telegram"
     assert _module_for("ad_telegram") == "ad_telegram"
 
 

@@ -7,9 +7,9 @@ from typing import TYPE_CHECKING
 from aiogram import Router
 from aiogram.fsm.storage.base import BaseStorage
 
-from ad_telegram.features.intake.handlers import register_all
-from ad_telegram.features.intake.states import AdIntakeSG
-from ad_telegram.repositories.redis_ad_session import RedisAdSession
+from apps.ad_telegram.features.intake.handlers import register_all
+from apps.ad_telegram.features.intake.states import AdIntakeSG
+from apps.ad_telegram.repositories.redis_ad_session import RedisAdSession
 from libs.telegram.filters import NotManagerFilter, PrivateChatFilter
 
 if TYPE_CHECKING:
@@ -66,7 +66,7 @@ async def setup(
         # reply with the post-submit hint. The global ContentFilterMiddleware
         # already auto-deletes both the reply and the user's message after 3s,
         # so a single rule covers all post-submit spam — no handler needed.
-        from ad_telegram.features.intake.templates import AdIntakeTemplates
+        from apps.ad_telegram.features.intake.templates import AdIntakeTemplates
 
         assert AdIntakeSG.done.state is not None
         content_mw.register(

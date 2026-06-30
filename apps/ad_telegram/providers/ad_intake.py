@@ -9,7 +9,7 @@ from __future__ import annotations
 import redis.asyncio as redis
 from dishka import Provider, Scope, provide
 
-from ad_telegram.repositories.redis_ad_session import RedisAdSession
+from apps.ad_telegram.repositories.redis_ad_session import RedisAdSession
 
 
 class AdSessionProvider(Provider):

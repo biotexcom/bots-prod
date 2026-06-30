@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import pytest
 
-from ad_telegram.features.intake.handlers import _validate_name, _validate_phone
+from apps.ad_telegram.features.intake.handlers import _validate_name, _validate_phone
 
 
 @pytest.mark.parametrize(

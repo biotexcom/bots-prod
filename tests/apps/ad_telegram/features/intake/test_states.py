@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from aiogram.fsm.state import State
 
-from ad_telegram.features.intake.states import AdIntakeSG
+from apps.ad_telegram.features.intake.states import AdIntakeSG
 
 
 def test_all_states_present() -> None:

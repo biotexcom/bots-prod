@@ -20,11 +20,16 @@ from aiogram.types import (
 )
 from dishka.integrations.aiogram import FromDishka, inject
 
-from ad_telegram.channel import TELEGRAM_CHANNEL
-from ad_telegram.features.intake.callbacks import AdCancel, AdEdit, AdStart, AdSubmit
-from ad_telegram.features.intake.states import AdIntakeSG
-from ad_telegram.features.intake.templates import AdIntakeTemplates as T
-from ad_telegram.repositories.redis_ad_session import RedisAdSession
+from apps.ad_telegram.channel import TELEGRAM_CHANNEL
+from apps.ad_telegram.features.intake.callbacks import (
+    AdCancel,
+    AdEdit,
+    AdStart,
+    AdSubmit,
+)
+from apps.ad_telegram.features.intake.states import AdIntakeSG
+from apps.ad_telegram.features.intake.templates import AdIntakeTemplates as T
+from apps.ad_telegram.repositories.redis_ad_session import RedisAdSession
 from libs.ad_intake import IntakeService
 from libs.core.phone import parse_uz_phone
 from libs.flows.text_step import StepValue, TextStep, register_text_step

@@ -17,8 +17,8 @@ from fakeredis import FakeServer
 from fakeredis.aioredis import FakeRedis
 from structlog.testing import capture_logs
 
-from ad_telegram.features.intake import setup
-from ad_telegram.repositories.redis_ad_session import RedisAdSession
+from apps.ad_telegram.features.intake import setup
+from apps.ad_telegram.repositories.redis_ad_session import RedisAdSession
 from libs.ad_intake import IntakeOutcome, IntakeService
 from libs.middleware import ContentFilterMiddleware
 from libs.repositories.protocols import ManagerAuthChecker

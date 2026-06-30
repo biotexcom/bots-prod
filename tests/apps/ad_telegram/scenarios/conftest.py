@@ -24,8 +24,8 @@ from dishka.integrations.aiogram import setup_dishka as setup_dishka_aiogram
 from fakeredis import FakeServer
 from fakeredis.aioredis import FakeRedis
 
-from ad_telegram.features import auto_discover as discover_ad
-from ad_telegram.providers import get_all_providers as get_ad_providers
+from apps.ad_telegram.features import auto_discover as discover_ad
+from apps.ad_telegram.providers import get_all_providers as get_ad_providers
 from call_bot.providers.manager import ManagerProvider
 from db.migrate import run_migrations
 from libs.core.config import Settings, get_settings

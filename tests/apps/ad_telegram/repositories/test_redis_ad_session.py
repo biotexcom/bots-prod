@@ -6,7 +6,7 @@ import pytest_asyncio
 from fakeredis import FakeServer
 from fakeredis.aioredis import FakeRedis
 
-from ad_telegram.repositories.redis_ad_session import RedisAdSession
+from apps.ad_telegram.repositories.redis_ad_session import RedisAdSession
 
 
 @pytest_asyncio.fixture

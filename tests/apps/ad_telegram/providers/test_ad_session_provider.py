@@ -8,8 +8,8 @@ import pytest
 import redis.asyncio as redis
 from dishka import Provider, Scope, make_async_container, provide
 
-from ad_telegram.providers.ad_intake import AdSessionProvider
-from ad_telegram.repositories.redis_ad_session import RedisAdSession
+from apps.ad_telegram.providers.ad_intake import AdSessionProvider
+from apps.ad_telegram.repositories.redis_ad_session import RedisAdSession
 
 
 class _RedisStub(Provider):

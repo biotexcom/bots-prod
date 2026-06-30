@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from ad_telegram.features.intake.callbacks import (
+from apps.ad_telegram.features.intake.callbacks import (
     AdCancel,
     AdEdit,
     AdStart,

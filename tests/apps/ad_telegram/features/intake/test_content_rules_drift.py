@@ -15,9 +15,9 @@ from dishka import Provider, Scope, make_async_container, provide
 from fakeredis import FakeServer
 from fakeredis.aioredis import FakeRedis
 
-from ad_telegram.features.intake import setup
-from ad_telegram.features.intake.states import AdIntakeSG
-from ad_telegram.repositories.redis_ad_session import RedisAdSession
+from apps.ad_telegram.features.intake import setup
+from apps.ad_telegram.features.intake.states import AdIntakeSG
+from apps.ad_telegram.repositories.redis_ad_session import RedisAdSession
 from libs.middleware import ContentFilterMiddleware
 
 
