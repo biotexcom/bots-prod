@@ -105,10 +105,10 @@ ambient file-drop or stays button-entered.
   (the 9 conduit tools + surface gating; `manager_analyses` owns send_to_lab /
   send_to_doctor / set_switch_program / link_by_passport / read_file / deliver_to_topic),
   §3 (popup/toast policy), §4 (auto-transition graph), §5, §7, §8 (gotchas).
-- Current manager 🧪 surface (what gets rebuilt): `docs/potential/track-b.md` +
-  `docs/potential/system/track-b.md`; the producer touches `main-card*.md`.
-- The lab side already built: `docs/lab/system/normalizer/lab-operator.md`,
-  `docs/libs/vision/document-reader.md` (the read_file brain).
+- Current manager 🧪 surface (what gets rebuilt): `ai/surfaces/qa-assistant/potential/skills/potential-track-b/SKILL.md` +
+  `docs/system/apps/potential/track-b.md`; the producer touches `ai/surfaces/qa-assistant/potential/skills/potential-main-card*/SKILL.md`.
+- The lab side already built: `ai/surfaces/lab-operator/CLAUDE.md`,
+  `ai/mcp/document-reader/CLAUDE.md` (the read_file brain).
 - Code anchors: `libs/mcp/tools/read_file.py` (read_file MCP — surfaces already include
   `MANAGER_ANALYSES`), `libs/services/document_reader.py`, `potential/providers/
   normalizer.py` (today text-only, no MCP — LAB3 adds the manager surface's MCP),
