@@ -69,6 +69,11 @@ ENV PATH="/app/.venv/bin:$PATH"
 # path besides tmpfs /tmp). Without this the CLI hangs trying to write to the
 # read-only $HOME and every normalization times out.
 ENV CLAUDE_CONFIG_DIR="/app/.claude"
+# Brains ship as committed `ai/**` (system_prompt injected with setting_sources=[]);
+# there is no longer a build step that assembles bundles. setting_sources=[] does
+# NOT block the CLI's auto-memory / ~/.claude.json, so disable it explicitly to
+# keep each surface's prompt to its injected brain only.
+ENV CLAUDE_CODE_DISABLE_AUTO_MEMORY=1
 
 COPY --link --from=build --chown=1001:1001 /app .
 
@@ -76,7 +81,5 @@ USER app
 
 # Smoke test — catch broken imports at build time
 RUN python -V && python -Ic "import call_bot"
-RUN bash scripts/setup_qa_assistant.sh
-RUN bash scripts/setup_potential_normalizer.sh
 
 CMD ["uvicorn", "main:create_app", "--factory", "--host", "0.0.0.0", "--port", "8080", "--loop", "uvloop", "--timeout-graceful-shutdown", "25"]

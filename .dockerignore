@@ -47,27 +47,12 @@ docker-compose*
 .ruff_cache
 .mypy_cache
 
-# Generated assistant projects — rebuilt fresh inside the image by
-# setup_qa_assistant.sh / setup_potential_normalizer.sh from docs/potential/.
-# Excluded so a local `docker build` cannot carry a stale copy into context.
-qa-assistant
-potential-normalizer
-
-# One-time migration scripts
+# One-time / dev scripts — no build step reads them any more (brains ship as
+# committed ai/**, no setup-script build phase).
 scripts
 
-# --- Re-include files needed inside the image (override the excludes above) ---
-# deployment/Dockerfile runs scripts/setup_qa_assistant.sh + setup_potential_normalizer.sh
-# at build time; those scripts read docs/call/*.md (обзвон → Skills) and
-# docs/potential/*.md (Потенциальные → rules) to build the assistant projects.
-!scripts
-!docs/potential
-!docs/call
-!docs/qa
-# Every SKILL_PROJECTS project in scripts/setup_qa_assistant.sh MUST be re-included
-# here, or its flat specs are dropped from the build context and the assistant
-# silently ships without those skills. SKILL_PROJECTS=(call potential qa webapp ad_telegram lab).
-!docs/webapp
-!docs/ad_telegram
-!docs/lab
+# NOTE: the brains live in the tracked `ai/` tree and ship by default — `docs`
+# and `*.md` are root-/dir-scoped and do NOT match `ai/**` (Docker `*` does not
+# cross `/`), so no `!ai` re-include is needed. The old `!docs/<proj>` /
+# `!scripts` re-includes are gone with the deleted build scripts.
 
