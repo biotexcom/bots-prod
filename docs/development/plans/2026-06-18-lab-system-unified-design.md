@@ -723,7 +723,7 @@ Brand-new (must build):
 - **LAB1 — NO new pip/system deps.** Only Telegram infra (forum supergroup + bot admin
   `can_manage_topics`). `.env`: `LAB__<LABNAME>_GROUP_ID`, `LAB__<LABNAME>_BOARD_TOPIC_ID` (or a `lab`
   config table — decide at Plan).
-- **LAB2 — NEW deps:** `ffmpeg` (add to `deployment/Dockerfile`); local `telegram-bot-api` container
+- **LAB2 — NEW deps:** `ffmpeg` (add to `deployment/prod/Dockerfile`); local `telegram-bot-api` container
   (`--local`, for >20 MB video); `Pillow` (optional, only if resize/encode isn't done in ffmpeg).
   `.env`: `LAB__TG_API_ID` + `LAB__TG_API_HASH` (my.telegram.org); `LAB__BOT_API_BASE_URL` (e.g.
   `http://telegram-bot-api:8081`). Recognition reuses the EXISTING `claude-agent-sdk` (no new dep, no

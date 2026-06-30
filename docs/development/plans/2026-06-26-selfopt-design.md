@@ -208,7 +208,7 @@ What Axis A (the first build) needs from PROD = **the real normalizer dialogues 
 - **Normalizer dialogues → emitted live to Langfuse** at each call → present on LAB, no copy job at all (the primary path for the human-phrasing axis).
 - **Behaviour / timings → initial backfill + daily incremental via a journald CURSOR** (not `--since yesterday`, which can drop/duplicate at day boundaries): first run takes whatever is in the buffer and saves the cursor; each night `journalctl --after-cursor=<saved> -o json` returns ONLY new entries → append to the LAB store → save the new cursor. Alternative: a continuous shipper (Vector/Loki).
 
-**Prod DB copy = Axis-B only (not phase 1).** When the optimizer starts changing CODE (Axis B), add the nightly full `pg_dump` → `pg_restore` + PII-strip on LAB (already exists: `deployment/backup/backup.sh`; the DB is small so each dump stands alone, no deltas). Phase 1 / Axis A runs on dev/test data and never imports prod rows.
+**Prod DB copy = Axis-B only (not phase 1).** When the optimizer starts changing CODE (Axis B), add the nightly full `pg_dump` → `pg_restore` + PII-strip on LAB (already exists: `deployment/prod/backup/backup.sh`; the DB is small so each dump stands alone, no deltas). Phase 1 / Axis A runs on dev/test data and never imports prod rows.
 
 So the nightly sync job does: `git pull` (code/tests/docs/.claude) → `journalctl --after-cursor` → append new logs → save cursor; (dialogues already streamed into Langfuse). The `pg_dump` step joins only when Axis B begins.
 
