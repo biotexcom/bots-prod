@@ -62,8 +62,8 @@ class DocumentReaderProvider(Provider):
     def document_reader_service(
         self, settings: Settings, lab_pool: LabPool
     ) -> DocumentReaderService:
-        bundle_dir = settings.document_reader_project_path
-        if not bundle_dir:
+        brain_dir = settings.document_reader_project_path
+        if not brain_dir:
             # Fail loudly at resolution (cf. ClaudeSonnet46LLMNormalizer, DI §15)
             # — an empty cwd would silently run the Claude CLI in the process
             # working dir instead of the document-reader brain bundle.
@@ -71,13 +71,13 @@ class DocumentReaderProvider(Provider):
                 "document_reader_project_path is empty — set "
                 "DOCUMENT_READER_PROJECT_PATH to the document-reader brain bundle"
             )
-        cfg = build_document_reader_config(bundle_dir=bundle_dir, lab_pool=lab_pool)
+        cfg = build_document_reader_config(brain_dir=brain_dir, lab_pool=lab_pool)
         # Register the surface row (idempotent guard) so SURFACES is exercised;
         # MED0 ships exactly this one live row.
         if Surface.DOCUMENT_READER not in SURFACES:
             register_surface(cfg)
         reader = ClaudeProcessManager(
-            cwd=cfg.bundle_dir,
+            cwd=cfg.brain_dir,
             tools=cfg.tools,
             model=cfg.model,  # opus — vision reads photos / multi-page PDFs
             session_store=None,  # memory-less one-shot (cfg.memory is False)

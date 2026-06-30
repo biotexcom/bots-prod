@@ -12,9 +12,9 @@ from libs.models.enums import Surface
 
 def test_document_reader_config_shape() -> None:
     lab = ClaudePool("lab", asyncio.Semaphore(2))
-    cfg = build_document_reader_config(bundle_dir="/srv/document-reader", lab_pool=lab)
+    cfg = build_document_reader_config(brain_dir="/srv/document-reader", lab_pool=lab)
     assert cfg.surface is Surface.DOCUMENT_READER
-    assert cfg.bundle_dir == "/srv/document-reader"
+    assert cfg.brain_dir == "/srv/document-reader"
     assert cfg.pool is lab
     assert cfg.memory is False  # one-shot, no session store
     assert cfg.output_language is None  # facts only; language is irrelevant
@@ -23,7 +23,7 @@ def test_document_reader_config_shape() -> None:
 
 def test_registry_resolves_registered_surface() -> None:
     lab = ClaudePool("lab", asyncio.Semaphore(2))
-    cfg = build_document_reader_config(bundle_dir="/d", lab_pool=lab)
+    cfg = build_document_reader_config(brain_dir="/d", lab_pool=lab)
     from libs.llm.engine import normalizer_surface as ns
 
     ns.SURFACES.clear()
@@ -41,7 +41,7 @@ def test_unregistered_surface_raises() -> None:
 
 def test_document_reader_config_uses_opus() -> None:
     pool = ClaudePool("lab", asyncio.Semaphore(2))
-    cfg = build_document_reader_config(bundle_dir="/x", lab_pool=pool)
+    cfg = build_document_reader_config(brain_dir="/x", lab_pool=pool)
     assert cfg.model == "opus"
     assert cfg.surface is Surface.DOCUMENT_READER
     assert cfg.memory is False
@@ -52,7 +52,7 @@ def test_lab_operator_config() -> None:
     from libs.llm.engine.normalizer_surface import build_lab_operator_config
 
     cfg = build_lab_operator_config(
-        bundle_dir="/x",
+        brain_dir="/x",
         operator_pool=LabOperatorPool("lab_operator", asyncio.Semaphore(2)),
     )
     assert cfg.surface is Surface.LAB_OPERATOR
@@ -60,3 +60,23 @@ def test_lab_operator_config() -> None:
     assert cfg.tools == ""  # no SDK built-ins; MCP tools only
     assert cfg.memory is False  # context rebuilt from the DB snapshot each call
     assert cfg.model == "opus"
+
+
+def test_document_reader_config_denies_write_tools() -> None:
+    lab = ClaudePool("lab", asyncio.Semaphore(2))
+    cfg = build_document_reader_config(brain_dir="/srv/dr", lab_pool=lab)
+    assert cfg.disallowed_tools == ("Edit", "Write", "Bash", "NotebookEdit")  # Read OK
+    assert cfg.common == ()
+
+
+def test_lab_operator_config_folds_messaging_and_denies_read() -> None:
+    from libs.llm.engine.claude_pool import LabOperatorPool
+    from libs.llm.engine.normalizer_surface import build_lab_operator_config
+
+    cfg = build_lab_operator_config(
+        brain_dir="/x",
+        operator_pool=LabOperatorPool("lab_operator", asyncio.Semaphore(2)),
+        messaging_path="/ai/common/rules/messaging.md",
+    )
+    assert cfg.common == ("/ai/common/rules/messaging.md",)
+    assert "Read" in cfg.disallowed_tools

@@ -41,8 +41,8 @@ class LabIntakeProvider(Provider):
         container: AsyncContainer,
         operator_pool: LabOperatorPool,
     ) -> LabIntakeService:
-        bundle_dir = settings.lab_operator_project_path
-        if not bundle_dir:
+        brain_dir = settings.lab_operator_project_path
+        if not brain_dir:
             # Fail loudly at resolution (cf. DocumentReaderProvider) — an empty cwd
             # would silently run the CLI in the process dir, not the operator brain.
             raise ValueError(
@@ -50,12 +50,12 @@ class LabIntakeProvider(Provider):
                 "LAB_OPERATOR_PROJECT_PATH to the lab-operator brain bundle"
             )
         cfg = build_lab_operator_config(
-            bundle_dir=bundle_dir, operator_pool=operator_pool
+            brain_dir=brain_dir, operator_pool=operator_pool
         )
         if Surface.LAB_OPERATOR not in SURFACES:
             register_surface(cfg)
         operator = ClaudeProcessManager(
-            cwd=cfg.bundle_dir,
+            cwd=cfg.brain_dir,
             tools=cfg.tools,
             model=cfg.model,
             session_store=None,  # memory-less; STATE rebuilt from the DB snapshot

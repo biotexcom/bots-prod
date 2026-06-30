@@ -21,7 +21,7 @@ from libs.models.enums import Surface
 @dataclass(frozen=True, slots=True)
 class SurfaceConfig:
     surface: Surface
-    bundle_dir: str  # cwd = the brain bundle the setup-script built
+    brain_dir: str  # the in-repo ai/ brain dir (CLAUDE.md + .claude/rules/*.md)
     # "uz" lab · "ru" doctor · None = per UI lang. Closed set (brain language is
     # fixed per surface) so a typo can't silently mis-drive the brain.
     output_language: Literal["ru", "uz"] | None
@@ -29,6 +29,12 @@ class SurfaceConfig:
     pool: ClaudePool  # default vs lab
     memory: bool  # session_store on? (read_file = memory-less one-shot)
     model: ClaudeModel = "sonnet"  # lab surfaces → opus; sonnet = text-only default
+    # Named shared fragments appended after the brain's own rules (DRY common/).
+    common: tuple[str, ...] = ()
+    # qa per-project plugin roots; empty for the single-brain surfaces.
+    skills_roots: tuple[str, ...] = ()
+    # Programmatic per-surface deny list (replaces each bundle's settings.json).
+    disallowed_tools: tuple[str, ...] = ()
 
 
 SURFACES: dict[Surface, SurfaceConfig] = {}
@@ -45,34 +51,40 @@ def surface_config(surface: Surface) -> SurfaceConfig:
 
 
 def build_document_reader_config(
-    *, bundle_dir: str, lab_pool: ClaudePool
+    *, brain_dir: str, lab_pool: ClaudePool
 ) -> SurfaceConfig:
     """The one shared vision adapter's surface (design §3/§4): the read_file
     spawn TARGET. Memory-less one-shot per file, on the lab pool, SDK built-in
-    vision enabled so the document-reader brain can read the image/PDF directly."""
+    vision enabled so the document-reader brain can read the image/PDF directly.
+    Read is ALLOWED (the vision tool); only the write/exec tools are denied."""
     return SurfaceConfig(
         surface=Surface.DOCUMENT_READER,
-        bundle_dir=bundle_dir,
+        brain_dir=brain_dir,
         output_language=None,
         tools="default",
         pool=lab_pool,
         memory=False,
         model="opus",  # design §1.1: vision reads phone photos / multi-page PDFs
+        disallowed_tools=("Edit", "Write", "Bash", "NotebookEdit"),
     )
 
 
 def build_lab_operator_config(
-    *, bundle_dir: str, operator_pool: ClaudePool
+    *, brain_dir: str, operator_pool: ClaudePool, messaging_path: str = ""
 ) -> SurfaceConfig:
     """The lab-operator surface (design §1.2). Opus text-reasoning over the
     reader's facts; UZ output; no SDK built-ins (its hands are the MCP read_file +
-    record_analysis); memory-less — STATE/HISTORY rebuilt from the DB each call."""
+    record_analysis); memory-less — STATE/HISTORY rebuilt from the DB each call.
+    `messaging_path` (the shared `ai/common/rules/messaging.md` fragment) is
+    appended to the brain when supplied."""
     return SurfaceConfig(
         surface=Surface.LAB_OPERATOR,
-        bundle_dir=bundle_dir,
+        brain_dir=brain_dir,
         output_language="uz",
         tools="",
         pool=operator_pool,
         memory=False,
         model="opus",
+        common=(messaging_path,) if messaging_path else (),
+        disallowed_tools=("Edit", "Write", "Bash", "NotebookEdit", "Read"),
     )
