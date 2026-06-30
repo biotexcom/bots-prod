@@ -36,7 +36,7 @@ Row format: title · Status (`NEXT: <step> · hand-off: …`) · Design · Plan.
 ### infra
 | Phase | Status | Design | Plan |
 |---|---|---|---|
-| REPO-ARCH: apps/ move + deployment prod/dev split (next AFTER libs) | NEXT: Execute · hand-off: `docs/development/handoff/apps-move.md` | `docs/development/plans/2026-06-29-apps-move-design.md` | `docs/development/plans/2026-06-29-apps-move.md` |
+| REPO-ARCH: apps/ move + deployment prod/dev split (next AFTER libs) | NEXT: Post-work · hand-off: `docs/development/handoff/apps-move.md` | `docs/development/plans/2026-06-29-apps-move-design.md` | `docs/development/plans/2026-06-29-apps-move.md` |
 | SELFOPT — nightly self-optimization on a prod-clone (LAB), human PROD gate. FIRST build = Axis A only (logging-first + normalizer-brain testing: Langfuse + DeepEval/Opus 4.8 judge + GEPA). Code-health (Axis B = 100% code check) + product proposals (Axis C) + Splink identity-resolution parked in design §6. Build AFTER conduit is live. | concept | `docs/development/plans/2026-06-26-selfopt-design.md` | — |
 | GEMINI-REVIEWER — cross-vendor independent reviewer (Phase 1: text design/plan reviewer via thin `google-genai`/Vertex client + stdio MCP + cost ledger + advisory wiring at dev-design §10 / dev-plan §6; future: research helper, code-diff, bot vision, debate). Dev tool only, LAB. | NEXT: Plan · hand-off: `docs/development/handoff/gemini-reviewer.md` | `docs/development/plans/2026-06-30-gemini-reviewer-design.md` | — |
 

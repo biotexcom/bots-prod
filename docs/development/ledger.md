@@ -1,14 +1,10 @@
-# gemini-reviewer — Design stage ledger
+# apps/ move — Execute stage ledger
 
 ## Step ledger
-- [x] Step 1: DONE — Triage: NON-TRIVIAL (new cross-vendor capability) → full chain.
-- [x] Step 2: DONE — Appetite: ~half-day design, one research round; platform largely pre-decided.
-- [x] Step 3: DONE — Discover: 9 parallel research agents + 2 deep-research workflow runs (verification rate-limited, search/extract succeeded, named-source claims) + 2 targeted code agents (langgraph-reflection, Cloudflare/papers). Sources in §5.
-- [x] Step 4: DONE — Define: doc §1 (context, drivers, success, out-of-scope).
-- [x] Step 5: DONE — Clarify: owner Q&A resolved forks A/B, review depth (Level 2-lite), invocation (Claude triage), scope (Phase 1 text only), env/deps, brain authorship.
-- [x] Step 6: DONE — Brainstorm: options captured in doc §2 (run-mechanism A/B, depth levels 1/2/3, topology).
-- [skip] Step 7: SKIPPED — no weighted matrix: each fork is one-dominant-criterion (typed-output / no-Python-loop) → stated reason in §2, per skill ("2-option or one-dominant-criterion → skip matrix").
-- [x] Step 8: DONE — Grill: doc §5 (pre-mortem 6, red-team, inversion) + mitigations.
-- [x] Step 9: DONE — Wrote `docs/development/plans/2026-06-30-gemini-reviewer-design.md` (phased; Phase 1 detailed, future in §7).
-- [x] Step 10: DONE — Self-review §6 + Plan-readiness pass (8 fixes) + adversarial re-pass (6 fixes) + edge-case/reuse re-pass (4 fixes), all recorded in §6.
-- [x] Step 11: DONE — Owner approved finalize; ledger written; hand-off `docs/development/handoff/gemini-reviewer.md` (NEXT: Plan) + backlog row added; committed; `/clear` next.
+- [x] Step 1: DONE — `superpowers:executing-plans` invoked; read plan+design+hand-off in full; built 12 todos (T1–T11 + self-audit); `git log` resume check (clean at pre-phase `5b1e863e`, nothing done). Captured baseline suite (3 owner_report fails, 5336 passed, 1 xfailed) as the comparison anchor.
+- [x] Step 2: DONE — TDD per task. T1 rewrite tool: RED (FileNotFoundError) → GREEN (9/9 incl SQL/xdist/boundary skips). T2–T6 per-project moves used the suite as the executable spec (move → tool → fix → full suite green). Discovered + handled reference classes the plan/tool missed: D (slash-path literals), E (logger-prefix map, one-time), F (`import <proj>.<sub>` body refs), G (`tests.<proj>` imports), H (E501 from prefix), I (regex/string import-pattern drift-locks).
+- [x] Step 3: DONE — completion gate per task: `/lint` (ruff `--fix` for I001, then clean) + `mypy` compared to the 45-error pre-phase baseline (no NEW errors, none in `apps.` files) + fresh full `pytest tests/` + `import main`. Every surprise root-caused via systematic debugging (e.g. T4 ruff-deletes-class-F-import → fixed ordering; never edited a test to go green).
+- [x] Step 4: DONE — one checkpoint commit per green task (T1 `60966b72` … T11 `44d0633b`), plus separate plan-amendment commits when reality diverged (`0c1540fc`, `cda96a5c`, + class-H/F/G/I amendment). `git log` is the durable ledger.
+- [x] Step 5: DONE — divergences amended in the PLAN first, then code: Step 4 gate (ruff `--fix`/mypy-baseline), class-D corrected sweep + Steps 3b/3c/3d/3e (classes D/F/G/I), class-H E501 note. One scope self-correction: reverted a `db-audit.md` glob broadening to the plan's exact form (owner-governed file → no unilateral scope change; logged as owner proposal).
+- [x] Step 6: DONE — PURE-MOVE proof: `/prove-pure-move 5b1e863e` (py-mode) → 511 non-import diffs, every one categorized as expected (apps.-prefix string rewrites · `parents[N]` · `# noqa: E501` · isort multi-line wrap-noise · 2 intended edits). Supplemented with an AST import-graph diff (apps.-normalized) → IDENTICAL except 3 documented transforms (2× bare-import→`from apps import`, 1× class-G `tests.lab`→`tests.apps.lab`); proves no import name added/removed. Sole production logic change = `libs/core/logging_config.py::_module_for` `removeprefix("apps.")` (behaviour-preserving). `tighten-types`/`try-except` N/A (only logic line is a typed `str.removeprefix`, no new except). Docs-sync N/A (zero behaviour change; docs/+ai/ path refs are out-of-scope, own phases).
+- [x] Step 7: DONE — this ledger written; hand-off updated to `NEXT: Post-work` + backlog row; committed (pre-authorized); `/clear` next. No merge/PR (Post-work owns deploy).
