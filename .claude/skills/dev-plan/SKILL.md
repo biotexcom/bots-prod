@@ -98,24 +98,47 @@ Shift-left — bake quality into each task so Post-work only CONFIRMS (does not 
   tested rollback.
 - PERFORMANCE: explicit budget on perf-sensitive paths (≤500ms UI; no O(n²)).
 
-## 6. Self-verify the WRITTEN plan (gate — before handoff)
-Re-read the finished plan yourself, with fresh eyes, against this checklist (main context — no
-subagent):
-- CONSISTENCY: every design decision → a task; terminology matches the design + existing code.
-- COMPLETENESS: coverage map has no orphans; every branch / error has a task + test; nothing open.
-- GRANULARITY: each task independently testable + reviewer-rejectable; no mega-step; no placeholder.
-- DEPENDENCY: topological order valid; every `[P]` truly independent; two-deploy migrations split.
-- TESTABILITY: each task states exact test + run cmd + expected output; tests pin the requirement.
-- FRESH-EXECUTOR: a zero-context engineer could follow it without a question.
-- SAFETY: each risky task has a rollback; irreversible actions flagged for a human checkpoint.
-- RELOCATIONS: every moved/renamed path was grepped repo-wide (§3) and EVERY hit has a repoint
+## 6. Self-verify the WRITTEN plan — BLOCKING GATE (the plan is NOT done until this passes)
+**Why this gate exists:** a Plan that skips self-verify ships plan↔design↔code drift straight
+into Execute, where it is far costlier to find and fix. So this gate is on the critical path:
+**writing the hand-off (§8) is FORBIDDEN until this gate's PASS block exists in the plan doc.**
+**Violating the letter of this gate is violating its spirit** — "I checked it in my head" does
+not count; the block below is the only evidence that counts.
+
+FIRST — create ONE todo per checklist item below, before doing anything else in this section
+(the unchecked todos are your visible proof you did not skip). Then verify each, against the
+finished plan, with fresh eyes (main context — no subagent):
+- [ ] CONSISTENCY — every design decision → a task; terminology matches the design + existing code.
+- [ ] COMPLETENESS — coverage map has no orphans; every branch / error has a task + test; nothing open.
+- [ ] GRANULARITY — each task independently testable + reviewer-rejectable; no mega-step; no placeholder.
+- [ ] DEPENDENCY — topological order valid; every `[P]` truly independent; two-deploy migrations split.
+- [ ] TESTABILITY — each task states exact test + run cmd + expected output; tests pin the requirement.
+- [ ] FRESH-EXECUTOR — a zero-context engineer could follow it without a question.
+- [ ] SAFETY — each risky task has a rollback; irreversible actions flagged for a human checkpoint.
+- [ ] RELOCATIONS — every moved/renamed path was grepped repo-wide (§3) and EVERY hit has a repoint
   task — no test/fixture/drift-lock/config left pointing at an old path.
-Fix every finding before handoff.
+
+**ARTIFACT (required) — append to the plan doc a `## Self-verify (gate — Plan)` block**, one line
+per item: `- [x] CONSISTENCY: PASS — <one-line proof>` OR `- [N/A] CONSISTENCY: N/A — <reason>`.
+No item may stay `- [ ]`. Fix every finding in the plan BEFORE writing its line. The block IS the
+evidence the gate ran; a plan without it is INCOMPLETE and §8 must not start.
+
+**Red flags — STOP, you are about to skip the gate:**
+| Excuse | Reality |
+|---|---|
+| "The plan obviously looks right" | Obvious plans hide the most drift — run all items anyway. |
+| "I'll verify while writing the hand-off" | No — the gate runs to completion BEFORE §8. |
+| "Only some items apply here" | Output N/A + a one-line reason per item — never silently drop one. |
+| "I'm confident, skip the block" | Confidence ≠ evidence. The PASS block is the evidence. |
+
+**Flow:** write plan (§5) → run THIS gate → all items PASS or N/A? → **no:** fix the plan & re-run
+→ **yes:** write the `## Self-verify (gate — Plan)` block, THEN proceed to §8.
 
 ## 7. Test scope
 Default `pytest tests/call_bot tests/libs tests/potential` (~15s); full `pytest tests/` when the
 change is cross-cutting.
 
-## 8. Finish
-UPDATE the phase hand-off (invoke `dev-hand-off`), set `NEXT: Execute`, update the
-backlog row, commit (pre-authorized — never ask), `/clear`.
+## 8. Finish (FORBIDDEN until §6's PASS block exists in the plan)
+Confirm the `## Self-verify (gate — Plan)` block is present in the plan with every item PASS or
+N/A — if it is not, go back to §6. THEN UPDATE the phase hand-off (invoke `dev-hand-off`), set
+`NEXT: Execute`, update the backlog row, commit (pre-authorized — never ask), `/clear`.
