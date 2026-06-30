@@ -1002,6 +1002,23 @@ sanctioned qa-routing delta + renames; no brain body edited.
 
 ---
 
+## Deploy notes (owner, AT DEPLOY TIME — NOT executed this phase)
+
+This phase ships no deploy. When ai/ is eventually deployed, the owner must do these on the
+server (none is a code task here):
+- **Clear/repoint the prod `.env` `*_PROJECT_PATH` vars** — `QA_PROJECT_PATH`,
+  `POTENTIAL_NORMALIZER_PROJECT_PATH`, `DOCUMENT_READER_PROJECT_PATH`,
+  `LAB_OPERATOR_PROJECT_PATH`. If left set to the old bundle paths they OVERRIDE the new in-repo
+  `ai/` defaults and point at now-deleted bundles → the provider's fail-loud (or `_read_brain`
+  `FileNotFoundError`) crashes the surface. Either unset them (use the in-repo defaults) or
+  repoint them to the `ai/` paths.
+- **`CLAUDE_CODE_DISABLE_AUTO_MEMORY=1`** is added to the Dockerfile (T7); confirm it is present
+  in the running container env after deploy.
+- **Delete the stale root bundle dirs** (`qa-assistant/`, `potential-normalizer/`,
+  `document-reader/`, `lab-operator/`) left on LAB/prod by the old build — harmless leftovers,
+  but the deploy no longer creates or refreshes them.
+- The image now ships the brains as committed `ai/**`; no build-step scripts run.
+
 ## Spec-coverage map (design requirement → task)
 
 | Design / constraint | Task |
