@@ -1,4 +1,6 @@
 #!/bin/bash
 # Block dangerous git commands: reset --hard, clean -f, checkout .
-echo "$TOOL_INPUT" | grep -qE 'git\s+(reset\s+--hard|clean\s+-f|checkout\s+\.)' && echo "BLOCKED: опасная git команда" >&2 && exit 2
+# PreToolUse passes the tool call as JSON on stdin (NOT $TOOL_INPUT) — read .tool_input.command.
+CMD=$(jq -r '.tool_input.command // empty')
+echo "$CMD" | grep -qE 'git[[:space:]]+(reset[[:space:]]+--hard|clean[[:space:]]+-f|checkout[[:space:]]+\.)' && echo "BLOCKED: опасная git команда" >&2 && exit 2
 exit 0
