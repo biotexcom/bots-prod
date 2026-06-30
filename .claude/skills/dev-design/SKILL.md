@@ -35,7 +35,12 @@ decision (rename / typo / obvious one-liner) — and state why you skipped.
      (`libs/` when 2+ projects use it; rule of three).
 2. Show the OWNER the research plan (the questions + how many agents); get confirmation
    BEFORE launching.
-3. Launch one agent per angle (parallel / background); each MUST cite sources.
+3. Launch one agent per angle (parallel / background); each MUST cite sources. For a
+   non-trivial EXTERNAL/web angle, PREFER the `deep-research` skill over a bare agent fan-out
+   — it adds source fetching + adversarial 3-vote verification + cited synthesis (scale to the
+   appetite; for a small question a single agent is fine). It covers web angles ONLY — the
+   "Our codebase (local)" angle is still read by hand. Keep step 2 first: show the owner the
+   angles before launching.
 4. Synthesize: what exists, how close, reuse-or-build; capture constraints (hard=must /
    soft=nice); tag each scale pressure FOUNDATIONAL (build the seam now) or SPECULATIVE
    (defer — YAGNI).
