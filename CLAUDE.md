@@ -15,7 +15,10 @@ Every feature moves through **Design → Plan → Execute → Post-work**, each 
 
 ## Rules, skills & config are owner-governed — IMPORTANT
 You MUST NOT create or edit `CLAUDE.md`, any `.claude/rules/*`, any skill (`.claude/skills/*` and the global `~/.claude/skills/*`), `.claude/settings.json`, `.claude/hooks/*`, or `.claude/commands/*` WITHOUT the owner's EXPLICIT permission for that specific change — even when you spot a genuine improvement. Do NOT apply it yourself; these files get better ONLY through the owner.
-**Actively notice & propose:** at ANY stage, if a rule / skill / **command** is unused, stale, contradictory, broken, or could be improved (INCLUDING «this skill or command should be hardened/verified with `/harden-skill`» or «this command itself needs fixing»), NOTE it as you go and PROPOSE it to the owner **at the END of the stage, in the hand-off — and FLAG it PROMINENTLY as a clear, separate «⚠️ Owner — proposals» block so the owner can NEVER miss what to fix / re-run / harden.** Propose — NEVER apply; wait for the owner's decision. Sole exception: an owner-authorized restructure phase (explicit sign-off).
+Sole exception to the "no edits" rule: an owner-authorized restructure phase (explicit sign-off).
+
+## Propose improvements — never apply (owner decides)
+Spotted a rule / skill / **command** that is broken, stale, contradictory, unused, or improvable — including «this skill or command should be hardened/verified with `/harden-skill`» or «this command itself needs fixing»? NOTE it as you go, then at the END of the stage surface ALL such items in the hand-off as ONE clear, separate **«⚠️ Owner — proposals»** block (each: what to fix · re-run · harden) so the owner can NEVER miss it. Propose ONLY — never apply without the owner's explicit go.
 **Hardening / verifying a skill:** once the owner authorizes making an existing skill or slash-command reliable (or verifying one), use `/harden-skill <name>` — it tightens the gate into a per-step ledger, installs a pre-tested enforcement hook, and verifies it deterministically. It is the tool to use AFTER the owner's go (this owner-governed rule still applies) — never a licence to self-edit skills.
 
 ## Claude budget — bot surfaces (since 2026-06-15)
