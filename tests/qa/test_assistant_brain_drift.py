@@ -3,8 +3,7 @@ from __future__ import annotations
 import pathlib
 
 _BRAIN = (
-    pathlib.Path(__file__).resolve().parents[2]
-    / "ai/surfaces/qa-assistant/CLAUDE.md"
+    pathlib.Path(__file__).resolve().parents[2] / "ai/surfaces/qa-assistant/CLAUDE.md"
 ).read_text(encoding="utf-8")
 
 

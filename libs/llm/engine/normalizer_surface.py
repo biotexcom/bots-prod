@@ -1,5 +1,5 @@
 """Surface = DATA (design §3 / reuse §1.3). A surface is one registry row that
-drives the engine (cwd/tools/pool/memory), the per-surface setup-script bundle,
+drives the engine (cwd/tools/pool/memory), the in-repo `ai/` brain dir,
 and (via Surface) the MCP gate. Adding a partner group later = one row + one
 brain file, not a new ClaudeProcessManager subclass.
 
@@ -14,7 +14,11 @@ from dataclasses import dataclass
 from typing import Literal
 
 from libs.llm.engine.claude_pool import ClaudePool
-from libs.llm.engine.claude_process_manager import ClaudeModel
+from libs.llm.engine.claude_process_manager import (
+    DENY_ALL_FS,
+    DENY_WRITE_EXEC,
+    ClaudeModel,
+)
 from libs.models.enums import Surface
 
 
@@ -33,7 +37,8 @@ class SurfaceConfig:
     common: tuple[str, ...] = ()
     # qa per-project plugin roots; empty for the single-brain surfaces.
     skills_roots: tuple[str, ...] = ()
-    # Programmatic per-surface deny list (replaces each bundle's settings.json).
+    # Programmatic per-surface deny list (the per-bundle settings.json deny lists
+    # were removed in the ai/ migration; see DENY_* in claude_process_manager).
     disallowed_tools: tuple[str, ...] = ()
 
 
@@ -65,7 +70,7 @@ def build_document_reader_config(
         pool=lab_pool,
         memory=False,
         model="opus",  # design §1.1: vision reads phone photos / multi-page PDFs
-        disallowed_tools=("Edit", "Write", "Bash", "NotebookEdit"),
+        disallowed_tools=DENY_WRITE_EXEC,  # Read ALLOWED — the vision tool
     )
 
 
@@ -86,5 +91,5 @@ def build_lab_operator_config(
         memory=False,
         model="opus",
         common=(messaging_path,) if messaging_path else (),
-        disallowed_tools=("Edit", "Write", "Bash", "NotebookEdit", "Read"),
+        disallowed_tools=DENY_ALL_FS,
     )

@@ -6,7 +6,11 @@ import redis.asyncio as redis
 from dishka import Provider, Scope, provide
 
 from libs.core.config import Settings
-from libs.llm.engine.claude_process_manager import MODEL_OPUS, ClaudeProcessManager
+from libs.llm.engine.claude_process_manager import (
+    DENY_ALL_FS,
+    MODEL_OPUS,
+    ClaudeProcessManager,
+)
 from libs.llm.engine.redis_session_store import RedisSessionStore
 
 
@@ -46,7 +50,7 @@ class NormalizerProvider(Provider):
         mgr = NormalizerProcessManager(
             cwd=settings.potential_normalizer_project_path,
             brain_dir=settings.potential_normalizer_project_path,
-            disallowed_tools=("Edit", "Write", "Bash", "NotebookEdit", "Read"),
+            disallowed_tools=DENY_ALL_FS,
             model=MODEL_OPUS,
             session_store=RedisSessionStore(r, surface="norm"),
         )
@@ -64,7 +68,7 @@ class TreatmentNormalizerProvider(Provider):
         mgr = TreatmentNormalizerProcessManager(
             cwd=settings.potential_normalizer_project_path,
             brain_dir=settings.potential_normalizer_project_path,
-            disallowed_tools=("Edit", "Write", "Bash", "NotebookEdit", "Read"),
+            disallowed_tools=DENY_ALL_FS,
             model=MODEL_OPUS,
             session_store=RedisSessionStore(r, surface="norm"),
         )

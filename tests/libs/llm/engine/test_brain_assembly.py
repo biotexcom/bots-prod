@@ -29,6 +29,21 @@ def test_read_brain_missing_claude_raises(tmp_path: Path) -> None:
         _read_brain(str(tmp_path), ())
 
 
+def test_read_brain_empty_brain_dir_raises() -> None:
+    # An empty path would resolve CLAUDE.md relative to the process cwd and
+    # silently load the bot's own /app/CLAUDE.md — must fail loud instead.
+    with pytest.raises(ValueError, match="non-empty"):
+        _read_brain("", ())
+
+
+def test_read_brain_blank_claude_raises(tmp_path: Path) -> None:
+    # A 0-byte / whitespace-only CLAUDE.md must not ship as an empty system
+    # prompt (the docstring guarantees no empty-prompt fallback).
+    (tmp_path / "CLAUDE.md").write_text("   \n\t\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="empty brain"):
+        _read_brain(str(tmp_path), ())
+
+
 def test_read_brain_without_rules_dir_is_claude_plus_common(tmp_path: Path) -> None:
     (tmp_path / "CLAUDE.md").write_text("ONLY", encoding="utf-8")
     assert _read_brain(str(tmp_path), ()) == "ONLY"

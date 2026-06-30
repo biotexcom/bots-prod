@@ -46,6 +46,14 @@ type StopReason = Literal["fresh_start", "confirm", "cancel", "error"]
 MODEL_SONNET: ClaudeModel = "sonnet"
 MODEL_OPUS: ClaudeModel = "opus"
 
+# Per-surface tool deny lists (injected as `disallowed_tools`, reproducing the
+# deleted per-bundle `settings.json` deny lists). `DENY_WRITE_EXEC` blocks the
+# write/exec tools but ALLOWS `Read` — only the document-reader needs it (its
+# vision tool reads photos/PDFs from disk). Every other brain surface denies
+# `Read` too via `DENY_ALL_FS`.
+DENY_WRITE_EXEC: tuple[str, ...] = ("Edit", "Write", "Bash", "NotebookEdit")
+DENY_ALL_FS: tuple[str, ...] = (*DENY_WRITE_EXEC, "Read")
+
 
 @dataclass(frozen=True, slots=True)
 class StreamEvent:
@@ -67,8 +75,15 @@ def _map_tools(tools: str) -> list[str] | ToolsPreset:
 def _read_brain(brain_dir: str, common: tuple[str, ...]) -> str:
     """Assemble a surface's brain into one system-prompt string: its
     `CLAUDE.md`, then each `sorted(.claude/rules/*.md)`, then each named common
-    fragment — joined by blank lines. A missing `CLAUDE.md` fails loud
-    (`FileNotFoundError`); there is no silent empty-prompt fallback."""
+    fragment — joined by blank lines. Fails loud, never silently, on any of:
+    a falsy `brain_dir` (`ValueError` — an empty path resolves `CLAUDE.md`
+    relative to the process cwd and would silently load the bot's own
+    `/app/CLAUDE.md`, the exact leak `setting_sources=[]` exists to prevent);
+    a missing `CLAUDE.md` (`FileNotFoundError`); or a blank assembled prompt
+    (`ValueError` — e.g. an empty `CLAUDE.md`). There is no empty-prompt
+    fallback."""
+    if not brain_dir:
+        raise ValueError("brain_dir must be a non-empty path")
     base = Path(brain_dir)
     parts = [(base / "CLAUDE.md").read_text(encoding="utf-8")]
     rules_dir = base / ".claude" / "rules"
@@ -77,7 +92,10 @@ def _read_brain(brain_dir: str, common: tuple[str, ...]) -> str:
             p.read_text(encoding="utf-8") for p in sorted(rules_dir.glob("*.md"))
         )
     parts.extend(Path(c).read_text(encoding="utf-8") for c in common)
-    return "\n\n".join(parts)
+    assembled = "\n\n".join(parts)
+    if not assembled.strip():
+        raise ValueError(f"empty brain assembled from {brain_dir}")
+    return assembled
 
 
 class ClaudeProcessManager:
@@ -121,11 +139,14 @@ class ClaudeProcessManager:
         # DEFAULT_POOL default keeps every existing caller on the one shared cap
         # — behaviour-identical to the old module-global semaphore.
         # `brain_dir=None` → legacy mode: the CLI loads the brain from `cwd` via
-        # its default setting-sources (today's behaviour, byte-identical). When
-        # set, the brain markdown is read at construction and injected as
-        # `system_prompt` with `setting_sources=[]` (full disk isolation),
-        # `skills_roots` → local plugins, `disallowed_tools` reproduces the
-        # surface's old `settings.json` deny list programmatically.
+        # its default setting-sources. No production surface uses this after the
+        # ai/ migration — every provider passes `brain_dir`; retained for
+        # tests/back-compat. When set, the brain markdown is read at construction
+        # and injected as `system_prompt` with `setting_sources=[]` (disk
+        # isolation: no settings/CLAUDE.md auto-load), `skills_roots` → local
+        # plugins, `disallowed_tools` reproduces each surface's deny list
+        # programmatically (the per-surface `settings.json` files were removed in
+        # the ai/ migration).
         self._cwd = cwd
         self._max_turns = max_turns
         self._tools = tools
@@ -209,10 +230,12 @@ class ClaudeProcessManager:
                 mcp_servers["assistant"] = server
                 allowed_tools = names
         if self._system_prompt is not None:
-            # Brain-injection mode (design §5): the surface's markdown becomes the
-            # system prompt and NOTHING loads from disk (`setting_sources=[]`), so
-            # the bot's own /app/CLAUDE.md can never leak in. `replace` swaps the
-            # whole prompt; `append` keeps the Claude-Code preset + appends.
+            # Brain-injection mode: the surface's markdown becomes the system
+            # prompt; no settings/CLAUDE.md auto-load from disk
+            # (`setting_sources=[]`) — only the explicit `plugins` skills roots
+            # load — so the bot's own root `CLAUDE.md` (e.g. `/app/CLAUDE.md` in
+            # prod) can never leak in. `replace` swaps the whole prompt; `append`
+            # keeps the Claude-Code preset + appends.
             sp: str | SystemPromptPreset = (
                 self._system_prompt
                 if self._system_prompt_mode == "replace"
