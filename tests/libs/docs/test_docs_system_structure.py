@@ -1,17 +1,26 @@
-"""Lock the docs/<project>/system/ relocation (Phase: docs-system-foundation).
+"""Lock the docs/system/ end-state (Phase: docs-reorg).
 
-These assert WHERE files live after the move. They go green only once Task 4
-(the atomic relocation + script edits) has run.
+`docs/` collapses to two buckets: `docs/development/` (untouched) and
+`docs/system/{apps/<proj>, libs/<code-path mirror>}`. `apps/` is a CONCEPTUAL
+grouping of every project's technical doc-tree; `libs/` is a LITERAL mirror of
+the `libs/` code tree. The 31 manager specs now live ONLY under `ai/` (a
+separate lock holds that home). These assert WHERE files live after the move —
+they go green only once Task 4 (the relocation + cross-link repoint) has run.
 """
 
 from pathlib import Path
 
 _ROOT = Path(__file__).resolve().parents[3]  # tests/libs/docs/ -> repo root
 _DOCS = _ROOT / "docs"
+_APPS = _DOCS / "system" / "apps"
+_LIBS = _DOCS / "system" / "libs"
 
 
 def test_repo_root_resolved() -> None:
     assert (_DOCS).is_dir(), f"docs/ not found from {_ROOT}"
+
+
+# --- ai/ brain relocations (kept from the ai-brain-bundles phase — still valid) ---
 
 
 def test_assistant_prompt_relocated_to_ai() -> None:
@@ -19,19 +28,6 @@ def test_assistant_prompt_relocated_to_ai() -> None:
     # engine), no longer a docs/ file.
     assert (_ROOT / "ai" / "surfaces" / "qa-assistant" / "CLAUDE.md").is_file()
     assert not (_DOCS / "qa" / "system" / "assistant-claude.md").exists()
-
-
-def test_qa_s49_spec_in_qa_system() -> None:
-    assert (_DOCS / "qa" / "system" / "claude-code-errors-and-compaction.md").is_file()
-    assert not (_DOCS / "qa" / "claude-code-errors-and-compaction.md").exists()
-
-
-def test_potential_system_files_relocated() -> None:
-    sys_dir = _DOCS / "potential" / "system"
-    assert (sys_dir / "db-schema.md").is_file()
-    assert (sys_dir / "logging-events.md").is_file()
-    assert not (_DOCS / "potential" / "db-schema.md").exists()
-    assert not (_DOCS / "potential" / "logging-events.md").exists()
 
 
 def test_normalizer_brain_relocated_to_ai() -> None:
@@ -46,8 +42,6 @@ def test_normalizer_brain_relocated_to_ai() -> None:
         "6-pipeline-knowledge.md",
         "7-treatment.md",
     }
-    norm = _DOCS / "potential" / "system" / "normalizer"
-    assert not (norm / "potential-normalizer-claude.md").exists()
 
 
 def test_lab_and_vision_brains_relocated_to_ai() -> None:
@@ -68,55 +62,67 @@ def test_call_rules_removed() -> None:
     assert not (_DOCS / "call" / "system" / "rules.md").exists()
 
 
-def test_ad_telegram_system_dir_exists() -> None:
-    assert (_DOCS / "ad_telegram" / "system").is_dir()
+# --- docs/system/{apps,libs} end-state ---
 
 
-def test_potential_list_split_files_exist() -> None:
-    d = _DOCS / "potential"
-    for stem in ("list", "list-sorting", "list-filters-search"):
-        assert (d / f"{stem}.md").is_file(), f"missing flat skill {stem}.md"
+def test_system_tree_exists() -> None:
+    assert _APPS.is_dir() and _LIBS.is_dir(), "docs/system/{apps,libs}/ missing"
 
 
-def test_potential_system_list_exists() -> None:
-    assert (_DOCS / "potential" / "system" / "list.md").is_file()
+def test_apps_projects_present_and_non_empty() -> None:
+    for proj in ("ad_telegram", "call", "lab", "potential", "qa", "webapp", "visa"):
+        d = _APPS / proj
+        assert d.is_dir(), f"missing docs/system/apps/{proj}/"
+        assert list(d.rglob("*.md")), f"docs/system/apps/{proj}/ is empty"
 
 
-def test_potential_system_track_b_exists() -> None:
-    assert (_DOCS / "potential" / "system" / "track-b.md").is_file()
+def test_libs_mirror_files_present() -> None:
+    for rel in (
+        "llm/engine/pool.md",
+        "llm/engine/surfaces.md",
+        "llm/mcp/surface-gate.md",
+        "llm/mcp/tools/read-file-service.md",
+        "middleware/dispatcher/logging-events.md",
+        "middleware/feature/group-guard.md",
+        "models/laboratory-role.md",
+        "topics/topic-service.md",
+    ):
+        assert (_LIBS / rel).is_file(), f"missing docs/system/libs/{rel}"
 
 
-def test_potential_system_terminal_exists() -> None:
-    assert (_DOCS / "potential" / "system" / "terminal.md").is_file()
-
-
-def test_potential_main_card_split_files_exist() -> None:
-    d = _DOCS / "potential"
-    for stem in ("main-card", "main-card-buttons", "main-card-subcards"):
-        assert (d / f"{stem}.md").is_file()
-
-
-def test_potential_system_main_card_exists() -> None:
-    assert (_DOCS / "potential" / "system" / "main-card.md").is_file()
-
-
-def test_potential_per_feature_system_twins_exist() -> None:
-    sys = _DOCS / "potential" / "system"
+def test_potential_system_twins_relocated_and_present() -> None:
+    sys = _APPS / "potential"
     for stem in (
+        "list",
+        "main-card",
         "track-a",
+        "track-b",
         "track-c",
         "track-d",
+        "terminal",
         "llm-normalization",
         "pipeline-overview",
         "transfer",
+        "redis-keys",
+        "card-modes",
+        "events-catalog",
+        "db-schema",
+        "logging-events",
     ):
-        assert (sys / f"{stem}.md").is_file(), f"missing system/{stem}.md"
+        assert (sys / f"{stem}.md").is_file(), f"missing apps/potential/{stem}.md"
 
 
-def test_potential_cross_cutting_system_files_exist() -> None:
-    sys = _DOCS / "potential" / "system"
-    for stem in ("redis-keys", "card-modes", "events-catalog"):
-        assert (sys / f"{stem}.md").is_file(), f"missing system/{stem}.md"
+def test_potential_normalizer_twins_present() -> None:
+    norm = _APPS / "potential" / "normalizer"
+    for stem in (
+        "analyses",
+        "history-scoping",
+        "potential-normalizer-lifecycle",
+        "program-panels",
+    ):
+        assert (norm / f"{stem}.md").is_file(), (
+            f"missing apps/potential/normalizer/{stem}.md"
+        )
 
 
 # Every potential system twin authored/refreshed in the potential-skills phase.
@@ -143,12 +149,14 @@ _POTENTIAL_SYSTEM_TWINS = (
 
 
 def test_potential_system_twins_are_non_empty() -> None:
-    sys = _DOCS / "potential" / "system"
+    sys = _APPS / "potential"
     for stem in _POTENTIAL_SYSTEM_TWINS:
         f = sys / f"{stem}.md"
-        assert f.is_file(), f"missing system/{stem}.md"
+        assert f.is_file(), f"missing apps/potential/{stem}.md"
         lines = [ln for ln in f.read_text(encoding="utf-8").splitlines() if ln.strip()]
         assert len(lines) >= 10, (
-            f"system/{stem}.md is a stub ({len(lines)} non-blank lines) — twin lost"
+            f"apps/potential/{stem}.md is a stub ({len(lines)} lines) — twin lost"
         )
-        assert any(ln.startswith("# ") for ln in lines), f"system/{stem}.md has no H1"
+        assert any(ln.startswith("# ") for ln in lines), (
+            f"apps/potential/{stem}.md has no H1"
+        )
