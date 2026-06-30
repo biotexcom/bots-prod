@@ -18,6 +18,9 @@ from aiogram.types import BufferedInputFile, CallbackQuery, Message
 from dishka.integrations.aiogram import FromDishka, inject
 from redis.exceptions import RedisError
 
+from apps.qa.features.qa_assistant.report_view import ReportOpenCb, build_home_keyboard
+from apps.qa.features.qa_assistant.templates import QATemplates
+from apps.qa.repositories.redis_qa_session import RedisQASession
 from libs.core.errors import ReportBuildError
 from libs.core.i18n import _t
 from libs.reporting.builder import ReportFileBuilder
@@ -30,9 +33,6 @@ from libs.templates.report_picker import (
     build_period_keyboard,
     period_picker_title,
 )
-from qa.features.qa_assistant.report_view import ReportOpenCb, build_home_keyboard
-from qa.features.qa_assistant.templates import QATemplates
-from qa.repositories.redis_qa_session import RedisQASession
 
 logger = structlog.get_logger(__name__)
 

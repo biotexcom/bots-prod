@@ -1,7 +1,7 @@
 from __future__ import annotations
 
+from apps.qa.features.qa_assistant import setup
 from libs.models.enums import ManagerRole
-from qa.features.qa_assistant import setup
 
 
 def test_qa_allows_owner_trainee_and_manager() -> None:

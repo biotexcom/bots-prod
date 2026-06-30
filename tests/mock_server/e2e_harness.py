@@ -27,6 +27,10 @@ from fakeredis import FakeServer
 from fakeredis.aioredis import FakeRedis
 from redis.asyncio import Redis
 
+from apps.qa.features import auto_discover as auto_discover_qa
+from apps.qa.providers import get_all_providers as get_qa_providers
+from apps.qa.repositories.redis_qa_session import RedisQASession
+from apps.qa.services.qa_tab_service import QATabService
 from call_bot.features import auto_discover as auto_discover_call_bot
 from call_bot.providers import get_all_providers as get_call_bot_providers
 from call_bot.services.protocols import (
@@ -45,10 +49,6 @@ from potential.providers.normalizer import (
     NormalizerProcessManager,
     TreatmentNormalizerProcessManager,
 )
-from qa.features import auto_discover as auto_discover_qa
-from qa.providers import get_all_providers as get_qa_providers
-from qa.repositories.redis_qa_session import RedisQASession
-from qa.services.qa_tab_service import QATabService
 from tests.mock_server import MockTelegramBot
 
 # Provider classes whose @provide methods the harness overrides.

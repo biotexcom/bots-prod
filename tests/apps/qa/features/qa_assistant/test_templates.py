@@ -1,8 +1,8 @@
 from __future__ import annotations
 
+from apps.qa.features.qa_assistant.templates import QATemplates
 from libs.core.i18n import _lang_var
 from libs.templates.claude_banners import ClaudeBannerTemplates
-from qa.features.qa_assistant.templates import QATemplates
 
 
 def test_enter_prompt_lists_four_categories_ru() -> None:

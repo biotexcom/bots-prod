@@ -3,8 +3,8 @@ from __future__ import annotations
 from aiogram.filters.callback_data import CallbackData
 from aiogram.types import InlineKeyboardMarkup
 
+from apps.qa.features.qa_assistant.templates import QATemplates
 from libs.telegram.colored_button import styled_button
-from qa.features.qa_assistant.templates import QATemplates
 
 
 class ReportOpenCb(CallbackData, prefix="repopen"):

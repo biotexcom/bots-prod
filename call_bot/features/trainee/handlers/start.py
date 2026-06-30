@@ -30,6 +30,7 @@ from aiogram.types import (
 )
 from dishka.integrations.aiogram import FromDishka, inject
 
+from apps.qa.features.qa_assistant.states import QASg
 from call_bot.errors import BatchExhaustedError
 from call_bot.features.trainee.gate_recompute import fire_and_forget_recompute
 from call_bot.features.trainee.render_batch import (
@@ -49,7 +50,6 @@ from libs.models.enums import ManagerRole
 from libs.models.manager import Manager
 from libs.repositories.protocols import ObzvonGateReader
 from libs.telegram.delete_messages import delete_messages_chunked
-from qa.features.qa_assistant.states import QASg
 
 logger = structlog.get_logger(__name__)
 

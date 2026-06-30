@@ -103,7 +103,7 @@ class TestSetupLogging:
 
     def test_add_module_tags_qa_prefix_as_assistant(self) -> None:
         record = logging.makeLogRecord(
-            {"name": "qa.features.qa_assistant.handlers.handler"}
+            {"name": "apps.qa.features.qa_assistant.handlers.handler"}
         )
         event_dict = _add_module(None, "", {"_record": record})
         assert event_dict["module"] == "assistant"

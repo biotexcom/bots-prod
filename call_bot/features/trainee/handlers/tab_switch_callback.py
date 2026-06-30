@@ -15,12 +15,12 @@ from aiogram.types import CallbackQuery
 from aiogram.utils.callback_answer import CallbackAnswer
 from dishka.integrations.aiogram import FromDishka, inject
 
+from apps.qa.features.qa_assistant.states import QASg
 from call_bot.services.tab_render_coordinator import TabRenderCoordinator
 from libs.models.enums import ManagerRole
 from libs.models.manager import Manager
 from libs.telegram.delete_messages import delete_messages_chunked
 from libs.templates.main_keyboard import TabSwitch, owner_tab_unavailable_popup
-from qa.features.qa_assistant.states import QASg
 
 logger = structlog.get_logger(__name__)
 

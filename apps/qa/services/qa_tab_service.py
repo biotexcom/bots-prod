@@ -1,11 +1,11 @@
 from __future__ import annotations
 
+from apps.qa.features.qa_assistant.report_view import build_home_keyboard
+from apps.qa.features.qa_assistant.templates import QATemplates
+from apps.qa.repositories.redis_qa_session import RedisQASession
 from libs.llm.engine.claude_process_manager import ClaudeProcessManager
 from libs.llm.engine.claude_runner import leave_claude_surface
 from libs.models.qa_surface import QaSurface
-from qa.features.qa_assistant.report_view import build_home_keyboard
-from qa.features.qa_assistant.templates import QATemplates
-from qa.repositories.redis_qa_session import RedisQASession
 
 
 class QATabService:

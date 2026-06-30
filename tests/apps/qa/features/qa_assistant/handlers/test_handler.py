@@ -3,13 +3,13 @@ from __future__ import annotations
 from pathlib import Path
 from unittest.mock import AsyncMock, MagicMock, patch
 
-from qa.features.qa_assistant.handlers.handler import on_question_logic
-from qa.features.qa_assistant.states import QASg
+from apps.qa.features.qa_assistant.handlers.handler import on_question_logic
+from apps.qa.features.qa_assistant.states import QASg
 
 # run_once owns the transient placeholder + animation (covered by
 # tests/libs/llm/engine/test_claude_runner.py). These tests patch it to return a
 # canned (text, error) so on_question_logic's render/lock logic is isolated.
-_RUN_ONCE = "qa.features.qa_assistant.handlers.handler.run_once"
+_RUN_ONCE = "apps.qa.features.qa_assistant.handlers.handler.run_once"
 
 
 def _make_state() -> AsyncMock:
@@ -259,7 +259,7 @@ def test_on_question_locks_and_tracks_before_firing() -> None:
     # (tab-leave cleanup deletes the manager's questions) and the re-entrancy
     # lock (waiting_response) is set BEFORE the runner task is fired — losing
     # either allows orphan messages / two concurrent processes per user.
-    src = Path("qa/features/qa_assistant/handlers/handler.py").read_text()
+    src = Path("apps/qa/features/qa_assistant/handlers/handler.py").read_text()
     body = src.split("async def on_question(")[1]
     fire_at = body.index("fire_and_forget_stream(")
     assert body.index("add_msg_id(") < fire_at

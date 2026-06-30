@@ -10,15 +10,15 @@ from aiogram.types import Message
 from dishka import AsyncContainer
 from dishka.integrations.aiogram import FromDishka, inject
 
+from apps.qa.features.qa_assistant.states import QASg
+from apps.qa.features.qa_assistant.templates import QATemplates
+from apps.qa.repositories.redis_qa_session import RedisQASession
 from libs.llm.engine.claude_process_manager import ClaudeProcessManager
 from libs.llm.engine.claude_runner import fire_and_forget_stream, run_once
 from libs.llm.mcp import ToolContext, ToolSignals
 from libs.models.manager import Manager
 from libs.telegram.llm_message import send_llm_text
 from libs.templates.claude_banners import ClaudeBannerTemplates, log_claude_error
-from qa.features.qa_assistant.states import QASg
-from qa.features.qa_assistant.templates import QATemplates
-from qa.repositories.redis_qa_session import RedisQASession
 
 if TYPE_CHECKING:
     from aiogram import Bot

@@ -5,12 +5,12 @@ from unittest.mock import AsyncMock, MagicMock
 import pytest
 from structlog.testing import capture_logs
 
-from potential.errors import ReportBuildError
-from potential.models.report import ReportFile
-from qa.features.qa_assistant.handlers.report_handler import (
+from apps.qa.features.qa_assistant.handlers.report_handler import (
     build_and_send,
     show_picker,
 )
+from potential.errors import ReportBuildError
+from potential.models.report import ReportFile
 
 
 def _message() -> AsyncMock:

@@ -55,11 +55,11 @@ async def _run_owner_chat_sweep_once(app: FastAPI) -> None:
     assistant chat has been idle ≥ 60 min, delete every tracked message EXCEPT the
     pinned ❓ Home and reset the visit. An active (<60 min) or empty chat is left
     alone; one owner's failure never aborts the batch."""
+    from apps.qa.repositories.redis_qa_session import RedisQASession
     from call_bot.repositories.redis_session import RedisTraineeSession
     from libs.models.enums import ManagerRole
     from libs.repositories.protocols import ManagerRoleReader
     from libs.telegram.delete_messages import delete_messages_chunked
-    from qa.repositories.redis_qa_session import RedisQASession
 
     logger.info("owner_chat_sweep_started")
     container = app.state.dishka_container

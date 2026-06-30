@@ -2,9 +2,9 @@ from __future__ import annotations
 
 from unittest.mock import AsyncMock
 
+from apps.qa.repositories.redis_qa_session import RedisQASession
+from apps.qa.services.qa_tab_service import QATabService
 from libs.llm.engine.claude_process_manager import ClaudeProcessManager
-from qa.repositories.redis_qa_session import RedisQASession
-from qa.services.qa_tab_service import QATabService
 
 
 async def test_enter_cleans_and_returns_prompt() -> None:

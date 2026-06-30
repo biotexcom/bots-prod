@@ -4,11 +4,11 @@ from typing import TYPE_CHECKING
 
 from aiogram import Router
 
+from apps.qa.features.qa_assistant.handlers import register_all
 from libs.middleware.feature.manager_access import ManagerAccessMiddleware
 from libs.models.enums import ManagerRole
 from libs.telegram.filters import PrivateChatFilter
 from libs.templates.manager_access import ManagerAccessTemplates
-from qa.features.qa_assistant.handlers import register_all
 
 if TYPE_CHECKING:
     from libs.middleware.dialog.content_filter import ContentFilterMiddleware

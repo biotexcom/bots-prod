@@ -4,7 +4,7 @@ import pathlib
 import re
 
 _BRAIN = (
-    pathlib.Path(__file__).resolve().parents[2] / "ai/surfaces/qa-assistant/CLAUDE.md"
+    pathlib.Path(__file__).resolve().parents[3] / "ai/surfaces/qa-assistant/CLAUDE.md"
 )
 
 # Cyrillic must NOT appear in the brain — it is a fully-English instruction file;

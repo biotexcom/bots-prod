@@ -8,10 +8,10 @@ from unittest.mock import AsyncMock, patch
 
 import pytest
 
+from apps.qa.features.qa_assistant.handlers.handler import on_question_logic
+from apps.qa.features.qa_assistant.states import QASg
 from libs.llm.mcp.registry import ToolContext, ToolSignals
 from libs.models.enums import ManagerRole
-from qa.features.qa_assistant.handlers.handler import on_question_logic
-from qa.features.qa_assistant.states import QASg
 
 
 def _ctx(signals: ToolSignals) -> ToolContext:
@@ -33,11 +33,11 @@ async def test_suppresses_second_message_when_file_delivered() -> None:
     qa_session = AsyncMock()
     with (
         patch(
-            "qa.features.qa_assistant.handlers.handler.run_once",
+            "apps.qa.features.qa_assistant.handlers.handler.run_once",
             AsyncMock(return_value=("Отчёт готов — файл выше!", None)),
         ),
         patch(
-            "qa.features.qa_assistant.handlers.handler.send_llm_text",
+            "apps.qa.features.qa_assistant.handlers.handler.send_llm_text",
             AsyncMock(),
         ) as send,
     ):
@@ -61,13 +61,13 @@ async def test_failure_still_replies_when_no_file_delivered() -> None:
     state.get_state.return_value = QASg.waiting_response.state
     with (
         patch(
-            "qa.features.qa_assistant.handlers.handler.run_once",
+            "apps.qa.features.qa_assistant.handlers.handler.run_once",
             AsyncMock(
                 return_value=("Не удалось собрать отчёт, попробуйте позже.", None)
             ),
         ),
         patch(
-            "qa.features.qa_assistant.handlers.handler.send_llm_text",
+            "apps.qa.features.qa_assistant.handlers.handler.send_llm_text",
             AsyncMock(return_value=[]),
         ) as send,
     ):

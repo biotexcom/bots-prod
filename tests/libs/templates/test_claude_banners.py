@@ -207,7 +207,7 @@ def test_no_direct_classified_text_banner_reads_in_surfaces() -> None:
 
     surfaces = (
         Path("potential/flows/text_input_cli.py"),
-        Path("qa/features/qa_assistant/handlers/handler.py"),
+        Path("apps/qa/features/qa_assistant/handlers/handler.py"),
     )
     for src in surfaces:
         assert "classified.text" not in src.read_text(), src

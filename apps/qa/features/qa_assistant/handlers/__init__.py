@@ -4,8 +4,8 @@ from typing import TYPE_CHECKING
 
 from aiogram import Router
 
-from qa.features.qa_assistant.handlers.handler import create_qa_router
-from qa.features.qa_assistant.handlers.report_handler import create_report_router
+from apps.qa.features.qa_assistant.handlers.handler import create_qa_router
+from apps.qa.features.qa_assistant.handlers.report_handler import create_report_router
 
 if TYPE_CHECKING:
     from libs.middleware import ContentFilterMiddleware
@@ -16,9 +16,9 @@ def register_all(
     content_mw: ContentFilterMiddleware | None = None,
 ) -> None:
     if content_mw is not None:
+        from apps.qa.features.qa_assistant.states import QASg
         from libs.middleware.dialog.content_filter import ContentRule
         from libs.templates.content_filter import ContentFilterTemplates
-        from qa.features.qa_assistant.states import QASg
 
         state_str = QASg.waiting_question.state
         assert state_str is not None

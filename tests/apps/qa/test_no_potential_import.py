@@ -14,7 +14,7 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-import qa
+from apps import qa
 
 _SIBLINGS = ("potential", "call_bot", "ad_telegram", "ad_whatsapp", "visa")
 _IMPORT = re.compile(

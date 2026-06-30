@@ -7,6 +7,7 @@ from unittest.mock import AsyncMock, MagicMock
 import pytest
 from fakeredis.aioredis import FakeRedis
 
+from apps.qa.features.qa_assistant.states import QASg
 from call_bot.features.trainee.handlers.start import handle_cmd_start
 from call_bot.repositories.redis_call_state import RedisCallState
 from call_bot.repositories.redis_session import RedisTraineeSession
@@ -14,7 +15,6 @@ from call_bot.services.protocols import BatchFetcher
 from libs.core.config import CallBotConfig, Settings
 from libs.models.enums import ManagerRole
 from libs.models.qa_surface import QaSurface
-from qa.features.qa_assistant.states import QASg
 
 
 def _settings() -> Settings:

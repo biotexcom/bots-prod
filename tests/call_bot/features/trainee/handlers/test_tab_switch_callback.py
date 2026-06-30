@@ -11,6 +11,7 @@ from aiogram.fsm.storage.base import StorageKey
 from aiogram.fsm.storage.memory import MemoryStorage
 from aiogram.utils.callback_answer import CallbackAnswer
 
+from apps.qa.features.qa_assistant.states import QASg
 from call_bot.features.trainee.handlers.tab_switch_callback import (
     handle_tab_switch,
 )
@@ -19,7 +20,6 @@ from call_bot.services.tab_render_coordinator import (
     TabRenderCoordinator,
 )
 from libs.templates.main_keyboard import TabSwitch
-from qa.features.qa_assistant.states import QASg
 
 
 def _make_callback_answer() -> CallbackAnswer:

@@ -10,10 +10,10 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import pytest
 from aiogram import Bot
 
+from apps.qa.repositories.redis_qa_session import RedisQASession
 from call_bot.repositories.redis_session import RedisTraineeSession
 from libs.core.timezone import TASHKENT
 from libs.repositories.protocols import ManagerRoleReader
-from qa.repositories.redis_qa_session import RedisQASession
 
 _NOW = datetime(2026, 6, 16, 12, 0, tzinfo=TASHKENT)
 

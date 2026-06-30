@@ -16,10 +16,10 @@ import asyncpg
 import pytest
 from structlog.testing import capture_logs
 
+from apps.qa.features.qa_assistant.report_view import ReportOpenCb
 from libs.templates.report_picker import ReportPeriodCb
 from potential.errors import ReportBuildError
 from potential.services.pipeline_report_service import PipelineReportService
-from qa.features.qa_assistant.report_view import ReportOpenCb
 from tests.mock_server import MockTelegramBot
 
 pytestmark = [

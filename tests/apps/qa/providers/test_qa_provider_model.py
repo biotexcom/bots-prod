@@ -2,9 +2,9 @@ from __future__ import annotations
 
 from unittest.mock import MagicMock
 
+from apps.qa.providers.qa_provider import QAProvider
 from libs.core.config import get_settings
 from libs.llm.engine.claude_process_manager import MODEL_OPUS
-from qa.providers.qa_provider import QAProvider
 
 
 def test_qa_process_manager_runs_on_opus() -> None:

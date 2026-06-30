@@ -8,8 +8,8 @@ import pytest
 from claude_agent_sdk.types import ResultMessage
 from fakeredis.aioredis import FakeRedis
 
+from apps.qa.providers.qa_provider import QAProvider
 from libs.core.config import get_settings
-from qa.providers.qa_provider import QAProvider
 
 pytestmark = pytest.mark.asyncio
 

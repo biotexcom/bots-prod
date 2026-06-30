@@ -3,7 +3,7 @@ from __future__ import annotations
 import pytest
 from fakeredis.aioredis import FakeRedis
 
-from qa.repositories.redis_qa_session import RedisQASession
+from apps.qa.repositories.redis_qa_session import RedisQASession
 
 _TTL = 86400
 

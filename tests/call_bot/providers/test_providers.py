@@ -2,6 +2,7 @@
 
 from dishka import Provider, make_async_container
 
+from apps.qa.providers import get_all_providers as get_qa_providers
 from call_bot.providers import get_all_providers
 from call_bot.repositories.contact_phone_repo import ContactPhoneRepository
 from call_bot.repositories.contact_repo import ContactRepository
@@ -22,7 +23,6 @@ from libs.repositories.protocols import (
     ManagerRoleReader,
 )
 from potential.providers import get_all_providers as get_selection_providers
-from qa.providers import get_all_providers as get_qa_providers
 
 
 def _all_providers() -> tuple[Provider, ...]:

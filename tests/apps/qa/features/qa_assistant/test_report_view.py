@@ -1,7 +1,7 @@
 from __future__ import annotations
 
+from apps.qa.features.qa_assistant.report_view import ReportOpenCb, build_home_keyboard
 from libs.core.i18n import _lang_var
-from qa.features.qa_assistant.report_view import ReportOpenCb, build_home_keyboard
 
 
 def test_home_keyboard_has_blue_report_button() -> None:

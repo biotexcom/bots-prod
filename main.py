@@ -25,6 +25,8 @@ from redis.asyncio import Redis
 
 from ad_telegram.features import auto_discover as discover_ad_features
 from ad_telegram.providers import get_all_providers as get_ad_providers
+from apps.qa.features import auto_discover as discover_qa_features
+from apps.qa.providers import get_all_providers as get_qa_providers
 from call_bot.api.routes import router as unitalk_router
 from call_bot.api.routes.webapp import router as webapp_router
 from call_bot.api.routes.webapp.page import router as webapp_page_router
@@ -46,8 +48,6 @@ from libs.telegram.telegram_error_handler import setup_telegram_error_handler
 from libs.templates.bot_description import BotDescriptionTemplates as t
 from potential.features import auto_discover as discover_potential_features
 from potential.providers import get_all_providers as get_potential_providers
-from qa.features import auto_discover as discover_qa_features
-from qa.providers import get_all_providers as get_qa_providers
 from scheduled_jobs import _run_lab_topic_sweep_once, all_jobs
 
 logger = structlog.get_logger(__name__)

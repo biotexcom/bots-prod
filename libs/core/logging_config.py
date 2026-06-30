@@ -27,7 +27,12 @@ def _module_for(name: str) -> _ModuleTag | None:
     ``assistant``. A name matching nothing (plain ``libs.*``, third-party)
     returns ``None`` → no ``module`` field. New top-level project = add a
     branch here (see ``.claude/rules/logging.md`` §1).
+
+    The leading ``apps.`` package prefix (projects live under ``apps/``) is
+    stripped first so the prefix checks below stay keyed on the bare project
+    name — keeping the surface mapping unchanged across the apps/ move.
     """
+    name = name.removeprefix("apps.")
     if name.startswith("call_bot"):
         return "obzvon"
     if name.startswith("potential"):
