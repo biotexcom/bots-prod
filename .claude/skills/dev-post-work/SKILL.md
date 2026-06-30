@@ -71,9 +71,9 @@ task-by-task; this commits only what Post-work repaired.)
   pending row (incl. a multi-phase design) is NOT an orphan.
 - If a NEXT / continuation phase exists → SEED its hand-off (invoke `dev-hand-off`, `NEXT:` = its
   first undone stage) from its design + backlog row. If none → create nothing.
-- **Step ledger (BLOCKING) — write `.harden/ledger.md`:** a `## Step ledger`, one line per step
+- **Step ledger (BLOCKING) — write `docs/development/ledger.md`:** a `## Step ledger`, one line per step
   0–8 — `- [x] Step N: DONE — <evidence>` or `- [skip] Step N: SKIPPED — <reason>` (no `- [ ]`
-  left); `git add .harden/ledger.md` (do NOT delete it in this commit, or the gate can't read it).
+  left); `git add docs/development/ledger.md` (do NOT delete it in this commit, or the gate can't read it).
 - Commit these deletions + the seed + the ledger as a SEPARATE docs commit (pre-authorized — never
   ask) — blocked until the ledger is complete (a hook enforces it — accountability, not truthfulness).
 - Do NOT deploy — deployment is a separate, owner-authorised step.

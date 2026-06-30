@@ -121,9 +121,9 @@ every outcome / edge case covered · unproven assumptions. Fix inline.
 ## 11. Finish
 - Present the design doc to the OWNER; proceed ONLY after approval (revise + re-review if changes
   requested).
-- **Step ledger (BLOCKING) — write `.harden/ledger.md`:** a `## Step ledger` with one line per
+- **Step ledger (BLOCKING) — write `docs/development/ledger.md`:** a `## Step ledger` with one line per
   step §1–§11 — `- [x] Step N: DONE — <evidence>` or `- [skip] Step N: SKIPPED — <reason>` (no
-  `- [ ]` left); `git add .harden/ledger.md`. The finish commit is blocked until the ledger is
+  `- [ ]` left); `git add docs/development/ledger.md`. The finish commit is blocked until the ledger is
   complete (a hook enforces it — it records accountability, not truthfulness).
 - Then create OR update the phase hand-off (invoke `dev-hand-off` — a seeded phase already has the
   file), set `NEXT: Plan`, add/update the backlog

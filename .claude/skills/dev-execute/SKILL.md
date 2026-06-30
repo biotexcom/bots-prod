@@ -69,9 +69,9 @@ match shipped code; run each skill's self-review gate (`dev-system-spec` · `dev
 `dev-ai-brain`).
 
 ## 7. Finish
-All tasks done and the suite green (from §6). **Step ledger (BLOCKING) — write `.harden/ledger.md`:**
+All tasks done and the suite green (from §6). **Step ledger (BLOCKING) — write `docs/development/ledger.md`:**
 a `## Step ledger`, one line per step §1–§7 — `- [x] Step N: DONE — <evidence>` or
-`- [skip] Step N: SKIPPED — <reason>` (no `- [ ]` left); `git add .harden/ledger.md`. THEN update
+`- [skip] Step N: SKIPPED — <reason>` (no `- [ ]` left); `git add docs/development/ledger.md`. THEN update
 the phase hand-off (`dev-hand-off`) `NEXT: Post-work` + the backlog row, commit them
 (pre-authorized) — the commit is blocked until the ledger is complete (a hook enforces it —
 accountability, not truthfulness) — `/clear`. Do NOT merge / PR — the Post-work chain owns that.
