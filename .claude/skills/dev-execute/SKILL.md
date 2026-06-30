@@ -66,6 +66,9 @@ files rather than only moving them, the copies show as added (`>`) lines — not
 that every `>` is an intended copy.
 
 ## 7. Finish
-All tasks done and the suite green (from §6). Update the phase hand-off (`dev-hand-off`)
-`NEXT: Post-work` + the backlog row, commit them (pre-authorized), `/clear`. Do NOT merge / PR
-— the Post-work chain owns that.
+All tasks done and the suite green (from §6). **Step ledger (BLOCKING) — write `.harden/ledger.md`:**
+a `## Step ledger`, one line per step §1–§7 — `- [x] Step N: DONE — <evidence>` or
+`- [skip] Step N: SKIPPED — <reason>` (no `- [ ]` left); `git add .harden/ledger.md`. THEN update
+the phase hand-off (`dev-hand-off`) `NEXT: Post-work` + the backlog row, commit them
+(pre-authorized) — the commit is blocked until the ledger is complete (a hook enforces it —
+accountability, not truthfulness) — `/clear`. Do NOT merge / PR — the Post-work chain owns that.
