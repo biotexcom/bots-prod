@@ -160,3 +160,9 @@ def test_potential_system_twins_are_non_empty() -> None:
         assert any(ln.startswith("# ") for ln in lines), (
             f"apps/potential/{stem}.md has no H1"
         )
+
+
+def test_flat_manager_specs_deleted() -> None:
+    # The 31 manager specs live ONLY under ai/ now; the docs/<proj>/ source dirs are gone.
+    for proj in ("ad_telegram", "call", "lab", "potential", "qa", "webapp", "visa", "libs"):
+        assert not (_DOCS / proj).exists(), f"docs/{proj}/ should be gone after the reorg"
