@@ -26,6 +26,10 @@
      `chown -R 1001:1001` the volume once, OR fall back to the default image user
      plus `group_add: ["<bot-api gid>"]` on `api` (cross-uid Option A fallback,
      compose Task 14 §4). Confirm the app can later `unlink` a processed video.
+   - **Better (bake it in):** build a small `telegram-bot-api` image that `chown`s
+     `/var/lib/telegram-bot-api` to uid 1001 (or runs as 1001 with the dir
+     pre-owned), so the volume is writable on first boot and this manual `chown`
+     step is unnecessary.
 4. Recreate `api` (now reads `LAB__BOT_API_BASE_URL`):
    `docker compose up -d api`
    The lifespan `set_webhook` re-registers the SAME public URL via the local server.

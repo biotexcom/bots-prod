@@ -12,7 +12,8 @@
 # read AND unlink the files.
 #
 # Bring up:   docker compose --env-file .env.test -f deployment/compose.dev.yaml up -d
-# One-time dev-bot logOut + full runbook + fallback: scripts/dev_local_bot_api.md
+# One-time dev-bot logOut + full runbook: .claude/rules/dev-setup.md
+#   (§"Local Bot API server (dev — optional)").
 # ===========================================
 services:
   telegram-bot-api:
@@ -26,10 +27,11 @@ services:
       TELEGRAM_API_ID: ${TELEGRAM_API_ID}
       TELEGRAM_API_HASH: ${TELEGRAM_API_HASH}
       TELEGRAM_LOCAL: "1"
-    # Identical-path work dir (home-dir → no sudo). If this image ignores --dir,
-    # fall back to the default /var/lib/telegram-bot-api + a one-time chown to
-    # ${HOST_UID} and set TG_BOT_API_DIR=/var/lib/telegram-bot-api
-    # (see scripts/dev_local_bot_api.md → Fallback).
+    # Identical-path work dir (home-dir → no sudo). FALLBACK if this image ignores
+    # --dir: drop this `command:` override, keep the image default
+    # /var/lib/telegram-bot-api, set BOTH TG_BOT_API_DIR and LAB__BOT_API_WORK_DIR
+    # to /var/lib/telegram-bot-api, and `sudo chown -R ${HOST_UID}:${HOST_GID}` the
+    # host bind dir once so the host app can read AND unlink the files.
     command: ["--dir=${TG_BOT_API_DIR}", "--temp-dir=${TG_BOT_API_DIR}/temp"]
     volumes:
       - "${TG_BOT_API_DIR}:${TG_BOT_API_DIR}"

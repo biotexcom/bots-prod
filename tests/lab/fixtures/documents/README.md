@@ -10,8 +10,6 @@ Every caught misread becomes a permanent case here.
 - The **opt-in** vision suite (`pytest -m vision tests/lab`) runs the REAL Opus
   reader over the files in this directory. It hits the $200/mo Agent-SDK pool and
   is excluded from every default run (`-m 'not vision'` in `pyproject.toml`).
-- `scripts/probe_lab_document_reader.py <path>` reads one file ad-hoc and prints
-  the structured extraction + the would-be freshness/deviations.
 
 ## What to add
 

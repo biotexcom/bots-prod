@@ -274,7 +274,7 @@ over the public sslip.io domain → Caddy → host uvicorn (unchanged). Path-sha
 crux: an identical-path folder-to-folder bind-mount (`${TG_BOT_API_DIR}` host ==
 container) + `--dir`, run as the host uid so the app can read AND unlink. The
 `video_enabled` flag no longer exists — dev video behaves like prod. Runbook:
-`scripts/dev_local_bot_api.md`.
+`.claude/rules/dev-setup.md` (§"Local Bot API server (dev — optional)").
 
 ## 10. Prompt-injection accepted limit
 

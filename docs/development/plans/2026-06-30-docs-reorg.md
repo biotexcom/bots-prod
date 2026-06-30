@@ -410,6 +410,7 @@ The `apps/` code move + `deployment/{prod,dev}` split · `libs/` internals reorg
   - `tests/lab/fixtures/documents/README.md:13` — delete the `scripts/probe_lab_document_reader.py <path> reads one file ...` bullet.
   - `deployment/compose.dev.yaml:15` — repoint `# One-time dev-bot logOut + full runbook + fallback: scripts/dev_local_bot_api.md` → `.claude/rules/dev-setup.md` (§"Local Bot API server (dev — optional)"); `:32` — the `(see scripts/dev_local_bot_api.md → Fallback)` fallback paragraph: move the fallback `command:`-override note INTO this compose comment (it was §5 of the deleted runbook) so it is not lost.
   - `docs/system/apps/lab/intake.md` — repoint the dev-runbook ref to `.claude/rules/dev-setup.md`; drop the probe mention; keep the two `migrate_to_local_bot_api.md` refs.
+  - **(Execute amendment 2026-06-30)** `.env.example:58` ALSO carried a dangling `see scripts/dev_local_bot_api.md` comment (missed in the plan's enumeration; surfaced by Step 5's repo-wide grep). Repointed to `.claude/rules/dev-setup.md` (§"Local Bot API server (dev — optional)") — same doc-pointer class as the compose comment, within the owner's Variant-2 directive.
 
 - [ ] **Step 3: Trim `.gitignore`** — remove the 3 dead lines `unitalk_recorder/.env`, `unitalk_recorder/.env.dev`, `unitalk_recorder/.env.prod`.
 
