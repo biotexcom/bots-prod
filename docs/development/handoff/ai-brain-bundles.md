@@ -32,11 +32,28 @@ Restructure order: `libs/` reorg → `apps/` move → `docs/`+process-rules → 
   verbatim copies (not git mv) under `ai/surfaces/qa-assistant/<proj>/skills/<feature>/SKILL.md`,
   drift-locked byte-equal. Only the qa BRAIN (`assistant-claude.md`) git-mv's to `ai/`.
 
-## Task 0 spike findings (fill at Execute, BEFORE the qa brain edit)
-The plan's Task 0 is a LAB-only real-CLI spike. Record its three results HERE:
-- **Skill-name pattern:** <`call:disposition` vs `call:call-disposition` vs … — folder vs frontmatter `name:`>
-- **Prompt mode:** <bare-`str` replace OK, or switch to preset+append>
-- **Rule order:** <design `1-7` confirmed, or renumber to match today>
+## Task 0 spike findings (recorded at Execute 2026-06-30, live LAB CLI 2.1.196, SDK 0.2.95)
+Ran two throwaway live-CLI probes on LAB (prod now on a SEPARATE Claude account — owner
+confirmed 2026-06-30, shared-OAuth risk gone). Results:
+- **Skill-name pattern:** reference string is **`<plugin-dir-name>:<skill-folder-name>`**, and
+  the **skill FOLDER name drives the suffix — NOT the frontmatter `name:`**. Probe: plugin root
+  dir `call`, skill folder `aaa-folder` with frontmatter `name: bbb-name` → the CLI listed it as
+  slash-command `call:aaa-folder` and the model invoked `Skill(skill="call:aaa-folder")`
+  successfully (folder≠name loads fine; the CLI does NOT require folder==name). With T6's folder
+  convention `<proj>-<stem>` under plugin root `<proj>`, the reference is **`<proj>:<proj>-<stem>`**
+  → e.g. `call:call-disposition`, `potential:potential-track-b`. The plan's default guess is
+  CONFIRMED. (Frontmatter `name:` stays byte-locked to `<proj>-<stem>` from the docs copies; it
+  is irrelevant to the reference string — only the folder matters.)
+- **Prompt mode:** **`replace` (bare `str`) — CONFIRMED, use it.** With
+  `system_prompt="<brain>"` + `setting_sources=[]`: (qa) the `Skill` tool was present, fired, and
+  routed correctly (skill returned its secret PINEAPPLE-42); (document-reader) with
+  `tools=preset/claude_code` + `Read` allowed, the `Read` tool fired and read a file verbatim
+  (ZEBRA-77). No degradation → NO need for preset+append. Pin `system_prompt_mode="replace"`.
+- **Rule order:** **design `1-7` order — accept it.** Today's order is not observably dumpable
+  (the live bundle loads rules via the CLI's default setting-sources from `cwd`); the new engine
+  reads `sorted(.claude/rules/*.md)`, so the `1-formatting … 7-treatment` numeric prefixes give a
+  deterministic formatting→glossary→examples→actions→reason-quality→pipeline-knowledge→treatment
+  order — exactly the setup-script's `cp` authoring order. Use `1-7` (plan/design decision).
 
 ## SCOPE of next step (Execute)
 Run Execute via `.claude/rules/process.md` → invoke `dev-execute` and follow the plan
