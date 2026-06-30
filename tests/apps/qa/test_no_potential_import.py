@@ -3,7 +3,10 @@ a sibling FEATURE project. Shared code lives in libs/ — the report surface inj
 the libs `ReportFileBuilder` Protocol and catches `libs.core.errors.ReportBuildError`,
 NOT `potential.*`.
 
-ONE grandfathered exception: `call_bot.services.protocols` (the `QATabHandler`
+The forbidden set (every project except qa) is derived live from `apps/` — see
+`tests/boundary_helpers`. It cannot silently narrow.
+
+ONE grandfathered exception: `apps.call_bot.services.protocols` (the `QATabHandler`
 Protocol) predates this rule's enforcement for qa; it is an interface import, not
 concrete code. New concrete sibling imports — including any `potential` import —
 must FAIL this test.
@@ -11,15 +14,12 @@ must FAIL this test.
 
 from __future__ import annotations
 
-import re
 from pathlib import Path
 
 from apps import qa
+from tests.boundary_helpers import forbidden_import_regex
 
-_SIBLINGS = ("potential", "call_bot", "ad_telegram", "ad_whatsapp", "visa")
-_IMPORT = re.compile(
-    rf"^\s*(?:from|import)\s+apps\.(?P<mod>(?:{'|'.join(_SIBLINGS)})\b[\w.]*)",
-)
+_IMPORT = forbidden_import_regex(exclude="qa")
 _ALLOWED = frozenset({"apps.call_bot.services.protocols"})
 
 

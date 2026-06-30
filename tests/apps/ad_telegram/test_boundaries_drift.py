@@ -1,15 +1,17 @@
-"""Drift-lock: ad_telegram never imports another feature project."""
+"""Drift-lock: ad_telegram never imports another feature project.
+
+The forbidden set is derived live from `apps/` (every project except
+ad_telegram itself) — see `tests/boundary_helpers`. It cannot silently narrow.
+"""
 
 from __future__ import annotations
 
-import re
 from pathlib import Path
 
 from apps import ad_telegram
+from tests.boundary_helpers import forbidden_import_regex
 
-_FORBIDDEN = re.compile(
-    r"^\s*(?:from|import)\s+apps\.(call_bot|potential|qa)\b", re.MULTILINE
-)
+_FORBIDDEN = forbidden_import_regex(exclude="ad_telegram")
 
 
 def test_ad_telegram_has_no_cross_project_imports() -> None:
@@ -17,8 +19,11 @@ def test_ad_telegram_has_no_cross_project_imports() -> None:
     root = Path(ad_telegram.__file__).parent
     offenders: list[str] = []
     for path in root.rglob("*.py"):
-        if _FORBIDDEN.search(path.read_text(encoding="utf-8")):
-            offenders.append(str(path.relative_to(root)))
+        for lineno, line in enumerate(
+            path.read_text(encoding="utf-8").splitlines(), start=1
+        ):
+            if _FORBIDDEN.match(line):
+                offenders.append(f"{path.relative_to(root)}:{lineno}: {line.strip()}")
     assert offenders == [], (
         f"ad_telegram must import only libs/ — cross-project imports in: {offenders}"
     )
