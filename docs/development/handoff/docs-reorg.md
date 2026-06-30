@@ -7,7 +7,7 @@
 ## Checklist
 - [x] Design · commit `6e4db8b0`
 - [x] Plan · commit `4e6363a8`
-- [ ] Execute · commit `<hash>`
+- [x] Execute · commits `a374fa8e..5e1f6dca` (9 task commits + §6 lint cleanup)
 - [ ] Post-work · commit `<hash>`
 
 ## WHAT this phase is
@@ -41,29 +41,30 @@ runtime reads `ai/`, never `docs/`, so ZERO behaviour change.
   the grep gate. **`webapp/.claude/rules/webapp-dev-plan.md` = UNTOUCHED** (owner: separate concern, not even a
   proposal). Active `lab3` hand-off cross-links ARE repointed (Task 9, pre-authorised `docs/development/`).
 
-## SCOPE of next step (Execute)
-Implement `docs/development/plans/2026-06-30-docs-reorg.md` task-by-task (inline TDD, subagents FORBIDDEN),
-suite green + checkpoint commit after EACH. Task order (chosen for green-after-each):
-1. Retarget the 4 manager-skill content locks `docs/<proj>/` → `ai/.../SKILL.md` (+ citation repoint). Stays green.
-2. Delete the `ai==docs` mirror lock (`test_qa_skills_mirror_docs.py`).
-3. Rewrite `test_docs_system_structure.py` to the `docs/system/{apps,libs}` tree → RED (intended).
-4. `git mv` system+libs specs into `docs/system/` + repoint internal cross-links (rules 1–5 + gate) +
-   functional test + 6 code-comment refs → structure lock GREEN, full suite green.
-5. Delete the 31 flat manager specs (+ flat-gone floor).
-6. `scripts/` fold → `dev-setup.md` (§4.3 verbatim) + compose comments + `.gitignore` + pyproject + intake.md.
-7. Create the 3 skills (§4.5.1–4.5.3) — **UN-ESCAPE fences** (grep `\x60{3}` == 0).
-8. Wiring (§4.6 a–d) + CLAUDE `## Spec sync` deletion + line-57 fix.
-9. Repoint the active `lab3` hand-off cross-links.
-Then run `/prove-pure-move <pre-phase commit> md` (this is a move WITH intended link edits, NOT a pure move —
-eyeball every diff is a path-string repoint), `dev-execute §6` self-audit, set `NEXT: Post-work`, commit, `/clear`.
+## SCOPE of next step (Post-work)
+All 9 Execute tasks are DONE + committed (see Checklist range). Post-work runs the sequential quality
+gate (`dev-post-work`): §0 full-suite verify → §1 `/lint` → §2 conditional gates → §3 `/test-quality`
+→ §4 `/audit` → §5 `/pr-review-toolkit:review-pr` → §6 final verify → §7 `/commit` → §8 close the
+phase (DELETE this hand-off + the plan + the backlog row; orphan-sweep; this is the design's LAST &
+ONLY phase, so DELETE the design too; then SEED the next phase if one exists — `apps-move` is the next
+restructure phase per the order libs→apps→docs→ai; check the backlog).
+- **§2 conditional gates that DO NOT trigger here:** `/db-audit` (no SQL/repo), `/mock-sync` (no
+  `bot.*`/update-type change), `/e2e` (no feature flow), `/perf` (no hot path). The new doc-artifact
+  re-verify trigger (`dev-system-spec`/`dev-manager-skill`/`dev-ai-brain` self-review) is N/A — this
+  phase created those SKILLS but touched no feature's spec/skill/brain content.
+- **Known suite state Post-work will see:** `pytest tests/` = 5336 passed, 1 xfailed, + 3
+  PRE-EXISTING `tests/qa/scenarios/test_owner_report_e2e.py` fails (`'Помощник' in 'У вас нет доступа'`
+  — manager-access in the E2E fixture). STASH-PROVEN pre-existing on the clean pre-phase tree
+  (4f9fda92); NOT caused by this phase. Post-work §0 must treat these 3 as the known baseline, not a
+  regression — but they ARE a real pre-existing bug worth triaging separately.
 
-## READ-FIRST (Execute session)
-1. `docs/development/plans/2026-06-30-docs-reorg.md` — the 9-task plan (Path-mapping reference + Self-verify are load-bearing).
-2. `docs/development/plans/2026-06-30-docs-reorg-design.md` — §4.1 tree, §4.3 dev-setup text, §4.5.1–4.5.3 skill bodies (verbatim source for Task 7), §4.6 wiring.
-3. `.claude/rules/process.md` + the `dev-execute` skill — read in full before acting.
-4. A sample `ai/.../skills/call-access/SKILL.md` — the retarget target shape (frontmatter `name:` == folder name; banner present).
+## READ-FIRST (Post-work session)
+1. `.claude/rules/process.md` + the `dev-post-work` skill — read in full; it is the sequential gate.
+2. `docs/development/plans/2026-06-30-docs-reorg.md` — the executed plan (Task list + the Execute amendment note at Task 6 Step 2).
+3. `.harden/ledger.md` — the Execute step ledger (what was done + the divergences handled).
+4. This hand-off's SCOPE block — the known suite state (3 pre-existing owner_report fails) + which conditional gates do/don't trigger.
 
-## GOTCHAS
+## GOTCHAS (✅ = handled in Execute; carry the knowledge into Post-work)
 - **Fence un-escape (Execute).** The 3 skills in §4.5.1–4.5.3 sit in ` ```markdown ` blocks with inner
   fences written `\``` ` (backslash + triple-backtick). When creating each real `SKILL.md`, replace every
   `\``` ` with a plain triple-backtick, then verify it renders. (Noted at §4.5 head.)
@@ -97,10 +98,39 @@ eyeball every diff is a path-string repoint), `dev-execute §6` self-audit, set 
 - **Stale-ref gate is the proof for Variant 2:** `grep -rnE 'docs/(…proj…)/|docs/libs/|docs/logging-events\.md'
   docs/system/` MUST be empty; new paths read `docs/system/apps/<proj>/` (substring `apps/<proj>/`, not `docs/<proj>/`).
 
+## EXECUTE — what actually happened (new knowledge for Post-work)
+- **Moves verified pure-except-links.** `/prove-pure-move 4f9fda92 md` (move-with-edits): all 73 moved
+  files' `-`/`+` pairs differ ONLY in a repointed path string; rest byte-identical. The big global
+  multiset delta (22343→18351 md lines) is fully explained: 31 deleted duplicate specs (content lives
+  on once in `ai/`), 3 new authoring skills added, dev-runbook folded, CLAUDE `## Spec sync` removed.
+- **Repoint done by a scripted rules-1–5 pass** (scratchpad `repoint.py`), then the gate proved
+  `docs/system/` has zero stale `docs/<proj>`/`docs/libs`/`docs/logging-events.md` refs.
+- **`docs/` now = `development/` + `system/` ONLY** (the 6 emptied source dirs were auto-removed by git).
+- **`scripts/` survives with one file** (`migrate_to_local_bot_api.md`, + an in-file uid-1001-bake note).
+- **2 PLAN AMENDMENTS (committed in the plan):** (a) `.env.example:58` had an un-enumerated dangling
+  `scripts/dev_local_bot_api.md` ref → repointed to `dev-setup.md`; (b) the `[tool.ruff.lint.per-file-ignores]`
+  section held ONLY the `scripts/*` rule → removed the whole now-empty section.
+
+## ⚠️ Owner — proposals (PROPOSE only — never applied)
+1. **`dev-design` «Relocation completeness» grep misses `.env*`.** The rule lists tests / drift-locks /
+   fixtures / `.gitignore` / `.dockerignore` / Dockerfile / docs — but NOT `.env.example`, which carried a
+   real dangling runbook ref this phase (caught only by Execute's repo-wide grep, not Plan's enumeration).
+   *Fix:* add `.env*` (and config templates generally) to that rule's reference-site checklist. *Re-run:* none.
+   *Harden:* `/harden-skill dev-design` once amended.
+2. **`/prove-pure-move` rendered script has a bug.** The proof block ran `find "md" …` (the literal ext)
+   instead of `find "$1" …` (the worktree path) — so it would scan a nonexistent `md/` dir and FALSELY
+   print `IDENTICAL` (empty == empty). I ran a corrected version by hand this phase. *Fix:* restore
+   `find "$1"` and pass the ext list only to the `-name` filter. *Harden:* `/harden-skill prove-pure-move`
+   (ties to the prior pipefail-fix flag in memory).
+3. **Plan's `test_flat_manager_specs_deleted` snippet shipped >88-col lines** (3 × E501) — verbatim-copying
+   a plan code block can introduce lint debt the task's own suite run won't catch (only `/lint` does).
+   Minor; fixed inline (5e1f6dca). *Consider:* a note in `dev-plan` to keep embedded code ≤88 cols.
+
 ## NEXT
-**Execute** — invoke `dev-execute`, implement `docs/development/plans/2026-06-30-docs-reorg.md` task-by-task
-(inline TDD, suite green + commit after each), then `/prove-pure-move md` + the §6 self-audit, set
-`NEXT: Post-work`, commit, `/clear`.
+**Post-work** — invoke `dev-post-work`, run the sequential gate §0→§8 (treat the 3 pre-existing
+owner_report fails as the known baseline, NOT a regression), then DELETE this hand-off + the plan +
+the design (LAST phase of this design) + the backlog row, orphan-sweep, seed the next restructure
+phase (`apps-move`) if the backlog carries it, commit, `/clear`.
 
 ## OUT of scope
 Behaviour/code-logic changes · the `apps/` code move + `deployment/{prod,dev}` split (own phase) · `libs/`
