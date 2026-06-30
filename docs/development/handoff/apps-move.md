@@ -12,7 +12,8 @@
 
 ## OWNER DECISIONS this Plan session (LOCKED — do not re-litigate)
 - **Tests layout = B:** `tests/{call_bot,potential,lab,qa,ad_telegram}/` → `tests/apps/<proj>/` (mirror the source move, for scaling). Shared infra (`conftest.py`, `strategies.py`, `mock_server/`, `__init__.py`, `test_main_webhook.py`, `test_owner_chat_sweep.py`, `test_scheduled_jobs.py`) + `tests/libs/` STAY at `tests/` root. Design §2/§3/§8 updated.
-- **Owner-governed repoint scope EXTENDED (owner authorized):** besides `.claude/rules/*`+`CLAUDE.md`, this phase ALSO repoints `.claude/skills/dev-plan/SKILL.md` + `.claude/commands/{perf,patterns,idioms,mock-sync,e2e,db-audit}.md` (stale `tests/<proj>` / `call_bot/**` paths). Design §9 updated. `.claude/settings.json`+`.claude/hooks/*` verified clean — NO edit.
+- **Test command consolidated to ONE source (owner, done this session — commit separate from Plan):** project test command now lives ONLY in `.claude/rules/testing.md` (marked SINGLE SOURCE); removed from `CLAUDE.md`, `dev-setup.md`, `dev-plan` skill — no "see X" references (all rules auto-load). ⇒ in Execute the test-cmd path update is `testing.md` ONLY; the `dev-plan` skill needs no edit.
+- **Owner-governed repoint scope (owner authorized):** besides `.claude/rules/*`+`CLAUDE.md`, this phase ALSO repoints `.claude/commands/{perf,patterns,idioms,mock-sync,e2e,db-audit}.md` (stale `call_bot/**` glob). Design §9 updated. `.claude/settings.json`+`.claude/hooks/*` verified clean — NO edit.
 
 ## WHAT this phase is
 Move the 5 deployable feature projects into **`apps/`** (`call_bot` `potential` `lab` `qa` `ad_telegram`; `doctor/` later) and split `deployment/` into `prod/` + `dev/`. **Pure refactor-move — ZERO behaviour change.** One obvious home for domains, separated from `libs/` (shared) + infra + tooling.
@@ -32,7 +33,7 @@ Execute `docs/development/plans/2026-06-29-apps-move.md` task-by-task with TDD (
 - **T2–T6** per-project move (order: qa → ad_telegram → lab → call_bot → potential): `git mv <proj> apps/<proj>` + `git mv tests/<proj> tests/apps/<proj>` → run tool repo-wide for `<proj>` → fix that project's `parents[N]` rows → mypy+ruff+full suite+`import main`+bare-ref grep → commit.
 - **T7** packaging/Docker/CI: `pyproject` packages `["call_bot","libs","potential","qa"]`→`["apps","libs"]`; `deployment/`→`prod/`+`dev/`; Dockerfile smoke `import apps.call_bot`; `deploy.yml` `file:`+scp+`strip_components 1→2`.
 - **T8** re-arm 4 boundary drift-locks (vacuous-pass otherwise).
-- **T9** rules + CLAUDE.md path/test-cmd repoint. **T10** dev-plan skill + 6 audit commands. **T11** delete tool + final acceptance (grep==0, mypy/ruff/suite/boot/docker).
+- **T9** rules + CLAUDE.md path repoint (test-cmd path updated in `testing.md` only — single source). **T10** 6 audit commands (`call_bot/**`→`apps/**`). **T11** delete tool + final acceptance (grep==0, mypy/ruff/suite/boot/docker).
 
 ## READ-FIRST (Execute session)
 1. `docs/development/plans/2026-06-29-apps-move.md` — the plan (tasks, exact code/commands, parents[N] table, self-verify gate). READ IN FULL.

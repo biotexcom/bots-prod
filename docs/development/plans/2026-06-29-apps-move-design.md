@@ -82,8 +82,7 @@ from call_bot.providers import get_all_providers ... → from apps.call_bot.prov
 
 ## 9. Owner-governed file edits (authorized — rules + CLAUDE.md + the dev-plan skill + 6 audit commands)
 Any owner-governed line citing a project path (`call_bot/`, `potential/`, `tests/call_bot/`, etc.) → `apps/<proj>/` / `tests/apps/<proj>/`. **Authorized 2026-06-30** for:
-- `.claude/rules/*` (main · error-handling · dependency-injection · testing · timezone · middleware · handlers · dev-setup) + `CLAUDE.md` — project-path + canonical test-command citations.
-- `.claude/skills/dev-plan/SKILL.md` (+ verify dev-execute) — the `pytest tests/call_bot tests/libs tests/potential` test-scope string → `tests/apps/…`.
+- `.claude/rules/*` (main · error-handling · dependency-injection · testing · timezone · middleware · handlers · dev-setup) + `CLAUDE.md` — project-path citations. The test command is now a SINGLE SOURCE in `testing.md` (consolidated 2026-06-30 — removed from `CLAUDE.md`/`dev-setup.md`/`dev-plan` skill), so its `tests/apps/…` path update happens in `testing.md` only.
 - `.claude/commands/{perf,patterns,idioms,mock-sync,e2e,db-audit}.md` — the `call_bot/**/*.py` production-scan glob → `apps/**/*.py` (or `apps/<proj>/**`). Without this the audit commands silently scan an empty path post-move.
 Exact line list via grep at Plan. (Monorepo cross-import drift-lock test greps project names → re-point to `apps.<proj>`.) `.claude/settings.json` + `.claude/hooks/*` verified clean (no project-path refs) — no edit.
 

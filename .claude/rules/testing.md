@@ -1,6 +1,6 @@
 # Testing (pytest-asyncio)
 ## CRITICAL
-1. **pytest-asyncio auto mode + xdist parallel** — `asyncio_mode = "auto"`, `addopts = "-n auto --dist loadgroup"`, `import_mode = "importlib"`. No `@pytest.mark.asyncio` decorators needed. **DB tests:** `pytestmark = pytest.mark.xdist_group("call_bot_db")` at module level (groups into one worker — call_bot + potential share schema). **Run:** `pytest tests/call_bot/ tests/libs/ tests/potential/` (~15s).
+1. **pytest-asyncio auto mode + xdist parallel** — `asyncio_mode = "auto"`, `addopts = "-n auto --dist loadgroup"`, `import_mode = "importlib"`. No `@pytest.mark.asyncio` decorators needed. **DB tests:** `pytestmark = pytest.mark.xdist_group("call_bot_db")` at module level (groups into one worker — call_bot + potential share schema). **Run (SINGLE SOURCE — the project's test command lives only here; never duplicate it into `CLAUDE.md`/skills/other rules):** `pytest tests/call_bot/ tests/libs/ tests/potential/` (~15s); full `pytest tests/` for cross-cutting changes.
 2. **Dishka test container** — `TestProvider` overrides real providers with in-memory / mock implementations.
 3. **`stamina.set_testing(active=True)`** — autouse fixture in root conftest; disables retries globally.
 4. **Testing pyramid** — unit for services / workers, integration for handlers / repos, E2E for multi-step flows.

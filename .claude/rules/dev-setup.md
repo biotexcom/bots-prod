@@ -22,8 +22,6 @@ container runs beside host uvicorn. The webhook is UNCHANGED (`DOMAIN` → Caddy
 ## Environment
 - `.env.test` has `DEBUG=True`, local Postgres (`bots_dev`), local Redis (`localhost:6379/1`)
 - `DOMAIN` in `.env.test` is the public host (e.g. `46-62-224-67.sslip.io`); the webhook URL is derived from it. No tunnel config.
-## Testing
-- `pytest tests/call_bot/ tests/libs/ tests/potential/` — test suite (~15s)
 ## Webhook endpoints (all via the public domain → Caddy)
 - Telegram: `https://{DOMAIN}/webhook/telegram`
 - Unitalk: `https://{DOMAIN}/webhook/unitalk` (dev = the `CALL_END_TEST` Unitalk webhook)

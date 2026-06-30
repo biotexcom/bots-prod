@@ -121,7 +121,7 @@ item: `- [x] CONSISTENCY: PASS — <proof>` or `- [N/A] CONSISTENCY: N/A — <re
 not start (a commit hook enforces this).
 
 ## 7. Test scope
-Default `pytest tests/call_bot tests/libs tests/potential` (~15s); full `pytest tests/` when the
+Default to the fast per-project test subset (~15s); use the full `pytest tests/` when the
 change is cross-cutting.
 
 ## 8. Finish (FORBIDDEN until §6's PASS block exists in the plan)
