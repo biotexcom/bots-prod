@@ -1,9 +1,9 @@
 # apps/ move + deployment split — design (repo restructure phase 2)
 
-**Status:** Design (brainstorming) — awaiting owner review before Plan.
-**Date:** 2026-06-29
+**Status:** Design — owner sign-off GRANTED 2026-06-30; Plan in progress.
+**Date:** 2026-06-29 · **Revised 2026-06-30** (owner): tests MIRROR the move → `tests/apps/<proj>/` (was "tests unchanged"); §9 owner-authorized repoint scope EXTENDED to the `dev-plan` skill + the 6 audit commands that cite project paths.
 **Sequence:** **NEXT after libs/ reorg** (`2026-06-29-libs-reorg-design.md`). Independent import sets (`from libs…` vs `from <proj>…`), so order with libs is safe.
-**Scope:** move the 5 feature projects into `apps/`; re-point tests; split `deployment/` into `prod/` + `dev/`. **Pure refactor-move — zero behaviour change.**
+**Scope:** move the 5 feature projects into `apps/`; mirror their tests into `tests/apps/<proj>/`; split `deployment/` into `prod/` + `dev/`. **Pure refactor-move — zero behaviour change.**
 **Out of scope:** repo-root `ai/` brain bundles, `scripts/`+`docs/` reorg, any behaviour change.
 
 ---
@@ -12,8 +12,9 @@
 One obvious home (`apps/`) for the deployable feature projects (domains), separating them from shared `libs/`, infra, and tooling — so the root stops mixing domains with everything else. Plus a clean `deployment/prod` vs `deployment/dev` split.
 
 ## 2. What changes / what does NOT
-- **CHANGES:** the 5 Python projects move into `apps/`; `deployment/` splits into `prod/`+`dev/`.
-- **UNCHANGED structure:** `tests/` stays top-level & central (only import paths inside re-point to `apps.<proj>`); `webapp/` stays top-level (static, StaticFiles mount); `libs/` (its own phase); `.github/` **stays at repo root** (GitHub requires `.github/workflows/` at root — moving it kills CI). `deploy.yml` only re-points paths to `deployment/prod/`.
+- **CHANGES:** the 5 Python projects move into `apps/`; their per-project test dirs mirror into `tests/apps/<proj>/`; `deployment/` splits into `prod/`+`dev/`.
+- **Tests MIRROR the move (B, owner 2026-06-30):** `tests/{call_bot,potential,lab,qa,ad_telegram}/` → `tests/apps/<proj>/`, so `tests/` becomes a faithful mirror of the repo root (`tests/apps/<proj>` ↔ `apps/<proj>`, `tests/libs` ↔ `libs/`). **Shared test infra stays at `tests/` root** — `conftest.py`, `strategies.py`, `mock_server/`, `__init__.py`, and the 3 root-level test modules (`test_main_webhook.py`, `test_owner_chat_sweep.py`, `test_scheduled_jobs.py`). `tests/libs/` stays (libs is its own phase). `testpaths=["tests"]` unchanged.
+- **UNCHANGED structure:** `webapp/` stays top-level (static, StaticFiles mount); `libs/` (its own phase); `.github/` **stays at repo root** (GitHub requires `.github/workflows/` at root — moving it kills CI). `deploy.yml` only re-points paths to `deployment/prod/`.
 - **Inside each project NOTHING changes** — same internal tree (`features/ providers/ services/ …`); only the top path prefix `call_bot/…` → `apps/call_bot/…`.
 
 ## 3. Target layout
@@ -22,7 +23,10 @@ apps/
   __init__.py            # apps becomes a package → import path apps.<proj>
   call_bot/  potential/  lab/  qa/  ad_telegram/      (doctor/ later)
 webapp/                  # unchanged (top-level static)
-tests/                   # unchanged structure; imports re-point to apps.<proj>
+tests/
+  apps/<proj>/           # tests mirror the move: tests/apps/call_bot ↔ apps/call_bot …
+  libs/                  # stays (libs is its own phase)
+  mock_server/ conftest.py strategies.py __init__.py test_*.py   # shared infra — stays at root
 libs/                    # separate phase
 deployment/
   prod/   compose.yaml · Dockerfile · Caddyfile · backup/
@@ -41,7 +45,8 @@ main.py  scheduled_jobs.py  pyproject.toml  CLAUDE.md
 | `ad_telegram/` | `apps/ad_telegram/` |
 | `deployment/compose.yaml · Dockerfile · Caddyfile · backup/` | `deployment/prod/` |
 | `deployment/compose.dev.yaml` | `deployment/dev/` |
-| `webapp/ · tests/ · libs/ · .github/` | unchanged location |
+| `tests/{call_bot,potential,lab,qa,ad_telegram}/` | `tests/apps/<proj>/` (mirror; shared infra + `tests/libs/` stay) |
+| `webapp/ · libs/ · .github/` | unchanged location |
 
 ## 5. Import-rewrite strategy + measured churn
 Rewrite every `from <proj>… / import <proj>` → `from apps.<proj>… / import apps.<proj>`. **No shims.** Add `apps/__init__.py`.
@@ -72,11 +77,15 @@ from call_bot.providers import get_all_providers ... → from apps.call_bot.prov
 - **`deployment/backup/*.sh`** — re-point any `compose.yaml` path to `deployment/prod/`.
 - **`deployment/dev/compose.dev.yaml`** — fix any relative path/`build:` context after the move.
 
-## 8. Tests
-Structure unchanged (central `tests/`, `testpaths=["tests"]`, `xdist_group("call_bot_db")`, `mock_server/`, `e2e_harness`). Only re-point imports `from <proj>…` → `apps.<proj>…` across ~860 test references (dominated by potential/call_bot). `tests/mock_server/e2e_harness.py` + `client.py` import projects for the boot/drain wiring → update.
+## 8. Tests (B — mirror the move, owner 2026-06-30)
+`git mv tests/{call_bot,potential,lab,qa,ad_telegram}` → `tests/apps/<proj>/` (add `tests/apps/__init__.py`). Shared infra stays at `tests/` root: `conftest.py`, `strategies.py`, `mock_server/`, `__init__.py`, `test_main_webhook.py`, `test_owner_chat_sweep.py`, `test_scheduled_jobs.py`; `tests/libs/` stays (its own phase). `testpaths=["tests"]`, `xdist_group("call_bot_db")` markers (in-file), `import_mode=importlib`, conftest layering — all unchanged by the deeper nesting. Then re-point imports `from <proj>…` → `apps.<proj>…` across ~860 test references (dominated by potential/call_bot). `tests/mock_server/e2e_harness.py` + `client.py` import projects for the boot/drain wiring → update (these 2 stay at root, only imports change). Drift-lock test source-paths cited in rules (`tests/potential/.../test_cancel_handlers_have_state_filter.py`, `test_card_no_fsm_read.py`) move to `tests/apps/potential/…` → re-point the rule citation too (§9).
 
-## 9. Rule-file edits (owner-authorized)
-Any `.claude/rules/*` / `CLAUDE.md` line citing a project path (`call_bot/`, `potential/`, etc.) → `apps/<proj>/`. Exact list via grep at Plan. (Monorepo cross-import drift-lock test greps project names → re-point to `apps.<proj>`.)
+## 9. Owner-governed file edits (authorized — rules + CLAUDE.md + the dev-plan skill + 6 audit commands)
+Any owner-governed line citing a project path (`call_bot/`, `potential/`, `tests/call_bot/`, etc.) → `apps/<proj>/` / `tests/apps/<proj>/`. **Authorized 2026-06-30** for:
+- `.claude/rules/*` (main · error-handling · dependency-injection · testing · timezone · middleware · handlers · dev-setup) + `CLAUDE.md` — project-path + canonical test-command citations.
+- `.claude/skills/dev-plan/SKILL.md` (+ verify dev-execute) — the `pytest tests/call_bot tests/libs tests/potential` test-scope string → `tests/apps/…`.
+- `.claude/commands/{perf,patterns,idioms,mock-sync,e2e,db-audit}.md` — the `call_bot/**/*.py` production-scan glob → `apps/**/*.py` (or `apps/<proj>/**`). Without this the audit commands silently scan an empty path post-move.
+Exact line list via grep at Plan. (Monorepo cross-import drift-lock test greps project names → re-point to `apps.<proj>`.) `.claude/settings.json` + `.claude/hooks/*` verified clean (no project-path refs) — no edit.
 
 ## 10. Risks / gotchas
 - **Volume** — ~860 external + ~270 internal refs rewritten; do per-project, verify with mypy+suite each batch.
