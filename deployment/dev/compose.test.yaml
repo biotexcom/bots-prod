@@ -1,0 +1,42 @@
+# Disposable, tuned Postgres for the TEST SUITE ONLY (per-worker DBs).
+# NOT the native systemd Postgres — that one keeps serving `bots_dev` for the
+# locally-run bot. Data lives in tmpfs and durability is off: safe because this
+# instance is throwaway by design (lost on restart; the template rebuilds in 1-2s).
+# Bring up ONCE, leave running:
+#   docker compose -f deployment/dev/compose.test.yaml up -d --wait
+services:
+  pg-test:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: test
+      POSTGRES_PASSWORD: test
+      POSTGRES_DB: bots_test
+    tmpfs:
+      - /var/lib/postgresql/data
+    restart: unless-stopped
+    command:
+      - postgres
+      - -c
+      - fsync=off
+      - -c
+      - synchronous_commit=off
+      - -c
+      - full_page_writes=off
+      - -c
+      - wal_level=minimal
+      - -c
+      - max_wal_senders=0
+      - -c
+      - autovacuum=off
+      - -c
+      - max_connections=300
+      - -c
+      - shared_buffers=512MB
+    ports:
+      - "5433:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U test -d bots_test"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 5s

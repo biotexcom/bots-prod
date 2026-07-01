@@ -70,6 +70,17 @@ def settings() -> Settings:
 # =============================================================================
 
 
+def _require_admin_dsn() -> str:
+    """Admin DSN for the :5433 test container; skip cleanly if it is down."""
+    dsn = os.environ.get("DATABASE_TEST_ADMIN_URL")
+    if not dsn:
+        pytest.skip(
+            "DATABASE_TEST_ADMIN_URL not set — bring up "
+            "deployment/dev/compose.test.yaml"
+        )
+    return dsn
+
+
 @pytest_asyncio.fixture(scope="session", loop_scope="session")
 async def test_pool() -> AsyncIterator[asyncpg.Pool]:
     """Session-wide asyncpg pool for call_bot DB tests."""

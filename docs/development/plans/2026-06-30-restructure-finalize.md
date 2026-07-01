@@ -290,7 +290,9 @@ Expected: PASS (proves container + env wiring work before any isolation change).
 - [ ] **Step 6: Commit**
 
 ```bash
-git add deployment/dev/compose.test.yaml .env.test tests/conftest.py
+# NOTE (Execute 2026-07-01): `.env.test` is gitignored (local secrets-mirror) →
+# it is edited on disk but NOT committed; only the two tracked files are staged.
+git add deployment/dev/compose.test.yaml tests/conftest.py
 git commit -m "test(restructure-finalize): disposable tmpfs test-PG container on :5433 + .env.test wiring"
 ```
 
