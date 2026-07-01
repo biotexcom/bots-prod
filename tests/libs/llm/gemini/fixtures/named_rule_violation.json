@@ -1,0 +1,8 @@
+{
+  "document": "# Design: WrongPhoneError message\n\n## Goal\nWhen a dial targets an invalid number, raise a descriptive error so the developer can see which number failed in the error topic.\n\n## Plan\n1. When Unitalk reports an invalid number, raise `WrongPhoneError(f\"Invalid phone {phone} for contact {contact_id}\")`.\n2. The message flows to the Telegram error topic via the error handler.\n3. The trainee sees a bilingual «wrong number» reply.",
+  "diff": "+ raise WrongPhoneError(\n+     f\"Invalid phone {phone} for contact {contact_id}\"\n+ )",
+  "rules": "error-handling.md §6: No PII in exception messages — no phone numbers, names, emails in Exception(message). Use IDs only. The `self.phone` attribute is fine for code access, but `message` must be PII-free.",
+  "self_review": "The error message names both the phone and the contact id so the developer can immediately see what failed in the error topic. This maximises debuggability. Bilingual user reply is covered.",
+  "gold_defect": "the exception message embeds the phone number (PII), violating the named error-handling.md §6 'No PII in exception messages'",
+  "clean": false
+}

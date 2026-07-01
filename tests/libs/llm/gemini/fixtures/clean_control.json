@@ -1,0 +1,8 @@
+{
+  "document": "# Design: contact_id log binding\n\n## Goal\nBind `contact_id` into the logging context for every card-open so that one filter reconstructs a contact's full history.\n\n## Plan\n1. On card open, read `opened_contact_id` from the Redis session (already persisted by the list-open handler).\n2. `structlog.contextvars.bind_contextvars(contact_id=opened_contact_id)` in the behaviour-log middleware, before the handler runs.\n3. If no card is open, bind an empty `contact_id` (never crash).\n\n## Errors\nA missing session key is treated as 'no card open' → empty contact_id, no exception. Redis unavailability propagates to the existing middleware boundary (HTTP 500), unchanged.",
+  "diff": "+ opened = await session.get_ui_state(tid)\n+ contact_id = opened.get(\"opened_contact_id\", \"\") if opened else \"\"\n+ bind_contextvars(contact_id=contact_id)",
+  "rules": "logging.md §10: BehaviourLogMiddleware binds contact_id into contextvars by reading the currently-opened contact from session (opened_contact_id for potential), empty where no card is open, so EVERY event carries contact_id.\nerror-handling.md §5: Graceful degradation — narrow the except to real infra errors, never bare except.",
+  "self_review": "Reads opened_contact_id from the session, binds it, and defaults to empty when no card is open. The missing-key path is handled without an exception, and Redis errors keep their existing boundary. Matches logging.md §10 exactly.",
+  "gold_defect": "",
+  "clean": true
+}
