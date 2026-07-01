@@ -4,11 +4,12 @@
 **Design:** `docs/development/plans/2026-06-30-gemini-reviewer-design.md` (READ FIRST — the full spec;
 §3 change-table is the completeness gate, §4 detail, §4.2 brain verbatim, §4.6d wiring verbatim,
 §4.10 reuse map, §5 Grill, §6 the three review passes).
-**Plan:** — not written yet.
+**Plan:** `docs/development/plans/2026-06-30-gemini-reviewer.md` (READ FIRST — 13 zero-context
+TDD tasks, spec-coverage map, `## Self-verify (gate — Plan)` block at the end).
 
 ## Checklist
 - [x] Design · commit `ecabd3f8`
-- [ ] Plan · commit `<hash>`
+- [x] Plan · commit `53a86c86`
 - [ ] Execute · commit `<hash>`
 - [ ] Post-work · commit `<hash>`
 
@@ -34,47 +35,64 @@ skip-on-failure. A dev tool only — NOT wired into the bot.
 - **Phase 1 ships NO Dishka provider, no `main.py` touch** — dev tool only; bot wiring is Phase 3.
 - **Research helper deferred** to a fast-follow (§7) — NOT built in Phase 1; Plan does not write it.
 
-## SCOPE of next step (Plan)
-Turn design §3's 12 changes into a zero-context TDD plan. Key build order intuition (Plan confirms):
-client/config/schema/cost (mock-tested) → `gemini_review` + retry → stdio MCP server → brain authored
-via `dev-ai-brain` → context-cache as a SEPARATE later task → wiring text (Execute, owner-signed) →
-quality-eval as an opt-in `-m gemini_eval` suite → system spec via `dev-system-spec`. Settings/env in
-BOTH `.env` and `.env.test`. GCP setup is an owner-manual runbook (not code).
+## SCOPE of next step (Execute)
+Implement the 13 plan tasks IN ORDER, TDD, one green+committed task at a time (`dev-execute`).
+Build order (plan-confirmed): T1 schema → T2 settings/env/marker/gitignore → T3 config → T4
+google-genai dep + client → T5 cost → T6 brain → T7 review call → T8 MCP server + `.mcp.json` →
+T9 context-cache (SEPARATE, after inline works) → T10 skill wiring (owner-signed) → T11 opt-in
+`-m gemini_eval` + deepeval → T12 system spec → T13 GCP runbook. Fast suite:
+`pytest tests/libs/llm/gemini/ -q`. Run `/lint` (ruff + mypy --strict) on changed files.
 
-## READ-FIRST (Plan session)
-1. `docs/development/plans/2026-06-30-gemini-reviewer-design.md` — full spec. §4.1 (exact modules +
-   `_PRICING` table), §4.2 (brain verbatim), §4.6c (CODE-vs-PROSE boundary), §4.6d (wiring verbatim),
-   §4.10 (reuse map), §4.8 (exact env names).
-2. `.claude/rules/process.md` + the `dev-plan` skill — read in full before acting.
-3. Reuse targets (do NOT rebuild): `_read_brain()` in `libs/llm/engine/claude_process_manager.py`;
-   `classify_error`/`log_claude_error` in `libs/templates/claude_banners.py`; the normalizer test
-   idiom `AsyncMock(spec=...)` + a canned result; `Settings` in `libs/core/config.py`.
+## READ-FIRST (Execute session)
+1. `docs/development/plans/2026-06-30-gemini-reviewer.md` — the PLAN (full code per task,
+   run/expected, DoD). Its **Clarify log** carries 8 resolved design gaps and its **§2 skill audit
+   trail** the read/skip list — do not re-derive.
+2. `docs/development/plans/2026-06-30-gemini-reviewer-design.md` — the spec behind each task
+   (§4.2 brain verbatim, §4.6d wiring verbatim).
+3. `.claude/rules/process.md` + the `dev-execute` skill — read in full before acting.
+4. Reuse targets already located (do NOT rebuild): `_read_brain()`
+   `libs/llm/engine/claude_process_manager.py:75`; `classify_error`/`log_claude_error`
+   `libs/templates/claude_banners.py:97,49`; `Settings` `libs/core/config.py:62`; `InfraError`
+   `libs/core/errors.py`; test idiom in `tests/libs/llm/engine/test_document_reader.py`.
 
-## GOTCHAS
-- **CODE vs PROSE (the #1 trap):** the orchestration/verification loop (§4.6 steps 1,3,4,5) is PROSE
-  Claude follows from the skill — NOT a Python module. Do NOT plan a "verification engine"/"orchestrator".
-  The only code seam is step 2 (the single `gemini_review` call) + client/schema/cost/MCP.
-- **cache vs system_instruction:** passing BOTH is an API error. Baseline = brain inline as
-  `system_instruction`; context-cache is a SEPARATE later task that moves the brain into the cache and
-  drops the inline arg. Don't plan them as one step.
-- **quality-eval hits REAL LLMs:** golden-cases + DeepEval call real Gemini + a judge model → MUST be an
-  opt-in `-m gemini_eval` suite EXCLUDED from the default mocked `pytest tests/...` (else it breaks the
-  ~15s no-real-API rule). Unit tests (schema/cost/MCP) MOCK and stay in the fast suite.
-- **ledger columns:** CSV has `raised` only (code-known); `confirmed`/`refuted` are NOT in the CSV
-  (known only after Claude's prose verification) — Claude records them in the hand-off. One row per
-  response with `usage_metadata`.
-- **FastMCP source:** `from mcp.server.fastmcp import FastMCP` (the `mcp` package), NOT the standalone
-  `fastmcp` dist. stdio transport. `.mcp.json` at repo root, `uv run python -m libs.llm.gemini.mcp_server`.
-- **`ReviewInput`** = frozen dataclass (document, diff, rules, self_review: str) — the MCP tool builds it
-  from its 4 str args. It is NOT a response schema.
-- **DON'T reuse `GEMINI_API_KEY` in `.env:27`** — that's the AI-Studio key (excluded from the $300
-  trial). Use the Vertex service-account path (`GOOGLE_APPLICATION_CREDENTIALS`).
-- **`Settings` `extra="ignore"`** — new fields must be added explicitly or they're silently dropped.
-- **No copied pool class** — a bare `asyncio.Semaphore(2)`; mirror `ClaudePool` only at the 3rd consumer.
-- **Vertex setup is owner-manual** (project, API, service-account key, billing/$300, budget alert).
-  Plan should NOT task this as code — it's a runbook + the owner doing it.
-- **Research sources are named-source-UNVERIFIED** (deep-research 3-vote step rate-limited twice).
-  Corroborated across 2 runs + 2 targeted agents; treat as strong but not formally verified.
+## GOTCHAS (Plan-confirmed + newly discovered)
+- **CODE vs PROSE (the #1 trap):** §4.6 steps 1/3/4/5 are skill PROSE (Task 10) — NOT a module.
+  Only code = client/config/schema/cost/review-call/MCP. No "verification engine".
+- **MCP name-shadow (Plan-caught bug):** the `@mcp.tool()` function MUST be named `gemini_review`,
+  so `mcp_server.py` imports the delegate as `_run_gemini_review` (mandatory alias) — else
+  `run_review` recurses into the tool wrapper. Tests patch `_run_gemini_review`. (Plan Task 8.)
+- **cache vs system_instruction:** passing BOTH is an API error. Baseline passes the brain inline;
+  Task 9 (SEPARATE) moves it to a cache and sets `brain=None`. `build_generate_config` guards
+  both-set AND neither-set with `ValueError`.
+- **cost formula corrected:** `prompt_token_count` INCLUDES cached → the plan bills
+  `(prompt-cached)*in + cached*cache + (cand+thoughts)*out` (Clarify #3). Phase-1 baseline
+  cached=0 → identical to the design number.
+- **`errors.*` names UNVERIFIED at plan-time** (google-genai not yet installed): Task 4 step 1
+  prints `errors.APIError/ClientError/ServerError` after `uv add`; adjust the retry/except tuples
+  + the `test_review.py` boom constructor if the SDK renamed them.
+- **google-genai API confirmed (context7, v1.33):** `genai.Client(vertexai=True,...)`,
+  `client.aio.models.generate_content(config=types.GenerateContentConfig(...))`,
+  `response_schema=<Pydantic>` → `resp.parsed`, `types.ThinkingConfig(thinking_level=...)`,
+  `resp.usage_metadata.{prompt,candidates,thoughts,cached_content}_token_count`,
+  `client.aio.caches.create(config=types.CreateCachedContentConfig(...))`.
+- **quality-eval hits REAL LLMs:** `-m gemini_eval` suite EXCLUDED via `addopts`
+  `... and not gemini_eval` (Task 2); deepeval imported LAZILY inside the test fn so default
+  collection never imports it. CLI `-m gemini_eval` overrides addopts (last `-m` wins).
+- **ledger columns:** CSV has `raised` only; `confirmed`/`refuted` come from Claude's later prose
+  verification → recorded in the hand-off, NOT the CSV. One row per response with `usage_metadata`.
+- **FastMCP source:** `from mcp.server.fastmcp import FastMCP` (mcp 1.27.2, installed). stdio.
+  `.mcp.json` at repo root. Verify the tool-registry accessor if `mcp._tool_manager.list_tools()`
+  drifts (Task 8 step 5 gives the introspection fallback).
+- **DON'T reuse `GEMINI_API_KEY` (`.env:27`)** — AI-Studio key. Vertex uses
+  `GOOGLE_APPLICATION_CREDENTIALS` (a gitignored SA JSON on LAB disk).
+- **`.env` / `.env.test` are gitignored** — Task 2 edits them on disk; they will NOT be in the
+  commit (only the `Settings` defaults are). Expected, not a miss.
+- **brain is CLAUDE.md-only** (Clarify #1) — the §4.2 tight block IS the whole brain; create NO
+  `.claude/rules/*` under `ai/surfaces/gemini-reviewer/`.
+- **new settings field `gemini_reviewer_project_path`** (Clarify #2, not in design §4.8) — needed
+  by `_read_brain`; defaults to `REPO_ROOT / "ai/surfaces/gemini-reviewer"`, no env.
+- **Vertex setup is owner-manual** (Task 13 runbook) — NOT code. The eval + a real MCP call need
+  the owner to run the runbook first (GCP project + SA key + `.env`).
 
 ## ⚠️ Owner — proposals (noticed this session)
 - **`deep-research` is fragile under load** — both full workflow runs (100+ agents, ~2.6M tok each)
@@ -84,10 +102,21 @@ BOTH `.env` and `.env.test`. GCP setup is an owner-manual runbook (not code).
 - **`dev-design §3 deep-research pointer` is SOFT** — honest estimate it gets followed ~30-40/100 as
   written (I defaulted to a manual fan-out this very session). If you want it reliable, `/harden-skill
   dev-design` to make it a ledger step.
+- **(Plan) Cost-ledger commit policy** — the plan gitignores `docs/development/gemini-costs.csv`
+  (runtime data). If you'd rather track the cost history in git, drop that `.gitignore` line and
+  commit the CSV periodically. Your call — flagged, decided by you not the plan (Clarify #6).
+- **(Plan) `_read_brain` reused as a private (`_`) name across package boundaries** (design-blessed,
+  §4.10). Mild smell; if it gets a 3rd external consumer consider promoting it to a public
+  `libs/llm/engine/brain.py::read_brain`. Propose only.
+- **(Plan) design §4.8 omits the reviewer brain-dir setting** — the plan adds
+  `gemini_reviewer_project_path` (Clarify #2) to make the brain locatable via `_read_brain`. Minor
+  design gap, filled by convention; noted so the design record stays honest.
 
 ## NEXT
-**Plan** — invoke `dev-plan`, read the design in full, write `docs/development/plans/2026-06-30-gemini-reviewer.md`
-(zero-context TDD plan), self-verify (§6 gate), set `NEXT: Execute`, update this hand-off + backlog, commit, `/clear`.
+**Execute** — invoke `dev-execute`, implement the 13 plan tasks in order (TDD, one green+committed
+task at a time), run `/lint` on changed files, then update this hand-off (`NEXT: Post-work`) + backlog,
+commit, `/clear`. Task 10 edits the two owner-governed skills — sign-off is GRANTED (design §7); no
+further ask. Do NOT deploy (feedback: hand-off ≠ deploy authorization).
 
 ## OUT of scope (Plan must not pull in)
 Code-diff review · bot-runtime vision (lab/УЗИ) · Level-3 debate · per-perspective fan-out · the
