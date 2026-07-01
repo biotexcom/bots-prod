@@ -183,7 +183,9 @@ async def test_bad_parse_then_valid_recovers_on_retry(
     )
     assert out.verdict == "approved"
     assert client.aio.models.generate_content.await_count == 2
-    assert ledger.exists()
+    # Both billed responses are recorded: the unparseable retry AND the success.
+    statuses = [r.split(",")[-1] for r in ledger.read_text().splitlines()[1:]]
+    assert statuses == ["unparseable", "ok"]
 
 
 async def test_validation_error_is_classified_logged_and_reraised(
@@ -240,12 +242,14 @@ async def test_mixed_severity_findings_counted_in_ledger_and_log(
         stage="§6",
         brain="BRAIN",
     )
-    # `raised` is the last CSV column.
-    data_row = ledger.read_text().splitlines()[1]
-    assert data_row.split(",")[-1] == "3"
+    # findings_count is the second-to-last CSV column; status is the last.
+    cols = ledger.read_text().splitlines()[1].split(",")
+    assert cols[-2] == "3"
+    assert cols[-1] == "ok"
     completed = next(
         c for c in log.info.call_args_list if c.args[0] == "gemini_review_completed"
     )
+    assert completed.kwargs["findings_count"] == 3
     assert completed.kwargs["critical"] == 1
     assert completed.kwargs["warning"] == 2
     assert completed.kwargs["suggestion"] == 0
@@ -283,13 +287,15 @@ async def test_none_parsed_retries_then_raises(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     # stamina is disabled in tests (autouse) → one attempt, then the schema
-    # error surfaces as GeminiReviewError; no ledger row (no billable result).
+    # error surfaces as GeminiReviewError. The unparseable 200 WAS billed → one
+    # ledger row is written with status="unparseable" (cost not undercounted).
     logged: list[str] = []
     monkeypatch.setattr(
         review_mod,
         "log_claude_error",
         lambda classified, event, **kw: logged.append(event),
     )
+    ledger = tmp_path / "c.csv"
     client = _client([_resp(None)])
     with pytest.raises(GeminiReviewError):
         await gemini_review(
@@ -297,13 +303,49 @@ async def test_none_parsed_retries_then_raises(
             client=client,
             config=GeminiConfig(),
             model=_MODEL,
-            ledger_path=tmp_path / "c.csv",
+            ledger_path=ledger,
             phase="ph",
             stage="§6",
             brain="BRAIN",
         )
     assert "gemini_review_failed" in logged
-    assert not (tmp_path / "c.csv").exists()
+    cols = ledger.read_text().splitlines()[1].split(",")
+    assert cols[-1] == "unparseable"
+    assert cols[-2] == "0"  # findings_count
+
+
+async def test_findings_without_evidence_quote_are_dropped(tmp_path: Path) -> None:
+    # The mandatory-evidence discipline is enforced in Python (a finding with a
+    # blank quote is unverifiable) rather than via a risky schema min_length.
+    result = ReviewResult(
+        findings=[
+            _finding("warning"),
+            Finding(
+                severity="warning",
+                perspective="Consistency",
+                location="§2",
+                claim="c",
+                evidence_quote="   ",
+                proposed_fix="f",
+                confidence="low",
+            ),
+        ],
+        strengths=[],
+        disagreements_with_author=[],
+        verdict="approved",
+    )
+    out = await gemini_review(
+        _INP,
+        client=_client([_resp(result)]),
+        config=GeminiConfig(),
+        model=_MODEL,
+        ledger_path=tmp_path / "c.csv",
+        phase="ph",
+        stage="§6",
+        brain="BRAIN",
+    )
+    assert len(out.findings) == 1
+    assert out.findings[0].evidence_quote == "q"
 
 
 async def test_api_error_is_classified_logged_and_reraised(

@@ -1,8 +1,9 @@
 """Compute per-response USD from usage_metadata + append the cost ledger.
-Written ONCE per response that reaches the success path (design §4.4). A
-failed review writes no row — so a billed-but-unparseable response is not
-cost-tracked; accepted for a ~1-call/phase dev tool. All values are
-internal/controlled → the CSV-injection rule (security.md §1) is N/A."""
+Written ONCE per BILLED response (design §4.4): the success row (`status="ok"`)
+AND every billed-but-unparseable 200 (`status="unparseable"`) — a 200 produces
+tokens even when its JSON fails validation, so the ledger tracks that spend too.
+All values are internal/controlled → the CSV-injection rule (security.md §1) is
+N/A."""
 
 from __future__ import annotations
 
@@ -27,7 +28,8 @@ _HEADER: tuple[str, ...] = (
     "thoughts_tok",
     "cached_tok",
     "cost_usd",
-    "raised",
+    "findings_count",
+    "status",
 )
 
 
@@ -50,7 +52,8 @@ class LedgerRow:
     thoughts_tok: int
     cached_tok: int
     cost_usd: float
-    raised: int
+    findings_count: int  # count of findings raised (0 on a failed review)
+    status: str  # "ok" | "unparseable"
 
 
 def _count(value: int | None) -> int:
@@ -74,7 +77,7 @@ def usage_to_cost(usage: object, model: str) -> CostBreakdown:
         logger.warning("gemini_pricing_missing", model=model, known=sorted(PRICING))
         rate_in = rate_out = rate_cache = 0.0
     else:
-        rate_in, rate_out, rate_cache = rates
+        rate_in, rate_out, rate_cache = rates.input, rates.output, rates.cached
     billable_input = max(prompt - cached, 0)
     cost = (
         billable_input * rate_in

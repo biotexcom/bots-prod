@@ -15,7 +15,12 @@ from pydantic import ValidationError
 
 from libs.llm.gemini.client import REVIEW_SEMAPHORE
 from libs.llm.gemini.config import GeminiConfig
-from libs.llm.gemini.cost import LedgerRow, append_ledger_row, usage_to_cost
+from libs.llm.gemini.cost import (
+    CostBreakdown,
+    LedgerRow,
+    append_ledger_row,
+    usage_to_cost,
+)
 from libs.llm.gemini.schema import (
     GeminiReviewError,
     GeminiSchemaError,
@@ -111,6 +116,63 @@ def build_generate_config(
     )
 
 
+def _write_ledger(
+    ledger_path: Path,
+    usage: object,
+    model: str,
+    phase: str,
+    stage: str,
+    *,
+    findings_count: int,
+    status: str,
+) -> CostBreakdown:
+    """usage → cost → one ledger row. A write failure (read-only mount, full
+    disk) is logged (→ error topic) but NEVER propagated: the ledger is
+    bookkeeping and must not discard a billed result."""
+    breakdown = usage_to_cost(usage, model)
+    try:
+        append_ledger_row(
+            ledger_path,
+            LedgerRow(
+                phase=phase,
+                stage=stage,
+                model=model,
+                prompt_tok=breakdown.prompt_tok,
+                candidates_tok=breakdown.candidates_tok,
+                thoughts_tok=breakdown.thoughts_tok,
+                cached_tok=breakdown.cached_tok,
+                cost_usd=breakdown.cost_usd,
+                findings_count=findings_count,
+                status=status,
+            ),
+        )
+    except OSError:
+        logger.exception("gemini_ledger_write_failed", ledger_path=str(ledger_path))
+    return breakdown
+
+
+def _record_billed_failures(
+    ledger_path: Path,
+    usages: list[object],
+    model: str,
+    phase: str,
+    stage: str,
+) -> None:
+    """Each unparseable 200 was billed (tokens produced) — record its cost so
+    the ledger never undercounts real spend, whether the review ultimately
+    failed or a later retry succeeded. One row per billed attempt."""
+    for usage in usages:
+        _write_ledger(
+            ledger_path,
+            usage,
+            model,
+            phase,
+            stage,
+            findings_count=0,
+            status="unparseable",
+        )
+
+
 async def gemini_review(
     inp: ReviewInput,
     *,
@@ -155,6 +217,9 @@ async def gemini_review(
     # Transient HTTP (408/429/5xx) is retried NATIVELY by the SDK (the client's
     # http_options retry_options, set in client.py). Here we retry ONLY a bad
     # parse: a 200 whose JSON didn't validate — re-calling may yield valid JSON.
+    # Each such 200 is billed → stash its usage so its cost is still recorded.
+    billed_failures: list[object] = []
+
     @stamina.retry(on=(GeminiSchemaError, ValidationError), attempts=2)
     async def _call() -> tuple[ReviewResult, object]:
         async with REVIEW_SEMAPHORE:
@@ -164,6 +229,7 @@ async def gemini_review(
         logger.debug("gemini_review_raw", raw=getattr(resp, "text", None))
         parsed = resp.parsed
         if parsed is None:
+            billed_failures.append(resp.usage_metadata)
             logger.warning("gemini_review_retry", reason="unparseable_response")
             raise GeminiSchemaError("Gemini returned no parseable ReviewResult")
         return parsed, resp.usage_metadata
@@ -185,35 +251,37 @@ async def gemini_review(
             status=getattr(exc, "status", None),
             kind=type(exc).__name__,
         )
+        _record_billed_failures(ledger_path, billed_failures, model, phase, stage)
         raise GeminiReviewError(str(exc)) from exc
 
-    breakdown = usage_to_cost(usage, model)
-    try:
-        append_ledger_row(
-            ledger_path,
-            LedgerRow(
-                phase=phase,
-                stage=stage,
-                model=model,
-                prompt_tok=breakdown.prompt_tok,
-                candidates_tok=breakdown.candidates_tok,
-                thoughts_tok=breakdown.thoughts_tok,
-                cached_tok=breakdown.cached_tok,
-                cost_usd=breakdown.cost_usd,
-                raised=len(result.findings),
-            ),
+    # Enforce the mandatory-evidence discipline in Python (NOT via a schema
+    # min_length, which risks a Vertex 400 on the nested response schema): a
+    # finding with no verbatim quote is unverifiable → drop it and warn.
+    kept = [f for f in result.findings if f.evidence_quote.strip()]
+    if len(kept) != len(result.findings):
+        logger.warning(
+            "gemini_findings_without_evidence_dropped",
+            dropped=len(result.findings) - len(kept),
         )
-    except OSError:
-        # The ledger is bookkeeping — a write failure (read-only mount, full
-        # disk) must NOT discard the successful, billed review result. Surface
-        # it (ERROR → error topic) and return the findings anyway.
-        logger.exception("gemini_ledger_write_failed", ledger_path=str(ledger_path))
+        result = result.model_copy(update={"findings": kept})
+
+    # Record any billed-but-unparseable retries that preceded this success.
+    _record_billed_failures(ledger_path, billed_failures, model, phase, stage)
+    breakdown = _write_ledger(
+        ledger_path,
+        usage,
+        model,
+        phase,
+        stage,
+        findings_count=len(result.findings),
+        status="ok",
+    )
     sev = Counter(f.severity for f in result.findings)
     logger.info(
         "gemini_review_completed",
         phase=phase,
         stage=stage,
-        raised=len(result.findings),
+        findings_count=len(result.findings),
         verdict=result.verdict,
         critical=sev["critical"],
         warning=sev["warning"],

@@ -5,16 +5,24 @@ table used by cost.py."""
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Final, Literal
+from typing import Final, Literal, NamedTuple
 
-# USD per 1M tokens: (input, output, cached-input). Output includes thinking
-# tokens (Vertex bills thoughts as output). Prices as of 2026-06-30 — re-check
-# against the Vertex pricing page whenever the model is bumped (design §4.1).
-type PriceRow = tuple[float, float, float]
 
+class PriceRow(NamedTuple):
+    """USD per 1M tokens. Named fields (not a bare 3-tuple) so adding a model
+    can't silently transpose output/cached. `output` includes thinking tokens
+    (Vertex bills thoughts as output)."""
+
+    input: float
+    output: float
+    cached: float
+
+
+# Prices as of 2026-06-30 — re-check against the Vertex pricing page whenever
+# the model is bumped (design §4.1).
 PRICING: Final[dict[str, PriceRow]] = {
-    "gemini-3.1-pro-preview": (1.25, 10.00, 0.13),  # ≤200k input tier
-    "gemini-3.5-flash": (0.30, 2.50, 0.03),
+    "gemini-3.1-pro-preview": PriceRow(input=1.25, output=10.00, cached=0.13),  # ≤200k
+    "gemini-3.5-flash": PriceRow(input=0.30, output=2.50, cached=0.03),
 }
 
 # Fixed seed → reproducible re-runs so an honest re-compare is possible.

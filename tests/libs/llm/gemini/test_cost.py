@@ -89,7 +89,8 @@ def test_ledger_writes_header_once_then_appends(tmp_path: Path) -> None:
         thoughts_tok=1,
         cached_tok=0,
         cost_usd=0.5,
-        raised=3,
+        findings_count=3,
+        status="ok",
     )
     append_ledger_row(path, row)
     append_ledger_row(path, row)
@@ -104,7 +105,8 @@ def test_ledger_writes_header_once_then_appends(tmp_path: Path) -> None:
         "thoughts_tok",
         "cached_tok",
         "cost_usd",
-        "raised",
+        "findings_count",
+        "status",
     ]
     assert len(rows) == 3  # header + 2 data rows
     assert rows[1][1:4] == ["p", "§6", "gemini-3.1-pro-preview"]

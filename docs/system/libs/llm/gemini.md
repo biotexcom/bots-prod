@@ -52,7 +52,10 @@ call that must challenge the author, including the author's self-review.
   (`high`/`medium`/`low`/`unknown`).
 - `strengths: list[str]`, `disagreements_with_author: list[str]`.
 - `verdict`: `approved` / `approved_with_comments` / `significant_concerns`.
-Unknown severity/verdict values are rejected at validation (`schema.py`).
+Unknown severity/verdict values are rejected at validation (`schema.py`). The
+mandatory-evidence discipline is enforced in Python AFTER parsing (not via a schema
+`min_length`, which risks a Vertex 400 on the nested schema): `review.py` drops any finding
+whose `evidence_quote` is blank and logs `gemini_findings_without_evidence_dropped`.
 
 ## Generation config (`build_generate_config`, `review.py`)
 - `system_instruction` = the brain (inline path — the permanent baseline).
@@ -102,8 +105,9 @@ the Claude-Code session log AND the durable error topic.
 A per-call `flow_run_id` (`bind_contextvars`) correlates all events. INFO on prod; full
 payloads at DEBUG only (prod-disk bound). Events: `gemini_client_built` (project/location/
 model — NEVER the creds path/key), `gemini_tool_called`, `gemini_review_started`
-(knobs + the 4 input char counts), `gemini_review_retry`, `gemini_review_completed`
-(`raised`, `verdict`, severity breakdown, all token counts, `cost_usd`, `ledger_path`),
+(knobs + the 4 input char counts), `gemini_review_retry`,
+`gemini_findings_without_evidence_dropped`, `gemini_review_completed`
+(`findings_count`, `verdict`, severity breakdown, all token counts, `cost_usd`, `ledger_path`),
 `gemini_review_failed` (category + error + code + status + kind). DEBUG-only:
 `gemini_review_payload` (full assembled contents), `gemini_review_raw` (full `resp.text`).
 Never logs the SA key / bot token. These are NOT under the bot-flow drift-lock (dev tool,
@@ -111,16 +115,20 @@ not a registered bot flow).
 
 ## Cost ledger (`cost.py`)
 `docs/development/gemini-costs.csv` (gitignored — runtime data; the owner may reverse this
-to track cost history in git). One row per response carrying `usage_metadata`; a retried
-non-billed failure writes no row. Columns: `timestamp` (from `now_tashkent()`), `phase`,
-`stage`, `model`, `prompt_tok`, `candidates_tok`, `thoughts_tok`, `cached_tok`, `cost_usd`,
-`raised`. Formula (`usage_to_cost`): `(prompt-cached)*in + cached*cache +
-(candidates+thoughts)*out`, per 1M tokens — `prompt_token_count` INCLUDES the cached slice,
-so cached is subtracted from billable input to avoid double-charging. All values are
-internal/controlled → the CSV-injection rule (`security.md §1`) is N/A. **Robustness:** an
-unknown/renamed `model` (absent from `PRICING`) degrades to `cost_usd=0.0` with a
-`gemini_pricing_missing` warning (the real token counts are still recorded) rather than a
-`KeyError` that would discard a paid review; and a ledger-write `OSError` is logged
+to track cost history in git). One row per BILLED response: the success row (`status="ok"`)
+AND every billed-but-unparseable 200 (`status="unparseable"`, one row per attempt) — a 200
+produces tokens even when its JSON fails validation, so its spend is recorded whether the
+review ultimately failed or a later retry won (`review.py::_record_billed_failures`). Columns:
+`timestamp` (from `now_tashkent()`), `phase`, `stage`, `model`, `prompt_tok`, `candidates_tok`,
+`thoughts_tok`, `cached_tok`, `cost_usd`, `findings_count` (0 on a failed row), `status`.
+Formula (`usage_to_cost`): `(prompt-cached)*in + cached*cache + (candidates+thoughts)*out`, per
+1M tokens — `prompt_token_count` INCLUDES the cached slice, so cached is subtracted from
+billable input to avoid double-charging; rates come from `PRICING`, a `dict[str, PriceRow]`
+where `PriceRow` is a `NamedTuple(input, output, cached)` (named fields prevent transposition).
+All values are internal/controlled → the CSV-injection rule (`security.md §1`) is N/A.
+**Robustness:** an unknown/renamed `model` (absent from `PRICING`) degrades to `cost_usd=0.0`
+with a `gemini_pricing_missing` warning (real token counts still recorded) rather than a
+`KeyError` that would discard a paid review; a ledger-write `OSError` is logged
 (`gemini_ledger_write_failed`, → error topic) without discarding the successful result.
 
 ## Settings / env (`libs/core/config.py`)
