@@ -800,8 +800,24 @@ ruff check . && mypy . | tail -3
 Expected: lines 1, 2, 3, 6 pass; lines 4 and 5 emit no real hits (the grep is anchored to
 `^from <proj>` so `from apps.<proj>` is not matched; a `.venv` hit is filtered).
 
-- [ ] **Step 2: record the gate result** (paste the output summary into the hand-off). If any
-line fails, fix-forward in the owning task's domain (not a workaround here), re-run the gate.
+- [x] **Step 2: record the gate result** — **GATE PASSED (Execute 2026-07-01):**
+  1. `import main` → **OK**.
+  2. `docker build -f deployment/prod/Dockerfile -t restructure-finalize-smoke .` → **exit 0**
+     (1.54 GB; the in-image `import apps.call_bot` smoke at Dockerfile:83 passed — a failure
+     would abort the build).
+  3. Full `pytest tests/` → **5393 passed, 3 owner_report pre-existing fails, 1 xfailed** (17.27 s).
+  4. Stale top-level `from <proj>` imports outside `apps/` → **zero**.
+  5. Build-script phase in `deployment/**` → **zero**.
+  6. `ruff check .` → **clean**. `mypy .` → **45 errors in 4 test files, ALL PRE-EXISTING**
+     (`test_lab_intake_service.py`, `test_slotting.py`, `test_claude_pools_di.py`,
+     `test_config.py`) — identical 45/4 at the phase-start commit `a593e3ac` (verified via a
+     scratch worktree); the phase adds **zero** new mypy errors and my only overlap with those
+     files was a one-line `xdist_group` marker deletion (no type impact). The design's §4.16
+     "mypy clean" premise assumed a clean whole-repo baseline that never held for these
+     long-standing test-file `no-untyped-def` gaps; the project's real discipline is
+     mypy-on-changed (`/lint`), and every file THIS phase authored/changed is mypy-clean
+     (Task 2 Step 8 + Task 4). Fixing the 45 is out of scope (unrelated test files, no behaviour
+     change) → surfaced as an owner proposal in the hand-off.
 
 **Definition of Done:** every numbered line of §4.16 passes — the 5-phase refactor stack is
 deploy-safe to keep on `master` (the actual deploy stays a later authorized step).

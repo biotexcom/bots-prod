@@ -1,53 +1,91 @@
 # Hand-off — restructure-finalize (deploy-readiness + test speedup)
 
 **Backlog row:** `docs/development/backlog.md` → §infra → "REPO-ARCH: restructure-finalize".
-**Design:** `docs/development/plans/2026-06-30-restructure-finalize-design.md` (READ FIRST — full spec: §3 17-item overview, §4 detail incl. fixture/compose/.env/rule text, §5 pre-mortem, §4.16 deploy gate).
-**Plan:** `docs/development/plans/2026-06-30-restructure-finalize.md` (READ FIRST — zero-context TDD step-plan; 8 tasks, exact code/commands; `## Self-verify (gate — Plan)` block = PASS).
+**Design:** `docs/development/plans/2026-06-30-restructure-finalize-design.md` (full spec: §3 17-item overview, §4 detail, §5 pre-mortem, §4.16 deploy gate).
+**Plan:** `docs/development/plans/2026-06-30-restructure-finalize.md` (executed; every Execute divergence recorded inline in the matching Task/Step + `## Self-verify`).
+**Ledger:** `docs/development/ledger.md` (Execute step §1–§7 evidence).
 
 ## Checklist
 - [x] Design · commit `3e239eb9`
 - [x] Plan · commit `e6a905d5`
-- [ ] Execute · commit `<hash>`
+- [x] Execute · commits `0c73ef6b` (T1) · `98322838` (T2 atomic keystone) · `c9b5d1dd` (T4) · `e2d2d09f` (T6) · `93966e2a` (T8) · plan-note commits `7584b486`/inline; T3+T7 verification-only
 - [ ] Post-work · commit `<hash>`
 
 ## WHAT this phase is
-The LAST phase of the 5-step repo restructure (libs → apps → docs → ai → gemini → **this**). Two work-streams in one phase: **W1** make the test suite fast + reliable by giving every xdist worker its own Postgres (cloned from a migrated template) on a dedicated tmpfs container, deleting the `xdist_group` that pins 74 DB modules to one core (measured 32.5 s / 404 % CPU → target ~9 s); **W2** finalize deploy-readiness for **only the refactor delta** (paths→`apps.<proj>`, `ai/**` ships as files, `deployment/prod|dev` split, `pyproject` packages, `BASE_DIR`) + tree hygiene (`others/`, ignore files). **No bot behaviour change. No deploy** — merge to `master` only.
+LAST phase of the 5-step repo restructure. **W1** — every xdist worker gets its own Postgres
+cloned from a per-session migrated template on a disposable tmpfs container (`:5433`), all 75
+`xdist_group` markers deleted, `--dist worksteal`, `TRUNCATE … RESTART IDENTITY CASCADE` cleanup
+→ suite 32.5 s → **~15 s**, race-free. **W2** — deploy-readiness for the refactor delta (`others/`
+parking lot, Hypothesis-DB redirect, ignore files, `BASE_DIR`, packaging + Dockerfile verify,
+cleanup runbook) + owner-authorized test-DB rule block. **No bot behaviour change. No deploy.**
 
 ## LOCKED decisions (never re-litigate)
-- **Runs LAST**, after `apps/` move + gemini-reviewer have fully landed — Execute must not start before then (paths assume the `apps/` layout on disk).
-- **D1 = dedicated disposable test-PG container** (variant 2): `deployment/dev/compose.test.yaml`, postgres:17, data on **tmpfs**, `fsync/synchronous_commit/full_page_writes=off`, `max_connections=300`, `:5433`. NOT the native systemd PG (it keeps serving `bots_dev`).
-- **Container lifecycle:** on LAB it stays up forever (`restart: unless-stopped`, up once); CI runs it per-job; no per-session up/down. Documented in `.claude/rules/dev-setup.md` (owner-authorized edit — design §4.18).
-- **Isolation primitive = template-clone + `TRUNCATE … RESTART IDENTITY`**, NOT rollback-per-test (the bot uses its own Dishka `asyncpg.Pool` → a test-side rollback can't undo its writes).
-- **Distribution:** delete `xdist_group("call_bot_db")` from all 74 modules + `--dist loadgroup → worksteal`, **atomically** with the per-worker-DB fixture (removing the group before isolated DBs exist = instant races).
-- **`others/`** (gitignored) holds only `contacts/other.csv` today; Hypothesis DB redirected to `others/.hypothesis/`; caches deleted not moved.
-- **Deploy scope = the 5-phase refactor delta ONLY** — no prod hardening/secrets/scaling. "Minimal" = minimal change, FULL verification (§4.16 is the exhaustive gate).
-- `pyproject` `packages` already set to `["apps","libs"]` by owner (2026-06-30) → W2 #12 is verify-only.
+- **Container = `deployment/dev/compose.test.yaml`** (postgres:17, tmpfs, durability-off,
+  `max_connections=300`, `:5433`). Already UP on this LAB (`up -d`, `restart: unless-stopped`).
+  NOT the native systemd PG (still serves `bots_dev`).
+- **Isolation = template-clone + TRUNCATE** (not rollback-per-test — the bot uses its own Dishka
+  pool). Per-worker DBs `bots_test_<gwN>`; `-n0` → `bots_test`; template `bots_test_template`
+  persists (rebuilt once per session, advisory-lock-gated).
+- **`asyncio_default_fixture_loop_scope` STAYS `"function"`** — design §4.5's flip to `"session"`
+  was REVERTED at Execute (it breaks 40 function-loop mock fixtures → real Telegram API timeouts).
+  The DB fixtures declare `loop_scope="session"` EXPLICITLY, so no global flip is needed. **Do NOT
+  re-flip.** (Plan Task 2 Step 5 + design §4.5 carry the full rationale + evidence.)
+- **`.env.test` is gitignored** — the `:5433` `DATABASE_TEST_URL`/`DATABASE_TEST_ADMIN_URL` wiring
+  is LOCAL only (edited on disk, never committed). A fresh clone must re-add those two lines.
+- **Only 2 owner-governed files edited (authorized):** `dev-setup.md` + `testing.md` pointer (T8).
 
-## SCOPE of next step — what the EXECUTE session does
-Implement `docs/development/plans/2026-06-30-restructure-finalize.md` task-by-task via `dev-execute` (main context, NO subagents). 8 tasks, each ending in an explicit gate; commit per green task (pre-authorized). Order: **T1** test-PG container + `.env.test` + pre-check → **T2 [ATOMIC, one commit]** per-worker template fixture + `test_pool` repoint + drop 7 fixture `run_migrations` + TRUNCATE + `loop_scope=session` + delete every `xdist_group` + `worksteal` → **T3** reliability gate (`-n16` ×5) + id-audit → **T4–6 [P]** `others/`+ignore files / `BASE_DIR` / packaging+deploy verify+runbook → **T7** §4.16 acceptance gate → **T8 [P]** owner-authorized `dev-setup.md` container block. The plan carries the exact code/compose/YAML/commands — follow it; do not re-derive.
+## SCOPE of next step — Post-work
+Run `dev-post-work` — the strict sequential quality gate on the phase diff `a593e3ac..HEAD`
+(6 Execute commits above + the ledger/hand-off finish commit): `/lint` → conditional gates
+(`/db-audit` N/A: no SQL/repo change; `/mock-sync` N/A: no bot.* / update-type; `/e2e` N/A:
+no bot flow; `/perf` N/A) → `/test-quality` → `/audit` → `/pr-review-toolkit:review-pr` →
+final verify → `/commit` → **close the phase** (this IS the restructure chain's LAST phase →
+delete plan + hand-off + backlog row **and the design** per lifecycle; run the orphan sweep).
 
-## READ-FIRST (Execute session)
-1. `docs/development/plans/2026-06-30-restructure-finalize.md` — the step-plan (READ IN FULL; it has the exact fixture code, the marker-deletion recipe, and every gate).
-2. `docs/development/plans/2026-06-30-restructure-finalize-design.md` — the spec behind it (§4 detail, §5 pre-mortem).
-3. `.claude/rules/process.md` + the `dev-execute` skill — cycle + execute checklist (TDD, commit-per-task, EXECUTE-time `tighten-types`/`try-except` audits on the code you write).
-4. **Bring the container up FIRST** — `docker compose -f deployment/dev/compose.test.yaml up -d --wait` exists only AFTER T1; until then the suite still runs on the native PG. From T2 on, every test run needs `:5433` up.
+## READ-FIRST (Post-work session)
+1. `docs/development/ledger.md` — what Execute did + every divergence (loop_scope, BASE_DIR-early,
+   mypy-baseline, Hypothesis home-dir, `.env.test`-gitignored).
+2. The plan's Task 2 Step 5 + Task 7 Step 2 notes — the two design divergences, with evidence.
+3. `.claude/rules/process.md` §orphan-sweep + `dev-post-work` — the close-out lifecycle.
 
-## GOTCHAS (incl. what Plan discovered)
-- **Execute precondition (LOCKED #1):** start Execute only AFTER gemini-reviewer has fully landed. As the FIRST Execute step, re-run the §4.16 grep + `grep -rln 'xdist_group' tests/` (Plan counted **74** `call_bot_db` + **1** `xdist_group("db")` on `tests/libs/test_migrate.py`, both deleted in T2) — if gemini-reviewer added DB test modules/markers, fold them into T2 before running. Reference counts are current as of 2026-06-30 against the landed `apps/` layout.
-- **Owner decision (2026-06-30): "go by the design" — NO deviations.** The broad `run_migrations` cleanup is NOT done: drop ONLY the **7** fixture-level calls T2 names; KEEP every migration-runner/assertion call (`test_migrate*`, `test_migration_*`, `test_data_migration`, `test_program_type_donor_migration`, `test_migrations_ad`) and every inline `run_migrations(test_pool)` — they are harmless idempotent no-ops on the pre-migrated clone (the advisory lock `77_000_001` is **per-database** → zero cross-worker contention; verified at Plan).
-- **Atomicity** — T2's `xdist_group` deletion + per-worker fixture + `worksteal` are ONE commit; never split (races). Verify after: `grep -rn 'xdist_group' tests/` → zero; `grep -rn 'pytestmark = \[\s*\]' tests/` → zero.
-- **Template rebuilds ONCE PER SESSION** (plan's fixture uses a `tmp_path_factory` shared marker, fresh each session + `pg_advisory_lock` race-gate) → a newly-added migration is auto-picked-up; NO "restart container after adding a migration" footgun. `-n0` (`worker_id=="master"`) always rebuilds fresh (no shared session dir) — handled explicitly in the fixture.
-- **`CREATE … TEMPLATE` needs ZERO conns on the source** — the builder closes the template pool before any clone; the per-worker clone runs inside the advisory lock (serialized, fast).
-- **TRUNCATE … CASCADE is FK-safe** — lab tables have NO FK path from `contacts` (lab_sends standalone; candidate_events' CASCADE FK dropped @005; `assigned_to` has no FK), so `cleanup_pg` cannot wipe lab data. `cleanup_lab` stays separate (DELETEs — unchanged).
-- **Connection budget** — 16 × `test_pool` max 5 = 80 + transient admin/template/fresh-db pools « `max_connections=300`. If worker count > 16, recheck.
-- **`asyncio_default_fixture_loop_scope="session"`** — if a red appears, suspect a stray `asyncio.run`/`new_event_loop()` in a fixture; the full-suite gate confirms.
-- **NO CI test job exists** (`.github/workflows/deploy.yml` = build+deploy on push `main` only). Wire NOTHING for CI; the design's CI notes are hypothetical-future (the dev-setup block in T8 records the future `docker run --tmpfs` approach).
-- **`BASE_DIR` → repo root** is behaviour-neutral (os.environ wins over `_env_file`; prod `.env` is dockerignored). Full-suite + `import main` gate (T5).
-- **3 `owner_report` fails are PRE-EXISTING** (fail at `-n0`, ~1.5 s) — NOT a regression; don't fix, don't let them mask a new red.
-- **Owner-governed edits** — T8 is the ONLY one (`dev-setup.md` + `testing.md` pointer, authorized 2026-06-30). `git diff --name-only` must show no other `.claude/**` / `CLAUDE.md` / settings change.
+## GOTCHAS (incl. what Execute discovered)
+- **Container MUST be up** for ANY DB test — `docker compose -f deployment/dev/compose.test.yaml
+  up -d` (already up here). If down, DB tests `pytest.skip` with a clear message (never a real red).
+- **3 `owner_report` fails are PRE-EXISTING** (`tests/apps/qa/scenarios/test_owner_report_e2e.py`,
+  fail at `-n0` in ~2 s — proven identical pre-phase). Do NOT fix, do NOT let them mask a new red.
+  Suite baseline this phase = **5393 passed, 3 failed, 1 xfailed, ~15 s** at `-n auto`.
+- **Whole-repo `mypy .` is NOT clean at baseline** — 45 errors in 4 UNTOUCHED test files
+  (`test_lab_intake_service.py`, `test_slotting.py`, `test_claude_pools_di.py`, `test_config.py`);
+  IDENTICAL 45 at pre-phase `a593e3ac` (verified via scratch worktree). `/lint` runs mypy on
+  CHANGED files (all clean) — don't be alarmed by `mypy .`, and don't try to "fix" the 45 (out of
+  scope; owner proposal below).
+- **loop_scope stays `"function"`** (see LOCKED) — a re-flip re-breaks 40 tests.
+- **`worksteal` ignores groups** — that's the point; there are zero groups now
+  (`grep -rn xdist_group tests/` → 0; `grep -rn 'pytestmark = \[\s*\]' tests/` → 0).
+- **pip-audit (in `/audit`) will flag CVEs in pre-existing CORE deps** (aiohttp/idna/pydantic-
+  settings/pygments/pytest/python-dotenv/starlette) — NONE introduced by this phase. The owner
+  already seeded a **SEC-DEPS** backlog phase for the bump (commit `64cf8118`) → not this phase.
+- **`a593e3ac` did Task 5 early** (dropped `BASE_DIR`, all uses on `REPO_ROOT`) — it's the correct
+  phase-start baseline for diffs (`git diff a593e3ac..HEAD`).
+
+## ⚠️ Owner — proposals (PROPOSE only; never self-applied)
+1. **`.claude/rules/testing.md` §1 is now STALE** (owner-governed → I only added the authorized
+   pointer, did NOT touch the stale text): it still says `addopts = "-n auto --dist loadgroup"`
+   (now `worksteal`) and **"DB tests: `pytestmark = pytest.mark.xdist_group("call_bot_db")` at
+   module level (groups into one worker)"** — that whole model is deleted. Needs an owner edit to
+   describe per-worker DBs + `worksteal`. · re-run: none · harden: n/a.
+2. **Whole-repo `mypy .` never clean** — 45 pre-existing `no-untyped-def`-class errors in 4 test
+   files (listed above). Optional cleanup phase; out of restructure-finalize scope.
+3. **Global skill `postgres-patterns/references/testing.md`** still teaches
+   `pytestmark = pytest.mark.xdist_group("db")` as THE parallel-DB pattern — now stale for THIS
+   project (per-worker DBs + `worksteal`). Shared skill → FYI, not a repo edit.
 
 ## NEXT
-**Execute** — invoke `dev-execute` → implement `docs/development/plans/2026-06-30-restructure-finalize.md` task-by-task (commit per green task), then tick Execute here (+ final commit hash) and re-aim this hand-off at Post-work. **Precondition: gemini-reviewer fully landed** (re-grep first).
+**Post-work** — invoke `dev-post-work` → run the quality gate on `a593e3ac..HEAD`, fix findings,
+then CLOSE the phase (delete plan + hand-off + backlog row + design; orphan sweep) and tick
+Post-work here with the fix commit hash. **Precondition:** `:5433` container up (it is).
 
 ## OUT of scope
-Bot behaviour change · the actual prod deploy + any server action (the runbook is written, not run) · the `apps/` move & gemini-reviewer builds (their own phases) · fixing the `owner_report` trio · general prod hardening/secrets/scaling · `UNLOGGED` tables · adopting testcontainers/pytest-postgresql wholesale.
+Bot behaviour change · the actual prod deploy + any server action (runbook written, not run) ·
+fixing the `owner_report` trio · fixing the 45 pre-existing whole-repo `mypy` errors · the
+SEC-DEPS core-dep bump (its own seeded phase) · general prod hardening/secrets/scaling.
