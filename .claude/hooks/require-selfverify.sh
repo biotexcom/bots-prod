@@ -1,7 +1,9 @@
 #!/bin/bash
 # PreToolUse(Bash) gate — block a Plan-stage commit unless the staged plan doc
-# carries a COMPLETE `## Self-verify` block (no unchecked `- [ ]`).
+# carries a COMPLETE `## Self-verify` block: no unchecked `- [ ]`, AND the three
+# always-required gates are present (OBSERVABILITY, ERROR-SURFACING, GROUND-TRUTH).
 # exit 2 is the only mechanism immune to the git-commit allow-list bypass.
+REQUIRED_GATES="OBSERVABILITY ERROR-SURFACING GROUND-TRUTH"
 INPUT=$(cat)
 CMD=$(printf '%s' "$INPUT" | jq -r '.tool_input.command // empty')
 printf '%s' "$CMD" | grep -qE 'git[[:space:]]+commit' || exit 0      # only commits
@@ -28,6 +30,12 @@ while IFS= read -r f; do
     PROBLEMS="${PROBLEMS}
   - ${f}: Self-verify still has unchecked '- [ ]' items"
   fi
+  # the three always-required gates must be PRESENT (not just complete) — a plan
+  # that omits them entirely would otherwise pass the unchecked-box scan.
+  for kw in $REQUIRED_GATES; do
+    printf '%s' "$SECTION" | grep -q "$kw" || PROBLEMS="${PROBLEMS}
+  - ${f}: Self-verify missing required gate '${kw}'"
+  done
 done <<EOF
 $PLANS
 EOF

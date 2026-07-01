@@ -20,6 +20,14 @@ Record the audit trail in the plan doc — for every skill: read (one line — w
 line — proof). A plan WITHOUT it is REJECTED.
 **Ground EVERY technical choice in the READ skill + the design + the actual code — NEVER model
 memory (it lags releases and hallucinates). The skills are the source of truth for HOW we build.**
+**Verify-don't-recall (LAW).** Any external or volatile fact — a library / SDK API, its error
+classes, retry semantics, config limits, a CLI / config-file format, a version, pricing — is a
+HYPOTHESIS to prove against a CURRENT source (`context7` → web → the installed package → official
+docs), NEVER an answer from memory. Prove the WHOLE surface the code touches (constructor + call +
+errors + retry + limits), not just the happy path. Spend the tokens — verification is cheap next to
+a red Execute or a prod incident. A fact may be left for an Execute "verify hook" ONLY when it is
+genuinely unverifiable at Plan (e.g. a signature in a not-yet-installed package) — and then it is
+EXPLICITLY flagged, never a silent default. The §6 GROUND-TRUTH gate enforces this.
 - ALWAYS READ IN FULL (apply to ~every code change here, and the project's own rules mandate
   them): `python-idioms` (how every line is written), `error-handling-patterns` (every path has
   error / except concerns + the handler matrix), `structured-logging` (logging.md mandates 100%
@@ -48,6 +56,17 @@ memory (it lags releases and hallucinates). The skills are the source of truth f
   license? size-vs-use fit?). Security-sensitive work (crypto / auth / hashing) ALWAYS uses a
   vetted lib. Verify the chosen lib's CURRENT API via `context7` (not model memory — it lags
   releases).
+- **External-API verification ledger (MANDATORY per §2 LAW).** For EVERY named library / SDK / API /
+  external tool the plan touches, the plan MUST carry a filled ledger, each line PROVEN via
+  `context7` / web / the installed package (cite the source), NOT memory:
+  - [ ] constructor / client + every config knob we actually set
+  - [ ] the call — sync / async signature
+  - [ ] errors module — the exception classes, and WHICH are retryable (codes / types)
+  - [ ] native retry / backoff the SDK already provides — reuse it, don't hand-roll what it does
+  - [ ] structured-output / schema limits (nesting, enums, size) — and the fallback if it rejects
+  - [ ] EVERY named dep, not only the primary one (client + eval / judge / adapter — each)
+  Under-verifying here (checking only the happy path) is the recurring defect the GROUND-TRUTH gate
+  (§6) blocks. Defer a line to Execute ONLY if unverifiable at Plan, and flag it explicitly.
 - **Reuse our own code:** grep the repo (the concept / verb) before authoring — reuse > rewrite.
 - **Relocation path-grep (MANDATORY when the phase moves / renames ANY file):** for EVERY file
   the phase moves, `grep -rn` its OLD path across the WHOLE repo — `tests/` AND source AND docs
@@ -114,11 +133,26 @@ Re-read the finished plan with fresh eyes (main context — no subagent); create
 - SAFETY: each risky task has a rollback; irreversible actions flagged for a human checkpoint.
 - RELOCATIONS: every moved/renamed path was grepped repo-wide (§3) and EVERY hit has a repoint
   task — no test/fixture/drift-lock/config left pointing at an old path.
+- OBSERVABILITY: every new/changed path emits VERBOSE structured events — start / each step /
+  decision / complete / fail, with a correlating id; INFO on prod, full payloads at DEBUG — so a dev
+  can reconstruct a run on BOTH prod and dev and pinpoint a failure. «Много логинга не бывает»
+  (`structured-logging` / `logging.md`).
+- ERROR-SURFACING: every prod-reachable error path forwards to the Telegram error topic
+  (`logger.error` → `TelegramErrorHandler`); a tool running OUTSIDE the bot process attaches the
+  handler itself. No silent failure; a bilingual user-facing fallback where a user is waiting
+  (`error-handling.md` §3 / `logging.md` §5).
+- GROUND-TRUTH: every external / volatile fact (library API, error classes, retry, schema limits,
+  CLI / config format, versions, pricing) is PROVEN against a CURRENT source (`context7` / web /
+  installed package) WITH the source cited — never memory; the §3 External-API ledger is filled for
+  EVERY named dep across the WHOLE surface (errors + retry + limits), not just happy-path; nothing is
+  deferred to Execute without an explicit "unverifiable-at-Plan" flag.
 
 Fix every finding. Then append to the plan a `## Self-verify (gate — Plan)` block, one line per
-item: `- [x] CONSISTENCY: PASS — <proof>` or `- [N/A] CONSISTENCY: N/A — <reason>` (no item left
-`- [ ]`). That block is the evidence the gate ran; without it the plan is incomplete and §8 must
-not start (a commit hook enforces this).
+item (ALL of the above — including OBSERVABILITY, ERROR-SURFACING, GROUND-TRUTH):
+`- [x] CONSISTENCY: PASS — <proof>` or `- [N/A] CONSISTENCY: N/A — <reason>` (no item left
+`- [ ]`). That block is the evidence the gate ran; without it — or missing any of the three named
+gates — the plan is incomplete and §8 must not start (a commit hook enforces BOTH that the block is
+complete AND that OBSERVABILITY / ERROR-SURFACING / GROUND-TRUTH are present).
 
 ## 7. Test scope
 Default to the fast per-project test subset (~15s); use the full `pytest tests/` when the
