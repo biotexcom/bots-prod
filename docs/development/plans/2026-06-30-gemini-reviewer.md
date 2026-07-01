@@ -520,8 +520,20 @@ exception hierarchy `GeminiSchemaError ⊂ GeminiReviewError ⊂ InfraError`.
 
 - [ ] **Step 1: Write the failing test** — `test_settings.py`
 
+> **Execute divergence (2026-07-01):** `tests/conftest.py:17` does
+> `load_dotenv(.env.test, override=True)`, so the `.env.test` placeholders
+> (`GEMINI_PROJECT=test-project`, `GOOGLE_APPLICATION_CREDENTIALS=/tmp/fake-sa.json`)
+> leak into `os.environ`. Pydantic-settings reads `os.environ` even with
+> `_env_file=None` (that arg suppresses the .env FILE, not the process env), and
+> `GOOGLE_APPLICATION_CREDENTIALS` can also be set ambiently on a GCP dev box. So a
+> defaults test MUST `monkeypatch.delenv` those two vars to assert the CODE-level
+> field defaults. The other three (`GEMINI_LOCATION/MODEL/LEDGER_PATH`) match the
+> defaults, so their env leak is a no-op.
+
 ```python
 from __future__ import annotations
+
+import pytest
 
 from libs.core.config import REPO_ROOT, Settings
 
@@ -535,7 +547,11 @@ def _settings() -> Settings:
     )
 
 
-def test_gemini_defaults_present() -> None:
+def test_gemini_defaults_present(monkeypatch: pytest.MonkeyPatch) -> None:
+    # conftest load_dotenv(.env.test) + ambient GCP env leak these two → delete
+    # so we assert the code-level defaults, not the loaded placeholders.
+    monkeypatch.delenv("GEMINI_PROJECT", raising=False)
+    monkeypatch.delenv("GOOGLE_APPLICATION_CREDENTIALS", raising=False)
     s = _settings()
     assert s.gemini_location == "global"
     assert s.gemini_model == "gemini-3.1-pro-preview"
