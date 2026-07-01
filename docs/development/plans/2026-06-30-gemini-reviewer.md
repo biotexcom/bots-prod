@@ -2313,6 +2313,17 @@ creds exist (owner-set on LAB after the §4.9 runbook).
 uv add --group dev deepeval
 ```
 
+> **Execute divergence (2026-07-01): deepeval's pytest plugin pollutes os.environ.**
+> `deepeval` registers a `pytest11` plugin (`deepeval.plugins.plugin`) that pytest
+> auto-loads at startup; importing deepeval calls `load_dotenv()` (no path → walks up
+> and loads the repo-root **prod `.env`**) into `os.environ`, leaking prod values
+> (`TELEGRAM_WEBHOOK_IP`) into the whole session → breaks
+> `test_infra_provider.py::test_settings_has_optional_telegram_webhook_ip_defaulting_empty`.
+> FIX: add `-p no:deepeval` to `addopts` (Task 2). Our eval imports deepeval LAZILY and
+> uses no deepeval pytest fixtures/markers, so the plugin is dead weight; disabling it
+> stops the import-time pollution while the eval still collects + runs under
+> `-m gemini_eval` (deepeval is imported inside the test fn, not via the plugin).
+
 - [ ] **Step 2: Author 3 fixtures** under
   `tests/libs/llm/gemini/fixtures/` (design §4.7 — hand-built synthetic, NOT
   git-history reconstruction). Each is a JSON file
