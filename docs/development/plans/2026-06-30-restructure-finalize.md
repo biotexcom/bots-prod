@@ -625,11 +625,21 @@ back if needed.
 
 ---
 
-### Task 5 [P]: W2 `BASE_DIR` → repo root
+### Task 5 [P]: W2 `BASE_DIR` → repo root — ✅ ALREADY DONE (commit `a593e3ac`)
 
-**Files:** Modify `libs/core/config.py:11-15`
+> **Execute divergence note (2026-07-01):** this task landed EARLY during the
+> gemini-reviewer post-work session (commit `a593e3ac` "fix(config): load .env from
+> REPO_ROOT, not the libs/ BASE_DIR quirk"). The fix went further than the plan intended:
+> `BASE_DIR` was **removed entirely** (not repointed) and every use switched to the
+> pre-existing `REPO_ROOT = Path(__file__).resolve().parents[2]`. Verified at Execute:
+> `grep -rn BASE_DIR --include=*.py .` (excl. `.venv`) → zero hits; `env_file=REPO_ROOT/".env"`
+> (line 66) and the test branch `Settings(_env_file=REPO_ROOT/".env.test")` (line 155) both
+> resolve to the repo root. Design item #13 is satisfied. **No code action in this session** —
+> steps below are the original plan, retained for the record.
 
-- [ ] **Step 1: point `BASE_DIR` at the repo root**
+**Files:** ~~Modify `libs/core/config.py:11-15`~~ (done in `a593e3ac`)
+
+- [x] **Step 1: point `BASE_DIR` at the repo root** — done via `a593e3ac` (superseded: `BASE_DIR` dropped, all uses on `REPO_ROOT`)
 
 Change line 11 from `BASE_DIR = Path(__file__).resolve().parent.parent` to:
 ```python
