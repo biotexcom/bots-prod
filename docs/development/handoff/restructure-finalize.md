@@ -69,11 +69,9 @@ delete plan + hand-off + backlog row **and the design** per lifecycle; run the o
   phase-start baseline for diffs (`git diff a593e3ac..HEAD`).
 
 ## ⚠️ Owner — proposals (PROPOSE only; never self-applied)
-1. **`.claude/rules/testing.md` §1 is now STALE** (owner-governed → I only added the authorized
-   pointer, did NOT touch the stale text): it still says `addopts = "-n auto --dist loadgroup"`
-   (now `worksteal`) and **"DB tests: `pytestmark = pytest.mark.xdist_group("call_bot_db")` at
-   module level (groups into one worker)"** — that whole model is deleted. Needs an owner edit to
-   describe per-worker DBs + `worksteal`. · re-run: none · harden: n/a.
+1. ~~`.claude/rules/testing.md` §1 STALE~~ **RESOLVED 2026-07-01** (owner authorized the edit):
+   §1 now reads `--dist worksteal` + "every xdist worker gets its OWN Postgres … NO `xdist_group`
+   markers" instead of the deleted `loadgroup` / `xdist_group("call_bot_db")` model.
 2. **Whole-repo `mypy .` never clean** — 45 pre-existing `no-untyped-def`-class errors in 4 test
    files (listed above). Optional cleanup phase; out of restructure-finalize scope.
 3. **Global skill `postgres-patterns/references/testing.md`** still teaches
