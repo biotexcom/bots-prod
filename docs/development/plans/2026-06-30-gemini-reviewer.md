@@ -63,11 +63,12 @@ v1.33, 2026-07-01):**
 - Structured output: `GenerateContentConfig(response_mime_type="application/json",
   response_schema=<PydanticModel>)`; read `resp.parsed` (typed instance) or
   `resp.text` (JSON). `resp.parsed` is `None` when parsing fails.
-- Thinking: `types.ThinkingConfig(thinking_level=...)` passed as
-  `thinking_config=` inside `GenerateContentConfig`. (`ThinkingLevel` enum; also
-  `thinking_budget: int`.)
-- Safety: `safety_settings=[types.SafetySetting(category=..., threshold=...)]`;
-  thresholds include `"BLOCK_NONE"` / `"OFF"`; categories `"HARM_CATEGORY_*"`.
+- Thinking: `types.ThinkingConfig(thinking_level=types.ThinkingLevel.HIGH)`
+  passed as `thinking_config=` inside `GenerateContentConfig`. `thinking_level`
+  is an **enum** (`ThinkingLevel.HIGH/LOW`), NOT a string — a str won't reliably
+  coerce, so map the config str → enum in review.py.
+- Safety: `safety_settings=[types.SafetySetting(category="HARM_CATEGORY_*",
+  threshold="BLOCK_NONE")]`. `BLOCK_NONE` is the universal OFF threshold.
 - Usage: `resp.usage_metadata` fields `prompt_token_count`,
   `candidates_token_count` (EXCLUDES thoughts), `thoughts_token_count`,
   `cached_content_token_count`, `total_token_count`.
@@ -76,10 +77,20 @@ v1.33, 2026-07-01):**
   display_name=..., ttl="3600s"))` → `.name`; then
   `GenerateContentConfig(cached_content=<name>)`. Passing BOTH `cached_content`
   AND `system_instruction` is an API error.
-- Errors module: `from google.genai import errors` — `errors.APIError` (base,
-  has `.code`/`.message`), `errors.ClientError` (4xx), `errors.ServerError`
-  (5xx). **Verify these exact names against the installed wheel in Task 4** (the
-  package is added there); adjust the retry/except tuples if the SDK renamed them.
+- **Errors (VERIFIED, context7): `from google.genai import errors` —
+  `errors.APIError(code: int, response_json, response=None)` is the base with
+  `.code` (int), `.status` (str, e.g. "RESOURCE_EXHAUSTED"), `.message`;
+  `errors.ClientError` (4xx) and `errors.ServerError` (5xx) subclass it.**
+- **Native HTTP retry (VERIFIED, context7): the SDK retries transient HTTP
+  itself — `genai.Client(..., http_options=types.HttpOptions(retry_options=
+  types.HttpRetryOptions(attempts=3, http_status_codes=[408,429,500,502,503,
+  504])))`.** Default retryable = 408/429/5xx with exp backoff + jitter. → We do
+  NOT stamina-retry HTTP; stamina wraps ONLY the schema-parse retry.
+- **`response_json_schema` fallback (VERIFIED, context7):** if
+  `response_schema=<PydanticModel>` 400s on Vertex for the nested `ReviewResult`,
+  switch to `response_json_schema=ReviewResult.model_json_schema()` (drop
+  `response_schema`). A schema-reject 400 degrades to skip-with-banner, never a
+  silent pass.
 
 **Global scope guard (OUT — the plan must NOT pull these in):** code-diff review ·
 bot-runtime vision · Level-3 debate · per-perspective fan-out · the
@@ -119,16 +130,20 @@ loop is PROSE, not a module.
   failure the caller surfaces as "review skipped") and
   `GeminiSchemaError(GeminiReviewError)` (parse/validation failure, retryable).
   Builder mis-config raises builtin `ValueError` (mirrors DI §15 normalizer).
-- **Retry policy** (error-handling.md §4, external LLM I/O): `review.py` wraps the
-  Gemini call in `stamina.retry` on `(GeminiSchemaError, ValidationError,
-  errors.ServerError)` — transient-only, backoff+jitter, `attempts=3`. Client 4xx
-  (`errors.ClientError`, incl. 429/quota) is NOT retried inline; it propagates,
-  gets classified + logged, and re-raised as `GeminiReviewError`.
+- **Retry policy** (error-handling.md §4, external LLM I/O): TWO layers. (1)
+  **Transient HTTP** (408/429/5xx) — retried NATIVELY by the SDK via the client's
+  `HttpOptions(retry_options=HttpRetryOptions(...))` (Task 4), exp backoff+jitter.
+  (2) **Schema parse** (a 200 whose JSON didn't validate) — `review.py` wraps ONLY
+  this in `stamina.retry(on=(GeminiSchemaError, ValidationError), attempts=2)`.
+  Once the SDK's HTTP attempts exhaust it raises `errors.APIError`, which
+  propagates, gets classified by `.code`/`.status` + logged, and is re-raised as
+  `GeminiReviewError`.
 - **Error routing** (design §4.10): on any unrecoverable Gemini error, call
-  `log_claude_error(classify_error(str(exc)), "gemini_review_failed", ...)` then
-  raise `GeminiReviewError` — one log, then raise (error-handling.md §6 "log OR
-  raise" — this is the handling layer). NEVER `except Exception` broadly except at
-  the single MCP-tool boundary that converts to the tool's error surface.
+  `log_claude_error(classify_error(_error_signal(exc)), "gemini_review_failed",
+  ...)` then raise `GeminiReviewError` — one log, then raise (error-handling.md §6
+  "log OR raise"). `_error_signal` feeds `classify_error` the APIError `.code` +
+  `.status` (so "429"/"503"/"401" route precisely) or the message for non-API
+  errors. NEVER `except Exception` broadly except at the single MCP-tool boundary.
 - **Structured logging** (logging.md): `review.py` emits
   `gemini_review_started` (before the call) and `gemini_review_completed`
   (`raised=len(findings)`, token counts, `cost_usd`) at INFO, with a per-call
@@ -810,12 +825,23 @@ import os
 from typing import Final
 
 from google import genai
+from google.genai import types
 
 from libs.core.config import Settings
 
 # One reviewer call per phase; a bare semaphore is enough for a single
 # consumer. Do NOT copy ClaudePool — mirror it only at a 3rd consumer (YAGNI).
 REVIEW_SEMAPHORE: Final[asyncio.Semaphore] = asyncio.Semaphore(2)
+
+# Transient-HTTP retry is handled NATIVELY by the SDK (exp backoff + jitter) —
+# so review.py does NOT stamina-retry HTTP errors, only schema-parse. Default
+# retryable set is 408/429/5xx; we pin it explicitly so an SDK default change
+# can't silently stop retrying. (context7 /googleapis/python-genai:
+# types.HttpRetryOptions.)
+_RETRY_OPTIONS: Final[types.HttpRetryOptions] = types.HttpRetryOptions(
+    attempts=3,
+    http_status_codes=[408, 429, 500, 502, 503, 504],
+)
 
 
 def build_gemini_client(settings: Settings) -> genai.Client:
@@ -840,6 +866,7 @@ def build_gemini_client(settings: Settings) -> genai.Client:
         vertexai=True,
         project=settings.gemini_project,
         location=settings.gemini_location,
+        http_options=types.HttpOptions(retry_options=_RETRY_OPTIONS),
     )
 ```
 
@@ -1346,7 +1373,13 @@ async def test_api_error_is_classified_logged_and_reraised(
         review_mod, "log_claude_error",
         lambda classified, event, **kw: logged.append(event),
     )
-    boom = errors.ClientError(429, {"error": {"message": "rate limit"}})
+    # Verified SDK signature: APIError(code, response_json, response=None);
+    # _get_status/_get_code read response_json["error"]. ClientError ⊂ APIError.
+    boom = errors.ClientError(
+        429,
+        {"error": {"code": 429, "status": "RESOURCE_EXHAUSTED",
+                   "message": "rate limit"}},
+    )
     client = _client(boom)
     with pytest.raises(GeminiReviewError):
         await gemini_review(
@@ -1357,9 +1390,10 @@ async def test_api_error_is_classified_logged_and_reraised(
     assert logged == ["gemini_review_failed"]
 ```
 
-Note: if Task-4's error-name check found different constructor args for
-`errors.ClientError`, adjust `boom` accordingly (the SDK's `APIError` subclasses
-take `(code, response_json)`).
+The SDK does NOT re-raise 4xx as retryable — its native retry covers 408/429/5xx
+at the HTTP layer, but once its own attempts exhaust it raises `APIError`, which
+this except catches, classifies by `.code`/`.status`, logs once, and re-raises as
+`GeminiReviewError`.
 
 - [ ] **Step 2: Run — expect FAIL**
 
@@ -1404,6 +1438,22 @@ _OFF_CATEGORIES: tuple[str, ...] = (
     "HARM_CATEGORY_HARASSMENT",
     "HARM_CATEGORY_SEXUALLY_EXPLICIT",
 )
+
+# thinking_level is a ThinkingLevel ENUM, not a str — map the config's string
+# (kept str so config.py stays SDK-free, Clarify #4) to the enum here.
+_THINKING: dict[str, types.ThinkingLevel] = {
+    "high": types.ThinkingLevel.HIGH,
+    "low": types.ThinkingLevel.LOW,
+}
+
+
+def _error_signal(exc: Exception) -> str:
+    """A classification string for classify_error. For an SDK APIError use its
+    numeric code + status (precise: 429/503/401 route correctly); otherwise the
+    message text."""
+    code = getattr(exc, "code", None)
+    status = getattr(exc, "status", None)
+    return f"{code} {status} {exc}" if code is not None else str(exc)
 
 
 def build_contents(inp: ReviewInput) -> str:
@@ -1452,10 +1502,18 @@ def build_generate_config(
         candidate_count=config.candidate_count,
         max_output_tokens=config.max_output_tokens,
         thinking_config=types.ThinkingConfig(
-            thinking_level=config.thinking_level
+            thinking_level=_THINKING[config.thinking_level]
         ),
         safety_settings=safety,
     )
+    # response_schema=<PydanticModel> is the documented path and the SDK
+    # converts the nested ReviewResult (list[Finding] + Literal enums) to a
+    # Gemini schema. IF a real Vertex call 400s with INVALID_ARGUMENT on the
+    # schema (nested-model/$defs limitation), switch to the newer explicit path:
+    # drop response_schema and pass
+    #   response_json_schema=ReviewResult.model_json_schema()
+    # (context7-confirmed alternative). A 400 degrades safely → GeminiReviewError
+    # → skip-with-banner (never silent). Verify with the Task-13 smoke call.
 
 
 async def gemini_review(
@@ -1484,10 +1542,10 @@ async def gemini_review(
     contents = build_contents(inp)
     logger.info("gemini_review_started", phase=phase, stage=stage, model=model)
 
-    @stamina.retry(
-        on=(GeminiSchemaError, ValidationError, errors.ServerError),
-        attempts=3,
-    )
+    # Transient HTTP (408/429/5xx) is retried NATIVELY by the SDK (client
+    # http_options, Task 4). Here we retry ONLY a bad parse: a 200 whose JSON
+    # didn't validate — re-calling may yield valid JSON (non-deterministic).
+    @stamina.retry(on=(GeminiSchemaError, ValidationError), attempts=2)
     async def _call() -> tuple[ReviewResult, object]:
         async with REVIEW_SEMAPHORE:
             resp = await client.aio.models.generate_content(  # type: ignore[attr-defined]
@@ -1502,7 +1560,7 @@ async def gemini_review(
         result, usage = await _call()
     except (GeminiSchemaError, ValidationError, errors.APIError) as exc:
         log_claude_error(
-            classify_error(str(exc)),
+            classify_error(_error_signal(exc)),
             "gemini_review_failed",
             phase=phase,
             stage=stage,
@@ -1540,8 +1598,9 @@ async def gemini_review(
 - [ ] **Step 4: Run — expect PASS**
 
 Run: `pytest tests/libs/llm/gemini/test_review.py -q`
-Expected: PASS (all cases). If `errors.ServerError`/`APIError` names differ,
-apply the Task-4 finding.
+Expected: PASS (all cases). Error class names are context7-verified
+(`errors.APIError/ClientError/ServerError`); Task-4 step 1 double-checks the
+installed wheel.
 
 - [ ] **Step 5: Commit**
 
@@ -1640,6 +1699,7 @@ async def test_run_review_propagates_review_error(
 def test_mcp_json_registers_stdio_server() -> None:
     cfg = json.loads(Path(".mcp.json").read_text())
     server = cfg["mcpServers"]["gemini-reviewer"]
+    assert server["type"] == "stdio"
     assert server["command"] == "uv"
     assert server["args"] == [
         "run", "python", "-m", "libs.llm.gemini.mcp_server",
@@ -1752,12 +1812,20 @@ in the module — so `run_review` must call the delegate via a distinct name
 {
   "mcpServers": {
     "gemini-reviewer": {
+      "type": "stdio",
       "command": "uv",
       "args": ["run", "python", "-m", "libs.llm.gemini.mcp_server"]
     }
   }
 }
 ```
+
+`"type": "stdio"` is the explicit transport (verified via `claude-code-guide`
+against `code.claude.com/docs/en/mcp.md`). No `cwd` field exists; `env` +
+`${VAR}` expansion are supported but not needed here (creds come from the
+process env). Claude Code auto-discovers this repo-root file at session start
+and shows it `⏸ Pending approval` in `claude mcp list` until the owner approves
+it once. `CLAUDE_PROJECT_DIR` is auto-set in the spawned server's env.
 
 - [ ] **Step 5: Run — expect PASS**
 
@@ -2055,6 +2123,9 @@ _FIXTURES = sorted((Path(__file__).parent / "fixtures").glob("*.json"))
 @pytest.mark.parametrize("path", _FIXTURES, ids=lambda p: p.stem)
 async def test_reviewer_flags_planted_defect_not_clean(path: Path) -> None:
     from deepeval.metrics import GEval
+    # Enum name drifted across deepeval versions: older = LLMTestCaseParams,
+    # newer = SingleTurnParams. Pin to the INSTALLED version — check with
+    # `uv run python -c "import deepeval.test_case as t; print(dir(t))"`.
     from deepeval.test_case import LLMTestCase, LLMTestCaseParams
 
     from libs.core.config import get_settings
@@ -2115,11 +2186,17 @@ Expected: PASS — the eval is DESELECTED (default `addopts` has
 Run: `pytest tests/libs/llm/gemini/test_reviewer_quality.py --collect-only -q -m gemini_eval`
 Expected: 3 tests collected (one per fixture) — proving the opt-in path works.
 
-- [ ] **Step 5: Configure the G-Eval judge model** — DeepEval needs a judge LLM.
-  Document in the test module docstring that the judge is set via DeepEval's
-  standard config (env or `deepeval` CLI) to Gemini Flash or the existing Claude
-  path (design §4.7), and that running the suite bills that judge. No code change
-  beyond the docstring — the judge is DeepEval-config, not our code.
+- [ ] **Step 5: Provide the G-Eval judge model** — DeepEval's DEFAULT judge is
+  **OpenAI** (needs `OPENAI_API_KEY`), which we do NOT want as a new dependency.
+  `GEval(model=...)` accepts either an OpenAI model string OR a custom
+  `deepeval.models.DeepEvalBaseLLM` subclass. Because we have no OpenAI key,
+  write a SMALL `GeminiFlashJudge(DeepEvalBaseLLM)` adapter (in the test module or
+  a `tests/libs/llm/gemini/judge.py`) that wraps the SAME Vertex client on
+  `gemini-3.5-flash` and implements `generate`/`a_generate`/`get_model_name`, then
+  pass `model=GeminiFlashJudge()` to `GEval`. This is REAL extra work (~30 lines),
+  not a config line — flagged honestly. The judge call bills the Flash tier. This
+  whole task runs only post-GCP-runbook (needs Vertex creds), so it does not gate
+  the mocked fast suite.
 
 - [ ] **Step 6: Commit**
 
@@ -2268,6 +2345,24 @@ module (the loop is skill prose).
   default fan-out / verify-step backoff before relying on it. And the `dev-design
   §3 deep-research pointer` is soft (~30-40/100 followed) — `/harden-skill
   dev-design` would make it a ledger step.
+
+## API-verification pass 2 (post-Plan hardening, 2026-07-01)
+
+A second targeted context7 + `claude-code-guide` pass closed the gaps the first
+pass had punted to Execute:
+- **Gemini errors** — `errors.APIError(code, response_json, response=None)` with
+  `.code`/`.status`/`.message`; `ClientError`(4xx)/`ServerError`(5xx). Now
+  classified precisely by `.code`/`.status`, not string-guessing.
+- **Native SDK retry** — `HttpOptions(retry_options=HttpRetryOptions(...))` on the
+  client handles 408/429/5xx with backoff+jitter; stamina now wraps ONLY the
+  schema-parse retry (was double-covering HTTP). Cleaner + correct.
+- **`thinking_level` is an enum** (`ThinkingLevel.HIGH`), not a str — mapped in
+  review.py.
+- **`response_json_schema` fallback** documented for the nested-`ReviewResult`
+  Vertex-schema risk (safe 400 → skip, never silent).
+- **`.mcp.json`** needs explicit `"type": "stdio"` (verified vs code.claude.com).
+- **deepeval** judge needs a custom `DeepEvalBaseLLM` Gemini adapter (default is
+  OpenAI); params enum name drifted — Task 11 updated honestly.
 
 ## Self-verify (gate — Plan)
 

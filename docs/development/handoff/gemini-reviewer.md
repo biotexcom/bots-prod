@@ -67,14 +67,31 @@ T9 context-cache (SEPARATE, after inline works) → T10 skill wiring (owner-sign
 - **cost formula corrected:** `prompt_token_count` INCLUDES cached → the plan bills
   `(prompt-cached)*in + cached*cache + (cand+thoughts)*out` (Clarify #3). Phase-1 baseline
   cached=0 → identical to the design number.
-- **`errors.*` names UNVERIFIED at plan-time** (google-genai not yet installed): Task 4 step 1
-  prints `errors.APIError/ClientError/ServerError` after `uv add`; adjust the retry/except tuples
-  + the `test_review.py` boom constructor if the SDK renamed them.
+- **errors + retry VERIFIED (context7, 2nd pass):** `errors.APIError(code:int, response_json,
+  response=None)` base with `.code`/`.status`/`.message`; `ClientError`(4xx)/`ServerError`(5xx)
+  subclass it. The SDK RETRIES transient HTTP natively via
+  `HttpOptions(retry_options=HttpRetryOptions(attempts=3, http_status_codes=[408,429,5xx]))` on the
+  client (Task 4) → review.py stamina-retries ONLY the schema-parse (None), NOT HTTP. Classify by
+  `.code`/`.status` (precise), fed to the reused `classify_error`.
 - **google-genai API confirmed (context7, v1.33):** `genai.Client(vertexai=True,...)`,
   `client.aio.models.generate_content(config=types.GenerateContentConfig(...))`,
-  `response_schema=<Pydantic>` → `resp.parsed`, `types.ThinkingConfig(thinking_level=...)`,
+  `response_schema=<Pydantic>` → `resp.parsed`,
   `resp.usage_metadata.{prompt,candidates,thoughts,cached_content}_token_count`,
   `client.aio.caches.create(config=types.CreateCachedContentConfig(...))`.
+- **`thinking_level` is an ENUM** (`types.ThinkingLevel.HIGH`), not a str — review.py maps the
+  config str → enum via `_THINKING` (config stays SDK-free).
+- **response_schema nested-model risk:** `ReviewResult` = `list[Finding]` + 4 `Literal`s. Primary
+  path `response_schema=ReviewResult`; if Vertex 400s INVALID_ARGUMENT, fall back to
+  `response_json_schema=ReviewResult.model_json_schema()`. A 400 → skip-with-banner (safe, not
+  silent). Confirm with the Task-13 smoke call (post-GCP).
+- **`.mcp.json` needs `"type": "stdio"`** (verified via `claude-code-guide` @ code.claude.com):
+  top-level `mcpServers`, per-server `type`/`command`/`args`(+optional `env`, `${VAR}` expansion);
+  NO `cwd`. Claude Code auto-discovers the repo-root file → `⏸ Pending approval` in `claude mcp
+  list` until the owner approves once; `CLAUDE_PROJECT_DIR` auto-set in the server env.
+- **deepeval judge is NOT free config:** its default judge is OpenAI (needs `OPENAI_API_KEY`, which
+  we don't have) → Task 11 needs a small `DeepEvalBaseLLM` Gemini-Flash adapter (~30 lines) passed
+  as `GEval(model=...)`. Enum name drifted (`LLMTestCaseParams` vs `SingleTurnParams`) → pin to the
+  installed version. Whole eval runs only post-GCP; does not gate the fast suite.
 - **quality-eval hits REAL LLMs:** `-m gemini_eval` suite EXCLUDED via `addopts`
   `... and not gemini_eval` (Task 2); deepeval imported LAZILY inside the test fn so default
   collection never imports it. CLI `-m gemini_eval` overrides addopts (last `-m` wins).
