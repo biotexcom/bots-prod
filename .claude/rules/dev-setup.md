@@ -8,6 +8,34 @@
 2. Caddy (already running on the server) reverse-proxies `https://{DOMAIN}` → `localhost:8080`.
 3. On startup the bot registers its Telegram webhook at `https://{DOMAIN}/webhook/telegram`.
 - Note: Postgres + Redis must be running. If not: `sudo systemctl start postgresql redis-server`
+## Test database — dedicated per-worker Postgres container (always-on)
+Tests run against a SEPARATE disposable Postgres in Docker — NOT the native systemd
+Postgres (that one still serves `bots_dev` for the locally-run bot). The test container
+is tuned for speed (data in tmpfs, durability off) and gives each xdist worker its own
+database, so the suite uses all cores with zero cross-test races.
+
+Bring it up ONCE — it then stays running across sessions and reboots:
+    docker compose -f deployment/dev/compose.test.yaml up -d
+
+Run tests as usual (nothing to start per run):
+    pytest tests/...
+It listens on :5433; `.env.test` points DATABASE_TEST_URL + DATABASE_TEST_ADMIN_URL there.
+
+It is SAFE to leave running forever: separate port/process from the bot and the native
+PG, ~a few hundred MB RAM, data auto-clears on restart (the template rebuilds in 1-2 s).
+No per-run, per-session, or per-reboot action is needed — it bothers nobody.
+
+Kill it for good (only if you want the RAM back):
+    docker compose -f deployment/dev/compose.test.yaml down
+
+If it is down, the suite skips the DB tests with a clear "bring up compose.test.yaml"
+message (it never auto-starts Docker from pytest). There is no CI test job today; a future
+CI test job would run pg-test as an explicit `docker run --tmpfs …` step (GitHub Actions
+`services:` cannot cleanly tmpfs-mount).
+
+Worker count: `-n auto` (= physical cores, 16 on LAB) is the committed default and the
+fastest — full suite ~15 s vs the 32.5 s single-worker-group baseline. Light oversubscribe
+(`-n 24`) measured ~3 s SLOWER (DB-bound tests contend on the pool), so keep `-n auto`.
 ## Local Bot API server (dev — optional)
 Only to test >20 MB files (УЗИ video) with on-disk paths like prod: a `telegram-bot-api --local`
 container runs beside host uvicorn. The webhook is UNCHANGED (`DOMAIN` → Caddy → uvicorn :8080).
