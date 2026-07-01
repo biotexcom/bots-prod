@@ -7,7 +7,7 @@
 ## Checklist
 - [x] Design · commit `9325dc09` (amended `d913a025`)
 - [x] Plan · commit `239ca168`
-- [ ] Execute · commit `<hash>`
+- [x] Execute · commit `55ddfb01` (+ plan-deviation doc `c2dc7874`)
 - [ ] Post-work · commit `<hash>`
 
 ## WHAT this phase is
@@ -82,8 +82,39 @@ The full uv API sweep is DONE (plan's GROUND-TRUTH ledger) — Execute just runs
 - `pyproject.toml` IS editable by the cycle (only `.claude/rules/*`, `CLAUDE.md`, settings, hooks are
   read-only). No owner permission needed for the pyproject/uv.lock edits.
 
+## EXECUTE RESULT (2026-07-01, commit `55ddfb01`)
+- **Bump landed, gate GREEN.** pyproject 4 edits + regenerated `uv.lock` (exactly 7 pkgs moved:
+  aiohttp 3.13.5, starlette 1.3.1, idna 3.18, pygments 2.20.0, pydantic-settings 2.14.2,
+  pytest 9.1.1, python-dotenv 1.2.2). No `--upgrade`, no `No solution found`, no rollback.
+- **Regression evidence:** pip-audit 32→**11 aiohttp-only** (21 cleared) · full suite **5396 passed /
+  1 xfailed / 0 failed / 0 skipped**, identical pre- and post-bump · mypy **45/4** same files · ruff
+  clean · boot smoke /health **200**.
+- **Baseline was cleaner than the plan predicted** — 0 pre-existing failures (not 3). The 3 owner-report
+  e2e fails were fixed earlier THIS day (trainee-router OWNER-admission). So the regression gate is
+  the stricter 0-failed/0-skipped, and it held.
+- **Two Execute divergences (both benign, documented, NOT scope creep):**
+  1. `uv sync` removed 5 EXTRANEOUS venv pkgs — `pyngrok` (ngrok is gone), `pdfplumber`,
+     `pdfminer-six`, `pypdfium2`, `pillow` (abandoned PDF path, now Claude-vision). They were **never
+     in `uv.lock`** (git diff shows no ±lines; grep count 0 in old & new lock) and have **zero imports**
+     anywhere → `uv sync` merely reconciled the venv to the lock. Orthogonal to the bump; a plain
+     `uv sync` any time would do it. Prod's `uv sync`-from-lock never had them either.
+  2. **Full-uvicorn boot smoke is env-blocked here** — `.env.test` routes Telegram to the local Bot
+     API server (`LAB__BOT_API_BASE_URL=http://localhost:8081`) which is **unprovisioned in this
+     session** (empty `TELEGRAM_API_ID/HASH`, work-dir = literal `CHANGEME`, no container; image needs
+     api_id/hash to start). Lifespan `set_webhook` → connection-refused. **Pre-existing, independent of
+     the bump** (a version pin can't change where aiogram connects). Gate intent met equivalently via
+     `scratchpad/boot_smoke.py` (throwaway): real `create_app()` + `GET /health` 200 through starlette
+     1.3.1's ASGI stack (TestClient, no `with` → lifespan skipped), plus the E2E suite booting
+     `create_dp`+FastAPI. Plan Task 3 step 5 amended in `c2dc7874`.
+
 ## NEXT
-Execute — invoke `dev-execute` → apply the 4-task plan, commit `pyproject.toml` + `uv.lock`.
+Post-work — invoke `dev-post-work` → run the sequential quality gate (`/lint` → `/test-quality` →
+`/audit` etc.). This phase touched **no Python source** (only `pyproject.toml` + `uv.lock` + docs), so
+most code-quality audits will be near-empty; the regression gate above is the substantive proof.
+At Post-work close: delete this hand-off + the plan + the backlog row + `ledger.md`; a design is
+single-phase here (no later phase) so delete `2026-07-01-sec-deps-design.md` too; run the orphan
+sweep. **No deploy** (owner authorizes separately). Surface the SEC-DEPS-2 follow-up (aiogram bump to
+clear the 11 aiohttp residual) + the standing Gemini-reviewer owner-proposals below.
 
 ## OUT of scope
 - aiogram bump (→ SEC-DEPS-2, a separate future phase). fastapi/mcp/claude-agent-sdk bumps. Any deploy.
