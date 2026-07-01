@@ -7,6 +7,7 @@ Provides:
 - Test data creation helpers
 """
 
+import os
 from pathlib import Path
 
 from dotenv import load_dotenv
@@ -16,7 +17,22 @@ _env_test_path = Path(__file__).parent.parent / ".env.test"
 if _env_test_path.exists():
     load_dotenv(_env_test_path, override=True)
 
-import os  # noqa: E402
+# Keep the repo root pristine — send Hypothesis's ENTIRE home dir (example/replay
+# DB + the unicode_data/constants caches, which `settings.database` does NOT
+# cover) under the already-ignored `others/` parking lot, so no `.hypothesis/`
+# ever reappears at the repo root. Anchored to the repo root → CWD-independent.
+# HYPOTHESIS_STORAGE_DIRECTORY must be set BEFORE `import hypothesis`.
+_HYP_DIR = str(Path(__file__).parent.parent / "others" / ".hypothesis")
+os.environ.setdefault("HYPOTHESIS_STORAGE_DIRECTORY", _HYP_DIR)
+
+from hypothesis import settings as _hyp_settings  # noqa: E402
+from hypothesis.database import DirectoryBasedExampleDatabase  # noqa: E402
+
+_hyp_settings.register_profile(
+    "default", database=DirectoryBasedExampleDatabase(_HYP_DIR)
+)
+_hyp_settings.load_profile("default")
+
 from collections.abc import AsyncIterator, Iterator  # noqa: E402
 
 import asyncpg  # noqa: E402

@@ -599,6 +599,16 @@ _hyp_settings.register_profile(
 _hyp_settings.load_profile("default")
 ```
 
+> **Execute enhancement (2026-07-01):** `settings.database` redirects ONLY the example/replay
+> DB — Hypothesis ALSO writes `unicode_data/` + `constants/` caches to its *home* dir at CWD,
+> so a root `.hypothesis/` still reappeared (verified). To actually meet this task's DoD ("NOT
+> a root `.hypothesis/`") the home dir is redirected too via
+> `os.environ.setdefault("HYPOTHESIS_STORAGE_DIRECTORY", <others/.hypothesis>)` set BEFORE
+> `import hypothesis`; both paths are anchored to the repo root (`Path(__file__).parent.parent`)
+> for CWD-independence. `import os` moved to the top of the file to support this. Verified: a
+> falsifying `@given` run writes example + constants under `others/.hypothesis`, root stays
+> pristine.
+
 - [ ] **Step 3: delete regenerable root caches**
 
 ```bash

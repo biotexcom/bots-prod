@@ -30,6 +30,9 @@ tests
 
 # PII data folder — phones + names, never bake into the image
 contacts
+# Parking lot for keep-but-untracked local artifacts (PII CSVs, scratch dumps,
+# redirected Hypothesis DB) — never bake into the image
+others
 
 # Documentation & plans
 docs

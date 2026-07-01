@@ -21,7 +21,9 @@ dist/
 build/
 mutants/
 .superpowers/
-contacts
+# Parking lot for keep-but-untracked local artifacts (PII CSVs, scratch dumps,
+# the redirected Hypothesis example DB) — never committed, never baked into the image.
+others/
 
 .claude/scheduled_tasks.lock
 .idea/
