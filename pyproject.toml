@@ -13,7 +13,7 @@ dependencies = [
     "httpx>=0.28.0",
     "pydantic>=2.12.5",
     "phonenumbers>=8.13.0",
-    "pydantic-settings>=2.13.1",
+    "pydantic-settings>=2.14.2",
     "redis>=5.0.0",
     "stamina>=25.2.0",
     "structlog>=25.5.0",
@@ -34,7 +34,7 @@ dev = [
     "bandit>=1.8.3",
     "lizard>=1.17.13",
     "mypy>=1.19.1",
-    "pytest>=8.3.5",
+    "pytest>=9.0.3",
     "pytest-asyncio>=0.25.3",
     "pytest-timeout>=2.3.1",
     "pytest-xdist>=3.5.0",
@@ -42,12 +42,22 @@ dev = [
     "ruff>=0.15.1",
     "vulture>=2.14",
     "hypothesis>=6.130.0",
-    "python-dotenv>=1.1.0",
+    "python-dotenv>=1.2.2",
     "types-cachetools>=6.2.0.20251022",
     "fakeredis[lua]>=2.34.1",
     "stamina>=25.2.0",
     "pip-audit>=2.10.1",
     "deepeval>=4.0.7",
+]
+
+[tool.uv]
+# Security floors — CVE fixes for transitive-only deps (SEC-DEPS, pip-audit 2026-07-01).
+# Not direct dependencies; pinned up here so a relock cannot slide back to a vulnerable version.
+constraint-dependencies = [
+    "aiohttp>=3.13.4",   # 10 CVEs (CVE-2026-22815/34513-34520/34525); capped <3.14 by aiogram 3.27 — lands 3.13.5
+    "starlette>=1.3.1",  # 6 CVEs (PYSEC-2026-161/248/249 + CVE-2026-48817/48818)
+    "idna>=3.15",        # PYSEC-2026-215 — lands 3.18
+    "pygments>=2.20.0",  # CVE-2026-4539
 ]
 
 [tool.ruff]
