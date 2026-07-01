@@ -1,0 +1,81 @@
+from __future__ import annotations
+
+import csv
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+
+from libs.llm.gemini.cost import (
+    LedgerRow,
+    append_ledger_row,
+    usage_to_cost,
+)
+
+
+def _usage(prompt: int, cand: int, thoughts: int, cached: int) -> SimpleNamespace:
+    return SimpleNamespace(
+        prompt_token_count=prompt,
+        candidates_token_count=cand,
+        thoughts_token_count=thoughts,
+        cached_content_token_count=cached,
+    )
+
+
+def test_cost_no_cache_matches_design_formula() -> None:
+    # 1M prompt, 100k candidates, 50k thoughts, 0 cached on the pro model:
+    # in=1.25, out=10.00 → 1.25 + (0.15)*10 = 1.25 + 1.5 = 2.75
+    bd = usage_to_cost(_usage(1_000_000, 100_000, 50_000, 0), "gemini-3.1-pro-preview")
+    assert bd.cost_usd == pytest.approx(2.75)
+    assert bd.thoughts_tok == 50_000
+
+
+def test_cost_subtracts_cached_from_billable_input() -> None:
+    # 1M prompt of which 1M cached → billable input 0; cached billed at 0.13.
+    bd = usage_to_cost(_usage(1_000_000, 0, 0, 1_000_000), "gemini-3.1-pro-preview")
+    assert bd.cost_usd == pytest.approx(0.13)
+
+
+def test_none_token_counts_treated_as_zero() -> None:
+    bd = usage_to_cost(
+        SimpleNamespace(
+            prompt_token_count=None,
+            candidates_token_count=None,
+            thoughts_token_count=None,
+            cached_content_token_count=None,
+        ),
+        "gemini-3.5-flash",
+    )
+    assert bd.cost_usd == 0.0
+
+
+def test_ledger_writes_header_once_then_appends(tmp_path: Path) -> None:
+    path = tmp_path / "costs.csv"
+    row = LedgerRow(
+        phase="p",
+        stage="§6",
+        model="gemini-3.1-pro-preview",
+        prompt_tok=10,
+        candidates_tok=2,
+        thoughts_tok=1,
+        cached_tok=0,
+        cost_usd=0.5,
+        raised=3,
+    )
+    append_ledger_row(path, row)
+    append_ledger_row(path, row)
+    rows = list(csv.reader(path.read_text().splitlines()))
+    assert rows[0] == [
+        "timestamp",
+        "phase",
+        "stage",
+        "model",
+        "prompt_tok",
+        "candidates_tok",
+        "thoughts_tok",
+        "cached_tok",
+        "cost_usd",
+        "raised",
+    ]
+    assert len(rows) == 3  # header + 2 data rows
+    assert rows[1][1:4] == ["p", "§6", "gemini-3.1-pro-preview"]
