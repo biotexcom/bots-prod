@@ -80,6 +80,7 @@ def test_libs_mirror_files_present() -> None:
     for rel in (
         "llm/engine/pool.md",
         "llm/engine/surfaces.md",
+        "llm/gemini.md",
         "llm/mcp/surface-gate.md",
         "llm/mcp/tools/read-file-service.md",
         "middleware/dispatcher/logging-events.md",
