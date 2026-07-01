@@ -2563,3 +2563,20 @@ pass had punted to Execute:
 - [N/A] RELOCATIONS: N/A — no file is moved/renamed (all-new package + additive
   edits to config.py/pyproject.toml/two skills). Design §6 confirms "no file
   moves". The one new root file `.mcp.json` was grep-checked absent.
+- [x] OBSERVABILITY: PASS — verbose events specced across the package
+  (`gemini_client_built` · `gemini_tool_called` · `gemini_review_started`
+  w/ knobs+input sizes · `gemini_review_retry` · `gemini_brain_cache_created` ·
+  `gemini_review_completed` w/ verdict+severity breakdown+all token counts+cost ·
+  `gemini_review_failed`), flow_run_id-correlated, INFO on prod + full payload at
+  DEBUG; Task-7 test asserts the started/completed trio fires (Norms §Logging).
+- [x] ERROR-SURFACING: PASS — Task 8 `_attach_error_topic()` reuses
+  `setup_telegram_error_handler` so `gemini_review_failed` (error+code+status+kind)
+  reaches the Telegram error topic in prod/LAB (owner-MANDATORY); no-op on 0 ids;
+  both channels (topic + Claude-Code session). Tested (attach/no-op).
+- [x] GROUND-TRUTH: PASS — google-genai (v1.33), `mcp` (1.27.2), `.mcp.json`
+  format, and deepeval verified via context7 + `claude-code-guide` (pass 2, this
+  session): errors module (`APIError.code/.status`), native `HttpRetryOptions`,
+  `ThinkingLevel` enum, `response_json_schema` fallback, `.mcp.json` `type:stdio`,
+  deepeval Gemini-judge adapter — WHOLE surface, sources cited in "API-verification
+  pass 2". Only the not-yet-installed error-class constructor is re-checked in
+  Task 4 step 1 (explicitly flagged, the one legit Plan-unverifiable item).
