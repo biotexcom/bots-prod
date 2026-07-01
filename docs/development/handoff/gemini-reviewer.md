@@ -95,12 +95,17 @@ T9 context-cache (SEPARATE, after inline works) → T10 skill wiring (owner-sign
 - **quality-eval hits REAL LLMs:** `-m gemini_eval` suite EXCLUDED via `addopts`
   `... and not gemini_eval` (Task 2); deepeval imported LAZILY inside the test fn so default
   collection never imports it. CLI `-m gemini_eval` overrides addopts (last `-m` wins).
-- **error CHANNEL (owner-flagged):** the reviewer runs in a headless MCP subprocess OUTSIDE the bot
-  → `TelegramErrorHandler` is ABSENT, so failures do NOT reach the Telegram error topic. Owner-facing
-  channel = the Claude-Code SESSION («review skipped — reason», wiring §4.6d step 4) + the detailed
-  `gemini_review_failed` structured event (category+error+code+status+kind) on subprocess stderr.
-  Correct for an interactive dev tool. **FORK (Clarify #9): owner may later want failures mirrored
-  to the Telegram topic (unattended runs) — small add, deferred, not Phase 1.**
+- **error CHANNEL — OWNER DECIDED: route to the Telegram topic, MANDATORY** (Clarify #9). The MCP
+  subprocess is OUTSIDE the bot (no `TelegramErrorHandler` by default), so Task 8 adds
+  `_attach_error_topic()` = reuse `setup_telegram_error_handler(Bot(bot_token), error_topic_group_id,
+  error_topic_id)` (hooks root logger; no-op on 0 ids), called before `mcp.run()`. Failures now surface
+  in BOTH channels: the Claude-Code session banner (§4.6d step 4) AND the error topic (durable, fast
+  triage). `gemini_review_failed` carries category+error+code+status+kind.
+- **logging is VERBOSE by design** (owner: «много логинга не бывает»): events `gemini_client_built`,
+  `gemini_tool_called`, `gemini_review_started` (knobs+input sizes), `gemini_review_retry`,
+  `gemini_brain_cache_created`, `gemini_review_completed` (raised+verdict+severity breakdown+all
+  token counts+cost+ledger_path), `gemini_review_failed`; DEBUG-only full payload/raw. INFO on prod,
+  full text only at DEBUG (dev) to bound prod disk. Never log the SA key / bot token.
 - **ledger columns:** CSV has `raised` only; `confirmed`/`refuted` come from Claude's later prose
   verification → recorded in the hand-off, NOT the CSV. One row per response with `usage_metadata`.
 - **FastMCP source:** `from mcp.server.fastmcp import FastMCP` (mcp 1.27.2, installed). stdio.

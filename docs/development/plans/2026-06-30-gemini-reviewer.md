@@ -144,20 +144,45 @@ loop is PROSE, not a module.
   "log OR raise"). `_error_signal` feeds `classify_error` the APIError `.code` +
   `.status` (so "429"/"503"/"401" route precisely) or the message for non-API
   errors. NEVER `except Exception` broadly except at the single MCP-tool boundary.
-- **Structured logging** (logging.md): `review.py` emits
-  `gemini_review_started` (before the call) and `gemini_review_completed`
-  (`raised=len(findings)`, token counts, `cost_usd`) at INFO, with a per-call
-  `flow_run_id` bound via `structlog.contextvars.bind_contextvars`. These are NOT
-  under the bot-flow drift-lock (this is a dev tool, not a registered bot flow) —
-  no `test_*_flow` enumeration change needed.
+- **Logging — VERBOSE by design (logging.md: "много логинга не бывает").** Every
+  meaningful step emits a structured event so a dev can reconstruct — in BOTH dev
+  and prod — exactly how a run behaved and pinpoint a failure fast. A per-call
+  `flow_run_id` (`structlog.contextvars.bind_contextvars`) correlates them all.
+  Emit at INFO (visible on prod); put only the FULL payloads at DEBUG (dev-only,
+  so prod disk survives — logging.md r6 + docker rotation). Required events:
+  - `gemini_client_built` — project, location, model (NEVER the creds path/key).
+  - `gemini_tool_called` (MCP entry) — phase, stage, `doc_len`, `diff_len`,
+    `rules_len`, `self_review_len` (char counts, not the text at INFO).
+  - `gemini_review_started` — model, `thinking_level`, `temperature`,
+    `max_output_tokens`, `cached` (bool), the four input char counts.
+  - `gemini_review_retry` — on each schema-parse retry: `attempt`, why.
+  - `gemini_brain_cache_created` — cache name + ttl (Task 9).
+  - `gemini_review_completed` — `raised`, `verdict`, severity breakdown
+    (`critical`/`warning`/`suggestion` counts), `prompt_tok`, `candidates_tok`,
+    `thoughts_tok`, `cached_tok`, `cost_usd`, `ledger_path`.
+  - `gemini_review_failed` — category + `error` + `code` + `status` + `kind`.
+  - DEBUG-only: `gemini_review_payload` (full assembled `contents`) +
+    `gemini_review_raw` (full `resp.text`) — for deep local debugging.
+  These are NOT under the bot-flow drift-lock (dev tool, not a registered bot
+  flow) — no `test_*_flow` change; but a task test asserts the `started`/
+  `completed`/`failed` trio fires (below).
+- **Errors → Telegram error topic (MANDATORY — owner: fast detection + fix).**
+  The MCP server process ATTACHES the SAME `setup_telegram_error_handler(bot,
+  settings.error_topic_group_id, settings.error_topic_id)` the bot uses (it hooks
+  the ROOT logger, so every `logger.error` — incl. `log_claude_error` /
+  `gemini_review_failed` — is forwarded to the topic). Reuse verbatim (no fork).
+  No-op when the topic ids are 0 (test/unconfigured). Result: a failed review is
+  visible in TWO channels — the Claude-Code session banner (immediate, §4.6d
+  step 4) AND the error topic (durable, triageable later). Built in Task 8.
 - **Ledger** (design §4.4): one row per response carrying `usage_metadata`; a
   retried non-billed failure writes NO row (no double-count). Columns:
   `timestamp,phase,stage,model,prompt_tok,candidates_tok,thoughts_tok,cached_tok,
   cost_usd,raised`. `cost.py` writes the header iff the file is absent, then
   appends. All values are internal/controlled → CSV-injection rule (security.md
   §1) is N/A.
-- **No PII/secrets in logs or ledger** — token counts + USD only; never the doc
-  text, the rules, or the SA key.
+- **No secrets in logs/ledger** — NEVER the SA key / creds path / bot token. The
+  design docs (our own, no PHI) may appear at DEBUG (full payload) but at INFO
+  only their sizes — keeps prod logs bounded.
 - **CODE seam is small:** the only Python deliverables are `libs/llm/gemini/**` +
   tests. Steps 1/3/4/5 of §4.6 (package/verify/synthesize/owner-decide) are skill
   PROSE (Task 10) with NO unit tests.
@@ -213,25 +238,17 @@ loop is PROSE, not a module.
    used by the opt-in eval (Task 11). → **Resolution:** add it in Task 11 (where
    first used), in the `dev` group per the design. Every prior task installs only
    `google-genai`.
-9. **Error channel — do failures reach the Telegram error topic?** Design §4.6b
-   says "reuse `log_claude_error`", which in the BOT routes to the error topic via
-   `TelegramErrorHandler`. But this reviewer runs in a **headless MCP subprocess
-   spawned by Claude-Code, OUTSIDE the bot process** — `TelegramErrorHandler` is
-   attached only in `main.py`'s lifespan, so it is ABSENT here. → **Resolution
-   (owner-confirm):** failures do NOT reach the Telegram topic; the owner-facing
-   channel is the **Claude-Code session itself** — the wiring text (§4.6d step 4)
-   makes Claude note "Gemini review skipped — <reason>" to the owner, who is
-   present during a design/plan run, and the `gemini_review_failed` structured
-   event (category + `error` + `code`/`status` + `kind`) lands on the subprocess
-   stderr Claude-Code captures. This is the RIGHT channel for an interactive dev
-   tool (immediate, in-context) — routing dev-tool failures into the PROD error
-   topic would be noise the owner isn't watching during a dev cycle. `log_claude_
-   error` is still reused for the SAME classification/log shape (DRY), it just
-   doesn't reach the topic in this process. **FORK for the owner:** if you DO want
-   gemini failures mirrored to the Telegram error topic (e.g. for future
-   unattended/nightly runs), that is a small add — post to the topic from the MCP
-   process with the bot token — but it's deferred, not built in Phase 1. Flagged,
-   your call.
+9. **Error channel — reach the Telegram error topic?** The reviewer runs in a
+   headless MCP subprocess OUTSIDE the bot, so `TelegramErrorHandler` (attached
+   only in `main.py`) is ABSENT by default → a naive `log_claude_error` would NOT
+   reach the topic. → **Resolution (OWNER DECIDED 2026-07-01): route to the topic
+   — MANDATORY.** The MCP server process attaches the SAME
+   `setup_telegram_error_handler(bot, settings.error_topic_group_id,
+   settings.error_topic_id)` the bot uses (Task 8), so every `logger.error` /
+   `gemini_review_failed` is forwarded to the error topic for fast detection + fix
+   — no-op when the topic ids are 0. Failures are visible in BOTH channels: the
+   Claude-Code session banner (immediate, §4.6d step 4) AND the error topic
+   (durable). This overrides the earlier "session-only" lean.
 
 ## §2 Skill audit trail (read / skip — grounded, not memory)
 
@@ -843,10 +860,13 @@ import asyncio
 import os
 from typing import Final
 
+import structlog
 from google import genai
 from google.genai import types
 
 from libs.core.config import Settings
+
+logger = structlog.get_logger(__name__)
 
 # One reviewer call per phase; a bare semaphore is enough for a single
 # consumer. Do NOT copy ClaudePool — mirror it only at a 3rd consumer (YAGNI).
@@ -880,6 +900,13 @@ def build_gemini_client(settings: Settings) -> genai.Client:
     # source (the config) drives the credential path.
     os.environ["GOOGLE_APPLICATION_CREDENTIALS"] = (
         settings.google_application_credentials
+    )
+    # Log the build (NEVER the creds path/key) so a dev sees the client is up.
+    logger.info(
+        "gemini_client_built",
+        project=settings.gemini_project,
+        location=settings.gemini_location,
+        model=settings.gemini_model,
     )
     return genai.Client(
         vertexai=True,
@@ -1361,6 +1388,23 @@ async def test_happy_path_returns_result_and_writes_ledger(
     assert client.aio.models.generate_content.await_count == 1
 
 
+async def test_happy_path_emits_started_and_completed(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from unittest.mock import MagicMock
+
+    log = MagicMock()
+    monkeypatch.setattr(review_mod, "logger", log)
+    client = _client([_resp(_result())])
+    await gemini_review(
+        _INP, client=client, config=GeminiConfig(), model=_MODEL,
+        ledger_path=tmp_path / "c.csv", phase="ph", stage="§6", brain="BRAIN",
+    )
+    events = [c.args[0] for c in log.info.call_args_list]
+    assert "gemini_review_started" in events
+    assert "gemini_review_completed" in events
+
+
 async def test_none_parsed_retries_then_raises(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -1429,6 +1473,7 @@ owner-decide) is Claude-Code skill prose, not code."""
 from __future__ import annotations
 
 import uuid
+from collections import Counter
 from pathlib import Path
 
 import stamina
@@ -1559,7 +1604,21 @@ async def gemini_review(
         cached_content=cached_content,
     )
     contents = build_contents(inp)
-    logger.info("gemini_review_started", phase=phase, stage=stage, model=model)
+    logger.info(
+        "gemini_review_started",
+        phase=phase,
+        stage=stage,
+        model=model,
+        thinking_level=config.thinking_level,
+        temperature=config.temperature,
+        max_output_tokens=config.max_output_tokens,
+        cached=cached_content is not None,
+        doc_len=len(inp.document),
+        diff_len=len(inp.diff),
+        rules_len=len(inp.rules),
+        self_review_len=len(inp.self_review),
+    )
+    logger.debug("gemini_review_payload", contents=contents)
 
     # Transient HTTP (408/429/5xx) is retried NATIVELY by the SDK (client
     # http_options, Task 4). Here we retry ONLY a bad parse: a 200 whose JSON
@@ -1570,8 +1629,10 @@ async def gemini_review(
             resp = await client.aio.models.generate_content(  # type: ignore[attr-defined]
                 model=model, contents=contents, config=gen_config
             )
+        logger.debug("gemini_review_raw", raw=getattr(resp, "text", None))
         parsed = resp.parsed
         if parsed is None:
+            logger.warning("gemini_review_retry", reason="unparseable_response")
             raise GeminiSchemaError("Gemini returned no parseable ReviewResult")
         return parsed, resp.usage_metadata
 
@@ -1609,14 +1670,22 @@ async def gemini_review(
             raised=len(result.findings),
         ),
     )
+    sev = Counter(f.severity for f in result.findings)
     logger.info(
         "gemini_review_completed",
         phase=phase,
         stage=stage,
         raised=len(result.findings),
-        cost_usd=breakdown.cost_usd,
+        verdict=result.verdict,
+        critical=sev["critical"],
+        warning=sev["warning"],
+        suggestion=sev["suggestion"],
         prompt_tok=breakdown.prompt_tok,
+        candidates_tok=breakdown.candidates_tok,
         thoughts_tok=breakdown.thoughts_tok,
+        cached_tok=breakdown.cached_tok,
+        cost_usd=breakdown.cost_usd,
+        ledger_path=str(ledger_path),
     )
     return result
 ```
@@ -1654,11 +1723,13 @@ neither-set config raises `ValueError`.
 
 **Interfaces:**
 - Consumes: everything from Tasks 1–7 + `build_gemini_client` + `_read_brain` +
-  `get_settings`.
+  `get_settings` + `setup_telegram_error_handler` (`libs/telegram/
+  telegram_error_handler.py`) + `aiogram.Bot`.
 - Produces: `async def run_review(document, diff, rules, self_review, *,
   phase="", stage="") -> ReviewResult` (the directly-testable core the FastMCP
-  tool wraps); a module-level `mcp = FastMCP("gemini-reviewer")` with the
-  `gemini_review` tool registered.
+  tool wraps); `_attach_error_topic() -> None` (routes ERROR+ to the Telegram
+  topic; no-op on 0 ids); a module-level `mcp = FastMCP("gemini-reviewer")` with
+  the `gemini_review` tool registered.
 
 - [ ] **Step 1: Write the failing test** — `test_mcp_server.py`
 
@@ -1737,7 +1808,46 @@ def test_tool_is_registered_on_the_server() -> None:
     # Claude-Code can call it.
     names = {t.name for t in mcp_server.mcp._tool_manager.list_tools()}  # noqa: SLF001
     assert "gemini_review" in names
+
+
+def test_attach_error_topic_noop_when_unconfigured(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    called: list[object] = []
+    monkeypatch.setattr(
+        mcp_server, "setup_telegram_error_handler",
+        lambda *a, **k: called.append(a),
+    )
+    monkeypatch.setattr(
+        mcp_server, "get_settings",
+        lambda: SimpleNamespace(
+            error_topic_group_id=0, error_topic_id=0, bot_token="x"
+        ),
+    )
+    mcp_server._attach_error_topic()  # noqa: SLF001
+    assert called == []  # 0 ids → no handler attached
+
+
+def test_attach_error_topic_attaches_when_configured(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    seen: dict[str, object] = {}
+    monkeypatch.setattr(mcp_server, "Bot", lambda token: f"bot:{token}")
+    monkeypatch.setattr(
+        mcp_server, "setup_telegram_error_handler",
+        lambda bot, gid, tid: seen.update(bot=bot, gid=gid, tid=tid),
+    )
+    monkeypatch.setattr(
+        mcp_server, "get_settings",
+        lambda: SimpleNamespace(
+            error_topic_group_id=111, error_topic_id=222, bot_token="TKN"
+        ),
+    )
+    mcp_server._attach_error_topic()  # noqa: SLF001
+    assert seen == {"bot": "bot:TKN", "gid": 111, "tid": 222}
 ```
+
+(add `from types import SimpleNamespace` to this test file's imports.)
 
 - [ ] **Step 2: Run — expect FAIL**
 
@@ -1757,6 +1867,8 @@ from __future__ import annotations
 from functools import lru_cache
 from pathlib import Path
 
+import structlog
+from aiogram import Bot
 from mcp.server.fastmcp import FastMCP
 
 from libs.core.config import get_settings
@@ -1768,8 +1880,25 @@ from libs.llm.gemini.config import GeminiConfig
 # shadow it and make run_review call the tool wrapper (infinite recursion).
 from libs.llm.gemini.review import gemini_review as _run_gemini_review
 from libs.llm.gemini.schema import ReviewInput, ReviewResult
+from libs.telegram.telegram_error_handler import setup_telegram_error_handler
+
+logger = structlog.get_logger(__name__)
 
 mcp = FastMCP("gemini-reviewer")
+
+
+def _attach_error_topic() -> None:
+    """Route this subprocess's ERROR+ logs to the SAME Telegram error topic the
+    bot uses, so a failed review is visible for fast triage (owner: MANDATORY).
+    Reuses setup_telegram_error_handler (hooks the root logger); it no-ops when
+    the topic ids are 0 (test/unconfigured). Best-effort — a dev tool."""
+    settings = get_settings()
+    if not settings.error_topic_group_id or not settings.error_topic_id:
+        return
+    bot = Bot(token=settings.bot_token)
+    setup_telegram_error_handler(
+        bot, settings.error_topic_group_id, settings.error_topic_id
+    )
 
 
 @lru_cache(maxsize=1)
@@ -1793,6 +1922,15 @@ async def run_review(
 ) -> ReviewResult:
     """The testable core: assemble ReviewInput + inject deps + delegate."""
     settings = get_settings()
+    logger.info(
+        "gemini_tool_called",
+        phase=phase,
+        stage=stage,
+        doc_len=len(document),
+        diff_len=len(diff),
+        rules_len=len(rules),
+        self_review_len=len(self_review),
+    )
     return await _run_gemini_review(
         ReviewInput(
             document=document, diff=diff, rules=rules, self_review=self_review
@@ -1824,6 +1962,7 @@ async def gemini_review(
 
 
 if __name__ == "__main__":
+    _attach_error_topic()  # ERROR+ → Telegram error topic (owner: MANDATORY)
     mcp.run()
 ```
 
@@ -1871,12 +2010,17 @@ git commit -m "feat(gemini): stdio MCP server + .mcp.json (gemini_review tool)"
 ```
 
 **Definition of Done:** `run_review` builds the right `ReviewInput`, injects the
-brain + client + model + ledger path, and returns the delegate's `ReviewResult`;
-a `GeminiReviewError` propagates (so Claude-Code notes "skipped"); `.mcp.json`
-registers the stdio server with the exact command/args; the `gemini_review` tool
-is registered on `mcp`.
+brain + client + model + ledger path, logs `gemini_tool_called`, and returns the
+delegate's `ReviewResult`; a `GeminiReviewError` propagates (so Claude-Code notes
+"skipped"); `.mcp.json` registers the stdio server (`type:stdio` + exact
+command/args); the `gemini_review` tool is registered on `mcp`;
+`_attach_error_topic` attaches the handler when topic ids are set and no-ops on 0
+(so `gemini_review_failed` reaches the Telegram error topic in prod/LAB — owner
+MANDATORY).
 
-**Risk/rollback:** new files; `git rm` to revert.
+**Risk/rollback:** new files; `git rm` to revert. `_attach_error_topic` is
+best-effort (a Telegram-send failure must never crash the reviewer — the
+underlying `TelegramErrorHandler` already fire-and-forgets).
 
 ---
 
