@@ -127,10 +127,13 @@ async def worker_db_url(
     marker = tmp_path_factory.getbasetemp().parent / "pg_template_built"
     try:
         admin = await asyncpg.connect(admin_dsn)
-    except (OSError, asyncpg.PostgresError):
-        pytest.skip(
-            "test-PG :5433 is down — bring up deployment/dev/compose.test.yaml"
-        )
+    except OSError:
+        # OSError (ConnectionRefused / gaierror / timeout) == the container is
+        # genuinely down/unreachable -> skip cleanly. Auth/catalog errors
+        # (asyncpg.PostgresError, e.g. wrong password or a missing maintenance
+        # DB) are MISCONFIG, not "down": let them propagate loudly so the dev
+        # fixes .env.test instead of chasing a misleading "container down" skip.
+        pytest.skip("test-PG :5433 is down — bring up deployment/dev/compose.test.yaml")
     db = "bots_test" if worker_id == "master" else f"bots_test_{worker_id}"
     try:
         await admin.execute("SELECT pg_advisory_lock($1)", _TEMPLATE_LOCK)
