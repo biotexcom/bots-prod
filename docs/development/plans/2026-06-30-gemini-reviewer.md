@@ -68,7 +68,10 @@ v1.33, 2026-07-01):**
   is an **enum** (`ThinkingLevel.HIGH/LOW`), NOT a string — a str won't reliably
   coerce, so map the config str → enum in review.py.
 - Safety: `safety_settings=[types.SafetySetting(category="HARM_CATEGORY_*",
-  threshold="BLOCK_NONE")]`. `BLOCK_NONE` is the universal OFF threshold.
+  threshold="BLOCK_NONE")]`. `HarmBlockThreshold` values (context7): BLOCK_*,
+  `BLOCK_NONE`, and `OFF`. `BLOCK_NONE` (don't block) is the safe universal choice;
+  `OFF` fully disables the classifier but some categories may reject it → keep
+  `BLOCK_NONE`.
 - Usage: `resp.usage_metadata` fields `prompt_token_count`,
   `candidates_token_count` (EXCLUDES thoughts), `thoughts_token_count`,
   `cached_content_token_count`, `total_token_count`.
@@ -1995,11 +1998,11 @@ it once. `CLAUDE_PROJECT_DIR` is auto-set in the spawned server's env.
 - [ ] **Step 5: Run — expect PASS**
 
 Run: `pytest tests/libs/llm/gemini/test_mcp_server.py -q`
-Expected: PASS. If `mcp._tool_manager.list_tools()` differs across mcp 1.27,
-introspect the installed API: `uv run python -c "from mcp.server.fastmcp import
-FastMCP; m=FastMCP('x'); print([a for a in dir(m) if 'tool' in a.lower()])"` and
-adjust the assertion to the real accessor (the tool-registration fact is what
-matters).
+Expected: PASS. `mcp._tool_manager.list_tools()` is VERIFIED against the INSTALLED
+`mcp` 1.27.2 (introspected this session): it returns Tool objects with `.name`,
+and a Pydantic-typed tool return makes FastMCP emit an `output_schema` (typed
+`structuredContent`) — so annotating the tool `-> ReviewResult` is correct.
+`mcp.run()` defaults to `transport="stdio"` (verified) — no arg needed.
 
 - [ ] **Step 6: Commit**
 
@@ -2038,6 +2041,16 @@ underlying `TelegramErrorHandler` already fire-and-forgets).
 Rationale (hand-off gotcha): caching MOVES the brain into the cache and DROPS the
 inline `system_instruction`; passing both is an API error. This is a cost
 optimization, not on the critical path — land it only after Tasks 1–8 are green.
+
+**VIABILITY CHECK FIRST (GROUND-TRUTH re-sweep finding).** Gemini context caching
+has a MODEL-SPECIFIC MINIMUM token count (context7: cache examples cache large
+PDFs; the API rejects caches below the floor). The reviewer brain (§4.2) is tiny
+(~1 KB, likely < the minimum) → `caches.create` may 400 «content too small».
+BEFORE building this task, verify the current minimum for `gemini-3.1-pro-preview`
+and measure the brain's token count. **If the brain is under the floor, SKIP this
+task entirely** — the inline path (Task 7) is the permanent baseline and always
+works; caching a sub-floor brain saves nothing. Only build Task 9 if the brain
+clears the minimum. Log the decision either way (no silent skip).
 
 - [ ] **Step 1: Write the failing test** — `test_cache.py`
 
@@ -2362,9 +2375,13 @@ Expected: 3 tests collected (one per fixture) — proving the opt-in path works.
   `deepeval.models.DeepEvalBaseLLM` subclass. Because we have no OpenAI key,
   write a SMALL `GeminiFlashJudge(DeepEvalBaseLLM)` adapter (in the test module or
   a `tests/libs/llm/gemini/judge.py`) that wraps the SAME Vertex client on
-  `gemini-3.5-flash` and implements `generate`/`a_generate`/`get_model_name`, then
-  pass `model=GeminiFlashJudge()` to `GEval`. This is REAL extra work (~30 lines),
-  not a config line — flagged honestly. The judge call bills the Flash tier. This
+  `gemini-3.5-flash`. VERIFIED interface (context7/deepeval docs):
+  `from deepeval.models.base_model import DeepEvalBaseLLM`, implement ALL FOUR —
+  `get_model_name() -> str`, `load_model()` (returns the model obj),
+  `generate(prompt: str) -> str`, `async a_generate(prompt: str) -> str` — then
+  pass `model=GeminiFlashJudge(...)` to `GEval`. This is REAL extra work (~30
+  lines), not a config line — flagged honestly. The judge call bills the Flash
+  tier. This
   whole task runs only post-GCP-runbook (needs Vertex creds), so it does not gate
   the mocked fast suite.
 
@@ -2516,6 +2533,33 @@ module (the loop is skill prose).
   §3 deep-research pointer` is soft (~30-40/100 followed) — `/harden-skill
   dev-design` would make it a ledger step.
 
+## API-verification pass 3 (full GROUND-TRUTH re-sweep, 2026-07-01)
+
+Owner-requested exhaustive re-sweep of the WHOLE external surface for EVERY named
+dep — not just the primary. New ground-truth closed:
+- **`mcp` 1.27.2 introspected LIVE (installed pkg):** `_tool_manager.list_tools()`
+  returns Tool objects with `.name`; a Pydantic return emits `output_schema`
+  (typed `structuredContent`); `run()` defaults to stdio. Task 8 hedge dropped.
+- **`genai.Client(http_options=types.HttpOptions(...))` CONFIRMED** (context7 —
+  the api_version example) → the Task-4 native-retry wiring is valid at client init.
+- **`ThinkingLevel` = MINIMAL/LOW/MEDIUM/HIGH** (context7) → `HIGH` valid; the
+  config-str→enum map is correct. Caveat: `thinking_config` errors on a model that
+  doesn't support thinking → design asserts 3.1 Pro does; safe-degrades if not.
+- **`HarmBlockThreshold`** values incl. `BLOCK_NONE` + `OFF` (context7) → keep
+  `BLOCK_NONE`.
+- **`caches.create`** signature confirmed BUT context caching has a MODEL-MINIMUM
+  token floor → the tiny reviewer brain may be un-cacheable → Task 9 gets a
+  viability check + skip-if-under-floor (see Task 9).
+- **deepeval custom judge:** `DeepEvalBaseLLM` needs FOUR methods
+  (`get_model_name`/`load_model`/`generate`/`a_generate`), import
+  `deepeval.models.base_model` (WebFetch) → Task 11 corrected (was missing
+  `load_model`).
+
+Remaining Plan-unverifiable (mitigated, the ONE legit Execute-smoke item): whether
+Vertex populates `resp.parsed` for the NESTED `ReviewResult` (list[Finding] +
+Literals) — context7 only shows flat examples. Mitigation stands: `response_json_
+schema` fallback + None-parse retry + safe-400 skip-with-banner.
+
 ## API-verification pass 2 (post-Plan hardening, 2026-07-01)
 
 A second targeted context7 + `claude-code-guide` pass closed the gaps the first
@@ -2573,10 +2617,14 @@ pass had punted to Execute:
   `setup_telegram_error_handler` so `gemini_review_failed` (error+code+status+kind)
   reaches the Telegram error topic in prod/LAB (owner-MANDATORY); no-op on 0 ids;
   both channels (topic + Claude-Code session). Tested (attach/no-op).
-- [x] GROUND-TRUTH: PASS — google-genai (v1.33), `mcp` (1.27.2), `.mcp.json`
-  format, and deepeval verified via context7 + `claude-code-guide` (pass 2, this
-  session): errors module (`APIError.code/.status`), native `HttpRetryOptions`,
-  `ThinkingLevel` enum, `response_json_schema` fallback, `.mcp.json` `type:stdio`,
-  deepeval Gemini-judge adapter — WHOLE surface, sources cited in "API-verification
-  pass 2". Only the not-yet-installed error-class constructor is re-checked in
-  Task 4 step 1 (explicitly flagged, the one legit Plan-unverifiable item).
+- [x] GROUND-TRUTH: PASS — WHOLE external surface proven across THREE passes
+  (context7 + `claude-code-guide` + LIVE introspection of installed `mcp`), sources
+  cited in "API-verification pass 2/3": google-genai errors (`APIError.code/
+  .status`), native `HttpRetryOptions` + `genai.Client(http_options=)`,
+  `ThinkingLevel` MINIMAL/LOW/MEDIUM/HIGH, `HarmBlockThreshold` incl OFF,
+  `caches.create` (+ min-token floor → Task-9 viability check),
+  `response_json_schema` fallback; `mcp` `_tool_manager.list_tools()` + Pydantic
+  `output_schema` + stdio default; `.mcp.json` `type:stdio`; deepeval
+  `DeepEvalBaseLLM` 4-method judge. Two mitigated Execute-smoke items, explicitly
+  flagged: nested `resp.parsed` on Vertex, and the not-yet-installed error-class
+  constructor (Task 4 step 1) — the only genuinely Plan-unverifiable facts.
