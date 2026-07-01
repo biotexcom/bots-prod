@@ -10,7 +10,7 @@ TDD tasks, spec-coverage map, `## Self-verify (gate — Plan)` block at the end)
 ## Checklist
 - [x] Design · commit `ecabd3f8`
 - [x] Plan · commit `53a86c86`
-- [ ] Execute · commit `<hash>`
+- [x] Execute · commit `978b941d` (T1–T13 across `0d47f4b2..978b941d`; Task 9 SKIPPED)
 - [ ] Post-work · commit `<hash>`
 
 ## WHAT this phase is
@@ -35,25 +35,26 @@ skip-on-failure. A dev tool only — NOT wired into the bot.
 - **Phase 1 ships NO Dishka provider, no `main.py` touch** — dev tool only; bot wiring is Phase 3.
 - **Research helper deferred** to a fast-follow (§7) — NOT built in Phase 1; Plan does not write it.
 
-## SCOPE of next step (Execute)
-Implement the 13 plan tasks IN ORDER, TDD, one green+committed task at a time (`dev-execute`).
-Build order (plan-confirmed): T1 schema → T2 settings/env/marker/gitignore → T3 config → T4
-google-genai dep + client → T5 cost → T6 brain → T7 review call → T8 MCP server + `.mcp.json` →
-T9 context-cache (SEPARATE, after inline works) → T10 skill wiring (owner-signed) → T11 opt-in
-`-m gemini_eval` + deepeval → T12 system spec → T13 GCP runbook. Fast suite:
-`pytest tests/libs/llm/gemini/ -q`. Run `/lint` (ruff + mypy --strict) on changed files.
+## SCOPE of next step (Post-work)
+Execute is DONE — all code shipped on `master` (T1–T13, Task 9 SKIPPED). Post-work is the
+strict sequential quality gate (`dev-post-work`): run `/lint` → `/test-quality` → `/audit` (+
+the other pre-deploy audits the skill sequences) over the phase diff, fix every finding, then
+`/pr-review-toolkit:review-pr` (the ONE allowed subagent use), then close the phase (delete this
+hand-off + plan + backlog row; the design SURVIVES — restructure-finalize is a later phase, but
+this gemini design has no further phase, so it too can go at THIS Post-work — confirm against the
+backlog). Fast suite: `pytest tests/libs/llm/gemini/ -q` (40, ~9s); regression: `pytest tests/libs/ -q`
+(1005). **Do NOT deploy** (feedback: hand-off ≠ deploy authorization). The real MCP call + eval
+need the owner's GCP runbook (`scripts/gemini-reviewer-setup.md`) first — Post-work does NOT run them.
 
-## READ-FIRST (Execute session)
-1. `docs/development/plans/2026-06-30-gemini-reviewer.md` — the PLAN (full code per task,
-   run/expected, DoD). Its **Clarify log** carries 8 resolved design gaps and its **§2 skill audit
-   trail** the read/skip list — do not re-derive.
-2. `docs/development/plans/2026-06-30-gemini-reviewer-design.md` — the spec behind each task
-   (§4.2 brain verbatim, §4.6d wiring verbatim).
-3. `.claude/rules/process.md` + the `dev-execute` skill — read in full before acting.
-4. Reuse targets already located (do NOT rebuild): `_read_brain()`
-   `libs/llm/engine/claude_process_manager.py:75`; `classify_error`/`log_claude_error`
-   `libs/templates/claude_banners.py:97,49`; `Settings` `libs/core/config.py:62`; `InfraError`
-   `libs/core/errors.py`; test idiom in `tests/libs/llm/engine/test_document_reader.py`.
+## READ-FIRST (Post-work session)
+1. `.claude/rules/process.md` + the `dev-post-work` skill — the exact audit sequence + phase-close.
+2. `docs/system/libs/llm/gemini.md` — the shipped technical spec (module map, flows, invariants);
+   the single source of truth for what landed.
+3. `docs/development/plans/2026-06-30-gemini-reviewer.md` — the PLAN, now carrying 4 Execute
+   divergence notes (Task 2 env-leak, Task 7 classify_error, Task 9 SKIP, Task 11 deepeval plugin)
+   + the Task-9 SKIP block. The design doc is the decision record behind it.
+4. The shipped code: `libs/llm/gemini/{schema,config,client,cost,review,mcp_server}.py` +
+   `ai/surfaces/gemini-reviewer/CLAUDE.md` + `.mcp.json` + `tests/libs/llm/gemini/`.
 
 ## GOTCHAS (Plan-confirmed + newly discovered)
 - **CODE vs PROSE (the #1 trap):** §4.6 steps 1/3/4/5 are skill PROSE (Task 10) — NOT a module.
@@ -122,6 +123,39 @@ T9 context-cache (SEPARATE, after inline works) → T10 skill wiring (owner-sign
 - **Vertex setup is owner-manual** (Task 13 runbook) — NOT code. The eval + a real MCP call need
   the owner to run the runbook first (GCP project + SA key + `.env`).
 
+## GOTCHAS — discovered during Execute (Post-work must know)
+- **google-genai 2.10.0 installed** (plan verified 1.33 — a MAJOR bump). Full surface this code uses
+  was re-verified LIVE on 2.10.0 and is intact: `errors.APIError/.code/.status/.message`,
+  `HttpOptions.retry_options`/`HttpRetryOptions`, `Client(vertexai/project/location/http_options)`,
+  `GenerateContentConfig` incl. `response_json_schema`, `ThinkingLevel.HIGH`, `SafetySetting`,
+  `CreateCachedContentConfig`. No code change needed.
+- **Divergence #1 (Task 2):** `tests/conftest.py:17` `load_dotenv(.env.test, override=True)` leaks
+  `.env.test` into `os.environ`; pydantic reads it even with `_env_file=None`. The defaults test
+  `monkeypatch.delenv`s `GEMINI_PROJECT`/`GOOGLE_APPLICATION_CREDENTIALS`. Committed `c3f28fa5`.
+- **Divergence #2 (Task 7):** `classify_error` is NOT module-level — it is
+  `ClaudeBannerTemplates.classify_error` (staticmethod, `claude_banners.py:97`). review.py calls it
+  that way (matches `document_reader.py:107`); `log_claude_error` IS module-level (patchable).
+  Committed `01f599fe`.
+- **Divergence #3 (Task 9 SKIPPED):** the reviewer brain is ~470 tokens (1881 chars) — far under
+  every Gemini explicit-cache floor (≥1,024). `caches.create` would 400 «content too small»; caching
+  saves ~$0.0006/call. Inline `system_instruction` (Task 7/8) is the permanent baseline.
+  `ensure_brain_cache` + cached-path do NOT exist in code. Committed `c88490f0`.
+- **Divergence #4 (Task 11 — REGRESSION caught + fixed):** `deepeval` registers a `pytest11` plugin
+  (`deepeval.plugins.plugin`) that pytest auto-loads at startup; importing deepeval calls
+  `load_dotenv()` on the repo-root **prod `.env`** → leaks `TELEGRAM_WEBHOOK_IP` into `os.environ` →
+  broke `test_infra_provider` webhook-default test. FIX: `-p no:deepeval` in `pyproject.toml`
+  `addopts`. The opt-in eval imports deepeval LAZILY, so it still collects/runs. Committed `978b941d`.
+  ⚠️ **Watch:** any NEW test that imports deepeval at MODULE top would re-import the lib and re-pollute
+  — keep deepeval imports inside the eval fn.
+- **deepeval 4.0.7 API:** use `SingleTurnParams` (it DEPRECATES `LLMTestCaseParams`). Judge =
+  `tests/libs/llm/gemini/judge.py::GeminiFlashJudge(DeepEvalBaseLLM)`, 4 methods, 2 unavoidable
+  `type: ignore`s (partially-typed base: `no-untyped-call` on subclassing, `override` on `load_model`).
+- **PyCharm IDE MCP is NOT connected** on this LAB/SSH box → `/lint`'s getDiagnostics step is a no-op;
+  ruff + mypy are the authoritative gates (both clean across the whole diff).
+- **Remaining Execute-smoke (post-GCP, owner):** whether Vertex populates `resp.parsed` for the NESTED
+  `ReviewResult` — mitigated by the `response_json_schema` fallback comment in `build_generate_config`
+  + None-parse retry + safe-400 skip. Confirm on the first real LAB call.
+
 ## ⚠️ Owner — proposals (noticed this session)
 - **`deep-research` is fragile under load** — both full workflow runs (100+ agents, ~2.6M tok each)
   died on a shared API rate-limit at the verify step; only search/extract survived. Consider a lighter
@@ -139,14 +173,25 @@ T9 context-cache (SEPARATE, after inline works) → T10 skill wiring (owner-sign
 - **(Plan) design §4.8 omits the reviewer brain-dir setting** — the plan adds
   `gemini_reviewer_project_path` (Clarify #2) to make the brain locatable via `_read_brain`. Minor
   design gap, filled by convention; noted so the design record stays honest.
+- **(Execute) `_PRICING` values are DATED placeholders** — `gemini-3.1-pro-preview` = (1.25, 10.00,
+  0.13), `gemini-3.5-flash` = (0.30, 2.50, 0.03) per 1M tok, from the design. Verify against the REAL
+  Vertex pricing page when you run the GCP runbook (`scripts/gemini-reviewer-setup.md`); the cost
+  MATH is tested, the RATES are a one-line `PRICING` edit in `libs/llm/gemini/config.py`.
+- **(Execute) heavy test-only deps can auto-load pytest plugins that pollute env** — `deepeval`'s
+  plugin `load_dotenv`-ed the prod `.env` into `os.environ` at pytest startup (fixed via
+  `-p no:deepeval`). If more such deps are added, watch for the same footgun; a project-level
+  `-p no:<plugin>` habit or a PYTEST autoload guard could be worth a rule. Propose only.
 
 ## NEXT
-**Execute** — invoke `dev-execute`, implement the 13 plan tasks in order (TDD, one green+committed
-task at a time), run `/lint` on changed files, then update this hand-off (`NEXT: Post-work`) + backlog,
-commit, `/clear`. Task 10 edits the two owner-governed skills — sign-off is GRANTED (design §7); no
-further ask. Do NOT deploy (feedback: hand-off ≠ deploy authorization).
+**Post-work** — invoke `dev-post-work`: run the sequential audit chain (`/lint` → `/test-quality`
+→ `/audit` + the rest the skill sequences) over the phase diff, fix every finding, then
+`/pr-review-toolkit:review-pr` (the one allowed subagent). Then close the phase (delete hand-off +
+plan + backlog row; the design too if no later phase references it — check the backlog). Commit
+(pre-authorized), `/clear`. **Do NOT deploy** and **do NOT run real Vertex calls/eval** (needs the
+owner's GCP runbook first).
 
-## OUT of scope (Plan must not pull in)
-Code-diff review · bot-runtime vision (lab/УЗИ) · Level-3 debate · per-perspective fan-out · the
-grounded-research helper · ANY Dishka provider / `main.py` wiring · sending PHI · building the GCP
-setup as code (owner-manual runbook).
+## OUT of scope (Post-work must not do)
+Deploy (`git merge master → main` / push) · run the real `gemini_review` MCP call or `-m gemini_eval`
+(needs owner GCP setup) · re-open any Execute divergence · build the deferred fast-follows (research
+helper · code-diff · bot vision · Level-3 debate · context cache) · any Dishka provider / `main.py`
+wiring (Phase-3 scope) · edit the deepeval-plugin fix without re-checking `test_infra_provider`.
