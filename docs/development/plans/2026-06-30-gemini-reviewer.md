@@ -2048,7 +2048,24 @@ underlying `TelegramErrorHandler` already fire-and-forgets).
 
 ---
 
-### Task 9: Context-cache optimization (separate — AFTER the inline path works)
+### Task 9: Context-cache optimization — **SKIPPED at Execute (viability check failed)**
+
+> **Execute decision (2026-07-01): SKIP — brain is under the cache floor.**
+> Measured brain size: `ai/surfaces/gemini-reviewer/CLAUDE.md` = 1881 chars / 296
+> words ≈ **470 tokens**. Every current Gemini explicit-cache minimum is ≥1,024
+> tokens (2.5 Flash = 1,024; 2.5 Pro = 2,048; 1.5 = 32,768) — no tier has ever had
+> a sub-1,024 floor, so a ~470-token brain is far under it and `caches.create` would
+> 400 «content too small» on `gemini-3.1-pro-preview`. Caching also cannot be
+> exercised without real Vertex creds (owner-manual Task 13). Per the VIABILITY
+> CHECK below, the task is SKIPPED: the inline `system_instruction` path (Task 7/8)
+> is the permanent baseline and always works; re-sending ~470 brain tokens per call
+> costs ~$0.0006 at $1.25/1M input — negligible. The exact 3.1 floor is
+> owner-verifiable post-GCP; if a future brain grows past the floor, build this task
+> then. `ensure_brain_cache` / cached-path wiring were NOT implemented.
+
+_The original task spec is retained below for the record / a future revisit._
+
+### Task 9 (original spec): Context-cache optimization (separate — AFTER the inline path works)
 
 **Files:**
 - Modify: `libs/llm/gemini/client.py` (add `ensure_brain_cache`)
