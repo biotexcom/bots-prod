@@ -340,7 +340,7 @@ requires-dist = [
     { name = "claude-agent-sdk", specifier = ">=0.2.95" },
     { name = "dishka", specifier = ">=1.8.0" },
     { name = "fastapi", specifier = ">=0.115" },
-    { name = "google-genai", specifier = ">=1.33" },
+    { name = "google-genai", specifier = ">=2.10" },
     { name = "httpx", specifier = ">=0.28.0" },
     { name = "openpyxl", specifier = ">=3.1.5" },
     { name = "phonenumbers", specifier = ">=8.13.0" },
