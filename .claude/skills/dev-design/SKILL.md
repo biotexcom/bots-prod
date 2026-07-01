@@ -118,6 +118,19 @@ Check the doc for: duplication · bottlenecks (perf / contention / single point 
 ambiguous wording · contradictions between sections · scope (too big? → split into phases) ·
 every outcome / edge case covered · unproven assumptions. Fix inline.
 
+Independent Gemini review (advisory, optional). After your own self-review, for a
+NON-TRIVIAL phase (per §1 triage) you SHOULD run the cross-vendor reviewer:
+  1. Call the `gemini_review` MCP tool with the FULL design doc, the diff since the
+     phase-start commit, the relevant rules, and your own self-review.
+  2. VERIFY every returned finding by re-reading the cited source: keep a finding only
+     if its evidence_quote actually checks out (confirmed); drop the rest (refuted);
+     mark genuinely-uncertain ones needs-owner. Trust evidence, never eloquence.
+  3. Surface to the owner ONLY confirmed findings + genuine disagreements, with your
+     recommendation. NEVER auto-apply.
+  4. If the tool is unavailable / errors / the budget is exhausted: log once and note
+     "Gemini review skipped — <reason>"; the phase continues. Review NEVER blocks.
+Each call appends a row to docs/development/gemini-costs.csv.
+
 ## 11. Finish
 - Present the design doc to the OWNER; proceed ONLY after approval (revise + re-review if changes
   requested).
