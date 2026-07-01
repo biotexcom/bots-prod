@@ -26,16 +26,16 @@ def _usage(prompt: int, cand: int, thoughts: int, cached: int) -> SimpleNamespac
 
 def test_cost_no_cache_matches_design_formula() -> None:
     # 1M prompt, 100k candidates, 50k thoughts, 0 cached on the pro model:
-    # in=1.25, out=10.00 → 1.25 + (0.15)*10 = 1.25 + 1.5 = 2.75
+    # in=2.00, out=12.00 → 2.00 + (0.15)*12 = 2.00 + 1.8 = 3.80
     bd = usage_to_cost(_usage(1_000_000, 100_000, 50_000, 0), "gemini-3.1-pro-preview")
-    assert bd.cost_usd == pytest.approx(2.75)
+    assert bd.cost_usd == pytest.approx(3.80)
     assert bd.thoughts_tok == 50_000
 
 
 def test_cost_subtracts_cached_from_billable_input() -> None:
-    # 1M prompt of which 1M cached → billable input 0; cached billed at 0.13.
+    # 1M prompt of which 1M cached → billable input 0; cached billed at 0.20.
     bd = usage_to_cost(_usage(1_000_000, 0, 0, 1_000_000), "gemini-3.1-pro-preview")
-    assert bd.cost_usd == pytest.approx(0.13)
+    assert bd.cost_usd == pytest.approx(0.20)
 
 
 def test_unknown_model_degrades_to_zero_cost_keeping_tokens() -> None:

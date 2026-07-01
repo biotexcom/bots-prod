@@ -24,8 +24,11 @@ def test_config_is_frozen() -> None:
 
 
 def test_pricing_has_review_and_flash_models() -> None:
-    assert PRICING["gemini-3.1-pro-preview"] == (1.25, 10.00, 0.13)
-    assert PRICING["gemini-3.5-flash"] == (0.30, 2.50, 0.03)
-    # every row is (in, out, cache), all positive
+    # Standard tier, `global` endpoint — verified 2026-07-01 against the
+    # official Vertex + Gemini API pricing pages.
+    assert PRICING["gemini-3.1-pro-preview"] == (2.00, 12.00, 0.20)
+    assert PRICING["gemini-3.5-flash"] == (1.50, 9.00, 0.15)
+    # every row is (input, output, cached), all positive
     for row in PRICING.values():
-        assert len(row) == 3 and all(r > 0 for r in row)
+        assert (row.input, row.output, row.cached) == tuple(row)
+        assert all(r > 0 for r in row)

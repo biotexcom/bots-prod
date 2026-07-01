@@ -18,11 +18,13 @@ class PriceRow(NamedTuple):
     cached: float
 
 
-# Prices as of 2026-06-30 — re-check against the Vertex pricing page whenever
-# the model is bumped (design §4.1).
+# USD per 1M tokens, Standard tier, `global` endpoint — verified 2026-07-01
+# against cloud.google.com/vertex-ai/generative-ai/pricing + ai.google.dev
+# (both agree). pro-preview is the ≤200k tier ($4/$18 above 200k). Re-check
+# against the Vertex pricing page whenever the model is bumped (design §4.1).
 PRICING: Final[dict[str, PriceRow]] = {
-    "gemini-3.1-pro-preview": PriceRow(input=1.25, output=10.00, cached=0.13),  # ≤200k
-    "gemini-3.5-flash": PriceRow(input=0.30, output=2.50, cached=0.03),
+    "gemini-3.1-pro-preview": PriceRow(input=2.00, output=12.00, cached=0.20),  # ≤200k
+    "gemini-3.5-flash": PriceRow(input=1.50, output=9.00, cached=0.15),
 }
 
 # Fixed seed → reproducible re-runs so an honest re-compare is possible.
