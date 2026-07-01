@@ -22,7 +22,6 @@ from db.migrate import run_migrations
 from tests.conftest import create_test_contact_pg
 
 pytestmark = [
-    pytest.mark.xdist_group("call_bot_db"),
     pytest.mark.asyncio(loop_scope="session"),
 ]
 

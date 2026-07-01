@@ -13,7 +13,6 @@ from libs.core.timezone import now_tashkent
 from libs.llm.engine.claude_process_manager import StreamEvent
 
 pytestmark = [
-    pytest.mark.xdist_group("call_bot_db"),
     pytest.mark.asyncio(loop_scope="session"),
 ]
 

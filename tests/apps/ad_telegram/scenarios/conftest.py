@@ -27,7 +27,6 @@ from fakeredis.aioredis import FakeRedis
 from apps.ad_telegram.features import auto_discover as discover_ad
 from apps.ad_telegram.providers import get_all_providers as get_ad_providers
 from apps.call_bot.providers.manager import ManagerProvider
-from db.migrate import run_migrations
 from libs.core.config import Settings, get_settings
 from libs.providers import get_libs_providers
 from main import create_dp
@@ -83,7 +82,6 @@ async def ad_e2e_bot(
     test_pool: asyncpg.Pool, cleanup_pg: None
 ) -> AsyncIterator[MockTelegramBot]:
     del cleanup_pg
-    await run_migrations(test_pool)
     get_settings.cache_clear()
     settings = get_settings()
     redis: FakeRedis = FakeRedis(server=FakeServer(), decode_responses=True)

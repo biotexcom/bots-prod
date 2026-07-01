@@ -18,7 +18,6 @@ from libs.providers.claude_pools import ClaudePoolProvider
 from scheduled_jobs import _run_lab_topic_sweep_once
 
 pytestmark = [
-    pytest.mark.xdist_group("call_bot_db"),
     pytest.mark.asyncio(loop_scope="session"),
     pytest.mark.timeout(30),
 ]

@@ -10,7 +10,6 @@ from apps.lab.repositories.lab_repo import LabRepository
 from libs.core.timezone import now_tashkent
 
 pytestmark = [
-    pytest.mark.xdist_group("call_bot_db"),
     pytest.mark.asyncio(loop_scope="session"),
 ]
 

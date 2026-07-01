@@ -13,7 +13,6 @@ from apps.call_bot.repositories.redis_call_state import RedisCallState
 from libs.templates.channel_icons import TELEGRAM_ICON
 
 pytestmark = [
-    pytest.mark.xdist_group("call_bot_db"),
     pytest.mark.asyncio(loop_scope="session"),
     pytest.mark.timeout(30),
 ]

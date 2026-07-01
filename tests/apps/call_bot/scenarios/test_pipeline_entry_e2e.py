@@ -9,7 +9,6 @@ from apps.call_bot.features.trainee.callbacks import TraineeAction
 from apps.call_bot.models.enums import Disposition
 
 pytestmark = [
-    pytest.mark.xdist_group("call_bot_db"),
     pytest.mark.asyncio(loop_scope="session"),
     pytest.mark.timeout(30),
 ]

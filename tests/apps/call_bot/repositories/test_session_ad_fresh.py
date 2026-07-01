@@ -1,15 +1,13 @@
 """RedisTraineeSession stores/reads the fresh-ad id set."""
 
 import fakeredis.aioredis
-import pytest
 
 from apps.call_bot.repositories.redis_session import RedisTraineeSession
 
 # The repositories-dir conftest applies an autouse `_with_clean_db` (cleanup_pg)
-# to EVERY test here, including this fakeredis-only one. cleanup_pg wipes the
-# shared Postgres pool, so this module MUST join the call_bot_db xdist group —
-# otherwise it runs on a separate worker and its cleanup races real DB tests.
-pytestmark = pytest.mark.xdist_group("call_bot_db")
+# to EVERY test here, including this fakeredis-only one — harmless now that each
+# xdist worker owns its DB (per-worker isolation, so cleanup can never race
+# another worker's real DB tests; no shared-pool xdist group is needed).
 
 
 async def test_save_and_get_batch_ad_fresh() -> None:

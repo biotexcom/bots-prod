@@ -1,9 +1,8 @@
 """Lab test fixtures — real local Postgres via asyncpg.
 
-The lab tables (`lab_sends`/`lab_events`) live in a NEW migration namespace, so
-the shared `bots_test` DB only gains them once `run_migrations` has applied the
-`lab` namespace. A session-scoped autouse fixture applies migrations idempotently
-(advisory-locked, safe across xdist workers). `db_pool` aliases the session pool;
+The lab tables (`lab_sends`/`lab_events`) live in the `lab` migration namespace,
+which every per-worker DB already carries (cloned from the pre-migrated template
+— see `tests/conftest.py::worker_db_url`). `db_pool` aliases the session pool;
 `cleanup_lab` truncates the lab tables FK-first between tests.
 """
 
@@ -18,9 +17,6 @@ import pytest
 import pytest_asyncio
 
 from apps.lab.models.send import LabSend
-from db.migrate import run_migrations
-
-pytestmark = pytest.mark.xdist_group("call_bot_db")
 
 
 @pytest.fixture
@@ -55,12 +51,6 @@ def make_lab_send() -> Callable[..., LabSend]:
         )
 
     return _make
-
-
-@pytest_asyncio.fixture(scope="session", loop_scope="session", autouse=True)
-async def _apply_lab_migrations(test_pool: asyncpg.Pool) -> None:
-    """Ensure the lab namespace is migrated into the shared test DB (idempotent)."""
-    await run_migrations(test_pool)
 
 
 @pytest_asyncio.fixture(loop_scope="session")

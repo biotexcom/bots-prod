@@ -24,7 +24,6 @@ from tests.mock_server import MockTelegramBot
 from tests.mock_server.e2e_harness import build_e2e_bot
 
 pytestmark = [
-    pytest.mark.xdist_group("call_bot_db"),
     pytest.mark.asyncio(loop_scope="session"),
     pytest.mark.timeout(30),
 ]

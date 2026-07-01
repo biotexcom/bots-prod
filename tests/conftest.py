@@ -81,14 +81,69 @@ def _require_admin_dsn() -> str:
     return dsn
 
 
+_TEMPLATE_DB = "bots_test_template"
+_TEMPLATE_LOCK = 77_000_777  # distinct from db/migrate.py's 77_000_001
+
+
+async def _build_template(admin: asyncpg.Connection, admin_dsn: str) -> None:
+    """(Re)build the migrated template DB from scratch — picks up new migrations."""
+    from db.migrate import run_migrations
+
+    await admin.execute(f'DROP DATABASE IF EXISTS "{_TEMPLATE_DB}" WITH (FORCE)')
+    await admin.execute(f'CREATE DATABASE "{_TEMPLATE_DB}"')
+    tmpl_dsn = f"{admin_dsn.rsplit('/', 1)[0]}/{_TEMPLATE_DB}"
+    tmpl_pool = await asyncpg.create_pool(
+        dsn=tmpl_dsn, min_size=1, max_size=2, init=_init_connection
+    )
+    try:
+        await run_migrations(tmpl_pool)
+    finally:
+        await tmpl_pool.close()  # CREATE … TEMPLATE needs ZERO conns on the source
+
+
 @pytest_asyncio.fixture(scope="session", loop_scope="session")
-async def test_pool() -> AsyncIterator[asyncpg.Pool]:
-    """Session-wide asyncpg pool for call_bot DB tests."""
-    dsn = os.environ.get("DATABASE_TEST_URL")
-    if not dsn:
-        pytest.skip("DATABASE_TEST_URL not set")
+async def worker_db_url(
+    worker_id: str, tmp_path_factory: pytest.TempPathFactory
+) -> AsyncIterator[str]:
+    """Each xdist worker gets its own DB cloned from a per-session migrated template."""
+    admin_dsn = _require_admin_dsn()
+    # Shared across all workers of THIS session; absent next session → rebuild.
+    marker = tmp_path_factory.getbasetemp().parent / "pg_template_built"
+    try:
+        admin = await asyncpg.connect(admin_dsn)
+    except (OSError, asyncpg.PostgresError):
+        pytest.skip(
+            "test-PG :5433 is down — bring up deployment/dev/compose.test.yaml"
+        )
+    db = "bots_test" if worker_id == "master" else f"bots_test_{worker_id}"
+    try:
+        await admin.execute("SELECT pg_advisory_lock($1)", _TEMPLATE_LOCK)
+        try:
+            # master (-n0): no shared session dir → always rebuild fresh.
+            # xdist workers: build once per session, gated by the shared marker.
+            if worker_id == "master" or not marker.exists():
+                await _build_template(admin, admin_dsn)
+                if worker_id != "master":
+                    marker.write_text("ok")
+            await admin.execute(f'DROP DATABASE IF EXISTS "{db}" WITH (FORCE)')
+            await admin.execute(f'CREATE DATABASE "{db}" TEMPLATE "{_TEMPLATE_DB}"')
+        finally:
+            await admin.execute("SELECT pg_advisory_unlock($1)", _TEMPLATE_LOCK)
+    finally:
+        await admin.close()
+    yield f"{admin_dsn.rsplit('/', 1)[0]}/{db}"
+    admin = await asyncpg.connect(admin_dsn)
+    try:
+        await admin.execute(f'DROP DATABASE IF EXISTS "{db}" WITH (FORCE)')
+    finally:
+        await admin.close()
+
+
+@pytest_asyncio.fixture(scope="session", loop_scope="session")
+async def test_pool(worker_db_url: str) -> AsyncIterator[asyncpg.Pool]:
+    """Session-wide asyncpg pool bound to THIS worker's cloned DB."""
     pool = await asyncpg.create_pool(
-        dsn=dsn,
+        dsn=worker_db_url,
         min_size=2,
         max_size=5,
         command_timeout=10,
@@ -99,23 +154,19 @@ async def test_pool() -> AsyncIterator[asyncpg.Pool]:
 
 
 async def delete_call_bot_data(pool: asyncpg.Pool) -> None:
-    """Delete all call_bot test data in FK-safe order."""
+    """Truncate all call_bot/potential test tables (FK-safe, id-resetting)."""
     async with pool.acquire() as conn:
-        # candidate_events first — Phase S6 Phase 0 dropped its CASCADE FK, so
-        # cleanup must be explicit (orphans would otherwise leak between tests).
-        # Guard with EXISTS — tests that run before any migration applied the
-        # potential namespace would otherwise blow up here.
-        events_exist = await conn.fetchval(
+        ready = await conn.fetchval(
             "SELECT EXISTS (SELECT 1 FROM information_schema.tables "
-            "WHERE table_schema = 'call_bot' AND table_name = 'candidate_events')"
+            "WHERE table_schema = 'call_bot' AND table_name = 'contacts')"
         )
-        if events_exist:
-            await conn.execute("DELETE FROM call_bot.candidate_events")
-        await conn.execute("DELETE FROM call_bot.contact_phones_trash")
-        await conn.execute("DELETE FROM call_bot.contact_phones")
-        await conn.execute("DELETE FROM call_bot.contacts_trash")
-        await conn.execute("DELETE FROM call_bot.contacts")
-        await conn.execute("DELETE FROM call_bot.managers")
+        if not ready:
+            return
+        await conn.execute(
+            "TRUNCATE call_bot.candidate_events, call_bot.contact_phones_trash, "
+            "call_bot.contact_phones, call_bot.contacts_trash, call_bot.contacts, "
+            "call_bot.managers RESTART IDENTITY CASCADE"
+        )
 
 
 @pytest_asyncio.fixture(loop_scope="session")

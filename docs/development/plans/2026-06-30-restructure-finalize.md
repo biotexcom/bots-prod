@@ -447,11 +447,28 @@ will flag it — Step 8 cleans up).
   (the template already carries the `lab` namespace; nothing else depends on it). Keep
   `make_lab_send`, `db_pool`, `cleanup_lab`.
 
-- [ ] **Step 5: flip pytest config**
+- [x] **Step 5: flip pytest config** — **DESIGN §4.5 DIVERGENCE (Execute 2026-07-01):**
 
 In `pyproject.toml` `[tool.pytest.ini_options]`:
-- `asyncio_default_fixture_loop_scope = "function"` → `asyncio_default_fixture_loop_scope = "session"`
-- in `addopts`, `--dist loadgroup` → `--dist worksteal`
+- `--dist loadgroup` → `--dist worksteal` ✅ (done)
+- ~~`asyncio_default_fixture_loop_scope = "function"` → `"session"`~~ **REVERTED — kept
+  `"function"`.** The full-suite gate (exactly the check design §4.5 promised — "audit
+  fixtures … full-suite gate confirms") proved the global flip is **wrong**: flipping the
+  *default* fixture loop scope to `session` binds every function-scoped async fixture that
+  sets up loop-bound mock state (`MockBot` in `tests/libs/topics/`, the ad_telegram intake
+  fixtures, lab_board mock-server fixtures — **40 tests**) to the session loop, while the
+  TEST still runs on a function loop (`asyncio_default_test_loop_scope` unchanged). The mock
+  session patch is then bound to the wrong loop → real `AiohttpSession` calls escape to
+  `api.telegram.org` and time out (`TelegramNetworkError`, ~61 s each).
+
+  The flip is **not needed** for DB isolation: `worker_db_url`/`test_pool` declare
+  `scope="session", loop_scope="session"` **explicitly** (they never rely on the default), and
+  every DB test opts into the session loop via its own `pytest.mark.asyncio(loop_scope="session")`
+  (repo/E2E conftest `pytestmark`). So design §3 #5's INTENT (session pool ↔ loop alignment) is
+  fully met by the explicit per-fixture scope; only its chosen MECHANISM (the global default
+  flip) was unsound. There is also no v1.0 deprecation to "kill" — the key was already SET (to
+  `"function"`). Evidence: full suite `5393 passed, 3 owner_report pre-existing fails, 15.68 s`
+  with `"function"`; `40 failed … 196 s` with `"session"`.
 
 - [ ] **Step 6: delete every `xdist_group` marker**
 

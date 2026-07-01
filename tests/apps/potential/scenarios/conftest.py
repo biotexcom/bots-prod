@@ -15,7 +15,6 @@ import asyncpg
 import pytest
 import pytest_asyncio
 
-from db.migrate import run_migrations
 from libs.core.config import Settings, get_settings
 from tests.conftest import create_test_contact_pg, create_test_manager_pg
 from tests.mock_server import MockTelegramBot
@@ -32,7 +31,6 @@ async def e2e_bot(
     state would leak across tests.
     """
     del cleanup_pg  # ordering dependency only
-    await run_migrations(test_pool)
     async for mock_bot in build_e2e_bot(test_pool, settings):
         yield mock_bot
 

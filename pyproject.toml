@@ -84,7 +84,7 @@ plugins = ["pydantic.mypy"]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
 testpaths = ["tests"]
-addopts = "-n auto --dist loadgroup --import-mode=importlib -p no:deepeval -m 'not vision and not video and not gemini_eval'"
+addopts = "-n auto --dist worksteal --import-mode=importlib -p no:deepeval -m 'not vision and not video and not gemini_eval'"
 markers = [
     "vision: hits the real Opus document-reader (the $200/mo Agent-SDK pool) — opt-in; excluded by default, run with `-m vision`",
     "video: runs real ffmpeg on a committed clip — opt-in; excluded by default, run with `-m video`",

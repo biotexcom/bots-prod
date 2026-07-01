@@ -7,7 +7,6 @@ import pytest_asyncio
 from apps.call_bot.repositories.contact_repo import ContactRepository
 
 pytestmark = [
-    pytest.mark.xdist_group("call_bot_db"),
     pytest.mark.asyncio(loop_scope="session"),
 ]
 

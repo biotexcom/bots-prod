@@ -25,7 +25,6 @@ from apps.potential.repositories.candidate_events_repo import CandidateEventsRep
 from db.migrate import run_migrations
 
 pytestmark = [
-    pytest.mark.xdist_group("call_bot_db"),
     pytest.mark.asyncio(loop_scope="session"),
 ]
 

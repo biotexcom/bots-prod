@@ -17,7 +17,6 @@ from libs.core.lab_registry import LabConfig
 from libs.core.timezone import now_tashkent
 
 pytestmark = [
-    pytest.mark.xdist_group("call_bot_db"),
     pytest.mark.asyncio(loop_scope="session"),
 ]
 

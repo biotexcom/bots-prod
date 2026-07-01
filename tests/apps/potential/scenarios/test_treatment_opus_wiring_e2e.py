@@ -13,7 +13,6 @@ from apps.potential.providers.normalizer import (
 from tests.mock_server import MockTelegramBot
 
 pytestmark = [
-    pytest.mark.xdist_group("call_bot_db"),
     pytest.mark.asyncio(loop_scope="session"),
     pytest.mark.timeout(30),
 ]

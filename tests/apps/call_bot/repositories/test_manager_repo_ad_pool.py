@@ -8,7 +8,6 @@ from apps.call_bot.repositories.manager_repo import ManagerRepository
 from db.migrate import run_migrations
 
 pytestmark = [
-    pytest.mark.xdist_group("call_bot_db"),
     pytest.mark.asyncio(loop_scope="session"),
 ]
 

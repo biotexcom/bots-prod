@@ -8,7 +8,6 @@ import pytest
 from db.migrate import run_migrations
 
 pytestmark = [
-    pytest.mark.xdist_group("db"),
     pytest.mark.asyncio(loop_scope="session"),
 ]
 

@@ -207,7 +207,6 @@ async def test_mark_no_show_delete_failure_keeps_topic_and_button(
     assert any("📂" in t for t in texts)
 
 
-@pytest.mark.xdist_group("call_bot_db")
 @pytest.mark.asyncio(loop_scope="session")
 async def test_create_send_writes_initial_snapshot(
     db_pool: asyncpg.Pool, cleanup_lab: None

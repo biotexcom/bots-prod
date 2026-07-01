@@ -15,13 +15,11 @@ import asyncpg
 import pytest_asyncio
 
 from apps.potential.models.enums import EventType
-from db.migrate import run_migrations
 
 
 @pytest_asyncio.fixture(loop_scope="session")
 async def pg_pool(test_pool: asyncpg.Pool, cleanup_pg: None) -> asyncpg.Pool:
-    """Clean, migrated session pool for report-repo tests."""
-    await run_migrations(test_pool)
+    """Clean, pre-migrated session pool for report-repo tests."""
     return test_pool
 
 

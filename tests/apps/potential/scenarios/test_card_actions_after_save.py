@@ -31,7 +31,6 @@ from apps.potential.repositories.candidate_events_repo import CandidateEventsRep
 from tests.conftest import create_test_contact_pg
 
 pytestmark = [
-    pytest.mark.xdist_group("call_bot_db"),
     pytest.mark.asyncio(loop_scope="session"),
     pytest.mark.timeout(30),
 ]

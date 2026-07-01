@@ -22,8 +22,6 @@ import pytest_asyncio
 from db.migrate import run_migrations
 from libs.providers.infra import _init_connection
 
-pytestmark = pytest.mark.xdist_group("call_bot_db")
-
 # Worker-unique name so parallel xdist workers never collide. Identifier is a
 # controlled internal constant (alnum + underscore) — safe to interpolate into
 # DDL, which cannot use $1 placeholders for database names.

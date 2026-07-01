@@ -40,7 +40,6 @@ from libs.core.i18n import _lang_var
 from tests.conftest import create_test_contact_pg
 
 pytestmark = [
-    pytest.mark.xdist_group("call_bot_db"),
     pytest.mark.asyncio(loop_scope="session"),
     pytest.mark.timeout(30),
 ]

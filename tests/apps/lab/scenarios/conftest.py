@@ -27,7 +27,6 @@ from redis.asyncio import Redis
 from apps.call_bot.providers.manager import ManagerProvider
 from apps.lab.features import auto_discover as discover_lab
 from apps.lab.providers import get_all_providers as get_lab_providers
-from db.migrate import run_migrations
 from libs.core.config import LabBindingConfig, Settings, get_settings
 from libs.providers import get_libs_providers
 from main import create_dp
@@ -84,7 +83,6 @@ async def lab_e2e_bot(
     test_pool: asyncpg.Pool, cleanup_pg: None, cleanup_lab: None
 ) -> AsyncIterator[MockTelegramBot]:
     del cleanup_pg, cleanup_lab
-    await run_migrations(test_pool)
 
     # Seed the laboratory operator bound to this lab (so the guard admits it).
     await create_test_manager_pg(
