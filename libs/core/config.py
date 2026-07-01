@@ -8,11 +8,10 @@ from typing import Self
 from pydantic import BaseModel, ConfigDict, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-BASE_DIR = Path(__file__).resolve().parent.parent
 # Repository root (dev `/root/clinic-bot`, prod `/app`). `parents[2]` from
-# `libs/core/config.py` = the repo root, where the tracked `ai/` brain tree lives.
-# NOTE: BASE_DIR resolves to `libs/` post-reorg (latent quirk, out of scope here);
-# the ai/ defaults below use REPO_ROOT, not BASE_DIR.
+# `libs/core/config.py` = the repo root, where the tracked `ai/` brain tree +
+# the `.env` / `.env.test` files live. (Post-reorg `parent.parent` gave `libs/`
+# — a latent quirk that broke env-file loading; everything now uses REPO_ROOT.)
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
 
@@ -64,7 +63,7 @@ class Settings(BaseSettings):
 
     model_config = SettingsConfigDict(
         frozen=True,
-        env_file=BASE_DIR / ".env",
+        env_file=REPO_ROOT / ".env",
         env_nested_delimiter="__",
         case_sensitive=False,
         extra="ignore",
@@ -153,5 +152,5 @@ class Settings(BaseSettings):
 def get_settings() -> Settings:
     """Cached settings singleton. Call get_settings.cache_clear() in tests."""
     if os.getenv("ENV") == "test":
-        return Settings(_env_file=BASE_DIR / ".env.test")
+        return Settings(_env_file=REPO_ROOT / ".env.test")
     return Settings()
