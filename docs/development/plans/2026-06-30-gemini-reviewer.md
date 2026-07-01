@@ -1509,9 +1509,14 @@ from libs.llm.gemini.schema import (
     ReviewInput,
     ReviewResult,
 )
-from libs.templates.claude_banners import classify_error, log_claude_error
+from libs.templates.claude_banners import ClaudeBannerTemplates, log_claude_error
 
 logger = structlog.get_logger(__name__)
+
+# Execute divergence (2026-07-01): `classify_error` is NOT module-level — it is a
+# @staticmethod of ClaudeBannerTemplates (claude_banners.py:97). Every consumer
+# calls `log_claude_error(ClaudeBannerTemplates.classify_error(text), ...)` (e.g.
+# document_reader.py:107). `log_claude_error` IS module-level (line 49, patchable).
 
 # Every HARM category OFF for internal medical text (design §4.1). BLOCK_NONE is
 # the OFF threshold; the category list is the Vertex harm-category set.
@@ -1662,7 +1667,7 @@ async def gemini_review(
         # owner can diagnose from the Claude-Code session log (see the channel
         # note below). flow_run_id is already bound → all events correlate.
         log_claude_error(
-            classify_error(_error_signal(exc)),
+            ClaudeBannerTemplates.classify_error(_error_signal(exc)),
             "gemini_review_failed",
             phase=phase,
             stage=stage,
