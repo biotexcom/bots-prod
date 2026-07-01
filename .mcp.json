@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "gemini-reviewer": {
+      "type": "stdio",
+      "command": "uv",
+      "args": ["run", "python", "-m", "libs.llm.gemini.mcp_server"]
+    }
+  }
+}
