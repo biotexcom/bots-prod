@@ -95,6 +95,12 @@ T9 context-cache (SEPARATE, after inline works) → T10 skill wiring (owner-sign
 - **quality-eval hits REAL LLMs:** `-m gemini_eval` suite EXCLUDED via `addopts`
   `... and not gemini_eval` (Task 2); deepeval imported LAZILY inside the test fn so default
   collection never imports it. CLI `-m gemini_eval` overrides addopts (last `-m` wins).
+- **error CHANNEL (owner-flagged):** the reviewer runs in a headless MCP subprocess OUTSIDE the bot
+  → `TelegramErrorHandler` is ABSENT, so failures do NOT reach the Telegram error topic. Owner-facing
+  channel = the Claude-Code SESSION («review skipped — reason», wiring §4.6d step 4) + the detailed
+  `gemini_review_failed` structured event (category+error+code+status+kind) on subprocess stderr.
+  Correct for an interactive dev tool. **FORK (Clarify #9): owner may later want failures mirrored
+  to the Telegram topic (unattended runs) — small add, deferred, not Phase 1.**
 - **ledger columns:** CSV has `raised` only; `confirmed`/`refuted` come from Claude's later prose
   verification → recorded in the hand-off, NOT the CSV. One row per response with `usage_metadata`.
 - **FastMCP source:** `from mcp.server.fastmcp import FastMCP` (mcp 1.27.2, installed). stdio.

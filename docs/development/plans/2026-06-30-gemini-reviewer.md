@@ -213,6 +213,25 @@ loop is PROSE, not a module.
    used by the opt-in eval (Task 11). → **Resolution:** add it in Task 11 (where
    first used), in the `dev` group per the design. Every prior task installs only
    `google-genai`.
+9. **Error channel — do failures reach the Telegram error topic?** Design §4.6b
+   says "reuse `log_claude_error`", which in the BOT routes to the error topic via
+   `TelegramErrorHandler`. But this reviewer runs in a **headless MCP subprocess
+   spawned by Claude-Code, OUTSIDE the bot process** — `TelegramErrorHandler` is
+   attached only in `main.py`'s lifespan, so it is ABSENT here. → **Resolution
+   (owner-confirm):** failures do NOT reach the Telegram topic; the owner-facing
+   channel is the **Claude-Code session itself** — the wiring text (§4.6d step 4)
+   makes Claude note "Gemini review skipped — <reason>" to the owner, who is
+   present during a design/plan run, and the `gemini_review_failed` structured
+   event (category + `error` + `code`/`status` + `kind`) lands on the subprocess
+   stderr Claude-Code captures. This is the RIGHT channel for an interactive dev
+   tool (immediate, in-context) — routing dev-tool failures into the PROD error
+   topic would be noise the owner isn't watching during a dev cycle. `log_claude_
+   error` is still reused for the SAME classification/log shape (DRY), it just
+   doesn't reach the topic in this process. **FORK for the owner:** if you DO want
+   gemini failures mirrored to the Telegram error topic (e.g. for future
+   unattended/nightly runs), that is a small add — post to the topic from the MCP
+   process with the bot token — but it's deferred, not built in Phase 1. Flagged,
+   your call.
 
 ## §2 Skill audit trail (read / skip — grounded, not memory)
 
@@ -1559,12 +1578,19 @@ async def gemini_review(
     try:
         result, usage = await _call()
     except (GeminiSchemaError, ValidationError, errors.APIError) as exc:
+        # Detailed + actionable: category + raw message + HTTP code/status so the
+        # owner can diagnose from the Claude-Code session log (see the channel
+        # note below). flow_run_id is already bound → all events correlate.
         log_claude_error(
             classify_error(_error_signal(exc)),
             "gemini_review_failed",
             phase=phase,
             stage=stage,
             model=model,
+            error=str(exc),
+            code=getattr(exc, "code", None),
+            status=getattr(exc, "status", None),
+            kind=type(exc).__name__,
         )
         raise GeminiReviewError(str(exc)) from exc
 
