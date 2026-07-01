@@ -16,6 +16,8 @@ __pycache__/
 .ruff_cache/
 .pytest_cache/
 .hypothesis/
+.deepeval/
+.deepeval-cache.json
 *.egg-info/
 dist/
 build/
