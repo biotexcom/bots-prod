@@ -5,11 +5,11 @@ table used by cost.py."""
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Final
+from typing import Final, Literal
 
 # USD per 1M tokens: (input, output, cached-input). Output includes thinking
-# tokens (Vertex bills thoughts as output). Current as of 2026-06-30 —
-# RE-VERIFY against Vertex pricing at Execute (design §4.1).
+# tokens (Vertex bills thoughts as output). Prices as of 2026-06-30 — re-check
+# against the Vertex pricing page whenever the model is bumped (design §4.1).
 type PriceRow = tuple[float, float, float]
 
 PRICING: Final[dict[str, PriceRow]] = {
@@ -26,7 +26,7 @@ class GeminiConfig:
     """Review-tuned generation knobs. 3.1 Pro defaults to thinking 'low';
     review needs max reasoning → 'high'. Near-deterministic critique."""
 
-    thinking_level: str = "high"
+    thinking_level: Literal["high", "low"] = "high"
     temperature: float = 0.1
     seed: int = _REVIEW_SEED
     candidate_count: int = 1

@@ -1,10 +1,12 @@
 from __future__ import annotations
 
+from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
+from pydantic import ValidationError
 
 from libs.llm.gemini import review as review_mod
 from libs.llm.gemini.config import GeminiConfig
@@ -14,9 +16,11 @@ from libs.llm.gemini.review import (
     gemini_review,
 )
 from libs.llm.gemini.schema import (
+    Finding,
     GeminiReviewError,
     ReviewInput,
     ReviewResult,
+    Severity,
 )
 
 _MODEL = "gemini-3.1-pro-preview"
@@ -29,6 +33,18 @@ def _result() -> ReviewResult:
         strengths=["clear"],
         disagreements_with_author=[],
         verdict="approved",
+    )
+
+
+def _finding(severity: Severity) -> Finding:
+    return Finding(
+        severity=severity,
+        perspective="Consistency",
+        location="§1",
+        claim="c",
+        evidence_quote="q",
+        proposed_fix="f",
+        confidence="high",
     )
 
 
@@ -116,6 +132,150 @@ async def test_happy_path_emits_started_and_completed(
     )
     events = [c.args[0] for c in log.info.call_args_list]
     assert "gemini_review_started" in events
+    assert "gemini_review_completed" in events
+
+
+def test_generate_config_cached_content_path_drops_system_instruction() -> None:
+    # The Vertex prompt-cache path: cached_content set, brain (inline
+    # system_instruction) None.
+    cfg = build_generate_config(
+        GeminiConfig(),
+        response_schema=ReviewResult,
+        brain=None,
+        cached_content="cache-id",
+    )
+    assert cfg.cached_content == "cache-id"
+    assert cfg.system_instruction is None
+
+
+def test_generate_config_safety_off_toggles_settings() -> None:
+    on = build_generate_config(
+        GeminiConfig(), response_schema=ReviewResult, brain="b", cached_content=None
+    )
+    assert on.safety_settings is not None
+    assert len(on.safety_settings) == 4
+    off = build_generate_config(
+        replace(GeminiConfig(), safety_off=False),
+        response_schema=ReviewResult,
+        brain="b",
+        cached_content=None,
+    )
+    assert off.safety_settings is None
+
+
+async def test_bad_parse_then_valid_recovers_on_retry(
+    tmp_path: Path, _real_stamina: None
+) -> None:
+    # The core resilience feature: a 200 whose JSON did not validate is
+    # re-called, and the second (valid) response succeeds. Needs REAL stamina
+    # (retries are globally disabled by an autouse fixture).
+    ledger = tmp_path / "costs.csv"
+    client = _client([_resp(None), _resp(_result())])
+    out = await gemini_review(
+        _INP,
+        client=client,
+        config=GeminiConfig(),
+        model=_MODEL,
+        ledger_path=ledger,
+        phase="ph",
+        stage="§6",
+        brain="BRAIN",
+    )
+    assert out.verdict == "approved"
+    assert client.aio.models.generate_content.await_count == 2
+    assert ledger.exists()
+
+
+async def test_validation_error_is_classified_logged_and_reraised(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # A structurally malformed response raises pydantic ValidationError (the
+    # most likely real bad-parse) — it must be classified + raised, same as a
+    # None parse.
+    logged: list[str] = []
+    monkeypatch.setattr(
+        review_mod,
+        "log_claude_error",
+        lambda classified, event, **kw: logged.append(event),
+    )
+    try:
+        ReviewResult.model_validate({})
+    except ValidationError as exc:
+        verr = exc
+    client = _client(verr)
+    with pytest.raises(GeminiReviewError):
+        await gemini_review(
+            _INP,
+            client=client,
+            config=GeminiConfig(),
+            model=_MODEL,
+            ledger_path=tmp_path / "c.csv",
+            phase="ph",
+            stage="§6",
+            brain="BRAIN",
+        )
+    assert logged == ["gemini_review_failed"]
+    assert not (tmp_path / "c.csv").exists()
+
+
+async def test_mixed_severity_findings_counted_in_ledger_and_log(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    log = MagicMock()
+    monkeypatch.setattr(review_mod, "logger", log)
+    result = ReviewResult(
+        findings=[_finding("critical"), _finding("warning"), _finding("warning")],
+        strengths=[],
+        disagreements_with_author=[],
+        verdict="significant_concerns",
+    )
+    ledger = tmp_path / "c.csv"
+    await gemini_review(
+        _INP,
+        client=_client([_resp(result)]),
+        config=GeminiConfig(),
+        model=_MODEL,
+        ledger_path=ledger,
+        phase="ph",
+        stage="§6",
+        brain="BRAIN",
+    )
+    # `raised` is the last CSV column.
+    data_row = ledger.read_text().splitlines()[1]
+    assert data_row.split(",")[-1] == "3"
+    completed = next(
+        c for c in log.info.call_args_list if c.args[0] == "gemini_review_completed"
+    )
+    assert completed.kwargs["critical"] == 1
+    assert completed.kwargs["warning"] == 2
+    assert completed.kwargs["suggestion"] == 0
+
+
+async def test_ledger_write_failure_keeps_the_paid_result(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # A bookkeeping OSError (read-only mount / full disk) must NOT discard the
+    # successful, billed review result — it is logged (→ error topic) instead.
+    log = MagicMock()
+    monkeypatch.setattr(review_mod, "logger", log)
+
+    def _boom(path: Path, row: object) -> None:
+        raise OSError("read-only file system")
+
+    monkeypatch.setattr(review_mod, "append_ledger_row", _boom)
+    out = await gemini_review(
+        _INP,
+        client=_client([_resp(_result())]),
+        config=GeminiConfig(),
+        model=_MODEL,
+        ledger_path=tmp_path / "c.csv",
+        phase="ph",
+        stage="§6",
+        brain="BRAIN",
+    )
+    assert out.verdict == "approved"
+    assert log.exception.called
+    events = [c.args[0] for c in log.info.call_args_list]
     assert "gemini_review_completed" in events
 
 

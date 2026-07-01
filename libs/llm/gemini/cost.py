@@ -1,7 +1,8 @@
 """Compute per-response USD from usage_metadata + append the cost ledger.
-Written ONCE per response carrying usage_metadata (design §4.4) — a retried
-non-billed failure writes no row. All values are internal/controlled → the
-CSV-injection rule (security.md §1) is N/A."""
+Written ONCE per response that reaches the success path (design §4.4). A
+failed review writes no row — so a billed-but-unparseable response is not
+cost-tracked; accepted for a ~1-call/phase dev tool. All values are
+internal/controlled → the CSV-injection rule (security.md §1) is N/A."""
 
 from __future__ import annotations
 
@@ -9,8 +10,12 @@ import csv
 from dataclasses import astuple, dataclass
 from pathlib import Path
 
+import structlog
+
 from libs.core.timezone import now_tashkent
 from libs.llm.gemini.config import PRICING
+
+logger = structlog.get_logger(__name__)
 
 _HEADER: tuple[str, ...] = (
     "timestamp",
@@ -60,7 +65,16 @@ def usage_to_cost(usage: object, model: str) -> CostBreakdown:
     candidates = _count(getattr(usage, "candidates_token_count", None))
     thoughts = _count(getattr(usage, "thoughts_token_count", None))
     cached = _count(getattr(usage, "cached_content_token_count", None))
-    rate_in, rate_out, rate_cache = PRICING[model]
+    rates = PRICING.get(model)
+    if rates is None:
+        # An unknown/renamed model must NOT crash after a successful, billable
+        # call (that would discard the paid review result and write no ledger
+        # row). Degrade to $0.00, still recording the real token counts, and
+        # surface the pricing gap so PRICING gets a row added.
+        logger.warning("gemini_pricing_missing", model=model, known=sorted(PRICING))
+        rate_in = rate_out = rate_cache = 0.0
+    else:
+        rate_in, rate_out, rate_cache = rates
     billable_input = max(prompt - cached, 0)
     cost = (
         billable_input * rate_in

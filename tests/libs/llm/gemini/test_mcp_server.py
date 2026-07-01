@@ -66,6 +66,38 @@ async def test_run_review_propagates_review_error(
         )
 
 
+@pytest.mark.parametrize(
+    ("failing", "exc"),
+    [
+        ("_client_singleton", ValueError("GEMINI_PROJECT is empty")),
+        ("_brain_singleton", FileNotFoundError("no CLAUDE.md")),
+    ],
+)
+async def test_run_review_surfaces_precall_failures(
+    failing: str, exc: Exception, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # A missing GCP config (ValueError) or unreadable brain (OSError) is
+    # resolved BEFORE review.gemini_review's try/except; run_review must still
+    # classify+log it (→ error topic) and degrade to GeminiReviewError, not
+    # crash raw.
+    logged: list[str] = []
+    monkeypatch.setattr(
+        mcp_server,
+        "log_claude_error",
+        lambda classified, event, **kw: logged.append(event),
+    )
+    monkeypatch.setattr(mcp_server, "_client_singleton", lambda: object())
+    monkeypatch.setattr(mcp_server, "_brain_singleton", lambda: "BRAIN")
+
+    def _boom() -> object:
+        raise exc
+
+    monkeypatch.setattr(mcp_server, failing, _boom)
+    with pytest.raises(GeminiReviewError):
+        await mcp_server.run_review(document="D", diff="F", rules="R", self_review="S")
+    assert logged == ["gemini_review_failed"]
+
+
 def test_mcp_json_registers_stdio_server() -> None:
     cfg = json.loads(Path(".mcp.json").read_text())
     server = cfg["mcpServers"]["gemini-reviewer"]

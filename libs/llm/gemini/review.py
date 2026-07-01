@@ -86,6 +86,15 @@ def build_generate_config(
         if config.safety_off
         else None
     )
+    # response_schema=<PydanticModel> is the documented path and the SDK
+    # converts the nested ReviewResult (list[Finding] + Literal enums) to a
+    # Gemini schema. IF a real Vertex call 400s with INVALID_ARGUMENT on the
+    # schema (nested-model/$defs limitation), switch to the newer explicit path:
+    # drop response_schema and pass
+    #   response_json_schema=ReviewResult.model_json_schema()
+    # (context7-confirmed alternative). A 400 degrades safely → GeminiReviewError
+    # → skip-with-banner (never silent). Verify with the owner-manual GCP smoke
+    # call in scripts/gemini-reviewer-setup.md.
     return types.GenerateContentConfig(
         system_instruction=brain,
         cached_content=cached_content,
@@ -100,14 +109,6 @@ def build_generate_config(
         ),
         safety_settings=safety,
     )
-    # response_schema=<PydanticModel> is the documented path and the SDK
-    # converts the nested ReviewResult (list[Finding] + Literal enums) to a
-    # Gemini schema. IF a real Vertex call 400s with INVALID_ARGUMENT on the
-    # schema (nested-model/$defs limitation), switch to the newer explicit path:
-    # drop response_schema and pass
-    #   response_json_schema=ReviewResult.model_json_schema()
-    # (context7-confirmed alternative). A 400 degrades safely → GeminiReviewError
-    # → skip-with-banner (never silent). Verify with the Task-13 smoke call.
 
 
 async def gemini_review(
@@ -122,8 +123,9 @@ async def gemini_review(
     brain: str | None = None,
     cached_content: str | None = None,
 ) -> ReviewResult:
-    """Run ONE Level-2-lite review. Validate-and-retry on a bad parse /
-    transient 5xx; on exhaustion or a 4xx, classify + log once, raise
+    """Run ONE Level-2-lite review. Validate-and-retry on a bad parse (a 200
+    whose JSON did not validate); transient 5xx are retried by the SDK client,
+    NOT here. On retry exhaustion or a 4xx, classify + log once and raise
     GeminiReviewError (the caller surfaces 'review skipped')."""
     flow_run_id = uuid.uuid4().hex
     structlog.contextvars.bind_contextvars(flow_run_id=flow_run_id)
@@ -150,9 +152,9 @@ async def gemini_review(
     )
     logger.debug("gemini_review_payload", contents=contents)
 
-    # Transient HTTP (408/429/5xx) is retried NATIVELY by the SDK (client
-    # http_options, Task 4). Here we retry ONLY a bad parse: a 200 whose JSON
-    # didn't validate — re-calling may yield valid JSON (non-deterministic).
+    # Transient HTTP (408/429/5xx) is retried NATIVELY by the SDK (the client's
+    # http_options retry_options, set in client.py). Here we retry ONLY a bad
+    # parse: a 200 whose JSON didn't validate — re-calling may yield valid JSON.
     @stamina.retry(on=(GeminiSchemaError, ValidationError), attempts=2)
     async def _call() -> tuple[ReviewResult, object]:
         async with REVIEW_SEMAPHORE:
@@ -186,20 +188,26 @@ async def gemini_review(
         raise GeminiReviewError(str(exc)) from exc
 
     breakdown = usage_to_cost(usage, model)
-    append_ledger_row(
-        ledger_path,
-        LedgerRow(
-            phase=phase,
-            stage=stage,
-            model=model,
-            prompt_tok=breakdown.prompt_tok,
-            candidates_tok=breakdown.candidates_tok,
-            thoughts_tok=breakdown.thoughts_tok,
-            cached_tok=breakdown.cached_tok,
-            cost_usd=breakdown.cost_usd,
-            raised=len(result.findings),
-        ),
-    )
+    try:
+        append_ledger_row(
+            ledger_path,
+            LedgerRow(
+                phase=phase,
+                stage=stage,
+                model=model,
+                prompt_tok=breakdown.prompt_tok,
+                candidates_tok=breakdown.candidates_tok,
+                thoughts_tok=breakdown.thoughts_tok,
+                cached_tok=breakdown.cached_tok,
+                cost_usd=breakdown.cost_usd,
+                raised=len(result.findings),
+            ),
+        )
+    except OSError:
+        # The ledger is bookkeeping — a write failure (read-only mount, full
+        # disk) must NOT discard the successful, billed review result. Surface
+        # it (ERROR → error topic) and return the findings anyway.
+        logger.exception("gemini_ledger_write_failed", ledger_path=str(ledger_path))
     sev = Counter(f.severity for f in result.findings)
     logger.info(
         "gemini_review_completed",

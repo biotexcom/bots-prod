@@ -5,6 +5,8 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
+from hypothesis import given, settings
+from hypothesis import strategies as st
 
 from libs.llm.gemini.cost import (
     LedgerRow,
@@ -36,6 +38,17 @@ def test_cost_subtracts_cached_from_billable_input() -> None:
     assert bd.cost_usd == pytest.approx(0.13)
 
 
+def test_unknown_model_degrades_to_zero_cost_keeping_tokens() -> None:
+    # An unlisted/renamed model must NOT raise (that would discard a paid
+    # review after a successful call) — cost degrades to 0.0 while the real
+    # token counts are still recorded.
+    bd = usage_to_cost(_usage(1_000, 200, 50, 0), "gemini-99-unlisted")
+    assert bd.cost_usd == 0.0
+    assert bd.prompt_tok == 1_000
+    assert bd.candidates_tok == 200
+    assert bd.thoughts_tok == 50
+
+
 def test_none_token_counts_treated_as_zero() -> None:
     bd = usage_to_cost(
         SimpleNamespace(
@@ -47,6 +60,22 @@ def test_none_token_counts_treated_as_zero() -> None:
         "gemini-3.5-flash",
     )
     assert bd.cost_usd == 0.0
+
+
+@settings(max_examples=100, deadline=None)
+@given(
+    prompt=st.integers(min_value=0, max_value=5_000_000),
+    cand=st.integers(min_value=0, max_value=5_000_000),
+    thoughts=st.integers(min_value=0, max_value=5_000_000),
+    cached=st.integers(min_value=0, max_value=5_000_000),
+)
+def test_cost_never_negative_for_any_nonnegative_usage(
+    prompt: int, cand: int, thoughts: int, cached: int
+) -> None:
+    # A malformed usage payload could report cached > prompt; the max(..., 0)
+    # floor on billable input must keep the cost non-negative regardless.
+    bd = usage_to_cost(_usage(prompt, cand, thoughts, cached), "gemini-3.1-pro-preview")
+    assert bd.cost_usd >= 0.0
 
 
 def test_ledger_writes_header_once_then_appends(tmp_path: Path) -> None:

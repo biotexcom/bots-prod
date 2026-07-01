@@ -17,8 +17,9 @@ from libs.core.config import Settings
 
 logger = structlog.get_logger(__name__)
 
-# One reviewer call per phase; a bare semaphore is enough for a single
-# consumer. Do NOT copy ClaudePool — mirror it only at a 3rd consumer (YAGNI).
+# Concurrency cap for the reviewer's Gemini calls. A dev session issues one
+# review at a time; 2 is small headroom (e.g. two dev sessions at once) — a
+# bare semaphore, NOT ClaudePool (mirror that only at a 3rd consumer, YAGNI).
 REVIEW_SEMAPHORE: Final[asyncio.Semaphore] = asyncio.Semaphore(2)
 
 # Transient-HTTP retry is handled NATIVELY by the SDK (exp backoff + jitter) —

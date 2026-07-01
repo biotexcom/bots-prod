@@ -21,8 +21,9 @@ from libs.llm.gemini.config import GeminiConfig
 # name Claude-Code calls), so importing the delegate under the same name would
 # shadow it and make run_review call the tool wrapper (infinite recursion).
 from libs.llm.gemini.review import gemini_review as _run_gemini_review
-from libs.llm.gemini.schema import ReviewInput, ReviewResult
+from libs.llm.gemini.schema import GeminiReviewError, ReviewInput, ReviewResult
 from libs.telegram.telegram_error_handler import setup_telegram_error_handler
+from libs.templates.claude_banners import ClaudeBannerTemplates, log_claude_error
 
 logger = structlog.get_logger(__name__)
 
@@ -73,15 +74,34 @@ async def run_review(
         rules_len=len(rules),
         self_review_len=len(self_review),
     )
+    # Resolve the client + brain up front. A missing GCP config (empty
+    # project/creds → ValueError) or an unreadable brain (FileNotFoundError ⊂
+    # OSError) would otherwise crash raw, OUTSIDE review.gemini_review's
+    # try/except — bypassing the classify+log choke point that feeds the error
+    # topic. Route them the same way so a failure ALWAYS surfaces, then degrade
+    # to the documented "review skipped" contract (GeminiReviewError).
+    try:
+        client = _client_singleton()
+        brain = _brain_singleton()
+    except (ValueError, OSError) as exc:
+        log_claude_error(
+            ClaudeBannerTemplates.classify_error(str(exc)),
+            "gemini_review_failed",
+            phase=phase,
+            stage=stage,
+            error=str(exc),
+            kind=type(exc).__name__,
+        )
+        raise GeminiReviewError(str(exc)) from exc
     return await _run_gemini_review(
         ReviewInput(document=document, diff=diff, rules=rules, self_review=self_review),
-        client=_client_singleton(),
+        client=client,
         config=GeminiConfig(),
         model=settings.gemini_model,
         ledger_path=Path(settings.gemini_ledger_path),
         phase=phase,
         stage=stage,
-        brain=_brain_singleton(),
+        brain=brain,
     )
 
 

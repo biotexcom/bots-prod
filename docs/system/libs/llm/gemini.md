@@ -83,6 +83,13 @@ non-API errors. `GeminiReviewError ⊂ InfraError`; `GeminiSchemaError ⊂ Gemin
 A failed review writes NO ledger row (no billable result). The caller (Claude-Code / the
 skill wiring) surfaces it as "Gemini review skipped — <reason>" and continues.
 
+**Pre-call failures (`run_review`, `mcp_server.py`).** The client build (empty project/creds
+→ `ValueError`) and brain read (missing `CLAUDE.md` → `FileNotFoundError ⊂ OSError`) are
+resolved BEFORE `review.gemini_review`'s `try/except`, so `run_review` wraps them in its own
+`except (ValueError, OSError)` → same `log_claude_error` choke point → `raise GeminiReviewError`.
+Without this, the most-reachable path (the default unconfigured box) would crash raw and bypass
+the error topic.
+
 **Error channel (owner-MANDATORY).** The MCP server runs OUTSIDE the bot process, so
 `TelegramErrorHandler` is absent by default. `mcp_server._attach_error_topic()` (called
 before `mcp.run()`) reuses `setup_telegram_error_handler(Bot(bot_token),
@@ -110,7 +117,11 @@ non-billed failure writes no row. Columns: `timestamp` (from `now_tashkent()`), 
 `raised`. Formula (`usage_to_cost`): `(prompt-cached)*in + cached*cache +
 (candidates+thoughts)*out`, per 1M tokens — `prompt_token_count` INCLUDES the cached slice,
 so cached is subtracted from billable input to avoid double-charging. All values are
-internal/controlled → the CSV-injection rule (`security.md §1`) is N/A.
+internal/controlled → the CSV-injection rule (`security.md §1`) is N/A. **Robustness:** an
+unknown/renamed `model` (absent from `PRICING`) degrades to `cost_usd=0.0` with a
+`gemini_pricing_missing` warning (the real token counts are still recorded) rather than a
+`KeyError` that would discard a paid review; and a ledger-write `OSError` is logged
+(`gemini_ledger_write_failed`, → error topic) without discarding the successful result.
 
 ## Settings / env (`libs/core/config.py`)
 `gemini_project` (`GEMINI_PROJECT`, empty default → builder fail-fasts), `gemini_location`

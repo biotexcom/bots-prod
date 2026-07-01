@@ -1,11 +1,16 @@
 from __future__ import annotations
 
+import os
 from unittest.mock import MagicMock
 
 import pytest
 
 from libs.core.config import Settings
-from libs.llm.gemini.client import REVIEW_SEMAPHORE, build_gemini_client
+from libs.llm.gemini.client import (
+    _RETRY_OPTIONS,
+    REVIEW_SEMAPHORE,
+    build_gemini_client,
+)
 
 _CLIENT_TARGET = "libs.llm.gemini.client.genai.Client"
 
@@ -33,6 +38,22 @@ def test_build_client_passes_vertex_args(monkeypatch: pytest.MonkeyPatch) -> Non
     assert captured["vertexai"] is True
     assert captured["project"] == "proj"
     assert captured["location"] == "global"
+
+
+def test_build_client_sets_native_retry_and_credentials_env(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # The native SDK retry is the ONLY reason review.py does not stamina-retry
+    # transient 5xx — assert it is actually wired, plus the ADC env var.
+    captured: dict[str, object] = {}
+    monkeypatch.setattr(
+        _CLIENT_TARGET,
+        lambda **kw: captured.update(kw) or MagicMock(),
+    )
+    monkeypatch.setenv("GOOGLE_APPLICATION_CREDENTIALS", "sentinel")
+    build_gemini_client(_settings(google_application_credentials="/tmp/sa.json"))
+    assert getattr(captured["http_options"], "retry_options") is _RETRY_OPTIONS  # noqa: B009
+    assert os.environ["GOOGLE_APPLICATION_CREDENTIALS"] == "/tmp/sa.json"
 
 
 @pytest.mark.parametrize(
