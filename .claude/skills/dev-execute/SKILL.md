@@ -14,8 +14,8 @@ the relevant skill — never model memory.
 fires per the steps, never WHETHER): `superpowers:executing-plans` (once — §1) ·
 `superpowers:test-driven-development` (every task — §2) · `superpowers:verification-before-completion`
 (every completion gate — §3) · `superpowers:systematic-debugging` (every failure/surprise — §3) ·
-`/lint` (every task — §3) · `tighten-types` + `try-except` (end self-audit — §6) · `context7`
-(any unfamiliar library / API — §2). Plus the domain skill for each file touched (the plan's skill list).
+`/lint` (every task — §3) · `tighten-types` + `try-except` + `/code-review` (end self-audit — §6) ·
+`context7` (any unfamiliar library / API — §2). Plus the domain skill for each file touched (the plan's skill list).
 
 ## 1. Start — `superpowers:executing-plans`
 Load the plan, review it critically, build one todo per task. Check `git log` + the plan for
@@ -55,6 +55,11 @@ is the costliest failure.
 Run the per-file audit skills over everything you changed: `tighten-types`, then `try-except`.
 Re-run the suite → green; commit the cleanups. This is the shift-left pass so Post-work's
 `/lint` → `/test-quality` → `/audit` CONFIRM rather than repair.
+**Free bug-pass on the final diff.** Invoke `/code-review` (the built-in skill; NOT `ultra` — the
+cloud run is paid and owner-triggered only) on the phase's WHOLE diff. VERIFY every finding
+against the actual code before acting: confirmed real bug → fix it through the normal §2 TDD loop
++ §3 gate; refuted → drop it; design-level question → carry it to the hand-off for the owner.
+Zero findings is a fine outcome — this pass confirms the diff, it never pads work.
 If this phase is a PURE MECHANICAL MOVE (git mv + import rewrite, zero intended logic change),
 ALSO run `/prove-pure-move <pre-phase commit>` and confirm only expected-noise differences
 (path-strings in docstrings/patch literals · cosmetic line-wraps · intended shim/re-export

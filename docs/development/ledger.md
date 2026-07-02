@@ -1,14 +1,14 @@
-# Ledger — WhatsApp intake WA1 (Design)
+# Ledger — WhatsApp intake WA2 (Design)
 
 ## Step ledger
-- [x] Step 1: DONE — Triage: NON-TRIVIAL (new app, external API, multi-phase) → full chain.
-- [x] Step 2: DONE — Appetite: multi-session design pass; discovery timeboxed to targeted web + code reads.
-- [x] Step 3: DONE — Discover: web research (WhatsApp Cloud API pricing/Flows/providers; CTWA `referral` fields; donor/surrogate recruitment copy; entity-resolution) + read in full `libs/ad_intake/*`, `libs/core/phone.py`, `assign_batch` (mig 016), `contact_phones` (001/014), `ad_telegram` intake validation/templates, `contacts.program_type`.
+- [x] Step 1: DONE — Triage: NON-TRIVIAL (scheduler + SQL branch + 3 card types + new list semantics) → full chain.
+- [x] Step 2: DONE — Appetite: ~1 day, single design session; held.
+- [x] Step 3: DONE — Discover: web agents deliberately NOT launched (owner confirmed the plan first — WA2 touches no external API; Meta mechanics verified in WA1). Read IN FULL: mig 010/016 (assign SQL), `batch_service.py`, `render_batch.py`, `call_state_view.py`, `batch_list.py`, `contact_repo.py`, mig 009/012/015 (`mark_called`/`move_to_trash`/`apply_disposition`), `disposition_service.py`, enums (STREAK/ANSWER sets), `libs/ad_intake/service.py` + `channel.py` + protocols, `libs/scheduler/scheduler.py` + `scheduled_jobs.py`, `channel_icons.py`, `libs/models/contact.py`, 001 schema (name CHECK).
 - [x] Step 4: DONE — Define: problem/drivers/success/out-of-scope in design §1.
-- [x] Step 5: DONE — Clarify: extensive owner Q&A across the session (provider, form fields, program-from-ad, obzvon reuse, copy, phone/primary/whatsapp, capture, edit gate, phasing).
-- [x] Step 6: DONE — Brainstorm options: Meta-direct vs chakra; static vs dynamic Flow; human-chat A(Telegram bridge)/B(chakra inbox); token-invalidation vs reply-button edit gate.
-- [x] Step 7: DONE — Decide: Meta Cloud API direct; static Flows; bridge-A; reply-button edit gate; reuse `ad_intake` — reasons stated inline (2-option calls, no matrix needed).
-- [x] Step 8: DONE — Grill: pre-mortem/red-team in design §5 (referral absent, foreign number, registration prereqs, ad-policy, free-window, wamid at-least-once).
-- [x] Step 9: DONE — Wrote `docs/development/plans/2026-07-01-whatsapp-intake-design.md` (WA1 detailed + roadmap §7).
-- [x] Step 10: DONE — Self-review (§6) against real code; verified reuse. [skip] Gemini review — SKIPPED (advisory/optional; owner iterated copy + architecture live).
-- [x] Step 11: DONE — Deleted old W2/W3 (2 design files); backlog reseeded WA1–WA4 + identity; hand-off `whatsapp-intake.md` (NEXT: Plan); committing (pre-authorized).
+- [x] Step 5: DONE — Clarify: owner Q&A one-at-a-time (repeat cascade + scope TG+WA; icon grid incl. 📞-default; profile name as-is no marker; «Написать» variant A no-UI; scheduler window; card-open gate on late form).
+- [skip] Step 6: SKIPPED — formal brainstorming pass: every fork was a 2-option call resolved live with the owner during Clarify (recorded in design §2); no open solution space remained.
+- [skip] Step 7: SKIPPED — weighted matrix: no ≥3-option decision (noted in design §2).
+- [x] Step 8: DONE — Grill: pre-mortem/red-team in design §5 (10 causes: crowd-out, 24h vs 10:00, deploy/rollback, cursor skip, Redis loss, garbage/oversize name, double-run, submit race, wamid, release-burns-replay).
+- [x] Step 9: DONE — Wrote `docs/development/plans/2026-07-02-wa2-obzvon-design.md` (numbered §3 overview approved by owner before detail).
+- [x] Step 10: DONE — Self-review TWO passes (2nd found: 100-char name clamp, release-trim edge, Redis artifact dedup, replay-after-general-call precision, set_program_type RPC reuse, soft-link constraint) + Gemini review ran (approved_with_comments; both findings verified against code and REFUTED — dispositions are English snake_case; «уже в работе» is WA1's `_t` template).
+- [x] Step 11: DONE — Owner approved (2026-07-02); also owner-authorized edit applied: `dev-execute` §6 += free `/code-review` diff pass. Hand-off `wa2-obzvon.md` created + WA1 hand-off got 2 For-Plan notes (badge-map, soft-link) + backlog row synced + memory updated; commits pre-authorized.
