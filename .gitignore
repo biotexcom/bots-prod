@@ -4,8 +4,7 @@
 # Черновики / разовое / не отслеживаемое — всё в others/ (см. CLAUDE.md)
 others/
 
-# TG-харвест: session-файл + скачанные данные/PII — НИКОГДА в git
-scripts/harvest/data/
+# session-файлы Telethon и т.п. — PII, НИКОГДА в git (safety net вне others/)
 *.session
 *.session-journal
 **/google-credentials.json
