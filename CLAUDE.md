@@ -44,6 +44,9 @@ Before `git merge master → main`, run code-quality audits via the slash comman
 - Direct commits to `main` FORBIDDEN. No feature branches. Rollback via `git revert` / `git reset`.
 - **Commits & deploys:** only the dev cycle's OWN commits are pre-authorized (Execute checkpoint, Post-work fix, every stage's hand-off/backlog). Any OTHER commit, any PUSH, any DEPLOY → owner's explicit ask.
 
+## Scratch & throwaway files — `others/`
+Anything not meant to live in the repo — temporary or experimental scripts, one-off/ad-hoc commands, scratch data, probe output, notes-to-self — goes in `others/` at the repo root (gitignored, never tracked). Do NOT scatter such files across the tree or commit them. Reusable tooling that SHOULD be tracked keeps its proper home (`scripts/`, `libs/`, `apps/`, …) — `others/` is only for throwaway.
+
 ## Reference paths
 - Dev-process route: `.claude/rules/process.md`; stage skills: `.claude/skills/dev-*`.
 - Backlog: `docs/development/backlog.md`. Designs+plans: `docs/development/plans/`. Hand-offs: `docs/development/handoff/`.

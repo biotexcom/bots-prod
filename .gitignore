@@ -1,5 +1,13 @@
 .env
 .env.test
+
+# Черновики / разовое / не отслеживаемое — всё в others/ (см. CLAUDE.md)
+others/
+
+# TG-харвест: session-файл + скачанные данные/PII — НИКОГДА в git
+scripts/harvest/data/
+*.session
+*.session-journal
 **/google-credentials.json
 **/oauth_credentials.json
 **/authorized_user.json
