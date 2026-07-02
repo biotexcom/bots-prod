@@ -8,22 +8,32 @@
 
 ## State
 - **Конвейер-0 · Фундамент — DESIGN DONE** → `docs/development/plans/2026-07-02-conduit-0-foundation-design.md`.
-  It is the SOLE source of truth for cross-cutting decisions. It has NO own Plan/Execute —
-  the foundation is BUILT inside the phases per its §17 build-map.
-- Phases queued: harvest-скрипт → Конвейер-1 Анализы → 2 Врач → 3 Лечение → 4 Другое.
+  SOLE source of truth. Теперь включает **§9А** (doctor-verdict + анализ-данные, первая стадия;
+  collision-checked против §3/§6/§7/§8/§9/§10/§15). НЕТ своего Plan/Execute — строится внутри фаз.
+- **Будущий проект «ИИ-вердикт (врач-копия)»** — DESIGN (ROADMAP) → `2026-07-02-ai-verdict-design.md`
+  (precond = §9А-корпус набрался; backlog-строка есть). НЕ строим сейчас.
+- **harvest — DONE 2026-07-02:** 2000 сообщений · 1328 файлов · 29 ГБ в `others/harvest/data/` на LAB
+  (gitignored, НЕ git). roles.json размечен (вкл. 2 бывших менеджера = manager). Находки: ~65 прямых
+  пар медиа→вердикт (seed golden-set; больше без reply-связи), донорские нити есть, АМГ — внутри
+  PDF-панелей крови (не в тексте), 74 УЗИ-видео (29.5 ГБ). Скрипт `others/harvest/harvest.py`
+  (возобновляемый — re-run добирает). Заливка на Google Drive — отложена (буфер на LAB).
+- Phases queued: ~~harvest~~ DONE → **Конвейер-1 Анализы (NEXT)** → 2 Врач → 3 Лечение → 4 Другое.
 
-## NEXT — harvest (owner-gated), then Конвейер-1 · Анализы Design
-Two things, in order:
-1. **harvest-скрипт** (foundation §16). Owner wants real files + live doctor↔manager↔главврач↔
-   медсестра correspondence from a TG group → feeds the Gemini spike and the phase brains +
-   surfaces weak spots + seeds the golden-set. Needs the OWNER's ONE-TIME Telegram login on
-   LAB (MTProto/Telethon — Bot API can't read group history). PII stays on LAB, NOT git.
-   Do this AFTER the foundation, BEFORE the phase designs. Blocked on owner availability —
-   if owner not ready, the harvest can run in parallel; it is not a hard blocker for starting
-   Конвейер-1 Design, only for the Gemini spike inside it.
-2. **Конвейер-1 · Анализы — Design** (fresh session, follow `.claude/rules/process.md` →
-   `dev-design`). Draws manager↔lab behaviour from foundation + unified §4/§5/§4.7a (flow
-   detail). This phase ALSO builds the shared foundation (see build-map below) — scope it in.
+## NEXT — Конвейер-1 · Анализы (Design)
+harvest ГОТОВ (см. State). Свежая `/clear`'d сессия: `.claude/rules/process.md` → `dev-design`.
+Что делает эта фаза:
+- **Поведение менеджер↔лаборатория** — из фундамента + unified §4/§5/§4.7a (детали потоков D1–D8).
+- **Анализ-данные по §9А(в)** — структурные значения через `record_analysis`/`Slot.parameters` +
+  добавить `unit`/`reference_range`-как-в-бланке/`lab_source`/`ref_version`/`extraction_confidence`,
+  FHIR-совместимо (форму можно взять из `fhir.resources`, BSD). (Сам `doctor_verdict` ПИШЕТ фаза Врач.)
+- **Строит общий фундамент (build-map ниже):** `libs/lab_link` · Gemini-адаптер за `read_file` ·
+  surface `MANAGER_ANALYSES` · унификация 2 нормализаторов на `SurfaceConfig` · `conductor.md` ·
+  manager+lab инструменты · вынос dedup+video в `libs/` · split `managers` · переписать 🧪-поверхность.
+- **Gemini-спайк на harvest-файлах** (`others/harvest/data/`): взять 2–3 PDF-анализа + 1 УЗИ-видео
+  (НЕ все 29 ГБ) → проверить: Gemini читает значения? опознаёт УЗИ+регион? A/B `pro` vs `flash`;
+  подтвердить model IDs (`models.list()`). Это закрывает §18 «Gemini-спайк».
+- **Посев словаря `reason_code` + golden-set** из harvest (полная сшивка пар медиа↔вердикт — работа
+  этой/след. фазы; в переписке ~65 прямых пар + больше без reply-связи).
 
 ## LOCKED (from the foundation — do NOT re-litigate; read the doc for the why)
 Read `2026-07-02-conduit-0-foundation-design.md` in full. Headlines:
@@ -106,7 +116,13 @@ Read `2026-07-02-conduit-0-foundation-design.md` in full. Headlines:
   impl) · `apps/potential/` (tracks, fold, candidate_events) · `libs/llm/gemini/` (Vertex client,
   today dev-only text reviewer — the multimodal path is net-new) · `call_bot.managers` (mig 001 + 017).
 
-## harvest — детальный план (выполнить в следующей сессии)
+## harvest — ВЫПОЛНЕНО 2026-07-02 (ниже — как делали, справка)
+**Результат:** 2000 сообщений · 1328 файлов · 29 ГБ в `others/harvest/data/` (LAB, gitignored, НЕ git).
+Скрипт `others/harvest/harvest.py` (Telethon, возобновляемый: `send-code`→`sign-in`→`dialogs`→
+`participants`→`messages --limit N`). Группа «Первичка Узбекистан» (id=4871337970). roles.json
+размечен владельцем (вкл. 2 бывших менеджера = manager). ~65 прямых пар медиа→вердикт, донорские
+нити есть, АМГ — внутри PDF-панелей, 74 УЗИ-видео (29.5 ГБ). Полный golden-set/сшивку — в фазах.
+Исходный детальный план (справка):
 **Цель ПЕРВОГО захода = ПОНИМАНИЕ, а не полный сбор.** Скачать хороший ОБРАЗЕЦ (десятки
 анализов + их вердикты врача + кусок переписки), чтобы Claude увидел, как реально выглядят
 анализы/вердикты/диалоги → правильно спроектировать фазы Анализы и Врач + мозги; плюс 2–3
@@ -138,4 +154,6 @@ Read `2026-07-02-conduit-0-foundation-design.md` in full. Headlines:
 - **Использование:** реальные файлы → Gemini-спайк; переписка → заточка мозгов + слабые
   места; golden-set → оценка.
 
-`NEXT:` harvest (owner login on LAB, по плану выше) → then Конвейер-1 · Анализы Design (fresh session, `dev-design`).
+`NEXT:` **Конвейер-1 · Анализы Design** (fresh session, `dev-design`). harvest ГОТОВ (корпус на LAB
+`others/harvest/data/`, 2000 msgs / 29 ГБ, roles.json размечен) — для Gemini-спайка + посева
+golden-set/reason_code.
