@@ -70,7 +70,9 @@ Read `2026-07-02-conduit-0-foundation-design.md` in full. Headlines:
 - Later phases only EXTEND (new surface row + brain + own tools), never rewrite the common core.
 
 ## OPEN for the owner (foundation §18)
-- Storage quota: GCS bucket vs Workspace Drive (owner asks his developer; default Drive).
+- Storage — RESOLVED 2026-07-02: Google Drive (Shared Drive) + service-account member; ~150 TB
+  Workspace org quota confirmed (GCS not needed). Setup: developer creates a Shared Drive + adds
+  the SA (same as Gemini/Vertex) as member. Code writes via Drive API on each inbound file (§10).
 - Gemini spike results: final model IDs (`models.list()`) + medical-content passes + pro-vs-flash A/B.
 - Final event-name list (fixed at the first phase that writes them).
 - главврач authority (label now; resolved in Конвейер-2).
