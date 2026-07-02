@@ -1,9 +1,15 @@
 # Hand-off — WhatsApp intake (WA1)
 
-**NEXT: Plan** (phase WA1) — **BUT session order deviates by owner decision (2026-07-02): ALL
-phase DESIGNS are written first.** The immediate next session = **WA2 Design** (backlog WA2 row,
-seed decisions in memory `project_whatsapp_intake_redesign`), then WA-chat / WA3 / WA4 designs,
-and only then WA1 Plan → Execute.
+**NEXT: Plan** (phase WA1) — **session order per owner decision (2026-07-02, HYBRID):**
+1. **WA2 Design** ← immediate next session (backlog WA2 row; seed decisions in memory
+   `project_whatsapp_intake_redesign`);
+2. WA1 Plan → Execute (build intake);
+3. WA2 Plan → Execute (build обзвон part);
+4. WA-chat / WA3 / WA4 designs LATER, on built code + real lead data (full picture stays in
+   WA1 design §7 roadmap — not lost).
+**Owner parallel track:** Meta/number setup runbook =
+`docs/development/plans/2026-07-02-whatsapp-meta-setup-owner-checklist.md` (start Business
+Verification NOW — longest lead time; blocks WA1 go-live, not WA1 coding).
 Design: `docs/development/plans/2026-07-01-whatsapp-intake-design.md`
 Memory: `project_whatsapp_intake_redesign.md` (full decision log)
 
