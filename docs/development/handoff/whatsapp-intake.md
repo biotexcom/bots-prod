@@ -75,6 +75,15 @@ age-reject terminal, error texts. All Uzbek-only in production.
 - Telegram hours snippet: keep or drop the «Пн–Пт» prefix when unifying to 10:00–19:00.
 - Generic greeting (program unknown) is a DRAFT in design §4.1 — owner/managers verify with the UZ copy.
 - `abandoned` is DERIVED (Flow-send logged, no submit row) — not a stored status.
+- **From WA2 design (2026-07-02, `2026-07-02-wa2-obzvon-design.md` §3 row 5 + §4.4) — two
+  constraints WA1 Plan must build in:**
+  1. Obzvon badge plumbing = a per-batch **id→badge map** in the Redis session (saved atomically
+     with the batch; render falls back to plain number/📞 for missing ids) — NOT another boolean
+     id-set: WA2 extends the same map with 📞-default + 🔁 badges. Badge string built by ONE pure
+     helper (`lead_badge`-style) in `libs/templates/channel_icons.py`, shared list+card.
+  2. `whatsapp_messages.contact_id` = SOFT link: plain nullable bigint, NO FK `ON DELETE SET
+     NULL`/`CASCADE` semantics that null it when the contact is trashed — WA2's no-form scheduler
+     uses "link IS NULL" as its idempotency guard; a nulled link would re-create a trashed woman.
 
 ## ⚠️ Owner — proposals
 None flagged this stage. (Identity-layer and AWS→Hetzner are captured as separate future work, not
