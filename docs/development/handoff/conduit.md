@@ -1,0 +1,90 @@
+# Hand-off — medtrack conduit (foundation-first redesign)
+
+> Cross-session hand-off for the medical conduit. A fresh `/clear`'d session reads
+> THIS file first, then acts. Updated + committed at the end of every cycle step.
+> Backlog row: `docs/development/backlog.md` → ### medtrack. Freely editable + auto-committed.
+> SEEDED 2026-07-02 when the conduit was RE-DESIGNED foundation-first (owner brainstorm).
+> This REPLACES the old `lab3-manager-wiring.md` hand-off (deleted).
+
+## State
+- **Конвейер-0 · Фундамент — DESIGN DONE** → `docs/development/plans/2026-07-02-conduit-0-foundation-design.md`.
+  It is the SOLE source of truth for cross-cutting decisions. It has NO own Plan/Execute —
+  the foundation is BUILT inside the phases per its §17 build-map.
+- Phases queued: harvest-скрипт → Конвейер-1 Анализы → 2 Врач → 3 Лечение → 4 Другое.
+
+## NEXT — harvest (owner-gated), then Конвейер-1 · Анализы Design
+Two things, in order:
+1. **harvest-скрипт** (foundation §16). Owner wants real files + live doctor↔manager↔главврач↔
+   медсестра correspondence from a TG group → feeds the Gemini spike and the phase brains +
+   surfaces weak spots + seeds the golden-set. Needs the OWNER's ONE-TIME Telegram login on
+   LAB (MTProto/Telethon — Bot API can't read group history). PII stays on LAB, NOT git.
+   Do this AFTER the foundation, BEFORE the phase designs. Blocked on owner availability —
+   if owner not ready, the harvest can run in parallel; it is not a hard blocker for starting
+   Конвейер-1 Design, only for the Gemini spike inside it.
+2. **Конвейер-1 · Анализы — Design** (fresh session, follow `.claude/rules/process.md` →
+   `dev-design`). Draws manager↔lab behaviour from foundation + unified §4/§5/§4.7a (flow
+   detail). This phase ALSO builds the shared foundation (see build-map below) — scope it in.
+
+## LOCKED (from the foundation — do NOT re-litigate; read the doc for the why)
+Read `2026-07-02-conduit-0-foundation-design.md` in full. Headlines:
+- **Мозг-дирижёр** (§3): the brain sees role+history, self-classifies, self-calls MCP. Manager
+  is NO LONGER code-driven. One brain = дирижёр + переводчик + нормализатор.
+- **MCP-vs-code split** (§3): brain does judgment+MCP; CODE holds only 2 seatbelts (money
+  arithmetic, irreversible ДИФ/flight gate) + the fold. Gate is LIGHT first (Claude may pass
+  with a recorded justification event + flag), hardened later from data.
+- **Brains = Вариант B** (§4): per-surface thin brain (`lab-operator`, `doctor-operator`,
+  `manager-operator`; 1st/2nd doctor = one brain, role in STATE) + shared `conductor.md`
+  (method, NOT a brain). `document-reader` = one-shot vision eye.
+- **Vision → Gemini** (§7): docs → `gemini-3.1-pro`, УЗИ video → `gemini-3.5-flash` (native,
+  no frame-slicing; frames = dynamic libs fallback). `safety_settings=OFF×4` (NOT BLOCK_NONE).
+  Neutral extraction prompt (never "diagnose"). Empty/SAFETY reply → fallback to Opus vision.
+  Confirm models + that medical content passes via a SPIKE on real files. Separate GCP bill.
+- **Data** (§9): partner registry = split `call_bot.managers` → `staff` / `lab_partners` /
+  `doctor_partners` (+ `nurses` + `doctor_nurse` M2M). Doctor: `medical_role`
+  {главврач/гинеколог/медсестра} + `handles_surrogate`/`handles_donor`; surrogate/donor & 1st/2nd
+  are STATE, not columns. Routing = MODEL via MCP on the girl's data (city/program/prior sends),
+  NO code auto-default. Identity: anchor `contact_id`; passport = verify + list; background
+  discover-and-link (contact↔contact "same person") by passport №/DOB/phone/wa_id, no merge yet.
+  Append-only + compensating events (never delete); idempotent key; order-robust fold; row-lock.
+- **Capture** (§10): CODE saves EVERY inbound file/message unconditionally (even screenshots);
+  model only labels each (Gemini Flash, dedup by content_hash). `files` table (not JSONB),
+  two sources (telegram file_id + Google Drive URL). Storage = Google Drive (Shared Drive + SA
+  member); GCS fallback. `llm_usage` table (provider=gemini/claude, 100%).
+- **UX** (§11–12): templates on the Потенциальные base; formatting vocab (bold=key, italic=
+  secondary, expandable=detail, link only if tappable). No pings; pull "требует внимания" list;
+  manager reminds partner via `deliver_to_topic`. Errors: per-type banner + Cancel on card;
+  EVERY LLM error → owner topic; serious (credit/auth) immediately. Kill-switch per surface.
+- **Rollout** (§17): big-bang — build all on `master`, validate per-phase on LAB, ONE deploy
+  master→main at the end (audit + acceptance). DB additive-only; refactors as pure-move commits.
+- **Validation** (§16): trace-logs (every step), AI-driven then human acceptance in each phase's
+  Post-work on LAB; corpus = real + TG-harvest golden-set + synthetic/mutated fixtures.
+
+## build-map (§17) — who builds the shared foundation
+- **Конвейер-1 (Анализы) builds:** `libs/lab_link` ports · Gemini vision adapter behind
+  `read_file` · `MANAGER_ANALYSES` surface config · unify the 2 normalizer subclasses onto
+  `SurfaceConfig` · `conductor.md` · manager+lab tools (`send_to_lab`, `link_by_passport`,
+  `send_to_doctor`, `set_switch_program`, `deliver_to_topic`) · extract dedup+video to `libs/` ·
+  split `call_bot.managers` · rewrite the 🧪 surface (`apps/potential/.../track_b`).
+- **Конвейер-2 (Врач) builds:** `apps/doctor/` + `doctor-operator` brain + `DOCTOR_OPERATOR`
+  surface config + doctor tools (`record_response`, `set_program_gate`).
+- Later phases only EXTEND (new surface row + brain + own tools), never rewrite the common core.
+
+## OPEN for the owner (foundation §18)
+- Storage quota: GCS bucket vs Workspace Drive (owner asks his developer; default Drive).
+- Gemini spike results: final model IDs (`models.list()`) + medical-content passes + pro-vs-flash A/B.
+- Final event-name list (fixed at the first phase that writes them).
+- главврач authority (label now; resolved in Конвейер-2).
+- Money gate strictness per type (Конвейер-3/4).
+
+## READ-FIRST (next session)
+- `.claude/rules/process.md` + `dev-design` skill + `CLAUDE.md`.
+- `docs/development/plans/2026-07-02-conduit-0-foundation-design.md` — the foundation (all of it).
+- Detailed flow behaviour (until replaced): `docs/development/plans/2026-06-18-lab-system-unified-design.md`
+  §4/§5/§4.7a (manager+lab), §13 (doctor). Archive/reference only.
+- Code anchors: `libs/llm/mcp/` (MCP framework) · `libs/llm/engine/` (engine, document_reader,
+  normalizer_surface, pools) · `ai/surfaces/lab-operator/` + `ai/mcp/document-reader/` (brain
+  templates) · `ai/common/rules/messaging.md` + `purchase-control.md` · `apps/lab/` (reference
+  impl) · `apps/potential/` (tracks, fold, candidate_events) · `libs/llm/gemini/` (Vertex client,
+  today dev-only text reviewer — the multimodal path is net-new) · `call_bot.managers` (mig 001 + 017).
+
+`NEXT:` harvest (owner login on LAB) → then Конвейер-1 · Анализы Design (fresh session, `dev-design`).
