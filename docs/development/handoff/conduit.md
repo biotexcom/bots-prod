@@ -70,10 +70,10 @@ Read `2026-07-02-conduit-0-foundation-design.md` in full. Headlines:
 - Later phases only EXTEND (new surface row + brain + own tools), never rewrite the common core.
 
 ## OPEN for the owner (foundation §18)
-- Storage — RESOLVED 2026-07-02: **GCS bucket** in project `biotexcom-ai`, region `europe-north1`
-  (near LAB), same SA (Storage Object Admin). Chosen over Workspace Drive (cleaner IAM for
-  programmatic writes; ~$3/mo for 150 GB). Setup (owner): create bucket + grant SA. Code writes
-  objects on each inbound file (§10).
+- Storage — RESOLVED 2026-07-02: **Google Drive (Shared Drive)**, FREE within the ~150 TB
+  Workspace org quota. SA (same as Gemini) added as a Shared-Drive MEMBER (else it writes to its
+  own zero-quota space). Setup (owner, in the next session): create Shared Drive + add SA. Code
+  writes via Drive API on each inbound file (§10). (GCS rejected — ~$3/mo vs free Drive.)
 - Gemini spike results: final model IDs (`models.list()`) + medical-content passes + pro-vs-flash A/B.
 - Final event-name list (fixed at the first phase that writes them).
 - главврач authority (label now; resolved in Конвейер-2).
@@ -99,7 +99,8 @@ Read `2026-07-02-conduit-0-foundation-design.md` in full. Headlines:
 извлекает/опознаёт; метка golden-set = ВЕРДИКТ ВРАЧА из переписки.
 Инструмент: **Telethon (MTProto) на LAB**. Предусловия перед запуском: (1) владелец разово
 логинится (телефон + код) → session-файл на LAB, **НЕ в git**; (2) **из какой группы** тянуть
-(название/ссылка — спросить); (3) **GCS-бакет настроен** (`biotexcom-ai`, `europe-north1`, SA=Storage Object Admin) — пишем СРАЗУ туда.
+(название/ссылка — спросить); (3) **Общий диск создан + SA добавлен участником** — пишем сразу на Drive; для dev/теста —
+ОТДЕЛЬНЫЙ dev-каталог/диск (не прод-хранилище).
 **Скрипт** — в репозитории `scripts/harvest/` (только код, коммитится; данные/PII в git НИКОГДА).
 - **Скачивание в несколько подходов (лимиты):** возобновляемый скрипт с курсором (id
   последнего обработанного сообщения в файле) → перезапуск продолжает с места. `iter_messages`
@@ -114,10 +115,10 @@ Read `2026-07-02-conduit-0-foundation-design.md` in full. Headlines:
 - **Типы анализов (общие / донор / сурмама / доп):** группируем по девушке; программу метим
   на уровне нити; **каждый файл-анализ паруем с вердиктом врача** в той же нити → golden-set
   (must-catch / must-stay-silent). Точный тип подтвердит чтение содержимого (Gemini) позже.
-- **Где хранить:** ДОМ с самого начала — **GCS-бакет** (`biotexcom-ai`, `europe-north1`, тот же SA).
-  Скачал из группы → залил объект в бакет → **удалил локальный буфер на LAB**. LAB — только
-  моментальный буфер загрузки, диск НЕ засоряем. Дозагружать в тот же бакет можно потом. В git —
-  НИКОГДА (PII).
+- **Где хранить:** ДОМ — **Google Drive (Общий диск)** (бесплатно, тот же SA участником).
+  Скачал из группы → залил на Drive → **удалил локальный буфер на LAB**. LAB — только моментальный
+  буфер, диск НЕ засоряем. Дозагружать в тот же каталог можно потом. В git — НИКОГДА (PII).
+  Harvest — это dev/тест → пишет в **dev-каталог**, не в прод.
 - **Использование:** реальные файлы → Gemini-спайк; переписка → заточка мозгов + слабые
   места; golden-set → оценка.
 
