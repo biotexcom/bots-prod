@@ -39,6 +39,9 @@ Flows form (имя/возраст/узбекский номер) → validated l
   работе» message, no change.
 - **Greeting:** sent ONCE (Redis greet-flag TTL 7d; after 7d she can re-enter). Webhook dedup by
   **wamid** (Meta at-least-once).
+- **Abandon reminder (in WA1):** ONE universal text (no program name, RU+UZ in design §4.1) ~3h
+  after Flow send if no submit; night slot defers to 10:00 Tashkent; suppressed after submit or
+  age-reject; carries the form button; restart-safe state in Redis.
 - **Obzvon badge:** 💬 + 🥚 donor / 🤰 surrogate. No extra filled/not smiley.
 - **Migration 018:** `managers.receives_whatsapp_ad_leads`, `source_id→program` table,
   `whatsapp_messages`. No new program column.
@@ -57,6 +60,12 @@ age-reject terminal, error texts. All Uzbek-only in production.
   repoint + keep Telegram green (age→40, hours→10–19 change its tests/templates).
 - Mock parity: any new Telegram-API surface? (WhatsApp webhook is FastAPI, not aiogram — likely none.)
 - migration 018 shape; `whatsapp_messages` indexes on (wa_id), (contact_id).
+- **Persisted "first card open" marker** for the edit gate — обзвон keeps card state only in the
+  manager's Redis session today; add a column (`card_first_opened_at`) or event.
+- Reminder scheduling mechanism (restart-safe, Redis-backed; ~3h delay + defer-to-10:00 clamp).
+- Telegram hours snippet: keep or drop the «Пн–Пт» prefix when unifying to 10:00–19:00.
+- Generic greeting (program unknown) is a DRAFT in design §4.1 — owner/managers verify with the UZ copy.
+- `abandoned` is DERIVED (Flow-send logged, no submit row) — not a stored status.
 
 ## ⚠️ Owner — proposals
 None flagged this stage. (Identity-layer and AWS→Hetzner are captured as separate future work, not

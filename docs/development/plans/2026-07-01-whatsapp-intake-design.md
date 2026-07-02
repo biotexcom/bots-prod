@@ -50,17 +50,18 @@ migration (separate backlog item, precondition of WA3).
 | 1 | `libs/core/ad_sources.py` += `WHATSAPP="whatsapp"`; `libs/ad_intake/pool_flags.py` += `receives_whatsapp_ad_leads→{WHATSAPP}` | libs |
 | 2 | New app `apps/ad_whatsapp/` + `Channel(source="whatsapp", pool_flag_column="receives_whatsapp_ad_leads", icon="💬")`; DI provider in own file; `setup()` auto-discovered | apps/ad_whatsapp/ |
 | 3 | Webhook `POST /webhook/whatsapp` (DishkaRoute): HMAC verify → **wamid idempotency** (Meta at-least-once, dedup by message id in Redis) → on FIRST message resolve program from `referral.source_id` + persist `{wa_id→program, ctwa_clid, first_seen}` in Redis → send greeting+form **once** (greet-flag in Redis, TTL 7d) | api/routes/whatsapp.py |
-| 4 | Flow send (prefill Uzbek phone via `flow_action_payload.data`; `flow_token`=lead ref) + submit handler (`nfm_reply.response_json`) → validate → `IntakeService.submit(channel, name, age, phone_e164, has_ad=True)` + set `program_type` | services |
+| 4 | Flow send (prefill Uzbek phone via `flow_action_payload.data`; `flow_token` = server ref to the **wa_id intake session** — the lead does NOT exist until submit) + submit handler (`nfm_reply.response_json`) → validate → `IntakeService.submit(channel, name, age, phone_e164, has_ad=True)` + set `program_type` | services |
 | 5 | `source_id → program` table (owner-populated) | migration 018, repo |
 | 6 | **Extract to `libs/`** (shared by Telegram + WhatsApp, no dup): name/age validator; error texts `err_name`/`err_age_not_number`/`age_rejected`/`err_phone`; `already_in_work`; constants `MIN_AGE=18`/`MAX_AGE=40` + name 2–60; `program_type` Literal; shared confirmation snippets (“принята”, hours line) | libs, ad_telegram repoint |
-| 7 | Unify **age 18→40** AND **working hours → 10:00–19:00 Asia/Tashkent** in Telegram too (was 18–38 / 13:00–20:00), via shared constants | ad_telegram |
+| 7 | Unify **age 18→40** AND **working hours → 10:00–19:00 Asia/Tashkent** in Telegram too (was 18–38 / 13:00–20:00), via shared constants — incl. the hardcoded «18–38 лет» in ad_telegram greeting templates; keep/drop Telegram's «Пн–Пт» prefix decided at Plan | ad_telegram |
 | 8 | `managers += receives_whatsapp_ad_leads bool NOT NULL DEFAULT false` (pool set manually in DB) | migration 018 |
-| 9 | `whatsapp_messages` (append-only, jsonb) — every inbound/outbound message + form attempts (`submitted`/`rejected`/`abandoned`); **durable key = `wa_id`** (+ soft `contact_id`) so history survives archive/trash/resurrection | migration 018, repo |
+| 9 | `whatsapp_messages` (append-only, jsonb) — every inbound/outbound message + form attempts (stored statuses: `submitted`/`rejected`; **`abandoned` is DERIVED** = Flow-send logged, no submit row); **durable key = `wa_id`** (+ soft `contact_id`) so history survives archive/trash/resurrection | migration 018, repo |
 | 10 | Phone write sets **`is_primary`** (form Uzbek number = dialable) **+ `has_whatsapp`** (on the wa_id number — the WhatsApp icon) via existing `replace_contact_phones` RPC (already accepts both flags); if wa_id ≠ form number, store both phones | repo |
 | 11 | Обзвон display — badge `💬` + program emoji **🥚 donor / 🤰 surrogate** beside it (no extra “filled/not” smiley) | обзвон render |
 | 12 | Bilingual templates (RU reference + UZ production, “managers verify”); no strings in handlers | templates |
 | 13 | `[Изменить данные]` = a **reply button** (not a direct Flow CTA); on tap the server gates: not-locked → send prefilled Flow (updates lead, latest-wins); locked → send the “в работе” message | apps/ad_whatsapp/ |
-| 14 | Tests (webhook, wamid dedup, referral→program, submit reuse, validation, edit-gate, E2E happy+fail) · structured logging · system spec | tests, docs |
+| 14 | **Abandon reminder** — ONE universal message ~3h after Flow send if no submit (night → defer to 10:00 Tashkent); skipped after submit or age-reject; carries the form button again; restart-safe state in Redis (exact scheduling mechanism at Plan) | services |
+| 15 | Tests (webhook, wamid dedup, referral→program, submit reuse, validation, edit-gate, reminder, E2E happy+fail) · structured logging · system spec | tests, docs |
 
 ## 4. Detail
 
@@ -69,6 +70,7 @@ migration (separate backlog item, precondition of WA3).
 **Message 1 — greeting (per program).**
 - Donor: *«Ассалому алейкум! 🌸 Мы — BioTexCom, международная клиника репродукции: к нам приезжают семьи из Европы, Азии и Америки. Спасибо, что откликнулись на программу донорства яйцеклеток — для многих семей это единственная возможность стать родителями, а такие женщины, как вы, дарят им эту надежду и получают достойное вознаграждение за своё время и участие.»*
 - Surrogate: *«Ассалому алейкум! 🤍 Мы — BioTexCom, международная клиника репродукции: помогаем парам из Европы, Азии и Америки стать родителями. Спасибо, что откликнулись на программу суррогатного материнства. Есть семьи, которые годами мечтают о ребёнке, — и вы можете подарить им это счастье. Это важное, уважаемое и достойно оплачиваемое дело.»*
+- Generic (program unknown — absent/unmapped referral, organic entry; DRAFT, owner verify): *«Ассалому алейкум! 🌸 Мы — BioTexCom, международная клиника репродукции: помогаем семьям из Европы, Азии и Америки стать родителями. Спасибо, что написали нам! Мы подберём подходящую для вас программу — участие достойно вознаграждается, а менеджер всё подробно расскажет.»*
 
 **Message 2 — value + requirements + CTA (common).**
 *«🌸 У вас будет личный менеджер, который сопровождает на каждом этапе. Для вас — достойная оплата и всё медицинское обследование бесплатно. Для участия клиника выдвигает требования к кандидаткам: вы должны быть полностью здоровы, понимать ответственность, пройти обследование и собрать документы. Менеджер всё объяснит и поможет на каждом этапе. Просто оставьте заявку — менеджер сам перезвонит вам `*по мобильной связи*`, спокойно всё расскажет и ответит на любые вопросы. Программа строго конфиденциальна 🤍»* → **[Заполнить анкету]**
@@ -84,7 +86,7 @@ migration (separate backlog item, precondition of WA3).
 🎂 Возраст: {age}
 📞 Номер: {phone}
 
-Ваш личный менеджер — {имя}. Перезвонит вам *по мобильной связи*
+Ваш личный менеджер — {manager}. Перезвонит вам *по мобильной связи*
 в рабочее время (10:00–19:00 по Ташкенту). Если сегодня большая
 загруженность — обязательно наберём завтра. Будьте на связи 🤍
 
@@ -93,15 +95,33 @@ migration (separate backlog item, precondition of WA3).
 
         [ Изменить данные ]
 ```
-**Parked (no manager):** same WITHOUT the «Ваш личный менеджер — {имя}» line.
+**Parked (no manager):** same WITHOUT the «Ваш личный менеджер — {manager}» line.
+(Placeholders: `{name}`/`{age}`/`{phone}` = HER data; `{manager}` = the manager's pseudonym.)
 
 **Already-in-work (re-applied while in potential; reuse shared `already_in_work` — updated text,
 changes Telegram too):**
 ```
 Ваша заявка уже у нас 🙌
-С вами работает менеджер {имя} — она свяжется с вами в скором времени, в порядке очереди.
+С вами работает менеджер {manager} — она свяжется с вами в скором времени, в порядке очереди.
 ```
 (no data block, no edit button here).
+
+**Abandon reminder (§3 item 14) — ONE universal text, no program name.** RU reference / UZ
+production (managers verify the UZ):
+```
+RU: Не успели заполнить анкету? 🌸 Это займёт меньше минуты.
+    Оставьте заявку — менеджер перезвонит вам и ответит
+    на все вопросы 🤍
+                [ Заполнить анкету ]
+
+UZ: Anketani to'ldirishga ulgurmadingizmi? 🌸 Bu bir daqiqadan
+    ham kam vaqt oladi. Ariza qoldiring — menejer sizga qo'ng'iroq
+    qilib, barcha savollaringizga javob beradi 🤍
+                [ Anketani to'ldirish ]
+```
+No re-greeting (she was greeted hours earlier). Sent ~3h after the Flow if no submit; a night slot
+defers to 10:00 Tashkent; suppressed after submit or age-reject; sent even if she chatted without
+submitting.
 
 **Age-reject is TERMINAL** (outside 18–40): field min/max is the first guard; if it slips through,
 server sends `age_rejected` («Спасибо, что обратились! 🌸 …мы не можем вас принять…»), creates NO
@@ -115,7 +135,7 @@ lead, does NOT re-send the form. Attempt logged `rejected`.
 `referral` rides ONLY the first inbound message → on first message resolve `source_id → program`,
 persist `{wa_id → program, ctwa_clid, first_seen}` in Redis, then send greeting+form. On submit
 correlate via `flow_token`; resolve program server-side. `ctwa_clid` stored best-effort (for WA4).
-Unknown/absent `source_id` → program NULL, generic greeting, still a lead.
+Unknown/absent `source_id` → program NULL, generic greeting (§4.1), still a lead (обзвон badge = 💬 only, no program emoji).
 
 ### 4.3 Validation (shared, server-side deep check)
 Name: letters (Latin/Cyrillic) + spaces, 2–60 chars (exact Telegram rule — full reuse, spaces for
@@ -149,6 +169,9 @@ numbers) → two rows: form number primary/call, wa_id has_whatsapp. Written via
   Flow, resubmit UPDATEs the lead (latest wins); after → send *«Ваша заявка уже в работе 🙌 Менеджер
   скоро свяжется с вами. Если нужно что-то изменить — скажите ему при звонке 🤍»* and apply nothing.
   (Reply-button gate chosen over Flow-token invalidation: gives a clear message, no wasted fill.)
+  ⚠️ **Gate signal gap:** обзвон today tracks card-opens only in the manager's Redis session — there
+  is NO persisted per-contact "card first opened" marker. Plan must add one (e.g. a
+  `card_first_opened_at` column or an event written on first open) for this gate to work.
 
 ### 4.7 Architecture / placement / reuse
 New app **`apps/ad_whatsapp/`** (webhook + services + providers + templates + repos), consuming
@@ -164,6 +187,9 @@ number → form rejects; captured as incomplete (WA-chat outreach later). · Num
 display-name / Business Verification = owner prereqs, block go-live. · Meta ad-policy rejections for
 this niche → rely on CTWA/organic (marketing risk). · All WA1 messages inside the 72h free window →
 free. · Blue helper text unsupported by Flows → plain helper. · wamid at-least-once → Redis dedup.
+· Mistyped age (17 for 27): in-form min/max blocks out-of-range client-side; the server reject is a
+backstop only, and its terminal outcome is an accepted owner decision. · Reminder must never fire
+after age-reject (she was politely declined — a nudge would be jarring): suppress-check covers it.
 
 ## 6. Self-review
 Passed. Reuse verified against real code: `libs/ad_intake/service.py` (dedup/assign/already_in_work),
