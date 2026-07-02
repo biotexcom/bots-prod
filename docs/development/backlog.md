@@ -22,7 +22,7 @@ Row format: title · Status (`NEXT: <step> · hand-off: …`) · Design · Plan.
 | Phase | Status | Design | Plan |
 |---|---|---|---|
 | WA1 — intake to обзвон: `apps/ad_whatsapp/` webhook + referral→program + Flows form (имя/возраст/узб.номер) + `IntakeService.submit` + `program_type` + `whatsapp_messages` log + 💬/🥚🤰 badge + edit-until-card-opened; reuse `ad_intake`/`phone`, extract validator/texts to `libs`; migration 018 | **DESIGN done → NEXT Plan** · hand-off `docs/development/handoff/whatsapp-intake.md` | `docs/development/plans/2026-07-01-whatsapp-intake-design.md` | — |
-| WA2 — обзвон for WA leads: daily scheduler (Uzbek-no-form → call by wa_id next day) · 3 card types · foreign → separate «Написать» list (collect only) | roadmap (own design later) | — | — |
+| WA2 — обзвон for WA leads: daily scheduler (Uzbek-no-form → call by wa_id next day) · 3 card types · foreign → separate «Написать» list (collect only) | **NEXT: Design** (owner: write ALL WA designs before WA1 Plan; seed decisions in memory `project_whatsapp_intake_redesign`) | — | — |
 | WA-chat — human WhatsApp via Telegram bridge (manager writes; foreign outreach; green-on-sent) | roadmap (own design later) | — | — |
 | WA3 — LLM concierge (Sonnet 5); precond prod ≥16GB (AWS→Hetzner migration) | roadmap (own design later) | — | — |
 | WA4 — Meta Ads Conversions API (`ctwa_clid`) — cheaper ads + audiences | roadmap (own design later) | — | — |

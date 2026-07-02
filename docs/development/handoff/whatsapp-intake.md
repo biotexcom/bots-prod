@@ -1,6 +1,9 @@
 # Hand-off — WhatsApp intake (WA1)
 
-**NEXT: Plan** (phase WA1)
+**NEXT: Plan** (phase WA1) — **BUT session order deviates by owner decision (2026-07-02): ALL
+phase DESIGNS are written first.** The immediate next session = **WA2 Design** (backlog WA2 row,
+seed decisions in memory `project_whatsapp_intake_redesign`), then WA-chat / WA3 / WA4 designs,
+and only then WA1 Plan → Execute.
 Design: `docs/development/plans/2026-07-01-whatsapp-intake-design.md`
 Memory: `project_whatsapp_intake_redesign.md` (full decision log)
 
