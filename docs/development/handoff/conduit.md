@@ -87,4 +87,24 @@ Read `2026-07-02-conduit-0-foundation-design.md` in full. Headlines:
   impl) · `apps/potential/` (tracks, fold, candidate_events) · `libs/llm/gemini/` (Vertex client,
   today dev-only text reviewer — the multimodal path is net-new) · `call_bot.managers` (mig 001 + 017).
 
-`NEXT:` harvest (owner login on LAB) → then Конвейер-1 · Анализы Design (fresh session, `dev-design`).
+## harvest — детальный план (выполнить в следующей сессии)
+Инструмент: **Telethon (MTProto) на LAB**; владелец разово логинится (телефон + код) →
+session-файл на LAB, **НЕ в git**. Спросить у владельца в начале: **из какой группы**
+тянуть (название/ссылка). Всё сохраняем на диск LAB `/root/harvest/<group>/`, PII не в git.
+- **Скачивание в несколько подходов (лимиты):** возобновляемый скрипт с курсором (id
+  последнего обработанного сообщения в файле) → перезапуск продолжает с места. `iter_messages`
+  пачками; Telethon сам ждёт `FloodWait`; медиа — с cap параллельности 3–5.
+- **Структура:** на каждое сообщение → `id`, дата, `sender_id`, `reply_to` (нить), текст,
+  медиа→файл на диск. Манифест `messages.jsonl` + папка `files/`. Затем группировка по
+  девушке/нити.
+- **Роли людей:** скрипт дампит участников → `participants.json` (id, имя, username, телефон
+  если виден). **Владелец один раз подписывает роль каждого по имени** (doctor / главврач /
+  медсестра / manager — телефоны не обязательны). Скрипт метит каждое сообщение ролью
+  отправителя.
+- **Типы анализов (общие / донор / сурмама / доп):** группируем по девушке; программу метим
+  на уровне нити; **каждый файл-анализ паруем с вердиктом врача** в той же нити → golden-set
+  (must-catch / must-stay-silent). Точный тип подтвердит чтение содержимого (Gemini) позже.
+- **Использование:** реальные файлы → Gemini-спайк; переписка → заточка мозгов + слабые
+  места; golden-set → оценка. Всё на LAB, не в git.
+
+`NEXT:` harvest (owner login on LAB, по плану выше) → then Конвейер-1 · Анализы Design (fresh session, `dev-design`).
