@@ -79,6 +79,22 @@ Read `2026-07-02-conduit-0-foundation-design.md` in full. Headlines:
 - главврач authority (label now; resolved in Конвейер-2).
 - Money gate strictness per type (Конвейер-3/4).
 
+## Captured design inputs (harvest session 2026-07-02, owner — do NOT lose)
+- **Врач decision capture MUST record the REASON, not just the outcome** (Конвейер-2): отказ→почему,
+  берёт/подходит→почему/условия, лечение→что назначено+зачем. Phase-2 ONLY saves it (reason = a
+  first-class field on the decision event). Rationale: cases REPEAT → later Claude pre-issues the
+  verdict and the doctor only CONFIRMS ("Claude = копия врача"; may catch what the doctor missed).
+  Auto-verdict engine trained LATER on this corpus + ~1yr группы. See [[project_doctor_verdict_copy_vision]].
+- **УЗИ = сырое ВИДЕО** in «Первичка Узбекистан» (30 MB–1 GB clips), manager sends «посмотрите,
+  подходит?», gynecologist reviews the video directly; doctor pings «Где видео УЗИ?» when missing.
+  Confirms foundation §7 (УЗИ video → Gemini native). Some girls have no УЗИ video → screening gate.
+- **Harvest sample is rich** (recent 400/2000): manager 230 · переводчик 84 · гинеколог 74 · главврач 5;
+  media 181 PDF (analyses, machine-readable — verified DiaLab ПАП/ПЦР) · 71 jpg · 13 mp4 (УЗИ).
+  Doctor gives reasoned отказ/подходит + treatments (эутирокс, железо, КОК, лечение трихомониаза).
+  Donor analyses expected deeper in the 2000. → strong golden-set seed.
+- **Owner research ask (when time):** who already does "AI pre-verdict, clinician confirms" for
+  medical intake + what's needed to build it (deep-research pass).
+
 ## READ-FIRST (next session)
 - `.claude/rules/process.md` + `dev-design` skill + `CLAUDE.md`.
 - `docs/development/plans/2026-07-02-conduit-0-foundation-design.md` — the foundation (all of it).
