@@ -18,11 +18,15 @@ Row format: title · Status (`NEXT: <step> · hand-off: …`) · Design · Plan.
 | Phase | Status | Design | Plan |
 |---|---|---|---|
 
-### ad_whatsapp (WhatsApp ad intake — 3 phases, W1→W2→W3)
+### WhatsApp intake (Meta Cloud API — replaces old W2/W3; each phase its OWN design)
 | Phase | Status | Design | Plan |
 |---|---|---|---|
-| W2 — WhatsApp webhook intake + migration 011 + parked + WA badge | scoped | `docs/development/plans/2026-05-31-ad-whatsapp-w2-webhook-intake-design.md` | — |
-| W3 — reconciliation poller (chakrahq API safety net) | scoped | `docs/development/plans/2026-05-31-ad-whatsapp-w3-poller-design.md` | — |
+| WA1 — intake to обзвон: `apps/ad_whatsapp/` webhook + referral→program + Flows form (имя/возраст/узб.номер) + `IntakeService.submit` + `program_type` + `whatsapp_messages` log + 💬/🥚🤰 badge + edit-until-card-opened; reuse `ad_intake`/`phone`, extract validator/texts to `libs`; migration 018 | **DESIGN done → NEXT Plan** · hand-off `docs/development/handoff/whatsapp-intake.md` | `docs/development/plans/2026-07-01-whatsapp-intake-design.md` | — |
+| WA2 — обзвон for WA leads: daily scheduler (Uzbek-no-form → call by wa_id next day) · 3 card types · foreign → separate «Написать» list (collect only) | roadmap (own design later) | — | — |
+| WA-chat — human WhatsApp via Telegram bridge (manager writes; foreign outreach; green-on-sent) | roadmap (own design later) | — | — |
+| WA3 — LLM concierge (Sonnet 5); precond prod ≥16GB (AWS→Hetzner migration) | roadmap (own design later) | — | — |
+| WA4 — Meta Ads Conversions API (`ctwa_clid`) — cheaper ads + audiences | roadmap (own design later) | — | — |
+| identity-layer — `person`/`person_identifiers` unify contacts+trash by phone/wa_id (separate future project) | roadmap (own design later) | — | — |
 
 ### qa (assistant MCP tools platform — umbrella concept: `docs/development/plans/2026-06-11-assistant-mcp-platform-design.md`; per-phase design at each Design step; order after MCP1 = owner's choice)
 | Phase | Status | Design | Plan |

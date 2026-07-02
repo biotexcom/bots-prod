@@ -1,0 +1,63 @@
+# Hand-off — WhatsApp intake (WA1)
+
+**NEXT: Plan** (phase WA1)
+Design: `docs/development/plans/2026-07-01-whatsapp-intake-design.md`
+Memory: `project_whatsapp_intake_redesign.md` (full decision log)
+
+## Where we are
+WA1 **Design is DONE** (owner Ruslan signed off copy + architecture block-by-block over a long
+session). Replaces the deleted old W2/W3 (chakrahq passive-intake + poller — dropped). Next stage =
+**Plan**. Each later phase (WA2, WA-chat, WA3, WA4, identity) gets its OWN design doc later — this
+doc is WA1 only; §7 is the roadmap.
+
+## What WA1 is (one line)
+New app `apps/ad_whatsapp/` (Meta Cloud API direct): CTWA lead → Uzbek greeting + static WhatsApp
+Flows form (имя/возраст/узбекский номер) → validated lead via the shipped `libs/ad_intake.IntakeService`
+→ обзвон with a 💬 + program badge. Uzbek-only. No manual chat in WA1.
+
+## Locked decisions (all in the design §2–§4)
+- **Provider:** Meta Cloud API direct (not chakrahq). Owner prereqs: Business Verification, fresh
+  number, display-name, populate `source_id→program` per ad.
+- **Program from ad:** `referral.source_id` → `source_id→program` table → reuse existing
+  `contacts.program_type` (donor/surrogate/surrogate_donor). `referral` is FIRST-message-only →
+  persist `{wa_id→program, ctwa_clid}` in Redis, then send Flow; correlate submit via `flow_token`.
+- **Form fields:** имя (letters+spaces 2–60), возраст (18–40), узбекский номер (`parse_uz_phone` —
+  mobile+landline; foreign rejected). Prefill phone if wa_id is Uzbek. Static Flow; deep validation
+  server-side on submit; latest-wins on edit.
+- **Reuse:** `libs/ad_intake` (submit/dedup/round-robin/park/re-application), `libs/core/phone`.
+  **Extract to `libs/`:** name/age validator, error texts (`err_name`/`err_age_not_number`/
+  `age_rejected`/`err_phone`), `already_in_work` (new text, with `{имя}`), constants MIN_AGE=18/
+  MAX_AGE=40 + name 2–60, `program_type` Literal, shared confirmation snippets.
+- **Unify in Telegram too:** age 18→40, working hours 13–20 → **10:00–19:00 Asia/Tashkent**.
+- **Phone storage:** existing `contact_phones.is_primary` (form Uzbek # = dialable) + `has_whatsapp`
+  (on wa_id = WhatsApp icon); RPC `replace_contact_phones` already accepts both flags (mig 014).
+- **Capture:** `whatsapp_messages` (append-only jsonb) — all messages + form attempts
+  (submitted/rejected/abandoned). **Durable key = `wa_id`** (+ soft `contact_id`) → history survives
+  archive/trash/resurrection.
+- **Edit button:** `[Изменить данные]` = reply button; gate on **first card open by a manager**
+  (single trigger, also = "handled"): before → prefilled Flow updates lead; after → «заявка уже в
+  работе» message, no change.
+- **Greeting:** sent ONCE (Redis greet-flag TTL 7d; after 7d she can re-enter). Webhook dedup by
+  **wamid** (Meta at-least-once).
+- **Obzvon badge:** 💬 + 🥚 donor / 🤰 surrogate. No extra filled/not smiley.
+- **Migration 018:** `managers.receives_whatsapp_ad_leads`, `source_id→program` table,
+  `whatsapp_messages`. No new program column.
+
+## Final copy (RU reference; UZ authored in templates, managers verify)
+In design §4.1 — Message 1 (donor/surrogate), Message 2, form + helper, confirmation (with data +
+bold `*по мобильной связи*` + number-check reminder + edit button), parked variant, `already_in_work`,
+age-reject terminal, error texts. All Uzbek-only in production.
+
+## For Plan (things to verify/lock at Plan)
+- Meta Flows exact mechanics: `flow_action_payload.data` prefill, `flow_token` round-trip in
+  `nfm_reply.response_json`, reply-button-vs-Flow-CTA for `[Изменить данные]`, Flows field
+  validation limits (confirm against Meta docs / context7).
+- Webhook: HMAC `X-Hub-Signature-256`, wamid idempotency store (Redis TTL), free-window assumptions.
+- Extraction repoint: `grep` every `ad_telegram` reference to the moved validator/texts/constants;
+  repoint + keep Telegram green (age→40, hours→10–19 change its tests/templates).
+- Mock parity: any new Telegram-API surface? (WhatsApp webhook is FastAPI, not aiogram — likely none.)
+- migration 018 shape; `whatsapp_messages` indexes on (wa_id), (contact_id).
+
+## ⚠️ Owner — proposals
+None flagged this stage. (Identity-layer and AWS→Hetzner are captured as separate future work, not
+rule/skill issues.)
