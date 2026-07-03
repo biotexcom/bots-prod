@@ -14,6 +14,7 @@ from apps.lab.providers import get_all_providers as get_lab_providers
 from apps.lab.repositories.lab_repo import LabRepository
 from libs.core.config import LabBindingConfig, Settings
 from libs.core.timezone import now_tashkent
+from libs.files.capture import FileCaptureService
 from libs.providers.claude_pools import ClaudePoolProvider
 from scheduled_jobs import _run_lab_topic_sweep_once
 
@@ -48,6 +49,10 @@ class _Infra(Provider):
     @provide(scope=Scope.APP)
     def pool(self) -> asyncpg.Pool:
         return self._pool
+
+    @provide(scope=Scope.APP)
+    def capture(self) -> FileCaptureService:
+        return AsyncMock(spec=FileCaptureService)
 
 
 async def test_sweep_deletes_idle_writes_back_skips_fresh_and_noshow(

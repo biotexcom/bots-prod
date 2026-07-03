@@ -14,6 +14,7 @@ from apps.lab.services.lab_intake_service import LabIntakeService
 from apps.lab.services.send_service import SendService
 from libs.core.config import LabBindingConfig, Settings
 from libs.core.lab_registry import LabConfig
+from libs.files.capture import FileCaptureService
 from libs.llm.engine.claude_process_manager import DENY_ALL_FS
 from libs.providers.claude_pools import ClaudePoolProvider
 
@@ -38,6 +39,13 @@ class _TestInfra(Provider):
     @provide(scope=Scope.APP)
     def pool(self) -> asyncpg.Pool:
         return AsyncMock(spec=asyncpg.Pool)
+
+    @provide(scope=Scope.APP)
+    def capture(self) -> FileCaptureService:
+        # The GCS/files boundary — mocked here (these tests check wiring, not
+        # capture). The real chain (BlobStorageProvider/FilesProvider) is
+        # exercised by tests/libs/providers/test_conduit_providers.py.
+        return AsyncMock(spec=FileCaptureService)
 
 
 async def test_container_resolves_lab_services(settings: Settings) -> None:

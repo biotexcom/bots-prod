@@ -11,6 +11,7 @@ from redis.asyncio import Redis
 from apps.lab.features.board import setup
 from apps.lab.providers import get_all_providers
 from libs.core.config import LabBindingConfig, Settings
+from libs.files.capture import FileCaptureService
 from libs.middleware.feature.topic_group_guard import TopicGroupGuard
 from libs.providers.claude_pools import ClaudePoolProvider
 
@@ -35,6 +36,10 @@ class _TestInfra(Provider):
     @provide(scope=Scope.APP)
     def pool(self) -> asyncpg.Pool:
         return AsyncMock(spec=asyncpg.Pool)
+
+    @provide(scope=Scope.APP)
+    def capture(self) -> FileCaptureService:
+        return AsyncMock(spec=FileCaptureService)
 
 
 def _container(settings: Settings) -> AsyncContainer:

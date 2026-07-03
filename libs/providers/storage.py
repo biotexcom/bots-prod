@@ -1,0 +1,34 @@
+"""DI for the conduit blob storage (1a design §2.3/§2.6).
+
+One APP-scope `storage.Client` (SA ADC via GOOGLE_APPLICATION_CREDENTIALS, the
+same env the Gemini client sets) behind the `BlobStore` port. Fail-loud on an
+empty bucket at resolution (mirrors `build_gemini_client`).
+"""
+
+from __future__ import annotations
+
+from dishka import Provider, Scope, provide
+from google.cloud import storage
+
+from libs.core.config import Settings
+from libs.storage.blob import BlobStore
+from libs.storage.gcs import GcsStore
+
+
+class BlobStorageProvider(Provider):
+    # NOT `StorageProvider` — that name is taken by apps/call_bot/providers/storage.py
+    # (the FSM RedisStorage provider); a collision would break _filter_providers.
+    scope = Scope.APP
+
+    @provide
+    def blob_store(self, settings: Settings) -> BlobStore:
+        if not settings.gcs_files_bucket:
+            # Fail loudly at resolution (cf. build_gemini_client) — an empty
+            # bucket would silently drop every captured file.
+            raise ValueError(
+                "gcs_files_bucket is empty — set GCS_FILES_BUCKET to the "
+                "conduit archive bucket (prod clinic-bot-files-prod / dev "
+                "clinic-bot-files-dev)"
+            )
+        client = storage.Client(project=settings.gemini_project or None)
+        return GcsStore(client, settings.gcs_files_bucket)

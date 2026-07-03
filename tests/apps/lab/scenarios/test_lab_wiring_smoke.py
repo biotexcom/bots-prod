@@ -12,6 +12,7 @@ from apps.lab.features import auto_discover as discover_lab_features
 from apps.lab.providers import get_all_providers as get_lab_providers
 from apps.lab.services.send_service import SendService
 from libs.core.config import LabBindingConfig, Settings
+from libs.files.capture import FileCaptureService
 from libs.providers import get_libs_providers
 from libs.providers.claude_pools import ClaudePoolProvider
 
@@ -36,6 +37,10 @@ class _Infra(Provider):
     @provide(scope=Scope.APP)
     def pool(self) -> asyncpg.Pool:
         return AsyncMock(spec=asyncpg.Pool)
+
+    @provide(scope=Scope.APP)
+    def capture(self) -> FileCaptureService:
+        return AsyncMock(spec=FileCaptureService)
 
 
 async def test_lab_providers_resolve_in_container(settings: Settings) -> None:

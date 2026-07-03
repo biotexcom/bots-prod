@@ -3,15 +3,26 @@
 from dishka import Provider
 
 from libs.providers.ad_intake import AdIntakeProvider
-from libs.providers.claude_pools import ClaudePoolProvider, DocumentReaderProvider
+from libs.providers.claude_pools import ClaudePoolProvider
+from libs.providers.files import FilesProvider
 from libs.providers.infra import InfraProvider
+from libs.providers.llm_usage import LlmUsageProvider
+from libs.providers.storage import BlobStorageProvider
+from libs.providers.vision import VisionProvider
 
 
 def get_libs_providers() -> list[Provider]:
-    """Shared infrastructure providers for all bots."""
+    """Shared infrastructure providers for all bots. NOTE: this is a MANUAL list
+    (NOT auto-discovered) — a new shared/infra provider MUST be added here by hand
+    (DI §6). StorageProvider / FilesProvider / LlmUsageProvider precede
+    VisionProvider, which depends on BlobStore + FilesRepository + LlmUsageRecorder.
+    """
     return [
         InfraProvider(),
         AdIntakeProvider(),
         ClaudePoolProvider(),
-        DocumentReaderProvider(),
+        BlobStorageProvider(),
+        FilesProvider(),
+        LlmUsageProvider(),
+        VisionProvider(),
     ]
