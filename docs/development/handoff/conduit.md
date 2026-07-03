@@ -18,23 +18,36 @@
   media→verdict pairs (golden-set seed; more without a reply link), donor threads exist, AMH lives inside
   the blood PDF panels (not in text), 74 ultrasound videos (29.5 GB). Script `others/harvest/harvest.py`
   (resumable — a re-run tops up).
-- Phases queued: ~~harvest~~ DONE → **Conveyor-1 Analyses** (SPLIT into 1a/1b/1c/1d; **1a COMPLETE 2026-07-03
-  → 1b Design NEXT**) → 2 Doctor → 3 Treatment → 4 Other.
+- Phases queued: ~~harvest~~ DONE → **Conveyor-1 Analyses** (SPLIT into 1a/1b/1c/1d; **1a COMPLETE;
+  1b Design DONE 2026-07-03 → 1b Plan NEXT**) → 2 Doctor → 3 Treatment → 4 Other.
 
 ## Conveyor-1 SPLIT into 4 sub-phases (2026-07-03, agreed with owner)
 The Conveyor-1 build-map as a monolith is forbidden (`dev-design` §9) → 4 sub-phases, each its own cycle:
 - **1a · Foundation "vision + capture + storage"** — **COMPLETE 2026-07-03** (Design→Plan→Execute→Post-work;
   suite 5435✓; post-work `0fa58fde`; NOT deployed). Its design + plan are deleted — `git log` is the archive.
-- **1b · Manager brain** — split `call_bot.managers` → `staff`/`lab_partners`/`doctor_partners`/`nurses`(+M2M)
-  + partner registry; unify the 2 normalizer subclasses onto `SurfaceConfig`; `conductor.md`; surface
-  `MANAGER_ANALYSES`; a thin `manager-operator`. (The `managers` split is moved here from 1a — it is needed
-  where partner names / routing are read; 1a has no dependency on it.)
-  **+ cleanup (owner 2026-07-03, owner-proposal #2): enum-type the 1a boundaries** — `FileRecord.category`/
-  `.source` → `FileCategory`/`FileSource` validated in `file_record_from_row`; `LlmUsageRecorder.record`
-  provider/surface/purpose → enums (+ a small `LlmPurpose`). `StrEnum` = `str` → zero DB churn.
+- **1b · Manager brain — PLUMBING (Design DONE 2026-07-03 → Plan NEXT).** Design:
+  `docs/development/plans/2026-07-03-conduit-1b-manager-brain-design.md`. Scope: (1) unify the 2
+  normalizer subclasses onto `SurfaceConfig` — a `build_normalizer_config` builder + a NEW
+  `SurfaceConfig.memory_namespace` field; register surfaces `MANAGER_ANALYSES` + `TREATMENT` pointing at
+  the EXISTING `potential-normalizer` brain (**the `manager-operator` IS that brain — no new folder**);
+  the two Dishka keys + the ≈20 flow injections + `NormalizerKillMiddleware` STAY untouched. (2) author
+  `conductor.md` (**NOT attached in 1b** — attached in 1c). (3) enum-cleanup (owner-proposal #2):
+  `FileRecord.category`/`.source` → enums coerced in `file_record_from_row`; `LlmUsageRecorder.record`
+  provider/surface/purpose → enums + a small `LlmPurpose`; thread `Surface` through the vision read path.
+  **BEHAVIOUR-NEUTRAL · NO DB migration · NO user-visible change.** Carries proposal #7 (PyCharm lint on
+  the 1a diff). **The `managers` split MOVED OUT (Option B, owner 2026-07-03):** `lab_partners` → 1c;
+  `doctor_partners`/`nurses`/`doctor_nurse` → Conveyor-2 — each built at its FIRST reader, not
+  speculatively in 1b (the manager brain is tool-less here → reads no partner table). Foundation §9
+  end-state (full split) unchanged; §17 build-map already scopes the split to Conveyor-1 broadly.
 - **1c · Producer (D1–D4)** — passport vision, identity A/B match, dispatch; `libs/lab_link` ports (the first
   cross-project call — moved here from the shared build-map; earlier = YAGNI); `send_to_lab` /
   `link_by_passport` / `set_switch_program`; rewrite the 🧪 producer.
+  **+ (from 1b, Option B): split `call_bot.managers` → `lab_partners`** — the FIRST reader (routing /
+  addressing partners by name); additive-clean, REPLACES the `LAB_REGISTRY`-config (`libs/core/lab_registry.py`)
+  + the `role='laboratory'` managers row + `managers.lab_id` (mig 017). Blast-radius inventory (18 read-sites,
+  all read-only in app code) is in this session's Explore run — re-derive at 1c Design.
+  **+ attach `conductor.md` to the manager brain AND retrofit it onto `lab-operator`** (so foundation §4
+  "all operators include it" holds within Conveyor-1), deduping each brain's own method wording against it.
 - **1d · Receive + Q&A + analysis data** — lab events → fold, deviations / colours / 💬 badge, composer §5,
   `deliver_to_topic`; §9А(в) analysis data (`record_analysis` / `Slot.parameters` + `unit` /
   `reference_range`-as-printed / `lab_source` / `ref_version` / `extraction_confidence`, FHIR form from
@@ -55,6 +68,42 @@ The Conveyor-1 build-map as a monolith is forbidden (`dev-design` §9) → 4 sub
   source+cause, `ex=3600` / 1h, first-hit-instant, credit/auth "serious → immediately", per-surface
   kill-switch). Design + build it in this sub-phase.
 - golden-set / `reason_code` seeding is folded into each sub-phase's Post-work, not a separate sub-phase.
+
+## Conveyor-1b — Design DONE 2026-07-03 (Plan NEXT)
+Design: `docs/development/plans/2026-07-03-conduit-1b-manager-brain-design.md` (READ FIRST, in full).
+- [x] Design · commit `f6129429`
+- [ ] Plan · commit `<hash>`
+- [ ] Execute · commit `<hash>`
+- [ ] Post-work · commit `<hash>`
+
+**LOCKED (owner 2026-07-03 — do NOT re-litigate):**
+- **Option B** split-timing: `managers` split → 1c (`lab_partners`) / Conveyor-2 (`doctor_partners`/
+  `nurses`/`doctor_nurse`), each at its FIRST reader. 1b ships NO migration.
+- **`manager-operator` = the existing `potential-normalizer` brain** (surfaces `MANAGER_ANALYSES` +
+  `TREATMENT`), NOT a new brain/folder. The 2 Dishka keys + ≈20 flow injections + kill-middleware stay.
+- **1b is a SEPARATE phase** (not folded into 1c) — a clean pure-refactor commit (foundation §17).
+- **`conductor.md` is SHARED** (all operators): authored in 1b, attached to manager + retrofitted to
+  `lab-operator` in 1c; doctor in Conveyor-2.
+- **Analyses auto-commit** (no per-form confirm) — lab safety is the single end-of-panel "collected"
+  approval; conductor step 5 is phrased to allow surface-defined auto-commit.
+
+**GOTCHAS for Plan/Execute:**
+- Drift-lock `tests/apps/potential/providers/test_normalizer_provider.py::test_both_providers_wire_opus`
+  greps `normalizer.py` for `model=MODEL_OPUS` ×2 → it BREAKS. Re-point to the builder; keep the Opus lock
+  greppable (the builder uses the named `MODEL_OPUS`, not `"opus"`). The two normalizer drift-locks +
+  treatment-injection lock are UNAFFECTED (they grep flow files / cli / kill / handlers — untouched).
+- `SurfaceConfig` gains `memory_namespace: str | None = None`; the `"norm"` store is built in the PROVIDER
+  from `cfg.memory_namespace` (both normalizer surfaces → `"norm"`, one memory per manager). Pool stays
+  `DEFAULT_POOL` (the injected `ClaudePool` IS `DEFAULT_POOL` — verified); `max_turns` default 3 preserved.
+- Enum coercion in `file_record_from_row` is FAIL-LOUD (no silent fallback — would mask corruption). New
+  `FileCategory` values must be added to the enum BEFORE a writer emits them (add-member-first).
+- Thread `Surface` through the vision read path (`read_file.py:48` → `ctx.surface or Surface.DOCUMENT_READER`,
+  `document_reader.read`, `gemini_reader.read/_record_usage`, `claude_reader.read`). Only `gemini_reader`
+  calls `record` (Claude fallback records NO usage). Check `tests/apps/lab/test_vision_bank.py` /
+  `test_video_vision_bank.py` for hard-coded `surface="…"`.
+- Knowledge-sync 4 specs: `surfaces.md`, `potential-normalizer-lifecycle.md`, `llm-normalization.md`,
+  `read-file-service.md`. No manager-facing change → no manager-skill update.
+- **Plan asks the owner NOTHING** (owner rule 2026-07-03) — every fork is closed in the design.
 
 ## Conveyor-1a — COMPLETE 2026-07-03 (Design→Plan→Execute→Post-work)
 - [x] Design · commit `05b69c33` (+ `26d7cc2a` DI §15 reconciliation)
@@ -294,11 +343,12 @@ Result: 2000 messages · 1328 files · 29 GB in `others/harvest/data/` (LAB, git
 74 ultrasound videos (29.5 GB). The full golden-set/stitching is done inside the phases. The how-to detail is
 in the harvest script + git log.
 
-`NEXT:` **Conveyor-1b · Design** (fresh session, `process.md` → `dev-design`). Conveyor-1a is COMPLETE
-(Design→Plan→Execute→Post-work on `master`, suite 5435✓, NOT deployed — big-bang §17). 1b = the manager
-brain: split `call_bot.managers` → `staff`/`lab_partners`/`doctor_partners`/`nurses` (+M2M) + partner
-registry; unify the 2 normalizer subclasses onto `SurfaceConfig`; `conductor.md`; surface `MANAGER_ANALYSES`;
-a thin `manager-operator` (full scope in "## Conveyor-1 SPLIT" above + foundation §4/§5/§9). READ FIRST:
-`2026-07-02-conduit-0-foundation-design.md` (all of it). The 1a Post-work owner proposals — incl. the
-[HIGH] pre-deploy vision infra-error escalation — are in "## ⚠️ Owner — proposals" above; surface them to
-the owner before starting 1b.
+`NEXT:` **Conveyor-1b · Plan** (fresh session, `process.md` → `dev-plan`). 1b Design is DONE + owner-approved
+2026-07-03 → `docs/development/plans/2026-07-03-conduit-1b-manager-brain-design.md` (READ FIRST, in full).
+1b = BEHAVIOUR-NEUTRAL plumbing: unify the 2 normalizer subclasses onto `SurfaceConfig` (+ new
+`memory_namespace` field) registering surfaces `MANAGER_ANALYSES`/`TREATMENT` at the existing
+potential-normalizer brain; author `conductor.md` (not attached until 1c); enum-cleanup of the 1a seams.
+NO DB migration, NO user-visible change. All design forks are CLOSED — **Plan asks the owner NOTHING**
+(owner rule). Scope + LOCKED decisions + GOTCHAS: see "## Conveyor-1b — Design DONE" below. The `managers`
+split + doctor/nurse tables are OUT of 1b (Option B) → 1c / Conveyor-2. The 1a Post-work owner proposals
+(vision infra-error escalation etc.) remain in "## ⚠️ Owner — proposals" for 1d/pre-deploy — not 1b.
