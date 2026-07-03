@@ -44,6 +44,11 @@ The Conveyor-1 build-map as a monolith is forbidden (`dev-design` §9) → 4 sub
   code-review finding (F1): the lab `read_file` path rebuilds `FileRef` from the row with `local_path=None`,
   so on the failed turn NEITHER eye can read it — the true "no-GCS → read the local disk copy" fallback needs
   either the row to persist a local path OR this re-upload job. Design it here.
+  **+ Vision infra-error escalation to the error topic (owner-decided 2026-07-03 — a MUST before the big-bang
+  deploy):** build the full agreed spec in "## ⚠️ Owner — proposals" item 1 (shared vision-layer
+  `DocumentFacts.infra_error` cause + the 4-line message taxonomy + throttle via Redis `SET nx ex`, key
+  source+cause, `ex=3600` / 1h, first-hit-instant, credit/auth "serious → immediately", per-surface
+  kill-switch). Design + build it in this sub-phase.
 - golden-set / `reason_code` seeding is folded into each sub-phase's Post-work, not a separate sub-phase.
 
 ## Conveyor-1a — COMPLETE 2026-07-03 (Design→Plan→Execute→Post-work)
@@ -65,16 +70,36 @@ NOT deployed, NOT pushed (big-bang §17 — one deploy at the end of Conveyor-1)
 creds (deep panel + 8–14 min `gs://` clip + Claude-fallback path) — carry into the LATER cross-phase acceptance.
 
 ## ⚠️ Owner — proposals (from 1a Post-work review; NONE applied without your go)
-1. **[HIGH — resolve before the big-bang deploy] Vision infra-error escalation.** A TOTAL vision-infra outage
-   (Gemini `APIError` after retries · Claude stream error · **$200/mo credit exhaustion**) currently logs at
-   WARNING → never reaches the owner error topic (`TelegramErrorHandler` is ERROR+); the dead-letter cannot
-   tell infra-failure from a genuinely-unreadable blurry photo (owner decision F4 kept unreadable = WARNING),
-   so it stays WARNING for both. The `document_reader` comment now states this gap honestly instead of falsely
-   claiming "surfaced". FIX (needs your policy call — level + throttle + per-surface kill-switch, foundation
-   §11-12): add `DocumentFacts.infra_error: bool` (or reason enum), set it on the adapters' APIError/stream
-   paths, page ERROR at dead-letter when set (throttled) + route the Claude fallback's stream error through
-   `log_claude_error` (templates.md §14) so credit exhaustion is visible. Not urgent (1a not deployed) but a
-   pre-deploy MUST.
+1. **[HIGH — DECIDED with owner 2026-07-03; BUILD in Conveyor-1g, a MUST before the big-bang deploy] Vision
+   infra-error escalation to the error topic.** Today a TOTAL vision-infra outage (Gemini `APIError` after
+   retries · Claude fallback stream error · **$200/mo credit exhaustion** · auth) logs at WARNING → never
+   reaches the owner error topic (`TelegramErrorHandler` is ERROR+); the dead-letter cannot tell infra-failure
+   from a genuinely-unreadable blurry photo (owner decision F4 kept unreadable = WARNING), so it stays WARNING
+   for both. The `document_reader` dead-letter comment already states this gap honestly (no code behaviour
+   change shipped in 1a). **Agreed design for 1g (build it in the SHARED vision layer `libs/vision` /
+   `document_reader` so it works identically on EVERY surface — lab now, doctor/manager/potential later; never
+   re-written per phase):**
+   - Carry the failure CAUSE out of the adapters: a `DocumentFacts.infra_error` reason (enum, e.g.
+     `gemini_api` / `claude_stream` / `credit` / `auth`; `None` = a genuine business-unreadable). Set it in the
+     adapters' APIError / stream-error / credit / auth branches; leave it `None` for a blurry-photo unreadable.
+   - Message taxonomy to the topic (each line names the SURFACE + contact/file + source + cause):
+     1. **Gemini down but the Claude fallback DID read it** → a degradation notice to the topic (throttled):
+        "Gemini vision unavailable (APIError/Vertex), running on the Claude fallback". The read still succeeded.
+     2. **Claude fallback broke** (stream error / **credit** / auth) → ERROR to the topic with the cause; route
+        through `log_claude_error` (templates.md §14) so credit/auth are classified. Credit + auth are the
+        "serious → immediately" categories (foundation §11-12).
+     3. **BOTH eyes down, document not read** (dead-letter with `infra_error` set) → ERROR to the topic:
+        "document not read: Gemini=<cause>, Claude=<cause>" (the "all together" case).
+     4. **Both returned unreadable for a BUSINESS reason** (`infra_error is None` — blurry photo, non-medical
+        file) → stays WARNING, does NOT go to the topic (owner decision F4). No noise from bad photos.
+   - **Throttle = reuse the intake pattern** (`_throttled_error_topic` in `lab_intake_service`: Redis
+     `SET nx ex`), but LIFT it into the shared vision layer. Key by **source+cause**
+     (`vision:err:gemini:api` / `vision:err:claude:credit` / …), NOT per-surface — one Vertex outage = one
+     line per window, while "Gemini down" and "Claude credit" stay independent signals. `nx/ex` means the
+     FIRST hit fires INSTANTLY and only repeats inside the window are suppressed (so "serious → immediately"
+     and throttle do not conflict).
+   - **Interval = 1 hour** (`ex=3600`), consistent with the existing intake throttle (owner chose 1h over 20m).
+   - Plus a per-surface kill-switch (foundation §11-12).
 2. **[MED] Enum-typed boundaries.** The new `LlmProvider`/`FileSource`/`FileCategory` StrEnums are passed as
    raw `str` at every port/model/recorder seam. Type them (esp. `FileRecord.category`/`.source`, validated in
    `file_record_from_row`; a small `LlmPurpose` for the `purpose` magic string). `StrEnum` is `str` → zero DB
