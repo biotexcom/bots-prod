@@ -127,9 +127,15 @@ Read `2026-07-02-conduit-0-foundation-design.md` in full. Headlines:
   `document-reader` (`ai/mcp/document-reader/CLAUDE.md`) различает по содержимому: `analysis form` vs
   `medical conclusion` (письменное заключение) vs `ultrasound video` (+регион: pelvis/abdomen/kidneys+
   bladder/thyroid/breast). Delivery-ветка «нет видео → документ-заключение» реальна, но реже «видео».
-- **Каталог анализов — ОТКРЫТЫЙ/data-driven:** жёсткого списка в коде нет; `document-reader` тип
-  `analysis form` читает анализы generically, нормы берёт ИЗ бланка (совпадает с §9А(в): референс
-  как в бланке). Второй проверенный бланк — «группа крови» (Zilola Medical), машиночитаем.
+- **Каталог анализов+УЗИ — ЕСТЬ, per-program (ИСПРАВЛЕНИЕ прошлой заметки):** жёсткий чек-лист в
+  `apps/lab/features/board/panels.py` → `PANEL_ITEMS[LabProgram]` (англ. ключи — поэтому рус-grep
+  раньше не нашёл, я ошибся «списка нет»). УЗИ по программам: **Сурмама** = pelvis/abdomen/
+  kidneys+bladder/thyroid/breast (5); **Донор** = `us_pelvis_afc` (малый таз + подсчёт антральных
+  фолликулов) + breast + анализ AMH; **Сурмама+Донор** = 5 сурмамы + AMH + мазки + флюорография.
+  Анализы сурмамы: CBC, группа крови+Rh, ВИЧ/геп B/C/сифилис, ПЦР gono/urea/trich/myco/chlam, ПАП,
+  TORCH (toxo/rubella/CMV), ТТГ/T4/T3/anti-TPO/пролактин, коагулограмма, глюкоза/HbA1c/HOMA-IR,
+  билирубин/ALT/AST. `document-reader` читает КОНКРЕТНЫЙ бланк generically (нормы ИЗ бланка, §9А(в));
+  слоттинг матчит прочитанное к этим слотам. Проверенные бланки: DiaLab цитология, Zilola группа крови.
 
 ## READ-FIRST (next session)
 - `.claude/rules/process.md` + `dev-design` skill + `CLAUDE.md`.
