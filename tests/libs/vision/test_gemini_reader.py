@@ -53,12 +53,59 @@ async def test_gemini_read_parses_and_records_usage() -> None:
     assert kw["surface"] == "lab_operator"
 
 
+async def test_gemini_safety_settings_are_off_not_block_none() -> None:
+    # LOCKED design (foundation §7 / dependency-injection.md §15): safety = OFF ×4,
+    # explicitly NOT BLOCK_NONE (OFF disables the filter; BLOCK_NONE still scores and
+    # can block medical imagery). Regression guard — the whole vision path depends on
+    # medical content never being filtered.
+    from google.genai import types
+
+    client = MagicMock()
+    client.aio.models.generate_content = AsyncMock(
+        return_value=_resp('{"doc_type":"analysis_form","fields":{}}')
+    )
+    reader = GeminiVisionReader(client=client, model="m", recorder=AsyncMock())
+    await reader.read(
+        ref=FileRef(gs_uri="gs://b/k", mime="application/pdf", size=1),
+        prompt="read",
+        telegram_id=1,
+        contact_id=None,
+        surface="lab_operator",
+    )
+    config = client.aio.models.generate_content.call_args.kwargs["config"]
+    settings = config.safety_settings
+    assert len(settings) == 4
+    assert all(s.threshold == types.HarmBlockThreshold.OFF for s in settings)
+    assert all(s.threshold != types.HarmBlockThreshold.BLOCK_NONE for s in settings)
+
+
+async def test_gemini_no_gs_uri_returns_unreadable_without_calling_model() -> None:
+    # Production-reachable: a GCS-upload failure leaves the row with gs_uri=NULL, so
+    # DocumentReaderService builds a FileRef with gs_uri=None. Gemini reads ONLY gs://
+    # → this adapter must bail to `unreadable` (the Claude fallback takes the local
+    # path) and NEVER call the model.
+    client = MagicMock()
+    client.aio.models.generate_content = AsyncMock()
+    reader = GeminiVisionReader(client=client, model="m", recorder=AsyncMock())
+    facts = await reader.read(
+        ref=FileRef(gs_uri=None, mime="application/pdf", size=1),
+        prompt="x",
+        telegram_id=1,
+        contact_id=None,
+        surface="lab_operator",
+    )
+    assert facts.doc_type == "unreadable"
+    assert facts.parse_ok is False
+    client.aio.models.generate_content.assert_not_awaited()
+
+
 async def test_gemini_safety_finish_returns_unreadable_signal() -> None:
     client = MagicMock()
     client.aio.models.generate_content = AsyncMock(
         return_value=_resp("", finish="SAFETY")
     )
-    reader = GeminiVisionReader(client=client, model="m", recorder=AsyncMock())
+    recorder = AsyncMock()
+    reader = GeminiVisionReader(client=client, model="m", recorder=recorder)
     facts = await reader.read(
         ref=FileRef(gs_uri="gs://b/k", mime="image/jpeg", size=1),
         prompt="x",
@@ -68,6 +115,28 @@ async def test_gemini_safety_finish_returns_unreadable_signal() -> None:
     )
     assert facts.doc_type == "unreadable"
     assert facts.parse_ok is False
+    # A SAFETY-blocked 200 still burns tokens → usage MUST be recorded (the row is
+    # written BEFORE the _is_blocked bail). Locks the "response → row" cost contract.
+    recorder.record.assert_awaited_once()
+    assert recorder.record.call_args.kwargs["provider"] == "gemini"
+
+
+async def test_gemini_prompt_feedback_block_is_unreadable() -> None:
+    # A prompt-level block: the candidate finished STOP with non-empty text, but
+    # prompt_feedback.block_reason is set — a distinct block shape from finish_reason.
+    client = MagicMock()
+    resp = _resp('{"doc_type":"analysis_form","fields":{}}', finish="STOP")
+    resp.prompt_feedback = MagicMock(block_reason="SAFETY")
+    client.aio.models.generate_content = AsyncMock(return_value=resp)
+    reader = GeminiVisionReader(client=client, model="m", recorder=AsyncMock())
+    facts = await reader.read(
+        ref=FileRef(gs_uri="gs://b/k", mime="image/jpeg", size=1),
+        prompt="x",
+        telegram_id=1,
+        contact_id=None,
+        surface="lab_operator",
+    )
+    assert facts.doc_type == "unreadable"
 
 
 async def test_gemini_empty_candidates_returns_unreadable() -> None:
@@ -96,7 +165,8 @@ async def test_gemini_api_error_returns_unreadable_signal() -> None:
     client.aio.models.generate_content = AsyncMock(
         side_effect=errors.APIError(429, {"message": "rl"})
     )
-    reader = GeminiVisionReader(client=client, model="m", recorder=AsyncMock())
+    recorder = AsyncMock()
+    reader = GeminiVisionReader(client=client, model="m", recorder=recorder)
     facts = await reader.read(
         ref=FileRef(gs_uri="gs://b/k", mime="image/jpeg", size=1),
         prompt="x",
@@ -105,3 +175,6 @@ async def test_gemini_api_error_returns_unreadable_signal() -> None:
         surface="lab_operator",
     )
     assert facts.doc_type == "unreadable"
+    # No response → no usage_metadata → NO llm_usage row (the "no-response → no-row"
+    # half of the cost contract; a $0 row here would be a false billing record).
+    recorder.record.assert_not_awaited()

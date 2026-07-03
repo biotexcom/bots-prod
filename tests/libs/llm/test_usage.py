@@ -36,9 +36,13 @@ async def test_record_writes_row(test_pool: asyncpg.Pool, cleanup_pg: None) -> N
     assert row["purpose"] == "vision"
 
 
-async def test_record_swallows_db_error() -> None:
+@pytest.mark.parametrize(
+    "exc",
+    [asyncpg.PostgresError("down"), asyncpg.InterfaceError("closed")],
+)
+async def test_record_swallows_db_error(exc: Exception) -> None:
     pool = AsyncMock()
-    pool.execute.side_effect = asyncpg.PostgresError("down")
+    pool.execute.side_effect = exc
     rec = LlmUsageRecorder(pool)
     # Must NOT raise — accounting must never break the vision path.
     await rec.record(

@@ -1,13 +1,16 @@
-"""The ONE shared vision adapter (ports & adapters, design §4 / reuse §1.4/§3).
+"""The ONE shared vision service — the caller of the `VisionReader` port (ports &
+adapters, design §4 / reuse §1.4/§3; 1a refactor to Gemini-primary).
 
 Every surface (manager passport/receipts, lab forms, doctor documents) reads
-documents through this one service → one document-reader brain, never a
-per-surface copy. Each file is read in a FRESH isolated session (`remember=False`)
-on the DOCUMENT_READER surface (lab pool, vision on): cheap (each image read
-once) and accurate (no cross-file value mix-ups).
+documents through this one service → one entry point, never a per-surface copy.
+It resolves the `FileRef` from `ctx.file_id`, then delegates the read to the port:
+`GeminiVisionReader` (primary, a flat Vertex call on `gs://` — no Claude session)
+with a `ClaudeVisionReader` fallback (the Opus document-reader manager, the ONLY
+path that runs a `remember=False` session and the video montage). This service
+runs no session itself.
 
-Opus JSON is NOT guaranteed (design §3.6) → defensive parse: strip ```json
-fences, find the JSON object, `json.loads`; on ANY failure return a structured
+Neither provider guarantees clean JSON → defensive parse: strip ```json fences,
+find the JSON object, `json.loads`; on ANY failure return a structured
 `unreadable` fact — never crash, never a silent empty success.
 """
 
@@ -146,12 +149,15 @@ class DocumentReaderService:
                 surface=surface,
             )
         if facts.doc_type == "unreadable":
-            # Both eyes returned unreadable. This is a BUSINESS outcome (a blurry
-            # photo, a non-medical file, a legitimately unparseable document) — NOT
-            # a pageable infra error, so it is a WARNING, never an error-topic page
-            # (the OLD behaviour: an unreadable doc was a warning). The underlying
-            # INFRA failures (Gemini APIError, a Claude stream error / credit) are
-            # already surfaced at their source in the adapters.
+            # Both eyes returned unreadable. Treated as a BUSINESS outcome (a blurry
+            # photo, a non-medical file, a legitimately unparseable document) → a
+            # WARNING, never an error-topic page (owner decision F4: an unreadable
+            # doc must not page). CAVEAT: the adapters currently collapse a true INFRA
+            # failure (Gemini APIError after retries, a Claude stream / credit error)
+            # into the SAME `unreadable` and also log it at WARNING — so a total
+            # vision-infra outage pages NOBODY (TelegramErrorHandler is ERROR+). The
+            # infra-vs-business split + escalation is a PENDING owner decision (vision
+            # error-topic policy, foundation §11-12) — see the conduit hand-off.
             logger.warning(
                 "document_read_dead_letter",
                 tid=telegram_id,

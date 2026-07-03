@@ -135,7 +135,7 @@ class GeminiVisionReader:
         config = types.GenerateContentConfig(
             response_mime_type="application/json",
             safety_settings=[
-                types.SafetySetting(category=c, threshold="BLOCK_NONE")
+                types.SafetySetting(category=c, threshold="OFF")
                 for c in _OFF_CATEGORIES
             ],
         )

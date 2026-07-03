@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from pathlib import Path
 from unittest.mock import AsyncMock
 
 from google.api_core.exceptions import GoogleAPIError
@@ -30,7 +31,7 @@ def _record(**over: object) -> FileRecord:
     return dataclasses.replace(base, **over)  # type: ignore[arg-type]
 
 
-async def test_capture_writes_row_uploads_and_returns_fileref(tmp_path) -> None:
+async def test_capture_writes_row_uploads_and_returns_fileref(tmp_path: Path) -> None:
     f = tmp_path / "x.pdf"
     f.write_bytes(b"hello")
     repo = AsyncMock()
@@ -57,7 +58,7 @@ async def test_capture_writes_row_uploads_and_returns_fileref(tmp_path) -> None:
     assert key.startswith("test/contact_unassigned/")
 
 
-async def test_capture_uses_contact_prefix_when_present(tmp_path) -> None:
+async def test_capture_uses_contact_prefix_when_present(tmp_path: Path) -> None:
     f = tmp_path / "x.pdf"
     f.write_bytes(b"hi")
     repo = AsyncMock()
@@ -77,7 +78,7 @@ async def test_capture_uses_contact_prefix_when_present(tmp_path) -> None:
     assert key.startswith("test/contact_42/")
 
 
-async def test_capture_survives_gcs_failure(tmp_path) -> None:
+async def test_capture_survives_gcs_failure(tmp_path: Path) -> None:
     f = tmp_path / "x.pdf"
     f.write_bytes(b"hi")
     repo = AsyncMock()
@@ -100,15 +101,17 @@ async def test_capture_survives_gcs_failure(tmp_path) -> None:
     repo.set_gs_uri.assert_not_awaited()
 
 
-async def test_capture_survives_auth_error(tmp_path) -> None:
+async def test_capture_survives_auth_error(tmp_path: Path) -> None:
     # A rotated/expired SA key raises RefreshError (GoogleAuthError, NOT a
     # GoogleAPIError subclass) — capture must STILL degrade, never raise into intake.
     f = tmp_path / "x.pdf"
     f.write_bytes(b"hi")
     repo = AsyncMock()
-    repo.insert.return_value = _record(id=7, telegram_file_id="F", mime=None, size_bytes=2)
+    repo.insert.return_value = _record(
+        id=7, telegram_file_id="F", mime=None, size_bytes=2
+    )
     blob = AsyncMock()
-    blob.put_file.side_effect = RefreshError("SA key expired")
+    blob.put_file.side_effect = RefreshError("SA key expired")  # type: ignore[no-untyped-call]
     svc = FileCaptureService(repo, blob, env="test")
     ref = await svc.capture(
         local_path=f,

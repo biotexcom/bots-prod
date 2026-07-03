@@ -9,7 +9,7 @@ from unittest.mock import MagicMock
 
 import asyncpg
 import pytest
-from dishka import make_async_container
+from dishka import AsyncContainer, make_async_container
 
 from libs.core.config import Settings
 from libs.files.capture import FileCaptureService
@@ -40,7 +40,7 @@ def _settings(
     return Settings()
 
 
-def _container(settings: Settings) -> object:
+def _container(settings: Settings) -> AsyncContainer:
     pool = MagicMock()  # asyncpg.Pool — never touched during resolution
     return make_async_container(
         ClaudePoolProvider(),
@@ -56,7 +56,9 @@ async def test_conduit_providers_resolve(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     monkeypatch.setattr("libs.providers.storage.storage.Client", MagicMock())
-    container = _container(_settings(monkeypatch, tmp_path, bucket="clinic-bot-files-dev"))
+    container = _container(
+        _settings(monkeypatch, tmp_path, bucket="clinic-bot-files-dev")
+    )
     assert isinstance(await container.get(BlobStore), BlobStore)
     assert isinstance(await container.get(LlmUsageRecorder), LlmUsageRecorder)
     assert isinstance(await container.get(FileCaptureService), FileCaptureService)

@@ -1,7 +1,8 @@
 """LabIntakeService orchestration — record write-path + intake_file flow."""
 
 import asyncio
-from collections.abc import AsyncIterator, Callable
+from collections.abc import AsyncIterator, Awaitable, Callable
+from typing import Any
 
 import asyncpg
 import pytest
@@ -24,7 +25,7 @@ async def _aiter(events: list[StreamEvent]) -> AsyncIterator[StreamEvent]:
 
 
 async def test_record_writes_snapshot_and_returns_counts(
-    make_intake_service: Callable[..., object],
+    make_intake_service: Callable[..., Awaitable[Any]],
 ) -> None:
     svc, repo, sid = await make_intake_service(LabProgram.DONOR)
     item = (await repo.read_snapshot(sid)).slots[0].panel_item
@@ -48,7 +49,7 @@ async def test_record_writes_snapshot_and_returns_counts(
 
 
 async def test_record_video_omitted_is_ultrasound_rejected_via_file_kind(
-    make_intake_service: Callable[..., object],
+    make_intake_service: Callable[..., Awaitable[Any]],
 ) -> None:
     # Proves file_kind="video" reaches apply_slotting: a video with an OMITTED
     # is_ultrasound (None) is rejected NOT_AN_ULTRASOUND — only the video gate,
@@ -73,7 +74,7 @@ async def test_record_video_omitted_is_ultrasound_rejected_via_file_kind(
 
 
 async def test_intake_file_captures_before_operator_with_file_id(
-    make_intake_service: Callable[..., object],
+    make_intake_service: Callable[..., Awaitable[Any]],
 ) -> None:
     # 1a seam: every inbound file is captured (one files row + GCS blob) BEFORE the
     # operator runs, and the operator's ToolContext carries the code-supplied
@@ -101,11 +102,35 @@ async def test_intake_file_captures_before_operator_with_file_id(
     assert ckw["source"] is FileSource.LAB
     assert ckw["contact_id"] is None
     assert ckw["mime"] == "application/pdf"
-    assert seen["ctx"].file_id == "F1"  # type: ignore[union-attr]
+    assert seen["ctx"].file_id == "F1"  # type: ignore[attr-defined]
+
+
+async def test_intake_file_retry_does_not_recapture(
+    make_intake_service: Callable[..., Awaitable[Any]],
+) -> None:
+    # A poller re-run (attempt > 0) must NOT re-capture. Re-inserting a files row +
+    # GCS blob would duplicate the archive AND a fresh row shadows the attempt-0 row
+    # (by_telegram_file_id ORDER BY id DESC), so a retry whose GCS put fails would
+    # mask an already-archived good blob and turn a readable file unreadable. Capture
+    # happens exactly once, on attempt 0.
+    svc, _repo, sid = await make_intake_service(LabProgram.DONOR)
+    svc._operator.send = lambda *a, **k: _aiter([StreamEvent(kind="end", text="ok")])
+    for attempt in (0, 1):
+        await svc.intake_file(
+            send_id=sid,
+            file_id="F1",
+            file_kind="photo",
+            mime="application/pdf",
+            group_id=-100,
+            thread_id=5,
+            operator_id=9,
+            attempt=attempt,
+        )
+    svc._capture.capture.assert_awaited_once()
 
 
 async def test_intake_file_queues_on_claude_error(
-    make_intake_service: Callable[..., object],
+    make_intake_service: Callable[..., Awaitable[Any]],
 ) -> None:
     svc, repo, sid = await make_intake_service(LabProgram.DONOR)
     svc._operator.send = lambda *a, **k: _aiter(
@@ -124,7 +149,7 @@ async def test_intake_file_queues_on_claude_error(
 
 
 async def test_intake_file_success_edits_reply_and_header(
-    make_intake_service: Callable[..., object],
+    make_intake_service: Callable[..., Awaitable[Any]],
 ) -> None:
     svc, repo, sid = await make_intake_service(LabProgram.DONOR)
     item = (await repo.read_snapshot(sid)).slots[0].panel_item
@@ -176,7 +201,7 @@ def _decision(item: str) -> SlottingInput:
 
 
 async def test_concurrent_records_on_same_send_keep_both_fills(
-    make_intake_service: Callable[..., object],
+    make_intake_service: Callable[..., Awaitable[Any]],
 ) -> None:
     # Regression for the lost-update: two files for the SAME send fill DIFFERENT
     # slots concurrently. The atomic read-under-lock must preserve BOTH fills.
@@ -192,7 +217,7 @@ async def test_concurrent_records_on_same_send_keep_both_fills(
 
 
 async def test_mark_collected_gating(
-    make_intake_service: Callable[..., object], db_pool: asyncpg.Pool
+    make_intake_service: Callable[..., Awaitable[Any]], db_pool: asyncpg.Pool
 ) -> None:
     svc, repo, sid = await make_intake_service(LabProgram.DONOR)
     # incomplete panel → refused, no COLLECTED event
@@ -220,7 +245,7 @@ async def test_mark_collected_gating(
 
 
 async def test_intake_file_queues_when_operator_ends_without_recording(
-    make_intake_service: Callable[..., object],
+    make_intake_service: Callable[..., Awaitable[Any]],
 ) -> None:
     # no_trail defensive path: operator ends cleanly but never called
     # record_analysis → the file must be parked, never silently dropped.
@@ -240,7 +265,7 @@ async def test_intake_file_queues_when_operator_ends_without_recording(
 
 
 async def test_intake_file_parks_on_unexpected_error(
-    make_intake_service: Callable[..., object],
+    make_intake_service: Callable[..., Awaitable[Any]],
 ) -> None:
     # An unexpected infra error (download blows up) must NOT raise, NOT leave a
     # stuck reply, and NOT lose the file — it is parked for the poller.

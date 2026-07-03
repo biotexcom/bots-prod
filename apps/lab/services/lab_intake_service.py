@@ -256,17 +256,24 @@ class LabIntakeService:
                     await self._bot.download(file, destination=str(scratch))
                     await self._edit(group_id, reply_id, BoardTemplates.recognizing())
                     capture_path = scratch
-                # Total capture (code, unconditional, BEFORE the model): one files
-                # row + one GCS blob. contact_id is NULL at lab intake (LabSend is
-                # passport-keyed, not contacts-keyed — 1a §4.1/D2).
-                await self._capture.capture(
-                    local_path=capture_path,
-                    file_id=file_id,
-                    source=FileSource.LAB,
-                    contact_id=None,
-                    created_by=operator_id,
-                    mime=mime,
-                )
+                # Total capture (code, BEFORE the model): one files row + one GCS
+                # blob per inbound file. contact_id is NULL at lab intake (LabSend is
+                # passport-keyed, not contacts-keyed — 1a §4.1/D2). ONLY on attempt 0:
+                # a poller re-run must NOT re-capture — that would insert a duplicate
+                # row + blob and (worse) a fresh row shadows the attempt-0 row via
+                # by_telegram_file_id's ORDER BY id DESC, so a retry whose GCS put
+                # fails would mask an already-archived good blob and turn a readable
+                # file unreadable. Re-uploading a row left with gs_uri=NULL after a
+                # failed attempt-0 put is the 1d orphan-GCS reconciliation job.
+                if attempt == 0:
+                    await self._capture.capture(
+                        local_path=capture_path,
+                        file_id=file_id,
+                        source=FileSource.LAB,
+                        contact_id=None,
+                        created_by=operator_id,
+                        mime=mime,
+                    )
                 snapshot = await self._repo.read_snapshot(send_id)
                 header_id = await self._ensure_header(
                     send_id, group_id, thread_id, snapshot

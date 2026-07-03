@@ -18,6 +18,8 @@ from typing import TYPE_CHECKING
 from uuid import uuid4
 
 import structlog
+from google.api_core.exceptions import GoogleAPIError
+from google.auth.exceptions import GoogleAuthError
 
 from libs.llm.engine.document_reader import DocumentFacts, parse_document_reply
 from libs.models.enums import LlmProvider
@@ -83,6 +85,15 @@ class ClaudeVisionReader:
         except VideoExtractError as exc:
             logger.warning(
                 "vision_claude_montage_failed", tid=telegram_id, error=str(exc)
+            )
+            return DocumentFacts(doc_type="unreadable", parse_ok=False, raw=str(exc))
+        except (GoogleAPIError, GoogleAuthError) as exc:
+            # A transient GCS download failure (both DISJOINT families — a
+            # GoogleAuthError like RefreshError is NOT a GoogleAPIError subclass)
+            # must NOT escape this layer: the whole vision path is contracted to
+            # return a structured `unreadable`, never crash into the read_file tool.
+            logger.warning(
+                "vision_claude_download_failed", tid=telegram_id, error=str(exc)
             )
             return DocumentFacts(doc_type="unreadable", parse_ok=False, raw=str(exc))
         finally:

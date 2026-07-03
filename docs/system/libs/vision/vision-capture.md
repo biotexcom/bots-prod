@@ -95,8 +95,9 @@ text (1a §4.1 / Clarify D1). `read_file._run` also forwards
 ## GeminiVisionReader (primary) branches
 `gs_uri is None` → `unreadable` (Gemini reads ONLY gs://; the Claude adapter takes
 the local path). Contents = `[types.Part.from_uri(file_uri, mime_type), neutral+caller prompt]`;
-config = `response_mime_type="application/json"` + `SafetySetting(threshold="BLOCK_NONE")`
-×4 (medical content is neutral clinical data, foundation §7). The client retries
+config = `response_mime_type="application/json"` + `SafetySetting(threshold="OFF")`
+×4 (medical content is neutral clinical data, foundation §7 — `OFF`, NOT `BLOCK_NONE`;
+`OFF` disables the filter, `BLOCK_NONE` still scores and can block medical imagery). The client retries
 408/429/5xx natively (`HttpRetryOptions`); an exhausted `errors.APIError` →
 `vision_gemini_api_error` warning → `unreadable`. Every non-error response records
 usage (`usage_to_cost` → `LlmUsageRecorder.record(provider="gemini")`). A blocked
