@@ -1,0 +1,114 @@
+"""FileCaptureService — the code-driven total-capture seam (foundation §10 /
+1a design §4.4).
+
+CODE (never an MCP tool the model could forget) writes exactly one `files` row
+per inbound file, unconditionally and BEFORE the model runs. The row is written
+first with `gs_uri=NULL` (so the file is never lost even if GCS fails — the
+`telegram_file_id` is the second source), then the blob is streamed to GCS and
+the row patched with its `gs://` URI. Memory-safe (D9): the hash streams the
+file in chunks and the upload streams from disk — a 1 GB video never loads into
+memory. A GCS failure is logged (→ error topic) but never raised; the returned
+`FileRef.gs_uri` is then None → the Claude fallback reads the local path.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import hashlib
+import mimetypes
+from typing import TYPE_CHECKING
+
+import structlog
+from google.api_core.exceptions import GoogleAPIError
+
+from libs.core.timezone import now_tashkent
+from libs.vision.reader import FileRef
+
+if TYPE_CHECKING:
+    from pathlib import Path
+
+    from libs.files.repo import FilesRepository
+    from libs.models.enums import FileSource
+    from libs.storage.blob import BlobStore
+
+logger = structlog.get_logger(__name__)
+
+_HASH_CHUNK = 1 << 20  # 1 MiB
+
+
+def _sha256_file(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as fh:
+        while chunk := fh.read(_HASH_CHUNK):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def _extension(mime: str) -> str:
+    ext = mimetypes.guess_extension(mime)
+    return ext.removeprefix(".") if ext else "bin"
+
+
+class FileCaptureService:
+    __slots__ = ("_blob", "_env", "_repo")
+
+    def __init__(self, repo: FilesRepository, blob: BlobStore, *, env: str) -> None:
+        self._repo = repo
+        self._blob = blob
+        self._env = env
+
+    async def capture(
+        self,
+        *,
+        local_path: Path,
+        file_id: str,
+        source: FileSource,
+        contact_id: int | None,
+        created_by: int,
+        mime: str,
+    ) -> FileRef:
+        content_hash = await asyncio.to_thread(_sha256_file, local_path)
+        size = local_path.stat().st_size
+        record = await self._repo.insert(
+            contact_id=contact_id,
+            category="unclassified",
+            telegram_file_id=file_id,
+            content_hash=content_hash,
+            mime=mime,
+            size_bytes=size,
+            source=source.value,
+            created_by=created_by,
+        )
+
+        gs_uri: str | None = None
+        prefix = (
+            f"contact_{contact_id}" if contact_id is not None else "contact_unassigned"
+        )
+        ts = int(now_tashkent().timestamp())
+        key = f"{self._env}/{prefix}/{ts}_{file_id}.{_extension(mime)}"
+        try:
+            gs_uri = await self._blob.put_file(local_path, key=key, mime=mime)
+            await self._repo.set_gs_uri(record.id, gs_uri)
+        except GoogleAPIError:
+            # The row already exists (telegram_file_id is the second source) — the
+            # file is not LOST, just not yet archived. Surface to the error topic;
+            # never break the intake flow. Re-upload reconciliation = a follow-up.
+            logger.exception(
+                "file_capture_gcs_failed", file_id=file_id, key=key, source=source.value
+            )
+
+        logger.info(
+            "file_captured",
+            file_id=file_id,
+            source=source.value,
+            contact_id=contact_id,
+            size=size,
+            has_gs_uri=gs_uri is not None,
+        )
+        return FileRef(
+            gs_uri=gs_uri,
+            mime=mime,
+            size=size,
+            local_path=local_path,
+            file_id=file_id,
+        )
