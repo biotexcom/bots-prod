@@ -1,253 +1,234 @@
 # Hand-off — medtrack conduit (foundation-first redesign)
 
-> Cross-session hand-off for the medical conduit. A fresh `/clear`'d session reads
-> THIS file first, then acts. Updated + committed at the end of every cycle step.
-> Backlog row: `docs/development/backlog.md` → ### medtrack. Freely editable + auto-committed.
+> Cross-session hand-off for the medical conduit. A fresh `/clear`'d session reads THIS file first,
+> then acts. Updated + committed at the end of every cycle step. Backlog row:
+> `docs/development/backlog.md` → ### medtrack. Freely editable + auto-committed.
 > SEEDED 2026-07-02 when the conduit was RE-DESIGNED foundation-first (owner brainstorm).
 > This REPLACES the old `lab3-manager-wiring.md` hand-off (deleted).
+> LANGUAGE: this hand-off (and every dev-cycle artifact) is English-only (owner rule 2026-07-03).
 
 ## State
-- **Конвейер-0 · Фундамент — DESIGN DONE** → `docs/development/plans/2026-07-02-conduit-0-foundation-design.md`.
-  SOLE source of truth. Теперь включает **§9А** (doctor-verdict + анализ-данные, первая стадия;
-  collision-checked против §3/§6/§7/§8/§9/§10/§15). НЕТ своего Plan/Execute — строится внутри фаз.
-- **Будущий проект «ИИ-вердикт (врач-копия)»** — DESIGN (ROADMAP) → `2026-07-02-ai-verdict-design.md`
-  (precond = §9А-корпус набрался; backlog-строка есть). НЕ строим сейчас.
-- **harvest — DONE 2026-07-02:** 2000 сообщений · 1328 файлов · 29 ГБ в `others/harvest/data/` на LAB
-  (gitignored, НЕ git). roles.json размечен (вкл. 2 бывших менеджера = manager). Находки: ~65 прямых
-  пар медиа→вердикт (seed golden-set; больше без reply-связи), донорские нити есть, АМГ — внутри
-  PDF-панелей крови (не в тексте), 74 УЗИ-видео (29.5 ГБ). Скрипт `others/harvest/harvest.py`
-  (возобновляемый — re-run добирает). Заливка на Google Drive — отложена (буфер на LAB).
-- Phases queued: ~~harvest~~ DONE → **Конвейер-1 Анализы** (РАЗБИТ 1а/1б/1в/1г; 1а Design DONE →
-  **1а Plan NEXT**) → 2 Врач → 3 Лечение → 4 Другое.
+- **Conveyor-0 · Foundation — DESIGN DONE** → `docs/development/plans/2026-07-02-conduit-0-foundation-design.md`.
+  SOLE source of truth. Now includes **§9А** (doctor-verdict + analysis-data, first stage;
+  collision-checked against §3/§6/§7/§8/§9/§10/§15). It has NO own Plan/Execute — it is built inside the phases.
+- **Future project "AI verdict (doctor copy)"** — DESIGN (ROADMAP) → `2026-07-02-ai-verdict-design.md`
+  (precondition = the §9А corpus has accumulated; a backlog row exists). NOT built now.
+- **harvest — DONE 2026-07-02:** 2000 messages · 1328 files · 29 GB in `others/harvest/data/` on LAB
+  (git-ignored, NOT in git). `roles.json` labelled (incl. 2 former managers = manager). Findings: ~65 direct
+  media→verdict pairs (golden-set seed; more without a reply link), donor threads exist, AMH lives inside
+  the blood PDF panels (not in text), 74 ultrasound videos (29.5 GB). Script `others/harvest/harvest.py`
+  (resumable — a re-run tops up).
+- Phases queued: ~~harvest~~ DONE → **Conveyor-1 Analyses** (SPLIT into 1a/1b/1c/1d; 1a Design DONE →
+  **1a Plan NEXT**) → 2 Doctor → 3 Treatment → 4 Other.
 
-## Конвейер-1 РАЗБИТ на 4 подфазы (2026-07-03, согласовано владельцем)
-Build-map Конвейера-1 монолитом запрещён (`dev-design` §9) → 4 подфазы, каждая = свой цикл:
-- **1а · Фундамент «зрение+захват+хранилище»** — **DESIGN DONE 2026-07-03** →
-  `docs/development/plans/2026-07-03-conduit-1a-vision-capture-design.md`. NEXT = **Plan 1а**.
-- **1б · Мозг менеджера** — разнос `call_bot.managers`→`staff`/`lab_partners`/`doctor_partners`/`nurses`(+M2M)
-  + реестр партнёров; унификация 2 нормализаторов на `SurfaceConfig`; `conductor.md`; surface
-  `MANAGER_ANALYSES`; тонкий `manager-operator`. (`managers`-разнос ПЕРЕНЕСЁН сюда из 1а — нужен там, где
-  читаются имена/маршрутизация; в 1а зависимости нет.)
-- **1в · Продюсер (D1–D4)** — паспорт-зрение, идентификация A/B, dispatch; порты `libs/lab_link` (первый
-  кросс-проектный вызов — ПЕРЕНЕСЁН сюда из общего build-map, раньше = YAGNI); `send_to_lab`/`link_by_passport`/
-  `set_switch_program`; переписать 🧪-продюсер.
-- **1г · Приём + Q&A + анализ-данные** — lab-события→фолд, отклонения/цвета/💬-бейдж, композер §5,
-  `deliver_to_topic`; §9А(в) анализ-данные (`record_analysis`/`Slot.parameters` + `unit`/`reference_range`-
-  как-в-бланке/`lab_source`/`ref_version`/`extraction_confidence`, FHIR-форма из `fhir.resources`).
-- golden-set/`reason_code` — в Post-work каждой подфазы, не отдельной подфазой.
+## Conveyor-1 SPLIT into 4 sub-phases (2026-07-03, agreed with owner)
+The Conveyor-1 build-map as a monolith is forbidden (`dev-design` §9) → 4 sub-phases, each its own cycle:
+- **1a · Foundation "vision + capture + storage"** — **DESIGN DONE 2026-07-03** →
+  `docs/development/plans/2026-07-03-conduit-1a-vision-capture-design.md`. NEXT = **Plan 1a**.
+- **1b · Manager brain** — split `call_bot.managers` → `staff`/`lab_partners`/`doctor_partners`/`nurses`(+M2M)
+  + partner registry; unify the 2 normalizer subclasses onto `SurfaceConfig`; `conductor.md`; surface
+  `MANAGER_ANALYSES`; a thin `manager-operator`. (The `managers` split is moved here from 1a — it is needed
+  where partner names / routing are read; 1a has no dependency on it.)
+- **1c · Producer (D1–D4)** — passport vision, identity A/B match, dispatch; `libs/lab_link` ports (the first
+  cross-project call — moved here from the shared build-map; earlier = YAGNI); `send_to_lab` /
+  `link_by_passport` / `set_switch_program`; rewrite the 🧪 producer.
+- **1d · Receive + Q&A + analysis data** — lab events → fold, deviations / colours / 💬 badge, composer §5,
+  `deliver_to_topic`; §9А(в) analysis data (`record_analysis` / `Slot.parameters` + `unit` /
+  `reference_range`-as-printed / `lab_source` / `ref_version` / `extraction_confidence`, FHIR form from
+  `fhir.resources`).
+- golden-set / `reason_code` seeding is folded into each sub-phase's Post-work, not a separate sub-phase.
 
-## NEXT — Конвейер-1а · Plan (fresh `/clear`'d сессия: `process.md` → `dev-plan`)
-**Design 1а:** `docs/development/plans/2026-07-03-conduit-1a-vision-capture-design.md` (READ FIRST, весь).
-1а = невидимый фундамент (UI менеджера НЕ трогаем): порт `VisionReader`+Gemini/Claude-адаптеры за
-неизменным `read_file`; `files`+тотальный захват; **GCS-архив** (папка = префикс ключа `contact_{id}/`;
-Gemini читает `gs://` ПРЯМО из архива — единый склад, без отдельного stage/inline); `llm_usage`; вынос
-`video_frames.py`→`libs/vision/`.
-**ПЕРЕСМОТР Drive→GCS 2026-07-03:** Workspace-домен Biotexcom блокирует внешний SA в Общем диске → Drive
-ВЫКИНУТ. GCS без барьера (IAM проекта) + Vertex читает `gs://` прямо + lifecycle **Standard→Coldline(≥90д)→
-Archive(≥365д)** (~$1–4/мес·ТБ, приёмочное чтение в Standard бесплатно). Убраны: Drive-адаптер,
-`drive_folders`, inline-порог, транзитный staging.
+## NEXT — Conveyor-1a · Plan (fresh `/clear`'d session: `process.md` → `dev-plan`)
+**1a design:** `docs/development/plans/2026-07-03-conduit-1a-vision-capture-design.md` (READ FIRST, all of it).
+1a = an invisible foundation (no manager UI): a `VisionReader` port + Gemini/Claude adapters behind the
+unchanged `read_file`; `files` + total capture; **GCS archive** (folder = key prefix `contact_{id}/`; Gemini
+reads `gs://` DIRECTLY from the archive — one store, no separate stage/inline); `llm_usage`; move
+`video_frames.py` → `libs/vision/`.
+**Drive→GCS revision 2026-07-03:** the Biotexcom Workspace domain blocks an external SA in a Shared Drive →
+Drive was DROPPED. GCS has no barrier (project IAM) + Vertex reads `gs://` directly + lifecycle
+**Standard→Coldline(≥90d)→Archive(≥365d)** (~$1–4/mo·TB; the intake read in Standard is free). Removed: the
+Drive adapter, `drive_folders`, the inline threshold, transient staging.
 
-**Спайк ВЫПОЛНЕН (де-риск §7 закрыт, `others/gemini_spike.py`):** `models.list()` → `gemini-3.1-pro-preview`
-+ `gemini-3.5-flash` подтверждены; мед-PDF читаются, SAFETY НЕ блокирует (`OFF`); УЗИ-видео flash — регион+
-таймкоды+оверлей нативно. НЕ покрыто (must-test в 1а Execute на LAB): глубокая многострочная панель
-(CBC/гормоны+нормы) + длинный 8–14-мин 1-ГБ клип через `gs://`.
+**Spike DONE (the §7 bet is de-risked, `others/gemini_spike.py`):** `models.list()` → `gemini-3.1-pro-preview`
++ `gemini-3.5-flash` confirmed; medical PDFs read, SAFETY does NOT block (`OFF`); the ultrasound video reads
+natively via flash (region + timecodes + overlay). NOT covered (must-test in 1a Execute on LAB): a deep
+multi-parameter panel (CBC / hormones + ranges) + a long 8–14 min 1 GB clip via `gs://`.
 
-**context7-verified (не по памяти):** Vertex — крупные файлы ТОЛЬКО `gs://` (Files API там нет); Google-
-клиенты (`google-cloud-storage`) СИНХРОННЫЕ → `asyncio.to_thread`.
+**context7-verified (not from memory):** on Vertex large files go ONLY via `gs://` (there is no Files API);
+the Google clients (`google-cloud-storage`) are SYNCHRONOUS → `asyncio.to_thread`.
 
-**Открытые пункты для Plan (не для владельца):**
-1. `db/migrate.py` берёт ли НОВЫЙ namespace `conduit` (или мелкая правка раннера) — PK `(namespace,filename)`.
-2. Точная сегодняшняя video-ветка `lab_intake_service.py` (montage-then-read vs pass-through) — от неё
-   объём ревайра (frames→фолбэк-only).
-3. Как `read_file`/`_run` резолвит `FileRef` из захвата (по эхнутому `file_id` / последнему файлу `send`).
-4. context7 FULL API sweep (feedback): genai `generate_content` (errors/finish_reason/usage_metadata) +
-   `google-cloud-storage` (put/get/lifecycle) — не только happy-path.
+**Cross-vendor Gemini review DONE on the 1a design (2026-07-03, full-input run):** applied — FileRef resolves
+strictly by the echoed `file_id` (media-group safety); `llm_usage` gains a `contact_id` index; the accounting
+except is narrowed; the sync-upload vs fire-and-forget split is made precise with `add_done_callback`. Owner
+proposal (NOT applied): `dependency-injection.md §15` is stale — it forbids a Gemini Dishka provider, but 1a
+needs a production one; update §15 at 1a Execute (rule + code together). See the design §2.6 note.
 
-**Предусловия владельца — ✅ ГОТОВО 2026-07-03:** 2 GCS-бакета созданы — prod **`clinic-bot-files-prod`** +
-dev **`clinic-bot-files-dev`** (регион `europe-central2`, Standard, Uniform, public access prevented, Soft
-Delete 7д, lifecycle Coldline≥90д→Archive≥365д, SA `gemini-reviewer-sa@biotexcom-ai.iam.gserviceaccount.com`
-= Storage Object Admin). **К Execute:** вписать имена в `.env` (`GCS_FILES_BUCKET=clinic-bot-files-prod`) /
-`.env.test` (`=clinic-bot-files-dev`). Drive НЕ нужен (домен блокирует SA). Опц. Budget-alert $20/мес.
+**Open items for Plan (not for the owner):**
+1. Does `db/migrate.py` pick up the NEW `conduit` namespace (or a small runner change) — PK `(namespace,filename)`.
+2. The exact current video branch of `lab_intake_service.py` (montage-then-read vs pass-through) — it sets the
+   rewire scope (frames → fallback-only).
+3. context7 FULL API sweep (owner rule): genai `generate_content` (errors / finish_reason / usage_metadata) +
+   `google-cloud-storage` (put/get/lifecycle) — not just the happy path.
+
+**Owner prerequisites — ✅ DONE 2026-07-03:** 2 GCS buckets created — prod **`clinic-bot-files-prod`** + dev
+**`clinic-bot-files-dev`** (region `europe-central2`, Standard, Uniform, public access prevented, Soft Delete
+7d, lifecycle Coldline≥90d→Archive≥365d, SA `gemini-reviewer-sa@biotexcom-ai.iam.gserviceaccount.com` =
+Storage Object Admin). **At Execute:** put the names in `.env` (`GCS_FILES_BUCKET=clinic-bot-files-prod`) /
+`.env.test` (`=clinic-bot-files-dev`). Drive is not needed (the domain blocks the SA). Optional: a $20/mo Budget alert.
 
 ## LOCKED (from the foundation — do NOT re-litigate; read the doc for the why)
 Read `2026-07-02-conduit-0-foundation-design.md` in full. Headlines:
-- **Мозг-дирижёр** (§3): the brain sees role+history, self-classifies, self-calls MCP. Manager
-  is NO LONGER code-driven. One brain = дирижёр + переводчик + нормализатор.
-- **MCP-vs-code split** (§3): brain does judgment+MCP; CODE holds only 2 seatbelts (money
-  arithmetic, irreversible ДИФ/flight gate) + the fold. Gate is LIGHT first (Claude may pass
-  with a recorded justification event + flag), hardened later from data.
-- **Brains = Вариант B** (§4): per-surface thin brain (`lab-operator`, `doctor-operator`,
-  `manager-operator`; 1st/2nd doctor = one brain, role in STATE) + shared `conductor.md`
-  (method, NOT a brain). `document-reader` = one-shot vision eye.
-- **Vision → Gemini** (§7): docs → `gemini-3.1-pro`, УЗИ video → `gemini-3.5-flash` (native,
-  no frame-slicing; frames = dynamic libs fallback). `safety_settings=OFF×4` (NOT BLOCK_NONE).
-  Neutral extraction prompt (never "diagnose"). Empty/SAFETY reply → fallback to Opus vision.
-  Confirm models + that medical content passes via a SPIKE on real files. Separate GCP bill.
-- **Data** (§9): partner registry = split `call_bot.managers` → `staff` / `lab_partners` /
-  `doctor_partners` (+ `nurses` + `doctor_nurse` M2M). Doctor: `medical_role`
-  {главврач/гинеколог/медсестра} + `handles_surrogate`/`handles_donor`; surrogate/donor & 1st/2nd
-  are STATE, not columns. Routing = MODEL via MCP on the girl's data (city/program/prior sends),
-  NO code auto-default. Identity: anchor `contact_id`; passport = verify + list; background
-  discover-and-link (contact↔contact "same person") by passport №/DOB/phone/wa_id, no merge yet.
-  Append-only + compensating events (never delete); idempotent key; order-robust fold; row-lock.
-- **Capture** (§10): CODE saves EVERY inbound file/message unconditionally (even screenshots);
-  model only labels each (Gemini Flash, dedup by content_hash). `files` table (not JSONB),
-  two sources (telegram file_id + `gs_uri`). **Storage = GCS** (⚠️ ПЕРЕСМОТР 2026-07-03: Drive
-  отклонён — Workspace-домен блокирует внешний SA в Общем диске; GCS без барьера + Vertex читает
-  `gs://` прямо; lifecycle Standard→Coldline→Archive). `llm_usage` table (provider=gemini/claude, 100%).
-- **UX** (§11–12): templates on the Потенциальные base; formatting vocab (bold=key, italic=
-  secondary, expandable=detail, link only if tappable). No pings; pull "требует внимания" list;
-  manager reminds partner via `deliver_to_topic`. Errors: per-type banner + Cancel on card;
-  EVERY LLM error → owner topic; serious (credit/auth) immediately. Kill-switch per surface.
-- **Rollout** (§17): big-bang — build all on `master`, validate per-phase on LAB, ONE deploy
-  master→main at the end (audit + acceptance). DB additive-only; refactors as pure-move commits.
-- **Validation** (§16): trace-logs (every step), AI-driven then human acceptance in each phase's
-  Post-work on LAB; corpus = real + TG-harvest golden-set + synthetic/mutated fixtures.
+- **Brain-as-conductor** (§3): the brain sees role + history, self-classifies, self-calls MCP. The manager is
+  NO LONGER code-driven. One brain = conductor + translator + normalizer.
+- **MCP-vs-code split** (§3): the brain does judgment + MCP; CODE holds only 2 seatbelts (money arithmetic,
+  the irreversible DIF/flight gate) + the fold. The gate is LIGHT first (Claude may pass with a recorded
+  justification event + flag), hardened later from data.
+- **Brains = Variant B** (§4): a per-surface thin brain (`lab-operator`, `doctor-operator`, `manager-operator`;
+  1st/2nd doctor = one brain, role in STATE) + a shared `conductor.md` (a method, NOT a brain).
+  `document-reader` = a one-shot vision eye.
+- **Vision → Gemini** (§7): docs → `gemini-3.1-pro`, ultrasound video → `gemini-3.5-flash` (native, no
+  frame-slicing; frames = a dynamic libs fallback). `safety_settings=OFF×4` (NOT BLOCK_NONE). Neutral
+  extraction prompt (never "diagnose"). Empty/SAFETY reply → fallback to Opus vision. Confirm models + that
+  medical content passes via a SPIKE on real files (DONE, see NEXT). Separate GCP bill.
+- **Data** (§9): partner registry = split `call_bot.managers` → `staff` / `lab_partners` / `doctor_partners`
+  (+ `nurses` + `doctor_nurse` M2M). Doctor: `medical_role` {chief / gynecologist / nurse} +
+  `handles_surrogate` / `handles_donor`; surrogate/donor & 1st/2nd are STATE, not columns. Routing = a MODEL
+  via MCP on the girl's data (city / program / prior sends), NO code auto-default. Identity: anchor
+  `contact_id`; passport = verify + list; background discover-and-link (contact↔contact "same person") by
+  passport № / DOB / phone / wa_id, no merge yet. Append-only + compensating events (never delete); idempotent
+  key; order-robust fold; row-lock.
+- **Capture** (§10): CODE saves EVERY inbound file/message unconditionally (even screenshots); the model only
+  labels each (Gemini Flash, dedup by content_hash). `files` is a table (not JSONB), two sources (telegram
+  file_id + `gs_uri`). **Storage = GCS** (⚠️ revised 2026-07-03: Drive rejected — the Workspace domain blocks
+  an external SA in a Shared Drive; GCS has no barrier + Vertex reads `gs://` directly; lifecycle
+  Standard→Coldline→Archive). `llm_usage` table (provider = gemini/claude, 100%).
+- **UX** (§11–12): templates on the Potential base; formatting vocab (bold=key, italic=secondary,
+  expandable=detail, a link only if tappable). No pings; a pull "needs attention" list; the manager reminds a
+  partner via `deliver_to_topic`. Errors: a per-type banner + Cancel on the card; EVERY LLM error → owner
+  topic; serious (credit/auth) immediately. A kill-switch per surface.
+- **Rollout** (§17): big-bang — build all on `master`, validate per-phase on LAB, ONE deploy master→main at the
+  end (audit + acceptance). DB additive-only; refactors as pure-move commits.
+- **Validation** (§16): trace-logs (every step), AI-driven then human acceptance in each phase's Post-work on
+  LAB; corpus = real + TG-harvest golden-set + synthetic/mutated fixtures.
 
 ## build-map (§17) — who builds the shared foundation
-- **Конвейер-1 (Анализы) builds:** `libs/lab_link` ports · Gemini vision adapter behind
-  `read_file` · `MANAGER_ANALYSES` surface config · unify the 2 normalizer subclasses onto
-  `SurfaceConfig` · `conductor.md` · manager+lab tools (`send_to_lab`, `link_by_passport`,
-  `send_to_doctor`, `set_switch_program`, `deliver_to_topic`) · extract dedup+video to `libs/` ·
-  split `call_bot.managers` · rewrite the 🧪 surface (`apps/potential/.../track_b`).
-- **Конвейер-2 (Врач) builds:** `apps/doctor/` + `doctor-operator` brain + `DOCTOR_OPERATOR`
-  surface config + doctor tools (`record_response`, `set_program_gate`).
-- Later phases only EXTEND (new surface row + brain + own tools), never rewrite the common core.
+- **Conveyor-1 (Analyses) builds:** `libs/lab_link` ports · a Gemini vision adapter behind `read_file` ·
+  the `MANAGER_ANALYSES` surface config · unify the 2 normalizer subclasses onto `SurfaceConfig` ·
+  `conductor.md` · manager+lab tools (`send_to_lab`, `link_by_passport`, `send_to_doctor`, `set_switch_program`,
+  `deliver_to_topic`) · extract dedup+video into `libs/` · split `call_bot.managers` · rewrite the 🧪 surface
+  (`apps/potential/.../track_b`).
+- **Conveyor-2 (Doctor) builds:** `apps/doctor/` + a `doctor-operator` brain + the `DOCTOR_OPERATOR` surface
+  config + doctor tools (`record_response`, `set_program_gate`).
+- Later phases only EXTEND (a new surface row + brain + own tools), never rewrite the common core.
 
 ## OPEN for the owner (foundation §18)
-- Storage — ⚠️ RE-DECIDED 2026-07-03: **GCS** (было Drive). Workspace-домен Biotexcom блокирует
-  внешний SA как участника Общего диска → Drive выкинут. GCS: SA родной в проекте, Vertex читает
-  `gs://` прямо, lifecycle Standard→Coldline→Archive (~$1–4/мес·ТБ). Setup (owner): 2 бакета prod/dev
-  (`europe-central2`) + SA Storage Object Admin + lifecycle. См. 1а-дизайн §2.3.
-- Gemini spike results: final model IDs (`models.list()`) + medical-content passes + pro-vs-flash A/B.
+- Storage — ⚠️ RE-DECIDED 2026-07-03: **GCS** (was Drive). The Biotexcom Workspace domain blocks an external SA
+  as a Shared Drive member → Drive dropped. GCS: SA native in the project, Vertex reads `gs://` directly,
+  lifecycle Standard→Coldline→Archive (~$1–4/mo·TB). Setup (owner) DONE: 2 buckets prod/dev (`europe-central2`)
+  + SA Storage Object Admin + lifecycle. See 1a design §2.3.
 - Final event-name list (fixed at the first phase that writes them).
-- главврач authority (label now; resolved in Конвейер-2).
-- Money gate strictness per type (Конвейер-3/4).
+- Chief-doctor authority (a label now; resolved in Conveyor-2).
+- Money-gate strictness per type (Conveyor-3/4).
 
-## Captured design inputs (harvest session 2026-07-02, owner — do NOT lose)
-- **Врач decision capture MUST record the REASON, not just the outcome** (Конвейер-2): отказ→почему,
-  берёт/подходит→почему/условия, лечение→что назначено+зачем. Phase-2 ONLY saves it (reason = a
-  first-class field on the decision event). Rationale: cases REPEAT → later Claude pre-issues the
-  verdict and the doctor only CONFIRMS ("Claude = копия врача"; may catch what the doctor missed).
-  Auto-verdict engine trained LATER on this corpus + ~1yr группы. See [[project_doctor_verdict_copy_vision]].
-- **УЗИ = сырое ВИДЕО** in «Первичка Узбекистан» (30 MB–1 GB clips), manager sends «посмотрите,
-  подходит?», gynecologist reviews the video directly; doctor pings «Где видео УЗИ?» when missing.
-  Confirms foundation §7 (УЗИ video → Gemini native). Some girls have no УЗИ video → screening gate.
-- **Harvest sample is rich** (recent 400/2000): manager 230 · переводчик 84 · гинеколог 74 · главврач 5;
-  media 181 PDF (analyses, machine-readable — verified DiaLab ПАП/ПЦР) · 71 jpg · 13 mp4 (УЗИ).
-  Doctor gives reasoned отказ/подходит + treatments (эутирокс, железо, КОК, лечение трихомониаза).
-  Donor analyses expected deeper in the 2000. → strong golden-set seed.
-- **Owner research ask (when time):** who already does "AI pre-verdict, clinician confirms" for
-  medical intake + what's needed to build it (deep-research pass).
-- **УЗИ→врач: доставка БЛОКОМ, чтобы врач НЕ открывал файлы (Конвейер-1/2).** ЕСТЬ видео →
-  [УЗИ-видео + файл-заключение] + **текст-заключение под ним**, одним блоком-сообщением. НЕТ видео →
-  [документ-заключение] + текст-описание под ним. Файл всё равно прикладываем (для сверки), но текст
-  заключения уже написан под видео/документом. (Расширяет форму выдачи фундамент §11.)
-- **Перевод узб→рус для врача** — подтверждение `messaging.md` конкретно для УЗИ/заключений/анализов
-  (врач-группа русскоязычная). **Качество узб — отдельный ROADMAP-дизайн**
-  `docs/development/plans/2026-07-03-uz-translation-quality-design.md` (глоссарий+few-shot / внешний
-  Uzbek-MT Tilmoch/Yandex / back-translation QA / UzLiB; после фаз). При Конвейер-1 стоит СРАЗУ начать
-  расширять глоссарий `ai/surfaces/potential-normalizer/.claude/rules/2-glossary.md` (перевод там центральный).
-- **Manager re-verify при неуверенном/чужом источнике:** если менеджер шлёт УЗИ/заключение «с другого»
-  (чужая лаба / неуверенно) → система ПЕРЕСПРАШИВАЕТ у менеджера точное заключение, просит
-  перепроверить чтение с узбекского. Data-quality гейт ПЕРЕД отправкой врачу.
-- **Golden-set sewing — НЕ только reply_to.** Врач часто отвечал не reply, а просто следующим
-  сообщением → сшивать пары анализ↔вердикт нельзя по reply_to; читать ПОСЛЕДОВАТЕЛЬНО (сообщение за
-  сообщением) + по имени девушки/контексту. Для фазы, что строит golden-set/backfill.
-- **УЗИ факты (разбор кадров 2026-07-02):** гинекологическое УЗИ малого таза (экран в режиме **GYN**,
-  замеры, дата); **видео = ТЕЛЕФОН СНИМАЕТ МОНИТОР** (не DICOM: комната+ТВ в кадре, оверлей на узб.) →
-  Gemini должен вынести значения со «съёмки экрана»; врач **СВЕРЯЕТ видео с письменным заключением**
-  («по УЗИ и в заключении разные описания» — реальный кейс). Донор: врач требует «все гормоны + **АМГ**
-  → репродуктологу» (АМГ реально для донора — §9А program-criteria).
-- **УЗИ форма — VIDEO-dominant (харвест 2026-07-02):** 74 видео; отдельное ПИСЬМЕННОЕ заключение УЗИ
-  документом — РЕДКО. Проверка: «doc рядом с УЗИ» ловит в осн. бланки анализов, не УЗИ-заключения
-  (прочитал пример — оказался «группа крови» Zilola). Точный сплит — Gemini-классификация в фазе;
-  `document-reader` (`ai/mcp/document-reader/CLAUDE.md`) различает по содержимому: `analysis form` vs
-  `medical conclusion` (письменное заключение) vs `ultrasound video` (+регион: pelvis/abdomen/kidneys+
-  bladder/thyroid/breast). Delivery-ветка «нет видео → документ-заключение» реальна, но реже «видео».
-- **УЗИ-видео = ЧАСТО ОДИН клип на НЕСКОЛЬКО органов (разбор монтажей 2026-07-03):** 66/74 клипов
-  >3 мин (8–14 мин, 1–1.5 ГБ) — ОДНА непрерывная развёртка через много регионов: линейный датчик
-  (щитовидка/молочные) → конвексный (брюшная/почки) → трансвагинальный (малый таз). Т.е. ОДИН клип
-  закрывает несколько/все `us_*` слота, НЕ «один клип = один регион» (только 4 коротких клипа 38–73с =
-  один регион). Аппарат Mindray. **Заключения-текста на видео НЕТ** — только сырые снимки + оверлей
-  (дата, MI/TIS). **Дизайн-импакт (Конвейер-1/2):** Gemini должен СЕГМЕНТИРОВАТЬ длинное видео →
-  какие регионы + таймкоды → заполнить НЕСКОЛЬКО `us_*` слотов из одного клипа (правило lab-intake
-  «one clip fills several slots» = ДОМИНИРУЮЩИЙ случай, тяжёлая vision-задача 8–14 мин). Для доставки
-  врачу: текст-заключение под единым видео должен покрыть ВСЕ показанные регионы.
-- **Письменное заключение УЗИ СУЩЕСТВУЕТ — при находке (подтверждено 2026-07-03):** почечный кейс
-  (Ибрагимова Хумора) — файл `751737.jpg` = скрин PDF «Ибрагимова Хумора **почка**.pdf» = настоящий
-  УЗД-отчёт почек (Zilola/Star Med): «камень 0.6×0.5см… Заключение: МКБ, камень правой почки». Это
-  источник врачебного «камень в почке». → **Гипотеза владельца ВЕРНА:** узист пишет заключение,
-  КОГДА нашёл отклонение; при норме — вероятно только видео (проверить across cases в фазе).
-- **Правило доставки врачу (уточнено владельцем 2026-07-03):** всё **ОДНИМ сообщением** — файл(ы)
-  (видео / PDF / скрин УЗИ, где узист увидел + заключение) + **ПОЛНОЕ описание/заключение на РУССКОМ
-  снизу, 100% полное** (текст = не резюме, а весь смысл файла), чтобы врач **вообще НЕ открывал файл**.
-  **Имя файла — коротко ЧТО это** (орган/тип: «почка», «малый таз», «цитология»), **БЕЗ имени девушки**
-  (её топик уже это задаёт). Заключение УЗИ приходит и как СКРИН/фото PDF, не только чистый PDF.
-  (Расширяет форму выдачи фундамент §11.)
-- **Конвейер-1 Design — перепроверять на реальных образцах `others/harvest/data`:** есть ли у девушки
-  за[ключение УЗИ в файлах (доп. к видео), как выглядят бланки/заключения. Полный требуемый каталог
-  анализов+УЗИ — в `apps/lab/features/board/panels.py` (per-program); 897 PDF в папке в осн. сканы-
-  картинки (нет текст-слоя) → полное чтение = Gemini в фазе, не вручную.
-- **Каталог анализов+УЗИ — ЕСТЬ, per-program (ИСПРАВЛЕНИЕ прошлой заметки):** жёсткий чек-лист в
-  `apps/lab/features/board/panels.py` → `PANEL_ITEMS[LabProgram]` (англ. ключи — поэтому рус-grep
-  раньше не нашёл, я ошибся «списка нет»). УЗИ по программам: **Сурмама** = pelvis/abdomen/
-  kidneys+bladder/thyroid/breast (5); **Донор** = `us_pelvis_afc` (малый таз + подсчёт антральных
-  фолликулов) + breast + анализ AMH; **Сурмама+Донор** = 5 сурмамы + AMH + мазки + флюорография.
-  Анализы сурмамы: CBC, группа крови+Rh, ВИЧ/геп B/C/сифилис, ПЦР gono/urea/trich/myco/chlam, ПАП,
-  TORCH (toxo/rubella/CMV), ТТГ/T4/T3/anti-TPO/пролактин, коагулограмма, глюкоза/HbA1c/HOMA-IR,
-  билирубин/ALT/AST. `document-reader` читает КОНКРЕТНЫЙ бланк generically (нормы ИЗ бланка, §9А(в));
-  слоттинг матчит прочитанное к этим слотам. Проверенные бланки: DiaLab цитология, Zilola группа крови.
+## Captured design inputs (harvest session 2026-07-02/03, owner — do NOT lose)
+- **The doctor decision capture MUST record the REASON, not just the outcome** (Conveyor-2): reject→why,
+  accept/fit→why/conditions, treatment→what is prescribed + why. Phase-2 ONLY saves it (reason = a first-class
+  field on the decision event). Rationale: cases REPEAT → later Claude pre-issues the verdict and the doctor
+  only CONFIRMS ("Claude = a copy of the doctor"; it may catch what the doctor missed). The auto-verdict engine
+  is trained LATER on this corpus + ~1 year of groups. See [[project_doctor_verdict_copy_vision]].
+- **Ultrasound = raw VIDEO** in "Первичка Узбекистан" (30 MB–1 GB clips); the manager sends "take a look, does
+  she fit?", the gynecologist reviews the video directly; the doctor pings "where is the ultrasound video?"
+  when it is missing. Confirms foundation §7 (ultrasound video → Gemini native). Some girls have no ultrasound
+  video → a screening gate.
+- **The harvest sample is rich** (recent 400/2000): manager 230 · translator 84 · gynecologist 74 · chief 5;
+  media 181 PDF (analyses, machine-readable — verified DiaLab PAP/PCR) · 71 jpg · 13 mp4 (ultrasound). The
+  doctor gives a reasoned reject/accept + treatments (euthyrox, iron, COC, trichomoniasis treatment). Donor
+  analyses are expected deeper in the 2000 → a strong golden-set seed.
+- **Owner research ask (when there is time):** who already does "AI pre-verdict, clinician confirms" for
+  medical intake + what it takes to build it (a deep-research pass).
+- **Ultrasound → doctor: deliver as ONE BLOCK so the doctor does NOT open files (Conveyor-1/2).** Video present
+  → [ultrasound video + conclusion file] + **the conclusion text below it**, in one block message. No video →
+  [conclusion document] + a description text below it. The file is still attached (for cross-check), but the
+  conclusion text is already written below the video/document. (Extends the delivery form, foundation §11.)
+- **Uzbek→Russian translation for the doctor** — confirmed by `messaging.md` specifically for
+  ultrasound/conclusions/analyses (the doctor group is Russian-speaking). **Uzbek quality is a separate ROADMAP
+  design** `docs/development/plans/2026-07-03-uz-translation-quality-design.md` (glossary + few-shot / an
+  external Uzbek MT Tilmoch/Yandex / back-translation QA / UzLiB; after the phases). During Conveyor-1 it is
+  worth starting to expand the glossary `ai/surfaces/potential-normalizer/.claude/rules/2-glossary.md`
+  IMMEDIATELY (translation is central there).
+- **Manager re-verify on an uncertain/foreign source:** if the manager sends an ultrasound/conclusion "from
+  elsewhere" (a foreign lab / unsure) → the system RE-ASKS the manager for the exact conclusion and asks them
+  to re-check the reading from Uzbek. A data-quality gate BEFORE sending to the doctor.
+- **Golden-set sewing — NOT only by reply_to.** The doctor often answered not as a reply but as the next
+  message → analysis↔verdict pairs cannot be stitched by reply_to; read SEQUENTIALLY (message by message) +
+  by the girl's name/context. For the phase that builds the golden-set/backfill.
+- **Ultrasound facts (frame analysis 2026-07-02):** a gynecological pelvic ultrasound (the screen in **GYN**
+  mode, measurements, date); **the video = a PHONE FILMING A MONITOR** (not DICOM: the room + TV in frame,
+  overlay in Uzbek) → Gemini must extract values from the "screen recording"; the doctor **cross-checks the
+  video against the written conclusion** ("the ultrasound and the conclusion describe different things" — a
+  real case). Donor: the doctor requires "all hormones + **AMH** → to the reproductologist" (AMH is real for a
+  donor — §9А program criteria).
+- **Ultrasound form — VIDEO-dominant (harvest 2026-07-02):** 74 videos; a separate WRITTEN ultrasound
+  conclusion as a document is RARE. Check: "a doc next to the ultrasound" mostly catches analysis forms, not
+  ultrasound conclusions (one example read turned out to be a "blood group" from Zilola). The exact split is a
+  Gemini classification in the phase; `document-reader` (`ai/mcp/document-reader/CLAUDE.md`) distinguishes by
+  content: `analysis form` vs `medical conclusion` (a written conclusion) vs `ultrasound video` (+ region:
+  pelvis/abdomen/kidneys+bladder/thyroid/breast). The "no video → conclusion document" delivery branch is real
+  but rarer than "video".
+- **Ultrasound video = OFTEN ONE clip for SEVERAL organs (montage analysis 2026-07-03):** 66/74 clips are
+  >3 min (8–14 min, 1–1.5 GB) — ONE continuous sweep across many regions: a linear probe (thyroid/breast) →
+  a convex probe (abdomen/kidneys) → a transvaginal probe (pelvis). So ONE clip covers several/all `us_*` slots,
+  NOT "one clip = one region" (only 4 short clips 38–73 s = one region). The device is a Mindray. **There is NO
+  conclusion text on the video** — only raw stills + an overlay (date, MI/TIS). **Design impact
+  (Conveyor-1/2):** Gemini must SEGMENT the long video → which regions + timecodes → fill SEVERAL `us_*` slots
+  from one clip (the lab-intake rule "one clip fills several slots" = the DOMINANT case, a heavy 8–14 min vision
+  task). For doctor delivery: the conclusion text below the single video must cover ALL shown regions.
+- **A written ultrasound conclusion DOES EXIST — when a finding is present (confirmed 2026-07-03):** the kidney
+  case (Ibragimova Khumora) — the file `751737.jpg` = a screenshot of the PDF "Ibragimova Khumora **kidney**.pdf"
+  = a real renal ultrasound report (Zilola/Star Med): "a 0.6×0.5 cm stone… Conclusion: urolithiasis, a stone in
+  the right kidney". This is the source of the doctor's "a stone in the kidney". → **The owner's hypothesis is
+  CORRECT:** the sonographer writes a conclusion WHEN they find a deviation; when normal — probably only video
+  (verify across cases in the phase).
+- **Doctor delivery rule (clarified by the owner 2026-07-03):** everything in **ONE message** — the file(s)
+  (video / PDF / ultrasound screenshot where the sonographer saw it + the conclusion) + the **FULL
+  description/conclusion in RUSSIAN below, 100% complete** (text = not a summary but the whole meaning of the
+  file), so the doctor **does NOT open the file at all**. **The filename says briefly WHAT it is** (organ/type:
+  "kidney", "pelvis", "cytology"), **WITHOUT the girl's name** (her topic already sets that). An ultrasound
+  conclusion also arrives as a SCREENSHOT/photo of a PDF, not only a clean PDF. (Extends the delivery form,
+  foundation §11.)
+- **Conveyor-1 Design — re-check on real samples in `others/harvest/data`:** does the girl have an ultrasound
+  conclusion in the files (in addition to the video), what do the forms/conclusions look like. The full required
+  catalog of analyses + ultrasound is in `apps/lab/features/board/panels.py` (per-program); 897 PDFs in the
+  folder are mostly image scans (no text layer) → full reading = Gemini in the phase, not by hand.
+- **The analyses + ultrasound catalog EXISTS, per-program (a correction of an earlier note):** a hard checklist
+  in `apps/lab/features/board/panels.py` → `PANEL_ITEMS[LabProgram]` (English keys — which is why an earlier
+  Russian grep missed it; I was wrong that "there is no list"). Ultrasound per program: **Surrogate** =
+  pelvis/abdomen/kidneys+bladder/thyroid/breast (5); **Donor** = `us_pelvis_afc` (pelvis + antral follicle count)
+  + breast + an AMH analysis; **Surrogate+Donor** = the 5 surrogate + AMH + smears + fluorography. Surrogate
+  analyses: CBC, blood group + Rh, HIV/hep B/C/syphilis, PCR gono/urea/trich/myco/chlam, PAP, TORCH
+  (toxo/rubella/CMV), TSH/T4/T3/anti-TPO/prolactin, coagulogram, glucose/HbA1c/HOMA-IR, bilirubin/ALT/AST.
+  `document-reader` reads a CONCRETE form generically (norms FROM the form, §9А(в)); slotting matches what was
+  read to these slots. Verified forms: DiaLab cytology, Zilola blood group.
 
 ## READ-FIRST (next session)
-- `.claude/rules/process.md` + `dev-design` skill + `CLAUDE.md`.
+- `.claude/rules/process.md` + the `dev-design`/`dev-plan` skill + `CLAUDE.md`.
 - `docs/development/plans/2026-07-02-conduit-0-foundation-design.md` — the foundation (all of it).
 - Detailed flow behaviour (until replaced): `docs/development/plans/2026-06-18-lab-system-unified-design.md`
   §4/§5/§4.7a (manager+lab), §13 (doctor). Archive/reference only.
 - Code anchors: `libs/llm/mcp/` (MCP framework) · `libs/llm/engine/` (engine, document_reader,
-  normalizer_surface, pools) · `ai/surfaces/lab-operator/` + `ai/mcp/document-reader/` (brain
-  templates) · `ai/common/rules/messaging.md` + `purchase-control.md` · `apps/lab/` (reference
-  impl) · `apps/potential/` (tracks, fold, candidate_events) · `libs/llm/gemini/` (Vertex client,
-  today dev-only text reviewer — the multimodal path is net-new) · `call_bot.managers` (mig 001 + 017).
+  normalizer_surface, pools) · `ai/surfaces/lab-operator/` + `ai/mcp/document-reader/` (brain templates) ·
+  `ai/common/rules/messaging.md` + `purchase-control.md` · `apps/lab/` (reference impl) · `apps/potential/`
+  (tracks, fold, candidate_events) · `libs/llm/gemini/` (Vertex client, today a dev-only text reviewer — the
+  multimodal path is net-new) · `call_bot.managers` (mig 001 + 017).
 
-## harvest — ВЫПОЛНЕНО 2026-07-02 (ниже — как делали, справка)
-**Результат:** 2000 сообщений · 1328 файлов · 29 ГБ в `others/harvest/data/` (LAB, gitignored, НЕ git).
-Скрипт `others/harvest/harvest.py` (Telethon, возобновляемый: `send-code`→`sign-in`→`dialogs`→
-`participants`→`messages --limit N`). Группа «Первичка Узбекистан» (id=4871337970). roles.json
-размечен владельцем (вкл. 2 бывших менеджера = manager). ~65 прямых пар медиа→вердикт, донорские
-нити есть, АМГ — внутри PDF-панелей, 74 УЗИ-видео (29.5 ГБ). Полный golden-set/сшивку — в фазах.
-Исходный детальный план (справка):
-**Цель ПЕРВОГО захода = ПОНИМАНИЕ, а не полный сбор.** Скачать хороший ОБРАЗЕЦ (десятки
-анализов + их вердикты врача + кусок переписки), чтобы Claude увидел, как реально выглядят
-анализы/вердикты/диалоги → правильно спроектировать фазы Анализы и Врач + мозги; плюс 2–3
-файла прогнать через Gemini (спайк: читает значения? опознаёт УЗИ+регион?). Полный golden-set
-(сотни) добираем УЖЕ ВНУТРИ фаз, скрипт возобновляемый. Gemini НЕ диагностирует — только
-извлекает/опознаёт; метка golden-set = ВЕРДИКТ ВРАЧА из переписки.
-Инструмент: **Telethon (MTProto) на LAB**. Предусловия перед запуском: (1) владелец разово
-логинится (телефон + код) → session-файл на LAB, **НЕ в git**; (2) **из какой группы** тянуть
-(название/ссылка — спросить); (3) **Общий диск создан + SA добавлен участником** — пишем сразу на Drive; для dev/теста —
-ОТДЕЛЬНЫЙ dev-каталог/диск (не прод-хранилище).
-**Скрипт** — в репозитории `scripts/harvest/` (только код, коммитится; данные/PII в git НИКОГДА).
-- **Скачивание в несколько подходов (лимиты):** возобновляемый скрипт с курсором (id
-  последнего обработанного сообщения в файле) → перезапуск продолжает с места. `iter_messages`
-  пачками; Telethon сам ждёт `FloodWait`; медиа — с cap параллельности 3–5.
-- **Структура:** на каждое сообщение → `id`, дата, `sender_id`, `reply_to` (нить), текст,
-  медиа→файл на диск. Манифест `messages.jsonl` + папка `files/`. Затем группировка по
-  девушке/нити.
-- **Роли людей:** скрипт дампит участников → `participants.json` (id, имя, username, телефон
-  если виден). **Владелец один раз подписывает роль каждого по имени** (doctor / главврач /
-  медсестра / manager — телефоны не обязательны). Скрипт метит каждое сообщение ролью
-  отправителя.
-- **Типы анализов (общие / донор / сурмама / доп):** группируем по девушке; программу метим
-  на уровне нити; **каждый файл-анализ паруем с вердиктом врача** в той же нити → golden-set
-  (must-catch / must-stay-silent). Точный тип подтвердит чтение содержимого (Gemini) позже.
-- **Где хранить:** ДОМ — **Google Drive (Общий диск)** (бесплатно, тот же SA участником).
-  Скачал из группы → залил на Drive → **удалил локальный буфер на LAB**. LAB — только моментальный
-  буфер, диск НЕ засоряем. Дозагружать в тот же каталог можно потом. В git — НИКОГДА (PII).
-  Harvest — это dev/тест → пишет в **dev-каталог**, не в прод.
-- **Использование:** реальные файлы → Gemini-спайк; переписка → заточка мозгов + слабые
-  места; golden-set → оценка.
+## harvest — DONE 2026-07-02 (reference)
+Result: 2000 messages · 1328 files · 29 GB in `others/harvest/data/` (LAB, git-ignored, NOT in git). Script
+`others/harvest/harvest.py` (Telethon, resumable: `send-code`→`sign-in`→`dialogs`→`participants`→
+`messages --limit N`). Group "Первичка Узбекистан" (id=4871337970). `roles.json` labelled by the owner (incl.
+2 former managers = manager). ~65 direct media→verdict pairs, donor threads exist, AMH inside the PDF panels,
+74 ultrasound videos (29.5 GB). The full golden-set/stitching is done inside the phases. The how-to detail is
+in the harvest script + git log.
 
-`NEXT:` **Конвейер-1а · Plan** (fresh session, `dev-plan`). Design 1а готов
-(`2026-07-03-conduit-1a-vision-capture-design.md`); спайк выполнен (`others/gemini_spike.py`); открытые
-пункты для Plan + предусловия владельца — см. «## NEXT — Конвейер-1а · Plan» выше.
+`NEXT:` **Conveyor-1a · Plan** (fresh session, `dev-plan`). The 1a design is ready
+(`2026-07-03-conduit-1a-vision-capture-design.md`); the spike is done (`others/gemini_spike.py`); the Gemini
+review is done + applied; open items for Plan + owner prerequisites — see "## NEXT — Conveyor-1a · Plan" above.
