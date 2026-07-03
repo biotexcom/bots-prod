@@ -20,9 +20,11 @@ from typing import TYPE_CHECKING, Any
 import structlog
 
 from libs.templates.claude_banners import ClaudeBannerTemplates, log_claude_error
+from libs.vision.reader import FileRef
 
 if TYPE_CHECKING:
-    from libs.llm.engine.claude_process_manager import ClaudeProcessManager
+    from libs.files.repo import FilesRepository
+    from libs.vision.reader import VisionReader
 
 logger = structlog.get_logger(__name__)
 
@@ -80,44 +82,85 @@ def parse_document_reply(text: str) -> DocumentFacts:
 
 
 class DocumentReaderService:
-    __slots__ = ("_mgr",)
+    """The ONE shared vision service (unchanged external contract). Delegates to
+    a `VisionReader` port — `GeminiVisionReader` (primary, reads gs:// natively)
+    with a `ClaudeVisionReader` fallback (1a design §4.1). Resolves the file to
+    read from `ctx.file_id` (a deterministic `files`-row lookup, D1), never the
+    model's echoed text. Primary `unreadable` → fallback → dead-letter; the
+    external `read` still returns `DocumentFacts`, never a silent empty success.
+    """
 
-    def __init__(self, reader_manager: ClaudeProcessManager) -> None:
-        self._mgr = reader_manager
+    __slots__ = ("_fallback", "_files_repo", "_primary")
 
-    async def read(self, *, telegram_id: int, prompt: str) -> DocumentFacts:
+    def __init__(
+        self,
+        *,
+        primary: VisionReader,
+        fallback: VisionReader,
+        files_repo: FilesRepository,
+    ) -> None:
+        self._primary = primary
+        self._fallback = fallback
+        self._files_repo = files_repo
+
+    async def read(
+        self, *, telegram_id: int, prompt: str, file_id: str | None, surface: str
+    ) -> DocumentFacts:
         # design §10: NEVER log raw bytes; log a facts summary + parse flag.
-        logger.info("document_read_started", tid=telegram_id)
-        answer = ""
-        error_text = ""
-        async for ev in self._mgr.send(telegram_id, prompt, remember=False):
-            if ev.kind == "end":
-                answer = ev.text
-            elif ev.kind == "error":
-                error_text = ev.text
-        if error_text and not answer:
-            # A stream error with no answer is an INFRA failure (Claude down,
-            # idle timeout, or the $200/mo Agent-SDK credit exhausted) — NOT a
-            # genuinely-unreadable document. Route it through the shared choke
-            # point so it reaches the error topic + is classified (credit_limit
-            # etc.); never swallow it as a silent "unreadable". (error-handling
-            # §3, CLAUDE.md Claude budget.) The caller surface still sees
-            # `unreadable` until LAB2 gives it a service-error banner.
-            log_claude_error(
-                ClaudeBannerTemplates.classify_error(error_text),
-                "document_read_failed",
+        logger.info("document_read_started", tid=telegram_id, surface=surface)
+        if file_id is None:
+            # The seam MUST supply the code-set file_id; None = an orchestration
+            # bug → surface it (error topic), never a silent wrong-file read.
+            logger.error("read_file_no_file_id", tid=telegram_id, surface=surface)
+            return DocumentFacts(doc_type="unreadable", parse_ok=False)
+        record = await self._files_repo.by_telegram_file_id(file_id)
+        if record is None:
+            logger.error(
+                "read_file_unknown_file_id",
                 tid=telegram_id,
-                error=error_text,
+                surface=surface,
+                file_id=file_id,
             )
-            return DocumentFacts(doc_type="unreadable", parse_ok=False, raw=error_text)
-        facts = parse_document_reply(answer)
-        if not facts.parse_ok:
-            logger.warning(
-                "document_read_parse_failed", tid=telegram_id, raw_len=len(answer)
+            return DocumentFacts(doc_type="unreadable", parse_ok=False)
+
+        ref = FileRef(
+            gs_uri=record.gs_uri,
+            mime=record.mime or "application/octet-stream",
+            size=record.size_bytes or 0,
+            local_path=None,
+            file_id=file_id,
+        )
+        facts = await self._primary.read(
+            ref=ref,
+            prompt=prompt,
+            telegram_id=telegram_id,
+            contact_id=record.contact_id,
+            surface=surface,
+        )
+        if facts.doc_type == "unreadable":
+            logger.warning("vision_fallback", tid=telegram_id, surface=surface)
+            facts = await self._fallback.read(
+                ref=ref,
+                prompt=prompt,
+                telegram_id=telegram_id,
+                contact_id=record.contact_id,
+                surface=surface,
             )
+        if facts.doc_type == "unreadable":
+            # Both eyes failed — dead-letter through the shared choke point so it
+            # reaches the error topic (never a silent empty success).
+            log_claude_error(
+                ClaudeBannerTemplates.classify_error(facts.raw or "vision unreadable"),
+                "document_read_dead_letter",
+                tid=telegram_id,
+                surface=surface,
+                file_id=file_id,
+            )
+            return facts
         logger.info(
             "document_read_completed",
             tid=telegram_id,
+            surface=surface,
             doc_type=facts.doc_type,
             parse_ok=facts.parse_ok,
             field_count=len(facts.fields),

@@ -1,14 +1,38 @@
-from collections.abc import AsyncIterator
+import dataclasses
 from unittest.mock import AsyncMock
 
 import pytest
+import structlog
 
-from libs.llm.engine.claude_process_manager import ClaudeProcessManager, StreamEvent
+from libs.files.model import FileRecord
 from libs.llm.engine.document_reader import (
     DocumentFacts,
     DocumentReaderService,
     parse_document_reply,
 )
+
+_BASE_RECORD = FileRecord(
+    id=1,
+    contact_id=None,
+    category="unclassified",
+    telegram_file_id="F",
+    gs_uri="gs://b/k",
+    content_hash="h",
+    mime="image/jpeg",
+    size_bytes=1,
+    source="lab",
+    created_by=1,
+)
+
+
+def _reader(facts: DocumentFacts) -> AsyncMock:
+    r = AsyncMock()
+    r.read.return_value = facts
+    return r
+
+
+def _record(**over: object) -> FileRecord:
+    return dataclasses.replace(_BASE_RECORD, **over)  # type: ignore[arg-type]
 
 
 @pytest.mark.parametrize(
@@ -65,57 +89,76 @@ def test_parse_valid_dict_with_bad_fields_yields_empty_fields(raw: str) -> None:
     assert facts.fields == {}
 
 
-async def test_read_keeps_answer_when_error_event_trails_a_valid_end() -> None:
-    # A stream that yields a valid result then an error event must still parse
-    # the answer we already got — `errored` alone must not discard a good reply.
-    mgr = AsyncMock(spec=ClaudeProcessManager)
-
-    async def _gen(*_a: object, **_k: object) -> AsyncIterator[StreamEvent]:
-        yield StreamEvent(kind="end", text='{"doc_type": "passport", "fields": {}}')
-        yield StreamEvent(kind="error", text="late timeout")
-
-    mgr.send.side_effect = _gen
-    svc = DocumentReaderService(mgr)
-    facts = await svc.read(telegram_id=111, prompt="x")
-    assert facts.parse_ok is True
-    assert facts.doc_type == "passport"
-
-
-async def test_read_streams_then_parses() -> None:
-    mgr = AsyncMock(spec=ClaudeProcessManager)
-
-    async def _gen(*_a: object, **_k: object) -> AsyncIterator[StreamEvent]:
-        yield StreamEvent(
-            kind="end", text='{"doc_type": "passport", "fields": {"dob": "1998-05-25"}}'
-        )
-
-    mgr.send.side_effect = _gen
-    svc = DocumentReaderService(mgr)
-    facts = await svc.read(telegram_id=111, prompt="read this passport")
-
-    assert facts == DocumentFacts(
-        doc_type="passport",
-        fields={"dob": "1998-05-25"},
-        structured={"doc_type": "passport", "fields": {"dob": "1998-05-25"}},
-        parse_ok=True,
-        raw='{"doc_type": "passport", "fields": {"dob": "1998-05-25"}}',
+async def test_read_resolves_fileref_and_uses_primary() -> None:
+    files = AsyncMock()
+    files.by_telegram_file_id.return_value = _record(
+        contact_id=7, telegram_file_id="F1", mime="application/pdf", size_bytes=9
     )
-    # memory-less one-shot: remember=False, no tool_context
-    _, kwargs = mgr.send.call_args
-    assert kwargs["remember"] is False
+    primary = _reader(DocumentFacts(doc_type="analysis_form", parse_ok=True))
+    fallback = _reader(DocumentFacts(doc_type="unreadable"))
+    svc = DocumentReaderService(primary=primary, fallback=fallback, files_repo=files)
+    facts = await svc.read(
+        telegram_id=1, prompt="x", file_id="F1", surface="lab_operator"
+    )
+    assert facts.doc_type == "analysis_form"
+    fallback.read.assert_not_awaited()
+    ref = primary.read.call_args.kwargs["ref"]
+    assert ref.gs_uri == "gs://b/k"
+    assert ref.mime == "application/pdf"
+    assert primary.read.call_args.kwargs["contact_id"] == 7
 
 
-async def test_read_on_stream_error_returns_unreadable() -> None:
-    mgr = AsyncMock(spec=ClaudeProcessManager)
+async def test_read_falls_back_when_primary_unreadable() -> None:
+    files = AsyncMock()
+    files.by_telegram_file_id.return_value = _record()
+    primary = _reader(DocumentFacts(doc_type="unreadable"))
+    fallback = _reader(DocumentFacts(doc_type="passport", parse_ok=True))
+    svc = DocumentReaderService(primary=primary, fallback=fallback, files_repo=files)
+    facts = await svc.read(
+        telegram_id=1, prompt="x", file_id="F", surface="lab_operator"
+    )
+    assert facts.doc_type == "passport"
+    fallback.read.assert_awaited_once()
 
-    async def _gen(*_a: object, **_k: object) -> AsyncIterator[StreamEvent]:
-        yield StreamEvent(kind="error", text="timeout")
 
-    mgr.send.side_effect = _gen
-    svc = DocumentReaderService(mgr)
-    facts = await svc.read(telegram_id=111, prompt="x")
-    assert facts.parse_ok is False
+async def test_read_dead_letters_when_both_unreadable() -> None:
+    files = AsyncMock()
+    files.by_telegram_file_id.return_value = _record()
+    svc = DocumentReaderService(
+        primary=_reader(DocumentFacts(doc_type="unreadable")),
+        fallback=_reader(DocumentFacts(doc_type="unreadable")),
+        files_repo=files,
+    )
+    facts = await svc.read(
+        telegram_id=1, prompt="x", file_id="F", surface="lab_operator"
+    )
     assert facts.doc_type == "unreadable"
+
+
+async def test_read_missing_file_id_is_error_not_silent() -> None:
+    svc = DocumentReaderService(
+        primary=AsyncMock(), fallback=AsyncMock(), files_repo=AsyncMock()
+    )
+    with structlog.testing.capture_logs() as logs:
+        facts = await svc.read(
+            telegram_id=1, prompt="x", file_id=None, surface="lab_operator"
+        )
+    assert facts.doc_type == "unreadable"
+    assert any(log["log_level"] == "error" for log in logs)
+
+
+async def test_read_unknown_file_id_is_error_not_silent() -> None:
+    files = AsyncMock()
+    files.by_telegram_file_id.return_value = None
+    svc = DocumentReaderService(
+        primary=AsyncMock(), fallback=AsyncMock(), files_repo=files
+    )
+    with structlog.testing.capture_logs() as logs:
+        facts = await svc.read(
+            telegram_id=1, prompt="x", file_id="ghost", surface="lab_operator"
+        )
+    assert facts.doc_type == "unreadable"
+    assert any(log["log_level"] == "error" for log in logs)
 
 
 def test_parse_keeps_full_structured_object() -> None:
