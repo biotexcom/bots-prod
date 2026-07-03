@@ -433,12 +433,15 @@ CREATE TABLE IF NOT EXISTS call_bot.llm_usage (
   provider     text NOT NULL,
   surface      text NOT NULL,
   contact_id   bigint,
-  tokens_in    integer NOT NULL DEFAULT 0,
-  tokens_out   integer NOT NULL DEFAULT 0,
+  tokens_in    bigint NOT NULL DEFAULT 0,
+  tokens_out   bigint NOT NULL DEFAULT 0,
   cost_usd     numeric(10,4) NOT NULL DEFAULT 0,
   purpose      text,
   created_at   timestamptz NOT NULL DEFAULT now()
 );
+-- NOTE: tokens_* are bigint (database.md #3 "bigint not int") — corrects the design §4.6 `integer`
+-- (Gemini Plan-review 2026-07-03, confirmed). `contact_id` has NO FK by design (an accounting log
+-- must survive a contact deletion + may record usage before/without a contacts row) — confirm at Execute.
 CREATE INDEX IF NOT EXISTS idx_llm_usage_provider ON call_bot.llm_usage (provider, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_llm_usage_contact  ON call_bot.llm_usage (contact_id) WHERE contact_id IS NOT NULL;
 ```
@@ -1220,11 +1223,25 @@ Every design change maps to a task; no orphan task.
    fallback records a `provider="claude"` row with tokens=0 (the row exists → 100 % "row-per-call").
    **Proposed follow-up phase:** surface the Claude Code CLI result message's `usage`/`total_cost_usd`
    through `StreamEvent` (cross-cutting engine change; could fold into the cost-tracking phase).
-4. **Retry policy for GCS (Clarify D4).** Uses the SDK's native `DEFAULT_RETRY` (not `@stamina.retry`),
-   consistent with `client.py`. This supersedes the design §4.5 "@stamina.retry" phrasing.
+4. **Retry policy for GCS (Clarify D4) — a REAL `error-handling.md` §4 tension, owner to decide.** §4
+   literally lists "External APIs → `@stamina.retry(on=SpecificError)`", AND it exempts self-retrying
+   libs ("asyncpg — no `@stamina.retry` (Pool handles reconnection)", "Redis — no `@stamina.retry`").
+   `google-cloud-storage`'s `DEFAULT_RETRY` is the lib retrying natively — exactly like the genai client
+   (`client.py` reuses `HttpRetryOptions`; `review.py`: "does NOT stamina-retry HTTP errors"). The plan
+   chose native `DEFAULT_RETRY` for consistency with the shipped genai precedent. The Gemini Plan-review
+   (2026-07-03) reads §4 strictly and calls this a violation. **Decision needed:** native `DEFAULT_RETRY`
+   (my recommendation — matches `client.py`) OR wrap the two GCS calls in `@stamina.retry(on=(
+   TooManyRequests, InternalServerError, BadGateway, ServiceUnavailable))`. Either is a one-line change in
+   `GcsStore`; pick one so Execute is unambiguous.
 5. **Queue-poller retry mime (Task 14).** On a retry re-run the poller re-derives mime from `file_kind`
    (coarse: video→`video/mp4` etc.) unless we add a `mime` column to `lab_intake_queue`. Confirm whether
    to add the column (a tiny extra migration) or accept the coarse map for retries only.
+6. **Orphan GCS object on a crash between upload and `set_gs_uri` (Gemini Plan-review §7).** Capture inserts
+   the `files` row (`gs_uri=NULL`) → uploads → `set_gs_uri`. A crash AFTER the upload but BEFORE `set_gs_uri`
+   leaves a GCS object whose `files` row still has `gs_uri=NULL` — a (rare) inconsistency. The design grill-4
+   already anticipates "a re-upload retry job later". **1a scope:** accept it (the file is not LOST — the
+   `files` row + `telegram_file_id` remain; the object is re-uploadable), and NOTE the reconciliation job as
+   a deferred follow-up (fold into 1d's linking copy+delete). Confirm this deferral.
 
 ---
 
