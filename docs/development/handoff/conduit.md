@@ -63,11 +63,11 @@ Archive(≥365д)** (~$1–4/мес·ТБ, приёмочное чтение в 
 4. context7 FULL API sweep (feedback): genai `generate_content` (errors/finish_reason/usage_metadata) +
    `google-cloud-storage` (put/get/lifecycle) — не только happy-path.
 
-**Предусловия владельца (к Execute — владелец делает СЕЙЧАС):** 2 GCS-бакета `clinic-bot-files-prod` +
-`clinic-bot-files-dev` (регион `europe-central2` — ближе к Киеву) + SA
-`gemini-reviewer-sa@biotexcom-ai.iam.gserviceaccount.com` роль Storage Object Admin + lifecycle
-Standard→Coldline≥90д→Archive≥365д. Владелец пришлёт 2 имени бакета → в `.env`/`.env.test`
-(`GCS_FILES_BUCKET`). НИЧЕГО в git. (Drive НЕ нужен — домен блокирует SA.)
+**Предусловия владельца — ✅ ГОТОВО 2026-07-03:** 2 GCS-бакета созданы — prod **`clinic-bot-files-prod`** +
+dev **`clinic-bot-files-dev`** (регион `europe-central2`, Standard, Uniform, public access prevented, Soft
+Delete 7д, lifecycle Coldline≥90д→Archive≥365д, SA `gemini-reviewer-sa@biotexcom-ai.iam.gserviceaccount.com`
+= Storage Object Admin). **К Execute:** вписать имена в `.env` (`GCS_FILES_BUCKET=clinic-bot-files-prod`) /
+`.env.test` (`=clinic-bot-files-dev`). Drive НЕ нужен (домен блокирует SA). Опц. Budget-alert $20/мес.
 
 ## LOCKED (from the foundation — do NOT re-litigate; read the doc for the why)
 Read `2026-07-02-conduit-0-foundation-design.md` in full. Headlines:

@@ -59,3 +59,8 @@ Row format: title · Status (`NEXT: <step> · hand-off: …`) · Design · Plan.
 | Конвейер-4 · Другое (re-take / outside consult; §13.10.3 gaps finished at its Design) | concept | foundation + unified §13.10 | — |
 | ИИ-вердикт (врач-копия) — ROADMAP: модель предлагает вердикт, врач подтверждает; backfill (эта+4 группы) → RAG/pgvector → shadow → assistive+петля коррекции; доверенные знания+мульти-серч (Gemini/GPT); НЕ дообучаем судью (топ-LLM > спец, Nature Med 2026) + аккуратный RAG + опция дообучить embedding/reranker на наших парах (§4а); precond = §9А-корпус набрался. Свой Design→Plan→Execute позже | roadmap | `docs/development/plans/2026-07-02-ai-verdict-design.md` | — |
 | УЗ-перевод качество — ROADMAP (оптимизация ПОСЛЕ фаз конвейера): глоссарий RU↔UZ+few-shot+явный скрипт → back-translation QA → внешний Uzbek-MT как tool (Tilmoch/Yandex, PII-каветь) → мерить UzLiB; НЕ дообучаем фронтир (надстройка). Свой Design→Plan→Execute позже | roadmap | `docs/development/plans/2026-07-03-uz-translation-quality-design.md` | — |
+
+### cost-tracking (отдельная фаза — 100% внешних трат в нашей БД; НЕ часть конвейера)
+| Phase | Status | Design | Plan |
+|---|---|---|---|
+| cost-tracking (правило CLAUDE.md 1–2 строки + скилл `cost-tracking`; `cloud_cost_monthly` таблица; GCP Billing→BigQuery export → месячный APScheduler-job → сводка владельцу в Telegram; `llm_usage` per-call строится в конвейер-1а). Свой цикл, когда владелец скажет; hand-off `docs/development/handoff/cost-tracking.md` | **Design DONE 2026-07-03 · Plan NEXT (когда владелец запустит)** | `docs/development/plans/2026-07-03-cost-tracking-design.md` | — |
