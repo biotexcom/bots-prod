@@ -11,6 +11,7 @@ from apps.lab.models.snapshot import build_initial_snapshot
 from apps.lab.services.slotting import SlotDecision, SlottingInput
 from libs.core.timezone import now_tashkent
 from libs.llm.engine.claude_process_manager import StreamEvent
+from libs.models.enums import FileSource
 
 pytestmark = [
     pytest.mark.asyncio(loop_scope="session"),
@@ -69,6 +70,38 @@ async def test_record_video_omitted_is_ultrasound_rejected_via_file_kind(
         file_kind="video",
     )
     assert out["verdict"] == FileVerdict.NOT_AN_ULTRASOUND.value
+
+
+async def test_intake_file_captures_before_operator_with_file_id(
+    make_intake_service: Callable[..., object],
+) -> None:
+    # 1a seam: every inbound file is captured (one files row + GCS blob) BEFORE the
+    # operator runs, and the operator's ToolContext carries the code-supplied
+    # file_id so read_file resolves the FileRef deterministically.
+    svc, _repo, sid = await make_intake_service(LabProgram.DONOR)
+    seen: dict[str, object] = {}
+
+    def _send(*_a: object, **k: object) -> AsyncIterator[StreamEvent]:
+        seen["ctx"] = k.get("tool_context")
+        return _aiter([StreamEvent(kind="end", text="ok")])
+
+    svc._operator.send = _send
+    await svc.intake_file(
+        send_id=sid,
+        file_id="F1",
+        file_kind="photo",
+        mime="application/pdf",
+        group_id=-100,
+        thread_id=5,
+        operator_id=9,
+    )
+    svc._capture.capture.assert_awaited_once()
+    ckw = svc._capture.capture.call_args.kwargs
+    assert ckw["file_id"] == "F1"
+    assert ckw["source"] is FileSource.LAB
+    assert ckw["contact_id"] is None
+    assert ckw["mime"] == "application/pdf"
+    assert seen["ctx"].file_id == "F1"  # type: ignore[union-attr]
 
 
 async def test_intake_file_queues_on_claude_error(

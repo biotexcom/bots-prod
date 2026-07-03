@@ -9,7 +9,6 @@ from __future__ import annotations
 import re
 from collections.abc import AsyncIterator
 from datetime import timedelta
-from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock
 
@@ -28,6 +27,7 @@ from apps.lab.services.slotting import SlotDecision, SlottingInput
 from libs.core.lab_registry import LabConfig
 from libs.core.timezone import now_tashkent
 from libs.llm.engine.claude_process_manager import StreamEvent
+from libs.vision.reader import FileRef
 
 pytestmark = [
     pytest.mark.asyncio(loop_scope="session"),
@@ -117,12 +117,19 @@ class _IntakeProvider(Provider):
 
     @provide(scope=Scope.APP)
     def intake(self, container: AsyncContainer) -> LabIntakeService:
+        # Capture is an external boundary here (files row + GCS) → mocked per
+        # testing.md #25; the operator resolves the FileRef from the DB by file_id.
+        capture = AsyncMock()
+        capture.capture.return_value = FileRef(
+            gs_uri="gs://b/k", mime="application/pdf", size=1, file_id="x"
+        )
         return LabIntakeService(
             repo=LabRepository(self._pool),
             operator=self._operator,  # type: ignore[arg-type]
             bot=self._bot,
             redis=self._redis,  # type: ignore[arg-type]
             container=container,
+            capture=capture,
         )
 
 
@@ -217,37 +224,25 @@ async def test_queue_then_retry_resolves(
     assert not await repo.claim_due(now=now_tashkent() + timedelta(days=1))
 
 
-def _montage_file(tmp_path: Path) -> Path:
-    """A real on-disk montage (extract_montage always writes one) so the byte-size
-    log can stat it; the service deletes it in `finally`."""
-    montage = tmp_path / "montage.jpg"
-    montage.write_bytes(b"\xff\xd8\xff montage")
-    return montage
-
-
 async def test_video_happy_path_slots_and_stores_video_id(
     db_pool: asyncpg.Pool,
     cleanup_lab: None,
-    monkeypatch: pytest.MonkeyPatch,
-    tmp_path: Path,
 ) -> None:
     svc, repo, bot, _op, send_id = await _harness(db_pool, "video_accept")
+    # 1a: the RAW video is captured (Gemini reads gs:// natively) — no montage.
     bot.get_file = AsyncMock(return_value=SimpleNamespace(file_path="/data/v1.mp4"))
-    monkeypatch.setattr(
-        "apps.lab.services.lab_intake_service.extract_montage",
-        AsyncMock(return_value=_montage_file(tmp_path)),
-    )
     await svc.intake_file(
         send_id=send_id,
         file_id="v1",
         file_kind="video",
+        mime="video/mp4",
         group_id=GROUP_ID,
         thread_id=THREAD_ID,
         operator_id=9,
     )
     snap = await repo.read_snapshot(send_id)
     assert any(s.filled and s.file_id == "v1" for s in snap.slots)
-    assert snap.trail[-1].file_id == "v1"  # the VIDEO id stored, not the montage
+    assert snap.trail[-1].file_id == "v1"  # the VIDEO id stored
     assert await repo.has_event(send_id, LabEventType.ANALYSIS_SLOTTED)
     edits = [c.kwargs.get("text", "") for c in bot.edit_message_text.await_args_list]
     assert any("🟢" in t for t in edits)  # accepted status line
@@ -256,19 +251,14 @@ async def test_video_happy_path_slots_and_stores_video_id(
 async def test_video_not_an_ultrasound_rejected(
     db_pool: asyncpg.Pool,
     cleanup_lab: None,
-    monkeypatch: pytest.MonkeyPatch,
-    tmp_path: Path,
 ) -> None:
     svc, repo, bot, _op, send_id = await _harness(db_pool, "video_reject")
     bot.get_file = AsyncMock(return_value=SimpleNamespace(file_path="/data/v1.mp4"))
-    monkeypatch.setattr(
-        "apps.lab.services.lab_intake_service.extract_montage",
-        AsyncMock(return_value=_montage_file(tmp_path)),
-    )
     await svc.intake_file(
         send_id=send_id,
         file_id="v1",
         file_kind="video",
+        mime="video/mp4",
         group_id=GROUP_ID,
         thread_id=THREAD_ID,
         operator_id=9,
@@ -282,31 +272,24 @@ async def test_video_not_an_ultrasound_rejected(
 async def test_video_queue_then_retry_resolves(
     db_pool: asyncpg.Pool,
     cleanup_lab: None,
-    monkeypatch: pytest.MonkeyPatch,
-    tmp_path: Path,
 ) -> None:
-    from libs.vision.frames import VideoExtractError
-
-    svc, repo, _bot, _op, send_id = await _harness(db_pool, "video_accept")
+    # Claude down on the first pass → parked; the poller re-runs the video branch
+    # (mime re-derived from file_kind) → resolved. Montage no longer gates video.
+    svc, repo, _bot, operator, send_id = await _harness(db_pool, "error")
     _bot.get_file = AsyncMock(return_value=SimpleNamespace(file_path="/data/v1.mp4"))
-    # First pass: ffmpeg fails → parked. Retry: succeeds → slotted.
-    monkeypatch.setattr(
-        "apps.lab.services.lab_intake_service.extract_montage",
-        AsyncMock(
-            side_effect=[VideoExtractError("ffmpeg exit 1"), _montage_file(tmp_path)]
-        ),
-    )
     await svc.intake_file(
         send_id=send_id,
         file_id="v1",
         file_kind="video",
+        mime="video/mp4",
         group_id=GROUP_ID,
         thread_id=THREAD_ID,
         operator_id=9,
     )
     queued = await repo.claim_due(now=now_tashkent())
     assert any(r.file_id == "v1" and r.file_kind == "video" for r in queued)
-    # The poller re-runs the video branch with a now-healthy ffmpeg → resolved.
+    # Claude back → the poller re-runs the video branch → resolved.
+    operator.mode = "video_accept"
     await _poll_due(repo, REGISTRY, svc, now=now_tashkent())
     snap = await repo.read_snapshot(send_id)
     assert any(s.filled and s.file_id == "v1" for s in snap.slots)

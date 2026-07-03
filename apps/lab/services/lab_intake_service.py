@@ -38,9 +38,9 @@ from apps.lab.models.enums import FileVerdict, LabEventType
 from apps.lab.services.slotting import SlottingInput, apply_slotting, is_complete
 from libs.core.timezone import business_today, now_tashkent
 from libs.llm.mcp.registry import ToolContext
-from libs.models.enums import ManagerRole, Surface
+from libs.models.enums import FileSource, ManagerRole, Surface
 from libs.templates.claude_banners import ClaudeBannerTemplates, log_claude_error
-from libs.vision.frames import VideoExtractError, extract_montage
+from libs.vision.frames import VideoExtractError
 
 if TYPE_CHECKING:
     from aiogram import Bot
@@ -50,6 +50,7 @@ if TYPE_CHECKING:
     from apps.lab.models.send import LabSend
     from apps.lab.models.snapshot import FileTrail, LabSnapshot
     from apps.lab.repositories.lab_repo import LabEventRow, LabRepository
+    from libs.files.capture import FileCaptureService
     from libs.llm.engine.claude_process_manager import ClaudeProcessManager
     from libs.templates.claude_banners import ClassifiedError
 
@@ -64,6 +65,7 @@ class LabIntakeService:
     __slots__ = (
         "_animator",
         "_bot",
+        "_capture",
         "_container",
         "_operator",
         "_redis",
@@ -78,12 +80,14 @@ class LabIntakeService:
         bot: Bot,
         redis: Redis,
         container: AsyncContainer,
+        capture: FileCaptureService,
     ) -> None:
         self._repo = repo
         self._operator = operator
         self._bot = bot
         self._redis = redis
         self._container = container
+        self._capture = capture
         self._animator = HeaderAnimator(bot)
 
     async def record(
@@ -190,6 +194,7 @@ class LabIntakeService:
         group_id: int,
         thread_id: int,
         operator_id: int,
+        mime: str = "application/octet-stream",
         reply_message_id: int | None = None,
         attempt: int = 0,
     ) -> bool:
@@ -204,7 +209,6 @@ class LabIntakeService:
         reply."""
         force_uz()
         scratch = _scratch_path(file_id)
-        montage: Path | None = None
         local_file: Path | None = None
         reply_id = reply_message_id
         header_id: int | None = None
@@ -224,20 +228,17 @@ class LabIntakeService:
                     if not file.file_path:
                         # No on-disk path means the local server is misconfigured
                         # (or we are wrongly on the cloud session). Fail fast with a
-                        # clear cause instead of feeding Path("") → "." to ffmpeg and
-                        # parking an opaque, perpetually-retried error.
+                        # clear cause instead of capturing Path("") and parking an
+                        # opaque, perpetually-retried error.
                         raise VideoExtractError("get_file returned no file_path")
                     local_file = Path(file.file_path)
                     await self._edit(
                         group_id, reply_id, BoardTemplates.video_checking()
                     )
-                    logger.info("lab_video_extract_started")
-                    montage = await extract_montage(local_file)
-                    logger.info(
-                        "lab_video_extract_completed",
-                        montage_bytes=montage.stat().st_size,
-                    )
-                    input_path = montage
+                    # 1a: capture the RAW video (Gemini reads gs:// natively — no
+                    # montage here; the montage now lives only in the Claude
+                    # fallback reader). Streams to GCS; bytes never load in memory.
+                    capture_path = local_file
                 else:
                     reply_id = await self._ensure_reply(
                         group_id,
@@ -254,7 +255,18 @@ class LabIntakeService:
                         local_file = Path(file.file_path)
                     await self._bot.download(file, destination=str(scratch))
                     await self._edit(group_id, reply_id, BoardTemplates.recognizing())
-                    input_path = scratch
+                    capture_path = scratch
+                # Total capture (code, unconditional, BEFORE the model): one files
+                # row + one GCS blob. contact_id is NULL at lab intake (LabSend is
+                # passport-keyed, not contacts-keyed — 1a §4.1/D2).
+                await self._capture.capture(
+                    local_path=capture_path,
+                    file_id=file_id,
+                    source=FileSource.LAB,
+                    contact_id=None,
+                    created_by=operator_id,
+                    mime=mime,
+                )
                 snapshot = await self._repo.read_snapshot(send_id)
                 header_id = await self._ensure_header(
                     send_id, group_id, thread_id, snapshot
@@ -267,7 +279,7 @@ class LabIntakeService:
                         base_text=header_caption(await self._send(send_id), snapshot),
                     )
                 error_text = await self._run_operator(
-                    send_id, input_path, file_kind, operator_id, file_id=file_id
+                    send_id, file_kind, operator_id, file_id=file_id
                 )
                 self._animator.stop(send_id)
                 snapshot = await self._repo.read_snapshot(send_id)
@@ -319,8 +331,6 @@ class LabIntakeService:
             finally:
                 self._animator.stop(send_id)
                 _best_effort_unlink(scratch)
-                if montage is not None:
-                    _best_effort_unlink(montage)
                 if local_file is not None:
                     # The shared-volume copy the local Bot API server wrote (video,
                     # photo, or PDF), owned by the bot-api uid (matched to the app
@@ -335,7 +345,7 @@ class LabIntakeService:
         """The «collected» approval: a second operator turn that may call
         `mark_collected`. On approval the header goes green."""
         force_uz()
-        error_text = await self._run_operator(send_id, None, "final_check", operator_id)
+        error_text = await self._run_operator(send_id, "final_check", operator_id)
         if error_text:
             logger.warning("lab_final_check_error", error=error_text)
             return
@@ -396,16 +406,13 @@ class LabIntakeService:
     async def _run_operator(
         self,
         send_id: int,
-        scratch: Path | None,
         file_kind: str,
         operator_id: int,
         *,
         file_id: str | None = None,
     ) -> str:
         snapshot = await self._repo.read_snapshot(send_id)
-        prompt = _build_prompt(
-            await self._send(send_id), snapshot, scratch, file_kind, file_id
-        )
+        prompt = _build_prompt(await self._send(send_id), snapshot, file_kind, file_id)
         ctx = ToolContext(
             telegram_id=operator_id,
             role=ManagerRole.LABORATORY,
@@ -413,6 +420,9 @@ class LabIntakeService:
             container=self._container,
             surface=Surface.LAB_OPERATOR,
             file_kind=file_kind,
+            # Deterministic FileRef resolution (1a §4.1/D1): read_file resolves the
+            # captured files row by this id, never the model's echoed text.
+            file_id=file_id,
         )
         error_text = ""
         async with contextlib.aclosing(
@@ -568,7 +578,6 @@ def _last_trail(snapshot: LabSnapshot, file_id: str) -> FileTrail | None:
 def _build_prompt(
     send: LabSend,
     snapshot: LabSnapshot,
-    scratch: Path | None,
     file_kind: str,
     file_id: str | None,
 ) -> str:
@@ -589,31 +598,32 @@ def _build_prompt(
         f"{', '.join(filled) or '—'}",
         f"- missing: {', '.join(missing) or '—'}",
     ]
-    if scratch is not None and file_kind == "video":
-        lines += [
-            "INPUT:",
-            f"Ultrasound video frames (a montage) at {scratch} "
-            f"(file_id={file_id}). Read it with read_file: is this an ultrasound, "
-            "and which region? Then call record_analysis with "
-            f"send_id={send.id}, file_id={file_id} (echo this exact id so the "
-            "reply attaches to the video), is_ultrasound=<your judgment>, and the "
-            "matching УЗИ slot(s). If it is NOT an ultrasound, set "
-            "is_ultrasound=false.",
-        ]
-    elif scratch is not None:
-        lines += [
-            "INPUT:",
-            f"A {file_kind} file (file_id={file_id}) arrived at {scratch}. Read it "
-            f"with read_file, then call record_analysis with "
-            f"send_id={send.id} and file_id={file_id} (echo this "
-            f"exact file_id so the reply attaches to the right file).",
-        ]
-    else:
+    # 1a: the file lives in the capture archive; read_file resolves it by the
+    # code-supplied file_id (ctx.file_id) — the prompt no longer names a disk path.
+    if file_kind == "final_check":
         lines += [
             "INPUT:",
             "Every panel slot is filled. Do the FINAL completeness check — confirm "
             "each slot is closed by the RIGHT analysis (no mis-slot) — and if "
             f"genuinely complete call mark_collected "
             f"(send_id={send.id}).",
+        ]
+    elif file_kind == "video":
+        lines += [
+            "INPUT:",
+            f"An ultrasound video (file_id={file_id}) arrived. Read it with "
+            "read_file: is this an ultrasound, and which region? Then call "
+            f"record_analysis with send_id={send.id}, file_id={file_id} (echo this "
+            "exact id so the reply attaches to the video), is_ultrasound=<your "
+            "judgment>, and the matching УЗИ slot(s). If it is NOT an ultrasound, "
+            "set is_ultrasound=false.",
+        ]
+    else:
+        lines += [
+            "INPUT:",
+            f"A {file_kind} file (file_id={file_id}) arrived. Read it with "
+            f"read_file, then call record_analysis with send_id={send.id} and "
+            f"file_id={file_id} (echo this exact file_id so the reply attaches to "
+            "the right file).",
         ]
     return "\n".join(lines)

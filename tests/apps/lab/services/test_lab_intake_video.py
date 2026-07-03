@@ -1,5 +1,6 @@
-"""LAB2b video branch of LabIntakeService — montage feeds the operator (video
-file_id stored, not the montage), ffmpeg-failure parks."""
+"""1a video branch of LabIntakeService — the RAW video is captured (Gemini reads
+gs:// natively; no montage here — the montage moved to ClaudeVisionReader). The
+video file_id is stored; a missing on-disk path parks; server copies are cleaned."""
 
 from collections.abc import AsyncIterator, Awaitable, Callable
 from pathlib import Path
@@ -24,21 +25,11 @@ def _file(path: str) -> SimpleNamespace:
     return SimpleNamespace(file_path=path)
 
 
-async def test_video_montage_feeds_operator(
+async def test_video_captured_raw_not_montaged(
     make_intake_service: Callable[..., Awaitable[Any]],
-    monkeypatch: pytest.MonkeyPatch,
-    tmp_path: Path,
 ) -> None:
     svc, repo, sid = await make_intake_service(LabProgram.DONOR)
     item = (await repo.read_snapshot(sid)).slots[0].panel_item
-    # A real on-disk montage (extract_montage always writes one) so the byte-size
-    # log line can stat it; the service deletes it in `finally`.
-    montage = tmp_path / "lab_montage_test.jpg"
-    montage.write_bytes(b"\xff\xd8\xff montage")
-    monkeypatch.setattr(
-        "apps.lab.services.lab_intake_service.extract_montage",
-        AsyncMock(return_value=montage),
-    )
     svc._bot.get_file = AsyncMock(return_value=_file("/data/videos/v1.mp4"))
 
     async def _op(*_a: object, **_k: object) -> AsyncIterator[StreamEvent]:
@@ -65,67 +56,47 @@ async def test_video_montage_feeds_operator(
         send_id=sid,
         file_id="v1",
         file_kind="video",
+        mime="video/mp4",
         group_id=-100,
         thread_id=5,
         operator_id=9,
     )
     assert ok is True
+    # The RAW video (its on-disk path) was captured with its mime — NOT a montage.
+    svc._capture.capture.assert_awaited_once()
+    kw = svc._capture.capture.call_args.kwargs
+    assert kw["local_path"] == Path("/data/videos/v1.mp4")
+    assert kw["mime"] == "video/mp4"
+    assert kw["file_id"] == "v1"
     snap = await repo.read_snapshot(sid)
     assert snap.trail[-1].verdict is FileVerdict.ACCEPTED
-    assert snap.trail[-1].file_id == "v1"  # the VIDEO id is stored, not the montage
-
-
-async def test_ffmpeg_failure_parks_for_retry(
-    make_intake_service: Callable[..., Awaitable[Any]], monkeypatch: pytest.MonkeyPatch
-) -> None:
-    from libs.vision.frames import VideoExtractError
-
-    svc, repo, sid = await make_intake_service(LabProgram.DONOR)
-    svc._bot.get_file = AsyncMock(return_value=_file("/data/videos/v1.mp4"))
-    monkeypatch.setattr(
-        "apps.lab.services.lab_intake_service.extract_montage",
-        AsyncMock(side_effect=VideoExtractError("ffmpeg exit 1")),
-    )
-    ok = await svc.intake_file(
-        send_id=sid,
-        file_id="v1",
-        file_kind="video",
-        group_id=-100,
-        thread_id=5,
-        operator_id=9,
-    )
-    assert ok is False
-    rows = await repo.claim_due(now=now_tashkent())
-    assert any(r.file_id == "v1" for r in rows)  # parked, not crashed
+    assert snap.trail[-1].file_id == "v1"  # the VIDEO id is stored
 
 
 async def test_empty_file_path_parks_not_crashes(
-    make_intake_service: Callable[..., Awaitable[Any]], monkeypatch: pytest.MonkeyPatch
+    make_intake_service: Callable[..., Awaitable[Any]],
 ) -> None:
     # get_file with no on-disk path (local server misconfigured) must fail fast
-    # into the catch-all → parked, never fed as Path("") to ffmpeg.
-    svc, _repo, sid = await make_intake_service(LabProgram.DONOR)
+    # into the catch-all → parked; capture is never reached with an empty path.
+    svc, repo, sid = await make_intake_service(LabProgram.DONOR)
     svc._bot.get_file = AsyncMock(return_value=_file(""))
-    extract = AsyncMock()
-    monkeypatch.setattr("apps.lab.services.lab_intake_service.extract_montage", extract)
     ok = await svc.intake_file(
         send_id=sid,
         file_id="v1",
         file_kind="video",
+        mime="video/mp4",
         group_id=-100,
         thread_id=5,
         operator_id=9,
     )
-    # ok is False = parked for retry (the catch-all → _park_unexpected path is
-    # DB-asserted by test_ffmpeg_failure_parks_for_retry — same exit). The unique
-    # claim here is the fail-fast: ffmpeg is never reached with an empty path.
-    assert ok is False
-    extract.assert_not_awaited()
+    assert ok is False  # parked for retry
+    svc._capture.capture.assert_not_awaited()
+    rows = await repo.claim_due(now=now_tashkent())
+    assert any(r.file_id == "v1" for r in rows)
 
 
 async def test_photo_server_copy_deleted(
     make_intake_service: Callable[..., Awaitable[Any]],
-    monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
 ) -> None:
     svc, _repo, sid = await make_intake_service(LabProgram.DONOR)
@@ -174,8 +145,7 @@ async def test_relative_path_server_copy_not_captured(
 ) -> None:
     # Cloud mode: get_file returns a RELATIVE path (the conftest default) → there is
     # no on-disk server copy, so the unified `finally` must NEVER unlink it. Pins the
-    # `is_absolute()` guard against a removal that would capture + unlink a
-    # CWD-relative path (only the scratch download is cleaned).
+    # `is_absolute()` guard; only the scratch download is cleaned.
     svc, _repo, sid = await make_intake_service(LabProgram.DONOR)
     item = (await svc._repo.read_snapshot(sid)).slots[0].panel_item
     unlinked: list[str] = []

@@ -17,6 +17,7 @@ from apps.lab.models.snapshot import build_initial_snapshot
 from apps.lab.repositories.lab_repo import LabRepository
 from apps.lab.services.lab_intake_service import LabIntakeService
 from libs.llm.engine.claude_process_manager import ClaudeProcessManager
+from libs.vision.reader import FileRef
 
 
 @pytest_asyncio.fixture(loop_scope="session")
@@ -39,12 +40,20 @@ async def make_intake_service(
         bot.get_file = AsyncMock(
             return_value=SimpleNamespace(file_path="photos/rel.jpg")
         )
+        # Capture is mocked: it writes the files row + uploads to GCS in prod, but
+        # the operator (also mocked here) resolves the FileRef from the DB by
+        # file_id, so the unit tests need only a well-formed FileRef back.
+        capture = AsyncMock()
+        capture.capture.return_value = FileRef(
+            gs_uri="gs://b/k", mime="application/pdf", size=1, file_id="x"
+        )
         svc = LabIntakeService(
             repo=repo,
             operator=AsyncMock(spec=ClaudeProcessManager),
             bot=bot,
             redis=FakeRedis(server=FakeServer(), decode_responses=True),
             container=AsyncMock(),
+            capture=capture,
         )
         return svc, repo, send_id
 

@@ -38,8 +38,8 @@ Per-file flow (one `flow_run_id` per file). `lab_intake_started` / `lab_intake_c
 |---|---|---|
 | `lab_intake_started` | INFO | `file_kind`, `attempt`, `flow_run_id`, `lab_send_id` |
 | `lab_intake_completed` | INFO | `outcome`, `flow_run_id`, `lab_send_id` |
-| `lab_video_extract_started` | INFO | (LAB2b) `flow_run_id`, `lab_send_id` — ffmpeg montage extraction begins |
-| `lab_video_extract_completed` | INFO | (LAB2b) `montage_bytes` (NEVER raw frames/bytes), `flow_run_id`, `lab_send_id` |
+| `vision_montage_started` | INFO | (conduit-1a) `tid` — ffmpeg montage begins in the Claude fallback reader (`libs/vision/claude_reader.py`; moved out of intake — Gemini now reads video gs:// natively) |
+| `vision_montage_completed` | INFO | (conduit-1a) `montage_bytes` (NEVER raw frames/bytes), `tid` |
 | `lab_analysis_recorded` | INFO | `send_id`, `verdict`, `filled`, `total` |
 | `lab_collected` | INFO | `send_id` — the AI «collected» approval landed (writes the `collected` lab_event) |
 | `lab_collected_confirmed` | INFO | `send_id` — the final-check operator run confirmed completeness, green header rendered |

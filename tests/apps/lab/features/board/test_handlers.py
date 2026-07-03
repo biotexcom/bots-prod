@@ -247,6 +247,7 @@ async def test_file_in_arrived_topic_routes_to_intake(
         await asyncio.sleep(0)  # let the fire-and-forget intake task run
     holder.intake.intake_file.assert_called_once()
     assert holder.intake.intake_file.call_args.kwargs["send_id"] == 5
+    assert holder.intake.intake_file.call_args.kwargs["mime"] == "image/jpeg"
 
 
 async def test_video_in_arrived_topic_routes_to_intake(
@@ -266,6 +267,7 @@ async def test_video_in_arrived_topic_routes_to_intake(
         await asyncio.sleep(0)  # let the fire-and-forget intake task run
     holder.intake.intake_file.assert_called_once()
     assert holder.intake.intake_file.call_args.kwargs["file_kind"] == "video"
+    assert holder.intake.intake_file.call_args.kwargs["mime"] == "video/mp4"
 
 
 async def test_video_no_longer_refused(

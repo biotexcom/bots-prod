@@ -21,6 +21,7 @@ import libs.llm.mcp.tools.read_file  # noqa: F401 — triggers read_file (unregi
 from apps.lab.repositories.lab_repo import LabRepository
 from apps.lab.services.lab_intake_service import LabIntakeService
 from libs.core.config import Settings
+from libs.files.capture import FileCaptureService
 from libs.llm.engine.claude_pool import LabOperatorPool
 from libs.llm.engine.claude_process_manager import ClaudeProcessManager
 from libs.llm.engine.normalizer_surface import (
@@ -41,6 +42,7 @@ class LabIntakeProvider(Provider):
         redis: Redis,
         container: AsyncContainer,
         operator_pool: LabOperatorPool,
+        capture: FileCaptureService,
     ) -> LabIntakeService:
         brain_dir = settings.lab_operator_project_path
         if not brain_dir:
@@ -73,4 +75,5 @@ class LabIntakeProvider(Provider):
             bot=bot,
             redis=redis,
             container=container,
+            capture=capture,
         )

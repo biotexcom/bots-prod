@@ -34,6 +34,13 @@ POLL_BATCH = 5
 # The lab worker who dropped the file is not stored on the queue row; a retry is a
 # system action, attributed to this sentinel.
 _SYSTEM_OPERATOR = 0
+# The queue row does not persist a mime (owner decision, 1a); on a retry re-derive
+# it coarsely from file_kind — enough for capture / a Gemini re-read on retry only.
+_MIME_BY_KIND = {
+    "video": "video/mp4",
+    "photo": "image/jpeg",
+    "document": "application/octet-stream",
+}
 
 
 async def _poll_due(
@@ -56,6 +63,7 @@ async def _poll_due(
                 send_id=row.send_id,
                 file_id=row.file_id,
                 file_kind=row.file_kind,
+                mime=_MIME_BY_KIND.get(row.file_kind, "application/octet-stream"),
                 group_id=cfg.group_id,
                 thread_id=row.thread_id,
                 operator_id=_SYSTEM_OPERATOR,

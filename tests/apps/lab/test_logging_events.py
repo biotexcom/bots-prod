@@ -16,6 +16,9 @@ _SCHEDULED = Path("scheduled_jobs.py")
 _INTAKE_SERVICE = Path("apps/lab/services/lab_intake_service.py")
 _INTAKE_POLLER = Path("apps/lab/services/intake_queue_poller.py")
 _ORPHAN_SWEEP = Path("apps/lab/services/lab_orphan_sweep.py")
+# 1a: the video montage moved out of intake (Gemini reads gs:// natively) into the
+# Claude fallback reader; its start/complete observability moved with it.
+_CLAUDE_READER = Path("libs/vision/claude_reader.py")
 _LOGGING_EVENTS = Path("docs/system/apps/lab/logging-events.md")
 
 # LAB2 lab_events DB types — each MUST be documented in logging-events.md.
@@ -58,10 +61,12 @@ def test_intake_poller_flow_has_start_and_complete() -> None:
     assert "lab_intake_poller_completed" in src
 
 
-def test_video_extract_flow_has_start_and_complete() -> None:
-    src = _INTAKE_SERVICE.read_text(encoding="utf-8")
-    assert "lab_video_extract_started" in src
-    assert "lab_video_extract_completed" in src
+def test_video_montage_flow_has_start_and_complete() -> None:
+    # The montage now happens in the Claude fallback reader (1a); its start/complete
+    # events moved there from the intake service.
+    src = _CLAUDE_READER.read_text(encoding="utf-8")
+    assert "vision_montage_started" in src
+    assert "vision_montage_completed" in src
 
 
 def test_orphan_sweep_flow_has_start_and_complete() -> None:
@@ -73,8 +78,8 @@ def test_orphan_sweep_flow_has_start_and_complete() -> None:
 def test_video_extract_and_orphan_sweep_events_documented() -> None:
     doc = _LOGGING_EVENTS.read_text(encoding="utf-8")
     for event in (
-        "lab_video_extract_started",
-        "lab_video_extract_completed",
+        "vision_montage_started",
+        "vision_montage_completed",
         "lab_orphan_sweep_started",
         "lab_orphan_sweep_completed",
     ):

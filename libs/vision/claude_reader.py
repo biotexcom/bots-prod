@@ -76,7 +76,13 @@ class ClaudeVisionReader:
                 local = scratch
 
             if ref.mime.startswith("video/"):
+                logger.info("vision_montage_started", tid=telegram_id)
                 montage = await extract_montage(local)
+                logger.info(
+                    "vision_montage_completed",
+                    tid=telegram_id,
+                    montage_bytes=montage.stat().st_size,
+                )
                 input_path = montage
             else:
                 input_path = local

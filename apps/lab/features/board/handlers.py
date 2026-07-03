@@ -64,14 +64,17 @@ def _log_intake_task(task: asyncio.Task[bool]) -> None:
         logger.error("lab_intake_task_failed", error=str(exc), exc_info=exc)
 
 
-def _extract_file(message: Message) -> tuple[str, str] | None:
-    """The downloadable file + its kind, or None for an unsupported type."""
+def _extract_file(message: Message) -> tuple[str, str, str] | None:
+    """The downloadable file + its kind + its mime, or None for an unsupported
+    type. The mime is threaded into capture / Gemini `Part.from_uri` (1a D3)."""
     if message.photo:
-        return message.photo[-1].file_id, "photo"
+        return message.photo[-1].file_id, "photo", "image/jpeg"
     if message.document is not None:
-        return message.document.file_id, "document"
-    if message.video is not None:
-        return message.video.file_id, "video"  # LAB2b: local Bot API + ffmpeg
+        mime = message.document.mime_type or "application/octet-stream"
+        return message.document.file_id, "document", mime
+    if message.video is not None:  # LAB2b: local Bot API + Gemini-native read
+        mime = message.video.mime_type or "video/mp4"
+        return message.video.file_id, "video", mime
     return None
 
 
@@ -183,7 +186,7 @@ def create_board_router() -> Router:
         extracted = _extract_file(message)
         if extracted is None:
             return  # defensive: the F.photo|F.document|F.video filter excludes this
-        file_id, file_kind = extracted
+        file_id, file_kind, mime = extracted
         assert message.from_user is not None
         logger.info(
             "lab_intake_file_received",
@@ -197,6 +200,7 @@ def create_board_router() -> Router:
             send_id=send.id,
             file_id=file_id,
             file_kind=file_kind,
+            mime=mime,
             group_id=message.chat.id,
             thread_id=thread_id,
             operator_id=message.from_user.id,
