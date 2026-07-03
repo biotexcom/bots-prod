@@ -1,9 +1,11 @@
 #!/bin/bash
 # PreToolUse(Bash) gate — block a Plan-stage commit unless the staged plan doc
-# carries a COMPLETE `## Self-verify` block: no unchecked `- [ ]`, AND the three
-# always-required gates are present (OBSERVABILITY, ERROR-SURFACING, GROUND-TRUTH).
+# carries a COMPLETE `## Self-verify` block: no unchecked `- [ ]`, AND the four
+# always-required gates are present (OBSERVABILITY, ERROR-SURFACING, GROUND-TRUTH,
+# GEMINI-REVIEW — the last recorded as either `- [x] … ran …` or `- [skip] … SKIPPED
+# — <reason>`, so the cross-vendor run is a conscious, recorded ran/skip decision).
 # exit 2 is the only mechanism immune to the git-commit allow-list bypass.
-REQUIRED_GATES="OBSERVABILITY ERROR-SURFACING GROUND-TRUTH"
+REQUIRED_GATES="OBSERVABILITY ERROR-SURFACING GROUND-TRUTH GEMINI-REVIEW"
 INPUT=$(cat)
 CMD=$(printf '%s' "$INPUT" | jq -r '.tool_input.command // empty')
 printf '%s' "$CMD" | grep -qE 'git[[:space:]]+commit' || exit 0      # only commits
