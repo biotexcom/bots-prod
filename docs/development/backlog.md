@@ -40,6 +40,7 @@ Row format: title · Status (`NEXT: <step> · hand-off: …`) · Design · Plan.
 ### infra
 | Phase | Status | Design | Plan |
 |---|---|---|---|
+| CH-migration + VPN — переезд прода AWS→Швейцария (Infomaniak/Exoscale, FADP; шифрование диска+бэкапов) + отдельный VPN-узел для менеджеров в Узбекистане (**AmneziaWG** — обход узбекского DPI; владелец выбрал CH). Защита менеджеров от деанонимизации + ПДн от слива. Related (НЕ в фазе): узбекский DID/masking, ревизия ПДн-логов. | **Design DONE 2026-07-03 · Plan NEXT (когда владелец запустит)** · hand-off `docs/development/handoff/infra-ch-migration-vpn.md` | `docs/development/plans/2026-07-03-infra-ch-migration-vpn-design.md` | — |
 | SELFOPT — nightly self-optimization on a prod-clone (LAB), human PROD gate. FIRST build = Axis A only (logging-first + normalizer-brain testing: Langfuse + DeepEval/Opus 4.8 judge + GEPA). Code-health (Axis B = 100% code check) + product proposals (Axis C) + Splink identity-resolution parked in design §6. Build AFTER conduit is live. | concept | `docs/development/plans/2026-06-26-selfopt-design.md` | — |
 
 ### medtrack (medical conduit — RE-DESIGNED foundation-first 2026-07-02). SEPARATE projects `lab/` + `doctor/` (NEW) + `potential/` manager wiring; common machinery in `libs/`, no cross-project imports.
