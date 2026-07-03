@@ -55,7 +55,7 @@ building on them:
 - constraints + policy → confirm the thing is actually ALLOWED and feasible for our setup (an
   org/domain policy or quota can forbid what the API technically supports);
 - cost + pricing tiers → the vendor's LIVE pricing page or calculator (never a remembered number)
-  — plus how that spend gets tracked in our DB (the cost-tracking rule);
+  — plus how its spend is tracked 100% in our DB;
 - data-at-rest layout → the exact keys / table schema / object paths / retention, whenever the
   design persists anything.
 A fact recalled from training instead of verified is the single biggest cause of a design torn up

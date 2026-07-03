@@ -1,7 +1,6 @@
 ---
 name: harden-skill
-description: Use when an existing skill or slash-command is unreliable — its steps get silently skipped, its content is stale or wrong, or it is not invoked when it should be. Manual-invoke only.
-disable-model-invocation: true
+description: Use when an existing skill or slash-command is unreliable — its steps get silently skipped, its content is stale or wrong, or it is not invoked when it should be.
 allowed-tools: Read Edit Write Grep Bash(git *) Bash(jq *) Bash(chmod *) Bash(cp *) Bash(printf *) Bash(echo *) Bash(cat *) Task WebSearch WebFetch
 ---
 
