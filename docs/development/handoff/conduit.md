@@ -19,14 +19,15 @@
   the blood PDF panels (not in text), 74 ultrasound videos (29.5 GB). Script `others/harvest/harvest.py`
   (resumable — a re-run tops up).
 - Phases queued: ~~harvest~~ DONE → **Conveyor-1 Analyses** (SPLIT into 1a/1b/1c/1d; **1a COMPLETE;
-  1b Design DONE 2026-07-03 → 1b Plan NEXT**) → 2 Doctor → 3 Treatment → 4 Other.
+  1b Plan DONE 2026-07-03 → 1b Execute NEXT**) → 2 Doctor → 3 Treatment → 4 Other.
 
 ## Conveyor-1 SPLIT into 4 sub-phases (2026-07-03, agreed with owner)
 The Conveyor-1 build-map as a monolith is forbidden (`dev-design` §9) → 4 sub-phases, each its own cycle:
 - **1a · Foundation "vision + capture + storage"** — **COMPLETE 2026-07-03** (Design→Plan→Execute→Post-work;
   suite 5435✓; post-work `0fa58fde`; NOT deployed). Its design + plan are deleted — `git log` is the archive.
-- **1b · Manager brain — PLUMBING (Design DONE 2026-07-03 → Plan NEXT).** Design:
-  `docs/development/plans/2026-07-03-conduit-1b-manager-brain-design.md`. Scope: (1) unify the 2
+- **1b · Manager brain — PLUMBING (Plan DONE 2026-07-03 → Execute NEXT).** Design:
+  `docs/development/plans/2026-07-03-conduit-1b-manager-brain-design.md`; Plan:
+  `docs/development/plans/2026-07-03-conduit-1b-manager-brain-plan.md`. Scope: (1) unify the 2
   normalizer subclasses onto `SurfaceConfig` — a `build_normalizer_config` builder + a NEW
   `SurfaceConfig.memory_namespace` field; register surfaces `MANAGER_ANALYSES` + `TREATMENT` pointing at
   the EXISTING `potential-normalizer` brain (**the `manager-operator` IS that brain — no new folder**);
@@ -69,12 +70,30 @@ The Conveyor-1 build-map as a monolith is forbidden (`dev-design` §9) → 4 sub
   kill-switch). Design + build it in this sub-phase.
 - golden-set / `reason_code` seeding is folded into each sub-phase's Post-work, not a separate sub-phase.
 
-## Conveyor-1b — Design DONE 2026-07-03 (Plan NEXT)
+## Conveyor-1b — Plan DONE 2026-07-03 (Execute NEXT)
 Design: `docs/development/plans/2026-07-03-conduit-1b-manager-brain-design.md` (READ FIRST, in full).
+Plan: `docs/development/plans/2026-07-03-conduit-1b-manager-brain-plan.md` (the zero-context TDD plan —
+READ IN FULL; 8 tasks, exact code + commands + commit messages; Gemini-reviewed clean, 0 confirmed).
 - [x] Design · commit `f6129429`
-- [ ] Plan · commit `<hash>`
+- [x] Plan · commit `834c3d92`
 - [ ] Execute · commit `<hash>`
 - [ ] Post-work · commit `<hash>`
+
+**PLAN-SESSION resolutions (closed forks — the plan's Clarify log C1–C8; do NOT re-open at Execute):**
+- **C1** `SurfaceConfig.memory_namespace` typed `MemoryNamespace | None` where
+  `from libs.llm.engine.redis_session_store import Surface as MemoryNamespace` (its `Literal["qa","norm"]`),
+  NOT `str | None` — a plain `str` is not assignable to that Literal under `mypy --strict` when passed to
+  `RedisSessionStore(...)`. Provider narrows via `assert cfg.memory_namespace is not None`.
+- **C2** `FilesRepository.insert` types BOTH `category: FileCategory` + `source: FileSource` and applies
+  `.value` INSIDE `insert`; `capture.py` passes enum members (coerce at the DB boundary, both sides).
+- **C3** `tests/apps/potential/providers/test_normalizer_brain.py` MUST gain `ClaudePoolProvider()` in its
+  two minimal containers (the new `claude_pool: ClaudePool` dep) — the design did not name this test.
+- **C8** Task ORDER matters: thread `Surface` (Task 5) BEFORE typing `record` (Task 6) so every commit is
+  mypy-green (`StrEnum <: str` makes enum→str-param assignable; the reverse is not). Do not reorder.
+- Type-tightening tasks are anchored on `is <enum-member>` assertions (Task 4 coercion, Task 5 read_file
+  forward, Task 6 recorder args) — `StrEnum <: str` means `==`-string assertions stay green either way.
+- xdist isolates the module-global `SURFACES` per WORKER process → no register race (Gemini-confirmed);
+  the `if cfg.surface not in SURFACES` guard covers within-worker repeats.
 
 **LOCKED (owner 2026-07-03 — do NOT re-litigate):**
 - **Option B** split-timing: `managers` split → 1c (`lab_partners`) / Conveyor-2 (`doctor_partners`/
@@ -92,15 +111,19 @@ Design: `docs/development/plans/2026-07-03-conduit-1b-manager-brain-design.md` (
   greps `normalizer.py` for `model=MODEL_OPUS` ×2 → it BREAKS. Re-point to the builder; keep the Opus lock
   greppable (the builder uses the named `MODEL_OPUS`, not `"opus"`). The two normalizer drift-locks +
   treatment-injection lock are UNAFFECTED (they grep flow files / cli / kill / handlers — untouched).
-- `SurfaceConfig` gains `memory_namespace: str | None = None`; the `"norm"` store is built in the PROVIDER
-  from `cfg.memory_namespace` (both normalizer surfaces → `"norm"`, one memory per manager). Pool stays
-  `DEFAULT_POOL` (the injected `ClaudePool` IS `DEFAULT_POOL` — verified); `max_turns` default 3 preserved.
+- `SurfaceConfig` gains `memory_namespace` — typed `MemoryNamespace | None` (the RedisSessionStore
+  `Literal["qa","norm"]` alias, NOT `str | None` — see plan C1); the `"norm"` store is built in the
+  PROVIDER from `cfg.memory_namespace` (both normalizer surfaces → `"norm"`, one memory per manager,
+  narrowed by `assert cfg.memory_namespace is not None`). Pool stays `DEFAULT_POOL` (the injected
+  `ClaudePool` IS `DEFAULT_POOL` — verified); `max_turns` default 3 preserved.
 - Enum coercion in `file_record_from_row` is FAIL-LOUD (no silent fallback — would mask corruption). New
   `FileCategory` values must be added to the enum BEFORE a writer emits them (add-member-first).
 - Thread `Surface` through the vision read path (`read_file.py:48` → `ctx.surface or Surface.DOCUMENT_READER`,
   `document_reader.read`, `gemini_reader.read/_record_usage`, `claude_reader.read`). Only `gemini_reader`
-  calls `record` (Claude fallback records NO usage). Check `tests/apps/lab/test_vision_bank.py` /
-  `test_video_vision_bank.py` for hard-coded `surface="…"`.
+  calls `record` (Claude fallback records NO usage). NOTE (plan C6): `tests/apps/lab/test_vision_bank.py`
+  / `test_video_vision_bank.py` have NO hard-coded `surface=` and are ALREADY STALE from 1a (old
+  `DocumentReaderService(reader)` ctor + `.read()` with no `file_id`/`surface`), hidden by `@pytest.mark.vision`
+  (excluded from the green suite) — 1b leaves them UNTOUCHED (owner-proposal below), does not "fix" them.
 - Knowledge-sync 4 specs: `surfaces.md`, `potential-normalizer-lifecycle.md`, `llm-normalization.md`,
   `read-file-service.md`. No manager-facing change → no manager-skill update.
 - **Plan asks the owner NOTHING** (owner rule 2026-07-03) — every fork is closed in the design.
@@ -184,6 +207,16 @@ creds (deep panel + 8–14 min `gs://` clip + Claude-fallback path) — carry in
 8. **[DONE 2026-07-03 — owner-authorised one-line edit] Stale citation fixed.** `.claude/rules/
    dependency-injection.md` §15 pointed at the deleted 1a design → owner explicitly authorised the single edit;
    repointed to `docs/system/libs/vision/vision-capture.md`. No other change to the owner-governed rule.
+9. **[LOW — from 1b Plan; for the LAB real-vision acceptance / cleanup pass] The two `-m vision` bank tests
+   are STALE since 1a.** `tests/apps/lab/test_vision_bank.py` + `test_video_vision_bank.py` construct the OLD
+   `DocumentReaderService(reader)` single-arg ctor (real ctor is `(*, primary, fallback, files_repo)`) and
+   call `.read()` with no `file_id`/`surface`. They are excluded from the green suite by `@pytest.mark.vision`
+   (+ skip-when-unconfigured), so they never run and never went red. 1b leaves them untouched (out of scope;
+   fixing needs real FileRef/file_id fixtures). Fix them during the LAB acceptance pass with real vision.
+10. **[LOW — from 1b Plan; optional] Broader 1a-era doc-staleness** beyond the four lines 1b synced:
+    `surfaces.md` / `read-file-service.md` / the potential specs still carry old `libs/services/…` path
+    references and the pre-Gemini single-Opus-manager description. 1b corrects only the facts it changes
+    (Task 7 scope note); a fuller de-stale is optional owner cleanup.
 
 **Deviations from 1a design (justified, in git history):** `BlobStorageProvider` (name collision with the FSM
 `StorageProvider`); `vision_montage_*` events (montage left intake for the fallback); `intake_file(mime=…)`
@@ -343,12 +376,14 @@ Result: 2000 messages · 1328 files · 29 GB in `others/harvest/data/` (LAB, git
 74 ultrasound videos (29.5 GB). The full golden-set/stitching is done inside the phases. The how-to detail is
 in the harvest script + git log.
 
-`NEXT:` **Conveyor-1b · Plan** (fresh session, `process.md` → `dev-plan`). 1b Design is DONE + owner-approved
-2026-07-03 → `docs/development/plans/2026-07-03-conduit-1b-manager-brain-design.md` (READ FIRST, in full).
+`NEXT:` **Conveyor-1b · Execute** (fresh session, `process.md` → `dev-execute`). 1b Plan is DONE
+2026-07-03 → `docs/development/plans/2026-07-03-conduit-1b-manager-brain-plan.md` (READ IN FULL — it is
+the zero-context TDD briefing: 8 tasks with exact code, run commands, expected FAIL/PASS, and commit
+messages; Gemini-reviewed clean). Execute follows it task-by-task with TDD, committing each green task.
 1b = BEHAVIOUR-NEUTRAL plumbing: unify the 2 normalizer subclasses onto `SurfaceConfig` (+ new
 `memory_namespace` field) registering surfaces `MANAGER_ANALYSES`/`TREATMENT` at the existing
 potential-normalizer brain; author `conductor.md` (not attached until 1c); enum-cleanup of the 1a seams.
-NO DB migration, NO user-visible change. All design forks are CLOSED — **Plan asks the owner NOTHING**
-(owner rule). Scope + LOCKED decisions + GOTCHAS: see "## Conveyor-1b — Design DONE" below. The `managers`
+NO DB migration, NO user-visible change. Every fork is CLOSED (plan Clarify log C1–C8). The `managers`
 split + doctor/nurse tables are OUT of 1b (Option B) → 1c / Conveyor-2. The 1a Post-work owner proposals
-(vision infra-error escalation etc.) remain in "## ⚠️ Owner — proposals" for 1d/pre-deploy — not 1b.
+(vision infra-error escalation etc.) remain in "## ⚠️ Owner — proposals" for 1d/pre-deploy — not 1b;
+proposals 9–10 there are new from the 1b Plan (stale `-m vision` bank tests · broader doc-staleness).
