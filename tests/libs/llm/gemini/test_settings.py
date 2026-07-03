@@ -29,3 +29,11 @@ def test_gemini_defaults_present(monkeypatch: pytest.MonkeyPatch) -> None:
     # Vertex creds default empty → the builder fail-fasts (Task 4).
     assert s.gemini_project == ""
     assert s.google_application_credentials == ""
+
+
+def test_gcs_files_bucket_defaults_empty(monkeypatch: pytest.MonkeyPatch) -> None:
+    # conftest load_dotenv(.env.test) leaks the dev bucket → delete to assert the
+    # code-level default (empty → GcsStore fail-fasts at resolution, Task 15).
+    monkeypatch.delenv("GCS_FILES_BUCKET", raising=False)
+    s = _settings()
+    assert s.gcs_files_bucket == ""

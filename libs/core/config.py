@@ -116,6 +116,11 @@ class Settings(BaseSettings):
     gemini_ledger_path: str = "docs/development/gemini-costs.csv"
     gemini_reviewer_project_path: str = str(REPO_ROOT / "ai/surfaces/gemini-reviewer")
 
+    # Conduit total-capture GCS archive (foundation §10). prod
+    # `clinic-bot-files-prod` / dev `clinic-bot-files-dev`; empty by default →
+    # GcsStore fail-fasts at resolution, like build_gemini_client.
+    gcs_files_bucket: str = ""
+
     # Error topic for error alerts → Telegram
     error_topic_group_id: int = 0
     error_topic_id: int = 0

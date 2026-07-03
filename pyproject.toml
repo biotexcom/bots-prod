@@ -27,6 +27,7 @@ dependencies = [
     "claude-agent-sdk>=0.2.95",
     "openpyxl>=3.1.5",
     "google-genai>=2.10",
+    "google-cloud-storage>=3.3",
 ]
 
 [dependency-groups]
