@@ -36,11 +36,11 @@ from apps.lab.features.board.render import force_uz
 from apps.lab.features.board.templates import BoardTemplates
 from apps.lab.models.enums import FileVerdict, LabEventType
 from apps.lab.services.slotting import SlottingInput, apply_slotting, is_complete
-from apps.lab.services.video_frames import VideoExtractError, extract_montage
 from libs.core.timezone import business_today, now_tashkent
 from libs.llm.mcp.registry import ToolContext
 from libs.models.enums import ManagerRole, Surface
 from libs.templates.claude_banners import ClaudeBannerTemplates, log_claude_error
+from libs.vision.frames import VideoExtractError, extract_montage
 
 if TYPE_CHECKING:
     from aiogram import Bot

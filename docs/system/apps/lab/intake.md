@@ -175,7 +175,7 @@ file via `bot.get_file` (on-disk path, local server), extracts ONE ffmpeg montag
 and runs the EXISTING operator/`read_file`/slotting pipeline with the montage as
 input. The ultrasound sub-slots (surrogate 5, donor 2) are filled by photo OR video.
 
-### 9a. Frame pipeline — `lab/services/video_frames.py`
+### 9a. Frame pipeline — `libs/vision/frames.py`
 
 `build_ffmpeg_args(in, out, *, frames=FRAME_COUNT, max_edge=MAX_FRAME_EDGE)` is a
 PURE injection-safe arg LIST (no shell): `mpdecimate` (drop near-dupe frames — an

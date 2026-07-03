@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 
-from apps.lab.services.video_frames import FRAME_COUNT, build_ffmpeg_args
+from libs.vision.frames import FRAME_COUNT, build_ffmpeg_args
 
 assert FRAME_COUNT == 6  # default — owner-tunable, probed at acceptance
 
@@ -59,7 +59,7 @@ def _patch_proc(monkeypatch: pytest.MonkeyPatch, proc: _FakeProc) -> None:
 async def test_extract_montage_timeout_kills_and_raises(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    from apps.lab.services.video_frames import VideoExtractError, extract_montage
+    from libs.vision.frames import VideoExtractError, extract_montage
 
     proc = _FakeProc(raise_timeout=True)
     _patch_proc(monkeypatch, proc)
@@ -72,7 +72,7 @@ async def test_extract_montage_timeout_kills_and_raises(
 async def test_extract_montage_nonzero_exit_raises(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    from apps.lab.services.video_frames import VideoExtractError, extract_montage
+    from libs.vision.frames import VideoExtractError, extract_montage
 
     _patch_proc(monkeypatch, _FakeProc(returncode=1, stderr=b"boom"))
     with pytest.raises(VideoExtractError, match="exit 1"):
@@ -84,7 +84,7 @@ async def test_extract_montage_empty_output_raises(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     # returncode 0 but the mock never writes the montage → the no-output guard.
-    from apps.lab.services.video_frames import VideoExtractError, extract_montage
+    from libs.vision.frames import VideoExtractError, extract_montage
 
     _patch_proc(monkeypatch, _FakeProc(returncode=0))
     with pytest.raises(VideoExtractError, match="no montage"):
@@ -94,7 +94,7 @@ async def test_extract_montage_empty_output_raises(
 @pytest.mark.video
 @pytest.mark.asyncio
 async def test_extract_montage_real_ffmpeg_produces_jpeg() -> None:
-    from apps.lab.services.video_frames import extract_montage
+    from libs.vision.frames import extract_montage
 
     clip = Path(__file__).parent.parent / "fixtures" / "video" / "synthetic.mp4"
     out = await extract_montage(clip)

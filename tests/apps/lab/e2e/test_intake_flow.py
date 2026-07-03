@@ -285,7 +285,7 @@ async def test_video_queue_then_retry_resolves(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
 ) -> None:
-    from apps.lab.services.video_frames import VideoExtractError
+    from libs.vision.frames import VideoExtractError
 
     svc, repo, _bot, _op, send_id = await _harness(db_pool, "video_accept")
     _bot.get_file = AsyncMock(return_value=SimpleNamespace(file_path="/data/v1.mp4"))

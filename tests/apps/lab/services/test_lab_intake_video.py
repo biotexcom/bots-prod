@@ -78,7 +78,7 @@ async def test_video_montage_feeds_operator(
 async def test_ffmpeg_failure_parks_for_retry(
     make_intake_service: Callable[..., Awaitable[Any]], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from apps.lab.services.video_frames import VideoExtractError
+    from libs.vision.frames import VideoExtractError
 
     svc, repo, sid = await make_intake_service(LabProgram.DONOR)
     svc._bot.get_file = AsyncMock(return_value=_file("/data/videos/v1.mp4"))

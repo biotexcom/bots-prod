@@ -2,7 +2,7 @@
 
 - `synthetic.mp4` — a tiny ffmpeg-generated clip (`testsrc`, ~2 s, no PII). Drives
   the opt-in `@pytest.mark.video` real-ffmpeg montage test in
-  `tests/lab/services/test_video_frames.py`. Regenerate with:
+  `tests/libs/vision/test_frames.py`. Regenerate with:
   `ffmpeg -y -f lavfi -i testsrc=duration=2:size=320x240:rate=10 -pix_fmt yuv420p synthetic.mp4`
 
 - `ultrasound_montage.jpg` — **owner-supplied at the acceptance test.** A real УЗИ
