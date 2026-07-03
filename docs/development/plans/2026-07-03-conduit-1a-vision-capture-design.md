@@ -174,9 +174,10 @@ called from `GeminiVisionReader` (usage from `resp.usage_metadata`, cost from `P
   WITH a Dishka provider. `dependency-injection.md §15` currently states the opposite — "the Gemini
   reviewer (`libs/llm/gemini/`) is the ONE HTTP-SDK LLM client and is a **dev tool** with **NO Dishka
   provider**". The foundation §7 supersedes that (vision → Gemini in production), but the rule TEXT is now
-  stale and the 1a design contradicts it. **Owner-governed action (before/at 1a Execute):** update
-  `dependency-injection.md §15` so it distinguishes the dev-only reviewer client from the new production
-  Gemini vision provider. Flagged as an owner proposal; not applied here.
+  stale and the 1a design contradicts it. **RESOLVED 2026-07-03 (owner-authorized):** `dependency-injection.md
+  §15` was updated to give Gemini TWO roles — (a) the dev-only reviewer (no provider), (b) the production
+  vision client (this `GeminiVisionReader` + APP-scope provider). The "no Dishka provider" restriction now
+  applies ONLY to the reviewer.
 - pyproject dependencies: `google-cloud-storage` (GCS). `google-genai` is already present. No Drive
   libraries are needed.
 
