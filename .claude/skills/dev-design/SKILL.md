@@ -47,6 +47,30 @@ decision (rename / typo / obvious one-liner) — and state why you skipped.
 Depth (agent count / rounds) is capped by the appetite. Stop at the timebox; carry open
 questions to Define.
 
+**External-dependency due diligence — VERIFY, never recall.** For anything the design leans on
+OUTSIDE this repo's code — an API/SDK capability or hard limit, a cloud/platform service, an
+org/platform policy, a paid service — establish the real facts from an AUTHORITATIVE source before
+building on them:
+- capability + hard limits → context7 or the vendor's official docs (never from memory);
+- constraints + policy → confirm the thing is actually ALLOWED and feasible for our setup (an
+  org/domain policy or quota can forbid what the API technically supports);
+- cost + pricing tiers → the vendor's LIVE pricing page or calculator (never a remembered number)
+  — plus how that spend gets tracked in our DB (the cost-tracking rule);
+- data-at-rest layout → the exact keys / table schema / object paths / retention, whenever the
+  design persists anything.
+A fact recalled from training instead of verified is the single biggest cause of a design torn up
+mid-build. Any load-bearing external fact you cannot verify from docs, you MUST spike (next point) —
+never assume it, and never defer it to Plan.
+
+**Spike a load-bearing external bet — a runnable probe beats reading.** When the whole approach
+rests on an external capability behaving a certain way (a vision/LLM model reading a format, a size
+limit, a safety/content filter, an API accepting an input), do NOT settle it from docs or memory —
+write a throwaway script under `others/` (git-ignored), run it against REAL inputs, and record what
+actually happened. A spike reveals what docs stay silent on: an undocumented size limit, whether a
+safety/content filter blocks the input, real latency, whether a format is accepted. This is Discover
+work, done BEFORE committing to the approach; cite the spike file + its result in the design doc AND
+in the Step-3 ledger line.
+
 ## 4. Define — compress to one problem statement (MADR shape)
 - Context: 2-3 sentences (or a question).
 - Decision drivers: the qualities / constraints / forces (these become the scoring criteria).
@@ -73,6 +97,10 @@ Then add:
 - Red-team: argue as a hostile reviewer / future maintainer — "what happens when
   <concurrency / scale / bad input / partial failure>?"
 - Inversion: what would guarantee failure? are we doing any of it?
+- Prerequisite feasibility: if the design depends on an owner-side or external setup step (a cloud
+  resource, an access grant, a platform/org policy), confirm it is actually achievable BEFORE
+  finalizing — or carry a fallback approach. A setup that proves impossible after approval forces
+  a re-design; surface it here, not in Execute.
 For each risk: mitigate now / accept / defer. If something is unanswerable → loop back to
 Define; do NOT proceed.
 
@@ -109,6 +137,13 @@ moved files. `grep -rn` each OLD path repo-wide and count EVERY reference site �
 `pyproject.toml`, compose comments) + docs citations — as part of the change.
 Under-counting reference sites (esp. tests that SKIP today so the stale ref hides) is a recurring
 defect; surface the full count here so Plan can task each repoint (see `dev-plan` §3 path-grep).
+**Decision-reversal sweep** — when a core decision changes mid-design, `grep -rn` the superseded
+choice across THIS doc + every linked doc (foundation / hand-off) + memory, and update EVERY site;
+a stale contradictory reference is a defect.
+**Project conventions** — the §4 detail reflects the project's mandatory conventions where they
+apply (StrEnum / frozen dataclass / Literal / frozenset for new types; structured logging
+`*_started`/`*_completed`; errors → error-topic; i18n `_t`; DI provider-per-file) per CLAUDE.md
+"During development" + `.claude/rules/*`.
 **Spec drafting.** Draft the feature's docs with the design — system spec (`dev-system-spec`),
 manager skill (`dev-manager-skill`), LLM-surface brain (`dev-ai-brain` — discuss its logic with
 the OWNER and write it FULLY here).
@@ -138,6 +173,8 @@ Each call appends a row to docs/development/gemini-costs.csv.
   step §1–§11 — `- [x] Step N: DONE — <evidence>` or `- [skip] Step N: SKIPPED — <reason>` (no
   `- [ ]` left); `git add docs/development/ledger.md`. The finish commit is blocked until the ledger is
   complete (a hook enforces it — it records accountability, not truthfulness).
+  Step 3's line MUST name the external-dependency checks done (which fact · which authoritative
+  source) + any spike run (file + result); a Step 3 that names neither is incomplete.
 - Then create OR update the phase hand-off (invoke `dev-hand-off` — a seeded phase already has the
   file), set `NEXT: Plan`, add/update the backlog
   row, commit (pre-authorized — never ask), `/clear`.
