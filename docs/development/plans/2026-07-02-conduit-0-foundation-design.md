@@ -391,7 +391,7 @@ Google Drive ОТКЛОНЁН — политика Workspace-домена Biotex
 `{env}/contact_{id}/…` (без таблиц). Lifecycle **Standard→Coldline(≥90д)→Archive(≥365д)** — файл читается
 ~раз на приёмке (Standard, бесплатно), дальше почти не трогается → ~$1–4/мес·ТБ (владелец подтвердил).
 Код пишет через `google-cloud-storage` (синхронный → `asyncio.to_thread`) на каждый входящий файл.
-Детали — `docs/development/plans/2026-07-03-conduit-1a-vision-capture-design.md` §2.3.
+Детали — `docs/system/libs/vision/vision-capture.md` (1а построен; его design удалён — `git log` = архив).
 **Dev/prod РАЗДЕЛЕНЫ:** путь хранилища задаётся по окружению (`.env` prod vs `.env.test` dev) —
 dev/тест/LAB пишет в ОТДЕЛЬНЫЙ dev-каталог (или отдельный Общий диск), НИКОГДА в прод-хранилище
 (как `bots_dev` vs прод-БД, локальный Redis vs прод). Тестовые файлы не смешиваются с боевыми и
