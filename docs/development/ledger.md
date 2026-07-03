@@ -1,14 +1,14 @@
-# Ledger — WhatsApp intake WA2 (Design)
+# Ledger — Конвейер-1а · Фундамент «зрение+захват+хранилище» (Design)
 
 ## Step ledger
-- [x] Step 1: DONE — Triage: NON-TRIVIAL (scheduler + SQL branch + 3 card types + new list semantics) → full chain.
-- [x] Step 2: DONE — Appetite: ~1 day, single design session; held.
-- [x] Step 3: DONE — Discover: web agents deliberately NOT launched (owner confirmed the plan first — WA2 touches no external API; Meta mechanics verified in WA1). Read IN FULL: mig 010/016 (assign SQL), `batch_service.py`, `render_batch.py`, `call_state_view.py`, `batch_list.py`, `contact_repo.py`, mig 009/012/015 (`mark_called`/`move_to_trash`/`apply_disposition`), `disposition_service.py`, enums (STREAK/ANSWER sets), `libs/ad_intake/service.py` + `channel.py` + protocols, `libs/scheduler/scheduler.py` + `scheduled_jobs.py`, `channel_icons.py`, `libs/models/contact.py`, 001 schema (name CHECK).
-- [x] Step 4: DONE — Define: problem/drivers/success/out-of-scope in design §1.
-- [x] Step 5: DONE — Clarify: owner Q&A one-at-a-time (repeat cascade + scope TG+WA; icon grid incl. 📞-default; profile name as-is no marker; «Написать» variant A no-UI; scheduler window; card-open gate on late form).
-- [skip] Step 6: SKIPPED — formal brainstorming pass: every fork was a 2-option call resolved live with the owner during Clarify (recorded in design §2); no open solution space remained.
-- [skip] Step 7: SKIPPED — weighted matrix: no ≥3-option decision (noted in design §2).
-- [x] Step 8: DONE — Grill: pre-mortem/red-team in design §5 (10 causes: crowd-out, 24h vs 10:00, deploy/rollback, cursor skip, Redis loss, garbage/oversize name, double-run, submit race, wamid, release-burns-replay).
-- [x] Step 9: DONE — Wrote `docs/development/plans/2026-07-02-wa2-obzvon-design.md` (numbered §3 overview approved by owner before detail).
-- [x] Step 10: DONE — Self-review TWO passes (2nd found: 100-char name clamp, release-trim edge, Redis artifact dedup, replay-after-general-call precision, set_program_type RPC reuse, soft-link constraint) + Gemini review ran (approved_with_comments; both findings verified against code and REFUTED — dispositions are English snake_case; «уже в работе» is WA1's `_t` template).
-- [x] Step 11: DONE — Owner approved (2026-07-02); also owner-authorized edit applied: `dev-execute` §6 += free `/code-review` diff pass. Hand-off `wa2-obzvon.md` created + WA1 hand-off got 2 For-Plan notes (badge-map, soft-link) + backlog row synced + memory updated; commits pre-authorized.
+- [x] Step 1: DONE — Triage: NON-TRIVIAL (порт зрения+2 адаптера, тотальный захват, Drive+GCS, миграции, свап бэкенда live-интейка) → full chain.
+- [x] Step 2: DONE — Appetite: ~1 день, одна Design-сессия; held.
+- [x] Step 3: DONE — Discover: (a) Gemini-спайк RUN на реальных harvest-файлах (`others/gemini_spike.py`): `models.list()` подтвердил `gemini-3.1-pro-preview`+`gemini-3.5-flash`, 3 PDF pro/flash (мед-контент ПРОШЁЛ, SAFETY не блокнул), 1 УЗИ-видео flash (регион+таймкоды+оверлей) — реальный вызов, не память; (b) context7 сверка `/googleapis/python-genai` (Vertex: inline vs `gs://`, Files API НЕ на Vertex) + `/googleapis/google-api-python-client` (Drive `files.create`/`MediaIoBaseUpload`/`supportsAllDrives`, синхронный→`to_thread`); (c) локальный код IN FULL: foundation §7/§9/§9А/§10/§17, unified §4/§5/§4.7a, `read_file.py`, `document_reader.py`, `normalizer_surface.py`, `enums.py`, `video_frames.py`, `candidate_event.py`, gemini `client.py`/`config.py`/`review.py`, managers DDL (001+017), lab 001. Web-агент-фан-аут НЕ запускал (внешнее исследование в фундаменте; единственный внешний де-риск = спайк+context7, оба сделаны — план владельцу показан, согласился).
+- [x] Step 4: DONE — Define: контекст/drivers/success/out-of-scope в design §1.
+- [x] Step 5: DONE — Clarify: owner Q&A по одному (декомпозиция Конвейер-1→1а-1г; `managers`-разнос→1б; `lab_link`→1в; папки — главная+подпапка-на-девушку; транзитный GCS для крупного видео — да).
+- [skip] Step 6: SKIPPED — формальный brainstorming: решения — либо матрица зрения (§2.1), либо однопутёвые (хранилище/захват); открытого пространства решений не осталось (зафиксировано в §2).
+- [x] Step 7: DONE — Decide: взвешенная матрица архитектуры зрения (§2.1, 3 опции × 5 критериев → порт+2 адаптера 500).
+- [x] Step 8: DONE — Grill: pre-mortem/red-team §5 (6 причин: длинное видео/GCS, SAFETY-блок, хэш-дедуп чужого contact_id, молчание при сбое Drive, регресс lab-интейка, латентность горячего пути).
+- [x] Step 9: DONE — Написан `docs/development/plans/2026-07-03-conduit-1a-vision-capture-design.md`; нумерованный §3-обзор согласован владельцем ДО §4.
+- [x] Step 10: DONE — Self-review (main-context): найдено+исправлено 3 (GLOBAL unique(content_hash) терял файл 2-й девушки → убрал; оверстейт «read_file без изменений» → FileRef-резолв; frames не pure-move → ревайр video-ветки). context7-сверка добавила GCS-staging/папки-на-девушку/`to_thread`/enum'ы. Кросс-вендор Gemini-ревью — предложен, отложен владельцем (advisory, non-blocking).
+- [x] Step 11: DONE — Владелец утвердил (папки по девушке + GCS-транзит, 2026-07-03) + получил setup-чеклист (Drive×2 + GCS×2, SA-участник). Hand-off `conduit.md` обновлён (NEXT: Plan 1а) + backlog-строки (1а→1г) + ledger; коммит pre-authorized.

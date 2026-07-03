@@ -17,23 +17,52 @@
   пар медиа→вердикт (seed golden-set; больше без reply-связи), донорские нити есть, АМГ — внутри
   PDF-панелей крови (не в тексте), 74 УЗИ-видео (29.5 ГБ). Скрипт `others/harvest/harvest.py`
   (возобновляемый — re-run добирает). Заливка на Google Drive — отложена (буфер на LAB).
-- Phases queued: ~~harvest~~ DONE → **Конвейер-1 Анализы (NEXT)** → 2 Врач → 3 Лечение → 4 Другое.
+- Phases queued: ~~harvest~~ DONE → **Конвейер-1 Анализы** (РАЗБИТ 1а/1б/1в/1г; 1а Design DONE →
+  **1а Plan NEXT**) → 2 Врач → 3 Лечение → 4 Другое.
 
-## NEXT — Конвейер-1 · Анализы (Design)
-harvest ГОТОВ (см. State). Свежая `/clear`'d сессия: `.claude/rules/process.md` → `dev-design`.
-Что делает эта фаза:
-- **Поведение менеджер↔лаборатория** — из фундамента + unified §4/§5/§4.7a (детали потоков D1–D8).
-- **Анализ-данные по §9А(в)** — структурные значения через `record_analysis`/`Slot.parameters` +
-  добавить `unit`/`reference_range`-как-в-бланке/`lab_source`/`ref_version`/`extraction_confidence`,
-  FHIR-совместимо (форму можно взять из `fhir.resources`, BSD). (Сам `doctor_verdict` ПИШЕТ фаза Врач.)
-- **Строит общий фундамент (build-map ниже):** `libs/lab_link` · Gemini-адаптер за `read_file` ·
-  surface `MANAGER_ANALYSES` · унификация 2 нормализаторов на `SurfaceConfig` · `conductor.md` ·
-  manager+lab инструменты · вынос dedup+video в `libs/` · split `managers` · переписать 🧪-поверхность.
-- **Gemini-спайк на harvest-файлах** (`others/harvest/data/`): взять 2–3 PDF-анализа + 1 УЗИ-видео
-  (НЕ все 29 ГБ) → проверить: Gemini читает значения? опознаёт УЗИ+регион? A/B `pro` vs `flash`;
-  подтвердить model IDs (`models.list()`). Это закрывает §18 «Gemini-спайк».
-- **Посев словаря `reason_code` + golden-set** из harvest (полная сшивка пар медиа↔вердикт — работа
-  этой/след. фазы; в переписке ~65 прямых пар + больше без reply-связи).
+## Конвейер-1 РАЗБИТ на 4 подфазы (2026-07-03, согласовано владельцем)
+Build-map Конвейера-1 монолитом запрещён (`dev-design` §9) → 4 подфазы, каждая = свой цикл:
+- **1а · Фундамент «зрение+захват+хранилище»** — **DESIGN DONE 2026-07-03** →
+  `docs/development/plans/2026-07-03-conduit-1a-vision-capture-design.md`. NEXT = **Plan 1а**.
+- **1б · Мозг менеджера** — разнос `call_bot.managers`→`staff`/`lab_partners`/`doctor_partners`/`nurses`(+M2M)
+  + реестр партнёров; унификация 2 нормализаторов на `SurfaceConfig`; `conductor.md`; surface
+  `MANAGER_ANALYSES`; тонкий `manager-operator`. (`managers`-разнос ПЕРЕНЕСЁН сюда из 1а — нужен там, где
+  читаются имена/маршрутизация; в 1а зависимости нет.)
+- **1в · Продюсер (D1–D4)** — паспорт-зрение, идентификация A/B, dispatch; порты `libs/lab_link` (первый
+  кросс-проектный вызов — ПЕРЕНЕСЁН сюда из общего build-map, раньше = YAGNI); `send_to_lab`/`link_by_passport`/
+  `set_switch_program`; переписать 🧪-продюсер.
+- **1г · Приём + Q&A + анализ-данные** — lab-события→фолд, отклонения/цвета/💬-бейдж, композер §5,
+  `deliver_to_topic`; §9А(в) анализ-данные (`record_analysis`/`Slot.parameters` + `unit`/`reference_range`-
+  как-в-бланке/`lab_source`/`ref_version`/`extraction_confidence`, FHIR-форма из `fhir.resources`).
+- golden-set/`reason_code` — в Post-work каждой подфазы, не отдельной подфазой.
+
+## NEXT — Конвейер-1а · Plan (fresh `/clear`'d сессия: `process.md` → `dev-plan`)
+**Design 1а:** `docs/development/plans/2026-07-03-conduit-1a-vision-capture-design.md` (READ FIRST, весь).
+1а = невидимый фундамент (UI менеджера НЕ трогаем): порт `VisionReader`+Gemini/Claude-адаптеры за
+неизменным `read_file`; `files`+тотальный захват; Google-Drive-архив (папка-на-девушку); транзитный GCS
+для крупного видео; `llm_usage`; вынос `video_frames.py`→`libs/vision/`.
+
+**Спайк ВЫПОЛНЕН (де-риск §7 закрыт, `others/gemini_spike.py`):** `models.list()` → `gemini-3.1-pro-preview`
++ `gemini-3.5-flash` подтверждены; мед-PDF читаются, SAFETY НЕ блокирует (`OFF`); УЗИ-видео flash — регион+
+таймкоды+оверлей нативно. НЕ покрыто (must-test в 1а Execute на LAB): глубокая многострочная панель
+(CBC/гормоны+нормы) + длинный 8–14-мин 1-ГБ клип через GCS→`gs://`.
+
+**context7-verified (не по памяти):** Vertex — крупные файлы ТОЛЬКО `gs://` (Files API там нет) → GCS-транзит
+обязателен; Drive `googleapiclient` СИНХРОННЫЙ → `asyncio.to_thread`.
+
+**Открытые пункты для Plan (не для владельца):**
+1. Точный inline-порог Gemini (payload ~20 МБ?) — где граница inline vs `gs://`.
+2. `db/migrate.py` берёт ли НОВЫЙ namespace `conduit` (или мелкая правка раннера) — PK `(namespace,filename)`.
+3. Точная сегодняшняя video-ветка `lab_intake_service.py` (montage-then-read vs pass-through) — от неё
+   объём ревайра (frames→фолбэк-only).
+4. Как `read_file`/`_run` резолвит `FileRef` из захвата (по эхнутому `file_id` / последнему файлу `send`).
+5. context7 FULL API sweep (feedback): genai `generate_content` (errors/finish_reason/usage_metadata) +
+   Drive + `google-cloud-storage` — не только happy-path.
+
+**Предусловия владельца (к Execute — владелец делает СЕЙЧАС):** 2 Shared Drive (prod+dev) + SA
+`gemini-reviewer-sa@biotexcom-ai.iam.gserviceaccount.com` участником (Контент-менеджер) + Drive API enabled;
+2 GCS-бакета (prod+dev) + тот же SA (Storage Object Admin). Владелец пришлёт 2 `folder_id` + 2 имени бакета
+→ в `.env`/`.env.test` (`DRIVE_ROOT_FOLDER_ID`, `GCS_STAGING_BUCKET`). НИЧЕГО в git.
 
 ## LOCKED (from the foundation — do NOT re-litigate; read the doc for the why)
 Read `2026-07-02-conduit-0-foundation-design.md` in full. Headlines:
@@ -213,6 +242,6 @@ Read `2026-07-02-conduit-0-foundation-design.md` in full. Headlines:
 - **Использование:** реальные файлы → Gemini-спайк; переписка → заточка мозгов + слабые
   места; golden-set → оценка.
 
-`NEXT:` **Конвейер-1 · Анализы Design** (fresh session, `dev-design`). harvest ГОТОВ (корпус на LAB
-`others/harvest/data/`, 2000 msgs / 29 ГБ, roles.json размечен) — для Gemini-спайка + посева
-golden-set/reason_code.
+`NEXT:` **Конвейер-1а · Plan** (fresh session, `dev-plan`). Design 1а готов
+(`2026-07-03-conduit-1a-vision-capture-design.md`); спайк выполнен (`others/gemini_spike.py`); открытые
+пункты для Plan + предусловия владельца — см. «## NEXT — Конвейер-1а · Plan» выше.
