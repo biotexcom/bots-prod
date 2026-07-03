@@ -143,3 +143,23 @@ def test_surface_members() -> None:
         "document_reader",
         "qa",
     }
+
+
+def test_llm_provider_values() -> None:
+    from libs.models.enums import LlmProvider
+
+    assert LlmProvider.GEMINI.value == "gemini"
+    assert LlmProvider.CLAUDE.value == "claude"
+
+
+def test_file_source_values() -> None:
+    from libs.models.enums import FileSource
+
+    assert {s.value for s in FileSource} == {"lab", "manager", "doctor", "harvest"}
+
+
+def test_file_category_default_and_members() -> None:
+    from libs.models.enums import FileCategory
+
+    assert FileCategory.UNCLASSIFIED.value == "unclassified"
+    assert "ultrasound_video" in {c.value for c in FileCategory}

@@ -29,6 +29,37 @@ class Surface(StrEnum):
     QA = "qa"
 
 
+class LlmProvider(StrEnum):
+    """Which LLM vendor served a call. Stored as text in call_bot.llm_usage."""
+
+    GEMINI = "gemini"
+    CLAUDE = "claude"
+
+
+class FileSource(StrEnum):
+    """Which surface an inbound file arrived through. Stored as text in
+    call_bot.files.source (conduit total-capture, foundation §10)."""
+
+    LAB = "lab"
+    MANAGER = "manager"
+    DOCTOR = "doctor"
+    HARVEST = "harvest"
+
+
+class FileCategory(StrEnum):
+    """What a captured file IS. Stored as text in call_bot.files.category. In
+    Conveyor-1a every row is written as UNCLASSIFIED; the remaining members are
+    ready for the later Gemini-Flash per-file classifier (foundation §10)."""
+
+    UNCLASSIFIED = "unclassified"
+    PASSPORT = "passport"
+    ANALYSIS_FORM = "analysis_form"
+    CONCLUSION = "conclusion"
+    ULTRASOUND_VIDEO = "ultrasound_video"
+    RECEIPT = "receipt"
+    OTHER = "other"
+
+
 class BloodType(StrEnum):
     """Blood type values stored in contacts."""
 
