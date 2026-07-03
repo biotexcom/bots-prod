@@ -29,6 +29,9 @@ The Conveyor-1 build-map as a monolith is forbidden (`dev-design` §9) → 4 sub
   + partner registry; unify the 2 normalizer subclasses onto `SurfaceConfig`; `conductor.md`; surface
   `MANAGER_ANALYSES`; a thin `manager-operator`. (The `managers` split is moved here from 1a — it is needed
   where partner names / routing are read; 1a has no dependency on it.)
+  **+ cleanup (owner 2026-07-03, owner-proposal #2): enum-type the 1a boundaries** — `FileRecord.category`/
+  `.source` → `FileCategory`/`FileSource` validated in `file_record_from_row`; `LlmUsageRecorder.record`
+  provider/surface/purpose → enums (+ a small `LlmPurpose`). `StrEnum` = `str` → zero DB churn.
 - **1c · Producer (D1–D4)** — passport vision, identity A/B match, dispatch; `libs/lab_link` ports (the first
   cross-project call — moved here from the shared build-map; earlier = YAGNI); `send_to_lab` /
   `link_by_passport` / `set_switch_program`; rewrite the 🧪 producer.
@@ -43,7 +46,9 @@ The Conveyor-1 build-map as a monolith is forbidden (`dev-design` §9) → 4 sub
   PARKS + is retried by the intake poller (the file is not lost — `telegram_file_id` remains). RELATED
   code-review finding (F1): the lab `read_file` path rebuilds `FileRef` from the row with `local_path=None`,
   so on the failed turn NEITHER eye can read it — the true "no-GCS → read the local disk copy" fallback needs
-  either the row to persist a local path OR this re-upload job. Design it here.
+  either the row to persist a local path OR this re-upload job. Design it here. **While reworking `FileRef`
+  here, also settle owner-proposal #3: `FileRef.size` is unused + fabricates `0` on the DB path → drop it or
+  make it `int | None`.**
   **+ Vision infra-error escalation to the error topic (owner-decided 2026-07-03 — a MUST before the big-bang
   deploy):** build the full agreed spec in "## ⚠️ Owner — proposals" item 1 (shared vision-layer
   `DocumentFacts.infra_error` cause + the 4-line message taxonomy + throttle via Redis `SET nx ex`, key
@@ -100,26 +105,36 @@ creds (deep panel + 8–14 min `gs://` clip + Claude-fallback path) — carry in
      and throttle do not conflict).
    - **Interval = 1 hour** (`ex=3600`), consistent with the existing intake throttle (owner chose 1h over 20m).
    - Plus a per-surface kill-switch (foundation §11-12).
-2. **[MED] Enum-typed boundaries.** The new `LlmProvider`/`FileSource`/`FileCategory` StrEnums are passed as
-   raw `str` at every port/model/recorder seam. Type them (esp. `FileRecord.category`/`.source`, validated in
-   `file_record_from_row`; a small `LlmPurpose` for the `purpose` magic string). `StrEnum` is `str` → zero DB
-   churn; `file_record_from_row` becomes the validation gate.
-3. **[LOW] `FileRef.size` is unused** and on the DB path fabricates `0` from a NULL `size_bytes` → drop it
-   (or make `int | None`).
-4. **[LOW] `DocumentFacts.unreadable()` factory** — 9 duplicated `DocumentFacts(doc_type="unreadable", …)`
-   sites across the 3 vision files → a classmethod + a hoisted `_UNREADABLE` constant.
-5. **[advisory] aiohttp CVEs** — pip-audit reports 11 CVEs in `aiohttp 3.13.5` (fix ≥ `3.14.1`), PRE-EXISTING
-   transitive (via aiogram), NOT introduced by 1a. Bump with aiogram-compat testing as a pre-deploy step for
-   the Conveyor-1 big-bang.
-6. **F7 (carried from Execute)** — keep hashing 1 GB videos on the fire-and-forget intake path now
-   (`content_hash` for the FUTURE dedup, never yet READ) vs defer the hash until the dedup feature exists.
+2. **[MED — DECIDED 2026-07-03 → fold into Conveyor-1b as a cleanup step] Enum-typed boundaries.** The new
+   `LlmProvider`/`FileSource`/`FileCategory` StrEnums are passed as raw `str` at every port/model/recorder
+   seam. Type them (esp. `FileRecord.category`/`.source`, validated in `file_record_from_row`; a small
+   `LlmPurpose` for the `purpose` magic string). `StrEnum` is `str` → zero DB churn; `file_record_from_row`
+   becomes the validation gate. Lands naturally in 1b (which already unifies the normalizers onto
+   `SurfaceConfig` and reworks the managers/enum surface).
+3. **[LOW — DECIDED 2026-07-03 → fold into Conveyor-1g] `FileRef.size` is unused** and on the DB path
+   fabricates `0` from a NULL `size_bytes` → drop it (or make `int | None`). Decide it in 1g, where `FileRef`
+   is already reworked for the true no-GCS local-read fallback (`local_path`).
+4. **[LOW — DECIDED 2026-07-03 → fold into Conveyor-1g together with #1] `DocumentFacts.unreadable()` factory**
+   — 9 duplicated `DocumentFacts(doc_type="unreadable", …)` sites across the 3 vision files → a classmethod +
+   a hoisted `_UNREADABLE` constant. Do it in the same 1g pass as #1 (which already touches `DocumentFacts`
+   and all 9 construction sites to add `infra_error`).
+5. **[advisory — DONE 2026-07-03, commit `57fcb7fb`] aiohttp CVEs cleared.** The 11 `aiohttp 3.13.5` CVEs
+   were blocked by aiogram 3.27's `aiohttp<3.14` cap → bumped aiogram 3.27→3.29.1 (relaxes to `aiohttp<3.15`)
+   + aiohttp→3.14.1. pip-audit now clean; full suite green (5435✓); `/mock-sync` clean; aiogram 3.28/3.29
+   breaking-change review = only `EditMessageText.text` optional (no code impact).
+6. **F7 (carried from Execute) — DECIDED 2026-07-03: KEEP hashing.** `content_hash` (SHA-256) stays on the
+   intake path (streamed, off-loop, no memory pressure). Owner has a concrete future need: detect a REPEATED
+   video (a patient re-sending the same "taking my meds" clip to fake compliance) — `content_hash` gives
+   instant byte-identical match, and keeping it from day 1 avoids a later backfill of thousands of clips.
+   **Honest boundary (roadmap note):** `content_hash` catches ONLY a byte-identical re-send; a re-encoded /
+   re-filmed "similar" video has different bytes → needs a PERCEPTUAL video hash (pHash/TMK — compare the
+   picture, not the bytes). That perceptual-match capability is a separate, heavier FUTURE feature; log it as
+   a roadmap item when the "medication-adherence video / repeated-clip" feature is designed.
 7. **PyCharm lint sub-step** — `mcp__ide__getDiagnostics` MCP was unavailable this session, so `/lint` ran
    ruff + mypy only. Re-run PyCharm diagnostics on the 1a diff when the IDE MCP is available.
-8. **Stale citation in an owner-governed rule** — `.claude/rules/dependency-injection.md` §15 cites the now
-   deleted `2026-07-03-conduit-1a-vision-capture-design.md`. The rule TEXT is still correct (GeminiVisionReader
-   is shipped WITH a provider); only the filename is a dangling link (git log / the system spec is the source).
-   Left untouched (owner-governed, READ-ONLY) — repoint to `docs/system/libs/vision/vision-capture.md` or drop
-   the citation if you wish.
+8. **[DONE 2026-07-03 — owner-authorised one-line edit] Stale citation fixed.** `.claude/rules/
+   dependency-injection.md` §15 pointed at the deleted 1a design → owner explicitly authorised the single edit;
+   repointed to `docs/system/libs/vision/vision-capture.md`. No other change to the owner-governed rule.
 
 **Deviations from 1a design (justified, in git history):** `BlobStorageProvider` (name collision with the FSM
 `StorageProvider`); `vision_montage_*` events (montage left intake for the fallback); `intake_file(mime=…)`
