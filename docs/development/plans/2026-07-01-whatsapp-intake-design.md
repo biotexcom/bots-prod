@@ -218,3 +218,33 @@ finalized block-by-block with owner. No new program column; identity unification
 ## 8. Owner prerequisites (manual, not code)
 Meta Business Verification · fresh dedicated number (leaves the consumer app unless Coexistence) ·
 display-name approval · populate `source_id → program` per ad · UZ copy verified by managers.
+
+### 8.1 Meta setup — STATUS (owner-driven, updated 2026-07-03)
+Owner (Ruslan) прошёл ручную настройку Meta вместе с ассистентом:
+- ✅ **Business Verification** — уже была пройдена (рекламный бизнес-аккаунт BioTexCom).
+- ✅ **Meta App** создан (тип Business, use case «Общение с клиентами в WhatsApp»), **App ID = `1023064070097850`**.
+- ✅ **WABA** «BioTexCom» подключён.
+- ✅ **System User** `whats-main` (Admin) с назначенными активами (приложение + WABA, Полный доступ);
+  **постоянный токен** сгенерирован (срок «Никогда», права `whatsapp_business_messaging` +
+  `whatsapp_business_management` [+ `manage_app_solution`, `whatsapp_business_manage_events`]).
+- ✅ **Тестовый номер Meta** (авто-выданный) — используем для дев/`.env.test`.
+- ⏳ **Боевой номер +380** (украинский — осознанный выбор владельца, НЕ узбекский +998): регистрируется
+  **под запуск** (вместе с webhook + публикацией приложения), не заранее — чтобы не сжигать «рейтинг
+  качества». Detach из consumer-WhatsApp сделан.
+- ⏳ **Webhook** (URL нашего сервера + verify token) + **публикация приложения** + **Flows-форма** — на Execute.
+
+### 8.2 Env keys — ЗАРЕЗЕРВИРОВАНЫ (2026-07-03)
+Группа **`WHATSAPP__`** (→ будущий `WhatsAppConfig`, префикс в стиле `CALL__`) уже **добавлена в `.env`
+и `.env.test`** (пустые значения; `Settings.extra="ignore"` → не ломает запуск до подключения на Execute).
+Владелец вставит значения из своих заметок. Ключи:
+| Key | Прод (`.env`) | Дев (`.env.test`) |
+|---|---|---|
+| `WHATSAPP__ACCESS_TOKEN` | постоянный токен System User | **тот же** токен |
+| `WHATSAPP__WABA_ID` | WABA ID | тот же |
+| `WHATSAPP__PHONE_NUMBER_ID` | боевой +380 | **тестовый номер Meta** |
+| `WHATSAPP__APP_ID` | `1023064070097850` | тот же |
+| `WHATSAPP__APP_SECRET` | App Secret | тот же |
+| `WHATSAPP__VERIFY_TOKEN` | произвольная строка | та же |
+
+**Execute TODO:** объявить `WhatsAppConfig` (nested `WHATSAPP__`) в `libs/core/config.py` + провайдер; до этого
+ключи лежат «про запас». Токен — секрет (`.gitignore`, не в репозиторий, не в чат).
