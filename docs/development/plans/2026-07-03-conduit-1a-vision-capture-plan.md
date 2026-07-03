@@ -1289,8 +1289,13 @@ Every design change maps to a task; no orphan task.
   signature — verify against the installed package in T9); the code-side facts (StreamEvent has no
   tokens, LabSend has no contact_id, migrate namespace dict, get_libs_providers is manual) were verified
   by reading the actual source this session.
+- [x] GEMINI-REVIEW: ran on the plan + verbatim rules (2026-07-03, cost row in gemini-costs.csv, $0.158,
+  7 findings) — verified: `tokens_* → bigint` (applied), GCS-retry §4 tension (owner-decide #4), `llm_usage`
+  contact_id no-FK note (applied), orphan-GCS note (owner-confirm #6), `surface`-through-`read` confirmed;
+  1 refuted (`llm_usage id ambiguous` = artifact of a condensed review input — a verbatim re-run is the fix).
 
-**Gemini cross-vendor review (advisory):** RECOMMENDED at Execute-entry (this is a non-trivial
-foundation phase). Not run at Plan-close to avoid re-billing right before the owner reviews the plan +
-the five confirm items; run `gemini_review` on the finalized plan + the confirm-item resolutions at the
-start of Execute if the owner approves.
+**Gemini cross-vendor review — DONE (2026-07-03).** Ran `gemini_review` on the plan + verbatim rules +
+self-review; $0.158, 7 findings, all verified by evidence. Applied the confirmed ones (see the commit
+`763a4327` + owner-confirm block); surfaced the GCS-retry tension + orphan-GCS as owner decisions. Lesson:
+the run used a CONDENSED plan as input, which produced one false finding — the dev-plan §6 rule now mandates
+FULL verbatim input (a 4th enforced ledger gate GEMINI-REVIEW was added to `require-selfverify.sh`).
