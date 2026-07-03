@@ -36,15 +36,69 @@ The Conveyor-1 build-map as a monolith is forbidden (`dev-design` §9) → 4 sub
   `deliver_to_topic`; §9А(в) analysis data (`record_analysis` / `Slot.parameters` + `unit` /
   `reference_range`-as-printed / `lab_source` / `ref_version` / `extraction_confidence`, FHIR form from
   `fhir.resources`).
+  **+ GCS-failure reconciliation (moved here from 1a — owner 2026-07-03, folds with the linking copy+delete):**
+  a background job that (a) re-uploads `files` rows left with `gs_uri=NULL` after a GCS-upload failure
+  (crash/outage between `capture`'s insert and `set_gs_uri`, or a swallowed `GoogleAPIError`/`GoogleAuthError`)
+  and (b) reaps orphan GCS objects whose row never got a `gs_uri`. Until then a GCS-upload-failed file simply
+  PARKS + is retried by the intake poller (the file is not lost — `telegram_file_id` remains). RELATED
+  code-review finding (F1): the lab `read_file` path rebuilds `FileRef` from the row with `local_path=None`,
+  so on the failed turn NEITHER eye can read it — the true "no-GCS → read the local disk copy" fallback needs
+  either the row to persist a local path OR this re-upload job. Design it here.
 - golden-set / `reason_code` seeding is folded into each sub-phase's Post-work, not a separate sub-phase.
 
 ## Conveyor-1a checklist
 - [x] Design · commit `05b69c33` (+ `26d7cc2a` DI §15 reconciliation)
 - [x] Plan · commit `8430c727`
-- [ ] Execute · commit `<hash>`
+- [x] Execute · commits `63590156` … `b802afd9` (16 TDD tasks + owner decisions + code-review fixes)
 - [ ] Post-work · commit `<hash>`
 
-## NEXT — Conveyor-1a · Execute (fresh `/clear`'d session: `process.md` → `dev-execute`)
+## NEXT — Conveyor-1a · Post-work (fresh `/clear`'d session: `process.md` → `dev-post-work`)
+
+**Execute is DONE.** 16 TDD tasks on `master` (commits `63590156` … `9bb32c6f`) + owner decisions
+(`495254ea`) + code-review fixes (`b802afd9`), one green commit per task. NOT deployed, NOT pushed.
+Full `pytest tests/` = **5428 passed, 1 xfailed, 0 failed**. Ledger: `docs/development/ledger.md`.
+
+**What shipped (the invisible 1a foundation):** `VisionReader` port + `FileRef`; `GeminiVisionReader`
+(native `gs://`, safety-off, `llm_usage` row, fallback signals) + `ClaudeVisionReader` fallback (Opus
+manager + ffmpeg montage, NO usage recording); `DocumentReaderService` on the port, resolving the `FileRef`
+by `ctx.file_id`; total capture (`FileCaptureService` → one `call_bot.files` row + one GCS blob per file,
+before the model); `LlmUsageRecorder` (Gemini-only); migration namespace `conduit` + `files` + `llm_usage`;
+lab intake rewired (captures every file; **video read Gemini-native, montage → fallback**; `mime` threaded);
+4 APP-scope providers in `get_libs_providers()`; old `DocumentReaderProvider` retired. Spec:
+`docs/system/libs/vision/vision-capture.md` (+ `intake.md` synced).
+
+**Owner decisions applied this session (2026-07-03):**
+1. Fixed the red drift-lock `test_skill_carries_gemini_wiring[dev-plan]` — sentinel → `"Gemini review"`
+   (dev-design keeps it advisory, dev-plan is MANDATORY; the old string is gone from dev-plan). The test is
+   NOT owner-governed; the skill file was untouched.
+2. **Claude usage is NOT tracked — only Gemini** is accounted (`ClaudeVisionReader` dropped the recorder).
+3. Orphan-GCS reconciliation + the true no-GCS local-read fallback → **moved into the 1d scope** above.
+
+**Code-review (workflow-backed, high) — 8 verified findings, all handled:** F2 poller doc-mime →
+`application/pdf`; F3 capture also catches `GoogleAuthError`; F4 unreadable = WARNING, not an error-topic
+page; F5 `BlobStorageProvider` sets its own ADC env (no resolution-order trap); F6/F8/F1 doc-corrected
+(Gemini usage only on a response; the vision semaphore is a flat module cap by design — no nesting, no
+deadlock; `FileRef.local_path` is None on the DB path → a GCS-upload-failed file parks + retries). F7
+(full-file `content_hash` on the intake path is design-mandated for the later dedup, but never yet READ) →
+**owner: decide** whether to keep hashing 1 GB videos on the fire-and-forget intake path or defer the hash
+until the dedup feature exists.
+
+**Post-work MUST do (`dev-post-work` chain):**
+- Run the gate chain: `/lint` → `/test-quality` → `/audit` (+ `/db-audit` if SQL warrants) →
+  `/pr-review-toolkit:review-pr`. Fix every finding.
+- **LAB acceptance with real GCP creds** (the deferred real-vision checks): a real Gemini read of a deep
+  multi-parameter panel (CBC/hormones + printed ranges) AND a long 8–14 min ~1 GB ultrasound clip via
+  `gs://` (the DOMINANT case) — verify natively read, `llm_usage` row + cost sane; the Claude fallback path
+  (empty/SAFETY → montage → Opus); real `files` rows + GCS objects on the dev bucket.
+- Golden-set / `reason_code` seeding folded into this Post-work (per the split plan).
+- Do NOT deploy `master`→`main` this phase (big-bang §17 — one deploy at the end of Conveyor-1).
+
+**Deviations (justified, in the ledger):** `BlobStorageProvider` (name collision with the FSM
+`StorageProvider`); `vision_montage_*` events (montage left intake); `intake_file(mime=…)` default.
+
+---
+
+### Execute reference (historical — Post-work orphan-sweep may trim)
 **1a design:** `docs/development/plans/2026-07-03-conduit-1a-vision-capture-design.md` (READ FIRST, all of it).
 **1a plan:** `docs/development/plans/2026-07-03-conduit-1a-vision-capture-plan.md` (16 TDD tasks — the
 build order; self-verify gate PASS). 1a = an invisible foundation (no manager UI): a `VisionReader` port +
@@ -256,7 +310,7 @@ Result: 2000 messages · 1328 files · 29 GB in `others/harvest/data/` (LAB, git
 74 ultrasound videos (29.5 GB). The full golden-set/stitching is done inside the phases. The how-to detail is
 in the harvest script + git log.
 
-`NEXT:` **Conveyor-1a · Execute** (fresh session, `dev-execute`). The 1a plan is ready
-(`2026-07-03-conduit-1a-vision-capture-plan.md`, 16 TDD tasks, self-verify PASS, commit `8430c727`); the 3
-open items are resolved and the discoveries + 5 owner-confirm items are in "## NEXT — Conveyor-1a · Execute"
-above. Owner should confirm the package layout (design §2.6 gate) + the 5 items before/at Execute start.
+`NEXT:` **Conveyor-1a · Post-work** (fresh session, `dev-post-work`). Execute is DONE (16 TDD tasks +
+owner decisions + code-review fixes on `master`, full suite green, NOT deployed). The Post-work briefing —
+the gate chain, the LAB real-vision acceptance checks, golden-set seeding, and the owner item F7
+(content_hash hashing) — is in "## NEXT — Conveyor-1a · Post-work" above.
