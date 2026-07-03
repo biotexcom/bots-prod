@@ -3,10 +3,10 @@
 Today's Opus-vision path, reached only when the Gemini primary returns
 `unreadable`. Reads the file from a local disk path (downloading the `gs://`
 object first if needed), montaging a `video/*` file into a single JPEG (the
-montage lives ONLY here now — Gemini reads video natively). `StreamEvent` carries
-no token counts, so the `llm_usage` row records tokens=0 (the row EXISTS →
-100 % "row-per-call"); real Claude token accounting is a documented follow-up
-(Clarify D5). A stream error / VideoExtractError → a structured `unreadable`.
+montage lives ONLY here now — Gemini reads video natively). Claude usage is NOT
+recorded to `llm_usage` — only the Gemini primary is accounted (owner decision
+2026-07-03; `StreamEvent` carries no token counts anyway). A stream error /
+VideoExtractError → a structured `unreadable`.
 """
 
 from __future__ import annotations
@@ -25,7 +25,6 @@ from libs.vision.frames import VideoExtractError, extract_montage
 
 if TYPE_CHECKING:
     from libs.llm.engine.claude_process_manager import ClaudeProcessManager
-    from libs.llm.usage import LlmUsageRecorder
     from libs.storage.blob import BlobStore
     from libs.vision.reader import FileRef
 
@@ -33,18 +32,11 @@ logger = structlog.get_logger(__name__)
 
 
 class ClaudeVisionReader:
-    __slots__ = ("_blob", "_manager", "_recorder")
+    __slots__ = ("_blob", "_manager")
 
-    def __init__(
-        self,
-        *,
-        manager: ClaudeProcessManager,
-        blob: BlobStore,
-        recorder: LlmUsageRecorder,
-    ) -> None:
+    def __init__(self, *, manager: ClaudeProcessManager, blob: BlobStore) -> None:
         self._manager = manager
         self._blob = blob
-        self._recorder = recorder
 
     async def read(
         self,
@@ -99,8 +91,6 @@ class ClaudeVisionReader:
                     with contextlib.suppress(OSError):
                         path.unlink()
 
-        await self._record(contact_id=contact_id, surface=surface)
-
         if error_text and not answer:
             logger.warning(
                 "vision_claude_stream_error", tid=telegram_id, error=error_text
@@ -134,17 +124,3 @@ class ClaudeVisionReader:
                 elif ev.kind == "error":
                     error_text = ev.text
         return answer, error_text
-
-    async def _record(self, *, contact_id: int | None, surface: str) -> None:
-        # StreamEvent exposes no token counts (Clarify D5) → tokens=0 row so the
-        # 100 % "row-per-call" invariant still holds; real accounting = follow-up.
-        logger.warning("llm_usage_claude_tokens_unavailable", surface=surface)
-        await self._recorder.record(
-            provider=LlmProvider.CLAUDE.value,
-            surface=surface,
-            contact_id=contact_id,
-            tokens_in=0,
-            tokens_out=0,
-            cost_usd=0.0,
-            purpose="vision_fallback",
-        )

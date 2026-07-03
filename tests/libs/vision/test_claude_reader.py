@@ -18,8 +18,7 @@ async def test_claude_fallback_reads_via_process_manager(tmp_path) -> None:
 
     mgr = AsyncMock(spec=ClaudeProcessManager)
     mgr.send.side_effect = _gen
-    recorder = AsyncMock()
-    reader = ClaudeVisionReader(manager=mgr, blob=AsyncMock(), recorder=recorder)
+    reader = ClaudeVisionReader(manager=mgr, blob=AsyncMock())
     facts = await reader.read(
         ref=FileRef(gs_uri="gs://b/k", mime="application/pdf", size=1, local_path=f),
         prompt="read",
@@ -28,8 +27,7 @@ async def test_claude_fallback_reads_via_process_manager(tmp_path) -> None:
         surface="lab_operator",
     )
     assert facts.doc_type == "passport"
-    recorder.record.assert_awaited_once()
-    assert recorder.record.call_args.kwargs["provider"] == "claude"
+    # Claude usage is NOT tracked — only Gemini writes llm_usage (owner, 2026-07-03).
 
 
 async def test_claude_fallback_montages_video(tmp_path, monkeypatch) -> None:
@@ -47,7 +45,7 @@ async def test_claude_fallback_montages_video(tmp_path, monkeypatch) -> None:
 
     mgr = AsyncMock(spec=ClaudeProcessManager)
     mgr.send.side_effect = _gen
-    reader = ClaudeVisionReader(manager=mgr, blob=AsyncMock(), recorder=AsyncMock())
+    reader = ClaudeVisionReader(manager=mgr, blob=AsyncMock())
     facts = await reader.read(
         ref=FileRef(gs_uri="gs://b/v", mime="video/mp4", size=1, local_path=v),
         prompt="read",
@@ -65,7 +63,7 @@ async def test_claude_fallback_downloads_when_no_local_path(tmp_path) -> None:
     mgr = AsyncMock(spec=ClaudeProcessManager)
     mgr.send.side_effect = _gen
     blob = AsyncMock()
-    reader = ClaudeVisionReader(manager=mgr, blob=blob, recorder=AsyncMock())
+    reader = ClaudeVisionReader(manager=mgr, blob=blob)
     facts = await reader.read(
         ref=FileRef(gs_uri="gs://b/k", mime="application/pdf", size=1, local_path=None),
         prompt="read",
@@ -86,7 +84,7 @@ async def test_claude_fallback_stream_error_is_unreadable(tmp_path) -> None:
 
     mgr = AsyncMock(spec=ClaudeProcessManager)
     mgr.send.side_effect = _gen
-    reader = ClaudeVisionReader(manager=mgr, blob=AsyncMock(), recorder=AsyncMock())
+    reader = ClaudeVisionReader(manager=mgr, blob=AsyncMock())
     facts = await reader.read(
         ref=FileRef(gs_uri="gs://b/k", mime="application/pdf", size=1, local_path=f),
         prompt="read",

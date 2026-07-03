@@ -4,7 +4,11 @@ from pathlib import Path
 
 import pytest
 
-_SENTINEL = "Independent Gemini review (advisory, optional)"
+# Both skills wire the cross-vendor review, but with different force: dev-design
+# keeps it "advisory, optional", dev-plan made it MANDATORY (owner, 2026-07-03).
+# The shared marker is the phrase common to both; the gemini_review tool + the
+# cost ledger below are the real wiring guards.
+_SENTINEL = "Gemini review"
 _SKILLS = [
     Path(".claude/skills/dev-design/SKILL.md"),
     Path(".claude/skills/dev-plan/SKILL.md"),

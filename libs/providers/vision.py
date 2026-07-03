@@ -70,7 +70,9 @@ class VisionProvider(Provider):
             session_store=None,  # memory-less one-shot (cfg.memory is False)
             pool=cfg.pool,
         )
-        fallback = ClaudeVisionReader(manager=manager, blob=blob, recorder=recorder)
+        # Claude fallback does NOT record llm_usage — only Gemini is accounted
+        # (owner decision 2026-07-03).
+        fallback = ClaudeVisionReader(manager=manager, blob=blob)
 
         return DocumentReaderService(
             primary=primary, fallback=fallback, files_repo=files_repo
