@@ -10,10 +10,11 @@ the queue/retry, and the invariants. English-only; never shipped as a skill.
 1. Resolve the lab by `chat.id`; ignore the board topic and the General topic.
 2. `LabRepository.by_thread(message_thread_id)` → the live send.
 3. Send not found / not `ARRIVED` → LAB1 `not_arrived_yet()` reply.
-4. `_extract_file` returns `(file_id, "photo"|"document"|"video")` — `video` →
-   `(message.video.file_id, "video")` (LAB2b; the refusal is gone). `None` is now
-   dead (the `F.photo|F.document|F.video` filter guarantees one), kept as a
-   defensive bare `return`.
+4. `_extract_file` returns `(file_id, "photo"|"document"|"video", mime)` (conduit-1a
+   added `mime`: `image/jpeg` for photo, `message.{document,video}.mime_type` else) —
+   `video` → `(message.video.file_id, "video", …)` (LAB2b; the refusal is gone).
+   `None` is now dead (the `F.photo|F.document|F.video` filter guarantees one), kept
+   as a defensive bare `return`. `mime` threads into capture / the Gemini read.
 5. photo/document/video + ARRIVED → resolve `LabIntakeService` LAZILY from the request
    container (`container.get(...)`, NOT a direct `FromDishka` param — the APP-scoped
    service fails loud on an empty bundle path, so a pre-arrival drop must not trigger
@@ -27,11 +28,15 @@ the queue/retry, and the invariants. English-only; never shipped as a skill.
   «collected» check. Its hands are the MCP tools `read_file` + `record_analysis`
   (+ `mark_collected`); `tools=""` (no SDK built-ins). STATE/HISTORY are rebuilt
   from the DB snapshot each call (no SDK resume — the $200/mo budget).
-- **VISION — document-reader (Opus, `Surface.DOCUMENT_READER`, vision-on):** reads
-  the file at a scratch path → structured facts as text. Never judges/slots. For an
-  ultrasound video it reports the **region(s)** the frames show (pelvis · abdomen ·
-  kidneys + bladder · thyroid · breast) or "ultrasound, region unclear" — the input
-  the operator (denied `Read`) needs to pick the specific `us_*` slot (LAB2d).
+- **VISION — `DocumentReaderService` behind a `VisionReader` port (conduit-1a):**
+  `read_file` resolves the file from `ctx.file_id` (a `files`-row lookup, NOT a
+  scratch path in the prompt) and reads it via `GeminiVisionReader` (primary, reads
+  the `gs://` archive natively) with a `ClaudeVisionReader` fallback (the old Opus
+  document-reader manager + the ffmpeg montage). Never judges/slots. For an
+  ultrasound video it reports the **region(s)** shown (pelvis · abdomen · kidneys +
+  bladder · thyroid · breast) or "ultrasound, region unclear" — the input the
+  operator (denied `Read`) needs to pick the specific `us_*` slot (LAB2d). Full
+  technical detail: `docs/system/libs/vision/vision-capture.md`.
 - **CODE — `lab/services/slotting.py` (pure, no I/O):** freshness, duplicate/replace,
   the per-file `FileVerdict`, completeness. The determinism guarantee; property +
   mutation tested.
@@ -50,7 +55,8 @@ worth the flagship; revisit against the $200/mo Agent-SDK pool after deploy).
 ## 3. Orchestration — `lab/services/lab_intake_service.py`
 
 `intake_file(*, send_id, file_id, file_kind, group_id, thread_id, operator_id,
-reply_message_id=None, attempt=0) -> bool`:
+mime="application/octet-stream", reply_message_id=None, attempt=0) -> bool`
+(conduit-1a added `mime`):
 1. `_ensure_reply` — post the placeholder reply in the topic, or edit the existing
    one (poller re-run). **Photo/PDF:** `uploading()` → `bot.get_file(file_id)` →
    `bot.download(file, …)` (writes the /tmp scratch) → `recognizing()`. When the
@@ -61,18 +67,25 @@ reply_message_id=None, attempt=0) -> bool`:
    removed in LAB2c (dev now runs a local Bot API server like prod):
    `video_uploading()` → `bot.get_file(file_id)` (the local server returns an
    absolute on-disk `file_path` on the shared volume — no byte streaming) →
-   `video_checking()` → `extract_montage(local_file)` (one contact-sheet JPEG;
-   emits `lab_video_extract_started`/`_completed` with the montage byte size). The
-   montage path is the operator INPUT; the stored `file_id` stays the VIDEO's.
+   `video_checking()`. **conduit-1a: the video is NO LONGER montaged at intake** —
+   Gemini reads the `gs://` object natively (the montage moved to the
+   `ClaudeVisionReader` fallback). The stored `file_id` stays the VIDEO's.
+1a. **Total capture (conduit-1a, code seam, BEFORE the operator):** `intake_file`
+   calls `FileCaptureService.capture(local_path=<video local_file | photo/doc
+   scratch>, file_id, source=FileSource.LAB, contact_id=None, created_by=operator_id,
+   mime=…)` — one `call_bot.files` row + one GCS blob per file, unconditionally
+   (`files.contact_id` is NULL at lab intake — `LabSend` is passport-keyed). See
+   `docs/system/libs/vision/vision-capture.md`.
 2. `_ensure_header` — post the N/M header message once (persisted surgically via
    `jsonb_set` on `snapshot.header_message_id`, so a concurrent `record_analysis`
    write is never clobbered); start the best-effort walking-dots `HeaderAnimator`.
 3. `_run_operator` — run the operator with `ToolContext(surface=LAB_OPERATOR,
-   container=self._container = the APP parent, file_kind=<the seam's file kind>)`
-   (LAB2d: `file_kind` is the deterministic carrier the УЗИ gate keys on); the prompt
-   carries the STATE
-   (passport name, today, filled/missing panel) and the INPUT (the scratch path +
-   the telegram `file_id` to echo back to `record_analysis`). `contextlib.aclosing`
+   container=self._container = the APP parent, file_kind=<the seam's file kind>,
+   file_id=<the telegram file_id>)` (LAB2d: `file_kind` is the deterministic carrier
+   the УЗИ gate keys on; conduit-1a: `file_id` is how `read_file` resolves the
+   captured `FileRef`). The prompt carries the STATE (passport name, today,
+   filled/missing panel) and the INPUT — conduit-1a: it names the `file_id` and tells
+   the operator to `read_file` (NO scratch path embedded anymore). `contextlib.aclosing`
    on the stream.
 4. After the operator run, read the snapshot and look for the file's `FileTrail`
    entry FIRST. If it exists the file IS slotted (even if a non-terminal `error`
@@ -91,8 +104,9 @@ reply_message_id=None, attempt=0) -> bool`:
    `_park_unexpected` (best-effort `enqueue(category=transient)` + `queued_line()`,
    each suppressed), return `False`. `intake_file` therefore NEVER raises into its
    supervising caller; the poller retries and dead-letters at `MAX_ATTEMPTS`.
-7. `finally` — stop the animator; delete the scratch file AND (video) the montage
-   JPEG AND the shared-volume video (best-effort, `OSError` suppressed). A
+7. `finally` — stop the animator; delete the scratch file AND the shared-volume
+   video/photo copy (best-effort, `OSError` suppressed; conduit-1a: no montage is
+   created at intake, so there is no montage JPEG to clean here). A
    `VideoExtractError` (or any error) falls through the existing `except Exception`
    catch-all → parked for retry (the video branch never raises into its caller).
 
@@ -171,11 +185,17 @@ renders go through `force_uz()` (hard-UZ).
 `TopicGroupGuard` already gates the lab group (operator-or-owner). Intake rides the
 existing handler — no new guard. **Video is now accepted** (the LAB2 refusal
 `send_photo_not_video()` is removed): the video branch in `intake_file` acquires the
-file via `bot.get_file` (on-disk path, local server), extracts ONE ffmpeg montage,
-and runs the EXISTING operator/`read_file`/slotting pipeline with the montage as
-input. The ultrasound sub-slots (surrogate 5, donor 2) are filled by photo OR video.
+file via `bot.get_file` (on-disk path, local server) and **captures the RAW video**
+(conduit-1a — Gemini reads the `gs://` object natively, no montage at intake), then
+runs the operator/`read_file`/slotting pipeline. The ultrasound sub-slots (surrogate
+5, donor 2) are filled by photo OR video.
 
-### 9a. Frame pipeline — `libs/vision/frames.py`
+### 9a. Frame pipeline — `libs/vision/frames.py` (conduit-1a: the FALLBACK path only)
+
+**conduit-1a moved the montage out of intake:** the Gemini primary reads video
+natively, so `extract_montage` now runs ONLY inside the `ClaudeVisionReader`
+fallback (`libs/vision/claude_reader.py`) when the primary returns `unreadable`.
+The arg/timeout mechanics below are unchanged (a pure move — Task 5).
 
 `build_ffmpeg_args(in, out, *, frames=FRAME_COUNT, max_edge=MAX_FRAME_EDGE)` is a
 PURE injection-safe arg LIST (no shell): `mpdecimate` (drop near-dupe frames — an
@@ -248,15 +268,18 @@ the app reads the on-disk `file_path` directly; the server runs as `user 1001:10
 - **Transport down** (the local server itself) = the WHOLE bot is silent (it is the
   only transport now) — NOT a queue case; recovery is `restart: unless-stopped` +
   the container healthcheck. Nothing the app can do.
-- **Processing failure** (get_file / ffmpeg / vision) with transport UP → the
-  EXISTING LAB2 park/retry: `VideoExtractError` falls to the `except Exception`
-  catch-all → enqueued (`file_kind="video"`, `file_queued` event, `⏳ queued` line),
-  the poller re-runs the video branch (re-`get_file` re-downloads, re-extract),
-  `dead` at the cap. The intake catch-all still guarantees «never lose the file,
-  never freeze the reply».
+- **Processing failure** (get_file / vision) with transport UP → the EXISTING LAB2
+  park/retry: an error falls to the `except Exception` catch-all → enqueued
+  (`file_kind="video"`, `file_queued` event, `⏳ queued` line), the poller re-runs the
+  video branch (re-`get_file` re-downloads; conduit-1a re-derives `mime` from
+  `file_kind` via `_MIME_BY_KIND`), `dead` at the cap. The intake catch-all still
+  guarantees «never lose the file, never freeze the reply». (conduit-1a: a GCS-upload
+  failure inside capture does NOT park — the `files` row survives with `gs_uri=NULL`
+  and the Claude fallback reads the local path.)
 - **Disk hygiene (LAB2c — all file types):** the per-file `finally` deletes the
-  montage + the shared-volume server copy of EVERY processed file (video, photo,
-  PDF) best-effort; `lab/services/lab_orphan_sweep.py::prune_orphan_files` (the
+  shared-volume server copy of EVERY processed file (video, photo, PDF) best-effort
+  (conduit-1a: no montage is created at intake to clean);
+  `lab/services/lab_orphan_sweep.py::prune_orphan_files` (the
   `lab-orphan-sweep` ScheduledJob, every 30 min, skipped when no local server)
   prunes orphans of ANY type a crash or a dead-lettered row leaves behind so the
   volume never fills. The sweep root is configurable via `LAB__BOT_API_WORK_DIR`
@@ -291,21 +314,26 @@ deviations in LAB3, and no irreversible action is taken in the lab.
 `lab_events` DB types: `analysis_slotted`, `analysis_rejected` (the not-an-ultrasound
 outcome reuses `analysis_rejected` — no new DB type), `file_queued`, `collected`.
 Structlog events + keys: see `docs/system/apps/lab/logging-events.md` (intake service /
-poller / handler sections). LAB2b adds `lab_video_extract_started` /
-`lab_video_extract_completed` (montage byte size only — NEVER raw frames/bytes) and
-`lab_orphan_sweep_started` / `lab_orphan_sweep_completed` (+ `lab_orphan_sweep_unlink_failed`). Per-file flow carries
+poller / handler sections). conduit-1a: the montage events moved out of intake into
+the Claude fallback reader as `vision_montage_started` / `vision_montage_completed`
+(`libs/vision/claude_reader.py`; montage byte size only — NEVER raw frames/bytes);
+the intake service adds the total-capture `file_captured` event. `lab_orphan_sweep_started`
+/ `lab_orphan_sweep_completed` (+ `lab_orphan_sweep_unlink_failed`). Per-file flow carries
 `flow_run_id`; behavioural capture is inherited from `BehaviourLogMiddleware`. Raw
 bytes are NEVER logged (facts summary + parse flag only); PII (name) is logged in
 full per the project exception.
 
 ## 12. Tests + budget
 
-Default suite mocks `DocumentReaderService` + `extract_montage`; the real-Opus bank
-is opt-in (`@pytest.mark.vision`) and the real-ffmpeg case is opt-in
+Default suite mocks `DocumentReaderService` + `FileCaptureService` (conduit-1a:
+`extract_montage` is no longer patched at the lab-intake seam — the montage moved to
+the Claude fallback, tested in `tests/libs/vision/test_claude_reader.py`); the
+real-Opus bank is opt-in (`@pytest.mark.vision`) and the real-ffmpeg case is opt-in
 (`@pytest.mark.video`) — both excluded via `-m 'not vision and not video'`. `scripts/
-probe_lab_document_reader.py` is the manual probe. A video costs the same $200/mo
-Agent-SDK pool as a photo (one Opus vision read of the montage + one operator turn) —
-check the Usage "Agent SDK" line after the FRAME_COUNT probe loop AND after deploy.
+probe_lab_document_reader.py` is the manual probe. conduit-1a: the DOMINANT cost is
+now a Gemini vision read (separate GCP bill, `call_bot.llm_usage`), with the Claude
+fallback drawing the $200/mo Agent-SDK pool only when the primary is unreadable —
+check the Usage "Agent SDK" line + `llm_usage` after the acceptance run AND deploy.
 **Do NOT deploy `master`→`main` this phase** (treatment.md / analyses.md brains are
 changed-but-unwired, reuse §8); the prod `logOut` transport migration is a separate,
 owner-gated step AFTER post-work (`scripts/migrate_to_local_bot_api.md`).

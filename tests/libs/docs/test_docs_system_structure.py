@@ -87,6 +87,7 @@ def test_libs_mirror_files_present() -> None:
         "middleware/feature/group-guard.md",
         "models/laboratory-role.md",
         "topics/topic-service.md",
+        "vision/vision-capture.md",
     ):
         assert (_LIBS / rel).is_file(), f"missing docs/system/libs/{rel}"
 
