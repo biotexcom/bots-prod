@@ -39,30 +39,35 @@ Build-map Конвейера-1 монолитом запрещён (`dev-design`
 ## NEXT — Конвейер-1а · Plan (fresh `/clear`'d сессия: `process.md` → `dev-plan`)
 **Design 1а:** `docs/development/plans/2026-07-03-conduit-1a-vision-capture-design.md` (READ FIRST, весь).
 1а = невидимый фундамент (UI менеджера НЕ трогаем): порт `VisionReader`+Gemini/Claude-адаптеры за
-неизменным `read_file`; `files`+тотальный захват; Google-Drive-архив (папка-на-девушку); транзитный GCS
-для крупного видео; `llm_usage`; вынос `video_frames.py`→`libs/vision/`.
+неизменным `read_file`; `files`+тотальный захват; **GCS-архив** (папка = префикс ключа `contact_{id}/`;
+Gemini читает `gs://` ПРЯМО из архива — единый склад, без отдельного stage/inline); `llm_usage`; вынос
+`video_frames.py`→`libs/vision/`.
+**ПЕРЕСМОТР Drive→GCS 2026-07-03:** Workspace-домен Biotexcom блокирует внешний SA в Общем диске → Drive
+ВЫКИНУТ. GCS без барьера (IAM проекта) + Vertex читает `gs://` прямо + lifecycle **Standard→Coldline(≥90д)→
+Archive(≥365д)** (~$1–4/мес·ТБ, приёмочное чтение в Standard бесплатно). Убраны: Drive-адаптер,
+`drive_folders`, inline-порог, транзитный staging.
 
 **Спайк ВЫПОЛНЕН (де-риск §7 закрыт, `others/gemini_spike.py`):** `models.list()` → `gemini-3.1-pro-preview`
 + `gemini-3.5-flash` подтверждены; мед-PDF читаются, SAFETY НЕ блокирует (`OFF`); УЗИ-видео flash — регион+
 таймкоды+оверлей нативно. НЕ покрыто (must-test в 1а Execute на LAB): глубокая многострочная панель
-(CBC/гормоны+нормы) + длинный 8–14-мин 1-ГБ клип через GCS→`gs://`.
+(CBC/гормоны+нормы) + длинный 8–14-мин 1-ГБ клип через `gs://`.
 
-**context7-verified (не по памяти):** Vertex — крупные файлы ТОЛЬКО `gs://` (Files API там нет) → GCS-транзит
-обязателен; Drive `googleapiclient` СИНХРОННЫЙ → `asyncio.to_thread`.
+**context7-verified (не по памяти):** Vertex — крупные файлы ТОЛЬКО `gs://` (Files API там нет); Google-
+клиенты (`google-cloud-storage`) СИНХРОННЫЕ → `asyncio.to_thread`.
 
 **Открытые пункты для Plan (не для владельца):**
-1. Точный inline-порог Gemini (payload ~20 МБ?) — где граница inline vs `gs://`.
-2. `db/migrate.py` берёт ли НОВЫЙ namespace `conduit` (или мелкая правка раннера) — PK `(namespace,filename)`.
-3. Точная сегодняшняя video-ветка `lab_intake_service.py` (montage-then-read vs pass-through) — от неё
+1. `db/migrate.py` берёт ли НОВЫЙ namespace `conduit` (или мелкая правка раннера) — PK `(namespace,filename)`.
+2. Точная сегодняшняя video-ветка `lab_intake_service.py` (montage-then-read vs pass-through) — от неё
    объём ревайра (frames→фолбэк-only).
-4. Как `read_file`/`_run` резолвит `FileRef` из захвата (по эхнутому `file_id` / последнему файлу `send`).
-5. context7 FULL API sweep (feedback): genai `generate_content` (errors/finish_reason/usage_metadata) +
-   Drive + `google-cloud-storage` — не только happy-path.
+3. Как `read_file`/`_run` резолвит `FileRef` из захвата (по эхнутому `file_id` / последнему файлу `send`).
+4. context7 FULL API sweep (feedback): genai `generate_content` (errors/finish_reason/usage_metadata) +
+   `google-cloud-storage` (put/get/lifecycle) — не только happy-path.
 
-**Предусловия владельца (к Execute — владелец делает СЕЙЧАС):** 2 Shared Drive (prod+dev) + SA
-`gemini-reviewer-sa@biotexcom-ai.iam.gserviceaccount.com` участником (Контент-менеджер) + Drive API enabled;
-2 GCS-бакета (prod+dev) + тот же SA (Storage Object Admin). Владелец пришлёт 2 `folder_id` + 2 имени бакета
-→ в `.env`/`.env.test` (`DRIVE_ROOT_FOLDER_ID`, `GCS_STAGING_BUCKET`). НИЧЕГО в git.
+**Предусловия владельца (к Execute — владелец делает СЕЙЧАС):** 2 GCS-бакета `clinic-bot-files-prod` +
+`clinic-bot-files-dev` (регион `europe-central2` — ближе к Киеву) + SA
+`gemini-reviewer-sa@biotexcom-ai.iam.gserviceaccount.com` роль Storage Object Admin + lifecycle
+Standard→Coldline≥90д→Archive≥365д. Владелец пришлёт 2 имени бакета → в `.env`/`.env.test`
+(`GCS_FILES_BUCKET`). НИЧЕГО в git. (Drive НЕ нужен — домен блокирует SA.)
 
 ## LOCKED (from the foundation — do NOT re-litigate; read the doc for the why)
 Read `2026-07-02-conduit-0-foundation-design.md` in full. Headlines:
@@ -87,8 +92,9 @@ Read `2026-07-02-conduit-0-foundation-design.md` in full. Headlines:
   Append-only + compensating events (never delete); idempotent key; order-robust fold; row-lock.
 - **Capture** (§10): CODE saves EVERY inbound file/message unconditionally (even screenshots);
   model only labels each (Gemini Flash, dedup by content_hash). `files` table (not JSONB),
-  two sources (telegram file_id + Google Drive URL). Storage = Google Drive (Shared Drive + SA
-  member); GCS fallback. `llm_usage` table (provider=gemini/claude, 100%).
+  two sources (telegram file_id + `gs_uri`). **Storage = GCS** (⚠️ ПЕРЕСМОТР 2026-07-03: Drive
+  отклонён — Workspace-домен блокирует внешний SA в Общем диске; GCS без барьера + Vertex читает
+  `gs://` прямо; lifecycle Standard→Coldline→Archive). `llm_usage` table (provider=gemini/claude, 100%).
 - **UX** (§11–12): templates on the Потенциальные base; formatting vocab (bold=key, italic=
   secondary, expandable=detail, link only if tappable). No pings; pull "требует внимания" list;
   manager reminds partner via `deliver_to_topic`. Errors: per-type banner + Cancel on card;
@@ -109,10 +115,10 @@ Read `2026-07-02-conduit-0-foundation-design.md` in full. Headlines:
 - Later phases only EXTEND (new surface row + brain + own tools), never rewrite the common core.
 
 ## OPEN for the owner (foundation §18)
-- Storage — RESOLVED 2026-07-02: **Google Drive (Shared Drive)**, FREE within the ~150 TB
-  Workspace org quota. SA (same as Gemini) added as a Shared-Drive MEMBER (else it writes to its
-  own zero-quota space). Setup (owner, in the next session): create Shared Drive + add SA. Code
-  writes via Drive API on each inbound file (§10). (GCS rejected — ~$3/mo vs free Drive.)
+- Storage — ⚠️ RE-DECIDED 2026-07-03: **GCS** (было Drive). Workspace-домен Biotexcom блокирует
+  внешний SA как участника Общего диска → Drive выкинут. GCS: SA родной в проекте, Vertex читает
+  `gs://` прямо, lifecycle Standard→Coldline→Archive (~$1–4/мес·ТБ). Setup (owner): 2 бакета prod/dev
+  (`europe-central2`) + SA Storage Object Admin + lifecycle. См. 1а-дизайн §2.3.
 - Gemini spike results: final model IDs (`models.list()`) + medical-content passes + pro-vs-flash A/B.
 - Final event-name list (fixed at the first phase that writes them).
 - главврач authority (label now; resolved in Конвейер-2).
