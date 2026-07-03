@@ -7,6 +7,8 @@ empty bucket at resolution (mirrors `build_gemini_client`).
 
 from __future__ import annotations
 
+import os
+
 from dishka import Provider, Scope, provide
 from google.cloud import storage
 
@@ -29,6 +31,15 @@ class BlobStorageProvider(Provider):
                 "gcs_files_bucket is empty — set GCS_FILES_BUCKET to the "
                 "conduit archive bucket (prod clinic-bot-files-prod / dev "
                 "clinic-bot-files-dev)"
+            )
+        # `storage.Client()` resolves ADC EAGERLY at construction. Set the SA
+        # credential path from Settings HERE (mirroring build_gemini_client) rather
+        # than depend on VisionProvider having run build_gemini_client first —
+        # Dishka may resolve this blob dependency before that provider's body runs,
+        # so relying on its os.environ side effect is a resolution-order trap.
+        if settings.google_application_credentials:
+            os.environ["GOOGLE_APPLICATION_CREDENTIALS"] = (
+                settings.google_application_credentials
             )
         client = storage.Client(project=settings.gemini_project or None)
         return GcsStore(client, settings.gcs_files_bucket)

@@ -21,10 +21,15 @@ if TYPE_CHECKING:
 @dataclass(frozen=True, slots=True)
 class FileRef:
     """A vision handle for one captured file (NOT the DB row — that is
-    `FileRecord`). `gs_uri` is the primary read path; `local_path` is the
-    fallback disk path for the Claude adapter when the GCS upload failed."""
+    `FileRecord`). `gs_uri` is the primary read path (Gemini). `local_path` is a
+    disk-path fallback the Claude adapter reads WHEN a caller supplies it — NOTE
+    the lab `read_file` path rebuilds a `FileRef` from the `files` row (which has
+    no local-path column), so there `local_path` is always None: a file whose GCS
+    upload FAILED (gs_uri=None) is not read on that turn — it parks and the poller
+    retry re-uploads it. A true no-GCS local fallback (persist the path / a
+    re-upload job) is a 1d follow-up (the orphan-GCS reconciliation family)."""
 
-    gs_uri: str | None  # gs://… (None only if the GCS upload failed → Claude fallback)
+    gs_uri: str | None  # gs://… ; None when the GCS upload failed (→ parked + retried)
     mime: str
     size: int
     local_path: Path | None = None

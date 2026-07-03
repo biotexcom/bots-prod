@@ -49,9 +49,33 @@ async def test_poller_marks_done_on_success(
     intake.intake_file.return_value = True
     await _poll_due(repo, _REGISTRY, intake, now=now_tashkent())
     intake.intake_file.assert_awaited_once()
+    # the coarse retry mime is derived from file_kind — photo → image/jpeg.
+    assert intake.intake_file.call_args.kwargs["mime"] == "image/jpeg"
     # 'done' rows are never due again
     rows = await repo.claim_due(now=now_tashkent() + timedelta(days=1))
     assert qid not in {r.id for r in rows}
+
+
+async def test_poller_retry_document_uses_pdf_mime_not_octet_stream(
+    db_pool: asyncpg.Pool, cleanup_lab: None
+) -> None:
+    # Regression: a retried PDF must NOT be re-derived to application/octet-stream
+    # (Gemini Part.from_uri cannot read a PDF as octet-stream) — documents map to
+    # application/pdf so the retry stays on the native reader.
+    repo = LabRepository(db_pool)
+    sid = await repo.create_send(lab_id=7, program="donor", passport_file_id="p")
+    await repo.enqueue(
+        send_id=sid,
+        file_id="d1",
+        file_kind="document",
+        thread_id=10,
+        reply_message_id=20,
+        category="transient",
+    )
+    intake = AsyncMock()
+    intake.intake_file.return_value = True
+    await _poll_due(repo, _REGISTRY, intake, now=now_tashkent())
+    assert intake.intake_file.call_args.kwargs["mime"] == "application/pdf"
 
 
 async def test_poller_bumps_on_transient_failure(

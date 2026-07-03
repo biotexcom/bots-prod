@@ -20,6 +20,7 @@ from typing import TYPE_CHECKING
 
 import structlog
 from google.api_core.exceptions import GoogleAPIError
+from google.auth.exceptions import GoogleAuthError
 
 from libs.core.timezone import now_tashkent
 from libs.vision.reader import FileRef
@@ -89,10 +90,14 @@ class FileCaptureService:
         try:
             gs_uri = await self._blob.put_file(local_path, key=key, mime=mime)
             await self._repo.set_gs_uri(record.id, gs_uri)
-        except GoogleAPIError:
-            # The row already exists (telegram_file_id is the second source) — the
-            # file is not LOST, just not yet archived. Surface to the error topic;
-            # never break the intake flow. Re-upload reconciliation = a follow-up.
+        except (GoogleAPIError, GoogleAuthError):
+            # BOTH families: GoogleAPIError (network/quota/5xx) AND GoogleAuthError
+            # (e.g. RefreshError on a rotated/expired SA key — a DISJOINT hierarchy,
+            # NOT a GoogleAPIError subclass). The row already exists
+            # (telegram_file_id is the second source) — the file is not LOST, just
+            # not yet archived. Surface to the error topic; NEVER break the intake
+            # flow (the docstring's "never raised" promise). Re-upload reconciliation
+            # = a 1d follow-up.
             logger.exception(
                 "file_capture_gcs_failed", file_id=file_id, key=key, source=source.value
             )

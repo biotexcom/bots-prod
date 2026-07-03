@@ -3,10 +3,12 @@
 Reads a `gs://` object natively on Vertex (`Part.from_uri`) — no bytes ever flow
 through the process, so an 8-14 min 1 GB ultrasound clip is read in place.
 Safety is OFF (medical content is neutral extraction, never "diagnose"). The
-model's free JSON is parsed by the shared `parse_document_reply`. Every call
-writes an `llm_usage` row (100 % coverage). Empty / SAFETY-blocked / API-error
-→ a structured `unreadable` fact (the fallback signal — `DocumentReaderService`
-then tries the Claude adapter), never a silent empty success.
+model's free JSON is parsed by the shared `parse_document_reply`. Every call that
+returns a RESPONSE (success or SAFETY-blocked) writes one `llm_usage` row from its
+`usage_metadata`; an `errors.APIError` (retries exhausted) has no response and no
+usage to record → no row. Empty / SAFETY-blocked / API-error → a structured
+`unreadable` fact (the fallback signal — `DocumentReaderService` then tries the
+Claude adapter), never a silent empty success.
 """
 
 from __future__ import annotations
@@ -29,8 +31,13 @@ if TYPE_CHECKING:
 
 logger = structlog.get_logger(__name__)
 
-# Bounded concurrency for the heavy vision reads (kept separate from the Claude
-# pools so bulk reads never starve the normalizer — DI §15).
+# Bounded concurrency for the heavy vision reads. A plain module-level semaphore
+# (NOT an injected distinct pool type like ClaudePool/LabPool): the Claude pools
+# are separate injected TYPES only because the lab-operator NESTS read_file inside
+# its own loop, so one shared semaphore would self-deadlock (DI §15). This Gemini
+# reader does NOT nest — it makes one flat HTTP call — so it has no deadlock risk
+# and needs no injection seam. If a future surface needs per-env tuning or nesting,
+# promote this to an injected pool then (YAGNI until a 2nd consumer).
 GEMINI_VISION_SEMAPHORE = asyncio.Semaphore(2)
 
 # Safety OFF ×4 (foundation §7): medical images are neutral clinical data.

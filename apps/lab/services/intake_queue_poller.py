@@ -35,11 +35,14 @@ POLL_BATCH = 5
 # system action, attributed to this sentinel.
 _SYSTEM_OPERATOR = 0
 # The queue row does not persist a mime (owner decision, 1a); on a retry re-derive
-# it coarsely from file_kind — enough for capture / a Gemini re-read on retry only.
+# it coarsely from file_kind. `document` → `application/pdf` (NOT octet-stream):
+# lab documents are overwhelmingly PDFs, and Gemini `Part.from_uri` cannot read a
+# PDF sent as octet-stream — octet-stream would force every retried PDF off the
+# native reader onto the costlier Claude fallback.
 _MIME_BY_KIND = {
     "video": "video/mp4",
     "photo": "image/jpeg",
-    "document": "application/octet-stream",
+    "document": "application/pdf",
 }
 
 

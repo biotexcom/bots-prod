@@ -129,10 +129,15 @@ async def test_read_dead_letters_when_both_unreadable() -> None:
         fallback=_reader(DocumentFacts(doc_type="unreadable")),
         files_repo=files,
     )
-    facts = await svc.read(
-        telegram_id=1, prompt="x", file_id="F", surface="lab_operator"
-    )
+    with structlog.testing.capture_logs() as logs:
+        facts = await svc.read(
+            telegram_id=1, prompt="x", file_id="F", surface="lab_operator"
+        )
     assert facts.doc_type == "unreadable"
+    # A genuinely-unreadable document is a WARNING business outcome, NOT an
+    # error-topic page (regression guard — it used to page via log_claude_error).
+    dead_letter = [log for log in logs if log["event"] == "document_read_dead_letter"]
+    assert dead_letter and all(log["log_level"] == "warning" for log in dead_letter)
 
 
 async def test_read_missing_file_id_is_error_not_silent() -> None:

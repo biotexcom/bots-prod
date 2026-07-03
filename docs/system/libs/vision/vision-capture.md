@@ -15,7 +15,9 @@ A hexagonal (ports & adapters) vision backend + a total file-capture layer:
   Opus document-reader manager + an ffmpeg video montage).
 - A code-driven `FileCaptureService` writes exactly one `call_bot.files` row + one
   GCS blob per inbound file, unconditionally and BEFORE the model runs.
-- `LlmUsageRecorder` writes one `call_bot.llm_usage` row per LLM call (100 %).
+- `LlmUsageRecorder` writes one `call_bot.llm_usage` row per **Gemini** vision call
+  that returns a response (owner 2026-07-03: only Gemini is accounted — the Claude
+  fallback records nothing; an errored Gemini call has no `usage_metadata` to record).
 
 ## Screens ↔ files
 No user-facing surface (invisible foundation). Key symbols:
@@ -60,10 +62,13 @@ contacts row), `tokens_in/out bigint`, `cost_usd numeric(10,4)`, `purpose text`,
    Key = `{env}/contact_{contact_id|unassigned}/{tashkent_epoch}_{file_id}.{ext}`
    (`env` = `test` on debug, else `prod`; `ext` from mime via `mimetypes.guess_extension`,
    fallback `bin`; clock from `libs/core/timezone.py`, never naive).
-4. On `google.api_core.exceptions.GoogleAPIError` → `logger.exception(
-   "file_capture_gcs_failed")` (→ error topic); the returned `FileRef.gs_uri` is
-   `None` → the Claude fallback reads the local path. Reconciliation of an orphan
-   GCS object (crash between upload and `set_gs_uri`) is a deferred follow-up (1d).
+4. On `GoogleAPIError` OR `GoogleAuthError` (the latter, e.g. a `RefreshError` from a
+   rotated SA key, is a DISJOINT hierarchy — NOT a `GoogleAPIError`) → `logger.exception(
+   "file_capture_gcs_failed")`; NEVER raised into intake. The row survives with
+   `gs_uri=NULL` (the file is not lost — `telegram_file_id` remains) and the poller
+   retry re-uploads it. NOTE: on that turn the lab `read_file` path (a `files`-row
+   rebuild with `local_path=None`) can read NEITHER eye, so the file parks + retries;
+   a true no-GCS local fallback + orphan-object reconciliation is a 1d follow-up.
 Returns a `FileRef(gs_uri, mime, size, local_path, file_id)`.
 
 ## Read flow (`DocumentReaderService.read`)
@@ -76,8 +81,11 @@ Signature: `read(*, telegram_id, prompt, file_id, surface) -> DocumentFacts`.
    size=rec.size_bytes or 0, file_id=file_id)`; call `primary.read(..., contact_id=rec.contact_id)`.
 4. Primary `doc_type == "unreadable"` → `logger.warning("vision_fallback")` →
    `fallback.read(...)`.
-5. Still `unreadable` → dead-letter via `log_claude_error(..., "document_read_dead_letter")`
-   (→ error topic); returns `unreadable`. Never a silent empty success.
+5. Still `unreadable` → `logger.warning("document_read_dead_letter")` and return
+   `unreadable`. A genuinely-unreadable document is a BUSINESS outcome (blurry photo,
+   non-medical file), NOT a pageable infra error — it does NOT page the error topic;
+   the underlying INFRA failures (Gemini `APIError`, a Claude stream/credit error)
+   are surfaced at their source in the adapters. Never a silent empty success.
 
 The `file_id` reaches `read_file._run` deterministically via `ctx.file_id`
 (code-supplied at the seam, exactly like `ctx.file_kind`), NOT the model's echoed
@@ -99,16 +107,15 @@ Else `parse_document_reply(resp.text)`. Concurrency: module `GEMINI_VISION_SEMAP
 LAB samples at acceptance).
 
 ## ClaudeVisionReader (fallback) branches
-Local path = `ref.local_path` or (download `ref.gs_uri` to a scratch temp). A
-`video/*` mime → `vision_montage_started` → `extract_montage` → `vision_montage_completed`
-(the montage lives ONLY here now); else read the file directly. Prompt = the caller
-prompt + `The file to read is on disk at: {input_path}`; `manager.send(remember=False)`
-collects `end`/`error`. A stream error with no answer → `unreadable`;
-`VideoExtractError` → `unreadable`. `StreamEvent` exposes **no token counts** (Clarify
-D5) → records a `provider="claude"` row with tokens=0 + cost=0 +
-`llm_usage_claude_tokens_unavailable` warning (the row EXISTS → 100 % "row-per-call";
-real Claude token accounting is a documented follow-up). Scratch + montage unlinked
-in `finally` (best-effort).
+Local path = `ref.local_path` or (download `ref.gs_uri` to a scratch temp; both None
+→ `vision_claude_no_source` → `unreadable`). A `video/*` mime → `vision_montage_started`
+→ `extract_montage` → `vision_montage_completed` (the montage lives ONLY here now);
+else read the file directly. Prompt = the caller prompt + `The file to read is on disk
+at: {input_path}`; `manager.send(remember=False)` collects `end`/`error`. A stream
+error with no answer → `unreadable`; `VideoExtractError` → `unreadable`. **Claude usage
+is NOT recorded** to `llm_usage` — only the Gemini primary is accounted (owner decision
+2026-07-03; `StreamEvent` carries no token counts anyway). The reader takes no
+`recorder`. Scratch + montage unlinked in `finally` (best-effort).
 
 ## Invariants
 - Every inbound file → exactly one `files` row, ALWAYS (even if GCS or the model

@@ -5,6 +5,7 @@ from __future__ import annotations
 from unittest.mock import AsyncMock
 
 from google.api_core.exceptions import GoogleAPIError
+from google.auth.exceptions import RefreshError
 
 from libs.files.capture import FileCaptureService
 from libs.files.model import FileRecord
@@ -95,5 +96,28 @@ async def test_capture_survives_gcs_failure(tmp_path) -> None:
         mime="application/pdf",
     )
     assert ref.gs_uri is None  # row still written; second source = telegram_file_id
+    repo.insert.assert_awaited_once()
+    repo.set_gs_uri.assert_not_awaited()
+
+
+async def test_capture_survives_auth_error(tmp_path) -> None:
+    # A rotated/expired SA key raises RefreshError (GoogleAuthError, NOT a
+    # GoogleAPIError subclass) — capture must STILL degrade, never raise into intake.
+    f = tmp_path / "x.pdf"
+    f.write_bytes(b"hi")
+    repo = AsyncMock()
+    repo.insert.return_value = _record(id=7, telegram_file_id="F", mime=None, size_bytes=2)
+    blob = AsyncMock()
+    blob.put_file.side_effect = RefreshError("SA key expired")
+    svc = FileCaptureService(repo, blob, env="test")
+    ref = await svc.capture(
+        local_path=f,
+        file_id="F",
+        source=FileSource.LAB,
+        contact_id=None,
+        created_by=1,
+        mime="application/pdf",
+    )
+    assert ref.gs_uri is None
     repo.insert.assert_awaited_once()
     repo.set_gs_uri.assert_not_awaited()

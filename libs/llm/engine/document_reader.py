@@ -19,7 +19,6 @@ from typing import TYPE_CHECKING, Any
 
 import structlog
 
-from libs.templates.claude_banners import ClaudeBannerTemplates, log_claude_error
 from libs.vision.reader import FileRef
 
 if TYPE_CHECKING:
@@ -147,10 +146,13 @@ class DocumentReaderService:
                 surface=surface,
             )
         if facts.doc_type == "unreadable":
-            # Both eyes failed — dead-letter through the shared choke point so it
-            # reaches the error topic (never a silent empty success).
-            log_claude_error(
-                ClaudeBannerTemplates.classify_error(facts.raw or "vision unreadable"),
+            # Both eyes returned unreadable. This is a BUSINESS outcome (a blurry
+            # photo, a non-medical file, a legitimately unparseable document) — NOT
+            # a pageable infra error, so it is a WARNING, never an error-topic page
+            # (the OLD behaviour: an unreadable doc was a warning). The underlying
+            # INFRA failures (Gemini APIError, a Claude stream error / credit) are
+            # already surfaced at their source in the adapters.
+            logger.warning(
                 "document_read_dead_letter",
                 tid=telegram_id,
                 surface=surface,
