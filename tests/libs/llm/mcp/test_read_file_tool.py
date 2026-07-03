@@ -38,7 +38,9 @@ async def test_read_file_run_resolves_service_from_container(
     svc.read.return_value = DocumentFacts(
         doc_type="analysis_form", fields={"hemoglobin": "120"}, parse_ok=True, raw="{}"
     )
-    ctx = make_tool_context(role=ManagerRole.LABORATORY, surface=Surface.LAB_OPERATOR)
+    ctx = make_tool_context(
+        role=ManagerRole.LABORATORY, surface=Surface.LAB_OPERATOR, file_id="F1"
+    )
     assert isinstance(ctx.container, MagicMock)  # conftest builds a MagicMock container
     ctx.container.get = AsyncMock(return_value=svc)
 
@@ -47,4 +49,7 @@ async def test_read_file_run_resolves_service_from_container(
     assert payload["doc_type"] == "analysis_form"
     assert payload["fields"]["hemoglobin"] == "120"
     assert "is_error" not in result
+    # The tool forwards the code-supplied file_id + surface to the service (D1).
+    assert svc.read.call_args.kwargs["file_id"] == "F1"
+    assert svc.read.call_args.kwargs["surface"] == "lab_operator"
     clear_registry()

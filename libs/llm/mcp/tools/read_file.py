@@ -42,7 +42,10 @@ async def _run(args: dict[str, Any], ctx: ToolContext) -> ToolResult:
     # sub-container (the MCP1 lesson; reuse §8).
     service = await ctx.container.get(DocumentReaderService)
     facts = await service.read(
-        telegram_id=ctx.telegram_id, prompt=str(args.get("prompt", ""))
+        telegram_id=ctx.telegram_id,
+        prompt=str(args.get("prompt", "")),
+        file_id=ctx.file_id,
+        surface=ctx.surface.value if ctx.surface else "document_reader",
     )
     return {
         "content": [

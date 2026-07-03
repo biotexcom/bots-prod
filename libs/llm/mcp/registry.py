@@ -58,6 +58,10 @@ class ToolContext:
     # orchestrator at the seam — deterministic, never a model arg. The lab video
     # УЗИ gate (slotting.py) keys on it; other surfaces leave it None.
     file_kind: str | None = None
+    # The CODE-supplied Telegram file_id set by the conduit orchestrator at the
+    # seam — deterministic, never a model arg. `read_file` resolves the FileRef
+    # (the files-row lookup, 1a §4.1/D1) by it; other surfaces leave it None.
+    file_id: str | None = None
 
 
 type ToolRun = Callable[[dict[str, Any], ToolContext], Awaitable[ToolResult]]

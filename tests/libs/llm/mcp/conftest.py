@@ -20,6 +20,7 @@ def make_tool_context() -> Callable[..., ToolContext]:
         role: ManagerRole = ManagerRole.OWNER,
         surface: Surface | None = None,
         telegram_id: int = 1,
+        file_id: str | None = None,
     ) -> ToolContext:
         return ToolContext(
             telegram_id=telegram_id,
@@ -27,6 +28,7 @@ def make_tool_context() -> Callable[..., ToolContext]:
             bot=MagicMock(),
             container=MagicMock(),
             surface=surface,
+            file_id=file_id,
         )
 
     return _make
