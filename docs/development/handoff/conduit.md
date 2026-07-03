@@ -124,13 +124,13 @@ NOT deployed, NOT pushed (big-bang §17 — one deploy at the end of Conveyor-1)
 creds (deep panel + 8–14 min `gs://` clip + Claude-fallback path) — carry into the LATER cross-phase acceptance.
 
 ## ⚠️ Owner — proposals (from 1a Post-work review; NONE applied without your go)
-1. **[HIGH — DECIDED with owner 2026-07-03; BUILD in Conveyor-1g, a MUST before the big-bang deploy] Vision
+1. **[HIGH — DECIDED with owner 2026-07-03; BUILD in Conveyor-1d, a MUST before the big-bang deploy] Vision
    infra-error escalation to the error topic.** Today a TOTAL vision-infra outage (Gemini `APIError` after
    retries · Claude fallback stream error · **$200/mo credit exhaustion** · auth) logs at WARNING → never
    reaches the owner error topic (`TelegramErrorHandler` is ERROR+); the dead-letter cannot tell infra-failure
    from a genuinely-unreadable blurry photo (owner decision F4 kept unreadable = WARNING), so it stays WARNING
    for both. The `document_reader` dead-letter comment already states this gap honestly (no code behaviour
-   change shipped in 1a). **Agreed design for 1g (build it in the SHARED vision layer `libs/vision` /
+   change shipped in 1a). **Agreed design for 1d (build it in the SHARED vision layer `libs/vision` /
    `document_reader` so it works identically on EVERY surface — lab now, doctor/manager/potential later; never
    re-written per phase):**
    - Carry the failure CAUSE out of the adapters: a `DocumentFacts.infra_error` reason (enum, e.g.
@@ -160,12 +160,12 @@ creds (deep panel + 8–14 min `gs://` clip + Claude-fallback path) — carry in
    `LlmPurpose` for the `purpose` magic string). `StrEnum` is `str` → zero DB churn; `file_record_from_row`
    becomes the validation gate. Lands naturally in 1b (which already unifies the normalizers onto
    `SurfaceConfig` and reworks the managers/enum surface).
-3. **[LOW — DECIDED 2026-07-03 → fold into Conveyor-1g] `FileRef.size` is unused** and on the DB path
-   fabricates `0` from a NULL `size_bytes` → drop it (or make `int | None`). Decide it in 1g, where `FileRef`
+3. **[LOW — DECIDED 2026-07-03 → fold into Conveyor-1d] `FileRef.size` is unused** and on the DB path
+   fabricates `0` from a NULL `size_bytes` → drop it (or make `int | None`). Decide it in 1d, where `FileRef`
    is already reworked for the true no-GCS local-read fallback (`local_path`).
-4. **[LOW — DECIDED 2026-07-03 → fold into Conveyor-1g together with #1] `DocumentFacts.unreadable()` factory**
+4. **[LOW — DECIDED 2026-07-03 → fold into Conveyor-1d together with #1] `DocumentFacts.unreadable()` factory**
    — 9 duplicated `DocumentFacts(doc_type="unreadable", …)` sites across the 3 vision files → a classmethod +
-   a hoisted `_UNREADABLE` constant. Do it in the same 1g pass as #1 (which already touches `DocumentFacts`
+   a hoisted `_UNREADABLE` constant. Do it in the same 1d pass as #1 (which already touches `DocumentFacts`
    and all 9 construction sites to add `infra_error`).
 5. **[advisory — DONE 2026-07-03, commit `57fcb7fb`] aiohttp CVEs cleared.** The 11 `aiohttp 3.13.5` CVEs
    were blocked by aiogram 3.27's `aiohttp<3.14` cap → bumped aiogram 3.27→3.29.1 (relaxes to `aiohttp<3.15`)
