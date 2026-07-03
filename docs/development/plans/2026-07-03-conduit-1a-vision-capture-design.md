@@ -1,240 +1,273 @@
-# Конвейер-1а · Фундамент «зрение + захват + хранилище» — design
+# Conveyor-1a · Foundation "vision + capture + storage" — design
 
-> Дата: 2026-07-03 · Статус: DESIGN (в работе) · Фаза: Конвейер-1 (Анализы), подфаза **1а**.
-> Опирается на фундамент `2026-07-02-conduit-0-foundation-design.md` (§7 зрение, §9 данные,
-> §10 захват/хранилище, §13 DRY, §17 build-map) — он источник правды для сквозных решений;
-> здесь — только детализация 1а. Поведение экранов менеджера НЕ трогаем (это 1в/1г).
+> Date: 2026-07-03 · Status: DESIGN (approved by owner) · Phase: Conveyor-1 (Analyses), sub-phase **1a**.
+> Builds on the foundation `2026-07-02-conduit-0-foundation-design.md` (§7 vision, §9 data,
+> §10 capture/storage, §13 DRY, §17 build-map) — that doc is the source of truth for cross-cutting
+> decisions; this doc is 1a detail only. Manager-facing screens are NOT touched here (that is 1c/1d).
 
-## 0. Декомпозиция Конвейера-1 (согласовано с владельцем 2026-07-03)
-Build-map Конвейера-1 (фундамент §17) — ~9 потоков, монолитный дизайн запрещён (`dev-design` §9).
-Режем на 4 подфазы, каждая — полный цикл Design→Plan→Execute→Post-work:
-- **1а · Фундамент «зрение+захват+хранилище»** — ЭТА подфаза. Невидима менеджеру: `files`+тотальный
-  захват, GCS-адаптер, `llm_usage`, Gemini-адаптер за `read_file` (+ вынос video/dedup в
-  `libs/`). Валидируется спайком + тестами + на LAB против существующего lab-интейка и harvest-корпуса.
-- **1б · Мозг менеджера** — разнос `call_bot.managers` → `staff`/`lab_partners`/`doctor_partners`/
-  `nurses`(+M2M) + реестр партнёров; унификация 2 нормализаторов на `SurfaceConfig`; `conductor.md`;
-  surface `MANAGER_ANALYSES`; тонкий `manager-operator`. (`managers`-разнос вынесен СЮДА, а не в 1а: он
-  нужен ровно там, где читаются имена/маршрутизация; в 1а зависимости на него нет — держим блэст-радиус.)
-- **1в · Продюсер (отправка в лабу)** — переписать 🧪-продюсер (D1–D4): паспорт-зрение, идентификация
-  A/B, dispatch; порты `libs/lab_link` (первый реальный кросс-проектный вызов); инструменты
-  `send_to_lab`/`link_by_passport`/`set_switch_program`. (`lab_link` вынесен СЮДА: в 1а/1б ни один app не
-  зовёт другой — пустой порт-пакет раньше = YAGNI.)
-- **1г · Приём + Q&A + анализ-данные** — lab-события→фолд, отклонения/цвета/💬-бейдж, композер §5,
-  `deliver_to_topic`; схема анализ-данных §9А(в) (`Slot.parameters` + FHIR-поля).
-- golden-set / `reason_code` — вшиваем в Post-work каждой подфазы, отдельной подфазой НЕ делаем.
+## 0. Conveyor-1 decomposition (agreed with owner 2026-07-03)
+The Conveyor-1 build-map (foundation §17) is ~9 workstreams; a monolithic design is forbidden
+(`dev-design` §9). It is cut into 4 sub-phases, each a full Design→Plan→Execute→Post-work cycle:
+- **1a · Foundation "vision + capture + storage"** — THIS sub-phase. Invisible to the manager:
+  `files` + total capture, GCS storage adapter, `llm_usage`, a Gemini vision adapter behind
+  `read_file` (+ move the video/dedup helpers into `libs/`). Validated by the spike + tests + on LAB
+  against the existing lab intake and the harvest corpus.
+- **1b · Manager brain** — split `call_bot.managers` → `staff` / `lab_partners` / `doctor_partners` /
+  `nurses` (+M2M) + partner registry; unify the 2 normalizer subclasses onto `SurfaceConfig`;
+  `conductor.md`; surface `MANAGER_ANALYSES`; a thin `manager-operator`. (The `managers` split is
+  moved HERE, not 1a: it is needed exactly where partner names / routing are read; 1a has no
+  dependency on it — this keeps the blast radius contained.)
+- **1c · Producer (send to lab)** — rewrite the 🧪 producer (D1–D4): passport vision, identity A/B
+  match, dispatch; `libs/lab_link` ports (the first real cross-project call); tools
+  `send_to_lab` / `link_by_passport` / `set_switch_program`. (`lab_link` is moved HERE: in 1a/1b no
+  app calls another — an empty port package earlier would be YAGNI.)
+- **1d · Receive + Q&A + analysis data** — lab events → fold, deviations / colours / 💬 badge,
+  composer §5, `deliver_to_topic`; the analysis-data schema §9А(в) (`Slot.parameters` + FHIR fields).
+- golden-set / `reason_code` seeding is folded into each sub-phase's Post-work, not a separate sub-phase.
 
-Остальные большие фазы конвейера (2 Врач · 3 Лечение · 4 Другое) дробим, когда дойдём (≈2–3/2–3/1–2
-подфаз). Порядок величины по конвейеру: 4 большие / ≈10 подфаз + 2 отдельных ROADMAP-проекта после.
+The remaining large conveyor phases (2 Doctor · 3 Treatment · 4 Other) are decomposed when reached
+(≈2–3 / 2–3 / 1–2 sub-phases). Order of magnitude for the conveyor: 4 large phases / ≈10 sub-phases,
+plus 2 separate ROADMAP projects afterwards.
 
 ---
 
-## 1. Проблема
-**Контекст.** Фундамент решил: зрение переносим Opus→Gemini (дешевле, нативное видео, разгрузка
-$200-пула), а весь входящий контент сохраняем ТОТАЛЬНО и безусловно (для аналитики и будущего
-«ИИ-вердикта»). Сейчас зрение — Opus-vision через `read_file`→`DocumentReaderService` (читает файл
-С ДИСКА по пути в промпте: lab-интейк качает файл в scratch и пишет операторy «файл прибыл в {scratch},
-прочитай read_file»). Никакого слоя захвата / реестра файлов / хранилища / учёта LLM-расхода НЕТ (grep
-подтвердил: 0 строк `files`/`llm_usage`/`drive`/`content_hash`). 1а строит этот невидимый фундамент.
+## 1. Problem
+**Context.** The foundation decided: move vision Opus→Gemini (cheaper, native video, offloads the
+$200/mo Claude pool), and store every inbound file TOTALLY and unconditionally (for analytics and the
+future "AI verdict"). Today vision is Opus-vision via `read_file` → `DocumentReaderService`, which reads
+the file FROM DISK by a path embedded in the prompt (the lab intake downloads the file to a scratch path
+and tells the operator "a file arrived at {scratch}, read it with read_file"). There is NO capture layer,
+file registry, storage, or LLM-cost accounting yet (grep confirmed: 0 lines for `files` / `llm_usage` /
+`drive` / `content_hash`). 1a builds this invisible foundation.
 
-**Спайк (2026-07-03, реальные harvest-файлы, dev-проект `biotexcom-ai`) — де-рискнул ставку §7:**
-- `models.list()` подтвердил оба ID: `gemini-3.1-pro-preview` (документы) и `gemini-3.5-flash` (видео).
-- 3 PDF-анализа (pro+flash): оба верно читают тип/лабу/ФИО/значение; **мед-контент ПРОШЁЛ**
-  (`finish=STOP`, никакого SAFETY-блока — ключевой открытый риск §18 снят). flash в ~5× быстрее
-  (1.5с vs 8.7с), но болтливее (markdown/преамбулы); pro строже к формату.
-- 1 УЗИ-клип 6 МБ (flash, нативно): `is_ultrasound=true`, регион=почки, таймкоды, оверлей-замеры,
-  дата, даже русский UI-текст; верно «письменного заключения в видео нет».
-- Оговорки (добить в 1а Execute-валидации): три PDF оказались «группа крови» (одно значение) — глубокую
-  многострочную панель (CBC/гормоны+нормы) ещё не гоняли; клип был короткий одно-регионный — длинное
-  8–14-мин мульти-органное видео (ДОМИНИРУЮЩИЙ кейс, нужен `gs://`) не покрыто. Скрипт: `others/gemini_spike.py`.
+**Spike (2026-07-03, real harvest files, dev GCP project `biotexcom-ai`) — de-risked the §7 bet:**
+- `models.list()` confirmed both IDs: `gemini-3.1-pro-preview` (documents) and `gemini-3.5-flash` (video).
+- 3 analysis PDFs (pro + flash): both read type / lab / name / value correctly; **medical content PASSED**
+  (`finish=STOP`, no SAFETY block — the key open risk from foundation §18 is resolved). flash is ~5×
+  faster (1.5 s vs 8.7 s) but chattier (markdown / preambles); pro is stricter about format.
+- 1 ultrasound clip, 6 MB (flash, native): `is_ultrasound=true`, region=kidneys, timecodes, overlay
+  measurements, date, even the on-screen Russian UI text; correctly reported "no written conclusion in
+  the video".
+- Caveats (to close in 1a Execute validation): the 3 PDFs happened to be blood-group forms (single value)
+  — a deep multi-parameter panel (CBC / hormones + reference ranges) was not yet tested; the clip was a
+  short single-region one — a long 8–14 min multi-organ video (the DOMINANT case, needs `gs://`) was not
+  covered. Script: `others/gemini_spike.py`.
 
-**Decision drivers (критерии):**
-1. **Соответствие фундаменту** — §7 (Gemini+фолбэк на Opus), §10 (захват=код, не MCP; `files`-таблица не
-   JSONB; GCS-хранилище; dedup по `content_hash`), §9 (`llm_usage` 100%), hexagonal-порты (шов = Protocol).
-2. **Блэст-радиус / обратная совместимость** — 1а меняет БЭКЕНД зрения существующего lab-интейка;
-   контракт `read_file` и все вызыватели НЕ должны меняться; миграции аддитивны (database.md #19).
-3. **Тестируемость без реального Gemini/GCS** — адаптеры за портом → в тестах подменяются (`AsyncMock`),
-   реальный внешний вызов не спавнится (testing.md #25).
-4. **Бюджет** — read-once + dedup по хэшу; Gemini на отдельном GCP-счёте; учёт 100% в `llm_usage`.
-5. **dev/prod-разделение** — Gemini-проект, GCS-бакет — по `.env`/`.env.test`; dev-parity (те же
-   кодовые пути, различаются только внешние ресурсы; фундамент §10).
-6. **DRY / раскладка на рост** — общее зрение/захват/хранилище в `libs/` (≥2 проекта: lab+potential+
-   doctor); добавить партнёра/провайдера = новый адаптер за портом, ядро не трогаем.
+**Decision drivers (become the scoring criteria):**
+1. **Fit to the foundation** — §7 (Gemini + Opus fallback), §10 (capture = code, not MCP; `files` is a
+   table, not JSONB; GCS storage; dedup by `content_hash`), §9 (`llm_usage` 100%), hexagonal ports
+   (the seam is a Protocol).
+2. **Blast radius / backward compatibility** — 1a swaps the vision BACKEND of the existing lab intake;
+   the `read_file` contract and all its callers MUST NOT change; migrations are additive (database.md #19).
+3. **Testable without real Gemini / GCS** — adapters behind a port are replaced with `AsyncMock` in tests;
+   no real external call is ever spawned (testing.md #25).
+4. **Budget** — read-once + dedup by hash; Gemini on a separate GCP bill; 100% accounting in `llm_usage`.
+5. **dev/prod separation** — Gemini project and GCS bucket come from `.env` / `.env.test`; dev-parity
+   (identical code paths, only the external resources differ; foundation §10).
+6. **DRY / layout for growth** — shared vision/capture/storage lives in `libs/` (≥2 projects:
+   lab + potential + doctor); adding a partner/provider = a new adapter behind the port, the core is
+   untouched.
 
-**Success criteria.**
-- Каждый входящий файл (в lab-интейке сегодня; в manager/doctor — по мере фаз) БЕЗУСЛОВНО оседает строкой
-  `files` (telegram_file_id + gs_uri + content_hash + mime + size + категория), даже при сбое модели.
-- `read_file` возвращает те же `DocumentFacts`, но читает через Gemini; пустой/SAFETY/ошибка → ретрай →
-  фолбэк на Opus-vision → dead-letter+топик+`unreadable` (никогда молчаливого пустого успеха).
-- Каждый Gemini- и Claude-вызов зрения пишет строку `llm_usage` (провайдер, surface, contact_id, токены,
-  стоимость).
-- Все внешние вызовы за портами → suite зелёный без реального Gemini/GCS; на LAB — реальный прогон по
-  harvest-корпусу (verbose-трейс §16).
+**Success criteria (measurable):**
+- Every inbound file (in the lab intake today; in manager/doctor as later phases land) UNCONDITIONALLY
+  produces one `files` row (`telegram_file_id` + `gs_uri` + `content_hash` + `mime` + `size` + `category`),
+  even when the model call fails.
+- `read_file` returns the same `DocumentFacts`, but reads via Gemini; on empty / SAFETY / error → retry →
+  Opus-vision fallback → dead-letter (error topic + `unreadable`). There is never a silent empty success.
+- Every Gemini and Claude vision call writes one `llm_usage` row (provider, surface, contact_id, tokens,
+  cost).
+- All external calls sit behind ports → the suite is green with no real Gemini / GCS; on LAB a real run
+  over the harvest corpus produces the verbose trace (foundation §16).
 
-**Out of scope (в 1а):** любой экран/кнопка менеджера; разнос `managers` (→1б); `lab_link` порты (→1в);
-слоттинг/`record_analysis`/FHIR-поля анализов (→1г); паспорт-зрение как отдельный поток (→1в — использует
-готовый `read_file`); «обезличить контакт» шов (позже); векторный поиск/эмбеддинги (будущий «ИИ-вердикт»).
+**Out of scope (in 1a):** any manager screen/button; the `managers` split (→1b); `lab_link` ports (→1c);
+slotting / `record_analysis` / FHIR analysis fields (→1d); passport vision as a distinct flow (→1c — it
+reuses the finished `read_file`); the "anonymize a contact" seam (later); vector search / embeddings
+(the future "AI verdict").
 
-## 2. Решение
+## 2. Decision
 
-**2.1. Архитектура зрения — порт `VisionReader` + 2 адаптера (hexagonal, фундамент «порты»).**
-`DocumentReaderService.read()` сохраняет контракт (in: файл-хэндл+промпт, out: `DocumentFacts`), но
-внутри зовёт порт `VisionReader`. Два адаптера: `GeminiVisionReader` (первичный) и `ClaudeVisionReader`
-(фолбэк = сегодняшний Opus-путь). Порт нужен В ЛЮБОМ случае — иначе §7-фолбэк «пусто/SAFETY→Opus» некуда
-повесить.
+### 2.1. Vision architecture — a `VisionReader` port + 2 adapters (hexagonal; foundation "ports")
+`DocumentReaderService.read()` keeps its contract (in: file handle + prompt; out: `DocumentFacts`) but
+internally calls a `VisionReader` port. Two adapters: `GeminiVisionReader` (primary) and
+`ClaudeVisionReader` (fallback = today's Opus path). The port is required regardless — otherwise the §7
+"empty/SAFETY → Opus" fallback has nowhere to live.
 
-| Критерий (вес) | (a) порт+2 адаптера | (b) if/else внутри сервиса | (c) Gemini как Surface |
+| Criterion (weight) | (a) port + 2 adapters | (b) if/else inside the service | (c) Gemini as a Surface |
 |---|---|---|---|
-| §7-фолбэк на Opus (30) | 5 — естественно | 3 — руками | 2 — Surface≠Gemini-процесс |
-| Тестируемость (25) | 5 | 3 | 2 |
-| Соответствие фундаменту-портам (20) | 5 | 2 | 3 |
-| Блэст-радиус (15) | 5 — вызыватели не трогаем | 4 | 2 — ломает SurfaceConfig-модель |
-| DRY/рост (10) | 5 | 3 | 3 |
+| §7 Opus fallback (30) | 5 — natural | 3 — by hand | 2 — a Surface is not a Gemini process |
+| Testability (25) | 5 | 3 | 2 |
+| Fit to foundation ports (20) | 5 | 2 | 3 |
+| Blast radius (15) | 5 — callers untouched | 4 | 2 — breaks the SurfaceConfig model |
+| DRY / growth (10) | 5 | 3 | 3 |
 | **Σ** | **500** | **295** | **235** |
-(c) вообще не подходит: Gemini — HTTP-SDK, не Claude-subprocess, в `SurfaceConfig`/`ClaudeProcessManager`
-не ложится. **Выбран (a).**
 
-**2.2. Файл-хэндл (§7↔§10 шов) — читаем из GCS-архива по `gs://`.** Сегодня файл доходит до зрения
-путём-на-диске в тексте промпта (Claude-CLI читает с диска). Gemini путь читать не может — нужны БАЙТЫ /
-`gs://`. Т.к. хранилище = GCS (§2.3, ПЕРЕСМОТР Drive→GCS 2026-07-03), захват уже кладёт файл в GCS → у нас
-СРАЗУ есть `gs://`-URI. `read()` получает `FileRef(gs_uri, local_path, mime, size, file_id)`.
-`GeminiVisionReader` читает **`types.Part.from_uri(file_uri="gs://…", mime_type=...)`** — **единообразно для
-ВСЕХ файлов** (PDF/фото/видео, любой размер). **context7-verified: на Vertex Files API (`client.files.
-upload`) НЕТ — это путь Gemini Developer API; Vertex берёт `gs://`** (доки: ветка `if client.vertexai:
-['gs://…']`). Это ЕЩЁ И УПРОЩАЕТ: файл уже в архиве → отдельной «пересадки»/inline-vs-gs://-развилки НЕТ,
-крупное 1-ГБ УЗИ решается тем же путём. Приёмочное чтение — пока объект в Standard (§2.3) → бесплатно.
-`ClaudeVisionReader`-фолбэк: качает объект из GCS в scratch → путь в промпт (Claude-CLI с диска); видео →
-montage через вынесенный `frames.py`.
+(c) does not fit at all: Gemini is an HTTP SDK, not a Claude subprocess, so it does not map onto
+`SurfaceConfig` / `ClaudeProcessManager`. **Chosen: (a).**
 
-**2.3. Хранилище — порт `BlobStore` + `GcsStore` (GCS = архив И вход для Gemini) (§10; ПЕРЕСМОТР §18).**
-**Drive ОТКЛОНЁН 2026-07-03:** политика Workspace-домена Biotexcom запрещает добавлять внешний сервис-аккаунт
-участником Общего диска → SA туда не пускают. GCS такого барьера не имеет (это IAM проекта `biotexcom-ai`,
-SA родной). Плюс Vertex читает `gs://` ПРЯМО из архива → один склад = и хранилище, и вход для ИИ (Drive
-требовал бы отдельного stage). Стоимость с lifecycle ≈ $1–4/мес за ТБ (владелец подтвердил, ~$14/год/ТБ на
-Archive) — приемлемо.
-- Порт `BlobStore.put(data, *, key, mime) -> gs_uri` / `.open(gs_uri) -> bytes`. `GcsStore` —
-  `google-cloud-storage`; клиент СИНХРОННЫЙ → все вызовы в `asyncio.to_thread` (async-python-patterns).
-  Бакет — по env (`GCS_FILES_BUCKET`, prod/dev разные).
-- **«Папка на девушку» = ПРЕФИКС ключа**, без таблиц и создания папок: `{env}/contact_{id}/{created_at}_
-  {file_id}.ext`. contact_id=NULL (до привязки) → префикс `unassigned/`; «перенос» на привязке (1г) =
-  copy+delete объекта. В Cloud Console префиксы видны как папки (для человека). Бот файл НЕ ищет по
-  префиксу — берёт `gs_uri`/`file_id` из строки `files` (§4.4). Имя в 1а нейтральное; «умное» (орган/тип) —
-  с Gemini-Flash-классификацией позже (в 1а `category='unclassified'`).
-- **Lifecycle на бакете (владелец настраивает):** Standard → **Coldline** ≥90 дней → **Archive** ≥365 дней
-  (файл читается ~раз на приёмке, дальше почти не трогается; ранних удалений нет → штраф min-duration
-  неактуален). Приёмочное чтение — в Standard, бесплатно; редкие будущие чтения — копейки.
-- Второй источник — Telegram `file_id` (в `files`), быстрый ре-фетч свежего без обращения к GCS.
-- dev/prod РАЗДЕЛЕНЫ (свой бакет; dev-parity — те же кодовые пути).
+### 2.2. File handle (the §7↔§10 seam) — read from the GCS archive by `gs://`
+Today the file reaches vision as a disk path inside the prompt (the Claude CLI reads from disk). Gemini
+cannot read a path — it needs BYTES or a `gs://` URI. Since storage is GCS (§2.3, the Drive→GCS revision
+of 2026-07-03), capture has already put the file into GCS → we already hold a `gs://` URI. `read()`
+receives `FileRef(gs_uri, mime, size, local_path, file_id)`. `GeminiVisionReader` reads
+`types.Part.from_uri(file_uri="gs://…", mime_type=...)` **uniformly for ALL files** (PDF / photo / video,
+any size). **context7-verified: on Vertex the Files API (`client.files.upload`) does NOT exist — that is
+the Gemini Developer API path; Vertex accepts large files only as `gs://`** (docs: the `if client.vertexai`
+branch uses `gs://` URIs). This also SIMPLIFIES the design: the file is already in the archive → there is
+no separate staging step and no inline-vs-`gs://` branch, and a large 1 GB ultrasound is handled by the
+same path. The intake read happens while the object is still Standard (§2.3) → free.
+`ClaudeVisionReader` fallback: it downloads the object from GCS to a scratch path → path in the prompt
+(Claude CLI reads from disk); video → a montage via the moved `frames.py`.
 
-**2.7. Конвенции проекта (владелец подтвердил как требование).** `provider`/`source`/`category` →
-`StrEnum` в `libs/models/enums.py` (не свободный текст); `FileRef`/`FileRecord` → `@dataclass(frozen=True,
-slots=True)`; safety-категории + mime-allowlist → `frozenset`/`tuple`; закрытые наборы → `Literal`/`type`;
-структурный лог (`*_started`/`*_completed` + `flow_run_id`+`contact_id`+`provider`+токены, INFO —
-logging.md); **каждая** ошибка зрения/GCS/credit → единый чокпоинт `log_claude_error` /
-`logger.exception` → error-топик (error-handling.md §3 — чтобы владелец реагировал вовремя).
+### 2.3. Storage — a `BlobStore` port + `GcsStore` (GCS = archive AND Gemini input) (§10; revises §18)
+**Drive was REJECTED on 2026-07-03:** the Biotexcom Google Workspace domain policy forbids adding an
+external service account as a member of a Shared Drive → the SA is not admitted. GCS has no such barrier
+(it is project IAM on `biotexcom-ai`, where the SA is native). Also, Vertex reads `gs://` DIRECTLY from
+the archive → one store serves both as storage and as the model input (Drive would require a separate
+staging step). Cost with the lifecycle rule is ≈ $1–4 / month per TB (owner confirmed; ≈ $14/year/TB in
+Archive) — acceptable.
+- Port `BlobStore.put(data, *, key, mime) -> gs_uri` and `.open(gs_uri) -> bytes`. `GcsStore` uses
+  `google-cloud-storage`; the client is SYNCHRONOUS → every call is wrapped in `asyncio.to_thread`
+  (async-python-patterns). The bucket comes from env (`GCS_FILES_BUCKET`; prod and dev differ).
+- **"Folder per girl" = a key PREFIX**, with no table and no folder creation:
+  `{env}/contact_{id}/{created_at}_{file_id}.ext`. `contact_id = NULL` (before linking) → prefix
+  `unassigned/`; the "move" on linking (1d) is a copy+delete of the object. In the Cloud Console the
+  prefixes appear as folders (for a human). The bot never looks a file up by prefix — it reads `gs_uri` /
+  `file_id` from the `files` row (§4.4). The filename in 1a is neutral; a "smart" name (organ/type) arrives
+  later with the Gemini-Flash classifier (in 1a `category='unclassified'`).
+- **Lifecycle on the bucket (owner configures):** Standard → **Coldline** at ≥90 days → **Archive** at
+  ≥365 days (a file is read ~once at intake, then rarely touched; there are no early deletions, so the
+  minimum-duration fee is irrelevant). The intake read happens in Standard, free; rare future reads cost
+  cents.
+- Second source — the Telegram `file_id` (in `files`), a fast re-fetch of a recent file without hitting GCS.
+- dev/prod are SEPARATED (own bucket; dev-parity — identical code paths).
 
-**2.4. Захват — код, безусловный, ДО и НЕЗАВИСИМО от модели (§10).** Сервис `FileCaptureService`: на
-каждый входящий файл → скачать → `content_hash` → **строка `files` НА КАЖДОЕ вхождение** (тотальный
-захват: одна девушка ≠ другая, даже с одинаковыми байтами — обе записи есть). Dedup — это НЕ «не
-записывать», а: (а) блоб — content-addressed по хэшу (тот же хэш → тот же GCS-объект, не заливаем
-повторно); (б) зрение — read-once (тот же хэш уже прочитан → переиспользуем факты, опция; можно отложить).
-НЕ MCP-инструмент (модель могла бы забыть).
-Интерпретация (подпись категории Gemini-Flash) — отдельный шаг, поверх; в 1а достаточно записать
-`category='unclassified'` там, где ещё нет классификатора (полная авто-подпись — по мере фаз).
+### 2.4. Capture — code, unconditional, BEFORE and INDEPENDENT of the model (§10)
+`FileCaptureService`: for each inbound file → download → `content_hash` → **one `files` row PER
+OCCURRENCE** (total capture: one girl ≠ another even with identical bytes — both rows exist). Dedup is NOT
+"do not record"; it is: (a) blob — content-addressed by hash (same hash → same GCS object, not re-uploaded);
+(b) vision — read-once (same hash already read → reuse the facts; optional, may be deferred). Capture is
+NOT an MCP tool (the model could forget to call it). Interpretation (the per-file Gemini-Flash category
+label) is a separate step on top; in 1a it is enough to write `category='unclassified'` where there is not
+yet a classifier (full auto-labelling arrives in later phases).
 
-**2.5. Учёт LLM — таблица `llm_usage` + рекордер (§9).** Тонкий `LlmUsageRecorder.record(provider,
-surface, contact_id, tokens_in, tokens_out, cost_usd, purpose)`; зовётся из `GeminiVisionReader` (usage
-из `resp.usage_metadata`, стоимость по `PRICING` из `libs/llm/gemini/config.py`) и из Claude-пути (по
-токенам движка). 100%.
+### 2.5. LLM accounting — a `llm_usage` table + recorder (§9)
+A thin `LlmUsageRecorder.record(provider, surface, contact_id, tokens_in, tokens_out, cost_usd, purpose)`;
+called from `GeminiVisionReader` (usage from `resp.usage_metadata`, cost from `PRICING` in
+`libs/llm/gemini/config.py`) and from the Claude path (from the engine's token counts). 100% coverage.
 
-**2.6. Раскладка пакетов (ПРЕДЛАГАЮ владельцу — подтвердить перед Execute):**
-- `libs/vision/` — `reader.py` (порт `VisionReader` + `FileRef`), `gemini_reader.py`, `claude_reader.py`,
-  `frames.py` (перенос `apps/lab/services/video_frames.py`). `DocumentReaderService` остаётся в
-  `libs/llm/engine/document_reader.py`, но зависит от порта.
-- `libs/storage/` — `blob.py` (порт `BlobStore`), `gcs.py` (`GcsStore`).
+### 2.6. Package layout (PROPOSED to the owner — confirm before Execute)
+- `libs/vision/` — `reader.py` (the `VisionReader` port + `FileRef`), `gemini_reader.py`,
+  `claude_reader.py`, `frames.py` (moved from `apps/lab/services/video_frames.py`).
+  `DocumentReaderService` stays in `libs/llm/engine/document_reader.py` but depends on the port.
+- `libs/storage/` — `blob.py` (the `BlobStore` port), `gcs.py` (`GcsStore`).
 - `libs/files/` — `model.py` (`FileRecord`), `repo.py` (`FilesRepository`), `capture.py`
   (`FileCaptureService`).
-- `libs/llm/usage.py` — `LlmUsageRecorder` + модель/репо строки `llm_usage` (рядом с gemini-клиентом).
-- Миграции — НОВЫЙ namespace `db/migrations/conduit/` (общие конвейер-таблицы: `files`, `llm_usage`;
-  позже партнёрские). `db/migrate.py` — зарегистрировать namespace (сверить в Plan, что раннер это берёт).
-- Провайдеры Dishka — свои файлы в `libs/providers/` (порт+адаптер: `BlobStore`→`GcsStore`,
-  `VisionReader`→`GeminiVisionReader` c фолбэком, `FilesRepository`, `LlmUsageRecorder`); APP-scope с
-  `yield`; fail-loud на пустом конфиге (как gemini-клиент). Ноль правок в composition root
+- `libs/llm/usage.py` — `LlmUsageRecorder` + the model/repo for the `llm_usage` row (next to the Gemini client).
+- Migrations — a NEW namespace `db/migrations/conduit/` (shared conveyor tables: `files`, `llm_usage`;
+  partner tables later). `db/migrate.py` — register the namespace (verify in Plan that the runner picks
+  it up).
+- Dishka providers — own files under `libs/providers/` (port→adapter: `BlobStore`→`GcsStore`,
+  `VisionReader`→`GeminiVisionReader` with the fallback, `FilesRepository`, `LlmUsageRecorder`); APP scope
+  with `yield`; fail-loud on empty config (like the Gemini client). Zero edits to the composition root
   (auto-discover) — DI-rule §6.
-- Зависимости pyproject: `google-cloud-storage` (GCS). `google-genai` уже есть. Drive-библиотеки НЕ нужны.
+- **⚠️ RULE RECONCILIATION (Gemini review 2026-07-03).** This makes Gemini a **production** vision client
+  WITH a Dishka provider. `dependency-injection.md §15` currently states the opposite — "the Gemini
+  reviewer (`libs/llm/gemini/`) is the ONE HTTP-SDK LLM client and is a **dev tool** with **NO Dishka
+  provider**". The foundation §7 supersedes that (vision → Gemini in production), but the rule TEXT is now
+  stale and the 1a design contradicts it. **Owner-governed action (before/at 1a Execute):** update
+  `dependency-injection.md §15` so it distinguishes the dev-only reviewer client from the new production
+  Gemini vision provider. Flagged as an owner proposal; not applied here.
+- pyproject dependencies: `google-cloud-storage` (GCS). `google-genai` is already present. No Drive
+  libraries are needed.
 
-## 3. Изменения — обзор (§3 completeness-gate — владелец согласовал 2026-07-03)
-| № | Что меняется | Файлы (создать/тронуть) |
+### 2.7. Project conventions (owner confirmed as a requirement)
+`provider` / `source` / `category` → `StrEnum` in `libs/models/enums.py` (never free text);
+`FileRef` / `FileRecord` → `@dataclass(frozen=True, slots=True)`; safety categories + the mime allowlist →
+`frozenset` / `tuple`; closed sets → `Literal` / `type`; structured logging (`*_started` / `*_completed`
++ `flow_run_id` + `contact_id` + `provider` + tokens, at INFO — logging.md); EVERY vision / GCS / credit
+error goes through the single choke point `log_claude_error` / `logger.exception` → the error topic
+(error-handling.md §3 — so the owner reacts in time).
+
+## 3. Changes — overview (the §3 completeness gate — owner agreed 2026-07-03)
+| # | What changes | Files (create / touch) |
 |---|---|---|
-| 1 | Порт `VisionReader`+`FileRef` + рефактор `DocumentReaderService` на порт (контракт `read_file` не меняется) | `libs/vision/reader.py` (new); `libs/llm/engine/document_reader.py` |
-| 2 | `GeminiVisionReader` — Gemini за портом (safety OFF×4, нейтральный промпт, `Part.from_uri(gs://…)` единообразно) | `libs/vision/gemini_reader.py` (new); переиспользует `libs/llm/gemini/client.py` |
-| 3 | `ClaudeVisionReader` — сегодняшний Opus-путь как ФОЛБЭК + §7-логика «пусто/SAFETY→фолбэк→dead-letter» | `libs/vision/claude_reader.py` (new); `document_reader.py` |
-| 4 | Вынос `video_frames.py`→`libs/vision/frames.py` (фолбэк-only) + ревайр video-ветки `lab_intake` через `read_file` (Gemini нативно; montage демотирован в `ClaudeVisionReader`) + репойнт 4 импортов | `libs/vision/frames.py`; `apps/lab/services/lab_intake_service.py` + 3 теста |
-| 5 | Таблица `files` + `FileRecord`(frozen) + `FilesRepository`; `gs_uri`+`telegram_file_id`; `content_hash` НЕ unique (строка на вхождение) | `db/migrations/conduit/001_files.sql` (new); `libs/files/model.py`,`repo.py` (new) |
-| 6 | Слой захвата `FileCaptureService` (скачать→хэш→строка `files`→`GcsStore.put`→`gs_uri`), код, безусловный | `libs/files/capture.py` (new) |
-| 7 | Порт `BlobStore` + `GcsStore` (`google-cloud-storage`, `to_thread`, префикс-на-девушку); lifecycle на бакете (owner) | `libs/storage/blob.py`,`gcs.py` (new) |
-| 8 | Таблица `llm_usage` + `LlmUsageRecorder` + вызовы из обоих путей зрения | `db/migrations/conduit/002_llm_usage.sql` (new); `libs/llm/usage.py` (new) |
-| 9 | Enum'ы `LlmProvider`/`FileSource`/`FileCategory` (StrEnum) | `libs/models/enums.py` |
-| 10 | Настройки+секреты: Gemini prod/dev (есть) + `GCS_FILES_BUCKET` (prod/dev) + namespace миграций; deps | `libs/core/config.py`; `db/migrate.py`; `pyproject.toml`; `.env`/`.env.test` |
-| 11 | Провайдеры Dishka (порт→адаптер, APP-scope, yield, fail-loud) | `libs/providers/vision.py`,`storage.py`,`files.py`,`llm_usage.py` (new) |
-| 12 | Знание-синк: system-spec `docs/system/libs/vision-capture.md` (draft@Design); Gemini нейтральный промпт (draft здесь) | `docs/system/libs/…` |
+| 1 | The `VisionReader` port + `FileRef` + refactor `DocumentReaderService` onto the port (the `read_file` contract does not change) | `libs/vision/reader.py` (new); `libs/llm/engine/document_reader.py` |
+| 2 | `GeminiVisionReader` — Gemini behind the port (safety OFF×4, neutral prompt, `Part.from_uri(gs://…)` uniformly) | `libs/vision/gemini_reader.py` (new); reuses `libs/llm/gemini/client.py` |
+| 3 | `ClaudeVisionReader` — today's Opus path as the FALLBACK + §7 "empty/SAFETY → fallback → dead-letter" logic | `libs/vision/claude_reader.py` (new); `document_reader.py` |
+| 4 | Move `video_frames.py` → `libs/vision/frames.py` (fallback-only) + rewire the `lab_intake` video branch through `read_file` (Gemini native; montage demoted into `ClaudeVisionReader`) + repoint 4 imports | `libs/vision/frames.py`; `apps/lab/services/lab_intake_service.py` + 3 tests |
+| 5 | Table `files` + `FileRecord` (frozen) + `FilesRepository`; `gs_uri` + `telegram_file_id`; `content_hash` NOT unique (a row per occurrence) | `db/migrations/conduit/001_files.sql` (new); `libs/files/model.py`, `repo.py` (new) |
+| 6 | Capture layer `FileCaptureService` (download → hash → `files` row → `GcsStore.put` → `gs_uri`), code, unconditional | `libs/files/capture.py` (new) |
+| 7 | Port `BlobStore` + `GcsStore` (`google-cloud-storage`, `to_thread`, prefix-per-girl); lifecycle on the bucket (owner) | `libs/storage/blob.py`, `gcs.py` (new) |
+| 8 | Table `llm_usage` + `LlmUsageRecorder` + calls from both vision paths | `db/migrations/conduit/002_llm_usage.sql` (new); `libs/llm/usage.py` (new) |
+| 9 | Enums `LlmProvider` / `FileSource` / `FileCategory` (StrEnum) | `libs/models/enums.py` |
+| 10 | Settings + secrets: Gemini prod/dev (exists) + `GCS_FILES_BUCKET` (prod/dev) + the migration namespace; deps | `libs/core/config.py`; `db/migrate.py`; `pyproject.toml`; `.env` / `.env.test` |
+| 11 | Dishka providers (port→adapter, APP scope, yield, fail-loud) | `libs/providers/vision.py`, `storage.py`, `files.py`, `llm_usage.py` (new) |
+| 12 | Knowledge sync: system spec `docs/system/libs/vision-capture.md` (draft@Design); the Gemini neutral prompt (drafted here) | `docs/system/libs/…` |
 
-## 4. Детализация
+## 4. Detail
 
-### 4.1. Порт зрения + рефактор сервиса (изм. 1)
+### 4.1. Vision port + service refactor (change 1)
 ```python
 # libs/vision/reader.py
 @dataclass(frozen=True, slots=True)
 class FileRef:
-    gs_uri: str                 # gs://… — Gemini читает отсюда (файл уже в GCS-архиве)
+    gs_uri: str                      # gs://… — Gemini reads from here (the file is already in the GCS archive)
     mime: str
     size: int
-    local_path: Path | None = None  # scratch для Claude-фолбэка (качается из GCS)
-    file_id: str | None = None      # telegram, для логов/echo/второй источник
+    local_path: Path | None = None   # scratch for the Claude fallback (downloaded from GCS)
+    file_id: str | None = None       # telegram; for logs/echo/second source
 
 class VisionReader(Protocol):
     async def read(self, *, ref: FileRef | None, prompt: str,
                    telegram_id: int, contact_id: int | None) -> DocumentFacts: ...
 ```
-`DocumentReaderService` (в `libs/llm/engine/document_reader.py`) больше не держит `ClaudeProcessManager`
-напрямую — принимает `primary: VisionReader` + `fallback: VisionReader`. `read()`:
-1) `facts = await primary.read(...)`; 2) если `facts.doc_type=="unreadable"` ИЛИ пустой/SAFETY-сигнал →
-`logger.warning("vision_fallback")` → `facts = await fallback.read(...)`; 3) если и фолбэк пуст →
-`log_claude_error` (→ топик) + вернуть `unreadable` (dead-letter). `parse_document_reply` и защитный
-JSON-парс — переиспользуются как есть. **ВНЕШНЯЯ схема `read_file` (мозг зовёт с `prompt`) не меняется**,
-но внутри `_run`/`read()` теперь РЕЗОЛВИТ `FileRef` из захвата (по `file_id`, эхнутому мозгом, или по
-последнему захваченному файлу этого `telegram_id`/`send`) — раньше файл читался с диска по пути в промпте.
-Инвариант: захват (§4.4) отрабатывает НА ИНТЕЙКЕ, до чтения → `FileRef` резолвится. Вызыватели (`apps/lab/*`)
-получают тот же `DocumentFacts`.
+`DocumentReaderService` (in `libs/llm/engine/document_reader.py`) no longer holds a `ClaudeProcessManager`
+directly — it takes `primary: VisionReader` + `fallback: VisionReader`. `read()`:
+1) `facts = await primary.read(...)`; 2) if `facts.doc_type == "unreadable"` OR an empty/SAFETY signal →
+`logger.warning("vision_fallback")` → `facts = await fallback.read(...)`; 3) if the fallback is also empty
+→ `log_claude_error` (→ topic) + return `unreadable` (dead-letter). `parse_document_reply` and the
+defensive JSON parse are reused as-is. **The EXTERNAL `read_file` schema (the brain calls it with a
+`prompt`) does not change**, but internally `_run` / `read()` now RESOLVES the `FileRef` from capture
+**strictly by the `file_id` the brain echoes** (the lab-intake prompt already forces the operator to echo
+the exact `file_id`; resolution is a `files`-row lookup by `telegram_file_id`). "Most recent file for this
+`telegram_id`" is deliberately NOT used — it is ambiguous under a Telegram media group / several files
+arriving at once (Gemini review 2026-07-03). If the brain echoes no `file_id`, that is a prompt bug →
+`logger.error` → topic, never a silent wrong-file read. Invariant: capture (§4.4) runs AT INTAKE, before
+the read → the `FileRef` resolves. Callers (`apps/lab/*`) get the same `DocumentFacts`.
 
-### 4.2. GeminiVisionReader (изм. 2)
-- Клиент — `build_gemini_client(settings)` из `libs/llm/gemini/client.py` (переиспользуем; APP-scope).
-- `contents=[types.Part.from_uri(file_uri=ref.gs_uri, mime_type=ref.mime), prompt]` — **единообразно для
-  всех размеров** (файл уже в GCS-архиве; inline/порог-развилки НЕТ — упрощение против Drive-варианта).
-- `safety_settings` = 4 категории **OFF** (спайк подтвердил, что OFF работает и мед-контент проходит).
-- Нейтральный промпт (draft, §7 «извлечение, не диагноз») — единый для документов; для видео — ветка
-  «это УЗИ? регион(ы)+таймкоды? оверлей?» (как в спайке). Финальный текст — dev-ai-brain в Execute.
-- Ответ → `parse_document_reply` (тот же JSON-контракт). Пустой ответ / `finish_reason=SAFETY`/`RECITATION`
-  → сигнал фолбэка (не `unreadable` сразу). Ошибка SDK (`errors.APIError`) → ретрайит SDK-клиент;
-  исчерпание → `log_claude_error(classify_error(...))` (credit_limit/rate_limit/…) → сигнал фолбэка.
-- После успеха → `LlmUsageRecorder.record(provider="gemini", surface, contact_id, usage…)`.
+### 4.2. GeminiVisionReader (change 2)
+- Client — `build_gemini_client(settings)` from `libs/llm/gemini/client.py` (reused; APP scope).
+- `contents = [types.Part.from_uri(file_uri=ref.gs_uri, mime_type=ref.mime), prompt]` — **uniform for all
+  sizes** (the file is already in the GCS archive; there is no inline-vs-`gs://` branch — a simplification
+  over the Drive variant).
+- `safety_settings` = 4 categories **OFF** (the spike confirmed OFF works and medical content passes).
+- Neutral prompt (draft; §7 "extract, do not diagnose") — one for documents; a video branch asks
+  "is this ultrasound? region(s) + timecodes? overlay?" (as in the spike). Final text is authored via
+  `dev-ai-brain` in Execute.
+- Response → `parse_document_reply` (the same JSON contract). An empty response OR
+  `finish_reason ∈ {SAFETY, RECITATION}` → a fallback signal (NOT `unreadable` immediately). An SDK error
+  (`errors.APIError`) is retried by the SDK client; on exhaustion → `log_claude_error(classify_error(...))`
+  (credit_limit / rate_limit / …) → a fallback signal.
+- On success → `LlmUsageRecorder.record(provider="gemini", surface, contact_id, usage…)`.
 
-### 4.3. ClaudeVisionReader-фолбэк + вынос frames (изм. 3,4)
-`ClaudeVisionReader` = извлечённый сегодняшний Opus-путь: обёртка над `ClaudeProcessManager`
-(DOCUMENT_READER surface, `remember=False`), файл — путём в промпте (Claude-CLI читает с диска,
-`ref.local_path`), видео → `frames.extract_montage` → фото-путь. Это ФОЛБЭК: первичное чтение видео —
-Gemini НАТИВНО (без montage). Отсюда `lab_intake` video-ветка, сегодня зовущая `video_frames` НАПРЯМУЮ,
-ревайрится: она вызывает `read_file` (routes Gemini-native), а montage живёт только внутри
-`ClaudeVisionReader`-фолбэка. **Точную сегодняшнюю video-ветку `lab_intake_service.py` (montage-then-read
-vs pass-through) сверить в Plan** — от неё зависит объём ревайра; логика самого `frames.py` = 0 изменений
-(перенос). Перенос `video_frames.py`→`libs/vision/frames.py`: репойнт `lab_intake_service.py` + 3 тестов
-(`test_video_frames.py`, `test_lab_intake_video.py`, `test_intake_flow.py`).
+### 4.3. ClaudeVisionReader fallback + moving frames (changes 3, 4)
+`ClaudeVisionReader` = today's Opus path extracted: a wrapper over `ClaudeProcessManager` (the
+DOCUMENT_READER surface, `remember=False`), the file as a path in the prompt (the Claude CLI reads from
+disk, `ref.local_path`), video → `frames.extract_montage` → photo path. This is the FALLBACK: the primary
+video read is Gemini NATIVE (no montage). Hence the `lab_intake` video branch — which today calls
+`video_frames` DIRECTLY — is rewired to call `read_file` (which routes to Gemini-native), and the montage
+lives only inside the `ClaudeVisionReader` fallback. **Verify the exact current video branch of
+`lab_intake_service.py` (montage-then-read vs pass-through) in Plan** — the amount of rewiring depends on
+it; the logic of `frames.py` itself is unchanged (a move). Moving `video_frames.py` → `libs/vision/frames.py`
+repoints `lab_intake_service.py` + 3 tests (`test_video_frames.py`, `test_lab_intake_video.py`,
+`test_intake_flow.py`).
 
-### 4.4. `files` + захват (изм. 5,6)
+### 4.4. `files` + capture (changes 5, 6)
 ```sql
--- db/migrations/conduit/001_files.sql   (схема call_bot; namespace conduit)
+-- db/migrations/conduit/001_files.sql   (schema call_bot; namespace conduit)
 CREATE TABLE IF NOT EXISTS call_bot.files (
   id               bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-  contact_id       bigint REFERENCES call_bot.contacts(id) ON DELETE SET NULL,  -- nullable: файл до привязки
+  contact_id       bigint REFERENCES call_bot.contacts(id) ON DELETE SET NULL,  -- nullable: file before linking
   category         text NOT NULL DEFAULT 'unclassified',
   telegram_file_id text,
   gs_uri           text,                    -- gs://bucket/{env}/contact_{id}/…
@@ -245,31 +278,32 @@ CREATE TABLE IF NOT EXISTS call_bot.files (
   created_at       timestamptz NOT NULL DEFAULT now(),
   created_by       bigint
 );
-CREATE INDEX IF NOT EXISTS idx_files_hash    ON call_bot.files (content_hash);  -- dedup-LOOKUP, НЕ unique
+CREATE INDEX IF NOT EXISTS idx_files_hash    ON call_bot.files (content_hash);  -- dedup LOOKUP, NOT unique
 CREATE INDEX IF NOT EXISTS idx_files_contact ON call_bot.files (contact_id, created_at DESC);
 ```
-**content_hash — НЕ unique** (иначе 2-я девушка с теми же байтами не запишется = потеря, §10). Одна строка
-на КАЖДОЕ вхождение. `FileCaptureService.capture(file_id|bytes, *, source, contact_id, created_by) ->
-FileRecord`: скачать (bot API / уже на диске при local-Bot-API) → `sha256` → `INSERT` строки `files`
-(всегда) → `GcsStore.put(key={env}/contact_{id}/{ts}_{file_id}.ext)` → апдейт `gs_uri`. Код, безусловный;
-ошибка GCS → строка `files` всё равно есть (telegram_file_id — второй источник, §10) + `logger.exception`→
-топик. Возвращает `FileRef(gs_uri=…)` для зрения. (Опц. read-once: перед Gemini — lookup фактов по хэшу;
-можно отложить в 1г, где растёт объём чтения.)
+**content_hash is NOT unique** (otherwise a second girl with identical bytes would not be recorded = loss,
+§10). One row PER OCCURRENCE. `FileCaptureService.capture(file_id|bytes, *, source, contact_id, created_by)
+-> FileRecord`: download (bot API / already on disk with the local Bot API) → `sha256` → `INSERT` the
+`files` row (always) → `GcsStore.put(key={env}/contact_{id}/{ts}_{file_id}.ext)` → update `gs_uri`. Code,
+unconditional; on a GCS error the `files` row still exists (`telegram_file_id` is the second source, §10)
++ `logger.exception` → topic. Returns `FileRef(gs_uri=…)` for vision. (Optional read-once: before Gemini,
+look the facts up by hash; may be deferred to 1d, where read volume grows.)
 
-### 4.5. `BlobStore` + `GcsStore` (изм. 7)
-Порт `BlobStore.put(data: bytes, *, key: str, mime: str) -> str` (`gs_uri`) / `.open(gs_uri) -> bytes`
-(для Claude-фолбэка — качнуть в scratch). `GcsStore` — `google-cloud-storage`, SA-креды из
-`GOOGLE_APPLICATION_CREDENTIALS`, бакет из env (`GCS_FILES_BUCKET`, prod/dev), **все вызовы в
-`asyncio.to_thread`** (клиент синхронный). Ключ = `{env}/contact_{id}/{ts}_{file_id}.ext` («папка девушки»
-= префикс, без таблиц/создания). Ретрай I/O — `@stamina.retry` на сетевые ошибки GCS (error-handling.md
-§4); ошибка → `logger.exception` → топик. Отдельной stage-логики НЕТ (файл уже в архиве; Gemini читает
-`gs_uri` прямо, §2.2).
-*Предусловия владельца (к Execute):* создать 2 GCS-бакета (prod `clinic-bot-files-prod` + dev
-`clinic-bot-files-dev`, регион `europe-central2` — ближе к Киеву) + SA `gemini-reviewer-sa@…` роль Storage
-Object Admin + **lifecycle: Standard → Coldline ≥90д → Archive ≥365д** + имена в `.env`/`.env.test`
-(`GCS_FILES_BUCKET`). SA уже в проекте `biotexcom-ai`.
+### 4.5. `BlobStore` + `GcsStore` (change 7)
+Port `BlobStore.put(data: bytes, *, key: str, mime: str) -> str` (`gs_uri`) and `.open(gs_uri) -> bytes`
+(for the Claude fallback — download to scratch). `GcsStore` — `google-cloud-storage`, SA credentials from
+`GOOGLE_APPLICATION_CREDENTIALS`, bucket from env (`GCS_FILES_BUCKET`, prod/dev), **every call wrapped in
+`asyncio.to_thread`** (the client is synchronous). Key = `{env}/contact_{id}/{ts}_{file_id}.ext` ("folder
+per girl" = a prefix, no table / no creation). I/O retry — `@stamina.retry` on GCS network errors
+(error-handling.md §4); on error → `logger.exception` → topic. There is no separate staging logic (the file
+is already in the archive; Gemini reads `gs_uri` directly, §2.2).
+*Owner prerequisites (before Execute):* create 2 GCS buckets (prod `clinic-bot-files-prod` + dev
+`clinic-bot-files-dev`, region `europe-central2` — nearest to Kyiv) + grant the SA `gemini-reviewer-sa@…`
+the Storage Object Admin role + **lifecycle: Standard → Coldline ≥90d → Archive ≥365d** + put the names in
+`.env` / `.env.test` (`GCS_FILES_BUCKET`). The SA is already in project `biotexcom-ai`. **DONE 2026-07-03:
+both buckets created and configured.**
 
-### 4.6. `llm_usage` (изм. 8)
+### 4.6. `llm_usage` (change 8)
 ```sql
 -- db/migrations/conduit/002_llm_usage.sql
 CREATE TABLE IF NOT EXISTS call_bot.llm_usage (
@@ -284,75 +318,96 @@ CREATE TABLE IF NOT EXISTS call_bot.llm_usage (
   created_at   timestamptz NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS idx_llm_usage_provider ON call_bot.llm_usage (provider, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_llm_usage_contact  ON call_bot.llm_usage (contact_id) WHERE contact_id IS NOT NULL;  -- cost-per-girl (database.md #1: index FK cols)
 ```
-`LlmUsageRecorder.record(...)` — fire-and-forget-safe (сбой записи учёта НЕ роняет зрение: `except`→
-`logger.exception`). Стоимость Gemini — по `PRICING`; Claude — по токенам движка (провайдер их отдаёт).
+`LlmUsageRecorder.record(...)` never breaks vision: a write failure is caught with the NARROW type
+`except (asyncpg.PostgresError, asyncpg.InterfaceError)` → `logger.exception` (no bare `except`,
+error-handling.md §6). Gemini cost comes from `PRICING`; Claude cost from the engine token counts (the
+provider returns them). (Index on `contact_id` + the narrow except — Gemini review 2026-07-03.)
 
-### 4.7. Конфиг/секреты/deps/провайдеры (изм. 9,10)
-- **Enum'ы (`libs/models/enums.py`, StrEnum):** `LlmProvider{gemini,claude}`, `FileSource{lab,manager,
+### 4.7. Config / secrets / deps / providers (changes 9, 10, 11)
+- **Enums (`libs/models/enums.py`, StrEnum):** `LlmProvider{gemini,claude}`, `FileSource{lab,manager,
   doctor,harvest}`, `FileCategory{unclassified,passport,analysis_form,conclusion,ultrasound_video,receipt,
-  other}` (в 1а пишется только `unclassified`, но enum готов для классификатора). Safety-категории —
-  `frozenset`/`tuple` (как в `review.py::_OFF_CATEGORIES`).
-- `Settings`: Gemini-поля есть; добавить `gcs_files_bucket` через `.env` (prod) / `.env.test` (dev, свой
-  бакет). Всё через `.env` (security.md §4), ничего в git.
-- `db/migrate.py`: зарегистрировать namespace `conduit` (сверить, что раннер применяет по имени + PK
-  `(namespace, filename)` в `applied_migrations`).
-- `pyproject.toml`: `google-cloud-storage` (GCS — архив+вход Gemini). `google-genai` уже есть. Drive-
-  библиотеки НЕ нужны (Drive отклонён, §2.3).
-- Провайдеры (`libs/providers/*.py`, отдельные файлы): APP-scope `yield`; `VisionReader` собран как
-  `DocumentReaderService(primary=GeminiVisionReader(...), fallback=ClaudeVisionReader(...))`; fail-loud на
-  пустом `gemini_project`/`gcs_files_bucket` (как `build_gemini_client`).
+  other}` (in 1a only `unclassified` is written, but the enum is ready for the classifier). Safety
+  categories — a `frozenset` / `tuple` (as in `review.py::_OFF_CATEGORIES`).
+- `Settings`: the Gemini fields exist; add `gcs_files_bucket` via `.env` (prod) / `.env.test` (dev, its own
+  bucket). Everything via `.env` (security.md §4), nothing in git.
+- `db/migrate.py`: register the `conduit` namespace (verify the runner applies by name + the PK
+  `(namespace, filename)` in `applied_migrations`).
+- `pyproject.toml`: `google-cloud-storage` (GCS — archive + Gemini input). `google-genai` already present.
+  No Drive libraries (Drive rejected, §2.3).
+- Providers (`libs/providers/*.py`, separate files): APP-scope `yield`; the `VisionReader` is assembled as
+  `DocumentReaderService(primary=GeminiVisionReader(...), fallback=ClaudeVisionReader(...))`; fail-loud on
+  empty `gemini_project` / `gcs_files_bucket` (like `build_gemini_client`).
 
-## 5. Grill (pre-mortem / red-team) — 3 месяца спустя провалилось, почему
-1. **Длинное УЗИ 8–14 мин / 1 ГБ.** Решается тривиально: файл уже в GCS-архиве → Gemini читает `gs://`
-   прямо (Vertex это и требует для больших, context7-verified; никакого inline-лимита). Montage — только
-   Claude-фолбэк. На LAB прогнать реальный длинный 1-ГБ клип (спайк не покрыл — must-test Execute).
-2. **Gemini иногда SAFETY-блочит мед-фото (спайк видел OFF-проход, но выборка мала).** Митигация: §7-путь
-   пусто/SAFETY→ретрай→Opus-фолбэк уже это ловит; каждый такой случай — `llm_usage`+warning→видно на LAB.
-3. **Одинаковый файл от РАЗНЫХ девушек** (один бланк-шаблон / реформат) при GLOBAL-unique(content_hash) →
-   2-я запись `DO NOTHING` = ПОТЕРЯ файла девушки (нарушение §10). **Исправлено в self-review:** `content_hash`
-   НЕ unique — строка `files` на КАЖДОЕ вхождение; dedup = не перезаливать блоб (content-addressed) + опц.
-   read-once, НЕ «не записывать». В 1а `files.contact_id` — «кто прислал», привязка «чей результат» с
-   confidence — 1г.
-4. **Захват молчит при падении GCS → «ничего не потеряно» нарушено.** Митигация: строка `files` пишется
-   ДО/НЕЗАВИСИМО от GCS (telegram_file_id — второй источник §10); GCS-сбой = `gs_uri NULL` + топик +
-   ретрай-джоба дозаливки позже, не потеря.
-5. **Свап ломает существующий lab-интейк (регресс на проде-клоне).** Митигация: контракт `read_file`
-   неизменен; `ClaudeVisionReader`-фолбэк = байт-в-байт сегодняшний путь; e2e lab-интейка остаются
-   зелёными на моке; на LAB — реальный прогон до любого деплоя (big-bang §17).
-6. **`llm_usage`/захват в горячем пути зрения добавляют латентность.** Митигация: запись учёта и GCS-
-   заливка — вне критического ответа (fire-and-forget с strong-ref), зрение отвечает по факту модели.
+## 5. Grill (pre-mortem / red-team) — "it is 3 months later and this failed — why?"
+1. **A long ultrasound 8–14 min / 1 GB.** Solved trivially: the file is already in the GCS archive → Gemini
+   reads `gs://` directly (which Vertex requires for large files, context7-verified; no inline limit).
+   Montage is the Claude fallback only. On LAB, run a real long 1 GB clip (the spike did not cover it — a
+   must-test in Execute).
+2. **Gemini occasionally SAFETY-blocks a medical photo** (the spike saw OFF pass, but the sample is small).
+   Mitigation: the §7 path empty/SAFETY → retry → Opus fallback already catches this; each case → an
+   `llm_usage` row + a warning → visible on LAB.
+3. **The same file from DIFFERENT girls** (one template/reformatted) with a GLOBAL unique(content_hash) →
+   the second `INSERT` `DO NOTHING` = the girl's file is LOST (a §10 violation). **Fixed in self-review:**
+   `content_hash` is NOT unique — a `files` row per occurrence; dedup = do not re-upload the blob
+   (content-addressed) + optional read-once, NOT "do not record". In 1a `files.contact_id` is "who sent it";
+   "whose result" (with confidence) is 1d.
+4. **Capture goes silent on a GCS failure → "nothing is lost" is violated.** Mitigation: the `files` row is
+   written BEFORE/INDEPENDENT of GCS (`telegram_file_id` is the second source, §10); a GCS failure =
+   `gs_uri NULL` + topic + a re-upload retry job later, not a loss.
+5. **The swap breaks the existing lab intake (a regression on the prod clone).** Mitigation: the `read_file`
+   contract is unchanged; the `ClaudeVisionReader` fallback is byte-for-byte today's path; the lab-intake
+   e2e tests stay green on the mock; on LAB a real run precedes any deploy (big-bang §17).
+6. **`llm_usage` / capture add latency to the hot vision path.** Precise split (Gemini review 2026-07-03):
+   the GCS upload is SYNCHRONOUS inside capture — vision depends on `gs_uri`, so it must finish first; but
+   capture runs at INTAKE (fire-and-forget from the trainee's action, off their ≤500 ms path), not inside
+   the `read_file` turn. The `llm_usage` write is the only truly fire-and-forget part, and it uses the
+   project pattern: a strong-reference set + `task.add_done_callback(...)` for error logging (async safety,
+   error-handling.md §7) — never a bare `create_task`. Vision responds as soon as the model returns.
 
 ## 6. Self-review
-Проведён (main-context, без субагента). Найдено и исправлено inline:
-- **CRIT — GLOBAL unique(content_hash) на `files` терял файл 2-й девушки с теми же байтами** (§10
-  нарушение). Убрал unique → строка на каждое вхождение; dedup переопределён как «не перезаливать блоб +
-  опц. read-once», §2.4/§4.4/grill-3.
-- **Оверстейт «read_file без изменений»** → уточнил: внешняя схема та же, но `_run`/`read()` резолвит
-  `FileRef` из захвата (§4.1).
-- **`frames.py` не pure-move** → это ревайр video-ветки `lab_intake` (Gemini нативно, montage→фолбэк);
-  точную сегодняшнюю ветку сверить в Plan (§4.3, изм. 4).
-**Внешние API сверены по context7 (не по памяти, 2026-07-03):** google-genai `/googleapis/python-genai` —
-inline `Part.from_bytes` + `Part.from_uri("gs://…")`; **на Vertex Files API нет → крупное видео только
-`gs://`** (ветка `if client.vertexai`); Drive `/googleapis/google-api-python-client` — `files.create` +
-`MediaIoBaseUpload(resumable)` + `supportsAllDrives`, папка = mimeType folder + parents; клиент СИНХРОННЫЙ
-→ `to_thread`. Спайк — реальный вызов (не память): модели, safety-OFF-проход, видео-чтение.
-**Правки из этой сверки внесены:** GCS-транзит для крупного видео (§2.2/2.3, grill-1), папка-на-девушку
-(§2.3), `to_thread` (§2.3), enum'ы/frozen/Literal + ошибки-в-топик (§2.7/§4.7).
-**ПЕРЕСМОТР хранилища Drive→GCS (2026-07-03, после утверждения):** Workspace-домен Biotexcom блокирует
-добавление внешнего SA участником Общего диска → Drive недоступен. Владелец выбрал **GCS-архив** (см. §2.3):
-снимает блок, объединяет архив+вход-Gemini (`gs://` напрямую, inline/staging-развилка УБРАНА — упрощение),
-lifecycle Standard→Coldline→Archive (~$1–4/мес·ТБ). Правки прокатаны по §2.2/2.3/§3/§4.1/4.2/4.4/4.5/4.7/
-grill-1,4. Убраны: Drive-адаптер, `drive_folders`-таблица (папка = префикс ключа), inline-порог, deps
-`google-api-python-client`/`google-auth`.
-Прочее проверено: слои (hexagonal-порты, зависимость вниз), нет кросс-проект-импортов (всё в `libs/`),
-аддитивность миграций (namespace `conduit`, backwards-read), горячий путь (учёт/GCS — вне ответа),
-крайние случаи зрения (пусто/SAFETY/ошибка→фолбэк→dead-letter). Открытые допущения, помеченные на Plan:
-поддержка namespace `conduit` в `migrate.py`, точная video-ветка `lab_intake`, `google-cloud-storage` async-
-обёртка (`to_thread`).
-Далее — опциональный Gemini-ревью (`gemini_review`) полного дока (advisory).
+Done (main context, no subagent). Found and fixed inline:
+- **CRIT — a GLOBAL unique(content_hash) on `files` lost the second girl's file with identical bytes**
+  (a §10 violation). Removed the unique index → a row per occurrence; dedup redefined as "do not re-upload
+  the blob + optional read-once", §2.4 / §4.4 / grill-3.
+- **Overstated "read_file unchanged"** → clarified: the external schema is the same, but `_run` / `read()`
+  resolves the `FileRef` from capture (§4.1).
+- **`frames.py` is not a pure move** → it is a rewire of the `lab_intake` video branch (Gemini native,
+  montage → fallback); verify the exact current branch in Plan (§4.3, change 4).
 
-## 7. Out of scope (повтор ключевого)
-Экраны/кнопки менеджера (1в/1г); разнос `managers` (1б); `lab_link` порты (1в); слоттинг/FHIR-поля
-анализов §9А(в) (1г); авто-классификация категории каждого файла Gemini-Flash (по мере фаз — в 1а
-`category='unclassified'`); «обезличить контакт»; эмбеддинги/поиск (будущий «ИИ-вердикт»).
+**External APIs verified via context7 (not from memory, 2026-07-03):** google-genai `/googleapis/python-genai`
+— `Part.from_bytes` (inline) + `Part.from_uri("gs://…")`; **on Vertex there is no Files API → a large video
+goes only via `gs://`** (the `if client.vertexai` branch); the synchronous `google-cloud-storage` client →
+`to_thread`. The spike was a real call (not memory): the models, the safety-OFF pass, the native video read.
+
+**Storage revision Drive→GCS (2026-07-03, after approval):** the Biotexcom Workspace domain blocks adding
+an external SA as a Shared Drive member → Drive is unavailable. The owner chose the **GCS archive** (see
+§2.3): it removes the block, unifies archive + Gemini input (`gs://` directly, the inline/staging branch
+removed — a simplification), lifecycle Standard→Coldline→Archive (~$1–4/month/TB). The edits were
+propagated across §2.2 / 2.3 / §3 / §4.1 / 4.2 / 4.4 / 4.5 / 4.7 / grill-1,4. Removed: the Drive adapter,
+the `drive_folders` table (folder = a key prefix), the inline threshold, and the `google-api-python-client`
+/ `google-auth` deps.
+
+Otherwise verified: layers (hexagonal ports, dependency points down), no cross-project imports (all in
+`libs/`), additive migrations (namespace `conduit`, backward-read), the hot path (accounting / GCS outside
+the response), the vision edge cases (empty / SAFETY / error → fallback → dead-letter).
+
+**Open assumptions carried to Plan:** whether `db/migrate.py` supports the new `conduit` namespace (or a
+small runner change is needed); the exact `lab_intake` video branch; the `google-cloud-storage` async
+wrapper (`to_thread`).
+
+**Cross-vendor Gemini review (`gemini_review`) — RAN on the full doc + verbatim rules (2026-07-03,
+`significant_concerns`, 4 findings, all verified true).** Applied inline: FileRef resolves strictly by the
+echoed `file_id`, not "most recent" (§4.1 — media-group ambiguity); `llm_usage` gains a `contact_id` index
+(§4.6); the accounting except is narrowed (§4.6); the sync-upload vs fire-and-forget split is made precise
+with `add_done_callback` (§5 grill-6). Surfaced as an owner proposal (NOT applied): `dependency-injection.md
+§15` is stale — it forbids a Gemini Dishka provider, but 1a needs a production Gemini vision provider (§2.6
+rule-reconciliation note). Lesson recorded: the review's value scales with input fidelity — the same
+reviewer on a hand-condensed summary found ~1 real issue of 4; on the full doc + verbatim rules it found 4
+of 4 including the §15 contradiction.
+
+## 7. Out of scope (key repeats)
+Manager screens/buttons (1c/1d); the `managers` split (1b); `lab_link` ports (1c); slotting / FHIR
+analysis fields §9А(в) (1d); the per-file Gemini-Flash category auto-labelling (later phases — in 1a
+`category='unclassified'`); "anonymize a contact"; embeddings / search (the future "AI verdict").

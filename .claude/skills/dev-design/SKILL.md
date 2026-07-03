@@ -5,6 +5,11 @@ description: Run the Design stage of the dev cycle — frame the problem, choose
 
 # Design — frame the problem, choose, pressure-test, write the doc
 
+**LANGUAGE — the design doc is written EXCLUSIVELY in English.** Every dev-cycle artifact (design,
+plan, hand-off, ledger, spec) is English-only: precise, unambiguous, tool-friendly (e.g. the
+cross-vendor Gemini review reads English best). Converse with the owner in his own language; the
+WRITTEN artifacts are always English. Non-English content in a design is a defect — fix it before finishing.
+
 Run all steps in ONE session (no `/clear` between them — they share context).
 SCALE every step to the problem (see Triage): a trivial change runs this in minutes; a big one
 earns the full chain. Do NOT ritualize small work.
@@ -155,8 +160,15 @@ every outcome / edge case covered · unproven assumptions. Fix inline.
 
 Independent Gemini review (advisory, optional). After your own self-review, for a
 NON-TRIVIAL phase (per §1 triage) you SHOULD run the cross-vendor reviewer:
-  1. Call the `gemini_review` MCP tool with the FULL design doc, the diff since the
-     phase-start commit, the relevant rules, and your own self-review.
+  1. Call the `gemini_review` MCP tool with: the FULL design doc VERBATIM (the actual file
+     text — NEVER a hand-written summary; a paraphrase drops the exact wording where rule
+     violations live); the VERBATIM text of the `.claude/rules/*` files the change touches
+     (DI / error-handling / logging / database / testing …), not a paraphrase; the diff since
+     the phase-start commit; and your honest self-review (INCLUDING anything you "accepted but
+     have not yet applied" — the reviewer cross-checks claims against the doc). Input fidelity
+     IS the lever: the same reviewer on a condensed summary finds ~1 real issue of 4; on the
+     full doc + verbatim rules it finds them all (proven conduit-1a, 2026-07-03). Cost is real
+     (~$0.06–0.10/run per `gemini-costs.csv`) → run ONCE, at the end of self-review, on the real input.
   2. VERIFY every returned finding by re-reading the cited source: keep a finding only
      if its evidence_quote actually checks out (confirmed); drop the rest (refuted);
      mark genuinely-uncertain ones needs-owner. Trust evidence, never eloquence.

@@ -5,6 +5,10 @@ description: Format and integrity rules for the per-phase hand-off file docs/dev
 
 # Hand-off — write the phase briefing
 
+**LANGUAGE — the hand-off (and every dev-cycle artifact) is written EXCLUSIVELY in English.** Precise,
+unambiguous, tool-friendly. Converse with the owner in his own language; the WRITTEN artifacts are
+always English.
+
 ## What it is (and why it matters)
 - ONE file per phase: `docs/development/handoff/<phase>.md`. `<phase>` = the phase's kebab-case
   slug, SAME stem as its design doc (design `2026-06-29-docs-process-rules-design.md`

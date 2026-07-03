@@ -5,6 +5,10 @@ description: Run the Plan stage of the dev cycle — read everything in full, we
 
 # Plan — turn an approved design into a zero-context, verified TDD plan
 
+**LANGUAGE — the plan (and every dev-cycle artifact) is written EXCLUSIVELY in English.** Precise,
+unambiguous, tool-friendly. Converse with the owner in his own language; the WRITTEN artifacts are
+always English.
+
 Runs in ONE main-context session. Subagents are FORBIDDEN at Plan (they summarize and lose
 detail) — every step here, including the plan self-review (§6), is done in main context.
 **HARD RULE — if you are EVER unsure, STOP and ASK the owner. NEVER invent or guess** a fact,
