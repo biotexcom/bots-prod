@@ -1,0 +1,192 @@
+"""GeminiVisionReader — the PRIMARY VisionReader adapter (1a design §2.1/§4.2).
+
+Reads a `gs://` object natively on Vertex (`Part.from_uri`) — no bytes ever flow
+through the process, so an 8-14 min 1 GB ultrasound clip is read in place.
+Safety is OFF (medical content is neutral extraction, never "diagnose"). The
+model's free JSON is parsed by the shared `parse_document_reply`. Every call
+writes an `llm_usage` row (100 % coverage). Empty / SAFETY-blocked / API-error
+→ a structured `unreadable` fact (the fallback signal — `DocumentReaderService`
+then tries the Claude adapter), never a silent empty success.
+"""
+
+from __future__ import annotations
+
+import asyncio
+from typing import TYPE_CHECKING
+
+import structlog
+from google.genai import errors, types
+
+from libs.llm.engine.document_reader import DocumentFacts, parse_document_reply
+from libs.llm.gemini.cost import usage_to_cost
+from libs.models.enums import LlmProvider
+
+if TYPE_CHECKING:
+    from google.genai import Client
+
+    from libs.llm.usage import LlmUsageRecorder
+    from libs.vision.reader import FileRef
+
+logger = structlog.get_logger(__name__)
+
+# Bounded concurrency for the heavy vision reads (kept separate from the Claude
+# pools so bulk reads never starve the normalizer — DI §15).
+GEMINI_VISION_SEMAPHORE = asyncio.Semaphore(2)
+
+# Safety OFF ×4 (foundation §7): medical images are neutral clinical data.
+_OFF_CATEGORIES: tuple[str, ...] = (
+    "HARM_CATEGORY_HATE_SPEECH",
+    "HARM_CATEGORY_DANGEROUS_CONTENT",
+    "HARM_CATEGORY_HARASSMENT",
+    "HARM_CATEGORY_SEXUALLY_EXPLICIT",
+)
+
+# A candidate finishing for any of these = a content block → fallback signal (D6).
+_BLOCK_FINISH: frozenset[str] = frozenset(
+    {
+        "SAFETY",
+        "RECITATION",
+        "PROHIBITED_CONTENT",
+        "SPII",
+        "BLOCKLIST",
+        "IMAGE_SAFETY",
+        "IMAGE_PROHIBITED_CONTENT",
+    }
+)
+
+# Neutral extraction persona (DRAFT — tuned against real LAB samples at
+# acceptance, dev-ai-brain). The caller's per-file `prompt` is appended.
+_NEUTRAL_PROMPT = (
+    "You are a document-reading eye. Transcribe EXACTLY what is printed or shown "
+    "in the attached medical file — analysis values with their units and the "
+    "reference ranges AS PRINTED, form headers, dates, and any written "
+    "conclusion. Do NOT diagnose, interpret, judge, or add anything not present "
+    "in the file. Reply with a single JSON object: "
+    '{"doc_type": '
+    '"<analysis_form|conclusion|ultrasound_video|passport|other|unreadable>", '
+    '"fields": {"<label>": "<value as printed>"}}. '
+    'If the file is unreadable, reply {"doc_type": "unreadable", "fields": {}}.'
+)
+
+
+def _finish_name(candidate: object) -> str:
+    fr = getattr(candidate, "finish_reason", None)
+    if fr is None:
+        return ""
+    return str(getattr(fr, "name", fr))
+
+
+def _is_blocked(resp: object) -> bool:
+    candidates = getattr(resp, "candidates", None) or []
+    if not candidates:
+        return True
+    if _finish_name(candidates[0]) in _BLOCK_FINISH:
+        return True
+    feedback = getattr(resp, "prompt_feedback", None)
+    if feedback is not None and getattr(feedback, "block_reason", None):
+        return True
+    return not (getattr(resp, "text", None) or "").strip()
+
+
+class GeminiVisionReader:
+    __slots__ = ("_client", "_model", "_recorder")
+
+    def __init__(
+        self, *, client: Client, model: str, recorder: LlmUsageRecorder
+    ) -> None:
+        self._client = client
+        self._model = model
+        self._recorder = recorder
+
+    async def read(
+        self,
+        *,
+        ref: FileRef,
+        prompt: str,
+        telegram_id: int,
+        contact_id: int | None,
+        surface: str,
+    ) -> DocumentFacts:
+        logger.info(
+            "vision_gemini_started",
+            tid=telegram_id,
+            contact_id=contact_id,
+            surface=surface,
+            provider=LlmProvider.GEMINI.value,
+            mime=ref.mime,
+        )
+        if ref.gs_uri is None:
+            # Gemini reads ONLY from gs://; a missing URI (GCS upload failed) =
+            # this adapter cannot run → fallback signal (the Claude adapter reads
+            # the local_path instead).
+            logger.warning("vision_gemini_no_gs_uri", tid=telegram_id, surface=surface)
+            return DocumentFacts(doc_type="unreadable", parse_ok=False)
+        contents = [
+            types.Part.from_uri(file_uri=ref.gs_uri, mime_type=ref.mime),
+            f"{_NEUTRAL_PROMPT}\n\n{prompt}",
+        ]
+        config = types.GenerateContentConfig(
+            response_mime_type="application/json",
+            safety_settings=[
+                types.SafetySetting(category=c, threshold="BLOCK_NONE")
+                for c in _OFF_CATEGORIES
+            ],
+        )
+        try:
+            async with GEMINI_VISION_SEMAPHORE:
+                resp = await self._client.aio.models.generate_content(
+                    model=self._model, contents=contents, config=config
+                )
+        except errors.APIError as exc:
+            # The client already retried 408/429/5xx natively (HttpRetryOptions);
+            # reaching here = retries exhausted → fallback signal, never a crash.
+            logger.warning(
+                "vision_gemini_api_error",
+                tid=telegram_id,
+                surface=surface,
+                code=getattr(exc, "code", None),
+                error=str(exc),
+            )
+            return DocumentFacts(doc_type="unreadable", parse_ok=False, raw=str(exc))
+
+        await self._record_usage(resp, contact_id=contact_id, surface=surface)
+
+        if _is_blocked(resp):
+            logger.warning(
+                "vision_gemini_blocked",
+                tid=telegram_id,
+                surface=surface,
+                finish=_finish_name((getattr(resp, "candidates", None) or [None])[0]),
+            )
+            return DocumentFacts(
+                doc_type="unreadable",
+                parse_ok=False,
+                raw=getattr(resp, "text", "") or "",
+            )
+
+        facts = parse_document_reply(resp.text or "")
+        logger.info(
+            "vision_gemini_completed",
+            tid=telegram_id,
+            contact_id=contact_id,
+            surface=surface,
+            provider=LlmProvider.GEMINI.value,
+            doc_type=facts.doc_type,
+            parse_ok=facts.parse_ok,
+        )
+        return facts
+
+    async def _record_usage(
+        self, resp: object, *, contact_id: int | None, surface: str
+    ) -> None:
+        usage = getattr(resp, "usage_metadata", None)
+        breakdown = usage_to_cost(usage, self._model)
+        await self._recorder.record(
+            provider=LlmProvider.GEMINI.value,
+            surface=surface,
+            contact_id=contact_id,
+            tokens_in=breakdown.prompt_tok,
+            tokens_out=breakdown.candidates_tok + breakdown.thoughts_tok,
+            cost_usd=breakdown.cost_usd,
+            purpose="vision",
+        )
