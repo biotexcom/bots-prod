@@ -38,43 +38,70 @@ The Conveyor-1 build-map as a monolith is forbidden (`dev-design` §9) → 4 sub
   `fhir.resources`).
 - golden-set / `reason_code` seeding is folded into each sub-phase's Post-work, not a separate sub-phase.
 
-## NEXT — Conveyor-1a · Plan (fresh `/clear`'d session: `process.md` → `dev-plan`)
+## Conveyor-1a checklist
+- [x] Design · commit `05b69c33` (+ `26d7cc2a` DI §15 reconciliation)
+- [x] Plan · commit `8430c727`
+- [ ] Execute · commit `<hash>`
+- [ ] Post-work · commit `<hash>`
+
+## NEXT — Conveyor-1a · Execute (fresh `/clear`'d session: `process.md` → `dev-execute`)
 **1a design:** `docs/development/plans/2026-07-03-conduit-1a-vision-capture-design.md` (READ FIRST, all of it).
-1a = an invisible foundation (no manager UI): a `VisionReader` port + Gemini/Claude adapters behind the
-unchanged `read_file`; `files` + total capture; **GCS archive** (folder = key prefix `contact_{id}/`; Gemini
-reads `gs://` DIRECTLY from the archive — one store, no separate stage/inline); `llm_usage`; move
-`video_frames.py` → `libs/vision/`.
-**Drive→GCS revision 2026-07-03:** the Biotexcom Workspace domain blocks an external SA in a Shared Drive →
-Drive was DROPPED. GCS has no barrier (project IAM) + Vertex reads `gs://` directly + lifecycle
-**Standard→Coldline(≥90d)→Archive(≥365d)** (~$1–4/mo·TB; the intake read in Standard is free). Removed: the
-Drive adapter, `drive_folders`, the inline threshold, transient staging.
+**1a plan:** `docs/development/plans/2026-07-03-conduit-1a-vision-capture-plan.md` (16 TDD tasks — the
+build order; self-verify gate PASS). 1a = an invisible foundation (no manager UI): a `VisionReader` port +
+Gemini/Claude adapters behind the unchanged `read_file`; `files` + total capture; **GCS archive** (folder =
+key prefix; Gemini reads `gs://` DIRECTLY); `llm_usage`; move `video_frames.py` → `libs/vision/`.
 
-**Spike DONE (the §7 bet is de-risked, `others/gemini_spike.py`):** `models.list()` → `gemini-3.1-pro-preview`
-+ `gemini-3.5-flash` confirmed; medical PDFs read, SAFETY does NOT block (`OFF`); the ultrasound video reads
-natively via flash (region + timecodes + overlay). NOT covered (must-test in 1a Execute on LAB): a deep
-multi-parameter panel (CBC / hormones + ranges) + a long 8–14 min 1 GB clip via `gs://`.
+**Plan resolved the 3 open items:**
+1. `db/migrate.py` — `MIGRATION_NAMESPACES` is a hardcoded dict; adding `"conduit"` (after `"lab"`) is a
+   ONE-LINE entry; the `(namespace,filename)` composite PK already supports it — NO runner logic change.
+   `tests/libs/test_migrate_fresh_db.py` asserts `applied==21` → bump to **23** + add `files`/`llm_usage`.
+2. Video branch = **montage-then-read** (`intake_file` calls `extract_montage` DIRECTLY at line ~235, passes
+   the montage image to the operator). 1a rewire: video → capture (upload RAW video to GCS) → operator reads
+   `gs://` via Gemini NATIVE; the montage moves into the `ClaudeVisionReader` FALLBACK only; `intake_file`
+   drops its `extract_montage` import.
+3. context7 FULL sweep DONE (genai response/`finish_reason`/`usage_metadata`/`errors` +
+   `google-cloud-storage` upload/download/errors) — the plan's External-API ledger, every line cited.
 
-**context7-verified (not from memory):** on Vertex large files go ONLY via `gs://` (there is no Files API);
-the Google clients (`google-cloud-storage`) are SYNCHRONOUS → `asyncio.to_thread`.
+**Plan DISCOVERIES to carry into Execute (verified against the code this session):**
+- `StreamEvent` carries ONLY `kind`+`text` — **NO token counts**. The Claude-fallback `llm_usage` row records
+  tokens=0 (the row EXISTS → 100 % "row-per-call") + a warning. Real Claude accounting = a follow-up
+  (owner-proposals #3). The design's "Claude cost from engine token counts" is NOT yet supported.
+- `LabSend` has **no `contact_id`** → at lab intake `files.contact_id = NULL`, GCS prefix `unassigned/`.
+- `get_libs_providers()` (`libs/providers/__init__.py`) is a **MANUAL list** (NOT auto-discovered) → the 4 new
+  providers MUST be registered there; the old `DocumentReaderProvider` (in `claude_pools.py`) is REPLACED by
+  the new `VisionProvider`. (Design's "zero edits to composition root" is wrong for LIBS providers.)
+- `ToolContext` already carries `file_kind` ("code-supplied at the seam, never a model arg") → add `file_id`
+  the SAME way; `read_file._run` forwards `ctx.file_id` → `DocumentReaderService` resolves the `FileRef` by
+  `telegram_file_id`. Deterministic + media-group-safe (better than parsing the brain's echo).
+- Memory safety for the 1 GB video: `BlobStore` STREAMS (`put_file`=`upload_from_filename`,
+  `download`=`download_to_filename`) + chunked hash; bytes never fully in memory; Gemini reads `gs://` (no
+  bytes through the vision path).
 
-**Cross-vendor Gemini review DONE on the 1a design (2026-07-03, full-input run):** applied — FileRef resolves
-strictly by the echoed `file_id` (media-group safety); `llm_usage` gains a `contact_id` index; the accounting
-except is narrowed; the sync-upload vs fire-and-forget split is made precise with `add_done_callback`. Owner
-proposal (NOT applied): `dependency-injection.md §15` is stale — it forbids a Gemini Dishka provider, but 1a
-needs a production one; update §15 at 1a Execute (rule + code together). See the design §2.6 note.
+**⚠️ Owner — confirm/decide BEFORE (or at the start of) Execute** (plan §"Owner — confirm / proposals"):
+1. **Package layout** (design §2.6 "confirm before Execute"): `libs/vision/`, `libs/storage/`, `libs/files/`,
+   `libs/llm/usage.py`, `db/migrations/conduit/`. Confirm or name an alternative.
+2. **FileRef via `ctx.file_id`** (Clarify D1) vs the design §4.1 "brain-echoes" wording — plan chose the
+   deterministic `ctx.file_id`. Veto if you want the parse-the-echo variant.
+3. **Claude-fallback usage** = tokens=0 row now + a follow-up to surface CLI `usage` through `StreamEvent`
+   (cross-cutting engine change; could fold into cost-tracking).
+4. **GCS retry** = SDK-native `DEFAULT_RETRY` (not `@stamina.retry`) — consistent with `client.py`.
+5. **Queue-poller retry mime**: re-derive from `file_kind` (coarse) OR add a `mime` column to
+   `lab_intake_queue` (tiny extra migration). Confirm the choice.
 
-**Open items for Plan (not for the owner):**
-1. Does `db/migrate.py` pick up the NEW `conduit` namespace (or a small runner change) — PK `(namespace,filename)`.
-2. The exact current video branch of `lab_intake_service.py` (montage-then-read vs pass-through) — it sets the
-   rewire scope (frames → fallback-only).
-3. context7 FULL API sweep (owner rule): genai `generate_content` (errors / finish_reason / usage_metadata) +
-   `google-cloud-storage` (put/get/lifecycle) — not just the happy path.
+**Spike DONE (`others/gemini_spike.py`):** models confirmed; medical PDFs pass with SAFETY OFF; a short
+ultrasound clip reads natively. STILL must-test on LAB in Execute/Post-work: a deep multi-parameter panel
+(CBC/hormones+ranges) + a long 8–14 min 1 GB clip via `gs://` (the DOMINANT case). Also verify the exact
+installed `errors.APIError(...)` test-constructor signature (plan T9, the one GROUND-TRUTH item deferred).
 
-**Owner prerequisites — ✅ DONE 2026-07-03:** 2 GCS buckets created — prod **`clinic-bot-files-prod`** + dev
-**`clinic-bot-files-dev`** (region `europe-central2`, Standard, Uniform, public access prevented, Soft Delete
-7d, lifecycle Coldline≥90d→Archive≥365d, SA `gemini-reviewer-sa@biotexcom-ai.iam.gserviceaccount.com` =
-Storage Object Admin). **At Execute:** put the names in `.env` (`GCS_FILES_BUCKET=clinic-bot-files-prod`) /
-`.env.test` (`=clinic-bot-files-dev`). Drive is not needed (the domain blocks the SA). Optional: a $20/mo Budget alert.
+**Rule §15 — reconcile AT Execute (rule + code together):** already updated by commit `26d7cc2a` (Gemini now
+has TWO roles: dev reviewer w/o provider + production vision WITH an APP-scope provider). Task 15 ships that
+production provider — no further rule edit needed.
+
+**Owner prerequisites — ✅ DONE 2026-07-03:** 2 GCS buckets — prod **`clinic-bot-files-prod`** + dev
+**`clinic-bot-files-dev`** (`europe-central2`, Standard, Uniform, public-access-prevented, Soft-Delete 7d,
+lifecycle Coldline≥90d→Archive≥365d, SA `gemini-reviewer-sa@biotexcom-ai...` = Storage Object Admin).
+**At Execute (Task 2):** put the names in `.env` (`GCS_FILES_BUCKET=clinic-bot-files-prod`) / `.env.test`
+(`=clinic-bot-files-dev`) + add `google-cloud-storage>=3.3` to `pyproject.toml`. Optional: a $20/mo Budget alert.
 
 ## LOCKED (from the foundation — do NOT re-litigate; read the doc for the why)
 Read `2026-07-02-conduit-0-foundation-design.md` in full. Headlines:
@@ -229,6 +256,7 @@ Result: 2000 messages · 1328 files · 29 GB in `others/harvest/data/` (LAB, git
 74 ultrasound videos (29.5 GB). The full golden-set/stitching is done inside the phases. The how-to detail is
 in the harvest script + git log.
 
-`NEXT:` **Conveyor-1a · Plan** (fresh session, `dev-plan`). The 1a design is ready
-(`2026-07-03-conduit-1a-vision-capture-design.md`); the spike is done (`others/gemini_spike.py`); the Gemini
-review is done + applied; open items for Plan + owner prerequisites — see "## NEXT — Conveyor-1a · Plan" above.
+`NEXT:` **Conveyor-1a · Execute** (fresh session, `dev-execute`). The 1a plan is ready
+(`2026-07-03-conduit-1a-vision-capture-plan.md`, 16 TDD tasks, self-verify PASS, commit `8430c727`); the 3
+open items are resolved and the discoveries + 5 owner-confirm items are in "## NEXT — Conveyor-1a · Execute"
+above. Owner should confirm the package layout (design §2.6 gate) + the 5 items before/at Execute start.
