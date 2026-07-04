@@ -25,6 +25,7 @@ An honest zero is allowed — a substantial session with zero entries states tha
 ## Log
 - 2026-07-04 · retro (parked) · rule-conflict · hand-offs `cost-tracking.md` + `infra-ch-migration-vpn.md` are Russian while `dev-hand-off` mandates English-only artifacts (both seeded 2026-07-03 in one session, likely around the rule landing) · translate on each phase's next touch · seen:1
 - 2026-07-04 · retro-apply session · gate-friction · new `require-selfverify.sh` bypass guard pattern-matches «git add … git commit» INSIDE string literals of a Bash command (fired on an echo-payload test while a plan was dirty) — false-positive class; rare in real work but noisy for hook testing · if it recurs: match only command-initial positions or strip quoted segments · seen:1
+- 2026-07-04 · owner-correction · owner reported Execute-end `/code-review` (dev-execute §6) fanned out ~30 agents and burned 3M+ tokens mid-1c-Execute — the "cheap early filter" premise was FALSE without a pinned effort level · FIXED same day (owner yes): §6 now mandates `/code-review low` (single-context, high-confidence-only) · retros: TRACK per phase (a) actionable findings from the `low` pass, (b) bugs Post-work review catches that it missed, (c) its token cost; after 3–4 phases propose keep or cut by the numbers · seen:1
 
 ## Retro history
 (each `/process-retro` run appends: date · entries consumed · patterns found · proposals accepted/rejected)
