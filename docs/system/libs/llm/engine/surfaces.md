@@ -37,10 +37,11 @@ duplicate; `surface_config(s)` raises `KeyError` for an unregistered surface.
   brain reads the image/PDF directly), `pool=lab_pool`, `memory=False` (one-shot
   per file). Registered inside `VisionProvider` (idempotent guard).
 - `LAB_OPERATOR` — `build_lab_operator_config(brain_dir, operator_pool,
-  messaging_path)`: Opus, `output_language="uz"`, `tools=""`, `memory=False`,
-  `DENY_ALL_FS`.
+  common_paths)`: Opus, `output_language="uz"`, `tools=""`, `memory=False`,
+  `DENY_ALL_FS`. `common_paths` = (`messaging.md`, `conductor.md`,
+  `dialog-output.md`) — the shared `ai/common/rules/*` fragments (1c §4.11).
 - `MANAGER_ANALYSES` + `TREATMENT` (**Conveyor-1b**) — BOTH built by
-  `build_normalizer_config(surface, brain_dir, claude_pool)`: one brain, two
+  `build_normalizer_config(surface, brain_dir, claude_pool, common)`: one brain, two
   surfaces; Opus (`MODEL_OPUS`), `output_language=None` (per UI language),
   `tools=""`, `DENY_ALL_FS`, `memory=True` with `memory_namespace="norm"` (one
   memory per manager-person). Registered idempotently inside `NormalizerProvider`
@@ -48,7 +49,12 @@ duplicate; `surface_config(s)` raises `KeyError` for an unregistered surface.
   (`NormalizerProcessManager` / `TreatmentNormalizerProcessManager`) and the ≈20
   flow injections + `NormalizerKillMiddleware` are UNCHANGED — only *how the
   provider builds the manager* moved onto the registry. This replaces the earlier
-  "not migrated" carve-out.
+  "not migrated" carve-out. **1c:** both providers attach
+  `common=(conductor.md, dialog-output.md)` and FORWARD it into the manager ctor
+  (pinned on the resolved prompt); `read_file`'s registered surface set includes
+  `MANAGER_ANALYSES` (passport reads — C1 pin in `test_read_file_tool.py`), and
+  the four producer tools (`apps/potential/mcp_producer_tools.py`) are gated to
+  `MANAGER_ANALYSES` only.
 
 ## setup_surface.sh
 `setup_surface.sh <surface>` clones the brain bundle (copies the brain markdown to

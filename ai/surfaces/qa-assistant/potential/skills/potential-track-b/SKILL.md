@@ -46,62 +46,75 @@ When the manager fills the missing fields through the form (✏️) and saves �
 
 **Why the medical track is gated on a complete anketa:** the doctor needs the girl's full data (age, height, weight, caesareans, children) to judge suitability, and the program choice that follows depends on her age. Letting analyses start with a half-empty card would send the doctor incomplete information, so the bot blocks the whole medical track until the anketa is complete and shows the red button as an early warning before the popup.
 
-### 1.2. Program choice (all contacts with known age)
-When entering 🧪 from EMPTY/CLOSED AND age is known → program choice screen is always shown. Three programs exist: Surrogate, Donor, and Surrogate + donor. Each button is on its own row.
+### 1.2. Producer dialog — sending to the lab (no buttons)
+The program-choice screen and the analyses calendar are GONE. Entering 🧪 from
+EMPTY or a CLOSED round opens a FREE-TEXT dialog with the assistant: the
+manager writes what to do in her own words; the assistant asks for whatever is
+missing and sends the girl to the lab itself.
 
-**First time (program not yet chosen) — 4 buttons:**
-```
-👩 Kamila
-25 y.o.  📍 Tashkent region
+**Entry screen** — the card message is edited in place: the girl's header,
+then the bold invitation line (strings table below), then a single back
+button (the standard ◀ back — see "All strings").
 
-Pick a program
+**What the manager can send:** text, or a passport photo/scan. Anything else
+is rejected with the "send text or a passport photo" reply (strings table);
+both her message and the reply disappear after a few seconds.
 
-[🤰🥚 Surrogate + donor]
-[🤰 Surrogate]
-[🥚 Donor]
-[◀ Back]
-```
+**What the assistant collects** (in ONE message, never an interrogation):
+- the **program** — surrogate / donor / surrogate+donor, stated in text; the
+  latest statement wins. Donor programs are blocked by age (over 31 — the
+  assistant explains; the block is enforced by the system);
+- the **passport** — a photo/scan; the assistant reads every field and shows
+  them for checking. A passport read less than ~2 months ago is REUSED — the
+  assistant asks only for the date;
+- the **appointment date** — when she goes to the lab (a relative day works —
+  the assistant resolves it against today);
+- the lab, when several are active (asks by name).
+Marks in its questions: `❓` = must answer (the flow waits), `💬` = optional
+(may ignore), `⚠️` = it contradicts the girl's history.
 
-**Repeat entry (program already chosen) — 5 buttons with `[❓ Other]`:**
-```
-👩 Kamila
-25 y.o.  📍 Tashkent region
+**Same person found:** after reading a passport the assistant searches for an
+existing girl with the same passport №, birth date or phone (including the
+archive). An exact match links automatically and is mentioned on the confirm;
+a partial match becomes a "same girl?" question and links only after a "yes".
 
-🎯 Surrogate
+**The confirm:** everything it is about to do, each fact on its own line, with
+the standard confirm / edit / cancel buttons (see "All strings"). Edit just
+reopens typing
+(the manager writes the correction); cancel closes the dialog back to the
+submenu. On confirm the assistant saves the passport, dispatches to the lab
+(her card appears on the lab board) and the whole dialog collapses into a
+fresh main card with the "sent to the lab" toast (strings table).
 
-Pick a program
+**A note for the lab:** never asked for. If the manager herself wrote one,
+the assistant includes it and the lab sees it on the girl's card as a 📝 line.
 
-[🤰🥚 Surrogate + donor]
-[🤰 Surrogate]
-[🥚 Donor]
-[❓ Other]
-[◀ Back]
-```
-(Note: on the card header the program label is a different word from the choice button — the header label is tabled in the potential-main-card skill.)
-`[❓ Other]` — keeps the current program unchanged and goes straight to the analyses calendar as a repeat round. Use when the manager wants another round of analyses without changing the program.
+**If something goes wrong** (the model fails, or the confirm did not actually
+dispatch): the manager sees the "could not process" banner (strings table)
+with edit + cancel — typing again continues the same dialog; developers are
+notified automatically.
 
-**The latest choice wins.** Every analyses round that passes this screen overwrites the program: a girl who was Donor and now picks `[🤰 Surrogate]` becomes Surrogate; any direction is allowed, the last choice always wins. The ONLY button that leaves the program untouched is `[❓ Other]`.
+**Age > 31 — donor blocked** and **2nd-doctor rejection — donor blocked**
+still hold: the system refuses a donor program and the assistant explains why
+(the old red-button popups now arrive as the assistant's words; the 🥼🥼
+rejection block is judged by the assistant from the girl's history).
 
-**When to retake everything vs a partial round (a recommendation — the manager decides):** analyses results are valid about 2 months. If the main analyses were submitted LESS than ~2 months ago, the results still hold — a partial/additional retake → use `[❓ Other]` (keeps the program). If MORE than ~2 months have passed, everything is stale and must be retaken in full → use a program button (`[🤰 Surrogate]` / `[🥚 Donor]` / `[🤰🥚 Surrogate + donor]`).
-
-**Why a program-choice screen at all:** the very first analyses appointment is also where the program is decided, because the donor path needs a second doctor later. On a repeat round the program is already set, so `[❓ Other]` lets the manager skip the question and go straight to the new date.
-
-**Age > 31 — donor blocked:** BOTH donor-containing buttons — `[🤰🥚 Surrogate + donor]` AND `[🥚 Donor]` — are styled `danger` (red). If either is pressed → the over-31 donor-block popup (exact text in the strings table). `[🤰 Surrogate]` can still be selected.
-
-**2nd-doctor rejection — donor blocked (B10):** if the latest 🥼🥼 verdict on the card is a rejection, BOTH donor buttons render red and pressing one shows the donor-rejected popup (strings table). `[🤰 Surrogate]` stays available. A LATER 🥼🥼 approval lifts the block. When both blocks apply (rejected AND age > 31), the rejection popup wins — it is the more specific, medical-final reason.
-
-Program is written to DB only when the calendar date is saved (not on program choice click). Cancel → DB unchanged.
-
----
+### 1.3. Producer dialog strings
+| What | RU | UZ |
+|---|---|---|
+| Entry invitation (bold) | `«Напиши, что сделать, или задай мне вопрос»` | `«Nima qilish kerakligini yozing yoki savol bering»` |
+| Wrong content type | `Отправьте текст или фото/скан паспорта` | `Matn yoki pasport foto/skanini yuboring` |
+| Could-not-process banner | `Не получилось обработать. Попробуйте ещё раз или отмените.` | `Qayta ishlab boʻlmadi. Yana urinib koʻring yoki bekor qiling.` |
+| Sent toast | `✅ Отправлено в лабораторию` | `✅ Laboratoriyaga yuborildi` |
 
 ## 2. 🧪 Analyses — appointment and submission
 ### 2.1. Dispatch
 | State | What happens |
 |---|---|
-| EMPTY | Program choice (if needed) → calendar (appointment date) |
+| EMPTY | Producer dialog (§1.2) — the assistant collects program + passport + date |
 | ACTIVE | Sub-card with action buttons |
-| Closed successfully | Calendar → a repeat round of analyses |
-| Closed with a negative outcome | Calendar → a repeat round of analyses |
+| Closed successfully | Producer dialog — a repeat round (the assistant sees the closed round in history) |
+| Closed with a negative outcome | Producer dialog — a repeat round |
 
 ### 2.2. Analyses sub-card (ACTIVE)
 ```

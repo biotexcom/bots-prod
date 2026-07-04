@@ -40,7 +40,9 @@ No user-facing surface (invisible foundation). Key symbols:
 `call_bot.files` (`db/migrations/conduit/001_files.sql`): `id` (identity PK),
 `contact_id bigint NULL REFERENCES contacts(id) ON DELETE SET NULL`,
 `category text DEFAULT 'unclassified'`, `telegram_file_id text`, `gs_uri text`,
-`content_hash text NOT NULL`, `mime text`, `size_bytes bigint`, `source text`,
+`content_hash text NOT NULL`, `mime text`, `size_bytes bigint`, `source text`
+(`lab` — intake; `manager` — the 1c producer dialog's C20 capture of DM
+photos/documents),
 `created_at timestamptz`, `created_by bigint`. Indexes: `(content_hash)` (dedup
 LOOKUP — **NOT unique**: one row per OCCURRENCE), `(contact_id, created_at DESC)`,
 `(telegram_file_id, id DESC)` (the "latest row by file_id" resolution).
@@ -103,7 +105,11 @@ config = `response_mime_type="application/json"` + `SafetySetting(threshold="OFF
 usage (`usage_to_cost` → `LlmUsageRecorder.record(provider="gemini")`). A blocked
 response (`_is_blocked`: no candidates / `finish_reason` in `_BLOCK_FINISH` /
 `prompt_feedback.block_reason` / empty text) → `vision_gemini_blocked` → `unreadable`.
-Else `parse_document_reply(resp.text)`. Concurrency: module `GEMINI_VISION_SEMAPHORE
+Else `parse_document_reply(resp.text)` — **raw_decode-first (1c §4.12)**: the
+parser tries `json.JSONDecoder().raw_decode` from the first `{` (parses the
+FIRST complete object, ignoring a second object / stray brace in the tail —
+5/61 real spike replies), then falls back to the fence-strip + outermost-braces
+path, then `unreadable`. Concurrency: module `GEMINI_VISION_SEMAPHORE
 = asyncio.Semaphore(2)`. Neutral prompt: `_NEUTRAL_PROMPT` (DRAFT — tuned on real
 LAB samples at acceptance).
 

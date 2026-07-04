@@ -77,3 +77,31 @@
 | `qa_empty_answer` | ERROR | `qa.features.qa_assistant.handlers.handler` | `tid`, `question` (empty model output — banner shown, lock freed) |
 | `qa_task_failed` | ERROR | `qa.features.qa_assistant.handlers.handler` | `tid`, `question` — last-resort guard; the fallback banner is sent ONLY if no answer/banner was already delivered |
 | `qa_all_processes_stopped` | INFO | `qa.features.qa_assistant.handlers.handler` | — (router shutdown) |
+
+## Producer dialog (1c — the buttonless brain-conducted 🧪 surface)
+
+| Event | Level | Emitted by | Keys |
+|---|---|---|---|
+| `brain_dialog_started` | INFO | `potential...track_b.producer_dialog` | `telegram_id`, `contact_id`, `flow_run_id` — 🧪 entry rendered, dialog open |
+| `brain_dialog_turn` | INFO | `libs.flows.brain_dialog` | `flow_run_id`, `contact_id`, `prompt` (FULL), `reply` (FULL), `is_confirm` |
+| `brain_dialog_claude_error` | ERROR | `libs.flows.brain_dialog` | `flow_run_id`, `error`, `category` — every category → error topic |
+| `brain_dialog_turn_failed` | ERROR | `libs.flows.brain_dialog` | `flow_run_id` — last-resort guard: input reopened + generic banner |
+| `brain_dialog_confirmed` | INFO | `libs.flows.brain_dialog` | `flow_run_id`, `reply`, `had_transport_error` — the C7 DB outcome IS present |
+| `brain_dialog_completed` | INFO | `libs.flows.brain_dialog` | `flow_run_id` — on_success (collapse + clear) finished |
+| `brain_dialog_outcome_missing` | ERROR | `libs.flows.brain_dialog` | `flow_run_id`, `reply` — ✅ ran but NO new event/program/passport (the C7 seatbelt) |
+| `brain_dialog_confirm_failed` | ERROR | `libs.flows.brain_dialog` | `flow_run_id` — last-resort guard around the ✅ window |
+| `brain_dialog_cancelled` | INFO | `potential...track_b.producer_dialog` | `telegram_id`, `contact_id`, `flow_run_id` |
+| `brain_dialog_answer_discarded_stale_state` | INFO | `libs.flows.brain_dialog` | `flow_run_id`, `state` — manager left mid-answer; the computed reply dropped |
+| `producer_capture_failed` | ERROR | `potential...track_b.producer_dialog` | `flow_run_id`, `contact_id` — C20 capture failed; turn NOT sent, banner shown |
+| `producer_advisor_context_failed` | ERROR | `potential...track_b.producer_dialog` | `flow_run_id`, `contact_id` — HISTORY degrades to empty, dialog continues |
+| `producer_tool_send_to_lab_started` / `_completed` / `_refused` | INFO | `potential.mcp_producer_tools` | `manager_id`, `contact_id`, full `args`; `_refused` carries `reason`; `_completed` carries `send_id`, `lab_id`, `is_retake` |
+| `producer_tool_link_by_passport_started` / `_completed` | INFO | same | `manager_id`, `contact_id`, `passport_id`, `mrz_ok`, `linked_contact_id` |
+| `producer_tool_set_switch_program_started` / `_completed` / `_refused` | INFO | same | `manager_id`, `contact_id`, `program` |
+| `producer_tool_search_identity_started` / `_completed` | INFO | same | `manager_id`, `contact_id`, `found` |
+| `identity_search_completed` | INFO | `potential.services.identity_search` | `passport_no`, `dob`, `phone`, `found`, `truncated` (LIMIT 20 cap) |
+| `passport_applied` | INFO | `potential.services.passport_service` | `contact_id`, `passport_id`, `passport_no`, `doc_type`, `name`, `dob`, `mrz_ok` |
+| `dialog_collapse_started` / `_completed` | INFO | `libs.flows.dialog_collapse` | `chat_id`, `dialog_len`; `_completed`: `mode` (`edited` \| `reposted`), `deleted` |
+| `analyses_sent_to_lab` | DEBUG | `potential.services.track_state.compute_analyses` | `event_id`, `contact_id` (fold accepted a SENT_TO_LAB) |
+
+Domain events written to `candidate_events`: `sent_to_lab`,
+`contact_link_suspected` (payloads in `events-catalog.md`).

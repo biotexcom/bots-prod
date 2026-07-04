@@ -1,0 +1,38 @@
+# libs/lab_link — the ONLY potential→lab seam (foundation §17)
+
+`apps/potential` may never import `apps.lab`; the producer dispatches a girl
+to a lab through this port alone.
+
+## Port (`libs/lab_link/__init__.py` — imports stdlib/typing ONLY)
+```python
+type LabLinkProgram = Literal["surrogate", "surrogate_donor", "donor"]
+
+class LabDispatcher(Protocol):
+    async def create_send(*, contact_id, lab_id, program: LabLinkProgram,
+                          passport_file_id, passport_name,
+                          appointment_date, note_uz="") -> int: ...
+```
+The program literals are string-identical to `LabProgram` (enum-boundary
+discipline: each side coerces at its edge).
+
+## Adapter (lab side)
+`apps/lab/adapters/lab_link.py::SendServiceLabDispatcher` wraps
+`SendService.create_send`, coercing `program → LabProgram`. Provided AS
+`LabDispatcher` at REQUEST scope by `LabProvider` (`apps/lab/providers/lab.py`).
+Migration `lab/003_send_contact.sql` added the columns the port carries:
+`lab_sends.contact_id` (FK + index), `appointment_date`, `note_uz` (the note
+rides the board caption as a `📝` line).
+
+## Consumer (potential side)
+`send_to_lab` (`apps/potential/mcp_producer_tools.py`) resolves `LabDispatcher`
+from a fresh request sub-container. The `LABS:` state block and the lab
+seatbelt read the SHARED `call_bot.lab_partners` table via the potential-owned
+thin reader `apps/potential/repositories/lab_partners_reader.py` (same
+shared-schema pattern as `managers`; the DDL owner is the call_bot migration).
+
+## Drift-locks
+`tests/libs/lab_link/test_port_boundary.py`:
+- `libs/lab_link` imports stdlib/typing only (AST walk);
+- no file under `apps/potential` contains the lab project's import path.
+`tests/apps/lab/adapters/test_lab_link_adapter.py` pins the structural
+conformance + the literal→enum coercion.

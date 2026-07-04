@@ -1,43 +1,21 @@
-# Laboratory role + lab scoping (MED0 D7)
+# Laboratory role — RETIRED (1c §4.9)
 
-System reference for the `laboratory` manager role, the `managers.lab_id` scoping
-column, the lab registry config, and the surface resolver.
+`ManagerRole.LABORATORY` and `Manager.lab_id` are GONE. A lab operator is no
+longer a manager row at all: labs live in the `call_bot.lab_partners` DB
+registry and operators in the `lab_partner_operators` whitelist — see
+`docs/system/apps/lab/lab-partners.md` (the authoritative spec).
 
-## Files
-- `libs/models/enums.py` — `ManagerRole.LABORATORY = "laboratory"`.
-- `libs/models/manager.py` — `Manager.lab_id: int | None = None`.
-- `db/migrations/call_bot/017_managers_lab_id.sql` — the column + partial index.
-- `libs/lab_registry.py` — `LabConfig`, `LAB_REGISTRY`, `lab_surface_allowed`.
+What remains of the old MED0 D7 design:
+- `db/migrations/call_bot/017_managers_lab_id.sql` — the `managers.lab_id`
+  COLUMN is still in place but DEAD (no reader); dropping it is a
+  post-big-bang cleanup migration (database.md §19).
+- Migration `019_lab_partners.sql` deleted the `role='laboratory'` rows
+  (dev/LAB only; prod never had any).
+- The MCP gate now models "no managers row": `ToolContext.role` is
+  `ManagerRole | None`; `None` = a surface-authenticated caller (whitelisted
+  operator) — role-gated tools are invisible to it
+  (`libs/llm/mcp/server.py::_tool_visible`).
 
-## The role
-`ManagerRole.LABORATORY` — an EXTERNAL partner authorized on the bot with ZERO
-manager powers, bounded to ONE lab via `managers.lab_id` + `TopicGroupGuard`. It
-is the 5th role (OWNER / MANAGER / TRAINEE / ACCOUNTANT / LABORATORY).
-
-## Migration 017 (backwards-read compatible)
-`ALTER TABLE call_bot.managers ADD COLUMN IF NOT EXISTS lab_id bigint;` plus a
-partial index `idx_managers_lab_id ON (lab_id) WHERE lab_id IS NOT NULL`. The add
-is nullable → still-deployed code reads the new schema without crashing
-(database.md #19); every non-lab manager's `lab_id` stays NULL. The fresh-DB
-migration count is now 20 (17 call_bot + 2 potential + 1 lab — the LAB1
-`lab_sends`/`lab_events` namespace).
-
-## Lab registry = config, not a table
-`LabConfig(lab_id, name, group_id, board_topic_id, panel)` is a frozen config row;
-`LAB_REGISTRY: dict[int, LabConfig]` is empty in MED0. Adding a lab = a config row
-here + a `laboratory`+`lab_id` manager row — NO migration. Multi-lab ready.
-
-## Resolver
-`lab_surface_allowed(manager, lab_id) -> bool`: an OWNER bypasses (returns True);
-otherwise the manager must be a `LABORATORY` operator whose `lab_id` equals the
-target lab. A `MANAGER` (or any non-lab role) is denied. This is the predicate the
-lab group's `TopicGroupGuard` wires its `is_allowed` to (LAB1).
-
-## MED0 boundary
-The role, column, registry shape, and resolver ship; NO real lab is bound and no
-group attaches the guard (LAB1 prerequisite).
-
-## Tests
-`tests/libs/test_lab_registry.py` (config shape + resolver matrix),
-`tests/libs/models/test_manager.py` (lab_id default/round-trip),
-`tests/call_bot/repositories/test_migration_017.py` (column present + nullable).
+Retirement drift-locks: `tests/apps/lab/test_lab_registry_extinct.py` (the old
+libs registry module is extinct), `tests/libs/models/test_enums.py::
+test_laboratory_role_retired` (the enum value cannot silently return).

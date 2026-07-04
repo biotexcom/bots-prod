@@ -80,6 +80,13 @@ follow-up).
 | `flown` | (created_at) | flew → JOINED |
 | `not_flown` | `not_flown_date`, `full_*` | did not fly (not terminal) |
 
+## Producer dialog (1c)
+
+| `event_type` | Key payload | Effect |
+|---|---|---|
+| `sent_to_lab` | `send_id`, `lab_id`, `program`, `appointment_date`, `is_retake`, `passport_id`, `full_ru`/`full_uz`, `note_uz` | 🧪 ACTIVE — fold parity with `action_scheduled(kind=analysis)` (same chain anchor: `action_extended`/`analysis_submitted` chain on it); counted by the report funnel as an analyses-stage start |
+| `contact_link_suspected` | `other_contact_id`, `matched_on` (list of `passport_no`/`dob`/`phone`), `confidence` (`exact` \| `partial`), `confirmed` (bool), `passport_id` | append-only identity link — NO merge, no fold effect; rendered in the advisor HISTORY |
+
 ## Notes
 
 - `EventType` values are persistent — renaming requires a data migration. The reason codes (`ReasonCode`) are likewise persisted.
