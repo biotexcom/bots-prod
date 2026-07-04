@@ -881,11 +881,18 @@ def display_age(contact: Contact, *, today: date | None = None) -> int | None:
     stored anketa age. today override for tests (timezone.md calendar pattern)."""
 
 # apps/potential/repositories/passport_repo.py
+type PassportDocType = Literal["id_card", "booklet", "international"]
+# design §4.7 closed set; the DB stores text — coerce at the repo boundary and
+# FAIL LOUD on an out-of-set value (add-member-first discipline, same as C4/1b).
+# The MCP tool schema (Task 13) uses the same enum list, so the brain cannot
+# even pass an out-of-set value.
+
+
 @dataclass(frozen=True, slots=True)
 class PassportRecord:
     id: int; contact_id: int; surname: str; given_name: str
     patronymic: str | None; dob: date | None; passport_no: str
-    doc_type: str; mrz: str | None; telegram_file_id: str
+    doc_type: PassportDocType; mrz: str | None; telegram_file_id: str
 
 class PassportRepository:
     async def insert(self, *, contact_id, surname, given_name, patronymic,
@@ -1257,13 +1264,16 @@ revert code, columns stay nullable-dead.
 **Interfaces:**
 
 ```python
+type MatchKey = Literal["passport_no", "dob", "phone"]
+
+
 @dataclass(frozen=True, slots=True)
 class IdentityCandidate:
     contact_id: int
     name: str | None
     dob: date | None
     in_trash: bool
-    matched_on: tuple[str, ...]  # subset of ("passport_no", "dob", "phone")
+    matched_on: tuple[MatchKey, ...]  # SQL emits exactly these three literals
 
 class IdentitySearchService:
     def __init__(self, pool: asyncpg.Pool) -> None: ...
