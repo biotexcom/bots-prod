@@ -18,9 +18,10 @@ folded `CokeState` so they match the card exactly.
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import date
-from typing import Any
+from typing import Any, ClassVar
 
 from apps.potential.features.potential_pipeline.render.action_icon import ActionIcon
 from apps.potential.models.candidate_event import CandidateEvent
@@ -48,6 +49,11 @@ from libs.core.i18n import _t, current_lang
 
 # COC denominator base (21 days per course; +21 per extension).
 _COKE_BASE_DAYS = 21
+
+# Handler aliases: every _ChainBuilder handler is (self, event, payload, created).
+type _Ev = CandidateEvent
+type _P = dict[str, Any]
+type _Handler = Callable[["_ChainBuilder", CandidateEvent, dict[str, Any], date], None]
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -113,31 +119,32 @@ def _full(payload: dict[str, Any], *, donor: bool = False) -> str:
     return str(text) if text else DASH
 
 
-def build_detail_rows(
-    contact: ReportContactRow,
-    events: list[CandidateEvent],
-    *,
-    now: date,
-    folded: CandidateRow | None = None,
-) -> list[RowOut]:
-    folded = folded if folded is not None else fold_report_contact(contact, events, now)
+class _ChainBuilder:
+    """The chronological event walk → stage blocks. ONE small handler per
+    event type (and per ACTION_SCHEDULED kind / completed-cancelled
+    reason_code), wired through the registries at the bottom of the class —
+    a NEW event type is a new method + one registry line, never another
+    branch in a mega-function (owner-approved Post-work refactor of the
+    former radon-F build_detail_rows body; behaviour byte-identical)."""
 
-    blocks: list[_Block] = []
-    open_block: dict[ActionIcon, _Block] = {}
-    event_stage: dict[int, ActionIcon] = {}
-    exits: list[_Line] = []
-    seen_doctor_1st = False
+    def __init__(self) -> None:
+        self.blocks: list[_Block] = []
+        self.open_block: dict[ActionIcon, _Block] = {}
+        self.event_stage: dict[int, ActionIcon] = {}
+        self.exits: list[_Line] = []
+        self._seen_doctor_1st = False
 
-    def _open(icon: ActionIcon, line: _Line, eid: int) -> None:
+    # ── primitives ──────────────────────────────────────────────────────
+    def _open(self, icon: ActionIcon, line: _Line, eid: int) -> None:
         block = _Block(icon=icon, lines=[line])
-        blocks.append(block)
-        open_block[icon] = block
-        event_stage[eid] = icon
+        self.blocks.append(block)
+        self.open_block[icon] = block
+        self.event_stage[eid] = icon
 
     def _close(
-        icon: ActionIcon, *, closed: date | None, status: str, full: str = DASH
+        self, icon: ActionIcon, *, closed: date | None, status: str, full: str = DASH
     ) -> None:
-        block = open_block.get(icon)
+        block = self.open_block.get(icon)
         if block is None:
             return
         live = block.lines[-1]
@@ -147,6 +154,7 @@ def build_detail_rows(
             live.full_text = full
 
     def _sub(
+        self,
         icon: ActionIcon,
         label: str,
         *,
@@ -155,7 +163,7 @@ def build_detail_rows(
         full: str,
         eid: int,
     ) -> None:
-        block = open_block.get(icon)
+        block = self.open_block.get(icon)
         if block is None:
             return
         block.lines.append(
@@ -167,347 +175,395 @@ def build_detail_rows(
             )
         )
         block.lines[0].moved = f"{len(block.lines) - 1}×"
-        event_stage[eid] = icon
+        self.event_stage[eid] = icon
 
-    for ev in events:
-        et = ev.event_type
-        p = ev.payload
-        created = ev.created_at.date()
+    def _exit(self, created: date, action: str, full_text: str) -> None:
+        self.exits.append(
+            _Line(
+                action=action,
+                created=_fmt(created),
+                closed=_fmt(created),
+                status=StatusGlyph.OK,
+                full_text=full_text,
+            )
+        )
 
-        if et == EventType.ACTION_SCHEDULED:
-            kind = p.get("kind")
-            if kind == "period_waiting":
-                _open(
-                    ActionIcon.PERIOD,
-                    _Line(
-                        action=action_label(ActionIcon.PERIOD),
-                        created=_fmt(created),
-                        due=_fmt(eq.parse_date(p.get("expected_date"))),
-                    ),
-                    ev.id,
-                )
-            elif kind == "coke_course":
-                _open(
-                    ActionIcon.COKE,
-                    _Line(
-                        action=action_label(ActionIcon.COKE),
-                        created=_fmt(created),
-                    ),
-                    ev.id,
-                )
-            elif kind == "analysis":
-                _open(
-                    ActionIcon.ANALYSES,
-                    _Line(
-                        action=action_label(
-                            ActionIcon.ANALYSES, repeat=bool(p.get("is_retake"))
-                        ),
-                        created=_fmt(created),
-                        due=_fmt(eq.parse_date(p.get("appointment_date"))),
-                    ),
-                    ev.id,
-                )
-            elif kind == "doctor_1st":
-                _open(
-                    ActionIcon.DOCTOR_1ST,
-                    _Line(
-                        action=action_label(
-                            ActionIcon.DOCTOR_1ST, repeat=seen_doctor_1st
-                        ),
-                        created=_fmt(created),
-                        due=_fmt(eq.parse_date(p.get("scheduled_date"))),
-                    ),
-                    ev.id,
-                )
-                seen_doctor_1st = True
-            elif kind == "treatment":
-                supplement = (
-                    ActionIcon.TREATMENT in open_block
-                    and open_block[ActionIcon.TREATMENT].lines[-1].status == DASH
-                )
-                _open(
-                    ActionIcon.TREATMENT,
-                    _Line(
-                        action=action_label(
-                            ActionIcon.TREATMENT, supplement=supplement
-                        ),
-                        created=_fmt(created),
-                        due=_fmt(eq.parse_date(p.get("end_date"))),
-                        full_text=_full(p),
-                    ),
-                    ev.id,
-                )
-            elif kind == "doctor_2nd":
-                _open(
-                    ActionIcon.DOCTOR_2ND,
-                    _Line(
-                        action=action_label(ActionIcon.DOCTOR_2ND),
-                        created=_fmt(created),
-                        due=_fmt(eq.parse_date(p.get("scheduled_date"))),
-                    ),
-                    ev.id,
-                )
-            elif kind == "other":
-                _open(
-                    ActionIcon.OTHER,
-                    _Line(
-                        action=action_label(ActionIcon.OTHER),
-                        created=_fmt(created),
-                        due=_fmt(eq.parse_date(p.get("end_date"))),
-                        full_text=_full(p),
-                    ),
-                    ev.id,
-                )
+    # ── dispatch ────────────────────────────────────────────────────────
+    def feed(self, ev: CandidateEvent) -> None:
+        handler = self._HANDLERS.get(ev.event_type)
+        if handler is not None:
+            handler(self, ev, ev.payload, ev.created_at.date())
 
-        elif et == EventType.SENT_TO_LAB:
-            # 1c §4.6 (plan C18): a brain lab-dispatch opens the ANALYSES block
-            # exactly like ACTION_SCHEDULED(kind=analysis).
-            _open(
-                ActionIcon.ANALYSES,
+    def _on_scheduled(self, ev: _Ev, p: _P, created: date) -> None:
+        handler = self._SCHEDULED_KINDS.get(str(p.get("kind")))
+        if handler is not None:
+            handler(self, ev, p, created)
+
+    def _on_completed(self, ev: _Ev, p: _P, created: date) -> None:
+        handler = self._COMPLETED_REASONS.get(str(p.get("reason_code")))
+        if handler is not None:
+            handler(self, ev, p, created)
+
+    def _on_cancelled(self, ev: _Ev, p: _P, created: date) -> None:
+        handler = self._CANCELLED_REASONS.get(str(p.get("reason_code")))
+        if handler is not None:
+            handler(self, ev, p, created)
+
+    # ── ACTION_SCHEDULED kinds ──────────────────────────────────────────
+    def _sched_period(self, ev: _Ev, p: _P, created: date) -> None:
+        self._open(
+            ActionIcon.PERIOD,
+            _Line(
+                action=action_label(ActionIcon.PERIOD),
+                created=_fmt(created),
+                due=_fmt(eq.parse_date(p.get("expected_date"))),
+            ),
+            ev.id,
+        )
+
+    def _sched_coke(self, ev: _Ev, p: _P, created: date) -> None:
+        self._open(
+            ActionIcon.COKE,
+            _Line(action=action_label(ActionIcon.COKE), created=_fmt(created)),
+            ev.id,
+        )
+
+    def _sched_analysis(self, ev: _Ev, p: _P, created: date) -> None:
+        self._open(
+            ActionIcon.ANALYSES,
+            _Line(
+                action=action_label(
+                    ActionIcon.ANALYSES, repeat=bool(p.get("is_retake"))
+                ),
+                created=_fmt(created),
+                due=_fmt(eq.parse_date(p.get("appointment_date"))),
+            ),
+            ev.id,
+        )
+
+    def _sched_doctor_1st(self, ev: _Ev, p: _P, created: date) -> None:
+        self._open(
+            ActionIcon.DOCTOR_1ST,
+            _Line(
+                action=action_label(
+                    ActionIcon.DOCTOR_1ST, repeat=self._seen_doctor_1st
+                ),
+                created=_fmt(created),
+                due=_fmt(eq.parse_date(p.get("scheduled_date"))),
+            ),
+            ev.id,
+        )
+        self._seen_doctor_1st = True
+
+    def _sched_treatment(self, ev: _Ev, p: _P, created: date) -> None:
+        supplement = (
+            ActionIcon.TREATMENT in self.open_block
+            and self.open_block[ActionIcon.TREATMENT].lines[-1].status == DASH
+        )
+        self._open(
+            ActionIcon.TREATMENT,
+            _Line(
+                action=action_label(ActionIcon.TREATMENT, supplement=supplement),
+                created=_fmt(created),
+                due=_fmt(eq.parse_date(p.get("end_date"))),
+                full_text=_full(p),
+            ),
+            ev.id,
+        )
+
+    def _sched_doctor_2nd(self, ev: _Ev, p: _P, created: date) -> None:
+        self._open(
+            ActionIcon.DOCTOR_2ND,
+            _Line(
+                action=action_label(ActionIcon.DOCTOR_2ND),
+                created=_fmt(created),
+                due=_fmt(eq.parse_date(p.get("scheduled_date"))),
+            ),
+            ev.id,
+        )
+
+    def _sched_other(self, ev: _Ev, p: _P, created: date) -> None:
+        self._open(
+            ActionIcon.OTHER,
+            _Line(
+                action=action_label(ActionIcon.OTHER),
+                created=_fmt(created),
+                due=_fmt(eq.parse_date(p.get("end_date"))),
+                full_text=_full(p),
+            ),
+            ev.id,
+        )
+
+    # ── other event types ───────────────────────────────────────────────
+    def _on_sent_to_lab(self, ev: _Ev, p: _P, created: date) -> None:
+        # 1c §4.6 (plan C18): a brain lab-dispatch opens the ANALYSES block
+        # exactly like ACTION_SCHEDULED(kind=analysis).
+        self._sched_analysis(ev, p, created)
+
+    def _on_extended(self, ev: _Ev, p: _P, created: date) -> None:
+        icon = self.event_stage.get(int(p.get("previous_event_id", 0)))
+        if icon is None:
+            return
+        label = (
+            subrow_extension() if icon is ActionIcon.TREATMENT else subrow_reschedule()
+        )
+        self._sub(
+            icon,
+            label,
+            created=created,
+            due=eq.resolve_date(p),
+            full=_full(p),
+            eid=ev.id,
+        )
+
+    def _on_coke_extended(self, ev: _Ev, p: _P, created: date) -> None:
+        self._sub(
+            ActionIcon.COKE,
+            subrow_extension(),
+            created=created,
+            due=None,
+            full=_full(p),
+            eid=ev.id,
+        )
+
+    def _sub_or_open_dated(
+        self, icon: ActionIcon, ev: _Ev, p: _P, created: date
+    ) -> None:
+        """DIF/FLIGHT reschedule: a sub-row when the block is open, else a
+        fresh block (the first reschedule may arrive before any open block)."""
+        due = eq.parse_date(p.get("new_date"))
+        if icon in self.open_block:
+            self._sub(
+                icon,
+                subrow_reschedule(),
+                created=created,
+                due=due,
+                full=_full(p),
+                eid=ev.id,
+            )
+        else:
+            self._open(
+                icon,
                 _Line(
-                    action=action_label(
-                        ActionIcon.ANALYSES, repeat=bool(p.get("is_retake"))
-                    ),
+                    action=action_label(icon),
                     created=_fmt(created),
-                    due=_fmt(eq.parse_date(p.get("appointment_date"))),
+                    due=_fmt(due),
+                    full_text=_full(p),
                 ),
                 ev.id,
             )
 
-        elif et == EventType.ACTION_EXTENDED:
-            icon = event_stage.get(int(p.get("previous_event_id", 0)))
-            if icon is not None:
-                label = (
-                    subrow_extension()
-                    if icon is ActionIcon.TREATMENT
-                    else subrow_reschedule()
-                )
-                _sub(
-                    icon,
-                    label,
-                    created=created,
-                    due=eq.resolve_date(p),
-                    full=_full(p),
-                    eid=ev.id,
-                )
+    def _on_dif_rescheduled(self, ev: _Ev, p: _P, created: date) -> None:
+        self._sub_or_open_dated(ActionIcon.DIF, ev, p, created)
 
-        elif et == EventType.COKE_EXTENDED:
-            _sub(
-                ActionIcon.COKE,
-                subrow_extension(),
-                created=created,
-                due=None,
+    def _on_flight_rescheduled(self, ev: _Ev, p: _P, created: date) -> None:
+        self._sub_or_open_dated(ActionIcon.FLIGHT, ev, p, created)
+
+    # ── ACTION_COMPLETED reasons ────────────────────────────────────────
+    def _done_period(self, ev: _Ev, p: _P, created: date) -> None:
+        self._close(
+            ActionIcon.PERIOD,
+            status=StatusGlyph.OK,
+            closed=eq.parse_date(p.get("period_date")) or created,
+        )
+
+    def _done_coke(self, ev: _Ev, p: _P, created: date) -> None:
+        self._close(
+            ActionIcon.COKE,
+            closed=eq.parse_date(p.get("end_date")) or created,
+            status=StatusGlyph.OK,
+        )
+
+    def _done_other(self, ev: _Ev, p: _P, created: date) -> None:
+        self._close(
+            ActionIcon.OTHER,
+            closed=eq.parse_date(p.get("completion_date")) or created,
+            status=StatusGlyph.OK,
+        )
+
+    # ── ACTION_CANCELLED reasons ────────────────────────────────────────
+    def _cancel_period(self, ev: _Ev, p: _P, created: date) -> None:
+        self._close(
+            ActionIcon.PERIOD,
+            status=StatusGlyph.FAIL,
+            full=_full(p),
+            closed=eq.parse_date(p.get("cancel_date")) or created,
+        )
+
+    def _cancel_coke(self, ev: _Ev, p: _P, created: date) -> None:
+        auto = p.get("auto_trigger")
+        self._close(
+            ActionIcon.COKE,
+            closed=eq.parse_date(p.get("stop_date")) or created,
+            status=StatusGlyph.OK if auto else StatusGlyph.FAIL,
+            full=DASH if auto else _full(p),
+        )
+
+    def _cancel_no_show(self, ev: _Ev, p: _P, created: date) -> None:
+        self._close(
+            ActionIcon.ANALYSES,
+            closed=eq.parse_date(p.get("cancel_date")) or created,
+            status=StatusGlyph.FAIL,
+            full=_full(p),
+        )
+
+    def _cancel_not_treated(self, ev: _Ev, p: _P, created: date) -> None:
+        self._close(
+            ActionIcon.TREATMENT,
+            closed=created,
+            status=StatusGlyph.FAIL,
+            full=_full(p),
+        )
+
+    def _cancel_treatment_done(self, ev: _Ev, p: _P, created: date) -> None:
+        self._close(
+            ActionIcon.TREATMENT,
+            closed=eq.parse_date(p.get("completion_date")) or created,
+            status=StatusGlyph.OK,
+        )
+
+    def _cancel_other(self, ev: _Ev, p: _P, created: date) -> None:
+        self._close(
+            ActionIcon.OTHER,
+            closed=eq.parse_date(p.get("cancel_date")) or created,
+            status=StatusGlyph.FAIL,
+            full=_full(p),
+        )
+
+    # ── verdict / DIF / flight closes ───────────────────────────────────
+    def _on_analysis_submitted(self, ev: _Ev, p: _P, created: date) -> None:
+        self._close(
+            ActionIcon.ANALYSES,
+            closed=eq.parse_date(p.get("submitted_at")) or created,
+            status=StatusGlyph.OK,
+        )
+
+    def _on_analysis_result(self, ev: _Ev, p: _P, created: date) -> None:
+        if p.get("verdict") == "rejected":
+            self._close(
+                ActionIcon.DOCTOR_1ST,
+                closed=eq.parse_date(p.get("rejection_date")) or created,
+                status=StatusGlyph.REJECT,
                 full=_full(p),
-                eid=ev.id,
             )
-
-        elif et == EventType.DIF_RESCHEDULED:
-            if ActionIcon.DIF in open_block:
-                _sub(
-                    ActionIcon.DIF,
-                    subrow_reschedule(),
-                    created=created,
-                    due=eq.parse_date(p.get("new_date")),
-                    full=_full(p),
-                    eid=ev.id,
-                )
-            else:
-                _open(
-                    ActionIcon.DIF,
-                    _Line(
-                        action=action_label(ActionIcon.DIF),
-                        created=_fmt(created),
-                        due=_fmt(eq.parse_date(p.get("new_date"))),
-                        full_text=_full(p),
-                    ),
-                    ev.id,
-                )
-
-        elif et == EventType.FLIGHT_RESCHEDULED:
-            if ActionIcon.FLIGHT in open_block:
-                _sub(
-                    ActionIcon.FLIGHT,
-                    subrow_reschedule(),
-                    created=created,
-                    due=eq.parse_date(p.get("new_date")),
-                    full=_full(p),
-                    eid=ev.id,
-                )
-            else:
-                _open(
-                    ActionIcon.FLIGHT,
-                    _Line(
-                        action=action_label(ActionIcon.FLIGHT),
-                        created=_fmt(created),
-                        due=_fmt(eq.parse_date(p.get("new_date"))),
-                        full_text=_full(p),
-                    ),
-                    ev.id,
-                )
-
-        elif et == EventType.ACTION_COMPLETED:
-            reason = p.get("reason_code")
-            if reason == "period_started":
-                _close(
-                    ActionIcon.PERIOD,
-                    status=StatusGlyph.OK,
-                    closed=eq.parse_date(p.get("period_date")) or created,
-                )
-            elif reason == "coke_course_finished":
-                _close(
-                    ActionIcon.COKE,
-                    closed=eq.parse_date(p.get("end_date")) or created,
-                    status=StatusGlyph.OK,
-                )
-            elif reason == "done":
-                _close(
-                    ActionIcon.OTHER,
-                    closed=eq.parse_date(p.get("completion_date")) or created,
-                    status=StatusGlyph.OK,
-                )
-
-        elif et == EventType.ACTION_CANCELLED:
-            reason = p.get("reason_code")
-            if reason == "period_cancelled":
-                _close(
-                    ActionIcon.PERIOD,
-                    status=StatusGlyph.FAIL,
-                    full=_full(p),
-                    closed=eq.parse_date(p.get("cancel_date")) or created,
-                )
-            elif reason == "stopped_coke":
-                auto = p.get("auto_trigger")
-                _close(
-                    ActionIcon.COKE,
-                    closed=eq.parse_date(p.get("stop_date")) or created,
-                    status=StatusGlyph.OK if auto else StatusGlyph.FAIL,
-                    full=DASH if auto else _full(p),
-                )
-            elif reason == "no_show":
-                _close(
-                    ActionIcon.ANALYSES,
-                    closed=eq.parse_date(p.get("cancel_date")) or created,
-                    status=StatusGlyph.FAIL,
-                    full=_full(p),
-                )
-            elif reason == "not_treated":
-                _close(
-                    ActionIcon.TREATMENT,
-                    closed=created,
-                    status=StatusGlyph.FAIL,
-                    full=_full(p),
-                )
-            elif reason == "treatment_completed":
-                _close(
-                    ActionIcon.TREATMENT,
-                    closed=eq.parse_date(p.get("completion_date")) or created,
-                    status=StatusGlyph.OK,
-                )
-            elif reason == "other_cancelled":
-                _close(
-                    ActionIcon.OTHER,
-                    closed=eq.parse_date(p.get("cancel_date")) or created,
-                    status=StatusGlyph.FAIL,
-                    full=_full(p),
-                )
-
-        elif et == EventType.ANALYSIS_SUBMITTED:
-            _close(
-                ActionIcon.ANALYSES,
-                closed=eq.parse_date(p.get("submitted_at")) or created,
+        else:
+            self._close(
+                ActionIcon.DOCTOR_1ST,
+                closed=eq.parse_date(p.get("verdict_date")) or created,
                 status=StatusGlyph.OK,
             )
 
-        elif et == EventType.ANALYSIS_RESULT:
-            verdict = p.get("verdict")
-            if verdict == "rejected":
-                _close(
-                    ActionIcon.DOCTOR_1ST,
-                    closed=eq.parse_date(p.get("rejection_date")) or created,
-                    status=StatusGlyph.REJECT,
-                    full=_full(p),
-                )
-            else:
-                _close(
-                    ActionIcon.DOCTOR_1ST,
-                    closed=eq.parse_date(p.get("verdict_date")) or created,
-                    status=StatusGlyph.OK,
-                )
-
-        elif et == EventType.ANALYSIS_DONOR_RESULT:
-            verdict = p.get("verdict")
-            if verdict == "rejected":
-                _close(
-                    ActionIcon.DOCTOR_2ND,
-                    closed=created,
-                    status=StatusGlyph.REJECT,
-                    full=_full(p, donor=True),
-                )
-            else:
-                _close(
-                    ActionIcon.DOCTOR_2ND,
-                    closed=eq.parse_date(p.get("donor_expected_at")) or created,
-                    status=StatusGlyph.OK,
-                )
-
-        elif et == EventType.DIF_INJECTED:
-            _close(
-                ActionIcon.DIF,
-                closed=eq.parse_date(p.get("date")) or created,
+    def _on_donor_result(self, ev: _Ev, p: _P, created: date) -> None:
+        if p.get("verdict") == "rejected":
+            self._close(
+                ActionIcon.DOCTOR_2ND,
+                closed=created,
+                status=StatusGlyph.REJECT,
+                full=_full(p, donor=True),
+            )
+        else:
+            self._close(
+                ActionIcon.DOCTOR_2ND,
+                closed=eq.parse_date(p.get("donor_expected_at")) or created,
                 status=StatusGlyph.OK,
             )
-        elif et == EventType.DIF_SKIPPED:
-            _close(
-                ActionIcon.DIF,
-                closed=eq.parse_date(p.get("skip_date")) or created,
-                status=StatusGlyph.FAIL,
-                full=_full(p),
-            )
-        elif et == EventType.FLOWN:
-            _close(ActionIcon.FLIGHT, closed=created, status=StatusGlyph.OK)
-        elif et == EventType.NOT_FLOWN:
-            _close(
-                ActionIcon.FLIGHT,
-                closed=eq.parse_date(p.get("not_flown_date")) or created,
-                status=StatusGlyph.FAIL,
-                full=_full(p),
-            )
 
-        elif et == EventType.CONTACT_ARCHIVED:
-            exits.append(
-                _Line(
-                    action=exit_archive(),
-                    created=_fmt(created),
-                    closed=_fmt(created),
-                    status=StatusGlyph.OK,
-                    full_text=_archive_text(p),
-                )
-            )
-        elif et == EventType.CONTACT_RETURNED_TO_QUEUE:
-            exits.append(
-                _Line(
-                    action=exit_to_calling(),
-                    created=_fmt(created),
-                    closed=_fmt(created),
-                    status=StatusGlyph.OK,
-                    full_text=_full(p),
-                )
-            )
-        elif et == EventType.CONTACT_REASSIGNED:
-            target = p.get("to_manager_name", "")
-            exits.append(
-                _Line(
-                    action=exit_reassigned(),
-                    created=_fmt(created),
-                    closed=_fmt(created),
-                    status=StatusGlyph.OK,
-                    full_text=f"→ {target}" if target else DASH,
-                )
-            )
+    def _on_dif_injected(self, ev: _Ev, p: _P, created: date) -> None:
+        self._close(
+            ActionIcon.DIF,
+            closed=eq.parse_date(p.get("date")) or created,
+            status=StatusGlyph.OK,
+        )
 
-    _apply_coke_state(folded, open_block)
-    _apply_open_status(folded, open_block, now)
-    return _flatten(contact, events, folded, blocks, exits)
+    def _on_dif_skipped(self, ev: _Ev, p: _P, created: date) -> None:
+        self._close(
+            ActionIcon.DIF,
+            closed=eq.parse_date(p.get("skip_date")) or created,
+            status=StatusGlyph.FAIL,
+            full=_full(p),
+        )
+
+    def _on_flown(self, ev: _Ev, p: _P, created: date) -> None:
+        self._close(ActionIcon.FLIGHT, closed=created, status=StatusGlyph.OK)
+
+    def _on_not_flown(self, ev: _Ev, p: _P, created: date) -> None:
+        self._close(
+            ActionIcon.FLIGHT,
+            closed=eq.parse_date(p.get("not_flown_date")) or created,
+            status=StatusGlyph.FAIL,
+            full=_full(p),
+        )
+
+    # ── exit rows ───────────────────────────────────────────────────────
+    def _on_archived(self, ev: _Ev, p: _P, created: date) -> None:
+        self._exit(created, exit_archive(), _archive_text(p))
+
+    def _on_returned(self, ev: _Ev, p: _P, created: date) -> None:
+        self._exit(created, exit_to_calling(), _full(p))
+
+    def _on_reassigned(self, ev: _Ev, p: _P, created: date) -> None:
+        target = p.get("to_manager_name", "")
+        self._exit(created, exit_reassigned(), f"→ {target}" if target else DASH)
+
+    # ── registries (a new event = one method + one line HERE) ──────────
+    _HANDLERS: ClassVar[dict[EventType, _Handler]] = {
+        EventType.ACTION_SCHEDULED: _on_scheduled,
+        EventType.SENT_TO_LAB: _on_sent_to_lab,
+        EventType.ACTION_EXTENDED: _on_extended,
+        EventType.COKE_EXTENDED: _on_coke_extended,
+        EventType.DIF_RESCHEDULED: _on_dif_rescheduled,
+        EventType.FLIGHT_RESCHEDULED: _on_flight_rescheduled,
+        EventType.ACTION_COMPLETED: _on_completed,
+        EventType.ACTION_CANCELLED: _on_cancelled,
+        EventType.ANALYSIS_SUBMITTED: _on_analysis_submitted,
+        EventType.ANALYSIS_RESULT: _on_analysis_result,
+        EventType.ANALYSIS_DONOR_RESULT: _on_donor_result,
+        EventType.DIF_INJECTED: _on_dif_injected,
+        EventType.DIF_SKIPPED: _on_dif_skipped,
+        EventType.FLOWN: _on_flown,
+        EventType.NOT_FLOWN: _on_not_flown,
+        EventType.CONTACT_ARCHIVED: _on_archived,
+        EventType.CONTACT_RETURNED_TO_QUEUE: _on_returned,
+        EventType.CONTACT_REASSIGNED: _on_reassigned,
+    }
+    _SCHEDULED_KINDS: ClassVar[dict[str, _Handler]] = {
+        "period_waiting": _sched_period,
+        "coke_course": _sched_coke,
+        "analysis": _sched_analysis,
+        "doctor_1st": _sched_doctor_1st,
+        "treatment": _sched_treatment,
+        "doctor_2nd": _sched_doctor_2nd,
+        "other": _sched_other,
+    }
+    _COMPLETED_REASONS: ClassVar[dict[str, _Handler]] = {
+        "period_started": _done_period,
+        "coke_course_finished": _done_coke,
+        "done": _done_other,
+    }
+    _CANCELLED_REASONS: ClassVar[dict[str, _Handler]] = {
+        "period_cancelled": _cancel_period,
+        "stopped_coke": _cancel_coke,
+        "no_show": _cancel_no_show,
+        "not_treated": _cancel_not_treated,
+        "treatment_completed": _cancel_treatment_done,
+        "other_cancelled": _cancel_other,
+    }
+
+
+def build_detail_rows(
+    contact: ReportContactRow,
+    events: list[CandidateEvent],
+    *,
+    now: date,
+    folded: CandidateRow | None = None,
+) -> list[RowOut]:
+    folded = folded if folded is not None else fold_report_contact(contact, events, now)
+    builder = _ChainBuilder()
+    for ev in events:
+        builder.feed(ev)
+    _apply_coke_state(folded, builder.open_block)
+    _apply_open_status(folded, builder.open_block, now)
+    return _flatten(contact, events, folded, builder.blocks, builder.exits)
 
 
 def _archive_text(payload: dict[str, Any]) -> str:

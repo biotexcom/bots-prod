@@ -679,23 +679,26 @@ the `LabPartner.language`/`panel` first readers.
 `NEXT:` **Conveyor-1d · Design** (fresh session, `process.md` → `dev-design`) — scope per
 «SCOPE of next step» above; deliverable `docs/development/plans/2026-07-XX-conduit-1d-*-design.md`.
 
-**⚠️ Owner — proposals (NEW from 1c Post-work; propose only — never applied):**
-- **[MED] The ✅ success toast likely never displays in prod.** `callback_answer.text` is set
-  after the multi-second LLM confirm turn — the callback query is expired by then and the
-  answer failure is swallowed at DEBUG (`stale_callback_query_ignored`). Options: accept (the
-  collapsed fresh card IS the feedback) / replace the toast with a short-lived sent message /
-  answer the query instantly and move the wording into the card. Verify on LAB acceptance
-  first; wire the choice in 1d.
-- **[LOW] `build_detail_rows` is radon F(62)** (`apps/potential/services/report/detailed_rows.py`)
-  — pre-existing debt, +1 branch per new event type (1c added SENT_TO_LAB, 1d adds more).
-  Proposal: a small per-event-type renderer registry when 1d touches it anyway.
-- **[LOW — process] Execute's end has NO lint point** since the per-task `/lint` removal:
-  this phase's review-fix pass landed with 27 ruff errors + 24 unformatted files, found only
-  at Post-work. Proposal: `dev-execute`'s END-of-stage verify gains one `ruff check` +
-  `ruff format --check` over the phase diff (observation logged).
-- **[LOW — process] Unfrozen-clock tests rot:** the donor-age tests ran on the real
-  `business_today()` — the boundary would silently drift as fixture DOBs age (testing.md #16
-  violated without any signal). Proposal: a drift-lock idea logged in process-observations.
+**⚠️ Owner — proposals (from 1c Post-work; owner triaged 2026-07-04, same day):**
+- **[MED — OPEN, awaiting owner's pick] The ✅ success toast likely never displays in prod.**
+  `callback_answer.text` is set after the multi-second LLM confirm turn — the callback query
+  is expired by then and the answer failure is swallowed at DEBUG. Recommended option (given
+  to owner): keep the instant standard button-ack, and AFTER the collapse send a short
+  «✅ Отправлено в лабораторию» message auto-deleted via `schedule_delete` (~5s) — appears
+  exactly when the fresh card renders, always visible, no Telegram timeout dependency.
+  Alternative rejected paths: an instant toast can only say "processing" (outcome unknown
+  yet); a real toast at collapse time is impossible (answer window expired).
+- **[DONE — owner-authorized 2026-07-04] `build_detail_rows` radon F(62) → A(3).** Rewritten
+  as `_ChainBuilder` with per-event-type / per-kind / per-reason handler registries
+  (behaviour byte-identical, 61 report tests green). A new event type = one method + one
+  registry line.
+- **[DECLINED by owner 2026-07-04] Execute-end lint point.** Post-work already lints — no
+  double gate. (The process-observation stays recorded for the retro with the decision.)
+- **[DONE — owner-authorized 2026-07-04] Unfrozen-clock drift-lock shipped:**
+  `tests/libs/core/test_clock_freeze_drift.py` — ratchet: every `apps/`/`libs/` module calling
+  `business_today()`/`now_tashkent()`/`now_kyiv()` whose MIRROR test exists must freeze the
+  clock; 13 legacy offenders allowlisted shrink-only (a fixed entry left in the allowlist
+  fails the lock).
 
 **Owner-proposals from the Plan session (unchanged):**
 - **[MED → FIXED owner-authorized 2026-07-04, commit `4b2065cb`] Gemini reviewer failed
