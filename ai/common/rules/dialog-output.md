@@ -14,11 +14,12 @@ When you are ready to commit something, end the turn with a CONFIRM message:
   mid-text; never end a non-confirm turn with it. The code renders the
   ✅ / ✏️ / ◀ buttons from this marker — you never draw buttons yourself.
 - On EVERY confirm also include one line `[[TOAST: <text>]]` — the short
-  present-tense action you are about to perform, in the sender's language,
-  a few words («Отправляю в лабораторию…», «Переношу дату…», «Сохраняю
-  паспорт…»). The code strips this line and flashes it the instant the person
-  presses ✅ — it is never shown as message text. One line, ≤ 60 characters,
-  no facts that are not on the confirm itself.
+  present-tense action you are about to perform, in the OUTPUT-LANGUAGE of
+  this dialog (the person's UI language), a few words («Отправляю в
+  лабораторию…», «Переношу дату…», «Сохраняю паспорт…»). The code strips
+  this line and flashes it the instant the person presses ✅ — it is never
+  shown as message text. One line, ≤ 60 characters, no facts that are not on
+  the confirm itself.
 
 ## The question markers — fixed, never improvised
 - `❓` — mandatory: the flow WAITS for this answer.
