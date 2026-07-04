@@ -27,7 +27,7 @@ from redis.asyncio import Redis
 from apps.call_bot.providers.manager import ManagerProvider
 from apps.lab.features import auto_discover as discover_lab
 from apps.lab.providers import get_all_providers as get_lab_providers
-from libs.core.config import LabBindingConfig, Settings, get_settings
+from libs.core.config import Settings, get_settings
 from libs.providers import get_libs_providers
 from main import create_dp
 from tests.conftest import create_test_manager_pg
@@ -97,19 +97,28 @@ async def lab_e2e_bot(
         LAB_ID,
     )
 
-    get_settings.cache_clear()
-    settings = get_settings().model_copy(
-        update={
-            "lab": LabBindingConfig(
-                lab_id=LAB_ID,
-                name="E2E Lab",
-                group_id=GROUP_ID,
-                board_topic_id=BOARD_TOPIC_ID,
-                operator_telegram_id=OPERATOR_ID,
-                panel="surrogate",
-            )
-        }
+    # 1c §4.9: the registry is DB-backed — seed the lab_partners row this
+    # scenario container reads at startup (identity left the `.env` block).
+    await test_pool.execute(
+        "DELETE FROM call_bot.lab_partner_operators WHERE lab_id = $1", LAB_ID
     )
+    await test_pool.execute(
+        "DELETE FROM call_bot.lab_partners WHERE id = $1", LAB_ID
+    )
+    await test_pool.execute(
+        """
+        INSERT INTO call_bot.lab_partners
+            (id, name, language, group_id, board_topic_id, panel)
+        OVERRIDING SYSTEM VALUE
+        VALUES ($1, 'E2E Lab', 'uz', $2, $3, 'surrogate')
+        """,
+        LAB_ID,
+        GROUP_ID,
+        BOARD_TOPIC_ID,
+    )
+
+    get_settings.cache_clear()
+    settings = get_settings()
     redis: FakeRedis = FakeRedis(server=FakeServer(), decode_responses=True)
     async with MockTelegramBot(
         None,  # type: ignore[arg-type]

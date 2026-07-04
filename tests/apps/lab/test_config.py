@@ -1,41 +1,33 @@
-"""build_lab_registry — empty when unbound, one row when a group is set."""
+"""registry_from_partners — lab_partners rows → in-process LabConfig registry
+(1c §4.9; replaces the deleted `.env`-driven build_lab_registry)."""
 
-from typing import Any
+from __future__ import annotations
 
-import pytest
-
-from apps.lab.config import build_lab_registry
-from libs.core.config import LabBindingConfig, Settings
-
-
-def _settings(settings: Settings, **lab: Any) -> Settings:
-    return settings.model_copy(update={"lab": LabBindingConfig(**lab)})
+from apps.lab.config import LabConfig, registry_from_partners
+from apps.lab.repositories.lab_partners_repo import LabPartner
 
 
-def test_empty_when_group_id_zero(settings: Settings) -> None:
-    assert build_lab_registry(_settings(settings)) == {}
-
-
-def test_one_row_when_group_set(settings: Settings) -> None:
-    reg = build_lab_registry(
-        _settings(
-            settings,
-            lab_id=7,
-            name="Lab",
-            group_id=-1001234567890,
-            board_topic_id=2,
-            panel="surrogate",
-        )
+def _partner(lab_id: int, name: str = "Zilola") -> LabPartner:
+    return LabPartner(
+        id=lab_id,
+        name=name,
+        address="Ташкент",
+        language="uz",
+        group_id=-100500 - lab_id,
+        board_topic_id=70 + lab_id,
+        panel="full",
+        is_active=True,
     )
-    assert set(reg) == {7}
-    assert reg[7].group_id == -1001234567890
-    assert reg[7].board_topic_id == 2
 
 
-def test_partial_binding_fails_fast(settings: Settings) -> None:
-    # group set but board_topic_id left 0 → must raise at boot, never run with a
-    # zero board topic that would post into the General topic.
-    with pytest.raises(ValueError, match="partial"):
-        build_lab_registry(
-            _settings(settings, lab_id=7, group_id=-1001234567890, board_topic_id=0)
-        )
+def test_empty_rows_empty_registry() -> None:
+    assert registry_from_partners([]) == {}
+
+
+def test_rows_map_to_configs_keyed_by_id() -> None:
+    reg = registry_from_partners([_partner(1), _partner(2, name="DiaLab")])
+    assert set(reg) == {1, 2}
+    assert reg[1] == LabConfig(
+        lab_id=1, name="Zilola", group_id=-100501, board_topic_id=71, panel="full"
+    )
+    assert reg[2].name == "DiaLab"

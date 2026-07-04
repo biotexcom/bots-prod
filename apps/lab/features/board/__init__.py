@@ -13,12 +13,23 @@ from typing import TYPE_CHECKING
 
 from aiogram import Router
 
-from libs.core.lab_registry import LabConfig, lab_surface_allowed
+from apps.lab.config import LabConfig
 from libs.middleware.feature.topic_group_guard import TopicGroupGuard
+from libs.models.enums import ManagerRole
+from libs.models.manager import Manager
 from libs.repositories.protocols import ManagerAuthChecker
 
 if TYPE_CHECKING:
     from dishka import AsyncContainer
+
+
+def _legacy_allowed(manager: Manager, lab_id: int) -> bool:
+    """Transitional inline of the deleted libs/core/lab_registry.py resolver —
+    behaviour-neutral for this commit; Task 10 replaces the whole gate with the
+    `lab_partner_operators` whitelist + owner bypass."""
+    if manager.role is ManagerRole.OWNER:
+        return True
+    return manager.role is ManagerRole.LABORATORY and manager.lab_id == lab_id
 
 
 async def setup(container: AsyncContainer) -> Router:
@@ -59,6 +70,6 @@ def _make_is_allowed(
         async with container() as request_container:
             checker = await request_container.get(ManagerAuthChecker)
             manager = await checker.get_by_telegram_id(user_id)
-        return manager is not None and lab_surface_allowed(manager, lab_id)
+        return manager is not None and _legacy_allowed(manager, lab_id)
 
     return is_allowed

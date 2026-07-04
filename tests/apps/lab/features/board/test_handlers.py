@@ -21,7 +21,7 @@ from apps.lab.services.board_service import BoardService
 from apps.lab.services.lab_intake_service import LabIntakeService
 from apps.lab.services.send_service import SendService
 from libs.core.i18n import _lang_var
-from libs.core.lab_registry import LabConfig
+from apps.lab.config import LabConfig
 from tests.mock_server import MockTelegramBot
 
 OPERATOR = 555

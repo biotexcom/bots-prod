@@ -31,18 +31,12 @@ class CallBotConfig(BaseModel):
 
 
 class LabBindingConfig(BaseModel):
-    """Lab group binding (env prefix: LAB__). All-zero by default → no lab bound
-    (the registry is empty, the lab router matches no chats). A real lab is bound
-    post-phase by setting these in `.env` + enrolling the operator manager row."""
+    """Lab INFRA settings (env prefix: LAB__). Lab IDENTITY (id/name/group/
+    topic/panel/operators) moved to the DB registry `call_bot.lab_partners`
+    (mig 019, 1c §4.9) — adding a lab = an INSERT + restart, no env change."""
 
     model_config = ConfigDict(frozen=True)
 
-    lab_id: int = 0
-    name: str = ""
-    group_id: int = 0
-    board_topic_id: int = 0
-    operator_telegram_id: int = 0
-    panel: str = ""
     # LAB2b: base URL of the self-hosted local Bot API server (env
     # LAB__BOT_API_BASE_URL). Empty → cloud Bot API session (20 MB download cap; a
     # video would fail get_file and park). Set → Bot uses TelegramAPIServer(

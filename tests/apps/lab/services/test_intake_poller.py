@@ -13,7 +13,7 @@ from apps.lab.services.intake_queue_poller import (
     RETRY_TRANSIENT_S,
     _poll_due,
 )
-from libs.core.lab_registry import LabConfig
+from apps.lab.config import LabConfig
 from libs.core.timezone import now_tashkent
 
 pytestmark = [

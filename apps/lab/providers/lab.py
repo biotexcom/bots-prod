@@ -6,25 +6,37 @@ to libs untouched."""
 
 from __future__ import annotations
 
+from collections.abc import AsyncIterator
+
 import asyncpg
 from aiogram import Bot
 from dishka import Provider, Scope, provide
 from redis.asyncio import Redis
 
-from apps.lab.config import build_lab_registry
+from apps.lab.config import LabConfig, registry_from_partners
+from apps.lab.repositories.lab_partners_repo import LabPartnersRepository
 from apps.lab.repositories.lab_repo import LabRepository
 from apps.lab.services.board_service import BoardService
 from apps.lab.services.send_service import SendService
 from apps.lab.services.topic_sweep_source import LabOverdueTopicSource
-from libs.core.config import Settings
-from libs.core.lab_registry import LabConfig
 from libs.topics.topic_service import TopicService
 
 
 class LabProvider(Provider):
     @provide(scope=Scope.APP)
-    def registry(self, settings: Settings) -> dict[int, LabConfig]:
-        return build_lab_registry(settings)
+    async def registry(
+        self, pool: asyncpg.Pool
+    ) -> AsyncIterator[dict[int, LabConfig]]:
+        # yield, not return — DI rule §4: ALL APP-scoped resources use yield.
+        # Startup snapshot: adding a lab = INSERT + restart, no deploy. Empty
+        # table → empty registry → the lab router matches no chats (exactly
+        # the old unbound `.env` behaviour).
+        rows = await LabPartnersRepository(pool).active()
+        yield registry_from_partners(rows)
+
+    @provide(scope=Scope.REQUEST)
+    def lab_partners_repo(self, pool: asyncpg.Pool) -> LabPartnersRepository:
+        return LabPartnersRepository(pool)
 
     @provide(scope=Scope.APP)
     def topic_service(self, bot: Bot, redis: Redis) -> TopicService:

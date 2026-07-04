@@ -36,7 +36,7 @@ from apps.lab.repositories.lab_repo import LabRepository
 from apps.lab.services.board_service import BoardService
 from apps.lab.services.lab_intake_service import LabIntakeService
 from apps.lab.services.send_service import SendService
-from libs.core.lab_registry import LabConfig
+from apps.lab.config import LabConfig
 from libs.telegram.schedule_delete import schedule_delete
 
 logger = structlog.get_logger(__name__)

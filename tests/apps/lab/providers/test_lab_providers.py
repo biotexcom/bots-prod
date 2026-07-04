@@ -12,8 +12,8 @@ from apps.lab.providers import get_all_providers
 from apps.lab.services.board_service import BoardService
 from apps.lab.services.lab_intake_service import LabIntakeService
 from apps.lab.services.send_service import SendService
-from libs.core.config import LabBindingConfig, Settings
-from libs.core.lab_registry import LabConfig
+from apps.lab.config import LabConfig
+from libs.core.config import Settings
 from libs.files.capture import FileCaptureService
 from libs.llm.engine.claude_process_manager import DENY_ALL_FS
 from libs.providers.claude_pools import ClaudePoolProvider
@@ -49,23 +49,28 @@ class _TestInfra(Provider):
 
 
 async def test_container_resolves_lab_services(settings: Settings) -> None:
-    bound = settings.model_copy(
-        update={
-            "lab": LabBindingConfig(
-                lab_id=7,
-                name="Lab",
-                group_id=-100123,
-                board_topic_id=2,
-                panel="surrogate",
-            )
-        }
-    )
     container = make_async_container(
-        _TestInfra(bound), ClaudePoolProvider(), *get_all_providers()
+        _TestInfra(settings), ClaudePoolProvider(), *get_all_providers()
     )
     try:
+        # 1c §4.9: the registry is DB-backed — one lab_partners row via the
+        # mocked pool becomes the LabConfig snapshot.
+        pool = await container.get(asyncpg.Pool)
+        pool.fetch.return_value = [
+            {
+                "id": 7,
+                "name": "Lab",
+                "address": None,
+                "language": "uz",
+                "group_id": -100123,
+                "board_topic_id": 2,
+                "panel": "surrogate",
+                "is_active": True,
+            }
+        ]
         registry = await container.get(dict[int, LabConfig])
         assert set(registry) == {7}
+        assert registry[7].group_id == -100123
         async with container() as rc:
             assert isinstance(await rc.get(SendService), SendService)
             assert isinstance(await rc.get(BoardService), BoardService)
@@ -80,21 +85,12 @@ async def test_lab_intake_service_wires_operator_brain(settings: Settings) -> No
     # would raise FileNotFoundError here — the config-builder test (fake path)
     # cannot catch that. Asserts brain-injection mode + the messaging common +
     # Read denied.
-    bound = settings.model_copy(
-        update={
-            "lab": LabBindingConfig(
-                lab_id=7,
-                name="Lab",
-                group_id=-100123,
-                board_topic_id=2,
-                panel="surrogate",
-            )
-        }
-    )
     container = make_async_container(
-        _TestInfra(bound), ClaudePoolProvider(), *get_all_providers()
+        _TestInfra(settings), ClaudePoolProvider(), *get_all_providers()
     )
     try:
+        pool = await container.get(asyncpg.Pool)
+        pool.fetch.return_value = []  # registry not under test here
         svc = await container.get(LabIntakeService)
         assert svc._operator._system_prompt is not None  # brain injected
         assert svc._operator._disallowed == DENY_ALL_FS

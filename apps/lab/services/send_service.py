@@ -24,7 +24,7 @@ from apps.lab.models.enums import LabEventType, LabProgram
 from apps.lab.models.send import LabSend
 from apps.lab.models.snapshot import build_initial_snapshot
 from apps.lab.repositories.lab_repo import LabRepository
-from libs.core.lab_registry import LabConfig
+from apps.lab.config import LabConfig
 from libs.topics.topic_service import TopicService
 
 logger = structlog.get_logger(__name__)

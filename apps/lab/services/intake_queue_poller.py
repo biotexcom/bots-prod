@@ -23,7 +23,7 @@ if TYPE_CHECKING:
 
     from apps.lab.repositories.lab_repo import LabRepository
     from apps.lab.services.lab_intake_service import LabIntakeService
-    from libs.core.lab_registry import LabConfig
+    from apps.lab.config import LabConfig
 
 logger = structlog.get_logger(__name__)
 
@@ -107,7 +107,7 @@ async def run_intake_poller_once(app: FastAPI) -> None:
     """One pass of the intake retry poller (registered in scheduled_jobs.py)."""
     from apps.lab.repositories.lab_repo import LabRepository
     from apps.lab.services.lab_intake_service import LabIntakeService
-    from libs.core.lab_registry import LabConfig
+    from apps.lab.config import LabConfig
 
     logger.info("lab_intake_poller_started")
     container = app.state.dishka_container

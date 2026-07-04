@@ -25,7 +25,7 @@ from apps.lab.features.board.render import (
 )
 from apps.lab.models.enums import LabEventType, LabSendStatus
 from apps.lab.repositories.lab_repo import LabRepository
-from libs.core.lab_registry import LabConfig
+from apps.lab.config import LabConfig
 from libs.topics.topic_service import TopicService
 
 logger = structlog.get_logger(__name__)

@@ -10,7 +10,7 @@ from redis.asyncio import Redis
 
 from apps.lab.features.board import setup
 from apps.lab.providers import get_all_providers
-from libs.core.config import LabBindingConfig, Settings
+from libs.core.config import Settings
 from libs.files.capture import FileCaptureService
 from libs.middleware.feature.topic_group_guard import TopicGroupGuard
 from libs.providers.claude_pools import ClaudePoolProvider
@@ -49,19 +49,22 @@ def _container(settings: Settings) -> AsyncContainer:
 
 
 async def test_setup_bound_lab_has_guard(settings: Settings) -> None:
-    bound = settings.model_copy(
-        update={
-            "lab": LabBindingConfig(
-                lab_id=7,
-                name="Lab",
-                group_id=-100123,
-                board_topic_id=2,
-                panel="surrogate",
-            )
-        }
-    )
-    container = _container(bound)
+    container = _container(settings)
     try:
+        # 1c §4.9: DB-backed registry — one lab_partners row via the mocked pool.
+        pool = await container.get(asyncpg.Pool)
+        pool.fetch.return_value = [
+            {
+                "id": 7,
+                "name": "Lab",
+                "address": None,
+                "language": "uz",
+                "group_id": -100123,
+                "board_topic_id": 2,
+                "panel": "surrogate",
+                "is_active": True,
+            }
+        ]
         router = await setup(container)
         assert router.name == "lab_board"
         guards = [
@@ -73,8 +76,10 @@ async def test_setup_bound_lab_has_guard(settings: Settings) -> None:
 
 
 async def test_setup_unbound_builds_without_guard(settings: Settings) -> None:
-    container = _container(settings.model_copy(update={"lab": LabBindingConfig()}))
+    container = _container(settings)
     try:
+        pool = await container.get(asyncpg.Pool)
+        pool.fetch.return_value = []  # empty lab_partners → unbound bot
         router = await setup(container)
         assert router.name == "lab_board"
         guards = [

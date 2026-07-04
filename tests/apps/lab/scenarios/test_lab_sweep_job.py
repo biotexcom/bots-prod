@@ -12,7 +12,7 @@ from redis.asyncio import Redis
 
 from apps.lab.providers import get_all_providers as get_lab_providers
 from apps.lab.repositories.lab_repo import LabRepository
-from libs.core.config import LabBindingConfig, Settings
+from libs.core.config import Settings
 from libs.core.timezone import now_tashkent
 from libs.files.capture import FileCaptureService
 from libs.providers.claude_pools import ClaudePoolProvider
@@ -90,20 +90,26 @@ async def test_sweep_deletes_idle_writes_back_skips_fresh_and_noshow(
         now_tashkent() - timedelta(hours=1),
     )
 
-    bound = settings.model_copy(
-        update={
-            "lab": LabBindingConfig(
-                lab_id=LAB_ID,
-                name="Lab",
-                group_id=GROUP_ID,
-                board_topic_id=2,
-                panel="surrogate",
-            )
-        }
+    # 1c §4.9: DB-backed registry — seed the lab_partners row.
+    await test_pool.execute(
+        "DELETE FROM call_bot.lab_partner_operators WHERE lab_id = $1", LAB_ID
+    )
+    await test_pool.execute(
+        "DELETE FROM call_bot.lab_partners WHERE id = $1", LAB_ID
+    )
+    await test_pool.execute(
+        """
+        INSERT INTO call_bot.lab_partners
+            (id, name, language, group_id, board_topic_id, panel)
+        OVERRIDING SYSTEM VALUE
+        VALUES ($1, 'Lab', 'uz', $2, 2, 'surrogate')
+        """,
+        LAB_ID,
+        GROUP_ID,
     )
     bot = AsyncMock(spec=Bot)
     container = make_async_container(
-        _Infra(bound, test_pool, bot), ClaudePoolProvider(), *get_lab_providers()
+        _Infra(settings, test_pool, bot), ClaudePoolProvider(), *get_lab_providers()
     )
     app = MagicMock()
     app.state.dishka_container = container
