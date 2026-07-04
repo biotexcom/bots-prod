@@ -487,7 +487,8 @@ LABORATORY retired · `9788847c` LabDispatcher adapter · `1da063a0` identity se
 `931d9c7d` producer tools · `751a8fbc` producer rewrite+E2E (+C-Exec-2) · `14364114`
 brains+common · `9b2bf17b` knowledge-sync · `79724058` code-review fix pass.
 Step ledger: `docs/development/ledger.md`. Process-observations appended this
-session: **5** (tighten-types/try-except skills missing · cross-namespace migration
+session: **5+1 correction** (tighten-types/try-except NOT missing — they exist with
+`disable-model-invocation: true`, so Execute cannot invoke them · cross-namespace migration
 FK blindspot · plan vs no-fsm-read lock conflict · `git add -A` unsafe under parallel
 owner session · a "verified" plan fact wrong — `data_key` is `trainee`).
 
