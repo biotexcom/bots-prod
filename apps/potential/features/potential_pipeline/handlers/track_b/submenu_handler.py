@@ -35,9 +35,10 @@ from apps.potential.features.potential_pipeline.render.sub_treatment import (
 from apps.potential.features.potential_pipeline.templates.main_card import (
     MainCardTemplates,
 )
-from apps.potential.models.enums import ProgramType, TrackBStageKind
+from apps.potential.models.enums import TrackBStageKind
 from apps.potential.repositories.redis_potential_session import RedisPotentialSession
-from apps.potential.services.protocols import CardFetcher, ProgramTypeSetter
+from apps.potential.providers.normalizer import NormalizerProcessManager
+from apps.potential.services.protocols import CardFetcher
 from libs.core.config import Settings
 
 logger = structlog.get_logger(__name__)
@@ -114,7 +115,7 @@ def create_analyses_menu_router() -> Router:
         card_fetcher: FromDishka[CardFetcher],
         session: FromDishka[RedisPotentialSession],
         settings: FromDishka[Settings],
-        program_type_setter: FromDishka[ProgramTypeSetter],
+        process_manager: FromDishka[NormalizerProcessManager],
     ) -> None:
         assert cb.from_user is not None
         assert cb.bot is not None
@@ -145,35 +146,20 @@ def create_analyses_menu_router() -> Router:
                     missing
                 )
                 return
-            if contact.age is not None:
-                from apps.potential.features.potential_pipeline.handlers.track_b.program_choice import (  # noqa: E501
-                    enter_program_choice,
-                )
-
-                await enter_program_choice(
-                    cb,
-                    state,
-                    contact_id,
-                    card_fetcher=card_fetcher,
-                    program_type=contact.program_type,
-                    settings=settings,
-                )
-                return
-            if contact.program_type is None:
-                await program_type_setter.set_program_type(
-                    contact_id=contact_id,
-                    telegram_id=telegram_id,
-                    program_type=ProgramType.SURROGATE.value,
-                )
-            from apps.potential.features.potential_pipeline.handlers.track_b.analyses_picker import (  # noqa: E501
-                enter_analyses_picker,
+            # 1c §4.4 (owner-locked): EMPTY and CLOSED_* both enter the SAME
+            # buttonless brain dialog — the brain sees the closed stage in
+            # HISTORY; program screen + calendar are gone.
+            from apps.potential.features.potential_pipeline.handlers.track_b.producer_dialog import (  # noqa: E501
+                enter_producer_dialog,
             )
 
-            await enter_analyses_picker(cb, state, contact_id, False, card=card)
-            logger.info(
-                "submenu_analyses_picker",
-                telegram_id=telegram_id,
-                contact_id=contact_id,
+            await enter_producer_dialog(
+                cb,
+                state,
+                contact_id,
+                card=card,
+                bot=cb.bot,
+                manager=process_manager,
             )
             return
 

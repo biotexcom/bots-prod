@@ -640,41 +640,26 @@ class SubDonorVerdictTemplates:
 
 
 @dataclass(frozen=True, slots=True)
-class ProgramChoiceTemplates:
-    """Phase S15b §1.4 — 2-button program-choice screen."""
-
-    @staticmethod
-    def screen_title() -> str:
-        return _t(
-            ru="«<b>Выбери программу</b>»",
-            uz="«<b>Dasturni tanlang</b>»",
-        )
-
-    @staticmethod
-    def btn_surrogate() -> str:
-        return _t(
-            ru="🤰 Сурмама",
-            uz="🤰 Surrogat ona",
-        )
-
-    @staticmethod
-    def btn_surrogate_donor() -> str:
-        return _t(
-            ru="🤰🥚 Сурмама + донор",
-            uz="🤰🥚 Surrogat ona + donor",
-        )
-
-    @staticmethod
-    def btn_donor() -> str:
-        return _t(ru="🥚 Донор", uz="🥚 Donor")
-
-    @staticmethod
-    def btn_other() -> str:
-        return _t(ru="❓ Другое", uz="❓ Boshqa")
+class ProducerDialogTemplates:
+    """1c §4.4 — the buttonless brain-conducted 🧪 dialog frame."""
 
     @staticmethod
     def btn_back() -> str:
         return _t(ru="◀ Назад", uz="◀ Orqaga")
+
+    @staticmethod
+    def toast_sent() -> str:
+        return _t(
+            ru="✅ Отправлено в лабораторию",
+            uz="✅ Laboratoriyaga yuborildi",
+        )
+
+
+@dataclass(frozen=True, slots=True)
+class ProgramChoiceTemplates:
+    """1c §4.4: the 2-button program screen is GONE (the brain sets the
+    program via set_switch_program); only the donor popups remain — the
+    doctor-2nd gate still uses them."""
 
     @staticmethod
     def popup_donor_age_limit() -> str:

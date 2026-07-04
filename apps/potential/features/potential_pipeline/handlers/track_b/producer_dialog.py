@@ -1,0 +1,449 @@
+"""Producer dialog — the buttonless brain-conducted 🧪 surface (1c §4.4/§4.1).
+
+The manager types / drops a passport photo; the `manager-operator` brain
+(surface MANAGER_ANALYSES) conducts via the `brain_dialog` engine; CODE keeps
+the frame: entry render, C16 prompt blocks, C20 capture, the C7 DB-outcome
+snapshot and the dialog collapse. Program screen + calendar are GONE — the
+brain asks for everything in ONE message (owner-locked)."""
+
+from __future__ import annotations
+
+import contextlib
+import tempfile
+from pathlib import Path
+from typing import TYPE_CHECKING
+from uuid import uuid4
+
+import asyncpg
+import structlog
+from aiogram import F, Router, flags
+from aiogram.filters import StateFilter
+from aiogram.fsm.context import FSMContext
+from aiogram.types import CallbackQuery, InlineKeyboardMarkup, Message
+from aiogram.utils.callback_answer import CallbackAnswer
+from dishka import AsyncContainer
+from dishka.integrations.aiogram import FromDishka, inject
+
+from apps.potential.features.potential_pipeline.render.main_card import (
+    build_main_card_keyboard,
+    build_main_card_text,
+)
+from apps.potential.features.potential_pipeline.render.repost import (
+    repost_main_card_fresh,
+)
+from apps.potential.features.potential_pipeline.render.sub_track_b_menu import (
+    fire_and_forget_sub_track_b_menu_render,
+)
+from apps.potential.features.potential_pipeline.templates.analysis_templates import (
+    ProducerDialogTemplates,
+)
+from apps.potential.models.enums import EventType
+from apps.potential.providers.normalizer import NormalizerProcessManager
+from apps.potential.repositories.lab_partners_reader import LabPartnersReader
+from apps.potential.repositories.passport_repo import PassportRepository
+from apps.potential.repositories.protocols import EventReader, ProgramTypeWriter
+from apps.potential.repositories.redis_potential_session import (
+    RedisPotentialSession,
+)
+from apps.potential.services.protocols import (
+    AdvisorContextSource,
+    CardFetcher,
+)
+from libs.core.config import Settings
+from libs.core.timezone import business_today
+from libs.files.capture import FileCaptureService
+from libs.flows.brain_dialog import (
+    BrainDialogSG,
+    BrainTurnDeps,
+    DialogTarget,
+    confirm_turn,
+    feed_input,
+)
+from libs.flows.dialog_collapse import CollapsePolicy, collapse_dialog
+from libs.flows.text_input_llm import FlowStepAction, FlowStepCb
+from libs.llm.engine.claude_runner import leave_claude_surface
+from libs.llm.mcp.registry import ToolContext
+from libs.models.enums import FileSource, Surface
+from libs.models.manager import Manager
+from libs.telegram.colored_button import styled_button
+from libs.telegram.delete_messages import delete_messages_chunked
+from libs.telegram.edit_message import edit_message
+from libs.templates.flows import FlowPrompts
+
+if TYPE_CHECKING:
+    from aiogram import Bot
+
+    from apps.potential.models.card_data import PotentialCardData
+
+logger = structlog.get_logger(__name__)
+
+
+def _entry_keyboard() -> InlineKeyboardMarkup:
+    back = styled_button(
+        ProducerDialogTemplates.btn_back(),
+        FlowStepCb(step=FlowStepAction.CANCEL).pack(),
+        style="primary",
+    )
+    return InlineKeyboardMarkup(inline_keyboard=[[back]])
+
+
+def _scratch_path(file_id: str) -> Path:
+    safe = "".join(c for c in file_id if c.isalnum() or c in "-_")[:64] or "file"
+    return Path(tempfile.gettempdir()) / f"producer_dialog_{safe}.bin"
+
+
+async def enter_producer_dialog(
+    cb: CallbackQuery,
+    state: FSMContext,
+    contact_id: int,
+    *,
+    card: PotentialCardData,
+    bot: Bot,
+    manager: NormalizerProcessManager,
+) -> None:
+    """Entry (design §4.1): catch-all cleanup → FSM scratch → edit the card
+    message into header + the bold invitation + single [◀ Назад]."""
+    assert cb.from_user is not None
+    assert cb.message is not None
+    from apps.potential.features.potential_pipeline.render.header import (
+        build_subcard_header,
+    )
+
+    tid = cb.from_user.id
+    entry_msg_id = cb.message.message_id
+    flow_run_id = str(uuid4())
+    # Entry catch-all (same discipline as the normalizer): a fresh dialog
+    # starts clean even if a previous one ended abnormally.
+    await leave_claude_surface(tid, (manager,))
+    await state.set_state(BrainDialogSG.in_dialog)
+    await state.set_data(
+        {
+            "contact_id": contact_id,
+            "entry_msg_id": entry_msg_id,
+            "dialog_msg_ids": [entry_msg_id],
+            "last_file_id": None,
+            "first_turn_done": False,
+            "flow_run_id": flow_run_id,
+        }
+    )
+    header = build_subcard_header(card, program_type=card.contact.program_type)
+    await edit_message(
+        bot,
+        chat_id=tid,
+        message_id=entry_msg_id,
+        text=f"{header}\n\n{FlowPrompts.brain_entry_prompt()}",
+        reply_markup=_entry_keyboard(),
+    )
+    logger.info(
+        "brain_dialog_started",
+        telegram_id=tid,
+        contact_id=contact_id,
+        flow_run_id=flow_run_id,
+    )
+
+
+def _first_turn_prompt(
+    *, history: str, labs_lines: str, input_text: str
+) -> str:
+    """C16 labelled blocks — first turn only; later turns ride the SDK session
+    memory and send INPUT: alone."""
+    return (
+        "ROLE: producer\n"
+        f"HISTORY:\n{history}\n"
+        "STATE:\n"
+        f"LABS:\n{labs_lines}\n"
+        f"TODAY: {business_today().isoformat()}\n"
+        f"INPUT: {input_text}"
+    )
+
+
+def create_producer_dialog_router() -> Router:
+    router = Router(name="producer_dialog")
+
+    @router.message(StateFilter(BrainDialogSG.in_dialog))
+    @inject
+    async def on_dialog_input(  # noqa: PLR0913 — thin glue, deps injected
+        msg: Message,
+        state: FSMContext,
+        trainee: Manager,  # ManagerAccessMiddleware(data_key="trainee")
+        dishka_container: AsyncContainer,
+        process_manager: FromDishka[NormalizerProcessManager],
+        advisor: FromDishka[AdvisorContextSource],
+        labs_reader: FromDishka[LabPartnersReader],
+        capture: FromDishka[FileCaptureService],
+    ) -> None:
+        assert msg.from_user is not None
+        assert msg.bot is not None
+        tid = msg.from_user.id
+        data = await state.get_data()
+        contact_id = int(data.get("contact_id", 0))
+        flow_run_id = str(data.get("flow_run_id", ""))
+        log_extra = {"flow_run_id": flow_run_id, "contact_id": contact_id}
+        # The manager's own message joins the dialog FIRST (design §4.1) so a
+        # later collapse removes it even if this handler fails midway.
+        dialog_msg_ids = [*data.get("dialog_msg_ids", []), msg.message_id]
+        await state.update_data(dialog_msg_ids=dialog_msg_ids)
+
+        last_file_id = data.get("last_file_id")
+        if msg.photo or msg.document:
+            if msg.photo:
+                file_id, kind = msg.photo[-1].file_id, "photo"
+                mime = "image/jpeg"
+            else:
+                assert msg.document is not None
+                file_id, kind = msg.document.file_id, "document"
+                mime = msg.document.mime_type or "application/octet-stream"
+            scratch = _scratch_path(file_id)
+            try:
+                # C20: total capture BEFORE the model — same non-video branch
+                # as the lab intake (download → files row + GCS blob).
+                file = await msg.bot.get_file(file_id)
+                await msg.bot.download(file, destination=str(scratch))
+                await capture.capture(
+                    local_path=scratch,
+                    file_id=file_id,
+                    source=FileSource.MANAGER,
+                    contact_id=contact_id,
+                    created_by=tid,
+                    mime=mime,
+                )
+            except Exception:
+                # Never silent, never lost: the telegram_file_id persists in
+                # the message; the manager retries. The turn is NOT sent (the
+                # file would be unreadable to the brain).
+                logger.exception("producer_capture_failed", **log_extra)
+                sent = await msg.bot.send_message(
+                    chat_id=tid, text=FlowPrompts.brain_could_not_process()
+                )
+                await state.update_data(
+                    dialog_msg_ids=[*dialog_msg_ids, sent.message_id]
+                )
+                return
+            finally:
+                with contextlib.suppress(OSError):
+                    scratch.unlink()
+            last_file_id = file_id
+            await state.update_data(last_file_id=file_id)
+            input_text = f"[файл получен: {kind}]"
+            if msg.caption:
+                input_text = f"{input_text} {msg.caption}"
+        else:
+            input_text = msg.text or ""
+
+        if not data.get("first_turn_done"):
+            history = ""
+            try:
+                history = await advisor.build_advisor_context(
+                    contact_id=contact_id, telegram_id=tid
+                )
+            except* (asyncpg.PostgresError, asyncpg.InterfaceError):
+                # Degrade, don't dead-end (same as the normalizer entry):
+                # history is an enhancement; the dialog still works without it.
+                logger.exception("producer_advisor_context_failed", **log_extra)
+            labs = await labs_reader.active_labs()
+            labs_lines = "\n".join(
+                f"- {r.id} · {r.name}" + (f" · {r.address}" if r.address else "")
+                for r in labs
+            ) or "- (no active labs)"
+            prompt = _first_turn_prompt(
+                history=history, labs_lines=labs_lines, input_text=input_text
+            )
+            await state.update_data(first_turn_done=True)
+        else:
+            prompt = f"INPUT: {input_text}"
+
+        # Tools run in a fire-and-forget turn AFTER this request container
+        # closes → hand them the long-lived APP container (MCP1 lesson).
+        app_container = dishka_container.parent_container or dishka_container
+        tool_context = ToolContext(
+            telegram_id=tid,
+            role=trainee.role,
+            bot=msg.bot,
+            container=app_container,
+            surface=Surface.MANAGER_ANALYSES,
+            file_id=str(last_file_id) if last_file_id else None,
+        )
+        deps = BrainTurnDeps(
+            bot=msg.bot,
+            manager=process_manager,
+            state=state,
+            target=DialogTarget(chat_id=tid),
+            dialog_key=tid,
+            output_language=None,
+        )
+        await feed_input(
+            deps, prompt=prompt, tool_context=tool_context, log_extra=log_extra
+        )
+
+    @router.callback_query(
+        StateFilter(BrainDialogSG.in_dialog),
+        FlowStepCb.filter(F.step == FlowStepAction.CONFIRM),
+    )
+    @flags.callback_answer(pre=False)
+    @inject
+    async def on_confirm(  # noqa: PLR0913 — thin glue, deps injected
+        cb: CallbackQuery,
+        state: FSMContext,
+        callback_answer: CallbackAnswer,
+        trainee: Manager,  # ManagerAccessMiddleware(data_key="trainee")
+        dishka_container: AsyncContainer,
+        process_manager: FromDishka[NormalizerProcessManager],
+        events: FromDishka[EventReader],
+        passports: FromDishka[PassportRepository],
+        program_reader: FromDishka[ProgramTypeWriter],
+        card_fetcher: FromDishka[CardFetcher],
+        session: FromDishka[RedisPotentialSession],
+        settings: FromDishka[Settings],
+    ) -> None:
+        assert cb.from_user is not None
+        assert cb.bot is not None
+        bot = cb.bot
+        tid = cb.from_user.id
+        data = await state.get_data()
+        contact_id = int(data.get("contact_id", 0))
+        flow_run_id = str(data.get("flow_run_id", ""))
+        log_extra = {"flow_run_id": flow_run_id, "contact_id": contact_id}
+
+        # C7 outcome snapshot — three values BEFORE the CONFIRMED turn.
+        before_events = await events.get_for_contact(contact_id)
+        max_event_id = max((e.id for e in before_events), default=0)
+        program_before = await program_reader.get_program_type(contact_id)
+        max_passport_id = await passports.max_id_for_contact(contact_id)
+
+        async def outcome_ok() -> bool:
+            evs = await events.get_for_contact(contact_id)
+            fresh = any(
+                e.id > max_event_id
+                and e.event_type
+                in (EventType.SENT_TO_LAB, EventType.CONTACT_LINK_SUSPECTED)
+                for e in evs
+            )
+            if fresh:
+                return True
+            if await program_reader.get_program_type(contact_id) != program_before:
+                return True
+            return await passports.max_id_for_contact(contact_id) > max_passport_id
+
+        async def _on_success() -> None:
+            fresh_card = await card_fetcher.fetch_card(
+                contact_id=contact_id, telegram_id=tid
+            )
+            d = await state.get_data()
+            dialog_ids = list(d.get("dialog_msg_ids", []))
+            last_bot_raw = d.get("last_bot_msg_id")
+            last_bot = int(last_bot_raw) if last_bot_raw else None
+            webapp_url = settings.call.webapp_url or ""
+
+            async def _edit_into_anchor(mid: int) -> None:
+                # RAW edit (raises on a dead message → collapse falls back to
+                # a repost) — the suppressing edit_message util would swallow it.
+                await bot.edit_message_text(
+                    chat_id=tid,
+                    message_id=mid,
+                    text=build_main_card_text(fresh_card),
+                    reply_markup=build_main_card_keyboard(
+                        fresh_card, webapp_url=webapp_url
+                    ),
+                    parse_mode="HTML",
+                )
+
+            async def _repost_anchor() -> int:
+                return await repost_main_card_fresh(
+                    bot,
+                    session,
+                    telegram_id=tid,
+                    card=fresh_card,
+                    old_msg_id=last_bot or 0,
+                    clutter_msg_ids=[],
+                    webapp_url=webapp_url,
+                )
+
+            async def _save_anchor(mid: int) -> None:
+                await session.save_main_msg_id(tid, mid)
+
+            await collapse_dialog(
+                bot,
+                chat_id=tid,
+                dialog_msg_ids=dialog_ids,
+                last_bot_msg_id=last_bot,
+                policy=CollapsePolicy(
+                    edit_into_anchor=_edit_into_anchor,
+                    repost_anchor=_repost_anchor,
+                    save_anchor_msg_id=_save_anchor,
+                ),
+            )
+            await state.clear()
+            callback_answer.text = ProducerDialogTemplates.toast_sent()
+
+        app_container = dishka_container.parent_container or dishka_container
+        tool_context = ToolContext(
+            telegram_id=tid,
+            role=trainee.role,
+            bot=bot,
+            container=app_container,
+            surface=Surface.MANAGER_ANALYSES,
+            file_id=(
+                str(data["last_file_id"]) if data.get("last_file_id") else None
+            ),
+        )
+        deps = BrainTurnDeps(
+            bot=bot,
+            manager=process_manager,
+            state=state,
+            target=DialogTarget(chat_id=tid),
+            dialog_key=tid,
+            output_language=None,
+        )
+        await confirm_turn(
+            deps,
+            tool_context=tool_context,
+            outcome_ok=outcome_ok,
+            on_success=_on_success,
+            log_extra=log_extra,
+        )
+
+    @router.callback_query(
+        StateFilter(BrainDialogSG.in_dialog),
+        FlowStepCb.filter(F.step == FlowStepAction.CANCEL),
+    )
+    @inject
+    async def on_cancel(
+        cb: CallbackQuery,
+        state: FSMContext,
+        card_fetcher: FromDishka[CardFetcher],
+        process_manager: FromDishka[NormalizerProcessManager],
+    ) -> None:
+        assert cb.from_user is not None
+        assert cb.bot is not None
+        tid = cb.from_user.id
+        data = await state.get_data()
+        contact_id = int(data.get("contact_id", 0))
+        entry_msg_id = int(data.get("entry_msg_id", 0))
+        # The entry anchor is EXCLUDED — the submenu is re-rendered ONTO it
+        # (deleting then editing it is a dead-msg bug; Gemini review finding).
+        to_delete = [
+            int(mid)
+            for mid in data.get("dialog_msg_ids", [])
+            if int(mid) != entry_msg_id
+        ]
+        if to_delete:
+            await delete_messages_chunked(cb.bot, tid, to_delete)
+        await state.set_state(None)
+        await leave_claude_surface(tid, (process_manager,))
+        from apps.potential.services.safe_fetch import safe_fetch_card
+
+        card = await safe_fetch_card(
+            card_fetcher, contact_id=contact_id, telegram_id=tid
+        )
+        if card is not None and entry_msg_id:
+            fire_and_forget_sub_track_b_menu_render(
+                cb.bot, tid, card=card, msg_id=entry_msg_id
+            )
+        logger.info(
+            "brain_dialog_cancelled",
+            telegram_id=tid,
+            contact_id=contact_id,
+            flow_run_id=data.get("flow_run_id"),
+        )
+
+    return router

@@ -238,6 +238,19 @@ asyncpg, Dishka, structlog, pytest -n auto.
   only the file moves → `db/migrations/conduit/003_passports_dob.sql`. Task 9's
   `call_bot/019_lab_partners.sql` references nothing outside call_bot → stays put.
 
+- **C-Exec-2 (Execute 2026-07-04): `producer_dialog.py` is NOT added to
+  `test_card_no_fsm_read.py::_SCOPE`.** The plan's Task 14 file list said to add it,
+  but that drift-lock bans EVERY `state.get_data()` line in scoped files ("no
+  legitimate FSM-data reads"), while the SAME plan's adapter contract mandates
+  per-flow FSM scratch (`contact_id`, `entry_msg_id`, `dialog_msg_ids`,
+  `last_file_id`, `first_turn_done`) written at flow ENTRY — the sanctioned
+  two-store-split pattern (handlers.md §35: flow scratch lives in FSM; only CARD
+  DISPATCH files read session.opened_contact_id). The dialog is a FLOW: its entry
+  receives `contact_id` from the submenu dispatch (which reads the session) and
+  stashes it; adding the file to `_SCOPE` would fail on its legitimate reads. The
+  CANCEL drift-lock glob addition (`producer_dialog.py` in `_flow_files()`)
+  stands as planned.
+
 ## Task graph
 
 | # | Task | Depends on | [P]? |

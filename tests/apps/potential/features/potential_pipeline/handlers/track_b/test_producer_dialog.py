@@ -1,0 +1,363 @@
+"""producer_dialog — the buttonless brain-conducted 🧪 adapter (1c §4.4).
+
+Direct handler invocation with a dishka container of service mocks (the
+engine functions are patched at the module seam — the engine itself is
+covered by tests/libs/flows/test_brain_dialog.py)."""
+
+from __future__ import annotations
+
+from datetime import UTC, datetime
+from typing import Any
+from unittest.mock import AsyncMock, MagicMock, patch
+
+import pytest
+import structlog.testing
+from aiogram.fsm.context import FSMContext
+from aiogram.fsm.storage.base import StorageKey
+from aiogram.fsm.storage.memory import MemoryStorage
+from dishka import AsyncContainer, Provider, Scope, make_async_container, provide
+
+from apps.potential.features.potential_pipeline.handlers.track_b.producer_dialog import (  # noqa: E501
+    create_producer_dialog_router,
+    enter_producer_dialog,
+)
+from apps.potential.models.candidate_event import CandidateEvent
+from apps.potential.models.enums import EventType
+from apps.potential.providers.normalizer import NormalizerProcessManager
+from apps.potential.repositories.lab_partners_reader import LabPartnersReader, LabRow
+from apps.potential.repositories.passport_repo import PassportRepository
+from apps.potential.repositories.protocols import EventReader, ProgramTypeWriter
+from apps.potential.repositories.redis_potential_session import (
+    RedisPotentialSession,
+)
+from apps.potential.services.protocols import (
+    AdvisorContextSource,
+    CardFetcher,
+)
+from libs.core.config import Settings
+from libs.files.capture import FileCaptureService
+from libs.flows.brain_dialog import BrainDialogSG
+from libs.models.enums import ManagerRole
+from libs.models.manager import Manager
+
+_MODULE = "apps.potential.features.potential_pipeline.handlers.track_b.producer_dialog"
+
+
+class _Mocks:
+    def __init__(self, settings: Settings) -> None:
+        self.process_manager = AsyncMock(spec=NormalizerProcessManager)
+        self.advisor = AsyncMock()
+        self.advisor.build_advisor_context.return_value = "history-block"
+        self.labs = AsyncMock(spec=LabPartnersReader)
+        self.labs.active_labs.return_value = [
+            LabRow(id=1, name="Zilola", address="Ташкент")
+        ]
+        self.capture = AsyncMock(spec=FileCaptureService)
+        self.events = AsyncMock()
+        self.events.get_for_contact.return_value = []
+        self.passports = AsyncMock(spec=PassportRepository)
+        self.passports.max_id_for_contact.return_value = 0
+        self.program = AsyncMock()
+        self.program.get_program_type.return_value = None
+        self.fetcher = AsyncMock()
+        self.session = AsyncMock(spec=RedisPotentialSession)
+        self.settings = settings
+
+
+class _Deps(Provider):
+    def __init__(self, m: _Mocks) -> None:
+        super().__init__()
+        self._m = m
+
+    @provide(scope=Scope.REQUEST)
+    def pm(self) -> NormalizerProcessManager:
+        return self._m.process_manager  # type: ignore[no-any-return]
+
+    @provide(scope=Scope.REQUEST)
+    def advisor(self) -> AdvisorContextSource:
+        return self._m.advisor  # type: ignore[no-any-return]
+
+    @provide(scope=Scope.REQUEST)
+    def labs(self) -> LabPartnersReader:
+        return self._m.labs  # type: ignore[no-any-return]
+
+    @provide(scope=Scope.REQUEST)
+    def capture(self) -> FileCaptureService:
+        return self._m.capture  # type: ignore[no-any-return]
+
+    @provide(scope=Scope.REQUEST)
+    def events(self) -> EventReader:
+        return self._m.events  # type: ignore[no-any-return]
+
+    @provide(scope=Scope.REQUEST)
+    def passports(self) -> PassportRepository:
+        return self._m.passports  # type: ignore[no-any-return]
+
+    @provide(scope=Scope.REQUEST)
+    def program(self) -> ProgramTypeWriter:
+        return self._m.program  # type: ignore[no-any-return]
+
+    @provide(scope=Scope.REQUEST)
+    def fetcher(self) -> CardFetcher:
+        return self._m.fetcher  # type: ignore[no-any-return]
+
+    @provide(scope=Scope.REQUEST)
+    def session(self) -> RedisPotentialSession:
+        return self._m.session  # type: ignore[no-any-return]
+
+    @provide(scope=Scope.REQUEST)
+    def settings_(self) -> Settings:
+        return self._m.settings
+
+
+@pytest.fixture
+def mocks(settings: Settings) -> _Mocks:
+    return _Mocks(settings)
+
+
+@pytest.fixture
+async def app_container(mocks: _Mocks) -> Any:
+    c = make_async_container(_Deps(mocks))
+    yield c
+    await c.close()
+
+
+@pytest.fixture
+def state() -> FSMContext:
+    return FSMContext(
+        storage=MemoryStorage(),
+        key=StorageKey(bot_id=1, chat_id=77, user_id=77),
+    )
+
+
+def _manager_row() -> Manager:
+    return Manager(
+        id=1,
+        telegram_id=77,
+        pseudonym="M",
+        role=ManagerRole.MANAGER,
+        is_active=True,
+        created_at=datetime(2026, 1, 1, tzinfo=UTC),
+    )
+
+
+def _cb(msg_id: int = 500) -> MagicMock:
+    cb = MagicMock()
+    cb.from_user.id = 77
+    cb.message.message_id = msg_id
+    cb.bot = AsyncMock()
+    return cb
+
+
+def _card() -> MagicMock:
+    card = MagicMock()
+    card.contact.name = "Анна"
+    card.contact.age = 24
+    card.contact.date_of_birth = None
+    card.contact.city = None
+    card.contact.program_type = None
+    return card
+
+
+def _msg(
+    *, text: str | None = "сдаёт на суррогатство завтра", photo: Any = None
+) -> MagicMock:
+    msg = MagicMock()
+    msg.from_user.id = 77
+    msg.message_id = 600
+    msg.bot = AsyncMock()
+    msg.text = text
+    msg.photo = photo
+    msg.document = None
+    msg.caption = None
+    return msg
+
+
+def _handler(router_event: Any, name: str) -> Any:
+    for h in router_event.handlers:
+        if h.callback.__name__ == name:
+            return h.callback
+    raise AssertionError(f"handler {name} not found")
+
+
+async def _seed_entry(state: FSMContext, bot: AsyncMock) -> None:
+    cb = _cb()
+    cb.bot = bot
+    await enter_producer_dialog(
+        cb, state, 101, card=_card(), bot=bot,
+        manager=AsyncMock(spec=NormalizerProcessManager),
+    )
+
+
+async def test_entry_renders_header_prompt_and_single_back(
+    state: FSMContext,
+) -> None:
+    bot = AsyncMock()
+    with structlog.testing.capture_logs() as logs:
+        await _seed_entry(state, bot)
+    assert await state.get_state() == BrainDialogSG.in_dialog.state
+    data = await state.get_data()
+    assert data["contact_id"] == 101
+    assert data["entry_msg_id"] == 500
+    assert data["dialog_msg_ids"] == [500]
+    call = bot.edit_message_text.call_args
+    text = call.args[0]  # edit_message passes text positionally
+    assert "Напиши, что сделать, или задай мне вопрос" in text
+    kb = call.kwargs["reply_markup"]
+    labels = [b.text for row in kb.inline_keyboard for b in row]
+    assert labels == ["◀ Назад"]
+    assert any(e["event"] == "brain_dialog_started" for e in logs)
+
+
+async def test_first_text_turn_builds_c16_blocks(
+    state: FSMContext, app_container: AsyncContainer, mocks: _Mocks
+) -> None:
+    await _seed_entry(state, AsyncMock())
+    router = create_producer_dialog_router()
+    handler = _handler(router.message, "on_dialog_input")
+    async with app_container() as req:
+        with patch(f"{_MODULE}.feed_input", AsyncMock()) as feed:
+            await handler(
+                _msg(), state=state, trainee=_manager_row(),
+                dishka_container=req,
+            )
+    prompt = feed.await_args.kwargs["prompt"]
+    for block in ("ROLE:", "HISTORY:", "STATE:", "LABS:", "TODAY:", "INPUT:"):
+        assert block in prompt, block
+    assert "Zilola" in prompt
+    assert "сдаёт на суррогатство завтра" in prompt
+    # the manager's message id joined the dialog for the eventual collapse
+    data = await state.get_data()
+    assert 600 in data["dialog_msg_ids"]
+
+
+async def test_second_turn_sends_input_only(
+    state: FSMContext, app_container: AsyncContainer
+) -> None:
+    await _seed_entry(state, AsyncMock())
+    await state.update_data(first_turn_done=True)
+    router = create_producer_dialog_router()
+    handler = _handler(router.message, "on_dialog_input")
+    async with app_container() as req:
+        with patch(f"{_MODULE}.feed_input", AsyncMock()) as feed:
+            await handler(
+                _msg(text="лучше в четверг"), state=state,
+                trainee=_manager_row(), dishka_container=req,
+            )
+    prompt = feed.await_args.kwargs["prompt"]
+    assert prompt == "INPUT: лучше в четверг"
+
+
+async def test_photo_captures_before_feeding(
+    state: FSMContext, app_container: AsyncContainer, mocks: _Mocks
+) -> None:
+    await _seed_entry(state, AsyncMock())
+    order: list[str] = []
+    mocks.capture.capture.side_effect = (
+        lambda **kw: order.append("capture") or AsyncMock()()
+    )
+
+    async def _feed(*a: Any, **kw: Any) -> None:
+        order.append("feed")
+
+    photo_size = MagicMock()
+    photo_size.file_id = "tg-photo-9"
+    msg = _msg(text=None, photo=[photo_size])
+    router = create_producer_dialog_router()
+    handler = _handler(router.message, "on_dialog_input")
+    async with app_container() as req:
+        with patch(f"{_MODULE}.feed_input", _feed):
+            await handler(
+                msg, state=state, trainee=_manager_row(), dishka_container=req
+            )
+    assert order == ["capture", "feed"]
+    data = await state.get_data()
+    assert data["last_file_id"] == "tg-photo-9"
+
+
+async def test_capture_failure_banners_and_does_not_feed(
+    state: FSMContext, app_container: AsyncContainer, mocks: _Mocks
+) -> None:
+    await _seed_entry(state, AsyncMock())
+    mocks.capture.capture.side_effect = OSError("gcs down and disk full")
+    photo_size = MagicMock()
+    photo_size.file_id = "tg-photo-9"
+    msg = _msg(text=None, photo=[photo_size])
+    router = create_producer_dialog_router()
+    handler = _handler(router.message, "on_dialog_input")
+    async with app_container() as req:
+        with (
+            patch(f"{_MODULE}.feed_input", AsyncMock()) as feed,
+            structlog.testing.capture_logs() as logs,
+        ):
+            await handler(
+                msg, state=state, trainee=_manager_row(), dishka_container=req
+            )
+    feed.assert_not_awaited()
+    msg.bot.send_message.assert_awaited_once()
+    assert any(e["event"] == "producer_capture_failed" for e in logs)
+
+
+async def test_confirm_snapshots_then_calls_confirm_turn(
+    state: FSMContext, app_container: AsyncContainer, mocks: _Mocks
+) -> None:
+    await _seed_entry(state, AsyncMock())
+    router = create_producer_dialog_router()
+    handler = _handler(router.callback_query, "on_confirm")
+    cb = _cb(msg_id=610)
+    async with app_container() as req:
+        with patch(f"{_MODULE}.confirm_turn", AsyncMock()) as confirm:
+            await handler(
+                cb, state=state, callback_answer=MagicMock(),
+                trainee=_manager_row(), dishka_container=req,
+            )
+    confirm.assert_awaited_once()
+    outcome_ok = confirm.await_args.kwargs["outcome_ok"]
+    # snapshot taken with no events → outcome absent
+    assert await outcome_ok() is False
+    # a NEW SENT_TO_LAB row after the snapshot → outcome present (C7)
+    mocks.events.get_for_contact.return_value = [
+        CandidateEvent(
+            id=1, contact_id=101, event_type=EventType.SENT_TO_LAB,
+            payload={}, created_at=datetime(2026, 7, 4, tzinfo=UTC),
+            created_by=77,
+        )
+    ]
+    assert await outcome_ok() is True
+
+
+async def test_cancel_deletes_all_but_entry_and_rerenders_submenu(
+    state: FSMContext, app_container: AsyncContainer, mocks: _Mocks
+) -> None:
+    await _seed_entry(state, AsyncMock())
+    await state.update_data(dialog_msg_ids=[500, 600, 601])
+    router = create_producer_dialog_router()
+    handler = _handler(router.callback_query, "on_cancel")
+    cb = _cb(msg_id=601)
+    with (
+        patch(f"{_MODULE}.delete_messages_chunked", AsyncMock()) as deleter,
+        patch(f"{_MODULE}.fire_and_forget_sub_track_b_menu_render") as rerender,
+        patch(
+            "apps.potential.services.safe_fetch.safe_fetch_card",
+            AsyncMock(return_value=_card()),
+        ),
+        structlog.testing.capture_logs() as logs,
+    ):
+        async with app_container() as req:
+            await handler(cb, state=state, dishka_container=req)
+    deleter.assert_awaited_once_with(cb.bot, 77, [600, 601])  # entry excluded
+    rerender.assert_called_once()
+    assert rerender.call_args.kwargs["msg_id"] == 500
+    assert await state.get_state() is None
+    assert any(e["event"] == "brain_dialog_cancelled" for e in logs)
+
+
+async def test_submenu_empty_stage_enters_dialog() -> None:
+    # EMPTY/CLOSED → the SAME dialog (owner-locked); the old program screen +
+    # calendar entries are gone from the dispatch.
+    import apps.potential.features.potential_pipeline.handlers.track_b.submenu_handler as sm  # noqa: E501
+
+    src = open(sm.__file__, encoding="utf-8").read()
+    assert "enter_producer_dialog" in src
+    assert "enter_program_choice" not in src
+    assert "enter_analyses_picker" not in src

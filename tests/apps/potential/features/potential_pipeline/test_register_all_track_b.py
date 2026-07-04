@@ -19,7 +19,7 @@ def test_register_all_includes_all_track_b_routers() -> None:
         "track_b_sub_card_buttons",
         "analyses_submit",
         "verdict_ok",
-        "analyses_picker",
+        "producer_dialog",
         "analyses_reschedule_flow",
         "treatment_done",
         "analyses_cancel_flow",

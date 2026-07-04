@@ -1,5 +1,5 @@
 """LabPartnersReader — potential-owned THIN reader of call_bot.lab_partners
-(1c C16/Task 9 decision): potential never imports apps.lab, so the producer's
+(1c C16/Task 9 decision): potential never imports the lab project, so the producer's
 STATE `LABS:` block and the `send_to_lab` seatbelt read the shared table via
 this reader (same shared-schema pattern as `managers`; DDL owner = the
 call_bot migration)."""

@@ -71,9 +71,6 @@ from apps.potential.features.potential_pipeline.handlers.track_b.analyses_cancel
     AnalysesCancelSG,
     create_analyses_cancel_flow_router,
 )
-from apps.potential.features.potential_pipeline.handlers.track_b.analyses_picker import (  # noqa: E501
-    create_analyses_picker_router,
-)
 from apps.potential.features.potential_pipeline.handlers.track_b.analyses_reschedule_flow import (  # noqa: E501
     AnalysesRescheduleSG,
     create_analyses_reschedule_router,
@@ -101,11 +98,11 @@ from apps.potential.features.potential_pipeline.handlers.track_b.donor_verdict_r
     DonorVerdictRejectedSG,
     create_donor_verdict_rejected_flow_router,
 )
-from apps.potential.features.potential_pipeline.handlers.track_b.program_choice import (
-    create_program_choice_router,
-)
 from apps.potential.features.potential_pipeline.handlers.track_b.sub_card_buttons import (  # noqa: E501
     create_sub_card_buttons_track_b_router,
+)
+from apps.potential.features.potential_pipeline.handlers.track_b.producer_dialog import (  # noqa: E501
+    create_producer_dialog_router,
 )
 from apps.potential.features.potential_pipeline.handlers.track_b.submenu_handler import (  # noqa: E501
     create_analyses_menu_router,
@@ -276,6 +273,21 @@ def _register_text_states(content_mw: ContentFilterMiddleware) -> None:
         busy_rule,
     )
 
+    # 1c C8: the brain dialog accepts text + passport photo/scan while open;
+    # both model windows (streaming + post-✅ commit) stay content-blocked.
+    from libs.flows.brain_dialog import BrainDialogSG
+    from libs.templates.flows import FlowPrompts
+
+    content_mw.register(
+        _state_key(BrainDialogSG.in_dialog),
+        ContentRule(
+            allowed=frozenset({"text", "photo", "document"}),
+            error_msg=FlowPrompts.brain_send_file_or_text,
+        ),
+    )
+    content_mw.register(_state_key(BrainDialogSG.normalizing), busy_rule)
+    content_mw.register(_state_key(BrainDialogSG.committing), busy_rule)
+
 
 def register_all(
     parent: Router, content_mw: ContentFilterMiddleware | None = None
@@ -298,6 +310,25 @@ def register_all(
 
     @parent.callback_query(FlowStepCb.filter(F.step == FlowStepAction.EDIT))
     async def on_edit(cb: CallbackQuery, state: FSMContext) -> None:
+        # 1c: in the brain dialog typed input is ALREADY open — ✏️ only strips
+        # the buttons (design C19); the normalizer review flow keeps its
+        # review→input transition below.
+        from libs.flows.brain_dialog import BrainDialogSG
+
+        current = await state.get_state()
+        if current == BrainDialogSG.in_dialog.state:
+            if cb.message is not None and cb.bot is not None:
+                import contextlib
+
+                from aiogram.exceptions import TelegramBadRequest
+
+                with contextlib.suppress(TelegramBadRequest):
+                    await cb.bot.edit_message_reply_markup(
+                        chat_id=cb.from_user.id,
+                        message_id=cb.message.message_id,
+                        reply_markup=None,
+                    )
+            return
         await handle_edit_callback(cb, state)
 
     parent.include_router(create_list_router())
@@ -324,8 +355,7 @@ def register_all(
     parent.include_router(create_verdict_ok_router())
     parent.include_router(create_donor_verdict_ok_router())
     parent.include_router(create_donor_verdict_rejected_flow_router())
-    parent.include_router(create_program_choice_router())  # S15b
-    parent.include_router(create_analyses_picker_router())
+    parent.include_router(create_producer_dialog_router())  # 1c brain dialog
     parent.include_router(create_analyses_reschedule_router())
     parent.include_router(create_treatment_done_router())
     parent.include_router(create_analyses_cancel_flow_router())

@@ -29,6 +29,7 @@ from redis.asyncio import Redis
 
 from apps.call_bot.features import auto_discover as auto_discover_call_bot
 from apps.call_bot.providers import get_all_providers as get_call_bot_providers
+from apps.lab.providers import get_all_providers as get_lab_providers
 from apps.call_bot.services.protocols import (
     CallHistoryReader,
     CallInitiator,
@@ -46,6 +47,7 @@ from apps.qa.providers import get_all_providers as get_qa_providers
 from apps.qa.repositories.redis_qa_session import RedisQASession
 from apps.qa.services.qa_tab_service import QATabService
 from libs.core.config import Settings
+from libs.files.capture import FileCaptureService
 from libs.llm.engine.claude_process_manager import ClaudeProcessManager
 from libs.providers import get_libs_providers
 from main import create_dp
@@ -136,6 +138,12 @@ class E2ETestProvider(Provider):
         return AsyncMock(spec=TreatmentNormalizerProcessManager)
 
     @provide(scope=Scope.APP)
+    def file_capture(self) -> FileCaptureService:
+        # External boundary (GCS + files table wiring) — mocked like the other
+        # boundaries (testing.md §18); the 1c producer dialog injects it.
+        return AsyncMock(spec=FileCaptureService)
+
+    @provide(scope=Scope.APP)
     def qa_process_manager(self) -> ClaudeProcessManager:
         # Tests install a fake `send` stream; stop_background is sync in prod —
         # a plain MagicMock avoids un-awaited-coroutine warnings from
@@ -194,6 +202,9 @@ async def build_e2e_bot(
             *_filter_providers(get_libs_providers()),
             *_filter_providers(get_call_bot_providers()),
             *_filter_providers(get_potential_providers()),
+            # 1c: the producer's send_to_lab tool dispatches through the REAL
+            # lab SendService (LabDispatcher adapter) — lab providers included.
+            *_filter_providers(get_lab_providers()),
             *_filter_providers(get_qa_providers()),
             provider,
         )
