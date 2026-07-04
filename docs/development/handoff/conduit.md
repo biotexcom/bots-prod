@@ -19,7 +19,7 @@
   the blood PDF panels (not in text), 74 ultrasound videos (29.5 GB). Script `others/harvest/harvest.py`
   (resumable — a re-run tops up).
 - Phases queued: ~~harvest~~ DONE → **Conveyor-1 Analyses** (SPLIT into 1a/1b/1c/1d; **1a+1b COMPLETE
-  2026-07-04; 1c DESIGN+PLAN DONE 2026-07-04 → 1c Execute NEXT**) → 2 Doctor → 3 Treatment → 4 Other.
+  2026-07-04; 1c EXECUTE DONE 2026-07-04 → 1c Post-work NEXT**) → 2 Doctor → 3 Treatment → 4 Other.
 
 ## Conveyor-1 SPLIT into 4 sub-phases (2026-07-03, agreed with owner)
 The Conveyor-1 build-map as a monolith is forbidden (`dev-design` §9) → 4 sub-phases, each its own cycle:
@@ -458,7 +458,7 @@ Gemini review SKIPPED — tool down, see the gate block).
 - [x] Plan · commit `dfe3ea48` (+ verification pass 2 `cc7217ee` — owner-requested full
   re-check: 11 stale cross-task refs fixed, Task 4 fixtures made genuinely red, 3 paths
   pinned, external context7+web re-verify; see the plan's Self-verify addendum)
-- [ ] Execute
+- [x] Execute · commits `2d410678` … `79724058` (16 TDD tasks + code-review fix pass)
 - [ ] Post-work
 
 ### LOCKED (owner 2026-07-04 — do NOT re-litigate)
@@ -477,24 +477,71 @@ Gemini review SKIPPED — tool down, see the gate block).
 - **Lab note**: never ritually asked; included when the manager wrote one; UZ after ✅.
 - ACTIVE-stage manual flows (🟢 Сдала / 📅 / ❌) stay AS-IS until 1d.
 
-### SCOPE of next step (Execute)
-Execute the plan's 16 TDD tasks IN ORDER (1–5 are [P]-independent): md-links · MRZ ·
-lab_link port · parser hardening · dialog_collapse · brain_dialog engine · mig 018
-passports+`display_age` · SENT_TO_LAB/CONTACT_LINK_SUSPECTED readers · mig 019
-lab_partners registry · LABORATORY retire + whitelist auth · mig lab/003 + adapter ·
-identity search · producer tools · producer rewrite + E2E · brains + `common` attach ·
-knowledge-sync + FULL suite. One commit per task; stage & commit in SEPARATE Bash calls
-(plan-gate hook timing). Any new fork at Execute → append `C-Exec-N` to the plan's
-Clarify log (behaviour forks are closed — do not re-open).
+### EXECUTE SUMMARY (2026-07-04) — all 16 tasks shipped
+Suite **5513 passed, 1 xfailed** (twice in a row); full-repo mypy 517 files clean;
+`short_ru` grep = legacy read-fallbacks only. One commit per task:
+`2d410678` md-links · `38be5018` MRZ · `ddb135bb` lab_link port · `e742448c` parser ·
+`55034c3d` dialog_collapse · `fcdef2fc` brain_dialog engine · `bdd50d0d` passports+DOB
+(+C-Exec-1) · `aa65f170` events · `3324d059` lab_partners registry · `26384328`
+LABORATORY retired · `9788847c` LabDispatcher adapter · `1da063a0` identity search ·
+`931d9c7d` producer tools · `751a8fbc` producer rewrite+E2E (+C-Exec-2) · `14364114`
+brains+common · `9b2bf17b` knowledge-sync · `79724058` code-review fix pass.
+Step ledger: `docs/development/ledger.md`. Process-observations appended this
+session: **5** (tighten-types/try-except skills missing · cross-namespace migration
+FK blindspot · plan vs no-fsm-read lock conflict · `git add -A` unsafe under parallel
+owner session · a "verified" plan fact wrong — `data_key` is `trainee`).
 
-### READ-FIRST (Execute session)
-1. The PLAN in full (`2026-07-04-conduit-1c-producer-plan.md`) — tasks + Clarify log
-   C1–C20 (C5 sentinel `[[CONFIRM]]`, C7 outcome snapshot, C3 `ToolContext.role | None`).
-2. The design doc — the spec the plan implements (skim §4 for intent while executing).
-3. `apps/potential/flows/text_input_cli.py` + `libs/llm/engine/claude_runner.py` — the
-   busy/banner/run_once patterns Task 6 composes (reuse, never copy).
-4. `apps/lab/mcp_tools.py` + `libs/llm/mcp/{registry,server}.py` — the tool template the
-   producer tools follow (Task 13).
+**EXECUTE DEVIATIONS (both amended INTO the plan's Clarify log before coding):**
+- **C-Exec-1** — the passports migration lives at `db/migrations/conduit/003_passports_dob.sql`,
+  NOT `call_bot/018`: `MIGRATION_NAMESPACES` applies call_bot→potential→lab→conduit, and the
+  DDL FKs `call_bot.files` (created by `conduit/001`) — a fresh DB (test template; the future
+  big-bang prod apply) crashes otherwise. DDL itself verbatim per design §4.7.
+- **C-Exec-2** — `producer_dialog.py` NOT added to `test_card_no_fsm_read._SCOPE` (the lock
+  bans every `state.get_data()`; the dialog is a FLOW with sanctioned per-flow FSM scratch).
+  The CANCEL drift-lock glob addition stands.
+
+**CODE-REVIEW (workflow, high, `834fd60c..HEAD`, 34 agents) — 10 findings, ALL confirmed
+real → fixed in `79724058`** (tests stash-proven RED against pre-fix code):
+passport OWNERSHIP check in send_to_lab · deterministic B10 donor-REJECTED gate restored
+in send_to_lab + set_switch_program (was dropped with the button flow) · ✅ toast says
+«Отправлено в лабораторию» ONLY when a SENT_TO_LAB event actually appeared, else
+«✅ Сохранено» (a link/program-only outcome must not claim a dispatch) · DOB `COALESCE`
+(a dob-less passport re-read never wipes a verified DOB) · event-write failure AFTER the
+committed send returns success + pages the topic (`producer_tool_send_event_write_failed`)
+— a crash would cause a retry DUPLICATE send · a lab added after boot (live-table seatbelt
+passes, SendService boot snapshot misses) → clean "restart required" refusal instead of
+KeyError · marker-only `[[CONFIRM]]` reply falls back to the bare confirm question (never
+an empty message 400) · engine records reply ids BEFORE reopening input (id-append race
+closed; the last-resort guard carries the never-stranded invariant) ·
+`linked_contact_id` validated BEFORE the passport transaction · the dispatched program is
+persisted via ProgramTypeSetter when the brain skipped set_switch_program.
+
+**Residual (for Post-work / 1d — honest boundaries):**
+- The send-row + SENT_TO_LAB event are still TWO transactions (a Telegram post sits
+  between them by design) — the failure path is now loud + duplicate-safe, but true
+  atomicity needs the 1d receive/reconciliation work.
+- On a refused send after a successful link, the brain's refusal TEXT is discarded by the
+  collapse (the manager sees «✅ Сохранено» + the un-changed card) — a 1d refinement could
+  surface the refusal reason on the fresh card.
+- One isolated full-suite flake was observed once and did not reproduce in 2 consecutive
+  full runs (5513✓ ×2); if it reappears at Post-work, triage it there.
+
+### SCOPE of next step (Post-work)
+Run `dev-post-work`'s strict sequential gate over the phase: verify entry state → `/lint`
+(ruff + mypy) → gates (`/db-audit` — 3 new migrations + UNION identity query; `/mock-sync`
+n/a — no new Bot API method; `/e2e` if triggered; `/perf` n/a) → `/test-quality` →
+`/audit` → `/pr-review-toolkit:review-pr` on `834fd60c..HEAD` → knowledge-sync re-verify →
+hand-off close-out (delete plan+design? design is MULTI-PHASE (1d remains) — design stays;
+the 1c plan is deleted at 1c Post-work per lifecycle) + backlog row + seed nothing (conduit
+hand-off continues into 1d).
+
+### READ-FIRST (Post-work session)
+1. `docs/development/ledger.md` — the Execute step ledger (what ran, what was skipped and why).
+2. The plan's Clarify log C1–C20 + C-Exec-1/2 — every closed fork; do NOT re-open.
+3. `docs/system/apps/potential/producer-dialog.md` — the shipped-behaviour spec (review-fixed
+   seatbelts + toast + engine ordering are already synced there).
+4. The review-fix commit `79724058` — the 10 findings and their tests (the Post-work review
+   subagents will re-cover this ground; these are already fixed, don't re-flag).
 
 ### GOTCHAS (Design + Plan sessions — do not lose)
 - **Design staleness found at Plan (do NOT re-do):** `read_file` ALREADY carries
@@ -524,9 +571,26 @@ Clarify log (behaviour forks are closed — do not re-open).
   (git-ignored) — real passport msg ids 747060/758716/746827 in
   `others/harvest/data/files/` for fixtures/acceptance (cross-phase LAB acceptance).
 
+### GOTCHAS discovered at Execute (keep for 1d)
+- **Owner works in parallel sessions**: use pathspec-scoped `git add`/`git commit` — a
+  foreign staged rename rode into `e742448c` (harmless 100% rename of the archive plan,
+  content unchanged). Also the plan file itself received owner edits mid-Execute (retro
+  gates, E2E pytestmark without xdist_group) — re-diff before assuming your copy is current.
+- Potential router's ManagerAccessMiddleware uses `data_key="trainee"` — handler params must
+  be named `trainee`, not `manager` (the plan's "verified" claim was wrong).
+- `tests/mock_server/e2e_harness.py` now includes LAB providers + a mocked
+  `FileCaptureService` (the producer E2E needs the real SendService → mock board); new
+  external boundaries must be added THERE, not per-test.
+- `contacts_trash`: `id` = the ORIGINAL contact number (non-unique, mig 012); the phones FK
+  points at the surrogate `trash_id` — identity-search trash hits carry the original id.
+- The engine (`libs/flows/brain_dialog.py`) is consumed by the 1d lab migration through its
+  six seams — `DialogTarget.thread_id` is carried but unused until then; `run_once` itself
+  has no thread_id (1d must extend it for group/topic placeholders).
+- The `-m vision` bank tests remain STALE (owner-proposal #9, unchanged by 1c).
+
 ### NEXT
-`NEXT:` **Conveyor-1c · Execute** (fresh session, `process.md` → `dev-execute`) — work
-`docs/development/plans/2026-07-04-conduit-1c-producer-plan.md` task-by-task.
+`NEXT:` **Conveyor-1c · Post-work** (fresh session, `process.md` → `dev-post-work`) — run
+the strict gate over `834fd60c..79724058`.
 
 **NEW owner-proposals from the Plan session (propose only — never applied):**
 - **[MED → FIXED owner-authorized 2026-07-04, commit `4b2065cb`] Gemini reviewer failed
