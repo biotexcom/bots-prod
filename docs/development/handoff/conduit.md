@@ -18,16 +18,16 @@
   media→verdict pairs (golden-set seed; more without a reply link), donor threads exist, AMH lives inside
   the blood PDF panels (not in text), 74 ultrasound videos (29.5 GB). Script `others/harvest/harvest.py`
   (resumable — a re-run tops up).
-- Phases queued: ~~harvest~~ DONE → **Conveyor-1 Analyses** (SPLIT into 1a/1b/1c/1d; **1a COMPLETE;
-  1b Execute DONE 2026-07-04 → 1b Post-work NEXT**) → 2 Doctor → 3 Treatment → 4 Other.
+- Phases queued: ~~harvest~~ DONE → **Conveyor-1 Analyses** (SPLIT into 1a/1b/1c/1d; **1a+1b COMPLETE
+  2026-07-04 → 1c NEXT (Design)**) → 2 Doctor → 3 Treatment → 4 Other.
 
 ## Conveyor-1 SPLIT into 4 sub-phases (2026-07-03, agreed with owner)
 The Conveyor-1 build-map as a monolith is forbidden (`dev-design` §9) → 4 sub-phases, each its own cycle:
 - **1a · Foundation "vision + capture + storage"** — **COMPLETE 2026-07-03** (Design→Plan→Execute→Post-work;
   suite 5435✓; post-work `0fa58fde`; NOT deployed). Its design + plan are deleted — `git log` is the archive.
-- **1b · Manager brain — PLUMBING (Execute DONE 2026-07-04 → Post-work NEXT).** Design:
-  `docs/development/plans/2026-07-03-conduit-1b-manager-brain-design.md`; Plan:
-  `docs/development/plans/2026-07-03-conduit-1b-manager-brain-plan.md`. Scope: (1) unify the 2
+- **1b · Manager brain — PLUMBING — COMPLETE 2026-07-04** (Design→Plan→Execute→Post-work; suite
+  5442✓ 1xfail; post-work fixes `5160750e`; NOT deployed). Its design + plan are DELETED — `git log`
+  is the archive. Scope shipped: (1) unify the 2
   normalizer subclasses onto `SurfaceConfig` — a `build_normalizer_config` builder + a NEW
   `SurfaceConfig.memory_namespace` field; register surfaces `MANAGER_ANALYSES` + `TREATMENT` pointing at
   the EXISTING `potential-normalizer` brain (**the `manager-operator` IS that brain — no new folder**);
@@ -70,14 +70,34 @@ The Conveyor-1 build-map as a monolith is forbidden (`dev-design` §9) → 4 sub
   kill-switch). Design + build it in this sub-phase.
 - golden-set / `reason_code` seeding is folded into each sub-phase's Post-work, not a separate sub-phase.
 
-## Conveyor-1b — Execute DONE 2026-07-04 (Post-work NEXT)
-Design: `docs/development/plans/2026-07-03-conduit-1b-manager-brain-design.md` (READ FIRST, in full).
-Plan: `docs/development/plans/2026-07-03-conduit-1b-manager-brain-plan.md` (the zero-context TDD plan —
-8 tasks; Execute followed it task-by-task with TDD; Clarify log has an added **C3b** Execute discovery).
+## Conveyor-1b — COMPLETE 2026-07-04 (Design→Plan→Execute→Post-work; reference only)
+Design + plan are DELETED (`git log` is the archive: design `f6129429`, plan `834c3d92`, Execute
+`28a13555`…`a1bf19a4`, Post-work `5160750e`). Behaviour-neutral, NOT deployed (big-bang §17).
+
+**POST-WORK SUMMARY (2026-07-04, commit `5160750e`).** Strict sequential gate ran clean and mostly
+CONFIRMED the Execute shift-left pass rather than repairing. Steps: 0 verify (5439✓ at entry; no
+reward-hacking — the re-pointed drift-lock is strengthened, not weakened) · 1 lint (ruff + full-repo
+mypy 505 files clean; PyCharm leg skipped — IDE MCP down, proposal #7) · 2 gates (`/db-audit` clean —
+enum `.value` byte-identical, no SQL/migration change; `/mock-sync` & `/e2e` not triggered; `/perf`
+neutral; 4 specs + `conductor.md` re-verified against code) · 3 test-quality (added a C4 fail-loud
+guard test, parametrized over category+source) · 4 audit (radon A2.42, vulture/bandit/pip-audit clean,
+gitleaks no leaks) · 5 review-pr (6 orthogonal subagents on `8ef964c8..HEAD`). Review triage:
+**FIXED** — persisted the §2.7 Opus/pool/tools behaviour-neutrality guard on both provider-resolution
+tests (was only a manual Execute spot-check; a dropped `cfg.model` forward would silently downgrade to
+the Sonnet class default with the grep still green), the None-surface→DOCUMENT_READER fallback test,
+and a `max_turns` comment-accuracy fix. **DEFERRED (owner call, unchanged)** — the `memory: bool`
+redundancy (= Execute code-review finding [3]) was independently corroborated by the type-design
+reviewer (unrepresentable illegal state + the provider assert becomes dead code) but STAYS deferred:
+collapsing it edits `libs/providers/vision.py` + both other builders = out-of-1b scope. The `Surface`
+name-collision (already aliased `MemoryNamespace`) + loosely-typed `tools: str` are pre-existing 1a,
+also deferred. Final verify: 5442✓ 1xfail, mypy 505 clean. Full step ledger: `docs/development/ledger.md`.
+
+### Original Execute context (kept for 1c/1d reference)
+8-task TDD plan; Execute Clarify log had an added **C3b** discovery.
 - [x] Design · commit `f6129429`
 - [x] Plan · commit `834c3d92`
 - [x] Execute · commits `28a13555` … `a1bf19a4`
-- [ ] Post-work · commit `<hash>`
+- [x] Post-work · commit `5160750e` (fixes) + this docs commit (close)
 
 **EXECUTE SUMMARY (2026-07-04).** All 8 tasks shipped BEHAVIOUR-NEUTRAL; **suite 5439 passed, 1 xfailed**;
 full-repo `mypy libs apps` (505 files) CLEAN; ruff clean. Behaviour-neutrality spot-check confirmed both
@@ -415,16 +435,25 @@ Result: 2000 messages · 1328 files · 29 GB in `others/harvest/data/` (LAB, git
 74 ultrasound videos (29.5 GB). The full golden-set/stitching is done inside the phases. The how-to detail is
 in the harvest script + git log.
 
-`NEXT:` **Conveyor-1b · Post-work** (fresh session, `process.md` → `dev-post-work`). 1b Execute is DONE
-2026-07-04 (commits `28a13555` … `a1bf19a4`) — all 8 TDD tasks shipped BEHAVIOUR-NEUTRAL; **suite 5439
-passed, 1 xfailed**; full-repo `mypy libs apps` (505 files) + ruff CLEAN; behaviour-neutrality spot-check
-green (both managers `opus`/`norm`/`DEFAULT_POOL`/`tools=""`/`DENY_ALL_FS`). NOT deployed / NOT pushed
-(big-bang §17). Post-work runs the strict sequential quality gate (`/lint` → `/test-quality` → `/audit`
-etc.) on the 1b diff — it should CONFIRM the shift-left pass, not repair. Read the "## Conveyor-1b —
-Execute DONE" block above for the full Execute summary, the C3b deviation, and the code-review triage
-(finding [0] fixed; [1] = intentional C4 fail-loud; [2]/[3] = optional cleanup for the owner).
-Post-work also runs the orphan sweep + deletes 1b's plan + hand-off row at the END (see `dev-post-work`).
-The `managers` split + doctor/nurse tables + `conductor.md` attachment stay OUT of 1b (Option B) → 1c /
-Conveyor-2. The 1a Post-work owner proposals (vision infra-error escalation etc.) remain in "## ⚠️ Owner
-— proposals" for 1d/pre-deploy; proposals 9–10 there (stale `-m vision` bank tests · broader
-doc-staleness) are 1b-Plan-era and still open.
+`NEXT:` **Conveyor-1в · Design** (fresh session, `process.md` → `dev-design`). 1b is COMPLETE
+2026-07-04 (Design→Plan→Execute→Post-work; post-work fixes `5160750e`; suite **5442 passed, 1 xfailed**;
+full-repo `mypy libs apps` 505 files + ruff CLEAN; behaviour-neutral, NOT deployed — big-bang §17). The
+Opus/pool/tools behaviour-neutrality is now a PERSISTED test (not a manual spot-check) — see the
+`## Conveyor-1b — COMPLETE` block for the full Post-work summary + review triage.
+
+**1в scope (READ the "## Conveyor-1 SPLIT" → 1в bullet + the backlog 1в row + foundation §6/§8/§9 +
+unified §4.2/§4.3 as the design inputs):** Producer D1–D4 — passport vision, identity A/B match,
+dispatch; `libs/lab_link` ports (the FIRST cross-project call — moved here from the shared build-map,
+earlier = YAGNI); `send_to_lab` / `link_by_passport` / `set_switch_program`; rewrite the 🧪 producer
+(`apps/potential/.../track_b`). **+ split `call_bot.managers` → `lab_partners`** (Option B — the FIRST
+reader; additive-clean, REPLACES `libs/core/lab_registry.py` + the `role='laboratory'` managers row +
+`managers.lab_id` mig 017; re-derive the 18-read-site blast-radius at 1в Design). **+ attach
+`conductor.md` to the manager brain AND retrofit it onto `lab-operator`** (dedupe each brain's own
+method wording against it). Design closes every fork (owner rule — Plan/Execute ask nothing).
+
+**Standing 1a owner-proposals** (in "## ⚠️ Owner — proposals" below) remain for 1d/pre-deploy: #1
+vision infra-error escalation (MUST before big-bang), #3 `FileRef.size`, #4 `DocumentFacts.unreadable()`
+factory, #7 PyCharm lint on the 1a+1b diff when IDE MCP is up, #9 stale `-m vision` bank tests, #10
+broader `libs/services/` doc-staleness. NEW from 1b Post-work: the `memory: bool` redundancy (Execute
+finding [3], type-designer-corroborated) — an optional owner cleanup when a later phase touches all
+three `build_*_config` builders + `libs/providers/vision.py`.
