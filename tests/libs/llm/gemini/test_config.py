@@ -12,7 +12,9 @@ def test_default_config_tuned_for_review() -> None:
     assert cfg.thinking_level == "high"
     assert cfg.temperature == 0.1
     assert cfg.candidate_count == 1
-    assert cfg.max_output_tokens == 16384
+    # 65536 = the model's documented output ceiling; 16384 proved too small on
+    # plan-sized inputs (thinking counts against the cap — 2026-07-04 incident).
+    assert cfg.max_output_tokens == 65536
     assert cfg.safety_off is True
     assert isinstance(cfg.seed, int)
 

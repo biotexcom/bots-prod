@@ -40,8 +40,12 @@ class GeminiConfig:
     temperature: float = 0.1
     seed: int = _REVIEW_SEED
     candidate_count: int = 1
-    # Thinking tokens count against this too → headroom.
-    max_output_tokens: int = 16384
+    # Thinking tokens count against this too. 16384 proved TOO SMALL on a
+    # plan-sized input (2026-07-04: thinking ate ~15.7k → the JSON truncated at
+    # the cap on all 3 attempts, billed with zero result). 65536 = the model's
+    # documented ceiling (docs.cloud.google.com …/models/gemini/3-1-pro); the
+    # cap is an upper bound — only actually-generated tokens are billed.
+    max_output_tokens: int = 65536
     # Internal medical text → disable safety filters (BLOCK_NONE per category).
     safety_off: bool = True
     # top_p / top_k left unset for 3.x (SDK/model defaults).

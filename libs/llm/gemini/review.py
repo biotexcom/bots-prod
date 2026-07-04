@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import uuid
 from collections import Counter
+from dataclasses import replace
 from pathlib import Path
 
 import stamina
@@ -24,6 +25,7 @@ from libs.llm.gemini.cost import (
 from libs.llm.gemini.schema import (
     GeminiReviewError,
     GeminiSchemaError,
+    GeminiTruncatedError,
     ReviewInput,
     ReviewResult,
 )
@@ -191,12 +193,6 @@ async def gemini_review(
     GeminiReviewError (the caller surfaces 'review skipped')."""
     flow_run_id = uuid.uuid4().hex
     structlog.contextvars.bind_contextvars(flow_run_id=flow_run_id)
-    gen_config = build_generate_config(
-        config,
-        response_schema=ReviewResult,
-        brain=brain,
-        cached_content=cached_content,
-    )
     contents = build_contents(inp)
     logger.info(
         "gemini_review_started",
@@ -222,21 +218,68 @@ async def gemini_review(
 
     @stamina.retry(on=(GeminiSchemaError, ValidationError), attempts=2)
     async def _call() -> tuple[ReviewResult, object]:
+        # Attempt-aware request (owner fix 2026-07-04): with a FIXED seed +
+        # temperature 0.1 an identical retry is deterministic — the 16384-cap
+        # incident re-billed the byte-identical truncation. A retry attempt
+        # shifts the seed and pins the output to bare JSON; billed_failures
+        # doubles as the attempt counter (one entry per prior unparseable 200).
+        attempt = len(billed_failures)
+        cfg = config if attempt == 0 else replace(config, seed=config.seed + attempt)
+        body = (
+            contents
+            if attempt == 0
+            else contents
+            + "\n\nOutput ONLY the JSON object matching the response schema — "
+            "no prose, no preamble."
+        )
+        gen_config = build_generate_config(
+            cfg,
+            response_schema=ReviewResult,
+            brain=brain,
+            cached_content=cached_content,
+        )
         async with REVIEW_SEMAPHORE:
             resp = await client.aio.models.generate_content(  # type: ignore[attr-defined]
-                model=model, contents=contents, config=gen_config
+                model=model, contents=body, config=gen_config
             )
-        logger.debug("gemini_review_raw", raw=getattr(resp, "text", None))
+        candidates = getattr(resp, "candidates", None)
+        finish_reason = (
+            getattr(candidates[0], "finish_reason", None) if candidates else None
+        )
+        logger.debug(
+            "gemini_review_raw",
+            raw=getattr(resp, "text", None),
+            finish_reason=str(finish_reason),
+        )
         parsed = resp.parsed
         if parsed is None:
             billed_failures.append(resp.usage_metadata)
-            logger.warning("gemini_review_retry", reason="unparseable_response")
+            truncated = finish_reason == types.FinishReason.MAX_TOKENS
+            logger.warning(
+                "gemini_review_retry",
+                reason="truncated_max_tokens" if truncated else "unparseable_response",
+                finish_reason=str(finish_reason),
+                attempt=attempt,
+                will_retry=not truncated,
+            )
+            if truncated:
+                # Budget problem, not luck — an identical retry re-bills the
+                # same truncation. Non-retryable by class (schema.py).
+                raise GeminiTruncatedError(
+                    "Gemini output truncated at max_output_tokens="
+                    f"{cfg.max_output_tokens} (thinking counts against it)"
+                )
             raise GeminiSchemaError("Gemini returned no parseable ReviewResult")
         return parsed, resp.usage_metadata
 
     try:
         result, usage = await _call()
-    except (GeminiSchemaError, ValidationError, errors.APIError) as exc:
+    except (
+        GeminiSchemaError,
+        GeminiTruncatedError,
+        ValidationError,
+        errors.APIError,
+    ) as exc:
         # Detailed + actionable: category + raw message + HTTP code/status so the
         # owner can diagnose from the Claude-Code session log (see the channel
         # note below). flow_run_id is already bound → all events correlate.

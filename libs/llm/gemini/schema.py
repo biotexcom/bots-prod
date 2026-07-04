@@ -54,3 +54,10 @@ class GeminiReviewError(InfraError):
 
 class GeminiSchemaError(GeminiReviewError):
     """The response could not be parsed into `ReviewResult` — retryable."""
+
+
+class GeminiTruncatedError(GeminiReviewError):
+    """The response hit `max_output_tokens` (finish_reason=MAX_TOKENS) —
+    deliberately NOT a `GeminiSchemaError` so the retry decorator does NOT
+    re-send: truncation is a budget problem, an identical retry bills a second
+    identical truncation (proven 2026-07-04, 3× at 16384)."""

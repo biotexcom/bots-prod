@@ -188,6 +188,70 @@ async def test_bad_parse_then_valid_recovers_on_retry(
     assert statuses == ["unparseable", "ok"]
 
 
+async def test_truncated_max_tokens_fails_without_retry(
+    tmp_path: Path, _real_stamina: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # finish_reason=MAX_TOKENS means the JSON was cut by the output budget —
+    # an identical retry would bill the same truncation (2026-07-04 incident:
+    # 3 billed attempts at 16384, byte-identical). Must fail on the FIRST
+    # attempt, be classified + logged, and still record the billed row.
+    from google.genai import types
+
+    logged: list[str] = []
+    monkeypatch.setattr(
+        review_mod,
+        "log_claude_error",
+        lambda classified, event, **kw: logged.append(event),
+    )
+    ledger = tmp_path / "costs.csv"
+    resp = _resp(None)
+    resp.candidates = [
+        SimpleNamespace(finish_reason=types.FinishReason.MAX_TOKENS)
+    ]
+    client = _client([resp, _resp(_result())])  # a 2nd good resp must NOT be reached
+    with pytest.raises(GeminiReviewError):
+        await gemini_review(
+            _INP,
+            client=client,
+            config=GeminiConfig(),
+            model=_MODEL,
+            ledger_path=ledger,
+            phase="ph",
+            stage="§6",
+            brain="BRAIN",
+        )
+    assert client.aio.models.generate_content.await_count == 1  # no retry
+    assert logged == ["gemini_review_failed"]
+    statuses = [r.split(",")[-1] for r in ledger.read_text().splitlines()[1:]]
+    assert statuses == ["unparseable"]  # the billed truncation is recorded
+
+
+async def test_retry_shifts_seed_and_pins_json_output(
+    tmp_path: Path, _real_stamina: None
+) -> None:
+    # With a fixed seed + temp 0.1 an identical retry is deterministic — the
+    # retry must send a DIFFERENT request: seed+1 and a bare-JSON instruction.
+    client = _client([_resp(None), _resp(_result())])
+    cfg = GeminiConfig()
+    await gemini_review(
+        _INP,
+        client=client,
+        config=cfg,
+        model=_MODEL,
+        ledger_path=tmp_path / "costs.csv",
+        phase="ph",
+        stage="§6",
+        brain="BRAIN",
+    )
+    calls = client.aio.models.generate_content.await_args_list
+    first, second = calls[0].kwargs, calls[1].kwargs
+    assert first["config"].seed == cfg.seed
+    assert second["config"].seed == cfg.seed + 1
+    assert not first["contents"].rstrip().endswith("no prose, no preamble.")
+    assert second["contents"].rstrip().endswith("no prose, no preamble.")
+    assert second["contents"].startswith(first["contents"][:50])  # same body
+
+
 async def test_validation_error_is_classified_logged_and_reraised(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
