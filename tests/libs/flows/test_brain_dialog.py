@@ -463,3 +463,26 @@ async def test_confirm_without_toast_overwrites_stale_stash(
         await drain_pending_streams()
     data = await engine_deps.state.get_data()
     assert data["confirm_toast"] is None
+
+
+async def test_feed_input_strips_all_earlier_keyboards(
+    engine_deps: BrainTurnDeps, ctx: ToolContext
+) -> None:
+    # The normalizer's strip-then-think pattern: a typed correction retires
+    # the previous confirm's live [✅] before the model runs.
+    await engine_deps.state.set_state(BrainDialogSG.in_dialog)
+    await engine_deps.state.update_data(dialog_msg_ids=[500, 600, 601])
+    with patch(
+        "libs.flows.brain_dialog.run_once", AsyncMock(return_value=("ok", None))
+    ):
+        await feed_input(engine_deps, prompt="INPUT: x", tool_context=ctx, log_extra={})
+        await drain_pending_streams()
+    stripped = [
+        c.kwargs["message_id"]
+        for c in engine_deps.bot.edit_message_reply_markup.await_args_list
+    ]
+    assert stripped[:3] == [500, 600, 601]
+    assert all(
+        c.kwargs["reply_markup"] is None
+        for c in engine_deps.bot.edit_message_reply_markup.await_args_list[:3]
+    )

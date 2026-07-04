@@ -26,6 +26,7 @@ from typing import Any
 
 import structlog
 from aiogram import Bot
+from aiogram.exceptions import TelegramBadRequest
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
 from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
@@ -185,6 +186,18 @@ async def feed_input(
 ) -> None:
     """in_dialog → normalizing, then fire_and_forget_stream(_turn_task). The
     adapter builds `prompt` (C16 blocks) and `tool_context` (surface, file_id)."""
+    # New input retires every EARLIER keyboard (the normalizer's pattern,
+    # text_input_cli: strip-then-think): a typed correction must kill the
+    # previous confirm's live [✅] — pressing it later would confirm a stale
+    # intent. User-message ids in the ledger just 400 → suppressed.
+    data = await deps.state.get_data()
+    for mid in data.get("dialog_msg_ids", []):
+        with contextlib.suppress(TelegramBadRequest):
+            await deps.bot.edit_message_reply_markup(
+                chat_id=deps.target.chat_id,
+                message_id=int(mid),
+                reply_markup=None,
+            )
     lang = deps.output_language or current_lang()
     full_prompt = f"OUTPUT-LANGUAGE: {lang}\n{prompt}"
     await deps.state.set_state(BrainDialogSG.normalizing)

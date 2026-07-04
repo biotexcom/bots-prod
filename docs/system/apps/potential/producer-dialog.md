@@ -34,8 +34,10 @@ deterministic frame described here.
    First turn prompt = `ROLE: producer` + `HISTORY:` (advisor context; DB blip
    degrades to empty) + `STATE:`/`LABS:` (active `lab_partners` rows) +
    `TODAY:` + `INPUT:`; later turns send `INPUT:` only (SDK session memory).
-   `feed_input` moves `in_dialog → normalizing` (content-blocked busy window)
-   and streams via `run_once`.
+   `feed_input` first strips every EARLIER keyboard in the ledger (the
+   normalizer's strip-then-think pattern — a typed correction retires the
+   previous confirm's live [✅]), moves `in_dialog → normalizing`
+   (content-blocked busy window) and streams via `run_once`.
 3. **Reply** (engine): `[[CONFIRM]]` as the LAST non-empty line (structural
    check, never regex) → body + `[✅ Подтверждаю][✏️ Исправить] / [◀ Отмена]`;
    a marker-only reply falls back to the bare confirm question (never an
