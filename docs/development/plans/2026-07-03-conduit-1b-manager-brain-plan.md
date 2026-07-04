@@ -154,6 +154,15 @@ any deploy. Broader 1a-era doc-staleness beyond the four sync targets (see Task 
   containers (`make_async_container(NormalizerProvider(), context={Settings, redis.Redis})`) will FAIL
   to resolve once the provider gains a `claude_pool: ClaudePool` dependency. RESOLUTION: add
   `ClaudePoolProvider()` to both containers (it resolves standalone — `default_pool` has no deps).
+- **C3b — EXECUTE DISCOVERY (Task 8 full suite): TWO MORE container tests need `ClaudePoolProvider()`.**
+  `tests/apps/potential/providers/test_providers.py` and `test_other_service_provider.py` both build
+  `make_async_container(_StubInfra(), *get_all_providers())`. `get_all_providers()` INCLUDES
+  `NormalizerProvider`/`TreatmentNormalizerProvider`, and Dishka validates the WHOLE graph at
+  container-BUILD time (not only on resolve), so adding the `claude_pool: ClaudePool` dep makes the
+  build raise `GraphMissingFactoryError(ClaudePool)` — 11 errors — even though these tests never resolve
+  the normalizer. `ClaudePoolProvider` lives in `get_libs_providers()` (NOT `get_all_providers()`), so
+  the stub containers omit it. RESOLUTION: add `ClaudePoolProvider()` to both `container` fixtures (same
+  standalone provider as C3). Behaviour-neutral test-infra fix; committed under Task 2's provider change.
 - **C4 — coercion is fail-loud (no legacy-data risk).** The `files` table is NEW in 1a and NOT deployed
   → no legacy rows to be incompatible with (`database.md §19` backwards-read is about cross-deploy schema
   change; here neither schema nor deploy exists). 1a is the only writer, always `"unclassified"` + a
