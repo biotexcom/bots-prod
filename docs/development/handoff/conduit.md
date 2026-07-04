@@ -19,7 +19,7 @@
   the blood PDF panels (not in text), 74 ultrasound videos (29.5 GB). Script `others/harvest/harvest.py`
   (resumable — a re-run tops up).
 - Phases queued: ~~harvest~~ DONE → **Conveyor-1 Analyses** (SPLIT into 1a/1b/1c/1d; **1a+1b COMPLETE
-  2026-07-04 → 1c NEXT (Design)**) → 2 Doctor → 3 Treatment → 4 Other.
+  2026-07-04; 1c DESIGN DONE 2026-07-04 → 1c Plan NEXT**) → 2 Doctor → 3 Treatment → 4 Other.
 
 ## Conveyor-1 SPLIT into 4 sub-phases (2026-07-03, agreed with owner)
 The Conveyor-1 build-map as a monolith is forbidden (`dev-design` §9) → 4 sub-phases, each its own cycle:
@@ -40,19 +40,23 @@ The Conveyor-1 build-map as a monolith is forbidden (`dev-design` §9) → 4 sub
   `doctor_partners`/`nurses`/`doctor_nurse` → Conveyor-2 — each built at its FIRST reader, not
   speculatively in 1b (the manager brain is tool-less here → reads no partner table). Foundation §9
   end-state (full split) unchanged; §17 build-map already scopes the split to Conveyor-1 broadly.
-- **1c · Producer (D1–D4)** — passport vision, identity A/B match, dispatch; `libs/lab_link` ports (the first
-  cross-project call — moved here from the shared build-map; earlier = YAGNI); `send_to_lab` /
-  `link_by_passport` / `set_switch_program`; rewrite the 🧪 producer.
-  **+ (from 1b, Option B): split `call_bot.managers` → `lab_partners`** — the FIRST reader (routing /
-  addressing partners by name); additive-clean, REPLACES the `LAB_REGISTRY`-config (`libs/core/lab_registry.py`)
-  + the `role='laboratory'` managers row + `managers.lab_id` (mig 017). Blast-radius inventory (18 read-sites,
-  all read-only in app code) is in this session's Explore run — re-derive at 1c Design.
-  **+ attach `conductor.md` to the manager brain AND retrofit it onto `lab-operator`** (so foundation §4
-  "all operators include it" holds within Conveyor-1), deduping each brain's own method wording against it.
+- **1c · Producer (D1–D4) — DESIGN DONE 2026-07-04** →
+  `docs/development/plans/2026-07-04-conduit-1c-producer-design.md` (commit `22ce48dc`; owner-approved;
+  Gemini cross-review triaged in its §6; ledger `docs/development/ledger.md`). Scope as designed:
+  buttonless brain-conducted producer (`brain_dialog` engine in `libs/flows/` with 6 lab-ready seams +
+  dialog-collapse), 4 MCP tools (`send_to_lab`/`link_by_passport`/`set_switch_program`/`search_identity`)
+  with code seatbelts, `SENT_TO_LAB` event, `contact_passports`+DOB+MRZ (mig 018), `lab_partners` split
+  (mig 019), `libs/lab_link` port (mig lab/003), conductor.md attach + `dialog-output.md`, md→HTML links,
+  vision parser hardening. See the design for EVERYTHING — it supersedes this bullet.
 - **1d · Receive + Q&A + analysis data** — lab events → fold, deviations / colours / 💬 badge, composer §5,
   `deliver_to_topic`; §9А(в) analysis data (`record_analysis` / `Slot.parameters` + `unit` /
   `reference_range`-as-printed / `lab_source` / `ref_version` / `extraction_confidence`, FHIR form from
   `fhir.resources`).
+  **+ (owner-fixed 2026-07-04 at 1c Design): migrate the LAB surface onto the `brain_dialog` engine** —
+  the lab adapter over the engine's six seams (chat target = group+topic, dialog_key = topic/send,
+  collapse = draft-cleanup policy, input feed = the intake queue); the engine ships in 1c proven on the
+  manager producer; 1d also replaces the transitional ACTIVE-stage manual flows (🟢 Сдала / 📅 / ❌
+  buttons) with the brain + receive events (D5b semantics).
   **+ GCS-failure reconciliation (moved here from 1a — owner 2026-07-03, folds with the linking copy+delete):**
   a background job that (a) re-uploads `files` rows left with `gs_uri=NULL` after a GCS-upload failure
   (crash/outage between `capture`'s insert and `set_gs_uri`, or a swallowed `GoogleAPIError`/`GoogleAuthError`)
@@ -435,25 +439,72 @@ Result: 2000 messages · 1328 files · 29 GB in `others/harvest/data/` (LAB, git
 74 ultrasound videos (29.5 GB). The full golden-set/stitching is done inside the phases. The how-to detail is
 in the harvest script + git log.
 
-`NEXT:` **Conveyor-1в · Design** (fresh session, `process.md` → `dev-design`). 1b is COMPLETE
-2026-07-04 (Design→Plan→Execute→Post-work; post-work fixes `5160750e`; suite **5442 passed, 1 xfailed**;
-full-repo `mypy libs apps` 505 files + ruff CLEAN; behaviour-neutral, NOT deployed — big-bang §17). The
-Opus/pool/tools behaviour-neutrality is now a PERSISTED test (not a manual spot-check) — see the
-`## Conveyor-1b — COMPLETE` block for the full Post-work summary + review triage.
+## Конвейер-1в (conduit-1c) — Design DONE 2026-07-04
 
-**1в scope (READ the "## Conveyor-1 SPLIT" → 1в bullet + the backlog 1в row + foundation §6/§8/§9 +
-unified §4.2/§4.3 as the design inputs):** Producer D1–D4 — passport vision, identity A/B match,
-dispatch; `libs/lab_link` ports (the FIRST cross-project call — moved here from the shared build-map,
-earlier = YAGNI); `send_to_lab` / `link_by_passport` / `set_switch_program`; rewrite the 🧪 producer
-(`apps/potential/.../track_b`). **+ split `call_bot.managers` → `lab_partners`** (Option B — the FIRST
-reader; additive-clean, REPLACES `libs/core/lab_registry.py` + the `role='laboratory'` managers row +
-`managers.lab_id` mig 017; re-derive the 18-read-site blast-radius at 1в Design). **+ attach
-`conductor.md` to the manager brain AND retrofit it onto `lab-operator`** (dedupe each brain's own
-method wording against it). Design closes every fork (owner rule — Plan/Execute ask nothing).
+**Design:** `docs/development/plans/2026-07-04-conduit-1c-producer-design.md` (READ FIRST — the
+full spec; it closes EVERY fork — Plan asks the owner NOTHING).
+
+### Checklist
+- [x] Design · commit `22ce48dc`
+- [ ] Plan
+- [ ] Execute
+- [ ] Post-work
+
+### LOCKED (owner 2026-07-04 — do NOT re-litigate)
+- **Buttonless surface**: 🧪 entry = header + bold «Напиши, что сделать, или задай мне вопрос» in
+  «» + single `[◀ Назад]`; NO program buttons, NO ✍️ button, NO calendar; the brain conducts.
+- **Engine = Variant B**: NEW `libs/flows/brain_dialog.py` with SIX lab-ready seams;
+  `text_input_cli` + its ~20 flows UNTOUCHED; **lab-engine migration = 1d** (adapter over the
+  seams), NOT 1c.
+- **❓/💬/⚠️ fixed markers; all gaps in ONE message** (no sequential interrogation); 💬 optional may
+  hang on the confirm and be ignored.
+- **Confirm frame = boundaries, not a template**; the brain composes the text + picks emojis; code
+  renders `[✅][✏️][◀]`; NO worked examples in brain rules.
+- **Payloads `full_ru`/`full_uz` ONLY** (short_* is legacy-read-only).
+- **Dialog-collapse** (edit last bot msg → fresh card, bulk-delete rest, update Redis anchor) = a
+  standing shared feature — the ending of EVERY brain dialog from now on.
+- **Lab note**: never ritually asked; included when the manager wrote one; UZ after ✅.
+- ACTIVE-stage manual flows (🟢 Сдала / 📅 / ❌) stay AS-IS until 1d.
+
+### SCOPE of next step (Plan)
+TDD plan over the design's 13 numbered changes (§3/§4): engine + collapse + md-links (libs) ·
+producer rewrite + capture (potential) · 4 MCP tools + read_file gate · SENT_TO_LAB + fold +
+advisor/report consumers · mig 018 passports/DOB + `libs/core/mrz.py` · mig 019 lab_partners swap
+(10 code + 9 test files catalogued in design §4.9) · mig lab/003 + `libs/lab_link` port ·
+brains (§4.11) · parser hardening (§4.12) · knowledge-sync (§4.13).
+
+### READ-FIRST (Plan session)
+1. The 1c design doc IN FULL (above) — the spec; §4.9 blast catalogue = ready Plan tasks.
+2. `libs/llm/engine/claude_process_manager.py` (`send(tool_context=…)`, `_build_options`) +
+   `libs/llm/mcp/{registry,server}.py` + `apps/lab/mcp_tools.py` — the tool/engine contracts.
+3. `apps/potential/flows/text_input_cli.py` — the busy/banner/run_once patterns the engine reuses.
+4. context7 FULL API sweep (owner rule): `claude_agent_sdk` options used by the engine, aiogram
+   `delete_messages`/edit semantics, `google-genai` (only if §4.12 touches call shape).
+
+### GOTCHAS (from the Design session — do not lose)
+- The `analyses_picker` docstring's «sub-treatment [🧪 Пересдача] button» is STALE — no such prod
+  caller; real callers of the deleted screens: `submenu_handler` + `program_choice`'s [❓ Другое]
+  + 3 `test_program_choice*.py` files.
+- `advisor_context.py:114` + `report/event_query.py` + `report/detailed_rows.py` filter
+  `ACTION_SCHEDULED(kind)` — MUST learn `SENT_TO_LAB` (design §4.6) or the brain can't see its own
+  dispatch in HISTORY and the funnel undercounts.
+- ✅-turn seatbelt verifies the DB/fold OUTCOME, not `ToolSignals` (signals = toast only).
+- `ToolContext.file_id` is CODE-supplied (dialog FSM `last_file_id`) — NEVER a model arg.
+- The engine's confirm detection = a structural sentinel (fixed at Plan from the brain-rules
+  draft) — never regex free text.
+- Spike artifacts on LAB: `others/spike_passport_vision.py` + results jsonl (git-ignored) — real
+  passport msg ids 747060/758716/746827 in `others/harvest/data/files/` for fixtures/acceptance.
+- mig 019 DELETEs `role='laboratory'` manager rows (dev/LAB only; prod has none); the
+  `managers.lab_id` COLUMN stays dead until a post-big-bang cleanup migration (database.md §19).
+
+### NEXT
+`NEXT:` **Conveyor-1c · Plan** (fresh session, `process.md` → `dev-plan`) →
+`docs/development/plans/2026-07-04-conduit-1c-producer-plan.md`. Plan asks the owner NOTHING.
 
 **Standing 1a owner-proposals** (in "## ⚠️ Owner — proposals" below) remain for 1d/pre-deploy: #1
 vision infra-error escalation (MUST before big-bang), #3 `FileRef.size`, #4 `DocumentFacts.unreadable()`
 factory, #7 PyCharm lint on the 1a+1b diff when IDE MCP is up, #9 stale `-m vision` bank tests, #10
-broader `libs/services/` doc-staleness. NEW from 1b Post-work: the `memory: bool` redundancy (Execute
-finding [3], type-designer-corroborated) — an optional owner cleanup when a later phase touches all
-three `build_*_config` builders + `libs/providers/vision.py`.
+broader `libs/services/` doc-staleness. From 1b Post-work: the `memory: bool` redundancy — CLOSED
+owner-authorized 2026-07-04 (`43342e95`). **NEW from 1c Design:** #11 `handlers.md §40` still names
+`short_ru/short_uz` as canonical WRITE keys — no production writer uses them any more (readers keep a
+legacy fallback); propose trimming the rule to `full_ru`/`full_uz` (owner-governed — propose only).
