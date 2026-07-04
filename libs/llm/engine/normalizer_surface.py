@@ -17,8 +17,10 @@ from libs.llm.engine.claude_pool import ClaudePool
 from libs.llm.engine.claude_process_manager import (
     DENY_ALL_FS,
     DENY_WRITE_EXEC,
+    MODEL_OPUS,
     ClaudeModel,
 )
+from libs.llm.engine.redis_session_store import Surface as MemoryNamespace
 from libs.models.enums import Surface
 
 
@@ -40,6 +42,10 @@ class SurfaceConfig:
     # Programmatic per-surface deny list (the per-bundle settings.json deny lists
     # were removed in the ai/ migration; see DENY_* in claude_process_manager).
     disallowed_tools: tuple[str, ...] = ()
+    # The RedisSessionStore namespace when memory=True (config-declares the
+    # surface's memory group). None for memory-less surfaces. Same closed set as
+    # the store's own `Surface` literal, so a typo can't split a manager's memory.
+    memory_namespace: MemoryNamespace | None = None
 
 
 SURFACES: dict[Surface, SurfaceConfig] = {}
@@ -91,5 +97,26 @@ def build_lab_operator_config(
         memory=False,
         model="opus",
         common=(messaging_path,) if messaging_path else (),
+        disallowed_tools=DENY_ALL_FS,
+    )
+
+
+def build_normalizer_config(
+    *, surface: Surface, brain_dir: str, claude_pool: ClaudePool
+) -> SurfaceConfig:
+    """The manager's normalizer surface (foundation §4/§5). Opus text reasoning;
+    per-UI-language output; no SDK built-ins (tool-less in 1b); MEMORY on — one
+    Redis session per manager-person, namespace "norm". Used for BOTH
+    MANAGER_ANALYSES (regular) and TREATMENT — identical wiring today; the two are
+    distinct surfaces so 1c can gate their tools apart."""
+    return SurfaceConfig(
+        surface=surface,
+        brain_dir=brain_dir,
+        output_language=None,      # per UI lang (normalizer flips ru/uz)
+        tools="",                  # no SDK built-ins
+        pool=claude_pool,          # == DEFAULT_POOL (behaviour preserved)
+        memory=True,
+        memory_namespace="norm",   # one memory per manager-person
+        model=MODEL_OPUS,          # named constant → the Opus lock stays greppable
         disallowed_tools=DENY_ALL_FS,
     )

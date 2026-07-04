@@ -80,3 +80,39 @@ def test_lab_operator_config_folds_messaging_and_denies_read() -> None:
     )
     assert cfg.common == ("/ai/common/rules/messaging.md",)
     assert "Read" in cfg.disallowed_tools
+
+
+def test_build_normalizer_config_shape_manager() -> None:
+    from libs.llm.engine.claude_process_manager import DENY_ALL_FS, MODEL_OPUS
+    from libs.llm.engine.normalizer_surface import build_normalizer_config
+
+    pool = ClaudePool("default", asyncio.Semaphore(2))
+    cfg = build_normalizer_config(
+        surface=Surface.MANAGER_ANALYSES, brain_dir="/srv/norm", claude_pool=pool
+    )
+    assert cfg.surface is Surface.MANAGER_ANALYSES
+    assert cfg.brain_dir == "/srv/norm"
+    assert cfg.pool is pool
+    assert cfg.memory is True
+    assert cfg.memory_namespace == "norm"
+    assert cfg.model == MODEL_OPUS
+    assert cfg.tools == ""
+    assert cfg.output_language is None
+    assert cfg.disallowed_tools == DENY_ALL_FS
+
+
+def test_build_normalizer_config_treatment_shares_norm_namespace() -> None:
+    from libs.llm.engine.normalizer_surface import build_normalizer_config
+
+    pool = ClaudePool("default", asyncio.Semaphore(2))
+    cfg = build_normalizer_config(
+        surface=Surface.TREATMENT, brain_dir="/srv/norm", claude_pool=pool
+    )
+    assert cfg.surface is Surface.TREATMENT
+    assert cfg.memory_namespace == "norm"  # one memory per manager-person
+
+
+def test_existing_configs_default_memory_namespace_to_none() -> None:
+    lab = ClaudePool("lab", asyncio.Semaphore(2))
+    cfg = build_document_reader_config(brain_dir="/d", lab_pool=lab)
+    assert cfg.memory_namespace is None  # memory-less surfaces keep the default
