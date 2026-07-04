@@ -62,6 +62,9 @@ Open the EXISTING file (do not recreate it):
 - Re-aim SCOPE / READ-FIRST / GOTCHAS / NEXT at the UPCOMING stage.
 - Keep prior LOCKED decisions; append any new ones.
 - Fold in everything you learned this session (especially GOTCHAS).
+- State the session's `docs/development/process-observations.md` count — how many lines this session
+  appended (see CLAUDE.md «Propose improvements»). An honest zero is allowed but must be STATED in
+  the hand-off, never silent.
 - Sync the backlog row's Status to the new `NEXT:`.
 
 ## Integrity rules (MANDATORY)

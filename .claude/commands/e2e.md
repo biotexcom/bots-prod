@@ -70,7 +70,7 @@ Each scenario test = one complete user journey, multiple assertions along the wa
 pytest tests/scenarios/ -x -v
 ```
 
-DB tests use `xdist_group("db")` marker — xdist groups them into one worker automatically.
+DB tests run fully parallel — per-worker Postgres databases (`testing.md` §1); no grouping markers.
 
 ### 6. Run all handler integration tests
 
@@ -108,6 +108,6 @@ Verify nothing broke.
 2. `ScenarioProvider` with real services + real repos for realistic flows
 3. One test = one complete user journey (multiple steps, multiple assertions OK)
 4. Test both happy path AND error paths (access denied, invalid input, empty data)
-5. DB tests must have `pytestmark = pytest.mark.xdist_group("db")` — xdist groups them into one worker
+5. E2E modules carry `pytestmark = [pytest.mark.asyncio(loop_scope="session"), pytest.mark.timeout(30)]` — NO `xdist_group` (per-worker DBs, `testing.md` §1/§19)
 6. If a flow step can't be tested due to missing mock_server support — flag it, don't skip
 7. After writing tests, run them and fix failures before reporting

@@ -165,16 +165,23 @@ Re-read the finished plan with fresh eyes (main context — no subagent); create
   `uv run python` / targeted pytest). "New module → ImportError" cases are exempt
   (trivially red). An already-green "failing" fixture teaches the executor a false lesson
   and voids the TDD step (proven same day: the parser-recovery fixtures already passed).
+- PATH-PIN: every path the plan cites (source, test, doc, fixture) is verified to EXIST
+  (`ls`/glob) OR explicitly marked «created by Task N». Unpinned paths send the executor
+  guessing (proven conduit-1c Plan 2026-07-04: 3 unpinned paths survived the first pass).
+- BLAST-GREP: any task that adds a DI dependency or changes a container graph enumerates ALL
+  construction sites found by grep (`make_async_container`, container test fixtures) — every
+  site gets a task line (proven conduit-1b Execute discovery C3b: two un-enumerated container
+  test files raised `GraphMissingFactoryError`).
 
 Fix every finding. Then append to the plan a `## Self-verify (gate — Plan)` block, one line per
 item (ALL of the above — including OBSERVABILITY, ERROR-SURFACING, GROUND-TRUTH, CROSS-REFS,
-RED-FIXTURES), PLUS a GEMINI-REVIEW line (below):
+RED-FIXTURES, PATH-PIN, BLAST-GREP), PLUS a GEMINI-REVIEW line (below):
 `- [x] CONSISTENCY: PASS — <proof>` or `- [N/A] CONSISTENCY: N/A — <reason>` (no item left
-`- [ ]`). That block is the evidence the gate ran; without it — or missing any of the SIX named
+`- [ ]`). That block is the evidence the gate ran; without it — or missing any of the EIGHT named
 gates (OBSERVABILITY / ERROR-SURFACING / GROUND-TRUTH / GEMINI-REVIEW / CROSS-REFS /
-RED-FIXTURES) — the plan is incomplete and
+RED-FIXTURES / PATH-PIN / BLAST-GREP) — the plan is incomplete and
 §8 must not start (a commit hook — `.claude/hooks/require-selfverify.sh` — enforces BOTH that the
-block is complete AND that all six are present).
+block is complete AND that all eight are present).
 
 Cross-vendor Gemini review — MANDATORY for a NON-TRIVIAL phase (per §1 triage; a TRIVIAL change may
 SKIP with a recorded reason). Run it ONCE at the END of self-review, BEFORE the hand-off — NEVER

@@ -63,6 +63,12 @@ name, never `.env` / secrets. Nothing changed → no-op. (Execute already commit
 task-by-task; this commits only what Post-work repaired.)
 
 ## 8. Close the phase (`dev-hand-off` owns the format)
+- Citation sweep BEFORE deleting (retro P5, 2026-07-04): for EACH file about to be deleted,
+  `grep -rn "<filename>"` across `docs/ .claude/ ai/ apps/ libs/` — repoint every hit (usually to
+  git log or the successor spec) in the same commit; a hit inside an owner-governed file →
+  owner-proposal, never silent (proven: DI §15 cited the deleted 1a design and rotted).
+  Record the evidence in the Step 8 ledger line as `citation-sweep: <files> → <hits repointed>` —
+  `dev-ledger-gate.sh` BLOCKS any commit deleting plan/hand-off docs without it.
 - DELETE the finished phase's plan + its hand-off file + its backlog row. The DESIGN is deleted
   only when its LAST phase finishes (a design shared by several phases survives until all are
   done); `git log` is the archive — no files kept for completed work.

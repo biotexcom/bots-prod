@@ -1,0 +1,31 @@
+# Process observations — accumulator
+
+Append-only log of dev-PROCESS friction and improvement ideas (rules, skills, commands, docs, cycle
+mechanics — NOT product bugs). Written AT THE MOMENT a trigger fires — never from memory at session
+end. Consumed by `/process-retro` (weekly or on accumulation). The pointer rule lives in `CLAUDE.md`
+«Propose improvements»; entries are PROPOSAL fuel only — the noticing session never acts on them.
+
+**How to write:** the moment a trigger fires, append ONE line under `## Log` and continue working:
+`- YYYY-MM-DD · <phase/context> · <trigger> · <what happened> · <fix idea (optional)>`
+
+**Triggers (write when ANY of these happens):**
+- **rule-unclear** — re-read a rule/skill twice because its wording is ambiguous
+- **rule-gap** — did something no rule covers (had to invent an approach)
+- **rule-conflict** — two rules contradict each other, or a rule contradicts the code
+- **gate-friction** — a hook/gate blocked legitimate work or needed a workaround
+- **third-repeat** — writing the same boilerplate a 3rd time (extraction / component-catalog candidate)
+- **plan-blindspot** — a test/check failed where the plan predicted nothing
+- **owner-correction** — the owner corrected the session (ALWAYS an entry, no exceptions)
+- **doc-miss** — searched the codebase >2 min for something a doc/spec should have stated
+- **out-of-scope-idea** — saw a better approach outside the current scope (record INSTEAD of doing)
+
+An honest zero is allowed — a substantial session with zero entries states that in its hand-off
+(silence is not allowed). Singles survive retros with a `seen:N` counter until a pattern forms.
+
+## Log
+- 2026-07-04 · retro (parked) · rule-conflict · hand-offs `cost-tracking.md` + `infra-ch-migration-vpn.md` are Russian while `dev-hand-off` mandates English-only artifacts (both seeded 2026-07-03 in one session, likely around the rule landing) · translate on each phase's next touch · seen:1
+- 2026-07-04 · retro-apply session · gate-friction · new `require-selfverify.sh` bypass guard pattern-matches «git add … git commit» INSIDE string literals of a Bash command (fired on an echo-payload test while a plan was dirty) — false-positive class; rare in real work but noisy for hook testing · if it recurs: match only command-initial positions or strip quoted segments · seen:1
+
+## Retro history
+(each `/process-retro` run appends: date · entries consumed · patterns found · proposals accepted/rejected)
+- 2026-07-04 · UNATTENDED weekly run · consumed 0 accumulator entries (file created same day — first retro; window = week via hand-off ⚠️-blocks + git log since 2026-06-27 + claude-mem) · 6 patterns kept (each adversarially refuted first) → report `2026-07-04.md` · 1 parked (seen:1) · **DECIDED same day: 6/6 accepted (100%)** — P1 stale xdist_group purged (testing.md §19 + test.md + e2e.md + 1c plan); P2 PATH-PIN + BLAST-GREP added to dev-plan §6 + REQUIRED_GATES (8 gates now; 1c plan got honest retroactive PASS lines); P3a combined `add&&commit` / `commit -a` bypass BLOCKED in require-selfverify.sh (all paths simulated: block=2, pass=0); P3b archive plan RENAMED `-archive.md` + hook-exempt + 4 refs repointed (NOT deleted — still consulted by backlog/conduit hand-off; P5's own sweep caught my delete recommendation as wrong); P4 no action — already fixed by parallel owner-authorized `4b2065cb` (65536 cap + raw-warning log + Gemini re-run 4/0 on 1c plan); P5 citation-sweep step added to dev-post-work §8 AND hook-enforced in dev-ledger-gate.sh (commit deleting plan/hand-off docs without `citation-sweep` ledger evidence → exit 2; simulated); P6 narrow «applied-sync» standing exception added to CLAUDE.md. Report deleted per lifecycle. Verification for next retro: P2/P3a/P5 = hooks fire correctly on real Plan/Post-work commits; P1 = grep xdist_group stays empty; P6 = registry rules ship rows same-change with hand-off lines

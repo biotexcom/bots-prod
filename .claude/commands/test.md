@@ -32,14 +32,14 @@ Follow rules from `.claude/rules/testing.md`:
 - Factories over copy-paste
 - `AsyncMock(spec=RealClass)`
 - Required cases: happy path, edge cases, error handling
-- **xdist**: DB test files (repos, scenarios, db_smoke) MUST have `pytestmark = pytest.mark.xdist_group("db")` at module level
+- **xdist**: NO `xdist_group` markers — per-worker DBs make DB tests fully parallel (`testing.md` §1)
 
 ## Step 4: Run Tests
 
 Determine run mode by test file location:
 
-All tests run via xdist (`-n auto --dist loadgroup` configured in pyproject.toml).
-DB tests are grouped into one worker via `xdist_group("db")` marker — no need for `-n 0`.
+All tests run via xdist (`-n auto --dist worksteal` configured in pyproject.toml).
+DB tests run fully parallel — every worker gets its own Postgres (`testing.md` §1); no grouping markers.
 
 ```bash
 pytest tests/services/test_<name>.py -x -v

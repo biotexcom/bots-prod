@@ -1,0 +1,12 @@
+# Saturday-morning trigger for process-retro.service. Repo copy — installed at
+# /etc/systemd/system/process-retro.timer. 05:00 UTC = 08:00 Tashkent / 08:00 Kyiv (summer).
+[Unit]
+Description=Run weekly process-retro every Saturday morning
+
+[Timer]
+OnCalendar=Sat *-*-* 05:00:00 UTC
+Persistent=true
+RandomizedDelaySec=300
+
+[Install]
+WantedBy=timers.target

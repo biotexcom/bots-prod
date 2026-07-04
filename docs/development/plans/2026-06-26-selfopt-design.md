@@ -382,3 +382,86 @@ Architecture/ops are solid; these are the genuine holes a fresh web check surfac
 - AlphaEvolve: https://deepmind.google/blog/alphaevolve-a-gemini-powered-coding-agent-for-designing-advanced-algorithms/
 - Splink (record linkage): https://moj-analytical-services.github.io/splink/index.html
 - Prior-art (multi-axis self-improving systems, 2026-06-27): Darwin Gödel Machine https://arxiv.org/abs/2505.22954 · SICA https://arxiv.org/abs/2504.15228 · OpenEvolve https://github.com/codelion/openevolve · self-evolving-agents survey https://arxiv.org/abs/2508.07407 · reward hacking https://arxiv.org/abs/2407.04549
+
+## 15. Decisions taken 2026-07-04 (discussion with Ruslan) — build order FLIPPED + process-retro
+
+### 15.1 First build = SELFOPT-bootstrap (night engine + code-health slices), Axis A SECOND
+The build order in §3 ("Axis A is the only first build") is REVERSED. The first build is the **night engine + an early, narrow Axis B** ("code-health watchman"): conductor → worktree worker → deterministic gates → branch `selfopt/*` → morning Telegram summary. Rationale: its judge is **deterministic** (ruff + mypy + full pytest) — no Langfuse, no DeepEval, no golden set, no calibration; the entire anti-Goodhart apparatus of §13.1 collapses to "re-run the gates". The engine is IDENTICAL to what Axis A needs, so it gets proven cheaply on ungameable work. **Axis A (normalizer answers) is unchanged in content and becomes the SECOND build**; its own bricks (§11: timings → Langfuse → judge → optimizer) join once the engine is trusted. The timings brick serves BOTH (perf slice + judge input).
+
+### 15.2 Slice catalog (the watchman's menu, priority order; one slice per night)
+1. **Typing ratchet (FIRST slice — simplest, ungameable):** counters `Any` (68 today) / `type: ignore` (62) / `cast` (5) in `apps/`+`libs/` may only go DOWN. `[tool.mypy]` (already `strict=true`) is frozen OUTSIDE the worktree; any candidate diff touching it = auto-reject (the frozen-judge rule of §7/§12 applied to config). Boundary `Any` (aiogram `**data`, JSONB) that is validated at the boundary is LEGITIMATE — the ratchet targets lazy `Any`, not honest I/O boundaries; `disallow_any_explicit` is explicitly NOT a goal.
+2. **Domain types:** `StrEnum`/`Literal`/`frozenset` over stringly-typed values and magic collections (pattern already in-repo: `_CALL_AFTER_DISPOSITIONS`, `ClassifiedError.category`).
+3. **Dead code + standardization** to existing `.claude/rules/*` (the rules are the judge).
+4. **DRY extraction to `libs/`** (telegram list/card/send skeletons, repos, redis, flows): gate = `/prove-pure-move` + full suite + mock-e2e; ONLY on nights when `master == main` (extractions touch many files — conflict risk with in-flight work).
+5. **LLM-readability + architecture — PROPOSAL-only.** The codebase is written/read mostly by Claude sessions → optimizing for LLM reading (file size, context locality, naming, doc freshness) is a real axis, but its judge is soft; night Claude never restructures on its own. Stack stays LOCKED per CLAUDE.md (unlocking = owner-gated Design decision, not a night PR).
+6. **Perf ("manager waits less"):** static async anti-patterns immediately (sequential awaits → `gather`, blocking calls in handlers, missing `fire_and_forget_*`, >500ms violations); MEASURED perf (before/after latency on replayed mock flows) unlocks only AFTER the timings brick; caching proposals gated hardest (staleness risk — proposal + analysis, not auto-merge).
+
+### 15.3 Component catalog (registry of reusable skeletons)
+A catalog skill: one line per reusable block (what · where in `libs/` · extension points · one example · "extend, don't copy"). Maintained BY the watchman — every extraction updates the catalog in the SAME PR; drift-lock test: every entry references an existing path. Daytime effect: `dev-plan` reads it → reuse-before-write becomes systematic instead of memory-dependent.
+
+### 15.4 Dev-skill reuse — no copies, a night mode instead
+The worker runs INSIDE a clinic-bot worktree → the repo's own `dev-*` skills + rules arrive automatically (they are tracked files). Night mode = an **unattended flag in the SAME skills** (single source, no forked copies that drift): every "ask the owner" fork becomes "decide conservatively + record the decision & why in the run report" — EXCEPT big forks (manager-facing behaviour, money, data) → **halt the slice** and ask in the morning summary. Light cycle (single night session) for mechanical slices; the full Design→Plan→Execute→Post-work with per-stage hand-offs for big slices (stage per night, hand-off = the baton). The optimizer's own `/root/optimizer/.claude/` stays slim and NEW (§12) — clinic-bot product rules are not copied there.
+
+### 15.5 100% tracking — how we verify the stages were REALLY done
+1. **Transcripts (raw, free):** Claude Code already records full session transcripts incl. thinking; the conductor archives them per run (`runs/<date>/transcripts/`) before cleanup.
+2. **Per-step ledgers + enforcement hooks** (the `/harden-skill` pattern, mandatory at night): a stage step passes only with an evidence link (file/test/diff line), not a checkmark; a mandatory non-empty "what I'm NOT sure about" step (an empty doubt list is itself a red flag).
+3. **Run journal** `runs/<date>.md`: slice, per-stage decisions, self-closed forks (chosen/rejected + why), doubts, deviations from the skill.
+4. **Conductor re-verifies** — re-runs gates itself, never trusts the worker's word; guard hooks checked.
+5. **Inspector (sampled):** a separate session cross-checks skill-requirements ↔ ledger ↔ transcript ↔ git history; mines transcripts for friction the session did not notice about itself (repeated greps, re-reads, retry loops).
+6. **Adversarial refuter:** a fresh-context session tries to REFUTE the worker's design/plan before Execute (self-review is always softer than external — proven in-repo by the Gemini cross-review of conduit-1c, 7 real findings). Strength order: refuter > evidence-ledger > thinking budget.
+
+### 15.6 Thinking budget (extended thinking tiers)
+`ultrathink` (max budget) for: Design, Plan, fork decisions, inspector, retro. Minimal for mechanical slices — deterministic gates catch what thinking would, and the budget bills the shared $200/mo pool.
+
+### 15.7 Process-retro — built NOW in the daytime project (2026-07-04, owner-authorized), ahead of SELFOPT
+The retro loop is implemented in clinic-bot immediately as the proving ground for the night version:
+- **Accumulator** `docs/development/process-observations.md` — append ONE line AT THE MOMENT a trigger fires (never recall-at-end); trigger taxonomy lives in the file (rule-unclear / rule-gap / rule-conflict / gate-friction / third-repeat / plan-blindspot / owner-correction / doc-miss / out-of-scope-idea).
+- **Command `process-retro`** (`.claude/commands/process-retro.md` — NOT owner-facing: invoked by the Saturday automation, by Claude itself when the accumulator hits ≥10 entries, or on ask; reworked from a skill 2026-07-04 per owner) — weekly (or on-accumulation): cluster entries + hand-offs + git log + claude-mem observations + sampled transcripts into PATTERNS; **five improvement dimensions: FIX · TIGHTEN (enforceable steps) · SHORTEN (cutting bloat IS an improvement — every loaded line costs time/attention) · SHARPEN (concrete wording + trigger-accurate descriptions) · SPEED (sessions finish in less time; evidence = time-burn from transcripts)**; a proposal needs **≥2–3 independent cases** (never single-incident tuning — the GEMINI-EVAL golden-set lesson; SHORTEN/SHARPEN may cite the text itself with exact before/after); **each retro re-verifies the PREVIOUS retro's applied changes** — friction not gone after 2 windows → revert-propose; ranked evidence-backed diffs to the owner; owner applies; two empty retros in a row → drop cadence. **Report lifecycle:** reports are transport, not archive — deleted once every item is decided (`Retro history` in the accumulator + git log = the archive; same ephemerality rule as designs/plans/hand-offs). **Retro self-grading:** acceptance rate + applied-changes-verification results recorded in `Retro history`; <1/3 accepted two runs in a row (or applied changes keep failing verification) → the retro command's own text becomes the improvement target; recursion terminates at the owner + outcome data — no checker-of-the-checker.
+- **Hand-off gate:** each stage states its observations count; an honest zero is allowed but must be stated, not silent.
+- **Hard breakages bypass retro** (broken hook/gate = a bug, fixed immediately on owner's ask).
+- Retro PROPOSES only — owner-governed rule unchanged. When SELFOPT-bootstrap ships, night `runs/` journals become one more retro input; the weekly retro is the same loop the night system will reuse.
+
+### 15.8 Auto-retro = the bootstrap's FIRST unattended workload (decided 2026-07-04, same discussion)
+Ruslan wants the retro fully self-running — he never launches it. Decision: the Saturday-morning
+auto-retro becomes **SELFOPT-bootstrap's first scheduled run** — it exercises the ENTIRE night engine
+(systemd timer → headless `claude -p` session → ledgered skill run → report → Telegram delivery →
+run journal + archived transcript) on the SAFEST possible workload: the retro is **read-mostly**
+(it reads observations/hand-offs/git log/transcripts and writes only a proposals report + accumulator
+bookkeeping — it does NOT touch code, rules, or skills). So the timer/headless/report machinery is
+proven for a few Saturdays before any code-editing night slice is enabled.
+- **Schedule:** Saturday morning (e.g. 09:00 Tashkent), systemd timer + the same interlocks (owner
+  switch, budget stop). `ultrathink` tier (§15.6).
+- **Hard verification of its own output:** before a proposal enters the report, an adversarial
+  refuter pass (fresh context) tries to kill it — evidence insufficient / pattern is really one
+  incident / diff would conflict with other rules → dropped or downgraded to "watch".
+- **Delivery:** proposals report → Telegram to Ruslan + saved under `docs/development/` (exact path
+  at bootstrap Design); consumed entries marked, `Retro history` line appended.
+- **Applying stays HUMAN.** Ruslan said «предлагал изменения» — autonomy covers RUNNING, not
+  APPLYING. An unattended process rewriting the skills/rules that steer it is the textbook
+  reward-hacking/self-modification hole (§7); the owner-governed rule survives automation. His
+  involvement shrinks to: read the Saturday report, say yes/no per item; a normal session applies
+  the approved diffs.
+- **Interim automation SHIPPED same day (2026-07-04, owner's explicit decision — supersedes the
+  earlier "wait for bootstrap" caution):** systemd timer `process-retro.timer` (Sat 05:00 UTC =
+  08:00 Tashkent, `Persistent=true`; unit files tracked in the repo's `optimizer/systemd/` —
+  owner decided the unattended tooling home is an IN-REPO `optimizer/` folder (dockerignored,
+  never in the prod image); whether the FULL bootstrap system stays in-repo or moves to the
+  separate `/root/optimizer` of §12 is settled at bootstrap Design — installed to
+  `/etc/systemd/system/`) → `optimizer/scripts/process_retro_weekly.sh` → headless `claude -p` with SCOPED
+  `--allowedTools` (NO skip-permissions; Bash limited to `git log/diff/show/status`, `ls`, `date`;
+  Skill/Read/Grep/Glob/Edit/Write/TodoWrite) and unattended overrides in the prompt: rule/skill
+  edits DISABLED, proposals-only report → `docs/development/retro-reports/<date>.md` (STRICTLY
+  English, owner summary on top), self-refute before reporting, accumulator bookkeeping only, NO
+  commits. `flock` + 90-min timeout + failure marker; stdout log → `others/retro/`. Telegram
+  notify via the dev `BOT_TOKEN` activates once `RETRO_TG_CHAT_ID` is set in `.env.test`.
+  Risk containment instead of the guard hooks: the tool scope physically cannot push/merge/deploy,
+  and applying proposals still requires the owner. Bootstrap later absorbs this run into
+  the optimizer project with the full interlocks.
+  **Hardened same day (owner directive + web-verified against code.claude.com/docs/en/headless):**
+  the launch prompt starts with `/process-retro` (a /command inside a `-p` prompt is officially
+  expanded); `--output-format json` → `.session_id` (failed run is resumable via
+  `claude -p --resume <id>`) + `.total_cost_usd` (cost lands in the report footer + Telegram line);
+  `--max-turns 150` runaway guard. The retro command also gained: MANDATORY hardening of every
+  applied discipline-reliant change in the same run (extend the hook / `/harden-skill` — offering
+  instead of doing is a defect), and acceptance-pattern learning (finding classes the owner
+  rejected ≥2× are demoted to «watch»; prior art: TerenceBristol/claude-improve).

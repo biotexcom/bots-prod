@@ -1,0 +1,12 @@
+# Weekly unattended process-retro (SELFOPT design §15.8). Repo copy — installed at
+# /etc/systemd/system/process-retro.service. After editing: cp + systemctl daemon-reload.
+[Unit]
+Description=Weekly unattended dev-process retro (clinic-bot)
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=root
+WorkingDirectory=/root/clinic-bot
+ExecStart=/root/clinic-bot/optimizer/scripts/process_retro_weekly.sh
+TimeoutStartSec=7200

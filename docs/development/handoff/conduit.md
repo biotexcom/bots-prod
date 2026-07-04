@@ -283,7 +283,7 @@ creds (deep panel + 8–14 min `gs://` clip + Claude-fallback path) — carry in
     19 stale references across 9 docs (system specs + the 2026-06-18 archive design) repointed to
     the real post-reorg paths (`libs/llm/engine/…`, `libs/topics/…`, `tests/libs/llm/engine/…`,
     `tests/libs/topics/…`); every target verified to exist. ONE exception: the ARCHIVE
-    `2026-06-25-medtrack-conduit-reuse-plan.md` keeps its 6 stale refs — the `require-selfverify.sh`
+    `2026-06-25-medtrack-conduit-reuse-plan-archive.md` (renamed per retro P3b 2026-07-04: `-archive.md` is hook-exempt, stale refs now fixable) — the `require-selfverify.sh`
     plan-gate hook blocks ANY commit touching a `*-plan.md` without a Self-verify block, and
     writing one into an archive doc would be gaming the gate. Owner options (his call): exempt
     archive docs in the hook / delete the archive (git log keeps it) / leave as-is.
