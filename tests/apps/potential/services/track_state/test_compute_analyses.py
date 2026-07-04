@@ -501,3 +501,80 @@ def test_doctor_reschedule_event_does_not_touch_analyses() -> None:
     assert result.kind == TrackBStageKind.ACTIVE
     assert result.appointment_date == date(2026, 5, 25)  # untouched
     assert result.extension_count == 0
+
+
+# --- SENT_TO_LAB (1c §4.6, plan C17): fold parity with ACTION_SCHEDULED ---
+
+
+def test_sent_to_lab_activates_like_action_scheduled() -> None:
+    events = [
+        _ev(
+            EventType.SENT_TO_LAB,
+            {
+                "send_id": 7,
+                "lab_id": 1,
+                "program": "surrogate",
+                "appointment_date": "2026-05-25",
+                "is_retake": False,
+                "passport_id": 3,
+                "full_ru": "отправила в лабораторию",
+                "full_uz": "",
+            },
+            ev_id=42,
+        )
+    ]
+    result = compute_analyses(events, now=_NOW)
+    via_scheduled = compute_analyses(
+        [
+            _ev(
+                EventType.ACTION_SCHEDULED,
+                {"kind": "analysis", "appointment_date": "2026-05-25"},
+                ev_id=42,
+            )
+        ],
+        now=_NOW,
+    )
+    assert result.kind == via_scheduled.kind == TrackBStageKind.ACTIVE
+    assert result.appointment_date == via_scheduled.appointment_date
+    assert result.appointment_event_id == via_scheduled.appointment_event_id == 42
+    assert result.is_retake is False
+    assert result.full_ru == "отправила в лабораторию"
+
+
+def test_sent_to_lab_chains_action_extended() -> None:
+    events = [
+        _ev(
+            EventType.SENT_TO_LAB,
+            {"appointment_date": "2026-05-25", "is_retake": False},
+            ev_id=1,
+        ),
+        _ev(
+            EventType.ACTION_EXTENDED,
+            {"previous_event_id": 1, "new_appointment_date": "2026-05-28"},
+            ev_id=2,
+        ),
+    ]
+    result = compute_analyses(events, now=_NOW)
+    assert result.kind == TrackBStageKind.ACTIVE
+    assert result.appointment_date == date(2026, 5, 28)
+    assert result.extension_count == 1
+    assert result.appointment_event_id == 2
+
+
+def test_sent_to_lab_closed_by_submission() -> None:
+    events = [
+        _ev(
+            EventType.SENT_TO_LAB,
+            {"appointment_date": "2026-05-25", "is_retake": True},
+            ev_id=1,
+        ),
+        _ev(
+            EventType.ANALYSIS_SUBMITTED,
+            {"previous_event_id": 1, "submitted_at": "2026-05-26"},
+            ev_id=2,
+        ),
+    ]
+    result = compute_analyses(events, now=_NOW)
+    assert result.kind == TrackBStageKind.CLOSED_SUCCESS
+    assert result.is_retake is True
+    assert result.submitted_at == date(2026, 5, 26)

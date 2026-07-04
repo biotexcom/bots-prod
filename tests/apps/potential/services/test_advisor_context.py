@@ -539,3 +539,37 @@ async def test_doctor_scope_keeps_medical_drops_routing() -> None:
     assert "coke" not in state
     assert "DIF" not in state
     assert "flight" not in state
+
+
+async def test_sent_to_lab_renders_english_with_quote() -> None:
+    events = [
+        _event(
+            id_=1,
+            event_type=EventType.SENT_TO_LAB,
+            payload={
+                "lab_id": 2,
+                "appointment_date": "2026-05-12",
+                "full_ru": "сдаёт завтра",
+            },
+            created_at=datetime(2026, 5, 2, tzinfo=UTC),
+        )
+    ]
+    builder = _builder_for(_card(events=events))
+    result = await builder.build_advisor_context(contact_id=1, telegram_id=42)
+    # A registered renderer, NOT the generic fallback — the brain reads this
+    # to see its own dispatch (design §4.5).
+    assert "analyses sent to lab (lab 2) for 2026-05-12 «сдаёт завтра»" in result
+
+
+async def test_contact_link_suspected_renders_named() -> None:
+    events = [
+        _event(
+            id_=1,
+            event_type=EventType.CONTACT_LINK_SUSPECTED,
+            payload={"other_contact_id": 55, "matched_on": ["passport_no", "dob"]},
+            created_at=datetime(2026, 5, 2, tzinfo=UTC),
+        )
+    ]
+    builder = _builder_for(_card(events=events))
+    result = await builder.build_advisor_context(contact_id=1, telegram_id=42)
+    assert "possible same person as contact 55 (matched: passport_no, dob)" in result

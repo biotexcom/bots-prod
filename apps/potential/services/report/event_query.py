@@ -72,7 +72,10 @@ def in_window(events: list[CandidateEvent], window: _Window) -> list[CandidateEv
 
 def scheduled(events: list[CandidateEvent], kind: ScheduledKind) -> bool:
     return any(
-        e.event_type == EventType.ACTION_SCHEDULED and e.payload.get("kind") == kind
+        (e.event_type == EventType.ACTION_SCHEDULED and e.payload.get("kind") == kind)
+        # 1c §4.6 (plan C18): a brain lab-dispatch starts the analyses stage —
+        # the funnel must count it or brain-sent girls disappear from the report.
+        or (kind == "analysis" and e.event_type == EventType.SENT_TO_LAB)
         for e in events
     )
 

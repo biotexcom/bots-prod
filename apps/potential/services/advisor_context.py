@@ -149,6 +149,16 @@ _EVENT_RENDERERS: dict[EventType, Callable[[CandidateEvent, dict[str, Any]], str
     EventType.CONTACT_REASSIGNED: lambda ev, p: (
         f"transferred to manager {p.get('to_manager_name', '?')}"
     ),
+    # 1c §4.5: registered renderers, NOT the generic fallback — the brain
+    # reads HISTORY to see its own dispatch and any suspected identity link.
+    EventType.SENT_TO_LAB: lambda ev, p: (
+        f"analyses sent to lab (lab {p.get('lab_id', '?')}) "
+        f"for {p.get('appointment_date', '?')}{_q(p)}"
+    ),
+    EventType.CONTACT_LINK_SUSPECTED: lambda ev, p: (
+        f"possible same person as contact {p.get('other_contact_id', '?')} "
+        f"(matched: {', '.join(p.get('matched_on', []) or ['?'])})"
+    ),
 }
 
 

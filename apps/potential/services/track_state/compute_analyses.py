@@ -49,6 +49,25 @@ def compute_analyses(
             )
             logger.debug("analyses_scheduled", event_id=ev.id, contact_id=ev.contact_id)
 
+        elif et == EventType.SENT_TO_LAB:
+            # 1c §4.6 (plan C17): the brain's lab dispatch activates the stage
+            # exactly like ACTION_SCHEDULED(kind=analysis) — same chain anchor,
+            # so the transitional 🟢/📅/❌ flows keep chaining untouched. Plus
+            # the brain-composed full_ru/full_uz for the sub-card accordion.
+            appointment_event_id = ev.id
+            chain.start(ev.id)
+            state = AnalysesState(
+                kind=TrackBStageKind.ACTIVE,
+                appointment_date=parse_iso_date(str(p["appointment_date"])),
+                appointment_event_id=ev.id,
+                is_retake=bool(p.get("is_retake", False)),
+                full_ru=str(p.get("full_ru", "")),
+                full_uz=str(p.get("full_uz", "")),
+            )
+            logger.debug(
+                "analyses_sent_to_lab", event_id=ev.id, contact_id=ev.contact_id
+            )
+
         elif et == EventType.ACTION_EXTENDED:
             prev = p.get("previous_event_id")
             if not chain.accepts(prev):

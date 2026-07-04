@@ -54,3 +54,10 @@ def test_resolve_and_parse_date() -> None:
     assert eq.parse_date("2026-06-05") == date(2026, 6, 5)
     assert eq.parse_date("nonsense") is None
     assert eq.resolve_date({"appointment_date": "2026-06-05"}) == date(2026, 6, 5)
+
+
+def test_scheduled_analysis_counts_sent_to_lab() -> None:
+    # 1c §4.6 / plan C18: the funnel must not undercount brain dispatches.
+    evs = [_ev(EventType.SENT_TO_LAB, {"appointment_date": "2026-06-07"})]
+    assert eq.scheduled(evs, "analysis") is True
+    assert eq.scheduled(evs, "treatment") is False

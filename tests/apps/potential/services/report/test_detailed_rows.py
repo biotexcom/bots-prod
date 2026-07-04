@@ -452,3 +452,44 @@ def test_rejected_and_not_joined_program_render_no_extra_row(
         evs = [*base, _ev(2, et, {}, 6)]
         rows = build_detail_rows(contact, evs, now=date(2026, 6, 15))
         assert len(rows) == len(rows_base)
+
+
+def test_sent_to_lab_opens_analyses_block(
+    make_report_contact: Callable[..., ReportContactRow],
+) -> None:
+    # 1c §4.6 / plan C18: SENT_TO_LAB opens the ANALYSES block like
+    # ACTION_SCHEDULED(kind=analysis) — due from appointment_date.
+    contact = make_report_contact(id=9, name="Зухра")
+    events = [
+        _ev(1, EventType.ADDED_TO_PIPELINE, {"disposition": "wants_program"}, 1),
+        _ev(
+            2,
+            EventType.SENT_TO_LAB,
+            {"appointment_date": "2026-06-20", "is_retake": False, "lab_id": 1},
+            2,
+        ),
+    ]
+    rows = build_detail_rows(contact, events, now=date(2026, 6, 15))
+    analyses = next(r for r in rows if r.action.startswith("🧪"))
+    assert "20.06" in analyses.due
+
+
+def test_sent_to_lab_retake_labels_repeat(
+    make_report_contact: Callable[..., ReportContactRow],
+) -> None:
+    contact = make_report_contact(id=10, name="Зухра")
+    plain = build_detail_rows(
+        contact,
+        [
+            _ev(1, EventType.ADDED_TO_PIPELINE, {}, 1),
+            _ev(
+                2,
+                EventType.SENT_TO_LAB,
+                {"appointment_date": "2026-06-20", "is_retake": True},
+                2,
+            ),
+        ],
+        now=date(2026, 6, 15),
+    )
+    analyses = next(r for r in plain if r.action.startswith("🧪"))
+    assert "повтор" in analyses.action  # action_label(repeat=True)

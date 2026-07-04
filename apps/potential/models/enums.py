@@ -30,6 +30,11 @@ class EventType(StrEnum):
     FLOWN = "flown"
     NOT_FLOWN = "not_flown"
     FLIGHT_RESCHEDULED = "flight_rescheduled"
+    # Conduit-1c producer (foundation §9 names): the brain dispatched the girl
+    # to a lab (fold parity with ACTION_SCHEDULED(kind=analysis)), and the
+    # append-only "possible same person" identity link.
+    SENT_TO_LAB = "sent_to_lab"
+    CONTACT_LINK_SUSPECTED = "contact_link_suspected"
     # Administrative: ReassignService hands a contact to another manager. Written
     # by reassign_service; carried so the event reader can coerce it (a roster
     # fold that includes a reassigned contact must not crash). Not a track action.

@@ -259,6 +259,21 @@ def build_detail_rows(
                     ev.id,
                 )
 
+        elif et == EventType.SENT_TO_LAB:
+            # 1c §4.6 (plan C18): a brain lab-dispatch opens the ANALYSES block
+            # exactly like ACTION_SCHEDULED(kind=analysis).
+            _open(
+                ActionIcon.ANALYSES,
+                _Line(
+                    action=action_label(
+                        ActionIcon.ANALYSES, repeat=bool(p.get("is_retake"))
+                    ),
+                    created=_fmt(created),
+                    due=_fmt(eq.parse_date(p.get("appointment_date"))),
+                ),
+                ev.id,
+            )
+
         elif et == EventType.ACTION_EXTENDED:
             icon = event_stage.get(int(p.get("previous_event_id", 0)))
             if icon is not None:
