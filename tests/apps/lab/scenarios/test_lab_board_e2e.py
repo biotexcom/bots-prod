@@ -99,7 +99,7 @@ async def test_access_denied_for_non_operator(
     lab_e2e_bot: MockTelegramBot, test_pool: asyncpg.Pool
 ) -> None:
     sid = await _create_send(lab_e2e_bot, LabProgram.DONOR)
-    # Feed a callback from an intruder (not the laboratory operator).
+    # Feed a callback from an intruder (not the whitelisted operator).
     from aiogram.types import (
         CallbackQuery,
         Chat,

@@ -33,9 +33,10 @@ class TestManagerRole:
         with pytest.raises(ValueError, match="invalid"):
             ManagerRole("invalid")
 
-    def test_has_exactly_five_members(self) -> None:
-        # OWNER / MANAGER / TRAINEE / ACCOUNTANT / LABORATORY (MED0 D7).
-        assert len(ManagerRole) == 5
+    def test_has_exactly_four_members(self) -> None:
+        # OWNER / MANAGER / TRAINEE / ACCOUNTANT (LABORATORY retired 1c §4.9 —
+        # lab operators are whitelist rows, not managers).
+        assert len(ManagerRole) == 4
 
 
 class TestBloodType:
@@ -121,14 +122,14 @@ class TestPrimaryPhoneInLibs:
         assert primary_phone([]) == ""
 
 
-# ---- MED0 D7/D2: Surface enum + LABORATORY role --------------------------------
+# ---- MED0 D7/D2: Surface enum + retired LABORATORY role --------------------------------
 
 
-def test_laboratory_role_value() -> None:
+def test_laboratory_role_retired() -> None:
+    # 1c §4.9: the role is GONE — a stale 'laboratory' string must fail loud.
     from libs.models.enums import ManagerRole
 
-    assert ManagerRole.LABORATORY.value == "laboratory"
-    assert ManagerRole("laboratory") is ManagerRole.LABORATORY
+    assert "laboratory" not in {r.value for r in ManagerRole}
 
 
 def test_surface_members() -> None:

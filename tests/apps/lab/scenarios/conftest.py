@@ -3,8 +3,8 @@
 Boots the production `create_dp` against a `MockTelegramBot` in supergroup mode,
 discovering ONLY the lab router (the surface under test) plus the call_bot
 ManagerProvider (the guard resolves `ManagerAuthChecker`). Settings are
-overridden so `LAB__` binds the mock group/topic and a `laboratory` operator is
-seeded. Only external boundaries (Pool, Bot, Redis, Settings, Storage) are
+overridden; the lab_partners row binds the mock group/topic and the operator
+is whitelisted in lab_partner_operators (1c §4.9). Only external boundaries (Pool, Bot, Redis, Settings, Storage) are
 overridden — every lab service/repository stays real.
 """
 
@@ -84,18 +84,6 @@ async def lab_e2e_bot(
 ) -> AsyncIterator[MockTelegramBot]:
     del cleanup_pg, cleanup_lab
 
-    # Seed the laboratory operator bound to this lab (so the guard admits it).
-    await create_test_manager_pg(
-        test_pool,
-        telegram_id=OPERATOR_ID,
-        pseudonym="Lab Operator",
-        role="laboratory",
-    )
-    await test_pool.execute(
-        "UPDATE call_bot.managers SET lab_id=$2 WHERE telegram_id=$1",
-        OPERATOR_ID,
-        LAB_ID,
-    )
 
     # 1c §4.9: the registry is DB-backed — seed the lab_partners row this
     # scenario container reads at startup (identity left the `.env` block).
@@ -115,6 +103,15 @@ async def lab_e2e_bot(
         LAB_ID,
         GROUP_ID,
         BOARD_TOPIC_ID,
+    )
+    # Whitelist the operator (1c §4.9 — no managers row for lab operators).
+    await test_pool.execute(
+        """
+        INSERT INTO call_bot.lab_partner_operators (lab_id, telegram_id)
+        VALUES ($1, $2)
+        """,
+        LAB_ID,
+        OPERATOR_ID,
     )
 
     get_settings.cache_clear()

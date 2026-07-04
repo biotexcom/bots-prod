@@ -47,9 +47,12 @@ class ToolContext:
     `ToolSignals()` by default), so a tool/handler never branches on `None`."""
 
     telegram_id: int
-    role: ManagerRole
     bot: Bot
     container: AsyncContainer
+    # None = a surface-authenticated caller with NO managers row (a whitelisted
+    # lab operator, 1c §4.9/C3) — role-gated tools stay invisible to it. The QA
+    # path always passes a real role.
+    role: ManagerRole | None = None
     signals: ToolSignals = field(default_factory=ToolSignals)
     # Second gate axis (design §5): which BRAIN is running. None = the QA path
     # (role-gated). A conduit surface sets it; the gate then checks `surfaces`.

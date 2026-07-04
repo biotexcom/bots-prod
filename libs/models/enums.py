@@ -10,9 +10,6 @@ class ManagerRole(StrEnum):
     MANAGER = "manager"
     TRAINEE = "trainee"
     ACCOUNTANT = "accountant"
-    # Lab operator — an EXTERNAL partner authorized on the bot with ZERO manager
-    # powers; bounded to one lab via managers.lab_id + TopicGroupGuard (design §8).
-    LABORATORY = "laboratory"
 
 
 class Surface(StrEnum):

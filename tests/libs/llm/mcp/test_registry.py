@@ -90,7 +90,7 @@ def test_tool_context_file_kind_defaults_none_and_is_settable(
     assert make_tool_context().file_kind is None
     ctx = ToolContext(
         telegram_id=1,
-        role=ManagerRole.LABORATORY,
+        role=None,
         bot=MagicMock(),
         container=MagicMock(),
         surface=Surface.LAB_OPERATOR,

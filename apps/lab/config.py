@@ -2,8 +2,8 @@
 
 The registry is DB-backed (`call_bot.lab_partners`, `LabProvider.registry`
 builds it at startup — adding a lab = an INSERT + restart, no deploy). The old
-`.env` `LAB__` identity block and `libs/core/lab_registry.py` are gone; only
-lab code uses this dataclass, so it lives in-project."""
+`.env` `LAB__` identity block and the libs-level registry module are gone;
+only lab code uses this dataclass, so it lives in-project."""
 
 from __future__ import annotations
 

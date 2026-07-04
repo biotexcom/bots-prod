@@ -38,7 +38,7 @@ from apps.lab.models.enums import FileVerdict, LabEventType
 from apps.lab.services.slotting import SlottingInput, apply_slotting, is_complete
 from libs.core.timezone import business_today, now_tashkent
 from libs.llm.mcp.registry import ToolContext
-from libs.models.enums import FileSource, ManagerRole, Surface
+from libs.models.enums import FileSource, Surface
 from libs.templates.claude_banners import ClaudeBannerTemplates, log_claude_error
 from libs.vision.frames import VideoExtractError
 
@@ -422,7 +422,7 @@ class LabIntakeService:
         prompt = _build_prompt(await self._send(send_id), snapshot, file_kind, file_id)
         ctx = ToolContext(
             telegram_id=operator_id,
-            role=ManagerRole.LABORATORY,
+            role=None,
             bot=self._bot,
             container=self._container,
             surface=Surface.LAB_OPERATOR,

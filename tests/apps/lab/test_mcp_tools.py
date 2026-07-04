@@ -29,7 +29,7 @@ async def test_record_analysis_calls_service_and_returns_verdict() -> None:
     container.get.return_value = svc
     ctx = ToolContext(
         telegram_id=5,
-        role=ManagerRole.LABORATORY,
+        role=None,
         bot=AsyncMock(),
         container=container,
         surface=Surface.LAB_OPERATOR,
@@ -68,7 +68,7 @@ async def test_mark_collected_calls_service() -> None:
     container.get.return_value = svc
     ctx = ToolContext(
         telegram_id=9,
-        role=ManagerRole.LABORATORY,
+        role=None,
         bot=AsyncMock(),
         container=container,
         surface=Surface.LAB_OPERATOR,
@@ -101,7 +101,7 @@ async def test_record_analysis_threads_is_ultrasound() -> None:
     container.get.return_value = svc
     ctx = ToolContext(
         telegram_id=5,
-        role=ManagerRole.LABORATORY,
+        role=None,
         bot=AsyncMock(),
         container=container,
         surface=Surface.LAB_OPERATOR,
@@ -148,7 +148,7 @@ async def test_record_analysis_omitted_is_ultrasound_parsed_as_none() -> None:
     container.get.return_value = svc
     ctx = ToolContext(
         telegram_id=5,
-        role=ManagerRole.LABORATORY,
+        role=None,
         bot=AsyncMock(),
         container=container,
         surface=Surface.LAB_OPERATOR,
@@ -196,7 +196,7 @@ async def test_record_analysis_threads_file_kind_from_ctx(kind: str | None) -> N
     container.get.return_value = svc
     ctx = ToolContext(
         telegram_id=5,
-        role=ManagerRole.LABORATORY,
+        role=None,
         bot=AsyncMock(),
         container=container,
         surface=Surface.LAB_OPERATOR,

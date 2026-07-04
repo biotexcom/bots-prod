@@ -39,7 +39,7 @@ async def test_read_file_run_resolves_service_from_container(
         doc_type="analysis_form", fields={"hemoglobin": "120"}, parse_ok=True, raw="{}"
     )
     ctx = make_tool_context(
-        role=ManagerRole.LABORATORY, surface=Surface.LAB_OPERATOR, file_id="F1"
+        role=None, surface=Surface.LAB_OPERATOR, file_id="F1"
     )
     assert isinstance(ctx.container, MagicMock)  # conftest builds a MagicMock container
     ctx.container.get = AsyncMock(return_value=svc)
@@ -71,7 +71,7 @@ async def test_read_file_defaults_surface_to_document_reader_when_absent(
     svc.read.return_value = DocumentFacts(
         doc_type="analysis_form", fields={}, parse_ok=True, raw="{}"
     )
-    ctx = make_tool_context(role=ManagerRole.LABORATORY, surface=None, file_id="F1")
+    ctx = make_tool_context(role=None, surface=None, file_id="F1")
     assert isinstance(ctx.container, MagicMock)
     ctx.container.get = AsyncMock(return_value=svc)
 

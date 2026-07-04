@@ -24,7 +24,7 @@ def _tool_visible(tool: AssistantTool, ctx: ToolContext) -> bool:
     (surfaces=∅) is invisible under any foreign surface."""
     if ctx.surface is not None:
         return ctx.surface in tool.surfaces
-    return ctx.role in tool.roles
+    return ctx.role is not None and ctx.role in tool.roles
 
 
 def build_assistant_server(
@@ -53,7 +53,7 @@ def build_assistant_server(
                 logger.warning(
                     "mcp_tool_denied",
                     tool=_at.name,
-                    role=_ctx.role.value,
+                    role=_ctx.role.value if _ctx.role else None,
                     surface=_ctx.surface.value if _ctx.surface is not None else None,
                 )
                 return {
@@ -70,7 +70,8 @@ def build_assistant_server(
                 # the crash ourselves before returning the error result
                 # (error-handling.md §3 / logging.md §5: no silent bot failure).
                 logger.exception(
-                    "mcp_tool_crashed", tool=_at.name, role=_ctx.role.value
+                    "mcp_tool_crashed", tool=_at.name,
+                    role=_ctx.role.value if _ctx.role else None
                 )
                 return {
                     "content": [

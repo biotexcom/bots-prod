@@ -98,30 +98,5 @@ class TestManagerModel:
             m.pseudonym = "Changed"  # type: ignore[misc]
 
 
-# ---- MED0 D7: lab_id field -----------------------------------------------------
-
-
-def _mk_lab(**kw: object) -> Manager:
-    from datetime import datetime
-
-    from libs.models.enums import ManagerRole
-    from libs.models.manager import Manager
-
-    base: dict[str, object] = {
-        "id": 1,
-        "telegram_id": 10,
-        "pseudonym": "X",
-        "role": ManagerRole.LABORATORY,
-        "is_active": True,
-        "created_at": datetime(2026, 1, 1),
-    }
-    base.update(kw)
-    return Manager.model_validate(base)
-
-
-def test_manager_lab_id_defaults_none() -> None:
-    assert _mk_lab().lab_id is None
-
-
-def test_manager_round_trips_lab_id() -> None:
-    assert _mk_lab(lab_id=42).lab_id == 42
+# ---- 1c §4.9: the LABORATORY role + Manager.lab_id are retired (operators
+# live in call_bot.lab_partner_operators, not managers). No lab fields remain.

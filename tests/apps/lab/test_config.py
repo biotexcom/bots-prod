@@ -1,5 +1,5 @@
 """registry_from_partners — lab_partners rows → in-process LabConfig registry
-(1c §4.9; replaces the deleted `.env`-driven build_lab_registry)."""
+(1c §4.9; replaces the deleted `.env`-driven registry builder)."""
 
 from __future__ import annotations
 

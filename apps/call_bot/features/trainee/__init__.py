@@ -45,8 +45,8 @@ def setup(content_mw: ContentFilterMiddleware | None = None) -> Router:
     # assistant (handlers/start.py — `qa_handler.enter()`). A denying outer
     # middleware swallows the update (returns None, not UNHANDLED) and this router
     # runs first (PRIORITY -1), so excluding OWNER here blocks the owner's /start
-    # from ever reaching its own delegating handler. MANAGER/ACCOUNTANT/LABORATORY
-    # stay out — the MED0 #1 lab-operator leak fix is preserved.
+    # from ever reaching its own delegating handler. MANAGER/ACCOUNTANT stay out
+    # (lab operators have no managers row at all since 1c §4.9).
     access_mw = ManagerAccessMiddleware(
         no_access_text=ManagerAccessTemplates.no_access,
         deactivated_text=ManagerAccessTemplates.deactivated,
