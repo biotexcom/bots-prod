@@ -51,5 +51,5 @@ async def test_read_file_run_resolves_service_from_container(
     assert "is_error" not in result
     # The tool forwards the code-supplied file_id + surface to the service (D1).
     assert svc.read.call_args.kwargs["file_id"] == "F1"
-    assert svc.read.call_args.kwargs["surface"] == "lab_operator"
+    assert svc.read.call_args.kwargs["surface"] is Surface.LAB_OPERATOR
     clear_registry()

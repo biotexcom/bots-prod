@@ -22,7 +22,7 @@ from google.api_core.exceptions import GoogleAPIError
 from google.auth.exceptions import GoogleAuthError
 
 from libs.llm.engine.document_reader import DocumentFacts, parse_document_reply
-from libs.models.enums import LlmProvider
+from libs.models.enums import LlmProvider, Surface
 from libs.vision.frames import VideoExtractError, extract_montage
 
 if TYPE_CHECKING:
@@ -47,7 +47,7 @@ class ClaudeVisionReader:
         prompt: str,
         telegram_id: int,
         contact_id: int | None,
-        surface: str,
+        surface: Surface,
     ) -> DocumentFacts:
         logger.info(
             "vision_claude_started",

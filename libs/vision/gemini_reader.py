@@ -21,7 +21,7 @@ from google.genai import errors, types
 
 from libs.llm.engine.document_reader import DocumentFacts, parse_document_reply
 from libs.llm.gemini.cost import usage_to_cost
-from libs.models.enums import LlmProvider
+from libs.models.enums import LlmProvider, Surface
 
 if TYPE_CHECKING:
     from google.genai import Client
@@ -112,7 +112,7 @@ class GeminiVisionReader:
         prompt: str,
         telegram_id: int,
         contact_id: int | None,
-        surface: str,
+        surface: Surface,
     ) -> DocumentFacts:
         logger.info(
             "vision_gemini_started",
@@ -184,7 +184,7 @@ class GeminiVisionReader:
         return facts
 
     async def _record_usage(
-        self, resp: object, *, contact_id: int | None, surface: str
+        self, resp: object, *, contact_id: int | None, surface: Surface
     ) -> None:
         usage = getattr(resp, "usage_metadata", None)
         breakdown = usage_to_cost(usage, self._model)

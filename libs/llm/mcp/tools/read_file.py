@@ -45,7 +45,7 @@ async def _run(args: dict[str, Any], ctx: ToolContext) -> ToolResult:
         telegram_id=ctx.telegram_id,
         prompt=str(args.get("prompt", "")),
         file_id=ctx.file_id,
-        surface=ctx.surface.value if ctx.surface else "document_reader",
+        surface=ctx.surface or Surface.DOCUMENT_READER,
     )
     return {
         "content": [

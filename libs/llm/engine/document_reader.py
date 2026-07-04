@@ -26,6 +26,7 @@ from libs.vision.reader import FileRef
 
 if TYPE_CHECKING:
     from libs.files.repo import FilesRepository
+    from libs.models.enums import Surface
     from libs.vision.reader import VisionReader
 
 logger = structlog.get_logger(__name__)
@@ -106,7 +107,7 @@ class DocumentReaderService:
         self._files_repo = files_repo
 
     async def read(
-        self, *, telegram_id: int, prompt: str, file_id: str | None, surface: str
+        self, *, telegram_id: int, prompt: str, file_id: str | None, surface: Surface
     ) -> DocumentFacts:
         # design §10: NEVER log raw bytes; log a facts summary + parse flag.
         logger.info("document_read_started", tid=telegram_id, surface=surface)

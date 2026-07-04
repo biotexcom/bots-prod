@@ -9,6 +9,7 @@ from unittest.mock import AsyncMock
 import pytest
 
 from libs.llm.engine.claude_process_manager import ClaudeProcessManager, StreamEvent
+from libs.models.enums import Surface
 from libs.vision.claude_reader import ClaudeVisionReader
 from libs.vision.reader import FileRef
 
@@ -28,7 +29,7 @@ async def test_claude_fallback_reads_via_process_manager(tmp_path: Path) -> None
         prompt="read",
         telegram_id=1,
         contact_id=None,
-        surface="lab_operator",
+        surface=Surface.LAB_OPERATOR,
     )
     assert facts.doc_type == "passport"
     # Claude usage is NOT tracked — only Gemini writes llm_usage (owner, 2026-07-03).
@@ -57,7 +58,7 @@ async def test_claude_fallback_montages_video(
         prompt="read",
         telegram_id=1,
         contact_id=None,
-        surface="lab_operator",
+        surface=Surface.LAB_OPERATOR,
     )
     assert facts.doc_type == "ultrasound"
 
@@ -75,7 +76,7 @@ async def test_claude_fallback_downloads_when_no_local_path(tmp_path: Path) -> N
         prompt="read",
         telegram_id=1,
         contact_id=None,
-        surface="lab_operator",
+        surface=Surface.LAB_OPERATOR,
     )
     blob.download.assert_awaited_once()
     assert facts.doc_type == "conclusion"
@@ -92,7 +93,7 @@ async def test_claude_fallback_no_source_is_unreadable() -> None:
         prompt="read",
         telegram_id=1,
         contact_id=None,
-        surface="lab_operator",
+        surface=Surface.LAB_OPERATOR,
     )
     assert facts.doc_type == "unreadable"
     assert facts.parse_ok is False
@@ -113,7 +114,7 @@ async def test_claude_fallback_gcs_download_error_is_unreadable() -> None:
         prompt="read",
         telegram_id=1,
         contact_id=None,
-        surface="lab_operator",
+        surface=Surface.LAB_OPERATOR,
     )
     assert facts.doc_type == "unreadable"
     assert facts.parse_ok is False
@@ -135,7 +136,7 @@ async def test_claude_fallback_stream_error_is_unreadable(tmp_path: Path) -> Non
         prompt="read",
         telegram_id=1,
         contact_id=None,
-        surface="lab_operator",
+        surface=Surface.LAB_OPERATOR,
     )
     assert facts.doc_type == "unreadable"
     assert facts.parse_ok is False

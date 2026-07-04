@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from unittest.mock import AsyncMock, MagicMock
 
+from libs.models.enums import Surface
 from libs.vision.gemini_reader import GeminiVisionReader
 from libs.vision.reader import FileRef
 
@@ -40,7 +41,7 @@ async def test_gemini_read_parses_and_records_usage() -> None:
         prompt="read",
         telegram_id=1,
         contact_id=7,
-        surface="lab_operator",
+        surface=Surface.LAB_OPERATOR,
     )
     assert facts.parse_ok
     assert facts.doc_type == "analysis_form"
@@ -70,7 +71,7 @@ async def test_gemini_safety_settings_are_off_not_block_none() -> None:
         prompt="read",
         telegram_id=1,
         contact_id=None,
-        surface="lab_operator",
+        surface=Surface.LAB_OPERATOR,
     )
     config = client.aio.models.generate_content.call_args.kwargs["config"]
     settings = config.safety_settings
@@ -92,7 +93,7 @@ async def test_gemini_no_gs_uri_returns_unreadable_without_calling_model() -> No
         prompt="x",
         telegram_id=1,
         contact_id=None,
-        surface="lab_operator",
+        surface=Surface.LAB_OPERATOR,
     )
     assert facts.doc_type == "unreadable"
     assert facts.parse_ok is False
@@ -111,7 +112,7 @@ async def test_gemini_safety_finish_returns_unreadable_signal() -> None:
         prompt="x",
         telegram_id=1,
         contact_id=None,
-        surface="lab_operator",
+        surface=Surface.LAB_OPERATOR,
     )
     assert facts.doc_type == "unreadable"
     assert facts.parse_ok is False
@@ -134,7 +135,7 @@ async def test_gemini_prompt_feedback_block_is_unreadable() -> None:
         prompt="x",
         telegram_id=1,
         contact_id=None,
-        surface="lab_operator",
+        surface=Surface.LAB_OPERATOR,
     )
     assert facts.doc_type == "unreadable"
 
@@ -153,7 +154,7 @@ async def test_gemini_empty_candidates_returns_unreadable() -> None:
         prompt="x",
         telegram_id=1,
         contact_id=None,
-        surface="lab_operator",
+        surface=Surface.LAB_OPERATOR,
     )
     assert facts.doc_type == "unreadable"
 
@@ -172,7 +173,7 @@ async def test_gemini_api_error_returns_unreadable_signal() -> None:
         prompt="x",
         telegram_id=1,
         contact_id=None,
-        surface="lab_operator",
+        surface=Surface.LAB_OPERATOR,
     )
     assert facts.doc_type == "unreadable"
     # No response → no usage_metadata → NO llm_usage row (the "no-response → no-row"

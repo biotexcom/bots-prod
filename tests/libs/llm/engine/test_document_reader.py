@@ -10,17 +10,18 @@ from libs.llm.engine.document_reader import (
     DocumentReaderService,
     parse_document_reply,
 )
+from libs.models.enums import FileCategory, FileSource, Surface
 
 _BASE_RECORD = FileRecord(
     id=1,
     contact_id=None,
-    category="unclassified",
+    category=FileCategory.UNCLASSIFIED,
     telegram_file_id="F",
     gs_uri="gs://b/k",
     content_hash="h",
     mime="image/jpeg",
     size_bytes=1,
-    source="lab",
+    source=FileSource.LAB,
     created_by=1,
 )
 
@@ -98,7 +99,7 @@ async def test_read_resolves_fileref_and_uses_primary() -> None:
     fallback = _reader(DocumentFacts(doc_type="unreadable"))
     svc = DocumentReaderService(primary=primary, fallback=fallback, files_repo=files)
     facts = await svc.read(
-        telegram_id=1, prompt="x", file_id="F1", surface="lab_operator"
+        telegram_id=1, prompt="x", file_id="F1", surface=Surface.LAB_OPERATOR
     )
     assert facts.doc_type == "analysis_form"
     fallback.read.assert_not_awaited()
@@ -115,7 +116,7 @@ async def test_read_falls_back_when_primary_unreadable() -> None:
     fallback = _reader(DocumentFacts(doc_type="passport", parse_ok=True))
     svc = DocumentReaderService(primary=primary, fallback=fallback, files_repo=files)
     facts = await svc.read(
-        telegram_id=1, prompt="x", file_id="F", surface="lab_operator"
+        telegram_id=1, prompt="x", file_id="F", surface=Surface.LAB_OPERATOR
     )
     assert facts.doc_type == "passport"
     fallback.read.assert_awaited_once()
@@ -131,7 +132,7 @@ async def test_read_dead_letters_when_both_unreadable() -> None:
     )
     with structlog.testing.capture_logs() as logs:
         facts = await svc.read(
-            telegram_id=1, prompt="x", file_id="F", surface="lab_operator"
+            telegram_id=1, prompt="x", file_id="F", surface=Surface.LAB_OPERATOR
         )
     assert facts.doc_type == "unreadable"
     # A genuinely-unreadable document is a WARNING business outcome, NOT an
@@ -146,7 +147,7 @@ async def test_read_missing_file_id_is_error_not_silent() -> None:
     )
     with structlog.testing.capture_logs() as logs:
         facts = await svc.read(
-            telegram_id=1, prompt="x", file_id=None, surface="lab_operator"
+            telegram_id=1, prompt="x", file_id=None, surface=Surface.LAB_OPERATOR
         )
     assert facts.doc_type == "unreadable"
     assert any(log["log_level"] == "error" for log in logs)
@@ -160,7 +161,7 @@ async def test_read_unknown_file_id_is_error_not_silent() -> None:
     )
     with structlog.testing.capture_logs() as logs:
         facts = await svc.read(
-            telegram_id=1, prompt="x", file_id="ghost", surface="lab_operator"
+            telegram_id=1, prompt="x", file_id="ghost", surface=Surface.LAB_OPERATOR
         )
     assert facts.doc_type == "unreadable"
     assert any(log["log_level"] == "error" for log in logs)
