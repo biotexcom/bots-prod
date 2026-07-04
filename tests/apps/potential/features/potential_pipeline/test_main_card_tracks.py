@@ -51,6 +51,7 @@ def _card(
     card.contact.id = 42
     card.contact.name = "Test"
     card.contact.age = None
+    card.contact.date_of_birth = None  # mig 018: display_age falls back to age
     card.contact.city = None
     card.contact.height = None
     card.contact.weight = None

@@ -41,6 +41,7 @@ def _card(*, dif_date: date | None = None) -> PotentialCardData:
     contact.id = 42
     contact.name = "Маша Иванова"
     contact.age = 28
+    contact.date_of_birth = None  # mig 018: display_age falls back to age
     contact.city = "Ташкент"
     contact.program_type = "surrogate"
     contact.height = None

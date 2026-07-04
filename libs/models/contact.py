@@ -1,6 +1,6 @@
 """Contact model — represents a row in call_bot.contacts."""
 
-from datetime import datetime
+from datetime import date, datetime
 
 from pydantic import BaseModel, ConfigDict
 
@@ -14,6 +14,8 @@ class Contact(BaseModel):
     name: str | None = None
     city: City | None = None
     age: int | None = None
+    # Passport-sourced DOB (mig 018); render age via libs.models.age when set.
+    date_of_birth: date | None = None
     height: int | None = None
     weight: int | None = None
     children_count: int | None = None

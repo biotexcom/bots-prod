@@ -35,6 +35,7 @@ def _mock_card(name: str = "Озода Шарипова") -> PotentialCardData:
     contact = MagicMock()
     contact.name = name
     contact.age = 31
+    contact.date_of_birth = None  # mig 018: display_age falls back to age
     contact.city = "Кашкадарьинская"
     contact.program_type = "surrogate"
     card = MagicMock(spec=PotentialCardData)

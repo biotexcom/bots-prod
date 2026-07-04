@@ -109,6 +109,7 @@ def _mk_card(
     card.mode = CardMode.NORMAL
     card.contact.name = "Test"
     card.contact.age = None
+    card.contact.date_of_birth = None  # mig 018: display_age falls back to age
     card.contact.city = None
     period, coke = _map_track_a_kind(track_a_kind)
     card.period = period

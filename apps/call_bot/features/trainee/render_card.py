@@ -34,6 +34,7 @@ from apps.call_bot.models.enums import (
     Disposition,
 )
 from apps.call_bot.models.render_flags import CardFlags
+from libs.models.age import display_age
 from libs.telegram.edit_message import edit_message
 
 if TYPE_CHECKING:
@@ -53,7 +54,7 @@ def format_card_text(
     card_text = ContactCardTemplates.contact_card(
         name=contact.name,
         city=contact.city,
-        age=contact.age,
+        age=display_age(contact),
         height=contact.height,
         weight=contact.weight,
         children_count=contact.children_count,

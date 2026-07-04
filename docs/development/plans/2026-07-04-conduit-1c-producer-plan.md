@@ -228,6 +228,15 @@ asyncpg, Dishka, structlog, pytest -n auto.
   the row + telegram_file_id persist, 1d reconciliation re-uploads), so the only hard
   “capture failure” is a download/DB error → banner + manual retry preserves the
   never-lost + never-silent invariants the design’s sentence encodes.
+- **C-Exec-1 (Execute 2026-07-04): the passports migration lives in the `conduit`
+  namespace, NOT `call_bot/018`.** Found at Task 7 RED→GREEN: `MIGRATION_NAMESPACES`
+  applies `call_bot → potential → lab → conduit` in order, and `call_bot.files` is
+  created by `conduit/001_files.sql` — so on a FRESH database (per-worker test
+  template; the future big-bang prod apply) a `call_bot/018` DDL with
+  `file_id … REFERENCES call_bot.files(id)` fails with UndefinedTableError before
+  the conduit namespace runs. The DDL itself is UNCHANGED (design §4.7 verbatim);
+  only the file moves → `db/migrations/conduit/003_passports_dob.sql`. Task 9's
+  `call_bot/019_lab_partners.sql` references nothing outside call_bot → stays put.
 
 ## Task graph
 
@@ -1445,8 +1454,8 @@ MANAGER_ANALYSES; no `ToolSignals` writes; every tool logs started/completed/ref
   test_producer_dialog.py` + E2E
   `tests/apps/potential/scenarios/test_producer_dialog_e2e.py` (the EXISTING potential
   scenarios dir — there is no `tests/apps/potential/e2e/`; module-level
-  `pytestmark = [pytest.mark.xdist_group("call_bot_db"),
-  pytest.mark.asyncio(loop_scope="session"), pytest.mark.timeout(30)]` — testing.md §19)
+  `pytestmark = [pytest.mark.asyncio(loop_scope="session"), pytest.mark.timeout(30)]` —
+  testing.md §19; NO xdist_group — per-worker DBs, §1)
 
 **Adapter contract (`producer_dialog.py`):**
 
@@ -1725,6 +1734,10 @@ tests.
   (verification pass 2): the Task 4 recovery fixtures were found already-green and replaced
   with two verified-red shapes; Task 1/2/3/5/6 reds are new-module ImportError (exempt);
   Task 7+ reds are absent-enum/absent-table states verified by construction.
+- [x] PATH-PIN: PASS — retroactive (gate added by retro P2 2026-07-04 AFTER this plan): verification
+  pass 2 pinned all cited paths — the 3 unpinned ones found were fixed in `cc7217ee`.
+- [x] BLAST-GREP: PASS — retroactive (same retro P2): verification pass 2 enumerated the DI/registry
+  blast radius wider than the design (4 `test_program_choice` + 17 lab-registry test files listed).
 - [x] GEMINI-REVIEW: ran on full verbatim plan+rules — **4 confirmed / 0 refuted**, all
   four fixed inline (Task 9 `yield` per DI §4 · Task 14 `on_success` async-closure type
   fix · Task 14 CANCEL excludes the entry anchor from deletion · Task 13

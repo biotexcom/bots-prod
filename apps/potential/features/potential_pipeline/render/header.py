@@ -6,6 +6,7 @@ import html as _html
 
 from apps.potential.models.card_data import PotentialCardData
 from libs.core.i18n import _city_display, _t
+from libs.models.age import display_age
 from libs.templates.anketa_block import format_anketa_block
 
 
@@ -54,7 +55,7 @@ def build_main_card_header(
         title=_t(ru="📋 Анкета", uz="📋 Anketa"),
         name=contact.name,
         city=contact.city,
-        age=contact.age,
+        age=display_age(contact),
         height=contact.height,
         weight=contact.weight,
         children_count=contact.children_count,
@@ -75,7 +76,7 @@ def build_subcard_header(
 ) -> str:
     contact = card.contact
     lines: list[str] = [_name_line(contact.name)]
-    age_city = _age_city_line(contact.age, contact.city)
+    age_city = _age_city_line(display_age(contact), contact.city)
     if age_city:
         lines.append(age_city)
     prog = _program_line(program_type, bold_label=True)

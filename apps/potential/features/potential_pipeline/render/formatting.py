@@ -37,6 +37,7 @@ from apps.potential.services.track_state.priority import (
 )
 from libs.core.i18n import _blood_type_display, _city_display, _t
 from libs.core.timezone import business_today
+from libs.models.age import display_age
 from libs.models.contact import Contact
 from libs.models.contact_phone import ContactPhone
 
@@ -264,8 +265,8 @@ def format_card_header(contact: Contact, phones: list[ContactPhone]) -> str:
     # Name + age (escape user-supplied name).
     raw_name = contact.name or _t(ru="без имени", uz="ismsiz")
     name = _html.escape(raw_name)
-    if contact.age:
-        lines.append(f"👩 {name}, {contact.age} лет")
+    if age := display_age(contact):
+        lines.append(f"👩 {name}, {age} лет")
     else:
         lines.append(f"👩 {name}")
 

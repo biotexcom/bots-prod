@@ -76,6 +76,7 @@ def _mock_card(
     card = MagicMock()
     card.contact.name = "Тест"
     card.contact.age = 25
+    card.contact.date_of_birth = None  # mig 018: display_age falls back to age
     card.contact.city = None
     card.contact.program_type = None
     card.doctor_1st = Doctor1stState(

@@ -1,0 +1,115 @@
+"""PassportApplyService — insert passport + contact name/DOB in ONE
+transaction; MRZ verified non-blocking (1c §4.7 / plan C9)."""
+
+from __future__ import annotations
+
+from datetime import date
+
+import asyncpg
+import pytest
+
+from apps.potential.repositories.passport_repo import PassportRepository
+from apps.potential.services.passport_service import PassportApplyService
+from tests.conftest import create_test_contact_pg
+
+pytestmark = [
+    pytest.mark.asyncio(loop_scope="session"),
+]
+
+
+@pytest.fixture
+def pg_pool(test_pool: asyncpg.Pool, cleanup_pg: None) -> asyncpg.Pool:
+    _ = cleanup_pg
+    return test_pool
+
+
+async def make_contact_id(pool: asyncpg.Pool, *, name: str | None = None) -> int:
+    contact = await create_test_contact_pg(pool, name=name, age=24)
+    return contact.id
+
+_TD3_OK = (
+    "P<UTOERIKSSON<<ANNA<MARIA<<<<<<<<<<<<<<<<<<<\n"
+    "L898902C36UTO7408122F1204159ZE184226B<<<<<10"
+)
+_TD3_TAMPERED = (
+    "P<UTOERIKSSON<<ANNA<MARIA<<<<<<<<<<<<<<<<<<<\n"
+    "L898902C46UTO7408122F1204159ZE184226B<<<<<10"
+)
+
+
+def _service(pool: asyncpg.Pool) -> PassportApplyService:
+    return PassportApplyService(pool, PassportRepository(pool))
+
+
+async def _apply(
+    svc: PassportApplyService, contact_id: int, *, mrz: str | None
+) -> tuple[int, bool | None]:
+    return await svc.apply(
+        contact_id=contact_id,
+        surname="Каримова",
+        given_name="Азиза",
+        patronymic="Бахтияровна",
+        dob=date(2000, 1, 2),
+        passport_no="AB7654321",
+        doc_type="id_card",
+        mrz=mrz,
+        telegram_file_id="tgfile-2",
+        file_row_id=None,
+        created_by=900001,
+    )
+
+
+async def test_apply_writes_passport_and_contact(pg_pool: asyncpg.Pool) -> None:
+    cid = await make_contact_id(pg_pool, name="старое имя")
+    svc = _service(pg_pool)
+    passport_id, mrz_ok = await _apply(svc, cid, mrz=None)
+    assert passport_id > 0
+    assert mrz_ok is None  # no MRZ → nothing to verify
+    row = await pg_pool.fetchrow(
+        "SELECT name, date_of_birth, age FROM call_bot.contacts WHERE id = $1",
+        cid,
+    )
+    assert row is not None
+    assert row["name"] == "Каримова Азиза Бахтияровна"
+    assert row["date_of_birth"] == date(2000, 1, 2)
+    assert row["age"] == 24  # C9 pin: the stored anketa age column is untouched
+
+
+async def test_apply_name_without_patronymic(pg_pool: asyncpg.Pool) -> None:
+    cid = await make_contact_id(pg_pool)
+    svc = _service(pg_pool)
+    await svc.apply(
+        contact_id=cid,
+        surname="Каримова",
+        given_name="Азиза",
+        patronymic=None,
+        dob=None,
+        passport_no="AB0007777",
+        doc_type="booklet",
+        mrz=None,
+        telegram_file_id="tgfile-3",
+        file_row_id=None,
+        created_by=900001,
+    )
+    name = await pg_pool.fetchval(
+        "SELECT name FROM call_bot.contacts WHERE id = $1", cid
+    )
+    assert name == "Каримова Азиза"
+
+
+async def test_apply_mrz_ok_true_for_specimen(pg_pool: asyncpg.Pool) -> None:
+    cid = await make_contact_id(pg_pool)
+    _, mrz_ok = await _apply(_service(pg_pool), cid, mrz=_TD3_OK)
+    assert mrz_ok is True
+
+
+async def test_apply_mrz_ok_false_for_tampered(pg_pool: asyncpg.Pool) -> None:
+    cid = await make_contact_id(pg_pool)
+    _, mrz_ok = await _apply(_service(pg_pool), cid, mrz=_TD3_TAMPERED)
+    assert mrz_ok is False
+
+
+async def test_apply_mrz_unknown_shape_is_none(pg_pool: asyncpg.Pool) -> None:
+    cid = await make_contact_id(pg_pool)
+    _, mrz_ok = await _apply(_service(pg_pool), cid, mrz="???")
+    assert mrz_ok is None
