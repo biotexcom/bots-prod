@@ -1,6 +1,7 @@
 """SendService — create_send + came/no_show transitions."""
 
 from collections.abc import Callable
+from datetime import date
 from unittest.mock import AsyncMock, MagicMock
 
 import asyncpg
@@ -240,3 +241,48 @@ async def test_create_send_writes_initial_snapshot(
     snap = await repo.read_snapshot(sid)
     assert snap.passport_name == "Rahmonova M."
     assert len(snap.slots) == len(panel_items(LabProgram.DONOR))
+
+
+async def test_create_send_forwards_contact_link_fields(
+    registry: dict[int, LabConfig], make_lab_send: Callable[..., LabSend]
+) -> None:
+    # 1c §4.10 / mig lab/003: the producer's dispatch carries the contact link.
+    repo = AsyncMock(spec=LabRepository)
+    repo.create_send.return_value = 6
+    repo.get.return_value = make_lab_send(send_id=6, lab_id=LAB_ID)
+    bot = AsyncMock(spec=Bot)
+    bot.send_photo.return_value = MagicMock(message_id=43)
+    topics = AsyncMock(spec=TopicService)
+
+    svc = _service(registry, repo, bot, topics)
+    await svc.create_send(
+        lab_id=LAB_ID,
+        program=LabProgram.SURROGATE,
+        passport_file_id="pX",
+        passport_name="KARIMOVA AZIZA",
+        contact_id=101,
+        appointment_date=date(2026, 7, 10),
+        note_uz="och qoringa keling",
+    )
+    kwargs = repo.create_send.await_args.kwargs
+    assert kwargs["contact_id"] == 101
+    assert kwargs["appointment_date"] == date(2026, 7, 10)
+    assert kwargs["note_uz"] == "och qoringa keling"
+
+
+async def test_create_send_unchanged_call_still_works(
+    registry: dict[int, LabConfig], make_lab_send: Callable[..., LabSend]
+) -> None:
+    # Existing callers pass no new args — params must default.
+    repo = AsyncMock(spec=LabRepository)
+    repo.create_send.return_value = 7
+    repo.get.return_value = make_lab_send(send_id=7, lab_id=LAB_ID)
+    bot = AsyncMock(spec=Bot)
+    bot.send_photo.return_value = MagicMock(message_id=44)
+    topics = AsyncMock(spec=TopicService)
+
+    svc = _service(registry, repo, bot, topics)
+    sid = await svc.create_send(
+        lab_id=LAB_ID, program=LabProgram.SURROGATE, passport_file_id="pX"
+    )
+    assert sid == 7

@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import date, datetime
 from typing import Any, Literal
 
 import asyncpg
@@ -58,18 +58,30 @@ class LabRepository:
         self._pool = pool
 
     async def create_send(
-        self, *, lab_id: int, program: str, passport_file_id: str
+        self,
+        *,
+        lab_id: int,
+        program: str,
+        passport_file_id: str,
+        contact_id: int | None = None,
+        appointment_date: date | None = None,
+        note_uz: str | None = None,
     ) -> int:
         """INSERT a send (status announced) + its `announced` event, atomically."""
         async with self._pool.acquire() as conn, conn.transaction():
             send_id: int = await conn.fetchval(
                 """
-                INSERT INTO call_bot.lab_sends (lab_id, program, passport_file_id)
-                VALUES ($1, $2, $3) RETURNING id
+                INSERT INTO call_bot.lab_sends
+                    (lab_id, program, passport_file_id, contact_id,
+                     appointment_date, note_uz)
+                VALUES ($1, $2, $3, $4, $5, $6) RETURNING id
                 """,
                 lab_id,
                 program,
                 passport_file_id,
+                contact_id,
+                appointment_date,
+                note_uz,
             )
             await self._insert_event(
                 conn,

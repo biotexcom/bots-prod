@@ -110,3 +110,18 @@ def test_no_show_keyboard_topic_only_when_topic_existed(
     kb = keyboard(send, show_panel=False, has_topic=True)
     flat = [b for row in kb.inline_keyboard for b in row]
     assert len(flat) == 1 and "📂" in flat[0].text
+
+
+def test_caption_appends_note_line_when_set(
+    make_lab_send: "Callable[..., LabSend]",
+) -> None:
+    # 1c §4.10: the manager's lab note rides the board caption.
+    send = make_lab_send(note_uz="och qoringa keling")
+    assert "\U0001F4DD och qoringa keling" in caption(send, show_panel=False)
+
+
+def test_caption_no_note_line_when_absent(
+    make_lab_send: "Callable[..., LabSend]",
+) -> None:
+    send = make_lab_send()
+    assert "\U0001F4DD" not in caption(send, show_panel=False)

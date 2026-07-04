@@ -9,7 +9,7 @@ which every per-worker DB already carries (cloned from the pre-migrated template
 from __future__ import annotations
 
 from collections.abc import AsyncIterator, Callable
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from typing import Any
 
 import asyncpg
@@ -33,6 +33,9 @@ def make_lab_send() -> Callable[..., LabSend]:
         board_message_id: int | None = 100,
         topic_thread_id: int | None = None,
         snapshot: dict[str, Any] | None = None,
+        contact_id: int | None = None,
+        appointment_date: date | None = None,
+        note_uz: str | None = None,
     ) -> LabSend:
         created = datetime(2026, 6, 12, 9, 0, tzinfo=UTC)
         return LabSend.model_validate(
@@ -45,6 +48,9 @@ def make_lab_send() -> Callable[..., LabSend]:
                 "board_message_id": board_message_id,
                 "topic_thread_id": topic_thread_id,
                 "snapshot": snapshot or {},
+                "contact_id": contact_id,
+                "appointment_date": appointment_date,
+                "note_uz": note_uz,
                 "created_at": created,
                 "last_activity_at": created,
             }

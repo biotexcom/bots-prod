@@ -8,6 +8,8 @@ of truth; this service keeps the Telegram board card in sync with it.
 
 from __future__ import annotations
 
+from datetime import date
+
 from uuid import uuid4
 
 import structlog
@@ -53,6 +55,9 @@ class SendService:
         program: LabProgram,
         passport_file_id: str,
         passport_name: str | None = None,
+        contact_id: int | None = None,
+        appointment_date: date | None = None,
+        note_uz: str | None = None,
     ) -> int:
         """Insert a send and post its state-1 card into the lab board topic. Seeds
         the typed snapshot (program + passport_name + one empty slot per panel item)
@@ -61,7 +66,12 @@ class SendService:
             logger.info("lab_send_created_started", lab_id=lab_id, program=program)
             cfg = self._registry[lab_id]
             send_id = await self._repo.create_send(
-                lab_id=lab_id, program=program, passport_file_id=passport_file_id
+                lab_id=lab_id,
+                program=program,
+                passport_file_id=passport_file_id,
+                contact_id=contact_id,
+                appointment_date=appointment_date,
+                note_uz=note_uz,
             )
             await self._repo.set_snapshot(
                 send_id, build_initial_snapshot(program, passport_name)

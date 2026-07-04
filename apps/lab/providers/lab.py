@@ -13,12 +13,14 @@ from aiogram import Bot
 from dishka import Provider, Scope, provide
 from redis.asyncio import Redis
 
+from apps.lab.adapters.lab_link import SendServiceLabDispatcher
 from apps.lab.config import LabConfig, registry_from_partners
 from apps.lab.repositories.lab_partners_repo import LabPartnersRepository
 from apps.lab.repositories.lab_repo import LabRepository
 from apps.lab.services.board_service import BoardService
 from apps.lab.services.send_service import SendService
 from apps.lab.services.topic_sweep_source import LabOverdueTopicSource
+from libs.lab_link import LabDispatcher
 from libs.topics.topic_service import TopicService
 
 
@@ -37,6 +39,11 @@ class LabProvider(Provider):
     @provide(scope=Scope.REQUEST)
     def lab_partners_repo(self, pool: asyncpg.Pool) -> LabPartnersRepository:
         return LabPartnersRepository(pool)
+
+    @provide(scope=Scope.REQUEST)
+    def lab_dispatcher(self, send_service: SendService) -> LabDispatcher:
+        # The lab-side implementation of the ONLY potential→lab seam (§4.10).
+        return SendServiceLabDispatcher(send_service)
 
     @provide(scope=Scope.APP)
     def topic_service(self, bot: Bot, redis: Redis) -> TopicService:
