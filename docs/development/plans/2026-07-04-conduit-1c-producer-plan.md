@@ -1065,9 +1065,14 @@ class LabPartnersRepository:
 
 ```python
     @provide(scope=Scope.APP)
-    async def registry(self, pool: asyncpg.Pool) -> dict[int, LabConfig]:
+    async def registry(
+        self, pool: asyncpg.Pool
+    ) -> AsyncIterator[dict[int, LabConfig]]:
+        # yield, not return — DI rule §4: ALL APP-scoped resources use yield
+        # (Gemini plan-review finding, CONFIRMED; sibling normalizer providers
+        # already follow this AsyncIterator+yield shape).
         rows = await LabPartnersRepository(pool).active()
-        return {
+        yield {
             r.id: LabConfig(lab_id=r.id, name=r.name, group_id=r.group_id,
                             board_topic_id=r.board_topic_id, panel=r.panel)
             for r in rows
@@ -1349,7 +1354,11 @@ deps resolved via `async with ctx.container() as req:` — C15):**
      step 1 (computed there, threaded down).
   Returns `"sent: send_id=<id>"`; idempotency = seatbelt 1 (design §4.5).
 - `link_by_passport(contact_id, surname, given_name, patronymic?, dob?, passport_no,
-  doc_type, mrz?, linked_contact_id?, confirmed_same_name?)` — `ctx.file_id` REQUIRED
+  doc_type, mrz?, linked_contact_id?, confirmed_same_name?, matched_on?, confidence?)`
+  — `confidence` is a BRAIN-supplied arg, schema `{"enum": ["exact", "partial"]}`
+  (the brain knows which ladder rung fired: full №+ФИО+DOB auto-link = `exact`,
+  screen-B confirm = `partial`; Gemini plan-review finding — it was in the payload but
+  missing from the args, CONFIRMED). `ctx.file_id` REQUIRED
   (design F4: the photo ref is never a model arg) → absent → error result
   `"no passport file on this turn — ask the manager to resend the photo"`. CODE:
   `PassportApplyService.apply(...)` (Task 7 — insert + name/DOB + `verify_mrz`) → when
@@ -1447,7 +1456,7 @@ async def enter_producer_dialog(
     session: RedisPotentialSession, manager: NormalizerProcessManager,
 ) -> None:
     """Entry (design §4.1): leave_claude_surface catch-all → FSM
-    {contact_id, entry_msg_id, dialog_msg_ids=[entry], last_file_id=None,
+    {contact_id, entry_msg_id, dialog_msg_ids=[entry_msg_id], last_file_id=None,
     outcome snapshot fields set at ✅ time, flow_run_id} → set in_dialog →
     edit the card message into: build_subcard_header(card) + «»-bold
     FlowPrompts.brain_entry_prompt() + [◀ Назад] (FlowStepCb CANCEL) →
@@ -1470,21 +1479,42 @@ Router handlers (all `@inject` AFTER `@parent.…`, thin — engine does the wor
   FlowStepCb.filter(F.step == FlowStepAction.CONFIRM))` — snapshot the three outcome
   values into locals (C7: max `candidate_events` id via the events repo +
   `contact.program_type` + `PassportRepository.max_id_for_contact`) →
-  `confirm_turn(...)` with `outcome_ok` re-reading the three, and `on_success` =
-  `CollapsePolicy(edit_into_anchor=<edit_message with `build_main_card_text(card)` +
-  `build_main_card_keyboard(card, webapp_url=…)` — the same renderer pair
-  `render/repost.py` uses>, repost_anchor=<`repost_main_card_fresh(bot, session,
-  telegram_id=…, card=…, old_msg_id=…, clutter_msg_ids=[])` — existing helper, verified
-  signature `render/repost.py:67`>, save_anchor_msg_id=session.save_main_msg_id)` +
-  `state.clear()` + toast «✅ Отправлено в лабораторию» via `callback_answer.text`
-  (`@flags.callback_answer(pre=False)`; UZ branch: «✅ Laboratoriyaga yuborildi» —
-  bilingual toast in the feature templates).
+  `confirm_turn(...)` with `outcome_ok` re-reading the three, and `on_success` = an
+  ASYNC CLOSURE (the engine expects `Callable[[], Awaitable[None]]` — a bare
+  `CollapsePolicy` instance is a type error; Gemini plan-review finding, CONFIRMED):
+
+```python
+    async def _on_success() -> None:
+        fresh = await card_fetcher.fetch_card(contact_id=…, telegram_id=…)
+        await collapse_dialog(
+            bot, chat_id=tid,
+            dialog_msg_ids=<FSM dialog_msg_ids>,
+            last_bot_msg_id=<last BOT id from FSM>,
+            policy=CollapsePolicy(
+                edit_into_anchor=<edit_message with build_main_card_text(fresh)
+                    + build_main_card_keyboard(fresh, webapp_url=…) — the same
+                    renderer pair render/repost.py uses>,
+                repost_anchor=<repost_main_card_fresh(bot, session,
+                    telegram_id=…, card=fresh, old_msg_id=…,
+                    clutter_msg_ids=[]) — verified render/repost.py:67>,
+                save_anchor_msg_id=<session.save_main_msg_id partial for tid>,
+            ),
+        )
+        await state.clear()
+```
+
+  passed as `on_success=_on_success`; toast «✅ Отправлено в лабораторию» /
+  «✅ Laboratoriyaga yuborildi» via `callback_answer.text`
+  (`@flags.callback_answer(pre=False)`; bilingual in the feature templates).
 - `EDIT` handler: strip buttons only (input already open).
 - `CANCEL` handler (**StateFilter mandatory — §34**; register for BOTH `in_dialog` AND
   `committing`? NO — `committing` is a void window; CANCEL only on `in_dialog`):
-  delete `dialog_msg_ids` via `delete_messages_chunked`, `state.set_state(None)`,
-  re-render the track-B submenu (CANCEL → source, design §4.1) via the existing
-  `fire_and_forget_sub_track_b_menu_render`; `logger.info("brain_dialog_cancelled")`.
+  delete `dialog_msg_ids` **EXCLUDING `entry_msg_id`** via `delete_messages_chunked`
+  (the entry anchor is the message the submenu is re-rendered ONTO — deleting it then
+  editing it is a dead-msg bug; Gemini plan-review finding, CONFIRMED),
+  `state.set_state(None)`, re-render the track-B submenu (CANCEL → source, design §4.1)
+  on `entry_msg_id` via the existing `fire_and_forget_sub_track_b_menu_render`;
+  `logger.info("brain_dialog_cancelled")`.
 - Retake path: `on_analyses_stage` CLOSED_* enters the SAME dialog (the brain sees the
   closed stage in HISTORY — no code difference; `is_retake` is computed in Task 13’s
   seatbelt 1 from the fold).
@@ -1695,12 +1725,18 @@ tests.
   (verification pass 2): the Task 4 recovery fixtures were found already-green and replaced
   with two verified-red shapes; Task 1/2/3/5/6 reds are new-module ImportError (exempt);
   Task 7+ reds are absent-enum/absent-table states verified by construction.
-- [skip] GEMINI-REVIEW: SKIPPED — tool down: 3 runs (each with the internal retry) all
-  failed `GeminiSchemaError: Gemini returned no parseable ReviewResult` (raw=None),
-  incl. a reduced plan-only payload; per dev-plan §6.4 review never blocks the phase.
-  Failure itself surfaced as an owner-proposal in the hand-off (reviewer chokes on
-  plan-sized input); the 3 attempt rows ARE in `docs/development/gemini-costs.csv`
-  (2026-07-04, `unparseable`, ≈$0.79 total).
+- [x] GEMINI-REVIEW: ran on full verbatim plan+rules — **4 confirmed / 0 refuted**, all
+  four fixed inline (Task 9 `yield` per DI §4 · Task 14 `on_success` async-closure type
+  fix · Task 14 CANCEL excludes the entry anchor from deletion · Task 13
+  `link_by_passport` gains the `confidence` arg). Cost row `ok` in
+  `docs/development/gemini-costs.csv` (2026-07-04, $0.39, verdict
+  significant_concerns → addressed). History: the FIRST 3 runs failed
+  `GeminiSchemaError raw=None` — root-caused to thinking eating the 16384
+  `max_output_tokens` cap (finish_reason=MAX_TOKENS; the fixed seed made retries
+  byte-identical re-bills, ≈$0.79, 3 `unparseable` ledger rows); fixed
+  owner-authorized in `4b2065cb` (cap→65536 + attempt-aware retry + finish_reason
+  logging + truncation guard), after which the review ran clean (thinking alone used
+  23.5k tokens — above the old cap, confirming the root cause).
 
 **Verification pass 2 (same day, owner-requested full re-check — found & FIXED):**
 - 11 stale cross-task references left over from a provisional numbering (C1→13, C4→16,

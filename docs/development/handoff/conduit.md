@@ -529,13 +529,18 @@ Clarify log (behaviour forks are closed — do not re-open).
 `docs/development/plans/2026-07-04-conduit-1c-producer-plan.md` task-by-task.
 
 **NEW owner-proposals from the Plan session (propose only — never applied):**
-- **[MED] Gemini reviewer failed on plan-sized input.** 3 runs (each with the internal
-  retry) returned `GeminiSchemaError … raw=None` (`unparseable`) on a 45–56k-token
-  rules+plan payload, incl. a reduced plan-only attempt; cost rows 2026-07-04 in
-  `gemini-costs.csv` (≈$0.79). Suspect thinking_level=high + max_output_tokens=16384
-  exhausts output before the JSON. Owner call: raise `max_output_tokens` / lower
-  thinking for plan-stage runs / handle raw=None with a re-prompt in
-  `libs/llm/gemini/review.py`.
+- **[MED → FIXED owner-authorized 2026-07-04, commit `4b2065cb`] Gemini reviewer failed
+  on plan-sized input.** Root cause CONFIRMED from the ledger: thinking tokens count
+  against `max_output_tokens`; on the ~50k-token plan payload thinking ate ~15.7k of the
+  16384 cap → JSON truncated (`finish_reason=MAX_TOKENS`) on all 3 billed runs (≈$0.79),
+  and the FIXED seed made both retries byte-identical re-bills. Fix (4 parts):
+  cap→65536 (documented model ceiling) · attempt-aware retry (seed+attempt shift +
+  bare-JSON nudge — identical-retry determinism removed) · `finish_reason` logged ·
+  `GeminiTruncatedError` guard (MAX_TOKENS never retried). Suite 55✓, mypy clean.
+  Proof: the plan review then ran CLEAN ($0.39, thinking alone 23.5k > the old cap) and
+  returned 4 confirmed findings — all fixed in the plan (`yield` registry provider ·
+  `on_success` async closure · CANCEL keeps the entry anchor · `confidence` tool arg);
+  the plan's GEMINI-REVIEW gate line is now a real `ran`, not a skip.
 - **[LOW] timezone.md sync row (rule-mandated, rules owner-governed).** Task 7 adds
   `libs/models/age.py::display_age` defaulting from `business_today()` — timezone.md's
   own «keep in sync» section requires a table row («Displayed age | Asia/Tashkent |
