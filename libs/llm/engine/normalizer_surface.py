@@ -112,11 +112,11 @@ def build_normalizer_config(
     return SurfaceConfig(
         surface=surface,
         brain_dir=brain_dir,
-        output_language=None,      # per UI lang (normalizer flips ru/uz)
-        tools="",                  # no SDK built-ins
-        pool=claude_pool,          # == DEFAULT_POOL (behaviour preserved)
+        output_language=None,  # per UI lang (normalizer flips ru/uz)
+        tools="",  # no SDK built-ins
+        pool=claude_pool,  # == DEFAULT_POOL (behaviour preserved)
         memory=True,
-        memory_namespace="norm",   # one memory per manager-person
-        model=MODEL_OPUS,          # named constant → the Opus lock stays greppable
+        memory_namespace="norm",  # one memory per manager-person
+        model=MODEL_OPUS,  # named constant → the Opus lock stays greppable
         disallowed_tools=DENY_ALL_FS,
     )
