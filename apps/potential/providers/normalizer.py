@@ -47,8 +47,9 @@ class NormalizerProvider(Provider):
     ) -> AsyncIterator[NormalizerProcessManager]:
         # Unified onto SurfaceConfig (conduit-1b): the manager brain now lives in
         # the SURFACES registry like lab-operator. Behaviour-identical — the
-        # builder reproduces every arg (Opus, DENY_ALL_FS, tools="", "norm"
-        # memory, pool == DEFAULT_POOL, max_turns=3 default).
+        # builder reproduces every config arg (Opus, DENY_ALL_FS, tools="",
+        # "norm" memory, pool == DEFAULT_POOL); max_turns stays the manager's own
+        # default of 3 (neither path passes it).
         cfg = build_normalizer_config(
             surface=Surface.MANAGER_ANALYSES,
             brain_dir=settings.potential_normalizer_project_path,

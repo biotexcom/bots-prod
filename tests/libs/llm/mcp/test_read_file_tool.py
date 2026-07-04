@@ -53,3 +53,28 @@ async def test_read_file_run_resolves_service_from_container(
     assert svc.read.call_args.kwargs["file_id"] == "F1"
     assert svc.read.call_args.kwargs["surface"] is Surface.LAB_OPERATOR
     clear_registry()
+
+
+async def test_read_file_defaults_surface_to_document_reader_when_absent(
+    make_tool_context: Callable[..., ToolContext],
+) -> None:
+    # read_file.py:48 falls back to Surface.DOCUMENT_READER when ctx.surface is
+    # None (the branch changed in 1b: `ctx.surface or Surface.DOCUMENT_READER`).
+    # A wrong member here would silently mistag the usage/log surface.
+    import libs.llm.mcp.tools.read_file as rf
+
+    clear_registry()
+    importlib.reload(rf)
+    tool = next(t for t in all_tools() if t.name == "read_file")
+
+    svc = AsyncMock()
+    svc.read.return_value = DocumentFacts(
+        doc_type="analysis_form", fields={}, parse_ok=True, raw="{}"
+    )
+    ctx = make_tool_context(role=ManagerRole.LABORATORY, surface=None, file_id="F1")
+    assert isinstance(ctx.container, MagicMock)
+    ctx.container.get = AsyncMock(return_value=svc)
+
+    await tool.run({"prompt": "read this form"}, ctx)
+    assert svc.read.call_args.kwargs["surface"] is Surface.DOCUMENT_READER
+    clear_registry()

@@ -121,3 +121,33 @@ async def test_insert_and_read_coerce_enum_fields(
     assert got is not None
     assert got.category is FileCategory.UNCLASSIFIED
     assert got.source is FileSource.LAB
+
+
+@pytest.mark.parametrize("column", ["category", "source"])
+async def test_read_raises_on_out_of_enum_value(
+    test_pool: asyncpg.Pool, cleanup_pg: None, column: str
+) -> None:
+    # C4 fail-loud gate: an out-of-enum category/source persisted in the DB must
+    # RAISE on read, never be silently coerced to a default — a silent fallback
+    # would mask corruption (code-review finding [1], owner-decided). Guards
+    # against a future try/except swallow around file_record_from_row, for BOTH
+    # coerced columns.
+    repo = FilesRepository(test_pool)
+    rec = await repo.insert(
+        contact_id=None,
+        category=FileCategory.UNCLASSIFIED,
+        telegram_file_id="BAD",
+        content_hash="h",
+        mime=None,
+        size_bytes=1,
+        source=FileSource.LAB,
+        created_by=1,
+    )
+    # Corrupt the coerced column past every enum member (bypasses the typed insert).
+    # `column` is a test-controlled parametrize literal, never user input.
+    await test_pool.execute(
+        f"UPDATE call_bot.files SET {column} = 'not_a_value' WHERE id = $1",
+        rec.id,
+    )
+    with pytest.raises(ValueError):
+        await repo.by_telegram_file_id("BAD")
