@@ -23,13 +23,13 @@ from google.api_core.exceptions import GoogleAPIError
 from google.auth.exceptions import GoogleAuthError
 
 from libs.core.timezone import now_tashkent
+from libs.models.enums import FileCategory, FileSource
 from libs.vision.reader import FileRef
 
 if TYPE_CHECKING:
     from pathlib import Path
 
     from libs.files.repo import FilesRepository
-    from libs.models.enums import FileSource
     from libs.storage.blob import BlobStore
 
 logger = structlog.get_logger(__name__)
@@ -72,12 +72,12 @@ class FileCaptureService:
         size = local_path.stat().st_size
         record = await self._repo.insert(
             contact_id=contact_id,
-            category="unclassified",
+            category=FileCategory.UNCLASSIFIED,
             telegram_file_id=file_id,
             content_hash=content_hash,
             mime=mime,
             size_bytes=size,
-            source=source.value,
+            source=source,
             created_by=created_by,
         )
 

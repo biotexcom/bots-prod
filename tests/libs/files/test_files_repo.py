@@ -4,6 +4,7 @@ import asyncpg
 import pytest
 
 from libs.files.repo import FilesRepository
+from libs.models.enums import FileCategory, FileSource
 from tests.conftest import create_test_contact_pg
 
 pytestmark = [
@@ -18,12 +19,12 @@ async def test_insert_then_lookup_latest_by_file_id(
     repo = FilesRepository(test_pool)
     rec = await repo.insert(
         contact_id=contact.id,
-        category="unclassified",
+        category=FileCategory.UNCLASSIFIED,
         telegram_file_id="F1",
         content_hash="h",
         mime="application/pdf",
         size_bytes=10,
-        source="lab",
+        source=FileSource.LAB,
         created_by=42,
     )
     assert rec.id > 0
@@ -41,22 +42,22 @@ async def test_duplicate_hash_is_a_second_row(
     repo = FilesRepository(test_pool)
     a = await repo.insert(
         contact_id=None,
-        category="unclassified",
+        category=FileCategory.UNCLASSIFIED,
         telegram_file_id="A",
         content_hash="dup",
         mime=None,
         size_bytes=1,
-        source="lab",
+        source=FileSource.LAB,
         created_by=1,
     )
     b = await repo.insert(
         contact_id=None,
-        category="unclassified",
+        category=FileCategory.UNCLASSIFIED,
         telegram_file_id="B",
         content_hash="dup",
         mime=None,
         size_bytes=1,
-        source="lab",
+        source=FileSource.LAB,
         created_by=1,
     )
     assert a.id != b.id  # NOT unique — one row per occurrence
@@ -68,22 +69,22 @@ async def test_by_telegram_file_id_returns_latest(
     repo = FilesRepository(test_pool)
     first = await repo.insert(
         contact_id=None,
-        category="unclassified",
+        category=FileCategory.UNCLASSIFIED,
         telegram_file_id="SAME",
         content_hash="h1",
         mime=None,
         size_bytes=1,
-        source="lab",
+        source=FileSource.LAB,
         created_by=1,
     )
     second = await repo.insert(
         contact_id=None,
-        category="unclassified",
+        category=FileCategory.UNCLASSIFIED,
         telegram_file_id="SAME",
         content_hash="h2",
         mime=None,
         size_bytes=1,
-        source="lab",
+        source=FileSource.LAB,
         created_by=1,
     )
     got = await repo.by_telegram_file_id("SAME")
@@ -96,3 +97,27 @@ async def test_by_telegram_file_id_missing_returns_none(
 ) -> None:
     repo = FilesRepository(test_pool)
     assert await repo.by_telegram_file_id("nope") is None
+
+
+async def test_insert_and_read_coerce_enum_fields(
+    test_pool: asyncpg.Pool, cleanup_pg: None
+) -> None:
+    # file_record_from_row must COERCE the raw text columns back to enum members
+    # (the read-side validation gate) — not leave them as plain strings.
+    repo = FilesRepository(test_pool)
+    rec = await repo.insert(
+        contact_id=None,
+        category=FileCategory.UNCLASSIFIED,
+        telegram_file_id="C",
+        content_hash="h",
+        mime=None,
+        size_bytes=1,
+        source=FileSource.LAB,
+        created_by=1,
+    )
+    assert rec.category is FileCategory.UNCLASSIFIED
+    assert rec.source is FileSource.LAB
+    got = await repo.by_telegram_file_id("C")
+    assert got is not None
+    assert got.category is FileCategory.UNCLASSIFIED
+    assert got.source is FileSource.LAB

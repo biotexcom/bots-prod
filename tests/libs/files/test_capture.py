@@ -10,7 +10,7 @@ from google.auth.exceptions import RefreshError
 
 from libs.files.capture import FileCaptureService
 from libs.files.model import FileRecord
-from libs.models.enums import FileSource
+from libs.models.enums import FileCategory, FileSource
 
 
 def _record(**over: object) -> FileRecord:
@@ -19,13 +19,13 @@ def _record(**over: object) -> FileRecord:
     base = FileRecord(
         id=5,
         contact_id=None,
-        category="unclassified",
+        category=FileCategory.UNCLASSIFIED,
         telegram_file_id="F1",
         gs_uri=None,
         content_hash="h",
         mime="application/pdf",
         size_bytes=5,
-        source="lab",
+        source=FileSource.LAB,
         created_by=9,
     )
     return dataclasses.replace(base, **over)  # type: ignore[arg-type]

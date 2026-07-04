@@ -13,6 +13,7 @@ from typing import TYPE_CHECKING
 import structlog
 
 from libs.files.model import FileRecord, file_record_from_row
+from libs.models.enums import FileCategory, FileSource
 
 if TYPE_CHECKING:
     import asyncpg
@@ -30,12 +31,12 @@ class FilesRepository:
         self,
         *,
         contact_id: int | None,
-        category: str,
+        category: FileCategory,
         telegram_file_id: str | None,
         content_hash: str,
         mime: str | None,
         size_bytes: int | None,
-        source: str,
+        source: FileSource,
         created_by: int | None,
         gs_uri: str | None = None,
     ) -> FileRecord:
@@ -48,13 +49,13 @@ class FilesRepository:
             RETURNING *
             """,
             contact_id,
-            category,
+            category.value,
             telegram_file_id,
             gs_uri,
             content_hash,
             mime,
             size_bytes,
-            source,
+            source.value,
             created_by,
         )
         assert row is not None  # INSERT ... RETURNING always yields a row
