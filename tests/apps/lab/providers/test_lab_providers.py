@@ -8,11 +8,11 @@ from dishka import Provider, Scope, make_async_container, provide
 from fakeredis.aioredis import FakeRedis
 from redis.asyncio import Redis
 
+from apps.lab.config import LabConfig
 from apps.lab.providers import get_all_providers
 from apps.lab.services.board_service import BoardService
 from apps.lab.services.lab_intake_service import LabIntakeService
 from apps.lab.services.send_service import SendService
-from apps.lab.config import LabConfig
 from libs.core.config import Settings
 from libs.files.capture import FileCaptureService
 from libs.llm.engine.claude_process_manager import DENY_ALL_FS

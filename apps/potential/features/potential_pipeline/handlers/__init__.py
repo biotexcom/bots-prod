@@ -98,11 +98,11 @@ from apps.potential.features.potential_pipeline.handlers.track_b.donor_verdict_r
     DonorVerdictRejectedSG,
     create_donor_verdict_rejected_flow_router,
 )
-from apps.potential.features.potential_pipeline.handlers.track_b.sub_card_buttons import (  # noqa: E501
-    create_sub_card_buttons_track_b_router,
-)
 from apps.potential.features.potential_pipeline.handlers.track_b.producer_dialog import (  # noqa: E501
     create_producer_dialog_router,
+)
+from apps.potential.features.potential_pipeline.handlers.track_b.sub_card_buttons import (  # noqa: E501
+    create_sub_card_buttons_track_b_router,
 )
 from apps.potential.features.potential_pipeline.handlers.track_b.submenu_handler import (  # noqa: E501
     create_analyses_menu_router,

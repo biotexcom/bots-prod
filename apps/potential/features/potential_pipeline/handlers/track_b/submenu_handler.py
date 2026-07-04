@@ -36,8 +36,8 @@ from apps.potential.features.potential_pipeline.templates.main_card import (
     MainCardTemplates,
 )
 from apps.potential.models.enums import TrackBStageKind
-from apps.potential.repositories.redis_potential_session import RedisPotentialSession
 from apps.potential.providers.normalizer import NormalizerProcessManager
+from apps.potential.repositories.redis_potential_session import RedisPotentialSession
 from apps.potential.services.protocols import CardFetcher
 from libs.core.config import Settings
 

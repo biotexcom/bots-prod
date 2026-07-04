@@ -90,7 +90,8 @@
 | `brain_dialog_completed` | INFO | `libs.flows.brain_dialog` | `flow_run_id` — on_success (collapse + clear) finished |
 | `brain_dialog_outcome_missing` | ERROR | `libs.flows.brain_dialog` | `flow_run_id`, `reply` — ✅ ran but NO new event/program/passport (the C7 seatbelt) |
 | `brain_dialog_confirm_failed` | ERROR | `libs.flows.brain_dialog` | `flow_run_id` — last-resort guard around the ✅ window |
-| `brain_dialog_cancelled` | INFO | `potential...track_b.producer_dialog` | `telegram_id`, `contact_id`, `flow_run_id` |
+| `brain_dialog_cancelled` | INFO | `potential...track_b.producer_dialog` | `telegram_id`, `contact_id`, `flow_run_id`, `card_gone` (True = contact vanished, submenu re-render skipped, entry message left stale) |
+| `brain_dialog_success_render_failed` | ERROR | `libs.flows.brain_dialog` | `flow_run_id` — the ✅ outcome IS committed but the success render (card/collapse/Redis) broke; «Сохранено, но экран не обновился» sent, dialog ended (NOT the failure banner — it would invite a duplicating re-✅) |
 | `brain_dialog_answer_discarded_stale_state` | INFO | `libs.flows.brain_dialog` | `flow_run_id`, `state` — manager left mid-answer; the computed reply dropped |
 | `producer_capture_failed` | ERROR | `potential...track_b.producer_dialog` | `flow_run_id`, `contact_id` — C20 capture failed; turn NOT sent, banner shown |
 | `producer_advisor_context_failed` | ERROR | `potential...track_b.producer_dialog` | `flow_run_id`, `contact_id` — HISTORY degrades to empty, dialog continues |
@@ -98,7 +99,8 @@
 | `producer_tool_link_by_passport_started` / `_completed` | INFO | same | `manager_id`, `contact_id`, `passport_id`, `mrz_ok`, `linked_contact_id` |
 | `producer_tool_set_switch_program_started` / `_completed` / `_refused` | INFO | same | `manager_id`, `contact_id`, `program` |
 | `producer_tool_search_identity_started` / `_completed` | INFO | same | `manager_id`, `contact_id`, `found` |
-| `producer_tool_send_lab_not_loaded` | ERROR | `potential.mcp_producer_tools` | `manager_id`, `contact_id`, `lab_id` — the lab passed the live-table seatbelt but is absent from the boot registry snapshot (restart pending); refused cleanly |
+| `producer_tool_send_lab_not_loaded` | ERROR | `potential.mcp_producer_tools` | `manager_id`, `contact_id`, `lab_id` — the lab passed the live-table seatbelt but is absent from the boot registry snapshot (restart pending; the DISTINCT `LabNotLoadedError`, raised before any insert); refused cleanly |
+| `producer_link_passport_file_row_missing` | WARNING | `potential.mcp_producer_tools` | `manager_id`, `contact_id`, `telegram_file_id` — the C20 capture left no `files` row for this photo; passport saved without file linkage (capture bug signal) |
 | `producer_tool_send_event_write_failed` | ERROR | `potential.mcp_producer_tools` | `manager_id`, `contact_id`, `send_id`, `lab_id` — the send row is committed but the SENT_TO_LAB event write failed; success returned (retry would duplicate), reconcile by hand |
 | `identity_search_completed` | INFO | `potential.services.identity_search` | `passport_no`, `dob`, `phone`, `found`, `truncated` (LIMIT 20 cap) |
 | `passport_applied` | INFO | `potential.services.passport_service` | `contact_id`, `passport_id`, `passport_no`, `doc_type`, `name`, `dob`, `mrz_ok` |

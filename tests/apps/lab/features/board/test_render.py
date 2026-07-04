@@ -117,11 +117,11 @@ def test_caption_appends_note_line_when_set(
 ) -> None:
     # 1c §4.10: the manager's lab note rides the board caption.
     send = make_lab_send(note_uz="och qoringa keling")
-    assert "\U0001F4DD och qoringa keling" in caption(send, show_panel=False)
+    assert "\U0001f4dd och qoringa keling" in caption(send, show_panel=False)
 
 
 def test_caption_no_note_line_when_absent(
     make_lab_send: "Callable[..., LabSend]",
 ) -> None:
     send = make_lab_send()
-    assert "\U0001F4DD" not in caption(send, show_panel=False)
+    assert "\U0001f4dd" not in caption(send, show_panel=False)

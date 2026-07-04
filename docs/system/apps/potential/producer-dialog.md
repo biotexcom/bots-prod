@@ -44,47 +44,70 @@ deterministic frame described here.
    banner is sent and its ids recorded WHILE still content-blocked, THEN input
    reopens (no id-append race); a send failure is caught by the last-resort
    guard which reopens input — the manager is never stranded busy.
-4. **✅** (`on_confirm`): C7 snapshot (max `candidate_events` id ·
-   `program_type` · max passport id) → `confirm_turn` sets `committing`, sends
-   one `CONFIRMED` turn, then re-reads the snapshot. Outcome present →
-   `on_success`: fresh card + `collapse_dialog` (edit last bot msg into the
-   main card; dead edit → repost via `repost_main_card_fresh`; delete the
-   rest; `session.save_main_msg_id`) + `state.clear()` + toast
-   «✅ Отправлено в лабораторию». Outcome absent →
+4. **✅** (`on_confirm`): C7 snapshot via
+   `services/producer_outcome.py::ProducerOutcomeService.take_snapshot` (max
+   `candidate_events` id · `program_type` · max passport id — one service so
+   the handler stays ≤ 5 DI deps, handlers.md §2) → `confirm_turn` sets
+   `committing`, sends one `CONFIRMED` turn, then `outcome(contact_id, snap)`
+   re-reads the arms. Outcome present → `on_success`: fresh card +
+   `collapse_dialog` (edit last bot msg into the main card; dead edit → repost
+   via `repost_main_card_fresh`; delete the rest; `session.save_main_msg_id`)
+   + `state.clear()` + toast «✅ Отправлено в лабораторию». Outcome absent →
    `brain_dialog_outcome_missing` (ERROR → topic) + banner + back to
    `in_dialog`. On a transport error the snapshot is STILL checked first — a
-   tool may have committed before the stream died (no false banner).
+   tool may have committed before the stream died (no false banner). A broken
+   `on_success` AFTER a verified outcome (fetch/collapse/Redis failure) does
+   NOT show the failure banner (it would invite a duplicating re-✅): the
+   engine logs `brain_dialog_success_render_failed` (ERROR), sends
+   «✅ Сохранено, но экран не обновился — откройте карточку заново» and ends
+   the dialog (`state.clear()`).
 5. **✏️** strips buttons only (typed input is already open — the parent
    `on_edit` short-circuits for `in_dialog`). **◀** deletes `dialog_msg_ids`
    EXCLUDING the entry anchor, re-renders the track-B submenu onto it,
    `state.set_state(None)`, `leave_claude_surface`.
 
 ## Tool seatbelts (CODE, deterministic — the brain only judges)
+The MCP `input_schema` enums are ADVISORY (the SDK never enforces them) —
+every closed set / date arg is re-validated in code and refuses with an
+`error:` result instead of crashing: `program` against `_PROGRAMS` (derived
+from the `LabLinkProgram` Literal — drift-locked to both app enums),
+`doc_type` against `passport_repo.DOC_TYPES`, `appointment_date`/`dob` must be
+ISO (a PRESENT-but-garbage `dob` refuses — silently saving `dob=NULL` would
+weaken the donor gate and the identity DOB arm).
 - `send_to_lab`: ① fold `analyses.kind is ACTIVE` → `refused:` (idempotency;
   `is_retake` = fold was CLOSED_*); ② the passport row must exist AND belong
   to this contact (ownership — a stale passport_id never dispatches another
   girl's passport); donor programs are blocked by a 🥼🥼 donor rejection
   (deterministic B10 gate, `is_donor_rejected`) and verify age (passport DOB
-  at `business_today()`, else anketa age; > 31 or unverifiable → refuse);
-  ③ the lab must be an active `lab_partners` row; a lab added after boot
-  (absent from the SendService snapshot) refuses with a "restart required"
-  text instead of crashing. Then `LabDispatcher.create_send` (the
-  `libs/lab_link` port) + the `SENT_TO_LAB` event (payload: send_id, lab_id,
-  program, appointment_date, is_retake, passport_id, full_ru, full_uz,
-  note_uz); an event-write failure AFTER the committed send returns success +
-  pages the topic (`producer_tool_send_event_write_failed`) — never a retry
-  duplicate; finally the dispatched program is persisted via
-  `ProgramTypeSetter` when it differs from the stored one.
+  via `libs.models.age.age_from_dob` at `business_today()`, else anketa age;
+  > 31 or unverifiable → refuse); ③ the lab must be an active `lab_partners`
+  row; a lab added after boot raises the DISTINCT `LabNotLoadedError` from
+  `SendService` BEFORE any insert → clean "restart required" refusal, while a
+  deep `KeyError` from the post-commit snapshot/board path propagates to
+  `mcp_tool_crashed` with its traceback (never misdiagnosed). Then
+  `LabDispatcher.create_send` (the `libs/lab_link` port) + the `SENT_TO_LAB`
+  event (payload: send_id, lab_id, program, appointment_date, is_retake,
+  passport_id, full_ru, full_uz, note_uz); an event-write failure AFTER the
+  committed send returns success + pages the topic
+  (`producer_tool_send_event_write_failed`) — never a retry duplicate; finally
+  the dispatched program is persisted via `ProgramTypeSetter` when it differs
+  from the stored one.
 - `link_by_passport`: `ctx.file_id` is CODE-supplied (FSM `last_file_id`) —
-  absent → «resend the photo» result; ALL args incl. `linked_contact_id` are
-  validated BEFORE the transaction. `PassportApplyService.apply` (passport row
-  + contact name/DOB in ONE transaction; a dob-less re-read NEVER wipes an
-  existing DOB — `COALESCE`; `verify_mrz` non-blocking) +
-  `CONTACT_LINK_SUSPECTED` when `linked_contact_id` is passed.
-- `set_switch_program`: donor-rejected gate (B10) + donor age gate (latest
-  passport DOB, else anketa age) → `ProgramTypeSetter.set_program_type`.
-- `search_identity`: read-only, one UNION query (passport №/DOB/phone, live +
-  trash), ≤ 20 rows, self excluded.
+  absent → «resend the photo» result; ALL args incl. `linked_contact_id` +
+  `dob` are validated BEFORE the transaction; a missing `files` row for
+  `ctx.file_id` logs `producer_link_passport_file_row_missing` (WARNING) and
+  proceeds. `PassportApplyService.apply` (passport row + contact name/DOB in
+  ONE transaction; a dob-less re-read NEVER wipes an existing DOB —
+  `COALESCE`; `verify_mrz` non-blocking) + `CONTACT_LINK_SUSPECTED` when
+  `linked_contact_id` is passed. `PassportRepository.insert` re-validates
+  `doc_type` fail-loud (one bad row would brick every future read of that
+  contact's passports).
+- `set_switch_program`: program whitelist, then donor-rejected gate (B10) +
+  donor age gate (latest passport DOB, else anketa age) →
+  `ProgramTypeSetter.set_program_type`.
+- `search_identity`: read-only, one UNION query (passport №/DOB/phone —
+  the phone is normalized via `normalize_phone`; live + trash), ≤ 20 rows,
+  self excluded.
 - `ToolSignals` is never touched — the toast is decided handler-side from the
   DB outcome (design F7).
 
@@ -97,10 +120,13 @@ content-blocked (`busy_rule`).
 
 ## Events (registry: `docs/system/apps/potential/logging-events.md`)
 `brain_dialog_started/turn/confirmed/completed/cancelled/outcome_missing/
-answer_discarded_stale_state`, `producer_tool_*_started/_completed/_refused`,
+success_render_failed/answer_discarded_stale_state`,
+`producer_tool_*_started/_completed/_refused`,
 `dialog_collapse_started/_completed`, `producer_capture_failed`,
-`identity_search_completed`, `passport_applied`; the domain events
-`sent_to_lab` + `contact_link_suspected` (events-catalog).
+`producer_link_passport_file_row_missing`, `identity_search_completed`,
+`passport_applied`; the domain events `sent_to_lab` + `contact_link_suspected`
+(events-catalog). `brain_dialog_cancelled` carries `card_gone` (True = the
+submenu re-render was skipped, the entry message left stale).
 
 ## Tests
 `tests/libs/flows/test_brain_dialog.py` (engine) ·

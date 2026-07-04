@@ -83,3 +83,48 @@ async def test_max_id_for_contact_empty_is_zero(
     assert await repo.max_id_for_contact(cid) == 0
     pid = await _insert(repo, cid)
     assert await repo.max_id_for_contact(cid) == pid
+
+
+# ---- fail-loud closed set (Post-work review) ---------------------------------
+
+
+async def test_insert_rejects_unknown_doc_type() -> None:
+    # Loud at the WRITE: one bad row would otherwise brick every future read
+    # of this contact in _record_from_row (annotations don't survive the
+    # Any-typed Protocol resolution).
+    from unittest.mock import AsyncMock
+
+    repo = PassportRepository(AsyncMock())
+    with pytest.raises(ValueError, match="doc_type"):
+        await repo.insert(
+            contact_id=1,
+            surname="A",
+            given_name="B",
+            patronymic=None,
+            dob=None,
+            passport_no="AB1234567",
+            doc_type="visa",  # type: ignore[arg-type]
+            mrz=None,
+            telegram_file_id="F",
+            file_row_id=None,
+            created_by=1,
+        )
+
+
+def test_record_from_row_rejects_unknown_doc_type() -> None:
+    from apps.potential.repositories.passport_repo import _record_from_row
+
+    row = {
+        "id": 1,
+        "contact_id": 1,
+        "surname": "A",
+        "given_name": "B",
+        "patronymic": None,
+        "dob": None,
+        "passport_no": "AB1234567",
+        "doc_type": "corrupted",
+        "mrz": None,
+        "telegram_file_id": "F",
+    }
+    with pytest.raises(ValueError, match="doc_type"):
+        _record_from_row(row)  # type: ignore[arg-type]

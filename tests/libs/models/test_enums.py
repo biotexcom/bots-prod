@@ -122,7 +122,7 @@ class TestPrimaryPhoneInLibs:
         assert primary_phone([]) == ""
 
 
-# ---- MED0 D7/D2: Surface enum + retired LABORATORY role --------------------------------
+# ---- MED0 D7/D2: Surface enum + retired LABORATORY role ------------------------------
 
 
 def test_laboratory_role_retired() -> None:

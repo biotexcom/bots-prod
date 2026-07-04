@@ -19,7 +19,10 @@ async def test_happy_path_edits_last_and_deletes_rest() -> None:
         save_anchor_msg_id=AsyncMock(),
     )
     await collapse_dialog(
-        bot, chat_id=1, dialog_msg_ids=[10, 11, 12], last_bot_msg_id=12,
+        bot,
+        chat_id=1,
+        dialog_msg_ids=[10, 11, 12],
+        last_bot_msg_id=12,
         policy=policy,
     )
     policy.edit_into_anchor.assert_awaited_once_with(12)

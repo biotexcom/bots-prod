@@ -28,6 +28,7 @@ from aiogram.types import (
 from dishka import AsyncContainer
 from dishka.integrations.aiogram import FromDishka, inject
 
+from apps.lab.config import LabConfig
 from apps.lab.features.board.callbacks import LabCardAction, LabCardCb
 from apps.lab.features.board.render import confirm_keyboard, force_uz
 from apps.lab.features.board.templates import BoardTemplates
@@ -36,7 +37,6 @@ from apps.lab.repositories.lab_repo import LabRepository
 from apps.lab.services.board_service import BoardService
 from apps.lab.services.lab_intake_service import LabIntakeService
 from apps.lab.services.send_service import SendService
-from apps.lab.config import LabConfig
 from libs.telegram.schedule_delete import schedule_delete
 
 logger = structlog.get_logger(__name__)

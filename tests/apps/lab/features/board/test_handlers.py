@@ -12,6 +12,7 @@ from aiogram.types import InlineKeyboardMarkup
 from dishka import Provider, Scope, make_async_container, provide
 from dishka.integrations.aiogram import setup_dishka
 
+from apps.lab.config import LabConfig
 from apps.lab.features.board.handlers import create_board_router
 from apps.lab.features.board.render import keyboard
 from apps.lab.models.enums import LabProgram, LabSendStatus
@@ -21,7 +22,6 @@ from apps.lab.services.board_service import BoardService
 from apps.lab.services.lab_intake_service import LabIntakeService
 from apps.lab.services.send_service import SendService
 from libs.core.i18n import _lang_var
-from apps.lab.config import LabConfig
 from tests.mock_server import MockTelegramBot
 
 OPERATOR = 555

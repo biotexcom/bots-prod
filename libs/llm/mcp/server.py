@@ -70,8 +70,9 @@ def build_assistant_server(
                 # the crash ourselves before returning the error result
                 # (error-handling.md §3 / logging.md §5: no silent bot failure).
                 logger.exception(
-                    "mcp_tool_crashed", tool=_at.name,
-                    role=_ctx.role.value if _ctx.role else None
+                    "mcp_tool_crashed",
+                    tool=_at.name,
+                    role=_ctx.role.value if _ctx.role else None,
                 )
                 return {
                     "content": [

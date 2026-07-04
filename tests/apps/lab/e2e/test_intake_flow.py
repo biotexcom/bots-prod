@@ -19,12 +19,12 @@ from dishka import AsyncContainer, Provider, Scope, make_async_container, provid
 from fakeredis import FakeServer
 from fakeredis.aioredis import FakeRedis
 
+from apps.lab.config import LabConfig
 from apps.lab.models.enums import FileVerdict, LabEventType, LabProgram
 from apps.lab.repositories.lab_repo import LabRepository
 from apps.lab.services.intake_queue_poller import _poll_due
 from apps.lab.services.lab_intake_service import LabIntakeService
 from apps.lab.services.slotting import SlotDecision, SlottingInput
-from apps.lab.config import LabConfig
 from libs.core.timezone import now_tashkent
 from libs.llm.engine.claude_process_manager import StreamEvent
 from libs.vision.reader import FileRef

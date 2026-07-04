@@ -27,6 +27,7 @@ async def make_contact_id(pool: asyncpg.Pool, *, name: str | None = None) -> int
     contact = await create_test_contact_pg(pool, name=name, age=24)
     return contact.id
 
+
 _TD3_OK = (
     "P<UTOERIKSSON<<ANNA<MARIA<<<<<<<<<<<<<<<<<<<\n"
     "L898902C36UTO7408122F1204159ZE184226B<<<<<10"
@@ -139,3 +140,35 @@ async def test_apply_dobless_reread_keeps_existing_dob(
         "SELECT date_of_birth FROM call_bot.contacts WHERE id = $1", cid
     )
     assert dob == date(2000, 1, 2)
+
+
+async def test_insert_runs_on_the_transaction_connection() -> None:
+    # Atomicity hinges on `conn=conn` being threaded into repo.insert — if a
+    # future edit drops it, the INSERT silently runs on the pool OUTSIDE the
+    # transaction and the "one apply transaction" docstring becomes a lie.
+    from unittest.mock import AsyncMock, MagicMock
+
+    conn = AsyncMock()
+    conn.transaction = MagicMock(return_value=AsyncMock())  # async CM
+    pool = MagicMock()
+    acquire_cm = AsyncMock()
+    acquire_cm.__aenter__.return_value = conn
+    pool.acquire = MagicMock(return_value=acquire_cm)
+    repo = AsyncMock(spec=PassportRepository)
+    repo.insert.return_value = 44
+
+    svc = PassportApplyService(pool, repo)
+    await svc.apply(
+        contact_id=1,
+        surname="KARIMOVA",
+        given_name="AZIZA",
+        patronymic=None,
+        dob=None,
+        passport_no="AB1234567",
+        doc_type="international",
+        mrz=None,
+        telegram_file_id="F",
+        file_row_id=None,
+        created_by=77,
+    )
+    assert repo.insert.await_args.kwargs["conn"] is conn

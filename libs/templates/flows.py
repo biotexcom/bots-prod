@@ -101,6 +101,16 @@ class FlowPrompts:
             uz="Matn yoki pasport foto/skanini yuboring",
         )
 
+    @staticmethod
+    def brain_saved_screen_stale() -> str:
+        """✅ outcome IS committed but the success render (collapse / fresh
+        card) broke — tell the truth instead of the failure banner, so the
+        manager never re-✅s an already-committed dialog."""
+        return _t(
+            ru="✅ Сохранено, но экран не обновился — откройте карточку заново.",
+            uz="✅ Saqlandi, lekin ekran yangilanmadi — kartochkani qaytadan oching.",
+        )
+
 
 async def flow_prompt_text_input(
     _telegram_id: int,

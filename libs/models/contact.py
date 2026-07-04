@@ -14,7 +14,7 @@ class Contact(BaseModel):
     name: str | None = None
     city: City | None = None
     age: int | None = None
-    # Passport-sourced DOB (mig 018); render age via libs.models.age when set.
+    # Passport-sourced DOB (mig conduit/003); render age via libs.models.age.
     date_of_birth: date | None = None
     height: int | None = None
     weight: int | None = None

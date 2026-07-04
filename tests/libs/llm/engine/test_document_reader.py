@@ -1,8 +1,11 @@
 import dataclasses
+import json
 from unittest.mock import AsyncMock
 
 import pytest
 import structlog
+from hypothesis import given, settings
+from hypothesis import strategies as st
 
 from libs.files.model import FileRecord
 from libs.llm.engine.document_reader import (
@@ -107,6 +110,43 @@ def test_parse_valid_dict_with_bad_fields_yields_empty_fields(raw: str) -> None:
     assert facts.fields == {}
 
 
+# ---- parser properties (Post-work /test-quality) ----------------------------
+
+
+@given(text=st.text(alphabet=st.characters(blacklist_categories=["Cs"]), max_size=400))
+@settings(max_examples=200, deadline=None)
+def test_parse_never_raises_and_failure_is_always_unreadable(text: str) -> None:
+    facts = parse_document_reply(text)
+    assert facts.raw == text
+    if not facts.parse_ok:
+        assert facts.doc_type == "unreadable"
+        assert facts.fields == {}
+
+
+@given(
+    doc_type=st.text(
+        alphabet=st.characters(blacklist_categories=["Cs"], blacklist_characters="{}"),
+        min_size=1,
+        max_size=30,
+    ),
+    prefix=st.text(
+        alphabet=st.characters(blacklist_categories=["Cs"], blacklist_characters="{}"),
+        max_size=60,
+    ),
+    suffix=st.text(alphabet=st.characters(blacklist_categories=["Cs"]), max_size=60),
+)
+@settings(max_examples=200, deadline=None)
+def test_parse_extracts_first_object_under_any_wrapping(
+    doc_type: str, prefix: str, suffix: str
+) -> None:
+    # Any prose prefix (no braces) + any tail after the FIRST complete object —
+    # raw_decode-first must still recover the object (1c §4.12).
+    payload = json.dumps({"doc_type": doc_type, "fields": {}}, ensure_ascii=False)
+    facts = parse_document_reply(f"{prefix}{payload}{suffix}")
+    assert facts.parse_ok is True
+    assert facts.doc_type == doc_type
+
+
 async def test_read_resolves_fileref_and_uses_primary() -> None:
     files = AsyncMock()
     files.by_telegram_file_id.return_value = _record(
@@ -195,3 +235,23 @@ def test_parse_keeps_full_structured_object() -> None:
     assert facts.parse_ok
     assert facts.structured["patient"] == "Rahmonova"
     assert facts.structured["analyses"][0]["flag"] == "normal"
+
+
+def test_leading_stray_object_is_skipped_for_the_facts_object() -> None:
+    # Silent-failure review [4]: a prose-echoed snippet before the real facts
+    # must not masquerade as a successful "unknown" read — the scan skips
+    # non-facts-shaped objects and still finds the real one.
+    facts = parse_document_reply(
+        'Например: {"note": "пример"} — вот результат: '
+        '{"doc_type": "passport", "fields": {"name": "Karimova"}}'
+    )
+    assert facts.parse_ok is True
+    assert facts.doc_type == "passport"
+
+
+def test_only_non_facts_object_stays_unreadable_when_wrapped() -> None:
+    # No facts-shaped object anywhere + garbage around → LOUD unreadable
+    # (fallback eye / dead-letter), never a silent parse_ok="unknown".
+    facts = parse_document_reply('prose {"note": "x"} more prose')
+    assert facts.parse_ok is False
+    assert facts.doc_type == "unreadable"

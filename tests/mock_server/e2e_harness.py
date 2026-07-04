@@ -29,13 +29,13 @@ from redis.asyncio import Redis
 
 from apps.call_bot.features import auto_discover as auto_discover_call_bot
 from apps.call_bot.providers import get_all_providers as get_call_bot_providers
-from apps.lab.providers import get_all_providers as get_lab_providers
 from apps.call_bot.services.protocols import (
     CallHistoryReader,
     CallInitiator,
     QATabHandler,
 )
 from apps.call_bot.services.unitalk_service import UnitalkService
+from apps.lab.providers import get_all_providers as get_lab_providers
 from apps.potential.features import auto_discover as auto_discover_potential
 from apps.potential.providers import get_all_providers as get_potential_providers
 from apps.potential.providers.normalizer import (

@@ -93,9 +93,7 @@ class IdentitySearchService:
                 name=r["name"],
                 dob=r["dob"],
                 in_trash=r["in_trash"],
-                matched_on=tuple(
-                    k for k in _KEY_ORDER if k in r["matched_keys"]
-                ),
+                matched_on=tuple(k for k in _KEY_ORDER if k in r["matched_keys"]),
             )
             for r in rows
         ]

@@ -5,7 +5,7 @@ from unittest.mock import AsyncMock, MagicMock
 
 from libs.llm.engine.document_reader import DocumentFacts
 from libs.llm.mcp.registry import ToolContext, all_tools, clear_registry
-from libs.models.enums import ManagerRole, Surface
+from libs.models.enums import Surface
 
 
 def test_read_file_registers_with_caller_surfaces() -> None:
@@ -38,9 +38,7 @@ async def test_read_file_run_resolves_service_from_container(
     svc.read.return_value = DocumentFacts(
         doc_type="analysis_form", fields={"hemoglobin": "120"}, parse_ok=True, raw="{}"
     )
-    ctx = make_tool_context(
-        role=None, surface=Surface.LAB_OPERATOR, file_id="F1"
-    )
+    ctx = make_tool_context(role=None, surface=Surface.LAB_OPERATOR, file_id="F1")
     assert isinstance(ctx.container, MagicMock)  # conftest builds a MagicMock container
     ctx.container.get = AsyncMock(return_value=svc)
 

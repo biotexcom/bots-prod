@@ -11,8 +11,8 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta
 
-from apps.lab.repositories.lab_repo import LabRepository
 from apps.lab.config import LabConfig
+from apps.lab.repositories.lab_repo import LabRepository
 from libs.topics.topic_service import OverdueTopic
 
 _IDLE_HOURS = 24

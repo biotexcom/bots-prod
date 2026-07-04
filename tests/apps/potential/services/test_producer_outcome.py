@@ -1,0 +1,85 @@
+"""ProducerOutcomeService — the C7 DB-outcome seatbelt, every arm (Post-work
+review: the passport/link arms were previously untested — a `>` → `>=`
+regression would false-negative a successfully linked passport)."""
+
+from __future__ import annotations
+
+from datetime import UTC, datetime
+from unittest.mock import AsyncMock
+
+from apps.potential.models.candidate_event import CandidateEvent
+from apps.potential.models.enums import EventType
+from apps.potential.services.producer_outcome import ProducerOutcomeService
+
+
+def _event(event_id: int, event_type: EventType) -> CandidateEvent:
+    return CandidateEvent(
+        id=event_id,
+        contact_id=101,
+        event_type=event_type,
+        payload={},
+        created_at=datetime(2026, 7, 4, tzinfo=UTC),
+        created_by=77,
+    )
+
+
+def _service(
+    *,
+    events_after: list[CandidateEvent],
+    program_after: str | None = None,
+    passports_after: int = 0,
+) -> ProducerOutcomeService:
+    events = AsyncMock()
+    events.get_for_contact.side_effect = [[], events_after]
+    program = AsyncMock()
+    program.get_program_type.side_effect = [None, program_after]
+    passports = AsyncMock()
+    passports.max_id_for_contact.side_effect = [0, passports_after]
+    return ProducerOutcomeService(events=events, program=program, passports=passports)
+
+
+async def _outcome(svc: ProducerOutcomeService) -> tuple[bool, bool]:
+    snap = await svc.take_snapshot(101)
+    result = await svc.outcome(101, snap)
+    return result.ok, result.sent
+
+
+async def test_sent_event_arm() -> None:
+    svc = _service(events_after=[_event(1, EventType.SENT_TO_LAB)])
+    assert await _outcome(svc) == (True, True)
+
+
+async def test_link_event_arm_is_ok_but_not_sent() -> None:
+    svc = _service(events_after=[_event(1, EventType.CONTACT_LINK_SUSPECTED)])
+    assert await _outcome(svc) == (True, False)
+
+
+async def test_program_change_arm() -> None:
+    svc = _service(events_after=[], program_after="surrogate")
+    assert await _outcome(svc) == (True, False)
+
+
+async def test_new_passport_row_arm() -> None:
+    svc = _service(events_after=[], passports_after=45)
+    assert await _outcome(svc) == (True, False)
+
+
+async def test_no_outcome() -> None:
+    svc = _service(events_after=[])
+    assert await _outcome(svc) == (False, False)
+
+
+async def test_pre_snapshot_event_does_not_count() -> None:
+    # Strictly NEWER than the snapshot: an event with id == max_event_id is
+    # the pre-existing one, not a fresh outcome (kills a `>` → `>=` mutant).
+    events = AsyncMock()
+    old = _event(5, EventType.SENT_TO_LAB)
+    events.get_for_contact.side_effect = [[old], [old]]
+    program = AsyncMock()
+    program.get_program_type.side_effect = [None, None]
+    passports = AsyncMock()
+    passports.max_id_for_contact.side_effect = [44, 44]
+    svc = ProducerOutcomeService(events=events, program=program, passports=passports)
+    snap = await svc.take_snapshot(101)
+    result = await svc.outcome(101, snap)
+    assert result.ok is False

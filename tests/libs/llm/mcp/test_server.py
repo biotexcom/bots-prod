@@ -58,9 +58,7 @@ def test_role_gated_tool_invisible_to_none_role_ctx() -> None:
     # 1c §4.9 (plan C3): role=None = surface-authenticated caller (whitelisted
     # lab operator, no managers row) — a role-gated QA tool must stay invisible.
     _tool("owner_only", frozenset({ManagerRole.OWNER}), AsyncMock())
-    ctx = ToolContext(
-        telegram_id=1, role=None, bot=MagicMock(), container=MagicMock()
-    )
+    ctx = ToolContext(telegram_id=1, role=None, bot=MagicMock(), container=MagicMock())
     server, names = build_assistant_server(ctx)
     assert server is None
     assert names == []
@@ -176,9 +174,7 @@ def test_surface_tool_visible_only_under_its_surface(
     make_tool_context: Callable[..., ToolContext],
 ) -> None:
     tool = _surface_tool()
-    in_surface = make_tool_context(
-        role=None, surface=Surface.DOCUMENT_READER
-    )
+    in_surface = make_tool_context(role=None, surface=Surface.DOCUMENT_READER)
     foreign = make_tool_context(role=None, surface=Surface.QA)
     role_only = make_tool_context(role=ManagerRole.OWNER, surface=None)
     assert _tool_visible(tool, in_surface) is True

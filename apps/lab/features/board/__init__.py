@@ -2,8 +2,9 @@
 
 The router is filtered to the bound lab group(s) and guarded by `TopicGroupGuard`
 (operator-only, board topic = bot cards). An unbound bot (empty registry) builds
-a router that matches no chats. `is_allowed` resolves the operator manager from
-the container per check and applies `lab_surface_allowed`.
+a router that matches no chats. `is_allowed` checks the `lab_partner_operators`
+whitelist first (1c §4.9 — operators have no managers row), then falls back to
+an active-OWNER manager check.
 """
 
 from __future__ import annotations

@@ -6,6 +6,7 @@ from unittest.mock import AsyncMock
 import asyncpg
 import pytest
 
+from apps.lab.config import LabConfig
 from apps.lab.repositories.lab_repo import LabRepository
 from apps.lab.services.intake_queue_poller import (
     MAX_ATTEMPTS,
@@ -13,7 +14,6 @@ from apps.lab.services.intake_queue_poller import (
     RETRY_TRANSIENT_S,
     _poll_due,
 )
-from apps.lab.config import LabConfig
 from libs.core.timezone import now_tashkent
 
 pytestmark = [

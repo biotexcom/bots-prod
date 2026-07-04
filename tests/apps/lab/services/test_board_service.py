@@ -6,11 +6,11 @@ from unittest.mock import AsyncMock, MagicMock
 import pytest
 from aiogram import Bot
 
+from apps.lab.config import LabConfig
 from apps.lab.models.enums import LabProgram
 from apps.lab.models.send import LabSend
 from apps.lab.repositories.lab_repo import LabRepository
 from apps.lab.services.board_service import BoardService
-from apps.lab.config import LabConfig
 from libs.topics.topic_service import TopicService
 
 LAB_ID = 7

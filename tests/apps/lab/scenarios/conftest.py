@@ -4,8 +4,9 @@ Boots the production `create_dp` against a `MockTelegramBot` in supergroup mode,
 discovering ONLY the lab router (the surface under test) plus the call_bot
 ManagerProvider (the guard resolves `ManagerAuthChecker`). Settings are
 overridden; the lab_partners row binds the mock group/topic and the operator
-is whitelisted in lab_partner_operators (1c §4.9). Only external boundaries (Pool, Bot, Redis, Settings, Storage) are
-overridden — every lab service/repository stays real.
+is whitelisted in lab_partner_operators (1c §4.9). Only external boundaries
+(Pool, Bot, Redis, Settings, Storage) are overridden — every lab
+service/repository stays real.
 """
 
 from __future__ import annotations
@@ -30,7 +31,6 @@ from apps.lab.providers import get_all_providers as get_lab_providers
 from libs.core.config import Settings, get_settings
 from libs.providers import get_libs_providers
 from main import create_dp
-from tests.conftest import create_test_manager_pg
 from tests.mock_server import MockTelegramBot
 from tests.mock_server.e2e_harness import _filter_providers
 
@@ -84,15 +84,12 @@ async def lab_e2e_bot(
 ) -> AsyncIterator[MockTelegramBot]:
     del cleanup_pg, cleanup_lab
 
-
     # 1c §4.9: the registry is DB-backed — seed the lab_partners row this
     # scenario container reads at startup (identity left the `.env` block).
     await test_pool.execute(
         "DELETE FROM call_bot.lab_partner_operators WHERE lab_id = $1", LAB_ID
     )
-    await test_pool.execute(
-        "DELETE FROM call_bot.lab_partners WHERE id = $1", LAB_ID
-    )
+    await test_pool.execute("DELETE FROM call_bot.lab_partners WHERE id = $1", LAB_ID)
     await test_pool.execute(
         """
         INSERT INTO call_bot.lab_partners

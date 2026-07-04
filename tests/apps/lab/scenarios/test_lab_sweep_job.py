@@ -94,9 +94,7 @@ async def test_sweep_deletes_idle_writes_back_skips_fresh_and_noshow(
     await test_pool.execute(
         "DELETE FROM call_bot.lab_partner_operators WHERE lab_id = $1", LAB_ID
     )
-    await test_pool.execute(
-        "DELETE FROM call_bot.lab_partners WHERE id = $1", LAB_ID
-    )
+    await test_pool.execute("DELETE FROM call_bot.lab_partners WHERE id = $1", LAB_ID)
     await test_pool.execute(
         """
         INSERT INTO call_bot.lab_partners

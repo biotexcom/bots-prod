@@ -1,4 +1,4 @@
-"""PassportRepository — call_bot.contact_passports (mig 018, 1c §4.7).
+"""PassportRepository — call_bot.contact_passports (mig conduit/003, 1c §4.7).
 
 A passport LIST per contact (re-issue ≠ conflict); the newest row is
 "current". `doc_type` is a closed set coerced at the DB boundary — an
@@ -8,13 +8,15 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import date
-from typing import Literal, cast
+from typing import Literal, cast, get_args
 
 import asyncpg
 
 type PassportDocType = Literal["id_card", "booklet", "international"]
 
-_DOC_TYPES: frozenset[str] = frozenset(("id_card", "booklet", "international"))
+# Public — the producer tool validates the model-supplied doc_type against
+# THIS set (one home for the closed set; the Literal mirrors it).
+DOC_TYPES: frozenset[str] = frozenset(get_args(PassportDocType.__value__))
 
 _COLUMNS = (
     "id, contact_id, surname, given_name, patronymic, dob, passport_no, "
@@ -38,7 +40,7 @@ class PassportRecord:
 
 def _record_from_row(row: asyncpg.Record) -> PassportRecord:
     doc_type = row["doc_type"]
-    if doc_type not in _DOC_TYPES:
+    if doc_type not in DOC_TYPES:
         # Fail loud — a silent fallback would mask corruption; new doc types
         # must be added to the Literal BEFORE a writer emits them.
         msg = f"unknown contact_passports.doc_type: {doc_type!r} (row {row['id']})"
@@ -81,6 +83,12 @@ class PassportRepository:
     ) -> int:
         """INSERT one passport row; `conn` lets PassportApplyService run this
         inside its one apply transaction."""
+        if doc_type not in DOC_TYPES:
+            # Fail loud at the WRITE (annotations don't survive the Any-typed
+            # Protocol resolution) — one bad row would otherwise brick every
+            # future read of this contact's passports in _record_from_row.
+            msg = f"unknown contact_passports.doc_type: {doc_type!r}"
+            raise ValueError(msg)
         executor: asyncpg.Connection | asyncpg.Pool = conn or self._pool
         passport_id: int = await executor.fetchval(
             """

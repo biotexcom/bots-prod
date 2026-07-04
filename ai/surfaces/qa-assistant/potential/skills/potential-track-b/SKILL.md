@@ -106,6 +106,7 @@ rejection block is judged by the assistant from the girl's history).
 | Wrong content type | `Отправьте текст или фото/скан паспорта` | `Matn yoki pasport foto/skanini yuboring` |
 | Could-not-process banner | `Не получилось обработать. Попробуйте ещё раз или отмените.` | `Qayta ishlab boʻlmadi. Yana urinib koʻring yoki bekor qiling.` |
 | Sent toast | `✅ Отправлено в лабораторию` | `✅ Laboratoriyaga yuborildi` |
+| Saved but screen stale (rare: everything saved, only the screen refresh broke — reopen the card, do NOT re-confirm) | `✅ Сохранено, но экран не обновился — откройте карточку заново.` | `✅ Saqlandi, lekin ekran yangilanmadi — kartochkani qaytadan oching.` |
 
 ## 2. 🧪 Analyses — appointment and submission
 ### 2.1. Dispatch

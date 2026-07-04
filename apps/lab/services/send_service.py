@@ -9,7 +9,6 @@ of truth; this service keeps the Telegram board card in sync with it.
 from __future__ import annotations
 
 from datetime import date
-
 from uuid import uuid4
 
 import structlog
@@ -21,12 +20,13 @@ from aiogram.exceptions import (
 )
 from structlog.contextvars import bound_contextvars
 
+from apps.lab.config import LabConfig
 from apps.lab.features.board.render import caption, force_uz, keyboard, topic_title
 from apps.lab.models.enums import LabEventType, LabProgram
 from apps.lab.models.send import LabSend
 from apps.lab.models.snapshot import build_initial_snapshot
 from apps.lab.repositories.lab_repo import LabRepository
-from apps.lab.config import LabConfig
+from libs.lab_link import LabNotLoadedError
 from libs.topics.topic_service import TopicService
 
 logger = structlog.get_logger(__name__)
@@ -64,7 +64,12 @@ class SendService:
         so the first intake's STATE is complete (design §2.1)."""
         with bound_contextvars(flow_run_id=str(uuid4())):
             logger.info("lab_send_created_started", lab_id=lab_id, program=program)
-            cfg = self._registry[lab_id]
+            cfg = self._registry.get(lab_id)
+            if cfg is None:
+                # Distinct type (NOT KeyError) so the producer tool's clean
+                # "restart required" refusal can never swallow a deep KeyError
+                # from the snapshot/board path AFTER the row is committed.
+                raise LabNotLoadedError(f"lab {lab_id} not in the boot registry")
             send_id = await self._repo.create_send(
                 lab_id=lab_id,
                 program=program,

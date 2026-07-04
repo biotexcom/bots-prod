@@ -26,9 +26,7 @@ from libs.topics.topic_service import TopicService
 
 class LabProvider(Provider):
     @provide(scope=Scope.APP)
-    async def registry(
-        self, pool: asyncpg.Pool
-    ) -> AsyncIterator[dict[int, LabConfig]]:
+    async def registry(self, pool: asyncpg.Pool) -> AsyncIterator[dict[int, LabConfig]]:
         # yield, not return — DI rule §4: ALL APP-scoped resources use yield.
         # Startup snapshot: adding a lab = INSERT + restart, no deploy. Empty
         # table → empty registry → the lab router matches no chats (exactly

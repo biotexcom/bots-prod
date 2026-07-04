@@ -107,3 +107,14 @@ class TestFlowPromptsConfirmQuestion:
         html = md_to_telegram_html(f"Текст.\n\n{FlowPrompts.confirm_question()}")
         assert html.endswith("<b>Подтверждаешь?</b>")
         assert "&lt;b&gt;" not in html
+
+
+def test_brain_saved_screen_stale_uz() -> None:
+    token = _lang_var.set("uz")
+    try:
+        assert (
+            "Saqlandi, lekin ekran yangilanmadi"
+            in FlowPrompts.brain_saved_screen_stale()
+        )
+    finally:
+        _lang_var.reset(token)

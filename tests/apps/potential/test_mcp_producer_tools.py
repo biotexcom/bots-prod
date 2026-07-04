@@ -26,7 +26,7 @@ from apps.potential.services.identity_search import (
 from apps.potential.services.passport_service import PassportApplyService
 from apps.potential.services.protocols import CardFetcher, ProgramTypeSetter
 from libs.files.repo import FilesRepository
-from libs.lab_link import LabDispatcher
+from libs.lab_link import LabDispatcher, LabNotLoadedError
 from libs.llm.mcp.registry import ToolContext, all_tools, clear_registry
 from libs.llm.mcp.server import build_assistant_server
 from libs.models.enums import Surface
@@ -185,9 +185,7 @@ async def test_send_to_lab_donor_age_over_limit_refused(
     tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
 ) -> None:
     mocks.passports.get.return_value = _passport_row(dob=date(1990, 1, 1))
-    out = await tools["send_to_lab"].run(
-        _send_args(program="donor"), _ctx(container)
-    )
+    out = await tools["send_to_lab"].run(_send_args(program="donor"), _ctx(container))
     assert "refused" in out["content"][0]["text"]
     mocks.dispatcher.create_send.assert_not_awaited()
 
@@ -196,12 +194,8 @@ async def test_send_to_lab_donor_age_unverifiable_refused(
     tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
 ) -> None:
     mocks.passports.get.return_value = _passport_row(dob=None)
-    mocks.fetcher.fetch_card.return_value = _card(
-        kind=TrackBStageKind.EMPTY, age=None
-    )
-    out = await tools["send_to_lab"].run(
-        _send_args(program="donor"), _ctx(container)
-    )
+    mocks.fetcher.fetch_card.return_value = _card(kind=TrackBStageKind.EMPTY, age=None)
+    out = await tools["send_to_lab"].run(_send_args(program="donor"), _ctx(container))
     assert "refused" in out["content"][0]["text"]
     assert "unverifiable" in out["content"][0]["text"]
     mocks.dispatcher.create_send.assert_not_awaited()
@@ -243,9 +237,7 @@ async def test_send_to_lab_happy_path(
 async def test_send_to_lab_retake_from_closed_fold(
     tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
 ) -> None:
-    mocks.fetcher.fetch_card.return_value = _card(
-        kind=TrackBStageKind.CLOSED_SUCCESS
-    )
+    mocks.fetcher.fetch_card.return_value = _card(kind=TrackBStageKind.CLOSED_SUCCESS)
     await tools["send_to_lab"].run(_send_args(), _ctx(container))
     assert mocks.events.append.await_args.kwargs["payload"]["is_retake"] is True
 
@@ -381,17 +373,26 @@ async def test_tools_visible_only_to_manager_analyses(
     tools: dict[str, Any], container: AsyncContainer
 ) -> None:
     manager_ctx = ToolContext(
-        telegram_id=1, role=None, bot=AsyncMock(), container=container,
+        telegram_id=1,
+        role=None,
+        bot=AsyncMock(),
+        container=container,
         surface=Surface.MANAGER_ANALYSES,
     )
     treatment_ctx = ToolContext(
-        telegram_id=1, role=None, bot=AsyncMock(), container=container,
+        telegram_id=1,
+        role=None,
+        bot=AsyncMock(),
+        container=container,
         surface=Surface.TREATMENT,
     )
     _, manager_names = build_assistant_server(manager_ctx)
     _, treatment_names = build_assistant_server(treatment_ctx)
     for name in (
-        "send_to_lab", "link_by_passport", "set_switch_program", "search_identity"
+        "send_to_lab",
+        "link_by_passport",
+        "set_switch_program",
+        "search_identity",
     ):
         assert f"mcp__assistant__{name}" in manager_names
         assert f"mcp__assistant__{name}" not in treatment_names
@@ -443,14 +444,27 @@ async def test_set_switch_program_donor_rejected_gate(
     mocks.setter.set_program_type.assert_not_awaited()
 
 
-async def test_send_to_lab_lab_not_loaded_keyerror_refused(
+async def test_send_to_lab_lab_not_loaded_refused(
     tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
 ) -> None:
-    # [6] live-table seatbelt vs boot snapshot: KeyError → clean refusal.
-    mocks.dispatcher.create_send.side_effect = KeyError(1)
+    # [6] live-table seatbelt vs boot snapshot: the DISTINCT LabNotLoadedError
+    # (raised before any insert) → clean refusal.
+    mocks.dispatcher.create_send.side_effect = LabNotLoadedError(1)
     out = await tools["send_to_lab"].run(_send_args(), _ctx(container))
     assert "refused" in out["content"][0]["text"]
     assert "restart" in out["content"][0]["text"]
+    mocks.events.append.assert_not_awaited()
+
+
+async def test_send_to_lab_deep_keyerror_propagates(
+    tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
+) -> None:
+    # A KeyError from the POST-COMMIT snapshot/board path must NOT be
+    # misdiagnosed as "lab not loaded" — it propagates to the mcp_tool_crashed
+    # choke point with its traceback (silent-failure review [1]).
+    mocks.dispatcher.create_send.side_effect = KeyError("panel")
+    with pytest.raises(KeyError):
+        await tools["send_to_lab"].run(_send_args(), _ctx(container))
     mocks.events.append.assert_not_awaited()
 
 
@@ -487,3 +501,140 @@ async def test_link_by_passport_garbage_linked_id_pre_validated(
     )
     assert out.get("is_error")
     mocks.apply.apply.assert_not_awaited()
+
+
+# ---- donor-age boundary (Post-work /test-quality mutation analysis) ----------
+# DONOR_AGE_MAX_INCLUSIVE is INCLUSIVE: exactly 31 passes, 32 refuses. The
+# clock is frozen (timezone.md/testing.md #16) — a real clock would rot the
+# boundary as the fixture DOBs age.
+
+
+@pytest.mark.parametrize(
+    ("dob", "allowed"),
+    [
+        (date(1995, 7, 4), True),  # turns 31 today — AT the limit, allowed
+        (date(1994, 7, 5), True),  # 31 (birthday tomorrow), allowed
+        (date(1994, 7, 4), False),  # 32 today — over, refused
+    ],
+)
+async def test_send_to_lab_donor_age_boundary_by_dob(
+    tools: dict[str, Any],
+    container: AsyncContainer,
+    mocks: _Mocks,
+    dob: date,
+    allowed: bool,
+) -> None:
+    mocks.passports.get.return_value = _passport_row(dob=dob)
+    with patch(
+        "apps.potential.mcp_producer_tools.business_today",
+        return_value=date(2026, 7, 4),
+    ):
+        out = await tools["send_to_lab"].run(
+            _send_args(program="donor"), _ctx(container)
+        )
+    if allowed:
+        assert "sent" in out["content"][0]["text"]
+        mocks.dispatcher.create_send.assert_awaited_once()
+    else:
+        assert "refused" in out["content"][0]["text"]
+        mocks.dispatcher.create_send.assert_not_awaited()
+
+
+@pytest.mark.parametrize(("age", "allowed"), [(31, True), (32, False)])
+async def test_set_switch_program_donor_anketa_age_boundary(
+    tools: dict[str, Any],
+    container: AsyncContainer,
+    mocks: _Mocks,
+    age: int,
+    allowed: bool,
+) -> None:
+    # No passport DOB → the stored anketa age is the authority.
+    mocks.passports.latest_for_contact.return_value = _passport_row(dob=None)
+    mocks.fetcher.fetch_card.return_value = _card(kind=TrackBStageKind.EMPTY, age=age)
+    out = await tools["set_switch_program"].run(
+        {"contact_id": 101, "program": "donor"}, _ctx(container)
+    )
+    text = out["content"][0]["text"]
+    if allowed:
+        assert "program set" in text
+        mocks.setter.set_program_type.assert_awaited_once()
+    else:
+        assert "refused" in text
+        mocks.setter.set_program_type.assert_not_awaited()
+
+
+# ---- model-facing argument contracts (Post-work review) ----------------------
+# The MCP input_schema enum is ADVISORY (the SDK never enforces it) — every
+# closed-set / date arg must be gated in code and refuse, not crash.
+
+
+async def test_send_to_lab_unknown_program_refuses(
+    tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
+) -> None:
+    out = await tools["send_to_lab"].run(
+        _send_args(program="surrogat"), _ctx(container)
+    )
+    assert out.get("is_error")
+    assert "unknown program" in out["content"][0]["text"]
+    mocks.dispatcher.create_send.assert_not_awaited()
+
+
+async def test_set_switch_program_unknown_program_refuses(
+    tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
+) -> None:
+    out = await tools["set_switch_program"].run(
+        {"contact_id": 101, "program": "донор"}, _ctx(container)
+    )
+    assert out.get("is_error")
+    mocks.setter.set_program_type.assert_not_awaited()
+
+
+async def test_send_to_lab_bad_appointment_date_refuses(
+    tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
+) -> None:
+    out = await tools["send_to_lab"].run(
+        _send_args(appointment_date="завтра"), _ctx(container)
+    )
+    assert out.get("is_error")
+    assert "appointment_date" in out["content"][0]["text"]
+    mocks.dispatcher.create_send.assert_not_awaited()
+
+
+async def test_link_by_passport_bad_dob_refuses(
+    tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
+) -> None:
+    # A PRESENT-but-garbage dob must refuse (the brain re-asks) — silently
+    # saving dob=NULL would weaken the donor gate + the identity DOB arm.
+    out = await tools["link_by_passport"].run(
+        _link_args(dob="12.05.1990"), _ctx(container, file_id="tg-passport-1")
+    )
+    assert out.get("is_error")
+    assert "dob" in out["content"][0]["text"]
+    mocks.apply.apply.assert_not_awaited()
+
+
+async def test_search_identity_bad_dob_refuses(
+    tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
+) -> None:
+    out = await tools["search_identity"].run(
+        {"contact_id": 101, "passport_no": "AB1234567", "dob": "не знаю"},
+        _ctx(container),
+    )
+    assert out.get("is_error")
+    mocks.identity.search.assert_not_awaited()
+
+
+def test_program_set_is_single_sourced() -> None:
+    # Drift-lock: the port Literal, both app enums and the tool whitelist all
+    # spell the SAME closed set — a 4th program is ONE edit in libs/lab_link.
+    from typing import get_args
+
+    from apps.lab.models.enums import LabProgram
+    from apps.potential.mcp_producer_tools import _PROGRAMS
+    from apps.potential.models.enums import ProgramType
+    from libs.lab_link import LabLinkProgram
+
+    literal = set(get_args(LabLinkProgram.__value__))
+    assert set(_PROGRAMS) == literal
+    assert {p.value for p in ProgramType} == literal
+    assert {p.value for p in LabProgram} == literal

@@ -77,24 +77,29 @@ def _facts_from_dict(data: dict[str, Any], raw: str) -> DocumentFacts:
 
 
 def parse_document_reply(text: str) -> DocumentFacts:
-    # raw_decode-first (1c §4.12): parse the FIRST complete object and ignore
-    # any tail (a second object / stray brace would make the outermost-braces
-    # span below swallow the garbage — 5/61 real spike replies did).
+    # raw_decode-first (1c §4.12): parse the FIRST complete FACTS-SHAPED object
+    # and ignore any tail (a second object / stray brace would make the
+    # outermost-braces span below swallow the garbage — 5/61 real spike
+    # replies did). Facts-shaped = carries "doc_type" or "fields"; a stray
+    # leading snippet (an echoed example, a {"note": …}) is skipped so it can
+    # never masquerade as a successful read (silent-failure review [4]).
+    decoder = json.JSONDecoder()
     start = text.find("{")
-    if start != -1:
+    while start != -1:
         try:
-            data, _end = json.JSONDecoder().raw_decode(text[start:])
+            data, _end = decoder.raw_decode(text[start:])
         except ValueError:
             data = None
-        if isinstance(data, dict):
+        if isinstance(data, dict) and ("doc_type" in data or "fields" in data):
             return _facts_from_dict(data, text)
+        start = text.find("{", start + 1)
     block = _extract_json_block(text)
     if block:
         try:
             parsed = json.loads(block)
         except (ValueError, TypeError):
             parsed = None
-        if isinstance(parsed, dict):
+        if isinstance(parsed, dict) and ("doc_type" in parsed or "fields" in parsed):
             return _facts_from_dict(parsed, text)
     return DocumentFacts(doc_type="unreadable", fields={}, parse_ok=False, raw=text)
 

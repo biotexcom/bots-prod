@@ -9,6 +9,12 @@ from typing import Literal, Protocol
 type LabLinkProgram = Literal["surrogate", "surrogate_donor", "donor"]
 
 
+class LabNotLoadedError(LookupError):
+    """The lab id passed the LIVE-table seatbelt but is missing from the lab
+    side's boot-time registry snapshot (row inserted / re-activated without a
+    restart). Raised BEFORE any row is written — safe to refuse cleanly."""
+
+
 class LabDispatcher(Protocol):
     async def create_send(
         self,

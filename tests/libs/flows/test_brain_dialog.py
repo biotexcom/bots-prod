@@ -14,8 +14,11 @@ import structlog.testing
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.storage.base import StorageKey
 from aiogram.fsm.storage.memory import MemoryStorage
+from hypothesis import given, settings
+from hypothesis import strategies as st
 
 from libs.flows.brain_dialog import (
+    CONFIRM_SENTINEL,
     BrainDialogSG,
     BrainTurnDeps,
     DialogTarget,
@@ -66,6 +69,33 @@ def test_split_confirm_sentinel() -> None:
     assert not ok  # structural: marker must be the last non-empty LINE
 
 
+# ---- sentinel properties (Post-work /test-quality) --------------------------
+
+
+def _last_nonempty_line(text: str) -> str | None:
+    for line in reversed(text.split("\n")):
+        if line.strip():
+            return line.strip()
+    return None
+
+
+@given(text=st.text(alphabet=st.characters(blacklist_categories=["Cs"]), max_size=300))
+@settings(max_examples=200, deadline=None)
+def test_sentinel_split_matches_reference_semantics(text: str) -> None:
+    body, ok = split_confirm_sentinel(text)
+    assert ok == (_last_nonempty_line(text) == CONFIRM_SENTINEL)
+    if not ok:
+        assert body == text  # a non-confirm reply passes through UNCHANGED
+
+
+@given(text=st.text(alphabet=st.characters(blacklist_categories=["Cs"]), max_size=300))
+@settings(max_examples=200, deadline=None)
+def test_appending_marker_line_always_confirms(text: str) -> None:
+    body, ok = split_confirm_sentinel(f"{text}\n{CONFIRM_SENTINEL}")
+    assert ok
+    assert body == text.rstrip()
+
+
 async def test_confirm_reply_gets_three_buttons(
     engine_deps: BrainTurnDeps, ctx: ToolContext
 ) -> None:
@@ -75,12 +105,13 @@ async def test_confirm_reply_gets_three_buttons(
         AsyncMock(return_value=("Готово\n[[CONFIRM]]", None)),
     ):
         await feed_input(
-            engine_deps, prompt="INPUT: x", tool_context=ctx,
+            engine_deps,
+            prompt="INPUT: x",
+            tool_context=ctx,
             log_extra={"flow_run_id": "t"},
         )
         assert (
-            await engine_deps.state.get_state()
-            == BrainDialogSG.normalizing.state
+            await engine_deps.state.get_state() == BrainDialogSG.normalizing.state
         )  # busy window while the model streams
         await drain_pending_streams()
     kb = last_send_kwargs(engine_deps.bot)["reply_markup"]
@@ -99,9 +130,7 @@ async def test_plain_reply_gets_cancel_only(
         "libs.flows.brain_dialog.run_once",
         AsyncMock(return_value=("❓ Какая программа?", None)),
     ):
-        await feed_input(
-            engine_deps, prompt="INPUT: x", tool_context=ctx, log_extra={}
-        )
+        await feed_input(engine_deps, prompt="INPUT: x", tool_context=ctx, log_extra={})
         await drain_pending_streams()
     kb = last_send_kwargs(engine_deps.bot)["reply_markup"]
     labels = [b.text for row in kb.inline_keyboard for b in row]
@@ -119,9 +148,7 @@ async def test_error_reply_shows_banner_and_reopens_input(
         "libs.flows.brain_dialog.run_once",
         AsyncMock(return_value=("", "timeout")),
     ):
-        await feed_input(
-            engine_deps, prompt="INPUT: x", tool_context=ctx, log_extra={}
-        )
+        await feed_input(engine_deps, prompt="INPUT: x", tool_context=ctx, log_extra={})
         await drain_pending_streams()
     assert await engine_deps.state.get_state() == BrainDialogSG.in_dialog.state
     kwargs = last_send_kwargs(engine_deps.bot)
@@ -141,9 +168,7 @@ async def test_stale_state_discards_answer(
         return await run(*args, **kwargs)
 
     with patch("libs.flows.brain_dialog.run_once", _leave_then_run):
-        await feed_input(
-            engine_deps, prompt="INPUT: x", tool_context=ctx, log_extra={}
-        )
+        await feed_input(engine_deps, prompt="INPUT: x", tool_context=ctx, log_extra={})
         await drain_pending_streams()
     engine_deps.bot.send_message.assert_not_awaited()
 
@@ -160,16 +185,18 @@ async def test_confirm_turn_outcome_missing_banners_and_reopens(
         structlog.testing.capture_logs() as logs,
     ):
         await confirm_turn(
-            engine_deps, tool_context=ctx,
+            engine_deps,
+            tool_context=ctx,
             outcome_ok=AsyncMock(return_value=False),
-            on_success=AsyncMock(), log_extra={},
+            on_success=AsyncMock(),
+            log_extra={},
         )
     # committing was set BEFORE the turn; outcome missing → back to in_dialog
     assert await engine_deps.state.get_state() == BrainDialogSG.in_dialog.state
     errors = [
-        e for e in logs
-        if e["event"] == "brain_dialog_outcome_missing"
-        and e["log_level"] == "error"
+        e
+        for e in logs
+        if e["event"] == "brain_dialog_outcome_missing" and e["log_level"] == "error"
     ]
     assert errors, "outcome-missing must be an ERROR (→ error topic)"
 
@@ -183,9 +210,11 @@ async def test_confirm_turn_success_calls_on_success(
         AsyncMock(return_value=("", None)),
     ):
         await confirm_turn(
-            engine_deps, tool_context=ctx,
+            engine_deps,
+            tool_context=ctx,
             outcome_ok=AsyncMock(return_value=True),
-            on_success=on_success, log_extra={},
+            on_success=on_success,
+            log_extra={},
         )
     on_success.assert_awaited_once()
 
@@ -201,9 +230,11 @@ async def test_confirm_turn_transport_error_but_outcome_present_is_success(
         AsyncMock(return_value=("", "stream died")),
     ):
         await confirm_turn(
-            engine_deps, tool_context=ctx,
+            engine_deps,
+            tool_context=ctx,
             outcome_ok=AsyncMock(return_value=True),
-            on_success=on_success, log_extra={},
+            on_success=on_success,
+            log_extra={},
         )
     on_success.assert_awaited_once()
     engine_deps.bot.send_message.assert_not_awaited()  # no banner
@@ -220,9 +251,11 @@ async def test_confirm_turn_sets_committing_before_the_turn(
 
     with patch("libs.flows.brain_dialog.run_once", _capture_state):
         await confirm_turn(
-            engine_deps, tool_context=ctx,
+            engine_deps,
+            tool_context=ctx,
             outcome_ok=AsyncMock(return_value=True),
-            on_success=AsyncMock(), log_extra={},
+            on_success=AsyncMock(),
+            log_extra={},
         )
     assert seen == [BrainDialogSG.committing.state]
 
@@ -249,16 +282,128 @@ async def test_marker_only_confirm_sends_fallback_question(
         "libs.flows.brain_dialog.run_once",
         AsyncMock(return_value=("[[CONFIRM]]", None)),
     ):
-        await feed_input(
-            engine_deps, prompt="INPUT: x", tool_context=ctx, log_extra={}
-        )
+        await feed_input(engine_deps, prompt="INPUT: x", tool_context=ctx, log_extra={})
         await drain_pending_streams()
     kwargs = last_send_kwargs(engine_deps.bot)
     assert kwargs["text"].strip()  # never empty
-    labels = [
-        b.text
-        for row in kwargs["reply_markup"].inline_keyboard
-        for b in row
-    ]
+    labels = [b.text for row in kwargs["reply_markup"].inline_keyboard for b in row]
     assert any("Подтверждаю" in t for t in labels)
     assert await engine_deps.state.get_state() == BrainDialogSG.in_dialog.state
+
+
+# ---- last-resort guards + fatal categories (Post-work review) ---------------
+
+
+async def test_turn_send_failure_reopens_input_and_banners(
+    engine_deps: BrainTurnDeps, ctx: ToolContext
+) -> None:
+    # The never-stranded invariant: a Telegram send failure AFTER a good model
+    # turn must reopen input + banner, never leave `normalizing` forever.
+    await engine_deps.state.set_state(BrainDialogSG.in_dialog)
+    with (
+        patch(
+            "libs.flows.brain_dialog.run_once",
+            AsyncMock(return_value=("Готово", None)),
+        ),
+        patch(
+            "libs.flows.brain_dialog.send_llm_text",
+            AsyncMock(side_effect=RuntimeError("telegram down")),
+        ),
+        structlog.testing.capture_logs() as logs,
+    ):
+        await feed_input(engine_deps, prompt="INPUT: x", tool_context=ctx, log_extra={})
+        await drain_pending_streams()
+    assert await engine_deps.state.get_state() == BrainDialogSG.in_dialog.state
+    assert any(e["event"] == "brain_dialog_turn_failed" for e in logs)
+    # the fallback banner still went out via bot.send_message
+    texts = [
+        c.kwargs.get("text", "") for c in engine_deps.bot.send_message.call_args_list
+    ]
+    assert any("Не получилось обработать" in t for t in texts)
+
+
+async def test_confirm_success_render_failure_tells_truth(
+    engine_deps: BrainTurnDeps, ctx: ToolContext
+) -> None:
+    # The outcome IS committed; a broken success render must NOT show the
+    # failure banner (it would invite a duplicating re-✅) — it says "saved,
+    # screen stale" and ends the dialog.
+    await engine_deps.state.set_state(BrainDialogSG.in_dialog)
+    with (
+        patch(
+            "libs.flows.brain_dialog.run_once",
+            AsyncMock(return_value=("", None)),
+        ),
+        structlog.testing.capture_logs() as logs,
+    ):
+        await confirm_turn(
+            engine_deps,
+            tool_context=ctx,
+            outcome_ok=AsyncMock(return_value=True),
+            on_success=AsyncMock(side_effect=RuntimeError("collapse broke")),
+            log_extra={},
+        )
+    assert any(
+        e["event"] == "brain_dialog_success_render_failed" and e["log_level"] == "error"
+        for e in logs
+    )
+    texts = [
+        c.kwargs.get("text", "") for c in engine_deps.bot.send_message.call_args_list
+    ]
+    assert any("Сохранено, но экран не обновился" in t for t in texts)
+    assert not any("Не получилось обработать" in t for t in texts)
+    assert await engine_deps.state.get_state() is None  # dialog ended
+
+
+async def test_confirm_outcome_check_failure_reopens_input(
+    engine_deps: BrainTurnDeps, ctx: ToolContext
+) -> None:
+    # outcome_ok() itself raising (DB blip) hits the confirm guard: reopen +
+    # generic banner + ERROR log — never stranded in `committing`.
+    await engine_deps.state.set_state(BrainDialogSG.in_dialog)
+    with (
+        patch(
+            "libs.flows.brain_dialog.run_once",
+            AsyncMock(return_value=("", None)),
+        ),
+        structlog.testing.capture_logs() as logs,
+    ):
+        await confirm_turn(
+            engine_deps,
+            tool_context=ctx,
+            outcome_ok=AsyncMock(side_effect=RuntimeError("db blip")),
+            on_success=AsyncMock(),
+            log_extra={},
+        )
+    assert await engine_deps.state.get_state() == BrainDialogSG.in_dialog.state
+    assert any(e["event"] == "brain_dialog_confirm_failed" for e in logs)
+
+
+@pytest.mark.parametrize("error_text", ["credit balance exhausted", "auth expired"])
+async def test_fatal_category_banner_is_cancel_only(
+    engine_deps: BrainTurnDeps, ctx: ToolContext, error_text: str
+) -> None:
+    # credit_limit / auth → retry-in-place is pointless: Cancel ONLY (no ✏️).
+    await engine_deps.state.set_state(BrainDialogSG.in_dialog)
+    with patch(
+        "libs.flows.brain_dialog.run_once",
+        AsyncMock(return_value=("", error_text)),
+    ):
+        await feed_input(engine_deps, prompt="INPUT: x", tool_context=ctx, log_extra={})
+        await drain_pending_streams()
+    kb = last_send_kwargs(engine_deps.bot)["reply_markup"]
+    labels = [b.text for row in kb.inline_keyboard for b in row]
+    assert labels == ["◀ Отмена"], labels
+
+
+async def test_feed_input_prefixes_output_language(
+    engine_deps: BrainTurnDeps, ctx: ToolContext
+) -> None:
+    # Seam 3: the OUTPUT-LANGUAGE header rides EVERY turn (per-UI-lang here).
+    await engine_deps.state.set_state(BrainDialogSG.in_dialog)
+    run = AsyncMock(return_value=("ok", None))
+    with patch("libs.flows.brain_dialog.run_once", run):
+        await feed_input(engine_deps, prompt="INPUT: x", tool_context=ctx, log_extra={})
+        await drain_pending_streams()
+    prompt = run.await_args.args[3]
+    assert prompt.startswith("OUTPUT-LANGUAGE: ru\n"), prompt

@@ -16,6 +16,7 @@ from aiogram import Bot
 from aiogram.types import InlineKeyboardMarkup
 from structlog.contextvars import bound_contextvars
 
+from apps.lab.config import LabConfig
 from apps.lab.features.board.render import (
     base_caption,
     caption,
@@ -25,7 +26,6 @@ from apps.lab.features.board.render import (
 )
 from apps.lab.models.enums import LabEventType, LabSendStatus
 from apps.lab.repositories.lab_repo import LabRepository
-from apps.lab.config import LabConfig
 from libs.topics.topic_service import TopicService
 
 logger = structlog.get_logger(__name__)

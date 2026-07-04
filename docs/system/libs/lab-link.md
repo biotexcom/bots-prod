@@ -7,21 +7,29 @@ to a lab through this port alone.
 ```python
 type LabLinkProgram = Literal["surrogate", "surrogate_donor", "donor"]
 
+class LabNotLoadedError(LookupError): ...  # lab id not in the boot registry
+
 class LabDispatcher(Protocol):
     async def create_send(*, contact_id, lab_id, program: LabLinkProgram,
                           passport_file_id, passport_name,
                           appointment_date, note_uz="") -> int: ...
 ```
 The program literals are string-identical to `LabProgram` (enum-boundary
-discipline: each side coerces at its edge).
+discipline: each side coerces at its edge; the producer's `_PROGRAMS`
+whitelist is DERIVED from this Literal and drift-locked to both app enums).
+`SendService.create_send` raises `LabNotLoadedError` BEFORE any insert when
+the lab id is missing from its boot snapshot — the producer tool catches
+exactly this type (a deep `KeyError` from the post-commit path propagates).
 
 ## Adapter (lab side)
 `apps/lab/adapters/lab_link.py::SendServiceLabDispatcher` wraps
 `SendService.create_send`, coercing `program → LabProgram`. Provided AS
 `LabDispatcher` at REQUEST scope by `LabProvider` (`apps/lab/providers/lab.py`).
 Migration `lab/003_send_contact.sql` added the columns the port carries:
-`lab_sends.contact_id` (FK + index), `appointment_date`, `note_uz` (the note
-rides the board caption as a `📝` line).
+`lab_sends.contact_id` (FK + index; `ON DELETE SET NULL` since
+`lab/004_send_contact_fk.sql` so `move_to_trash` never trips the FK),
+`appointment_date`, `note_uz` (the note rides the board caption as a `📝`
+line).
 
 ## Consumer (potential side)
 `send_to_lab` (`apps/potential/mcp_producer_tools.py`) resolves `LabDispatcher`

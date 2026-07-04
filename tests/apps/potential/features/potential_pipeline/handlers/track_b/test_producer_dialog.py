@@ -7,6 +7,7 @@ covered by tests/libs/flows/test_brain_dialog.py)."""
 from __future__ import annotations
 
 from datetime import UTC, datetime
+from pathlib import Path
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock, patch
 
@@ -30,6 +31,7 @@ from apps.potential.repositories.protocols import EventReader, ProgramTypeWriter
 from apps.potential.repositories.redis_potential_session import (
     RedisPotentialSession,
 )
+from apps.potential.services.producer_outcome import ProducerOutcomeService
 from apps.potential.services.protocols import (
     AdvisorContextSource,
     CardFetcher,
@@ -109,6 +111,16 @@ class _Deps(Provider):
     def settings_(self) -> Settings:
         return self._m.settings
 
+    @provide(scope=Scope.REQUEST)
+    def outcome(self) -> ProducerOutcomeService:
+        # REAL service over the mocks — the C7 outcome arms are exercised, not
+        # stubbed (Post-work review: the passport/link arms were untested).
+        return ProducerOutcomeService(
+            events=self._m.events,
+            program=self._m.program,
+            passports=self._m.passports,
+        )
+
 
 @pytest.fixture
 def mocks(settings: Settings) -> _Mocks:
@@ -184,7 +196,11 @@ async def _seed_entry(state: FSMContext, bot: AsyncMock) -> None:
     cb = _cb()
     cb.bot = bot
     await enter_producer_dialog(
-        cb, state, 101, card=_card(), bot=bot,
+        cb,
+        state,
+        101,
+        card=_card(),
+        bot=bot,
         manager=AsyncMock(spec=NormalizerProcessManager),
     )
 
@@ -218,7 +234,9 @@ async def test_first_text_turn_builds_c16_blocks(
     async with app_container() as req:
         with patch(f"{_MODULE}.feed_input", AsyncMock()) as feed:
             await handler(
-                _msg(), state=state, trainee=_manager_row(),
+                _msg(),
+                state=state,
+                trainee=_manager_row(),
                 dishka_container=req,
             )
     prompt = feed.await_args.kwargs["prompt"]
@@ -241,8 +259,10 @@ async def test_second_turn_sends_input_only(
     async with app_container() as req:
         with patch(f"{_MODULE}.feed_input", AsyncMock()) as feed:
             await handler(
-                _msg(text="лучше в четверг"), state=state,
-                trainee=_manager_row(), dishka_container=req,
+                _msg(text="лучше в четверг"),
+                state=state,
+                trainee=_manager_row(),
+                dishka_container=req,
             )
     prompt = feed.await_args.kwargs["prompt"]
     assert prompt == "INPUT: лучше в четверг"
@@ -253,8 +273,8 @@ async def test_photo_captures_before_feeding(
 ) -> None:
     await _seed_entry(state, AsyncMock())
     order: list[str] = []
-    mocks.capture.capture.side_effect = (
-        lambda **kw: order.append("capture") or AsyncMock()()
+    mocks.capture.capture.side_effect = lambda **kw: (
+        order.append("capture") or AsyncMock()()
     )
 
     async def _feed(*a: Any, **kw: Any) -> None:
@@ -308,8 +328,11 @@ async def test_confirm_snapshots_then_calls_confirm_turn(
     async with app_container() as req:
         with patch(f"{_MODULE}.confirm_turn", AsyncMock()) as confirm:
             await handler(
-                cb, state=state, callback_answer=MagicMock(),
-                trainee=_manager_row(), dishka_container=req,
+                cb,
+                state=state,
+                callback_answer=MagicMock(),
+                trainee=_manager_row(),
+                dishka_container=req,
             )
     confirm.assert_awaited_once()
     outcome_ok = confirm.await_args.kwargs["outcome_ok"]
@@ -318,8 +341,11 @@ async def test_confirm_snapshots_then_calls_confirm_turn(
     # a NEW SENT_TO_LAB row after the snapshot → outcome present (C7)
     mocks.events.get_for_contact.return_value = [
         CandidateEvent(
-            id=1, contact_id=101, event_type=EventType.SENT_TO_LAB,
-            payload={}, created_at=datetime(2026, 7, 4, tzinfo=UTC),
+            id=1,
+            contact_id=101,
+            event_type=EventType.SENT_TO_LAB,
+            payload={},
+            created_at=datetime(2026, 7, 4, tzinfo=UTC),
             created_by=77,
         )
     ]
@@ -357,7 +383,7 @@ async def test_submenu_empty_stage_enters_dialog() -> None:
     # calendar entries are gone from the dispatch.
     import apps.potential.features.potential_pipeline.handlers.track_b.submenu_handler as sm  # noqa: E501
 
-    src = open(sm.__file__, encoding="utf-8").read()
+    src = Path(sm.__file__).read_text(encoding="utf-8")
     assert "enter_producer_dialog" in src
     assert "enter_program_choice" not in src
     assert "enter_analyses_picker" not in src
@@ -378,8 +404,11 @@ async def test_success_toast_says_saved_when_no_send_happened(
     async with app_container() as req:
         with patch(f"{_MODULE}.confirm_turn", AsyncMock()) as confirm:
             await handler(
-                cb, state=state, callback_answer=cb_answer,
-                trainee=_manager_row(), dishka_container=req,
+                cb,
+                state=state,
+                callback_answer=cb_answer,
+                trainee=_manager_row(),
+                dishka_container=req,
             )
     outcome_ok = confirm.await_args.kwargs["outcome_ok"]
     on_success = confirm.await_args.kwargs["on_success"]
@@ -387,3 +416,92 @@ async def test_success_toast_says_saved_when_no_send_happened(
     with patch(f"{_MODULE}.collapse_dialog", AsyncMock()):
         await on_success()
     assert cb_answer.text == "✅ Сохранено"
+
+
+# ---- Post-work review additions ----------------------------------------------
+
+
+async def test_advisor_context_failure_degrades_not_dead_ends(
+    state: FSMContext, app_container: AsyncContainer, mocks: _Mocks
+) -> None:
+    # History is an enhancement: a DB blip in the advisor context must log +
+    # feed the turn with empty HISTORY, never kill the dialog.
+    import asyncpg
+
+    await _seed_entry(state, AsyncMock())
+    mocks.advisor.build_advisor_context.side_effect = asyncpg.PostgresError("blip")
+    router = create_producer_dialog_router()
+    handler = _handler(router.message, "on_dialog_input")
+    async with app_container() as req:
+        with (
+            patch(f"{_MODULE}.feed_input", AsyncMock()) as feed,
+            structlog.testing.capture_logs() as logs,
+        ):
+            await handler(
+                _msg(),
+                state=state,
+                trainee=_manager_row(),
+                dishka_container=req,
+            )
+    feed.assert_awaited_once()
+    prompt = feed.await_args.kwargs["prompt"]
+    assert "HISTORY:\n\n" in prompt  # empty history block, turn still fed
+    assert any(e["event"] == "producer_advisor_context_failed" for e in logs)
+
+
+async def test_document_input_captures_with_document_mime(
+    state: FSMContext, app_container: AsyncContainer, mocks: _Mocks
+) -> None:
+    # Passports arrive as PDF scans too — the msg.document branch mirrors the
+    # photo one (mime fallback + [файл получен: document] + caption concat).
+    await _seed_entry(state, AsyncMock())
+    doc = MagicMock()
+    doc.file_id = "pdf-file-1"
+    doc.mime_type = "application/pdf"
+    msg = _msg(text=None)
+    msg.photo = None
+    msg.document = doc
+    msg.caption = "паспорт Азизы"
+    router = create_producer_dialog_router()
+    handler = _handler(router.message, "on_dialog_input")
+    async with app_container() as req:
+        with patch(f"{_MODULE}.feed_input", AsyncMock()) as feed:
+            await handler(
+                msg,
+                state=state,
+                trainee=_manager_row(),
+                dishka_container=req,
+            )
+    capture_kwargs = mocks.capture.capture.await_args.kwargs
+    assert capture_kwargs["mime"] == "application/pdf"
+    assert capture_kwargs["file_id"] == "pdf-file-1"
+    prompt = feed.await_args.kwargs["prompt"]
+    assert "[файл получен: document] паспорт Азизы" in prompt
+    assert feed.await_args.kwargs["tool_context"].file_id == "pdf-file-1"
+
+
+async def test_capture_failure_reply_updates_ledger_anchor(
+    state: FSMContext, app_container: AsyncContainer, mocks: _Mocks
+) -> None:
+    # The error reply is a BOT message — it must go through the engine ledger
+    # so last_bot_msg_id points at it (the collapse's edit-into-anchor target).
+    await _seed_entry(state, AsyncMock())
+    mocks.capture.capture.side_effect = RuntimeError("gcs down")
+    msg = _msg(text=None, photo=[MagicMock(file_id="ph-1")])
+    msg.bot.send_message.return_value.message_id = 700
+    msg.bot.get_file = AsyncMock()
+    msg.bot.download = AsyncMock()
+    router = create_producer_dialog_router()
+    handler = _handler(router.message, "on_dialog_input")
+    async with app_container() as req:
+        with patch(f"{_MODULE}.feed_input", AsyncMock()) as feed:
+            await handler(
+                msg,
+                state=state,
+                trainee=_manager_row(),
+                dishka_container=req,
+            )
+    feed.assert_not_awaited()  # the turn is NOT sent on capture failure
+    data = await state.get_data()
+    assert data["last_bot_msg_id"] == 700
+    assert 700 in data["dialog_msg_ids"]

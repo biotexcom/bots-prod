@@ -663,21 +663,15 @@ class ProducerDialogTemplates:
 @dataclass(frozen=True, slots=True)
 class ProgramChoiceTemplates:
     """1c §4.4: the 2-button program screen is GONE (the brain sets the
-    program via set_switch_program); only the donor popups remain — the
-    doctor-2nd gate still uses them."""
+    program via set_switch_program); only the donor age popup remains — the
+    doctor-2nd gate still uses it. (popup_donor_rejected died with the button
+    flow: the brain-tool path returns its own refusal text.)"""
 
     @staticmethod
     def popup_donor_age_limit() -> str:
         return _t(
             ru="⚠️ Девушка старше 31, не может быть донором",
             uz="⚠️ Qiz 31 yoshdan katta, donor bo'la olmaydi",
-        )
-
-    @staticmethod
-    def popup_donor_rejected() -> str:
-        return _t(
-            ru="⚠️ 2-й врач отказал — донором быть не может",
-            uz="⚠️ 2-shifokor rad etdi — donor bo'la olmaydi",
         )
 
 

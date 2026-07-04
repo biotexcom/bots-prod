@@ -73,7 +73,7 @@ def caption(send: LabSend, *, show_panel: bool) -> str:
     base = base_caption(send)
     if send.note_uz:
         # 1c §4.10: the manager's note to the lab rides the card caption.
-        base = f"{base}\n\U0001F4DD {send.note_uz}"
+        base = f"{base}\n\U0001f4dd {send.note_uz}"
     if not show_panel:
         return base
     return f"{base}\n\n{panel_block(send.program)}"

@@ -37,14 +37,12 @@ from apps.potential.features.potential_pipeline.render.sub_track_b_menu import (
 from apps.potential.features.potential_pipeline.templates.analysis_templates import (
     ProducerDialogTemplates,
 )
-from apps.potential.models.enums import EventType
 from apps.potential.providers.normalizer import NormalizerProcessManager
 from apps.potential.repositories.lab_partners_reader import LabPartnersReader
-from apps.potential.repositories.passport_repo import PassportRepository
-from apps.potential.repositories.protocols import EventReader, ProgramTypeWriter
 from apps.potential.repositories.redis_potential_session import (
     RedisPotentialSession,
 )
+from apps.potential.services.producer_outcome import ProducerOutcomeService
 from apps.potential.services.protocols import (
     AdvisorContextSource,
     CardFetcher,
@@ -56,6 +54,7 @@ from libs.flows.brain_dialog import (
     BrainDialogSG,
     BrainTurnDeps,
     DialogTarget,
+    append_dialog_msgs,
     confirm_turn,
     feed_input,
 )
@@ -142,9 +141,7 @@ async def enter_producer_dialog(
     )
 
 
-def _first_turn_prompt(
-    *, history: str, labs_lines: str, input_text: str
-) -> str:
+def _first_turn_prompt(*, history: str, labs_lines: str, input_text: str) -> str:
     """C16 labelled blocks — first turn only; later turns ride the SDK session
     memory and send INPUT: alone."""
     return (
@@ -162,7 +159,7 @@ def create_producer_dialog_router() -> Router:
 
     @router.message(StateFilter(BrainDialogSG.in_dialog))
     @inject
-    async def on_dialog_input(  # noqa: PLR0913 — thin glue, deps injected
+    async def on_dialog_input(
         msg: Message,
         state: FSMContext,
         trainee: Manager,  # ManagerAccessMiddleware(data_key="trainee")
@@ -180,7 +177,9 @@ def create_producer_dialog_router() -> Router:
         flow_run_id = str(data.get("flow_run_id", ""))
         log_extra = {"flow_run_id": flow_run_id, "contact_id": contact_id}
         # The manager's own message joins the dialog FIRST (design §4.1) so a
-        # later collapse removes it even if this handler fails midway.
+        # later collapse removes it even if this handler fails midway. Raw
+        # update on purpose: a USER message must never become last_bot_msg_id
+        # (the engine's append_dialog_msgs is for BOT messages only).
         dialog_msg_ids = [*data.get("dialog_msg_ids", []), msg.message_id]
         await state.update_data(dialog_msg_ids=dialog_msg_ids)
 
@@ -215,9 +214,9 @@ def create_producer_dialog_router() -> Router:
                 sent = await msg.bot.send_message(
                     chat_id=tid, text=FlowPrompts.brain_could_not_process()
                 )
-                await state.update_data(
-                    dialog_msg_ids=[*dialog_msg_ids, sent.message_id]
-                )
+                # Through the engine's ledger (NOT raw update_data) so this
+                # bot reply also becomes the edit-into-anchor candidate.
+                await append_dialog_msgs(state, [sent.message_id])
                 return
             finally:
                 with contextlib.suppress(OSError):
@@ -241,10 +240,13 @@ def create_producer_dialog_router() -> Router:
                 # history is an enhancement; the dialog still works without it.
                 logger.exception("producer_advisor_context_failed", **log_extra)
             labs = await labs_reader.active_labs()
-            labs_lines = "\n".join(
-                f"- {r.id} · {r.name}" + (f" · {r.address}" if r.address else "")
-                for r in labs
-            ) or "- (no active labs)"
+            labs_lines = (
+                "\n".join(
+                    f"- {r.id} · {r.name}" + (f" · {r.address}" if r.address else "")
+                    for r in labs
+                )
+                or "- (no active labs)"
+            )
             prompt = _first_turn_prompt(
                 history=history, labs_lines=labs_lines, input_text=input_text
             )
@@ -281,16 +283,14 @@ def create_producer_dialog_router() -> Router:
     )
     @flags.callback_answer(pre=False)
     @inject
-    async def on_confirm(  # noqa: PLR0913 — thin glue, deps injected
+    async def on_confirm(
         cb: CallbackQuery,
         state: FSMContext,
         callback_answer: CallbackAnswer,
         trainee: Manager,  # ManagerAccessMiddleware(data_key="trainee")
         dishka_container: AsyncContainer,
         process_manager: FromDishka[NormalizerProcessManager],
-        events: FromDishka[EventReader],
-        passports: FromDishka[PassportRepository],
-        program_reader: FromDishka[ProgramTypeWriter],
+        outcome_service: FromDishka[ProducerOutcomeService],
         card_fetcher: FromDishka[CardFetcher],
         session: FromDishka[RedisPotentialSession],
         settings: FromDishka[Settings],
@@ -305,29 +305,14 @@ def create_producer_dialog_router() -> Router:
         log_extra = {"flow_run_id": flow_run_id, "contact_id": contact_id}
 
         # C7 outcome snapshot — three values BEFORE the CONFIRMED turn.
-        before_events = await events.get_for_contact(contact_id)
-        max_event_id = max((e.id for e in before_events), default=0)
-        program_before = await program_reader.get_program_type(contact_id)
-        max_passport_id = await passports.max_id_for_contact(contact_id)
+        snapshot = await outcome_service.take_snapshot(contact_id)
 
         outcome_kinds = {"sent": False}
 
         async def outcome_ok() -> bool:
-            evs = await events.get_for_contact(contact_id)
-            outcome_kinds["sent"] = any(
-                e.id > max_event_id and e.event_type == EventType.SENT_TO_LAB
-                for e in evs
-            )
-            linked = any(
-                e.id > max_event_id
-                and e.event_type == EventType.CONTACT_LINK_SUSPECTED
-                for e in evs
-            )
-            if outcome_kinds["sent"] or linked:
-                return True
-            if await program_reader.get_program_type(contact_id) != program_before:
-                return True
-            return await passports.max_id_for_contact(contact_id) > max_passport_id
+            result = await outcome_service.outcome(contact_id, snapshot)
+            outcome_kinds["sent"] = result.sent
+            return result.ok
 
         async def _on_success() -> None:
             fresh_card = await card_fetcher.fetch_card(
@@ -395,9 +380,7 @@ def create_producer_dialog_router() -> Router:
             bot=bot,
             container=app_container,
             surface=Surface.MANAGER_ANALYSES,
-            file_id=(
-                str(data["last_file_id"]) if data.get("last_file_id") else None
-            ),
+            file_id=(str(data["last_file_id"]) if data.get("last_file_id") else None),
         )
         deps = BrainTurnDeps(
             bot=bot,
@@ -457,6 +440,10 @@ def create_producer_dialog_router() -> Router:
             telegram_id=tid,
             contact_id=contact_id,
             flow_run_id=data.get("flow_run_id"),
+            # card_gone=True → the submenu re-render was skipped and the entry
+            # message is left stale (recoverable via the list) — reconstruction
+            # must be able to tell the two endings apart.
+            card_gone=card is None,
         )
 
     return router

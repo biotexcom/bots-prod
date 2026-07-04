@@ -24,10 +24,7 @@ class MrzVerdict:
     @property
     def ok(self) -> bool:
         return (
-            self.doc_number_ok
-            and self.dob_ok
-            and self.expiry_ok
-            and self.composite_ok
+            self.doc_number_ok and self.dob_ok and self.expiry_ok and self.composite_ok
         )
 
 
@@ -65,9 +62,7 @@ def verify_td3(line2: str) -> MrzVerdict:
         doc_number_ok=_field_ok(line2[0:9], line2[9]),
         dob_ok=_field_ok(line2[13:19], line2[19]),
         expiry_ok=_field_ok(line2[21:27], line2[27]),
-        composite_ok=_field_ok(
-            line2[0:10] + line2[13:20] + line2[21:43], line2[43]
-        ),
+        composite_ok=_field_ok(line2[0:10] + line2[13:20] + line2[21:43], line2[43]),
     )
 
 

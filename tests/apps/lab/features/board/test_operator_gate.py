@@ -48,9 +48,7 @@ class _GateDeps(Provider):
         return self._checker
 
 
-async def _gate(
-    *, is_operator: bool, manager: Manager | None
-) -> bool:
+async def _gate(*, is_operator: bool, manager: Manager | None) -> bool:
     partners = AsyncMock(spec=LabPartnersRepository)
     partners.is_operator.return_value = is_operator
     checker = AsyncMock()
@@ -68,7 +66,9 @@ async def test_whitelisted_operator_allowed() -> None:
 
 
 async def test_plain_manager_denied() -> None:
-    assert await _gate(is_operator=False, manager=_manager(ManagerRole.MANAGER)) is False
+    assert (
+        await _gate(is_operator=False, manager=_manager(ManagerRole.MANAGER)) is False
+    )
 
 
 async def test_active_owner_allowed() -> None:

@@ -61,7 +61,11 @@ class BrainDialogSG(StatesGroup):
 
 _BRAIN_STATES = frozenset(
     s.state
-    for s in (BrainDialogSG.in_dialog, BrainDialogSG.normalizing, BrainDialogSG.committing)
+    for s in (
+        BrainDialogSG.in_dialog,
+        BrainDialogSG.normalizing,
+        BrainDialogSG.committing,
+    )
 )
 
 
@@ -82,6 +86,9 @@ def split_confirm_sentinel(text: str) -> tuple[str, bool]:
 @dataclass(frozen=True, slots=True)
 class DialogTarget:  # seam 1
     chat_id: int
+    # Carried for the 1d lab move (group+topic) but NOT yet honored by any
+    # sender — run_once/send_llm_text take only chat_id today. 1d must plumb
+    # message_thread_id through all three send paths before wiring a topic.
     thread_id: int | None = None
 
 
@@ -124,9 +131,11 @@ def _banner_keyboard(category: ErrorCategory | None) -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(inline_keyboard=[[_edit_btn(), _cancel_btn()]])
 
 
-async def _append_dialog_msgs(state: FSMContext, msg_ids: list[int]) -> None:
-    """Track bot messages for the eventual collapse; the LAST bot message is
-    the collapse's edit-into-anchor candidate."""
+async def append_dialog_msgs(state: FSMContext, msg_ids: list[int]) -> None:
+    """Track BOT messages for the eventual collapse; the LAST bot message is
+    the collapse's edit-into-anchor candidate. PUBLIC — adapters must append
+    their own bot replies through THIS (never raw `update_data`) so the
+    `last_bot_msg_id` invariant has exactly one writer."""
     if not msg_ids:
         return
     data = await state.get_data()
@@ -143,7 +152,7 @@ async def _send_banner(
         text=text,
         reply_markup=_banner_keyboard(category),
     )
-    await _append_dialog_msgs(deps.state, [msg.message_id])
+    await append_dialog_msgs(deps.state, [msg.message_id])
 
 
 async def feed_input(
@@ -200,7 +209,10 @@ async def _turn_task_body(
     log_extra: dict[str, Any],
 ) -> None:
     final_text, error_text = await run_once(
-        deps.bot, deps.target.chat_id, deps.manager, prompt,
+        deps.bot,
+        deps.target.chat_id,
+        deps.manager,
+        prompt,
         tool_context=tool_context,
     )
 
@@ -245,7 +257,7 @@ async def _turn_task_body(
     msgs = await send_llm_text(
         deps.bot, deps.target.chat_id, body, reply_markup=keyboard
     )
-    await _append_dialog_msgs(deps.state, [m.message_id for m in msgs])
+    await append_dialog_msgs(deps.state, [m.message_id for m in msgs])
     await deps.state.set_state(BrainDialogSG.in_dialog)
     logger.info(
         "brain_dialog_turn",
@@ -297,7 +309,10 @@ async def _confirm_turn_body(
     log_extra: dict[str, Any],
 ) -> None:
     final_text, error_text = await run_once(
-        deps.bot, deps.target.chat_id, deps.manager, "CONFIRMED",
+        deps.bot,
+        deps.target.chat_id,
+        deps.manager,
+        "CONFIRMED",
         tool_context=tool_context,
     )
 
@@ -309,7 +324,22 @@ async def _confirm_turn_body(
             had_transport_error=bool(error_text),
             **log_extra,
         )
-        await on_success()
+        try:
+            await on_success()
+        except Exception:
+            # The outcome IS committed — the generic failure banner would read
+            # as "the send failed" and invite a DUPLICATING retry (a passport
+            # re-✅ has no idempotency seatbelt). Tell the truth and end the
+            # dialog instead (silent-failure review: no false banner after a
+            # real dispatch holds for render failures too, not just transport).
+            logger.exception("brain_dialog_success_render_failed", **log_extra)
+            with contextlib.suppress(Exception):
+                await deps.bot.send_message(
+                    chat_id=deps.target.chat_id,
+                    text=FlowPrompts.brain_saved_screen_stale(),
+                )
+            await deps.state.clear()
+            return
         logger.info("brain_dialog_completed", **log_extra)
         return
 
@@ -324,9 +354,7 @@ async def _confirm_turn_body(
         banner = classified.banner_or(FlowPrompts.brain_could_not_process())
         category: ErrorCategory | None = classified.category
     else:
-        logger.error(
-            "brain_dialog_outcome_missing", reply=final_text, **log_extra
-        )
+        logger.error("brain_dialog_outcome_missing", reply=final_text, **log_extra)
         banner = FlowPrompts.brain_could_not_process()
         category = None
 

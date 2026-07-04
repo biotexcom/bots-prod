@@ -105,9 +105,7 @@ def _brain(
     invokes the REAL send_to_lab tool function (simulating the brain's tool
     call) when `act_on_confirm`."""
 
-    async def _send(
-        chat_id: int, prompt: str, **kw: Any
-    ) -> AsyncIterator[StreamEvent]:
+    async def _send(chat_id: int, prompt: str, **kw: Any) -> AsyncIterator[StreamEvent]:
         await asyncio.sleep(0)
         if prompt == "CONFIRMED":
             if act_on_confirm:
@@ -155,7 +153,9 @@ async def test_producer_happy_path_sends_to_lab(  # type: ignore[no-untyped-def]
     container = e2e_bot.dispatcher["dishka_container"]
     pm = await container.get(NormalizerProcessManager)
     pm.send = _brain(
-        contact_id=contact_id, lab_id=lab_id, passport_id=passport_id,
+        contact_id=contact_id,
+        lab_id=lab_id,
+        passport_id=passport_id,
         act_on_confirm=True,
     )
     pm.is_alive = lambda _tid: True
@@ -163,9 +163,7 @@ async def test_producer_happy_path_sends_to_lab(  # type: ignore[no-untyped-def]
     await _enter_dialog_and_type(e2e_bot, contact_id)
     # the brain's confirm card is on screen with [✅ Подтверждаю]
     convo = e2e_bot.get_conversation()
-    assert any("Отправляю" in (m.text or "") for m in convo), [
-        m.text for m in convo
-    ]
+    assert any("Отправляю" in (m.text or "") for m in convo), [m.text for m in convo]
 
     await e2e_bot.click_button(FlowStepCb(step=FlowStepAction.CONFIRM).pack())
 
@@ -180,9 +178,9 @@ async def test_producer_happy_path_sends_to_lab(  # type: ignore[no-untyped-def]
     assert row is not None
     # 2. the lab board got the passport photo (real SendService → mock server)
     photos = e2e_bot._server.tracker.get_send_photo_requests()
-    assert any(
-        str(p.data.get("chat_id")) == "-1001234567" for p in photos
-    ), "lab board sendPhoto missing"
+    assert any(str(p.data.get("chat_id")) == "-1001234567" for p in photos), (
+        "lab board sendPhoto missing"
+    )
     # 3. the send row is linked to the contact (mig lab/003)
     send_contact = await test_pool.fetchval(
         "SELECT contact_id FROM call_bot.lab_sends ORDER BY id DESC LIMIT 1"
@@ -207,16 +205,16 @@ async def test_producer_confirm_without_outcome_banners(  # type: ignore[no-unty
     container = e2e_bot.dispatcher["dishka_container"]
     pm = await container.get(NormalizerProcessManager)
     pm.send = _brain(
-        contact_id=contact_id, lab_id=lab_id, passport_id=passport_id,
+        contact_id=contact_id,
+        lab_id=lab_id,
+        passport_id=passport_id,
         act_on_confirm=False,  # the ✅ turn does NOTHING → outcome missing
     )
     pm.is_alive = lambda _tid: True
 
     await _enter_dialog_and_type(e2e_bot, contact_id)
     with structlog.testing.capture_logs() as logs:
-        await e2e_bot.click_button(
-            FlowStepCb(step=FlowStepAction.CONFIRM).pack()
-        )
+        await e2e_bot.click_button(FlowStepCb(step=FlowStepAction.CONFIRM).pack())
     assert any(
         e["event"] == "brain_dialog_outcome_missing" and e["log_level"] == "error"
         for e in logs
@@ -232,6 +230,6 @@ async def test_producer_confirm_without_outcome_banners(  # type: ignore[no-unty
     assert count == 0
     # the banner reopened the dialog (error text visible in chat)
     convo = e2e_bot.get_conversation()
-    assert any(
-        "Не получилось обработать" in (m.text or "") for m in convo
-    ), [m.text for m in convo]
+    assert any("Не получилось обработать" in (m.text or "") for m in convo), [
+        m.text for m in convo
+    ]

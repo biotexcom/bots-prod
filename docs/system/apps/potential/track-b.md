@@ -11,8 +11,8 @@ code. Cross-links: `system/events-catalog.md` (event payloads), `system/main-car
 |---|---|
 | `🧪🥼🤒` main-card dispatch (anketa gate + program branch) | `handlers/card.py` → `handlers/track_b/submenu_handler.py` (the live path is the S32 submenu only) |
 | Submenu 4-stage dispatch + `◀ Назад` | `handlers/track_b/submenu_handler.py::create_analyses_menu_router` |
-| Program choice screen | `handlers/track_b/program_choice.py` (`enter_program_choice`) |
-| 🧪 entry calendar / submit / reschedule / cancel | `handlers/track_b/analyses_picker.py`, `analyses_submit.py`, `analyses_reschedule_flow.py`, `analyses_cancel_flow.py` |
+| 🧪 entry — buttonless producer dialog (1c; program screen + entry calendar are GONE) | `handlers/track_b/producer_dialog.py` (`enter_producer_dialog`) — full spec: `producer-dialog.md` |
+| 🧪 ACTIVE-stage submit / reschedule / cancel (manual until 1d) | `handlers/track_b/analyses_submit.py`, `analyses_reschedule_flow.py`, `analyses_cancel_flow.py` |
 | 🥼 1st entry + verdict ok / treatment / rejected | `handlers/track_b/doctor_1st_entry_picker.py`, `verdict_ok.py`, `verdict_treatment_flow.py`, `verdict_rejected_flow.py` |
 | 🥼 / 🥼🥼 reschedule (compound, ONE factory + two configs) | `handlers/track_b/doctor_reschedule_flow.py` (`create_doctor_reschedule_router(DOCTOR_1ST_RESCHEDULE_CONFIG / DOCTOR_2ND_RESCHEDULE_CONFIG)`) |
 | 🤒 done / prolong (✏️) / cancel | `handlers/track_b/treatment_done_picker.py`, `treatment_prolong_flow.py`, `treatment_cancel_flow.py` |
@@ -22,7 +22,7 @@ code. Cross-links: `system/events-catalog.md` (event payloads), `system/main-car
 | Event-write orchestration | `services/analysis_service.py::AnalysisService` (9 methods) |
 | Per-stage folds | `services/track_state/compute_analyses.py`, `compute_doctor_1st.py`, `compute_doctor_2nd.py`, `compute_treatment.py`, `analysis.py` (`parse_iso_date`) |
 | Models | `models/analyses_state.py`, `doctor_1st_state.py`, `doctor_2nd_state.py`, `treatment_state.py` |
-| Templates | `templates/track_b_menu.py`, `doctor_1st_templates.py`, `analysis_templates.py` (`ProgramChoiceTemplates`) |
+| Templates | `templates/track_b_menu.py`, `doctor_1st_templates.py`, `analysis_templates.py` (`ProgramChoiceTemplates` keeps ONLY `popup_donor_age_limit` for the 🥼🥼 gate) |
 
 ## Four independent stages (per-stage kind = `TrackBStageKind`: EMPTY / ACTIVE / CLOSED_SUCCESS / CLOSED_NEGATIVE)
 
@@ -30,12 +30,12 @@ Each stage folds independently from the same event list (S44 per-stage independe
 
 | Stage | EMPTY/CLOSED → | ACTIVE → |
 |---|---|---|
-| 🧪 analyses | anketa gate → program choice (if age known) → `enter_analyses_picker` | sub-card: always the waiting render (ACTIVE always implies not-submitted) |
+| 🧪 analyses | anketa gate → `enter_producer_dialog` (EMPTY and CLOSED_* enter the SAME buttonless brain dialog — `producer-dialog.md`) | sub-card: always the waiting render (ACTIVE always implies not-submitted) |
 | 🥼 doctor 1st | `enter_doctor_1st_picker` (calendar) | `sub_doctor_1st` |
 | 🤒 treatment | popup `popup_treatment_not_active` (blocked) | `sub_treatment` |
 | 🥼🥼 doctor 2nd | age > `DONOR_AGE_MAX_INCLUSIVE` → popup `popup_donor_age_limit`; else `enter_doctor_2nd_picker` | `sub_donor_verdict` |
 
-Anketa gate (`get_missing_anketa_fields`, dispatcher + submenu): 8 fields — name, age, city, phone, height, weight, cesarean, children (blood NOT required). Missing → `popup_validation_required(missing)`. Program branch: `age is not None` → `enter_program_choice`; `age None` + `program_type None` → silently default `SURROGATE`.
+Anketa gate (`get_missing_anketa_fields`, dispatcher + submenu): 8 fields — name, age, city, phone, height, weight, cesarean, children (blood NOT required). Missing → `popup_validation_required(missing)`. The program is set by the BRAIN via `set_switch_program` inside the producer dialog (1c) — the old age-branched program screen and the silent `SURROGATE` default are gone.
 
 ## Event model per stage (cross-check `system/events-catalog.md`)
 
@@ -64,9 +64,9 @@ The per-stage folds read events in `(created_at, id)` order, so swapping them wo
 
 ## Program type
 
-`ProgramTypeSetter.set_program_type` (asyncpg upsert, returns "changed?") is called from the program-choice handler and the dispatcher default. Program is written when the calendar date saves, not on the choice click (cancel → unchanged). `program_type` now has THREE values — `surrogate` / `surrogate_donor` / `donor` (`ProgramType` enum; migration `potential/002_program_type_donor.sql` widened both the CHECK and the `set_program_type` RPC). B7: the LATEST analyses-round choice wins (any direction); `[❓ Other]` keeps it.
+`ProgramTypeSetter.set_program_type` (asyncpg upsert, returns "changed?") is called from the producer's MCP tools — `set_switch_program` (brain-initiated) and `send_to_lab` review [10] (persists the dispatched program when the brain skipped the explicit set); both apply the deterministic donor gates in CODE (B10 rejection first via `is_donor_rejected`, then the `DONOR_AGE_MAX_INCLUSIVE` age check on passport DOB, else anketa age) — see `producer-dialog.md`. `program_type` has THREE values — `surrogate` / `surrogate_donor` / `donor` (`ProgramType` enum; migration `potential/002_program_type_donor.sql` widened both the CHECK and the `set_program_type` RPC). B7: the LATEST analyses-round statement wins (any direction).
 
-**Program-choice screen (smart-normalizer Part B).** `program_choice.py::_build_keyboard` renders one button per row in order `[🤰🥚 Surrogate + donor]` / `[🤰 Surrogate]` / `[🥚 Donor]` / (`[❓ Other]` only when a program is set) / `[◀ Back]`. `enter_program_choice` computes `donor_blocked = over_age or donor_rejected` (`latest_donor_verdict(card.events) == "rejected"`) → BOTH donor buttons styled `danger`. `handle_program_choice_pick` guards the two donor actions: REJECTION check FIRST (`popup_donor_rejected`), then age (`popup_donor_age_limit`) — B10 precedence. No LLM on this screen.
+**Program-choice screen — RETIRED (1c).** `program_choice.py` is deleted; the brain collects the program in the buttonless dialog. The B10 precedence (rejection first, then age) lives on in `mcp_producer_tools.py::_donor_rejected_blocked` / `_donor_age_blocked`.
 
 **Effective program (B5).** The display-time helper moved render→services: `potential/services/track_state/effective_program.py::compute_effective_program(program_type, events)` (+ `latest_donor_verdict`); `render/program_line.py` is now a thin `Contact`-based shim over it (≈15 render call sites unchanged, no render-layer import cycle). A latest donor `rejected` downgrades the EFFECTIVE program to `surrogate` WITHOUT touching the stored column; a pure `donor` keeps `donor` on approval. The persisted side is `AnalysisService.apply_donor_ok_program` (called from `donor_verdict_ok.py`): keeps a pure `donor`, else writes `surrogate_donor` (reads `ProgramTypeWriter.get_program_type`; logs `program_type_kept` when unchanged). The rejected flow writes NOTHING — the downgrade is display-only (P3).
 

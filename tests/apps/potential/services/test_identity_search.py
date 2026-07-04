@@ -85,7 +85,9 @@ async def test_dob_only_hit(pg_pool: asyncpg.Pool) -> None:
     await _set_dob(pg_pool, other, date(2000, 1, 2))
     svc = IdentitySearchService(pg_pool)
     found = await svc.search(
-        passport_no="ZZ0000000", dob=date(2000, 1, 2), phone=None,
+        passport_no="ZZ0000000",
+        dob=date(2000, 1, 2),
+        phone=None,
         exclude_contact_id=me,
     )
     assert [c.contact_id for c in found] == [other]
@@ -113,7 +115,9 @@ async def test_phone_hit_from_trash_flagged(pg_pool: asyncpg.Pool) -> None:
     )
     svc = IdentitySearchService(pg_pool)
     found = await svc.search(
-        passport_no="ZZ0000000", dob=None, phone="998901234567",
+        passport_no="ZZ0000000",
+        dob=None,
+        phone="998901234567",
         exclude_contact_id=me,
     )
     assert len(found) == 1
@@ -142,7 +146,9 @@ async def test_two_keys_merge_on_one_contact(pg_pool: asyncpg.Pool) -> None:
     await _add_phone(pg_pool, other, "998907654321")
     svc = IdentitySearchService(pg_pool)
     found = await svc.search(
-        passport_no="AB5556667", dob=date(1999, 3, 4), phone="998907654321",
+        passport_no="AB5556667",
+        dob=date(1999, 3, 4),
+        phone="998907654321",
         exclude_contact_id=me,
     )
     assert len(found) == 1
@@ -168,3 +174,20 @@ async def test_labs_reader_active_only(pg_pool: asyncpg.Pool) -> None:
     )
     labs = await LabPartnersReader(pg_pool).active_labs()
     assert [(r.id, r.name, r.address) for r in labs] == [(lab_id, "Zilola", "Ташкент")]
+
+
+async def test_phone_arm_normalizes_human_format(pg_pool: asyncpg.Pool) -> None:
+    # The service's whole value-add over raw SQL: "+998 90 123-45-67" must
+    # match the stored digit-only form.
+    me = await _contact(pg_pool, name="Я")
+    other = await _contact(pg_pool, name="Дубль")
+    await _add_phone(pg_pool, other, "998901234567")
+    svc = IdentitySearchService(pg_pool)
+    found = await svc.search(
+        passport_no="AB0000000",
+        dob=None,
+        phone="+998 90 123-45-67",
+        exclude_contact_id=me,
+    )
+    assert [c.contact_id for c in found] == [other]
+    assert found[0].matched_on == ("phone",)
