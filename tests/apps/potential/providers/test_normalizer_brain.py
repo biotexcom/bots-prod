@@ -91,3 +91,26 @@ async def test_treatment_normalizer_provider_injects_brain_and_deny_list(
 
     assert Surface.TREATMENT in SURFACES
     await container.close()
+
+
+@pytest.mark.asyncio
+async def test_both_providers_attach_conductor_and_dialog_output(
+    settings: Settings,
+) -> None:
+    """1c §4.11: BOTH manager surfaces load the shared conductor +
+    dialog-output fragments — pinned on the RESOLVED manager (the 1b lesson:
+    a dropped ctor `common=` forward is invisible to config-level greps)."""
+    for provider, key in (
+        (NormalizerProvider(), NormalizerProcessManager),
+        (TreatmentNormalizerProvider(), TreatmentNormalizerProcessManager),
+    ):
+        container = make_async_container(
+            ClaudePoolProvider(),
+            provider,
+            context={Settings: settings, redis.Redis: MagicMock(spec=redis.Redis)},
+        )
+        mgr = await container.get(key)
+        assert mgr._system_prompt is not None
+        assert "conductor, not a button translator" in mgr._system_prompt
+        assert "[[CONFIRM]]" in mgr._system_prompt  # dialog-output contract
+        await container.close()

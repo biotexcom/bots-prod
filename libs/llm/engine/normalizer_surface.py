@@ -86,13 +86,16 @@ def build_document_reader_config(
 
 
 def build_lab_operator_config(
-    *, brain_dir: str, operator_pool: ClaudePool, messaging_path: str = ""
+    *,
+    brain_dir: str,
+    operator_pool: ClaudePool,
+    common_paths: tuple[str, ...] = (),
 ) -> SurfaceConfig:
     """The lab-operator surface (design §1.2). Opus text-reasoning over the
     reader's facts; UZ output; no SDK built-ins (its hands are the MCP read_file +
     record_analysis); memory-less — STATE/HISTORY rebuilt from the DB each call.
-    `messaging_path` (the shared `ai/common/rules/messaging.md` fragment) is
-    appended to the brain when supplied."""
+    `common_paths` (the shared `ai/common/rules/*` fragments — messaging,
+    conductor, dialog-output) are appended to the brain in order."""
     return SurfaceConfig(
         surface=Surface.LAB_OPERATOR,
         brain_dir=brain_dir,
@@ -100,13 +103,17 @@ def build_lab_operator_config(
         tools="",
         pool=operator_pool,
         model="opus",
-        common=(messaging_path,) if messaging_path else (),
+        common=common_paths,
         disallowed_tools=DENY_ALL_FS,
     )
 
 
 def build_normalizer_config(
-    *, surface: Surface, brain_dir: str, claude_pool: ClaudePool
+    *,
+    surface: Surface,
+    brain_dir: str,
+    claude_pool: ClaudePool,
+    common: tuple[str, ...] = (),
 ) -> SurfaceConfig:
     """The manager's normalizer surface (foundation §4/§5). Opus text reasoning;
     per-UI-language output; no SDK built-ins (tool-less in 1b); MEMORY on — one
@@ -121,5 +128,6 @@ def build_normalizer_config(
         pool=claude_pool,  # == DEFAULT_POOL (behaviour preserved)
         memory_namespace="norm",  # one memory per manager-person
         model=MODEL_OPUS,  # named constant → the Opus lock stays greppable
+        common=common,  # shared fragments (1c: conductor + dialog-output)
         disallowed_tools=DENY_ALL_FS,
     )

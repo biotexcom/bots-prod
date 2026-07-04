@@ -56,15 +56,16 @@ coke course. Cancelling a DIF or a failed flight stops NOTHING.
 
 ## Two different "Other"
 1. [🔖 Other] on the main card — the waiting blocker (above).
-2. [❓ Other] on the program-choice screen (repeat analyses entry) — one
-   more analyses round WITHOUT changing the program.
+2. A repeat analyses entry in the 🧪 producer dialog — one more analyses
+   round WITHOUT changing the program (the manager just says so in text;
+   the old program-choice screen is gone).
 
 ## Analyses validity ≈ 2 months (a recommendation — the manager decides)
 - Main analyses submitted LESS than ~2 months ago → results still valid,
   only a partial/additional retake → [❓ Other].
-- MORE than ~2 months → everything is stale, retake it all → a program
-  button [🤰 Surrogate] / [🥚 Donor] / [🤰🥚 Surrogate + donor]
-  (a full new round).
+- MORE than ~2 months → everything is stale, retake it all → a full new
+  round (the manager states the program in the 🧪 dialog — there are no
+  program buttons anymore).
 For you this is a soft bar for a ❓ question, never a hard blocker.
 
 ## Cycles repeat

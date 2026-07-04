@@ -55,7 +55,11 @@ class LabIntakeProvider(Provider):
         cfg = build_lab_operator_config(
             brain_dir=brain_dir,
             operator_pool=operator_pool,
-            messaging_path=str(settings.ai_root / "common/rules/messaging.md"),
+            common_paths=(
+                str(settings.ai_root / "common/rules/messaging.md"),
+                str(settings.ai_root / "common/rules/conductor.md"),
+                str(settings.ai_root / "common/rules/dialog-output.md"),
+            ),
         )
         if Surface.LAB_OPERATOR not in SURFACES:
             register_surface(cfg)

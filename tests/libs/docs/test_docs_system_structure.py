@@ -41,6 +41,7 @@ def test_normalizer_brain_relocated_to_ai() -> None:
         "5-reason-quality.md",
         "6-pipeline-knowledge.md",
         "7-treatment.md",
+        "8-producer.md",  # 1c §4.11 — the producer dialog rules
     }
 
 

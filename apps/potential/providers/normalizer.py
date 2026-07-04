@@ -54,6 +54,10 @@ class NormalizerProvider(Provider):
             surface=Surface.MANAGER_ANALYSES,
             brain_dir=settings.potential_normalizer_project_path,
             claude_pool=claude_pool,
+            common=(
+                str(settings.ai_root / "common/rules/conductor.md"),
+                str(settings.ai_root / "common/rules/dialog-output.md"),
+            ),
         )
         if cfg.surface not in SURFACES:
             register_surface(cfg)
@@ -65,6 +69,7 @@ class NormalizerProvider(Provider):
             tools=cfg.tools,
             model=cfg.model,
             pool=cfg.pool,
+            common=cfg.common,
             session_store=RedisSessionStore(r, surface=cfg.memory_namespace),
         )
         yield mgr
@@ -82,6 +87,10 @@ class TreatmentNormalizerProvider(Provider):
             surface=Surface.TREATMENT,
             brain_dir=settings.potential_normalizer_project_path,
             claude_pool=claude_pool,
+            common=(
+                str(settings.ai_root / "common/rules/conductor.md"),
+                str(settings.ai_root / "common/rules/dialog-output.md"),
+            ),
         )
         if cfg.surface not in SURFACES:
             register_surface(cfg)
@@ -93,6 +102,7 @@ class TreatmentNormalizerProvider(Provider):
             tools=cfg.tools,
             model=cfg.model,
             pool=cfg.pool,
+            common=cfg.common,
             session_store=RedisSessionStore(r, surface=cfg.memory_namespace),
         )
         yield mgr

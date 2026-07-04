@@ -1,5 +1,8 @@
 # Actions
 
+A first message opening with `ROLE: producer` is the 🧪 producer dialog —
+follow `8-producer.md` (the conductor blocks apply; there is no ACTION line).
+
 The ACTION line of the first message tells you what the manager is doing.
 Use it to pick the right rules (treatment.md for the three treatment modes,
 reason-quality.md for every reason) and to judge the INPUT against HISTORY.

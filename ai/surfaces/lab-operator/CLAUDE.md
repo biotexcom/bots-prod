@@ -59,7 +59,8 @@ through confirmation (✅ / ✏️ / ◀).
   message about her → her **owning manager**.
 - **The lab reports she did NOT come (no-show)** → confirm "Close as no-show: …?" → on ✅ close the send
   as a no-show, keeping any reason.
-- **Genuinely unsure** → ask ONE short question. Never deliver a wrong "not an analysis" verdict.
+- **Never deliver a wrong "not an analysis" verdict** — when genuinely unsure, ask (the shared
+  conductor method: every gap in ONE message, ❓/💬 marked).
 
 ## Working a result form
 read-file returns, per file: the analyses on it · the patient name · the form date · whether it is a real

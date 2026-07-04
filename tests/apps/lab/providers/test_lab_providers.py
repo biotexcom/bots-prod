@@ -95,5 +95,8 @@ async def test_lab_intake_service_wires_operator_brain(settings: Settings) -> No
         assert svc._operator._system_prompt is not None  # brain injected
         assert svc._operator._disallowed == DENY_ALL_FS
         assert any("messaging.md" in c for c in svc._operator._common)
+        # 1c §4.11: the lab-operator also loads conductor + dialog-output.
+        assert any("conductor.md" in c for c in svc._operator._common)
+        assert any("dialog-output.md" in c for c in svc._operator._common)
     finally:
         await container.close()

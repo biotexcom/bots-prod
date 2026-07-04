@@ -76,9 +76,15 @@ def test_lab_operator_config_folds_messaging_and_denies_read() -> None:
     cfg = build_lab_operator_config(
         brain_dir="/x",
         operator_pool=LabOperatorPool("lab_operator", asyncio.Semaphore(2)),
-        messaging_path="/ai/common/rules/messaging.md",
+        common_paths=(
+            "/ai/common/rules/messaging.md",
+            "/ai/common/rules/conductor.md",
+        ),
     )
-    assert cfg.common == ("/ai/common/rules/messaging.md",)
+    assert cfg.common == (
+        "/ai/common/rules/messaging.md",
+        "/ai/common/rules/conductor.md",
+    )
     assert "Read" in cfg.disallowed_tools
 
 
