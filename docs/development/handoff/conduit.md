@@ -19,13 +19,13 @@
   the blood PDF panels (not in text), 74 ultrasound videos (29.5 GB). Script `others/harvest/harvest.py`
   (resumable — a re-run tops up).
 - Phases queued: ~~harvest~~ DONE → **Conveyor-1 Analyses** (SPLIT into 1a/1b/1c/1d; **1a COMPLETE;
-  1b Plan DONE 2026-07-03 → 1b Execute NEXT**) → 2 Doctor → 3 Treatment → 4 Other.
+  1b Execute DONE 2026-07-04 → 1b Post-work NEXT**) → 2 Doctor → 3 Treatment → 4 Other.
 
 ## Conveyor-1 SPLIT into 4 sub-phases (2026-07-03, agreed with owner)
 The Conveyor-1 build-map as a monolith is forbidden (`dev-design` §9) → 4 sub-phases, each its own cycle:
 - **1a · Foundation "vision + capture + storage"** — **COMPLETE 2026-07-03** (Design→Plan→Execute→Post-work;
   suite 5435✓; post-work `0fa58fde`; NOT deployed). Its design + plan are deleted — `git log` is the archive.
-- **1b · Manager brain — PLUMBING (Plan DONE 2026-07-03 → Execute NEXT).** Design:
+- **1b · Manager brain — PLUMBING (Execute DONE 2026-07-04 → Post-work NEXT).** Design:
   `docs/development/plans/2026-07-03-conduit-1b-manager-brain-design.md`; Plan:
   `docs/development/plans/2026-07-03-conduit-1b-manager-brain-plan.md`. Scope: (1) unify the 2
   normalizer subclasses onto `SurfaceConfig` — a `build_normalizer_config` builder + a NEW
@@ -70,14 +70,52 @@ The Conveyor-1 build-map as a monolith is forbidden (`dev-design` §9) → 4 sub
   kill-switch). Design + build it in this sub-phase.
 - golden-set / `reason_code` seeding is folded into each sub-phase's Post-work, not a separate sub-phase.
 
-## Conveyor-1b — Plan DONE 2026-07-03 (Execute NEXT)
+## Conveyor-1b — Execute DONE 2026-07-04 (Post-work NEXT)
 Design: `docs/development/plans/2026-07-03-conduit-1b-manager-brain-design.md` (READ FIRST, in full).
 Plan: `docs/development/plans/2026-07-03-conduit-1b-manager-brain-plan.md` (the zero-context TDD plan —
-READ IN FULL; 8 tasks, exact code + commands + commit messages; Gemini-reviewed clean, 0 confirmed).
+8 tasks; Execute followed it task-by-task with TDD; Clarify log has an added **C3b** Execute discovery).
 - [x] Design · commit `f6129429`
 - [x] Plan · commit `834c3d92`
-- [ ] Execute · commit `<hash>`
+- [x] Execute · commits `28a13555` … `a1bf19a4`
 - [ ] Post-work · commit `<hash>`
+
+**EXECUTE SUMMARY (2026-07-04).** All 8 tasks shipped BEHAVIOUR-NEUTRAL; **suite 5439 passed, 1 xfailed**;
+full-repo `mypy libs apps` (505 files) CLEAN; ruff clean. Behaviour-neutrality spot-check confirmed both
+managers resolve `model=opus` · `session_store._surface == "norm"` · `pool is DEFAULT_POOL` · `tools=""` ·
+`DENY_ALL_FS` · brain injected. **NOT deployed / NOT pushed** (big-bang §17). Shipped: `SurfaceConfig`
+gained `memory_namespace` (typed `MemoryNamespace | None`, the store's `Literal["qa","norm"]`);
+`build_normalizer_config` builder; both normalizer providers built from it registering
+`MANAGER_ANALYSES`/`TREATMENT` (2 Dishka keys + ≈20 flow injections + kill-middleware UNCHANGED);
+`ai/common/rules/conductor.md` authored (NOT attached — 1c); enum-typed `FileRecord`/`insert`/`capture`
+(coerce at the DB boundary, fail-loud C4), the vision read path incl. the `VisionReader` PORT
+(`read(*, …, surface: Surface)`), and `LlmUsageRecorder.record` (+ new `LlmPurpose`); 4 system specs synced.
+
+**EXECUTE DEVIATIONS from the plan (both justified, in git history):**
+- **C3b (added to the plan Clarify log).** Two MORE container tests — `test_providers.py` +
+  `test_other_service_provider.py` — build `make_async_container(_StubInfra(), *get_all_providers())`;
+  Dishka validates the WHOLE graph at BUILD time, so the new `claude_pool: ClaudePool` dep made the
+  build raise `GraphMissingFactoryError` (11 errors) even though these tests never resolve the
+  normalizer. Fixed by adding `ClaudePoolProvider()` to both fixtures (same standalone provider as C3).
+- **Task 7 extra:** also fixed the two stale test paths in `read-file-service.md`'s Tests section
+  (`tests/libs/services/…`/`tests/libs/mcp/…` → `tests/libs/llm/…`) — a file already being edited.
+
+**CODE-REVIEW (`/code-review` workflow, high, `8ef964c8..HEAD`) — 4 findings, all triaged:**
+- **[0] CONFIRMED bug → FIXED (`a1bf19a4`).** The `VisionReader` Protocol port
+  (`libs/vision/reader.py`) was left `surface: str` while both readers + the caller moved to
+  `Surface` → `mypy libs/providers/vision.py` failed (2 errors, `arg-type`). The per-task mypy only
+  checked EDITED files, not the consumer `providers/vision.py`; the FULL-REPO mypy now added to the
+  gate catches it. Fixed the port → `surface: Surface`; full-repo mypy clean.
+- **[1] PLAUSIBLE = the intentional C4 fail-loud** (`file_record_from_row` coerces category/source →
+  ValueError on an out-of-enum value). DELIBERATE + owner-decided (proposal #2): column is `NOT NULL`,
+  `files` is new + undeployed, 1a only writes `'unclassified'`; the reviewer's cross-deploy concern
+  doesn't apply (conduit is big-bang single-deploy §17). Forward-compat discipline = add-member-first.
+  No change.
+- **[2] cleanup (CONFIRMED) — NOT actioned (plan-deliberate).** The two normalizer `@provide` blocks are
+  near-identical; the plan Task 2 wrote them out IN FULL on purpose ("do NOT copy one for the other")
+  and project DRY = rule-of-three (only 2 sites). Optional future helper — owner call.
+- **[3] cleanup (PLAUSIBLE) — NOT actioned (out of 1b scope).** `memory: bool` is now derivable from
+  `memory_namespace`; but `memory` is a PRE-EXISTING 1a field set by all three builders — collapsing it
+  is speculative + touches out-of-1b code. Optional future cleanup — owner call.
 
 **PLAN-SESSION resolutions (closed forks — the plan's Clarify log C1–C8; do NOT re-open at Execute):**
 - **C1** `SurfaceConfig.memory_namespace` typed `MemoryNamespace | None` where
@@ -202,8 +240,9 @@ creds (deep panel + 8–14 min `gs://` clip + Claude-fallback path) — carry in
    re-filmed "similar" video has different bytes → needs a PERCEPTUAL video hash (pHash/TMK — compare the
    picture, not the bytes). That perceptual-match capability is a separate, heavier FUTURE feature; log it as
    a roadmap item when the "medication-adherence video / repeated-clip" feature is designed.
-7. **PyCharm lint sub-step** — `mcp__ide__getDiagnostics` MCP was unavailable this session, so `/lint` ran
-   ruff + mypy only. Re-run PyCharm diagnostics on the 1a diff when the IDE MCP is available.
+7. **PyCharm lint sub-step** — `mcp__ide__getDiagnostics` MCP was unavailable at 1a AND at 1b Execute, so
+   `/lint` ran ruff + mypy only (both CLEAN, incl. full-repo `mypy libs apps`). Re-run PyCharm diagnostics
+   on the 1a+1b diff when the IDE MCP is available.
 8. **[DONE 2026-07-03 — owner-authorised one-line edit] Stale citation fixed.** `.claude/rules/
    dependency-injection.md` §15 pointed at the deleted 1a design → owner explicitly authorised the single edit;
    repointed to `docs/system/libs/vision/vision-capture.md`. No other change to the owner-governed rule.
@@ -376,14 +415,16 @@ Result: 2000 messages · 1328 files · 29 GB in `others/harvest/data/` (LAB, git
 74 ultrasound videos (29.5 GB). The full golden-set/stitching is done inside the phases. The how-to detail is
 in the harvest script + git log.
 
-`NEXT:` **Conveyor-1b · Execute** (fresh session, `process.md` → `dev-execute`). 1b Plan is DONE
-2026-07-03 → `docs/development/plans/2026-07-03-conduit-1b-manager-brain-plan.md` (READ IN FULL — it is
-the zero-context TDD briefing: 8 tasks with exact code, run commands, expected FAIL/PASS, and commit
-messages; Gemini-reviewed clean). Execute follows it task-by-task with TDD, committing each green task.
-1b = BEHAVIOUR-NEUTRAL plumbing: unify the 2 normalizer subclasses onto `SurfaceConfig` (+ new
-`memory_namespace` field) registering surfaces `MANAGER_ANALYSES`/`TREATMENT` at the existing
-potential-normalizer brain; author `conductor.md` (not attached until 1c); enum-cleanup of the 1a seams.
-NO DB migration, NO user-visible change. Every fork is CLOSED (plan Clarify log C1–C8). The `managers`
-split + doctor/nurse tables are OUT of 1b (Option B) → 1c / Conveyor-2. The 1a Post-work owner proposals
-(vision infra-error escalation etc.) remain in "## ⚠️ Owner — proposals" for 1d/pre-deploy — not 1b;
-proposals 9–10 there are new from the 1b Plan (stale `-m vision` bank tests · broader doc-staleness).
+`NEXT:` **Conveyor-1b · Post-work** (fresh session, `process.md` → `dev-post-work`). 1b Execute is DONE
+2026-07-04 (commits `28a13555` … `a1bf19a4`) — all 8 TDD tasks shipped BEHAVIOUR-NEUTRAL; **suite 5439
+passed, 1 xfailed**; full-repo `mypy libs apps` (505 files) + ruff CLEAN; behaviour-neutrality spot-check
+green (both managers `opus`/`norm`/`DEFAULT_POOL`/`tools=""`/`DENY_ALL_FS`). NOT deployed / NOT pushed
+(big-bang §17). Post-work runs the strict sequential quality gate (`/lint` → `/test-quality` → `/audit`
+etc.) on the 1b diff — it should CONFIRM the shift-left pass, not repair. Read the "## Conveyor-1b —
+Execute DONE" block above for the full Execute summary, the C3b deviation, and the code-review triage
+(finding [0] fixed; [1] = intentional C4 fail-loud; [2]/[3] = optional cleanup for the owner).
+Post-work also runs the orphan sweep + deletes 1b's plan + hand-off row at the END (see `dev-post-work`).
+The `managers` split + doctor/nurse tables + `conductor.md` attachment stay OUT of 1b (Option B) → 1c /
+Conveyor-2. The 1a Post-work owner proposals (vision infra-error escalation etc.) remain in "## ⚠️ Owner
+— proposals" for 1d/pre-deploy; proposals 9–10 there (stale `-m vision` bank tests · broader
+doc-staleness) are 1b-Plan-era and still open.
