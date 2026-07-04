@@ -78,3 +78,17 @@ async def test_read_file_defaults_surface_to_document_reader_when_absent(
     await tool.run({"prompt": "read this form"}, ctx)
     assert svc.read.call_args.kwargs["surface"] is Surface.DOCUMENT_READER
     clear_registry()
+
+
+def test_read_file_registered_for_manager_analyses() -> None:
+    # C1 pin (1c): the producer's passport reads go through read_file — the
+    # surface gate must keep MANAGER_ANALYSES registered (shipped 1a/1b).
+    import importlib
+
+    import libs.llm.mcp.tools.read_file as rf
+
+    importlib.reload(rf)  # re-register after another test's clear_registry()
+    from libs.llm.mcp.registry import all_tools
+
+    tool = next(t for t in all_tools() if t.name == "read_file")
+    assert Surface.MANAGER_ANALYSES in tool.surfaces

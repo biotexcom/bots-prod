@@ -8,6 +8,7 @@ from __future__ import annotations
 import asyncpg
 from dishka import Provider, Scope, provide
 
+import apps.potential.mcp_producer_tools  # noqa: F401 — registration trigger
 from apps.potential.repositories.lab_partners_reader import LabPartnersReader
 from apps.potential.repositories.passport_repo import PassportRepository
 from apps.potential.services.identity_search import IdentitySearchService
