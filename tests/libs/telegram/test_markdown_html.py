@@ -5,6 +5,7 @@ we emit, so the result is always valid Telegram HTML (cannot 400)."""
 from __future__ import annotations
 
 import re
+import string
 
 import pytest
 from hypothesis import given, settings
@@ -81,9 +82,10 @@ def test_uz_branch_same_converter() -> None:
 
 
 # The real safety property: no raw angle bracket survives except inside the
-# six tags WE emit. Replaces the old html.unescape round-trip (which assumed
-# escape-only and breaks now that * / ` convert).
-_OUR_TAGS = re.compile(r"</?(?:b|i|code)>")
+# tags WE emit (b/i/code + the whitelisted <a href="…">). Replaces the old
+# html.unescape round-trip (which assumed escape-only and breaks now that
+# * / ` convert).
+_OUR_TAGS = re.compile(r'</?(?:b|i|code)>|<a href="[^"]*">|</a>')
 
 
 @given(text=st.text(alphabet=st.characters(blacklist_categories=["Cs"]), max_size=400))
@@ -93,3 +95,38 @@ def test_output_has_no_stray_angle_brackets(text: str) -> None:
     stripped = _OUR_TAGS.sub("", out)
     assert "<" not in stripped
     assert ">" not in stripped
+
+
+# --- links: [label](https://…) / [label](tg://user?id=…) — 1c §4.3 ---
+
+
+def test_https_link() -> None:
+    out = md_to_telegram_html("see [сайт](https://example.com/a?b=1)")
+    assert out == 'see <a href="https://example.com/a?b=1">сайт</a>'
+
+
+def test_tg_user_link() -> None:
+    out = md_to_telegram_html("[Anna](tg://user?id=123)")
+    assert out == '<a href="tg://user?id=123">Anna</a>'
+
+
+def test_rejected_scheme_stays_literal() -> None:
+    out = md_to_telegram_html("[x](javascript:alert(1))")
+    assert "<a" not in out and "javascript:alert(1)" in out
+
+
+def test_label_is_escaped_and_md_converted() -> None:
+    out = md_to_telegram_html("[<b> & **x**](https://e.com)")
+    assert out == '<a href="https://e.com">&lt;b&gt; &amp; <b>x</b></a>'
+
+
+def test_url_amp_escaped() -> None:
+    out = md_to_telegram_html("[a](https://e.com/?a=1&b=2)")
+    assert 'href="https://e.com/?a=1&amp;b=2"' in out
+
+
+@given(st.text(alphabet=string.ascii_letters + string.digits + " .,!?—:;абвгд\n"))
+def test_plain_text_passes_through_unchanged(text: str) -> None:
+    # Property (design §4.3 self-check): md-less, html-less text is byte-identical
+    # after conversion — old plain-text payloads in accordions cannot change.
+    assert md_to_telegram_html(text) == text

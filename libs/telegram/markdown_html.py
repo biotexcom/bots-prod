@@ -6,9 +6,10 @@ escapes the text FIRST, then emits ONLY <b>/<i>/<code> tags — so the only
 angle brackets in the result are the ones we generate, and the output is
 always valid Telegram HTML that cannot raise "can't parse entities".
 
-Subset: **bold**, *italic*, `code`, and `#`..`######` headings (rendered as
-bold — Telegram HTML has no heading tag). No _underscore_, ~~strike~~, or
-links — they add mangling risk on medical text.
+Subset: **bold**, *italic*, `code`, `#`..`######` headings (rendered as
+bold — Telegram HTML has no heading tag), and [label](url) links whose scheme
+is whitelisted to `https://` and `tg://user?id=` — any other scheme stays
+literal escaped text (injection guard). No _underscore_ or ~~strike~~.
 """
 
 from __future__ import annotations
@@ -33,6 +34,13 @@ _TOKEN = re.compile(
 _HEADING = re.compile(r"(?m)^#{1,6}[ \t]+(.+?)[ \t]*$")
 
 
+# Markdown link with a WHITELISTED scheme only (https:// or tg://user?id=) —
+# any other scheme falls through to the inline pass and stays literal escaped
+# text. Runs on the RAW text (before escaping), so the URL is captured
+# unmangled; the href is escaped separately when the anchor is emitted.
+_LINK = re.compile(r"\[([^\]\n]+?)\]\(((?:https://|tg://user\?id=)[^)\s]+)\)")
+
+
 def _replace(match: re.Match[str]) -> str:
     if (code := match.group(1)) is not None:
         return f"<code>{code}</code>"
@@ -41,9 +49,22 @@ def _replace(match: re.Match[str]) -> str:
     return f"<i>{match.group(3)}</i>"
 
 
-def md_to_telegram_html(text: str) -> str:
-    """Escape `text`, then convert the **bold** / *italic* / `code` subset and
-    `#`-headings (→ bold) to Telegram HTML. The only tags in the result are the
-    ones we emit, so the output is always valid Telegram HTML."""
+def _convert_inline(text: str) -> str:
     inline = _TOKEN.sub(_replace, _html.escape(text))
     return _HEADING.sub(r"<b>\1</b>", inline)
+
+
+def md_to_telegram_html(text: str) -> str:
+    """Escape `text`, then convert the **bold** / *italic* / `code` subset,
+    `#`-headings (→ bold) and scheme-whitelisted [label](url) links to
+    Telegram HTML. The only tags in the result are the ones we emit, so the
+    output is always valid Telegram HTML."""
+    parts: list[str] = []
+    pos = 0
+    for m in _LINK.finditer(text):
+        parts.append(_convert_inline(text[pos : m.start()]))
+        href = _html.escape(m.group(2), quote=True)
+        parts.append(f'<a href="{href}">{_convert_inline(m.group(1))}</a>')
+        pos = m.end()
+    parts.append(_convert_inline(text[pos:]))
+    return "".join(parts)
