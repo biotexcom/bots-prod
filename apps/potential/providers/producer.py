@@ -8,7 +8,9 @@ from __future__ import annotations
 import asyncpg
 from dishka import Provider, Scope, provide
 
+from apps.potential.repositories.lab_partners_reader import LabPartnersReader
 from apps.potential.repositories.passport_repo import PassportRepository
+from apps.potential.services.identity_search import IdentitySearchService
 from apps.potential.services.passport_service import PassportApplyService
 
 
@@ -24,3 +26,11 @@ class ProducerProvider(Provider):
         self, pool: asyncpg.Pool, repo: PassportRepository
     ) -> PassportApplyService:
         return PassportApplyService(pool, repo)
+
+    @provide
+    def identity_search(self, pool: asyncpg.Pool) -> IdentitySearchService:
+        return IdentitySearchService(pool)
+
+    @provide
+    def lab_partners_reader(self, pool: asyncpg.Pool) -> LabPartnersReader:
+        return LabPartnersReader(pool)
