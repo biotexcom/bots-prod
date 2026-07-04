@@ -73,6 +73,20 @@ The Conveyor-1 build-map as a monolith is forbidden (`dev-design` §9) → 4 sub
   `DocumentFacts.infra_error` cause + the 4-line message taxonomy + throttle via Redis `SET nx ex`, key
   source+cause, `ex=3600` / 1h, first-hit-instant, credit/auth "serious → immediately", per-surface
   kill-switch). Design + build it in this sub-phase.
+  **+ TWO producer seatbelt gaps found post-1c (owner-directed 2026-07-04 — design them here):**
+  (a) **`confirmed` flag in ToolContext.** Nothing in CODE stops the brain from calling a WRITE
+  tool (`send_to_lab`/`link_by_passport`/`set_switch_program`) mid-dialog, BEFORE the manager
+  pressed ✅ — the "writes only after confirm" rule lives only in the brain's text rules today
+  (`8-producer.md`). Fix: the adapter sets `ToolContext.confirmed=True` ONLY on the ✅
+  (`CONFIRMED`) turn; every write tool refuses when it is not set (read-only tools unaffected).
+  ~15 lines + tests; retrofit the lab write tools in the same pass when the lab moves onto the
+  `brain_dialog` engine here.
+  (b) **The ✅ outcome check verifies PRESENCE, not CONTENT.** The snapshot proves "a trace
+  appeared in the DB", not "the trace matches what the confirm screen showed" — the brain could
+  display «придёт 5 июля» yet call the tool with the 6th. Design a deterministic content
+  cross-check: compare the new `SENT_TO_LAB` payload's cheap keys (appointment_date · lab_id ·
+  program) against what the confirm carried; mismatch → ERROR to the topic + banner instead of
+  the success toast.
 - golden-set / `reason_code` seeding is folded into each sub-phase's Post-work, not a separate sub-phase.
 
 ## Conveyor-1b — COMPLETE 2026-07-04 (Design→Plan→Execute→Post-work; reference only)
