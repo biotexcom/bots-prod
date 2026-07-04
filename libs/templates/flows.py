@@ -76,6 +76,31 @@ class FlowPrompts:
             uz="⏳ Kuting, qayta ishlanmoqda...",
         )
 
+    @staticmethod
+    def brain_entry_prompt() -> str:
+        """Brain-dialog entry line (1c §4.4) — the «»-quoted bold invitation;
+        the entry header itself is rendered by the consumer adapter."""
+        return _t(
+            ru="<b>«Напиши, что сделать, или задай мне вопрос»</b>",
+            uz="<b>«Nima qilish kerakligini yozing yoki savol bering»</b>",
+        )
+
+    @staticmethod
+    def brain_could_not_process() -> str:
+        """Brain-dialog generic failure banner (engine last-resort + unknown)."""
+        return _t(
+            ru="Не получилось обработать. Попробуйте ещё раз или отмените.",
+            uz="Qayta ishlab boʻlmadi. Yana urinib koʻring yoki bekor qiling.",
+        )
+
+    @staticmethod
+    def brain_send_file_or_text() -> str:
+        """Content-rule reply for a disallowed type in a brain dialog (C8)."""
+        return _t(
+            ru="Отправьте текст или фото/скан паспорта",
+            uz="Matn yoki pasport foto/skanini yuboring",
+        )
+
 
 async def flow_prompt_text_input(
     _telegram_id: int,

@@ -68,6 +68,36 @@ class TestFlowPromptsConfirmQuestion:
         _ = uz_lang
         assert FlowPrompts.confirm_question() == "**Tasdiqlaysizmi?**"
 
+    def test_brain_entry_prompt_ru(self) -> None:
+        _lang_var.set("ru")
+        assert (
+            FlowPrompts.brain_entry_prompt()
+            == "<b>«Напиши, что сделать, или задай мне вопрос»</b>"
+        )
+
+    def test_brain_entry_prompt_uz(self, uz_lang: None) -> None:
+        _ = uz_lang
+        assert (
+            FlowPrompts.brain_entry_prompt()
+            == "<b>«Nima qilish kerakligini yozing yoki savol bering»</b>"
+        )
+
+    def test_brain_could_not_process_ru(self) -> None:
+        _lang_var.set("ru")
+        assert "Не получилось обработать" in FlowPrompts.brain_could_not_process()
+
+    def test_brain_could_not_process_uz(self, uz_lang: None) -> None:
+        _ = uz_lang
+        assert "Qayta ishlab" in FlowPrompts.brain_could_not_process()
+
+    def test_brain_send_file_or_text_ru(self) -> None:
+        _lang_var.set("ru")
+        assert "Отправьте текст" in FlowPrompts.brain_send_file_or_text()
+
+    def test_brain_send_file_or_text_uz(self, uz_lang: None) -> None:
+        _ = uz_lang
+        assert "pasport" in FlowPrompts.brain_send_file_or_text()
+
     def test_confirm_question_renders_real_bold(self) -> None:
         # The end-to-end guarantee D10 actually wants: after the render
         # pipeline's escape+convert, the manager sees a real <b> tag.

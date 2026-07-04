@@ -1,0 +1,239 @@
+"""brain_dialog — the conductor engine (1c §4.1): sentinel contract, busy
+window with transition-before-send, C19 keyboard rules, the C7 DB-outcome
+seatbelt with the success-despite-transport-error branch, libs-only imports."""
+
+from __future__ import annotations
+
+import ast
+from pathlib import Path
+from typing import Any
+from unittest.mock import AsyncMock, MagicMock, patch
+
+import pytest
+import structlog.testing
+from aiogram.fsm.context import FSMContext
+from aiogram.fsm.storage.base import StorageKey
+from aiogram.fsm.storage.memory import MemoryStorage
+
+from libs.flows.brain_dialog import (
+    BrainDialogSG,
+    BrainTurnDeps,
+    DialogTarget,
+    confirm_turn,
+    feed_input,
+    split_confirm_sentinel,
+)
+from libs.llm.engine.claude_runner import drain_pending_streams
+from libs.llm.mcp.registry import ToolContext
+from libs.models.enums import ManagerRole
+
+
+@pytest.fixture
+def engine_deps() -> BrainTurnDeps:
+    return BrainTurnDeps(
+        bot=AsyncMock(),
+        manager=AsyncMock(),
+        state=FSMContext(
+            storage=MemoryStorage(),
+            key=StorageKey(bot_id=1, chat_id=1, user_id=1),
+        ),
+        target=DialogTarget(chat_id=1),
+        dialog_key=1,
+        output_language=None,
+    )
+
+
+@pytest.fixture
+def ctx() -> ToolContext:
+    return ToolContext(
+        telegram_id=1,
+        role=ManagerRole.MANAGER,
+        bot=AsyncMock(),
+        container=MagicMock(),
+    )
+
+
+def last_send_kwargs(bot: AsyncMock) -> dict[str, Any]:
+    return dict(bot.send_message.call_args_list[-1].kwargs)
+
+
+def test_split_confirm_sentinel() -> None:
+    body, ok = split_confirm_sentinel("Отправляю **Анну**\n\n[[CONFIRM]]\n")
+    assert ok and body == "Отправляю **Анну**"
+    body, ok = split_confirm_sentinel("вопрос ❓ без маркера")
+    assert not ok and body == "вопрос ❓ без маркера"
+    body, ok = split_confirm_sentinel("текст с [[CONFIRM]] внутри строки")
+    assert not ok  # structural: marker must be the last non-empty LINE
+
+
+async def test_confirm_reply_gets_three_buttons(
+    engine_deps: BrainTurnDeps, ctx: ToolContext
+) -> None:
+    await engine_deps.state.set_state(BrainDialogSG.in_dialog)
+    with patch(
+        "libs.flows.brain_dialog.run_once",
+        AsyncMock(return_value=("Готово\n[[CONFIRM]]", None)),
+    ):
+        await feed_input(
+            engine_deps, prompt="INPUT: x", tool_context=ctx,
+            log_extra={"flow_run_id": "t"},
+        )
+        assert (
+            await engine_deps.state.get_state()
+            == BrainDialogSG.normalizing.state
+        )  # busy window while the model streams
+        await drain_pending_streams()
+    kb = last_send_kwargs(engine_deps.bot)["reply_markup"]
+    labels = [b.text for row in kb.inline_keyboard for b in row]
+    assert any("Подтверждаю" in t for t in labels)
+    assert any("Исправить" in t for t in labels)
+    assert any("Отмена" in t for t in labels)
+    assert await engine_deps.state.get_state() == BrainDialogSG.in_dialog.state
+
+
+async def test_plain_reply_gets_cancel_only(
+    engine_deps: BrainTurnDeps, ctx: ToolContext
+) -> None:
+    await engine_deps.state.set_state(BrainDialogSG.in_dialog)
+    with patch(
+        "libs.flows.brain_dialog.run_once",
+        AsyncMock(return_value=("❓ Какая программа?", None)),
+    ):
+        await feed_input(
+            engine_deps, prompt="INPUT: x", tool_context=ctx, log_extra={}
+        )
+        await drain_pending_streams()
+    kb = last_send_kwargs(engine_deps.bot)["reply_markup"]
+    labels = [b.text for row in kb.inline_keyboard for b in row]
+    assert labels == ["◀ Отмена"]
+    # sent bot msg ids are tracked for the collapse
+    data = await engine_deps.state.get_data()
+    assert data["dialog_msg_ids"], "bot reply must be tracked in dialog_msg_ids"
+
+
+async def test_error_reply_shows_banner_and_reopens_input(
+    engine_deps: BrainTurnDeps, ctx: ToolContext
+) -> None:
+    await engine_deps.state.set_state(BrainDialogSG.in_dialog)
+    with patch(
+        "libs.flows.brain_dialog.run_once",
+        AsyncMock(return_value=("", "timeout")),
+    ):
+        await feed_input(
+            engine_deps, prompt="INPUT: x", tool_context=ctx, log_extra={}
+        )
+        await drain_pending_streams()
+    assert await engine_deps.state.get_state() == BrainDialogSG.in_dialog.state
+    kwargs = last_send_kwargs(engine_deps.bot)
+    kb = kwargs["reply_markup"]
+    labels = [b.text for row in kb.inline_keyboard for b in row]
+    assert any("Исправить" in t for t in labels)  # recoverable → ✏️ present
+
+
+async def test_stale_state_discards_answer(
+    engine_deps: BrainTurnDeps, ctx: ToolContext
+) -> None:
+    await engine_deps.state.set_state(BrainDialogSG.in_dialog)
+    run = AsyncMock(return_value=("Готово\n[[CONFIRM]]", None))
+
+    async def _leave_then_run(*args: Any, **kwargs: Any) -> tuple[str, None]:
+        await engine_deps.state.set_state(None)  # manager left via /start
+        return await run(*args, **kwargs)
+
+    with patch("libs.flows.brain_dialog.run_once", _leave_then_run):
+        await feed_input(
+            engine_deps, prompt="INPUT: x", tool_context=ctx, log_extra={}
+        )
+        await drain_pending_streams()
+    engine_deps.bot.send_message.assert_not_awaited()
+
+
+async def test_confirm_turn_outcome_missing_banners_and_reopens(
+    engine_deps: BrainTurnDeps, ctx: ToolContext
+) -> None:
+    await engine_deps.state.set_state(BrainDialogSG.in_dialog)
+    with (
+        patch(
+            "libs.flows.brain_dialog.run_once",
+            AsyncMock(return_value=("сделал", None)),
+        ),
+        structlog.testing.capture_logs() as logs,
+    ):
+        await confirm_turn(
+            engine_deps, tool_context=ctx,
+            outcome_ok=AsyncMock(return_value=False),
+            on_success=AsyncMock(), log_extra={},
+        )
+    # committing was set BEFORE the turn; outcome missing → back to in_dialog
+    assert await engine_deps.state.get_state() == BrainDialogSG.in_dialog.state
+    errors = [
+        e for e in logs
+        if e["event"] == "brain_dialog_outcome_missing"
+        and e["log_level"] == "error"
+    ]
+    assert errors, "outcome-missing must be an ERROR (→ error topic)"
+
+
+async def test_confirm_turn_success_calls_on_success(
+    engine_deps: BrainTurnDeps, ctx: ToolContext
+) -> None:
+    on_success = AsyncMock()
+    with patch(
+        "libs.flows.brain_dialog.run_once",
+        AsyncMock(return_value=("", None)),
+    ):
+        await confirm_turn(
+            engine_deps, tool_context=ctx,
+            outcome_ok=AsyncMock(return_value=True),
+            on_success=on_success, log_extra={},
+        )
+    on_success.assert_awaited_once()
+
+
+async def test_confirm_turn_transport_error_but_outcome_present_is_success(
+    engine_deps: BrainTurnDeps, ctx: ToolContext
+) -> None:
+    # design §4.1 "no false banner after a real dispatch": the tool committed
+    # before the stream died → outcome_ok() first, then treat as success.
+    on_success = AsyncMock()
+    with patch(
+        "libs.flows.brain_dialog.run_once",
+        AsyncMock(return_value=("", "stream died")),
+    ):
+        await confirm_turn(
+            engine_deps, tool_context=ctx,
+            outcome_ok=AsyncMock(return_value=True),
+            on_success=on_success, log_extra={},
+        )
+    on_success.assert_awaited_once()
+    engine_deps.bot.send_message.assert_not_awaited()  # no banner
+
+
+async def test_confirm_turn_sets_committing_before_the_turn(
+    engine_deps: BrainTurnDeps, ctx: ToolContext
+) -> None:
+    seen: list[str | None] = []
+
+    async def _capture_state(*args: Any, **kwargs: Any) -> tuple[str, None]:
+        seen.append(await engine_deps.state.get_state())
+        return ("", None)
+
+    with patch("libs.flows.brain_dialog.run_once", _capture_state):
+        await confirm_turn(
+            engine_deps, tool_context=ctx,
+            outcome_ok=AsyncMock(return_value=True),
+            on_success=AsyncMock(), log_extra={},
+        )
+    assert seen == [BrainDialogSG.committing.state]
+
+
+def test_engine_modules_import_no_apps() -> None:
+    # C6: libs/flows engine modules must never import project code.
+    for mod in ("libs/flows/brain_dialog.py", "libs/flows/dialog_collapse.py"):
+        tree = ast.parse(Path(mod).read_text(encoding="utf-8"))
+        for node in ast.walk(tree):
+            if isinstance(node, ast.ImportFrom):
+                assert not (node.module or "").startswith("apps"), (mod, node.module)
+            elif isinstance(node, ast.Import):
+                for a in node.names:
+                    assert not a.name.startswith("apps"), (mod, a.name)
