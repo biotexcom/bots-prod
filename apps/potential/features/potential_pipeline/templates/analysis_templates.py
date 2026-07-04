@@ -647,17 +647,10 @@ class ProducerDialogTemplates:
     def btn_back() -> str:
         return _t(ru="◀ Назад", uz="◀ Orqaga")
 
-    @staticmethod
-    def toast_sent() -> str:
-        return _t(
-            ru="✅ Отправлено в лабораторию",
-            uz="✅ Laboratoriyaga yuborildi",
-        )
-
-    @staticmethod
-    def toast_saved() -> str:
-        """The ✅ outcome was a passport/program write, NOT a lab dispatch."""
-        return _t(ru="✅ Сохранено", uz="✅ Saqlandi")
+    # toast_sent / toast_saved are GONE (owner 2026-07-04): the post-outcome
+    # toast never displayed (the answer window dies during the model turn) —
+    # the ✅ toast is now the brain's [[TOAST: …]] flashed instantly on press,
+    # with FlowPrompts.brain_doing() as the code fallback.
 
 
 @dataclass(frozen=True, slots=True)

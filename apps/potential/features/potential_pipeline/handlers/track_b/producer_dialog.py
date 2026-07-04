@@ -17,6 +17,7 @@ from uuid import uuid4
 import asyncpg
 import structlog
 from aiogram import F, Router, flags
+from aiogram.exceptions import TelegramBadRequest
 from aiogram.filters import StateFilter
 from aiogram.fsm.context import FSMContext
 from aiogram.types import CallbackQuery, InlineKeyboardMarkup, Message
@@ -304,15 +305,21 @@ def create_producer_dialog_router() -> Router:
         flow_run_id = str(data.get("flow_run_id", ""))
         log_extra = {"flow_run_id": flow_run_id, "contact_id": contact_id}
 
+        # The ✅ toast fires NOW — the brain pre-composed it on the confirm
+        # turn ([[TOAST: …]], owner decision 2026-07-04). Waiting for the
+        # outcome would miss Telegram's seconds-long answer window; the
+        # redrawn card is the "all done" signal. Deferred middleware answer
+        # is disabled so it never double-answers a spent query.
+        toast = str(data.get("confirm_toast") or "") or FlowPrompts.brain_doing()
+        with contextlib.suppress(TelegramBadRequest):
+            await cb.answer(text=toast)
+        callback_answer.disable()
+
         # C7 outcome snapshot — three values BEFORE the CONFIRMED turn.
         snapshot = await outcome_service.take_snapshot(contact_id)
 
-        outcome_kinds = {"sent": False}
-
         async def outcome_ok() -> bool:
-            result = await outcome_service.outcome(contact_id, snapshot)
-            outcome_kinds["sent"] = result.sent
-            return result.ok
+            return (await outcome_service.outcome(contact_id, snapshot)).ok
 
         async def _on_success() -> None:
             fresh_card = await card_fetcher.fetch_card(
@@ -363,15 +370,9 @@ def create_producer_dialog_router() -> Router:
                 ),
             )
             await state.clear()
-            # Review [3]: «Отправлено в лабораторию» ONLY when a SENT_TO_LAB
-            # event actually appeared — a passport/program-only outcome (e.g.
-            # the send itself was refused after a successful link) must not
-            # claim a dispatch that never happened.
-            callback_answer.text = (
-                ProducerDialogTemplates.toast_sent()
-                if outcome_kinds["sent"]
-                else ProducerDialogTemplates.toast_saved()
-            )
+            # No post-outcome toast: the answer window died during the model
+            # turn (the instant [[TOAST: …]] above replaced it — owner
+            # decision 2026-07-04); the fresh card IS the success signal.
 
         app_container = dishka_container.parent_container or dishka_container
         tool_context = ToolContext(

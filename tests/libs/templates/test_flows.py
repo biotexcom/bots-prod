@@ -118,3 +118,11 @@ def test_brain_saved_screen_stale_uz() -> None:
         )
     finally:
         _lang_var.reset(token)
+
+
+def test_brain_doing_uz() -> None:
+    token = _lang_var.set("uz")
+    try:
+        assert FlowPrompts.brain_doing() == "⏳ Bajaryapman…"
+    finally:
+        _lang_var.reset(token)

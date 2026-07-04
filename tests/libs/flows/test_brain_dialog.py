@@ -407,3 +407,59 @@ async def test_feed_input_prefixes_output_language(
         await drain_pending_streams()
     prompt = run.await_args.args[3]
     assert prompt.startswith("OUTPUT-LANGUAGE: ru\n"), prompt
+
+
+# ---- [[TOAST: …]] — the brain-pre-composed instant ✅ toast (owner 2026-07-04)
+
+
+def test_split_toast_line() -> None:
+    from libs.flows.brain_dialog import split_toast_line
+
+    body, toast = split_toast_line(
+        "Отправляю **Анну** в Зилолу\n[[TOAST: Отправляю в лабораторию…]]"
+    )
+    assert toast == "Отправляю в лабораторию…"
+    assert "[[TOAST:" not in body  # the raw marker never reaches the manager
+    assert body == "Отправляю **Анну** в Зилолу"
+    body, toast = split_toast_line("без маркера")
+    assert toast is None and body == "без маркера"
+    body, toast = split_toast_line("mid-line [[TOAST: x]] not a marker")
+    assert toast is None  # structural: the LINE must be exactly the marker
+
+
+async def test_confirm_reply_stashes_toast_and_strips_it(
+    engine_deps: BrainTurnDeps, ctx: ToolContext
+) -> None:
+    await engine_deps.state.set_state(BrainDialogSG.in_dialog)
+    with patch(
+        "libs.flows.brain_dialog.run_once",
+        AsyncMock(
+            return_value=(
+                "Отправляю Анну\n[[TOAST: Отправляю в лабораторию…]]\n[[CONFIRM]]",
+                None,
+            )
+        ),
+    ):
+        await feed_input(engine_deps, prompt="INPUT: x", tool_context=ctx, log_extra={})
+        await drain_pending_streams()
+    data = await engine_deps.state.get_data()
+    assert data["confirm_toast"] == "Отправляю в лабораторию…"
+    sent_text = last_send_kwargs(engine_deps.bot).get("text") or ""
+    assert "[[TOAST:" not in sent_text
+
+
+async def test_confirm_without_toast_overwrites_stale_stash(
+    engine_deps: BrainTurnDeps, ctx: ToolContext
+) -> None:
+    # A second confirm on the same dialog without its own toast must not
+    # inherit the previous confirm's wording.
+    await engine_deps.state.set_state(BrainDialogSG.in_dialog)
+    await engine_deps.state.update_data(confirm_toast="старый тост")
+    with patch(
+        "libs.flows.brain_dialog.run_once",
+        AsyncMock(return_value=("Готово\n[[CONFIRM]]", None)),
+    ):
+        await feed_input(engine_deps, prompt="INPUT: x", tool_context=ctx, log_extra={})
+        await drain_pending_streams()
+    data = await engine_deps.state.get_data()
+    assert data["confirm_toast"] is None

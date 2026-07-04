@@ -54,14 +54,5 @@ class TestProducerDialogTemplates:
         _lang_var.set("uz")
         try:
             assert ProducerDialogTemplates.btn_back() == "◀ Orqaga"
-            assert "Laboratoriyaga yuborildi" in ProducerDialogTemplates.toast_sent()
         finally:
             _lang_var.set("ru")
-
-    def test_toast_ru(self) -> None:
-        from apps.potential.features.potential_pipeline.templates.analysis_templates import (  # noqa: E501
-            ProducerDialogTemplates,
-        )
-
-        _lang_var.set("ru")
-        assert "Отправлено в лабораторию" in ProducerDialogTemplates.toast_sent()

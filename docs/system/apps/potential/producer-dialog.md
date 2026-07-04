@@ -52,7 +52,8 @@ deterministic frame described here.
    re-reads the arms. Outcome present → `on_success`: fresh card +
    `collapse_dialog` (edit last bot msg into the main card; dead edit → repost
    via `repost_main_card_fresh`; delete the rest; `session.save_main_msg_id`)
-   + `state.clear()` + toast «✅ Отправлено в лабораторию». Outcome absent →
+   + `state.clear()` (no post-outcome toast — see the ✅-toast rule below).
+   Outcome absent →
    `brain_dialog_outcome_missing` (ERROR → topic) + banner + back to
    `in_dialog`. On a transport error the snapshot is STILL checked first — a
    tool may have committed before the stream died (no false banner). A broken
@@ -108,8 +109,20 @@ weaken the donor gate and the identity DOB arm).
 - `search_identity`: read-only, one UNION query (passport №/DOB/phone —
   the phone is normalized via `normalize_phone`; live + trash), ≤ 20 rows,
   self excluded.
-- `ToolSignals` is never touched — the toast is decided handler-side from the
-  DB outcome (design F7).
+- `ToolSignals` is never touched (design F7 — the DB outcome is the truth).
+
+## The ✅ toast (owner 2026-07-04)
+The brain pre-composes the toast ON the confirm turn: one `[[TOAST: <text>]]`
+line (contract in `ai/common/rules/dialog-output.md`; present-tense action,
+sender's language, ≤ 60 chars — e.g. «Отправляю в лабораторию…»). The engine
+(`split_toast_line`) strips the line — it never reaches the message text —
+and stashes it in FSM `confirm_toast` (a toast-less confirm OVERWRITES a
+stale stash with None). `on_confirm` answers the callback with it the INSTANT
+✅ is pressed (`cb.answer`; deferred middleware answer disabled) — Telegram's
+answer window is only seconds long, while the outcome arrives a model-turn
+later, so a post-outcome toast physically cannot display. Fallback when the
+brain skipped the line: `FlowPrompts.brain_doing()` («⏳ Выполняю…»). The
+redrawn fresh card is the "all done" signal.
 
 ## Restart safety
 All dialog scratch lives in the aiogram Redis FSM (state + data survive a

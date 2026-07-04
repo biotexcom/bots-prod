@@ -113,4 +113,5 @@ async def test_both_providers_attach_conductor_and_dialog_output(
         assert mgr._system_prompt is not None
         assert "conductor, not a button translator" in mgr._system_prompt
         assert "[[CONFIRM]]" in mgr._system_prompt  # dialog-output contract
+        assert "[[TOAST:" in mgr._system_prompt  # the instant-✅-toast line
         await container.close()

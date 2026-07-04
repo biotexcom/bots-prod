@@ -84,7 +84,10 @@ reopens typing
 (the manager writes the correction); cancel closes the dialog back to the
 submenu. On confirm the assistant saves the passport, dispatches to the lab
 (her card appears on the lab board) and the whole dialog collapses into a
-fresh main card with the "sent to the lab" toast (strings table).
+fresh main card. The grey flash (toast) appears the moment ✅ is pressed and
+says what the assistant is DOING — the assistant words it itself to match the
+action (sending to the lab / saving the passport / moving the date); the
+refreshed card is the sign that everything completed.
 
 **A note for the lab:** never asked for. If the manager herself wrote one,
 the assistant includes it and the lab sees it on the girl's card as a 📝 line.
@@ -105,7 +108,7 @@ rejection block is judged by the assistant from the girl's history).
 | Entry invitation (bold) | `«Напиши, что сделать, или задай мне вопрос»` | `«Nima qilish kerakligini yozing yoki savol bering»` |
 | Wrong content type | `Отправьте текст или фото/скан паспорта` | `Matn yoki pasport foto/skanini yuboring` |
 | Could-not-process banner | `Не получилось обработать. Попробуйте ещё раз или отмените.` | `Qayta ishlab boʻlmadi. Yana urinib koʻring yoki bekor qiling.` |
-| Sent toast | `✅ Отправлено в лабораторию` | `✅ Laboratoriyaga yuborildi` |
+| ✅-press toast (assistant-worded per action; this is the code FALLBACK when it gave none) | `⏳ Выполняю…` | `⏳ Bajaryapman…` |
 | Saved but screen stale (rare: everything saved, only the screen refresh broke — reopen the card, do NOT re-confirm) | `✅ Сохранено, но экран не обновился — откройте карточку заново.` | `✅ Saqlandi, lekin ekran yangilanmadi — kartochkani qaytadan oching.` |
 
 ## 2. 🧪 Analyses — appointment and submission

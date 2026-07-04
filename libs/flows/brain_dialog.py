@@ -47,6 +47,13 @@ from libs.templates.flows import FlowPrompts
 logger = structlog.get_logger(__name__)
 
 CONFIRM_SENTINEL = "[[CONFIRM]]"
+# The brain pre-composes the ✅ toast ON the confirm turn (owner decision
+# 2026-07-04): the callback answer-window is open only seconds after the
+# press, while the outcome arrives a full model-turn later — so the intent
+# text («Отправляю в лабораторию…») is prepared in advance and flashed the
+# instant ✅ is pressed; the redrawn card is the "all done" signal.
+TOAST_PREFIX = "[[TOAST:"
+TOAST_SUFFIX = "]]"
 
 # Fatal categories get Cancel only (retry-in-place is pointless); kept as a
 # 1-line copy of the normalizer's split — the engine must not import apps.*.
@@ -81,6 +88,20 @@ def split_confirm_sentinel(text: str) -> tuple[str, bool]:
             return "\n".join(lines[:i]).rstrip(), True
         return text, False
     return text, False
+
+
+def split_toast_line(text: str) -> tuple[str, str | None]:
+    """Strip the FIRST whole `[[TOAST: …]]` line; return (text, toast|None).
+    Structural like the confirm sentinel — the line must be exactly the
+    marker (never mid-line); the raw marker must never reach the manager."""
+    lines = text.split("\n")
+    for i, line in enumerate(lines):
+        stripped = line.strip()
+        if stripped.startswith(TOAST_PREFIX) and stripped.endswith(TOAST_SUFFIX):
+            toast = stripped[len(TOAST_PREFIX) : -len(TOAST_SUFFIX)].strip()
+            rest = "\n".join(lines[:i] + lines[i + 1 :]).strip("\n")
+            return rest, toast or None
+    return text, None
 
 
 @dataclass(frozen=True, slots=True)
@@ -244,6 +265,12 @@ async def _turn_task_body(
         return
 
     body, is_confirm = split_confirm_sentinel(final_text)
+    body, toast = split_toast_line(body)
+    if is_confirm:
+        # Stash the brain-composed ✅ toast (None overwrites a stale one from
+        # an earlier confirm on the same dialog) — the adapter answers the
+        # press with it INSTANTLY, inside Telegram's answer window.
+        await deps.state.update_data(confirm_toast=toast)
     if not body.strip():
         # A marker-only reply (review [7]): an empty message would 400 —
         # fall back to the bare confirm question.

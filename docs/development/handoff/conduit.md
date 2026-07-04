@@ -680,14 +680,15 @@ the `LabPartner.language`/`panel` first readers.
 «SCOPE of next step» above; deliverable `docs/development/plans/2026-07-XX-conduit-1d-*-design.md`.
 
 **⚠️ Owner — proposals (from 1c Post-work; owner triaged 2026-07-04, same day):**
-- **[MED — OPEN, awaiting owner's pick] The ✅ success toast likely never displays in prod.**
-  `callback_answer.text` is set after the multi-second LLM confirm turn — the callback query
-  is expired by then and the answer failure is swallowed at DEBUG. Recommended option (given
-  to owner): keep the instant standard button-ack, and AFTER the collapse send a short
-  «✅ Отправлено в лабораторию» message auto-deleted via `schedule_delete` (~5s) — appears
-  exactly when the fresh card renders, always visible, no Telegram timeout dependency.
-  Alternative rejected paths: an instant toast can only say "processing" (outcome unknown
-  yet); a real toast at collapse time is impossible (answer window expired).
+- **[DONE — owner-decided 2026-07-04] ✅ toast reworked to brain-pre-composed instant flash.**
+  Owner rejected extra messages; a post-outcome toast is physically impossible (Telegram's
+  answer window dies during the model turn). Shipped: the brain adds one `[[TOAST: <text>]]`
+  line on EVERY confirm (dialog-output.md contract; present-tense action, sender's language);
+  the engine strips + stashes it (`confirm_toast`, stale-overwrite) and `on_confirm` answers
+  the press INSTANTLY with it (`cb.answer` + deferred answer disabled); code fallback
+  `FlowPrompts.brain_doing()` («⏳ Выполняю…»). The redrawn card = the "all done" signal.
+  `toast_sent`/`toast_saved` deleted. NOTE for 1d's content cross-check: the toast is
+  model-worded pre-outcome INTENT — it never claims completion.
 - **[DONE — owner-authorized 2026-07-04] `build_detail_rows` radon F(62) → A(3).** Rewritten
   as `_ChainBuilder` with per-event-type / per-kind / per-reason handler registries
   (behaviour byte-identical, 61 report tests green). A new event type = one method + one

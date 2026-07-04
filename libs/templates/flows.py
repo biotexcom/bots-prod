@@ -102,6 +102,12 @@ class FlowPrompts:
         )
 
     @staticmethod
+    def brain_doing() -> str:
+        """Instant ✅ toast FALLBACK when the brain skipped its [[TOAST: …]]
+        line — process wording only (the outcome is not known yet)."""
+        return _t(ru="⏳ Выполняю…", uz="⏳ Bajaryapman…")
+
+    @staticmethod
     def brain_saved_screen_stale() -> str:
         """✅ outcome IS committed but the success render (collapse / fresh
         card) broke — tell the truth instead of the failure banner, so the

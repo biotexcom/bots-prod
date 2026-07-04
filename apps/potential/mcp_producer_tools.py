@@ -7,7 +7,7 @@ donor age on passport DOB (else anketa age), lab must be an active registry
 row. A refusal is a NORMAL text result the brain relays (`is_error` unset).
 Deps are resolved by opening a FRESH request sub-container (C15 / MCP1
 lesson) — never a captured closed container. `ToolSignals` is never touched:
-the ✅ toast is decided handler-side from the DB outcome (design F7)."""
+the ✅ toast is the brain's pre-composed [[TOAST: …]], flashed on press."""
 
 from __future__ import annotations
 

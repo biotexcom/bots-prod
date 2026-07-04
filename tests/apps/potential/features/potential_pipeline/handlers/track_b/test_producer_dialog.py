@@ -158,6 +158,7 @@ def _cb(msg_id: int = 500) -> MagicMock:
     cb.from_user.id = 77
     cb.message.message_id = msg_id
     cb.bot = AsyncMock()
+    cb.answer = AsyncMock()  # the instant ✅ toast answers the query directly
     return cb
 
 
@@ -389,20 +390,20 @@ async def test_submenu_empty_stage_enters_dialog() -> None:
     assert "enter_analyses_picker" not in src
 
 
-async def test_success_toast_says_saved_when_no_send_happened(
+async def test_confirm_flashes_brain_toast_instantly(
     state: FSMContext, app_container: AsyncContainer, mocks: _Mocks
 ) -> None:
-    # review [3]: «Отправлено в лабораторию» ONLY when a SENT_TO_LAB event
-    # actually appeared; a program-only outcome gets the neutral toast.
+    # Owner 2026-07-04: the ✅ toast is the brain's pre-composed [[TOAST: …]],
+    # answered the INSTANT the button is pressed (the answer window dies
+    # during the model turn); the deferred middleware answer is disabled.
     await _seed_entry(state, AsyncMock())
+    await state.update_data(confirm_toast="Отправляю в лабораторию…")
     router = create_producer_dialog_router()
     handler = _handler(router.callback_query, "on_confirm")
     cb = _cb(msg_id=610)
     cb_answer = MagicMock()
-    mocks.program.get_program_type.side_effect = [None, "surrogate"]
-    mocks.fetcher.fetch_card.return_value = _card()
     async with app_container() as req:
-        with patch(f"{_MODULE}.confirm_turn", AsyncMock()) as confirm:
+        with patch(f"{_MODULE}.confirm_turn", AsyncMock()):
             await handler(
                 cb,
                 state=state,
@@ -410,12 +411,27 @@ async def test_success_toast_says_saved_when_no_send_happened(
                 trainee=_manager_row(),
                 dishka_container=req,
             )
-    outcome_ok = confirm.await_args.kwargs["outcome_ok"]
-    on_success = confirm.await_args.kwargs["on_success"]
-    assert await outcome_ok() is True  # program changed, no SENT_TO_LAB
-    with patch(f"{_MODULE}.collapse_dialog", AsyncMock()):
-        await on_success()
-    assert cb_answer.text == "✅ Сохранено"
+    cb.answer.assert_awaited_once_with(text="Отправляю в лабораторию…")
+    cb_answer.disable.assert_called_once()
+
+
+async def test_confirm_toast_falls_back_when_brain_skipped_it(
+    state: FSMContext, app_container: AsyncContainer, mocks: _Mocks
+) -> None:
+    await _seed_entry(state, AsyncMock())  # no confirm_toast in FSM
+    router = create_producer_dialog_router()
+    handler = _handler(router.callback_query, "on_confirm")
+    cb = _cb(msg_id=610)
+    async with app_container() as req:
+        with patch(f"{_MODULE}.confirm_turn", AsyncMock()):
+            await handler(
+                cb,
+                state=state,
+                callback_answer=MagicMock(),
+                trainee=_manager_row(),
+                dishka_container=req,
+            )
+    cb.answer.assert_awaited_once_with(text="⏳ Выполняю…")
 
 
 # ---- Post-work review additions ----------------------------------------------
