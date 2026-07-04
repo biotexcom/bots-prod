@@ -64,6 +64,23 @@ def test_parse_survives_malformed_reply(raw: str) -> None:
     assert facts.raw == raw
 
 
+def test_second_object_in_tail_recovered() -> None:
+    facts = parse_document_reply(
+        '{"doc_type": "passport", "fields": {}} Дополнительно: {"note": "x"}'
+    )
+    assert facts.parse_ok and facts.doc_type == "passport"
+
+
+def test_stray_closing_brace_recovered() -> None:
+    facts = parse_document_reply('{"doc_type": "passport"}}')
+    assert facts.parse_ok and facts.doc_type == "passport"
+
+
+def test_truncated_json_still_unreadable() -> None:
+    facts = parse_document_reply('{"doc_type": "passp')
+    assert not facts.parse_ok and facts.doc_type == "unreadable"
+
+
 def test_parse_valid_dict_without_doc_type_defaults_to_unknown() -> None:
     # A well-formed JSON object that simply omits doc_type still parses OK; the
     # type defaults to "unknown" (NOT "unreadable" — the doc WAS read).

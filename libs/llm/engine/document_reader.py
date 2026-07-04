@@ -59,28 +59,43 @@ def _extract_json_block(text: str) -> str:
     return stripped[start : end + 1]
 
 
+def _facts_from_dict(data: dict[str, Any], raw: str) -> DocumentFacts:
+    doc_type = str(data.get("doc_type") or "unknown")
+    raw_fields = data.get("fields")
+    fields = (
+        {str(k): str(v) for k, v in raw_fields.items()}
+        if isinstance(raw_fields, dict)
+        else {}
+    )
+    return DocumentFacts(
+        doc_type=doc_type,
+        fields=fields,
+        structured=data,  # the full object — forms need nested analyses[]
+        parse_ok=True,
+        raw=raw,
+    )
+
+
 def parse_document_reply(text: str) -> DocumentFacts:
+    # raw_decode-first (1c §4.12): parse the FIRST complete object and ignore
+    # any tail (a second object / stray brace would make the outermost-braces
+    # span below swallow the garbage — 5/61 real spike replies did).
+    start = text.find("{")
+    if start != -1:
+        try:
+            data, _end = json.JSONDecoder().raw_decode(text[start:])
+        except ValueError:
+            data = None
+        if isinstance(data, dict):
+            return _facts_from_dict(data, text)
     block = _extract_json_block(text)
     if block:
         try:
-            data = json.loads(block)
+            parsed = json.loads(block)
         except (ValueError, TypeError):
-            data = None
-        if isinstance(data, dict):
-            doc_type = str(data.get("doc_type") or "unknown")
-            raw_fields = data.get("fields")
-            fields = (
-                {str(k): str(v) for k, v in raw_fields.items()}
-                if isinstance(raw_fields, dict)
-                else {}
-            )
-            return DocumentFacts(
-                doc_type=doc_type,
-                fields=fields,
-                structured=data,  # the full object — forms need nested analyses[]
-                parse_ok=True,
-                raw=text,
-            )
+            parsed = None
+        if isinstance(parsed, dict):
+            return _facts_from_dict(parsed, text)
     return DocumentFacts(doc_type="unreadable", fields={}, parse_ok=False, raw=text)
 
 
