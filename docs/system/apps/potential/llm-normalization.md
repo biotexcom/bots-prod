@@ -15,7 +15,7 @@ Cross-link only; never edit them here.
 | Engine (Agent SDK, process-per-question) | `libs/services/claude_process_manager.py::ClaudeProcessManager` (`send()` drives SDK `query()`; `_STREAM_IDLE_TIMEOUT`; `_QUERY_SEMAPHORE`; `clear_memory`; `MODEL_OPUS`) |
 | Session memory store | `libs/services/redis_session_store.py::RedisSessionStore` (SDK `SessionStore` adapter: `append`/`load`/`delete` + pointer `get_pointer`/`set_pointer`/`clear`) |
 | Run-once helper (placeholder + two-phase animation) | `libs/services/claude_runner.py::run_once` (+ `fire_and_forget_stream`, `cancel_pending`, `leave_claude_surface`, `_animate`) |
-| Normalizer providers | `potential/providers/normalizer.py` (`NormalizerProcessManager` Opus, `TreatmentNormalizerProcessManager` Opus — both wired with `RedisSessionStore(surface="norm")`) |
+| Normalizer providers | `potential/providers/normalizer.py` (`NormalizerProcessManager` Opus, `TreatmentNormalizerProcessManager` Opus — Conveyor-1b: both built from a `SurfaceConfig` via `build_normalizer_config`, surfaces `MANAGER_ANALYSES` / `TREATMENT`; still `RedisSessionStore(surface="norm")`, the two DI keys + Opus unchanged) |
 | Surface error banner | `potential/flows/normalizer_templates.py::NormalizerBannerTemplates.could_not_process` (the `unknown`-category catch-all, with «Отмена») |
 | Shared infra banners + classification | `libs/templates/claude_banners.py::ClaudeBannerTemplates` (`classify_error` → `ClassifiedError`) — shared by every Claude-CLI flow |
 | Spam guard during processing | `potential/middleware/normalizer_kill.py` (moved out of `libs/`; + content-filter) |
@@ -61,7 +61,11 @@ answer is never cut.
 ## Two normalizers (both Opus)
 
 Both run the same CLI, cwd = `settings.potential_normalizer_project_path`, same
-rules/prompt; ALL normalization runs on Opus 4.8 (design §2.7):
+rules/prompt; ALL normalization runs on Opus 4.8 (design §2.7). **Conveyor-1b**
+unified both onto a `SurfaceConfig`: each provider calls
+`build_normalizer_config(surface=…)` (`MANAGER_ANALYSES` / `TREATMENT`) — Opus,
+`tools=""`, `DENY_ALL_FS`, and `"norm"` memory reproduced exactly; the two Dishka
+keys and the ≈20 flow injections are unchanged.
 - `NormalizerProcessManager` — Opus, every flow except the two treatment flows
   (wired `model=MODEL_OPUS` in `NormalizerProvider`; the base-class default stays
   sonnet but the provider overrides it).

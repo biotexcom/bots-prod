@@ -5,13 +5,14 @@ passports/receipts, lab forms, doctor documents) so there is ONE document-reader
 brain, never a per-surface copy.
 
 ## Files
-- `libs/services/document_reader.py` — `DocumentFacts`, `parse_document_reply`,
+- `libs/llm/engine/document_reader.py` — `DocumentFacts`, `parse_document_reply`,
   `DocumentReaderService`.
-- `libs/mcp/tools/read_file.py` — the `read_file` MCP tool (self-registers).
-- `libs/providers/claude_pools.py` — `DocumentReaderProvider` (lab pool internal).
+- `libs/llm/mcp/tools/read_file.py` — the `read_file` MCP tool (self-registers).
+- `libs/providers/vision.py` — `VisionProvider` (builds the reader + service).
 
 ## DocumentFacts
-Frozen: `doc_type: str`, `fields: dict[str, str]`, `parse_ok: bool`, `raw: str`.
+Frozen: `doc_type: str`, `fields: dict[str, str]`, `structured: dict` (the full
+parsed object — forms need nested `analyses[]`), `parse_ok: bool`, `raw: str`.
 
 ## Defensive parse (`parse_document_reply`)
 Opus JSON is NOT guaranteed, so the parser is defensive: strip a ```json … ```
@@ -22,7 +23,10 @@ never crashes and never returns a silent empty success. A present-but-non-dict
 `fields` degrades to `{}`; a missing `doc_type` becomes `"unknown"`.
 
 ## DocumentReaderService.read
-`read(*, telegram_id, prompt) -> DocumentFacts`. Streams the DOCUMENT_READER
+`read(*, telegram_id, prompt, file_id, surface: Surface) -> DocumentFacts`. The
+`surface` parameter is the `Surface` enum end-to-end (Conveyor-1b — it was `str`;
+now threaded unchanged from `read_file` through the service to the reader
+adapters). Streams the DOCUMENT_READER
 manager with `remember=False` (memory-less one-shot — each file read in a FRESH
 isolated session, so no cross-file value mix-ups), captures the `end` text, and
 parses it. A stream `error` with no answer → `unreadable`. Logs
@@ -46,7 +50,7 @@ tool module and runs the surface). The service is unit-tested directly; the gate
 is tested via the synthetic surface set (see `../mcp/surface-gate.md`).
 
 ## Tests
-`tests/libs/services/test_document_reader.py` (fenced/malformed/empty parse,
-stream→parse, stream-error→unreadable, `remember=False`),
-`tests/libs/mcp/test_read_file_tool.py` (registration surfaces, container
-resolution).
+`tests/libs/llm/engine/test_document_reader.py` (fenced/malformed/empty parse,
+primary→fallback→dead-letter, missing/unknown file_id → error),
+`tests/libs/llm/mcp/test_read_file_tool.py` (registration surfaces, container
+resolution, `surface` enum forwarding).

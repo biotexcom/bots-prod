@@ -2,7 +2,7 @@
 
 Technical reference for the CLI-normalization process lifecycle, model routing,
 and error classification. Engine: `potential/flows/text_input_cli.py` +
-`libs/services/claude_process_manager.py` (Agent SDK `query()` since the
+`libs/llm/engine/claude_process_manager.py` (Agent SDK `query()` since the
 2026-06-10 claude-sdk-memory phase).
 
 ## Model per flow
@@ -17,7 +17,11 @@ Two `ClaudeProcessManager` subclasses, each its own APP-scope provider
 
 Since the 2026-06-09 design §2.7 ALL normalization runs on Opus — the two
 classes survive only as separate Dishka DI keys (separate APP-scope instances,
-enumerable by `NormalizerKillMiddleware`). The alias is `opus` (always latest
+enumerable by `NormalizerKillMiddleware`). **Conveyor-1b:** both providers now
+build their manager from a `SurfaceConfig` via `build_normalizer_config`
+(surfaces `MANAGER_ANALYSES` / `TREATMENT`, registered idempotently on resolve);
+the two Dishka keys, Opus, and the shared `"norm"` memory namespace are UNCHANGED
+— only the construction path moved onto the registry. The alias is `opus` (always latest
 Opus, not pinned to a dated id); model selection is a constructor arg on
 `ClaudeProcessManager` mapped onto `ClaudeAgentOptions.model`. **Only the DI
 key differs** — cwd, rules, prompt, supplement-vs-overwrite merge logic,
