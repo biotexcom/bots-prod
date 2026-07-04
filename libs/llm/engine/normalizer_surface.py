@@ -33,7 +33,6 @@ class SurfaceConfig:
     output_language: Literal["ru", "uz"] | None
     tools: str  # SDK built-in preset: "" none · "default" all · "WebSearch"
     pool: ClaudePool  # default vs lab
-    memory: bool  # session_store on? (read_file = memory-less one-shot)
     model: ClaudeModel = "sonnet"  # lab surfaces → opus; sonnet = text-only default
     # Named shared fragments appended after the brain's own rules (DRY common/).
     common: tuple[str, ...] = ()
@@ -42,10 +41,17 @@ class SurfaceConfig:
     # Programmatic per-surface deny list (the per-bundle settings.json deny lists
     # were removed in the ai/ migration; see DENY_* in claude_process_manager).
     disallowed_tools: tuple[str, ...] = ()
-    # The RedisSessionStore namespace when memory=True (config-declares the
+    # The RedisSessionStore namespace when memory is on (config-declares the
     # surface's memory group). None for memory-less surfaces. Same closed set as
     # the store's own `Surface` literal, so a typo can't split a manager's memory.
     memory_namespace: MemoryNamespace | None = None
+
+    @property
+    def memory(self) -> bool:
+        """Session store on? Derived from `memory_namespace` (single source of
+        truth — a surface with a namespace has memory, one without does not; the
+        two can no longer disagree)."""
+        return self.memory_namespace is not None
 
 
 SURFACES: dict[Surface, SurfaceConfig] = {}
@@ -74,7 +80,6 @@ def build_document_reader_config(
         output_language=None,
         tools="default",
         pool=lab_pool,
-        memory=False,
         model="opus",  # design §1.1: vision reads phone photos / multi-page PDFs
         disallowed_tools=DENY_WRITE_EXEC,  # Read ALLOWED — the vision tool
     )
@@ -94,7 +99,6 @@ def build_lab_operator_config(
         output_language="uz",
         tools="",
         pool=operator_pool,
-        memory=False,
         model="opus",
         common=(messaging_path,) if messaging_path else (),
         disallowed_tools=DENY_ALL_FS,
@@ -115,7 +119,6 @@ def build_normalizer_config(
         output_language=None,  # per UI lang (normalizer flips ru/uz)
         tools="",  # no SDK built-ins
         pool=claude_pool,  # == DEFAULT_POOL (behaviour preserved)
-        memory=True,
         memory_namespace="norm",  # one memory per manager-person
         model=MODEL_OPUS,  # named constant → the Opus lock stays greppable
         disallowed_tools=DENY_ALL_FS,
