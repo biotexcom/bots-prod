@@ -16,6 +16,7 @@ from typing import TYPE_CHECKING, Protocol, runtime_checkable
 
 if TYPE_CHECKING:
     from libs.llm.engine.document_reader import DocumentFacts
+    from libs.models.enums import Surface
 
 
 @dataclass(frozen=True, slots=True)
@@ -48,5 +49,5 @@ class VisionReader(Protocol):
         prompt: str,
         telegram_id: int,
         contact_id: int | None,
-        surface: str,
+        surface: Surface,
     ) -> DocumentFacts: ...
