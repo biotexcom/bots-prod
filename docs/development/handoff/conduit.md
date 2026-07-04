@@ -455,7 +455,9 @@ Gemini review SKIPPED — tool down, see the gate block).
 
 ### Checklist
 - [x] Design · commit `22ce48dc`
-- [x] Plan · commit `dfe3ea48`
+- [x] Plan · commit `dfe3ea48` (+ verification pass 2 `cc7217ee` — owner-requested full
+  re-check: 11 stale cross-task refs fixed, Task 4 fixtures made genuinely red, 3 paths
+  pinned, external context7+web re-verify; see the plan's Self-verify addendum)
 - [ ] Execute
 - [ ] Post-work
 
