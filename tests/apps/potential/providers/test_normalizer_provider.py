@@ -33,10 +33,18 @@ def test_regular_normalizer_can_run_opus() -> None:
 
 
 def test_both_providers_wire_opus() -> None:
-    # All normalization runs on Opus 4.8 (design §2.7): BOTH providers must
-    # construct their manager with model=MODEL_OPUS (proves DI wiring).
-    src = Path("apps/potential/providers/normalizer.py").read_text()
-    assert "TreatmentNormalizerProcessManager(" in src
-    assert "class TreatmentNormalizerProvider" in src
-    assert "class NormalizerProvider" in src
-    assert src.count("model=MODEL_OPUS") == 2
+    # All normalization runs on Opus 4.8 (design §2.7). After the SurfaceConfig
+    # unification the Opus choice lives in build_normalizer_config; assert (a) the
+    # builder pins model=MODEL_OPUS and (b) BOTH providers construct via it under
+    # the two conduit surfaces — so "all normalization on Opus" cannot silently
+    # regress and both surfaces are registered.
+    builder_src = Path("libs/llm/engine/normalizer_surface.py").read_text()
+    assert "def build_normalizer_config(" in builder_src
+    assert "model=MODEL_OPUS" in builder_src
+
+    prov_src = Path("apps/potential/providers/normalizer.py").read_text()
+    assert prov_src.count("build_normalizer_config(") == 2
+    assert "class NormalizerProvider" in prov_src
+    assert "class TreatmentNormalizerProvider" in prov_src
+    assert "Surface.MANAGER_ANALYSES" in prov_src
+    assert "Surface.TREATMENT" in prov_src

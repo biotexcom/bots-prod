@@ -13,6 +13,7 @@ from apps.potential.providers.normalizer import (
 )
 from libs.core.config import Settings, get_settings
 from libs.llm.engine.claude_process_manager import DENY_ALL_FS, _read_brain
+from libs.providers.claude_pools import ClaudePoolProvider
 
 
 def test_normalizer_brain_assembles_from_ai_tree() -> None:
@@ -43,12 +44,17 @@ async def test_normalizer_provider_injects_brain_and_deny_list(
     # Resolving THROUGH the provider catches a regression that drops brain_dir
     # (leaving the manager in legacy cwd-loading mode) — the helper test cannot.
     container = make_async_container(
+        ClaudePoolProvider(),
         NormalizerProvider(),
         context={Settings: settings, redis.Redis: MagicMock(spec=redis.Redis)},
     )
     mgr = await container.get(NormalizerProcessManager)
     assert mgr._system_prompt is not None  # brain injected, not legacy
     assert mgr._disallowed == DENY_ALL_FS
+    from libs.llm.engine.normalizer_surface import SURFACES
+    from libs.models.enums import Surface
+
+    assert Surface.MANAGER_ANALYSES in SURFACES  # unification: registered on resolve
     await container.close()
 
 
@@ -57,10 +63,15 @@ async def test_treatment_normalizer_provider_injects_brain_and_deny_list(
     settings: Settings,
 ) -> None:
     container = make_async_container(
+        ClaudePoolProvider(),
         TreatmentNormalizerProvider(),
         context={Settings: settings, redis.Redis: MagicMock(spec=redis.Redis)},
     )
     mgr = await container.get(TreatmentNormalizerProcessManager)
     assert mgr._system_prompt is not None
     assert mgr._disallowed == DENY_ALL_FS
+    from libs.llm.engine.normalizer_surface import SURFACES
+    from libs.models.enums import Surface
+
+    assert Surface.TREATMENT in SURFACES
     await container.close()

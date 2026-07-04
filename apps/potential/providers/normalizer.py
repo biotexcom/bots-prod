@@ -6,12 +6,15 @@ import redis.asyncio as redis
 from dishka import Provider, Scope, provide
 
 from libs.core.config import Settings
-from libs.llm.engine.claude_process_manager import (
-    DENY_ALL_FS,
-    MODEL_OPUS,
-    ClaudeProcessManager,
+from libs.llm.engine.claude_pool import ClaudePool
+from libs.llm.engine.claude_process_manager import ClaudeProcessManager
+from libs.llm.engine.normalizer_surface import (
+    SURFACES,
+    build_normalizer_config,
+    register_surface,
 )
 from libs.llm.engine.redis_session_store import RedisSessionStore
+from libs.models.enums import Surface
 
 
 class NormalizerProcessManager(ClaudeProcessManager):
@@ -40,19 +43,28 @@ class NormalizerProvider(Provider):
 
     @provide
     async def normalizer_process_manager(
-        self, settings: Settings, r: redis.Redis
+        self, settings: Settings, r: redis.Redis, claude_pool: ClaudePool
     ) -> AsyncIterator[NormalizerProcessManager]:
-        # All normalization runs on Opus 4.8 (2026-06-09 design §2.7): the
-        # `opus` alias resolves to current Opus. Default (high) effort is the
-        # quality we want.
-        # Both normalizer tiers share surface "norm" deliberately — same cwd,
-        # same Opus model, one memory per manager-person.
-        mgr = NormalizerProcessManager(
-            cwd=settings.potential_normalizer_project_path,
+        # Unified onto SurfaceConfig (conduit-1b): the manager brain now lives in
+        # the SURFACES registry like lab-operator. Behaviour-identical — the
+        # builder reproduces every arg (Opus, DENY_ALL_FS, tools="", "norm"
+        # memory, pool == DEFAULT_POOL, max_turns=3 default).
+        cfg = build_normalizer_config(
+            surface=Surface.MANAGER_ANALYSES,
             brain_dir=settings.potential_normalizer_project_path,
-            disallowed_tools=DENY_ALL_FS,
-            model=MODEL_OPUS,
-            session_store=RedisSessionStore(r, surface="norm"),
+            claude_pool=claude_pool,
+        )
+        if cfg.surface not in SURFACES:
+            register_surface(cfg)
+        assert cfg.memory_namespace is not None  # normalizer surface always has memory
+        mgr = NormalizerProcessManager(
+            cwd=cfg.brain_dir,
+            brain_dir=cfg.brain_dir,
+            disallowed_tools=cfg.disallowed_tools,
+            tools=cfg.tools,
+            model=cfg.model,
+            pool=cfg.pool,
+            session_store=RedisSessionStore(r, surface=cfg.memory_namespace),
         )
         yield mgr
         await mgr.stop_all()
@@ -63,14 +75,24 @@ class TreatmentNormalizerProvider(Provider):
 
     @provide
     async def treatment_normalizer_process_manager(
-        self, settings: Settings, r: redis.Redis
+        self, settings: Settings, r: redis.Redis, claude_pool: ClaudePool
     ) -> AsyncIterator[TreatmentNormalizerProcessManager]:
-        mgr = TreatmentNormalizerProcessManager(
-            cwd=settings.potential_normalizer_project_path,
+        cfg = build_normalizer_config(
+            surface=Surface.TREATMENT,
             brain_dir=settings.potential_normalizer_project_path,
-            disallowed_tools=DENY_ALL_FS,
-            model=MODEL_OPUS,
-            session_store=RedisSessionStore(r, surface="norm"),
+            claude_pool=claude_pool,
+        )
+        if cfg.surface not in SURFACES:
+            register_surface(cfg)
+        assert cfg.memory_namespace is not None  # normalizer surface always has memory
+        mgr = TreatmentNormalizerProcessManager(
+            cwd=cfg.brain_dir,
+            brain_dir=cfg.brain_dir,
+            disallowed_tools=cfg.disallowed_tools,
+            tools=cfg.tools,
+            model=cfg.model,
+            pool=cfg.pool,
+            session_store=RedisSessionStore(r, surface=cfg.memory_namespace),
         )
         yield mgr
         await mgr.stop_all()
