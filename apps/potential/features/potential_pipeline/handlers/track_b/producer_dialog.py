@@ -314,6 +314,15 @@ def create_producer_dialog_router() -> Router:
         with contextlib.suppress(TelegramBadRequest):
             await cb.answer(text=toast)
         callback_answer.disable()
+        # The pressed confirm's buttons vanish immediately (owner 2026-07-04):
+        # a dead [✅] hanging through the model turn invites a second press.
+        if cb.message is not None:
+            with contextlib.suppress(TelegramBadRequest):
+                await bot.edit_message_reply_markup(
+                    chat_id=tid,
+                    message_id=cb.message.message_id,
+                    reply_markup=None,
+                )
 
         # C7 outcome snapshot — three values BEFORE the CONFIRMED turn.
         snapshot = await outcome_service.take_snapshot(contact_id)

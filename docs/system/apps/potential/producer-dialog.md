@@ -120,7 +120,9 @@ and stashes it in FSM `confirm_toast` (a toast-less confirm OVERWRITES a
 stale stash with None). `on_confirm` answers the callback with it the INSTANT
 ✅ is pressed (`cb.answer`; deferred middleware answer disabled) — Telegram's
 answer window is only seconds long, while the outcome arrives a model-turn
-later, so a post-outcome toast physically cannot display. Fallback when the
+later, so a post-outcome toast physically cannot display. In the same breath
+the pressed confirm's keyboard is stripped (`edit_message_reply_markup=None`)
+— a dead [✅] hanging through the model turn invites a second press. Fallback when the
 brain skipped the line: `FlowPrompts.brain_doing()` («⏳ Выполняю…»). The
 redrawn fresh card is the "all done" signal.
 

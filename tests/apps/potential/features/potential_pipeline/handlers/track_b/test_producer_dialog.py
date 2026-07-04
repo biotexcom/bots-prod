@@ -413,6 +413,11 @@ async def test_confirm_flashes_brain_toast_instantly(
             )
     cb.answer.assert_awaited_once_with(text="Отправляю в лабораторию…")
     cb_answer.disable.assert_called_once()
+    # the pressed confirm's buttons vanish immediately (no dead [✅] hanging
+    # through the model turn)
+    strip = cb.bot.edit_message_reply_markup.await_args
+    assert strip.kwargs["message_id"] == 610
+    assert strip.kwargs["reply_markup"] is None
 
 
 async def test_confirm_toast_falls_back_when_brain_skipped_it(
