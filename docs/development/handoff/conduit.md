@@ -18,8 +18,8 @@
   media→verdict pairs (golden-set seed; more without a reply link), donor threads exist, AMH lives inside
   the blood PDF panels (not in text), 74 ultrasound videos (29.5 GB). Script `others/harvest/harvest.py`
   (resumable — a re-run tops up).
-- Phases queued: ~~harvest~~ DONE → **Conveyor-1 Analyses** (SPLIT into 1a/1b/1c/1d; **1a+1b COMPLETE
-  2026-07-04; 1c EXECUTE DONE 2026-07-04 → 1c Post-work NEXT**) → 2 Doctor → 3 Treatment → 4 Other.
+- Phases queued: ~~harvest~~ DONE → **Conveyor-1 Analyses** (SPLIT into 1a/1b/1c/1d; **1a+1b+1c
+  COMPLETE 2026-07-04 → 1d NEXT (Design)**) → 2 Doctor → 3 Treatment → 4 Other.
 
 ## Conveyor-1 SPLIT into 4 sub-phases (2026-07-03, agreed with owner)
 The Conveyor-1 build-map as a monolith is forbidden (`dev-design` §9) → 4 sub-phases, each its own cycle:
@@ -40,15 +40,15 @@ The Conveyor-1 build-map as a monolith is forbidden (`dev-design` §9) → 4 sub
   `doctor_partners`/`nurses`/`doctor_nurse` → Conveyor-2 — each built at its FIRST reader, not
   speculatively in 1b (the manager brain is tool-less here → reads no partner table). Foundation §9
   end-state (full split) unchanged; §17 build-map already scopes the split to Conveyor-1 broadly.
-- **1c · Producer (D1–D4) — DESIGN DONE 2026-07-04 · PLAN DONE 2026-07-04** (plan
-  `2026-07-04-conduit-1c-producer-plan.md`, commit `dfe3ea48`, 16 TDD tasks) →
-  `docs/development/plans/2026-07-04-conduit-1c-producer-design.md` (commit `22ce48dc`; owner-approved;
-  Gemini cross-review triaged in its §6; ledger `docs/development/ledger.md`). Scope as designed:
-  buttonless brain-conducted producer (`brain_dialog` engine in `libs/flows/` with 6 lab-ready seams +
-  dialog-collapse), 4 MCP tools (`send_to_lab`/`link_by_passport`/`set_switch_program`/`search_identity`)
-  with code seatbelts, `SENT_TO_LAB` event, `contact_passports`+DOB+MRZ (mig 018), `lab_partners` split
-  (mig 019), `libs/lab_link` port (mig lab/003), conductor.md attach + `dialog-output.md`, md→HTML links,
-  vision parser hardening. See the design for EVERYTHING — it supersedes this bullet.
+- **1c · Producer (D1–D4) — COMPLETE 2026-07-04** (Design→Plan→Execute→Post-work `5ea1ccff`; suite
+  5559✓ 1xfail; NOT deployed, big-bang §17). Shipped: buttonless brain-conducted producer
+  (`brain_dialog` engine in `libs/flows/` with 6 lab-ready seams + dialog-collapse), 4 MCP tools
+  (`send_to_lab`/`link_by_passport`/`set_switch_program`/`search_identity`) with code seatbelts,
+  `SENT_TO_LAB` event, `contact_passports`+DOB+MRZ (mig conduit/003, C-Exec-1), `lab_partners` split
+  (mig call_bot/019), `libs/lab_link` port (mig lab/003 + Post-work lab/004 FK fix + conduit/004
+  indexes), conductor.md attach + `dialog-output.md`, md→HTML links, vision parser hardening.
+  The DESIGN `docs/development/plans/2026-07-04-conduit-1c-producer-design.md` STAYS until 1d
+  (the 1d lab-engine migration reads it); the 1c PLAN is deleted — `git log` is the archive.
 - **1d · Receive + Q&A + analysis data** — lab events → fold, deviations / colours / 💬 badge, composer §5,
   `deliver_to_topic`; §9А(в) analysis data (`record_analysis` / `Slot.parameters` + `unit` /
   `reference_range`-as-printed / `lab_source` / `ref_version` / `extraction_confidence`, FHIR form from
@@ -460,20 +460,80 @@ Result: 2000 messages · 1328 files · 29 GB in `others/harvest/data/` (LAB, git
 74 ultrasound videos (29.5 GB). The full golden-set/stitching is done inside the phases. The how-to detail is
 in the harvest script + git log.
 
-## Конвейер-1в (conduit-1c) — Design DONE 2026-07-04 · Plan DONE 2026-07-04
+## Конвейер-1в (conduit-1c) — COMPLETE 2026-07-04
 
-**Design:** `docs/development/plans/2026-07-04-conduit-1c-producer-design.md` (the spec).
-**Plan:** `docs/development/plans/2026-07-04-conduit-1c-producer-plan.md` (READ FIRST at
-Execute — 16 TDD tasks, Clarify log C1–C20 closes every ambiguity, Self-verify gate PASSED,
-Gemini review SKIPPED — tool down, see the gate block).
+**Design:** `docs/development/plans/2026-07-04-conduit-1c-producer-design.md` (STAYS until 1d —
+the lab-engine migration reads its §4.1 seams).
+**Plan:** — deleted at Post-work per lifecycle (`git log` `dfe3ea48`/`cc7217ee` is the archive;
+its Clarify log C1–C20 + C-Exec-1/2 closed every fork — do NOT re-open).
 
 ### Checklist
 - [x] Design · commit `22ce48dc`
 - [x] Plan · commit `dfe3ea48` (+ verification pass 2 `cc7217ee` — owner-requested full
   re-check: 11 stale cross-task refs fixed, Task 4 fixtures made genuinely red, 3 paths
-  pinned, external context7+web re-verify; see the plan's Self-verify addendum)
+  pinned, external context7+web re-verify)
 - [x] Execute · commits `2d410678` … `79724058` (16 TDD tasks + code-review fix pass)
-- [ ] Post-work
+- [x] Post-work · commit `5ea1ccff` (fixes) + this docs commit (close)
+
+### POST-WORK SUMMARY (2026-07-04, commit `5ea1ccff`) — strict gate 0→8
+- **0 verify:** suite green at entry (5513✓); test-diff audit = strengthening only (−18/+60
+  asserts, all removals = retired button-flow behaviour); no reward-hacking. The Execute flake
+  reappeared ONCE (1 failure in run 2 of ~10 total full runs), then 6 consecutive green runs —
+  test name never captured (output not saved on the red run); residual below.
+- **1 /lint:** 27 ruff errors + 24 unformatted phase files at ENTRY (the review-fix pass landed
+  unlinted — see process-observation) → fixed/formatted; full-repo mypy 517→518 files clean.
+- **2 gates:** `/db-audit` → 3 findings FIXED: mig `lab/004` (lab_sends.contact_id FK had NO
+  ON DELETE → `move_to_trash` would raise FK violation for any girl with a send; now SET NULL +
+  real-move_to_trash regression test) · mig `conduit/004` (partial index on
+  `contacts.date_of_birth` for the identity DOB arm + `contact_passports.file_id` FK index) ·
+  fresh-DB migration count 26→28. Advisory (recorded, no change): bandit 2×B608 false-positive
+  (constant `_COLUMNS`); `identity_search` SQL in services/ (precedent: `services/report/`);
+  `contact_passports` ON DELETE CASCADE wipes passport history on trash (design-approved DDL —
+  1d discover-and-link may want SET NULL, decide there). `/mock-sync` NOT triggered (all 3 new
+  `bot.*` methods already served). `/e2e` → coverage adequate (happy+failure E2E + 12 handler
+  tests). `/perf` NOT triggered (LLM-bound; identity search = 1 indexed round-trip). Doc
+  re-verify → producer-dialog citations all live; UZ skill strings byte-match; `[[CONFIRM]]`
+  contract matches engine; `track-b.md` was STALE (still documented the deleted program screen)
+  → resynced; `lab-link.md` +SET NULL note.
+- **3 /test-quality:** hypothesis property tests (mrz ×3 incl. single-digit-tamper-always-caught ·
+  sentinel reference-semantics ×2 · display_age full-years oracle · parser never-raises +
+  wrapped-recovery) + frozen-clock donor-age boundary (31 passes / 32 refuses, by DOB AND by
+  anketa age — the old age tests ran on the REAL clock, would rot).
+- **4 /audit:** radon avg A(2.46); new C-blocks = the two tool guard ladders (tested, accepted);
+  vulture/bandit/pip-audit/gitleaks clean. Pre-existing debt noted: `build_detail_rows` F(62)
+  predates 1c (+1 branch here).
+- **5 review (6 subagents) → fix pass `5ea1ccff`, all fixes test-first:** ① `except KeyError`
+  around the whole dispatch narrowed to a NEW `LabNotLoadedError` (raised by SendService BEFORE
+  any insert) — a deep KeyError from the post-commit snapshot/board path (e.g. `PANEL_ITEMS`)
+  was misdiagnosed as "lab not loaded" + traceback lost + duplicate-send hazard; ② `program`
+  runtime whitelist in BOTH write tools (MCP input_schema enums are ADVISORY — verified down to
+  the SDK: never enforced server-side) + `_PROGRAMS` derived from the `LabLinkProgram` Literal +
+  drift-lock pinning both app enums; ③ PRESENT-but-garbage `dob` now refuses in
+  link_by_passport + search_identity (was silently NULL → weakened donor gate + lost DOB arm);
+  ④ `on_confirm` 7 DI deps → 5 (handlers.md §2 CRITICAL): C7 snapshot/outcome extracted to
+  `services/producer_outcome.py::ProducerOutcomeService` (every arm unit-tested incl. the
+  pre-snapshot-id `>` edge); ⑤ a broken `on_success` AFTER a verified outcome no longer shows
+  the failure banner (invited a duplicating re-✅; link_by_passport has NO idempotency seatbelt)
+  → new «✅ Сохранено, но экран не обновился…» + `brain_dialog_success_render_failed` ERROR +
+  dialog ends; ⑥ `parse_document_reply` accepts only facts-shaped objects — a stray leading
+  JSON snippet can no longer masquerade as a successful "unknown" read (was skipping fallback +
+  dead-letter); ⑦ engine ledger `append_dialog_msgs` public (capture-failure reply now updates
+  `last_bot_msg_id` — collapse-anchor invariant, one writer); ⑧ `PassportRepository.insert`
+  re-validates doc_type fail-loud (one bad row bricked every future read of that contact);
+  `DOC_TYPES` single-sourced; `age_from_dob` extracted (leap-sensitive formula existed twice);
+  file-row-missing WARNING; `card_gone` field on cancel; stale comments fixed (mig 018 →
+  conduit/003 ×2, board `__init__` docstring, dead `popup_donor_rejected` deleted). New guard
+  tests: engine turn-send failure / outcome_ok crash / fatal-category Cancel-only /
+  OUTPUT-LANGUAGE pin; on_edit brain-dispatch (both directions) + BrainDialogSG ContentRule
+  registration pin; advisor-context degrade; PDF document branch; passport apply
+  conn-threading; identity phone normalization. PUSHED BACK (reasoned): `thread_id` plumb-now
+  (documented 1d decision — comment added instead); `LabPartner.language`/`panel` "dead fields"
+  (readers arrive in 1d); merging fold branches + `BrainTurnDeps` helper (rule of three).
+- **6 final verify:** suite **5559 passed, 1 xfailed ×2** (+46 tests); mypy 518 clean; ruff +
+  format clean (repo-wide; only out-of-phase `tests/libs/llm/gemini/test_review.py` left
+  unformatted — owner's parallel `4b2065cb` file, not touched).
+- Process-observations appended this session: **2** (Execute-end lint gap; unfrozen-clock age
+  tests). Step ledger: `docs/development/ledger.md`.
 
 ### LOCKED (owner 2026-07-04 — do NOT re-litigate)
 - **Buttonless surface**: 🧪 entry = header + bold «Напиши, что сделать, или задай мне вопрос» in
@@ -531,32 +591,44 @@ closed; the last-resort guard carries the never-stranded invariant) ·
 `linked_contact_id` validated BEFORE the passport transaction · the dispatched program is
 persisted via ProgramTypeSetter when the brain skipped set_switch_program.
 
-**Residual (for Post-work / 1d — honest boundaries):**
+**Residual (for 1d — honest boundaries):**
 - The send-row + SENT_TO_LAB event are still TWO transactions (a Telegram post sits
   between them by design) — the failure path is now loud + duplicate-safe, but true
   atomicity needs the 1d receive/reconciliation work.
 - On a refused send after a successful link, the brain's refusal TEXT is discarded by the
   collapse (the manager sees «✅ Сохранено» + the un-changed card) — a 1d refinement could
   surface the refusal reason on the fresh card.
-- One isolated full-suite flake was observed once and did not reproduce in 2 consecutive
-  full runs (5513✓ ×2); if it reappears at Post-work, triage it there.
+- A rare full-suite flake exists: 2 occurrences across ~10 full runs (once at Execute, once
+  at Post-work entry), NEVER twice in a row, name never captured (save `pytest` output to a
+  file on every full run so the next red run identifies it).
+- The ✅ toast (`callback_answer.text`) is set AFTER a 10–60s LLM confirm turn — Telegram has
+  usually expired the callback query by then, so «✅ Отправлено в лабораторию» likely never
+  displays in prod (swallowed as `stale_callback_query_ignored` at DEBUG). The collapsed
+  fresh card remains the real feedback. Verify on LAB acceptance; owner call in the
+  proposals block below.
 
-### SCOPE of next step (Post-work)
-Run `dev-post-work`'s strict sequential gate over the phase: verify entry state → `/lint`
-(ruff + mypy) → gates (`/db-audit` — 3 new migrations + UNION identity query; `/mock-sync`
-n/a — no new Bot API method; `/e2e` if triggered; `/perf` n/a) → `/test-quality` →
-`/audit` → `/pr-review-toolkit:review-pr` on `834fd60c..HEAD` → knowledge-sync re-verify →
-hand-off close-out (delete plan+design? design is MULTI-PHASE (1d remains) — design stays;
-the 1c plan is deleted at 1c Post-work per lifecycle) + backlog row + seed nothing (conduit
-hand-off continues into 1d).
+### SCOPE of next step (1d · Design — fresh session, `dev-design`)
+Conveyor-1d «Receive + Q&A + analysis data» — everything listed in the 1d bullet of
+«Conveyor-1 SPLIT» above (READ IT — it accumulated 5 owner-directed additions): lab events →
+fold, deviations/colours/💬 badge, composer §5, `deliver_to_topic`, §9А(в) analysis data
+(FHIR-shaped), the LAB surface migration onto the `brain_dialog` engine (six seams; extend
+`run_once`/`send_llm_text` with `message_thread_id` — see the engine's `DialogTarget.thread_id`
+comment), GCS-failure reconciliation + `FileRef.size`/local-read fallback, vision infra-error
+escalation (proposal #1 — MUST before big-bang), the two producer seatbelt gaps
+(`ToolContext.confirmed` flag + ✅ content cross-check), `DocumentFacts.unreadable()` factory
+(#4). Also fold in: `contact_passports` CASCADE-on-trash question (db-audit advisory above) and
+the `LabPartner.language`/`panel` first readers.
 
-### READ-FIRST (Post-work session)
-1. `docs/development/ledger.md` — the Execute step ledger (what ran, what was skipped and why).
-2. The plan's Clarify log C1–C20 + C-Exec-1/2 — every closed fork; do NOT re-open.
-3. `docs/system/apps/potential/producer-dialog.md` — the shipped-behaviour spec (review-fixed
-   seatbelts + toast + engine ordering are already synced there).
-4. The review-fix commit `79724058` — the 10 findings and their tests (the Post-work review
-   subagents will re-cover this ground; these are already fixed, don't re-flag).
+### READ-FIRST (1d Design session)
+1. `docs/development/plans/2026-07-02-conduit-0-foundation-design.md` — the foundation (§5
+   composer, §9А(в) analysis data, §11–12 UX/errors, §16 validation).
+2. The 1d bullet in «Conveyor-1 SPLIT» above — the accumulated owner-directed scope list.
+3. `docs/development/plans/2026-07-04-conduit-1c-producer-design.md` §4.1 — the six engine
+   seams the lab adapter must consume.
+4. `docs/system/apps/potential/producer-dialog.md` + `docs/system/libs/lab-link.md` +
+   `docs/system/apps/lab/*` — shipped behaviour (Post-work fixes already synced there).
+5. `docs/development/plans/2026-06-18-lab-system-unified-design.md` §4.5/§5/§4.7a — the
+   receive-half flow detail (archive/reference).
 
 ### GOTCHAS (Design + Plan sessions — do not lose)
 - **Design staleness found at Plan (do NOT re-do):** `read_file` ALREADY carries
@@ -604,10 +676,28 @@ hand-off continues into 1d).
 - The `-m vision` bank tests remain STALE (owner-proposal #9, unchanged by 1c).
 
 ### NEXT
-`NEXT:` **Conveyor-1c · Post-work** (fresh session, `process.md` → `dev-post-work`) — run
-the strict gate over `834fd60c..79724058`.
+`NEXT:` **Conveyor-1d · Design** (fresh session, `process.md` → `dev-design`) — scope per
+«SCOPE of next step» above; deliverable `docs/development/plans/2026-07-XX-conduit-1d-*-design.md`.
 
-**NEW owner-proposals from the Plan session (propose only — never applied):**
+**⚠️ Owner — proposals (NEW from 1c Post-work; propose only — never applied):**
+- **[MED] The ✅ success toast likely never displays in prod.** `callback_answer.text` is set
+  after the multi-second LLM confirm turn — the callback query is expired by then and the
+  answer failure is swallowed at DEBUG (`stale_callback_query_ignored`). Options: accept (the
+  collapsed fresh card IS the feedback) / replace the toast with a short-lived sent message /
+  answer the query instantly and move the wording into the card. Verify on LAB acceptance
+  first; wire the choice in 1d.
+- **[LOW] `build_detail_rows` is radon F(62)** (`apps/potential/services/report/detailed_rows.py`)
+  — pre-existing debt, +1 branch per new event type (1c added SENT_TO_LAB, 1d adds more).
+  Proposal: a small per-event-type renderer registry when 1d touches it anyway.
+- **[LOW — process] Execute's end has NO lint point** since the per-task `/lint` removal:
+  this phase's review-fix pass landed with 27 ruff errors + 24 unformatted files, found only
+  at Post-work. Proposal: `dev-execute`'s END-of-stage verify gains one `ruff check` +
+  `ruff format --check` over the phase diff (observation logged).
+- **[LOW — process] Unfrozen-clock tests rot:** the donor-age tests ran on the real
+  `business_today()` — the boundary would silently drift as fixture DOBs age (testing.md #16
+  violated without any signal). Proposal: a drift-lock idea logged in process-observations.
+
+**Owner-proposals from the Plan session (unchanged):**
 - **[MED → FIXED owner-authorized 2026-07-04, commit `4b2065cb`] Gemini reviewer failed
   on plan-sized input.** Root cause CONFIRMED from the ledger: thinking tokens count
   against `max_output_tokens`; on the ~50k-token plan payload thinking ate ~15.7k of the
