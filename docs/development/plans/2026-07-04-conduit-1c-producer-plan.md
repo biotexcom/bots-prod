@@ -49,9 +49,9 @@ asyncpg, Dishka, structlog, pytest -n auto.
 | postgres-patterns | READ | mig 018/019/lab-003 DDL, `$1` params, FK indexes, UNION query for identity search |
 | redis-patterns | READ | FSM scratch in Redis (via aiogram storage — no new raw Redis keys), anchor msg-id update |
 | test-quality | READ | property test for the md converter (roundtrip/pass-through property) |
-| python-performance | SKIP | no hot path: producer runs are per-girl occasional; identity search = one indexed query; no loops over queries (N+1 guarded in Task 10 SQL) |
+| python-performance | SKIP | no hot path: producer runs are per-girl occasional; identity search = one indexed query; no loops over queries (N+1 guarded in Task 12 SQL) |
 | fastapi-patterns | SKIP | no `api/` route touched (grep: no change under `apps/*/api/`, `libs/api/`) |
-| docker-patterns / docker-networking-images | SKIP | no compose/deployment change (`.env` identity vars removed from Settings only — Task 8) |
+| docker-patterns / docker-networking-images | SKIP | no compose/deployment change (`.env` identity vars removed from Settings only — Task 9) |
 | mock-telegram-server | SKIP (verified) | no NEW Bot API method: engine uses sendMessage / editMessageText / deleteMessages / editMessageReplyMarkup — all already routed in `tests/mock_server/server.py::_route_method` (verified this session); inbound photo updates already served (lab e2e) |
 | tighten-types / try-except | Execute-time audit skills (per dev-plan §2) — run at Execute on new code |
 | pre-mortem | SKIP | design §5 already ran the grill; mitigations baked into tasks |
@@ -118,7 +118,7 @@ asyncpg, Dishka, structlog, pytest -n auto.
 
 - **C1 `read_file` surface set.** The design lists “open `read_file` to `MANAGER_ANALYSES`”
   — the installed `libs/llm/mcp/tools/read_file.py` ALREADY contains
-  `Surface.MANAGER_ANALYSES` (shipped 1a/1b). Resolution: NO code change; Task 11 adds a
+  `Surface.MANAGER_ANALYSES` (shipped 1a/1b). Resolution: NO code change; Task 13 adds a
   pinning test so the gate can’t silently regress.
 - **C2 `format_full_text_block`.** Design §4.3 says “route the accordion body through
   `md_to_telegram_html` instead of bare escaping” — the current code ALREADY routes through
@@ -133,21 +133,21 @@ asyncpg, Dishka, structlog, pytest -n auto.
   `role=ctx.role.value if ctx.role else None`. QA path unchanged (always passes a role).
 - **C4 lab seeding.** Design says “dev: `run_seed`” — no `run_seed` exists in the repo
   (verified grep this session; only `register_redis_hook_globally` remains). Resolution:
-  seeding = a documented SQL INSERT recipe in the lab system spec (Task 15) for BOTH dev
+  seeding = a documented SQL INSERT recipe in the lab system spec (Task 16) for BOTH dev
   and prod; no seed code.
 - **C5 confirm sentinel (design left “fixed at Plan”).** The brain ends a confirm message
   with a line containing ONLY `[[CONFIRM]]` (last non-empty line). Engine contract:
   `split_confirm_sentinel(text) -> tuple[str, bool]` strips that line BEFORE
   `md_to_telegram_html`; detection is `line.strip() == "[[CONFIRM]]"` on the last non-empty
   line — never regex over free text. The sentinel is written into
-  `ai/common/rules/dialog-output.md` (Task 13) with “output the marker EXACTLY, on its own
+  `ai/common/rules/dialog-output.md` (Task 15) with “output the marker EXACTLY, on its own
   final line, on every confirm”.
 - **C6 engine ↔ DI boundary.** `libs/flows/brain_dialog.py` cannot import potential types.
   Resolution: the engine exposes pure async functions + `BrainDialogSG` + frozen dataclasses
   (`DialogTarget`, `CollapsePolicy`, `BrainTurnDeps`); ALL project-specific behaviour
   (entry-screen render, anchor re-render, outcome snapshot/verify, capture) enters as
   callbacks/values. The aiogram router + `@inject` live in the potential adapter
-  (`producer_dialog.py`, Task 12). `ClaudeProcessManager`, `run_once`, banners, i18n,
+  (`producer_dialog.py`, Task 14). `ClaudeProcessManager`, `run_once`, banners, i18n,
   `send_llm_text`, `delete_messages_chunked` are libs→libs imports (allowed).
 - **C7 ✅ DB-outcome seatbelt shape.** Design: “re-fetches the fold and checks the EXPECTED
   outcome”. Deterministic contract: BEFORE sending the `CONFIRMED` turn the adapter
@@ -160,7 +160,7 @@ asyncpg, Dishka, structlog, pytest -n auto.
   `ContentRule(allowed={"text","photo","document"})` (new bilingual error msg);
   `BrainDialogSG.normalizing` + `BrainDialogSG.committing` → the existing `busy_rule`
   («дождитесь…»). `in_dialog` is not a `waiting_*` state so the content-filter drift-lock
-  does not force it; registered explicitly in `_register_text_states` (Task 12).
+  does not force it; registered explicitly in `_register_text_states` (Task 14).
 - **C9 apply-passport writer.** Contact `name`/`date_of_birth` update = new
   `apply_passport(contact_id, *, name, date_of_birth)` method on the potential contacts
   writer repo (same repo family that already writes `program_type`); `contacts.age` column
@@ -186,20 +186,21 @@ asyncpg, Dishka, structlog, pytest -n auto.
   `test_analyses_picker.py`, `templates/test_program_choice_bilingual.py`,
   `test_flow_screen_builder_track_context.py` (maps `analyses_picker.py`),
   `test_register_all_track_b.py` (expects `analyses_picker`),
-  `test_callback_budget.py::test_program_choice_packed_size…`. All handled in Task 12.
+  `test_callback_budget.py::test_program_choice_packed_size…`. All handled in Task 14.
 - **C14 lab-registry blast (re-grepped — wider than design §4.9’s 9 test files).**
   `ManagerRole.LABORATORY` / `LabConfig` / `lab_surface_allowed` also appear in:
   `tests/libs/llm/mcp/test_registry.py`, `test_read_file_tool.py`, `test_server.py`,
   `tests/apps/lab/test_mcp_tools.py`, `tests/libs/models/test_manager.py`,
   `test_enums.py`, `tests/apps/call_bot/features/trainee/test_trainee_access_roles.py`,
-  `tests/apps/lab/scenarios/conftest.py` — 17 test files total. All enumerated in Task 8.
+  `tests/apps/lab/scenarios/conftest.py` — 17 test files total. All enumerated in
+  Tasks 9/10.
 - **C15 producer-tool DI scope.** Tools receive the APP container in `ToolContext`;
   REQUEST-scoped deps (repos, services, `LabDispatcher`) are resolved by opening a fresh
   request sub-container inside the tool (existing `is_allowed` pattern). No APP-scoping of
   request services.
 - **C16 first-turn prompt blocks.** Labelled blocks (conductor contract):
   `ROLE`/`HISTORY`/`STATE`/`INPUT`. HISTORY = `build_advisor_context(scope=MANAGER)`
-  (Task 7 teaches it `SENT_TO_LAB`); STATE gains `LABS:` lines (active `lab_partners`
+  (Task 8 teaches it `SENT_TO_LAB`); STATE gains `LABS:` lines (active `lab_partners`
   rows: id · name · address) + `TODAY: <business_today() ISO>`; INPUT = manager text or
   `[файл получен: <kind>]` marker for a captured file. Subsequent turns send INPUT only
   (SDK session memory carries the rest — same as today’s flows).
@@ -514,23 +515,28 @@ discipline — coerced at each edge, Task 11/13). **Risk/rollback:** additive fi
 
 **Files:**
 - Modify: `libs/llm/engine/document_reader.py` (`parse_document_reply`)
-- Test: `tests/libs/llm/engine/test_document_reader.py` (extend where
-  `parse_document_reply` is already tested; if the existing tests live elsewhere, grep
-  `parse_document_reply` under `tests/` and extend THAT module)
+- Test: `tests/libs/llm/engine/test_document_reader.py` (EXISTS — verified; the module
+  that already tests `parse_document_reply`)
 
 **Interfaces:** unchanged — `parse_document_reply(text: str) -> DocumentFacts`.
 
-- [ ] **Step 1 — failing tests:**
+- [ ] **Step 1 — failing tests.** IMPORTANT fixture note (verified EXECUTABLE against the
+  live parser this session): plain trailing prose WITHOUT braces (e.g.
+  `'{…} Вот JSON.'`) ALREADY parses today — first-`{`-to-last-`}` spans exactly the
+  object. The genuinely-red shapes are a `}` inside the tail (a second object / stray
+  brace makes `rfind("}")` swallow the garbage). Use THESE:
 
 ```python
-def test_trailing_garbage_recovered() -> None:
-    facts = parse_document_reply('{"doc_type": "passport", "fields": {}} Вот JSON.')
+def test_second_object_in_tail_recovered() -> None:
+    facts = parse_document_reply(
+        '{"doc_type": "passport", "fields": {}} Дополнительно: {"note": "x"}'
+    )
     assert facts.parse_ok and facts.doc_type == "passport"
 
 
-def test_prefix_prose_plus_trailing_garbage_recovered() -> None:
-    facts = parse_document_reply('Ответ:\n{"doc_type": "passport"} лишний хвост')
-    assert facts.parse_ok
+def test_stray_closing_brace_recovered() -> None:
+    facts = parse_document_reply('{"doc_type": "passport"}}')
+    assert facts.parse_ok and facts.doc_type == "passport"
 
 
 def test_truncated_json_still_unreadable() -> None:
@@ -538,10 +544,9 @@ def test_truncated_json_still_unreadable() -> None:
     assert not facts.parse_ok and facts.doc_type == "unreadable"
 ```
 
-- [ ] **Step 2 — run, expect FAIL** (trailing garbage currently kills the outermost-braces
-  path when the tail contains `}`-imbalance; assert at least one of the two recovery tests
-  fails red before the change — if BOTH already pass, STOP and re-read `_extract_json_block`
-  before touching anything).
+- [ ] **Step 2 — run, expect FAIL** — the two recovery tests are RED today (both return
+  `unreadable`, verified this session); the truncated test is green from the start
+  (regression pin).
 - [ ] **Step 3 — implementation** (design §4.12): in `parse_document_reply`, before the
   current `_extract_json_block` path:
 
@@ -563,8 +568,9 @@ def test_truncated_json_still_unreadable() -> None:
 - [ ] **Step 5 — mypy + commit:**
   `git commit -m "fix(vision): raw_decode-first reply parsing (1c §4.12, spike 5/61)"`
 
-**DoD:** 3 new tests green; zero behaviour change for already-parseable replies (existing
-tests untouched and green). **Risk/rollback:** parser-only; revert commit.
+**DoD:** 3 new tests green (2 red→green recoveries + 1 regression pin); zero behaviour
+change for already-parseable replies (existing tests untouched and green).
+**Risk/rollback:** parser-only; revert commit.
 
 ---
 
@@ -659,7 +665,7 @@ async def test_dead_edit_falls_back_to_repost() -> None:
   `git commit -m "feat(libs): dialog_collapse shared feature (1c §4.2)"`
 
 **DoD:** both paths tested; anchor id always saved; the engine (Task 6) and the adapter
-(Task 12/14) consume this exact signature. **Risk/rollback:** additive; revert.
+(Task 14) consume this exact signature. **Risk/rollback:** additive; revert.
 
 ---
 
@@ -729,9 +735,10 @@ async def confirm_turn(
 Seam 6 (input feed) is the adapter feeding `feed_input` from aiogram handlers.
 
 **Reused as-is (no copies):** `run_once` (placeholder + animation + (text, error) contract),
-`fire_and_forget_stream`, `leave_claude_surface`, `send_llm_text` (Markdown→HTML + 4096
-splitting), `ClaudeBannerTemplates.classify_error` + `log_claude_error` + `banner_or`,
-`styled_button`, `FlowStepCb`/`FlowStepAction`.
+`fire_and_forget_stream`, `send_llm_text` (Markdown→HTML + 4096 splitting),
+`ClaudeBannerTemplates.classify_error` + `log_claude_error` + `banner_or`,
+`styled_button`, `FlowStepCb`/`FlowStepAction`. (`leave_claude_surface` is reused too,
+but by the ADAPTER's entry handler — Task 14 — not inside this module.)
 
 **Reply rendering rule (C19):**
 - `_turn_task` gets `(final_text, error_text) = await run_once(bot, chat_id, manager,
@@ -835,7 +842,8 @@ async def test_confirm_turn_success_calls_on_success(engine_deps) -> None:
   banner + `state.set_state(BrainDialogSG.in_dialog)`.
 - [ ] **Step 4 — run, expect PASS:**
   `uv run pytest tests/libs/flows/test_brain_dialog.py tests/libs/templates/ -q`
-  (the UZ-branch test for the 3 new strings lives with the existing FlowPrompts tests).
+  (the UZ-branch test for the 3 new strings extends the EXISTING
+  `tests/libs/templates/test_flows.py` — the FlowPrompts test module, verified).
 - [ ] **Step 5 — mypy + commit:**
   `git commit -m "feat(libs): brain_dialog conductor engine, 6 lab-ready seams (1c §4.1)"`
 
@@ -1062,13 +1070,12 @@ class LabPartnersRepository:
   (Registry is a startup snapshot — adding a lab = INSERT + restart, no deploy; recorded in
   the Task 16 spec. Empty table → empty registry → lab router matches no chats, exactly
   today’s unbound behaviour.)
-- Task 13 consumes `LabPartnersRepository.active()` for the STATE `LABS:` block (C16) and
-  lab resolution — potential resolves it… **NO**: monorepo boundary. Potential NEVER
-  imports `apps.lab`. The STATE block + lab resolution read `call_bot.lab_partners` via a
-  potential-owned reader `apps/potential/repositories/lab_partners_reader.py` with the SAME
-  two queries (table is shared `call_bot` schema — same pattern as `managers` being read
-  by both projects; the DDL owner is call_bot migrations). Two thin readers > a boundary
-  break; rule-of-three not reached.
+- Boundary note for Tasks 12/13: potential NEVER imports `apps.lab`, so the STATE `LABS:`
+  block (C16) and the tool's lab resolution do NOT use this repository — they read the
+  same `call_bot.lab_partners` table via the potential-owned thin reader
+  `apps/potential/repositories/lab_partners_reader.py` (Task 12). The shared-schema
+  pattern already exists (`managers` is read by both projects); the DDL owner is the
+  call_bot migration. Two thin readers beat a boundary break; rule-of-three not reached.
 
 - [ ] **Step 1 — failing tests:** repo (real PG): `active()` filters `is_active=false`
   rows + orders by id; `is_operator` true only for an inserted (lab_id, telegram_id) pair.
@@ -1084,7 +1091,9 @@ class LabPartnersRepository:
   `git commit -m "feat(lab): lab_partners table + DB registry, LabConfig moves in-project (1c §4.9)"`
 
 **DoD:** registry rows come from the DB; `LAB__` identity env dead in Settings; whole lab
-suite green; drift-lock proves `lab_registry` extinct. **Risk/rollback:** migration is
+suite green; `libs/core/lab_registry.py` deleted (the extinct DRIFT-LOCK lands in
+Task 10, after the last `LAB_REGISTRY` mention dies with `Manager.lab_id`).
+**Risk/rollback:** migration is
 additive except the `DELETE role='laboratory'` (dev/LAB-only rows — prod has none, design
 §4.9); revert = restore module + provider (data loss limited to dev lab rows, reseeded by
 the recipe).
@@ -1258,8 +1267,11 @@ class IdentityCandidate:
 
 class IdentitySearchService:
     def __init__(self, pool: asyncpg.Pool) -> None: ...
-    async def search(self, *, passport_no: str, dob: date | None,
-                     phone: str | None, exclude_contact_id: int) -> list[IdentityCandidate]:
+
+    async def search(
+        self, *, passport_no: str, dob: date | None, phone: str | None,
+        exclude_contact_id: int,
+    ) -> list[IdentityCandidate]: ...
 ```
 
 ONE round-trip (no N+1): a single SQL with three `$`-parameterized UNION arms over
@@ -1346,9 +1358,8 @@ Input schemas: JSON-schema dicts mirroring `_RECORD_SCHEMA` style — `program` 
 `{"enum": ["surrogate", "surrogate_donor", "donor"]}`, dates as ISO strings parsed with
 the `_parse_date` pattern; every arg parsed defensively (`int(args["contact_id"])` inside
 `try` → error result on garbage, never a crash — the server’s catch-all would mask intent).
-`ToolSignals`: `send_to_lab` sets `signals.delivered_message_id = None` — **no**: signals
-carry the toast decision; per design the toast fires on the HANDLER side from the
-DB-outcome, `ToolSignals` untouched (F7). Tools do NOT touch signals.
+`ToolSignals`: tools NEVER touch it — the ✅ toast is decided HANDLER-side from the
+DB outcome (design F7); signals stay at their defaults.
 
 **Logging:** each tool logs `producer_tool_<name>_started/_completed|_refused` at INFO with
 `manager_id=ctx.telegram_id`, `contact_id`, args (full — logging.md §2), refusal reason.
@@ -1406,12 +1417,15 @@ MANAGER_ANALYSES; no `ToolSignals` writes; every tool logs started/completed/ref
   `analyses_picker.py` mapping row), `test_register_all_track_b.py`
   (`analyses_picker`/`program_choice` → `producer_dialog`), `test_callback_budget.py`
   (drop the ProgramChoice case), `test_card_no_fsm_read.py::_SCOPE` (+
-  `producer_dialog.py`), `test_cancel_handlers_have_state_filter.py` scope (the new CANCEL
-  carries `StateFilter` — VERIFY the grep catches the new file; its `_SCOPE`/glob may need
-  the file added)
+  `producer_dialog.py`), `test_cancel_handlers_have_state_filter.py` — its `_flow_files()`
+  discovers by GLOB (`*_flow.py`, `*cancel*`, `*reschedule*`, `*_picker.py`,
+  `*_submit.py` — verified this session) and `producer_dialog.py` matches NONE: add
+  `"producer_dialog.py"` to the `globs` tuple so the new CANCEL/CONFIRM handlers are
+  scanned (they DO carry `StateFilter` — §34)
 - Test: NEW `tests/apps/potential/features/potential_pipeline/handlers/track_b/
   test_producer_dialog.py` + E2E
-  `tests/apps/potential/e2e/test_producer_dialog_e2e.py` (module-level
+  `tests/apps/potential/scenarios/test_producer_dialog_e2e.py` (the EXISTING potential
+  scenarios dir — there is no `tests/apps/potential/e2e/`; module-level
   `pytestmark = [pytest.mark.xdist_group("call_bot_db"),
   pytest.mark.asyncio(loop_scope="session"), pytest.mark.timeout(30)]` — testing.md §19)
 
@@ -1565,7 +1579,8 @@ tests.
   capture source), lab system specs under `docs/system/apps/lab/` (lab_partners registry,
   operator whitelist auth, seeding recipe: the exact INSERT statements for
   `lab_partners` + `lab_partner_operators` — C4)
-- Modify: `docs/potential/logging-events.md` — register `brain_dialog_started/turn/
+- Modify: `docs/system/apps/potential/logging-events.md` (the ACTUAL registry location —
+  verified this session; `docs/potential/…` does not exist) — register `brain_dialog_started/turn/
   confirmed/cancelled/completed/outcome_missing/answer_discarded_stale_state`,
   `producer_tool_*`, `sent_to_lab`, `contact_link_suspected`, `dialog_collapse_*`,
   `file_captured` (manager source note)
@@ -1577,8 +1592,9 @@ tests.
 - [ ] **Step 1 — write the docs** (spec content mirrors the SHIPPED code, not the design —
   re-read the final signatures while writing; dev-system-spec discipline).
 - [ ] **Step 2 — FULL suite:** `uv run pytest tests/ -q` → expect: all green (known
-  baseline: 1 xfail). Full-repo `uv run mypy libs apps` clean. `git grep -n "short_ru"
-  apps libs -- ':!*test*'` → no NEW writer (only the legacy read-fallbacks).
+  baseline: 1 xfail). Full-repo `uv run mypy libs apps` clean.
+  `git grep -n "short_ru" -- apps libs ':!*test*'` (pathspecs AFTER `--`) → no NEW
+  writer (only the legacy read-fallbacks).
 - [ ] **Step 3 — commit:**
   `git commit -m "docs(1c): producer-dialog + lab-link specs, logging registry, manager skill"`
 
@@ -1668,6 +1684,28 @@ tests.
   Failure itself surfaced as an owner-proposal in the hand-off (reviewer chokes on
   plan-sized input); the 3 attempt rows ARE in `docs/development/gemini-costs.csv`
   (2026-07-04, `unparseable`, ≈$0.79 total).
+
+**Verification pass 2 (same day, owner-requested full re-check — found & FIXED):**
+- 11 stale cross-task references left over from a provisional numbering (C1→13, C4→16,
+  C5→15, C6→14, C8→14, C13→14, C14→9/10, C16→8, skill-table Task 12/Task 9, Task 5 DoD,
+  Task 9 DoD drift-lock contradiction) — a full `Task N` sweep now resolves cleanly.
+- Task 4 fixtures were NOT red: the live parser (executable check) already handles
+  brace-less trailing prose; fixtures replaced with the two verified-red shapes (second
+  object in the tail · stray `}`), truncated pin kept.
+- 3 wrong paths pinned to reality: E2E home = `tests/apps/potential/scenarios/` (no
+  `e2e/` dir exists), logging registry = `docs/system/apps/potential/logging-events.md`,
+  UZ-string tests = `tests/libs/templates/test_flows.py`.
+- The CANCEL drift-lock discovers by GLOB (read this pass) — `producer_dialog.py` matches
+  none → Task 14 now instructs adding it to the `globs` tuple (hedge removed).
+- Self-argumentative wording cleaned (Task 9 boundary note, Task 13 ToolSignals); one
+  >88-col snippet line wrapped; `git grep` pathspec order corrected.
+- External re-verification (not memory): context7 aiogram (deleteMessages skips missing
+  ids, bool return; 48h delete limit irrelevant — dialog msgs are minutes old) · context7
+  claude-agent-sdk (`@tool`/`create_sdk_mcp_server`/`mcp_servers`/`allowed_tools`
+  `mcp__<srv>__<tool>` naming — matches `server.py` and the plan) · web: Telegram Bot API
+  HTML supports `<a href="tg://user?id=…">` mentions + `<blockquote expandable>` (no
+  nesting) · web: ICAO 9303 7-3-1 `L898902C<`→3 independently confirmed (313 mod 10).
+- Pydantic extra-key ignore for the `Manager.lab_id` drop verified executable (C10).
 
 ## Execution notes
 
