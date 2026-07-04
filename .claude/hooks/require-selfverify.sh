@@ -1,11 +1,13 @@
 #!/bin/bash
 # PreToolUse(Bash) gate — block a Plan-stage commit unless the staged plan doc
-# carries a COMPLETE `## Self-verify` block: no unchecked `- [ ]`, AND the four
+# carries a COMPLETE `## Self-verify` block: no unchecked `- [ ]`, AND the six
 # always-required gates are present (OBSERVABILITY, ERROR-SURFACING, GROUND-TRUTH,
-# GEMINI-REVIEW — the last recorded as either `- [x] … ran …` or `- [skip] … SKIPPED
-# — <reason>`, so the cross-vendor run is a conscious, recorded ran/skip decision).
+# GEMINI-REVIEW — recorded as either `- [x] … ran …` or `- [skip] … SKIPPED
+# — <reason>`, so the cross-vendor run is a conscious, recorded ran/skip decision —
+# plus CROSS-REFS + RED-FIXTURES, owner-authorized 2026-07-04: stale Task-N pointers
+# and already-green "failing" fixtures survived a first self-verify pass).
 # exit 2 is the only mechanism immune to the git-commit allow-list bypass.
-REQUIRED_GATES="OBSERVABILITY ERROR-SURFACING GROUND-TRUTH GEMINI-REVIEW"
+REQUIRED_GATES="OBSERVABILITY ERROR-SURFACING GROUND-TRUTH GEMINI-REVIEW CROSS-REFS RED-FIXTURES"
 INPUT=$(cat)
 CMD=$(printf '%s' "$INPUT" | jq -r '.tool_input.command // empty')
 printf '%s' "$CMD" | grep -qE 'git[[:space:]]+commit' || exit 0      # only commits

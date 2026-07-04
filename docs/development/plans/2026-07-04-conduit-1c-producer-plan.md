@@ -1688,6 +1688,13 @@ tests.
   fields) or EXECUTABLE checks (json.raw_decode; MRZ 7-3-1 + TD3/TD1 composite spans
   reproduced against the ICAO 9303 specimen values); google-genai skip-with-proof; no
   fact sourced from model memory; nothing deferred to Execute without a flag.
+- [x] CROSS-REFS: PASS — full `Task N` sweep run after the final numbering (verification
+  pass 2): all 40+ inline pointers listed and checked against the task graph; the 11 stale
+  ones found were fixed the same pass (gate added to dev-plan 2026-07-04, owner-authorized).
+- [x] RED-FIXTURES: PASS — every claimed-red fixture probed EXECUTABLE against live code
+  (verification pass 2): the Task 4 recovery fixtures were found already-green and replaced
+  with two verified-red shapes; Task 1/2/3/5/6 reds are new-module ImportError (exempt);
+  Task 7+ reds are absent-enum/absent-table states verified by construction.
 - [skip] GEMINI-REVIEW: SKIPPED — tool down: 3 runs (each with the internal retry) all
   failed `GeminiSchemaError: Gemini returned no parseable ReviewResult` (raw=None),
   incl. a reduced plan-only payload; per dev-plan §6.4 review never blocks the phase.

@@ -110,7 +110,12 @@ command, the expected output. NO placeholders ("TBD" / "handle errors" / "etc.")
 
 Shift-left — bake quality into each task so Post-work only CONFIRMS (does not repair):
 - TYPING: name the types / Protocols / signatures (passes `mypy --strict` first time; no `Any`,
-  no bare generics).
+  no bare generics). Name the STRICT form for every new value in the plan itself: a closed
+  string set → `StrEnum` / `Literal` (a bare `str` for a closed set is a DEFECT — proven
+  conduit-1c Plan 2026-07-04: `doc_type`/`matched_on` shipped as `str` and the owner caught
+  them); constant collections → `frozenset`; new data shapes → frozen dataclass
+  (`slots=True`) in-process, Pydantic models at I/O boundaries; interfaces → `Protocol`;
+  absence → `| None` — never sentinel strings.
 - LINT: target the ruff families for the touched files (F E W I UP B C4 SIM RET PTH TC; +ANN/S).
   Any code SNIPPET embedded in the plan that the executor will copy verbatim must already satisfy
   the line-length limit (≤88 cols) — a long line copied from the plan becomes lint debt the task's
@@ -150,15 +155,26 @@ Re-read the finished plan with fresh eyes (main context — no subagent); create
   installed package) WITH the source cited — never memory; the §3 External-API ledger is filled for
   EVERY named dep across the WHOLE surface (errors + retry + limits), not just happy-path; nothing is
   deferred to Execute without an explicit "unverifiable-at-Plan" flag.
+- CROSS-REFS: after the FINAL task numbering, grep the finished doc for EVERY internal
+  pointer (`Task N`, `§N`, clarify-log ids) and verify each one points at the intended
+  target. Renumbering tasks mid-writing leaves stale pointers that send the executor into
+  the WRONG task (proven conduit-1c Plan 2026-07-04: 11 stale `Task N` refs survived the
+  first self-verify pass).
+- RED-FIXTURES: every TDD fixture the plan claims will FAIL against EXISTING behaviour is
+  PROVEN red by actually RUNNING a probe against the live code at Plan time (a one-liner
+  `uv run python` / targeted pytest). "New module → ImportError" cases are exempt
+  (trivially red). An already-green "failing" fixture teaches the executor a false lesson
+  and voids the TDD step (proven same day: the parser-recovery fixtures already passed).
 
 Fix every finding. Then append to the plan a `## Self-verify (gate — Plan)` block, one line per
-item (ALL of the above — including OBSERVABILITY, ERROR-SURFACING, GROUND-TRUTH), PLUS a
-GEMINI-REVIEW line (below):
+item (ALL of the above — including OBSERVABILITY, ERROR-SURFACING, GROUND-TRUTH, CROSS-REFS,
+RED-FIXTURES), PLUS a GEMINI-REVIEW line (below):
 `- [x] CONSISTENCY: PASS — <proof>` or `- [N/A] CONSISTENCY: N/A — <reason>` (no item left
-`- [ ]`). That block is the evidence the gate ran; without it — or missing any of the FOUR named
-gates (OBSERVABILITY / ERROR-SURFACING / GROUND-TRUTH / GEMINI-REVIEW) — the plan is incomplete and
+`- [ ]`). That block is the evidence the gate ran; without it — or missing any of the SIX named
+gates (OBSERVABILITY / ERROR-SURFACING / GROUND-TRUTH / GEMINI-REVIEW / CROSS-REFS /
+RED-FIXTURES) — the plan is incomplete and
 §8 must not start (a commit hook — `.claude/hooks/require-selfverify.sh` — enforces BOTH that the
-block is complete AND that all four are present).
+block is complete AND that all six are present).
 
 Cross-vendor Gemini review — MANDATORY for a NON-TRIVIAL phase (per §1 triage; a TRIVIAL change may
 SKIP with a recorded reason). Run it ONCE at the END of self-review, BEFORE the hand-off — NEVER
@@ -182,7 +198,9 @@ defer it to Execute:
 Record the outcome in the Self-verify block as EITHER
 `- [x] GEMINI-REVIEW: ran on full verbatim plan+rules — <N confirmed / M refuted>; cost row in gemini-costs.csv`
 OR `- [skip] GEMINI-REVIEW: SKIPPED — <trivial per triage / tool down / budget exhausted>`.
-Cost is real but tiny: **~$0.06 (small plan) … ~$0.40 (large plan, full verbatim input)**; ONE run.
+Cost is real but tiny: **~USD 0.06 (small plan) … ~USD 0.40 (large plan, full verbatim
+input)**; ONE run. (Written as "USD", not a dollar sign + digit — a literal `$0` in skill
+text gets variable-substituted by the skill launcher at invocation and renders as garbage.)
 Each call appends a row to docs/development/gemini-costs.csv.
 
 ## 7. Test scope
@@ -190,6 +208,13 @@ Default to the fast per-project test subset (~15s); use the full `pytest tests/`
 change is cross-cutting.
 
 ## 8. Finish (FORBIDDEN until §6's PASS block exists in the plan)
-Confirm the `## Self-verify (gate — Plan)` block is present in the plan with every item PASS or
-N/A — if it is not, go back to §6. THEN UPDATE the phase hand-off (invoke `dev-hand-off`), set
-`NEXT: Execute`, update the backlog row, commit (pre-authorized — never ask), `/clear`.
+- Confirm the `## Self-verify (gate — Plan)` block is present in the plan with every item PASS or
+  N/A — if it is not, go back to §6.
+- **Step ledger (BLOCKING) — write `docs/development/ledger.md`:** a `## Step ledger` with one
+  line per step §1–§8 — `- [x] Step N: DONE — <evidence>` or `- [skip] Step N: SKIPPED —
+  <reason>` (no `- [ ]` left); `git add docs/development/ledger.md` into the finish commit
+  (the `dev-ledger-gate.sh` hook blocks the commit until the ledger is complete — it records
+  accountability, not truthfulness). Step 2's line MUST name the skills read/skipped; Step 3's
+  line MUST name the External-API ledger deps verified (which dep · which source).
+- THEN UPDATE the phase hand-off (invoke `dev-hand-off`), set
+  `NEXT: Execute`, update the backlog row, commit (pre-authorized — never ask), `/clear`.
