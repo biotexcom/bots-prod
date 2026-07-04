@@ -37,7 +37,7 @@ in-process SDK MCP server (create_sdk_mcp_server)  ← one assembly fn
 - **Role gate is double-locked**: a tool the role can't use is not added to the
   server (invisible to Claude) AND the wrapped handler re-checks the role.
 
-## Wiring into Claude (`libs/services/`)
+## Wiring into Claude (`libs/llm/engine/`)
 
 - `ClaudeProcessManager._build_options(resume, *, remember, tool_context=None)` —
   when `tool_context` is present, calls `build_assistant_server`; if a server

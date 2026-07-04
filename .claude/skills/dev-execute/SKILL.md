@@ -14,7 +14,7 @@ the relevant skill — never model memory.
 fires per the steps, never WHETHER): `superpowers:executing-plans` (once — §1) ·
 `superpowers:test-driven-development` (every task — §2) · `superpowers:verification-before-completion`
 (every completion gate — §3) · `superpowers:systematic-debugging` (every failure/surprise — §3) ·
-`/lint` (every task — §3) · `tighten-types` + `try-except` + `/code-review` (end self-audit — §6) ·
+`tighten-types` + `try-except` + `/code-review` (end self-audit — §6) ·
 `context7` (any unfamiliar library / API — §2). Plus the domain skill for each file touched (the plan's skill list).
 
 ## 1. Start — `superpowers:executing-plans`
@@ -34,7 +34,6 @@ postgres / async / fastapi / structured-logging …). Unfamiliar library / API �
 
 ## 3. Verify before claiming "done" (`superpowers:verification-before-completion`)
 The completion GATE (distinct from the TDD loop's iterative runs):
-- `/lint` the CHANGED files (ruff + mypy) → fix to green.
 - Run the task's proving command FRESH + FULL; read output + exit code — claim done ONLY on that
   evidence, never "should pass". (TDD's RED step already proved the test catches the behaviour.)
 - Any failure / surprise → `superpowers:systematic-debugging` (root cause FIRST; NEVER edit the

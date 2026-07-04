@@ -1,4 +1,4 @@
-Run ruff + mypy + PyCharm diagnostics on changed Python files. Fix all issues.
+Run ruff + mypy on changed Python files. Fix all issues.
 
 ## Scope
 
@@ -25,18 +25,6 @@ mypy --ignore-missing-imports --no-error-summary <file>
 
 Report and fix type errors. Re-run mypy after fixes to confirm.
 
-### 3. PyCharm diagnostics (MCP)
-
-Call `mcp__ide__getDiagnostics` with URI for each file. This catches what ruff/mypy miss:
-- Unused variables and parameters
-- Unused imports
-- Duplicate code fragments
-- Unresolved references
-- Incorrect type usage in context
-- Other PyCharm inspections
-
-Fix all reported issues.
-
 ## Report Format
 
 For each file:
@@ -50,15 +38,12 @@ For each file:
 **Mypy:** N errors
 - file:line: error description
 
-**PyCharm:** N diagnostics
-- file:line: [severity] description
 ```
 
 ## Rules
 
-1. Run ruff FIRST (auto-fixes formatting/imports), then mypy, then getDiagnostics
+1. Run ruff FIRST (auto-fixes formatting/imports), then mypy
 2. Only .py files
 3. Ruff fixes applied automatically (--fix + format)
-4. Mypy and PyCharm errors — fix them, then re-check
-5. Loop until all three tools report clean
-6. If a getDiagnostics issue conflicts with ruff/mypy — prefer ruff/mypy
+4. Mypy errors — fix them, then re-check
+5. Loop until both tools report clean

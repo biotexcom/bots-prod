@@ -5,7 +5,7 @@ future groups). DB is the source of truth; the Telegram topic is a disposable
 rendering rebuilt 1:1 from `file_id` on demand.
 
 ## Files
-- `libs/services/topic_service.py` — `FileRef`, `OverdueTopic`,
+- `libs/topics/topic_service.py` — `FileRef`, `OverdueTopic`,
   `OverdueTopicSource` (Protocol), `TopicService`.
 
 ## Construction
@@ -55,5 +55,5 @@ group is wired (LAB1). Mock parity for `deleteForumTopic` +
 `hideGeneralForumTopic` shipped in the same phase.
 
 ## Tests
-`tests/libs/services/test_topic_service.py` — ensure-once, delete-already-gone,
+`tests/libs/topics/test_topic_service.py` — ensure-once, delete-already-gone,
 bootstrap, rebuild-skips-stale, sweep-deletes-only-deletable.

@@ -4,8 +4,8 @@ System reference for the injected concurrency primitive that caps the Claude CLI
 fleet. Shipped in MED0 (medtrack foundation); behaviour-preserving.
 
 ## Files
-- `libs/services/claude_pool.py` — `ClaudePool` value object + module constants.
-- `libs/services/claude_process_manager.py` — consumes a `ClaudePool` (the swap).
+- `libs/llm/engine/claude_pool.py` — `ClaudePool` value object + module constants.
+- `libs/llm/engine/claude_process_manager.py` — consumes a `ClaudePool` (the swap).
 - `libs/providers/claude_pools.py` — `ClaudePoolProvider` exposes `DEFAULT_POOL`.
 
 ## Public API
@@ -45,7 +45,7 @@ A `SurfaceConfig` row (see `surfaces.md`) carries `pool`; the provider that buil
 that surface's `ClaudeProcessManager` passes `pool=cfg.pool`.
 
 ## Tests
-`tests/libs/services/test_claude_pool.py` — frozen, cap, same-pool serialization
+`tests/libs/llm/engine/test_claude_pool.py` — frozen, cap, same-pool serialization
 under a barrier, two-pools-run-concurrently. The engine regression
-(`tests/libs/services/test_claude_process_manager.py`) proves the default stays
+(`tests/libs/llm/engine/test_claude_process_manager.py`) proves the default stays
 the shared singleton and an injected pool overrides it.

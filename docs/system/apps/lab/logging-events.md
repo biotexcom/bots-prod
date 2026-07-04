@@ -100,7 +100,7 @@ Per-file flow (one `flow_run_id` per file). `lab_intake_started` / `lab_intake_c
 |---|---|---|
 | `bot_local_api_server` | INFO | `base_url` — the bot session was built against the self-hosted local Bot API server (`is_local=True`); absent → today's cloud session |
 
-## Inherited — topic engine (`libs/services/topic_service.py`, `module=lab` in this surface)
+## Inherited — topic engine (`libs/topics/topic_service.py`, `module=lab` in this surface)
 
 | Event | Level | Keys |
 |---|---|---|

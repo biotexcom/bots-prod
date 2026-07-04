@@ -37,7 +37,7 @@ content:[forbidden]}` and logging `mcp_tool_denied` (with role + surface) if a
 forged/buggy ctx reaches it. (This replaces the former `mcp_tool_role_denied`.)
 
 ## Boundary discipline
-`Surface` lives in `libs/models/enums.py`, not `libs/services`, so `libs/mcp`
+`Surface` lives in `libs/models/enums.py`, not `libs/llm/engine`, so `libs/mcp`
 imports it without crossing the aiogram/dishka/libs.models boundary (drift-locked
 in `tests/libs/mcp/test_no_project_import.py`).
 

@@ -638,7 +638,7 @@ not an upload mode:
   newest replaces by form date (no toggle, no special button).
 - **Concurrency — SEPARATE pools (decided 2026-06-17).** One `claude_agent_sdk` CLI = one file at a
   time; parallelism = more processes (`asyncio.gather`). Today ONE global semaphore (`_QUERY_SEMAPHORE=2`
-  in `libs/services/claude_process_manager.py`) is shared by normalizer + assistant → a lab batch would
+  in `libs/llm/engine/claude_process_manager.py`) is shared by normalizer + assistant → a lab batch would
   starve managers. Fix: **two configurable semaphores** — interactive (normalizer + assistant) ~2–3 and
   lab = 2. The cap is a RAM budget (each CLI ~300–500 MB, I/O-bound), not CPU. Real ceiling = the $200/mo
   pool, not RPM.
@@ -1233,7 +1233,7 @@ Normalizer engine (reused; little/no change):
 - `potential/flows/text_input_cli.py` — the normalizer flow; the producer flow calls it for the «lab
   message» step.
 - `libs/flows/text_input_llm.py` — library input router (as-is).
-- `libs/services/claude_process_manager.py` + `claude_runner.py` — Opus engine + animation (reused);
+- `libs/llm/engine/claude_process_manager.py` + `claude_runner.py` — Opus engine + animation (reused);
   POSSIBLE change: feed an image (vision) for the passport.
 - `potential/providers/normalizer.py` — providers (maybe add a manager for the lab-message / passport path).
 

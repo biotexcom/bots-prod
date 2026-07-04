@@ -10,7 +10,7 @@ This section OVERRIDES the stream-oriented scenarios below. The events
 but the engine and the memory changed:
 
 - **Engine = Agent SDK `query()`.** Instead of a manual `claude -p` + stream-json
-  parsing, the engine (`libs/services/claude_process_manager.py`) calls SDK
+  parsing, the engine (`libs/llm/engine/claude_process_manager.py`) calls SDK
   `query(prompt, ClaudeAgentOptions(...))`: the SDK itself spawns ONE CLI process
   per question (the bundled self-contained binary from site-packages — there is
   no Node in the image any more) and reaps it in its own `finally`.

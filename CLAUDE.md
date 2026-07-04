@@ -6,7 +6,7 @@ Telegram bot. Two surfaces: trainee dialing flow (`apps/call_bot/`) + потен
 - Python 3.13+ (PEP 695 generics, modern type syntax). Dependencies via `uv`.
 - `.env` mirrors prod; `.env.test` for local dev (`ENV=test`).
 - Run: `ENV=test uvicorn main:create_app --factory --port 8080 --reload`
-- Lint/types: `/lint` (ruff + mypy + PyCharm).
+- Lint/types: `/lint` (ruff + mypy).
 
 ## Development process — MANDATORY
 Every feature moves through **Design → Plan → Execute → Post-work**, each a FRESH `/clear`'d session.

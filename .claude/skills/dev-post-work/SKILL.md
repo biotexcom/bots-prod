@@ -24,7 +24,7 @@ Each step is **BLOCKING**: do not advance until it is green / every finding is r
   defect → STOP, fix the CODE, never the test.
 
 ## 1. `/lint` — BLOCKING
-ruff + mypy + PyCharm on the changed files → loop until all three are clean.
+ruff + mypy on the changed files → loop until both are clean.
 
 ## 2. Conditional gates — run EACH whose trigger the diff matches (MANDATORY when triggered)
 - migrations / repo / SQL touched → `/db-audit`

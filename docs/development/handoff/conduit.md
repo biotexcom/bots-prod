@@ -264,9 +264,11 @@ creds (deep panel + 8–14 min `gs://` clip + Claude-fallback path) — carry in
    re-filmed "similar" video has different bytes → needs a PERCEPTUAL video hash (pHash/TMK — compare the
    picture, not the bytes). That perceptual-match capability is a separate, heavier FUTURE feature; log it as
    a roadmap item when the "medication-adherence video / repeated-clip" feature is designed.
-7. **PyCharm lint sub-step** — `mcp__ide__getDiagnostics` MCP was unavailable at 1a AND at 1b Execute, so
-   `/lint` ran ruff + mypy only (both CLEAN, incl. full-repo `mypy libs apps`). Re-run PyCharm diagnostics
-   on the 1a+1b diff when the IDE MCP is available.
+7. **[CANCELLED by owner 2026-07-04] PyCharm lint sub-step.** Owner removed the PyCharm leg from the
+   quality gates ENTIRELY (it was permanently unavailable anyway): `/lint` = ruff + mypy only now;
+   `dev-post-work` step 1 + `CLAUDE.md` updated (owner-authorized edits, same date). Also: `/lint` now
+   runs ONLY at Post-work — the per-task `/lint` in `dev-execute` §3 is removed (owner call: no double
+   gate; Execute's TDD/verify/`/code-review` unchanged).
 8. **[DONE 2026-07-03 — owner-authorised one-line edit] Stale citation fixed.** `.claude/rules/
    dependency-injection.md` §15 pointed at the deleted 1a design → owner explicitly authorised the single edit;
    repointed to `docs/system/libs/vision/vision-capture.md`. No other change to the owner-governed rule.
@@ -276,10 +278,11 @@ creds (deep panel + 8–14 min `gs://` clip + Claude-fallback path) — carry in
    call `.read()` with no `file_id`/`surface`. They are excluded from the green suite by `@pytest.mark.vision`
    (+ skip-when-unconfigured), so they never run and never went red. 1b leaves them untouched (out of scope;
    fixing needs real FileRef/file_id fixtures). Fix them during the LAB acceptance pass with real vision.
-10. **[LOW — from 1b Plan; optional] Broader 1a-era doc-staleness** beyond the four lines 1b synced:
-    `surfaces.md` / `read-file-service.md` / the potential specs still carry old `libs/services/…` path
-    references and the pre-Gemini single-Opus-manager description. 1b corrects only the facts it changes
-    (Task 7 scope note); a fuller de-stale is optional owner cleanup.
+10. **[DONE 2026-07-04 — owner-authorized] Stale `libs/services/…` doc paths fixed.** All 25 stale
+    path references across 10 docs (system specs + the two archive designs) repointed to the real
+    post-reorg paths (`libs/llm/engine/…`, `libs/topics/…`, `tests/libs/llm/engine/…`,
+    `tests/libs/topics/…`); every target verified to exist. Repo-wide grep for `libs/services` in
+    docs/ is now clean (this hand-off's historical mentions excepted).
 
 **Deviations from 1a design (justified, in git history):** `BlobStorageProvider` (name collision with the FSM
 `StorageProvider`); `vision_montage_*` events (montage left intake for the fallback); `intake_file(mime=…)`
@@ -503,8 +506,8 @@ brains (§4.11) · parser hardening (§4.12) · knowledge-sync (§4.13).
 
 **Standing 1a owner-proposals** (in "## ⚠️ Owner — proposals" below) remain for 1d/pre-deploy: #1
 vision infra-error escalation (MUST before big-bang), #3 `FileRef.size`, #4 `DocumentFacts.unreadable()`
-factory, #7 PyCharm lint on the 1a+1b diff when IDE MCP is up, #9 stale `-m vision` bank tests, #10
-broader `libs/services/` doc-staleness. From 1b Post-work: the `memory: bool` redundancy — CLOSED
-owner-authorized 2026-07-04 (`43342e95`). **NEW from 1c Design:** #11 `handlers.md §40` still names
-`short_ru/short_uz` as canonical WRITE keys — no production writer uses them any more (readers keep a
-legacy fallback); propose trimming the rule to `full_ru`/`full_uz` (owner-governed — propose only).
+factory, #9 stale `-m vision` bank tests. CLOSED owner-authorized 2026-07-04 (same-day session): #7
+PyCharm leg removed from the gates ENTIRELY + `/lint` moved to Post-work-only (dev-execute per-task
+lint removed); #10 all stale `libs/services/…` doc paths fixed (25 refs, 10 docs); #11 `handlers.md
+§40` trimmed to `full_ru`/`full_uz` (short_* marked LEGACY read-fallback-only). Earlier same day:
+the `memory: bool` redundancy — CLOSED (`43342e95`).

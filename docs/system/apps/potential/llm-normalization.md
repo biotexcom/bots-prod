@@ -12,9 +12,9 @@ Cross-link only; never edit them here.
 |---|---|
 | Text-input CLI flow (normalizer-only, moved out of `libs/`) | `potential/flows/text_input_cli.py` (`start_cli_normalization`, `_normalization_task`, `handle_confirm_callback`, `delete_cli_messages`, `_build_normalizer_prompt`, `_banner_keyboard`) |
 | Library text-input LLM router | `libs/flows/text_input_llm.py` (`create_text_input_llm_router`, `TextInputLLMConfig`, `FlowStepCb`/`FlowStepAction` — stay in `libs/`) |
-| Engine (Agent SDK, process-per-question) | `libs/services/claude_process_manager.py::ClaudeProcessManager` (`send()` drives SDK `query()`; `_STREAM_IDLE_TIMEOUT`; `_QUERY_SEMAPHORE`; `clear_memory`; `MODEL_OPUS`) |
-| Session memory store | `libs/services/redis_session_store.py::RedisSessionStore` (SDK `SessionStore` adapter: `append`/`load`/`delete` + pointer `get_pointer`/`set_pointer`/`clear`) |
-| Run-once helper (placeholder + two-phase animation) | `libs/services/claude_runner.py::run_once` (+ `fire_and_forget_stream`, `cancel_pending`, `leave_claude_surface`, `_animate`) |
+| Engine (Agent SDK, process-per-question) | `libs/llm/engine/claude_process_manager.py::ClaudeProcessManager` (`send()` drives SDK `query()`; `_STREAM_IDLE_TIMEOUT`; `_QUERY_SEMAPHORE`; `clear_memory`; `MODEL_OPUS`) |
+| Session memory store | `libs/llm/engine/redis_session_store.py::RedisSessionStore` (SDK `SessionStore` adapter: `append`/`load`/`delete` + pointer `get_pointer`/`set_pointer`/`clear`) |
+| Run-once helper (placeholder + two-phase animation) | `libs/llm/engine/claude_runner.py::run_once` (+ `fire_and_forget_stream`, `cancel_pending`, `leave_claude_surface`, `_animate`) |
 | Normalizer providers | `potential/providers/normalizer.py` (`NormalizerProcessManager` Opus, `TreatmentNormalizerProcessManager` Opus — Conveyor-1b: both built from a `SurfaceConfig` via `build_normalizer_config`, surfaces `MANAGER_ANALYSES` / `TREATMENT`; still `RedisSessionStore(surface="norm")`, the two DI keys + Opus unchanged) |
 | Surface error banner | `potential/flows/normalizer_templates.py::NormalizerBannerTemplates.could_not_process` (the `unknown`-category catch-all, with «Отмена») |
 | Shared infra banners + classification | `libs/templates/claude_banners.py::ClaudeBannerTemplates` (`classify_error` → `ClassifiedError`) — shared by every Claude-CLI flow |

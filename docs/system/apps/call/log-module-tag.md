@@ -13,7 +13,7 @@ The tag is derived from the originating logger name (the Python module path pass
 | starts with `qa`, or name contains `claude` | `assistant` | Claude-backed Q&A + normalization |
 | anything else (`libs.*`, third-party) | *(no `module` field)* | Cross-cutting / infrastructure |
 
-Precedence is top-to-bottom: a `call_bot` or `potential` logger keeps its own surface tag even when its name also contains `claude`. The `claude`-substring rule exists so the shared Claude CLI services under `libs/services/claude_*` — used by both assistant-backed surfaces — are still attributed to `assistant`. Lines that match no surface are emitted untagged rather than with an empty or placeholder value, so infrastructure noise stays visibly distinct from business surfaces.
+Precedence is top-to-bottom: a `call_bot` or `potential` logger keeps its own surface tag even when its name also contains `claude`. The `claude`-substring rule exists so the shared Claude CLI services under `libs/llm/engine/claude_*` — used by both assistant-backed surfaces — are still attributed to `assistant`. Lines that match no surface are emitted untagged rather than with an empty or placeholder value, so infrastructure noise stays visibly distinct from business surfaces.
 
 ## Where it runs
 
