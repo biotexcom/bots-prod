@@ -67,7 +67,11 @@ class PassportApplyService:
             await conn.execute(
                 """
                 UPDATE call_bot.contacts
-                SET name = $1, date_of_birth = $2, updated_at = now()
+                SET name = $1,
+                    -- a dob-less re-read must NEVER wipe a verified DOB
+                    -- (review [4]): only overwrite when the new read has one
+                    date_of_birth = COALESCE($2, date_of_birth),
+                    updated_at = now()
                 WHERE id = $3
                 """,
                 name,

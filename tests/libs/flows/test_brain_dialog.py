@@ -237,3 +237,28 @@ def test_engine_modules_import_no_apps() -> None:
             elif isinstance(node, ast.Import):
                 for a in node.names:
                     assert not a.name.startswith("apps"), (mod, a.name)
+
+
+async def test_marker_only_confirm_sends_fallback_question(
+    engine_deps: BrainTurnDeps, ctx: ToolContext
+) -> None:
+    # review [7]: a reply that is ONLY the sentinel must not send an empty
+    # message (Telegram 400) — the bare confirm question is used instead.
+    await engine_deps.state.set_state(BrainDialogSG.in_dialog)
+    with patch(
+        "libs.flows.brain_dialog.run_once",
+        AsyncMock(return_value=("[[CONFIRM]]", None)),
+    ):
+        await feed_input(
+            engine_deps, prompt="INPUT: x", tool_context=ctx, log_extra={}
+        )
+        await drain_pending_streams()
+    kwargs = last_send_kwargs(engine_deps.bot)
+    assert kwargs["text"].strip()  # never empty
+    labels = [
+        b.text
+        for row in kwargs["reply_markup"].inline_keyboard
+        for b in row
+    ]
+    assert any("Подтверждаю" in t for t in labels)
+    assert await engine_deps.state.get_state() == BrainDialogSG.in_dialog.state

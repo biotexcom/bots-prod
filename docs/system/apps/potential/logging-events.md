@@ -98,6 +98,8 @@
 | `producer_tool_link_by_passport_started` / `_completed` | INFO | same | `manager_id`, `contact_id`, `passport_id`, `mrz_ok`, `linked_contact_id` |
 | `producer_tool_set_switch_program_started` / `_completed` / `_refused` | INFO | same | `manager_id`, `contact_id`, `program` |
 | `producer_tool_search_identity_started` / `_completed` | INFO | same | `manager_id`, `contact_id`, `found` |
+| `producer_tool_send_lab_not_loaded` | ERROR | `potential.mcp_producer_tools` | `manager_id`, `contact_id`, `lab_id` — the lab passed the live-table seatbelt but is absent from the boot registry snapshot (restart pending); refused cleanly |
+| `producer_tool_send_event_write_failed` | ERROR | `potential.mcp_producer_tools` | `manager_id`, `contact_id`, `send_id`, `lab_id` — the send row is committed but the SENT_TO_LAB event write failed; success returned (retry would duplicate), reconcile by hand |
 | `identity_search_completed` | INFO | `potential.services.identity_search` | `passport_no`, `dob`, `phone`, `found`, `truncated` (LIMIT 20 cap) |
 | `passport_applied` | INFO | `potential.services.passport_service` | `contact_id`, `passport_id`, `passport_no`, `doc_type`, `name`, `dob`, `mrz_ok` |
 | `dialog_collapse_started` / `_completed` | INFO | `libs.flows.dialog_collapse` | `chat_id`, `dialog_len`; `_completed`: `mode` (`edited` \| `reposted`), `deleted` |

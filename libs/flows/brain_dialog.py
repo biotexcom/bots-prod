@@ -223,20 +223,30 @@ async def _turn_task_body(
             error=error_text or "empty_response",
             **log_extra,
         )
-        # Transition BEFORE sending (same as the normalizer): a transient send
-        # failure must never strand the manager in the busy window.
-        await deps.state.set_state(BrainDialogSG.in_dialog)
         banner = classified.banner_or(FlowPrompts.brain_could_not_process())
+        # Banner + id-append happen while still content-blocked (review [9]);
+        # a send failure is caught by _turn_task's guard which reopens input —
+        # the manager is never stranded in the busy window.
         await _send_banner(deps, banner, classified.category)
+        await deps.state.set_state(BrainDialogSG.in_dialog)
         return
 
     body, is_confirm = split_confirm_sentinel(final_text)
-    await deps.state.set_state(BrainDialogSG.in_dialog)
+    if not body.strip():
+        # A marker-only reply (review [7]): an empty message would 400 —
+        # fall back to the bare confirm question.
+        body = FlowPrompts.confirm_question()
     keyboard = _confirm_keyboard() if is_confirm else _cancel_keyboard()
+    # Send + record ids BEFORE reopening input (review [9]): while the state is
+    # still `normalizing` the manager is content-blocked, so the id append
+    # cannot race a new-message handler's own read-modify-write. A send failure
+    # here is caught by _turn_task's last-resort guard, which reopens input —
+    # the never-stranded invariant that transition-before-send used to carry.
     msgs = await send_llm_text(
         deps.bot, deps.target.chat_id, body, reply_markup=keyboard
     )
     await _append_dialog_msgs(deps.state, [m.message_id for m in msgs])
+    await deps.state.set_state(BrainDialogSG.in_dialog)
     logger.info(
         "brain_dialog_turn",
         prompt=prompt,

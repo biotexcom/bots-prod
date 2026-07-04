@@ -7,7 +7,7 @@ from __future__ import annotations
 import importlib
 from datetime import date
 from typing import Any
-from unittest.mock import AsyncMock, MagicMock
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 from dishka import AsyncContainer, Provider, Scope, make_async_container, provide
@@ -107,6 +107,8 @@ def _card(*, kind: TrackBStageKind, age: int | None = 24) -> MagicMock:
     card.analyses.kind = kind
     card.contact.age = age
     card.contact.date_of_birth = None
+    card.contact.program_type = None
+    card.events = []  # no donor-rejection in history by default
     return card
 
 
@@ -393,3 +395,95 @@ async def test_tools_visible_only_to_manager_analyses(
     ):
         assert f"mcp__assistant__{name}" in manager_names
         assert f"mcp__assistant__{name}" not in treatment_names
+
+
+# --- review-fix pins (code-review 2026-07-04, findings 1/2/5/6/8/10) ---
+
+
+async def test_send_to_lab_refuses_foreign_passport(
+    tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
+) -> None:
+    # [1] ownership: a passport row of ANOTHER contact must never dispatch.
+    row = _passport_row(dob=date(2000, 1, 2))
+    object.__setattr__(row, "contact_id", 999)
+    mocks.passports.get.return_value = row
+    out = await tools["send_to_lab"].run(_send_args(), _ctx(container))
+    assert "refused" in out["content"][0]["text"]
+    assert "another contact" in out["content"][0]["text"]
+    mocks.dispatcher.create_send.assert_not_awaited()
+
+
+async def test_send_to_lab_donor_rejected_gate(
+    tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
+) -> None:
+    # [2] the deterministic B10 gate survives the button flow's deletion.
+    with patch(
+        "apps.potential.mcp_producer_tools.is_donor_rejected",
+        return_value=True,
+    ):
+        out = await tools["send_to_lab"].run(
+            _send_args(program="donor"), _ctx(container)
+        )
+    assert "refused" in out["content"][0]["text"]
+    assert "2nd doctor" in out["content"][0]["text"]
+    mocks.dispatcher.create_send.assert_not_awaited()
+
+
+async def test_set_switch_program_donor_rejected_gate(
+    tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
+) -> None:
+    with patch(
+        "apps.potential.mcp_producer_tools.is_donor_rejected",
+        return_value=True,
+    ):
+        out = await tools["set_switch_program"].run(
+            {"contact_id": 101, "program": "donor"}, _ctx(container)
+        )
+    assert "refused" in out["content"][0]["text"]
+    mocks.setter.set_program_type.assert_not_awaited()
+
+
+async def test_send_to_lab_lab_not_loaded_keyerror_refused(
+    tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
+) -> None:
+    # [6] live-table seatbelt vs boot snapshot: KeyError → clean refusal.
+    mocks.dispatcher.create_send.side_effect = KeyError(1)
+    out = await tools["send_to_lab"].run(_send_args(), _ctx(container))
+    assert "refused" in out["content"][0]["text"]
+    assert "restart" in out["content"][0]["text"]
+    mocks.events.append.assert_not_awaited()
+
+
+async def test_send_to_lab_event_write_failure_still_reports_sent(
+    tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
+) -> None:
+    # [5] the send row is committed — a crash here would cause a retry
+    # duplicate; return success + page the topic instead.
+    mocks.events.append.side_effect = RuntimeError("db blip")
+    out = await tools["send_to_lab"].run(_send_args(), _ctx(container))
+    text = out["content"][0]["text"]
+    assert text.startswith("sent: send_id=9")
+    assert "event write failed" in text
+
+
+async def test_send_to_lab_persists_dispatched_program(
+    tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
+) -> None:
+    # [10] the dispatched program is authoritative even if the brain skipped
+    # set_switch_program (contact.program_type is None in the fixture card).
+    await tools["send_to_lab"].run(_send_args(), _ctx(container))
+    mocks.setter.set_program_type.assert_awaited_once_with(
+        contact_id=101, telegram_id=777, program_type="surrogate"
+    )
+
+
+async def test_link_by_passport_garbage_linked_id_pre_validated(
+    tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
+) -> None:
+    # [8] validated BEFORE the passport transaction — no post-commit crash.
+    out = await tools["link_by_passport"].run(
+        _link_args(linked_contact_id="not-an-int"),
+        _ctx(container, file_id="tg-passport-1"),
+    )
+    assert out.get("is_error")
+    mocks.apply.apply.assert_not_awaited()

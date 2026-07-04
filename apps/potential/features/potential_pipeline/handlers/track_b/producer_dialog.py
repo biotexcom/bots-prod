@@ -310,15 +310,20 @@ def create_producer_dialog_router() -> Router:
         program_before = await program_reader.get_program_type(contact_id)
         max_passport_id = await passports.max_id_for_contact(contact_id)
 
+        outcome_kinds = {"sent": False}
+
         async def outcome_ok() -> bool:
             evs = await events.get_for_contact(contact_id)
-            fresh = any(
-                e.id > max_event_id
-                and e.event_type
-                in (EventType.SENT_TO_LAB, EventType.CONTACT_LINK_SUSPECTED)
+            outcome_kinds["sent"] = any(
+                e.id > max_event_id and e.event_type == EventType.SENT_TO_LAB
                 for e in evs
             )
-            if fresh:
+            linked = any(
+                e.id > max_event_id
+                and e.event_type == EventType.CONTACT_LINK_SUSPECTED
+                for e in evs
+            )
+            if outcome_kinds["sent"] or linked:
                 return True
             if await program_reader.get_program_type(contact_id) != program_before:
                 return True
@@ -373,7 +378,15 @@ def create_producer_dialog_router() -> Router:
                 ),
             )
             await state.clear()
-            callback_answer.text = ProducerDialogTemplates.toast_sent()
+            # Review [3]: «Отправлено в лабораторию» ONLY when a SENT_TO_LAB
+            # event actually appeared — a passport/program-only outcome (e.g.
+            # the send itself was refused after a successful link) must not
+            # claim a dispatch that never happened.
+            callback_answer.text = (
+                ProducerDialogTemplates.toast_sent()
+                if outcome_kinds["sent"]
+                else ProducerDialogTemplates.toast_saved()
+            )
 
         app_container = dishka_container.parent_container or dishka_container
         tool_context = ToolContext(

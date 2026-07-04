@@ -113,3 +113,29 @@ async def test_apply_mrz_unknown_shape_is_none(pg_pool: asyncpg.Pool) -> None:
     cid = await make_contact_id(pg_pool)
     _, mrz_ok = await _apply(_service(pg_pool), cid, mrz="???")
     assert mrz_ok is None
+
+
+async def test_apply_dobless_reread_keeps_existing_dob(
+    pg_pool: asyncpg.Pool,
+) -> None:
+    # review [4]: an unreadable-DOB re-read must never wipe a verified DOB.
+    cid = await make_contact_id(pg_pool)
+    svc = _service(pg_pool)
+    await _apply(svc, cid, mrz=None)  # sets dob 2000-01-02
+    await svc.apply(
+        contact_id=cid,
+        surname="Каримова",
+        given_name="Азиза",
+        patronymic=None,
+        dob=None,  # the re-read could not see the DOB zone
+        passport_no="AB7654321",
+        doc_type="id_card",
+        mrz=None,
+        telegram_file_id="tgfile-9",
+        file_row_id=None,
+        created_by=900001,
+    )
+    dob = await pg_pool.fetchval(
+        "SELECT date_of_birth FROM call_bot.contacts WHERE id = $1", cid
+    )
+    assert dob == date(2000, 1, 2)

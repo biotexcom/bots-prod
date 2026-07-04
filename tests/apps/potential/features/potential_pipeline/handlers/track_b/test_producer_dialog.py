@@ -361,3 +361,29 @@ async def test_submenu_empty_stage_enters_dialog() -> None:
     assert "enter_producer_dialog" in src
     assert "enter_program_choice" not in src
     assert "enter_analyses_picker" not in src
+
+
+async def test_success_toast_says_saved_when_no_send_happened(
+    state: FSMContext, app_container: AsyncContainer, mocks: _Mocks
+) -> None:
+    # review [3]: «Отправлено в лабораторию» ONLY when a SENT_TO_LAB event
+    # actually appeared; a program-only outcome gets the neutral toast.
+    await _seed_entry(state, AsyncMock())
+    router = create_producer_dialog_router()
+    handler = _handler(router.callback_query, "on_confirm")
+    cb = _cb(msg_id=610)
+    cb_answer = MagicMock()
+    mocks.program.get_program_type.side_effect = [None, "surrogate"]
+    mocks.fetcher.fetch_card.return_value = _card()
+    async with app_container() as req:
+        with patch(f"{_MODULE}.confirm_turn", AsyncMock()) as confirm:
+            await handler(
+                cb, state=state, callback_answer=cb_answer,
+                trainee=_manager_row(), dishka_container=req,
+            )
+    outcome_ok = confirm.await_args.kwargs["outcome_ok"]
+    on_success = confirm.await_args.kwargs["on_success"]
+    assert await outcome_ok() is True  # program changed, no SENT_TO_LAB
+    with patch(f"{_MODULE}.collapse_dialog", AsyncMock()):
+        await on_success()
+    assert cb_answer.text == "✅ Сохранено"

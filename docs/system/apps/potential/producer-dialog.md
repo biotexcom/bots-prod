@@ -38,8 +38,12 @@ deterministic frame described here.
    and streams via `run_once`.
 3. **Reply** (engine): `[[CONFIRM]]` as the LAST non-empty line (structural
    check, never regex) → body + `[✅ Подтверждаю][✏️ Исправить] / [◀ Отмена]`;
-   otherwise single `[◀ Отмена]`. Errors classify → `log_claude_error` →
-   banner (fatal categories get Cancel only). Always transition-before-send.
+   a marker-only reply falls back to the bare confirm question (never an
+   empty message). Otherwise single `[◀ Отмена]`. Errors classify →
+   `log_claude_error` → banner (fatal categories get Cancel only). The reply/
+   banner is sent and its ids recorded WHILE still content-blocked, THEN input
+   reopens (no id-append race); a send failure is caught by the last-resort
+   guard which reopens input — the manager is never stranded busy.
 4. **✅** (`on_confirm`): C7 snapshot (max `candidate_events` id ·
    `program_type` · max passport id) → `confirm_turn` sets `committing`, sends
    one `CONFIRMED` turn, then re-reads the snapshot. Outcome present →
@@ -57,18 +61,28 @@ deterministic frame described here.
 
 ## Tool seatbelts (CODE, deterministic — the brain only judges)
 - `send_to_lab`: ① fold `analyses.kind is ACTIVE` → `refused:` (idempotency;
-  `is_retake` = fold was CLOSED_*); ② passport row must exist; donor programs
-  verify age (passport DOB at `business_today()`, else anketa age; > 31 or
-  unverifiable → refuse); ③ the lab must be an active `lab_partners` row.
-  Then `LabDispatcher.create_send` (the `libs/lab_link` port) + the
-  `SENT_TO_LAB` event (payload: send_id, lab_id, program, appointment_date,
-  is_retake, passport_id, full_ru, full_uz, note_uz).
+  `is_retake` = fold was CLOSED_*); ② the passport row must exist AND belong
+  to this contact (ownership — a stale passport_id never dispatches another
+  girl's passport); donor programs are blocked by a 🥼🥼 donor rejection
+  (deterministic B10 gate, `is_donor_rejected`) and verify age (passport DOB
+  at `business_today()`, else anketa age; > 31 or unverifiable → refuse);
+  ③ the lab must be an active `lab_partners` row; a lab added after boot
+  (absent from the SendService snapshot) refuses with a "restart required"
+  text instead of crashing. Then `LabDispatcher.create_send` (the
+  `libs/lab_link` port) + the `SENT_TO_LAB` event (payload: send_id, lab_id,
+  program, appointment_date, is_retake, passport_id, full_ru, full_uz,
+  note_uz); an event-write failure AFTER the committed send returns success +
+  pages the topic (`producer_tool_send_event_write_failed`) — never a retry
+  duplicate; finally the dispatched program is persisted via
+  `ProgramTypeSetter` when it differs from the stored one.
 - `link_by_passport`: `ctx.file_id` is CODE-supplied (FSM `last_file_id`) —
-  absent → «resend the photo» result. `PassportApplyService.apply` (passport
-  row + contact name/DOB in ONE transaction + `verify_mrz` non-blocking) +
+  absent → «resend the photo» result; ALL args incl. `linked_contact_id` are
+  validated BEFORE the transaction. `PassportApplyService.apply` (passport row
+  + contact name/DOB in ONE transaction; a dob-less re-read NEVER wipes an
+  existing DOB — `COALESCE`; `verify_mrz` non-blocking) +
   `CONTACT_LINK_SUSPECTED` when `linked_contact_id` is passed.
-- `set_switch_program`: donor age gate (latest passport DOB, else anketa age)
-  → `ProgramTypeSetter.set_program_type`.
+- `set_switch_program`: donor-rejected gate (B10) + donor age gate (latest
+  passport DOB, else anketa age) → `ProgramTypeSetter.set_program_type`.
 - `search_identity`: read-only, one UNION query (passport №/DOB/phone, live +
   trash), ≤ 20 rows, self excluded.
 - `ToolSignals` is never touched — the toast is decided handler-side from the

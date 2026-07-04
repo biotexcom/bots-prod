@@ -654,6 +654,11 @@ class ProducerDialogTemplates:
             uz="✅ Laboratoriyaga yuborildi",
         )
 
+    @staticmethod
+    def toast_saved() -> str:
+        """The ✅ outcome was a passport/program write, NOT a lab dispatch."""
+        return _t(ru="✅ Сохранено", uz="✅ Saqlandi")
+
 
 @dataclass(frozen=True, slots=True)
 class ProgramChoiceTemplates:
