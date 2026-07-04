@@ -36,6 +36,12 @@ class LlmProvider(StrEnum):
     CLAUDE = "claude"
 
 
+class LlmPurpose(StrEnum):
+    """Why an LLM call was made. Stored as text in call_bot.llm_usage.purpose."""
+
+    VISION = "vision"
+
+
 class FileSource(StrEnum):
     """Which surface an inbound file arrived through. Stored as text in
     call_bot.files.source (conduit total-capture, foundation §10)."""

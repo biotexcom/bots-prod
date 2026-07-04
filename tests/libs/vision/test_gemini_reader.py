@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from unittest.mock import AsyncMock, MagicMock
 
-from libs.models.enums import Surface
+from libs.models.enums import LlmProvider, LlmPurpose, Surface
 from libs.vision.gemini_reader import GeminiVisionReader
 from libs.vision.reader import FileRef
 
@@ -47,11 +47,12 @@ async def test_gemini_read_parses_and_records_usage() -> None:
     assert facts.doc_type == "analysis_form"
     recorder.record.assert_awaited_once()
     _, kw = recorder.record.call_args
-    assert kw["provider"] == "gemini"
+    assert kw["provider"] is LlmProvider.GEMINI
+    assert kw["purpose"] is LlmPurpose.VISION
     assert kw["contact_id"] == 7
     assert kw["tokens_in"] == 100
     assert kw["tokens_out"] == 20
-    assert kw["surface"] == "lab_operator"
+    assert kw["surface"] is Surface.LAB_OPERATOR
 
 
 async def test_gemini_safety_settings_are_off_not_block_none() -> None:

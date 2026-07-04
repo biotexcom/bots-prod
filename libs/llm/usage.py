@@ -11,6 +11,8 @@ from __future__ import annotations
 import asyncpg
 import structlog
 
+from libs.models.enums import LlmProvider, LlmPurpose, Surface
+
 logger = structlog.get_logger(__name__)
 
 
@@ -23,13 +25,13 @@ class LlmUsageRecorder:
     async def record(
         self,
         *,
-        provider: str,
-        surface: str,
+        provider: LlmProvider,
+        surface: Surface,
         contact_id: int | None,
         tokens_in: int,
         tokens_out: int,
         cost_usd: float,
-        purpose: str,
+        purpose: LlmPurpose,
     ) -> None:
         try:
             await self._pool.execute(
@@ -39,13 +41,13 @@ class LlmUsageRecorder:
                      cost_usd, purpose)
                 VALUES ($1, $2, $3, $4, $5, $6, $7)
                 """,
-                provider,
-                surface,
+                provider.value,
+                surface.value,
                 contact_id,
                 tokens_in,
                 tokens_out,
                 cost_usd,
-                purpose,
+                purpose.value,
             )
         except (asyncpg.PostgresError, asyncpg.InterfaceError):
             logger.exception(

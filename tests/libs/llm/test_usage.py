@@ -8,6 +8,7 @@ import asyncpg
 import pytest
 
 from libs.llm.usage import LlmUsageRecorder
+from libs.models.enums import LlmProvider, LlmPurpose, Surface
 
 pytestmark = [
     pytest.mark.asyncio(loop_scope="session"),
@@ -17,13 +18,13 @@ pytestmark = [
 async def test_record_writes_row(test_pool: asyncpg.Pool, cleanup_pg: None) -> None:
     rec = LlmUsageRecorder(test_pool)
     await rec.record(
-        provider="gemini",
-        surface="lab_operator",
+        provider=LlmProvider.GEMINI,
+        surface=Surface.LAB_OPERATOR,
         contact_id=None,
         tokens_in=100,
         tokens_out=20,
         cost_usd=0.0012,
-        purpose="vision",
+        purpose=LlmPurpose.VISION,
     )
     row = await test_pool.fetchrow(
         "SELECT * FROM call_bot.llm_usage ORDER BY id DESC LIMIT 1"
@@ -46,11 +47,11 @@ async def test_record_swallows_db_error(exc: Exception) -> None:
     rec = LlmUsageRecorder(pool)
     # Must NOT raise — accounting must never break the vision path.
     await rec.record(
-        provider="gemini",
-        surface="s",
+        provider=LlmProvider.GEMINI,
+        surface=Surface.LAB_OPERATOR,
         contact_id=1,
         tokens_in=1,
         tokens_out=1,
         cost_usd=0.0,
-        purpose="vision",
+        purpose=LlmPurpose.VISION,
     )
