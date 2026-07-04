@@ -19,7 +19,7 @@
   the blood PDF panels (not in text), 74 ultrasound videos (29.5 GB). Script `others/harvest/harvest.py`
   (resumable — a re-run tops up).
 - Phases queued: ~~harvest~~ DONE → **Conveyor-1 Analyses** (SPLIT into 1a/1b/1c/1d; **1a+1b COMPLETE
-  2026-07-04; 1c DESIGN DONE 2026-07-04 → 1c Plan NEXT**) → 2 Doctor → 3 Treatment → 4 Other.
+  2026-07-04; 1c DESIGN+PLAN DONE 2026-07-04 → 1c Execute NEXT**) → 2 Doctor → 3 Treatment → 4 Other.
 
 ## Conveyor-1 SPLIT into 4 sub-phases (2026-07-03, agreed with owner)
 The Conveyor-1 build-map as a monolith is forbidden (`dev-design` §9) → 4 sub-phases, each its own cycle:
@@ -40,7 +40,8 @@ The Conveyor-1 build-map as a monolith is forbidden (`dev-design` §9) → 4 sub
   `doctor_partners`/`nurses`/`doctor_nurse` → Conveyor-2 — each built at its FIRST reader, not
   speculatively in 1b (the manager brain is tool-less here → reads no partner table). Foundation §9
   end-state (full split) unchanged; §17 build-map already scopes the split to Conveyor-1 broadly.
-- **1c · Producer (D1–D4) — DESIGN DONE 2026-07-04** →
+- **1c · Producer (D1–D4) — DESIGN DONE 2026-07-04 · PLAN DONE 2026-07-04** (plan
+  `2026-07-04-conduit-1c-producer-plan.md`, commit `dfe3ea48`, 16 TDD tasks) →
   `docs/development/plans/2026-07-04-conduit-1c-producer-design.md` (commit `22ce48dc`; owner-approved;
   Gemini cross-review triaged in its §6; ledger `docs/development/ledger.md`). Scope as designed:
   buttonless brain-conducted producer (`brain_dialog` engine in `libs/flows/` with 6 lab-ready seams +
@@ -445,14 +446,16 @@ Result: 2000 messages · 1328 files · 29 GB in `others/harvest/data/` (LAB, git
 74 ultrasound videos (29.5 GB). The full golden-set/stitching is done inside the phases. The how-to detail is
 in the harvest script + git log.
 
-## Конвейер-1в (conduit-1c) — Design DONE 2026-07-04
+## Конвейер-1в (conduit-1c) — Design DONE 2026-07-04 · Plan DONE 2026-07-04
 
-**Design:** `docs/development/plans/2026-07-04-conduit-1c-producer-design.md` (READ FIRST — the
-full spec; it closes EVERY fork — Plan asks the owner NOTHING).
+**Design:** `docs/development/plans/2026-07-04-conduit-1c-producer-design.md` (the spec).
+**Plan:** `docs/development/plans/2026-07-04-conduit-1c-producer-plan.md` (READ FIRST at
+Execute — 16 TDD tasks, Clarify log C1–C20 closes every ambiguity, Self-verify gate PASSED,
+Gemini review SKIPPED — tool down, see the gate block).
 
 ### Checklist
 - [x] Design · commit `22ce48dc`
-- [ ] Plan
+- [x] Plan · commit `dfe3ea48`
 - [ ] Execute
 - [ ] Post-work
 
@@ -472,40 +475,73 @@ full spec; it closes EVERY fork — Plan asks the owner NOTHING).
 - **Lab note**: never ritually asked; included when the manager wrote one; UZ after ✅.
 - ACTIVE-stage manual flows (🟢 Сдала / 📅 / ❌) stay AS-IS until 1d.
 
-### SCOPE of next step (Plan)
-TDD plan over the design's 13 numbered changes (§3/§4): engine + collapse + md-links (libs) ·
-producer rewrite + capture (potential) · 4 MCP tools + read_file gate · SENT_TO_LAB + fold +
-advisor/report consumers · mig 018 passports/DOB + `libs/core/mrz.py` · mig 019 lab_partners swap
-(10 code + 9 test files catalogued in design §4.9) · mig lab/003 + `libs/lab_link` port ·
-brains (§4.11) · parser hardening (§4.12) · knowledge-sync (§4.13).
+### SCOPE of next step (Execute)
+Execute the plan's 16 TDD tasks IN ORDER (1–5 are [P]-independent): md-links · MRZ ·
+lab_link port · parser hardening · dialog_collapse · brain_dialog engine · mig 018
+passports+`display_age` · SENT_TO_LAB/CONTACT_LINK_SUSPECTED readers · mig 019
+lab_partners registry · LABORATORY retire + whitelist auth · mig lab/003 + adapter ·
+identity search · producer tools · producer rewrite + E2E · brains + `common` attach ·
+knowledge-sync + FULL suite. One commit per task; stage & commit in SEPARATE Bash calls
+(plan-gate hook timing). Any new fork at Execute → append `C-Exec-N` to the plan's
+Clarify log (behaviour forks are closed — do not re-open).
 
-### READ-FIRST (Plan session)
-1. The 1c design doc IN FULL (above) — the spec; §4.9 blast catalogue = ready Plan tasks.
-2. `libs/llm/engine/claude_process_manager.py` (`send(tool_context=…)`, `_build_options`) +
-   `libs/llm/mcp/{registry,server}.py` + `apps/lab/mcp_tools.py` — the tool/engine contracts.
-3. `apps/potential/flows/text_input_cli.py` — the busy/banner/run_once patterns the engine reuses.
-4. context7 FULL API sweep (owner rule): `claude_agent_sdk` options used by the engine, aiogram
-   `delete_messages`/edit semantics, `google-genai` (only if §4.12 touches call shape).
+### READ-FIRST (Execute session)
+1. The PLAN in full (`2026-07-04-conduit-1c-producer-plan.md`) — tasks + Clarify log
+   C1–C20 (C5 sentinel `[[CONFIRM]]`, C7 outcome snapshot, C3 `ToolContext.role | None`).
+2. The design doc — the spec the plan implements (skim §4 for intent while executing).
+3. `apps/potential/flows/text_input_cli.py` + `libs/llm/engine/claude_runner.py` — the
+   busy/banner/run_once patterns Task 6 composes (reuse, never copy).
+4. `apps/lab/mcp_tools.py` + `libs/llm/mcp/{registry,server}.py` — the tool template the
+   producer tools follow (Task 13).
 
-### GOTCHAS (from the Design session — do not lose)
-- The `analyses_picker` docstring's «sub-treatment [🧪 Пересдача] button» is STALE — no such prod
-  caller; real callers of the deleted screens: `submenu_handler` + `program_choice`'s [❓ Другое]
-  + 3 `test_program_choice*.py` files.
-- `advisor_context.py:114` + `report/event_query.py` + `report/detailed_rows.py` filter
-  `ACTION_SCHEDULED(kind)` — MUST learn `SENT_TO_LAB` (design §4.6) or the brain can't see its own
-  dispatch in HISTORY and the funnel undercounts.
-- ✅-turn seatbelt verifies the DB/fold OUTCOME, not `ToolSignals` (signals = toast only).
+### GOTCHAS (Design + Plan sessions — do not lose)
+- **Design staleness found at Plan (do NOT re-do):** `read_file` ALREADY carries
+  `Surface.MANAGER_ANALYSES` (C1 — pin-test only); `format_full_text_block` ALREADY
+  routes through `md_to_telegram_html` (C2 — Task 1 adds links only); `run_seed` does
+  NOT exist (C4 — seeding = documented INSERT recipe).
+- **Blast counts are BIGGER than the design said:** 4 `test_program_choice*` files (not
+  3) + `test_analyses_picker` + bilingual/budget/register_all/flow-screen tests (plan
+  C13); 17 lab-registry test files (not 9) incl. the MCP suite + trainee access-roles
+  (plan C14). The plan enumerates every file — follow it, don't re-grep from scratch.
+- `advisor_context.py` + `report/{event_query,detailed_rows}.py` MUST learn
+  `SENT_TO_LAB` (Task 8) or the brain can't see its own dispatch and the funnel
+  undercounts.
+- ✅-turn seatbelt verifies the DB OUTCOME (3-value snapshot, plan C7), not
+  `ToolSignals`; on a transport error after ✅ run `outcome_ok()` FIRST — a tool may
+  have committed before the stream died (no false banner after a real dispatch).
 - `ToolContext.file_id` is CODE-supplied (dialog FSM `last_file_id`) — NEVER a model arg.
-- The engine's confirm detection = a structural sentinel (fixed at Plan from the brain-rules
-  draft) — never regex free text.
-- Spike artifacts on LAB: `others/spike_passport_vision.py` + results jsonl (git-ignored) — real
-  passport msg ids 747060/758716/746827 in `others/harvest/data/files/` for fixtures/acceptance.
+- Engine confirm detection = last non-empty line exactly `[[CONFIRM]]` (C5) — never
+  regex free text; the marker contract lives in `ai/common/rules/dialog-output.md`
+  (Task 15) and MUST match the engine constant.
+- `build_normalizer_config` must FORWARD `common=` into the manager ctor (the 1b lesson:
+  a dropped ctor forward is invisible to greps — Task 15 pins the RESOLVED prompt).
 - mig 019 DELETEs `role='laboratory'` manager rows (dev/LAB only; prod has none); the
-  `managers.lab_id` COLUMN stays dead until a post-big-bang cleanup migration (database.md §19).
+  `managers.lab_id` COLUMN stays dead until a post-big-bang cleanup migration
+  (database.md §19).
+- Spike artifacts on LAB: `others/spike_passport_vision.py` + results jsonl
+  (git-ignored) — real passport msg ids 747060/758716/746827 in
+  `others/harvest/data/files/` for fixtures/acceptance (cross-phase LAB acceptance).
 
 ### NEXT
-`NEXT:` **Conveyor-1c · Plan** (fresh session, `process.md` → `dev-plan`) →
-`docs/development/plans/2026-07-04-conduit-1c-producer-plan.md`. Plan asks the owner NOTHING.
+`NEXT:` **Conveyor-1c · Execute** (fresh session, `process.md` → `dev-execute`) — work
+`docs/development/plans/2026-07-04-conduit-1c-producer-plan.md` task-by-task.
+
+**NEW owner-proposals from the Plan session (propose only — never applied):**
+- **[MED] Gemini reviewer failed on plan-sized input.** 3 runs (each with the internal
+  retry) returned `GeminiSchemaError … raw=None` (`unparseable`) on a 45–56k-token
+  rules+plan payload, incl. a reduced plan-only attempt; cost rows 2026-07-04 in
+  `gemini-costs.csv` (≈$0.79). Suspect thinking_level=high + max_output_tokens=16384
+  exhausts output before the JSON. Owner call: raise `max_output_tokens` / lower
+  thinking for plan-stage runs / handle raw=None with a re-prompt in
+  `libs/llm/gemini/review.py`.
+- **[LOW] timezone.md sync row (rule-mandated, rules owner-governed).** Task 7 adds
+  `libs/models/age.py::display_age` defaulting from `business_today()` — timezone.md's
+  own «keep in sync» section requires a table row («Displayed age | Asia/Tashkent |
+  `display_age` via `business_today()` | manager-facing age from DOB»). One-line edit —
+  owner's go needed (plan C11).
+- **[LOW] CLAUDE.md budget note (design §4.13).** «Producer adds Opus turns per send —
+  check Usage 'Agent SDK' after the big-bang deploy» — CLAUDE.md is owner-governed;
+  add at your convenience (plan C12).
 
 **Standing 1a owner-proposals** (in "## ⚠️ Owner — proposals" below) remain for 1d/pre-deploy: #1
 vision infra-error escalation (MUST before big-bang), #3 `FileRef.size`, #4 `DocumentFacts.unreadable()`
