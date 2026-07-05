@@ -191,3 +191,127 @@ async def test_phone_arm_normalizes_human_format(pg_pool: asyncpg.Pool) -> None:
     )
     assert [c.contact_id for c in found] == [other]
     assert found[0].matched_on == ("phone",)
+
+
+# ---- 1d Task 13: enriched confrontation data + refuted-pair suppression ------
+
+
+async def _write_link(
+    pool: asyncpg.Pool, contact_id: int, other_id: int, *, confirmed: bool
+) -> None:
+    # The pool's jsonb codec encodes Python objects itself — passing a
+    # pre-dumped string would DOUBLE-encode (the 2026-06 reassign prod bug).
+    await pool.execute(
+        """
+        INSERT INTO call_bot.candidate_events
+            (contact_id, event_type, payload, created_by)
+        VALUES ($1, 'contact_link_suspected', $2, 1)
+        """,
+        contact_id,
+        {"other_contact_id": other_id, "confirmed": confirmed},
+    )
+
+
+async def test_search_returns_all_phones_and_match(pg_pool: asyncpg.Pool) -> None:
+    me = await _contact(pg_pool)
+    other = await _contact(pg_pool, name="Другая")
+    await _add_phone(pg_pool, other, "998901112233")
+    await _add_phone(pg_pool, other, "998907778899")
+    svc = IdentitySearchService(pg_pool)
+    found = await svc.search(
+        passport_no="ZZ0000000",
+        dob=None,
+        phone="+998 90 111-22-33",
+        exclude_contact_id=me,
+    )
+    assert len(found) == 1
+    assert set(found[0].phones) == {"998901112233", "998907778899"}
+    assert found[0].matched_phone == "998901112233"  # the one that hit
+
+
+async def test_latest_passport_file_id_returned(pg_pool: asyncpg.Pool) -> None:
+    me = await _contact(pg_pool)
+    other = await _contact(pg_pool, name="Другая")
+    await _add_passport(pg_pool, other, "AB1112223")
+    svc = IdentitySearchService(pg_pool)
+    found = await svc.search(
+        passport_no="AB1112223", dob=None, phone=None, exclude_contact_id=me
+    )
+    assert found[0].passport_file_id == "tg1"
+
+
+async def test_manager_name_and_month(pg_pool: asyncpg.Pool) -> None:
+    me = await _contact(pg_pool)
+    other = await _contact(pg_pool, name="Другая")
+    await pg_pool.execute(
+        """
+        INSERT INTO call_bot.managers (telegram_id, pseudonym, role, is_active)
+        VALUES (555001, 'Дана', 'manager', true)
+        ON CONFLICT DO NOTHING
+        """
+    )
+    await pg_pool.execute(
+        "UPDATE call_bot.contacts SET assigned_to=555001, "
+        "pipeline_added_at='2026-05-14T10:00:00Z' WHERE id=$1",
+        other,
+    )
+    await _add_passport(pg_pool, other, "AB1112223")
+    svc = IdentitySearchService(pg_pool)
+    found = await svc.search(
+        passport_no="AB1112223", dob=None, phone=None, exclude_contact_id=me
+    )
+    assert found[0].manager_name == "Дана"
+    assert found[0].owned_since == "2026-05"
+
+
+async def test_refuted_pair_excluded_both_directions(
+    pg_pool: asyncpg.Pool,
+) -> None:
+    me = await _contact(pg_pool)
+    other = await _contact(pg_pool, name="Другая")
+    await _add_passport(pg_pool, other, "AB1112223")
+    svc = IdentitySearchService(pg_pool)
+
+    await _write_link(pg_pool, me, other, confirmed=False)
+    found = await svc.search(
+        passport_no="AB1112223", dob=None, phone=None, exclude_contact_id=me
+    )
+    assert found == []  # direction me→other
+
+    third = await _contact(pg_pool, name="Третья")
+    await _add_passport(pg_pool, third, "CD4445556")
+    await _write_link(pg_pool, third, me, confirmed=False)
+    found = await svc.search(
+        passport_no="CD4445556", dob=None, phone=None, exclude_contact_id=me
+    )
+    assert found == []  # direction other→me
+
+
+async def test_confirmed_pair_not_excluded(pg_pool: asyncpg.Pool) -> None:
+    me = await _contact(pg_pool)
+    other = await _contact(pg_pool, name="Другая")
+    await _add_passport(pg_pool, other, "AB1112223")
+    await _write_link(pg_pool, me, other, confirmed=True)
+    svc = IdentitySearchService(pg_pool)
+    found = await svc.search(
+        passport_no="AB1112223", dob=None, phone=None, exclude_contact_id=me
+    )
+    assert [c.contact_id for c in found] == [other]
+
+
+async def test_phone_only_hidden_when_passport_hit(pg_pool: asyncpg.Pool) -> None:
+    # Ladder ordering (§D-4.12): a passport-key match makes phone-only rows
+    # noise — they are dropped in CODE, not shown below.
+    me = await _contact(pg_pool)
+    passport_girl = await _contact(pg_pool, name="Паспорт")
+    await _add_passport(pg_pool, passport_girl, "AB1112223")
+    phone_girl = await _contact(pg_pool, name="Телефон")
+    await _add_phone(pg_pool, phone_girl, "998901112233")
+    svc = IdentitySearchService(pg_pool)
+    found = await svc.search(
+        passport_no="AB1112223",
+        dob=None,
+        phone="998901112233",
+        exclude_contact_id=me,
+    )
+    assert [c.contact_id for c in found] == [passport_girl]

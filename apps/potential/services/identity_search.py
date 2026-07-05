@@ -49,13 +49,43 @@ WITH matches AS (
     FROM call_bot.contact_phones_trash pht
     JOIN call_bot.contacts_trash t ON t.trash_id = pht.contact_trash_id
     WHERE $3::text IS NOT NULL AND pht.phone = $3 AND t.id <> $4
+),
+agg AS (
+    SELECT contact_id, in_trash,
+           max(name) AS name, max(dob) AS dob,
+           array_agg(DISTINCT matched_key) AS matched_keys
+    FROM matches
+    GROUP BY contact_id, in_trash
 )
-SELECT contact_id, in_trash,
-       max(name) AS name, max(dob) AS dob,
-       array_agg(DISTINCT matched_key) AS matched_keys
-FROM matches
-GROUP BY contact_id, in_trash
-ORDER BY in_trash, contact_id
+SELECT a.contact_id, a.in_trash, a.name, a.dob, a.matched_keys,
+       (SELECT array_agg(ph.phone ORDER BY ph.id)
+          FROM call_bot.contact_phones ph
+         WHERE ph.contact_id = a.contact_id) AS phones,
+       (SELECT p.telegram_file_id
+          FROM call_bot.contact_passports p
+         WHERE p.contact_id = a.contact_id
+         ORDER BY p.id DESC LIMIT 1) AS passport_file_id,
+       (SELECT mg.pseudonym
+          FROM call_bot.contacts c
+          JOIN call_bot.managers mg ON mg.telegram_id = c.assigned_to
+         WHERE c.id = a.contact_id) AS manager_name,
+       (SELECT to_char(c.pipeline_added_at, 'YYYY-MM')
+          FROM call_bot.contacts c
+         WHERE c.id = a.contact_id
+           AND c.pipeline_added_at IS NOT NULL) AS owned_since,
+       EXISTS (
+           SELECT 1 FROM call_bot.candidate_events e
+           WHERE e.event_type = 'contact_link_suspected'
+             AND e.payload->>'confirmed' = 'false'
+             AND (
+               (e.contact_id = $4
+                AND (e.payload->>'other_contact_id')::bigint = a.contact_id)
+               OR (e.contact_id = a.contact_id
+                   AND (e.payload->>'other_contact_id')::bigint = $4)
+             )
+       ) AS refuted
+FROM agg a
+ORDER BY a.in_trash, a.contact_id
 LIMIT $5
 """
 
@@ -67,6 +97,12 @@ class IdentityCandidate:
     dob: date | None
     in_trash: bool  # a trash hit carries the girl's ORIGINAL contact id, no DOB
     matched_on: tuple[MatchKey, ...]  # SQL emits exactly these three literals
+    # 1d §D-4.12 confrontation data — everything screen B shows in ONE search:
+    phones: tuple[str, ...] = ()  # ALL her numbers
+    matched_phone: str | None = None  # the one that hit (brain bolds it)
+    passport_file_id: str | None = None  # latest passport photo (whitelist)
+    manager_name: str | None = None  # owning manager pseudonym
+    owned_since: str | None = None  # pipeline month, "2026-05"
 
 
 class IdentitySearchService:
@@ -87,16 +123,34 @@ class IdentitySearchService:
         rows = await self._pool.fetch(
             _SEARCH_SQL, passport_no, dob, normalized, exclude_contact_id, _LIMIT
         )
+        suppressed_refuted = sum(1 for r in rows if r["refuted"])
         candidates = [
             IdentityCandidate(
                 contact_id=r["contact_id"],
                 name=r["name"],
                 dob=r["dob"],
                 in_trash=r["in_trash"],
-                matched_on=tuple(k for k in _KEY_ORDER if k in r["matched_keys"]),
+                matched_on=(
+                    matched := tuple(
+                        k for k in _KEY_ORDER if k in r["matched_keys"]
+                    )
+                ),
+                phones=tuple(r["phones"] or ()),
+                matched_phone=normalized if "phone" in matched else None,
+                passport_file_id=r["passport_file_id"],
+                manager_name=r["manager_name"],
+                owned_since=r["owned_since"],
             )
             for r in rows
+            # §D-4.12: a REFUTED pair is never re-asked.
+            if not r["refuted"]
         ]
+        # Ladder ordering (§D-4.12): with a passport-key hit present, the
+        # phone-only rows are noise — dropped in CODE, never shown below.
+        if any("passport_no" in c.matched_on for c in candidates):
+            candidates = [
+                c for c in candidates if c.matched_on != ("phone",)
+            ]
         logger.info(
             "identity_search_completed",
             passport_no=passport_no,
@@ -104,6 +158,7 @@ class IdentitySearchService:
             phone=normalized,
             exclude_contact_id=exclude_contact_id,
             found=len(candidates),
-            truncated=len(candidates) == _LIMIT,
+            suppressed_refuted=suppressed_refuted,
+            truncated=len(rows) == _LIMIT,
         )
         return candidates

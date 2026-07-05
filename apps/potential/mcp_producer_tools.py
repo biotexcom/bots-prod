@@ -190,6 +190,23 @@ _SEARCH_SCHEMA: dict[str, Any] = {
     "required": ["contact_id", "passport_no"],
 }
 
+_PENDING_SCHEMA: dict[str, Any] = {
+    "type": "object",
+    "properties": {
+        "contact_id": {"type": "integer", "description": "the CURRENT girl"},
+        "other_contact_id": {
+            "type": "integer",
+            "description": "the matched card the manager will verify",
+        },
+        "matched_on": {
+            "type": "array",
+            "items": {"type": "string"},
+            "description": "which keys matched (passport_no / dob / phone)",
+        },
+    },
+    "required": ["contact_id", "other_contact_id"],
+}
+
 
 def _text(text: str) -> ToolResult:
     return {"content": [{"type": "text", "text": text}]}
@@ -927,10 +944,55 @@ async def _run_search_identity(args: dict[str, Any], ctx: ToolContext) -> ToolRe
     )
     if not found:
         return _text("no matches")
+    # C13: every returned match's passport photo id joins the [[PHOTO:]]
+    # whitelist through ToolSignals — the engine persists them to the FSM.
+    for c in found:
+        if c.passport_file_id and c.passport_file_id not in (
+            ctx.signals.photo_file_ids
+        ):
+            ctx.signals.photo_file_ids.append(c.passport_file_id)
     payload = [
         {**asdict(c), "dob": c.dob.isoformat() if c.dob else None} for c in found
     ]
     return _text(json.dumps(payload, ensure_ascii=False))
+
+
+async def _run_record_identity_pending(
+    args: dict[str, Any], ctx: ToolContext
+) -> ToolResult:
+    logger.info(
+        "producer_tool_record_identity_pending_started",
+        manager_id=ctx.telegram_id,
+        args=args,
+    )
+    if (refusal := _not_confirmed(ctx, "record_identity_pending")) is not None:
+        return refusal
+    try:
+        contact_id = int(args["contact_id"])
+        other_contact_id = int(args["other_contact_id"])
+    except (KeyError, ValueError, TypeError):
+        return _error(
+            "error: contact_id and other_contact_id must be integers"
+        )
+    matched_on = [str(k) for k in args.get("matched_on") or []]
+    async with ctx.container() as req:
+        events = await req.get(EventWriter)
+        await events.append(
+            contact_id=contact_id,
+            event_type=EventType.IDENTITY_CHECK_PENDING,
+            payload={
+                "other_contact_id": other_contact_id,
+                "matched_on": matched_on,
+            },
+            created_by=ctx.telegram_id,
+        )
+    logger.info(
+        "producer_tool_record_identity_pending_completed",
+        manager_id=ctx.telegram_id,
+        contact_id=contact_id,
+        other_contact_id=other_contact_id,
+    )
+    return _text("identity check recorded — the card shows the waiting line")
 
 
 def register() -> None:
@@ -947,6 +1009,19 @@ def register() -> None:
             input_schema=_SEARCH_SCHEMA,
             roles=frozenset(),
             run=_run_search_identity,
+            surfaces=manager_surface,
+        ),
+        AssistantTool(
+            name="record_identity_pending",
+            description=(
+                "The manager pressed ✏️ + «подожди» on the same-girl "
+                "confrontation: record that the answer is pending — the card "
+                "shows «⚠️ жду ответа» until the next link_by_passport for "
+                "the same pair answers it."
+            ),
+            input_schema=_PENDING_SCHEMA,
+            roles=frozenset(),
+            run=_run_record_identity_pending,
             surfaces=manager_surface,
         ),
         AssistantTool(

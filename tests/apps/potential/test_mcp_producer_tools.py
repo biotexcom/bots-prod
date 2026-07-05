@@ -1002,3 +1002,62 @@ async def test_mark_seen_noop_when_clean(
     )
     assert "no unread" in out["content"][0]["text"]
     mocks.events.append.assert_not_awaited()
+
+
+# ---- 1d Task 13: photo whitelist + record_identity_pending --------------------
+
+
+async def test_search_whitelists_photo_ids(
+    tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
+) -> None:
+    # C13: every returned match's passport photo id joins ToolSignals — the
+    # engine persists them into the [[PHOTO:]] whitelist.
+    mocks.identity.search.return_value = [
+        IdentityCandidate(
+            contact_id=7,
+            name="Другая",
+            dob=None,
+            in_trash=False,
+            matched_on=("passport_no",),
+            passport_file_id="tg-old-passport",
+        )
+    ]
+    ctx = _ctx(container)
+    out = await tools["search_identity"].run(
+        {"contact_id": 101, "passport_no": "AB1234567"}, ctx
+    )
+    assert "is_error" not in out
+    assert ctx.signals.photo_file_ids == ["tg-old-passport"]
+
+
+async def test_record_identity_pending_writes_event(
+    tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
+) -> None:
+    out = await tools["record_identity_pending"].run(
+        {"contact_id": 101, "other_contact_id": 7, "matched_on": ["phone"]},
+        _ctx(container),
+    )
+    assert "is_error" not in out, out
+    kwargs = mocks.events.append.await_args.kwargs
+    assert kwargs["event_type"] == EventType.IDENTITY_CHECK_PENDING
+    assert kwargs["payload"] == {"other_contact_id": 7, "matched_on": ["phone"]}
+
+
+async def test_record_identity_pending_requires_confirmed(
+    tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
+) -> None:
+    out = await tools["record_identity_pending"].run(
+        {"contact_id": 101, "other_contact_id": 7},
+        _ctx(container, confirmed=False),
+    )
+    assert out.get("is_error") is True
+
+
+async def test_record_identity_pending_bad_other_id_refuses(
+    tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
+) -> None:
+    out = await tools["record_identity_pending"].run(
+        {"contact_id": 101, "other_contact_id": "семь"}, _ctx(container)
+    )
+    assert out.get("is_error") is True
+    mocks.events.append.assert_not_awaited()
