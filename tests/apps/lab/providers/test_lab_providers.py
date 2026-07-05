@@ -107,3 +107,34 @@ async def test_lab_intake_service_wires_operator_brain(settings: Settings) -> No
         assert any("dialog-output.md" in c for c in svc._operator._common)
     finally:
         await container.close()
+
+
+async def test_lab_dialog_manager_distinct_key_lab_namespace(
+    settings: Settings,
+) -> None:
+    # 1d C5: the Q&A composer manager is a DISTINCT Dishka key with per-topic
+    # session memory (surface "lab") on the LabOperatorPool — the memory-less
+    # intake operator stays untouched.
+    from apps.lab.providers.dialog import LabDialogProcessManager
+    from libs.llm.engine.claude_pool import LabOperatorPool
+
+    container = make_async_container(
+        _TestInfra(settings),
+        ClaudePoolProvider(),
+        LabSinkProvider(),  # C-Exec-4
+        *get_all_providers(),
+    )
+    try:
+        pool = await container.get(asyncpg.Pool)
+        pool.fetch.return_value = []
+        mgr = await container.get(LabDialogProcessManager)
+        assert mgr.session_store is not None
+        assert mgr.session_store._surface == "lab"
+        assert mgr._pool is await container.get(LabOperatorPool)
+        assert mgr._disallowed == DENY_ALL_FS
+        assert any("dialog-output.md" in c for c in mgr._common)
+        svc = await container.get(LabIntakeService)
+        assert svc._operator is not mgr  # distinct instances
+        assert svc._operator.session_store is None  # intake stays memory-less
+    finally:
+        await container.close()

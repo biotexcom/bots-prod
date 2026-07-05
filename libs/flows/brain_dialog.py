@@ -36,6 +36,10 @@ from libs.flows.text_input_llm import FlowStepAction, FlowStepCb
 from libs.llm.engine.claude_process_manager import ClaudeProcessManager
 from libs.llm.engine.claude_runner import fire_and_forget_stream, run_once
 from libs.llm.mcp.registry import ToolContext
+from libs.middleware.dialog.content_filter import (
+    ContentFilterMiddleware,
+    ContentRule,
+)
 from libs.telegram.colored_button import styled_button
 from libs.telegram.llm_message import send_llm_text
 from libs.telegram.markdown_html import md_to_telegram_html
@@ -44,6 +48,7 @@ from libs.templates.claude_banners import (
     ErrorCategory,
     log_claude_error,
 )
+from libs.templates.content_filter import ContentFilterTemplates
 from libs.templates.flows import FlowPrompts
 
 logger = structlog.get_logger(__name__)
@@ -149,6 +154,31 @@ class BrainTurnDeps:
     target: DialogTarget
     dialog_key: int  # seam 2 (manager = telegram_id)
     output_language: str | None  # seam 3 (None = OUTPUT-LANGUAGE per UI lang)
+
+
+def register_content_rules(content_mw: ContentFilterMiddleware) -> None:
+    """Register the BrainDialogSG ContentRules (1d Task 15 / Gemini F4).
+
+    BOTH consumers (the potential producer and the lab dialog) call THIS —
+    the rule objects are built from the same libs templates, so they compare
+    EQUAL and `ContentFilterMiddleware.register` is an idempotent no-op on
+    the second caller. A differently-worded rule at a consumer would crash
+    startup with ValueError (deliberate — one contract, one wording)."""
+    busy = ContentRule(
+        allowed=frozenset(),
+        error_msg=ContentFilterTemplates.translation_in_progress,
+    )
+    open_rule = ContentRule(
+        allowed=frozenset({"text", "photo", "document"}),
+        error_msg=FlowPrompts.brain_send_file_or_text,
+    )
+    for state, rule in (
+        (BrainDialogSG.in_dialog, open_rule),
+        (BrainDialogSG.normalizing, busy),
+        (BrainDialogSG.committing, busy),
+    ):
+        assert state.state is not None
+        content_mw.register(state.state, rule)
 
 
 def _step_btn(action: FlowStepAction, label: str) -> InlineKeyboardButton:
@@ -384,6 +414,11 @@ async def _turn_task_body(
         # A marker-only reply (review [7]): an empty message would 400 —
         # fall back to the bare confirm question.
         body = FlowPrompts.confirm_question()
+    if is_confirm:
+        # 1d Task 15: the confirm BODY is the deterministic-commit payload
+        # (the lab composer posts it verbatim on ✅) — stashed alongside the
+        # toast/facts, same stale-overwrite semantics.
+        await deps.state.update_data(confirm_body=body)
     keyboard = _confirm_keyboard() if is_confirm else _cancel_keyboard()
     # Send + record ids BEFORE reopening input (review [9]): while the state is
     # still `normalizing` the manager is content-blocked, so the id append

@@ -29,7 +29,7 @@ _TTL: int = 604_800  # 7 days
 # A typo'd surface would silently split a manager's memory into two disjoint
 # namespaces (both normalizer providers must spell "norm" identically). A new
 # Claude surface = add its literal here.
-type Surface = Literal["qa", "norm"]
+type Surface = Literal["qa", "norm", "lab"]
 
 
 class RedisSessionStore:

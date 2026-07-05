@@ -1,0 +1,58 @@
+"""Lab dialog feature — `setup(container, content_mw)` builds the composer
+router (1d Task 15).
+
+C23 sanctioned deviation from the handlers.md checklist: NO
+`ManagerAccessMiddleware` / `PrivateChatFilter` — this is a GROUP surface;
+access = the board's `TopicGroupGuard` (operator whitelist + OWNER bypass),
+attached here exactly like the board router. Included AFTER the board router
+(PRIORITY) so board callbacks/files win first-match (C-Exec-7).
+"""
+
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
+
+from aiogram import Router
+
+from apps.lab.config import LabConfig
+from libs.middleware.feature.topic_group_guard import TopicGroupGuard
+
+if TYPE_CHECKING:
+    from dishka import AsyncContainer
+
+    from libs.middleware import ContentFilterMiddleware
+
+
+async def setup(
+    container: AsyncContainer,
+    content_mw: ContentFilterMiddleware | None = None,
+) -> Router:
+    # Lazy imports mirror the board feature (circular-import discipline).
+    from apps.lab.features.board import _make_is_allowed
+    from apps.lab.features.board.filters import LabGroupFilter
+    from apps.lab.features.dialog.handlers import create_lab_dialog_router
+
+    registry: dict[int, LabConfig] = await container.get(dict[int, LabConfig])
+
+    router = create_lab_dialog_router()  # name="lab_dialog"
+
+    group_filter = LabGroupFilter(frozenset(c.group_id for c in registry.values()))
+    router.message.filter(group_filter)
+    router.callback_query.filter(group_filter)
+
+    is_allowed = _make_is_allowed(container, registry)
+    for cfg in registry.values():
+        guard = TopicGroupGuard(
+            is_allowed, group_id=cfg.group_id, board_topic_id=cfg.board_topic_id
+        )
+        router.message.outer_middleware(guard)
+        router.callback_query.outer_middleware(guard)
+
+    if content_mw is not None:
+        # Gemini F4: the shared idempotent helper — the potential producer
+        # registers the SAME rule objects, so the second caller is a no-op.
+        from libs.flows.brain_dialog import register_content_rules
+
+        register_content_rules(content_mw)
+
+    return router

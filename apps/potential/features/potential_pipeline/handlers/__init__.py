@@ -273,20 +273,12 @@ def _register_text_states(content_mw: ContentFilterMiddleware) -> None:
         busy_rule,
     )
 
-    # 1c C8: the brain dialog accepts text + passport photo/scan while open;
-    # both model windows (streaming + post-✅ commit) stay content-blocked.
-    from libs.flows.brain_dialog import BrainDialogSG
-    from libs.templates.flows import FlowPrompts
+    # 1c C8 → 1d Task 15 (Gemini F4): the BrainDialogSG rules live in the
+    # ENGINE's shared idempotent helper — the lab dialog registers the same
+    # rule objects through it, so the second caller is a no-op.
+    from libs.flows.brain_dialog import register_content_rules
 
-    content_mw.register(
-        _state_key(BrainDialogSG.in_dialog),
-        ContentRule(
-            allowed=frozenset({"text", "photo", "document"}),
-            error_msg=FlowPrompts.brain_send_file_or_text,
-        ),
-    )
-    content_mw.register(_state_key(BrainDialogSG.normalizing), busy_rule)
-    content_mw.register(_state_key(BrainDialogSG.committing), busy_rule)
+    register_content_rules(content_mw)
 
 
 def register_all(

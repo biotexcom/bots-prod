@@ -14,7 +14,8 @@ if TYPE_CHECKING:
 
     from libs.middleware import ContentFilterMiddleware
 
-PRIORITY: dict[str, int] = {"lab_board": 0}
+# lab_dialog AFTER lab_board — board callbacks/files win first-match (1d).
+PRIORITY: dict[str, int] = {"lab_board": 0, "lab_dialog": 1}
 
 
 async def auto_discover(
