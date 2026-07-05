@@ -18,7 +18,7 @@ from apps.potential.repositories.passport_repo import (
     PassportRecord,
     PassportRepository,
 )
-from apps.potential.repositories.protocols import EventWriter
+from apps.potential.repositories.protocols import EventReader, EventWriter
 from apps.potential.services.identity_search import (
     IdentityCandidate,
     IdentitySearchService,
@@ -30,6 +30,7 @@ from libs.lab_link import LabDispatcher, LabNotLoadedError
 from libs.llm.mcp.registry import ToolContext, all_tools, clear_registry
 from libs.llm.mcp.server import build_assistant_server
 from libs.models.enums import Surface
+from libs.repositories.protocols import ManagerAuthChecker
 
 
 class _Mocks:
@@ -40,9 +41,11 @@ class _Mocks:
         self.labs = AsyncMock(spec=LabPartnersReader)
         self.identity = AsyncMock(spec=IdentitySearchService)
         self.events = AsyncMock()
+        self.event_reader = AsyncMock()
         self.setter = AsyncMock()
         self.dispatcher = AsyncMock()
         self.files = AsyncMock(spec=FilesRepository)
+        self.managers = AsyncMock()
 
 
 class _Deps(Provider):
@@ -86,6 +89,14 @@ class _Deps(Provider):
     def files(self) -> FilesRepository:
         return self._m.files  # type: ignore[no-any-return]
 
+    @provide(scope=Scope.REQUEST)
+    def event_reader(self) -> EventReader:
+        return self._m.event_reader  # type: ignore[no-any-return]
+
+    @provide(scope=Scope.REQUEST)
+    def managers(self) -> ManagerAuthChecker:
+        return self._m.managers  # type: ignore[no-any-return]
+
 
 def _passport_row(*, dob: date | None) -> PassportRecord:
     return PassportRecord(
@@ -125,6 +136,8 @@ def mocks() -> _Mocks:
     m.setter.set_program_type.return_value = True
     m.files.by_telegram_file_id.return_value = MagicMock(id=33)
     m.identity.search.return_value = []
+    m.managers.get_by_telegram_id.return_value = MagicMock(pseudonym="Дана")
+    m.event_reader.get_for_contact.return_value = []
     return m
 
 
@@ -875,3 +888,117 @@ async def test_close_refuses_when_nothing_to_close(
         {"contact_id": 101, "full_ru": "x", "full_uz": "y"}, _ctx(container)
     )
     assert "refused" in out["content"][0]["text"]
+
+
+# ---- 1d Task 12: deliver_to_topic + mark_messages_seen ------------------------
+
+
+def _lab_msg_event(ev_id: int, *, direction: str) -> Any:
+    from datetime import UTC, datetime
+
+    from apps.potential.models.candidate_event import CandidateEvent
+
+    return CandidateEvent(
+        id=ev_id,
+        contact_id=101,
+        event_type=EventType.LAB_MESSAGE,
+        payload={"direction": direction, "section": "analyses", "text_uz": "x"},
+        created_at=datetime(2026, 7, 5, tzinfo=UTC),
+        created_by=1,
+    )
+
+
+async def test_deliver_resolves_active_send_topic(
+    tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
+) -> None:
+    mocks.fetcher.fetch_card.return_value = _active_card()
+    mocks.dispatcher.deliver.return_value = 333
+    out = await tools["deliver_to_topic"].run(
+        {"contact_id": 101, "text_uz": "Qachon keladi?", "text_ru": "Когда?"},
+        _ctx(container),
+    )
+    assert "is_error" not in out, out
+    deliver_kwargs = mocks.dispatcher.deliver.await_args.kwargs
+    assert deliver_kwargs["lab_id"] == 1
+    assert deliver_kwargs["send_id"] == 9
+    payload = mocks.events.append.await_args.kwargs["payload"]
+    assert payload["direction"] == "manager"
+    assert payload["topic_message_id"] == 333
+    assert payload["text_uz"] == "Qachon keladi?"
+
+
+async def test_deliver_prefixes_manager_name(
+    tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
+) -> None:
+    mocks.fetcher.fetch_card.return_value = _active_card()
+    mocks.dispatcher.deliver.return_value = 333
+    await tools["deliver_to_topic"].run(
+        {"contact_id": 101, "text_uz": "Savol?"}, _ctx(container)
+    )
+    text = mocks.dispatcher.deliver.await_args.kwargs["text_uz"]
+    assert text.startswith("Дана:\n")  # the managers-row pseudonym
+
+
+async def test_deliver_general_needs_lab_id(
+    tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
+) -> None:
+    mocks.fetcher.fetch_card.return_value = _card(kind=TrackBStageKind.EMPTY)
+    out = await tools["deliver_to_topic"].run(
+        {"contact_id": 101, "text_uz": "Savol?"}, _ctx(container)
+    )
+    assert "refused" in out["content"][0]["text"]
+    assert "лаборатори" in out["content"][0]["text"]
+    mocks.dispatcher.deliver.assert_not_awaited()
+
+
+async def test_deliver_general_topic_writes_no_event(
+    tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
+) -> None:
+    # C26 (owner-accepted): general-topic Q&A is DELIVER-ONLY in 1г — a
+    # girl-less message has no event home (contact_id NOT NULL).
+    mocks.dispatcher.deliver.return_value = 334
+    out = await tools["deliver_to_topic"].run(
+        {"lab_id": 1, "text_uz": "Umumiy savol"}, _ctx(container)
+    )
+    assert "is_error" not in out, out
+    assert mocks.dispatcher.deliver.await_args.kwargs["send_id"] is None
+    mocks.events.append.assert_not_awaited()
+
+
+async def test_deliver_requires_confirmed(
+    tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
+) -> None:
+    out = await tools["deliver_to_topic"].run(
+        {"contact_id": 101, "text_uz": "Savol?"},
+        _ctx(container, confirmed=False),
+    )
+    assert out.get("is_error") is True
+    assert "not confirmed" in out["content"][0]["text"]
+
+
+async def test_mark_seen_writes_max_unseen(
+    tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
+) -> None:
+    mocks.event_reader.get_for_contact.return_value = [
+        _lab_msg_event(4, direction="lab"),
+        _lab_msg_event(7, direction="lab"),
+        _lab_msg_event(9, direction="manager"),
+    ]
+    out = await tools["mark_messages_seen"].run(
+        {"contact_id": 101}, _ctx(container, confirmed=False)
+    )
+    assert "is_error" not in out, out
+    kwargs = mocks.events.append.await_args.kwargs
+    assert kwargs["event_type"] == EventType.PARTNER_MESSAGES_SEEN
+    assert kwargs["payload"] == {"section": "analyses", "up_to_event_id": 7}
+
+
+async def test_mark_seen_noop_when_clean(
+    tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
+) -> None:
+    mocks.event_reader.get_for_contact.return_value = []
+    out = await tools["mark_messages_seen"].run(
+        {"contact_id": 101}, _ctx(container)
+    )
+    assert "no unread" in out["content"][0]["text"]
+    mocks.events.append.assert_not_awaited()

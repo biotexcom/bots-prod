@@ -22,11 +22,12 @@ from apps.potential.common.constants import DONOR_AGE_MAX_INCLUSIVE
 from apps.potential.models.enums import EventType, TrackBStageKind
 from apps.potential.repositories.lab_partners_reader import LabPartnersReader
 from apps.potential.repositories.passport_repo import DOC_TYPES, PassportRepository
-from apps.potential.repositories.protocols import EventWriter
+from apps.potential.repositories.protocols import EventReader, EventWriter
 from apps.potential.services.identity_search import IdentitySearchService
 from apps.potential.services.passport_service import PassportApplyService
 from apps.potential.services.protocols import CardFetcher, ProgramTypeSetter
 from apps.potential.services.track_state.effective_program import is_donor_rejected
+from apps.potential.services.track_state.fold import compute_unseen_lab_msgs
 from libs.core.timezone import business_today
 from libs.files.repo import FilesRepository
 from libs.lab_link import LabDispatcher, LabLinkProgram, LabNotLoadedError
@@ -39,6 +40,7 @@ from libs.llm.mcp.registry import (
 )
 from libs.models.age import age_from_dob
 from libs.models.enums import Surface
+from libs.repositories.protocols import ManagerAuthChecker
 
 logger = structlog.get_logger(__name__)
 
@@ -146,6 +148,35 @@ _CLOSE_SCHEMA: dict[str, Any] = {
         "full_uz": {"type": "string", "description": "the reason, Uzbek"},
     },
     "required": ["contact_id", "full_ru", "full_uz"],
+}
+
+_DELIVER_SCHEMA: dict[str, Any] = {
+    "type": "object",
+    "properties": {
+        "contact_id": {
+            "type": "integer",
+            "description": "the girl (omit for a general lab question)",
+        },
+        "lab_id": {
+            "type": "integer",
+            "description": "required when there is no girl / she has no send",
+        },
+        "text_uz": {"type": "string", "description": "the message, Uzbek"},
+        "text_ru": {
+            "type": "string",
+            "description": "the RU original (kept in the history)",
+        },
+    },
+    "required": ["text_uz"],
+}
+
+_SEEN_SCHEMA: dict[str, Any] = {
+    "type": "object",
+    "properties": {
+        "contact_id": {"type": "integer"},
+        "section": {"type": "string", "description": "defaults to analyses"},
+    },
+    "required": ["contact_id"],
 }
 
 _SEARCH_SCHEMA: dict[str, Any] = {
@@ -728,6 +759,144 @@ async def _run_close_send(args: dict[str, Any], ctx: ToolContext) -> ToolResult:
     return _text("closed: reasoned no-show recorded")
 
 
+def _latest_send_target(card: Any) -> tuple[int | None, int | None]:
+    """(send_id, lab_id) — the ACTIVE send first, else the newest SENT_TO_LAB
+    payload (a question may follow a closed round)."""
+    state = card.analyses
+    if state.kind is TrackBStageKind.ACTIVE and state.send_id is not None:
+        prev = _newest_send_payload(card.events, state.send_id)
+        if prev is not None:
+            return state.send_id, int(prev["lab_id"])
+    newest: dict[str, Any] | None = None
+    for ev in card.events:
+        if ev.event_type == EventType.SENT_TO_LAB:
+            newest = ev.payload
+    if newest is not None and newest.get("send_id") and newest.get("lab_id"):
+        return int(newest["send_id"]), int(newest["lab_id"])
+    return None, None
+
+
+async def _run_deliver_to_topic(args: dict[str, Any], ctx: ToolContext) -> ToolResult:
+    logger.info(
+        "producer_tool_deliver_started", manager_id=ctx.telegram_id, args=args
+    )
+    if (refusal := _not_confirmed(ctx, "deliver")) is not None:
+        return refusal
+    text_uz = str(args.get("text_uz", "") or "")
+    if not text_uz.strip():
+        return _error("error: text_uz is required — the message in Uzbek")
+    contact_raw = args.get("contact_id")
+    lab_raw = args.get("lab_id")
+    try:
+        contact_id = int(contact_raw) if contact_raw is not None else None
+        lab_id = int(lab_raw) if lab_raw is not None else None
+    except (ValueError, TypeError):
+        return _error("error: contact_id/lab_id must be integers")
+    async with ctx.container() as req:
+        send_id: int | None = None
+        if contact_id is not None:
+            fetcher = await req.get(CardFetcher)
+            card = await fetcher.fetch_card(
+                contact_id=contact_id, telegram_id=ctx.telegram_id
+            )
+            send_id, send_lab_id = _latest_send_target(card)
+            if send_lab_id is not None:
+                lab_id = send_lab_id
+        if lab_id is None:
+            logger.info(
+                "producer_tool_deliver_refused",
+                manager_id=ctx.telegram_id,
+                contact_id=contact_id,
+                reason="no send and no lab_id",
+            )
+            return _text(
+                "refused: девушка ещё не отправлялась — укажи лабораторию"
+            )
+        managers = await req.get(ManagerAuthChecker)
+        manager = await managers.get_by_telegram_id(ctx.telegram_id)
+        name = manager.pseudonym if manager is not None else str(ctx.telegram_id)
+        # Media are CODE-supplied (never model args): the dialog's LAST
+        # captured file rides along when the triggering turn carried one.
+        files: list[tuple[str, str]] = []
+        if ctx.file_id is not None:
+            kind = "photo" if ctx.file_kind == "photo" else "document"
+            files = [(ctx.file_id, kind)]
+        dispatcher = await req.get(LabDispatcher)
+        topic_message_id = await dispatcher.deliver(
+            lab_id=lab_id,
+            send_id=send_id,
+            text_uz=f"{name}:\n{text_uz}",
+            files=files,
+        )
+        if contact_id is not None:
+            events = await req.get(EventWriter)
+            await events.append(
+                contact_id=contact_id,
+                event_type=EventType.LAB_MESSAGE,
+                payload={
+                    "direction": "manager",
+                    "section": "analyses",
+                    "send_id": send_id,
+                    "lab_id": lab_id,
+                    "text_uz": text_uz,
+                    "text_ru": str(args.get("text_ru", "") or ""),
+                    "file_ids": [f for f, _k in files],
+                    # C12: the posted topic message id — the lab's native
+                    # reply resolves the Q↔A pair through it.
+                    "topic_message_id": topic_message_id,
+                },
+                created_by=ctx.telegram_id,
+            )
+        # else: general-topic Q&A is DELIVER-ONLY in 1г (C26, owner-accepted)
+        # — a girl-less message has no event home (contact_id NOT NULL).
+    logger.info(
+        "producer_tool_deliver_completed",
+        manager_id=ctx.telegram_id,
+        contact_id=contact_id,
+        lab_id=lab_id,
+        send_id=send_id,
+        topic_message_id=topic_message_id,
+    )
+    return _text(f"delivered: message_id={topic_message_id}")
+
+
+async def _run_mark_messages_seen(
+    args: dict[str, Any], ctx: ToolContext
+) -> ToolResult:
+    # NOT confirm-gated (§D-4.6): a read acknowledgement, not a write intent.
+    try:
+        contact_id = int(args["contact_id"])
+    except (KeyError, ValueError, TypeError):
+        return _error("error: contact_id must be an integer")
+    section = str(args.get("section", "analyses") or "analyses")
+    async with ctx.container() as req:
+        reader = await req.get(EventReader)
+        events = await reader.get_for_contact(contact_id)
+        if compute_unseen_lab_msgs(events, section=section) == 0:
+            return _text("no unread messages")
+        up_to = max(
+            ev.id
+            for ev in events
+            if ev.event_type == EventType.LAB_MESSAGE
+            and ev.payload.get("direction") == "lab"
+            and ev.payload.get("section") == section
+        )
+        writer = await req.get(EventWriter)
+        await writer.append(
+            contact_id=contact_id,
+            event_type=EventType.PARTNER_MESSAGES_SEEN,
+            payload={"section": section, "up_to_event_id": up_to},
+            created_by=ctx.telegram_id,
+        )
+    logger.info(
+        "producer_tool_mark_seen_completed",
+        manager_id=ctx.telegram_id,
+        contact_id=contact_id,
+        up_to_event_id=up_to,
+    )
+    return _text(f"marked seen up to event {up_to}")
+
+
 async def _run_search_identity(args: dict[str, Any], ctx: ToolContext) -> ToolResult:
     logger.info(
         "producer_tool_search_identity_started", manager_id=ctx.telegram_id, args=args
@@ -831,6 +1000,31 @@ def register() -> None:
             input_schema=_CLOSE_SCHEMA,
             roles=frozenset(),
             run=_run_close_send,
+            surfaces=manager_surface,
+        ),
+        AssistantTool(
+            name="deliver_to_topic",
+            description=(
+                "Post a message/question to the lab's topic in Uzbek (the "
+                "girl's topic when she has a send, else the general topic — "
+                "then lab_id is required). Use after the ✅ confirm. The last "
+                "dropped file rides along automatically."
+            ),
+            input_schema=_DELIVER_SCHEMA,
+            roles=frozenset(),
+            run=_run_deliver_to_topic,
+            surfaces=manager_surface,
+        ),
+        AssistantTool(
+            name="mark_messages_seen",
+            description=(
+                "Call after you surfaced the girl's unread lab messages to "
+                "the manager — clears her 💬 badge. Read acknowledgement, "
+                "no confirm needed."
+            ),
+            input_schema=_SEEN_SCHEMA,
+            roles=frozenset(),
+            run=_run_mark_messages_seen,
             surfaces=manager_surface,
         ),
         AssistantTool(
