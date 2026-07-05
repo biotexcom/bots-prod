@@ -79,5 +79,7 @@ Execute (see session order above); if you are reading this and WA1 is not execut
 timing changes · potential escalation · identity layer · WA3/WA4 · AWS→Hetzner.
 
 ## NOT DONE / residual (mandatory)
-- not audited at the 2026-07-05 format migration — the next stage end fills this honestly
-  (hook-enforced; see dev-hand-off §Integrity).
+- Design only — Plan BLOCKED on WA1 Execute (owner-locked session order); nothing built. Do NOT start
+  WA2 Plan until `whatsapp-intake` (WA1) is executed — WA2 builds on its artifacts.
+- Plan-level opens still unresolved (design-tagged): partial-index shape · card-name HTML-escape
+  helper · exact file/method names · timezone.md row for scheduled jobs.

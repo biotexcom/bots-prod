@@ -90,5 +90,8 @@ None flagged this stage. (Identity-layer and AWS→Hetzner are captured as separ
 rule/skill issues.)
 
 ## NOT DONE / residual (mandatory)
-- not audited at the 2026-07-05 format migration — the next stage end fills this honestly
-  (hook-enforced; see dev-hand-off §Integrity).
+- Design only — Plan / Execute / Post-work NOT started; nothing built.
+- Go-LIVE (not coding) BLOCKED on the owner's Meta track: Business Verification + fresh number +
+  display-name + `source_id→program` populated (runbook `2026-07-02-whatsapp-meta-setup-owner-checklist.md`).
+- Plan must still lock the «For Plan» list above (Meta Flows mechanics, webhook HMAC/wamid idempotency,
+  extraction repoint keeping Telegram green, mig 018 shape, first-card-open marker, reminder scheduler).

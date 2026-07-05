@@ -30,8 +30,9 @@ if printf '%s' "$CMD" | grep -qE 'git[[:space:]]+commit'; then
     # (diff-filter=AM) — they are covered by the citation-sweep check above.
     CHANGED=$(git -C "$ROOT" diff --cached --name-only --diff-filter=AM 2>/dev/null \
               | grep -E '^docs/development/handoff/.+\.md$' || true)
-    for F in $CHANGED; do
-      if ! git -C "$ROOT" show ":$F" 2>/dev/null | grep -qE '^## NOT DONE'; then
+    while IFS= read -r F; do
+      [ -n "$F" ] || continue
+      if ! git -C "$ROOT" show ":$F" 2>/dev/null | grep -qE '^## NOT DONE / residual'; then
         {
           echo "BLOCKED — hand-off '$F' has no '## NOT DONE / residual' section."
           echo "dev-hand-off §Integrity: list what was NOT done / not verified, or 'none — honestly'."
@@ -39,7 +40,7 @@ if printf '%s' "$CMD" | grep -qE 'git[[:space:]]+commit'; then
         } >&2
         exit 2
       fi
-    done
+    done <<< "$CHANGED"
   fi
 fi
 export LEDGER_GLOB='^docs/development/ledger\.md$'

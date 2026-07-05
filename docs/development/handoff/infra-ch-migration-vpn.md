@@ -64,5 +64,8 @@ Plan — invoke `dev-plan` → `docs/development/plans/2026-07-03-infra-ch-migra
 правил без согласия владельца.
 
 ## NOT DONE / residual (mandatory)
-- not audited at the 2026-07-05 format migration — the next stage end fills this honestly
-  (hook-enforced; see dev-hand-off §Integrity).
+- Design only — Plan onward NOT started; phase PARKED until the owner triggers it. Nothing built.
+- Owner-side unresolved: exact Swiss provider + VPN-VPS choice (design lists candidates, none picked);
+  the Claude-CLI-auth-on-CH-host risk is UNVERIFIED (historically broke — prove it at Plan/Execute).
+- This hand-off is Russian while dev artifacts are English-only (accumulator 📌, seen:1) — translate
+  on the next touch.

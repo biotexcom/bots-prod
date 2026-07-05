@@ -22,8 +22,8 @@ Noticed a broken / stale / contradictory / improvable rule, skill or command? Ap
 `docs/development/process-observations.md` THE MOMENT you notice it (format + triggers live in that
 file — never recall-at-end), and surface the stage's items in the hand-off's single
 **«⚠️ Owner — proposals»** block (each: what · re-run · harden). Weekly `/process-retro` turns the
-accumulator into evidence-backed proposals. Propose ONLY — apply nothing without the owner's
-explicit go; owner-authorized hardening of a skill/command runs via `/harden-skill <name>`.
+accumulator into evidence-backed proposals — the owner decides (the «owner-governed» prohibition
+above is the authority; not restated here). Owner-authorized hardening runs via `/harden-skill <name>`.
 
 ## Claude budget — bot surfaces (since 2026-06-15)
 Bot's Claude features (`claude -p` / Agent SDK — potential normalizer + QA assistant) bill from a SEPARATE **$200/mo credit (Max 20x, API rates)** — NOT the subscription weekly limit. Exhaustion stops the bot's Claude features till refresh (managers see «Лимит запросов»; bot keeps running). Any change raising per-question token draw → check the "Agent SDK" line in Usage after deploy (levers if burning fast: lean memory · extra-usage top-up · cap history length).

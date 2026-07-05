@@ -53,5 +53,11 @@ Plan — invoke `dev-plan` → `docs/development/plans/2026-07-03-cost-tracking-
 строится в конвейер-1а.
 
 ## NOT DONE / residual (mandatory)
-- not audited at the 2026-07-05 format migration — the next stage end fills this honestly
-  (hook-enforced; see dev-hand-off §Integrity).
+- Design only — Plan / Execute / Post-work NOT started; phase PARKED until the owner triggers it
+  (does not block conveyor-1). Nothing built: no migration, no code, no scheduler.
+- Depends on `llm_usage` (built in conveyor-1a, NOT here) — the per-call layer must exist before
+  Execute; verify it shipped before Plan.
+- CLAUDE.md budget line + `.claude/skills/cost-tracking/SKILL.md` text are owner-governed → deferred
+  to Execute with the owner's exact wording (not drafted here).
+- This hand-off is Russian while dev artifacts are English-only (accumulator 📌 «Russian hand-offs»,
+  seen:1) — translate on the next touch.
