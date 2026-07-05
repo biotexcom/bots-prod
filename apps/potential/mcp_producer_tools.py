@@ -140,6 +140,21 @@ def _error(text: str) -> ToolResult:
     return {"content": [{"type": "text", "text": text}], "is_error": True}
 
 
+def _not_confirmed(ctx: ToolContext, tool: str) -> ToolResult | None:
+    """№16a seatbelt: write tools run ONLY on the ✅ turn (the adapter sets
+    `confirmed=True` there and nowhere else). Applied FIRST in every writer."""
+    if not ctx.confirmed:
+        logger.info(
+            f"producer_tool_{tool}_refused",
+            manager_id=ctx.telegram_id,
+            reason="not confirmed",
+        )
+        return _error(
+            "error: not confirmed — present a confirm screen and wait for ✅"
+        )
+    return None
+
+
 def _parse_date(raw: object) -> date | None:
     if not raw:
         return None
@@ -172,6 +187,8 @@ async def _run_send_to_lab(args: dict[str, Any], ctx: ToolContext) -> ToolResult
     logger.info(
         "producer_tool_send_to_lab_started", manager_id=ctx.telegram_id, args=args
     )
+    if (refusal := _not_confirmed(ctx, "send_to_lab")) is not None:
+        return refusal
     try:
         contact_id = int(args["contact_id"])
         lab_id = int(args["lab_id"])
@@ -334,6 +351,8 @@ async def _run_link_by_passport(args: dict[str, Any], ctx: ToolContext) -> ToolR
     logger.info(
         "producer_tool_link_by_passport_started", manager_id=ctx.telegram_id, args=args
     )
+    if (refusal := _not_confirmed(ctx, "link_by_passport")) is not None:
+        return refusal
     if ctx.file_id is None:
         # design F4: the photo ref is CODE-supplied, never a model arg.
         return _text(
@@ -427,6 +446,8 @@ async def _run_set_switch_program(args: dict[str, Any], ctx: ToolContext) -> Too
         manager_id=ctx.telegram_id,
         args=args,
     )
+    if (refusal := _not_confirmed(ctx, "set_switch_program")) is not None:
+        return refusal
     try:
         contact_id = int(args["contact_id"])
         program = str(args["program"])

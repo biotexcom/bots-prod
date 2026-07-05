@@ -391,6 +391,8 @@ def create_producer_dialog_router() -> Router:
             container=app_container,
             surface=Surface.MANAGER_ANALYSES,
             file_id=(str(data["last_file_id"]) if data.get("last_file_id") else None),
+            # №16a: ONLY the ✅ turn unlocks the write tools.
+            confirmed=True,
         )
         deps = BrainTurnDeps(
             bot=bot,

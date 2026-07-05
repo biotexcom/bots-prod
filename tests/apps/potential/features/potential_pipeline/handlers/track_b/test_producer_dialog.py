@@ -353,6 +353,44 @@ async def test_confirm_snapshots_then_calls_confirm_turn(
     assert await outcome_ok() is True
 
 
+async def test_on_confirm_toolcontext_confirmed(
+    state: FSMContext, app_container: AsyncContainer
+) -> None:
+    # №16a: ONLY the ✅ turn's ToolContext carries confirmed=True — the write
+    # tools refuse on any other turn.
+    await _seed_entry(state, AsyncMock())
+    router = create_producer_dialog_router()
+    handler = _handler(router.callback_query, "on_confirm")
+    cb = _cb(msg_id=610)
+    async with app_container() as req:
+        with patch(f"{_MODULE}.confirm_turn", AsyncMock()) as confirm:
+            await handler(
+                cb,
+                state=state,
+                callback_answer=MagicMock(),
+                trainee=_manager_row(),
+                dishka_container=req,
+            )
+    assert confirm.await_args.kwargs["tool_context"].confirmed is True
+
+
+async def test_feed_input_toolcontext_not_confirmed(
+    state: FSMContext, app_container: AsyncContainer
+) -> None:
+    await _seed_entry(state, AsyncMock())
+    router = create_producer_dialog_router()
+    handler = _handler(router.message, "on_dialog_input")
+    async with app_container() as req:
+        with patch(f"{_MODULE}.feed_input", AsyncMock()) as feed:
+            await handler(
+                _msg(),
+                state=state,
+                trainee=_manager_row(),
+                dishka_container=req,
+            )
+    assert feed.await_args.kwargs["tool_context"].confirmed is False
+
+
 async def test_cancel_deletes_all_but_entry_and_rerenders_submenu(
     state: FSMContext, app_container: AsyncContainer, mocks: _Mocks
 ) -> None:

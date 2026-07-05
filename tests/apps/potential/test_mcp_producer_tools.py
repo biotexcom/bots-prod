@@ -144,7 +144,14 @@ def tools(container: AsyncContainer) -> dict[str, Any]:
     return {t.name: t for t in all_tools()}
 
 
-def _ctx(container: AsyncContainer, *, file_id: str | None = None) -> ToolContext:
+def _ctx(
+    container: AsyncContainer,
+    *,
+    file_id: str | None = None,
+    confirmed: bool = True,
+) -> ToolContext:
+    # confirmed=True default: these tests exercise the ✅-turn behaviour; the
+    # pre-✅ refusal has its own parametrized test below (№16a).
     return ToolContext(
         telegram_id=777,
         role=None,
@@ -152,6 +159,7 @@ def _ctx(container: AsyncContainer, *, file_id: str | None = None) -> ToolContex
         container=container,
         surface=Surface.MANAGER_ANALYSES,
         file_id=file_id,
+        confirmed=confirmed,
     )
 
 
@@ -638,3 +646,54 @@ def test_program_set_is_single_sourced() -> None:
     assert set(_PROGRAMS) == literal
     assert {p.value for p in ProgramType} == literal
     assert {p.value for p in LabProgram} == literal
+
+
+# ---- №16a (1d Task 2): write tools refuse BEFORE the ✅ turn -----------------
+
+
+async def test_send_to_lab_refuses_unconfirmed(
+    tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
+) -> None:
+    out = await tools["send_to_lab"].run(
+        _send_args(), _ctx(container, confirmed=False)
+    )
+    assert out.get("is_error") is True
+    assert "not confirmed" in out["content"][0]["text"]
+    mocks.dispatcher.create_send.assert_not_awaited()
+    mocks.events.append.assert_not_awaited()
+
+
+async def test_link_by_passport_refuses_unconfirmed(
+    tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
+) -> None:
+    out = await tools["link_by_passport"].run(
+        _link_args(), _ctx(container, file_id="tg-passport-1", confirmed=False)
+    )
+    assert out.get("is_error") is True
+    assert "not confirmed" in out["content"][0]["text"]
+    mocks.apply.apply.assert_not_awaited()
+
+
+async def test_set_switch_program_refuses_unconfirmed(
+    tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
+) -> None:
+    out = await tools["set_switch_program"].run(
+        {"contact_id": 101, "program": "surrogate"},
+        _ctx(container, confirmed=False),
+    )
+    assert out.get("is_error") is True
+    assert "not confirmed" in out["content"][0]["text"]
+    mocks.setter.set_program_type.assert_not_awaited()
+
+
+async def test_search_identity_is_not_confirm_gated(
+    tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
+) -> None:
+    # Read-only tools run mid-dialog by design — the ladder search happens
+    # BEFORE any confirm screen exists.
+    out = await tools["search_identity"].run(
+        {"contact_id": 101, "passport_no": "AB1234567"},
+        _ctx(container, confirmed=False),
+    )
+    assert "is_error" not in out
+    mocks.identity.search.assert_awaited_once()

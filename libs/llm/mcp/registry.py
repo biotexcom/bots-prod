@@ -65,6 +65,10 @@ class ToolContext:
     # seam — deterministic, never a model arg. `read_file` resolves the FileRef
     # (the files-row lookup, 1a §4.1/D1) by it; other surfaces leave it None.
     file_id: str | None = None
+    # №16a seatbelt: True ONLY on the ✅ (CONFIRMED) turn — the adapter sets it
+    # there and nowhere else, so a write tool called mid-dialog (before the
+    # manager confirmed) refuses in CODE, not just in the brain's text rules.
+    confirmed: bool = False
 
 
 type ToolRun = Callable[[dict[str, Any], ToolContext], Awaitable[ToolResult]]
