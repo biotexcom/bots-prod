@@ -28,3 +28,14 @@ def test_potential_never_imports_apps_lab() -> None:
         if "apps.lab" in p.read_text(encoding="utf-8")
     ]
     assert hits == []
+
+
+def test_lab_never_imports_apps_potential() -> None:
+    # 1d Task 6: the lab consumes ONLY the libs.lab_link names — the reverse
+    # sink port must not tempt a direct apps.potential import.
+    hits = [
+        p
+        for p in Path("apps/lab").rglob("*.py")
+        if "apps.potential" in p.read_text(encoding="utf-8")
+    ]
+    assert hits == []

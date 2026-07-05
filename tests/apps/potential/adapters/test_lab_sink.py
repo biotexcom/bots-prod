@@ -1,0 +1,160 @@
+"""EventCandidateLabSink — the potential-side adapter of the reverse port
+(1d §D-4.1): real-DB event writes, C17 idempotency, C12 reply pairing."""
+
+from __future__ import annotations
+
+from datetime import date
+
+import asyncpg
+import pytest
+from structlog.testing import capture_logs
+
+from apps.potential.adapters.lab_sink import EventCandidateLabSink
+from apps.potential.models.enums import EventType
+from apps.potential.repositories.candidate_events_repo import (
+    CandidateEventsRepository,
+)
+from db.migrate import run_migrations
+from tests.conftest import create_test_contact_pg
+
+pytestmark = [pytest.mark.asyncio(loop_scope="session")]
+
+
+async def _seed_contact(pool: asyncpg.Pool) -> int:
+    await run_migrations(pool)
+    contact = await create_test_contact_pg(pool, name="Sink Girl")
+    return contact.id
+
+
+async def _events_of(
+    pool: asyncpg.Pool, contact_id: int, event_type: EventType
+) -> list:  # type: ignore[type-arg]
+    evs = await CandidateEventsRepository(pool).get_for_contact(contact_id)
+    return [e for e in evs if e.event_type == event_type]
+
+
+async def test_lab_came_writes_event(
+    test_pool: asyncpg.Pool,
+    cleanup_pg: None,
+) -> None:
+    cid = await _seed_contact(test_pool)
+    sink = EventCandidateLabSink(test_pool)
+
+    await sink.lab_came(contact_id=cid, send_id=5, came_on=date(2026, 7, 6))
+
+    came = await _events_of(test_pool, cid, EventType.LAB_CAME)
+    assert len(came) == 1
+    assert came[0].payload == {"send_id": 5, "came_on": "2026-07-06"}
+
+
+async def test_double_write_skipped_idempotent(
+    test_pool: asyncpg.Pool,
+    cleanup_pg: None,
+) -> None:
+    # C17: a poller replay re-reports the same milestone — one row only.
+    cid = await _seed_contact(test_pool)
+    sink = EventCandidateLabSink(test_pool)
+
+    await sink.lab_came(contact_id=cid, send_id=5, came_on=date(2026, 7, 6))
+    with capture_logs() as logs:
+        await sink.lab_came(contact_id=cid, send_id=5, came_on=date(2026, 7, 6))
+
+    came = await _events_of(test_pool, cid, EventType.LAB_CAME)
+    assert len(came) == 1
+    assert any(e["event"] == "lab_sink_skipped_duplicate" for e in logs)
+
+
+async def test_no_show_and_collected_write_events(
+    test_pool: asyncpg.Pool,
+    cleanup_pg: None,
+) -> None:
+    cid = await _seed_contact(test_pool)
+    sink = EventCandidateLabSink(test_pool)
+
+    await sink.lab_no_show(contact_id=cid, send_id=5, on_date=date(2026, 7, 7))
+    await sink.analyses_collected(
+        contact_id=cid,
+        send_id=5,
+        collected_on=date(2026, 7, 8),
+        deviations=[
+            {
+                "panel_item": "tsh",
+                "name": "ТТГ",
+                "value": "9.1",
+                "unit": "мкМЕ/мл",
+                "reference": "0.4–4.0",
+                "flag": "above",
+            }
+        ],
+    )
+
+    no_show = await _events_of(test_pool, cid, EventType.LAB_NO_SHOW)
+    assert no_show[0].payload == {"send_id": 5, "on_date": "2026-07-07"}
+    collected = await _events_of(test_pool, cid, EventType.ANALYSES_COLLECTED)
+    assert collected[0].payload["collected_on"] == "2026-07-08"
+    assert collected[0].payload["deviations"][0]["flag"] == "above"
+
+
+async def test_lab_message_resolves_reply_event(
+    test_pool: asyncpg.Pool,
+    cleanup_pg: None,
+) -> None:
+    # C12: the lab's native reply pairs to the manager's question through the
+    # posted topic message_id recorded by deliver_to_topic.
+    cid = await _seed_contact(test_pool)
+    repo = CandidateEventsRepository(test_pool)
+    question_id = await repo.append(
+        contact_id=cid,
+        event_type=EventType.LAB_MESSAGE,
+        payload={
+            "direction": "manager",
+            "section": "analyses",
+            "send_id": 5,
+            "text_uz": "Savol?",
+            "topic_message_id": 333,
+        },
+        created_by=77,
+    )
+    sink = EventCandidateLabSink(test_pool)
+
+    await sink.lab_message(
+        contact_id=cid,
+        send_id=5,
+        text_uz="Javob",
+        text_ru="Ответ",
+        file_ids=[],
+        reply_to_message_id=333,
+        created_by=9,
+    )
+
+    lab_msgs = [
+        e
+        for e in await _events_of(test_pool, cid, EventType.LAB_MESSAGE)
+        if e.payload.get("direction") == "lab"
+    ]
+    assert len(lab_msgs) == 1
+    assert lab_msgs[0].payload["reply_to_event_id"] == question_id
+    assert lab_msgs[0].payload["section"] == "analyses"
+    assert lab_msgs[0].created_by == 9
+
+
+async def test_lab_message_no_reply_is_free_note(
+    test_pool: asyncpg.Pool,
+    cleanup_pg: None,
+) -> None:
+    cid = await _seed_contact(test_pool)
+    sink = EventCandidateLabSink(test_pool)
+
+    await sink.lab_message(
+        contact_id=cid,
+        send_id=None,
+        text_uz="Eslatma",
+        text_ru="Заметка",
+        file_ids=["f-1"],
+    )
+
+    lab_msgs = await _events_of(test_pool, cid, EventType.LAB_MESSAGE)
+    assert len(lab_msgs) == 1
+    assert "reply_to_event_id" not in lab_msgs[0].payload
+    assert lab_msgs[0].payload["file_ids"] == ["f-1"]
+    assert lab_msgs[0].payload["send_id"] is None

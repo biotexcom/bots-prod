@@ -27,3 +27,35 @@ class LabDispatcher(Protocol):
         appointment_date: date,
         note_uz: str = "",
     ) -> int: ...
+
+
+class CandidateLabSink(Protocol):
+    """REVERSE port (1d §D-4.1): the lab side reports milestones back into
+    the girl's event history without importing the potential domain. Sink
+    failures must never break the lab UI — callers catch + page the topic."""
+
+    async def lab_came(
+        self, *, contact_id: int, send_id: int, came_on: date
+    ) -> None: ...
+    async def lab_no_show(
+        self, *, contact_id: int, send_id: int, on_date: date
+    ) -> None: ...
+    async def analyses_collected(
+        self,
+        *,
+        contact_id: int,
+        send_id: int,
+        collected_on: date,
+        deviations: list[dict[str, str]],
+    ) -> None: ...
+    async def lab_message(
+        self,
+        *,
+        contact_id: int,
+        send_id: int | None,
+        text_uz: str,
+        text_ru: str,
+        file_ids: list[str],
+        reply_to_message_id: int | None = None,
+        created_by: int = 0,
+    ) -> None: ...

@@ -1,0 +1,187 @@
+"""EventCandidateLabSink — the potential-side adapter of the reverse
+`CandidateLabSink` port (1d §D-4.1).
+
+Writes `candidate_events` rows directly (append-only, `$1` params).
+Idempotency per C17: milestone events (came / no-show / collected) are
+SELECT-then-skip keyed on `(contact_id, event_type, payload->>'send_id')` —
+the lab poller's replay window is seconds-rare and single-process, so no
+unique index is needed. Q&A pairing per C12: a lab reply resolves its
+`reply_to_event_id` through the manager question's `topic_message_id`.
+"""
+
+from __future__ import annotations
+
+from datetime import date
+from typing import Any
+
+import asyncpg
+import structlog
+
+from apps.potential.models.enums import EventType
+
+logger = structlog.get_logger(__name__)
+
+
+class EventCandidateLabSink:
+    __slots__ = ("_pool",)
+
+    def __init__(self, pool: asyncpg.Pool) -> None:
+        self._pool = pool
+
+    async def _milestone_exists(
+        self, contact_id: int, event_type: EventType, send_id: int
+    ) -> bool:
+        row = await self._pool.fetchval(
+            """
+            SELECT id FROM call_bot.candidate_events
+            WHERE contact_id = $1 AND event_type = $2
+              AND payload->>'send_id' = $3
+            LIMIT 1
+            """,
+            contact_id,
+            event_type.value,
+            str(send_id),
+        )
+        return row is not None
+
+    async def _append(
+        self,
+        *,
+        contact_id: int,
+        event_type: EventType,
+        payload: dict[str, Any],
+        created_by: int,
+        send_id: int | None,
+    ) -> None:
+        await self._pool.execute(
+            """
+            INSERT INTO call_bot.candidate_events
+                (contact_id, event_type, payload, created_by)
+            VALUES ($1, $2, $3, $4)
+            """,
+            contact_id,
+            event_type.value,
+            payload,
+            created_by,
+        )
+        logger.info(
+            "lab_sink_event_written",
+            contact_id=contact_id,
+            send_id=send_id,
+            event_type=event_type.value,
+        )
+
+    async def _write_milestone(
+        self,
+        *,
+        contact_id: int,
+        event_type: EventType,
+        send_id: int,
+        payload: dict[str, Any],
+    ) -> None:
+        if await self._milestone_exists(contact_id, event_type, send_id):
+            logger.info(
+                "lab_sink_skipped_duplicate",
+                contact_id=contact_id,
+                send_id=send_id,
+                event_type=event_type.value,
+            )
+            return
+        await self._append(
+            contact_id=contact_id,
+            event_type=event_type,
+            payload=payload,
+            created_by=0,
+            send_id=send_id,
+        )
+
+    async def lab_came(
+        self, *, contact_id: int, send_id: int, came_on: date
+    ) -> None:
+        await self._write_milestone(
+            contact_id=contact_id,
+            event_type=EventType.LAB_CAME,
+            send_id=send_id,
+            payload={"send_id": send_id, "came_on": came_on.isoformat()},
+        )
+
+    async def lab_no_show(
+        self, *, contact_id: int, send_id: int, on_date: date
+    ) -> None:
+        await self._write_milestone(
+            contact_id=contact_id,
+            event_type=EventType.LAB_NO_SHOW,
+            send_id=send_id,
+            payload={"send_id": send_id, "on_date": on_date.isoformat()},
+        )
+
+    async def analyses_collected(
+        self,
+        *,
+        contact_id: int,
+        send_id: int,
+        collected_on: date,
+        deviations: list[dict[str, str]],
+    ) -> None:
+        await self._write_milestone(
+            contact_id=contact_id,
+            event_type=EventType.ANALYSES_COLLECTED,
+            send_id=send_id,
+            payload={
+                "send_id": send_id,
+                "collected_on": collected_on.isoformat(),
+                "deviations": deviations,
+            },
+        )
+
+    async def _resolve_reply_event_id(
+        self, contact_id: int, topic_message_id: int
+    ) -> int | None:
+        # C12: one SELECT over the contact's manager-direction messages —
+        # a per-contact slice, cheap on the partner-msgs partial index.
+        return await self._pool.fetchval(
+            """
+            SELECT id FROM call_bot.candidate_events
+            WHERE contact_id = $1 AND event_type = $2
+              AND payload->>'direction' = 'manager'
+              AND payload->>'topic_message_id' = $3
+            ORDER BY id DESC
+            LIMIT 1
+            """,
+            contact_id,
+            EventType.LAB_MESSAGE.value,
+            str(topic_message_id),
+        )
+
+    async def lab_message(
+        self,
+        *,
+        contact_id: int,
+        send_id: int | None,
+        text_uz: str,
+        text_ru: str,
+        file_ids: list[str],
+        reply_to_message_id: int | None = None,
+        created_by: int = 0,
+    ) -> None:
+        payload: dict[str, Any] = {
+            "send_id": send_id,
+            "direction": "lab",
+            "section": "analyses",
+            "text_uz": text_uz,
+            "text_ru": text_ru,
+            "file_ids": file_ids,
+        }
+        if reply_to_message_id is not None:
+            reply_event_id = await self._resolve_reply_event_id(
+                contact_id, reply_to_message_id
+            )
+            if reply_event_id is not None:
+                payload["reply_to_event_id"] = reply_event_id
+        await self._append(
+            contact_id=contact_id,
+            event_type=EventType.LAB_MESSAGE,
+            payload=payload,
+            created_by=created_by,
+            send_id=send_id,
+        )
