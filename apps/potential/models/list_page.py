@@ -67,6 +67,8 @@ class CandidateRow:
     doctor_1st: Doctor1stState = field(default_factory=Doctor1stState)
     doctor_2nd: Doctor2ndState = field(default_factory=Doctor2ndState)
     treatment: TreatmentState = field(default_factory=TreatmentState)
+    # 1d §D-4.8: unread lab messages (💬 suffix on the list row) — fold-derived.
+    unseen_lab_msgs: int = 0
 
 
 @dataclass(frozen=True, slots=True)

@@ -22,8 +22,9 @@ from apps.potential.models.analyses_state import AnalysesState
 from apps.potential.models.candidate_event import CandidateEvent
 from apps.potential.models.doctor_1st_state import Doctor1stState
 from apps.potential.models.doctor_2nd_state import Doctor2ndState
-from apps.potential.models.enums import CardMode, PriorityGroup
+from apps.potential.models.enums import CardMode, EventType, PriorityGroup
 from apps.potential.models.list_page import CandidateRow, ContactRow
+from apps.potential.models.pending_identity import PendingIdentity
 from apps.potential.models.track_state import (
     CokeState,
     DifTrackState,
@@ -71,6 +72,63 @@ class FoldedStates:
     doctor_1st: Doctor1stState
     doctor_2nd: Doctor2ndState
     treatment: TreatmentState
+    # 1d read-models (§D-4.8/§D-4.3) — pure folds, restart-proof: the 💬
+    # unread-from-lab count and the ⚠️ same-girl-question-pending flag.
+    unseen_lab_msgs: int = 0
+    pending_identity: PendingIdentity | None = None
+
+
+def compute_unseen_lab_msgs(
+    events: list[CandidateEvent], *, section: str = "analyses"
+) -> int:
+    """Count LAB_MESSAGE(direction="lab") rows newer than the latest
+    PARTNER_MESSAGES_SEEN marker (§D-4.8). `section` keys both sides so
+    Conveyor-2 (doctor) reuses the model with its own slice."""
+    seen_up_to = 0
+    for ev in events:
+        if (
+            ev.event_type == EventType.PARTNER_MESSAGES_SEEN
+            and ev.payload.get("section") == section
+        ):
+            try:
+                seen_up_to = max(seen_up_to, int(ev.payload["up_to_event_id"]))
+            except (KeyError, TypeError, ValueError):
+                continue
+    return sum(
+        1
+        for ev in events
+        if ev.event_type == EventType.LAB_MESSAGE
+        and ev.payload.get("direction") == "lab"
+        and ev.payload.get("section") == section
+        and ev.id > seen_up_to
+    )
+
+
+def compute_pending_identity(
+    events: list[CandidateEvent],
+) -> PendingIdentity | None:
+    """The LAST IDENTITY_CHECK_PENDING not yet answered by a NEWER
+    CONTACT_LINK_SUSPECTED for the same pair (§D-4.3 — confirmed True or
+    False both clear the question)."""
+    pending: tuple[int, PendingIdentity] | None = None
+    for ev in events:
+        if ev.event_type == EventType.IDENTITY_CHECK_PENDING:
+            try:
+                other = int(ev.payload["other_contact_id"])
+            except (KeyError, TypeError, ValueError):
+                continue
+            matched = tuple(
+                str(k) for k in ev.payload.get("matched_on") or []
+            )
+            pending = (ev.id, PendingIdentity(other_contact_id=other, matched_on=matched))
+        elif (
+            ev.event_type == EventType.CONTACT_LINK_SUSPECTED
+            and pending is not None
+            and ev.id > pending[0]
+            and ev.payload.get("other_contact_id") == pending[1].other_contact_id
+        ):
+            pending = None
+    return pending[1] if pending is not None else None
 
 
 def fold_card_states(
@@ -103,6 +161,8 @@ def fold_card_states(
         doctor_1st=doctor_1st,
         doctor_2nd=doctor_2nd,
         treatment=treatment,
+        unseen_lab_msgs=compute_unseen_lab_msgs(events),
+        pending_identity=compute_pending_identity(events),
     )
 
 
@@ -135,6 +195,7 @@ def build_candidate_row(
         doctor_2nd=f.doctor_2nd,
         treatment=f.treatment,
         effective_program=compute_effective_program(contact.program_type, events),
+        unseen_lab_msgs=f.unseen_lab_msgs,
     )
     group = compute_priority_group(base)
     with_group = copy.replace(base, priority_group=group)

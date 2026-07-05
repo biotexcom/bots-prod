@@ -83,4 +83,6 @@ class TraineeCardService:
             final=f.final,
             mode=f.mode,
             finale_preconditions=finale_preconditions,
+            unseen_lab_msgs=f.unseen_lab_msgs,
+            pending_identity=f.pending_identity,
         )
