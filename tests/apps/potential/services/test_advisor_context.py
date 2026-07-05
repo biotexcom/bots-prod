@@ -424,6 +424,11 @@ def test_render_event_never_crashes(
     # start_cli_normalization and would brick the flow.
     line = _render_event(_event(event_type=event_type, payload=payload))
     assert line.startswith("2026-05-20 — ")
+    if event_type is EventType.PARTNER_MESSAGES_SEEN:
+        # 1d §D-4.4: the read-marker deliberately renders an EMPTY body —
+        # build_advisor_context filters it out (test_partner_messages_seen_
+        # hidden); every other event still degrades to a non-empty line.
+        return
     assert len(line) > len("2026-05-20 — ")
 
 
