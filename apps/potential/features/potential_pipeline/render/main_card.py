@@ -317,6 +317,38 @@ def build_main_card_keyboard(
 
     return_btn, archive_btn = _archive_callback_buttons(card)
 
+    if mode == CardMode.AGE_STOP:
+        # §D-4.13/C11: dispatch-shaped buttons render red (the click pops the
+        # explanation); archive + return + back + edit stay normal.
+        rows_stop: list[list[InlineKeyboardButton]] = [
+            _row(
+                _styled_track_btn(_track_a_label(), CardAction.PERIOD_MENU, "danger"),
+                _styled_track_btn(_track_b_label(), CardAction.ANALYSES_MENU, "danger"),
+            ),
+            _row(
+                _styled_track_btn(
+                    MainCardTemplates.btn_other(), CardAction.OTHER, "danger"
+                ),
+                _styled_track_btn(
+                    MainCardTemplates.btn_dif(), CardAction.DIF, "danger"
+                ),
+            ),
+            _row(
+                _styled_track_btn(
+                    MainCardTemplates.btn_final(), CardAction.FLIGHT, "danger"
+                ),
+                edit_btn,
+            ),
+            _row(return_btn, archive_btn),
+            _row(
+                back_btn,
+                _styled_track_btn(
+                    MainCardTemplates.btn_transfer(), CardAction.TRANSFER, "danger"
+                ),
+            ),
+        ]
+        return InlineKeyboardMarkup(inline_keyboard=[r for r in rows_stop if r])
+
     active_count = count_active_actions(card)
     track_a_label = _track_a_label()
     track_b_label = _track_b_label()

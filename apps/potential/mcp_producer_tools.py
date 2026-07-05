@@ -18,7 +18,10 @@ from typing import Any, get_args
 
 import structlog
 
-from apps.potential.common.constants import DONOR_AGE_MAX_INCLUSIVE
+from apps.potential.common.constants import (
+    DONOR_AGE_MAX_INCLUSIVE,
+    SURROGATE_AGE_MAX_INCLUSIVE,
+)
 from apps.potential.models.enums import EventType, TrackBStageKind
 from apps.potential.repositories.lab_partners_reader import LabPartnersReader
 from apps.potential.repositories.passport_repo import DOC_TYPES, PassportRepository
@@ -248,6 +251,15 @@ def _donor_rejected_blocked(events: object) -> str | None:
     return None
 
 
+def _age_blocked(dob: date | None, contact_age: int | None) -> str | None:
+    """§D-4.13: ANY program dispatch refuses past 40 — display-age equivalent
+    (passport DOB via age_from_dob first, else the stored anketa age)."""
+    age = age_from_dob(dob, today=business_today()) if dob is not None else contact_age
+    if age is not None and age > SURROGATE_AGE_MAX_INCLUSIVE:
+        return f"программы недоступны — ей {age}"
+    return None
+
+
 def _donor_age_blocked(dob: date | None, contact_age: int | None) -> str | None:
     """The AUTHORITATIVE donor gate (design §4.5): passport DOB when present,
     else the stored anketa age. Returns the refusal reason or None."""
@@ -318,6 +330,15 @@ async def _run_send_to_lab(args: dict[str, Any], ctx: ToolContext) -> ToolResult
                 reason=reason,
             )
             return _text(f"refused: {reason}")
+        age_block = _age_blocked(row.dob, card.contact.age)
+        if age_block is not None:
+            logger.info(
+                "producer_tool_send_to_lab_refused",
+                manager_id=ctx.telegram_id,
+                contact_id=contact_id,
+                reason=age_block,
+            )
+            return _text(f"refused: {age_block}")
         if program in _DONOR_PROGRAMS:
             block = _donor_rejected_blocked(card.events) or _donor_age_blocked(
                 row.dob, card.contact.age
@@ -534,13 +555,24 @@ async def _run_set_switch_program(args: dict[str, Any], ctx: ToolContext) -> Too
         # must never be PERSISTED by set_program_type.
         return _error(f"error: unknown program {program!r} — one of {_PROGRAMS}")
     async with ctx.container() as req:
-        if program in _DONOR_PROGRAMS:
-            passports = await req.get(PassportRepository)
-            latest = await passports.latest_for_contact(contact_id)
-            fetcher = await req.get(CardFetcher)
-            card = await fetcher.fetch_card(
-                contact_id=contact_id, telegram_id=ctx.telegram_id
+        passports = await req.get(PassportRepository)
+        latest = await passports.latest_for_contact(contact_id)
+        fetcher = await req.get(CardFetcher)
+        card = await fetcher.fetch_card(
+            contact_id=contact_id, telegram_id=ctx.telegram_id
+        )
+        age_block = _age_blocked(
+            latest.dob if latest is not None else None, card.contact.age
+        )
+        if age_block is not None:
+            logger.info(
+                "producer_tool_set_switch_program_refused",
+                manager_id=ctx.telegram_id,
+                contact_id=contact_id,
+                reason=age_block,
             )
+            return _text(f"refused: {age_block}")
+        if program in _DONOR_PROGRAMS:
             reason = _donor_rejected_blocked(card.events) or _donor_age_blocked(
                 latest.dob if latest is not None else None, card.contact.age
             )
@@ -638,6 +670,16 @@ async def _run_reschedule_send(args: dict[str, Any], ctx: ToolContext) -> ToolRe
         row = await passports.get(passport_id)
         if row is None or row.contact_id != contact_id:
             return _text(f"refused: passport {passport_id} unavailable")
+        age_block = _age_blocked(row.dob, card.contact.age)
+        if age_block is not None:
+            # §D-4.13 names reschedule_send explicitly — it re-dispatches.
+            logger.info(
+                "producer_tool_reschedule_send_refused",
+                manager_id=ctx.telegram_id,
+                contact_id=contact_id,
+                reason=age_block,
+            )
+            return _text(f"refused: {age_block}")
         dispatcher = await req.get(LabDispatcher)
         await dispatcher.cancel_send(state.send_id, reason="rescheduled")
         try:

@@ -135,17 +135,19 @@ def fold_card_states(
     events: list[CandidateEvent],
     *,
     now: date,
+    age: int | None = None,
 ) -> FoldedStates:
     """Fold all track states: 4 common tracks + 4 per-stage Track B boxes.
 
     Order matters: `compute_card_mode` reads the four track states + finality.
+    `age` (C10): supplied only by the card service — the list path has no DOB.
     """
     period = compute_period(events, now=now)
     coke = compute_coke(events, now=now)
     track_c = compute_track_c(events, now=now)
     track_d = compute_track_d(events)
     final = compute_finality(events)
-    mode = compute_card_mode(events, (period, coke, track_c), final)
+    mode = compute_card_mode(events, (period, coke, track_c), final, age=age)
     analyses = compute_analyses(events, now=now)
     doctor_1st = compute_doctor_1st(events, now=now)
     doctor_2nd = compute_doctor_2nd(events, now=now)

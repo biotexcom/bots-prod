@@ -85,7 +85,11 @@ def test_read_file_registered_for_manager_analyses() -> None:
 
     import libs.llm.mcp.tools.read_file as rf
 
-    importlib.reload(rf)  # re-register after another test's clear_registry()
+    # clear THEN reload (the sibling tests' pattern) — a bare reload is
+    # collection-order-dependent: it crashes with "already registered" when
+    # no earlier test on this worker cleared the registry.
+    clear_registry()
+    importlib.reload(rf)
     from libs.llm.mcp.registry import all_tools
 
     tool = next(t for t in all_tools() if t.name == "read_file")

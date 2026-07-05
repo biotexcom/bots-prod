@@ -143,6 +143,14 @@ class MainCardTemplates:
         )
 
     @staticmethod
+    def popup_age_stop(age: int) -> str:
+        # 1d §D-4.13: display-age > 40 — programs are closed; only Архив.
+        return _t(
+            ru=f"Ей {age} — программы недоступны",
+            uz=f"U {age} yoshda — dasturlar mavjud emas",
+        )
+
+    @staticmethod
     def popup_doctor_rejected() -> str:
         return _t(
             ru="⚠️ Врач отказал — действия заблокированы",

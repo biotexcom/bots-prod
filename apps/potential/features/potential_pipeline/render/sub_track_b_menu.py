@@ -38,6 +38,7 @@ from apps.potential.features.potential_pipeline.templates.track_b_menu import (
 from apps.potential.models.card_data import PotentialCardData
 from apps.potential.models.enums import TrackBStageKind
 from libs.core.timezone import business_today
+from libs.models.age import display_age
 from libs.telegram.colored_button import ButtonStyle, styled_button
 from libs.telegram.edit_message import edit_message
 
@@ -111,7 +112,7 @@ def build_sub_track_b_menu_keyboard(
     doctor_2nd_btn = styled_button(
         TrackBMenuTemplates.btn_doctor_2nd(),
         AnalysesMenuSub(action=AnalysesMenuAction.DOCTOR_2ND).pack(),
-        style=_doctor_2nd_btn_style(card.doctor_2nd.kind, card.contact.age),
+        style=_doctor_2nd_btn_style(card.doctor_2nd.kind, display_age(card.contact)),
     )
     back_btn = styled_button(
         TrackBMenuTemplates.btn_back(),

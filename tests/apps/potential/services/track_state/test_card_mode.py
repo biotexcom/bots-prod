@@ -96,3 +96,29 @@ def test_all_final_statuses_map_to_exactly_one_mode(status: FinalStatus) -> None
     final = FinalState(status=status, at=date(2026, 4, 21))
     mode = compute_card_mode([], EMPTY_TRACKS, final)
     assert mode in CardMode
+
+
+# ---- 1d Task 16: AGE_STOP (surrogate > 40 — §D-4.13) --------------------------
+
+
+def test_age_stop_mode_over_40() -> None:
+    assert (
+        compute_card_mode([], EMPTY_TRACKS, None, age=42) == CardMode.AGE_STOP
+    )
+
+
+def test_age_none_keeps_normal() -> None:
+    # The list path (ContactRow — no age/DOB) leaves the kwarg off (C10).
+    assert compute_card_mode([], EMPTY_TRACKS, None, age=None) == CardMode.NORMAL
+
+
+def test_age_40_inclusive_allowed() -> None:
+    assert compute_card_mode([], EMPTY_TRACKS, None, age=40) == CardMode.NORMAL
+
+
+def test_rejected_precedence_over_age() -> None:
+    # §D-5.11: REJECTED wins — prevents mode flapping on a rejected 41yo.
+    events = [_ev(EventType.CONTACT_REJECTED)]
+    assert (
+        compute_card_mode(events, EMPTY_TRACKS, None, age=42) == CardMode.REJECTED
+    )

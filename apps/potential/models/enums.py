@@ -134,6 +134,9 @@ class CardMode(StrEnum):
     OTHER_ACTIVE = "other_active"
     REJECTED = "rejected"
     IN_PROGRAM = "in_program"
+    # 1d §D-4.13: display-age > 40 — dispatch actions blocked, ONLY Архив
+    # alive; render/derive-level (fixing the DOB lifts it instantly).
+    AGE_STOP = "age_stop"
 
 
 class ReasonCode(StrEnum):

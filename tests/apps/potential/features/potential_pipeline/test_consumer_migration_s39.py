@@ -24,7 +24,7 @@ from apps.potential.models.treatment_state import TreatmentState
 
 def _card(**kw: object) -> PotentialCardData:
     defaults = {
-        "contact": MagicMock(id=1, age=25),
+        "contact": MagicMock(id=1, age=25, date_of_birth=None),
         "phones": [],
         "events": [],
         "period": PeriodState(),

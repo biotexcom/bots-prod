@@ -84,12 +84,14 @@ def test_doctor_reject_reason_code_exists() -> None:
     assert ReasonCode.DOCTOR_REJECT.value == "doctor_reject"
 
 
-def test_card_mode_has_all_four_modes() -> None:
+def test_card_mode_has_all_modes() -> None:
+    # Conduit-1d added AGE_STOP (§D-4.13 — surrogate-40 code gate).
     assert {m.value for m in CardMode} == {
         "normal",
         "other_active",
         "rejected",
         "in_program",
+        "age_stop",
     }
 
 

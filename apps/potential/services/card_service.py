@@ -13,6 +13,7 @@ from apps.potential.services.track_state.finale_preconditions import (
 )
 from apps.potential.services.track_state.fold import fold_card_states
 from libs.core.timezone import business_today
+from libs.models.age import display_age
 from libs.repositories.protocols import ContactByIdReader, ContactPhoneReader
 
 logger = structlog.get_logger(__name__)
@@ -56,7 +57,7 @@ class TraineeCardService:
         events = events_task.result()
         # Shared fold (same as list/counts services — DRY single source).
         # The 4 per-stage track-B boxes are folded there too (design §4, Level 1).
-        f = fold_card_states(events, now=now)
+        f = fold_card_states(events, now=now, age=display_age(contact))
         finale_preconditions = compute_finale_preconditions(events)
 
         logger.debug(

@@ -1061,3 +1061,70 @@ async def test_record_identity_pending_bad_other_id_refuses(
     )
     assert out.get("is_error") is True
     mocks.events.append.assert_not_awaited()
+
+
+# ---- 1d Task 16: surrogate-40 age gate (§D-4.13) -------------------------------
+
+_FROZEN_TODAY = date(2026, 7, 9)
+
+
+def _frozen_age_clock():  # type: ignore[no-untyped-def]
+    return patch(
+        "apps.potential.mcp_producer_tools.business_today",
+        return_value=_FROZEN_TODAY,
+    )
+
+
+async def test_send_to_lab_refuses_over_40_any_program(
+    tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
+) -> None:
+    # Passport DOB → 42: EVERY program refuses, not just donor ones.
+    mocks.passports.get.return_value = _passport_row(dob=date(1984, 1, 1))
+    with _frozen_age_clock():
+        out = await tools["send_to_lab"].run(
+            _send_args(program="surrogate"), _ctx(container)
+        )
+    assert "refused" in out["content"][0]["text"]
+    assert "42" in out["content"][0]["text"]
+    mocks.dispatcher.create_send.assert_not_awaited()
+
+
+async def test_send_to_lab_anketa_age_over_40_refuses(
+    tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
+) -> None:
+    mocks.passports.get.return_value = _passport_row(dob=None)
+    mocks.fetcher.fetch_card.return_value = _card(
+        kind=TrackBStageKind.EMPTY, age=41
+    )
+    with _frozen_age_clock():
+        out = await tools["send_to_lab"].run(_send_args(), _ctx(container))
+    assert "refused" in out["content"][0]["text"]
+
+
+async def test_reschedule_refuses_over_40(
+    tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
+) -> None:
+    card = _active_card()
+    card.contact.age = 24
+    mocks.fetcher.fetch_card.return_value = card
+    mocks.passports.get.return_value = _passport_row(dob=date(1984, 1, 1))
+    with _frozen_age_clock():
+        out = await tools["reschedule_send"].run(
+            {"contact_id": 101, "new_date": "2026-07-15"}, _ctx(container)
+        )
+    assert "refused" in out["content"][0]["text"]
+    mocks.dispatcher.cancel_send.assert_not_awaited()
+
+
+async def test_set_switch_program_refuses_over_40(
+    tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
+) -> None:
+    mocks.passports.latest_for_contact.return_value = _passport_row(
+        dob=date(1984, 1, 1)
+    )
+    with _frozen_age_clock():
+        out = await tools["set_switch_program"].run(
+            {"contact_id": 101, "program": "surrogate"}, _ctx(container)
+        )
+    assert "refused" in out["content"][0]["text"]
+    mocks.setter.set_program_type.assert_not_awaited()

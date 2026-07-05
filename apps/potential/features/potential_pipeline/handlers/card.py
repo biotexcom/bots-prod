@@ -43,6 +43,7 @@ from apps.potential.services.protocols import (
 )
 from apps.potential.services.safe_fetch import safe_fetch_card
 from libs.core.config import Settings
+from libs.models.age import display_age
 from libs.repositories.protocols import ManagerRoleReader
 
 logger = structlog.get_logger(__name__)
@@ -62,6 +63,11 @@ _TRACK_ACTIONS: frozenset[CardAction] = frozenset(
 
 
 def _blocking_popup(card: PotentialCardData, action: CardAction) -> str | None:
+    if card.mode is CardMode.AGE_STOP and action in (
+        _TRACK_ACTIONS | {CardAction.TRANSFER}
+    ):
+        # C11 (owner: only Архив alive) — every dispatch-shaped action pops.
+        return MainCardTemplates.popup_age_stop(display_age(card.contact) or 0)
     if _is_doctor_rejected(card):
         return MainCardTemplates.popup_doctor_rejected()
     if action == CardAction.OTHER:
@@ -421,6 +427,13 @@ def create_card_router() -> Router:
             contact_id=contact_id,
             telegram_id=tid,
         )
+        if card.mode is CardMode.AGE_STOP:
+            # C11: Передать is blocked too — only Архив moves a >40 girl.
+            await callback.answer(
+                MainCardTemplates.popup_age_stop(display_age(card.contact) or 0),
+                show_alert=True,
+            )
+            return
         await show_transfer_screen(callback, card, manager_repo, tid)
 
     @router.callback_query(PotCard.filter(F.action == CardAction.BACK_TO_LIST))

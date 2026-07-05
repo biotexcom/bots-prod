@@ -15,6 +15,7 @@ from dishka import FromDishka
 from dishka.integrations.aiogram import inject
 
 from apps.potential.common.constants import DONOR_AGE_MAX_INCLUSIVE
+from libs.models.age import display_age
 from apps.potential.features.potential_pipeline.callbacks import (
     AnalysesMenuAction,
     AnalysesMenuSub,
@@ -360,7 +361,8 @@ def create_analyses_menu_router() -> Router:
         )
         if card is None:
             return
-        if card.contact.age is not None and card.contact.age > DONOR_AGE_MAX_INCLUSIVE:
+        shown_age = display_age(card.contact)
+        if shown_age is not None and shown_age > DONOR_AGE_MAX_INCLUSIVE:
             from apps.potential.features.potential_pipeline.templates.analysis_templates import (  # noqa: E501
                 ProgramChoiceTemplates,
             )
@@ -370,7 +372,7 @@ def create_analyses_menu_router() -> Router:
                 "doctor_2nd_donor_age_blocked",
                 telegram_id=telegram_id,
                 contact_id=contact_id,
-                age=card.contact.age,
+                age=shown_age,
             )
             return
         msg_id = cb.message.message_id
