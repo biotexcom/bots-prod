@@ -12,12 +12,16 @@ from apps.potential.models.enums import EventType
 from apps.potential.services.producer_outcome import ProducerOutcomeService
 
 
-def _event(event_id: int, event_type: EventType) -> CandidateEvent:
+def _event(
+    event_id: int,
+    event_type: EventType,
+    payload: dict[str, object] | None = None,
+) -> CandidateEvent:
     return CandidateEvent(
         id=event_id,
         contact_id=101,
         event_type=event_type,
-        payload={},
+        payload=payload or {},
         created_at=datetime(2026, 7, 4, tzinfo=UTC),
         created_by=77,
     )
@@ -67,6 +71,26 @@ async def test_new_passport_row_arm() -> None:
 async def test_no_outcome() -> None:
     svc = _service(events_after=[])
     assert await _outcome(svc) == (False, False)
+
+
+async def test_outcome_sent_payload_exposed() -> None:
+    # Task 3 (1d): the newest SENT_TO_LAB payload rides the outcome so the
+    # adapter can cross-check it against the confirm's [[FACTS:]] line.
+    early = _event(1, EventType.SENT_TO_LAB, {"appointment_date": "2026-07-05"})
+    newest = _event(2, EventType.SENT_TO_LAB, {"appointment_date": "2026-07-06"})
+    svc = _service(events_after=[early, newest])
+    snap = await svc.take_snapshot(101)
+    result = await svc.outcome(101, snap)
+    assert result.sent is True
+    assert result.sent_payload == {"appointment_date": "2026-07-06"}
+
+
+async def test_outcome_sent_payload_none_when_not_sent() -> None:
+    svc = _service(events_after=[_event(1, EventType.CONTACT_LINK_SUSPECTED)])
+    snap = await svc.take_snapshot(101)
+    result = await svc.outcome(101, snap)
+    assert result.ok is True and result.sent is False
+    assert result.sent_payload is None
 
 
 async def test_pre_snapshot_event_does_not_count() -> None:

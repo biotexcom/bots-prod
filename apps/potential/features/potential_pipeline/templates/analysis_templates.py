@@ -652,6 +652,22 @@ class ProducerDialogTemplates:
     # the ✅ toast is now the brain's [[TOAST: …]] flashed instantly on press,
     # with FlowPrompts.brain_doing() as the code fallback.
 
+    @staticmethod
+    def outcome_mismatch_banner() -> str:
+        # №16b: the dispatch COMMITTED but its payload differs from what the
+        # confirm screen showed — an honest "check the card" note, never the
+        # failure banner (that would invite a duplicating re-✅).
+        return _t(
+            ru=(
+                "⚠️ Отправка прошла, но карточка могла сохраниться не так, "
+                "как в подтверждении — откройте карточку и проверьте"
+            ),
+            uz=(
+                "⚠️ Yuborish o'tdi, lekin karta tasdiqlashdagidek "
+                "saqlanmagan bo'lishi mumkin — kartani ochib tekshiring"
+            ),
+        )
+
 
 @dataclass(frozen=True, slots=True)
 class ProgramChoiceTemplates:

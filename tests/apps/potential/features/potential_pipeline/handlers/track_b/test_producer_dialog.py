@@ -391,6 +391,126 @@ async def test_feed_input_toolcontext_not_confirmed(
     assert feed.await_args.kwargs["tool_context"].confirmed is False
 
 
+# ---- Task 3 (1d): the [[FACTS:]] outcome cross-check (№16b) ------------------
+
+_SENT_PAYLOAD = {
+    "appointment_date": "2026-07-10",
+    "lab_id": 1,
+    "program": "surrogate",
+}
+
+
+def _sent_event(payload: dict[str, Any]) -> CandidateEvent:
+    return CandidateEvent(
+        id=1,
+        contact_id=101,
+        event_type=EventType.SENT_TO_LAB,
+        payload=payload,
+        created_at=datetime(2026, 7, 5, tzinfo=UTC),
+        created_by=77,
+    )
+
+
+async def _fake_confirm_turn(deps: Any, **kwargs: Any) -> None:
+    # Drives the REAL outcome_ok/on_success closures (the unit under test is
+    # the adapter's cross-check, not the engine).
+    assert await kwargs["outcome_ok"]() is True
+    await kwargs["on_success"]()
+
+
+async def _run_confirm(
+    state: FSMContext, app_container: AsyncContainer
+) -> tuple[MagicMock, AsyncMock, list[dict[str, Any]]]:
+    router = create_producer_dialog_router()
+    handler = _handler(router.callback_query, "on_confirm")
+    cb = _cb(msg_id=610)
+    with (
+        patch(f"{_MODULE}.confirm_turn", _fake_confirm_turn),
+        patch(f"{_MODULE}.collapse_dialog", AsyncMock()) as collapse,
+        structlog.testing.capture_logs() as logs,
+    ):
+        async with app_container() as req:
+            await handler(
+                cb,
+                state=state,
+                callback_answer=MagicMock(),
+                trainee=_manager_row(),
+                dishka_container=req,
+            )
+    return cb, collapse, logs
+
+
+async def test_confirm_facts_mismatch_shows_honest_banner(
+    state: FSMContext, app_container: AsyncContainer, mocks: _Mocks
+) -> None:
+    await _seed_entry(state, AsyncMock())
+    await state.update_data(
+        confirm_facts='{"appointment_date": "2026-07-11", "lab_id": 1,'
+        ' "program": "surrogate"}'
+    )
+    mocks.events.get_for_contact.side_effect = [[], [_sent_event(_SENT_PAYLOAD)]]
+    cb, collapse, logs = await _run_confirm(state, app_container)
+    collapse.assert_not_awaited()  # no false "all done" card
+    texts = [c.kwargs.get("text", "") for c in cb.bot.send_message.call_args_list]
+    assert any("проверьте" in t for t in texts)  # honest banner, not failure
+    assert any(
+        e["event"] == "brain_dialog_outcome_mismatch" and e["log_level"] == "error"
+        for e in logs
+    )
+    assert await state.get_state() is None  # dialog ended — no duplicating re-✅
+
+
+async def test_missing_facts_on_dispatch_errors(
+    state: FSMContext, app_container: AsyncContainer, mocks: _Mocks
+) -> None:
+    # A dispatch confirm WITHOUT its [[FACTS:]] line is a contract violation —
+    # same honest-banner path (the send happened; never a false failure).
+    await _seed_entry(state, AsyncMock())
+    mocks.events.get_for_contact.side_effect = [[], [_sent_event(_SENT_PAYLOAD)]]
+    cb, collapse, logs = await _run_confirm(state, app_container)
+    collapse.assert_not_awaited()
+    assert any(e["event"] == "brain_dialog_outcome_mismatch" for e in logs)
+    assert await state.get_state() is None
+
+
+async def test_confirm_facts_match_collapses(
+    state: FSMContext, app_container: AsyncContainer, mocks: _Mocks
+) -> None:
+    await _seed_entry(state, AsyncMock())
+    await state.update_data(
+        confirm_facts='{"appointment_date": "2026-07-10", "lab_id": 1,'
+        ' "program": "surrogate"}'
+    )
+    mocks.events.get_for_contact.side_effect = [[], [_sent_event(_SENT_PAYLOAD)]]
+    cb, collapse, logs = await _run_confirm(state, app_container)
+    collapse.assert_awaited_once()
+    assert not any(e["event"] == "brain_dialog_outcome_mismatch" for e in logs)
+
+
+async def test_non_dispatch_confirm_skips_facts_check(
+    state: FSMContext, app_container: AsyncContainer, mocks: _Mocks
+) -> None:
+    # A link/program-only ✅ (outcome ok, sent False) has no FACTS contract —
+    # the collapse proceeds without a banner.
+    await _seed_entry(state, AsyncMock())
+    mocks.events.get_for_contact.side_effect = [
+        [],
+        [
+            CandidateEvent(
+                id=1,
+                contact_id=101,
+                event_type=EventType.CONTACT_LINK_SUSPECTED,
+                payload={},
+                created_at=datetime(2026, 7, 5, tzinfo=UTC),
+                created_by=77,
+            )
+        ],
+    ]
+    cb, collapse, logs = await _run_confirm(state, app_container)
+    collapse.assert_awaited_once()
+    assert not any(e["event"] == "brain_dialog_outcome_mismatch" for e in logs)
+
+
 async def test_cancel_deletes_all_but_entry_and_rerenders_submenu(
     state: FSMContext, app_container: AsyncContainer, mocks: _Mocks
 ) -> None:

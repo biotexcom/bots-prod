@@ -465,6 +465,154 @@ async def test_confirm_without_toast_overwrites_stale_stash(
     assert data["confirm_toast"] is None
 
 
+# ---- Task 3 (1d): [[FACTS:]] + [[PHOTO:]] structural markers ----------------
+
+_FACTS_JSON = '{"appointment_date": "2026-07-06", "lab_id": 1, "program": "surrogate"}'
+
+
+def test_split_facts_line_strips_and_returns() -> None:
+    from libs.flows.brain_dialog import split_facts_line
+
+    body, facts = split_facts_line(f"Отправляю Анну\n[[FACTS: {_FACTS_JSON}]]")
+    assert facts == _FACTS_JSON
+    assert "[[FACTS:" not in body
+    assert body == "Отправляю Анну"
+    body, facts = split_facts_line("без маркера")
+    assert facts is None and body == "без маркера"
+    body, facts = split_facts_line("mid-line [[FACTS: {}]] not a marker")
+    assert facts is None  # structural: the LINE must be exactly the marker
+
+
+def test_split_photo_line() -> None:
+    from libs.flows.brain_dialog import split_photo_line
+
+    body, photo = split_photo_line("Это она?\n[[PHOTO: AgACAg123]]")
+    assert photo == "AgACAg123"
+    assert "[[PHOTO:" not in body
+    assert body == "Это она?"
+    body, photo = split_photo_line("без маркера")
+    assert photo is None
+    body, photo = split_photo_line("mid [[PHOTO: x]] line")
+    assert photo is None
+
+
+async def test_confirm_stashes_facts(
+    engine_deps: BrainTurnDeps, ctx: ToolContext
+) -> None:
+    await engine_deps.state.set_state(BrainDialogSG.in_dialog)
+    with patch(
+        "libs.flows.brain_dialog.run_once",
+        AsyncMock(
+            return_value=(f"Готово\n[[FACTS: {_FACTS_JSON}]]\n[[CONFIRM]]", None)
+        ),
+    ):
+        await feed_input(engine_deps, prompt="INPUT: x", tool_context=ctx, log_extra={})
+        await drain_pending_streams()
+    data = await engine_deps.state.get_data()
+    assert data["confirm_facts"] == _FACTS_JSON
+    sent_text = last_send_kwargs(engine_deps.bot).get("text") or ""
+    assert "[[FACTS:" not in sent_text
+
+
+async def test_confirm_without_facts_overwrites_stale_stash(
+    engine_deps: BrainTurnDeps, ctx: ToolContext
+) -> None:
+    await engine_deps.state.set_state(BrainDialogSG.in_dialog)
+    await engine_deps.state.update_data(confirm_facts='{"lab_id": 9}')
+    with patch(
+        "libs.flows.brain_dialog.run_once",
+        AsyncMock(return_value=("Готово\n[[CONFIRM]]", None)),
+    ):
+        await feed_input(engine_deps, prompt="INPUT: x", tool_context=ctx, log_extra={})
+        await drain_pending_streams()
+    data = await engine_deps.state.get_data()
+    assert data["confirm_facts"] is None
+
+
+async def test_photo_marker_rejected_when_not_whitelisted(
+    engine_deps: BrainTurnDeps, ctx: ToolContext
+) -> None:
+    # A hallucinated / non-whitelisted file id must NEVER be posted — the
+    # marker is dropped, the body goes out as plain text, a warning is logged.
+    await engine_deps.state.set_state(BrainDialogSG.in_dialog)
+    with (
+        patch(
+            "libs.flows.brain_dialog.run_once",
+            AsyncMock(return_value=("Это она?\n[[PHOTO: evil-id]]", None)),
+        ),
+        structlog.testing.capture_logs() as logs,
+    ):
+        await feed_input(engine_deps, prompt="INPUT: x", tool_context=ctx, log_extra={})
+        await drain_pending_streams()
+    engine_deps.bot.send_photo.assert_not_awaited()
+    assert any(e["event"] == "brain_dialog_photo_rejected" for e in logs)
+    sent_text = last_send_kwargs(engine_deps.bot).get("text") or ""
+    assert "[[PHOTO:" not in sent_text
+
+
+async def test_photo_marker_sends_photo_with_keyboard(
+    engine_deps: BrainTurnDeps, ctx: ToolContext
+) -> None:
+    await engine_deps.state.set_state(BrainDialogSG.in_dialog)
+    await engine_deps.state.update_data(identity_photo_ids=["good-id"])
+    engine_deps.bot.send_photo.return_value = MagicMock(message_id=901)
+    with patch(
+        "libs.flows.brain_dialog.run_once",
+        AsyncMock(return_value=("Это она?\n[[PHOTO: good-id]]\n[[CONFIRM]]", None)),
+    ):
+        await feed_input(engine_deps, prompt="INPUT: x", tool_context=ctx, log_extra={})
+        await drain_pending_streams()
+    kwargs = engine_deps.bot.send_photo.await_args.kwargs
+    assert kwargs["photo"] == "good-id"
+    assert kwargs["reply_markup"] is not None
+    assert "Это она?" in kwargs["caption"]
+    data = await engine_deps.state.get_data()
+    assert 901 in data["dialog_msg_ids"]  # the photo msg joins the collapse
+
+
+async def test_photo_caption_overflow_falls_back(
+    engine_deps: BrainTurnDeps, ctx: ToolContext
+) -> None:
+    # >1024 caption → photo WITHOUT caption + a follow-up text message that
+    # carries the keyboard (Bot API caption hard limit).
+    await engine_deps.state.set_state(BrainDialogSG.in_dialog)
+    await engine_deps.state.update_data(identity_photo_ids=["good-id"])
+    engine_deps.bot.send_photo.return_value = MagicMock(message_id=902)
+    long_body = "х" * 1500
+    with patch(
+        "libs.flows.brain_dialog.run_once",
+        AsyncMock(return_value=(f"{long_body}\n[[PHOTO: good-id]]", None)),
+    ):
+        await feed_input(engine_deps, prompt="INPUT: x", tool_context=ctx, log_extra={})
+        await drain_pending_streams()
+    photo_kwargs = engine_deps.bot.send_photo.await_args.kwargs
+    assert photo_kwargs.get("caption") is None
+    assert photo_kwargs.get("reply_markup") is None
+    text_kwargs = last_send_kwargs(engine_deps.bot)
+    assert text_kwargs["reply_markup"] is not None  # keyboard on the follow-up
+
+
+async def test_signals_photo_ids_whitelist_same_turn(
+    engine_deps: BrainTurnDeps, ctx: ToolContext
+) -> None:
+    # search_identity returns passport ids via ToolSignals DURING the turn —
+    # the SAME turn's [[PHOTO:]] must already pass the whitelist, and the ids
+    # persist to FSM for later turns.
+    await engine_deps.state.set_state(BrainDialogSG.in_dialog)
+    engine_deps.bot.send_photo.return_value = MagicMock(message_id=903)
+
+    async def _tool_ran(*args: Any, **kwargs: Any) -> tuple[str, None]:
+        kwargs["tool_context"].signals.photo_file_ids.append("from-tool")
+        return ("Нашла совпадение\n[[PHOTO: from-tool]]", None)
+
+    with patch("libs.flows.brain_dialog.run_once", _tool_ran):
+        await feed_input(engine_deps, prompt="INPUT: x", tool_context=ctx, log_extra={})
+        await drain_pending_streams()
+    assert engine_deps.bot.send_photo.await_args.kwargs["photo"] == "from-tool"
+    data = await engine_deps.state.get_data()
+    assert data["identity_photo_ids"] == ["from-tool"]
+
+
 # ---- Task 1 (1d): message_thread_id plumbed through every send path ---------
 
 

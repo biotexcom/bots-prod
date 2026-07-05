@@ -34,6 +34,10 @@ class ToolSignals:
     duplicate text reply. None = nothing delivered → the handler replies as usual."""
 
     delivered_message_id: int | None = None
+    # №12 (1d): passport photo ids returned by search_identity THIS turn — the
+    # engine persists them into the dialog's FSM whitelist; a [[PHOTO:]] marker
+    # may reference ONLY whitelisted ids (a hallucinated id is never posted).
+    photo_file_ids: list[str] = field(default_factory=list)
 
 
 @dataclass(frozen=True, slots=True)

@@ -8,6 +8,7 @@ outcome is the TRUTH — ToolSignals and the brain's reply text never are."""
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import Any
 
 from apps.potential.models.enums import EventType
 from apps.potential.repositories.passport_repo import PassportRepository
@@ -27,6 +28,10 @@ class OutcomeSnapshot:
 class ConfirmOutcome:
     ok: bool  # ANY committed trace appeared — the ✅ turn did real work
     sent: bool  # specifically a SENT_TO_LAB event — drives the toast wording
+    # The newest post-snapshot SENT_TO_LAB payload (№16b) — the adapter
+    # cross-checks it against the confirm's [[FACTS:]] line. None when
+    # `sent` is False.
+    sent_payload: dict[str, Any] | None = None
 
 
 class ProducerOutcomeService:
@@ -55,17 +60,23 @@ class ProducerOutcomeService:
         """The four arms, cheapest-first: a new SENT_TO_LAB / link event, a
         changed program, a new passport row."""
         evs = await self._events.get_for_contact(contact_id)
-        sent = any(
-            e.id > snap.max_event_id and e.event_type == EventType.SENT_TO_LAB
+        new_sends = [
+            e
             for e in evs
-        )
+            if e.id > snap.max_event_id and e.event_type == EventType.SENT_TO_LAB
+        ]
         linked = any(
             e.id > snap.max_event_id
             and e.event_type == EventType.CONTACT_LINK_SUSPECTED
             for e in evs
         )
-        if sent or linked:
-            return ConfirmOutcome(ok=True, sent=sent)
+        if new_sends or linked:
+            newest = max(new_sends, key=lambda e: e.id) if new_sends else None
+            return ConfirmOutcome(
+                ok=True,
+                sent=bool(new_sends),
+                sent_payload=newest.payload if newest is not None else None,
+            )
         if await self._program.get_program_type(contact_id) != snap.program_before:
             return ConfirmOutcome(ok=True, sent=False)
         ok = await self._passports.max_id_for_contact(contact_id) > snap.max_passport_id

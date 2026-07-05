@@ -9,9 +9,10 @@ brain asks for everything in ONE message (owner-locked)."""
 from __future__ import annotations
 
 import contextlib
+import json
 import tempfile
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 from uuid import uuid4
 
 import asyncpg
@@ -43,7 +44,10 @@ from apps.potential.repositories.lab_partners_reader import LabPartnersReader
 from apps.potential.repositories.redis_potential_session import (
     RedisPotentialSession,
 )
-from apps.potential.services.producer_outcome import ProducerOutcomeService
+from apps.potential.services.producer_outcome import (
+    ConfirmOutcome,
+    ProducerOutcomeService,
+)
 from apps.potential.services.protocols import (
     AdvisorContextSource,
     CardFetcher,
@@ -85,6 +89,28 @@ def _entry_keyboard() -> InlineKeyboardMarkup:
         style="primary",
     )
     return InlineKeyboardMarkup(inline_keyboard=[[back]])
+
+
+def _facts_match(facts_raw: object, payload: dict[str, Any] | None) -> bool:
+    """№16b cross-check: the confirm's [[FACTS:]] line must match the committed
+    SENT_TO_LAB payload on the cheap keys. A missing line / bad JSON on a
+    dispatch is a contract violation = mismatch (manager must re-check)."""
+    if not facts_raw or payload is None:
+        return False
+    try:
+        facts = json.loads(str(facts_raw))
+    except ValueError:
+        return False
+    if not isinstance(facts, dict):
+        return False
+    try:
+        return (
+            str(facts["appointment_date"]) == str(payload.get("appointment_date"))
+            and int(facts["lab_id"]) == int(payload.get("lab_id", -1))
+            and str(facts["program"]) == str(payload.get("program"))
+        )
+    except (KeyError, TypeError, ValueError):
+        return False
 
 
 def _scratch_path(file_id: str) -> Path:
@@ -326,11 +352,40 @@ def create_producer_dialog_router() -> Router:
 
         # C7 outcome snapshot — three values BEFORE the CONFIRMED turn.
         snapshot = await outcome_service.take_snapshot(contact_id)
+        # The verified outcome is kept for _on_success (№16b): the FACTS
+        # cross-check needs the committed SENT_TO_LAB payload, not a re-read.
+        outcome_box: list[ConfirmOutcome] = []
 
         async def outcome_ok() -> bool:
-            return (await outcome_service.outcome(contact_id, snapshot)).ok
+            out = await outcome_service.outcome(contact_id, snapshot)
+            outcome_box.append(out)
+            return out.ok
 
         async def _on_success() -> None:
+            out = outcome_box[-1] if outcome_box else None
+            if out is not None and out.sent:
+                d0 = await state.get_data()
+                facts_raw = d0.get("confirm_facts")
+                if not _facts_match(facts_raw, out.sent_payload):
+                    # The send COMMITTED — never a false failure banner (it
+                    # would invite a duplicating re-✅); tell the truth, end
+                    # the dialog, page the topic (§D-4.16).
+                    payload = out.sent_payload or {}
+                    logger.error(
+                        "brain_dialog_outcome_mismatch",
+                        facts=facts_raw,
+                        payload_slice={
+                            k: payload.get(k)
+                            for k in ("appointment_date", "lab_id", "program")
+                        },
+                        **log_extra,
+                    )
+                    await bot.send_message(
+                        chat_id=tid,
+                        text=ProducerDialogTemplates.outcome_mismatch_banner(),
+                    )
+                    await state.clear()
+                    return
             fresh_card = await card_fetcher.fetch_card(
                 contact_id=contact_id, telegram_id=tid
             )

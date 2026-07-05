@@ -38,6 +38,7 @@ from libs.llm.engine.claude_runner import fire_and_forget_stream, run_once
 from libs.llm.mcp.registry import ToolContext
 from libs.telegram.colored_button import styled_button
 from libs.telegram.llm_message import send_llm_text
+from libs.telegram.markdown_html import md_to_telegram_html
 from libs.templates.claude_banners import (
     ClaudeBannerTemplates,
     ErrorCategory,
@@ -55,6 +56,15 @@ CONFIRM_SENTINEL = "[[CONFIRM]]"
 # instant ✅ is pressed; the redrawn card is the "all done" signal.
 TOAST_PREFIX = "[[TOAST:"
 TOAST_SUFFIX = "]]"
+# 1d structural markers (dialog-output.md contracts, whole-line only):
+# [[FACTS: {json}]] on a dispatch confirm — the ✅ outcome cross-check anchor;
+# [[PHOTO: <file_id>]] — a code-whitelisted passport photo on the identity
+# confrontation screen.
+FACTS_PREFIX = "[[FACTS:"
+PHOTO_PREFIX = "[[PHOTO:"
+
+# Telegram hard limit on a media caption (chars after entity parsing).
+_CAPTION_MAX = 1024
 
 # Fatal categories get Cancel only (retry-in-place is pointless); kept as a
 # 1-line copy of the normalizer's split — the engine must not import apps.*.
@@ -91,18 +101,35 @@ def split_confirm_sentinel(text: str) -> tuple[str, bool]:
     return text, False
 
 
-def split_toast_line(text: str) -> tuple[str, str | None]:
-    """Strip the FIRST whole `[[TOAST: …]]` line; return (text, toast|None).
+def _split_marker_line(text: str, prefix: str) -> tuple[str, str | None]:
+    """Strip the FIRST whole `{prefix} …]]` line; return (text, value|None).
     Structural like the confirm sentinel — the line must be exactly the
-    marker (never mid-line); the raw marker must never reach the manager."""
+    marker (never mid-line); the raw marker must never reach the user."""
     lines = text.split("\n")
     for i, line in enumerate(lines):
         stripped = line.strip()
-        if stripped.startswith(TOAST_PREFIX) and stripped.endswith(TOAST_SUFFIX):
-            toast = stripped[len(TOAST_PREFIX) : -len(TOAST_SUFFIX)].strip()
+        if stripped.startswith(prefix) and stripped.endswith(TOAST_SUFFIX):
+            value = stripped[len(prefix) : -len(TOAST_SUFFIX)].strip()
             rest = "\n".join(lines[:i] + lines[i + 1 :]).strip("\n")
-            return rest, toast or None
+            return rest, value or None
     return text, None
+
+
+def split_toast_line(text: str) -> tuple[str, str | None]:
+    """Strip the FIRST whole `[[TOAST: …]]` line; return (text, toast|None)."""
+    return _split_marker_line(text, TOAST_PREFIX)
+
+
+def split_facts_line(text: str) -> tuple[str, str | None]:
+    """Strip the FIRST whole `[[FACTS: {json}]]` line; return (text, raw json).
+    The value is NOT parsed here — the consumer adapter owns the comparison
+    (a bad JSON on a dispatch is a contract violation it must surface)."""
+    return _split_marker_line(text, FACTS_PREFIX)
+
+
+def split_photo_line(text: str) -> tuple[str, str | None]:
+    """Strip the FIRST whole `[[PHOTO: <file_id>]]` line; return (text, id)."""
+    return _split_marker_line(text, PHOTO_PREFIX)
 
 
 @dataclass(frozen=True, slots=True)
@@ -164,6 +191,50 @@ async def append_dialog_msgs(state: FSMContext, msg_ids: list[int]) -> None:
     ids = list(data.get("dialog_msg_ids", []))
     ids.extend(msg_ids)
     await state.update_data(dialog_msg_ids=ids, last_bot_msg_id=msg_ids[-1])
+
+
+async def _send_reply(
+    deps: BrainTurnDeps,
+    body: str,
+    keyboard: InlineKeyboardMarkup,
+    photo_id: str | None,
+) -> list[int]:
+    """Send the turn's reply; a whitelisted [[PHOTO:]] rides as a photo with
+    the body as HTML caption (over-1024 caption → bare photo + text follow-up
+    carrying the keyboard). Returns every sent message id in order."""
+    if photo_id is None:
+        msgs = await send_llm_text(
+            deps.bot,
+            deps.target.chat_id,
+            body,
+            reply_markup=keyboard,
+            message_thread_id=deps.target.thread_id,
+        )
+        return [m.message_id for m in msgs]
+    caption = md_to_telegram_html(body)
+    if len(caption) <= _CAPTION_MAX:
+        msg = await deps.bot.send_photo(
+            chat_id=deps.target.chat_id,
+            photo=photo_id,
+            caption=caption,
+            parse_mode="HTML",
+            reply_markup=keyboard,
+            message_thread_id=deps.target.thread_id,
+        )
+        return [msg.message_id]
+    photo_msg = await deps.bot.send_photo(
+        chat_id=deps.target.chat_id,
+        photo=photo_id,
+        message_thread_id=deps.target.thread_id,
+    )
+    msgs = await send_llm_text(
+        deps.bot,
+        deps.target.chat_id,
+        body,
+        reply_markup=keyboard,
+        message_thread_id=deps.target.thread_id,
+    )
+    return [photo_msg.message_id, *(m.message_id for m in msgs)]
 
 
 async def _send_banner(
@@ -279,13 +350,36 @@ async def _turn_task_body(
         await deps.state.set_state(BrainDialogSG.in_dialog)
         return
 
+    # Persist the turn's search_identity photo ids BEFORE the marker check —
+    # the confrontation reply carries its [[PHOTO:]] in the SAME turn (C13).
+    if tool_context.signals.photo_file_ids:
+        data = await deps.state.get_data()
+        whitelist = [str(i) for i in data.get("identity_photo_ids", [])]
+        fresh = [
+            i for i in tool_context.signals.photo_file_ids if i not in whitelist
+        ]
+        if fresh:
+            await deps.state.update_data(identity_photo_ids=whitelist + fresh)
+
     body, is_confirm = split_confirm_sentinel(final_text)
     body, toast = split_toast_line(body)
+    body, facts = split_facts_line(body)
     if is_confirm:
-        # Stash the brain-composed ✅ toast (None overwrites a stale one from
-        # an earlier confirm on the same dialog) — the adapter answers the
-        # press with it INSTANTLY, inside Telegram's answer window.
-        await deps.state.update_data(confirm_toast=toast)
+        # Stash the brain-composed ✅ toast + the [[FACTS:]] cross-check anchor
+        # (None overwrites stale values from an earlier confirm on the same
+        # dialog) — the adapter answers the press with the toast INSTANTLY and
+        # verifies the committed payload against the facts after ✅.
+        await deps.state.update_data(confirm_toast=toast, confirm_facts=facts)
+    body, photo_id = split_photo_line(body)
+    if photo_id is not None:
+        data = await deps.state.get_data()
+        if photo_id not in {str(i) for i in data.get("identity_photo_ids", [])}:
+            # A non-whitelisted id is NEVER posted (C13) — drop the marker,
+            # fall back to plain text.
+            logger.warning(
+                "brain_dialog_photo_rejected", file_id=photo_id, **log_extra
+            )
+            photo_id = None
     if not body.strip():
         # A marker-only reply (review [7]): an empty message would 400 —
         # fall back to the bare confirm question.
@@ -296,14 +390,8 @@ async def _turn_task_body(
     # cannot race a new-message handler's own read-modify-write. A send failure
     # here is caught by _turn_task's last-resort guard, which reopens input —
     # the never-stranded invariant that transition-before-send used to carry.
-    msgs = await send_llm_text(
-        deps.bot,
-        deps.target.chat_id,
-        body,
-        reply_markup=keyboard,
-        message_thread_id=deps.target.thread_id,
-    )
-    await append_dialog_msgs(deps.state, [m.message_id for m in msgs])
+    msg_ids = await _send_reply(deps, body, keyboard, photo_id)
+    await append_dialog_msgs(deps.state, msg_ids)
     await deps.state.set_state(BrainDialogSG.in_dialog)
     logger.info(
         "brain_dialog_turn",

@@ -41,7 +41,17 @@ pytestmark = [
 ]
 
 _TID = 70_007
-_CONFIRM_REPLY = "Отправляю **Анну** в Zilola на 2026-07-10.\n\n[[CONFIRM]]"
+
+
+def _confirm_reply(lab_id: int) -> str:
+    # The dispatch confirm carries the REQUIRED [[FACTS:]] line (№16b,
+    # dialog-output.md) — the adapter cross-checks it against the committed
+    # SENT_TO_LAB payload after ✅.
+    facts = (
+        f'{{"appointment_date": "2026-07-10", "lab_id": {lab_id},'
+        f' "program": "surrogate"}}'
+    )
+    return f"Отправляю **Анну** в Zilola на 2026-07-10.\n[[FACTS: {facts}]]\n[[CONFIRM]]"
 
 
 async def _seed_lab(pool: asyncpg.Pool) -> int:
@@ -125,7 +135,7 @@ def _brain(
                 assert "sent:" in out["content"][0]["text"], out
             yield StreamEvent(kind="end", text="готово")
             return
-        yield StreamEvent(kind="end", text=_CONFIRM_REPLY)
+        yield StreamEvent(kind="end", text=_confirm_reply(lab_id))
 
     return _send
 
