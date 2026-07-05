@@ -31,10 +31,10 @@ from apps.lab.features.board.render import (
 )
 from apps.lab.features.board.templates import BoardTemplates
 from apps.lab.models.enums import LabEventType, LabProgram, LabSendStatus
-from libs.core.date_format import format_day_month
 from apps.lab.models.send import LabSend
 from apps.lab.models.snapshot import build_initial_snapshot
 from apps.lab.repositories.lab_repo import LabRepository
+from libs.core.date_format import format_day_month
 from libs.core.timezone import business_today
 from libs.lab_link import CandidateLabSink, LabNotLoadedError
 from libs.topics.topic_service import TopicService

@@ -24,7 +24,7 @@ from aiogram import F, Router
 from aiogram.exceptions import TelegramBadRequest
 from aiogram.filters import StateFilter
 from aiogram.fsm.context import FSMContext
-from aiogram.types import CallbackQuery, Message
+from aiogram.types import CallbackQuery, InaccessibleMessage, Message
 from dishka import AsyncContainer
 from dishka.integrations.aiogram import FromDishka, inject
 
@@ -185,6 +185,7 @@ def create_lab_dialog_router() -> Router:
         assert cb.from_user is not None
         assert cb.bot is not None
         assert cb.message is not None
+        assert not isinstance(cb.message, InaccessibleMessage)  # handlers.md §17
         cfg = _cfg_for_chat(registry, cb.message.chat.id)
         if cfg is None:
             return

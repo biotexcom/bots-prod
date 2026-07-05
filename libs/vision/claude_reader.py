@@ -26,8 +26,8 @@ from libs.llm.engine.document_reader import (
     InfraErrorCause,
     parse_document_reply,
 )
-from libs.templates.claude_banners import ClaudeBannerTemplates
 from libs.models.enums import LlmProvider, Surface
+from libs.templates.claude_banners import ClaudeBannerTemplates
 from libs.vision.frames import VideoExtractError, extract_montage
 
 if TYPE_CHECKING:

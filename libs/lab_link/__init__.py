@@ -55,7 +55,8 @@ class CandidateLabSink(Protocol):
         contact_id: int,
         send_id: int,
         collected_on: date,
-        deviations: list[dict[str, str]],
+        # str | None | bool — the §9А provenance fields ride along
+        deviations: list[dict[str, object]],
     ) -> None: ...
     async def lab_message(
         self,

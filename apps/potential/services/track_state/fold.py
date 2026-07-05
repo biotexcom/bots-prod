@@ -120,7 +120,10 @@ def compute_pending_identity(
             matched = tuple(
                 str(k) for k in ev.payload.get("matched_on") or []
             )
-            pending = (ev.id, PendingIdentity(other_contact_id=other, matched_on=matched))
+            pending = (
+                ev.id,
+                PendingIdentity(other_contact_id=other, matched_on=matched),
+            )
         elif (
             ev.event_type == EventType.CONTACT_LINK_SUSPECTED
             and pending is not None

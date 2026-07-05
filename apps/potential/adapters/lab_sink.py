@@ -121,7 +121,7 @@ class EventCandidateLabSink:
         contact_id: int,
         send_id: int,
         collected_on: date,
-        deviations: list[dict[str, str]],
+        deviations: list[dict[str, object]],
     ) -> None:
         await self._write_milestone(
             contact_id=contact_id,
@@ -139,7 +139,7 @@ class EventCandidateLabSink:
     ) -> int | None:
         # C12: one SELECT over the contact's manager-direction messages —
         # a per-contact slice, cheap on the partner-msgs partial index.
-        return await self._pool.fetchval(
+        event_id: int | None = await self._pool.fetchval(
             """
             SELECT id FROM call_bot.candidate_events
             WHERE contact_id = $1 AND event_type = $2
@@ -152,6 +152,7 @@ class EventCandidateLabSink:
             EventType.LAB_MESSAGE.value,
             str(topic_message_id),
         )
+        return event_id
 
     async def lab_message(
         self,

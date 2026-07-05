@@ -159,7 +159,7 @@ def _parameter(raw: dict[str, Any]) -> Parameter:
         reference=str(raw.get("reference", "")),
         flag=flag,
         ref_version=str(ref_version_raw) if ref_version_raw else None,
-        extraction_confidence=confidence,  # type: ignore[arg-type]  # validated
+        extraction_confidence=confidence,
         needs_review=confidence == "low",  # CODE-derived, never a model arg
     )
 

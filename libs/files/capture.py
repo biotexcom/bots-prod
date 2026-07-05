@@ -186,7 +186,7 @@ class FileCaptureService:
                     gs_uri=gs_uri, mime=mime, contact_id=contact_id
                 )
                 await self._repo.set_category(record_id, category)
-            except Exception as exc:  # noqa: BLE001 — best-effort label (F4)
+            except Exception as exc:
                 logger.warning(
                     "file_classify_failed", file_id=record_id, error=str(exc)
                 )

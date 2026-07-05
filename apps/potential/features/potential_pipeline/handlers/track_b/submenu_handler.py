@@ -15,7 +15,6 @@ from dishka import FromDishka
 from dishka.integrations.aiogram import inject
 
 from apps.potential.common.constants import DONOR_AGE_MAX_INCLUSIVE
-from libs.models.age import display_age
 from apps.potential.features.potential_pipeline.callbacks import (
     AnalysesMenuAction,
     AnalysesMenuSub,
@@ -38,6 +37,7 @@ from apps.potential.providers.normalizer import NormalizerProcessManager
 from apps.potential.repositories.redis_potential_session import RedisPotentialSession
 from apps.potential.services.protocols import CardFetcher
 from libs.core.config import Settings
+from libs.models.age import display_age
 
 logger = structlog.get_logger(__name__)
 

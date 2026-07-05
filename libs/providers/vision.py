@@ -27,8 +27,8 @@ from libs.llm.gemini.client import build_gemini_client
 from libs.llm.usage import LlmUsageRecorder
 from libs.models.enums import Surface
 from libs.storage.blob import BlobStore
-from libs.vision.escalation import VisionEscalator
 from libs.vision.claude_reader import ClaudeVisionReader
+from libs.vision.escalation import VisionEscalator
 from libs.vision.gemini_reader import GeminiVisionReader
 
 

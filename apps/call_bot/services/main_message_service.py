@@ -29,8 +29,8 @@ from aiogram.types import InlineKeyboardMarkup
 
 from apps.call_bot.repositories.redis_session import RedisTraineeSession
 from libs.core.i18n import _t
-from libs.telegram.edit_message import edit_message
 from libs.repositories.unseen_lab_messages import UnseenLabCounts
+from libs.telegram.edit_message import edit_message
 from libs.templates.main_keyboard import LOCKED_TABS, ActiveTab, build_tab_row
 
 logger = structlog.get_logger(__name__)

@@ -91,7 +91,9 @@ class FilesRepository:
         )
         return FileCategory(value) if value is not None else None
 
-    async def unuploaded(self, *, older_than_minutes: int, limit: int) -> list[FileRecord]:
+    async def unuploaded(
+        self, *, older_than_minutes: int, limit: int
+    ) -> list[FileRecord]:
         """Rows whose GCS upload failed (gs_uri IS NULL) and are old enough
         that the in-flight capture cannot still be writing them (Task 20)."""
         rows = await self._pool.fetch(
@@ -108,7 +110,9 @@ class FilesRepository:
         )
         return [file_record_from_row(r) for r in rows]
 
-    async def gs_uris_chunk(self, *, after_id: int, limit: int) -> list[tuple[int, str]]:
+    async def gs_uris_chunk(
+        self, *, after_id: int, limit: int
+    ) -> list[tuple[int, str]]:
         """Keyset page of (id, gs_uri) for the orphan sweep's DB set."""
         rows = await self._pool.fetch(
             """

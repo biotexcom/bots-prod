@@ -3,8 +3,8 @@
 from dishka import Provider
 
 from libs.providers.ad_intake import AdIntakeProvider
-from libs.providers.claude_pools import ClaudePoolProvider
 from libs.providers.classifier import ClassifierProvider
+from libs.providers.claude_pools import ClaudePoolProvider
 from libs.providers.files import FilesProvider
 from libs.providers.infra import InfraProvider
 from libs.providers.llm_usage import LlmUsageProvider
