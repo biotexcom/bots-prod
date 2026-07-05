@@ -40,7 +40,15 @@ _DOCTOR_EVENTS: frozenset[EventType] = frozenset(
         EventType.CONTACT_REJECTED,
     }
 )
-_LAB_EVENTS: frozenset[EventType] = frozenset({EventType.ANALYSIS_SUBMITTED})
+_LAB_EVENTS: frozenset[EventType] = frozenset(
+    {
+        EventType.ANALYSIS_SUBMITTED,
+        # 1d §D-4.4: the lab sees its OWN uploads + the Q&A thread — never
+        # routing (SENT_TO_LAB) or manager-internal events.
+        EventType.LAB_MESSAGE,
+        EventType.ANALYSES_COLLECTED,
+    }
+)
 _SCOPE_EVENTS: dict[HistoryScope, frozenset[EventType]] = {
     HistoryScope.DOCTOR: _DOCTOR_EVENTS,
     HistoryScope.LAB: _LAB_EVENTS,
@@ -159,13 +167,36 @@ _EVENT_RENDERERS: dict[EventType, Callable[[CandidateEvent, dict[str, Any]], str
         f"possible same person as contact {p.get('other_contact_id', '?')} "
         f"(matched: {', '.join(p.get('matched_on', []) or ['?'])})"
     ),
+    # 1d §D-4.4: the receive loop — the brain answers «что там у неё?» from
+    # HISTORY, so every lab milestone + Q&A message renders.
+    EventType.LAB_CAME: lambda ev, p: (
+        f"came to the lab on {p.get('came_on', '?')}"
+    ),
+    EventType.LAB_NO_SHOW: lambda ev, p: "lab reported a no-show",
+    EventType.ANALYSES_COLLECTED: lambda ev, p: (
+        f"analyses collected ({len(p.get('deviations') or [])} deviations)"
+    ),
+    EventType.LAB_MESSAGE: lambda ev, p: (
+        f"lab message: «{p.get('text_ru') or p.get('text_uz') or ''}»"
+        if p.get("direction") == "lab"
+        else f"question to the lab: «{p.get('text_ru') or p.get('text_uz') or ''}»"
+    ),
+    # Read-marker plumbing, not history — an empty body is filtered out by
+    # the builder (never a dangling dated line).
+    EventType.PARTNER_MESSAGES_SEEN: lambda ev, p: "",
+    EventType.IDENTITY_CHECK_PENDING: lambda ev, p: (
+        f"identity confirmation pending (contact {p.get('other_contact_id', '?')})"
+    ),
 }
 
 
-def _render_event(ev: CandidateEvent) -> str:
+def _render_body(ev: CandidateEvent) -> str:
     p = ev.payload or {}
-    body = _EVENT_RENDERERS.get(ev.event_type, _render_generic)(ev, p)
-    return f"{ev.created_at.date().isoformat()} — {body}"
+    return _EVENT_RENDERERS.get(ev.event_type, _render_generic)(ev, p)
+
+
+def _render_event(ev: CandidateEvent) -> str:
+    return f"{ev.created_at.date().isoformat()} — {_render_body(ev)}"
 
 
 def _current_cycle(events: list[CandidateEvent]) -> list[CandidateEvent]:
@@ -187,7 +218,10 @@ def _analyses_part(card: PotentialCardData) -> str:
     """The `analyses` state line — shared by the MANAGER and conduit scopes."""
     an = card.analyses
     an_detail = ""
-    if an.kind == TrackBStageKind.ACTIVE and an.appointment_date:
+    if an.kind == TrackBStageKind.ACTIVE and an.came_on:
+        # 1d: she already came — the brain must not re-suggest a dispatch.
+        an_detail = f" (came {an.came_on}, waiting)"
+    elif an.kind == TrackBStageKind.ACTIVE and an.appointment_date:
         an_detail = f" (appointment {an.appointment_date})"
     elif an.submitted_at:
         an_detail = f" (submitted {an.submitted_at})"
@@ -265,6 +299,11 @@ class AdvisorContextBuilder:
         allowed = _SCOPE_EVENTS.get(scope)
         if allowed is not None:
             events = [ev for ev in events if ev.event_type in allowed]
-        history = "\n".join(_render_event(ev) for ev in events) or "(no events)"
+        history = (
+            "\n".join(
+                _render_event(ev) for ev in events if _render_body(ev)
+            )
+            or "(no events)"
+        )
         state = _render_state_for_scope(card, scope)
         return f"HISTORY:\n{history}\nCURRENT STATE:\n{state}"

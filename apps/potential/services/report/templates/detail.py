@@ -107,6 +107,17 @@ class DetailTemplates:
         return _t(ru="↳ **продление**", uz="↳ **uzaytirish**")
 
     @staticmethod
+    def subrow_came() -> str:
+        # 1d §D-4.4: the lab reported she came to give samples.
+        return _t(ru="↳ **пришла**", uz="↳ **keldi**")
+
+    @staticmethod
+    def subrow_lab_message() -> str:
+        return _t(
+            ru="↳ **сообщение лаборатории**", uz="↳ **laboratoriya xabari**"
+        )
+
+    @staticmethod
     def exit_archive() -> str:
         return _t(ru="🗑 Архив", uz="🗑 Arxiv")
 

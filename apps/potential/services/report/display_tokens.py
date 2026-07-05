@@ -37,7 +37,9 @@ __all__ = [
     "source_col",
     "source_token",
     "sources_sheet_title",
+    "subrow_came",
     "subrow_extension",
+    "subrow_lab_message",
     "subrow_reschedule",
     "summary_sheet_title",
     "total_row",
@@ -55,6 +57,8 @@ reentry_tag = DetailTemplates.reentry_tag
 action_label = DetailTemplates.action_label
 subrow_reschedule = DetailTemplates.subrow_reschedule
 subrow_extension = DetailTemplates.subrow_extension
+subrow_came = DetailTemplates.subrow_came
+subrow_lab_message = DetailTemplates.subrow_lab_message
 exit_archive = DetailTemplates.exit_archive
 exit_to_calling = DetailTemplates.exit_to_calling
 exit_reassigned = DetailTemplates.exit_reassigned

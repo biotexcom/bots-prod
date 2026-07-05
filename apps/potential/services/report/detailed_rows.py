@@ -41,7 +41,9 @@ from apps.potential.services.report.display_tokens import (
     program_token,
     reentry_tag,
     source_token,
+    subrow_came,
     subrow_extension,
+    subrow_lab_message,
     subrow_reschedule,
 )
 from apps.potential.services.report.enums import StatusGlyph
@@ -300,6 +302,42 @@ class _ChainBuilder:
         # exactly like ACTION_SCHEDULED(kind=analysis).
         self._sched_analysis(ev, p, created)
 
+    # ── 1d receive events (§D-4.4) ──────────────────────────────────────
+    def _on_lab_came(self, ev: _Ev, p: _P, created: date) -> None:
+        self._sub(
+            ActionIcon.ANALYSES,
+            subrow_came(),
+            created=created,
+            due=eq.parse_date(p.get("came_on")),
+            full=DASH,
+            eid=ev.id,
+        )
+
+    def _on_lab_no_show(self, ev: _Ev, p: _P, created: date) -> None:
+        self._close(
+            ActionIcon.ANALYSES,
+            closed=eq.parse_date(p.get("on_date")) or created,
+            status=StatusGlyph.FAIL,
+        )
+
+    def _on_analyses_collected(self, ev: _Ev, p: _P, created: date) -> None:
+        self._close(
+            ActionIcon.ANALYSES,
+            closed=eq.parse_date(p.get("collected_on")) or created,
+            status=StatusGlyph.OK,
+        )
+
+    def _on_lab_message(self, ev: _Ev, p: _P, created: date) -> None:
+        text = str(p.get("text_ru") or p.get("text_uz") or "")
+        self._sub(
+            ActionIcon.ANALYSES,
+            subrow_lab_message(),
+            created=created,
+            due=None,
+            full=text or DASH,
+            eid=ev.id,
+        )
+
     def _on_extended(self, ev: _Ev, p: _P, created: date) -> None:
         icon = self.event_stage.get(int(p.get("previous_event_id", 0)))
         if icon is None:
@@ -509,6 +547,10 @@ class _ChainBuilder:
     _HANDLERS: ClassVar[dict[EventType, _Handler]] = {
         EventType.ACTION_SCHEDULED: _on_scheduled,
         EventType.SENT_TO_LAB: _on_sent_to_lab,
+        EventType.LAB_CAME: _on_lab_came,
+        EventType.LAB_NO_SHOW: _on_lab_no_show,
+        EventType.ANALYSES_COLLECTED: _on_analyses_collected,
+        EventType.LAB_MESSAGE: _on_lab_message,
         EventType.ACTION_EXTENDED: _on_extended,
         EventType.COKE_EXTENDED: _on_coke_extended,
         EventType.DIF_RESCHEDULED: _on_dif_rescheduled,

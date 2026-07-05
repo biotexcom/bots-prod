@@ -80,7 +80,10 @@ def _funnel_flags(
         FunnelColumn.BOOKMARK: folded.card_mode == CardMode.OTHER_ACTIVE,
         FunnelColumn.PERIOD: eq.scheduled(win, "period_waiting"),
         FunnelColumn.COKE: eq.scheduled(win, "coke_course"),
-        FunnelColumn.ANALYSES: eq.has(win, EventType.ANALYSIS_SUBMITTED),
+        # 1d §D-4.4: the lab-collected close counts alongside the legacy
+        # manual submit — brain-era girls must not vanish from the funnel.
+        FunnelColumn.ANALYSES: eq.has(win, EventType.ANALYSIS_SUBMITTED)
+        or eq.has(win, EventType.ANALYSES_COLLECTED),
         FunnelColumn.TREATMENT: eq.scheduled(win, "treatment"),
         FunnelColumn.DOCTOR_1: any(
             e.event_type == EventType.ANALYSIS_RESULT

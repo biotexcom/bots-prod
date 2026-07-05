@@ -82,8 +82,14 @@ def scheduled(events: list[CandidateEvent], kind: ScheduledKind) -> bool:
 
 def cancelled(events: list[CandidateEvent], reason: CancelReason) -> bool:
     return any(
-        e.event_type == EventType.ACTION_CANCELLED
-        and e.payload.get("reason_code") == reason
+        (
+            e.event_type == EventType.ACTION_CANCELLED
+            and e.payload.get("reason_code") == reason
+        )
+        # 1d §D-4.4: the lab's auto-close IS the funnel's no-show. `has()`
+        # semantics are boolean per girl, so the reasoned ACTION_CANCELLED
+        # (no_show) that later supersedes it never double-counts.
+        or (reason == "no_show" and e.event_type == EventType.LAB_NO_SHOW)
         for e in events
     )
 
