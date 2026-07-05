@@ -684,3 +684,55 @@ async def test_capture_failure_reply_updates_ledger_anchor(
     data = await state.get_data()
     assert data["last_bot_msg_id"] == 700
     assert 700 in data["dialog_msg_ids"]
+
+
+# ---- 1d Task 21 (D5b): the ACTIVE stage enters the dialog too -----------------
+
+
+async def test_active_stage_enters_dialog(
+    state: FSMContext, app_container: AsyncContainer, mocks: _Mocks
+) -> None:
+    # D5b: the transitional waiting sub-card (🟢 Сдала / 📅 / ❌) is DEAD —
+    # an ACTIVE 🧪 tap opens the SAME brain dialog (reschedule/close/question
+    # are conducted via the Task 11/12 tools).
+    from apps.potential.features.potential_pipeline.handlers.track_b import (
+        submenu_handler,
+    )
+    from apps.potential.models.analyses_state import AnalysesState
+    from apps.potential.models.enums import TrackBStageKind
+
+    card = _card()
+    card.analyses = AnalysesState(
+        kind=TrackBStageKind.ACTIVE,
+        appointment_date=datetime(2026, 7, 10, tzinfo=UTC).date(),
+        send_id=5,
+    )
+    card.phones = [MagicMock()]
+    card.contact.city = "Ташкент"  # complete anketa — no validation popup
+    mocks.session.get_ui_state.return_value = {"opened_contact_id": 101}
+    router = submenu_handler.create_analyses_menu_router()
+    handler = None
+    for h in router.callback_query.handlers:
+        if h.callback.__name__ == "on_analyses_stage":
+            handler = h.callback
+    assert handler is not None
+    cb = _cb(msg_id=500)
+    with (
+        patch(
+            "apps.potential.services.safe_fetch.safe_fetch_card",
+            AsyncMock(return_value=card),
+        ),
+        patch(
+            "apps.potential.features.potential_pipeline.handlers.track_b."
+            "producer_dialog.enter_producer_dialog",
+            AsyncMock(),
+        ) as enter,
+    ):
+        async with app_container() as req:
+            await handler(
+                cb,
+                state=state,
+                callback_answer=MagicMock(),
+                dishka_container=req,
+            )
+    enter.assert_awaited_once()

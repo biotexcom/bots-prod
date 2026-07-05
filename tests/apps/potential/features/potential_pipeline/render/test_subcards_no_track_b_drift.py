@@ -5,12 +5,10 @@ import pytest
 _RENDER = "apps/potential/features/potential_pipeline/render"
 
 _OWN_FOLD_RENDERS = (
-    "sub_analyses_waiting.py",
     "sub_treatment.py",
     "sub_donor_verdict.py",
 )
 _ACTIVE_CIRCLE_RENDERS = (
-    "sub_analyses_waiting.py",
     "sub_period.py",
     "sub_other.py",
     "sub_treatment.py",

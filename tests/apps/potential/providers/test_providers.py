@@ -130,10 +130,6 @@ async def test_analysis_service_protocols_resolve_at_request_scope(
     """S5/S15a/S15b: AnalysisServiceProvider vends ISP protocols from one instance."""
     from apps.potential.services.analysis_service import AnalysisService
     from apps.potential.services.protocols import (
-        AnalysesAppointmentSaver,
-        AnalysesNoShowCanceller,
-        AnalysesRescheduler,
-        AnalysisSubmissionMarker,
         AnalysisVerdictRecorder,
         DonorVerdictRecorder,
         ProgramTypeSetter,
@@ -144,11 +140,8 @@ async def test_analysis_service_protocols_resolve_at_request_scope(
     async with container() as request:
         svc = await request.get(AnalysisService)
         assert isinstance(svc, AnalysisService)
-        # All Protocol slices resolve to the same instance.
-        assert await request.get(AnalysesAppointmentSaver) is svc
-        assert await request.get(AnalysesRescheduler) is svc
-        assert await request.get(AnalysisSubmissionMarker) is svc
-        assert await request.get(AnalysesNoShowCanceller) is svc
+        # All Protocol slices resolve to the same instance (the manual-flow
+        # analyses slices died with D5b — the brain tools write directly).
         assert await request.get(AnalysisVerdictRecorder) is svc
         assert await request.get(TreatmentProlonger) is svc
         assert await request.get(TreatmentCanceller) is svc

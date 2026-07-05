@@ -36,6 +36,12 @@ from apps.potential.services.track_state.compute_treatment import compute_treatm
 from apps.potential.services.track_state.finality import compute_finality
 from db.migrate import run_migrations
 from tests.conftest import create_test_contact_pg
+from tests.apps.potential.scenarios.analyses_seed import (
+    seed_analyses_appointment,
+    seed_analysis_submitted,
+    seed_analyses_no_show,
+    seed_analyses_reschedule,
+)
 
 pytestmark = [
     pytest.mark.asyncio(loop_scope="session"),
@@ -56,13 +62,15 @@ async def test_analyses_cycle_appointed_submitted_ok(
         program_type_writer=AsyncMock(),
     )
 
-    appt_id = await service.save_analyses_appointment(
+    appt_id = await seed_analyses_appointment(
+        repo,
         contact_id=contact.id,
         telegram_id=99,
         appointment_date=date(2026, 4, 22),
         is_retake=False,
     )
-    submit_id = await service.mark_analysis_submitted(
+    submit_id = await seed_analysis_submitted(
+        repo,
         contact_id=contact.id,
         telegram_id=99,
         previous_event_id=appt_id,
@@ -93,13 +101,15 @@ async def test_analyses_cycle_no_show(
         program_type_writer=AsyncMock(),
     )
 
-    appt_id = await service.save_analyses_appointment(
+    appt_id = await seed_analyses_appointment(
+        repo,
         contact_id=contact.id,
         telegram_id=99,
         appointment_date=date(2026, 4, 22),
         is_retake=False,
     )
-    await service.cancel_analyses_no_show(
+    await seed_analyses_no_show(
+        repo,
         contact_id=contact.id,
         telegram_id=99,
         previous_event_id=appt_id,
@@ -131,13 +141,15 @@ async def test_analyses_cycle_treatment_retake_ok(
     )
 
     # Cycle 1: schedule -> submit -> verdict_treatment.
-    appt_id = await service.save_analyses_appointment(
+    appt_id = await seed_analyses_appointment(
+        repo,
         contact_id=contact.id,
         telegram_id=99,
         appointment_date=date(2026, 4, 22),
         is_retake=False,
     )
-    submit_id = await service.mark_analysis_submitted(
+    submit_id = await seed_analysis_submitted(
+        repo,
         contact_id=contact.id,
         telegram_id=99,
         previous_event_id=appt_id,
@@ -171,14 +183,16 @@ async def test_analyses_cycle_treatment_retake_ok(
     assert state.extension_count == 1
 
     # Retake.
-    retake_id = await service.save_analyses_appointment(
+    retake_id = await seed_analyses_appointment(
+        repo,
         contact_id=contact.id,
         telegram_id=99,
         appointment_date=date(2026, 5, 12),
         is_retake=True,
         previous_treatment_event_id=treatment_id,
     )
-    submit2_id = await service.mark_analysis_submitted(
+    submit2_id = await seed_analysis_submitted(
+        repo,
         contact_id=contact.id,
         telegram_id=99,
         previous_event_id=retake_id,
@@ -209,13 +223,15 @@ async def test_analyses_cycle_treatment_cancel_not_treated(
         program_type_writer=AsyncMock(),
     )
 
-    appt_id = await service.save_analyses_appointment(
+    appt_id = await seed_analyses_appointment(
+        repo,
         contact_id=contact.id,
         telegram_id=99,
         appointment_date=date(2026, 4, 22),
         is_retake=False,
     )
-    submit_id = await service.mark_analysis_submitted(
+    submit_id = await seed_analysis_submitted(
+        repo,
         contact_id=contact.id,
         telegram_id=99,
         previous_event_id=appt_id,
@@ -259,13 +275,15 @@ async def test_analyses_cycle_rejected_flips_card_mode(
         program_type_writer=AsyncMock(),
     )
 
-    appt_id = await service.save_analyses_appointment(
+    appt_id = await seed_analyses_appointment(
+        repo,
         contact_id=contact.id,
         telegram_id=99,
         appointment_date=date(2026, 4, 22),
         is_retake=False,
     )
-    submit_id = await service.mark_analysis_submitted(
+    submit_id = await seed_analysis_submitted(
+        repo,
         contact_id=contact.id,
         telegram_id=99,
         previous_event_id=appt_id,
@@ -306,31 +324,36 @@ async def test_analyses_reschedule_chain(
         program_type_writer=AsyncMock(),
     )
 
-    appt_id = await service.save_analyses_appointment(
+    appt_id = await seed_analyses_appointment(
+        repo,
         contact_id=contact.id,
         telegram_id=99,
         appointment_date=date(2026, 4, 22),
         is_retake=False,
     )
-    e1 = await service.reschedule_analyses(
+    e1 = await seed_analyses_reschedule(
+        repo,
         contact_id=contact.id,
         telegram_id=99,
         previous_event_id=appt_id,
         new_appointment_date=date(2026, 4, 23),
     )
-    e2 = await service.reschedule_analyses(
+    e2 = await seed_analyses_reschedule(
+        repo,
         contact_id=contact.id,
         telegram_id=99,
         previous_event_id=e1,
         new_appointment_date=date(2026, 4, 24),
     )
-    e3 = await service.reschedule_analyses(
+    e3 = await seed_analyses_reschedule(
+        repo,
         contact_id=contact.id,
         telegram_id=99,
         previous_event_id=e2,
         new_appointment_date=date(2026, 4, 25),
     )
-    submit_id = await service.mark_analysis_submitted(
+    submit_id = await seed_analysis_submitted(
+        repo,
         contact_id=contact.id,
         telegram_id=99,
         previous_event_id=e3,

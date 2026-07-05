@@ -3,7 +3,7 @@
 Stage 1 (CLI normalization) writes ZERO DB events (partial-flow safety).
 Stage 2 calls cancel_treatment_not_treated with the chosen cancel_date — the
 date the woman dropped treatment, which drives the CLOSED_NEGATIVE close date
-(Bug 3 / 9b). Mirrors analyses_cancel_flow.py.
+(Bug 3 / 9b). The compound 2-stage flow pattern (handlers.md §37).
 """
 
 from __future__ import annotations

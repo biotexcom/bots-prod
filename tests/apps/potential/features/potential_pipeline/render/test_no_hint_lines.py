@@ -20,9 +20,6 @@ from datetime import date, datetime
 import pytest
 
 from apps.call_bot.models.contact import Contact
-from apps.potential.features.potential_pipeline.render.sub_analyses_waiting import (
-    build_sub_analyses_waiting_text,
-)
 from apps.potential.features.potential_pipeline.render.sub_coke import (
     build_sub_coke_text,
 )
@@ -255,43 +252,6 @@ def test_sub_treatment_no_hint_in_time_uz(uz: None) -> None:
     )
     _assert_no_hint_markers(text)
 
-
-# ---- sub_analyses_waiting ------------------------------------------------
-
-
-def _waiting_state() -> AnalysesState:
-    return AnalysesState(
-        kind=TrackBStageKind.ACTIVE,
-        appointment_date=date(2026, 4, 22),
-        is_retake=False,
-    )
-
-
-def test_sub_analyses_waiting_no_hint_in_time_ru(ru: None) -> None:
-    _ = ru
-    text = build_sub_analyses_waiting_text(
-        card=_card(analyses=_waiting_state()),
-        now=date(2026, 4, 19),
-    )
-    _assert_no_hint_markers(text)
-
-
-def test_sub_analyses_waiting_no_hint_overdue_ru(ru: None) -> None:
-    _ = ru
-    text = build_sub_analyses_waiting_text(
-        card=_card(analyses=_waiting_state()),
-        now=date(2026, 4, 25),
-    )
-    _assert_no_hint_markers(text)
-
-
-def test_sub_analyses_waiting_no_hint_uz(uz: None) -> None:
-    _ = uz
-    text = build_sub_analyses_waiting_text(
-        card=_card(analyses=_waiting_state()),
-        now=date(2026, 4, 19),
-    )
-    _assert_no_hint_markers(text)
 
 
 # ---- sub_other -----------------------------------------------------------

@@ -25,6 +25,11 @@ from apps.potential.services.track_state.compute_analyses import compute_analyse
 from apps.potential.services.track_state.compute_doctor_2nd import compute_doctor_2nd
 from db.migrate import run_migrations
 from tests.conftest import create_test_contact_pg
+from tests.apps.potential.scenarios.analyses_seed import (
+    seed_analyses_appointment,
+    seed_analysis_submitted,
+    seed_analyses_no_show,
+)
 
 pytestmark = [
     pytest.mark.asyncio(loop_scope="session"),
@@ -46,13 +51,15 @@ async def test_surrogate_donor_full_path_ok(
         program_type_writer=AsyncMock(),
     )
 
-    appt_id = await service.save_analyses_appointment(
+    appt_id = await seed_analyses_appointment(
+        repo,
         contact_id=contact.id,
         telegram_id=99,
         appointment_date=date(2026, 5, 10),
         is_retake=False,
     )
-    submit_id = await service.mark_analysis_submitted(
+    submit_id = await seed_analysis_submitted(
+        repo,
         contact_id=contact.id,
         telegram_id=99,
         previous_event_id=appt_id,
@@ -115,13 +122,15 @@ async def test_surrogate_donor_rejection_downgrade(
         program_type_writer=AsyncMock(),
     )
 
-    appt_id = await service.save_analyses_appointment(
+    appt_id = await seed_analyses_appointment(
+        repo,
         contact_id=contact.id,
         telegram_id=99,
         appointment_date=date(2026, 5, 10),
         is_retake=False,
     )
-    submit_id = await service.mark_analysis_submitted(
+    submit_id = await seed_analysis_submitted(
+        repo,
         contact_id=contact.id,
         telegram_id=99,
         previous_event_id=appt_id,
@@ -178,13 +187,15 @@ async def test_treatment_then_donor_verdict_full_path(
         program_type_writer=AsyncMock(),
     )
 
-    appt_id = await service.save_analyses_appointment(
+    appt_id = await seed_analyses_appointment(
+        repo,
         contact_id=contact.id,
         telegram_id=99,
         appointment_date=date(2026, 4, 10),
         is_retake=False,
     )
-    submit_id = await service.mark_analysis_submitted(
+    submit_id = await seed_analysis_submitted(
+        repo,
         contact_id=contact.id,
         telegram_id=99,
         previous_event_id=appt_id,
@@ -202,14 +213,16 @@ async def test_treatment_then_donor_verdict_full_path(
         full_uz="Davolanish",
     )
 
-    retake_id = await service.save_analyses_appointment(
+    retake_id = await seed_analyses_appointment(
+        repo,
         contact_id=contact.id,
         telegram_id=99,
         appointment_date=date(2026, 5, 5),
         is_retake=True,
         previous_treatment_event_id=treatment_eid,
     )
-    submit2_id = await service.mark_analysis_submitted(
+    submit2_id = await seed_analysis_submitted(
+        repo,
         contact_id=contact.id,
         telegram_id=99,
         previous_event_id=retake_id,

@@ -194,10 +194,6 @@ class TrackBSubAction(StrEnum):
     """
 
     # Sub-analyses-waiting card (after appointment, before submit):
-    WAITING_ARRIVED = "waiting_arrived"  # [✅ Пришла]
-    WAITING_RESCHEDULE = "waiting_reschedule"  # [📅 Перенести]
-    WAITING_NO_SHOW = "waiting_no_show"  # [❌ Не пришла]
-    WAITING_BACK = "waiting_back"  # [◀ Назад]
 
     # Sub-analyses-result card (submitted, awaiting verdict):
     VERDICT_OK = "verdict_ok"  # [✅ Подходит] — S14 relabeled from "Всё ок"

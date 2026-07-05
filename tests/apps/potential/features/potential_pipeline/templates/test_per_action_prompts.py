@@ -32,9 +32,6 @@ _RU_CASES = [
     (ActionPrompts.period_waiting_date, "Когда должны прийти месячные?"),
     (ActionPrompts.period_started_date, "Когда начались месячные?"),
     (ActionPrompts.analyses_appointment_date, "В какой день придёт на анализы?"),
-    (ActionPrompts.analyses_submit_date, "Когда сдала анализы?"),
-    (ActionPrompts.analyses_cancel_text, "почему не пришла"),
-    (ActionPrompts.analyses_cancel_date, "Не пришла в какой день?"),
     (ActionPrompts.doctor_1st_date, "Когда ждёшь ответ врача?"),
     (ActionPrompts.verdict_ok_date, "Когда врач одобрил?"),
     (ActionPrompts.treatment_describe_text, "Опишите лечение"),
@@ -71,7 +68,7 @@ def test_ru_wording(method: Callable[[], str], expected: str) -> None:
 _UZ_METHODS = [
     ActionPrompts.other_describe_text,
     ActionPrompts.coke_stop_text,
-    ActionPrompts.analyses_cancel_date,
+    ActionPrompts.treatment_cancel_date,
     ActionPrompts.treatment_supplement_text,
     ActionPrompts.dif_skip_text,
     ActionPrompts.return_custom_text,

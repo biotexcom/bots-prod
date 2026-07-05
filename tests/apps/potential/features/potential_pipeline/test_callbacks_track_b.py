@@ -41,7 +41,7 @@ def test_track_b_sub_has_distinct_prefix_from_period_sub() -> None:
     )
 
     psub = PeriodSub(action=PeriodSubAction.WAITING_BACK, contact_id=42).pack()
-    trkb = TrackBSub(action=TrackBSubAction.WAITING_BACK, contact_id=42).pack()
+    trkb = TrackBSub(action=TrackBSubAction.RESULT_BACK, contact_id=42).pack()
     assert psub.startswith("psub:")
     assert trkb.startswith("trkb:")
     assert psub != trkb

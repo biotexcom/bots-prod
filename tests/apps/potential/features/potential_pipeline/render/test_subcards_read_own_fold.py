@@ -1,6 +1,6 @@
 """Bug 5: Track-B stage sub-cards render from their OWN per-stage fold.
 
-`sub_analyses_waiting` reads `card.analyses`, `sub_treatment` reads
+`sub_treatment` reads
 `card.treatment`, `sub_donor_verdict` reads `card.doctor_2nd.scheduled_date`
 — NOT the diverged `card.track_b`. The waiting screens must show the real
 date (🟡/🟠) even when `track_b` is empty, and never crash on a missing date.
@@ -13,9 +13,6 @@ from typing import Any
 from unittest.mock import MagicMock
 
 from apps.call_bot.models.contact import Contact
-from apps.potential.features.potential_pipeline.render.sub_analyses_waiting import (
-    build_sub_analyses_waiting_text,
-)
 from apps.potential.features.potential_pipeline.render.sub_donor_verdict import (
     build_sub_donor_verdict_text,
 )
@@ -59,18 +56,6 @@ def _card(**overrides: object) -> PotentialCardData:
     return PotentialCardData(**defaults)
 
 
-def test_analyses_waiting_reads_card_analyses_not_track_b() -> None:
-    card = _card(
-        analyses=AnalysesState(
-            kind=TrackBStageKind.ACTIVE,
-            appointment_date=date(2026, 6, 17),
-            is_retake=True,
-        ),
-        # track_b stays default (appointment_date=None) — old code crashed here.
-    )
-    text = build_sub_analyses_waiting_text(card=card, now=_today())
-    assert "🟡" in text  # upcoming, active_circle
-
 
 def test_donor_verdict_reads_scheduled_date() -> None:
     card = _card(
@@ -95,8 +80,3 @@ def test_treatment_reads_card_treatment() -> None:
     assert "🟡" in text
 
 
-def test_analyses_waiting_none_date_is_graceful() -> None:
-    # missing date → safe placeholder, never AssertionError/crash
-    card = _card(analyses=AnalysesState(kind=TrackBStageKind.ACTIVE))
-    text = build_sub_analyses_waiting_text(card=card, now=_today())
-    assert text  # no exception, header rendered

@@ -100,22 +100,3 @@ class TestSubCokeBlockquote:
         assert "Продлили по просьбе врача" in text
 
 
-class TestSubAnalysesWaitingBlockquote:
-    def test_full_text_renders_blockquote(self) -> None:
-        from apps.potential.features.potential_pipeline.render.sub_analyses_waiting import (  # noqa: E501
-            build_sub_analyses_waiting_text,
-        )
-
-        text = build_sub_analyses_waiting_text(
-            card=_card(
-                analyses=AnalysesState(
-                    kind=TrackBStageKind.ACTIVE,
-                    appointment_date=date(2026, 6, 1),
-                    full_ru="Перезаписали в другую клинику",
-                    full_uz="Boshqa klinikaga yozildi",
-                ),
-            ),
-            now=date(2026, 5, 12),
-        )
-        assert "<blockquote expandable>" in text
-        assert "Перезаписали в другую клинику" in text

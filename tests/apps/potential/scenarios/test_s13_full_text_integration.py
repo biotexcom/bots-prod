@@ -38,6 +38,11 @@ from apps.potential.services.track_state.compute_treatment import compute_treatm
 from db.migrate import run_migrations
 from libs.core.i18n import _lang_var
 from tests.conftest import create_test_contact_pg
+from tests.apps.potential.scenarios.analyses_seed import (
+    seed_analyses_appointment,
+    seed_analysis_submitted,
+    seed_analyses_no_show,
+)
 
 pytestmark = [
     pytest.mark.asyncio(loop_scope="session"),
@@ -87,13 +92,15 @@ async def test_verdict_treatment_renders_short_quote_and_full_blockquote(
     )
 
     # Cycle: schedule → submit → verdict_treatment with both short_* + full_*.
-    appt_id = await service.save_analyses_appointment(
+    appt_id = await seed_analyses_appointment(
+        repo,
         contact_id=contact.id,
         telegram_id=99,
         appointment_date=date(2026, 4, 22),
         is_retake=False,
     )
-    submit_id = await service.mark_analysis_submitted(
+    submit_id = await seed_analysis_submitted(
+        repo,
         contact_id=contact.id,
         telegram_id=99,
         previous_event_id=appt_id,
@@ -140,13 +147,15 @@ async def test_payload_uses_only_canonical_keys_after_s13(
         program_type_writer=AsyncMock(),
     )
 
-    appt_id = await service.save_analyses_appointment(
+    appt_id = await seed_analyses_appointment(
+        repo,
         contact_id=contact.id,
         telegram_id=99,
         appointment_date=date(2026, 4, 22),
         is_retake=False,
     )
-    submit_id = await service.mark_analysis_submitted(
+    submit_id = await seed_analysis_submitted(
+        repo,
         contact_id=contact.id,
         telegram_id=99,
         previous_event_id=appt_id,

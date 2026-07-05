@@ -139,32 +139,6 @@ class ActionPrompts:
             uz=_b("Qaysi kuni tahlilga keladi?"),
         )
 
-    @staticmethod
-    def analyses_submit_date() -> str:
-        return _t(ru=_b("Когда сдала анализы?"), uz=_b("Tahlillarni qachon topshirdi?"))
-
-    @staticmethod
-    def analyses_cancel_text() -> str:
-        return _t(
-            ru=_b("Укажите причину, почему не пришла"),
-            uz=_b("Nega kelmaganini yozing"),
-        )
-
-    @staticmethod
-    def analyses_cancel_date() -> str:
-        return _t(ru=_b("Не пришла в какой день?"), uz=_b("Qaysi kuni kelmadi?"))
-
-    @staticmethod
-    def analyses_reschedule_text() -> str:
-        return _t(
-            ru=_b("Укажите причину переноса анализов"),
-            uz=_b("Tahlillarni ko'chirish sababini yozing"),
-        )
-
-    @staticmethod
-    def analyses_reschedule_date() -> str:
-        return _t(ru=_b("На какую дату перенести?"), uz=_b("Qaysi sanaga ko'chiramiz?"))
-
     # ---- Track B2 — 1-й врач ------------------------------------------------
 
     @staticmethod

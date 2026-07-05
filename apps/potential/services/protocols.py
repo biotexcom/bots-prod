@@ -170,33 +170,6 @@ class CokeExtender(Protocol):
 
 
 @runtime_checkable
-class AnalysesAppointmentSaver(Protocol):
-    async def save_analyses_appointment(
-        self,
-        *,
-        contact_id: int,
-        telegram_id: int,
-        appointment_date: date,
-        is_retake: bool,
-        previous_treatment_event_id: int | None = None,
-    ) -> int: ...
-
-
-@runtime_checkable
-class AnalysesRescheduler(Protocol):
-    async def reschedule_analyses(
-        self,
-        *,
-        contact_id: int,
-        telegram_id: int,
-        previous_event_id: int,
-        new_appointment_date: date,
-        full_ru: str = "",
-        full_uz: str = "",
-    ) -> int: ...
-
-
-@runtime_checkable
 class DoctorRescheduler(Protocol):
     async def reschedule_doctor(
         self,
@@ -206,49 +179,6 @@ class DoctorRescheduler(Protocol):
         previous_event_id: int,
         new_scheduled_date: date,
         stage: Literal["doctor_1st", "doctor_2nd"],
-        full_ru: str = "",
-        full_uz: str = "",
-    ) -> int: ...
-
-
-@runtime_checkable
-class AnalysisSubmissionMarker(Protocol):
-    async def mark_analysis_submitted(
-        self,
-        *,
-        contact_id: int,
-        telegram_id: int,
-        previous_event_id: int,
-        submitted_at: date,
-        result_date: date | None = None,
-    ) -> int: ...
-
-
-@runtime_checkable
-class AnalysesResultRescheduler(Protocol):
-    async def reschedule_result_date(
-        self,
-        *,
-        contact_id: int,
-        telegram_id: int,
-        previous_event_id: int,
-        new_result_date: date,
-        full_ru: str = "",
-        full_uz: str = "",
-    ) -> int: ...
-
-
-@runtime_checkable
-class AnalysesNoShowCanceller(Protocol):
-    async def cancel_analyses_no_show(
-        self,
-        *,
-        contact_id: int,
-        telegram_id: int,
-        previous_event_id: int,
-        cancel_date: date,
-        original_lang: Literal["ru", "uz"],
-        normalized_by_llm: bool,
         full_ru: str = "",
         full_uz: str = "",
     ) -> int: ...

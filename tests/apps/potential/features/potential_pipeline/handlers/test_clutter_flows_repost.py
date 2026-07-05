@@ -23,8 +23,6 @@ _CLUTTER_FLOWS = (
     "track_a/coke_stop_flow.py",
     "track_b/treatment_prolong_flow.py",
     "track_b/treatment_cancel_flow.py",
-    "track_b/analyses_reschedule_flow.py",
-    "track_b/analyses_cancel_flow.py",
     "track_b/verdict_rejected_flow.py",
     "track_b/verdict_treatment_flow.py",
     "track_b/donor_verdict_rejected_flow.py",

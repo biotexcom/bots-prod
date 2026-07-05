@@ -1,6 +1,6 @@
 """[📅 Перенести] doctor 1st / 2nd compound 2-stage flow — ONE factory, 2 configs.
 
-Mirror of analyses_reschedule_flow.py (handlers.md §37): stage 1 = reason text
+The compound 2-stage text+date flow (handlers.md §37): stage 1 = reason text
 → LLM normalize → confirm/✏️ (writes ZERO DB events); stage 2 = calendar →
 AnalysisService.reschedule_doctor (ACTION_EXTENDED on the schedule chain) →
 repost main card. CANCEL at any step re-renders the SOURCE sub-card via
@@ -281,7 +281,7 @@ def create_doctor_reschedule_router(cfg: DoctorRescheduleConfig) -> Router:
         if prev is None:
             # Race guard: a verdict landed while the flow was open — the stage
             # is no longer ACTIVE; write nothing (mirror the prev-is-None race
-            # guard in analyses_reschedule_flow stage 2). Repost the fresh main
+            # guard, handlers.md §37 stage 2). Repost the fresh main
             # card — it shows the stage's real closed state and removes the
             # calendar/CLI clutter, so the click never lands on a dead screen
             # (logging.md §5 no-silent-failure).

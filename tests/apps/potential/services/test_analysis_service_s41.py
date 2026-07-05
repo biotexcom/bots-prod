@@ -22,24 +22,6 @@ def service() -> AnalysisService:
     return s
 
 
-async def test_cancel_analyses_no_show_includes_cancel_date(
-    service: AnalysisService,
-) -> None:
-    eid = await service.cancel_analyses_no_show(
-        contact_id=1,
-        telegram_id=99,
-        previous_event_id=5,
-        cancel_date=date(2026, 6, 15),
-        original_lang="ru",
-        normalized_by_llm=True,
-        full_ru="Не пришла на прием",
-        full_uz="Qabulga kelmadi",
-    )
-    assert eid == 10
-    payload = service._writer.append.call_args[1]["payload"]  # type: ignore[attr-defined]
-    assert payload["cancel_date"] == "2026-06-15"
-    assert payload["reason_code"] == "no_show"
-
 
 async def test_complete_treatment_writes_event(
     service: AnalysisService,

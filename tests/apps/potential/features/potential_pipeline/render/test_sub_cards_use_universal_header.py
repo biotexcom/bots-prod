@@ -1,7 +1,7 @@
 """S14 Phase 8 Task 8.1 — every sub-card text starts with `build_subcard_header`.
 
 Rule 14: sub-cards (sub_period, sub_coke, sub_treatment, sub_other,
-sub_analyses_waiting, sub_analyses_result, sub_finale) MUST emit the
+sub_finale) MUST emit the
 universal slim header (bold-name + age/city + optional program-line)
 followed by a blank separator and the sub-card-specific body.
 
@@ -23,9 +23,6 @@ import pytest
 
 from apps.call_bot.models.contact import Contact
 from apps.call_bot.models.enums import City
-from apps.potential.features.potential_pipeline.render.sub_analyses_waiting import (
-    build_sub_analyses_waiting_text,
-)
 from apps.potential.features.potential_pipeline.render.sub_coke import (
     build_sub_coke_text,
 )
@@ -171,19 +168,6 @@ def test_sub_other_starts_with_universal_header() -> None:
     )
     _assert_starts_with_universal_header(text)
 
-
-def test_sub_analyses_waiting_starts_with_universal_header() -> None:
-    card = _mk_card(
-        analyses=AnalysesState(
-            kind=TrackBStageKind.ACTIVE,
-            appointment_date=date(2026, 5, 10),
-        ),
-    )
-    text = build_sub_analyses_waiting_text(
-        card=card,
-        now=date(2026, 5, 5),
-    )
-    _assert_starts_with_universal_header(text)
 
 
 class TestSubcardHeaderBoldProgram:

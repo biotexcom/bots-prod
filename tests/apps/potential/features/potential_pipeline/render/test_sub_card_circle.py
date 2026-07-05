@@ -9,9 +9,6 @@ from unittest.mock import MagicMock
 import pytest
 
 from apps.call_bot.models.contact import Contact
-from apps.potential.features.potential_pipeline.render.sub_analyses_waiting import (
-    build_sub_analyses_waiting_text,
-)
 from apps.potential.features.potential_pipeline.render.sub_coke import (
     build_sub_coke_text,
 )
@@ -77,31 +74,6 @@ class TestSubCardCircle:
         ],
         ids=["future_yellow", "overdue_orange"],
     )
-    def test_analyses_waiting_has_circle(
-        self,
-        appointment: date,
-        today: date,
-        expected_circle: str,
-    ) -> None:
-        text = build_sub_analyses_waiting_text(
-            card=_card(
-                analyses=AnalysesState(
-                    kind=TrackBStageKind.ACTIVE,
-                    appointment_date=appointment,
-                ),
-            ),
-            now=today,
-        )
-        assert expected_circle in text
-
-    @pytest.mark.parametrize(
-        ("appointment", "today", "expected_circle"),
-        [
-            (date(2026, 6, 1), date(2026, 5, 22), "🟡"),
-            (date(2026, 5, 20), date(2026, 5, 22), "🟠"),
-        ],
-        ids=["future_yellow", "overdue_orange"],
-    )
     def test_doctor_1st_has_circle(
         self,
         appointment: date,
@@ -148,20 +120,6 @@ class TestSubCardCircle:
 class TestSubCardCircleActiveIgnoresCarryover:
     """Bug 6: an ACTIVE stage colours by date alone (🟡/🟠) — the per-stage
     fold carries no closing reason, so a repeat cycle never shows 🟢/❌."""
-
-    def test_analyses_retake_active_is_yellow(self) -> None:
-        text = build_sub_analyses_waiting_text(
-            card=_card(
-                analyses=AnalysesState(
-                    kind=TrackBStageKind.ACTIVE,
-                    appointment_date=date(2026, 6, 1),
-                    is_retake=True,
-                ),
-            ),
-            now=date(2026, 5, 22),
-        )
-        assert "🟡" in text
-        assert "🟢" not in text
 
     def test_treatment_active_future_is_yellow(self) -> None:
         text = build_sub_treatment_text(

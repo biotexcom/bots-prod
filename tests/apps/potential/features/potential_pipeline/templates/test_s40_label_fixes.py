@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from apps.potential.features.potential_pipeline.templates.analysis_templates import (
-    SubAnalysesWaitingTemplates,
     SubDonorVerdictTemplates,
 )
 from libs.core.i18n import _lang_var
@@ -29,21 +28,8 @@ class TestBug16DoctorButtonLabels:
             _lang_var.set("ru")
 
 
-class TestBug20AnalysesSubmitLabel:
-    def test_btn_arrived_says_sdala(self) -> None:
-        _lang_var.set("ru")
-        result = SubAnalysesWaitingTemplates.btn_arrived()
-        assert "Сдала" in result
-        assert "Пришла" not in result
 
-    def test_btn_arrived_uz(self) -> None:
-        _lang_var.set("uz")
-        try:
-            result = SubAnalysesWaitingTemplates.btn_arrived()
-            assert "Topshirdi" in result
-        finally:
-            _lang_var.set("ru")
-
+# Bug 20's waiting sub-card died with 1d D5b — its label tests went with it.
 
 class TestProducerDialogTemplates:
     def test_btn_back_uz(self) -> None:

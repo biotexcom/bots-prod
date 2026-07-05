@@ -67,17 +67,6 @@ from apps.potential.features.potential_pipeline.handlers.track_a.period_waiting_
 from apps.potential.features.potential_pipeline.handlers.track_a.sub_card_buttons import (  # noqa: E501
     create_period_sub_card_router,
 )
-from apps.potential.features.potential_pipeline.handlers.track_b.analyses_cancel_flow import (  # noqa: E501
-    AnalysesCancelSG,
-    create_analyses_cancel_flow_router,
-)
-from apps.potential.features.potential_pipeline.handlers.track_b.analyses_reschedule_flow import (  # noqa: E501
-    AnalysesRescheduleSG,
-    create_analyses_reschedule_router,
-)
-from apps.potential.features.potential_pipeline.handlers.track_b.analyses_submit import (  # noqa: E501
-    create_analyses_submit_router,
-)
 from apps.potential.features.potential_pipeline.handlers.track_b.doctor_1st_entry_picker import (  # noqa: E501
     create_doctor_1st_entry_picker_router,
 )
@@ -207,8 +196,6 @@ _TEXT_INPUT_GROUPS: tuple[type[StatesGroup], ...] = (
     PeriodRescheduleSG,
     CokeExtendSG,
     CokeStopSG,
-    AnalysesCancelSG,
-    AnalysesRescheduleSG,
     VerdictTreatmentSG,
     VerdictRejectedSG,
     TreatmentProlongSG,
@@ -343,14 +330,11 @@ def register_all(
     # Track B
     parent.include_router(create_analyses_menu_router())  # S32 submenu BACK
     parent.include_router(create_sub_card_buttons_track_b_router())
-    parent.include_router(create_analyses_submit_router())
     parent.include_router(create_verdict_ok_router())
     parent.include_router(create_donor_verdict_ok_router())
     parent.include_router(create_donor_verdict_rejected_flow_router())
     parent.include_router(create_producer_dialog_router())  # 1c brain dialog
-    parent.include_router(create_analyses_reschedule_router())
     parent.include_router(create_treatment_done_router())
-    parent.include_router(create_analyses_cancel_flow_router())
     parent.include_router(create_verdict_treatment_flow_router())
     parent.include_router(create_verdict_rejected_flow_router())
     # S14 Task 8.3 reverted S13 sub-scope C: `[📅 Продлить]` is now always a

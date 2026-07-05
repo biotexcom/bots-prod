@@ -45,145 +45,10 @@ def service(
     )
 
 
-async def test_save_analyses_appointment_initial(
-    service: AnalysisService,
-    writer: AsyncMock,
-) -> None:
-    eid = await service.save_analyses_appointment(
-        contact_id=1,
-        telegram_id=100,
-        appointment_date=date(2026, 4, 22),
-        is_retake=False,
-    )
-    assert eid == 42
-    writer.append.assert_awaited_once_with(
-        contact_id=1,
-        event_type=EventType.ACTION_SCHEDULED,
-        payload={
-            "kind": "analysis",
-            "appointment_date": "2026-04-22",
-            "is_retake": False,
-        },
-        created_by=100,
-    )
 
 
-async def test_save_analyses_appointment_retake_with_treatment_ref(
-    service: AnalysisService,
-    writer: AsyncMock,
-) -> None:
-    eid = await service.save_analyses_appointment(
-        contact_id=1,
-        telegram_id=100,
-        appointment_date=date(2026, 5, 5),
-        is_retake=True,
-        previous_treatment_event_id=12,
-    )
-    assert eid == 42
-    writer.append.assert_awaited_once_with(
-        contact_id=1,
-        event_type=EventType.ACTION_SCHEDULED,
-        payload={
-            "kind": "analysis",
-            "appointment_date": "2026-05-05",
-            "is_retake": True,
-            "previous_treatment_event_id": 12,
-        },
-        created_by=100,
-    )
 
 
-async def test_save_retake_without_previous_treatment_event_id_omits_field(
-    service: AnalysisService,
-    writer: AsyncMock,
-) -> None:
-    await service.save_analyses_appointment(
-        contact_id=1,
-        telegram_id=100,
-        appointment_date=date(2026, 5, 5),
-        is_retake=True,
-    )
-    payload = writer.append.await_args.kwargs["payload"]
-    assert "previous_treatment_event_id" not in payload
-
-
-async def test_reschedule_analyses(
-    service: AnalysisService,
-    writer: AsyncMock,
-) -> None:
-    eid = await service.reschedule_analyses(
-        contact_id=1,
-        telegram_id=100,
-        previous_event_id=7,
-        new_appointment_date=date(2026, 4, 25),
-    )
-    assert eid == 42
-    writer.append.assert_awaited_once_with(
-        contact_id=1,
-        event_type=EventType.ACTION_EXTENDED,
-        payload={
-            "previous_event_id": 7,
-            "new_appointment_date": "2026-04-25",
-            "full_ru": "",
-            "full_uz": "",
-        },
-        created_by=100,
-    )
-
-
-async def test_mark_analysis_submitted(
-    service: AnalysisService,
-    writer: AsyncMock,
-) -> None:
-    eid = await service.mark_analysis_submitted(
-        contact_id=1,
-        telegram_id=100,
-        previous_event_id=7,
-        submitted_at=date(2026, 4, 18),
-        result_date=date(2026, 4, 25),
-    )
-    assert eid == 42
-    writer.append.assert_awaited_once_with(
-        contact_id=1,
-        event_type=EventType.ANALYSIS_SUBMITTED,
-        payload={
-            "previous_event_id": 7,
-            "submitted_at": "2026-04-18",
-            "result_date": "2026-04-25",
-        },
-        created_by=100,
-    )
-
-
-async def test_cancel_analyses_no_show(
-    service: AnalysisService,
-    writer: AsyncMock,
-) -> None:
-    eid = await service.cancel_analyses_no_show(
-        contact_id=1,
-        telegram_id=100,
-        previous_event_id=7,
-        cancel_date=date(2026, 6, 15),
-        original_lang="uz",
-        normalized_by_llm=True,
-        full_ru="не отвечает",
-        full_uz="javob bermayapti",
-    )
-    assert eid == 42
-    writer.append.assert_awaited_once_with(
-        contact_id=1,
-        event_type=EventType.ACTION_CANCELLED,
-        payload={
-            "previous_event_id": 7,
-            "reason_code": ReasonCode.NO_SHOW.value,
-            "cancel_date": "2026-06-15",
-            "full_ru": "не отвечает",
-            "full_uz": "javob bermayapti",
-            "original_lang": "uz",
-            "normalized_by_llm": True,
-        },
-        created_by=100,
-    )
 
 
 async def test_record_verdict_ok(
@@ -206,20 +71,6 @@ async def test_record_verdict_ok(
         created_by=100,
     )
 
-
-async def test_mark_analysis_submitted_without_result_date(
-    service: AnalysisService,
-    writer: AsyncMock,
-) -> None:
-    await service.mark_analysis_submitted(
-        contact_id=1,
-        telegram_id=100,
-        previous_event_id=7,
-        submitted_at=date(2026, 4, 18),
-    )
-    payload = writer.append.await_args.kwargs["payload"]
-    assert "result_date" not in payload
-    assert payload["submitted_at"] == "2026-04-18"
 
 
 async def test_record_verdict_ok_with_date(
@@ -391,29 +242,6 @@ async def test_cancel_treatment_not_treated(
         created_by=100,
     )
 
-
-async def test_save_uses_caller_provided_date_not_business_today(
-    service: AnalysisService,
-    writer: AsyncMock,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """PM-S5-8: service blindly isoformats the arg-provided date.
-
-    The TZ contract is the caller's responsibility (must pass business_today()
-    for "today" defaults). Service does not derive dates from business_today.
-    """
-    import libs.core.timezone
-
-    monkeypatch.setattr(libs.core.timezone, "business_today", lambda: date(2026, 1, 1))
-    await service.save_analyses_appointment(
-        contact_id=1,
-        telegram_id=100,
-        appointment_date=date(2026, 7, 15),
-        is_retake=False,
-    )
-    payload = writer.append.await_args.kwargs["payload"]
-    # Stored value matches arg, ignoring patched business_today.
-    assert payload["appointment_date"] == "2026-07-15"
 
 
 async def test_set_program_type_calls_writer_and_logs(

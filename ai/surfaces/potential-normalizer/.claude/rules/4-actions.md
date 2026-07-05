@@ -21,8 +21,6 @@ reason-quality.md for every reason) and to judge the INPUT against HISTORY.
 | reschedule doctor visit | Why the 1st doctor visit moved |
 | second doctor rejected | 2nd doctor: cannot be an egg donor (harmless — she becomes/stays an ordinary surrogate) |
 | reschedule second doctor visit | Why the 2nd doctor visit moved |
-| reschedule analyses | Why the analyses appointment moved (first round or a retake) |
-| missed analyses appointment | Why she did not show up for the analyses |
 | other blocker — what prevents the program | The outside waiting reason (the 🔖 Other blocker) |
 | cancel Other blocker | Why the Other waiting was cancelled |
 | reschedule Other blocker | Why the Other waiting end date moved |

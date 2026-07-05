@@ -11,11 +11,6 @@ from apps.potential.repositories.protocols import (
 )
 from apps.potential.services.analysis_service import AnalysisService
 from apps.potential.services.protocols import (
-    AnalysesAppointmentSaver,
-    AnalysesNoShowCanceller,
-    AnalysesRescheduler,
-    AnalysesResultRescheduler,
-    AnalysisSubmissionMarker,
     AnalysisVerdictRecorder,
     Doctor1stScheduler,
     Doctor2ndScheduler,
@@ -39,11 +34,6 @@ class AnalysisServiceProvider(Provider):
         program_type_writer: ProgramTypeWriter,
     ) -> AnyOf[
         AnalysisService,
-        AnalysesAppointmentSaver,
-        AnalysesRescheduler,
-        AnalysesResultRescheduler,
-        AnalysisSubmissionMarker,
-        AnalysesNoShowCanceller,
         AnalysisVerdictRecorder,
         TreatmentCompleter,
         TreatmentProlonger,

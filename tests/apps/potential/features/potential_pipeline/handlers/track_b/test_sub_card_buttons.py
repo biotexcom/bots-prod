@@ -7,8 +7,9 @@ from apps.potential.features.potential_pipeline.handlers.track_b.sub_card_button
 )
 
 
-def test_router_has_five_handlers() -> None:
+def test_router_has_four_handlers() -> None:
     router = create_sub_card_buttons_track_b_router()
     handlers = router.callback_query.handlers
-    # WAITING_BACK + RESULT_BACK + TREATMENT_BACK + DONOR_BACK + DONOR_OK = 5.
-    assert len(handlers) == 5
+    # RESULT_BACK + TREATMENT_BACK + DONOR_BACK + DONOR_OK = 4
+    # (WAITING_BACK died with the 1d D5b waiting sub-card).
+    assert len(handlers) == 4

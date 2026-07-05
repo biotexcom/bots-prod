@@ -63,9 +63,6 @@ async def _drain_all_renders() -> None:
     from apps.potential.features.potential_pipeline.render.search_view import (
         drain_pending_search_renders,
     )
-    from apps.potential.features.potential_pipeline.render.sub_analyses_waiting import (
-        drain_pending_sub_analyses_waiting_renders,
-    )
     from apps.potential.features.potential_pipeline.render.sub_coke import (
         drain_pending_sub_coke_renders,
     )
@@ -105,7 +102,6 @@ async def _drain_all_renders() -> None:
     await drain_pending_sub_track_a_menu_renders()
     await drain_pending_sub_track_b_menu_renders()
     await drain_pending_sub_coke_renders()
-    await drain_pending_sub_analyses_waiting_renders()
     await drain_pending_sub_treatment_renders()
     await drain_pending_sub_doctor_1st_renders()
     await drain_pending_sub_donor_verdict_renders()

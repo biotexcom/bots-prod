@@ -19,10 +19,6 @@ from apps.potential.repositories.redis_potential_session import RedisPotentialSe
 from apps.potential.services.analysis_service import AnalysisService
 from apps.potential.services.period_service import PeriodService
 from apps.potential.services.protocols import (
-    AnalysesAppointmentSaver,
-    AnalysesNoShowCanceller,
-    AnalysesRescheduler,
-    AnalysisSubmissionMarker,
     AnalysisVerdictRecorder,
     CokeFinisher,
     CokeStarter,
@@ -107,10 +103,6 @@ class PotentialTestProvider(Provider):
         self,
     ) -> AnyOf[
         AnalysisService,
-        AnalysesAppointmentSaver,
-        AnalysesRescheduler,
-        AnalysisSubmissionMarker,
-        AnalysesNoShowCanceller,
         AnalysisVerdictRecorder,
         TreatmentProlonger,
         TreatmentCanceller,

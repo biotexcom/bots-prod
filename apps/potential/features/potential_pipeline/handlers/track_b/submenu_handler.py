@@ -24,9 +24,6 @@ from apps.potential.features.potential_pipeline.render.main_card import (
     fire_and_forget_card_render,
     get_missing_anketa_fields,
 )
-from apps.potential.features.potential_pipeline.render.sub_analyses_waiting import (
-    fire_and_forget_sub_analyses_waiting_render,
-)
 from apps.potential.features.potential_pipeline.render.sub_donor_verdict import (
     fire_and_forget_sub_donor_verdict_render,
 )
@@ -137,54 +134,30 @@ def create_analyses_menu_router() -> Router:
         )
         if card is None:
             return
-        msg_id = cb.message.message_id
 
-        if card.analyses.kind in _ENTRY_KINDS:
-            contact = card.contact
-            missing = get_missing_anketa_fields(contact, has_phones=bool(card.phones))
-            if missing:
-                callback_answer.text = MainCardTemplates.popup_validation_required(
-                    missing
-                )
-                return
-            # 1c §4.4 (owner-locked): EMPTY and CLOSED_* both enter the SAME
-            # buttonless brain dialog — the brain sees the closed stage in
-            # HISTORY; program screen + calendar are gone.
-            from apps.potential.features.potential_pipeline.handlers.track_b.producer_dialog import (  # noqa: E501
-                enter_producer_dialog,
-            )
-
-            await enter_producer_dialog(
-                cb,
-                state,
-                contact_id,
-                card=card,
-                bot=cb.bot,
-                manager=process_manager,
+        missing = get_missing_anketa_fields(
+            card.contact, has_phones=bool(card.phones)
+        )
+        if missing:
+            callback_answer.text = MainCardTemplates.popup_validation_required(
+                missing
             )
             return
+        # 1c §4.4 (owner-locked) + 1d D5b: EMPTY, CLOSED_* AND ACTIVE all
+        # enter the SAME buttonless brain dialog — the transitional waiting
+        # sub-card (🟢 Сдала / 📅 / ❌) is GONE; reschedule/close/question are
+        # conducted via the reschedule_send/close_send/deliver_to_topic tools.
+        from apps.potential.features.potential_pipeline.handlers.track_b.producer_dialog import (  # noqa: E501
+            enter_producer_dialog,
+        )
 
-        if card.analyses.kind == TrackBStageKind.ACTIVE:
-            # Bug 4: the analyses RESULT screen is gone — analyses is ONE
-            # "ждём приёма" waiting screen for the whole active stage.
-            fire_and_forget_sub_analyses_waiting_render(
-                cb.bot,
-                telegram_id,
-                card=card,
-                msg_id=msg_id,
-            )
-            logger.info(
-                "submenu_analyses_sub_card",
-                telegram_id=telegram_id,
-                contact_id=contact_id,
-            )
-            return
-
-        logger.warning(
-            "submenu_analyses_unknown_kind",
-            telegram_id=telegram_id,
-            contact_id=contact_id,
-            kind=card.analyses.kind.value,
+        await enter_producer_dialog(
+            cb,
+            state,
+            contact_id,
+            card=card,
+            bot=cb.bot,
+            manager=process_manager,
         )
 
     # ── 🥼 1-й врач ─────────────────────────────────────────────────────

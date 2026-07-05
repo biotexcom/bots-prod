@@ -12,10 +12,11 @@ explicitly clears FSM via `state.clear()` BEFORE calling the handler, so the
 test fails loudly if a regression reintroduces an FSM dependency.
 
 Coverage matrix (12 buttons listed in the plan -- 4 Track A + 6 Track B + 2
-already covered by Track A finish_coke / Track B WAITING_ARRIVED + verdict):
+already covered by Track A finish_coke / Track B verdict):
 - Track A: WAITING_BACK, COKE_BACK, COKE_FINISH (3 reps).
-- Track B BACK family: WAITING_BACK, RESULT_BACK, TREATMENT_BACK (3 reps).
-- Track B single-event: WAITING_ARRIVED, VERDICT_OK (2 reps).
+- Track B BACK family: RESULT_BACK, TREATMENT_BACK (2 reps; the waiting
+  sub-card died with 1d D5b).
+- Track B single-event: VERDICT_OK (1 rep).
 - Track B retake: TREATMENT_RETAKE.
 The remaining buttons (WAITING_RESCHEDULE, WAITING_CANCEL, etc.) enter
 flows registered by `libs/flows/`; their entry path now writes contact_id
@@ -116,7 +117,6 @@ async def test_track_a_back_after_save_no_keyerror(
 @pytest.mark.parametrize(
     "action",
     [
-        TrackBSubAction.WAITING_BACK,
         TrackBSubAction.RESULT_BACK,
         TrackBSubAction.TREATMENT_BACK,
     ],

@@ -19,7 +19,7 @@ from apps.potential.features.potential_pipeline.handlers.track_b.doctor_reschedu
 )
 def test_router_registers_handlers(config: DoctorRescheduleConfig) -> None:
     """Parent: stage1_input + stage1_confirm + stage1_cancel + stage2_calendar
-    + stage2_cancel — same shape as analyses_reschedule_flow."""
+    + stage2_cancel — the compound 2-stage shape (handlers.md §37)."""
     router = create_doctor_reschedule_router(config)
     assert router.name == config.router_name
     assert len(router.message.handlers) == 1
