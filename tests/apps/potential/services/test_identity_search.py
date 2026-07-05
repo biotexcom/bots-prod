@@ -315,3 +315,27 @@ async def test_phone_only_hidden_when_passport_hit(pg_pool: asyncpg.Pool) -> Non
         exclude_contact_id=me,
     )
     assert [c.contact_id for c in found] == [passport_girl]
+
+
+# ---- 1d Task 14 (mig conduit/005): passports survive trash --------------------
+
+
+async def test_trashed_contact_passport_still_found(pg_pool: asyncpg.Pool) -> None:
+    # The return-from-trash duplicate is the identity layer's main catch
+    # (§D-4.17): FK SET NULL keeps the row; original_contact_id resolves her.
+    me = await _contact(pg_pool)
+    other = await _contact(pg_pool, name="Ушла в корзину")
+    await _add_passport(pg_pool, other, "AB1112223")
+
+    await pg_pool.execute(
+        "SELECT call_bot.move_to_trash($1, 'test', 1)", other
+    )
+
+    svc = IdentitySearchService(pg_pool)
+    found = await svc.search(
+        passport_no="AB1112223", dob=None, phone=None, exclude_contact_id=me
+    )
+    assert len(found) == 1
+    assert found[0].contact_id == other  # the ORIGINAL id
+    assert found[0].in_trash is True
+    assert "passport_no" in found[0].matched_on

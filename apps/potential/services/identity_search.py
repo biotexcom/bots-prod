@@ -36,6 +36,20 @@ WITH matches AS (
     JOIN call_bot.contacts c ON c.id = p.contact_id
     WHERE p.passport_no = $1 AND c.id <> $4
   UNION ALL
+    -- 1d mig conduit/005: a trashed girl's passport row (contact_id SET
+    -- NULL) resolves via contacts_trash by original_contact_id — the id is
+    -- the ORIGINAL contact number (non-unique, mig 012) so the newest trash
+    -- row wins.
+    SELECT t.id, t.name, NULL::date, true, 'passport_no'
+    FROM call_bot.contact_passports p
+    JOIN LATERAL (
+        SELECT tr.id, tr.name FROM call_bot.contacts_trash tr
+        WHERE tr.id = p.original_contact_id
+        ORDER BY tr.trash_id DESC LIMIT 1
+    ) t ON true
+    WHERE p.passport_no = $1 AND p.contact_id IS NULL
+      AND p.original_contact_id IS NOT NULL AND p.original_contact_id <> $4
+  UNION ALL
     SELECT c.id, c.name, c.date_of_birth, false, 'dob'
     FROM call_bot.contacts c
     WHERE $2::date IS NOT NULL AND c.date_of_birth = $2 AND c.id <> $4

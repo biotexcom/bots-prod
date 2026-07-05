@@ -94,8 +94,9 @@ class PassportRepository:
             """
             INSERT INTO call_bot.contact_passports
                 (contact_id, surname, given_name, patronymic, dob, passport_no,
-                 doc_type, mrz, telegram_file_id, file_id, created_by)
-            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+                 doc_type, mrz, telegram_file_id, file_id, created_by,
+                 original_contact_id)
+            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $1)
             RETURNING id
             """,
             contact_id,

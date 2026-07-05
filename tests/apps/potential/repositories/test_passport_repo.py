@@ -128,3 +128,31 @@ def test_record_from_row_rejects_unknown_doc_type() -> None:
     }
     with pytest.raises(ValueError, match="doc_type"):
         _record_from_row(row)  # type: ignore[arg-type]
+
+
+async def test_insert_fills_original_contact_id(
+    pg_pool: asyncpg.Pool,
+) -> None:
+    # 1d mig conduit/005: original_contact_id survives the FK SET NULL when
+    # the girl is trashed — every insert fills it.
+    from tests.conftest import create_test_contact_pg
+
+    contact = await create_test_contact_pg(pg_pool, name="Orig")
+    pid = await PassportRepository(pg_pool).insert(
+        contact_id=contact.id,
+        surname="X",
+        given_name="Y",
+        patronymic=None,
+        dob=None,
+        passport_no="AB0001112",
+        doc_type="international",
+        mrz=None,
+        telegram_file_id="tg-x",
+        file_row_id=None,
+        created_by=1,
+    )
+    original = await pg_pool.fetchval(
+        "SELECT original_contact_id FROM call_bot.contact_passports WHERE id=$1",
+        pid,
+    )
+    assert original == contact.id
