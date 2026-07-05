@@ -19,7 +19,8 @@
   the blood PDF panels (not in text), 74 ultrasound videos (29.5 GB). Script `others/harvest/harvest.py`
   (resumable — a re-run tops up).
 - Phases queued: ~~harvest~~ DONE → **Conveyor-1 Analyses** (SPLIT into 1a/1b/1c/1d; **1a+1b+1c
-  COMPLETE 2026-07-04 → 1d NEXT (Design)**) → 2 Doctor → 3 Treatment → 4 Other.
+  COMPLETE 2026-07-04; 1d Design DONE 2026-07-05 → 1d NEXT (Plan)**) → 2 Doctor → 3 Treatment
+  → 4 Other.
 
 ## Conveyor-1 SPLIT into 4 sub-phases (2026-07-03, agreed with owner)
 The Conveyor-1 build-map as a monolith is forbidden (`dev-design` §9) → 4 sub-phases, each its own cycle:
@@ -607,28 +608,74 @@ persisted via ProgramTypeSetter when the brain skipped set_switch_program.
   fresh card remains the real feedback. Verify on LAB acceptance; owner call in the
   proposals block below.
 
-### SCOPE of next step (1d · Design — fresh session, `dev-design`)
-Conveyor-1d «Receive + Q&A + analysis data» — everything listed in the 1d bullet of
-«Conveyor-1 SPLIT» above (READ IT — it accumulated 5 owner-directed additions): lab events →
-fold, deviations/colours/💬 badge, composer §5, `deliver_to_topic`, §9А(в) analysis data
-(FHIR-shaped), the LAB surface migration onto the `brain_dialog` engine (six seams; extend
-`run_once`/`send_llm_text` with `message_thread_id` — see the engine's `DialogTarget.thread_id`
-comment), GCS-failure reconciliation + `FileRef.size`/local-read fallback, vision infra-error
-escalation (proposal #1 — MUST before big-bang), the two producer seatbelt gaps
-(`ToolContext.confirmed` flag + ✅ content cross-check), `DocumentFacts.unreadable()` factory
-(#4). Also fold in: `contact_passports` CASCADE-on-trash question (db-audit advisory above) and
-the `LabPartner.language`/`panel` first readers.
+## Конвейер-1г (conduit-1d) — Design DONE 2026-07-05
 
-### READ-FIRST (1d Design session)
-1. `docs/development/plans/2026-07-02-conduit-0-foundation-design.md` — the foundation (§5
-   composer, §9А(в) analysis data, §11–12 UX/errors, §16 validation).
-2. The 1d bullet in «Conveyor-1 SPLIT» above — the accumulated owner-directed scope list.
-3. `docs/development/plans/2026-07-04-conduit-1c-producer-design.md` §4.1 — the six engine
-   seams the lab adapter must consume.
-4. `docs/system/apps/potential/producer-dialog.md` + `docs/system/libs/lab-link.md` +
-   `docs/system/apps/lab/*` — shipped behaviour (Post-work fixes already synced there).
-5. `docs/development/plans/2026-06-18-lab-system-unified-design.md` §4.5/§5/§4.7a — the
-   receive-half flow detail (archive/reference).
+**Design:** `docs/development/plans/2026-07-05-conduit-1d-receive-design.md` (READ FIRST — the
+full spec, 19 numbered changes; owner-approved 2026-07-05; Gemini cross-review ran on the full
+doc — 5 findings applied, 2 refuted by code; final owner-requested re-review fixed 4 more).
+
+### Checklist (1d)
+- [x] Design · commit `53d6f8e6`
+- [ ] Plan
+- [ ] Execute
+- [ ] Post-work
+
+### LOCKED (owner 2026-07-04/05 Clarify session — do NOT re-litigate; the why is in design §2)
+- **Lab no-show AUTO-CLOSES the stage** (supersedes archive D5 «signal stays open»): 🔴 + the
+  bare lab fact (the lab knows no reason); the manager's reasoned close turns it the standard
+  ❌; a reschedule after it = a plain `send_to_lab` retake (stage is CLOSED) with the no-show
+  history carried in the accordion.
+- **Deviations are CARD-ONLY** (🟢 accordion; «✅ Отклонений не обнаружено…» when clean); idle
+  success stays **✅** (never 🟢); the ONE idle exception: `lab_no_show` close → `💤 🔴 🧪`.
+- **Expandable = a brain-composed fact-sheet**: program short-form first line + lab + one line
+  per material fact; re-composed WHOLE on every event; no-show/refusal ALWAYS kept; on 🟢 the
+  deviations block REPLACES it.
+- **💬 unread is read THROUGH the brain** + `mark_messages_seen` MCP (static render rejected);
+  code hint on the dialog entry screen; the tab row stays ONE row (`[💎 💬N]`).
+- **Identity confrontation**: standard `[✅ Подтверждаю][✏️ Исправить][◀ Отмена]` ALWAYS; the
+  matched card's passport PHOTO via the `[[PHOTO:]]` marker (code-whitelisted file ids); ALL her
+  phones listed, the match **bold**; ✏️+«подожди» → confirm → `⚠️ жду ответа: та же ли девушка`
+  card line; ladder passport-first, phone-only still asks (re-issued-passport-after-marriage
+  case); a refuted pair is never re-asked.
+- **Age gates in CODE**: surrogate > 40 refuses in the write tools + card AGE_STOP mode (ONLY
+  Архив alive — no Передать); donor > 31 unchanged; the Врач-2 red button (exists in code) now
+  feeds from passport DOB via `display_age`.
+- **File auto-classification at CAPTURE** (owner overruled the deferral).
+- **Lab-engine scope**: `brain_dialog` covers the lab's TEXT dialogs (Q&A composer) only; the
+  file-intake pipeline is NOT migrated (owner approved the narrowing of the earlier
+  «input feed = the intake queue» wording).
+
+### SCOPE of next step (1d · Plan — fresh session, `dev-plan`)
+A zero-context TDD plan from the design's 19 numbered changes. Blast greps to RE-RUN at Plan
+(design §4.5): the deleted manual flows' callers/tests/drift-lock `_SCOPE` tuples/ContentRule
+registrations/CANCEL StateFilter locks; `ANALYSIS_SUBMITTED` writers; `_doctor_2nd_btn_style`
+callers; `compute_card_mode` callers (signature gains the contact). Migrations: `conduit/005`
+(passports FK → SET NULL + `original_contact_id`), a `potential/*` migration (partial unseen
+index — potential owns `candidate_events`), `lab/005` (`lab_sends.status` gains `cancelled`).
+
+### READ-FIRST (1d Plan session)
+1. `docs/development/plans/2026-07-05-conduit-1d-receive-design.md` — the full spec.
+2. `docs/development/plans/2026-07-04-conduit-1c-producer-design.md` §4.1 — the engine seams
+   (kept on disk until the lab migration ships).
+3. `docs/system/apps/potential/producer-dialog.md` + `docs/system/libs/lab-link.md` +
+   `docs/system/apps/lab/*` — shipped behaviour.
+4. The two GOTCHAS blocks below (1c Design/Plan + Execute) — still live for 1d.
+
+### GOTCHAS (from the 1d Design session)
+- Reschedule of an ACTIVE send = `reschedule_send` (cancel old + create new send); reschedule
+  AFTER a `lab_no_show` close = plain `send_to_lab` retake (seatbelt ① passes on CLOSED). Do
+  not conflate the two paths.
+- `ACTION_CANCELLED(no_show)` must ALSO be accepted by the fold after a `lab_no_show` close
+  (the chain was reset) — design §4.2 anchors it via `supersedes_send_id`.
+- `deliver_to_topic` RECORDS the posted topic `message_id` in its event payload — the lab's
+  native reply resolves Q↔A through it (design §4.7).
+- The unseen partial index lives in the POTENTIAL migration namespace, NOT conduit.
+- `FileRef.size` drop = the in-memory vision dataclass field, NOT the `files.size_bytes` column.
+- timezone.md registry row (receive wait-days arithmetic via `business_today()`) = the
+  rule-mandated applied-sync edit at Execute — list it in this block as «applied-sync: …» when
+  applied (design §4.19).
+- Process-observations appended this session: **0** (stated honestly — nothing broken/stale
+  noticed; the Gemini reviewer + dev-design ran clean).
 
 ### GOTCHAS (Design + Plan sessions — do not lose)
 - **Design staleness found at Plan (do NOT re-do):** `read_file` ALREADY carries
@@ -676,8 +723,9 @@ the `LabPartner.language`/`panel` first readers.
 - The `-m vision` bank tests remain STALE (owner-proposal #9, unchanged by 1c).
 
 ### NEXT
-`NEXT:` **Conveyor-1d · Design** (fresh session, `process.md` → `dev-design`) — scope per
-«SCOPE of next step» above; deliverable `docs/development/plans/2026-07-XX-conduit-1d-*-design.md`.
+`NEXT:` **Conveyor-1d · Plan** (fresh session, `process.md` → `dev-plan`) — scope per
+«SCOPE of next step (1d · Plan)» above; deliverable
+`docs/development/plans/2026-07-XX-conduit-1d-receive-plan.md`.
 
 **⚠️ Owner — proposals (from 1c Post-work; owner triaged 2026-07-04, same day):**
 - **[DONE — owner-decided 2026-07-04] ✅ toast reworked to brain-pre-composed instant flash.**
