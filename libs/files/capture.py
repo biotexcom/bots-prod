@@ -31,6 +31,7 @@ if TYPE_CHECKING:
 
     from libs.files.repo import FilesRepository
     from libs.storage.blob import BlobStore
+    from libs.vision.classifier import FileClassifier
 
 logger = structlog.get_logger(__name__)
 
@@ -50,13 +51,42 @@ def _extension(mime: str) -> str:
     return ext.removeprefix(".") if ext else "bin"
 
 
-class FileCaptureService:
-    __slots__ = ("_blob", "_env", "_repo")
+_pending_classifications: set[asyncio.Task[None]] = set()
 
-    def __init__(self, repo: FilesRepository, blob: BlobStore, *, env: str) -> None:
+
+def _on_classify_done(task: asyncio.Task[None]) -> None:
+    _pending_classifications.discard(task)
+    if not task.cancelled() and task.exception() is not None:
+        # Belt-and-suspenders: the task body already catches everything.
+        logger.warning(
+            "file_classify_failed",
+            task_name=task.get_name(),
+            error=str(task.exception()),
+        )
+
+
+async def drain_pending_classifications() -> None:
+    """Test/shutdown helper (testing.md §21 drain discipline)."""
+    if _pending_classifications:
+        await asyncio.gather(*_pending_classifications, return_exceptions=True)
+
+
+class FileCaptureService:
+    __slots__ = ("_blob", "_classifier", "_env", "_repo")
+
+    def __init__(
+        self,
+        repo: FilesRepository,
+        blob: BlobStore,
+        *,
+        env: str,
+        classifier: FileClassifier | None = None,
+    ) -> None:
         self._repo = repo
         self._blob = blob
         self._env = env
+        # None = classification off (tests / dev without Vertex creds).
+        self._classifier = classifier
 
     async def capture(
         self,
@@ -102,6 +132,18 @@ class FileCaptureService:
                 "file_capture_gcs_failed", file_id=file_id, key=key, source=source.value
             )
 
+        if gs_uri is not None:
+            # Step 5 (1d §D-4.11, owner overruled the deferral): label the
+            # blob — hash-dedup first, else a fire-and-forget Flash call.
+            # NEVER blocks/parks capture; the task body swallows everything.
+            await self._start_classification(
+                record_id=record.id,
+                content_hash=content_hash,
+                gs_uri=gs_uri,
+                mime=mime,
+                contact_id=contact_id,
+            )
+
         logger.info(
             "file_captured",
             file_id=file_id,
@@ -117,3 +159,41 @@ class FileCaptureService:
             local_path=local_path,
             file_id=file_id,
         )
+
+    async def _start_classification(
+        self,
+        *,
+        record_id: int,
+        content_hash: str,
+        gs_uri: str,
+        mime: str,
+        contact_id: int | None,
+    ) -> None:
+        if self._classifier is None:
+            return
+        known = await self._repo.category_by_hash(content_hash)
+        if known is not None:
+            # Byte-identical re-send — copy the label, no model call.
+            await self._repo.set_category(record_id, known)
+            logger.info(
+                "file_classified_dedup", file_id=record_id, category=known.value
+            )
+            return
+
+        async def _classify() -> None:
+            try:
+                assert self._classifier is not None
+                category = await self._classifier.classify(
+                    gs_uri=gs_uri, mime=mime, contact_id=contact_id
+                )
+                await self._repo.set_category(record_id, category)
+            except Exception as exc:  # noqa: BLE001 — best-effort label (F4)
+                logger.warning(
+                    "file_classify_failed", file_id=record_id, error=str(exc)
+                )
+
+        task = asyncio.create_task(
+            _classify(), name=f"file-classify-{record_id}"
+        )
+        _pending_classifications.add(task)
+        task.add_done_callback(_on_classify_done)

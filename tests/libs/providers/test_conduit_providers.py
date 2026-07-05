@@ -16,6 +16,7 @@ from libs.files.capture import FileCaptureService
 from libs.llm.engine.document_reader import DocumentReaderService
 from libs.llm.usage import LlmUsageRecorder
 from libs.providers.claude_pools import ClaudePoolProvider
+from libs.providers.classifier import ClassifierProvider
 from libs.providers.files import FilesProvider
 from libs.providers.llm_usage import LlmUsageProvider
 from libs.providers.storage import BlobStorageProvider
@@ -45,6 +46,7 @@ def _container(settings: Settings) -> AsyncContainer:
     return make_async_container(
         ClaudePoolProvider(),
         BlobStorageProvider(),
+        ClassifierProvider(),  # 1d Task 18 — FileCaptureService's new dep
         FilesProvider(),
         LlmUsageProvider(),
         VisionProvider(),

@@ -14,6 +14,7 @@ from libs.core.config import Settings
 from libs.files.capture import FileCaptureService
 from libs.files.repo import FilesRepository
 from libs.storage.blob import BlobStore
+from libs.vision.classifier import FileClassifier
 
 
 class FilesProvider(Provider):
@@ -25,7 +26,12 @@ class FilesProvider(Provider):
 
     @provide
     def file_capture(
-        self, repo: FilesRepository, blob: BlobStore, settings: Settings
+        self,
+        repo: FilesRepository,
+        blob: BlobStore,
+        settings: Settings,
+        classifier: FileClassifier,
     ) -> FileCaptureService:
         env = "test" if settings.debug else "prod"
-        return FileCaptureService(repo, blob, env=env)
+        # 1d §D-4.11: every captured blob gets a best-effort Flash label.
+        return FileCaptureService(repo, blob, env=env, classifier=classifier)

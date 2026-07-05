@@ -106,6 +106,9 @@ class Settings(BaseSettings):
     gemini_project: str = ""
     gemini_location: str = "global"
     gemini_model: str = "gemini-3.1-pro-preview"
+    # 1d C6: the capture classifier's model (foundation §7 — Flash for cheap
+    # labels); document READS stay on gemini_model.
+    gemini_flash_model: str = "gemini-3.5-flash"
     google_application_credentials: str = ""
     gemini_ledger_path: str = "docs/development/gemini-costs.csv"
     gemini_reviewer_project_path: str = str(REPO_ROOT / "ai/surfaces/gemini-reviewer")

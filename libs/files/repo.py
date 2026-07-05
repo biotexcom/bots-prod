@@ -69,6 +69,28 @@ class FilesRepository:
         )
         return record
 
+    async def set_category(self, file_id: int, category: FileCategory) -> None:
+        await self._pool.execute(
+            "UPDATE call_bot.files SET category = $2 WHERE id = $1",
+            file_id,
+            category.value,
+        )
+
+    async def category_by_hash(self, content_hash: str) -> FileCategory | None:
+        """The newest NON-unclassified label of the same bytes (1d Task 18
+        hash-dedup) — a re-sent file copies its label, no model call."""
+        value = await self._pool.fetchval(
+            """
+            SELECT category FROM call_bot.files
+            WHERE content_hash = $1 AND category <> $2
+            ORDER BY id DESC
+            LIMIT 1
+            """,
+            content_hash,
+            FileCategory.UNCLASSIFIED.value,
+        )
+        return FileCategory(value) if value is not None else None
+
     async def set_gs_uri(self, file_id: int, gs_uri: str) -> None:
         await self._pool.execute(
             "UPDATE call_bot.files SET gs_uri = $2 WHERE id = $1",

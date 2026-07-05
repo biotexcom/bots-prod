@@ -5,6 +5,7 @@ from dishka import Provider
 from libs.providers import get_libs_providers
 from libs.providers.ad_intake import AdIntakeProvider
 from libs.providers.claude_pools import ClaudePoolProvider
+from libs.providers.classifier import ClassifierProvider
 from libs.providers.files import FilesProvider
 from libs.providers.infra import InfraProvider
 from libs.providers.llm_usage import LlmUsageProvider
@@ -16,7 +17,7 @@ class TestGetLibsProviders:
     def test_returns_list(self) -> None:
         providers = get_libs_providers()
         assert isinstance(providers, list)
-        assert len(providers) == 7
+        assert len(providers) == 8  # +ClassifierProvider (1d Task 18)
 
     def test_all_are_provider_instances(self) -> None:
         providers = get_libs_providers()
@@ -31,8 +32,9 @@ class TestGetLibsProviders:
             AdIntakeProvider,
             ClaudePoolProvider,
             BlobStorageProvider,
-            FilesProvider,
             LlmUsageProvider,
+            ClassifierProvider,  # 1d Task 18 — precedes FilesProvider
+            FilesProvider,
             VisionProvider,
         ]
 

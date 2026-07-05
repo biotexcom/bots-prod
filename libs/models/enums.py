@@ -37,6 +37,9 @@ class LlmPurpose(StrEnum):
     """Why an LLM call was made. Stored as text in call_bot.llm_usage.purpose."""
 
     VISION = "vision"
+    # 1d §D-4.11: the Gemini-Flash per-file label at capture — the analytics
+    # discriminator for the classifier's llm_usage slice.
+    CLASSIFY = "classify"
 
 
 class FileSource(StrEnum):
@@ -60,6 +63,9 @@ class FileCategory(StrEnum):
     CONCLUSION = "conclusion"
     ULTRASOUND_VIDEO = "ultrasound_video"
     RECEIPT = "receipt"
+    # 1d C1: added for the classifier (a screenshot of a PDF/бланк is a real
+    # delivery form); the shipped CONCLUSION member stays (add-member-first).
+    SCREENSHOT = "screenshot"
     OTHER = "other"
 
 
