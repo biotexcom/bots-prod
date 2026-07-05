@@ -57,11 +57,14 @@ def build_tab_row(
     *,
     active_tab: ActiveTab,
     blocked_tabs: frozenset[ActiveTab] = frozenset(),
+    potential_badge: int = 0,
 ) -> list[InlineKeyboardButton]:
     """Three coloured buttons: [📞] [💎] [❓].
 
     Active tab → style="success" (green); inactive → style="primary" (blue).
     blocked_tabs → style="danger" (red) — overrides active/inactive.
+    `potential_badge` (1d §D-4.8): girls with unread lab messages —
+    the 💎 label becomes «💎 💬N». The row stays ONE row (owner-locked).
     """
 
     def _style(tab: ActiveTab) -> ButtonStyle:
@@ -71,6 +74,8 @@ def build_tab_row(
 
     obzvon_label = _t(ru=_OBZVON_RU, uz=_OBZVON_UZ)
     potential_label = _t(ru=_POTENTIAL_RU, uz=_POTENTIAL_UZ)
+    if potential_badge > 0:
+        potential_label = f"{potential_label} 💬{potential_badge}"
     qa_label = _t(ru=_QA_RU, uz=_QA_UZ)
     return [
         styled_button(

@@ -282,7 +282,7 @@ async def test_switch_to_potential_applies_session_filter(
         }
     )
     list_fetcher_mock.fetch_page.return_value = ListPageData(
-        rows=(MagicMock(),),
+        rows=(MagicMock(unseen_lab_msgs=0),),
         page=2,
         total_pages=2,
         total=15,

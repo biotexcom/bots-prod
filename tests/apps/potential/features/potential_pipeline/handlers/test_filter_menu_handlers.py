@@ -129,7 +129,7 @@ async def test_pick_already_active_reenters_filter_menu(
     }
     fetcher = AsyncMock()
     fetcher.fetch_page.return_value = ListPageData(
-        rows=(MagicMock(),),
+        rows=(MagicMock(unseen_lab_msgs=0),),
         page=1,
         total_pages=1,
         total=1,

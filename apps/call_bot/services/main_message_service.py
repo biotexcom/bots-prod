@@ -17,6 +17,7 @@ from __future__ import annotations
 import contextlib
 from typing import Final
 
+import asyncpg
 import structlog
 from aiogram import Bot
 from aiogram.exceptions import (
@@ -29,6 +30,7 @@ from aiogram.types import InlineKeyboardMarkup
 from apps.call_bot.repositories.redis_session import RedisTraineeSession
 from libs.core.i18n import _t
 from libs.telegram.edit_message import edit_message
+from libs.repositories.unseen_lab_messages import UnseenLabCounts
 from libs.templates.main_keyboard import LOCKED_TABS, ActiveTab, build_tab_row
 
 logger = structlog.get_logger(__name__)
@@ -48,20 +50,43 @@ _NOT_MODIFIED: Final[str] = "message is not modified"
 def _tab_markup(
     active_tab: ActiveTab,
     blocked_tabs: frozenset[ActiveTab] = frozenset(),
+    potential_badge: int = 0,
 ) -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(
         inline_keyboard=[
-            build_tab_row(active_tab=active_tab, blocked_tabs=blocked_tabs)
+            build_tab_row(
+                active_tab=active_tab,
+                blocked_tabs=blocked_tabs,
+                potential_badge=potential_badge,
+            )
         ]
     )
 
 
 class MainMessageService:
-    __slots__ = ("_bot", "_session")
+    __slots__ = ("_bot", "_session", "_unseen")
 
-    def __init__(self, session: RedisTraineeSession, bot: Bot) -> None:
+    def __init__(
+        self,
+        session: RedisTraineeSession,
+        bot: Bot,
+        unseen_reader: UnseenLabCounts | None = None,
+    ) -> None:
         self._session = session
         self._bot = bot
+        # 1d C7: the 💎 tab 💬 badge source — optional kwarg keeps the ~10
+        # existing test constructions valid; the provider injects it.
+        self._unseen = unseen_reader
+
+    async def _potential_badge(self, telegram_id: int) -> int:
+        if self._unseen is None:
+            return 0
+        try:
+            return await self._unseen.girls_with_unseen(telegram_id)
+        except (asyncpg.PostgresError, asyncpg.InterfaceError):
+            # The badge is decoration — a DB blip must never break the anchor.
+            logger.warning("unseen_badge_failed", telegram_id=telegram_id)
+            return 0
 
     async def install_main(
         self,
@@ -78,7 +103,9 @@ class MainMessageService:
         anchor = await self._bot.send_message(
             chat_id=telegram_id,
             text=_anchor_text(),
-            reply_markup=_tab_markup(active_tab),
+            reply_markup=_tab_markup(
+                active_tab, potential_badge=await self._potential_badge(telegram_id)
+            ),
         )
         try:
             await self._bot.pin_chat_message(
@@ -132,7 +159,11 @@ class MainMessageService:
             await self._bot.edit_message_reply_markup(
                 chat_id=telegram_id,
                 message_id=anchor_id,
-                reply_markup=_tab_markup(active_tab, blocked_tabs),
+                reply_markup=_tab_markup(
+                    active_tab,
+                    blocked_tabs,
+                    potential_badge=await self._potential_badge(telegram_id),
+                ),
             )
         except TelegramBadRequest as e:
             if _NOT_MODIFIED in str(e):

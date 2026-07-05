@@ -9,6 +9,7 @@ from libs.providers.files import FilesProvider
 from libs.providers.infra import InfraProvider
 from libs.providers.llm_usage import LlmUsageProvider
 from libs.providers.storage import BlobStorageProvider
+from libs.providers.unseen import UnseenProvider
 from libs.providers.vision import VisionProvider
 
 
@@ -29,4 +30,5 @@ def get_libs_providers() -> list[Provider]:
         ClassifierProvider(),
         FilesProvider(),
         VisionProvider(),
+        UnseenProvider(),
     ]

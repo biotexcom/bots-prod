@@ -65,6 +65,13 @@ _PROGRAM_ICONS: dict[str, str] = {
 }
 
 
+def _with_unseen_badge(display_name: str, unseen: int) -> str:
+    """1d §D-4.8: ` 💬N` (or bare ` 💬` for one) after the girl's name."""
+    if unseen <= 0:
+        return display_name
+    return f"{display_name} 💬{unseen}" if unseen > 1 else f"{display_name} 💬"
+
+
 def build_list_text(data: ListPageData, *, today: date | None = None) -> str:
     if today is None:
         today = business_today()
@@ -97,7 +104,9 @@ def build_list_text(data: ListPageData, *, today: date | None = None) -> str:
     lines: list[str] = []
     offset = (data.page - 1) * PAGE_SIZE
     for i, row in enumerate(data.rows, start=offset + 1):
-        display_name = format_list_name(row.name)
+        display_name = _with_unseen_badge(
+            format_list_name(row.name), row.unseen_lab_msgs
+        )
         group = row.priority_group
         icon = _PROGRAM_ICONS.get(row.effective_program or "", "")
         if group == PriorityGroup.NEW:

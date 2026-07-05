@@ -236,3 +236,19 @@ def test_tab_switch_round_trip_property(target: str) -> None:
     raw = TabSwitch(to=target).pack()
     assert TabSwitch.unpack(raw).to == target
     assert len(raw.encode("utf-8")) <= 64
+
+
+# ---- 1d Task 22: the 💎 tab 💬 badge -------------------------------------------
+
+
+def test_tab_row_badge_when_unseen() -> None:
+    row = build_tab_row(active_tab="obzvon", potential_badge=3)
+    labels = [b.text for b in row]
+    assert "💎 💬3" in labels
+
+
+def test_tab_row_no_badge_when_clean() -> None:
+    row = build_tab_row(active_tab="obzvon", potential_badge=0)
+    labels = [b.text for b in row]
+    assert "💎" in labels
+    assert not any("💬" in t for t in labels)

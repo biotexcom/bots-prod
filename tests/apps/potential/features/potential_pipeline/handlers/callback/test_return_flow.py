@@ -41,7 +41,7 @@ def _mock_list_fetcher() -> AsyncMock:
     page = MagicMock()
     page.page = 1
     page.total_pages = 1
-    page.rows = (MagicMock(),)
+    page.rows = (MagicMock(unseen_lab_msgs=0),)
     f.fetch_page = AsyncMock(return_value=page)
     return f
 

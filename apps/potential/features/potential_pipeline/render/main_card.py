@@ -44,12 +44,14 @@ def _track_a_label() -> str:
     return ActionIcon.PERIOD.value + ActionIcon.COKE.value
 
 
-def _track_b_label() -> str:
-    return (
+def _track_b_label(unseen: int = 0) -> str:
+    label = (
         ActionIcon.ANALYSES.value
         + ActionIcon.DOCTOR_1ST.value
         + ActionIcon.TREATMENT.value
     )
+    # 1d §D-4.8: unread lab messages ride the track-B button.
+    return f"{label} 💬{unseen}" if unseen > 0 else label
 
 
 def build_main_card_text(card: PotentialCardData) -> str:
@@ -323,7 +325,11 @@ def build_main_card_keyboard(
         rows_stop: list[list[InlineKeyboardButton]] = [
             _row(
                 _styled_track_btn(_track_a_label(), CardAction.PERIOD_MENU, "danger"),
-                _styled_track_btn(_track_b_label(), CardAction.ANALYSES_MENU, "danger"),
+                _styled_track_btn(
+                    _track_b_label(card.unseen_lab_msgs),
+                    CardAction.ANALYSES_MENU,
+                    "danger",
+                ),
             ),
             _row(
                 _styled_track_btn(
@@ -351,7 +357,7 @@ def build_main_card_keyboard(
 
     active_count = count_active_actions(card)
     track_a_label = _track_a_label()
-    track_b_label = _track_b_label()
+    track_b_label = _track_b_label(card.unseen_lab_msgs)
 
     style_a = _action_btn_style(card, is_active=_is_track_a_active(card))
     anketa_incomplete = bool(

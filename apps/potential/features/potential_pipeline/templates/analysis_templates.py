@@ -556,6 +556,15 @@ class ProducerDialogTemplates:
     # with FlowPrompts.brain_doing() as the code fallback.
 
     @staticmethod
+    def unread_hint() -> str:
+        # 1d §D-4.8: the dialog-entry hint when the lab answered (the unread
+        # itself is read THROUGH the brain — LOCKED «через мозг»).
+        return _t(
+            ru="💬 есть ответ лаборатории — спроси меня",
+            uz="💬 laboratoriya javobi bor — mendan so'rang",
+        )
+
+    @staticmethod
     def outcome_mismatch_banner() -> str:
         # №16b: the dispatch COMMITTED but its payload differs from what the
         # confirm screen showed — an honest "check the card" note, never the

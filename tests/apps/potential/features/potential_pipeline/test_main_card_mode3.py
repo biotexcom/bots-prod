@@ -42,6 +42,7 @@ def _card(
 ) -> MagicMock:
     """Lightweight stub PotentialCardData for keyboard-build assertions."""
     card = MagicMock()
+    card.unseen_lab_msgs = 0
     card.mode = mode
     card.final = None
     card.period = period if period is not None else PeriodState()

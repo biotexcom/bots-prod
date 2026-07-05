@@ -6,6 +6,7 @@ from libs.providers import get_libs_providers
 from libs.providers.ad_intake import AdIntakeProvider
 from libs.providers.claude_pools import ClaudePoolProvider
 from libs.providers.classifier import ClassifierProvider
+from libs.providers.unseen import UnseenProvider
 from libs.providers.files import FilesProvider
 from libs.providers.infra import InfraProvider
 from libs.providers.llm_usage import LlmUsageProvider
@@ -17,7 +18,7 @@ class TestGetLibsProviders:
     def test_returns_list(self) -> None:
         providers = get_libs_providers()
         assert isinstance(providers, list)
-        assert len(providers) == 8  # +ClassifierProvider (1d Task 18)
+        assert len(providers) == 9  # +Classifier (T18) +Unseen (T22)
 
     def test_all_are_provider_instances(self) -> None:
         providers = get_libs_providers()
@@ -36,6 +37,7 @@ class TestGetLibsProviders:
             ClassifierProvider,  # 1d Task 18 — precedes FilesProvider
             FilesProvider,
             VisionProvider,
+            UnseenProvider,  # 1d Task 22 — the 💎 tab badge reader
         ]
 
     def test_returns_fresh_instances(self) -> None:

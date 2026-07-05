@@ -1,0 +1,127 @@
+"""💬 badges (1d Task 22 / §D-4.8): list row suffix, card 🧪 button labels,
+the dialog-entry unread hint — all fold-derived, restart-proof."""
+
+from __future__ import annotations
+
+from datetime import date, datetime
+
+from apps.potential.features.potential_pipeline.render.list_view import (
+    build_list_text,
+)
+from apps.potential.features.potential_pipeline.render.main_card import (
+    build_main_card_keyboard,
+)
+from apps.potential.features.potential_pipeline.render.sub_track_b_menu import (
+    build_sub_track_b_menu_keyboard,
+)
+from apps.potential.models.analyses_state import AnalysesState
+from apps.potential.models.card_data import PotentialCardData
+from apps.potential.models.enums import (
+    CardMode,
+    PriorityGroup,
+    TrackStateKind,
+)
+from apps.potential.models.list_page import CandidateRow, ListPageData
+from apps.potential.models.track_state import (
+    CokeState,
+    DifTrackState,
+    OtherTrackState,
+    PeriodState,
+)
+from libs.models.contact import Contact
+
+_TODAY = date(2026, 7, 9)
+
+
+def _row(*, unseen: int, rid: int = 1, name: str = "Анна") -> CandidateRow:
+    return CandidateRow(
+        id=rid,
+        name=name,
+        pipeline_added_at=datetime(2026, 7, 1),
+        period=PeriodState(),
+        coke=CokeState(),
+        track_c=OtherTrackState(kind=TrackStateKind.EMPTY),
+        final=None,
+        card_mode=CardMode.NORMAL,
+        priority_group=PriorityGroup.NEW,
+        sort_key=(0, 0, 0.0, 0),
+        track_d=DifTrackState(),
+        unseen_lab_msgs=unseen,
+    )
+
+
+def _page(rows: tuple[CandidateRow, ...]) -> ListPageData:
+    return ListPageData(
+        rows=rows,
+        page=1,
+        total_pages=1,
+        total=len(rows),
+        filter=None,
+        counts={},
+    )
+
+
+def _card(*, unseen: int) -> PotentialCardData:
+    return PotentialCardData(
+        contact=Contact(
+            id=42,
+            name="Анна",
+            created_at=datetime(2026, 4, 1),
+            updated_at=datetime(2026, 4, 1),
+        ),
+        phones=[],
+        events=[],
+        period=PeriodState(),
+        coke=CokeState(),
+        analyses=AnalysesState(),
+        track_c=OtherTrackState(kind=TrackStateKind.EMPTY),
+        final=None,
+        mode=CardMode.NORMAL,
+        unseen_lab_msgs=unseen,
+    )
+
+
+def test_list_row_suffix_counts() -> None:
+    text = build_list_text(
+        _page((_row(unseen=2, rid=1), _row(unseen=1, rid=2, name="Лола"))),
+        today=_TODAY,
+    )
+    assert "💬2" in text
+    assert "Лола 💬" in text  # bare 💬 when exactly one
+
+
+def test_list_row_no_suffix_when_clean() -> None:
+    text = build_list_text(_page((_row(unseen=0),)), today=_TODAY)
+    assert "💬" not in text
+
+
+def test_track_b_button_badge_on_card() -> None:
+    kb = build_main_card_keyboard(_card(unseen=2))
+    labels = [b.text for row in kb.inline_keyboard for b in row]
+    assert any("🧪" in t and "💬2" in t for t in labels)
+    kb_clean = build_main_card_keyboard(_card(unseen=0))
+    labels_clean = [b.text for row in kb_clean.inline_keyboard for b in row]
+    assert not any("💬" in t for t in labels_clean)
+
+
+def test_submenu_analyses_button_badge() -> None:
+    kb = build_sub_track_b_menu_keyboard(_card(unseen=1))
+    labels = [b.text for row in kb.inline_keyboard for b in row]
+    assert any("🧪" in t and "💬" in t for t in labels)
+
+
+def test_dialog_entry_hint_when_unseen() -> None:
+    from apps.potential.features.potential_pipeline.templates.analysis_templates import (  # noqa: E501
+        ProducerDialogTemplates,
+    )
+
+    hint = ProducerDialogTemplates.unread_hint()
+    assert "💬" in hint
+
+    from libs.core.i18n import _lang_var
+
+    token = _lang_var.set("uz")
+    try:
+        assert ProducerDialogTemplates.unread_hint() != ""
+    finally:
+        _lang_var.reset(token)

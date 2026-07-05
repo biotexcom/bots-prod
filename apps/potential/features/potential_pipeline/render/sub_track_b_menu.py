@@ -94,8 +94,12 @@ def build_sub_track_b_menu_text(
 def build_sub_track_b_menu_keyboard(
     card: PotentialCardData,
 ) -> InlineKeyboardMarkup:
+    analyses_label = TrackBMenuTemplates.btn_analyses()
+    if card.unseen_lab_msgs > 0:
+        # 1d §D-4.8: unread lab messages ride the analyses stage button too.
+        analyses_label = f"{analyses_label} 💬"
     analyses_btn = styled_button(
-        TrackBMenuTemplates.btn_analyses(),
+        analyses_label,
         AnalysesMenuSub(action=AnalysesMenuAction.ANALYSES).pack(),
         style=_stage_btn_style(card.analyses.kind),
     )

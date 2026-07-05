@@ -45,7 +45,7 @@ def _callback_answer() -> MagicMock:
 
 def _list_fetcher(
     *,
-    rows: tuple[Any, ...] = (MagicMock(),),
+    rows: tuple[Any, ...] = (MagicMock(unseen_lab_msgs=0),),
     sub_counts: dict[SubFilterKind, int] | None = None,
 ) -> AsyncMock:
     fetcher = AsyncMock()
@@ -120,7 +120,7 @@ async def test_reentry_without_sub_filters_passes_none_sub_counts(
     )
     fetcher = AsyncMock()
     fetcher.fetch_page.return_value = ListPageData(
-        rows=(MagicMock(),),
+        rows=(MagicMock(unseen_lab_msgs=0),),
         page=1,
         total_pages=1,
         total=1,

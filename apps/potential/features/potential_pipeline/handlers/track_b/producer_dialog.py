@@ -153,11 +153,16 @@ async def enter_producer_dialog(
         }
     )
     header = build_subcard_header(card, program_type=card.contact.program_type)
+    body = FlowPrompts.brain_entry_prompt()
+    if card.unseen_lab_msgs > 0:
+        # 1d §D-4.8: the unread hint above the invitation — the reading itself
+        # goes THROUGH the brain (mark_messages_seen clears the badge).
+        body = f"{ProducerDialogTemplates.unread_hint()}\n{body}"
     await edit_message(
         bot,
         chat_id=tid,
         message_id=entry_msg_id,
-        text=f"{header}\n\n{FlowPrompts.brain_entry_prompt()}",
+        text=f"{header}\n\n{body}",
         reply_markup=_entry_keyboard(),
     )
     logger.info(

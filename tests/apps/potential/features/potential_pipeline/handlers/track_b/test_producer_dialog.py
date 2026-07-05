@@ -169,6 +169,7 @@ def _card() -> MagicMock:
     card.contact.date_of_birth = None
     card.contact.city = None
     card.contact.program_type = None
+    card.unseen_lab_msgs = 0
     return card
 
 
