@@ -621,7 +621,7 @@ F2 → C26 owner-surfaced, F3 refuted).
 ### Checklist (1d)
 - [x] Design · commit `53d6f8e6`
 - [x] Plan · commit `624fc1f8`
-- [ ] Execute
+- [x] Execute · commits `b6900e18` … `e5a8d574` (25 TDD tasks) + `014204a5` (audit cleanups)
 - [ ] Post-work
 
 ### LOCKED (owner 2026-07-04/05 Clarify session — do NOT re-litigate; the why is in design §2)
@@ -649,22 +649,68 @@ F2 → C26 owner-surfaced, F3 refuted).
   file-intake pipeline is NOT migrated (owner approved the narrowing of the earlier
   «input feed = the intake queue» wording).
 
-### SCOPE of next step (1d · Execute — fresh session, `dev-execute`)
-Implement the plan's 25 tasks IN ORDER (deps in the plan's task graph; `[P]` 17–20 may
-reorder). One commit per green task. The plan enumerates every file, failing test, run
-command and DoD — follow it, don't re-derive. Migrations shipped by the plan:
-`potential/003` (unseen partial index, Task 5), `call_bot/020` (lab general_topic_id,
-Task 10), `conduit/005` (passports trash, Task 14). NOTE plan C2: the design-named
-`lab/005` DDL is NOT shipped (status column is plain text — enum member only).
+### EXECUTE SUMMARY (2026-07-05) — all 25 tasks shipped
+Full `pytest tests/` = **5711 passed, 1 xfailed** (`others/pytest-1d-final.txt`); ruff +
+mypy (530 files) CLEAN. One commit per green task (`b6900e18` … `e5a8d574`) + audit
+cleanups `014204a5`. NOT deployed / NOT pushed (big-bang §17). Full step ledger:
+`docs/development/ledger.md`. Process-observations appended this session: **2** (pipe-masked
+pytest exit code; `/code-review low` level overridden by the launcher to `high`).
 
-### READ-FIRST (1d Execute session)
-1. `docs/development/plans/2026-07-05-conduit-1d-receive-plan.md` — the plan, IN FULL
-   (Global constraints + Norms + Clarify log C1–C26 BEFORE any task).
-2. `docs/development/plans/2026-07-05-conduit-1d-receive-design.md` — the spec the plan
-   cites as §D-x.
-3. `docs/development/plans/2026-07-04-conduit-1c-producer-design.md` §4.1 — the engine
-   seams (kept on disk until the lab migration ships; delete at 1d Post-work).
-4. The GOTCHAS blocks below (1d Plan + 1c blocks) — still live.
+**EXECUTE DEVIATIONS (all amended INTO the plan's Clarify log before coding):**
+- **C-Exec-3** — Task 7 sink tests live INSIDE the mirror `test_send_service.py` (the clock
+  drift-lock `test_clock_freeze_drift.py` needs the freeze marker in the EXACT mirror file).
+- **C-Exec-4** — the 5 lab test containers need an explicit `LabSinkProvider()` (+ later
+  `ClassifierProvider` in `test_conduit_providers`): `get_all_providers()` is PER-PACKAGE, so
+  the sink/classifier factory is absent from a lab-only container → `GraphMissingFactoryError`.
+- **C-Exec-5** — came-today wording is the absolute-date `🔵 🧪 {DD месяц} сдаёт анализы`
+  (`ReceiveTemplates.taking_analyses()`); «сегодня»/«bugun» trips the DL-S14-9 no-relative-date
+  drift-lock.
+- **C-Exec-6** — the lab ✅ commit is PURE CODE (`await sink.lab_message()` directly): this
+  surface has NO MCP tools, so there is no CONFIRMED model turn / `confirm_turn`.
+- **C-Exec-7** — the lab dialog handles TEXT only (board router wins first-match on files);
+  `file_ids=[]` in 1г.
+
+**NOT DONE (honest — carry into Post-work):**
+- **`/code-review low` (dev-execute §6) never completed.** First workflow run: 5/7 agents hit
+  the session limit («resets 4pm UTC»); only angle-B produced ONE unverified candidate and both
+  verifiers never ran → the "0 findings" result is NOT trustworthy. The resume was owner-stopped;
+  the owner then directed «do NOT run code-review» — so it is deliberately skipped, Post-work's
+  `review-pr` chain covers this gap. **First thing to verify at Post-work review:** the deleted
+  `TrackBSubAction.WAITING_*` members/handlers (Task 21) — angle-B flagged that buttons on
+  already-rendered waiting sub-cards become dead no-ops. Almost certainly a non-issue (undeployed,
+  big-bang §17 → no live stale keyboards exist; the stale-flow catch-all covers a re-render), but
+  confirm it.
+
+### SCOPE of next step (1d · Post-work — fresh session, `dev-post-work`)
+Run the strict sequential quality gate 0→8 over the phase diff (`cecc5e40..HEAD`). Entry suite
+is green (5711✓/1xf). Specific must-dos this phase: (a) the `review-pr` step MUST cover the
+NOT-DONE code-review gap above (start with the WAITING_* candidate); (b) `/db-audit` over the 3
+new migrations (`potential/003`, `call_bot/020`, `conduit/005`) + the new JSONB payloads;
+(c) `/mock-sync` — check every new `bot.*` call is served (deliver posts `send_message` into
+topics — likely already served, verify); (d) delete the now-orphan on-disk docs at Post-work per
+lifecycle: the **1c producer design** (`2026-07-04-conduit-1c-producer-design.md` — kept only
+until this lab migration shipped; it has), the **1d design + plan**, and this phase's backlog
+row; `git log` is the archive. Big-bang §17 — NO deploy, NO push.
+
+### READ-FIRST (1d Post-work session)
+1. `.claude/rules/process.md` + `dev-post-work` skill + `CLAUDE.md`.
+2. `docs/development/ledger.md` — the Execute step ledger + its NOT DONE section (the
+   code-review gap is the one real carry-over).
+3. `docs/development/plans/2026-07-05-conduit-1d-receive-plan.md` — the plan (coverage map +
+   Clarify log C1–C26 + C-Exec-3..7) for the gate's spec re-verify.
+4. The GOTCHAS blocks below (1d Execute + Plan + 1c) — still live.
+
+### GOTCHAS (from the 1d Execute session — 2026-07-05)
+- **`/code-review low` gap** (see NOT DONE above) — the one honest carry-over; Post-work owns it.
+- **A real full-suite flake exists** — `tests/apps/potential/scenarios/test_producer_dialog_e2e.py::test_producer_happy_path_sends_to_lab` (name CAPTURED this time in `others/flake-notes-1d.txt`): the SENT_TO_LAB row is not yet visible when the test queries it after `click_button(✅)` under xdist load; 2 non-consecutive occurrences across the phase, always green on re-run. Root-cause hypothesis: the ✅ confirm turn's tool write races the test's post-click DB read (the drain returns before the confirm task commits). Fix candidate for Post-work `/test-quality` or a follow-up.
+- **The E2E tool-bridge is order-robust** — `test_receive_loop_e2e.py::_tool()` does clear-then-reload of the MCP registry (another test clears the module-global `all_tools()`; a bare `next(...)` raised `StopIteration` under xdist). Mirror the pattern if you add a tool-bridge E2E.
+- **Pathspec-scoped `git add` throughout** (owner runs parallel sessions) — never `-A`; stage + commit in SEPARATE Bash calls (the require-selfverify hook blocks a combined `add && commit` touching plan docs).
+- **applied-sync (rule-mandated, CLAUDE.md standing exception):** `.claude/rules/timezone.md`
+  gained ONE registry row this phase (committed `d87a4e72`): `| Receive renders (wait-days, idle
+  dates) | Asia/Tashkent | business_today() in track_b_analyses_line/idle_line | manager-facing
+  day arithmetic |`. Listed here for after-the-fact owner review per the standing exception.
+
+### GOTCHAS (from the 1d Plan session — 2026-07-05)
 
 ### GOTCHAS (from the 1d Plan session — 2026-07-05)
 - **Plan asks the owner NOTHING at Execute** — C1–C26 close every fork; if a NEW fork
@@ -748,9 +794,10 @@ Task 10), `conduit/005` (passports trash, Task 14). NOTE plan C2: the design-nam
 - The `-m vision` bank tests remain STALE (owner-proposal #9, unchanged by 1c).
 
 ### NEXT
-`NEXT:` **Conveyor-1d · Execute** (fresh session, `process.md` → `dev-execute`) — scope
-per «SCOPE of next step (1d · Execute)» above; deliverable = the plan's 25 tasks, one
-commit per green task.
+`NEXT:` **Conveyor-1d · Post-work** (fresh session, `process.md` → `dev-post-work`) — scope
+per «SCOPE of next step (1d · Post-work)» above; the strict gate 0→8 over `cecc5e40..HEAD`,
+with the NOT-DONE code-review gap covered by `review-pr` (start at the WAITING_* candidate),
+then delete the orphan on-disk docs (1c producer design + 1d design/plan + backlog row).
 
 **⚠️ Owner — proposals (from 1d Plan, 2026-07-05):**
 - **[DECIDED — owner accepted 2026-07-05] General-topic Q&A is DELIVER-ONLY in 1г
