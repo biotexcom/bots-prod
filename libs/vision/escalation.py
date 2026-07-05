@@ -16,6 +16,8 @@ from typing import TYPE_CHECKING
 
 import structlog
 
+from libs.vision.errors import InfraErrorCause, VisionErrorSource
+
 if TYPE_CHECKING:
     from redis.asyncio import Redis
 
@@ -30,7 +32,9 @@ class VisionEscalator:
     def __init__(self, redis: Redis) -> None:
         self._redis = redis
 
-    async def escalate(self, *, source: str, cause: str, line: str) -> None:
+    async def escalate(
+        self, *, source: VisionErrorSource, cause: InfraErrorCause, line: str
+    ) -> None:
         key = f"vision:err:{source}:{cause}"
         try:
             first = await self._redis.set(key, "1", nx=True, ex=_WINDOW_SECONDS)

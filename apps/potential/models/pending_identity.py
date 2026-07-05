@@ -10,8 +10,10 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from apps.potential.models.identity import MatchKey
+
 
 @dataclass(frozen=True, slots=True)
 class PendingIdentity:
     other_contact_id: int
-    matched_on: tuple[str, ...]
+    matched_on: tuple[MatchKey, ...]

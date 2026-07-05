@@ -23,6 +23,7 @@ from apps.potential.models.candidate_event import CandidateEvent
 from apps.potential.models.doctor_1st_state import Doctor1stState
 from apps.potential.models.doctor_2nd_state import Doctor2ndState
 from apps.potential.models.enums import CardMode, EventType, PriorityGroup
+from apps.potential.models.identity import KEY_ORDER
 from apps.potential.models.list_page import CandidateRow, ContactRow
 from apps.potential.models.pending_identity import PendingIdentity
 from apps.potential.models.track_state import (
@@ -117,7 +118,10 @@ def compute_pending_identity(
                 other = int(ev.payload["other_contact_id"])
             except (KeyError, TypeError, ValueError):
                 continue
-            matched = tuple(str(k) for k in ev.payload.get("matched_on") or [])
+            # Canonical + valid-only (mirrors identity_search): a bogus/mis-ordered
+            # key from a corrupt payload can never reach the confrontation render.
+            raw_keys = ev.payload.get("matched_on") or []
+            matched = tuple(k for k in KEY_ORDER if k in raw_keys)
             pending = (
                 ev.id,
                 PendingIdentity(other_contact_id=other, matched_on=matched),

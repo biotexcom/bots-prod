@@ -18,11 +18,11 @@ from __future__ import annotations
 
 import json
 from dataclasses import dataclass, field
-from enum import StrEnum
 from typing import TYPE_CHECKING, Any, Final
 
 import structlog
 
+from libs.vision.errors import InfraErrorCause, VisionErrorSource
 from libs.vision.reader import FileRef
 
 if TYPE_CHECKING:
@@ -39,17 +39,6 @@ logger = structlog.get_logger(__name__)
 # a failed read. Named so the fallback/dead-letter/paging branches below cannot
 # diverge on a typo (a mistyped literal would route a failed read as a success).
 UNREADABLE: Final = "unreadable"
-
-
-class InfraErrorCause(StrEnum):
-    """WHY a vision read infra-failed (1d §D-4.14). None on the facts =
-    a genuine BUSINESS unreadable (blurry photo) — never pages (owner F4)."""
-
-    GEMINI_API = "gemini_api"
-    GEMINI_BLOCKED = "gemini_blocked"
-    CLAUDE_STREAM = "claude_stream"
-    CREDIT = "credit"
-    AUTH = "auth"
 
 
 # The "serious → immediately" categories (foundation §11-12).
@@ -180,8 +169,8 @@ class DocumentReaderService:
             # surface named in the (throttled) notice.
             if self._escalator is not None:
                 await self._escalator.escalate(
-                    source="vision",
-                    cause="killed",
+                    source=VisionErrorSource.VISION,
+                    cause=InfraErrorCause.KILLED,
                     line=f"vision killed by ops flag (surface={surface})",
                 )
             return DocumentFacts.unreadable()
@@ -227,8 +216,8 @@ class DocumentReaderService:
                 # Taxonomy case 1 (§D-4.14): Gemini down but the Claude
                 # fallback DID read it — a throttled degradation page.
                 await self._escalate(
-                    source="gemini",
-                    cause=primary_facts.infra_error.value,
+                    source=VisionErrorSource.GEMINI,
+                    cause=primary_facts.infra_error,
                     line=(
                         f"vision degraded: Gemini {primary_facts.infra_error},"
                         " running on the Claude fallback"
@@ -245,11 +234,11 @@ class DocumentReaderService:
                 # key prefers the claude:{cause} axis when the FALLBACK broke
                 # (credit/auth are the "serious → immediately" categories).
                 if f_cause is not None and f_cause in _CLAUDE_CAUSES:
-                    source, cause = "claude", f_cause.value
+                    source, cause = VisionErrorSource.CLAUDE, f_cause
                 else:
                     known = p_cause or f_cause
                     assert known is not None  # guarded above
-                    source, cause = "gemini", known.value
+                    source, cause = VisionErrorSource.GEMINI, known
                 await self._escalate(
                     source=source,
                     cause=cause,
@@ -279,7 +268,9 @@ class DocumentReaderService:
         )
         return facts
 
-    async def _escalate(self, *, source: str, cause: str, line: str) -> None:
+    async def _escalate(
+        self, *, source: VisionErrorSource, cause: InfraErrorCause, line: str
+    ) -> None:
         if self._escalator is None:
             # Escalation not wired (pre-1d construction) — keep the old
             # honest WARNING so the failure is at least visible in logs.

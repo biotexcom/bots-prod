@@ -21,13 +21,10 @@ import structlog
 from google.api_core.exceptions import GoogleAPIError
 from google.auth.exceptions import GoogleAuthError
 
-from libs.llm.engine.document_reader import (
-    DocumentFacts,
-    InfraErrorCause,
-    parse_document_reply,
-)
+from libs.llm.engine.document_reader import DocumentFacts, parse_document_reply
 from libs.models.enums import LlmProvider, Surface
 from libs.templates.claude_banners import ClaudeBannerTemplates
+from libs.vision.errors import InfraErrorCause
 from libs.vision.frames import VideoExtractError, extract_montage
 
 if TYPE_CHECKING:

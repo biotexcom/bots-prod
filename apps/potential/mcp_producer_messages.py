@@ -1,0 +1,150 @@
+"""ProducerMsg — model-facing result/refusal strings for the producer MCP tools.
+
+These are returned to the BRAIN (the Claude producer), NOT shown to the manager:
+the brain reads them and composes the manager-facing bilingual reply itself. So
+they are plain ENGLISH (internal model signals), never `_t(ru, uz)`. Centralized
+here so they are not scattered inline and so a later conveyor tool surface
+(doctor / treatment) can lift the shared subset into `libs/` when it actually
+needs them (rule of three — no speculative shared module yet).
+
+Convention: `error:` = malformed tool call (fix the args); `refused:` = a valid
+call blocked by a business gate; everything else = a success result line.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+
+@dataclass(frozen=True, slots=True)
+class ProducerMsg:
+    # -- generic gate ---------------------------------------------------------
+    NOT_CONFIRMED = "error: not confirmed — present a confirm screen and wait for ✅"
+
+    # -- send_to_lab ----------------------------------------------------------
+    SEND_BAD_ARGS = (
+        "error: bad arguments — contact_id/lab_id/passport_id must "
+        "be integers, program one of the enum values"
+    )
+    APPOINTMENT_DATE_ISO = "error: appointment_date must be ISO YYYY-MM-DD"
+    STAGE_ALREADY_ACTIVE = "analyses stage already active"
+
+    @staticmethod
+    def unknown_program(program: object, programs: object) -> str:
+        return f"error: unknown program {program!r} — one of {programs}"
+
+    @staticmethod
+    def lab_unknown(lab_id: object) -> str:
+        return f"lab {lab_id} unknown or inactive"
+
+    @staticmethod
+    def lab_not_loaded(lab_id: object) -> str:
+        return (
+            f"refused: lab {lab_id} is not loaded in the running bot "
+            "(added after start?) — a bot restart is required"
+        )
+
+    @staticmethod
+    def sent(send_id: object) -> str:
+        return f"sent: send_id={send_id}"
+
+    @staticmethod
+    def sent_event_write_failed(send_id: object) -> str:
+        return f"sent: send_id={send_id} (event write failed — developers notified)"
+
+    # -- link_by_passport -----------------------------------------------------
+    NO_PASSPORT_FILE = (
+        "no passport file on this turn — ask the manager to resend the photo"
+    )
+    LINK_BAD_ARGS = (
+        "error: bad arguments — surname/given_name/passport_no/doc_type are required"
+    )
+    LINKED_CONTACT_ID_INT = "error: linked_contact_id must be an integer"
+    DOB_ISO = "error: dob must be ISO YYYY-MM-DD"
+
+    @staticmethod
+    def unknown_doc_type(doc_type: object) -> str:
+        return f"error: unknown doc_type {doc_type!r}"
+
+    # -- set_switch_program ---------------------------------------------------
+    SWITCH_BAD_ARGS = "error: bad arguments — contact_id (int) + program required"
+
+    @staticmethod
+    def program_set(program: object) -> str:
+        return f"program set: {program}"
+
+    # -- reschedule_send ------------------------------------------------------
+    RESCHEDULE_BAD_ARGS = "error: bad arguments — contact_id must be an integer"
+    NEW_DATE_ISO = "error: new_date must be ISO YYYY-MM-DD"
+    RESCHEDULE_STAGE_NOT_ACTIVE = (
+        "refused: no active analyses stage — nothing to reschedule"
+    )
+    RESCHEDULE_NO_SEND = "refused: active stage without a lab dispatch"
+    PREV_PAYLOAD_INCOMPLETE = "error: the previous dispatch payload is incomplete"
+
+    @staticmethod
+    def sent_event_not_found(send_id: object) -> str:
+        return f"refused: SENT_TO_LAB event for send {send_id} not found"
+
+    @staticmethod
+    def passport_unavailable(passport_id: object) -> str:
+        return f"refused: passport {passport_id} unavailable"
+
+    @staticmethod
+    def rescheduled(new_send_id: object) -> str:
+        return f"rescheduled: send_id={new_send_id}"
+
+    @staticmethod
+    def rescheduled_event_write_failed(new_send_id: object) -> str:
+        return (
+            f"rescheduled: send_id={new_send_id} "
+            "(event write failed — developers notified)"
+        )
+
+    # -- close_send -----------------------------------------------------------
+    CLOSE_BAD_ARGS = (
+        "error: bad arguments — contact_id (int) + full_ru + full_uz required"
+    )
+    CLOSE_FULL_NON_EMPTY = "error: full_ru and full_uz must be non-empty — the reason"
+    CLOSE_DATE_ISO = "error: close_date must be ISO YYYY-MM-DD"
+    NOTHING_TO_CLOSE = (
+        "refused: no active analyses stage and no 🔴 no-show — nothing to close"
+    )
+    CLOSED_NO_SHOW = "closed: reasoned no-show recorded"
+
+    # -- deliver_to_topic -----------------------------------------------------
+    TEXT_UZ_REQUIRED = "error: text_uz is required — the message in Uzbek"
+    DELIVER_IDS_INT = "error: contact_id/lab_id must be integers"
+    NOT_DISPATCHED_YET = "refused: she has not been dispatched yet — specify a lab"
+
+    @staticmethod
+    def delivered(message_id: object) -> str:
+        return f"delivered: message_id={message_id}"
+
+    # -- mark_messages_seen ---------------------------------------------------
+    CONTACT_ID_INT = "error: contact_id must be an integer"
+    NO_UNREAD = "no unread messages"
+
+    @staticmethod
+    def marked_seen(up_to: object) -> str:
+        return f"marked seen up to event {up_to}"
+
+    # -- search_identity ------------------------------------------------------
+    SEARCH_BAD_ARGS = "error: bad arguments — contact_id (int) + passport_no required"
+    NO_MATCHES = "no matches"
+
+    # -- record_identity_pending ---------------------------------------------
+    IDENTITY_IDS_INT = "error: contact_id and other_contact_id must be integers"
+    IDENTITY_RECORDED = "identity check recorded — the card shows the waiting line"
+
+    # -- gate reasons (fed into `refused: {reason}`) --------------------------
+    DONOR_REJECTED_FINAL = "the 2nd doctor rejected her as a donor (medically final)"
+    DONOR_AGE_UNVERIFIABLE = "donor age unverifiable — need passport DOB or anketa age"
+
+    @staticmethod
+    def surrogate_age_blocked(age: object) -> str:
+        return f"programs unavailable — she is {age}"
+
+    @staticmethod
+    def donor_age_exceeds(age: object, limit: object) -> str:
+        return f"donor age {age} exceeds the {limit} limit"

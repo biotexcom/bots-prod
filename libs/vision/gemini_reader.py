@@ -19,13 +19,10 @@ from typing import TYPE_CHECKING
 import structlog
 from google.genai import errors, types
 
-from libs.llm.engine.document_reader import (
-    DocumentFacts,
-    InfraErrorCause,
-    parse_document_reply,
-)
+from libs.llm.engine.document_reader import DocumentFacts, parse_document_reply
 from libs.llm.gemini.cost import usage_to_cost
 from libs.models.enums import LlmProvider, LlmPurpose, Surface
+from libs.vision.errors import InfraErrorCause
 
 if TYPE_CHECKING:
     from google.genai import Client

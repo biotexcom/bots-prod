@@ -10,6 +10,7 @@ import structlog
 from fakeredis import FakeServer
 from fakeredis.aioredis import FakeRedis
 
+from libs.vision.errors import InfraErrorCause, VisionErrorSource
 from libs.vision.escalation import VisionEscalator
 
 
@@ -20,7 +21,11 @@ def _redis() -> FakeRedis:
 async def test_first_hit_fires_instantly() -> None:
     esc = VisionEscalator(_redis())
     with structlog.testing.capture_logs() as logs:
-        await esc.escalate(source="gemini", cause="gemini_api", line="down")
+        await esc.escalate(
+            source=VisionErrorSource.GEMINI,
+            cause=InfraErrorCause.GEMINI_API,
+            line="down",
+        )
     errors = [e for e in logs if e["log_level"] == "error"]
     assert len(errors) == 1
     assert errors[0]["event"] == "vision_infra_error"
@@ -28,9 +33,15 @@ async def test_first_hit_fires_instantly() -> None:
 
 async def test_repeat_within_window_suppressed() -> None:
     esc = VisionEscalator(_redis())
-    await esc.escalate(source="gemini", cause="gemini_api", line="down")
+    await esc.escalate(
+        source=VisionErrorSource.GEMINI, cause=InfraErrorCause.GEMINI_API, line="down"
+    )
     with structlog.testing.capture_logs() as logs:
-        await esc.escalate(source="gemini", cause="gemini_api", line="down")
+        await esc.escalate(
+            source=VisionErrorSource.GEMINI,
+            cause=InfraErrorCause.GEMINI_API,
+            line="down",
+        )
     assert not [e for e in logs if e["log_level"] == "error"]
     assert any(e["event"] == "vision_error_throttled" for e in logs)
 
@@ -43,7 +54,11 @@ async def test_redis_down_degrades_to_unthrottled_page() -> None:
     redis.set.side_effect = ConnectionError("redis down")
     esc = VisionEscalator(redis)
     with structlog.testing.capture_logs() as logs:
-        await esc.escalate(source="gemini", cause="gemini_api", line="down")
+        await esc.escalate(
+            source=VisionErrorSource.GEMINI,
+            cause=InfraErrorCause.GEMINI_API,
+            line="down",
+        )
     errors = [e for e in logs if e["log_level"] == "error"]
     assert len(errors) == 1
     assert errors[0]["event"] == "vision_infra_error"
@@ -54,7 +69,9 @@ async def test_redis_timeout_degrades_to_unthrottled_page() -> None:
     redis.set.side_effect = TimeoutError("redis slow")
     esc = VisionEscalator(redis)
     with structlog.testing.capture_logs() as logs:
-        await esc.escalate(source="claude", cause="credit", line="down")
+        await esc.escalate(
+            source=VisionErrorSource.CLAUDE, cause=InfraErrorCause.CREDIT, line="down"
+        )
     assert [e for e in logs if e["log_level"] == "error"]
 
 
@@ -63,9 +80,13 @@ async def test_independent_source_cause_keys() -> None:
     # "Claude credit" stay independent signals (§D-4.14).
     redis = _redis()
     esc = VisionEscalator(redis)
-    await esc.escalate(source="gemini", cause="gemini_api", line="a")
+    await esc.escalate(
+        source=VisionErrorSource.GEMINI, cause=InfraErrorCause.GEMINI_API, line="a"
+    )
     with structlog.testing.capture_logs() as logs:
-        await esc.escalate(source="claude", cause="credit", line="b")
+        await esc.escalate(
+            source=VisionErrorSource.CLAUDE, cause=InfraErrorCause.CREDIT, line="b"
+        )
     assert [e for e in logs if e["log_level"] == "error"]
     assert await redis.get("vision:err:claude:credit") is not None
     assert await redis.ttl("vision:err:claude:credit") <= 3600

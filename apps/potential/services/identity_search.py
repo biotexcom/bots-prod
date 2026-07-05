@@ -10,19 +10,14 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import date
-from typing import Literal
 
 import asyncpg
 import structlog
 
+from apps.potential.models.identity import KEY_ORDER, MatchKey
 from libs.core.phone import normalize_phone
 
 logger = structlog.get_logger(__name__)
-
-type MatchKey = Literal["passport_no", "dob", "phone"]
-
-# Canonical priority order for matched_on (strongest evidence first).
-_KEY_ORDER: tuple[MatchKey, ...] = ("passport_no", "dob", "phone")
 
 # More than 20 identity hits is data corruption, not a real case — the cap is
 # logged so a truncated result never reads as "covered everything".
@@ -145,7 +140,7 @@ class IdentitySearchService:
                 dob=r["dob"],
                 in_trash=r["in_trash"],
                 matched_on=(
-                    matched := tuple(k for k in _KEY_ORDER if k in r["matched_keys"])
+                    matched := tuple(k for k in KEY_ORDER if k in r["matched_keys"])
                 ),
                 phones=tuple(r["phones"] or ()),
                 matched_phone=normalized if "phone" in matched else None,

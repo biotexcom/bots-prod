@@ -794,7 +794,7 @@ async def test_reschedule_refuses_pre1c_active(
         {"contact_id": 101, "new_date": "2026-07-15"}, _ctx(container)
     )
     assert "refused" in out["content"][0]["text"]
-    assert "без лабораторной отправки" in out["content"][0]["text"]
+    assert "without a lab dispatch" in out["content"][0]["text"]
 
 
 async def test_reschedule_bad_date_refuses(
@@ -943,7 +943,7 @@ async def test_deliver_general_needs_lab_id(
         {"contact_id": 101, "text_uz": "Savol?"}, _ctx(container)
     )
     assert "refused" in out["content"][0]["text"]
-    assert "лаборатори" in out["content"][0]["text"]
+    assert "specify a lab" in out["content"][0]["text"]
     mocks.dispatcher.deliver.assert_not_awaited()
 
 

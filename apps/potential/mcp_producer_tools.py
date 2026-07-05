@@ -22,6 +22,7 @@ from apps.potential.common.constants import (
     DONOR_AGE_MAX_INCLUSIVE,
     SURROGATE_AGE_MAX_INCLUSIVE,
 )
+from apps.potential.mcp_producer_messages import ProducerMsg
 from apps.potential.models.enums import EventType, TrackBStageKind
 from apps.potential.repositories.lab_partners_reader import LabPartnersReader
 from apps.potential.repositories.passport_repo import DOC_TYPES, PassportRepository
@@ -108,7 +109,7 @@ _LINK_SCHEMA: dict[str, Any] = {
         },
         "confidence": {
             "enum": ["exact", "partial"],
-            "description": "exact = full №+ФИО+DOB auto-link; partial = confirmed",
+            "description": "exact = №+name+DOB auto-link; partial = confirmed",
         },
     },
     "required": ["contact_id", "surname", "given_name", "passport_no", "doc_type"],
@@ -230,7 +231,7 @@ def _not_confirmed(ctx: ToolContext, tool: str) -> ToolResult | None:
             manager_id=ctx.telegram_id,
             reason="not confirmed",
         )
-        return _error("error: not confirmed — present a confirm screen and wait for ✅")
+        return _error(ProducerMsg.NOT_CONFIRMED)
     return None
 
 
@@ -268,7 +269,7 @@ def _donor_rejected_blocked(events: object) -> str | None:
     """The deterministic B10 gate (review [2]): after a 🥼🥼 donor rejection
     the donor programs stay blocked no matter what the brain tries."""
     if is_donor_rejected(events):  # type: ignore[arg-type]  # card.events list
-        return "the 2nd doctor rejected her as a donor (medically final)"
+        return ProducerMsg.DONOR_REJECTED_FINAL
     return None
 
 
@@ -277,7 +278,7 @@ def _age_blocked(dob: date | None, contact_age: int | None) -> str | None:
     (passport DOB via age_from_dob first, else the stored anketa age)."""
     age = age_from_dob(dob, today=business_today()) if dob is not None else contact_age
     if age is not None and age > SURROGATE_AGE_MAX_INCLUSIVE:
-        return f"программы недоступны — ей {age}"
+        return ProducerMsg.surrogate_age_blocked(age)
     return None
 
 
@@ -286,9 +287,9 @@ def _donor_age_blocked(dob: date | None, contact_age: int | None) -> str | None:
     else the stored anketa age. Returns the refusal reason or None."""
     age = age_from_dob(dob, today=business_today()) if dob is not None else contact_age
     if age is None:
-        return "donor age unverifiable — need passport DOB or anketa age"
+        return ProducerMsg.DONOR_AGE_UNVERIFIABLE
     if age > DONOR_AGE_MAX_INCLUSIVE:
-        return f"donor age {age} exceeds the {DONOR_AGE_MAX_INCLUSIVE} limit"
+        return ProducerMsg.donor_age_exceeds(age, DONOR_AGE_MAX_INCLUSIVE)
     return None
 
 
@@ -320,17 +321,14 @@ async def _run_send_to_lab(args: dict[str, Any], ctx: ToolContext) -> ToolResult
         passport_id = int(args["passport_id"])
         program = str(args["program"])
     except (KeyError, ValueError, TypeError):
-        return _error(
-            "error: bad arguments — contact_id/lab_id/passport_id must "
-            "be integers, program one of the enum values"
-        )
+        return _error(ProducerMsg.SEND_BAD_ARGS)
     if program not in _PROGRAMS:
         # The MCP input_schema enum is advisory (never enforced server-side) —
         # gate here so a hallucinated program refuses instead of crashing.
-        return _error(f"error: unknown program {program!r} — one of {_PROGRAMS}")
+        return _error(ProducerMsg.unknown_program(program, _PROGRAMS))
     appointment = _parse_date(args.get("appointment_date"))
     if appointment is None:
-        return _error("error: appointment_date must be ISO YYYY-MM-DD")
+        return _error(ProducerMsg.APPOINTMENT_DATE_ISO)
     async with ctx.container() as req:
         fetcher = await req.get(CardFetcher)
         card = await fetcher.fetch_card(
@@ -339,7 +337,7 @@ async def _run_send_to_lab(args: dict[str, Any], ctx: ToolContext) -> ToolResult
         # Seatbelt 1 — no second active send (idempotency, design §4.5).
         if card.analyses.kind is TrackBStageKind.ACTIVE:
             return _refuse(
-                ctx, "send_to_lab", contact_id, "analyses stage already active"
+                ctx, "send_to_lab", contact_id, ProducerMsg.STAGE_ALREADY_ACTIVE
             )
         is_retake = card.analyses.kind in (
             TrackBStageKind.CLOSED_SUCCESS,
@@ -364,7 +362,7 @@ async def _run_send_to_lab(args: dict[str, Any], ctx: ToolContext) -> ToolResult
         labs = await req.get(LabPartnersReader)
         if not any(lab.id == lab_id for lab in await labs.active_labs()):
             return _refuse(
-                ctx, "send_to_lab", contact_id, f"lab {lab_id} unknown or inactive"
+                ctx, "send_to_lab", contact_id, ProducerMsg.lab_unknown(lab_id)
             )
         note_uz = str(args.get("note_uz", "") or "")
         dispatcher = await req.get(LabDispatcher)
@@ -391,10 +389,7 @@ async def _run_send_to_lab(args: dict[str, Any], ctx: ToolContext) -> ToolResult
                 contact_id=contact_id,
                 lab_id=lab_id,
             )
-            return _text(
-                f"refused: lab {lab_id} is not loaded in the running bot "
-                "(added after start?) — a bot restart is required"
-            )
+            return _text(ProducerMsg.lab_not_loaded(lab_id))
         try:
             events = await req.get(EventWriter)
             await events.append(
@@ -425,9 +420,7 @@ async def _run_send_to_lab(args: dict[str, Any], ctx: ToolContext) -> ToolResult
                 send_id=send_id,
                 lab_id=lab_id,
             )
-            return _text(
-                f"sent: send_id={send_id} (event write failed — developers notified)"
-            )
+            return _text(ProducerMsg.sent_event_write_failed(send_id))
         if card.contact.program_type != program:
             # Review [10]: the dispatched program is authoritative — persist it
             # even if the brain forgot set_switch_program (the old picker wrote
@@ -446,7 +439,7 @@ async def _run_send_to_lab(args: dict[str, Any], ctx: ToolContext) -> ToolResult
         lab_id=lab_id,
         is_retake=is_retake,
     )
-    return _text(f"sent: send_id={send_id}")
+    return _text(ProducerMsg.sent(send_id))
 
 
 async def _run_link_by_passport(args: dict[str, Any], ctx: ToolContext) -> ToolResult:
@@ -457,9 +450,7 @@ async def _run_link_by_passport(args: dict[str, Any], ctx: ToolContext) -> ToolR
         return refusal
     if ctx.file_id is None:
         # design F4: the photo ref is CODE-supplied, never a model arg.
-        return _text(
-            "no passport file on this turn — ask the manager to resend the photo"
-        )
+        return _text(ProducerMsg.NO_PASSPORT_FILE)
     try:
         contact_id = int(args["contact_id"])
         surname = str(args["surname"])
@@ -467,25 +458,22 @@ async def _run_link_by_passport(args: dict[str, Any], ctx: ToolContext) -> ToolR
         passport_no = str(args["passport_no"])
         doc_type = str(args["doc_type"])
     except (KeyError, ValueError, TypeError):
-        return _error(
-            "error: bad arguments — surname/given_name/passport_no/"
-            "doc_type are required"
-        )
+        return _error(ProducerMsg.LINK_BAD_ARGS)
     if doc_type not in DOC_TYPES:
-        return _error(f"error: unknown doc_type {doc_type!r}")
+        return _error(ProducerMsg.unknown_doc_type(doc_type))
     linked_raw = args.get("linked_contact_id")
     try:
         # Validated BEFORE the passport transaction (review [8]) — a garbage
         # value must not crash AFTER the row is committed.
         linked_id = int(linked_raw) if linked_raw is not None else None
     except (ValueError, TypeError):
-        return _error("error: linked_contact_id must be an integer")
+        return _error(ProducerMsg.LINKED_CONTACT_ID_INT)
     dob = _parse_date(args.get("dob"))
     if args.get("dob") and dob is None:
         # A PRESENT but unparseable dob must refuse (the brain re-asks), never
         # silently save dob=NULL — the donor gate would then run on the weaker
         # anketa age and a duplicate search would lose its DOB arm.
-        return _error("error: dob must be ISO YYYY-MM-DD")
+        return _error(ProducerMsg.DOB_ISO)
     async with ctx.container() as req:
         files = await req.get(FilesRepository)
         file_row = await files.by_telegram_file_id(ctx.file_id)
@@ -554,11 +542,11 @@ async def _run_set_switch_program(args: dict[str, Any], ctx: ToolContext) -> Too
         contact_id = int(args["contact_id"])
         program = str(args["program"])
     except (KeyError, ValueError, TypeError):
-        return _error("error: bad arguments — contact_id (int) + program required")
+        return _error(ProducerMsg.SWITCH_BAD_ARGS)
     if program not in _PROGRAMS:
         # Same advisory-schema gate as send_to_lab — an out-of-enum program
         # must never be PERSISTED by set_program_type.
-        return _error(f"error: unknown program {program!r} — one of {_PROGRAMS}")
+        return _error(ProducerMsg.unknown_program(program, _PROGRAMS))
     async with ctx.container() as req:
         passports = await req.get(PassportRepository)
         latest = await passports.latest_for_contact(contact_id)
@@ -586,7 +574,7 @@ async def _run_set_switch_program(args: dict[str, Any], ctx: ToolContext) -> Too
         contact_id=contact_id,
         program=program,
     )
-    return _text(f"program set: {program}")
+    return _text(ProducerMsg.program_set(program))
 
 
 def _newest_send_payload(events: object, send_id: int) -> dict[str, Any] | None:
@@ -613,10 +601,10 @@ async def _run_reschedule_send(args: dict[str, Any], ctx: ToolContext) -> ToolRe
     try:
         contact_id = int(args["contact_id"])
     except (KeyError, ValueError, TypeError):
-        return _error("error: bad arguments — contact_id must be an integer")
+        return _error(ProducerMsg.RESCHEDULE_BAD_ARGS)
     new_date = _parse_date(args.get("new_date"))
     if new_date is None:
-        return _error("error: new_date must be ISO YYYY-MM-DD")
+        return _error(ProducerMsg.NEW_DATE_ISO)
     async with ctx.container() as req:
         fetcher = await req.get(CardFetcher)
         card = await fetcher.fetch_card(
@@ -629,7 +617,7 @@ async def _run_reschedule_send(args: dict[str, Any], ctx: ToolContext) -> ToolRe
                 "reschedule_send",
                 contact_id,
                 "stage not active",
-                reply="refused: нет активной стадии анализов — нечего переносить",
+                reply=ProducerMsg.RESCHEDULE_STAGE_NOT_ACTIVE,
             )
         if state.send_id is None:
             # C16: a manual-flow-era ACTIVE stage (started by ACTION_SCHEDULED,
@@ -639,25 +627,23 @@ async def _run_reschedule_send(args: dict[str, Any], ctx: ToolContext) -> ToolRe
                 "reschedule_send",
                 contact_id,
                 "active stage without a lab send",
-                reply="refused: активная стадия без лабораторной отправки",
+                reply=ProducerMsg.RESCHEDULE_NO_SEND,
             )
         prev = _newest_send_payload(card.events, state.send_id)
         if prev is None:
-            return _text(
-                f"refused: SENT_TO_LAB event for send {state.send_id} not found"
-            )
+            return _text(ProducerMsg.sent_event_not_found(state.send_id))
         try:
             lab_id = int(prev["lab_id"])
             program = str(prev["program"])
             passport_id = int(prev["passport_id"])
         except (KeyError, ValueError, TypeError):
-            return _error("error: the previous dispatch payload is incomplete")
+            return _error(ProducerMsg.PREV_PAYLOAD_INCOMPLETE)
         # Ownership re-check like send_to_lab — never dispatch another girl's
         # passport off a stale payload.
         passports = await req.get(PassportRepository)
         row = await passports.get(passport_id)
         if row is None or row.contact_id != contact_id:
-            return _text(f"refused: passport {passport_id} unavailable")
+            return _text(ProducerMsg.passport_unavailable(passport_id))
         age_block = _age_blocked(row.dob, card.contact.age)
         if age_block is not None:
             # §D-4.13 names reschedule_send explicitly — it re-dispatches.
@@ -681,10 +667,7 @@ async def _run_reschedule_send(args: dict[str, Any], ctx: ToolContext) -> ToolRe
                 contact_id=contact_id,
                 lab_id=lab_id,
             )
-            return _text(
-                f"refused: lab {lab_id} is not loaded in the running bot "
-                "(added after start?) — a bot restart is required"
-            )
+            return _text(ProducerMsg.lab_not_loaded(lab_id))
         try:
             events = await req.get(EventWriter)
             await events.append(
@@ -716,10 +699,7 @@ async def _run_reschedule_send(args: dict[str, Any], ctx: ToolContext) -> ToolRe
                 send_id=new_send_id,
                 lab_id=lab_id,
             )
-            return _text(
-                f"rescheduled: send_id={new_send_id} "
-                "(event write failed — developers notified)"
-            )
+            return _text(ProducerMsg.rescheduled_event_write_failed(new_send_id))
     logger.info(
         "producer_tool_reschedule_send_completed",
         manager_id=ctx.telegram_id,
@@ -727,7 +707,7 @@ async def _run_reschedule_send(args: dict[str, Any], ctx: ToolContext) -> ToolRe
         send_id=new_send_id,
         supersedes_send_id=state.send_id,
     )
-    return _text(f"rescheduled: send_id={new_send_id}")
+    return _text(ProducerMsg.rescheduled(new_send_id))
 
 
 async def _run_close_send(args: dict[str, Any], ctx: ToolContext) -> ToolResult:
@@ -741,15 +721,13 @@ async def _run_close_send(args: dict[str, Any], ctx: ToolContext) -> ToolResult:
         full_ru = str(args["full_ru"])
         full_uz = str(args["full_uz"])
     except (KeyError, ValueError, TypeError):
-        return _error(
-            "error: bad arguments — contact_id (int) + full_ru + full_uz required"
-        )
+        return _error(ProducerMsg.CLOSE_BAD_ARGS)
     if not full_ru.strip() or not full_uz.strip():
         # §D-4.6: refusals are ALWAYS written with the reason in both languages.
-        return _error("error: full_ru and full_uz must be non-empty — the reason")
+        return _error(ProducerMsg.CLOSE_FULL_NON_EMPTY)
     close_date = _parse_date(args.get("close_date"))
     if args.get("close_date") and close_date is None:
-        return _error("error: close_date must be ISO YYYY-MM-DD")
+        return _error(ProducerMsg.CLOSE_DATE_ISO)
     async with ctx.container() as req:
         fetcher = await req.get(CardFetcher)
         card = await fetcher.fetch_card(
@@ -767,10 +745,7 @@ async def _run_close_send(args: dict[str, Any], ctx: ToolContext) -> ToolResult:
                 "close_send",
                 contact_id,
                 "nothing to close",
-                reply=(
-                    "refused: нет активной стадии анализов и нет 🔴 неявки — "
-                    "нечего закрывать"
-                ),
+                reply=ProducerMsg.NOTHING_TO_CLOSE,
             )
         if is_active and state.send_id is not None:
             dispatcher = await req.get(LabDispatcher)
@@ -797,7 +772,7 @@ async def _run_close_send(args: dict[str, Any], ctx: ToolContext) -> ToolResult:
         contact_id=contact_id,
         send_id=state.send_id,
     )
-    return _text("closed: reasoned no-show recorded")
+    return _text(ProducerMsg.CLOSED_NO_SHOW)
 
 
 def _latest_send_target(card: Any) -> tuple[int | None, int | None]:
@@ -823,14 +798,14 @@ async def _run_deliver_to_topic(args: dict[str, Any], ctx: ToolContext) -> ToolR
         return refusal
     text_uz = str(args.get("text_uz", "") or "")
     if not text_uz.strip():
-        return _error("error: text_uz is required — the message in Uzbek")
+        return _error(ProducerMsg.TEXT_UZ_REQUIRED)
     contact_raw = args.get("contact_id")
     lab_raw = args.get("lab_id")
     try:
         contact_id = int(contact_raw) if contact_raw is not None else None
         lab_id = int(lab_raw) if lab_raw is not None else None
     except (ValueError, TypeError):
-        return _error("error: contact_id/lab_id must be integers")
+        return _error(ProducerMsg.DELIVER_IDS_INT)
     async with ctx.container() as req:
         send_id: int | None = None
         if contact_id is not None:
@@ -847,7 +822,7 @@ async def _run_deliver_to_topic(args: dict[str, Any], ctx: ToolContext) -> ToolR
                 "deliver",
                 contact_id,
                 "no send and no lab_id",
-                reply="refused: девушка ещё не отправлялась — укажи лабораторию",
+                reply=ProducerMsg.NOT_DISPATCHED_YET,
             )
         managers = await req.get(ManagerAuthChecker)
         manager = await managers.get_by_telegram_id(ctx.telegram_id)
@@ -894,7 +869,7 @@ async def _run_deliver_to_topic(args: dict[str, Any], ctx: ToolContext) -> ToolR
         send_id=send_id,
         topic_message_id=topic_message_id,
     )
-    return _text(f"delivered: message_id={topic_message_id}")
+    return _text(ProducerMsg.delivered(topic_message_id))
 
 
 async def _run_mark_messages_seen(args: dict[str, Any], ctx: ToolContext) -> ToolResult:
@@ -902,13 +877,13 @@ async def _run_mark_messages_seen(args: dict[str, Any], ctx: ToolContext) -> Too
     try:
         contact_id = int(args["contact_id"])
     except (KeyError, ValueError, TypeError):
-        return _error("error: contact_id must be an integer")
+        return _error(ProducerMsg.CONTACT_ID_INT)
     section = str(args.get("section", "analyses") or "analyses")
     async with ctx.container() as req:
         reader = await req.get(EventReader)
         events = await reader.get_for_contact(contact_id)
         if compute_unseen_lab_msgs(events, section=section) == 0:
-            return _text("no unread messages")
+            return _text(ProducerMsg.NO_UNREAD)
         up_to = max(
             ev.id
             for ev in events
@@ -929,7 +904,7 @@ async def _run_mark_messages_seen(args: dict[str, Any], ctx: ToolContext) -> Too
         contact_id=contact_id,
         up_to_event_id=up_to,
     )
-    return _text(f"marked seen up to event {up_to}")
+    return _text(ProducerMsg.marked_seen(up_to))
 
 
 async def _run_search_identity(args: dict[str, Any], ctx: ToolContext) -> ToolResult:
@@ -940,12 +915,12 @@ async def _run_search_identity(args: dict[str, Any], ctx: ToolContext) -> ToolRe
         contact_id = int(args["contact_id"])
         passport_no = str(args["passport_no"])
     except (KeyError, ValueError, TypeError):
-        return _error("error: bad arguments — contact_id (int) + passport_no required")
+        return _error(ProducerMsg.SEARCH_BAD_ARGS)
     dob = _parse_date(args.get("dob"))
     if args.get("dob") and dob is None:
         # Same strictness as link_by_passport — a silently-dropped dob arm
         # can turn a real duplicate into "no matches" with zero trace.
-        return _error("error: dob must be ISO YYYY-MM-DD")
+        return _error(ProducerMsg.DOB_ISO)
     async with ctx.container() as req:
         service = await req.get(IdentitySearchService)
         found = await service.search(
@@ -961,7 +936,7 @@ async def _run_search_identity(args: dict[str, Any], ctx: ToolContext) -> ToolRe
         found=len(found),
     )
     if not found:
-        return _text("no matches")
+        return _text(ProducerMsg.NO_MATCHES)
     # C13: every returned match's passport photo id joins the [[PHOTO:]]
     # whitelist through ToolSignals — the engine persists them to the FSM.
     for c in found:
@@ -989,7 +964,7 @@ async def _run_record_identity_pending(
         contact_id = int(args["contact_id"])
         other_contact_id = int(args["other_contact_id"])
     except (KeyError, ValueError, TypeError):
-        return _error("error: contact_id and other_contact_id must be integers")
+        return _error(ProducerMsg.IDENTITY_IDS_INT)
     matched_on = [str(k) for k in args.get("matched_on") or []]
     async with ctx.container() as req:
         events = await req.get(EventWriter)
@@ -1008,7 +983,7 @@ async def _run_record_identity_pending(
         contact_id=contact_id,
         other_contact_id=other_contact_id,
     )
-    return _text("identity check recorded — the card shows the waiting line")
+    return _text(ProducerMsg.IDENTITY_RECORDED)
 
 
 def register() -> None:
