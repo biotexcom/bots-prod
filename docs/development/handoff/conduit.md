@@ -19,8 +19,8 @@
   the blood PDF panels (not in text), 74 ultrasound videos (29.5 GB). Script `others/harvest/harvest.py`
   (resumable — a re-run tops up).
 - Phases queued: ~~harvest~~ DONE → **Conveyor-1 Analyses** (SPLIT into 1a/1b/1c/1d; **1a+1b+1c
-  COMPLETE 2026-07-04; 1d Design DONE 2026-07-05 → 1d NEXT (Plan)**) → 2 Doctor → 3 Treatment
-  → 4 Other.
+  COMPLETE 2026-07-04; 1d Design+Plan DONE 2026-07-05 → 1d NEXT (Execute)**) → 2 Doctor
+  → 3 Treatment → 4 Other.
 
 ## Conveyor-1 SPLIT into 4 sub-phases (2026-07-03, agreed with owner)
 The Conveyor-1 build-map as a monolith is forbidden (`dev-design` §9) → 4 sub-phases, each its own cycle:
@@ -608,15 +608,19 @@ persisted via ProgramTypeSetter when the brain skipped set_switch_program.
   fresh card remains the real feedback. Verify on LAB acceptance; owner call in the
   proposals block below.
 
-## Конвейер-1г (conduit-1d) — Design DONE 2026-07-05
+## Конвейер-1г (conduit-1d) — Plan DONE 2026-07-05
 
-**Design:** `docs/development/plans/2026-07-05-conduit-1d-receive-design.md` (READ FIRST — the
-full spec, 19 numbered changes; owner-approved 2026-07-05; Gemini cross-review ran on the full
+**Design:** `docs/development/plans/2026-07-05-conduit-1d-receive-design.md` (the full spec,
+19 numbered changes; owner-approved 2026-07-05; Gemini cross-review ran on the full
 doc — 5 findings applied, 2 refuted by code; final owner-requested re-review fixed 4 more).
+**Plan:** `docs/development/plans/2026-07-05-conduit-1d-receive-plan.md` (READ FIRST at
+Execute — 25 TDD tasks, dependency graph, Clarify log C1–C26 closes EVERY fork; do NOT
+re-open closed forks; Gemini plan-review 2026-07-05: 4 findings — F1/F4 fixed in the plan,
+F2 → C26 owner-surfaced, F3 refuted).
 
 ### Checklist (1d)
 - [x] Design · commit `53d6f8e6`
-- [ ] Plan
+- [x] Plan · commit `624fc1f8`
 - [ ] Execute
 - [ ] Post-work
 
@@ -645,21 +649,42 @@ doc — 5 findings applied, 2 refuted by code; final owner-requested re-review f
   file-intake pipeline is NOT migrated (owner approved the narrowing of the earlier
   «input feed = the intake queue» wording).
 
-### SCOPE of next step (1d · Plan — fresh session, `dev-plan`)
-A zero-context TDD plan from the design's 19 numbered changes. Blast greps to RE-RUN at Plan
-(design §4.5): the deleted manual flows' callers/tests/drift-lock `_SCOPE` tuples/ContentRule
-registrations/CANCEL StateFilter locks; `ANALYSIS_SUBMITTED` writers; `_doctor_2nd_btn_style`
-callers; `compute_card_mode` callers (signature gains the contact). Migrations: `conduit/005`
-(passports FK → SET NULL + `original_contact_id`), a `potential/*` migration (partial unseen
-index — potential owns `candidate_events`), `lab/005` (`lab_sends.status` gains `cancelled`).
+### SCOPE of next step (1d · Execute — fresh session, `dev-execute`)
+Implement the plan's 25 tasks IN ORDER (deps in the plan's task graph; `[P]` 17–20 may
+reorder). One commit per green task. The plan enumerates every file, failing test, run
+command and DoD — follow it, don't re-derive. Migrations shipped by the plan:
+`potential/003` (unseen partial index, Task 5), `call_bot/020` (lab general_topic_id,
+Task 10), `conduit/005` (passports trash, Task 14). NOTE plan C2: the design-named
+`lab/005` DDL is NOT shipped (status column is plain text — enum member only).
 
-### READ-FIRST (1d Plan session)
-1. `docs/development/plans/2026-07-05-conduit-1d-receive-design.md` — the full spec.
-2. `docs/development/plans/2026-07-04-conduit-1c-producer-design.md` §4.1 — the engine seams
-   (kept on disk until the lab migration ships).
-3. `docs/system/apps/potential/producer-dialog.md` + `docs/system/libs/lab-link.md` +
-   `docs/system/apps/lab/*` — shipped behaviour.
-4. The two GOTCHAS blocks below (1c Design/Plan + Execute) — still live for 1d.
+### READ-FIRST (1d Execute session)
+1. `docs/development/plans/2026-07-05-conduit-1d-receive-plan.md` — the plan, IN FULL
+   (Global constraints + Norms + Clarify log C1–C26 BEFORE any task).
+2. `docs/development/plans/2026-07-05-conduit-1d-receive-design.md` — the spec the plan
+   cites as §D-x.
+3. `docs/development/plans/2026-07-04-conduit-1c-producer-design.md` §4.1 — the engine
+   seams (kept on disk until the lab migration ships; delete at 1d Post-work).
+4. The GOTCHAS blocks below (1d Plan + 1c blocks) — still live.
+
+### GOTCHAS (from the 1d Plan session — 2026-07-05)
+- **Plan asks the owner NOTHING at Execute** — C1–C26 close every fork; if a NEW fork
+  appears, amend the plan's Clarify log BEFORE coding (the 1c C-Exec precedent).
+- **Design staleness already corrected — do not "fix back":** `FileCategory` keeps
+  `CONCLUSION` (+ adds only `SCREENSHOT`, C1); no `lab/005` DDL (C2); engine
+  `dialog_key` is INT — lab: send_id / -lab_id (C4, design's `f"lab:{…}"` string is
+  stale); the sink provider is deliberately APP-scoped (Gemini F1 note in Task 6).
+- **RED-fixture evidence is in the plan** — the probe-proven behaviours (accordion
+  gate, idle ❌→🔴, missing fields) are the failing-test anchors; don't re-probe.
+- **One flagged verify-hook:** Task 12's manager-name reader — resolve the exact symbol
+  by grepping how transfer renders `to_manager_name` BEFORE writing the tool.
+- **`ContentFilterMiddleware.register` is idempotent on identical rules only**
+  (`content_filter.py:57-71`) — the lab dialog re-registers BrainDialogSG rules through
+  the NEW shared `register_content_rules` helper (Task 15/F4); building a
+  differently-worded rule lab-side crashes startup with ValueError.
+- **Task 21's deletion blast list (38 files) was grepped THIS session** — it is
+  authoritative; re-run the grep gates in its Step 4, not a fresh discovery pass.
+- Process-observations appended this session: **1** (stale `general-board.md` registry
+  section — 1c knowledge-sync gap; fix folded into plan Task 25).
 
 ### GOTCHAS (from the 1d Design session)
 - Reschedule of an ACTIVE send = `reschedule_send` (cancel old + create new send); reschedule
@@ -723,9 +748,21 @@ index — potential owns `candidate_events`), `lab/005` (`lab_sends.status` gain
 - The `-m vision` bank tests remain STALE (owner-proposal #9, unchanged by 1c).
 
 ### NEXT
-`NEXT:` **Conveyor-1d · Plan** (fresh session, `process.md` → `dev-plan`) — scope per
-«SCOPE of next step (1d · Plan)» above; deliverable
-`docs/development/plans/2026-07-XX-conduit-1d-receive-plan.md`.
+`NEXT:` **Conveyor-1d · Execute** (fresh session, `process.md` → `dev-execute`) — scope
+per «SCOPE of next step (1d · Execute)» above; deliverable = the plan's 25 tasks, one
+commit per green task.
+
+**⚠️ Owner — proposals (from 1d Plan, 2026-07-05):**
+- **[MED — decide before/at 1d Post-work] General-topic Q&A is DELIVER-ONLY in 1г
+  (plan C26, Gemini F2).** Design §4.6/§4.7 imply a `LAB_MESSAGE` event for
+  general-topic messages, but `candidate_events.contact_id` is `NOT NULL` — a girl-less
+  message has no event home. The plan ships: manager general question → posted to the
+  lab's «❓ Общие вопросы» topic; the lab's composed reply → posted INTO the topic
+  (clean UZ) but NO event, NO 💬 badge. Girl-topic Q&A gets the full loop. Options:
+  accept the boundary (recommended — §D-1 success criteria hold) / a lab-side
+  general-Q&A store in Conveyor-2 when doctor routing arrives.
+- **[reminder] timezone.md applied-sync row** lands at Execute (plan Task 25) and will
+  be listed here as «applied-sync: …» per the CLAUDE.md standing exception.
 
 **⚠️ Owner — proposals (from 1c Post-work; owner triaged 2026-07-04, same day):**
 - **[DONE — owner-decided 2026-07-04] ✅ toast reworked to brain-pre-composed instant flash.**
