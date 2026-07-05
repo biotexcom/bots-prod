@@ -240,6 +240,16 @@ skills, not plan-reading skills); `tighten-types`/`try-except` — Execute-time 
   backlog's Конвейер-2 row). Escape hatch: if LAB acceptance shows general questions
   are frequent, pull it forward as a small standalone phase before the doctor.
 
+- **C-Exec-3 (Execute 2026-07-05, Task 7).** The came/no-show sink tests live
+  INSIDE `tests/apps/lab/services/test_send_service.py` (extending the mirror),
+  NOT the planned sibling `test_send_service_sink.py`: Task 7 adds the first
+  `business_today()` call to `send_service.py`, and the clock drift-lock
+  (`tests/libs/core/test_clock_freeze_drift.py`) requires the freeze marker in
+  the exact MIRROR file `test_<name>.py` — a sibling file would leave the
+  mirror unfrozen and go red. `test_intake_collected_sink.py` stays a new file
+  as planned (`lab_intake_service.py` already calls the clock; its mirror is
+  already compliant).
+
 ## Task graph
 
 Order = dependency. `[P]` = independent of its neighbours (may be reordered).
