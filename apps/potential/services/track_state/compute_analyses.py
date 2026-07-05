@@ -13,16 +13,56 @@ Key differences from the former monolithic Track B fold:
 from __future__ import annotations
 
 from collections.abc import Iterable
+from dataclasses import replace
 from datetime import date
+from typing import Any
 
 import structlog
 
-from apps.potential.models.analyses_state import AnalysesState
+from apps.potential.models.analyses_state import AnalysesState, Deviation
 from apps.potential.models.candidate_event import CandidateEvent
 from apps.potential.models.enums import EventType, ReasonCode, TrackBStageKind
 from apps.potential.services.track_state.analysis import EventChain, parse_iso_date
 
 logger = structlog.get_logger(__name__)
+
+
+def _parse_deviations(raw: object) -> tuple[Deviation, ...]:
+    """Tolerant payload parse (C22): a malformed entry is SKIPPED with a
+    warning — the render must never crash the card on one bad row."""
+    if not isinstance(raw, list):
+        if raw is not None:
+            logger.warning("deviation_payload_malformed", raw_type=type(raw).__name__)
+        return ()
+    parsed: list[Deviation] = []
+    for entry in raw:
+        try:
+            flag = str(entry["flag"])
+            if flag not in ("above", "below"):
+                raise ValueError(flag)
+            parsed.append(
+                Deviation(
+                    panel_item=str(entry["panel_item"]),
+                    name=str(entry["name"]),
+                    value=str(entry["value"]),
+                    unit=str(entry["unit"]),
+                    reference=str(entry["reference"]),
+                    flag=flag,  # type: ignore[arg-type]  # validated above
+                )
+            )
+        except (KeyError, TypeError, ValueError):
+            logger.warning("deviation_payload_malformed", entry=str(entry))
+    return tuple(parsed)
+
+
+def _send_id_matches(state: AnalysesState, payload: dict[str, Any]) -> bool:
+    """§D-4.2 send_id anchoring: a lab milestone lands ONLY on the ACTIVE
+    stage of the SAME send — a stale poller replay never mutates a new round."""
+    return (
+        state.kind is TrackBStageKind.ACTIVE
+        and state.send_id is not None
+        and payload.get("send_id") == state.send_id
+    )
 
 
 def compute_analyses(
@@ -63,9 +103,101 @@ def compute_analyses(
                 is_retake=bool(p.get("is_retake", False)),
                 full_ru=str(p.get("full_ru", "")),
                 full_uz=str(p.get("full_uz", "")),
+                # 1d §D-4.2: the lab-milestone anchor — receive events land
+                # only on the ACTIVE stage of the SAME send.
+                send_id=int(p["send_id"]) if p.get("send_id") is not None else None,
             )
             logger.debug(
                 "analyses_sent_to_lab", event_id=ev.id, contact_id=ev.contact_id
+            )
+
+        elif et == EventType.LAB_CAME:
+            if not _send_id_matches(state, p):
+                logger.debug(
+                    "lab_event_stale_send", event_id=ev.id, contact_id=ev.contact_id
+                )
+                continue
+            try:
+                came_on = parse_iso_date(str(p["came_on"]))
+            except (KeyError, ValueError):
+                logger.warning(
+                    "lab_event_payload_malformed",
+                    event_id=ev.id,
+                    contact_id=ev.contact_id,
+                )
+                continue
+            state = replace(state, came_on=came_on)
+            logger.debug("analyses_lab_came", event_id=ev.id, contact_id=ev.contact_id)
+
+        elif et == EventType.ANALYSES_COLLECTED:
+            if not _send_id_matches(state, p):
+                logger.debug(
+                    "lab_event_stale_send", event_id=ev.id, contact_id=ev.contact_id
+                )
+                continue
+            try:
+                collected_on = parse_iso_date(str(p["collected_on"]))
+            except (KeyError, ValueError):
+                logger.warning(
+                    "lab_event_payload_malformed",
+                    event_id=ev.id,
+                    contact_id=ev.contact_id,
+                )
+                continue
+            chain.reset()
+            appointment_event_id = None
+            state = AnalysesState(
+                kind=TrackBStageKind.CLOSED_SUCCESS,
+                appointment_date=state.appointment_date,
+                extension_count=state.extension_count,
+                is_retake=state.is_retake,
+                submitted_at=collected_on,
+                closed_at=collected_on,
+                full_ru=state.full_ru,
+                full_uz=state.full_uz,
+                closed_event_id=ev.id,
+                # send_id KEPT on the closed state (owner re-check ②): the
+                # clean-panel render arm keys on it to tell a lab-collected
+                # close from a legacy manual ANALYSIS_SUBMITTED one.
+                send_id=state.send_id,
+                came_on=state.came_on,
+                deviations=_parse_deviations(p.get("deviations")),
+            )
+            logger.debug(
+                "analyses_collected", event_id=ev.id, contact_id=ev.contact_id
+            )
+
+        elif et == EventType.LAB_NO_SHOW:
+            if not _send_id_matches(state, p):
+                logger.debug(
+                    "lab_event_stale_send", event_id=ev.id, contact_id=ev.contact_id
+                )
+                continue
+            try:
+                on_date = parse_iso_date(str(p["on_date"]))
+            except (KeyError, ValueError):
+                logger.warning(
+                    "lab_event_payload_malformed",
+                    event_id=ev.id,
+                    contact_id=ev.contact_id,
+                )
+                continue
+            chain.reset()
+            appointment_event_id = None
+            state = AnalysesState(
+                kind=TrackBStageKind.CLOSED_NEGATIVE,
+                appointment_date=state.appointment_date,
+                is_retake=state.is_retake,
+                closed_at=on_date,
+                closed_reason_code=ReasonCode.LAB_NO_SHOW.value,
+                # The lab knows no reason — full_* stay EMPTY; the render
+                # supplies the bare-fact line (§D-4.2, LOCKED «auto-close»).
+                closed_event_id=ev.id,
+                send_id=state.send_id,
+                came_on=state.came_on,
+            )
+            logger.debug(
+                "analyses_lab_no_show", event_id=ev.id, contact_id=ev.contact_id
             )
 
         elif et == EventType.ACTION_EXTENDED:
@@ -110,7 +242,44 @@ def compute_analyses(
 
         elif et == EventType.ACTION_CANCELLED:
             rc = p.get("reason_code")
-            if rc != ReasonCode.NO_SHOW.value or appointment_event_id is None:
+            if rc != ReasonCode.NO_SHOW.value:
+                continue
+            if (
+                state.kind is TrackBStageKind.CLOSED_NEGATIVE
+                and state.closed_reason_code == ReasonCode.LAB_NO_SHOW.value
+                and state.send_id is not None
+                and p.get("supersedes_send_id") == state.send_id
+            ):
+                # 1d §D-4.2: the manager's reasoned close AFTER the lab's red
+                # auto-close — the chain was already reset, so the event is
+                # anchored via supersedes_send_id instead. Last-event-wins
+                # overwrite turns the bare 🔴 into the standard reasoned ❌.
+                closed_at = state.closed_at
+                raw_cancel = p.get("cancel_date")
+                if raw_cancel:
+                    try:
+                        closed_at = parse_iso_date(str(raw_cancel))
+                    except ValueError:
+                        logger.warning(
+                            "lab_event_payload_malformed",
+                            event_id=ev.id,
+                            contact_id=ev.contact_id,
+                        )
+                state = replace(
+                    state,
+                    closed_at=closed_at,
+                    closed_reason_code=ReasonCode.NO_SHOW.value,
+                    full_ru=str(p.get("full_ru", "")),
+                    full_uz=str(p.get("full_uz", "")),
+                    closed_event_id=ev.id,
+                )
+                logger.debug(
+                    "analyses_lab_no_show_resolved",
+                    event_id=ev.id,
+                    contact_id=ev.contact_id,
+                )
+                continue
+            if appointment_event_id is None:
                 continue
             chain.reset()
             appointment_event_id = None

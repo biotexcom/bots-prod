@@ -42,13 +42,15 @@ def test_treatment_active_kind_exists() -> None:
 
 
 def test_reason_code_has_track_a_b_c_codes() -> None:
-    """Phase S4: 4 Track A codes. Phase S5: 3 Track B. Phase S6: 2 Track C."""
+    """Phase S4: 4 Track A codes. Phase S5: 3 Track B. Phase S6: 2 Track C.
+    Conduit-1d: LAB_NO_SHOW (the lab's bare-fact auto-close)."""
     assert {c.value for c in ReasonCode} == {
         "period_started",
         "coke_course_finished",
         "period_cancelled",
         "stopped_coke",
         "no_show",
+        "lab_no_show",
         "not_treated",
         "treatment_completed",
         "doctor_reject",

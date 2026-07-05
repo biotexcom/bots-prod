@@ -35,6 +35,15 @@ class EventType(StrEnum):
     # append-only "possible same person" identity link.
     SENT_TO_LAB = "sent_to_lab"
     CONTACT_LINK_SUSPECTED = "contact_link_suspected"
+    # Conduit-1d receive (foundation §9 names): lab milestones flowing back
+    # through CandidateLabSink, the topic Q&A ledger + its read marker, and
+    # the identity "waiting for the manager's same-girl answer" flag.
+    LAB_CAME = "lab_came"
+    LAB_NO_SHOW = "lab_no_show"
+    ANALYSES_COLLECTED = "analyses_collected"
+    LAB_MESSAGE = "lab_message"
+    PARTNER_MESSAGES_SEEN = "partner_messages_seen"
+    IDENTITY_CHECK_PENDING = "identity_check_pending"
     # Administrative: ReassignService hands a contact to another manager. Written
     # by reassign_service; carried so the event reader can coerce it (a roster
     # fold that includes a reassigned contact must not crash). Not a track action.
@@ -139,6 +148,9 @@ class ReasonCode(StrEnum):
     STOPPED_COKE = "stopped_coke"
     # S5 -- Track B (analyses + treatment + doctor verdict):
     NO_SHOW = "no_show"
+    # 1d: the LAB reported she never came (auto-close, bare fact — the
+    # manager's reasoned close later supersedes it to the standard NO_SHOW).
+    LAB_NO_SHOW = "lab_no_show"
     NOT_TREATED = "not_treated"
     TREATMENT_COMPLETED = "treatment_completed"
     DOCTOR_REJECT = "doctor_reject"
