@@ -120,3 +120,19 @@ Per-file flow (one `flow_run_id` per file). `lab_intake_started` / `lab_intake_c
 | `group_access_denied` | INFO | `chat_id`, `user_id`, `surface` — a non-operator pressed a board button |
 | `group_text_deleted` | INFO | `chat_id`, `user_id`, `allowed` — text in the board topic (bot-cards-only) or non-operator text deleted |
 | `group_delete_skipped` | INFO | `chat_id`, `error` — the junk message was already gone / too old |
+
+## Receive milestones + dialog (Conveyor-1d)
+
+| Event | Level | Keys |
+|---|---|---|
+| `lab_sink_write_failed` | ERROR | `send_id`, `milestone` — the sink raised; isolated (`_report_milestone`), lab flow continues |
+| `lab_sink_event_written` / `lab_sink_skipped_duplicate` | INFO | (potential adapter `apps/potential/adapters/lab_sink.py`) `contact_id`, `send_id`, `event_type` — idempotency skip is loud |
+| `lab_send_cancelled_started` / `_completed` | INFO | `send_id`, `reason` (`rescheduled` / `closed_by_manager`) |
+| `lab_send_cancel_noop` | INFO | `send_id` — already cancelled/terminal (idempotent) |
+| `lab_deliver_started` / `_completed` | INFO | `lab_id`, `send_id` — manager message posted into the girl/general topic |
+| `lab_dialog_started` / `lab_dialog_turn` / `lab_dialog_confirmed` / `lab_dialog_completed` / `lab_dialog_cancelled` | INFO | `lab_id`, `send_id`, `flow_run_id` |
+| `lab_dialog_sink_failed` | ERROR | `lab_id`, `send_id` — the ✅ commit's sink write broke; hint shown, dialog reopens |
+| `file_classify_failed` | WARNING | (`libs.vision.classifier`) `file_row_id` — classification degraded to `unclassified` |
+| `gcs_reupload_started` / `_completed` / `gcs_reupload_row_failed` / `gcs_reupload_file_gone` | INFO/ERROR/WARNING | (`libs.files.reconcile`) `file_row_id`, `count` |
+| `gcs_orphan_sweep_started` / `_completed` | INFO | (`libs.files.reconcile`) `env`, `listed`, `deleted` |
+| `vision_infra_error` / `vision_error_throttled` / `document_read_dead_letter` | ERROR/WARNING/WARNING | (`libs.vision.escalation` / `libs.llm.engine.document_reader`) `source`, `cause`, `detail` |

@@ -87,6 +87,25 @@ follow-up).
 | `sent_to_lab` | `send_id`, `lab_id`, `program`, `appointment_date`, `is_retake`, `passport_id`, `full_ru`/`full_uz`, `note_uz` | 🧪 ACTIVE — fold parity with `action_scheduled(kind=analysis)` (same chain anchor: `action_extended`/`analysis_submitted` chain on it); counted by the report funnel as an analyses-stage start |
 | `contact_link_suspected` | `other_contact_id`, `matched_on` (list of `passport_no`/`dob`/`phone`), `confidence` (`exact` \| `partial`), `confirmed` (bool), `passport_id` | append-only identity link — NO merge, no fold effect; rendered in the advisor HISTORY |
 
+## Receive loop (1d) — lab milestones + Q&A
+
+Written by `apps/potential/adapters/lab_sink.py::EventCandidateLabSink` (the
+lab→potential seam; send_id-anchored, idempotent per `(event_type, send_id)`)
+and the manager tools in `mcp_producer_tools.py`. The fold branch is
+`services/track_state/compute_analyses.py`; `_send_id_matches` ties each
+milestone to the ACTIVE send.
+
+| `event_type` | Key payload | Effect |
+|---|---|---|
+| `lab_came` | `send_id`, `came_on` | analyses stays ACTIVE, `came_on` set → card 🔵 «сдаёт анализы» / «ждём результат N дн.» |
+| `lab_no_show` | `send_id`, `on_date` | analyses CLOSED_NEGATIVE `lab_no_show` (empty `full_*`) → 🔴 flag until a manager resolves it |
+| `analyses_collected` | `send_id`, `collected_on`, `deviations` (list of `{panel_item, name, value, unit, reference, flag, ref_version?, extraction_confidence?, needs_review?}`) | analyses CLOSED_SUCCESS, keeps `send_id` → 🟢 + deviations accordion |
+| `lab_message` | `send_id?`, `direction` (`lab`/`manager`), `section=analyses`, `text_uz`, `text_ru`, `file_ids`, `reply_to_event_id?` | no fold state change; feeds the 💬 unseen counter + advisor HISTORY |
+| `partner_messages_seen` | `section=analyses`, `up_to_event_id` | clears 💬 for messages `id ≤ up_to_event_id` (never rendered) |
+| `identity_check_pending` | `other_contact_id`, `matched_on` | main-card «⏳ проверка личности» line until `contact_link_suspected` resolves it |
+| `sent_to_lab` (reschedule form) | + `supersedes_send_id` | closes the superseded round's chain and opens the new ACTIVE send |
+| `action_cancelled` (`no_show`, after-red) | + `supersedes_send_id` | `close_send` resolution of a 🔴 `lab_no_show` → standard reasoned ❌ |
+
 ## Notes
 
 - `EventType` values are persistent — renaming requires a data migration. The reason codes (`ReasonCode`) are likewise persisted.

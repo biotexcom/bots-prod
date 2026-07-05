@@ -138,7 +138,13 @@ unregistered) and `register_surface(build_lab_operator_config(...))`.
   `LabSnapshot{version, program, passport_name, slots[], trail[], collected,
   collected_by, collected_at, header_message_id}` · `Slot{panel_item, filled, stale,
   file_id, form_date, analysis_name, parameters[], filled_by, filled_at}` ·
-  `Parameter{name, value, unit, reference, flag(normal|above|below)}` ·
+  `Parameter{name, value, unit, reference, flag(normal|above|below),
+  ref_version?, extraction_confidence?(high|medium|low), needs_review}` (1d
+  §9А(в): `ref_version` = which reference edition the form printed;
+  `extraction_confidence` is the reader's own certainty, `needs_review` derived
+  in `mcp_tools._parameter` when confidence is low) · `Slot{…, lab_source}`
+  (the lab's name, filled by `record()` via `dataclasses.replace` from the
+  registry) ·
   `FileTrail{file_id, verdict, form_date, seen_description, processed_at}`.
   Deviations are a DERIVED view over filled slots (`flag != normal`) — never stored.
   Seeded at `create_send` (program + passport_name + one empty `Slot` per panel item).
@@ -149,6 +155,19 @@ unregistered) and `register_surface(build_lab_operator_config(...))`.
   (slot `stale=True`) · >60d REJECTED_OLD.
 - **Dup/replace** — strictly-newer `form_date` replaces; same-or-older = DUPLICATE;
   a missing date never replaces a dated fill.
+
+## 5а. Receive milestones + classification (1d)
+
+- `LabIntakeService` takes optional `sink: CandidateLabSink` + `registry`
+  kwargs: when the operator's FINAL `mark_collected` lands,
+  `_report_collected` sends `analyses_collected` (deviations serialized WITH
+  the §9А provenance fields) through the seam — the manager's card turns 🟢
+  (`docs/system/apps/potential/lab-receive.md`).
+- Every captured file is auto-classified at capture (`libs/files/capture.py`
+  → `libs/vision/classifier.py::FileClassifier`, Gemini Flash): hash-dedup
+  reuses an earlier verdict (`category_by_hash`), else a fire-and-forget task
+  sets `files.category`; failures degrade to `unclassified`
+  (`file_classify_failed` WARNING). Runs only when `gs_uri` is set.
 
 ## 6. Migration `db/migrations/lab/002_intake_queue.sql`
 

@@ -21,7 +21,7 @@ Every action that requires a written reason uses this flow:
 | Track | Actions |
 |---|---|
 | 🌙💊 Period / COC | Cancel period, reschedule period, stop COC, extend COC |
-| 🧪🥼🤒 Analyses | Treatment verdict, doctor rejected, prolong treatment, cancel treatment, reschedule analyses, cancel analyses, donor rejected |
+| 🧪🥼🤒 Analyses | Treatment verdict, doctor rejected, prolong treatment, cancel treatment, donor rejected (analyses dispatch/reschedule/close runs in the assistant dialog — Conveyor-1d) |
 | 🔖 Other | Enter reason, cancel, reschedule |
 | 💉✈️ DIF / Flight | Reschedule DIF, skip DIF, reschedule flight, cancel flight |
 | 🗑↩️ Archive / Return | `[✏️ Custom]` — custom reason (label tabled in potential-terminal) |

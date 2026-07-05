@@ -107,14 +107,16 @@ On `mark_came`, the board card edits to state 2 and — if a topic exists — th
 topic title is updated via `edit_forum_topic` to reflect arrival. The pinned
 passport caption mirrors the board caption at create/rebuild time.
 
-## Config + registry (`.env`)
+## Config + registry (DB — `lab_partners`)
 
-A lab binding is `.env` data (prefix `LAB__`): `lab_id`, `name`, `group_id`,
-`board_topic_id`, `operator_telegram_id`, `panel`. `build_lab_registry` assembles
-`dict[int, LabConfig]` at startup; an unbound binding (`LAB__GROUP_ID=0`) yields
-an empty registry, so the lab router matches no chats. Adding a real lab = a
-config row + an enrolled `laboratory` operator manager (role + `lab_id`), no
-migration.
+Since 1c the registry lives in the SHARED `call_bot.lab_partners` table
+(mig `call_bot/019_lab_partners.sql`; columns incl. `group_id`,
+`board_topic_id`, `panel`, `language`, and since 1d `general_topic_id` —
+mig `call_bot/020_lab_general_topic.sql`). `registry_from_partners`
+(`apps/lab/config.py`) assembles `dict[int, LabConfig]` at startup — an empty
+table yields an empty registry, so the lab router matches no chats. Adding a
+real lab = a `lab_partners` row + an enrolled operator
+(`lab_partner_operators`) + bot restart; no `.env` edit.
 
 ## Access
 
@@ -134,11 +136,47 @@ operator can never reach it.
 post-phase): a private supergroup with Topics enabled, the bot promoted admin
 with `can_manage_topics` + `can_restrict_members` + `can_delete_messages`.
 
+## Receive milestones → the manager (1d)
+
+`SendService` takes an optional `CandidateLabSink` (`libs/lab_link`): on
+`mark_came` → `sink.lab_came`, on `mark_no_show` → `sink.lab_no_show` (both
+at `business_today()`); `LabIntakeService._report_collected` sends
+`analyses_collected` with the serialized deviations. Sink calls are isolated
+(`_report_milestone` catches + logs) — a potential-side failure never breaks
+the lab flow. The manager-side effects: `docs/system/apps/potential/lab-receive.md`.
+
+`cancel_send(send_id, *, reason)` (1d Task 10) — the manager's reschedule/
+close reaches the lab as a CANCELLED status (`LabSendStatus.CANCELLED` +
+`LabEventType.CANCELLED`): idempotent (`lab_send_cancel_noop`), per-reason
+board caption (`BoardTemplates.cancelled_rescheduled()` «📅 Ko'chirildi» /
+`cancelled_by_manager()` «❌ Bekor qilindi»), the girl's topic deleted.
+
+`BoardService.deliver_message(*, lab_id, send_id, text_uz, files)` posts a
+manager message into the girl's topic, or — `send_id=None` — into the lab's
+general «❓ Общие вопросы» topic (`_ensure_general_topic` creates it once via
+`ensure_personal_topic(key=f"lab_general:{lab_id}")` and persists
+`set_general_topic_id`).
+
+## Lab dialog (Q&A composer, 1d Task 15)
+
+`apps/lab/features/dialog/` — operator TEXT in a girl's topic (or the general
+topic) runs the `brain_dialog` engine (`LabDialogProcessManager`,
+`RedisSessionStore(surface="lab")`, `LabOperatorPool`; provider
+`apps/lab/providers/dialog.py`). `dialog_key` = `send.id` (girl topic) or
+`-lab_id` (general). First-turn prompt: `ROLE: lab-dialog` + PLACE + INPUT +
+REPLY-TO. The confirm is pure-code committed on ✅ (the brain has no tools on
+this surface): the UZ body posts into the topic, `[[FACTS: {"text_ru": …}]]`
+rides to the sink as `lab_message` — girl topics only; the general topic is
+deliver-only (no event, no badge). Files keep the intake path (the board
+router wins first-match; the dialog handles TEXT only). Router priority:
+`lab_board=0`, `lab_dialog=1`.
+
 ## Logging
 
 `module=lab`. Business events at INFO with `send_id` + `flow_run_id`:
 `lab_send_created` (`*_started`/`*_completed`), `lab_came`, `lab_no_show`,
-`lab_topic_sweep`. Raw button/message capture is inherited from
+`lab_send_cancelled` (+ `lab_send_cancel_noop`), `lab_dialog_started/turn/
+confirmed/completed`, `lab_topic_sweep`. Raw button/message capture is inherited from
 `BehaviourLogMiddleware`. Full registry: `docs/system/apps/lab/logging-events.md`.
 
 ## Scope boundary

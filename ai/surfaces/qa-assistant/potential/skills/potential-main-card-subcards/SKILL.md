@@ -45,7 +45,7 @@ An active sub-card **never** shows 🟢 or ❌ — those circles only ever mean 
 
 ## 3. Writing a reason, then picking a date (compound flows)
 
-Many actions take two steps: first the manager types a short reason, the bot tidies it up (see potential-llm-normalization), then a calendar opens to pick the date. Examples: reschedule or cancel a period, stop a coke course, reschedule analyses, prescribe or cancel treatment, the 💭 (other-note) entry, reschedule a 💉 DIF or ✈️ flight, "did not fly".
+Many actions take two steps: first the manager types a short reason, the bot tidies it up (see potential-llm-normalization), then a calendar opens to pick the date. Examples: reschedule or cancel a period, stop a coke course, prescribe or cancel treatment, the 💭 (other-note) entry, reschedule a 💉 DIF or ✈️ flight, "did not fly". (Analyses actions run in the assistant dialog since Conveyor-1d.)
 
 - Cancelling on **either** step returns to the source sub-card and writes nothing — a half-finished action never leaves a stray record on the card.
 - A positive completion (a green button — Done / Started / Submitted / Injected / Flew, see the §9 strings tables) opens a calendar to pick the **actual** date, then saves.
@@ -125,7 +125,6 @@ Every on-screen string a sub-card can show, taken verbatim from the rendering co
 
 | RU | UZ |
 |---|---|
-| `🟢 Сдала` | `🟢 Topshirdi` |
 | `📅 Перенести` | `📅 Ko'chirish` |
 | `❌ Не пришла` | `❌ Kelmadi` |
 | `◀ Назад` | `◀ Orqaga` |

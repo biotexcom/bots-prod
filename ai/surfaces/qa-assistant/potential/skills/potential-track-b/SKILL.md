@@ -111,64 +111,58 @@ rejection block is judged by the assistant from the girl's history).
 | ✅-press toast (assistant-worded per action; this is the code FALLBACK when it gave none) | `⏳ Выполняю…` | `⏳ Bajaryapman…` |
 | Saved but screen stale (rare: everything saved, only the screen refresh broke — reopen the card, do NOT re-confirm) | `✅ Сохранено, но экран не обновился — откройте карточку заново.` | `✅ Saqlandi, lekin ekran yangilanmadi — kartochkani qaytadan oching.` |
 
-## 2. 🧪 Analyses — appointment and submission
-### 2.1. Dispatch
-| State | What happens |
+## 2. 🧪 Analyses — dispatched to a partner lab (Conveyor-1d)
+
+### 2.1. One entry for every state
+Pressing 🧪 ALWAYS opens the assistant dialog (§1.2) — there is no separate
+sub-card any more. EMPTY and closed states start a (repeat) dispatch; when a
+send is ACTIVE the manager conducts it in the same dialog by writing what she
+wants:
+| She writes | What happens |
 |---|---|
-| EMPTY | Producer dialog (§1.2) — the assistant collects program + passport + date |
-| ACTIVE | Sub-card with action buttons |
-| Closed successfully | Producer dialog — a repeat round (the assistant sees the closed round in history) |
-| Closed with a negative outcome | Producer dialog — a repeat round |
+| a new date («перенеси на 15-е») | the send is rescheduled — the lab's topic moves too |
+| a close («она передумала») | the send closes with the reason (kept on the card forever) |
+| a question for the lab | translated to Uzbek and delivered into the lab's topic |
+| «что там у неё?» | the assistant answers from the girl's history — nothing is sent |
 
-### 2.2. Analyses sub-card (ACTIVE)
-```
-👩 Kamila
-25 y.o.  📍 Tashkent region
+The assistant shows a confirm card before anything commits; ✅ executes it.
+If the girl is over 40, dispatch/reschedule refuse: programs are unavailable
+at her age (the card turns to the age-stop mode).
 
-🎯 Surrogate
-
-🧪 25 May · in 10 days
-
-[🟢 Submitted]  [📅 Reschedule]
-[◀ Back]        [❌ No-show]
-```
-With accordion (after reschedule): `▶ expandable block: <reschedule reason>`
-Overdue: `🧪 10 May · ⚠️ 5 days ago`
-
-All buttons blue. No status circles on sub-card.
-
-### 2.3. Analyses actions
-**🟢 Submitted** — calendar only.
-Pick actual submission date → main card. Analyses close as `🟢 🧪 25 May`.
-
-**What to do next:** manager goes to submenu → presses `[🥼 Doctor 1st]` → schedules doctor appointment. No auto-transition — manager decides when.
-
-**📅 Reschedule** — compound 2-stage.
-LLM text → calendar (new date) → main card.
-
-**❌ No-show** — compound 2-stage.
-LLM text (reason) → calendar (cancel date) → main card.
-
-**◀ Back** → submenu 🧪🥼🤒.
-
-### 2.4. Analyses track lines on main card
-| State | RU | UZ |
+### 2.2. What the lab reports back (no manager action needed)
+| Lab milestone | Main-card 🧪 line | List |
 |---|---|---|
-| Future | `🟡 🧪 25 мая через 10 дн.` | `🟡 🧪 25 may 10 k. keyin` |
-| Today | `🟡 🧪 сегодня` | `🟡 🧪 bugun` |
-| Overdue | `🟠 🧪 10 мая ⚠️ 5 дн. назад` | `🟠 🧪 10 may ⚠️ 5 k. oldin` |
-| Submitted | `🟢 🧪 25 мая` | `🟢 🧪 25 may` |
-| No-show | `❌ 🧪 25 мая` + accordion | `❌ 🧪 25 may` + accordion |
+| she came | `🔵 🧪 25 мая сдаёт анализы` / `сдаёт анализы» → «ждём результат N дн.` (RU) · `tahlil topshiryapti` / `natijani kutyapmiz N kun` (UZ) | — |
+| results collected | `🟢 🧪 25 мая` + expandable block with every deviation (`↑`/`↓` vs the printed norm) or «✅ Отклонений не обнаружено — все показатели в норме» / «✅ Og'ishlar topilmadi — barcha ko'rsatkichlar normada» | `💤 ✅ 🧪` |
+| she did not come | `🔴 🧪` + «Лаборатория: девушка не пришла» / «Laboratoriya: qiz kelmadi» — an unresolved flag | `💤 🔴 🧪` |
+
+A 🔴 no-show stays red until the manager resolves it in the dialog (reschedule
+→ the round continues; close with a reason → a standard ❌ with the accordion).
+
+### 2.3. 💬 Lab messages
+When the lab writes about a girl, a 💬 badge appears: on the 💎 tab
+(`💎 💬N` — N girls with unread), after her name in the list, on the card's
+`🧪🥼🤒 💬n` button and the submenu 🧪 button. Opening the dialog shows the
+unread hint; the assistant relays the message and the badge clears.
+
+| RU | UZ |
+|---|---|
+| `💬 есть ответ лаборатории — спроси меня` | `💬 laboratoriya javobi bor — mendan so'rang` |
+
+### 2.4. Identity check
+When a dispatched passport matches another card, the assistant confronts the
+manager with the match (photo, phones, card number). If she answers "wait,
+I'll check" the main card shows a pending line until it is resolved.
+
+| RU | UZ |
+|---|---|
+| `⚠️ жду ответа: та же ли девушка` | `⚠️ javob kutyapman: o'sha qizmi` |
 
 ### 2.5. Retake
-After the analyses close (submitted or no-show) → pressing 🧪 opens a calendar for a new round. The new round does NOT reset the other stages (🥼, 🤒, 🥼🥼).
-
-**Why a repeat round leaves the other stages alone:** a girl often re-takes analyses while her doctor visit or treatment is still in progress (a bad result, a missing test). Resetting the other stages on every repeat would erase that live work, so each stage closes and reopens on its own.
-
-### 2.6. Navigation
-- `[◀ Back]` on sub-card → submenu 🧪🥼🤒
-- `[◀ Cancel]` on entry calendar → program choice screen (not submenu)
-- Reschedules unlimited
+A repeat round is just a new dispatch through the same dialog — the assistant
+sees the closed round in history. The new round does NOT reset the other
+stages (🥼, 🤒, 🥼🥼): a girl often re-takes analyses while her doctor visit
+or treatment is still in progress; each stage closes and reopens on its own.
 
 ---
 
@@ -421,7 +415,6 @@ Complete bilingual reference — every on-screen string Track B can show, verbat
 | `🤰🥚 Сурмама + донор` | `🤰🥚 Surrogat ona + donor` |
 | `🥚 Донор` | `🥚 Donor` |
 | `❓ Другое` | `❓ Boshqa` |
-| `🟢 Сдала` | `🟢 Topshirdi` |
 | `📅 Перенести` | `📅 Ko'chirish` |
 | `❌ Не пришла` | `❌ Kelmadi` |
 | `🟢 Подходит` | `🟢 Mos keladi` |

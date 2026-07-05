@@ -1,0 +1,68 @@
+# System — lab receive loop (Conveyor-1d)
+
+What happens on the MANAGER's side after a girl was dispatched to a lab
+(`sent_to_lab`, see `producer-dialog.md`): the lab's milestones flow back as
+`candidate_events`, the card/list re-colour, and the lab↔manager Q&A pairs up.
+Event payloads: `events-catalog.md` «Receive loop». The lab-side wiring that
+CALLS the sink: `system/apps/lab/general-board.md` + `intake.md`.
+
+## The seam
+`libs/lab_link::CandidateLabSink` (the reverse port; `lab-link.md`) →
+`apps/potential/adapters/lab_sink.py::EventCandidateLabSink` (APP scope,
+`providers/lab_sink.py`). Milestones are **send_id-anchored** and idempotent
+per `(event_type, send_id)` — a lab retry never double-writes. Sink failures
+on the lab side are isolated (`_report_milestone` catches + `logger.exception`)
+so a potential-side outage never breaks the lab's own flow.
+
+## States & colours (fold: `services/track_state/compute_analyses.py`)
+| Milestone | AnalysesState | Card 🧪 line (`render/track_b_analyses_line.py`) | List idle (`render/idle_line.py`) |
+|---|---|---|---|
+| `sent_to_lab` | ACTIVE, `send_id` set | 🟡/🟠 by date («ждём») | — |
+| `lab_came` | ACTIVE + `came_on` | 🔵 `taking_analyses()` on the day; then «ждём результат N дн.» (`waiting_results(days)`, Tashkent day arithmetic) | — |
+| `analyses_collected` | CLOSED_SUCCESS, keeps `send_id` + `deviations` | 🟢 + `<blockquote expandable>` of `deviation_line()`s (↑/↓ vs the printed reference) or `no_deviations()` | `💤 ✅ 🧪` |
+| `lab_no_show` | CLOSED_NEGATIVE `lab_no_show`, empty `full_*` | 🔴 + `lab_no_show_fact()` — an unresolved FLAG, not a reasoned close | `💤 🔴 🧪` |
+| `close_send` after 🔴 | CLOSED_NEGATIVE `no_show` via `supersedes_send_id` | standard reasoned ❌ + accordion | `💤 ❌ 🧪` |
+| `reschedule_send` | new ACTIVE send (`supersedes_send_id` closes the old round) | back to 🟡/🟠 | — |
+
+`Deviation` is a frozen dataclass (`models/analyses_state.py`); parsing is
+tolerant (`_parse_deviations` drops malformed entries, never crashes a fold).
+
+## Manager conduct — through the brain only (D5b)
+The transitional waiting sub-card died in 1d: EVERY 🧪 tap (EMPTY, CLOSED and
+ACTIVE alike) enters the buttonless producer dialog (`producer-dialog.md`).
+Reschedule/close/question are conducted via the `reschedule_send` /
+`close_send` / `deliver_to_topic` tools — all gated on `ToolContext.confirmed`.
+
+## Q&A pairing + 💬 badges
+- Lab → manager: the lab dialog's ✅ writes `lab_message(direction="lab")`
+  (`apps/lab/features/dialog/`); manager → lab: `deliver_to_topic` writes
+  `direction="manager"` and posts into the girl's topic via
+  `LabDispatcher.deliver`.
+- Unseen = lab-direction messages newer than the latest
+  `partner_messages_seen.up_to_event_id` (fold `compute_unseen_lab_msgs`;
+  SQL twin `libs/repositories/unseen_lab_messages.py` for the 💎 tab badge).
+- Badge surfaces: 💎 tab «💎 💬N» (girls with unseen), list row « 💬n» after
+  the name, card 🧪 button «🧪🥼🤒 💬n», submenu 🧪 button « 💬», dialog-entry
+  hint `ProducerDialogTemplates.unread_hint()`. Cleared ONLY via the
+  `mark_messages_seen` tool (the brain surfaces the messages first).
+
+## Pending identity
+`record_identity_pending` (an ✏️/«подожди» wrap-up of the identity
+confrontation) writes `identity_check_pending`; `compute_pending_identity`
+keeps it visible on the main card («⏳ проверка личности», build_pending_
+identity_part) until a `contact_link_suspected` with `confirmed` lands.
+
+## General-topic boundary (1d scope)
+`candidate_events.contact_id` is NOT NULL — a girl-less general-topic message
+has no event home, so general-topic Q&A is DELIVER-ONLY: the manager's
+question reaches the lab's general topic (`deliver_to_topic` with `lab_id`,
+mig `call_bot/020_lab_general_topic.sql` persists the topic id); the lab's
+composed reply is posted into the topic but writes NO sink event and lights
+NO badge. Lab-initiated routing («send to all managers or one») is Conveyor-2.
+
+## Tests
+Fold: `tests/apps/potential/services/track_state/test_compute_analyses_receive.py`
+(hypothesis order-robust pool) + `test_unseen_and_pending.py`. Renders:
+`render/test_receive_lines.py`, `render/test_badges.py`. Sink:
+`tests/apps/potential/adapters/test_lab_sink.py` (real DB). Closed loop:
+`tests/apps/potential/scenarios/test_receive_loop_e2e.py`.

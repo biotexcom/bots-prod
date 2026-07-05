@@ -31,7 +31,7 @@ from apps.potential.repositories.candidate_events_repo import (
 from db.migrate import run_migrations
 from unittest.mock import AsyncMock
 
-from libs.llm.mcp.registry import ToolContext, all_tools
+from libs.llm.mcp.registry import ToolContext, all_tools, clear_registry
 from libs.models.enums import Surface
 from libs.templates.main_keyboard import TabSwitch
 
@@ -101,6 +101,15 @@ async def _back_to_list(e2e_bot: Any, contact_id: int) -> str:
 
 
 def _tool(name: str) -> Any:
+    # Order-robust under xdist: another test may have cleared the module-level
+    # tool registry — clear-then-reload (the test_mcp_producer_tools pattern)
+    # rebuilds it deterministically before the bridge invocation.
+    import importlib
+
+    clear_registry()
+    import apps.potential.mcp_producer_tools as mod
+
+    importlib.reload(mod)
     return next(t for t in all_tools() if t.name == name)
 
 

@@ -107,5 +107,21 @@
 | `dialog_collapse_started` / `_completed` | INFO | `libs.flows.dialog_collapse` | `chat_id`, `dialog_len`; `_completed`: `mode` (`edited` \| `reposted`), `deleted` |
 | `analyses_sent_to_lab` | DEBUG | `potential.services.track_state.compute_analyses` | `event_id`, `contact_id` (fold accepted a SENT_TO_LAB) |
 
+## Receive loop + badges (Conveyor-1d)
+
+| Event | Level | Logger | Keys |
+|---|---|---|---|
+| `producer_tool_reschedule_send_started` / `_completed` / `_refused` | INFO | `potential.mcp_producer_tools` | `manager_id`, `contact_id`; `_completed`: `send_id`, `new_send_id` |
+| `producer_tool_close_send_started` / `_completed` / `_refused` | INFO | same | `manager_id`, `contact_id`, `send_id` |
+| `producer_tool_deliver_started` / `_completed` / `_refused` | INFO | same | `manager_id`, `contact_id`/`lab_id`, `send_id` |
+| `producer_tool_mark_seen_completed` | INFO | same | `manager_id`, `contact_id`, `up_to_event_id` |
+| `producer_tool_record_identity_pending_started` / `_completed` | INFO | same | `manager_id`, `contact_id`, `other_contact_id` |
+| `producer_tool_send_event_write_failed` (reused by reschedule) | ERROR | same | the NEW send is committed but the superseding SENT_TO_LAB write failed — success returned, reconcile by hand |
+| `brain_dialog_outcome_mismatch` | ERROR | `potential...track_b.producer_dialog` | `flow_run_id`, `facts`, `payload` — the ✅ outcome contradicts the confirm's `[[FACTS:]]` |
+| `identity_search_completed` | INFO | `potential.services.identity_search` | + `suppressed_refuted` (1d: refuted-pair suppression count) |
+| `unseen_badge_failed` | WARNING | `call_bot.services.main_message_service` | `telegram_id` — the 💎 badge query blipped; anchor rendered without it |
+
 Domain events written to `candidate_events`: `sent_to_lab`,
-`contact_link_suspected` (payloads in `events-catalog.md`).
+`contact_link_suspected`, and the 1d receive set `lab_came` / `lab_no_show` /
+`analyses_collected` / `lab_message` / `partner_messages_seen` /
+`identity_check_pending` (payloads in `events-catalog.md`).

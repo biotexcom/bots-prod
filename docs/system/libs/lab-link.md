@@ -13,6 +13,16 @@ class LabDispatcher(Protocol):
     async def create_send(*, contact_id, lab_id, program: LabLinkProgram,
                           passport_file_id, passport_name,
                           appointment_date, note_uz="") -> int: ...
+    async def cancel_send(send_id, *, reason) -> None: ...   # 1d Task 10
+    async def deliver(*, lab_id, send_id, text_uz, files) -> int: ...
+
+class CandidateLabSink(Protocol):                            # 1d Task 6 — the REVERSE seam
+    async def lab_came(*, contact_id, send_id, came_on) -> None: ...
+    async def lab_no_show(*, contact_id, send_id, on_date) -> None: ...
+    async def analyses_collected(*, contact_id, send_id, collected_on,
+                                 deviations) -> None: ...
+    async def lab_message(*, contact_id, send_id, text_uz, text_ru, file_ids,
+                          reply_to_message_id=None, created_by=0) -> None: ...
 ```
 The program literals are string-identical to `LabProgram` (enum-boundary
 discipline: each side coerces at its edge; the producer's `_PROGRAMS`
@@ -20,6 +30,20 @@ whitelist is DERIVED from this Literal and drift-locked to both app enums).
 `SendService.create_send` raises `LabNotLoadedError` BEFORE any insert when
 the lab id is missing from its boot snapshot — the producer tool catches
 exactly this type (a deep `KeyError` from the post-commit path propagates).
+
+`cancel_send(reason)` is idempotent (`lab_send_cancel_noop`) and renders a
+per-reason UZ caption on the board (`cancelled_rescheduled` «📅 Ko'chirildi» /
+`cancelled_by_manager` «❌ Bekor qilindi») + deletes the girl's topic.
+`deliver` posts a manager message into the girl's topic (or the lab's general
+topic when `send_id is None` — `BoardService.deliver_message`).
+
+## Adapters — BOTH directions
+`CandidateLabSink` is the lab→potential half: implemented by
+`apps/potential/adapters/lab_sink.py::EventCandidateLabSink` (APP scope,
+`apps/potential/providers/lab_sink.py`), consumed by `apps/lab/services/
+send_service.py` (came/no-show), `lab_intake_service.py` (collected) and the
+lab dialog feature (messages). Idempotency: SELECT-then-skip on
+`payload->>'send_id'` per milestone type (C17).
 
 ## Adapter (lab side)
 `apps/lab/adapters/lab_link.py::SendServiceLabDispatcher` wraps

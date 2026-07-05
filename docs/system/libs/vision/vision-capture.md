@@ -39,7 +39,11 @@ No user-facing surface (invisible foundation). Key symbols:
 ## Data
 `call_bot.files` (`db/migrations/conduit/001_files.sql`): `id` (identity PK),
 `contact_id bigint NULL REFERENCES contacts(id) ON DELETE SET NULL`,
-`category text DEFAULT 'unclassified'`, `telegram_file_id text`, `gs_uri text`,
+`category text DEFAULT 'unclassified'` (auto-classified at capture since 1d —
+`libs/vision/classifier.py` FileClassifier on Gemini Flash
+(`settings.gemini_flash_model`), `FileCategory` enum + `SCREENSHOT`; hash-dedup
+via `category_by_hash`, fire-and-forget with `drain_pending_classifications()`
+for tests), `telegram_file_id text`, `gs_uri text`,
 `content_hash text NOT NULL`, `mime text`, `size_bytes bigint`, `source text`
 (`lab` — intake; `manager` — the 1c producer dialog's C20 capture of DM
 photos/documents),
@@ -123,6 +127,38 @@ error with no answer → `unreadable`; `VideoExtractError` → `unreadable`. **C
 is NOT recorded** to `llm_usage` — only the Gemini primary is accounted (owner decision
 2026-07-03; `StreamEvent` carries no token counts anyway). The reader takes no
 `recorder`. Scratch + montage unlinked in `finally` (best-effort).
+
+## Infra-error escalation + kill-switch (1d Task 19)
+
+`DocumentFacts.unreadable(cause=…, raw=…)` is the ONLY way adapters build an
+unreadable fact; `cause: InfraErrorCause` (`gemini_api` / `gemini_blocked` /
+`claude_stream` / `credit` / `auth`; None = content-level, not infra). The
+Claude adapter maps its stream error through
+`ClaudeBannerTemplates.classify_error` (credit/auth are the page-immediately
+causes). `DocumentReaderService` routes infra outcomes through
+`libs/vision/escalation.py::VisionEscalator` — `SET nx ex=3600` on
+`vision:err:{source}:{cause}` so the error topic gets ONE `vision_infra_error`
+ERROR per cause per hour (repeats → `vision_error_throttled` WARNING; Redis
+down → un-throttled ERROR). Taxonomy: primary infra-failed but fallback read →
+"degraded" line; both down → ONE escalation naming both causes; both
+content-None → `vision_dead_letter` WARNING (not infra). A `vision:kill` Redis
+key short-circuits every read to `unreadable()` (source="vision",
+cause="killed") — the owner's emergency stop. Wired in
+`libs/providers/vision.py` (Redis + escalator kwargs).
+
+## GCS reconciliation (1d Task 20)
+
+`libs/files/reconcile.py::GcsReconciler` — two APScheduler jobs
+(`scheduled_jobs.py`): `gcs-reupload` (hourly at :17) re-downloads
+`gs_uri IS NULL` rows (>15 min old) from Telegram by `telegram_file_id` and
+re-uploads (per-row isolation; expired file id → `gcs_reupload_file_gone`
+WARNING); `gcs-orphan-sweep` (04:17 Tashkent) lists the bucket
+(`BlobStore.list_keys`, fields-projected, 1 Class A call per 1000 objects) and
+deletes objects no `files` row points at, >24 h old (epoch parsed from the
+capture key; unparseable → kept), with a generation guard
+(`delete_key(if_generation_match)`; 412 → survives). `FileRef.size` was
+DROPPED (unused; fabricated 0 on the DB path) — the `files.size_bytes` column
+is untouched.
 
 ## Invariants
 - Every inbound file → exactly one `files` row, ALWAYS (even if GCS or the model

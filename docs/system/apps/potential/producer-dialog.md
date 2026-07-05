@@ -10,12 +10,15 @@ deterministic frame described here.
 - Engine: `libs/flows/brain_dialog.py` (six lab-ready seams; consumed in 1d by
   the lab too) + `libs/flows/dialog_collapse.py` (the standing dialog ending).
 - Adapter: `apps/potential/features/potential_pipeline/handlers/track_b/producer_dialog.py`.
-- Dispatch: `.../track_b/submenu_handler.py::on_analyses_stage` — EMPTY/CLOSED
-  → `enter_producer_dialog` (ACTIVE keeps the waiting sub-card; the manual
-  🟢/📅/❌ flows stay until 1d).
+- Dispatch: `.../track_b/submenu_handler.py::on_analyses_stage` — EVERY 🧪
+  kind (EMPTY / CLOSED_* / ACTIVE) → `enter_producer_dialog` (1d D5b: the
+  transitional waiting sub-card and its manual 🟢/📅/❌ flows are DELETED;
+  reschedule/close/question run through the tools below).
 - Tools: `apps/potential/mcp_producer_tools.py` (`search_identity`,
-  `link_by_passport`, `send_to_lab`, `set_switch_program`) — registered by the
-  `ProducerProvider` import; surface-gated to `MANAGER_ANALYSES`.
+  `link_by_passport`, `send_to_lab`, `set_switch_program`, and since 1d
+  `reschedule_send`, `close_send`, `deliver_to_topic`, `mark_messages_seen`,
+  `record_identity_pending`) — registered by the `ProducerProvider` import;
+  surface-gated to `MANAGER_ANALYSES`.
 - Brain rules: `ai/surfaces/potential-normalizer/.claude/rules/8-producer.md`
   + the shared `ai/common/rules/conductor.md` / `dialog-output.md` (attached
   via `SurfaceConfig.common` on BOTH normalizer surfaces + the lab operator).
@@ -69,6 +72,21 @@ deterministic frame described here.
    EXCLUDING the entry anchor, re-renders the track-B submenu onto it,
    `state.set_state(None)`, `leave_claude_surface`.
 
+## Structural markers (1d Task 3)
+Besides `[[CONFIRM]]`/`[[TOAST:]]` the engine parses two more whole-line
+markers (constants `FACTS_PREFIX`/`PHOTO_PREFIX` in `brain_dialog.py`,
+drift-pinned to `ai/common/rules/dialog-output.md`):
+- `[[FACTS: {json}]]` — stashed as FSM `confirm_facts`; after a ✅ dispatch/
+  reschedule the adapter cross-checks `appointment_date`/`lab_id`/`program`
+  against the committed `SENT_TO_LAB` payload (`_facts_match`) — a mismatch
+  logs `brain_dialog_outcome_mismatch` (ERROR), banners
+  (`ProducerDialogTemplates.outcome_mismatch_banner`) and skips the collapse.
+- `[[PHOTO: <file_id>]]` — the reply rides as a photo with an HTML caption
+  (≤ 1024; overflow → bare photo + text follow-up). WHITELISTED: only ids the
+  turn's `search_identity` put into `ToolSignals.photo_file_ids` (persisted to
+  FSM `identity_photo_ids` BEFORE the marker check — same-turn use works); a
+  non-whitelisted id renders as text.
+
 ## Tool seatbelts (CODE, deterministic — the brain only judges)
 The MCP `input_schema` enums are ADVISORY (the SDK never enforces them) —
 every closed set / date arg is re-validated in code and refuses with an
@@ -108,10 +126,34 @@ weaken the donor gate and the identity DOB arm).
 - `set_switch_program`: program whitelist, then donor-rejected gate (B10) +
   donor age gate (latest passport DOB, else anketa age) →
   `ProgramTypeSetter.set_program_type`.
-- `search_identity`: read-only, one UNION query (passport №/DOB/phone —
-  the phone is normalized via `normalize_phone`; live + trash), ≤ 20 rows,
-  self excluded.
-- `ToolSignals` is never touched (design F7 — the DB outcome is the truth).
+- `search_identity` (v2, 1d Task 13): read-only, enriched — per candidate ALL
+  phones (`array_agg`) with the matched one, the latest passport
+  `telegram_file_id` (incl. a trashed girl's via `passports.original_contact_id`,
+  mig `conduit/005`), the owning manager's pseudonym + owned-since month;
+  ≤ 20 rows, self excluded. A passport-№ hit drops phone-only rows; pairs the
+  manager already refuted (`contact_link_suspected.confirmed=false`, both
+  directions) are suppressed (`suppressed_refuted` logged). The returned
+  passport file ids are whitelisted into `ToolSignals.photo_file_ids` for
+  `[[PHOTO:]]`.
+- `reschedule_send` / `close_send` / `deliver_to_topic` /
+  `record_identity_pending`: every writer refuses pre-✅ via
+  `ToolContext.confirmed` (`_not_confirmed`, 1d Task 2 — the harness passes
+  `confirmed=True` only on the CONFIRMED turn). `reschedule_send` re-runs the
+  age gate, cancels the old send (`LabDispatcher.cancel_send(reason=
+  "rescheduled")`) and writes a `SENT_TO_LAB` with `supersedes_send_id`;
+  `close_send` cancels with `reason="closed_by_manager"` and writes the
+  after-red `ACTION_CANCELLED(no_show, supersedes_send_id)`;
+  `deliver_to_topic` translates nothing itself — it posts the brain's UZ text
+  via `LabDispatcher.deliver` and writes `lab_message(direction="manager")`
+  (general-topic form with `lab_id`: deliver-only, NO event — see
+  `lab-receive.md`). `mark_messages_seen` is NOT confirm-gated (a read
+  acknowledgement).
+- The age wall (1d Task 16): `send_to_lab`/`reschedule_send`/
+  `set_switch_program` refuse ANY program when she is over
+  `SURROGATE_AGE_MAX_INCLUSIVE = 40` (passport DOB first, anketa age
+  fallback); `CardMode.AGE_STOP` paints the card (see `card-modes.md`).
+- `ToolSignals` carries ONLY the photo whitelist (design F7 — the DB outcome
+  stays the truth for commits).
 
 ## The ✅ toast (owner 2026-07-04)
 The brain pre-composes the toast ON the confirm turn: one `[[TOAST: <text>]]`
