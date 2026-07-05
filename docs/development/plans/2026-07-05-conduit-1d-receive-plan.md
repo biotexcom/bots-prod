@@ -270,6 +270,22 @@ skills, not plan-reading skills); `tighten-types`/`try-except` — Execute-time 
   lock-compliant. The waiting branch (`{date} ждём результат N дн.`) was
   already absolute.
 
+- **C-Exec-6 (Execute 2026-07-05, Task 15).** The lab ✅ commit runs WITHOUT a
+  CONFIRMED model turn / `confirm_turn`: the brain has NO tools on this
+  surface (the plan's own «the brain calls NO tools»), so the commit is pure
+  code — post the confirm_body, await the sink write directly. A direct
+  in-process `await sink.lab_message(...)` succeeding IS the outcome; the C7
+  snapshot-probe exists to see through MODEL-mediated tool calls and has
+  nothing to verify here. Failure → `logger.exception` + banner + the dialog
+  stays open (no false success).
+- **C-Exec-7 (Execute 2026-07-05, Task 15).** The lab dialog handles TEXT
+  turns only: the board router is included FIRST (the plan's own ordering
+  «board callbacks/files win first-match»), so a photo/document in a girl
+  topic always reaches the intake pipeline — C19's «media ride the dialog»
+  reduces to the ContentRule allowing them through the global filter. The
+  sink `file_ids` list is empty in 1г; media-in-dialog is a lab-acceptance
+  follow-up if operators actually send files mid-composer.
+
 ## Task graph
 
 Order = dependency. `[P]` = independent of its neighbours (may be reordered).
