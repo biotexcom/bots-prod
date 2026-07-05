@@ -57,8 +57,10 @@ class ProducerOutcomeService:
         )
 
     async def outcome(self, contact_id: int, snap: OutcomeSnapshot) -> ConfirmOutcome:
-        """The four arms, cheapest-first: a new SENT_TO_LAB / link event, a
-        changed program, a new passport row."""
+        """The event arms, cheapest-first: a new SENT_TO_LAB / link /
+        reasoned-close / identity-pending event, a changed program, a new
+        passport row. PARTNER_MESSAGES_SEEN is deliberately NOT an arm (C15) —
+        it is not confirm-gated and would fake an outcome."""
         evs = await self._events.get_for_contact(contact_id)
         new_sends = [
             e
@@ -67,7 +69,13 @@ class ProducerOutcomeService:
         ]
         linked = any(
             e.id > snap.max_event_id
-            and e.event_type == EventType.CONTACT_LINK_SUSPECTED
+            and e.event_type
+            in (
+                EventType.CONTACT_LINK_SUSPECTED,
+                # C15 (1d): close_send / record_identity_pending confirms.
+                EventType.ACTION_CANCELLED,
+                EventType.IDENTITY_CHECK_PENDING,
+            )
             for e in evs
         )
         if new_sends or linked:

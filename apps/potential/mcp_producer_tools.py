@@ -120,6 +120,34 @@ _PROGRAM_SCHEMA: dict[str, Any] = {
     "required": ["contact_id", "program"],
 }
 
+_RESCHEDULE_SCHEMA: dict[str, Any] = {
+    "type": "object",
+    "properties": {
+        "contact_id": {"type": "integer"},
+        "new_date": {
+            "type": "string",
+            "description": "the NEW lab visit date, ISO YYYY-MM-DD",
+        },
+        "full_ru": {"type": "string"},
+        "full_uz": {"type": "string"},
+    },
+    "required": ["contact_id", "new_date"],
+}
+
+_CLOSE_SCHEMA: dict[str, Any] = {
+    "type": "object",
+    "properties": {
+        "contact_id": {"type": "integer"},
+        "close_date": {
+            "type": "string",
+            "description": "ISO YYYY-MM-DD (omit = today)",
+        },
+        "full_ru": {"type": "string", "description": "the reason, Russian"},
+        "full_uz": {"type": "string", "description": "the reason, Uzbek"},
+    },
+    "required": ["contact_id", "full_ru", "full_uz"],
+}
+
 _SEARCH_SCHEMA: dict[str, Any] = {
     "type": "object",
     "properties": {
@@ -491,6 +519,215 @@ async def _run_set_switch_program(args: dict[str, Any], ctx: ToolContext) -> Too
     return _text(f"program set: {program}")
 
 
+def _newest_send_payload(
+    events: object, send_id: int
+) -> dict[str, Any] | None:
+    """The newest SENT_TO_LAB payload of the ACTIVE send (C16) — the events
+    are already on the fetched card, no extra query."""
+    newest: dict[str, Any] | None = None
+    for ev in events:  # type: ignore[attr-defined]  # card.events list
+        if (
+            ev.event_type == EventType.SENT_TO_LAB
+            and ev.payload.get("send_id") == send_id
+        ):
+            newest = ev.payload
+    return newest
+
+
+async def _run_reschedule_send(args: dict[str, Any], ctx: ToolContext) -> ToolResult:
+    logger.info(
+        "producer_tool_reschedule_send_started",
+        manager_id=ctx.telegram_id,
+        args=args,
+    )
+    if (refusal := _not_confirmed(ctx, "reschedule_send")) is not None:
+        return refusal
+    try:
+        contact_id = int(args["contact_id"])
+    except (KeyError, ValueError, TypeError):
+        return _error("error: bad arguments — contact_id must be an integer")
+    new_date = _parse_date(args.get("new_date"))
+    if new_date is None:
+        return _error("error: new_date must be ISO YYYY-MM-DD")
+    async with ctx.container() as req:
+        fetcher = await req.get(CardFetcher)
+        card = await fetcher.fetch_card(
+            contact_id=contact_id, telegram_id=ctx.telegram_id
+        )
+        state = card.analyses
+        if state.kind is not TrackBStageKind.ACTIVE:
+            logger.info(
+                "producer_tool_reschedule_send_refused",
+                manager_id=ctx.telegram_id,
+                contact_id=contact_id,
+                reason="stage not active",
+            )
+            return _text("refused: нет активной стадии анализов — нечего переносить")
+        if state.send_id is None:
+            # C16: a manual-flow-era ACTIVE stage (started by ACTION_SCHEDULED,
+            # no lab send) — close it with close_send instead.
+            logger.info(
+                "producer_tool_reschedule_send_refused",
+                manager_id=ctx.telegram_id,
+                contact_id=contact_id,
+                reason="active stage without a lab send",
+            )
+            return _text("refused: активная стадия без лабораторной отправки")
+        prev = _newest_send_payload(card.events, state.send_id)
+        if prev is None:
+            return _text(
+                f"refused: SENT_TO_LAB event for send {state.send_id} not found"
+            )
+        try:
+            lab_id = int(prev["lab_id"])
+            program = str(prev["program"])
+            passport_id = int(prev["passport_id"])
+        except (KeyError, ValueError, TypeError):
+            return _error("error: the previous dispatch payload is incomplete")
+        # Ownership re-check like send_to_lab — never dispatch another girl's
+        # passport off a stale payload.
+        passports = await req.get(PassportRepository)
+        row = await passports.get(passport_id)
+        if row is None or row.contact_id != contact_id:
+            return _text(f"refused: passport {passport_id} unavailable")
+        dispatcher = await req.get(LabDispatcher)
+        await dispatcher.cancel_send(state.send_id, reason="rescheduled")
+        try:
+            new_send_id = await dispatcher.create_send(
+                contact_id=contact_id,
+                lab_id=lab_id,
+                program=program,  # from the committed dispatch — already gated
+                passport_file_id=row.telegram_file_id,
+                passport_name=f"{row.surname} {row.given_name}",
+                appointment_date=new_date,
+                note_uz="",
+            )
+        except LabNotLoadedError:
+            logger.error(
+                "producer_tool_send_lab_not_loaded",
+                manager_id=ctx.telegram_id,
+                contact_id=contact_id,
+                lab_id=lab_id,
+            )
+            return _text(
+                f"refused: lab {lab_id} is not loaded in the running bot "
+                "(added after start?) — a bot restart is required"
+            )
+        try:
+            events = await req.get(EventWriter)
+            await events.append(
+                contact_id=contact_id,
+                event_type=EventType.SENT_TO_LAB,
+                payload={
+                    "send_id": new_send_id,
+                    "lab_id": lab_id,
+                    "program": program,
+                    "appointment_date": new_date.isoformat(),
+                    # A reschedule keeps the CURRENT round (C16) — is_retake
+                    # is carried from state, never recomputed.
+                    "is_retake": state.is_retake,
+                    "passport_id": passport_id,
+                    "full_ru": str(args.get("full_ru", "") or ""),
+                    "full_uz": str(args.get("full_uz", "") or ""),
+                    "note_uz": "",
+                    "supersedes_send_id": state.send_id,
+                },
+                created_by=ctx.telegram_id,
+            )
+        except Exception:
+            # Mirrors send_to_lab review [5]: the NEW send row is committed —
+            # crashing would invite a duplicating retry. Loud + success.
+            logger.exception(
+                "producer_tool_send_event_write_failed",
+                manager_id=ctx.telegram_id,
+                contact_id=contact_id,
+                send_id=new_send_id,
+                lab_id=lab_id,
+            )
+            return _text(
+                f"rescheduled: send_id={new_send_id} "
+                "(event write failed — developers notified)"
+            )
+    logger.info(
+        "producer_tool_reschedule_send_completed",
+        manager_id=ctx.telegram_id,
+        contact_id=contact_id,
+        send_id=new_send_id,
+        supersedes_send_id=state.send_id,
+    )
+    return _text(f"rescheduled: send_id={new_send_id}")
+
+
+async def _run_close_send(args: dict[str, Any], ctx: ToolContext) -> ToolResult:
+    logger.info(
+        "producer_tool_close_send_started", manager_id=ctx.telegram_id, args=args
+    )
+    if (refusal := _not_confirmed(ctx, "close_send")) is not None:
+        return refusal
+    try:
+        contact_id = int(args["contact_id"])
+        full_ru = str(args["full_ru"])
+        full_uz = str(args["full_uz"])
+    except (KeyError, ValueError, TypeError):
+        return _error(
+            "error: bad arguments — contact_id (int) + full_ru + full_uz required"
+        )
+    if not full_ru.strip() or not full_uz.strip():
+        # §D-4.6: refusals are ALWAYS written with the reason in both languages.
+        return _error("error: full_ru and full_uz must be non-empty — the reason")
+    close_date = _parse_date(args.get("close_date"))
+    if args.get("close_date") and close_date is None:
+        return _error("error: close_date must be ISO YYYY-MM-DD")
+    async with ctx.container() as req:
+        fetcher = await req.get(CardFetcher)
+        card = await fetcher.fetch_card(
+            contact_id=contact_id, telegram_id=ctx.telegram_id
+        )
+        state = card.analyses
+        is_active = state.kind is TrackBStageKind.ACTIVE
+        is_after_red = (
+            state.kind is TrackBStageKind.CLOSED_NEGATIVE
+            and state.closed_reason_code == "lab_no_show"
+        )
+        if not (is_active or is_after_red):
+            logger.info(
+                "producer_tool_close_send_refused",
+                manager_id=ctx.telegram_id,
+                contact_id=contact_id,
+                reason="nothing to close",
+            )
+            return _text(
+                "refused: нет активной стадии анализов и нет 🔴 неявки — "
+                "нечего закрывать"
+            )
+        if is_active and state.send_id is not None:
+            dispatcher = await req.get(LabDispatcher)
+            await dispatcher.cancel_send(state.send_id, reason="closed_by_manager")
+        events = await req.get(EventWriter)
+        await events.append(
+            contact_id=contact_id,
+            event_type=EventType.ACTION_CANCELLED,
+            payload={
+                "kind": "analysis",
+                "reason_code": "no_show",
+                "cancel_date": (close_date or business_today()).isoformat(),
+                # The fold accepts BOTH the live-chain and the after-red path
+                # through this anchor (Task 4).
+                "supersedes_send_id": state.send_id,
+                "full_ru": full_ru,
+                "full_uz": full_uz,
+            },
+            created_by=ctx.telegram_id,
+        )
+    logger.info(
+        "producer_tool_close_send_completed",
+        manager_id=ctx.telegram_id,
+        contact_id=contact_id,
+        send_id=state.send_id,
+    )
+    return _text("closed: reasoned no-show recorded")
+
+
 async def _run_search_identity(args: dict[str, Any], ctx: ToolContext) -> ToolResult:
     logger.info(
         "producer_tool_search_identity_started", manager_id=ctx.telegram_id, args=args
@@ -568,6 +805,32 @@ def register() -> None:
             input_schema=_SEND_SCHEMA,
             roles=frozenset(),
             run=_run_send_to_lab,
+            surfaces=manager_surface,
+        ),
+        AssistantTool(
+            name="reschedule_send",
+            description=(
+                "Move the girl's ACTIVE lab visit to a new date: cancels the "
+                "old send and creates a new one at the same lab/program with "
+                "the same passport. Use for «перенесла» on an active 🧪 stage. "
+                "A 'refused: …' answer is a normal result — relay it."
+            ),
+            input_schema=_RESCHEDULE_SCHEMA,
+            roles=frozenset(),
+            run=_run_reschedule_send,
+            surfaces=manager_surface,
+        ),
+        AssistantTool(
+            name="close_send",
+            description=(
+                "Close the analyses stage with the manager's REASON (both "
+                "languages required): cancels a live send and records the "
+                "reasoned no-show. Also resolves a 🔴 lab no-show into the "
+                "standard ❌. A new visit later = a plain send_to_lab retake."
+            ),
+            input_schema=_CLOSE_SCHEMA,
+            roles=frozenset(),
+            run=_run_close_send,
             surfaces=manager_surface,
         ),
         AssistantTool(

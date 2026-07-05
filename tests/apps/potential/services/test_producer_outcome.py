@@ -107,3 +107,26 @@ async def test_pre_snapshot_event_does_not_count() -> None:
     snap = await svc.take_snapshot(101)
     result = await svc.outcome(101, snap)
     assert result.ok is False
+
+
+async def test_outcome_close_arm() -> None:
+    # C15: a close/pending confirm verifies through its own event arm.
+    svc = _service(events_after=[_event(1, EventType.ACTION_CANCELLED)])
+    snap = await svc.take_snapshot(101)
+    result = await svc.outcome(101, snap)
+    assert result.ok is True and result.sent is False
+
+
+async def test_outcome_identity_pending_arm() -> None:
+    svc = _service(events_after=[_event(1, EventType.IDENTITY_CHECK_PENDING)])
+    snap = await svc.take_snapshot(101)
+    result = await svc.outcome(101, snap)
+    assert result.ok is True and result.sent is False
+
+
+async def test_partner_messages_seen_is_not_an_outcome() -> None:
+    # C15: deliberately NOT an arm — not confirm-gated, would fake an outcome.
+    svc = _service(events_after=[_event(1, EventType.PARTNER_MESSAGES_SEEN)])
+    snap = await svc.take_snapshot(101)
+    result = await svc.outcome(101, snap)
+    assert result.ok is False

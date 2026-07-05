@@ -697,3 +697,181 @@ async def test_search_identity_is_not_confirm_gated(
     )
     assert "is_error" not in out
     mocks.identity.search.assert_awaited_once()
+
+
+# ---- 1d Task 11: reschedule_send + close_send --------------------------------
+
+_SENT_PAYLOAD = {
+    "send_id": 9,
+    "lab_id": 1,
+    "program": "surrogate",
+    "appointment_date": "2026-07-10",
+    "passport_id": 44,
+}
+
+
+def _active_card(*, send_id: int | None = 9) -> MagicMock:
+    from datetime import UTC, datetime
+
+    from apps.potential.models.analyses_state import AnalysesState
+    from apps.potential.models.candidate_event import CandidateEvent
+
+    card = _card(kind=TrackBStageKind.ACTIVE)
+    card.analyses = AnalysesState(
+        kind=TrackBStageKind.ACTIVE,
+        appointment_date=date(2026, 7, 10),
+        send_id=send_id,
+        is_retake=True,
+    )
+    card.events = [
+        CandidateEvent(
+            id=1,
+            contact_id=101,
+            event_type=EventType.SENT_TO_LAB,
+            payload=dict(_SENT_PAYLOAD),
+            created_at=datetime(2026, 7, 5, tzinfo=UTC),
+            created_by=77,
+        )
+    ]
+    return card
+
+
+async def test_reschedule_cancels_and_recreates(
+    tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
+) -> None:
+    mocks.fetcher.fetch_card.return_value = _active_card()
+    mocks.dispatcher.create_send.return_value = 12
+    out = await tools["reschedule_send"].run(
+        {
+            "contact_id": 101,
+            "new_date": "2026-07-15",
+            "full_ru": "перенесла на 15-е",
+            "full_uz": "15-ga ko'chirdi",
+        },
+        _ctx(container),
+    )
+    assert "is_error" not in out, out
+    mocks.dispatcher.cancel_send.assert_awaited_once_with(9, reason="rescheduled")
+    create_kwargs = mocks.dispatcher.create_send.await_args.kwargs
+    assert create_kwargs["lab_id"] == 1
+    assert create_kwargs["program"] == "surrogate"
+    assert create_kwargs["appointment_date"] == date(2026, 7, 15)
+    assert create_kwargs["passport_file_id"] == "tg-passport-1"
+    event_payload = mocks.events.append.await_args.kwargs["payload"]
+    assert event_payload["supersedes_send_id"] == 9
+    assert event_payload["send_id"] == 12
+    assert event_payload["is_retake"] is True  # carried, not recomputed
+
+
+async def test_reschedule_refuses_when_not_active(
+    tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
+) -> None:
+    mocks.fetcher.fetch_card.return_value = _card(kind=TrackBStageKind.EMPTY)
+    out = await tools["reschedule_send"].run(
+        {"contact_id": 101, "new_date": "2026-07-15"}, _ctx(container)
+    )
+    assert "refused" in out["content"][0]["text"]
+    mocks.dispatcher.cancel_send.assert_not_awaited()
+
+
+async def test_reschedule_refuses_pre1c_active(
+    tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
+) -> None:
+    # C16: a manual-flow-era ACTIVE stage has no lab send to move.
+    mocks.fetcher.fetch_card.return_value = _active_card(send_id=None)
+    out = await tools["reschedule_send"].run(
+        {"contact_id": 101, "new_date": "2026-07-15"}, _ctx(container)
+    )
+    assert "refused" in out["content"][0]["text"]
+    assert "без лабораторной отправки" in out["content"][0]["text"]
+
+
+async def test_reschedule_bad_date_refuses(
+    tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
+) -> None:
+    mocks.fetcher.fetch_card.return_value = _active_card()
+    out = await tools["reschedule_send"].run(
+        {"contact_id": 101, "new_date": "в четверг"}, _ctx(container)
+    )
+    assert out.get("is_error") is True
+    mocks.dispatcher.cancel_send.assert_not_awaited()
+
+
+async def test_reschedule_requires_confirmed(
+    tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
+) -> None:
+    out = await tools["reschedule_send"].run(
+        {"contact_id": 101, "new_date": "2026-07-15"},
+        _ctx(container, confirmed=False),
+    )
+    assert out.get("is_error") is True
+    assert "not confirmed" in out["content"][0]["text"]
+
+
+async def test_close_active_cancels_send_and_writes_reasoned_close(
+    tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
+) -> None:
+    mocks.fetcher.fetch_card.return_value = _active_card()
+    out = await tools["close_send"].run(
+        {
+            "contact_id": 101,
+            "close_date": "2026-07-12",
+            "full_ru": "Не пришла — уехала",
+            "full_uz": "Kelmadi — ketdi",
+        },
+        _ctx(container),
+    )
+    assert "is_error" not in out, out
+    mocks.dispatcher.cancel_send.assert_awaited_once_with(
+        9, reason="closed_by_manager"
+    )
+    payload = mocks.events.append.await_args.kwargs["payload"]
+    assert payload["kind"] == "analysis"
+    assert payload["reason_code"] == "no_show"
+    assert payload["cancel_date"] == "2026-07-12"
+    assert payload["supersedes_send_id"] == 9
+    assert payload["full_ru"] == "Не пришла — уехала"
+
+
+async def test_close_after_lab_no_show_needs_no_live_send(
+    tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
+) -> None:
+    from apps.potential.models.analyses_state import AnalysesState
+
+    card = _card(kind=TrackBStageKind.CLOSED_NEGATIVE)
+    card.analyses = AnalysesState(
+        kind=TrackBStageKind.CLOSED_NEGATIVE,
+        closed_at=date(2026, 7, 11),
+        closed_reason_code="lab_no_show",
+        send_id=9,
+    )
+    mocks.fetcher.fetch_card.return_value = card
+    out = await tools["close_send"].run(
+        {"contact_id": 101, "full_ru": "уехала", "full_uz": "ketdi"},
+        _ctx(container),
+    )
+    assert "is_error" not in out, out
+    mocks.dispatcher.cancel_send.assert_not_awaited()  # stage already closed
+    payload = mocks.events.append.await_args.kwargs["payload"]
+    assert payload["supersedes_send_id"] == 9
+
+
+async def test_close_requires_full_texts(
+    tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
+) -> None:
+    mocks.fetcher.fetch_card.return_value = _active_card()
+    out = await tools["close_send"].run(
+        {"contact_id": 101, "full_ru": "", "full_uz": ""}, _ctx(container)
+    )
+    assert out.get("is_error") is True
+    mocks.events.append.assert_not_awaited()
+
+
+async def test_close_refuses_when_nothing_to_close(
+    tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
+) -> None:
+    mocks.fetcher.fetch_card.return_value = _card(kind=TrackBStageKind.EMPTY)
+    out = await tools["close_send"].run(
+        {"contact_id": 101, "full_ru": "x", "full_uz": "y"}, _ctx(container)
+    )
+    assert "refused" in out["content"][0]["text"]
