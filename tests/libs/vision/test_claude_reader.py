@@ -25,7 +25,7 @@ async def test_claude_fallback_reads_via_process_manager(tmp_path: Path) -> None
     mgr.send.side_effect = _gen
     reader = ClaudeVisionReader(manager=mgr, blob=AsyncMock())
     facts = await reader.read(
-        ref=FileRef(gs_uri="gs://b/k", mime="application/pdf", size=1, local_path=f),
+        ref=FileRef(gs_uri="gs://b/k", mime="application/pdf", local_path=f),
         prompt="read",
         telegram_id=1,
         contact_id=None,
@@ -54,7 +54,7 @@ async def test_claude_fallback_montages_video(
     mgr.send.side_effect = _gen
     reader = ClaudeVisionReader(manager=mgr, blob=AsyncMock())
     facts = await reader.read(
-        ref=FileRef(gs_uri="gs://b/v", mime="video/mp4", size=1, local_path=v),
+        ref=FileRef(gs_uri="gs://b/v", mime="video/mp4", local_path=v),
         prompt="read",
         telegram_id=1,
         contact_id=None,
@@ -72,7 +72,7 @@ async def test_claude_fallback_downloads_when_no_local_path(tmp_path: Path) -> N
     blob = AsyncMock()
     reader = ClaudeVisionReader(manager=mgr, blob=blob)
     facts = await reader.read(
-        ref=FileRef(gs_uri="gs://b/k", mime="application/pdf", size=1, local_path=None),
+        ref=FileRef(gs_uri="gs://b/k", mime="application/pdf", local_path=None),
         prompt="read",
         telegram_id=1,
         contact_id=None,
@@ -89,7 +89,7 @@ async def test_claude_fallback_no_source_is_unreadable() -> None:
     mgr = AsyncMock(spec=ClaudeProcessManager)
     reader = ClaudeVisionReader(manager=mgr, blob=AsyncMock())
     facts = await reader.read(
-        ref=FileRef(gs_uri=None, mime="application/pdf", size=1, local_path=None),
+        ref=FileRef(gs_uri=None, mime="application/pdf", local_path=None),
         prompt="read",
         telegram_id=1,
         contact_id=None,
@@ -110,7 +110,7 @@ async def test_claude_fallback_gcs_download_error_is_unreadable() -> None:
     blob.download.side_effect = GoogleAPIError("gcs 503")
     reader = ClaudeVisionReader(manager=mgr, blob=blob)
     facts = await reader.read(
-        ref=FileRef(gs_uri="gs://b/k", mime="application/pdf", size=1, local_path=None),
+        ref=FileRef(gs_uri="gs://b/k", mime="application/pdf", local_path=None),
         prompt="read",
         telegram_id=1,
         contact_id=None,
@@ -132,7 +132,7 @@ async def test_claude_fallback_stream_error_is_unreadable(tmp_path: Path) -> Non
     mgr.send.side_effect = _gen
     reader = ClaudeVisionReader(manager=mgr, blob=AsyncMock())
     facts = await reader.read(
-        ref=FileRef(gs_uri="gs://b/k", mime="application/pdf", size=1, local_path=f),
+        ref=FileRef(gs_uri="gs://b/k", mime="application/pdf", local_path=f),
         prompt="read",
         telegram_id=1,
         contact_id=None,
@@ -160,7 +160,6 @@ async def _stream_error_facts(error_text: str):  # type: ignore[no-untyped-def]
         ref=FileRef(
             gs_uri=None,
             mime="image/jpeg",
-            size=1,
             local_path=Path("/tmp/x.jpg"),
             file_id="F",
         ),

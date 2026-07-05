@@ -14,6 +14,7 @@ import asyncio
 from typing import TYPE_CHECKING
 
 import structlog
+from google.api_core.exceptions import PreconditionFailed
 from google.cloud.storage.retry import DEFAULT_RETRY
 
 if TYPE_CHECKING:
@@ -40,6 +41,34 @@ class GcsStore:
         uri = await asyncio.to_thread(_put)
         logger.info("gcs_put", bucket=self._bucket, key=key, mime=mime)
         return uri
+
+    async def list_keys(self, *, prefix: str) -> list[tuple[str, int]]:
+        def _list() -> list[tuple[str, int]]:
+            blobs = self._client.list_blobs(
+                self._bucket,
+                prefix=prefix,
+                fields="items(name,generation),nextPageToken",
+                page_size=1000,
+            )
+            return [(b.name, int(b.generation or 0)) for b in blobs]
+
+        keys = await asyncio.to_thread(_list)
+        logger.info("gcs_list", bucket=self._bucket, prefix=prefix, count=len(keys))
+        return keys
+
+    async def delete_key(self, key: str, *, generation: int) -> bool:
+        def _delete() -> bool:
+            blob = self._client.bucket(self._bucket).blob(key)
+            try:
+                blob.delete(if_generation_match=generation)
+            except PreconditionFailed:
+                # 412 — concurrently re-written; the object survives.
+                return False
+            return True
+
+        deleted = await asyncio.to_thread(_delete)
+        logger.info("gcs_delete", bucket=self._bucket, key=key, deleted=deleted)
+        return deleted
 
     async def download(self, gs_uri: str, dest: Path) -> None:
         bucket, _, key = gs_uri.removeprefix("gs://").partition("/")

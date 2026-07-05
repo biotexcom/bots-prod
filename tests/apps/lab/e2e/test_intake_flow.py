@@ -121,7 +121,7 @@ class _IntakeProvider(Provider):
         # testing.md #25; the operator resolves the FileRef from the DB by file_id.
         capture = AsyncMock()
         capture.capture.return_value = FileRef(
-            gs_uri="gs://b/k", mime="application/pdf", size=1, file_id="x"
+            gs_uri="gs://b/k", mime="application/pdf", file_id="x"
         )
         return LabIntakeService(
             repo=LabRepository(self._pool),

@@ -45,7 +45,7 @@ async def make_intake_service(
         # file_id, so the unit tests need only a well-formed FileRef back.
         capture = AsyncMock()
         capture.capture.return_value = FileRef(
-            gs_uri="gs://b/k", mime="application/pdf", size=1, file_id="x"
+            gs_uri="gs://b/k", mime="application/pdf", file_id="x"
         )
         svc = LabIntakeService(
             repo=repo,

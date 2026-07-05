@@ -37,7 +37,7 @@ async def test_gemini_read_parses_and_records_usage() -> None:
         client=client, model="gemini-3.1-pro-preview", recorder=recorder
     )
     facts = await reader.read(
-        ref=FileRef(gs_uri="gs://b/k", mime="application/pdf", size=1),
+        ref=FileRef(gs_uri="gs://b/k", mime="application/pdf"),
         prompt="read",
         telegram_id=1,
         contact_id=7,
@@ -68,7 +68,7 @@ async def test_gemini_safety_settings_are_off_not_block_none() -> None:
     )
     reader = GeminiVisionReader(client=client, model="m", recorder=AsyncMock())
     await reader.read(
-        ref=FileRef(gs_uri="gs://b/k", mime="application/pdf", size=1),
+        ref=FileRef(gs_uri="gs://b/k", mime="application/pdf"),
         prompt="read",
         telegram_id=1,
         contact_id=None,
@@ -90,7 +90,7 @@ async def test_gemini_no_gs_uri_returns_unreadable_without_calling_model() -> No
     client.aio.models.generate_content = AsyncMock()
     reader = GeminiVisionReader(client=client, model="m", recorder=AsyncMock())
     facts = await reader.read(
-        ref=FileRef(gs_uri=None, mime="application/pdf", size=1),
+        ref=FileRef(gs_uri=None, mime="application/pdf"),
         prompt="x",
         telegram_id=1,
         contact_id=None,
@@ -109,7 +109,7 @@ async def test_gemini_safety_finish_returns_unreadable_signal() -> None:
     recorder = AsyncMock()
     reader = GeminiVisionReader(client=client, model="m", recorder=recorder)
     facts = await reader.read(
-        ref=FileRef(gs_uri="gs://b/k", mime="image/jpeg", size=1),
+        ref=FileRef(gs_uri="gs://b/k", mime="image/jpeg"),
         prompt="x",
         telegram_id=1,
         contact_id=None,
@@ -132,7 +132,7 @@ async def test_gemini_prompt_feedback_block_is_unreadable() -> None:
     client.aio.models.generate_content = AsyncMock(return_value=resp)
     reader = GeminiVisionReader(client=client, model="m", recorder=AsyncMock())
     facts = await reader.read(
-        ref=FileRef(gs_uri="gs://b/k", mime="image/jpeg", size=1),
+        ref=FileRef(gs_uri="gs://b/k", mime="image/jpeg"),
         prompt="x",
         telegram_id=1,
         contact_id=None,
@@ -151,7 +151,7 @@ async def test_gemini_empty_candidates_returns_unreadable() -> None:
     client.aio.models.generate_content = AsyncMock(return_value=empty)
     reader = GeminiVisionReader(client=client, model="m", recorder=AsyncMock())
     facts = await reader.read(
-        ref=FileRef(gs_uri="gs://b/k", mime="image/jpeg", size=1),
+        ref=FileRef(gs_uri="gs://b/k", mime="image/jpeg"),
         prompt="x",
         telegram_id=1,
         contact_id=None,
@@ -170,7 +170,7 @@ async def test_gemini_api_error_returns_unreadable_signal() -> None:
     recorder = AsyncMock()
     reader = GeminiVisionReader(client=client, model="m", recorder=recorder)
     facts = await reader.read(
-        ref=FileRef(gs_uri="gs://b/k", mime="image/jpeg", size=1),
+        ref=FileRef(gs_uri="gs://b/k", mime="image/jpeg"),
         prompt="x",
         telegram_id=1,
         contact_id=None,
@@ -191,7 +191,6 @@ def _ref(gs_uri: str | None = "gs://b/k.jpg") -> FileRef:
     return FileRef(
         gs_uri=gs_uri,
         mime="image/jpeg",
-        size=1,
         local_path=None,
         file_id="F",
     )

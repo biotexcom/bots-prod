@@ -32,7 +32,8 @@ class FileRef:
 
     gs_uri: str | None  # gs://… ; None when the GCS upload failed (→ parked + retried)
     mime: str
-    size: int
+    # `size` DROPPED (1d §D-4.15/F1): it was unused and fabricated 0 on the
+    # DB path; the files.size_bytes COLUMN is untouched.
     local_path: Path | None = None
     file_id: str | None = None
 

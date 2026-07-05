@@ -198,7 +198,6 @@ class DocumentReaderService:
         ref = FileRef(
             gs_uri=record.gs_uri,
             mime=record.mime or "application/octet-stream",
-            size=record.size_bytes or 0,
             local_path=None,
             file_id=file_id,
         )

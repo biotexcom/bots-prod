@@ -91,6 +91,37 @@ class FilesRepository:
         )
         return FileCategory(value) if value is not None else None
 
+    async def unuploaded(self, *, older_than_minutes: int, limit: int) -> list[FileRecord]:
+        """Rows whose GCS upload failed (gs_uri IS NULL) and are old enough
+        that the in-flight capture cannot still be writing them (Task 20)."""
+        rows = await self._pool.fetch(
+            """
+            SELECT * FROM call_bot.files
+            WHERE gs_uri IS NULL
+              AND telegram_file_id IS NOT NULL
+              AND created_at < now() - make_interval(mins => $1)
+            ORDER BY id
+            LIMIT $2
+            """,
+            older_than_minutes,
+            limit,
+        )
+        return [file_record_from_row(r) for r in rows]
+
+    async def gs_uris_chunk(self, *, after_id: int, limit: int) -> list[tuple[int, str]]:
+        """Keyset page of (id, gs_uri) for the orphan sweep's DB set."""
+        rows = await self._pool.fetch(
+            """
+            SELECT id, gs_uri FROM call_bot.files
+            WHERE gs_uri IS NOT NULL AND id > $1
+            ORDER BY id
+            LIMIT $2
+            """,
+            after_id,
+            limit,
+        )
+        return [(r["id"], r["gs_uri"]) for r in rows]
+
     async def set_gs_uri(self, file_id: int, gs_uri: str) -> None:
         await self._pool.execute(
             "UPDATE call_bot.files SET gs_uri = $2 WHERE id = $1",

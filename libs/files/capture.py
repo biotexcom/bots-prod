@@ -155,7 +155,6 @@ class FileCaptureService:
         return FileRef(
             gs_uri=gs_uri,
             mime=mime,
-            size=size,
             local_path=local_path,
             file_id=file_id,
         )

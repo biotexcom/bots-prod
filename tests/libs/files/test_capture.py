@@ -50,7 +50,6 @@ async def test_capture_writes_row_uploads_and_returns_fileref(tmp_path: Path) ->
     assert ref.gs_uri is not None
     assert ref.gs_uri.startswith("gs://")
     assert ref.file_id == "F1"
-    assert ref.size == 5
     repo.insert.assert_awaited_once()
     blob.put_file.assert_awaited_once()
     repo.set_gs_uri.assert_awaited_once_with(5, ref.gs_uri)

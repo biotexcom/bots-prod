@@ -15,3 +15,13 @@ class BlobStore(Protocol):
     async def download(self, gs_uri: str, dest: Path) -> None:
         """Download the object at `gs_uri` to the local `dest` path."""
         ...
+
+    async def list_keys(self, *, prefix: str) -> list[tuple[str, int]]:
+        """(key, generation) pairs under `prefix` — one Class A page per
+        ≤1000 objects (fields projection; 1d Task 20)."""
+        ...
+
+    async def delete_key(self, key: str, *, generation: int) -> bool:
+        """Generation-guarded delete. False on 412 PreconditionFailed (the
+        object was concurrently re-written — it survives)."""
+        ...

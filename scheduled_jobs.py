@@ -143,6 +143,38 @@ async def _run_lab_orphan_sweep_once(app: FastAPI) -> None:
     await run_orphan_sweep_once(root=settings.lab.bot_api_work_dir)
 
 
+async def _make_gcs_reconciler(app: FastAPI):  # type: ignore[no-untyped-def]
+    from aiogram import Bot
+
+    from libs.core.config import Settings
+    from libs.files.reconcile import GcsReconciler
+    from libs.files.repo import FilesRepository
+    from libs.storage.blob import BlobStore
+
+    container = app.state.dishka_container
+    async with container() as request:
+        bot = await request.get(Bot)
+        blob = await request.get(BlobStore)
+        repo = await request.get(FilesRepository)
+        settings = await request.get(Settings)
+    env = "test" if settings.debug else "prod"
+    return GcsReconciler(bot=bot, blob=blob, repo=repo, env=env)
+
+
+async def _run_gcs_reupload_once(app: FastAPI) -> None:
+    """1d Task 20 (a): re-upload files rows whose GCS put failed (gs_uri NULL)
+    — the true no-GCS read gap self-heals within the hour."""
+    reconciler = await _make_gcs_reconciler(app)
+    await reconciler.reupload_once()
+
+
+async def _run_gcs_orphan_sweep_once(app: FastAPI) -> None:
+    """1d Task 20 (b): nightly reap of GCS objects no files row points at
+    (24h age + generation guard; deletes are free)."""
+    reconciler = await _make_gcs_reconciler(app)
+    await reconciler.sweep_orphans_once()
+
+
 def all_jobs(app: FastAPI) -> list[ScheduledJob]:
     return [
         ScheduledJob(
@@ -173,6 +205,18 @@ def all_jobs(app: FastAPI) -> list[ScheduledJob]:
             id="lab-orphan-sweep",
             func=_run_lab_orphan_sweep_once,
             trigger=CronTrigger(minute="*/30", timezone=TASHKENT),
+            args=(app,),
+        ),
+        ScheduledJob(
+            id="gcs-reupload",
+            func=_run_gcs_reupload_once,
+            trigger=CronTrigger(minute=17, timezone=TASHKENT),
+            args=(app,),
+        ),
+        ScheduledJob(
+            id="gcs-orphan-sweep",
+            func=_run_gcs_orphan_sweep_once,
+            trigger=CronTrigger(hour=4, minute=17, timezone=TASHKENT),
             args=(app,),
         ),
     ]
