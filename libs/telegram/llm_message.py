@@ -76,6 +76,7 @@ async def _send_one(
     chat_id: int,
     chunk: str,
     reply_markup: InlineKeyboardMarkup | None,
+    message_thread_id: int | None,
 ) -> Message:
     html_body = md_to_telegram_html(chunk)
     try:
@@ -84,6 +85,7 @@ async def _send_one(
             text=html_body,
             parse_mode=ParseMode.HTML,
             reply_markup=reply_markup,
+            message_thread_id=message_thread_id,
         )
     except TelegramBadRequest as e:
         if "can't parse entities" not in str(e):
@@ -97,6 +99,7 @@ async def _send_one(
             text=chunk,  # raw markdown, readable; override the global HTML default
             parse_mode=None,
             reply_markup=reply_markup,
+            message_thread_id=message_thread_id,
         )
 
 
@@ -106,9 +109,11 @@ async def send_llm_text(
     text: str,
     *,
     reply_markup: InlineKeyboardMarkup | None = None,
+    message_thread_id: int | None = None,
 ) -> list[Message]:
     """Send `text` (LLM Markdown) as one or more HTML messages. Returns every
-    sent Message in order. `reply_markup` is attached to the LAST message only."""
+    sent Message in order. `reply_markup` is attached to the LAST message only;
+    `message_thread_id` (group-topic dialogs) rides EVERY chunk."""
     chunks = _split_source_for_telegram(text)
     last_index = len(chunks) - 1
     return [
@@ -117,6 +122,7 @@ async def send_llm_text(
             chat_id,
             chunk,
             reply_markup if index == last_index else None,
+            message_thread_id,
         )
         for index, chunk in enumerate(chunks)
     ]

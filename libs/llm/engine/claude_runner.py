@@ -119,17 +119,23 @@ async def run_once(
     *,
     remember: bool = True,
     tool_context: ToolContext | None = None,
+    message_thread_id: int | None = None,
 ) -> tuple[str, str | None]:
     """Run one fresh Claude process behind a placeholder + waiting animation.
 
     Returns (final_text, error). The caller renders the final answer/banner and
     tracks message ids; this helper owns ONLY the transient placeholder.
     `remember=False` runs a memory-less one-shot (the translate turn).
+    `message_thread_id` places the placeholder in a group topic (edits/deletes
+    address it by message_id — no thread arg, Bot API).
     """
     started = asyncio.Event()
     try:
         placeholder = await bot.send_message(
-            chat_id, with_dots(get_launch_phrase(), 0), parse_mode=None
+            chat_id,
+            with_dots(get_launch_phrase(), 0),
+            parse_mode=None,
+            message_thread_id=message_thread_id,
         )
     except TelegramForbiddenError as e:
         # Bot blocked before we could even show a placeholder — never silently die.

@@ -465,6 +465,67 @@ async def test_confirm_without_toast_overwrites_stale_stash(
     assert data["confirm_toast"] is None
 
 
+# ---- Task 1 (1d): message_thread_id plumbed through every send path ---------
+
+
+def _deps_in_thread(thread_id: int | None) -> BrainTurnDeps:
+    return BrainTurnDeps(
+        bot=AsyncMock(),
+        manager=AsyncMock(),
+        state=FSMContext(
+            storage=MemoryStorage(),
+            key=StorageKey(bot_id=1, chat_id=1, user_id=1),
+        ),
+        target=DialogTarget(chat_id=1, thread_id=thread_id),
+        dialog_key=1,
+        output_language=None,
+    )
+
+
+async def test_send_banner_forwards_thread_id() -> None:
+    from libs.flows.brain_dialog import _send_banner
+
+    deps = _deps_in_thread(777)
+    await _send_banner(deps, "boom", None)
+    kwargs = deps.bot.send_message.await_args.kwargs
+    assert kwargs["message_thread_id"] == 777
+
+
+async def test_turn_reply_sent_into_thread(ctx: ToolContext) -> None:
+    deps = _deps_in_thread(777)
+    await deps.state.set_state(BrainDialogSG.in_dialog)
+    with patch(
+        "libs.flows.brain_dialog.run_once", AsyncMock(return_value=("ok", None))
+    ):
+        await feed_input(deps, prompt="INPUT: x", tool_context=ctx, log_extra={})
+        await drain_pending_streams()
+    assert last_send_kwargs(deps.bot)["message_thread_id"] == 777
+
+
+async def test_run_once_receives_thread_id(ctx: ToolContext) -> None:
+    deps = _deps_in_thread(777)
+    await deps.state.set_state(BrainDialogSG.in_dialog)
+    run = AsyncMock(return_value=("ok", None))
+    with patch("libs.flows.brain_dialog.run_once", run):
+        await feed_input(deps, prompt="INPUT: x", tool_context=ctx, log_extra={})
+        await drain_pending_streams()
+    assert run.await_args.kwargs["message_thread_id"] == 777
+
+
+async def test_manager_dm_path_thread_stays_none(
+    engine_deps: BrainTurnDeps, ctx: ToolContext
+) -> None:
+    # Regression pin: the manager DM dialog (DialogTarget without thread_id)
+    # passes None — behaviour-neutral for 1c consumers.
+    await engine_deps.state.set_state(BrainDialogSG.in_dialog)
+    with patch(
+        "libs.flows.brain_dialog.run_once", AsyncMock(return_value=("ok", None))
+    ):
+        await feed_input(engine_deps, prompt="INPUT: x", tool_context=ctx, log_extra={})
+        await drain_pending_streams()
+    assert last_send_kwargs(engine_deps.bot)["message_thread_id"] is None
+
+
 async def test_feed_input_strips_all_earlier_keyboards(
     engine_deps: BrainTurnDeps, ctx: ToolContext
 ) -> None:

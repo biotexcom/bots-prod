@@ -63,6 +63,25 @@ async def test_run_once_returns_text_no_draft_call() -> None:
 
 
 @pytest.mark.asyncio
+async def test_run_once_placeholder_in_thread() -> None:
+    # Task 1 (1d): the transient placeholder must land in the topic thread —
+    # a group-topic dialog with a DM-posted placeholder is a visible glitch.
+    bot = AsyncMock()
+    bot.send_message.return_value = MagicMock(message_id=5)
+    mgr = _FakeMgr([_evt("end", "ok")])
+
+    await run_once(
+        bot,
+        chat_id=1,
+        process_manager=_as_mgr(mgr),
+        prompt="hi",
+        message_thread_id=777,
+    )
+
+    assert bot.send_message.await_args.kwargs["message_thread_id"] == 777
+
+
+@pytest.mark.asyncio
 async def test_run_once_surfaces_error() -> None:
     bot = AsyncMock()
     bot.send_message.return_value = MagicMock(message_id=1)

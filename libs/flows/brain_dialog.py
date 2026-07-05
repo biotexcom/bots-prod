@@ -108,9 +108,9 @@ def split_toast_line(text: str) -> tuple[str, str | None]:
 @dataclass(frozen=True, slots=True)
 class DialogTarget:  # seam 1
     chat_id: int
-    # Carried for the 1d lab move (group+topic) but NOT yet honored by any
-    # sender — run_once/send_llm_text take only chat_id today. 1d must plumb
-    # message_thread_id through all three send paths before wiring a topic.
+    # Group-topic placement (the 1d lab dialogs): forwarded as
+    # message_thread_id by every send path — run_once placeholder, engine
+    # replies, banners, saved-screen note. None = plain DM (manager surface).
     thread_id: int | None = None
 
 
@@ -173,6 +173,7 @@ async def _send_banner(
         chat_id=deps.target.chat_id,
         text=text,
         reply_markup=_banner_keyboard(category),
+        message_thread_id=deps.target.thread_id,
     )
     await append_dialog_msgs(deps.state, [msg.message_id])
 
@@ -248,6 +249,7 @@ async def _turn_task_body(
         deps.manager,
         prompt,
         tool_context=tool_context,
+        message_thread_id=deps.target.thread_id,
     )
 
     current = await deps.state.get_state()
@@ -295,7 +297,11 @@ async def _turn_task_body(
     # here is caught by _turn_task's last-resort guard, which reopens input —
     # the never-stranded invariant that transition-before-send used to carry.
     msgs = await send_llm_text(
-        deps.bot, deps.target.chat_id, body, reply_markup=keyboard
+        deps.bot,
+        deps.target.chat_id,
+        body,
+        reply_markup=keyboard,
+        message_thread_id=deps.target.thread_id,
     )
     await append_dialog_msgs(deps.state, [m.message_id for m in msgs])
     await deps.state.set_state(BrainDialogSG.in_dialog)
@@ -354,6 +360,7 @@ async def _confirm_turn_body(
         deps.manager,
         "CONFIRMED",
         tool_context=tool_context,
+        message_thread_id=deps.target.thread_id,
     )
 
     # C7: the DB outcome is the truth — ToolSignals/reply text never are.
@@ -377,6 +384,7 @@ async def _confirm_turn_body(
                 await deps.bot.send_message(
                     chat_id=deps.target.chat_id,
                     text=FlowPrompts.brain_saved_screen_stale(),
+                    message_thread_id=deps.target.thread_id,
                 )
             await deps.state.clear()
             return

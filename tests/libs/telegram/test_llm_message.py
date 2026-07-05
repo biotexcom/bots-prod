@@ -46,6 +46,19 @@ async def test_markdown_is_converted_to_html() -> None:
     assert sent == "<b>жирный</b> и <code>кнопка</code>"
 
 
+async def test_send_llm_text_thread_id() -> None:
+    # Task 1 (1d): every chunk of a split answer lands in the topic thread.
+    bot = _bot_returning_new_message()
+    long_text = "\n".join("строка " * 80 for _ in range(40))  # well over 4096
+
+    await send_llm_text(bot, 42, long_text, message_thread_id=555)
+
+    calls = bot.send_message.await_args_list
+    assert len(calls) >= 2
+    for call in calls:
+        assert call.kwargs["message_thread_id"] == 555
+
+
 async def test_long_text_split_into_several_messages_each_within_limit() -> None:
     bot = _bot_returning_new_message()
     long_text = "\n".join("строка " * 80 for _ in range(40))  # well over 4096
