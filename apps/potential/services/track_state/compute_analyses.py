@@ -65,6 +65,25 @@ def _send_id_matches(state: AnalysesState, payload: dict[str, Any]) -> bool:
     )
 
 
+def _lab_milestone_date(
+    state: AnalysesState, ev: CandidateEvent, key: str
+) -> date | None:
+    """Guard shared by every lab milestone (§D-4.2). Returns the parsed date,
+    or None when the event is a stale-send replay OR its date payload is
+    malformed — the caller `continue`s on None either way. Emits the SAME two
+    log events (stale → debug, malformed → warning) the inline guards did."""
+    if not _send_id_matches(state, ev.payload):
+        logger.debug("lab_event_stale_send", event_id=ev.id, contact_id=ev.contact_id)
+        return None
+    try:
+        return parse_iso_date(str(ev.payload[key]))
+    except (KeyError, ValueError):
+        logger.warning(
+            "lab_event_payload_malformed", event_id=ev.id, contact_id=ev.contact_id
+        )
+        return None
+
+
 def compute_analyses(
     events: Iterable[CandidateEvent],
     *,
@@ -112,37 +131,15 @@ def compute_analyses(
             )
 
         elif et == EventType.LAB_CAME:
-            if not _send_id_matches(state, p):
-                logger.debug(
-                    "lab_event_stale_send", event_id=ev.id, contact_id=ev.contact_id
-                )
-                continue
-            try:
-                came_on = parse_iso_date(str(p["came_on"]))
-            except (KeyError, ValueError):
-                logger.warning(
-                    "lab_event_payload_malformed",
-                    event_id=ev.id,
-                    contact_id=ev.contact_id,
-                )
+            came_on = _lab_milestone_date(state, ev, "came_on")
+            if came_on is None:
                 continue
             state = replace(state, came_on=came_on)
             logger.debug("analyses_lab_came", event_id=ev.id, contact_id=ev.contact_id)
 
         elif et == EventType.ANALYSES_COLLECTED:
-            if not _send_id_matches(state, p):
-                logger.debug(
-                    "lab_event_stale_send", event_id=ev.id, contact_id=ev.contact_id
-                )
-                continue
-            try:
-                collected_on = parse_iso_date(str(p["collected_on"]))
-            except (KeyError, ValueError):
-                logger.warning(
-                    "lab_event_payload_malformed",
-                    event_id=ev.id,
-                    contact_id=ev.contact_id,
-                )
+            collected_on = _lab_milestone_date(state, ev, "collected_on")
+            if collected_on is None:
                 continue
             chain.reset()
             appointment_event_id = None
@@ -166,19 +163,8 @@ def compute_analyses(
             logger.debug("analyses_collected", event_id=ev.id, contact_id=ev.contact_id)
 
         elif et == EventType.LAB_NO_SHOW:
-            if not _send_id_matches(state, p):
-                logger.debug(
-                    "lab_event_stale_send", event_id=ev.id, contact_id=ev.contact_id
-                )
-                continue
-            try:
-                on_date = parse_iso_date(str(p["on_date"]))
-            except (KeyError, ValueError):
-                logger.warning(
-                    "lab_event_payload_malformed",
-                    event_id=ev.id,
-                    contact_id=ev.contact_id,
-                )
+            on_date = _lab_milestone_date(state, ev, "on_date")
+            if on_date is None:
                 continue
             chain.reset()
             appointment_event_id = None

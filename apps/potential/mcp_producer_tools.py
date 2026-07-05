@@ -234,6 +234,27 @@ def _not_confirmed(ctx: ToolContext, tool: str) -> ToolResult | None:
     return None
 
 
+def _refuse(
+    ctx: ToolContext,
+    tool: str,
+    contact_id: int | None,
+    reason: str,
+    *,
+    reply: str | None = None,
+) -> ToolResult:
+    """Refusal choke point: log `producer_tool_{tool}_refused` (manager + contact
+    + reason) and return the tool text. `reply` overrides the default
+    `refused: {reason}` when the manager-facing wording differs from the log
+    reason (e.g. a Russian sentence vs an English reason)."""
+    logger.info(
+        f"producer_tool_{tool}_refused",
+        manager_id=ctx.telegram_id,
+        contact_id=contact_id,
+        reason=reason,
+    )
+    return _text(reply if reply is not None else f"refused: {reason}")
+
+
 def _parse_date(raw: object) -> date | None:
     if not raw:
         return None
@@ -271,6 +292,22 @@ def _donor_age_blocked(dob: date | None, contact_age: int | None) -> str | None:
     return None
 
 
+def _program_gate(
+    program: str, dob: date | None, contact_age: int | None, events: object
+) -> str | None:
+    """Combined age + donor gate for the tools that SET/dispatch a program
+    (send_to_lab, set_switch_program): age first, then — only for donor
+    programs — the rejection + donor-age gates, in that order. Returns the
+    refusal reason or None. NOTE: reschedule_send is age-ONLY (it re-dispatches
+    an already-set program) — do NOT route it through here, or it would gain a
+    donor check it must not have."""
+    if (reason := _age_blocked(dob, contact_age)) is not None:
+        return reason
+    if program in _DONOR_PROGRAMS:
+        return _donor_rejected_blocked(events) or _donor_age_blocked(dob, contact_age)
+    return None
+
+
 async def _run_send_to_lab(args: dict[str, Any], ctx: ToolContext) -> ToolResult:
     logger.info(
         "producer_tool_send_to_lab_started", manager_id=ctx.telegram_id, args=args
@@ -301,13 +338,9 @@ async def _run_send_to_lab(args: dict[str, Any], ctx: ToolContext) -> ToolResult
         )
         # Seatbelt 1 — no second active send (idempotency, design §4.5).
         if card.analyses.kind is TrackBStageKind.ACTIVE:
-            logger.info(
-                "producer_tool_send_to_lab_refused",
-                manager_id=ctx.telegram_id,
-                contact_id=contact_id,
-                reason="analyses stage already active",
+            return _refuse(
+                ctx, "send_to_lab", contact_id, "analyses stage already active"
             )
-            return _text("refused: analyses stage already active")
         is_retake = card.analyses.kind in (
             TrackBStageKind.CLOSED_SUCCESS,
             TrackBStageKind.CLOSED_NEGATIVE,
@@ -323,44 +356,16 @@ async def _run_send_to_lab(args: dict[str, Any], ctx: ToolContext) -> ToolResult
                 if row is None
                 else f"passport {passport_id} belongs to another contact"
             )
-            logger.info(
-                "producer_tool_send_to_lab_refused",
-                manager_id=ctx.telegram_id,
-                contact_id=contact_id,
-                reason=reason,
-            )
-            return _text(f"refused: {reason}")
-        age_block = _age_blocked(row.dob, card.contact.age)
-        if age_block is not None:
-            logger.info(
-                "producer_tool_send_to_lab_refused",
-                manager_id=ctx.telegram_id,
-                contact_id=contact_id,
-                reason=age_block,
-            )
-            return _text(f"refused: {age_block}")
-        if program in _DONOR_PROGRAMS:
-            block = _donor_rejected_blocked(card.events) or _donor_age_blocked(
-                row.dob, card.contact.age
-            )
-            if block is not None:
-                logger.info(
-                    "producer_tool_send_to_lab_refused",
-                    manager_id=ctx.telegram_id,
-                    contact_id=contact_id,
-                    reason=block,
-                )
-                return _text(f"refused: {block}")
+            return _refuse(ctx, "send_to_lab", contact_id, reason)
+        block = _program_gate(program, row.dob, card.contact.age, card.events)
+        if block is not None:
+            return _refuse(ctx, "send_to_lab", contact_id, block)
         # Seatbelt 3 — the lab must be an active registry row.
         labs = await req.get(LabPartnersReader)
         if not any(lab.id == lab_id for lab in await labs.active_labs()):
-            logger.info(
-                "producer_tool_send_to_lab_refused",
-                manager_id=ctx.telegram_id,
-                contact_id=contact_id,
-                reason=f"lab {lab_id} unknown or inactive",
+            return _refuse(
+                ctx, "send_to_lab", contact_id, f"lab {lab_id} unknown or inactive"
             )
-            return _text(f"refused: lab {lab_id} unknown or inactive")
         note_uz = str(args.get("note_uz", "") or "")
         dispatcher = await req.get(LabDispatcher)
         try:
@@ -561,29 +566,14 @@ async def _run_set_switch_program(args: dict[str, Any], ctx: ToolContext) -> Too
         card = await fetcher.fetch_card(
             contact_id=contact_id, telegram_id=ctx.telegram_id
         )
-        age_block = _age_blocked(
-            latest.dob if latest is not None else None, card.contact.age
+        block = _program_gate(
+            program,
+            latest.dob if latest is not None else None,
+            card.contact.age,
+            card.events,
         )
-        if age_block is not None:
-            logger.info(
-                "producer_tool_set_switch_program_refused",
-                manager_id=ctx.telegram_id,
-                contact_id=contact_id,
-                reason=age_block,
-            )
-            return _text(f"refused: {age_block}")
-        if program in _DONOR_PROGRAMS:
-            reason = _donor_rejected_blocked(card.events) or _donor_age_blocked(
-                latest.dob if latest is not None else None, card.contact.age
-            )
-            if reason is not None:
-                logger.info(
-                    "producer_tool_set_switch_program_refused",
-                    manager_id=ctx.telegram_id,
-                    contact_id=contact_id,
-                    reason=reason,
-                )
-                return _text(f"refused: {reason}")
+        if block is not None:
+            return _refuse(ctx, "set_switch_program", contact_id, block)
         setter = await req.get(ProgramTypeSetter)
         await setter.set_program_type(
             contact_id=contact_id,
@@ -634,23 +624,23 @@ async def _run_reschedule_send(args: dict[str, Any], ctx: ToolContext) -> ToolRe
         )
         state = card.analyses
         if state.kind is not TrackBStageKind.ACTIVE:
-            logger.info(
-                "producer_tool_reschedule_send_refused",
-                manager_id=ctx.telegram_id,
-                contact_id=contact_id,
-                reason="stage not active",
+            return _refuse(
+                ctx,
+                "reschedule_send",
+                contact_id,
+                "stage not active",
+                reply="refused: нет активной стадии анализов — нечего переносить",
             )
-            return _text("refused: нет активной стадии анализов — нечего переносить")
         if state.send_id is None:
             # C16: a manual-flow-era ACTIVE stage (started by ACTION_SCHEDULED,
             # no lab send) — close it with close_send instead.
-            logger.info(
-                "producer_tool_reschedule_send_refused",
-                manager_id=ctx.telegram_id,
-                contact_id=contact_id,
-                reason="active stage without a lab send",
+            return _refuse(
+                ctx,
+                "reschedule_send",
+                contact_id,
+                "active stage without a lab send",
+                reply="refused: активная стадия без лабораторной отправки",
             )
-            return _text("refused: активная стадия без лабораторной отправки")
         prev = _newest_send_payload(card.events, state.send_id)
         if prev is None:
             return _text(
@@ -671,13 +661,7 @@ async def _run_reschedule_send(args: dict[str, Any], ctx: ToolContext) -> ToolRe
         age_block = _age_blocked(row.dob, card.contact.age)
         if age_block is not None:
             # §D-4.13 names reschedule_send explicitly — it re-dispatches.
-            logger.info(
-                "producer_tool_reschedule_send_refused",
-                manager_id=ctx.telegram_id,
-                contact_id=contact_id,
-                reason=age_block,
-            )
-            return _text(f"refused: {age_block}")
+            return _refuse(ctx, "reschedule_send", contact_id, age_block)
         dispatcher = await req.get(LabDispatcher)
         await dispatcher.cancel_send(state.send_id, reason="rescheduled")
         try:
@@ -778,15 +762,15 @@ async def _run_close_send(args: dict[str, Any], ctx: ToolContext) -> ToolResult:
             and state.closed_reason_code == "lab_no_show"
         )
         if not (is_active or is_after_red):
-            logger.info(
-                "producer_tool_close_send_refused",
-                manager_id=ctx.telegram_id,
-                contact_id=contact_id,
-                reason="nothing to close",
-            )
-            return _text(
-                "refused: нет активной стадии анализов и нет 🔴 неявки — "
-                "нечего закрывать"
+            return _refuse(
+                ctx,
+                "close_send",
+                contact_id,
+                "nothing to close",
+                reply=(
+                    "refused: нет активной стадии анализов и нет 🔴 неявки — "
+                    "нечего закрывать"
+                ),
             )
         if is_active and state.send_id is not None:
             dispatcher = await req.get(LabDispatcher)
@@ -858,13 +842,13 @@ async def _run_deliver_to_topic(args: dict[str, Any], ctx: ToolContext) -> ToolR
             if send_lab_id is not None:
                 lab_id = send_lab_id
         if lab_id is None:
-            logger.info(
-                "producer_tool_deliver_refused",
-                manager_id=ctx.telegram_id,
-                contact_id=contact_id,
-                reason="no send and no lab_id",
+            return _refuse(
+                ctx,
+                "deliver",
+                contact_id,
+                "no send and no lab_id",
+                reply="refused: девушка ещё не отправлялась — укажи лабораторию",
             )
-            return _text("refused: девушка ещё не отправлялась — укажи лабораторию")
         managers = await req.get(ManagerAuthChecker)
         manager = await managers.get_by_telegram_id(ctx.telegram_id)
         name = manager.pseudonym if manager is not None else str(ctx.telegram_id)
