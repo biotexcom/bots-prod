@@ -27,12 +27,20 @@ class Parameter(BaseModel):
     unit: str
     reference: str
     flag: Literal["normal", "above", "below"]
+    # 1d §9А(в) provenance — additive, old snapshots parse via defaults
+    # (database.md §20). `reference` stays AS PRINTED on the form.
+    ref_version: str | None = None
+    extraction_confidence: Literal["high", "medium", "low"] | None = None
+    needs_review: bool = False  # CODE-derived: confidence == "low"
 
 
 class Slot(BaseModel):
     model_config = ConfigDict(frozen=True)
 
     panel_item: str  # the PanelItem.id this slot covers
+    # 1d §9А(в): which lab produced the fill — CODE fills from the registry
+    # (lab_partners.name), never a model arg.
+    lab_source: str | None = None
     filled: bool = False
     stale: bool = False  # filled by a form older than the fresh threshold
     file_id: str | None = None

@@ -13,6 +13,7 @@ APP scope (Task 14).
 from __future__ import annotations
 
 import contextlib
+import dataclasses
 import tempfile
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -27,6 +28,7 @@ from aiogram.exceptions import (
 )
 from structlog.contextvars import bound_contextvars
 
+from apps.lab.config import LabConfig
 from apps.lab.features.board.intake_render import (
     HeaderAnimator,
     file_reply,
@@ -71,6 +73,7 @@ class LabIntakeService:
         "_container",
         "_operator",
         "_redis",
+        "_registry",
         "_repo",
         "_sink",
     )
@@ -85,6 +88,7 @@ class LabIntakeService:
         container: AsyncContainer,
         capture: FileCaptureService,
         sink: CandidateLabSink | None = None,
+        registry: dict[int, LabConfig] | None = None,
     ) -> None:
         self._repo = repo
         self._operator = operator
@@ -93,6 +97,8 @@ class LabIntakeService:
         self._container = container
         self._capture = capture
         self._sink = sink
+        # 1d §9А(в): lab_source = the registry lab name (CODE-supplied).
+        self._registry = registry or {}
         self._animator = HeaderAnimator(bot)
 
     async def record(
@@ -108,6 +114,11 @@ class LabIntakeService:
         slot, else analysis_rejected). The read-modify-write runs inside one locked
         transaction so concurrent file drops on the same send never lose a fill."""
         captured: dict[str, FileVerdict] = {}
+        send = await self._repo.get(send_id)
+        cfg = self._registry.get(send.lab_id) if send is not None else None
+        if cfg is not None and inp.lab_source is None:
+            # §9А(в): lab_source is CODE-supplied — never a model arg.
+            inp = dataclasses.replace(inp, lab_source=cfg.name)
 
         def mutate(snapshot: LabSnapshot) -> tuple[LabSnapshot, list[LabEventRow]]:
             new_snap, verdict = apply_slotting(
@@ -214,6 +225,10 @@ class LabIntakeService:
                         "unit": p.unit,
                         "reference": p.reference,
                         "flag": p.flag,
+                        # Task 17 §9А(в): provenance rides to the manager too.
+                        "ref_version": p.ref_version,
+                        "extraction_confidence": p.extraction_confidence,
+                        "needs_review": p.needs_review,
                     }
                     for panel_item, p in snapshot_deviations(snap)
                 ],

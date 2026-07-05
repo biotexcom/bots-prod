@@ -18,6 +18,7 @@ from redis.asyncio import Redis
 
 import apps.lab.mcp_tools  # noqa: F401 — triggers record_analysis + mark_collected
 import libs.llm.mcp.tools.read_file  # noqa: F401 — triggers read_file (unregistered in MED0)
+from apps.lab.config import LabConfig
 from apps.lab.repositories.lab_repo import LabRepository
 from apps.lab.services.lab_intake_service import LabIntakeService
 from libs.core.config import Settings
@@ -45,6 +46,7 @@ class LabIntakeProvider(Provider):
         operator_pool: LabOperatorPool,
         capture: FileCaptureService,
         sink: CandidateLabSink,
+        registry: dict[int, LabConfig],
     ) -> LabIntakeService:
         brain_dir = settings.lab_operator_project_path
         if not brain_dir:
@@ -83,4 +85,5 @@ class LabIntakeProvider(Provider):
             container=container,
             capture=capture,
             sink=sink,
+            registry=registry,
         )

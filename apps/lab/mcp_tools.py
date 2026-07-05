@@ -84,6 +84,21 @@ _RECORD_SCHEMA: dict[str, Any] = {
                                     "type": "string",
                                     "enum": ["normal", "above", "below"],
                                 },
+                                "ref_version": {
+                                    "type": "string",
+                                    "description": (
+                                        "the reference-range edition/version "
+                                        "AS PRINTED on the form (omit if none)"
+                                    ),
+                                },
+                                "extraction_confidence": {
+                                    "type": "string",
+                                    "enum": ["high", "medium", "low"],
+                                    "description": (
+                                        "how sure you are the value was read "
+                                        "correctly from the file"
+                                    ),
+                                },
                             },
                         },
                     },
@@ -124,16 +139,28 @@ def _parse_date(raw: object) -> date | None:
         return None
 
 
+_VALID_CONFIDENCE = frozenset({"high", "medium", "low"})
+
+
 def _parameter(raw: dict[str, Any]) -> Parameter:
     flag = str(raw.get("flag", "normal"))
     if flag not in _VALID_FLAGS:
         flag = "normal"
+    # §9А(в): the schema enum is ADVISORY — re-validate; unknown → None.
+    confidence_raw = raw.get("extraction_confidence")
+    confidence = (
+        str(confidence_raw) if confidence_raw in _VALID_CONFIDENCE else None
+    )
+    ref_version_raw = raw.get("ref_version")
     return Parameter(
         name=str(raw.get("name", "")),
         value=str(raw.get("value", "")),
         unit=str(raw.get("unit", "")),
         reference=str(raw.get("reference", "")),
         flag=flag,
+        ref_version=str(ref_version_raw) if ref_version_raw else None,
+        extraction_confidence=confidence,  # type: ignore[arg-type]  # validated
+        needs_review=confidence == "low",  # CODE-derived, never a model arg
     )
 
 

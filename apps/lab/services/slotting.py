@@ -53,6 +53,8 @@ class SlottingInput:
     # None for photo/PDF — the gate below never fires, so the photo path is
     # unchanged.
     is_ultrasound: bool | None = None
+    # 1d §9А(в): CODE-supplied by record() from the registry lab name.
+    lab_source: str | None = None
 
 
 def is_complete(snapshot: LabSnapshot) -> bool:
@@ -148,6 +150,7 @@ def apply_slotting(
         slots[idx] = slot.model_copy(
             update={
                 "filled": True,
+                "lab_source": inp.lab_source,
                 "stale": stale,
                 "file_id": inp.file_id,
                 "form_date": inp.form_date,

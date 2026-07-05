@@ -43,6 +43,9 @@ async def _make_service(
         unit="мкМЕ/мл",
         reference="0.4–4.0",
         flag="above",
+        ref_version="DiaLab-2026",
+        extraction_confidence="low",
+        needs_review=True,
     )
     slots = [
         s.model_copy(
@@ -99,6 +102,10 @@ async def test_mark_collected_passes_deviations(
             "unit": "мкМЕ/мл",
             "reference": "0.4–4.0",
             "flag": "above",
+            # Task 17: §9А(в) provenance rides the manager-facing payload too.
+            "ref_version": "DiaLab-2026",
+            "extraction_confidence": "low",
+            "needs_review": True,
         }
     ]
 
