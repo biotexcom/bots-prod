@@ -39,9 +39,11 @@ class LabProvider(Provider):
         return LabPartnersRepository(pool)
 
     @provide(scope=Scope.REQUEST)
-    def lab_dispatcher(self, send_service: SendService) -> LabDispatcher:
+    def lab_dispatcher(
+        self, send_service: SendService, board_service: BoardService
+    ) -> LabDispatcher:
         # The lab-side implementation of the ONLY potential→lab seam (§4.10).
-        return SendServiceLabDispatcher(send_service)
+        return SendServiceLabDispatcher(send_service, board_service=board_service)
 
     @provide(scope=Scope.APP)
     def topic_service(self, bot: Bot, redis: Redis) -> TopicService:
@@ -77,9 +79,14 @@ class LabProvider(Provider):
         topic_service: TopicService,
         bot: Bot,
         registry: dict[int, LabConfig],
+        partners: LabPartnersRepository,
     ) -> BoardService:
         return BoardService(
-            repo=repo, topic_service=topic_service, bot=bot, registry=registry
+            repo=repo,
+            topic_service=topic_service,
+            bot=bot,
+            registry=registry,
+            partners=partners,
         )
 
     @provide(scope=Scope.REQUEST)

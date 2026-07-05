@@ -16,6 +16,8 @@ class LabRow:
     id: int
     name: str
     address: str | None
+    # 1d C18: the LABS block tells the brain the translation target.
+    language: str = "uz"
 
 
 class LabPartnersReader:
@@ -27,9 +29,17 @@ class LabPartnersReader:
     async def active_labs(self) -> list[LabRow]:
         rows = await self._pool.fetch(
             """
-            SELECT id, name, address FROM call_bot.lab_partners
+            SELECT id, name, address, language FROM call_bot.lab_partners
             WHERE is_active
             ORDER BY id
             """
         )
-        return [LabRow(id=r["id"], name=r["name"], address=r["address"]) for r in rows]
+        return [
+            LabRow(
+                id=r["id"],
+                name=r["name"],
+                address=r["address"],
+                language=r["language"],
+            )
+            for r in rows
+        ]

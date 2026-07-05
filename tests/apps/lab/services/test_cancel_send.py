@@ -1,0 +1,112 @@
+"""SendService.cancel_send (1d №6 infra): idempotent, loud, per-reason board
+caption, live-topic delete — the reschedule/close write half."""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+from unittest.mock import AsyncMock
+
+import structlog
+from aiogram import Bot
+
+from apps.lab.config import LabConfig
+from apps.lab.models.send import LabSend
+from apps.lab.repositories.lab_repo import LabRepository
+from apps.lab.services.send_service import SendService
+from libs.topics.topic_service import TopicService
+
+LAB_ID = 7
+GROUP_ID = -1001234567890
+
+
+def _registry() -> dict[int, LabConfig]:
+    return {
+        LAB_ID: LabConfig(
+            lab_id=LAB_ID,
+            name="Lab",
+            group_id=GROUP_ID,
+            board_topic_id=2,
+            panel="surrogate",
+        )
+    }
+
+
+def _service(repo: LabRepository, bot: Bot, topics: TopicService) -> SendService:
+    return SendService(
+        repo=repo, bot=bot, registry=_registry(), topic_service=topics
+    )
+
+
+async def test_cancel_send_marks_and_repaints(
+    make_lab_send: Callable[..., LabSend],
+) -> None:
+    repo = AsyncMock(spec=LabRepository)
+    repo.get.return_value = make_lab_send(
+        send_id=5, lab_id=LAB_ID, status="announced", board_message_id=100
+    )
+    bot = AsyncMock(spec=Bot)
+    topics = AsyncMock(spec=TopicService)
+    svc = _service(repo, bot, topics)
+
+    await svc.cancel_send(5, reason="rescheduled")
+
+    repo.mark_cancelled.assert_awaited_once_with(
+        5, reason="rescheduled", created_by=0
+    )
+    kwargs = bot.edit_message_caption.await_args.kwargs
+    assert kwargs["chat_id"] == GROUP_ID
+    assert kwargs["message_id"] == 100
+    assert "Ko'chirildi" in kwargs["caption"]  # per-reason UZ word (force_uz)
+    assert kwargs["reply_markup"] is None  # keyboard removed
+
+
+async def test_cancel_send_close_reason_caption(
+    make_lab_send: Callable[..., LabSend],
+) -> None:
+    repo = AsyncMock(spec=LabRepository)
+    repo.get.return_value = make_lab_send(
+        send_id=5, lab_id=LAB_ID, status="announced", board_message_id=100
+    )
+    bot = AsyncMock(spec=Bot)
+    svc = _service(repo, bot, AsyncMock(spec=TopicService))
+
+    await svc.cancel_send(5, reason="closed_by_manager")
+
+    assert "Bekor qilindi" in bot.edit_message_caption.await_args.kwargs["caption"]
+
+
+async def test_cancel_send_idempotent(
+    make_lab_send: Callable[..., LabSend],
+) -> None:
+    repo = AsyncMock(spec=LabRepository)
+    repo.get.return_value = make_lab_send(
+        send_id=5, lab_id=LAB_ID, status="cancelled"
+    )
+    bot = AsyncMock(spec=Bot)
+    svc = _service(repo, bot, AsyncMock(spec=TopicService))
+
+    with structlog.testing.capture_logs() as logs:
+        await svc.cancel_send(5, reason="rescheduled")  # no-op, no crash
+
+    repo.mark_cancelled.assert_not_awaited()
+    bot.edit_message_caption.assert_not_awaited()
+    assert any(e["event"] == "lab_send_cancel_noop" for e in logs)
+
+
+async def test_cancel_deletes_live_topic(
+    make_lab_send: Callable[..., LabSend],
+) -> None:
+    repo = AsyncMock(spec=LabRepository)
+    repo.get.return_value = make_lab_send(
+        send_id=5, lab_id=LAB_ID, status="arrived", topic_thread_id=42
+    )
+    bot = AsyncMock(spec=Bot)
+    topics = AsyncMock(spec=TopicService)
+    topics.delete_topic.return_value = True
+    svc = _service(repo, bot, topics)
+
+    await svc.cancel_send(5, reason="rescheduled")
+
+    topics.delete_topic.assert_awaited_once_with(group_id=GROUP_ID, thread_id=42)
+    topics.forget_thread.assert_awaited_once_with(group_id=GROUP_ID, key="send:5")
+    repo.mark_topic_swept.assert_awaited_once_with(5)

@@ -19,6 +19,9 @@ class LabSendStatus(StrEnum):
     ANNOUNCED = "announced"
     ARRIVED = "arrived"
     NO_SHOW = "no_show"
+    # 1d №6: cancelled by the manager side (reschedule re-dispatch or a
+    # reasoned close) — terminal like NO_SHOW. Plain-text column, no DDL (C2).
+    CANCELLED = "cancelled"
 
 
 class LabEventType(StrEnum):
@@ -35,6 +38,8 @@ class LabEventType(StrEnum):
     ANALYSIS_REJECTED = "analysis_rejected"
     FILE_QUEUED = "file_queued"
     COLLECTED = "collected"
+    # 1d №6: the audit row behind LabSendStatus.CANCELLED (payload: reason).
+    CANCELLED = "cancelled"
 
 
 class Freshness(StrEnum):

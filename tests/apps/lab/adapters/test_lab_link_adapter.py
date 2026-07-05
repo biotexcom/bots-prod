@@ -51,3 +51,29 @@ async def test_adapter_default_note() -> None:
     )
     assert svc.create_send.await_args.kwargs["note_uz"] == ""
     assert svc.create_send.await_args.kwargs["program"] is LabProgram.DONOR
+
+
+# ---- 1d Task 10: cancel_send + deliver conformance ---------------------------
+
+
+async def test_adapter_cancel_send_forwards() -> None:
+    svc = AsyncMock(spec=SendService)
+    dispatcher: LabDispatcher = SendServiceLabDispatcher(svc)
+    await dispatcher.cancel_send(5, reason="rescheduled")
+    svc.cancel_send.assert_awaited_once_with(5, reason="rescheduled")
+
+
+async def test_adapter_deliver_forwards_to_board() -> None:
+    from apps.lab.services.board_service import BoardService
+
+    svc = AsyncMock(spec=SendService)
+    board = AsyncMock(spec=BoardService)
+    board.deliver_message.return_value = 901
+    dispatcher = SendServiceLabDispatcher(svc, board_service=board)
+    msg_id = await dispatcher.deliver(
+        lab_id=7, send_id=5, text_uz="Savol?", files=[("f", "photo")]
+    )
+    assert msg_id == 901
+    board.deliver_message.assert_awaited_once_with(
+        lab_id=7, send_id=5, text_uz="Savol?", files=[("f", "photo")]
+    )

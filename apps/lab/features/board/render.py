@@ -34,6 +34,7 @@ def topic_title(send: LabSend) -> str:
     prefix = {
         LabSendStatus.ARRIVED: "✅ ",
         LabSendStatus.NO_SHOW: "❌ ",
+        LabSendStatus.CANCELLED: "❌ ",
         LabSendStatus.ANNOUNCED: "",
     }[send.status]
     return (
@@ -66,6 +67,12 @@ def base_caption(send: LabSend) -> str:
         )
     if send.status is LabSendStatus.NO_SHOW:
         return BoardTemplates.card_line(emoji, BoardTemplates.not_came(), date)
+    if send.status is LabSendStatus.CANCELLED:
+        # Generic repaint fallback — the per-reason word is written by
+        # SendService.cancel_send at cancel time (1d №6).
+        return BoardTemplates.card_line(
+            emoji, BoardTemplates.cancelled_by_manager(), date
+        )
     return BoardTemplates.card_line(emoji, f"📅 {date}", BoardTemplates.waiting())
 
 

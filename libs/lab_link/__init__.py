@@ -27,6 +27,15 @@ class LabDispatcher(Protocol):
         appointment_date: date,
         note_uz: str = "",
     ) -> int: ...
+    async def cancel_send(self, send_id: int, *, reason: str) -> None: ...
+    async def deliver(
+        self,
+        *,
+        lab_id: int,
+        send_id: int | None,
+        text_uz: str,
+        files: list[tuple[str, str]],  # (file_id, "photo" | "document")
+    ) -> int: ...  # the posted topic message_id — the C12 Q↔A anchor
 
 
 class CandidateLabSink(Protocol):

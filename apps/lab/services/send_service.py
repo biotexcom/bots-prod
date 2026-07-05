@@ -22,8 +22,16 @@ from aiogram.exceptions import (
 from structlog.contextvars import bound_contextvars
 
 from apps.lab.config import LabConfig
-from apps.lab.features.board.render import caption, force_uz, keyboard, topic_title
-from apps.lab.models.enums import LabEventType, LabProgram
+from apps.lab.features.board.render import (
+    caption,
+    force_uz,
+    keyboard,
+    program_emoji,
+    topic_title,
+)
+from apps.lab.features.board.templates import BoardTemplates
+from apps.lab.models.enums import LabEventType, LabProgram, LabSendStatus
+from libs.core.date_format import format_day_month
 from apps.lab.models.send import LabSend
 from apps.lab.models.snapshot import build_initial_snapshot
 from apps.lab.repositories.lab_repo import LabRepository
@@ -174,6 +182,59 @@ class SendService:
                 ),
             )
         logger.info("lab_no_show_completed", send_id=send_id)
+
+    async def cancel_send(self, send_id: int, *, reason: str) -> None:
+        """1d №6: cancel a send (reschedule re-dispatch / reasoned close) —
+        idempotent + loud. The board caption flips to the per-reason word,
+        the keyboard dies, a live topic is deleted (the mark_no_show pattern
+        verbatim)."""
+        logger.info("lab_send_cancelled_started", send_id=send_id, reason=reason)
+        send = await self._repo.get(send_id)
+        assert send is not None
+        if send.status is LabSendStatus.CANCELLED:
+            logger.info("lab_send_cancel_noop", send_id=send_id)
+            return
+        cfg = self._registry[send.lab_id]
+        await self._repo.mark_cancelled(send_id, reason=reason, created_by=0)
+        if send.topic_thread_id is not None:
+            ok = await self._topics.delete_topic(
+                group_id=cfg.group_id, thread_id=send.topic_thread_id
+            )
+            if ok:
+                await self._topics.forget_thread(
+                    group_id=cfg.group_id, key=f"send:{send_id}"
+                )
+                await self._repo.mark_topic_swept(send_id)
+        if send.board_message_id is not None:
+            force_uz()
+            word = (
+                BoardTemplates.cancelled_rescheduled()
+                if reason == "rescheduled"
+                else BoardTemplates.cancelled_by_manager()
+            )
+            body = BoardTemplates.card_line(
+                program_emoji(send.program),
+                word,
+                format_day_month(send.created_at.date()),
+            )
+            try:
+                await self._bot.edit_message_caption(
+                    chat_id=cfg.group_id,
+                    message_id=send.board_message_id,
+                    caption=body,
+                    reply_markup=None,
+                )
+            except (
+                TelegramBadRequest,
+                TelegramNotFound,
+                TelegramForbiddenError,
+            ) as exc:
+                # The DB transition already landed — a lost repaint is
+                # non-fatal (the base_caption CANCELLED branch self-heals).
+                logger.warning("lab_board_edit_failed", error=exc.message)
+        logger.info(
+            "lab_send_cancelled_completed", send_id=send_id, reason=reason
+        )
 
     async def _edit_board_card(
         self, group_id: int, send: LabSend, *, has_topic: bool = False

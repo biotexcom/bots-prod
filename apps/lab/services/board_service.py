@@ -25,6 +25,7 @@ from apps.lab.features.board.render import (
     topic_title,
 )
 from apps.lab.models.enums import LabEventType, LabSendStatus
+from apps.lab.repositories.lab_partners_repo import LabPartnersRepository
 from apps.lab.repositories.lab_repo import LabRepository
 from libs.topics.topic_service import TopicService
 
@@ -36,7 +37,7 @@ _SUPERGROUP_OFFSET = 10**12
 
 
 class BoardService:
-    __slots__ = ("_bot", "_registry", "_repo", "_topics")
+    __slots__ = ("_bot", "_partners", "_registry", "_repo", "_topics")
 
     def __init__(
         self,
@@ -45,11 +46,78 @@ class BoardService:
         topic_service: TopicService,
         bot: Bot,
         registry: dict[int, LabConfig],
+        partners: LabPartnersRepository | None = None,
     ) -> None:
         self._repo = repo
         self._topics = topic_service
         self._bot = bot
         self._registry = registry
+        # 1d C3: persists the on-demand general topic; optional so the 1c
+        # fixtures stay valid (deliver to a general topic then requires it).
+        self._partners = partners
+
+    async def deliver_message(
+        self,
+        *,
+        lab_id: int,
+        send_id: int | None,
+        text_uz: str,
+        files: list[tuple[str, str]],
+    ) -> int:
+        """1d №6b: post a manager message (already name-prefixed by the
+        caller) into the girl's topic (`send_id` set) or the lab's general
+        «❓ Общие вопросы» topic. Media ride by their captured KIND — a photo
+        file_id cannot ride sendDocument. Returns the TEXT message id (the
+        C12 Q↔A pairing anchor)."""
+        logger.info(
+            "lab_deliver_started", lab_id=lab_id, send_id=send_id
+        )
+        cfg = self._registry[lab_id]
+        if send_id is not None:
+            thread_id = await self.open_topic(send_id, operator_id=0)
+        else:
+            thread_id = await self._ensure_general_topic(cfg)
+        for file_id, kind in files:
+            if kind == "photo":
+                await self._bot.send_photo(
+                    chat_id=cfg.group_id,
+                    photo=file_id,
+                    message_thread_id=thread_id,
+                )
+            else:
+                await self._bot.send_document(
+                    chat_id=cfg.group_id,
+                    document=file_id,
+                    message_thread_id=thread_id,
+                )
+        msg = await self._bot.send_message(
+            chat_id=cfg.group_id,
+            message_thread_id=thread_id,
+            text=text_uz,
+            parse_mode=None,
+        )
+        logger.info(
+            "lab_deliver_completed",
+            lab_id=lab_id,
+            send_id=send_id,
+            message_id=msg.message_id,
+        )
+        return int(msg.message_id)
+
+    async def _ensure_general_topic(self, cfg: LabConfig) -> int:
+        if cfg.general_topic_id is not None:
+            return cfg.general_topic_id
+        thread_id = await self._topics.ensure_personal_topic(
+            group_id=cfg.group_id,
+            key=f"lab_general:{cfg.lab_id}",
+            name="❓ Общие вопросы",
+        )
+        if self._partners is not None:
+            # Persisted so a message in this thread reverse-resolves as
+            # "general" after a Redis flush (C3); the frozen registry keeps
+            # None until restart — the Redis key serves the same run.
+            await self._partners.set_general_topic_id(cfg.lab_id, thread_id)
+        return thread_id
 
     async def open_topic(self, send_id: int, *, operator_id: int) -> int:
         """Ensure the personal topic exists (create / rebuild) and return its id."""

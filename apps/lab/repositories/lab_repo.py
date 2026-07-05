@@ -121,6 +121,26 @@ class LabRepository:
             created_by=created_by,
         )
 
+    async def mark_cancelled(
+        self, send_id: int, *, reason: str, created_by: int
+    ) -> None:
+        """1d №6: status→cancelled + the reasoned audit row, ONE txn (the
+        shipped _transition pattern with a payload)."""
+        async with self._pool.acquire() as conn, conn.transaction():
+            await conn.execute(
+                "UPDATE call_bot.lab_sends "
+                "SET status=$2, last_activity_at=now() WHERE id=$1",
+                send_id,
+                LabSendStatus.CANCELLED.value,
+            )
+            await self._insert_event(
+                conn,
+                send_id=send_id,
+                event_type=LabEventType.CANCELLED,
+                created_by=created_by,
+                payload={"reason": reason},
+            )
+
     async def set_topic_thread(
         self, send_id: int, thread_id: int, *, restored: bool, created_by: int
     ) -> None:

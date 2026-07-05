@@ -19,6 +19,8 @@ class LabPartner:
     board_topic_id: int
     panel: str
     is_active: bool
+    # 1d C3: the persisted «❓ Общие вопросы» topic (mig call_bot/020).
+    general_topic_id: int | None = None
 
 
 class LabPartnersRepository:
@@ -31,13 +33,22 @@ class LabPartnersRepository:
         rows = await self._pool.fetch(
             """
             SELECT id, name, address, language, group_id, board_topic_id,
-                   panel, is_active
+                   panel, is_active, general_topic_id
             FROM call_bot.lab_partners
             WHERE is_active
             ORDER BY id
             """
         )
         return [LabPartner(**dict(r)) for r in rows]
+
+    async def set_general_topic_id(self, lab_id: int, topic_id: int) -> None:
+        """Persist the on-demand-created general topic (1d C3) — survives a
+        Redis flush; the startup registry snapshot re-reads it."""
+        await self._pool.execute(
+            "UPDATE call_bot.lab_partners SET general_topic_id=$2 WHERE id=$1",
+            lab_id,
+            topic_id,
+        )
 
     async def is_operator(self, telegram_id: int, lab_id: int) -> bool:
         exists: bool = await self._pool.fetchval(

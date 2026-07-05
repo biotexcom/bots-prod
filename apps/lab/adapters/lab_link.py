@@ -9,15 +9,24 @@ from __future__ import annotations
 from datetime import date
 
 from apps.lab.models.enums import LabProgram
+from apps.lab.services.board_service import BoardService
 from apps.lab.services.send_service import SendService
 from libs.lab_link import LabLinkProgram
 
 
 class SendServiceLabDispatcher:
-    __slots__ = ("_send_service",)
+    __slots__ = ("_board_service", "_send_service")
 
-    def __init__(self, send_service: SendService) -> None:
+    def __init__(
+        self,
+        send_service: SendService,
+        *,
+        board_service: BoardService | None = None,
+    ) -> None:
         self._send_service = send_service
+        # 1d №6b: `deliver` posts through the board machinery; optional so
+        # 1c call sites/tests that never deliver stay valid.
+        self._board_service = board_service
 
     async def create_send(
         self,
@@ -38,4 +47,20 @@ class SendServiceLabDispatcher:
             contact_id=contact_id,
             appointment_date=appointment_date,
             note_uz=note_uz,
+        )
+
+    async def cancel_send(self, send_id: int, *, reason: str) -> None:
+        await self._send_service.cancel_send(send_id, reason=reason)
+
+    async def deliver(
+        self,
+        *,
+        lab_id: int,
+        send_id: int | None,
+        text_uz: str,
+        files: list[tuple[str, str]],
+    ) -> int:
+        assert self._board_service is not None, "deliver needs board_service"
+        return await self._board_service.deliver_message(
+            lab_id=lab_id, send_id=send_id, text_uz=text_uz, files=files
         )
