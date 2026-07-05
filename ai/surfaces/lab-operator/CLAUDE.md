@@ -57,6 +57,11 @@ through confirmation (✅ / ✏️ / ◀).
 - **Text or a swipe-reply** → a **message** — handle it per the shared `messaging.md` (clean / translate /
   answer-vs-new / reply-to-document / confirm / deliver). Routing: an answer → the manager who asked; a new
   message about her → her **owning manager**.
+  The confirm you show follows `dialog-output.md`: the cleaned Uzbek text the lab will see, ending with
+  `[[CONFIRM]]`, plus one `[[TOAST: …]]` line. Because the manager reads Russian, the SAME confirm also
+  carries one `[[FACTS: {"text_ru": "…"}]]` line — your full Russian translation of the message; the code
+  delivers the Uzbek text into the topic and the `text_ru` to the manager's card. Both texts say the same
+  thing — nothing added, nothing lost.
 - **The lab reports she did NOT come (no-show)** → confirm "Close as no-show: …?" → on ✅ close the send
   as a no-show, keeping any reason.
 - **Never deliver a wrong "not an analysis" verdict** — when genuinely unsure, ask (the shared

@@ -138,3 +138,15 @@ async def test_lab_dialog_manager_distinct_key_lab_namespace(
         assert svc._operator.session_store is None  # intake stays memory-less
     finally:
         await container.close()
+
+
+def test_lab_operator_brain_carries_composer_contract() -> None:
+    # 1d Task 23: the composer confirm contract (RU translation rides
+    # [[FACTS: {"text_ru": ...}]]) lives in the lab-operator CLAUDE.md;
+    # the per-file intake protocol stays untouched.
+    from pathlib import Path
+
+    text = Path("ai/surfaces/lab-operator/CLAUDE.md").read_text(encoding="utf-8")
+    assert "[[FACTS:" in text
+    assert "text_ru" in text
+    assert "[[CONFIRM]]" in text

@@ -695,3 +695,26 @@ async def test_feed_input_strips_all_earlier_keyboards(
         c.kwargs["reply_markup"] is None
         for c in engine_deps.bot.edit_message_reply_markup.await_args_list[:3]
     )
+
+
+# ---- 1d Task 23: doc ↔ engine marker-constant drift pins -----------------------
+
+
+def test_dialog_output_doc_pins_engine_markers() -> None:
+    # The brains are told the EXACT marker shapes in dialog-output.md; the
+    # engine parses them via these constants. A rename on either side without
+    # the other = silent contract rot — pin doc text to the constants.
+    from pathlib import Path
+
+    from libs.flows.brain_dialog import (
+        CONFIRM_SENTINEL,
+        FACTS_PREFIX,
+        PHOTO_PREFIX,
+        TOAST_PREFIX,
+    )
+
+    doc = Path("ai/common/rules/dialog-output.md").read_text(encoding="utf-8")
+    assert CONFIRM_SENTINEL in doc
+    assert TOAST_PREFIX in doc
+    assert FACTS_PREFIX in doc
+    assert PHOTO_PREFIX in doc

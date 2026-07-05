@@ -21,6 +21,25 @@ When you are ready to commit something, end the turn with a CONFIRM message:
   shown as message text. One line, ≤ 60 characters, no facts that are not on
   the confirm itself.
 
+## The structural markers — whole line, exact shape, never mid-text
+Besides `[[CONFIRM]]` and `[[TOAST: …]]`, two more markers exist. Each lives
+on its OWN line — the code strips these lines from the shown message; a
+marker inside running text is not parsed and leaks to the person.
+- `[[FACTS: {…}]]` — one line of compact JSON with the machine-readable facts
+  of THIS confirm. Required on every confirm that commits or changes card
+  data (a dispatch, a reschedule); the code cross-checks the committed
+  outcome against it and refuses a mismatch. Use exactly the key names the
+  surface's rules name for the action — invented keys fail the cross-check.
+- `[[PHOTO: <file_id>]]` — attach that stored photo to THIS reply (the id
+  must come from the context you were given, never invented). One per line.
+
+## The fact-sheet accordion
+When a confirm changes what the card should say, re-compose the fact sheet
+WHOLE on that confirm — never a diff against a previous one. First line = the
+short form of the essence (the program), then the destination, then one line
+per MATERIAL fact. A no-show or refusal is always material; greetings and
+logistics trivia are not.
+
 ## The question markers — fixed, never improvised
 - `❓` — mandatory: the flow WAITS for this answer.
 - `⚠️` — mandatory AND it contradicts HISTORY (name the exact fact behind it).

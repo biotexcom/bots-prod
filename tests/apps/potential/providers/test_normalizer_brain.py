@@ -115,3 +115,25 @@ async def test_both_providers_attach_conductor_and_dialog_output(
         assert "[[CONFIRM]]" in mgr._system_prompt  # dialog-output contract
         assert "[[TOAST:" in mgr._system_prompt  # the instant-✅-toast line
         await container.close()
+
+
+def test_producer_rules_carry_1d_contracts() -> None:
+    # 1d Task 23: D5b conduct + fact-sheet + FACTS duty + identity
+    # confrontation + unread-first — pinned on the rules FILE the manager
+    # loads (8-producer.md rides the brain bundle).
+    from pathlib import Path
+
+    text = Path(
+        "ai/surfaces/potential-normalizer/.claude/rules/8-producer.md"
+    ).read_text(encoding="utf-8")
+    for needle in (
+        "reschedule_send",
+        "close_send",
+        "deliver_to_topic",
+        "mark_messages_seen",
+        "record_identity_pending",
+        "[[FACTS:",
+        "[[PHOTO:",
+        "fact-sheet",
+    ):
+        assert needle in text, needle
