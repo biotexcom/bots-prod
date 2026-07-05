@@ -154,8 +154,13 @@ skills, not plan-reading skills); `tighten-types`/`try-except` — Execute-time 
   «Always present on a dispatch» → the gate is REMOVED (show whenever non-empty).
 - **C9.** Idle 🔴: PROVEN by probe — today `closed_reason_code="lab_no_show"` renders
   `💤 ❌ 🧪` → Task 8 turns exactly that case 🔴 (doctor-style exception extension).
-- **C10.** `compute_card_mode` signature gains the contact: exactly ONE production call
-  site (`fold.py:90`) + 2 test files (grepped) — enumerated in Task 16.
+- **C10 (revised at the owner re-check 2026-07-05).** `compute_card_mode` gains an
+  OPTIONAL `age: int | None = None` kwarg, NOT a required `contact` — the shared
+  `fold_card_states` is also fed by `build_candidate_row(ContactRow)` which carries no
+  age/DOB (verified `list_page.py:28`); the card service supplies
+  `age=display_age(contact)`, the list path leaves None (AGE_STOP is a CARD mode,
+  §D-4.13). One forward site (`fold.py:90`) + one supply site (`card_service.py`);
+  existing 3-arg calls stay valid. Details in Task 16.
 - **C11.** AGE_STOP blocks Передать too (owner: only Архив): `handle_pot_card_action`
   gains an AGE_STOP arm covering `_TRACK_ACTIONS` ∪ {`TRANSFER`}; archive/return buttons
   stay live. Врач-2 red + the `on_doctor_2nd_stage` popup arm BOTH switch from
@@ -228,8 +233,12 @@ skills, not plan-reading skills); `tighten-types`/`try-except` — Execute-time 
   `candidate_events.contact_id` is `NOT NULL` (database.md §18) — a girl-less message
   has no event home. 1г resolution: general-topic Q&A is DELIVER-ONLY (Task 15
   boundary); the girl-topic loop is untouched and §D-1's success criteria hold. The
-  divergence is listed in the hand-off's «⚠️ Owner — proposals» block (options there:
-  accept the boundary / a lab-side general-Q&A table in Conveyor-2).
+  divergence is listed in the hand-off's «⚠️ Owner — proposals» block.
+  **OWNER DECIDED 2026-07-05: boundary ACCEPTED** — the full general-Q&A route
+  (partner messages without a girl: storage + manager routing + read-markers) is a
+  REQUIRED design input of Conveyor-2 (built once for doctor AND lab; recorded in the
+  backlog's Конвейер-2 row). Escape hatch: if LAB acceptance shows general questions
+  are frequent, pull it forward as a small standalone phase before the doctor.
 
 ## Task graph
 
@@ -371,9 +380,13 @@ async def test_send_to_lab_refuses_unconfirmed(ctx_factory) -> None:
 **Files:**
 - Modify: `libs/flows/brain_dialog.py` (marker split fns; photo send; FACTS stash)
 - Modify: `libs/llm/mcp/registry.py` (`ToolSignals.photo_file_ids`)
+- Modify: `apps/potential/services/producer_outcome.py` (`ConfirmOutcome.sent_payload:
+  dict[str, Any] | None = None` — `outcome()` returns the newest `SENT_TO_LAB` event's
+  payload when `sent` is True; THIS task owns the field, Task 11 only adds arms)
 - Modify: `apps/potential/features/potential_pipeline/handlers/track_b/producer_dialog.py`
   (persist whitelist; FACTS cross-check in `_on_success` path)
 - Test: `tests/libs/flows/test_brain_dialog.py`,
+  `tests/apps/potential/services/test_producer_outcome.py` (sent_payload),
   `tests/apps/potential/features/potential_pipeline/handlers/track_b/test_producer_dialog.py`
 
 **Interfaces (produces):**
@@ -398,9 +411,9 @@ def split_photo_line(text: str) -> tuple[str, str | None]: ...   # file_id
   cannot see the turn end — instead the ENGINE persists: at the end of a successful turn,
   `if tool_context.signals.photo_file_ids: update_data(identity_photo_ids=[…existing,
   …new])` (engine-side — it already owns the FSM ledger).
-- Producer adapter `on_confirm._on_success`: when `outcome.sent` — fetch the newest
-  `SENT_TO_LAB` event (already re-read by `ProducerOutcomeService.outcome`; expose it —
-  see Task 11 interface `ConfirmOutcome.sent_payload: dict | None`), parse FSM
+- Producer adapter `on_confirm._on_success`: when `outcome.sent` — take the newest
+  `SENT_TO_LAB` payload from `ConfirmOutcome.sent_payload` (added by THIS task — the
+  events are already re-read inside `ProducerOutcomeService.outcome`), parse FSM
   `confirm_facts` JSON and compare keys `appointment_date`/`lab_id`/`program`; mismatch
   OR `confirm_facts is None` → `logger.error("brain_dialog_outcome_mismatch",
   facts=…, payload_slice=…)` + send bilingual banner
@@ -476,7 +489,11 @@ Fold branches (`compute_analyses`), all `send_id`-anchored (§D-4.2, archive D8#
 - `ANALYSES_COLLECTED`: ACTIVE + match → CLOSED_SUCCESS, `closed_at=collected_on`,
   `submitted_at=collected_on`, `deviations=_parse_deviations(p.get("deviations"))`
   (malformed entry skipped with `deviation_payload_malformed` warning — C22),
-  `closed_event_id=ev.id`, chain reset, `appointment_event_id=None`; `full_*` carried.
+  `closed_event_id=ev.id`, chain reset, `appointment_event_id=None`; `full_*` carried;
+  **`send_id` KEPT on the closed state** (Task 8's clean-panel render arm keys on
+  `send_id is not None` to tell a lab-collected close from a legacy manual one; a fresh
+  `AnalysesState(...)` construction that drops it silently kills the
+  «✅ Отклонений не обнаружено…» line — test-pinned).
 - `LAB_NO_SHOW`: ACTIVE + match → CLOSED_NEGATIVE,
   `closed_reason_code=ReasonCode.LAB_NO_SHOW.value`, `closed_at=on_date`,
   `full_ru`/`full_uz` = `""` (the render supplies the bare-fact line — Task 8; the lab
@@ -844,9 +861,11 @@ ALTER TABLE call_bot.lab_partners
 - `SendService.cancel_send(send_id, *, reason)`: idempotent (already-cancelled → no-op
   + `lab_send_cancel_noop` info); `repo.mark_cancelled(send_id, reason, created_by=0)`
   (status→`cancelled` + `lab_events` row `{"event_type": "cancelled", payload
-  {"reason"}}` in ONE txn — the shipped `_transition` pattern); board card edits to
-  «Перенесено» caption + empty keyboard; live topic → `topics.delete_topic` +
-  `forget_thread` + `mark_topic_swept` (the mark_no_show pattern verbatim).
+  {"reason"}}` in ONE txn — the shipped `_transition` pattern); board card caption BY
+  REASON (owner re-check fix): `reason="rescheduled"` → «Перенесено»,
+  `reason="closed_by_manager"` → «Отменено» (UZ strings via the board templates +
+  `force_uz`, one `_t` pair each) + empty keyboard; live topic → `topics.delete_topic`
+  + `forget_thread` + `mark_topic_swept` (the mark_no_show pattern verbatim).
 - `BoardService.deliver_message(*, lab_id, send_id, text_uz, files) -> int`:
   `send_id` set → `open_topic(send_id, operator_id=0)` (create/rebuild machinery
   reused) then `bot.send_message(chat_id=cfg.group_id, message_thread_id=thread,
@@ -910,8 +929,7 @@ reuses shipped SET-NX machinery.
   business_today().isoformat(), "supersedes_send_id": state.send_id, "full_ru", 
   "full_uz"}` — the Task 4 fold accepts both the live-chain and the after-red path.
 - `ProducerOutcomeService.outcome`: arms += new `ACTION_CANCELLED` /
-  `IDENTITY_CHECK_PENDING` (C15); when `sent` — also return the newest SENT_TO_LAB
-  payload as `sent_payload` (Task 3 consumes).
+  `IDENTITY_CHECK_PENDING` (C15). (`sent_payload` already exists — Task 3 added it.)
 - Age gate: BOTH tools call the Task 16 `_age_blocked` program gate (reschedule
   re-dispatches — surrogate>40 must refuse here too; §D-4.13 names the three dispatch
   writers incl. `reschedule_send`).
@@ -1183,7 +1201,9 @@ rollback = drop the feature package (router auto-discovery).
   (`SURROGATE_AGE_MAX_INCLUSIVE: Final[int] = 40`)
 - Modify: `apps/potential/models/enums.py` (`CardMode.AGE_STOP = "age_stop"`)
 - Modify: `apps/potential/services/track_state/card_mode.py` (signature + arm),
-  `apps/potential/services/track_state/fold.py:90` (pass contact)
+  `apps/potential/services/track_state/fold.py` (`fold_card_states` gains the optional
+  `age` kwarg, forwarded at line 90), `apps/potential/services/card_service.py`
+  (passes `age=display_age(contact)` — the card service holds the full `Contact`)
 - Modify: `apps/potential/mcp_producer_tools.py` (`_age_blocked(program, dob, anketa_age)`
   used by `send_to_lab`/`set_switch_program`/`reschedule_send`)
 - Modify: `apps/potential/features/potential_pipeline/handlers/card.py`
@@ -1204,13 +1224,23 @@ def compute_card_mode(
     tracks: _Tracks,
     final: FinalState | None,
     *,
-    contact: Contact,
+    age: int | None = None,   # display-age; None = age arm off
 ) -> CardMode:
     # order: IN_PROGRAM → REJECTED → AGE_STOP → OTHER_ACTIVE → NORMAL
 ```
 
-- AGE_STOP arm: `(a := display_age(contact)) is not None and a >
-  SURROGATE_AGE_MAX_INCLUSIVE` (REJECTED precedence prevents flapping — §D-5.11).
+- **Owner re-check fix (this session): the shared fold has NO contact.**
+  `fold_card_states(events, *, now)` is called by BOTH the card service (full
+  `Contact` available) and `build_candidate_row` (only `ContactRow` —
+  id/name/pipeline_added_at/program_type, verified `list_page.py:28` +
+  `contact_potential_repo.py:52`). Therefore the age arm rides an OPTIONAL kwarg:
+  `fold_card_states(events, *, now, age: int | None = None)` forwards it;
+  `TraineeCardService.fetch_card` passes `age=display_age(contact)`;
+  `build_candidate_row` leaves the default → LIST rows keep today's modes (AGE_STOP is
+  a CARD mode per §D-4.13 — popups/keyboard live on the card; the list needs nothing).
+  Bonus: the existing 3-arg test calls stay valid (kwarg default), only NEW cases added.
+- AGE_STOP arm: `age is not None and age > SURROGATE_AGE_MAX_INCLUSIVE`
+  (REJECTED precedence prevents flapping — §D-5.11).
 - Tool gate: ANY program refused when `display_age`-equivalent (passport DOB via
   `age_from_dob`, else anketa) `> 40` → `refused: программы недоступны — ей {age}`;
   donor programs keep the existing `> 31` gate (unchanged).
@@ -1218,11 +1248,14 @@ def compute_card_mode(
   {CardAction.TRANSFER})` → `popup_age_stop(display_age(card.contact))`
   («Ей {age} — программы недоступны» / UZ). Keyboard: in AGE_STOP render track/DIF/
   flight/transfer buttons `style="danger"`; archive + return + back + edit stay normal.
-- Call-site updates (C10): `fold.py:90` + the 2 test files + scenario test — enumerated;
-  no other production caller (grep-proven).
+- Call-site updates (C10, revised by the owner re-check): production =
+  `fold.py:90` (forward) + `card_service.py` (supply); the 2 test files + scenario test
+  need NO edits (kwarg default keeps 3-arg calls valid); no other production caller
+  (grep-proven).
 
-- [ ] **Step 1: failing tests** — `test_age_stop_mode_over_40` (contact dob → 42 →
-  AGE_STOP; TypeError-red today), `test_rejected_precedence_over_age`,
+- [ ] **Step 1: failing tests** — `test_age_stop_mode_over_40`
+  (`compute_card_mode([], EMPTY_TRACKS, None, age=42)` → AGE_STOP; red today —
+  unexpected keyword), `test_age_none_keeps_normal`, `test_rejected_precedence_over_age`,
   `test_age_40_inclusive_allowed`, `test_send_to_lab_refuses_over_40_any_program`,
   `test_reschedule_refuses_over_40`, `test_popup_and_red_keyboard_age_stop`,
   `test_doctor2_style_uses_dob` (anketa 30 + dob→42 → danger; probe basis: today reads
@@ -1299,10 +1332,13 @@ class FileClassifier:
     def __init__(self, *, client: Client, model: str,
                  recorder: LlmUsageRecorder) -> None: ...
     async def classify(self, *, gs_uri: str, mime: str,
-                       contact_id: int | None,
-                       surface: Surface) -> FileCategory: ...
+                       contact_id: int | None) -> FileCategory: ...
+    # usage row fixed: surface=Surface.DOCUMENT_READER, purpose=CLASSIFY
 ```
 
+- `classify` records usage with `surface=Surface.DOCUMENT_READER` (owner re-check fix:
+  capture carries no brain surface — classification is a vision-eye call; the
+  `purpose="classify"` column is the analytics discriminator, never the surface).
 - Neutral prompt → JSON `{"category": "<passport|analysis_form|conclusion|
   ultrasound_video|receipt|screenshot|other>"}`; out-of-enum / parse-fail / blocked →
   `FileCategory.UNCLASSIFIED` + `logger.warning("file_classify_failed")` (F4 precedent
@@ -1806,3 +1842,15 @@ No orphan requirement; no orphan task (each row cites its design section).
   (dialog_key int — design staleness, code-cited in C4); F4 CONFIRMED → fixed
   (shared idempotent `register_content_rules` helper, `content_filter.py:57-71`
   idempotency verified).
+- [x] OWNER-RECHECK (2026-07-05, owner-requested full re-verify pass): 5 defects found
+  and fixed against re-read code — ① `compute_card_mode(contact)` impossible on the
+  list path (`ContactRow` has no age/DOB; `fold_card_states` is shared — re-read
+  `fold.py:76-142` + `contact_potential_repo.py:52`) → optional `age` kwarg, the card
+  service supplies it (C10 revised, Task 16 rewritten); ② the `ANALYSES_COLLECTED`
+  fold branch now explicitly KEEPS `send_id` (Task 8's clean-panel arm keys on it);
+  ③ `sent_payload` ownership moved into Task 3 (was consumed in Task 3 but defined in
+  the later Task 11 — dependency violation); ④ the cancelled board caption is
+  per-reason (Перенесено / Отменено); ⑤ the classifier usage row pinned to
+  `surface=DOCUMENT_READER` (capture carries no brain surface). C26 marked
+  owner-ACCEPTED; the general-Q&A full route recorded as a REQUIRED Conveyor-2 design
+  input (backlog Конвейер-2 row + hand-off proposals block).

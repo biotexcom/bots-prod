@@ -753,14 +753,16 @@ per «SCOPE of next step (1d · Execute)» above; deliverable = the plan's 25 ta
 commit per green task.
 
 **⚠️ Owner — proposals (from 1d Plan, 2026-07-05):**
-- **[MED — decide before/at 1d Post-work] General-topic Q&A is DELIVER-ONLY in 1г
+- **[DECIDED — owner accepted 2026-07-05] General-topic Q&A is DELIVER-ONLY in 1г
   (plan C26, Gemini F2).** Design §4.6/§4.7 imply a `LAB_MESSAGE` event for
   general-topic messages, but `candidate_events.contact_id` is `NOT NULL` — a girl-less
-  message has no event home. The plan ships: manager general question → posted to the
-  lab's «❓ Общие вопросы» topic; the lab's composed reply → posted INTO the topic
-  (clean UZ) but NO event, NO 💬 badge. Girl-topic Q&A gets the full loop. Options:
-  accept the boundary (recommended — §D-1 success criteria hold) / a lab-side
-  general-Q&A store in Conveyor-2 when doctor routing arrives.
+  message has no event home. 1г ships: manager general question → posted to the lab's
+  «❓ Общие вопросы» topic; the lab's composed reply → posted INTO the topic (clean UZ)
+  but NO event, NO 💬 badge; girl-topic Q&A gets the full loop. The full general route
+  (partner messages without a girl: storage + manager routing + read-markers) is now a
+  REQUIRED DESIGN INPUT of Conveyor-2 — built ONCE for doctor AND lab (recorded in the
+  backlog Конвейер-2 row). Escape hatch (owner-agreed): if LAB acceptance shows general
+  questions are frequent, pull it forward as a small standalone phase before the doctor.
 - **[reminder] timezone.md applied-sync row** lands at Execute (plan Task 25) and will
   be listed here as «applied-sync: …» per the CLAUDE.md standing exception.
 
