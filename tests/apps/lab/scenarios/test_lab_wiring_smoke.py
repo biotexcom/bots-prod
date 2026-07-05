@@ -11,6 +11,7 @@ from redis.asyncio import Redis
 from apps.lab.features import auto_discover as discover_lab_features
 from apps.lab.providers import get_all_providers as get_lab_providers
 from apps.lab.services.send_service import SendService
+from apps.potential.providers.lab_sink import LabSinkProvider
 from libs.core.config import LabBindingConfig, Settings
 from libs.files.capture import FileCaptureService
 from libs.providers import get_libs_providers
@@ -58,7 +59,10 @@ async def test_lab_providers_resolve_in_container(settings: Settings) -> None:
     # _Infra overrides the four infra deps that get_libs_providers would build
     # for real; lab providers ride on top.
     container = make_async_container(
-        _Infra(bound), ClaudePoolProvider(), *get_lab_providers()
+        _Infra(bound),
+        ClaudePoolProvider(),
+        LabSinkProvider(),  # C-Exec-4
+        *get_lab_providers(),
     )
     try:
         async with container() as rc:
@@ -80,7 +84,10 @@ async def test_discover_lab_features_returns_board_router(settings: Settings) ->
         }
     )
     container = make_async_container(
-        _Infra(bound), ClaudePoolProvider(), *get_lab_providers()
+        _Infra(bound),
+        ClaudePoolProvider(),
+        LabSinkProvider(),  # C-Exec-4
+        *get_lab_providers(),
     )
     try:
         routers = await discover_lab_features(container)

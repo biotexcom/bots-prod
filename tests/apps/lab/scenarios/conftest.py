@@ -28,6 +28,7 @@ from redis.asyncio import Redis
 from apps.call_bot.providers.manager import ManagerProvider
 from apps.lab.features import auto_discover as discover_lab
 from apps.lab.providers import get_all_providers as get_lab_providers
+from apps.potential.providers.lab_sink import LabSinkProvider
 from libs.core.config import Settings, get_settings
 from libs.providers import get_libs_providers
 from main import create_dp
@@ -125,6 +126,7 @@ async def lab_e2e_bot(
         container = make_async_container(
             *_filter_providers(get_libs_providers()),
             *get_lab_providers(),
+            LabSinkProvider(),  # C-Exec-4: the sink dep of Send/Intake services
             ManagerProvider(),
             infra,
         )

@@ -13,6 +13,7 @@ from apps.lab.providers import get_all_providers
 from apps.lab.services.board_service import BoardService
 from apps.lab.services.lab_intake_service import LabIntakeService
 from apps.lab.services.send_service import SendService
+from apps.potential.providers.lab_sink import LabSinkProvider
 from libs.core.config import Settings
 from libs.files.capture import FileCaptureService
 from libs.llm.engine.claude_process_manager import DENY_ALL_FS
@@ -50,7 +51,10 @@ class _TestInfra(Provider):
 
 async def test_container_resolves_lab_services(settings: Settings) -> None:
     container = make_async_container(
-        _TestInfra(settings), ClaudePoolProvider(), *get_all_providers()
+        _TestInfra(settings),
+        ClaudePoolProvider(),
+        LabSinkProvider(),  # C-Exec-4
+        *get_all_providers(),
     )
     try:
         # 1c §4.9: the registry is DB-backed — one lab_partners row via the
@@ -86,7 +90,10 @@ async def test_lab_intake_service_wires_operator_brain(settings: Settings) -> No
     # cannot catch that. Asserts brain-injection mode + the messaging common +
     # Read denied.
     container = make_async_container(
-        _TestInfra(settings), ClaudePoolProvider(), *get_all_providers()
+        _TestInfra(settings),
+        ClaudePoolProvider(),
+        LabSinkProvider(),  # C-Exec-4
+        *get_all_providers(),
     )
     try:
         pool = await container.get(asyncpg.Pool)

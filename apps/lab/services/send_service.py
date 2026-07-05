@@ -8,6 +8,7 @@ of truth; this service keeps the Telegram board card in sync with it.
 
 from __future__ import annotations
 
+from collections.abc import Awaitable
 from datetime import date
 from uuid import uuid4
 
@@ -26,14 +27,15 @@ from apps.lab.models.enums import LabEventType, LabProgram
 from apps.lab.models.send import LabSend
 from apps.lab.models.snapshot import build_initial_snapshot
 from apps.lab.repositories.lab_repo import LabRepository
-from libs.lab_link import LabNotLoadedError
+from libs.core.timezone import business_today
+from libs.lab_link import CandidateLabSink, LabNotLoadedError
 from libs.topics.topic_service import TopicService
 
 logger = structlog.get_logger(__name__)
 
 
 class SendService:
-    __slots__ = ("_bot", "_registry", "_repo", "_topics")
+    __slots__ = ("_bot", "_registry", "_repo", "_sink", "_topics")
 
     def __init__(
         self,
@@ -42,11 +44,22 @@ class SendService:
         bot: Bot,
         registry: dict[int, LabConfig],
         topic_service: TopicService,
+        sink: CandidateLabSink | None = None,
     ) -> None:
         self._repo = repo
         self._bot = bot
         self._registry = registry
         self._topics = topic_service
+        self._sink = sink
+
+    async def _report_milestone(self, send_id: int, call: Awaitable[None]) -> None:
+        """Await one sink call AFTER the lab's own transaction committed
+        (§D-4.1). ANY failure is logged loud + swallowed — the milestone is
+        replayable from lab_events and the lab UI must keep working."""
+        try:
+            await call
+        except Exception:
+            logger.exception("lab_sink_write_failed", send_id=send_id)
 
     async def create_send(
         self,
@@ -120,6 +133,15 @@ class SendService:
                 # The topic may have been swept between fetch and edit — the DB
                 # transition already landed, so a lost title repaint is non-fatal.
                 logger.warning("lab_board_edit_failed", error=exc.message)
+        if self._sink is not None and send.contact_id is not None:
+            await self._report_milestone(
+                send_id,
+                self._sink.lab_came(
+                    contact_id=send.contact_id,
+                    send_id=send_id,
+                    came_on=business_today(),
+                ),
+            )
         logger.info("lab_came_completed", send_id=send_id)
 
     async def mark_no_show(self, send_id: int, *, operator_id: int) -> None:
@@ -142,6 +164,15 @@ class SendService:
         send = await self._repo.get(send_id)
         assert send is not None
         await self._edit_board_card(cfg.group_id, send, has_topic=had_topic)
+        if self._sink is not None and send.contact_id is not None:
+            await self._report_milestone(
+                send_id,
+                self._sink.lab_no_show(
+                    contact_id=send.contact_id,
+                    send_id=send_id,
+                    on_date=business_today(),
+                ),
+            )
         logger.info("lab_no_show_completed", send_id=send_id)
 
     async def _edit_board_card(

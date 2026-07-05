@@ -10,6 +10,7 @@ from redis.asyncio import Redis
 
 from apps.lab.features.board import setup
 from apps.lab.providers import get_all_providers
+from apps.potential.providers.lab_sink import LabSinkProvider
 from libs.core.config import Settings
 from libs.files.capture import FileCaptureService
 from libs.middleware.feature.topic_group_guard import TopicGroupGuard
@@ -44,7 +45,10 @@ class _TestInfra(Provider):
 
 def _container(settings: Settings) -> AsyncContainer:
     return make_async_container(
-        _TestInfra(settings), ClaudePoolProvider(), *get_all_providers()
+        _TestInfra(settings),
+        ClaudePoolProvider(),
+        LabSinkProvider(),  # C-Exec-4
+        *get_all_providers(),
     )
 
 

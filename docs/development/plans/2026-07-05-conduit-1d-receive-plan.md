@@ -250,6 +250,17 @@ skills, not plan-reading skills); `tighten-types`/`try-except` — Execute-time 
   as planned (`lab_intake_service.py` already calls the clock; its mirror is
   already compliant).
 
+- **C-Exec-4 (Execute 2026-07-05, Task 7).** BLAST wider than planned: the lab
+  test containers build from `apps.lab.providers.get_all_providers()` (PER-
+  PACKAGE discovery), so `LabSinkProvider` (an apps/potential provider) is NOT
+  in their graph and Dishka's build-time validation fails the moment
+  `LabIntakeService`/`SendService` gain the `CandidateLabSink` dep. Fixed by
+  adding `LabSinkProvider()` to the 5 lab container fixtures
+  (scenarios/conftest `lab_e2e_bot`, board/test_setup, providers/
+  test_lab_providers ×2, scenarios/test_lab_sweep_job,
+  scenarios/test_lab_wiring_smoke ×2) — the same standalone-provider pattern
+  as 1b C3/C3b. Prod graph unaffected (main.py assembles all packages).
+
 ## Task graph
 
 Order = dependency. `[P]` = independent of its neighbours (may be reordered).

@@ -36,7 +36,9 @@ from apps.lab.features.board.render import force_uz
 from apps.lab.features.board.templates import BoardTemplates
 from apps.lab.models.enums import FileVerdict, LabEventType
 from apps.lab.services.slotting import SlottingInput, apply_slotting, is_complete
+from apps.lab.models.snapshot import deviations as snapshot_deviations
 from libs.core.timezone import business_today, now_tashkent
+from libs.lab_link import CandidateLabSink
 from libs.llm.mcp.registry import ToolContext
 from libs.models.enums import FileSource, Surface
 from libs.templates.claude_banners import ClaudeBannerTemplates, log_claude_error
@@ -70,6 +72,7 @@ class LabIntakeService:
         "_operator",
         "_redis",
         "_repo",
+        "_sink",
     )
 
     def __init__(
@@ -81,6 +84,7 @@ class LabIntakeService:
         redis: Redis,
         container: AsyncContainer,
         capture: FileCaptureService,
+        sink: CandidateLabSink | None = None,
     ) -> None:
         self._repo = repo
         self._operator = operator
@@ -88,6 +92,7 @@ class LabIntakeService:
         self._redis = redis
         self._container = container
         self._capture = capture
+        self._sink = sink
         self._animator = HeaderAnimator(bot)
 
     async def record(
@@ -159,6 +164,9 @@ class LabIntakeService:
         `collected` event + flip the snapshot flag (idempotent). The check + flip run
         under the row lock so a concurrent record_analysis cannot race the gate."""
         result: dict[str, Any] = {}
+        # Kept OUTSIDE `result` — the tool relays `result` verbatim, a snapshot
+        # object leaking into it would break the tool's JSON serialization.
+        collected_snap: list[LabSnapshot] = []
 
         def mutate(snapshot: LabSnapshot) -> tuple[LabSnapshot, list[LabEventRow]]:
             if not is_complete(snapshot):
@@ -175,12 +183,43 @@ class LabIntakeService:
                 }
             )
             result.update(ok=True)
+            collected_snap.append(new_snap)
             return new_snap, [(LabEventType.COLLECTED, {}, operator_id)]
 
         await self._repo.apply_to_snapshot(send_id, mutate)
         if result.get("ok") and "reason" not in result:
             logger.info("lab_collected", send_id=send_id)
+            await self._report_collected(send_id, collected_snap[-1])
         return result
+
+    async def _report_collected(self, send_id: int, snap: LabSnapshot) -> None:
+        """Sink call AFTER the collected transaction committed (§D-4.1): the
+        girl's card flips 🟢 with the deviations block. ANY failure is logged
+        loud + swallowed — replayable from lab_events, lab UI keeps working."""
+        if self._sink is None:
+            return
+        try:
+            send = await self._repo.get(send_id)
+            if send is None or send.contact_id is None:
+                return  # pre-1c send — no linked girl to report to
+            await self._sink.analyses_collected(
+                contact_id=send.contact_id,
+                send_id=send_id,
+                collected_on=business_today(),
+                deviations=[
+                    {
+                        "panel_item": panel_item,
+                        "name": p.name,
+                        "value": p.value,
+                        "unit": p.unit,
+                        "reference": p.reference,
+                        "flag": p.flag,
+                    }
+                    for panel_item, p in snapshot_deviations(snap)
+                ],
+            )
+        except Exception:
+            logger.exception("lab_sink_write_failed", send_id=send_id)
 
     # ------------------------------------------------------------------ #
     # Orchestration (fire-and-forget per file).                          #

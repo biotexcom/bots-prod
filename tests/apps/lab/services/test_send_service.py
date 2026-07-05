@@ -286,3 +286,127 @@ async def test_create_send_unchanged_call_still_works(
         lab_id=LAB_ID, program=LabProgram.SURROGATE, passport_file_id="pX"
     )
     assert sid == 7
+
+
+# ---- 1d Task 7: CandidateLabSink wiring (frozen clock — drift-lock #16) -----
+
+_TODAY = date(2026, 7, 6)
+
+
+def _frozen_clock():  # type: ignore[no-untyped-def]
+    from unittest.mock import patch
+
+    return patch(
+        "apps.lab.services.send_service.business_today", return_value=_TODAY
+    )
+
+
+def _sink_service(
+    registry: dict[int, LabConfig],
+    repo: LabRepository,
+    sink: AsyncMock,
+) -> SendService:
+    bot = AsyncMock(spec=Bot)
+    topics = AsyncMock(spec=TopicService)
+    return SendService(
+        repo=repo,
+        bot=bot,
+        registry=registry,
+        topic_service=topics,
+        sink=sink,
+    )
+
+
+async def test_mark_came_calls_sink(
+    registry: dict[int, LabConfig], make_lab_send: Callable[..., LabSend]
+) -> None:
+    repo = AsyncMock(spec=LabRepository)
+    repo.get.return_value = make_lab_send(
+        send_id=5, lab_id=LAB_ID, status="arrived", contact_id=101
+    )
+    sink = AsyncMock()
+    svc = _sink_service(registry, repo, sink)
+
+    with _frozen_clock():
+        await svc.mark_came(5, operator_id=9)
+
+    sink.lab_came.assert_awaited_once_with(
+        contact_id=101, send_id=5, came_on=_TODAY
+    )
+
+
+async def test_mark_no_show_calls_sink(
+    registry: dict[int, LabConfig], make_lab_send: Callable[..., LabSend]
+) -> None:
+    repo = AsyncMock(spec=LabRepository)
+    repo.get.return_value = make_lab_send(
+        send_id=5, lab_id=LAB_ID, status="no_show", contact_id=101
+    )
+    repo.has_event.return_value = False
+    sink = AsyncMock()
+    svc = _sink_service(registry, repo, sink)
+
+    with _frozen_clock():
+        await svc.mark_no_show(5, operator_id=9)
+
+    sink.lab_no_show.assert_awaited_once_with(
+        contact_id=101, send_id=5, on_date=_TODAY
+    )
+
+
+async def test_null_contact_skips_sink(
+    registry: dict[int, LabConfig], make_lab_send: Callable[..., LabSend]
+) -> None:
+    # A pre-1c send has no linked girl — nothing to report back.
+    repo = AsyncMock(spec=LabRepository)
+    repo.get.return_value = make_lab_send(
+        send_id=5, lab_id=LAB_ID, status="arrived", contact_id=None
+    )
+    sink = AsyncMock()
+    svc = _sink_service(registry, repo, sink)
+
+    with _frozen_clock():
+        await svc.mark_came(5, operator_id=9)
+
+    sink.lab_came.assert_not_awaited()
+
+
+async def test_sink_failure_never_breaks_lab_ui(
+    registry: dict[int, LabConfig], make_lab_send: Callable[..., LabSend]
+) -> None:
+    # §D-5.1 accepted residual: the milestone is replayable from lab_events —
+    # a sink outage pages the topic but leaves the operator flow intact.
+    repo = AsyncMock(spec=LabRepository)
+    repo.get.return_value = make_lab_send(
+        send_id=5, lab_id=LAB_ID, status="arrived", contact_id=101
+    )
+    sink = AsyncMock()
+    sink.lab_came.side_effect = RuntimeError("potential db down")
+    svc = _sink_service(registry, repo, sink)
+
+    with (
+        _frozen_clock(),
+        structlog.testing.capture_logs() as logs,
+    ):
+        await svc.mark_came(5, operator_id=9)  # must not raise
+
+    assert any(
+        e["event"] == "lab_sink_write_failed" and e["log_level"] == "error"
+        for e in logs
+    )
+
+
+async def test_send_service_without_sink_still_works(
+    registry: dict[int, LabConfig], make_lab_send: Callable[..., LabSend]
+) -> None:
+    repo = AsyncMock(spec=LabRepository)
+    repo.get.return_value = make_lab_send(
+        send_id=5, lab_id=LAB_ID, status="arrived", contact_id=101
+    )
+    bot = AsyncMock(spec=Bot)
+    topics = AsyncMock(spec=TopicService)
+    svc = SendService(
+        repo=repo, bot=bot, registry=registry, topic_service=topics
+    )
+    with _frozen_clock():
+        await svc.mark_came(5, operator_id=9)  # sink=None default — no crash

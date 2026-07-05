@@ -20,7 +20,7 @@ from apps.lab.repositories.lab_repo import LabRepository
 from apps.lab.services.board_service import BoardService
 from apps.lab.services.send_service import SendService
 from apps.lab.services.topic_sweep_source import LabOverdueTopicSource
-from libs.lab_link import LabDispatcher
+from libs.lab_link import CandidateLabSink, LabDispatcher
 from libs.topics.topic_service import TopicService
 
 
@@ -58,9 +58,16 @@ class LabProvider(Provider):
         bot: Bot,
         registry: dict[int, LabConfig],
         topic_service: TopicService,
+        sink: CandidateLabSink,
     ) -> SendService:
+        # The sink port is resolvable at REQUEST scope because LabSinkProvider
+        # registers it at APP scope (Task 6, Gemini F1 note).
         return SendService(
-            repo=repo, bot=bot, registry=registry, topic_service=topic_service
+            repo=repo,
+            bot=bot,
+            registry=registry,
+            topic_service=topic_service,
+            sink=sink,
         )
 
     @provide(scope=Scope.REQUEST)
