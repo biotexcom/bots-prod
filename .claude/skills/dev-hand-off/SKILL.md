@@ -49,6 +49,10 @@ always English.
 ## GOTCHAS
 - <every trap, edge case, dead end, subtlety you hit or foresee>
 
+## NOT DONE / residual (mandatory)
+- <everything this stage did NOT do, skipped, left flaky, or could not verify — with why>
+  (truly nothing → write exactly: "none — honestly")
+
 ## NEXT
 <stage> — invoke `dev-<stage>` → <deliverable path>.
 
@@ -62,6 +66,7 @@ Open the EXISTING file (do not recreate it):
 - Re-aim SCOPE / READ-FIRST / GOTCHAS / NEXT at the UPCOMING stage.
 - Keep prior LOCKED decisions; append any new ones.
 - Fold in everything you learned this session (especially GOTCHAS).
+- Refresh `## NOT DONE / residual` — this section is hook-enforced; it never disappears.
 - State the session's `docs/development/process-observations.md` count — how many lines this session
   appended (see CLAUDE.md «Propose improvements»). An honest zero is allowed but must be STATED in
   the hand-off, never silent.
@@ -70,6 +75,11 @@ Open the EXISTING file (do not recreate it):
 ## Integrity rules (MANDATORY)
 - Write ONLY what you have context for. Tick a stage ONLY if YOU completed it. Never invent
   progress or decisions.
+- Evidence or it didn't happen: every "done / clean / green / verified" claim names its proof —
+  the command + result (`pytest …` → `5559 passed`), a file:line, or a commit sha. Unprovable →
+  it goes under NOT DONE as "not verified", never as a tick.
+- `## NOT DONE / residual` is MANDATORY in every hand-off (hook-enforced on commit). Honest
+  emptiness is "none — honestly"; deleting the section is a gate violation.
 - Commit hash = the stage's WORK commit. Commit the work FIRST, read its short hash, write it
   into the checklist, THEN commit the hand-off — never tick a hash you have not created yet.
 - Keep the hand-off and its backlog row in SYNC — update BOTH together; the row's Status = the

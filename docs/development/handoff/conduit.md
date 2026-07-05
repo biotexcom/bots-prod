@@ -817,3 +817,9 @@ PyCharm leg removed from the gates ENTIRELY + `/lint` moved to Post-work-only (d
 lint removed); #10 all stale `libs/services/…` doc paths fixed (25 refs, 10 docs); #11 `handlers.md
 §40` trimmed to `full_ru`/`full_uz` (short_* marked LEGACY read-fallback-only). Earlier same day:
 the `memory: bool` redundancy — CLOSED (`43342e95`).
+
+## NOT DONE / residual (mandatory)
+- See «Residual (for 1d — honest boundaries)» in the 1c section above + the standing 1a
+  owner-proposals (#1 vision escalation — 1d MUST, #3 FileRef.size, #4 unreadable() factory,
+  #9 stale `-m vision` bank tests) — tracked there. Section added at the 2026-07-05 format
+  migration; refresh at every stage end (hook-enforced).

@@ -51,3 +51,7 @@ Plan — invoke `dev-plan` → `docs/development/plans/2026-07-03-cost-tracking-
 ## OUT of scope
 Реалтайм-траты (Budget Pub/Sub); dev/prod-лейбл-сплит Billing; дашборд; авто-оптимизация. `llm_usage` —
 строится в конвейер-1а.
+
+## NOT DONE / residual (mandatory)
+- not audited at the 2026-07-05 format migration — the next stage end fills this honestly
+  (hook-enforced; see dev-hand-off §Integrity).

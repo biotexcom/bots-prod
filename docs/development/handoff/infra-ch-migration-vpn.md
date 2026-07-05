@@ -62,3 +62,7 @@ Plan — invoke `dev-plan` → `docs/development/plans/2026-07-03-infra-ch-migra
 ## OUT of scope
 Телефонный DID/masking · ревизия ПДн-логов · перенос дева · мульти-регион/failover · owner-governed правки
 правил без согласия владельца.
+
+## NOT DONE / residual (mandatory)
+- not audited at the 2026-07-05 format migration — the next stage end fills this honestly
+  (hook-enforced; see dev-hand-off §Integrity).

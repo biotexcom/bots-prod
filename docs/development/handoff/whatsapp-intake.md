@@ -88,3 +88,7 @@ age-reject terminal, error texts. All Uzbek-only in production.
 ## ⚠️ Owner — proposals
 None flagged this stage. (Identity-layer and AWS→Hetzner are captured as separate future work, not
 rule/skill issues.)
+
+## NOT DONE / residual (mandatory)
+- not audited at the 2026-07-05 format migration — the next stage end fills this honestly
+  (hook-enforced; see dev-hand-off §Integrity).

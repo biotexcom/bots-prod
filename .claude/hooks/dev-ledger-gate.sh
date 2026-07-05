@@ -25,6 +25,21 @@ if printf '%s' "$CMD" | grep -qE 'git[[:space:]]+commit'; then
         exit 2
       fi
     fi
+    # NOT-DONE gate (owner-authorized 2026-07-05): every added/modified hand-off must carry the
+    # honest '## NOT DONE / residual' section (dev-hand-off §Integrity). Deletions are exempt
+    # (diff-filter=AM) — they are covered by the citation-sweep check above.
+    CHANGED=$(git -C "$ROOT" diff --cached --name-only --diff-filter=AM 2>/dev/null \
+              | grep -E '^docs/development/handoff/.+\.md$' || true)
+    for F in $CHANGED; do
+      if ! git -C "$ROOT" show ":$F" 2>/dev/null | grep -qE '^## NOT DONE'; then
+        {
+          echo "BLOCKED — hand-off '$F' has no '## NOT DONE / residual' section."
+          echo "dev-hand-off §Integrity: list what was NOT done / not verified, or 'none — honestly'."
+          echo "Add the section, restage, recommit."
+        } >&2
+        exit 2
+      fi
+    done
   fi
 fi
 export LEDGER_GLOB='^docs/development/ledger\.md$'
