@@ -11,8 +11,8 @@ always English.
 
 ## What it is (and why it matters)
 - ONE file per phase: `docs/development/handoff/<phase>.md`. `<phase>` = the phase's kebab-case
-  slug, SAME stem as its design doc (design `2026-06-29-docs-process-rules-design.md`
-  → hand-off `docs-process-rules.md`).
+  slug, SAME stem as its design doc (design `2026-07-03-cost-tracking-design.md`
+  → hand-off `cost-tracking.md`).
 - It is the COMPLETE briefing for the NEXT session: reading ONLY this file + the docs it links,
   that session does the next step without guessing.
 - It must carry not just the skeleton but EVERY subtlety you discovered this session — gotchas,
@@ -88,6 +88,18 @@ Open the EXISTING file (do not recreate it):
 - SEED exception (at Post-work, creating the NEXT phase's hand-off): fill Links / WHAT / SCOPE /
   READ-FIRST / NEXT from that phase's DESIGN + backlog row, and tick NO stage. This is grounded
   from existing docs — not invented progress.
+
+## Final self-check — run RIGHT BEFORE the hand-off commit (the skip-ledger)
+Walk this list; every item is either satisfied or gets an explicit line under `## NOT DONE /
+residual` with the reason — an unexplained miss is a defect, a silent one is caught by the hook:
+1. Stage ticked with its real WORK-commit hash (hash rule above).
+2. SCOPE / READ-FIRST / GOTCHAS / NEXT re-aimed at the upcoming stage.
+3. `## NOT DONE / residual` refreshed (hook-enforced: the commit is BLOCKED without it).
+4. Every "done/clean/green/verified" claim in the file carries its evidence.
+5. process-observations count stated (honest zero allowed, stated).
+6. Backlog row Status = the new NEXT.
+The hook (`dev-ledger-gate.sh`) deterministically enforces item 3 only; items 1–2 and 4–6 are
+this checklist's discipline — that is the honest ceiling.
 
 ## Not here (other skills own the TIMING)
 WHEN to create (end of Design) → `dev-design`. WHEN to delete + seed the next phase (Post-work)
