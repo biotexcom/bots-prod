@@ -30,11 +30,16 @@ show the exact before/after.
 
 ## Steps
 
+0. **Format guard (self-healing, every run).** The accumulator's `## Log` is a TABLE and the
+   LAST section of the file (so blind appends land correctly). Validate: every Log row starts
+   with a status emoji (⏳/📌/✅/🚫/➡️) + date; no entries stranded outside the Log table; cells
+   terse. Stray/malformed entries → move/repair them NOW and note the repair in the report.
+   Statuses are the owner's decision record: ✅/🚫/➡️ rows are settled — never re-propose them.
 1. Establish the window; harvest inputs into one working list.
 2. Verify last retro's applied changes (input 2) — confirmed / not confirmed / revert-propose.
 3. Cluster into PATTERNS — same root cause, not same wording.
 3b. **Standing SHORTEN sweep (every run, no trigger needed):** inspect the heaviest always-loaded files (largest `.claude/rules/*`, `CLAUDE.md`, the `dev-*` skills) for compression candidates — duplicated statements, dead examples, prose that can become a table, steps no session uses. Goal: the SAME behavior enforced in FEWER loaded tokens → faster, more reliable sessions. A cut must survive step 6 («does it lose a load-bearing nuance?») and is verified by the next retro (friction returned after a cut → revert-propose).
-4. Keep: ≥2–3 independent cases · hard breakages (single OK) · text-evidenced SHORTEN/SHARPEN. Park the rest: `seen:N` bump in `## Log`.
+4. Keep: ≥2–3 independent cases · hard breakages (single OK) · text-evidenced SHORTEN/SHARPEN. Park the rest: status 📌 + `seen:N` bump in the `## Log` row.
 5. Draft ONE proposal per pattern: dimension tag · exact file · **before/after diff sketch** · evidence cases · expected effect · how the NEXT retro will verify it helped.
 6. **Self-refute pass (fresh eyes):** for each proposal, try to kill it — evidence weak? would conflict with another rule? shortening loses a load-bearing nuance? Killed → park, don't report.
 6b. **Acceptance-pattern learning:** scan ALL past `Retro history` lines — a finding CLASS the owner rejected ≥2 times → demote to a «watch» note (not a proposal) unless new evidence changes the picture; classes he consistently accepts → rank higher. The owner's past decisions are training signal, not noise.
@@ -48,7 +53,7 @@ show the exact before/after.
      NOT re-apply · invalidated → drop with the reason. Only then present the ranked list, one
      decision per item; each «yes» → apply against the CURRENT file content (never paste the
      report's diff sketch blindly). **Hardening is MANDATORY, not an offer (standing owner directive 2026-07-04):** every applied change that would otherwise rely on session discipline MUST get enforcement in the SAME run — extend the relevant hook, or run `/harden-skill` on the changed skill; the owner's «yes» to a proposal INCLUDES its hardening. Presenting «want me to harden?» instead of doing it is a defect. MUST finish with steps 8–9 — a processed report left undeleted, or decisions unrecorded in `Retro history`, is a DEFECT of this run.
-8. Bookkeeping in `process-observations.md`: delete consumed entries; append `## Retro history` line (date · N consumed · patterns · accepted/rejected per proposal (= acceptance rate) · already-done/invalidated-at-recheck counts · applied-changes-verification results).
+8. Bookkeeping in `process-observations.md`: delete consumed rows (incl. settled ✅/🚫/➡️ rows whose outcome is now recorded in history — git is the archive); append a `## Retro history` line ≤4 lines (date · N consumed · patterns · accepted/rejected per proposal (= acceptance rate) · already-done/invalidated-at-recheck counts · applied-changes-verification results · the applying commit sha).
 9. **Report lifecycle — a report is TRANSPORT, not an archive.** Once the owner has decided every item and `Retro history` records the outcome, DELETE the report file — `git log` (applied diffs) + `Retro history` (decisions) are the archive, same ephemerality rule as designs/plans/hand-offs. A report in `retro-reports/` with all decisions taken is an orphan — delete on sight. Undecided reports stay untouched.
 10. **The retro grades ITSELF by outcomes, not by another checker.** Its quality metrics live in `Retro history`: acceptance rate + applied-changes-verification results. If 2 consecutive runs land <1/3 accepted, or its applied changes keep failing verification, the retro command's OWN text (`.claude/commands/process-retro.md`) becomes the next improvement target — propose its rework to the owner (this file is improvable by the same five dimensions). The recursion terminates at the owner's decisions + outcome data — no checker-of-the-checker is built.
 11. Two consecutive runs with zero proposals → recommend switching weekly → on-accumulation.
