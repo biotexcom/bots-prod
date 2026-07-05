@@ -117,9 +117,7 @@ def compute_pending_identity(
                 other = int(ev.payload["other_contact_id"])
             except (KeyError, TypeError, ValueError):
                 continue
-            matched = tuple(
-                str(k) for k in ev.payload.get("matched_on") or []
-            )
+            matched = tuple(str(k) for k in ev.payload.get("matched_on") or [])
             pending = (
                 ev.id,
                 PendingIdentity(other_contact_id=other, matched_on=matched),

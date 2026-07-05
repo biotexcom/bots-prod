@@ -135,13 +135,9 @@ def create_analyses_menu_router() -> Router:
         if card is None:
             return
 
-        missing = get_missing_anketa_fields(
-            card.contact, has_phones=bool(card.phones)
-        )
+        missing = get_missing_anketa_fields(card.contact, has_phones=bool(card.phones))
         if missing:
-            callback_answer.text = MainCardTemplates.popup_validation_required(
-                missing
-            )
+            callback_answer.text = MainCardTemplates.popup_validation_required(missing)
             return
         # 1c §4.4 (owner-locked) + 1d D5b: EMPTY, CLOSED_* AND ACTIVE all
         # enter the SAME buttonless brain dialog — the transitional waiting

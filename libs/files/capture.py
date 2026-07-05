@@ -18,6 +18,7 @@ import hashlib
 import mimetypes
 from typing import TYPE_CHECKING
 
+import asyncpg
 import structlog
 from google.api_core.exceptions import GoogleAPIError
 from google.auth.exceptions import GoogleAuthError
@@ -57,9 +58,12 @@ _pending_classifications: set[asyncio.Task[None]] = set()
 def _on_classify_done(task: asyncio.Task[None]) -> None:
     _pending_classifications.discard(task)
     if not task.cancelled() and task.exception() is not None:
-        # Belt-and-suspenders: the task body already catches everything.
-        logger.warning(
-            "file_classify_failed",
+        # The task body warns-and-swallows the EXPECTED DB-infra errors; an
+        # exception reaching here is therefore an UNEXPECTED bug on the
+        # classify path — page it once (error topic) so it can't hide at
+        # warning on this fire-and-forget task.
+        logger.error(
+            "file_classify_crashed",
             task_name=task.get_name(),
             error=str(task.exception()),
         )
@@ -186,13 +190,15 @@ class FileCaptureService:
                     gs_uri=gs_uri, mime=mime, contact_id=contact_id
                 )
                 await self._repo.set_category(record_id, category)
-            except Exception as exc:
+            except (asyncpg.PostgresError, asyncpg.InterfaceError) as exc:
+                # Best-effort enrichment: a transient DB blip on the category
+                # write is a lost label (file stays UNCLASSIFIED — valid), not
+                # worth paging. A genuine bug is NOT asyncpg → it propagates to
+                # _on_classify_done, which pages it once at ERROR.
                 logger.warning(
                     "file_classify_failed", file_id=record_id, error=str(exc)
                 )
 
-        task = asyncio.create_task(
-            _classify(), name=f"file-classify-{record_id}"
-        )
+        task = asyncio.create_task(_classify(), name=f"file-classify-{record_id}")
         _pending_classifications.add(task)
         task.add_done_callback(_on_classify_done)

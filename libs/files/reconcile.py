@@ -89,9 +89,7 @@ class GcsReconciler:
         except TelegramBadRequest as exc:
             # Expired/unknown Telegram file id — the row stays the honest
             # record of the capture; nothing more to heal.
-            logger.warning(
-                "gcs_reupload_file_gone", file_row_id=row.id, error=str(exc)
-            )
+            logger.warning("gcs_reupload_file_gone", file_row_id=row.id, error=str(exc))
             return 0
         scratch = Path(tempfile.gettempdir()) / f"gcs_reupload_{uuid4().hex}"
         try:
@@ -138,9 +136,7 @@ class GcsReconciler:
         known: set[str] = set()
         after_id = 0
         while True:
-            chunk = await self._repo.gs_uris_chunk(
-                after_id=after_id, limit=_URI_CHUNK
-            )
+            chunk = await self._repo.gs_uris_chunk(after_id=after_id, limit=_URI_CHUNK)
             if not chunk:
                 return known
             for row_id, uri in chunk:

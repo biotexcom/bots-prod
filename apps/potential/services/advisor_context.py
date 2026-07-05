@@ -169,9 +169,7 @@ _EVENT_RENDERERS: dict[EventType, Callable[[CandidateEvent, dict[str, Any]], str
     ),
     # 1d §D-4.4: the receive loop — the brain answers «что там у неё?» from
     # HISTORY, so every lab milestone + Q&A message renders.
-    EventType.LAB_CAME: lambda ev, p: (
-        f"came to the lab on {p.get('came_on', '?')}"
-    ),
+    EventType.LAB_CAME: lambda ev, p: f"came to the lab on {p.get('came_on', '?')}",
     EventType.LAB_NO_SHOW: lambda ev, p: "lab reported a no-show",
     EventType.ANALYSES_COLLECTED: lambda ev, p: (
         f"analyses collected ({len(p.get('deviations') or [])} deviations)"
@@ -300,9 +298,7 @@ class AdvisorContextBuilder:
         if allowed is not None:
             events = [ev for ev in events if ev.event_type in allowed]
         history = (
-            "\n".join(
-                _render_event(ev) for ev in events if _render_body(ev)
-            )
+            "\n".join(_render_event(ev) for ev in events if _render_body(ev))
             or "(no events)"
         )
         state = _render_state_for_scope(card, scope)

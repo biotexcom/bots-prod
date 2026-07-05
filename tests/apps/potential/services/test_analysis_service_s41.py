@@ -22,7 +22,6 @@ def service() -> AnalysisService:
     return s
 
 
-
 async def test_complete_treatment_writes_event(
     service: AnalysisService,
 ) -> None:

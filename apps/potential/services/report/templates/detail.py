@@ -113,9 +113,7 @@ class DetailTemplates:
 
     @staticmethod
     def subrow_lab_message() -> str:
-        return _t(
-            ru="↳ **сообщение лаборатории**", uz="↳ **laboratoriya xabari**"
-        )
+        return _t(ru="↳ **сообщение лаборатории**", uz="↳ **laboratoriya xabari**")
 
     @staticmethod
     def exit_archive() -> str:

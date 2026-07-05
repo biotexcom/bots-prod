@@ -667,9 +667,7 @@ def test_program_set_is_single_sourced() -> None:
 async def test_send_to_lab_refuses_unconfirmed(
     tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
 ) -> None:
-    out = await tools["send_to_lab"].run(
-        _send_args(), _ctx(container, confirmed=False)
-    )
+    out = await tools["send_to_lab"].run(_send_args(), _ctx(container, confirmed=False))
     assert out.get("is_error") is True
     assert "not confirmed" in out["content"][0]["text"]
     mocks.dispatcher.create_send.assert_not_awaited()
@@ -835,9 +833,7 @@ async def test_close_active_cancels_send_and_writes_reasoned_close(
         _ctx(container),
     )
     assert "is_error" not in out, out
-    mocks.dispatcher.cancel_send.assert_awaited_once_with(
-        9, reason="closed_by_manager"
-    )
+    mocks.dispatcher.cancel_send.assert_awaited_once_with(9, reason="closed_by_manager")
     payload = mocks.events.append.await_args.kwargs["payload"]
     assert payload["kind"] == "analysis"
     assert payload["reason_code"] == "no_show"
@@ -997,9 +993,7 @@ async def test_mark_seen_noop_when_clean(
     tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
 ) -> None:
     mocks.event_reader.get_for_contact.return_value = []
-    out = await tools["mark_messages_seen"].run(
-        {"contact_id": 101}, _ctx(container)
-    )
+    out = await tools["mark_messages_seen"].run({"contact_id": 101}, _ctx(container))
     assert "no unread" in out["content"][0]["text"]
     mocks.events.append.assert_not_awaited()
 
@@ -1093,9 +1087,7 @@ async def test_send_to_lab_anketa_age_over_40_refuses(
     tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
 ) -> None:
     mocks.passports.get.return_value = _passport_row(dob=None)
-    mocks.fetcher.fetch_card.return_value = _card(
-        kind=TrackBStageKind.EMPTY, age=41
-    )
+    mocks.fetcher.fetch_card.return_value = _card(kind=TrackBStageKind.EMPTY, age=41)
     with _frozen_age_clock():
         out = await tools["send_to_lab"].run(_send_args(), _ctx(container))
     assert "refused" in out["content"][0]["text"]

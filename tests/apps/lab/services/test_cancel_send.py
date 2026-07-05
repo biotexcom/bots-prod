@@ -32,9 +32,7 @@ def _registry() -> dict[int, LabConfig]:
 
 
 def _service(repo: LabRepository, bot: Bot, topics: TopicService) -> SendService:
-    return SendService(
-        repo=repo, bot=bot, registry=_registry(), topic_service=topics
-    )
+    return SendService(repo=repo, bot=bot, registry=_registry(), topic_service=topics)
 
 
 async def test_cancel_send_marks_and_repaints(
@@ -50,9 +48,7 @@ async def test_cancel_send_marks_and_repaints(
 
     await svc.cancel_send(5, reason="rescheduled")
 
-    repo.mark_cancelled.assert_awaited_once_with(
-        5, reason="rescheduled", created_by=0
-    )
+    repo.mark_cancelled.assert_awaited_once_with(5, reason="rescheduled", created_by=0)
     kwargs = bot.edit_message_caption.await_args.kwargs
     assert kwargs["chat_id"] == GROUP_ID
     assert kwargs["message_id"] == 100
@@ -79,9 +75,7 @@ async def test_cancel_send_idempotent(
     make_lab_send: Callable[..., LabSend],
 ) -> None:
     repo = AsyncMock(spec=LabRepository)
-    repo.get.return_value = make_lab_send(
-        send_id=5, lab_id=LAB_ID, status="cancelled"
-    )
+    repo.get.return_value = make_lab_send(send_id=5, lab_id=LAB_ID, status="cancelled")
     bot = AsyncMock(spec=Bot)
     svc = _service(repo, bot, AsyncMock(spec=TopicService))
 

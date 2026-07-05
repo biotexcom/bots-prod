@@ -468,7 +468,7 @@ async def test_missing_facts_on_dispatch_errors(
     # same honest-banner path (the send happened; never a false failure).
     await _seed_entry(state, AsyncMock())
     mocks.events.get_for_contact.side_effect = [[], [_sent_event(_SENT_PAYLOAD)]]
-    cb, collapse, logs = await _run_confirm(state, app_container)
+    _cb, collapse, logs = await _run_confirm(state, app_container)
     collapse.assert_not_awaited()
     assert any(e["event"] == "brain_dialog_outcome_mismatch" for e in logs)
     assert await state.get_state() is None
@@ -483,7 +483,7 @@ async def test_confirm_facts_match_collapses(
         ' "program": "surrogate"}'
     )
     mocks.events.get_for_contact.side_effect = [[], [_sent_event(_SENT_PAYLOAD)]]
-    cb, collapse, logs = await _run_confirm(state, app_container)
+    _cb, collapse, logs = await _run_confirm(state, app_container)
     collapse.assert_awaited_once()
     assert not any(e["event"] == "brain_dialog_outcome_mismatch" for e in logs)
 
@@ -507,7 +507,7 @@ async def test_non_dispatch_confirm_skips_facts_check(
             )
         ],
     ]
-    cb, collapse, logs = await _run_confirm(state, app_container)
+    _cb, collapse, logs = await _run_confirm(state, app_container)
     collapse.assert_awaited_once()
     assert not any(e["event"] == "brain_dialog_outcome_mismatch" for e in logs)
 

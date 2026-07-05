@@ -3,9 +3,11 @@
 Best-effort by design: out-of-enum / parse-fail / blocked / APIError all
 degrade to UNCLASSIFIED with a WARNING (F4 precedent — a bad label never
 pages; infra-level Gemini outages page through Task 19's escalation at ITS
-layer). Bounded by GEMINI_VISION_SEMAPHORE; every call writes an `llm_usage`
+layer). Bounded by GEMINI_VISION_SEMAPHORE; a successful call writes an `llm_usage`
 row with `purpose=classify` (surface=DOCUMENT_READER — capture carries no
 brain surface, owner re-check ⑤) so the cost slice stays visible (§D-5.10).
+An `APIError` returns UNCLASSIFIED before the usage write — no response, no
+row (mirrors gemini_reader).
 """
 
 from __future__ import annotations
@@ -101,9 +103,7 @@ class FileClassifier:
         )
         return category
 
-    async def _record_usage(
-        self, resp: object, *, contact_id: int | None
-    ) -> None:
+    async def _record_usage(self, resp: object, *, contact_id: int | None) -> None:
         from libs.llm.gemini.cost import usage_to_cost
 
         usage = getattr(resp, "usage_metadata", None)

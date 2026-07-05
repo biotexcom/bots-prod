@@ -95,9 +95,7 @@ class EventCandidateLabSink:
             send_id=send_id,
         )
 
-    async def lab_came(
-        self, *, contact_id: int, send_id: int, came_on: date
-    ) -> None:
+    async def lab_came(self, *, contact_id: int, send_id: int, came_on: date) -> None:
         await self._write_milestone(
             contact_id=contact_id,
             event_type=EventType.LAB_CAME,

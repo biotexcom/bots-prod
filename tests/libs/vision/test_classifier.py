@@ -37,9 +37,7 @@ def _classifier(
         client.aio.models.generate_content = AsyncMock(return_value=reply)
     recorder = AsyncMock()
     return (
-        FileClassifier(
-            client=client, model="gemini-3.5-flash", recorder=recorder
-        ),
+        FileClassifier(client=client, model="gemini-3.5-flash", recorder=recorder),
         recorder,
     )
 
@@ -71,16 +69,12 @@ async def test_garbage_reply_falls_to_unclassified_warning() -> None:
 
 async def test_out_of_enum_category_unclassified() -> None:
     svc, _rec = _classifier(_resp('{"category": "meme"}'))
-    out = await svc.classify(
-        gs_uri="gs://b/k.jpg", mime="image/jpeg", contact_id=None
-    )
+    out = await svc.classify(gs_uri="gs://b/k.jpg", mime="image/jpeg", contact_id=None)
     assert out is FileCategory.UNCLASSIFIED
 
 
 async def test_api_error_warns_never_pages() -> None:
-    svc, _rec = _classifier(
-        errors.APIError(500, {"error": {"message": "boom"}})
-    )
+    svc, _rec = _classifier(errors.APIError(500, {"error": {"message": "boom"}}))
     with structlog.testing.capture_logs() as logs:
         out = await svc.classify(
             gs_uri="gs://b/k.pdf", mime="application/pdf", contact_id=None

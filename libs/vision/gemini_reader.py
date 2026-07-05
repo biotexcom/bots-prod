@@ -40,8 +40,10 @@ logger = structlog.get_logger(__name__)
 # are separate injected TYPES only because the lab-operator NESTS read_file inside
 # its own loop, so one shared semaphore would self-deadlock (DI §15). This Gemini
 # reader does NOT nest — it makes one flat HTTP call — so it has no deadlock risk
-# and needs no injection seam. If a future surface needs per-env tuning or nesting,
-# promote this to an injected pool then (YAGNI until a 2nd consumer).
+# and needs no injection seam. The classifier (1d §D-4.11) is a 2nd consumer but
+# intentionally SHARES this module-level semaphore rather than promoting it — a
+# shared flat cap is deadlock-safe. Promote to an injected pool only if a future
+# surface needs per-env tuning or nesting.
 GEMINI_VISION_SEMAPHORE = asyncio.Semaphore(2)
 
 # Safety OFF ×4 (foundation §7): medical images are neutral clinical data.

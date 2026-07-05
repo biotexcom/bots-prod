@@ -148,9 +148,7 @@ def _parameter(raw: dict[str, Any]) -> Parameter:
         flag = "normal"
     # §9А(в): the schema enum is ADVISORY — re-validate; unknown → None.
     confidence_raw = raw.get("extraction_confidence")
-    confidence = (
-        str(confidence_raw) if confidence_raw in _VALID_CONFIDENCE else None
-    )
+    confidence = str(confidence_raw) if confidence_raw in _VALID_CONFIDENCE else None
     ref_version_raw = raw.get("ref_version")
     return Parameter(
         name=str(raw.get("name", "")),

@@ -28,8 +28,8 @@ class TestBug16DoctorButtonLabels:
             _lang_var.set("ru")
 
 
-
 # Bug 20's waiting sub-card died with 1d D5b — its label tests went with it.
+
 
 class TestProducerDialogTemplates:
     def test_btn_back_uz(self) -> None:

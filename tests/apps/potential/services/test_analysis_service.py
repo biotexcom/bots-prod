@@ -45,12 +45,6 @@ def service(
     )
 
 
-
-
-
-
-
-
 async def test_record_verdict_ok(
     service: AnalysisService,
     writer: AsyncMock,
@@ -70,7 +64,6 @@ async def test_record_verdict_ok(
         },
         created_by=100,
     )
-
 
 
 async def test_record_verdict_ok_with_date(
@@ -241,7 +234,6 @@ async def test_cancel_treatment_not_treated(
         },
         created_by=100,
     )
-
 
 
 async def test_set_program_type_calls_writer_and_logs(

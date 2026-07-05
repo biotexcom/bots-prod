@@ -209,7 +209,10 @@ async def test_api_error_carries_gemini_api_cause() -> None:
         client=client, model="gemini-3.1-pro-preview", recorder=AsyncMock()
     )
     facts = await reader.read(
-        ref=_ref(), prompt="p", telegram_id=1, contact_id=None,
+        ref=_ref(),
+        prompt="p",
+        telegram_id=1,
+        contact_id=None,
         surface=Surface.LAB_OPERATOR,
     )
     assert facts.infra_error is InfraErrorCause.GEMINI_API
@@ -230,7 +233,10 @@ async def test_blocked_carries_gemini_blocked_cause() -> None:
         client=client, model="gemini-3.1-pro-preview", recorder=AsyncMock()
     )
     facts = await reader.read(
-        ref=_ref(), prompt="p", telegram_id=1, contact_id=None,
+        ref=_ref(),
+        prompt="p",
+        telegram_id=1,
+        contact_id=None,
         surface=Surface.LAB_OPERATOR,
     )
     assert facts.infra_error is InfraErrorCause.GEMINI_BLOCKED
@@ -239,11 +245,12 @@ async def test_blocked_carries_gemini_blocked_cause() -> None:
 async def test_missing_gs_uri_is_not_infra() -> None:
     # A NULL gs_uri is the fallback-signal path (re-upload heals it) — never
     # an infra page.
-    reader = GeminiVisionReader(
-        client=MagicMock(), model="m", recorder=AsyncMock()
-    )
+    reader = GeminiVisionReader(client=MagicMock(), model="m", recorder=AsyncMock())
     facts = await reader.read(
-        ref=_ref(gs_uri=None), prompt="p", telegram_id=1, contact_id=None,
+        ref=_ref(gs_uri=None),
+        prompt="p",
+        telegram_id=1,
+        contact_id=None,
         surface=Surface.LAB_OPERATOR,
     )
     assert facts.infra_error is None

@@ -14,6 +14,7 @@ from __future__ import annotations
 
 from datetime import date
 from typing import Any
+from unittest.mock import AsyncMock
 
 import asyncpg
 import pytest
@@ -29,8 +30,6 @@ from apps.potential.repositories.candidate_events_repo import (
     CandidateEventsRepository,
 )
 from db.migrate import run_migrations
-from unittest.mock import AsyncMock
-
 from libs.llm.mcp.registry import ToolContext, all_tools, clear_registry
 from libs.models.enums import Surface
 from libs.templates.main_keyboard import TabSwitch

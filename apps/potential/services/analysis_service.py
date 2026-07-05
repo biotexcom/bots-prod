@@ -7,11 +7,12 @@ or `EventBulkWriter.append_many` (atomic 2-event transaction).
 Card refresh is the handler's job -- the service stays Telegram-free so it
 can be unit-tested with two AsyncMocks (writer + bulk).
 
-The class deliberately groups 9 methods on one domain (Track B event-write
+The class deliberately groups 14 methods on one domain (Track B event-write
 orchestration). Single responsibility, stateless pool-wrapper, zero shared
 mutable state. Justified above the patterns.md §9 7-method threshold by the
-domain's proportional complexity (analysis + treatment + verdict = 3 sub-
-aggregates; S4 PeriodService had 6 methods for 2 sub-aggregates).
+domain's proportional complexity (treatment + verdict + doctor + program = 4
+sub-aggregates; the analyses-appointment writes moved to the brain dialog in
+1d Task 15/C8). S4 PeriodService had 6 methods for 2 sub-aggregates.
 
 Event ordering: record_verdict_treatment + record_verdict_rejected use
 EventBulkWriter.append_many(events_in_order) -- the list-order MUST be

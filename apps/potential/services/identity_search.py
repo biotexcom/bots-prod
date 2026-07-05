@@ -145,9 +145,7 @@ class IdentitySearchService:
                 dob=r["dob"],
                 in_trash=r["in_trash"],
                 matched_on=(
-                    matched := tuple(
-                        k for k in _KEY_ORDER if k in r["matched_keys"]
-                    )
+                    matched := tuple(k for k in _KEY_ORDER if k in r["matched_keys"])
                 ),
                 phones=tuple(r["phones"] or ()),
                 matched_phone=normalized if "phone" in matched else None,
@@ -162,9 +160,7 @@ class IdentitySearchService:
         # Ladder ordering (§D-4.12): with a passport-key hit present, the
         # phone-only rows are noise — dropped in CODE, never shown below.
         if any("passport_no" in c.matched_on for c in candidates):
-            candidates = [
-                c for c in candidates if c.matched_on != ("phone",)
-            ]
+            candidates = [c for c in candidates if c.matched_on != ("phone",)]
         logger.info(
             "identity_search_completed",
             passport_no=passport_no,

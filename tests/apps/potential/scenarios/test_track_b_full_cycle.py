@@ -35,13 +35,13 @@ from apps.potential.services.track_state.compute_analyses import compute_analyse
 from apps.potential.services.track_state.compute_treatment import compute_treatment
 from apps.potential.services.track_state.finality import compute_finality
 from db.migrate import run_migrations
-from tests.conftest import create_test_contact_pg
 from tests.apps.potential.scenarios.analyses_seed import (
     seed_analyses_appointment,
-    seed_analysis_submitted,
     seed_analyses_no_show,
     seed_analyses_reschedule,
+    seed_analysis_submitted,
 )
+from tests.conftest import create_test_contact_pg
 
 pytestmark = [
     pytest.mark.asyncio(loop_scope="session"),
@@ -95,12 +95,6 @@ async def test_analyses_cycle_no_show(
     await run_migrations(test_pool)
     contact = await create_test_contact_pg(test_pool)
     repo = CandidateEventsRepository(test_pool)
-    service = AnalysisService(
-        writer=repo,
-        bulk=repo,
-        program_type_writer=AsyncMock(),
-    )
-
     appt_id = await seed_analyses_appointment(
         repo,
         contact_id=contact.id,

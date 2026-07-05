@@ -69,9 +69,7 @@ class BoardService:
         «❓ Общие вопросы» topic. Media ride by their captured KIND — a photo
         file_id cannot ride sendDocument. Returns the TEXT message id (the
         C12 Q↔A pairing anchor)."""
-        logger.info(
-            "lab_deliver_started", lab_id=lab_id, send_id=send_id
-        )
+        logger.info("lab_deliver_started", lab_id=lab_id, send_id=send_id)
         cfg = self._registry[lab_id]
         if send_id is not None:
             thread_id = await self.open_topic(send_id, operator_id=0)

@@ -253,7 +253,6 @@ def test_sub_treatment_no_hint_in_time_uz(uz: None) -> None:
     _assert_no_hint_markers(text)
 
 
-
 # ---- sub_other -----------------------------------------------------------
 
 

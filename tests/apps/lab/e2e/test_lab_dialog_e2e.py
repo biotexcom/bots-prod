@@ -16,7 +16,7 @@ import structlog.testing
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.storage.base import StorageKey
 from aiogram.fsm.storage.memory import MemoryStorage
-from dishka import AsyncContainer, Provider, Scope, make_async_container, provide
+from dishka import Provider, Scope, make_async_container, provide
 
 from apps.lab.config import LabConfig
 from apps.lab.features.dialog.handlers import create_lab_dialog_router
@@ -93,9 +93,7 @@ async def test_engine_error_banners_and_reopens_input(
     container = make_async_container(_Deps(mocks))
     state = FSMContext(
         storage=MemoryStorage(),
-        key=StorageKey(
-            bot_id=1, chat_id=GROUP_ID, user_id=9001, thread_id=THREAD_ID
-        ),
+        key=StorageKey(bot_id=1, chat_id=GROUP_ID, user_id=9001, thread_id=THREAD_ID),
     )
     msg = MagicMock()
     msg.from_user.id = 9001
@@ -132,9 +130,9 @@ async def test_engine_error_banners_and_reopens_input(
         if "Qayta ishlab" in _text(c) or "⚠️" in _text(c)
     ]
     assert banner_calls, [_text(c) for c in msg.bot.send_message.await_args_list]
-    assert all(
-        c.kwargs.get("message_thread_id") == THREAD_ID for c in banner_calls
-    ), banner_calls
+    assert all(c.kwargs.get("message_thread_id") == THREAD_ID for c in banner_calls), (
+        banner_calls
+    )
     # the input reopened (busy state cleared back to in_dialog)
     assert await state.get_state() == BrainDialogSG.in_dialog.state
     # nothing was written through the sink

@@ -51,7 +51,9 @@ def _confirm_reply(lab_id: int) -> str:
         f'{{"appointment_date": "2026-07-10", "lab_id": {lab_id},'
         f' "program": "surrogate"}}'
     )
-    return f"Отправляю **Анну** в Zilola на 2026-07-10.\n[[FACTS: {facts}]]\n[[CONFIRM]]"
+    return (
+        f"Отправляю **Анну** в Zilola на 2026-07-10.\n[[FACTS: {facts}]]\n[[CONFIRM]]"
+    )
 
 
 async def _seed_lab(pool: asyncpg.Pool) -> int:

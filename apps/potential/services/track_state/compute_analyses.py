@@ -163,9 +163,7 @@ def compute_analyses(
                 came_on=state.came_on,
                 deviations=_parse_deviations(p.get("deviations")),
             )
-            logger.debug(
-                "analyses_collected", event_id=ev.id, contact_id=ev.contact_id
-            )
+            logger.debug("analyses_collected", event_id=ev.id, contact_id=ev.contact_id)
 
         elif et == EventType.LAB_NO_SHOW:
             if not _send_id_matches(state, p):

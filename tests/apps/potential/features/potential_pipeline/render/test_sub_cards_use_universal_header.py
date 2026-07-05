@@ -169,7 +169,6 @@ def test_sub_other_starts_with_universal_header() -> None:
     _assert_starts_with_universal_header(text)
 
 
-
 class TestSubcardHeaderBoldProgram:
     def test_program_line_is_bold(self) -> None:
         from apps.potential.features.potential_pipeline.render.header import (

@@ -43,7 +43,12 @@ def _folded(events: list[CandidateEvent]) -> Any:
 
 def test_collected_counts_funnel_analyses_column() -> None:
     win = [
-        _ev(1, EventType.SENT_TO_LAB, {"send_id": 5, "appointment_date": "2026-06-10"}, 2),
+        _ev(
+            1,
+            EventType.SENT_TO_LAB,
+            {"send_id": 5, "appointment_date": "2026-06-10"},
+            2,
+        ),
         _ev(
             2,
             EventType.ANALYSES_COLLECTED,
@@ -74,7 +79,12 @@ def test_chain_came_subrow_and_collected_close(
     make_report_contact: Callable[..., ReportContactRow],
 ) -> None:
     evs = [
-        _ev(1, EventType.SENT_TO_LAB, {"send_id": 5, "appointment_date": "2026-06-10"}, 2),
+        _ev(
+            1,
+            EventType.SENT_TO_LAB,
+            {"send_id": 5, "appointment_date": "2026-06-10"},
+            2,
+        ),
         _ev(2, EventType.LAB_CAME, {"send_id": 5, "came_on": "2026-06-10"}, 10),
         _ev(
             3,
@@ -98,7 +108,12 @@ def test_chain_lab_no_show_closes_fail(
     make_report_contact: Callable[..., ReportContactRow],
 ) -> None:
     evs = [
-        _ev(1, EventType.SENT_TO_LAB, {"send_id": 5, "appointment_date": "2026-06-10"}, 2),
+        _ev(
+            1,
+            EventType.SENT_TO_LAB,
+            {"send_id": 5, "appointment_date": "2026-06-10"},
+            2,
+        ),
         _ev(2, EventType.LAB_NO_SHOW, {"send_id": 5, "on_date": "2026-06-11"}, 11),
     ]
     rows = _detail_rows(make_report_contact, evs)
@@ -111,7 +126,12 @@ def test_chain_lab_message_subrow(
     make_report_contact: Callable[..., ReportContactRow],
 ) -> None:
     evs = [
-        _ev(1, EventType.SENT_TO_LAB, {"send_id": 5, "appointment_date": "2026-06-10"}, 2),
+        _ev(
+            1,
+            EventType.SENT_TO_LAB,
+            {"send_id": 5, "appointment_date": "2026-06-10"},
+            2,
+        ),
         _ev(
             2,
             EventType.LAB_MESSAGE,

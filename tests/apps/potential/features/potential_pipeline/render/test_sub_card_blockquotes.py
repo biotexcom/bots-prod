@@ -8,9 +8,8 @@ from datetime import date, datetime
 import pytest
 
 from apps.call_bot.models.contact import Contact
-from apps.potential.models.analyses_state import AnalysesState
 from apps.potential.models.card_data import PotentialCardData
-from apps.potential.models.enums import TrackBStageKind, TrackStateKind
+from apps.potential.models.enums import TrackStateKind
 from apps.potential.models.period_enums import CokeKind, PeriodKind
 from apps.potential.models.track_state import (
     CokeState,
@@ -98,5 +97,3 @@ class TestSubCokeBlockquote:
         )
         assert "<blockquote expandable>" in text
         assert "Продлили по просьбе врача" in text
-
-

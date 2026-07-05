@@ -52,9 +52,7 @@ def _active_line(state: AnalysesState, today: date) -> TrackLine:
 
 def _closed_success_accordion(state: AnalysesState) -> tuple[str, str]:
     if state.deviations:
-        block = "\n".join(
-            ReceiveTemplates.deviation_line(d) for d in state.deviations
-        )
+        block = "\n".join(ReceiveTemplates.deviation_line(d) for d in state.deviations)
         return block, block
     if state.send_id is not None:
         # A lab-collected close with a clean panel (owner re-check ②: the

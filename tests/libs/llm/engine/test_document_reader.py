@@ -267,9 +267,7 @@ def test_unreadable_factory_identity() -> None:
     assert facts.doc_type == "unreadable"
     assert facts.parse_ok is False
     assert facts.infra_error is None
-    caused = DocumentFacts.unreadable(
-        cause=InfraErrorCause.GEMINI_API, raw="boom"
-    )
+    caused = DocumentFacts.unreadable(cause=InfraErrorCause.GEMINI_API, raw="boom")
     assert caused.infra_error is InfraErrorCause.GEMINI_API
     assert caused.raw == "boom"
 
@@ -281,9 +279,7 @@ def _fake_redis():  # type: ignore[no-untyped-def]
     return FakeRedis(server=FakeServer(), decode_responses=True)
 
 
-def _svc_with_escalation(
-    primary_facts: DocumentFacts, fallback_facts: DocumentFacts
-):  # type: ignore[no-untyped-def]
+def _svc_with_escalation(primary_facts: DocumentFacts, fallback_facts: DocumentFacts):  # type: ignore[no-untyped-def]
     from libs.vision.escalation import VisionEscalator
 
     files = AsyncMock()
@@ -335,11 +331,33 @@ async def test_taxonomy_both_down_pages_combined_line() -> None:
     assert "credit" in str(errors[0])
 
 
+async def test_taxonomy_claude_credit_uses_claude_throttle_key() -> None:
+    # The claude-vs-gemini source axis MUST pick the correct throttle bucket: a
+    # Claude-credit signal (serious, separately throttled §D-4.14) must not be
+    # merged into the gemini bucket, or a real credit page gets suppressed as a
+    # gemini repeat. Pins document_reader.py's `source` branch (collapsing it to
+    # always-"gemini" flips the key and fails here).
+    from libs.llm.engine.document_reader import InfraErrorCause
+    from libs.vision.escalation import VisionEscalator
+
+    files = AsyncMock()
+    files.by_telegram_file_id.return_value = _record()
+    redis = _fake_redis()
+    svc = DocumentReaderService(
+        primary=_reader(DocumentFacts.unreadable(cause=InfraErrorCause.GEMINI_API)),
+        fallback=_reader(DocumentFacts.unreadable(cause=InfraErrorCause.CREDIT)),
+        files_repo=files,
+        redis=redis,
+        escalator=VisionEscalator(redis),
+    )
+    await svc.read(telegram_id=1, prompt="p", file_id="F", surface=Surface.LAB_OPERATOR)
+    assert await redis.get("vision:err:claude:credit") is not None
+    assert await redis.get("vision:err:gemini:credit") is None
+
+
 async def test_taxonomy_business_unreadable_stays_warning() -> None:
     # Case 4 (owner F4): a blurry photo pages NOBODY — dead-letter WARNING.
-    svc = _svc_with_escalation(
-        DocumentFacts.unreadable(), DocumentFacts.unreadable()
-    )
+    svc = _svc_with_escalation(DocumentFacts.unreadable(), DocumentFacts.unreadable())
     with structlog.testing.capture_logs() as logs:
         await svc.read(
             telegram_id=1, prompt="p", file_id="F", surface=Surface.LAB_OPERATOR

@@ -91,7 +91,7 @@ def _epoch(dt: datetime) -> int:
 
 async def test_orphan_older_24h_deleted_with_generation() -> None:
     old_ts = _epoch(datetime(2026, 7, 1, tzinfo=UTC))
-    svc, repo, blob, _bot = _reconciler([])
+    svc, _repo, blob, _bot = _reconciler([])
     blob.list_keys.return_value = [(f"test/contact_1/{old_ts}_F9.pdf", 777)]
     deleted = await svc.sweep_orphans_once()
     assert deleted == 1

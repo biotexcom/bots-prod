@@ -146,12 +146,17 @@ async def _run_text(
 
 
 async def test_operator_text_enters_dialog_and_streams(
-    container: AsyncContainer, state: FSMContext, mocks: _Mocks,
+    container: AsyncContainer,
+    state: FSMContext,
+    mocks: _Mocks,
     make_lab_send: Callable[..., LabSend],
 ) -> None:
     mocks.repo.by_thread.return_value = make_lab_send(
-        send_id=5, lab_id=LAB_ID, status="arrived",
-        topic_thread_id=42, contact_id=101,
+        send_id=5,
+        lab_id=LAB_ID,
+        status="arrived",
+        topic_thread_id=42,
+        contact_id=101,
     )
     feed = await _run_text(container, state, _msg(reply_to=333))
     feed.assert_awaited_once()
@@ -170,7 +175,8 @@ async def test_operator_text_enters_dialog_and_streams(
 
 
 async def test_dialog_key_is_negative_lab_id_in_general_topic(
-    container: AsyncContainer, mocks: _Mocks,
+    container: AsyncContainer,
+    mocks: _Mocks,
 ) -> None:
     state = FSMContext(
         storage=MemoryStorage(),
@@ -194,12 +200,17 @@ async def test_unknown_topic_ignored(
 
 
 async def test_second_turn_sends_input_only(
-    container: AsyncContainer, state: FSMContext, mocks: _Mocks,
+    container: AsyncContainer,
+    state: FSMContext,
+    mocks: _Mocks,
     make_lab_send: Callable[..., LabSend],
 ) -> None:
     mocks.repo.by_thread.return_value = make_lab_send(
-        send_id=5, lab_id=LAB_ID, status="arrived",
-        topic_thread_id=42, contact_id=101,
+        send_id=5,
+        lab_id=LAB_ID,
+        status="arrived",
+        topic_thread_id=42,
+        contact_id=101,
     )
     await state.set_state(BrainDialogSG.in_dialog)
     await state.set_data({"first_turn_done": True, "send_id": 5})
@@ -215,9 +226,7 @@ async def _run_confirm(
     handler = _handler(router.callback_query, "on_lab_confirm")
     cb = _cb()
     async with container() as req:
-        with patch(
-            f"{_MODULE}.delete_messages_chunked", AsyncMock()
-        ) as deleter:
+        with patch(f"{_MODULE}.delete_messages_chunked", AsyncMock()) as deleter:
             await handler(cb, state=state, dishka_container=req)
     return cb, deleter
 
@@ -295,7 +304,7 @@ async def test_confirm_sink_failure_keeps_dialog_open(
             "dialog_msg_ids": [600],
         }
     )
-    cb, deleter = await _run_confirm(container, state)
+    _cb, deleter = await _run_confirm(container, state)
     deleter.assert_not_awaited()  # no false "all done" cleanup
     assert await state.get_state() == BrainDialogSG.in_dialog.state
 

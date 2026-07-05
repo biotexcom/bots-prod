@@ -9,10 +9,10 @@ from datetime import date, datetime
 
 import pytest
 
+from apps.potential.features.potential_pipeline.callbacks import CardAction
 from apps.potential.features.potential_pipeline.handlers.card import (
     _blocking_popup,
 )
-from apps.potential.features.potential_pipeline.callbacks import CardAction
 from apps.potential.features.potential_pipeline.render.main_card import (
     build_main_card_keyboard,
 )
@@ -109,9 +109,7 @@ def test_doctor2_style_uses_dob() -> None:
     # still go danger (display_age prefers the passport DOB).
     card = _card(mode=CardMode.NORMAL, age=30, date_of_birth=date(1984, 1, 1))
     kb = build_sub_track_b_menu_keyboard(card)
-    styles = [
-        getattr(b, "style", None) for row in kb.inline_keyboard for b in row
-    ]
+    styles = [getattr(b, "style", None) for row in kb.inline_keyboard for b in row]
     assert "danger" in styles
 
 

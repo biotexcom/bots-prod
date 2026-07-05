@@ -19,7 +19,6 @@ from apps.potential.features.potential_pipeline.render.sub_donor_verdict import 
 from apps.potential.features.potential_pipeline.render.sub_treatment import (
     build_sub_treatment_text,
 )
-from apps.potential.models.analyses_state import AnalysesState
 from apps.potential.models.card_data import PotentialCardData
 from apps.potential.models.doctor_2nd_state import Doctor2ndState
 from apps.potential.models.enums import TrackBStageKind, TrackStateKind
@@ -56,7 +55,6 @@ def _card(**overrides: object) -> PotentialCardData:
     return PotentialCardData(**defaults)
 
 
-
 def test_donor_verdict_reads_scheduled_date() -> None:
     card = _card(
         doctor_2nd=Doctor2ndState(
@@ -78,5 +76,3 @@ def test_treatment_reads_card_treatment() -> None:
     )
     text = build_sub_treatment_text(card=card, now=_today())
     assert "🟡" in text
-
-

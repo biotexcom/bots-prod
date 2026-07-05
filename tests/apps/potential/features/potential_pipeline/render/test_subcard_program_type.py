@@ -59,5 +59,3 @@ def _card_with_program_type(program_type: str = "surrogate") -> PotentialCardDat
         ),
         track_c=OtherTrackState(),
     )
-
-

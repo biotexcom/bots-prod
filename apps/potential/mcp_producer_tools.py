@@ -220,17 +220,17 @@ def _error(text: str) -> ToolResult:
 
 
 def _not_confirmed(ctx: ToolContext, tool: str) -> ToolResult | None:
-    """№16a seatbelt: write tools run ONLY on the ✅ turn (the adapter sets
-    `confirmed=True` there and nowhere else). Applied FIRST in every writer."""
+    """№16a seatbelt: write-INTENT tools run ONLY on the ✅ turn (the adapter
+    sets `confirmed=True` there and nowhere else). Applied FIRST in every
+    write-intent tool. Exception: `mark_messages_seen` is a read
+    acknowledgement (not a write intent) and is deliberately NOT confirm-gated."""
     if not ctx.confirmed:
         logger.info(
             f"producer_tool_{tool}_refused",
             manager_id=ctx.telegram_id,
             reason="not confirmed",
         )
-        return _error(
-            "error: not confirmed — present a confirm screen and wait for ✅"
-        )
+        return _error("error: not confirmed — present a confirm screen and wait for ✅")
     return None
 
 
@@ -599,9 +599,7 @@ async def _run_set_switch_program(args: dict[str, Any], ctx: ToolContext) -> Too
     return _text(f"program set: {program}")
 
 
-def _newest_send_payload(
-    events: object, send_id: int
-) -> dict[str, Any] | None:
+def _newest_send_payload(events: object, send_id: int) -> dict[str, Any] | None:
     """The newest SENT_TO_LAB payload of the ACTIVE send (C16) — the events
     are already on the fetched card, no extra query."""
     newest: dict[str, Any] | None = None
@@ -836,9 +834,7 @@ def _latest_send_target(card: Any) -> tuple[int | None, int | None]:
 
 
 async def _run_deliver_to_topic(args: dict[str, Any], ctx: ToolContext) -> ToolResult:
-    logger.info(
-        "producer_tool_deliver_started", manager_id=ctx.telegram_id, args=args
-    )
+    logger.info("producer_tool_deliver_started", manager_id=ctx.telegram_id, args=args)
     if (refusal := _not_confirmed(ctx, "deliver")) is not None:
         return refusal
     text_uz = str(args.get("text_uz", "") or "")
@@ -868,9 +864,7 @@ async def _run_deliver_to_topic(args: dict[str, Any], ctx: ToolContext) -> ToolR
                 contact_id=contact_id,
                 reason="no send and no lab_id",
             )
-            return _text(
-                "refused: девушка ещё не отправлялась — укажи лабораторию"
-            )
+            return _text("refused: девушка ещё не отправлялась — укажи лабораторию")
         managers = await req.get(ManagerAuthChecker)
         manager = await managers.get_by_telegram_id(ctx.telegram_id)
         name = manager.pseudonym if manager is not None else str(ctx.telegram_id)
@@ -919,9 +913,7 @@ async def _run_deliver_to_topic(args: dict[str, Any], ctx: ToolContext) -> ToolR
     return _text(f"delivered: message_id={topic_message_id}")
 
 
-async def _run_mark_messages_seen(
-    args: dict[str, Any], ctx: ToolContext
-) -> ToolResult:
+async def _run_mark_messages_seen(args: dict[str, Any], ctx: ToolContext) -> ToolResult:
     # NOT confirm-gated (§D-4.6): a read acknowledgement, not a write intent.
     try:
         contact_id = int(args["contact_id"])
@@ -1013,9 +1005,7 @@ async def _run_record_identity_pending(
         contact_id = int(args["contact_id"])
         other_contact_id = int(args["other_contact_id"])
     except (KeyError, ValueError, TypeError):
-        return _error(
-            "error: contact_id and other_contact_id must be integers"
-        )
+        return _error("error: contact_id and other_contact_id must be integers")
     matched_on = [str(k) for k in args.get("matched_on") or []]
     async with ctx.container() as req:
         events = await req.get(EventWriter)

@@ -59,9 +59,7 @@ def test_lab_source_threaded_into_filled_slot() -> None:
         seen_description="ok",
         lab_source="Zilola",  # CODE-supplied by record(), never a model arg
     )
-    new_snap, verdict = apply_slotting(
-        snap, inp, today=_TODAY, operator_id=9, now=_NOW
-    )
+    new_snap, verdict = apply_slotting(snap, inp, today=_TODAY, operator_id=9, now=_NOW)
     assert verdict is FileVerdict.ACCEPTED
     assert new_snap.slots[0].lab_source == "Zilola"
 

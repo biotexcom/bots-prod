@@ -10,6 +10,8 @@ import structlog
 from aiogram import Bot
 
 from apps.lab.config import LabConfig
+from apps.lab.features.board.render import force_uz
+from apps.lab.features.board.templates import BoardTemplates
 from apps.lab.models.enums import LabProgram
 from apps.lab.models.send import LabSend
 from apps.lab.repositories.lab_repo import LabRepository
@@ -288,6 +290,80 @@ async def test_create_send_unchanged_call_still_works(
     assert sid == 7
 
 
+# ---- 1d №6: cancel_send (reschedule re-dispatch / reasoned close) -----------
+
+
+async def test_cancel_send_idempotent_when_already_cancelled(
+    registry: dict[int, LabConfig], make_lab_send: Callable[..., LabSend]
+) -> None:
+    # A double reschedule/close (brain retry, concurrent operator) must NOT
+    # re-run the DB transition, topic delete, or board repaint.
+    repo = AsyncMock(spec=LabRepository)
+    repo.get.return_value = make_lab_send(
+        send_id=5, lab_id=LAB_ID, status="cancelled", board_message_id=42
+    )
+    bot = AsyncMock(spec=Bot)
+    topics = AsyncMock(spec=TopicService)
+    svc = _service(registry, repo, bot, topics)
+
+    await svc.cancel_send(5, reason="rescheduled")
+
+    repo.mark_cancelled.assert_not_awaited()
+    bot.edit_message_caption.assert_not_awaited()
+    topics.delete_topic.assert_not_awaited()
+
+
+async def test_cancel_send_reschedule_shows_rescheduled_word(
+    registry: dict[int, LabConfig], make_lab_send: Callable[..., LabSend]
+) -> None:
+    repo = AsyncMock(spec=LabRepository)
+    repo.get.return_value = make_lab_send(
+        send_id=5,
+        lab_id=LAB_ID,
+        status="announced",
+        board_message_id=42,
+        topic_thread_id=88,
+    )
+    bot = AsyncMock(spec=Bot)
+    topics = AsyncMock(spec=TopicService)
+    topics.delete_topic.return_value = True
+    svc = _service(registry, repo, bot, topics)
+
+    await svc.cancel_send(5, reason="rescheduled")
+
+    repo.mark_cancelled.assert_awaited_once_with(5, reason="rescheduled", created_by=0)
+    topics.delete_topic.assert_awaited_once_with(group_id=GROUP_ID, thread_id=88)
+    repo.mark_topic_swept.assert_awaited_once_with(5)
+    force_uz()
+    caption = bot.edit_message_caption.call_args.kwargs["caption"]
+    assert BoardTemplates.cancelled_rescheduled() in caption
+    assert BoardTemplates.cancelled_by_manager() not in caption
+
+
+async def test_cancel_send_reasoned_close_shows_by_manager_word(
+    registry: dict[int, LabConfig], make_lab_send: Callable[..., LabSend]
+) -> None:
+    # Any reason other than "rescheduled" flips the board to «cancelled by
+    # manager» — an inverted branch would mislabel the operator-facing card.
+    repo = AsyncMock(spec=LabRepository)
+    repo.get.return_value = make_lab_send(
+        send_id=5, lab_id=LAB_ID, status="announced", board_message_id=42
+    )
+    bot = AsyncMock(spec=Bot)
+    topics = AsyncMock(spec=TopicService)
+    svc = _service(registry, repo, bot, topics)
+
+    await svc.cancel_send(5, reason="reasoned_close")
+
+    repo.mark_cancelled.assert_awaited_once_with(
+        5, reason="reasoned_close", created_by=0
+    )
+    force_uz()
+    caption = bot.edit_message_caption.call_args.kwargs["caption"]
+    assert BoardTemplates.cancelled_by_manager() in caption
+    assert BoardTemplates.cancelled_rescheduled() not in caption
+
+
 # ---- 1d Task 7: CandidateLabSink wiring (frozen clock — drift-lock #16) -----
 
 _TODAY = date(2026, 7, 6)
@@ -296,9 +372,7 @@ _TODAY = date(2026, 7, 6)
 def _frozen_clock():  # type: ignore[no-untyped-def]
     from unittest.mock import patch
 
-    return patch(
-        "apps.lab.services.send_service.business_today", return_value=_TODAY
-    )
+    return patch("apps.lab.services.send_service.business_today", return_value=_TODAY)
 
 
 def _sink_service(
@@ -330,9 +404,7 @@ async def test_mark_came_calls_sink(
     with _frozen_clock():
         await svc.mark_came(5, operator_id=9)
 
-    sink.lab_came.assert_awaited_once_with(
-        contact_id=101, send_id=5, came_on=_TODAY
-    )
+    sink.lab_came.assert_awaited_once_with(contact_id=101, send_id=5, came_on=_TODAY)
 
 
 async def test_mark_no_show_calls_sink(
@@ -349,9 +421,7 @@ async def test_mark_no_show_calls_sink(
     with _frozen_clock():
         await svc.mark_no_show(5, operator_id=9)
 
-    sink.lab_no_show.assert_awaited_once_with(
-        contact_id=101, send_id=5, on_date=_TODAY
-    )
+    sink.lab_no_show.assert_awaited_once_with(contact_id=101, send_id=5, on_date=_TODAY)
 
 
 async def test_null_contact_skips_sink(
@@ -405,8 +475,6 @@ async def test_send_service_without_sink_still_works(
     )
     bot = AsyncMock(spec=Bot)
     topics = AsyncMock(spec=TopicService)
-    svc = SendService(
-        repo=repo, bot=bot, registry=registry, topic_service=topics
-    )
+    svc = SendService(repo=repo, bot=bot, registry=registry, topic_service=topics)
     with _frozen_clock():
         await svc.mark_came(5, operator_id=9)  # sink=None default — no crash

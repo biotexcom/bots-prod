@@ -131,9 +131,7 @@ async def test_mark_collected_sink_failure_never_breaks_lab_ui(
     contact = await create_test_contact_pg(db_pool, name="Sink Down Girl")
     sink = AsyncMock()
     sink.analyses_collected.side_effect = RuntimeError("potential db down")
-    svc, _repo, send_id = await _make_service(
-        db_pool, contact_id=contact.id, sink=sink
-    )
+    svc, _repo, send_id = await _make_service(db_pool, contact_id=contact.id, sink=sink)
 
     with structlog.testing.capture_logs() as logs:
         out = await svc.mark_collected(send_id, operator_id=9)  # must not raise
@@ -152,9 +150,7 @@ async def test_already_collected_does_not_resink(
 ) -> None:
     contact = await create_test_contact_pg(db_pool, name="Twice Girl")
     sink = AsyncMock()
-    svc, _repo, send_id = await _make_service(
-        db_pool, contact_id=contact.id, sink=sink
-    )
+    svc, _repo, send_id = await _make_service(db_pool, contact_id=contact.id, sink=sink)
 
     await svc.mark_collected(send_id, operator_id=9)
     await svc.mark_collected(send_id, operator_id=9)  # idempotent repeat

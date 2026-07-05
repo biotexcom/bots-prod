@@ -232,9 +232,7 @@ class SendService:
                 # The DB transition already landed — a lost repaint is
                 # non-fatal (the base_caption CANCELLED branch self-heals).
                 logger.warning("lab_board_edit_failed", error=exc.message)
-        logger.info(
-            "lab_send_cancelled_completed", send_id=send_id, reason=reason
-        )
+        logger.info("lab_send_cancelled_completed", send_id=send_id, reason=reason)
 
     async def _edit_board_card(
         self, group_id: int, send: LabSend, *, has_topic: bool = False

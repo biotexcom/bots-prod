@@ -19,7 +19,7 @@ from __future__ import annotations
 import json
 from dataclasses import dataclass, field
 from enum import StrEnum
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, Final
 
 import structlog
 
@@ -34,6 +34,11 @@ if TYPE_CHECKING:
     from libs.vision.reader import VisionReader
 
 logger = structlog.get_logger(__name__)
+
+# `doc_type` is open (model-supplied) EXCEPT this one control-flow sentinel —
+# a failed read. Named so the fallback/dead-letter/paging branches below cannot
+# diverge on a typo (a mistyped literal would route a failed read as a success).
+UNREADABLE: Final = "unreadable"
 
 
 class InfraErrorCause(StrEnum):
@@ -70,7 +75,7 @@ class DocumentFacts:
     ) -> DocumentFacts:
         """The ONE unreadable constructor (owner proposal #4 — was 10
         duplicated construction sites across the 3 vision files)."""
-        return cls(doc_type="unreadable", parse_ok=False, raw=raw, infra_error=cause)
+        return cls(doc_type=UNREADABLE, parse_ok=False, raw=raw, infra_error=cause)
 
 
 def _extract_json_block(text: str) -> str:
@@ -209,7 +214,7 @@ class DocumentReaderService:
             surface=surface,
         )
         facts = primary_facts
-        if facts.doc_type == "unreadable":
+        if facts.doc_type == UNREADABLE:
             logger.warning("vision_fallback", tid=telegram_id, surface=surface)
             facts = await self._fallback.read(
                 ref=ref,
@@ -218,10 +223,7 @@ class DocumentReaderService:
                 contact_id=record.contact_id,
                 surface=surface,
             )
-            if (
-                facts.doc_type != "unreadable"
-                and primary_facts.infra_error is not None
-            ):
+            if facts.doc_type != UNREADABLE and primary_facts.infra_error is not None:
                 # Taxonomy case 1 (§D-4.14): Gemini down but the Claude
                 # fallback DID read it — a throttled degradation page.
                 await self._escalate(
@@ -234,7 +236,7 @@ class DocumentReaderService:
                         f" file={file_id})"
                     ),
                 )
-        if facts.doc_type == "unreadable":
+        if facts.doc_type == UNREADABLE:
             p_cause = primary_facts.infra_error
             f_cause = facts.infra_error
             if p_cause is not None or f_cause is not None:

@@ -24,8 +24,10 @@ def get_libs_providers() -> list[Provider]:
         AdIntakeProvider(),
         ClaudePoolProvider(),
         BlobStorageProvider(),
-        # ClassifierProvider precedes FilesProvider (FileCaptureService now
-        # takes the classifier); both need LlmUsageProvider's recorder.
+        # FileCaptureService takes the FileClassifier (which holds the
+        # LlmUsageRecorder internally); ClassifierProvider is the one that
+        # declares the recorder dependency. Dishka resolves by type graph, so
+        # list order here is presentational, not a required ordering.
         LlmUsageProvider(),
         ClassifierProvider(),
         FilesProvider(),

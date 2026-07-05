@@ -37,12 +37,11 @@ from apps.potential.services.track_state.compute_doctor_2nd import compute_docto
 from apps.potential.services.track_state.compute_treatment import compute_treatment
 from db.migrate import run_migrations
 from libs.core.i18n import _lang_var
-from tests.conftest import create_test_contact_pg
 from tests.apps.potential.scenarios.analyses_seed import (
     seed_analyses_appointment,
     seed_analysis_submitted,
-    seed_analyses_no_show,
 )
+from tests.conftest import create_test_contact_pg
 
 pytestmark = [
     pytest.mark.asyncio(loop_scope="session"),

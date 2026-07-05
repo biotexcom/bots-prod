@@ -385,9 +385,7 @@ async def _turn_task_body(
     if tool_context.signals.photo_file_ids:
         data = await deps.state.get_data()
         whitelist = [str(i) for i in data.get("identity_photo_ids", [])]
-        fresh = [
-            i for i in tool_context.signals.photo_file_ids if i not in whitelist
-        ]
+        fresh = [i for i in tool_context.signals.photo_file_ids if i not in whitelist]
         if fresh:
             await deps.state.update_data(identity_photo_ids=whitelist + fresh)
 
@@ -406,9 +404,7 @@ async def _turn_task_body(
         if photo_id not in {str(i) for i in data.get("identity_photo_ids", [])}:
             # A non-whitelisted id is NEVER posted (C13) — drop the marker,
             # fall back to plain text.
-            logger.warning(
-                "brain_dialog_photo_rejected", file_id=photo_id, **log_extra
-            )
+            logger.warning("brain_dialog_photo_rejected", file_id=photo_id, **log_extra)
             photo_id = None
     if not body.strip():
         # A marker-only reply (review [7]): an empty message would 400 —

@@ -30,7 +30,6 @@ from apps.potential.features.potential_pipeline.render.sub_period import (
 from apps.potential.features.potential_pipeline.render.sub_treatment import (
     build_sub_treatment_text,
 )
-from apps.potential.models.analyses_state import AnalysesState
 from apps.potential.models.card_data import PotentialCardData
 from apps.potential.models.doctor_1st_state import Doctor1stState
 from apps.potential.models.enums import TrackBStageKind, TrackStateKind

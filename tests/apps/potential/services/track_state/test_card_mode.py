@@ -102,9 +102,7 @@ def test_all_final_statuses_map_to_exactly_one_mode(status: FinalStatus) -> None
 
 
 def test_age_stop_mode_over_40() -> None:
-    assert (
-        compute_card_mode([], EMPTY_TRACKS, None, age=42) == CardMode.AGE_STOP
-    )
+    assert compute_card_mode([], EMPTY_TRACKS, None, age=42) == CardMode.AGE_STOP
 
 
 def test_age_none_keeps_normal() -> None:
@@ -119,6 +117,4 @@ def test_age_40_inclusive_allowed() -> None:
 def test_rejected_precedence_over_age() -> None:
     # §D-5.11: REJECTED wins — prevents mode flapping on a rejected 41yo.
     events = [_ev(EventType.CONTACT_REJECTED)]
-    assert (
-        compute_card_mode(events, EMPTY_TRACKS, None, age=42) == CardMode.REJECTED
-    )
+    assert compute_card_mode(events, EMPTY_TRACKS, None, age=42) == CardMode.REJECTED

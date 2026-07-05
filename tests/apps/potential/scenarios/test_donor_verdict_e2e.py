@@ -24,12 +24,11 @@ from apps.potential.services.analysis_service import AnalysisService
 from apps.potential.services.track_state.compute_analyses import compute_analyses
 from apps.potential.services.track_state.compute_doctor_2nd import compute_doctor_2nd
 from db.migrate import run_migrations
-from tests.conftest import create_test_contact_pg
 from tests.apps.potential.scenarios.analyses_seed import (
     seed_analyses_appointment,
     seed_analysis_submitted,
-    seed_analyses_no_show,
 )
+from tests.conftest import create_test_contact_pg
 
 pytestmark = [
     pytest.mark.asyncio(loop_scope="session"),

@@ -52,9 +52,7 @@ if TYPE_CHECKING:
 logger = structlog.get_logger(__name__)
 
 
-def _cfg_for_chat(
-    registry: dict[int, LabConfig], chat_id: int
-) -> LabConfig | None:
+def _cfg_for_chat(registry: dict[int, LabConfig], chat_id: int) -> LabConfig | None:
     return next((c for c in registry.values() if c.group_id == chat_id), None)
 
 
@@ -146,9 +144,7 @@ def create_lab_dialog_router() -> Router:
         else:
             prompt = f"INPUT: {input_text}"
 
-        app_container = (
-            dishka_container.parent_container or dishka_container
-        )
+        app_container = dishka_container.parent_container or dishka_container
         tool_context = ToolContext(
             telegram_id=msg.from_user.id,
             role=None,  # whitelisted operator — no managers row (1c C3)
@@ -222,9 +218,7 @@ def create_lab_dialog_router() -> Router:
                     text_ru=text_ru,
                     file_ids=[],
                     reply_to_message_id=(
-                        int(data["reply_target"])
-                        if data.get("reply_target")
-                        else None
+                        int(data["reply_target"]) if data.get("reply_target") else None
                     ),
                     created_by=cb.from_user.id,
                 )

@@ -327,9 +327,7 @@ async def test_trashed_contact_passport_still_found(pg_pool: asyncpg.Pool) -> No
     other = await _contact(pg_pool, name="Ушла в корзину")
     await _add_passport(pg_pool, other, "AB1112223")
 
-    await pg_pool.execute(
-        "SELECT call_bot.move_to_trash($1, 'test', 1)", other
-    )
+    await pg_pool.execute("SELECT call_bot.move_to_trash($1, 'test', 1)", other)
 
     svc = IdentitySearchService(pg_pool)
     found = await svc.search(

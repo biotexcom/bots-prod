@@ -18,8 +18,8 @@ from libs.core.config import Settings
 from libs.files.capture import FileCaptureService
 from libs.llm.engine.document_reader import DocumentReaderService
 from libs.llm.usage import LlmUsageRecorder
-from libs.providers.claude_pools import ClaudePoolProvider
 from libs.providers.classifier import ClassifierProvider
+from libs.providers.claude_pools import ClaudePoolProvider
 from libs.providers.files import FilesProvider
 from libs.providers.llm_usage import LlmUsageProvider
 from libs.providers.storage import BlobStorageProvider
