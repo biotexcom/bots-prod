@@ -261,6 +261,15 @@ skills, not plan-reading skills); `tighten-types`/`try-except` — Execute-time 
   scenarios/test_lab_wiring_smoke ×2) — the same standalone-provider pattern
   as 1b C3/C3b. Prod graph unaffected (main.py assembles all packages).
 
+- **C-Exec-5 (Execute 2026-07-05, Task 8).** The design's came-today line
+  wording «сегодня сдаёт анализы» violates the standing DL-S14-9 drift-lock
+  (`test_no_relative_date_phrasing.py`: «сегодня»/«bugun» forbidden in
+  `analysis_templates.py` — main-card surfaces use bare DD-месяц dates).
+  Shipped wording: `🔵 🧪 {DD месяц} сдаёт анализы» (`ReceiveTemplates.
+  taking_analyses()`, absolute date prefix in the render) — same meaning,
+  lock-compliant. The waiting branch (`{date} ждём результат N дн.`) was
+  already absolute.
+
 ## Task graph
 
 Order = dependency. `[P]` = independent of its neighbours (may be reordered).

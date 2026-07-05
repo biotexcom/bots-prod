@@ -25,6 +25,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from apps.potential.models.analyses_state import Deviation
 from libs.core.i18n import _t
 
 # -----------------------------------------------------------------------------
@@ -665,6 +666,68 @@ class ProducerDialogTemplates:
             uz=(
                 "⚠️ Yuborish o'tdi, lekin karta tasdiqlashdagidek "
                 "saqlanmagan bo'lishi mumkin — kartani ochib tekshiring"
+            ),
+        )
+
+
+@dataclass(frozen=True, slots=True)
+class ReceiveTemplates:
+    """1d §D-4.3 — receive-side card lines (lab milestones + identity)."""
+
+    @staticmethod
+    def taking_analyses() -> str:
+        # C-Exec-5: absolute-date prefix comes from the render (DL-S14-9 —
+        # no relative-date words on card surfaces).
+        return _t(ru="сдаёт анализы", uz="tahlil topshiryapti")
+
+    @staticmethod
+    def waiting_results(days: int) -> str:
+        return _t(
+            ru=f"ждём результат {days} дн.",
+            uz=f"natijani kutyapmiz {days} kun",
+        )
+
+    @staticmethod
+    def lab_no_show_fact() -> str:
+        # The lab knows no reason — the bare fact only (LOCKED «auto-close»).
+        return _t(
+            ru="Лаборатория: девушка не пришла",
+            uz="Laboratoriya: qiz kelmadi",
+        )
+
+    @staticmethod
+    def no_deviations() -> str:
+        return _t(
+            ru="✅ Отклонений не обнаружено — все показатели в норме",
+            uz="✅ Og'ishlar topilmadi — barcha ko'rsatkichlar normada",
+        )
+
+    @staticmethod
+    def deviation_line(d: Deviation) -> str:
+        # Direction as an arrow, never colour (owner is colour-blind).
+        arrow = "↑" if d.flag == "above" else "↓"
+        return _t(
+            ru=f"• {d.name}: {d.value} {d.unit} (норма {d.reference}) {arrow}",
+            uz=f"• {d.name}: {d.value} {d.unit} (norma {d.reference}) {arrow}",
+        )
+
+    @staticmethod
+    def pending_identity_line() -> str:
+        return _t(
+            ru="⚠️ жду ответа: та же ли девушка",
+            uz="⚠️ javob kutyapman: o'sha qizmi",
+        )
+
+    @staticmethod
+    def pending_identity_full(other_contact_id: int) -> str:
+        return _t(
+            ru=(
+                f"Нашлось совпадение с карточкой №{other_contact_id} — жду "
+                "подтверждения менеджера, та же ли это девушка"
+            ),
+            uz=(
+                f"№{other_contact_id} karta bilan moslik topildi — "
+                "menejerdan o'sha qiz ekanini tasdiqlashini kutyapman"
             ),
         )
 

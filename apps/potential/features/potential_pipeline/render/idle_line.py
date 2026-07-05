@@ -16,7 +16,7 @@ from apps.potential.features.potential_pipeline.render.weekday import (
 from apps.potential.features.potential_pipeline.templates.period_templates import (
     CokeStopTemplates,
 )
-from apps.potential.models.enums import TrackBStageKind, TrackStateKind
+from apps.potential.models.enums import ReasonCode, TrackBStageKind, TrackStateKind
 from apps.potential.models.list_page import CandidateRow
 from apps.potential.models.period_enums import CokeKind, PeriodKind
 from libs.core.i18n import _t
@@ -45,6 +45,9 @@ class _IdleCandidate(NamedTuple):
     domain_icon: str
     full_ru: str
     full_uz: str
+    # 1d C9: filled ONLY by the analyses arm — the lab's bare-fact auto-close
+    # (`lab_no_show`) is the one idle exception rendered 🔴 instead of ❌.
+    reason_code: str | None = None
 
 
 def build_idle_line(row: CandidateRow, today: date) -> tuple[str, str]:
@@ -121,6 +124,7 @@ def build_idle_line(row: CandidateRow, today: date) -> tuple[str, str]:
                 ActionIcon.ANALYSES.value,
                 a.full_ru,
                 a.full_uz,
+                reason_code=a.closed_reason_code,
             )
         )
     t = row.treatment
@@ -208,6 +212,13 @@ def build_idle_line(row: CandidateRow, today: date) -> tuple[str, str]:
         ActionIcon.DOCTOR_1ST.value,
         ActionIcon.DOCTOR_2ND.value,
     ):
+        status_icon = "🔴"
+    elif (
+        winner.domain_icon == ActionIcon.ANALYSES.value
+        and winner.reason_code == ReasonCode.LAB_NO_SHOW.value
+    ):
+        # C9: the lab's bare-fact auto-close — 🔴 until the manager's
+        # reasoned close supersedes it to the standard ❌.
         status_icon = "🔴"
     else:
         status_icon = "❌"
