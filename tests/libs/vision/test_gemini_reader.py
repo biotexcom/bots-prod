@@ -180,3 +180,71 @@ async def test_gemini_api_error_returns_unreadable_signal() -> None:
     # No response → no usage_metadata → NO llm_usage row (the "no-response → no-row"
     # half of the cost contract; a $0 row here would be a false billing record).
     recorder.record.assert_not_awaited()
+
+
+# ---- 1d Task 19: infra-error causes ------------------------------------------
+
+from types import SimpleNamespace  # noqa: E402
+
+
+def _ref(gs_uri: str | None = "gs://b/k.jpg") -> FileRef:
+    return FileRef(
+        gs_uri=gs_uri,
+        mime="image/jpeg",
+        size=1,
+        local_path=None,
+        file_id="F",
+    )
+
+
+async def test_api_error_carries_gemini_api_cause() -> None:
+    from google.genai import errors as genai_errors
+
+    from libs.llm.engine.document_reader import InfraErrorCause
+
+    client = MagicMock()
+    client.aio.models.generate_content = AsyncMock(
+        side_effect=genai_errors.APIError(500, {"error": {"message": "boom"}})
+    )
+    reader = GeminiVisionReader(
+        client=client, model="gemini-3.1-pro-preview", recorder=AsyncMock()
+    )
+    facts = await reader.read(
+        ref=_ref(), prompt="p", telegram_id=1, contact_id=None,
+        surface=Surface.LAB_OPERATOR,
+    )
+    assert facts.infra_error is InfraErrorCause.GEMINI_API
+
+
+async def test_blocked_carries_gemini_blocked_cause() -> None:
+    from libs.llm.engine.document_reader import InfraErrorCause
+
+    client = MagicMock()
+    blocked = SimpleNamespace(
+        text="",
+        candidates=[SimpleNamespace(finish_reason=SimpleNamespace(name="SAFETY"))],
+        prompt_feedback=SimpleNamespace(block_reason="SAFETY"),
+        usage_metadata=None,
+    )
+    client.aio.models.generate_content = AsyncMock(return_value=blocked)
+    reader = GeminiVisionReader(
+        client=client, model="gemini-3.1-pro-preview", recorder=AsyncMock()
+    )
+    facts = await reader.read(
+        ref=_ref(), prompt="p", telegram_id=1, contact_id=None,
+        surface=Surface.LAB_OPERATOR,
+    )
+    assert facts.infra_error is InfraErrorCause.GEMINI_BLOCKED
+
+
+async def test_missing_gs_uri_is_not_infra() -> None:
+    # A NULL gs_uri is the fallback-signal path (re-upload heals it) — never
+    # an infra page.
+    reader = GeminiVisionReader(
+        client=MagicMock(), model="m", recorder=AsyncMock()
+    )
+    facts = await reader.read(
+        ref=_ref(gs_uri=None), prompt="p", telegram_id=1, contact_id=None,
+        surface=Surface.LAB_OPERATOR,
+    )
+    assert facts.infra_error is None

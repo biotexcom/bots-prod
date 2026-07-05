@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import json
 from dataclasses import dataclass, field
+from enum import StrEnum
 from typing import TYPE_CHECKING, Any
 
 import structlog
@@ -25,11 +26,31 @@ import structlog
 from libs.vision.reader import FileRef
 
 if TYPE_CHECKING:
+    from redis.asyncio import Redis
+
     from libs.files.repo import FilesRepository
     from libs.models.enums import Surface
+    from libs.vision.escalation import VisionEscalator
     from libs.vision.reader import VisionReader
 
 logger = structlog.get_logger(__name__)
+
+
+class InfraErrorCause(StrEnum):
+    """WHY a vision read infra-failed (1d §D-4.14). None on the facts =
+    a genuine BUSINESS unreadable (blurry photo) — never pages (owner F4)."""
+
+    GEMINI_API = "gemini_api"
+    GEMINI_BLOCKED = "gemini_blocked"
+    CLAUDE_STREAM = "claude_stream"
+    CREDIT = "credit"
+    AUTH = "auth"
+
+
+# The "serious → immediately" categories (foundation §11-12).
+_CLAUDE_CAUSES = frozenset(
+    {InfraErrorCause.CLAUDE_STREAM, InfraErrorCause.CREDIT, InfraErrorCause.AUTH}
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -39,6 +60,17 @@ class DocumentFacts:
     structured: dict[str, Any] = field(default_factory=dict)  # full parsed object
     parse_ok: bool = False
     raw: str = ""
+    # 1d §D-4.14: the infra failure cause carried OUT of the adapters; None =
+    # business-unreadable (stays a WARNING, owner F4).
+    infra_error: InfraErrorCause | None = None
+
+    @classmethod
+    def unreadable(
+        cls, *, cause: InfraErrorCause | None = None, raw: str = ""
+    ) -> DocumentFacts:
+        """The ONE unreadable constructor (owner proposal #4 — was 10
+        duplicated construction sites across the 3 vision files)."""
+        return cls(doc_type="unreadable", parse_ok=False, raw=raw, infra_error=cause)
 
 
 def _extract_json_block(text: str) -> str:
@@ -101,7 +133,7 @@ def parse_document_reply(text: str) -> DocumentFacts:
             parsed = None
         if isinstance(parsed, dict) and ("doc_type" in parsed or "fields" in parsed):
             return _facts_from_dict(parsed, text)
-    return DocumentFacts(doc_type="unreadable", fields={}, parse_ok=False, raw=text)
+    return DocumentFacts.unreadable(raw=text)
 
 
 class DocumentReaderService:
@@ -113,7 +145,7 @@ class DocumentReaderService:
     external `read` still returns `DocumentFacts`, never a silent empty success.
     """
 
-    __slots__ = ("_fallback", "_files_repo", "_primary")
+    __slots__ = ("_escalator", "_fallback", "_files_repo", "_primary", "_redis")
 
     def __init__(
         self,
@@ -121,21 +153,38 @@ class DocumentReaderService:
         primary: VisionReader,
         fallback: VisionReader,
         files_repo: FilesRepository,
+        redis: Redis | None = None,
+        escalator: VisionEscalator | None = None,
     ) -> None:
         self._primary = primary
         self._fallback = fallback
         self._files_repo = files_repo
+        # 1d Task 19: the kill-switch lever + the throttled topic pager.
+        # Optional (None = off) so pre-1d direct constructions stay valid;
+        # the provider injects both.
+        self._redis = redis
+        self._escalator = escalator
 
     async def read(
         self, *, telegram_id: int, prompt: str, file_id: str | None, surface: Surface
     ) -> DocumentFacts:
         # design §10: NEVER log raw bytes; log a facts summary + parse flag.
         logger.info("document_read_started", tid=telegram_id, surface=surface)
+        if self._redis is not None and await self._redis.get("vision:kill"):
+            # C20: `SET vision:kill 1` = the ops lever — one global flag, the
+            # surface named in the (throttled) notice.
+            if self._escalator is not None:
+                await self._escalator.escalate(
+                    source="vision",
+                    cause="killed",
+                    line=f"vision killed by ops flag (surface={surface})",
+                )
+            return DocumentFacts.unreadable()
         if file_id is None:
             # The seam MUST supply the code-set file_id; None = an orchestration
             # bug → surface it (error topic), never a silent wrong-file read.
             logger.error("read_file_no_file_id", tid=telegram_id, surface=surface)
-            return DocumentFacts(doc_type="unreadable", parse_ok=False)
+            return DocumentFacts.unreadable()
         record = await self._files_repo.by_telegram_file_id(file_id)
         if record is None:
             logger.error(
@@ -144,7 +193,7 @@ class DocumentReaderService:
                 surface=surface,
                 file_id=file_id,
             )
-            return DocumentFacts(doc_type="unreadable", parse_ok=False)
+            return DocumentFacts.unreadable()
 
         ref = FileRef(
             gs_uri=record.gs_uri,
@@ -153,13 +202,14 @@ class DocumentReaderService:
             local_path=None,
             file_id=file_id,
         )
-        facts = await self._primary.read(
+        primary_facts = await self._primary.read(
             ref=ref,
             prompt=prompt,
             telegram_id=telegram_id,
             contact_id=record.contact_id,
             surface=surface,
         )
+        facts = primary_facts
         if facts.doc_type == "unreadable":
             logger.warning("vision_fallback", tid=telegram_id, surface=surface)
             facts = await self._fallback.read(
@@ -169,16 +219,48 @@ class DocumentReaderService:
                 contact_id=record.contact_id,
                 surface=surface,
             )
+            if (
+                facts.doc_type != "unreadable"
+                and primary_facts.infra_error is not None
+            ):
+                # Taxonomy case 1 (§D-4.14): Gemini down but the Claude
+                # fallback DID read it — a throttled degradation page.
+                await self._escalate(
+                    source="gemini",
+                    cause=primary_facts.infra_error.value,
+                    line=(
+                        f"vision degraded: Gemini {primary_facts.infra_error},"
+                        " running on the Claude fallback"
+                        f" (surface={surface}, contact={record.contact_id},"
+                        f" file={file_id})"
+                    ),
+                )
         if facts.doc_type == "unreadable":
-            # Both eyes returned unreadable. Treated as a BUSINESS outcome (a blurry
-            # photo, a non-medical file, a legitimately unparseable document) → a
-            # WARNING, never an error-topic page (owner decision F4: an unreadable
-            # doc must not page). CAVEAT: the adapters currently collapse a true INFRA
-            # failure (Gemini APIError after retries, a Claude stream / credit error)
-            # into the SAME `unreadable` and also log it at WARNING — so a total
-            # vision-infra outage pages NOBODY (TelegramErrorHandler is ERROR+). The
-            # infra-vs-business split + escalation is a PENDING owner decision (vision
-            # error-topic policy, foundation §11-12) — see the conduit hand-off.
+            p_cause = primary_facts.infra_error
+            f_cause = facts.infra_error
+            if p_cause is not None or f_cause is not None:
+                # Taxonomy cases 2+3: an infra failure somewhere — ONE combined
+                # ERROR per window (the double-page risk is test-pinned). The
+                # key prefers the claude:{cause} axis when the FALLBACK broke
+                # (credit/auth are the "serious → immediately" categories).
+                if f_cause is not None and f_cause in _CLAUDE_CAUSES:
+                    source, cause = "claude", f_cause.value
+                else:
+                    known = p_cause or f_cause
+                    assert known is not None  # guarded above
+                    source, cause = "gemini", known.value
+                await self._escalate(
+                    source=source,
+                    cause=cause,
+                    line=(
+                        f"document not read: Gemini={p_cause}, Claude={f_cause}"
+                        f" (surface={surface}, contact={record.contact_id},"
+                        f" file={file_id})"
+                    ),
+                )
+                return facts
+            # Taxonomy case 4 (owner F4): both unreadable for a BUSINESS
+            # reason (blurry photo, non-medical file) → WARNING, no topic.
             logger.warning(
                 "document_read_dead_letter",
                 tid=telegram_id,
@@ -195,3 +277,16 @@ class DocumentReaderService:
             field_count=len(facts.fields),
         )
         return facts
+
+    async def _escalate(self, *, source: str, cause: str, line: str) -> None:
+        if self._escalator is None:
+            # Escalation not wired (pre-1d construction) — keep the old
+            # honest WARNING so the failure is at least visible in logs.
+            logger.warning(
+                "vision_infra_error_unescalated",
+                source=source,
+                cause=cause,
+                line=line,
+            )
+            return
+        await self._escalator.escalate(source=source, cause=cause, line=line)

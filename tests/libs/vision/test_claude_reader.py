@@ -140,3 +140,53 @@ async def test_claude_fallback_stream_error_is_unreadable(tmp_path: Path) -> Non
     )
     assert facts.doc_type == "unreadable"
     assert facts.parse_ok is False
+
+
+# ---- 1d Task 19: stream-error causes via classify_error ----------------------
+
+from types import SimpleNamespace  # noqa: E402
+from unittest.mock import AsyncMock  # noqa: E402,F811
+
+
+async def _stream_error_facts(error_text: str):  # type: ignore[no-untyped-def]
+    manager = AsyncMock()
+
+    async def _send(tid, prompt, **kw):  # type: ignore[no-untyped-def]
+        yield SimpleNamespace(kind="error", text=error_text)
+
+    manager.send = _send
+    reader = ClaudeVisionReader(manager=manager, blob=AsyncMock())
+    return await reader.read(
+        ref=FileRef(
+            gs_uri=None,
+            mime="image/jpeg",
+            size=1,
+            local_path=Path("/tmp/x.jpg"),
+            file_id="F",
+        ),
+        prompt="p",
+        telegram_id=1,
+        contact_id=None,
+        surface=Surface.LAB_OPERATOR,
+    )
+
+
+async def test_stream_error_generic_is_claude_stream(tmp_path: Path) -> None:
+    from libs.llm.engine.document_reader import InfraErrorCause
+
+    facts = await _stream_error_facts("overloaded 529")
+    assert facts.infra_error is InfraErrorCause.CLAUDE_STREAM
+
+
+async def test_stream_error_credit_maps_to_credit() -> None:
+    from libs.llm.engine.document_reader import InfraErrorCause
+
+    facts = await _stream_error_facts("credit balance exhausted")
+    assert facts.infra_error is InfraErrorCause.CREDIT
+
+
+async def test_stream_error_auth_maps_to_auth() -> None:
+    from libs.llm.engine.document_reader import InfraErrorCause
+
+    facts = await _stream_error_facts("auth expired — run /login")
+    assert facts.infra_error is InfraErrorCause.AUTH

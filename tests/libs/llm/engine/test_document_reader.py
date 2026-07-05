@@ -255,3 +255,117 @@ def test_only_non_facts_object_stays_unreadable_when_wrapped() -> None:
     facts = parse_document_reply('prose {"note": "x"} more prose')
     assert facts.parse_ok is False
     assert facts.doc_type == "unreadable"
+
+
+# ---- 1d Task 19: infra-error taxonomy + unreadable() factory + kill-switch ----
+
+
+def test_unreadable_factory_identity() -> None:
+    from libs.llm.engine.document_reader import InfraErrorCause
+
+    facts = DocumentFacts.unreadable()
+    assert facts.doc_type == "unreadable"
+    assert facts.parse_ok is False
+    assert facts.infra_error is None
+    caused = DocumentFacts.unreadable(
+        cause=InfraErrorCause.GEMINI_API, raw="boom"
+    )
+    assert caused.infra_error is InfraErrorCause.GEMINI_API
+    assert caused.raw == "boom"
+
+
+def _fake_redis():  # type: ignore[no-untyped-def]
+    from fakeredis import FakeServer
+    from fakeredis.aioredis import FakeRedis
+
+    return FakeRedis(server=FakeServer(), decode_responses=True)
+
+
+def _svc_with_escalation(
+    primary_facts: DocumentFacts, fallback_facts: DocumentFacts
+):  # type: ignore[no-untyped-def]
+    from libs.vision.escalation import VisionEscalator
+
+    files = AsyncMock()
+    files.by_telegram_file_id.return_value = _record()
+    redis = _fake_redis()
+    return DocumentReaderService(
+        primary=_reader(primary_facts),
+        fallback=_reader(fallback_facts),
+        files_repo=files,
+        redis=redis,
+        escalator=VisionEscalator(redis),
+    )
+
+
+async def test_taxonomy_degraded_pages_but_read_succeeds() -> None:
+    # Case 1: Gemini infra-failed, Claude READ it → one throttled ERROR line;
+    # the read still returns the facts.
+    from libs.llm.engine.document_reader import InfraErrorCause
+
+    good = DocumentFacts(doc_type="analysis_form", parse_ok=True)
+    svc = _svc_with_escalation(
+        DocumentFacts.unreadable(cause=InfraErrorCause.GEMINI_API), good
+    )
+    with structlog.testing.capture_logs() as logs:
+        out = await svc.read(
+            telegram_id=1, prompt="p", file_id="F", surface=Surface.LAB_OPERATOR
+        )
+    assert out.doc_type == "analysis_form"
+    errors = [e for e in logs if e["log_level"] == "error"]
+    assert len(errors) == 1  # exactly one page per window
+    assert "degraded" in str(errors[0])
+
+
+async def test_taxonomy_both_down_pages_combined_line() -> None:
+    # Case 3: both eyes down with causes → ONE "document not read" ERROR.
+    from libs.llm.engine.document_reader import InfraErrorCause
+
+    svc = _svc_with_escalation(
+        DocumentFacts.unreadable(cause=InfraErrorCause.GEMINI_API),
+        DocumentFacts.unreadable(cause=InfraErrorCause.CREDIT),
+    )
+    with structlog.testing.capture_logs() as logs:
+        await svc.read(
+            telegram_id=1, prompt="p", file_id="F", surface=Surface.LAB_OPERATOR
+        )
+    errors = [e for e in logs if e["log_level"] == "error"]
+    assert len(errors) == 1  # the double-page risk pin
+    assert "document not read" in str(errors[0])
+    assert "credit" in str(errors[0])
+
+
+async def test_taxonomy_business_unreadable_stays_warning() -> None:
+    # Case 4 (owner F4): a blurry photo pages NOBODY — dead-letter WARNING.
+    svc = _svc_with_escalation(
+        DocumentFacts.unreadable(), DocumentFacts.unreadable()
+    )
+    with structlog.testing.capture_logs() as logs:
+        await svc.read(
+            telegram_id=1, prompt="p", file_id="F", surface=Surface.LAB_OPERATOR
+        )
+    assert not [e for e in logs if e["log_level"] == "error"]
+    assert any(e["event"] == "document_read_dead_letter" for e in logs)
+
+
+async def test_kill_switch_short_circuits() -> None:
+    # C20: `SET vision:kill 1` = the ops lever — no adapter call happens.
+    from libs.vision.escalation import VisionEscalator
+
+    files = AsyncMock()
+    files.by_telegram_file_id.return_value = _record()
+    primary = _reader(DocumentFacts(doc_type="analysis_form", parse_ok=True))
+    redis = _fake_redis()
+    await redis.set("vision:kill", "1")
+    svc = DocumentReaderService(
+        primary=primary,
+        fallback=_reader(DocumentFacts.unreadable()),
+        files_repo=files,
+        redis=redis,
+        escalator=VisionEscalator(redis),
+    )
+    out = await svc.read(
+        telegram_id=1, prompt="p", file_id="F", surface=Surface.LAB_OPERATOR
+    )
+    assert out.doc_type == "unreadable"
+    primary.read.assert_not_awaited()

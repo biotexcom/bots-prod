@@ -21,7 +21,12 @@ import structlog
 from google.api_core.exceptions import GoogleAPIError
 from google.auth.exceptions import GoogleAuthError
 
-from libs.llm.engine.document_reader import DocumentFacts, parse_document_reply
+from libs.llm.engine.document_reader import (
+    DocumentFacts,
+    InfraErrorCause,
+    parse_document_reply,
+)
+from libs.templates.claude_banners import ClaudeBannerTemplates
 from libs.models.enums import LlmProvider, Surface
 from libs.vision.frames import VideoExtractError, extract_montage
 
@@ -64,7 +69,7 @@ class ClaudeVisionReader:
             if local is None:
                 if ref.gs_uri is None:
                     logger.warning("vision_claude_no_source", tid=telegram_id)
-                    return DocumentFacts(doc_type="unreadable", parse_ok=False)
+                    return DocumentFacts.unreadable()
                 scratch = Path(tempfile.gettempdir()) / f"vision_{uuid4().hex}"
                 await self._blob.download(ref.gs_uri, scratch)
                 local = scratch
@@ -86,7 +91,7 @@ class ClaudeVisionReader:
             logger.warning(
                 "vision_claude_montage_failed", tid=telegram_id, error=str(exc)
             )
-            return DocumentFacts(doc_type="unreadable", parse_ok=False, raw=str(exc))
+            return DocumentFacts.unreadable(raw=str(exc))
         except (GoogleAPIError, GoogleAuthError) as exc:
             # A transient GCS download failure (both DISJOINT families — a
             # GoogleAuthError like RefreshError is NOT a GoogleAPIError subclass)
@@ -95,7 +100,7 @@ class ClaudeVisionReader:
             logger.warning(
                 "vision_claude_download_failed", tid=telegram_id, error=str(exc)
             )
-            return DocumentFacts(doc_type="unreadable", parse_ok=False, raw=str(exc))
+            return DocumentFacts.unreadable(raw=str(exc))
         finally:
             for path in (scratch, montage):
                 if path is not None:
@@ -106,7 +111,14 @@ class ClaudeVisionReader:
             logger.warning(
                 "vision_claude_stream_error", tid=telegram_id, error=error_text
             )
-            return DocumentFacts(doc_type="unreadable", parse_ok=False, raw=error_text)
+            # §D-4.14: map the stream error through the shared classifier —
+            # credit/auth are the "serious → immediately" causes.
+            category = ClaudeBannerTemplates.classify_error(error_text).category
+            cause = {
+                "credit_limit": InfraErrorCause.CREDIT,
+                "auth": InfraErrorCause.AUTH,
+            }.get(category, InfraErrorCause.CLAUDE_STREAM)
+            return DocumentFacts.unreadable(cause=cause, raw=error_text)
 
         facts = parse_document_reply(answer)
         logger.info(

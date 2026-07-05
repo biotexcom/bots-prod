@@ -11,6 +11,7 @@ manager + the ffmpeg montage). Fail-loud on empty Gemini project (via
 from __future__ import annotations
 
 from dishka import Provider, Scope, provide
+from redis.asyncio import Redis
 
 from libs.core.config import Settings
 from libs.files.repo import FilesRepository
@@ -26,6 +27,7 @@ from libs.llm.gemini.client import build_gemini_client
 from libs.llm.usage import LlmUsageRecorder
 from libs.models.enums import Surface
 from libs.storage.blob import BlobStore
+from libs.vision.escalation import VisionEscalator
 from libs.vision.claude_reader import ClaudeVisionReader
 from libs.vision.gemini_reader import GeminiVisionReader
 
@@ -41,6 +43,7 @@ class VisionProvider(Provider):
         files_repo: FilesRepository,
         blob: BlobStore,
         recorder: LlmUsageRecorder,
+        redis: Redis,
     ) -> DocumentReaderService:
         # Primary — Gemini native gs:// vision. build_gemini_client fail-fasts on
         # empty project / creds (DI §15).
@@ -75,5 +78,10 @@ class VisionProvider(Provider):
         fallback = ClaudeVisionReader(manager=manager, blob=blob)
 
         return DocumentReaderService(
-            primary=primary, fallback=fallback, files_repo=files_repo
+            primary=primary,
+            fallback=fallback,
+            files_repo=files_repo,
+            # 1d Task 19 (C21): kill-switch + throttled topic pager.
+            redis=redis,
+            escalator=VisionEscalator(redis),
         )

@@ -9,7 +9,10 @@ from unittest.mock import MagicMock
 
 import asyncpg
 import pytest
-from dishka import AsyncContainer, make_async_container
+from dishka import AsyncContainer, Provider, Scope, make_async_container, provide
+from fakeredis import FakeServer
+from fakeredis.aioredis import FakeRedis
+from redis.asyncio import Redis
 
 from libs.core.config import Settings
 from libs.files.capture import FileCaptureService
@@ -41,9 +44,17 @@ def _settings(
     return Settings()
 
 
+class _RedisStub(Provider):
+    # C21 (1d Task 19): VisionProvider gained a Redis dep (kill + throttle).
+    @provide(scope=Scope.APP)
+    def redis(self) -> Redis:
+        return FakeRedis(server=FakeServer(), decode_responses=True)
+
+
 def _container(settings: Settings) -> AsyncContainer:
     pool = MagicMock()  # asyncpg.Pool — never touched during resolution
     return make_async_container(
+        _RedisStub(),
         ClaudePoolProvider(),
         BlobStorageProvider(),
         ClassifierProvider(),  # 1d Task 18 — FileCaptureService's new dep

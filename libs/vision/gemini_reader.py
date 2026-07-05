@@ -19,7 +19,11 @@ from typing import TYPE_CHECKING
 import structlog
 from google.genai import errors, types
 
-from libs.llm.engine.document_reader import DocumentFacts, parse_document_reply
+from libs.llm.engine.document_reader import (
+    DocumentFacts,
+    InfraErrorCause,
+    parse_document_reply,
+)
 from libs.llm.gemini.cost import usage_to_cost
 from libs.models.enums import LlmProvider, LlmPurpose, Surface
 
@@ -127,7 +131,8 @@ class GeminiVisionReader:
             # this adapter cannot run → fallback signal (the Claude adapter reads
             # the local_path instead).
             logger.warning("vision_gemini_no_gs_uri", tid=telegram_id, surface=surface)
-            return DocumentFacts(doc_type="unreadable", parse_ok=False)
+            # NOT infra (§D-4.14): the re-upload job heals a NULL gs_uri.
+            return DocumentFacts.unreadable()
         contents = [
             types.Part.from_uri(file_uri=ref.gs_uri, mime_type=ref.mime),
             f"{_NEUTRAL_PROMPT}\n\n{prompt}",
@@ -154,7 +159,9 @@ class GeminiVisionReader:
                 code=getattr(exc, "code", None),
                 error=str(exc),
             )
-            return DocumentFacts(doc_type="unreadable", parse_ok=False, raw=str(exc))
+            return DocumentFacts.unreadable(
+                cause=InfraErrorCause.GEMINI_API, raw=str(exc)
+            )
 
         await self._record_usage(resp, contact_id=contact_id, surface=surface)
 
@@ -165,9 +172,8 @@ class GeminiVisionReader:
                 surface=surface,
                 finish=_finish_name((getattr(resp, "candidates", None) or [None])[0]),
             )
-            return DocumentFacts(
-                doc_type="unreadable",
-                parse_ok=False,
+            return DocumentFacts.unreadable(
+                cause=InfraErrorCause.GEMINI_BLOCKED,
                 raw=getattr(resp, "text", "") or "",
             )
 
