@@ -74,7 +74,9 @@ def _builder(
     )
     fetcher = AsyncMock()
     fetcher.fetch_card.return_value = card
-    return AdvisorContextBuilder(fetcher)
+    passports = AsyncMock()
+    passports.latest_for_contact.return_value = None
+    return AdvisorContextBuilder(fetcher, passports)
 
 
 _RECEIVE_EVENTS = [

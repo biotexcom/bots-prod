@@ -16,6 +16,11 @@ from typing import TYPE_CHECKING, Any
 import structlog
 
 from apps.potential.models.enums import EventType, TrackBStageKind
+from apps.potential.repositories.passport_repo import (
+    PassportRecord,
+    PassportRepository,
+)
+from libs.core.timezone import TASHKENT, business_today
 
 
 class HistoryScope(StrEnum):
@@ -234,8 +239,42 @@ def _treatment_part(card: PotentialCardData) -> str:
     return _stage("treatment", tr.kind)
 
 
-def _render_current_state(card: PotentialCardData) -> str:
+# The producer rule's "fresh ≈ 2 months" window — the CODE does the date math
+# (models are unreliable at temporal arithmetic; finding #2 of the live
+# acceptance), the brain only reads the verdict word.
+PASSPORT_FRESH_DAYS = 60
+
+
+def _passport_part(passport: PassportRecord | None) -> str:
+    if passport is None:
+        return "passport: none on file"
+    read_date = (
+        passport.created_at.astimezone(TASHKENT).date() if passport.created_at else None
+    )
+    if read_date is None:
+        return f"passport: № {passport.passport_no} (dob {passport.dob})"
+    age_days = (business_today() - read_date).days
+    freshness = (
+        "fresh, reusable"
+        if age_days <= PASSPORT_FRESH_DAYS
+        else "stale — older than 2 months"
+    )
+    return (
+        f"passport: № {passport.passport_no} (dob {passport.dob}, "
+        f"read {read_date.isoformat()} — {freshness})"
+    )
+
+
+def _render_current_state(
+    card: PotentialCardData, passport: PassportRecord | None
+) -> str:
     parts: list[str] = []
+    # F-B6 (live acceptance 2026-07-06): the brain could not reuse a saved
+    # passport or the set program — neither surfaced in its context. These two
+    # identification lines exist ONLY in the MANAGER scope.
+    program = card.contact.program_type
+    parts.append(f"program: {program}" if program else "program: not set")
+    parts.append(_passport_part(passport))
     period_detail = (
         f" (expected {card.period.expected})" if card.period.expected else ""
     )
@@ -263,9 +302,11 @@ def _render_current_state(card: PotentialCardData) -> str:
     return "; ".join(parts)
 
 
-def _render_state_for_scope(card: PotentialCardData, scope: HistoryScope) -> str:
+def _render_state_for_scope(
+    card: PotentialCardData, scope: HistoryScope, passport: PassportRecord | None
+) -> str:
     if scope is HistoryScope.MANAGER:
-        return _render_current_state(card)  # byte-identical to today
+        return _render_current_state(card, passport)
     parts: list[str] = [_analyses_part(card)]
     if scope is HistoryScope.DOCTOR:
         # medical: analyses + doctor stages + treatment; NO period/coke/money/
@@ -278,10 +319,13 @@ def _render_state_for_scope(card: PotentialCardData, scope: HistoryScope) -> str
 
 
 class AdvisorContextBuilder:
-    __slots__ = ("_card_fetcher",)
+    __slots__ = ("_card_fetcher", "_passports")
 
-    def __init__(self, card_fetcher: CardFetcher) -> None:
+    def __init__(
+        self, card_fetcher: CardFetcher, passports: PassportRepository
+    ) -> None:
         self._card_fetcher = card_fetcher
+        self._passports = passports
 
     async def build_advisor_context(
         self,
@@ -293,6 +337,11 @@ class AdvisorContextBuilder:
         card = await self._card_fetcher.fetch_card(
             contact_id=contact_id, telegram_id=telegram_id
         )
+        passport = (
+            await self._passports.latest_for_contact(contact_id)
+            if scope is HistoryScope.MANAGER
+            else None
+        )
         events = _current_cycle(card.events)
         allowed = _SCOPE_EVENTS.get(scope)
         if allowed is not None:
@@ -301,5 +350,5 @@ class AdvisorContextBuilder:
             "\n".join(_render_event(ev) for ev in events if _render_body(ev))
             or "(no events)"
         )
-        state = _render_state_for_scope(card, scope)
+        state = _render_state_for_scope(card, scope, passport)
         return f"HISTORY:\n{history}\nCURRENT STATE:\n{state}"

@@ -172,3 +172,43 @@ async def test_insert_runs_on_the_transaction_connection() -> None:
         created_by=77,
     )
     assert repo.insert.await_args.kwargs["conn"] is conn
+
+
+# ---- F-B7 (live acceptance 2026-07-06): same-document re-read reuses the row
+
+
+async def test_apply_same_passport_reuses_row(pg_pool: asyncpg.Pool) -> None:
+    cid = await make_contact_id(pg_pool)
+    svc = _service(pg_pool)
+    first_id, _ = await _apply(svc, cid, mrz=None)
+    second_id, _ = await _apply(svc, cid, mrz=None)
+    assert second_id == first_id
+    count = await pg_pool.fetchval(
+        "SELECT count(*) FROM call_bot.contact_passports WHERE contact_id=$1", cid
+    )
+    assert count == 1
+
+
+async def test_apply_different_passport_no_appends(pg_pool: asyncpg.Pool) -> None:
+    # A NEW document (e.g. a new passport after marriage) must still append.
+    cid = await make_contact_id(pg_pool)
+    svc = _service(pg_pool)
+    first_id, _ = await _apply(svc, cid, mrz=None)
+    second_id, _ = await svc.apply(
+        contact_id=cid,
+        surname="Каримова",
+        given_name="Азиза",
+        patronymic="Бахтияровна",
+        dob=date(2000, 1, 2),
+        passport_no="FB9999999",
+        doc_type="international",
+        mrz=None,
+        telegram_file_id="tgfile-3",
+        file_row_id=None,
+        created_by=900001,
+    )
+    assert second_id != first_id
+    count = await pg_pool.fetchval(
+        "SELECT count(*) FROM call_bot.contact_passports WHERE contact_id=$1", cid
+    )
+    assert count == 2

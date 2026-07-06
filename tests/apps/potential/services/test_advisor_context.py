@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from datetime import UTC, date, datetime
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, patch
 
 import pytest
 from hypothesis import given
@@ -89,10 +89,14 @@ def _card(
     )
 
 
-def _builder_for(card: PotentialCardData) -> AdvisorContextBuilder:
+def _builder_for(
+    card: PotentialCardData, *, passport: object | None = None
+) -> AdvisorContextBuilder:
     fetcher = AsyncMock()
     fetcher.fetch_card.return_value = card
-    return AdvisorContextBuilder(fetcher)
+    passports = AsyncMock()
+    passports.latest_for_contact.return_value = passport
+    return AdvisorContextBuilder(fetcher, passports)
 
 
 async def test_history_lines_are_dated_english() -> None:
@@ -578,3 +582,68 @@ async def test_contact_link_suspected_renders_named() -> None:
     builder = _builder_for(_card(events=events))
     result = await builder.build_advisor_context(contact_id=1, telegram_id=42)
     assert "possible same person as contact 55 (matched: passport_no, dob)" in result
+
+
+# ---- F-B6 (live acceptance 2026-07-06): program + passport in MANAGER state
+
+
+def _passport(created_at: datetime) -> object:
+    from apps.potential.repositories.passport_repo import PassportRecord
+
+    return PassportRecord(
+        id=7,
+        contact_id=1,
+        surname="PARDABOEVA",
+        given_name="MARJONA",
+        patronymic=None,
+        dob=date(2001, 6, 16),
+        passport_no="FB2242465",
+        doc_type="international",
+        mrz=None,
+        telegram_file_id="tg-1",
+        created_at=created_at,
+    )
+
+
+async def test_state_carries_program_and_no_passport() -> None:
+    builder = _builder_for(_card())
+    result = await builder.build_advisor_context(contact_id=1, telegram_id=42)
+    assert "program: not set" in result
+    assert "passport: none on file" in result
+
+
+async def test_state_fresh_passport_is_reusable() -> None:
+    with patch(
+        "apps.potential.services.advisor_context.business_today",
+        return_value=date(2026, 7, 6),
+    ):
+        builder = _builder_for(
+            _card(), passport=_passport(datetime(2026, 7, 6, 10, 0, tzinfo=UTC))
+        )
+        result = await builder.build_advisor_context(contact_id=1, telegram_id=42)
+    assert "fresh, reusable" in result
+
+
+async def test_state_stale_passport_older_than_two_months() -> None:
+    with patch(
+        "apps.potential.services.advisor_context.business_today",
+        return_value=date(2026, 7, 6),
+    ):
+        builder = _builder_for(
+            _card(), passport=_passport(datetime(2026, 4, 1, 10, 0, tzinfo=UTC))
+        )
+        result = await builder.build_advisor_context(contact_id=1, telegram_id=42)
+    assert "stale — older than 2 months" in result
+
+
+async def test_doctor_scope_gets_no_passport_line() -> None:
+    from apps.potential.services.advisor_context import HistoryScope
+
+    builder = _builder_for(
+        _card(), passport=_passport(datetime(2026, 7, 6, 10, 0, tzinfo=UTC))
+    )
+    result = await builder.build_advisor_context(
+        contact_id=1, telegram_id=42, scope=HistoryScope.DOCTOR
+    )
+    assert "passport" not in result
+    assert "program:" not in result

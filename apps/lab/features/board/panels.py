@@ -5,8 +5,9 @@ individual-analysis granularity. LAB1 rendered the ultrasound battery as one lin
 LAB2 splits it into SPECIFIC ultrasound sub-slots (design §0b/§2.2) so each УЗИ
 type is its own slot the operator fills + completeness counts. Each `PanelItem`
 carries a stable snake_case `id` (the slot key — drives snapshot + completeness),
-a language-neutral medical `display` (Latin/English, like the `ИМТ` code-literal),
-and a `kind` (analysis vs ultrasound). LAB1 renders PLAIN (no marks).
+a `display` in UZBEK LATIN (the lab group is hard-UZ; owner decision 2026-07-06,
+live acceptance — replaced the earlier language-neutral English labels), and a
+`kind` (analysis vs ultrasound). LAB1 renders PLAIN (no marks).
 """
 
 from __future__ import annotations
@@ -33,53 +34,53 @@ def _us(slot_id: str, display: str) -> PanelItem:
 
 
 _SURROGATE: tuple[PanelItem, ...] = (
-    _a("cbc_esr", "Complete blood count with ESR"),
-    _a("urinalysis", "Urinalysis"),
-    _a("pap_smear", "Cervical cytology (PAP smear)"),
-    _a("toxoplasma", "Toxoplasma IgG/IgM"),
-    _a("rubella", "Rubella IgG"),
-    _a("cmv", "Cytomegalovirus IgG/IgM"),
-    _a("tsh", "TSH"),
-    _a("free_t4", "Free T4"),
-    _a("free_t3", "Free T3"),
+    _a("cbc_esr", "Umumiy qon tahlili + EChT"),
+    _a("urinalysis", "Umumiy siydik tahlili"),
+    _a("pap_smear", "Bachadon bo'yni sitologiyasi (PAP surtma)"),
+    _a("toxoplasma", "Toksoplazma IgG/IgM"),
+    _a("rubella", "Qizilcha (rubella) IgG"),
+    _a("cmv", "Sitomegalovirus IgG/IgM"),
+    _a("tsh", "TTG (tireotrop gormon)"),
+    _a("free_t4", "Erkin T4"),
+    _a("free_t3", "Erkin T3"),
     _a("anti_tpo", "Anti-TPO"),
-    _a("prolactin", "Prolactin"),
-    _a("coagulogram", "Coagulogram"),
-    _a("blood_group_rh", "Blood group + Rh factor"),
-    _a("fasting_glucose", "Fasting glucose"),
-    _a("hba1c", "HbA1c"),
+    _a("prolactin", "Prolaktin"),
+    _a("coagulogram", "Koagulogramma"),
+    _a("blood_group_rh", "Qon guruhi + Rezus-omil"),
+    _a("fasting_glucose", "Och qoringa glyukoza"),
+    _a("hba1c", "HbA1c (glikirlangan gemoglobin)"),
     _a("homa_ir", "HOMA-IR"),
-    _a("total_bilirubin", "Total bilirubin"),
+    _a("total_bilirubin", "Umumiy bilirubin"),
     _a("alt", "ALT"),
     _a("ast", "AST"),
-    _a("hiv", "HIV"),
-    _a("hep_b", "Hepatitis B"),
-    _a("hep_c", "Hepatitis C"),
-    _a("syphilis", "Syphilis"),
-    _a("pcr_gonococcus", "PCR: gonococcus"),
-    _a("pcr_ureaplasma", "PCR: ureaplasma"),
-    _a("pcr_trichomonas", "PCR: trichomonas"),
-    _a("pcr_mycoplasma", "PCR: mycoplasma"),
-    _a("pcr_chlamydia", "PCR: chlamydia"),
-    _us("us_pelvis", "Pelvic ultrasound"),
-    _us("us_abdomen", "Abdominal ultrasound"),
-    _us("us_kidneys_bladder", "Kidneys + bladder ultrasound"),
-    _us("us_thyroid", "Thyroid ultrasound"),
-    _us("us_breast", "Breast ultrasound"),
+    _a("hiv", "OIV (HIV)"),
+    _a("hep_b", "Gepatit B"),
+    _a("hep_c", "Gepatit C"),
+    _a("syphilis", "Zaxm (sifilis)"),
+    _a("pcr_gonococcus", "PZR: gonokokk"),
+    _a("pcr_ureaplasma", "PZR: ureaplazma"),
+    _a("pcr_trichomonas", "PZR: trixomonada"),
+    _a("pcr_mycoplasma", "PZR: mikoplazma"),
+    _a("pcr_chlamydia", "PZR: xlamidiya"),
+    _us("us_pelvis", "Kichik tos UZI"),
+    _us("us_abdomen", "Qorin bo'shlig'i UZI"),
+    _us("us_kidneys_bladder", "Buyraklar va siydik pufagi UZI"),
+    _us("us_thyroid", "Qalqonsimon bez UZI"),
+    _us("us_breast", "Ko'krak bezlari UZI"),
 )
 
 _DONOR: tuple[PanelItem, ...] = (
-    _a("amh", "AMH"),
-    _us("us_pelvis_afc", "Pelvic ultrasound with antral follicle count"),
-    _a("cbc", "Complete blood count"),
-    _a("blood_group_rh", "Blood group + Rh factor"),
-    _a("hiv", "HIV"),
-    _a("hep_b", "Hepatitis B"),
-    _a("hep_c", "Hepatitis C"),
-    _a("syphilis", "Syphilis"),
-    _a("infection_smears", "Infection smears"),
-    _us("us_breast", "Breast ultrasound"),
-    _a("fluorography", "Fluorography (external)"),
+    _a("amh", "AMG (AMH)"),
+    _us("us_pelvis_afc", "Kichik tos UZI + antral follikulalar soni"),
+    _a("cbc", "Umumiy qon tahlili"),
+    _a("blood_group_rh", "Qon guruhi + Rezus-omil"),
+    _a("hiv", "OIV (HIV)"),
+    _a("hep_b", "Gepatit B"),
+    _a("hep_c", "Gepatit C"),
+    _a("syphilis", "Zaxm (sifilis)"),
+    _a("infection_smears", "Infeksiyalarga surtmalar"),
+    _us("us_breast", "Ko'krak bezlari UZI"),
+    _a("fluorography", "Flyuorografiya (tashqarida qilinadi)"),
 )
 
 # Union: surrogate + the donor-only delta (panels.md "TRANSITION DELTAS"). The
@@ -88,9 +89,9 @@ _DONOR: tuple[PanelItem, ...] = (
 # and the external fluorography are net-new.
 _SURROGATE_DONOR: tuple[PanelItem, ...] = (
     *_SURROGATE,
-    _a("amh", "AMH"),
-    _a("infection_smears", "Infection smears"),
-    _a("fluorography", "Fluorography (external)"),
+    _a("amh", "AMG (AMH)"),
+    _a("infection_smears", "Infeksiyalarga surtmalar"),
+    _a("fluorography", "Flyuorografiya (tashqarida qilinadi)"),
 )
 
 PANEL_ITEMS: dict[LabProgram, tuple[PanelItem, ...]] = {

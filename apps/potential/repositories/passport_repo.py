@@ -7,7 +7,7 @@ out-of-set value FAILS LOUD (add-member-first discipline, cf. 1b C4)."""
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, datetime
 from typing import Literal, cast, get_args
 
 import asyncpg
@@ -20,7 +20,7 @@ DOC_TYPES: frozenset[str] = frozenset(get_args(PassportDocType.__value__))
 
 _COLUMNS = (
     "id, contact_id, surname, given_name, patronymic, dob, passport_no, "
-    "doc_type, mrz, telegram_file_id"
+    "doc_type, mrz, telegram_file_id, created_at"
 )
 
 
@@ -36,6 +36,8 @@ class PassportRecord:
     doc_type: PassportDocType
     mrz: str | None
     telegram_file_id: str
+    # None only on hand-built test records; the read path always fills it.
+    created_at: datetime | None = None
 
 
 def _record_from_row(row: asyncpg.Record) -> PassportRecord:
@@ -56,6 +58,7 @@ def _record_from_row(row: asyncpg.Record) -> PassportRecord:
         doc_type=cast(PassportDocType, doc_type),
         mrz=row["mrz"],
         telegram_file_id=row["telegram_file_id"],
+        created_at=row["created_at"],
     )
 
 

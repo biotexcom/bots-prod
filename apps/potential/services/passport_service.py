@@ -49,21 +49,40 @@ class PassportApplyService:
         None. Returns (passport_id, mrz_ok) — mrz_ok None when no/unknown-shape
         MRZ."""
         name = " ".join(p for p in (surname, given_name, patronymic) if p)
+        # F-B7 (live acceptance 2026-07-06): a re-read of the SAME document
+        # (same girl, same №, no conflicting DOB) reuses the existing row —
+        # a duplicate row per re-send carried no information. A DIFFERENT №
+        # (new passport after marriage) still appends normally.
+        latest = await self._repo.latest_for_contact(contact_id)
+        reuse = (
+            latest is not None
+            and latest.passport_no == passport_no
+            and (dob is None or latest.dob is None or latest.dob == dob)
+        )
         async with self._pool.acquire() as conn, conn.transaction():
-            passport_id = await self._repo.insert(
-                contact_id=contact_id,
-                surname=surname,
-                given_name=given_name,
-                patronymic=patronymic,
-                dob=dob,
-                passport_no=passport_no,
-                doc_type=doc_type,
-                mrz=mrz,
-                telegram_file_id=telegram_file_id,
-                file_row_id=file_row_id,
-                created_by=created_by,
-                conn=conn,
-            )
+            if reuse:
+                assert latest is not None  # narrowed by `reuse`
+                passport_id = latest.id
+                logger.info(
+                    "passport_row_reused",
+                    contact_id=contact_id,
+                    passport_id=passport_id,
+                )
+            else:
+                passport_id = await self._repo.insert(
+                    contact_id=contact_id,
+                    surname=surname,
+                    given_name=given_name,
+                    patronymic=patronymic,
+                    dob=dob,
+                    passport_no=passport_no,
+                    doc_type=doc_type,
+                    mrz=mrz,
+                    telegram_file_id=telegram_file_id,
+                    file_row_id=file_row_id,
+                    created_by=created_by,
+                    conn=conn,
+                )
             await conn.execute(
                 """
                 UPDATE call_bot.contacts
