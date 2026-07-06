@@ -175,10 +175,12 @@ async def enter_producer_dialog(
 
 def _first_turn_prompt(*, history: str, labs_lines: str, input_text: str) -> str:
     """C16 labelled blocks — first turn only; later turns ride the SDK session
-    memory and send INPUT: alone."""
+    memory and send INPUT: alone. `history` arrives ALREADY labelled — the
+    advisor context opens with its own `HISTORY:` header (adding one here
+    doubled it — live-acceptance finding, 2026-07-06)."""
     return (
         "ROLE: producer\n"
-        f"HISTORY:\n{history}\n"
+        f"{history}\n"
         "STATE:\n"
         f"LABS:\n{labs_lines}\n"
         f"TODAY: {business_today().isoformat()}\n"
@@ -262,7 +264,10 @@ def create_producer_dialog_router() -> Router:
             input_text = msg.text or ""
 
         if not data.get("first_turn_done"):
-            history = ""
+            # The advisor block carries its own `HISTORY:` header; this bare
+            # header is the degraded fallback so the labelled block survives
+            # an advisor failure.
+            history = "HISTORY:\n"
             try:
                 history = await advisor.build_advisor_context(
                     contact_id=contact_id, telegram_id=tid

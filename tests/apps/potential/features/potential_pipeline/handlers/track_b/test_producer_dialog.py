@@ -49,7 +49,11 @@ class _Mocks:
     def __init__(self, settings: Settings) -> None:
         self.process_manager = AsyncMock(spec=NormalizerProcessManager)
         self.advisor = AsyncMock()
-        self.advisor.build_advisor_context.return_value = "history-block"
+        # The advisor returns an ALREADY-labelled block (production shape) —
+        # _first_turn_prompt no longer adds its own HISTORY: header.
+        self.advisor.build_advisor_context.return_value = (
+            "HISTORY:\nhistory-block\nCURRENT STATE:\nstate-block"
+        )
         self.labs = AsyncMock(spec=LabPartnersReader)
         self.labs.active_labs.return_value = [
             LabRow(id=1, name="Zilola", address="Ташкент")
