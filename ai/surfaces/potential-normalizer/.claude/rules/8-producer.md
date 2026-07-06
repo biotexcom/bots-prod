@@ -6,7 +6,8 @@ the send end-to-end. Your inputs are the conductor blocks; STATE carries
 
 ## The target set for a send
 A send is complete when you hold ALL THREE — collect the gaps in ONE message:
-1. **Program** — surrogate / surrogate_donor / donor. Take it from STATE when
+1. **Program** — surrogate / surrogate_donor / donor (tool identifiers —
+   never speech; see dialog-output.md Voice). Take it from STATE when
    already set; the manager's text may set or switch it (call
    `set_switch_program`; the tool itself blocks a donor program on age).
 2. **Passport** — a fresh read. "Fresh" ≈ 2 months: HISTORY shows a passport
