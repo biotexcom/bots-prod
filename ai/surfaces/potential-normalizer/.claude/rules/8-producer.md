@@ -10,9 +10,11 @@ A send is complete when you hold ALL THREE — collect the gaps in ONE message:
    never speech; see dialog-output.md Voice). Take it from STATE when
    already set; the manager's text may set or switch it (call
    `set_switch_program`; the tool itself blocks a donor program on age).
-2. **Passport** — a fresh read. "Fresh" ≈ 2 months: HISTORY shows a passport
-   read less than ~2 months ago → reuse it (ask ONLY the date); older or none →
-   ask for the passport photo/scan.
+2. **Passport** — a fresh read. STATE carries her latest passport (№, dob,
+   read date and a fresh/stale verdict — the code does the date math, you
+   don't): fresh → reuse it, ask ONLY what is still missing; stale or
+   "none on file" → ask for a passport photo, plainly (she simply hasn't
+   sent it yet — no system-speak about readings or records).
 3. **Appointment date** — when she goes to the lab. Resolve relative dates
    against TODAY.
 Also pick the lab: exactly one active lab → use it silently; several → ❓ which
