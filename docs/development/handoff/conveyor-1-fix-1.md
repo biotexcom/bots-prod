@@ -1,12 +1,12 @@
 # Hand-off — Конвейер-1-fix-1 (intake mechanics)
 
 **Backlog row:** `docs/development/backlog.md` → medtrack → "Конвейер-1-fix-1".
-**Design:** `docs/development/plans/2026-07-06-conveyor-1-fix-design.md` (READ FIRST — the full spec; this phase = §3 rows 1–9, detail §4.1–§4.9, grill §5).
-**Plan:** — not written yet.
+**Design:** `docs/development/plans/2026-07-06-conveyor-1-fix-design.md` (the spec; §3 rows 1–9, detail §4.1–§4.9, grill §5).
+**Plan:** `docs/development/plans/2026-07-06-conveyor-1-fix-1-plan.md` (READ FIRST — the executable 20-task TDD plan; self-verify gate PASS).
 
 ## Checklist
 - [x] Design · commit `c96be667`
-- [ ] Plan · commit `<hash>`
+- [x] Plan · commit `9318da22`
 - [ ] Execute · commit `<hash>`
 - [ ] Post-work · commit `<hash>`
 
@@ -23,126 +23,129 @@ think-hard line on file-carrying producer turns (#4).
 
 ## LOCKED decisions
 - Every per-finding target behaviour = OWNER decision (acceptance 2026-07-06 +
-  this design session) — recorded per §4 item; never re-litigate.
-- `GroupSender` class in `libs/telegram/group_sender.py`; its APP-scope Dishka
-  provider in `apps/lab/providers/` (new file, auto-discovered). Konveyor-2
-  doctor group is the second consumer.
-- Order in `intake_file`: download → capture → queue-row INSERT (journal-first,
-  due now+5min, mark_done on success) → placeholder reply (via sender) →
-  operator.
+  design session) — recorded per design §4 item; never re-litigate.
+- `GroupSender` class in `libs/telegram/group_sender.py`; APP-scope provider in
+  `apps/lab/providers/group_sender.py` (auto-discovered). Constants:
+  18 actions/min shared window · 1.1 s same-message edit spacing ·
+  retry_after ≥ 10 s halves drain for 60 s · drain ≤ 5 s on stop.
+- `intake_file` order: download → capture → queue-journal INSERT
+  (`reply_message_id=NULL`, due now+300 s) → placeholder (via sender) →
+  `set_queue_reply` → operator; success → `mark_done`; engine failure → `redue`
+  the SAME row (one row per file, ever); attempt>0 = poller owns the row.
 - Enqueue predicate: real technical failure ONLY (`error_text` non-empty);
-  NEVER after a recorded trail; clean no-trail turn → fallback reply, WARNING,
-  no queue.
-- Freshness: single `MAX_AGE_DAYS = 14` (owner: «2 weeks covers holidays»);
-  `Freshness.STALE` deleted; `FileVerdict.ACCEPTED_STALE` kept LEGACY-READ
-  only (LAB dev snapshots contain it; prod has no lab rows); `REJECTED_OLD`
-  text → «⛔ 2 haftadan eski»; undated forms stay accepted.
-- Guard semantics: bot-authored + service messages are silently IGNORED
-  (return None) — NOT passed to handlers (Bot API 10.0 lets bots see certain
-  other bots' group messages; a pass-through would feed foreign files into the
-  paid intake).
-- #7 stays the minimal fix (wrap the retry call in the same catches); a
-  call-level-retry middleware rework is explicitly OUT of scope (§4.3 records
-  the known hazards).
-- The lab-operator brain rule for #12 (record non-forms as seen BEFORE asking)
-  is ALREADY APPLIED and committed in `c96be667` — Execute smoke-tests it
-  live, does not rewrite it.
-- Cross-vendor (Gemini) review is REMOVED from the process entirely (owner
-  order 2026-07-06): the reviewer code, MCP server, and the GEMINI-REVIEW plan
-  gate are deleted — Plan has NO review step to run.
+  NEVER after a recorded trail; clean no-trail turn → `could_not_process()`
+  fallback reply + WARNING + mark_done (returns True).
+- Freshness: single `MAX_AGE_DAYS = 14`; `Freshness.STALE` deleted;
+  `FileVerdict.ACCEPTED_STALE` kept LEGACY-READ only (LAB dev data has it; prod
+  has no lab rows); `REJECTED_OLD` text → «⛔ 2 haftadan eski»; undated forms
+  stay accepted. `advisor_context.PASSPORT_FRESH_DAYS=60` is a DIFFERENT
+  concept — untouched.
+- Guard semantics: bot-authored + service messages silently IGNORED (return
+  None, INFO log) — NOT passed to handlers. Shared `SERVICE_CONTENT_TYPES`
+  frozenset in `libs/telegram/service_messages.py` = the UNION of the 12
+  verified ContentType service members (plan clarify #1 — the design's «list
+  ManagerAccessMiddleware already keeps» did not match the code's 3-item tuple).
+- #7 stays the minimal `_call_guarded` extraction; call-level-retry rework OUT
+  of scope (§4.3 records the hazards).
+- `TopicService` transport = `GroupApi` Protocol (defined in
+  `libs/topics/topic_service.py`, consumer side); `Bot` satisfies it
+  structurally — the 13 existing test constructions stay untouched; the lab
+  provider passes the sender. Param KEEPS the name `bot`.
+- The lab-operator brain rule for #12B is ALREADY APPLIED (`c96be667`) —
+  Task 15 drift-locks it; Execute smoke-tests it live, does not rewrite it.
+- HeaderAnimator survives fix-1 but drives the SENDER (drift-lock demands it);
+  its deletion is fix-2 (§4.11 #10.2a).
+- Cross-vendor (Gemini) review REMOVED from the process (owner 2026-07-06) —
+  no review step anywhere in this cycle.
 - fix-2 (§3 rows 10–13) and `lab-access-mcp` (§4.14) are separate phases.
 
 ## SCOPE of next step
-Plan stage only: a zero-context TDD plan for §3 rows 1–9 (~17–20 tasks
-estimated: sender ≈6 · invariant/poller/final_check ≈3 · vision vocab+fallback
-≈2 · unreadable ≈2 · freshness ≈2 · date facts ≈3 · #7 ≈1 · #6 ≈1 · #4 ≈1).
-If the count exceeds ~20, the Plan MAY shift #2/#4 into fix-2 (design allows).
-Migration to check: `lab_intake_queue.reply_message_id` nullability (Change C).
+Execute the plan's 20 tasks IN ORDER (graph: 1→2; 3 [P]; 4→5→6→7→{8,9}→10;
+11→12→13→14; 15–19 [P]; 20 last). TDD per task: failing test → red run →
+minimal impl → green run → commit. Every command, expected output, and full
+code snippet is in the plan. Migration: `db/migrations/lab/005_queue_reply_nullable.sql`.
 
 ## READ-FIRST
-1. Design §4.1–§4.9 + §5 — the full spec with verified file:line anchors.
-2. `apps/lab/services/lab_intake_service.py` — the whole orchestrator
-   (`intake_file` order, `_ensure_reply`, `_on_failure`, `_park_unexpected`,
-   `_edit`, `_sync_header`, `_build_prompt`).
-3. `apps/lab/services/intake_queue_poller.py` + `apps/lab/repositories/lab_repo.py`
-   queue methods (`enqueue/claim_due/bump_attempt/mark_done/mark_dead`) — the
-   journal-first change lands here.
-4. `apps/lab/services/slotting.py` + `apps/lab/mcp_tools.py` — freshness +
-   `unreadable` outcome.
-5. `libs/middleware/dispatcher/error_handler.py` (17 lines of change) +
-   `libs/middleware/feature/topic_group_guard.py` (+ `ManagerAccessMiddleware`'s
-   `_svc` list to extract into `libs/telegram/`).
-6. `libs/vision/gemini_reader.py::_NEUTRAL_PROMPT` + `libs/vision/claude_reader.py`
-   + `libs/llm/engine/document_reader.py:38` (UNREADABLE sentinel — untouched).
-7. `libs/llm/mcp/tools/read_file.py` + `libs/core/mrz.py` + `libs/models/age.py`
-   — the date-facts insertion point (#2).
-8. `apps/potential/features/potential_pipeline/handlers/track_b/producer_dialog.py:196-320`
-   — the think-hard insertion point (#4; trigger = THIS turn carries a file,
-   NOT the persisted `last_file_id`).
-9. `.claude/rules/testing.md` «Mock parity» — the sender uses `pinChatMessage`
-   (already mocked) + `editForumTopic`; VERIFY the mock routes `editForumTopic`
-   before relying on it in tests (NOT verified this session).
+1. The PLAN, in full — `docs/development/plans/2026-07-06-conveyor-1-fix-1-plan.md`
+   (Global Constraints + Clarify log + your current task; snippets are
+   copy-ready, ≤88 cols).
+2. Design §4.1–§4.9 for the WHY behind any task (live evidence + owner
+   decisions).
+3. `apps/lab/services/lab_intake_service.py` before Tasks 8/12/13/14 — the
+   orchestrator you are reordering.
+4. `tests/apps/lab/services/conftest.py::make_intake_service` before Task 8 —
+   the fixture that gains `sender=GroupSender(bot, sleeper=_instant)`.
+5. `.claude/rules/testing.md` §1 — run `pytest tests/apps/lab/` EXPLICITLY on
+   every lab task (the canonical trio predates the lab suite — observation
+   logged).
 
 ## GOTCHAS
-- Sends AND edits share ONE 20-msg/min group budget (TDLib maintainer,
-  tdlib/td#3034) — the sender meters both; ~18/min pacing + ≥1.1 s
-  same-message edit spacing (the latter is a heuristic margin, no documented
-  number exists).
-- A no-op edit still burns a budget slot AND raises «message is not modified»
-  — the sender diffs against the last-sent hash before sending.
-- On `TelegramRetryAfter` the WHOLE per-chat queue pauses `retry_after`
-  seconds (PTB global-brake model); a large retry_after → halve drain rate
-  for a minute.
-- Replies: always explicit `message_thread_id` (topic inheritance is
-  unconfirmed; omitted id → lands in General — field reports);
-  `allow_sending_without_reply=True` works only within the SAME topic
-  (Telegram forces it False across topics); deleted target error string:
-  «message to be replied not found».
-- `editForumTopic`: omit `icon_custom_emoji_id` to KEEP the icon (empty string
-  STRIPS it — aiogram None = omitted = safe); no-op rename → 400
-  `TOPIC_NOT_MODIFIED`; there is NO way to read a topic's current name back —
-  compute names from own state only; clamp at 128 chars.
-- Callback answer window ~10–15 s (unpublished); after the middleware's
-  RetryAfter sleep the re-run's `callback.answer` may die with «query is too
-  old and response timeout expired» — that IS the #7 fix's target.
-- `events_isolation` keeps the user's FSM key locked while the middleware
-  sleeps (up to 60 s) — known, accepted, recorded in §4.3.
+- Sends AND edits share ONE 20-msg/min group budget (tdlib/td#3034); a no-op
+  edit still burns a slot AND raises «message is not modified» — hence the
+  sender's local dedup. Record the budget timestamp on EVERY non-429 outcome
+  (a 400 also consumed a request).
+- `TelegramRetryAfter(method, message, retry_after)` — tests construct it with
+  `method=None  # type: ignore[arg-type]` (pattern: test_error_handler.py:34).
+- Exceptions raised INSIDE an `except` block bypass sibling `except` clauses —
+  that is the whole #7 bug (probe P2 proved it live).
+- `editForumTopic`: aiogram None = omitted = icon kept; empty string STRIPS it.
+  `pin_chat_message` has NO thread param (pin is by message id).
+- The sender's tests use an injected FakeClock + instant sleeper — NEVER real
+  sleeps (testing.md §14); pacing math: prune >60 s, wait `sent[0]+60-now`.
 - The queue poller re-derives mime coarsely (`document` → `application/pdf`);
-  the video branch of `intake_file` resolves an ABSOLUTE local-server path —
-  the capture-first reorder must keep both branches intact
-  (`lab_intake_service.py:272-330`).
-- `_ACCEPT_VERDICTS` keeps `ACCEPTED_STALE` for legacy trail reads; the
-  drift-lock asserts no WRITER emits it.
-- LAB dev DB contains `accepted_stale` trails + live acceptance fixtures —
-  do NOT purge; legacy-read compat is the chosen path.
-- Caption/text limits count UTF-16 code units after entities parsing (emoji=2)
-  — length guards must measure `len(s.encode('utf-16-le'))//2`.
-- The Z-gaps acceptance session (evening-2) produced NEW findings (F-Z1a
-  identity suppression dead — HIGH, F-Z1b phone never searched, F-Z8a, Z9.6)
-  — they are OUT of this phase (owner scope decision); they live in
-  `others/acceptance/conveyor-1/solution-packet.md` + captures and await the
-  owner's да/нет batch.
+  the video branch resolves an ABSOLUTE local path — keep BOTH branches intact
+  through the Task 12 reorder (`lab_intake_service.py:272-330` today).
+- `_ensure_reply(reply_id=None, uploading_text=<final text>)` doubles as the
+  NULL-reply recovery AND the repaint mechanism — reuse, don't duplicate.
+- Existing poller tests get `intake.repaint_from_trail.return_value = False`
+  added (an AsyncMock returns a truthy Mock otherwise and every test would
+  «repaint»).
+- `_stub_operator_records_trail` must write the trail through `svc.record(...)`
+  (the real snapshot path), not by hand-editing the snapshot — the trail check
+  reads `_last_trail(snapshot, file_id)`.
+- LAB dev DB contains `accepted_stale` trails + live acceptance fixtures — do
+  NOT purge; legacy-read is the chosen path (drift-lock: no WRITER emits it).
+- The suite needs the test-PG container (`deployment/dev/compose.test.yaml`) —
+  normally already up on LAB.
+- Import direction: service → `intake_queue_poller` constants is SAFE (the
+  poller imports the service only lazily inside functions).
+- Caption/text limits count UTF-16 code units — irrelevant to fix-1 renders
+  (no caption change), returns in fix-2.
+- Z-gaps findings (F-Z1a, F-Z1b, F-Z8a, Z9.6) stay OUT (owner scope decision) —
+  `others/acceptance/conveyor-1/solution-packet.md` awaits the owner's batch.
 
 ## NOT DONE / residual (mandatory)
-- Appetite was set internally (one session) but not announced to the owner as
-  an explicit number.
-- Mock-server routing of `editForumTopic` NOT verified this session (READ-FIRST
-  item 9 covers it at Plan).
-- Manager-pseudonym read for `topic_title` (fix-2 concern) intentionally left
-  to fix-2's Plan.
+- The plan's Task 4/5/6 sender snippets pin the API and the core loop verbatim
+  but instruct the executor to write out the three remaining `send_*` mirrors
+  and two `edit_*` mirrors «same shape» — signatures ARE pinned in the
+  Interfaces block; not a placeholder, but flagged for awareness.
+- mypy compatibility of `GroupApi` vs aiogram `Bot` is asserted by design
+  (structural subset, optional-params rule) but NOT machine-proven at Plan —
+  Task 7 carries the explicit mypy step and the permission to adjust the
+  PROTOCOL (never aiogram) if it flags.
+- The «Claude fallback reader prompt gets the SAME list» (§4.5A) is delivered
+  via the document-reader brain CLAUDE.md canonical-types line (the fallback
+  has no in-code prompt literal) — drift-lock compares brain ↔ gemini literal;
+  live behaviour check remains for Execute's smoke run.
+- RERUN.md scenarios C-1/C-2/C-7/C-9 live re-run (design success criteria) is
+  an Execute/Post-work activity — not runnable at Plan.
+- process-observations.md: 1 line appended this session (testing.md §1 trio
+  predates tests/apps/lab/).
 
 ## ⚠️ Owner — proposals
-- (none — the reviewer-related proposal was voided when the owner removed the
-  Gemini reviewer from the process, 2026-07-06.)
+- [MED] testing.md §1's canonical fast-subset command omits `tests/apps/lab/`
+  (rule predates the lab suite) — observation logged 2026-07-06; proposal:
+  widen the trio (rule is owner-governed; not applied).
 
 ## NEXT
-Plan — invoke `dev-plan` → `docs/development/plans/<date>-conveyor-1-fix-1-plan.md`.
+Execute — invoke `dev-execute` → work through
+`docs/development/plans/2026-07-06-conveyor-1-fix-1-plan.md` Tasks 1–20,
+committing per green task.
 
 ## OUT of scope
 - fix-2 (§3 rows 10–13: Mavzu button, reply ladder + unified photo-card,
   topic titles/icons/👶, DROP panel) — own phase, hand-off seeded at fix-1
-  Post-work.
-- `lab-access-mcp` (§4.14: access MCP, userbot decision, bootstrap_lab,
-  foreign-member policy) — own future Design WITH the owner.
-- Z-gaps findings batch; F-S1 toast language; WAITING_* stranded callback
-  (pre-big-bang list); manager-DM dialog animation; treatment surface.
+  Post-work. HeaderAnimator DELETION included there.
+- `lab-access-mcp` (§4.14) — own future Design WITH the owner.
+- Z-gaps findings batch; F-S1 toast language; WAITING_* stranded callback;
+  manager-DM dialog animation; treatment surface; `.claude/rules/*` (read-only).
