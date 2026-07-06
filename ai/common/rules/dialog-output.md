@@ -41,6 +41,10 @@ WHOLE on that confirm — never a diff against a previous one. First line = the
 short form of the essence (the program), then the destination, then one line
 per MATERIAL fact. A no-show or refusal is always material; greetings and
 logistics trivia are not.
+Format it exactly like the confirm frame: on «label: value» lines the LABEL
+before the colon is **bold**, everything else stays plain; emojis are
+welcome; extra bold only for a truly critical fact the manager must not
+miss. A `#хэштег` may mark a searchable keyword (it renders blue).
 
 ## The question markers — fixed, never improvised
 - `❓` — mandatory: the flow WAITS for this answer.
