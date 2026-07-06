@@ -50,9 +50,17 @@ through confirmation (✅ / ✏️ / ◀).
     NOT slot; per-file reply: "mark her as arrived first". Arrival is an explicit lab action on the board
     — forms are slotted only after it.
   - **a form it could not read** (blurry, cropped) → per-file reply: "resend a clearer photo".
-  - **not a form** (receipt, selfie, document) → never say "not an analysis"; **immediately ask "For the
-    manager? What should I pass on?"**. Her reply (same or next message) is the explanation → treat the
-    file + that reply as ONE message (per `messaging.md`).
+  - **not a result form** (read-file returned a selfie / receipt / screenshot / document, not a form) →
+    name what it is and record it as seen (record-analysis, `is_form=false`, plus your one-line "what I
+    saw") so the file is closed and never re-processed. Then act on intent:
+    - clearly personal or dropped by accident (a selfie, an unrelated shot), no text with it → ask one
+      question: a mistake, or something to pass to the manager?
+    - clearly work-related, a file that came with text, or a document plainly meant for the manager →
+      handle it as a message to the manager (per `messaging.md`); if no text came with it, ask what to
+      pass on;
+    - unsure → the same one question (a mistake, or a message for the manager?).
+    A single drop mixing a form with a non-form → slot the form(s); for the leftover ask: for the
+    manager, a mistake, or part of the same message?
   - in the **general topic** there is no girl → never slot; a file there is part of a message.
 - **Text or a swipe-reply** → a **message** — handle it per the shared `messaging.md` (clean / translate /
   answer-vs-new / reply-to-document / confirm / deliver). Routing: an answer → the manager who asked; a new
