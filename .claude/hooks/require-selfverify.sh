@@ -6,7 +6,6 @@
 # and already-green "failing" fixtures survived a first self-verify pass; plus
 # PATH-PIN + BLAST-GREP, owner-authorized retro P2 2026-07-04: unpinned paths and
 # un-enumerated DI construction sites survived the same pass).
-# (GEMINI-REVIEW gate removed 2026-07-06 — the Gemini reviewer was deleted, owner order.)
 # exit 2 is the only mechanism immune to the git-commit allow-list bypass.
 REQUIRED_GATES="OBSERVABILITY ERROR-SURFACING GROUND-TRUTH CROSS-REFS RED-FIXTURES PATH-PIN BLAST-GREP"
 INPUT=$(cat)
