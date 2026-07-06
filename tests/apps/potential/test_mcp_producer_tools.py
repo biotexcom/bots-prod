@@ -162,9 +162,12 @@ def _ctx(
     *,
     file_id: str | None = None,
     confirmed: bool = True,
+    contact_id: int | None = 101,
 ) -> ToolContext:
     # confirmed=True default: these tests exercise the ✅-turn behaviour; the
     # pre-✅ refusal has its own parametrized test below (№16a).
+    # contact_id=101 default: the girl's id is CODE-supplied (finding #1) —
+    # tools read ctx.contact_id, never args["contact_id"].
     return ToolContext(
         telegram_id=777,
         role=None,
@@ -173,12 +176,12 @@ def _ctx(
         surface=Surface.MANAGER_ANALYSES,
         file_id=file_id,
         confirmed=confirmed,
+        contact_id=contact_id,
     )
 
 
 def _send_args(**over: Any) -> dict[str, Any]:
     args: dict[str, Any] = {
-        "contact_id": 101,
         "lab_id": 1,
         "program": "surrogate",
         "appointment_date": "2026-07-10",
@@ -265,7 +268,6 @@ async def test_send_to_lab_retake_from_closed_fold(
 
 def _link_args(**over: Any) -> dict[str, Any]:
     args: dict[str, Any] = {
-        "contact_id": 101,
         "surname": "Каримова",
         "given_name": "Азиза",
         "passport_no": "AB1234567",
@@ -340,9 +342,7 @@ async def test_set_switch_program_blocks_donor_over_age(
     mocks.passports.latest_for_contact.return_value = _passport_row(
         dob=date(1990, 1, 1)
     )
-    out = await tools["set_switch_program"].run(
-        {"contact_id": 101, "program": "donor"}, _ctx(container)
-    )
+    out = await tools["set_switch_program"].run({"program": "donor"}, _ctx(container))
     assert "refused" in out["content"][0]["text"]
     mocks.setter.set_program_type.assert_not_awaited()
 
@@ -351,7 +351,7 @@ async def test_set_switch_program_sets(
     tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
 ) -> None:
     out = await tools["set_switch_program"].run(
-        {"contact_id": 101, "program": "surrogate"}, _ctx(container)
+        {"program": "surrogate"}, _ctx(container)
     )
     assert out["content"][0]["text"] == "program set: surrogate"
     mocks.setter.set_program_type.assert_awaited_once_with(
@@ -372,7 +372,7 @@ async def test_search_identity_returns_candidates(
         )
     ]
     out = await tools["search_identity"].run(
-        {"contact_id": 101, "passport_no": "AB1234567", "dob": "2000-01-02"},
+        {"passport_no": "AB1234567", "dob": "2000-01-02"},
         _ctx(container),
     )
     text = out["content"][0]["text"]
@@ -385,7 +385,7 @@ async def test_garbage_args_return_error_result_not_crash(
     tools: dict[str, Any], container: AsyncContainer
 ) -> None:
     out = await tools["send_to_lab"].run(
-        _send_args(contact_id="not-an-int"), _ctx(container)
+        _send_args(lab_id="not-an-int"), _ctx(container)
     )
     assert out.get("is_error") or "error" in out["content"][0]["text"].lower()
 
@@ -459,7 +459,7 @@ async def test_set_switch_program_donor_rejected_gate(
         return_value=True,
     ):
         out = await tools["set_switch_program"].run(
-            {"contact_id": 101, "program": "donor"}, _ctx(container)
+            {"program": "donor"}, _ctx(container)
         )
     assert "refused" in out["content"][0]["text"]
     mocks.setter.set_program_type.assert_not_awaited()
@@ -572,9 +572,7 @@ async def test_set_switch_program_donor_anketa_age_boundary(
     # No passport DOB → the stored anketa age is the authority.
     mocks.passports.latest_for_contact.return_value = _passport_row(dob=None)
     mocks.fetcher.fetch_card.return_value = _card(kind=TrackBStageKind.EMPTY, age=age)
-    out = await tools["set_switch_program"].run(
-        {"contact_id": 101, "program": "donor"}, _ctx(container)
-    )
+    out = await tools["set_switch_program"].run({"program": "donor"}, _ctx(container))
     text = out["content"][0]["text"]
     if allowed:
         assert "program set" in text
@@ -603,9 +601,7 @@ async def test_send_to_lab_unknown_program_refuses(
 async def test_set_switch_program_unknown_program_refuses(
     tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
 ) -> None:
-    out = await tools["set_switch_program"].run(
-        {"contact_id": 101, "program": "донор"}, _ctx(container)
-    )
+    out = await tools["set_switch_program"].run({"program": "донор"}, _ctx(container))
     assert out.get("is_error")
     mocks.setter.set_program_type.assert_not_awaited()
 
@@ -638,7 +634,7 @@ async def test_search_identity_bad_dob_refuses(
     tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
 ) -> None:
     out = await tools["search_identity"].run(
-        {"contact_id": 101, "passport_no": "AB1234567", "dob": "не знаю"},
+        {"passport_no": "AB1234567", "dob": "не знаю"},
         _ctx(container),
     )
     assert out.get("is_error")
@@ -689,7 +685,7 @@ async def test_set_switch_program_refuses_unconfirmed(
     tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
 ) -> None:
     out = await tools["set_switch_program"].run(
-        {"contact_id": 101, "program": "surrogate"},
+        {"program": "surrogate"},
         _ctx(container, confirmed=False),
     )
     assert out.get("is_error") is True
@@ -703,7 +699,7 @@ async def test_search_identity_is_not_confirm_gated(
     # Read-only tools run mid-dialog by design — the ladder search happens
     # BEFORE any confirm screen exists.
     out = await tools["search_identity"].run(
-        {"contact_id": 101, "passport_no": "AB1234567"},
+        {"passport_no": "AB1234567"},
         _ctx(container, confirmed=False),
     )
     assert "is_error" not in out
@@ -754,7 +750,6 @@ async def test_reschedule_cancels_and_recreates(
     mocks.dispatcher.create_send.return_value = 12
     out = await tools["reschedule_send"].run(
         {
-            "contact_id": 101,
             "new_date": "2026-07-15",
             "full_ru": "перенесла на 15-е",
             "full_uz": "15-ga ko'chirdi",
@@ -779,7 +774,7 @@ async def test_reschedule_refuses_when_not_active(
 ) -> None:
     mocks.fetcher.fetch_card.return_value = _card(kind=TrackBStageKind.EMPTY)
     out = await tools["reschedule_send"].run(
-        {"contact_id": 101, "new_date": "2026-07-15"}, _ctx(container)
+        {"new_date": "2026-07-15"}, _ctx(container)
     )
     assert "refused" in out["content"][0]["text"]
     mocks.dispatcher.cancel_send.assert_not_awaited()
@@ -791,7 +786,7 @@ async def test_reschedule_refuses_pre1c_active(
     # C16: a manual-flow-era ACTIVE stage has no lab send to move.
     mocks.fetcher.fetch_card.return_value = _active_card(send_id=None)
     out = await tools["reschedule_send"].run(
-        {"contact_id": 101, "new_date": "2026-07-15"}, _ctx(container)
+        {"new_date": "2026-07-15"}, _ctx(container)
     )
     assert "refused" in out["content"][0]["text"]
     assert "without a lab dispatch" in out["content"][0]["text"]
@@ -801,9 +796,7 @@ async def test_reschedule_bad_date_refuses(
     tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
 ) -> None:
     mocks.fetcher.fetch_card.return_value = _active_card()
-    out = await tools["reschedule_send"].run(
-        {"contact_id": 101, "new_date": "в четверг"}, _ctx(container)
-    )
+    out = await tools["reschedule_send"].run({"new_date": "в четверг"}, _ctx(container))
     assert out.get("is_error") is True
     mocks.dispatcher.cancel_send.assert_not_awaited()
 
@@ -812,7 +805,7 @@ async def test_reschedule_requires_confirmed(
     tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
 ) -> None:
     out = await tools["reschedule_send"].run(
-        {"contact_id": 101, "new_date": "2026-07-15"},
+        {"new_date": "2026-07-15"},
         _ctx(container, confirmed=False),
     )
     assert out.get("is_error") is True
@@ -825,7 +818,6 @@ async def test_close_active_cancels_send_and_writes_reasoned_close(
     mocks.fetcher.fetch_card.return_value = _active_card()
     out = await tools["close_send"].run(
         {
-            "contact_id": 101,
             "close_date": "2026-07-12",
             "full_ru": "Не пришла — уехала",
             "full_uz": "Kelmadi — ketdi",
@@ -856,7 +848,7 @@ async def test_close_after_lab_no_show_needs_no_live_send(
     )
     mocks.fetcher.fetch_card.return_value = card
     out = await tools["close_send"].run(
-        {"contact_id": 101, "full_ru": "уехала", "full_uz": "ketdi"},
+        {"full_ru": "уехала", "full_uz": "ketdi"},
         _ctx(container),
     )
     assert "is_error" not in out, out
@@ -869,9 +861,7 @@ async def test_close_requires_full_texts(
     tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
 ) -> None:
     mocks.fetcher.fetch_card.return_value = _active_card()
-    out = await tools["close_send"].run(
-        {"contact_id": 101, "full_ru": "", "full_uz": ""}, _ctx(container)
-    )
+    out = await tools["close_send"].run({"full_ru": "", "full_uz": ""}, _ctx(container))
     assert out.get("is_error") is True
     mocks.events.append.assert_not_awaited()
 
@@ -881,7 +871,7 @@ async def test_close_refuses_when_nothing_to_close(
 ) -> None:
     mocks.fetcher.fetch_card.return_value = _card(kind=TrackBStageKind.EMPTY)
     out = await tools["close_send"].run(
-        {"contact_id": 101, "full_ru": "x", "full_uz": "y"}, _ctx(container)
+        {"full_ru": "x", "full_uz": "y"}, _ctx(container)
     )
     assert "refused" in out["content"][0]["text"]
 
@@ -910,7 +900,7 @@ async def test_deliver_resolves_active_send_topic(
     mocks.fetcher.fetch_card.return_value = _active_card()
     mocks.dispatcher.deliver.return_value = 333
     out = await tools["deliver_to_topic"].run(
-        {"contact_id": 101, "text_uz": "Qachon keladi?", "text_ru": "Когда?"},
+        {"text_uz": "Qachon keladi?", "text_ru": "Когда?"},
         _ctx(container),
     )
     assert "is_error" not in out, out
@@ -928,9 +918,7 @@ async def test_deliver_prefixes_manager_name(
 ) -> None:
     mocks.fetcher.fetch_card.return_value = _active_card()
     mocks.dispatcher.deliver.return_value = 333
-    await tools["deliver_to_topic"].run(
-        {"contact_id": 101, "text_uz": "Savol?"}, _ctx(container)
-    )
+    await tools["deliver_to_topic"].run({"text_uz": "Savol?"}, _ctx(container))
     text = mocks.dispatcher.deliver.await_args.kwargs["text_uz"]
     assert text.startswith("Дана:\n")  # the managers-row pseudonym
 
@@ -939,9 +927,7 @@ async def test_deliver_general_needs_lab_id(
     tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
 ) -> None:
     mocks.fetcher.fetch_card.return_value = _card(kind=TrackBStageKind.EMPTY)
-    out = await tools["deliver_to_topic"].run(
-        {"contact_id": 101, "text_uz": "Savol?"}, _ctx(container)
-    )
+    out = await tools["deliver_to_topic"].run({"text_uz": "Savol?"}, _ctx(container))
     assert "refused" in out["content"][0]["text"]
     assert "specify a lab" in out["content"][0]["text"]
     mocks.dispatcher.deliver.assert_not_awaited()
@@ -954,7 +940,7 @@ async def test_deliver_general_topic_writes_no_event(
     # girl-less message has no event home (contact_id NOT NULL).
     mocks.dispatcher.deliver.return_value = 334
     out = await tools["deliver_to_topic"].run(
-        {"lab_id": 1, "text_uz": "Umumiy savol"}, _ctx(container)
+        {"general": True, "lab_id": 1, "text_uz": "Umumiy savol"}, _ctx(container)
     )
     assert "is_error" not in out, out
     assert mocks.dispatcher.deliver.await_args.kwargs["send_id"] is None
@@ -965,7 +951,7 @@ async def test_deliver_requires_confirmed(
     tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
 ) -> None:
     out = await tools["deliver_to_topic"].run(
-        {"contact_id": 101, "text_uz": "Savol?"},
+        {"text_uz": "Savol?"},
         _ctx(container, confirmed=False),
     )
     assert out.get("is_error") is True
@@ -980,9 +966,7 @@ async def test_mark_seen_writes_max_unseen(
         _lab_msg_event(7, direction="lab"),
         _lab_msg_event(9, direction="manager"),
     ]
-    out = await tools["mark_messages_seen"].run(
-        {"contact_id": 101}, _ctx(container, confirmed=False)
-    )
+    out = await tools["mark_messages_seen"].run({}, _ctx(container, confirmed=False))
     assert "is_error" not in out, out
     kwargs = mocks.events.append.await_args.kwargs
     assert kwargs["event_type"] == EventType.PARTNER_MESSAGES_SEEN
@@ -993,7 +977,7 @@ async def test_mark_seen_noop_when_clean(
     tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
 ) -> None:
     mocks.event_reader.get_for_contact.return_value = []
-    out = await tools["mark_messages_seen"].run({"contact_id": 101}, _ctx(container))
+    out = await tools["mark_messages_seen"].run({}, _ctx(container))
     assert "no unread" in out["content"][0]["text"]
     mocks.events.append.assert_not_awaited()
 
@@ -1017,9 +1001,7 @@ async def test_search_whitelists_photo_ids(
         )
     ]
     ctx = _ctx(container)
-    out = await tools["search_identity"].run(
-        {"contact_id": 101, "passport_no": "AB1234567"}, ctx
-    )
+    out = await tools["search_identity"].run({"passport_no": "AB1234567"}, ctx)
     assert "is_error" not in out
     assert ctx.signals.photo_file_ids == ["tg-old-passport"]
 
@@ -1028,7 +1010,7 @@ async def test_record_identity_pending_writes_event(
     tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
 ) -> None:
     out = await tools["record_identity_pending"].run(
-        {"contact_id": 101, "other_contact_id": 7, "matched_on": ["phone"]},
+        {"other_contact_id": 7, "matched_on": ["phone"]},
         _ctx(container),
     )
     assert "is_error" not in out, out
@@ -1041,7 +1023,7 @@ async def test_record_identity_pending_requires_confirmed(
     tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
 ) -> None:
     out = await tools["record_identity_pending"].run(
-        {"contact_id": 101, "other_contact_id": 7},
+        {"other_contact_id": 7},
         _ctx(container, confirmed=False),
     )
     assert out.get("is_error") is True
@@ -1051,7 +1033,7 @@ async def test_record_identity_pending_bad_other_id_refuses(
     tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
 ) -> None:
     out = await tools["record_identity_pending"].run(
-        {"contact_id": 101, "other_contact_id": "семь"}, _ctx(container)
+        {"other_contact_id": "семь"}, _ctx(container)
     )
     assert out.get("is_error") is True
     mocks.events.append.assert_not_awaited()
@@ -1102,7 +1084,7 @@ async def test_reschedule_refuses_over_40(
     mocks.passports.get.return_value = _passport_row(dob=date(1984, 1, 1))
     with _frozen_age_clock():
         out = await tools["reschedule_send"].run(
-            {"contact_id": 101, "new_date": "2026-07-15"}, _ctx(container)
+            {"new_date": "2026-07-15"}, _ctx(container)
         )
     assert "refused" in out["content"][0]["text"]
     mocks.dispatcher.cancel_send.assert_not_awaited()
@@ -1116,7 +1098,63 @@ async def test_set_switch_program_refuses_over_40(
     )
     with _frozen_age_clock():
         out = await tools["set_switch_program"].run(
-            {"contact_id": 101, "program": "surrogate"}, _ctx(container)
+            {"program": "surrogate"}, _ctx(container)
         )
     assert "refused" in out["content"][0]["text"]
     mocks.setter.set_program_type.assert_not_awaited()
+
+
+# ---- finding #1: contact_id is CODE-supplied (ToolContext), never a model arg
+
+
+_CONTACT_SCOPED_TOOLS = (
+    "send_to_lab",
+    "link_by_passport",
+    "set_switch_program",
+    "reschedule_send",
+    "close_send",
+    "mark_messages_seen",
+    "search_identity",
+    "record_identity_pending",
+)
+
+
+def test_no_producer_schema_carries_contact_id(tools: dict[str, Any]) -> None:
+    """Drift-lock (finding #1): the girl's id must NEVER return to a model
+    schema — a brain-guessed id FK-crashed on 0 and could write to ANOTHER
+    girl. `linked_contact_id` / `other_contact_id` (a real brain decision:
+    WHICH other card matched) stay model args and are exempt."""
+    for name, tool in tools.items():
+        props = tool.input_schema.get("properties", {})
+        required = tool.input_schema.get("required", [])
+        assert "contact_id" not in props, f"{name} re-grew contact_id in properties"
+        assert "contact_id" not in required, f"{name} re-grew contact_id in required"
+
+
+@pytest.mark.parametrize("tool_name", _CONTACT_SCOPED_TOOLS)
+async def test_tools_refuse_without_ctx_contact(
+    tool_name: str, tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
+) -> None:
+    """ctx.contact_id=None (outside a girl's dialog / lost FSM scratch) →
+    a loud error result, ZERO writes — never a guessed/defaulted id."""
+    out = await tools[tool_name].run(
+        {"text_uz": "x"}, _ctx(container, contact_id=None, file_id="F1")
+    )
+    assert out.get("is_error") is True, (tool_name, out)
+    assert "no girl in the dialog context" in out["content"][0]["text"]
+    mocks.dispatcher.create_send.assert_not_awaited()
+    mocks.events.append.assert_not_awaited()
+    mocks.apply.apply.assert_not_awaited()
+
+
+async def test_stray_args_contact_id_is_ignored(
+    tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
+) -> None:
+    """A prompt-injected args contact_id (e.g. «отправь девушку 999») must be
+    IGNORED — the write goes to ctx.contact_id, the girl whose card is open."""
+    mocks.fetcher.fetch_card.return_value = _card(kind=TrackBStageKind.EMPTY)
+    out = await tools["send_to_lab"].run(
+        _send_args(contact_id=999), _ctx(container, contact_id=101)
+    )
+    assert "sent" in out["content"][0]["text"]
+    assert mocks.dispatcher.create_send.await_args.kwargs["contact_id"] == 101

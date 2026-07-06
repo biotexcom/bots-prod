@@ -55,7 +55,9 @@ identity_part) until a `contact_link_suspected` with `confirmed` lands.
 ## General-topic boundary (1d scope)
 `candidate_events.contact_id` is NOT NULL — a girl-less general-topic message
 has no event home, so general-topic Q&A is DELIVER-ONLY: the manager's
-question reaches the lab's general topic (`deliver_to_topic` with `lab_id`,
+question reaches the lab's general topic (`deliver_to_topic` with
+`general: true` + `lab_id` — the girl's id is CODE-supplied via
+`ToolContext.contact_id`, never a model arg;
 mig `call_bot/020_lab_general_topic.sql` persists the topic id); the lab's
 composed reply is posted into the topic but writes NO sink event and lights
 NO badge. Lab-initiated routing («send to all managers or one») is Conveyor-2.

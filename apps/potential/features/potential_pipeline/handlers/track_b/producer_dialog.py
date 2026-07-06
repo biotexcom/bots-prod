@@ -296,6 +296,10 @@ def create_producer_dialog_router() -> Router:
             container=app_container,
             surface=Surface.MANAGER_ANALYSES,
             file_id=str(last_file_id) if last_file_id else None,
+            # CODE-supplied girl id (finding #1): tools key on it, the brain
+            # never passes it. 0 = the FSM scratch is gone — pass None so the
+            # tool refuses loudly instead of FK-crashing on 0.
+            contact_id=contact_id or None,
         )
         deps = BrainTurnDeps(
             bot=msg.bot,
@@ -453,6 +457,10 @@ def create_producer_dialog_router() -> Router:
             file_id=(str(data["last_file_id"]) if data.get("last_file_id") else None),
             # №16a: ONLY the ✅ turn unlocks the write tools.
             confirmed=True,
+            # CODE-supplied girl id (finding #1): tools key on it, the brain
+            # never passes it. 0 = the FSM scratch is gone — pass None so the
+            # tool refuses loudly instead of FK-crashing on 0.
+            contact_id=contact_id or None,
         )
         deps = BrainTurnDeps(
             bot=bot,

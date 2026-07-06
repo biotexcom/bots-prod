@@ -112,7 +112,9 @@ def _tool(name: str) -> Any:
     return next(t for t in all_tools() if t.name == name)
 
 
-def _ctx(container: Any) -> ToolContext:
+def _ctx(container: Any, *, contact_id: int | None = None) -> ToolContext:
+    # contact_id is CODE-supplied (finding #1) — the producer dialog sets it
+    # on the ToolContext; tools never read it from the brain's args.
     return ToolContext(
         telegram_id=_TID,
         role=None,
@@ -120,6 +122,7 @@ def _ctx(container: Any) -> ToolContext:
         container=container,
         surface=Surface.MANAGER_ANALYSES,
         confirmed=True,
+        contact_id=contact_id,
     )
 
 
@@ -189,12 +192,11 @@ async def test_no_show_then_brain_close_resolves(  # type: ignore[no-untyped-def
     container = e2e_bot.dispatcher["dishka_container"]
     out = await _tool("close_send").run(
         {
-            "contact_id": contact_id,
             "send_id": send_id,
             "full_ru": "передумала, не будет сдавать",
             "full_uz": "fikridan qaytdi",
         },
-        _ctx(container),
+        _ctx(container, contact_id=contact_id),
     )
     assert "closed" in out["content"][0]["text"], out
 
@@ -229,7 +231,7 @@ async def test_lab_message_badge_lights_and_clears(  # type: ignore[no-untyped-d
 
     container = e2e_bot.dispatcher["dishka_container"]
     out = await _tool("mark_messages_seen").run(
-        {"contact_id": contact_id}, _ctx(container)
+        {}, _ctx(container, contact_id=contact_id)
     )
     assert "seen" in out["content"][0]["text"], out
 

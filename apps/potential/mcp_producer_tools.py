@@ -56,7 +56,6 @@ _DONOR_PROGRAMS = frozenset({"donor", "surrogate_donor"})
 _SEND_SCHEMA: dict[str, Any] = {
     "type": "object",
     "properties": {
-        "contact_id": {"type": "integer"},
         "lab_id": {"type": "integer", "description": "an ACTIVE lab from LABS:"},
         "program": {"enum": _PROGRAMS},
         "appointment_date": {
@@ -75,7 +74,6 @@ _SEND_SCHEMA: dict[str, Any] = {
         "full_uz": {"type": "string"},
     },
     "required": [
-        "contact_id",
         "lab_id",
         "program",
         "appointment_date",
@@ -86,7 +84,6 @@ _SEND_SCHEMA: dict[str, Any] = {
 _LINK_SCHEMA: dict[str, Any] = {
     "type": "object",
     "properties": {
-        "contact_id": {"type": "integer"},
         "surname": {"type": "string", "description": "AS PRINTED in the passport"},
         "given_name": {"type": "string"},
         "patronymic": {"type": "string"},
@@ -112,24 +109,22 @@ _LINK_SCHEMA: dict[str, Any] = {
             "description": "exact = №+name+DOB auto-link; partial = confirmed",
         },
     },
-    "required": ["contact_id", "surname", "given_name", "passport_no", "doc_type"],
+    "required": ["surname", "given_name", "passport_no", "doc_type"],
 }
 
 _PROGRAM_SCHEMA: dict[str, Any] = {
     "type": "object",
     "properties": {
-        "contact_id": {"type": "integer"},
         "program": {"enum": _PROGRAMS},
         "full_ru": {"type": "string"},
         "full_uz": {"type": "string"},
     },
-    "required": ["contact_id", "program"],
+    "required": ["program"],
 }
 
 _RESCHEDULE_SCHEMA: dict[str, Any] = {
     "type": "object",
     "properties": {
-        "contact_id": {"type": "integer"},
         "new_date": {
             "type": "string",
             "description": "the NEW lab visit date, ISO YYYY-MM-DD",
@@ -137,13 +132,12 @@ _RESCHEDULE_SCHEMA: dict[str, Any] = {
         "full_ru": {"type": "string"},
         "full_uz": {"type": "string"},
     },
-    "required": ["contact_id", "new_date"],
+    "required": ["new_date"],
 }
 
 _CLOSE_SCHEMA: dict[str, Any] = {
     "type": "object",
     "properties": {
-        "contact_id": {"type": "integer"},
         "close_date": {
             "type": "string",
             "description": "ISO YYYY-MM-DD (omit = today)",
@@ -151,19 +145,22 @@ _CLOSE_SCHEMA: dict[str, Any] = {
         "full_ru": {"type": "string", "description": "the reason, Russian"},
         "full_uz": {"type": "string", "description": "the reason, Uzbek"},
     },
-    "required": ["contact_id", "full_ru", "full_uz"],
+    "required": ["full_ru", "full_uz"],
 }
 
 _DELIVER_SCHEMA: dict[str, Any] = {
     "type": "object",
     "properties": {
-        "contact_id": {
-            "type": "integer",
-            "description": "the girl (omit for a general lab question)",
+        "general": {
+            "type": "boolean",
+            "description": (
+                "true = a GENERAL lab question NOT about this girl "
+                "(goes to the lab's general topic; lab_id then required)"
+            ),
         },
         "lab_id": {
             "type": "integer",
-            "description": "required when there is no girl / she has no send",
+            "description": "required when general or she has no send",
         },
         "text_uz": {"type": "string", "description": "the message, Uzbek"},
         "text_ru": {
@@ -177,27 +174,24 @@ _DELIVER_SCHEMA: dict[str, Any] = {
 _SEEN_SCHEMA: dict[str, Any] = {
     "type": "object",
     "properties": {
-        "contact_id": {"type": "integer"},
         "section": {"type": "string", "description": "defaults to analyses"},
     },
-    "required": ["contact_id"],
+    "required": [],
 }
 
 _SEARCH_SCHEMA: dict[str, Any] = {
     "type": "object",
     "properties": {
-        "contact_id": {"type": "integer", "description": "the CURRENT girl"},
         "passport_no": {"type": "string"},
         "dob": {"type": "string", "description": "ISO YYYY-MM-DD"},
         "phone": {"type": "string"},
     },
-    "required": ["contact_id", "passport_no"],
+    "required": ["passport_no"],
 }
 
 _PENDING_SCHEMA: dict[str, Any] = {
     "type": "object",
     "properties": {
-        "contact_id": {"type": "integer", "description": "the CURRENT girl"},
         "other_contact_id": {
             "type": "integer",
             "description": "the matched card the manager will verify",
@@ -208,7 +202,7 @@ _PENDING_SCHEMA: dict[str, Any] = {
             "description": "which keys matched (passport_no / dob / phone)",
         },
     },
-    "required": ["contact_id", "other_contact_id"],
+    "required": ["other_contact_id"],
 }
 
 
@@ -232,6 +226,21 @@ def _not_confirmed(ctx: ToolContext, tool: str) -> ToolResult | None:
             reason="not confirmed",
         )
         return _error(ProducerMsg.NOT_CONFIRMED)
+    return None
+
+
+def _no_contact(ctx: ToolContext, tool: str) -> ToolResult | None:
+    """Finding #1 seatbelt: the girl's id is CODE-supplied (`ToolContext.
+    contact_id`, set by the producer dialog) — NEVER a model arg. None means
+    the tool ran outside a girl's dialog (or the FSM scratch was lost) —
+    refuse loudly; a guessed/defaulted id would FK-crash or, worse, write to
+    ANOTHER girl. Applied before arg parsing in every contact-scoped tool."""
+    if ctx.contact_id is None:
+        logger.error(
+            f"producer_tool_{tool}_no_contact_in_context",
+            manager_id=ctx.telegram_id,
+        )
+        return _error(ProducerMsg.NO_CONTACT_IN_CONTEXT)
     return None
 
 
@@ -311,12 +320,18 @@ def _program_gate(
 
 async def _run_send_to_lab(args: dict[str, Any], ctx: ToolContext) -> ToolResult:
     logger.info(
-        "producer_tool_send_to_lab_started", manager_id=ctx.telegram_id, args=args
+        "producer_tool_send_to_lab_started",
+        manager_id=ctx.telegram_id,
+        contact_id=ctx.contact_id,
+        args=args,
     )
     if (refusal := _not_confirmed(ctx, "send_to_lab")) is not None:
         return refusal
+    if (refusal := _no_contact(ctx, "send_to_lab")) is not None:
+        return refusal
+    assert ctx.contact_id is not None  # narrowed by _no_contact
+    contact_id = ctx.contact_id
     try:
-        contact_id = int(args["contact_id"])
         lab_id = int(args["lab_id"])
         passport_id = int(args["passport_id"])
         program = str(args["program"])
@@ -444,15 +459,21 @@ async def _run_send_to_lab(args: dict[str, Any], ctx: ToolContext) -> ToolResult
 
 async def _run_link_by_passport(args: dict[str, Any], ctx: ToolContext) -> ToolResult:
     logger.info(
-        "producer_tool_link_by_passport_started", manager_id=ctx.telegram_id, args=args
+        "producer_tool_link_by_passport_started",
+        manager_id=ctx.telegram_id,
+        contact_id=ctx.contact_id,
+        args=args,
     )
     if (refusal := _not_confirmed(ctx, "link_by_passport")) is not None:
         return refusal
+    if (refusal := _no_contact(ctx, "link_by_passport")) is not None:
+        return refusal
+    assert ctx.contact_id is not None  # narrowed by _no_contact
+    contact_id = ctx.contact_id
     if ctx.file_id is None:
         # design F4: the photo ref is CODE-supplied, never a model arg.
         return _text(ProducerMsg.NO_PASSPORT_FILE)
     try:
-        contact_id = int(args["contact_id"])
         surname = str(args["surname"])
         given_name = str(args["given_name"])
         passport_no = str(args["passport_no"])
@@ -534,14 +555,18 @@ async def _run_set_switch_program(args: dict[str, Any], ctx: ToolContext) -> Too
     logger.info(
         "producer_tool_set_switch_program_started",
         manager_id=ctx.telegram_id,
+        contact_id=ctx.contact_id,
         args=args,
     )
     if (refusal := _not_confirmed(ctx, "set_switch_program")) is not None:
         return refusal
+    if (refusal := _no_contact(ctx, "set_switch_program")) is not None:
+        return refusal
+    assert ctx.contact_id is not None  # narrowed by _no_contact
+    contact_id = ctx.contact_id
     try:
-        contact_id = int(args["contact_id"])
         program = str(args["program"])
-    except (KeyError, ValueError, TypeError):
+    except KeyError:
         return _error(ProducerMsg.SWITCH_BAD_ARGS)
     if program not in _PROGRAMS:
         # Same advisory-schema gate as send_to_lab — an out-of-enum program
@@ -594,14 +619,15 @@ async def _run_reschedule_send(args: dict[str, Any], ctx: ToolContext) -> ToolRe
     logger.info(
         "producer_tool_reschedule_send_started",
         manager_id=ctx.telegram_id,
+        contact_id=ctx.contact_id,
         args=args,
     )
     if (refusal := _not_confirmed(ctx, "reschedule_send")) is not None:
         return refusal
-    try:
-        contact_id = int(args["contact_id"])
-    except (KeyError, ValueError, TypeError):
-        return _error(ProducerMsg.RESCHEDULE_BAD_ARGS)
+    if (refusal := _no_contact(ctx, "reschedule_send")) is not None:
+        return refusal
+    assert ctx.contact_id is not None  # narrowed by _no_contact
+    contact_id = ctx.contact_id
     new_date = _parse_date(args.get("new_date"))
     if new_date is None:
         return _error(ProducerMsg.NEW_DATE_ISO)
@@ -712,15 +738,21 @@ async def _run_reschedule_send(args: dict[str, Any], ctx: ToolContext) -> ToolRe
 
 async def _run_close_send(args: dict[str, Any], ctx: ToolContext) -> ToolResult:
     logger.info(
-        "producer_tool_close_send_started", manager_id=ctx.telegram_id, args=args
+        "producer_tool_close_send_started",
+        manager_id=ctx.telegram_id,
+        contact_id=ctx.contact_id,
+        args=args,
     )
     if (refusal := _not_confirmed(ctx, "close_send")) is not None:
         return refusal
+    if (refusal := _no_contact(ctx, "close_send")) is not None:
+        return refusal
+    assert ctx.contact_id is not None  # narrowed by _no_contact
+    contact_id = ctx.contact_id
     try:
-        contact_id = int(args["contact_id"])
         full_ru = str(args["full_ru"])
         full_uz = str(args["full_uz"])
-    except (KeyError, ValueError, TypeError):
+    except KeyError:
         return _error(ProducerMsg.CLOSE_BAD_ARGS)
     if not full_ru.strip() or not full_uz.strip():
         # §D-4.6: refusals are ALWAYS written with the reason in both languages.
@@ -793,19 +825,31 @@ def _latest_send_target(card: Any) -> tuple[int | None, int | None]:
 
 
 async def _run_deliver_to_topic(args: dict[str, Any], ctx: ToolContext) -> ToolResult:
-    logger.info("producer_tool_deliver_started", manager_id=ctx.telegram_id, args=args)
+    logger.info(
+        "producer_tool_deliver_started",
+        manager_id=ctx.telegram_id,
+        contact_id=ctx.contact_id,
+        args=args,
+    )
     if (refusal := _not_confirmed(ctx, "deliver")) is not None:
         return refusal
     text_uz = str(args.get("text_uz", "") or "")
     if not text_uz.strip():
         return _error(ProducerMsg.TEXT_UZ_REQUIRED)
-    contact_raw = args.get("contact_id")
+    # `general: true` = NOT about this girl → the lab's general topic. The
+    # girl's id itself is CODE-supplied (ctx.contact_id) — the old "omit
+    # contact_id for general" contract is gone with the model arg.
+    general = bool(args.get("general"))
     lab_raw = args.get("lab_id")
     try:
-        contact_id = int(contact_raw) if contact_raw is not None else None
         lab_id = int(lab_raw) if lab_raw is not None else None
     except (ValueError, TypeError):
         return _error(ProducerMsg.DELIVER_IDS_INT)
+    contact_id: int | None = None
+    if not general:
+        if (refusal := _no_contact(ctx, "deliver")) is not None:
+            return refusal
+        contact_id = ctx.contact_id
     async with ctx.container() as req:
         send_id: int | None = None
         if contact_id is not None:
@@ -874,10 +918,10 @@ async def _run_deliver_to_topic(args: dict[str, Any], ctx: ToolContext) -> ToolR
 
 async def _run_mark_messages_seen(args: dict[str, Any], ctx: ToolContext) -> ToolResult:
     # NOT confirm-gated (§D-4.6): a read acknowledgement, not a write intent.
-    try:
-        contact_id = int(args["contact_id"])
-    except (KeyError, ValueError, TypeError):
-        return _error(ProducerMsg.CONTACT_ID_INT)
+    if (refusal := _no_contact(ctx, "mark_seen")) is not None:
+        return refusal
+    assert ctx.contact_id is not None  # narrowed by _no_contact
+    contact_id = ctx.contact_id
     section = str(args.get("section", "analyses") or "analyses")
     async with ctx.container() as req:
         reader = await req.get(EventReader)
@@ -909,12 +953,18 @@ async def _run_mark_messages_seen(args: dict[str, Any], ctx: ToolContext) -> Too
 
 async def _run_search_identity(args: dict[str, Any], ctx: ToolContext) -> ToolResult:
     logger.info(
-        "producer_tool_search_identity_started", manager_id=ctx.telegram_id, args=args
+        "producer_tool_search_identity_started",
+        manager_id=ctx.telegram_id,
+        contact_id=ctx.contact_id,
+        args=args,
     )
+    if (refusal := _no_contact(ctx, "search_identity")) is not None:
+        return refusal
+    assert ctx.contact_id is not None  # narrowed by _no_contact
+    contact_id = ctx.contact_id
     try:
-        contact_id = int(args["contact_id"])
         passport_no = str(args["passport_no"])
-    except (KeyError, ValueError, TypeError):
+    except KeyError:
         return _error(ProducerMsg.SEARCH_BAD_ARGS)
     dob = _parse_date(args.get("dob"))
     if args.get("dob") and dob is None:
@@ -956,12 +1006,16 @@ async def _run_record_identity_pending(
     logger.info(
         "producer_tool_record_identity_pending_started",
         manager_id=ctx.telegram_id,
+        contact_id=ctx.contact_id,
         args=args,
     )
     if (refusal := _not_confirmed(ctx, "record_identity_pending")) is not None:
         return refusal
+    if (refusal := _no_contact(ctx, "record_identity_pending")) is not None:
+        return refusal
+    assert ctx.contact_id is not None  # narrowed by _no_contact
+    contact_id = ctx.contact_id
     try:
-        contact_id = int(args["contact_id"])
         other_contact_id = int(args["other_contact_id"])
     except (KeyError, ValueError, TypeError):
         return _error(ProducerMsg.IDENTITY_IDS_INT)
@@ -1073,7 +1127,8 @@ def register() -> None:
             description=(
                 "Post a message/question to the lab's topic in Uzbek (the "
                 "girl's topic when she has a send, else the general topic — "
-                "then lab_id is required). Use after the ✅ confirm. The last "
+                "then lab_id is required). Pass general=true for a question "
+                "NOT about this girl. Use after the ✅ confirm. The last "
                 "dropped file rides along automatically."
             ),
             input_schema=_DELIVER_SCHEMA,

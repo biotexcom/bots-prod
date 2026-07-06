@@ -20,10 +20,14 @@ from dataclasses import dataclass
 class ProducerMsg:
     # -- generic gate ---------------------------------------------------------
     NOT_CONFIRMED = "error: not confirmed — present a confirm screen and wait for ✅"
+    NO_CONTACT_IN_CONTEXT = (
+        "error: no girl in the dialog context — this tool works only inside "
+        "a girl's 🧪 dialog (developers notified)"
+    )
 
     # -- send_to_lab ----------------------------------------------------------
     SEND_BAD_ARGS = (
-        "error: bad arguments — contact_id/lab_id/passport_id must "
+        "error: bad arguments — lab_id/passport_id must "
         "be integers, program one of the enum values"
     )
     APPOINTMENT_DATE_ISO = "error: appointment_date must be ISO YYYY-MM-DD"
@@ -67,14 +71,13 @@ class ProducerMsg:
         return f"error: unknown doc_type {doc_type!r}"
 
     # -- set_switch_program ---------------------------------------------------
-    SWITCH_BAD_ARGS = "error: bad arguments — contact_id (int) + program required"
+    SWITCH_BAD_ARGS = "error: bad arguments — program required"
 
     @staticmethod
     def program_set(program: object) -> str:
         return f"program set: {program}"
 
     # -- reschedule_send ------------------------------------------------------
-    RESCHEDULE_BAD_ARGS = "error: bad arguments — contact_id must be an integer"
     NEW_DATE_ISO = "error: new_date must be ISO YYYY-MM-DD"
     RESCHEDULE_STAGE_NOT_ACTIVE = (
         "refused: no active analyses stage — nothing to reschedule"
@@ -102,9 +105,7 @@ class ProducerMsg:
         )
 
     # -- close_send -----------------------------------------------------------
-    CLOSE_BAD_ARGS = (
-        "error: bad arguments — contact_id (int) + full_ru + full_uz required"
-    )
+    CLOSE_BAD_ARGS = "error: bad arguments — full_ru + full_uz required"
     CLOSE_FULL_NON_EMPTY = "error: full_ru and full_uz must be non-empty — the reason"
     CLOSE_DATE_ISO = "error: close_date must be ISO YYYY-MM-DD"
     NOTHING_TO_CLOSE = (
@@ -114,7 +115,7 @@ class ProducerMsg:
 
     # -- deliver_to_topic -----------------------------------------------------
     TEXT_UZ_REQUIRED = "error: text_uz is required — the message in Uzbek"
-    DELIVER_IDS_INT = "error: contact_id/lab_id must be integers"
+    DELIVER_IDS_INT = "error: lab_id must be an integer"
     NOT_DISPATCHED_YET = "refused: she has not been dispatched yet — specify a lab"
 
     @staticmethod
@@ -122,7 +123,6 @@ class ProducerMsg:
         return f"delivered: message_id={message_id}"
 
     # -- mark_messages_seen ---------------------------------------------------
-    CONTACT_ID_INT = "error: contact_id must be an integer"
     NO_UNREAD = "no unread messages"
 
     @staticmethod
@@ -130,11 +130,11 @@ class ProducerMsg:
         return f"marked seen up to event {up_to}"
 
     # -- search_identity ------------------------------------------------------
-    SEARCH_BAD_ARGS = "error: bad arguments — contact_id (int) + passport_no required"
+    SEARCH_BAD_ARGS = "error: bad arguments — passport_no required"
     NO_MATCHES = "no matches"
 
     # -- record_identity_pending ---------------------------------------------
-    IDENTITY_IDS_INT = "error: contact_id and other_contact_id must be integers"
+    IDENTITY_IDS_INT = "error: other_contact_id must be an integer"
     IDENTITY_RECORDED = "identity check recorded — the card shows the waiting line"
 
     # -- gate reasons (fed into `refused: {reason}`) --------------------------

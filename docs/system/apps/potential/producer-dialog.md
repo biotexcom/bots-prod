@@ -95,6 +95,15 @@ from the `LabLinkProgram` Literal — drift-locked to both app enums),
 `doc_type` against `passport_repo.DOC_TYPES`, `appointment_date`/`dob` must be
 ISO (a PRESENT-but-garbage `dob` refuses — silently saving `dob=NULL` would
 weaken the donor gate and the identity DOB arm).
+- The girl's id is CODE-supplied — `ToolContext.contact_id`, set by the dialog
+  from its FSM scratch (0 → `None`); it is NOT in any producer `input_schema`
+  and a stray `args["contact_id"]` is ignored (live-acceptance finding #1:
+  a brain-guessed id FK-crashed on 0 and could write to ANOTHER girl).
+  `contact_id=None` → `_no_contact` refuses loudly
+  (`producer_tool_*_no_contact_in_context`, ERROR). Drift-locked by
+  `test_no_producer_schema_carries_contact_id`. `linked_contact_id` /
+  `other_contact_id` (WHICH other card matched — a real brain decision)
+  stay model args.
 - `send_to_lab`: ① fold `analyses.kind is ACTIVE` → `refused:` (idempotency;
   `is_retake` = fold was CLOSED_*); ② the passport row must exist AND belong
   to this contact (ownership — a stale passport_id never dispatches another
@@ -145,8 +154,8 @@ weaken the donor gate and the identity DOB arm).
   after-red `ACTION_CANCELLED(no_show, supersedes_send_id)`;
   `deliver_to_topic` translates nothing itself — it posts the brain's UZ text
   via `LabDispatcher.deliver` and writes `lab_message(direction="manager")`
-  (general-topic form with `lab_id`: deliver-only, NO event — see
-  `lab-receive.md`). `mark_messages_seen` is NOT confirm-gated (a read
+  (general-topic form = `general: true` + `lab_id`: deliver-only, NO event —
+  see `lab-receive.md`). `mark_messages_seen` is NOT confirm-gated (a read
   acknowledgement).
 - The age wall (1d Task 16): `send_to_lab`/`reschedule_send`/
   `set_switch_program` refuse ANY program when she is over

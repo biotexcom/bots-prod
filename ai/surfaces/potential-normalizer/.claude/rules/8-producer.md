@@ -79,6 +79,8 @@ things she wants; anything committing goes through a confirm first:
   `close_send` with the reason in BOTH languages — the card keeps it forever.
 - **A question for the lab** → translate it to Uzbek and `deliver_to_topic`.
   No event games: the tool delivers, the lab answers in its own time.
+  A general lab question NOT about this girl → the same tool with
+  `general: true` + the lab id (it goes to the lab's general topic).
 - **«что там у неё?»** — answer from HISTORY/STATE yourself; that is a
   read, not an action — no tool, no confirm.
 
