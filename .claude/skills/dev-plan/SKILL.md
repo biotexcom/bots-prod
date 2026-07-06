@@ -175,40 +175,13 @@ Re-read the finished plan with fresh eyes (main context — no subagent); create
 
 Fix every finding. Then append to the plan a `## Self-verify (gate — Plan)` block, one line per
 item (ALL of the above — including OBSERVABILITY, ERROR-SURFACING, GROUND-TRUTH, CROSS-REFS,
-RED-FIXTURES, PATH-PIN, BLAST-GREP), PLUS a GEMINI-REVIEW line (below):
+RED-FIXTURES, PATH-PIN, BLAST-GREP):
 `- [x] CONSISTENCY: PASS — <proof>` or `- [N/A] CONSISTENCY: N/A — <reason>` (no item left
-`- [ ]`). That block is the evidence the gate ran; without it — or missing any of the EIGHT named
-gates (OBSERVABILITY / ERROR-SURFACING / GROUND-TRUTH / GEMINI-REVIEW / CROSS-REFS /
+`- [ ]`). That block is the evidence the gate ran; without it — or missing any of the SEVEN named
+gates (OBSERVABILITY / ERROR-SURFACING / GROUND-TRUTH / CROSS-REFS /
 RED-FIXTURES / PATH-PIN / BLAST-GREP) — the plan is incomplete and
 §8 must not start (a commit hook — `.claude/hooks/require-selfverify.sh` — enforces BOTH that the
-block is complete AND that all eight are present).
-
-Cross-vendor Gemini review — MANDATORY for a NON-TRIVIAL phase (per §1 triage; a TRIVIAL change may
-SKIP with a recorded reason). Run it ONCE at the END of self-review, BEFORE the hand-off — NEVER
-defer it to Execute:
-  1. Call the `gemini_review` MCP tool with FULL-FIDELITY input, VERBATIM — never a summary. A
-     paraphrase drops the exact wording where rule violations live AND invents phantom asymmetries
-     (proven conduit-1a Plan 2026-07-03: a condensed plan produced a false "ambiguous column"
-     finding + a weaker run). Pass: the ENTIRE plan doc text; the VERBATIM text of every
-     `.claude/rules/*` the plan touches (DI / error-handling / logging / database / testing …); the
-     diff since the phase-start commit; and your honest self-review (INCLUDING anything you
-     "accepted but have not yet applied" — the reviewer cross-checks claims against the doc). Input
-     fidelity IS the lever: the same reviewer on a summary finds ~1 real issue of 4; on the full
-     verbatim doc + rules it finds them all.
-  2. VERIFY every returned finding by re-reading the cited source: keep it only if its
-     evidence_quote actually checks out (confirmed); drop the rest (refuted); mark genuinely
-     uncertain ones needs-owner. Trust evidence, never eloquence.
-  3. Surface to the owner ONLY confirmed findings + genuine disagreements, with your
-     recommendation. NEVER auto-apply.
-  4. If the tool is unavailable / errors / the budget is exhausted: record the SKIP + reason and
-     continue — review NEVER blocks the phase.
-Record the outcome in the Self-verify block as EITHER
-`- [x] GEMINI-REVIEW: ran on full verbatim plan+rules — <N confirmed / M refuted>; cost row in gemini-costs.csv`
-OR `- [skip] GEMINI-REVIEW: SKIPPED — <trivial per triage / tool down / budget exhausted>`.
-Cost is real but tiny: **~USD 0.06 (small plan) … ~USD 0.40 (large plan, full verbatim
-input)**; ONE run. (Written as "USD", not a dollar sign + digit — a literal `$0` in skill
-text gets variable-substituted by the skill launcher at invocation and renders as garbage.)
-Each call appends a row to docs/development/gemini-costs.csv.
+block is complete AND that all seven are present).
 
 ## 7. Test scope
 Default to the fast per-project test subset (~15s); use the full `pytest tests/` when the

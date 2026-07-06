@@ -785,10 +785,7 @@ names are named per item, the full registry lands with the Plan's
 `logging-events.md` sync). External facts verified 2026-07-06 against Bot API
 10.1 / aiogram 3.29.1 via context7 + official docs + live probes (forum
 topics, buttons, limits — see §4 citations; 3 research agents, ~60 confirmed
-facts). Gemini cross-review SKIPPED — owner decision 2026-07-06 (the MCP tool
-could not load mid-session — the server was disabled at session start — and
-the owner declined the direct-call fallback; review never blocks, dev-design
-§10.4).
+facts).
 
 ## 7. Out of scope
 

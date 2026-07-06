@@ -63,7 +63,7 @@ helper · exact file/method names · timezone.md table row for scheduled jobs.
 - Program write = existing `call_bot.set_program_type` RPC (SQL-level reuse, no cross-project
   import); created/refreshed → write, already_assigned → skip.
 - Deploy order safe by `DEFAULT NULL` on the new SQL param (016 precedent); dispositions pass to
-  SQL as English snake_case values (verified — Gemini's "Russian enums" finding refuted).
+  SQL as English snake_case values (verified — the earlier "Russian enums" review finding refuted).
 - 24h interval, not business-day: a replay may surface in a later rebuild than the 10:00 list —
   owner-accepted; do not "fix" to Tashkent dates in SQL.
 - Scheduler idempotency = contact_id back-link (primary) + submit phone-dedup (secondary); the

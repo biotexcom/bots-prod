@@ -65,7 +65,6 @@ Write the zero-context TDD plan for design §3 changes **1–9 + partial 10 (eng
 
 ## NOT DONE / residual (mandatory)
 - System spec `docs/system/apps/console/` NOT drafted as a separate file — design §4 carries the behavioural draft; per knowledge-sync gate, re-review at Plan and finalize at Execute. Manager skill N/A (owner-only surface, no manager exposure). No LLM-surface brain needed (console sessions are plain Claude Code sessions on the repo's own CLAUDE.md).
-- Gemini cross-review of the design SKIPPED — `gemini_review` MCP tool not connected (owner hasn't approved the MCP hookup; per dev-design §10 review never blocks). Noted in design §6.
 - Two load-bearing external bets NOT proven yet, by design: (a) topic-mode in owner's DM client (K1 plan task 1 probe, fallback = private forum supergroup); (b) `sendMessageDraft` + markup inside a private-chat topic (K2 plan task 1 probe, fallback = throttled edit-streaming). Both have specified fallbacks (design §5.1–5.2).
 - Channels plugin spike left RUNNING deliberately (interim tool for the owner) — see first GOTCHA for the hand-over rule.
 - `/sessions`-button → topic navigation mechanism unverified (see GOTCHAS) — resolve at Plan.

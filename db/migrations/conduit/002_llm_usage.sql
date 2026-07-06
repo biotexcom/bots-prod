@@ -1,7 +1,7 @@
 -- 100 %-coverage LLM accounting log (foundation §10 / 1a design §4.6).
 -- One row per LLM call across every surface (provider = gemini | claude).
 -- tokens_* are bigint (database.md #3 "bigint not int") — corrects the design
--- §4.6 `integer` (Gemini Plan-review 2026-07-03, confirmed).
+-- §4.6 `integer` (plan-review finding 2026-07-03, confirmed).
 -- contact_id has NO FK by design: an accounting log must survive a contact
 -- deletion and may record usage before/without a contacts row.
 CREATE TABLE IF NOT EXISTS call_bot.llm_usage (

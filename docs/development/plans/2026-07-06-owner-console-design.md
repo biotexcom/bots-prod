@@ -280,8 +280,7 @@ between §2 engine choice and §4.6; scope contains no report-hub leakage. Dupli
 renderer placed once in `libs/telegram/` (single writer). Bottleneck check: ConsolePool caps
 subprocess fan-out; Redis registry is single-writer per session (handler-serialized via
 `events_isolation`). Unproven assumptions carried explicitly: grill items 1–2 (spike tasks in
-Plan). Gemini cross-review: SKIPPED — `gemini_review` MCP tool not connected in this session
-(owner has not yet approved the MCP hookup; per §10 rule the review never blocks).
+Plan).
 
 ## 7. Out of scope
 

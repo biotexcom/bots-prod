@@ -408,7 +408,7 @@ The worker runs INSIDE a clinic-bot worktree → the repo's own `dev-*` skills +
 3. **Run journal** `runs/<date>.md`: slice, per-stage decisions, self-closed forks (chosen/rejected + why), doubts, deviations from the skill.
 4. **Conductor re-verifies** — re-runs gates itself, never trusts the worker's word; guard hooks checked.
 5. **Inspector (sampled):** a separate session cross-checks skill-requirements ↔ ledger ↔ transcript ↔ git history; mines transcripts for friction the session did not notice about itself (repeated greps, re-reads, retry loops).
-6. **Adversarial refuter:** a fresh-context session tries to REFUTE the worker's design/plan before Execute (self-review is always softer than external — proven in-repo by the Gemini cross-review of conduit-1c, 7 real findings). Strength order: refuter > evidence-ledger > thinking budget.
+6. **Adversarial refuter:** a fresh-context session tries to REFUTE the worker's design/plan before Execute (self-review is always softer than external — proven in-repo on conduit-1c, where an external cross-review surfaced 7 real findings the self-review missed). Strength order: refuter > evidence-ledger > thinking budget.
 
 ### 15.6 Thinking budget (extended thinking tiers)
 `ultrathink` (max budget) for: Design, Plan, fork decisions, inspector, retro. Minimal for mechanical slices — deterministic gates catch what thinking would, and the budget bills the shared $200/mo pool.

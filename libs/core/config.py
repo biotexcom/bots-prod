@@ -99,10 +99,10 @@ class Settings(BaseSettings):
     # Lab-operator surface — brain dir.
     lab_operator_project_path: str = str(REPO_ROOT / "ai/surfaces/lab-operator")
 
-    # Gemini cross-vendor reviewer (dev tool — Vertex service-account path).
-    # Empty creds/project by default; the client builder fail-fasts if a real
-    # run leaves them unset (see libs/llm/gemini/client.py). Do NOT reuse
-    # GEMINI_API_KEY (the AI-Studio OCR key) — Vertex uses ADC only.
+    # Gemini vision (Vertex — service-account ADC). Empty creds/project by
+    # default; the client builder fail-fasts if a real run leaves them unset
+    # (see libs/llm/gemini/client.py). Do NOT reuse GEMINI_API_KEY (the
+    # AI-Studio OCR key) — Vertex uses ADC only.
     gemini_project: str = ""
     gemini_location: str = "global"
     gemini_model: str = "gemini-3.1-pro-preview"
@@ -110,8 +110,6 @@ class Settings(BaseSettings):
     # labels); document READS stay on gemini_model.
     gemini_flash_model: str = "gemini-3.5-flash"
     google_application_credentials: str = ""
-    gemini_ledger_path: str = "docs/development/gemini-costs.csv"
-    gemini_reviewer_project_path: str = str(REPO_ROOT / "ai/surfaces/gemini-reviewer")
 
     # Conduit total-capture GCS archive (foundation §10). prod
     # `clinic-bot-files-prod` / dev `clinic-bot-files-dev`; empty by default →

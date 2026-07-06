@@ -47,10 +47,9 @@ think-hard line on file-carrying producer turns (#4).
 - The lab-operator brain rule for #12 (record non-forms as seen BEFORE asking)
   is ALREADY APPLIED and committed in `c96be667` — Execute smoke-tests it
   live, does not rewrite it.
-- Gemini cross-review of the design: SKIPPED by owner decision — do not re-run
-  at Plan for the design; Plan does its OWN Gemini step per dev-plan (server
-  `gemini-reviewer` is re-enabled in `.claude/settings.local.json`, tool loads
-  in a fresh session).
+- Cross-vendor (Gemini) review is REMOVED from the process entirely (owner
+  order 2026-07-06): the reviewer code, MCP server, and the GEMINI-REVIEW plan
+  gate are deleted — Plan has NO review step to run.
 - fix-2 (§3 rows 10–13) and `lab-access-mcp` (§4.14) are separate phases.
 
 ## SCOPE of next step
@@ -125,29 +124,16 @@ Migration to check: `lab_intake_queue.reply_message_id` nullability (Change C).
   owner's да/нет batch.
 
 ## NOT DONE / residual (mandatory)
-- Gemini cross-review of the design: skipped — owner decision («джемини ревью
-  не делаем»); MCP tool could not load mid-session (server was disabled at
-  session start; re-enabled now — evidence: `.claude/settings.local.json`
-  clean vs HEAD).
 - Appetite was set internally (one session) but not announced to the owner as
   an explicit number.
 - Mock-server routing of `editForumTopic` NOT verified this session (READ-FIRST
   item 9 covers it at Plan).
-- The throwaway Gemini runner `others/gemini_design_review_conveyor1fix.py`
-  was created, its run stopped on the owner's order before completion — no
-  ledger row, no cost incurred; the file stays in git-ignored `others/`.
 - Manager-pseudonym read for `topic_title` (fix-2 concern) intentionally left
   to fix-2's Plan.
-- process-observations: 1 row appended this session (gemini mid-session
-  unavailability → teach dev-design §10 the start-check + direct-call
-  fallback).
 
 ## ⚠️ Owner — proposals
-- [MED] dev-design §10 (Gemini review): add «check the MCP server is enabled
-  at session START; if it was disabled, the tool cannot load mid-session —
-  name the direct-call fallback (`libs.llm.gemini.mcp_server.run_review`) and
-  ask the owner» (observation row 2026-07-06). Re-run: any future Design.
-  Harden: `/harden-skill dev-design`.
+- (none — the reviewer-related proposal was voided when the owner removed the
+  Gemini reviewer from the process, 2026-07-06.)
 
 ## NEXT
 Plan — invoke `dev-plan` → `docs/development/plans/<date>-conveyor-1-fix-1-plan.md`.

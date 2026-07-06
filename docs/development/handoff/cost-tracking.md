@@ -34,8 +34,7 @@ cron (2-е число месяца, Ташкент); формат Telegram-св�
 
 ## READ-FIRST
 1. `docs/development/plans/2026-07-03-cost-tracking-design.md` (весь).
-2. `.claude/rules/logging.md` (Claude budget-раздел) + существующий `docs/development/gemini-costs.csv`
-   (ledger Gemini-ревьюера — паттерн учёта) + `libs/scheduler/` (APScheduler).
+2. `.claude/rules/logging.md` (Claude budget-раздел) + `libs/scheduler/` (APScheduler).
 3. context7 FULL sweep: `google-cloud-bigquery` (query + billing-export schema) — не по памяти.
 
 ## GOTCHAS

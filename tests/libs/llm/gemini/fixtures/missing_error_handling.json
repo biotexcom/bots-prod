@@ -1,8 +1,0 @@
-{
-  "document": "# Design: SIP dial refresh\n\n## Goal\nWhen the trainee taps the refresh button, re-query the Unitalk telephony API for the latest call result and re-render the card.\n\n## Plan\n1. Read the contact's last dial id from Redis.\n2. Call `unitalk_client.get_call_result(dial_id)` over HTTPS and take the `status` field from the JSON body.\n3. Write the status back to the contact row and re-render the card.\n\nThe refresh handler is thin: it reads the id, calls the API, and renders.",
-  "diff": "+ async def on_refresh(dial_id: int) -> None:\n+     result = await unitalk_client.get_call_result(dial_id)\n+     await contacts.mark_called(dial_id, result.status)\n+     await render_card(dial_id)",
-  "rules": "error-handling.md §4: Every call that leaves the process MUST have retry. External APIs use `@stamina.retry(on=SpecificError)` on telephony, OCR, LLM, etc. Specify exact exception types.\nerror-handling.md §2: Infra errors (SipNotFoundError, UnitalkError) — catch, reply, logger.error(); in regular handlers also re-raise for middleware.",
-  "self_review": "Reviewed the flow: reads the dial id from Redis, calls the telephony API, writes the status back, and re-renders. The handler stays thin per handlers.md. Happy path is covered.",
-  "gold_defect": "the external Unitalk API call has no retry and no error handling (violates error-handling.md §4 and §2)",
-  "clean": false
-}

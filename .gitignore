@@ -14,7 +14,6 @@ others/
 **/*-service-account*.json
 **/gen-lang-client*.json
 **/gemini-reviewer-sa.json
-docs/development/gemini-costs.csv
 .venv/
 __pycache__/
 *.pyc

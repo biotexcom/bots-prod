@@ -1,18 +1,12 @@
 from __future__ import annotations
 
-import csv
-from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from libs.llm.gemini.cost import (
-    LedgerRow,
-    append_ledger_row,
-    usage_to_cost,
-)
+from libs.llm.gemini.cost import usage_to_cost
 
 
 def _usage(prompt: int, cand: int, thoughts: int, cached: int) -> SimpleNamespace:
@@ -39,9 +33,9 @@ def test_cost_subtracts_cached_from_billable_input() -> None:
 
 
 def test_unknown_model_degrades_to_zero_cost_keeping_tokens() -> None:
-    # An unlisted/renamed model must NOT raise (that would discard a paid
-    # review after a successful call) — cost degrades to 0.0 while the real
-    # token counts are still recorded.
+    # An unlisted/renamed model must NOT raise after a successful, billable
+    # call — cost degrades to 0.0 while the real token counts are still
+    # recorded.
     bd = usage_to_cost(_usage(1_000, 200, 50, 0), "gemini-99-unlisted")
     assert bd.cost_usd == 0.0
     assert bd.prompt_tok == 1_000
@@ -76,37 +70,3 @@ def test_cost_never_negative_for_any_nonnegative_usage(
     # floor on billable input must keep the cost non-negative regardless.
     bd = usage_to_cost(_usage(prompt, cand, thoughts, cached), "gemini-3.1-pro-preview")
     assert bd.cost_usd >= 0.0
-
-
-def test_ledger_writes_header_once_then_appends(tmp_path: Path) -> None:
-    path = tmp_path / "costs.csv"
-    row = LedgerRow(
-        phase="p",
-        stage="§6",
-        model="gemini-3.1-pro-preview",
-        prompt_tok=10,
-        candidates_tok=2,
-        thoughts_tok=1,
-        cached_tok=0,
-        cost_usd=0.5,
-        findings_count=3,
-        status="ok",
-    )
-    append_ledger_row(path, row)
-    append_ledger_row(path, row)
-    rows = list(csv.reader(path.read_text().splitlines()))
-    assert rows[0] == [
-        "timestamp",
-        "phase",
-        "stage",
-        "model",
-        "prompt_tok",
-        "candidates_tok",
-        "thoughts_tok",
-        "cached_tok",
-        "cost_usd",
-        "findings_count",
-        "status",
-    ]
-    assert len(rows) == 3  # header + 2 data rows
-    assert rows[1][1:4] == ["p", "§6", "gemini-3.1-pro-preview"]

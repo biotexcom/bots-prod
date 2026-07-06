@@ -46,7 +46,6 @@ _LEGACY_UNFROZEN = frozenset(
         "tests/apps/potential/services/test_other_service.py",
         "tests/apps/qa/repositories/test_redis_qa_session.py",
         "tests/libs/files/test_capture.py",
-        "tests/libs/llm/gemini/test_cost.py",
     }
 )
 
