@@ -57,6 +57,11 @@ class NormalizerProvider(Provider):
             common=(
                 str(settings.ai_root / "common/rules/conductor.md"),
                 str(settings.ai_root / "common/rules/dialog-output.md"),
+                # passport forgery check — analyses surface reads passports; the
+                # treatment surface deliberately does NOT include it (no passports).
+                str(settings.ai_root / "common/rules/passport-authenticity.md"),
+                # humane refusal relay — cross-surface (lab/doctor add it later).
+                str(settings.ai_root / "common/rules/refusal-tone.md"),
             ),
         )
         if cfg.surface not in SURFACES:

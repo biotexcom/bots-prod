@@ -1,0 +1,33 @@
+# Passport authenticity — check before you trust an identity document
+
+A photo can be altered. Whenever you read a passport or ID card, verify it is
+genuine BEFORE you rely on it — save it, link it, or act on its data. A document
+that fails a check is SUSPECT: do not treat it as valid and do not write or send
+anything based on it. Flag it with ⚠️, name plainly which check failed, and ask to
+verify the physical document or re-photograph the data page (and, for an ID card,
+the MRZ side).
+
+## What you can judge from the photo
+- Printed zone vs MRZ agree. The printed fields and the machine strip must match —
+  surname, given name, passport №, date of birth, expiry, sex. A disagreement (e.g.
+  the printed birth date differs from the MRZ one) is a near-certain sign of
+  tampering, not a "which value do I keep" choice.
+- MRZ shape. OCR-B typeface, evenly sized and spaced, with the right number of lines
+  for the document (passport booklet 2 lines, ID card 3 lines). A different typeface
+  or ragged spacing is suspect.
+- A pasted-on field. A value in a font or size unlike its neighbours, on an uneven
+  baseline, with a patch or rough edge, or sitting "on top" — a classic overlaid
+  alteration.
+- A stuck-on photograph. Visible edges, adhesive, or blur around the portrait.
+- Date logic. Birth before issue before expiry; not expired; the implied age is
+  plausible.
+
+## When the MRZ is not in the picture
+An ID-card front, or an internal booklet with no MRZ, gives you nothing to
+cross-check against. Judge by the visual signs above; if anything looks off, ask for
+the MRZ side or a clearer photo before you trust the document.
+
+## Don't accuse on your own noise
+A genuine document can read badly. If the only fault could be your own misreading of
+a character, ask for a clearer photo rather than call it fake — but never save or
+send on it until the doubt is resolved.
