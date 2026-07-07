@@ -81,6 +81,19 @@ if TYPE_CHECKING:
 
 logger = structlog.get_logger(__name__)
 
+# fix-1 #4 (adaptive-thinking steering, platform.claude.com §Tuning): heavy
+# turn ≡ THIS message carries a file. All other turns stay untouched (latency
+# + the shared $200/mo pool; thinking tokens are billed output).
+THINK_HARD_LINE = (
+    "Think hard about this turn: it carries a file — read it carefully, "
+    "check the document's authenticity, and walk the identity ladder "
+    "before you answer."
+)
+
+
+def _with_think_hard(prompt: str, *, has_file: bool) -> str:
+    return f"{prompt}\n{THINK_HARD_LINE}" if has_file else prompt
+
 
 def _entry_keyboard() -> InlineKeyboardMarkup:
     back = styled_button(
@@ -290,6 +303,10 @@ def create_producer_dialog_router() -> Router:
             await state.update_data(first_turn_done=True)
         else:
             prompt = f"INPUT: {input_text}"
+
+        # fix-1 #4: steer deeper thinking ONLY on the turn that carries a file
+        # (THIS message's photo/document — not the sticky last_file_id).
+        prompt = _with_think_hard(prompt, has_file=bool(msg.photo or msg.document))
 
         # Tools run in a fire-and-forget turn AFTER this request container
         # closes → hand them the long-lived APP container (MCP1 lesson).
