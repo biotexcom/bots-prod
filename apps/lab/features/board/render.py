@@ -45,20 +45,44 @@ def jump_link(group_id: int, thread_id: int) -> str:
     return f"https://t.me/c/{internal}/{thread_id}"
 
 
-def topic_title(send: LabSend) -> str:
-    """Personal-topic title (plain text). LAB1 has no name (vision = LAB2):
-    status glyph + program glyph + round date."""
+TITLE_MAX = 128  # createForumTopic name limit
+
+# Arrival-status glyph for the topic title (same family as the card states).
+STATUS_GLYPH: dict[LabSendStatus, str] = {
+    LabSendStatus.ANNOUNCED: "⏳",
+    LabSendStatus.ARRIVED: "✅",
+    LabSendStatus.NO_SHOW: "❌",
+    LabSendStatus.CANCELLED: "❌",
+}
+
+
+def short_name(full: str) -> str:
+    """`Rahmonova Oygul Anvarovna` → `Rahmonova O.A.` (surname + initials); a
+    single token is returned as-is."""
+    surname, *rest = full.split()
+    if not rest:
+        return full
+    initials = "".join(f"{token[0].upper()}." for token in rest)
+    return f"{surname} {initials}"
+
+
+def topic_title(
+    send: LabSend, *, passport_name: str | None, manager: str | None
+) -> str:
+    """Personal-topic title: `⏳/✅/❌ Фамилия И.О. (Manager)`, clamped to the
+    128-char limit. No passport name yet → the round date; no manager → no
+    parenthetical (design §4.12)."""
     force_uz()
-    prefix = {
-        LabSendStatus.ARRIVED: "✅ ",
-        LabSendStatus.NO_SHOW: "❌ ",
-        LabSendStatus.CANCELLED: "❌ ",
-        LabSendStatus.ANNOUNCED: "",
-    }[send.status]
-    return (
-        f"{prefix}{program_emoji(send.program)} "
-        f"{format_day_month(send.created_at.date())}"
+    glyph = STATUS_GLYPH[send.status]
+    name = (
+        short_name(passport_name)
+        if passport_name
+        else format_day_month(send.created_at.date())
     )
+    title = f"{glyph} {name}"
+    if manager:
+        title = f"{title} ({manager})"
+    return title[:TITLE_MAX]
 
 
 def program_emoji(program: LabProgram) -> str:

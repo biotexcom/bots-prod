@@ -17,6 +17,7 @@ from structlog.contextvars import bound_contextvars
 from apps.lab.config import LabConfig
 from apps.lab.features.board.intake_render import card_caption
 from apps.lab.features.board.render import (
+    PROGRAM_TOPIC_ICON,
     card_keyboard,
     force_uz,
     topic_title,
@@ -127,8 +128,14 @@ class BoardService:
             cfg = self._registry[send.lab_id]
             snapshot = await self._repo.read_snapshot(send_id)
             force_uz()
+            manager = await self._repo.manager_pseudonym(send_id)
             thread_id = await self._topics.ensure_personal_topic(
-                group_id=cfg.group_id, key=f"send:{send_id}", name=topic_title(send)
+                group_id=cfg.group_id,
+                key=f"send:{send_id}",
+                name=topic_title(
+                    send, passport_name=snapshot.passport_name, manager=manager
+                ),
+                icon_custom_emoji_id=PROGRAM_TOPIC_ICON[send.program],
             )
             if send.topic_thread_id == thread_id:
                 # Already live and known — no re-post, just keep it warm.

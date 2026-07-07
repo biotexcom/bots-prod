@@ -2,6 +2,8 @@
 
 from collections.abc import Callable
 
+import pytest
+
 from apps.lab.features.board.callbacks import LabCardAction, LabCardCb
 from apps.lab.features.board.intake_render import card_caption
 from apps.lab.features.board.panels import panel_items
@@ -10,6 +12,8 @@ from apps.lab.features.board.render import (
     card_keyboard,
     confirm_keyboard,
     jump_link,
+    short_name,
+    topic_title,
 )
 from apps.lab.features.board.templates import BoardTemplates
 from apps.lab.models.enums import LabProgram, LabSendStatus
@@ -167,6 +171,39 @@ def test_no_show_card_keyboard_topic_only_when_topic_existed(
 
 def test_jump_link_strips_supergroup_prefix() -> None:
     assert jump_link(-1001234567890, 55) == "https://t.me/c/1234567890/55"
+
+
+def test_short_name_surname_plus_initials() -> None:
+    assert short_name("Rahmonova Oygul Anvarovna") == "Rahmonova O.A."
+    assert short_name("Rahmonova") == "Rahmonova"  # single token as-is
+
+
+@pytest.mark.parametrize(
+    ("status", "glyph"),
+    [
+        (LabSendStatus.ANNOUNCED, "⏳"),
+        (LabSendStatus.ARRIVED, "✅"),
+        (LabSendStatus.NO_SHOW, "❌"),
+        (LabSendStatus.CANCELLED, "❌"),
+    ],
+)
+def test_topic_title_glyph_name_manager(
+    make_lab_send: Callable[..., LabSend], status: LabSendStatus, glyph: str
+) -> None:
+    send = make_lab_send(status=status)
+    title = topic_title(
+        send, passport_name="Rahmonova Oygul Anvarovna", manager="Aynura"
+    )
+    assert title == f"{glyph} Rahmonova O.A. (Aynura)"
+
+
+def test_topic_title_clamps_128_and_survives_missing_parts(
+    make_lab_send: Callable[..., LabSend],
+) -> None:
+    send = make_lab_send(status=LabSendStatus.ARRIVED)
+    assert len(topic_title(send, passport_name="R" * 300, manager=None)) <= 128
+    dated = topic_title(send, passport_name=None, manager=None)
+    assert dated.startswith("✅ ") and "(" not in dated  # date fallback, no "()"
 
 
 def test_card_caption_appends_note_line_when_set(

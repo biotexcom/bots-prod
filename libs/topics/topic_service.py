@@ -162,7 +162,14 @@ class TopicService:
         )
         return topic.message_thread_id
 
-    async def ensure_personal_topic(self, *, group_id: int, key: str, name: str) -> int:
+    async def ensure_personal_topic(
+        self,
+        *,
+        group_id: int,
+        key: str,
+        name: str,
+        icon_custom_emoji_id: str | None = None,
+    ) -> int:
         cached = await self._redis.get(self._thread_key(group_id, key))
         if cached is not None:
             return int(cached)
@@ -183,7 +190,9 @@ class TopicService:
                 if cached is not None:
                     return int(cached)
             logger.warning("topic_create_race_lost", group_id=group_id, key=key)
-        topic = await self._bot.create_forum_topic(chat_id=group_id, name=name)
+        topic = await self._bot.create_forum_topic(
+            chat_id=group_id, name=name, icon_custom_emoji_id=icon_custom_emoji_id
+        )
         await self._redis.set(self._thread_key(group_id, key), topic.message_thread_id)
         logger.info(
             "topic_created",

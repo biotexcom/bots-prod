@@ -221,6 +221,22 @@ class LabRepository:
                 created_by=None,
             )
 
+    async def manager_pseudonym(self, send_id: int) -> str | None:
+        """The pseudonym of the manager who owns this send's girl, for the topic
+        title (design §4.12). `contact_id IS NULL` (pre-1c send) or an unassigned
+        girl → None (the title drops the `(Manager)` part)."""
+        pseudonym: str | None = await self._pool.fetchval(
+            """
+            SELECT m.pseudonym
+            FROM call_bot.lab_sends s
+            JOIN call_bot.contacts c ON c.id = s.contact_id
+            JOIN call_bot.managers m ON m.telegram_id = c.assigned_to
+            WHERE s.id = $1
+            """,
+            send_id,
+        )
+        return pseudonym
+
     async def by_thread(self, thread_id: int) -> LabSend | None:
         """Reverse lookup a live send by its bound topic thread (the intake seam)."""
         row = await self._pool.fetchrow(

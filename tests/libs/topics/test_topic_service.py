@@ -39,6 +39,21 @@ async def test_ensure_personal_topic_creates_once(
     assert t1 == t2  # second call returns the cached thread, no duplicate create
 
 
+async def test_ensure_personal_topic_threads_icon(
+    redis_client: FakeRedis, mock_bot: MockBot
+) -> None:
+    # fix-2 §4.12: the program icon reaches createForumTopic.
+    svc = TopicService(mock_bot.bot, redis_client)
+    await svc.ensure_personal_topic(
+        group_id=GROUP_ID,
+        key="send:ic",
+        name="X",
+        icon_custom_emoji_id="5377675010259297233",
+    )
+    reqs = mock_bot.tracker.get_create_forum_topic_requests()
+    assert reqs[-1].data.get("icon_custom_emoji_id") == "5377675010259297233"
+
+
 async def test_delete_topic_handles_already_gone(
     redis_client: FakeRedis, mock_bot: MockBot
 ) -> None:

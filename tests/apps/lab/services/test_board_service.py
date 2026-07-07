@@ -84,6 +84,8 @@ async def test_open_existing_live_topic_does_not_repost(
     repo.get.return_value = make_lab_send(
         send_id=5, lab_id=LAB_ID, status="arrived", topic_thread_id=88
     )
+    repo.read_snapshot.return_value = build_initial_snapshot(LabProgram.SURROGATE, "X")
+    repo.manager_pseudonym.return_value = None
     bot = AsyncMock(spec=Bot)
     topics = AsyncMock(spec=TopicService)
     topics.ensure_personal_topic.return_value = 88
@@ -131,6 +133,29 @@ async def test_open_after_sweep_rebuilds_and_marks_restored(
 def test_jump_link(registry: dict[int, LabConfig]) -> None:
     svc = _service(registry, AsyncMock(), AsyncMock(), AsyncMock())
     assert svc.jump_link(GROUP_ID, 55) == "https://t.me/c/1234567890/55"
+
+
+async def test_create_passes_program_icon(
+    registry: dict[int, LabConfig], make_lab_send: Callable[..., LabSend]
+) -> None:
+    # A DONOR send's topic is created with the 👶 program icon (design §4.12).
+    repo = AsyncMock(spec=LabRepository)
+    repo.get.return_value = make_lab_send(
+        send_id=5, lab_id=LAB_ID, status="arrived", program=LabProgram.DONOR,
+        topic_thread_id=None,
+    )
+    repo.read_snapshot.return_value = build_initial_snapshot(LabProgram.DONOR, "X")
+    repo.manager_pseudonym.return_value = None
+    repo.has_event.return_value = False
+    bot = AsyncMock(spec=Bot)
+    bot.send_photo.return_value = MagicMock(message_id=70)
+    topics = AsyncMock(spec=TopicService)
+    topics.ensure_personal_topic.return_value = 88
+
+    svc = _service(registry, repo, bot, topics)
+    await svc.open_topic(5, operator_id=1)
+    kwargs = topics.ensure_personal_topic.await_args.kwargs
+    assert kwargs["icon_custom_emoji_id"] == "5377675010259297233"  # 👶
 
 
 async def test_refresh_board_keyboard_blue_after_sweep(

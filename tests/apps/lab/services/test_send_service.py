@@ -161,6 +161,8 @@ async def test_mark_came_syncs_existing_topic(
         board_message_id=42,
         topic_thread_id=88,
     )
+    repo.read_snapshot.return_value = build_initial_snapshot(LabProgram.SURROGATE, "X")
+    repo.manager_pseudonym.return_value = "Aynura"
     bot = AsyncMock(spec=Bot)
     topics = AsyncMock(spec=TopicService)
 

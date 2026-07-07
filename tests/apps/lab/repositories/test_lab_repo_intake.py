@@ -104,6 +104,28 @@ async def test_redue_flips_processing_to_queued(
     assert row.status == "queued"
 
 
+async def test_manager_pseudonym_joins_send_to_manager(
+    db_pool: asyncpg.Pool, cleanup_lab: None, cleanup_pg: None
+) -> None:
+    from tests.conftest import create_test_contact_pg, create_test_manager_pg
+
+    await create_test_manager_pg(db_pool, telegram_id=99001, pseudonym="Aynura")
+    contact = await create_test_contact_pg(db_pool, name="Girl")
+    await db_pool.execute(
+        "UPDATE call_bot.contacts SET assigned_to=$2 WHERE id=$1", contact.id, 99001
+    )
+    repo = LabRepository(db_pool)
+    sid = await repo.create_send(
+        lab_id=1, program=LabProgram.DONOR, passport_file_id="p", contact_id=contact.id
+    )
+    assert await repo.manager_pseudonym(sid) == "Aynura"
+    # a send with no linked contact → None (title drops the (Manager) part)
+    sid2 = await repo.create_send(
+        lab_id=1, program=LabProgram.DONOR, passport_file_id="p"
+    )
+    assert await repo.manager_pseudonym(sid2) is None
+
+
 async def test_by_thread_finds_live_send(
     db_pool: asyncpg.Pool, cleanup_lab: None
 ) -> None:

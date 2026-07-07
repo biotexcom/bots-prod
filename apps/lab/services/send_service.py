@@ -132,18 +132,25 @@ class SendService:
         await self._edit_board_card(cfg.group_id, send)
         if send.topic_thread_id is not None:
             # board ↔ topic sync: reflect arrival in the personal topic title.
+            # Rename-only — OMIT icon_custom_emoji_id (None = keep the program icon;
+            # "" would strip it). A no-op rename is quiet (design §4.12).
             force_uz()
+            snapshot = await self._repo.read_snapshot(send_id)
+            manager = await self._repo.manager_pseudonym(send_id)
+            title = topic_title(
+                send, passport_name=snapshot.passport_name, manager=manager
+            )
             try:
                 await self._sender.edit_forum_topic(
-                    cfg.group_id,
-                    send.topic_thread_id,
-                    name=topic_title(send),
+                    cfg.group_id, send.topic_thread_id, name=title
                 )
-            except (
-                TelegramBadRequest,
-                TelegramNotFound,
-                TelegramForbiddenError,
-            ) as exc:
+                logger.info("lab_topic_renamed", send_id=send_id, title=title)
+            except TelegramBadRequest as exc:
+                if "not modified" in exc.message.lower():
+                    logger.debug("lab_topic_rename_noop", send_id=send_id)
+                else:
+                    logger.warning("lab_board_edit_failed", error=exc.message)
+            except (TelegramNotFound, TelegramForbiddenError) as exc:
                 # The topic may have been swept between fetch and edit — the DB
                 # transition already landed, so a lost title repaint is non-fatal.
                 logger.warning("lab_board_edit_failed", error=exc.message)
