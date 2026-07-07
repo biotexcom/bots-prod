@@ -15,12 +15,16 @@ type ButtonStyle = Literal["primary", "success", "danger", "default"]
 
 def styled_button(
     text: str,
-    callback_data: str,
+    callback_data: str | None = None,
     *,
+    url: str | None = None,
     style: ButtonStyle = "primary",
 ) -> InlineKeyboardButton:
+    if (callback_data is None) == (url is None):
+        raise ValueError("styled_button needs exactly one of callback_data/url")
     return InlineKeyboardButton(
         text=text,
         callback_data=callback_data,
+        url=url,
         style=None if style == "default" else style,
     )

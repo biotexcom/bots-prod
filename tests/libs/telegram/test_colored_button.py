@@ -1,5 +1,6 @@
 """styled_button -- thin wrapper around InlineKeyboardButton with style field."""
 
+import pytest
 from aiogram.types import InlineKeyboardButton
 
 from libs.telegram.colored_button import styled_button
@@ -32,3 +33,15 @@ def test_default_renders_text_and_callback_data() -> None:
     btn = styled_button("Поиск", "srch:open", style="default")
     assert btn.text == "Поиск"
     assert btn.callback_data == "srch:open"
+
+
+def test_url_button() -> None:
+    btn = styled_button("📂 Mavzu", url="https://t.me/c/1/2", style="success")
+    assert btn.url == "https://t.me/c/1/2" and btn.callback_data is None
+    assert btn.style == "success"
+
+
+@pytest.mark.parametrize(("cb", "url"), [(None, None), ("x", "https://t.me/c/1/2")])
+def test_exactly_one_action_field(cb: str | None, url: str | None) -> None:
+    with pytest.raises(ValueError, match="exactly one"):
+        styled_button("t", cb, url=url)
