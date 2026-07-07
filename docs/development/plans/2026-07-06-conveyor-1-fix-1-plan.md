@@ -278,6 +278,18 @@ Order: 1 → 2; 3 `[P]`; 4 → 5 → 6 → 7 → {8, 9} → 10; 11 → 12 → 13
 `[P]` = independent of the sender/journal chains; any order.
 Task 12 depends on 8 (sender-based `_ensure_reply`) AND 11 (repo journal methods).
 
+**Execution batches (owner 2026-07-07): Execute runs as TWO sessions of 10.**
+- **Batch A = Tasks 1–10** — guard (#6) + middleware (#7) + the whole
+  GroupSender chain incl. its drift-lock. Self-contained: suite green, all
+  lab-group I/O flood-safe, no half-state.
+- **Batch B = Tasks 11–20** — journal-first intake chain + the five `[P]`
+  tasks + the regression pins. Only cross-batch dependency: Task 12 consumes
+  Task 8's sender helpers (satisfied — A lands first).
+At the end of session A: update the hand-off (Execute checkpoint «done through
+Task 10», commit hash), keep `NEXT: Execute (batch B, Tasks 11–20)`, commit,
+`/clear`. The Execute stage tick in the checklist happens only when Task 20 is
+green.
+
 ---
 
 ### Task 1: Shared service-message frozenset

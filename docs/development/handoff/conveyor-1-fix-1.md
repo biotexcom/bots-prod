@@ -60,10 +60,17 @@ think-hard line on file-carrying producer turns (#4).
 - fix-2 (§3 rows 10–13) and `lab-access-mcp` (§4.14) are separate phases.
 
 ## SCOPE of next step
-Execute the plan's 20 tasks IN ORDER (graph: 1→2; 3 [P]; 4→5→6→7→{8,9}→10;
-11→12→13→14; 15–19 [P]; 20 last). TDD per task: failing test → red run →
-minimal impl → green run → commit. Every command, expected output, and full
-code snippet is in the plan. Migration: `db/migrations/lab/005_queue_reply_nullable.sql`.
+Execute runs as TWO sessions of 10 (owner 2026-07-07; plan «Execution
+batches»): **this session = Batch A, Tasks 1–10 ONLY** (guard #6, middleware
+#7, the whole GroupSender chain + drift-lock — self-contained, suite green at
+the boundary). Batch B (Tasks 11–20: journal-first chain, [P] tasks 15–19,
+regressions) is the NEXT Execute session. TDD per task: failing test → red run
+→ minimal impl → green run → commit. Every command, expected output, and full
+code snippet is in the plan. At the end of Batch A: update this hand-off
+(checkpoint «done through Task 10» + hash), keep NEXT: Execute (Batch B),
+commit, /clear. Tick the Execute checklist line only when Task 20 is green.
+Migration `db/migrations/lab/005_queue_reply_nullable.sql` lands in Batch B
+(Task 11).
 
 ## READ-FIRST
 1. The PLAN, in full — `docs/development/plans/2026-07-06-conveyor-1-fix-1-plan.md`
@@ -138,9 +145,10 @@ code snippet is in the plan. Migration: `db/migrations/lab/005_queue_reply_nulla
   widen the trio (rule is owner-governed; not applied).
 
 ## NEXT
-Execute — invoke `dev-execute` → work through
-`docs/development/plans/2026-07-06-conveyor-1-fix-1-plan.md` Tasks 1–20,
-committing per green task.
+Execute (Batch A) — invoke `dev-execute` → work through
+`docs/development/plans/2026-07-06-conveyor-1-fix-1-plan.md` Tasks 1–10 ONLY,
+committing per green task; then checkpoint this hand-off and /clear (Batch B =
+Tasks 11–20 in the following Execute session).
 
 ## OUT of scope
 - fix-2 (§3 rows 10–13: Mavzu button, reply ladder + unified photo-card,
