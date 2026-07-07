@@ -8,14 +8,20 @@
 
 | # | state | cause | Text RU | Text UZ | 📞 | Button colour | called? | processed? |
 |---|-------|-------|---------|---------|-----|---------------|---------|------------|
-| 1 | ANSWER | 16 | ✅ Дозвонилась ({sec} сек) | ✅ Javob berdi ({sec} sek) | No | Green | Yes | Yes |
-| 2 | NOANSWER | 16 | 📵 Не берёт трубку или недоступен | 📵 Telefon ko'tarmayapti yoki mavjud emas | Yes | Red | Yes | Yes |
-| 3 | BUSY | 17 | ☎️ Занято | ☎️ Band | Yes | Red | Yes | Yes |
-| 4 | FAIL | 41 | 💔 Звонок оборвался | 💔 Qo'ng'iroq uzildi | No | Red | Yes | Yes |
+Since obzvon-1 the result text is **state-aware** (`contact_card.py::call_result_text`): a 4-entry special-combo dict (`_RESULT_BY_COMBO`) + a fallback keyed on `state` (`_NOT_REACHED_STATES = {NOANSWER, BUSY, FAIL}`). Any `NOANSWER`/`BUSY`/`FAIL` **except `FAIL/1`** — regardless of cause, incl. `cause=None` — reads «Не дозвонилась»; `FAIL/1` alone is the dead-number text (the only auto-trash). `ANSWER` → reached; everything else → «Неизвестная ошибка».
+
+| # | state | cause | Text RU | Text UZ | 📞 | Button colour | called? | processed? |
+|---|-------|-------|---------|---------|-----|---------------|---------|------------|
+| 1 | ANSWER | any | ✅ Дозвонилась ({sec} сек) | ✅ Javob berdi ({sec} sek) | No | Green | Yes | Yes |
+| 2 | NOANSWER | any | 📞 Не дозвонилась | 📞 Bog'lana olmadi | Yes | Red | Yes | Yes |
+| 3 | BUSY | any | 📞 Не дозвонилась | 📞 Bog'lana olmadi | Yes | Red | Yes | Yes |
+| 4 | FAIL | any except 1 | 📞 Не дозвонилась | 📞 Bog'lana olmadi | No (41 in `_NO_CALL_COMBOS`) | Red | Yes | Yes |
 | 5 | FAIL | 1 | ❌ Номер не существует или не обслуживается | ❌ Raqam mavjud emas yoki xizmat ko'rsatilmaydi | No | Red | Yes | Yes |
 | 6 | NOMONEY | 16 | 🛑 Деньги закончились, пополните баланс | 🛑 Pul tugadi, balansni to'ldiring | Yes | **Blue** | **No** | **No** |
 | 7 | BUSYOUT | 16 | ⚠️ Все линии заняты, попробуйте позже | ⚠️ Barcha liniyalar band, keyinroq urinib ko'ring | Yes | **Blue** | **No** | **No** |
-| 8 | * | * | ⚠️ Неизвестная ошибка, попробуйте ещё раз | ⚠️ Noma'lum xato, qaytadan urinib ko'ring | Yes | Red | Yes | Yes |
+| 8 | other | * | ⚠️ Неизвестная ошибка, попробуйте ещё раз | ⚠️ Noma'lum xato, qaytadan urinib ko'ring | Yes | Red | Yes | Yes |
+
+Note: in the **buttons state** (result set, no итог yet) a bold state header replaces this plain line — «📞 Не дозвонилась — выберите причину» / «✅ Дозвонилась (N сек)» (`header_not_reached`/`header_answered`); the combo text above is the State-2 «Результат звонка:» wording.
 
 ## Before-call errors (before_call_error)
 
@@ -42,7 +48,7 @@
 3. **SIP_NOT_FOUND / SIP_BUSY / API_DOWN = system errors** — the call did not even start. The contact stays `assigned`, the button is blue.
 4. **«Новый список»** appears only when an итог is chosen for all 10 contacts. A contact that was called but has no итог yet (incl. NOMONEY/BUSYOUT/SIP errors, which carry no итог) is NOT processed → stays blue → the button will not appear until an итог is chosen for everyone.
 5. **BUSYOUT = system error** — all external lines are busy on Unitalk's side. Like NOMONEY: the contact stays `assigned`, the button is blue.
-6. **FAIL/41 = call dropped** — temporary network failure (Temporary Failure). The 📞 button is not shown (it is in `_NO_CALL_COMBOS`).
+6. **FAIL/41 = not-reached** — temporary network failure (Temporary Failure); since obzvon-1 it reads «📞 Не дозвонилась» (state-aware), not the old «Звонок оборвался». The 📞 button is still not shown (it is in `_NO_CALL_COMBOS`). Only `FAIL/1` remains the dead-number text + the sole auto-trash.
 
 ## Alerts in the error topic
 
@@ -95,9 +101,9 @@ cause=16 ("Normal Clearing") — 95% of calls.
 | 42 | Network congestion | Switching Equipment Congestion |
 | 127 | Unknown gateway error | Interworking, Unspecified |
 
-## Pending — Phase 83 (NOT this phase)
+## Seen FAIL causes (shipped obzvon-1)
 
-`FAIL/18`, `FAIL/31`, `FAIL/65` are seen in production but are NOT in `_RESULT_BY_COMBO`, so today they fall through to `CallResult.UNKNOWN` → `logger.error("unknown_call_combo")` and the card shows `⚠️ Неизвестная ошибка, попробуйте ещё раз`. Mapping these to proper results (a retry card + auto-trash for dead numbers) is **Phase 83** — bot code, a separate phase. Do not document a mapping here until it ships.
+`_KNOWN_COMBOS` (`api/routes/call_end.py`) now lists `FAIL 18/27/28/31/65` alongside the original combos, so those seen-in-production causes no longer fire `unknown_call_combo`. Their card text is «📞 Не дозвонилась» via the state-aware fallback (they are `FAIL`, not `FAIL/1`). A **genuinely novel** `(state, cause)` still logs `unknown_call_combo` (the visibility belt is intact) and renders «Неизвестная ошибка» only if its state is outside `{NOANSWER, BUSY, FAIL, ANSWER}`. (This supersedes the former "Phase 83" placeholder.)
 
 Log levels confirmed against code: `unitalk_busyout` = WARNING, `dead_number_detected` = ERROR, `unitalk_nomoney` = ERROR, `call_error_wrong_phone` = ERROR, `unknown_call_combo` = ERROR.
 
