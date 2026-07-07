@@ -12,7 +12,7 @@ Execute — 16 tasks, task graph, clarify log C1–C18, self-verify gate PASS).
 ## Checklist
 - [x] Design · DONE (shared design, fix-2 sections authored) — commit `c96be667` + §4.11а `8603f17a` + §4.11б/§4.15 `707eb2a0`
 - [x] Plan · commit `04c201c2` (2026-07-07 — plan + step ledger + 1 process observation)
-- [ ] Execute · commit `<hash>`
+- [x] Execute · commits `7e2be6ef`..`6737b1af` (16 checkpoint commits T1–T16, 2026-07-07) — full suite `5801 passed, 1 xfailed`; mypy `--strict` + ruff clean
 - [ ] Post-work · commit `<hash>`
 
 ## WHAT this phase is
@@ -138,11 +138,32 @@ fix-2 scope (§4.11б: grace-window false «Дубликат»; §4.15 H1–H4: 
 - **[MED · process] testing.md §1** fast-subset command omits `tests/apps/lab/` (rule predates
   the lab suite). Widen the trio. Carried from fix-1.
 
+## EXECUTE — DONE (2026-07-07, commits `7e2be6ef`..`6737b1af`)
+All 16 tasks shipped, TDD, one checkpoint commit each. Full suite `5801 passed,
+1 xfailed`; `mypy --strict` (apps/lab + libs/telegram) + ruff clean; drift-locks green
+(`test_no_direct_group_io`, `test_no_egg_emoji`, migrate-count 34, source-greps show no
+`HeaderAnimator`/`JOURNAL_GRACE_S`/`topic_ready`/`panel` live refs). System specs synced
+(intake/logging-events/general-board/lab-partners). NOT deployed — master only.
+
+**Execute-time subtleties for Post-work:**
+- **T5 pulled `HeaderAnimator` deletion forward from T7** (inseparable from the
+  header-message→pinned-card switch) — end state identical, T16 grep confirms absence.
+- **T3 degrade** follows design §4.11C (drop the note, keep «✅ Yig'ildi N» + missing-⬜),
+  NOT the plan prose's loose "note line" — the plan's own budget test enforces the design.
+- **T2** extended an already-existing `test_colored_button.py` (plan PATH-PIN said "create").
+- **Parallel Phase-83 session's unstaged files** (`backlog.md` row 83, `2026-05-05-phase-83-design.md`)
+  are STILL in the tree — a stray staged DELETE of the phase-83 design was caught by the
+  ledger-gate hook + un-staged. Post-work must keep isolating them (stage by name).
+- **`/code-review low`** redirected to the multi-agent Workflow that dev-execute §6 forbids
+  at Execute → ran the low bug-pass INLINE (zero confirmed bugs). Post-work owns `review-pr`.
+- Migration count drift-lock now **34** (`test_migrate_fresh_db.py:77`): 20 call_bot + 3
+  potential + 6 lab + 5 conduit (lab/006 + call_bot/021 landed this phase).
+
 ## NEXT
-Execute — invoke `dev-execute` → implement
-`docs/development/plans/2026-07-06-conveyor-1-fix-2-plan.md` (16 tasks, checkpoint commit
-per task). NOTHING is deployed by this phase (master only) — no `master → main` merge
-without the owner's explicit ask.
+Post-work — invoke `dev-post-work`: run the strict sequential quality gate (`/lint` →
+`/test-quality` → `/audit` → `review-pr`), fix every finding, then close the phase (delete
+plan + hand-off + backlog row, seed the next). NOTHING is deployed (master only) — no
+`master → main` merge without the owner's explicit ask.
 
 ## OUT of scope
 - fix-1 (§3 rows 1–9) — DONE (`git log`).
