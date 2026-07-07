@@ -155,6 +155,12 @@ def apply_slotting(
         if idx is None:
             continue  # operator named a slot not in this program — skip defensively
         slot = slots[idx]
+        if slot.filled and slot.file_id == inp.file_id:
+            # §4.11б J2: a re-run of the file that made THIS fill is idempotent —
+            # count it filled, rewrite nothing. «Дубликат» means a DIFFERENT file
+            # (a poller re-run must never scare the operator with a false 🔁).
+            filled_any = True
+            continue
         if slot.filled and not _is_newer(inp.form_date, slot.form_date):
             continue  # same-or-older than the current fill → keep it (duplicate)
         slots[idx] = slot.model_copy(

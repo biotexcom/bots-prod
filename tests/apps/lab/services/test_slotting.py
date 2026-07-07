@@ -105,6 +105,25 @@ def test_accepted_fills_slot() -> None:
     assert any(s.filled and s.panel_item == item for s in snap.slots)
 
 
+def test_same_file_rerecord_is_accepted_not_duplicate() -> None:
+    # §4.11б J2: re-recording the SAME file that already filled a slot is
+    # idempotent — ACCEPTED, state unchanged, never a false «Дубликат» (a poller
+    # re-run of a recorded file must not scare the operator with 🔁).
+    item = next(s.panel_item for s in _snap().slots)
+    d = [SlotDecision(panel_item=item, analysis_name="AMH", parameters=[])]
+    snap1, _ = apply_slotting(
+        _snap(), _input(file_id="f1", form_date=T, decisions=d),
+        today=T, operator_id=1, now=NOW,
+    )
+    snap2, verdict = apply_slotting(
+        snap1, _input(file_id="f1", form_date=T, decisions=d),
+        today=T, operator_id=1, now=NOW,
+    )
+    assert verdict is FileVerdict.ACCEPTED
+    assert snap2.slots == snap1.slots  # state unchanged
+    assert snap2.trail[-1].verdict is FileVerdict.ACCEPTED
+
+
 def test_10_day_old_form_is_plain_accepted() -> None:
     # fix-1 D4: the 8-60-day «accepted-stale» band is DEAD — a 10-day form is
     # plainly ACCEPTED, never flagged stale.
