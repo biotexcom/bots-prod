@@ -19,6 +19,8 @@ from apps.lab.models.snapshot import Parameter, build_initial_snapshot
 from apps.lab.repositories.lab_repo import LabRepository
 from apps.lab.services.lab_intake_service import LabIntakeService
 from libs.llm.engine.claude_process_manager import ClaudeProcessManager
+from libs.telegram.group_sender import GroupSender
+from tests.apps.lab.services.conftest import _instant
 from tests.conftest import create_test_contact_pg
 
 pytestmark = [pytest.mark.asyncio(loop_scope="session")]
@@ -67,6 +69,7 @@ async def _make_service(
         redis=FakeRedis(server=FakeServer(), decode_responses=True),
         container=AsyncMock(),
         capture=AsyncMock(),
+        sender=GroupSender(bot, sleeper=_instant),
         sink=sink,
     )
     return svc, repo, send_id

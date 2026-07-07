@@ -32,6 +32,7 @@ from libs.llm.engine.normalizer_surface import (
     register_surface,
 )
 from libs.models.enums import Surface
+from libs.telegram.group_sender import GroupSender
 
 
 class LabIntakeProvider(Provider):
@@ -45,6 +46,7 @@ class LabIntakeProvider(Provider):
         container: AsyncContainer,
         operator_pool: LabOperatorPool,
         capture: FileCaptureService,
+        sender: GroupSender,
         sink: CandidateLabSink,
         registry: dict[int, LabConfig],
     ) -> LabIntakeService:
@@ -84,6 +86,7 @@ class LabIntakeProvider(Provider):
             redis=redis,
             container=container,
             capture=capture,
+            sender=sender,
             sink=sink,
             registry=registry,
         )

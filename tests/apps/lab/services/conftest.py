@@ -2,7 +2,7 @@
 LabIntakeService over the real test-DB repo with a mocked Bot + operator + Redis,
 returning (service, repo, send_id)."""
 
-from collections.abc import Callable
+from collections.abc import AsyncIterator, Callable
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock
 
@@ -17,13 +17,20 @@ from apps.lab.models.snapshot import build_initial_snapshot
 from apps.lab.repositories.lab_repo import LabRepository
 from apps.lab.services.lab_intake_service import LabIntakeService
 from libs.llm.engine.claude_process_manager import ClaudeProcessManager
+from libs.telegram.group_sender import GroupSender
 from libs.vision.reader import FileRef
+
+
+async def _instant(_seconds: float) -> None:
+    """Sender sleeper stub — never wait real time in tests (testing.md §14)."""
 
 
 @pytest_asyncio.fixture(loop_scope="session")
 async def make_intake_service(
     db_pool: asyncpg.Pool, cleanup_lab: None
-) -> Callable[..., object]:
+) -> AsyncIterator[Callable[..., object]]:
+    senders: list[GroupSender] = []
+
     async def _make(
         program: LabProgram,
     ) -> tuple[LabIntakeService, LabRepository, int]:
@@ -47,6 +54,8 @@ async def make_intake_service(
         capture.capture.return_value = FileRef(
             gs_uri="gs://b/k", mime="application/pdf", file_id="x"
         )
+        sender = GroupSender(bot, sleeper=_instant)  # real sender, mocked bot
+        senders.append(sender)
         svc = LabIntakeService(
             repo=repo,
             operator=AsyncMock(spec=ClaudeProcessManager),
@@ -54,7 +63,10 @@ async def make_intake_service(
             redis=FakeRedis(server=FakeServer(), decode_responses=True),
             container=AsyncMock(),
             capture=capture,
+            sender=sender,
         )
         return svc, repo, send_id
 
-    return _make
+    yield _make
+    for sender in senders:
+        await sender.stop()

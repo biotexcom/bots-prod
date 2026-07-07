@@ -3,9 +3,11 @@
 import asyncio
 from collections.abc import AsyncIterator, Awaitable, Callable
 from typing import Any
+from unittest.mock import MagicMock
 
 import asyncpg
 import pytest
+from aiogram.exceptions import TelegramRetryAfter
 
 from apps.lab.models.enums import FileVerdict, LabEventType, LabProgram
 from apps.lab.models.snapshot import build_initial_snapshot
@@ -22,6 +24,20 @@ pytestmark = [
 async def _aiter(events: list[StreamEvent]) -> AsyncIterator[StreamEvent]:
     for e in events:
         yield e
+
+
+async def test_reply_edit_survives_retry_after(
+    make_intake_service: Callable[..., Awaitable[Any]],
+) -> None:
+    # A group edit rides the sender: a 429 is absorbed + retried transparently,
+    # never raised into the intake helper.
+    svc, _repo, _send_id = await make_intake_service(LabProgram.DONOR)
+    svc._bot.edit_message_text.side_effect = [
+        TelegramRetryAfter(method=None, message="flood", retry_after=1),  # type: ignore[arg-type]
+        MagicMock(),
+    ]
+    await svc._edit(-100, 5, "text")
+    assert svc._bot.edit_message_text.await_count == 2
 
 
 async def test_record_writes_snapshot_and_returns_counts(

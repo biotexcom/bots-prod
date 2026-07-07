@@ -17,7 +17,6 @@ from aiogram.exceptions import (
     TelegramAPIError,
     TelegramBadRequest,
     TelegramNotFound,
-    TelegramRetryAfter,
 )
 
 from apps.lab.features.board.render import program_emoji
@@ -26,14 +25,16 @@ from apps.lab.models.enums import FileVerdict
 from libs.templates.waiting_phrases import with_dots
 
 if TYPE_CHECKING:
-    from aiogram import Bot
-
     from apps.lab.models.send import LabSend
     from apps.lab.models.snapshot import LabSnapshot
+    from libs.telegram.group_sender import GroupSender
 
 logger = structlog.get_logger(__name__)
 
-_TG_EDIT_ERRORS = (TelegramBadRequest, TelegramNotFound, TelegramRetryAfter)
+# The animator rides the paced GroupSender: TelegramRetryAfter is absorbed by the
+# sender (never reaches here), so only BadRequest/NotFound are the transient
+# continue-catch. Its ticks coalesce per message id (fix-2 deletes the animator).
+_TG_EDIT_ERRORS = (TelegramBadRequest, TelegramNotFound)
 _ANIM_INTERVAL = 1.5
 
 
@@ -73,10 +74,10 @@ class HeaderAnimator:
     unexpected API error logs a warning and ends the task. NEVER raises into the
     orchestration."""
 
-    __slots__ = ("_bot", "_tasks")
+    __slots__ = ("_sender", "_tasks")
 
-    def __init__(self, bot: Bot) -> None:
-        self._bot = bot
+    def __init__(self, sender: GroupSender) -> None:
+        self._sender = sender
         self._tasks: dict[int, asyncio.Task[None]] = {}
 
     def start(
@@ -106,10 +107,10 @@ class HeaderAnimator:
             await asyncio.sleep(_ANIM_INTERVAL)
             tick += 1
             try:
-                await self._bot.edit_message_text(
-                    chat_id=group_id,
-                    message_id=message_id,
-                    text=with_dots(base_text, tick),
+                await self._sender.edit_message_text(
+                    group_id,
+                    message_id,
+                    with_dots(base_text, tick),
                     parse_mode=None,
                 )
             except _TG_EDIT_ERRORS:

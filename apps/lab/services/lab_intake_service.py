@@ -56,6 +56,7 @@ if TYPE_CHECKING:
     from apps.lab.repositories.lab_repo import LabEventRow, LabRepository
     from libs.files.capture import FileCaptureService
     from libs.llm.engine.claude_process_manager import ClaudeProcessManager
+    from libs.telegram.group_sender import GroupSender
     from libs.templates.claude_banners import ClassifiedError
 
 logger = structlog.get_logger(__name__)
@@ -75,6 +76,7 @@ class LabIntakeService:
         "_redis",
         "_registry",
         "_repo",
+        "_sender",
         "_sink",
     )
 
@@ -87,6 +89,7 @@ class LabIntakeService:
         redis: Redis,
         container: AsyncContainer,
         capture: FileCaptureService,
+        sender: GroupSender,
         sink: CandidateLabSink | None = None,
         registry: dict[int, LabConfig] | None = None,
     ) -> None:
@@ -96,10 +99,12 @@ class LabIntakeService:
         self._redis = redis
         self._container = container
         self._capture = capture
+        self._sender = sender
         self._sink = sink
         # 1d §9А(в): lab_source = the registry lab name (CODE-supplied).
         self._registry = registry or {}
-        self._animator = HeaderAnimator(bot)
+        # All lab-group I/O rides the flood-aware sender (design §4.1).
+        self._animator = HeaderAnimator(sender)
 
     async def record(
         self,
@@ -438,7 +443,7 @@ class LabIntakeService:
         if reply_id is not None:
             await self._edit(group_id, reply_id, uploading_text)
             return reply_id
-        msg = await self._bot.send_message(
+        msg = await self._sender.send_message(
             chat_id=group_id,
             message_thread_id=thread_id,
             text=uploading_text,
@@ -452,7 +457,7 @@ class LabIntakeService:
         if snapshot.header_message_id is not None:
             return snapshot.header_message_id
         try:
-            msg = await self._bot.send_message(
+            msg = await self._sender.send_message(
                 chat_id=group_id,
                 message_thread_id=thread_id,
                 text=header_caption(await self._send(send_id), snapshot),
@@ -564,10 +569,10 @@ class LabIntakeService:
                     category="transient",
                 )
         with contextlib.suppress(*_EDIT_ERRORS):
-            await self._bot.edit_message_text(
-                chat_id=group_id,
-                message_id=reply_id,
-                text=BoardTemplates.queued_line(),
+            await self._sender.edit_message_text(
+                group_id,
+                reply_id,
+                BoardTemplates.queued_line(),
                 parse_mode=None,
             )
 
@@ -596,17 +601,17 @@ class LabIntakeService:
             await self._edit(group_id, header_id, caption)
         if send.board_message_id is not None:
             with contextlib.suppress(*_EDIT_ERRORS):
-                await self._bot.edit_message_caption(
-                    chat_id=group_id,
-                    message_id=send.board_message_id,
-                    caption=caption,
+                await self._sender.edit_message_caption(
+                    group_id,
+                    send.board_message_id,
+                    caption,
                     parse_mode=None,
                 )
 
     async def _edit(self, group_id: int, message_id: int, text: str) -> None:
         try:
-            await self._bot.edit_message_text(
-                chat_id=group_id, message_id=message_id, text=text, parse_mode=None
+            await self._sender.edit_message_text(
+                group_id, message_id, text, parse_mode=None
             )
         except _EDIT_ERRORS as exc:
             logger.warning("lab_intake_edit_failed", error=exc.message)

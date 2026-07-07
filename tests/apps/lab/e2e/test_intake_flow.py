@@ -27,11 +27,16 @@ from apps.lab.services.lab_intake_service import LabIntakeService
 from apps.lab.services.slotting import SlotDecision, SlottingInput
 from libs.core.timezone import now_tashkent
 from libs.llm.engine.claude_process_manager import StreamEvent
+from libs.telegram.group_sender import GroupSender
 from libs.vision.reader import FileRef
 
 pytestmark = [
     pytest.mark.asyncio(loop_scope="session"),
 ]
+
+
+async def _instant(_seconds: float) -> None:
+    """Sender sleeper stub — never wait real time (testing.md §14)."""
 
 LAB_ID = 7
 GROUP_ID = -100
@@ -130,6 +135,7 @@ class _IntakeProvider(Provider):
             redis=self._redis,  # type: ignore[arg-type]
             container=container,
             capture=capture,
+            sender=GroupSender(self._bot, sleeper=_instant),
         )
 
 
